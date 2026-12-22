@@ -28,7 +28,7 @@
 #   partner stands for something it never does, or it waits for a portal the
 #   partner's run never has there; the table says for what;
 # - FAIL: anything else (stands for what every run does or this one did, a
-#   a fall, no stand, a crash). Only this one counts against the partner.
+#   fall, no stand, a crash). Only this one counts against the partner.
 # The runs play one server tick a frame as fast as the computer draws
 # (game_test.ps1 -Fast), about five times real time; -RealTime plays them at
 # the game's own speed.
