@@ -6,6 +6,12 @@ tests, docs) isn't listed. Whoever cuts a release writes its section from the PR
 the last tag, before tagging (docs/releasing.md, "Cutting a release"); the release notes start
 with it, and a tag without a section fails the release.
 
+## 0.1.0-beta.11
+
+**Changed**
+- The run-finished panel lists only the chapters of the mode you play: single player chapters or coop
+  courses, both numbered from 1.
+
 ## 0.1.0-beta.10
 
 **New**

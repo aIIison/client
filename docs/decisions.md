@@ -24,6 +24,11 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-22 · maintainer · The finish panel lists only the played mode's chapters
+**Decision:** after a single player chamber the run-finished panel's chapter list has the single player
+chapters only, after a coop chamber the coop courses only. A course is labelled by its number alone.
+**Means:** the list, Page Up and Page Down stay within the mode. The chamber browser still has both.
+
 ### 2026-12-22 · maintainer · The recorded partner makes its last shot for a late player
 **Decision:** a player who is a little late mustn't make the recorded partner miss a shot or fall. It
 adapts as a real partner would.
