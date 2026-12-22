@@ -207,7 +207,7 @@ namespace p2sr::recorded_partner {
 		m_fetching = false;
 		m_demo_path.clear( );
 		m_cued = m_wait_link = -1;
-		m_stand_cued = body_reason_t::none;
+		m_stand_cued         = body_reason_t::none;
 		m_told.clear( );
 	}
 
@@ -423,7 +423,7 @@ namespace p2sr::recorded_partner {
 		if( armed( ) && m_replay.ready( ) && kept.m_kept && std::strcmp( map, m_map ) == 0 ) {
 			m_replay.load_clock( kept );
 			m_cued = m_wait_link = -1;
-			m_stand_cued = body_reason_t::none;
+			m_stand_cued         = body_reason_t::none;
 			m_told.clear( );
 			m_rewound = true;
 		}
@@ -457,7 +457,7 @@ namespace p2sr::recorded_partner {
 		partner.m_session_started = true;
 		partner.m_end_said        = false;
 		partner.m_cued = partner.m_wait_link = -1;
-		partner.m_stand_cued = body_reason_t::none;
+		partner.m_stand_cued                 = body_reason_t::none;
 		partner.m_told.clear( );
 		partner.m_run_origin = event.m_tick;
 		partner.m_rewound    = false;

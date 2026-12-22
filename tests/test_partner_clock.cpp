@@ -534,6 +534,7 @@ namespace p2sr::tests {
 			std::int32_t m_in_way{ -1 };
 			bool         m_floor{ true };
 			bool         m_trace{ true };  // the game has the sweep
+			std::int32_t m_under{ -1 };    // what a sweep of the runner's wider body hits
 
 			// holds: the partner keeps what it holds in its hands (m_move, a no-op).
 			explicit hold_rig_t( recorded_partner::replay_demo_t demo = walking_run( ), bool holds = false ) {
@@ -587,19 +588,24 @@ namespace p2sr::tests {
 						value = 5;
 						return true;
 					}
+					// the runner is on nothing the game names.
+					if( index == 2 && std::strcmp( field, "m_hGroundEntity" ) == 0 ) {
+						value = -1;
+						return true;
+					}
 					if( !rig.m_field || std::strcmp( field, rig.m_field ) != 0 || index < 0 || static_cast< std::size_t >( index ) >= rig.m_entities.size( ) ||
 					    !rig.m_entities[ index ].m_class )
 						return false;
 					value = rig.m_value;
 					return true;
 				};
-				sources.m_sweep = []( void* context, const vector_t&, const vector_t&, const vector_t&, const vector_t&, const std::int32_t* only, std::size_t count,
+				sources.m_sweep = []( void* context, const vector_t&, const vector_t&, const vector_t&, const vector_t& maxs, const std::int32_t* only, std::size_t count,
 				                      std::int32_t, sweep_t& out ) {
 					const auto& rig = *static_cast< hold_rig_t* >( context );
 					if( !rig.m_trace )
 						return false;
 					out          = { };
-					out.m_hit    = only ? std::find( only, only + count, rig.m_in_way ) != only + count : rig.m_floor;
+					out.m_hit    = only ? std::find( only, only + count, maxs.m_x > recorded_partner::body_half ? rig.m_under : rig.m_in_way ) != only + count : rig.m_floor;
 					out.m_entity = out.m_hit && only ? rig.m_in_way : 0;
 					return true;
 				};
@@ -2237,6 +2243,20 @@ namespace p2sr::tests {
 			carried.m_made = 610;
 			auto carrying  = rig_for( carried );
 			all            = stands_then_goes( *carrying, runner_to( *carrying, { 50.0f, 0.0f, hull_height } ), "contact, the runner on the partner" ) && all;
+
+			// jumping off the partner's bridge at once, the runner never has it
+			// as their ground (Cooperative Bridges).
+			link_t bridge = link_at( link_kind_t::carrier, link_side_t::hold );
+			bridge.m_made = 610;
+			auto bridged  = std::make_unique< hold_rig_t >( linked_run( { bridge } ) );
+			portal_world( *bridged, { }, { }, true );
+			bridged->m_entities[ 9 ].m_class = "projected_wall_entity";
+			bridged->m_field                 = "m_hSourcePortal";
+			bridged->m_value                 = 20;  // one of the runner's own
+			bridged->m_under                 = 9;
+			bridged->m_runner.m_known        = true;
+			bridged->m_runner.m_position     = { 300.0f, 200.0f, 10.0f };
+			all                              = stands_then_goes( *bridged, [ &rig = *bridged ] { rig.m_value = 22; }, "carrier hold, the runner touches the bridge" ) && all;
 
 			link_t gate_hold   = link_at( link_kind_t::gate, link_side_t::hold );
 			gate_hold.m_made   = 610;

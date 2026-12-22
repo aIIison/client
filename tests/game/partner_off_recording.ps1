@@ -9,8 +9,8 @@
 # off:
 # - partner_off_recording_vertical_flings.cfg: orange stands at its portal
 #   hold before its shot at 864, goes on within 60 ticks of the player's trip
-#   through the pair, then stands for @exit_door at 1172; the player put into
-#   the exit's box there has it catch up;
+#   through the pair, then its body stands at the shut @exit_door (#1551); the
+#   player put into the exit's box there has it catch up;
 # - partner_off_recording_absent.cfg: orange stands at its first portal hold
 #   (780) and goes on once the player is dropped through the pair;
 # - partner_off_recording_in_the_way.cfg (Flings, blue): its body stands
@@ -109,9 +109,11 @@ foreach ($scenario in $scenarios.Keys) {
         $goes = if ($on) { [int]$stand.Match.Groups[2].Value + [int]$on.Match.Groups[1].Value } else { -1 }
         Test-Check 'goes on within 60 ticks of the trip' ($on -and $trip -ge 0 -and $goes -ge $trip - 1 -and $goes -le $trip + 60) "server tick $goes"
 
-        $door = if ($on) { Find-Line $lines 'recorded_partner: stands at track tick 1172 \(server tick \d+\) for its gate wait link \(@exit_door' $on.Index } else { $null }
-        Test-Check 'then stands at 1172 for @exit_door' ($null -ne $door) ''
-        $caught = if ($door) { Find-Line $lines 'recorded_partner: caught up from track tick 1172 to meeting point exit' $door.Index } else { $null }
+        # the run's partner goes through @exit_door from 1175 on, once it opens.
+        $door = if ($on) { Find-Line $lines 'recorded_partner: its body stands at track tick (\d+) \(server tick \d+\): door' $on.Index } else { $null }
+        $at = if ($door) { [int]$door.Match.Groups[1].Value } else { -1 }
+        Test-Check 'then its body stands at the shut @exit_door' ($at -ge 1172) "track tick $at"
+        $caught = if ($door) { Find-Line $lines "recorded_partner: caught up from track tick $at to meeting point exit" $door.Index } else { $null }
         Test-Check 'the player in the exit box: caught up' ($null -ne $caught) ''
     } elseif ($scenario -eq 'in_the_way') {
         $put = Find-Line $lines 'test teleport: moved' 0
