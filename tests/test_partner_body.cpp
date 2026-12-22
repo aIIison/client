@@ -101,6 +101,8 @@ namespace p2sr::tests {
 		// what the rules are told, and what they asked.
 		struct game_t {
 			bool         m_floor{ true };
+			float        m_floor_solid{ 1e6f };  // a hull this wide starts in what stands on the floor
+			float        m_floor_missed{ };      // one this narrow is beside it
 			bool         m_pair{ true };
 			bool         m_carrier{ true };
 			bool         m_gate{ true };
@@ -131,7 +133,8 @@ namespace p2sr::tests {
                     game_t& game = *static_cast< game_t* >( context );
                     if( !only ) {
                         ++game.m_floors;
-                        out.m_hit = game.m_floor && skip == partner_entity && from.m_z - to.m_z == 2.0f * floor_reach;
+                        out.m_start_solid = maxs.m_x >= game.m_floor_solid;
+                        out.m_hit         = out.m_start_solid || ( game.m_floor && maxs.m_x > game.m_floor_missed && skip == partner_entity && from.m_z - to.m_z == 2.0f * floor_reach );
                         return true;
                     }
                     const bool runner = only[ 0 ] == runner_entity;
@@ -366,6 +369,15 @@ namespace p2sr::tests {
 					return false;
 				game.m_floor = true;
 				if( step( run, 15, game ) != body_reason_t::none )
+					return false;
+				// on the edge of a button's base (Bridge Catch): a hull wider than
+				// the player's starts in its column, the narrow one is beside it.
+				game.m_floor_solid  = hull_half + 1.0f;
+				game.m_floor_missed = body_half;
+				if( step( run, 15, game ) != body_reason_t::none )
+					return false;
+				game.m_floor = false;
+				if( step( run, 15, game ) != body_reason_t::floor )
 					return false;
 			}
 			// in a portal it stands on what is at the pair's other end: the floor

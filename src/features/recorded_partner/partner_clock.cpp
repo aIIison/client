@@ -296,13 +296,27 @@ namespace p2sr::recorded_partner {
 	}
 
 	bool Replay::runner_on_partner_bridge( ) {
-		// the runner's ground entity, and the portal that bridge comes out of.
-		std::int64_t       ground{ -1 }, source{ -1 };
-		const std::int32_t runner = 2 - m_slot;
-		if( !m_sources.m_field || !m_sources.m_field( m_sources.m_context, runner, "m_hGroundEntity", ground ) || ground < 0 ||
-		    !m_sources.m_field( m_sources.m_context, static_cast< std::int32_t >( ground ), "m_hSourcePortal", source ) || source < 0 )
+		// the portal a bridge comes out of is one of the partner's.
+		const auto partners = [ & ]( std::int32_t bridge ) {
+			std::int64_t source{ -1 };
+			return m_sources.m_field && m_sources.m_field( m_sources.m_context, bridge, "m_hSourcePortal", source ) && source >= 0 &&
+			       ( source == live_portal( m_slot, 1, m_last_tick ) || source == live_portal( m_slot, 2, m_last_tick ) );
+		};
+		std::int64_t ground{ -1 };
+		if( m_sources.m_field && m_sources.m_field( m_sources.m_context, 2 - m_slot, "m_hGroundEntity", ground ) && ground >= 0 && partners( static_cast< std::int32_t >( ground ) ) )
+			return true;
+		// one that jumps off it at once never has it as its ground: it is on
+		// one at its body or a step under it, too.
+		if( !m_watched.m_known || !m_sources.m_sweep )
 			return false;
-		return source == live_portal( m_slot, 1, m_last_tick ) || source == live_portal( m_slot, 2, m_last_tick );
+		const vector_t        under{ m_watched.m_position.m_x, m_watched.m_position.m_y, m_watched.m_position.m_z - floor_reach };
+		const body_entities_t near = bridges( );
+		return std::any_of( near.m_indices, near.m_indices + near.m_count, [ & ]( const std::int32_t& bridge ) {
+			sweep_t hit{ };
+			return partners( bridge ) &&
+			       m_sources.m_sweep( m_sources.m_context, m_watched.m_position, under, { -hull_half, -hull_half, 0.0f }, { hull_half, hull_half, hull_height }, &bridge, 1, -1, hit ) &&
+			       ( hit.m_hit || hit.m_start_solid );
+		} );
 	}
 
 	// the places the recording had the pair, not our live portals: a shot
@@ -542,9 +556,9 @@ namespace p2sr::recorded_partner {
 		return m_watched.m_known && ( !m_sources.m_players_collide || m_sources.m_players_collide( m_sources.m_context ) );
 	}
 
-	body_world_t Replay::body_world( ) {
-		// a bridge that goes is gone from the sweep at once; a new one is
-		// looked for once a second and when a portal is placed.
+	// a bridge that goes is gone from the sweep at once; a new one is looked
+	// for once a second and when a portal is placed.
+	body_entities_t Replay::bridges( ) {
 		if( m_bridges_looked < 0 || m_last_tick - m_bridges_looked >= 60 ) {
 			m_bridges_looked = m_last_tick;
 			m_bridges.clear( );
@@ -554,6 +568,10 @@ namespace p2sr::recorded_partner {
 					m_bridges.push_back( index );
 			}
 		}
+		return { m_bridges.data( ), m_bridges.size( ) };
+	}
+
+	body_world_t Replay::body_world( ) {
 		body_world_t world{ };
 		world.m_context = this;
 		world.m_sweep   = []( void* context, const vector_t& from, const vector_t& to, const vector_t& mins, const vector_t& maxs, const std::int32_t* only, std::size_t count,
@@ -586,7 +604,7 @@ namespace p2sr::recorded_partner {
 		world.m_runner          = m_watched;
 		world.m_runner_entity   = 2 - m_slot;
 		world.m_players_collide = robots_collide( );
-		world.m_bridges         = { m_bridges.data( ), m_bridges.size( ) };
+		world.m_bridges         = bridges( );
 		world.m_gate_entities   = m_gate_entities.data( );
 		return world;
 	}

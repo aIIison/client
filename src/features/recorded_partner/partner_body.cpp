@@ -327,12 +327,14 @@ namespace p2sr::recorded_partner {
 			case body_item_kind_t::floor: {
 				// what isn't the world: with it, a hull as wide as the player would
 				// start in the wall it stands at. its last unit on an edge holds
-				// it, and the track is off by as much as body_half allows for. starting in something says nothing: that may be a door beside it.
+				// it, and the track is off by as much as body_half allows for.
+				// starting in something says nothing, that may be a door beside it
+				// or the column of the button it stands on: then a narrower one.
 				const vector_t feet = place_at( demo, tick );
 				const vector_t from{ feet.m_x, feet.m_y, feet.m_z + floor_reach }, to{ feet.m_x, feet.m_y, feet.m_z - floor_reach };
 				sweep_t        hit{ };
 				reason = body_reason_t::floor;
-				for( const float half : { hull_half + ( hull_half - body_half ), body_half } ) {
+				for( const float half : { hull_half + ( hull_half - body_half ), hull_half, body_half } ) {
 					there = !world.m_sweep( world.m_context, from, to, { -half, -half, 0.0f }, { half, half, 1.0f }, nullptr, 1, portal_owner( demo.m_robot ), hit ) || hit.m_hit ||
 					        hit.m_start_solid;
 					if( !hit.m_start_solid )

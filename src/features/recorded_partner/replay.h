@@ -1055,6 +1055,8 @@ namespace p2sr::recorded_partner {
 		void find_ours( watched_t& ours, std::int32_t recorded, const char* name, bool keep_rest );
 		// the other player is there and our game lets the two block each other.
 		bool robots_collide( ) const;
+		// the light bridges of our game.
+		body_entities_t bridges( );
 		// our game as the body's rules read it, now.
 		body_world_t body_world( );
 		// a door's part has the recorded change's value; a moving part has moved.
