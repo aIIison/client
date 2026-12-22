@@ -365,6 +365,7 @@ namespace p2sr::recorded_partner {
 		std::int32_t   m_armed{ -1 };      // the run's tick its relay was last looked for
 		bool           m_misplaced{ };     // a portal: our shot put it elsewhere in its turn (#1009)
 		std::int32_t   m_needed{ -1 };     // a portal: the track tick of the first step that goes through it; -1 none (build_body)
+		std::int32_t   m_shot{ -1 };       // a portal: the run's tick our shot of it was made on; -1 not yet
 	};
 
 	// how far, in the run's ticks, an outcome in our game may come before the
@@ -384,7 +385,10 @@ namespace p2sr::recorded_partner {
 	inline constexpr std::int32_t step_lead{ 2 };
 	// the track tick an outcome that didn't happen by itself is done on: outcome_late
 	// after the run's, and a portal its own path goes through no later than that
-	// step needs, once its shot had its tick.
+	// step needs, once its shot had its tick. a portal is there the tick after
+	// its shot: once ours is made and it isn't, it missed, and waiting longer
+	// only makes the portal late (14 of the records' guests' came 0.1 s after
+	// the run's).
 	std::int32_t due_tick( const partner_outcome_t& outcome ) noexcept;
 	// a floor button the run let go of and pressed again within outcome_late
 	// is done on the run's ticks: our path between a guest's packets is
@@ -1277,6 +1281,8 @@ namespace p2sr::recorded_partner {
 		std::int32_t     shot_until( std::uint32_t buttons, std::int32_t tick ) const noexcept;
 		bool             coming( const vector_t& place, float reach ) const;
 		void             wait_shot( const demos::usercmd_t& recorded, const demos::usercmd_t* before, std::int32_t tick, player_command_t& command );
+		// the run's portals the shots made on its tick are for (due_tick).
+		void shot_made( std::uint32_t buttons, std::int32_t tick ) noexcept;
 
 		// the demo is read here, then taken on the game thread.
 		std::thread         m_loader;

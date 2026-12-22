@@ -1569,6 +1569,8 @@ namespace p2sr::tests {
 				}
 				return demo;
 			};
+			// the run's portal knows the tick its shot was made on.
+			bool       marked = true;
 			const auto played = [ & ]( const player_state_t& other, bool placed, std::int32_t through, std::vector< std::int32_t >& fired, std::int32_t landing = -1, std::int32_t needed = -1 ) {
 				hold_rig_t rig( shot_run( landing, needed ) );
 				rig.m_replay.start( 1000 );
@@ -1587,6 +1589,7 @@ namespace p2sr::tests {
 					if( ( made.m_buttons & button_attack2 ) != 0 && ( again.m_buttons & button_attack2 ) != 0 && made.m_angles.m_y == 50.0f )
 						fired.push_back( tick );
 				}
+				marked = marked && ( landing < 0 || ( !fired.empty( ) && rig.m_replay.demo( ).m_outcomes[ 0 ].m_shot == rig.m_replay.run_tick( fired[ 0 ] ) ) );
 			};
 			// going into the portal that stays (portal 1): out of the new one,
 			// which lands no earlier than the run's (Infinifling's 761), and
@@ -1607,7 +1610,7 @@ namespace p2sr::tests {
 			const bool waited = through == std::vector< std::int32_t >{ 1052 } && capped == std::vector< std::int32_t >{ 1050 + shot_wait_most } &&
 			                    clear == std::vector< std::int32_t >{ 1050 } && unplaced == std::vector< std::int32_t >{ 1050 } && stays == std::vector< std::int32_t >{ 1050 } &&
 			                    lands == std::vector< std::int32_t >{ 1052 } && next == std::vector< std::int32_t >{ 1050 } &&
-			                    needed == std::vector< std::int32_t >{ 1051 } && at_once == std::vector< std::int32_t >{ 1050 };
+			                    needed == std::vector< std::int32_t >{ 1051 } && at_once == std::vector< std::int32_t >{ 1050 } && marked;
 
 			// a guest's shot its server had late: at the tick it ran on there.
 			replay_demo_t late                       = shot_run( -1 );

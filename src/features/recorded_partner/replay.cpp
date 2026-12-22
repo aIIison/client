@@ -1405,6 +1405,15 @@ namespace p2sr::recorded_partner {
 		}
 	}
 
+	void Replay::shot_made( std::uint32_t buttons, std::int32_t tick ) noexcept {
+		std::vector< partner_outcome_t >& list = m_demo.m_outcomes;
+		for( std::size_t index = m_next_outcome; index < list.size( ) && list[ index ].m_tick - outcome_early <= tick + 1; ++index ) {
+			partner_outcome_t& outcome = list[ index ];
+			if( outcome.m_kind == outcome_kind_t::portal && ( buttons & ( outcome.m_portal == 1 ? button_attack : button_attack2 ) ) != 0 )
+				outcome.m_shot = tick;
+		}
+	}
+
 	// a new shot or use of a guest's that its server had late waits (off the
 	// command's buttons) until its player was where it was made; a shot with the
 	// other player going into its pair as shot_until has it. then it is made
@@ -1422,11 +1431,13 @@ namespace p2sr::recorded_partner {
 					m_shot      = command;
 					// only what was pressed: a shot made while a use waits still goes.
 					m_shot.m_buttons = pressed;
-				}
+				} else
+					shot_made( pressed, tick );
 				if( until > tick )
 					console_detail( "[p2sr] %s: the other player is going into its portals at run tick %d, so its shot waits (to %d at most)\n", m_name, tick, until );
 			} else if( const std::int32_t until = shot_until( m_shot.m_buttons, m_shot_from ); m_shot_fire < 0 && tick >= m_shot_ran && ( until < 0 || tick >= until ) ) {
 				m_shot_fire = tick;
+				shot_made( m_shot.m_buttons, tick );
 				console_detail( "[p2sr] %s: its shot or use of run tick %d is made at %d\n", m_name, m_shot_from, tick );
 			}
 		}

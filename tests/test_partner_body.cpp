@@ -514,10 +514,17 @@ namespace p2sr::tests {
 			const bool its_tick       = due_tick( shot ) == 49;
 			shot.m_needed             = 100;
 			const bool late           = due_tick( shot ) == 48 + outcome_late;
-			if( !( rested && held && gone && in_time && its_tick && late ) )
-				std::printf( "    rest: rested %d held %d gone %d in time %d its tick %d late %d; %zu flights, needed %d\n", rested, held, gone, in_time, its_tick, late, flights.size( ),
+			// its shot was made and missed: on the run's tick, or the one after a
+			// shot that waited, never later than without it.
+			const auto missed = [ &shot ]( std::int32_t made ) {
+				shot.m_shot = made;
+				return due_tick( shot );
+			};
+			const bool made = missed( 47 ) == 48 && missed( 45 ) == 48 && missed( 50 ) == 51 && missed( 60 ) == 48 + outcome_late;
+			if( !( rested && held && gone && in_time && its_tick && late && made ) )
+				std::printf( "    rest: rested %d held %d gone %d in time %d its tick %d late %d made %d; %zu flights, needed %d\n", rested, held, gone, in_time, its_tick, late, made, flights.size( ),
 				             run.m_demo.m_outcomes[ 1 ].m_needed );
-			return rested && held && gone && in_time && its_tick && late;
+			return rested && held && gone && in_time && its_tick && late && made;
 		}
 
 		// ---- flights ----------------------------------------------------------------------

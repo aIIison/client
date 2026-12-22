@@ -395,6 +395,8 @@ done for P on that entity, so no chamber needs a rule of its own (`outcomes.cpp`
   P's `ForceDropPhysObjects`. A floor button let go of and pressed again within 6 ticks is done on the run's
   own ticks (`tapped`): between a guest's packets P's path stays on the button. A pickup or drop that is already so
   (the game's own `m_hAttachedObject`, not what is near it) counts as landed.
+  A portal doesn't wait those 6 ticks once P's own shot of it is made (`shot_made`): it is there the tick
+  after a shot or not at all, so a miss is put right on the run's tick (`due_tick`).
 - **Missed:** passed over, or nothing of ours to do it on.
 - **A use names its thing:** the server uses what the command says its client found, so P's command names
   our entity and our portal for the run's (`use_ours`, [re/input_hud.md](re/input_hud.md)).

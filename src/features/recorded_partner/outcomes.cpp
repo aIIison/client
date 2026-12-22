@@ -340,7 +340,9 @@ namespace p2sr::recorded_partner {
 	std::int32_t due_tick( const partner_outcome_t& outcome ) noexcept {
 		if( outcome.m_misplaced )
 			return outcome.m_tick;
-		const std::int32_t due = outcome.m_tick + outcome_late;
+		std::int32_t due = outcome.m_tick + outcome_late;
+		if( outcome.m_shot >= 0 )
+			due = std::min( due, std::max( outcome.m_tick, outcome.m_shot + 1 ) );
 		return outcome.m_needed < 0 ? due : std::min( due, std::max( outcome.m_needed - step_lead, outcome.m_tick + 1 ) );
 	}
 
@@ -533,7 +535,7 @@ namespace p2sr::recorded_partner {
 		std::vector< partner_outcome_t >& outcomes = m_demo.m_outcomes;
 		for( std::size_t index = from; index < outcomes.size( ); ++index ) {
 			partner_outcome_t& outcome = outcomes[ index ];
-			outcome.m_landed = outcome.m_delivered = outcome.m_armed = -1;
+			outcome.m_landed = outcome.m_delivered = outcome.m_armed = outcome.m_shot = -1;
 			outcome.m_echoed = outcome.m_missed = outcome.m_misplaced = false;
 		}
 		for( partner_held_t& held : m_demo.m_held ) {
