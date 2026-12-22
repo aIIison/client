@@ -416,13 +416,13 @@ namespace p2sr::recorded_partner {
 				const demos::gate_t* entry = exit ? paired( scan.m_demo.m_gates, *exit, use.m_tick ) : nullptr;
 				if( !entry )
 					continue;
-				const bool   bridge = use.m_kind == demos::carrier_kind_t::bridge;
+				const bool bridge = use.m_kind == demos::carrier_kind_t::bridge;
 				// its own demo has a packet every 3 or 4 ticks, the ground all of them (take_grounds).
 				const std::int32_t under = demos::ground_at( scan.m_runner, use.m_tick );
 				std::int32_t       first = use.m_tick;
 				while( bridge && under > 0 && first > std::max( exit->m_open, entry->m_open ) && demos::ground_at( scan.m_runner, first - 1 ) == under )
 					--first;
-				std::int32_t last   = use.m_until < 0 ? std::max( scan.m_demo.m_last_server, use.m_tick ) : use.m_until;
+				std::int32_t last = use.m_until < 0 ? std::max( scan.m_demo.m_last_server, use.m_tick ) : use.m_until;
 				if( bridge && use.m_until >= 0 )
 					last = over_until( scan, last, [ & ]( std::int32_t tick, box_t& out ) {
 						return bridge_box( scan, use.m_source, tick, out );
@@ -518,7 +518,8 @@ namespace p2sr::recorded_partner {
 		void tie( const scan_t& scan, tie_kind_t kind, const touch_t& touch, std::int32_t block, std::int32_t end, std::int32_t from, std::int32_t uses, std::vector< tie_t >& ties ) {
 			tie_t one{ kind, touch, block, end, from, none, uses };
 			// a pair's touch is all its trips the tie is about.
-			const std::int32_t until = kind == tie_kind_t::keep ? block : touch.m_end < 0 ? std::numeric_limits< std::int32_t >::max( ) : touch.m_end;
+			const std::int32_t until = kind == tie_kind_t::keep ? block : touch.m_end < 0 ? std::numeric_limits< std::int32_t >::max( )
+			                                                                              : touch.m_end;
 			for( const touch_t& later : scan.m_touches ) {
 				if( touch.m_kind == thing_kind_t::portals && later.m_first <= until && same_thing( later, touch ) )
 					one.m_touch.m_last = std::max( one.m_touch.m_last, later.m_last );

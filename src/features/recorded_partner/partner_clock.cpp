@@ -436,9 +436,9 @@ namespace p2sr::recorded_partner {
 		// the tick it is asked for a step from: a tie is followed before it is asked.
 		const std::int32_t tick = run_tick( server_tick );
 		for( std::size_t index = 0; index < m_demo.m_ties.size( ); ++index ) {
-			const tie_t& tie   = m_demo.m_ties[ index ];
-			tie_state_t& state = m_tie_states[ index ];
-			const std::int32_t from = there_from( m_demo, tie.m_touch );
+			const tie_t&       tie   = m_demo.m_ties[ index ];
+			tie_state_t&       state = m_tie_states[ index ];
+			const std::int32_t from  = there_from( m_demo, tie.m_touch );
 			if( state.m_over || tick < std::min( tie.m_block, from ) || tick > last_held( tie ) )
 				continue;
 			const bool touched = state.m_touched;
@@ -1244,7 +1244,7 @@ namespace p2sr::recorded_partner {
 		save.m_holds.clear( );
 		for( const test_hold_t& hold : m_holds )
 			save.m_holds.push_back( hold.m_state );
-		save.m_ties    = m_tie_states;
+		save.m_ties = m_tie_states;
 	}
 
 	void Replay::load_clock( const clock_save_t& save ) {

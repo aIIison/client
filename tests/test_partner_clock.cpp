@@ -2426,7 +2426,7 @@ namespace p2sr::tests {
 			rig.follow( 1061, 1200 );
 			rig.m_replay.save_clock( save );
 			const bool waits = fell && rig.m_replay.track( ) == 650.0 && rig.m_replay.blocked_link( ) == 0 && rig.m_replay.stand( ) == body_reason_t::none && save.m_ties[ 0 ].m_touched;
-			rig.m_value = 1;
+			rig.m_value      = 1;
 			rig.follow( 1201, 1215 );
 			const bool goes = waits && rig.m_replay.track( ) > 660.0;
 			if( !goes )

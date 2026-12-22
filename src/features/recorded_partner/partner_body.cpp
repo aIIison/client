@@ -478,7 +478,7 @@ namespace p2sr::recorded_partner {
 		const demos::track_moment_t* from = moment_at( moments, tick );
 		if( !from )
 			return false;
-		place                          = from->m_position;
+		place                           = from->m_position;
 		const demos::track_moment_t* to = from + 1;
 		if( to == moments.data( ) + moments.size( ) || to->m_tick - from->m_tick > max_moment_gap || trip( from->m_tick, from->m_position, to->m_tick, to->m_position ) )
 			return true;
@@ -631,7 +631,7 @@ namespace p2sr::recorded_partner {
 				} );
 				for( std::int32_t tick = std::max( flight.m_takeoff + 1, bridge.m_until ); bridge.m_until >= 0 && !own && tick <= last; ++tick ) {
 					const vector_t from = place_at( demo, tick - 1 ), to = place_at( demo, tick );
-					if( !meets( { true, bridge.m_mins, bridge.m_maxs, { } }, to ) || !can_sweep( demo, tick, world ) || !sweep_body( demo, tick, from, to, body_lift, world.m_bridges, world ).m_blocked )
+					if( !meets( { true, bridge.m_mins, bridge.m_maxs, {} }, to ) || !can_sweep( demo, tick, world ) || !sweep_body( demo, tick, from, to, body_lift, world.m_bridges, world ).m_blocked )
 						continue;
 					if( bridge.m_until <= flight.m_takeoff || !in_time( demo.m_runner_moments, flight.m_takeoff, bridge.m_until, tick - bridge.m_until, world.m_runner ) )
 						return true;

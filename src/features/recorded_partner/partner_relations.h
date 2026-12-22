@@ -65,11 +65,11 @@ namespace p2sr::recorded_partner {
 	struct tie_t {
 		tie_kind_t   m_kind;
 		touch_t      m_touch;
-		std::int32_t m_block;          // b: where the partner stands; a sync's first such tick
-		std::int32_t m_end;            // what it stands before: e of a keep, the touch of a sync, the act of a ready
-		std::int32_t m_takeoff;        // a sync's a_R: the run's runner's last tick on the ground before the touch; -1 for the rest
-		std::int32_t m_landing;        // the run's runner's first tick on the ground after the touch; -1 never
-		std::int32_t m_uses;           // a keep's of portals: the runner's trips through them up to b; 0 for the rest
+		std::int32_t m_block;    // b: where the partner stands; a sync's first such tick
+		std::int32_t m_end;      // what it stands before: e of a keep, the touch of a sync, the act of a ready
+		std::int32_t m_takeoff;  // a sync's a_R: the run's runner's last tick on the ground before the touch; -1 for the rest
+		std::int32_t m_landing;  // the run's runner's first tick on the ground after the touch; -1 never
+		std::int32_t m_uses;     // a keep's of portals: the runner's trips through them up to b; 0 for the rest
 	};
 
 	// a touch without a tie: the partner had nothing to wait for, or never

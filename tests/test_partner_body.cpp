@@ -669,7 +669,8 @@ namespace p2sr::tests {
 				now.m_runner.m_velocity = { 0.0f, 240.0f, 0.0f };
 				now.m_runner.m_grounded = now.m_runner.m_known = true;
 				const body_reason_t reason                     = flight_blocked( run.m_demo, run.m_demo.m_flights[ 0 ], now );
-				return reason == body_reason_t::none ? 1 : reason == body_reason_t::bridge ? 0 : -1;
+				return reason == body_reason_t::none ? 1 : reason == body_reason_t::bridge ? 0
+				                                                                           : -1;
 			};
 			// the runner ends it at 30: up to 3 ticks late they still do in time.
 			if( jumps( 30, 0 ) != 1 || jumps( 30, 3 ) != 1 || jumps( 30, 4 ) != 0 || jumps( 30, 4, false ) != 1 )
@@ -941,9 +942,9 @@ namespace p2sr::tests {
 						++flights;
 						for( std::size_t index = flight.m_first_item; index < flight.m_first_item + flight.m_item_count; ++index )
 							++verdicts[ static_cast< int >( demo.m_items[ index ].m_kind ) ][ static_cast< int >( demo.m_items[ index ].m_verdict ) ];
-						now.m_tick      = flight.m_takeoff;
-						body_world_t at = world;
-						at.m_runner.m_known = runner_place( demo.m_runner_moments, flight.m_takeoff, at.m_runner.m_position );
+						now.m_tick                 = flight.m_takeoff;
+						body_world_t at            = world;
+						at.m_runner.m_known        = runner_place( demo.m_runner_moments, flight.m_takeoff, at.m_runner.m_position );
 						const body_reason_t reason = flight_blocked( demo, flight, at );
 						if( reason != body_reason_t::none ) {
 							std::printf( "    %s (%s): the jump at %d is blocked, reason %d\n", name.c_str( ), demo.m_map, flight.m_takeoff, static_cast< int >( reason ) );

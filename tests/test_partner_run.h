@@ -91,9 +91,9 @@ namespace p2sr::tests {
 	// built, and its map's entities; other "" for a run with only the partner's demo.
 	inline bool board_links( const char* id, const char* other, recorded_partner::replay_demo_t& demo, demos::robot_track_t& runner, demos::robot_track_t& partner,
 	                         demos::map_io_t& io ) {
-		const std::string folder = os::environment_variable( "P2SR_TEST_DEMOS" );
-		const std::string game   = os::environment_variable( "P2SR_TEST_GAME" );
-		std::string       bytes, other_bytes;
+		const std::string    folder = os::environment_variable( "P2SR_TEST_DEMOS" );
+		const std::string    game   = os::environment_variable( "P2SR_TEST_GAME" );
+		std::string          bytes, other_bytes;
 		demos::robot_track_t seen, hosts;
 		if( folder.empty( ) || game.empty( ) || !read_file( folder + "/board_" + id + ".dem", bytes, 64u << 20 ) )
 			return false;
