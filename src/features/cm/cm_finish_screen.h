@@ -158,13 +158,19 @@ namespace p2sr::cm {
 
 		void set_column( std::int32_t column );
 
-		// the level select: the chapter shown (into cm_chapters), the chamber
+		// the level select: the chapter shown (into cm_chapters, of the
+		// finished chamber's mode only), the chamber
 		// the cursor is on (into cm_maps; -1 for none) and its rows.
 		std::size_t chapter( ) const noexcept {
 			return static_cast< std::size_t >( m_chapter );
 		}
 
 		void select_chapter( std::int32_t chapter );
+
+		Dropdown& dropdown( ) noexcept {
+			return m_dropdown;
+		}
+
 		void pick_level( std::int32_t index );
 
 		std::int32_t cursor( ) const noexcept {

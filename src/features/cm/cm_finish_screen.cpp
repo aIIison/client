@@ -21,7 +21,15 @@ namespace p2sr::cm {
 
 		void chapter_label( std::size_t index, char ( &label )[ 64 ] ) {
 			const auto& chapter = cm_chapters[ index ];
-			std::snprintf( label, sizeof( label ), "%s%u \xC2\xB7 %s", chapter.m_mode == cm_mode_t::coop ? "Coop " : "", static_cast< unsigned >( chapter.m_number ), chapter.m_name );
+			std::snprintf( label, sizeof( label ), "%u \xC2\xB7 %s", static_cast< unsigned >( chapter.m_number ), chapter.m_name );
+		}
+
+		// where the mode's chapters start in cm_chapters.
+		std::size_t first_chapter( cm_mode_t mode ) noexcept {
+			std::size_t index{ };
+			while( cm_chapters[ index ].m_mode != mode )
+				++index;
+			return index;
 		}
 
 		const ui_field_t spark_fields[]{
@@ -181,7 +189,8 @@ namespace p2sr::cm {
 					list.add( timer::comparison_choices( )[ index ].m_label, index == static_cast< std::size_t >( screen->m_comparison ) );
 				return true;
 			}
-			for( std::size_t index = 0; index < chapter_count; ++index ) {
+			const cm_mode_t mode = cm_chapters[ screen->chapter( ) ].m_mode;
+			for( std::size_t index = first_chapter( mode ); index < chapter_count && cm_chapters[ index ].m_mode == mode; ++index ) {
 				char label[ 64 ];
 				chapter_label( index, label );
 				list.add( label, index == screen->chapter( ) );
@@ -193,7 +202,7 @@ namespace p2sr::cm {
 			if( owner == compare_owner )
 				screen->choose_comparison( static_cast< std::int32_t >( index ) );
 			else
-				screen->select_chapter( static_cast< std::int32_t >( index ) );
+				screen->select_chapter( static_cast< std::int32_t >( first_chapter( cm_chapters[ screen->chapter( ) ].m_mode ) + index ) );
 		};
 		bound = bound && m_dropdown.bind( ui, m_model, dropdown );
 		event( "details", []( void* context, const char* const*, std::size_t ) {
@@ -342,7 +351,7 @@ namespace p2sr::cm {
 		// the level select opens at the chamber just run; Enter restarts it.
 		m_current = view.m_index;
 		m_cursor  = view.m_index;
-		m_chapter = view.m_index >= 0 ? static_cast< std::int32_t >( chapter_of( cm_maps[ view.m_index ].m_file ) ) : 0;
+		m_chapter = view.m_index >= 0 ? static_cast< std::int32_t >( chapter_of( cm_maps[ view.m_index ].m_file ) ) : static_cast< std::int32_t >( first_chapter( view.m_coop ? cm_mode_t::coop : cm_mode_t::single_player ) );
 		m_column  = static_cast< std::int32_t >( finish_column_t::summary );
 		m_dropdown.close( );
 		m_details      = view.m_boards_problem;
@@ -474,7 +483,7 @@ namespace p2sr::cm {
 	}
 
 	void CmFinishScreen::select_chapter( std::int32_t chapter ) {
-		if( chapter < 0 || static_cast< std::size_t >( chapter ) >= chapter_count || chapter == m_chapter )
+		if( chapter < 0 || static_cast< std::size_t >( chapter ) >= chapter_count || chapter == m_chapter || cm_chapters[ chapter ].m_mode != cm_chapters[ m_chapter ].m_mode )
 			return;
 
 		m_chapter = chapter;

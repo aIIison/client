@@ -150,7 +150,7 @@
 			</div>
 			<span class="note">Noclip, bookmarks and the other practice tools work here. Attempts don’t count as runs.</span>
 			<div class="setting" data-event-click="toggle_challenge()">
-				<div class="setting-text"><span class="setting-label">Challenge mode</span><span class="setting-description">Enable the chamber timer and the Restart key</span></div>
+				<div class="setting-text"><span class="setting-label">Challenge mode</span><span class="setting-description">The chamber timer and splits</span></div>
 				<div class="toggle" data-class-on="challenge"><div class="toggle-knob"/></div>
 			</div>
 			<div class="column partner swap" data-class-hidden="!partner">
