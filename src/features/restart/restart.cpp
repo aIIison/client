@@ -99,6 +99,7 @@ namespace p2sr::restart {
 		m_installed = false;
 		m_armed     = false;
 		m_waiting   = false;
+		m_reset_map = nullptr;
 	}
 
 	void Restart::say_once( const char* why ) {
@@ -180,9 +181,12 @@ namespace p2sr::restart {
 		tell( m_wait_kind == reset_kind_t::host_run ? "The host didn't answer, so the run didn't restart" : "The host's game didn't restart the level" );
 	}
 
-	// the level ends: a guest's restart showed.
+	// the level ends: a guest's restart showed, and a coop reset's course
+	// no longer starts from this level.
 	void Restart::on_level_end( void* context, const level_end_event_t& ) {
-		static_cast< Restart* >( context )->m_waiting = false;
+		auto* restart        = static_cast< Restart* >( context );
+		restart->m_waiting   = false;
+		restart->m_reset_map = nullptr;
 	}
 
 	bool Restart::restart_chamber( const char* command ) {
@@ -194,6 +198,10 @@ namespace p2sr::restart {
 	// the run ends as a reset first (its demos are filed as one, #394), then
 	// the category starts again; its start rule begins the next run.
 	bool Restart::reset_run( const reset_plan_t& plan ) {
+		// the key again while the reset is on its way: the course starts anyway.
+		if( plan.m_kind == reset_kind_t::coop_map && resetting( ) )
+			return true;
+
 		const reset_actions_t& actions = m_sources.m_reset;
 		m_said                         = nullptr;
 		m_sources.m_fullgame->reset_run( );
@@ -205,24 +213,46 @@ namespace p2sr::restart {
 			return false;
 		}
 
-		// the host's server resets every player in it and clears its
-		// dialogue flags, as the coop lobby's reset does (#399, #1343), then
-		// the course starts for both. no new session: the session's own copy
-		// of the calibration progress only picks the map a menu start loads,
-		// and this start names its map (docs/re/coop.md).
-		if( plan.m_kind == reset_kind_t::coop_map ) {
-			const coop_lobby::reset_result_t result = coop_lobby::reset_progress( actions.m_coop );
-			if( result == coop_lobby::reset_result_t::refused ) {
-				say_once( "[p2sr] restart: the game refused the progress reset" );
-				return false;
-			}
-			if( result == coop_lobby::reset_result_t::dialogue_kept )
-				say_once( "[p2sr] restart: GLaDOS's dialogue flags couldn't be cleared (p2sr_status says why)" );
-		}
-		if( actions.m_start && actions.m_start( actions.m_context, plan.m_target ) )
+		return plan.m_kind == reset_kind_t::coop_map ? reset_coop( plan.m_target ) : start_run( plan.m_target );
+	}
+
+	bool Restart::start_run( const char* map ) {
+		const reset_actions_t& actions = m_sources.m_reset;
+		if( actions.m_start && actions.m_start( actions.m_context, map ) )
 			return true;
 		say_once( "[p2sr] restart: the run's first map couldn't start" );
 		return false;
+	}
+
+	// the host's server resets every player in it and clears its dialogue
+	// flags, as the coop lobby's reset does (#399, #1343), then the course
+	// starts for both once the reset arrived: the level change would drop it
+	// (#1376). no new session: the session's own copy of the calibration
+	// progress only picks the map a menu start loads, and this start names
+	// its map (docs/re/coop.md).
+	bool Restart::reset_coop( const char* map ) {
+		const coop_lobby::reset_result_t result = coop_lobby::reset_progress( m_sources.m_reset.m_coop );
+		if( result == coop_lobby::reset_result_t::refused ) {
+			say_once( "[p2sr] restart: the game refused the progress reset" );
+			return false;
+		}
+		if( result == coop_lobby::reset_result_t::dialogue_kept )
+			say_once( "[p2sr] restart: GLaDOS's dialogue flags couldn't be cleared (p2sr_status says why)" );
+
+		m_reset_map = map;
+		m_reset_wait.begin( );
+		return true;
+	}
+
+	void Restart::wait_for_reset( float frame_time ) {
+		const reset_actions_t& actions = m_sources.m_reset;
+		const coop_partner_t   partner = actions.m_partner ? actions.m_partner( actions.m_context ) : coop_partner_t::none;
+		if( !m_reset_wait.frame( actions.m_coop_wait, partner, frame_time ) )
+			return;
+
+		const char* map = m_reset_map;
+		m_reset_map     = nullptr;
+		start_run( map );
 	}
 
 	// an attempt starts: the comparison is read once, here.
@@ -243,12 +273,14 @@ namespace p2sr::restart {
 		m_armed    = true;
 	}
 
-	// off and not waiting on the host: two branches. on: one comparison a
+	// off and not waiting for anything: three branches. on: one comparison a
 	// frame, plus the new split when one came.
 	void Restart::on_frame( void* context, const frame_event_t& event ) {
 		auto* restart = static_cast< Restart* >( context );
 		if( restart->m_waiting )
 			restart->wait( event.m_frame_time );
+		if( restart->m_reset_map )
+			restart->wait_for_reset( event.m_frame_time );
 		if( !restart->m_auto.load( std::memory_order_relaxed ) || !restart->m_armed )
 			return;
 

@@ -131,6 +131,7 @@ namespace p2sr::game {
 			signatures.materials_memory_stack_term              = "53 83 EC 08 8B 5C 24 10 8B 43 0C 85 C0 74 ? 3B 43 04 72 ? 8B 15 ? ? ? ? 83 EC 08 83 E0 FC 8B 0A FF 70 FC 52 FF 51 08 C7 43 0C 00 00 00 00";
 			signatures.materials_force_single_threaded          = "57 56 53 83 EC 10 8B 74 24 20 E8 ? ? ? ? 84 C0 0F 84 ? ? ? ? 8B 06 8B 40 38 3D ? ? ? ? 0F 85 ? ? ? ? 8B 86 74 2A 00 00";
 			signatures.materials_force_single_threaded_prologue = 6;
+			signatures.materials_cache_used_slot                = 78;
 
 			// the render context's ELF TLS slot through the dynamic linker, and
 			// tier0's event wait and allocator.

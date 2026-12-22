@@ -1130,10 +1130,10 @@ own taunts. It doesn't check the game rules, but without a server there is nobod
   session and a new server start from the reset progress: that is the rules' "back to the main
   menu, invite the partner again".
 - **Cheats and stats:** the session refuses stat writes other than `GI.lesson.`, `CFG.` and
-  `DLC.` keys once `game/sv_cheats` is set ("Stats and achievements are disabled: cheats turned
-  on in this app session", `matchmaking.dll` `0x10003110`, slot 15 of the vtable at
-  `0x10040084`). Where that check sits on the `write_stats` path wasn't traced, so a test can't
-  count on `sv_cheats` to keep its account's progress.
+  `DLC.` keys once `game/sv_cheats` is set, or without a session ("Stats and achievements are
+  disabled: cheats turned on in this app session", `matchmaking.dll` `0x10003110`, slot 15 of the
+  vtable at `0x10040084`). `PlayerLocal::UpdatePlayerTitleData` (`0x1000f3c0`) asks it after its
+  own console line and before it stores the value, so that line shows for a refused value too.
 
 **As built.** The lobby's Reset progress runs the two commands once this game hosts a coop map
 with its partner in it: with a partner in a campaign run's lobby, through the session's Start on
@@ -1156,6 +1156,50 @@ afterwards: the reset is what the rules ask for, and the game keeps no copy to r
   a game: running it resets the coop progress of the account the game runs on
   (`tests/game/coop_progress_reset.cfg` says so). Linux: no address is used, the commands are
   the same names; unverified on Linux.
+
+### Reading the progress, and why Restart waits (#1376)
+
+**The bug.** Restart ran the two commands and `changelevel` in one frame. In a game on Linux
+(splitscreen, session open, `developer 1`) no `MP.complete` value was then written as 0. With one
+frame between them all 49 were, and the same with 2, 4 and 60 frames. The commands only queue
+messages to the players, and the level change drops what wasn't sent. After the next level start
+a splitscreen game writes 255 (complete) again, however long the wait was: `server.dll`
+`CPortalMPGameRules` marks every map complete for splitscreen players when it starts them
+(`0x103510a0( 1, -1 )`). An online game doesn't take that branch (static).
+
+**Reading it back.** `MatchLobby::maps_complete` counts the `MP.complete.*` values of this game's
+first local player, through the match framework (`MATCHFRAMEWORK_001`). Slots, found by the
+classes' RTTI names in each file and read from the vtables; the same on both systems:
+
+| Method | Slot | `matchmaking.dll` | `matchmaking.so` |
+|---|---|---|---|
+| `CMatchFramework::GetMatchTitle` | 11 | `0x100103b0` | `0x3bcd0` |
+| `CMatchFramework::GetMatchSystem` | 14 | `0x100103e0` | `0x3bd00` |
+| `CMatchSystem::GetPlayerManager` | 0 | `0x100140b0` | `0x5c630` |
+| `PlayerManager::GetLocalPlayer( int )` | 1 | `0x10006560` | `0x4d940` |
+| `PlayerLocal::GetPlayerTitleData( int block )` | 5 | `0x1000cd00` | `0x48fa0` |
+| `CMatchTitle::DescribeTitleDataStorage( )` | 6 | `0x100055c0` | `0x24cd0` |
+
+- Binaries: `matchmaking.dll` SHA-256
+  `bc73b6e2987a746c3a7aa68d2ac80fc5e66246627b0cc0d1da931b3778752582`; `matchmaking.so` SHA-256
+  `7d3ada29db7fc7e4493d42fae7281ba94ca3a7c27b4378fd06ce329a19b0b3a9`. No signature is added.
+- The names are the ones the calls' use suggests; the game has no strings for them.
+- The description is an array of 16-byte entries, ended by a null name: name, block (0 to 2), size
+  in bits, offset. Size 9 is a single bit, whose offset is in bits: `matchmaking.dll` `0x100064e0`
+  tests `block[ offset / 8 ] & ( 1 << offset % 8 )`. `write_stats` (`0x10007120`) looks its key up
+  in this array and stores through `UpdatePlayerTitleData`, so the bits are the values it writes.
+- `GetPlayerTitleData` returns the player's 1000-byte block, or null past block 2.
+- **Confidence:** observed (static) for the slots and the layout, on both systems; seen in a game
+  on Linux (`tests/game/coop_restart_reset.cfg`): 49 maps complete before, 49 values written as 0
+  between Restart and the level change, 0 complete after a reset. **Not run in a game:** Windows,
+  and a partner on another computer.
+
+**As built.** `coop_lobby::ResetWait` is the one wait both paths take after `reset_progress`. It is
+over when `maps_complete` is 0 and a partner on the client confirmed over the coop link, and never
+before 0.1 s, as with nothing to clear the count can't show that the messages went out. Where
+nothing can answer it is the lobby's old times: 1 s for a stock partner or values that can't be
+read or don't change (a session that refuses stats), 12 s for a partner on the client. Restart
+then starts the course; a level end before that drops the start.
 
 ### Coop dialogue flags (#1343)
 
@@ -1228,7 +1272,7 @@ session start may resolve `default`, keeps its fresh session.
 **As built.** `coop_lobby::reset_progress` is the one reset both paths run on the host's server:
 the two commands, then every one of the five states' counters set to 0 through
 `EngineBridge::set_server_global` (host only, server running). The lobby clears them before it
-leaves to the menu, Restart before its `changelevel`. Without the functions (Linux, or a new
+leaves to the menu, Restart before its `changelevel`, which waits (#1376, above). Without the functions (Linux, or a new
 build) progress still resets, `p2sr_status` says the global states weren't found, the lobby's
 notice says the dialogue wasn't cleared and Restart prints it once.
 - **Evidence:** REA `ev_fd413c8db82c` (the strings), `ev_9bab5739655a` and `ev_2dcf70c67732`

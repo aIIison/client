@@ -644,8 +644,14 @@ of `CDemoPlayer::ReadPacket`.
 - **Signature (Windows):** `demo_stop = 56 68 F6 04 00 00 68 ? ? ? ? 8D 4D A0 E8 ? ? ? ? E8`,
   one match (`0x10081170`); `xref_demo_stop = 19` is the `E8` of the client-state getter
   (`0x10081183`). The patched call counts the end and calls the getter.
-- **Signature (Linux):** not known yet: #1483. Without it the count stays 0, so a run's list
-  stops after its first demo (fails closed).
+- **Signature (Linux):** `demo_stop = 68 F6 04 00 00 68 ? ? ? ? 56 E8 ? ? ? ? 83 C4 10 E8 ? ? ? ?
+  8B 10`, one match (`0x39c071`) in `engine.so` (SHA-256 `1825b391…`); `xref_demo_stop = 19` is the
+  `E8` of the client-state getter (`0x39c084`, to `0x3c5960`, no arguments). Found with IDA
+  (#1483): the string `"%d dem_stop\n"` (`0x75053c`) has one xref, in `CDemoPlayer::ReadPacket`
+  (`0x39bf70`). Its case 7 loops over the split-screen slots as on Windows: the slot guard
+  (`0x363cf0`, line `0x4f6`), the getter, then `call [edx+0x94]` with 1, `Disconnect( true )`.
+- **Without a signature** the count stays 0, so a run's list stops after its first demo (fails
+  closed).
 - **Used by:** `src/engine/demo_player.cpp: DemoPlayer::ReachedStop` / `ends`,
   `EngineBridge::demo_ends`; `boards::DemoWatch` (a list goes on only when the count moved while
   its demo played) and `boards::PlaybackControls` (a demo that reached its end fills the bar).

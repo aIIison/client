@@ -721,6 +721,7 @@ namespace p2sr {
 			actions.m_leave_map  = member_callback< &Client::leave_map >;
 			actions.m_set_global = member_callback< &Client::m_engine, &EngineBridge::set_server_global >;
 			actions.m_partner    = member_callback< &Client::m_engine, &EngineBridge::coop_partner >;
+			actions.m_progress   = &Client::coop_progress;
 			if( client.feature_available( feature_t::coop_link ) ) {
 				actions.m_send_reset      = member_callback< &Client::m_coop_link, &coop::Link::send_reset >;
 				actions.m_reset_confirmed = member_callback< &Client::m_coop_link, &coop::Link::reset_confirmed >;
