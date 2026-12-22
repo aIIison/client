@@ -4,7 +4,7 @@
 #include "config.h"
 #include "events.h"
 #include "game_state.h"
-#include "hud/partner_sync.h"
+#include "partner_sync.h"
 #include "replay.h"
 #include "view_check.h"
 #include "robot.h"
@@ -48,7 +48,6 @@
 // thread of its own.
 namespace p2sr::recorded_partner {
 	inline constexpr const char* robot_setting{ "recorded_partner_robot" };
-	inline constexpr const char* pings_setting{ "recorded_partner_pings" };
 	// Partner timing (#1497): "adaptive" (the default) or "strict"; anything
 	// else saved reads as "adaptive".
 	inline constexpr const char* timing_setting{ "recorded_partner_timing" };
@@ -118,9 +117,11 @@ namespace p2sr::recorded_partner {
 		// asked at each load: the client starts before the engine is loaded.
 		// optional: without it the track has no gate, press or gel links.
 		std::string ( *m_game_root )( );
-		// the partner's sync with the runner for the HUD (#1429): its waits.
-		// optional.
+		// the partner's waits for the run-finished panel (#1429). optional.
 		void ( *m_sync )( void* context, const partner_sync::event_t& event );
+		// a line of the partner in the local chat, "<runner>: <line>", as the
+		// robot's player (1 blue, 2 orange). optional.
+		void ( *m_chat )( void* context, std::int32_t player, const char* text );
 		// a server entity's data map field (EngineBridge::server_entity_field),
 		// for the gate links' live checks. optional.
 		bool ( *m_field )( void* context, std::int32_t index, const char* field, std::int64_t& value );
@@ -135,6 +136,9 @@ namespace p2sr::recorded_partner {
 		// what may hurt a player (EngineBridge::set_player_damage), as in
 		// replay_sources_t. optional: without it the game can kill the partner.
 		bool ( *m_set_damage )( void* context, std::int32_t player, std::uint8_t mode );
+		// starts a coop chamber with a partner (Client::start_partner, which
+		// arms it), for a role changed in a session.
+		bool ( *m_start )( void* context, const char* map );
 	};
 
 	// the replay's part of the partner's engine side, which the test mode's
@@ -246,6 +250,7 @@ namespace p2sr::recorded_partner {
 		static void on_input( void* context, const entity_input_event_t& event );
 		static void on_timer_stop( void* context, const cm_timer_stop_event_t& event );
 
+		robot_t      partner_robot( ) const noexcept;  // as set, not as played (m_robot)
 		bool         arm_map( const char* map );
 		void         drop( );
 		void         frame( const game_state_t& state, float frame_time );
@@ -257,6 +262,7 @@ namespace p2sr::recorded_partner {
 		void         cue_wait( std::int32_t ours );
 		void         cue_stand( std::int32_t ours );
 		void         sync( const partner_sync::event_t& event );
+		void         chat( partner_sync::wait_t wait, bool fell );
 		bool         is_exact( ) const noexcept;
 		void         name_partner( );
 		void         unname( );
@@ -268,7 +274,6 @@ namespace p2sr::recorded_partner {
 		bool         m_installed{ };
 		bool         m_enabled{ };
 		setting_id_t m_robot_setting{ invalid_setting };
-		setting_id_t m_pings_setting{ invalid_setting };
 		setting_id_t m_timing_setting{ invalid_setting };
 		setting_id_t m_row_setting{ invalid_setting };
 
@@ -290,11 +295,12 @@ namespace p2sr::recorded_partner {
 		std::int32_t m_cued{ -1 };  // the link whose wait was said
 		// the partner's sync (#1429): our server tick of the run's start, the
 		// link it stands at, and a savestate load not yet said.
-		std::int32_t  m_run_origin{ };
-		std::int32_t  m_wait_link{ -1 };
-		body_reason_t m_stand_cued{ body_reason_t::none };  // why its body stands, as said
-		bool          m_fell_cued{ };                       // and whether it was said as a fall
-		bool          m_rewound{ };
+		std::int32_t        m_run_origin{ };
+		std::int32_t        m_wait_link{ -1 };
+		body_reason_t       m_stand_cued{ body_reason_t::none };  // why its body stands, as said
+		bool                m_fell_cued{ };                       // and whether it was said as a fall
+		bool                m_rewound{ };
+		partner_sync::Lines m_lines;  // said in the wait it is in
 		// the clock as each savestate slot saw it, and its map.
 		clock_save_t m_saved[ 9 ]{ };
 		char         m_saved_map[ 9 ][ max_map_name ]{ };

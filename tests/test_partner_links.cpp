@@ -246,14 +246,14 @@ namespace p2sr::tests {
 		}
 
 		// the link's block is before its use, and it goes once the runner is as near
-		// as the run's was at the block.
+		// as the run's was at the block. Not equal: x87 keeps more digits than the link's float.
 		bool near_at_block( const link_t* link, const demos::robot_track_t& runner ) {
 			if( !link || link->m_block < 0 || link->m_block + 30 > link->m_used )
 				return false;
 			const auto there = std::find_if( runner.m_moments.begin( ), runner.m_moments.end( ), [ & ]( const demos::track_moment_t& one ) {
 				return one.m_tick == link->m_block;
 			} );
-			return there != runner.m_moments.end( ) && apart( there->m_position, link->m_place ) == link->m_reach;
+			return there != runner.m_moments.end( ) && std::abs( apart( there->m_position, link->m_place ) - link->m_reach ) < 0.01f;
 		}
 
 		bool test_gate_ready( ) {

@@ -23,7 +23,7 @@ namespace p2sr::recorded_partner {
 		    { "strict", "Exact" },
 		};
 
-		// what the cue says a link waits for; false for a link it doesn't
+		// what the partner says a link waits for; false for a link it doesn't
 		// say.
 		bool sync_wait( const link_t& link, partner_sync::wait_t& wait ) noexcept {
 			if( link.m_side == link_side_t::ready ) {
@@ -50,7 +50,7 @@ namespace p2sr::recorded_partner {
 			return false;
 		}
 
-		// what the cue says the body stands for.
+		// what the partner says its body stands for.
 		partner_sync::wait_t stand_wait( body_reason_t reason ) noexcept {
 			switch( reason ) {
 			case body_reason_t::none:
@@ -115,27 +115,24 @@ namespace p2sr::recorded_partner {
 
 	bool RecordedPartner::install( const sources_t& sources ) {
 		remove( );
-		if( !sources.m_events || !sources.m_config || !sources.m_demo || !sources.m_set_source || !sources.m_teleport || !sources.m_run || !sources.m_place )
+		if( !sources.m_events || !sources.m_config || !sources.m_demo || !sources.m_set_source || !sources.m_teleport || !sources.m_run || !sources.m_place || !sources.m_start )
 			return false;
 
 		m_sources = sources;
 		m_replay.set_sources( replay_sources( sources ), "recorded_partner" );
 		setting_info_t robot{ robot_setting, "client", "Practice", "You play",
-		                      "Your robot when practising a coop map with a recorded partner; the partner plays the other one from its runner's demo.", setting_type_t::choice, 0.0, 0.0, 0.0,
+		                      "Your robot with a recorded partner; the partner plays the other one. Changing it while a partner is on starts this coop chamber again as the other robot.", setting_type_t::choice, 0.0, 0.0, 0.0,
 		                      "orange" };
 		robot.m_choices      = robots;
 		robot.m_choice_count = std::size( robots );
 		m_robot_setting      = find_or_add( robot );
-		m_pings_setting      = find_or_add( { pings_setting, "client", "Practice", "Partner pings and taunts",
-		                                      "The recorded partner pings, counts down and taunts where its runner did in the run.", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
 		m_timing_setting     = find_or_add( timing_setting_info( ) );
 		m_row_setting        = find_or_add( { row_setting, "client", "Practice", "Recorded partner",
 		                                      "Replays a board run's partner as the other robot while on. Switching it on starts this coop chamber again with it.",
 		                                      setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
 
 		Events&    events = *m_sources.m_events;
-		const bool ok     = m_robot_setting != invalid_setting && m_pings_setting != invalid_setting &&
-		                m_timing_setting != invalid_setting && m_row_setting != invalid_setting &&
+		const bool ok     = m_robot_setting != invalid_setting && m_timing_setting != invalid_setting && m_row_setting != invalid_setting &&
 		                events.add_listener< map_loaded_event_t >( &on_map_loaded, this ) && events.add_listener< level_start_event_t >( &on_level_start, this ) &&
 		                events.add_listener< mode_changed_event_t >( &on_mode, this ) && events.add_listener< frame_event_t >( &on_frame, this ) &&
 		                events.add_listener< portal_placed_event_t >( &on_portal, this ) && events.add_listener< cm_timer_start_event_t >( &on_timer_start, this ) &&
@@ -175,9 +172,8 @@ namespace p2sr::recorded_partner {
 	bool RecordedPartner::arm_map( const char* map ) {
 		drop( );
 		copy_text( m_map, sizeof( m_map ), map );
-		const char* robot = m_sources.m_config->text( m_robot_setting );
-		m_robot           = robot && std::strcmp( robot, "blue" ) == 0 ? robot_t::blue : robot_t::orange;
-		m_fetching        = true;
+		m_robot    = partner_robot( );
+		m_fetching = true;
 		m_replay.set_slot( robot_slot( m_robot ) );
 		fetch( );
 		return true;
@@ -234,6 +230,17 @@ namespace p2sr::recorded_partner {
 	void RecordedPartner::sync( const partner_sync::event_t& event ) {
 		if( m_sources.m_sync )
 			m_sources.m_sync( m_sources.m_context, event );
+	}
+
+	// the partner says why it waits or fell, under its runner's name for
+	// either robot: each line once a wait.
+	void RecordedPartner::chat( partner_sync::wait_t wait, bool fell ) {
+		char text[ 160 ];
+		if( !m_lines.say( m_replay.demo( ).m_runner, wait, fell, text, sizeof( text ) ) )
+			return;
+		console_print( "[p2sr] recorded_partner: says \"%s\"\n", text );
+		if( m_sources.m_chat )
+			m_sources.m_chat( m_sources.m_context, slot( ) + 1, text );
 	}
 
 	void RecordedPartner::say( const char* text ) {
@@ -325,8 +332,8 @@ namespace p2sr::recorded_partner {
 	}
 
 	// a link the partner stands at (#1429): once it has stood cue_after the
-	// HUD says what it waits for, and when it is freed, how long it stood
-	// (ours: our run's time).
+	// partner says what it waits for, and when it is freed, the log gets how
+	// long it stood (ours: our run's time).
 	void RecordedPartner::cue_wait( std::int32_t ours ) {
 		const std::vector< link_t >&       links   = m_replay.demo( ).m_links;
 		const std::vector< link_state_t >& states  = m_replay.link_states( );
@@ -346,13 +353,12 @@ namespace p2sr::recorded_partner {
 		if( m_stand_cued != body_reason_t::none || blocked == m_cued || now.m_blocked < cue_after || !sync_wait( links[ static_cast< std::size_t >( blocked ) ], wait ) )
 			return;
 		m_cued = blocked;
-		console_print( "[p2sr] recorded_partner: Partner waiting %s\n", partner_sync::waits_for( wait ) );
-		sync( { partner_sync::kind_t::waiting, 0, 0, wait } );
+		chat( wait, false );
 	}
 
-	// its body stands (partner_body.h), at a link or not: the HUD says why as
-	// soon as it counts as a wait, and how long it stood once it goes on (a
-	// link's wait is said by cue_wait).
+	// its body stands (partner_body.h), at a link or not: the partner says why
+	// as soon as it counts as a wait, and the log gets how long it stood once
+	// it goes on (a link's wait is cue_wait's).
 	void RecordedPartner::cue_stand( std::int32_t ours ) {
 		const body_reason_t reason = m_replay.stand( );
 		if( reason == body_reason_t::none ) {
@@ -368,11 +374,7 @@ namespace p2sr::recorded_partner {
 			return;
 		m_stand_cued = reason;
 		m_fell_cued  = fell;
-		partner_sync::event_t event{ partner_sync::kind_t::waiting, 0, 0, stand_wait( reason ) };
-		event.m_fell  = fell;
-		event.m_stand = !fell;
-		console_print( "[p2sr] recorded_partner: %s\n", fell ? partner_sync::fell_for( event.m_wait ) : partner_sync::stands_for( event.m_wait ) );
-		sync( event );
+		chat( stand_wait( reason ), fell );
 	}
 
 	void RecordedPartner::body_status( char* text, std::size_t size ) const noexcept {
@@ -443,7 +445,8 @@ namespace p2sr::recorded_partner {
 		partner.m_stand_cued                 = body_reason_t::none;
 		partner.m_run_origin                 = event.m_tick;
 		partner.m_rewound                    = false;
-		partner.sync( { partner_sync::kind_t::level, 0, 0, { }, partner.m_robot == robot_t::orange } );
+		partner.m_lines.clear( );
+		partner.sync( { partner_sync::kind_t::level } );
 		if( partner.m_robot == robot_t::blue )
 			partner.m_sources.m_run( partner.m_sources.m_context, "p2sr_switch_robot" );
 		partner.m_replay.set_exact( partner.is_exact( ) );
@@ -537,6 +540,13 @@ namespace p2sr::recorded_partner {
 			m_left_to_menu = true;
 			return;
 		}
+		// You play changed: this chamber starts again with the robots swapped.
+		// compared here, so a change taken back before this frame starts nothing.
+		if( m_robot != partner_robot( ) && !state.m_loading && partner_map( state.m_map ) && ( !armed( ) || std::strcmp( state.m_map, m_map ) == 0 ) ) {
+			console_detail( "[p2sr] recorded_partner: You play changed, so %s starts again\n", state.m_map );
+			m_sources.m_start( m_sources.m_context, state.m_map );
+			return;
+		}
 		if( m_fetching )
 			fetch( );
 		if( m_replay.done( ) )
@@ -546,11 +556,10 @@ namespace p2sr::recorded_partner {
 
 		if( m_sources.m_timer_ticks )
 			m_replay.timer_ticks( state.m_tick, m_sources.m_timer_ticks( m_sources.m_context ) );
-		const Config& config = *m_sources.m_config;
 		// Partner timing, for the next level start.
 		m_replay.set_exact( is_exact( ) );
 		m_replay.watch( state.m_player );
-		const follow_t did = m_replay.follow( state.m_tick, state.m_partner, config.toggle( m_pings_setting ) );
+		const follow_t did = m_replay.follow( state.m_tick, state.m_partner );
 		if( did == follow_t::failed ) {
 			say( "The game refused to place the partner on its run, so there is no recorded partner" );
 			stop( );
@@ -561,8 +570,11 @@ namespace p2sr::recorded_partner {
 		const std::int32_t ours = state.m_tick - m_run_origin;
 		if( m_rewound ) {
 			m_rewound = false;
+			m_lines.clear( );
 			sync( { partner_sync::kind_t::rewind, ours } );
 		}
+		if( m_replay.stand( ) != body_reason_t::none || m_replay.blocked_link( ) >= 0 )
+			m_lines.waits( state.m_tick );
 		cue_wait( ours );
 		cue_stand( ours );
 		if( did == follow_t::ended ) {

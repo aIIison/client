@@ -31,7 +31,6 @@
 #include "map_from_challenge.h"
 #include "hud/hud.h"
 #include "hud/hud_editor.h"
-#include "hud/partner_sync_hud.h"
 #include "latency_rows.h"
 #include "leaderboard_guard.h"
 #include "load_hooks.h"
@@ -674,8 +673,8 @@ namespace p2sr {
 		viewsnaps::ViewsnapsPage  m_viewsnaps_page;
 		bool                      m_viewsnaps_ready{ };  // installed; available once the raw mouse read is hooked too (fixes_installed)
 
-		// the recorded partner's sync with the runner on the HUD (#1429).
-		hud::PartnerSyncHud m_partner_sync_hud;
+		// the recorded partner's waits in the level, for the run-finished panel (#1429).
+		partner_sync::log_t m_partner_waits;
 
 		// the update check (#385) runs on the leaderboard's worker, so it is
 		// declared first: the worker stops before it goes.

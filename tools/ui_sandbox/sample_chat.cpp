@@ -1,5 +1,6 @@
 #include "sample_chat.h"
 
+#include "recorded_partner/partner_sync.h"
 #include "screen_input.h"
 
 #include <cstdio>
@@ -62,6 +63,12 @@ namespace p2sr::sandbox {
 		if( state == "fade" )
 			m_config.set_integer( m_config.find( chat::Chat::line_seconds_setting ), 2 );
 		m_ui.set_hud_visible( true );
+		if( state == "partner" ) {
+			using partner_sync::wait_t;
+			m_chat.receive( 2, 0, ( std::string{ "Ridley: " } + partner_sync::waits_line( wait_t::contact ) ).c_str( ), this );
+			m_chat.receive( 2, 0, ( std::string{ "Ridley: " } + partner_sync::fell_line( wait_t::blocked ) ).c_str( ), this );
+			return true;
+		}
 		for( const sample_line_t& line : lines )
 			m_chat.receive( line.m_player, 0, line.m_text, this );
 		// box and select: the UI attaches after start, so the box opens at

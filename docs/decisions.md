@@ -31,6 +31,26 @@ adapts as a real partner would.
 wait there like on the ground, so it waits next to its shot and not a jump before it. Its own portal is
 in place for its own next step through it, whether its shot waited for the player or went wide.
 
+### 2026-12-22 · maintainer · The recorded partner says its waits and falls in the chat
+**Decision:** what the recorded partner waits for and why it fell are chat lines from the partner, like
+a player's, under its runner's name for either robot. There is no HUD element for it.
+**Means:** the Recorded partner HUD element is gone; a saved layout that names it loads as before. The
+lines are local and come once a wait. The Splits tab still lists the waits with their times.
+[recorded_partner.md](recorded_partner.md) (What the player sees) says so.
+
+### 2026-12-22 · maintainer · The recorded partner always pings and taunts
+**Decision:** Partner pings and taunts is no longer an option: the recorded partner always pings,
+counts down and taunts where its runner did.
+**Means:** the setting and its rows are gone, and a value left in an old settings file is dropped as
+it loads. [recorded_partner.md](recorded_partner.md) says so.
+
+### 2026-12-22 · maintainer · You play in Session settings takes effect in the running chamber
+**Decision:** changing You play (Blue or Orange) while a recorded partner is on has to switch the
+roles in the chamber being played, not only in the next one started.
+**Means:** the change starts the chamber again with the player as the other robot and the partner
+replaying the other side. Changed back before that, or with no partner on, nothing starts.
+[recorded_partner.md](recorded_partner.md) (The session) says so.
+
 ### 2026-12-21 · maintainer · Game tests run sped up, and several at once
 **Decision:** hidden game tests shouldn't run at the game's own speed one after another when their
 result doesn't depend on it.
@@ -2466,7 +2486,7 @@ replaced decision appears only in its current form.
 - One scan of the run finds what each robot uses of the other's; the partner keeps it, times itself to it or waits until the player is ready. [12-21](decisions-archive.md#2026-12-21--maintainer--one-relation-scan-instead-of-a-hold-per-mechanic) (also 12-21)
 - It plays only the record's route; on another it stands and says what it needs. [12-22](decisions-archive.md#2026-12-22--maintainer--the-partner-only-has-to-play-the-records-route)
 - After a fall it stays down until a run start, a restart or a savestate load; it takes no damage, and no second try is built. [12-22](decisions-archive.md#2026-12-22--maintainer--a-partner-that-fell-stays-down) (also 12-22)
-- No meeting points, no catch up, no savestates at them; a stuck partner isn't moved on. The HUD element and the Splits tab show its waits, in Practice mode. [12-22](decisions-archive.md#2026-12-22--maintainer--meeting-points-are-removed) (also 12-21, 12-19)
+- No meeting points, no catch up, no savestates at them; a stuck partner isn't moved on. The chat and the Splits tab show its waits, in Practice mode. [12-22](decisions-archive.md#2026-12-22--maintainer--meeting-points-are-removed) (also 12-21, 12-19)
 - Partner timing is Adaptive (default) or Exact, by those names everywhere (saved as `adaptive`, `strict`); Exact never waits. [12-21](decisions-archive.md#2026-12-21--maintainer--partner-timing-reads-adaptive--exact-setting-rows-grow-to-fit) (also 12-20)
 - A player's portal counts for the partner when its opening overlaps the run's portal, on the same surface. [12-19](decisions-archive.md#2026-12-19--maintainer--a-runners-portal-counts-for-the-partners-wait-anywhere-over-the-runs)
 - Every coop chamber's record pair has to finish with either robot as the partner; stalls are fixed at their cause, never per map or with faked game events. [12-20](decisions-archive.md#2026-12-20--maintainer--recorded-partner-finishes-every-coop-chamber-on-both-sides) (also 12-20)

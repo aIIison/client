@@ -259,7 +259,7 @@ released: it stands at its takeoff.
   further on than it would be by now. Back on the ground it does so where it landed as the run's did (a
   bridge that came a few ticks late). Two robots that bump lose a few ticks and fly on. Where the run's
   robots touched in the air, R is in nobody's way.
-- **Otherwise it stays down** where it comes to rest, and the HUD says what was missing. In challenge mode
+- **Otherwise it stays down** where it comes to rest, and it says in the chat what was missing. In challenge mode
   the player resets then anyway. A run start, a restart or a savestate load puts it back on its track.
 
 On the record's pace P never falls. A late player finds it standing at its takeoff: a fall there is a
@@ -311,9 +311,9 @@ neither robot doing anything after it, a bump off P isn't a tie: robots crowd at
 
 | Tie | When | What P does |
 |---|---|---|
-| **keep**: "Partner keeps this for you" | P ended the thing after the touch began | stands on its last ground tick before that act, until R's touch is over, or as far along as the run's R was at that tick. A pair asks for as many trips as the run's R had made |
-| **sync**: "Partner waits for your jump" | R touched it in a flight, and P made it during that flight | from the first ground tick after R's takeoff (none at rest in a funnel) to the touch, it is never further than R is along that flight |
-| **ready**: "Partner waits for you to be in place" | P threw R an object; or it did the act of a keep or sync in the air, with no ground to stand on; or R goes through a pair once more after the keep | stands on its last ground tick before the act until R is in time for the touch |
+| **keep**: "Keeping this for you" | P ended the thing after the touch began | stands on its last ground tick before that act, until R's touch is over, or as far along as the run's R was at that tick. A pair asks for as many trips as the run's R had made |
+| **sync**: "Waiting for your jump" | R touched it in a flight, and P made it during that flight | from the first ground tick after R's takeoff (none at rest in a funnel) to the touch, it is never further than R is along that flight |
+| **ready**: "Waiting for you to get in place" | P threw R an object; or it did the act of a keep or sync in the air, with no ground to stand on; or R goes through a pair once more after the keep | stands on its last ground tick before the act until R is in time for the touch |
 
 - **The measure** is the record's pace: both push along a way they know and trust the other to be there. A
   wait ends at once when what it waits for is there, and in doubt P goes. None is added for a player who
@@ -460,7 +460,7 @@ player's own command (docs/re/coop.md, "A partner's pings, countdowns and taunts
 | a plain ping: only its player's pointing condition | a `look` ping where the run's view points at that tick, found with a VScript trace from P's eye |
 | a taunt: the taunting condition and `m_szTauntForce` | `cmd<N> taunt <name>` |
 
-One more than 3 ticks late is skipped. The **Partner pings and taunts** row turns them off.
+One more than 3 ticks late is skipped.
 
 No board demo with a ping is at hand, so `tests/game/recorded_partner_pings.cfg` runs on a demo recorded
 here: a Solo Co-op run whose recording player is orange and pings and taunts, saved as the file the client
@@ -479,7 +479,8 @@ takes for the board's download, `<data>/demo_cache/board_<id>.dem`.
 - **You play** (Blue or Orange): P plays the other robot. The setting holds P's robot
   (`recorded_partner_robot`; `orange`, the default, is You play Blue). Playing orange goes through
   `p2sr_switch_robot` at the level's start: the spawn, the triggers, the view and the ghost are orange's,
-  the time and splits the run's.
+  the time and splits the run's. Changed while a session's chamber runs, it starts that chamber again
+  (`Client::start_partner`) with the robots swapped (`RecordedPartner::frame`).
 - **The scoreboard** shows an orange P under its runner's name, through the engine's `name2`, given back
   when the session ends ([re/coop.md](re/coop.md#the-second-players-name-855)). A blue P is the first
   player, whose name is the player's own Steam name: left alone.
@@ -488,21 +489,25 @@ takes for the board's download, `<data>/demo_cache/board_<id>.dem`.
 
 ## What the player sees
 
-- **On the HUD** (the **Recorded partner** element, `hud/partner_sync_hud`), rows that fade in and out:
-  - why its body stands, from 0.10 s on: "Partner waits for your portals", "You are in the partner's
-    way", "Partner waits at a shut door", "A bridge is in the partner's way", "Partner has nothing to
-    stand on", "Partner waits for the funnel", and the ties' three. Once it fell, what was
-    missing: "Partner fell: no portals", "you were in its way", "the door was shut", "a bridge was in its
-    way", "nothing to stand on" or "no funnel";
-  - after 10 s at a link (`cue_after`), "Partner waiting" and what for: "for your portal", "for the
-    fizzler", "for your bridge", "for your press", "for the cube", "for you to pass", "for the gel";
-  - when a wait of 0.10 or more ends, "Waited 0.40 for your portal", for 3 s.
+- **In the chat** P says why it waits or fell, as a line of its own (`RecordedPartner::chat`, words in
+  `partner_sync`). The line is local, never sent to a server, and carries the runner's name for either
+  robot, in P's robot's colour. Each line comes once a wait; a wait that goes on again for less than 0.10
+  is still the same one. Nothing is said when a wait ends, at a restart or in Exact:
+  - why its body stands, from 0.10 s on: "Waiting for your portals", "You're in my way", "Waiting for the
+    door", "A bridge is in my way", "I have nothing to stand on", "Waiting for the funnel", and the ties'
+    three. Once it fell, what was missing: "Fell, no portals", "Fell, you were in my way", "Fell, the
+    door was shut", "Fell, a bridge was in my way", "Fell, nothing to stand on" or "Fell, no funnel";
+  - after 10 s at a link (`cue_after`), what for: "Waiting for your portals", "for the fizzler", "for
+    your bridge", "for your press", "for the cube", "for you to pass", "for the gel".
+
+  With the client's chat off (its feature or the HUD), the line is only in the console: the client has no
+  way to print into the game's own chat.
 - **On the run-finished panel** the Splits tab lists P's waits in order: what for, our run's time when
   it was over, how long.
 - **In `p2sr_status`:** `partner body: on track`, `stands (<reason>)` (a keep with its thing: `stands
   (keep: funnel)`), `released (<reason>)`, `exact`, or `none`. The log's detail lines name each stand,
   fall and jump taken up again with its track tick and server tick.
-- **Settings > Practice > Recorded partner:** You play, Partner pings and taunts, Partner timing. The
+- **Settings > Practice > Recorded partner:** You play, Partner timing. The
   Session settings have the partner's switch (`tool_recorded_partner`).
 - **The Practice screen** has a Recorded partner part on a coop map: You play, Partner timing, the run it
   plays with its runners and time, and its demo's state. Showing it starts the download.
