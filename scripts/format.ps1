@@ -5,17 +5,26 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 
-$clangFormatCommand = Get-Command clang-format -ErrorAction SilentlyContinue
-$clangFormatPath = if ($clangFormatCommand) { $clangFormatCommand.Source } else { $null }
-if (-not $clangFormatPath -and -not $IsLinux) {
-    $bundled = Get-ChildItem 'C:\Program Files\Microsoft Visual Studio\2022' `
-        -Recurse -Filter clang-format.exe -ErrorAction SilentlyContinue |
-        Where-Object { $_.FullName -match '\\Llvm\\bin\\clang-format\.exe$' } |
-        Select-Object -First 1
-    if ($bundled) { $clangFormatPath = $bundled.FullName }
+# one version, local and CI: other versions break lines differently.
+$version = '19.1.5'
+$candidates = @(Get-Command clang-format -All -ErrorAction SilentlyContinue | ForEach-Object Source)
+if (-not $IsLinux) {
+    $candidates += @(Get-ChildItem 'C:\Program Files\Microsoft Visual Studio\2022\*\VC\Tools\Llvm\bin\clang-format.exe' `
+        -ErrorAction SilentlyContinue | ForEach-Object FullName)
+}
+$clangFormatPath = $null
+$found = @()
+foreach ($candidate in $candidates) {
+    $reported = "$(& $candidate --version)"
+    if ($reported -match "version $([regex]::Escape($version))(\s|$)") {
+        $clangFormatPath = $candidate
+        break
+    }
+    $found += "$candidate ($reported)"
 }
 if (-not $clangFormatPath) {
-    throw 'clang-format was not found. Install LLVM or the Visual Studio C++ Clang tools.'
+    $others = if ($found) { " Found only: $($found -join '; ')." } else { '' }
+    throw "clang-format $version was not found; install it with: pip install clang-format==$version.$others"
 }
 
 # third_party is vendored as-is and never formatted.

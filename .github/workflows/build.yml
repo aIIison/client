@@ -50,11 +50,13 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v6
 
-      # formatting is checked once, here, so every contributor matches one
-      # clang-format version.
+      # formatting is checked once, here, with the one clang-format version
+      # scripts/format.ps1 pins.
       - name: Check C++ formatting
         shell: pwsh
-        run: ./scripts/format.ps1 -Check
+        run: |
+          pip install clang-format==19.1.5
+          ./scripts/format.ps1 -Check
 
       # a pinned ccache release, checked against its SHA-256.
       - name: Install ccache
