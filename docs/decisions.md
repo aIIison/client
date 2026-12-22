@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-22 · maintainer · The map goes as in the recorded partner's run
+**Decision:** the maps on which the recorded partner still had small faults are fixed before beta.11. What
+a dropper lets fall is partly chance and often decides a route, so it should come as it did in the run.
+**Means:** a cube or ball that falls in our game takes the run's way at the run's time, and a run with a
+recorded partner starts at the run's own server tick, so that the map's timers are as far as then
+([recorded_partner.md](recorded_partner.md), The timeline and Outcomes). A restart takes that much
+longer; the wait goes by at ten times the speed and isn't part of the run.
+
 ### 2026-12-22 · maintainer · Exact is the recording, tick for tick
 **Decision:** the Exact timing has to be a true replica of the run's demo. Adaptive is liked as it is and
 stays; only a fault it shares with Exact is fixed in both.

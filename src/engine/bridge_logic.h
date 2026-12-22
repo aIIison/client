@@ -121,6 +121,12 @@ namespace p2sr {
 			m_started = false;
 		}
 
+		// back in a savestate: what the level had, with the tick wanted now.
+		void restore( const RunStartHold& saved ) noexcept {
+			m_rules   = saved.m_rules;
+			m_started = saved.m_started;
+		}
+
 	private:
 		static constexpr std::int32_t unhurried_ticks{ 30 };
 

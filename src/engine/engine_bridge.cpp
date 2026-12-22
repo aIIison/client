@@ -1429,9 +1429,9 @@ namespace p2sr {
 		if( done.m_ok && done.m_op == savestate_op_t::save ) {
 			m_savestate_trackers[ done.m_slot ] = savestate_trackers_t{ m_level, m_cm_timer, m_run_start };
 		} else if( done.m_ok ) {
-			m_level     = m_savestate_trackers[ done.m_slot ].m_level;
-			m_cm_timer  = m_savestate_trackers[ done.m_slot ].m_cm_timer;
-			m_run_start = m_savestate_trackers[ done.m_slot ].m_run_start;
+			m_level    = m_savestate_trackers[ done.m_slot ].m_level;
+			m_cm_timer = m_savestate_trackers[ done.m_slot ].m_cm_timer;
+			m_run_start.restore( m_savestate_trackers[ done.m_slot ].m_run_start );
 			// the load kept the held keys as they are (#1402); a button it
 			// couldn't keep is as it was at the save, so it goes up (#801).
 			release_buttons( savestates::keeps_held_input( ) );

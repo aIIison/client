@@ -793,12 +793,17 @@ namespace p2sr::tests {
 			const bool kept = start.waits( ) && start.hurries( 200 ) && !start.hurries( 270 ) && !start.due( 297 ) && start.due( 298 ) == &rules && !start.waits( ) && !start.due( 299 );
 			start.level_end( );
 			const bool again = start.waits( ) && start.keep( &rules, 104 );
+			// a savestate from before the start, with another tick wanted since.
+			RunStartHold later;
+			later.want( 200 );
+			later.restore( start );
+			const bool back = later.waits( ) && !later.due( 199 ) && later.due( 200 ) == &rules;
 			// the partner is gone, or its run started before ours.
 			start.want( -1 );
 			const bool let_go = !start.waits( ) && start.due( 110 ) == &rules && !start.due( 111 );
 			start.level_end( );
 			start.want( 100 );
-			return at_once && unknown && kept && again && let_go && !start.keep( &rules, 104 ) && !start.waits( );
+			return at_once && unknown && kept && again && back && let_go && !start.keep( &rules, 104 ) && !start.waits( );
 		}
 
 		// every level event fires exactly once, and restart only for the same

@@ -683,9 +683,17 @@ namespace p2sr::tests {
 			rig.m_replay.timer_started( 1000 );
 			rig.follow( 1000, 1010 );
 			const bool plays = rig.m_replay.track( ) == 610.0 && rig.m_placements > 0 && rig.command( 1011 ).m_forward != 0.0f;
-			if( !( stands && plays ) )
-				std::printf( "    starts later: stands %d, plays %d from %.1f\n", stands, plays, rig.m_replay.track( ) );
-			return stands && plays;
+			// before the run's own tick it knows when that will be.
+			hold_rig_t held;
+			held.m_replay.start( starts_later );
+			held.follow( 500, 599 );
+			const bool waits = held.m_placements == 0 && held.m_signals.empty( ) && held.command( 600 ).m_forward != 0.0f;
+			held.m_replay.timer_started( 600 );
+			held.follow( 600, 610 );
+			const bool on = held.m_replay.track( ) == 610.0 && held.m_placements > 0;
+			if( !( stands && plays && waits && on ) )
+				std::printf( "    starts later: stands %d, plays %d from %.1f; waits %d, on %d\n", stands, plays, rig.m_replay.track( ), waits, on );
+			return stands && plays && waits && on;
 		}
 
 		// what the run's client used goes to our server as ours: a map's
@@ -1768,6 +1776,7 @@ namespace p2sr::tests {
 			const auto height = []( std::int32_t into ) { return std::max( 500.0f - static_cast< float >( into * into ) / 6.0f, 350.0f ); };
 			for( std::int32_t into = 0; into <= 30; ++into )
 				( into % 2 == 0 ? own : others ).push_back( placed( 20, 650 + into, static_cast< float >( into ), height( into ) ) );
+			own.push_back( placed( 20, 681, 30.0f, height( 30 ) ) );
 			// thrown by a player from 700 on; and fallen in one's hands, and too little.
 			own.push_back( event( 20, 690, demos::object_event_t::held ) );
 			own.push_back( event( 20, 700, demos::object_event_t::dropped ) );
@@ -1784,6 +1793,16 @@ namespace p2sr::tests {
 				return false;
 			}
 
+			// one that went out of sight as it fell (into a portal) was as fast there.
+			own.resize( 13 );
+			others.resize( 11 );
+			std::vector< partner_fall_t > lost;
+			falls_from( own, others, lost );
+			if( lost.size( ) != 1 || falls[ 0 ].m_path.back( ).m_velocity.m_z != 0.0f || lost[ 0 ].m_path.back( ).m_velocity.m_z > -300.0f ) {
+				std::printf( "    falls: %zu lost, %.0f at its end\n", lost.size( ), lost.empty( ) ? 0.0 : static_cast< double >( lost[ 0 ].m_path.back( ).m_velocity.m_z ) );
+				return false;
+			}
+
 			// ours is on the way at its height, as fast, near it.
 			const vector_t at{ 10.0f, 5.0f, height( 12 ) };
 			const bool     matched = fall_tick( falls[ 0 ], at, 4.0f ) == 662 && fall_tick( falls[ 0 ], at, 0.5f ) == -1 && fall_tick( falls[ 0 ], { 70.0f, 0.0f, at.m_z }, 4.0f ) == -1 &&
@@ -1793,15 +1812,21 @@ namespace p2sr::tests {
 			// run's: it eases onto that one's way, as long after it left its place;
 			// 10 ticks later it is where the run's was by then. one made in the air
 			// goes on from its height; in a hand it stays there.
-			const auto played = [ & ]( std::int32_t first, std::int32_t taken, const player_state_t& runner, bool lay = true ) {
+			const auto played = [ & ]( std::int32_t first, std::int32_t taken, const player_state_t& runner, bool lay = true, std::int32_t start = 1000 ) {
 				replay_demo_t demo = walking_run( );
 				demo.m_falls       = falls;
+				if( start == starts_later )
+					demo.m_run_start = 1080;
+				for( partner_fall_t& fall : demo.m_falls ) {
+					for( demos::demo_moment_t& place : fall.m_path )
+						place.m_tick += start == starts_later ? 400 : 0;
+				}
 				hold_rig_t rig( demo, true );
 				rig.m_runner = runner;
 				const server_entity_t cube{ "prop_weighted_cube", { 9.0f, 0.0f, 500.0f }, { }, {} };
 				if( lay )
 					rig.m_entities[ 9 ] = cube;
-				rig.m_replay.start( 1000 );
+				rig.m_replay.start( start );
 				std::vector< vector_t > way;
 				for( std::int32_t tick = 1001; tick <= first + 25; ++tick ) {
 					if( tick == first && !lay )
@@ -1827,12 +1852,14 @@ namespace p2sr::tests {
 				return same;
 			};
 			const std::vector< vector_t > way = played( 1070, -1, { } ), held = played( 1070, 1085, { } );
-			const bool                    same = runs( way, 0 ) && runs( played( 1060, -1, { } ), 10 ) && runs( played( 1070, -1, { }, false ), 0, 22 );
-			player_state_t                under{ };
+			const bool                    same = runs( way, 0 ) && runs( played( 1060, -1, { } ), 10 ) && runs( played( 1070, -1, { }, false ), 0, 22 ) &&
+			                  runs( played( 1050, -1, { }, true, starts_later ), 0 );  // over the run's start at 1080
+			player_state_t under{ };
 			under.m_known             = true;
 			under.m_position          = { 15.0f, 0.0f, 340.0f };
 			const vector_t met        = played( 1070, -1, under ).back( );
-			const bool     left_alone = apart( held.back( ), held[ 15 ] ) == 0.0f && apart( held[ 14 ], way[ 14 ] ) == 0.0f && met.m_z > 340.0f + player_height;
+			const bool     early      = played( 1020, -1, { }, true, starts_later ).back( ).m_x == 9.0f;  // before the start, and not at the run's time
+			const bool     left_alone = early && apart( held.back( ), held[ 15 ] ) == 0.0f && apart( held[ 14 ], way[ 14 ] ) == 0.0f && met.m_z > 340.0f + player_height;
 			if( !( matched && same && left_alone ) )
 				std::printf( "    falls: matched %d same %d left alone %d\n", matched, same, left_alone );
 			return matched && same && left_alone;

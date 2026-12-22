@@ -37,6 +37,10 @@ namespace p2sr::recorded_partner {
 					// a dropper's doors push it about before it goes.
 					const bool lay = loose.m_lay && apart( path.front( ).m_position, path[ from ].m_position ) <= fall_reach;
 					falls.push_back( { entity, { path.begin( ) + ( lay ? 0 : static_cast< std::ptrdiff_t >( from ) ), path.begin( ) + static_cast< std::ptrdiff_t >( still ) + 1 }, lay } );
+					// lost from sight on its way, into a portal say: ours goes on as fast.
+					path_points_t& way = falls.back( ).m_path;
+					if( still + 1 == path.size( ) )
+						way.back( ).m_velocity = moment_velocity( way, way.size( ) - 1 );
 					break;
 				}
 			}
@@ -172,7 +176,8 @@ namespace p2sr::recorded_partner {
 					from = tick;
 				}
 			}
-			if( !way )
+			// before the run's start it is the map's own clock, the same as in the run.
+			if( !way || ( server_tick < m_start_tick && std::abs( from - now ) > fall_look_ticks ) )
 				continue;
 			const std::int32_t since_left = way->m_path.front( ).m_tick + server_tick - seen.m_left;
 			if( way->m_lay && seen.m_left >= 0 && std::abs( since_left - from ) <= fall_spread )

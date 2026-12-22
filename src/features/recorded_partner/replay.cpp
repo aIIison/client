@@ -938,12 +938,12 @@ namespace p2sr::recorded_partner {
 	// kept counting from the old start, and after the move back skipped what
 	// they had passed or held syncs off (#1108).
 	void Replay::timer_started( std::int32_t tick ) {
-		if( !m_source_set || m_start_tick < 0 || tick == m_start_tick )
+		if( !m_source_set || m_start_tick < 0 )
 			return;
 
-		console_detail( "[p2sr] %s: our timer started at server tick %d, the run's at %d: the run plays from there (it played from %d)\n", m_name, tick,
-		                m_demo.m_run_start, m_start_tick );
-		start( tick );
+		console_detail( "[p2sr] %s: our timer started at server tick %d, the run's at %d\n", m_name, tick, m_demo.m_run_start );
+		if( tick != m_start_tick )
+			start( tick );
 	}
 
 	void Replay::report_off( ) {
@@ -1011,10 +1011,18 @@ namespace p2sr::recorded_partner {
 	}
 
 	follow_t Replay::follow( std::int32_t server_tick, const player_state_t& player ) {
-		if( !ready( ) || m_start_tick < 0 || server_tick < m_start_tick || server_tick == m_last_tick )
+		if( !ready( ) || m_start_tick < 0 || server_tick == m_last_tick )
 			return follow_t::none;
+		if( m_start_tick == starts_later && server_tick < m_demo.m_run_start )
+			m_start_tick = m_demo.m_run_start;
 		const std::int32_t ran = m_last_tick >= 0 ? std::max( server_tick - m_last_tick, 1 ) : 1;
 		m_last_tick            = server_tick;
+		if( server_tick < m_start_tick ) {
+			// what a map lets fall before the run already lies as in the run then.
+			if( m_start_tick != starts_later )
+				fall( server_tick, ran );
+			return follow_t::none;
+		}
 		if( !player.m_known )
 			return follow_t::none;
 		// nothing hurts it. a spawn sets it afresh.
