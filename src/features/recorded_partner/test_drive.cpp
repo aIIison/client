@@ -206,7 +206,7 @@ namespace p2sr::recorded_partner {
 			replay.release( );
 			return;
 		}
-		if( !replay.start( event.m_tick ) ) {
+		if( !replay.start( m_sources.m_run_start_waits && m_sources.m_run_start_waits( m_sources.m_replay.m_context ) ? starts_later : event.m_tick ) ) {
 			console_print( "[p2sr] test_drive: player %d's controls can't be taken over in this game, so it isn't driven\n", slot );
 			replay.clear( );
 			return;

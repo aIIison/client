@@ -798,7 +798,7 @@ namespace p2sr::recorded_partner {
 	// a guess (made during the run), it is put along the player's view at the
 	// run's distance from the eye. from the pickup's turn to be done
 	// (outcome_late) to the run's drop, or held_grace past it for a guess.
-	void Replay::hold_objects( std::int32_t tick, const player_state_t& player ) {
+	void Replay::hold_objects( std::int32_t tick, const path_t& player ) {
 		const bool jumped = m_jumped;
 		m_jumped          = false;
 		if( !m_sources.m_entity || !m_sources.m_move )

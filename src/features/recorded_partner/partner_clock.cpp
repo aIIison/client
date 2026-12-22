@@ -351,7 +351,7 @@ namespace p2sr::recorded_partner {
 			}
 			return m_states[ index ].m_since >= 0;
 		case link_kind_t::object:
-			return link.m_reach >= 0.0f ? near( link.m_place, link.m_reach ) : coming( link.m_place, match_reach );
+			return link.m_reach >= 0.0f ? near( link.m_place, link.m_reach ) : coming( link.m_place, std::max( link.m_near, match_reach ) );
 		case link_kind_t::gel: {
 			// its source ran: the sprayer on with the runner's pair where the
 			// recording's was (none of the runner's: the sprayer alone). gel
@@ -568,11 +568,13 @@ namespace p2sr::recorded_partner {
 			}
 			return false;
 		};
-		world.m_runner          = m_watched;
-		world.m_runner_entity   = 2 - m_slot;
-		world.m_players_collide = robots_collide( );
-		world.m_bridges         = bridges( );
-		world.m_gate_entities   = m_gate_entities.data( );
+		const std::int32_t behind = m_newest_server < 0 ? 0 : m_last_tick - m_newest_server;
+		world.m_behind            = behind >= 0 && behind <= max_step ? behind : 0;
+		world.m_runner            = m_watched;
+		world.m_runner_entity     = 2 - m_slot;
+		world.m_players_collide   = robots_collide( );
+		world.m_bridges           = bridges( );
+		world.m_gate_entities     = m_gate_entities.data( );
 		return world;
 	}
 
@@ -760,7 +762,7 @@ namespace p2sr::recorded_partner {
                 if( into == m_asked )
                     return body_reason_t::none;
                 const auto here = static_cast< std::int32_t >( std::floor( start + into ) );
-                m_stand_tie     = standing_tie( m_demo, m_watched, here, m_tie_states );
+                m_stand_tie     = standing_tie( m_demo, m_watched, here, world.m_behind, m_tie_states );
                 if( m_stand_tie >= 0 )
                     return tie_reason( m_demo.m_ties[ static_cast< std::size_t >( m_stand_tie ) ].m_kind );
                 const body_step_t step = next_step( m_demo, here, world );
@@ -879,7 +881,7 @@ namespace p2sr::recorded_partner {
 			m_holds[ index ].m_state = save.m_holds[ index ];
 		m_tie_states = save.m_ties;
 		std::fill( std::begin( m_ring_ticks ), std::end( m_ring_ticks ), -1 );
-		m_last_tick = m_given_tick = m_given_server = m_command_tick = -1;
+		m_last_tick = m_given_tick = m_given_server = m_newest_server = m_command_tick = -1;
 		m_shot_from = m_shot_fire = m_shot_decided = -1;
 		m_blocked_link                             = -1;
 		m_asked                                    = -1.0;

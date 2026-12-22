@@ -7,6 +7,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <utility>
 
 namespace p2sr {
 
@@ -76,6 +77,48 @@ namespace p2sr {
 		bool         m_finished{ };  // stopped at the flags; waits for a reset or a new level
 		float        m_seconds{ };   // the last value seen
 		std::int32_t m_ticks{ };     // the last value seen, in ticks
+	};
+
+	// the game's own start of a coop run (docs/re/coop.md "The run's start"),
+	// kept until the server tick a recorded partner's run started at: a map's
+	// timers and moving things run from its load, so they are as far as in the run.
+	class RunStartHold {
+	public:
+		// the tick to keep it until: later than any for until it is known, -1 for none.
+		void want( std::int32_t tick ) noexcept {
+			m_wanted = tick;
+		}
+
+		// the game starts the run: true to keep it for later.
+		bool keep( void* rules, std::int32_t tick ) noexcept {
+			m_started = m_wanted <= tick;
+			m_rules   = m_started ? nullptr : rules;
+			return !m_started;
+		}
+
+		// the kept start that is due, once; null for none.
+		void* due( std::int32_t tick ) noexcept {
+			if( !m_rules || m_wanted > tick )
+				return nullptr;
+			m_started = true;
+			return std::exchange( m_rules, nullptr );
+		}
+
+		// the run is to start later: the timer counts since the first player
+		// was in, and the start sets it to zero.
+		bool waits( ) const noexcept {
+			return m_wanted >= 0 && !m_started;
+		}
+
+		void level_end( ) noexcept {
+			m_rules   = nullptr;
+			m_started = false;
+		}
+
+	private:
+		std::int32_t m_wanted{ -1 };
+		void*        m_rules{ };
+		bool         m_started{ };
 	};
 
 	// tells when a player starts to crouch fly: the game counts them as in a

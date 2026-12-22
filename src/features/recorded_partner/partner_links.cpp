@@ -387,6 +387,10 @@ namespace p2sr::recorded_partner {
 				link_t link  = make( link_kind_t::object, link_side_t::wait, brought, held.m_from );
 				link.m_place = held.m_path.front( ).m_position;
 				finish( demo, link, held.m_from );
+				// it can still be on its way then, in the runner's hands or thrown.
+				path_t was{ };
+				if( !held.m_coming.empty( ) && held.m_coming.front( ).m_tick <= link.m_block && path_at( held.m_coming, link.m_block, was ) )
+					link.m_near = apart( was.m_position, link.m_place ) + hull_half;
 				if( runner )
 					as_near( link, *runner, link.m_place, held.m_from );
 				out.push_back( link );

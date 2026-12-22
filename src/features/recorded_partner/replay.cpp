@@ -807,13 +807,13 @@ namespace p2sr::recorded_partner {
 		m_start_tick = level_tick;
 		m_last_tick  = -1;
 		m_shot_from = m_shot_fire = m_shot_decided = -1;
-		m_command_tick = m_given_tick = m_given_server = -1;
-		m_view_tick                                    = -1;
-		m_signal_tick                                  = -1;
-		m_next_signal                                  = 0;
-		m_drop_tick                                    = -1;
-		m_next_drop                                    = 0;
-		m_exact                                        = m_exact_next;
+		m_command_tick = m_given_tick = m_given_server = m_newest_server = -1;
+		m_view_tick                                                      = -1;
+		m_signal_tick                                                    = -1;
+		m_next_signal                                                    = 0;
+		m_drop_tick                                                      = -1;
+		m_next_drop                                                      = 0;
+		m_exact                                                          = m_exact_next;
 		sweep_t probe{ };
 		if( !m_exact && ( !m_sources.m_sweep || !m_sources.m_sweep( m_sources.m_context, { }, { }, { }, { 1.0f, 1.0f, 1.0f }, nullptr, 0, -1, probe ) ) ) {
 			m_exact = true;
@@ -979,7 +979,7 @@ namespace p2sr::recorded_partner {
 		report_outcomes( );
 		m_demo         = { };
 		m_last_command = 0;
-		m_last_tick = m_signal_tick = m_drop_tick = m_command_tick = m_given_tick = m_given_server = m_view_tick = -1;
+		m_last_tick = m_signal_tick = m_drop_tick = m_command_tick = m_given_tick = m_given_server = m_newest_server = m_view_tick = -1;
 		m_shot_from = m_shot_fire = m_shot_decided = -1;
 		m_next_signal = m_next_drop = m_next_outcome = 0;
 		m_outcome_tick                               = -1;
@@ -1011,7 +1011,7 @@ namespace p2sr::recorded_partner {
 	}
 
 	follow_t Replay::follow( std::int32_t server_tick, const player_state_t& player ) {
-		if( !ready( ) || m_start_tick < 0 || server_tick == m_last_tick )
+		if( !ready( ) || m_start_tick < 0 || server_tick < m_start_tick || server_tick == m_last_tick )
 			return follow_t::none;
 		const std::int32_t ran = m_last_tick >= 0 ? std::max( server_tick - m_last_tick, 1 ) : 1;
 		m_last_tick            = server_tick;
@@ -1048,7 +1048,6 @@ namespace p2sr::recorded_partner {
 		fly( tick );
 		press_together( tick, server_tick );
 		outcomes( tick, server_tick );
-		hold_objects( tick, player );
 
 		// the server can run fewer of the player's commands in a frame than
 		// it runs ticks, and more in the next: where the player is, the run
@@ -1069,7 +1068,11 @@ namespace p2sr::recorded_partner {
 			if( path_at( m_demo.m_moments, at - 1, before ) )
 				give_rise( path, before );
 		}
-		return place( player, path, ran, at ) ? follow_t::none : fail( );
+		if( !place( player, path, ran, at ) )
+			return fail( );
+		// after it, so what it holds comes through a portal on the same tick.
+		hold_objects( tick, path );
+		return follow_t::none;
 	}
 
 	// as p2-practice plays a partner: each tick it is put where its run
@@ -1402,6 +1405,7 @@ namespace p2sr::recorded_partner {
 		const std::vector< demos::demo_usercmd_t >& commands = replay.m_demo.m_commands;
 		if( commands.empty( ) || replay.m_start_tick < 0 )
 			return false;
+		replay.m_newest_server = std::max( replay.m_newest_server, tick );
 
 		// off its track it makes itself small (no new overlap in the air, no
 		// bounce on repulsion gel) and looks where it looked.

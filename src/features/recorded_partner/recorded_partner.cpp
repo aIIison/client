@@ -187,8 +187,14 @@ namespace p2sr::recorded_partner {
 	}
 
 	// the partner in play goes; the session stays.
+	void RecordedPartner::hold_run_start( std::int32_t tick ) {
+		if( m_sources.m_set_run_start )
+			m_sources.m_set_run_start( m_sources.m_context, tick );
+	}
+
 	void RecordedPartner::drop( ) {
 		m_replay.clear( );
+		hold_run_start( -1 );
 		m_map[ 0 ] = '\0';
 		m_fetching = false;
 		m_demo_path.clear( );
@@ -295,6 +301,8 @@ namespace p2sr::recorded_partner {
 
 		const bool usable = state == demo_state_t::ready && m_demo_path != path;
 		m_fetching        = false;
+		// read in a moment, and then the run's start is known.
+		hold_run_start( starts_later );
 		m_replay.load( m_demo_path, robot_slot( m_robot ), m_demo_ticks, usable ? std::string{ path } : std::string{ }, m_sources.m_game_root ? m_sources.m_game_root( ) : std::string{ } );
 		m_demo_path.clear( );
 	}
@@ -308,6 +316,7 @@ namespace p2sr::recorded_partner {
 		}
 
 		const replay_demo_t& demo = m_replay.demo( );
+		hold_run_start( demo.m_run_start );
 		console_detail( "[p2sr] recorded_partner: %s plays %s from %s's demo of %zu commands, its run from server tick %d (%s) to %d, its first command at %d, "
 		                "its commands %d ticks late%s, %zu pings and taunts, %zu drops, its board time %d ticks\n",
 		                m_map, m_robot == robot_t::blue ? "blue" : "orange", demo.m_runner[ 0 ] ? demo.m_runner : "a runner", demo.m_commands.size( ), demo.m_run_start,
@@ -450,7 +459,7 @@ namespace p2sr::recorded_partner {
 		if( partner.m_robot == robot_t::blue )
 			partner.m_sources.m_run( partner.m_sources.m_context, "p2sr_switch_robot" );
 		partner.m_replay.set_exact( partner.is_exact( ) );
-		if( !partner.m_replay.start( event.m_tick ) ) {
+		if( !partner.m_replay.start( partner.m_sources.m_run_start_waits && partner.m_sources.m_run_start_waits( partner.m_sources.m_context ) ? starts_later : event.m_tick ) ) {
 			partner.say( "The partner can't be played in this game, so there is no recorded partner" );
 			partner.stop( );
 			return;

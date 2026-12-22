@@ -775,6 +775,7 @@ namespace p2sr::tests {
 			run_t                      m_run;
 			std::vector< tie_state_t > m_states;
 			float                      m_speed{ 100.0f };
+			std::int32_t               m_behind{ };  // ticks the newest command is behind the track
 
 			explicit play_t( const run_t& run )
 			    : m_run( run ) {
@@ -797,7 +798,7 @@ namespace p2sr::tests {
 			// and whether the tie then holds a partner at a tick of its track.
 			bool holds( std::int32_t track, const vector_t& place, bool grounded, bool touching = false ) {
 				const player_state_t runner = next( place, grounded, touching );
-				return standing_tie( m_run.m_demo, runner, track, m_states ) == 0;
+				return standing_tie( m_run.m_demo, runner, track, m_behind, m_states ) == 0;
 			}
 			// the run's own runner, at a tick of the partner's track.
 			bool holds( std::int32_t track, std::int32_t runner ) {
@@ -883,6 +884,19 @@ namespace p2sr::tests {
 					++track;
 			}
 			ok = ok && stood <= 1 && track >= 68;
+
+			// with their newest command a tick behind the track, a runner as far as
+			// the run's was then is on time, and one another tick behind isn't.
+			play_t level( catch_run( ) );
+			level.m_behind = 1;
+			bool on_time{ true };
+			for( std::int32_t tick = 31; tick <= 68; ++tick )
+				on_time = on_time && !level.holds( tick, tick - 1 );
+			play_t slow( catch_run( ) );
+			slow.m_behind = 1;
+			for( std::int32_t runner = 28; runner <= 40; ++runner )
+				slow.next( moment_at( slow.m_run.m_demo.m_runner_moments, runner + 1 )->m_position, runner < 30 );
+			ok = ok && on_time && slow.holds( 43, 41 ) && !slow.holds( 43, 42 );
 
 			// a partner that is late goes at once; one that is ahead waits for them.
 			play_t behind( catch_run( ) );

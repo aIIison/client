@@ -189,7 +189,7 @@ namespace p2sr::tests {
 			    !signature_holds( engine.temp_models, engine.xref_temp_models_global, 0 ) ||
 			    !signature_holds( engine.pose_entity, engine.xref_pose_entity_set_cycle + 1, 0 ) ||
 			    !signature_holds( engine.accept_input, 0, engine.accept_input_prologue ) ||
-			    !signature_holds( engine.portal_placement, 0, engine.portal_placement_prologue ) ||
+			    !signature_holds( engine.portal_placement, 0, engine.portal_placement_prologue ) || !signature_holds( engine.coop_start, 0, 0 ) ||
 			    !signature_holds( engine.player_process_usercmds, 0, engine.player_process_usercmds_prologue ) ||
 			    !signature_holds( engine.base_entity_set_abs_origin, 0, 0 ) || !signature_holds( engine.base_entity_set_abs_velocity, 0, 0 ) )
 				return false;
@@ -225,6 +225,7 @@ namespace p2sr::tests {
 			// a detour moves whole bytes the signature fixes, and enough for a jump.
 			const std::size_t prologues[]{ engine.accept_input ? engine.accept_input_prologue : Detour::min_prologue,
 			                               engine.portal_placement ? engine.portal_placement_prologue : Detour::min_prologue,
+			                               engine.coop_start ? engine.coop_start_prologue : Detour::min_prologue,
 			                               engine.player_process_usercmds ? engine.player_process_usercmds_prologue : Detour::min_prologue };
 			for( const std::size_t prologue : prologues ) {
 				if( prologue < Detour::min_prologue || prologue > Detour::max_prologue )
@@ -777,6 +778,27 @@ namespace p2sr::tests {
 			const bool              once = fly.sample( 1, none ) && !fly.sample( 1, none ) && !fly.sample( 2, none );
 			// back in a beam, or out of every beam, ends it; the next one counts again.
 			return calm && once && !fly.sample( 2, 0x1234 ) && fly.sample( 1, none ) && !fly.sample( 0, none ) && fly.sample( 1, none );
+		}
+
+		// the game's start of a coop run goes on at once with no partner, and with one
+		// at its run's tick: once, and again in the next level.
+		bool test_run_start_hold( ) {
+			int          rules{ };
+			RunStartHold start;
+			const bool   at_once = !start.waits( ) && !start.keep( &rules, 104 ) && !start.due( 105 );
+			start.level_end( );
+			start.want( std::numeric_limits< std::int32_t >::max( ) );  // its demo is being read
+			const bool unknown = start.waits( ) && start.keep( &rules, 104 ) && !start.due( 105 );
+			start.want( 298 );
+			const bool kept = start.waits( ) && !start.due( 297 ) && start.due( 298 ) == &rules && !start.waits( ) && !start.due( 299 );
+			start.level_end( );
+			const bool again = start.waits( ) && start.keep( &rules, 104 );
+			// the partner is gone, or its run started before ours.
+			start.want( -1 );
+			const bool let_go = !start.waits( ) && start.due( 110 ) == &rules && !start.due( 111 );
+			start.level_end( );
+			start.want( 100 );
+			return at_once && unknown && kept && again && let_go && !start.keep( &rules, 104 ) && !start.waits( );
 		}
 
 		// every level event fires exactly once, and restart only for the same
@@ -2329,6 +2351,7 @@ namespace p2sr::tests {
 		    { "sweep_filter", test_sweep_filter },
 		    { "sweep_ray", test_sweep_ray },
 		    { "crouch_fly_tracker", test_crouch_fly_tracker },
+		    { "run_start_hold", test_run_start_hold },
 		    { "batch_buttons", test_batch_buttons },
 		    { "replace_commands", test_replace_commands },
 		    { "video_mode_from_config", test_video_mode_from_config },

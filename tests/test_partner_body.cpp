@@ -736,6 +736,26 @@ namespace p2sr::tests {
 			       takeoff( jump_onto( 70, 15 ), none ) == body_reason_t::floor;
 		}
 
+		// onto a bridge out of a portal the runner shoots only as it lands (Bridge
+		// Fling): with them on time it steps there before our game has it, no further.
+		bool test_step_onto_later( ) {
+			const run_t run = jump_onto( 70, 42 );
+			game_t      none;
+			none.m_floor = none.m_pair = none.m_carrier = false;
+			const auto onto                             = [ & ]( std::int32_t tick, float away, std::int32_t behind ) {
+                body_world_t world        = none.world( );
+                world.m_runner.m_position = { 500.0f + away, 0.0f, 0.0f };
+                world.m_behind            = behind;
+                return step_blocked( run.m_demo, tick, world );
+			};
+			const bool ok = onto( 40, 0.0f, 0 ) == body_reason_t::none && onto( 40, 1000.0f, 0 ) == body_reason_t::floor && onto( 41, 0.0f, 0 ) == body_reason_t::floor &&
+			                onto( 41, 0.0f, 1 ) == body_reason_t::none && onto( 42, 0.0f, 1 ) == body_reason_t::floor;
+			if( !ok )
+				std::printf( "    onto later: %d %d %d %d %d\n", static_cast< int >( onto( 40, 0.0f, 0 ) ), static_cast< int >( onto( 40, 1000.0f, 0 ) ), static_cast< int >( onto( 41, 0.0f, 0 ) ),
+				             static_cast< int >( onto( 41, 0.0f, 1 ) ), static_cast< int >( onto( 42, 0.0f, 1 ) ) );
+			return ok;
+		}
+
 		// a jump through a pair of the runner's and, once they moved one of it at 25,
 		// through that.
 		run_t moved_jump( ) {
@@ -1160,6 +1180,7 @@ namespace p2sr::tests {
 		    { "partner body takeoff bridge", test_takeoff_bridge },
 		    { "partner body takeoff on the way", test_takeoff_on_the_way },
 		    { "partner body in time", test_in_time },
+		    { "partner body step onto later", test_step_onto_later },
 		    { "partner body takeoff moved", test_takeoff_moved },
 		    { "partner body touch", test_touch },
 		    { "partner body floor and take up", test_floor_and_take_up },

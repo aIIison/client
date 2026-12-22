@@ -26,6 +26,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <string>
 #include <thread>
 #include <vector>
@@ -833,6 +834,9 @@ namespace p2sr::recorded_partner {
 		failed,  // it can't be placed in this game: it stopped (fail closed)
 	};
 
+	// a start's tick while the run's isn't there yet: its timer's start sets it.
+	inline constexpr std::int32_t starts_later{ ( std::numeric_limits< std::int32_t >::max )( ) };
+
 	class Replay {
 	public:
 		Replay( ) = default;
@@ -1166,7 +1170,7 @@ namespace p2sr::recorded_partner {
 		// says it found. none of ours: the server looks for itself.
 		void use_ours( const demos::usercmd_t& recorded, std::int32_t tick, player_command_t& command );
 		// our object is near the player's eye: in its hands.
-		void hold_objects( std::int32_t tick, const player_state_t& player );
+		void hold_objects( std::int32_t tick, const path_t& player );
 		// ours of an object the run catches put on the run's flight on its
 		// tick (flight_start); passed over by a jump ahead.
 		void fly( std::int32_t tick );
@@ -1184,16 +1188,17 @@ namespace p2sr::recorded_partner {
 		std::int32_t  m_slot{ -1 };
 		replay_demo_t m_demo;
 		bool          m_source_set{ };
-		std::int32_t  m_start_tick{ -1 };    // the server's tick that stands for the run's start
-		std::int32_t  m_last_command{ };     // the run's server tick of its last command
-		std::int32_t  m_last_tick{ -1 };     // the server tick last followed
-		std::int32_t  m_command_tick{ -1 };  // the run's tick of the newest command the player was given
-		std::int32_t  m_given_tick{ -1 };    // the newest run tick whose recorded command it was given, once
-		std::int32_t  m_given_server{ -1 };  // and the server tick it was given for
-		std::int32_t  m_view_tick{ -1 };     // the server tick the view last moved on from
-		std::int32_t  m_view_step{ 1 };      // how many ticks it moved on by
-		float         m_view_since{ };       // seconds since
-		vector_t      m_player_at{ };        // where the player was at the last server tick
+		std::int32_t  m_start_tick{ -1 };     // the server's tick that stands for the run's start
+		std::int32_t  m_last_command{ };      // the run's server tick of its last command
+		std::int32_t  m_last_tick{ -1 };      // the server tick last followed
+		std::int32_t  m_command_tick{ -1 };   // the run's tick of the newest command the player was given
+		std::int32_t  m_given_tick{ -1 };     // the newest run tick whose recorded command it was given, once
+		std::int32_t  m_given_server{ -1 };   // and the server tick it was given for
+		std::int32_t  m_newest_server{ -1 };  // the server tick of the newest command it was asked for
+		std::int32_t  m_view_tick{ -1 };      // the server tick the view last moved on from
+		std::int32_t  m_view_step{ 1 };       // how many ticks it moved on by
+		float         m_view_since{ };        // seconds since
+		vector_t      m_player_at{ };         // where the player was at the last server tick
 		bool          m_ended{ };
 		std::uint32_t m_jumps{ };   // placements further than jump_reach
 		bool          m_jumped{ };  // the last placement was one, not yet seen by hold_objects

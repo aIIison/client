@@ -106,6 +106,10 @@ namespace p2sr::recorded_partner {
 		// running (#916): the run plays where its timer had counted as
 		// many. optional.
 		std::int32_t ( *m_timer_ticks )( void* context );
+		// holds the start of a level's run until this server tick
+		// (EngineBridge::set_run_start), and whether it is still to come. optional.
+		void ( *m_set_run_start )( void* context, std::int32_t tick );
+		bool ( *m_run_start_waits )( void* context );
 		// the client's view of a split-screen player (#931): the partner's
 		// is set to the run's each frame, so its model aims where the
 		// runner looked. optional.
@@ -256,6 +260,7 @@ namespace p2sr::recorded_partner {
 		robot_t      partner_robot( ) const noexcept;  // as set, not as played (m_robot)
 		bool         arm_map( const char* map );
 		void         drop( );
+		void         hold_run_start( std::int32_t tick );
 		void         frame( const game_state_t& state, float frame_time );
 		void         check_view( const game_state_t& state, double drawn );
 		void         report_view( );

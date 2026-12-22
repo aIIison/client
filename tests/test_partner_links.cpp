@@ -478,7 +478,14 @@ namespace p2sr::tests {
 			demo.m_taken.push_back( taken );
 			build_links( demo, nullptr, nullptr );
 			const link_t* brought = find_link( demo, link_kind_t::object, link_side_t::wait );
-			const bool    lies    = brought && brought->m_made == 300 && brought->m_used == 400 && brought->m_block == 399 && brought->m_reach < 0.0f;
+			bool          lies    = brought && brought->m_made == 300 && brought->m_used == 400 && brought->m_block == 399 && brought->m_reach < 0.0f && brought->m_near == 0.0f;
+
+			// still 120 units off when it set out for it (Bridge Catch): as near will do.
+			demo.m_held[ 0 ].m_coming.push_back( { 390, { 400.0f, 120.0f, 0.0f }, { }, { }, 0u, 0u, 390 } );
+			demo.m_held[ 0 ].m_coming.push_back( { 399, { 400.0f, 120.0f, 0.0f }, { }, { }, 0u, 0u, 399 } );
+			build_links( demo, nullptr, nullptr );
+			brought = find_link( demo, link_kind_t::object, link_side_t::wait );
+			lies    = lies && brought && brought->m_near == 120.0f + hull_half;
 
 			// caught in a jump from 250 on, before the runner has it.
 			for( demos::demo_moment_t& moment : demo.m_moments )

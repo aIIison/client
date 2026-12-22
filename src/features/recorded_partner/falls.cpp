@@ -188,6 +188,8 @@ namespace p2sr::recorded_partner {
 				way->m_ours = -1;
 				continue;
 			}
+			// moved below, on to the tick the game is at.
+			way->m_at     = from - ran;
 			way->m_off    = { found.m_position.m_x - path.m_position.m_x, found.m_position.m_y - path.m_position.m_y, found.m_position.m_z - path.m_position.m_z };
 			way->m_easing = fall_look_ticks;
 			console_detail( "[p2sr] %s: ours of %s (%d) falls at run tick %d as the run's %d did at %d: it goes the same way, to %d\n", m_name, found.m_class, way->m_ours, now, way->m_entity,

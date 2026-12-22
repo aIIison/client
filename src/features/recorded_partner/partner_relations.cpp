@@ -628,35 +628,36 @@ namespace p2sr::recorded_partner {
 		if( tie.m_kind == tie_kind_t::sync && ( state.m_along >= 0 || took_off( demo, tie, runner ) ) )
 			on( tie.m_takeoff, touch.m_first );
 		else if( tie.m_kind == tie_kind_t::keep && touching )
-			on( touch.m_first, touch.m_last );
+			on( touch.m_first, tie.m_block );
 		// back at the takeoff, or never off it.
 		if( tie.m_kind == tie_kind_t::sync && runner.m_grounded && state.m_along >= 0 &&
 		    away_at( demo.m_runner_moments, tie.m_takeoff, runner.m_position ) <= away_at( demo.m_runner_moments, state.m_along, runner.m_position ) )
 			state.m_along = none;
 	}
 
-	bool tie_holds( const replay_demo_t& demo, const tie_t& tie, const player_state_t& runner, std::int32_t tick, const tie_state_t& state ) noexcept {
+	bool tie_holds( const replay_demo_t& demo, const tie_t& tie, const player_state_t& runner, std::int32_t tick, std::int32_t behind, const tie_state_t& state ) noexcept {
 		if( state.m_over || tick < tie.m_block || tick > last_held( tie ) )
 			return false;
-		const touch_t& touch = tie.m_touch;
+		const std::int32_t now   = tick - behind;
+		const touch_t&     touch = tie.m_touch;
 		switch( tie.m_kind ) {
 		case tie_kind_t::keep:
 			if( !state.m_touched || state.m_trips < tie.m_uses )
 				return true;
 			// still at it, unless the run's was too: then until they are as far. what they took is theirs.
-			return state.m_touching && touch.m_kind != thing_kind_t::object && ( touch.m_last <= tick || state.m_along < known_at( demo.m_runner_moments, tick ) );
+			return state.m_touching && touch.m_kind != thing_kind_t::object && state.m_along < known_at( demo.m_runner_moments, now );
 		case tie_kind_t::sync:
 			// at rest in a funnel the two hang there: how far along the runner is their place doesn't say.
-			return !rests_at( demo, tick ) && !state.m_touched && known_at( demo.m_runner_moments, tick ) > state.m_along;
+			return !rests_at( demo, tick ) && !state.m_touched && now > tie.m_takeoff && known_at( demo.m_runner_moments, now ) > state.m_along;
 		case tie_kind_t::ready:
-			return !in_time( demo.m_runner_moments, tick, touch.m_last, touch.m_end < 0 ? std::numeric_limits< std::int32_t >::max( ) : touch.m_end - touch.m_last, runner );
+			return !in_time( demo.m_runner_moments, now, touch.m_last, touch.m_end < 0 ? std::numeric_limits< std::int32_t >::max( ) : touch.m_end - touch.m_last, runner );
 		}
 		return false;
 	}
 
-	std::int32_t standing_tie( const replay_demo_t& demo, const player_state_t& runner, std::int32_t tick, const std::vector< tie_state_t >& states ) noexcept {
+	std::int32_t standing_tie( const replay_demo_t& demo, const player_state_t& runner, std::int32_t tick, std::int32_t behind, const std::vector< tie_state_t >& states ) noexcept {
 		for( std::size_t index = 0; stands( demo.m_on_ground, tick ) && index < demo.m_ties.size( ) && index < states.size( ); ++index ) {
-			if( tie_holds( demo, demo.m_ties[ index ], runner, tick, states[ index ] ) )
+			if( tie_holds( demo, demo.m_ties[ index ], runner, tick, behind, states[ index ] ) )
 				return static_cast< std::int32_t >( index );
 		}
 		return none;

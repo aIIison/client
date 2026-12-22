@@ -671,6 +671,23 @@ namespace p2sr::tests {
 			}
 		};
 
+		// the run of a level still to start (held until the recorded one's tick): the
+		// player stands there with none of its commands, then plays from its first.
+		bool test_starts_later( ) {
+			using namespace recorded_partner;
+			hold_rig_t rig;
+			rig.m_replay.start( starts_later );
+			rig.follow( 900, 999 );
+			const player_command_t before = rig.command( 1000 );
+			const bool             stands = rig.m_placements == 0 && !rig.m_moved && rig.m_signals.empty( ) && before.m_forward == 0.0f && before.m_buttons == 0;
+			rig.m_replay.timer_started( 1000 );
+			rig.follow( 1000, 1010 );
+			const bool plays = rig.m_replay.track( ) == 610.0 && rig.m_placements > 0 && rig.command( 1011 ).m_forward != 0.0f;
+			if( !( stands && plays ) )
+				std::printf( "    starts later: stands %d, plays %d from %.1f\n", stands, plays, rig.m_replay.track( ) );
+			return stands && plays;
+		}
+
 		// what the run's client used goes to our server as ours: a map's
 		// button by the run's index, a carried object as a pickup finds it,
 		// through our portal for the run's; none when ours isn't there.
@@ -1810,7 +1827,7 @@ namespace p2sr::tests {
 				return same;
 			};
 			const std::vector< vector_t > way = played( 1070, -1, { } ), held = played( 1070, 1085, { } );
-			const bool                    same = runs( way, 1 ) && runs( played( 1060, -1, { } ), 11 ) && runs( played( 1070, -1, { }, false ), 1, 22 );
+			const bool                    same = runs( way, 0 ) && runs( played( 1060, -1, { } ), 10 ) && runs( played( 1070, -1, { }, false ), 0, 22 );
 			player_state_t                under{ };
 			under.m_known             = true;
 			under.m_position          = { 15.0f, 0.0f, 340.0f };
@@ -3389,6 +3406,7 @@ namespace p2sr::tests {
 		    { "partner jump ticks", test_jump_ticks },
 		    { "partner press ticks", test_press_ticks },
 		    { "partner falls", test_falls },
+		    { "partner clock starts later", test_starts_later },
 		    { "partner gates ball flight", test_ball_flight },
 		    { "partner gates press together", test_press_together },
 		    { "partner gates pickup comes later", test_pickup_comes_later },
