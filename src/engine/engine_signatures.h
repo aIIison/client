@@ -28,6 +28,7 @@ namespace p2sr::game {
 		std::ptrdiff_t m_client_handler;     // the channel's message handler inside the client object
 		std::ptrdiff_t m_client_channel;
 		std::ptrdiff_t m_client_confirmed_tick;
+		std::ptrdiff_t m_client_tables_tick;  // the string table changes up to it are confirmed
 		std::ptrdiff_t m_client_full_update_tick;
 	};
 
@@ -205,7 +206,7 @@ namespace p2sr::game {
 		// shows each of those offsets; every check must be found. with
 		// acknowledged_framecount null, online savestates are off.
 		online_guest_layout_t        online_guest{ };
-		std::array< const char*, 7 > online_guest_checks{ };
+		std::array< const char*, 8 > online_guest_checks{ };
 		// CGameClient::UpdateAcknowledgedFramecount and its slot.
 		const char* acknowledged_framecount{ };
 		std::size_t acknowledged_framecount_slot{ };

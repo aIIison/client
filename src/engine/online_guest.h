@@ -4,6 +4,7 @@
 #include "engine_signatures.h"
 #include "hook.h"
 #include "savestates/savestates.h"
+#include "string_table_copy.h"
 
 #include <array>
 #include <cstddef>
@@ -15,6 +16,7 @@ namespace p2sr {
 
 	namespace sdk {
 		class INetChannelInfo;
+		class INetworkStringTableContainer;
 	}
 
 	// which of a guest's confirmed ticks the server may hear after a load:
@@ -92,8 +94,11 @@ namespace p2sr {
 
 		// slot was saved in this game, as refuses( ) has it.
 		void saved( bool online, sdk::INetChannelInfo* channel, std::size_t slot ) noexcept;
+		// the server's string tables, right before a load.
+		ServerStringTables string_tables( ) const;
 		// a savestate with this guest was loaded: it is sent the loaded world.
-		void loaded( sdk::INetChannelInfo* channel ) noexcept;
+		// tables: what string_tables( ) gave before it.
+		void loaded( sdk::INetChannelInfo* channel, const ServerStringTables& tables );
 
 		// the level goes: the guest connects to the next one anew, so no
 		// savestate with a guest fits it any more.
@@ -122,6 +127,7 @@ namespace p2sr {
 		const char*                                        m_unavailable{ "savestates can't be used with an online partner in this game" };
 		void*                                              m_acknowledged{ };  // the engine's CGameClient::UpdateAcknowledgedFramecount
 		VmtHook                                            m_acknowledged_hook;
+		sdk::INetworkStringTableContainer*                 m_tables{ };
 		const void*                                        m_loaded_client{ };
 		ConfirmedTicks                                     m_ticks;
 		std::array< connection_t, savestates::slot_limit > m_connections{ };

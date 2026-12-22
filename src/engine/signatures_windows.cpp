@@ -92,6 +92,7 @@ namespace p2sr::game {
 			signatures.online_guest.m_client_handler          = 0x4;
 			signatures.online_guest.m_client_channel          = 0xe0;
 			signatures.online_guest.m_client_confirmed_tick   = 0xe8;
+			signatures.online_guest.m_client_tables_tick      = 0xec;
 			signatures.online_guest.m_client_full_update_tick = 0x208;
 			signatures.online_guest_checks                    = {
                 "C7 46 08 01 00 00 00 89 5E 0C 89 5E 10 89 5E 14 89 5E 18 89 9E",
@@ -101,6 +102,7 @@ namespace p2sr::game {
                 "8D 8F 48 03 00 00 8D 64 24 00 83 79 14 01 8B D9 89 5D ? 74 ? 40 83 C1 1C 83 F8 08 7C",
                 "55 8B EC 51 DD 05 ? ? ? ? DC A1 A8 00 00 00",
                 "83 CB FF 3B FB 75 ? 8B 8E E0 00 00 00 8B 01 8B 90 F0 00 00 00 FF D2 84 C0 75 ? 68 ? ? ? ? FF 15 ? ? ? ? 83 C4 04 68 ? ? ? ? 8B CE 89 9E E8 00 00 00 89 9E 08 02 00 00",
+                "8B 81 EC 00 00 00 8B 91 E4 00 00 00 8B 89 E8 00 00 00 3B D0 0F 4F C2 3B C8 7E 02 8B C1 C3",
             };
 			signatures.acknowledged_framecount      = "55 8B EC 51 56 57 8B 7D 08 8B F1 3B BE E8 00 00 00 74 ? 8B 0D";
 			signatures.acknowledged_framecount_slot = 4;

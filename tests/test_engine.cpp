@@ -23,6 +23,7 @@
 #include "mixgroup_mute.h"
 #include "mod_console.h"
 #include "online_guest.h"
+#include "string_table_copy.h"
 #include "save_redirect.h"
 #include "steam_user.h"
 #include "text.h"
@@ -1912,6 +1913,74 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		// #1625: after a load every index of the server's string tables means
+		// what it meant to the guest before it.
+		bool test_string_table_copy( ) {
+			struct entry_t {
+				std::string m_name;
+				std::string m_data;
+				bool        m_sent;
+			};
+			struct table_t {
+				std::vector< entry_t > m_entries;
+				std::size_t            m_room{ 8 };
+
+				int GetNumStrings( ) const {
+					return static_cast< int >( m_entries.size( ) );
+				}
+				const char* GetString( int index ) const {
+					return m_entries[ static_cast< std::size_t >( index ) ].m_name.c_str( );
+				}
+				const void* GetStringUserData( int index, int* size ) const {
+					const std::string& data = m_entries[ static_cast< std::size_t >( index ) ].m_data;
+					*size                   = static_cast< int >( data.size( ) );
+					return data.empty( ) ? nullptr : data.data( );
+				}
+				// as the engine's: an entry is sent only when its data changes.
+				void SetStringUserData( int index, int size, const void* data ) {
+					entry_t&          entry = m_entries[ static_cast< std::size_t >( index ) ];
+					const std::string next  = data ? std::string( static_cast< const char* >( data ), static_cast< std::size_t >( size ) ) : std::string{ };
+					entry.m_sent            = entry.m_sent || next != entry.m_data;
+					entry.m_data            = next;
+				}
+				int AddString( bool, const char* name, int size, const void* data ) {
+					if( m_entries.size( ) >= m_room )
+						return 0xffff;
+					m_entries.push_back( { name, data ? std::string( static_cast< const char* >( data ), static_cast< std::size_t >( size ) ) : std::string{ }, true } );
+					return GetNumStrings( ) - 1;
+				}
+			};
+
+			const table_t saved{ { { "same", "a", false }, { "changed", "old", false }, { "emptied", "", false } } };
+			table_t       before         = saved;
+			before.m_entries[ 1 ].m_data = "new";
+			before.m_entries[ 2 ].m_data = "x";
+			before.m_entries.push_back( { "cube", "", false } );
+			before.m_entries.push_back( { "turret", std::string( "\0b", 2 ), false } );
+			StringTableCopy copy;
+			copy.take( before );
+
+			table_t    loaded = saved;
+			const auto result = copy.put_back( loaded );
+			const auto is     = [ & ]( std::size_t index, const char* name, const std::string& data, bool sent ) {
+                const entry_t& entry = loaded.m_entries[ index ];
+                return entry.m_name == name && entry.m_data == data && entry.m_sent == sent;
+			};
+			const bool back = result.m_added == 2 && result.m_moved == 0 && result.m_changed == 2 && loaded.m_entries.size( ) == 5 && is( 0, "same", "a", false ) &&
+			                  is( 1, "changed", "old", true ) && is( 2, "emptied", "", true ) && is( 3, "cube", "", true ) && is( 4, "turret", std::string( "\0b", 2 ), true );
+
+			// a full table: the entry that finds no room is counted.
+			table_t full     = saved;
+			full.m_room      = 4;
+			const auto moved = copy.put_back( full );
+
+			// nothing new since the save: nothing is sent.
+			table_t untouched = saved;
+			copy.take( untouched );
+			const auto none = copy.put_back( untouched );
+			return back && moved.m_added == 2 && moved.m_moved == 1 && !none.m_added && !none.m_changed && !untouched.m_entries[ 0 ].m_sent;
+		}
+
 		// #1402: the kbutton_t a "+name" or "-name" callback hands KeyDown or
 		// KeyUp, read from code laid out as client.dll's IN_ForwardDown
 		// (docs/re/savestates.md, "Held keys").
@@ -2422,6 +2491,7 @@ namespace p2sr::tests {
 		    { "button_call", test_button_call },
 		    { "confirmed_ticks", test_confirmed_ticks },
 		    { "nothing_reliable_waits", test_nothing_reliable_waits },
+		    { "string_table_copy", test_string_table_copy },
 		    { "mixgroup_mute_signatures", test_mixgroup_mute_signatures },
 		    { "mixgroup_set", test_mixgroup_set },
 		    { "silenced_channels", test_silenced_channels },

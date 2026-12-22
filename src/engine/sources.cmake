@@ -25,6 +25,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/engine/mod_console.cpp
   src/engine/model_reload.cpp
   src/engine/online_guest.cpp
+  src/engine/string_table_copy.cpp
   src/engine/player_model.cpp
   src/engine/sound_reload.cpp
   src/engine/world_draw.cpp

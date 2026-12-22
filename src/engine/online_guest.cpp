@@ -1,6 +1,8 @@
 #include "online_guest.h"
 
+#include "interface_factory.h"
 #include "interfaces/engine.h"
+#include "interfaces/string_tables.h"
 #include "module.h"
 
 #include <cstring>
@@ -45,11 +47,13 @@ namespace p2sr {
 			if( !engine.find( check ) )
 				return false;
 		const Address acknowledged = engine.find( signatures.acknowledged_framecount );
-		if( !acknowledged )
+		auto* const   tables       = sdk::InterfaceFactory{ engine }.get< sdk::INetworkStringTableContainer >( );
+		if( !acknowledged || !tables )
 			return false;
 
 		m_signatures   = &signatures;
 		m_acknowledged = acknowledged.as< void* >( );
+		m_tables       = tables;
 		m_unavailable  = nullptr;
 		m_instance     = this;
 		return true;
@@ -110,7 +114,14 @@ namespace p2sr {
 		m_connections[ slot ] = connection( online, channel );
 	}
 
-	void OnlineGuest::loaded( sdk::INetChannelInfo* channel ) noexcept {
+	ServerStringTables OnlineGuest::string_tables( ) const {
+		ServerStringTables tables;
+		tables.take( *m_tables );
+		return tables;
+	}
+
+	void OnlineGuest::loaded( sdk::INetChannelInfo* channel, const ServerStringTables& tables ) {
+		tables.put_back( *m_tables );
 		std::uint8_t* const guest = client( channel );
 		if( !guest )
 			return;
@@ -120,6 +131,10 @@ namespace p2sr {
 		// guest dropped those frames long ago.
 		write( guest, m_signatures->online_guest.m_client_confirmed_tick, -1 );
 		write( guest, m_signatures->online_guest.m_client_full_update_tick, -1 );
+		// the tables' entries put back carry the save's own tick, which the
+		// guest may have confirmed already: one less, and they are sent.
+		const std::ptrdiff_t tables_tick = m_signatures->online_guest.m_client_tables_tick;
+		write( guest, tables_tick, read< std::int32_t >( guest, tables_tick ) - 1 );
 		m_loaded_client = guest;
 		m_ticks.start( );
 	}

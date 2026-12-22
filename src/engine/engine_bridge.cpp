@@ -1465,6 +1465,10 @@ namespace p2sr {
 			}
 		}
 
+		ServerStringTables tables;
+		if( guest && m_savestates.op( ) == savestate_op_t::load && m_savestates.runs( frame ) )
+			tables = m_online_guest.string_tables( );
+
 		savestate_done_t done{ };
 		if( !m_savestates.frame_start( frame, done ) )
 			return;
@@ -1473,7 +1477,7 @@ namespace p2sr {
 		if( done.m_ok && done.m_op == savestate_op_t::save )
 			m_online_guest.saved( online, guest, done.m_slot );
 		else if( done.m_ok && guest )
-			m_online_guest.loaded( guest );
+			m_online_guest.loaded( guest, tables );
 
 		if( done.m_ok && done.m_op == savestate_op_t::save ) {
 			m_savestate_trackers[ done.m_slot ] = savestate_trackers_t{ m_level, m_cm_timer, m_run_start };
