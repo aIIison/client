@@ -613,7 +613,7 @@ in p2boost: their device `Reset` drops the copy, and their scaled-view finish
 expands a pending `mat_viewportscale` picture before it. The fixes install on
 the first frame and the display adjustments attach once the render hook
 draws, usually a few frames later, so the row becomes available then
-(`DisplayHandover`, `src/fixes/display_handover.h`; #511). If they never
+(`DisplayHandover`, `src/fixes/latency/display_handover.h`; #511). If they never
 attach, the row stays unavailable and `p2sr_status` says why. Windows only
 for now: the Linux signatures are #541.
 
@@ -978,13 +978,13 @@ save 1–2%.
   values, cache invalidation and `p2sr_performance`. `p2sr_trace` is the engine
   bridge's command; `Client::trace` writes the file. `display_handover.h`:
   when the display adjustments' hooks reach the fixes (#511).
-- `src/fixes/load_trace.*`: the load trace behind `p2sr_loads`; `load_screen_delays.*`: the load
+- `src/fixes/loading/load_trace.*`: the load trace behind `p2sr_loads`; `load_screen_delays.*`: the load
   row (#146); `load_uncap.*`: `load_uncap` (#355).
 - `src/fixes/<fix>.{h,cpp}`: one class per row (`partner_view` serves
   `partner_view_fps`, `queued_frames` `frame_queue_depth`,
   `projected_shadow_cache` `shadow_cache`,
   `shadow_depth_reuse` `shadow_depth_reuse` and `shadow_depth_fps`).
-- `src/core/frame_metrics.*`, `src/util/qpc.h`: the frame trace and the clock; `src/fixes/frame_target.h`: the frame
+- `src/core/frame_metrics.*`, `src/util/qpc.h`: the frame trace and the clock; `src/fixes/fps/frame_target.h`: the frame
   target.
 - `src/fixes/fixes_signatures.h`, `signatures_windows.cpp`,
   `signatures_linux.cpp`: every signature, offset and slot.

@@ -1,10 +1,10 @@
 #pragma once
 
 #include "demos/demo_commands.h"
-#include "demos/demo_gates.h"
-#include "demos/demo_positions.h"
-#include "demos/demo_presses.h"
-#include "demos/map_io.h"
+#include "demo_files/demo_gates.h"
+#include "demo_files/demo_positions.h"
+#include "demo_files/demo_presses.h"
+#include "demo_files/map_io.h"
 #include "triggers/triggers.h"
 
 #include <cstddef>
@@ -13,7 +13,7 @@
 #include <vector>
 
 // a demo's split rules on entity inputs and portals, judged from what the
-// demo shows (#1146): the map's outputs (demos/map_io.h) say what sends a
+// demo shows (#1146): the map's outputs (demo_files/map_io.h) say what sends a
 // rule's input, and the demo has when that happened. what a demo shows is
 // where its player stood (a trigger's box touched), its named buttons going
 // down and up (demo_presses.h), the portals placed (demo_gates.h, and so a

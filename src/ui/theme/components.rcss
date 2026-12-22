@@ -777,7 +777,7 @@
    fades in left of it on hover. .ghost has no fill or border until the
    pointer or the keyboard is on it: a row's actions (the boards), muted,
    in the accent when hovered, focused or on. The tip is one element the
-   document shares (ui/icon_button.h), so a list of rows holds none.
+   document shares (ui/elements/icon_button.h), so a list of rows holds none.
    <icon-button class="button small icon-button ghost" tip="Watch">
      <img src="icons/demo.tga"/></icon-button>
    --------------------------------------------------------------------- */
@@ -799,7 +799,7 @@
 
 /* the tip is a wide see-through strip ending left of the button, with its
    label right-aligned in it, so the label's box fits the text. The button
-   sets its place and size (ui/icon_button.cpp); .ghost is a ghost
+   sets its place and size (ui/elements/icon_button.cpp); .ghost is a ghost
    button's, .shown fades it in after a moment, .at-once (the keyboard's
    button) without the wait. */
 .icon-tip {
@@ -1289,7 +1289,7 @@
 
 /* a list whose rows all fit with room to spare (a chapter's chambers):
    taller rows and larger type, so the list looks intended rather than
-   sparse. A chamber list is a <fit-table> (ui/fit_table.h, #1113), which
+   sparse. A chamber list is a <fit-table> (ui/elements/fit_table.h, #1113), which
    picks .roomy, the default or .dense from its measured height, never from
    its row count alone. A long list (the demos) keeps the default rows. */
 .table.roomy .table-row {
@@ -2002,7 +2002,7 @@
 /* ---------------------------------------------------------------------
    Dropdown: a choice row's value as a button, and the list it opens
    under it (template p2sr-dropdown in dropdown.rml, controller
-   ui/dropdown.h). The list shows eight entries at a time; the controller
+   ui/elements/dropdown.h). The list shows eight entries at a time; the controller
    scrolls them, so the list never overflows and needs no RmlUi scrollbar.
    --------------------------------------------------------------------- */
 .dropdown {
@@ -2120,7 +2120,7 @@
 /* ---------------------------------------------------------------------
    Colour picker: a colour row's swatch beside its hex field, and the
    popover the swatch opens (template p2sr-colour-picker in
-   colour_picker.rml, controller ui/colour_picker.h, #1416). The popover
+   colour_picker.rml, controller ui/elements/colour_picker.h, #1416). The popover
    is a dropdown list's surface: over the rows, never clipped, fading in
    and out. A colour with alpha shows over the ground's dark.
    --------------------------------------------------------------------- */

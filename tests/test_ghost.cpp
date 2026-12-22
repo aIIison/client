@@ -1,11 +1,11 @@
-#include "ghost/ghost.h"
-#include "demos/demo_runner.h"
+#include "run/ghost.h"
+#include "demo_files/demo_runner.h"
 #include "files.h"
 #include "test_demo_files.h"
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
-#include "timer/timer.h"
+#include "run/timer.h"
 
 #include <algorithm>
 #include <cmath>

@@ -1,7 +1,7 @@
 #include "sandbox_common.h"
 
 #include "os.h"
-#include "crosshair/crosshair.h"
+#include "hud/crosshair.h"
 #include "sample_settings.h"
 #include "text.h"
 #include "ui_backend.h"
@@ -632,7 +632,7 @@ namespace p2sr::sandbox {
 			// a development build's way back (#1054), with the client's labels.
 			m_settings.set_heading_button( update_check::UpdateCheck::section,
 			                               update_check::UpdateCheck::install_label( update_check::dev_install_t::idle, sample_offer ).c_str( ), &press_offer, this );
-			// every page the client adds, in its order (core/client_screens.cpp).
+			// every page the client adds, in its order (core/client/client_screens.cpp).
 			if( !m_settings.install( ) || !m_custom_actions.prepare( ) || !m_game_options.start( "video" ) || !m_custom_actions.start( "list" ) || !m_mods.start( ) || !m_modpacks.start( ) ||
 			    !m_triggers.start( "page" ) ||
 			    !m_about.install( m_ui, m_settings, version( ), folder_of( os::executable_path( ) ).c_str( ) ) || !m_settings.show( -1 ) )

@@ -1,9 +1,9 @@
 #include "practice.h"
 
 #include "console.h"
-#include "run_mode/run_mode.h"
+#include "run/run_mode.h"
 #include "text.h"
-#include "timer/timer.h"
+#include "run/timer.h"
 
 #include <cstdio>
 #include <cstring>

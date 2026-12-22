@@ -1,0 +1,19 @@
+list(APPEND P2SR_LIBRARY_SOURCES
+  src/features/settings/about_page.cpp
+  src/features/settings/feature_settings.cpp
+  src/features/settings/row_steps.cpp
+  src/features/settings/menu_sounds.cpp
+  src/features/settings/row_conditions.cpp
+  src/features/settings/row_places.cpp
+  src/features/settings/place_editor.cpp
+  src/features/settings/row_menu.cpp
+  src/features/settings/value_bind.cpp
+  src/features/settings/setting_binds.cpp
+  src/features/settings/settings_keys.cpp
+  src/features/settings/session_panel.cpp
+  src/features/settings/session_rows.cpp
+  src/features/settings/settings_layout.cpp
+  src/features/settings/settings_model.cpp
+  src/features/settings/settings_screen.cpp
+  src/features/settings/settings_search.cpp
+)

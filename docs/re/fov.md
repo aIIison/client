@@ -73,7 +73,7 @@ binaries; the evidence bundle is `research/rea/fov-210.json` (45 records).
 - **Module:** `client.dll` (Windows).
 - **Function:** the copy of the layout update for an added split-screen user, `0x101cd330`
   (RVA `0x1cd330`), from its first byte.
-- **Used by:** `src/fixes/hold_fov.cpp: HoldFov::install` (#210).
+- **Used by:** `src/fixes/visuals/hold_fov.cpp: HoldFov::install` (#210).
 - **Signature (Windows):** `55 8B EC 83 EC 2C 53 56 57 33 FF 8D 45 D4 50 89 7D D4 89 7D D8 89 7D DC 89 7D E0 89 7D E4 E8 ? ? ? ? 8B 0D ? ? ? ? 89 3D`.
   The wildcards are the call to `0x101cc840` and two global operands.
 - **Signature (Linux):** `55 89 E5 57 56 8D 75 D4 53 83 EC 58 C7 45 D4 00 00 00 00 56 C7 45 D8 00 00 00 00 C7 45 DC 00 00 00 00 C7 45 E0 00 00 00 00 C7 45 E4 00 00 00 00 E8 ? ? ? ? A1`
@@ -113,7 +113,7 @@ binaries; the evidence bundle is `research/rea/fov-210.json` (45 records).
 - **Function:** inside each copy, the lazy construction of `ConVarRef( "cl_fov" )`: a test of
   its init guard bit, then `push "cl_fov"`, `mov ecx, <ref>`, `call ConVarRef::Init`.
   At `0x101cd51c` in the first copy and `0x101cdbd4` in the second.
-- **Used by:** `cvar_write_call` in `src/fixes/hold_fov.cpp`. It reads the name pointer at
+- **Used by:** `cvar_write_call` in `src/fixes/visuals/hold_fov.cpp`. It reads the name pointer at
   `+17` and checks it points to `cl_fov\0` inside the module, and reads the ref at `+22` to
   check that the write below goes through the same ref.
 - **Signature (Windows):** `F6 05 ? ? ? ? 01 75 16 83 0D ? ? ? ? 01 68 ? ? ? ? B9 ? ? ? ? E8`,
@@ -185,7 +185,7 @@ binaries; the evidence bundle is `research/rea/fov-210.json` (45 records).
 - **Function:** inside each copy of the layout update, the lazy construction of
   `ConVarRef( "cl_viewmodelfov" )` (ref `0x109f536c` on Windows, `0x198fc10` on Linux), right
   after the `cl_fov` one.
-- **Used by:** `cvar_write_call` in `src/fixes/hold_fov.cpp` through
+- **Used by:** `cvar_write_call` in `src/fixes/visuals/hold_fov.cpp` through
   `held_write( signatures, held_cvar_t::viewmodel_fov )`, for the `hold_viewmodel_fov` row.
 - **Signature (Windows):** `68 ? ? ? ? B9 ? ? ? ? E8` (`push name; mov ecx, ref; call
   ConVarRef::Init`), `xref_viewmodel_fov_cvar_name = 1`, `xref_viewmodel_fov_cvar_ref = 6`.

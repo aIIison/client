@@ -1,8 +1,8 @@
 #pragma once
 
-#include "colour_picker.h"
+#include "elements/colour_picker.h"
 #include "config.h"
-#include "dropdown.h"
+#include "elements/dropdown.h"
 #include "place_editor.h"
 #include "row_menu.h"
 #include "settings_model.h"
@@ -22,7 +22,7 @@
 // other pages (Video, Mods, Triggers...), each its own screen. A list page
 // shows all its sections one under the other: a section picked in the
 // navigation scrolls into view, and the highlight follows the scroll
-// (<scroll-spy>, ui/scroll_spy.h). All calls on the game thread.
+// (<scroll-spy>, ui/elements/scroll_spy.h). All calls on the game thread.
 namespace p2sr::settings {
 	// one page in the navigation, as RML binds it ({{ page.label }}).
 	struct page_t {
@@ -33,7 +33,7 @@ namespace p2sr::settings {
 		std::int32_t m_sections;  // an added page's sub-sections; 0 for unknown
 	};
 
-	// where a page's list scrolls (its <scroll-spy>, ui/scroll_spy.h): to a
+	// where a page's list scrolls (its <scroll-spy>, ui/elements/scroll_spy.h): to a
 	// sub-section's heading, with a row (spy-row; -1 for none) in view under
 	// it, smoothly unless instant. Each new jump has a new serial.
 	struct page_jump_t {

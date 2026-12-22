@@ -1,11 +1,11 @@
 #pragma once
 
 #include "config.h"
-#include "crosshair/crosshair.h"
+#include "hud/crosshair.h"
 #include "events.h"
-#include "world_draw.h"
+#include "world/world_draw.h"
 #include "pointer_cursor.h"
-#include "run_mode/run_mode.h"
+#include "run/run_mode.h"
 #include "sample_cm.h"
 #include "sample_demos.h"
 #include "sample_fullgame.h"
@@ -46,7 +46,7 @@
 // what both ui_sandbox mains share: the command line, the UI over fake data
 // and the body of a frame. main_windows.cpp and main_linux.cpp only make the
 // window and the D3D9 device and pump the window's messages.
-#include "coop_lobby/invite_card.h"
+#include "coop/invite_card.h"
 
 namespace p2sr::sandbox {
 

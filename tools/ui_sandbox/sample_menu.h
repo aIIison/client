@@ -2,7 +2,7 @@
 
 #include "config.h"
 #include "events.h"
-#include "menu/menu_screen.h"
+#include "menus/menu_screen.h"
 #include "settings/settings_screen.h"
 #include "store.h"
 #include "ui.h"

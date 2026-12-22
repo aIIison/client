@@ -2,7 +2,7 @@
 
 Buttons and levers whose logic goes on only once all of them are down, read from each coop map's
 entity lump (#1417, #1553). Format: [README](README.md). Nothing is hooked and no signature or
-offset is added: `demos::press_groups` (`src/features/demos/map_presses.cpp`) works on
+offset is added: `demos::press_groups` (`src/features/demo_files/map_presses.cpp`) works on
 `demos::read_map_io`'s entities ([demo_entity_rules.md](demo_entity_rules.md), "The map's
 entities") when a recorded partner's track is loaded, and the game folder is only read.
 

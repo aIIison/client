@@ -8,7 +8,7 @@
 namespace p2sr {
 	// which way Low latency holds frames back on this GPU (#1177): a vendor's
 	// own path through the client's Vulkan layer (platform/vulkan_layer.h),
-	// or the client's pacing (fixes/latency_pacer.h) on every other GPU.
+	// or the client's pacing (fixes/latency/latency_pacer.h) on every other GPU.
 	enum class latency_path_t : std::uint8_t {
 		client,    // the client's pacing
 		reflex,    // NVIDIA Reflex: VK_NV_low_latency2

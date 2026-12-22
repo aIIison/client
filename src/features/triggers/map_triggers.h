@@ -1,8 +1,8 @@
 #pragma once
 
-#include "map_entities.h"
+#include "world/map_entities.h"
 #include "triggers.h"
-#include "world_draw.h"
+#include "world/world_draw.h"
 
 #include <cstddef>
 #include <cstdint>

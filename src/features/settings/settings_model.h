@@ -257,7 +257,7 @@ namespace p2sr::settings {
 
 		// a colour row (#1416): a text setting whose default is a hex
 		// colour ("#RRGGBB" or "#RRGGBBAA", util/colour.h). Its row shows a
-		// swatch that opens the colour picker (ui/colour_picker.h) beside
+		// swatch that opens the colour picker (ui/elements/colour_picker.h) beside
 		// its hex field. colour_format is how its value is stored, none for
 		// any other setting. colour reads it (the default while the text
 		// isn't a colour) and says whether it has alpha: its own digits, or

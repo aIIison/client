@@ -6,7 +6,7 @@ about a run (#664).
 ## The player model
 The ghost is one of the game's **temporary models** (`ITempEnts`, `C_LocalTempEntity`): what the
 client uses for shell casings and gibs. It exists only in the client's own list. It has no entity
-index, is in no snapshot, and the server and a partner never hear of it. `src/engine/player_model.cpp`
+index, is in no snapshot, and the server and a partner never hear of it. `src/engine/world/player_model.cpp`
 makes one, then moves it every frame, so drawing it allocates nothing. The game draws it like any
 other model: lit, behind walls, and see-through in the right order.
 

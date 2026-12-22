@@ -3,7 +3,7 @@
 The `dialogue_mute` row (#1060) silences the voice lines' mix groups at the engine's mixer. Values:
 `src/engine/engine_signatures.h` (`sound_mix_channels`, `sound_duck_update`, `sound_mixgroup_index`,
 `channel_*`), set in `src/engine/signatures_windows.cpp` and `signatures_linux.cpp`; the code is
-`src/engine/mixgroup_mute.cpp`, the group names `src/features/dialogue_mute/dialogue_mute.h`.
+`src/engine/assets/mixgroup_mute.cpp`, the group names `src/fixes/dialogue_mute.h`.
 
 Found with IDA (idalib) on copies of the installed binaries, with the p2decompiled Ghidra export of
 engine.dll for names. Every signature was checked to match exactly once in its module

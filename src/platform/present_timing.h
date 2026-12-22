@@ -8,7 +8,7 @@
 namespace p2sr {
 
 	// what the presenting thread tells Low latency's pacing (#1168,
-	// fixes/latency_pacer.h) about each Present of the game's device: how long
+	// fixes/latency/latency_pacer.h) about each Present of the game's device: how long
 	// DXVK's Present held it, and when it returned. DXVK's Present waits there
 	// while its queue of frames is full, so a long Present means the frames
 	// back up behind the GPU or the display, and the game thread then waits

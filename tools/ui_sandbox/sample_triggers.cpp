@@ -1,8 +1,8 @@
 #include "sample_triggers.h"
 
 #include "files.h"
-#include "ghost/ghost.h"
-#include "share/share_code.h"
+#include "run/ghost.h"
+#include "hud/share_code.h"
 #include "text.h"
 #include "triggers/triggers.h"
 #include "ui_backend.h"

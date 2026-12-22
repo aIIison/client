@@ -12,7 +12,7 @@
 
 // a Settings row's values by place (#1269), opened from the row's menu
 // (row_menu.h: a place, or Add a place) under the row itself: it unfolds
-// there and pushes the rows below down (ui/place_slot.h). It shows the
+// there and pushes the rows below down (ui/elements/place_slot.h). It shows the
 // whole list: the row's own value first ("Everywhere else"), then each
 // exception on a line, its place and its value with the row's own control
 // (a switch, or - and + around a number field, stepped and kept in range as

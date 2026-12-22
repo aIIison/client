@@ -8,7 +8,7 @@ two hidden copies on one computer ([testing-coop.md](../testing-coop.md)). Windo
 
 | Part | State |
 |---|---|
-| The connection and the single full update (#1624) | in the client: `src/engine/online_guest.{h,cpp}`, called from `EngineBridge::savestate_frame` |
+| The connection and the single full update (#1624) | in the client: `src/engine/bridge/online_guest.{h,cpp}`, called from `EngineBridge::savestate_frame` |
 | The string tables (section 3, #1625) | not yet: a new entity class, model or sound after a load can stop the guest's game |
 | Players can use it (#1626) | not yet: only a scripted test's host gets past the refusal in `practice.cpp` |
 

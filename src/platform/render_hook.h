@@ -1,7 +1,7 @@
 #pragma once
 
 #include "abi.h"
-#include "d3d9_api.h"
+#include "render/d3d9_api.h"
 #include "display_adjustments.h"
 #include "hook.h"
 #include "present_timing.h"

@@ -380,7 +380,7 @@ test run; hiding its parent covers it whenever it opens.
 - **Not used:** slots 14 to 16 (key down, pressed and released tick). A tap between two reads, or a
   wheel notch, never shows as down, and the read copies only the first key's ticks: a game run saw
   K's released tick stay 0.
-- **Used by:** `src/engine/key_releases.cpp` (`KeyReleases`), which replaces slot 12 and reads the events
+- **Used by:** `src/engine/bridge/key_releases.cpp` (`KeyReleases`), which replaces slot 12 and reads the events
   after each call, for `game_options::release_key` (#710) and, presses (types 0 and 2) too, for the
   Run mode demo's record of which key ran which Action commands (#1342). Reading them once a frame isn't enough: the
   game polls more often than it draws, and a game run missed every other tap.
@@ -841,7 +841,7 @@ No signature or slot: the bridge's own `start_challenge_mode` (docs/re/engine_ev
   leaves it.
 - **What the bridge does:** while the engine is connected (a map runs or loads, or a demo
   plays), `start_challenge_mode` runs `disconnect` and keeps the chamber
-  (`ChallengeStart`, `engine/bridge_logic.h`); on the second frame in a row with the engine
+  (`ChallengeStart`, `engine/bridge/bridge_logic.h`); on the second frame in a row with the engine
   neither connected nor drawing a loading screen it calls `InitiateSinglePlayerPlay` as from
   the menu, as the run-finished panel's Next chamber does. If the menu doesn't come within
   600 frames the start is dropped and the console says so. At the menu it starts at once,

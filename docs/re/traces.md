@@ -67,7 +67,7 @@ own bytes and instructions beside it.
 ### Layouts
 
 `Ray_t`, 0x50 bytes, aligned to 16 (the engine copies `0x14` dwords). Its `Init` for a box is
-`server.dll` `0x10039230`; `sweep_ray` (`src/engine/bridge_logic.cpp`) does the same sums.
+`server.dll` `0x10039230`; `sweep_ray` (`src/engine/bridge/bridge_logic.cpp`) does the same sums.
 
 | Offset | Field | Value |
 |---|---|---|

@@ -1,7 +1,7 @@
 #include "game_options_screen.h"
 
 #include "display.h"
-#include "number_steps.h"
+#include "elements/number_steps.h"
 #include "remembered_cvar.h"
 #include "screen_input.h"
 #include "settings/setting_binds.h"

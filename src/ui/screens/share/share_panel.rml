@@ -5,7 +5,7 @@
 	inside an element of the share-track class, which places it over the
 	editor; the HUD layout editor and the trigger editor do. The document
 	links this file as a template and share_panel.rcss as a style sheet, and
-	binds a share::SharePanel (features/share/share_panel.h) into its model.
+	binds a share::SharePanel (features/hud/share_panel.h) into its model.
 	share_mode is the side shown: 0 none, 1 export, 2 import. Every button
 	is share('verb'); the name field is share_rename, a listed file
 	share_file. share_ready means an import is previewed in the editor and

@@ -11,7 +11,7 @@ namespace p2sr::sdk {
 	// them are never called. The queue AddRefs a functor it takes and
 	// Releases the caller's reference before returning; the last Release
 	// calls derived_t::Released( ), which deletes it unless derived_t has its
-	// own (a functor kept and queued again, engine/scene_depth.h). derived_t
+	// own (a functor kept and queued again, engine/world/scene_depth.h). derived_t
 	// implements Run(). There is deliberately no virtual destructor, which
 	// would add slots: Released deletes derived_t.
 	template < typename derived_t >

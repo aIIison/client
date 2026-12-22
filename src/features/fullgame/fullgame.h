@@ -3,9 +3,9 @@
 #include "callback.h"
 #include "config.h"
 #include "events.h"
-#include "save_redirect.h"
+#include "bridge/save_redirect.h"
 #include "store.h"
-#include "timer/timer.h"
+#include "run/timer.h"
 #include "triggers/triggers.h"
 
 #include <array>

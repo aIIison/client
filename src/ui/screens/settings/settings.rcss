@@ -316,7 +316,7 @@ keep-in-view.whole-row {
 }
 
 /* a row's values by place (#1269, theme/place_editor.rml): unfolded under
-   the row (its place-slot, ui/place_slot.h, makes the room and puts the
+   the row (its place-slot, ui/elements/place_slot.h, makes the room and puts the
    editor on it, clipped to the room while it unfolds), indented under the
    row's text, in the menus' panel colour. A line is a place and its value
    with the row's own controls, then Move up, Move down and Remove; the
@@ -758,7 +758,7 @@ place-slot {
 /* a row's icon button (#898): Reset, square like the steppers. Its name
    shows in a tip to its left while the mouse is over it; the hints under
    the list name its key. */
-/* the list's scroll spy (ui/scroll_spy.h) takes no place. */
+/* the list's scroll spy (ui/elements/scroll_spy.h) takes no place. */
 scroll-spy {
 	display: none;
 }

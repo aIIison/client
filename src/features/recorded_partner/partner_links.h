@@ -1,9 +1,9 @@
 #pragma once
 
-#include "demos/demo_gates.h"
-#include "demos/demo_robot_track.h"
+#include "demo_files/demo_gates.h"
+#include "demo_files/demo_robot_track.h"
 #include "demos/demo_values.h"
-#include "demos/map_io.h"
+#include "demo_files/map_io.h"
 
 #include <cstddef>
 #include <cstdint>

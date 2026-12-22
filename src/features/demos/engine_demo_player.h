@@ -1,7 +1,7 @@
 #pragma once
 
 #include "demo_start.h"
-#include "engine_bridge.h"
+#include "bridge/engine_bridge.h"
 
 namespace p2sr::demos {
 	// the demo start fix's engine: the bridge's demo player (#545,

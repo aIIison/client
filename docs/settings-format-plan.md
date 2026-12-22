@@ -336,7 +336,7 @@ Scopes don't overlap within a step; steps run in order.
      it in a later code-health pass.
 3. **Mark state and wire the file order.** Scope: `src/features/settings/settings_layout.*`,
    `settings_model.cpp` (replace the `.` rule with `m_store`), and the registration lines of
-   the state values in `features/menu`, `cm`, `practice_screen`, `coop_lobby`, `boards`,
+   the state values in `features/menus`, `cm`, `practice_screen`, `coop_lobby`, `boards`,
    `livesplit_import`, `modpacks`, `fullgame_screen`. Mechanical. Ship 2a and 3 in the same
    release; don't tag between them.
 4. In parallel, after 3:

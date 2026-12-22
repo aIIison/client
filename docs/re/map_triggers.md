@@ -7,7 +7,7 @@ follows the rule's input back through the entities' outputs. Nothing is hooked: 
 bridge walks the server's edicts at level start ([engine_events.md](engine_events.md#edicts-and-getbaseentity-slot-5)
 for the edicts and `GetBaseEntity`, and for `entity_class_name`, `entity_target_name` and
 `entity_abs_origin`) and reads each entity through the fields below
-(`src/engine/engine_bridge.cpp: map_entities`, `src/engine/map_entities.cpp`).
+(`src/engine/bridge/engine_bridge.cpp: map_entities`, `src/engine/world/map_entities.cpp`).
 
 ## Binaries
 
@@ -65,7 +65,7 @@ strings.
   `fieldType` `+0`, `fieldName` `+4`, `fieldOffset` `+8`, `pSaveRestoreOps` `+0x14`, `td`
   (an embedded field's data map) `+0x1c`. The public Source SDK 2013 `datamap.h` has the same
   order; the sizes are this build's.
-- **Used by:** `src/engine/map_entities.cpp`, through `engine/interfaces/datamap.h`, #429.
+- **Used by:** `src/engine/world/map_entities.cpp`, through `engine/interfaces/datamap.h`, #429.
 - **Signature (Windows):** n/a (struct layout).
 - **Signature (Linux):** n/a: the compiler lays the struct out as the game's does (#442).
   The order is the same, but `inputfunc_t` (a member function pointer at `+0x18`) is 8 bytes
@@ -94,7 +94,7 @@ strings.
   `CBaseEntityOutput::FireOutput` (`0x10115b10`) walks the action list at `+0x14` of the output;
   each `CEventAction` has the target name (`string_t`, a `const char*` here) at `+0`, the input
   name at `+4` and the next action at `+0x18`.
-- **Used by:** `output_operations` and `read_map_entity` in `src/engine/map_entities.cpp`.
+- **Used by:** `output_operations` and `read_map_entity` in `src/engine/world/map_entities.cpp`.
 - **Signature (Windows):** n/a (layout).
 - **Signature (Linux):** the same layout (#442).
   - `m_OnUser1`'s entry `0x11a7820` (name `0xd5c7a7`, external name `OnUser1`) has offset
@@ -160,7 +160,7 @@ A single player chapter run starts with srconfigs' setups (betsrighter for chapt
 crouch fly for chapter 9; SAR's `sar_give_betsrighter` and `sar_give_fly` were read for what
 they change, nothing copied). `EngineBridge::give_chapter_setup` writes them on the server's
 local player (`player_entity( 0 )`), finding both fields by name in its data map
-(`field_offset` in `src/engine/map_entities.cpp`, through `GetDataDescMap` and
+(`field_offset` in `src/engine/world/map_entities.cpp`, through `GetDataDescMap` and
 `typedescription_t` above). No offset is compiled in, and a field of another type isn't
 written.
 

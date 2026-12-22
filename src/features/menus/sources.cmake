@@ -1,0 +1,6 @@
+list(APPEND P2SR_LIBRARY_SOURCES
+  src/features/menus/menu_model.cpp
+  src/features/menus/menu_screen.cpp
+  src/features/menus/chamber_backdrop.cpp
+  src/features/menus/pause_screen.cpp
+)

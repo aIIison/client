@@ -1,9 +1,9 @@
 #pragma once
 
-#include "bridge_logic.h"
-#include "demos/demo_carriers.h"
-#include "demos/demo_gates.h"
-#include "demos/demo_robot_track.h"
+#include "bridge/bridge_logic.h"
+#include "demo_files/demo_carriers.h"
+#include "demo_files/demo_gates.h"
+#include "demo_files/demo_robot_track.h"
 #include "demos/demo_values.h"
 #include "game_state.h"
 

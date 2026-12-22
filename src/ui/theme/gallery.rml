@@ -451,7 +451,7 @@
 				<div class="row" style="align-items: baseline; gap: 6dp;"><span class="text-3" style="font-size: 13dp;">Yaw</span><span class="mono strong" style="font-size: 16dp;">-97.31</span></div>
 			</div>
 
-			<!-- the performance overlay (screens/hud/performance.rcss): numbers, and a graph (ui/graph_element.h). -->
+			<!-- the performance overlay (screens/hud/performance.rcss): numbers, and a graph (ui/elements/graph_element.h). -->
 			<div class="hud-panel" style="left: 420dp; top: 124dp; padding: 14dp 18dp; gap: 8dp;">
 				<div class="row spread" style="align-items: baseline; gap: 12dp;"><span class="text-3" style="font-size: 13dp;">FPS</span><span class="mono strong" style="font-size: 16dp;">288</span></div>
 				<div class="row spread" style="align-items: baseline; gap: 12dp;"><span class="text-3" style="font-size: 13dp;">1% low</span><span class="mono strong" style="font-size: 16dp;">212</span></div>

@@ -3,7 +3,7 @@
 Issue #547 ports three of SourceAutoRecord's server fixes: always sending heavy entities to a
 coop partner, keeping a partner connected when Steam can't confirm their logon, and entity slot
 serials kept off EHM or set on purpose (custom EHM). SAR was read as a reference only; the hooks
-below were found in REA and the code is our own (`src/fixes/heavy_entities.cpp`,
+below were found in REA and the code is our own (`src/fixes/fps/heavy_entities.cpp`,
 `steam_logon.cpp`, `entity_serials.cpp`). Format: [README](README.md).
 
 ## Binaries
@@ -24,7 +24,7 @@ beyond the bytes:
 - `CBaseHandle` has a user-written copy constructor, so GCC (the Itanium C++ ABI) passes it to
   `OnRemoveEntity` as a hidden pointer to a copy the caller made, where MSVC passes the 32-bit
   value itself. The hook takes `entity_handle_t`, a class of the same shape, so each compiler
-  passes it as the game's own build does (`src/fixes/entity_serials.h`).
+  passes it as the game's own build does (`src/fixes/stability/entity_serials.h`).
 - GCC keeps overloaded virtuals in declaration order and MSVC reverses them, so a Steam
   callback's `Run( param )` is slot 0 on Linux and 1 on Windows, as in
   `src/frontend/signatures_linux.cpp`.
@@ -66,7 +66,7 @@ by prefix. Match counts come from a byte scan of the copied files, each hit then
 - **Module:** `server.dll` (Windows), `server.so` (Linux)
 - **Function:** `CServerNetworkProperty::IsInPVS(const CCheckTransmitInfo*)`, thiscall with one
   argument (`ret 4`), returns bool. `0x102453f0` (RVA `0x2453f0`).
-- **Used by:** `src/fixes/heavy_entities.cpp` (detour), #547.
+- **Used by:** `src/fixes/fps/heavy_entities.cpp` (detour), #547.
 - **Signature (Windows):** `55 8B EC 51 53 8B 5D 08 56 57 33 FF 89 4D FC 66 39 79 1A 75 ? 3B BB 10 20 00 00 0F 8D`;
   the prologue `55 8B EC 51 53` is 5 bytes (`network_property_in_pvs_prologue = 5`), no relative
   instruction in it.
@@ -113,7 +113,7 @@ by prefix. Match counts come from a byte scan of the copied files, each hit then
 - **Function:** `CGlobalEntityList::OnRemoveEntity(entity, handle)`, thiscall, `ret 8`,
   `0x1013c1b0` (RVA `0x13c1b0`). It is slot 1 of `CGlobalEntityList`'s vtable (`0x105d35ec`),
   and the address is stored only once, at `0x105d35f0`.
-- **Used by:** `src/fixes/entity_serials.cpp` (vtable slot replaced through
+- **Used by:** `src/fixes/stability/entity_serials.cpp` (vtable slot replaced through
   `Module::unique_slot`), #547.
 - **Signature (Windows):** `55 8B EC 56 8B F1 8B 4D 08 8B 01 8B 50 14 FF D2 83 78 1C 00 74 ? 83 C8 FF 01 86 ? ? ? ? 01 86`.
   The entity info array starts at `list + 4` (`CBaseEntityList::m_EntPtrArray`), each info is `0x18` bytes
@@ -147,7 +147,7 @@ by prefix. Match counts come from a byte scan of the copied files, each hit then
   text)`, `ret 0xc`, `0x1013c7e0` (RVA `0x13c7e0`). Reasons 3, 11 and 12 drop the client with
   "No Steam logon" (unless the server's `+0xac` is 1), 13 with "Client timed out"; 14 only
   prints a message.
-- **Used by:** `src/fixes/steam_logon.cpp` (detour), #547.
+- **Used by:** `src/fixes/stability/steam_logon.cpp` (detour), #547.
 - **Signature (Windows):** `55 8B EC 83 EC 08 53 56 57 8B F1 E8 ? ? ? ? 8B 7D 10 83 F8 02 0F 94 C3 84 DB 74 ? 57 68`;
   prologue 6 bytes (`steam_server_deny_prologue`), before the relative call.
 - **Signature (Linux):** `55 57 56 53 83 EC 2C 8B 7C 24 40 8B 74 24 44 8B 5C 24 48 8B 6C 24 4C E8 ? ?

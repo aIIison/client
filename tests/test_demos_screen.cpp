@@ -1,5 +1,5 @@
 #include "demos/demos.h"
-#include "demos_screen/demos_screen.h"
+#include "demos/demos_screen.h"
 #include "display_format.h"
 #include "events.h"
 #include "files.h"

@@ -11,7 +11,7 @@
 	<link type="text/rcss" href="../coop_lobby/invite_card.rcss"/>
 	<!--
 		The pause menu (task 3.14), over the paused game, bound to the 'pause'
-		data model from features/pause. focus is the highlighted entry: 0
+		data model from features/menus. focus is the highlighted entry: 0
 		Resume, 1 Restart (the chamber, or Restart run when restart_run: the
 		whole fullgame or chapter run, as the restart key does), 6 Select
 		chamber (shown after Restart), 7 Swap host (shown after Select

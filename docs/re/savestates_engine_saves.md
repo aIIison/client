@@ -292,7 +292,7 @@ without the hooks, using the game's save files".
 One hidden run on Windows (`scripts/game_test.ps1`, `P2SR_TEST_UNELEVATED=1`,
 `-p2sr_file_savestates`, so no instant-savestate hook was installed), Run mode, CM
 `sp_a1_intro3`. The prototype is on the branch `1196-prototype` (not merged): a test command
-`p2sr_proto_cmsave prepare|finish|arm|print` in `src/engine/debug_commands.cpp`, the post-load
+`p2sr_proto_cmsave prepare|finish|arm|print` in `src/engine/bridge/debug_commands.cpp`, the post-load
 write in `LevelInitPostEntity`, one log line per server tick after the load, and the script
 `tests/game/cm_savestates_engine_proto.cfg`. The save was the design's one console line,
 `p2sr_proto_cmsave prepare; save p2sr_savestate_1; p2sr_proto_cmsave finish`; the load was

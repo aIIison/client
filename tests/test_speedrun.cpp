@@ -1,6 +1,6 @@
 #include "http.h"
-#include "speedrun/speedrun_board.h"
-#include "speedrun/speedrun_boards.h"
+#include "fullgame/speedrun_board.h"
+#include "fullgame/speedrun_boards.h"
 #include "test_support.h"
 #include "tests.h"
 

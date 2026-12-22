@@ -321,7 +321,7 @@ a switch; a click action named `back`, `close`, `cancel`, `cancel_reset`, `cance
 anything else as a confirm. Name a new screen's actions that way and it sounds right.
 
 **World overlay.** Everything drawn in the game's world (trigger zones and labels, the ghost,
-practice markers, debug drawing) goes through `engine/world_draw.h` and looks like the menus.
+practice markers, debug drawing) goes through `engine/world/world_draw.h` and looks like the menus.
 Features never draw their own lines or text.
 - Colours are theme tokens (`overlay::accent`, `mint`, `orange`, `text` in `world_draw.h`): split
   zones mint, portal zones orange, the selected thing accent `#5B9DFF` with a heavier

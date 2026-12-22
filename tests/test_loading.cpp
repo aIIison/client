@@ -5,7 +5,7 @@
 #include "loading/loading_screen.h"
 #include "loading/progress_bar.h"
 #include "loading/startup_files.h"
-#include "present_trace.h"
+#include "render/present_trace.h"
 #include "tests.h"
 #include "ui.h"
 

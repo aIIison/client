@@ -50,7 +50,7 @@ that now. Format: [README](README.md).
   - `scripts/lib/game_launcher.cs`: the profile's `cfg/config.cfg` is read-only, so the startup
     copy fails (`"wb"` can't open it) and the writer refuses it before the cloud write. Covers
     the stock game too (`scripts/bench.ps1`).
-  - `src/engine/engine_bridge.cpp: EngineBridge::install_game_thread`, when the client runs
+  - `src/engine/bridge/engine_bridge.cpp: EngineBridge::install_game_thread`, when the client runs
     with `-p2sr_test` (`keep_config_out_of_cloud`, set by `Client::install_engine`): finds
     `cl_cloud_settings` by name through `ICvar::FindCommand` and sets its parent's integer
     (`+0x30`, `con_var_t::m_integer`) and float (`+0x2c`) to 0 directly, so no config file of any

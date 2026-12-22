@@ -6,7 +6,7 @@
 	<link type="text/rcss" href="../../theme/browser.rcss"/>
 	<!--
 		The coop lobby (#143), bound to the 'coop_lobby' data model from
-		features/coop_lobby. It follows the challenge mode browser
+		features/coop. It follows the challenge mode browser
 		(docs/mockups/challengemode.png): the course tabs, the chamber
 		table, and a card with both players, the invites and the actions.
 		role is 0 without a session, 1 the host, 2 a guest; phase 0 none,

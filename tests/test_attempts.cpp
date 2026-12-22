@@ -1,12 +1,12 @@
-#include "attempts/attempt_stats.h"
-#include "attempts/attempts.h"
+#include "run/attempt_stats.h"
+#include "run/attempts.h"
 #include "display_format.h"
 #include "events.h"
 #include "store.h"
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
-#include "timer/timer.h"
+#include "run/timer.h"
 
 #include <cstring>
 #include <string>

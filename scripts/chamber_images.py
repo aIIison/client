@@ -5,7 +5,7 @@
 
 The sources are 960x250 screenshots, one per challenge mode chamber, named by the chamber's
 board (Steam map) id. Each is blurred, downscaled and saved as a small baseline JPEG that the
-client's own decoder reads (src/ui/ui_image.cpp: baseline, 4:4:4, no progressive scans). The
+client's own decoder reads (src/ui/render/ui_image.cpp: baseline, 4:4:4, no progressive scans). The
 blur is baked in here, so drawing the picture costs nothing per frame, and it hides how soft
 the sources are. The originals are never committed; only the output and this script are.
 

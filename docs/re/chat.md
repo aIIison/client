@@ -57,7 +57,7 @@ screen's second player's chat goes the same way.
   (player 0 is "Console") and adds the line to the history panel. It doesn't print to the
   console; the SayText2 handler does that itself.
 - **Used by:** `ChatTakeover::ChatPrintf`, which formats the same way, hands the line, the player
-  and the filter to `features/chat` and calls the original with `"%s"` only when the client's
+  and the filter to `features/coop` and calls the original with `"%s"` only when the client's
   chat doesn't take it. `chat_logic.cpp: judge_line` mirrors the filter above.
 - **Callers:** slot 21 (`0x101326b0`, `Printf( filter, format, ... )`, player 0), the SayText2
   handler (slot 28), and `ClientModeShared`'s `player_changename` event, which localizes
@@ -91,12 +91,12 @@ screen's second player's chat goes the same way.
 
 ## What the client keeps out
 
-`features/chat/chat_logic.cpp: judge_line`:
+`features/coop/chat_logic.cpp: judge_line`:
 - the game's own filters, as above (join and leave, team change, `cl_chatfilters`);
 - a name change (filter 2) that names a name the client just gave or took back: the recorded
   partner taking the runner's name in Solo Co-op and giving it back (#855, `name2`);
 - a player's line whose message is one of SourceAutoRecord's sync lines (`sar_chat_line` from
-  `fixes/hide_sar_chat`, which still drops them before they reach the console).
+  `fixes/coop/hide_sar_chat`, which still drops them before they reach the console).
 
 ## Linux
 

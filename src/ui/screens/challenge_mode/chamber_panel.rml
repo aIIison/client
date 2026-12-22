@@ -6,14 +6,14 @@
 	its scrolling body and the run settings under it. The screen's own row of
 	buttons with the actions class follows it. The document links this file
 	and the theme's dropdown.rml as templates and chamber_panel.rcss as a
-	style sheet, and binds a ChamberPanel (features/cm/chamber_panel.h) into
+	style sheet, and binds a ChamberPanel (features/challenge_mode/chamber_panel.h) into
 	its model. panel_tab is the open tab (cm::panel_tab_t: 0 the runs, 1 the
 	board). The runs are one page: the last finished attempts, the attempt
 	stats and the PB history, one under the other. The PB, WR, gap and rank
 	head the runs; on the board they fold into one compact line, so more
 	rows fit (#876). The board is the chamber's (task
 	3.11), all of it in one scrolling list (#1097): a row-window element
-	(ui/row_window.h) binds board_rows, the places from the window's first
+	(ui/elements/row_window.h) binds board_rows, the places from the window's first
 	on, each placed at its own place in a box as tall as the board; its jump and serial
 	scroll it to a place (My PB, WR, the keyboard's row). panel_window is
 	one row of those values (cm::board_window_t): the list and each jump

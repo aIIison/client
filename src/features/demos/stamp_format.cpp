@@ -1,7 +1,7 @@
 #include "stamp_format.h"
 
 #include "clock.h"
-#include "demo_reader.h"
+#include "demo_files/demo_reader.h"
 #include "demos.h"
 #include "files.h"
 #include "text.h"

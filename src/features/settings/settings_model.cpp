@@ -1,7 +1,7 @@
 #include "settings_model.h"
 
 #include "feature_settings.h"
-#include "number_steps.h"
+#include "elements/number_steps.h"
 #include "row_steps.h"
 #include "settings_keys.h"
 #include "text.h"

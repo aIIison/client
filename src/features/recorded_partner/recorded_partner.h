@@ -16,23 +16,23 @@
 // practising a coop map with a recorded partner (#775, #797): Solo Co-op on
 // the map, where the other robot replays a board run's partner from its
 // demo: the run chosen on the Board tab, else the WR. The partner runs the
-// demo's recorded inputs (demos/demo_usercmds.h) through the engine's
+// demo's recorded inputs (demo_files/demo_usercmds.h) through the engine's
 // command source (#796), and each server tick it is placed where its run
 // was, clear of the player, as p2-practice plays a partner (#1108, #1129);
 // from there the game runs its command, which gives its next step, crouch,
 // view, shots and uses (#1139). Where the engine can't place it, there is no partner
 // (fail closed). It pings, counts
 // down and taunts where its runner did (#856), unless that is turned off:
-// the demo's signals (demos/demo_signals.h) become the partner's own
+// the demo's signals (demo_files/demo_signals.h) become the partner's own
 // commands as the second split-screen player. What it lets go of is put
 // on the run's recorded path until it comes to rest where the run's did
 // (#914): the demo's entities say what the run's partner carried
-// (demos/demo_carried.h). All of it runs on the
+// (demo_files/demo_carried.h). All of it runs on the
 // server's clock (#852): each recorded command
 // carries the server's tick its client made it for, and each position the
 // tick of the command before it. A guest's commands ran on the run's
 // server a round trip after that tick, which its demo's packets tell (#912,
-// demos/demo_lag.h), so they run that much later here. The
+// demo_files/demo_lag.h), so they run that much later here. The
 // server's tick since the level
 // started is as far into the run as that, so a savestate load, a restart
 // or the player's death needs nothing of its own. All of that is one

@@ -3,7 +3,7 @@
 How a watched demo's split rules on entity inputs are judged without a server, #1146. Format:
 [README](README.md). Nothing is hooked and no signature or offset is added: the client reads
 the map's BSP file and the demo, and follows what the engine does with them
-(`src/features/demos/map_io.cpp`, `src/features/boards/demo_rules.cpp`).
+(`src/features/demo_files/map_io.cpp`, `src/features/boards/demo_rules.cpp`).
 
 ## Binaries
 

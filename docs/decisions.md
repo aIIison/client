@@ -366,7 +366,7 @@ colour has an opacity, an alpha strip, plus the hex field and R, G, B (and A) nu
 kept in step live. Typing a colour by hex stays possible and text that isn't a colour is refused
 without a fuss. A few preset swatches sit under the fields. Stored values keep their format, so no
 setting needs migrating.
-**Means:** #1416: `util/colour.h` (hex, RGB and HSV conversions), `ui/colour_picker.h` and the
+**Means:** #1416: `util/colour.h` (hex, RGB and HSV conversions), `ui/elements/colour_picker.h` and the
 `p2sr-colour-picker` template, which `settings_row.rml` uses for every text setting whose default
 is a hex colour, so rows added later pick it up with nothing to do. A `#RRGGBB` colour that has
 an alpha all the same says so through `SettingsModel::set_colour_alpha`: in two more digits,
@@ -396,7 +396,7 @@ look, the default) or Point (whole pixels for the shapes, nearest pixel for pict
 sets). No disclosure is needed: the set is small enough to show in full. Colours stay the shared
 colour row, with no custom colour inputs, so the shared colour picker applies to them.
 **Means:** #1415: the old settings are kept hidden and folded into the new ones once at start
-(`crosshair/crosshair_migration.h`, values by place included, a player who had crosshair_scale set
+(`hud/crosshair_migration.h`, values by place included, a player who had crosshair_scale set
 moving to Scale with resolution, as that row scaled the custom crosshair before, its scaled sizes
 now smooth where they were rounded, which Point keeps); the Run mode lock
 (#1394) still covers the whole section; demos record the new setting names; settings_layout's row
@@ -433,7 +433,7 @@ lists them.
 stay held, so movement carries on from the loaded state. Whatever was held when it was saved is
 not brought back. Practice only, like both tools; Run mode is unchanged.
 **Means:** #1402. A savestate load keeps the input system's held-button bits, the engine's key
-table flags and the client's kbutton_t as they were before the load (`engine/held_input.cpp`,
+table flags and the client's kbutton_t as they were before the load (`engine/bridge/held_input.cpp`,
 docs/re/savestates.md "Held keys"); where they aren't found (Linux until #1408) it lets go of
 every key as #801 did. A bookmark stores no key state, so held keys already carried through its
 teleport; the game test now checks both.
@@ -559,7 +559,7 @@ hosting so they can invite someone again. A player who chose to leave, and a gue
 quit, still go to the main menu. If the client can't tell why the map ended, it keeps the old
 behaviour and `p2sr_status` says why. The move from the game to the lobby fades like any screen.
 **Means:** #1383: `frontend/match_lobby` reads the engine's `OnEngineDisconnectReason` match
-event (docs/re/coop_lobby.md), `features/coop_lobby/partner_return` decides where the player goes
+event (docs/re/coop_lobby.md), `features/coop/partner_return` decides where the player goes
 (unit tested), and the coop lobby screen opens over the main menu, leaving any session the game
 kept and hosting the same chamber or run again. The wiki's Coop page says so.
 
@@ -1117,14 +1117,14 @@ What-counts-as-a-legal-run.
   game", as the Full game screen writes it.
 - **Means:** #1269. `settings/row_places.*` (the model, its text in `settings.by_place`),
   `settings/place_editor.*` and `theme/place_editor.rml` (the editor, from a row's
-  Key & conditions menu: By place, then Add a place; `ui/place_slot.*` makes its room under the
+  Key & conditions menu: By place, then Add a place; `ui/elements/place_slot.*` makes its room under the
   row), a tag on the row ("CM: 60 · +2"), and a "Changed by place" filter in the Settings bar.
   The game options the client keeps in a setting of its own (the FPS cap, the fields of view,
   `game_options/remembered_cvar.h`) change by place too: the Video page's row shows the tag and
   opens the editor, and the client sets the option while a place holds. `src/features/load_rules/`, its page, its
   sidebar entry, `p2sr_load_rule` and `p2sr_only_in` are gone; `p2sr_by_place` is the
   development command (`tests/game/by_place.ps1`). The SAR import turns `sar_on_load` rules for
-  maps or places into exceptions (`sar_import/place_change.h`), shown in the review as the tag
+  maps or places into exceptions (`import/place_change.h`), shown in the review as the tag
   shows them; a fullgame category becomes its place (amc, ac and solocoop are Coop and Full
   game). Only a rule for something with no such row (another game option, a game command) is
   skipped, with a reason.
@@ -1211,7 +1211,7 @@ What-counts-as-a-legal-run.
   file runs which, each change naming its file and line with the cfg line on hover, a switch on
   each bind, setting, custom action, trigger set and load rule so single lines can be left out,
   and the keyboard (arrows, Space, Ctrl+F, Esc).
-- **Means:** #1254. `sar_import/sar_import_screen.*` and `ui/screens/sar_import/`; the per-line
+- **Means:** #1254. `import/sar_import_screen.*` and `ui/screens/sar_import/`; the per-line
   choices are `chosen_plan` in `sar_apply.*`, applied before Apply so Undo restores exactly what
   went in. A key whose custom action is left out goes with it.
 ### 2026-12-16 · maintainer · The SAR import matches every SAR setting the client has, but no HUD or crosshair
@@ -1222,7 +1222,7 @@ What-counts-as-a-legal-run.
   equivalent stays skipped, and the skip tells the player where the client sets it. A wrong
   match is worse than a skip. Reviewing #1256, the maintainer decided the import brings over no
   HUD and no crosshair settings at all: players set those up in the client themselves.
-- **Means:** #1252. `sar_import/sar_tables.h` maps to Settings rows and game options, with the
+- **Means:** #1252. `import/sar_tables.h` maps to Settings rows and game options, with the
   value kinds `positive_number` and `choice`. SAR's HUD cvars and every crosshair and portal
   indicator cvar (`sar_crosshair*`, `sar_quickhud*`, `cl_crosshair*`, `cl_quickhud*`) are skips:
   the HUD ones name the HUD editor's element, the crosshair ones point to HUD & crosshair >
@@ -1267,7 +1267,7 @@ What-counts-as-a-legal-run.
   import turns its per-map `sar_on_load` rules into load rules, and its Undo removes them.
 - **Means:** #1245 adds `src/features/load_rules/` (the rules, their page), the Settings page
   "Load rules" after Custom actions in the navigation, `p2sr_load_rule` for development and the
-  game test (`tests/game/load_rules.ps1`), and the import's hand-over in `sar_import/sar_apply`
+  game test (`tests/game/load_rules.ps1`), and the import's hand-over in `import/sar_apply`
   (the undo snapshot keeps the rules it added). What a rule holds is kept in the config, so a
   crash on a rule's map puts the value back at the next start. Nothing runs per frame.
 
@@ -1282,7 +1282,7 @@ What-counts-as-a-legal-run.
   The import can be undone. The game's cfg folder is only read, never written.
   When a cfg binds imported keys again (autoexec's files at every start, or a file run by hand),
   the client binds them back at runtime instead of asking the player to edit the file.
-- **Means:** #1243 adds `src/features/sar_import/`, the review screen (the exec chain listed
+- **Means:** #1243 adds `src/features/import/`, the review screen (the exec chain listed
   under the file that runs it, Add file through the OS picker), a Settings > General > Import
   section with an "Import SAR setup" row and an "Undo import" row shown after an import,
   Settings tool rows with text buttons, hidden while idle and with a note (`row_tool_t::m_labels`,
@@ -1790,7 +1790,7 @@ DXVK's present mode. PresentMon (Windows) and MangoHud (Linux) are documented, n
 **Decision:** The maintainer wants the - and + buttons, and Up and Down in a number field, to move
 a number by a step that fits its size wherever a number can be stepped: small steps for small
 values, large ones for large values, with increments chosen to make sense for each setting.
-**Means:** (#1172) `ui/number_steps.h` has one path, `step_number`, that every number control
+**Means:** (#1172) `ui/elements/number_steps.h` has one path, `step_number`, that every number control
 uses: Settings, Game options, the HUD editor and custom actions' steps. A row's policy is scaled
 (the value's decade: 0.1s below 1, 1s up to 10, 10s up to 100; going down from a power of ten
 takes the smaller decade's step), fixed, or a list. A row with no policy of its own is scaled, but
@@ -1852,7 +1852,7 @@ stay right, and saying why when it can't.
 **Means:** #1146. Part 1: `WatchedRun` uses the board's segments after the client's stamps and
 before the position replay; `Boards` asks for the watched run's segments before its demo
 (`Boards::watched_run`). Part 2: the position replay reads the map's outputs from its BSP file
-(`demos/map_io.h`) and judges entity and portal rules from the demo's positions, button presses
+(`demo_files/map_io.h`) and judges entity and portal rules from the demo's positions, button presses
 and portals (`boards/demo_rules.h`); a rule no data judges leaves its split out, a set whose start
 or pauses can't be judged gives none, and p2sr_status says which rules weren't judged.
 
@@ -1978,8 +1978,8 @@ asks, picture copies and texture uploads are spread over frames with a small fix
 picture cache has a hard cap and frees pictures far from the view first, and nothing runs per
 frame while idle.
 **Means:** #1097: the chamber panel's Board tab (browser and pause menu) binds a window of the
-board through `ui/row_window.*` with My PB and WR jumps; board actions take a place on the board
-instead of a panel row; `ui/avatar_cache.*` loads at most `loads_per_tick` pictures a frame and
+board through `ui/elements/row_window.*` with My PB and WR jumps; board actions take a place on the board
+instead of a panel row; `ui/render/avatar_cache.*` loads at most `loads_per_tick` pictures a frame and
 keeps up to `capacity`.
 
 ### 2026-12-12 Â· maintainer Â· Board scrolling must not hitch: rows recycled, tips shared
@@ -1988,11 +1988,11 @@ through 500 runs no frame should cost much more than idle (about 2 ms over it at
 8 ms at worst) on any board view. Rows are recycled rather than rebuilt, the window slides a few
 rows a frame, and icon button tips become one shared element per document instead of a hidden
 tip in every button; that is an implementation change, their look stays the same.
-**Means:** #1097: `ui/row_window.*` slides the window `row_window_step` rows a frame and binds each
+**Means:** #1097: `ui/elements/row_window.*` slides the window `row_window_step` rows a frame and binds each
 place in a fixed slot (`row_window_slot`), so only rows coming into view change; rows sit absolutely
 placed in a box as tall as the board. Vendored RmlUi gains layout boundaries
 (`third_party/rmlui/P2SR_PATCHES.md`), so a rebound row lays out alone. `<icon-button tip="...">`
-(`ui/icon_button.*`) replaces the per-button `.icon-tip` markup on every screen.
+(`ui/elements/icon_button.*`) replaces the per-button `.icon-tip` markup on every screen.
 
 ### 2026-12-11 · maintainer · Dialogue mute is a native Settings row
 **Decision:** Muting the voice lines (GLaDOS, Wheatley, the announcer, Cave Johnson, the cores and
@@ -2001,7 +2001,7 @@ the potato) is a row in Settings, done inside the engine's mixer rather than thr
 what is heard: scenes, captions and their timing stay as they are, and switching it off mid-line
 brings back the rest of the line. It counts as `allowed` only if it does exactly what the
 approved console route does; otherwise it is `pending_approval`.
-**Means:** #1060: the `dialogue_mute` row (Audio page, Volume section), `engine/mixgroup_mute`
+**Means:** #1060: the `dialogue_mute` row (Audio page, Volume section), `engine/assets/mixgroup_mute`
 (the voice channels painted at volume 0 and left out of ducking) and
 [re/dialogue_mute.md](re/dialogue_mute.md). It doesn't equal the console route (which leaves the lines
 faintly audible at 1% and turns off all ducking, including the tractor beam, gel and music
@@ -2034,7 +2034,7 @@ screen's Top and Around me, anywhere a runner's name appears on a board), shows 
 Steam profile picture instead of a coloured square, once it loads. Until then, and for a runner
 with no Steam picture, the neutral square stays. A picture fades in and is freed when its screen
 closes.
-**Means:** #1091 moves the coop lobby's avatar cache to `ui/avatar_cache.*` so the lobby and the
+**Means:** #1091 moves the coop lobby's avatar cache to `ui/render/avatar_cache.*` so the lobby and the
 boards share it, asks Steam for a stranger's information before reading their picture, and adds
 the picture to solo and coop rows in `board.rcss`, the chamber panel and the finish screen.
 
@@ -2154,7 +2154,7 @@ menu. The board has Top and Around me, where Around me places this run at its ra
 neighbours; a Friends tab appears only once friends data exists. Everything works from the
 keyboard. At 1280 px wide and below the board is a tab beside the run summary and the level
 select shows names and PBs only. Coop uses the same screen with the coop chapters and boards.
-**Means:** #1078 rebuilds `src/features/cm/cm_finish_screen` and `src/ui/screens/cm_finish`,
+**Means:** #1078 rebuilds `src/features/challenge_mode/cm_finish_screen` and `src/ui/screens/cm_finish`,
 reusing the browser's chapter tabs, chamber table, board cache and board demo playback. Main menu
 replaces Chamber list, so the finish screen no longer opens the session's chamber list.
 
@@ -2246,7 +2246,7 @@ works in runs, and each remapped press still does one action. Several steps are 
 and they are not the action's one game action.
 **Means:** #1072: `KeyRemaps` (`features/custom_actions/key_remaps.h`), the step kind `key_remap`,
 the editor's "Key does…" (a key capture, then the game actions), a filter on `KeyReleases`' input
-hook (`engine/key_releases.h`), the wiki's Custom-actions page; unit tests (`custom actions key remap`).
+hook (`engine/bridge/key_releases.h`), the wiki's Custom-actions page; unit tests (`custom actions key remap`).
 
 ### 2026-12-11 · maintainer · The client's console pauses and unpauses exactly as the stock one
 **Decision:** The client's console pause must be the stock console's pause tick for tick: when the

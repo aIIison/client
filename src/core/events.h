@@ -196,7 +196,7 @@ namespace p2sr {
 
 	// which of the client's timers a timer event comes from.
 	enum class timer_kind_t : std::uint8_t {
-		challenge_mode,  // features/timer (the CM timer)
+		challenge_mode,  // features/run (the CM timer)
 		fullgame,        // features/fullgame (the autosplitter)
 	};
 

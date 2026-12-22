@@ -15,7 +15,7 @@ body:
       label: Scope
       description: Exact folders and files this task may create or edit. Nothing else may change.
       placeholder: |
-        - src/features/timer/
+        - src/features/run/
         - tests/test_main.cpp (add tests only)
     validations:
       required: true

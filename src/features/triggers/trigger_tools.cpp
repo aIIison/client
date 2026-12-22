@@ -1,7 +1,7 @@
 #include "trigger_tools.h"
 
-#include "run_mode/run_mode.h"
-#include "share/share_code.h"
+#include "run/run_mode.h"
+#include "hud/share_code.h"
 #include "screen_input.h"
 #include "settings/settings_keys.h"
 #include "text.h"

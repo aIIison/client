@@ -1,6 +1,6 @@
 #include "partner_links.h"
 
-#include "demos/map_presses.h"
+#include "demo_files/map_presses.h"
 #include "replay.h"
 #include "text.h"
 

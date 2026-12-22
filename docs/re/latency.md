@@ -138,7 +138,7 @@ pacing to it. It hooks one call: the fps_max check's call site in `CEngine::Fram
 ### What the client does instead
 
 - **Where:** the call to the fps_max check goes to `FrameLimiter::FrameReady`
-  (`src/fixes/frame_limiter.cpp`), which calls the original check first, so the target and the
+  (`src/fixes/latency/frame_limiter.cpp`), which calls the original check first, so the target and the
   answer are the engine's own. While a frame is due later (`frame_due`: the target less the
   accumulated interval for the limiter, and no earlier than the pacing interval after the last
   frame started for Low latency), the client waits on `os::PreciseWait`:
@@ -163,7 +163,7 @@ pacing to it. It hooks one call: the fps_max check's call site in `CEngine::Fram
   CLOCK_MONOTONIC, TIMER_ABSTIME )` on Linux. The margin starts at 0.5 ms, rises at once to a
   late wake-up plus 25% and 50 µs, and decays back toward 50 µs while the timer wakes on time.
 - **Pacing (Low latency):** the next frame is due no earlier than the pacing interval after the
-  last frame started (`src/fixes/latency_pacer.h`). The render hook times each Present of the
+  last frame started (`src/fixes/latency/latency_pacer.h`). The render hook times each Present of the
   game's device (`src/platform/present_timing.h`); a Present that DXVK holds for longer than its
   own cost means its queue is full, and the pacing then spaces frame starts at the Presents' rate
   plus a share of the backlog. A frame it holds past the cap simply overshoots: the limiter's
@@ -180,7 +180,7 @@ pacing to it. It hooks one call: the fps_max check's call site in `CEngine::Fram
 - **Function:** `CEngine::Frame` (`0x101fa230`): the call to the fps_max check `0x101fa140` at
   `0x101fa2a5`; `fst double [esi+10h]` at `0x101fa26a`, `fsub double [esi+20h]` at `0x101fa272`
   and `fstp double [esi+20h]` at `0x101fa282`: the time of the call, in `Plat_FloatTime`'s clock.
-- **Used by:** `src/fixes/frame_limiter.cpp: FrameLimiter::install, FrameReady, frame_ready`.
+- **Used by:** `src/fixes/latency/frame_limiter.cpp: FrameLimiter::install, FrameReady, frame_ready`.
 - **Signature (Windows):** `frame_ready_call` =
   `D9 45 F8 8D 45 F8 50 51 8B CE D9 1C 24 E8 ? ? ? ? 84 C0 75 ? 8B 0D` (`fld [ebp-8]; lea eax,
   [ebp-8]; push eax; push ecx; mov ecx, esi; fstp [esp]; call <check>; test al, al; jnz; mov ecx,

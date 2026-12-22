@@ -131,7 +131,7 @@ URL-safe base64, and its CRC-32, so a code cut short is refused rather than read
 in `<user data>/shared/` holds the same code. The importer previews the set in the editor,
 refuses a set that isn't for the loaded map, a broken one or a newer one (by the code's version
 or the set's), and saves it like **Save and test**, so it is the player's own file afterwards.
-`features/share/` holds the code and the panel, which the HUD layout editor shares.
+`features/hud/` holds the code and the panel, which the HUD layout editor shares.
 
 For development and test scripts, `p2sr_trigger edit|zone [name]|crouchfly|inputs|pick <n>|rename
 <name>|action start|split|stop|rotate <degrees>|list|save|done|view 0|1` does the same on the

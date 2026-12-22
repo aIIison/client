@@ -2,7 +2,7 @@
 
 #include "client.h"
 #include "console.h"
-#include "dialogue_mute/dialogue_mute.h"
+#include "dialogue_mute.h"
 #include "engine_signatures.h"
 #include "fixes_signatures.h"
 #include "game_profile.h"
