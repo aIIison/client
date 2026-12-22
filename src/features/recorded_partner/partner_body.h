@@ -31,9 +31,10 @@ namespace p2sr::recorded_partner {
 	// its highest, standing and crouched: one under the player's.
 	inline constexpr float body_top{ 71.0f };
 	inline constexpr float body_top_ducked{ 35.0f };
-	// a floor is looked for from this far over the feet, the game's step
-	// height, to this far under them: another bridge may lie 14 under a
-	// missing one (Wall Block).
+	// a floor is looked for from the game's step height over the feet to as far
+	// under them: a hop that lands between two packets has none on the floor
+	// (Team Retrieval's 926 is 9 over it). a bridge only this far under, as
+	// another may lie 14 under a missing one (Wall Block).
 	inline constexpr float floor_over{ 18.0f };
 	inline constexpr float floor_under{ 8.0f };
 	// a body this near a linked portal's middle may be partly in it, where a

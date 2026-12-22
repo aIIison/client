@@ -354,11 +354,12 @@ namespace p2sr::recorded_partner {
 				// or the column of the button it stands on: then a narrower one.
 				// a floor that takes it up is still under the place it leaves: it
 				// moves in the same tick (Propulsion Retrieval's plates, 12 a tick).
-				const vector_t feet = place_at( demo, tick );
-				path_t         before{ };
-				const bool     rises = path_at( demo.m_moments, tick - 1, before ) && !before.m_portal && before.m_position.m_z < feet.m_z;
-				const vector_t from{ feet.m_x, feet.m_y, feet.m_z + floor_over }, to{ feet.m_x, feet.m_y, ( rises ? before.m_position.m_z : feet.m_z ) - floor_under };
-				sweep_t        hit{ };
+				const vector_t              feet = place_at( demo, tick );
+				path_t                      before{ };
+				const bool                  rises  = path_at( demo.m_moments, tick - 1, before ) && !before.m_portal && before.m_position.m_z < feet.m_z;
+				const demos::carrier_use_t* bridge = item.m_carrier < 0 ? nullptr : &demo.m_carriers[ static_cast< std::size_t >( item.m_carrier ) ];
+				const vector_t              from   = raised( feet, floor_over ), to{ feet.m_x, feet.m_y, ( rises ? before.m_position.m_z : feet.m_z ) - ( bridge ? floor_under : floor_over ) };
+				sweep_t                     hit{ };
 				reason = body_reason_t::floor;
 				for( const float half : { hull_half + ( hull_half - body_half ), hull_half, body_half } ) {
 					there = !world.m_sweep( world.m_context, from, to, { -half, -half, 0.0f }, { half, half, 1.0f }, nullptr, 1, portal_owner( demo.m_robot ), hit ) || hit.m_hit ||
@@ -366,6 +367,8 @@ namespace p2sr::recorded_partner {
 					if( !hit.m_start_solid )
 						break;
 				}
+				// a bridge out of a portal lies as far off the run's as that portal, which is near enough.
+				there = there || ( bridge && bridge->m_source >= 0 && world.m_carrier_serves( world.m_context, *bridge ) );
 				there = there || ( item.m_gates[ 0 ] >= 0 && world.m_pair_serves( world.m_context, demo.m_gates[ static_cast< std::size_t >( item.m_gates[ 0 ] ) ],
 				                                                                  demo.m_gates[ static_cast< std::size_t >( item.m_gates[ 1 ] ) ] ) );
 				break;

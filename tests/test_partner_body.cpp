@@ -105,6 +105,7 @@ namespace p2sr::tests {
 			float        m_floor_solid{ 1e6f };  // a hull this wide starts in what stands on the floor
 			float        m_floor_missed{ };      // one this narrow is beside it
 			float        m_floor_rise{ };        // how much deeper it has to be looked for
+			float        m_floor_depth{ };       // how far it was
 			bool         m_pair{ true };
 			std::int32_t m_pair_until{ 1000 };  // only one placed before this tick
 			bool         m_carrier{ true };
@@ -136,8 +137,9 @@ namespace p2sr::tests {
                     game_t& game = *static_cast< game_t* >( context );
                     if( !only ) {
                         ++game.m_floors;
-                        out.m_start_solid = maxs.m_x >= game.m_floor_solid;
-                        out.m_hit         = out.m_start_solid || ( game.m_floor && maxs.m_x > game.m_floor_missed && skip == partner_entity && from.m_z - to.m_z == floor_over + floor_under + game.m_floor_rise );
+                        game.m_floor_depth = from.m_z - to.m_z;
+                        out.m_start_solid  = maxs.m_x >= game.m_floor_solid;
+                        out.m_hit          = out.m_start_solid || ( game.m_floor && maxs.m_x > game.m_floor_missed && skip == partner_entity && game.m_floor_depth >= floor_over + floor_under + game.m_floor_rise );
                         return true;
                     }
                     const bool runner = only[ 0 ] == runner_entity;
@@ -406,16 +408,19 @@ namespace p2sr::tests {
 				if( step( run, 15, game ) != body_reason_t::floor )
 					return false;
 			}
-			// one it lands on at 40 may come max_step ticks late, a bridge not.
-			for( const bool bridge : { false, true } ) {
-				run_t run;
+			// one it lands on at 40 may come max_step ticks late and lie a step lower, a
+			// bridge not; one out of a portal is there when that portal is.
+			for( const std::int32_t source : { -2, -1, 5 } ) {
+				const bool bridge = source != -2;
+				run_t      run;
 				run.jump( bridge_entity );
 				if( bridge )
-					run.m_demo.m_carriers.push_back( { 30, 60, partner_entity, demos::carrier_kind_t::bridge, -1, -1, -1 } );
+					run.m_demo.m_carriers.push_back( { 30, 60, partner_entity, demos::carrier_kind_t::bridge, -1, -1, source } );
 				run.build( );
 				game_t game;
 				game.m_floor = false;
-				if( step( run, 43, game ) != ( bridge ? body_reason_t::floor : body_reason_t::none ) || step( run, 44, game ) != body_reason_t::floor )
+				if( step( run, 43, game ) != ( source == -1 ? body_reason_t::floor : body_reason_t::none ) ||
+				    step( run, 44, game ) != ( source == 5 ? body_reason_t::none : body_reason_t::floor ) || game.m_floor_depth != floor_over + ( bridge ? floor_under : floor_over ) )
 					return false;
 			}
 			// one that takes it up is looked for under the place it leaves, one that

@@ -294,6 +294,12 @@ namespace p2sr::recorded_partner {
 			if( state.m_over || tick < std::min( tie.m_block, from ) || tick > last_held( tie ) )
 				continue;
 			const bool touched = state.m_touched;
+			// its pair was up and the runner's own shot took it down: nothing is left to keep.
+			if( tie.m_kind == tie_kind_t::keep && tick >= from && tie.m_touch.m_gates[ 1 ].m_name[ 0 ] && !of_runner( m_demo, tie.m_touch ) ) {
+				const bool there = portals_serve( m_slot, tie.m_touch.m_gates[ 0 ], tie.m_touch.m_gates[ 1 ] );
+				state.m_over     = state.m_there && !there;
+				state.m_there    = there;
+			}
 			follow_tie( m_demo, tie, m_watched, tick >= from && touches( tie.m_touch, state.m_touching, std::max( server_tick - m_track_tick, 1 ) ), state );
 			if( !touched && ( state.m_touched || state.m_over ) )
 				console_detail( "[p2sr] %s: at track tick %d (server tick %d) the runner %s its %s, theirs at run tick %d\n", m_name, tick, server_tick,

@@ -24,6 +24,52 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-22 · maintainer · The partner trusts the player like a challenge mode partner does
+**Decision:** in challenge mode both players mostly push along a way they know and trust the other to
+be there; only a few places adapt to the other. A run that fails because the player was late or played
+badly is no fault of the partner's.
+**Means:** the measure of the partner is the record's pace, on every chamber and both sides. A wait
+ends at once when what it waits for is there, and in doubt the partner goes. No waits are added for a
+player who is behind; other players' runs that fail for that aren't bugs. Changes #1554, #1557 and
+#1560. Written in [partner-body-plan.md](partner-body-plan.md), Rule 5.
+
+### 2026-12-22 · maintainer · A partner that fell stays down
+**Decision:** the recorded partner isn't brought back after a fall: in challenge mode the player resets
+then anyway.
+**Means:** released from its track, the partner falls like a player and stays where it comes to rest; the
+HUD says what was missing. A run start, a restart or a savestate load puts it back. The way back to its
+takeoff isn't built. A bump in the air that is over a few ticks later isn't a fall: it takes the same jump
+up again. Replaces the return to its takeoff that "No second tries for the partner, and it can't be
+killed" kept. Written in [partner-body-plan.md](partner-body-plan.md), Rule 4 and PB4.
+
+### 2026-12-22 · maintainer · No second tries for the partner, and it can't be killed
+**Decision:** the partner doesn't have to help a player who missed something try it again, at least for
+now: in challenge mode the player resets. It could matter for all main courses later. Nor is work
+needed on the partner dying: a death can be random (turrets), so it should be immune.
+**Means:** the plan's "A second go" and everything for a dead partner go. The partner takes no damage
+while it plays; a death its recording has is played as recorded. After a broken jump it still comes
+back to its takeoff, but nothing is built to make the next try better: what counts is that it doesn't
+fall on the first. Changes #1552, #1557, #1560 and #1564. Written in
+[partner-body-plan.md](partner-body-plan.md), Rules 4 and 5 and PB4.
+
+### 2026-12-22 · maintainer · The partner only has to play the record's route
+**Decision:** a player on a completely different route than the partner's recording doesn't have to be
+supported.
+**Means:** the partner has to adapt to when and how the player does the record's route, not to another
+way through the chamber: there it stands and says what it needs. In the final sweep (#1555) another
+run on the record's route has to finish; one on a different route is listed as a split and not fixed.
+Written in [partner-body-plan.md](partner-body-plan.md), PB7.
+
+### 2026-12-22 · maintainer · Meeting points are removed
+**Decision:** the recorded partner's meeting points were flawed and can go, now that the partner
+waits for what its body and the runner need.
+**Means:** Catch up, the meetings files with their importer, and the meeting rows on the HUD and in
+the Splits tab are deleted in #1553; the partner's waits stay on screen. A stuck partner is no longer
+moved on: it says what it needs. The times at the meeting points aren't missed there either: the
+splits on the map's triggers show them. Replaces the part of "No automatic savestates at meeting points"
+that kept them. Written in [partner-body-plan.md](partner-body-plan.md), "What stays of the links"
+and PB5.
+
 ### 2026-12-21 · maintainer · Game tests run sped up, and several at once
 **Decision:** hidden game tests shouldn't run at the game's own speed one after another when their
 result doesn't depend on it.
@@ -31,6 +77,201 @@ result doesn't depend on it.
 fast runs start beside each other; `partner_full_runs.ps1` uses both (`-Jobs`, six games). Runs at
 the game's own speed, benchmarks and anything while the user plays still wait for the computer to be
 free. Written in [testing.md](testing.md).
+
+### 2026-12-21 · maintainer · A better way to test the partner than its own recording
+**Decision:** the maintainer asked for a better test than driving the player along the record the
+partner itself comes from.
+**Means:** [partner-body-plan.md](partner-body-plan.md), "How it is tested": a simulator that plays
+each record pair against itself without the game with random delays (PB10, #1564), and game runs where
+the player is driven by other people's slower runs and has a body too (PB11, #1565). PB7's sweep uses both.
+
+### 2026-12-21 · maintainer · Build the new partner; the relation scan comes first
+**Decision:** go ahead with building the plan, in whatever order gives the best outcome, fast and
+with parallel agents. The scan that finds the relations needs no game, so it is built first and
+run over every chamber's record pair: a hole in the rule shows before anything is built on it.
+**Means:** [partner-body-plan.md](partner-body-plan.md): new PB0 (#1562, the scan and its report); PB8
+(#1557) and PB9 (#1560) now only play its ties. PB0, PB1 and PB2 start together.
+
+### 2026-12-21 · maintainer · One relation scan instead of a hold per mechanic
+**Decision:** more tricks the partner has to get right were named: a ball passed by grab or by
+throw (Team Retrieval), the partner's portal catching the falling player (Vertical Flings), and
+the partner timing a crouch and its last shot off the player (Funnel Catch). The maintainer's
+view: these should not each get a rule. One thing should check every relation: what the player
+touched, where that thing comes from, and then the partner keeps it until the touch, or acts as
+many ticks after as in the run.
+**Means:** [partner-body-plan.md](partner-body-plan.md), Rule 5 is now "relations" and replaces
+the earlier Rule 5 (a touch is a use) and Rule 6 (the cue): one scan finds the partner's things,
+the player's touches of them, and from each touch a keep, sync or ready tie. The hold links go.
+PB8 (#1557) is rewritten to touches and keep; new PB9 (#1560) is sync and ready; PB7 follows PB9.
+
+### 2026-12-21 · maintainer · No full coop run (AMC) with the recorded partner for now
+**Decision:** the recorded partner's known limits (it knows one route, can't improvise or re-time)
+are accepted for challenge mode, where the same mistakes would end the run anyway. A full
+Cooperative: All Main Courses run with a recorded partner is not plausible for now and is not
+worked on.
+**Means:** #1419, #1423, #1424, #1427 and #1430 are closed as not planned (#1443 and #1446 were
+closed with the old plan). `recorded-partner-plan.md` says so at its top. The recorded partner's
+work is PB1 to PB8 in [partner-body-plan.md](partner-body-plan.md), for challenge mode chambers.
+Replaces "left open, on hold" in "The recorded partner plays like a real player" below.
+
+### 2026-12-21 · maintainer · The partner's plan covers hits and timed jumps
+**Decision:** asked whether the new plan covers three tricks: the partner blocking the player on
+Multifling's catapult, the prewalk with wallstrafes at an end door, and the partner moving its
+portal on Cooperative Bridges only after the player has hit their head on its bridge. It didn't
+cover the first fully or the third at all, and the maintainer agreed to add two general rules.
+**Means:** [partner-body-plan.md](partner-body-plan.md), Rule 5 (a touch is a use: a hit of the
+player against the partner's bridge or body builds the same hold as standing on it, and frees it
+live) and Rule 6 (the cue: where the partner jumped to meet the player in the air, it jumps when
+our player is in the air where the run's was). New task PB8 (#1557), before PB7. The end door's prewalk
+needs no rule: the partner stands at the tick its door opened and leaves at its recorded speed.
+
+### 2026-12-21 · maintainer · The recorded partner plays like a real player
+**Decision:** the recorded partner as built is rejected. Playing with it has to feel like playing
+with a real player, with real cause and effect in both directions: the player and the partner
+collide, each can be blocked by a bridge that comes out of the other's portal, each goes through
+the other's portals. No workarounds and nothing per map. For now only a plan is wanted: complete,
+and so direct that an implementing agent has nothing left to decide. The old plan's issues are
+closed and new ones opened.
+**Means:** [partner-body-plan.md](partner-body-plan.md): the partner takes each step of its
+recording only if our game's world lets a body take it (the way is free, the floor, portal,
+funnel and gel are there), stands on the ground otherwise, checks a whole jump before it leaves
+the ground, and is let go to the game's physics when a jump it is in breaks. Holds and the
+partner's timed acts stay as links; the wait links, the joins as stops and `clear_of` go. Tasks
+PB1 to PB7 (#1548 to #1555). It replaces "Partner timing adapts to real dependencies" and the entries built on it
+for how the partner plays; Adaptive and Exact stay as the two choices, Exact unchanged.
+`recorded-partner-plan.md` is marked superseded for those parts. Closed as the old plan's:
+#1417, #1443, #1446, #1496, #1497, #1498, #1499, #1503, #1515, #1516, #1522. Left open, on hold
+and untouched by this plan: #1419, #1423, #1424, #1427, #1430 (the full run session) and #1518.
+
+### 2026-12-21 · maintainer · No automatic savestates at meeting points
+**Decision:** the client takes no savestate by itself when a recorded partner's meeting point is
+met, so Retry from meeting point and Loop between meeting points are taken out, pause menu entry
+and binds included. Meeting points themselves stay for the HUD's sync, the run-finished splits
+and the partner's clock. Reverses "Retry from a meeting point: challenge mode first"
+(2026-12-19).
+**Means:** `practice::meeting_slot`, `Practice::meeting_met`, the `retry_meeting` and
+`loop_meetings` actions, `RecordedPartner`'s `m_met` source and the pause entry are deleted;
+`savestates::slot_limit` is back to 9. A key still bound to a removed action only prints that
+the action doesn't exist. `docs/recorded_partner.md`, the plan's RP8 and the wiki updated.
+
+### 2026-12-21 · maintainer · Partner timing reads Adaptive / Exact; setting rows grow to fit
+**Decision:** the two Partner timing choices are called Adaptive and Exact wherever a player sees
+them, with a one-line description, and the saved values stay `adaptive` and `strict`. A setting
+row whose description wraps grows to fit it instead of overlapping the row below; the fix sits in
+the shared theme, not in per-row nudges.
+**Means:** `.setting` in `src/ui/theme/components.rcss` has a minimum height instead of a fixed
+one; the Practice screen, the Settings row, `docs/recorded_partner.md`, code comments and the
+wiki's Practice-mode, Settings and Coop pages use the new names.
+
+### 2026-12-20 · maintainer · Door waits commit; Catapult Catch's start isn't held
+**Decision:** a door wait the recorded partner left the ground for before the door opened is
+committed by the existing rule for portal, carrier and moving-part waits; no new rule. The run's
+start is never held to match the record's map time: first check whether our harness starts
+earlier than a real run, and otherwise rely on the world-brought object wait. Bridge Testing's
+4-tick late door is the game's own and stays.
+**Means:** #1541's second PR; plan "Committed, too" names doors, and "The exact drive after AT9"
+records the start-time evidence.
+
+### 2026-12-20 · maintainer · Exact-drive failures after AT9 are fixed at their cause
+**Decision:** the chambers the exact drive (a player who plays the record and never waits) left
+unfinished, Turret Walls and Catapult Catch, are fixed at their cause; for Turret Walls, first
+find out whether a robot dies and whether the run can still finish after a respawn, and if not,
+that is the bug. The short stands at doors are explained: a constant offset in how doors are read
+or timed is fixed, the game's own variance is shown with evidence. The test's false "stood for
+good" is fixed. Root causes only, no per-map cases, no timeouts, no faked events; where a case
+proves the plan wrong, the plan is corrected. Separate fixes go in separate PRs, merged by the
+maintainer as they come.
+**Means:** #1541. A killed partner (or driven player) stands from its death until it respawns;
+carrier waits are watched from `p`; the plan's "The exact drive after AT9" records the findings,
+and the claim that the track's start matches the world's clock is corrected.
+
+### 2026-12-20 · maintainer · The partner goes on once the player has used its part
+**Decision:** after playing a fling chamber against the recorded partner with Adapts to you, the
+maintainer found the partner stopping next to them right after they had come through its
+portals. What they expect: the partner plays its own run and waits only where the game needs
+both robots, or for something only the player can provide; a player who did their part never
+sees it stop for them. They questioned whether the approach as a whole holds up and asked for
+the cause, a judgement of the design against a real player rather than the test drive, and a
+revised plan if one is needed, preferring rules deleted over rules added. The review only plans;
+other agents implement.
+**Means:** the plan has the review ("Review after hand play (2026-12-20)"). The base of the
+design stays. Its holds change (a hold's block tick is before the partner's own ending act, it is
+free when the runner's use is over, and committed holds and their notice go), the slow-down
+before a block tick goes, and the tests get a player who plays the record exactly, one who is
+late and one who isn't placed on the record's path. Tasks AT7 (#1534), AT8 (#1535) and AT9
+(#1536). Keeping holds at all is the review's proposal: the plan names deleting them as the one
+choice left to the maintainer.
+
+### 2026-12-20 · maintainer · Turret Ninja with orange as the partner (#1529)
+**Decision:** the recorded partner has to finish Turret Ninja on both sides, fixed at the cause:
+no per-map case and no game event faked for the partner (never kill a turret for it). The cause
+was found by logging both the run and the demo tick by tick first. A turret that kills a robot
+on its run (Turret Walls) is only reported here unless it has the same cause.
+**Changes:** the partner's clock keeps a laser's think phase before a strike on what the run held
+(plan, "The partner's clock", step 4); `server_entity_field` reads tick fields.
+
+### 2026-12-20 · maintainer · Catapult Catch and Cooperative Bridges
+**Decision:** fix the remaining Catapult Catch (both sides) and Cooperative Bridges (blue as the
+partner) stalls at their cause. The test drive plays like a runner on the record's route. The
+proposed rule "a hold the other robot was placed past counts as used" is checked against that
+before it is adopted.
+**Means:** #1524 found both causes upstream of the proposed rule, so the rule isn't added. A held
+object is no longer moved each tick: that turned Catapult Catch's cube into the fizzler, and it
+revises "objects the partner holds sit exactly where the recording had them each tick" in the
+entry below. A portal whose shot the demo lost is placed on its tick (Cooperative Bridges' orange
+at 792), so blue goes through the real pair and the drive sees it. `docs/recorded_partner.md`.
+
+### 2026-12-20 · maintainer · Recorded partner finishes every coop chamber on both sides
+**Decision:** the recorded partner has to finish every coop challenge mode chamber's world
+record pair with either robot as the partner, under Adapts to you. Each stall is fixed where it
+starts (the link, its live check, the drive or the plan), never per map and never by faking a
+game event; a drive fix counts only when a real runner on the record's route gives the partner
+the same thing. Objects the partner holds sit exactly where the recording had them each tick.
+Gel waits stay off for now (#1521).
+**Means:** `docs/recorded-partner-plan.md` is corrected wherever a chamber proves it wrong; the
+sweep over all 48 pairs, both sides, is the check.
+
+### 2026-12-20 · maintainer · Partner timing keeps two choices; gel and bumps adapt too
+**Decision:** two corrections to the entry below. First, Partner timing stays as a row with two
+choices: the adaptive mode as the default, and a second one that doesn't adapt at all (the
+partner's run on its own clock: no waits, no links, nothing held for the runner). The choices
+are named so a player understands them without the docs. Second, the rule "wherever the
+partner's move depends on the runner, it adapts" has no exceptions by mechanic: gel and bumps
+in the air are covered unless real demos show they never decide a move. Rules the first plan
+hadn't checked against real data are checked, and what was checked is written into the plan.
+**Means:** `docs/recorded-partner-plan.md`: the choices are **Adapts to you** (`adaptive`,
+default) and **Exact playback** (today's Strict, value `strict` kept, renamed in every text; a
+saved `meetings` reads as `adaptive`). Contact (kind 9) now covers touches in the air and reads
+the demos' ground entity; carriers (kind 10) have a wait and a hold and read the projected
+entities' source portal; projectors and sprayers the runner switches are gates; a press group
+of any size replaces the two-button rule (Buttons' four timer buttons); gel is kind 11
+(#1503, AT6). The demos show gel does decide moves, so it is covered; its bounce rule and the
+engine's gel query are the parts not validated yet and stay off until AT6 proves them. The
+field types of #1495 were confirmed with REA in the Windows server. Issues #1495 to #1499,
+#1417 and #1430 updated. Replaces, in the entry below, "Strict … and the Partner timing row go"
+and "gel and bumps in the air are not waited for".
+
+### 2026-12-20 · maintainer · Partner timing adapts to real dependencies
+**Decision:** the recorded partner's timing is wrong at the root: it waits at places the map
+defines, whether or not its next move needs the runner, which deadlocks Laser Crusher and leaves
+it waiting on Flings after the runner has shot. Wherever the partner's move depends on the
+runner it must adapt, from one coherent rule and not from fixes added case by case. The design
+has to be final: no per-map lists or tolerances, nothing "for now", and exact enough that
+implementing it leaves no design choice open. All recorded partner work goes on the
+`recorded-partner` branch, and its PRs merge without waiting for CI. The open partner issues
+the rework replaces are closed or rewritten, never deleted. Choices the planning agent made,
+following the maintainer's wish for one mode that works: Strict, Meeting points as a mode and
+the Partner timing row go; a general time warp is left out, with only a slow-down into a wait
+and a skip of the recording's own loitering; gel and bumps in the air are not waited for,
+since no demo records the first and a run times the second.
+**Means:** `docs/recorded-partner-plan.md`, "The design: adaptive timing": links read from both
+robots' recording (who used what of whom), each with a block tick after the partner's last own
+action, checked against the game's state (the runner's portals in either colour, a gate's own
+field, the object, the runner's place), holds for what the runner still needs from the partner,
+and meeting points kept as joins, retry points and splits. Issues #1495 to #1499 (AT1 to AT5);
+#1446, #1430, #1424, #1427, #1443 and #1417 rewritten to match. Replaces "Strict is the default
+Partner timing" and the waiting parts of "Strict partner timing replaces Wait for me and Skip
+ahead to me" (2026-12-19); the `serves` rule of #1464 stays, now for either portal of the pair.
 
 ### 2026-12-20 · maintainer · The Full game board scrolls through the whole speedrun.com board
 **Decision:** the Full game screen's Board tab no longer stops at the first 100 runs. When the
@@ -207,6 +448,18 @@ this over the first version's reset at single player loads only. No values by pl
 binds for it. Choice the agent made: the SAR import skips `sar_load_delay` with a note that says
 where to set it, rather than setting it for the current session. Run status stays `allowed`.
 
+### 2026-12-19 · maintainer · A runner's portal counts for the partner's wait anywhere over the run's
+**Decision:** the agent on #1464 found that the partner's wait for the runner's portal (D1) only
+ended for a portal within 48 units of the recording's exact spot, so a player's own shot on the
+same wall (60 units along it on Flings) left the partner waiting for good. A runner's portal now
+ends the wait when it is on the recording's portal's surface and its opening overlaps the
+recording's: the partner is put on its own path, so what it needs is the runner's portal there,
+not at the recording's exact spot. A portal the runner placed first and then moved a portal's
+width or more along the same wall (Lasers' blue portal 2) still doesn't count.
+**Means:** `recorded_partner::serves` decides it for placed and `NewLocation` portals alike, for
+every chamber's D1 waits. `docs/recorded_partner.md` and `docs/recorded-partner-plan.md` (D1)
+updated.
+
 ### 2026-12-19 · maintainer · Bugs get root-cause fixes, not workarounds
 **Decision:** when something is broken, the fix goes where the fault starts. A timeout, a special
 case for one map or chamber, or forcing a feature on to hide the symptom is not a fix.
@@ -245,6 +498,58 @@ stamp's `format_version` stays 1 and records `0x29`/`0x2A` keep their layout, so
 SHA-256 manifest digest simply reads as a BLAKE3 one that matches no current manifest.
 **Means:** manifests, approved list entries, the scan cache and the demo records carry BLAKE3;
 `docs/verification.md` and `docs/re/modpacks.md` say so.
+
+### 2026-12-19 · maintainer · Strict is the default Partner timing, for now
+**Decision:** the recorded partner's Partner timing starts on Strict, where the partner plays
+its run on its own time; Meeting points stays available as the other choice. This holds for now
+and can be revisited.
+**Means:** `recorded_partner_timing` defaults to `strict` (`timing_setting_info`); the unit test,
+`docs/recorded_partner.md`, `docs/recorded-partner-plan.md`, the feature table text, the
+Meeting points game test notes and the wiki's Practice-mode and Settings pages say so. Replaces
+"Meeting points, the default" in the 2026-12-19 entries below.
+
+### 2026-12-19 · maintainer · Retry from a meeting point: challenge mode first
+**Decision:** RP8 is done for coop challenge mode chambers only for now; its AMC campaign parts
+wait. Choices the agent made: the level's start counts as the first meeting point, so its
+savestate is taken when the partner's level starts and a retry never restarts the level; the
+exit takes none, since nothing is left to retry there; Strict takes them too; the savestate goes
+to a tenth engine slot of its own, so the player's nine are never overwritten; the button is a
+pause menu entry shown only in Practice mode with a recorded partner, and the loop is its own
+bind, Loop between meeting points, beside the other loops.
+**Means:** #1428 adds `practice::meeting_slot`, `Practice::meeting_met`, the `retry_meeting` and
+`loop_meetings` actions and binds, `RecordedPartner`'s `m_met` source and the pause menu's Retry
+from meeting point; `savestates::slot_limit` is 10.
+
+### 2026-12-19 · maintainer · Partner sync feedback: challenge mode first
+**Decision:** RP9's sync feedback is done for coop challenge mode chambers only for now: the HUD
+element and the run-finished panel. Its fullgame and AMC parts (the fullgame HUD, per-level waits
+over a full run) wait. Choices the agent made: the feedback is one practice-only HUD element,
+"Recorded partner", at the top centre; meeting points are named by kind ("Airlock", "Airlock 2",
+"Exit"), not by the map's logic names; the partner's waits sit as pills under the meeting point
+that followed them on the Splits tab, at most three a row.
+**Means:** #1429 replaces RP5's countdown, wait and catch up toasts with
+`hud/partner_sync_hud` and adds the Splits tab's meeting point rows; the countdown runs to the
+catch up while a dependency holds the partner. The fullgame parts moved to #1443.
+
+### 2026-12-19 · maintainer · No effect at the partner's feet when it catches up
+**Decision:** Asked whether a catch up should show a marker at the partner's feet, the maintainer
+left it to the agents; the choice is none: the partner only fades out and back in.
+**Means:** #1425's catch up uses the fade alone. Settled alongside it: the meeting points ship
+with the client in `<core>/meetings/base`, without a fade source there is no catch up (fail
+closed), and when the partner stood at a meeting point first it stands on for the run's gap to the
+runner's arrival, so later dependencies line up.
+
+### 2026-12-19 · maintainer · Recorded partner: challenge mode first, a client-only fade, no CI wait on its branch
+**Decision:** The recorded partner's challenge mode pieces come before the AMC campaign ones. Of
+the coop campaign engine needs (#1419), the partner fade (E5) is done first: a smooth fade of a
+player's model that leaves what the game sends and what demos record unchanged, or, if no such
+fade exists, a report on the issue instead. The held player (E2) and the coop level change (E4)
+wait for the AMC work. A PR into a feature branch such as `recorded-partner` may merge once its
+local build, tests and format check pass, without waiting for CI.
+**Means:** #1419 stays open after the fade's PR for E2 and E4; the fade is
+`EngineBridge::set_player_fade` (docs/re/coop_campaign.md). PRs into `recorded-partner` merge on
+a passing local build; main still merges on passing CI.
+The fade and its note went again with Catch up, its only use (#1553).
 
 ### 2026-12-19 · maintainer · One colour picker for every colour row
 **Decision:** Every colour setting is picked the same way, through one shared theme component: a
@@ -289,6 +594,50 @@ now smooth where they were rounded, which Point keeps); the Run mode lock
 (#1394) still covers the whole section; demos record the new setting names; settings_layout's row
 groups give the section its subheadings. The wiki's Settings page lists the new rows.
 
+### 2026-12-19 · maintainer · The recorded partner work goes on its own branch
+**Decision:** The recorded partner plan's work (both parts) is built on a feature branch,
+`recorded-partner`, made from main, and merges to main only after the maintainer has tried it,
+the way viewsnaps were done.
+**Means:** every issue of `docs/recorded-partner-plan.md` targets `recorded-partner`; its PRs
+merge there on passing CI, and one PR takes the branch to main once the maintainer has tested it.
+
+### 2026-12-19 · maintainer · Full run practice starts at a course or a level, never in the hub
+**Decision:** A practice session with a recorded partner starts at the run's start
+(Calibration), at any course's start, or at any level in a course. It never starts in the
+middle of the hub, so the client never has to set coop progress and the game install stays as
+it is.
+**Means:** the plan's "Starting points": a course or level start is a Solo Co-op session on that
+level and ends at the course's last exit; the hub plays only in a run from Calibration. The
+engine need for setting coop progress (E3) is dropped. Issues #1427, #1430.
+
+### 2026-12-19 · maintainer · AMC partner sets come from speedrun.com, with in-game fullgame boards
+**Decision:** For All Main Courses, the partner's demos are downloaded by the client from
+speedrun.com runs. To pick them, the Full game screen gets fullgame boards like the challenge
+mode boards, for the single player and coop fullgame categories: the player browses a board's
+runs, then practises with a coop run as the partner set or watches any run. Challenge mode keeps
+one board run per chamber, as today. When a run's demos can't be downloaded, an imported folder
+or the player's own Solo Co-op demos are the fallback. Downloaded demos live in the user data
+folder, never in the game folder.
+**Means:** part 2 of `docs/recorded-partner-plan.md` (fullgame boards from speedrun.com, with
+what the API offers: demos are links in a run's comment, mostly Google Drive, never attached
+files), issues #1420 to #1426; partner sets build from a downloaded run, an imported folder or
+your own demos (#1424, #1430).
+
+### 2026-12-19 · maintainer · The recorded partner catches up by itself, only at meeting points
+**Decision:** Catching the partner up is automatic, with no bind or button. It happens only at a
+meeting point, and the partner fades out and in rather than popping.
+**Means:** the plan's "Catch up": when the runner is in the next meeting point and the partner
+waits for something the runner skipped, the partner moves to its arrival there with a fade. The
+fade becomes a required engine need (E5, #1419); the catch up is part of #1425.
+
+### 2026-12-19 · maintainer · Strict partner timing replaces Wait for me and Skip ahead to me
+**Decision:** The Wait for me and Skip ahead to me options are removed. The partner meets the
+runner at the meeting points by default, and a Strict choice makes it ignore the runner and play
+its recording on its own time, for timing drills.
+**Means:** a Partner timing row (Meeting points or Strict) replaces the two rows on the Practice
+screen and the Settings page; #1425 removes the old settings with the waiting and skipping code.
+The 2026-12-12 decision that kept both rows off by default no longer applies once #1425 merges.
+
 ### 2026-12-19 · maintainer · Everything the crosshair feature draws is per view
 **Decision:** In split screen (Solo Co-op) every part of the custom crosshair is per view: the
 crosshair, the portal indicator's shapes, the crosshair picture and the indicator's picture sets.
@@ -303,6 +652,17 @@ slot's own HUD answer (`EngineBridge::crosshair_drawn( slot, … )`). Sizes stay
 window height in both views, the same pixels as the stock crosshair, whose HUD is sized per view
 but draws at fixed pixels. docs/re/crosshair.md, docs/re/world_overlay.md and the wiki's Settings
 page say so; this replaces the #1399 entry's note that picture sets show the controlled robot's gun.
+
+### 2026-12-19 · maintainer · A plan for practising a whole coop run with a recorded partner
+**Decision:** The maintainer finds the recorded partner's waiting and skipping still poor, and
+the real aim is practising a full All Main Courses run alone against a recorded partner. The
+waiting and skipping design is to be redone from research into how coop runs actually sync and
+what runners need, not patched piece by piece. A written plan comes first, and no implementation
+issues are opened until the maintainer has reviewed it.
+**Means:** `docs/recorded-partner-plan.md` (meeting points from the maps, a partner clock that
+lines up again at each one, partner sets for a full run, tasks RP1 to RP11, open questions).
+`docs/recorded_partner_adaptive.md` and the Wait for me and Skip ahead to me rows stay until the
+plan is approved and RP5 replaces them.
 
 ### 2026-12-19 · maintainer · Panels' settings rows match the Settings pages
 **Decision:** A floating panel that lists settings (the HUD layout editor's element options) uses
@@ -1751,6 +2111,19 @@ current one, without ever hiding a player's normal line.
 and `!SAR:<b|o>:<type>:<payload>`), counted as `sar_sync`. docs/re/coop_hud.md names the SAR
 versions that used them.
 
+### 2026-12-14 · maintainer · The partner's crouch and firing as close to p2-practice as our client gets
+**Decision:** The maintainer asked for the last two differences from p2-practice to be closed:
+the crouched eye height while placed, and firing portals, pickups and buttons the way p2-practice
+does, unless that turns out to be a bad idea. Both came out differently from the request. The
+crouch is right once the game's own movement for the partner stays on: turning it off (which
+only ever lasted until the level's start respawned the players) also left the partner a tick
+behind its run and kept it from touching the finish. Firing stays the run's own shots and uses
+plus the outcomes, which land almost everything already. p2-practice's direct firing exists
+because its robots get no commands.
+**Means:** #1139: replaces the 2026-12-12 entry's "the game's own movement for it is off while it
+plays". The movement switch and its engine field are removed. docs/recorded_partner.md, "The
+game's movement stays on (#1139)".
+
 ### 2026-12-14 · maintainer · Coop board run splits from demos use the run's own clock
 **Decision:** After the coop ghost fix, the maintainer filed the follow-up: a coop board run's
 splits worked out from its demo were placed the same wrong way, so comparisons against such runs
@@ -1780,6 +2153,21 @@ pills included, and stay right through skips and seeks.
 (its Plugin Demo Data timer entries, `demos::recorded_splits`), so they no longer depend on the
 chamber's split set being replayable from positions, which only a set of zones is. A demo the
 client didn't record still has its splits replayed as before.
+
+### 2026-12-14 · maintainer · The recorded partner plays like p2-practice, with nothing left of the old drive
+**Decision:** After trying the placed partner, the maintainer found it still differed from
+PortalRex's p2-practice and carried many functions it no longer needs. The partner is to match
+p2-practice's playback wherever our client can, with p2-practice used as a reference only, and
+everything the per-tick placement made obsolete goes: steering, pull-backs, hard syncs, the
+fallback for builds without placement, and the settings and help text that served them. Without
+the engine's placement the feature stays off and says why in `p2sr_status` (fail closed). Wait
+for me and Skip ahead to me stay, off by default, as long as they work on the placed path.
+**Means:** #1129: replaces the 2026-12-12 entry's steering fallback. The rows "Recorded partner
+pull-back" (`recorded_partner_reach`) and "Show partner pull-backs" (`recorded_partner_cue`) are
+gone. The path between a guest's moments is a curve through them with their velocities, each side
+of a portal goes on with its own velocity, a take-off gets the rise it makes, the partner gives
+way to the other player every tick, and the test drive is placed too. docs/recorded_partner.md,
+"1:1 with p2-practice (#1129)"; wiki: Practice-mode, Settings.
 
 ### 2026-12-14 · maintainer · The coop ghost shows where the compared run really was
 **Decision:** The maintainer reported that in coop CM runs the ghost ran far ahead of where the
@@ -1826,6 +2214,15 @@ splits". Time saves are hidden by the same rule, since they come from the golds.
 already practice-proof: an attempt in practice never counts (#656). The fullgame timer is left
 as it is (out of this issue's scope). Wiki: Timer,-splits,-comparisons-and-the-ghost,
 Challenge-mode.
+
+### 2026-12-12 · maintainer · The recorded partner is placed on its run every tick
+The maintainer chose to have the partner's default playback work like the p2-practice plugin's,
+with the engine pieces it needs added through their own issues, over fixing the input replay
+within the feature. Each server tick the partner is put where its run had it, with the run's
+velocity, and the game's own movement for it is off while it plays (#1118, #1120). Its recorded
+commands still run, for its view, shots and uses. Steering and pull-backs remain only as the
+fallback for a build where the placement functions aren't found. Wait for me and Skip ahead to
+me stay opt-in. See docs/recorded_partner.md, "Placed on its run every tick (#1108)".
 
 ### 2026-12-12 · maintainer · Unapproved modpacks load in Run mode as pending approval
 **Decision:** The maintainer relaxed the moderators' modpack rule from 2026-12-11. In Run mode a
@@ -1907,6 +2304,13 @@ comparison's time dimmed, or a dash.
 segment from the last checkpoint both passed (`player_segment_start`, golds included), the
 `.player-pill` theme component, the HUD's split rows and the finish screen's Splits tab. The
 wiki's Timer and Coop pages say so.
+
+### 2026-12-12 · maintainer · Recorded partner waits and skips are off by default
+**Decision:** Wait for me and Skip ahead to me are too unreliable to be on for every player, so
+both start off until they work well. The default partner playback should instead follow how
+PortalRex's p2-practice plays a run back, learned from its behaviour, not copied.
+**Means:** both settings default to off (`recorded_partner.cpp`); players can still switch them on.
+The playback rework is #1108, which is left for others to pick up.
 
 ### 2026-12-12 · maintainer · A friend badge on the picture, not a tinted row
 **Decision:** A Steam friend on a board is marked by a small badge on the corner of their
@@ -2453,20 +2857,8 @@ replaced decision appears only in its current form.
 - Practice can start maps in CM; Restart restarts any level; coop maps start Solo Co-op; sessions return to Practice. [12-07](decisions-archive.md#2026-12-07--maintainer--practice-can-start-maps-in-challenge-mode) (also 12-07, 12-05, 12-10)
 - Savestates are in memory with file fallback, practice only, also in split screen; a loop between split zones. [12-01](decisions-archive.md#2026-12-01--maintainer--savestates-redirect-by-file-name-lean-mounts-wait) (also 12-05, 12-01)
 - The partner plays like a real player from board runs' inputs, as accurately as local runs, aiming as its runner. [12-08](decisions-archive.md#2026-12-08--maintainer--the-recorded-partner-replays-board-runs-as-well-as-local-ones) (also 12-08, 12-06, 12-09)
-- It reproduces its run's effects, drops and portals on every map through one mechanism. [12-10](decisions-archive.md#2026-12-10--maintainer--the-recorded-partner-reproduces-its-runs-effects-on-every-map) (also 12-09, 12-10)
-- The partner has a body and plays like a real player: the two can block each other and use each other's portals, by general rules, nothing per map. [12-21](decisions-archive.md#2026-12-21--maintainer--the-recorded-partner-plays-like-a-real-player)
-- It trusts the player: the measure is the record's pace, a wait ends as soon as what it waits for is there, and none is added for a player who is behind. [12-22](decisions-archive.md#2026-12-22--maintainer--the-partner-trusts-the-player-like-a-challenge-mode-partner-does) (also 12-20)
-- One scan of the run finds what each robot uses of the other's; the partner keeps it, times itself to it or waits until the player is ready. [12-21](decisions-archive.md#2026-12-21--maintainer--one-relation-scan-instead-of-a-hold-per-mechanic) (also 12-21)
-- It plays only the record's route; on another it stands and says what it needs. [12-22](decisions-archive.md#2026-12-22--maintainer--the-partner-only-has-to-play-the-records-route)
-- After a fall it stays down until a run start, a restart or a savestate load; it takes no damage, and no second try is built. [12-22](decisions-archive.md#2026-12-22--maintainer--a-partner-that-fell-stays-down) (also 12-22)
-- No meeting points, no catch up, no savestates at them; a stuck partner isn't moved on. The HUD element and the Splits tab show its waits, in Practice mode. [12-22](decisions-archive.md#2026-12-22--maintainer--meeting-points-are-removed) (also 12-21, 12-19)
-- Partner timing is Adaptive (default) or Exact, by those names everywhere (saved as `adaptive`, `strict`); Exact never waits. [12-21](decisions-archive.md#2026-12-21--maintainer--partner-timing-reads-adaptive--exact-setting-rows-grow-to-fit) (also 12-20)
-- A player's portal counts for the partner when its opening overlaps the run's portal, on the same surface. [12-19](decisions-archive.md#2026-12-19--maintainer--a-runners-portal-counts-for-the-partners-wait-anywhere-over-the-runs)
-- Every coop chamber's record pair has to finish with either robot as the partner; stalls are fixed at their cause, never per map or with faked game events. [12-20](decisions-archive.md#2026-12-20--maintainer--recorded-partner-finishes-every-coop-chamber-on-both-sides) (also 12-20)
-- It is tested against more than its own recording: a simulator with random delays, and players driven by other people's runs. [12-21](decisions-archive.md#2026-12-21--maintainer--a-better-way-to-test-the-partner-than-its-own-recording)
-- In Exact it is placed on its run every tick, as p2-practice does, with the game's own movement on; without the placement there is no partner. [12-14](decisions-archive.md#2026-12-14--maintainer--the-recorded-partner-plays-like-p2-practice-with-nothing-left-of-the-old-drive) (also 12-14, 12-12)
-- A full coop run (AMC) with it isn't planned for now; `recorded-partner-plan.md` keeps the start of it (partner sets from speedrun.com, starts at a course or a level). [12-21](decisions-archive.md#2026-12-21--maintainer--no-full-coop-run-amc-with-the-recorded-partner-for-now) (also 12-19)
-- Its work goes on the `recorded-partner` branch, whose PRs merge on a passing local build; it goes to main once the maintainer has tried it. [12-19](decisions-archive.md#2026-12-19--maintainer--the-recorded-partner-work-goes-on-its-own-branch) (also 12-19)
+- It reproduces its run's effects, drops and portals on every map through one mechanism; holds give up after a minute. [12-10](decisions-archive.md#2026-12-10--maintainer--the-recorded-partner-reproduces-its-runs-effects-on-every-map) (also 12-09, 12-10)
+- The adaptive partner plan is approved, Skip ahead to me on by default; fixes go on until ten maps play clean. [12-11](decisions-archive.md#2026-12-11--maintainer--the-recorded-partner-gets-fixed-until-it-works-perfectly) (also 12-10)
 
 ### Demos
 - Demos carry the client's data in the moderators' Plugin Demo Data format, every file signed by the client. A player's `record` file is signed in place (the one write into the game folder). [12-11](#2026-12-11--maintainer--demos-follow-the-moderators-plugin-demo-data-format) (also 12-10, 12-02)

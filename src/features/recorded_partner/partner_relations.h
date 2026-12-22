@@ -101,6 +101,7 @@ namespace p2sr::recorded_partner {
 		std::int32_t m_along{ -1 };  // u: the track's tick they are at on the run's way: a sync's flight, or a keep's thing; -1 not on it
 		bool         m_touching{ };  // its thing, now
 		bool         m_touched{ };   // and ever
+		bool         m_there{ };     // a keep's pair is up
 		bool         m_over{ };      // it holds nothing: they did without the thing, or the game doesn't tell their touch
 	};
 
