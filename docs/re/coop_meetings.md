@@ -25,19 +25,10 @@ managers. The ones that are meeting points:
 | `coopman_airlock_success` (team door instance `team_door-`) | one `team_trigger_door` through `team_door-team_proxy OnProxyRelay1`…`4` | airlock (team door) | `team_door-exit_door-proxy OnProxyRelay1` |
 | `coopman_exit_level` | each robot's own lift: `orange-trigger_exit_lift` / `blue-trigger_exit_lift` set a per-lift `branch_door` manager (`OnChangeToAnyTrue`), whose relay sets the exit manager through the lift's proxy (`OnProxyRelay9`, `10`) | exit, one box per robot | `blue-proxy OnProxyRelay2` |
 | `coop_man_start_transition` (course 5) | `blue_trigger_close` / `orange_trigger_close` | exit, one box per robot | `timer_try_exit Enable` |
-| a manager fed by two levers, buttons or floor buttons | `func_door_rotating` (`OnOpen`/`OnClose`, or `OnFullyOpen`/`OnFullyClosed`), `prop_button` (`OnPressed`/`OnButtonReset`), `prop_floor_button` (`OnPressed`/`OnUnPressed`) | both-press | e.g. `disc_door-proxy OnProxyRelay2` |
+| a press group ([coop_presses.md](coop_presses.md)) | `func_door_rotating` (`OnOpen`/`OnClose`, or `OnFullyOpen`/`OnFullyClosed`), `prop_button` (`OnPressed`/`OnButtonReset`), `prop_floor_button` (`OnPressed`/`OnUnPressed`) | both-press | e.g. `disc_door-proxy OnProxyRelay2` |
 
-One both-press isn't a manager: **Fling Crushers' first door** is a `math_counter`
-(`counter_startdoor`, max 2). Each floor button sends `Add 1` at once and `Subtract 1` 2 s
-later, so the counter reaches 2 (`OnHitMax`, `transition_exit_doorway_1 Open`) only when the
-second press comes within **2 s** of the first. This confirms #1000's window.
-
-**Both-press windows** are how long one half stays set, so the other must come within it:
-- a lever: `distance / speed` (the swing open) plus `wait`, plus the release relay's own delay
-  (Behind the Scenes: 161 / 300 + 0.25 + 0.1 = 0.89 s; Vault Entrance's slower levers 1.54 s);
-- a timed button: its `Delay` (Vertical Flings' race buttons 4.5 s);
-- a floor button released on `OnUnPressed`: held, written as window 0 (both stand on theirs at
-  once: Flings' box dropper).
+**Both-presses** are the map's press groups, which have a note of their own:
+[coop_presses.md](coop_presses.md).
 
 **The CM end is a meeting point the entity lump doesn't hold.** In challenge mode a run ends
 when both robots have touched the flags (`challenge_mode_end_node`, which finishes only once
@@ -58,29 +49,23 @@ then `vault-movie_outro PlayMovieForAllPlayers` (the AMC end). Their CM runs end
 other keyvalue in `m_values`, for a lever's `speed` or a button's `Delay`):
 
 1. For each `logic_coop_manager` with an `OnChangeToAllTrue` output, the sources of
-   `SetStateATrue` and `SetStateBTrue` are followed back through `logic_relay` (`Trigger` →
-   `OnTrigger`), `func_instance_io_proxy` (`OnProxyRelayN` → `OnProxyRelayN`) and
-   `logic_coop_manager` (`SetState…True` → `OnChangeToAnyTrue`), up to 8 steps, adding the
-   outputs' delays.
+   `SetStateATrue` and `SetStateBTrue` are followed back (`demos::input_sources`,
+   [coop_presses.md](coop_presses.md)).
 2. Both halves from trigger boxes (each the trigger's model turned by its `angles`,
    [demo_entity_rules.md](demo_entity_rules.md#the-maps-entities-bsp)): a meeting at those boxes (one per robot when each robot has
-   its own); its kind by the manager's name (above). Both halves from presses: a both-press
-   with the presses' positions and the window. Anything else is **unclassified**.
+   its own); its kind by the manager's name (above). Anything else that isn't a press group is
+   **unclassified**.
 3. A manager nothing in the map's outputs sets (the spawn room's return-to-hub board,
    `coopmanage_return_hub`, set by its panel) is listed as not a meeting.
-4. A `math_counter` with max 2 or more that only presses `Add` to, each taking it back after a
-   delay, is a both-press with that delay as window.
-5. A `logic_branch_listener` with an `OnAllTrue` output whose every `logic_branch` (the `BranchNN` keys) a
-   button sets to 1 (`SetValue`) is a both-press with every such button in `presses`; a nameless one
-   is named by its first `OnAllTrue` target. A window is written only when the buttons are held
-   (`OnUnPressed`, 0): buttons that reset themselves (`OnButtonReset`) leave it out, the map's own
-   timers decide. Its met output prefers a relay or proxy target (Buttons: `cube_dropper-proxy`
-   `OnProxyRelay1`). Any other listener (a dropper's, a laser's) isn't one.
-6. **Met** is the logic's output that tells it fired: the earliest one to an entity the map has,
+4. A press group (`demos::press_groups`) is a both-press with the presses' positions and, as its
+   window, the time its shortest press counts; a listener's buttons that reset themselves leave
+   it out. A nameless listener is named by its first `OnAllTrue` target, and its met output
+   prefers a relay or proxy target (Buttons: `cube_dropper-proxy` `OnProxyRelay1`).
+5. **Met** is the logic's output that tells it fired: the earliest one to an entity the map has,
    other than the logic itself and preferably not a `Kill`. Live, the client hears it as the
    target's `entity_input` event (host or splitscreen only; a guest has no server events,
    [coop.md](coop.md)).
-7. **The start** is the spawn room: the box of the trigger that sets
+6. **The start** is the spawn room: the box of the trigger that sets
    `coop_man_spawn_area` (the board the robots land by), else a box around the enabled
    `info_coop_spawn` points (Behind the Scenes, Turret Warehouse).
 
@@ -98,7 +83,7 @@ From the shipped files. Meetings counts the start too. Airlocks are named by the
 | Course | Chamber | Meetings | Airlocks and team doors | Exit | Both-presses (window) | Hand |
 |---|---|---|---|---|---|---|
 | 1 | Doors (`mp_coop_doors`) | 3 | team_door | exit | - | 0 |
-| 1 | Buttons (`mp_coop_race_2`) | 3 | entry_airlock | exit | - | 0 |
+| 1 | Buttons (`mp_coop_race_2`) | 4 | entry_airlock | exit | race_buttons (their own 8 s) | 0 |
 | 1 | Lasers (`mp_coop_laser_2`) | 4 | team_door, airlock_1 | exit | - | 0 |
 | 1 | Rat Maze (`mp_coop_rat_maze`) | 2 | - | exit | - | 1 |
 | 1 | Laser Crusher (`mp_coop_laser_crusher`) | 3 | team_door | exit | - | 0 |
@@ -132,11 +117,11 @@ From the shipped files. Meetings counts the start too. Airlocks are named by the
 | 5 | Double Bounce (`mp_coop_paint_redirect`) | 3 | team_door | exit | - | 0 |
 | 5 | Bridge Repulsion (`mp_coop_paint_bridge`) | 4 | team_door, airlock_1 | exit | - | 0 |
 | 5 | Wall Repulsion (`mp_coop_paint_walljumps`) | 4 | team_door, airlock_1 | exit | - | 0 |
-| 5 | Propulsion Crushers (`mp_coop_paint_speed_fling`) | 3 | airlock1 | exit | - | 0 |
+| 5 | Propulsion Crushers (`mp_coop_paint_speed_fling`) | 4 | airlock1 | exit | box_dropper_counter (held) | 0 |
 | 5 | Turret Ninja (`mp_coop_paint_red_racer`) | 3 | team_door | exit | - | 0 |
 | 5 | Propulsion Retrieval (`mp_coop_paint_speed_catch`) | 2 | - | exit | - | 0 |
 | 5 | Vault Entrance (`mp_coop_paint_longjump_intro`) | 5 | vault, airlock_1 | vault taunt | coopman_turret_door1 (1.54 s) | 1 |
-| 6 | Separation (`mp_coop_separation_1`) | 4 | coopman_airlock_success, team_door | exit | - | 0 |
+| 6 | Separation (`mp_coop_separation_1`) | 5 | coopman_airlock_success, team_door | exit | split_counter (held) | 0 |
 | 6 | Triple Axis (`mp_coop_tripleaxis`) | 3 | team_door | exit | - | 0 |
 | 6 | Catapult Catch (`mp_coop_catapult_catch`) | 2 | - | exit | - | 0 |
 | 6 | Bridge Gels (`mp_coop_2paints_1bridge`) | 4 | chamber_exit_door, entry_airlock | exit | - | 0 |
@@ -147,7 +132,7 @@ From the shipped files. Meetings counts the start too. Airlocks are named by the
 | 6 | Crazier Box (`mp_coop_paint_crazy_box`) | 3 | coopman_airlock_success, team_door | none | - | 0 |
 
 **Totals (48 chambers):** 48 starts, 53 airlocks and team doors, 43 exits (35 lift exits, 7
-course 5 exits, Vault Entrance's taunt), 8 both-presses. No chamber is left unclassified.
+course 5 exits, Vault Entrance's taunt), 11 both-presses. No chamber is left unclassified.
 
 **Hand entries (8 chambers, none needed a box by hand):**
 - Vault Entrance: `vault-coopman_taunt` is the exit (`vault taunt`): both robots taunt at the
@@ -164,9 +149,10 @@ course 5 exits, Vault Entrance's taunt), 8 both-presses. No chamber is left uncl
 ## How many chambers are tightly coupled
 
 The plan's estimate from memory was "about half the maps have at least one tightly coupled
-moment". The map logic **forces** coupling in **8 of 48** chambers, the both-presses above
-(7 of the 39 AMC course levels: Behind the Scenes, Flings, Vertical Flings, Fling Crushers,
-Industrial Fan, Bridge Testing, Vault Entrance; Maintenance is in Art Therapy). Every chamber
+moment". The map logic **forces** coupling in **11 of 48** chambers, the both-presses above
+(9 of the 39 AMC course levels: Buttons, Behind the Scenes, Flings, Vertical Flings, Fling
+Crushers, Industrial Fan, Bridge Testing, Propulsion Crushers, Vault Entrance; Separation and
+Maintenance are in Art Therapy). Every chamber
 also has at least one meeting point (its start and its exit or CM flags). The rest of what
 runners call coupled (portals placed for the other robot, a button held while the other goes
 through, hand-offs, Faith Plate Abuse) is in the route, not the logic: the map lets one robot do

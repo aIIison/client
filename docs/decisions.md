@@ -24,12 +24,31 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-22 · maintainer · No second tries for the partner, and it can't be killed
+**Decision:** the partner doesn't have to help a player who missed something try it again, at least for
+now: in challenge mode the player resets. It could matter for all main courses later. Nor is work
+needed on the partner dying: a death can be random (turrets), so it should be immune.
+**Means:** the plan's "A second go" and everything for a dead partner go. The partner takes no damage
+while it plays; a death its recording has is played as recorded. After a broken jump it still comes
+back to its takeoff, but nothing is built to make the next try better: what counts is that it doesn't
+fall on the first. Changes #1552, #1557, #1560 and #1564. Written in
+[partner-body-plan.md](partner-body-plan.md), Rules 4 and 5 and PB4.
+
+### 2026-12-22 · maintainer · The partner only has to play the record's route
+**Decision:** a player on a completely different route than the partner's recording doesn't have to be
+supported.
+**Means:** the partner has to adapt to when and how the player does the record's route, not to another
+way through the chamber: there it stands and says what it needs. In the final sweep (#1555) another
+run on the record's route has to finish; one on a different route is listed as a split and not fixed.
+Written in [partner-body-plan.md](partner-body-plan.md), PB7.
+
 ### 2026-12-22 · maintainer · Meeting points are removed
 **Decision:** the recorded partner's meeting points were flawed and can go, now that the partner
 waits for what its body and the runner need.
 **Means:** Catch up, the meetings files with their importer, and the meeting rows on the HUD and in
 the Splits tab are deleted in #1553; the partner's waits stay on screen. A stuck partner is no longer
-moved on: it says what it needs. Replaces the part of "No automatic savestates at meeting points"
+moved on: it says what it needs. The times at the meeting points aren't missed there either: the
+splits on the map's triggers show them. Replaces the part of "No automatic savestates at meeting points"
 that kept them. Written in [partner-body-plan.md](partner-body-plan.md), "What stays of the links"
 and PB5.
 

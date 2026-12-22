@@ -224,20 +224,30 @@ two humans.
 
 ## Rule 4: release and rejoin
 
-**Release** when a step fails in a flight, or P's `m_lifeState` is not 0 (at any time, also
-while standing). Released:
+**P can't be killed** (Exact too): its `m_takedamage` is 0 while it plays. A turret's spread is
+random, and a run it kills the partner in is a run the player resets. A death the recording has
+itself is part of the route (Bridge Repulsion's and Propulsion Crushers' blue die on purpose, to
+be back at the spawn). It is played like the rest of the track: P is placed where the run's was, the
+respawn included.
+
+**Release** when a step fails in a flight. Released:
 - P is not placed. Its commands are empty (no move, no buttons). Its outcomes don't fire. Its
   clock stands.
-- The game moves it: it falls, slides, dies in goo and is respawned by the game.
+- The game moves it: it falls and slides.
 
-**Rejoin** when P is alive, on the ground in our game (`player_state_t::m_grounded`) and slower
+**Rejoin** when P is on the ground in our game (`player_state_t::m_grounded`) and slower
 than `standing_speed` for `rejoin_rest` (30) server ticks in a row:
 - fade P out (`m_fade`), put the clock back to the takeoff `a` of the flight
   it was released in (released on the ground: the last on-ground tick at or before the release),
   place it at `p(a)`, fade it in.
 - The clock is put back with `load_clock` from a `clock_save_t` taken with `save_clock` at each
   takeoff, so P's shots and presses after `a` fire again.
-- From there Rules 2 and 3 run as always. Nothing is remembered about the failure.
+- From there Rules 2 and 3 run as always. Nothing is remembered about the failure: this only keeps
+  P in the chamber. In challenge mode the player resets after a broken jump, so nothing is built to
+  make the next try a better one.
+
+What counts is the first try. On the record's pace P never falls, and a player who is only late
+finds it standing at its takeoff, not falling: a fall there is a fault of the jump check (Rule 3).
 
 This replaces the death stand (`m_dead`, `partner_clock.cpp:537-552`) and the teleport back to
 where it died.
@@ -327,23 +337,14 @@ Today's ready gate link (kind 5, a timed button for R) stays as it is built.
   shot in the air); no R stood on a bridge or in a funnel out of one. Gel, a laser or an object that
   goes through R's pair isn't a touch, so nothing keeps the pair for it.
 - A chance bump before the way out can't be told from a block. The pairs have one, Multifling 954:
-  the runner comes out of a floor portal beside P and brushes past. A tie that ends when the player
-  did without it ("A second go") covers it.
+  the runner comes out of a floor portal beside P and brushes past. The next rule covers it.
 
-## A second go
+**A tie also ends when the player did without it:** R stands within `ready_reach` of a place the
+run's R reached only after the touch and before its next touch.
 
-The player fails after the partner has already ended the thing they needed: they miss the jump and
-stand back at its start, and the partner's portals are gone. A real partner puts them back. So:
-- A touch that freed a keep or a sync tie, and a gate P opened on a timer for R, is **settled** once
-  R stands within `ready_reach` of a place the run's R was at between its landing after `k_end` and
-  its next touch. Until then, and when R dies or stands anywhere else, it is unsettled.
-- When P itself stands waiting for R (a body need, a tie or a link) and R is alive, on the ground
-  and near where the run's R was at or before the approach to the earliest unsettled touch, P goes
-  back to that tie's `b`: Rule 4's fade and place, with P's own portals and held object as the run
-  had them there.
-
-A tie also ends when the player did without it: R stands within `ready_reach` of a place the run's R
-reached only after the touch and before its next touch.
+**One try.** Once P has ended a thing it doesn't put it back for a player who missed it: in challenge
+mode they reset. A run through all chambers without a reset would need it; a first version is in
+#1587's commits (`de1d1f46`).
 
 ## What stays of the links
 
@@ -361,7 +362,7 @@ stood the partner a second time, some in the air, and it came too late for what 
 | gate | hold | **replaced** by Rule 5's keep (PB8) |
 | gate | ready | keep |
 | join | wait | **delete** (the shut door blocks: S2) |
-| press | wait | keep; a group's buttons may share one name (Buttons 1023 to 1118). The groups come from the meetings files: PB5 has to read them from the map's outputs before those go (`meetings_map.cpp` does it today) |
+| press | wait | keep; a group's buttons may share one name (Buttons 1023 to 1118). The groups are read from the map's outputs (`demos::press_groups`) |
 | object | wait | keep |
 | contact | wait | **delete** (S3 on R; a touch in the air is a sync tie, Rule 5) |
 | contact | hold | **replaced** by Rule 5's keep (PB8) |
@@ -396,7 +397,7 @@ why.
   in the air is timed by sync but not checked: if the player isn't there, P flies its track.
 - A hit slower than `bump_loss`, and a bridge that isn't square to the world (its box is then
   bigger than it), are read wrong. Every tie is logged with its kind and tick when it is built.
-- Lasers, turrets and goo are not looked at ahead. P dies for real and rejoins.
+- Lasers, turrets and goo don't hurt P: it goes on.
 - A door that never changed in the recording isn't a blocker.
 - P's own shots, uses, presses and held objects land as today (outcomes).
 - The gel under a move isn't checked at its exact spot (Rule 1): with none there, P moves as if
@@ -621,21 +622,28 @@ last. Every PR targets
 - **Goal:** Rule 4.
 - **Scope:** as PB3.
 - **Steps:**
-  1. `Replay` takes a `clock_save_t` at each takeoff.
+  1. P takes no damage: `m_takedamage` 0 while a Replay plays it, written again whenever the game
+     set it back (a spawn does), and as it was once the partner is turned off. The write is
+     `give_chapter_setup`'s, for either robot. `Replay` takes a `clock_save_t` at each takeoff.
   2. Release as Rule 4 says; `command_for` gives an empty command while released;
      `Replay::place` and the outcomes return early.
   3. Rejoin as Rule 4 says, with the fade there is (`m_fade`).
-  4. Delete `m_dead` and the death stand (`partner_clock.cpp:537-552`).
+  4. Delete `m_dead` and the death stand (`partner_clock.cpp:537-552`), and every other rule for a
+     dead partner: nothing kills it.
   5. `clock_save_t` gains the fields in "Performance and saving".
   6. Cue while released: "Partner fell. It comes back." Status: `partner body: released`.
 - **Acceptance:**
   - [ ] unit: a failed step in a flight releases; rest for `rejoin_rest` ticks rejoins at the
-        takeoff; a shot between the takeoff and the release fires again; a death on the ground
-        rejoins at the last on-ground tick; a savestate taken while released loads released.
+        takeoff; a shot between the takeoff and the release fires again; a savestate taken
+        while released loads released.
   - [ ] game, Vertical Flings (copy `partner_off_recording_vertical_flings.cfg`), the runner
         standing in place but never shooting: the partner jumps, the status goes `released`,
         then `stands` or `on track` at its takeoff place, and it is never placed inside a wall.
-  - [ ] game: `partner_full_runs.ps1` as in PB3, and Turret Walls still finishes.
+  - [ ] game: turrets, crushers and goo don't kill the partner (Turret Walls, Turret Ninja blue 1209,
+        Gel Maze orange 1084), and the player still dies there.
+  - [ ] game: the two recordings with a death go on from its respawn: Bridge Repulsion blue (680, back
+        at 746) and Propulsion Crushers blue (972, back at 1038).
+  - [ ] game: `partner_full_runs.ps1` as in PB3, without one release on the record's pace.
 - **Verification:** needs-game. **OS:** both. **Depends on:** PB3.
 
 ### PB5: remove the links the body replaced, and the meeting points (#1553)
@@ -653,13 +661,17 @@ last. Every PR targets
   keep it and say so in the PR.
   Meeting points: delete Catch up and `next_meeting`, then the track's meetings, the folder, the
   importer and the 48 files. What reads the run's end from them (Exact's end, the CM end) takes it
-  from the recording. On screen the partner's waits stay: the HUD pill keeps what the partner waits
-  for and loses the meeting point with its delta; the Splits tab lists the partner's waits in order
-  and loses the meeting rows.
+  from the recording.
+- **Done ahead of the rest:** the press groups are read from the map's outputs
+  (`demos/map_presses.*`), so nothing kept reads a meetings file. The meeting points are gone from
+  the screen: the HUD pill keeps what the partner waits for, and the Splits tab lists its waits in
+  order. Left for this step: `build_links`' unread meetings argument, `Replay::arriving`,
+  `partner_sync::event_t::m_name`, and the tracing in `map_presses.h`, which only
+  `meetings_map.cpp` uses from outside.
 - **Acceptance:**
   - [ ] no code path builds or checks a deleted kind and side; `link_kind_t::join` is gone.
   - [ ] a search for `meeting` finds nothing in `src/`, `tests/`, `scripts/` and `tools/`.
-  - [ ] `ui_sandbox` captures of the HUD pill and the Splits tab without them.
+  - [x] `ui_sandbox` captures of the HUD pill and the Splits tab without them.
   - [ ] game: `partner_full_runs.ps1` and `partner_off_recording.ps1` pass as after PB4.
   - [ ] the PR lists the line counts of `partner_links.cpp` and `partner_clock.cpp` before and
         after.
@@ -686,16 +698,19 @@ last. Every PR targets
 - **Steps:**
   1. The simulator (PB10) passes on every pair, both sides.
   2. `partner_full_runs.ps1` over every coop chamber, both sides, Adaptive: once with the record's
-     own player on its pace, once with each of PB11's other runs. A chamber that doesn't finish
-     is fixed at its cause in the rules of this plan, never with a case for a map; the fix and its
-     reason go into this file first. Only failed chambers are run again after a fix, with five
+     own player on its pace, once with each of PB11's other runs. A run on the record's route that
+     doesn't finish is fixed at its cause in the rules of this plan, never with a case for a map;
+     the fix and its reason go into this file first. A player on another route isn't supported: a
+     split is listed and not fixed, once a look at it shows that the routes really differ. Only failed chambers are run again after a fix, with five
      others that use the same rule. Every reason of `body_reason_t` and every tie kind (keep,
      sync, ready) that no run reached gets a run in `partner_off_recording.ps1`.
   3. Partner timing's description: "Adaptive: the partner has a body. It waits for what it
      needs from you, and you can block it. Exact: its recording, tick for tick."
   4. `docs/recorded_partner.md`: rewrite the timing parts to this plan. In
      `recorded-partner-plan.md` delete the sections this plan replaces. Delete this file.
-  5. Wiki: the page that describes Partner timing.
+  5. Wiki: the page that describes Partner timing; and what PB5 took off the screen, the meeting
+     points and "Partner in", on Coop, Practice-mode and the Timer page, with new pictures of the
+     HUD element and the Splits tab (`partner-sync-hud.png`, `partner-sync-finish.png`).
 - **Acceptance:**
   - [ ] the sweep's table (chamber, side, finished, ticks against the record) is in the PR.
   - [ ] every `body_reason_t` and every tie kind has a game run that reaches it and leaves it.
@@ -775,9 +790,10 @@ last. Every PR targets
      volumes and the bridges' boxes.
   3. Delays: seeded, so a failure repeats. Per pair and side: none; R absent from the start; and
      200 runs with 1 to 5 stands of 10 to 600 ticks at random on-ground ticks of R.
-  4. Failures: with no delay, any stand of P longer than 2 ticks; neither robot moves for 600 ticks
-     before both are at the end; R reaches a touch whose thing P has already ended; P takes a
-     step whose need isn't there. Each prints the map, side, seed, tick and reason.
+  4. Failures: with no delay, any stand of P longer than 2 ticks; P falls in a jump that R isn't in
+     the way of; neither robot moves for 600 ticks before both are at the end; R reaches a touch
+     whose thing P has already ended; P takes a step whose need isn't there. Each prints the map,
+     side, seed, tick and reason.
   5. Pairs run on several threads; all of them together take about a minute. Behind
      `P2SR_TEST_DEMOS`, as the other record tests; a small made-up pair runs always.
 - **Acceptance:**

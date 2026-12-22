@@ -538,8 +538,6 @@ used something the other one made ("Links", below). The plans are
     `meetings` reads as Adaptive.
 - **Feedback** (#1429, #1498): the **Recorded partner** HUD element (`hud/partner_sync_hud`,
   practice layout, top centre), rows that fade in and out:
-  - each meeting point the runner gets to, with their delta to the recording's runner there
-    ("Airlock -0.40"), and while the runner is there first "Partner in 1.20", counting down;
   - after 10 s at a link, "Partner waiting" and what for: "for your portal", "for the door", "for
     the fizzler", "for your press", "for the cube", "for you" (a meeting point), "for you to get
     in place", "for you to come through" (the partner holds something open), "for you to pass",
@@ -552,12 +550,12 @@ used something the other one made ("Links", below). The plans are
     through");
   - once, for a committed link that wasn't there when the partner used it (a blind timed trick,
     so the partner can't wait), "Partner didn't wait for your portal";
-  - "Partner caught up". Meeting points, the wait that ended, the missed notice and the catch up
-    fade after 3 s. The status line says the same ("Partner waiting for your portal").
+  - "Partner caught up". The wait that ended, the missed notice and the catch up fade after 3 s.
+    The status line says the same ("Partner waiting for your portal").
 
-  The run-finished panel's Splits tab lists the meeting points against the recording, the
-  partner's waits before each as pills (Portal, Door, Fizzler, Press, Object, Join, Position,
-  Hold, Pass, Bridge, Funnel, Gel, In the way, Floor).
+  The run-finished panel's Splits tab lists the partner's waits in order under the splits: what
+  for (Portal, Door, Fizzler, Press, Object, Join, Position, Hold, Pass, Bridge, Funnel, Gel, In
+  the way, Floor), our run's time when it was over, and how long it was.
 - **Catch up:** with the runner in the next meeting point for 1 s while the partner stands at a
   link, the partner fades out (`EngineBridge::set_player_fade`), is put at its arrival there,
   fades in and waits for the meeting ("Partner caught up"). No effect at its feet. Without the
@@ -607,7 +605,7 @@ in [recorded-partner-plan.md](recorded-partner-plan.md), "Links".
   holds only), `m_block` (`b`, or -1 for a committed link), `m_loiter`, `m_lag` and, for a portal
   hold, `m_uses` (the recording's runner's trips through the pair up to `b`), plus what its live
   check needs: the portal pair or the gate, with its volume (`m_volume`), the join's index,
-  the press group's logic and window, and a place with the recording's distance to it.
+  what hears a press group's press, and a place with the recording's distance to it.
 - **Block tick** (`block_tick`): the last grounded tick (`grounded`) of the partner before the
   limit, from one past its last outcome before that limit and never before the run's start.
 - **Holds** (AT7, #1534): a hold's limit is the partner's act that ends what it holds: for a
@@ -622,8 +620,9 @@ in [recorded-partner-plan.md](recorded-partner-plan.md), "Links".
   fizzler it shoots a portal through, after it opened, unless a join's met input leads to it or
   the last activation of its buttons and triggers was the partner's (the runner's wins a tie
   within `outcome_late`). 4, a floor button the partner stands on while the runner passes. 5, a
-  timed gate the partner opens. 6, joins, standing in the box. 7, press groups from the meetings
-  file and twin levers. 8, objects the runner brought. 9, contact, from `m_hGroundEntity`: the
+  timed gate the partner opens. 6, joins, standing in the box. 7, press groups from the map's
+  outputs ([coop_presses.md](re/coop_presses.md)) and twin levers. 8, objects the runner
+  brought. 9, contact, from `m_hGroundEntity`: the
   partner on the runner, the runner on the partner (a hold until the partner moves away), and
   touches in the air.
 - **Data added for them:** `demos::gate_t` keeps `m_entity` for every kind, plus the prop of
@@ -633,7 +632,7 @@ in [recorded-partner-plan.md](recorded-partner-plan.md), "Links".
   a runner's own demo on with what the partner's demo saw after the runner's demo ended.
 - **Sources:** the runner's track comes from the runner's own demo when it belongs to the same
   run, else from the partner's demo, where it has gaps. The partner's ground comes from its own
-  demo. Kinds 3 to 7 need the map's file and its meetings file.
+  demo. Kinds 3 to 7 need the map's file, 6 its meetings file too.
 
 Checked on the world record demos (`tests/test_partner_links.cpp`, with `P2SR_TEST_DEMOS` and
 `P2SR_TEST_GAME`, 2026-12-20, Windows):

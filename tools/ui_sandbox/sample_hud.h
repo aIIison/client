@@ -112,7 +112,6 @@ namespace p2sr::sandbox {
 		fullgame::FullgameHud    m_fullgame_hud;
 		viewsnaps::ViewsnapHud   m_viewsnap_hud;
 		hud::PartnerSyncHud      m_partner_sync_hud;
-		std::int32_t             m_partner_countdown{ -1 };  // --hud partner-early: the partner's ticks to go
 		bool                     m_edit{ };
 		bool                     m_grow{ };
 		bool                     m_clean{ };         // --hud clean
