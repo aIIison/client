@@ -788,9 +788,9 @@ namespace p2sr::tests {
 			const bool   at_once = !start.waits( ) && !start.keep( &rules, 104 ) && !start.due( 105 );
 			start.level_end( );
 			start.want( std::numeric_limits< std::int32_t >::max( ) );  // its demo is being read
-			const bool unknown = start.waits( ) && start.keep( &rules, 104 ) && !start.due( 105 );
+			const bool unknown = start.waits( ) && start.keep( &rules, 104 ) && !start.due( 105 ) && !start.hurries( 105 );
 			start.want( 298 );
-			const bool kept = start.waits( ) && !start.due( 297 ) && start.due( 298 ) == &rules && !start.waits( ) && !start.due( 299 );
+			const bool kept = start.waits( ) && start.hurries( 200 ) && !start.hurries( 270 ) && !start.due( 297 ) && start.due( 298 ) == &rules && !start.waits( ) && !start.due( 299 );
 			start.level_end( );
 			const bool again = start.waits( ) && start.keep( &rules, 104 );
 			// the partner is gone, or its run started before ours.

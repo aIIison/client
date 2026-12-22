@@ -7,6 +7,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <utility>
 
 namespace p2sr {
@@ -104,6 +105,11 @@ namespace p2sr {
 			return std::exchange( m_rules, nullptr );
 		}
 
+		// kept for a while yet: the game may run faster until shortly before.
+		bool hurries( std::int32_t tick ) const noexcept {
+			return m_rules && m_wanted != ( std::numeric_limits< std::int32_t >::max )( ) && m_wanted - tick > unhurried_ticks;
+		}
+
 		// the run is to start later: the timer counts since the first player
 		// was in, and the start sets it to zero.
 		bool waits( ) const noexcept {
@@ -116,6 +122,8 @@ namespace p2sr {
 		}
 
 	private:
+		static constexpr std::int32_t unhurried_ticks{ 30 };
+
 		std::int32_t m_wanted{ -1 };
 		void*        m_rules{ };
 		bool         m_started{ };

@@ -760,6 +760,8 @@ namespace p2sr {
 		                                                   int output );
 		static void                    report_input( sdk::CBaseEntity* self, const char* input, const sdk::variant_t& value );
 		static void P2SR_THISCALL_HOOK CoopStart( void* self P2SR_EDX );
+		// the wait for a run's start goes by at ten times the speed.
+		void                           hurry( bool on ) noexcept;
 		static void P2SR_THISCALL_HOOK PortalPlacement( sdk::CProp_Portal* self P2SR_EDX );
 		static void P2SR_THISCALL_HOOK EndNodeTouch( void* self P2SR_EDX, void* other );
 		static void P2SR_THISCALL_HOOK ProcessUsercmds( void* self P2SR_EDX, sdk::CUserCmd* commands, int count, int total, int dropped, bool paused );
@@ -962,6 +964,7 @@ namespace p2sr {
 		sdk::server_globals_t*              m_server_globals{ };
 		sdk::client_globals_t**             m_client_globals{ };
 		con_var_t*                          m_bonus_challenge{ };
+		con_var_t*                          m_timescale{ };            // host_timescale: hurry( )
 		con_var_t*                          m_cheats{ };               // sv_cheats: p2sr_debug_teleport needs it, as setpos does
 		con_var_t*                          m_player_avoidance{ };     // portal_use_player_avoidance: on, the robots pass through each other (#1548)
 		con_var_t*                          m_cheats_flagged{ };       // sv_cheats_flagged: the session's cheat mark follows it (#849)
@@ -1026,6 +1029,8 @@ namespace p2sr {
 		LevelTracker   m_level;
 		CmTimerTracker m_cm_timer;
 		RunStartHold   m_run_start;
+		float          m_unhurried_speed{ 1.0f };  // the game's speed before hurry( true )
+		bool           m_hurries{ };
 		// instant savestates, and the trackers as each one saw them.
 		struct savestate_trackers_t {
 			LevelTracker   m_level;

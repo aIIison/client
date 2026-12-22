@@ -275,6 +275,7 @@ namespace p2sr {
 			                &ChallengeModeCommand );
 			m_bonus_challenge  = m_commands.find_variable( "sv_bonus_challenge" );
 			m_cheats           = m_commands.find_variable( "sv_cheats" );
+			m_timescale        = m_commands.find_variable( "host_timescale" );
 			m_player_avoidance = m_commands.find_variable( "portal_use_player_avoidance" );
 			if( !m_player_avoidance )
 				add_problem( "engine bridge: portal_use_player_avoidance wasn't found; the robots are taken to block each other" );
@@ -1169,6 +1170,7 @@ namespace p2sr {
 		m_command_sources[ 0 ] = m_command_sources[ 1 ] = { };
 		m_debug_drive                                   = { };
 		m_coop_start.remove( );
+		hurry( false );
 		m_portal_placement.remove( );
 		m_accept_input.remove( );
 		m_game_frame.remove( );
@@ -1516,6 +1518,7 @@ namespace p2sr {
 		const std::int32_t tick = m_server_globals->tickcount;
 		if( void* rules = m_run_start.due( tick ) )
 			m_original_coop_start.load( std::memory_order_acquire )( rules );
+		hurry( m_run_start.hurries( tick ) );
 		sample_players( tick );
 		if( m_hooked[ static_cast< std::size_t >( event_t::cm_timer_start ) ] && !m_run_start.waits( ) )
 			apply_cm_timer( m_cm_timer.sample( challenge_mode( ), seconds_taken( ), tick, m_server_globals->interval_per_tick ) );
@@ -1662,6 +1665,7 @@ namespace p2sr {
 			bridge->m_server_players[ 0 ] = bridge->m_server_players[ 1 ] = player_state_t{ };
 			bridge->m_coop_level.level_end( );
 			bridge->m_run_start.level_end( );
+			bridge->hurry( false );
 		}
 
 		m_original_level_shutdown.load( std::memory_order_acquire )( self );
@@ -1797,6 +1801,23 @@ namespace p2sr {
 	void EngineBridge::set_run_start( std::int32_t tick ) noexcept {
 		if( m_coop_start.installed( ) )
 			m_run_start.want( tick );
+	}
+
+	// the value alone, as sv_bonus_challenge's in LevelInit: nothing is said about
+	// it, and it is back before the run. no effect without sv_cheats, which Solo Co-op has on.
+	void EngineBridge::hurry( bool on ) noexcept {
+		if( on == m_hurries || !m_timescale )
+			return;
+		constexpr float hurried_speed{ 10.0f };
+		con_var_t*      value = m_timescale->m_parent ? m_timescale->m_parent : m_timescale;
+		if( on )
+			m_unhurried_speed = value->m_float;
+		// one set meanwhile stays.
+		if( on || value->m_float == hurried_speed ) {
+			value->m_float   = on ? hurried_speed : m_unhurried_speed;
+			value->m_integer = static_cast< int >( value->m_float );
+		}
+		m_hurries = on;
 	}
 
 	void P2SR_THISCALL_HOOK EngineBridge::CoopStart( void* self P2SR_EDX ) {
