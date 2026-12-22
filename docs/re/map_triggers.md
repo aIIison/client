@@ -180,7 +180,7 @@ written.
   the damage to `m_DmgTake` (`CBasePlayer`, read by name) and leaves `m_iHealth` alone. Seen in game:
   a robot dropped into Propulsion Retrieval's goo with 1 had `m_DmgTake` 50 three ticks after it
   touched it (`m_nWaterLevel` 1) and 50 more every 30 ticks, `m_bitsDamageType` 0x20000, `m_iHealth`
-  100 throughout; with 0 neither changes. Nothing took `m_DmgTake` back to 0 in those 5 seconds.
+  100 throughout. Nothing took `m_DmgTake` back to 0 in those 5 seconds.
 - **Signature (Windows):** n/a (found by name).
   - `CBaseEntity`'s data map is built by code at load (`0x100ef130`).
   - `m_takedamage`'s entry is at `0x10725444`: name `0x105bb608`, offset `0x22a`, type from `ecx`.

@@ -421,7 +421,10 @@ why.
   in the air is timed by sync but not checked: if the player isn't there, P flies its track.
 - A hit slower than `bump_loss`, and a bridge that isn't square to the world (its box is then
   bigger than it), are read wrong. Every tie is logged with its kind and tick when it is built.
-- Lasers, turrets and goo don't hurt P: it goes on.
+- Lasers, turrets, crushers and goo don't hurt P: on its track it goes on. One that kills P in the
+  recording does it by the track alone.
+- A released P that never comes to rest, takes no damage and meets no portal twice isn't brought
+  back (Rule 4): thrown for good from faith plate to faith plate, or riding something that never stops.
 - A door that never changed in the recording isn't a blocker.
 - P's own shots, uses, presses and held objects land as today (outcomes).
 - The gel under a move isn't checked at its exact spot (Rule 1): with none there, P moves as if
