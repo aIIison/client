@@ -1,7 +1,7 @@
 #include "press_ticks.h"
 
-#include "../demos/demo_lag.h"
-#include "../demos/demo_runner.h"
+#include "demo_files/demo_lag.h"
+#include "demo_files/demo_runner.h"
 
 #include <algorithm>
 #include <cstdlib>

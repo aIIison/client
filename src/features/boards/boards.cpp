@@ -4,7 +4,7 @@
 #include "clock.h"
 #include "text.h"
 #include "ticks.h"
-#include "timer/timer.h"
+#include "run/timer.h"
 
 #include <chrono>
 #include <cinttypes>

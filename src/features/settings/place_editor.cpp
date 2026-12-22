@@ -1,7 +1,7 @@
 #include "place_editor.h"
 
 #include "game_maps.h"
-#include "number_steps.h"
+#include "elements/number_steps.h"
 #include "screen_input.h"
 #include "settings_model.h"
 #include "text.h"

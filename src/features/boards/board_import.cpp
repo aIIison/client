@@ -3,10 +3,10 @@
 #include "board_maps.h"
 #include "board_runs.h"
 #include "checkpoints.h"
-#include "cm/cm_model.h"
+#include "challenge_mode/cm_model.h"
 #include "text.h"
 #include "ticks.h"
-#include "timer/timer.h"
+#include "run/timer.h"
 
 #include <algorithm>
 #include <cstdio>

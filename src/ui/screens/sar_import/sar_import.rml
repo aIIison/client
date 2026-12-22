@@ -6,7 +6,7 @@
 	<link type="text/rcss" href="../settings/settings.rcss"/>
 	<!--
 		The SAR setup import's review (#1243, #1254), over Settings, bound to
-		the 'sar_import' data model from features/sar_import. Seven sections,
+		the 'sar_import' data model from features/import. Seven sections,
 		each a list of lines in the p2sr-review-line template
 		(sar_import_line.rml): files (the cfg files read, in a tree by which
 		file runs which), binds, settings, actions, triggers, places (values

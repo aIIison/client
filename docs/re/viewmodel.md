@@ -29,7 +29,7 @@ has two destructor slots where MSVC's has one, so a virtual past the destructor 
   along the direction the view last faced, so the gun trails the view as it turns. A `thiscall`
   with three pointer arguments (the position, the angles and the view's angles) that it changes in
   place and nothing else; it returns with `ret 0xc`. `0x100512d0` (RVA `0x512d0`).
-- **Used by:** `src/fixes/viewmodel_sway.cpp` (`ViewmodelSway`), #546.
+- **Used by:** `src/fixes/visuals/viewmodel_sway.cpp` (`ViewmodelSway`), #546.
 - **Signature (Windows):** `53 8B DC 83 EC 08 83 E4 F0 83 C4 04 55 8B 6B 04 89 6C 24 04 8B EC 83 EC
   1C 56 6A 00 6A 00 8D 45 F4 8B F1 8B 4B 0C 50 51 E8 ? ? ? ? 8B 15 ? ? ? ? F3 0F 10 42 10 83 C4 10
   0F 2E 05 ? ? ? ? 9F F6 C4 44 0F 8B ? ? ? ? F3 0F 10 6D F8 F3 0F 10 75 FC F3 0F 5C AE BC 0D 00 00`.
@@ -75,7 +75,7 @@ has two destructor slots where MSVC's has one, so a virtual past the destructor 
   16-bit handle, the receiving renderable and its receiver type (2 is a studio model, as in the
   public SDK's `ShadowReceiver_t`). It finds the shadow's entry (`0x114` bytes each, the array at
   `this + 0x2c`) and hands the receiver to the shadow's projection. `0x100f1230` (RVA `0xf1230`).
-- **Used by:** `src/fixes/viewmodel_shadow.cpp` (`ViewmodelShadow`), #546.
+- **Used by:** `src/fixes/visuals/viewmodel_shadow.cpp` (`ViewmodelShadow`), #546.
 - **Signature (Windows):** `55 8B EC 51 53 56 57 0F B7 7D 08 69 FF 14 01 00 00 03 79 2C`.
   `shadow_add_to_receiver_prologue = 7` (`push ebp; mov ebp, esp; push ecx; push ebx; push esi;
   push edi`), the bytes the detour moves. `IClientRenderable::get_model_slot = 8`: the receiver's
@@ -105,7 +105,7 @@ has two destructor slots where MSVC's has one, so a virtual past the destructor 
 - **Function:** `IVModelInfoClient::GetModelName( const model_t* )`, the slot after
   `GetModelIndex` in the client model info's vtable: 3 on Windows, 4 on Linux (the Linux vtable has
   one more slot before it, as for `model_info_get_model_index_slot`, 2 and 3).
-- **Used by:** `src/fixes/viewmodel_shadow.cpp` (the receiver's model name), #546.
+- **Used by:** `src/fixes/visuals/viewmodel_shadow.cpp` (the receiver's model name), #546.
 - **Signature:** n/a, a slot index.
 - **How found:** the client model info's vtable (`0x10355530` on Windows) read slot by slot; the
   slot after `GetModelIndex` forwards to the model loader's name lookup.
@@ -126,7 +126,7 @@ has two destructor slots where MSVC's has one, so a virtual past the destructor 
   player's view model handle in that slot (`m_hViewModel`, at `this + 0xe04 + index * 4`) doesn't
   name a live entity, it creates a `viewmodel` entity, sets it up for the player and the index,
   spawns it and stores its handle in the slot. It sets no model. `0x101eae70` (RVA `0x1eae70`).
-- **Used by:** `src/fixes/viewmodel_restore.cpp` (`ViewmodelRestore`), #546.
+- **Used by:** `src/fixes/visuals/viewmodel_restore.cpp` (`ViewmodelRestore`), #546.
 - **Signature (Windows):** `55 8B EC 53 8B 5D 08 57 8B F9 8B 84 9F ? ? ? ? 83 F8 FF 74 ? 8B 15 ? ? ? ?
   8B C8 81 E1 FF FF 00 00 8D 0C 49 8D 4C CA 04 C1 E8 10 39 41 04 75 ? 83 39 00 75 ? 56 6A 01 6A FF
   68` (up to the entity's class name). `xref_player_view_models = 13`: the `0xe04` displacement of

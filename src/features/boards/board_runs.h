@@ -1,9 +1,9 @@
 #pragma once
 
 #include "board.h"
-#include "demos/demo_positions.h"
+#include "demo_files/demo_positions.h"
 #include "store.h"
-#include "timer/timer.h"
+#include "run/timer.h"
 
 #include <array>
 #include <condition_variable>

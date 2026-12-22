@@ -79,7 +79,7 @@ Evidence: `OpenEx` `ev_afd0722926eb`, read open `ev_ae1d0b23b301`, iterator
   - 111: `0x10005d30` (RVA `0x5d30`), `RemoveVPKFile( const char* base )`. Finds the VPK by
     name, takes it out of the list and destroys the store, whose teardown `0x1002dbf0` closes
     up to 512 archive handles.
-- **Used by:** `src/engine/asset_mounts.cpp` (`AssetMounts::mount`, `unmount`, `remove`), #230.
+- **Used by:** `src/engine/assets/asset_mounts.cpp` (`AssetMounts::mount`, `unmount`, `remove`), #230.
 - **Signature (Windows):** n/a, interface slots. `file_system_add_vpk_file_slot = 110`,
   `file_system_remove_vpk_file_slot = 111` (`src/engine/signatures_windows.cpp`).
 - **Signature (Linux):** the same numbers, `110` and `111` (#414). They were read in the
@@ -265,7 +265,7 @@ single-threaded frame, before anything draws (`AssetMounts::reload_files`, `relo
 One call per material, once per change; nothing per frame. The materials draw a little slower once
 while their buffers are built again.
 
-- **Used by:** `src/engine/asset_mounts.cpp` (`AssetMounts::mark_materials`, `ReloadGate`).
+- **Used by:** `src/engine/assets/asset_mounts.cpp` (`AssetMounts::mark_materials`, `ReloadGate`).
 - **Signature (Windows):** n/a, interface slots: `material_system_first_material_slot = 84`,
   `material_system_next_material_slot = 85`, `material_system_invalid_material_slot = 86`,
   `material_system_get_material_slot = 87`, `material_report_var_changed_slot = 87`
@@ -361,7 +361,7 @@ again, so the client runs it once per change that touched a model's file, and on
   `0x10` the virtual model, `0x20` the autoplay list, `0x40` the vertices. Slot 27 is
   `GetModelName` ("models/error.mdl" for an invalid handle), slot 13 prints
   "CMDLCache::GetStudioHdr(0x%X) : invalid" for a missing one.
-- **Used by:** `src/engine/model_reload.cpp` (`ModelReload`, owned by `AssetMounts`):
+- **Used by:** `src/engine/assets/model_reload.cpp` (`ModelReload`, owned by `AssetMounts`):
   `AssetMounts::reload_models` after `settle( )` and the mount change, in the same frame
   (`Modpacks::apply`).
 - **Signature (Windows):** n/a, a console command by name: `model_reload_command =
@@ -501,7 +501,7 @@ changes that, and the map load's purge drops only the sounds the new map doesn't
 in game: a modpack's beep played at 2205 samples, written over with 8820 and applied in the
 menu, still lists at its old length in `soundlist` without the client's drop.
 
-The client does what the purge does, per changed sound (`src/engine/sound_reload.cpp`,
+The client does what the purge does, per changed sound (`src/engine/assets/sound_reload.cpp`,
 `SoundReload`):
 1. it walks the sound table;
 2. under the mixer's mutex, it skips any sound an active channel plays, and for each other one

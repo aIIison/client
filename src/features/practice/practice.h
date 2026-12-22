@@ -2,12 +2,12 @@
 
 #include "callback.h"
 #include "config.h"
-#include "coop_logic.h"
+#include "bridge/coop_logic.h"
 #include "events.h"
 #include "feature_table.h"
 #include "game_state.h"
 #include "practice_logic.h"
-#include "timer/timer.h"
+#include "run/timer.h"
 
 #include <cstddef>
 #include <cstdint>

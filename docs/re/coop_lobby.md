@@ -190,7 +190,7 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
   its partner drops, so the host's event reads `Partner disconnected`.
 - **Used by:** `src/frontend/match_lobby.cpp: MatchLobby::on_event` and
   `MatchLobby::disconnect_reason` (prefix match without case), then
-  `src/features/coop_lobby/partner_return.cpp: route_after_disconnect`.
+  `src/features/coop/partner_return.cpp: route_after_disconnect`.
 - **Signature (Windows / Linux):** n/a: an event name and key on an interface already in use,
   no byte signature or slot.
 - **Linux (#1388):** the same event, key and texts, so `MatchLobby::disconnect_reason` needs no
@@ -245,7 +245,7 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
   started.
 - **Used by:** `MatchLobby::host( map, lobby_mode_t::campaign )` and `MatchLobby::session_text`
   (`src/frontend/match_lobby.*`); the coop lobby's campaign run, opened from the Fullgame screen
-  (`src/features/coop_lobby/`, `src/features/fullgame_screen/`).
+  (`src/features/coop/`, `src/features/fullgame/`).
 - **Signature (Windows / Linux):** n/a (a session setting, no new slot or byte signature; the
   slots are the ones above).
 - **Matches:** n/a.
@@ -276,7 +276,7 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
   so its flags are `2`, `FCVAR_DEVELOPMENTONLY`; the check reads its parent's `m_nValue`.
 - **Used by:** `MatchLobby::on_event` (the guest's readiness), `MatchLobby::hold_auto_start`
   (`ui_lobby_noautostart 1` while hosting, `0` otherwise, through the engine's command runner),
-  and `src/engine/engine_bridge.cpp` (clears the development-only flag so the command reaches it).
+  and `src/engine/bridge/engine_bridge.cpp` (clears the development-only flag so the command reaches it).
 - **Signature:** n/a (event and ConVar names).
 - **Matches:** the ConVar's name is pushed once in `client.dll`.
 - **How found:** the string `Command::Portal2::ClientReadyToStart` to `0x10302730`; the string

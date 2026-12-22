@@ -285,7 +285,7 @@ GPL-3.0 license.
 
 - **Source:** https://github.com/Blenderiste09/ChocolateLoading, commit `5a47744`.
 - **Used:** rewritten for the client's instant savestates (#619): `src/engine/savestates/`,
-  `src/engine/savestate_service.*` and `src/os/snapshot_memory*`. It isn't vendored unmodified like the
+  `src/engine/bridge/savestate_service.*` and `src/os/snapshot_memory*`. It isn't vendored unmodified like the
   libraries above.
 - **License:** MIT, Copyright (c) 2026 Blenderiste09. The full text is in
   `src/engine/savestates/arena.h`.

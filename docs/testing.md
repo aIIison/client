@@ -178,7 +178,7 @@ commands help scripts that show the client in use (the showcase's in-game footag
   the player sees it into `logs/<name>_<n>.qoi` without throttling it, unlike
   `p2sr_test_capture`: a frame is copied only when the next 1/fps s of wall time is due, the
   copy is mapped a few frames later when the GPU is done with it, and worker threads write it as
-  QOI images, about a quarter of the bytes of a BMP (`src/ui/frame_recorder.h`). n counts 1/fps steps from the start, so the frames play back
+  QOI images, about a quarter of the bytes of a BMP (`src/ui/render/frame_recorder.h`). n counts 1/fps steps from the start, so the frames play back
   in real time at fps; a step without a frame is a gap in the numbers. `logs/<name>.txt` then
   holds the frames saved, dropped (no copy free) and skipped (the game was slower than fps),
   and the game's own frame rate and longest frame during the recording.

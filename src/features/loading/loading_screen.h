@@ -1,9 +1,9 @@
 #pragma once
 
-#include "chamber_backdrop.h"
+#include "menus/chamber_backdrop.h"
 #include "events.h"
 #include "progress_bar.h"
-#include "screen_shared.h"
+#include "menus/screen_shared.h"
 #include "ui.h"
 
 #include <atomic>

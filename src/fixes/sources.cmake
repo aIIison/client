@@ -1,43 +1,43 @@
 # fixes/: performance fixes ported from p2boost (task 2.7).
 # list every file explicitly; *_windows.cpp / *_linux.cpp are picked per OS.
 list(APPEND P2SR_LIBRARY_SOURCES
-  src/fixes/angle_decay.cpp
-  src/fixes/coop_spawn.cpp
-  src/fixes/crosshair_scale.cpp
-  src/fixes/entity_serials.cpp
+  src/fixes/visuals/angle_decay.cpp
+  src/fixes/coop/coop_spawn.cpp
+  src/fixes/visuals/crosshair_scale.cpp
+  src/fixes/stability/entity_serials.cpp
   src/fixes/fixes.cpp
-  src/fixes/flashlight_buckets.cpp
-  src/fixes/frame_limiter.cpp
-  src/fixes/latency_pacer.cpp
-  src/fixes/frametime_uncap.cpp
-  src/fixes/heavy_entities.cpp
-  src/fixes/help_text.cpp
-  src/fixes/hide_coop_score.cpp
-  src/fixes/hide_sar_chat.cpp
-  src/fixes/hold_fov.cpp
-  src/fixes/load_screen_delays.cpp
-  src/fixes/load_trace.cpp
-  src/fixes/load_uncap.cpp
-  src/fixes/material_cache_flush.cpp
-  src/fixes/no_focus_sleep.cpp
-  src/fixes/occlusion_skip.cpp
-  src/fixes/plugin_block.cpp
-  src/fixes/partner_view.cpp
-  src/fixes/splitscreen_fullscreen.cpp
-  src/fixes/projected_frustum.cpp
-  src/fixes/projected_shadow_cache.cpp
-  src/fixes/queued_frames.cpp
-  src/fixes/shadow_depth_reuse.cpp
+  src/fixes/fps/flashlight_buckets.cpp
+  src/fixes/latency/frame_limiter.cpp
+  src/fixes/latency/latency_pacer.cpp
+  src/fixes/fps/frametime_uncap.cpp
+  src/fixes/fps/heavy_entities.cpp
+  src/fixes/visuals/help_text.cpp
+  src/fixes/coop/hide_coop_score.cpp
+  src/fixes/coop/hide_sar_chat.cpp
+  src/fixes/visuals/hold_fov.cpp
+  src/fixes/loading/load_screen_delays.cpp
+  src/fixes/loading/load_trace.cpp
+  src/fixes/loading/load_uncap.cpp
+  src/fixes/fps/material_cache_flush.cpp
+  src/fixes/latency/no_focus_sleep.cpp
+  src/fixes/fps/occlusion_skip.cpp
+  src/fixes/stability/plugin_block.cpp
+  src/fixes/fps/partner_view.cpp
+  src/fixes/visuals/splitscreen_fullscreen.cpp
+  src/fixes/fps/projected_frustum.cpp
+  src/fixes/fps/projected_shadow_cache.cpp
+  src/fixes/fps/queued_frames.cpp
+  src/fixes/fps/shadow_depth_reuse.cpp
   src/fixes/signature_patch.cpp
-  src/fixes/steam_logon.cpp
-  src/fixes/stock_crosshair_dots.cpp
-  src/fixes/stock_cm_timer.cpp
-  src/fixes/ugc_download_guard.cpp
-  src/fixes/vgui_screen_shadow_skip.cpp
-  src/fixes/viewmodel_restore.cpp
-  src/fixes/viewmodel_shadow.cpp
-  src/fixes/viewmodel_sway.cpp
-  src/fixes/xinput_throttle.cpp
+  src/fixes/stability/steam_logon.cpp
+  src/fixes/visuals/stock_crosshair_dots.cpp
+  src/fixes/visuals/stock_cm_timer.cpp
+  src/fixes/stability/ugc_download_guard.cpp
+  src/fixes/fps/vgui_screen_shadow_skip.cpp
+  src/fixes/visuals/viewmodel_restore.cpp
+  src/fixes/visuals/viewmodel_shadow.cpp
+  src/fixes/visuals/viewmodel_sway.cpp
+  src/fixes/fps/xinput_throttle.cpp
   src/fixes/signatures_windows.cpp
   src/fixes/signatures_linux.cpp
 )

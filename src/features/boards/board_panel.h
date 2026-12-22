@@ -9,7 +9,7 @@
 #include <cstdint>
 
 // the board panel of the challenge mode browser: a window of a chamber's
-// whole board, which the panel's row window (ui/row_window.h) scrolls
+// whole board, which the panel's row window (ui/elements/row_window.h) scrolls
 // through (#1097), the player's place and their rank, as plain rows the
 // browser binds. Portable and UI-free, so the tests check it with the
 // recorded boards; boards.h feeds it from the leaderboard.

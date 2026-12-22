@@ -1,7 +1,7 @@
 #include "replay.h"
 
 #include "console.h"
-#include "demos/demo_lag.h"
+#include "demo_files/demo_lag.h"
 #include "demos/demos.h"
 #include "falls.h"
 #include "press_ticks.h"

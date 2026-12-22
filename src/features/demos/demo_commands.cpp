@@ -1,7 +1,7 @@
 #include "demo_commands.h"
 
 #include "console.h"
-#include "demo_reader.h"
+#include "demo_files/demo_reader.h"
 #include "demos.h"
 
 #include <algorithm>

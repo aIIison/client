@@ -1,7 +1,7 @@
 #include "demo_timing.h"
 
-#include "demo_positions.h"
-#include "demo_reader.h"
+#include "demo_files/demo_positions.h"
+#include "demo_files/demo_reader.h"
 #include "demos.h"
 #include "files.h"
 

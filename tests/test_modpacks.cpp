@@ -2,7 +2,7 @@
 #include "test_support.h"
 
 #include "abi.h"
-#include "asset_mounts.h"
+#include "assets/asset_mounts.h"
 #include "config.h"
 #include "engine_signatures.h"
 #include "events.h"
@@ -17,7 +17,7 @@
 #include "modpacks/modpacks.h"
 #include "modpacks/vpk.h"
 #include "module.h"
-#include "sound_reload.h"
+#include "assets/sound_reload.h"
 #include "text.h"
 #include "vmt.h"
 

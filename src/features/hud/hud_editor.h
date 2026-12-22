@@ -6,7 +6,7 @@
 #include "hud_layout.h"
 #include "hud_picker.h"
 #include "screen_fade.h"
-#include "share/share_panel.h"
+#include "hud/share_panel.h"
 #include "ui.h"
 
 #include <array>
@@ -38,7 +38,7 @@
 // size, opacity and background and its own options, saved in the edited
 // layout as they change. Done saves the layouts, Cancel puts back every
 // layout as it was when the editor opened. Share on the bar (#616,
-// share/share_panel.h) exports the edited layout as a code or a file under
+// hud/share_panel.h) exports the edited layout as a code or a file under
 // a name, and imports one into it: the HUD previews it at once, and Cancel
 // in the panel puts back what was there. Each layout's name is kept with
 // the layouts (HudRegistry::name), which the next export starts from. While

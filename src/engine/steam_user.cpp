@@ -1,6 +1,6 @@
 #include "steam_user.h"
 
-#include "bridge_logic.h"
+#include "bridge/bridge_logic.h"
 #include "module.h"
 
 namespace p2sr {

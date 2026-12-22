@@ -1,15 +1,15 @@
 #include "config.h"
-#include "coop_lobby/progress_reset.h"
+#include "coop/progress_reset.h"
 #include "fullgame/fullgame.h"
 #include "config_file.h"
 #include "files.h"
-#include "game_restart/instant_launch.h"
-#include "game_restart/resume.h"
-#include "restart/restart.h"
+#include "loading/instant_launch.h"
+#include "loading/resume.h"
+#include "run/restart.h"
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
-#include "timer/timer.h"
+#include "run/timer.h"
 
 #include <cstring>
 #include <filesystem>

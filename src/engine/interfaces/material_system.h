@@ -8,7 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// the material system's internals the frame-queue ring (fixes/queued_frames)
+// the material system's internals the frame-queue ring (fixes/fps/queued_frames)
 // works with: CMaterialSystem fields, the thread pool's CJob and tier0's
 // CMemoryStack layouts, internal vtable slots, and operand positions inside
 // CMaterialSystem::EndFrame. The Windows values were recovered by p2boost

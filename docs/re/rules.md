@@ -1,6 +1,6 @@
 # Rules' settings: what the game sets them to
 
-Issue #992: the Run badge checks every setting the rules limit (`src/features/run_mode/rules.h`).
+Issue #992: the Run badge checks every setting the rules limit (`src/features/run/rules.h`).
 The command list bans `rate`, `cl_interp` and `cl_interp_ratio` with a value next to them
 (10000, 0.1, 2), and #978 saw the game start with `rate` at 30000. This note says what sets it,
 and what the other settings start at. No signature or offset is added: the client reads the

@@ -2,8 +2,8 @@
 
 #include "client.h"
 #include "clock.h"
-#include "game_restart/instant_launch.h"
-#include "game_restart/resume.h"
+#include "loading/instant_launch.h"
+#include "loading/resume.h"
 #include "os.h"
 #include "test_mode.h"
 #include "ui_backend.h"

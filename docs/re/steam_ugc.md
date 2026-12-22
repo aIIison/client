@@ -5,7 +5,7 @@ challenge mode, inside `client.dll`'s handler for a finished UGC download. Issue
 maintainer then decided that workshop maps don't download at all while the client runs. This
 note gives the crash's root cause, how the stock game's background sync starts its downloads,
 and the two signatures the `ugc_download_guard` row uses
-(`src/fixes/ugc_download_guard.cpp`). Format: [README](README.md).
+(`src/fixes/stability/ugc_download_guard.cpp`). Format: [README](README.md).
 
 ## Binaries
 
@@ -142,7 +142,7 @@ nothing downloads` or `fallback, N finished downloads dropped unread`).
 - **Function:** the workshop manager's per-frame update, `0x10416e60` (RVA `0x416e60`), a member
   function (`this` in `ecx`) with no arguments, a plain `ret` through its tail jump. Described
   above.
-- **Used by:** `src/fixes/ugc_download_guard.cpp: UgcDownloadGuard::install, Update` (#382): a
+- **Used by:** `src/fixes/stability/ugc_download_guard.cpp: UgcDownloadGuard::install, Update` (#382): a
   `Detour` on its first 10 bytes.
 - **Signature (Windows):** `56 8B F1 80 BE 44 01 00 00 00 75 0B 8D 8E 10 01 00 00 E8 ? ? ? ? 8D 4E 70 5E E9`:
   the whole function up to the tail jump's displacement: the test of the byte at `+0x144`, the

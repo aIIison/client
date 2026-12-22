@@ -10,8 +10,8 @@ with `-p2sr_ui_test`) to see every component in every state.
 | `components.rcss` | The components, with their states |
 | `screen.rml` | Template for full-window screens (`p2sr-screen`) |
 | `hud.rml` | Template for HUD elements (`p2sr-hud`) |
-| `dropdown.rml` | Template for a choice row's dropdown (`p2sr-dropdown`), driven by `ui/dropdown.h` |
-| `colour_picker.rml` | Template for a colour row (`p2sr-colour-picker`): swatch, hex field and picker popover, driven by `ui/colour_picker.h` |
+| `dropdown.rml` | Template for a choice row's dropdown (`p2sr-dropdown`), driven by `ui/elements/dropdown.h` |
+| `colour_picker.rml` | Template for a colour row (`p2sr-colour-picker`): swatch, hex field and picker popover, driven by `ui/elements/colour_picker.h` |
 | `gallery.rml` | Every component in every state |
 | `fonts/` | Inter and JetBrains Mono, static TrueType, SIL OFL 1.1 |
 | `icons/` | 48 px white icons on transparent, uncompressed 32-bit TGA |
@@ -157,7 +157,7 @@ The UI is sized for a desktop at 1920x1080 and above (#1075) and still fits 1280
 1024x768 through the dp scale: buttons are 40dp, `.medium` 36dp and `.small` 32dp; text fields,
 dropdowns, chips and segmented controls 36dp; table rows 40dp (`.dense` 36dp, `.roomy` 56dp); menu items at
 least 40dp (`.large` 48dp, the main menu's destinations). A chamber list is a `<fit-table rows="…">`
-(`ui/fit_table.h`, #1113): its rows take the tallest of `.roomy`, the default and `.dense` they all fit
+(`ui/elements/fit_table.h`, #1113): its rows take the tallest of `.roomy`, the default and `.dense` they all fit
 at in the list's measured height, and a list too long even for `.dense` scrolls.
 
 Type: Inter (400, 500, 600, 700) for text, JetBrains Mono (500, 600) for times and numbers
@@ -177,7 +177,7 @@ Classes: `.title-xl` 30, `.title-l` 24 (a large heading), `.title-m`
 | Button | `.button.primary`, `.button.secondary`, sizes `.medium`, `.small` and `.compact` |
 | Segmented control | `.segmented`, `.segment` for a value, add `.tabs` to the group for navigation between views |
 | Floating tools | `.tool-panel` for controls over an editor or game viewport |
-| Icon button | `<icon-button class="button small icon-button" tip="…">` with an `img`; its label shows in the document's one shared `.icon-tip` on hover or keyboard focus (`ui/icon_button.h`); `.ghost` for a row's actions (a 24dp square, its 16dp icon centred, no fill until hovered, muted icon, accent when hovered, focused or `.on`; only the tint changes, never the size), set in `.icon-slot` boxes in an `.icon-slots` row so a missing action keeps its place |
+| Icon button | `<icon-button class="button small icon-button" tip="…">` with an `img`; its label shows in the document's one shared `.icon-tip` on hover or keyboard focus (`ui/elements/icon_button.h`); `.ghost` for a row's actions (a 24dp square, its 16dp icon centred, no fill until hovered, muted icon, accent when hovered, focused or `.on`; only the tint changes, never the size), set in `.icon-slot` boxes in an `.icon-slots` row so a missing action keeps its place |
 | Board row | One line per run, as the boards website: `.board-row` (`.you`, `.compared`, `.focused`, `.coop`), `.board-rank`, `.board-name` or `.board-players` (two `.board-player`, `.atlas`/`.pbody`, each a `.board-avatar`, name and Watch), `.board-buttons`, `.list-time` at the right; the list scrolls the whole board through a `row-window`, its rows placed in a `.board-rows` box, `.board-tool.jump` for My PB and WR (`board.rcss`) |
 | Detail panel | `.card.detail` beside a `.list` in a `.main` (`browser.rcss`): 680dp, at most 40% of the window; the list takes the rest |
 | Toggle | `.toggle` (`.on`) with a `.toggle-knob` child; `.setting` row. Track and knob are tinted pictures (`shapes/`, `image-color`), not rounded backgrounds: RmlUi draws those with hard edges, which stepped along a pill's curves (#1404) |
@@ -235,7 +235,7 @@ These differ from browsers and bite anyone porting CSS:
   the render interface's `p2sr_fade` filter instead, which draws the document into a layer.
   Don't put a `filter` on a screen's `body`: the fade sets it while the screen opens or closes.
 - **Images are TGA or baseline JPEG.** The render interface decodes them itself
-  (`ui/ui_image.h`): TGA for icons, baseline JPEG (no progressive scans) for the chamber pictures.
+  (`ui/render/ui_image.h`): TGA for icons, baseline JPEG (no progressive scans) for the chamber pictures.
 
 ## Performance
 

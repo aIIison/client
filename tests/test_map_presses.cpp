@@ -1,5 +1,5 @@
 #include "cm_maps.h"
-#include "demos/map_presses.h"
+#include "demo_files/map_presses.h"
 #include "tests.h"
 #include "user_data.h"
 
@@ -10,9 +10,9 @@
 #include <string>
 #include <vector>
 
-// a coop map's press groups (demos/map_presses.h): the buttons and levers
+// a coop map's press groups (demo_files/map_presses.h): the buttons and levers
 // whose logic goes on only once all of them are down; and the boxes of its
-// brush entities (demos/map_io.h).
+// brush entities (demo_files/map_io.h).
 namespace p2sr::tests {
 	namespace {
 		std::vector< demos::press_group_t > groups_of( const char* lump, demos::map_io_t& io ) {

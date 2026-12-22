@@ -2,7 +2,7 @@
 
 #include "boot_log.h"
 #include "dialog.h"
-#include "game_restart/instant_launch.h"
+#include "loading/instant_launch.h"
 #include "user_data.h"
 
 namespace p2sr::boot {

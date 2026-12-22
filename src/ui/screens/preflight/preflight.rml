@@ -5,7 +5,7 @@
 	<link type="text/template" href="../../theme/run_badge.rml"/>
 	<!--
 		The pre-run check (#611), over the menus or the pause menu, bound to
-		the 'preflight' data model from features/preflight. counting holds
+		the 'preflight' data model from features/run. counting holds
 		what keeps an attempt from counting, unverified what only shows as
 		not verified; each line has its title and note, a button that fixes
 		it (fix(index)) while can_fix, or when it clears in a badge ("Next

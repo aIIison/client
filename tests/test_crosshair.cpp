@@ -2,18 +2,18 @@
 #include "tests.h"
 
 #include "config.h"
-#include "crosshair/crosshair.h"
-#include "crosshair/crosshair_migration.h"
-#include "crosshair/crosshair_pictures.h"
-#include "crosshair/crosshair_shapes.h"
+#include "hud/crosshair.h"
+#include "hud/crosshair_migration.h"
+#include "hud/crosshair_pictures.h"
+#include "hud/crosshair_shapes.h"
 #include "events.h"
 #include "files.h"
 #include "settings/settings_model.h"
 #include "text.h"
 #include "ui.h"
-#include "ui_image.h"
-#include "ui_images.h"
-#include "world_draw.h"
+#include "render/ui_image.h"
+#include "render/ui_images.h"
+#include "world/world_draw.h"
 
 #include <algorithm>
 #include <cmath>

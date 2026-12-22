@@ -2,7 +2,7 @@
 
 #include "clock.h"
 #include "config.h"
-#include "demo_reader.h"
+#include "demo_files/demo_reader.h"
 #include "files.h"
 #include "text.h"
 #include "ticks.h"

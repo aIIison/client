@@ -1,5 +1,5 @@
-#include "chat/chat.h"
-#include "chat/chat_logic.h"
+#include "coop/chat.h"
+#include "coop/chat_logic.h"
 #include "chat_takeover.h"
 #include "config.h"
 #include "console/console_logic.h"

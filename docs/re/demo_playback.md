@@ -22,8 +22,8 @@ Issue #334: after watching a demo and leaving it, the player sometimes kept stra
   `0x10156ef0`) hands its argument to the button release routine `0x10155b60`: with a key
   number it lets go of that key's hold only; with no argument it clears both held keys and
   marks the button released. So `-name` with no argument lets go of a button whatever holds it.
-- **Used by:** `src/engine/engine_bridge.cpp: EngineBridge::release_held_buttons`, with the
-  list in `src/engine/held_buttons.h`. When `IsPlayingDemo` turns false, the bridge runs
+- **Used by:** `src/engine/bridge/engine_bridge.cpp: EngineBridge::release_held_buttons`, with the
+  list in `src/engine/bridge/held_buttons.h`. When `IsPlayingDemo` turns false, the bridge runs
   `-name` for each of the player's key buttons (below, "Only key buttons"). That covers every
   way a demo stops, the client's controls and the game's own commands alike.
 - **Signature (Windows):** none.
@@ -72,7 +72,7 @@ screen.
   `-mat_texture_list` and `-voicerecord` aren't in `client.dll` (engine and tool panels). So every
   demo's end hid the GameUI and closed its windows, through the command buffer, while the game
   was going back to its menu.
-- **Used by:** `src/engine/held_buttons.h: held_buttons`, the 31 names whose `-` callback is a
+- **Used by:** `src/engine/bridge/held_buttons.h: held_buttons`, the 31 names whose `-` callback is a
   key release: `alt1 alt2 attack attack2 back break coop_ping duck forward grenade1 grenade2
   jlook jump klook left lookdown lookup movedown moveleft moveright moveup reload remote_view
   right speed strafe use walk zoom zoom_in zoom_out`. `-attack`, `-duck` and `-remote_view`
@@ -155,7 +155,7 @@ Issue #426: Watch demo on the run-finished panel played nothing.
   playback started. The same `playdemo` from the menu (no map, no session) plays. That the
   session's close is what shuts the server down after `playdemo` is inferred from the order of
   the log lines, not traced.
-- **Used by:** `src/features/cm/cm_finish_screen.cpp`: Watch demo leaves the map first
+- **Used by:** `src/features/challenge_mode/cm_finish_screen.cpp`: Watch demo leaves the map first
   (`leave_map`, as Next chamber and Back do) and plays the demo a frame after the game is at its
   menu; `src/features/demos/demos.cpp` keeps the finished demo through the level's end for it.
 - **Signature (Windows / Linux):** none; nothing scanned.
@@ -418,7 +418,7 @@ buttons), so the HUD's values come from the demo file.
   - **Demo path:** `0x10158e90` (`CInput::EncodeUserCmdToBuffer` in the public SDK) builds a zeroed
     `CUserCmd` on the stack (its vtable, every field 0) and passes it as `from`. The network path,
     `0x10159020`, passes the previous command instead; a demo never uses that.
-  - **Decoder:** `demos::decode_usercmd` (`src/features/demos/demo_usercmds.cpp`) reads every
+  - **Decoder:** `demos::decode_usercmd` (`src/features/demo_files/demo_usercmds.cpp`) reads every
     field; `demos::read_usercmds` lists a demo's commands with their demo tick and slot.
   - **Checked on real demos:** 41 board demos spread from the oldest to the newest run ids (copied
     out of the board archive): every command decodes with under 8 bits left, the byte padding. In a
@@ -432,7 +432,7 @@ buttons), so the HUD's values come from the demo file.
 - **Not in a demo:** whether the player stood on the ground.
 - **Ticks:** the demo's own (`GetDemoPlaybackTick`). A single-player demo's packets don't start with
   the server's tick, so that can't be used as in "Switching sides".
-- **Used by:** `src/features/demos/demo_usercmds.cpp`, which `demo_values.cpp` reads the buttons through.
+- **Used by:** `src/features/demo_files/demo_usercmds.cpp`, which `demo_values.cpp` reads the buttons through.
 - **How found:** decoding user commands of single-player board demos and comparing them with the
   packets around them: the angles match and walking gives 175 u/s. Portal 2's extra fields and the
   padding after them were found later (#795, above).
@@ -496,7 +496,7 @@ must be checked against the runner's.
   jump while ducking un-ducks in the air: the view offset goes back to 64 and `m_bDucked` never
   becomes 1.
 - **Used by:** `demos::read_runner`, `demos::timer_start_tick` and `demos::runner_at`
-  (`src/features/demos/demo_runner.cpp`). `recorded_partner::read_replay` takes the run's start
+  (`src/features/demo_files/demo_runner.cpp`). `recorded_partner::read_replay` takes the run's start
   from them. `TestDrive` compares crouches with them.
 - **How found:** reading the three board demos with `read_runner` and printing the timer and the
   crouch per packet; the starts agree with the board times.
@@ -547,7 +547,7 @@ the run, and a watched demo another way. No new signature: the demo's own timer
 Issue #919: in the showcase, a player driven with `p2sr_test_drive` bobbed up and down and
 turned in steps, and its fling in Propulsion Flings stuttered. No new signature: the frames
 were read with `EngineBridge::drawn_view`, which takes the eye and the view out of
-`IVEngineClient::WorldToScreenMatrix` (`view_from_matrix`, `src/engine/world_view.cpp`), and
+`IVEngineClient::WorldToScreenMatrix` (`view_from_matrix`, `src/engine/world/world_view.cpp`), and
 compared with the server's player and the demo in `logs/test_drive_<n>.csv`.
 
 - **The server runs two ticks a frame in single player:** the server tick goes up by 2 at
@@ -640,7 +640,7 @@ for the recorded partner and a speedrun.com run's demos.
   frame, and the split-screen flag from a slot-1 command. `recorded_robot` (`demo_positions.h`),
   which stops at the first sign-on frame, said none for the Solo Co-op demo above; why wasn't
   looked into (its callers read online board demos).
-- **Used by:** `src/features/demos/demo_robot_track.cpp`; `DemoEntities::on_leave`
+- **Used by:** `src/features/demo_files/demo_robot_track.cpp`; `DemoEntities::on_leave`
   (`demo_entities.h`) tells it an entity left the view.
 - **Confidence:** observed. **Status:** Windows checked (game and board demos); the format is the
   same on Linux, not run there.

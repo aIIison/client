@@ -32,7 +32,7 @@ Its source is [p2sr/rules](https://github.com/p2sr/rules); this pass read commit
 
 **R-cmd and R-misc on the Run badge (#978, #992).** The badge checks every setting the command
 list limits that the client can read, and what the rules' prose adds. The table is
-`src/features/run_mode/rules.h`, written by hand from p2sr/rules at `3cb8816` (`commands.csv`,
+`src/features/run/rules.h`, written by hand from p2sr/rules at `3cb8816` (`commands.csv`,
 `01_commands.md`, `08_miscellaneous.md`). Each row is one of four kinds:
 
 - **A range:** `fps_max` 30 to 999 (so FPS stays at most 1000; `fps_max 0` is outside),
@@ -380,7 +380,7 @@ for its bind: on a press its commands; on a release, for a bind starting with `+
 first and the bind's other commands again (so `+jump; +use` presses use again), then the
 releases the client adds for the bind's other `+` commands (#710). A custom action's bind counts
 as its one game action. The Action commands are the command list's Action rows and the other
-movement and view buttons the rules' definition covers (`run_mode/rules.h`, `action_commands`);
+movement and view buttons the rules' definition covers (`run/rules.h`, `action_commands`);
 `+remote_view` is Non-functional, so `+forward; +remote_view` and its release stay one each. A bind
 that is never used writes nothing. The verifier report (`p2sr_demo_verify`, `demo_validator`)
 prints every one that ran more than one as a `flag:` line with the tick, the press or release and

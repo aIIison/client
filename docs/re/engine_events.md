@@ -42,7 +42,7 @@ minute each. "Verified in game" below means the run printed the event or state d
 - **Module:** `client.dll`.
 - **Function:** `IBaseClientDLL::FrameStageNotify`, slot 35 of `VClient016`. This slot was
   already in `interfaces/client.h`; the bridge uses it for its first hook.
-- **Used by:** `src/engine/engine_bridge.cpp: EngineBridge::watch`, #8. The first call
+- **Used by:** `src/engine/bridge/engine_bridge.cpp: EngineBridge::watch`, #8. The first call
   installs everything else on the game thread. Stage 0 (`FRAME_START`) runs the per-frame work.
 - **Signature (Windows):** n/a, a vtable slot.
 - **Signature (Linux):** see [Linux](#linux) (#61).
@@ -428,7 +428,7 @@ minute each. "Verified in game" below means the run printed the event or state d
   game file sums (`portal2/pak01_dir.vpk` among them); the frames read to the end and the game's
   own player played the demo to its end. That run also showed the game folder for the file sums
   was found two folders above the engine module, `<game>/bin` on Linux
-  (`bin/linux32/engine.so`); it is now the folder holding `bin` (`core/client_engine.cpp`).
+  (`bin/linux32/engine.so`); it is now the folder holding `bin` (`core/client/client_engine.cpp`).
 - **Confidence:** observed (static and in the game). **Status:** verified in game (Windows,
   Linux).
 
@@ -761,7 +761,7 @@ first and calls the function at the menu, since leaving a map ends the session
     `[0x10e5c5c0]`: slot 15 (`+0x3c`, `CreateSession`), slot 12 (`+0x30`, `GetMatchSession`)
     and the session's slot 3 (`+0xc`, `Command`) with a new `KeyValues( "Start" )`, and
     deletes both KeyValues. Its only direct caller is the fade-out screen above.
-- **Used by:** `src/engine/engine_bridge.cpp: EngineBridge::install_client` and
+- **Used by:** `src/engine/bridge/engine_bridge.cpp: EngineBridge::install_client` and
   `start_challenge_mode` (#85), which call `InitiateSinglePlayerPlay( map, nullptr, "challenge" )`
   on the singleton. The main menu's Continue (`Client`) and `p2sr_challenge_mode <map>` use it.
 - **Signature (Windows):** `57 50 8D 8E ? ? ? ? E8 ? ? ? ? 50 E8 ? ? ? ? 8B C8 E8 ? ? ? ? 5B 5F 5E 8B E5 5D C3`.
@@ -863,7 +863,7 @@ On a guest the local server doesn't run, so:
 
 - `cm_timer_start`, `cm_timer_stop`, `portal_placed` (the local player's) and `cm_flags` come
   from the client's own entities and the `ScoreboardTempUpdate` message instead
-  (`src/engine/coop_bridge.cpp`; every fact in [coop.md](coop.md#the-clients-coop-code-103));
+  (`src/engine/bridge/coop_bridge.cpp`; every fact in [coop.md](coop.md#the-clients-coop-code-103));
   each is unavailable when its source wasn't found, with the reason in `p2sr_status`;
 - `player_spawn` and `entity_input` are reported unavailable (`Events::available`), and
   `p2sr_status` says so;
@@ -1141,7 +1141,7 @@ From `server.so`'s data maps. Each entry is the field type, the name pointer, th
 - **Signature (Windows / Linux):** n/a, slot 37 of `VEngineClient015` on both
   OSes (`IVEngineClient` has no virtual destructor).
 - **Used by:** `EngineBridge::view( )`, with `world_to_screen` / `screen_ray` in
-  `engine/world_view.h`, and the debug command `p2sr_debug_project`.
+  `engine/world/world_view.h`, and the debug command `p2sr_debug_project`.
 - **Evidence:** the p2decompiled records of slots 36 to 38. In the game
   (`tests/game/world_view.cfg`, Windows, hidden copy at 1280x720), a point 200 units along the
   player's view projected to exactly `640 360`, and the centre's ray started 7 units ahead of the

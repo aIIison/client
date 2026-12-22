@@ -12,7 +12,7 @@ the field is found by name in the entity's data map, which the server keeps for 
 - **Path:** `CBaseEntity::GetDataDescMap` (the vtable slot
   `base_entity_get_data_desc_map_slot`, docs/re/portal_placement.md) gives the entity's
   `datamap_t`. The `typedescription_t` array of that map and of each base map in turn is searched
-  for the name (`field_offset`, `src/engine/map_entities.cpp`, #402). A dotted name goes
+  for the name (`field_offset`, `src/engine/world/map_entities.cpp`, #402). A dotted name goes
   through embedded structures (#1548): `m_PortalLocal.m_hTractorBeam` is the field
   `m_hTractorBeam` of the map the embedded field `m_PortalLocal` points to, at both offsets
   together.
@@ -22,7 +22,7 @@ the field is found by name in the entity's data map, which the server keeps for 
   tick; #1529, `m_nNextThinkTick`). Every other type is refused (vectors, strings, times), as is
   an unknown name.
 - **Cost:** each (data map, name) pair is looked up once and kept in a fixed table of 64 entries
-  (`entity_field_cache_t`, `src/engine/bridge_logic.cpp`), unknown names included. A later call is
+  (`entity_field_cache_t`, `src/engine/bridge/bridge_logic.cpp`), unknown names included. A later call is
   a short compare over that table and one read. No call allocates. Until something calls the
   getter, nothing runs: no listener and no status line.
 - **Refused:** a coop guest (its server runs on the host), no server, an index with no entity, and

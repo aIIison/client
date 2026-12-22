@@ -1,6 +1,6 @@
 #pragma once
 
-#include "coop_logic.h"
+#include "bridge/coop_logic.h"
 #include "hud_readouts.h"
 
 #include <cstdint>

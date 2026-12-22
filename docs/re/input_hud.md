@@ -44,8 +44,8 @@ frame snapshot hands over as `m_buttons_seen` and then clears.
   context and stores `count` (`+0x14`), `total` (`+0x18`), `dropped` (`+0x1c`) and `paused`
   (`+0x20`) next to them. When `paused` is set it clears `buttons` (`+0x24`) in the copies.
   The server runs the commands later, in the player's simulation.
-- **Used by:** `EngineBridge::ProcessUsercmds` (`src/engine/engine_bridge.cpp`) ORs the
-  batch's buttons (`batch_buttons`, `src/engine/bridge_logic.cpp`) into the player's
+- **Used by:** `EngineBridge::ProcessUsercmds` (`src/engine/bridge/engine_bridge.cpp`) ORs the
+  batch's buttons (`batch_buttons`, `src/engine/bridge/bridge_logic.cpp`) into the player's
   `m_buttons_seen[ ]` before the original runs, #145.
 - **Signature (Windows):** `55 8B EC 83 EC 10 53 56 8B D9 8B 83 ? ? ? ? 57 50 8D 8B ? ? ? ? E8 ? ? ? ? 8B 93 ? ? ? ? 8D 0C C0 8B 45 10 8D 34 8A 8D 48 FF`.
   The command context field offsets (`0xc4c`, `0xc40`) and the call are wildcards.
@@ -115,7 +115,7 @@ frame snapshot hands over as `m_buttons_seen` and then clears.
 ### Supplying a player's commands (#796)
 
 `EngineBridge::set_command_source` lets a feature give one player (0 or 1) the inputs of its
-choice: the `ProcessUsercmds` detour above runs `replace_commands` (`src/engine/bridge_logic.cpp`)
+choice: the `ProcessUsercmds` detour above runs `replace_commands` (`src/engine/bridge/bridge_logic.cpp`)
 on the batch before the original copies it into the player's command context. No new signature.
 
 - **`CUserCmd` layout:** the server's `ReadUsercmd` fills one command from the previous one.

@@ -1,6 +1,6 @@
 #include "settings_screen.h"
 
-#include "number_steps.h"
+#include "elements/number_steps.h"
 #include "screen_input.h"
 #include "settings_keys.h"
 #include "text.h"

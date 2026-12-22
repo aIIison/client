@@ -1,7 +1,7 @@
 #include "startup_files.h"
 
 #include "files.h"
-#include "ui_image.h"
+#include "render/ui_image.h"
 
 #include <cstdio>
 #include <cstring>

@@ -5,7 +5,7 @@ The gel on a surface, for the recorded partner's gel links (#1503). Format:
 
 A gel link waits until the gel the partner's recorded move needs (bounce or speed) is on
 the floor where it made the move. Nothing is hooked: the engine bridge asks the engine the
-same question the player's movement asks it (`src/engine/engine_bridge.cpp: paint_at`).
+same question the player's movement asks it (`src/engine/bridge/engine_bridge.cpp: paint_at`).
 
 ## Binaries
 

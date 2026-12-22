@@ -1,11 +1,11 @@
 #pragma once
 
-#include "frame_recorder.h"
+#include "render/frame_recorder.h"
 #include "pointer_cursor.h"
-#include "present_trace.h"
+#include "render/present_trace.h"
 #include "screen_fade.h"
 #include "screen_lines.h"
-#include "render_d3d9.h"
+#include "render/render_d3d9.h"
 #include "spsc_ring.h"
 #include "stale_keys.h"
 #include "test_pointer.h"
@@ -14,7 +14,7 @@
 #include "ui_scale.h"
 #include "ui_sounds.h"
 #include "window.h"
-#include "world_labels.h"
+#include "render/world_labels.h"
 
 #include <array>
 #include <atomic>
@@ -309,7 +309,7 @@ namespace p2sr {
 		}
 
 		// the world drawing's frame against the scene's depth (#408), on the
-		// thread that renders, where the 3D view ended (engine/scene_depth.h,
+		// thread that renders, where the 3D view ended (engine/world/scene_depth.h,
 		// whose draw_fn_t context is this object). The next present
 		// composites it; false when it couldn't be drawn there, and that
 		// present draws the frame over everything instead.

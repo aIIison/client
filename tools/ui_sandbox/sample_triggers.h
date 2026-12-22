@@ -8,7 +8,7 @@
 #include "triggers/trigger_tools.h"
 #include "triggers/triggers_page.h"
 #include "ui.h"
-#include "world_draw.h"
+#include "world/world_draw.h"
 
 #include <cstdint>
 #include <memory>

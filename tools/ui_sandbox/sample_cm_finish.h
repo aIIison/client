@@ -1,6 +1,6 @@
 #pragma once
 
-#include "cm/cm_finish_screen.h"
+#include "challenge_mode/cm_finish_screen.h"
 #include "events.h"
 #include "game_state.h"
 #include "sample_cm.h"

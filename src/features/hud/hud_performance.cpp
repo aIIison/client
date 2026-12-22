@@ -1,6 +1,6 @@
 #include "hud_performance.h"
 
-#include "graph_element.h"
+#include "elements/graph_element.h"
 
 #include <algorithm>
 #include <cmath>

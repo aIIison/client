@@ -4,7 +4,7 @@
 #include "checkpoints.h"
 #include "cm_maps.h"
 #include "demo_rules.h"
-#include "demos/demo_runner.h"
+#include "demo_files/demo_runner.h"
 #include "files.h"
 #include "text.h"
 #include "ticks.h"

@@ -131,7 +131,7 @@ Exclusive fullscreen: the old game's display mode ends with it, so the display b
 desktop's mode while the cover (sized to the monitor again on `WM_DISPLAYCHANGE`) shows, and once
 more when the new game takes its mode back. Borderless and windowed games don't blink.
 
-The resume (`game_restart/resume.h`) keeps each player's position, angles and velocity. A switch
+The resume (`loading/resume.h`) keeps each player's position, angles and velocity. A switch
 into Practice starts the map and, once the server runs it, teleports the players back with the
 engine teleport bookmarks use (both in split screen); a switch to runs starts the map from its
 start. Split screen comes back through `ss_map` with both players; online coop still lands on the

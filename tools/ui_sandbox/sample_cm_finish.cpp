@@ -1,6 +1,6 @@
 #include "sample_cm_finish.h"
 
-#include "run_mode/run_mode.h"
+#include "run/run_mode.h"
 #include "sample_coop_lobby.h"
 #include "text.h"
 

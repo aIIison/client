@@ -1,6 +1,6 @@
 #include "step_rows.h"
 
-#include "number_steps.h"
+#include "elements/number_steps.h"
 #include "settings/row_steps.h"
 #include "settings/setting_binds.h"
 #include "settings/settings_layout.h"

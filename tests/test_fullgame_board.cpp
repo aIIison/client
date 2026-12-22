@@ -1,5 +1,5 @@
-#include "fullgame_screen/fullgame_board.h"
-#include "speedrun/speedrun_board.h"
+#include "fullgame/fullgame_board.h"
+#include "fullgame/speedrun_board.h"
 #include "test_demo_files.h"
 #include "test_support.h"
 #include "text.h"

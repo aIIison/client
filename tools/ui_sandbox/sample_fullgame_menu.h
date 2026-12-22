@@ -2,10 +2,10 @@
 
 #include "config.h"
 #include "events.h"
-#include "fullgame_screen/fullgame_screen.h"
+#include "fullgame/fullgame_screen.h"
 #include "game_state.h"
 #include "http.h"
-#include "livesplit_import/livesplit_import.h"
+#include "import/livesplit_import.h"
 #include "store.h"
 #include "ui.h"
 

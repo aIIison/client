@@ -6,7 +6,7 @@
 	document shows the loop twice, around the client's rows that join one of its
 	sub-sections (row.seg), so the markup is kept here once. An option the
 	client keeps in a setting (the FPS cap) shows its values by place in a
-	tag, which opens them under the row (place-slot, ui/place_slot.h). The document links
+	tag, which opens them under the row (place-slot, ui/elements/place_slot.h). The document links
 	this file, the dropdown and settings.rcss. Keep markup out of this comment:
 	RmlUi finds the template's head and body by searching for their tags.
 -->

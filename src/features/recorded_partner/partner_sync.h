@@ -6,7 +6,7 @@
 // the recorded partner's sync with the runner (#1429, docs/recorded_partner.md,
 // "What the player sees"): the lines the partner says in the chat about its
 // waits and falls, and a log that keeps the level's waits, from the events
-// RecordedPartner sends, for the run-finished panel (cm/cm_finish.h).
+// RecordedPartner sends, for the run-finished panel (challenge_mode/cm_finish.h).
 // Portable and UI-free, so the tests check it directly. Nothing allocates.
 namespace p2sr::partner_sync {
 	// what a link's wait was for (recorded_partner's link_kind_t and side).

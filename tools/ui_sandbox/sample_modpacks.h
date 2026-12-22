@@ -1,6 +1,6 @@
 #pragma once
 
-#include "asset_mounts.h"
+#include "assets/asset_mounts.h"
 #include "config.h"
 #include "events.h"
 #include "game_state.h"

@@ -2,7 +2,7 @@
 
 #include "abi.h"
 #include "console_commands.h"
-#include "d3d9_api.h"
+#include "render/d3d9_api.h"
 #include "display_hooks.h"
 #include "hook.h"
 #include "portal2_context.h"
