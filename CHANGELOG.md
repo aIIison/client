@@ -15,6 +15,12 @@ with it, and a tag without a section fails the release.
   a coop chamber alone. Your choice of a partner comes back when you switch it on.
 
 **Fixed**
+- The recorded partner shoots, uses and jumps on the exact tick of its run, in Exact and Adaptive. As
+  orange it was often a tick or more off, left some quick presses out, or crouched in a jump its run stood
+  up in (Vertical Flings).
+- A portal of the recorded partner's that misses, or a floor button it doesn't quite reach, is put right
+  one tick after the run instead of 0.1 s after it.
+- Exact no longer holds a shot for you while you go into the portal it moves. Adaptive still does.
 - Practice's Challenge mode switch works: off no longer starts a recorded partner, which is always in
   challenge mode, and the HUD no longer shows the challenge mode timer and splits there.
 

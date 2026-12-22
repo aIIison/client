@@ -34,6 +34,15 @@ namespace p2sr::demos {
 	// and ticks as read_moments and read_server_ticks give them.
 	void take_server_ticks( std::vector< demo_moment_t >& moments, const std::vector< server_tick_t >& ticks );
 
+	// the first packet whose server had a command, by its number: the command ran
+	// from the tick of the packet before it on, and before its own. the end
+	// without a packet on both sides.
+	std::vector< server_tick_t >::const_iterator packet_after( const std::vector< server_tick_t >& ticks, std::int32_t number ) noexcept;
+
+	// the first packet that shows what a server tick did. the end without a
+	// packet on both sides.
+	std::vector< server_tick_t >::const_iterator packet_showing( const std::vector< server_tick_t >& ticks, std::int32_t server ) noexcept;
+
 	// the server tick by which the player was where they made a command, by its
 	// number: as far between the packets around it as the commands the server
 	// had by each. command_lag is one figure for the run; a late one ran later.
