@@ -130,7 +130,8 @@ namespace p2sr::recorded_partner {
 	// demo's moments and its robot track (docs/recorded-partner-plan.md,
 	// kind 11), whatever the map: the motion alone says it.
 	// - speed: six or more moments in a row standing (not on a robot, no
-	//   funnel) faster across than gel_speed and not slowing;
+	//   funnel) faster across than gel_speed and not slower than the
+	//   slowest of its last three;
 	// - bounce: a rise bounce_gain faster than the fastest of the last
 	//   gel_look ticks, then flying up; no jump key, portal trip, funnel,
 	//   trigger_catapult or trigger_push box, or robot under it. the

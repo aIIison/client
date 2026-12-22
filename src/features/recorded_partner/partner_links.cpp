@@ -938,8 +938,12 @@ namespace p2sr::recorded_partner {
 			if( step ) {
 				const std::int32_t was = moments[ index - 1 ].m_tick, now = moments[ index ].m_tick;
 				const std::int32_t ground = demos::ground_at( track, now );
-				fast                      = demos::ground_at( track, was ) >= 0 && ground >= 0 && !robot_entity( ground ) && demos::funnel_at( track, now ) < 0 &&
-				       across( moment_velocity( moments, index ) ) > gel_speed && across( moment_velocity( moments, index ) ) + standing_speed >= across( moment_velocity( moments, index - 1 ) );
+				// a guest's server runs 2 of its commands, then 4: one step's speed says little.
+				float slowest = across( moment_velocity( moments, index - 1 ) );
+				for( std::size_t at = index - 1; running > 0 && at > first && at + 2 >= index; --at )
+					slowest = std::min( slowest, across( moment_velocity( moments, at - 1 ) ) );
+				fast = demos::ground_at( track, was ) >= 0 && ground >= 0 && !robot_entity( ground ) && demos::funnel_at( track, now ) < 0 &&
+				       across( moment_velocity( moments, index ) ) > gel_speed && across( moment_velocity( moments, index ) ) + standing_speed >= slowest;
 			}
 			if( fast && running++ == 0 )
 				first = index;

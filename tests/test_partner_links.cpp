@@ -1106,6 +1106,31 @@ namespace p2sr::tests {
 				ok = expect_true( moves.size( ) == 1 && moves[ 0 ].m_power == speed_gel && moves[ 0 ].m_tick == 1, "a run faster than walking is a speed gel move" ) && ok;
 			}
 
+			// a guest's on gel, its server's steps uneven (Vault Entrance's
+			// orange, 175095, from 1904): one move. sliding out of a fling: none.
+			{
+				const auto moves_of = [ & ]( std::initializer_list< std::pair< std::int32_t, float > > steps ) {
+					replay_demo_t        demo = partner_demo( );
+					demos::robot_track_t track;
+					track.m_grounds = { { 0, 0 } };
+					demo.m_moments.clear( );
+					demos::demo_moment_t moment{ };
+					for( const auto& [ ticks, moved ] : steps ) {
+						moment.m_tick += ticks;
+						moment.m_position.m_x += moved;
+						demo.m_moments.push_back( moment );
+					}
+					std::vector< gel_move_t > moves;
+					gel_moves( demo.m_moments, track, sprayed, 0, moves );
+					return moves;
+				};
+				const std::vector< gel_move_t > moves = moves_of( { { 1, 0.0f }, { 3, 35.1f }, { 3, 21.0f }, { 3, 43.8f }, { 3, 23.0f }, { 4, 48.6f }, { 2, 26.2f }, { 4, 57.1f }, { 2, 31.5f }, { 3, 68.1f }, { 3, 35.4f }, { 3, 71.7f } } );
+				ok                                    = expect_true( moves.size( ) == 1 && moves[ 0 ].m_power == speed_gel, "a run on gel in uneven steps is one speed gel move" ) && ok;
+				ok                                    = expect_true( moves_of( { { 1, 0.0f }, { 3, 60.0f }, { 3, 50.0f }, { 3, 42.0f }, { 3, 35.0f }, { 3, 29.0f }, { 3, 24.0f }, { 3, 20.0f }, { 3, 16.0f }, { 3, 13.0f } } ).empty( ),
+				                                                     "sliding to a stop is no gel move" ) &&
+				     ok;
+			}
+
 			// its source (#1521): speed gel switched on at 10 straight down onto
 			// blue's (the runner's) floor portal, out of its wall portal placed
 			// at 12; orange's own portal by blue's and a bounce sprayer switched
