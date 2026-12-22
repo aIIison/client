@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <limits>
+#include <utility>
 
 namespace p2sr::recorded_partner {
 	namespace {
@@ -17,7 +18,14 @@ namespace p2sr::recorded_partner {
 			std::int32_t m_end;     // the first tick it is up again
 			std::size_t  m_sent;    // the command that pressed it, in the order they were sent
 			std::size_t  m_let_go;  // and the one that let go
-			bool         m_known;   // its tick by its portal
+			bool         m_known;   // its tick by the host's demo
+		};
+
+		// the command that says what a use is of, which can come after the press.
+		struct named_t {
+			std::int32_t m_tick;
+			std::size_t  m_sent;
+			std::size_t  m_press;
 		};
 
 		bool down( const demos::demo_usercmd_t& command, std::uint32_t key ) noexcept {
@@ -42,21 +50,31 @@ namespace p2sr::recorded_partner {
 			const std::size_t at = static_cast< std::size_t >( played - commands.data( ) );
 			if( played->m_tick == tick )
 				return at;
-			demos::demo_usercmd_t copy = *played;
-			copy.m_tick                = tick;
+			demos::demo_usercmd_t copy    = *played;
+			copy.m_tick                   = tick;
+			copy.m_command.m_used         = 0;
+			copy.m_command.m_used_through = 0;
 			commands.insert( commands.begin( ) + static_cast< std::ptrdiff_t >( at ) + 1, copy );
 			return at + 1;
+		}
+
+		// the host's demo has the tick a press ran on; it is down as long as it was.
+		void put( press_t& press, std::int32_t tick ) noexcept {
+			if( press.m_end != std::numeric_limits< std::int32_t >::max( ) )
+				press.m_end += tick - press.m_tick;
+			press.m_tick  = tick;
+			press.m_known = true;
 		}
 
 		std::vector< press_t > presses_of( const replay_demo_t& demo, const commands_t& sent, std::uint32_t key ) {
 			std::vector< press_t > presses;
 			for( std::size_t index = 0; index < sent.size( ); ++index ) {
 				const bool was = index > 0 && down( sent[ index - 1 ], key ), now = down( sent[ index ], key );
-				// one down before the first command was pressed then.
+				// one down in the first command was pressed before it: it stays on its own ticks.
 				if( now && !was )
 					presses.push_back( { index > 0 ? ran_on( demo, sent[ index ] ) : sent[ index ].m_tick, std::numeric_limits< std::int32_t >::max( ), index, sent.size( ), false } );
 				else if( was && !now ) {
-					presses.back( ).m_end    = ran_on( demo, sent[ index ] );
+					presses.back( ).m_end    = presses.back( ).m_sent > 0 ? ran_on( demo, sent[ index ] ) : sent[ index ].m_tick;
 					presses.back( ).m_let_go = index;
 				}
 			}
@@ -85,10 +103,9 @@ namespace p2sr::recorded_partner {
 				}
 				if( !shot && held && made - held->m_tick < 2 )
 					shot = held;
-				if( shot ) {
-					shot->m_tick  = made;
-					shot->m_known = true;
-				} else if( held ) {
+				if( shot )
+					put( *shot, made );
+				else if( held ) {
 					// the gun fired again: up after the first shot, and down for this one.
 					press_t again = *held;
 					again.m_tick  = made;
@@ -99,6 +116,63 @@ namespace p2sr::recorded_partner {
 					presses.insert( presses.begin( ) + ( held - presses.data( ) ) + 1, again );
 				}
 			}
+			// two portals between two packets are the presses' in turn.
+			std::vector< std::int32_t > ticks;
+			for( const press_t& press : presses ) {
+				if( press.m_known )
+					ticks.push_back( press.m_tick );
+			}
+			std::sort( ticks.begin( ), ticks.end( ) );
+			auto tick = ticks.begin( );
+			for( press_t& press : presses ) {
+				if( press.m_known )
+					put( press, *tick++ );
+			}
+		}
+
+		// the uses of the buttons the host's demo saw go down: each the tick after
+		// the command that names it ran.
+		std::vector< named_t > by_buttons( const replay_demo_t& demo, const commands_t& sent, std::vector< press_t >& presses ) {
+			std::vector< named_t > named;
+			for( std::size_t press = 0; press < presses.size( ); ++press ) {
+				for( std::size_t index = presses[ press ].m_sent; index < presses[ press ].m_let_go; ++index ) {
+					if( sent[ index ].m_command.m_used != 0 )
+						named.push_back( { ran_on( demo, sent[ index ] ), index, press } );
+				}
+			}
+			for( const partner_outcome_t& use : demo.m_outcomes ) {
+				if( use.m_kind != outcome_kind_t::use || std::none_of( demo.m_host_presses.begin( ), demo.m_host_presses.end( ), [ & ]( const demos::press_change_t& button ) {
+					    return button.m_down && button.m_entity == use.m_entity && button.m_tick == use.m_tick;
+				    } ) )
+					continue;
+				const auto to = std::find_if( demo.m_packets.begin( ), demo.m_packets.end( ), [ & ]( const demos::server_tick_t& packet ) { return packet.m_server >= use.m_tick; } );
+				if( to == demo.m_packets.begin( ) || to == demo.m_packets.end( ) )
+					continue;
+				// a map can have the button and what is seen of it apart (Flings'
+				// race_button_2): then it is another entity it names.
+				auto of = named.end( );
+				for( auto one = named.begin( ); one != named.end( ); ++one ) {
+					const demos::usercmd_t& command = sent[ one->m_sent ].m_command;
+					if( command.m_number <= ( to - 1 )->m_acknowledged || command.m_number > to->m_acknowledged )
+						continue;
+					const bool same = command.m_used == use.m_entity;
+					if( same || of == named.end( ) )
+						of = one;
+					if( same )
+						break;
+				}
+				if( of == named.end( ) )
+					continue;
+				press_t& press = presses[ of->m_press ];
+				of->m_tick     = use.m_tick - 1;
+				if( of->m_sent == press.m_sent )
+					put( press, of->m_tick );
+				else {
+					press.m_tick = std::min( press.m_tick, of->m_tick - 1 );
+					press.m_end  = std::max( press.m_end, use.m_tick );
+				}
+			}
+			return named;
 		}
 
 		void play( commands_t& commands, const commands_t& sent, std::uint32_t key, std::vector< press_t >& presses ) {
@@ -111,35 +185,34 @@ namespace p2sr::recorded_partner {
 				presses[ index ].m_tick    = std::max( presses[ index ].m_tick, presses[ index - 1 ].m_tick + 2 );
 				presses[ index - 1 ].m_end = std::min( presses[ index - 1 ].m_end, presses[ index ].m_tick - 1 );
 			}
-			for( demos::demo_usercmd_t& command : commands ) {
+			for( demos::demo_usercmd_t& command : commands )
 				command.m_command.m_buttons &= ~key;
-				// what a use that comes later is of comes with it.
-				if( key == button_use && std::any_of( presses.begin( ), presses.end( ), [ & ]( const press_t& press ) {
-					    return command.m_tick >= sent[ press.m_sent ].m_tick && command.m_tick < press.m_tick;
-				    } ) )
-					command.m_command.m_used = command.m_command.m_used_through = 0;
-			}
 			const std::int32_t last = commands.back( ).m_tick;
-			for( const press_t& press : presses ) {
+			for( press_t& press : presses ) {
 				if( press.m_tick > last )
 					break;
-				const demos::demo_usercmd_t& made  = sent[ press.m_sent ];
-				const std::int32_t           end   = std::max( press.m_end, press.m_tick + 1 );
-				const std::size_t            first = command_on( commands, press.m_tick ), up = end > last ? commands.size( ) : command_on( commands, end );
+				press.m_end             = std::max( press.m_end, press.m_tick + 1 );
+				const std::size_t first = command_on( commands, press.m_tick ), up = press.m_end > last ? commands.size( ) : command_on( commands, press.m_end );
 				for( std::size_t index = first; index < up; ++index )
 					commands[ index ].m_command.m_buttons |= key;
-				if( commands[ first ].m_tick != press.m_tick )
+				if( commands[ first ].m_tick == press.m_tick )
+					commands[ first ].m_command.m_angles = sent[ press.m_sent ].m_command.m_angles;
+			}
+		}
+
+		void name( commands_t& commands, const commands_t& sent, const std::vector< press_t >& presses, const std::vector< named_t >& named ) {
+			for( demos::demo_usercmd_t& command : commands )
+				command.m_command.m_used = command.m_command.m_used_through = 0;
+			for( const named_t& one : named ) {
+				const press_t& press = presses[ one.m_press ];
+				if( press.m_tick > commands.back( ).m_tick )
+					break;
+				const std::int32_t tick    = one.m_sent == press.m_sent ? press.m_tick : std::clamp( one.m_tick, press.m_tick, press.m_end - 1 );
+				demos::usercmd_t&  command = commands[ command_on( commands, tick ) ].m_command;
+				if( command.m_used != 0 )
 					continue;
-				demos::usercmd_t& command = commands[ first ].m_command;
-				command.m_angles          = made.m_command.m_angles;
-				if( key != button_use || press.m_tick <= made.m_tick || command.m_used != 0 )
-					continue;
-				// it is often only in the command after the press (Catapult Catch's
-				// orange at 565).
-				const demos::demo_usercmd_t& next = sent[ std::min( press.m_sent + 1, sent.size( ) - 1 ) ];
-				const demos::usercmd_t&      of   = made.m_command.m_used != 0 ? made.m_command : next.m_command;
-				command.m_used                    = of.m_used;
-				command.m_used_through            = of.m_used_through;
+				command.m_used         = sent[ one.m_sent ].m_command.m_used;
+				command.m_used_through = sent[ one.m_sent ].m_command.m_used_through;
 			}
 		}
 
@@ -207,9 +280,28 @@ namespace p2sr::recorded_partner {
 		// a shot's view goes over that of a use on the same tick.
 		for( const std::uint32_t key : { button_use, button_attack, button_attack2 } ) {
 			std::vector< press_t > presses = presses_of( demo, sent, key );
-			if( key != button_use )
+			if( key != button_use ) {
 				by_portals( demo, sent, key == button_attack ? 1 : 2, presses );
+				play( commands, sent, key, presses );
+				continue;
+			}
+			const std::vector< named_t > named = by_buttons( demo, sent, presses );
 			play( commands, sent, key, presses );
+			name( commands, sent, presses, named );
 		}
+	}
+
+	void take_presses( replay_demo_t& demo, std::vector< demos::press_change_t > seen ) {
+		demo.m_host_presses = std::move( seen );
+		for( demos::press_change_t& change : demo.m_presses ) {
+			const auto to = std::find_if( demo.m_packets.begin( ), demo.m_packets.end( ), [ & ]( const demos::server_tick_t& packet ) { return packet.m_server >= change.m_tick; } );
+			if( to == demo.m_packets.begin( ) || to == demo.m_packets.end( ) )
+				continue;
+			for( const demos::press_change_t& one : demo.m_host_presses ) {
+				if( one.m_entity == change.m_entity && one.m_down == change.m_down && one.m_tick > ( to - 1 )->m_server && one.m_tick < change.m_tick )
+					change.m_tick = one.m_tick;
+			}
+		}
+		std::stable_sort( demo.m_presses.begin( ), demo.m_presses.end( ), []( const demos::press_change_t& left, const demos::press_change_t& right ) { return left.m_tick < right.m_tick; } );
 	}
 }

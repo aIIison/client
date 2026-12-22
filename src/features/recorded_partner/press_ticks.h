@@ -13,9 +13,11 @@ namespace p2sr::recorded_partner {
 	//   its portal ran the tick before it. the gun fires again while the key is
 	//   held (Lasers' orange, down at 651, its portal at 670): that shot
 	//   is a press of its own.
-	// - any other shot, and a use with what it uses, by its packets
-	//   (demos::ran_tick), which can be a tick or two off: Vertical Flings' orange
-	//   748 ran on 750, not 749, from where it missed.
+	// - a use of a button: it goes down in the host's demo the tick after the
+	//   command that names it ran, which can come after the press.
+	// - any other shot or use by its packets (demos::ran_tick), which can be a
+	//   tick or two off: Vertical Flings' orange 748 ran on 750, not 749, from
+	//   where it missed.
 	// - a jump that took it off the ground, by its own demo: the first tick its
 	//   path is off it. on its own tick the partner was often still landing, so
 	//   the press did nothing, and the game, which leaves the crouch key out only
@@ -25,4 +27,8 @@ namespace p2sr::recorded_partner {
 	// partner is its robot's track, with the ground the host's demo saw
 	// (demos::take_grounds).
 	void time_presses( replay_demo_t& demo, const demos::robot_track_t& partner );
+
+	// the buttons' changes the host's demo of the run saw, which has every tick: a
+	// guest's demo has them only on its packets, up to 5 ticks later.
+	void take_presses( replay_demo_t& demo, std::vector< demos::press_change_t > seen );
 }

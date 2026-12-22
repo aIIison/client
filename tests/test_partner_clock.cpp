@@ -1613,17 +1613,50 @@ namespace p2sr::tests {
 			// portal is one's only.
 			const std::vector< demos::server_tick_t > steady{ { 0, 641, 640 }, { 0, 662, 660 } };
 			check( "taps", timed( run( { { 646, 646 }, { 648, 648 }, { 650, 650 } }, steady, { } ) ), { 647, 649, 651 } );
-			check( "two taps", timed( run( { { 646, 646 }, { 648, 649 } }, steady, { 647 } ) ), { 646, 647, 649, 650 } );
+			check( "two taps", timed( run( { { 646, 646 }, { 648, 649 } }, steady, { 647 } ) ), { 646, 649, 650 } );
 			// held, the gun fires again for a second portal (Lasers' orange 670).
 			check( "held", timed( run( { { 645, 658 } }, { { 0, 641, 640 }, { 0, 648, 647 }, { 0, 662, 660 } }, { 656 } ) ), { 645, 655, 656, 657, 658, 659 } );
 
-			// what a late use is of is often only in the next command (Catapult
-			// Catch's orange at 565), and comes with it.
-			replay_demo_t use                     = run( { { 650, 650 } }, late, { }, button_use );
-			use.m_commands[ 51 ].m_command.m_used = 20;
-			time_presses( use, { } );
-			for( const demos::demo_usercmd_t& command : use.m_commands )
-				good = good && ( command.m_command.m_buttons == button_use ) == ( command.m_tick == 655 ) && ( command.m_command.m_used == 20 ) == ( command.m_tick == 655 );
+			// two portals in one gap of a stalled connection: each press its own.
+			check( "stall", timed( run( { { 645, 645 }, { 668, 668 } }, { { 0, 640, 640 }, { 0, 690, 684 } }, { 662, 686 } ) ), { 661, 685 } );
+			// a key down in the first command isn't a press to move.
+			check( "down before", timed( run( { { 600, 604 } }, { { 0, 599, 590 }, { 0, 640, 620 } }, { } ) ), { 600, 601, 602, 603, 604 } );
+
+			// what a use is of can be in a later command (Catapult Catch's orange at
+			// 565), and comes on its own tick: as far between the packets, else the
+			// tick before the host's demo has the button down.
+			replay_demo_t use                     = run( { { 650, 652 } }, late, { }, button_use );
+			use.m_commands[ 52 ].m_command.m_used = 20;
+			const auto uses                       = [ & ]( const char* what, replay_demo_t demo, const ticks_t& wanted, std::int32_t named ) {
+                check( what, timed( demo ), wanted );
+                time_presses( demo, { } );
+                for( const demos::demo_usercmd_t& command : demo.m_commands )
+                    good = good && ( command.m_command.m_used == 20 ) == ( command.m_tick == named );
+			};
+			use.m_packets = steady;
+			uses( "use", use, { 651, 652, 653 }, 653 );
+			demos::press_change_t button{ };
+			button.m_tick   = 651;
+			button.m_entity = 20;
+			button.m_kind   = demos::press_kind_t::use;
+			button.m_down   = true;
+			take_presses( use, { button } );
+			partner_outcome_t pressed{ };
+			pressed.m_kind   = outcome_kind_t::use;
+			pressed.m_tick   = 651;
+			pressed.m_entity = 20;
+			use.m_outcomes   = { pressed };
+			uses( "use of a button", use, { 649, 650, 651, 652, 653 }, 650 );
+			use.m_commands[ 50 ].m_command.m_used = 20;
+			use.m_commands[ 52 ].m_command.m_used = 0;
+			uses( "use on the press", use, { 650, 651, 652 }, 650 );
+
+			// a button the guest saw go down on its packet's tick.
+			demos::press_change_t seen = button;
+			seen.m_tick                = 662;
+			use.m_presses              = { seen };
+			take_presses( use, { button } );
+			good = good && use.m_presses[ 0 ].m_tick == 651;
 			if( !good )
 				std::printf( "    press ticks: failed\n" );
 			return good;

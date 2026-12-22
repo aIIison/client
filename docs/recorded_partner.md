@@ -376,6 +376,7 @@ done for P on that entity, so no chamber needs a rule of its own (`outcomes.cpp`
 - **Buttons** (`demos::read_presses`): a floor or wall button (`CPropFloorButton`) or a used one
   (`CBaseAnimating`, `CDynamicProp`) whose `m_nSequence` leaves its rest goes down, and comes up when it
   returns. One tapped between two packets shows only in `m_nNewSequenceParity`, up by two.
+  A guest's demo has them on its packets, up to 5 ticks late, so they go by the host's (`take_presses`).
 - **Whose:** a floor button is P's when the middle of P, or what it holds, was within 96 units
   (`touch_reach`) and nearer than the other robot. A used one, when it went down up to 12 ticks (`use_lead`) after P's `+use`, the
   nearest within 192 units of its eye (`use_reach`), also through portals. An unnamed button goes by its
@@ -403,8 +404,9 @@ done for P on that entity, so no chamber needs a rule of its own (`outcomes.cpp`
   our entity and our portal for the run's (`use_ours`, [re/input_hud.md](re/input_hud.md)).
 - **A guest's shots and uses** go on the ticks its server ran them on, with their own view, moved there at
   the load (`time_presses`; the demo's lag is one figure for the run): a shot on the tick before its portal
-  is in the host's demo, which has every tick; a use, or a shot without a portal, as far between its packets
-  as its command (`demos::ran_tick`). Presses are taken in the order they were sent, as a client's clock can
+  is in the host's demo, which has every tick; a use of a button with the command that names it on the tick
+  before the host's demo has the button down (so in all 16 uses of the records' hosts, whose commands are on
+  their own ticks); any other as far between its packets as its command (`demos::ran_tick`). Presses are taken in the order they were sent, as a client's clock can
   go back over ticks. A key held until the gun fires again is pressed again for that portal.
 - **A guest's jump key** goes on the first tick its path is off the ground (`time_presses` too),
   where its own demo says it jumped (`m_InAirState`). On its command's own tick P was often still landing:

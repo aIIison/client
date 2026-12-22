@@ -2,6 +2,7 @@
 
 #include "console.h"
 #include "demos/demos.h"
+#include "press_ticks.h"
 #include "text.h"
 
 #include <algorithm>
@@ -240,6 +241,11 @@ namespace p2sr::recorded_partner {
 		std::vector< demos::demo_usercmd_t > none;
 		demos::read_moments( other, size, moments );
 		to_run_clock( none, moments );
+		if( !demo.m_packets.empty( ) ) {
+			std::vector< demos::press_change_t > seen;
+			demos::read_presses( other, size, seen );
+			take_presses( demo, std::move( seen ) );
+		}
 		outcomes_from( demo, &moments, demo.m_outcomes );
 		return true;
 	}

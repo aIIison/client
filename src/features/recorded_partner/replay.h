@@ -497,10 +497,11 @@ namespace p2sr::recorded_partner {
 		std::vector< partner_signal_t >      m_signals;
 		std::vector< partner_drop_t >        m_drops;
 		std::vector< partner_held_t >        m_held;
-		std::vector< demos::press_change_t > m_presses;   // the buttons' changes it saw (#1004)
-		std::vector< partner_outcome_t >     m_outcomes;  // what its player did to the world (#1004)
-		std::vector< std::int32_t >          m_deaths;    // the ticks its robot died on (its own track's)
-		std::vector< demos::taken_t >        m_taken;     // what the other robot picked up (#965)
+		std::vector< demos::press_change_t > m_presses;       // the buttons' changes it saw (#1004)
+		std::vector< demos::press_change_t > m_host_presses;  // a guest's: the host's demo's (take_presses)
+		std::vector< partner_outcome_t >     m_outcomes;      // what its player did to the world (#1004)
+		std::vector< std::int32_t >          m_deaths;        // the ticks its robot died on (its own track's)
+		std::vector< demos::taken_t >        m_taken;         // what the other robot picked up (#965)
 		std::vector< demos::runner_state_t > m_runner_states;
 		std::vector< demos::gate_change_t >  m_gate_changes;
 		std::vector< demos::gate_t >         m_gates;           // on the server's clock, like m_run_start
