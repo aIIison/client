@@ -1799,7 +1799,9 @@ offset or slot the client uses yet; the build-out steps add their own notes.
 - **Positions:** the guest's own recorded positions, keyed by the command before each packet, match
   the server's positions of the guest in the host's demo on the same tick, give or take the
   guest's clock: it runs up to 4 ticks off the server's, 5 in a lag spike (84831 at 1012), so a
-  position is on the server tick of its packet, less one.
+  position is on the server tick of its packet, less one. Over the 48 record pairs the host's demo
+  has them 0.6 ticks around that, and 1.2 around the guest's own clock. So a guest moves in uneven
+  steps on the server (175095: 2 of its ticks, then 4, every 3).
 - **The shot's eye:** casting each orange shot of the Buttons run from the recorded position
   `tick_count` + 3 or 4 ticks later, with the press's own angles, lands on the portal the run
   opened (0 units off on the second room's floor); from the position at `tick_count` - 1, as the
