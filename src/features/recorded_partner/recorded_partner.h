@@ -48,7 +48,6 @@
 // thread of its own.
 namespace p2sr::recorded_partner {
 	inline constexpr const char* robot_setting{ "recorded_partner_robot" };
-	inline constexpr const char* pings_setting{ "recorded_partner_pings" };
 	// Partner timing (#1497): "adaptive" (the default) or "strict"; anything
 	// else saved reads as "adaptive".
 	inline constexpr const char* timing_setting{ "recorded_partner_timing" };
@@ -272,7 +271,6 @@ namespace p2sr::recorded_partner {
 		bool         m_installed{ };
 		bool         m_enabled{ };
 		setting_id_t m_robot_setting{ invalid_setting };
-		setting_id_t m_pings_setting{ invalid_setting };
 		setting_id_t m_timing_setting{ invalid_setting };
 		setting_id_t m_row_setting{ invalid_setting };
 

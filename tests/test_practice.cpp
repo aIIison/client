@@ -1498,17 +1498,18 @@ namespace p2sr::tests {
 
 		// #856: the guest's taunt, its ping without a place and its countdown
 		// play as the second player's commands at the run's ticks, each once;
-		// a restart plays them again, unless the setting is off; after a jump
-		// ahead the skipped ones don't.
+		// a restart plays them again; after a jump ahead the skipped ones
+		// don't. an old file's switch for them is ignored.
 		bool test_recorded_partner_signals( ) {
 			TempFolder    folder{ "recorded_partner_signals" };
 			partner_rig_t rig;
 			rig.m_path = folder.file( "partner.dem" );
 			write_file( rig.m_path, partner_demo( true ) );
+			write_file( folder.file( "settings.ini" ), "version = 3\nrecorded_partner_pings = 0\n" );
 			Events                            events;
 			Config                            config;
 			recorded_partner::RecordedPartner partner;
-			if( !partner.install( rig.sources( events, config ) ) )
+			if( !config.load( folder.path( ) ) || !partner.install( rig.sources( events, config ) ) || config.find( "recorded_partner_pings" ) != invalid_setting )
 				return false;
 			partner.set_enabled( true );
 			partner.arm( "mp_coop_doors" );
@@ -1534,25 +1535,20 @@ namespace p2sr::tests {
 			                    rig.m_commands[ 1 ].find( R"("Command","signify look -1 0 ")" ) != std::string::npos &&
 			                    rig.m_commands[ 2 ] == "cmd2 signify countdown -1 3.00 -300.00 400.00 20.00 0.000 0.000 1.000";
 
-			// a restart: again; with the setting off, none.
+			// a restart: again.
 			events.dispatch( level_start_event_t{ "mp_coop_doors", 2000 } );
 			play( 2001, 2045 );
 			const bool again = rig.m_commands.size( ) == 6 && rig.m_commands[ 3 ] == rig.m_commands[ 0 ];
-			config.set_toggle( config.find( recorded_partner::pings_setting ), false );
-			events.dispatch( level_start_event_t{ "mp_coop_doors", 3000 } );
-			play( 3001, 3045 );
-			const bool off = rig.m_commands.size( ) == 6;
 
-			// on again, a jump past the taunt and the point skips them.
-			config.set_toggle( config.find( recorded_partner::pings_setting ), true );
+			// a jump past the taunt and the point skips them.
 			events.dispatch( level_start_event_t{ "mp_coop_doors", 4000 } );
 			play( 4001, 4001 );
 			play( 4035, 4045 );
 			const bool jumped = rig.m_commands.size( ) == 7 && rig.m_commands[ 6 ] == rig.m_commands[ 2 ];
 			partner.remove( );
-			if( !( early && played && again && off && jumped ) )
-				std::printf( "    partner signals: early %d played %d again %d off %d jumped %d (%zu commands)\n", early, played, again, off, jumped, rig.m_commands.size( ) );
-			return early && played && again && off && jumped;
+			if( !( early && played && again && jumped ) )
+				std::printf( "    partner signals: early %d played %d again %d jumped %d (%zu commands)\n", early, played, again, jumped, rig.m_commands.size( ) );
+			return early && played && again && jumped;
 		}
 
 		// #856: the console lines: a taunt and a whole ping as cmd<n>; a ping

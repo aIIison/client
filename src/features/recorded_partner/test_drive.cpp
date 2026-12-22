@@ -485,7 +485,7 @@ namespace p2sr::recorded_partner {
 			// its shots wait for the other player going into their pair, as
 			// the partner's do (#1026).
 			replay.watch( test_drive.m_sources.m_player( test_drive.m_sources.m_replay.m_context, 1 - replay.slot( ) ) );
-			const follow_t followed = replay.follow( state.m_tick, player, true );
+			const follow_t followed = replay.follow( state.m_tick, player );
 			if( followed == follow_t::failed ) {
 				console_print( "[p2sr] test_drive: player %d can't be placed on its run in this game, so its drive stopped\n", replay.slot( ) );
 				continue;

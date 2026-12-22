@@ -85,7 +85,6 @@ namespace p2sr::sandbox {
 		    number( "ehm_slot", "Practice", "EHM entity slot", "The entity slot, 0 to 8191, whose serial Set slot serial changes.", setting_type_t::integer, 0.0, 0.0, 8191.0 ),
 		    number( "ehm_serial", "Practice", "EHM serial", "The serial, 0 to 32767, Set slot serial gives the slot the next time its entity is removed. 16384 is the one that causes EHM.", setting_type_t::integer, 16384.0, 0.0, 32767.0 ),
 		    choice( "recorded_partner_robot", "Practice", "You play", "Your robot with a recorded partner; the partner plays the other one. Changing it while a partner is on starts this coop chamber again as the other robot.", "orange", robots, std::size( robots ) ),
-		    toggle( "recorded_partner_pings", "client", "Practice", "Partner pings and taunts", "The recorded partner pings, counts down and taunts where its runner did in the run.", true ),
 		    recorded_partner::timing_setting_info( ),
 		    toggle( "trigger_view_every_trigger", "client", "Triggers", "Show every map trigger", "Show triggers also draws every other trigger of the map, in grey, not only the ones your splits are tied to (Practice mode).", false ),
 		    toggle( "triggers_base_updates", "client", "Triggers", "Update the community trigger sets", "Once a day, download newer split triggers from p2sr/portal2-mtriggers; your own sets in triggers/user are never changed.", true ),
