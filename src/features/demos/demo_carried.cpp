@@ -188,6 +188,8 @@ namespace p2sr::demos {
 				state.m_attached_changed  = false;
 				const std::int32_t entity = state.m_attached;
 				if( player != reading.m_player ) {
+					if( reading.m_others && !reading.m_others->empty( ) && reading.m_others->back( ).m_dropped < 0 )
+						reading.m_others->back( ).m_dropped = reading.m_tick;
 					if( entity > players && static_cast< std::size_t >( entity ) < max_entities ) {
 						taken( reading, entity );
 						if( reading.m_others ) {
@@ -195,6 +197,7 @@ namespace p2sr::demos {
 							const char* class_name = reading.m_entities.entity_class( entity );
 							other.m_entity         = entity;
 							other.m_tick           = reading.m_tick;
+							other.m_dropped        = -1;
 							copy_text( other.m_class, sizeof( other.m_class ), class_name ? class_name : "" );
 							copy_text( other.m_name, sizeof( other.m_name ), reading.m_states[ static_cast< std::size_t >( entity ) ].m_name );
 							reading.m_others->push_back( other );

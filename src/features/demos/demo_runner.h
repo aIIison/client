@@ -18,13 +18,14 @@ namespace p2sr::demos {
 	// one packet's: the server's tick (its NET_Tick, wherever the packet has
 	// it), the timer's seconds by then (-1 when the packet doesn't have the
 	// first player's: a guest's demo has it seldom) and the recording
-	// player's state: crouched (m_bDucked, or FL_DUCKING in its flags) and on
-	// the ground.
+	// player's state: crouched (m_bDucked, or FL_DUCKING in its flags), on
+	// the ground, and in the air from a jump of theirs (m_InAirState).
 	struct runner_state_t {
 		std::int32_t m_tick;
 		float        m_seconds;
 		bool         m_ducked;
 		bool         m_grounded;
+		bool         m_jumped{ };
 	};
 
 	// every packet's, in tick order; false for a demo whose packets can't

@@ -1,7 +1,9 @@
 #include "replay.h"
 
 #include "console.h"
+#include "demos/demo_lag.h"
 #include "demos/demos.h"
+#include "press_ticks.h"
 #include "text.h"
 
 #include <algorithm>
@@ -187,7 +189,9 @@ namespace p2sr::recorded_partner {
 			}
 			if( !change.m_down )
 				continue;
-			const std::int32_t use = use_tick( demo.m_commands, change.m_tick - use_lead, change.m_tick );
+			// a guest's own tick can be later than the one it ran on, but no later than its packet.
+			const auto         shown = demos::packet_showing( demo.m_packets, change.m_tick );
+			const std::int32_t use   = use_tick( demo.m_commands, change.m_tick - use_lead, shown == demo.m_packets.end( ) ? change.m_tick : shown->m_server );
 			if( use < 0 || !path_at( moments, use, at ) )
 				continue;
 			const float away = use_distance( demo.m_gates, use, raised( at.m_position, eye_height ), change.m_position );
@@ -240,6 +244,13 @@ namespace p2sr::recorded_partner {
 		std::vector< demos::demo_usercmd_t > none;
 		demos::read_moments( other, size, moments );
 		to_run_clock( none, moments );
+		if( !demo.m_packets.empty( ) ) {
+			std::vector< demos::press_change_t > seen;
+			demos::read_presses( other, size, seen );
+			take_presses( demo, std::move( seen ) );
+			std::vector< demos::carried_t > carried;
+			demos::read_carried( other, size, carried, &demo.m_host_taken );
+		}
 		outcomes_from( demo, &moments, demo.m_outcomes );
 		return true;
 	}
@@ -316,22 +327,6 @@ namespace p2sr::recorded_partner {
 		       apart( position, outcome.m_position ) <= portal_reach;
 	}
 
-	bool tapped( const std::vector< partner_outcome_t >& outcomes, std::size_t index ) noexcept {
-		const partner_outcome_t& one = outcomes[ index ];
-		if( one.m_kind == outcome_kind_t::release ) {
-			for( ++index; index < outcomes.size( ) && outcomes[ index ].m_tick - one.m_tick <= outcome_late; ++index ) {
-				if( outcomes[ index ].m_entity == one.m_entity && outcomes[ index ].m_kind == outcome_kind_t::press )
-					return true;
-			}
-		} else if( one.m_kind == outcome_kind_t::press ) {
-			while( index-- > 0 && one.m_tick - outcomes[ index ].m_tick <= outcome_late ) {
-				if( outcomes[ index ].m_entity == one.m_entity && outcomes[ index ].m_kind == outcome_kind_t::release )
-					return outcomes[ index ].m_delivered >= 0;
-			}
-		}
-		return false;
-	}
-
 	bool misplaced( const partner_outcome_t& outcome, std::int32_t portal, const vector_t& position, std::int32_t tick ) noexcept {
 		return outcome.m_kind == outcome_kind_t::portal && outcome.m_portal == portal + 1 && tick >= outcome.m_tick - outcome_early && tick <= outcome.m_tick + outcome_late &&
 		       apart( position, outcome.m_position ) > portal_reach;
@@ -340,7 +335,11 @@ namespace p2sr::recorded_partner {
 	std::int32_t due_tick( const partner_outcome_t& outcome ) noexcept {
 		if( outcome.m_misplaced )
 			return outcome.m_tick;
-		const std::int32_t due = outcome.m_tick + outcome_late;
+		if( outcome.m_kind == outcome_kind_t::press || outcome.m_kind == outcome_kind_t::release )
+			return outcome.m_tick + 1;
+		std::int32_t due = outcome.m_tick + outcome_late;
+		if( outcome.m_shot >= 0 )
+			due = std::min( due, std::max( outcome.m_tick, outcome.m_shot + 1 ) );
 		return outcome.m_needed < 0 ? due : std::min( due, std::max( outcome.m_needed - step_lead, outcome.m_tick + 1 ) );
 	}
 
@@ -533,7 +532,7 @@ namespace p2sr::recorded_partner {
 		std::vector< partner_outcome_t >& outcomes = m_demo.m_outcomes;
 		for( std::size_t index = from; index < outcomes.size( ); ++index ) {
 			partner_outcome_t& outcome = outcomes[ index ];
-			outcome.m_landed = outcome.m_delivered = outcome.m_armed = -1;
+			outcome.m_landed = outcome.m_delivered = outcome.m_armed = outcome.m_shot = -1;
 			outcome.m_echoed = outcome.m_missed = outcome.m_misplaced = false;
 		}
 		for( partner_held_t& held : m_demo.m_held ) {
@@ -715,7 +714,7 @@ namespace p2sr::recorded_partner {
 			if( settled( outcome ) )
 				continue;
 			arm( outcome );
-			const std::int32_t due = tapped( list, index ) ? outcome.m_tick : due_tick( outcome );
+			const std::int32_t due = due_tick( outcome );
 			if( tick < due )
 				continue;
 			if( tick - due > outcome_late ) {

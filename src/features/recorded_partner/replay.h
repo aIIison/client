@@ -347,6 +347,7 @@ namespace p2sr::recorded_partner {
 		std::int32_t   m_armed{ -1 };      // the run's tick its relay was last looked for
 		bool           m_misplaced{ };     // a portal: our shot put it elsewhere in its turn (#1009)
 		std::int32_t   m_needed{ -1 };     // a portal: the track tick of the first step that goes through it; -1 none (build_body)
+		std::int32_t   m_shot{ -1 };       // a portal: the run's tick our shot of it was made on; -1 not yet
 	};
 
 	// how far, in the run's ticks, an outcome in our game may come before the
@@ -365,15 +366,16 @@ namespace p2sr::recorded_partner {
 	// what it needs of them is done this many ticks before it.
 	inline constexpr std::int32_t step_lead{ 2 };
 	// the track tick an outcome that didn't happen by itself is done on: outcome_late
-	// after the run's, and a portal its own path goes through no later than that
-	// step needs, once its shot had its tick.
+	// after the run's.
+	// - a portal its own path goes through no later than that step needs, once
+	//   its shot had its tick. it is there the tick after its shot: once ours is
+	//   made and it isn't, it missed, and waiting longer only makes the portal late
+	//   (14 of the records' guests' came 0.1 s after the run's).
+	// - a floor button the tick after the run's: our own foot was never later in
+	//   the records, and more would mix up a button let go of and pressed again
+	//   (Fling Crushers' orange, off it from 683 to 687, where our smoothed path
+	//   stays on it).
 	std::int32_t due_tick( const partner_outcome_t& outcome ) noexcept;
-	// a floor button the run let go of and pressed again within outcome_late
-	// is done on the run's ticks: our path between a guest's packets is
-	// smoothed and stays on the button (Fling Crushers' orange, off it from
-	// 685 to 688). the release always, the press when the release was done
-	// for it: after a release of our own, our own press may still come.
-	bool tapped( const std::vector< partner_outcome_t >& outcomes, std::size_t index ) noexcept;
 	// how long before its press can be seen a shot is fired, in ticks
 	// (press_act).
 	inline constexpr std::int32_t shot_span{ 4 };
@@ -495,10 +497,12 @@ namespace p2sr::recorded_partner {
 		std::vector< partner_signal_t >      m_signals;
 		std::vector< partner_drop_t >        m_drops;
 		std::vector< partner_held_t >        m_held;
-		std::vector< demos::press_change_t > m_presses;   // the buttons' changes it saw (#1004)
-		std::vector< partner_outcome_t >     m_outcomes;  // what its player did to the world (#1004)
-		std::vector< std::int32_t >          m_deaths;    // the ticks its robot died on (its own track's)
-		std::vector< demos::taken_t >        m_taken;     // what the other robot picked up (#965)
+		std::vector< demos::press_change_t > m_presses;       // the buttons' changes it saw (#1004)
+		std::vector< demos::press_change_t > m_host_presses;  // a guest's: the host's demo's (take_presses)
+		std::vector< demos::taken_t >        m_host_taken;    // and what it saw this robot pick up
+		std::vector< partner_outcome_t >     m_outcomes;      // what its player did to the world (#1004)
+		std::vector< std::int32_t >          m_deaths;        // the ticks its robot died on (its own track's)
+		std::vector< demos::taken_t >        m_taken;         // what the other robot picked up (#965)
 		std::vector< demos::runner_state_t > m_runner_states;
 		std::vector< demos::gate_change_t >  m_gate_changes;
 		std::vector< demos::gate_t >         m_gates;           // on the server's clock, like m_run_start
@@ -1246,19 +1250,19 @@ namespace p2sr::recorded_partner {
 		std::uint32_t                  m_outcomes_missed{ };
 		bool                           m_outcomes_reported{ };
 		own_portal_t                   m_own_portals[ 2 ]{ };  // where our game last placed the player's own, since the level started
-		// a shot or use waiting for its tick on the run's server (demos::ran_tick), or
-		// for the other player to be through its pair (going_into): the run's
-		// tick of its command, the command, the server's tick, and the run's
-		// tick it is fired at (-1 still waiting); the run's tick last decided
-		// for, as a batch's older commands come again.
+		// a shot waiting for the other player to be through its pair (going_into):
+		// the run's tick of its command, the command, and the run's tick it is
+		// fired at (-1 still waiting); the run's tick last decided for, as a
+		// batch's older commands come again.
 		std::int32_t     m_shot_from{ -1 };
 		player_command_t m_shot{ };
-		std::int32_t     m_shot_ran{ -1 };
 		std::int32_t     m_shot_fire{ -1 };
 		std::int32_t     m_shot_decided{ -1 };
 		std::int32_t     shot_until( std::uint32_t buttons, std::int32_t tick ) const noexcept;
 		bool             coming( const vector_t& place, float reach ) const;
 		void             wait_shot( const demos::usercmd_t& recorded, const demos::usercmd_t* before, std::int32_t tick, player_command_t& command );
+		// the run's portals the shots made on its tick are for (due_tick).
+		void shot_made( std::uint32_t buttons, std::int32_t tick ) noexcept;
 
 		// the demo is read here, then taken on the game thread.
 		std::thread         m_loader;

@@ -3,6 +3,7 @@
 #include "console.h"
 #include "demos/demos.h"
 #include "files.h"
+#include "press_ticks.h"
 #include "text.h"
 
 #include <algorithm>
@@ -754,6 +755,7 @@ namespace p2sr::recorded_partner {
 			if( m_load_ok )
 				strikes_on_held( m_load.m_strikes, m_load.m_held );
 			demos::take_grounds( m_load.m_lag > 0 ? partner : runner, m_load.m_lag > 0 ? hosts : seen );
+			time_presses( m_load, partner );
 			if( has_partner )
 				build_body( m_load, partner, has_runner ? &runner : nullptr );
 			if( m_load_ok )
@@ -1325,7 +1327,7 @@ namespace p2sr::recorded_partner {
 	std::int32_t Replay::shot_until( std::uint32_t buttons, std::int32_t tick ) const noexcept {
 		const own_portal_t& one = m_own_portals[ 0 ];
 		const own_portal_t& two = m_own_portals[ 1 ];
-		if( !one.m_known || !two.m_known || ( buttons & ( button_attack | button_attack2 ) ) == 0 )
+		if( m_exact || !one.m_known || !two.m_known || ( buttons & ( button_attack | button_attack2 ) ) == 0 )
 			return -1;
 		const std::int32_t moved = ( buttons & button_attack ) != 0 ? 0 : 1;
 		if( going_into( m_watched, m_own_portals[ moved ].m_position ) ) {
@@ -1345,54 +1347,46 @@ namespace p2sr::recorded_partner {
 		return -1;
 	}
 
-	// a new shot or use of a guest's that its server had late waits (off the
-	// command's buttons) until its player was where it was made; a shot with the
-	// other player going into its pair as shot_until has it. then it is made
-	// with its own view.
+	void Replay::shot_made( std::uint32_t buttons, std::int32_t tick ) noexcept {
+		std::vector< partner_outcome_t >& list = m_demo.m_outcomes;
+		for( std::size_t index = m_next_outcome; index < list.size( ) && list[ index ].m_tick - outcome_early <= tick + 1; ++index ) {
+			partner_outcome_t& outcome = list[ index ];
+			if( outcome.m_kind == outcome_kind_t::portal && ( buttons & ( outcome.m_portal == 1 ? button_attack : button_attack2 ) ) != 0 )
+				outcome.m_shot = tick;
+		}
+	}
+
+	// a new shot with the other player going into its pair waits (off the
+	// command's buttons) as shot_until has it, then is made with its own view.
 	void Replay::wait_shot( const demos::usercmd_t& recorded, const demos::usercmd_t* before, std::int32_t tick, player_command_t& command ) {
 		constexpr std::uint32_t shot = button_attack | button_attack2;
+		if( m_shot_fire >= 0 && tick > m_shot_fire )
+			m_shot_from = m_shot_fire = -1;
 		if( tick > m_shot_decided ) {
 			m_shot_decided = tick;
 			if( m_shot_from < 0 ) {
-				const std::uint32_t pressed = recorded.m_buttons & ( shot | button_use ) & ~( before ? before->m_buttons : 0u );
-				const std::int32_t  until   = pressed != 0 ? shot_until( pressed, tick ) : -1;
-				m_shot_ran                  = pressed != 0 ? demos::ran_tick( m_demo.m_packets, recorded.m_number ) : -1;
-				if( until > tick || m_shot_ran > tick ) {
-					m_shot_from = tick;
-					m_shot      = command;
-					// only what was pressed: a shot made while a use waits still goes.
+				const std::uint32_t pressed = recorded.m_buttons & shot & ~( before ? before->m_buttons : 0u );
+				const std::int32_t  until   = shot_until( pressed, tick );
+				if( until > tick ) {
+					m_shot_from      = tick;
+					m_shot           = command;
 					m_shot.m_buttons = pressed;
-				}
-				if( until > tick )
 					console_detail( "[p2sr] %s: the other player is going into its portals at run tick %d, so its shot waits (to %d at most)\n", m_name, tick, until );
-			} else if( const std::int32_t until = shot_until( m_shot.m_buttons, m_shot_from ); m_shot_fire < 0 && tick >= m_shot_ran && ( until < 0 || tick >= until ) ) {
+				} else
+					shot_made( pressed, tick );
+			} else if( const std::int32_t until = shot_until( m_shot.m_buttons, m_shot_from ); m_shot_fire < 0 && ( until < 0 || tick >= until ) ) {
 				m_shot_fire = tick;
-				console_detail( "[p2sr] %s: its shot or use of run tick %d is made at %d\n", m_name, m_shot_from, tick );
+				shot_made( m_shot.m_buttons, tick );
+				console_detail( "[p2sr] %s: its shot of run tick %d is made at %d\n", m_name, m_shot_from, tick );
 			}
 		}
 		if( m_shot_from < 0 )
 			return;
-		if( m_shot_fire >= 0 && tick > m_shot_fire ) {
-			m_shot_from = m_shot_fire = -1;
-			return;
-		}
 		if( tick == m_shot_fire ) {
 			command.m_buttons |= m_shot.m_buttons;
 			command.m_angles = m_shot.m_angles;
-			if( command.m_used == 0 ) {
-				command.m_used         = m_shot.m_used;
-				command.m_used_through = m_shot.m_used_through;
-			}
-		} else if( tick >= m_shot_from ) {
-			command.m_buttons &= ~( m_shot.m_buttons | ( ( m_shot.m_buttons & shot ) != 0 ? shot : 0u ) );
-			// what it uses is often only in the command after the press (Catapult
-			// Catch's orange at 565): it waits with it.
-			if( ( m_shot.m_buttons & button_use ) != 0 && command.m_used != 0 ) {
-				m_shot.m_used         = command.m_used;
-				m_shot.m_used_through = command.m_used_through;
-				command.m_used = command.m_used_through = 0;
-			}
-		}
+		} else if( tick >= m_shot_from )
+			command.m_buttons &= ~shot;
 	}
 
 	// the command the player made for the run's tick the engine asks
