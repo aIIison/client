@@ -13,8 +13,9 @@ namespace p2sr::recorded_partner {
 	//   its portal ran the tick before it. the gun fires again while the key is
 	//   held (Lasers' orange, down at 651, its portal at 670): that shot
 	//   is a press of its own.
-	// - a use of a button: it goes down in the host's demo the tick after the
-	//   command that names it ran, which can come after the press.
+	// - a use: what it does shows in the host's demo the tick after the command
+	//   that names what is used, which can come after the press, or without one the
+	//   press: a button goes down, a lever moves, an object is picked up or let go.
 	// - any other shot or use by its packets (demos::ran_tick), which can be a
 	//   tick or two off: Vertical Flings' orange 748 ran on 750, not 749, from
 	//   where it missed.

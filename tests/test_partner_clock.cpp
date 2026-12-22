@@ -436,7 +436,14 @@ namespace p2sr::tests {
 				return false;
 			const auto* other_data = reinterpret_cast< const std::uint8_t* >( other_bytes.data( ) );
 			recorded_partner::share_timer( other_data, other_bytes.size( ), demo );
-			return recorded_partner::share_gates( other_data, other_bytes.size( ), demo ) && recorded_partner::share_outcomes( other_data, other_bytes.size( ), demo );
+			if( !recorded_partner::share_gates( other_data, other_bytes.size( ), demo ) || !recorded_partner::share_outcomes( other_data, other_bytes.size( ), demo ) )
+				return false;
+			demos::robot_track_t partner, hosts;
+			if( demo.m_lag > 0 && demos::read_robot_track( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), demo.m_robot, partner ) &&
+			    demos::read_robot_track( other_data, other_bytes.size( ), demo.m_robot, hosts ) )
+				demos::take_grounds( partner, hosts );
+			recorded_partner::time_presses( demo, partner );
+			return true;
 		}
 
 		bool test_world_record_demos( ) {
@@ -962,8 +969,8 @@ namespace p2sr::tests {
 			const auto is = [ & ]( std::size_t index, outcome_kind_t kind, std::int32_t tick ) {
 				return index < presses.size( ) && presses[ index ]->m_kind == kind && presses[ index ]->m_tick == tick;
 			};
-			const bool listed = read && door && door->m_open == 687 && presses.size( ) == 4 && is( 0, outcome_kind_t::press, 682 ) &&
-			                    is( 1, outcome_kind_t::release, 685 ) && is( 2, outcome_kind_t::press, 688 ) && is( 3, outcome_kind_t::release, 691 ) && !blue;
+			const bool listed = read && door && door->m_open == 687 && presses.size( ) == 4 && is( 0, outcome_kind_t::press, 681 ) &&
+			                    is( 1, outcome_kind_t::release, 683 ) && is( 2, outcome_kind_t::press, 687 ) && is( 3, outcome_kind_t::release, 691 ) && !blue;
 			if( !listed ) {
 				std::printf( "    fling crushers outcomes: read %d door %d, %zu of button_fling_1, blue's %d:\n", read, door ? door->m_open : -1, presses.size( ), blue );
 				for( const partner_outcome_t& outcome : demo.m_outcomes )
@@ -985,7 +992,7 @@ namespace p2sr::tests {
 			char first[ 48 ];
 			std::snprintf( first, sizeof( first ), "p2sr 1 %d 1", presses[ 0 ]->m_entity );
 			for( std::int32_t tick = start; tick <= server( 700 ); ++tick ) {
-				if( tick == server( 683 ) )
+				if( tick == server( 681 ) )
 					replay.heard( "p2sr_outcome", "FireUser4", first, tick );
 				player_state_t partner{ };
 				partner.m_known = true;
@@ -1006,9 +1013,9 @@ namespace p2sr::tests {
 				else if( line.find( "PressOut" ) != std::string::npos )
 					done.emplace_back( "out" );
 			}
-			const bool played = armed && presses[ 0 ]->m_landed == server( 683 ) && done.size( ) == 3 && done[ 0 ] == "out" && done[ 1 ] == "in" && done[ 2 ] == "out" &&
-			                    presses[ 1 ]->m_delivered == server( 685 ) && presses[ 2 ]->m_delivered == server( 688 ) &&
-			                    presses[ 3 ]->m_delivered == server( 691 + outcome_late ) && replay.outcomes_landed( ) == 1;
+			const bool played = armed && presses[ 0 ]->m_landed == server( 681 ) && done.size( ) == 3 && done[ 0 ] == "out" && done[ 1 ] == "in" && done[ 2 ] == "out" &&
+			                    presses[ 1 ]->m_delivered == server( 684 ) && presses[ 2 ]->m_delivered == server( 688 ) &&
+			                    presses[ 3 ]->m_delivered == server( 692 ) && replay.outcomes_landed( ) == 1;
 			if( !played )
 				std::printf( "    fling crushers outcomes: armed %d, first landed %d, %zu done, delivered %d %d (%u landed %u delivered %u missed)\n", armed, presses[ 0 ]->m_landed, done.size( ), presses[ 1 ]->m_delivered, presses[ 2 ]->m_delivered, replay.outcomes_landed( ),
 				             replay.outcomes_delivered( ), replay.outcomes_missed( ) );
@@ -1657,6 +1664,45 @@ namespace p2sr::tests {
 			use.m_presses              = { seen };
 			take_presses( use, { button } );
 			good = good && use.m_presses[ 0 ].m_tick == 651;
+
+			// pressed again right after what the first press uses came.
+			replay_demo_t again                     = run( { { 650, 652 }, { 654, 655 } }, steady, { }, button_use );
+			again.m_commands[ 52 ].m_command.m_used = 20;
+			take_presses( again, { button } );
+			again.m_host_presses[ 0 ].m_tick = pressed.m_tick = 655;
+			again.m_outcomes                                  = { pressed };
+			uses( "use, then a press", again, { 651, 652, 653, 654, 656 }, 654 );
+			// a button that no command names, in the packets of one that is named.
+			replay_demo_t other                     = run( { { 649, 649 }, { 652, 652 } }, steady, { }, button_use );
+			other.m_commands[ 49 ].m_command.m_used = 20;
+			demos::press_change_t unnamed           = button;
+			unnamed.m_tick                          = 655;
+			unnamed.m_entity                        = 45;
+			take_presses( other, { button, unnamed } );
+			pressed.m_tick          = 651;
+			partner_outcome_t apart = pressed;
+			apart.m_tick            = 655;
+			apart.m_entity          = 45;
+			other.m_outcomes        = { pressed, apart };
+			uses( "use of two", other, { 650, 654 }, 650 );
+			// a lever.
+			replay_demo_t lever                     = run( { { 650, 650 } }, steady, { }, button_use );
+			lever.m_commands[ 50 ].m_command.m_used = 20;
+			demos::gate_t moved{ };
+			moved.m_kind   = demos::gate_kind_t::mover;
+			moved.m_open   = 654;
+			moved.m_entity = 20;
+			moved.m_seen   = demos::seen_by_blue;
+			lever.m_gates  = { moved };
+			uses( "lever", lever, { 653 }, 653 );
+			// a cube picked up and dropped, which no command names.
+			replay_demo_t  cube = run( { { 648, 649 }, { 656, 656 } }, steady, { }, button_use );
+			demos::taken_t taken{ };
+			taken.m_entity    = 20;
+			taken.m_tick      = 648;
+			taken.m_dropped   = 660;
+			cube.m_host_taken = { taken };
+			uses( "cube", cube, { 647, 648, 659 }, -1 );
 			if( !good )
 				std::printf( "    press ticks: failed\n" );
 			return good;

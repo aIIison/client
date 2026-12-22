@@ -54,6 +54,11 @@ namespace p2sr::demos {
 		return to == ticks.begin( ) ? ticks.end( ) : to;
 	}
 
+	std::vector< server_tick_t >::const_iterator packet_showing( const std::vector< server_tick_t >& ticks, std::int32_t server ) noexcept {
+		const auto to = std::lower_bound( ticks.begin( ), ticks.end( ), server, []( const server_tick_t& tick, std::int32_t wanted ) { return tick.m_server < wanted; } );
+		return to == ticks.begin( ) ? ticks.end( ) : to;
+	}
+
 	std::int32_t ran_tick( const std::vector< server_tick_t >& ticks, std::int32_t number ) noexcept {
 		const auto to = packet_after( ticks, number );
 		if( to == ticks.end( ) )

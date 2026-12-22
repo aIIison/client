@@ -1,6 +1,7 @@
 #include "replay.h"
 
 #include "console.h"
+#include "demos/demo_lag.h"
 #include "demos/demos.h"
 #include "press_ticks.h"
 #include "text.h"
@@ -188,7 +189,9 @@ namespace p2sr::recorded_partner {
 			}
 			if( !change.m_down )
 				continue;
-			const std::int32_t use = use_tick( demo.m_commands, change.m_tick - use_lead, change.m_tick );
+			// a guest's own tick can be later than the one it ran on, but no later than its packet.
+			const auto         shown = demos::packet_showing( demo.m_packets, change.m_tick );
+			const std::int32_t use   = use_tick( demo.m_commands, change.m_tick - use_lead, shown == demo.m_packets.end( ) ? change.m_tick : shown->m_server );
 			if( use < 0 || !path_at( moments, use, at ) )
 				continue;
 			const float away = use_distance( demo.m_gates, use, raised( at.m_position, eye_height ), change.m_position );
@@ -245,6 +248,8 @@ namespace p2sr::recorded_partner {
 			std::vector< demos::press_change_t > seen;
 			demos::read_presses( other, size, seen );
 			take_presses( demo, std::move( seen ) );
+			std::vector< demos::carried_t > carried;
+			demos::read_carried( other, size, carried, &demo.m_host_taken );
 		}
 		outcomes_from( demo, &moments, demo.m_outcomes );
 		return true;

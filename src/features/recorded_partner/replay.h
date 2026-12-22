@@ -373,7 +373,7 @@ namespace p2sr::recorded_partner {
 	//   (14 of the records' guests' came 0.1 s after the run's).
 	// - a floor button the tick after the run's: our own foot was never later in
 	//   the records, and more would mix up a button let go of and pressed again
-	//   (Fling Crushers' orange, off it from 685 to 688, where our smoothed path
+	//   (Fling Crushers' orange, off it from 683 to 687, where our smoothed path
 	//   stays on it).
 	std::int32_t due_tick( const partner_outcome_t& outcome ) noexcept;
 	// how long before its press can be seen a shot is fired, in ticks
@@ -499,6 +499,7 @@ namespace p2sr::recorded_partner {
 		std::vector< partner_held_t >        m_held;
 		std::vector< demos::press_change_t > m_presses;       // the buttons' changes it saw (#1004)
 		std::vector< demos::press_change_t > m_host_presses;  // a guest's: the host's demo's (take_presses)
+		std::vector< demos::taken_t >        m_host_taken;    // and what it saw this robot pick up
 		std::vector< partner_outcome_t >     m_outcomes;      // what its player did to the world (#1004)
 		std::vector< std::int32_t >          m_deaths;        // the ticks its robot died on (its own track's)
 		std::vector< demos::taken_t >        m_taken;         // what the other robot picked up (#965)

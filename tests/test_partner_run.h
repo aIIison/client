@@ -7,6 +7,7 @@
 #include "recorded_partner/partner_body.h"
 #include "recorded_partner/partner_links.h"
 #include "recorded_partner/partner_relations.h"
+#include "recorded_partner/press_ticks.h"
 #include "recorded_partner/replay.h"
 #include "test_support.h"
 #include "text.h"
@@ -116,6 +117,7 @@ namespace p2sr::tests {
 		}
 		const bool has_io = demos::read_map_io( demos::map_file( game, demo.m_map ), io );
 		demos::take_grounds( demo.m_lag > 0 ? partner : runner, demo.m_lag > 0 ? hosts : seen );
+		recorded_partner::time_presses( demo, partner );
 		recorded_partner::mark_trips( demo.m_moments, partner.m_trips, demo.m_gates );
 		recorded_partner::mark_trips( runner, demo.m_gates );
 		recorded_partner::build_body( demo, partner, &runner );
