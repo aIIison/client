@@ -372,6 +372,8 @@ namespace p2sr {
 		                                                            m_held_input.spans( ), m_held_input.span_count( ) } ) &&
 		    !savestates::keeps_held_input( ) )
 			add_problem( held_problem ? held_problem : "savestates: the held keys can't be kept through a load; a load lets go of every key" );
+		if( m_savestates.available( ) && !( m_signatures && m_modules.m_engine && m_online_guest.install( m_modules.m_engine, *m_signatures ) ) )
+			add_problem( "savestates: a guest's connection wasn't recognized in this engine; they stay off in online coop" );
 
 		update_availability( );
 		set_state( bridge_state_t::running );
@@ -1177,6 +1179,7 @@ namespace p2sr {
 		m_level_init.remove( );
 		m_demo_recorder_data.remove( );
 		m_set_signon_state.remove( );
+		m_online_guest.remove( );
 		m_stop_recording.remove( );
 		m_start_recording.remove( );
 		m_demo_player.remove( );
@@ -1414,19 +1417,63 @@ namespace p2sr {
 		}
 	}
 
+	// whether the waiting savestate may run in this frame with what is on its
+	// way to an online guest (#1624, docs/re/savestates_online.md).
+	void EngineBridge::wait_for_guest( bool online, sdk::INetChannelInfo* guest, SavestateService::frame_t& frame ) {
+		constexpr std::chrono::seconds wait_limit{ 2 };
+
+		if( online && m_role != coop_role_t::host )
+			frame.m_refusal = "only the host's game can do that";
+		else if( guest && m_coop.partner( ) != coop_partner_t::p2sr )
+			frame.m_refusal = "your partner doesn't play with P2SR";
+		else
+			frame.m_refusal = m_online_guest.refuses( online, guest, m_savestates.op( ) == savestate_op_t::load, m_savestates.slot( ) );
+		if( frame.m_refusal || !guest || m_online_guest.ready( guest ) )
+			return;
+
+		const auto now = std::chrono::steady_clock::now( );
+		if( m_guest_wait == std::chrono::steady_clock::time_point{ } )
+			m_guest_wait = now;
+		if( now - m_guest_wait < wait_limit )
+			frame.m_hold = true;
+		else
+			frame.m_refusal = "your partner's connection is too busy; try again";
+	}
+
 	// a waiting savestate runs before anything of the frame reads the game,
 	// so the whole frame sees the loaded state.
 	void EngineBridge::savestate_frame( bool in_map ) {
+		if( !m_savestates.pending( ) )
+			return;
+
 		// the ghost's model is made again by the ghost: one the game's memory
 		// brings back would stand there with nobody to move it.
-		if( m_savestates.pending( ) ) {
-			m_player_model.hide( );
-			hurry( false );  // a savestate never has the wait's speed
+		m_player_model.hide( );
+		hurry( false );  // a savestate never has the wait's speed
+
+		SavestateService::frame_t frame{ in_map, m_level.map( ), false, nullptr, nullptr };
+		savestates::kept_span_t   kept{ };
+		sdk::INetChannelInfo*     guest{ };
+		const bool                online = in_map && m_role != coop_role_t::none && !m_game_state->m_splitscreen;
+		if( in_map ) {
+			if( online )
+				guest = m_role == coop_role_t::host && m_engine_server ? m_engine_server->GetPlayerNetInfo( guest_client ) : nullptr;
+			wait_for_guest( online, guest, frame );
+			if( guest && !frame.m_refusal ) {
+				kept         = m_online_guest.kept( guest );
+				frame.m_kept = &kept;
+			}
 		}
 
 		savestate_done_t done{ };
-		if( !m_savestates.frame_start( in_map, m_level.map( ), done ) )
+		if( !m_savestates.frame_start( frame, done ) )
 			return;
+		m_guest_wait = { };
+
+		if( done.m_ok && done.m_op == savestate_op_t::save )
+			m_online_guest.saved( online, guest, done.m_slot );
+		else if( done.m_ok && guest )
+			m_online_guest.loaded( guest );
 
 		if( done.m_ok && done.m_op == savestate_op_t::save ) {
 			m_savestate_trackers[ done.m_slot ] = savestate_trackers_t{ m_level, m_cm_timer, m_run_start };
@@ -1663,6 +1710,8 @@ namespace p2sr {
 		if( bridge && !bridge->m_hooks_removed )
 			bridge->m_savestates.level_shutdown( );
 		if( bridge ) {
+			bridge->m_online_guest.level_shutdown( );
+			bridge->m_guest_wait          = { };
 			bridge->m_server_active       = false;
 			bridge->m_server_players[ 0 ] = bridge->m_server_players[ 1 ] = player_state_t{ };
 			bridge->m_coop_level.level_end( );

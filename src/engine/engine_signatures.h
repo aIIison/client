@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 
@@ -8,6 +9,27 @@ namespace p2sr::material_system {
 }
 
 namespace p2sr::game {
+
+	// where the server keeps an online guest's connection: byte offsets in its
+	// CNetChan, then in its CGameClient (docs/re/savestates_online.md).
+	struct online_guest_layout_t {
+		std::ptrdiff_t m_counters;  // the packet counters and reliable states, m_counter_bytes of them
+		std::size_t    m_counter_bytes;
+		std::ptrdiff_t m_stream_bits;       // bits of the reliable stream not sent yet
+		std::ptrdiff_t m_waiting_messages;  // reliable data waiting to be sent: messages, then files
+		std::ptrdiff_t m_waiting_files;
+		std::ptrdiff_t m_received_messages;  // reliable data arriving in parts: messages, then files
+		std::ptrdiff_t m_received_files;
+		std::ptrdiff_t m_sub_channels;  // the parts on their way
+		std::ptrdiff_t m_sub_channel_size;
+		std::ptrdiff_t m_sub_channel_count;
+		std::ptrdiff_t m_sub_channel_state;  // 0 when free
+		std::ptrdiff_t m_connect_time;       // double, the engine's time it connected at
+		std::ptrdiff_t m_client_handler;     // the channel's message handler inside the client object
+		std::ptrdiff_t m_client_channel;
+		std::ptrdiff_t m_client_confirmed_tick;
+		std::ptrdiff_t m_client_full_update_tick;
+	};
 
 	// everything engine/ scans for. the values for the running OS are in
 	// engine/signatures_windows.cpp and engine/signatures_linux.cpp; a null
@@ -177,6 +199,16 @@ namespace p2sr::game {
 		std::ptrdiff_t client_state_command_ack{ };       // int command_ack
 		std::ptrdiff_t client_state_last_command_ack{ };  // int last_command_ack
 		std::ptrdiff_t client_state_server_tick{ };       // int m_nServerTick of its clock drift
+
+		// an online guest during a savestate (docs/re/savestates_online.md):
+		// where the server keeps its connection, and the engine code that
+		// shows each of those offsets; every check must be found. with
+		// acknowledged_framecount null, online savestates are off.
+		online_guest_layout_t        online_guest{ };
+		std::array< const char*, 7 > online_guest_checks{ };
+		// CGameClient::UpdateAcknowledgedFramecount and its slot.
+		const char* acknowledged_framecount{ };
+		std::size_t acknowledged_framecount_slot{ };
 
 		// the portal's placement step, which credits the owner's portals
 		// placed statistic when the placement succeeded; detoured too.

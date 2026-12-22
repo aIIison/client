@@ -21,9 +21,6 @@ namespace p2sr {
 
 	namespace {
 
-		// the online guest is the server's second client: edict 2.
-		constexpr std::int32_t guest_client{ 2 };
-
 		// the host reads its guest's setting once a second of server ticks.
 		constexpr std::uint32_t host_poll_ticks{ 60 };
 

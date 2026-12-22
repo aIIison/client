@@ -22,6 +22,7 @@
 #include "map_entities.h"
 #include "mixgroup_mute.h"
 #include "mod_console.h"
+#include "online_guest.h"
 #include "save_redirect.h"
 #include "steam_user.h"
 #include "text.h"
@@ -1855,6 +1856,62 @@ namespace p2sr::tests {
 			return held && restored && refused && truncated;
 		}
 
+		// #1624: after a load the server hears no confirmed tick but the full
+		// update's own, once the guest has it, and any request for another one.
+		bool test_confirmed_ticks( ) {
+			ConfirmedTicks ticks;
+			const bool     idle = ticks.accepts( 500, -1, false );
+
+			ticks.start( );
+			const bool before  = !ticks.accepts( 500, -1, true );    // the full update isn't out yet
+			const bool stale   = !ticks.accepts( 501, 120, false );  // from before the load
+			const bool same    = !ticks.accepts( 120, 120, false );  // the same number, also from before it
+			const bool older   = !ticks.accepts( 119, 120, true );
+			const bool request = ticks.accepts( -1, 120, false ) && !ticks.accepts( 502, 120, false );
+			const bool arrived = ticks.accepts( 120, 120, true ) && ticks.accepts( 121, -1, false );
+
+			// a second load starts over; the level's end stops it.
+			ticks.start( );
+			const bool again = !ticks.accepts( 121, 90, false );
+			ticks.stop( );
+			return idle && before && stale && same && older && request && arrived && again && ticks.accepts( 121, 90, false );
+		}
+
+		// #1624: a savestate waits while the channel has anything reliable on
+		// its way, wherever the engine keeps it.
+		bool test_nothing_reliable_waits( ) {
+			struct channel_t {
+				std::int32_t m_stream;
+				std::int32_t m_waiting[ 2 ];
+				std::int32_t m_received[ 2 ];
+				std::int32_t m_parts[ 8 ][ 3 ];
+			};
+			game::online_guest_layout_t layout{ };
+			layout.m_stream_bits       = offsetof( channel_t, m_stream );
+			layout.m_waiting_messages  = offsetof( channel_t, m_waiting );
+			layout.m_waiting_files     = layout.m_waiting_messages + 4;
+			layout.m_received_messages = offsetof( channel_t, m_received );
+			layout.m_received_files    = layout.m_received_messages + 4;
+			layout.m_sub_channels      = offsetof( channel_t, m_parts );
+			layout.m_sub_channel_size  = sizeof( channel_t::m_parts[ 0 ] );
+			layout.m_sub_channel_count = 8;
+			layout.m_sub_channel_state = 8;
+
+			channel_t channel{ };
+			// a free part keeps what it carried last.
+			channel.m_parts[ 7 ][ 0 ] = 4;
+			if( !nothing_reliable_waits( &channel, layout ) )
+				return false;
+			for( std::int32_t* const field : { &channel.m_stream, &channel.m_waiting[ 0 ], &channel.m_waiting[ 1 ], &channel.m_received[ 0 ], &channel.m_received[ 1 ],
+			                                   &channel.m_parts[ 0 ][ 2 ], &channel.m_parts[ 7 ][ 2 ] } ) {
+				*field = 1;
+				if( nothing_reliable_waits( &channel, layout ) )
+					return false;
+				*field = 0;
+			}
+			return true;
+		}
+
 		// #1402: the kbutton_t a "+name" or "-name" callback hands KeyDown or
 		// KeyUp, read from code laid out as client.dll's IN_ForwardDown
 		// (docs/re/savestates.md, "Held keys").
@@ -2363,6 +2420,8 @@ namespace p2sr::tests {
 		    { "held_buttons", test_held_buttons },
 		    { "held_input_merge", test_held_input_merge },
 		    { "button_call", test_button_call },
+		    { "confirmed_ticks", test_confirmed_ticks },
+		    { "nothing_reliable_waits", test_nothing_reliable_waits },
 		    { "mixgroup_mute_signatures", test_mixgroup_mute_signatures },
 		    { "mixgroup_set", test_mixgroup_set },
 		    { "silenced_channels", test_silenced_channels },

@@ -31,6 +31,8 @@ param(
     [int]$Attempts = 3,
     # keep both user data folders (logs, console.log) for a look afterwards
     [switch]$KeepData,
+    # start the host's game with instant savestates
+    [switch]$HostInstantSavestates,
     # more of the client's switches for each side
     [string[]]$HostArguments = @(),
     [string[]]$GuestArguments = @()
@@ -50,11 +52,11 @@ $HostScript = (Resolve-Path -LiteralPath $HostScript).Path
 $GuestScript = (Resolve-Path -LiteralPath $GuestScript).Path
 
 # one side: its script, user data, log, profile job and the game once started.
-function New-Side([string]$Name, [string]$Script, [string[]]$Extra) {
+function New-Side([string]$Name, [string]$Script, [string[]]$Extra, [switch]$InstantSavestates) {
     $data = Join-Path ([IO.Path]::GetTempPath()) ("p2sr-coop-$Name-" + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Force -Path (Join-Path $data 'logs') | Out-Null
     # the scripts' waits are frames: 60 a second on both sides.
-    Initialize-TestConfig -UserData $data -FpsMax 60
+    Initialize-TestConfig -UserData $data -FpsMax 60 -InstantSavestates:$InstantSavestates
     $job = "coop-$Name-" + [guid]::NewGuid().ToString('N').Substring(0, 8)
     [pscustomobject]@{
         Name    = $Name
@@ -62,6 +64,8 @@ function New-Side([string]$Name, [string]$Script, [string[]]$Extra) {
         Log     = Join-Path $data 'logs/test.log'
         Job     = $job
         Args    = @('-p2sr_data', $data, '-p2sr_test', $Script) + $Extra
+        # the boot step's question about instant savestates.
+        Instant = if ($InstantSavestates) { 'with' } else { 'without' }
         Game    = $null
         Result  = $null
         Crashed = $false
@@ -69,12 +73,16 @@ function New-Side([string]$Name, [string]$Script, [string[]]$Extra) {
 }
 
 function Start-Side($Side) {
-    $saved = [Environment]::GetEnvironmentVariable('DXVK_LOG_PATH')
-    [Environment]::SetEnvironmentVariable('DXVK_LOG_PATH', (Join-Path $Side.Data 'logs'))
+    $variables = @{ DXVK_LOG_PATH = Join-Path $Side.Data 'logs'; P2SR_INSTANT_ANSWER = $Side.Instant }
+    $saved = @{}
+    foreach ($name in $variables.Keys) {
+        $saved[$name] = [Environment]::GetEnvironmentVariable($name)
+        [Environment]::SetEnvironmentVariable($name, $variables[$name])
+    }
     try {
         $Side.Game = Start-GameProcess -GameRoot $Game -Boot $boot -ArgumentList $Side.Args -Job $Side.Job
     } finally {
-        [Environment]::SetEnvironmentVariable('DXVK_LOG_PATH', $saved)
+        foreach ($name in $variables.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) }
     }
     Write-Host "started the $($Side.Name) (pid $($Side.Game.Root)), hidden and muted"
 }
@@ -155,7 +163,7 @@ $env:SteamAppId = '620'
 $env:SteamGameId = '620'
 
 for ($attempt = 1; $attempt -le $Attempts; ++$attempt) {
-    $sides = @((New-Side 'host' $HostScript (@('-port', "$Port") + $HostArguments)), (New-Side 'guest' $GuestScript $GuestArguments))
+    $sides = @((New-Side 'host' $HostScript (@('-port', "$Port") + $HostArguments) -InstantSavestates:$HostInstantSavestates), (New-Side 'guest' $GuestScript $GuestArguments))
     $failed = Invoke-CoopRun $sides
     if (-not $failed) { Write-Host 'PASS'; exit 0 }
     if (-not @($sides | Where-Object Crashed).Count -or $attempt -eq $Attempts) { break }

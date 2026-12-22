@@ -104,6 +104,9 @@ namespace p2sr::practice {
 		// null when they do. m_instant null: no savestates.
 		bool ( *m_instant )( void* context, bool load, std::size_t slot );
 		const char* ( *m_instant_problem )( void* context );
+		// a scripted test may use them as an online coop host (#1624); players
+		// can't until both games know of a load (#1626).
+		bool m_instant_online_test{ };
 		// what comes back with an instant savestate besides the game; null
 		// leaves that part as it is.
 		timer::Timer*      m_timer;

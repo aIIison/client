@@ -63,6 +63,9 @@ namespace p2sr {
 	// CBaseAnimating, so a guest finds it by this (server.dll's precache).
 	inline constexpr const char* cm_end_node_model{ "models/props/stopwatch_finish_line.mdl" };
 
+	// the online guest is the server's second client: edict 2.
+	inline constexpr std::int32_t guest_client{ 2 };
+
 	// the two coop teams; the end node keeps one flag per team.
 	inline constexpr std::int32_t coop_team_first{ 2 };
 	inline constexpr std::int32_t coop_team_second{ 3 };
