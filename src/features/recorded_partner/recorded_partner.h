@@ -196,9 +196,9 @@ namespace p2sr::recorded_partner {
 		}
 
 		// the partner on map, its demo taken: the run's server ticks of its
-		// start (its timer's, when the demo has it) and of its last command.
-		// false otherwise.
-		bool run_clock( const char* map, std::int32_t& run_start, std::int32_t& last_command ) const noexcept;
+		// start (its timer's, when the demo has it), of the last packet that had
+		// the timer (-1 for none) and of its last command. false otherwise.
+		bool run_clock( const char* map, std::int32_t& run_start, std::int32_t& timer_seen, std::int32_t& last_command ) const noexcept;
 
 		// test mode: the partner in play stands ticks server ticks at into
 		// ticks into its run, slower than its run, so the player gets ahead

@@ -561,8 +561,9 @@ namespace p2sr::recorded_partner {
 		demo.m_lag = demos::command_lag( demo.m_commands, ticks );
 		to_run_clock( demo.m_commands, demo.m_moments, std::max( demo.m_lag, 0 ) );
 		demo.m_timer_start = demos::timer_start_tick( demo.m_runner_states, 1.0f / ticks_per_second );
+		demo.m_timer_seen  = demos::timer_last_tick( demo.m_runner_states );
 		demo.m_run_start   = demo.m_timer_start >= 0 ? demo.m_timer_start : run_start_tick( ticks, final_ticks );
-		demo.m_last_server = ticks.empty( ) ? -1 : ticks.back( ).m_server;
+		demo.m_last_server = demos::last_server_tick( data, size );
 		load_signals( data, size, slot, demo.m_commands, demo.m_signals );
 		std::vector< demos::carried_t > carried;
 		demos::read_carried( data, size, carried, &demo.m_taken );
@@ -580,37 +581,34 @@ namespace p2sr::recorded_partner {
 	}
 
 	bool same_run( std::int32_t last_command, std::int32_t other_last_command ) noexcept {
-		return std::abs( last_command - other_last_command ) <= same_run_ticks;
+		return last_command >= 0 && other_last_command >= 0 && std::abs( last_command - other_last_command ) <= same_run_ticks;
 	}
 
-	bool take_timer( std::int32_t other_start, std::int32_t other_last, replay_demo_t& demo ) noexcept {
-		if( demo.m_timer_start >= 0 || demo.m_last_server < 0 || other_start < 0 || !same_run( other_last, demo.m_last_server ) )
+	bool take_timer( std::int32_t other_start, std::int32_t other_seen, std::int32_t other_last, replay_demo_t& demo ) noexcept {
+		if( other_start < 0 || other_start == demo.m_timer_start || other_seen <= demo.m_timer_seen || !same_run( other_last, demo.m_last_server ) )
 			return false;
 
 		demo.m_timer_start  = other_start;
+		demo.m_timer_seen   = other_seen;
 		demo.m_run_start    = other_start;
 		demo.m_shared_timer = true;
 		return true;
 	}
 
 	bool share_timer( const std::uint8_t* other, std::size_t size, replay_demo_t& demo ) {
-		if( demo.m_timer_start >= 0 )
+		// it had the timer to its end: the other one can't have had it later.
+		if( demo.m_timer_seen >= 0 && demo.m_timer_seen >= demo.m_last_server )
 			return false;
 
-		std::vector< demos::server_tick_t >  ticks;
 		std::vector< demos::runner_state_t > states;
-		demos::read_server_ticks( other, size, ticks );
 		demos::read_runner( other, size, states );
-		return !ticks.empty( ) && take_timer( demos::timer_start_tick( states, 1.0f / ticks_per_second ), ticks.back( ).m_server, demo );
+		return take_timer( demos::timer_start_tick( states, 1.0f / ticks_per_second ), demos::timer_last_tick( states ), demos::last_server_tick( other, size ), demo );
 	}
 
 	bool share_gates( const std::uint8_t* other, std::size_t size, replay_demo_t& demo ) {
-		std::vector< demos::server_tick_t > ticks;
-		demos::read_server_ticks( other, size, ticks );
 		std::vector< demos::gate_change_t > changes;
 		const robot_t                       robot = demos::recorded_robot( other, size );
-		if( ticks.empty( ) || demo.m_last_server < 0 || !same_run( ticks.back( ).m_server, demo.m_last_server ) ||
-		    !demos::read_gate_changes( other, size, seen_by( robot ), changes ) )
+		if( !same_run( demos::last_server_tick( other, size ), demo.m_last_server ) || !demos::read_gate_changes( other, size, seen_by( robot ), changes ) )
 			return false;
 
 		demos::merge_changes( demo.m_gate_changes, changes );

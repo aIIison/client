@@ -211,11 +211,12 @@ namespace p2sr::recorded_partner {
 		m_told.clear( );
 	}
 
-	bool RecordedPartner::run_clock( const char* map, std::int32_t& run_start, std::int32_t& last_command ) const noexcept {
+	bool RecordedPartner::run_clock( const char* map, std::int32_t& run_start, std::int32_t& timer_seen, std::int32_t& last_command ) const noexcept {
 		if( !map || !m_replay.ready( ) || std::strcmp( map, m_map ) != 0 )
 			return false;
 
 		run_start    = m_replay.demo( ).m_run_start;
+		timer_seen   = m_replay.demo( ).m_timer_seen;
 		last_command = m_replay.last_command( );
 		return true;
 	}

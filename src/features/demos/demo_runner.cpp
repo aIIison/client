@@ -140,6 +140,13 @@ namespace p2sr::demos {
 		return start;
 	}
 
+	std::int32_t timer_last_tick( const std::vector< runner_state_t >& states ) noexcept {
+		const auto last = std::find_if( states.rbegin( ), states.rend( ), []( const runner_state_t& state ) {
+			return state.m_seconds >= 0.0f;
+		} );
+		return last == states.rend( ) ? -1 : last->m_tick;
+	}
+
 	bool run_start_tick( const std::vector< runner_state_t >& states, const std::vector< server_tick_t >& ticks, float interval, std::int32_t& tick ) noexcept {
 		const std::int32_t start = timer_start_tick( states, interval );
 		if( start < 0 )

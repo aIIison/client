@@ -492,6 +492,7 @@ namespace p2sr::recorded_partner {
 		std::vector< demos::track_moment_t > m_runner_moments;  // where the run's runner was (build_body); none without their track
 		std::int32_t                         m_run_start{ -1 };
 		std::int32_t                         m_timer_start{ -1 };  // the run's timer's own start; -1 when the demo hasn't it
+		std::int32_t                         m_timer_seen{ -1 };   // the last packet's tick that had the timer
 		std::int32_t                         m_last_server{ -1 };  // the server's tick of its last packet
 		bool                                 m_shared_timer{ };    // its timer's start is the other robot's demo's (#954)
 		std::int32_t                         m_lag{ -1 };
@@ -511,16 +512,18 @@ namespace p2sr::recorded_partner {
 	// run are at most, in ticks: a second.
 	inline constexpr std::int32_t same_run_ticks{ 60 };
 
-	// two demos' last commands (on their server clocks) are of one run.
+	// two demos' last commands (on their server clocks, -1 without any) are of
+	// one run.
 	bool same_run( std::int32_t last_command, std::int32_t other_last_command ) noexcept;
 
-	// a coop run's two demos share the server's ticks. a demo without its
-	// run's timer (a guest's that began recording after the timer started,
-	// #954) takes the timer's start from the other robot's demo of the same
-	// run: other_start, where other_last (its last packet) is within
-	// same_run_ticks of this one's. false, and the demo as it was, when it
-	// has its own or the other hasn't one (other_start -1).
-	bool take_timer( std::int32_t other_start, std::int32_t other_last, replay_demo_t& demo ) noexcept;
+	// a coop run's two demos share the server's ticks, and a guest's has the
+	// run's timer seldom or never (#954), so it can miss that the timer was
+	// stopped and started again. the demo that had the timer last knows its
+	// last start: the demo takes the other robot's (other_start) when that one
+	// had it later (other_seen) and is of the same run (other_last, its last
+	// packet, within same_run_ticks of this one's). false, and the demo as it
+	// was, otherwise.
+	bool take_timer( std::int32_t other_start, std::int32_t other_seen, std::int32_t other_last, replay_demo_t& demo ) noexcept;
 	// the same from the other demo's bytes.
 	bool share_timer( const std::uint8_t* other, std::size_t size, replay_demo_t& demo );
 	// the other robot's demo of the same run adds what it saw to the gates

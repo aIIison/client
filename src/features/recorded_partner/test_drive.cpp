@@ -221,19 +221,23 @@ namespace p2sr::recorded_partner {
 	}
 
 	// without the run's time, the recorded partner's clock when it plays the
-	// same run on the map.
+	// same run on the map and had the run's timer last (take_timer).
 	void TestDrive::share_clock( drive_t& drive, const char* map ) {
-		std::int32_t run_start{ }, last_command{ };
-		if( drive.m_shared || drive.m_run_ticks > 0 || drive.m_replay.demo( ).m_timer_start >= 0 || !m_sources.m_partner_clock || !m_sources.m_partner_clock( m_sources.m_replay.m_context, map, run_start, last_command ) )
+		std::int32_t run_start{ }, timer_seen{ }, last_command{ };
+		if( drive.m_shared || drive.m_run_ticks > 0 || !m_sources.m_partner_clock ||
+		    !m_sources.m_partner_clock( m_sources.m_replay.m_context, map, run_start, timer_seen, last_command ) )
 			return;
 
-		drive.m_shared = true;
+		drive.m_shared            = true;
+		const replay_demo_t& demo = drive.m_replay.demo( );
+		if( demo.m_timer_start >= 0 && ( timer_seen <= demo.m_timer_seen || run_start == demo.m_run_start ) )
+			return;
 		if( !same_run( drive.m_replay.last_command( ), last_command ) ) {
 			console_print( "[p2sr] test_drive: player %d's demo isn't of the recorded partner's run (last commands at %d and %d), so it keeps its own start\n",
 			               drive.m_replay.slot( ), drive.m_replay.last_command( ), last_command );
 			return;
 		}
-		console_print( "[p2sr] test_drive: player %d's run starts with the recorded partner's at server tick %d (its own first packet's %d)\n", drive.m_replay.slot( ),
+		console_print( "[p2sr] test_drive: player %d's run starts with the recorded partner's at server tick %d (its own was %d)\n", drive.m_replay.slot( ),
 		               run_start, drive.m_replay.demo( ).m_run_start );
 		drive.m_replay.set_run_start( run_start );
 	}
