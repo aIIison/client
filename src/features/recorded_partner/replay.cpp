@@ -658,6 +658,30 @@ namespace p2sr::recorded_partner {
 		       std::fabs( dot( away, axes.m_up ) ) < portal_height;
 	}
 
+	vector_t forward_of( const vector_t& angles ) noexcept {
+		return view_basis( angles ).m_forward;
+	}
+
+	bool portal_shift( const demos::gate_t& gate, const vector_t& position, vector_t& shift ) noexcept {
+		shift = { };
+		if( serves( gate, position ) )
+			return true;
+		const view_basis_t axes = view_basis( gate.m_angles );
+		const vector_t     away{ position.m_x - gate.m_position.m_x, position.m_y - gate.m_position.m_y, position.m_z - gate.m_position.m_z };
+		const float        slope = std::fabs( axes.m_forward.m_z );
+		if( std::fabs( dot( away, axes.m_forward ) ) > portal_surface_reach )
+			return false;
+		if( slope >= 0.99f ) {
+			shift = { away.m_x, away.m_y, 0.0f };
+			return true;
+		}
+		if( slope > 0.01f || std::fabs( dot( away, axes.m_up ) ) >= portal_height )
+			return false;
+		const float along = dot( away, axes.m_left );
+		shift             = { axes.m_left.m_x * along, axes.m_left.m_y * along, 0.0f };
+		return true;
+	}
+
 	void guess_held_path( const std::vector< demos::demo_moment_t >& moments, demos::carried_t& carried ) {
 		if( !carried.m_path.empty( ) )
 			return;
@@ -834,6 +858,7 @@ namespace p2sr::recorded_partner {
 		m_keep_rest           = false;
 		m_runner_before_known = false;
 		std::fill( std::begin( m_ring_ticks ), std::end( m_ring_ticks ), -1 );
+		clear_aside( );
 		std::fill( m_states.begin( ), m_states.end( ), link_state_t{ } );
 		std::fill( m_tie_states.begin( ), m_tie_states.end( ), tie_state_t{ } );
 		for( test_hold_t& hold : m_holds )
@@ -1008,6 +1033,7 @@ namespace p2sr::recorded_partner {
 		m_stand        = body_reason_t::none;
 		m_fell         = body_reason_t::none;
 		m_asked        = -1.0;
+		clear_aside( );
 	}
 
 	follow_t Replay::follow( std::int32_t server_tick, const player_state_t& player ) {
@@ -1076,6 +1102,9 @@ namespace p2sr::recorded_partner {
 			if( path_at( m_demo.m_moments, at - 1, before ) )
 				give_rise( path, before );
 		}
+		const aside_at_t aside = aside_at( at );
+		path.m_position        = offset_by( path.m_position, aside.m_off );
+		path.m_velocity        = offset_by( path.m_velocity, aside.m_move, ticks_per_second );
 		if( !place( player, path, ran, at ) )
 			return fail( );
 		// after it, so what it holds comes through a portal on the same tick.

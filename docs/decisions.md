@@ -32,6 +32,13 @@ recorded partner starts at the run's own server tick, so that the map's timers a
 ([recorded_partner.md](recorded_partner.md), The timeline and Outcomes). A restart takes that much
 longer; the wait goes by at ten times the speed and isn't part of the run.
 
+### 2026-12-22 · maintainer · The recorded partner goes through the player's portals where they are
+**Decision:** a portal of the player's that stands on the run's surface but not at the run's place
+is still good for the partner, as it would be for a person. It walks there beside its path and back, and waits
+only when it can't.
+**Means:** the "Beside its path" rule of [recorded_partner.md](recorded_partner.md) (#1605). Portals within
+the reach they had before, and Exact timing, are unchanged.
+
 ### 2026-12-22 · maintainer · Exact is the recording, tick for tick
 **Decision:** the Exact timing has to be a true replica of the run's demo. Adaptive is liked as it is and
 stays; only a fault it shares with Exact is fixed in both.

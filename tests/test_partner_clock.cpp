@@ -624,7 +624,7 @@ namespace p2sr::tests {
 					if( !rig.m_trace )
 						return false;
 					out          = { };
-					out.m_hit    = only ? std::find( only, only + count, maxs.m_x > recorded_partner::body_half ? rig.m_under : rig.m_in_way ) != only + count : rig.m_floor;
+					out.m_hit    = only ? std::find( only, only + count, maxs.m_x > recorded_partner::body_half ? rig.m_under : rig.m_in_way ) != only + count : rig.m_floor && maxs.m_z <= 1.0f;  // nothing but a floor is in the world
 					out.m_entity = out.m_hit && only ? rig.m_in_way : 0;
 					return true;
 				};
@@ -2727,6 +2727,63 @@ namespace p2sr::tests {
 			return plays && loaded;
 		}
 
+		// beside its path: a savestate keeps where it was, a new start doesn't, and Exact
+		// is never beside it.
+		bool test_clock_aside( ) {
+			using namespace recorded_partner;
+			const auto run = []( ) {
+				replay_demo_t demo = walking_run( );
+				demo.m_on_ground.assign( 700, true );
+				body_item_t trip{ };
+				trip.m_kind        = body_item_kind_t::trip;
+				trip.m_tick        = 690;
+				trip.m_until       = 690;
+				trip.m_gates[ 0 ]  = 0;
+				trip.m_gates[ 1 ]  = 1;
+				trip.m_clear       = 685;
+				trip.m_stand       = 685;
+				trip.m_clear_after = 695;
+				demo.m_items.push_back( trip );
+				demo.m_gates.assign( 2, named( "blue portal 1", gate_kind_t::portal ) );
+				demo.m_gates[ 0 ].m_position = { 0.0f, 0.0f, 0.0f };
+				demo.m_gates[ 1 ].m_position = { 1000.0f, 0.0f, 0.0f };
+				return demo;
+			};
+			const auto world = []( hold_rig_t& rig ) {
+				portal_world( rig, { 0.0f, 100.0f, 0.0f }, { 1000.0f, 0.0f, 0.0f }, true );
+			};
+			hold_rig_t rig( run( ) );
+			world( rig );
+			rig.m_replay.start( 1000 );
+			rig.follow( 1000, 1074 );
+			const float  off = rig.m_moved_to.m_y;
+			clock_save_t kept;
+			rig.m_replay.save_clock( kept );
+			rig.follow( 1075, 1080 );
+			const float further = rig.m_moved_to.m_y;
+			rig.m_replay.load_clock( kept );
+			rig.follow( 1075, 1075 );
+			const float loaded = rig.m_moved_to.m_y;
+			rig.m_replay.start( 2000 );
+			rig.follow( 2000, 2001 );
+			const float started = rig.m_moved_to.m_y;
+
+			hold_rig_t exact( run( ) );
+			world( exact );
+			exact.m_replay.set_exact( true );
+			exact.m_replay.start( 1000 );
+			bool never = true;
+			for( std::int32_t tick = 1000; tick < 1090; ++tick ) {
+				exact.follow( tick, tick );
+				never = never && exact.m_moved_to.m_y == 0.0f;
+			}
+			const bool ok = off > 0.0f && further > off && loaded > off && loaded < further && started == 0.0f && never;
+			if( !ok )
+				std::printf( "    clock aside: %.2f, on %.2f, loaded %.2f, started %.2f, exact %d\n", static_cast< double >( off ), static_cast< double >( further ), static_cast< double >( loaded ),
+				             static_cast< double >( started ), never );
+			return ok;
+		}
+
 		// nothing hurts the partner while its run plays, also after a spawn set
 		// its damage afresh and at a track's end; a player it leaves can be hurt
 		// as before.
@@ -2805,6 +2862,26 @@ namespace p2sr::tests {
 			put( 21, "prop_portal", 7, true, two );
 			put( 22, "prop_portal", 8, false, { 0.0f, 500.0f, 0.0f } );
 			put( 23, "prop_portal", 8, true, { 1000.0f, 500.0f, 0.0f } );
+		}
+
+		// the runner through their pair where it stands beside the recording's: it
+		// is the tie's. one on another surface isn't.
+		bool test_clock_tie_portals_beside( ) {
+			using namespace recorded_partner;
+			const auto passes = []( const vector_t& at ) {
+				hold_rig_t rig( tied_run( { tie_at( thing_kind_t::portals, 650, 610 ) } ) );
+				portal_world( rig, { }, { }, true );
+				rig.m_entities[ 22 ].m_position = at;
+				rig.m_replay.start( 1000 );
+				rig.m_runner.m_position = at;
+				rig.follow( 1000, 1055 );
+				if( rig.m_replay.track( ) != 650.0 )
+					return false;
+				rig.m_runner.m_position = { 1000.0f, 500.0f, 0.0f };
+				rig.follow( 1056, 1060 );
+				return rig.m_replay.track( ) > 650.0;
+			};
+			return passes( { 0.0f, 315.4f, 0.0f } ) && !passes( { 40.0f, 315.4f, 0.0f } );
 		}
 
 		// each of the runner's touches (Rule 5's table) as our game tells it: at 650
@@ -3484,9 +3561,11 @@ namespace p2sr::tests {
 		    { "partner clock not off yet", test_clock_not_off_yet },
 		    { "partner clock floor goes", test_clock_floor_goes },
 		    { "partner clock fell savestate", test_clock_fell_savestate },
+		    { "partner clock aside", test_clock_aside },
 		    { "partner clock no damage", test_clock_no_damage },
 		    { "partner clock free links", test_clock_free },
 		    { "partner clock tie touches", test_clock_tie_touches },
+		    { "partner clock tie portals beside", test_clock_tie_portals_beside },
 		    { "partner clock tie keep", test_clock_tie_keep },
 		    { "partner clock tie loitering", test_clock_tie_loitering },
 		    { "partner clock tie hands over", test_clock_tie_hands_over },
