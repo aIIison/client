@@ -117,6 +117,17 @@ roles in the chamber being played, not only in the next one started.
 replaying the other side. Changed back before that, or with no partner on, nothing starts.
 [recorded_partner.md](recorded_partner.md) (The session) says so.
 
+### 2026-12-22 · maintainer · The pre-run check doesn't stop a start for what the start clears
+**Decision:** a restart after switching from Practice to Run was held because cheats had been on, a mark
+that goes away with that very restart. The check must not stop a start for a problem the start itself clears.
+**Means:** #1639: "Cheats were on", "Game speed was changed", "... changed in this run" and "Development
+command used" no longer hold a start that begins a new attempt or run. They still do when it goes on with the
+same run (the Full game screen's Continue while a run is going), when the command's effect is still on, and
+for a coop guest whose host can't clear the session's cheat mark. Cheats that are on still hold every start.
+The badge, the finish panel and what counts are unchanged, and the check opened by hand lists every line. It
+narrows the [2026-12-09 entry](decisions-archive.md#2026-12-09--maintainer--the-pre-run-check-comes-up-by-itself-before-a-run-that-could-count);
+the wiki's What-counts-as-a-legal-run page says so.
+
 ### 2026-12-21 · maintainer · Game tests run sped up, and several at once
 **Decision:** hidden game tests shouldn't run at the game's own speed one after another when their
 result doesn't depend on it.
