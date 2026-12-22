@@ -61,14 +61,15 @@ namespace p2sr::recorded_partner {
 		}
 	}
 
-	std::int32_t run_start_tick( const std::vector< demos::server_tick_t >& ticks, std::int32_t final_ticks ) noexcept {
+	std::int32_t run_start_tick( const std::vector< demos::server_tick_t >& ticks, std::int32_t final_ticks, bool guest ) noexcept {
 		if( ticks.empty( ) )
 			return -1;
 
 		const std::int32_t first = ticks.front( ).m_server;
 		if( final_ticks <= 0 )
 			return first;
-		return std::max( first, ticks.back( ).m_server - final_ticks );
+		const std::int32_t start = ticks.back( ).m_server - demo_tail - final_ticks;
+		return guest && start > first + same_run_ticks ? first : std::max( first, start );
 	}
 
 	std::int32_t run_tick_for( std::int32_t server_tick, std::int32_t start_tick, std::int32_t run_start ) noexcept {
@@ -568,7 +569,7 @@ namespace p2sr::recorded_partner {
 			demo.m_packets = ticks;
 		demo.m_timer_start = demos::timer_start_tick( demo.m_runner_states, 1.0f / ticks_per_second );
 		demo.m_timer_seen  = demos::timer_last_tick( demo.m_runner_states );
-		demo.m_run_start   = demo.m_timer_start >= 0 ? demo.m_timer_start : run_start_tick( ticks, final_ticks );
+		demo.m_run_start   = demo.m_timer_start >= 0 ? demo.m_timer_start : run_start_tick( ticks, final_ticks, demo.m_lag > 0 );
 		demo.m_last_server = demos::last_server_tick( data, size );
 		load_signals( data, size, slot, demo.m_commands, demo.m_signals );
 		std::vector< demos::carried_t > carried;

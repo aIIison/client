@@ -49,12 +49,16 @@ namespace p2sr::recorded_partner {
 
 	// ---- the timeline: the run's server clock ---------------------------------
 
+	// how long a board demo goes on after its run, in ticks.
+	inline constexpr std::int32_t demo_tail{ 16 };
+
 	// the run's server tick where it starts when the demo doesn't have its
-	// timer (#916 reads the timer's own start): a demo ends about with its
-	// run, so its last packet's server tick less the run's final time. the
-	// first packet's without a time or when the demo starts later than that;
-	// -1 without any.
-	std::int32_t run_start_tick( const std::vector< demos::server_tick_t >& ticks, std::int32_t final_ticks ) noexcept;
+	// timer (#916 reads the timer's own start): a demo ends demo_tail ticks
+	// after its run, so its last packet's server tick less those and the
+	// run's final time. the first packet's without a time or when the demo
+	// starts later than that, and for a guest that recorded on after its run:
+	// its demo starts with the run. -1 without any.
+	std::int32_t run_start_tick( const std::vector< demos::server_tick_t >& ticks, std::int32_t final_ticks, bool guest ) noexcept;
 
 	// the run's server tick for ours: as far into the run as the server is
 	// past start_tick, the tick of ours that stands for the run's start.

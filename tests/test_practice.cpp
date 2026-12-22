@@ -906,8 +906,8 @@ namespace p2sr::tests {
 			}
 
 			// the run's start from its last packet's server tick.
-			const bool start = run_start_tick( server_ticks, 60 ) == 140 && run_start_tick( server_ticks, 0 ) == 110 && run_start_tick( server_ticks, 500 ) == 110 &&
-			                   run_start_tick( { }, 60 ) == -1;
+			const bool start = run_start_tick( server_ticks, 60, true ) == 124 && run_start_tick( server_ticks, 0, true ) == 110 && run_start_tick( server_ticks, 500, true ) == 110 &&
+			                   run_start_tick( server_ticks, 10, true ) == 110 && run_start_tick( server_ticks, 10, false ) == 174 && run_start_tick( { }, 60, true ) == -1;
 			const bool ticks = run_tick_for( 1005, 1000, 40 ) == 45 && run_tick_for( 990, 1000, 40 ) == 30;
 			// #954: a guest's demo without the timer takes the start of the
 			// host's demo of the same run (Laser Crusher's WR: 384, its last
@@ -1239,7 +1239,7 @@ namespace p2sr::tests {
                         return recorded_partner::demo_state_t::no_demo;
                     copy_text( path, size, robot == robot_t::blue && !rig.m_blue_path.empty( ) ? rig.m_blue_path.c_str( ) : rig.m_path.c_str( ) );
                     if( ticks )
-                        *ticks = 60;
+                        *ticks = 60 - recorded_partner::demo_tail;
                     return rig.m_state;
 				};
 				sources.m_set_source = []( void* context, std::int32_t player, command_source_fn_t source, void* source_context ) {
@@ -1328,7 +1328,7 @@ namespace p2sr::tests {
 			                    rig.m_robots[ 1 ] == robot_t::blue;
 
 			// the run starts at the server's 540 (the last packet's 600 less
-			// its 60 ticks): our 1005 is the run's 545, the command made for it.
+			// its 60 ticks with the demo's tail): our 1005 is the run's 545, the command made for it.
 			player_command_t command{ };
 			const bool       driven = rig.m_source( rig.m_source_context, 1005, command ) && command.m_angles.m_y == 545.0f && command.m_forward == 175.0f &&
 			                    !rig.m_source( rig.m_source_context, 999, command ) && rig.m_source( rig.m_source_context, 1061, command ) &&
@@ -1762,12 +1762,12 @@ namespace p2sr::tests {
 			};
 			sources.m_context = &rig;
 
-			// one demo, two runs: 60 ticks long from the server's 540, 30
+			// one demo, two runs, to its end: 60 ticks from the server's 540, 30
 			// from 570.
 			const std::string demo  = partner_demo( );
 			const auto*       bytes = reinterpret_cast< const std::uint8_t* >( demo.data( ) );
 			replay_demo_t     blue, orange;
-			const bool        read = read_replay( bytes, demo.size( ), 0, 60, blue ) && read_replay( bytes, demo.size( ), 1, 30, orange ) && blue.m_run_start == 540 &&
+			const bool        read = read_replay( bytes, demo.size( ), 0, 60 - demo_tail, blue ) && read_replay( bytes, demo.size( ), 1, 30 - demo_tail, orange ) && blue.m_run_start == 540 &&
 			                  orange.m_run_start == 570 && std::strcmp( blue.m_map, "mp_coop_doors" ) == 0;
 			Replay first, second;
 			first.set_sources( sources, "test" );
@@ -2174,7 +2174,7 @@ namespace p2sr::tests {
 				return false;
 
 			const bool refused = !drive.drive( 2, rig.m_path, 0 ) && !drive.drive( 0, folder.file( "none.dem" ), 0 );
-			const bool reading = drive.drive( 0, rig.m_path, 60 );
+			const bool reading = drive.drive( 0, rig.m_path, 60 - recorded_partner::demo_tail );
 			for( int wait = 0; wait < 200 && !drive.replay( 0 ).done( ); ++wait )
 				std::this_thread::sleep_for( std::chrono::milliseconds( 10 ) );
 			game_state_t state{ };
