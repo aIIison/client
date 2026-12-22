@@ -326,7 +326,6 @@ namespace p2sr::tests {
 		bool load_side( const char* own, const char* other, sim_robot_t& robot, demos::map_io_t& io ) {
 			demos::robot_track_t runner;
 			const bool           read = board_links( own, other, robot.m_demo, runner, robot.m_track, io );
-			build_body( robot.m_demo, robot.m_track, &runner );
 			build_relations( robot.m_demo, &io, runner, robot.m_track, &robot.m_untied );
 			return read;
 		}

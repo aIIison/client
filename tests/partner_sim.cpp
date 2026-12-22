@@ -292,10 +292,13 @@ namespace p2sr::tests {
 			// failed: it couldn't wait any more, and a player who stops then has nobody
 			// else to blame. false when there are none.
 			bool take_back( std::vector< sim_delay_t >& delays ) const {
-				const std::int32_t takeoff = takeoff_of( m_partner.m_demo, m_failed );
+				const std::vector< flight_t >& flights = m_partner.m_demo.m_flights;
+				const auto                     flight  = std::find_if( flights.begin( ), flights.end( ), [ & ]( const flight_t& one ) {
+                    return one.m_takeoff < m_failed && ( one.m_landing < 0 || one.m_landing > m_failed );
+                } );
 				delays.clear( );
 				for( std::size_t at = 0; at < m_delays.size( ); ++at ) {
-					if( takeoff < 0 || at >= m_stops.size( ) || m_stops[ at ] < takeoff || m_stops[ at ] > m_failed )
+					if( flight == flights.end( ) || at >= m_stops.size( ) || m_stops[ at ] < flight->m_takeoff || m_stops[ at ] > m_failed )
 						delays.push_back( m_delays[ at ] );
 				}
 				return delays.size( ) < m_delays.size( );
@@ -366,6 +369,7 @@ namespace p2sr::tests {
 				if( m_falls > 0 )
 					return falls( );
 				const char* why    = partner_stands( );
+				const bool  floor  = floor_there( m_partner.m_demo, partner, world( ) );
 				bool        judged = true;
 				if( !why && partner < last_of( m_partner ) ) {
 					const body_step_t step = next_step( m_partner.m_demo, partner, world( ) );
@@ -382,7 +386,11 @@ namespace p2sr::tests {
 					if( step.m_choice == body_choice_t::release )
 						return release( step.m_reason, judged );
 				}
-				if( why && !floor_there( m_partner.m_demo, partner, world( ) ) )
+				// a floor that was there may not go under one who stands; one that
+				// never was may still come.
+				m_floorless = floor || !why ? 0 : m_floorless + 1;
+				m_floored   = ground_of( m_partner, partner ) && ( floor || m_floored );
+				if( m_floorless > ( m_floored ? 0 : outcome_late ) )
 					return release( body_reason_t::floor, true );
 				if( m_on_time && !why && m_stood > stand_most )
 					fault( sim_fault_kind_t::stood, m_judged, m_stood, m_stand );
@@ -534,7 +542,7 @@ namespace p2sr::tests {
 					    link.m_kind == link_kind_t::press || link.m_kind == link_kind_t::object || ( link.m_kind == link_kind_t::gel && link.m_source.m_name[ 0 ] ) ||
 					    ( link.m_kind == link_kind_t::gate && link.m_side == link_side_t::wait && kind != gate_kind_t::door && kind != gate_kind_t::mover );
 					// where the runner is, or what they did.
-					const bool near = ( link.m_kind == link_kind_t::gate && link.m_side == link_side_t::ready ) || ( link.m_kind == link_kind_t::press && link.m_reach >= 0.0f );
+					const bool near = ( link.m_kind == link_kind_t::gate && link.m_side == link_side_t::ready ) || ( ( link.m_kind == link_kind_t::press || link.m_kind == link_kind_t::object ) && link.m_reach >= 0.0f );
 					if( near ? apart( runner_at( runner ), link.m_place ) > link.m_reach + hull_half : stays && runner_packet( ) < link.m_made )
 						why = link_kind_name( link.m_kind );
 				}
@@ -636,7 +644,7 @@ namespace p2sr::tests {
                     out                    = { false, false, 1.0f, -1 };
                     if( !only ) {
                         out.m_hit = self.floor( { { from.m_x + mins.m_x, from.m_y + mins.m_y, to.m_z + mins.m_z }, { from.m_x + maxs.m_x, from.m_y + maxs.m_y, from.m_z + maxs.m_z } },
-						                          { from.m_x, from.m_y, from.m_z - floor_reach } );
+						                          { from.m_x, from.m_y, from.m_z - floor_over } );
                         return true;
                     }
                     const box_t before = moved( mins, maxs, from ), after = moved( mins, maxs, to );
@@ -698,7 +706,6 @@ namespace p2sr::tests {
 				world.m_players_collide = runner_tick( ) < last_of( m_runner );  // through the end, wherever that is
 				world.m_bridges         = { m_bridges.data( ), m_bridges.size( ) };
 				world.m_gate_entities   = m_partner.m_gate_entities.data( );
-				world.m_broken          = -1;
 				return world;
 			}
 
@@ -729,6 +736,8 @@ namespace p2sr::tests {
 			const char*                 m_stand{ };
 			bool                        m_judged{ true };  // and whether the simulated world knows
 			std::vector< std::int32_t > m_stops;           // the partner's tick at each of the runner's delays
+			std::int32_t                m_floorless{ };    // its ticks standing on nothing
+			bool                        m_floored{ };      // its floor was there while it stood on it
 			std::int32_t                m_failed{ -1 };    // the partner's tick a thing ended or its jump broke at
 			std::int32_t                m_delayed{ };      // the runner's ticks of the delay so far
 			std::int32_t                m_waited{ };       // and of their wait, for what
