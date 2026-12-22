@@ -31,6 +31,7 @@ namespace p2sr::hud {
 		} toggles[]{
 		    { "orange", &m_orange },
 		    { "has_waiting", &m_has_waiting },
+		    { "stands", &m_stands },
 		    { "has_waited", &m_has_waited },
 		    { "has_missed", &m_has_missed },
 		    { "has_caught_up", &m_has_caught_up },
@@ -92,8 +93,9 @@ namespace p2sr::hud {
 			break;
 		case kind_t::waiting:
 			m_has_waiting = event.m_index >= 0;
+			m_stands      = event.m_stand;
 			if( m_has_waiting )
-				copy_text( m_waiting, partner_sync::waits_for( event.m_wait ) );
+				copy_text( m_waiting, m_stands ? partner_sync::stands_for( event.m_wait ) : partner_sync::waits_for( event.m_wait ) );
 			break;
 		case kind_t::waited:
 			m_has_waiting = false;

@@ -64,22 +64,15 @@ namespace p2sr::recorded_partner {
 		}
 
 		// the VScript expression for our entity of an outcome: the button
-		// named as in the run nearest its place (an unnamed one by index),
-		// or the object of class nearest at.
+		// named as in the run nearest its place, or the object or unnamed
+		// button of class nearest at.
 		bool find_script( const partner_outcome_t& outcome, const char* class_name, const vector_t& at, char* text, std::size_t size ) {
 			int written{ };
-			if( outcome.m_kind == outcome_kind_t::pickup || outcome.m_kind == outcome_kind_t::drop ) {
+			if( outcome.m_kind == outcome_kind_t::pickup || outcome.m_kind == outcome_kind_t::drop || !outcome.m_name[ 0 ] ) {
 				if( !class_name || !plain( class_name ) )
 					return false;
 				written = std::snprintf( text, size, R"(Entities.FindByClassnameNearest("%s",Vector(%.2f,%.2f,%.2f),%.0f))", class_name, static_cast< double >( at.m_x ),
 				                         static_cast< double >( at.m_y ), static_cast< double >( at.m_z ), static_cast< double >( object_reach ) );
-			} else if( !outcome.m_name[ 0 ] ) {
-				// an unnamed button (#1521): ours at the run's index (a map's
-				// entity has the same in every game of it), when it stands
-				// where the run's did.
-				written = std::snprintf( text, size, R"((function(e){return e&&(e.GetOrigin()-Vector(%.2f,%.2f,%.2f)).Length()<=%.0f?e:null})(EntIndexToHScript(%d)))",
-				                         static_cast< double >( outcome.m_position.m_x ), static_cast< double >( outcome.m_position.m_y ),
-				                         static_cast< double >( outcome.m_position.m_z ), static_cast< double >( object_reach ), outcome.m_entity );
 			} else {
 				if( !plain( outcome.m_name ) )
 					return false;
@@ -456,6 +449,16 @@ namespace p2sr::recorded_partner {
 		return index >= 0 && m_sources.m_entity( m_sources.m_context, index, found ) && found.m_class;
 	}
 
+	bool Replay::our_button( const partner_outcome_t& outcome, server_entity_t& found ) const {
+		// a named one is found by its name (find_script).
+		if( outcome.m_name[ 0 ] )
+			return true;
+		if( !m_sources.m_entity || !m_sources.m_entity( m_sources.m_context, outcome.m_entity, found ) || !found.m_class )
+			return false;
+		found.m_position = outcome.m_position;
+		return true;
+	}
+
 	bool Replay::in_hands( const server_entity_t& object ) const noexcept {
 		return apart( object.m_position, raised( m_player_at, eye_height ) ) <= held_reach;
 	}
@@ -495,7 +498,7 @@ namespace p2sr::recorded_partner {
 		const bool      object = outcome.m_kind == outcome_kind_t::pickup || outcome.m_kind == outcome_kind_t::drop;
 		std::int32_t    index{ -1 };
 		server_entity_t found{ };
-		if( object && !ours( outcome.m_entity, outcome.m_position, index, found ) )
+		if( object ? !ours( outcome.m_entity, outcome.m_position, index, found ) : !our_button( outcome, found ) )
 			return;
 		std::string command;
 		if( !relay_command( outcome, m_slot, found.m_class, found.m_position, command ) )
@@ -550,6 +553,9 @@ namespace p2sr::recorded_partner {
 			else
 				copy_text( why, sizeof( why ), "nothing of ours is near the run's object" );
 			miss( why );
+			return;
+		} else if( !object && !our_button( outcome, found ) ) {
+			miss( "our game has no such button there" );
 			return;
 		}
 		// ours still on its way (a dropper's cube that comes later in our game

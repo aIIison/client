@@ -9,7 +9,8 @@
 // "What the runner sees"): a card at the top of the screen, in its own
 // document (ui/screens/hud/partner_sync.rml) and data model
 // ("partner_sync"), with a row for each thing RecordedPartner says:
-// - "Partner waiting for your portal" while a link's wait goes on;
+// - "Partner waiting for your portal" while a link's wait goes on, or why
+//   its body stands ("You are in the partner's way");
 // - "Waited 0.40 for your portal" once it ended (0.10 or more),
 //   "Partner didn't wait for your portal" for a committed link that wasn't
 //   there, and "Partner caught up", each for show_seconds.
@@ -60,6 +61,7 @@ namespace p2sr::hud {
 		char m_waited[ 16 ]{ };
 		bool m_orange{ };  // the partner plays orange
 		bool m_has_waiting{ };
+		bool m_stands{ };  // the waiting text is the whole cue
 		bool m_has_waited{ };
 		bool m_has_missed{ };
 		bool m_has_caught_up{ };

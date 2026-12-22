@@ -430,6 +430,6 @@ namespace p2sr {
 	}
 
 	sdk::TraceType_t SweepFilter::GetTraceType( ) const {
-		return m_only ? sdk::TraceType_t::TRACE_ENTITIES_ONLY : sdk::TraceType_t::TRACE_EVERYTHING;
+		return m_only || m_count > 0 ? sdk::TraceType_t::TRACE_ENTITIES_ONLY : sdk::TraceType_t::TRACE_EVERYTHING;
 	}
 }

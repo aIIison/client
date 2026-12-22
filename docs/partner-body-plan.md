@@ -34,8 +34,8 @@ Delete this file when PB7 merges.
 
 The partner gets a body. Its recording stays its plan, but each tick it takes the next step of
 that plan **only if our game's world lets a body take it**: the way is free, there is a floor
-where the recording had one, the portal it went through is there, the funnel is there, the gel
-is there. If not, it stands where it is, like a player who sees the door is shut. It can only
+where the recording had one, the portal it went through is there, the funnel is there. If not,
+it stands where it is, like a player who sees the door is shut. It can only
 stand on the ground, so before it leaves the ground it looks at the whole jump. If the world
 breaks a jump it is already in, it is let go: it falls for real, and comes back to where it
 took off. The other direction is read from the recording: where its runner used something of
@@ -70,12 +70,13 @@ That covers:
 
 - **P**: the partner. **R**: the runner (the human).
 - **Track tick** `t`: a tick of P's recording. `p(t)`: where `Replay::place` puts P for it.
-- **On the ground** at `t`: `demos::ground_at( P's robot track, t ) != -1`, and when that goes to
-  -1 within the next `max_step` (4) ticks, `grounded( moments, t )` (`partner_links.h`) too: a
-  guest's demo knows its ground only every 3 to 4 ticks, so it says "on the ground" for a packet
-  after a jump. Not everywhere: a robot on stairs, a slope or a lift moves up and down while it
-  stands (a quarter of the records' flights would be such walks).
-- **World ground**: ground entity 0. It can't be missing, so it is never checked.
+- **On the ground** at `t`: `demos::ground_at( P's robot track, t + 1 ) != -1`: the packet of a
+  server tick shows what ran up to the tick before it. A guest's own demo has a packet only every 3
+  or 4 ticks, so a guest's ground comes from the host's demo of the run, which has one every tick
+  (`demos::take_grounds`). A robot on stairs, a slope or a lift stands while it moves up and down.
+- **World ground**: ground entity 0. It can't be missing, so it is never checked. Next to a portal
+  a robot stands on the portal's own copy of the world round it, an entity (`CPSCollisionEntity`);
+  the robot track reads that as 0 too.
 - **Step** `t`: the move from `p(t-1)` to `p(t)`.
 - **Flight**: a longest run of ticks not on the ground. Its **takeoff** `a` is the on-ground
   tick before it, its **landing** `L` the on-ground tick after it (none when the track ends in
@@ -98,17 +99,30 @@ P takes step `t` only if every line that applies passes. All are read from our g
 | # | Applies when | Passes when |
 |---|---|---|
 | S1 portal | P's path jumps on the step | **pair serves**: some robot's two live portals are both placed, one within reach of the recorded entry portal and the other of the recorded exit portal. The recorded portals are `portal_near` at the moments either side of the jump, at the tick of the first, tried for owner 1 and 2; the nearer pair counts. None there: not checked. The reach and the test are today's `Replay::portals_serve`, run for both slots instead of the runner's only |
-| S2 way | not S1, and no live linked portal's middle is within `portal_zone` of `p(t-1)` or `p(t)` | **sweep free**: a hull moved from `p(t-1)` to `p(t)` hits none of the **blockers** |
+| S2 way: R | `players_collide( )` (PB1), also near portals | **sweep free**: a hull moved from `p(t-1)` to `p(t)` doesn't hit R. On an S1 step P is at `p(t)` at once: a hull standing there isn't in R |
+| S2 way: things | not S1, and no live linked portal's middle is within `portal_zone` of `p(t-1)` or `p(t)` | **sweep free**: a hull moved from `p(t-1)` to `p(t)` hits none of the **blockers** |
 | S3 floor | P is on the ground at `t` and its recorded ground is not the world | **floor there**: a slab moved down under `p(t)` hits anything |
 | S4 funnel | `t` is in a funnel use of P (`m_carriers`) whose portal the recording has | **carrier serves**: today's live check of a carrier wait (kind 10: the portals its recorded stretch came out of are served, and its projector's gate, if it has one, passes) |
-| S5 gel | a `gel_move_t` of P has `m_tick == t` | `paint_at( m_place ) == m_power` |
+
+Gel under a move isn't checked at its exact spot (once S5): gel lands elsewhere each run, and in
+Vault Entrance none came to the recorded place though the runner did everything right, so P would
+stand there for good. The gel link waits for what brings the gel, and stays whole.
 
 **Blockers** (S2), and nothing else:
-1. R's player entity, when `players_collide( )` (PB1) says the game lets the robots collide.
+1. R's player entity.
 2. Every live `projected_wall_entity` (a light bridge).
 3. The live entities of every recorded gate of kind door or mover that is at `t` in a state P
-   goes past it in. Their entity indices are looked up by name once at level start, as
-   `Replay::look_up` does for gate links today.
+   goes past it in: from the change that let P by, not a later one that came while P was already
+   in the door (its open idle after its opening), or P would walk into a shut door during the
+   recorded opening and then count as already in it. Their entity indices are looked up by name
+   once at level start, as `Replay::look_up` does for gate links today, with the
+   `phys_bone_follower` entities they own: a door whose model moves collides through those alone,
+   and they have no name. A door of ours that has been in that state for as long as the run's had
+   (give or take `max_step` ticks) isn't in the way: the run's partner went past it half open too,
+   and its track, filled in between packets, may graze a panel.
+
+Each of them is swept on its own. What P starts in never holds it (it could not get out), and
+doesn't hide the others.
 
 Why only these: they are the things that can differ from the recording. The world can't, and a
 track's own error (a guest's positions are filled in between packets) would otherwise block P
@@ -119,9 +133,31 @@ for good against a wall it only grazes. Loose objects don't block P (as today).
   error); z from `body_lift` (19: one above the game's step height, so stairs and floors are
   never hit) to 71, or to 35 when the track moment is ducked. Blocked means `m_hit` and not
   `m_start_solid`.
-- floor: x and y as the sweep, z 0 to 1, moved from `p(t) + (0 0 floor_up)` (18) to
-  `p(t) - (0 0 floor_down)` (8), against everything but P. There is a floor when it hits or
-  starts solid.
+- against R z starts at 0, or P coming down on R would be in their head before it counts; at
+  `body_lift` when P's recorded ground at `t` is R. What is left of P's width, at most 3 units,
+  is pushed sideways off R when P is placed (`beside`), never up or down: the game holds a player
+  another one is placed in.
+- floor: only entities, since the recorded ground is one: with the world, a hull as wide as the
+  player would start in the wall P stands at. x and y the player's width and the track's error over
+  it (19: its last unit on an edge holds it), z 0 to 1, moved from `p(t) + (0 0 floor_over)` (18,
+  the game's step height) to `floor_under` (8) under the lower of `p(t)` and `p(t-1)`, against
+  everything but P: a plate that takes P up 12 a tick is still under `p(t-1)` when the step is asked
+  for, as it moves in the same tick. Asked under `p(t)` alone, P went on 2 ticks late, fell behind
+  the plate and was crushed under it (Propulsion Retrieval). There is a
+  floor when it hits. Starting in something says nothing (a door beside it, the column of the
+  button it stands on): then the player's own width (16) decides, then the sweep's, and starting in
+  that counts too. Not farther down: a floor lying lower is another one, and a missing one
+  over it would go unnoticed.
+- a floor P lands on from the air isn't checked on its first `max_step` steps, unless it is a
+  bridge: a moving part (Funnel Maze's ramp) comes a tick or two later or earlier than the run's,
+  and a touch of 2 ticks in the air (Separation at 542) has nothing under it in our game. At the
+  takeoff (Rule 3) it is asked as ever. A part may come up to 5 ticks late (Propulsion Retrieval: a
+  button of the map thinks every 6 ticks), so Rule 4 can't let P fall at once for a floor.
+- a floor's last `max_step` ticks aren't checked: without the host's demo, P may already be on the
+  next one.
+- a floor P stood on within `portal_zone` of a linked pair's portal may be at the pair's other end,
+  where no trace from here finds it. Such a floor has that pair, as a trip: it is there when the
+  hull hits, or when the pair serves; and its verdict is the trip's.
 - `portal_zone` 72: a portal's half height 54, plus the hull's 16, plus 2.
 
 **What S3 gives for free:** a bridge out of anyone's portal, a lift that isn't back yet, a cube
@@ -152,19 +188,17 @@ A flight's **items** are found once, when the track is built (loader thread):
 | trip | each of P's trips in `(a, L]` |
 | funnel | each funnel use of P that starts in `(a, L]` |
 | floor | `L`, when P's recorded ground at `L` is not the world |
-| gel | each `gel_move_t` of P with its tick in `(a, L]` |
 | gate | each recorded gate of kind door or mover P goes past in `(a, L]` |
 
 Each item gets one **verdict**, also at build, from the recording alone:
 
 | Item | **required** when | else |
 |---|---|---|
-| trip | both recorded portals of the pair were already placed there at `a` (their gate's `m_open <= a`) | trusted |
+| trip, or floor in a portal | both recorded portals of the pair were already placed there at `a` (their gate's `m_open <= a`) | trusted |
 | funnel, or floor on a bridge | the portal its recorded stretch came out of (`carrier_use_t::m_source`, none when straight from the projector) and that portal's partner were placed at `a`, and its projector, if it changed, was on | trusted |
 | floor on R | the recording's R at `a` was within 32 units of where it was at `L` | trusted |
 | floor on anything else | never | ignored |
-| gel | always | |
-| gate | its state there began at or before `a` | ignored |
+| gate | its state there began at or before `a`. Ours is there when it has been in that state for as long as the run's had at `a`, less `max_step` ticks (a press and the packet that shows its door are that far off): a door that only begins to open has the same value, and is still in the way | ignored |
 
 A pair of P's own whose last portal came after `a` is **ignored**: P places it itself in the
 air, so it neither can be there at the takeoff nor has anything to do with where R is.
@@ -173,15 +207,24 @@ An item the recording can't describe (no recorded portal within `gate_reach`, R'
 gap) is **ignored**, and logged once.
 
 At takeoff, with our game's state now:
-- a **required** item whose live check fails (the same check as S1, S4, S3, S5; a gate's is
-  that ours is in the state P went past it in) → **stand**.
+- a **required** item whose live check fails (the same check as S1, S4, S3; a gate's is below) →
+  **stand**.
 - a **trusted** item whose live check fails, while R is farther than `ready_reach` (128) from
-  where the recording's R was at `a` → **stand**, reason "ready".
+  every place the recording's R had from `a` to the tick it had made the item (a floor on R: the
+  item's own tick) → **stand**, reason "ready". One place, R's at `a`, isn't enough: the player
+  waits where the act is done, not where the run's R was passing.
 - else **go**.
+
+**A gate passes** when ours has the value its recorded state has (a door's playback rate of 0
+doesn't count: it is a shut door's as well as an open one's), or when the hull's sweeps along P's
+steps up to and past it (from the tick the run's got into that state), against its entities alone,
+are free and the last one doesn't start in one. So a door that is open
+already, or that P only jumps by, doesn't hold P, and one still opening as in the run doesn't
+either. A mover's "has the value" is that it moved, and one P's flight lands on must have.
 
 Why: what the recording's partner could already see when it jumped, ours has to see too. What
 came only after it had jumped, it trusted its partner for; ours trusts too, once the player
-stands where the run's player stood. A trusted jump can fail for real (Rule 4), as it does for
+stands where the run's player was meanwhile. A trusted jump can fail for real (Rule 4), as it does for
 two humans.
 
 ## Rule 4: release and rejoin
@@ -311,7 +354,9 @@ mode they reset. A run through all chambers without a reset would need it; a fir
 ## What stays of the links
 
 P's own needs are now Rules 1 to 3, and what R needs from P is Rule 5. The links that stay are
-P's acts that run out by themselves, and the few needs a body can't see.
+P's acts that run out by themselves, and the few needs a body can't see. Adaptive already doesn't
+stand for a portal (both of a pair), carrier, door or mover wait: beside the body's own check they
+stood the partner a second time, some in the air, and it came too late for what followed.
 
 | Kind (`link_kind_t`) | Side | Verdict |
 |---|---|---|
@@ -328,7 +373,7 @@ P's acts that run out by themselves, and the few needs a body can't see.
 | contact | hold | **replaced** by Rule 5's keep (PB8) |
 | carrier | wait | **delete** (S3, S4, funnel and floor items) |
 | carrier | hold | a funnel's hold becomes readable (PB6); then **replaced** by Rule 5's keep (PB8) |
-| gel | wait | **delete** the paint check (S5, gel item); keep the sprayer part (`m_source`, `pressed_source`) |
+| gel | wait | keep, whole: the sprayer with the runner's pair in its stream, or the paint there as a fast pass |
 
 Kept links keep their rules as they are in the code: block tick, lag, `m_uses`. The laser beat
 (`Replay::off_phase`) stays.
@@ -360,11 +405,13 @@ why.
 - Lasers, turrets and goo don't hurt P: it goes on.
 - A door that never changed in the recording isn't a blocker.
 - P's own shots, uses, presses and held objects land as today (outcomes).
+- The gel under a move isn't checked at its exact spot (Rule 1): with none there, P moves as if
+  it were.
 
 ## Performance and saving
 
-- Per server tick, only while an Adaptive partner plays: at most one sweep, one floor trace,
-  and the four portals' fields. At a takeoff where P stands: the flight's items (a few), each
+- Per server tick, only while an Adaptive partner plays: one short sweep each for R, the bridges
+  and every gate P goes past in its state now, one floor trace, and the four portals' fields. At a takeoff where P stands: the flight's items (a few), each
   tick it stands.
 - Flights, items and verdicts are built on the loader thread. Nothing allocates per tick.
 - `clock_save_t` gains: released, the stand reason, the rest counter, the takeoff save.
@@ -493,21 +540,23 @@ last. Every PR targets
   `tests/test_partner_body.cpp`; `src/features/sources.cmake`, `tests/tests.h`,
   `tests/test_main.cpp` (register only). No other file.
 - **Provides** (names fixed):
-  - constants: `body_half` 13, `body_lift` 19, `body_top` 71, `body_top_ducked` 35, `floor_up`
-    18, `floor_down` 8, `portal_zone` 72, `ready_reach` 128, `rejoin_rest` 30.
-  - `enum class body_reason_t { none, portals, runner, door, bridge, floor, funnel, gel, ready }`.
+  - constants: `body_half` 13, `body_lift` 19, `body_top` 71, `body_top_ducked` 35, `floor_over` 18,
+    `floor_under` 8, `portal_zone` 72, `ready_reach` 128, `rejoin_rest` 30.
+  - `enum class body_reason_t { none, portals, runner, door, bridge, floor, funnel, ready }`.
   - `struct body_world_t`: function pointers plus a context, one per live read: `m_sweep` (as
     `EngineBridge::sweep`), `m_pair_serves( entry, exit )`, `m_carrier_serves( use )`,
     `m_gate_open( state )` (the `gate_change_t` of the state P went past the gate in),
-    `m_paint( place, power )`, `m_portal_near( place, reach )`, and the data `m_runner`
+    `m_portal_near( place, reach )`, and the data `m_runner`
     (`player_state_t`), `m_runner_entity`, `m_players_collide`, `m_bridges` (indices, count),
     `m_gate_entities` (per recorded gate: indices, count).
   - `void build_body( replay_demo_t& demo, const demos::robot_track_t& partner,
     const demos::robot_track_t* runner )`: fills `demo.m_on_ground` (one bit per tick),
-    `demo.m_flights` (`flight_t { m_takeoff, m_landing, m_first_item, m_item_count, m_runner }`;
-    `m_runner` is R's place at `a`) and `demo.m_items` (`body_item_t { m_kind, m_tick, m_verdict,
-    … }`, every need of the path, also those outside flights: `step_blocked` reads them). After
-    `build_links`: the gel moves are the gel links'. Loader thread.
+    `demo.m_flights` (`flight_t { m_takeoff, m_landing, m_first_item, m_item_count }`),
+    `demo.m_items` (`body_item_t { m_kind, m_tick, m_verdict, … }`, every need of the path, also
+    those outside flights: `step_blocked` reads them) and `demo.m_runner_moments` (R's track, for
+    "ready"). Loader thread.
+  - `was_near( moments, from, to, place, reach )`: a place is within reach of one a robot had in
+    those ticks ("ready", also the ties').
   - `on_ground_ticks( moments, track, out )` and `flights_from( on_ground, out )`: the on-ground
     ticks and the flights of either robot (Rule 5 needs the runner's).
   - `body_reason_t step_blocked( const replay_demo_t&, std::int32_t t, const body_world_t& )`:
@@ -522,7 +571,7 @@ last. Every PR targets
   - [ ] S2 hull: the sweep is asked with the lifted, narrowed hull, ducked when the moment is.
   - [ ] S3: recorded ground on the world asks no trace; on a bridge or on R it asks one and
         gives `floor` when it misses.
-  - [ ] S4, S5: `funnel` and `gel` when their check fails.
+  - [ ] S4: `funnel` when its check fails.
   - [ ] flights: takeoff and landing ticks of a made-up track, a funnel ride inside one flight.
   - [ ] verdicts: every row of Rule 3's table, one test each, among them a portal placed after
         takeoff (trusted) and before (required).
@@ -556,7 +605,7 @@ last. Every PR targets
      `portals` "Partner waits for your portals", `runner` "You are in the partner's way",
      `door` "Partner waits at a shut door", `bridge` "A bridge is in the partner's way",
      `floor` "Partner has nothing to stand on", `funnel` "Partner waits for the funnel",
-     `gel` "Partner waits for gel", `ready` "Partner waits for you to be in place".
+     `ready` "Partner waits for you to be in place".
   7. `p2sr_status` prints `partner body: on track`, or `stands (<reason>)`.
 - **Acceptance:**
   - [ ] unit: the clock stands on each reason and goes on the tick the fake world passes.
@@ -614,8 +663,7 @@ last. Every PR targets
 - **Steps:** delete each kind and side marked delete in `build_links` and `Replay::passes`,
   then every function, field, constant, test and cfg the compiler or a search shows unused,
   among them the list under the table. If a kept kind turns out to use something on that list,
-  keep it and say so in the PR. `build_body` takes its gel moves from the gel links: with those
-  deleted, hand it the `gel_move_t`s instead.
+  keep it and say so in the PR.
   Meeting points: delete Catch up and `next_meeting`, then the track's meetings, the folder, the
   importer and the 48 files. What reads the run's end from them (Exact's end, the CM end) takes it
   from the recording.

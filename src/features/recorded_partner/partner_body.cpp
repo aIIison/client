@@ -5,14 +5,20 @@
 #include "replay.h"
 
 #include <algorithm>
-#include <array>
+#include <cmath>
 #include <cstring>
+#include <iterator>
 #include <limits>
 
 // docs/partner-body-plan.md, Rules 1 and 3.
 namespace p2sr::recorded_partner {
 	namespace {
 		constexpr std::int32_t none{ -1 };
+
+		// what a robot stood on at a tick: the packet after it shows it.
+		std::int32_t stood_on( const demos::robot_track_t& track, std::int32_t tick ) noexcept {
+			return demos::ground_at( track, tick + 1 );
+		}
 
 		vector_t place_at( const replay_demo_t& demo, std::int32_t tick ) noexcept {
 			path_t path{ };
@@ -22,6 +28,11 @@ namespace p2sr::recorded_partner {
 
 		bool open_at( const demos::gate_t& gate, std::int32_t tick ) noexcept {
 			return gate.m_open <= tick && ( gate.m_close < 0 || gate.m_close > tick );
+		}
+
+		// the other robot's player.
+		std::int32_t other_player( const replay_demo_t& demo ) noexcept {
+			return 3 - portal_owner( demo.m_robot );
 		}
 
 		// ---- what the recording needed (the loader thread) ------------------------------
@@ -71,6 +82,23 @@ namespace p2sr::recorded_partner {
 			}
 		}
 
+		// the linked pair whose portal the partner is in at a tick, the near one
+		// first: within portal_zone of it, it may stand on what is at the other.
+		void pair_at( const replay_demo_t& demo, std::int32_t tick, std::int32_t ( &pair )[ 2 ] ) noexcept {
+			const vector_t at   = place_at( demo, tick );
+			float          best = portal_zone;
+			pair[ 0 ] = pair[ 1 ] = none;
+			for( std::int32_t owner = 1; owner <= 2; ++owner ) {
+				const demos::gate_t* near  = portal_near( demo.m_gates, owner, tick, at );
+				const demos::gate_t* other = near && apart( near->m_position, at ) <= best ? paired( demo.m_gates, *near, tick ) : nullptr;
+				if( !other )
+					continue;
+				best      = apart( near->m_position, at );
+				pair[ 0 ] = static_cast< std::int32_t >( near - demo.m_gates.data( ) );
+				pair[ 1 ] = static_cast< std::int32_t >( other - demo.m_gates.data( ) );
+			}
+		}
+
 		// the partner's use of a bridge or a funnel at a tick, in m_carriers;
 		// -1 for none.
 		std::int32_t carrier_at( const replay_demo_t& demo, demos::carrier_kind_t kind, std::int32_t tick ) noexcept {
@@ -112,61 +140,62 @@ namespace p2sr::recorded_partner {
 
 		// the plan's table: made before the takeoff, the run's partner saw it;
 		// after it, it trusted the runner for it, unless it made it itself.
-		body_verdict_t verdict_of( const made_t& made, std::int32_t takeoff ) noexcept {
+		body_verdict_t verdict_of( const made_t& made, std::int32_t takeoff, body_item_t& item ) noexcept {
 			if( !made.m_known )
 				return body_verdict_t::ignored;
+			item.m_trusted_until = made.m_tick;
 			if( made.m_tick <= takeoff )
 				return body_verdict_t::required;
 			return made.m_own ? body_verdict_t::ignored : body_verdict_t::trusted;
 		}
 
-		body_verdict_t verdict_of( const replay_demo_t& demo, const body_item_t& item, std::int32_t takeoff, const demos::robot_track_t& partner,
-		                           const demos::robot_track_t* runner ) noexcept {
-			switch( item.m_kind ) {
+		body_verdict_t verdict_of( const replay_demo_t& demo, body_item_t& item, std::int32_t takeoff, const demos::robot_track_t* runner ) noexcept {
+			const bool of_pair = item.m_kind == body_item_kind_t::trip || ( item.m_kind == body_item_kind_t::floor && item.m_gates[ 0 ] >= 0 );
+			switch( of_pair ? body_item_kind_t::trip : item.m_kind ) {
 			case body_item_kind_t::trip: {
 				if( item.m_gates[ 0 ] < 0 )
 					return body_verdict_t::ignored;
 				const demos::gate_t& entry = demo.m_gates[ static_cast< std::size_t >( item.m_gates[ 0 ] ) ];
 				const demos::gate_t& exit  = demo.m_gates[ static_cast< std::size_t >( item.m_gates[ 1 ] ) ];
-				return verdict_of( { true, std::max( entry.m_open, exit.m_open ), entry.m_owner == portal_owner( demo.m_robot ) }, takeoff );
+				return verdict_of( { true, std::max( entry.m_open, exit.m_open ), entry.m_owner == portal_owner( demo.m_robot ) }, takeoff, item );
 			}
 			case body_item_kind_t::funnel:
 			case body_item_kind_t::floor: {
 				if( item.m_carrier >= 0 )
-					return verdict_of( carrier_made( demo, demo.m_carriers[ static_cast< std::size_t >( item.m_carrier ) ] ), takeoff );
+					return verdict_of( carrier_made( demo, demo.m_carriers[ static_cast< std::size_t >( item.m_carrier ) ] ), takeoff, item );
 				// on the runner: required when they stood there already.
-				if( item.m_kind != body_item_kind_t::floor || !runner || demos::ground_at( partner, item.m_tick ) != portal_owner( runner->m_robot ) )
+				if( !item.m_on_runner || !runner )
 					return body_verdict_t::ignored;
+				item.m_trusted_until                = item.m_tick;
 				const demos::track_moment_t* before = moment_at( runner->m_moments, takeoff );
 				const demos::track_moment_t* under  = moment_at( runner->m_moments, item.m_tick );
 				if( !before || !under )
 					return body_verdict_t::ignored;
 				return apart( before->m_position, under->m_position ) <= loiter_reach ? body_verdict_t::required : body_verdict_t::trusted;
 			}
-			case body_item_kind_t::gel:
-				return body_verdict_t::required;
 			case body_item_kind_t::gate:
 				return demo.m_gate_changes[ static_cast< std::size_t >( item.m_state ) ].m_tick <= takeoff ? body_verdict_t::required : body_verdict_t::ignored;
 			}
 			return body_verdict_t::ignored;
 		}
 
-		// the change is of the door or moving part: its name, or a door's part
-		// (gates_from: the name up to its last '-').
-		bool change_of( const demos::gate_change_t& change, const demos::gate_t& gate ) noexcept {
-			const std::size_t length = std::strlen( gate.m_name );
-			return change.m_kind == gate.m_kind && std::strncmp( change.m_name, gate.m_name, length ) == 0 &&
-			       ( !change.m_name[ length ] || ( gate.m_kind == demos::gate_kind_t::door && std::strrchr( change.m_name, '-' ) == change.m_name + length ) );
-		}
-
 		// the state a door or moving part was in at the item's tick: the change
 		// that began it and the tick of the next other one. a door's animation
-		// says more than its rate, which only counts until it has one.
-		void find_state( const std::vector< demos::gate_change_t >& changes, const demos::gate_t& gate, body_item_t& item ) noexcept {
+		// says more than its rate, which only counts until it has one. a door
+		// already around the partner as it changed (open idle after opening)
+		// let it in before: across is the axes the step passes its middle on.
+		void find_state( const replay_demo_t& demo, const demos::gate_t& gate, bool across_x, bool across_y, body_item_t& item ) {
+			const std::vector< demos::gate_change_t >& changes = demo.m_gate_changes;
+			std::vector< std::int32_t >                states;
+			const auto                                 inside = [ & ]( std::int32_t tick ) {
+                path_t path{ };
+                return path_at( demo.m_moments, tick, path ) && ( ( across_x && std::fabs( path.m_position.m_x - gate.m_position.m_x ) <= hull_half ) ||
+                                                                  ( across_y && std::fabs( path.m_position.m_y - gate.m_position.m_y ) <= hull_half ) );
+			};
 			bool animated{ };
 			for( std::size_t index = 0; index < changes.size( ); ++index ) {
 				const demos::gate_change_t& change = changes[ index ];
-				if( !change_of( change, gate ) || ( animated && change.m_prop == demos::gate_prop_t::playback_rate ) )
+				if( change.m_kind != gate.m_kind || !names_part( gate, change.m_name ) || ( animated && change.m_prop == demos::gate_prop_t::playback_rate ) )
 					continue;
 				if( item.m_state >= 0 ) {
 					const demos::gate_change_t& state = changes[ static_cast< std::size_t >( item.m_state ) ];
@@ -175,11 +204,16 @@ namespace p2sr::recorded_partner {
 				}
 				if( change.m_tick > item.m_tick ) {
 					item.m_state_end = change.m_tick;
-					return;
+					break;
 				}
 				item.m_state = static_cast< std::int32_t >( index );
-				animated     = change.m_prop == demos::gate_prop_t::sequence;
+				states.push_back( item.m_state );
+				animated = change.m_prop == demos::gate_prop_t::sequence;
 			}
+			while( states.size( ) > 1 && inside( changes[ static_cast< std::size_t >( states.back( ) ) ].m_tick ) )
+				states.pop_back( );
+			if( !states.empty( ) )
+				item.m_state = states.back( );
 		}
 
 		// the doors and moving parts the partner went past: on a step near one
@@ -203,13 +237,13 @@ namespace p2sr::recorded_partner {
 				for( std::int32_t tick = 1; tick <= last; ++tick ) {
 					from = to;
 					path_at( demo.m_moments, tick, to );
-					const bool past = ( from.m_position.m_x < middle.m_x ) != ( to.m_position.m_x < middle.m_x ) ||
-					                  ( from.m_position.m_y < middle.m_y ) != ( to.m_position.m_y < middle.m_y );
-					if( !past || from.m_portal || !meets( { false, { }, { }, middle }, to.m_position ) )
+					const bool across_x = ( from.m_position.m_x < middle.m_x ) != ( to.m_position.m_x < middle.m_x );
+					const bool across_y = ( from.m_position.m_y < middle.m_y ) != ( to.m_position.m_y < middle.m_y );
+					if( ( !across_x && !across_y ) || from.m_portal || !meets( { false, { }, { }, middle }, to.m_position ) )
 						continue;
 					body_item_t item  = make( body_item_kind_t::gate, tick, tick );
 					item.m_gates[ 0 ] = static_cast< std::int32_t >( index );
-					find_state( demo.m_gate_changes, gate, item );
+					find_state( demo, gate, across_x, across_y, item );
 					if( item.m_state >= 0 )
 						out.push_back( item );
 				}
@@ -218,8 +252,66 @@ namespace p2sr::recorded_partner {
 
 		// ---- our game (every server tick) ----------------------------------------------------
 
-		// what an item needs isn't there now, with the partner at feet.
-		body_reason_t missing( const replay_demo_t& demo, const body_item_t& item, const vector_t& feet, const body_world_t& world ) noexcept {
+		// the body on a step of the track, against some entities: lifted over
+		// steps and floors, narrower than the player for the track's own error.
+		// what it starts in never holds it, nor hides the others. solid: it
+		// starts in one of them.
+		struct way_t {
+			bool m_blocked;
+			bool m_solid;
+		};
+		way_t sweep_body( const replay_demo_t& demo, std::int32_t tick, const vector_t& from, const vector_t& to, float lift, const body_entities_t& entities,
+		                  const body_world_t& world ) noexcept {
+			const demos::runner_state_t* state = demos::runner_at( demo.m_runner_states, tick );
+			const vector_t               mins{ -body_half, -body_half, lift }, maxs{ body_half, body_half, state && state->m_ducked ? body_top_ducked : body_top };
+			const auto                   meets = [ & ]( const std::int32_t* only, std::size_t count ) -> way_t {
+                sweep_t hit{ };
+                if( count == 0 || !world.m_sweep( world.m_context, from, to, mins, maxs, only, count, none, hit ) )
+                    return { };
+                return { hit.m_hit && !hit.m_start_solid, hit.m_start_solid };
+			};
+			way_t way = meets( entities.m_indices, entities.m_count );
+			for( std::size_t index = 0; way.m_solid && !way.m_blocked && entities.m_count > 1 && index < entities.m_count; ++index )
+				way.m_blocked = meets( entities.m_indices + index, 1 ).m_blocked;
+			return way;
+		}
+
+		// ours is as the run's was, for as long, so it is as far along. a door's
+		// rate of 0 is said of a shut one too.
+		bool as_in_run( const demos::gate_change_t& state, std::int32_t age, const body_world_t& world ) noexcept {
+			return ( state.m_prop != demos::gate_prop_t::playback_rate || state.m_value != 0 ) && world.m_gate_open( world.m_context, state, age );
+		}
+
+		// what a step passes can be swept: it is no trip, and no portal is near,
+		// whose hole the sweep doesn't know.
+		bool can_sweep( const replay_demo_t& demo, std::int32_t tick, const body_world_t& world ) noexcept {
+			path_t from{ };
+			return path_at( demo.m_moments, tick - 1, from ) && !from.m_portal && !world.m_portal_near( world.m_context, from.m_position, portal_zone ) &&
+			       !world.m_portal_near( world.m_context, place_at( demo, tick ), portal_zone );
+		}
+
+		// a door or moving part lets the partner by: ours is as in the run, or
+		// not in its way on any step of the flight in_way asks about it. one it
+		// lands on must have come.
+		bool lets_by( const replay_demo_t& demo, const body_item_t& item, const body_world_t& world ) noexcept {
+			const demos::gate_change_t& state = demo.m_gate_changes[ static_cast< std::size_t >( item.m_state ) ];
+			if( as_in_run( state, item.m_state_age, world ) )
+				return true;
+			if( state.m_kind == demos::gate_kind_t::mover && item.m_landing )
+				return false;
+			for( std::int32_t tick = state.m_tick + std::max( item.m_state_age + 1, 0 ); tick <= item.m_tick; ++tick ) {
+				if( !can_sweep( demo, tick, world ) )
+					continue;
+				const way_t way = sweep_body( demo, tick, place_at( demo, tick - 1 ), place_at( demo, tick ), body_lift, world.m_gate_entities[ item.m_gates[ 0 ] ], world );
+				if( way.m_blocked || ( way.m_solid && tick == item.m_tick ) )
+					return false;
+			}
+			return true;
+		}
+
+		// what an item needs on its first step isn't there now; a floor, on the
+		// step to a tick.
+		body_reason_t missing( const replay_demo_t& demo, const body_item_t& item, std::int32_t tick, const body_world_t& world ) noexcept {
 			bool          there{ true };
 			body_reason_t reason{ body_reason_t::none };
 			switch( item.m_kind ) {
@@ -233,72 +325,95 @@ namespace p2sr::recorded_partner {
 				there  = item.m_carrier < 0 || world.m_carrier_serves( world.m_context, demo.m_carriers[ static_cast< std::size_t >( item.m_carrier ) ] );
 				break;
 			case body_item_kind_t::floor: {
-				const vector_t from{ feet.m_x, feet.m_y, feet.m_z + floor_up }, to{ feet.m_x, feet.m_y, feet.m_z - floor_down };
-				const vector_t mins{ -body_half, -body_half, 0.0f }, maxs{ body_half, body_half, 1.0f };
+				// what isn't the world: with it, a hull as wide as the player would
+				// start in the wall it stands at. its last unit on an edge holds
+				// it, and the track is off by as much as body_half allows for.
+				// starting in something says nothing, that may be a door beside it
+				// or the column of the button it stands on: then a narrower one.
+				// a floor that takes it up is still under the place it leaves: it
+				// moves in the same tick (Propulsion Retrieval's plates, 12 a tick).
+				const vector_t feet = place_at( demo, tick );
+				path_t         before{ };
+				const bool     rises = path_at( demo.m_moments, tick - 1, before ) && !before.m_portal && before.m_position.m_z < feet.m_z;
+				const vector_t from{ feet.m_x, feet.m_y, feet.m_z + floor_over }, to{ feet.m_x, feet.m_y, ( rises ? before.m_position.m_z : feet.m_z ) - floor_under };
 				sweep_t        hit{ };
 				reason = body_reason_t::floor;
-				there  = !world.m_sweep( world.m_context, from, to, mins, maxs, nullptr, 0, portal_owner( demo.m_robot ), hit ) || hit.m_hit || hit.m_start_solid;
-				break;
-			}
-			case body_item_kind_t::gel: {
-				std::int32_t power{ };
-				reason = body_reason_t::gel;
-				there  = world.m_paint( world.m_context, item.m_place, power ) && power == item.m_power;
+				for( const float half : { hull_half + ( hull_half - body_half ), hull_half, body_half } ) {
+					there = !world.m_sweep( world.m_context, from, to, { -half, -half, 0.0f }, { half, half, 1.0f }, nullptr, 1, portal_owner( demo.m_robot ), hit ) || hit.m_hit ||
+					        hit.m_start_solid;
+					if( !hit.m_start_solid )
+						break;
+				}
+				there = there || ( item.m_gates[ 0 ] >= 0 && world.m_pair_serves( world.m_context, demo.m_gates[ static_cast< std::size_t >( item.m_gates[ 0 ] ) ],
+				                                                                  demo.m_gates[ static_cast< std::size_t >( item.m_gates[ 1 ] ) ] ) );
 				break;
 			}
 			case body_item_kind_t::gate:
 				reason = body_reason_t::door;
-				there  = world.m_gate_open( world.m_context, demo.m_gate_changes[ static_cast< std::size_t >( item.m_state ) ] );
+				there  = lets_by( demo, item, world );
 				break;
 			}
 			return there ? body_reason_t::none : reason;
 		}
 
-		// what is in the way of the body from one place to another: the runner,
-		// a light bridge, or a door or moving part while the recording had it as
-		// the partner went past it (before that it may push against it). only
-		// those can differ from the recording.
+		// a light bridge is in the way of the body from one place to another, or
+		// a door or moving part while the recording had it as the partner went
+		// past it (before that it may push against it). a door as far along as
+		// the run's is no more in its way than that one was.
 		body_reason_t in_way( const replay_demo_t& demo, std::int32_t tick, const vector_t& from, const vector_t& to, const body_world_t& world ) noexcept {
-			const demos::runner_state_t*    state = demos::runner_at( demo.m_runner_states, tick );
-			const vector_t                  mins{ -body_half, -body_half, body_lift };
-			const vector_t                  maxs{ body_half, body_half, state && state->m_ducked ? body_top_ducked : body_top };
-			std::array< std::int32_t, 128 > only{ };
-			std::size_t                     count{ };
-			body_reason_t                   reason{ body_reason_t::none };
-			const auto                      sweep = [ & ] {
-                sweep_t    hit{ };
-                const bool hits = count > 0 && reason == body_reason_t::none && world.m_sweep( world.m_context, from, to, mins, maxs, only.data( ), count, none, hit ) &&
-                                  hit.m_hit && !hit.m_start_solid;
-                count = 0;
-                if( !hits )
-                    return;
-                const std::int32_t* bridges_end = world.m_bridges.m_indices + world.m_bridges.m_count;
-                if( hit.m_entity == world.m_runner_entity )
-                    reason = body_reason_t::runner;
-                else if( std::find( world.m_bridges.m_indices, bridges_end, hit.m_entity ) != bridges_end )
-                    reason = body_reason_t::bridge;
-                else
-                    reason = body_reason_t::door;
-			};
-			// more than one sweep holds goes into the next.
-			const auto add = [ & ]( const body_entities_t& entities ) {
-				for( std::size_t index = 0; index < entities.m_count; ++index ) {
-					only[ count++ ] = entities.m_indices[ index ];
-					if( count == only.size( ) )
-						sweep( );
-				}
-			};
-			if( world.m_players_collide )
-				add( { &world.m_runner_entity, 1 } );
-			add( world.m_bridges );
+			if( sweep_body( demo, tick, from, to, body_lift, world.m_bridges, world ).m_blocked )
+				return body_reason_t::bridge;
 			for( const body_item_t& item : demo.m_items ) {
-				if( item.m_kind == body_item_kind_t::gate && demo.m_gate_changes[ static_cast< std::size_t >( item.m_state ) ].m_tick <= tick &&
-				    ( item.m_state_end < 0 || item.m_state_end > tick ) )
-					add( world.m_gate_entities[ item.m_gates[ 0 ] ] );
+				if( item.m_kind != body_item_kind_t::gate )
+					continue;
+				const demos::gate_change_t& state = demo.m_gate_changes[ static_cast< std::size_t >( item.m_state ) ];
+				if( state.m_tick <= tick && ( item.m_state_end < 0 || item.m_state_end > tick ) &&
+				    !( state.m_kind == demos::gate_kind_t::door && as_in_run( state, tick - state.m_tick, world ) ) &&
+				    sweep_body( demo, tick, from, to, body_lift, world.m_gate_entities[ item.m_gates[ 0 ] ], world ).m_blocked )
+					return body_reason_t::door;
 			}
-			sweep( );
-			return reason;
+			return body_reason_t::none;
 		}
+	}
+
+	const char* body_reason_name( body_reason_t reason ) noexcept {
+		switch( reason ) {
+		case body_reason_t::none:
+			break;
+		case body_reason_t::portals:
+			return "portals";
+		case body_reason_t::runner:
+			return "runner";
+		case body_reason_t::door:
+			return "door";
+		case body_reason_t::bridge:
+			return "bridge";
+		case body_reason_t::floor:
+			return "floor";
+		case body_reason_t::funnel:
+			return "funnel";
+		case body_reason_t::ready:
+			return "ready";
+		}
+		return "none";
+	}
+
+	bool names_part( const demos::gate_t& gate, const char* name ) noexcept {
+		const std::size_t length = std::strlen( gate.m_name );
+		return std::strncmp( name, gate.m_name, length ) == 0 &&
+		       ( !name[ length ] || ( gate.m_kind == demos::gate_kind_t::door && std::strrchr( name, '-' ) == name + length ) );
+	}
+
+	bool was_near( const std::vector< demos::track_moment_t >& moments, std::int32_t from, std::int32_t to, const vector_t& place, float reach ) noexcept {
+		const demos::track_moment_t* one = moment_at( moments, from );
+		if( !one )
+			return false;
+		const demos::track_moment_t* end = moments.data( ) + moments.size( );
+		for( ; one != end && one->m_tick <= to; ++one ) {
+			if( apart( one->m_position, place ) <= reach )
+				return true;
+		}
+		return false;
 	}
 
 	void on_ground_ticks( const std::vector< demos::demo_moment_t >& moments, const demos::robot_track_t& track, std::vector< bool >& out ) {
@@ -306,22 +421,15 @@ namespace p2sr::recorded_partner {
 		if( moments.empty( ) || moments.back( ).m_tick < 0 )
 			return;
 		out.resize( static_cast< std::size_t >( moments.back( ).m_tick ) + 1 );
-		std::size_t index{ };
-		for( std::int32_t tick = std::max( moments.front( ).m_tick, 0 ); tick <= moments.back( ).m_tick; ++tick ) {
-			while( index + 1 < moments.size( ) && moments[ index + 1 ].m_tick <= tick )
-				++index;
-			bool stays = true;
-			for( std::int32_t ahead = 1; ahead <= max_step; ++ahead )
-				stays &= demos::ground_at( track, tick + ahead ) != -1;
-			out[ static_cast< std::size_t >( tick ) ] = demos::ground_at( track, tick ) != -1 && ( stays || grounded( moments, index ) );
-		}
+		for( std::int32_t tick = std::max( moments.front( ).m_tick, 0 ); tick <= moments.back( ).m_tick; ++tick )
+			out[ static_cast< std::size_t >( tick ) ] = stood_on( track, tick ) != -1;
 	}
 
 	void flights_from( const std::vector< bool >& on_ground, std::vector< flight_t >& out ) {
 		out.clear( );
 		for( std::size_t tick = 1; tick < on_ground.size( ); ++tick ) {
 			if( on_ground[ tick - 1 ] && !on_ground[ tick ] )
-				out.push_back( { static_cast< std::int32_t >( tick ) - 1, none, 0, 0, {} } );
+				out.push_back( { static_cast< std::int32_t >( tick ) - 1, none, 0, 0 } );
 			else if( !on_ground[ tick - 1 ] && on_ground[ tick ] && !out.empty( ) )
 				out.back( ).m_landing = static_cast< std::int32_t >( tick );
 		}
@@ -330,25 +438,37 @@ namespace p2sr::recorded_partner {
 	void build_body( replay_demo_t& demo, const demos::robot_track_t& partner, const demos::robot_track_t* runner ) {
 		std::vector< body_item_t >& items = demo.m_items;
 		items.clear( );
+		demo.m_runner_moments.clear( );
+		if( runner )
+			demo.m_runner_moments = runner->m_moments;
 		on_ground_ticks( demo.m_moments, partner, demo.m_on_ground );
 		flights_from( demo.m_on_ground, demo.m_flights );
 		const std::int32_t last = static_cast< std::int32_t >( demo.m_on_ground.size( ) ) - 1;
 
 		trip_items( demo, items );
 		gate_items( demo, last, items );
-		// the floors: one item for each stretch on the same one.
+		// the floors: one item for each stretch on the same one. without the
+		// host's demo a guest's ground is as old as its last packet, so its last
+		// ticks may already be on the next.
 		std::size_t  floor{ };
 		std::int32_t under{ };
+		std::int32_t through{ none };
 		for( std::int32_t tick = 0; tick <= last; ++tick ) {
-			const std::int32_t ground = demo.m_on_ground[ static_cast< std::size_t >( tick ) ] ? demos::ground_at( partner, tick ) : 0;
-			if( ground > 0 && ground != under ) {
+			const std::int32_t ground = demo.m_on_ground[ static_cast< std::size_t >( tick ) ] ? stood_on( partner, tick ) : 0;
+			std::int32_t       pair[ 2 ]{ none, none };
+			if( ground > 0 )
+				pair_at( demo, tick, pair );
+			if( ground > 0 && ( ground != under || pair[ 0 ] != through ) ) {
 				floor = items.size( );
 				items.push_back( make( body_item_kind_t::floor, tick, tick ) );
-				items.back( ).m_carrier = carrier_at( demo, demos::carrier_kind_t::bridge, tick );
+				std::copy( std::begin( pair ), std::end( pair ), std::begin( items.back( ).m_gates ) );
+				items.back( ).m_carrier   = carrier_at( demo, demos::carrier_kind_t::bridge, tick + 1 );
+				items.back( ).m_on_runner = ground == other_player( demo );
 			}
 			if( ground > 0 )
-				items[ floor ].m_until = tick;
-			under = ground;
+				items[ floor ].m_until = std::max( items[ floor ].m_tick, tick - max_step );
+			under   = ground;
+			through = pair[ 0 ];
 		}
 		for( std::size_t index = 0; index < demo.m_carriers.size( ); ++index ) {
 			const demos::carrier_use_t& use = demo.m_carriers[ index ];
@@ -359,13 +479,6 @@ namespace p2sr::recorded_partner {
 				items.back( ).m_carrier = static_cast< std::int32_t >( index );
 			else
 				console_detail( "[p2sr] recorded partner: its funnel at run tick %d isn't checked: the recording hasn't its portal\n", use.m_tick );
-		}
-		for( const link_t& link : demo.m_links ) {
-			if( link.m_kind != link_kind_t::gel )
-				continue;
-			items.push_back( make( body_item_kind_t::gel, link.m_used, link.m_used ) );
-			items.back( ).m_place = link.m_place;
-			items.back( ).m_power = link.m_power;
 		}
 		std::stable_sort( items.begin( ), items.end( ), []( const body_item_t& left, const body_item_t& right ) {
 			return left.m_tick < right.m_tick;
@@ -381,11 +494,13 @@ namespace p2sr::recorded_partner {
 			const demos::track_moment_t* there = runner ? moment_at( runner->m_moments, flight.m_takeoff ) : nullptr;
 			flight.m_first_item                = from( flight.m_takeoff + 1 );
 			flight.m_item_count                = from( ( flight.m_landing < 0 ? last : flight.m_landing ) + 1 ) - flight.m_first_item;
-			if( there )
-				flight.m_runner = there->m_position;
 			for( std::size_t index = flight.m_first_item; index < flight.m_first_item + flight.m_item_count; ++index ) {
 				body_item_t& item = items[ index ];
-				item.m_verdict    = verdict_of( demo, item, flight.m_takeoff, partner, runner );
+				item.m_verdict    = verdict_of( demo, item, flight.m_takeoff, runner );
+				if( item.m_kind == body_item_kind_t::gate )
+					item.m_state_age = flight.m_takeoff - demo.m_gate_changes[ static_cast< std::size_t >( item.m_state ) ].m_tick;
+				if( item.m_kind == body_item_kind_t::gate && flight.m_landing >= 0 )
+					item.m_landing = stood_on( partner, flight.m_landing ) == demo.m_gate_changes[ static_cast< std::size_t >( item.m_state ) ].m_entity;
 				if( item.m_verdict != body_verdict_t::trusted || there )
 					continue;
 				item.m_verdict = body_verdict_t::ignored;
@@ -396,33 +511,65 @@ namespace p2sr::recorded_partner {
 
 	body_reason_t step_blocked( const replay_demo_t& demo, std::int32_t tick, const body_world_t& world ) noexcept {
 		const vector_t from = place_at( demo, tick - 1 ), to = place_at( demo, tick );
-		bool           trips{ };
+		bool           trips{ }, on_runner{ };
 		for( const body_item_t& item : demo.m_items ) {
 			if( item.m_tick > tick )
 				break;
 			// a gate is only looked at before a jump: here its entities are in the way or not.
 			if( item.m_until < tick || item.m_kind == body_item_kind_t::gate )
 				continue;
-			const body_reason_t reason = missing( demo, item, to, world );
+			// a moving floor it lands on may come a few ticks later than the
+			// run's (Funnel Maze's ramp). a bridge has to be there.
+			const bool lands = item.m_kind == body_item_kind_t::floor && item.m_carrier < 0 && tick < item.m_tick + max_step && item.m_tick > 0 &&
+			                   !demo.m_on_ground[ static_cast< std::size_t >( item.m_tick ) - 1 ];
+			const body_reason_t reason = lands ? body_reason_t::none : missing( demo, item, tick, world );
 			if( reason != body_reason_t::none )
 				return reason;
 			trips |= item.m_kind == body_item_kind_t::trip;
+			on_runner |= item.m_on_runner;
 		}
-		if( trips || world.m_portal_near( world.m_context, from, portal_zone ) || world.m_portal_near( world.m_context, to, portal_zone ) )
-			return body_reason_t::none;
-		return in_way( demo, tick, from, to, world );
+		// the runner is asked about near a portal too: only what the portal is
+		// on can't be swept there. they have no step to climb, so down to its
+		// feet, unless the run's partner stood on them. out of a portal it is
+		// there at once; else an overlap ends by the partner going on.
+		if( world.m_players_collide ) {
+			const way_t way = sweep_body( demo, tick, trips ? to : from, to, on_runner ? body_lift : 0.0f, { &world.m_runner_entity, 1 }, world );
+			if( way.m_blocked || ( trips && way.m_solid ) )
+				return body_reason_t::runner;
+		}
+		return can_sweep( demo, tick, world ) ? in_way( demo, tick, from, to, world ) : body_reason_t::none;
 	}
 
 	body_reason_t flight_blocked( const replay_demo_t& demo, const flight_t& flight, const body_world_t& world ) noexcept {
-		const bool ready = world.m_runner.m_known && apart( world.m_runner.m_position, flight.m_runner ) <= ready_reach;
 		for( std::size_t index = flight.m_first_item; index < flight.m_first_item + flight.m_item_count; ++index ) {
 			const body_item_t& item = demo.m_items[ index ];
-			if( item.m_verdict == body_verdict_t::ignored || ( item.m_verdict == body_verdict_t::trusted && ready ) )
+			if( item.m_verdict == body_verdict_t::ignored )
 				continue;
-			const body_reason_t reason = missing( demo, item, place_at( demo, item.m_tick ), world );
-			if( reason != body_reason_t::none )
-				return item.m_verdict == body_verdict_t::required ? reason : body_reason_t::ready;
+			const body_reason_t reason = missing( demo, item, item.m_tick, world );
+			if( reason == body_reason_t::none )
+				continue;
+			if( item.m_verdict == body_verdict_t::required )
+				return reason;
+			if( !world.m_runner.m_known || !was_near( demo.m_runner_moments, flight.m_takeoff, item.m_trusted_until, world.m_runner.m_position, ready_reach ) )
+				return body_reason_t::ready;
 		}
 		return body_reason_t::none;
+	}
+
+	body_step_t next_step( const replay_demo_t& demo, std::int32_t tick, const body_world_t& world ) noexcept {
+		if( tick < 0 || static_cast< std::size_t >( tick ) + 1 >= demo.m_on_ground.size( ) )
+			return { body_choice_t::go, body_reason_t::none };
+		const bool    grounded = demo.m_on_ground[ static_cast< std::size_t >( tick ) ];
+		body_reason_t reason   = step_blocked( demo, tick + 1, world );
+		if( reason == body_reason_t::none && grounded && !demo.m_on_ground[ static_cast< std::size_t >( tick ) + 1 ] ) {
+			const auto flight = std::lower_bound( demo.m_flights.begin( ), demo.m_flights.end( ), tick, []( const flight_t& one, std::int32_t wanted ) {
+				return one.m_takeoff < wanted;
+			} );
+			if( flight != demo.m_flights.end( ) && flight->m_takeoff == tick )
+				reason = flight_blocked( demo, *flight, world );
+		}
+		if( reason == body_reason_t::none )
+			return { body_choice_t::go, reason };
+		return { grounded ? body_choice_t::stand : body_choice_t::release, reason };
 	}
 }

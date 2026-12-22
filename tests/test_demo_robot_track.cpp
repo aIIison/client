@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstdio>
 #include <string>
+#include <utility>
 #include <vector>
 
 // both robots' paths from one coop demo (#1418, docs/re/demo_playback.md,
@@ -223,7 +224,27 @@ namespace p2sr::tests {
 			return good;
 		}
 
+		// a guest's ground from the host's demo, but its own while the host
+		// didn't see it (12 to 20) and after the host's last tick (30).
+		bool test_take_grounds( ) {
+			robot_track_t own, host;
+			own.m_grounds  = { { 1, 0 }, { 7, 5 }, { 13, -1 }, { 16, 6 }, { 25, 0 }, { 34, 7 } };
+			host.m_grounds = { { 1, 0 }, { 6, 5 }, { 10, -1 }, { 24, 0 } };
+			host.m_moments = { { 1, { }, { }, false }, { 30, { }, { }, false } };
+			host.m_gaps    = { { 12, 20 } };
+			demos::take_grounds( own, host );
+			for( const auto& [ tick, ground ] : { std::pair{ 0, -1 }, { 5, 0 }, { 6, 5 }, { 9, 5 }, { 10, -1 }, { 13, -1 }, { 15, -1 }, { 16, 6 }, { 19, 6 }, { 20, -1 }, { 24, 0 }, { 33, 0 }, { 34, 7 } } ) {
+				if( demos::ground_at( own, tick ) != ground )
+					return false;
+			}
+			robot_track_t alone;
+			alone.m_grounds = { { 3, 4 } };
+			demos::take_grounds( alone, { } );
+			return demos::ground_at( alone, 3 ) == 4;
+		}
+
 		const test_t tests[]{
+		    { "robot track take grounds", test_take_grounds },
 		    { "robot track online", test_robot_track_online },
 		    { "robot track split screen", test_robot_track_split_screen },
 		    { "robot track single player", test_robot_track_single_player },

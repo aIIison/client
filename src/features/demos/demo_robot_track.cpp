@@ -220,8 +220,10 @@ namespace p2sr::demos {
                         const track_moment_t moment{ tick, position, { player.m_pitch, player.m_yaw, 0.0f }, player.m_ducked || ( player.m_flags & flag_ducking ) != 0 };
                         add_moment( both.m_tracks[ index ].m_moments, moment );
                         std::vector< track_ground_t >& grounds = both.m_tracks[ index ].m_grounds;
-                        if( grounds.empty( ) || grounds.back( ).m_entity != player.m_ground )
-                            grounds.push_back( { tick, player.m_ground } );
+                        const char*                    under   = reading->m_entities.entity_class( player.m_ground );
+                        const std::int32_t             ground  = under && std::strcmp( under, "CPSCollisionEntity" ) == 0 ? 0 : player.m_ground;
+                        if( grounds.empty( ) || grounds.back( ).m_entity != ground )
+                            grounds.push_back( { tick, ground } );
                         std::vector< track_ground_t >& funnels = both.m_tracks[ index ].m_funnels;
                         if( funnels.empty( ) ? player.m_funnel >= 0 : funnels.back( ).m_entity != player.m_funnel )
                             funnels.push_back( { tick, player.m_funnel } );
@@ -333,6 +335,31 @@ namespace p2sr::demos {
 
 	std::int32_t funnel_at( const robot_track_t& track, std::int32_t tick ) noexcept {
 		return entity_at( track.m_funnels, tick );
+	}
+
+	void take_grounds( robot_track_t& track, const robot_track_t& host ) {
+		if( host.m_grounds.empty( ) || host.m_moments.empty( ) )
+			return;
+		std::vector< track_ground_t > out;
+		std::vector< track_gap_t >    unseen = host.m_gaps;
+		if( unseen.empty( ) || unseen.back( ).m_to >= 0 )
+			unseen.push_back( { host.m_moments.back( ).m_tick, -1 } );
+		std::int32_t from = std::numeric_limits< std::int32_t >::min( );
+		const auto   add  = [ & ]( const robot_track_t& of, std::int32_t until ) {
+            if( const std::int32_t ground = entity_at( of.m_grounds, from ); from > of.m_grounds.front( ).m_tick )
+                out.push_back( { from, ground } );
+            std::copy_if( of.m_grounds.begin( ), of.m_grounds.end( ), std::back_inserter( out ), [ & ]( const track_ground_t& one ) {
+                return one.m_tick >= from && one.m_tick < until && ( out.empty( ) || one.m_tick > out.back( ).m_tick );
+            } );
+            from = until;
+		};
+		for( const track_gap_t& gap : unseen ) {
+			add( host, gap.m_from + 1 );
+			if( !track.m_grounds.empty( ) )
+				add( track, gap.m_to < 0 ? std::numeric_limits< std::int32_t >::max( ) : gap.m_to );
+			from = gap.m_to;
+		}
+		track.m_grounds = std::move( out );
 	}
 
 	void continue_track( robot_track_t& track, const robot_track_t& seen ) {

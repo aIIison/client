@@ -3,16 +3,22 @@
 # drive, the game's own physics, moved only by p2sr_test_teleport, so a rule
 # that only works when the player repeats the recording fails here. Each
 # scenario is a .cfg next to this script, run hidden through
-# scripts/game_test.ps1 with a user data folder of its own that holds
-# Vertical Flings' world record board demos in demo_cache, the partner
-# orange. The script then checks the scenario's lines in logs/console.log
-# and exits 1 when one is missing or off:
+# scripts/game_test.ps1 with a user data folder of its own that holds the
+# chamber's world record board demos in demo_cache. The script then checks
+# the scenario's lines in logs/console.log and exits 1 when one is missing or
+# off:
 # - partner_off_recording_vertical_flings.cfg: orange stands at its portal
 #   hold before its shot at 864, goes on within 60 ticks of the player's trip
-#   through the pair, then stands for @exit_door at 1172; the player put into
-#   the exit's box there has it catch up;
+#   through the pair, then its body stands at the shut @exit_door (#1551); the
+#   player put into the exit's box there has it catch up;
 # - partner_off_recording_absent.cfg: orange stands at its first portal hold
-#   (780) and goes on once the player is dropped through the pair.
+#   (780) and goes on once the player is dropped through the pair;
+# - partner_off_recording_in_the_way.cfg (Flings, blue): its body stands
+#   against the player put on its path, never in it, goes on once the player is
+#   away, then stands for the player's portals, short of the airlock (#1551);
+# - partner_off_recording_own_bridge.cfg (Wall Block, orange): with no player
+#   there its body goes over the bridge its own portals carry, then it stands
+#   at its join wait for good (#1551).
 # The runs play one server tick a frame as fast as the computer draws
 # (game_test.ps1 -Fast); -RealTime plays them at the game's own speed.
 # Each run's log stays in <Out>/<scenario>.log.
@@ -34,8 +40,13 @@ if (-not $Demos -or -not (Test-Path -LiteralPath $Demos)) { Write-Error 'no demo
 if (-not $Out) { $Out = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-partner-off-recording-' + (Get-Date -Format 'yyyyMMdd-HHmmss')) }
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 
-# Vertical Flings' WR (as in partner_full_runs.ps1): blue the host's demo, orange the guest's.
-$boards = @('95163', '95164')
+# each scenario's chamber's WR (as in partner_full_runs.ps1), blue's demo and orange's, and the partner's robot.
+$scenarios = [ordered]@{
+    vertical_flings = @{ Boards = @('95163', '95164'); Robot = 'orange' }
+    absent          = @{ Boards = @('95163', '95164'); Robot = 'orange' }
+    in_the_way      = @{ Boards = @('131849', '131850'); Robot = 'blue' }
+    own_bridge      = @{ Boards = @('111166', '111165'); Robot = 'orange' }
+}
 $failed = $false
 
 # the first line at or after $from that matches: its index and match, or $null.
@@ -51,11 +62,19 @@ function Test-Check([string]$name, [bool]$ok, [string]$detail) {
     if (-not $ok) { $script:failed = $true }
 }
 
-foreach ($scenario in @('vertical_flings', 'absent')) {
+# a player's place at each p2sr_debug_drive line from $from on.
+function Get-Places([string[]]$lines, [int]$player, [int]$from) {
+    for ($index = $from; $index -lt $lines.Count; $index++) {
+        $place = [regex]::Match($lines[$index], "p2sr_debug_drive: player $player known 1 at (\S+) (\S+) (\S+)")
+        if ($place.Success) { , @(1..3 | ForEach-Object { [double]::Parse($place.Groups[$_].Value, [Globalization.CultureInfo]::InvariantCulture) }) }
+    }
+}
+
+foreach ($scenario in $scenarios.Keys) {
     $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Force -Path (Join-Path $data 'demo_cache') | Out-Null
-    foreach ($id in $boards) { Copy-Item -LiteralPath (Join-Path $Demos "board_$id.dem") -Destination (Join-Path $data 'demo_cache') }
-    Write-TestSettings $data "recorded_partner_robot = `"orange`"`n"
+    foreach ($id in $scenarios[$scenario].Boards) { Copy-Item -LiteralPath (Join-Path $Demos "board_$id.dem") -Destination (Join-Path $data 'demo_cache') }
+    Write-TestSettings $data "recorded_partner_robot = `"$($scenarios[$scenario].Robot)`"`n"
     $arguments = @{ Script = (Join-Path $PSScriptRoot "partner_off_recording_$scenario.cfg"); DataFolder = $data; TimeoutSeconds = 300; Fast = -not $RealTime }
     if ($Build) { $arguments.Build = $Build }
     if ($Game) { $arguments.Game = $Game }
@@ -91,10 +110,39 @@ foreach ($scenario in @('vertical_flings', 'absent')) {
         $goes = if ($on) { [int]$stand.Match.Groups[2].Value + [int]$on.Match.Groups[1].Value } else { -1 }
         Test-Check 'goes on within 60 ticks of the trip' ($on -and $trip -ge 0 -and $goes -ge $trip - 1 -and $goes -le $trip + 60) "server tick $goes"
 
-        $door = if ($on) { Find-Line $lines 'recorded_partner: stands at track tick 1172 \(server tick \d+\) for its gate wait link \(@exit_door' $on.Index } else { $null }
-        Test-Check 'then stands at 1172 for @exit_door' ($null -ne $door) ''
-        $caught = if ($door) { Find-Line $lines 'recorded_partner: caught up from track tick 1172 to meeting point exit' $door.Index } else { $null }
+        # the run's partner goes through @exit_door from 1175 on, once it opens.
+        $door = if ($on) { Find-Line $lines 'recorded_partner: its body stands at track tick (\d+) \(server tick \d+\): door' $on.Index } else { $null }
+        $at = if ($door) { [int]$door.Match.Groups[1].Value } else { -1 }
+        Test-Check 'then its body stands at the shut @exit_door' ($at -ge 1172) "track tick $at"
+        $caught = if ($door) { Find-Line $lines "recorded_partner: caught up from track tick $at to meeting point exit" $door.Index } else { $null }
         Test-Check 'the player in the exit box: caught up' ($null -ne $caught) ''
+    } elseif ($scenario -eq 'in_the_way') {
+        $put = Find-Line $lines 'test teleport: moved' 0
+        $from = if ($put) { $put.Index } else { $lines.Count }
+        $stand = Find-Line $lines 'recorded_partner: its body stands at track tick (\d+) .*: runner' $from
+        Test-Check 'its body stands against the player' ($null -ne $stand) $(if ($stand) { "track tick $($stand.Match.Groups[1].Value)" })
+        # robots are 32 wide and 72 tall; places are printed to a tenth.
+        $blue = @(Get-Places $lines 0 $from)
+        $orange = @(Get-Places $lines 1 $from)
+        $inside = @(for ($index = 0; $index -lt [math]::Min($blue.Count, $orange.Count); $index++) {
+                $apart = @(0..2 | ForEach-Object { [math]::Abs($blue[$index][$_] - $orange[$index][$_]) })
+                if ($apart[0] -lt 31.9 -and $apart[1] -lt 31.9 -and $apart[2] -lt 71.9) { $index }
+            })
+        Test-Check 'the boxes never overlap' ($blue.Count -gt 0 -and $inside.Count -eq 0) "$($inside.Count) of $($blue.Count) places"
+        $on = if ($stand) { Find-Line $lines 'recorded_partner: its body goes on from track tick \d+ after (\d+) ticks \(runner\)' $stand.Index } else { $null }
+        Test-Check 'goes on once the player is away' ($null -ne $on) $(if ($on) { "after $($on.Match.Groups[1].Value) ticks" })
+        $portals = if ($on) { Find-Line $lines 'partner body: stands \(portals\)' $on.Index } else { $null }
+        Test-Check 'then stands for the portals for good' ($null -ne $portals) ''
+        # the airlock is past the pair, at 128 up.
+        Test-Check 'on the floor, short of the airlock' ($blue.Count -gt 0 -and [math]::Abs($blue[-1][2]) -lt 1) "at $($blue[-1] -join ' ')"
+    } elseif ($scenario -eq 'own_bridge') {
+        # the run's orange made the bridge's portal itself at 638 and is on it from 649 on.
+        $body = Find-Line $lines 'recorded_partner: its body stands at track tick (\d+) \(server tick \d+\): (\w+)' 0
+        Test-Check 'its body never stands' ($null -eq $body) $(if ($body) { "track tick $($body.Match.Groups[1].Value), $($body.Match.Groups[2].Value)" })
+        $stand = Find-Line $lines 'recorded_partner: stands at track tick 901 \(server tick \d+\) for its join wait link' 0
+        Test-Check 'stands at 901 for its join wait' ($null -ne $stand) ''
+        $places = @(Get-Places $lines 1 0)
+        Test-Check 'and stays where it stands' ($places.Count -gt 5 -and ($places[-1] -join ' ') -eq ($places[-5] -join ' ')) "at $($places[-1] -join ' ')"
     } else {
         $stand = Find-Line $lines 'recorded_partner: stands at track tick 780 \(server tick \d+\) for its portal hold link' 0
         Test-Check 'stands at 780 for its portal hold' ($null -ne $stand) ''

@@ -1002,8 +1002,18 @@ namespace p2sr::tests {
 			ducked.m_ducked        = true;
 			const vector_t over    = clear_of( { 0.0f, 0.0f, 40.0f }, false, ducked );
 			const vector_t unknown = clear_of( { 10.0f, 0.0f, 0.0f }, false, player_state_t{ } );
-			const bool     clear   = std::fabs( aside.m_x - 32.05f ) < 0.001f && aside.m_y == 0.0f && std::fabs( on_top.m_z - 72.05f ) < 0.001f && on_top.m_x == 0.0f &&
-			                   std::fabs( under.m_z + 72.05f ) < 0.001f && apart_x.m_x == 40.0f && over.m_z == 40.0f && low.m_z == -40.0f && unknown.m_x == 10.0f;
+			bool           clear   = std::fabs( aside.m_x - 32.05f ) < 0.001f && aside.m_y == 0.0f && std::fabs( on_top.m_z - 72.05f ) < 0.001f && on_top.m_x == 0.0f &&
+			             std::fabs( under.m_z + 72.05f ) < 0.001f && apart_x.m_x == 40.0f && over.m_z == 40.0f && low.m_z == -40.0f && unknown.m_x == 10.0f;
+
+			// #1551: with a body, only the rest of its width off them, sideways:
+			// 3 units and a hair, however far they walked into it; on their head
+			// or theirs on it, not at all.
+			const vector_t graze  = beside( { 29.5f, 3.0f, 0.0f }, false, other );
+			const vector_t pushed = beside( { 5.0f, -20.0f, 0.0f }, false, other );
+			const vector_t head   = beside( { 10.0f, 0.0f, 69.0f }, false, other );
+			const vector_t off    = beside( { 33.0f, 0.0f, 0.0f }, false, other );
+			clear                 = clear && std::fabs( graze.m_x - 32.05f ) < 0.001f && graze.m_y == 3.0f && std::fabs( pushed.m_y + 23.05f ) < 0.001f && pushed.m_x == 5.0f &&
+			        head.m_x == 10.0f && head.m_z == 69.0f && off.m_x == 33.0f;
 
 			// a press of attack, attack2 or use, not a hold or another button.
 			demos::usercmd_t pressed{ }, held_down{ }, jumping{ };
@@ -1251,6 +1261,10 @@ namespace p2sr::tests {
 				};
 				sources.m_toast = []( void* context, const char* text ) {
 					static_cast< partner_rig_t* >( context )->m_toasts.emplace_back( text );
+				};
+				sources.m_sweep = []( void*, const vector_t&, const vector_t&, const vector_t&, const vector_t&, const std::int32_t*, std::size_t, std::int32_t, sweep_t& out ) {
+					out = { };
+					return true;
 				};
 				sources.m_name = []( void* context, const char* name ) {
 					static_cast< partner_rig_t* >( context )->m_names.emplace_back( name ? name : "" );
@@ -1891,12 +1905,15 @@ namespace p2sr::tests {
 			replay_sources_t without = sources;
 			without.m_place          = nullptr;
 			unplaced.set_sources( without, "test" );
+			unplaced.set_exact( true );
 			replay_demo_t copy = demo;
 			unplaced.use( copy, 0 );
 			const bool closed = !unplaced.start( 1000 ) && !unplaced.started( );
 
+			// Exact: a body (Adaptive) stops at the other player instead.
 			Replay replay;
 			replay.set_sources( sources, "test" );
+			replay.set_exact( true );
 			replay.use( demo, 0 );
 			player_command_t command{ };
 			const bool       started = closed && replay.start( 1000 ) && rig.m_source && rig.m_source( rig.m_source_context, 1009, command );

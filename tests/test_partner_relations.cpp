@@ -232,10 +232,11 @@ namespace p2sr::tests {
 			void trip( robot_track_t& track, const vector_t& to ) {
 				moves( track, track.m_moments.back( ).m_tick + 1, to );
 			}
-			// off the ground from its first tick there to the tick it lands on.
+			// off the ground from its first tick there to the tick it lands on:
+			// the packet after each shows it.
 			void flies( robot_track_t& track, std::int32_t from, std::int32_t landing ) {
-				track.m_grounds.push_back( { from, -1 } );
-				track.m_grounds.push_back( { landing, 0 } );
+				track.m_grounds.push_back( { from + 1, -1 } );
+				track.m_grounds.push_back( { landing + 1, 0 } );
 			}
 			// the partner's portals: the first up from tick 10, the second as
 			// given. the shots are outcome_early before what they changed.
@@ -665,7 +666,7 @@ namespace p2sr::tests {
 			return jumps && none;
 		}
 
-		// the runner takes off after 30 (its motion says so from 30 on) and is caught by a portal shot at 44
+		// the runner takes off after 30 and is caught by a portal shot at 44
 		// (up at 50) as it falls to the wall at 69.
 		bool test_tie_sync( ) {
 			run_t run;
@@ -683,7 +684,7 @@ namespace p2sr::tests {
 			run_t flown  = run;
 			run.build( );
 			const tie_t* sync = run.tie( tie_kind_t::sync );
-			const bool   tied = sync && run.m_demo.m_ties.size( ) == 1 && sync->m_takeoff == 29 && sync->m_block == 30 && sync->m_end == 69 && sync->m_landing == 90 && sync->m_landing_place.m_x == 2200.0f;
+			const bool   tied = sync && run.m_demo.m_ties.size( ) == 1 && sync->m_takeoff == 30 && sync->m_block == 31 && sync->m_end == 69 && sync->m_landing == 90 && sync->m_landing_place.m_x == 2200.0f;
 
 			// placed before the runner took off, and never moved: nothing to wait for.
 			before.m_demo.m_gates.back( ).m_open = 25;
@@ -727,7 +728,7 @@ namespace p2sr::tests {
 			// caught in the air, thrown during the jump: in step with it.
 			const run_t  flying = throw_run( 110, 85 );
 			const tie_t* sync   = flying.tie( tie_kind_t::sync );
-			const bool   caught = sync && flying.m_demo.m_ties.size( ) == 1 && sync->m_takeoff == 84 && sync->m_block == 85 && sync->m_end == 110;
+			const bool   caught = sync && flying.m_demo.m_ties.size( ) == 1 && sync->m_takeoff == 85 && sync->m_block == 86 && sync->m_end == 110;
 
 			// at rest for a while: anyone's.
 			const run_t resting = throw_run( 160, 200 );

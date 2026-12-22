@@ -23,11 +23,17 @@ namespace p2sr::partner_sync {
 		bridge,
 		funnel,
 		gel,
+		way,      // the runner out of the partner's way
+		blocked,  // a bridge out of its way
+		floor,    // something to stand on
 	};
 
 	// the wait as the cue and the status line say it, after "Partner
 	// waiting": "for your portal", "for the door", "for you to come through".
 	const char* waits_for( wait_t wait ) noexcept;
+	// what the partner's body stands for, as the whole cue: "You are in the
+	// partner's way". null for a wait it never stands for.
+	const char* stands_for( wait_t wait ) noexcept;
 	// the same for the pill of a wait that ended, after "Waited 0.40": only
 	// the hold reads otherwise ("to let you through").
 	const char* waited_for( wait_t wait ) noexcept;
@@ -54,6 +60,7 @@ namespace p2sr::partner_sync {
 		std::int32_t m_reference{ };
 		wait_t       m_wait{ };
 		bool         m_orange{ };
+		bool         m_stand{ };  // a wait of the partner's body: the cue is stands_for
 	};
 
 	// the level's waits, for the run-finished panel. shortcut: its first

@@ -258,6 +258,10 @@ namespace p2sr::sandbox {
 				m_partner_sync_hud.show( { kind_t::waiting, 0, nullptr, 0, 0, wait_t::portal } );
 			} else if( layout == "partner-door" ) {
 				m_partner_sync_hud.show( { kind_t::waiting, 0, nullptr, 0, 0, wait_t::door } );
+			} else if( layout == "partner-stand" ) {
+				partner_sync::event_t event{ kind_t::waiting, 0, nullptr, 0, 0, wait_t::way };
+				event.m_stand = true;
+				m_partner_sync_hud.show( event );
 			} else if( layout == "partner-join" ) {
 				m_partner_sync_hud.show( { kind_t::waiting, 0, nullptr, 0, 0, wait_t::join } );
 			} else if( layout == "partner-hold" ) {

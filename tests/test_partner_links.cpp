@@ -909,10 +909,10 @@ namespace p2sr::tests {
 		}
 
 		// the touch at 664 has orange in the air, the one at 956 has it
-		// standing on a ledge (an entity, not blue).
+		// standing on a ledge by a portal, the portal's copy of the world, not blue.
 		bool multifling( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& partner ) {
 			return contact_near( demo, link_side_t::wait, 658, 670 ) && demos::ground_at( partner, 664 ) < 0 && !contact_near( demo, link_side_t::wait, 950, 966 ) &&
-			       demos::ground_at( partner, 958 ) > 2;
+			       demos::ground_at( partner, 958 ) == 0;
 		}
 
 		// blue passes @exit_door at 1381; the door opened at 1202 (sequence 1)

@@ -326,6 +326,28 @@ namespace p2sr::tests {
 			       changes[ 0 ].m_position.m_z == 676.0f;
 		}
 
+		// a floor button tapped between two packets (Team Retrieval's button1):
+		// the same animation, started twice.
+		bool test_press_tapped( ) {
+			demos::PressTracker                  tracker;
+			std::vector< demos::press_change_t > changes;
+			const auto                           packet = [ & ]( std::int32_t tick, std::int64_t sequence, std::int64_t started ) {
+                for( const auto& [ name, integer ] : { std::pair{ "m_nSequence", sequence }, std::pair{ "m_nNewSequenceParity", started } } ) {
+                    demos::send_prop_t prop{ };
+                    prop.m_name = name;
+                    demos::prop_value_t value{ };
+                    value.m_integer = integer;
+                    tracker.prop( 64, "CPropFloorButton", prop, value, false );
+                }
+                tracker.packet( tick, changes );
+			};
+			packet( 100, 1, 7 );
+			packet( 110, 1, 1 );
+			const bool tapped = changes.size( ) == 2 && changes[ 0 ].m_down && !changes[ 1 ].m_down && changes[ 0 ].m_tick == 110 && changes[ 1 ].m_tick == 110;
+			packet( 120, 2, 2 );
+			return tapped && changes.size( ) == 3 && changes[ 2 ].m_down;
+		}
+
 		gate_change_t change( std::int32_t tick, std::int32_t entity, const char* name, gate_prop_t prop, std::int64_t value, std::uint8_t seen, const vector_t& at = { } ) {
 			gate_change_t made{ };
 			made.m_tick   = tick;
@@ -507,6 +529,12 @@ namespace p2sr::tests {
 			const char*                    m_field{ };
 			std::int64_t                   m_value{ };
 			player_state_t                 m_runner{ };
+			// what a sweep of the partner's body hits (-1: nothing), and
+			// whether there is a floor under it.
+			std::int32_t m_in_way{ -1 };
+			bool         m_floor{ true };
+			bool         m_trace{ true };  // the game has the sweep
+			std::int32_t m_under{ -1 };    // what a sweep of the runner's wider body hits
 
 			// holds: the partner keeps what it holds in its hands (m_move, a no-op).
 			explicit hold_rig_t( recorded_partner::replay_demo_t demo = walking_run( ), bool holds = false ) {
@@ -555,10 +583,30 @@ namespace p2sr::tests {
 				};
 				sources.m_field = []( void* context, std::int32_t index, const char* field, std::int64_t& value ) {
 					const auto& rig = *static_cast< hold_rig_t* >( context );
+					// the door's part.
+					if( index == 6 && std::strcmp( field, "m_hOwnerEntity" ) == 0 ) {
+						value = 5;
+						return true;
+					}
+					// the runner is on nothing the game names.
+					if( index == 2 && std::strcmp( field, "m_hGroundEntity" ) == 0 ) {
+						value = -1;
+						return true;
+					}
 					if( !rig.m_field || std::strcmp( field, rig.m_field ) != 0 || index < 0 || static_cast< std::size_t >( index ) >= rig.m_entities.size( ) ||
 					    !rig.m_entities[ index ].m_class )
 						return false;
 					value = rig.m_value;
+					return true;
+				};
+				sources.m_sweep = []( void* context, const vector_t&, const vector_t&, const vector_t&, const vector_t& maxs, const std::int32_t* only, std::size_t count,
+				                      std::int32_t, sweep_t& out ) {
+					const auto& rig = *static_cast< hold_rig_t* >( context );
+					if( !rig.m_trace )
+						return false;
+					out          = { };
+					out.m_hit    = only ? std::find( only, only + count, maxs.m_x > recorded_partner::body_half ? rig.m_under : rig.m_in_way ) != only + count : rig.m_floor;
+					out.m_entity = out.m_hit && only ? rig.m_in_way : 0;
 					return true;
 				};
 				sources.m_context = this;
@@ -649,12 +697,12 @@ namespace p2sr::tests {
 			partner_outcome_t bad = press;
 			copy_text( bad.m_name, sizeof( bad.m_name ), "a\"b" );
 			const bool refused = !relay_command( bad, 1, nullptr, at, quoted ) && !deliver_command( bad, 1, nullptr, at, quoted );
-			// an unnamed button (#1521): ours at the run's index, where the run's stood.
+			// an unnamed button (#1521): the one of its class where the run's stood.
 			partner_outcome_t unnamed = press;
 			unnamed.m_name[ 0 ]       = '\0';
-			std::string by_index;
-			const bool  indexed = relay_command( unnamed, 1, nullptr, at, by_index ) && has( by_index, "EntIndexToHScript(110)" ) &&
-			                     has( by_index, "Vector(4040.00,-470.50,160.00)" );
+			std::string by_class;
+			const bool  placed = relay_command( unnamed, 1, "prop_button", unnamed.m_position, by_class ) && by_class.size( ) < 512 &&
+			                    has( by_class, R"(FindByClassnameNearest("prop_button",Vector(4040.00,-470.50,160.00),32))" ) && !relay_command( unnamed, 1, nullptr, at, none );
 
 			const auto delivers = [ & ]( outcome_kind_t kind, const char* part ) {
 				partner_outcome_t one = kind == outcome_kind_t::pickup || kind == outcome_kind_t::drop ? pickup : press;
@@ -675,10 +723,10 @@ namespace p2sr::tests {
 			                   !relay_heard( "p2sr_outcome", "FireUser4", "p2sr 1 110 1 2", slot, entity, down ) &&
 			                   !relay_heard( "p2sr_outcome", "FireUser4", "p2sr 1 110", slot, entity, down ) &&
 			                   !relay_heard( "p2sr_outcome", "FireUser4", nullptr, slot, entity, down );
-			if( !( relays && refused && indexed && delivered && heard ) )
-				std::printf( "    outcome commands: relays %d (%s) refused %d indexed %d (%s) delivered %d (%s) heard %d\n", relays, relay.c_str( ), refused, indexed,
-				             by_index.c_str( ), delivered, line.c_str( ), heard );
-			return relays && refused && indexed && delivered && heard;
+			if( !( relays && refused && placed && delivered && heard ) )
+				std::printf( "    outcome commands: relays %d (%s) refused %d placed %d (%s) delivered %d (%s) heard %d\n", relays, relay.c_str( ), refused, placed,
+				             by_class.c_str( ), delivered, line.c_str( ), heard );
+			return relays && refused && placed && delivered && heard;
 		}
 
 		// #1004, the ten coop world records with board demos
@@ -1743,6 +1791,7 @@ namespace p2sr::tests {
 
 		// a link of the walking run blocking at 650 (-1: committed, used at
 		// 660), made and used there, its gate a door at entity 5.
+		// a gate link's is a fizzler: a door the body asks for itself.
 		recorded_partner::link_t link_at( recorded_partner::link_kind_t kind, recorded_partner::link_side_t side, std::int32_t block = 650 ) {
 			recorded_partner::link_t link{ };
 			link.m_kind        = kind;
@@ -1755,7 +1804,7 @@ namespace p2sr::tests {
 			link.m_meeting     = -1;
 			link.m_reach       = -1.0f;
 			gate_t& door       = link.m_gates[ 0 ];
-			door               = named( "door", gate_kind_t::door );
+			door               = named( "door", gate_kind_t::fizzler );
 			door.m_entity      = 5;
 			door.m_prop        = gate_prop_t::sequence;
 			door.m_values[ 0 ] = 1;
@@ -1991,15 +2040,11 @@ namespace p2sr::tests {
 			portal.m_gates[ 1 ]            = named( "blue portal 2", gate_kind_t::portal );
 			portal.m_gates[ 0 ].m_position = entry;
 			portal.m_gates[ 1 ].m_position = exit;
-			hold_rig_t swapped( linked_run( { portal } ) );
-			portal_world( swapped, exit, entry, false );
-			swapped.m_replay.start( 1000 );
-			swapped.follow( 1000, 1150 );
-			const bool waits = swapped.m_replay.track( ) == 650.0;
-			for( std::int32_t index : { 20, 21 } )
-				swapped.m_entities[ static_cast< std::size_t >( index ) ].m_placed = true;
-			swapped.follow( 1151, 1151 );
-			const bool through = waits && swapped.m_replay.track( ) == 651.0;
+			// the pair is the body's: no link stands for it.
+			hold_rig_t free( linked_run( { portal } ) );
+			portal_world( free, exit, entry, false );
+			free.m_replay.start( 1000 );
+			const bool body = on_time( free, 1000, 1080 ) && free.m_replay.waited( ) == 0;
 
 			// the test drive plays exact, but its trip waits in the air for the pair.
 			hold_rig_t drive( linked_run( { portal } ) );
@@ -2014,26 +2059,16 @@ namespace p2sr::tests {
 			drive.follow( 1151, 1152 );
 			const bool drive_goes = drive_waits && drive.m_replay.track( ) > 650.0;
 
-			hold_rig_t standing( linked_run( { portal } ) );
-			portal_world( standing, entry, exit, true );
-			standing.m_replay.start( 1000 );
-			const bool before = on_time( standing, 1000, 1080 ) && standing.m_replay.waited( ) == 0;
-
-			portal.m_lag = 20;
-			hold_rig_t moved( linked_run( { portal } ) );
-			portal_world( moved, entry, exit, true );
-			moved.m_replay.start( 1000 );
-			moved.follow( 1000, 1025 );
-			moved.m_entities[ 20 ].m_position = { 100.0f, 200.0f, 50.0f };
-			moved.follow( 1026, 1030 );
-			const link_state_t& state         = moved.m_replay.link_states( )[ 0 ];
-			const bool          off           = state.m_since < 0 && !state.m_free;
-			moved.m_entities[ 20 ].m_position = entry;
-			moved.follow( 1031, 1060 );
-			const bool back = off && state.m_since == 1031 && state.m_free;
-			if( !( through && before && back && drive_goes ) )
-				std::printf( "    clock portal wait: through %d (%d) before %d back %d (%d) drive %d (%d)\n", through, waits, before, back, off, drive_goes, drive_waits );
-			return through && before && back && drive_goes;
+			// either portal may be either end.
+			hold_rig_t swapped( linked_run( { portal } ) );
+			swapped.m_replay.set_exact( true );
+			swapped.m_replay.set_trips_wait( true );
+			portal_world( swapped, exit, entry, true );
+			swapped.m_replay.start( 1000 );
+			const bool before = on_time( swapped, 1000, 1080 );
+			if( !( body && before && drive_goes ) )
+				std::printf( "    clock portal wait: body %d before %d drive %d (%d)\n", body, before, drive_goes, drive_waits );
+			return body && before && drive_goes;
 		}
 
 		// portal hold (AT7): its next shot (the block at 660) waits for the
@@ -2098,7 +2133,6 @@ namespace p2sr::tests {
 			    door, [ & ] { door.m_value = 1; }, "gate wait by value" );
 
 			link_t fizzler              = link_at( link_kind_t::gate, link_side_t::wait );
-			fizzler.m_gates[ 0 ].m_kind = gate_kind_t::fizzler;
 			fizzler.m_gates[ 0 ].m_prop = gate_prop_t::disabled;
 			hold_rig_t field( linked_run( { fizzler } ) );
 			door_world( field, 0 );
@@ -2107,12 +2141,22 @@ namespace p2sr::tests {
 			    field, [ & ] { field.m_value = 1; }, "gate wait by m_bDisabled" );
 
 			link_t mover              = link_at( link_kind_t::gate, link_side_t::wait );
-			mover.m_gates[ 0 ].m_kind = gate_kind_t::mover;
 			mover.m_gates[ 0 ].m_prop = gate_prop_t::movement;
 			hold_rig_t part( linked_run( { mover } ) );
 			door_world( part, 0 );
 			const bool by_part = stands_then_goes(
 			    part, [ & ] { part.m_entities[ 5 ].m_position = { 0.0f, 0.0f, 50.0f }; }, "gate wait by a moved part" );
+
+			// a door or moving part is the body's: no link stands for it.
+			bool body = true;
+			for( const gate_kind_t kind : { gate_kind_t::door, gate_kind_t::mover } ) {
+				link_t gate              = link_at( link_kind_t::gate, link_side_t::wait );
+				gate.m_gates[ 0 ].m_kind = kind;
+				hold_rig_t shut( linked_run( { gate } ) );
+				door_world( shut, 0 );
+				shut.m_replay.start( 1000 );
+				body = body && on_time( shut, 1000, 1080 ) && shut.m_replay.waited( ) == 0;
+			}
 
 			hold_rig_t unreadable( linked_run( { link_at( link_kind_t::gate, link_side_t::wait ) } ) );
 			door_world( unreadable, 0 );
@@ -2121,7 +2165,7 @@ namespace p2sr::tests {
 			const bool never = on_time( unreadable, 1000, 1080 ) && unreadable.m_replay.waited( ) == 0;
 			if( !never )
 				std::printf( "    gate wait unreadable: %.2f\n", unreadable.m_replay.track( ) );
-			return by_value && by_disabled && by_part && never;
+			return by_value && by_disabled && by_part && body && never;
 		}
 
 		// joins, presses (the runner's part heard, or the partner first),
@@ -2199,6 +2243,20 @@ namespace p2sr::tests {
 			carried.m_made = 610;
 			auto carrying  = rig_for( carried );
 			all            = stands_then_goes( *carrying, runner_to( *carrying, { 50.0f, 0.0f, hull_height } ), "contact, the runner on the partner" ) && all;
+
+			// jumping off the partner's bridge at once, the runner never has it
+			// as their ground (Cooperative Bridges).
+			link_t bridge = link_at( link_kind_t::carrier, link_side_t::hold );
+			bridge.m_made = 610;
+			auto bridged  = std::make_unique< hold_rig_t >( linked_run( { bridge } ) );
+			portal_world( *bridged, { }, { }, true );
+			bridged->m_entities[ 9 ].m_class = "projected_wall_entity";
+			bridged->m_field                 = "m_hSourcePortal";
+			bridged->m_value                 = 20;  // one of the runner's own
+			bridged->m_under                 = 9;
+			bridged->m_runner.m_known        = true;
+			bridged->m_runner.m_position     = { 300.0f, 200.0f, 10.0f };
+			all                              = stands_then_goes( *bridged, [ &rig = *bridged ] { rig.m_value = 22; }, "carrier hold, the runner touches the bridge" ) && all;
 
 			link_t gate_hold   = link_at( link_kind_t::gate, link_side_t::hold );
 			gate_hold.m_made   = 610;
@@ -2382,6 +2440,148 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// what the partner's body stands for, each before its step from 650 (the
+		// clock shows the recording's 650) and gone at our 1151: the partner
+		// goes on that tick, and is given no commands before.
+		bool test_clock_body( ) {
+			using namespace recorded_partner;
+			const auto run = []( body_item_kind_t kind, std::int32_t from, std::int32_t to ) {
+				replay_demo_t demo = walking_run( );
+				demo.m_on_ground.assign( 700, true );
+				body_item_t item{ };
+				item.m_kind    = kind;
+				item.m_verdict = body_verdict_t::required;
+				item.m_tick    = from;
+				item.m_until   = to;
+				demo.m_items.push_back( item );
+				return demo;
+			};
+			// the game is as world makes it from the start, and as block does from 650.
+			const auto stands = [ & ]( replay_demo_t demo, body_reason_t reason, auto world, auto block, auto free ) {
+				auto rig                 = std::make_unique< hold_rig_t >( std::move( demo ) );
+				rig->m_runner.m_known    = true;
+				rig->m_runner.m_position = { 1000.0f, 1000.0f, 1000.0f };
+				world( *rig );
+				bool ok = rig->m_replay.start( 1000 ) && on_time( *rig, 1000, 1050 );
+				block( *rig );
+				rig->follow( 1051, 1150 );
+				ok = ok && rig->m_replay.track( ) == 650.0 && rig->m_replay.stand( ) == reason && rig->m_replay.stood( ) > 90 && rig->command( 1151 ).m_forward == 0.0f;
+				free( *rig );
+				rig->follow( 1151, 1151 );
+				ok = ok && rig->m_replay.stand( ) == body_reason_t::none && rig->command( 1152 ).m_forward == 1.0f;
+				rig->follow( 1152, 1152 );
+				ok = ok && rig->m_replay.track( ) > 650.0;
+				if( !ok )
+					std::printf( "    clock body: %s fails (%s, track %.2f)\n", body_reason_name( reason ), body_reason_name( rig->m_replay.stand( ) ), rig->m_replay.track( ) );
+				return ok;
+			};
+			const auto nothing = []( hold_rig_t& ) {
+			};
+			// nothing its path needs before its end.
+			const replay_demo_t walk = run( body_item_kind_t::floor, 699, 699 );
+
+			const bool runner = stands(
+			    walk, body_reason_t::runner, nothing, []( hold_rig_t& rig ) { rig.m_in_way = 2; }, []( hold_rig_t& rig ) { rig.m_in_way = -1; } );
+			const bool bridge = stands(
+			    walk, body_reason_t::bridge, nothing,
+			    []( hold_rig_t& rig ) {
+				    rig.m_entities[ 9 ].m_class = "projected_wall_entity";
+				    rig.m_in_way                = 9;
+				    rig.m_replay.portal( { } );  // a placed portal has them looked for at once
+			    },
+			    []( hold_rig_t& rig ) { rig.m_in_way = -1; } );
+			const bool floor = stands(
+			    run( body_item_kind_t::floor, 651, 699 ), body_reason_t::floor, nothing, []( hold_rig_t& rig ) { rig.m_floor = false; }, []( hold_rig_t& rig ) { rig.m_floor = true; } );
+
+			// the door is as the run's partner went past it once it is 1; the
+			// part of it that collides is in the way until then, on the step or
+			// before a jump.
+			replay_demo_t door = run( body_item_kind_t::gate, 651, 680 );
+			door.m_gates.push_back( link_at( link_kind_t::gate, link_side_t::wait ).m_gates[ 0 ] );
+			demos::gate_change_t change{ };
+			copy_text( change.m_name, "door" );
+			change.m_kind   = gate_kind_t::door;
+			change.m_prop   = gate_prop_t::sequence;
+			change.m_value  = 1;
+			change.m_entity = 5;
+			change.m_tick   = 651;
+			door.m_gate_changes.push_back( change );
+			door.m_items[ 0 ].m_gates[ 0 ] = 0;
+			door.m_items[ 0 ].m_state      = 0;
+			const auto shut                = []( hold_rig_t& rig ) {
+                door_world( rig, 0 );
+                rig.m_entities[ 6 ].m_class = "phys_bone_follower";
+                rig.m_in_way                = 6;
+			};
+			const auto open = []( hold_rig_t& rig ) {
+				rig.m_value  = 1;
+				rig.m_in_way = -1;
+			};
+			const bool leaf = stands( door, body_reason_t::door, shut, nothing, open );
+			for( std::size_t tick = 651; tick < 690; ++tick )
+				door.m_on_ground[ tick ] = false;
+			door.m_flights.push_back( { 650, 690, 0, 1 } );
+			const bool jump = stands( door, body_reason_t::door, shut, nothing, open );
+
+			// without a sweep there is no body: the run on its own time.
+			hold_rig_t without( door );
+			without.m_trace  = false;
+			const bool exact = without.m_replay.start( 1000 ) && without.m_replay.exact( ) && on_time( without, 1000, 1080 );
+			return runner && bridge && floor && leaf && jump && exact;
+		}
+
+		// a track tick's command is given once: when its step fails after our
+		// game ran it, or the second of two run in one frame, its shot isn't
+		// fired again as the partner goes on; a loaded clock fires it again.
+		bool test_clock_command_once( ) {
+			using namespace recorded_partner;
+			bool ok = true;
+			for( const std::int32_t frame : { 1, 2 } ) {
+				replay_demo_t demo = walking_run( );
+				demo.m_on_ground.assign( 700, true );
+				const std::int32_t shot = 654 + frame;  // the last step of the frame
+				for( demos::demo_usercmd_t& command : demo.m_commands )
+					command.m_command.m_buttons = command.m_tick == shot ? button_attack : 0u;
+				body_item_t floor{ };
+				floor.m_kind  = body_item_kind_t::floor;
+				floor.m_tick  = shot;
+				floor.m_until = 699;
+				demo.m_items.push_back( floor );
+				hold_rig_t rig( demo );
+				rig.m_replay.start( 1000 );
+				rig.follow( 1000, 1054 );
+				clock_save_t save;
+				rig.m_replay.save_clock( save );
+				const auto fires = [ & ]( std::int32_t tick ) {
+					return ( rig.command( tick ).m_buttons & button_attack ) != 0;
+				};
+				const auto play = [ & ] {
+					bool fired = false;
+					for( std::int32_t tick = 1055; tick <= 1054 + frame; ++tick )
+						fired = fires( tick );
+					return fired && fires( 1054 + frame );  // the engine asks twice for one tick
+				};
+				const bool first = play( );
+				rig.m_floor      = false;
+				rig.follow( 1054 + frame, 1054 + frame );
+				const bool stood = rig.m_replay.track( ) == shot - 1 && rig.m_replay.stand( ) == body_reason_t::floor;
+				rig.m_floor      = true;
+				bool again       = false;
+				for( std::int32_t tick = 1055 + frame; tick < 1070; ++tick ) {
+					again = again || fires( tick );
+					rig.follow( tick, tick );
+				}
+				const bool went = rig.m_replay.track( ) > 660.0 && rig.command( 1070 ).m_forward == 1.0f;
+				rig.m_replay.load_clock( save );
+				rig.follow( 1054, 1054 );
+				const bool loaded = play( );
+				if( !( first && stood && !again && went && loaded ) )
+					std::printf( "    clock command once (%d a frame): first %d stood %d again %d went %d loaded %d\n", frame, first, stood, again, went, loaded );
+				ok = ok && first && stood && !again && went && loaded;
+			}
+			return ok;
+		}
+
 		// nothing on the per tick path allocates: 1000 ticks standing at a link.
 		bool test_clock_no_allocation( ) {
 			using namespace recorded_partner;
@@ -2414,6 +2614,8 @@ namespace p2sr::tests {
 		    { "partner clock link kinds", test_clock_link_kinds },
 		    { "partner clock catch up and savestates", test_clock_catch_up_and_savestates },
 		    { "partner clock exact", test_clock_exact },
+		    { "partner clock body", test_clock_body },
+		    { "partner clock command once", test_clock_command_once },
 		    { "partner clock no allocation", test_clock_no_allocation },
 		    { "partner clock laser phase", test_clock_laser_phase },
 		    { "partner gates world record laser strikes", test_world_record_laser_strikes },
@@ -2423,6 +2625,7 @@ namespace p2sr::tests {
 		    { "partner gates portal on a panel", test_portal_on_panel },
 		    { "partner gates on a parent", test_gate_on_parent },
 		    { "partner press on a parent", test_press_on_parent },
+		    { "partner press tapped", test_press_tapped },
 		    { "partner gates merge and doors", test_merge_and_doors },
 		    { "partner gates built demo", test_built_demo },
 		    { "partner gates world record demos", test_world_record_demos },
