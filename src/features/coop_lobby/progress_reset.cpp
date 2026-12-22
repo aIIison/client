@@ -1,5 +1,7 @@
 #include "progress_reset.h"
 
+#include <cmath>
+
 namespace p2sr::coop_lobby {
 
 	const char* reset_status_text( bool resetting, reset_mark_t you, reset_mark_t partner, bool guest ) noexcept {
@@ -39,6 +41,48 @@ namespace p2sr::coop_lobby {
 		return cleared ? reset_result_t::done : reset_result_t::dialogue_kept;
 	}
 
+	void ResetWait::begin( ) noexcept {
+		// one count for every wait of this game, never 0: a late answer to
+		// an older reset, the lobby's or Restart's, never confirms this one.
+		static std::uint32_t last_request{ };
+		if( ++last_request == 0 )
+			last_request = 1;
+
+		m_request   = last_request;
+		m_elapsed   = 0.0f;
+		m_sent      = false;
+		m_confirmed = false;
+	}
+
+	// the link's line follows the commands' messages on the same ordered
+	// stream, so the partner's answer means its progress is written. without
+	// a client partner nothing can answer.
+	bool ResetWait::frame( const reset_wait_calls_t& calls, coop_partner_t partner, float frame_time ) {
+		if( std::isfinite( frame_time ) && frame_time > 0.0f )
+			m_elapsed += frame_time;
+		if( !m_sent && partner == coop_partner_t::p2sr && calls.m_send )
+			m_sent = calls.m_send( calls.m_context, m_request );
+		if( m_sent && !m_confirmed && calls.m_confirmed )
+			m_confirmed = calls.m_confirmed( calls.m_context, m_request );
+		if( m_elapsed < send_seconds )
+			return false;
+
+		const bool settled = m_elapsed >= settle_seconds;
+		const bool cleared = calls.m_progress && calls.m_progress( calls.m_context ) == coop_progress_t::cleared;
+		if( !cleared && !settled )
+			return false;
+
+		switch( partner ) {
+		case coop_partner_t::none:
+		case coop_partner_t::splitscreen:
+			return true;
+		case coop_partner_t::stock:
+			return settled;
+		default:
+			return m_confirmed || m_elapsed >= confirm_seconds;
+		}
+	}
+
 	bool ProgressReset::begin( ) {
 		if( active( ) || !m_actions.m_command || !m_actions.m_leave_map )
 			return false;
@@ -46,12 +90,7 @@ namespace p2sr::coop_lobby {
 		m_phase         = reset_phase_t::loading;
 		m_failure       = "";
 		m_elapsed       = 0.0f;
-		m_sent          = false;
 		m_dialogue_kept = false;
-		// a new number per pass, never 0, so a late answer to an older pass
-		// never confirms this one.
-		if( ++m_request == 0 )
-			m_request = 1;
 		return true;
 	}
 
@@ -97,25 +136,16 @@ namespace p2sr::coop_lobby {
 		m_you           = reset_mark_t::reset;
 		m_partner       = reset_mark_t::none;
 		m_phase         = reset_phase_t::settling;
-		m_elapsed       = 0.0f;
+		m_wait.begin( );
 	}
 
-	// the commands' messages reach the partner's game a moment later, on the
-	// same ordered stream as the link's line, so the partner's answer means
-	// its progress is written. without a client partner nothing can answer.
 	void ProgressReset::settle( const reset_frame_t& frame ) {
-		m_elapsed += frame.m_frame_time;
 		const coop_partner_t partner = frame.m_partner;
-		if( !m_sent && partner == coop_partner_t::p2sr && m_actions.m_send )
-			m_sent = m_actions.m_send( m_actions.m_context, m_request );
-
-		const bool confirmed = m_sent && m_actions.m_confirmed && m_actions.m_confirmed( m_actions.m_context, m_request );
-		const bool known     = partner == coop_partner_t::none || partner == coop_partner_t::stock || partner == coop_partner_t::splitscreen;
-		const bool settled   = m_elapsed >= settle_seconds && ( confirmed || known || m_elapsed >= confirm_seconds );
-		if( frame.m_host_in_map && !settled )
+		const bool           arrived = m_wait.frame( { m_actions.m_progress, m_actions.m_send, m_actions.m_confirmed, m_actions.m_context }, partner, frame.m_frame_time );
+		if( frame.m_host_in_map && !arrived )
 			return;
 
-		if( confirmed || partner == coop_partner_t::splitscreen )
+		if( m_wait.confirmed( ) || partner == coop_partner_t::splitscreen )
 			m_partner = reset_mark_t::reset;
 		else if( partner != coop_partner_t::none )
 			m_partner = reset_mark_t::unconfirmed;

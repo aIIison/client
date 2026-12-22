@@ -744,6 +744,79 @@ namespace p2sr::tests {
 			return kept_without && done && partial && refused;
 		}
 
+		// the wait after the reset (#1376): over as soon as this player's
+		// progress reads as cleared and a client partner confirmed; a fixed
+		// time only where nothing can be read or nobody answers.
+		bool test_reset_wait( ) {
+			struct game_t {
+				coop_lobby::coop_progress_t m_progress{ coop_lobby::coop_progress_t::kept };
+				std::uint32_t               m_asked{ };
+				std::uint32_t               m_answered{ };
+			} game;
+			const coop_lobby::reset_wait_calls_t calls{ []( void* context ) { return static_cast< game_t* >( context )->m_progress; },
+			                                            []( void* context, std::uint32_t request ) {
+				                                            static_cast< game_t* >( context )->m_asked = request;
+				                                            return true;
+			                                            },
+			                                            []( void* context, std::uint32_t request ) { return static_cast< game_t* >( context )->m_answered == request; },
+			                                            &game };
+			coop_lobby::ResetWait                wait;
+			// frames of 1/64 s until it is over; -1 when it never is.
+			const auto frames = [ & ]( coop_partner_t partner, std::int32_t cleared_at, std::int32_t answer_at ) {
+				game = { };
+				wait.begin( );
+				for( std::int32_t frame = 0; frame < 2000; ++frame ) {
+					if( frame == cleared_at )
+						game.m_progress = coop_lobby::coop_progress_t::cleared;
+					if( frame == answer_at )
+						game.m_answered = game.m_asked;
+					if( wait.frame( calls, partner, 1.0f / 64.0f ) )
+						return frame + 1;
+				}
+				return -1;
+			};
+
+			// split screen: the frame the progress is cleared, but never
+			// before the messages can be out, nor much later than a second.
+			const bool split = frames( coop_partner_t::splitscreen, 20, -1 ) == 21 && frames( coop_partner_t::splitscreen, 0, -1 ) == 7 && frames( coop_partner_t::splitscreen, -1, -1 ) == 64;
+			// a client partner: both, whichever is last; without an answer the limit.
+			const bool client = frames( coop_partner_t::p2sr, 20, 30 ) == 31 && wait.confirmed( ) && frames( coop_partner_t::p2sr, 30, 20 ) == 31 &&
+			                    frames( coop_partner_t::p2sr, 20, -1 ) == 12 * 64 && !wait.confirmed( );
+			// a stock partner can't answer, so its game gets the fixed time.
+			const bool stock = frames( coop_partner_t::stock, 0, -1 ) == 64;
+			// a late answer to the wait before this one doesn't count.
+			const std::uint32_t old = wait.request( );
+			wait.begin( );
+			game.m_answered  = old;
+			const bool fresh = wait.request( ) != old && !wait.frame( calls, coop_partner_t::p2sr, 2.0f ) && !wait.confirmed( );
+			return split && client && stock && fresh;
+		}
+
+		// the game's own MP.complete values (#1376): counted over the title's
+		// description, other values skipped; -1 without them or a player.
+		bool test_maps_complete( ) {
+			fake_object_t player;
+			player.m_table[ 5 ] = reinterpret_cast< void* >( &note1< 5 > );
+			std::uint8_t block[ 4 ]{ };
+			player.m_results[ 5 ] = block;
+			auto* local           = reinterpret_cast< sdk::IPlayerLocal* >( &player );
+
+			const sdk::title_data_field_t fields[]{ { "CFG.sys.volume", 0, 8, 0 }, { "MP.complete.mp_coop_start", 1, 9, 8 }, { "MP.complete.mp_coop_doors", 1, 9, 17 }, { "MP.taunt", 1, 9, 9 }, {} };
+			const bool                    none = MatchLobby::maps_complete( fields, local ) == 0 && player.m_slot == 5 && player.m_argument == reinterpret_cast< void* >( static_cast< std::uintptr_t >( 1 ) );
+			block[ 1 ]                         = 0x02;
+			const bool other                   = MatchLobby::maps_complete( fields, local ) == 0;
+			block[ 1 ]                         = 0x01;
+			block[ 2 ]                         = 0x02;
+			const bool both                    = MatchLobby::maps_complete( fields, local ) == 2;
+
+			const sdk::title_data_field_t without[]{ { "CFG.sys.volume", 0, 8, 0 }, {} };
+			const sdk::title_data_field_t wide[]{ { "MP.complete.mp_coop_start", 1, 8, 1 }, {} };
+			const bool                    unknown = MatchLobby::maps_complete( nullptr, local ) == -1 && MatchLobby::maps_complete( fields, nullptr ) == -1 && MatchLobby::maps_complete( without, local ) == -1 &&
+			                     MatchLobby::maps_complete( wide, local ) == -1;
+			player.m_results[ 5 ] = nullptr;
+			return none && other && both && unknown && MatchLobby::maps_complete( fields, local ) == -1;
+		}
+
 		// the reset pass alone: it waits for the map and the partner, runs the
 		// game's two commands, asks a client partner and waits for its answer
 		// (or, without a client, a moment), then goes to the menu; a map that
@@ -770,7 +843,7 @@ namespace p2sr::tests {
 
 			// loading, then the map without the partner, then with it.
 			coop_lobby::reset_frame_t frame{ false, false, false, coop_partner_t::unknown, 0.5f };
-			const bool                begun = reset.begin( ) && !reset.begin( ) && reset.phase( ) == coop_lobby::reset_phase_t::loading && reset.request( ) == 1;
+			const bool                begun = reset.begin( ) && !reset.begin( ) && reset.phase( ) == coop_lobby::reset_phase_t::loading;
 			reset.frame( frame );
 			frame.m_host_in_map = true;
 			reset.frame( frame );
@@ -785,11 +858,14 @@ namespace p2sr::tests {
 			reset.frame( frame );
 			reset.frame( frame );
 			reset.frame( frame );
-			const bool asked = log.find( "ask:1 " ) != std::string::npos && log.find( "ask:1 ", log.find( "ask:1 " ) + 1 ) == std::string::npos &&
+			static std::uint32_t first{ };
+			first                   = reset.request( );
+			const std::string ask   = "ask:" + std::to_string( first ) + " ";
+			const bool        asked = first != 0 && log.find( ask ) != std::string::npos && log.find( "ask:", log.find( ask ) + 1 ) == std::string::npos &&
 			                   reset.phase( ) == coop_lobby::reset_phase_t::settling;
 			actions.m_context   = &log;
 			actions.m_confirmed = []( void*, std::uint32_t request ) {
-				return request == 1;
+				return request == first;
 			};
 			reset.set_actions( actions );
 			reset.frame( frame );
@@ -806,7 +882,7 @@ namespace p2sr::tests {
 			reset.frame( frame );
 			reset.frame( frame );
 			reset.frame( frame );
-			const bool stock = log == "mp_mark_all_maps_incomplete mp_lock_all_taunts menu " && reset.partner( ) == coop_lobby::reset_mark_t::unconfirmed && reset.request( ) == 2;
+			const bool stock = log == "mp_mark_all_maps_incomplete mp_lock_all_taunts menu " && reset.partner( ) == coop_lobby::reset_mark_t::unconfirmed && reset.request( ) != first;
 			frame.m_at_menu  = true;
 			reset.frame( frame );
 
@@ -900,7 +976,7 @@ namespace p2sr::tests {
 			const bool ran  = log.m_log == "start cmd:mp_mark_all_maps_incomplete cmd:mp_lock_all_taunts ";
 			log.m_confirmed = true;
 			run_frames( events, game, 12, 0.1f );
-			const bool asked = log.m_log.find( "ask:1 " ) != std::string::npos && log.m_log.find( "menu " ) != std::string::npos;
+			const bool asked = log.m_log.find( "ask:" + std::to_string( screen.progress( ).request( ) ) + " " ) != std::string::npos && log.m_log.find( "menu " ) != std::string::npos;
 
 			// back at the menu: the run is hosted again and Atlas invited again.
 			at_menu( game );
@@ -1163,6 +1239,9 @@ namespace p2sr::tests {
 			fake_object_t session{ };
 			fake_object_t keys{ };
 			framework.m_table[ 10 ]   = reinterpret_cast< void* >( &note0< 10 > );
+			framework.m_table[ 11 ]   = reinterpret_cast< void* >( &note0< 11 > );
+			framework.m_table[ 14 ]   = reinterpret_cast< void* >( &note0< 14 > );
+			session.m_table[ 6 ]      = reinterpret_cast< void* >( &note0< 6 > );
 			framework.m_table[ 12 ]   = reinterpret_cast< void* >( &note0< 12 > );
 			framework.m_table[ 15 ]   = reinterpret_cast< void* >( &note1< 15 > );
 			framework.m_table[ 16 ]   = reinterpret_cast< void* >( &note1< 16 > );
@@ -1180,7 +1259,9 @@ namespace p2sr::tests {
 			char              name[]{ "coop" };
 			sdk::key_values_t tree{ };
 			framework.m_results[ 10 ] = &subscription;
+			framework.m_results[ 11 ] = &session;
 			framework.m_results[ 12 ] = &session;
+			framework.m_results[ 14 ] = &session;
 			session.m_results[ 0 ]    = &tree;
 			session.m_results[ 1 ]    = &tree;
 			keys.m_results[ 3 ]       = reinterpret_cast< void* >( static_cast< std::uintptr_t >( 42 ) );
@@ -1194,6 +1275,13 @@ namespace p2sr::tests {
 
 			const bool got_events  = match_framework->GetEventsSubscription( ) == match_events && framework.m_slot == 10;
 			const bool got_session = match_framework->GetMatchSession( ) == match_session && framework.m_slot == 12;
+			const bool got_players = static_cast< void* >( match_framework->GetMatchTitle( ) ) == &session && framework.m_slot == 11 &&
+			                         static_cast< void* >( match_framework->GetMatchSystem( ) ) == &session && framework.m_slot == 14;
+			// the title's description, and the way to a player.
+			const bool got_title  = !match_framework->GetMatchTitle( )->DescribeTitleDataStorage( ) && session.m_slot == 6;
+			const bool got_system = static_cast< void* >( match_framework->GetMatchSystem( )->GetPlayerManager( ) ) == &tree && session.m_slot == 0;
+			const bool got_player = !reinterpret_cast< sdk::IPlayerManager* >( &subscription )->GetLocalPlayer( 2 ) && subscription.m_slot == 1 &&
+			                        subscription.m_argument == reinterpret_cast< void* >( static_cast< std::uintptr_t >( 2 ) );
 			match_framework->CreateSession( &tree );
 			const bool created = framework.m_slot == 15 && framework.m_argument == &tree;
 			match_framework->MatchSession( &tree );
@@ -1215,7 +1303,7 @@ namespace p2sr::tests {
 			std::int32_t case_insensitive{ };
 			const bool   case_ok = symbols->GetSymbolForStringCaseSensitive( case_insensitive, name, true ) == 43 && keys.m_slot == 9 && keys.m_argument == &case_insensitive;
 
-			return got_events && got_session && created && matched && closed && subscribed && unsubscribed && data_ok && settings_ok && updated && commanded && text_ok && symbol_ok &&
+			return got_events && got_session && got_players && got_title && got_system && got_player && created && matched && closed && subscribed && unsubscribed && data_ok && settings_ok && updated && commanded && text_ok && symbol_ok &&
 			       case_ok;
 		}
 
@@ -1391,6 +1479,8 @@ namespace p2sr::tests {
 		    { "coop lobby screen as a guest", &test_screen_guest },
 		    { "coop lobby screen for a campaign run", &test_screen_campaign },
 		    { "coop progress reset", &test_progress_reset },
+		    { "coop progress reset wait", &test_reset_wait },
+		    { "coop maps complete", &test_maps_complete },
 		    { "coop progress reset calls", &test_reset_progress_calls },
 		    { "coop lobby resets progress", &test_screen_reset },
 		    { "cm browser opens the coop lobby", &test_cm_opens_lobby },

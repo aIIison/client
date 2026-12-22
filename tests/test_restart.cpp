@@ -227,6 +227,13 @@ namespace p2sr::tests {
 			bool                       m_p2sr_host{ };  // a guest's host runs the client (#993)
 			std::uint32_t              m_asked{ };
 			std::uint32_t              m_resets{ };
+			// this player's coop progress, as the game has it (#1376).
+			coop_lobby::coop_progress_t m_progress{ coop_lobby::coop_progress_t::kept };
+
+			void frames( std::int32_t count ) {
+				for( std::int32_t frame = 0; frame < count; ++frame )
+					m_events.dispatch( frame_event_t{ static_cast< std::uint64_t >( frame ), 1.0f / 60.0f, &m_state } );
+			}
 
 			bool install( const char* folder ) {
 				m_state.m_interval_per_tick = 1.0f / 60.0f;
@@ -241,28 +248,32 @@ namespace p2sr::tests {
 				                           this,
 				                           nullptr,
 				                           nullptr };
-				sources.m_fullgame = &m_fullgame;
-				sources.m_reset    = { []( void* context, const char* save ) {
+				sources.m_fullgame          = &m_fullgame;
+				sources.m_reset             = { []( void* context, const char* save ) {
                                        auto& rig = *static_cast< reset_rig_t* >( context );
                                        if( !rig.m_save_there )
                                            return false;
                                        rig.m_loaded.emplace_back( save );
                                        return true;
                                    },
-				                       []( void* context, const char* map ) {
+				                                []( void* context, const char* map ) {
                                         static_cast< reset_rig_t* >( context )->m_started.emplace_back( map );
                                         return true;
                                     },
-				                       this,
-				                       { []( void* context, const char* command ) {
+				                                this,
+				                                { []( void* context, const char* command ) {
                                          static_cast< reset_rig_t* >( context )->m_commands.emplace_back( command );
                                          return true;
                                      },
-				                         []( void* context, const char* name, std::int32_t counter ) {
+				                                  []( void* context, const char* name, std::int32_t counter ) {
                                           static_cast< reset_rig_t* >( context )->m_globals.emplace_back( std::string{ name } + "=" + std::to_string( counter ) );
                                           return true;
                                       },
-				                         this } };
+				                                  this } };
+				sources.m_reset.m_coop_wait = { []( void* context ) { return static_cast< reset_rig_t* >( context )->m_progress; }, nullptr, nullptr, this };
+				sources.m_reset.m_partner   = []( void* ) {
+                    return coop_partner_t::splitscreen;
+				};
 				sources.m_ask_host = []( void* context ) {
 					auto& rig = *static_cast< reset_rig_t* >( context );
 					rig.m_asked += rig.m_p2sr_host ? 1 : 0;
@@ -313,7 +324,8 @@ namespace p2sr::tests {
 			const bool missing = !rig.m_restart.request( ) && rig.m_loaded.size( ) == 1;
 
 			// a coop host: progress resets for both, the server's dialogue
-			// flags clear (#1343), then the course starts.
+			// flags clear (#1343), then the course starts, but only once the
+			// reset arrived (#1376): the level change would drop it.
 			copy_text( rig.m_state.m_map, "mp_coop_doors" );
 			rig.m_state.m_coop_role = coop_role_t::host;
 			rig.m_fullgame.set_category( "coop_c1", false );
@@ -323,7 +335,24 @@ namespace p2sr::tests {
 			std::vector< std::string > cleared;
 			for( const char* name : coop_lobby::reset_progress_globals )
 				cleared.emplace_back( std::string{ name } + "=0" );
-			const bool host = rig.m_restart.request( ) && rig.m_commands == reset_commands && rig.m_globals == cleared && rig.m_started.back( ) == "mp_coop_doors";
+			const std::size_t started = rig.m_started.size( );
+			const bool        sent    = rig.m_restart.request( ) && rig.m_restart.resetting( ) && rig.m_commands == reset_commands && rig.m_globals == cleared;
+			rig.frames( 20 );
+			// the key again meanwhile resets nothing twice.
+			const bool waits = rig.m_restart.request( ) && rig.m_commands == reset_commands && rig.m_started.size( ) == started;
+			rig.m_progress   = coop_lobby::coop_progress_t::cleared;
+			rig.frames( 1 );
+			const bool starts = !rig.m_restart.resetting( ) && rig.m_started.size( ) == started + 1 && rig.m_started.back( ) == "mp_coop_doors";
+			rig.frames( 90 );
+			// a level that ends meanwhile takes the start with it.
+			rig.m_progress = coop_lobby::coop_progress_t::kept;
+			rig.m_restart.request( );
+			rig.m_events.dispatch( level_end_event_t{ "mp_coop_doors", 10 } );
+			rig.frames( 90 );
+			const bool ended = !rig.m_restart.resetting( ) && rig.m_started.size( ) == started + 1;
+			rig.m_commands.resize( reset_commands.size( ) );
+			rig.m_globals.resize( cleared.size( ) );
+			const bool host = sent && waits && starts && ended;
 
 			// a guest (#993) never resets on its own. with a stock host it
 			// is told only the host can; a P2SR host is asked, and the guest

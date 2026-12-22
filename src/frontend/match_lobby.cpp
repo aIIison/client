@@ -706,6 +706,33 @@ namespace p2sr {
 		return !cheat_marked( m_symbols, current->GetSessionSettings( ) );
 	}
 
+	std::int32_t MatchLobby::maps_complete( ) const {
+		sdk::IMatchTitle*    title   = m_framework ? m_framework->GetMatchTitle( ) : nullptr;
+		sdk::IMatchSystem*   system  = m_framework ? m_framework->GetMatchSystem( ) : nullptr;
+		sdk::IPlayerManager* players = system ? system->GetPlayerManager( ) : nullptr;
+		return title && players ? maps_complete( title->DescribeTitleDataStorage( ), players->GetLocalPlayer( 0 ) ) : -1;
+	}
+
+	std::int32_t MatchLobby::maps_complete( const sdk::title_data_field_t* fields, sdk::IPlayerLocal* player ) {
+		static constexpr char prefix[]{ "MP.complete." };
+		if( !fields || !player )
+			return -1;
+
+		std::int32_t found{ };
+		std::int32_t complete{ };
+		for( const sdk::title_data_field_t* field = fields; field->m_name; ++field ) {
+			if( std::strncmp( field->m_name, prefix, sizeof( prefix ) - 1 ) != 0 )
+				continue;
+			const std::uint8_t* block = field->m_size == sdk::title_data_field_t::single_bit && field->m_offset >= 0 ? player->GetPlayerTitleData( field->m_block ) : nullptr;
+			if( !block )
+				return -1;
+			++found;
+			if( ( block[ field->m_offset / 8 ] & ( 1u << ( field->m_offset % 8 ) ) ) != 0 )
+				++complete;
+		}
+		return found ? complete : -1;
+	}
+
 	void MatchLobby::print_status( print_fn_t print, void* context ) const {
 		if( !print )
 			return;
@@ -715,10 +742,10 @@ namespace p2sr {
 		char                         line[ 256 ];
 		const char*                  link = m_subscription ? "connected" : m_gave_up ? "unavailable"
 		                                                                             : "waiting";
-		std::snprintf( line, sizeof( line ), "coop lobby: %s, steam %s, holding auto start %s; session %s, %s, mode %s, map %s, steam lobby %s, partner %s%s, cheat mark %s", link, m_friends ? "yes" : "no",
+		std::snprintf( line, sizeof( line ), "coop lobby: %s, steam %s, holding auto start %s; session %s, %s, mode %s, map %s, steam lobby %s, partner %s%s, cheat mark %s, maps complete %d", link, m_friends ? "yes" : "no",
 		               m_holding ? "yes" : "no", roles[ static_cast< std::size_t >( m_state.m_role ) ], phases[ static_cast< std::size_t >( m_state.m_phase ) ],
 		               m_state.m_mode[ 0 ] ? m_state.m_mode : "none", m_state.m_map[ 0 ] ? m_state.m_map : "none", m_state.m_lobby ? "yes" : "no", m_state.m_partner ? m_state.m_partner_name : "none",
-		               m_state.m_partner_ready ? " (ready)" : "", cheat_marked( ) ? "yes" : "no" );
+		               m_state.m_partner_ready ? " (ready)" : "", cheat_marked( ) ? "yes" : "no", static_cast< int >( maps_complete( ) ) );
 		print( context, line );
 	}
 
