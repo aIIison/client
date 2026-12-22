@@ -923,10 +923,11 @@ namespace p2sr {
 		}
 		for( std::size_t index = 0; index < m_fixes.problem_count( ); ++index )
 			m_errors.emplace_back( m_fixes.problem( index ) );
-		// viewsnaps need the raw mouse read's count divider (#1286).
-		if( m_viewsnaps_ready && !m_fixes.raw_mouse( ).installed( ) )
-			m_errors.emplace_back( "viewsnaps unavailable: they need the client's raw mouse read, which isn't hooked on this build (Linux: #1165)" );
-		m_available[ static_cast< std::size_t >( feature_t::viewsnaps ) ] = m_viewsnaps_ready && m_fixes.raw_mouse( ).installed( );
+		// viewsnaps need the count divider on the game's mouse read (#1286, Linux #1289).
+		const bool divider = m_fixes.raw_mouse( ).divider_installed( );
+		if( m_viewsnaps_ready && !divider )
+			m_errors.emplace_back( "viewsnaps unavailable: they need the game's mouse read, which isn't hooked on this build" );
+		m_available[ static_cast< std::size_t >( feature_t::viewsnaps ) ] = m_viewsnaps_ready && divider;
 
 		apply_enabled_state( );
 		// the options of the last session come back (#249, #424), now that

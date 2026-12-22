@@ -28,6 +28,10 @@ namespace p2sr::game {
 		const char* set_cursor_icon_code{ };
 		const char* set_mouse_capture_code{ };
 		const char* raw_mouse_accumulators_code{ };
+		// the count divider on Linux (#1289): the engine client's
+		// GetMouseDelta (slot 161), where the client reads the mouse. null
+		// where it reads the input system's sums above.
+		const char* mouse_delta_code{ };
 	};
 
 	// Portal 2's values for the running OS.

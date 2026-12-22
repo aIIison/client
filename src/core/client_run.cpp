@@ -422,7 +422,7 @@ namespace p2sr {
 				game[ read * 2 ]     = x;
 				game[ read * 2 + 1 ] = y;
 			}
-			return mouse.installed( );
+			return mouse.divider_installed( );
 		};
 		snap_sources.m_view = []( void* client, float& pitch, float& yaw ) {
 			const game_state_t& state = static_cast< const Client* >( client )->m_game_state;

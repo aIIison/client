@@ -1947,22 +1947,26 @@ namespace p2sr::tests {
 			// nothing to hook outside the game: install refuses and changes nothing.
 			RawMouse mouse;
 			mouse.set_enabled( true );
-			if( mouse.install( portal2_modules_t{ }, nullptr ) || mouse.installed( ) || mouse.running( ) || mouse.reads( ) != 0 )
+			if( mouse.install( portal2_modules_t{ }, nullptr ) || mouse.install_mouse_delta( portal2_modules_t{ }, nullptr ) || mouse.installed( ) || mouse.divider_installed( ) ||
+			    mouse.running( ) || mouse.reads( ) != 0 )
 				return false;
 			mouse.set_enabled( false );
 
 			// inputsystem.dll 1f7315aa…'s four virtuals at their starts
 			// (docs/re/raw_mouse.md): Windows has the checks, Linux none (#1165).
+			// Linux has engine.so 1825b391…'s GetMouseDelta, 0x38a240, whole
+			// (#1289), Windows none.
 			static constexpr std::uint8_t      attached_window[]{ 0x8b, 0x81, 0x90, 0x09, 0x00, 0x00, 0xc3 };
 			static constexpr std::uint8_t      set_cursor_icon[]{ 0x55, 0x8b, 0xec, 0x8b, 0x45, 0x08, 0x50, 0x89, 0x81, 0x60, 0x3e, 0x00, 0x00, 0xff, 0x15 };
 			static constexpr std::uint8_t      set_mouse_capture[]{ 0x55, 0x8b, 0xec, 0x56, 0x8b, 0x75, 0x08, 0x57, 0x8b, 0xf9, 0x39, 0xb7, 0xc4, 0x3d, 0x00, 0x00 };
 			static constexpr std::uint8_t      accumulators[]{ 0x55, 0x8b, 0xec, 0x8b, 0x81, 0xbc, 0x3d, 0x00, 0x00, 0x8b, 0x55, 0x08, 0x89, 0x02, 0x8b, 0x81, 0xc0, 0x3d, 0x00, 0x00 };
+			static constexpr std::uint8_t      mouse_delta[]{ 0xa1, 0xf4, 0x6f, 0xc3, 0x00, 0x0f, 0xb6, 0x4c, 0x24, 0x10, 0x8b, 0x10, 0x89, 0x44, 0x24, 0x04, 0x89, 0x4c, 0x24, 0x10, 0xff, 0x62, 0x54 };
 			const game::platform_signatures_t& ported     = game::portal2_platform_signatures( );
-			const bool                         on_windows = matches_recorded( ported.attached_window_code, attached_window, sizeof( attached_window ) ) &&
+			const bool                         on_windows = !ported.mouse_delta_code && matches_recorded( ported.attached_window_code, attached_window, sizeof( attached_window ) ) &&
 			                        matches_recorded( ported.set_cursor_icon_code, set_cursor_icon, sizeof( set_cursor_icon ) ) &&
 			                        matches_recorded( ported.set_mouse_capture_code, set_mouse_capture, sizeof( set_mouse_capture ) ) &&
 			                        matches_recorded( ported.raw_mouse_accumulators_code, accumulators, sizeof( accumulators ) );
-			const bool on_linux = !ported.attached_window_code && !ported.set_cursor_icon_code && !ported.set_mouse_capture_code && !ported.raw_mouse_accumulators_code;
+			const bool on_linux = matches_recorded( ported.mouse_delta_code, mouse_delta, sizeof( mouse_delta ) ) && !ported.attached_window_code && !ported.set_cursor_icon_code && !ported.set_mouse_capture_code && !ported.raw_mouse_accumulators_code;
 			return on_windows != on_linux;
 		}
 

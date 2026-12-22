@@ -275,15 +275,15 @@ namespace p2sr {
 			print( context, line );
 		}
 
-		// the viewsnaps' count divider on the raw mouse read (docs/viewsnaps-plan.md).
+		// the viewsnaps' count divider on the game's mouse read (docs/viewsnaps-plan.md).
 		{
 			const RawMouse&     mouse   = m_fixes.raw_mouse( );
 			const CountDivider& divider = mouse.count_divider( );
 			// "set at read": the game's reads of the mouse before the divider was set (#1378).
 			const auto set_at = static_cast< unsigned long long >( mouse.divider_read( ) );
 			const auto reads  = static_cast< unsigned long long >( mouse.reads( ) );
-			if( !mouse.installed( ) )
-				std::snprintf( line, sizeof( line ), "[p2sr]   count divider: unavailable, the raw mouse read isn't hooked on this build" );
+			if( !mouse.divider_installed( ) )
+				std::snprintf( line, sizeof( line ), "[p2sr]   count divider: unavailable, the game's mouse read isn't hooked on this build" );
 			else if( divider.divider_x( ) == 1 && divider.divider_y( ) == 1 )
 				std::snprintf( line, sizeof( line ), "[p2sr]   count divider: 1 (off), set at read %llu of %llu", set_at, reads );
 			else
