@@ -847,7 +847,8 @@ namespace p2sr::tests {
 		}
 
 		// every record pair (tests/game/partner_full_runs.ps1), both sides:
-		// reports only, but fails when a tie breaks its rule's own order.
+		// reports only, but fails when a pair's sides start apart or a tie
+		// breaks its rule's own order.
 		bool test_record_pairs( ) {
 			struct pair_t {
 				const char* m_name;
@@ -924,7 +925,10 @@ namespace p2sr::tests {
                         build_body( one.m_demo, one.m_partner, &one.m_runner );
                         build_relations( one.m_demo, &io, one.m_runner, one.m_partner, &one.m_untied );
                     }
-                    good[ at ] = true;
+                    // both demos are of one run, so it starts once (#1553).
+                    good[ at ] = !sides[ 0 ].m_read || !sides[ 1 ].m_read || sides[ 0 ].m_demo.m_run_start == sides[ 1 ].m_demo.m_run_start;
+                    if( !good[ at ] )
+                        print( texts[ at ], "    %s: its two sides start at %d and %d\n", pair.m_name, sides[ 0 ].m_demo.m_run_start, sides[ 1 ].m_demo.m_run_start );
                     for( std::size_t side = 0; side < 2; ++side ) {
                         if( !sides[ side ].m_read ) {
                             print( texts[ at ], "    %s: a demo or the map is missing\n", pair.m_name );

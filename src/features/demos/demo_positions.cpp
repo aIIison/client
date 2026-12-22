@@ -1,6 +1,7 @@
 #include "demo_positions.h"
 
 #include "demo_bits.h"
+#include "demo_messages.h"
 #include "demo_reader.h"
 #include "demos.h"
 #include "files.h"
@@ -116,6 +117,24 @@ namespace p2sr::demos {
 				ticks.push_back( { frame.m_tick, server, frame.m_acknowledged } );
 			return true;
 		} );
+	}
+
+	std::int32_t last_server_tick( const std::uint8_t* bytes, std::size_t size ) {
+		std::int32_t last{ -1 };
+		walk_demo( bytes, size, [ & ]( const frame_t& frame ) {
+			if( frame.m_command == command_packet )
+				walk_messages(
+				    frame.m_body, frame.m_body_size,
+				    []( void* context, const net_message_t& message ) {
+					    if( message.m_type != net_tick )
+						    return true;
+					    *static_cast< std::int32_t* >( context ) = static_cast< std::int32_t >( message.m_tick );
+					    return false;
+				    },
+				    &last );
+			return true;
+		} );
+		return last;
 	}
 
 	void read_server_ticks_file( const std::string& path, std::vector< server_tick_t >& ticks ) {

@@ -303,7 +303,17 @@ namespace p2sr::tests {
 			demos::read_server_ticks( demo.data( ), demo.size( ), ticks );
 			const bool told = ticks.size( ) == 3 && demos::demo_tick_at( ticks, 113 ) == 3 && demos::demo_tick_at( ticks, 125 ) == 60 && demos::demo_tick_at( ticks, 1 ) == 0 &&
 			                  ticks[ 0 ].m_acknowledged == 2;
-			if( !silent || !told )
+			// the last packet's tick is read behind a text (16, "a") too (#1553).
+			add_packet( demo, 2, 63, { }, 12 );
+			bit_writer_t text;
+			text.put( 16, 6 );
+			text.put( 'a', 8 );
+			text.put( 0, 8 );
+			text.put( 4, 6 );
+			text.put( 133, 32 );
+			std::copy( text.m_bytes.begin( ), text.m_bytes.end( ), demo.end( ) - 12 );
+			const bool behind = demos::last_server_tick( demo.data( ), demo.size( ) ) == 133 && demos::last_server_tick( nullptr, 0 ) == -1;
+			if( !silent || !told || !behind )
 				return false;
 
 			const auto recorded = []( std::uint32_t slot, std::uint32_t players ) {
