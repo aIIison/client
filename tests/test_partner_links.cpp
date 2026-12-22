@@ -331,6 +331,17 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// the link's block is before its use, and it goes once the runner is as near
+		// as the run's was at the block.
+		bool near_at_block( const link_t* link, const demos::robot_track_t& runner ) {
+			if( !link || link->m_block < 0 || link->m_block + 30 > link->m_used )
+				return false;
+			const auto there = std::find_if( runner.m_moments.begin( ), runner.m_moments.end( ), [ & ]( const demos::track_moment_t& one ) {
+				return one.m_tick == link->m_block;
+			} );
+			return there != runner.m_moments.end( ) && apart( there->m_position, link->m_place ) == link->m_reach;
+		}
+
 		bool test_gate_ready( ) {
 			const meetings::meetings_t meetings;
 			demos::map_io_t            io;
@@ -348,14 +359,46 @@ namespace p2sr::tests {
 			build_links( ready, &meetings, &io, &comes );
 			const link_t* timed   = find_link( ready, link_kind_t::gate, link_side_t::ready );
 			const bool    readies = timed && timed->m_used >= 110 && timed->m_used < 300 && timed->m_block >= 0 && timed->m_block < 100 && timed->m_reach > 0.0f && timed->m_lag == 0;
+			// it leaves the ground at 60 for its use: the runner as near as at 60, not at 100.
+			replay_demo_t jump = ready;
+			for( demos::demo_moment_t& moment : jump.m_moments )
+				moment.m_position.m_z = moment.m_tick > 60 && moment.m_tick < 140 ? static_cast< float >( moment.m_tick - 60 ) * 5.0f : 0.0f;
+			build_links( jump, &meetings, &io, &comes );
+			const link_t* early = find_link( jump, link_kind_t::gate, link_side_t::ready );
+			const bool    jumps = near_at_block( early, comes );
 			// closed by the partner's own outcome: not timed.
 			ready.m_outcomes.push_back( outcome( 298, outcome_kind_t::use, "pedestal", 8 ) );
 			build_links( ready, &meetings, &io, &comes );
 			const bool not_timed = count( ready, link_kind_t::gate, link_side_t::ready ) == 0;
 
-			if( !( readies && not_timed ) )
-				std::printf( "    gate ready: ready %d not timed %d\n", readies, not_timed );
-			return readies && not_timed;
+			const bool ok = readies && jumps && not_timed;
+			if( !ok )
+				std::printf( "    gate ready: ready %d jumps %d not timed %d\n", readies, jumps, not_timed );
+			return ok;
+		}
+
+		// twin levers: the partner uses its own at 640, off the ground since 600,
+		// and the runner's opens at 650.
+		bool test_press_twins( ) {
+			replay_demo_t demo = partner_demo( );
+			walk( demo, 1, 700, { }, { } );
+			for( demos::demo_moment_t& moment : demo.m_moments )
+				moment.m_position.m_z = moment.m_tick > 600 && moment.m_tick < 660 ? static_cast< float >( moment.m_tick - 600 ) : 0.0f;
+			demos::demo_usercmd_t use{ };
+			use.m_tick                  = 640;
+			use.m_command.m_buttons     = button_use;
+			demo.m_commands             = { { }, use };
+			demo.m_gates                = { gate( "lever_a-knob", gate_kind_t::mover, 643, 700, { 60.0f, 0.0f, 60.0f } ), gate( "lever_b-knob", gate_kind_t::mover, 650, 705, { 900.0f, 0.0f, 0.0f } ) };
+			demos::robot_track_t runner = runner_track( );
+			walk( runner, 1, 700, { -1000.0f, 0.0f, 0.0f }, { 900.0f, 0.0f, 0.0f } );
+			const meetings::meetings_t meetings;
+			const demos::map_io_t      io;
+			build_links( demo, &meetings, &io, &runner );
+			const link_t* link = find_link( demo, link_kind_t::press, link_side_t::wait );
+			const bool    ok   = link && link->m_made == 650 && link->m_used == 640 && near_at_block( link, runner );
+			if( !ok )
+				print_links( "press twins", demo );
+			return ok;
 		}
 
 		bool test_join( ) {
@@ -1152,6 +1195,7 @@ namespace p2sr::tests {
 		    { "partner links join", test_join },
 		    { "partner links press", test_press },
 		    { "partner links press same name", test_press_same_name },
+		    { "partner links press twins", test_press_twins },
 		    { "partner links gate shot", test_gate_shot },
 		    { "partner links object", test_object },
 		    { "partner links contact", test_contact },

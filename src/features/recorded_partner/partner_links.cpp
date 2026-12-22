@@ -154,6 +154,15 @@ namespace p2sr::recorded_partner {
 				link.m_lag = 0;
 		}
 
+		// what the partner waits for is made only after its block tick: it goes
+		// once the runner is as near place as the run's was at that tick (at
+		// tick, its use, when it has none).
+		void as_near( link_t& link, const demos::robot_track_t& runner, const vector_t& place, std::int32_t tick ) noexcept {
+			const demos::track_moment_t* there = moment_at( runner.m_moments, link.m_block >= 0 ? link.m_block : tick );
+			link.m_place                       = place;
+			link.m_reach                       = there ? apart( there->m_position, place ) : -1.0f;
+		}
+
 		// ---- 1: portals --------------------------------------------------------
 
 		void portal_links( replay_demo_t& demo, std::vector< link_t >& out ) {
@@ -311,18 +320,16 @@ namespace p2sr::recorded_partner {
 						continue;
 					if( gate.m_open < q || gate.m_open > q + settle_cap || gate.m_close < 0 )
 						continue;
-					const bool                   ended_by_partner = std::any_of( demo.m_outcomes.begin( ), demo.m_outcomes.end( ), [ & ]( const partner_outcome_t& one ) {
+					const bool         ended_by_partner = std::any_of( demo.m_outcomes.begin( ), demo.m_outcomes.end( ), [ & ]( const partner_outcome_t& one ) {
                         return std::abs( one.m_tick - gate.m_close ) <= outcome_late;
                     } );
-					const std::int32_t           k                = ended_by_partner ? none : first_meet( runner->m_moments, volume, gate.m_open, gate.m_close );
-					const demos::track_moment_t* there            = moment_at( runner->m_moments, q );
-					if( k < 0 || !there )
+					const std::int32_t k                = ended_by_partner ? none : first_meet( runner->m_moments, volume, gate.m_open, gate.m_close );
+					if( k < 0 || !moment_at( runner->m_moments, q ) )
 						continue;
 					link_t link       = make( link_kind_t::gate, link_side_t::ready, gate.m_open, k );
 					link.m_gates[ 0 ] = gate;
-					link.m_place      = gate.m_position;
-					link.m_reach      = apart( there->m_position, gate.m_position );
 					finish( demo, link, q );
+					as_near( link, *runner, gate.m_position, q );
 					out.push_back( link );
 				}
 			}
@@ -424,14 +431,8 @@ namespace p2sr::recorded_partner {
 			link_t link = make( link_kind_t::press, link_side_t::wait, chosen->m_tick, q );
 			copy_text( link.m_target, sizeof( link.m_target ), theirs->m_hears.c_str( ) );
 			finish( demo, link, q );
-			// pressed only after the block tick: the partner goes once the runner
-			// is as near its button as the run's was at that tick.
-			const std::int32_t from = link.m_block >= 0 ? link.m_block : q;
-			if( chosen->m_tick > from ) {
-				const demos::track_moment_t* there = moment_at( runner.m_moments, from );
-				link.m_place                       = chosen->m_position;
-				link.m_reach                       = there ? apart( there->m_position, chosen->m_position ) : -1.0f;
-			}
+			if( chosen->m_tick > ( link.m_block >= 0 ? link.m_block : q ) )
+				as_near( link, runner, chosen->m_position, q );
 			out.push_back( link );
 		}
 
@@ -452,12 +453,9 @@ namespace p2sr::recorded_partner {
 				link_t link       = make( link_kind_t::press, link_side_t::wait, pair.m_other.m_open, pair.m_use );
 				link.m_gates[ 0 ] = pair.m_other;
 				copy_text( link.m_target, sizeof( link.m_target ), pair.m_other.m_name );
-				if( pair.m_other.m_open > pair.m_use ) {
-					const demos::track_moment_t* there = moment_at( runner.m_moments, pair.m_use );
-					link.m_place                       = pair.m_other.m_position;
-					link.m_reach                       = there ? apart( there->m_position, pair.m_other.m_position ) : -1.0f;
-				}
 				finish( demo, link, pair.m_use );
+				if( pair.m_other.m_open > ( link.m_block >= 0 ? link.m_block : pair.m_use ) )
+					as_near( link, runner, pair.m_other.m_position, pair.m_use );
 				out.push_back( link );
 			}
 		}
