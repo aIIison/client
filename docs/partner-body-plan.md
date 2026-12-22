@@ -188,8 +188,9 @@ two humans.
 
 **P can't be killed** (Exact too): its `m_takedamage` is 0 while it plays. A turret's spread is
 random, and a run it kills the partner in is a run the player resets. A death the recording has
-itself (a robot dies to respawn at the start) is played like the rest of the track: P is placed
-where the run's was, the respawn included.
+itself is part of the route (Bridge Repulsion's and Propulsion Crushers' blue die on purpose, to
+respawn ahead). It is played like the rest of the track: P is placed where the run's was, the
+respawn included.
 
 **Release** when a step fails in a flight. Released:
 - P is not placed. Its commands are empty (no move, no buttons). Its outcomes don't fire. Its
@@ -594,9 +595,10 @@ last. Every PR targets
   - [ ] game, Vertical Flings (copy `partner_off_recording_vertical_flings.cfg`), the runner
         standing in place but never shooting: the partner jumps, the status goes `released`,
         then `stands` or `on track` at its takeoff place, and it is never placed inside a wall.
-  - [ ] game: turrets and goo don't kill the partner (Turret Walls, Propulsion Crushers blue 972, Gel
-        Maze orange 1084), the player still dies there, and Bridge Repulsion blue, whose
-        recording dies at 680 and is back at 746, goes on from the respawn.
+  - [ ] game: turrets, crushers and goo don't kill the partner (Turret Walls, Turret Ninja blue 1209,
+        Gel Maze orange 1084), and the player still dies there.
+  - [ ] game: the two recordings with a death go on from its respawn: Bridge Repulsion blue (680, back
+        at 746) and Propulsion Crushers blue (972, back at 1038).
   - [ ] game: `partner_full_runs.ps1` as in PB3, without one release on the record's pace.
 - **Verification:** needs-game. **OS:** both. **Depends on:** PB3.
 
