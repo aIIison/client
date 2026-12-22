@@ -96,12 +96,18 @@ namespace p2sr::recorded_partner {
 		return { toward( off, to, walk_step ), on_ground( demo, tick ) && ( !item || tick <= item->m_stand ) };
 	}
 
-	bool way_free( const replay_demo_t& demo, std::int32_t tick, vector_t off, const body_world_t& world ) noexcept {
-		body_world_t way = world;
-		way.m_way_free   = true;
-		trip_t trip      = next_trip( demo, tick, way );
-		bool   moved     = true;  // the next trip is
-		bool   past      = false;
+	bool way_free( const replay_demo_t& demo, std::int32_t tick, vector_t off, const body_world_t& world, way_stop_t* stop ) noexcept {
+		body_world_t way   = world;
+		way.m_way_free     = true;
+		trip_t       trip  = next_trip( demo, tick, way );
+		bool         moved = true;  // the next trip is
+		bool         past  = false;
+		std::int32_t met   = -1;
+		const auto   stops = [ & ]( const char* why ) {
+            if( stop )
+                *stop = { tick, why, offset_by( place_at( demo, tick ), off ), met };
+            return false;
+		};
 		for( std::int32_t steps = 0; steps < way_most; ++steps ) {
 			if( tick >= last_tick( demo ) || ( past && !is_off( off ) && ( !moved || on_ground( demo, tick ) ) ) )
 				return true;
@@ -112,11 +118,13 @@ namespace p2sr::recorded_partner {
 			way.m_aside[ 1 ]         = step.m_off;
 			const bool beside        = is_off( off ) || is_off( step.m_off );
 			if( trips && apart( off, trip.m_in ) >= portal_width )
-				return false;
-			if( beside && !trips && !step_free( demo, tick + 1, offset_by( place_at( demo, tick ), off ), offset_by( place_at( demo, step.m_walks ? tick : tick + 1 ), step.m_off ), way ) )
-				return false;
+				return stops( "too far" );
+			met = -1;
+			if( beside && !trips && !step_free( demo, tick + 1, offset_by( place_at( demo, tick ), off ), offset_by( place_at( demo, step.m_walks ? tick : tick + 1 ), step.m_off ), way, &met ) )
+				return stops( "blocked" );
+			met = -1;
 			if( beside && !step.m_walks && shoots( demo, tick + 1 ) )
-				return false;
+				return stops( "shot" );
 			off = step.m_off;
 			if( !step.m_walks )
 				++tick;
@@ -131,9 +139,9 @@ namespace p2sr::recorded_partner {
 			way.m_aside_tick = tick;
 			way.m_aside[ 0 ] = off;
 			if( !ground_there( demo, tick, way ) )
-				return false;
+				return stops( "floor" );
 		}
-		return false;
+		return stops( "too long" );
 	}
 
 	body_step_t go_aside( const replay_demo_t& demo, std::int32_t tick, std::int32_t server_tick, aside_state_t& state, body_world_t& world ) noexcept {
@@ -168,7 +176,7 @@ namespace p2sr::recorded_partner {
 			if( wants && ( state.m_asked < 0 || ( stands && ( state.m_asked_at != tick || server_tick - state.m_asked >= ask_again ) ) ) ) {
 				state.m_asked    = server_tick;
 				state.m_asked_at = tick;
-				state.m_free     = way_free( demo, tick, state.m_off, world );
+				state.m_free     = way_free( demo, tick, state.m_off, world, &state.m_stop );
 			}
 			if( !state.m_free )
 				trip.m_in = trip.m_out = { };

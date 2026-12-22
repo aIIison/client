@@ -437,7 +437,7 @@ namespace p2sr::recorded_partner {
 		return there ? body_reason_t::none : reason;
 	}
 
-	bool step_free( const replay_demo_t& demo, std::int32_t tick, const vector_t& from, const vector_t& to, const body_world_t& world ) noexcept {
+	bool step_free( const replay_demo_t& demo, std::int32_t tick, const vector_t& from, const vector_t& to, const body_world_t& world, std::int32_t* met ) noexcept {
 		if( !can_sweep( demo, tick, world ) )
 			return true;
 		const demos::runner_state_t* state = demos::runner_at( demo.m_runner_states, tick );
@@ -445,6 +445,8 @@ namespace p2sr::recorded_partner {
 		if( !world.m_sweep( world.m_context, from, to, { -body_half, -body_half, body_lift }, { body_half, body_half, state && state->m_ducked ? body_top_ducked : body_top }, nullptr, 0,
 		                    portal_owner( demo.m_robot ), hit ) )
 			return true;
+		if( met )
+			*met = hit.m_entity;
 		return ( !hit.m_hit && !hit.m_start_solid ) || hit.m_entity == world.m_runner_entity || ( hit.m_entity >= 0 && hit.m_entity == world.m_held_entity );
 	}
 

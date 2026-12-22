@@ -6,6 +6,7 @@
 #include "text.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -845,11 +846,18 @@ namespace p2sr::recorded_partner {
                     return tie_reason( m_demo.m_ties[ static_cast< std::size_t >( m_stand_tie ) ].m_kind );
                 // through the player's portals where they are, then the step itself.
                 const std::int32_t asked = m_aside.m_asked;
+                const auto         began = std::chrono::steady_clock::now( );
                 body_step_t        step  = go_aside( m_demo, here, server_tick, m_aside, world );
-                if( m_aside.m_item && m_aside.m_asked != asked && m_aside.m_asked == server_tick )
-                    console_detail( "[p2sr] %s: at track tick %d (server tick %d) its way through the portals %.0f and %.0f units beside its trip at %d is %s\n", m_name, here, server_tick,
-					                             static_cast< double >( apart( m_aside.m_in, { } ) ), static_cast< double >( apart( m_aside.m_out, { } ) ), m_aside.m_item->m_tick,
-                                    m_aside.m_free ? "free" : "not free" );
+                if( m_aside.m_item && m_aside.m_asked != asked && m_aside.m_asked == server_tick && console_details( ) ) {
+                    const way_stop_t& stop = m_aside.m_stop;
+                    char              why[ 96 ]{ };
+                    if( !m_aside.m_free )
+                        std::snprintf( why, sizeof( why ), "not free: %s at %d, %.0f %.0f %.0f, by %d", stop.m_why, stop.m_tick, static_cast< double >( stop.m_at.m_x ),
+						                            static_cast< double >( stop.m_at.m_y ), static_cast< double >( stop.m_at.m_z ), stop.m_entity );
+                    console_detail( "[p2sr] %s: at track tick %d (server tick %d) its way through the portals %.0f and %.0f units beside its trip at %d is %s (%.2f ms)\n", m_name, here,
+					                             server_tick, static_cast< double >( apart( m_aside.m_in, { } ) ), static_cast< double >( apart( m_aside.m_out, { } ) ), m_aside.m_item->m_tick,
+                                    m_aside.m_free ? "free" : why, std::chrono::duration< double, std::milli >( std::chrono::steady_clock::now( ) - began ).count( ) );
+                }
                 if( step.m_choice == body_choice_t::go )
                     step = next_step( m_demo, here, world );
                 if( step.m_choice != body_choice_t::release )

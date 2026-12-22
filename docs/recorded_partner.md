@@ -164,7 +164,7 @@ P takes step `t` only if every line that applies passes, read from our game now.
 
 | What | Applies when | Passes when |
 |---|---|---|
-| **portals** | P's path jumps on the step | some robot's two live portals are both placed, one within reach of the recorded entry, the other of the recorded exit (`portals_serve`). No recorded portal there: not checked |
+| **portals** | P's path jumps on the step | some robot's two live portals are both placed, one within reach of the recorded entry, the other of the recorded exit (`portals_serve`), or further along the same surfaces with P's way to them free ("Beside its path"). No recorded portal there: not checked |
 | **runner** | the robots collide, also near portals | a hull moved from `p(t-1)` to `p(t)` doesn't hit R; on a portal step, a hull at `p(t)` isn't in R |
 | **bridge, door** | not a portal step, and no live linked portal within `portal_zone` of either end | the same hull hits none of our light bridges, and none of the doors and moving parts P goes past in the state they are in at `t` |
 | **floor** | P is on the ground at `t`, and not on the world | a slab moved down under `p(t)` hits anything but P |
@@ -201,6 +201,25 @@ have no name, so those are swept too.
 - **A floor beside a linked portal** (`portal_zone`, 72: a portal's half height, the hull's half width
   and 2) may be at the other end, where no trace from here finds it: it is there too when that pair
   serves.
+
+**Beside its path** (`partner_aside.{h,cpp}`, #1605). R's portal may stand on the recorded wall, floor or
+ceiling, but further along it than `serves` accepts. P's place is then its recorded one and an
+offset, always level (`portal_shift`), and every line above is asked for where P is.
+- **Out and back** at walking speed (`walk_step`, 175 units a second), as late as that allows: the offset is
+  the entry's shift where P's hull is last clear of the entry's plane (`m_clear`). On the trip's step it
+  becomes the exit's, stays until P is clear of that wall (`m_clear_after`), then goes to 0. P shoots and
+  uses things on its path (`m_acts`).
+- **Too little time:** on the ground its track stands and it walks (`aside`; that isn't a wait, and the
+  chat says nothing). In the air it drifts as far as it can.
+- **It looks first** (`way_free`): before it leaves its path, and at the last place it can stand on
+  (`m_stand`), the whole way there, through and back is swept against everything, the world too, with a
+  floor wherever it walks. Not free: it keeps to its path and stands there for `portals`, and asks again
+  every `ask_again` (30) ticks or as soon as a portal moves. A shot that would have to be made beside the
+  path makes it not free, as it would land elsewhere; so does an entry too far to reach in the air.
+- There is no upper limit to the shift: the way decides. A portal on another surface, or on a slanted
+  one, isn't there.
+- When that place is also where it is last clear of the wall, and the run had the pair for `outcome_late`
+  (6) ticks by then, P waits there for a missing pair too, not a tick before the portal.
 
 **The gel** under a move isn't checked: gel lands elsewhere each time, and P would wait for a drop that
 never comes. The gel link waits for what brings it.

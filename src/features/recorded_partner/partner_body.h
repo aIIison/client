@@ -215,8 +215,8 @@ namespace p2sr::recorded_partner {
 	body_reason_t missing( const replay_demo_t& demo, const body_item_t& item, std::int32_t tick, const body_world_t& world ) noexcept;
 	// nothing at all, the world too, is in the body's way from one place to another on
 	// the step to a tick. the runner isn't asked about (step_blocked does), and near a
-	// portal nothing can be.
-	bool step_free( const replay_demo_t& demo, std::int32_t tick, const vector_t& from, const vector_t& to, const body_world_t& world ) noexcept;
+	// portal nothing can be. met is the entity in it, 0 the world.
+	bool step_free( const replay_demo_t& demo, std::int32_t tick, const vector_t& from, const vector_t& to, const body_world_t& world, std::int32_t* met = nullptr ) noexcept;
 
 	// Rule 1: why the partner's body can't move from its place at tick - 1 to
 	// its place at tick now.
@@ -236,6 +236,14 @@ namespace p2sr::recorded_partner {
 		body_reason_t m_reason;
 	};
 
+	// why a way beside the path isn't free (way_free, partner_aside.h).
+	struct way_stop_t {
+		std::int32_t m_tick{ -1 };
+		const char*  m_why{ "" };
+		vector_t     m_at{ };         // the body's place there
+		std::int32_t m_entity{ -1 };  // what blocks it, 0 the world
+	};
+
 	// where the partner is beside its path (partner_aside.h).
 	struct aside_state_t {
 		vector_t           m_off{ };   // at the track's tick
@@ -247,6 +255,7 @@ namespace p2sr::recorded_partner {
 		bool               m_through{ };      // it took a moved trip and isn't clear of its exit yet
 		std::int32_t       m_asked{ -1 };     // the server tick its way was asked for
 		std::int32_t       m_asked_at{ -1 };  // and the track's
+		way_stop_t         m_stop{ };         // what was wrong, when it isn't free
 	};
 
 	// what the partner on a tick of its track does about the next one.

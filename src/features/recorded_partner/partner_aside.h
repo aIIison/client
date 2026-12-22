@@ -38,8 +38,9 @@ namespace p2sr::recorded_partner {
 	// plane, and 0 where it shoots or uses something before that.
 	aside_step_t aside_step( const replay_demo_t& demo, std::int32_t tick, const vector_t& off, const trip_t& trip ) noexcept;
 
-	// the whole way from there through the next trip and back onto the path is free.
-	bool way_free( const replay_demo_t& demo, std::int32_t tick, vector_t off, const body_world_t& world ) noexcept;
+	// the whole way from there through the next trip and back onto the path is
+	// free. where it isn't, stop says what is wrong at which tick, for the log.
+	bool way_free( const replay_demo_t& demo, std::int32_t tick, vector_t off, const body_world_t& world, way_stop_t* stop = nullptr ) noexcept;
 
 	// what the partner on a tick of its track does about its offset on the step to
 	// the next: go, stand (aside: it walks; portals: before a trip it can't make) or, in
