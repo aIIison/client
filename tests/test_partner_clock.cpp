@@ -2898,12 +2898,30 @@ namespace p2sr::tests {
 				std::uint32_t m_buttons;
 				vector_t      m_angles;
 			};
-			const auto play = [ & ]( const vector_t& theirs, bool room, bool trips, std::vector< std::string >& ran ) {
+			enum class run_t {
+				as_is,
+				took,
+				own_pair,
+				again
+			};
+			const auto play = [ & ]( const vector_t& theirs, bool room, bool trips, std::vector< std::string >& ran, run_t run = run_t::as_is ) {
 				replay_demo_t demo = walking_run( );
 				demo.m_gates.assign( 2, named( "orange portal 2", gate_kind_t::portal ) );
 				demo.m_gates[ 0 ].m_position = { 896.0f, 419.2f, -264.0f };
 				demo.m_gates[ 0 ].m_angles   = { 0.0f, 180.0f, 0.0f };
 				demo.m_gates[ 1 ].m_position = { 512.0f, 1058.0f, -375.1f };
+				for( gate_t& gate : demo.m_gates ) {
+					gate.m_owner = run == run_t::own_pair ? portal_owner( demo.m_robot ) : 3 - portal_owner( demo.m_robot );
+					gate.m_open  = 610;
+					gate.m_close = -1;
+				}
+				if( run == run_t::took ) {
+					demo.m_gates.push_back( demo.m_gates[ 0 ] );
+					demo.m_gates.back( ).m_owner    = 3 - portal_owner( demo.m_robot );
+					demo.m_gates.back( ).m_open     = 620;
+					demo.m_gates.back( ).m_close    = 651;
+					demo.m_gates.back( ).m_position = theirs;
+				}
 				if( trips ) {
 					body_item_t trip{ };
 					trip.m_kind       = body_item_kind_t::trip;
@@ -2921,6 +2939,11 @@ namespace p2sr::tests {
 				shot.m_position = place;
 				shot.m_angles   = { 0.0f, 180.0f, 0.0f };
 				demo.m_outcomes.push_back( shot );
+				if( run == run_t::again ) {
+					shot.m_tick     = 665;
+					shot.m_position = { 0.0f, 500.0f, 0.0f };
+					demo.m_outcomes.push_back( shot );
+				}
 				for( std::size_t index = 50; index < 53; ++index ) {
 					demo.m_commands[ index ].m_command.m_buttons |= button_attack;
 					demo.m_commands[ index ].m_command.m_angles = facing( eye, place );
@@ -2950,9 +2973,13 @@ namespace p2sr::tests {
 			const bool as_run = aims( play( off, true, true, ran ), place ) && aims( play( on, true, false, ran ), place );
 			// no room: no shot, and its portal comes once it is through.
 			const bool held = play( on, false, true, ran ).m_buttons == 0;
-			if( !( beside && as_run && held ) )
-				std::printf( "    spares portals: beside %d as the run %d held %d\n", beside, as_run, held );
-			return beside && as_run && held;
+			// the run's own shot took theirs down there (Funnel Maze's 758); the trip is
+			// through its own pair (Maintenance's 1455); it shoots that portal again before it.
+			const bool took = aims( play( on, true, true, ran, run_t::took ), place ) && aims( play( on, true, true, ran, run_t::own_pair ), place ) &&
+			                  aims( play( on, false, true, ran, run_t::again ), place );
+			if( !( beside && as_run && held && took ) )
+				std::printf( "    spares portals: beside %d as the run %d held %d left alone %d\n", beside, as_run, held, took );
+			return beside && as_run && held && took;
 		}
 
 		// the runner through their pair where it stands beside the recording's: it

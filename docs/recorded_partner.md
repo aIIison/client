@@ -493,7 +493,9 @@ Every portal of the run lands where the run's did: P's own shot when it comes wi
   it, with the surface behind the whole portal), and that is then the run's place for it. The game's own
   placement decides as for any shot. With no such place, or for a shot through a portal, P doesn't shoot, and the
   portal is placed for it once it is through for the last time (`m_held`). Not when P needs its own portal
-  there before that. Seen in Team Retrieval, where waiting would have kept it back 350 ticks.
+  there or shoots it elsewhere before that, or when the run's shot took one of R's down there too (Funnel
+  Maze, Maintenance).
+  Seen in Team Retrieval, where waiting would have kept it back 350 ticks.
 - **Which portal:** the `prop_portal` of P's gun's linkage group with that number (`linked_portal`),
   whether or not it was ever placed. When the game doesn't say, the one within 8 units of where our game
   last placed it. With neither it is missed, and logged.

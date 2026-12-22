@@ -541,7 +541,7 @@ namespace p2sr::recorded_partner {
 		       } );
 	}
 
-	// the last trip of its track after a tick through the player's pair, when one
+	// the last trip of its track after a tick through the pair the player had up then, when one
 	// of that pair is at place; -1 none.
 	std::int32_t Replay::last_trip( std::int32_t tick, const vector_t& place ) {
 		std::int32_t last{ -1 };
@@ -549,10 +549,13 @@ namespace p2sr::recorded_partner {
 			vector_t in{ }, out{ };
 			if( item.m_kind != body_item_kind_t::trip || item.m_tick <= tick || item.m_gates[ 0 ] < 0 || item.m_gates[ 1 ] < 0 )
 				continue;
-			const demos::gate_t& entry = m_demo.m_gates[ static_cast< std::size_t >( item.m_gates[ 0 ] ) ];
-			const demos::gate_t& exit  = m_demo.m_gates[ static_cast< std::size_t >( item.m_gates[ 1 ] ) ];
-			vector_t             shift{ };
-			if( portals_shift( 1 - m_slot, entry, exit, in, out ) && ( portal_shift( entry, place, shift ) || portal_shift( exit, place, shift ) ) )
+			const demos::gate_t& entry  = m_demo.m_gates[ static_cast< std::size_t >( item.m_gates[ 0 ] ) ];
+			const demos::gate_t& exit   = m_demo.m_gates[ static_cast< std::size_t >( item.m_gates[ 1 ] ) ];
+			const auto           theirs = [ & ]( const demos::gate_t& gate ) {
+                return gate.m_owner == 3 - portal_owner( m_demo.m_robot ) && gate.m_open <= tick && ( gate.m_close < 0 || gate.m_close >= item.m_tick );
+			};
+			vector_t shift{ };
+			if( theirs( entry ) && theirs( exit ) && portals_shift( 1 - m_slot, entry, exit, in, out ) && ( portal_shift( entry, place, shift ) || portal_shift( exit, place, shift ) ) )
 				last = std::max( last, item.m_tick );
 		}
 		return last;
@@ -580,6 +583,11 @@ namespace p2sr::recorded_partner {
 				demos::gate_t gate{ };
 				gate.m_position = outcome.m_position;
 				gate.m_angles   = outcome.m_angles;
+				// the run's own shot took one of theirs down there.
+				if( std::any_of( m_demo.m_gates.begin( ), m_demo.m_gates.end( ), [ & ]( const demos::gate_t& one ) {
+					    return one.m_owner == 3 - portal_owner( m_demo.m_robot ) && one.m_open <= tick && ( one.m_close < 0 || one.m_close > tick ) && serves( gate, one.m_position );
+				    } ) )
+					break;
 				std::vector< vector_t > live;
 				std::int32_t            through{ -1 };
 				for( const std::int32_t portal : { 1, 2 } ) {
@@ -611,7 +619,10 @@ namespace p2sr::recorded_partner {
 					console_detail( "[p2sr] %s: its shot at run tick %d would take down a portal it still goes through at %d; it aims %.0f units beside, at %.1f %.1f %.1f\n", m_name, tick,
 					                through, static_cast< double >( apart( outcome.m_beside, { } ) ), static_cast< double >( place.m_x ), static_cast< double >( place.m_y ),
 					                static_cast< double >( place.m_z ) );
-				} else {
+				} else if( std::none_of( m_demo.m_outcomes.begin( ), m_demo.m_outcomes.end( ), [ & ]( const partner_outcome_t& later ) {
+					           return later.m_kind == outcome_kind_t::portal && later.m_portal == outcome.m_portal && later.m_tick > outcome.m_tick && later.m_tick <= through;
+				           } ) ) {
+					// shot elsewhere before then, it would come too late.
 					outcome.m_held = through;
 					m_spared_buttons |= pressed;
 					console_detail( "[p2sr] %s: its shot at run tick %d would take down a portal it still goes through at %d; it is held until then\n", m_name, tick, through );
@@ -636,12 +647,16 @@ namespace p2sr::recorded_partner {
 		std::vector< partner_outcome_t >& outcomes = m_demo.m_outcomes;
 		for( std::size_t index = from; index < outcomes.size( ); ++index ) {
 			partner_outcome_t& outcome = outcomes[ index ];
-			outcome.m_position         = offset_by( outcome.m_position, outcome.m_beside, -1.0f );
-			outcome.m_beside           = { };
+			// one from well before that tick is done, unless it is held.
+			if( outcome.m_tick + outcome_late < tick && outcome.m_held < 0 )
+				continue;
 			outcome.m_landed = outcome.m_delivered = outcome.m_armed = outcome.m_shot = -1;
-			// a portal held at that tick still is.
-			if( outcome.m_tick >= tick )
-				outcome.m_held = -1;
+			// a shot from before that tick went where it went, and a held one still is.
+			if( outcome.m_tick >= tick ) {
+				outcome.m_position = offset_by( outcome.m_position, outcome.m_beside, -1.0f );
+				outcome.m_beside   = { };
+				outcome.m_held     = -1;
+			}
 			outcome.m_echoed = outcome.m_missed = outcome.m_misplaced = false;
 		}
 		for( partner_held_t& held : m_demo.m_held ) {
