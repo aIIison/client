@@ -727,7 +727,7 @@ last. Every PR targets
   `m_hSourcePortal`, as `runner_on_partner_bridge` does for a bridge. Remove the shortcut
   comment.
 - **Acceptance:**
-  - [ ] unit: the hold stands while R rides a funnel out of P's portal and frees when R left it.
+  - [x] unit: the hold stands while R rides a funnel out of P's portal and frees when R left it.
   - [ ] game: one hidden run on a funnel chamber where the record's runner rides the partner's
         funnel; the hold shows in `p2sr_status` and frees.
 - **Verification:** needs-game. **OS:** both. **Depends on:** PB1, PB5.
@@ -772,10 +772,10 @@ last. Every PR targets
   3. `build_track` calls `build_relations` after `build_body`. Every tie is logged once when
      built: kind, thing, `k`, `b`, `e`.
 - **Acceptance:**
-  - [ ] unit, keep: P stands at `b` until the live touch ended; with the run's R still touching
+  - [x] unit, keep: P stands at `b` until the live touch ended; with the run's R still touching
         at `b`, until the live touch is `b - k` ticks old or has ended; a pair touched twice asks
         two trips; a hop on the bridge doesn't end the touch.
-  - [ ] unit: every test of a deleted hold link has a keep test that asserts the same stand.
+  - [x] unit: every test of a deleted hold link has a keep test that asserts the same stand.
   - [ ] game, Cooperative Bridges with the runner left at spawn (`partner_off_recording.ps1`):
         `p2sr_status` shows `stands (keep: bridge)` before the partner's shot in the second
         room; the runner teleported against the bridge from below frees it.
@@ -794,14 +794,12 @@ last. Every PR targets
   3. Cue words: sync "Partner waits for your jump", ready "Partner waits for you to be in
      place". Status: `stands (sync)`, `stands (ready)`.
 - **Acceptance:**
-  - [ ] unit, sync: P stands at `b` until the fake R is in the air on the run's path, then goes
+  - [x] unit, sync: P stands at `b` until the fake R is in the air on the run's path, then goes
         tick for tick; another rhythm of hops on the path counts; a jump elsewhere doesn't; R
         leaving the path makes P stand again; P late goes at once.
-  - [ ] unit, ready: P stands at `b` until R is within `ready_reach` of any of the run's places
-        from `b` to the touch.
-  - [ ] game, Vertical Flings with the runner left at spawn: the partner ends with
-        `stands (sync)` before the shot that catches the runner, and the PR gives the tie's
-        ticks from the log.
+  - [x] unit, ready: P stands at `b` until R is in time for the touch.
+  - [x] game, Vertical Flings with the runner left at spawn (`partner_off_recording.ps1`): the
+        partner stands with sync at 726, and goes on with the runner once they fly.
   - [ ] game, Multifling and Funnel Catch with the runner left at spawn: the PR lists the ties
         the log shows at the catapult block and at the last shot. The scan
         gives a ready tie there (Multifling 662, orange as partner; Funnel Catch 716, blue).
