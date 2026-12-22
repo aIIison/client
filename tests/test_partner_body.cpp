@@ -14,6 +14,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <string>
+#include <tuple>
 #include <vector>
 
 // the partner's body (#1550, docs/partner-body-plan.md, Rules 1 and 3): the
@@ -533,6 +534,26 @@ namespace p2sr::tests {
 			return run;
 		}
 
+		// a jump onto a plate, a brush on a part of a moving part that is set going
+		// at a tick and stops at 38.
+		run_t jump_onto_plate( std::int32_t moves ) {
+			run_t run;
+			run.jump( 99 );
+			run.m_partner.m_parents = { { 99, 98 }, { 98, 97 } };
+			for( const auto& [ tick, value, entity ] : { std::tuple{ 5, 1, 96 }, std::tuple{ moves, 1, 97 }, std::tuple{ 38, 0, 97 } } ) {
+				demos::gate_change_t change{ };
+				change.m_tick   = tick;
+				change.m_kind   = gate_kind_t::mover;
+				change.m_prop   = demos::gate_prop_t::movement;
+				change.m_value  = value;
+				change.m_entity = entity;
+				run.m_demo.m_gate_changes.push_back( change );
+			}
+			run.runner_at( 0, { 500.0f, 0.0f, 0.0f } );
+			run.build( );
+			return run;
+		}
+
 		bool test_verdicts( ) {
 			using kind_t    = body_item_kind_t;
 			using verdict_t = body_verdict_t;
@@ -557,6 +578,10 @@ namespace p2sr::tests {
 			lift.jump( 99 );
 			lift.build( );
 			if( !verdict_is( lift, kind_t::floor, verdict_t::ignored ) )
+				return false;
+
+			// onto a plate that hangs on a moving part, set going before the takeoff or after it.
+			if( !verdict_is( jump_onto_plate( 15 ), kind_t::floor, verdict_t::required ) || !verdict_is( jump_onto_plate( 25 ), kind_t::floor, verdict_t::trusted ) )
 				return false;
 
 			// past a door (at 30) that opened before the takeoff, or after it: by
@@ -609,6 +634,18 @@ namespace p2sr::tests {
 				moment.m_position.m_x = moment.m_tick < 24 ? 500.0f : moment.m_tick < 26 ? 1000.0f
 				                                                                         : 1500.0f;
 			if( takeoff( runs, none, 500.0f ) != body_reason_t::none || takeoff( runs, none, 1000.0f ) != body_reason_t::ready || takeoff( runs, none, 0.0f ) != body_reason_t::none )
+				return false;
+			// a plate its moving part has yet to bring: on its way as long as the
+			// run's was, it will be there; else the runner has to be in place.
+			game_t moving      = none;
+			moving.m_gate      = true;
+			moving.m_gate_age  = 6;
+			const run_t before = jump_onto_plate( 15 ), after = jump_onto_plate( 25 );
+			if( takeoff( before, none ) != body_reason_t::floor || takeoff( before, moving ) != body_reason_t::none || takeoff( after, none, 0.0f ) != body_reason_t::none ||
+			    takeoff( after, none, 1000.0f ) != body_reason_t::ready || takeoff( after, moving, 1000.0f ) != body_reason_t::none )
+				return false;
+			moving.m_gate_age = 5;
+			if( takeoff( before, moving ) != body_reason_t::floor )
 				return false;
 			// each kind's own reason.
 			run_t door;

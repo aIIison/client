@@ -13,6 +13,7 @@
 #include <iterator>
 #include <limits>
 #include <memory>
+#include <unordered_map>
 
 namespace p2sr::demos {
 	namespace {
@@ -57,6 +58,8 @@ namespace p2sr::demos {
 			player_t     m_players[ 2 ]{ };
 			std::int32_t m_server_tick{ -1 };  // this packet's
 			bool         m_failed{ };
+
+			std::unordered_map< std::int32_t, std::int32_t > m_parents;  // every entity's moveparent, as an index
 		};
 
 		player_t* player_of( reading_t& reading, std::int32_t entity ) noexcept {
@@ -66,6 +69,8 @@ namespace p2sr::demos {
 		void on_prop( void* context, std::int32_t entity, const send_prop_t& prop, const prop_value_t& value ) {
 			auto&     reading = *static_cast< reading_t* >( context );
 			player_t* player  = player_of( reading, entity );
+			if( prop.m_name == "moveparent" )
+				reading.m_parents[ entity ] = handle_index( value );
 			if( !player )
 				return;
 			const char* class_name = reading.m_entities.entity_class( entity );
@@ -150,6 +155,16 @@ namespace p2sr::demos {
 			moments.push_back( moment );
 		}
 
+		// what an entity hangs on, up to the last, each once.
+		void add_parents( const std::unordered_map< std::int32_t, std::int32_t >& parents, std::int32_t entity, std::vector< track_parent_t >& out ) {
+			for( auto found = parents.find( entity ); entity > 0 && found != parents.end( ) && found->second > 0; found = parents.find( entity ) ) {
+				if( std::any_of( out.begin( ), out.end( ), [ entity ]( const track_parent_t& one ) { return one.m_entity == entity; } ) )
+					return;
+				out.push_back( { entity, found->second } );
+				entity = found->second;
+			}
+		}
+
 		// both robots' moments, gaps and commands from one walk of the demo.
 		struct both_t {
 			robot_track_t m_tracks[ 2 ];  // blue, orange
@@ -229,6 +244,7 @@ namespace p2sr::demos {
                         const std::int32_t             ground  = under && std::strcmp( under, "CPSCollisionEntity" ) == 0 ? 0 : player.m_ground;
                         if( grounds.empty( ) || grounds.back( ).m_entity != ground )
                             grounds.push_back( { tick, ground } );
+                        add_parents( reading->m_parents, ground, both.m_tracks[ index ].m_parents );
                         std::vector< track_ground_t >& funnels = both.m_tracks[ index ].m_funnels;
                         if( funnels.empty( ) ? player.m_funnel >= 0 : funnels.back( ).m_entity != player.m_funnel )
                             funnels.push_back( { tick, player.m_funnel } );
@@ -341,6 +357,17 @@ namespace p2sr::demos {
 		return entity_at( track.m_grounds, tick );
 	}
 
+	bool hangs_on( const robot_track_t& track, std::int32_t entity, std::int32_t other ) noexcept {
+		// each entity has one parent in the list at most, and no parent is its own child.
+		for( std::size_t depth = 0; entity != other && depth <= track.m_parents.size( ); ++depth ) {
+			const auto found = std::find_if( track.m_parents.begin( ), track.m_parents.end( ), [ entity ]( const track_parent_t& one ) { return one.m_entity == entity; } );
+			if( found == track.m_parents.end( ) )
+				return false;
+			entity = found->m_parent;
+		}
+		return entity == other;
+	}
+
 	std::int32_t funnel_at( const robot_track_t& track, std::int32_t tick ) noexcept {
 		return entity_at( track.m_funnels, tick );
 	}
@@ -368,6 +395,7 @@ namespace p2sr::demos {
 			from = gap.m_to;
 		}
 		track.m_grounds = std::move( out );
+		track.m_parents.insert( track.m_parents.end( ), host.m_parents.begin( ), host.m_parents.end( ) );
 	}
 
 	void continue_track( robot_track_t& track, const robot_track_t& seen ) {
@@ -382,6 +410,7 @@ namespace p2sr::demos {
 		add( track.m_portals, seen.m_portals );
 		add( track.m_presses, seen.m_presses );
 		add( track.m_grounds, seen.m_grounds );
+		track.m_parents.insert( track.m_parents.end( ), seen.m_parents.begin( ), seen.m_parents.end( ) );
 		add( track.m_funnels, seen.m_funnels );
 		const auto later = [ end ]( std::int32_t tick ) {
 			return tick > end;

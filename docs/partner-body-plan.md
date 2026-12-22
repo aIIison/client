@@ -204,6 +204,7 @@ Each item gets one **verdict**, also at build, from the recording alone:
 | trip, or floor in a portal | both recorded portals of the pair were already placed there at `a` (their gate's `m_open <= a`) | trusted |
 | funnel, or floor on a bridge | the portal its recorded stretch came out of (`carrier_use_t::m_source`, none when straight from the projector) and that portal's partner were placed at `a`, and its projector, if it changed, was on | trusted |
 | floor on R | the recording's R at `a` was within 32 units of where it was at `L` | trusted |
+| floor that is a moving part, or hangs on one (`moveparent`: a plate is often a brush on it) | the last change that set the part going by `L` was at or before `a`. Ours is there too when it has been moving for as long as the run's had, as a gate's | as a gate's |
 | floor on anything else | never | ignored |
 | gate | its state there began at or before `a`. Ours is there when it has been in that state for as long as the run's had at `a + 1`, the first step, less `max_step` ticks (a press and the packet that shows its door are that far off): a door that only begins to open has the same value, and is still in the way | trusted; ignored when P's own press or use after `a` opened it |
 
@@ -218,7 +219,7 @@ At takeoff, with our game's state now:
   **stand**.
 - a **trusted** item whose live check fails, while R is farther than `ready_reach` (128) from
   every place the recording's R had from `a` to the tick it had made the item (a floor on R: the
-  item's own tick) → **stand**, reason "ready". One place, R's at `a`, isn't enough: the player
+  item's own tick; a moving part: the change that set it going) → **stand**, reason "ready". One place, R's at `a`, isn't enough: the player
   waits where the act is done, not where the run's R was passing.
 - R stands still in our game in the way of a step of the flight, and not where the recording's R
   stood at `a` → **stand**, reason "runner". One who moves will have moved on.
