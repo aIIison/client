@@ -54,6 +54,7 @@ namespace p2sr::recorded_partner {
 		partner_sync::wait_t stand_wait( body_reason_t reason ) noexcept {
 			switch( reason ) {
 			case body_reason_t::none:
+			case body_reason_t::aside:
 			case body_reason_t::portals:
 				break;
 			case body_reason_t::runner:
@@ -184,6 +185,11 @@ namespace p2sr::recorded_partner {
 		drop( );
 		unname( );
 		m_session = m_session_started = m_left_to_menu = false;
+	}
+
+	void RecordedPartner::hold_run_start( std::int32_t tick ) {
+		if( m_sources.m_set_run_start )
+			m_sources.m_set_run_start( m_sources.m_context, tick );
 	}
 
 	// the partner in play goes; the session stays.
@@ -370,7 +376,8 @@ namespace p2sr::recorded_partner {
 	// it goes on (a link's wait is cue_wait's).
 	void RecordedPartner::cue_stand( std::int32_t ours ) {
 		const body_reason_t reason = m_replay.stand( );
-		if( reason == body_reason_t::none ) {
+		// walking isn't waiting.
+		if( reason == body_reason_t::none || reason == body_reason_t::aside ) {
 			if( m_stand_cued != body_reason_t::none )
 				sync( { partner_sync::kind_t::waited, m_replay.stood( ), ours, stand_wait( m_stand_cued ) } );
 			m_stand_cued = body_reason_t::none;
