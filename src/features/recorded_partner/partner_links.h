@@ -95,8 +95,8 @@ namespace p2sr::recorded_partner {
 		// levers), an object's place; the join's index into m_meetings
 		// (-1 for the rest); what hears a press group's press; the place the
 		// runner's distance is taken from (the gate of a ready, the runner's
-		// next button of a press, the recording's runner at c of a contact)
-		// and that distance in the recording (-1 when not used).
+		// next button of a press, an object's place, the recording's runner at
+		// c of a contact) and that distance in the recording (-1 when not used).
 		demos::gate_t m_gates[ 2 ];
 		std::int32_t  m_meeting;
 		char          m_target[ 96 ];
@@ -144,12 +144,6 @@ namespace p2sr::recorded_partner {
 	// its side as a word: wait, hold, ready.
 	const char* link_side_name( link_side_t side ) noexcept;
 
-	// a moment of a track (an index into moments) where it stands or lands:
-	// its velocity's z (moment_velocity) is within standing_speed of 0, or
-	// the moment before falls and this one doesn't (a bunny hop's landing
-	// between two moments).
-	bool grounded( const std::vector< demos::demo_moment_t >& moments, std::size_t index ) noexcept;
-
 	// the block tick before limit: the last grounded tick t of the partner's
 	// moments with lo <= t < limit, where lo is one past the partner's last
 	// outcome before limit, and at least from and the run's start. -1 for
@@ -157,8 +151,8 @@ namespace p2sr::recorded_partner {
 	std::int32_t block_tick( const replay_demo_t& demo, std::int32_t limit, std::int32_t from = std::numeric_limits< std::int32_t >::min( ) ) noexcept;
 
 	// a track's links (m_links), from its demo (moments, gates, carriers,
-	// outcomes, presses, held, taken and m_meetings, so after build_track), the map's
-	// entities (null: no kinds 3, 4, 5, 7 and 11), the runner's robot track
+	// outcomes, presses, held, taken, m_meetings and m_on_ground, so after
+	// build_track and build_body), the map's entities (null: no kinds 3, 4, 5, 7 and 11), the runner's robot track
 	// (null: no kinds 2, 4, 5, 7, 9; kind 3 without the runner's presses) and
 	// the partner's own (its ground entity for kinds 9 and 11; null: no contact
 	// with the partner on the runner or in the air, and no gel), and the

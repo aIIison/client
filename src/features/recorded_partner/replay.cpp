@@ -655,18 +655,19 @@ namespace p2sr::recorded_partner {
 		                                                             : 0;
 	}
 
-	std::int32_t standing_tick( const std::vector< demos::demo_moment_t >& moments, std::int32_t earliest, std::int32_t latest ) noexcept {
+	bool grounded( const replay_demo_t& demo, std::size_t index ) noexcept {
+		if( !demo.m_on_ground.empty( ) )
+			return demo.m_on_ground[ static_cast< std::size_t >( demo.m_moments[ index ].m_tick ) ];
+		const float z = moment_velocity( demo.m_moments, index ).m_z;
+		return std::fabs( z ) <= standing_speed || ( index > 0 && moment_velocity( demo.m_moments, index - 1 ).m_z < 0.0f && z >= 0.0f );
+	}
+
+	std::int32_t standing_tick( const replay_demo_t& demo, std::int32_t earliest, std::int32_t latest ) noexcept {
 		if( latest < earliest )
 			return -1;
-		auto at = std::upper_bound( moments.begin( ), moments.end( ), latest, []( std::int32_t wanted, const demos::demo_moment_t& one ) {
-			return wanted < one.m_tick;
-		} );
-		while( at != moments.begin( ) ) {
-			--at;
-			if( at->m_tick < earliest )
-				break;
-			if( std::fabs( at->m_velocity.m_z ) <= standing_speed )
-				return at->m_tick;
+		for( std::size_t index = demo.m_moments.size( ); index-- > 0 && demo.m_moments[ index ].m_tick >= earliest; ) {
+			if( demo.m_moments[ index ].m_tick <= latest && grounded( demo, index ) )
+				return demo.m_moments[ index ].m_tick;
 		}
 		return latest;
 	}
@@ -733,12 +734,12 @@ namespace p2sr::recorded_partner {
 			m_load.m_deaths = partner.m_deaths;
 			if( m_load_ok )
 				strikes_on_held( m_load.m_strikes, m_load.m_held );
-			if( m_load_ok )
-				build_links( m_load, has_meetings ? &meetings : nullptr, has_io ? &io : nullptr, has_runner ? &runner : nullptr, has_partner ? &partner : nullptr,
-				             seen.m_moments.empty( ) ? nullptr : &seen );
 			demos::take_grounds( m_load.m_lag > 0 ? partner : runner, m_load.m_lag > 0 ? hosts : seen );
 			if( has_partner )
 				build_body( m_load, partner, has_runner ? &runner : nullptr );
+			if( m_load_ok )
+				build_links( m_load, has_meetings ? &meetings : nullptr, has_io ? &io : nullptr, has_runner ? &runner : nullptr, has_partner ? &partner : nullptr,
+				             seen.m_moments.empty( ) ? nullptr : &seen );
 			// what the runner uses of the partner's, and what it does about it (Rule 5).
 			std::vector< untied_t > untied;
 			if( has_partner && has_runner )
@@ -859,7 +860,7 @@ namespace p2sr::recorded_partner {
 		if( flight.empty( ) || held.m_from <= demo.m_run_start || held.m_path.empty( ) ||
 		    apart( flight.front( ).m_position, held.m_path.front( ).m_position ) < catch_travel )
 			return false;
-		tick = standing_tick( demo.m_moments, std::max( flight.front( ).m_tick, held.m_from - demos::catch_window ), held.m_from - catch_lead );
+		tick = standing_tick( demo, std::max( flight.front( ).m_tick, held.m_from - demos::catch_window ), held.m_from - catch_lead );
 		path_t object{ }, player{ };
 		if( tick <= demo.m_run_start || !path_at( flight, tick, object ) || !path_at( demo.m_moments, tick, player ) ||
 		    apart( player.m_position, object.m_position ) < catch_apart )

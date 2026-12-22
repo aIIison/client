@@ -499,7 +499,7 @@ namespace p2sr::recorded_partner {
 			}
 			return m_states[ index ].m_since >= 0;
 		case link_kind_t::object:
-			return coming( link.m_place, match_reach );
+			return link.m_reach >= 0.0f ? near( link.m_place, link.m_reach ) : coming( link.m_place, match_reach );
 		case link_kind_t::contact: {
 			if( !runner )
 				return false;

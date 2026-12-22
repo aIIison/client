@@ -102,12 +102,16 @@ namespace p2sr::tests {
 			for( const float z : { 0.0f, 50.0f, 90.0f, 120.0f } )
 				air.m_moments.push_back( { static_cast< std::int32_t >( air.m_moments.size( ) ), { 0.0f, 0.0f, z }, { }, { }, 0u, 0u, 0 } );
 
-			const bool stands = grounded( standing.m_moments, 5 );
-			const bool lands  = grounded( hop.m_moments, 3 ) && !grounded( hop.m_moments, 2 );
-			const bool flies  = !grounded( air.m_moments, 2 );
-			if( !( stands && lands && flies ) )
-				std::printf( "    grounded: stands %d lands %d flies %d\n", stands, lands, flies );
-			return stands && lands && flies;
+			const bool stands = grounded( standing, 5 );
+			const bool lands  = grounded( hop, 3 ) && !grounded( hop, 2 );
+			const bool flies  = !grounded( air, 2 );
+			// the top of a jump goes neither up nor down: the demo knows better.
+			standing.m_on_ground.assign( 11, true );
+			standing.m_on_ground[ 5 ] = false;
+			const bool top            = !grounded( standing, 5 ) && block_tick( standing, 6 ) == 4 && standing_tick( standing, 0, 5 ) == 4;
+			if( !( stands && lands && flies && top ) )
+				std::printf( "    grounded: stands %d lands %d flies %d top %d\n", stands, lands, flies, top );
+			return stands && lands && flies && top;
 		}
 
 		// stands from 0 to 147 (148 already rises), jumps from 149 to 170,
@@ -593,7 +597,16 @@ namespace p2sr::tests {
 			demo.m_taken.push_back( taken );
 			build_links( demo, nullptr, nullptr, nullptr );
 			const link_t* brought = find_link( demo, link_kind_t::object, link_side_t::wait );
-			const bool    ok      = none && brought && brought->m_made == 300 && brought->m_used == 400 && brought->m_block == 399;
+			const bool    lies    = brought && brought->m_made == 300 && brought->m_used == 400 && brought->m_block == 399 && brought->m_reach < 0.0f;
+
+			// caught in a jump from 250 on, before the runner has it.
+			for( demos::demo_moment_t& moment : demo.m_moments )
+				moment.m_position.m_z = moment.m_tick > 250 && moment.m_tick < 450 ? static_cast< float >( moment.m_tick - 250 ) : 0.0f;
+			demos::robot_track_t runner = runner_track( );
+			walk( runner, 1, 500, { 900.0f, 0.0f, 0.0f }, { 400.0f, 0.0f, 0.0f } );
+			build_links( demo, nullptr, nullptr, &runner );
+			const link_t* caught = find_link( demo, link_kind_t::object, link_side_t::wait );
+			const bool    ok     = none && lies && caught && caught->m_made == 300 && near_at_block( caught, runner );
 			if( !ok )
 				print_links( "object", demo );
 			return ok;
@@ -800,12 +813,11 @@ namespace p2sr::tests {
 		bool catapult_2_blue( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& ) {
 			return carrier_link( demo, link_side_t::wait, 1065 ) && carrier_link( demo, link_side_t::wait, 1119 ) && count( demo, link_kind_t::carrier, link_side_t::wait ) == 3;
 		}
-
-		// blue off the ground at 768 for orange's pair of 790, through it at
-		// 793: committed (#1516).
+		// blue hops off the ground at 791 through orange's pair of 790; 768 is only
+		// the top of its jump before.
 		bool wall_intro( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& ) {
 			const link_t* trip = portal_link( demo, link_side_t::wait, 793 );
-			return trip && trip->m_block == -1 && carrier_link( demo, link_side_t::wait, 819 ) && carrier_link( demo, link_side_t::wait, 867 ) && carrier_link( demo, link_side_t::wait, 1239 );
+			return trip && trip->m_block == 791 && carrier_link( demo, link_side_t::wait, 819 ) && carrier_link( demo, link_side_t::wait, 867 ) && carrier_link( demo, link_side_t::wait, 1239 );
 		}
 
 		bool turret_walls( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& ) {
@@ -958,7 +970,6 @@ namespace p2sr::tests {
 					continue;
 				}
 				++ran;
-				build_body( demo, partner, &runner );
 				build_relations( demo, &io, runner, partner );
 				const bool right = pair.m_check( demo, runner, partner );
 				if( !right )

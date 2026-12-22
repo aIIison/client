@@ -154,13 +154,16 @@ namespace p2sr::recorded_partner {
 				link.m_lag = 0;
 		}
 
-		// what the partner waits for is made only after its block tick: it goes
-		// once the runner is as near place as the run's was at that tick (at
-		// tick, its use, when it has none).
+		// what the partner waits for was made only after its block tick (tick, its
+		// use, when it has none): it goes once the runner is as near place as the
+		// run's was at that tick, or it would stand with nobody late.
 		void as_near( link_t& link, const demos::robot_track_t& runner, const vector_t& place, std::int32_t tick ) noexcept {
-			const demos::track_moment_t* there = moment_at( runner.m_moments, link.m_block >= 0 ? link.m_block : tick );
-			link.m_place                       = place;
-			link.m_reach                       = there ? apart( there->m_position, place ) : -1.0f;
+			const std::int32_t           from  = link.m_block >= 0 ? link.m_block : tick;
+			const demos::track_moment_t* there = link.m_made > from ? moment_at( runner.m_moments, from ) : nullptr;
+			if( !there )
+				return;
+			link.m_place = place;
+			link.m_reach = apart( there->m_position, place );
 		}
 
 		// ---- 1: portals --------------------------------------------------------
@@ -431,8 +434,7 @@ namespace p2sr::recorded_partner {
 			link_t link = make( link_kind_t::press, link_side_t::wait, chosen->m_tick, q );
 			copy_text( link.m_target, sizeof( link.m_target ), theirs->m_hears.c_str( ) );
 			finish( demo, link, q );
-			if( chosen->m_tick > ( link.m_block >= 0 ? link.m_block : q ) )
-				as_near( link, runner, chosen->m_position, q );
+			as_near( link, runner, chosen->m_position, q );
 			out.push_back( link );
 		}
 
@@ -454,15 +456,14 @@ namespace p2sr::recorded_partner {
 				link.m_gates[ 0 ] = pair.m_other;
 				copy_text( link.m_target, sizeof( link.m_target ), pair.m_other.m_name );
 				finish( demo, link, pair.m_use );
-				if( pair.m_other.m_open > ( link.m_block >= 0 ? link.m_block : pair.m_use ) )
-					as_near( link, runner, pair.m_other.m_position, pair.m_use );
+				as_near( link, runner, pair.m_other.m_position, pair.m_use );
 				out.push_back( link );
 			}
 		}
 
 		// ---- 8: objects ----------------------------------------------------------------
 
-		void object_links( replay_demo_t& demo, std::vector< link_t >& out ) {
+		void object_links( replay_demo_t& demo, const demos::robot_track_t* runner, std::vector< link_t >& out ) {
 			for( const partner_held_t& held : demo.m_held ) {
 				if( held.m_from <= demo.m_run_start || held.m_path.empty( ) )
 					continue;
@@ -498,6 +499,8 @@ namespace p2sr::recorded_partner {
 				link_t link  = make( link_kind_t::object, link_side_t::wait, brought, held.m_from );
 				link.m_place = held.m_path.front( ).m_position;
 				finish( demo, link, held.m_from );
+				if( runner )
+					as_near( link, *runner, link.m_place, held.m_from );
 				out.push_back( link );
 			}
 		}
@@ -850,11 +853,6 @@ namespace p2sr::recorded_partner {
 		return "?";
 	}
 
-	bool grounded( const std::vector< demos::demo_moment_t >& moments, std::size_t index ) noexcept {
-		const float z = moment_velocity( moments, index ).m_z;
-		return std::fabs( z ) <= standing_speed || ( index > 0 && moment_velocity( moments, index - 1 ).m_z < 0.0f && z >= 0.0f );
-	}
-
 	std::int32_t block_tick( const replay_demo_t& demo, std::int32_t limit, std::int32_t from ) noexcept {
 		const std::int32_t lo = lowest( demo, limit, from );
 		for( std::size_t index = demo.m_moments.size( ); index-- > 0; ) {
@@ -863,7 +861,7 @@ namespace p2sr::recorded_partner {
 				continue;
 			if( tick < lo )
 				break;
-			if( grounded( demo.m_moments, index ) )
+			if( grounded( demo, index ) )
 				return tick;
 		}
 		return none;
@@ -881,7 +879,7 @@ namespace p2sr::recorded_partner {
 			if( runner )
 				press_links( demo, *io, *runner, out );
 		}
-		object_links( demo, out );
+		object_links( demo, runner, out );
 		if( runner )
 			contact_links( demo, *runner, partner, seen, out );
 		carrier_links( demo, out );

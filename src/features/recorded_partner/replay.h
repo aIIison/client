@@ -607,12 +607,16 @@ namespace p2sr::recorded_partner {
 	// Lasers blue's first portal 2, 108 units along the wall, isn't (#965).
 	bool serves( const demos::gate_t& gate, const vector_t& position ) noexcept;
 
-	// a run's moment is on the ground when it goes up or down no faster
-	// than this, in units a second.
+	// a robot going no faster than this, in units a second, stands.
 	inline constexpr float standing_speed{ 4.0f };
+	// a moment of the partner's (an index into m_moments) is on the ground: as
+	// its demo says (m_on_ground). one without its robot's track goes by the
+	// motion, which can't tell the top of a jump from the ground: up or down no
+	// faster than standing_speed, or a fall that ends there.
+	bool grounded( const replay_demo_t& demo, std::size_t index ) noexcept;
 	// the last moment on the ground from earliest to latest, or latest; -1
 	// when latest is before earliest.
-	std::int32_t standing_tick( const std::vector< demos::demo_moment_t >& moments, std::int32_t earliest, std::int32_t latest ) noexcept;
+	std::int32_t standing_tick( const replay_demo_t& demo, std::int32_t earliest, std::int32_t latest ) noexcept;
 	// one of our movers watched; m_index -2 before it is looked up, -1 for
 	// none of that name.
 	struct watched_t {

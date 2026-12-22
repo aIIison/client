@@ -1025,16 +1025,13 @@ namespace p2sr::tests {
 		void waits( const side_t& side, const replay_demo_t& runner, std::string& out, counts_t& counts ) {
 			const replay_demo_t&                       demo    = side.m_demo;
 			const std::vector< demos::demo_moment_t >& moments = demo.m_moments;
-			const auto                                 stands  = [ & ]( std::size_t index ) {
-                return demos::ground_at( side.m_partner, moments[ index ].m_tick ) >= 0 && grounded( moments, index );
-			};
 			for( std::size_t from = 0; from < moments.size( ); ) {
-				if( moments[ from ].m_tick <= demo.m_run_start || !stands( from ) ) {
+				if( moments[ from ].m_tick <= demo.m_run_start || !grounded( demo, from ) ) {
 					++from;
 					continue;
 				}
 				std::size_t until = from;
-				while( until + 1 < moments.size( ) && stands( until + 1 ) && apart( moments[ until + 1 ].m_position, moments[ from ].m_position ) <= loiter_reach )
+				while( until + 1 < moments.size( ) && grounded( demo, until + 1 ) && apart( moments[ until + 1 ].m_position, moments[ from ].m_position ) <= loiter_reach )
 					++until;
 				const std::int32_t first = moments[ from ].m_tick, last = moments[ until ].m_tick;
 				if( last - first < wait_ticks ) {
@@ -1080,9 +1077,28 @@ namespace p2sr::tests {
 			waits( side, runner, out, counts );
 		}
 
+		// a link or tie would stand the partner in the air. an exit's join stops it
+		// where its track ends.
+		bool stands_in_air( const char* name, const replay_demo_t& demo, std::string& out ) {
+			bool       found{ };
+			const auto look = [ & ]( std::int32_t block, const char* what ) {
+				if( block < 0 || demo.m_on_ground[ static_cast< std::size_t >( block ) ] )
+					return;
+				print( out, "    %s, partner %s: its %s stands it in the air at %d\n", name, demo.m_robot == robot_t::blue ? "blue" : "orange", what, block );
+				found = true;
+			};
+			for( const link_t& link : demo.m_links ) {
+				if( link.m_kind != link_kind_t::join )
+					look( link.m_block, link_kind_name( link.m_kind ) );
+			}
+			for( const tie_t& tie : demo.m_ties )
+				look( tie.m_block, tie_kind_name( tie.m_kind ) );
+			return found;
+		}
+
 		// every record pair (tests/game/partner_full_runs.ps1), both sides:
-		// reports only, but fails when a pair's sides start apart or a tie
-		// breaks its rule's own order.
+		// reports only, but fails when a pair's sides start apart, a tie
+		// breaks its rule's own order or something stands the partner in the air.
 		bool test_record_pairs( ) {
 			struct pair_t {
 				const char* m_name;
@@ -1156,7 +1172,6 @@ namespace p2sr::tests {
                         demos::map_io_t io;
                         side_t&         one = sides[ side ];
                         one.m_read          = board_links( side == 0 ? pair.m_blue : pair.m_orange, side == 0 ? pair.m_orange : pair.m_blue, one.m_demo, one.m_runner, one.m_partner, io );
-                        build_body( one.m_demo, one.m_partner, &one.m_runner );
                         build_relations( one.m_demo, &io, one.m_runner, one.m_partner, &one.m_untied );
                     }
                     // both demos are of one run, so it starts once (#1553).
@@ -1170,6 +1185,8 @@ namespace p2sr::tests {
                         }
                         report( pair.m_name, sides[ side ], sides[ 1 - side ].m_demo, texts[ at ], counts[ at ] );
                         ++counts[ at ][ "sides read" ];
+                        if( stands_in_air( pair.m_name, sides[ side ].m_demo, texts[ at ] ) )
+                            good[ at ] = false;
                         for( const tie_t& tie : sides[ side ].m_demo.m_ties ) {
                             const bool right = tie.m_kind == tie_kind_t::keep ? tie.m_touch.m_first <= tie.m_block && tie.m_block < tie.m_end
 							                                                                   : tie.m_block <= tie.m_end;
