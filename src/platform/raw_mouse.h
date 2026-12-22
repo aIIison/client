@@ -150,6 +150,17 @@ namespace p2sr {
 		bool          m_active{ };
 	};
 
+	// what one of the game's reads gets: its own sums (x and y) with the
+	// thread's, through the divider. dropped: the game throws the read away,
+	// as when it takes the mouse after a load. it empties the sums like any
+	// other, but the view doesn't turn by it, so the divider doesn't see it:
+	// the hand stays where in its bin it was. game thread only.
+	inline void hand_out_mouse_read( RawMouseLatch& latch, CountDivider& divider, int& x, int& y, bool dropped ) noexcept {
+		latch.read( x, y );
+		if( !dropped )
+			divider.apply( x, y );
+	}
+
 	// raw_mouse_thread (#1162): a 4000 to 8000 Hz mouse costs the game a
 	// third of its frame rate on Windows, because the input system reads
 	// each report on the game thread (one WM_INPUT, one GetRawInputData) and
@@ -191,9 +202,10 @@ namespace p2sr {
 			return m_poll.installed( ) && m_accumulators.installed( );
 		}
 
-		// the game's read of the mouse goes through the count divider.
+		// the game's read of the mouse goes through the count divider, and the
+		// reads it drops are told apart.
 		bool divider_installed( ) const noexcept {
-			return installed( ) || m_mouse_delta.installed( );
+			return ( installed( ) && m_taken_return && m_cleared_return ) || m_mouse_delta.installed( );
 		}
 
 		bool running( ) const noexcept {
@@ -204,7 +216,7 @@ namespace p2sr {
 			return m_thread;
 		}
 
-		// the game's reads of the mouse since install.
+		// the game's reads of the mouse since install, without those it drops.
 		std::uint64_t reads( ) const noexcept {
 			return m_reads;
 		}
@@ -256,9 +268,12 @@ namespace p2sr {
 		bool                   m_running{ };  // the thread holds the mouse
 		bool                   m_start_failed{ };
 		bool                   m_capture{ };  // what the thread was last told
-		std::uint64_t          m_reads{ };
-		std::uint64_t          m_divider_read{ };
-		std::uint64_t          m_reclaim_read{ };  // the read that last asked for a reclaim
+		// where the client's two dropped reads return to (Windows).
+		const void*   m_taken_return{ };
+		const void*   m_cleared_return{ };
+		std::uint64_t m_reads{ };
+		std::uint64_t m_divider_read{ };
+		std::uint64_t m_reclaim_read{ };  // the read that last asked for a reclaim
 	};
 
 }
