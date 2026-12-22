@@ -2211,8 +2211,8 @@ What starts a coop chamber's run, and what a recorded partner's run needs it hel
 - **The wait** goes by at ten times the speed until 30 ticks before the start: `EngineBridge::hurry` writes
   `host_timescale`'s value, which the engine heeds with `sv_cheats` on, as in Solo Co-op. In game 192 ticks
   took 1.0 s instead of 3.2.
-- **Confidence:** observed. **Status:** Windows, in game: Catapult Catch's run starts at server tick 298
-  like the record's, and its cubes drop on the record's ticks.
+- **Confidence:** observed. **Status:** in game on both systems: Catapult Catch's run starts at server tick
+  298 like the record's. Its cubes drop on the record's ticks (checked on Windows).
 
 ---
 
