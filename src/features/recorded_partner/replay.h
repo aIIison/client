@@ -74,12 +74,12 @@ namespace p2sr::recorded_partner {
 	// where the run had the player at a tick, as p2-practice fills in a
 	// run's path (#1129): exact on a moment; between two (a guest's demo has
 	// one every 3 or 4 ticks) a curve through both with the velocity at each
-	// (moment_velocity), the velocity in between going from one to the
-	// other. across a portal (a step faster than a player can move, or one
-	// marked m_portal) each side
-	// goes on with its own velocity, the near one up to half the step, with
-	// m_portal. the angles of the moment before. the first moment before the first, the last after the
-	// last, the moment before past a gap; false without any.
+	// (moment_velocity), on no axis past either, the velocity in between
+	// going from one to the other. across a portal (a step faster than a
+	// player can move, or one marked m_portal) each side goes on with its
+	// own velocity, the near one up to half the step, with m_portal. the
+	// angles of the moment before. the first moment before the first, the
+	// last after the last, the moment before past a gap; false without any.
 	struct path_t {
 		vector_t m_position;
 		vector_t m_velocity;

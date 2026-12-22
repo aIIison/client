@@ -179,12 +179,15 @@ namespace p2sr::recorded_partner {
 			return true;
 		}
 
-		// a cubic through both moments with both velocities (Hermite).
+		// a cubic through both moments with both velocities (Hermite), on each
+		// axis no further than either: past one that stopped at a wall or a
+		// floor it would go into it, and what carries the player is held up and
+		// crushes them (Gel Maze's orange at 1084).
 		const float two = part * part, three = two * part;
 		const float from_part = 2.0f * three - 3.0f * two + 1.0f, start_part = ( three - 2.0f * two + part ) * span;
 		const float to_part = -2.0f * three + 3.0f * two, end_part = ( three - two ) * span;
 		const auto  curve = [ & ]( float one, float first, float other, float last ) {
-            return one * from_part + first * start_part + other * to_part + last * end_part;
+            return std::clamp( one * from_part + first * start_part + other * to_part + last * end_part, std::min( one, other ), std::max( one, other ) );
 		};
 		path.m_position = { curve( from.m_position.m_x, start.m_x, to.m_position.m_x, end.m_x ), curve( from.m_position.m_y, start.m_y, to.m_position.m_y, end.m_y ),
 		                    curve( from.m_position.m_z, start.m_z, to.m_position.m_z, end.m_z ) };

@@ -634,7 +634,7 @@ namespace p2sr::tests {
 
 		bool test_contact( ) {
 			// standing on the runner from 200; side by side on the ground at
-			// 400; touching in the air at 600.
+			// 400; touching in the air at 600, the 1/32 apart the game keeps them.
 			replay_demo_t demo = partner_demo( );
 			walk( demo, 1, 800, { }, { } );
 			demos::robot_track_t partner = runner_track( );
@@ -644,7 +644,7 @@ namespace p2sr::tests {
 			walk( runner, 1, 380, { 500.0f, 0.0f, 0.0f }, { 500.0f, 0.0f, 0.0f } );
 			walk( runner, 381, 420, { 20.0f, 0.0f, 0.0f }, { 20.0f, 0.0f, 0.0f } );
 			walk( runner, 421, 590, { 500.0f, 0.0f, 0.0f }, { 500.0f, 0.0f, 0.0f } );
-			walk( runner, 591, 800, { 20.0f, 0.0f, 0.0f }, { 20.0f, 0.0f, 0.0f } );
+			walk( runner, 591, 800, { 32.031f, 0.0f, 0.0f }, { 32.031f, 0.0f, 0.0f } );
 			build_links( demo, nullptr, nullptr, &runner, &partner );
 			std::vector< std::int32_t > waits;
 			for( const link_t& link : demo.m_links ) {

@@ -584,7 +584,9 @@ namespace p2sr::recorded_partner {
 		// two hulls at feet touch: under two half widths apart across, under
 		// a hull's height up or down.
 		bool touch( const vector_t& one, const vector_t& other ) noexcept {
-			return std::fabs( one.m_x - other.m_x ) < hull_half * 2.0f && std::fabs( one.m_y - other.m_y ) < hull_half * 2.0f &&
+			// the game's movement keeps them 1/32 apart, a little more once rounded.
+			constexpr float reach = hull_half * 2.0f + 0.05f;
+			return std::fabs( one.m_x - other.m_x ) < reach && std::fabs( one.m_y - other.m_y ) < reach &&
 			       std::fabs( one.m_z - other.m_z ) < hull_height;
 		}
 
