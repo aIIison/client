@@ -4,9 +4,9 @@
 #include <cstdint>
 
 // the recorded partner's sync with the runner (#1429, docs/recorded_partner.md,
-// "What the player sees"): RecordedPartner says what happens as events; the
-// HUD element (partner_sync_hud.h) shows them, and a log keeps the level's
-// waits for the run-finished panel (cm/cm_finish.h).
+// "What the player sees"): the lines the partner says in the chat about its
+// waits and falls, and a log that keeps the level's waits, from the events
+// RecordedPartner sends, for the run-finished panel (cm/cm_finish.h).
 // Portable and UI-free, so the tests check it directly. Nothing allocates.
 namespace p2sr::partner_sync {
 	// what a link's wait was for (recorded_partner's link_kind_t and side).
@@ -28,25 +28,41 @@ namespace p2sr::partner_sync {
 		jump,     // the runner on their flight, as far as the run's
 	};
 
-	// the wait as the cue and the status line say it, after "Partner waiting",
-	// and the pill of one that ended, after "Waited 0.40": "for your portal".
-	const char* waits_for( wait_t wait ) noexcept;
-	// what the partner's body stands for, as the whole cue: "You are in the
-	// partner's way". null for a wait it never stands for.
-	const char* stands_for( wait_t wait ) noexcept;
-	// what one that fell missed, as the whole cue. null for what it never falls for.
-	const char* fell_for( wait_t wait ) noexcept;
+	// what the partner says in the chat as it waits: "Waiting for your portals".
+	const char* waits_line( wait_t wait ) noexcept;
+	// and once it fell for what was missing; null for what it never falls for.
+	const char* fell_line( wait_t wait ) noexcept;
 	// as a finish row's pill: "Portal", "Door".
 	const char* wait_name( wait_t wait ) noexcept;
 
-	// a wait shorter than this isn't shown (the plan's 0.10 s).
+	// a wait shorter than this isn't said or listed (the plan's 0.10 s).
 	inline constexpr std::int32_t min_wait_ticks{ 6 };
 
+	// which lines the partner said in the wait it is in: each comes once.
+	class Lines {
+	public:
+		// a new level, or a savestate's: what was said is over.
+		void clear( ) noexcept {
+			m_said = 0;
+		}
+
+		// the partner waits at this server tick. one that went on for less than
+		// min_wait_ticks since is still in the same wait.
+		void waits( std::int32_t tick ) noexcept;
+
+		// what it says about wait (fell: that it fell for it) in the chat,
+		// "<runner>: <line>", into text; false when it was said or has no line.
+		bool say( const char* runner, wait_t wait, bool fell, char* text, std::size_t size ) noexcept;
+
+	private:
+		std::uint32_t m_said{ };  // a bit per line, the falls' from 16 on
+		std::int32_t  m_waited_at{ };
+	};
+
 	enum class kind_t : std::uint8_t {
-		level,    // the level starts: what was shown goes; m_orange the partner's robot
-		waiting,  // the partner has waited on m_wait a while
-		waited,   // a wait on m_wait of m_ticks ended at our run's time m_reference
-		rewind,   // a savestate took our run back to m_ticks: what came after goes
+		level,   // the level starts: the log starts over
+		waited,  // a wait on m_wait of m_ticks ended at our run's time m_reference
+		rewind,  // a savestate took our run back to m_ticks: what came after goes
 	};
 
 	struct event_t {
@@ -54,9 +70,6 @@ namespace p2sr::partner_sync {
 		std::int32_t m_ticks{ };
 		std::int32_t m_reference{ };
 		wait_t       m_wait{ };
-		bool         m_orange{ };
-		bool         m_stand{ };  // a wait of the partner's body: the cue is stands_for
-		bool         m_fell{ };   // it fell for m_wait: the cue is fell_for
 	};
 
 	// the level's waits, for the run-finished panel. shortcut: its first

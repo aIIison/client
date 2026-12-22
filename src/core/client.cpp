@@ -707,7 +707,6 @@ namespace p2sr {
 		m_fullgame_hud.remove( );
 		m_viewsnaps.remove( );
 		m_viewsnap_hud.remove( );
-		m_partner_sync_hud.remove( );
 		m_hud.remove( );
 		m_triggers.remove( );
 		m_base_triggers.stop( );

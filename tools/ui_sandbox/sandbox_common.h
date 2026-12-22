@@ -80,7 +80,7 @@ namespace p2sr::sandbox {
 		int          m_chapter{ };         // --chapter n: --cm and --pause chambers show chapter n, 1 the first (#1113)
 		bool         m_hud_coop{ };        // --hud coop: a linked coop partner's deltas too
 		bool         m_hud_long{ };        // --hud long: the run turns long and the recording chip appears mid-run
-		std::string  m_hud_layout;         // --hud cm|fullgame|practice|partner-*: a run in that mode, so the HUD shows its layout (#336)
+		std::string  m_hud_layout;         // --hud cm|fullgame|practice: a run in that mode, so the HUD shows its layout (#336)
 
 		// --hud-option <element> <option> <value> (repeatable): the element's
 		// option set in the layout shown (#500), a choice by its id; the
@@ -145,7 +145,7 @@ namespace p2sr::sandbox {
 		bool                                                 m_console{ };
 		std::string                                          m_console_state;  // --console [output|complete|search|select|drag|tall|short|hover]
 		bool                                                 m_chat{ };
-		std::string                                          m_chat_state;  // --chat [feed|box|select|fade]
+		std::string                                          m_chat_state;  // --chat [feed|box|select|fade|partner]
 		bool                                                 m_cm_finish{ };
 		std::string                                          m_cm_finish_state;  // --cm-finish [pb|wr|friends|splits|splits-best|splits-wr|splits-run|splits-pick|browse|slower|noboard|cheated|unguarded|guest|partner|practice|coop]
 		std::string                                          m_mid;              // --mid dropdown|toast|hover|close|section|keys: what changes just before --screenshot

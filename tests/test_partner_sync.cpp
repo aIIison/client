@@ -1,5 +1,6 @@
+#include "chat/chat_logic.h"
 #include "cm/cm_finish.h"
-#include "hud/partner_sync.h"
+#include "recorded_partner/partner_sync.h"
 #include "tests.h"
 
 #include <cstdio>
@@ -66,60 +67,79 @@ namespace p2sr::tests {
 			return rows && view.m_wait_count == 0;
 		}
 
-		// the words by wait: the cue, status line and pill, and the finish row's name.
+		// every wait has its line and the finish row's name; a fall has one for
+		// what the partner falls for.
 		bool test_words( ) {
 			const struct {
 				wait_t      m_wait;
-				const char* m_text;
+				const char* m_line;
+				const char* m_fell;
 				const char* m_name;
 			} words[]{
-			    { wait_t::portal, "for your portal", "Portal" },
-			    { wait_t::door, "for the door", "Door" },
-			    { wait_t::fizzler, "for the fizzler", "Fizzler" },
-			    { wait_t::press, "for your press", "Press" },
-			    { wait_t::object, "for the cube", "Object" },
-			    { wait_t::contact, "for you to get in place", "Position" },
-			    { wait_t::come_through, "to let you through", "Hold" },
-			    { wait_t::pass, "for you to pass", "Pass" },
-			    { wait_t::bridge, "for your bridge", "Bridge" },
-			    { wait_t::funnel, "for your funnel", "Funnel" },
-			    { wait_t::gel, "for the gel", "Gel" },
-			    { wait_t::way, "for you to move", "In the way" },
-			    { wait_t::blocked, "for the bridge to go", "Bridge" },
-			    { wait_t::floor, "for a floor", "Floor" },
-			    { wait_t::jump, "for your jump", "Jump" },
+			    { wait_t::portal, "Waiting for your portals", "Fell, no portals", "Portal" },
+			    { wait_t::door, "Waiting for the door", "Fell, the door was shut", "Door" },
+			    { wait_t::fizzler, "Waiting for the fizzler", nullptr, "Fizzler" },
+			    { wait_t::press, "Waiting for your press", nullptr, "Press" },
+			    { wait_t::object, "Waiting for the cube", nullptr, "Object" },
+			    { wait_t::contact, "Waiting for you to get in place", nullptr, "Position" },
+			    { wait_t::come_through, "Keeping this for you", nullptr, "Hold" },
+			    { wait_t::pass, "Waiting for you to pass", nullptr, "Pass" },
+			    { wait_t::bridge, "Waiting for your bridge", nullptr, "Bridge" },
+			    { wait_t::funnel, "Waiting for the funnel", "Fell, no funnel", "Funnel" },
+			    { wait_t::gel, "Waiting for the gel", nullptr, "Gel" },
+			    { wait_t::way, "You're in my way", "Fell, you were in my way", "In the way" },
+			    { wait_t::blocked, "A bridge is in my way", "Fell, a bridge was in my way", "Bridge" },
+			    { wait_t::floor, "I have nothing to stand on", "Fell, nothing to stand on", "Floor" },
+			    { wait_t::jump, "Waiting for your jump", nullptr, "Jump" },
 			};
 			bool ok = true;
 			for( const auto& word : words ) {
-				const bool same = std::strcmp( partner_sync::waits_for( word.m_wait ), word.m_text ) == 0 &&
-				                  std::strcmp( partner_sync::wait_name( word.m_wait ), word.m_name ) == 0;
+				const char* fell = partner_sync::fell_line( word.m_wait );
+				const bool  same = std::strcmp( partner_sync::waits_line( word.m_wait ), word.m_line ) == 0 &&
+				                  std::strcmp( partner_sync::wait_name( word.m_wait ), word.m_name ) == 0 &&
+				                  ( fell && word.m_fell ? std::strcmp( fell, word.m_fell ) == 0 : fell == word.m_fell );
 				if( !same )
 					std::printf( "    words: %s\n", word.m_name );
 				ok = ok && same;
 			}
-			const struct {
-				wait_t      m_wait;
-				const char* m_cue;
-			} stands[]{
-			    { wait_t::portal, "Partner waits for your portals" },
-			    { wait_t::way, "You are in the partner's way" },
-			    { wait_t::door, "Partner waits at a shut door" },
-			    { wait_t::blocked, "A bridge is in the partner's way" },
-			    { wait_t::floor, "Partner has nothing to stand on" },
-			    { wait_t::funnel, "Partner waits for the funnel" },
-			    { wait_t::contact, "Partner waits for you to be in place" },
-			    { wait_t::come_through, "Partner keeps this for you" },
-			    { wait_t::jump, "Partner waits for your jump" },
+			return ok;
+		}
+
+		// each line once a wait, also when the partner goes on a few ticks
+		// between; again in the next wait; nothing by itself after a restart. the
+		// chat takes it as the runner's, for either robot.
+		bool test_lines( ) {
+			partner_sync::Lines lines;
+			char                text[ 160 ]{ };
+			const auto          says = [ & ]( std::int32_t tick, wait_t wait, bool fell ) {
+                lines.waits( tick );
+                return lines.say( "Nova", wait, fell, text, sizeof( text ) );
 			};
-			for( const auto& stand : stands )
-				ok = ok && std::strcmp( partner_sync::stands_for( stand.m_wait ), stand.m_cue ) == 0;
-			for( const wait_t wait : { wait_t::portal, wait_t::way, wait_t::door, wait_t::blocked, wait_t::floor, wait_t::funnel } )
-				ok = ok && partner_sync::fell_for( wait ) && std::strncmp( partner_sync::fell_for( wait ), "Partner fell: ", 14 ) == 0;
-			return ok && !partner_sync::stands_for( wait_t::press ) && !partner_sync::fell_for( wait_t::press );
+			const bool first = says( 1000, wait_t::way, false ) && std::strcmp( text, "Nova: You're in my way" ) == 0;
+			bool       ok    = first && !says( 1001, wait_t::way, false );
+			// another reason in the same wait, and back.
+			ok                      = ok && says( 1002, wait_t::door, false ) && !says( 1003, wait_t::way, false );
+			ok                      = ok && !says( 1003 + partner_sync::min_wait_ticks - 1, wait_t::way, false );
+			const std::int32_t next = 1008 + partner_sync::min_wait_ticks;
+			ok                      = ok && says( next, wait_t::way, false ) && says( next + 1, wait_t::way, true ) && !says( next + 2, wait_t::way, true );
+			ok                      = ok && !says( next + 3, wait_t::press, true );
+			lines.clear( );
+			ok = ok && says( 10, wait_t::way, true ) && std::strcmp( text, "Nova: Fell, you were in my way" ) == 0;
+
+			for( const std::int32_t player : { 1, 2 } ) {
+				chat::History      history;
+				static chat::row_t row{ };
+				ok = ok && chat::judge_line( player, 0, text, { chat::default_filter_flags, nullptr, 0 } ) == chat::verdict_t::shown && history.add( text, player, 1.0, nullptr );
+				chat::make_row( history.newest( ), { }, row );
+				ok = ok && std::strcmp( row.m_name_before, "Nova" ) == 0 && row.m_player == player;
+			}
+			lines.clear( );
+			return ok && lines.say( "", wait_t::portal, true, text, sizeof( text ) ) && std::strcmp( text, "Partner: Fell, no portals" ) == 0;
 		}
 
 		constexpr test_t tests[]{
 		    { "partner sync words", test_words },
+		    { "partner sync lines", test_lines },
 		    { "partner sync log", test_log },
 		    { "partner sync finish rows", test_finish_rows },
 		};

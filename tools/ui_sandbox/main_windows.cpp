@@ -3,7 +3,7 @@
 // UiBackend and D3D9 render interface the game uses, on the system's D3D9
 // instead of DXVK.
 //
-//   ui_sandbox [document.rml] [--hud [coop | coop-splits | coop-done | coop-long | long | cm | fullgame | practice | demo | nobar | clean | leave | leave-clean | maps | present | partner-wait | partner-door | partner-stand | partner-fell | partner-hold | partner-jump | partner-waited] | --settings [section] | --menu] [--width W] [--height H] [--hidden] [--screenshot out.png] [--wait seconds]
+//   ui_sandbox [document.rml] [--hud [coop | coop-splits | coop-done | coop-long | long | cm | fullgame | practice | demo | nobar | clean | leave | leave-clean | maps | present] | --settings [section] | --menu] [--width W] [--height H] [--hidden] [--screenshot out.png] [--wait seconds]
 //
 // --hidden never shows the window (--screenshot and --record imply it); --screenshot saves the back buffer, as a
 // PNG for a name ending in .png and a BMP otherwise, after half a second, or

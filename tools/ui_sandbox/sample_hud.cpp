@@ -24,7 +24,6 @@ namespace p2sr::sandbox {
 		m_editor.remove( );
 		m_fullgame_hud.remove( );
 		m_viewsnap_hud.remove( );
-		m_partner_sync_hud.remove( );
 		m_hud.remove( );
 		m_fullgame.remove( );
 		m_link.remove( );
@@ -217,8 +216,7 @@ namespace p2sr::sandbox {
 		// the fullgame timer's element joins the HUD as in the client; the
 		// layouts decide where it shows.
 		if( !m_hud.install( sources ) || !m_fullgame.install( { &m_events, &m_store, &m_config, nullptr } ) ||
-		    !m_fullgame_hud.install( m_ui, m_events, m_hud.registry( ), m_fullgame ) || !m_viewsnap_hud.install( m_ui, m_hud.registry( ) ) ||
-		    !m_partner_sync_hud.install( m_ui, m_events, m_hud.registry( ) ) )
+		    !m_fullgame_hud.install( m_ui, m_events, m_hud.registry( ), m_fullgame ) || !m_viewsnap_hud.install( m_ui, m_hud.registry( ) ) )
 			return false;
 		// --hud viewsnap: Crazy Box's hard route, its first snap armed (#1286),
 		// its yaw locked and mouse smoothing on (#1309).
@@ -236,37 +234,12 @@ namespace p2sr::sandbox {
 		}
 
 		// --hud practice: practice mode, which the badge says too.
-		const bool              partner     = layout.rfind( "partner-", 0 ) == 0;
-		const std::string       badge_state = badge.empty( ) && ( layout == "practice" || partner ) ? "practice" : badge;
+		const std::string       badge_state = badge.empty( ) && layout == "practice" ? "practice" : badge;
 		const run_mode_t        mode        = sample_mode( badge_state );
 		const run_mode::badge_t shown       = sample_badge( badge_state, mode );
 		m_hud.set_badge( shown.m_text, shown.m_level );
 		if( mode == run_mode_t::practice )
 			m_events.dispatch( mode_changed_event_t{ mode, run_mode_t::run } );
-
-		// --hud partner-*: a recorded partner (orange) in practice (#1429).
-		// wait: the partner waits for the runner's portal; door, stand, hold,
-		// jump, fell: its body stands at a shut door, for the runner in its way,
-		// to come through or on their flight, or fell; waited: it waited 0.50
-		// for the portal, which fades after show_seconds.
-		if( partner ) {
-			using partner_sync::kind_t;
-			using partner_sync::wait_t;
-			m_partner_sync_hud.show( { kind_t::level, 0, 0, { }, true } );
-			if( layout == "partner-wait" ) {
-				m_partner_sync_hud.show( { kind_t::waiting, 0, 0, wait_t::portal } );
-			} else if( layout == "partner-stand" || layout == "partner-door" || layout == "partner-fell" || layout == "partner-hold" || layout == "partner-jump" ) {
-				const wait_t          wait = layout == "partner-door" ? wait_t::door : layout == "partner-hold" ? wait_t::come_through
-				                                                                   : layout == "partner-jump"   ? wait_t::jump
-				                                                                                                : wait_t::way;
-				partner_sync::event_t event{ kind_t::waiting, 0, 0, wait };
-				event.m_fell  = layout == "partner-fell";
-				event.m_stand = !event.m_fell;
-				m_partner_sync_hud.show( event );
-			} else if( layout == "partner-waited" ) {
-				m_partner_sync_hud.show( { kind_t::waited, 30, 150, wait_t::portal } );
-			}
-		}
 
 		m_state.m_interval_per_tick = 1.0f / 60.0f;
 		m_state.m_demo_recording    = !grow;

@@ -231,7 +231,7 @@ namespace p2sr::sandbox {
 			} else if( argument == "--chat" ) {
 				options.m_chat          = true;
 				const std::string state = index + 1 < count ? arguments[ index + 1 ] : "";
-				if( state == "feed" || state == "box" || state == "select" || state == "fade" )
+				if( state == "feed" || state == "box" || state == "select" || state == "fade" || state == "partner" )
 					options.m_chat_state = arguments[ ++index ];
 			} else if( argument == "--session" ) {
 				options.m_session = true;
