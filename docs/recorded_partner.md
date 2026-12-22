@@ -188,7 +188,9 @@ own path: before the fix, a shot or a use was synced to the eye from 4 to 7 tick
 run's and missed (Buttons' second room), and a cube was dropped from there. Every packet a demo
 got names the newest command the server had by then, so the demo says its own lag:
 `demos::command_lag` takes the fewest ticks late in each second of packets and their median over
-the run, and `to_run_clock` puts each command that much after its `tick_count`. A host's demo,
+the run, and `to_run_clock` puts each command that much after its `tick_count`. The guest's
+positions take their packets' server ticks (`demos::take_server_ticks`): its client's clock runs
+a few ticks off the server's. A host's demo,
 and every Solo Co-op recording, measures 0. A demo whose packets name none of its commands runs
 as before. The player's own side still gets no latency: in Solo Co-op both robots are local
 split-screen players, and a delay of the player's own commands would only add input lag (Limits).
@@ -803,14 +805,14 @@ On the run's clock, like signals and drops, waiting with the holds (`Replay::out
   object near its hands, or not) counts as landed. Its echo through the relay is swallowed. A
   portal is placed for it since #1007 ("The run's portals", below). One passed over by a skip or
   a savestate jump is missed; going back in time, the outcomes come again.
-- **A shot the demo lost.** A portal with no command of the run recorded in the 4 ticks up to its
-  moment (`shot_span`, `lost_shot`) lost the command that fired it, and the commands replayed
-  around it (the last one kept, its button held, its view old) can't land it. It is placed on the
-  run's tick, as a misplaced one, not `outcome_late` after it. Cooperative Bridges' orange (guest
-  demo 158704) recorded no command from 787 to 796, and its portal 2 opened at 792: placed at 798,
-  blue's jump into the pair at 793 came out of orange's old portal 2, the drive's portal hold
-  never saw blue go through and stood for good (#1524). It is the only one among the 426 portals
-  of the 108 cached board demos.
+- **A shot or use the run's server had late.** A guest's command lag is one figure for the run, but in a
+  lag spike its server ran a command later, with the player further on. A newly pressed shot or
+  use waits until the player was where it was made (`demos::ran_tick`: as far between the two packets
+  around it as the commands they acknowledge), then goes with its own view. Cooperative Bridges'
+  orange (guest demo 158704) fired its portal 2 of 792 at tick_count 776, and the server had it by
+  789; Bridge Fling's orange (84831) fired at 1009 from 15 units back and was refused, and lands
+  at 1011. Separation's orange (144260) takes a falling cube; taken a tick early, it sits turned in
+  its hands and misses the button it grazed in the run at 1764.
 - **The held sync** replaces #1000's pull-back carry: while the run holds an object, the game's
   own hold carries ours, and it is put back where the run's was (`EngineBridge::move_entity`)
   when away more than 128 units (`held_reach`) for 4 ticks in a row (`held_grace`), at once right
@@ -1074,7 +1076,7 @@ times stay within 8 ticks of the WR. No hold gave up in any row.
   760), the pair is gone before the other robot goes through, and it is pulled back about 500 to
   600 units. A guest's demo gets the server's state every few ticks, so the run's tick for the
   portal can be up to two ticks late, and its commands' lag (3 ticks) is one figure for the whole
-  run. The same happens with either robot as the partner. A fix would hold the partner's shot
+  run (a shot's own is taken from its packets, "The run's outcomes"). The same happens with either robot as the partner. A fix would hold the partner's shot
   while the other player is going into its pair.
 - **Vertical Flings blue 1103: a skip outran a falling cube.** The driven orange stands at
   the exit door from about run tick 1008, as it did in the run, and a skip moved the partner from 1008 to 1072. Its second race button press at 957 made the

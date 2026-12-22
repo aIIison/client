@@ -371,7 +371,39 @@ namespace p2sr::tests {
 			if( !lag )
 				std::printf( "    command lag: host %d guest %d none %d\n", demos::command_lag( commands, host ), demos::command_lag( commands, guest ),
 				             demos::command_lag( commands, none ) );
-			return lag;
+
+			// a guest's late packet: its client's clock ran off the server's,
+			// and what ran in between is spread over its commands.
+			const std::vector< demos::server_tick_t > spike{ { 1, 1010, 1002 }, { 2, 1013, 1006 } };
+			std::vector< demos::demo_moment_t >       moments( 2 );
+			moments[ 0 ].m_tick         = 1;
+			moments[ 0 ].m_command_tick = 1009;
+			moments[ 1 ].m_tick         = 2;
+			moments[ 1 ].m_command_tick = 1017;
+			demos::take_server_ticks( moments, spike );
+			const bool ran = moments[ 0 ].m_command_tick == 1009 && moments[ 1 ].m_command_tick == 1012 && demos::ran_tick( spike, 1004 ) == 1011 &&
+			                 demos::ran_tick( spike, 1006 ) == 1012 && demos::ran_tick( spike, 1002 ) == -1 && demos::ran_tick( spike, 1007 ) == -1 &&
+			                 demos::ran_tick( { }, 1004 ) == -1;
+			if( !ran )
+				std::printf( "    command lag: a late packet's moment at %d, its shot at %d\n", moments[ 1 ].m_command_tick, demos::ran_tick( spike, 1004 ) );
+
+			// a packet's tick after another message (net_nop), and none.
+			bit_writer_t body;
+			body.put( 0, 6 );
+			body.put( demos::net_tick, 6 );
+			body.put( 777, 32 );
+			body.put( 0, 32 );
+			demos::frame_t frame{ };
+			frame.m_command   = demos::command_packet;
+			frame.m_body      = body.m_bytes.data( );
+			frame.m_body_size = body.m_bytes.size( );
+			std::int32_t tick{ -1 };
+			const bool   found = demos::packet_server_tick( frame, tick ) && tick == 777;
+			frame.m_body_size  = 0;
+			const bool packets = found && !demos::packet_server_tick( frame, tick );
+			if( !packets )
+				std::printf( "    command lag: a packet's tick after another message: %d\n", tick );
+			return lag && ran && packets;
 		}
 
 		// #856: the recording player's pings, countdowns and taunts from a

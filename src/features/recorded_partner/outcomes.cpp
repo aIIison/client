@@ -217,7 +217,6 @@ namespace p2sr::recorded_partner {
 			partner_outcome_t portal = make_outcome( gate.m_open, outcome_kind_t::portal, -1, gate.m_name, gate.m_position );
 			portal.m_portal          = gate.m_portal;
 			portal.m_angles          = gate.m_angles;
-			portal.m_unshot          = lost_shot( demo.m_commands, gate.m_open );
 			outcomes.push_back( portal );
 		}
 		std::stable_sort( outcomes.begin( ), outcomes.end( ), []( const partner_outcome_t& left, const partner_outcome_t& right ) {
@@ -308,11 +307,6 @@ namespace p2sr::recorded_partner {
 	bool portal_lands( const partner_outcome_t& outcome, std::int32_t portal, const vector_t& position, std::int32_t tick ) noexcept {
 		return outcome.m_kind == outcome_kind_t::portal && outcome.m_portal == portal + 1 && tick >= outcome.m_tick - outcome_early && tick <= outcome.m_tick + outcome_late &&
 		       apart( position, outcome.m_position ) <= portal_reach;
-	}
-
-	bool lost_shot( const std::vector< demos::demo_usercmd_t >& commands, std::int32_t tick ) noexcept {
-		const demos::demo_usercmd_t* last = demos::usercmd_at( commands, tick );
-		return !commands.empty( ) && ( !last || last->m_tick < tick - shot_span );
 	}
 
 	bool misplaced( const partner_outcome_t& outcome, std::int32_t portal, const vector_t& position, std::int32_t tick ) noexcept {
@@ -665,7 +659,7 @@ namespace p2sr::recorded_partner {
 			if( settled( outcome ) )
 				continue;
 			arm( outcome );
-			const std::int32_t due = outcome.m_tick + ( outcome.m_misplaced || outcome.m_unshot ? 0 : outcome_late );
+			const std::int32_t due = outcome.m_tick + ( outcome.m_misplaced ? 0 : outcome_late );
 			if( tick < due )
 				continue;
 			if( tick - due > outcome_late ) {

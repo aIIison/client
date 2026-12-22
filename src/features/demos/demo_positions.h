@@ -66,8 +66,7 @@ namespace p2sr::demos {
 		std::int32_t m_acknowledged{ };
 	};
 
-	// the server's tick in a packet frame; false when the packet starts with
-	// another message.
+	// the server's tick in a packet frame; false when it has none.
 	bool packet_server_tick( const frame_t& frame, std::int32_t& tick ) noexcept;
 
 	// every packet's, in file order; empty for a demo that can't be read. the
