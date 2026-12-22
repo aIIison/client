@@ -740,7 +740,7 @@ namespace p2sr::recorded_partner {
 			// since when a door is as the run's was: watched from the run's own change on.
 			for( const body_item_t& item : m_demo.m_items ) {
 				if( item.m_kind == body_item_kind_t::gate && track < static_cast< double >( item.m_tick ) &&
-				    track >= static_cast< double >( m_demo.m_gate_changes[ static_cast< std::size_t >( item.m_state ) ].m_tick ) )
+				    track + ran >= static_cast< double >( m_demo.m_gate_changes[ static_cast< std::size_t >( item.m_state ) ].m_tick ) )
 					gate_open( m_demo.m_gate_changes[ static_cast< std::size_t >( item.m_state ) ], 0 );
 			}
 			const body_world_t world  = body_world( );
