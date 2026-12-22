@@ -158,10 +158,10 @@ namespace p2sr::recorded_partner {
 	// is in ready_reach of them, the last of equal ones. -1 for none.
 	std::int32_t along( const std::vector< demos::track_moment_t >& moments, std::int32_t first, std::int32_t last, const vector_t& place ) noexcept;
 
-	// the runner is where the run's was from a tick to a last one, and less than
-	// slack ticks behind it at the first: what the partner does at that tick isn't
-	// that much too early for them.
-	bool in_time( const std::vector< demos::track_moment_t >& moments, std::int32_t tick, std::int32_t last, std::int32_t slack, const vector_t& place ) noexcept;
+	// the runner is where the run's was from a tick to a last one, or less than
+	// slack ticks behind it at the first, and then doesn't stand if the run's was
+	// moving: what the partner does at that tick isn't that much too early for them.
+	bool in_time( const std::vector< demos::track_moment_t >& moments, std::int32_t tick, std::int32_t last, std::int32_t slack, const player_state_t& runner ) noexcept;
 
 	// whether a robot is on the ground on each tick from 0 to its last moment
 	// (its moments on the run's clock, portal trips marked, and its robot

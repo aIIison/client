@@ -507,13 +507,21 @@ namespace p2sr::recorded_partner {
 		return found;
 	}
 
-	bool in_time( const std::vector< demos::track_moment_t >& moments, std::int32_t tick, std::int32_t last, std::int32_t slack, const vector_t& place ) noexcept {
+	bool in_time( const std::vector< demos::track_moment_t >& moments, std::int32_t tick, std::int32_t last, std::int32_t slack, const player_state_t& runner ) noexcept {
+		const vector_t& place = runner.m_position;
+		if( !runner.m_known )
+			return false;
 		slack = std::max( slack, 1 );
 		std::int32_t first{ tick };
 		while( tick - first < slack && first > 0 && away_at( moments, first, place ) <= ready_reach )
 			--first;
 		const std::int32_t at = along( moments, first, last, place );
-		return at >= 0 && tick - at < slack;
+		if( at < 0 || tick - at >= slack )
+			return false;
+		// one who stands behind there, where the run's was moving, isn't on their way.
+		vector_t before{ };
+		return at >= tick || !runner.m_grounded || apart( runner.m_velocity, { } ) >= standing_speed || !runner_place( moments, tick - 1, before ) ||
+		       away_at( moments, tick, before ) * ticks_per_second < standing_speed;
 	}
 
 	void on_ground_ticks( const std::vector< demos::demo_moment_t >& moments, const demos::robot_track_t& track, std::vector< bool >& out ) {
@@ -612,6 +620,28 @@ namespace p2sr::recorded_partner {
 		}
 	}
 
+	namespace {
+		// a light bridge is across the jump's way that the run's runner had ended by
+		// then (their next shot, their death), and ours won't have.
+		bool bridge_stays( const replay_demo_t& demo, const flight_t& flight, const body_world_t& world ) noexcept {
+			const std::int32_t last = flight.m_landing < 0 ? static_cast< std::int32_t >( demo.m_on_ground.size( ) ) - 1 : flight.m_landing;
+			for( const demos::bridge_box_t& bridge : demo.m_bridges ) {
+				const bool own = std::any_of( demo.m_gates.begin( ), demo.m_gates.end( ), [ & ]( const demos::gate_t& gate ) {
+					return gate.m_owner == portal_owner( demo.m_robot ) && std::abs( gate.m_close - bridge.m_until ) <= outcome_late;
+				} );
+				for( std::int32_t tick = std::max( flight.m_takeoff + 1, bridge.m_until ); bridge.m_until >= 0 && !own && tick <= last; ++tick ) {
+					const vector_t from = place_at( demo, tick - 1 ), to = place_at( demo, tick );
+					if( !meets( { true, bridge.m_mins, bridge.m_maxs, { } }, to ) || !can_sweep( demo, tick, world ) || !sweep_body( demo, tick, from, to, body_lift, world.m_bridges, world ).m_blocked )
+						continue;
+					if( bridge.m_until <= flight.m_takeoff || !in_time( demo.m_runner_moments, flight.m_takeoff, bridge.m_until, tick - bridge.m_until, world.m_runner ) )
+						return true;
+					break;
+				}
+			}
+			return false;
+		}
+	}
+
 	body_reason_t step_blocked( const replay_demo_t& demo, std::int32_t tick, const body_world_t& world ) noexcept {
 		const vector_t from = place_at( demo, tick - 1 ), to = place_at( demo, tick );
 		bool           trips{ };
@@ -645,9 +675,11 @@ namespace p2sr::recorded_partner {
 				continue;
 			if( item.m_verdict == body_verdict_t::required )
 				return reason;
-			if( !world.m_runner.m_known || !in_time( demo.m_runner_moments, flight.m_takeoff, item.m_trusted_until, item.m_tick - item.m_trusted_until, world.m_runner.m_position ) )
+			if( !in_time( demo.m_runner_moments, flight.m_takeoff, item.m_trusted_until, item.m_tick - item.m_trusted_until, world.m_runner ) )
 				return body_reason_t::ready;
 		}
+		if( bridge_stays( demo, flight, world ) )
+			return body_reason_t::bridge;
 		// one who moves will have moved on, and one who stood there in the run
 		// too was in nobody's way.
 		const player_state_t& runner = world.m_runner;

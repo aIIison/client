@@ -696,7 +696,7 @@ namespace p2sr::recorded_partner {
 		case tie_kind_t::sync:
 			return !state.m_touched && tick > state.m_along;
 		case tie_kind_t::ready:
-			return !runner.m_known || !in_time( demo.m_runner_moments, tick, touch.m_last, touch.m_end < 0 ? std::numeric_limits< std::int32_t >::max( ) : touch.m_end - touch.m_last, runner.m_position );
+			return !in_time( demo.m_runner_moments, tick, touch.m_last, touch.m_end < 0 ? std::numeric_limits< std::int32_t >::max( ) : touch.m_end - touch.m_last, runner );
 		}
 		return false;
 	}

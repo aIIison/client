@@ -774,6 +774,7 @@ namespace p2sr::tests {
 		struct play_t {
 			run_t                      m_run;
 			std::vector< tie_state_t > m_states;
+			float                      m_speed{ 100.0f };
 
 			explicit play_t( const run_t& run )
 			    : m_run( run ) {
@@ -787,6 +788,7 @@ namespace p2sr::tests {
 			player_state_t next( const vector_t& place, bool grounded, bool touching = false ) {
 				player_state_t runner{ };
 				runner.m_position = place;
+				runner.m_velocity = { m_speed, 0.0f, 0.0f };
 				runner.m_grounded = grounded;
 				runner.m_known    = true;
 				follow_tie( m_run.m_demo, tie( ), runner, touching, m_states.front( ) );
@@ -946,8 +948,12 @@ namespace p2sr::tests {
 			run.runner( 200, { 400.0f, 0.0f, 0.0f } );
 			run.ball( 30, 100, 130, 120 );
 			play_t play( run );
-			return play.tie( ).m_kind == tie_kind_t::ready && play.tie( ).m_block == 93 && play.holds( 93, { -115.0f, 0.0f, 0.0f }, true ) && !play.holds( 93, { -113.0f, 0.0f, 0.0f }, true ) &&
-			       !play.holds( 93, { 400.0f, 127.0f, 0.0f }, true ) && play.holds( 93, { 529.0f, 0.0f, 0.0f }, true ) && !play.holds( 92, elsewhere, true );
+			if( play.tie( ).m_kind != tie_kind_t::ready || play.tie( ).m_block != 93 || !play.holds( 93, { -115.0f, 0.0f, 0.0f }, true ) || play.holds( 93, { -113.0f, 0.0f, 0.0f }, true ) ||
+			    play.holds( 93, { 400.0f, 127.0f, 0.0f }, true ) || !play.holds( 93, { 529.0f, 0.0f, 0.0f }, true ) || play.holds( 92, elsewhere, true ) )
+				return false;
+			// they stand where the run's was moving off, are in the air there, or wait for it where it was taken.
+			play.m_speed = 0.0f;
+			return play.holds( 93, { }, true ) && !play.holds( 93, { }, false ) && !play.holds( 93, { 400.0f, 0.0f, 0.0f }, true );
 		}
 
 		bool test_play_did_without( ) {

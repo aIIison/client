@@ -652,6 +652,35 @@ namespace p2sr::tests {
 			return jumps( on_path, 0.0f, true );
 		}
 
+		// a light bridge across the jump's way at 34, up in the run until a tick.
+		bool test_takeoff_bridge( ) {
+			run_t run;
+			run.jump( );
+			for( std::int32_t tick = 0; tick <= 60; ++tick )
+				run.m_runner.m_moments.push_back( { tick, { 500.0f, static_cast< float >( tick ) * 4.0f, 0.0f }, { }, false } );
+			run.build( );
+			const auto jumps = [ & ]( std::int32_t until, std::int32_t late, bool up = true ) {
+				run.m_demo.m_bridges = { { 5, until, 61, 70, { 152.0f, -64.0f, 50.0f }, { 160.0f, 64.0f, 51.0f } } };
+				game_t game;
+				game.m_in_way    = up ? bridge_entity : -1;
+				body_world_t now = game.world( );
+				now.m_runner     = { };
+				runner_place( run.m_demo.m_runner_moments, 20 - late, now.m_runner.m_position );
+				now.m_runner.m_velocity = { 0.0f, 240.0f, 0.0f };
+				now.m_runner.m_grounded = now.m_runner.m_known = true;
+				const body_reason_t reason                     = flight_blocked( run.m_demo, run.m_demo.m_flights[ 0 ], now );
+				return reason == body_reason_t::none ? 1 : reason == body_reason_t::bridge ? 0 : -1;
+			};
+			// the runner ends it at 30: up to 3 ticks late they still do in time.
+			if( jumps( 30, 0 ) != 1 || jumps( 30, 3 ) != 1 || jumps( 30, 4 ) != 0 || jumps( 30, 4, false ) != 1 )
+				return false;
+			// gone before the takeoff; still up in the run too; ended by the partner's own shot.
+			if( jumps( 15, 0 ) != 0 || jumps( -1, 10 ) != 1 || jumps( 50, 10 ) != 1 )
+				return false;
+			run.gate( "own", gate_kind_t::portal, 5, 30, { }, 2 );
+			return jumps( 30, 10 ) == 1;
+		}
+
 		// where the run's robots touched in the air, ours aren't in each other's way.
 		bool test_touch( ) {
 			run_t run;
@@ -946,6 +975,7 @@ namespace p2sr::tests {
 		    { "partner body verdicts", test_verdicts },
 		    { "partner body takeoff", test_takeoff },
 		    { "partner body takeoff runner", test_takeoff_runner },
+		    { "partner body takeoff bridge", test_takeoff_bridge },
 		    { "partner body touch", test_touch },
 		    { "partner body rejoin", test_rejoin },
 		    { "partner body takeoff door", test_takeoff_door },
