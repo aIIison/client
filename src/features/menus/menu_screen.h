@@ -44,16 +44,16 @@ namespace p2sr::menu {
 		// bumped when the boards' answers changed, so the card is built again.
 		std::uint32_t ( *m_board_revision )( void* context );
 		// Continue's first board answer is still out: its times show together
-		// once it is in (#643); null never waits.
+		// once it is in; null never waits.
 		bool ( *m_board_pending )( void* context, const char* map );
 		void* m_context;
-		// a Recent PBs row: the challenge mode browser at that chamber (#877).
+		// a Recent PBs row: the challenge mode browser at that chamber.
 		bool ( *m_open_chamber )( void* context, const char* map ){ };
-		// a status bar item: Settings at the row with that label (#877).
+		// a status bar item: Settings at the row with that label.
 		bool ( *m_open_setting )( void* context, const char* label ){ };
 	};
 
-	// the first start's import offer (#1246): a card on the main menu with
+	// the first start's import offer: a card on the main menu with
 	// the imports a player coming from SAR or LiveSplit may want, and Not
 	// now. Each import opens its own review, as Settings > General > Import
 	// does. A null import isn't offered.
@@ -77,13 +77,13 @@ namespace p2sr::menu {
 		static constexpr const char* document  = "screens/main_menu/main_menu.rml";
 
 		// the config setting that remembers the chamber Continue offers. it is
-		// state, not a choice: the '.' keeps it off the Settings screen (#424).
+		// state, not a choice: the '.' keeps it off the Settings screen.
 		static constexpr const char* last_chamber_setting = "menu.last_chamber";
 		// the config setting that cycles the chamber pictures behind the
-		// menu (#228); off shows one still picture.
+		// menu; off shows one still picture.
 		static constexpr const char* cycle_pictures_setting = "menu_cycle_pictures";
-		// the config setting that remembers the import offer was shown
-		// (#1246); state, so the '.' keeps it off the Settings screen.
+		// the config setting that remembers the import offer was shown;
+		// state, so the '.' keeps it off the Settings screen.
 		static constexpr const char* import_offered_setting = "menu.import_offered";
 
 		static constexpr std::size_t max_status{ 6 };
@@ -95,7 +95,7 @@ namespace p2sr::menu {
 			Events*        m_events;  // may be null: shown only when opened by hand
 			menu_actions_t m_actions;
 			std::int64_t ( *m_unix_time )( );  // null: the system clock
-			// a friend's coop invite, with Accept (#816); null: none shows.
+			// a friend's coop invite, with Accept; null: none shows.
 			coop_lobby::InviteCard* m_invite_card{ };
 		};
 
@@ -133,7 +133,7 @@ namespace p2sr::menu {
 		// opens the pre-run check, F1 opens the settings, Escape drops Quit's
 		// question, else the import offer. key is RmlUi's key identifier.
 		void key( std::int32_t key );
-		// Quit asks first: its second press quits (#877).
+		// Quit asks first: its second press quits.
 		void activate( entry_t entry );
 
 		bool confirming_quit( ) const noexcept {
@@ -161,7 +161,7 @@ namespace p2sr::menu {
 			return m_mode == 0 ? run_mode_t::run : run_mode_t::practice;
 		}
 
-		// the import offer (#1246). offered: it was shown on this config
+		// the import offer. offered: it was shown on this config
 		// before. offer_imports shows the card once and remembers it; false
 		// when it was shown before or there is nothing to offer. A button
 		// (or Escape, for Not now) answers it and the card fades out.

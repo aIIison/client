@@ -459,7 +459,7 @@ namespace p2sr::coop {
 		leave( );
 	}
 
-	// out of the server, then out of the session (#800). the disconnect
+	// out of the server, then out of the session. the disconnect
 	// goes first, while the session's Steam connection still carries it,
 	// so the partner's server drops this player at once; closed first, the
 	// session takes that connection down and the partner's server keeps a
@@ -489,8 +489,8 @@ namespace p2sr::coop {
 	// down) and waits for the new one's invite. it goes once the guest's
 	// player left the server or the game ended the session itself, and in
 	// any case after handover_seconds: the guest's disconnect may never
-	// reach this server, which then keeps the player until it times out
-	// (#819). the server shutting down takes a guest that didn't leave out
+	// reach this server, which then keeps the player until it times out.
+	// the server shutting down takes a guest that didn't leave out
 	// of the map too, and that guest waits for this player's invite.
 	void HostSwap::step_handing_over( ) {
 		if( !m_frame.m_partner_present || m_frame.m_role != coop_role_t::host || m_elapsed >= handover_seconds )
@@ -702,7 +702,7 @@ namespace p2sr::coop {
 			case swap_blocker_t::splitscreen:
 			case swap_blocker_t::stock_partner:
 				return;
-			// everywhere else it shows greyed and says why (#1379): hidden,
+			// everywhere else it shows greyed and says why: hidden,
 			// a player whose partner runs the client can't tell it exists.
 			case swap_blocker_t::off:
 			case swap_blocker_t::incomplete:

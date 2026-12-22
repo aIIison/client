@@ -63,7 +63,7 @@ namespace p2sr {
 
 		// the call that passes the accumulated interval to the host frame. the
 		// carry would otherwise be simulated twice: game time would run ahead
-		// of real time by the overshoot, about 2% at fps_max 300 (#580).
+		// of real time by the overshoot, about 2% at fps_max 300.
 		const Address host_site = game->frame_host_call ? modules.m_engine.find( game->frame_host_call ) : Address{ };
 		const Address host_call = host_site ? host_site.add( game->xref_frame_host_call ) : Address{ };
 		const Address host      = host_call ? host_call.call_target( ) : Address{ };
@@ -86,7 +86,7 @@ namespace p2sr {
 			return false;
 		}
 
-		// the precise wait and the pacing (#1168), where this OS has the
+		// the precise wait and the pacing, where this OS has the
 		// fps_max check's call, the call's time in CEngine and tier0's clock.
 		// optional: without them the engine's own wait holds the cap.
 		const Address ready_site = game->frame_ready_call ? modules.m_engine.find( game->frame_ready_call ) : Address{ };
@@ -145,14 +145,14 @@ namespace p2sr {
 
 		// installed only with an active game, which never goes away again.
 		// only where the fps_max check is hooked: it holds the next frame until
-		// enough new time has passed (#1377). without it the engine's own check
+		// enough new time has passed. without it the engine's own check
 		// would start that frame early, so nothing is carried.
 		const float target         = caller.local( static_cast< std::size_t >( game->frame_target_local ) ).to< float >( );
 		engine->m_accumulated_time = carry_frame_overshoot( engine->m_accumulated_time, target, limiter && limiter->enabled( ) && limiter->wait_available( ) );
 		// the next host call takes this back out of its frame time.
 		if( limiter )
 			limiter->m_carried = engine->m_accumulated_time;
-		// the frame the vendor's path marked ends here (#1177).
+		// the frame the vendor's path marked ends here.
 		if( limiter && limiter->m_vendor_frame ) {
 			limiter->m_vendor_frame = false;
 			vulkan_layer( ).frame_end( );
@@ -160,7 +160,7 @@ namespace p2sr {
 
 		// p2boost recorded its frame trace here; the client records it in the
 		// engine bridge instead, so p2sr_trace works on every OS and without
-		// the fixes (#72).
+		// the fixes.
 	}
 
 	void P2SR_CDECL FrameLimiter::HostFrame( float accumulated ) {
@@ -188,7 +188,7 @@ namespace p2sr {
 		m_timing.m_raise_priority.store( low_latency, std::memory_order_relaxed );
 		update_priority( low_latency );
 		// the vendor's path the Video page's rows chose, where the client's
-		// Vulkan layer has it (#1177, #1180), whether or not Low latency is
+		// Vulkan layer has it, whether or not Low latency is
 		// on; the client's pacing steps aside meanwhile, as the two would
 		// only add their waits. forced pacing (p2sr_pacing_test) keeps the
 		// client's. the frames are marked while the vendor path runs or its
@@ -233,7 +233,7 @@ namespace p2sr {
 		}
 
 		// a carry from the last frame holds this one too, even with the
-		// limiter just switched off or fps_max just changed (#1377).
+		// limiter just switched off or fps_max just changed.
 		const double interval  = low_latency && !vendor ? pace( ) : 0.0;
 		const float  limit     = target ? *target : 0.0f;
 		const double due       = precise || low_latency || m_carried > 0.0f ? frame_due( now, accumulated, limit, precise, m_last_start, interval, m_carried ) : 0.0;
@@ -354,7 +354,7 @@ namespace p2sr {
 			due = std::max( due, last_start + pace_interval );
 		// the new time, in the float the host call passes (host_frame_time):
 		// waiting for the rest keeps the carry from being counted twice;
-		// rounding the frame time up would count it anyway (#1377).
+		// rounding the frame time up would count it anyway.
 		if( std::isfinite( carried ) && carried > 0.0f ) {
 			const float fresh   = host_frame_time( accumulated, carried );
 			const float minimum = min_fresh_time( target );

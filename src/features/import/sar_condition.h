@@ -7,8 +7,8 @@
 #include <string>
 #include <vector>
 
-// the conditions of SAR's cond and conds, read for the SAR setup import
-// (#1243): words (orange, coop, cm, menu, same_map, workshop), tests
+// the conditions of SAR's cond and conds, read for the SAR setup import:
+// words (orange, coop, cm, menu, same_map, workshop), tests
 // (map=, prev_map=, game=, steamid=, ?svar=, #cvar=, %text=, var: and
 // cvar: spellings), !, &, | and brackets. A test's value may name an svar
 // (?name) or a cvar (#name) too. Only the meaning is SAR's (its docs and

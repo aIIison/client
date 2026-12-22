@@ -9,7 +9,7 @@
 // one worker thread that runs jobs in the order they were posted: file
 // moves, deletions and demo signatures, anything that mustn't wait on the
 // game thread. Jobs posted from several places run in one order, so a
-// demo's signature is always appended before the file moves (#1018).
+// demo's signature is always appended before the file moves.
 namespace p2sr {
 	class JobQueue {
 	public:

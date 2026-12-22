@@ -111,7 +111,7 @@ extern "C" __attribute__( ( visibility( "default" ) ) ) const char* p2sr_core_ve
 	return p2sr::version( );
 }
 
-// the Vulkan loader's way into the client's layer (#1177): the layer's
+// the Vulkan loader's way into the client's layer: the layer's
 // manifest names this library.
 extern "C" __attribute__( ( visibility( "default" ) ) ) p2sr::vk::VkResult vkNegotiateLoaderLayerInterfaceVersion( p2sr::vk::VkNegotiateLayerInterface* version ) {
 	return p2sr::VulkanLayer::negotiate( version );

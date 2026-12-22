@@ -550,7 +550,7 @@ namespace p2sr {
 				// pixels from the centre the game uses; depth 0, the near
 				// plane: nothing in the scene is in front of it. one kept to a
 				// slot shows in that slot's view only. A side between whole
-				// pixels (#1415) gives the pixels it covers in part as much of
+				// pixels gives the pixels it covers in part as much of
 				// its colour as it covers: up to nine pieces, each on whole
 				// pixels; a rect on whole pixels is the one piece.
 				if( shape.m_slot != every_slot && shape.m_slot != m_slot )

@@ -9,15 +9,15 @@
 #include <string>
 #include <vector>
 
-// the Modpacks page in Settings (#230): every modpack folder in its order,
+// the Modpacks page in Settings: every modpack folder in its order,
 // first wins, with its switch, Up and Down, and Reload, which reads the
 // folders again and reloads what changed in the running game; Open folder
 // shows the modpacks folder. The bar has Settings' search, and the keyboard
-// works the page as on Settings' list (#880): Up and Down (Home, End) move
+// works the page as on Settings' list: Up and Down (Home, End) move
 // between "Apply changes on their own" and the modpacks, Left and Right or
 // Enter switch one, Shift with Up or Down moves a modpack in the order, Page
 // Up and Page Down scroll through the sub-sections, which show one under the
-// other in one list (#902), then go on to the pages around. The
+// other in one list, then go on to the pages around. The
 // "modpacks" data model and screen (screens/modpacks/modpacks.rml). All
 // calls on the game thread, when the page is used or a scan comes back;
 // never per frame.
@@ -71,7 +71,7 @@ namespace p2sr::modpacks {
 
 		bool toggle( std::size_t index );
 		bool move( std::size_t index, int places );
-		// the "Apply changes on their own" switch (#417).
+		// the "Apply changes on their own" switch.
 		void toggle_watch( );
 
 		// shows the modpacks folder in the system's file manager.
@@ -116,7 +116,7 @@ namespace p2sr::modpacks {
 		char                       m_notice[ 256 ]{ };
 		char                       m_folder[ 260 ]{ };
 		bool                       m_busy{ };
-		bool                       m_watch{ };  // "Apply changes on their own" (#417)
+		bool                       m_watch{ };  // "Apply changes on their own"
 		std::int32_t               m_focus{ };
 		bool                       m_focus_shown{ };
 		bool                       m_editing{ };  // a text field (the search) has the keys

@@ -11,8 +11,8 @@
 #define P2SR_RETURN_ADDRESS( ) __builtin_return_address( 0 )
 #endif
 
-// the operating system's side of instant savestates (#619,
-// docs/re/savestates.md): write-watched address space, page-file backed
+// the operating system's side of instant savestates
+// (docs/re/savestates.md): write-watched address space, page-file backed
 // stores the copies of the game's memory go to, stopping every other thread
 // for the copy, module load notifications and the handful of file and stack
 // queries the snapshot guards need. the implementations are

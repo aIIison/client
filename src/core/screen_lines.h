@@ -6,11 +6,11 @@
 #include <cstdint>
 
 namespace p2sr {
-	// one corner of a world overlay triangle (#388), in back buffer pixels.
+	// one corner of a world overlay triangle, in back buffer pixels.
 	// colour as 0xAARRGGBB, straight alpha, blended across the triangle: a
 	// corner at alpha 0 gives a soft edge. m_z is the depth buffer's value
 	// there (0 at the near plane, 1 at the far one), for the draw that tests
-	// the shapes against the scene's depth (#408). m_u and m_v are texture
+	// the shapes against the scene's depth. m_u and m_v are texture
 	// coordinates where a texture is drawn with it (the labels' text); on a
 	// world edge m_u counts pixels along it and m_v is 1, so the part a wall
 	// hides is drawn dashed; else both are 0.
@@ -24,7 +24,7 @@ namespace p2sr {
 	};
 
 	// a 3D view's rect on the back buffer, in pixels: the whole screen, or
-	// one player's part of it in split screen (#1081).
+	// one player's part of it in split screen.
 	struct screen_view_t {
 		float m_x;
 		float m_y;
@@ -54,7 +54,7 @@ namespace p2sr {
 
 	// one frame of the world drawing: its triangles (three vertices each) and
 	// labels, for one 3D view. In split screen each view has a frame of its
-	// own, projected into its rect and clipped to it (#1081).
+	// own, projected into its rect and clipped to it.
 	struct screen_frame_t {
 		static constexpr std::size_t triangle_capacity{ 6144 };
 		// a view's labels, and room for two split-screen views' once shown
@@ -72,7 +72,7 @@ namespace p2sr {
 
 	// the world drawing's frames from the game thread (the engine bridge
 	// projects its shapes every frame) to the render thread, which draws
-	// them (#91, #371, #388, #408): a few frames of fixed size handed over
+	// them: a few frames of fixed size handed over
 	// lock-free, so neither side allocates, waits or sees a half-written
 	// frame. A frame reaches the screen one of two ways:
 	// - published: the newest one is drawn over everything when the UI
@@ -177,7 +177,7 @@ namespace p2sr {
 				m_scene_ready = false;
 				in_scene      = m_scene_drawn;
 				// one published before the 3D view came back is older: kept, it
-				// would show again, for good, once the drawing ends (#641).
+				// would show again, for good, once the drawing ends.
 				const std::uint32_t old = m_latest.exchange( none, std::memory_order_acq_rel );
 				if( old != none )
 					release( &m_frames[ old ] );

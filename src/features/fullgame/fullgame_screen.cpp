@@ -221,7 +221,7 @@ namespace p2sr::fullgame {
 			if( found[ index ] || used >= sizeof( view.m_start_note ) )
 				continue;
 
-			// only a build that skipped the bundling has none (#398).
+			// only a build that skipped the bundling has none.
 			const int written = std::snprintf( view.m_start_note + used, sizeof( view.m_start_note ) - used, "%sThe %s is missing from this client: reinstall it to add it.",
 			                                   used ? " " : "", choice.m_name );
 			used += written > 0 ? static_cast< std::size_t >( written ) : 0;
@@ -456,7 +456,7 @@ namespace p2sr::fullgame {
 	void FullgameScreen::refresh( ) {
 		const category_t& category = current( );
 		if( m_sources.m_store ) {
-			// a chapter's PB is the one of the setups it starts with (#402).
+			// a chapter's PB is the one of the setups it starts with.
 			const Config* config = m_sources.m_config;
 			const auto    on     = [ config ]( const char* name ) {
                 const setting_id_t setting = config ? config->find( name ) : invalid_setting;
@@ -549,8 +549,8 @@ namespace p2sr::fullgame {
 	}
 
 	// how the category's run begins (start_plan): a coop map never starts
-	// alone (#390), the coop lobby plays it as a campaign run or says why
-	// it can't; Solo Co-op starts a splitscreen game of its own (#401); a
+	// alone, the coop lobby plays it as a campaign run or says why
+	// it can't; Solo Co-op starts a splitscreen game of its own; a
 	// save loads; any other map starts.
 	bool FullgameScreen::launch( bool practice ) {
 		const fullgame_actions_t& actions  = m_sources.m_actions;
@@ -577,7 +577,7 @@ namespace p2sr::fullgame {
 		// a run going ends as a reset, as the Restart key ends it: starting
 		// the category again on the map the run is on (a save start's
 		// sp_a1_intro1) is no map change, and the start rule only starts a
-		// run that isn't going, so the old run would carry on (#490).
+		// run that isn't going, so the old run would carry on.
 		if( m_sources.m_timer )
 			m_sources.m_timer->reset_run( );
 

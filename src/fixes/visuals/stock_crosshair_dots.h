@@ -9,8 +9,8 @@
 
 namespace p2sr {
 
-	// the stock crosshair's dots hidden while a custom crosshair (#774,
-	// docs/re/crosshair.md) is drawn in their place. The quickinfo panel
+	// the stock crosshair's dots hidden while a custom crosshair
+	// (docs/re/crosshair.md) is drawn in their place. The quickinfo panel
 	// draws its four dots and the centre one through a helper of its own;
 	// the helper is detoured and returns at once while hidden. The portal
 	// brackets, which the panel draws itself, go with CrosshairScale's

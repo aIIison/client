@@ -75,73 +75,73 @@ namespace p2sr {
 		settings_screen,
 		pause_menu,
 
-		// faster loads (#146, appended rows)
+		// faster loads (appended rows)
 		load_screen_delays,
 
-		// the client's loading screen (#172, appended row)
+		// the client's loading screen (appended row)
 		loading_screen,
-		// the game's own challenge mode popups (#167, appended row)
+		// the game's own challenge mode popups (appended row)
 		hide_cm_popup,
-		// the coop lobby (#143, appended row)
+		// the coop lobby (appended row)
 		coop_lobby,
-		// the game's cl_fov reset (#210, appended row)
+		// the game's cl_fov reset (appended row)
 		hold_fov,
-		// the client's console in place of the game's (#276, appended row)
+		// the client's console in place of the game's (appended row)
 		console,
-		// the game's cl_viewmodelfov reset (#248, appended row)
+		// the game's cl_viewmodelfov reset (appended row)
 		hold_viewmodel_fov,
-		// the game's coop score panel and SAR's chat sync lines (#335, appended rows)
+		// the game's coop score panel and SAR's chat sync lines (appended rows)
 		hide_coop_score,
 		hide_sar_chat,
-		// fps_max lifted while a level loads (#355, appended row)
+		// fps_max lifted while a level loads (appended row)
 		load_uncap,
-		// the game's workshop downloads, paused (#193, #382, appended row)
+		// the game's workshop downloads, paused (appended row)
 		ugc_download_guard,
-		// p2boost's tested DXVK, loaded from the client folder at start (#383, appended row)
+		// p2boost's tested DXVK, loaded from the client folder at start (appended row)
 		newer_dxvk,
-		// modpacks mounted and reloaded while the game runs (#230, appended row)
+		// modpacks mounted and reloaded while the game runs (appended row)
 		modpacks,
-		// the game's own challenge mode timer panel, shown on request (#492, appended row)
+		// the game's own challenge mode timer panel, shown on request (appended row)
 		stock_cm_timer,
-		// the portal gun's sway, its shadows and its missing view model (#546, appended rows)
+		// the portal gun's sway, its shadows and its missing view model (appended rows)
 		no_weapon_sway,
 		no_viewmodel_shadow,
 		fix_viewmodel,
-		// SourceAutoRecord's server fixes (#547, appended rows)
+		// SourceAutoRecord's server fixes (appended rows)
 		send_heavy_entities,
 		keep_steam_logon,
 		prevent_ehm,
 		custom_ehm,
-		// no CPU yield while the game window isn't focused (#563, appended row)
+		// no CPU yield while the game window isn't focused (appended row)
 		no_focus_sleep,
-		// game time follows real time above 1000 fps (#579, appended row)
+		// game time follows real time above 1000 fps (appended row)
 		frametime_uncap,
-		// coop's partner respawns and drops on the same ticks every attempt (#624, appended row)
+		// coop's partner respawns and drops on the same ticks every attempt (appended row)
 		coop_spawn_fix,
-		// split-screen coop shows the controlled robot on the whole screen (#772, appended row)
+		// split-screen coop shows the controlled robot on the whole screen (appended row)
 		ss_fullscreen_active,
-		// the game's crosshair drawn a chosen number of pixels across (#773, #1484, appended row)
+		// the game's crosshair drawn a chosen number of pixels across (appended row)
 		crosshair_pixels,
-		// a custom crosshair and portal indicator in place of the stock ones (#774, appended rows)
+		// a custom crosshair and portal indicator in place of the stock ones (appended rows)
 		custom_crosshair,
 		custom_quickhud,
 		recorded_partner,
-		// the client's own chat feed and chat box in place of the game's (#989, appended row)
+		// the client's own chat feed and chat box in place of the game's (appended row)
 		chat_takeover,
-		// the game's player funnel into portals, which a run keeps on (#1059, appended row)
+		// the game's player funnel into portals, which a run keeps on (appended row)
 		funnel_into_portals,
-		// the voice lines silenced at the mixer, still playing (#1060, appended row)
+		// the voice lines silenced at the mixer, still playing (appended row)
 		dialogue_mute,
-		// the mouse's raw input read on a client thread (#1162, appended row)
+		// the mouse's raw input read on a client thread (appended row)
 		raw_mouse_thread,
-		// frame starts paced to the GPU and display, raised thread priorities (#1168, appended row)
+		// frame starts paced to the GPU and display, raised thread priorities (appended row)
 		low_latency,
-		// viewsnaps: a route's snaps armed through the raw mouse read's count divider (#1286, appended row)
+		// viewsnaps: a route's snaps armed through the raw mouse read's count divider (appended row)
 		viewsnaps,
-		// the view's drift while the mouse is still, SAR's minor and small angle decay patches (#1285, appended rows)
+		// the view's drift while the mouse is still, SAR's minor and small angle decay patches (appended rows)
 		no_minor_angle_decay,
 		no_small_angle_decay,
-		// a wait at the end of every load, SAR's sar_load_delay (#1460, appended row)
+		// a wait at the end of every load, SAR's sar_load_delay (appended row)
 		load_delay,
 
 		count
@@ -154,7 +154,7 @@ namespace p2sr {
 		const char*     m_help;
 		run_status_t    m_run_status;
 		feature_group_t m_group;
-		// the lowest non-zero value Run mode allows (#580): a rate row set
+		// the lowest non-zero value Run mode allows: a rate row set
 		// between 1 and this is off in Run mode, as if it were 0. 0 for rows
 		// with no such limit.
 		int m_run_minimum{ };

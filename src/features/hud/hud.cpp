@@ -28,7 +28,7 @@ namespace p2sr::hud {
 		}
 
 		// one of the client's elements, and the top-left corner it had by
-		// default before elements were anchored (#261): a config still holding
+		// default before elements were anchored: a config still holding
 		// that corner gets the new default.
 		struct built_in_t {
 			hud_element_t m_element;
@@ -40,13 +40,13 @@ namespace p2sr::hud {
 		// (hud.h) in from the screen's edges. A value that grows pushes the
 		// element away from its anchor, never off the screen. The challenge
 		// mode timer and the attempt element, both about one chamber, are
-		// hidden in the fullgame layout (#336).
+		// hidden in the fullgame layout.
 
 		// how far the playback bar (playback.rml) reaches past that margin.
 		constexpr float         playback_lift{ 0.165f };
 		constexpr std::uint32_t chamber_only{ layout_bit( layout_id_t::fullgame ) };
 
-		// each element's own options (#500), which its document binds as
+		// each element's own options, which its document binds as
 		// <id>_<option>; a toggle shows or hides a part of it.
 		constexpr option_t on( const char* id, const char* label ) noexcept {
 			return { id, label, option_type_t::toggle, 1, 0, 1, 0, nullptr, 0, nullptr, nullptr };
@@ -89,7 +89,7 @@ namespace p2sr::hud {
 		    on( "segments", "Reset segments" ),
 		};
 
-		// the readouts (#501): an axis each first, then how they show. off
+		// the readouts: an axis each first, then how they show. off
 		// shows an axis only when the player picks it (the angles' roll,
 		// which the game keeps at 0 nearly always).
 		constexpr option_t off( const char* id, const char* label ) noexcept {
@@ -101,7 +101,7 @@ namespace p2sr::hud {
 		constexpr option_t         readout_labels{ on( "labels", "Axis labels" ) };
 		constexpr option_t         readout_layout{ "layout", "Layout", option_type_t::choice, 0, 0, 0, 0, readout_layout_choices, 2, nullptr, nullptr };
 
-		// the position's point (#1405): the player's origin, at their feet,
+		// the position's point: the player's origin, at their feet,
 		// or their eye, the origin plus the view offset.
 		constexpr setting_choice_t position_point_choices[]{ { "origin", "Origin (feet)" }, { "eye", "Eye" } };
 		constexpr std::int32_t     point_eye{ 1 };
@@ -111,18 +111,18 @@ namespace p2sr::hud {
 		constexpr option_t angles_options[]{ on( "pitch", "Pitch" ), on( "yaw", "Yaw" ), off( "roll", "Roll" ), readout_decimals, readout_title, readout_labels, readout_layout };
 		constexpr option_t velocity_options[]{ on( "x", "X" ), on( "y", "Y" ), on( "z", "Z" ), readout_decimals, readout_title, readout_labels, readout_layout };
 
-		// an option that starts a group under its own heading in the editor
-		// (#1221), for an element with a long list.
+		// an option that starts a group under its own heading in the editor,
+		// for an element with a long list.
 		constexpr option_t grouped( const char* group, option_t option ) noexcept {
 			option.m_group = group;
 			return option;
 		}
 
-		// the input delay (#1207): off, its average, or with its 1% high.
+		// the input delay: off, its average, or with its 1% high.
 		constexpr setting_choice_t input_delay_choices[]{ { "off", "Off" }, { "average", "Average" }, { "with_high", "With 1% high" } };
 
-		// the performance overlay (#502): the frame rate alone by default; the
-		// other numbers, the latencies (#1207) and the graphs, then the
+		// the performance overlay: the frame rate alone by default; the
+		// other numbers, the latencies and the graphs, then the
 		// graphs' length and tops, then how it shows. its layout is the
 		// readouts' (a column or one line). the latencies are measured only
 		// while one of them shows. the editor lists them in four groups.
@@ -145,7 +145,7 @@ namespace p2sr::hud {
 		    readout_layout,
 		};
 
-		// the movement stats (#615): the jump's values in jump_t's order,
+		// the movement stats: the jump's values in jump_t's order,
 		// then how they show, as the readouts do.
 		constexpr option_t jump_options[]{
 		    on( "gain", "Speed gain" ),
@@ -158,7 +158,7 @@ namespace p2sr::hud {
 		};
 		constexpr option_t sync_options[]{ readout_title };
 
-		// the coop connection (#612): its numbers, then how they show.
+		// the coop connection: its numbers, then how they show.
 		constexpr option_t connection_options[]{
 		    on( "ping", "Ping" ),
 		    on( "loss", "Packet loss" ),
@@ -233,7 +233,7 @@ namespace p2sr::hud {
 		    { "velocity_x", "velocity_y", "velocity_z" },
 		};
 
-		// the values' widths (#1206), in characters: a list of one row per
+		// the values' widths, in characters: a list of one row per
 		// element, so they take few of the model's values. a readout's row is
 		// its axes (x, y, z or pitch, yaw, roll), the speed's its fits (total,
 		// horizontal, vertical).
@@ -272,7 +272,7 @@ namespace p2sr::hud {
 		      { anchor_t::top_left, 0.025f, 0.044f } },
 		    { { "status", "screens/hud/status.rml", "Status chips", -margin_x, margin_y, true, anchor_t::top_right, 0, status_options, size_of( status_options ) },
 		      { anchor_t::top_left, 0.805f, 0.044f } },
-		    // off until the player turns them on (#802): a fresh layout shows the
+		    // off until the player turns them on: a fresh layout shows the
 		    // timer and the status chips. a saved layout keeps what it has.
 		    { { "inputs", "screens/hud/inputs.rml", "Inputs", margin_x, -margin_y, false, anchor_t::bottom_left, 0, inputs_options, size_of( inputs_options ) },
 		      { anchor_t::top_left, 0.025f, 0.778f } },
@@ -413,7 +413,7 @@ namespace p2sr::hud {
 	}
 
 	// each layout's hud.<layout>.<id>, the per-mode values before
-	// hud_layouts.json (#1330); an element without them may still have the
+	// hud_layouts.json; an element without them may still have the
 	// single layout's.
 	bool HudRegistry::migrate( entry_t& entry, const layout_t* old_default ) {
 		const hud_element_t& element = entry.m_element;
@@ -435,7 +435,7 @@ namespace p2sr::hud {
 		return migrate_single( entry, old_default ) || moved;
 	}
 
-	// the single layout's settings (#336), from before the layouts.
+	// the single layout's settings, from before the layouts.
 	bool HudRegistry::migrate_single( entry_t& entry, const layout_t* old_default ) {
 		const hud_element_t& element = entry.m_element;
 		const auto           setting = [ & ]( const char* suffix, setting_type_t type, double value, double minimum, double maximum, const char* text ) {
@@ -617,8 +617,8 @@ namespace p2sr::hud {
 	}
 
 	// the element's options in the layout shown, handed over only when they
-	// changed: the common ones to the UI, which styles any element's document
-	// (#512), and all of them to the element's own m_apply.
+	// changed: the common ones to the UI, which styles any element's document,
+	// and all of them to the element's own m_apply.
 	void HudRegistry::style( entry_t& entry ) {
 		const option_values_t& values = entry.m_values[ static_cast< std::size_t >( m_layout ) ];
 		if( entry.m_styled && entry.m_applied == values )
@@ -1005,7 +1005,7 @@ namespace p2sr::hud {
 		// each element's own options, bound before the registry hands them
 		// over: one row, <id>_view, with them by their ids, so a document
 		// reads them as view.splits. the common ones (size, opacity,
-		// background) are the registry's to apply through the UI (#512).
+		// background) are the registry's to apply through the UI.
 		for( std::size_t element = 0; element < element_count; ++element ) {
 			const hud_element_t& info = built_in[ element ].m_element;
 			m_views[ element ]        = default_values( { info.m_options, info.m_option_count } );
@@ -1146,7 +1146,7 @@ namespace p2sr::hud {
 		m_registry.select( m_layout, m_clock, false );
 		hold_chamber( );
 
-		// the inputs element's shortest press is its own option now (#787);
+		// the inputs element's shortest press is its own option now;
 		// while the older values move in, a value from the old setting moves
 		// into every layout that has the option's default.
 		m_holds = { };
@@ -1273,7 +1273,7 @@ namespace p2sr::hud {
 		const std::size_t rule_count = m_sources.m_triggers ? m_sources.m_triggers->split_names( rules, max_splits ) : 0;
 
 		// a coop checkpoint's players, each against the same player in the
-		// comparison (#1101); a row of one player's only is named without
+		// comparison; a row of one player's only is named without
 		// its colour, which its pill shows.
 		const auto players = [ & ]( const char* name, split_row_t& out ) {
 			timer::row_players_t row{ };
@@ -1297,7 +1297,7 @@ namespace p2sr::hud {
 		// one row: a split this attempt reached (live) or one ahead, against
 		// the comparison's split of the same name (reference). a row the
 		// comparison never reached, for either player, shows only once this
-		// attempt reaches it (#1127).
+		// attempt reaches it.
 		std::size_t count   = 0;
 		bool        current = false;
 		const auto  row     = [ & ]( const char* name, const timer::live_split_t* live, std::size_t live_index, const split_t* reference ) {
@@ -1316,7 +1316,7 @@ namespace p2sr::hud {
             ++count;
             if( !live ) {
                 // the comparison's time is the target, in the time column; the
-                // delta waits for the split (#1127).
+                // delta waits for the split.
                 out.m_current = running && !current;
                 current       = current || out.m_current;
                 out.m_target  = timed;
@@ -1408,7 +1408,7 @@ namespace p2sr::hud {
 
 		// the partner's column shows while any split has their delta, unless
 		// the players' pills show: they hold the partner's delta already, and
-		// the panel keeps its solo width (#1127).
+		// the panel keeps its solo width.
 		bool partner = false;
 		bool pills   = false;
 		for( std::size_t index = 0; index < m_row_count; ++index ) {
@@ -1568,7 +1568,7 @@ namespace p2sr::hud {
 	}
 
 	void Hud::measure_latency( bool delay, bool render ) {
-		// nothing at all while no latency shows (#1207): the source is told
+		// nothing at all while no latency shows: the source is told
 		// once that it stops, and times nothing after.
 		const bool on = delay || render;
 		if( !m_sources.m_latency || ( !on && !m_latency_on ) )
@@ -1633,7 +1633,7 @@ namespace p2sr::hud {
 		if( !start && !m_connection.due( m_clock ) )
 			return;
 
-		// split screen has no channel to the partner to report (#1133): held
+		// split screen has no channel to the partner to report: held
 		// hidden there, and shown again once a reading has one.
 		const coop_connection_t connection = m_sources.m_connection( m_sources.m_connection_context );
 		hold( connection.m_link == coop_link_t::local );
@@ -1708,7 +1708,7 @@ namespace p2sr::hud {
 		}
 		if( timer.split_count( ) != m_last_split_count || timer_state != m_last_timer_state || partner_pb != m_last_partner_pb || timer.revision( ) != m_last_timer_revision ||
 		    route_revision != m_last_route_revision ) {
-			// a split just reached that set a gold lights its row up (#613);
+			// a split just reached that set a gold lights its row up;
 			// a restart takes the lit one away.
 			const std::size_t reached = m_last_checkpoint_count;
 			const bool        flash   = m_last_split_count != static_cast< std::size_t >( -1 ) && !m_hits_stale && m_views[ timer_element ][ timer_gold_flash ] != 0;
@@ -1781,7 +1781,7 @@ namespace p2sr::hud {
 		}
 
 		// against a board run without splits, the pace stands in for the
-		// split delta while running (#356): formatted only when it moves.
+		// split delta while running: formatted only when it moves.
 		const std::int32_t pace = timer.state( ) == timer::timer_state_t::running ? timer.pace( ) : no_time;
 		if( pace != no_time && pace != m_last_pace ) {
 			m_last_pace = pace;
@@ -1860,7 +1860,7 @@ namespace p2sr::hud {
 			push_movement( true, true );
 			// the coop connection's sample where it shows none of its own.
 			// outside coop it shows too, dimmed and saying it is for coop
-			// only, so its frame in the editor isn't empty (#875).
+			// only, so its frame in the editor isn't empty.
 			if( !m_connection_live ) {
 				m_connection.show( sample_connection, m_clock, true );
 				m_connection_sample = m_connection_held;
@@ -1922,10 +1922,10 @@ namespace p2sr::hud {
 		m_clock += frame_time > 0.0f ? frame_time : 0.0f;
 		if( m_registry.switching( ) || m_registry.lifting( ) )
 			m_registry.tick( m_clock );
-		// a watched challenge mode demo (#530) shows the challenge mode HUD
+		// a watched challenge mode demo shows the challenge mode HUD
 		// as the live run did. during playback only the watched run says so:
 		// the game's challenge mode flag is the player's own session's, and a
-		// fullgame run's demo isn't one (#1475).
+		// fullgame run's demo isn't one.
 		const bool watched        = m_sources.m_timer && m_sources.m_timer->watching( );
 		const bool challenge_mode = state.m_demo_playback ? watched : state.m_challenge_mode;
 		if( challenge_mode != m_challenge_mode ) {
@@ -1976,8 +1976,8 @@ namespace p2sr::hud {
 		                                                        : player_state_t{ };
 
 		// speed: worked out every frame (p2sr_hud reads it), pushed only
-		// while its element shows, and all of it on the frame it comes on
-		// (#763): a push to a hidden document makes it lay out again.
+		// while its element shows, and all of it on the frame it comes on:
+		// a push to a hidden document makes it lay out again.
 		const bool known_changed = player.m_known != m_reading_known;
 		if( known_changed || m_first ) {
 			m_reading_known = player.m_known;
@@ -2006,7 +2006,7 @@ namespace p2sr::hud {
 		}
 
 		// readouts: only those shown, and only an axis that reads differently.
-		// the position's eye is read only while it shows it (#1405).
+		// the position's eye is read only while it shows it.
 		m_readings = { player.m_position, player.m_angles, player.m_velocity };
 		for( std::size_t readout = 0; readout < readout_count; ++readout ) {
 			if( !m_registry.visible( m_readout_index[ readout ] ) )
@@ -2021,7 +2021,7 @@ namespace p2sr::hud {
 
 		// inputs: every command's buttons since the last frame, each press
 		// lit for the setting's time at least. m_buttons too, for a state
-		// that doesn't fill m_buttons_seen. pushed as the speed is (#763).
+		// that doesn't fill m_buttons_seen. pushed as the speed is.
 		const std::uint32_t buttons      = player.m_buttons | player.m_buttons_seen;
 		const double        hold         = m_views[ inputs_element ][ inputs_hold ] / 1000.0;
 		const bool          inputs_shown = m_registry.visible( m_inputs_index );
@@ -2054,7 +2054,7 @@ namespace p2sr::hud {
 			push( "recording" );
 		}
 
-		// the widths (#1206): when a value's text changed, the next narrowing
+		// the widths: when a value's text changed, the next narrowing
 		// due; once it is due, the widths held for a shorter text narrow.
 		if( m_widths_moved ) {
 			m_widths_moved = false;

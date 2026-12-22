@@ -4,14 +4,14 @@
 
 #include <cstddef>
 
-// where the settings list shows the client's rows (#898): its pages, the
+// where the settings list shows the client's rows: its pages, the
 // sections on each and their order, kept in this one place. Features keep
 // their own section names; the layout moves a section, or a single row,
 // under the section a player looks for. A section it doesn't name lands on
 // General after the named ones, so a row added later still shows. A mod's
-// rows go on the Mods page, which shows one mod's sections at a time (#1150).
-// The game's own pages (Video, Audio, Controls) can hold client sections too
-// (#1064): their documents show them after the game's options, in the list's
+// rows go on the Mods page, which shows one mod's sections at a time.
+// The game's own pages (Video, Audio, Controls) can hold client sections too:
+// their documents show them after the game's options, in the list's
 // own row markup. Portable, no state.
 namespace p2sr::settings {
 	struct layout_page_t {
@@ -22,7 +22,7 @@ namespace p2sr::settings {
 
 	// the list's pages, in the list's own order (the navigation's is
 	// nav_order below), then the pages that show their rows themselves: Mods
-	// (a mod's rows, under its name, #1150) and the game's pages; a page
+	// (a mod's rows, under its name) and the game's pages; a page
 	// without rows isn't shown.
 	inline constexpr layout_page_t layout_pages[]{
 	    { "timer", "Timer & splits", false },
@@ -45,7 +45,7 @@ namespace p2sr::settings {
 	inline constexpr std::size_t audio_page{ 9 };
 	inline constexpr std::size_t controls_page{ 10 };
 
-	// the Session settings panel's rows (#1079, session_rows.h): a page in the
+	// the Session settings panel's rows (session_rows.h): a page in the
 	// game pages' style that the pause menu opens, in no navigation; the list
 	// leaves it out.
 	inline constexpr std::size_t session_page{ 11 };
@@ -83,7 +83,7 @@ namespace p2sr::settings {
 	// for none.
 	std::size_t layout_page( const char* id ) noexcept;
 
-	// a client section's rows in groups (#1415): each group under a smaller
+	// a client section's rows in groups: each group under a smaller
 	// heading, its rows in the order named; a row of the section that no
 	// group names follows them, under none. Rows are named by setting (a
 	// feature row's "feature_<row>").

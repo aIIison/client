@@ -14,13 +14,13 @@
 // watching frames.
 namespace p2sr {
 
-	// what a click on any screen's run badge opens: the pre-run check
-	// (#611). the client sets it at startup and clears it at shutdown; null
+	// what a click on any screen's run badge opens: the pre-run check.
+	// the client sets it at startup and clears it at shutdown; null
 	// does nothing.
 	struct badge_click_t {
 		bool ( *m_open )( void* context );
 		void* m_context;
-		// a screen's restart button beside the badge (#1019): start the game
+		// a screen's restart button beside the badge: start the game
 		// again without instant savestates, or with them. null does nothing.
 		bool ( *m_restart )( void* context, bool instant ){ };
 	};
@@ -30,7 +30,7 @@ namespace p2sr {
 	// the run badge in a screen's corner (the theme's p2sr-run-badge
 	// template): its text and its level's class, bound to the model's
 	// "badge" and "badge_level", and the model's "check" event, which opens
-	// g_badge_click. the badge's restart offer (#1019, the theme's
+	// g_badge_click. the badge's restart offer (the theme's
 	// p2sr-game-restart template) is "restart_offer", 1 for Restart for runs
 	// and 2 for Restart with instant savestates, and its button's
 	// "game_restart" event.

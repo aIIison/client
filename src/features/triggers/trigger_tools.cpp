@@ -395,7 +395,7 @@ namespace p2sr::triggers {
 		}
 
 		// the map's own triggers, when the level runs already: read again, as
-		// one can have removed itself since the level started (#654).
+		// one can have removed itself since the level started.
 		load_entities( );
 
 		// the inputs that fire from now on can become splits.

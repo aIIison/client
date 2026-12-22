@@ -5,7 +5,7 @@
 
 #include <string>
 
-// a setting a SAR setup changes in certain places only (#1243, #1269):
+// a setting a SAR setup changes in certain places only:
 // sar_on_load with cond or conds naming maps, where the player plays or a
 // srconfigs category with such a place. Apply adds it to the Settings row's
 // values by place (row_places.h, sar_apply.cpp), after the row's own, and

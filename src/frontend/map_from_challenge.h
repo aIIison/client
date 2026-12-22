@@ -10,10 +10,10 @@
 
 namespace p2sr {
 
-	// a `map` from a challenge mode session (#158): the game's own `map`
+	// a `map` from a challenge mode session: the game's own `map`
 	// command, run while challenge mode plays, shuts the server down and then
 	// never loads the new map (or hangs); leaving the map first works, which
-	// is why the client's own map starts run `disconnect; map` (#140). This
+	// is why the client's own map starts run `disconnect; map`. This
 	// wraps the engine's `map` command (CommandWrap, as hide_cm_popup does)
 	// and turns such a call into `disconnect; map <same arguments>`; any other
 	// `map` goes through unchanged. Everything on the game thread.

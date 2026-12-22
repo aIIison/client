@@ -5,7 +5,7 @@
 
 namespace p2sr {
 
-	// what p2sr_trace 0 prints about the trace it ends (#1161): the frame
+	// what p2sr_trace 0 prints about the trace it ends: the frame
 	// rate, its lows and spread, and how old the input was when its frame
 	// was presented.
 	struct frame_summary_t {
@@ -23,7 +23,7 @@ namespace p2sr {
 		double      m_latency_p99_ms{ };
 		double      m_latency_max_ms{ };
 
-		// input to display (#1176): from the frame's last input read to the
+		// input to display: from the frame's last input read to the
 		// driver saying its present was shown (VK_KHR_present_wait, through
 		// the client's Vulkan layer). only frames with a display time count.
 		std::size_t m_display_frames{ };

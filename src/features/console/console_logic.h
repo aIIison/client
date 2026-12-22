@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-// the client's console (#276) without the UI or the engine: the input line,
+// the client's console without the UI or the engine: the input line,
 // its history, command completion and the log view the screen shows. plain
 // data, so the unit tests drive all of it.
 namespace p2sr::console {
@@ -108,7 +108,7 @@ namespace p2sr::console {
 	// spacing (tabs become spaces); several lines, each trimmed and blank ones
 	// dropped, are joined with separator: "; " for the console, so a pasted
 	// block of commands runs as the engine runs a config's lines, a space for
-	// the chat box (#989). control characters are dropped.
+	// the chat box. control characters are dropped.
 	std::string paste_line( const char* text, const char* separator = "; " );
 
 	// the commands run, oldest first, browsed from the newest back.
@@ -198,11 +198,11 @@ namespace p2sr::console {
 		std::vector< command_entry_t > m_entries;
 	};
 
-	// whether typed is a command's arguments: a word, then a space (#847).
+	// whether typed is a command's arguments: a word, then a space.
 	// those complete through the command's own completion, not by name.
 	bool typing_arguments( const char* typed ) noexcept;
 
-	// Tab through every completion, not only the ones shown (#847): the
+	// Tab through every completion, not only the ones shown: the
 	// index after selected (before it with back) among total, wrapping;
 	// -1 (none yet) starts at the first, or the last going back.
 	std::int32_t cycle_index( std::int32_t selected, std::size_t total, bool back ) noexcept;
@@ -310,7 +310,7 @@ namespace p2sr::console {
 	// rows come unmarked: their whole text in m_before.
 	view_result_t build_view( const ConsoleLog& log, const view_request_t& request, row_t* rows, std::size_t capacity );
 
-	// the console's height (#1228): a share of the screen, in percent, kept
+	// the console's height: a share of the screen, in percent, kept
 	// in pixels between the limits, which follow the Interface scale (dp).
 	// at least the header, the input line, the footer and about 3 output
 	// lines; at most the screen less a margin, so the game and the press

@@ -23,11 +23,11 @@
 // (the chamber, or out of challenge mode the whole fullgame or chapter run,
 // as the restart key does), Select chamber (#425; the CM browser's chamber panel sits beside
 // its list, #491; a session started from Practice goes back there, #988),
-// the Run/Practice switch with the run badge, Swap host in coop (#431, coop/host_swap.h), Settings, HUD layout,
+// the Run/Practice switch with the run badge, Swap host in coop (coop/host_swap.h), Settings, HUD layout,
 // Session settings (#1079; it holds the trigger editor), Exit to menu and Quit to desktop. While a run's timer
 // goes, Restart, Exit, Quit and the switch to Practice ask for a second
-// press first (#877); the switch only while Confirm mode switches is on
-// (#1219), the others always, since they end the run. The game pauses and unpauses the stock way: the
+// press first; the switch only while Confirm mode switches is on,
+// the others always, since they end the run. The game pauses and unpauses the stock way: the
 // GameUI paused it before the menu opened, and Resume is the engine's
 // gameui_hide. What it does to the game goes through pause_actions_t, which
 // the client provides. While it is closed no frame reaches it. Everything on
@@ -44,12 +44,12 @@ namespace p2sr::pause {
 		quit,
 		hud_layout,
 		select_chamber,
-		swap_host,         // press Swap host: ask, agree or withdraw (#783)
-		session_settings,  // the Session settings panel (#1079): the in-play tools, and the trigger editor
+		swap_host,         // press Swap host: ask, agree or withdraw
+		session_settings,  // the Session settings panel: the in-play tools, and the trigger editor
 		count
 	};
 
-	// what Select chamber can do in the session the player is in (#425).
+	// what Select chamber can do in the session the player is in.
 	// it never starts a new session: in coop the host's changelevel takes
 	// both players to the chamber, so a partner never needs inviting again.
 	enum class chamber_select_t : std::uint8_t {
@@ -82,20 +82,20 @@ namespace p2sr::pause {
 		// what Restart would do (run/restart.h); null: a chamber restart
 		// in challenge mode only.
 		restart::reset_plan_t ( *m_restart_plan )( void* context );
-		// the coop host swap (#431): its entry as it stands, and pressing
+		// the coop host swap: its entry as it stands, and pressing
 		// it (HostSwap::act). null: no entry.
 		void ( *m_swap_view )( void* context, coop::swap_view_t& view );
 		bool ( *m_swap )( void* context );
-		// a run's timer is going in Run mode: leaving the run asks first
-		// (#877). null: never.
+		// a run's timer is going in Run mode: leaving the run asks first.
+		// null: never.
 		bool ( *m_run_going )( void* context ){ };
 		// open the Session settings panel over the menu (settings/session_panel.h);
 		// null: the entry says it isn't available.
 		bool ( *m_session_settings )( void* context ){ };
-		// any click on the menu, after the clicked entry acted (#1212): the
+		// any click on the menu, after the clicked entry acted: the
 		// Session settings panel beside it closes. null: nothing.
 		void ( *m_clicked )( void* context ){ };
-		// the session started from the Practice screen (#988): Select
+		// the session started from the Practice screen: Select
 		// chamber goes back to it (m_back_to_practice, which leaves the map)
 		// in place of this list. null or false: the list.
 		bool ( *m_practice_session )( void* context ){ };
@@ -139,7 +139,7 @@ namespace p2sr::pause {
 			Config*                       m_config;
 			const attempts::SessionStats* m_attempts;
 			cm::cm_actions_t              m_chamber_actions;
-			// a friend's coop invite, with Accept (#816); null: none shows.
+			// a friend's coop invite, with Accept; null: none shows.
 			coop_lobby::InviteCard* m_invite_card{ };
 		};
 
@@ -177,7 +177,7 @@ namespace p2sr::pause {
 		void key( std::int32_t key, bool shift = false );
 		void activate( entry_t entry );
 		// a click anywhere on the menu, heard on its body after the clicked
-		// element's own event (#1212): tells m_clicked.
+		// element's own event: tells m_clicked.
 		void clicked( );
 
 		// the chamber list (Select chamber): the session's chapters, their
@@ -223,7 +223,7 @@ namespace p2sr::pause {
 		}
 
 		// Select chamber goes back to the Practice screen the session
-		// started from (#988).
+		// started from.
 		bool to_practice( ) const noexcept {
 			return m_to_practice;
 		}
@@ -244,7 +244,7 @@ namespace p2sr::pause {
 			return m_confirm_switch;
 		}
 
-		// Settings > General > Interface (#1219): leaving a going run for
+		// Settings > General > Interface: leaving a going run for
 		// Practice asks first. On by default; added on install.
 		static constexpr const char* confirm_setting{ "confirm_mode_switch" };
 
@@ -287,7 +287,7 @@ namespace p2sr::pause {
 		std::int32_t      m_focus{ };
 		std::int32_t      m_mode{ };
 		std::int32_t      m_confirm{ -1 };      // bound: the entry asking "Leave the run?"; -1 none
-		bool              m_to_practice{ };     // Select chamber goes back to the Practice screen (#988)
+		bool              m_to_practice{ };     // Select chamber goes back to the Practice screen
 		bool              m_confirm_switch{ };  // bound: the switch to Practice asks
 		screen_badge_t    m_badge;
 

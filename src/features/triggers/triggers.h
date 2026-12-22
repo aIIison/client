@@ -253,7 +253,7 @@ namespace p2sr::triggers {
 		void* m_context;
 	};
 
-	// a listener that sends split rules to the CM timer (#12). start, stop,
+	// a listener that sends split rules to the CM timer. start, stop,
 	// pause and resume stay with the game's own CM timer there; categories
 	// timed entirely by triggers come with fullgame (3.7).
 	listener_t timer_listener( timer::Timer& timer ) noexcept;
@@ -267,7 +267,7 @@ namespace p2sr::triggers {
 		vector_t     m_position;
 	};
 
-	// the split times a set gives a recorded run (#256): the level starts on
+	// the split times a set gives a recorded run: the level starts on
 	// the first point's tick, then zone rules are matched point by point, as
 	// on_state does in the game. split ticks count from the set's start (its
 	// load start rule). positions are all a recording gives here, so a set
@@ -283,7 +283,7 @@ namespace p2sr::triggers {
 	// so a run's demo gives its exact split times.
 	bool replayable( const trigger_set_t& set ) noexcept;
 
-	// what else a recorded run shows (#1146): an entity rule's input
+	// what else a recorded run shows: an entity rule's input
 	// reaching its entity (m_rule), or else a portal placed.
 	struct replay_event_t {
 		std::int32_t  m_tick;
@@ -357,7 +357,7 @@ namespace p2sr::triggers {
 			return m_revision;
 		}
 
-		// how far the set got, as a savestate saw it (#619): the practice
+		// how far the set got, as a savestate saw it: the practice
 		// tools keep one per savestate, and a load puts it back so the rules
 		// that fired after the save fire again.
 		struct progress_t {
@@ -408,7 +408,7 @@ namespace p2sr::triggers {
 
 		// entity inputs are heard only while the active set has a rule for
 		// one: the engine formats each input for its listeners, and maps send
-		// many a tick (#761).
+		// many a tick.
 		void listen_inputs( );
 
 		Events*                     m_events{ };

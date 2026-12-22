@@ -448,7 +448,7 @@ namespace p2sr {
 		const latency_device_t caps   = instance ? read_device( *instance, physical, enables_timeline( *create_info ) ) : latency_device_t{ };
 		latency_choice_t       choice = instance ? choose_latency_path( caps ) : latency_choice_t{ latency_path_t::client, "the client's Vulkan layer missed the game's instance" };
 		// a vendor's extensions wherever the GPU has them, whatever the rows
-		// say: the rows switch the per-frame mode live (#1205).
+		// say: the rows switch the per-frame mode live.
 		const latency_path_t offers = choice.m_path;
 
 		std::vector< const char* > extensions( create_info->ppEnabledExtensionNames, create_info->ppEnabledExtensionNames + create_info->enabledExtensionCount );
@@ -621,7 +621,7 @@ namespace p2sr {
 		if( result != VK_SUCCESS || !head )
 			return result;
 
-		// the modes its presents may switch between (#1175): its own, and the
+		// the modes its presents may switch between: its own, and the
 		// ones DXVK listed for VK_KHR_swapchain_maintenance1.
 		std::uint8_t modes = mode_bit( static_cast< const VkSwapchainCreateInfoKHR* >( create_info )->presentMode );
 		if( const auto* listed = reinterpret_cast< const VkSwapchainPresentModesCreateInfoKHR* >( find_in_chain( rest, VK_STRUCTURE_TYPE_SWAPCHAIN_PRESENT_MODES_CREATE_INFO_KHR ) );
@@ -667,7 +667,7 @@ namespace p2sr {
 		const std::uint64_t   frame   = handed.m_frame;
 		VkPresentInfoKHR      changed = *present;
 
-		// a window with mat_vsync on (#1175): FIFO, where the swapchain may
+		// a window with mat_vsync on: FIFO, where the swapchain may
 		// switch to it. DXVK names the mode of each present (it asks for
 		// immediate presents in a window); the layer swaps it for this
 		// present only, or adds one.
@@ -904,7 +904,7 @@ namespace p2sr {
 
 	void VulkanLayer::apply_sleep_mode( layer_device_t& device, VkSwapchainKHR swapchain ) noexcept {
 		// boost keeps the GPU's clocks up, only where the row asks for it
-		// (On + Boost, #1180).
+		// (On + Boost).
 		const bool               on    = m_low_latency.load( std::memory_order_relaxed );
 		const bool               boost = on && m_boost.load( std::memory_order_relaxed );
 		VkLatencySleepModeInfoNV mode{ VK_STRUCTURE_TYPE_LATENCY_SLEEP_MODE_INFO_NV, nullptr, on ? VK_TRUE : VK_FALSE, boost ? VK_TRUE : VK_FALSE, 0 };

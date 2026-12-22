@@ -40,8 +40,8 @@ namespace p2sr::settings {
 		    // sections that join the game's own of the same name on its pages:
 		    // the portal gun's look sits with the field of view it's drawn at,
 		    // fullbright with the picture quality, NVIDIA Reflex and AMD Anti-Lag 2
-		    // with the frame cap and vertical sync (#1180), slow walk with the
-		    // movement keys (#1059), the dialogue mute with the volumes (#1060).
+		    // with the frame cap and vertical sync, slow walk with the
+		    // movement keys, the dialogue mute with the volumes.
 		    { "Display", video_page },
 		    { "Quality", video_page },
 		    { "Portal gun", video_page },
@@ -49,7 +49,7 @@ namespace p2sr::settings {
 		    { "Movement", controls_page },
 		};
 
-		// the Crosshair section (#1415): what the crosshair is, its size, its
+		// the Crosshair section: what the crosshair is, its size, its
 		// colour, and the portal indicator; the live preview stays on the
 		// section's heading.
 		constexpr const char* shape_rows[]{ "feature_custom_crosshair", "crosshair_style" };
@@ -72,7 +72,7 @@ namespace p2sr::settings {
 		};
 
 		// the Triggers page has the trigger sets, so the section of switches
-		// for them isn't a second "Triggers" (#872).
+		// for them isn't a second "Triggers".
 		constexpr moved_t moved_sections[]{
 		    { "Practice", "Practice tools" },
 		    { "Triggers", "Trigger tools" },

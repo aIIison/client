@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-// a speedrun.com run's demos (#1421, docs/recorded-partner-plan.md, FB2):
+// a speedrun.com run's demos (docs/recorded-partner-plan.md, FB2):
 // found in the run's comment, downloaded into <user data>/run_demos/<run
 // id>/, unpacked from .zip archives and sorted by map, order and robot,
 // read from the demos themselves. only .dem files are kept: nothing else

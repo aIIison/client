@@ -12,7 +12,7 @@
 namespace p2sr::recorded_partner {
 	namespace {
 		// the setting stores the partner's robot (its key's meaning since
-		// #797); its row reads from the player's side (#855): You play Blue
+		// #797); its row reads from the player's side: You play Blue
 		// is a partner playing orange.
 		constexpr setting_choice_t robots[]{
 		    { "orange", "Blue (Atlas)" },
@@ -290,7 +290,7 @@ namespace p2sr::recorded_partner {
 	}
 
 	// the other robot's demo of the run, for the run's timer when the
-	// partner's hasn't it (#954): a guest's demo can begin after the timer
+	// partner's hasn't it: a guest's demo can begin after the timer
 	// started. without it the partner plays all the same, placed by the
 	// run's time.
 	void RecordedPartner::fetch_other( ) {
@@ -341,7 +341,7 @@ namespace p2sr::recorded_partner {
 		return timing && std::strcmp( timing, "strict" ) == 0;
 	}
 
-	// a link the partner stands at (#1429): once it has stood cue_after the
+	// a link the partner stands at: once it has stood cue_after the
 	// partner says what it waits for, and when it is freed, the log gets how
 	// long it stood (ours: our run's time).
 	void RecordedPartner::cue_wait( std::int32_t ours ) {
@@ -469,7 +469,7 @@ namespace p2sr::recorded_partner {
 		partner.name_partner( );
 	}
 
-	// the run's time is ours: it starts where our timer starts (#916).
+	// the run's time is ours: it starts where our timer starts.
 	void RecordedPartner::on_timer_start( void* context, const cm_timer_start_event_t& event ) {
 		auto& partner = *static_cast< RecordedPartner* >( context );
 		if( !partner.armed( ) )
@@ -524,7 +524,7 @@ namespace p2sr::recorded_partner {
 		return true;
 	}
 
-	// one of its run's outcomes happened in our game (#1004).
+	// one of its run's outcomes happened in our game.
 	void RecordedPartner::on_input( void* context, const entity_input_event_t& event ) {
 		auto& partner = *static_cast< RecordedPartner* >( context );
 		if( !partner.armed( ) || !event.m_target_name || !event.m_class_name || !event.m_input_name )
@@ -594,7 +594,7 @@ namespace p2sr::recorded_partner {
 		}
 	}
 
-	// test mode (#931), once a server tick while the run plays: the
+	// test mode, once a server tick while the run plays: the
 	// partner's view on the server (its newest command's) and as the server
 	// sent it, against the run's at the partner's tick; the client's own
 	// view of it against the run's where the client draws it.

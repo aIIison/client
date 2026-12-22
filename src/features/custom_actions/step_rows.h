@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-// what a custom action's step can set (#1061): the Settings rows and game
+// what a custom action's step can set: the Settings rows and game
 // options a player sets by hand, listed for the step picker, and the way a
 // step reads and sets them: the same calls the rows' own controls make
 // (SettingsModel, GameOptionsModel), so a number is kept in its range, a
@@ -23,7 +23,7 @@ namespace p2sr::custom_actions {
 		number,
 		choice,
 		game_action,  // no value: the action is held
-		key_remap,    // "Key does...": a key and a game action, picked in two steps (#1072)
+		key_remap,    // "Key does...": a key and a game action, picked in two steps
 	};
 
 	struct row_choice_t {

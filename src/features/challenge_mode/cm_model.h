@@ -173,7 +173,7 @@ namespace p2sr::cm {
 	// (newest first) merged, newest first, each
 	// time once. a board run and a local PB of the same time are one run,
 	// dated when it was first seen. a local PB slower than a board time set
-	// before it never was the PB (#360) and is left out. returns the record
+	// before it never was the PB and is left out. returns the record
 	// count.
 	std::size_t merge_history( const pb_t* local, std::size_t local_count, const pb_record_t* board, std::size_t board_count, pb_record_t* out, std::size_t capacity ) noexcept;
 
@@ -187,7 +187,7 @@ namespace p2sr::cm {
 	// the current mode. session may be null.
 	void build_detail( const Store& store, const attempts::SessionStats* session, bool practice, std::int32_t index, const board_source_t& board, detail_t& detail );
 
-	// a coop map (mp_coop_*): it never starts in single player (#168).
+	// a coop map (mp_coop_*): it never starts in single player.
 	bool coop_map( const char* map ) noexcept;
 
 	// a coop map starts only as the host of a coop session whose partner is
@@ -196,14 +196,14 @@ namespace p2sr::cm {
 	bool coop_partner_ready( coop_role_t role, coop_partner_t partner ) noexcept;
 
 	// a coop map from the Practice screen outside any coop session starts
-	// as Solo Co-op (#770): a splitscreen game of its own, like the
-	// Fullgame screen's (#401). in a session the host starts it with the
+	// as Solo Co-op: a splitscreen game of its own, like the
+	// Fullgame screen's. in a session the host starts it with the
 	// partner (coop_partner_ready), and a guest can't, as before.
 	bool practice_solo_coop( const char* map, coop_role_t role ) noexcept;
 
 	// whether a level start in map clears the match session's cheat mark
 	// (docs/re/coop.md): in run mode with the server's sv_cheats at 0, for a
-	// coop host (#849) and for single player challenge mode (#1643), the only
+	// coop host and for single player challenge mode, the only
 	// single player levels whose end sends a result. a guest and a demo don't
 	// run the server the mark counts for; m_server_visible can't tell yet, as
 	// the server's first tick comes after a single player level start.

@@ -7,7 +7,7 @@
 #include <cstdint>
 
 // Steam profile pictures for the screens' lists: the coop lobby's invite
-// list (#314) and the boards' rows (#1091, #1097). A list says which users
+// list and the boards' rows. A list says which users
 // it shows (request); the frames then ask Steam for their pictures, a few
 // per frame at most (tick), so a list that fills with new runners never
 // hitches on one frame (a user who is not a friend is asked for first by
@@ -43,7 +43,7 @@ namespace p2sr {
 		static constexpr std::size_t capacity{ 128 };
 		// the pictures one tick asks Steam for at most: each copies the
 		// picture's RGBA, adds a UI image and has the renderer upload its
-		// texture on the next draw. measured in ui_sandbox (#1097), four
+		// texture on the next draw. measured in ui_sandbox, four
 		// pictures cost well under a millisecond, and a full board window
 		// (64 runners) loads in 16 frames.
 		static constexpr std::size_t loads_per_tick{ 4 };

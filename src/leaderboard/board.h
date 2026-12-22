@@ -86,7 +86,7 @@ namespace p2sr::leaderboard {
 	inline constexpr std::int32_t max_changes{ 64 };
 
 	// one segment of a run's mtrigger splits as the new boards read them from
-	// its demo (#356): "<category> - <rule>", e.g. "Ricochet - Door Trigger",
+	// its demo: "<category> - <rule>", e.g. "Ricochet - Door Trigger",
 	// and the ticks from the split before (60 per second; they add up to the
 	// run's time).
 	struct segment_t {

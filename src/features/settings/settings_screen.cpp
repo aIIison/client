@@ -71,7 +71,7 @@ namespace p2sr::settings {
 		    { "label", ui_value_t::text, offsetof( section_t, m_label ), sizeof( section_t::m_label ) },
 		};
 
-		// Settings > General > Interface (#1075): Auto (ui_scale.h) or a
+		// Settings > General > Interface: Auto (ui_scale.h) or a
 		// fixed size; the stored id is the percent.
 		constexpr setting_choice_t interface_scales[]{
 		    { "auto", "Auto" },
@@ -114,9 +114,9 @@ namespace p2sr::settings {
 	}
 
 	// a setting changed: the list shows it at once while Settings shows, else
-	// it's worked out once when something next reads it (#763). a config
+	// it's worked out once when something next reads it. a config
 	// reload changes many settings, and the list's documents are big. A game
-	// page's few rows show it at once while that page shows (#1064).
+	// page's few rows show it at once while that page shows.
 	void SettingsScreen::on_config_changed( void* context, setting_id_t setting ) {
 		auto* screen = static_cast< SettingsScreen* >( context );
 		if( setting == screen->m_interface_scale )
@@ -176,7 +176,7 @@ namespace p2sr::settings {
 
 	bool SettingsScreen::show_page_rows( const char* id, const page_slot_t* slots, std::size_t count, const char* owner ) {
 		// the page's own screen shows the rows: an added page's, or the
-		// Session settings panel's (#1079).
+		// Session settings panel's.
 		m_page_screen[ 0 ] = '\0';
 		for( std::size_t index = 0; id && index < m_page_count; ++index ) {
 			if( std::strcmp( m_pages[ index ].m_id, id ) == 0 )
@@ -365,7 +365,7 @@ namespace p2sr::settings {
 		}
 
 		// only what the search shows changes: a key never makes the page's
-		// rows or the navigation read again (#910). Starting or ending one
+		// rows or the navigation read again. Starting or ending one
 		// hides or shows the rows ("searching") and the section's highlight.
 		publish_search( );
 		if( was != m_search.searching( ) ) {
@@ -595,7 +595,7 @@ namespace p2sr::settings {
 
 		m_nav_targets = targets;
 		// the same pages again change nothing: every page's document lists
-		// them, so each would read them again (#941).
+		// them, so each would read them again.
 		if( count == m_nav_count && std::memcmp( nav.data( ), m_nav.data( ), count * sizeof( page_t ) ) == 0 )
 			return;
 
@@ -1003,7 +1003,7 @@ namespace p2sr::settings {
 			screen->m_model.toggle( argument_setting( arguments, count ) );
 			screen->publish( );
 		} );
-		// a tool row's button (#1102): Save and Load beside a slot.
+		// a tool row's button: Save and Load beside a slot.
 		event( "tool_action", []( void* context, const char* const* arguments, std::size_t count ) {
 			auto*        screen = static_cast< SettingsScreen* >( context );
 			std::int32_t action{ };

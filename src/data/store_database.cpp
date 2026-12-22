@@ -36,7 +36,7 @@ namespace p2sr {
 		    "create index demos_by_map on demos( map, recorded_at );"
 		    "create table board_cache ( key text primary key, body blob not null, fetched_at integer not null );"
 		    "create table mod_values ( mod_id text not null, key text not null, value text not null, primary key ( mod_id, key ) ) without rowid;",
-		    // 3: the player's own data imported from the boards (#523). source
+		    // 3: the player's own data imported from the boards. source
 		    // says where a PB history row or a gold came from: 0 a run played
 		    // here, 1 the boards. board_pbs holds the imported board PB per
 		    // chamber, which has no attempt behind it.
@@ -44,7 +44,7 @@ namespace p2sr {
 		    "alter table golds add column source integer not null default 0;"
 		    "create table board_pbs ( map text not null, category text not null, ticks integer not null, set_at integer not null,"
 		    " primary key ( map, category ) ) without rowid;",
-		    // 4: run histories imported from another timer (#1244), apart from
+		    // 4: run histories imported from another timer, apart from
 		    // the player's own rows. split_imports holds a chamber's PB and
 		    // attempt counts per source; split_import_rows its PB splits (kind
 		    // 0), golds (1) and PB history (2, without a name).
@@ -53,7 +53,7 @@ namespace p2sr {
 		    "create table split_import_rows ( source text not null, map text not null, category text not null, kind integer not null,"
 		    " position integer not null, name text not null, ticks integer not null, previous_ticks integer not null, set_at integer not null,"
 		    " primary key ( source, map, category, kind, position ) ) without rowid;",
-		    // 5: attempts imported from another timer (#1255): source names the
+		    // 5: attempts imported from another timer: source names the
 		    // timer on an attempt and on the sessions made for its attempts;
 		    // '' for the player's own.
 		    "alter table attempts add column source text not null default '';"

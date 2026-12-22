@@ -83,7 +83,7 @@ namespace p2sr::demos {
 				state.m_seen  = false;
 				reading.m_places.forget( entity );
 			}
-			// one that comes back into view keeps what it had (docs/re/coop.md, #962).
+			// one that comes back into view keeps what it had (docs/re/coop.md).
 			if( !reading.m_entities.from_baseline( ) )
 				state.m_seen = true;
 			else if( state.m_seen )

@@ -11,7 +11,7 @@
 #include <filesystem>
 
 // the worker's half of the update check: GitHub's releases, the cached
-// result in user data, and downloading and staging an update (#1028).
+// result in user data, and downloading and staging an update.
 namespace p2sr::update_check {
 	namespace {
 		namespace fs = std::filesystem;

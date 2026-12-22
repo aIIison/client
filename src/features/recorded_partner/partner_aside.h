@@ -4,7 +4,7 @@
 
 #include <cstdint>
 
-// the partner beside its path (#1605, docs/recorded_partner.md, "Beside its
+// the partner beside its path (docs/recorded_partner.md, "Beside its
 // path"): the runner's portal is on the recorded wall, floor or ceiling, but
 // further along it than the run's opening. the partner walks beside its path to
 // where the portal is, comes out of where the other one is, and walks back. the

@@ -154,7 +154,7 @@ namespace p2sr::pause {
 		             ui.bind_list( m_model, "chapters", cm::chapter_tab_fields, cm::field_count( cm::chapter_tab_fields ), m_tabs.data( ), sizeof( cm::chapter_tab_t ), &m_tab_count ) &&
 		             ui.bind_list( m_model, "chambers", cm::chamber_row_fields, cm::field_count( cm::chamber_row_fields ), m_rows.data( ), sizeof( cm::chamber_row_t ), &m_row_count );
 
-		// the picked chamber's panel, the CM browser's (#491).
+		// the picked chamber's panel, the CM browser's.
 		cm::ChamberPanel::sources_t panel{ };
 		panel.m_ui       = &ui;
 		panel.m_store    = m_sources.m_store;
@@ -423,7 +423,7 @@ namespace p2sr::pause {
 
 	void PauseScreen::key( std::int32_t key, bool shift ) {
 		if( picking( ) ) {
-			// the panel's keys first, as the CM browser passes them (#876, #893).
+			// the panel's keys first, as the CM browser passes them.
 			if( m_panel.key( key, shift ) )
 				return;
 
@@ -590,7 +590,7 @@ namespace p2sr::pause {
 			return;
 
 		// Run to Practice ends a going run: the first press asks, while the
-		// setting asks for it (#1219).
+		// setting asks for it.
 		const bool confirms = m_confirm_setting == invalid_setting || m_sources.m_config->toggle( m_confirm_setting );
 		const bool going    = ask && confirms && mode == run_mode_t::practice && actions.m_run_going && actions.m_run_going( actions.m_context );
 		if( going && !m_confirm_switch ) {

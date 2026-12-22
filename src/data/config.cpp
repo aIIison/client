@@ -32,7 +32,7 @@ namespace p2sr {
 		// the client's settings that are gone: the file's lines for them are
 		// dropped as it loads, so the next save leaves them out.
 		constexpr const char* retired_settings[]{
-		    "instant_savestates",      // instant savestates are for one game, never a setting (#1218)
+		    "instant_savestates",      // instant savestates are for one game, never a setting
 		    "recorded_partner_pings",  // the partner always pings and taunts where its runner did
 		};
 

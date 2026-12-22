@@ -11,7 +11,7 @@
 
 namespace p2sr {
 
-	// the engine side of the mod API's console (#91, mods/mod_loader.h):
+	// the engine side of the mod API's console (mods/mod_loader.h):
 	// a mod's commands become engine ConCommands through the bridge's
 	// registry, all answered by one dispatcher that looks the name up. A mod's
 	// cvar is a value the client keeps, behind a ConCommand of its name: with

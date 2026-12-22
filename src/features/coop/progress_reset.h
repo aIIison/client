@@ -4,7 +4,7 @@
 
 #include <cstdint>
 
-// the coop progress reset (#399, docs/re/coop.md "Coop progress reset"):
+// the coop progress reset (docs/re/coop.md "Coop progress reset"):
 // rules.portal2.sr wants coop progress fully reset before every online
 // coop run. the game's own commands do it, but only on a running coop
 // server, and there for every player connected: the host's server marks
@@ -14,7 +14,7 @@
 // match session keeps the progress it was created with, so the rules'
 // "back to the main menu, invite the partner again" follows. the server
 // also keeps GLaDOS's dialogue flags and the DLC reveal in global states
-// that a changelevel carries over (#1343): the reset clears them too.
+// that a changelevel carries over: the reset clears them too.
 //
 // ProgressReset runs that pass: once this game hosts a coop map with its
 // partner in it, it runs the two commands, asks a partner on the client to
@@ -27,7 +27,7 @@ namespace p2sr::coop_lobby {
 	// the game's own reset, in order: every map incomplete, every taunt locked.
 	inline constexpr const char* reset_progress_commands[]{ "mp_mark_all_maps_incomplete", "mp_lock_all_taunts" };
 
-	// the server's global states the game's commands leave (#1343): which
+	// the server's global states the game's commands leave: which
 	// lines GLaDOS has said, and the DLC course's reveal; 0 is never.
 	inline constexpr const char* reset_progress_globals[]{ "glados_spoken_flags0", "glados_spoken_flags1", "glados_spoken_flags2", "glados_spoken_flags3", "have_seen_dlc_tubes_reveal" };
 
@@ -57,7 +57,7 @@ namespace p2sr::coop_lobby {
 		cleared,  // no map is
 	};
 
-	// how a reset is seen to arrive (#1376); each may be null.
+	// how a reset is seen to arrive; each may be null.
 	struct reset_wait_calls_t {
 		coop_progress_t ( *m_progress )( void* context );  // this player's, now
 		// the coop link: ask a partner on the client to confirm, then read its answer.
@@ -66,7 +66,7 @@ namespace p2sr::coop_lobby {
 		void* m_context;
 	};
 
-	// the wait after reset_progress, the lobby's and Restart's alike (#1376):
+	// the wait after reset_progress, the lobby's and Restart's alike:
 	// the commands reach the players' games as messages, and a level change
 	// or a disconnect right behind them drops those. it is over once this
 	// player's progress reads as cleared and a partner on the client has

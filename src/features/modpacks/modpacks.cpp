@@ -60,8 +60,8 @@ namespace p2sr::modpacks {
 				append_sentence( text, models_live ? "Reloaded every loaded model: %zu model file%s changed." : "%zu model file%s change%s when the game loads the model again.",
 				                 changes.m_models );
 			// the engine keeps a sound it has played, header and data; the
-			// client drops a changed one once no map is loaded (#459,
-			// docs/re/modpacks.md "Sounds"), where the sound reload was found.
+			// client drops a changed one once no map is loaded
+			// (docs/re/modpacks.md "Sounds"), where the sound reload was found.
 			const std::size_t sound_files = changes.m_sounds.size( );
 			if( sound_files > 0 )
 				append_sentence( text,
@@ -317,7 +317,7 @@ namespace p2sr::modpacks {
 			               pack.m_error.c_str( ) );
 			print( context, line );
 			// the first file it supplies that isn't an allowed texture, and
-			// Run mode's refusal of it (#1338).
+			// Run mode's refusal of it.
 			if( !pack.m_unlisted.empty( ) ) {
 				std::snprintf( line, sizeof( line ), "    not only allowed textures: %s", pack.m_unlisted.c_str( ) );
 				print( context, line );
@@ -330,7 +330,7 @@ namespace p2sr::modpacks {
 				std::snprintf( line, sizeof( line ), "    %s", run_warning );
 				print( context, line );
 			}
-			// its content, once it was read for a mount (#1013).
+			// its content, once it was read for a mount.
 			if( !pack.m_manifest_hash.empty( ) ) {
 				std::snprintf( line, sizeof( line ), "    manifest %s, %zu files, %s%s", pack.m_manifest_hash.c_str( ), pack.m_manifest.size( ),
 				               pack.m_approved ? "approved" : "not approved: ", pack.m_approved ? "" : pack.m_approval.c_str( ) );
@@ -474,7 +474,7 @@ namespace p2sr::modpacks {
 			return false;
 		case wait_t::streaming:
 			// what doesn't stream comes out now, so a modpack taken out
-			// leaves the screen at once (#1013); a held change waits whole.
+			// leaves the screen at once; a held change waits whole.
 			if( !hold )
 				take_out_now( *mounts, state );
 			waiting = "Applies when you leave the map: a modpack's own VPK or its sounds can't come out while a map is loaded.";
@@ -504,7 +504,7 @@ namespace p2sr::modpacks {
 	}
 
 	bool Modpacks::apply( AssetMounts& mounts ) {
-		// a change that only takes mounts out takes just those out (#1013);
+		// a change that only takes mounts out takes just those out;
 		// any other takes out everything in front of the ones that stay and
 		// mounts the plan's in front of them.
 		const std::vector< std::size_t > out          = leaving( m_mounted, m_plan );
@@ -522,7 +522,7 @@ namespace p2sr::modpacks {
 				mounts.mount( m_plan[ index ].m_base.c_str( ) );
 
 			// a changed texture reloads in place only where the client can
-			// make the materials let go of its old handles (#519); else it
+			// make the materials let go of its old handles; else it
 			// stays as it is: never a crash.
 			if( reload_paths.size( ) > max_live_files ) {
 				mounts.reload_all( );

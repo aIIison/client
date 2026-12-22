@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-// the demo links in a speedrun.com run's comment (#1421). speedrun.com has
+// the demo links in a speedrun.com run's comment. speedrun.com has
 // no attachments: runners link their demos, and the rules allow Google
 // Drive and MediaFire; Dropbox shows up too.
 namespace p2sr::run_demos {

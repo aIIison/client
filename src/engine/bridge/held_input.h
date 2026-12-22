@@ -31,7 +31,7 @@ namespace p2sr {
 	inline constexpr std::size_t button_scan_bytes{ 48 };
 	bool                         find_button_call( Address code, std::size_t length, button_call_t& out ) noexcept;
 
-	// the player's held input that a savestate load leaves as it is (#1402):
+	// the player's held input that a savestate load leaves as it is:
 	// the input system's held-button bits, the engine's key table (which key
 	// is down and which handler took its press) and the client's kbutton_t of
 	// each held button. So a key held through a load stays held, a key held at
@@ -53,7 +53,7 @@ namespace p2sr {
 		}
 
 		// held_buttons[ index ]'s kbutton_t is kept; a load lets go of the
-		// others as before (#801).
+		// others as before.
 		bool kept( std::size_t index ) const noexcept {
 			return index < held_button_count && m_kept[ index ];
 		}

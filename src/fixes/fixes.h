@@ -57,12 +57,12 @@ namespace p2sr {
 	}
 
 	// a row Fixes owns and Fixes::apply reads: every performance row, and
-	// hold_fov (#210), hold_viewmodel_fov (#248), hide_coop_score and
-	// hide_sar_chat (#335), ugc_download_guard (#193, #382),
-	// stock_cm_timer (#492), the viewmodel rows (#546) and
-	// SourceAutoRecord's server fixes (#547), no_focus_sleep (#563),
-	// frametime_uncap (#579), coop_spawn_fix (#624) and
-	// ss_fullscreen_active (#772), crosshair_pixels (#773), dialogue_mute (#1060), the angle decay rows (#1285), fixes
+	// hold_fov, hold_viewmodel_fov, hide_coop_score and
+	// hide_sar_chat, ugc_download_guard,
+	// stock_cm_timer, the viewmodel rows and
+	// SourceAutoRecord's server fixes, no_focus_sleep,
+	// frametime_uncap, coop_spawn_fix and
+	// ss_fullscreen_active, crosshair_pixels, dialogue_mute, the angle decay rows, fixes
 	// that aren't about performance, so p2sr_performance leaves them alone.
 	inline bool fixes_row( std::size_t index ) noexcept {
 		return performance_row( index ) || index == static_cast< std::size_t >( feature_t::hold_fov ) ||
@@ -107,7 +107,7 @@ namespace p2sr {
 			FrameMetrics*        m_metrics;          // the client's frame trace (p2sr_trace); the shadow cache adds its work. may be null
 			LoadHooks*           m_load_hooks;       // the engine's load calls (frontend/load_hooks.h): whether a load runs. may be null
 			display_handed_fn_t  m_display_handed;   // after a hand-over later than install_game_thread, to read available( ) again; problem says why partner_view_fps stays off, or null
-			development_fn_t     m_development;      // asked before p2sr_coop_spawn_test turns on (#978); false refuses it. may be null
+			development_fn_t     m_development;      // asked before p2sr_coop_spawn_test turns on; false refuses it. may be null
 		};
 
 		~Fixes( );
@@ -149,7 +149,7 @@ namespace p2sr {
 		// caches whose contents a new map can leave stale.
 		void invalidate_render_caches( ) noexcept;
 
-		// a savestate is about to run (#619): the multicore rendering fix
+		// a savestate is about to run: the multicore rendering fix
 		// leaves mat_queue_mode alone until it did.
 		void hold_render_threading( bool hold ) noexcept {
 			m_hold_render_threading = hold;
@@ -170,13 +170,13 @@ namespace p2sr {
 			m_performance_off = false;
 		}
 
-		// what the presenting thread reports to Low latency's pacing (#1168);
+		// what the presenting thread reports to Low latency's pacing;
 		// the client hands it to the render hook.
 		present_timing_t& present_timing( ) noexcept {
 			return m_frame_limiter.present_timing( );
 		}
 
-		// the coop spawn fix, which the client links to the coop link (#624).
+		// the coop spawn fix, which the client links to the coop link.
 		CoopSpawn& coop_spawn( ) noexcept {
 			return m_coop_spawn;
 		}
@@ -190,7 +190,7 @@ namespace p2sr {
 			return m_raw_mouse;
 		}
 
-		// the stock crosshair's parts a custom one (#774) draws in place of:
+		// the stock crosshair's parts a custom one draws in place of:
 		// its dots while a custom crosshair is on, its portal brackets while
 		// a custom quickhud is; and the window height crosshair_pixels'
 		// pixels are of (Scale with resolution, #1484; 0: screen pixels).
@@ -264,59 +264,59 @@ namespace p2sr {
 		PartnerView          m_partner_view;
 
 		LoadScreenDelays m_load_screen_delays;
-		LoadUncap        m_load_uncap;  // fps_max during loads (#355)
+		LoadUncap        m_load_uncap;  // fps_max during loads
 
-		// the game's cl_fov and cl_viewmodelfov resets on every load (#210, #248).
+		// the game's cl_fov and cl_viewmodelfov resets on every load.
 		HoldFov m_hold_fov;
 		HoldFov m_hold_viewmodel_fov;
 
-		// the console's help text, printed in full (#1630).
+		// the console's help text, printed in full.
 		HelpText m_help_text;
 
-		// the coop score panel and SAR's chat sync lines (#335).
+		// the coop score panel and SAR's chat sync lines.
 		HideCoopScore m_hide_coop_score;
 		HideSarChat   m_hide_sar_chat;
 
-		// the game's challenge mode timer panel, hidden unless its row is on (#492).
+		// the game's challenge mode timer panel, hidden unless its row is on.
 		StockCmTimer m_stock_cm_timer;
 
-		// the portal gun's sway, its shadows and its missing view model (#546).
+		// the portal gun's sway, its shadows and its missing view model.
 		ViewmodelSway    m_viewmodel_sway;
 		ViewmodelShadow  m_viewmodel_shadow;
 		ViewmodelRestore m_viewmodel_restore;
 
-		// the input system's wait for input while the window isn't focused (#563).
+		// the input system's wait for input while the window isn't focused.
 		NoFocusSleep m_no_focus_sleep;
 		RawMouse     m_raw_mouse;
 
-		// the view's drift while the mouse is still (#1285).
+		// the view's drift while the mouse is still.
 		AngleDecay m_angle_decay;
 
-		// the voice lines' mix groups, silenced at the mixer (#1060).
+		// the voice lines' mix groups, silenced at the mixer.
 		MixgroupMute m_dialogue_mute;
 
-		// the engine's 1 ms frame time floor, skipped while a level runs (#579).
+		// the engine's 1 ms frame time floor, skipped while a level runs.
 		FrametimeUncap m_frametime_uncap;
 
-		// the game's workshop downloads too big to read into memory (#193).
+		// the game's workshop downloads too big to read into memory.
 		UgcDownloadGuard m_ugc_download_guard;
 
-		// SourceAutoRecord's server fixes (#547): heavy entities sent all
+		// SourceAutoRecord's server fixes: heavy entities sent all
 		// the time, a coop partner kept through a failed Steam logon check,
 		// and entity slot serials kept off EHM or set on purpose.
 		HeavyEntities m_heavy_entities;
 		SteamLogon    m_steam_logon;
 		EntitySerials m_entity_serials;
 
-		// the coop partner's respawn and drop on the server's clock (#624).
+		// the coop partner's respawn and drop on the server's clock.
 		CoopSpawn m_coop_spawn;
 
-		// split-screen coop shows the controlled robot on the whole screen (#772).
+		// split-screen coop shows the controlled robot on the whole screen.
 		SplitscreenFullscreen m_splitscreen_fullscreen;
 
-		// the crosshair drawn a chosen number of pixels across (#773, #1484).
+		// the crosshair drawn a chosen number of pixels across.
 		CrosshairScale m_crosshair_scale;
-		// the stock dots, hidden under a custom crosshair (#774).
+		// the stock dots, hidden under a custom crosshair.
 		StockCrosshairDots m_stock_dots;
 
 		// every load's phases, for p2sr_loads and the load benchmark.

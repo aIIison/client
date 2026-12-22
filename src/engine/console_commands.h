@@ -39,7 +39,7 @@ namespace p2sr {
 		static constexpr std::uint8_t has_completion{ 0x01 };
 		static constexpr std::uint8_t new_callback{ 0x02 };
 		// the callbacks are interfaces, not functions; ConCommand's function
-		// constructor clears it (docs/re/console.md, #847).
+		// constructor clears it (docs/re/console.md).
 		static constexpr std::uint8_t callback_interface{ 0x04 };
 
 		con_command_t( const char* name, const char* help, callback_fn_t callback, int flags = 0 );
@@ -137,8 +137,8 @@ namespace p2sr {
 	// command with a callback interface.
 	con_command_t* code_command( sdk::ICvar* cvar, const char* name ) noexcept;
 
-	// one engine-owned console command whose callback is swapped for ours
-	// (#167): the original stays callable, so the wrapper decides per call
+	// one engine-owned console command whose callback is swapped for ours:
+	// the original stays callable, so the wrapper decides per call
 	// whether the command goes through. remove( ) puts the original back
 	// while ours is still the one in place and the command's module is
 	// still loaded. Game thread only.

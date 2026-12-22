@@ -76,7 +76,7 @@ namespace p2sr::demos {
 			copy_text( summary.m_plugins, report.m_legacy > 0 ? "SourceAutoRecord's older data" : "No plugin data" );
 		} else if( stamp::valid( report ) ) {
 			summary.m_verdict = static_cast< std::int32_t >( stamp_verdict_t::valid );
-			// a library without its hash leaves the check to the verifier (#1340).
+			// a library without its hash leaves the check to the verifier.
 			const std::size_t missing = stamp::missing_hashes( report ).size( );
 			if( missing > 0 )
 				std::snprintf( summary.m_plugins, sizeof( summary.m_plugins ), "%u recorded \xC2\xB7 %u without a hash", static_cast< unsigned >( report.m_summary.size( ) ),
@@ -178,7 +178,7 @@ namespace p2sr::demos {
 			print_line( print, context, "signed library: %s %s", stamp::kind_name( entry.m_kind ),
 			            ( ( entry.m_name.empty( ) ? "" : entry.m_name + " " ) + entry.m_file + " " + ( stamp::hash_available( entry ) ? blake3_hex( entry.m_hash ) : "hash unavailable" ) ).c_str( ) );
 		// each library the client couldn't hash, and why: the signature
-		// still holds, the verifier decides (#1340).
+		// still holds, the verifier decides.
 		const std::vector< stamp::missing_hash_t > missing = stamp::missing_hashes( report );
 		if( !report.m_summary.empty( ) )
 			print( context, missing.empty( ) ? "library verification: complete" : "library verification: INCOMPLETE" );
@@ -209,7 +209,7 @@ namespace p2sr::demos {
 			case stamp::message_input:
 				print_line( print, context, "tick %s: %s", tick, ( entry.m_name + " ran " + entry.m_value ).c_str( ) );
 				break;
-			// set by the client, not the player (#1339).
+			// set by the client, not the player.
 			case stamp::message_place:
 				print_line( print, context, "%s: %s", where.c_str( ), ( ( entry.m_change ? "automatic by place: " : "by place: " ) + entry.m_name + " = " + entry.m_value ).c_str( ) );
 				break;
@@ -234,7 +234,7 @@ namespace p2sr::demos {
 		for( const std::string& flag : stamp::input_flags( report ) )
 			print_line( print, context, "flag: %s%s", flag.c_str( ), "" );
 		// the pauses the timer counted add up to what it added for them, each
-		// once (#1341).
+		// once.
 		std::size_t pauses{ }, timed{ };
 		long        counted{ };
 		for( const stamp::entry_t& entry : report.m_entries ) {

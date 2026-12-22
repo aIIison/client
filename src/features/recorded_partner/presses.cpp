@@ -9,7 +9,7 @@
 #include <cstring>
 #include <iterator>
 
-// presses made together with the other player's (#1032, docs/recorded_partner.md,
+// presses made together with the other player's (docs/recorded_partner.md,
 // "Presses made together"): Bridge Testing's two end levers each hold their
 // state only while they swing open, so the two robots' presses must come
 // close together, as in the run.

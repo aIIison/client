@@ -98,7 +98,7 @@ namespace p2sr {
 		// player's reset always reloads the level (level_end stops the
 		// attempt there), so a drop within the level is the game counting
 		// the same attempt again from zero: in coop, at the players' full
-		// update once the level started (#1384). the attempt goes on from
+		// update once the level started. the attempt goes on from
 		// the new start, with no stop.
 		const bool reset = seconds < m_seconds;
 		if( m_running && !challenge_mode )

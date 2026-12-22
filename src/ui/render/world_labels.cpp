@@ -229,7 +229,7 @@ namespace p2sr {
 		}
 		overlay::layout_labels( boxes, count, space, 3.0f * ( pill + space ) );
 		// in split screen a pill stays inside its view: one that would cross
-		// its edge fades out as one without room (#1081).
+		// its edge fades out as one without room.
 		for( std::size_t index = 0; index < count; ++index ) {
 			const screen_label_t& label = labels[ order[ index ] ];
 			overlay::label_box_t& box   = boxes[ index ];

@@ -8,7 +8,7 @@
 #include <vector>
 
 // the client's own settings the speedrun rules cover that the console doesn't
-// show (#1020): the custom crosshair's and the portal indicator's options and
+// show: the custom crosshair's and the portal indicator's options and
 // the pictures they draw. A demo records every one at each file's start and
 // each change at its tick (stamp::message_setting), and for a setting whose
 // value draws files, each file's name and BLAKE3 (stamp::message_picture).

@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-// the Full game screen's Board tab (#1426, docs/recorded-partner-plan.md,
+// the Full game screen's Board tab (docs/recorded-partner-plan.md,
 // FB4): a speedrun.com fullgame board as plain rows the screen binds, in the
 // challenge mode board's look. Portable and UI-free, so the tests check it
 // with the recorded answers.
@@ -18,7 +18,7 @@ namespace p2sr::fullgame {
 	// rows in view and spare rows on both sides.
 	inline constexpr std::size_t board_window_rows{ 24 };
 
-	// the board's pages (#1510): the list loads the next one as its window
+	// the board's pages: the list loads the next one as its window
 	// comes within this many rows of the end.
 	inline constexpr std::int32_t board_page_margin{ static_cast< std::int32_t >( board_window_rows ) };
 

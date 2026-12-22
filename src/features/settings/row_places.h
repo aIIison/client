@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-// a Settings row's values by place (#1269): the row keeps its normal value,
+// a Settings row's values by place: the row keeps its normal value,
 // and an ordered list of exceptions, each a place and the value the row has
 // there. A place is "Only in" bits (row_conditions.h: single player, coop,
 // a colour, challenge mode, fullgame, practice), a set of maps, or both. An
@@ -68,7 +68,7 @@ namespace p2sr::settings {
 	place_t     parse_place( const char* text );
 
 	// the list as one text for every row, as the settings.by_place setting
-	// kept it before values by place moved into the file (#1328): entries
+	// kept it before values by place moved into the file: entries
 	// "<setting>=<exception>|<exception>" split by ';', an exception
 	// "<bits>@<map>,<map>:<value>" (condition_words for the bits; no '@'
 	// without maps). parse skips what it can't read and drops places that

@@ -10,7 +10,7 @@
 namespace p2sr {
 
 	// chat_takeover: the game's chat feed and chat box never show; the
-	// client's chat takes their place (#989, docs/re/chat.md). Every line the
+	// client's chat takes their place (docs/re/chat.md). Every line the
 	// game's chat HUD (CHudChat) prints goes through its ChatPrintf, a player's
 	// chat, a name change or a server message alike; a hook on that slot
 	// formats the line and hands it to the client's chat. The say and

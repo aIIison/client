@@ -8,13 +8,13 @@
 #include <string_view>
 #include <vector>
 
-// commands a demo carries are blocked as it plays (#548), as
+// commands a demo carries are blocked as it plays, as
 // SourceAutoRecord's demo blacklist does (studied, not copied). A demo keeps
 // the console commands its recording ran (dem_consolecmd) and runs them again
 // on playback, so a demo can exec a config, rebind keys or change the
 // player's sensitivity. The engine's demo player hands each one to filter( )
 // before it runs (docs/re/demo_playback.md, "Blocking a demo's commands").
-// Off, the commands on a list, or all of them (the default, #719). Two kinds always
+// Off, the commands on a list, or all of them (the default). Two kinds always
 // run: +/- input commands, and the few commands coop timing needs. Playback
 // only, so it is legal in run mode.
 namespace p2sr::demos {
@@ -55,7 +55,7 @@ namespace p2sr::demos {
 	std::size_t filter_command_line( command_block_t mode, const std::vector< std::string >& list, const char* line, char* out, std::size_t size ) noexcept;
 
 	// a command a demo carries and its tick: what the player typed and what
-	// the server had the player run (a movie's playvideo line, #1478).
+	// the server had the player run (a movie's playvideo line).
 	struct console_command_t {
 		std::int32_t m_tick;
 		std::string  m_text;

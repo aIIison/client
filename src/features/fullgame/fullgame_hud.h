@@ -9,10 +9,10 @@
 #include <cstdint>
 
 // the fullgame HUD element: the category, the run's time and the last
-// split with its delta to the PB and a short gold highlight, and the category's sum of best (#613), in its own document
+// split with its delta to the PB and a short gold highlight, and the category's sum of best, in its own document
 // (ui/screens/fullgame/fullgame.rml) and data model ("fullgame"),
-// registered with the HUD so the layouts show and place it like the others
-// (#336): shown in the fullgame layout, hidden in the challenge mode and
+// registered with the HUD so the layouts show and place it like the others:
+// shown in the fullgame layout, hidden in the challenge mode and
 // practice ones by default, and held hidden while the timer is off or a
 // demo that isn't a watched fullgame run plays. Its
 // options show or hide the sum of best and the highlight.
@@ -34,7 +34,7 @@ namespace p2sr::fullgame {
 
 		// once per frame, from the frame event; frame_time, in seconds, runs
 		// the gold highlight. during demo playback (playback) it shows only a
-		// watched fullgame run (Timer::watch, #1478): a lone demo has no run.
+		// watched fullgame run (Timer::watch): a lone demo has no run.
 		void update( float frame_time = 0.0f, bool playback = false );
 
 		// what the element shows, for tests and tools.

@@ -5,9 +5,9 @@
 
 namespace p2sr::fullgame {
 	namespace {
-		// its parts the HUD editor shows or hides (#613), in the values
+		// its parts the HUD editor shows or hides, in the values
 		// after the common options. layouts save them by id, so the time
-		// save's, gone with its column (#1211), is skipped as it loads.
+		// save's, gone with its column, is skipped as it loads.
 		constexpr hud::option_t options[]{
 		    { "sum_of_best", "Sum of best", hud::option_type_t::toggle, 1, 0, 1, 0, nullptr, 0, nullptr, nullptr },
 		    { "gold_flash", "Gold highlight", hud::option_type_t::toggle, 1, 0, 1, 0, nullptr, 0, nullptr, nullptr },
@@ -116,7 +116,7 @@ namespace p2sr::fullgame {
 			m_last_category = &timer.category( );
 			copy_text( m_category, m_last_category->m_name );
 			push( "category" );
-			// the splits and the sum of best are read again: the new category's (#1485).
+			// the splits and the sum of best are read again: the new category's.
 			m_last_splits = static_cast< std::size_t >( -1 );
 		}
 		if( timer.ticks( ) != m_last_ticks ) {
@@ -125,7 +125,7 @@ namespace p2sr::fullgame {
 			push( "time" );
 		}
 		if( timer.split_count( ) != m_last_splits ) {
-			// a split just reached that set a gold lights its row up (#613).
+			// a split just reached that set a gold lights its row up.
 			const bool reached = m_last_splits != static_cast< std::size_t >( -1 ) && timer.split_count( ) > m_last_splits;
 			m_last_splits      = timer.split_count( );
 			m_delta[ 0 ]       = '\0';

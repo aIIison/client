@@ -9,7 +9,7 @@
 
 #include <cstring>
 
-// the package side of an update (#1028): which addresses a package may come
+// the package side of an update: which addresses a package may come
 // from, its checksums and their signature, and reading a .zip or .tar.gz
 // one file at a time.
 namespace p2sr::update_check {

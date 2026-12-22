@@ -27,8 +27,8 @@ namespace p2sr {
 	Client g_client;
 
 	namespace {
-		// where the player is, for the Settings rows' values by place (#609,
-		// #1269): the map that loaded or started (none at the menu), the
+		// where the player is, for the Settings rows' values by place:
+		// the map that loaded or started (none at the menu), the
 		// game state, and the mode. who plays which colour is known once
 		// the level started; until then either may.
 		settings::play_t play_of( const game_state_t& state, const char* map, bool started, run_mode_t mode ) noexcept {
@@ -42,11 +42,11 @@ namespace p2sr {
 			return play;
 		}
 
-		// the rows' values by place follow the player's place and map (#609,
-		// #1269); the rows that affect gameplay only where the rules let a
-		// place act (#1059).
+		// the rows' values by place follow the player's place and map;
+		// the rows that affect gameplay only where the rules let a
+		// place act.
 		// A demo records each value by place that starts or stops holding,
-		// with what made it (#1339): trigger.
+		// with what made it: trigger.
 		void stamp_places( const settings::FeatureSettings& rows, const Config& config, const std::vector< settings::FeatureSettings::place_change_t >& changes,
 		                   demos::DemoStamps& stamps, const std::string& trigger ) {
 			for( const auto& change : changes )
@@ -60,7 +60,7 @@ namespace p2sr {
 		}
 
 		// the commands of one kind a setting has on keys now: one at most,
-		// or for a number's binds (#662, #903) one a pair. names gets their keys.
+		// or for a number's binds one a pair. names gets their keys.
 		std::vector< std::string > row_binds( const EngineBridge& engine, settings::bind_kind_t kind, const char* setting, std::string* names = nullptr ) {
 			std::vector< std::string > commands;
 			for( std::int32_t code = 1; code < static_cast< std::int32_t >( game_options::bind_code_count ); ++code ) {
@@ -214,19 +214,19 @@ namespace p2sr {
 		}
 		m_save_wait = 0.0f;
 		require( m_events.add_listener< frame_event_t >( &save_settings_frame, this ), "settings are saved only at map loads and shutdown: no room for their frame listener" );
-		// the client's own detail lines in the console (#1036), before any
+		// the client's own detail lines in the console, before any
 		// feature prints one.
 		m_console_details = m_config.add( console::details_setting_info( ) );
 		set_console_details( m_config.toggle( m_console_details ) );
 		require( m_console_details != invalid_setting && m_config.add_listener( &follow_console_details, this ), "Show client details couldn't be added: the client's detail lines stay out of the console" );
 		// cl_fov, cl_viewmodelfov and fps_max aren't archived by the game; the
-		// client keeps them (#249, #424).
+		// client keeps them.
 		for( std::size_t index = 0; index < game_options::kept_option_count; ++index ) {
 			const game_options::remembered_cvar_t& option = *game_options::kept_options[ index ].m_option;
 			require( m_remembered[ index ].install( m_config, option ), ( std::string{ option.m_cvar } + " won't be kept across restarts: its setting couldn't be added" ).c_str( ) );
 		}
 		require( m_config.add_listener( &follow_placed_option, this ), "the FPS cap and the other kept options won't change by place: no room for their listener" );
-		// slow walk, fullbright and their values (#1059): rows of the game's
+		// slow walk, fullbright and their values: rows of the game's
 		// Controls and Video pages, before the feature rows so Movement
 		// lists them first. nothing is sent to the game before its first frame.
 		game_options::cvar_sources_t cvar_sources{ };
@@ -243,7 +243,7 @@ namespace p2sr {
             // these rows are what this run loaded; their setting waits for the next start.
             if( settings::start_only( which ) && client.m_started )
                 return;
-            // the row's effective value (#609): a condition or a hold bind
+            // the row's effective value: a condition or a hold bind
             // may stand in for the player's, and Run mode applies after it.
             client.m_features[ static_cast< std::size_t >( which ) ] = value;
             // a performance row set by hand ends what switching them all off remembered.
@@ -257,7 +257,7 @@ namespace p2sr {
 		feature_sources.m_reason    = []( void* context, feature_t which ) {
             return settings::feature_reason( which, static_cast< const Client* >( context )->m_errors );
 		};
-		// savestates in a start without instant savestates (#1019, #1218).
+		// savestates in a start without instant savestates.
 		feature_sources.m_need = []( void* context, feature_t which ) -> const char* {
 			const Client& client = *static_cast< const Client* >( context );
 			if( which != feature_t::savestates || !client.savestates_need( ) )
@@ -266,7 +266,7 @@ namespace p2sr {
 		};
 		feature_sources.m_mode = member_callback< &Client::mode >;
 		// the funnel row in Run mode: a challenge mode run may switch it, and
-		// so may the menu, where it waits for the map; a fullgame run can't (#1212).
+		// so may the menu, where it waits for the map; a fullgame run can't.
 		feature_sources.m_run_allowed = []( void* context, feature_t which ) {
 			const game_state_t& state = static_cast< const Client* >( context )->m_game_state;
 			return which == feature_t::funnel_into_portals && ( !state.m_map[ 0 ] || game_options::funnel_run_allowed( state.m_challenge_mode ) );
@@ -280,10 +280,10 @@ namespace p2sr {
 			if( client.m_fixes.installed( ) )
 				client.m_fixes.set_performance( on );
 		};
-		// the Session settings panel's rows keep their values in this, never saved (#1079).
+		// the Session settings panel's rows keep their values in this, never saved.
 		m_feature_settings.use_session( &m_session_rows );
 		// the Coop rows last one coop session: they go back to their defaults
-		// when the client joins or leaves one, never at a level change (#1468).
+		// when the client joins or leaves one, never at a level change.
 		require( m_events.add_listener< frame_event_t >(
 		             []( void* context, const frame_event_t& event ) {
 			             static_cast< Client* >( context )->m_session_rows.coop( event.m_state->m_coop_role != coop_role_t::none );
@@ -297,7 +297,7 @@ namespace p2sr {
 		m_available[ static_cast< std::size_t >( feature_t::funnel_into_portals ) ] = true;
 		m_settings.set_row_state( &settings::FeatureSettings::row_state, &m_feature_settings );
 		m_settings.set_heading_state( &settings::FeatureSettings::heading_state, &m_feature_settings );
-		// each row's menu (#609): its values by place (#1269), edited in the
+		// each row's menu: its values by place, edited in the
 		// place editor, and a bind that opens the Controls page for its key.
 		settings::RowMenu::source_t row_menu{ };
 		row_menu.m_context = this;
@@ -322,7 +322,7 @@ namespace p2sr {
 			else if( info )
 				client.m_game_options.capture_setting_bind( settings::setting_bind( kind, info->m_name ).c_str( ) );
 		};
-		// the row's menu can remove a bind it made (#655), instead of
+		// the row's menu can remove a bind it made, instead of
 		// sending the player to the Controls page for it.
 		row_menu.m_bound = []( void* context, setting_id_t setting, settings::bind_kind_t kind, char* keys, std::size_t size ) {
 			auto&                 client = *static_cast< Client* >( context );
@@ -348,7 +348,7 @@ namespace p2sr {
 			return done;
 		};
 		m_settings.set_row_menu( &settings::FeatureSettings::row_menu, &m_feature_settings, row_menu );
-		// custom actions (#1061): each step goes in as the row's own control
+		// custom actions: each step goes in as the row's own control
 		// does, a game action is a console command, and the action's
 		// condition reads where the rows' conditions say the player is.
 		custom_actions::targets_t targets{ };
@@ -362,7 +362,7 @@ namespace p2sr {
 			return custom_actions::write_step( client.m_config, client.m_settings.model( ), client.m_game_options.model( ), step, value );
 		};
 		targets.m_command = member_callback< &Client::run_command >;
-		// a key remap (#1072) takes keys in the input hook only while one is on.
+		// a key remap takes keys in the input hook only while one is on.
 		targets.m_remapping = []( void* context, bool active ) {
 			constexpr KeyReleases::filter_fn_t take = []( void* remap_context, std::int32_t code, bool pressed ) {
 				return static_cast< Client* >( remap_context )->m_custom_actions.remaps( ).event( code, pressed );
@@ -388,13 +388,13 @@ namespace p2sr {
 			                          std::string{ "map " } + event.m_map + " loaded" );
 			             client.follow_funnel( );
 			             // the crosshair and portal indicator keep what they have
-			             // until the map unloads, in every mode (#1012), and for a
-			             // whole Run mode attempt (#1375).
+			             // until the map unloads, in every mode, and for a
+			             // whole Run mode attempt.
 			             client.follow_crosshair_lock( true, true );
-			             // SAR's sar_load_delay (#1460): this runs inside the
+			             // SAR's sar_load_delay: this runs inside the
 			             // engine's end of the load, so the next frame's game time
 			             // takes the wait in as SAR's does (docs/re/engine_events.md).
-			             // a coop session's own value (#1468): it waits only in coop,
+			             // a coop session's own value: it waits only in coop,
 			             // and goes back to 0 when the session ends (SessionRows::coop).
 			             const int wait = client.m_features[ static_cast< std::size_t >( feature_t::load_delay ) ];
 			             if( play_of( client.m_game_state, event.m_map, false, client.m_mode ).m_coop && client.feature_active( feature_t::load_delay ) ) {
@@ -417,7 +417,7 @@ namespace p2sr {
 			                 auto& client = *static_cast< Client* >( context );
 			                 client.m_feature_settings.release_holds( );
 			                 // a Run mode attempt keeps its crosshair through the
-			                 // transition (#1375): the section stays locked and its
+			                 // transition: the section stays locked and its
 			                 // rows keep the place they had.
 			                 if( client.crosshair_attempt( ) )
 				                 client.m_feature_settings.hold_section_places( );
@@ -442,7 +442,7 @@ namespace p2sr {
 			                 client.follow_crosshair_lock( );
 		                 },
 		                 this ) &&
-		             // the attempt that held the crosshair ended (#1375).
+		             // the attempt that held the crosshair ended.
 		             m_events.add_listener< timer_reset_event_t >(
 		                 []( void* context, const timer_reset_event_t& ) {
 			                 static_cast< Client* >( context )->follow_crosshair_lock( );
@@ -459,7 +459,7 @@ namespace p2sr {
 		// the Vulkan layer for NVIDIA Reflex and AMD Anti-Lag 2, likewise.
 		if( this == &g_client )
 			install_vulkan_layer( );
-		// other server plugins are kept out from the engine's start (#933),
+		// other server plugins are kept out from the engine's start,
 		// so the hook goes in now; a test's client runs without the game.
 		// without it the bridge's detection still marks a run with one.
 		if( this == &g_client )
@@ -508,7 +508,7 @@ namespace p2sr {
 
 	// a mod that fails is listed in p2sr_status and on the Mods page and
 	// turns no client feature off; -p2sr_safe loads none. mod commands and
-	// cvars wait for the engine's console (#91).
+	// cvars wait for the engine's console.
 	void Client::install_mods( ) {
 		mods::mod_services_t mod_services{ };
 		mod_services.m_events    = &m_events;
@@ -527,7 +527,7 @@ namespace p2sr {
 		// first-party mods (the LiveSplit bridge) ship in the client's own mods/ folder.
 		static const std::string client_folder = core_folder( );
 		mod_services.m_client_folder           = client_folder.c_str( );
-		// mods write their demo data through the stamps (1.2, #1018).
+		// mods write their demo data through the stamps (1.2).
 		mod_services.m_demo_data = m_demo_stamps.installed( ) ? &m_demo_stamps : nullptr;
 		require( m_mods.start( mod_services ), "mods unavailable: the loader couldn't start" );
 		for( const mods::mod_status_t& mod : m_mods.status( ) ) {
@@ -578,7 +578,7 @@ namespace p2sr {
 
 		// at process exit this runs after the game unloaded its modules. every
 		// CommandWrap, hook and patch below then leaves that memory alone
-		// (ModuleWatch, #369), so the order here only follows what the
+		// (ModuleWatch), so the order here only follows what the
 		// features need of each other.
 
 		// the options the player ends the session with, before the engine goes.
@@ -772,7 +772,7 @@ namespace p2sr {
 		if( mode == m_mode )
 			return;
 
-		// in coop the P2SR host's mode is both players' (#844).
+		// in coop the P2SR host's mode is both players'.
 		if( m_coop_link.host_leads_mode( ) ) {
 			m_ui.toast( "In coop, the host picks Run or Practice mode", toast_t::info );
 			return;
@@ -839,7 +839,7 @@ namespace p2sr {
 	// each feature member follows its row: one line per feature,
 	// m_x.set_enabled( feature_active( feature_t::x ) ).
 	// Practice mode and a challenge mode run may switch the funnel off; a
-	// fullgame run keeps the game's (#1059, #1212). At map loads too, since
+	// fullgame run keeps the game's. At map loads too, since
 	// whether the map is a challenge mode one decides it.
 	void Client::follow_funnel( ) {
 		const int row = m_features[ static_cast< std::size_t >( feature_t::funnel_into_portals ) ];
@@ -875,11 +875,11 @@ namespace p2sr {
 		m_match_lobby.set_enabled( feature_active( feature_t::coop_lobby ) );
 		m_coop_lobby.set_enabled( feature_active( feature_t::coop_lobby ) );
 		m_coop_link.set_enabled( feature_active( feature_t::coop_link ) );
-		// the host swap talks over the link and acts through the lobby (#431).
+		// the host swap talks over the link and acts through the lobby.
 		m_host_swap.set_enabled( feature_active( feature_t::coop_lobby ) && feature_active( feature_t::coop_link ) );
 		m_console_takeover.set_enabled( feature_active( feature_t::console ) );
 		m_console.set_enabled( feature_active( feature_t::console ) );
-		// Run mode mounts only the modpacks it allows (#1338).
+		// Run mode mounts only the modpacks it allows.
 		m_modpacks.set_approved_only( m_mode == run_mode_t::run );
 		m_modpacks.set_enabled( feature_active( feature_t::modpacks ) );
 		m_modpacks_page.refresh( );
@@ -930,12 +930,12 @@ namespace p2sr {
 		m_available[ static_cast< std::size_t >( feature_t::viewsnaps ) ] = m_viewsnaps_ready && divider;
 
 		apply_enabled_state( );
-		// the options of the last session come back (#249, #424), now that
+		// the options of the last session come back, now that
 		// hold_fov and hold_viewmodel_fov are known to be active. this is the
 		// first frame, once: the game's own startup config has run.
 		restore_options( false );
 		m_cvar_rows.set_ready( );
-		// a cfg the game ran at its start bound imported keys again (#1243).
+		// a cfg the game ran at its start bound imported keys again.
 		keep_imported_binds( );
 	}
 
@@ -963,7 +963,7 @@ namespace p2sr {
 			return;
 		}
 
-		// a map keeps what it loaded with until it unloads (#1012), so an
+		// a map keeps what it loaded with until it unloads, so an
 		// attempt that ends in a map lets go at the next map change; one that
 		// ends at the menu lets go at once.
 		settings::FeatureSettings& rows    = m_feature_settings;

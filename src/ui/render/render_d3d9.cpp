@@ -88,7 +88,7 @@ namespace p2sr {
 		}
 
 		// releasing objects of an unloaded module would crash; the process
-		// is ending, so they are simply forgotten (#79).
+		// is ending, so they are simply forgotten.
 		m_state_block.abandon( );
 		m_back_buffer.abandon( );
 		for( layer_t& layer : m_layers ) {
@@ -881,7 +881,7 @@ namespace p2sr {
 				layer = static_cast< Rml::LayerHandle >( m_depth + 1 );
 				set_target( layer );
 				// a layer starts transparent. Only what its last use drew on is
-				// cleared (#760): a faded HUD element covers a corner of the
+				// cleared: a faded HUD element covers a corner of the
 				// screen, not all of it. Clear ignores the scissor rect on some
 				// drivers, so the area is given as the clear's rect.
 				if( slot.m_drawn.right > slot.m_drawn.left ) {
@@ -917,8 +917,8 @@ namespace p2sr {
 		                                                 : opacity;
 
 		set_target( destination );
-		// blended, only what was drawn on the layer can change the target
-		// (#760); replacing, the rest of the layer is transparent and replaces
+		// blended, only what was drawn on the layer can change the target;
+		// replacing, the rest of the layer is transparent and replaces
 		// too.
 		const bool replace = blend_mode == Rml::BlendMode::Replace;
 		RECT       area    = replace ? whole( ) : m_layers[ source - 1 ].m_drawn;

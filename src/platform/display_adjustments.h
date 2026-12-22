@@ -47,7 +47,7 @@ namespace p2sr {
 	                           viewport_scale_t&      result ) noexcept;
 
 	// mat_viewportscale is below 1: the only case the scaled-view path, the
-	// zero-size clamp and the CommitSetViewports patch take effect (#1014).
+	// zero-size clamp and the CommitSetViewports patch take effect.
 	bool viewport_scale_active( float scale ) noexcept;
 
 	// clamp a degenerate 0-size viewport to one pixel so D3D9 does not silently

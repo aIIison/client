@@ -38,7 +38,7 @@ extern "C" __declspec( dllexport ) const char* p2sr_core_version( ) {
 	return p2sr::version( );
 }
 
-// the Vulkan loader's way into the client's layer (#1177): the layer's
+// the Vulkan loader's way into the client's layer: the layer's
 // manifest names this library. VKAPI_CALL is __stdcall here, whose name the
 // linker decorates; the loader asks for the plain one.
 #pragma comment( linker, "/EXPORT:vkNegotiateLoaderLayerInterfaceVersion=_vkNegotiateLoaderLayerInterfaceVersion@4" )

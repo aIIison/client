@@ -10,7 +10,7 @@
 #include <memory>
 
 // the practice tools' pure logic (task 3.6): bookmark slots, the segment
-// loop's state machine, the split zones a loop can pick (#309) and what
+// loop's state machine, the split zones a loop can pick and what
 // leaving practice mode puts back. No engine, and no allocation after
 // construction: the tests drive it directly.
 namespace p2sr::practice {
@@ -98,7 +98,7 @@ namespace p2sr::practice {
 		bool         m_running{ };
 	};
 
-	// ---- loops between split zones (#309) ------------------------------------------
+	// ---- loops between split zones ------------------------------------------
 
 	// the zone rules the choice lists hold; a set rarely has more than a few.
 	inline constexpr std::size_t max_split_zones{ 32 };

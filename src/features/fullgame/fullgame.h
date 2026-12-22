@@ -19,7 +19,7 @@
 // category's rules, split on map changes (the autosplitter) and counted in
 // game ticks, so loads and pauses add nothing (load removal), except a pause
 // on sp_a1_wakeup in a single player run: the rules time that pause
-// (Betsrighter's console pause, #1062), so its frame time counts. Attempts go to
+// (Betsrighter's console pause), so its frame time counts. Attempts go to
 // the store as category "fullgame:<id>" under the run's first map, so PBs,
 // golds and splits are kept per category. Demos come from the automatic demo
 // recorder, which already records every map, and the rules time a run by
@@ -64,7 +64,7 @@ namespace p2sr::fullgame {
 
 	inline constexpr std::size_t max_end_rules{ 2 };
 
-	// the one map whose paused time a single player run counts (#1062).
+	// the one map whose paused time a single player run counts.
 	inline constexpr const char* wakeup_map{ "sp_a1_wakeup" };
 
 	// how a category's run is played: alone, with an online partner, or
@@ -77,7 +77,7 @@ namespace p2sr::fullgame {
 
 	// one category. The list follows speedrun.com's Portal 2 boards, full
 	// game and per level (Single Player chapters, Coop courses, Solo Co-op;
-	// api/v1/games/portal_2 read 2026-12-01, #402), and the rules come from
+	// api/v1/games/portal_2 read 2026-12-01), and the rules come from
 	// the timing section of rules.portal2.sr ("Portal 2", Timing) and
 	// srconfigs' chapter_cats/portal2.cfg (Unlicense).
 	struct category_t {
@@ -217,7 +217,7 @@ namespace p2sr::fullgame {
 	// single player's three starts, which the rules allow for the full game
 	// and chapter 1 (the fullgame_start choice): a new game, or a save
 	// loaded with the time the rules give it. The save names are the
-	// client's own saves' (#393).
+	// client's own saves'.
 	struct start_choice_t {
 		const char*  m_id;     // the fullgame_start choice's id
 		const char*  m_name;   // its label
@@ -238,7 +238,7 @@ namespace p2sr::fullgame {
 	// the client's saves come with #393.
 	inline constexpr const char* default_start{ "new_game" };
 
-	// the setups a single player chapter run starts with (#402), as
+	// the setups a single player chapter run starts with, as
 	// srconfigs gives them: betsrighter (the player takes no damage, the
 	// state a full game run carries out of sp_a1_wakeup) for chapters 2 to
 	// 9, and chapter 9's crouch fly (the funnel fly carried over from
@@ -260,8 +260,8 @@ namespace p2sr::fullgame {
 	inline constexpr const char* experimental_setting{ "fullgame_experimental" };
 	inline constexpr const char* start_setting{ "fullgame_start" };
 
-	// how a run of a category begins, for the screens and the reset key
-	// (#397, #400): the map or the save to load, and the session it needs.
+	// how a run of a category begins, for the screens and the reset key:
+	// the map or the save to load, and the session it needs.
 	struct start_plan_t {
 		const char* m_map;   // the map to load; null when a save is loaded
 		const char* m_save;  // the save to load; null when a map is
@@ -286,7 +286,7 @@ namespace p2sr::fullgame {
 	// how a run of the category begins with this start choice.
 	start_plan_t start_plan( const category_t& category, const start_choice_t& choice ) noexcept;
 
-	// the console line that loads a save out of challenge mode (#490):
+	// the console line that loads a save out of challenge mode:
 	// "sv_bonus_challenge 0; load <save>". `load` keeps sv_bonus_challenge
 	// as it is, and a challenge mode chamber leaves it on at the menu, so
 	// the save would load as a chamber: the game's CM timer starts, the HUD
@@ -296,7 +296,7 @@ namespace p2sr::fullgame {
 	bool load_line( const char* save, char* out, std::size_t size ) noexcept;
 
 	// the store key: "fullgame:<id>", then "_bets" and "_fly" for a chapter
-	// run's setups, so each board variable keeps its own PBs (#402).
+	// run's setups, so each board variable keeps its own PBs.
 	void store_category( const category_t& category, char* out, std::size_t size, const chapter_setup_t& setup = { } ) noexcept;
 
 	// what a run of the category starts with: betsrighter for single player
@@ -325,7 +325,7 @@ namespace p2sr::fullgame {
 
 	// ---- the timer ------------------------------------------------------------------
 
-	// a fullgame run's demos playing back as one list (#1478): the demo that
+	// a fullgame run's demos playing back as one list: the demo that
 	// plays (from 0) and the demo player's tick in it.
 	struct watched_t {
 		std::size_t  m_demo;
@@ -369,7 +369,7 @@ namespace p2sr::fullgame {
 		// null uses the system clock.
 		std::int64_t ( *m_unix_time )( );
 
-		// gives the local player the chapter's setups on the server (#402);
+		// gives the local player the chapter's setups on the server;
 		// null gives nothing. false, with why, when it couldn't.
 		bool ( *m_give_setup )( void* context, const chapter_setup_t& setup, const char*& why ){ };
 		void* m_give_context{ };
@@ -431,7 +431,7 @@ namespace p2sr::fullgame {
 		// keeps going. false for an unknown id, which keeps the current one.
 		bool set_start_choice( const char* id );
 
-		// the Restart key's (#400): a run going ends as a reset. false when
+		// the Restart key's: a run going ends as a reset. false when
 		// none was, or it follows a coop host, whose reset it is.
 		bool reset_run( );
 
@@ -458,7 +458,7 @@ namespace p2sr::fullgame {
 		}
 
 		// the paused time on sp_a1_wakeup the running (or last) run counts,
-		// in ticks (#1062); verifiers see it in p2sr_status and the log.
+		// in ticks; verifiers see it in p2sr_status and the log.
 		std::int32_t wakeup_paused_ticks( ) const noexcept;
 
 		// every reason (m_not_legal's bits) the setup had at any point of the
@@ -487,10 +487,10 @@ namespace p2sr::fullgame {
 			return m_split_count;
 		}
 
-		// the category's sum of best (#613): its golds, loaded with the PB
+		// the category's sum of best: its golds, loaded with the PB
 		// when a run starts, with this run's new golds unless it is practice,
 		// which never sets one. its PB's splits are the route: no_time while
-		// one of them has no gold (#647), and before a first run finishes.
+		// one of them has no gold, and before a first run finishes.
 		std::int32_t sum_of_best( ) const noexcept;
 
 		float interval_per_tick( ) const noexcept {
@@ -505,8 +505,8 @@ namespace p2sr::fullgame {
 		// why the rules can't fire (they don't on a coop guest); null when they can.
 		const char* problem( ) const noexcept;
 
-		// a coop guest whose host runs the client takes the host's run (#237,
-		// features/coop): a guest sees no entity inputs, so its rules never
+		// a coop guest whose host runs the client takes the host's run
+		// (features/coop): a guest sees no entity inputs, so its rules never
 		// fire. follow_start starts a run in the host's category (an unknown
 		// one is refused) with the category's start time at the host's start
 		// tick on the category's first map, ending any run going as a reset.
@@ -524,7 +524,7 @@ namespace p2sr::fullgame {
 		bool follow_level( std::int32_t ticks, std::int32_t tick, const char* map );
 
 		// the host's count at its coop_level_resume, where its level counts
-		// from by the rules (#444): as follow_level, and the guest's level
+		// from by the rules: as follow_level, and the guest's level
 		// counts from tick on even before its own resume came. A followed
 		// coop level holds its time from its start until one of the two
 		// (follow_holds), so the guest's live time never runs ahead of the
@@ -545,7 +545,7 @@ namespace p2sr::fullgame {
 			return m_following;
 		}
 
-		// a fullgame run's demos play back as one list (#1478): until poll
+		// a fullgame run's demos play back as one list: until poll
 		// says they stopped, the time and splits are the watched run's, as
 		// the HUD shows a live run's: its time from the demos' own ticks
 		// (the rules time a run by its demos, so loads add nothing; the coop
@@ -565,8 +565,8 @@ namespace p2sr::fullgame {
 
 		// the watched run's bounds, and the split that ends in its demo (the
 		// run's time there, as the HUD shows it once passed): no_time for a
-		// demo no split ends in, such as one followed by another of its map
-		// (#1486). a jump to any demo shows the run's time and splits up to
+		// demo no split ends in, such as one followed by another of its map.
+		// a jump to any demo shows the run's time and splits up to
 		// it, as if the demos before it had played.
 		const watch_bounds_t& watched_bounds( ) const noexcept {
 			return m_watch_bounds;
@@ -590,7 +590,7 @@ namespace p2sr::fullgame {
 		void on_frame( const game_state_t& state, float frame_time );
 		void on_mode( run_mode_t mode );
 
-		// the chapter's setups for the run starting on its first map (#402).
+		// the chapter's setups for the run starting on its first map.
 		void give_setup( );
 
 		// the run's coop levels count from their resume to their transition
@@ -655,7 +655,7 @@ namespace p2sr::fullgame {
 		setting_id_t          m_start_setting{ invalid_setting };
 		setting_id_t          m_betsrighter_setting{ invalid_setting };
 		setting_id_t          m_fly_setting{ invalid_setting };
-		// the chapter setups (#402): the run's, and a first map load that
+		// the chapter setups: the run's, and a first map load that
 		// waits for its level to start to give them.
 		chapter_setup_t m_run_setup{ };
 		bool            m_setup_pending{ };

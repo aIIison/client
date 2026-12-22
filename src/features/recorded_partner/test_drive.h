@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-// the test mode's p2sr_test_drive (#915): a player driven from a demo by a
+// the test mode's p2sr_test_drive: a player driven from a demo by a
 // Replay (replay.h), placed on its run as the recorded partner is, for the
 // showcase video and the game tests. In Solo Co-op blue can replay one
 // runner's demo of a board run while the recorded partner plays
@@ -17,7 +17,7 @@
 // demo while the ghost races another. Each player (0, 1) has a drive of its
 // own; it starts at the next level start of the demo's map and stops with
 // p2sr_test_drive off. The run starts where its timer did, which our timer's
-// start stands for (#916). A demo without its timer takes the run's time when
+// start stands for. A demo without its timer takes the run's time when
 // given; else a demo of the run the recorded partner plays on the map (their
 // last commands close together) shares the partner's clock, as both demos of
 // a coop run have the same server ticks; else the run starts at the demo's
@@ -42,7 +42,7 @@ namespace p2sr::recorded_partner {
 	inline constexpr std::size_t max_frames{ 60000 };
 
 	// how often a drive's drawn motion is compared with the run's: the
-	// frames a 60 fps video shows (#919).
+	// frames a 60 fps video shows.
 	inline constexpr float motion_rate{ 60.0f };
 	// a step whose motion is further from the run's than this, in units, is
 	// a hitch.
@@ -60,7 +60,7 @@ namespace p2sr::recorded_partner {
 	inline constexpr float own_view{ 16.0f };
 
 	// one frame of a drive as this client drew it, next to the run where
-	// the client drew it (#919).
+	// the client drew it.
 	struct frame_sample_t {
 		float        m_time;     // seconds since the drive started
 		std::int32_t m_tick;     // the server's
@@ -79,7 +79,7 @@ namespace p2sr::recorded_partner {
 	// 1/motion_rate s: the root mean square and the most of the difference
 	// up and down and across (units), and turning (degrees); steps where the
 	// run crossed a portal are left out. and frame to frame, the times the
-	// drawn view stood still in a turn (#922): frames turning less than
+	// drawn view stood still in a turn: frames turning less than
 	// still_turn between frames turning faster than turning_speed, while
 	// the run turned that fast before and after.
 	struct motion_t {
@@ -141,16 +141,15 @@ namespace p2sr::recorded_partner {
 		bool drive( std::int32_t slot, const std::string& path, std::int32_t run_ticks, const std::string& other = { } );
 
 		// player slot's run waits ticks server ticks at into ticks into the
-		// run (#963): a player slower than the run, for the recorded
+		// run: a player slower than the run, for the recorded
 		// partner to wait for. set before or after drive( ), for its demo.
 		bool hold( std::int32_t slot, std::int32_t into, std::int32_t ticks );
 
-		// the driven players' two portal buttons exchanged (#1497): each
+		// the driven players' two portal buttons exchanged: each
 		// recorded shot fires the other portal of the pair.
 		void swap_portals( bool swap );
 
-		// the driven players have a body, as the partner has (partner_body.h,
-		// #1565): they take the next step of their run only where our game lets
+		// the driven players have a body, as the partner has (partner_body.h): they take the next step of their run only where our game lets
 		// them, and stand or fall otherwise, instead of being placed on their
 		// run's own clock (Exact playback, the default). for the drives started
 		// after it.

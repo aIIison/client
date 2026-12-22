@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-// one robot's path through a coop demo (#1418): where it was, where it looked and whether it crouched on each of the
+// one robot's path through a coop demo: where it was, where it looked and whether it crouched on each of the
 // run's ticks, the portals it fired and the buttons it pressed. a robot's
 // own demo, or either robot of a Solo Co-op (split-screen) demo, has its
 // commands and its exact view; the other robot of an online demo has only
@@ -56,7 +56,7 @@ namespace p2sr::demos {
 		vector_t     m_angles;    // its facing; zero when not sent
 	};
 
-	// what the robot stands on from a tick on (#1496): its m_hGroundEntity,
+	// what the robot stands on from a tick on: its m_hGroundEntity,
 	// an entity index (the other robot's is 1 or 2), 0 for the world and a
 	// portal's own copy of the world round it (CPSCollisionEntity), -1 for
 	// nothing.
@@ -82,8 +82,8 @@ namespace p2sr::demos {
 		std::vector< press_change_t > m_presses;   // by tick: the buttons it went nearest to as they went down, and up again
 		std::vector< track_ground_t > m_grounds;   // by tick: each change of what it stands on, while in view
 		std::vector< track_parent_t > m_parents;   // of what it stood on
-		std::vector< track_ground_t > m_funnels;   // by tick: each change of the funnel it rides (m_hTractorBeam, a trigger), while in view (#1499)
-		std::vector< std::int32_t >   m_trips;     // the ticks its m_iEntityPortalledNetworkMessageCount went up: a portal trip (#1499)
+		std::vector< track_ground_t > m_funnels;   // by tick: each change of the funnel it rides (m_hTractorBeam, a trigger), while in view
+		std::vector< std::int32_t >   m_trips;     // the ticks its m_iEntityPortalledNetworkMessageCount went up: a portal trip
 		std::vector< std::int32_t >   m_deaths;    // the ticks its m_lifeState left alive
 	};
 
@@ -96,7 +96,7 @@ namespace p2sr::demos {
 	std::int32_t funnel_at( const robot_track_t& track, std::int32_t tick ) noexcept;
 
 	// a robot's track from its own demo goes on with what another demo of
-	// the same run saw of it after its last moment (#1496): an own demo can
+	// the same run saw of it after its last moment: an own demo can
 	// stop before the run's end. its moments, gaps, portals, presses,
 	// grounds, funnels, trips and deaths from then on are added.
 	void continue_track( robot_track_t& track, const robot_track_t& seen );

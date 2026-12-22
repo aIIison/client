@@ -8,7 +8,7 @@
 #include <vector>
 
 // the runner's touches of the partner's things, and what each asks of the
-// partner's clock (#1562, docs/recorded_partner.md, "Ties"): found once, from
+// partner's clock (docs/recorded_partner.md, "Ties"): found once, from
 // the recording of both robots, on the loader thread. then how a tie is played
 // against our runner, a server tick at a time.
 namespace p2sr::recorded_partner {
@@ -87,7 +87,7 @@ namespace p2sr::recorded_partner {
 	void build_relations( replay_demo_t& demo, const demos::map_io_t* io, const demos::robot_track_t& runner, const demos::robot_track_t& partner,
 	                      std::vector< untied_t >* untied = nullptr );
 
-	// ---- the ties, played (#1554, #1557, #1560) ---------------------------------------------
+	// ---- the ties, played ---------------------------------------------
 	// no game in here: the clock and the unit tests run the same code. nothing
 	// allocates.
 

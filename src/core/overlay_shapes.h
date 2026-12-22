@@ -5,7 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// the world overlay's flat shapes on the screen (#388): anti-aliased lines of
+// the world overlay's flat shapes on the screen: anti-aliased lines of
 // a constant pixel weight, filled convex shapes with a border (rounded
 // rectangles, circles), the label layout and the colour maths both the
 // world drawing (game thread) and the UI's label pills (presenting thread)
@@ -19,7 +19,7 @@ namespace p2sr {
 		inline constexpr float fade_seconds{ 0.12f };
 		float                  ease_out( float progress ) noexcept;
 
-		// what a wall hides (#408, docs/style.md): fills keep hidden_fill of
+		// what a wall hides (docs/style.md): fills keep hidden_fill of
 		// their strength, edges hidden_edge and dashed, dash_length dp drawn
 		// in every dash_period dp along the edge.
 		inline constexpr float hidden_fill{ 0.35f };
@@ -52,7 +52,7 @@ namespace p2sr {
 			}
 		};
 
-		// where a world edge lies in the scene (#408): the depth buffer's
+		// where a world edge lies in the scene: the depth buffer's
 		// value at its two ends. a line given one is a world edge: its
 		// vertices carry the depth, the pixels along it and the mark that
 		// dashes what a wall hides (shape_vertex_t).
@@ -98,7 +98,7 @@ namespace p2sr {
 
 		// a label's box on the screen: m_x, m_y its top left where it wants
 		// to be. layout_labels sets m_shift (how far up it moved) and
-		// m_placed. m_group: the split-screen view it is in (#1081).
+		// m_placed. m_group: the split-screen view it is in.
 		struct label_box_t {
 			float        m_x;
 			float        m_y;

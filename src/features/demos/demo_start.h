@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <string>
 
-// single-player demos start aligned (#545). Single-player Portal 2 runs its
+// single-player demos start aligned. Single-player Portal 2 runs its
 // ticks in pairs, one rendered frame for two ticks (sv_alternateticks). A
 // demo that starts playing on the other tick of a pair than its recording
 // did shows every frame between two of the recorded ones, so playback looks
@@ -22,7 +22,7 @@
 // alone. sv_alternateticks always goes back to its value from before.
 //
 // a seek (any demo_gototick, back, ahead or a frame step) can land on the
-// other tick of a pair again (#646). from then on the fix watches the
+// other tick of a pair again. from then on the fix watches the
 // playback tick: when the demo runs on in pairs of the wrong parity, the
 // ticks are held for a tick again, the demo's commands with them. Nothing
 // else waits for that; the demo has started long since.
@@ -42,7 +42,7 @@ namespace p2sr::demos {
 	inline constexpr std::uint32_t start_still_frames{ 30 };
 	// frames held without the parity flipping before the fix lets go and
 	// the demo starts unaligned. at a few frames a second every frame ran an
-	// even number of ticks (mostly 12) whatever sv_alternateticks was (#568),
+	// even number of ticks (mostly 12) whatever sv_alternateticks was,
 	// so the held tick never showed; at a normal rate the parity flips on
 	// the next frame.
 	inline constexpr std::uint32_t start_hold_frames{ 30 };
@@ -61,7 +61,7 @@ namespace p2sr::demos {
 		settling,  // the demo plays again; waiting for the skip to end
 		aligning,  // sv_alternateticks is 0 until the tick's parity flips
 		playing,   // started; held again when a seek left it on the wrong tick
-		jumping,   // a jump of the playback controls: held until it runs on aligned (#1130)
+		jumping,   // a jump of the playback controls: held until it runs on aligned
 	};
 
 	// what the fix asks for after a frame.
@@ -108,7 +108,7 @@ namespace p2sr::demos {
 	// is what starts a hold, so a paused demo and its frame steps never do.
 	start_action_t start_fix_step( start_fix_t& fix, const start_frame_t& frame ) noexcept;
 
-	// ---- jumps that land aligned (#1130) -------------------------------------------
+	// ---- jumps that land aligned -------------------------------------------
 
 	// where a jump lands in a demo that plays its ticks in pairs depends on
 	// how the engine's frames fall around the skip, not only on its target

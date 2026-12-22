@@ -63,8 +63,8 @@ namespace p2sr::menu {
 		}
 
 		// Recent PBs, newest first, with how much each one improved and
-		// when; a chamber's older PBs leave its row to the newest (#877). a
-		// local PB the player's board run beats isn't their PB (#360); one
+		// when; a chamber's older PBs leave its row to the newest. a
+		// local PB the player's board run beats isn't their PB; one
 		// that beats a board run measures its gain against the better of
 		// the two.
 		std::array< pb_t, max_store_history > pbs{ };

@@ -358,7 +358,7 @@ namespace p2sr {
 	// at process exit the game may never have shut the client down, and this
 	// static goes before the client's own (it was made later). RmlUi is shut
 	// down here, while its own static objects still exist; the render
-	// interface no longer calls into DXVK once DXVK is unloaded (#79).
+	// interface no longer calls into DXVK once DXVK is unloaded.
 	UiBackend::~UiBackend( ) {
 		if( m_render )
 			m_render->set_shutting_down( );
@@ -380,7 +380,7 @@ namespace p2sr {
 		if( !device )
 			return false;
 		// attached already: only the window's input may be new (the boot
-		// screen draws before the engine's window handlers are in, #1226).
+		// screen draws before the engine's window handlers are in).
 		if( m_attached.load( std::memory_order_relaxed ) && m_render && m_render->device( ) == device ) {
 			if( window && !m_window )
 				subscribe_window( window );
@@ -614,7 +614,7 @@ namespace p2sr {
 		// before the hook went in), so the real size is read whenever there is
 		// something to draw; the arguments are only the fallback. it is read
 		// before the commands apply, so a toast or screen they add is laid out
-		// at the real size and dp, not the context's first 1280x720 (#945).
+		// at the real size and dp, not the context's first 1280x720.
 		{
 			com_ptr< IDirect3DSurface9 > back_buffer;
 			D3DSURFACE_DESC              description{ };
@@ -652,7 +652,7 @@ namespace p2sr {
 			// a switch closes one screen and opens another. loading the new
 			// one's document (up to a second for a big page) between the two
 			// would let the closing screen fade out first, showing what is
-			// behind for a frame or more (#758): every document the batch
+			// behind for a frame or more: every document the batch
 			// opens is loaded before any of it applies.
 			for( const ui_command_t& command : commands ) {
 				if( command.m_kind != ui_command_t::kind_t::open )
@@ -692,7 +692,7 @@ namespace p2sr {
 		// in a level only the HUD shows, and on most frames nothing in it
 		// changed: no command, input, data, toast, fade or size, and RmlUi
 		// wants no update for an animation or transition. Updating would
-		// still walk every element of every shown document (#760). With a
+		// still walk every element of every shown document. With a
 		// screen open everything updates, as a screen's elements may.
 		const double rml_now = Rml::GetSystemInterface( )->GetElapsedTime( );
 		const bool   idle    = !has_commands && !input && !dirty && !toasts && !resized && m_fading == 0 && m_hud_fading == 0 &&
@@ -771,7 +771,7 @@ namespace p2sr {
 		return covered;
 	}
 
-	// --- screen fades (#260) ---
+	// --- screen fades ---
 	// a fading screen's document carries the render interface's fade filter:
 	// RmlUi draws it into a layer, which is composited with the screen's
 	// opacity of the moment. nothing is restyled or rebuilt while it fades,
@@ -810,7 +810,7 @@ namespace p2sr {
 	// handling fades add.
 	//
 	// pages of one screen (Settings' categories: the body's screen-group
-	// attribute) cross over in place (#645): the page that closes stays as
+	// attribute) cross over in place: the page that closes stays as
 	// it is underneath while the one that opens fades in over it, so nothing
 	// behind them shows through. switching back to a page that is still whole
 	// underneath fades out the pages over it instead.
@@ -818,7 +818,7 @@ namespace p2sr {
 		// the pages as they are on screen now: Show brings the document up to
 		// date at once, tens of milliseconds for a big page, and a page held
 		// at what it reached after that would have faded part way already,
-		// showing what is behind (#758). the hold starts after it.
+		// showing what is behind. the hold starts after it.
 		const double before = ui_clock( );
 		screen.m_document->Show( );
 		screen.m_open     = true;
@@ -843,10 +843,9 @@ namespace p2sr {
 		route_pointer( );
 		// a document whose body says p2sr-open="instant" (the boot screen)
 		// is fully opaque on the frame it opens. one that says "still" (the
-		// loading screen, #1226) fades in over a still of the frame that was
+		// loading screen) fades in over a still of the frame that was
 		// on screen when it opened, since the frames under it then aren't
-		// the game's (a load's first ones show the stock loading screen,
-		// #312): the still is taken at the next draw, before anything of
+		// the game's (a load's first ones show the stock loading screen): the still is taken at the next draw, before anything of
 		// ours. without one it opens as "instant" does. both fade out.
 		const Rml::String open = screen.m_document->GetAttribute< Rml::String >( "p2sr-open", "" );
 		if( open == "still" ) {
@@ -866,7 +865,7 @@ namespace p2sr {
 
 	void UiBackend::hide_screen( screen_t& screen ) {
 		// RmlUi gives the focus to the screen behind and pulls that one to the
-		// front, over the screen that has yet to fade out (#644).
+		// front, over the screen that has yet to fade out.
 		const Rml::Element* focused = m_context->GetFocusElement( );
 		screen.m_document->Hide( );
 		if( m_context->GetFocusElement( ) != focused )
@@ -878,7 +877,7 @@ namespace p2sr {
 		start_fade( screen, 0.0f );
 	}
 
-	// a screen going away (#762): out of the open count and the fades, its
+	// a screen going away: out of the open count and the fades, its
 	// document closed (RmlUi unloads it at its next update).
 	void UiBackend::drop_screen( screen_t& screen ) {
 		if( screen.m_open )
@@ -892,14 +891,14 @@ namespace p2sr {
 		screen.m_fading   = false;
 	}
 
-	// the pointer reaches only the top open screen (#758). a screen under
+	// the pointer reaches only the top open screen. a screen under
 	// another (the main menu under Settings) shows around it, and a click
 	// there would focus it, which pulls it in front of the open screen
 	// with no fade: the screen on top would seem gone, though still open,
 	// drawn and taking the keys. a closing screen takes none either.
 	//
 	// a drawer over another screen (the Session settings panel over the
-	// pause menu, #1212) says so with a pass-under attribute on its body:
+	// pause menu) says so with a pass-under attribute on its body:
 	// its own body takes no pointer (its RCSS), and the open screen under it
 	// takes the pointer too, so a click beside the drawer acts there at once.
 	void UiBackend::route_pointer( ) {
@@ -907,7 +906,7 @@ namespace p2sr {
 		const screen_t* under = top && top->m_document->HasAttribute( "pass-under" ) ? top_screen( top ) : nullptr;
 		// pointer-events is inherited: setting it, even to the value it has,
 		// restyles every element of the document, and a hidden one updates
-		// in full on its next frame (#941). Only a change is made.
+		// in full on its next frame. Only a change is made.
 		for( screen_t& screen : m_screens ) {
 			if( !screen.m_document )
 				continue;
@@ -979,7 +978,7 @@ namespace p2sr {
 				scale_hud( element );
 		}
 
-		// the last screen has faded out: the blurred game frame (#246) goes
+		// the last screen has faded out: the blurred game frame goes
 		// with it, not before, so a closing pause menu keeps its blur.
 		if( screens && m_fading == 0 && m_open_screens.load( std::memory_order_relaxed ) == 0 ) {
 			m_render->release_backdrop( );
@@ -1000,7 +999,7 @@ namespace p2sr {
 		return 1.0f;
 	}
 
-	// a HUD element fades like a screen (#336): shown at once and faded in,
+	// a HUD element fades like a screen: shown at once and faded in,
 	// or faded out and only then hidden. while the HUD is hidden there is
 	// nothing to see, so it changes at once. the same state again changes
 	// nothing.
@@ -1025,7 +1024,7 @@ namespace p2sr {
 		start_fade( element, true );
 	}
 
-	// set_hud_element_style (#512): the panel switches by a class on the
+	// set_hud_element_style: the panel switches by a class on the
 	// body, whose change the theme's .hud-panel rule fades; the scale and the
 	// opacity tween here, from where they are, and change at once when
 	// nothing shows (the HUD hidden, or the element hidden and not fading).
@@ -1177,7 +1176,7 @@ namespace p2sr {
 			element.m_height            = size.y;
 			// an anchored element that changed size while no screen was open
 			// is published once one opens: otherwise the editor would read the
-			// size from its last session (#522).
+			// size from its last session.
 			m_sizes_stale = m_sizes_stale || resized;
 			if( anchored && ( resized || element.m_placed_width != m_width || element.m_placed_height != m_height ) ) {
 				place_hud( element );
@@ -1383,7 +1382,7 @@ namespace p2sr {
 			bool          target_reached{ };
 
 			// "wheel <action> <notches>" turns the mouse wheel over that
-			// element instead of clicking it: a list scrolls (#314).
+			// element instead of clicking it: a list scrolls.
 			std::string action_wanted = click;
 			float       notches{ };
 			if( click.rfind( "wheel ", 0 ) == 0 ) {
@@ -1463,7 +1462,7 @@ namespace p2sr {
 				}
 			}
 			// the same for a HUD element removed before it was ever added, so
-			// elements that come and go never fill the queue (#615).
+			// elements that come and go never fill the queue.
 			if( command.m_kind == ui_command_t::kind_t::remove_hud ) {
 				const auto added = std::find_if( m_commands.begin( ), m_commands.end( ), [ & ]( const ui_command_t& queued ) {
 					return queued.m_kind == ui_command_t::kind_t::add_hud && queued.m_name == command.m_name;
@@ -1474,7 +1473,7 @@ namespace p2sr {
 					return;
 				}
 			}
-			// the keys held now began before the screen showed (#1400).
+			// the keys held now began before the screen showed.
 			if( command.m_kind == ui_command_t::kind_t::open ) {
 				m_open_screens.fetch_add( 1, std::memory_order_relaxed );
 				m_stale_keys.screen_opened( );
@@ -1611,12 +1610,12 @@ namespace p2sr {
 	}
 
 	bool UiBackend::push_input( const os::input_event_t& event ) noexcept {
-		// a screen opening or closing right after a press sounds (#584).
+		// a screen opening or closing right after a press sounds.
 		if( event.m_kind == os::input_kind_t::key_down || event.m_kind == os::input_kind_t::mouse_down )
 			m_sounds.note_press( ui_clock( ) );
 		const bool wanted = wants_input( );
 		// a key held since before the open screens showed acts on none of
-		// them (#1400); it was the UI's to swallow anyway, so the game loses
+		// them; it was the UI's to swallow anyway, so the game loses
 		// nothing.
 		if( m_stale_keys.drop( event ) && wanted )
 			return true;
@@ -1744,7 +1743,7 @@ namespace p2sr {
 			// a click on nothing (beside a screen that doesn't fill the
 			// window) takes the focus off every document; the top screen
 			// keeps it, so its keys (Escape) still work. So does a press on
-			// the screen under a drawer (pass-under, #1212): the press goes
+			// the screen under a drawer (pass-under): the press goes
 			// on to its element, whose click acts, and the drawer stays in
 			// front until its owner closes it.
 			const Rml::Element* focus = m_context->GetFocusElement( );
@@ -1973,7 +1972,7 @@ namespace p2sr {
 			// a HUD element only shows things (the HUD editor finds the one
 			// under the pointer itself). its body fills the window, and a
 			// click it took would focus it and pull it in front of the
-			// screens (#758).
+			// screens.
 			if( element.m_document ) {
 				element.m_document->SetProperty( Rml::PropertyId::PointerEvents, Rml::Property( Rml::Style::PointerEvents::None ) );
 				element.m_document->Show( Rml::ModalFlag::None, Rml::FocusFlag::None );
@@ -2069,14 +2068,14 @@ namespace p2sr {
 	}
 
 	// a screen's document loads the first time it opens and stays loaded,
-	// hidden, once it closes (RmlUi leaves hidden documents alone, #758).
+	// hidden, once it closes (RmlUi leaves hidden documents alone).
 	void UiBackend::load( screen_t& screen ) {
 		if( screen.m_document )
 			return;
 
 		screen.m_document = m_context->LoadDocument( screen.m_path );
 		// its screen's id, so a document added as several screens (the game
-		// options pages) can style each one: body[p2sr-screen=...] (#941).
+		// options pages) can style each one: body[p2sr-screen=...].
 		if( screen.m_document )
 			screen.m_document->SetAttribute( "p2sr-screen", screen.m_id );
 		screen.m_style = adopt( screen.m_document );
@@ -2244,7 +2243,7 @@ namespace p2sr {
 		}
 	}
 
-	// while toasts show: each slot keeps its toast's height (#945), and the
+	// while toasts show: each slot keeps its toast's height, and the
 	// stack rises above the HUD's elements in the bottom-right corner and
 	// what clear_marked finds on the open screens, and slides there when they
 	// change. at once when jump.

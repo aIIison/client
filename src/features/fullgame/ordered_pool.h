@@ -2,7 +2,7 @@
 
 #include <cstddef>
 
-// a few jobs at once, finished in order (#1509): a Drive folder's files
+// a few jobs at once, finished in order: a Drive folder's files
 // download side by side, and each is taken on the calling thread in the
 // folder's order, so names, problems and progress come out the same as one
 // at a time.

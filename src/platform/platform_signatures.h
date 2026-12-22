@@ -19,7 +19,7 @@ namespace p2sr::game {
 		// reaches the device; null where it isn't found yet.
 		const char* viewport_commit_skip{ };
 
-		// raw_mouse (#1162, docs/re/raw_mouse.md): the start of the input
+		// raw_mouse (docs/re/raw_mouse.md): the start of the input
 		// system's virtuals whose fields InputSystemMouse reads, checked
 		// before raw_mouse reads them: GetAttachedWindow (slot 41),
 		// SetCursorIcon (44), SetMouseCapture (46) and the raw mouse sums'
@@ -35,7 +35,7 @@ namespace p2sr::game {
 		// told so.
 		const char* mouse_taken_read{ };
 		const char* mouse_cleared_read{ };
-		// the count divider on Linux (#1289): the engine client's
+		// the count divider on Linux: the engine client's
 		// GetMouseDelta (slot 161), where the client reads the mouse. null
 		// where it reads the input system's sums above.
 		const char* mouse_delta_code{ };

@@ -13,7 +13,7 @@
 // CMemoryStack layouts, internal vtable slots, and operand positions inside
 // CMaterialSystem::EndFrame. The Windows values were recovered by p2boost
 // from Portal 2 build 23973718 and carried over unchanged; the Linux ones
-// come from GCC's materialsystem.so (#216). docs/re/fixes.md has both.
+// come from GCC's materialsystem.so. docs/re/fixes.md has both.
 // Each OS's signature file points engine_signatures_t::materials_layout at
 // its layout; the classes at the end read their objects through it.
 namespace p2sr::material_system {

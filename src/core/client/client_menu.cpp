@@ -15,8 +15,8 @@
 #include <vector>
 
 namespace p2sr {
-	// a coop map with a recorded partner (#797): Solo Co-op even beside a
-	// partner, always in challenge mode (#833).
+	// a coop map with a recorded partner: Solo Co-op even beside a
+	// partner, always in challenge mode.
 	bool Client::start_partner( const char* map ) {
 		set_mode( run_mode_t::practice );
 		if( !m_recorded_partner.arm( map ) )
@@ -35,7 +35,7 @@ namespace p2sr {
 			menu::menu_actions_t actions{ };
 			actions.m_context = &client;
 			// Continue starts the chamber in challenge mode, a session whose
-			// chamber list is the browser's (#988).
+			// chamber list is the browser's.
 			actions.m_resume = []( void* context, const char* map ) {
 				auto& client = *static_cast< Client* >( context );
 				client.m_cm_finish.set_chamber_list( cm::chamber_list_t::browser );
@@ -76,7 +76,7 @@ namespace p2sr {
 			actions.m_board_pending  = []( void* context, const char* map ) {
                 return static_cast< Client* >( context )->m_boards.pending( map );
 			};
-			// a Recent PBs row opens the challenge mode browser at its chamber (#877).
+			// a Recent PBs row opens the challenge mode browser at its chamber.
 			actions.m_open_chamber = []( void* context, const char* map ) {
 				auto&              client = *static_cast< Client* >( context );
 				const std::int32_t index  = cm::map_index( map );
@@ -88,7 +88,7 @@ namespace p2sr {
 				client.m_cm.select_chamber( index );
 				return true;
 			};
-			// a status item opens Settings at its row, as the search finds it (#877).
+			// a status item opens Settings at its row, as the search finds it.
 			actions.m_open_setting = []( void* context, const char* label ) {
 				auto& client = *static_cast< Client* >( context );
 				if( !client.feature_active( feature_t::settings_screen ) || !client.m_settings.open( ) )
@@ -109,20 +109,20 @@ namespace p2sr {
 			sources.m_config  = &client.m_config;
 			sources.m_events  = &client.m_events;
 			sources.m_actions = actions;
-			// a friend's coop invite (#816), kept by the coop lobby.
+			// a friend's coop invite, kept by the coop lobby.
 			sources.m_invite_card = &client.m_coop_lobby.invite_card( );
 			return client.m_menu.install( sources );
 		} );
 
 		// the challenge mode browser opens from the menu and follows its row.
-		// Play starts the chamber the way Continue does, in Run mode (#1485); Practice switches
+		// Play starts the chamber the way Continue does, in Run mode; Practice switches
 		// the mode first, visibly. the boards fill WR, gap, rank and the
 		// Board tab; Watch PB demo and a board run's Watch play through the
 		// browser's watch flow, which opens the browser again at the end.
 		if( !feature_available( feature_t::main_menu ) )
 			return;
 
-		// a session's chamber list (#988): the Practice screen at its chamber
+		// a session's chamber list: the Practice screen at its chamber
 		// for one started there, else the browser.
 		static constexpr auto open_chamber_list = []( void* context, cm::chamber_list_t list, const char* map ) {
 			auto& client = *static_cast< Client* >( context );
@@ -147,7 +147,7 @@ namespace p2sr {
 		playback_sources.m_hud     = feature_available( feature_t::hud ) ? &m_hud.registry( ) : nullptr;
 		playback_sources.m_context = this;
 		playback_sources.m_command = member_callback< &Client::run_command >;
-		// they wait for a demo's start to be aligned (#545), and open at its tick.
+		// they wait for a demo's start to be aligned, and open at its tick.
 		playback_sources.m_starting        = member_callback< &Client::m_demo_start, &demos::DemoStart::starting >;
 		playback_sources.m_demo_tick       = member_callback< &Client::m_demo_start_engine, &demos::EngineStartFix::playback_tick >;
 		playback_sources.m_seek_parity     = member_callback< &Client::m_demo_start, &demos::DemoStart::seek_parity >;
@@ -156,7 +156,7 @@ namespace p2sr {
 		playback_sources.m_switch_side     = member_callback< &Client::m_boards, &boards::Boards::switch_side >;
 		playback_sources.m_boards_revision = member_callback< &Client::m_boards, &boards::Boards::revision >;
 		playback_sources.m_demo_ends       = member_callback< &Client::m_engine, &EngineBridge::demo_ends >;
-		// a fullgame run's demos from the board: its maps, splits and jumps (#1486).
+		// a fullgame run's demos from the board: its maps, splits and jumps.
 		playback_sources.m_list = []( void* context, boards::list_demo_t* demos, std::size_t capacity, std::size_t& current ) -> std::size_t {
 			auto&                           client = *static_cast< Client* >( context );
 			const boards::DemoWatch&        watch  = client.m_fullgame_menu.watch( );
@@ -189,7 +189,7 @@ namespace p2sr {
 
 		// every screen's Play (the challenge mode browser's and the Full game
 		// screen's) starts in Run mode, whatever the mode was, through the
-		// mode switch with its coop check and the badge (#1485); Practice
+		// mode switch with its coop check and the badge; Practice
 		// switches to practice mode, and Continue keeps the mode.
 		static constexpr auto play_in_run_mode = []( void* context ) {
 			static_cast< Client* >( context )->set_mode( run_mode_t::run );
@@ -198,7 +198,7 @@ namespace p2sr {
 		cm::cm_actions_t cm_actions{ };
 		cm_actions.m_context  = this;
 		cm_actions.m_run_mode = play_in_run_mode;
-		// a chamber started here comes back here (#988).
+		// a chamber started here comes back here.
 		cm_actions.m_play = []( void* context, const char* map ) {
 			auto& client = *static_cast< Client* >( context );
 			client.m_cm_finish.set_chamber_list( cm::chamber_list_t::browser );
@@ -215,7 +215,7 @@ namespace p2sr {
 			return cm::coop_partner_ready( client.m_game_state.m_coop_role, client.m_engine.coop_partner( ) );
 		};
 		// without a partner, the coop lobby hosts the chamber; the map
-		// starts from there, as a coop session (#143).
+		// starts from there, as a coop session.
 		cm_actions.m_coop_lobby = []( void* context, const char* map, bool practice ) {
 			auto& client = *static_cast< Client* >( context );
 			if( !client.feature_active( feature_t::coop_lobby ) )
@@ -227,7 +227,7 @@ namespace p2sr {
 				client.set_mode( run_mode_t::practice );
 				return true;
 			}
-			// the chamber hosted for a Run-mode attempt: the check may come first (#934).
+			// the chamber hosted for a Run-mode attempt: the check may come first.
 			return client.m_preflight.start( { []( void* context, const char* target, const char* ) {
 				                                  return static_cast< Client* >( context )->m_coop_lobby.open( target );
 			                                  },
@@ -241,7 +241,7 @@ namespace p2sr {
 			return client.feature( which );
 		};
 		cm_actions.m_set_feature = member_callback< &Client::set_feature >;
-		// the faster of the board's PB demo and the local one (#718).
+		// the faster of the board's PB demo and the local one.
 		cm_actions.m_watch = []( void* context, const char* map ) {
 			auto& client = *static_cast< Client* >( context );
 			if( client.m_boards.downloading( ) ) {
@@ -279,8 +279,8 @@ namespace p2sr {
 		cm_actions.m_board_history   = member_callback< &Client::m_boards, &boards::Boards::history >;
 		cm_actions.m_board_pending   = member_callback< &Client::m_boards, &boards::Boards::pending >;
 		cm_actions.m_board_hold      = member_callback< &Client::m_boards, &boards::Boards::hold >;
-		// Practice with this partner on a board (#857), with the player whose
-		// demo it is as the partner (#1100): their run becomes the chosen
+		// Practice with this partner on a board, with the player whose
+		// demo it is as the partner: their run becomes the chosen
 		// one, which the partner plays and the timer compares against, as
 		// Compare makes it, and the player plays the other robot.
 		cm_actions.m_partner_ready = []( void* context, const char* map, std::int64_t demo ) {
@@ -325,7 +325,7 @@ namespace p2sr {
 		cm_sources.m_actions  = cm_actions;
 		require( m_cm.install( cm_sources ), "the challenge mode browser couldn't start: the UI refused its document or data" );
 
-		// the run-finished panel (#326) replaces the stock scoreboard,
+		// the run-finished panel replaces the stock scoreboard,
 		// which hide_cm_popup keeps closed: it opens at each challenge
 		// mode finish while that row is active (finish_opened).
 
@@ -335,8 +335,8 @@ namespace p2sr {
 			return static_cast< Client* >( context )->request_restart( );
 		};
 		// Next chamber passes the menu, which ends a recorded-partner
-		// session; the next chamber carries it on (#854). the session keeps
-		// its chamber list, though the browser's Play marks its own (#988).
+		// session; the next chamber carries it on. the session keeps
+		// its chamber list, though the browser's Play marks its own.
 		finish_actions.m_next = []( void* context, const char* map ) {
 			auto& client = *static_cast< Client* >( context );
 			if( client.m_recorded_partner.left_to_menu( ) )
@@ -348,9 +348,9 @@ namespace p2sr {
 			return started;
 		};
 		finish_actions.m_leave = member_callback< &Client::leave_map >;
-		// the attempt's demo, filed at the finish (#350), through the
+		// the attempt's demo, filed at the finish, through the
 		// browser's watch flow, which opens the session's list at the end;
-		// the panel asks from the menu, the map left (#426).
+		// the panel asks from the menu, the map left.
 		finish_actions.m_watch = []( void* context, const char* title ) {
 			auto&             client = *static_cast< Client* >( context );
 			const std::string path   = client.m_demos.finished_demo( );
@@ -393,14 +393,14 @@ namespace p2sr {
 		         "the run-finished panel couldn't start: the UI refused its document or data" );
 
 		// the Fullgame and Practice screens follow the menu's row too. Play
-		// starts the category's run in Run mode (#1485) from its start: its first map, out of
+		// starts the category's run in Run mode from its start: its first map, out of
 		// challenge mode, so the fullgame timer's start rule fires, or a
-		// run save in the client folder's saves/ (#398), which the save redirect
+		// run save in the client folder's saves/, which the save redirect
 		// serves; Practice switches to practice mode first. Both end the
-		// fullgame run going as a reset (#490). Continue loads the game's
+		// fullgame run going as a reset. Continue loads the game's
 		// newest save; the game's save folder is only read. Saves load out
-		// of challenge mode (fullgame::load_line, #490). A
-		// coop category's map is a campaign run (#390): the host of a session
+		// of challenge mode (fullgame::load_line). A
+		// coop category's map is a campaign run: the host of a session
 		// with its partner there starts it at once, its online session
 		// switched to the campaign first (else a coop_challenge session
 		// would load it in challenge mode); without a partner the coop
@@ -414,7 +414,7 @@ namespace p2sr {
 		fullgame_sources.m_saves  = m_saves_folder.c_str( );
 		fullgame_sources.m_timer  = &m_fullgame;
 		// in Run mode each start goes through the pre-run check, which may
-		// hold it first (#934); Practice switches the mode before, so it
+		// hold it first; Practice switches the mode before, so it
 		// never does.
 		static constexpr auto start_run = []( void* context, const char* map, const char* ) {
 			return static_cast< Client* >( context )->start_map( map, false );
@@ -462,7 +462,7 @@ namespace p2sr {
 
 		fullgame_sources.m_actions.m_run_mode = play_in_run_mode;
 
-		// Solo Co-op (#401): a splitscreen game of its own on the category's map.
+		// Solo Co-op: a splitscreen game of its own on the category's map.
 		fullgame_sources.m_actions.m_splitscreen = []( void* context, const char* map, bool practice ) {
 			auto& client = *static_cast< Client* >( context );
 			if( !cm::coop_map( map ) )
@@ -472,7 +472,7 @@ namespace p2sr {
 			return client.m_preflight.start( { solo_coop_run, context, map, nullptr } );
 		};
 
-		// the Board tab (#1426): speedrun.com's fullgame boards, cached in
+		// the Board tab: speedrun.com's fullgame boards, cached in
 		// the user data folder; a run's demos play through the client's
 		// playback, and the screen comes back after them. The recorded
 		// partner's actions come with the partner screen (RP7).
@@ -486,7 +486,7 @@ namespace p2sr {
             return os::open_url( url );
 		};
 
-		// the bundled run saves (#398); the screen keeps its own copy.
+		// the bundled run saves; the screen keeps its own copy.
 		const std::string run_saves  = run_saves_folder( );
 		fullgame_sources.m_run_saves = run_saves.c_str( );
 		require( m_fullgame_menu.install( fullgame_sources ), "the Fullgame screen couldn't start: the UI refused its document or data" );
@@ -495,9 +495,9 @@ namespace p2sr {
 		practice_sources.m_ui     = &m_ui;
 		practice_sources.m_config = &m_config;
 		practice_sources.m_events = &m_events;
-		// a coop map outside a coop session starts as Solo Co-op (#770), in
-		// challenge mode when the screen's switch is on (#833).
-		// its sessions go back to it (#988).
+		// a coop map outside a coop session starts as Solo Co-op, in
+		// challenge mode when the screen's switch is on.
+		// its sessions go back to it.
 		static constexpr auto start_practice = []( void* context, const char* map, bool challenge ) {
 			auto& client = *static_cast< Client* >( context );
 			client.m_cm_finish.set_chamber_list( cm::chamber_list_t::practice );
@@ -508,7 +508,7 @@ namespace p2sr {
 			return client.start_map( map, challenge );
 		};
 		practice_sources.m_actions = { start_practice, this };
-		// Edit triggers starts the map the same way, then opens its trigger editor (#877).
+		// Edit triggers starts the map the same way, then opens its trigger editor.
 		practice_sources.m_actions.m_edit_triggers = []( void* context, const char* map, bool challenge ) {
 			auto& client = *static_cast< Client* >( context );
 			copy_text( client.m_edit_triggers_map, map );
@@ -518,13 +518,13 @@ namespace p2sr {
 			client.m_edit_triggers_map[ 0 ] = '\0';
 			return false;
 		};
-		// with a recorded partner, a session that follows its chamber changes (#854).
+		// with a recorded partner, a session that follows its chamber changes.
 		practice_sources.m_actions.m_start_partner = []( void* context, const char* map ) {
 			static_cast< Client* >( context )->m_cm_finish.set_chamber_list( cm::chamber_list_t::practice );
 			return start_partner( context, map );
 		};
 		practice_sources.m_actions.m_partner_offered = partner_offered;
-		// the card shows the run the partner would play (#857): the Board
+		// the card shows the run the partner would play: the Board
 		// tab's chosen run, else the WR, and its partner's demo.
 		practice_sources.m_actions.m_partner_run = []( void* context, const char* map, practice::partner_run_t& run ) {
 			auto&              client = *static_cast< Client* >( context );
@@ -563,8 +563,8 @@ namespace p2sr {
 	}
 
 	// the controls learn the demo's title and length before it plays, and
-	// the timer a challenge mode demo's run (#530) once its start is
-	// aligned (#545).
+	// the timer a challenge mode demo's run once its start is
+	// aligned.
 	bool Client::play_demo( const char* path, const char* title ) {
 		m_playback.set_demo( path, title );
 		const std::string file   = demos::even_demo( path, m_user_data + "/demo_cache" );

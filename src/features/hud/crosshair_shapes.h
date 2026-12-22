@@ -4,10 +4,10 @@
 #include <cstddef>
 #include <cstdint>
 
-// the custom crosshair and quickhud's shapes (#774): lists of axis-aligned
+// the custom crosshair and quickhud's shapes: lists of axis-aligned
 // rects around the screen's centre pixel, which the overlay draws
 // (engine/world/world_draw.h, add_screen_rect) and the settings' preview
-// rasterizes. Sizes are pixels and may be fractions of one (#1415): drawn
+// rasterizes. Sizes are pixels and may be fractions of one: drawn
 // smoothly, a rect's edge pixels show as much as it covers of them; with
 // Point scaling every length is rounded to whole pixels first. Whole sizes
 // draw the same either way. Pure, for the tests.
@@ -47,7 +47,7 @@ namespace p2sr::crosshair {
 		dot,      // the centre dot only
 	};
 
-	// how lengths and pictures are scaled to the screen (#1415).
+	// how lengths and pictures are scaled to the screen.
 	enum class scaling_t : std::uint8_t {
 		smooth,  // fractions of a pixel kept and drawn soft at the edges; pictures filtered
 		point,   // every length rounded to whole pixels; pictures nearest pixel
@@ -63,7 +63,7 @@ namespace p2sr::crosshair {
 		bool              m_centre_dot{ };      // a dot on the centre too (always, in the dot style)
 		std::uint32_t     m_colour{ 0xFFFFFFFFu };
 		scaling_t         m_scaling{ scaling_t::smooth };
-		float             m_pixels{ };  // a crosshair picture's width (#1484); 0: its own
+		float             m_pixels{ };  // a crosshair picture's width; 0: its own
 	};
 
 	enum class quickhud_style_t : std::uint8_t {
@@ -74,7 +74,7 @@ namespace p2sr::crosshair {
 
 	// the quickhud's options.
 	struct quickhud_options_t {
-		bool             m_hidden{ };  // no quickhud at all, the stock brackets neither (#953)
+		bool             m_hidden{ };  // no quickhud at all, the stock brackets neither
 		quickhud_style_t m_style{ quickhud_style_t::brackets };
 		std::uint32_t    m_blue{ 0xFF40A0FFu };
 		std::uint32_t    m_orange{ 0xFFFFA020u };
@@ -116,7 +116,7 @@ namespace p2sr::crosshair {
 	void quickhud_rects( const quickhud_options_t& options, const quickhud_state_t& state, float scale, rect_list_t& out ) noexcept;
 
 	// a colour setting's text (util/colour.h's parse_hex_colour: "#RRGGBB",
-	// with two more digits for its alpha, "#RRGGBBAA" (#1415), or the short
+	// with two more digits for its alpha, "#RRGGBBAA", or the short
 	// "#RGB" and "#RGBA"; the '#' optional, either case) as 0xAARRGGBB,
 	// alpha 0xFF when it has none; false, out unchanged, for anything else.
 	bool parse_colour( const char* text, std::uint32_t& out ) noexcept;

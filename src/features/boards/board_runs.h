@@ -18,7 +18,7 @@ namespace p2sr::triggers {
 	struct trigger_set_t;
 }
 
-// the split times of a run from a chamber's board (#304, #356). First the
+// the split times of a run from a chamber's board. First the
 // boards' own: the segments they read from the run's demo when it carries
 // SAR's mtrigger data, matched to the chamber's split rules by name. Else
 // worked out from its demo the way #256 does it: where the player was on
@@ -81,13 +81,13 @@ namespace p2sr::boards {
 		std::uint32_t                           m_used;        // 0: the slot is free
 	};
 
-	// the boards' segments of a run as splits of a chamber's set (#356): a
+	// the boards' segments of a run as splits of a chamber's set: a
 	// segment named "<set name> - <rule>" (or "<any category> - <rule>", or
 	// just "<rule>") is the split of that split rule, at the segments' ticks
 	// added up to its end, so segments the set doesn't have (an older or
 	// newer category) still count toward the time. an older category's
 	// name for one coop player's split ("Ground B", "Ground O", "<rule> -
-	// Blue") matches that player's rule (#1112). when no name matches but
+	// Blue") matches that player's rule. when no name matches but
 	// there is one segment per split rule plus the final one, they match in
 	// order, unless the set is one a demo replays (triggers::replayable),
 	// whose demo gives the times instead of a guess, or has one coop
@@ -136,14 +136,14 @@ namespace p2sr::boards {
 	// on each tick (demos::read_run_positions_file) and replays the map's split set (user file, else base, as
 	// triggers::load_for_map) for challenge mode. when no split can be
 	// replayed, path gets the run's path (path_only). a single player run
-	// is placed in its demo by its own timer (#923), a coop run on its
-	// commands' ticks from its timer's start (#1141, demos::coop_positions);
+	// is placed in its demo by its own timer, a coop run on its
+	// commands' ticks from its timer's start (demos::coop_positions);
 	// without the timer final_ticks, the run's time, places it; no_time when
 	// unknown. run_start, when given, gets the tick the run starts on once
 	// the demo is read: the demo's own in single player, the server's in
 	// coop. with game_root (the folder holding bin), the set's entity and
 	// portal rules are judged from the demo's entity data and the map's
-	// outputs (demo_rules.h, #1146): the splits of the rules judged, when
+	// outputs (demo_rules.h): the splits of the rules judged, when
 	// the unjudged ones only split; unjudged, when given, gets their names
 	// ("" for none), and every name when none of the splits are right.
 	// reads files: never on the game thread.

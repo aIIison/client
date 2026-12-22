@@ -57,7 +57,7 @@ namespace p2sr {
 		if( !valid_name( id ) || !valid_name( document ) )
 			return false;
 
-		// an id that is there is replaced, closed if it was open (#762).
+		// an id that is there is replaced, closed if it was open.
 		auto& open = m_impl->m_open;
 		open.erase( std::remove( open.begin( ), open.end( ), id ), open.end( ) );
 		ui_command_t add = command( ui_command_t::kind_t::add_screen );

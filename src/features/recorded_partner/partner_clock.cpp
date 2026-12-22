@@ -14,7 +14,7 @@
 #include <limits>
 #include <utility>
 
-// the partner's clock (#1497, docs/recorded_partner.md, "The partner's
+// the partner's clock (docs/recorded_partner.md, "The partner's
 // clock"): Replay's track plays on its recorded time and stops only at a link
 // (partner_links.h) or for its body; and savestates.
 namespace p2sr::recorded_partner {

@@ -1,13 +1,13 @@
 #pragma once
 
 // a list row that scrolls into view when it is chosen from elsewhere (the
-// trigger editor's rule, clicked in the world, #660): put
+// trigger editor's rule, clicked in the world): put
 // <keep-in-view data-attrif-on="row.selected"/> in the row. When its on
 // attribute appears, the row around it scrolls smoothly until all of it
 // shows; a row that already does stays where it is. Nothing runs otherwise.
 //
 // a popup that opens under its button and has to stay on screen (a row's
-// menu, a dropdown list, #903): put <keep-on-screen data-attrif-on="open"/>
+// menu, a dropdown list): put <keep-on-screen data-attrif-on="open"/>
 // in the popup, whose parent is the button's positioned box. When its on
 // attribute appears, the popup stays unseen until it is laid out, then
 // shows, fading in, above the button if it doesn't fit under it, or as far

@@ -78,7 +78,7 @@ namespace p2sr::settings {
 		if( info.m_store == setting_store_t::state )
 			return false;
 
-		// the client's keys are game binds on the Controls page (#424); its
+		// the client's keys are game binds on the Controls page; its
 		// old key settings stay only to move a player's keys there.
 		if( info.m_type == setting_type_t::key && info.m_owner && std::strcmp( info.m_owner, client_owner ) == 0 )
 			return false;
@@ -88,8 +88,8 @@ namespace p2sr::settings {
 		if( info.m_type == setting_type_t::choice && offered_count( info ) == 0 )
 			return false;
 
-		// a row a group's row stands for shows through that row (#1169), a
-		// held row as a key row on Controls (#1268).
+		// a row a group's row stands for shows through that row, a
+		// held row as a key row on Controls.
 		return info.m_name && !std::strchr( info.m_name, '.' ) && !FeatureSettings::grouped( info.m_name ) && !FeatureSettings::held_row( info.m_name );
 	}
 
@@ -392,7 +392,7 @@ namespace p2sr::settings {
 		if( !info || !listed( *info ) || !session_shows( row.m_when, m_where ) )
 			return false;
 
-		// a row under a switch shows while the switch is on (#1212), or off (m_off).
+		// a row under a switch shows while the switch is on, or off (m_off).
 		return follows_shown( &row );
 	}
 
@@ -414,7 +414,7 @@ namespace p2sr::settings {
 			return;
 		}
 
-		// a client section in groups (#1415): each under its heading, in the
+		// a client section in groups: each under its heading, in the
 		// layout's order; a group with no row to show has no heading.
 		const row_group_t* groups{ };
 		const std::size_t  group_count = key.m_owner == client_owner ? row_groups( key.m_section.c_str( ), groups ) : 0;
@@ -441,7 +441,7 @@ namespace p2sr::settings {
 	std::vector< SettingsModel::section_key_t > SettingsModel::sections_on( std::size_t layout ) const {
 		std::vector< section_key_t > keys;
 		// the Session settings panel: its sections in its order, each where
-		// it applies and has a row to show (#1212).
+		// it applies and has a row to show.
 		if( layout == session_page ) {
 			for( const session_section_t& section : session_sections ) {
 				if( !session_shows( section.m_when, m_where ) )
@@ -804,7 +804,7 @@ namespace p2sr::settings {
 		const setting_info_t* info = m_config.info( setting );
 		if( !info || info->m_type != setting_type_t::toggle || locked( setting ) )
 			return false;
-		// a tool's toggle does what its bind does (#1102); a row of buttons
+		// a tool's toggle does what its bind does; a row of buttons
 		// only runs its first.
 		if( this->tool( setting ) )
 			return act( setting, 0 );

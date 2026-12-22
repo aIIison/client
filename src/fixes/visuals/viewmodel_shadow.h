@@ -15,7 +15,7 @@ namespace p2sr {
 	// model named the portal gun's view model. name may be null.
 	bool skips_shadow_receiver( int type, const char* name ) noexcept;
 
-	// no_viewmodel_shadow (#546): the portal gun (its view model,
+	// no_viewmodel_shadow: the portal gun (its view model,
 	// models/weapons/v_portalgun.mdl) receives no shadows: projected
 	// lights' and the render-to-texture shadows of things in front of it no
 	// longer fall on it. The client's shadow manager adds each shadow to

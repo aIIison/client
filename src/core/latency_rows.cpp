@@ -18,7 +18,7 @@ namespace p2sr {
 	bool LatencyRows::add( Config& config ) {
 		// what it does, and that it replaces Low latency's pacing rather
 		// than adding to it, within the Video page's description (under 160
-		// bytes). both apply at once (#1205).
+		// bytes). both apply at once.
 		m_reflex   = find_or_add( config, { reflex_setting,
 		                                    "client",
 		                                    section,

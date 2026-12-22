@@ -13,7 +13,7 @@ namespace p2sr {
 		class IFileSystem;
 	}
 
-	// the game's startup picture (#1226, docs/re/boot.md): which of the
+	// the game's startup picture (docs/re/boot.md): which of the
 	// client's two pictures stands in for a file the engine's
 	// SetupStartupGraphic or its material reads. the name may use either
 	// slash and any case.

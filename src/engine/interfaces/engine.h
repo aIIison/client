@@ -51,7 +51,7 @@ namespace p2sr::sdk {
 	static_assert( offsetof( CEngine, m_accumulated_time ) == 0x18, "CEngine ABI changed" );
 
 	// INetChannelInfo: what a net channel measures of its connection
-	// (docs/re/coop.md, "Connection quality", #612). the engine hands it
+	// (docs/re/coop.md, "Connection quality"). the engine hands it
 	// out, never through CreateInterface. no destructor in the interface, so
 	// the slots are the same with GCC. a flow is the public SDK's
 	// FLOW_OUTGOING (0) or FLOW_INCOMING (1); every average is the engine's
@@ -291,7 +291,7 @@ namespace p2sr::sdk {
 
 		// the GameUI's activation, the first thing ShowConsole( ) does: it shows
 		// the GameUI and has the game's UI pause a level (setpause nomsg),
-		// then open its menu (docs/re/console.md, #1016).
+		// then open its menu (docs/re/console.md).
 		void ActivateGameUI( ) {
 			call_virtual< void >( this, game::portal2_engine_signatures( ).engine_vgui_activate_game_ui_slot );
 		}
@@ -310,7 +310,7 @@ namespace p2sr::sdk {
 		}
 
 		// toggleconsole asks IsConsoleVisible( ) first: true, it runs
-		// HideConsole( ) and HideGameUI( ) (docs/re/console.md, #1062).
+		// HideConsole( ) and HideGameUI( ) (docs/re/console.md).
 		void** HideConsoleSlot( ) noexcept {
 			return method_slot( game::portal2_engine_signatures( ).engine_vgui_hide_console_slot );
 		}
@@ -358,7 +358,7 @@ namespace p2sr::sdk {
 
 	// VEngineServer022: the server side of the engine. the calls the coop
 	// channel needs (docs/re/coop.md, "The detection channel") and the
-	// guest's connection (#612); no destructor in the interface, so the
+	// guest's connection; no destructor in the interface, so the
 	// slots are the same on both compilers.
 	class IVEngineServer final : public Interface {
 	public:

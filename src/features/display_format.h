@@ -42,7 +42,7 @@ namespace p2sr::display {
 	void format_date( std::int64_t unix_time, char* buffer, std::size_t size ) noexcept;
 
 	// the same in the player's local time, for when they did something
-	// themselves: "Imported 2026-11-30 15:05" (#1246).
+	// themselves: "Imported 2026-11-30 15:05".
 	void format_local_date( std::int64_t unix_time, char* buffer, std::size_t size ) noexcept;
 
 	// how long ago: "just now", "2 min ago", "3 h ago", "yesterday", "5 days ago".

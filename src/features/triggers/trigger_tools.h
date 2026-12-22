@@ -20,18 +20,18 @@
 
 // the trigger editor and the trigger view (task 3.13), both practice only:
 // - the editor (row trigger_editor): p2sr_trigger zone, bound on the Controls
-//   page (#424), drops a split zone where the player stands, p2sr_trigger
+//   page, drops a split zone where the player stands, p2sr_trigger
 //   edit opens the editor panel (screens/triggers/
 //   editor.rml), where zone faces are dragged with the mouse in the world,
 //   entity inputs that just fired become splits, and rules are renamed,
 //   reordered and set to start, split or stop; Undo and Ctrl+Z take a
 //   change back, Stop editing with unsaved changes asks Save / Discard /
 //   Cancel, and the panel moves to either side or folds to its title bar,
-//   dimming the world labels under it while it shows (#874). The Triggers
+//   dimming the world labels under it while it shows. The Triggers
 //   page's Edit opens it too (Client::open_trigger_editor). Saving writes
 //   <user data>/triggers/user/<map>.triggers.json and has the matcher read
 //   it at once, so the next attempt uses it. p2sr_trigger does the same
-//   from the console. Share (#616, hud/share_panel.h) exports the edited
+//   from the console. Share (hud/share_panel.h) exports the edited
 //   set as a code or a file under a name, and imports one for the loaded
 //   map: its zones show in the world at once, and Import saves it as the
 //   player's own set, like Save and test. Importing is part of the editor,
@@ -213,7 +213,7 @@ namespace p2sr::triggers {
 
 		// where the selected zone's handle (right, left, front, back, top,
 		// bottom, centre) is on the screen now, in pixels: p2sr_test_pointer
-		// aims there (#574). false when nothing is edited or it is off screen.
+		// aims there. false when nothing is edited or it is off screen.
 		bool handle_on_screen( const char* name, float& x, float& y ) const;
 
 		// the panel, unfolded; edit( ) is the way in for the menus

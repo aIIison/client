@@ -68,7 +68,7 @@ namespace p2sr {
 		m_player        = player;
 		m_installed     = true;
 
-		// a demo's own end (#1480): the call in the dem_stop case. the rest
+		// a demo's own end: the call in the dem_stop case. the rest
 		// works without it; a run's demo list then ends after its first demo.
 		const Address stop_site   = signatures.demo_stop ? modules.m_engine.find( signatures.demo_stop ) : Address{ };
 		const Address stop_call   = stop_site ? stop_site.add( signatures.xref_demo_stop ) : Address{ };

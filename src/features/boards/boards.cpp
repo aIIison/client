@@ -170,7 +170,7 @@ namespace p2sr::boards {
 		first_import( );
 	}
 
-	// once the game told who the player is (#495), their data is imported
+	// once the game told who the player is, their data is imported
 	// unless it was for this Steam ID already, or one runs.
 	void Boards::first_import( ) {
 		Config* config = m_sources.m_config;
@@ -321,7 +321,7 @@ namespace p2sr::boards {
 	// the player's times on every map, the same way: once per profile_ttl,
 	// answered from the cache within it and when offline. they are the
 	// store's board PBs every screen shows (the main menu's Continue card
-	// and Recent PBs too, #372), so they are asked for as soon as the player
+	// and Recent PBs too), so they are asked for as soon as the player
 	// is known, not only when a board screen opens.
 	void Boards::ask_scores( ) {
 		Leaderboard* source = m_sources.m_leaderboard;
@@ -536,7 +536,7 @@ namespace p2sr::boards {
 		const map_board_t&                board  = m_boards[ index ];
 		const leaderboard::board_entry_t& entry  = board.m_entries[ static_cast< std::size_t >( which ) ];
 		const board_row_t                 picked = entry_row( entry, which );
-		// the run's segments (#1146), new boards only: asked for first, so the
+		// the run's segments, new boards only: asked for first, so the
 		// leaderboard's one worker answers them before the demo.
 		const leaderboard::runner_t* timed    = demo_runner( entry );
 		const board_request_id_t     segments = board.m_source == leaderboard::source_t::new_boards && timed && timed->m_changelog_id > 0

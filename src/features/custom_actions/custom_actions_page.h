@@ -11,14 +11,14 @@
 #include <string>
 #include <vector>
 
-// the Custom actions page in Settings (#1061): the player's actions, each
+// the Custom actions page in Settings: the player's actions, each
 // with Edit, Duplicate and Delete (a second press confirms), and New action.
 // Edit opens the action under its row: its name, how its key acts (Each
 // press, Toggle, While held), where it acts (the rows' "Only in" picker,
 // RowMenu), its keys (Set key opens Controls at its row) and its steps, each
 // with the value control its row's kind has. Add a step opens a search over
 // every row a step can set (step_rows.h); a second game action is greyed,
-// and picking it says why. "Key does..." (#1072) asks for a key (a capture
+// and picking it says why. "Key does..." asks for a key (a capture
 // bar: press a key, a mouse button or the wheel), then lists the game's
 // actions for what it does. The "custom_actions" data model and screen
 // (screens/settings/custom_actions.rml). All calls on the game thread, when
@@ -135,7 +135,7 @@ namespace p2sr::custom_actions {
 		void close( );
 
 		// the page with an action's editor open: Your keys' Go to on
-		// Controls (#1270). false for an unknown action.
+		// Controls. false for an unknown action.
 		bool show_action( std::uint32_t id );
 
 		// a key on the page (ui_key): Escape closes the search, then a

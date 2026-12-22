@@ -26,12 +26,12 @@ namespace p2sr::game {
 		std::ptrdiff_t frame_host_register{ };
 		std::ptrdiff_t frame_target_local{ };
 		// the direct call in CEngine::Frame that hands that accumulated
-		// interval to the host frame as its frame time (#580); the call is
+		// interval to the host frame as its frame time; the call is
 		// xref_frame_host_call into the signature. the limiter needs it to
 		// take the carried overshoot back out of the frame time.
 		const char*    frame_host_call{ };
 		std::ptrdiff_t xref_frame_host_call{ };
-		// the precise wait and Low latency's pacing (#1168): the direct call
+		// the precise wait and Low latency's pacing: the direct call
 		// in CEngine::Frame to its fps_max check (a thiscall taking the
 		// accumulated interval and the address of the target local, which it
 		// fills; it returns whether a frame runs), xref_frame_ready_call into
@@ -96,7 +96,7 @@ namespace p2sr::game {
 		const char*    xinput_get_state_call{ };
 		std::ptrdiff_t xref_xinput_get_state_pointer{ };
 
-		// no_focus_sleep (#563): the input system's interface and
+		// no_focus_sleep: the input system's interface and
 		// CInputSystem::SleepUntilInput( max sleep ms )'s slot in its vtable,
 		// which the fix replaces.
 		const char* input_system_interface{ };
@@ -153,7 +153,7 @@ namespace p2sr::game {
 		const char* materials_force_single_threaded{ };
 		std::size_t materials_force_single_threaded_prologue{ };
 		// IMaterialSystem::CacheUsedMaterials' vtable slot; the material cache
-		// flush runs ForceSingleThreaded before it (#1462). 0: not ported.
+		// flush runs ForceSingleThreaded before it. 0: not ported.
 		std::size_t materials_cache_used_slot{ };
 
 		// the engine keeps the material system's current render context in a
@@ -175,7 +175,7 @@ namespace p2sr::game {
 		const char* event_wait_export{ };
 		const char* mem_alloc_export{ };
 
-		// hold_fov (#210, docs/re/fov.md): the client's split-screen layout
+		// hold_fov (docs/re/fov.md): the client's split-screen layout
 		// update writes the split-screen config's FOV (90 outside split
 		// screen) into cl_fov each time the local player is created or
 		// removed. MSVC inlines it twice: fov_layout_add (also VGui startup,
@@ -199,7 +199,7 @@ namespace p2sr::game {
 		std::ptrdiff_t fov_write_call{ };
 		const char*    fov_write_skip{ };
 
-		// hold_viewmodel_fov (#248, docs/re/fov.md): the same update's write
+		// hold_viewmodel_fov (docs/re/fov.md): the same update's write
 		// of the viewmodel FOV (50 outside split screen) into
 		// cl_viewmodelfov, found the same way in the same copies and the same
 		// fov_search_length: the construction named "cl_viewmodelfov" and the
@@ -212,24 +212,24 @@ namespace p2sr::game {
 		std::ptrdiff_t viewmodel_fov_write_call{ };
 		const char*    viewmodel_fov_write_skip{ };
 
-		// hide_coop_score (#335, docs/re/coop_hud.md): the coop score
+		// hide_coop_score (docs/re/coop_hud.md): the coop score
 		// panel's draw test, CHudMultiplayerBasicInfo::ShouldDraw. it is in
 		// exactly one vtable slot (its CHudElement base's), which the fix
 		// replaces.
 		const char* coop_score_should_draw{ };
 
-		// stock_cm_timer (#492, docs/re/cm_hud.md): the challenge mode timer
+		// stock_cm_timer (docs/re/cm_hud.md): the challenge mode timer
 		// panel's draw test, CHUDChallengeStats::ShouldDraw. it is in exactly
 		// one vtable slot (its primary vtable, CHudElement's), which the row
 		// replaces.
 		const char* cm_stats_should_draw{ };
 
-		// hide_sar_chat (#335, docs/re/coop_hud.md): CHudChat's handler of
+		// hide_sar_chat (docs/re/coop_hud.md): CHudChat's handler of
 		// the SayText2 user message, a player's chat line. it is in exactly
 		// one vtable slot (CHudChat's), which the fix replaces.
 		const char* chat_say_text2{ };
 
-		// ugc_download_guard (#193, #382, docs/re/steam_ugc.md): the stock
+		// ugc_download_guard (docs/re/steam_ugc.md): the stock
 		// game's workshop sync, detoured at a prologue. the workshop
 		// manager's per-frame update, which runs its file request manager
 		// (every download) and its query queue (every details query); and a
@@ -240,7 +240,7 @@ namespace p2sr::game {
 		const char* ugc_download_finished{ };
 		std::size_t ugc_download_finished_prologue{ };
 
-		// help text in full (#1630, docs/re/console.md): the whole format
+		// help text in full (docs/re/console.md): the whole format
 		// "%-80s - %.80s\n" a description is printed with, in the engine and
 		// in vstdlib. help_format_full ("%s\n") replaces its last part, from
 		// help_format_text on.
@@ -248,7 +248,7 @@ namespace p2sr::game {
 		std::size_t help_format_text{ };
 		const char* help_format_full{ };
 
-		// no_weapon_sway (#546, docs/re/viewmodel.md): the client's
+		// no_weapon_sway (docs/re/viewmodel.md): the client's
 		// C_BaseViewModel::CalcViewModelLag, which moves the view model
 		// behind the view as it turns. view_model_lag_return replaces the
 		// function's first bytes while the row is on: a return that pops
@@ -257,13 +257,13 @@ namespace p2sr::game {
 		const char* view_model_lag{ };
 		const char* view_model_lag_return{ };
 
-		// no_viewmodel_shadow (#546): CClientShadowMgr::AddShadowToReceiver
+		// no_viewmodel_shadow: CClientShadowMgr::AddShadowToReceiver
 		// ( handle, renderable, receiver type ), detoured at its prologue
 		// while the row is on.
 		const char* shadow_add_to_receiver{ };
 		std::size_t shadow_add_to_receiver_prologue{ };
 
-		// fix_viewmodel (#546): the server's CBasePlayer::CreateViewModel(
+		// fix_viewmodel: the server's CBasePlayer::CreateViewModel(
 		// index ), which makes the player's view model in that slot unless
 		// the player already has one; the operand at
 		// xref_player_view_models is the offset of the player's view model
@@ -274,17 +274,17 @@ namespace p2sr::game {
 		std::ptrdiff_t xref_player_view_models{ };
 		std::ptrdiff_t xref_server_entity_list{ };
 
-		// send_heavy_entities (#547, docs/re/server_fixes.md): the server's
+		// send_heavy_entities (docs/re/server_fixes.md): the server's
 		// CServerNetworkProperty::IsInPVS, detoured at its prologue.
 		const char* network_property_in_pvs{ };
 		std::size_t network_property_in_pvs_prologue{ };
 
-		// prevent_ehm and custom_ehm (#547, docs/re/server_fixes.md): the
+		// prevent_ehm and custom_ehm (docs/re/server_fixes.md): the
 		// server's CGlobalEntityList::OnRemoveEntity, in exactly one vtable
 		// slot, which the fix replaces.
 		const char* entity_list_on_remove{ };
 
-		// keep_steam_logon (#547, docs/re/server_fixes.md): the engine's
+		// keep_steam_logon (docs/re/server_fixes.md): the engine's
 		// CSteam3Server helper that drops a client Steam denied or kicked
 		// (detoured at its prologue), and the code that sets up
 		// CSteam3Client's ClientGameServerDeny_t callback, whose vtable
@@ -296,7 +296,7 @@ namespace p2sr::game {
 		std::ptrdiff_t xref_steam_client_deny_vtable{ };
 		std::size_t    steam_callback_run_slot{ };
 
-		// frametime_uncap (#579, docs/re/frametime.md): the engine's
+		// frametime_uncap (docs/re/frametime.md): the engine's
 		// Host_AccumulateTime, where it keeps the unclamped frame time and
 		// then holds the frame time between 1 ms and 100 ms. the floor's load
 		// is frametime_floor_load bytes into the match, and the floor's
@@ -310,7 +310,7 @@ namespace p2sr::game {
 		std::ptrdiff_t xref_frametime_floor{ };
 		const char*    frametime_floor_skip{ };
 
-		// coop_spawn_fix (#624, docs/re/coop_spawn.md). the server's
+		// coop_spawn_fix (docs/re/coop_spawn.md). the server's
 		// CPortal_Player constructor, whose vtable operand is at
 		// xref_portal_player_vtable, and that vtable's PhysicsSimulate and
 		// PlayerRunCommand slots.
@@ -329,7 +329,7 @@ namespace p2sr::game {
 		std::ptrdiff_t xref_client_state_last_command_ack{ };
 		std::ptrdiff_t xref_client_state_server_tick{ };
 
-		// ss_fullscreen_active (#772, docs/re/splitscreen.md): the client's
+		// ss_fullscreen_active (docs/re/splitscreen.md): the client's
 		// split-screen layout, ComputeSplitscreenRendererViewports( count,
 		// x, y, width, height ), from its start: the bytes the detour moves
 		// (whole instructions, nothing relative), and its first store, of
@@ -339,7 +339,7 @@ namespace p2sr::game {
 		std::size_t    splitscreen_layout_prologue{ };
 		std::ptrdiff_t xref_splitscreen_full_rect{ };
 
-		// crosshair_pixels (#773, docs/re/crosshair.md): the quickinfo panel's
+		// crosshair_pixels (docs/re/crosshair.md): the quickinfo panel's
 		// ApplySchemeSettings (one vtable slot), and the stores of its
 		// crosshair sizes, whose displacements are the fields' offsets: the
 		// dots' distance from the centre, the brackets' x and y offsets and
@@ -350,13 +350,13 @@ namespace p2sr::game {
 		std::ptrdiff_t xref_crosshair_bracket_y{ };
 		std::ptrdiff_t xref_crosshair_bracket_scale{ };
 
-		// custom_crosshair (#774, docs/re/crosshair.md): the quickinfo
+		// custom_crosshair (docs/re/crosshair.md): the quickinfo
 		// panel's helper that draws the stock crosshair's dots, from its
 		// start, and the bytes the detour moves.
 		const char* crosshair_dots{ };
 		std::size_t crosshair_dots_prologue{ };
 
-		// the server plugin block (#933, docs/re/server_plugins.md): in the
+		// the server plugin block (docs/re/server_plugins.md): in the
 		// engine's CServerPlugin::LoadPlugins, the call that loads the
 		// plugin one addons/*.vdf names, xref_server_plugin_load_call into
 		// the match, and that callee, CServerPlugin::LoadPlugin, from its
@@ -365,8 +365,8 @@ namespace p2sr::game {
 		std::ptrdiff_t xref_server_plugin_load_call{ };
 		const char*    server_plugin_load{ };
 
-		// no_minor_angle_decay and no_small_angle_decay (#1285,
-		// docs/re/angle_decay.md): the client's C_Paint_Input::ApplyMouse
+		// no_minor_angle_decay and no_small_angle_decay
+		// (docs/re/angle_decay.md): the client's C_Paint_Input::ApplyMouse
 		// from its entry, detoured with apply_mouse_prologue bytes moved,
 		// through its two calls that find the player's up vector (the local
 		// player at apply_mouse_local_player_call, its portal-local data at

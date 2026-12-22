@@ -8,7 +8,7 @@
 
 namespace p2sr {
 
-	// hide_coop_score (#335): the game's coop score panel
+	// hide_coop_score: the game's coop score panel
 	// (CHudMultiplayerBasicInfo, the portal and step counts in coop and in
 	// coop demos) never draws. Its draw test is answered with no while the
 	// row is on; off, the game's own test runs again from the next frame.

@@ -23,7 +23,7 @@ namespace p2sr::game_options {
 		m_config      = &config;
 		m_sources     = sources;
 		m_installed   = ok;
-		// Slow walk was a switch before it became a held key (#1268): one
+		// Slow walk was a switch before it became a held key: one
 		// left on would walk slowly for good with no row to turn it off.
 		if( ok && config.saved( m_slow_walk ) != 0.0 )
 			config.set_toggle( m_slow_walk, false );

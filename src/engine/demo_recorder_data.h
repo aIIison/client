@@ -15,7 +15,7 @@ namespace p2sr {
 		class ICvar;
 	}
 
-	// what the demo stamps (#583, #1018, features/demos/demo_stamps.h) need
+	// what the demo stamps (features/demos/demo_stamps.h) need
 	// from the engine's demo recorder (docs/re/engine_events.md): writing
 	// custom data into the recording the way SourceAutoRecord does, so stock
 	// Portal 2 still plays the demo, the console variables a demo is recorded

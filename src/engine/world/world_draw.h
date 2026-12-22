@@ -10,15 +10,15 @@
 #include <cstdint>
 
 namespace p2sr {
-	// world drawing for the ghost, the trigger view and the trigger editor
-	// (#91, #371, #388), in the menus' look (docs/style.md, World overlay):
+	// world drawing for the ghost, the trigger view and the trigger editor,
+	// in the menus' look (docs/style.md, World overlay):
 	// zone boxes with soft faces and crisp edges, lines, handles, soft
 	// capsules and ribbons, projected with the engine's world-to-screen
 	// matrix every frame, and labels the UI draws as pills in its own font.
 	// Line weights and handles keep their size in pixels at any distance.
 	// Where the 3D view ends the shapes are drawn against the scene's depth,
-	// and what a wall hides is dimmed with dashed edges (#408,
-	// engine/world/scene_depth.h); without that point they are drawn whole over
+	// and what a wall hides is dimmed with dashed edges
+	// (engine/world/scene_depth.h); without that point they are drawn whole over
 	// the game's picture. A shape passing nearer than the camera's near
 	// plane is cut there.
 	// Shapes stay until their layer is cleared, and nothing pops: a layer
@@ -31,7 +31,7 @@ namespace p2sr {
 		triggers,   // the trigger view and the trigger editor
 		ghost,      // the ghost
 		debug,      // p2sr_debug_draw
-		crosshair,  // the custom crosshair and quickhud (#774)
+		crosshair,  // the custom crosshair and quickhud
 		count
 	};
 
@@ -59,7 +59,7 @@ namespace p2sr {
 	class WorldDraw {
 	public:
 		static constexpr std::size_t max_shapes{ 256 };
-		// a screen rect for every split-screen slot's view (#1399).
+		// a screen rect for every split-screen slot's view.
 		static constexpr std::uint8_t every_slot{ 0xFF };
 
 		// a box (centre, size, yaw, as a trigger zone): faces filled softly
@@ -89,13 +89,13 @@ namespace p2sr {
 		// front of the camera.
 		bool add_ribbon( draw_layer_t layer, const vector_t& from, const vector_t& to, float from_width, float to_width, std::uint32_t from_colour,
 		                 std::uint32_t to_colour ) noexcept;
-		// a rect on the screen, not in the world (#774): x and y its top-left
+		// a rect on the screen, not in the world: x and y its top-left
 		// corner in pixels from the screen's centre (the pixel at half the
 		// width and height, rounded down, as the game centres its
 		// crosshair), width and height in pixels, filled with colour and
 		// never hidden by the scene; a fraction of a pixel drawn as the part
-		// of the pixel it covers (#1415, cover_spans). drawn in the order
-		// added. slot keeps it to that split-screen slot's view (#1399);
+		// of the pixel it covers (cover_spans). drawn in the order
+		// added. slot keeps it to that split-screen slot's view;
 		// every_slot shows it in each.
 		bool add_screen_rect( draw_layer_t layer, float x, float y, float width, float height, std::uint32_t colour, std::uint32_t key = 0,
 		                      std::uint8_t slot = every_slot ) noexcept;
@@ -122,7 +122,7 @@ namespace p2sr {
 		void frame( screen_frame_t& out, const view_matrix_t& view, float width, float height ) noexcept;
 		void frame( screen_frame_t& out, const view_matrix_t& view, float width, float height, double now ) noexcept;
 
-		// split screen (#1081): the frame of one view, the index-th of the
+		// split screen: the frame of one view, the index-th of the
 		// frame, projected with that view's matrix into area, its part of a
 		// back buffer screen_width x screen_height pixels, and kept to it.
 		// Weights and labels keep the whole screen's sizes.
@@ -132,7 +132,7 @@ namespace p2sr {
 
 		// the split-screen slot (0, 1) whose view the next frame( ) or
 		// frame_view( ) projects: only its own screen rects and those for
-		// every slot show (#1399). 0 outside split screen.
+		// every slot show. 0 outside split screen.
 		void set_slot( std::uint8_t slot ) noexcept {
 			m_slot = slot;
 		}
@@ -254,8 +254,8 @@ namespace p2sr {
 	// a label's key when it was drawn without one: its text.
 	std::uint32_t text_key( const char* text ) noexcept;
 
-	// the pixels from one side of a screen rect to the other along one axis
-	// (#1415): a span of whole pixels and how much of each the rect covers,
+	// the pixels from one side of a screen rect to the other along one axis:
+	// a span of whole pixels and how much of each the rect covers,
 	// 0 to 1. at most three: the pixel it covers in part on each side and
 	// the whole ones between; one for a rect within one pixel, or on whole
 	// pixels. 0 for none.
@@ -267,7 +267,7 @@ namespace p2sr {
 	std::size_t cover_spans( float from, float to, cover_span_t ( &out )[ 3 ] ) noexcept;
 
 	// a split-screen view's centre, where screen rects are centred in it,
-	// in whole pixels from the screen's centre (#1412): x and y. false when
+	// in whole pixels from the screen's centre: x and y. false when
 	// the view isn't on a screen_width x screen_height screen, as the other
 	// robot's while one is held full screen (docs/re/splitscreen.md).
 	bool view_centre( const screen_view_t& area, float screen_width, float screen_height, std::int32_t& x, std::int32_t& y ) noexcept;

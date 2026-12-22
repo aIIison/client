@@ -7,7 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// the chamber pictures behind the menus (#228). A chamber's picture, blurred
+// the chamber pictures behind the menus. A chamber's picture, blurred
 // when it was made (scripts/chamber_images.py, src/ui/theme/chambers/), fills
 // the screen behind a screen's content and fades into the theme. Two layers
 // crossfade when the chamber changes; on the main menu they also drift slowly

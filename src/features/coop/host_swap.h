@@ -7,7 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// the coop host swap (#431, docs/re/coop.md "Host swap"): when both coop
+// the coop host swap (docs/re/coop.md "Host swap"): when both coop
 // players run the client, they can swap who hosts. it is a real swap, done
 // only with the game's own session calls, in the order a stock player makes
 // them: the guest leaves the session (the stock Exit to menu), creates a new
@@ -19,8 +19,7 @@
 // attempt running ends as a reset at the swap, and the new session starts
 // in its lobby, so none of the swap counts as run time.
 //
-// both players press the same Swap host entry (or p2sr_coop_swap_host,
-// #783): the first press asks, the partner's press agrees, and not pressing
+// both players press the same Swap host entry (or p2sr_coop_swap_host): the first press asks, the partner's press agrees, and not pressing
 // is no. the handshake goes over the coop link
 // (coop_link.h): the host's lines to its guest ("swap_host ..."), and the
 // guest's swap_setting, which the host reads. a partner whose client is
@@ -118,7 +117,7 @@ namespace p2sr::coop {
 		bool ( *m_leave )( void* context );
 		// out of the server the player is on (the console's disconnect): the
 		// stock Exit to menu does both, and closing a guest's session alone
-		// leaves it on its host's server (#800). may be null.
+		// leaves it on its host's server. may be null.
 		bool ( *m_disconnect )( void* context );
 		bool ( *m_host )( void* context, const char* map, lobby_mode_t mode );
 		bool ( *m_invite )( void* context, std::uint64_t friend_id );
@@ -152,7 +151,7 @@ namespace p2sr::coop {
 	};
 
 	// the pause menu's Swap host entry. In online coop with a partner who
-	// may run the client it always shows (#1379): greyed, with the reason
+	// may run the client it always shows: greyed, with the reason
 	// as its note, while the swap can't be asked for. Hidden only outside
 	// online coop, in splitscreen and with a stock partner, where it never can.
 	struct swap_view_t {
@@ -203,7 +202,7 @@ namespace p2sr::coop {
 		// heard at the next frame: the line arrives as a command the host's
 		// server ran, and until it ends the engine refuses every command
 		// the client queues that the server may not run, the disconnect too
-		// (#800, docs/re/coop.md).
+		// (docs/re/coop.md).
 		bool receive( std::int32_t count, const char* const* arguments );
 
 		// why the swap can't be asked for now; none when it can. from the last frame.
@@ -216,7 +215,7 @@ namespace p2sr::coop {
 		bool ask( );
 		bool accept( );
 		bool cancel( );
-		// the Swap host entry and p2sr_coop_swap_host (#783): ask, agree or
+		// the Swap host entry and p2sr_coop_swap_host: ask, agree or
 		// withdraw, whichever fits.
 		bool act( );
 

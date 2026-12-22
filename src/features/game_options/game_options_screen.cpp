@@ -107,7 +107,7 @@ namespace p2sr::game_options {
 
 		m_ui       = &ui;
 		m_settings = &settings;
-		// an option's values by place opened, closed or changed (#1269).
+		// an option's values by place opened, closed or changed.
 		settings.places( ).set_changed(
 		    []( void* context ) {
 			    screen_of( context ).publish_places( );
@@ -116,7 +116,7 @@ namespace p2sr::game_options {
 		m_shown_rows.reserve( GameOptionsModel::max_rows );
 		m_shown_sections.reserve( GameOptionsModel::max_sections );
 
-		// the client's rows on these pages (#1064) are Settings' own: the
+		// the client's rows on these pages are Settings' own: the
 		// model keeps their places, Settings shows them, and a press on one
 		// moves the keyboard's focus there.
 		m_model.set_client_rows(
@@ -205,11 +205,11 @@ namespace p2sr::game_options {
 			screen.m_model.clear_key( argument_option( arguments, count ) );
 			screen.publish( );
 		} );
-		// a Your keys entry's row or custom action (#1270).
+		// a Your keys entry's row or custom action.
 		event( "go_to", []( void* context, const char* const* arguments, std::size_t count ) {
 			screen_of( context ).go_to( argument_option( arguments, count ) );
 		} );
-		// a row back to its default, and the page's Restore defaults (#873).
+		// a row back to its default, and the page's Restore defaults.
 		event( "reset", []( void* context, const char* const* arguments, std::size_t count ) {
 			GameOptionsScreen& screen = screen_of( context );
 			screen.m_model.reset( argument_option( arguments, count ) );
@@ -242,7 +242,7 @@ namespace p2sr::game_options {
 			screen.m_model.revert_video( );
 			screen.publish( );
 		} );
-		// an option's tag opens its values by place under it (#1269).
+		// an option's tag opens its values by place under it.
 		event( "places", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t id{ -1 };
 			if( argument_number( arguments, count, id ) && id >= 0 )
@@ -268,7 +268,7 @@ namespace p2sr::game_options {
 				screen.m_model.remove_key( argument_option( arguments, count ), code );
 			screen.publish( );
 		} );
-		// what else a row's keys do (#710): one of them off its key.
+		// what else a row's keys do: one of them off its key.
 		event( "remove_other", []( void* context, const char* const* arguments, std::size_t count ) {
 			GameOptionsScreen& screen = screen_of( context );
 			std::int32_t       index{ };
@@ -290,7 +290,7 @@ namespace p2sr::game_options {
 			screen.m_model.cancel_capture( );
 			screen.publish( );
 		} );
-		// the keyboard (#873); a capture takes its keys before they get here.
+		// the keyboard; a capture takes its keys before they get here.
 		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t key{ };
 			std::int32_t shift{ };
@@ -309,7 +309,7 @@ namespace p2sr::game_options {
 		for( std::size_t page = 0; page < page_count; ++page )
 			bound = bound && ui.add_screen( screen_ids[ page ], document ) && settings.add_page( page_ids[ page ], titles[ page ], screen_ids[ page ] );
 
-		// every page's rows in Settings' search (#610).
+		// every page's rows in Settings' search.
 		settings::search_source_t search{ };
 		search.m_entries = []( void* context, settings::search_add_fn_t add, void* sink ) {
 			const search_page_t& page = *static_cast< search_page_t* >( context );
@@ -326,7 +326,7 @@ namespace p2sr::game_options {
 		}
 
 		// the display's sizes, now at the game's start: listing them takes
-		// 15 to 35 ms on Windows (#946).
+		// 15 to 35 ms on Windows.
 		read_display_sizes( );
 		publish( );
 
@@ -374,7 +374,7 @@ namespace p2sr::game_options {
 		m_ui->dirty_all( m_handle );
 	}
 
-	// a page opened (#941): only what opening one changes is shown again,
+	// a page opened: only what opening one changes is shown again,
 	// and the rows and sub-sections only when reading the values again
 	// changed them. Every page's document shares the model, so making it
 	// all dirty read every row of all three documents again, about 15 ms.
@@ -403,7 +403,7 @@ namespace p2sr::game_options {
 		if( sections > 0 && m_ui->showing( screen_ids[ static_cast< std::size_t >( m_page ) ] ) && m_settings->subsection( m_handle ) >= sections )
 			m_settings->spy_subsection( m_handle, sections - 1 );
 
-		// the client's rows show the page's focus and highlight (#1064).
+		// the client's rows show the page's focus and highlight.
 		m_settings->focus_page_row( setting_of( m_model.client_setting( m_focus ) ), m_focus_shown );
 		m_settings->highlight_page_row( setting_of( m_model.client_setting( m_highlight ) ) );
 
@@ -794,7 +794,7 @@ namespace p2sr::game_options {
 	}
 
 	// the display's sizes for Resolution, read once they are known: too slow
-	// for a page switch on Windows (#941), and the game's own list doesn't
+	// for a page switch on Windows, and the game's own list doesn't
 	// change either. On Linux they are known once the game's video started.
 	void GameOptionsScreen::read_display_sizes( ) {
 		if( m_model.has_display_sizes( ) )
@@ -836,7 +836,7 @@ namespace p2sr::game_options {
 	}
 
 	bool GameOptionsScreen::capture_setting_bind( const char* command ) {
-		// a Settings row's bind, or a custom action's row (#1061), which may
+		// a Settings row's bind, or a custom action's row, which may
 		// be new since the rows were made.
 		settings::bind_kind_t kind{ };
 		std::string           setting;

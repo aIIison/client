@@ -6,7 +6,7 @@
 #include <cstddef>
 #include <iterator>
 
-// game options the game doesn't keep across restarts (#249, #424, #497). cl_fov,
+// game options the game doesn't keep across restarts. cl_fov,
 // cl_viewmodelfov and fps_max have no archive flag, so the game starts at its
 // defaults every launch, and the client never writes the game's config.cfg.
 // instead it keeps the player's values in its own config, in settings the
@@ -21,27 +21,27 @@ namespace p2sr::game_options {
 		const char* m_label;
 		float       m_minimum;
 		float       m_maximum;
-		// the client owns the value (#549): 0 is a value, not "none", so it is
+		// the client owns the value: 0 is a value, not "none", so it is
 		// set at every start and every level start and the live value isn't
 		// read back; only the row changes it.
 		bool m_owned{ };
 	};
 
-	// the field of view (#210) and the portal gun's (#248).
+	// the field of view and the portal gun's.
 	inline constexpr remembered_cvar_t remembered_fov{ "cl_fov", "game_options.fov", "Remembered field of view", 45.0f, 140.0f };
 	inline constexpr remembered_cvar_t remembered_viewmodel_fov{ "cl_viewmodelfov", "game_options.viewmodel_fov", "Remembered portal gun field of view", 40.0f, 90.0f };
 
-	// the frame cap the client offers and keeps (#424): 30 to 999, never
+	// the frame cap the client offers and keeps: 30 to 999, never
 	// uncapped. load_uncap's 0 during a load is outside it, so it is never kept.
 	inline constexpr remembered_cvar_t remembered_fps_max{ "fps_max", "game_options.fps_max", "Remembered FPS cap", 30.0f, 999.0f };
 
-	// the display adjustments' rows (#497): mat_viewportscale has no archive
+	// the display adjustments' rows: mat_viewportscale has no archive
 	// flag either, and r_intensity is the client's own command.
 	inline constexpr remembered_cvar_t remembered_render_scale{ "mat_viewportscale", "game_options.render_scale", "Remembered render scale", 0.25f, 1.0f };
 	inline constexpr remembered_cvar_t remembered_intensity{ "r_intensity", "game_options.intensity", "Remembered intensity", 0.2f, 2.0f };
 
 	// the game's stock values (portal visibility sets on, a screenshot with
-	// every save) are the client's off (#549); the Video page's two toggles.
+	// every save) are the client's off; the Video page's two toggles.
 	inline constexpr remembered_cvar_t remembered_portal_pvs{ "r_portal_use_pvs_optimization", "game_options.portal_pvs", "Remembered portal visibility optimization", 0.0f, 1.0f, true };
 	inline constexpr remembered_cvar_t remembered_save_screenshot{ "save_screenshot", "game_options.save_screenshot", "Remembered screenshots with saves", 0.0f, 1.0f, true };
 
@@ -86,7 +86,7 @@ namespace p2sr::game_options {
 
 		// keeps value when it is in range and differs from what is kept, and
 		// saves the config then. false when nothing changed, and while a value
-		// by place stands in for the kept one (#1269): the option then holds
+		// by place stands in for the kept one: the option then holds
 		// the place's value, not the player's.
 		bool remember( float value );
 

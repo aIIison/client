@@ -20,7 +20,7 @@ namespace p2sr {
 	};
 
 	// one bound event on its way from where RmlUi raised it (the thread that
-	// presents) to the game thread, which runs it (#504): plain, fixed-size
+	// presents) to the game thread, which runs it: plain, fixed-size
 	// data with the arguments copied in, so handing it over never allocates.
 	struct ui_event_t {
 		static constexpr std::size_t max_arguments{ 8 };

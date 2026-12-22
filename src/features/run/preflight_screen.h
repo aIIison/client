@@ -11,7 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// the pre-run check screen (#611): opens over the menus or the pause menu
+// the pre-run check screen: opens over the menus or the pause menu
 // from any run badge, lists the lines of preflight.h in two groups (what
 // keeps an attempt from counting, what only shows as not verified), each
 // with its fix, and says Run · legal when there is nothing left. it reads
@@ -26,7 +26,7 @@ namespace p2sr::preflight {
 		void ( *m_read )( void* context, setup_t& setup );
 		// carry out a line's fix; feature is the row for feature_off.
 		bool ( *m_fix )( void* context, fix_t fix, feature_t feature );
-		// rule_value's fix: set a console variable to a value (#978).
+		// rule_value's fix: set a console variable to a value.
 		bool ( *m_set_variable )( void* context, const char* name, float value );
 		// in a map, the game's UI is still up (the pause menu); null: always.
 		bool ( *m_paused )( void* context );
@@ -42,7 +42,7 @@ namespace p2sr::preflight {
 		void* m_context;
 	};
 
-	// a start the check may hold (#934): what runs it, and its words, which
+	// a start the check may hold: what runs it, and its words, which
 	// the screen copies.
 	struct start_t {
 		bool ( *m_run )( void* context, const char* target, const char* extra );
@@ -50,7 +50,7 @@ namespace p2sr::preflight {
 		const char* m_target;  // a map or a save; may be null
 		const char* m_extra;   // may be null
 		// it goes on with the run that is going, so what that run had still
-		// holds it (#1639); any other start begins a new attempt.
+		// holds it; any other start begins a new attempt.
 		bool m_run_goes_on{ };
 	};
 
@@ -94,7 +94,7 @@ namespace p2sr::preflight {
 		// false when it has none or it failed. the setup is read again.
 		bool fix( std::int32_t index );
 
-		// a start that could be submitted (#934): it runs now, or, when
+		// a start that could be submitted: it runs now, or, when
 		// check_first says so, waits behind the check until Play anyway.
 		// true when it ran and started, or is held.
 		bool start( const start_t& start );
@@ -160,7 +160,7 @@ namespace p2sr::preflight {
 		bool       m_pause_seen{ };   // the game was paused under it
 		bool       m_paused_game{ };  // m_pause paused it for a held start
 
-		// the held start (#934), its words copied, and the set of problems
+		// the held start, its words copied, and the set of problems
 		// last played anyway this session.
 		start_t       m_held{ };
 		char          m_held_target[ 260 ]{ };

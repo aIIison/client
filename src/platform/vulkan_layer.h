@@ -16,12 +16,12 @@ namespace p2sr {
 	struct layer_instance_t;
 	struct layer_device_t;
 
-	// the client's Vulkan layer (#1177). DXVK's d3d9 never enables the vendors'
+	// the client's Vulkan layer. DXVK's d3d9 never enables the vendors'
 	// low-latency extensions, so the layer does it under DXVK: the boot step
 	// (boot/vulkan_layer_env.h) puts it in the Vulkan loader's environment
 	// before the game starts, from the client's own files, and the core is
 	// the layer's library. where the loader ignores that environment (a
-	// game run as administrator, #1201), place_under puts it straight under
+	// game run as administrator), place_under puts it straight under
 	// DXVK instead. on the game's device it
 	// - enables VK_NV_low_latency2 and VK_KHR_present_id (NVIDIA) or
 	//   VK_AMD_anti_lag (AMD) at vkCreateDevice where the driver has them and
@@ -34,7 +34,7 @@ namespace p2sr {
 	// layer, an extension, a driver call) leaves the client's pacing in charge
 	// and problem( ) says why.
 	//
-	// on every device it also (#1175, #1176)
+	// on every device it also
 	// - presents a window's frames in FIFO while mat_vsync is on: the game
 	//   asks DXVK for immediate presents in every window, and DXVK's
 	//   swapchains switch the mode per present (VK_KHR_swapchain_maintenance1),
@@ -51,7 +51,7 @@ namespace p2sr {
 		static constexpr const char* layer_name{ "VK_LAYER_P2SR_low_latency" };
 
 		// boot, where the Vulkan loader ignores the layer's environment (a
-		// game run as administrator, #1201): the renderer's module (DXVK,
+		// game run as administrator): the renderer's module (DXVK,
 		// already loaded) gets the layer's vkGetInstanceProcAddr from its
 		// GetProcAddress, and the layer calls the loader's next, so the
 		// renderer's instances and devices pass through it as through the
@@ -66,7 +66,7 @@ namespace p2sr {
 		}
 
 		// the game thread, every frame: whether a window's presents wait for
-		// the display (mat_vsync in a window, #1175).
+		// the display (mat_vsync in a window).
 		void set_window_vsync( bool on ) noexcept {
 			m_window_vsync.store( on, std::memory_order_relaxed );
 		}
@@ -90,13 +90,13 @@ namespace p2sr {
 		const char* display_problem( ) const noexcept;
 
 		// the game thread, from the Video page's NVIDIA Reflex and AMD
-		// Anti-Lag 2 rows (#1180): the path the player chose. a vendor's
+		// Anti-Lag 2 rows: the path the player chose. a vendor's
 		// path only runs where the GPU has it.
 		void choose( latency_path_t chosen ) noexcept {
 			m_chosen.store( chosen, std::memory_order_relaxed );
 		}
 
-		// the game thread, from the NVIDIA Reflex row (#1180): whether
+		// the game thread, from the NVIDIA Reflex row: whether
 		// Reflex's sleep mode also keeps the GPU's clocks up (On + Boost).
 		void set_boost( bool boost ) noexcept {
 			m_boost.store( boost, std::memory_order_relaxed );
@@ -163,7 +163,7 @@ namespace p2sr {
 		void collect_timings( bool on ) noexcept;
 		bool timings_summary( char* out, std::size_t size ) noexcept;
 
-		// the HUD's render time (#1207), the game thread: while on and
+		// the HUD's render time, the game thread: while on and
 		// Reflex runs, the driver's times are read as for
 		// p2sr_latency_timings, and each frame's start to GPU end (its "GPU
 		// end") waits for take_render_times, the newest live_render_times
@@ -234,7 +234,7 @@ namespace p2sr {
 		std::atomic_bool               m_window_vsync{ };
 		std::atomic< FrameMetrics* >   m_metrics{ };
 
-		// the display thread (#1176): DXVK's presenting thread queues each
+		// the display thread: DXVK's presenting thread queues each
 		// traced present, the thread waits for the driver to show it. a
 		// swapchain or device going away retires the waits of the
 		// generation before it, and waits until the thread is out of them.

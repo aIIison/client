@@ -33,17 +33,17 @@
 // never both. An edit in the route editor panel or Record snap from this
 // view writes the whole set as the player's file; resetting to base
 // deletes it. Mouse filtering and zoom are named on the hint, never
-// changed. Like srconfigs the client never notices a snap landing (#1314):
+// changed. Like srconfigs the client never notices a snap landing:
 // nothing runs per frame, the hint shows only text and the player arms the
 // next snap themselves. With the Arm at a challenge mode load row on (the
 // default), a challenge mode load arms the route's first step on its own
 // (the rules allow automatic changes at a load there); nowhere else does a
-// load arm anything. A restart or a reset run puts the mouse back (#1358).
+// load arm anything. A restart or a reset run puts the mouse back.
 namespace p2sr::viewsnaps {
 	inline constexpr const char* divider_setting{ "viewsnap_divider" };
 	inline constexpr const char* auto_divider_setting{ "viewsnap_auto_divider" };
 	inline constexpr const char* hint_setting{ "viewsnap_hint" };
-	// a challenge mode load arms the route's first snap (on by default, #1396).
+	// a challenge mode load arms the route's first snap (on by default).
 	inline constexpr const char* auto_arm_setting{ "viewsnap_auto_arm" };
 	// the settings that kept srconfigs' route choices before the picks
 	// (their svars, viewsnap_crazy_box=hard): kept, never listed

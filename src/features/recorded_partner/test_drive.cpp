@@ -483,7 +483,7 @@ namespace p2sr::recorded_partner {
 				drive.m_last_compared = state.m_tick;
 			}
 			// its shots wait for the other player going into their pair, as
-			// the partner's do (#1026).
+			// the partner's do.
 			replay.watch( test_drive.m_sources.m_player( test_drive.m_sources.m_replay.m_context, 1 - replay.slot( ) ) );
 			const follow_t followed = replay.follow( state.m_tick, player );
 			if( followed == follow_t::failed ) {
@@ -516,7 +516,7 @@ namespace p2sr::recorded_partner {
 			drive.m_replay.portal( event );
 	}
 
-	// what a driven player's run did, heard in our game (#1004).
+	// what a driven player's run did, heard in our game.
 	void TestDrive::on_input( void* context, const entity_input_event_t& event ) {
 		auto& test_drive = *static_cast< TestDrive* >( context );
 		for( drive_t& drive : test_drive.m_drives )

@@ -36,7 +36,7 @@ namespace p2sr::run_mode {
 		// what changes gameplay or can't be vouched for: the game's settings,
 		// on now or earlier in the run, a test run, development commands and
 		// settings outside the rules. a modpack Run mode doesn't allow only
-		// makes the run unverified (#1455).
+		// makes the run unverified.
 		constexpr std::uint32_t not_legal_reasons = bit( reason_t::cheats ) | bit( reason_t::timescale ) | bit( reason_t::cheats_earlier ) | bit( reason_t::timescale_earlier ) |
 		                                            bit( reason_t::test_mode ) | bit( reason_t::development ) | bit( reason_t::rules ) | bit( reason_t::development_build ) |
 		                                            bit( reason_t::instant_savestates );
@@ -398,7 +398,7 @@ namespace p2sr::run_mode {
 	}
 
 	// the attempt or run going on remembers each setting that was outside
-	// the rules while a map was played (#992), the way it remembers sv_cheats.
+	// the rules while a map was played, the way it remembers sv_cheats.
 	void RunMode::remember_rules( ) {
 		if( m_running == 0 || !m_playing || ( m_game.m_rules_seen | m_game.m_rules ) == m_game.m_rules_seen )
 			return;
@@ -459,7 +459,7 @@ namespace p2sr::run_mode {
 
 	// a few loads and compares; refresh( ) only when one changed.
 	void RunMode::check_variables( ) {
-		// Solo Co-op's runs keep sv_cheats on, as the rules allow (#401).
+		// Solo Co-op's runs keep sv_cheats on, as the rules allow.
 		const bool cheats = m_cheats && m_cheats->value_integer( ) != 0 && !( m_cheats_allowed && m_cheats_allowed( m_cheats_context ) );
 		// the wait for a run's start isn't part of it (EngineBridge::hurry).
 		const bool timescale = m_timescale && m_timescale->value_float( ) != 1.0f && !( m_sources.m_engine && m_sources.m_engine->run_start_waits( ) );
@@ -585,7 +585,7 @@ namespace p2sr::run_mode {
 		const bool playing  = event.m_state->m_map[ 0 ] && !event.m_state->m_loading;
 		if( playing != run_mode->m_playing ) {
 			run_mode->m_playing = playing;
-			// a map came in: its tick interval, read once per map (#992); the
+			// a map came in: its tick interval, read once per map; the
 			// check also marks the run going on with any setting outside.
 			if( playing )
 				run_mode->set_tick_interval( event.m_state->m_interval_per_tick );

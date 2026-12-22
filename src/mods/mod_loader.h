@@ -19,7 +19,7 @@
 #include <vector>
 
 // the mod loader (plan section 4): finds mods/*/mod.json in the client's own
-// folder (#174) and in <user data>, checks it, loads native libraries for this OS, gives them the p2sr_api_t table
+// folder and in <user data>, checks it, loads native libraries for this OS, gives them the p2sr_api_t table
 // built on the client's own contracts, keeps practice-only mods off in Run
 // mode, and honours safe mode. A mod that fails to load is listed with the
 // reason and changes nothing else.
@@ -85,11 +85,11 @@ namespace p2sr::mods {
 		const char* m_client_folder;
 
 		// the native mods that count as first-party, by library hash, ended
-		// by a null id (#979). null: the build's own list
+		// by a null id. null: the build's own list
 		// (build_first_party_mods), which the tests replace.
 		const first_party_mod_t* m_first_party_mods;
 
-		// where the mods' demo data goes (1.2, #1018); null: register_demo_data
+		// where the mods' demo data goes (1.2); null: register_demo_data
 		// and write_demo_data refuse.
 		demos::PluginDataHost* m_demo_data{ };
 	};
@@ -139,7 +139,7 @@ namespace p2sr::mods {
 	// The existing one, or a new one labelled with the mod's name.
 	setting_id_t add_switch( Config& config, const std::string& id, const std::string& name );
 
-	// a loaded native mod as a demo stamp records it (#979).
+	// a loaded native mod as a demo stamp records it.
 	struct native_mod_t {
 		std::string m_id;
 		std::string m_library;      // its library's path

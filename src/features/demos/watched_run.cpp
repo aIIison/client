@@ -176,7 +176,7 @@ namespace p2sr::demos {
 		bool         placed{ };
 		try {
 			// the replay places the run in the demo: by its own timer in single
-			// player, else by its time (#923).
+			// player, else by its time.
 			std::vector< timer::path_point_t > path;
 			std::string                        unjudged;
 			const boards::run_status_t         status = boards::replay_demo( m_path.c_str( ), m_sources.m_user_data.c_str( ), m_map.c_str( ), m_run.m_ticks, m_splits.data( ), m_splits.size( ), count,
@@ -190,7 +190,7 @@ namespace p2sr::demos {
 			// the splits the client recorded are the run's own, whatever the
 			// split set: they win over the replay's. a board run's segments
 			// come next: the boards read them from the demo's SAR data as it
-			// was recorded, entity rules too (#1146).
+			// was recorded, entity rules too.
 			std::array< split_t, max_store_splits > own{ };
 			stamp::report_t                         report;
 			std::size_t                             found   = stamp::read_file( m_path, report ) ? recorded_splits( report, own.data( ), own.size( ) ) : 0;

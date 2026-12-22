@@ -272,7 +272,7 @@ namespace p2sr::cm {
 			}
 		} );
 		// a board run's player's video, and practice with them as the
-		// recorded partner (#1100): video_board(place, runner),
+		// recorded partner: video_board(place, runner),
 		// practice_board(place, runner).
 		event( "video_board", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t place{ };
@@ -323,7 +323,7 @@ namespace p2sr::cm {
 		switch( action ) {
 		case finish_action_t::next:
 			return m_can_next;
-		// either coop player restarts (#993).
+		// either coop player restarts.
 		case finish_action_t::restart:
 		case finish_action_t::menu:
 			return true;
@@ -341,7 +341,7 @@ namespace p2sr::cm {
 		// a finish means no demo this screen played is still on.
 		m_watch_list = chamber_list_t::browser;
 		// a coop guest's host picks the next chamber; either player
-		// restarts, the guest as its Restart key does (#993).
+		// restarts, the guest as its Restart key does.
 		m_view        = view;
 		m_has_eyebrow = view.m_eyebrow[ 0 ] != '\0';
 		m_has_fix     = view.m_fix[ 0 ] != '\0';
@@ -425,7 +425,7 @@ namespace p2sr::cm {
 	}
 
 	// a scroll or an arrived picture changes the board's rows and window
-	// only: the rest of the model isn't read again (#1097).
+	// only: the rest of the model isn't read again.
 	void CmFinishScreen::publish_rows( ) {
 		if( !m_sources.m_ui || m_model == invalid_model )
 			return;
@@ -699,7 +699,7 @@ namespace p2sr::cm {
 			}
 			// played over the map, the demo stops at once: the chamber's
 			// game session closes as the demo starts, and that ends the
-			// demo too (#426). from the menu it plays, as from the browser.
+			// demo too. from the menu it plays, as from the browser.
 			leave( watch_after_leave );
 			break;
 		default:
@@ -841,8 +841,8 @@ namespace p2sr::cm {
 
 	// after a chamber, Main menu or Watch: a frame after the game reached its
 	// menu, where the main menu opens on that first frame, the chamber starts
-	// or the demo plays; started before it, they would end up under it
-	// (#277). a new map instead ends the wait.
+	// or the demo plays; started before it, they would end up under it.
+	// a new map instead ends the wait.
 	void CmFinishScreen::on_leaving( void* context, const frame_event_t& event ) {
 		auto*      screen  = static_cast< CmFinishScreen* >( context );
 		const bool in_map  = map_started( event );

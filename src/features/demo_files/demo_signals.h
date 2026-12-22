@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-// what the player who recorded a coop demo said without words (#856): their
+// what the player who recorded a coop demo said without words: their
 // pings, countdowns and taunts, on the server's clock. docs/re/coop.md ("A
 // recorded partner's pings and taunts") has where each comes from: the
 // pings the game sent everyone as AddLocator messages, the pointing and

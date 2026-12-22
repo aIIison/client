@@ -31,7 +31,7 @@ namespace p2sr::console {
 		// lines a wheel notch moves.
 		constexpr float wheel_lines{ 3.0f };
 
-		// the Console settings that set a game variable (#847, #897), in
+		// the Console settings that set a game variable, in
 		// Console::m_engine_settings' order: the game's notify area at the
 		// top left.
 		struct engine_setting_t {
@@ -275,7 +275,7 @@ namespace p2sr::console {
 			}
 			console.resize_release( );
 		} );
-		// the bottom edge's handle (#1228): a left press starts sizing the
+		// the bottom edge's handle: a left press starts sizing the
 		// console; the mouse moving anywhere on the screen sizes it; a double
 		// click puts the default height back. arguments: the mouse's y, the
 		// screen's height and dp ratio (ui_screen_size), the button.
@@ -468,7 +468,7 @@ namespace p2sr::console {
 				m_paste = true;
 			else if( key == ui_key::f )
 				m_field = field_t::filter;
-			// by words, as the chat box does (#989).
+			// by words, as the chat box does.
 			else if( key == ui_key::left )
 				field.word_left( shift );
 			else if( key == ui_key::right )
@@ -703,7 +703,7 @@ namespace p2sr::console {
 
 	// Tab: the next suggestion (Shift+Tab the one before) goes into the line;
 	// the list stays the one for what was typed until something else is.
-	// every match, not only the ones the list shows (#847): the list scrolls
+	// every match, not only the ones the list shows: the list scrolls
 	// with the choice. after a command's name and a space, Tab goes through
 	// the lines the game's own completion offers (map names for map, say)
 	// once the frame has them; until then it does nothing, so a value typed

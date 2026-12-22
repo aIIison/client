@@ -4,13 +4,13 @@
 #include "latency_vendor.h"
 
 namespace p2sr {
-	// NVIDIA Reflex and AMD Anti-Lag 2 as their own rows on the Video page
-	// (#1180), next to the frame cap and vertical sync, shown as games show
+	// NVIDIA Reflex and AMD Anti-Lag 2 as their own rows on the Video page,
+	// next to the frame cap and vertical sync, shown as games show
 	// them: Reflex Off / On / On + Boost, Anti-Lag 2 Off / On. Each row shows
 	// only where the game's GPU has its path (platform/latency_vendor.h): a
 	// choice with nothing offered isn't listed. Both default to Off: Client
-	// pacing measured better (docs/performance.md, #1179). A change applies
-	// on the next frames, with no restart (#1205).
+	// pacing measured better (docs/performance.md). A change applies
+	// on the next frames, with no restart.
 	// Portable and UI-free; the client and ui_sandbox use it alike.
 	class LatencyRows {
 	public:

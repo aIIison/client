@@ -7,10 +7,10 @@
 #include <cstddef>
 #include <cstdint>
 
-// the HUD's performance overlay (#502): the frame rate as one number, or with
+// the HUD's performance overlay: the frame rate as one number, or with
 // the frame time, the 1% low, the slowest and fastest frames and graphs of
 // the frame time and the frame rate, and the input delay and render time
-// (#1207) with a graph of the input delay. The frames' times and their
+// with a graph of the input delay. The frames' times and their
 // latencies go into fixed rings,
 // so a frame allocates nothing; the numbers are worked out and formatted
 // only perf_refresh_seconds apart, and only those shown and reading
@@ -35,7 +35,7 @@ namespace p2sr::hud {
 	inline constexpr double latency_stale_seconds{ 2.0 };
 
 	// the highest rate the numbers show, the most fps_max allows: a faster
-	// one reads as this, so a rate is three digits at most (#1206).
+	// one reads as this, so a rate is three digits at most.
 	inline constexpr float max_shown_fps{ 999.0f };
 
 	// a graph's column covers this much time: the slowest frame in it for
@@ -233,7 +233,7 @@ namespace p2sr::hud {
 		// the hidden ones too (the HUD editor's preview).
 		std::uint32_t refresh( const perf_view_t& view, bool all ) noexcept;
 
-		// a frame's latency, from the one source behind p2sr_trace (#1207):
+		// a frame's latency, from the one source behind p2sr_trace:
 		// its input delay to the display or to the present, or its render
 		// time. once a display time comes the input delay runs to the
 		// display; it falls back to the present when none came for
@@ -246,7 +246,7 @@ namespace p2sr::hud {
 		// a graph's bound text, for the HUD's model; null for a number.
 		char* graph( perf_value_t value ) noexcept;
 
-		// the numbers whose width (readout_axis_t::m_fit, #1206) changed since
+		// the numbers whose width (readout_axis_t::m_fit) changed since
 		// the last call, as perf_bit( ) bits: each number's, and min's for
 		// the min / max pair, which fits as one text. then clears them.
 		std::uint32_t take_widths( ) noexcept;

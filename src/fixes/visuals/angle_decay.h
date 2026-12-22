@@ -33,8 +33,8 @@ namespace p2sr {
 	// in place of the game's x87 _CIacos. Called from a thunk.
 	float P2SR_CDECL precise_acos( float cosine ) noexcept;
 
-	// no_minor_angle_decay and no_small_angle_decay (#1285,
-	// docs/re/angle_decay.md). The client's C_Paint_Input::ApplyMouse
+	// no_minor_angle_decay and no_small_angle_decay
+	// (docs/re/angle_decay.md). The client's C_Paint_Input::ApplyMouse
 	// rebuilds the view every frame from the player's up vector: the pitch
 	// from an arc cosine, the yaw from a rotation about up. Each pass loses a
 	// little, so a view held still, at the pitch clamp above all, drifts.
@@ -43,7 +43,7 @@ namespace p2sr {
 	// - small: ApplyMouse is detoured; an axis the mouse didn't move keeps
 	//   its angle (hold_unmoved_angles, SAR's sar_patch_small_angle_decay).
 	// On Linux the game computes the arc cosine that way itself, so there is
-	// no minor fix there, only the small one (#1289).
+	// no minor fix there, only the small one.
 	// SAR's major patch (a rotation matrix fixed up while cheats are on) is
 	// banned and never built. Off, the game's bytes are back: nothing runs.
 	// Everything on the game thread.

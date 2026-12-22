@@ -8,7 +8,7 @@ namespace Rml {
 	class Context;
 }
 
-// Ctrl+F in every screen with a search (#642): the screen's find field, an
+// Ctrl+F in every screen with a search: the screen's find field, an
 // input that carries the attribute, takes the focus with its text selected.
 // Escape empties the field first; on an empty field it does what it always
 // does (leave the screen). Nothing is looked for until a key asks.

@@ -186,7 +186,7 @@ namespace p2sr {
 		// both falls through to the device dispatch so the degenerate rect
 		// reaches the device, where SetViewport clamps it to one pixel. only
 		// found here: sync_viewport_commit( ) applies it while the scale is
-		// below 1 (#1014).
+		// below 1.
 		const char*   signature = game::portal2_platform_signatures( ).viewport_commit_skip;
 		const Address commit    = modules.m_shader_api.find( signature );
 		if( commit && viewport_commit_patch( commit.as< const std::uint8_t* >( ), signature, m_viewport_commit_expected, m_viewport_commit_patched ) )
@@ -537,7 +537,7 @@ namespace p2sr {
 
 		// the default value is 1.0, so ordinary gameplay takes this inexpensive
 		// branch without querying COM surfaces on every SetViewport call, and
-		// the viewport reaches the device exactly as the game set it (#1014).
+		// the viewport reaches the device exactly as the game set it.
 		const float scale = std::clamp( instance->m_viewport_scale->value_float( ), 1.0f / 640.0f, 1.0f );
 		if( !viewport_scale_active( scale ) )
 			return next( device, viewport );

@@ -204,7 +204,7 @@ namespace p2sr::boot {
 
 			const HANDLE                         job = CreateJobObjectW( nullptr, nullptr );
 			JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{ };
-			// a restart from the game (#1019) starts its p2sr.exe outside the
+			// a restart from the game starts its p2sr.exe outside the
 			// job, so it outlives this one.
 			limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_BREAKAWAY_OK;
 			if( job )
@@ -247,10 +247,10 @@ namespace p2sr::boot {
 			if( client_folder.empty( ) )
 				return fail( "p2sr.exe couldn't find its own folder." );
 
-			// a restart from the game (#1019): the game it replaces still
+			// a restart from the game: the game it replaces still
 			// holds the core and the game's files until it has exited. its
 			// last frame covers its place meanwhile, until this game's first
-			// is on screen (#1226).
+			// is on screen.
 			if( os::open_restart_cover( ) )
 				write_log( "[p2sr] restart: the cover window shows the last frame of the game before" );
 			std::string waited;
@@ -259,7 +259,7 @@ namespace p2sr::boot {
 			// the core's restart starts this again, as it was started.
 			os::remember_boot( own_path, own_command_line );
 
-			// a staged update (#1028) goes in before anything is loaded; the
+			// a staged update goes in before anything is loaded; the
 			// new p2sr.exe then starts over with the same command line, so
 			// the new boot step runs with the new core.
 			std::string   update_version, update_problem;
@@ -323,7 +323,7 @@ namespace p2sr::boot {
 			os::set_environment_default( "SteamGameId", game_app_id );
 
 			// after a game with instant savestates the player picks this
-			// start's (#1218), before anything of the game is loaded.
+			// start's, before anything of the game is loaded.
 			choose_instant_savestates( data_folder, !options.m_test_script.empty( ) );
 
 			log_module_loads( );

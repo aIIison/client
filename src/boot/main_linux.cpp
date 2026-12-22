@@ -101,7 +101,7 @@ namespace p2sr::boot {
 				line += ( line.empty( ) ? "" : " " ) + argument;
 			write_log( "[p2sr] command: %s", line.c_str( ) );
 
-			// a restart from the game (#1200): the game it replaces still
+			// a restart from the game: the game it replaces still
 			// holds the core, the game's files and Steam's launch until it has
 			// exited.
 			std::string waited;
@@ -117,7 +117,7 @@ namespace p2sr::boot {
 			const std::string client_folder = folder_of( self );
 			const std::string core_path     = client_folder + "/" + core_name;
 
-			// a staged update (#1028) goes in before anything else; the new
+			// a staged update goes in before anything else; the new
 			// p2sr then starts over with the same arguments, so the new boot
 			// step runs with the new core.
 			std::string   update_version, update_problem;
@@ -151,7 +151,7 @@ namespace p2sr::boot {
 			}
 			add_default_switches( command, game_index );
 
-			// after a game with instant savestates (#1218): os::ask_two has
+			// after a game with instant savestates: os::ask_two has
 			// no Linux dialog yet, so it starts without them and the log says why.
 			choose_instant_savestates( data_folder, !options.m_test_script.empty( ) );
 

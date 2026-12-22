@@ -7,9 +7,9 @@
 #include <string>
 #include <vector>
 
-// the user commands a Portal 2 demo recorded (#795): every field of each
-// dem_usercmd frame, for the HUD's buttons while a demo plays (#717) and for
-// a partner played back from its own demo (#775). The format is in
+// the user commands a Portal 2 demo recorded: every field of each
+// dem_usercmd frame, for the HUD's buttons while a demo plays and for
+// a partner played back from its own demo. The format is in
 // docs/re/demo_playback.md, "A demo's user commands": the fields in order,
 // each after a bit that says whether it is there, lowest bit first. Each
 // command is written against an empty one, so a field that isn't there is 0.

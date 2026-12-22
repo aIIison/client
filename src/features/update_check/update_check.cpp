@@ -45,7 +45,7 @@ namespace p2sr::update_check {
 			return false;
 
 		// the three Updates rows, all on by default. pre-releases count
-		// until the first full release is out (#1028).
+		// until the first full release is out.
 		const setting_info_t rows[]{
 		    { setting_name, "client", "Updates", "Check for updates", "At every start, ask whether a newer P2SR Client is out and say so.", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr },
 		    { prereleases_setting, "client", "Updates", "Include pre-releases",
@@ -103,7 +103,7 @@ namespace p2sr::update_check {
 			m_done = true;
 			show_about( );
 			// a development build with the check on reads what it could
-			// install instead (#1054): once, nothing cached or staged.
+			// install instead: once, nothing cached or staged.
 			if( !m_enabled || !sources.m_settings || m_client_folder.empty( ) || !sources.m_package )
 				return true;
 			m_prereleases_id = ids[ 1 ];

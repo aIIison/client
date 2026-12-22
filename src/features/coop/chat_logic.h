@@ -7,7 +7,7 @@
 #include <cstdint>
 #include <string>
 
-// the client's chat (#989) without the UI or the engine: which of the game's
+// the client's chat without the UI or the engine: which of the game's
 // chat lines show, the lines kept for the feed and its history, what is
 // selected in them and the say line Enter sends. plain data, so the unit
 // tests drive all of it. the input line is the console's LineEditor.

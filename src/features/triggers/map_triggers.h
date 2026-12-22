@@ -8,7 +8,7 @@
 #include <cstdint>
 #include <vector>
 
-// the map's own triggers in the trigger view (#429): for each entity rule,
+// the map's own triggers in the trigger view: for each entity rule,
 // the entities that rule is tied to, drawn from their collision boxes. that
 // is the rule's entity itself when it has a box (a door, a trigger), and the
 // entities with a box whose outputs send the rule's input to it, followed
@@ -45,7 +45,7 @@ namespace p2sr::triggers {
 	// entity with a box. picks is replaced.
 	void pick_map_triggers( const trigger_set_t& set, const map_entities_t& entities, bool every, std::vector< map_pick_t >& picks );
 
-	// whether rule names an entity the level doesn't hold (#654): one that
+	// whether rule names an entity the level doesn't hold: one that
 	// removed itself, or a rule from another map. entities without an edict
 	// (most relays) are never listed, so a name some output sends to counts
 	// as there.

@@ -11,8 +11,8 @@
 namespace p2sr::hud {
 	namespace {
 		// in option_size, option_opacity, option_background's order. the size
-		// takes any whole percent, so the editor's resize handle can snap
-		// (#875); its - and + still go by tens (option_steps).
+		// takes any whole percent, so the editor's resize handle can snap;
+		// its - and + still go by tens (option_steps).
 		constexpr option_t common[]{
 		    { "size", "Size", option_type_t::number, 100, 50, 200, 1, nullptr, 0, "%", nullptr },
 		    { "opacity", "Opacity", option_type_t::number, 100, 20, 100, 10, nullptr, 0, "%", nullptr },

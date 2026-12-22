@@ -12,7 +12,7 @@
 #include <memory>
 
 namespace p2sr {
-	// the world overlay's labels (#388) as the UI draws them over the game's
+	// the world overlay's labels as the UI draws them over the game's
 	// picture: pills like the HUD's chips (.tag.hud) with a dot of the
 	// label's colour and its text in the theme's Inter SemiBold at 13 dp,
 	// laid out so they never overlap (overlay::layout_labels). A label that

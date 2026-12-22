@@ -5,7 +5,7 @@
 #include <string>
 
 // .zip archives read in memory: the update check's packages and a
-// speedrun.com run's demos (#1421).
+// speedrun.com run's demos.
 namespace p2sr::zip {
 	// one file of an archive, handed to an entry_fn_t as it is read.
 	struct entry_t {

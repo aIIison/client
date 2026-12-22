@@ -7,7 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// a colour picker for colour rows (#1416): the row's colour as a swatch
+// a colour picker for colour rows: the row's colour as a swatch
 // beside its hex field, and a popover the swatch opens with a saturation
 // and value square, a hue strip, an alpha strip when the colour has alpha,
 // the hex field, R, G and B fields (and A) and a row of preset swatches.

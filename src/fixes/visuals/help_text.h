@@ -5,8 +5,8 @@
 
 namespace p2sr {
 
-	// a console command's or variable's description in full (#1630,
-	// docs/re/console.md): the game prints it with a format that stops after
+	// a console command's or variable's description in full
+	// (docs/re/console.md): the game prints it with a format that stops after
 	// 80 characters, one copy in the engine (help, a variable typed without
 	// a value) and one in vstdlib (find). while installed both formats print
 	// the whole text. always on.

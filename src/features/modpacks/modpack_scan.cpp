@@ -55,7 +55,7 @@ namespace p2sr::modpacks {
 
 		// what a modpack's folder holds: the loose files it packs (packed_loose
 		// and sound_file, each sorted), its own VPKs, sorted, and every file
-		// in it for its manifest (#1013): the path as normalize_path spells
+		// in it for its manifest: the path as normalize_path spells
 		// it, and where it is.
 		struct pack_files_t {
 			std::vector< loose_file_t >                       m_loose;
@@ -122,7 +122,7 @@ namespace p2sr::modpacks {
 		}
 
 		// a modpack loads in Run mode without approval only while every
-		// file it supplies is a texture on the allowed list (#1338): its
+		// file it supplies is a texture on the allowed list: its
 		// loose files in the game's layout and the files in all its VPKs,
 		// together. keeps the first other one in path order, so the page
 		// names the same file every scan.
@@ -181,7 +181,7 @@ namespace p2sr::modpacks {
 		}
 
 		// whether a VPK at the top of the modpacks folder (its name as
-		// normalize_path spells it) is a modpack of its own (#837): a
+		// normalize_path spells it) is a modpack of its own: a
 		// directory file, or a single file VPK. an archive of a directory
 		// file there belongs to that file's modpack. top holds every top
 		// file's name, spelled the same way.
@@ -348,7 +348,7 @@ namespace p2sr::modpacks {
 			return hashed.m_hash;
 		}
 
-		// a mounted modpack's manifest and whether it is approved (#1013).
+		// a mounted modpack's manifest and whether it is approved.
 		void check_approval( const scan_job_t& job, const pack_files_t& files, pack_info_t& info, scan_result_t& result ) {
 			for( const auto& [ path, where ] : files.m_all )
 				info.m_manifest.push_back( { path, cached_hash( job, where, result ) } );
@@ -405,7 +405,7 @@ namespace p2sr::modpacks {
 				files.emplace_back( normalize_path( name.c_str( ) ), name );
 		}
 
-		// a VPK at the top is a modpack too, named as the file is (#837).
+		// a VPK at the top is a modpack too, named as the file is.
 		std::vector< std::string > top;
 		for( const auto& file : files )
 			top.push_back( file.first );
@@ -516,7 +516,7 @@ namespace p2sr::modpacks {
 			info.m_enabled         = pack.m_enabled;
 			const fs::path  folder = packs / fs::u8path( pack.m_name );
 			std::error_code type_error;
-			// a folder, or one VPK at the top of the modpacks folder (#837).
+			// a folder, or one VPK at the top of the modpacks folder.
 			const pack_files_t files = fs::is_regular_file( folder, type_error ) ? list_vpk_pack( packs, folder, info ) : list_pack( folder, info );
 
 			// its own VPKs, read for a pack that is off too: the page shows

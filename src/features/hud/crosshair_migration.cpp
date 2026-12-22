@@ -167,7 +167,7 @@ namespace p2sr::crosshair {
 		// are at their defaults, so a setup saved with the new settings stays
 		// as it is.
 
-		// the thickness and the old one, snapped to the steps (#1484).
+		// the thickness and the old one, snapped to the steps.
 		value_t thickness( const value_t* values, const picture_widths_t& ) {
 			return number_value( snapped_thickness( values[ 1 ].m_number != crosshair_options_t{ }.m_thickness ? values[ 1 ].m_number : values[ 0 ].m_number ) );
 		}
@@ -177,7 +177,7 @@ namespace p2sr::crosshair {
 		}
 
 		// Scale with resolution, the size mode and the window height: either
-		// scaled the custom crosshair before (#1415).
+		// scaled the custom crosshair before.
 		value_t resolution( const value_t* values, const picture_widths_t& ) {
 			return scaled( values[ 1 ], values[ 2 ] ) ? number_value( 1.0 ) : values[ 0 ];
 		}

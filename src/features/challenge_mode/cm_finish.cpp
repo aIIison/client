@@ -128,7 +128,7 @@ namespace p2sr::cm {
 		view.m_next       = next_chamber( view.m_index );
 		view.m_coop       = input.m_coop;
 		view.m_coop_guest = input.m_coop_guest;
-		// a recorded partner that waited for the player (#974).
+		// a recorded partner that waited for the player.
 		view.m_partner_waited = input.m_partner_waited > 0;
 		if( view.m_partner_waited )
 			display::format_time( input.m_partner_waited, view.m_partner_wait, sizeof( view.m_partner_wait ) );
@@ -162,7 +162,7 @@ namespace p2sr::cm {
 
 		// golds: set only by an attempt that counts. always the golds, then
 		// the splits. a practice attempt shows none, nor the gold and time
-		// save columns or the sum of best (#1111).
+		// save columns or the sum of best.
 		view.m_golds_shown = !input.m_check.m_practice;
 		std::size_t golds{ };
 		for( std::size_t index = 0; input.m_splits && index < input.m_split_count; ++index )
@@ -182,7 +182,7 @@ namespace p2sr::cm {
 
 		// each split; a gold one only marked as such when the attempt counts,
 		// as only then is it kept. the golds themselves are the Best
-		// segments comparison (#1211).
+		// segments comparison.
 		view.m_split_count = input.m_splits ? std::min( input.m_split_count, max_finish_splits ) : 0;
 		for( std::size_t index = 0; index < view.m_split_count; ++index ) {
 			const timer::live_split_t& live = input.m_splits[ index ];

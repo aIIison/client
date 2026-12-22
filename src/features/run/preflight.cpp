@@ -84,7 +84,7 @@ namespace p2sr::preflight {
 				writer.add( fix_t::none, false, "Unverified fixes on", "Something verifiers haven't approved yet is on. Times still count.", "" );
 		}
 
-		// one line per setting outside the rules (#978, #992): its button sets
+		// one line per setting outside the rules: its button sets
 		// the best value for a run (fps_max 999), else the nearest one they
 		// allow, or the game's own for a setting they ban changing. the tickrate is a launch option, and a setting
 		// outside earlier in the run keeps marking it: those wait.
@@ -163,7 +163,7 @@ namespace p2sr::preflight {
 				wait( line, "Switched off: they stay loaded until the next start.", next_start );
 		}
 		// a modpack Run mode doesn't allow, mounted: the run is unverified but
-		// still counts (#1455).
+		// still counts.
 		if( badge.has( reason_t::modpacks ) ) {
 			const char* name = setup.m_modpack[ 0 ] ? setup.m_modpack : "A modpack";
 			char        note[ 224 ];
@@ -194,7 +194,7 @@ namespace p2sr::preflight {
 				line->m_holds = false;
 		}
 		// instant savestates replaced the game's allocator as it started: only
-		// a start without them clears it (#1019).
+		// a start without them clears it.
 		if( badge.has( reason_t::instant_savestates ) ) {
 			line_t* line = writer.add( fix_t::restart, true, "Instant savestates on",
 			                           "The game started with instant savestates, which replace its memory allocator, so no attempt counts. Restarting brings you back here without them.",

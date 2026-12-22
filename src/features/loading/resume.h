@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <string>
 
-// the one-click restarts (#1019): instant savestates can only change at a
+// the one-click restarts: instant savestates can only change at a
 // start, so Restart for runs and Restart with instant savestates quit the
 // game and have the boot step start it again. Where the player was goes in
 // a resume file in the user data folder, which the next start reads once

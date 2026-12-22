@@ -14,7 +14,7 @@
 // events, the game options and the coop code, run by hand or by the test
 // scripts. the ones that only print work in every mode; the ones that
 // change something (drawing, driving or moving a player) ask the
-// development gate first, which refuses them in Run mode (#978).
+// development gate first, which refuses them in Run mode.
 
 namespace p2sr {
 	namespace {
@@ -104,8 +104,8 @@ namespace p2sr {
 		}
 	}
 
-	// prints one field of a server entity through server_entity_field
-	// (#1495): the entity at an index, or every one whose name or class
+	// prints one field of a server entity through server_entity_field:
+	// the entity at an index, or every one whose name or class
 	// matches.
 	void P2SR_CDECL EngineBridge::DebugEntityFieldCommand( const sdk::CCommand& command ) {
 		EngineBridge* bridge = m_instance;
@@ -248,7 +248,7 @@ namespace p2sr {
 		console_print( "[p2sr] p2sr_debug_teleport: %s %.1f %.1f %.1f\n", moved ? "moved to" : "couldn't move to", position.m_x, position.m_y, position.m_z );
 	}
 
-	// p2sr_debug_drive's source (#796): forward at walking speed along the
+	// p2sr_debug_drive's source: forward at walking speed along the
 	// player's current view, from the first command it sees for ticks ticks;
 	// then it gives the player its own inputs back.
 	bool EngineBridge::DebugDriveSource( void* context, std::int32_t tick, player_command_t& command ) {
@@ -371,8 +371,8 @@ namespace p2sr {
 		console_print( "[p2sr] p2sr_debug_binds: %d keys bound\n", bound );
 	}
 
-	// an alias's text as the client reads it from the game's list (#1360,
-	// tests/game/aliases.cfg).
+	// an alias's text as the client reads it from the game's list
+	// (tests/game/aliases.cfg).
 	void P2SR_CDECL EngineBridge::DebugAliasCommand( const sdk::CCommand& command ) {
 		EngineBridge* bridge = m_instance;
 		const char*   value  = bridge && command.ArgC( ) == 2 ? bridge->alias_value( command.Arg( 1 ) ) : nullptr;
@@ -412,7 +412,7 @@ namespace p2sr {
 		bridge->set_debug_events( std::atoi( command.Arg( 1 ) ) );
 	}
 
-	// p2sr_debug_pause_trace (#1062): what runs while the game is paused, one
+	// p2sr_debug_pause_trace: what runs while the game is paused, one
 	// line per frame, so a stock and a client console pause can be compared
 	// tick for tick.
 	void P2SR_CDECL EngineBridge::DebugPauseTraceCommand( const sdk::CCommand& command ) {
@@ -529,7 +529,7 @@ namespace p2sr {
 		               bridge->m_end_node && fields.m_skin.known( ) ? static_cast< int >( fields.m_skin.of( bridge->m_end_node ) ) : -1 );
 		console_print( "[p2sr] coop scoreboard portals %d centiseconds %d\n", bridge->m_scoreboard_portals, bridge->m_scoreboard_centiseconds );
 
-		// the connection the HUD shows (#612), and both channels it may come
+		// the connection the HUD shows, and both channels it may come
 		// from: the client's own and the server's to client 2.
 		const coop_connection_t connection = bridge->coop_connection( );
 		console_print( "[p2sr] coop connection %s ping %.1f ms loss %.1f%% choke %.1f%%; client channel %s, server channel to client 2 %s\n", coop_link_name( connection.m_link ),

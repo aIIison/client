@@ -248,7 +248,7 @@ namespace p2sr::boards {
 		return true;
 	}
 
-	// the bar went or came back: nothing is left in its place (#948), and
+	// the bar went or came back: nothing is left in its place, and
 	// the HUD's bottom elements are lifted clear of it only while it shows.
 	void PlaybackControls::bar_changed( ) {
 		if( m_sources.m_hud )
@@ -291,7 +291,7 @@ namespace p2sr::boards {
 			return false;
 
 		// a demo that plays its ticks in pairs lands only on its aligned
-		// ticks (#1130): the step goes to one, as an absolute seek.
+		// ticks: the step goes to one, as an absolute seek.
 		if( seek_parity( ) >= 0 )
 			return jump( m_position + ticks, ticks, m_paused );
 
@@ -325,7 +325,7 @@ namespace p2sr::boards {
 	}
 
 	// a seek back makes the game play the demo again from its start and
-	// skip to the tick (#426): playback stops and the map loads again. the
+	// skip to the tick: playback stops and the map loads again. the
 	// controls stay up through that, the same demo with its length, at the
 	// position the seek goes to.
 	void PlaybackControls::seeking( std::int32_t target ) {
@@ -342,7 +342,7 @@ namespace p2sr::boards {
 
 	bool PlaybackControls::step( ) {
 		// one tick on, paused: the engine's own frame step; in a demo that
-		// plays its ticks in pairs, on to the next aligned tick (#1130).
+		// plays its ticks in pairs, on to the next aligned tick.
 		if( m_asking )
 			return false;
 

@@ -2,7 +2,7 @@
 
 #include <string>
 
-// the client's Vulkan layer (platform/vulkan_layer.h, #1177) goes into the
+// the client's Vulkan layer (platform/vulkan_layer.h) goes into the
 // Vulkan loader's environment while p2sr starts, before the game's renderer
 // makes its Vulkan instance. its manifest is written into the user data
 // folder's vulkan/ and names the core's own library, in the client folder.

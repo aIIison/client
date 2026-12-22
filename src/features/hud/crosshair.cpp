@@ -269,12 +269,12 @@ namespace p2sr::crosshair {
 			add( info );
 		// the size row sizes a crosshair picture; the client adds it first.
 		m_settings[ slot ] = sources.m_config->find( pixels_row );
-		// the old settings, hidden, folded in once (#1415).
+		// the old settings, hidden, folded in once.
 		for( setting_info_t info : old_settings ) {
 			info.m_store = setting_store_t::state;
 			ok           = ok && add_setting( info ) != invalid_setting;
 		}
-		// a crosshair picture keeps the width it was drawn at (#1484).
+		// a crosshair picture keeps the width it was drawn at.
 		const auto picture_width = []( void* context, const char* name ) {
 			const auto& folder = static_cast< const Crosshair* >( context )->m_folder;
 			image_t     image{ };
@@ -541,17 +541,17 @@ namespace p2sr::crosshair {
 			return;
 
 		// a picture put in the folder shows in Settings' lists within a
-		// second while Settings is open, from the main menu only (#1012).
+		// second while Settings is open, from the main menu only.
 		if( ( self->m_crosshair || quickhud ) && !self->m_in_map && self->m_sources.m_settings_open && self->m_sources.m_settings_open( self->m_sources.m_context ) &&
 		    seconds( ) - self->m_last_scan >= scan_interval && self->scan( ) ) {
 			self->load_pictures( true );
 			self->build_preview( );
 		}
 
-		// in a map, and where the game would draw its own crosshair (#957):
+		// in a map, and where the game would draw its own crosshair:
 		// its own check says yes, and the game isn't paused, as in the pause
 		// menu, where that check still says yes. In split screen each slot's
-		// HUD answers for its own view (#1412).
+		// HUD answers for its own view.
 		const game_state_t& state    = *event.m_state;
 		const bool          in_level = state.m_map[ 0 ] && !state.m_loading;
 		const bool          split    = state.m_splitscreen;
@@ -620,7 +620,7 @@ namespace p2sr::crosshair {
 			}
 		}
 		if( quickhud ) {
-			// each robot's view shows its own gun (#1399).
+			// each robot's view shows its own gun.
 			// hud_quickinfo 0: the game draws no brackets, so no side shows.
 			const bool quickinfo = !self->m_sources.m_quickinfo || self->m_sources.m_quickinfo( self->m_sources.m_context );
 			for( std::size_t slot = 0; slot < slots; ++slot ) {
@@ -671,7 +671,7 @@ namespace p2sr::crosshair {
 		};
 
 		// in split screen a set for each robot's view, kept to it and from
-		// its own state (#1399, #1412); otherwise one, in every view.
+		// its own state; otherwise one, in every view.
 		const std::size_t slots = m_split ? split_slots : 1;
 		for( std::size_t slot = 0; slot < slots; ++slot ) {
 			if( m_split && !m_slot_draws[ slot ] )

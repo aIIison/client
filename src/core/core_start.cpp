@@ -60,7 +60,7 @@ namespace p2sr {
 	bool start_core( const boot::launch_options_t& options ) {
 		use_user_data( options );
 		const std::string user_data = user_data_in_use( );
-		// a restart from the game (#1019): its resume file, read once, before
+		// a restart from the game: its resume file, read once, before
 		// the client decides on instant savestates. a test run's restart
 		// names the script the new start runs.
 		game_restart::resume_t resume;
@@ -69,7 +69,7 @@ namespace p2sr {
 			g_client.resume_after_restart( resume );
 			early_log( "[p2sr] restart: back from a restart, %s instant savestates", resume.m_instant ? "with" : "without" );
 		}
-		// else the boot step's answer (#1218), which only it gives: taken
+		// else the boot step's answer, which only it gives: taken
 		// out of the environment, so a restart's new boot step speaks anew.
 		const bool asked_instant = os::environment_variable( game_restart::instant_variable ) == "1";
 		os::set_environment_variable( game_restart::instant_variable, "" );
@@ -81,7 +81,7 @@ namespace p2sr {
 			return false;
 
 		// a background game the scripts started (scripts/lib/game_process.ps1)
-		// runs at full speed although it never has focus (#563): the row is
+		// runs at full speed although it never has focus: the row is
 		// on from the start, through its setting, as the fixes only install at
 		// the first frame. such a game's data folder is the run's own.
 		if( options.m_no_focus_sleep ) {

@@ -16,8 +16,8 @@ namespace p2sr {
 		struct engine_signatures_t;
 	}
 
-	// the world overlay against the scene's depth (#408,
-	// docs/re/world_overlay.md). CViewRender::RenderView draws the world and
+	// the world overlay against the scene's depth
+	// (docs/re/world_overlay.md). CViewRender::RenderView draws the world and
 	// its entities, then calls DrawViewModels, which clears the depth while
 	// the player holds something; post-processing and the HUD follow. That
 	// call is patched: on the game thread the world drawing projects its
@@ -33,7 +33,7 @@ namespace p2sr {
 		// the game thread, inside a 3D view: a frame of the world drawing
 		// (ScreenLines::begin) filled for this view, or null for none. area:
 		// the view's rect on the screen, from its view setup (one player's
-		// part of the screen in split screen, #1081).
+		// part of the screen in split screen).
 		using project_fn_t = screen_frame_t* (*)( void* context, const screen_view_t& area );
 		// the render thread: frame drawn against the scene's depth; false
 		// when it couldn't be, and the UI draws it whole.

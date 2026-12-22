@@ -2,9 +2,9 @@
 
 #include <string>
 
-// a question before the game starts, for the boot step (#1218): one dialog
+// a question before the game starts, for the boot step: one dialog
 // with two labelled buttons, never Yes and No. not part of os.h;
-// dialog_windows.cpp (a Task dialog) and dialog_linux.cpp (none yet, #1200).
+// dialog_windows.cpp (a Task dialog) and dialog_linux.cpp (none yet).
 namespace p2sr::os {
 	enum class choice_t {
 		first,

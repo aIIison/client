@@ -37,7 +37,7 @@ namespace p2sr {
 		using changed_fn_t = void ( * )( void* context );
 		// it couldn't connect to the game; why, as one sentence.
 		using failed_fn_t = void ( * )( void* context, const char* why );
-		// the engine dropped this game from a map, and why (#1383). before is
+		// the engine dropped this game from a map, and why. before is
 		// the session as it was then: the next frame reads it again.
 		using disconnected_fn_t = void ( * )( void* context, disconnect_reason_t reason, const lobby_state_t& before );
 
@@ -154,7 +154,7 @@ namespace p2sr {
 		// data, settings its settings; either may be null.
 		static void read_session( const sdk::key_symbols_t& symbols, const sdk::key_values_t* system, const sdk::key_values_t* settings, lobby_state_t& state );
 
-		// the session's cheat mark (#849, docs/re/coop.md): the game's match
+		// the session's cheat mark (docs/re/coop.md): the game's match
 		// title puts game/sv_cheats in the session's settings once sv_cheats
 		// was on, and from then on the server's level end sends
 		// ChallengeModeCheatSession instead of the result.

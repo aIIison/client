@@ -23,10 +23,10 @@ namespace p2sr {
 	//
 	// each sample is one frame of the game thread, from its first frame
 	// stage to the next frame's, with the moments latency is made of
-	// (#1161, docs/re/latency.md): the last read of the input before the
+	// (docs/re/latency.md): the last read of the input before the
 	// frame renders, the end of its rendering, its Present on the
 	// presenting thread (the render worker with mat_queue_mode 2), and when
-	// the driver showed it (#1176, the client's Vulkan layer). a frame hands
+	// the driver showed it (the client's Vulkan layer). a frame hands
 	// its number to the presenting thread when it finishes rendering, and
 	// the next Present takes the oldest one: frames are presented once each
 	// and in order.

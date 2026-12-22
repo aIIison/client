@@ -15,8 +15,8 @@ namespace p2sr {
 	// the cvars the client's split-screen layout update writes, which a
 	// HoldFov keeps from being put back on every load (docs/re/fov.md).
 	enum class held_cvar_t : std::uint8_t {
-		fov,            // cl_fov (#210)
-		viewmodel_fov,  // cl_viewmodelfov, the portal gun's (#248)
+		fov,            // cl_fov
+		viewmodel_fov,  // cl_viewmodelfov, the portal gun's
 	};
 
 	// one of those writes as the signatures describe it: in each copy of the
@@ -53,7 +53,7 @@ namespace p2sr {
 	// and the name must lie in.
 	Address cvar_write_call( Address function, Address image_begin, Address image_end, std::ptrdiff_t search_length, const cvar_write_t& write ) noexcept;
 
-	// hold_fov (#210) and hold_viewmodel_fov (#248): the FOV the player sets
+	// hold_fov and hold_viewmodel_fov: the FOV the player sets
 	// (cl_fov, the Video page's Field of view; cl_viewmodelfov, its Portal
 	// gun field of view) holds through every load. the client's split-screen
 	// layout update (vgui_int.cpp) runs whenever the local player entity is

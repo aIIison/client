@@ -225,7 +225,7 @@ namespace p2sr::practice {
 			say( print, context, line );
 			return false;
 		}
-		// a guest's goes to its host; the answer says how it went (#1040).
+		// a guest's goes to its host; the answer says how it went.
 		if( m_sources.m_state->m_coop_role == coop_role_t::guest ) {
 			if( !m_sources.m_ask_host( m_sources.m_context, *bookmark ) ) {
 				say( print, context, "[p2sr] bookmark: the load couldn't be sent to your host" );
@@ -345,8 +345,8 @@ namespace p2sr::practice {
 	}
 
 	bool Practice::request_instant( bool load, std::size_t slot, print_fn_t print, void* context ) {
-		// online, the partner's game goes on and doesn't know of a load yet
-		// (#1626). split screen has both players in this game (#771).
+		// online, the partner's game goes on and doesn't know of a load yet.
+		// split screen has both players in this game.
 		const bool splitscreen = m_sources.m_splitscreen && m_sources.m_splitscreen( m_sources.m_context );
 		const bool tested      = m_sources.m_instant_online_test && m_sources.m_state->m_coop_role == coop_role_t::host;
 		if( m_sources.m_state->m_coop_role != coop_role_t::none && !splitscreen && !tested ) {
@@ -362,7 +362,7 @@ namespace p2sr::practice {
 		return true;
 	}
 
-	// savestates are instant ones or none (#1019): without them a save or
+	// savestates are instant ones or none: without them a save or
 	// load only says what they need.
 	bool Practice::savestate_ready( std::size_t slot, print_fn_t print, void* context ) {
 		if( !allowed( feature_t::savestates, "savestates", print, context ) || slot < 1 || slot > bookmark_slots )
@@ -642,7 +642,7 @@ namespace p2sr::practice {
 			// practice mode has cheats on from the start, not only once a
 			// tool is used; the value from before is put back on run mode.
 			// a coop guest's game can't change the host's. an sv_cheats
-			// still held from the last switch to run (#844) goes first, so
+			// still held from the last switch to run goes first, so
 			// the value from before is the one remembered.
 			practice.release_cheats( );
 			if( event.m_mode == run_mode_t::practice && practice.m_sources.m_state->m_coop_role != coop_role_t::guest )

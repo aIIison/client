@@ -158,7 +158,7 @@ namespace p2sr::ghost {
 
 	// a board run's demo on the run's own clock, as the board run's splits
 	// (demos::read_run_positions): a single player run from where its timer
-	// started (#928), a coop run on its commands' ticks (#1132). the other
+	// started, a coop run on its commands' ticks. the other
 	// robot's demo of a coop run never races: it isn't the player's track.
 	void Ghost::read_demo( job_t& job ) {
 		const std::string unreadable = std::string{ "the " } + race_label( job.m_race ) + "'s demo couldn't be read for the ghost";
@@ -233,7 +233,7 @@ namespace p2sr::ghost {
 	}
 
 	// on the timer's comparison or PB or a board demo moving: the run the
-	// splits compare against (#371), from its demo, or the local PB's file.
+	// splits compare against, from its demo, or the local PB's file.
 	// each loads once.
 	void Ghost::pick_ghost( ) {
 		const timer::Timer* timer = m_sources.m_timer;
@@ -246,7 +246,7 @@ namespace p2sr::ghost {
 		if( race != race_t::local_pb && m_sources.m_run_demo )
 			state = m_sources.m_run_demo( m_sources.m_context, m_map, race_comparison( race ), m_robot, path, sizeof( path ) );
 		// the board run is the PB but has no demo to race (yet): the local
-		// PB's ghost races meanwhile (#360).
+		// PB's ghost races meanwhile.
 		if( race == race_t::board_pb && state != demo_state_t::ready )
 			race = race_t::local_pb;
 		m_demo_state = state;
@@ -295,7 +295,7 @@ namespace p2sr::ghost {
 		auto* ghost          = static_cast< Ghost* >( context );
 		ghost->m_recording   = false;
 		const bool restarted = event.m_map && std::strncmp( ghost->m_map, event.m_map, sizeof( ghost->m_map ) ) == 0;
-		// a restart loads the same map again: the run racing there stays (#659).
+		// a restart loads the same map again: the run racing there stays.
 		if( restarted && ghost->m_ghost_ready )
 			return;
 
@@ -431,7 +431,7 @@ namespace p2sr::ghost {
 	void Ghost::frame( const game_state_t& state, float frame_time ) {
 		// the timer's time, which the splits use too: a coop guest's starts at
 		// the host's tick, a savestate takes it back, and a watched demo's run
-		// seeks (#716).
+		// seeks.
 		const timer::Timer* timer    = m_sources.m_timer;
 		const bool          counting = timer && timer->state( ) == timer::timer_state_t::running;
 		if( !m_recording && !( counting && timer->watching( ) ) ) {
@@ -597,12 +597,12 @@ namespace p2sr::ghost {
 		constexpr float trail_height{ 30.0f };
 		constexpr float trail_width{ 20.0f };
 
-		// the label (#875): over the head, standing or ducked.
+		// the label: over the head, standing or ducked.
 		constexpr float label_height{ 84.0f };
 		constexpr float ducked_label_height{ 48.0f };
 
-		// in the race's colour (race_colour): a flat fill at half opacity
-		// (#806), an outline halfway to white, and the trail.
+		// in the race's colour (race_colour): a flat fill at half opacity,
+		// an outline halfway to white, and the trail.
 		constexpr std::uint32_t fill_alpha{ 0x80u };
 		constexpr std::uint32_t rim_alpha{ 0xE6u };
 		constexpr std::uint32_t trail_alpha{ 0x80u };
@@ -740,7 +740,7 @@ namespace p2sr::ghost {
 		if( !m_sources.m_draw )
 			copy_text( drawing, "; not drawn: no UI" );
 		else if( m_shown ) {
-			// how far from the player it is, for the game tests (#1132).
+			// how far from the player it is, for the game tests.
 			char apart[ 32 ]{ };
 			if( m_apart >= 0.0f )
 				std::snprintf( apart, sizeof( apart ), ", %.0f units from you", static_cast< double >( m_apart ) );

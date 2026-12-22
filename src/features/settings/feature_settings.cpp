@@ -19,17 +19,17 @@ namespace p2sr::settings {
 		// before the features add theirs). every row a player switches has
 		// one; the rest are left out (FeatureSettings::listed), and so are
 		// fixes and menu takeovers that only correct the game, with nothing
-		// to lose by having them on (#310): they stay on, and p2sr_status
+		// to lose by having them on: they stay on, and p2sr_status
 		// lists them (fix_viewmodel, #546, and send_heavy_entities, #547,
 		// among them). keep_steam_logon and frametime_uncap have rows all
-		// the same, as the speedrun moderators asked (#1011). modpacks (#230) too:
+		// the same, as the speedrun moderators asked. modpacks too:
 		// the Modpacks page switches each modpack, so the row has nothing to
-		// add. nor do the tools that do nothing until the player uses them
-		// (#1088): savestates, bookmarks, noclip, timescale, segment loops,
+		// add. nor do the tools that do nothing until the player uses them:
+		// savestates, bookmarks, noclip, timescale, segment loops,
 		// custom EHM, the trigger editor and the recorded partner start from
 		// a bind or a button, so a switch adds nothing. they stay at their
 		// default, Run mode keeps the practice ones off, and their bind or
-		// button says why. a row's description is the player's (#872); without one it is
+		// button says why. a row's description is the player's; without one it is
 		// the feature table's help as a sentence, which reads well enough
 		// for the rows that don't name engine internals.
 		struct row_label_t {
@@ -90,7 +90,7 @@ namespace p2sr::settings {
 		      "Waits this many milliseconds at the end of every coop load, as SAR's sar_load_delay does. Coop runners use it to choose where Bridge Testing's ball cycle is when they start. 0: no wait." },
 		};
 
-		// switches that stand for several rows (#1169): fixes that do one
+		// switches that stand for several rows: fixes that do one
 		// job, with nothing to choose between them, share a row on the
 		// Performance page instead of each getting one. the group's row
 		// leads its members' section and is on while any member is; the
@@ -154,7 +154,7 @@ namespace p2sr::settings {
 
 		// a row that can have exceptions by place, and be held by a bind
 		// when it is on/off: every listed row but those read at the start only,
-		// and the load delay, a coop session's own value that nothing keeps (#1468).
+		// and the load delay, a coop session's own value that nothing keeps.
 		bool conditional_row( feature_t which ) noexcept {
 			return !start_only( which ) && which != feature_t::load_delay;
 		}
@@ -177,13 +177,13 @@ namespace p2sr::settings {
 		    { game_options::CvarRows::brightness_setting, game_options::CvarRows::fullbright_setting, "Turn Fullbright on to set its brightness" },
 		};
 
-		// the funnel row in a fullgame run, which keeps the game's (#1212).
+		// the funnel row in a fullgame run, which keeps the game's.
 		constexpr const char funnel_note[]{ "A fullgame run keeps the funnel on. Challenge mode runs and Practice mode can switch it off." };
 
 		constexpr const char pending_note[]{ "Not approved for runs yet: while it's on, the run badge says so" };
 
 		// the settings that belong to a feature without being its on/off
-		// row (#1102): its tool row (session_rows.h) and its tuning. A
+		// row: its tool row (session_rows.h) and its tuning. A
 		// practice_only feature's are locked in Run mode, as its row is.
 		struct owned_setting_t {
 			const char* m_setting;
@@ -802,7 +802,7 @@ namespace p2sr::settings {
 			copy_text( note, size, self.m_locked_note );
 			return;
 		}
-		// Run mode locks a Settings section's practice-only rows (#1102); the
+		// Run mode locks a Settings section's practice-only rows; the
 		// Session settings panel says so once at its top instead.
 		if( self.m_installed && self.run_mode( ) ) {
 			const char*       sections[ max_practice_sections ]{ };
@@ -1075,7 +1075,7 @@ namespace p2sr::settings {
 			return false;
 		}
 
-		// where an exception holds (#1269), the row says what it is there.
+		// where an exception holds, the row says what it is there.
 		const auto elsewhere = [ & ] {
 			const exception_t*    place = self.holding_here( setting );
 			const setting_info_t* info  = self.m_config->info( setting );
@@ -1086,13 +1086,13 @@ namespace p2sr::settings {
 			return true;
 		};
 
-		// a locked section (#1012): the row keeps the value it has and only
+		// a locked section: the row keeps the value it has and only
 		// fades; the note is once under the heading (heading_state).
 		const auto section_locked = [ & ] {
 			return self.section_lock( setting ) != nullptr;
 		};
 
-		// what a feature that works still needs (#1019).
+		// what a feature that works still needs.
 		const auto needs = [ & ]( feature_t owner ) {
 			const char* need = owner != feature_t::count && sources.m_need ? sources.m_need( sources.m_context, owner ) : nullptr;
 			if( !need || !need[ 0 ] )
@@ -1103,7 +1103,7 @@ namespace p2sr::settings {
 
 		const feature_t which = self.feature_of( setting );
 		if( which == feature_t::count ) {
-			// a practice-only tool's own row or tuning (#1102): locked in Run
+			// a practice-only tool's own row or tuning: locked in Run
 			// mode, keeping its value; its section or panel says why once.
 			if( section_locked( ) || self.practice_locked( setting ) )
 				return true;
@@ -1133,8 +1133,8 @@ namespace p2sr::settings {
 		const run_mode_t   mode        = sources.m_mode ? sources.m_mode( sources.m_context ) : run_mode_t::run;
 		const bool         run_allowed = sources.m_run_allowed && sources.m_run_allowed( sources.m_context, which );
 		if( status == run_status_t::practice_only && mode == run_mode_t::run && !run_allowed ) {
-			// locked; the Session settings panel says why once (#1079). The
-			// funnel is a run option, so its row says it itself (#1212).
+			// locked; the Session settings panel says why once. The
+			// funnel is a run option, so its row says it itself.
 			if( which == feature_t::funnel_into_portals )
 				copy_text( note, size, funnel_note );
 			return true;
@@ -1146,7 +1146,7 @@ namespace p2sr::settings {
 		// a row that doesn't act here says so first: its value isn't used.
 		if( elsewhere( ) )
 			return false;
-		// a rate the rules allow only from a minimum on (#580): below it the
+		// a rate the rules allow only from a minimum on: below it the
 		// row is off in Run mode, and the note says so there.
 		const int minimum = feature_info( which ).m_run_minimum;
 		if( minimum > 0 && mode == run_mode_t::run ) {

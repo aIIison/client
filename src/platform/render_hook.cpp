@@ -172,8 +172,8 @@ namespace p2sr {
 
 			// the device is found as soon as the shader device initialises (its
 			// global is null before), long before client.dll identifies the
-			// game, so the boot screen draws from the engine's start-up
-			// (#1226). the time limit above ends the wait.
+			// game, so the boot screen draws from the engine's start-up.
+			// the time limit above ends the wait.
 			if( !game::portal2_engine_signatures( ).dxvk_device ) {
 				set_state( render_state_t::no_device );
 				return;
@@ -266,8 +266,8 @@ namespace p2sr {
 		}
 
 		// the frame this Present shows, for the frame trace and the vendor's
-		// path (#1177): the client's Vulkan layer carries both to the
-		// Vulkan present, which DXVK makes later on its own thread (#1176).
+		// path: the client's Vulkan layer carries both to the
+		// Vulkan present, which DXVK makes later on its own thread.
 		const std::uint32_t traced = metrics ? metrics->present_frame( called ) : 0;
 		const std::uint64_t frame  = own ? vulkan_layer( ).present_begin( traced ) : 0;
 		// a device we don't draw on, or after remove: straight through.
@@ -284,8 +284,8 @@ namespace p2sr {
 	}
 
 	// RmlUi on the device, once; with with_input the window's input too,
-	// which the UI takes only after the engine's own window handlers are in
-	// (#1220, #1226). on the presenting thread.
+	// which the UI takes only after the engine's own window handlers are in.
+	// on the presenting thread.
 	bool RenderHook::attach( UiBackend& backend, bool with_input ) {
 		const bool attached = m_attached.load( std::memory_order_relaxed );
 		if( m_attach_failed.load( std::memory_order_relaxed ) || ( attached && ( !with_input || m_input_attached ) ) )
@@ -336,7 +336,7 @@ namespace p2sr {
 		if( !m_load_presents.load( std::memory_order_relaxed ) || m_present_failed || !device )
 			return false;
 		// before the engine's first frame the UI may not be on the device
-		// yet; it starts here without the window's input (#1226).
+		// yet; it starts here without the window's input.
 		if( !attach( UiBackend::instance( ), false ) )
 			return false;
 
@@ -378,7 +378,7 @@ namespace p2sr {
 				display->before_reset( parameters );
 			// a switch into or out of exclusive fullscreen hooks or unhooks
 			// DXVK's own window handler; the UI's input routing steps out
-			// for it and comes back first after, whatever DXVK did (#1220).
+			// for it and comes back first after, whatever DXVK did.
 			os::suspend_window_input( );
 		}
 

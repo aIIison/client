@@ -16,13 +16,13 @@
 #include <string>
 #include <vector>
 
-// the SAR setup import's review (#1243), from Settings > General > Import:
+// the SAR setup import's review, from Settings > General > Import:
 // the cfg files found, in a tree as they run each other, each with a switch
 // and Add file for one the player picks; then every change before it
 // happens: each key's bind old and new, the settings, the new custom actions
 // and trigger sets, what becomes a load rule and what is skipped with why.
-// Nothing changes until Apply. A big setup stays quick to go through
-// (#1254): one search over every section, sections and file trees that
+// Nothing changes until Apply. A big setup stays quick to go through:
+// one search over every section, sections and file trees that
 // fold, where each line comes from (its cfg line on hover), a switch on
 // each line and the keyboard. Everything on the game thread; the picker runs
 // on its own and is polled on frames while the screen is up.

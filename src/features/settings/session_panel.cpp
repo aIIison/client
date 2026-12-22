@@ -120,7 +120,7 @@ namespace p2sr::settings {
 		return where;
 	}
 
-	// the sections show where they apply (#1212): Run mode hides the practice
+	// the sections show where they apply: Run mode hides the practice
 	// ones and says once where they are; a change (the pause menu's switch, a
 	// partner joining) lays the rows out again, and a section that comes
 	// fades in. Compared field by field, so nothing changes while still.
@@ -131,7 +131,7 @@ namespace p2sr::settings {
 
 		// the first section (Run) stays as it is; every row after it waits
 		// a frame unseen, then fades in, as a new section or one that moved
-		// down (#1219).
+		// down.
 		const SettingsModel& rows  = m_sources.m_settings->page_model( );
 		const std::size_t    count = rows.listed_count( ) ? *rows.listed_count( ) : 0;
 		std::size_t          kept  = count;
@@ -172,7 +172,7 @@ namespace p2sr::settings {
 		panel.m_fresh = false;
 		panel.settle( );
 		panel.refresh_where( );
-		// a tool's bind ran while the panel shows: its row follows (#1102).
+		// a tool's bind ran while the panel shows: its row follows.
 		panel.m_sources.m_settings->refresh_tools( );
 		if( map_started( event ) && ( !panel.m_sources.m_active || panel.m_sources.m_active( panel.m_sources.m_context ) ) )
 			return;

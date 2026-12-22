@@ -11,7 +11,7 @@
 // real store; menu_screen binds it to the UI.
 namespace p2sr::menu {
 	// one recent PB as RML binds it: the chamber's newest, one row per
-	// chamber (#877).
+	// chamber.
 	struct recent_pb_t {
 		std::int32_t m_index;                 // its place in the list, for a click
 		char         m_map[ max_store_map ];  // map file, which a click opens

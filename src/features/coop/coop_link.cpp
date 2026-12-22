@@ -478,14 +478,14 @@ namespace p2sr::coop {
 		m_mode_wait      = 0;
 		m_host_mode      = false;
 		m_mode_pending   = false;
-		// the restart request (#993).
+		// the restart request.
 		m_restart_ready        = false;
 		m_restart_known        = false;
 		m_restart_wait         = 0;
 		m_restarts             = 0;
 		m_restart_seen[ 0 ]    = '\0';
 		m_restart_pending[ 0 ] = '\0';
-		// the guest's bookmark (#1040).
+		// the guest's bookmark.
 		m_teleport_window       = 0.0f;
 		m_teleport_window_count = 0;
 		m_teleport_role         = coop_role_t::none;
@@ -607,21 +607,21 @@ namespace p2sr::coop {
 			return false;
 
 		follow_role( );
-		// the host's mode line, the link on or not (#844).
+		// the host's mode line, the link on or not.
 		if( count >= 1 && arguments && arguments[ 0 ] && std::strcmp( arguments[ 0 ], mode_line_kind ) == 0 ) {
 			if( !guest_take_mode( count - 1, arguments + 1 ) )
 				return false;
 			++m_lines;
 			return true;
 		}
-		// the host's answer to a restart request, the link on or not (#993).
+		// the host's answer to a restart request, the link on or not.
 		if( count >= 1 && arguments && arguments[ 0 ] && std::strcmp( arguments[ 0 ], restart_line_kind ) == 0 ) {
 			if( !guest_take_restart( count - 1, arguments + 1 ) )
 				return false;
 			++m_lines;
 			return true;
 		}
-		// the host's answer to a bookmark load, the link on or not (#1040).
+		// the host's answer to a bookmark load, the link on or not.
 		if( count >= 1 && arguments && arguments[ 0 ] && std::strcmp( arguments[ 0 ], teleport_line_kind ) == 0 ) {
 			if( !guest_take_teleport( count - 1, arguments + 1 ) )
 				return false;
@@ -1079,7 +1079,7 @@ namespace p2sr::coop {
 	void Link::on_frame( void* context, const frame_event_t& event ) {
 		auto* link = static_cast< Link* >( context );
 		link->teleport_follow_role( );
-		// the guest's requests in the second that runs (#1040).
+		// the guest's requests in the second that runs.
 		link->m_teleport_window += event.m_frame_time;
 		if( link->m_teleport_window >= 1.0f ) {
 			link->m_teleport_window       = 0.0f;
@@ -1349,7 +1349,7 @@ namespace p2sr::coop {
 		link->follow_role( );
 
 		// a level timed by the rules counts from here on: the guest's from
-		// this tick too, not from the level start (#444).
+		// this tick too, not from the level start.
 		const fullgame::Timer* timer = link->m_sources.m_fullgame;
 		if( timer && timer->coop_rules( ) )
 			link->host_fullgame_level( event.m_tick, event.m_map, link->m_host_fullgame.m_resume );
@@ -1455,7 +1455,7 @@ namespace p2sr::coop {
 			               static_cast< unsigned >( m_dropped ), m_partner_pb == no_time ? "unknown" : "known" );
 		print( context, line );
 
-		// who restarts what (#993): either player restarts a chamber through
+		// who restarts what: either player restarts a chamber through
 		// the host's server; a run only through the host's client.
 		if( role == coop_role_t::host && partner == coop_partner_t::p2sr )
 			std::snprintf( line, sizeof( line ), "[p2sr]   coop restart: the guest's Restart asks this client, %u taken", static_cast< unsigned >( m_restarts ) );

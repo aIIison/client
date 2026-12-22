@@ -12,7 +12,7 @@ namespace p2sr {
 		if( !view.m_shown )
 			return;
 
-		// a delta or nothing (#1127): before the player is there, or without
+		// a delta or nothing: before the player is there, or without
 		// the same player in the comparison, a dash, never gold; muted until
 		// reached.
 		view.m_reached  = pill.m_ticks != no_time;

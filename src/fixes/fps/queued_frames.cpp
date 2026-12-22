@@ -238,7 +238,7 @@ namespace p2sr {
 			return false;
 		}
 		// without the drain before ForceSingleThreaded a save can leave a
-		// frame in the private context (#201), so the ring needs both.
+		// frame in the private context, so the ring needs both.
 		if( !m_force_single.install( force_single.as< void* >( ), game->materials_force_single_threaded_prologue, reinterpret_cast< void* >( &ForceSingleThreaded ) ) ) {
 			m_begin_frame.remove( );
 			m_end_frame.remove( );
@@ -696,7 +696,7 @@ namespace p2sr {
 	// queued contexts and renders on the hardware context from then on; the
 	// private third is not among them. A frame being recorded into it would
 	// stay in its call queue, and its replay after the ring resumes ran
-	// functors whose objects were long gone (#201). Draining first waits for
+	// functors whose objects were long gone. Draining first waits for
 	// every job and replays that frame here, in order, as the engine does
 	// with its own two.
 	void P2SR_THISCALL_HOOK QueuedFrames::ForceSingleThreaded( sdk::CMaterialSystem* self P2SR_EDX ) {

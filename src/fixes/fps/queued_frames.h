@@ -40,7 +40,7 @@ namespace p2sr {
 
 		// frees the third context once no frame is queued; the next queued
 		// frame makes it again. it refers to the engine's memory, so a
-		// savestate (#619) that brings an older state of it back can't keep it.
+		// savestate that brings an older state of it back can't keep it.
 		// game thread only.
 		void release_context( );
 

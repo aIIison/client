@@ -27,8 +27,8 @@
 #include <vector>
 
 // the in-run HUD (docs/mockups/hud.png): a registry of HUD elements whose
-// visibility, position and options (#500) live in hud_layouts.json, one layout
-// per mode picked automatically (#336), and the client's own
+// visibility, position and options live in hud_layouts.json, one layout
+// per mode picked automatically, and the client's own
 // elements (timer with splits, speed, inputs, attempt, status chips, the
 // position, angles and velocity readouts, the performance overlay, the
 // practice layout's jump stats and strafe sync, and the coop connection) fed
@@ -82,15 +82,15 @@ namespace p2sr::hud {
 		// when it is added; null for an element without options of its own
 		// (a mod's). the common ones (size, opacity, background) need no
 		// help from it: the registry applies them to every element through
-		// Ui::set_hud_element_style (#512).
+		// Ui::set_hud_element_style.
 		options_fn_t m_apply{ };
 		void*        m_apply_context{ };
 
-		// who adds it, the group the editor's picker lists it under (#585):
+		// who adds it, the group the editor's picker lists it under:
 		// empty for the client's own, else the mod's name.
 		std::string m_source{ };
 
-		// shown only in the practice layout, so never in Run mode (#615): the
+		// shown only in the practice layout, so never in Run mode: the
 		// other layouts read it as hidden and refuse to show it, and the
 		// editor's picker lists it only while the practice layout is edited.
 		bool m_practice_only{ };
@@ -106,7 +106,7 @@ namespace p2sr::hud {
 		return { default_layout( element ), element.m_visible && ( element.m_hidden_in & layout_bit( layout ) ) == 0 };
 	}
 
-	// elements with a placement in each layout (#336), kept in
+	// elements with a placement in each layout, kept in
 	// <user data>/hud_layouts.json (hud_layouts_file.h) with each layout's
 	// name, and applied when the selected layout or a placement changes.
 	// The file is read at install and written by save_file( ), which the
@@ -123,9 +123,9 @@ namespace p2sr::hud {
 		// reads the layouts from folder's hud_layouts.json; folder may be
 		// null or empty: the layouts are kept here and never written. Without
 		// the file the config's older values move in once (migrating( )):
-		// hud.<layout>.<id> and hud_name.<layout> (#1330), and from before
-		// those the single layout's hud_<id>_visible, _anchor, _x and _y
-		// (#336). config may be null: nothing moves.
+		// hud.<layout>.<id> and hud_name.<layout>, and from before
+		// those the single layout's hud_<id>_visible, _anchor, _x and _y.
+		// config may be null: nothing moves.
 		void install( Ui& ui, Config* config, const char* folder = nullptr );
 
 		// writes what changed first.
@@ -192,7 +192,7 @@ namespace p2sr::hud {
 		placement_t placement( std::size_t index, layout_id_t layout ) const noexcept;
 		bool        set_placement( std::size_t index, layout_id_t layout, const placement_t& placement );
 
-		// the element's options (#500): its table, and its values in the
+		// the element's options: its table, and its values in the
 		// selected layout or any. an index past count( ) has no options.
 		option_table_t  options( std::size_t index ) const noexcept;
 		option_values_t values( std::size_t index ) const noexcept;
@@ -218,7 +218,7 @@ namespace p2sr::hud {
 		void show( std::size_t index, const layout_t& layout, bool visible );
 
 		// every element faded out, whatever the layout says, and back in (a
-		// demo's hidden UI, #717).
+		// demo's hidden UI).
 		void set_away( bool away );
 
 		bool away( ) const noexcept {
@@ -227,7 +227,7 @@ namespace p2sr::hud {
 
 		// the elements at the bottom edge move up, clear of the demo
 		// playback bar while it shows, or back in their places once it is
-		// hidden (#948). the move starts at the next tick( ) and tweens over
+		// hidden. the move starts at the next tick( ) and tweens over
 		// screen_fade_seconds, eased out, from wherever they are.
 		void set_lifted( bool lifted );
 
@@ -244,7 +244,7 @@ namespace p2sr::hud {
 		// has nothing to show (the fullgame timer while it is off).
 		void hold( const char* id, bool held );
 
-		// a layout's name, the one it is shared under (#616); "" for none.
+		// a layout's name, the one it is shared under; "" for none.
 		const std::string& name( layout_id_t layout ) const noexcept;
 		void               set_name( layout_id_t layout, const std::string& name );
 
@@ -322,8 +322,8 @@ namespace p2sr::hud {
 		std::vector< entry_t > m_elements;
 	};
 
-	// one row of the timer's split list. Its delta is only ever a delta
-	// (#1127): the time this attempt reached the split (in coop the later
+	// one row of the timer's split list. Its delta is only ever a delta:
+	// the time this attempt reached the split (in coop the later
 	// of the two players, when both have) minus the comparison's time for
 	// it. A split not reached yet has none; its time column shows the
 	// comparison's time as the target instead.
@@ -347,17 +347,17 @@ namespace p2sr::hud {
 
 		// lights the row up for a moment after its segment set a gold
 		// (gold_flash_seconds, #613). comparing against the golds is the
-		// Best segments comparison; the row has no time save (#1211).
+		// Best segments comparison; the row has no time save.
 		bool m_flash;
 
-		// a coop checkpoint's players (#723, #1101): each one's pill against
+		// a coop checkpoint's players: each one's pill against
 		// the same player in the comparison; neither shown for a split of
 		// no player's.
 		pill_view_t m_blue{ };
 		pill_view_t m_orange{ };
 	};
 
-	// whether a split row shows (#1127): one the comparison never reached
+	// whether a split row shows: one the comparison never reached
 	// (it has no time there, for either player) is hidden unless this
 	// attempt reached it, by either player. a comparison without splits (a
 	// WR known by its final time only) hides none, so the whole set shows.
@@ -417,10 +417,10 @@ namespace p2sr::hud {
 	};
 	bool hold_key( key_hold_t& key, bool seen, double now, double hold ) noexcept;
 
-	// the connection to the coop partner (EngineBridge::coop_connection, #612).
+	// the connection to the coop partner (EngineBridge::coop_connection).
 	using connection_fn_t = coop_connection_t ( * )( void* context );
 
-	// the frames' latencies (#1207), from the one source behind p2sr_trace
+	// the frames' latencies, from the one source behind p2sr_trace
 	// and p2sr_latency_timings: delay and render say which the performance
 	// overlay shows (the input delay or its graph, the render time); the
 	// source times only those, and stops when both are false. it writes the
@@ -442,7 +442,7 @@ namespace p2sr::hud {
 		// may be null: the coop connection element stays hidden.
 		connection_fn_t m_connection;
 		void*           m_connection_context;
-		// the recording player at this moment while a demo plays (#717);
+		// the recording player at this moment while a demo plays;
 		// m_known false, or null here, and the HUD shows no values of theirs.
 		player_state_t ( *m_demo_player )( void* context ){ };
 		void* m_demo_player_context{ };
@@ -450,7 +450,7 @@ namespace p2sr::hud {
 		latency_fn_t m_latency{ };
 		void*        m_latency_context{ };
 		// the view offset (the eye less the origin) of the player whose
-		// values the HUD shows (EngineBridge::player_view_offset, #1405), read
+		// values the HUD shows (EngineBridge::player_view_offset), read
 		// only while the position element shows and points at the eye. false
 		// or null: the eye isn't known, and the element shows no values.
 		bool ( *m_view_offset )( void* context, vector_t& offset ){ };
@@ -488,7 +488,7 @@ namespace p2sr::hud {
 		// chip takes the level's class (run_mode::level_class), as every
 		// screen's badge does, so it shows the badge's colours. the client
 		// hands it over only when it changed, and an unchanged one pushes
-		// nothing. while a demo plays the chip says "Demo" instead (#875), in
+		// nothing. while a demo plays the chip says "Demo" instead, in
 		// practice's colours: the badge is about the game being played.
 		void set_badge( const char* text, run_mode::badge_level_t level );
 
@@ -533,13 +533,13 @@ namespace p2sr::hud {
 		}
 
 		// the splits panel's label: what is compared and its final time,
-		// "vs PB 17.02", "vs AngerySnek (WR) 16.31", "vs Rex (#2) 16.33".
+		// "vs PB 17.02", "vs AngerySnek (WR) 16.31", "vs Rex 16.33".
 		const char* comparison_text( ) const noexcept {
 			return m_comparison;
 		}
 
-		// the chamber's sum of best with this attempt's golds (#613,
-		// Timer::chamber_sum_of_best); "—" without a gold for every split.
+		// the chamber's sum of best with this attempt's golds
+		// (Timer::chamber_sum_of_best); "—" without a gold for every split.
 		const char* sum_of_best_text( ) const noexcept {
 			return m_sum_of_best;
 		}
@@ -637,7 +637,7 @@ namespace p2sr::hud {
 			return m_performance;
 		}
 
-		// the jump stats element's values as shown (#615): the last jump's
+		// the jump stats element's values as shown: the last jump's
 		// speed gain, takeoff speed, distance and height; "" before they
 		// first showed.
 		const char* jump_text( std::size_t value ) const noexcept {
@@ -649,7 +649,7 @@ namespace p2sr::hud {
 			return m_movement.m_sync.m_text;
 		}
 
-		// the coop connection element as shown (#612).
+		// the coop connection element as shown.
 		const connection_view_t& connection( ) const noexcept {
 			return m_connection.view( );
 		}
@@ -671,7 +671,7 @@ namespace p2sr::hud {
 		// differently, or every axis with force (the editor's preview, where
 		// the picker can turn any element on).
 		void show_readout( std::size_t readout, bool force );
-		// the view offset again, for a position element pointing at the eye (#1405).
+		// the view offset again, for a position element pointing at the eye.
 		void read_eye( );
 
 		// the performance overlay: one frame while it shows (every part in
@@ -685,7 +685,7 @@ namespace p2sr::hud {
 		void stop_performance( );
 		void measure_latency( bool delay, bool render );
 
-		// the values' widths (#1206): the next narrowing due, and the
+		// the values' widths: the next narrowing due, and the
 		// narrowings due by now.
 		void note_widths( );
 		void settle_widths( );
@@ -855,10 +855,10 @@ namespace p2sr::hud {
 		std::size_t       m_connection_index{ static_cast< std::size_t >( -1 ) };
 		bool              m_connection_held{ };
 		bool              m_connection_live{ };
-		bool              m_connection_sample{ };  // the editor's sample shows, dimmed (#875)
+		bool              m_connection_sample{ };  // the editor's sample shows, dimmed
 
 		// the splits' partner column, and the partner's robot: orange while
-		// this player hosts (#875).
+		// this player hosts.
 		bool m_partner_column{ };
 		bool m_partner_orange{ };
 

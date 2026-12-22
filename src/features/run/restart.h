@@ -14,17 +14,17 @@
 #include <cstdint>
 
 // restart (task 3.3): p2sr_restart, which the Restart bind on the Controls
-// page runs (#424), restarts the challenge mode chamber the way the game's
+// page runs, restarts the challenge mode chamber the way the game's
 // own Restart does (restart_level, or mp_restart_level for a coop host;
 // docs/re/restart.md), so the attempt ends as a normal reset. In practice
-// mode it restarts any level the same way, challenge mode or not (#832).
-// Out of challenge mode in run mode it resets the fullgame category's run
-// (#400): the run ends
+// mode it restarts any level the same way, challenge mode or not.
+// Out of challenge mode in run mode it resets the fullgame category's run:
+// the run ends
 // as a reset and the category starts again as the Fullgame screen's Play
 // starts it (a run save loads, or the first map starts; a coop host resets
-// both players' progress first and waits until it arrived, #399, #1376). Auto-restart (row auto_restart)
+// both players' progress first and waits until it arrived). Auto-restart (row auto_restart)
 // restarts the chamber once the attempt falls further behind PB pace than a
-// margin; it never resets a fullgame run. A coop guest's Restart (#993) has
+// margin; it never resets a fullgame run. A coop guest's Restart has
 // the host restart for both: a level through the host's server, which takes
 // mp_restart_level from either player, a run by asking a P2SR host's client
 // over the coop link. A guest is told when the restart didn't show.
@@ -43,20 +43,20 @@ namespace p2sr::restart {
 	// a margin in seconds as whole ticks (rounded to nearest), never negative.
 	std::int32_t margin_ticks( float seconds, float interval_per_tick ) noexcept;
 
-	// what the Restart key does in this state (#400).
+	// what the Restart key does in this state.
 	enum class reset_kind_t : std::uint8_t {
 		chamber,      // restart the chamber (or in practice the level): m_target is the command
 		load_save,    // end the fullgame run as a reset, load the run save m_target
 		start_map,    // end it, start the category's first map m_target
 		coop_map,     // a coop host: end it, reset both players' progress, start m_target for both
 		unavailable,  // nothing: m_why says why
-		// a coop guest (#993), whose restart is the host's:
+		// a coop guest, whose restart is the host's:
 		host_level,  // the host's server restarts the level for both: m_target is the command it takes from either player
 		host_run,    // the host's client resets the run for both, asked over the coop link (a stock host can't be)
 	};
 
 	// how long a guest waits for its restart to show before it says the
-	// host didn't (#993): the level ending, or the host's answer.
+	// host didn't: the level ending, or the host's answer.
 	inline constexpr float host_answer_seconds{ 1.5f };
 
 	struct reset_plan_t {
@@ -67,26 +67,26 @@ namespace p2sr::restart {
 
 	// in a challenge mode chamber, or in practice in any map, the level
 	// restarts (a coop guest's through the host's server, which restarts
-	// both, #993); anywhere else the fullgame category's run starts again
+	// both); anywhere else the fullgame category's run starts again
 	// from its start (start_plan), a coop category's by the host of a coop
-	// game (its guest asks the host, #993), and a Solo Co-op one not yet
-	// (#401). Without a fullgame timer (null category) only chambers
+	// game (its guest asks the host), and a Solo Co-op one not yet.
+	// Without a fullgame timer (null category) only chambers
 	// restart.
 	reset_plan_t plan_reset( const game_state_t& state, const fullgame::category_t* category, const fullgame::start_choice_t* choice, bool practice = false ) noexcept;
 
 	// ---- the feature --------------------------------------------------------------
 
 	// how a fullgame run starts again, as the Fullgame screen's Play does
-	// it (#400); the client's own, kept out of the run mode (a reset in
+	// it; the client's own, kept out of the run mode (a reset in
 	// practice stays in practice).
 	struct reset_actions_t {
 		bool ( *m_load )( void* context, const char* save );  // false when the save isn't there
 		bool ( *m_start )( void* context, const char* map );
 		void* m_context;
 		// a coop run's progress reset on the host's server, as the coop
-		// lobby's (#399, #1343); without m_command a coop run doesn't restart.
+		// lobby's; without m_command a coop run doesn't restart.
 		coop_lobby::reset_calls_t m_coop{ };
-		// how that reset is seen to arrive: the course starts once it has (#1376).
+		// how that reset is seen to arrive: the course starts once it has.
 		coop_lobby::reset_wait_calls_t m_coop_wait{ };
 		coop_partner_t ( *m_partner )( void* context ){ };  // null: no partner to wait for
 	};
@@ -100,13 +100,13 @@ namespace p2sr::restart {
 		void*               m_run_context;
 		print_fn_t          m_print;  // null prints nothing
 		void*               m_print_context;
-		// the fullgame reset (#400); with a null timer only chambers restart.
+		// the fullgame reset; with a null timer only chambers restart.
 		fullgame::Timer* m_fullgame{ };
 		reset_actions_t  m_reset{ };
-		// the run mode: in practice any level restarts (#832); null is run mode.
+		// the run mode: in practice any level restarts; null is run mode.
 		run_mode_t ( *m_mode )( void* context ){ };
 		void* m_mode_context{ };
-		// a coop guest's run reset (#993): asks the host's client over the
+		// a coop guest's run reset: asks the host's client over the
 		// coop link; false when the host doesn't run P2SR Client or the
 		// request couldn't go out. null: the guest can't ask.
 		bool ( *m_ask_host )( void* context ){ };
@@ -145,15 +145,15 @@ namespace p2sr::restart {
 			return m_auto_restarts;
 		}
 
-		// a coop guest's run reset (#993): the host's answer, from the coop link.
+		// a coop guest's run reset: the host's answer, from the coop link.
 		void host_answered( coop::restart_answer_t answer );
 
-		// a guest's restart still waits to show (#993).
+		// a guest's restart still waits to show.
 		bool waiting( ) const noexcept {
 			return m_waiting;
 		}
 
-		// a coop run's progress reset is on its way; the course starts after it (#1376).
+		// a coop run's progress reset is on its way; the course starts after it.
 		bool resetting( ) const noexcept {
 			return m_reset_map != nullptr;
 		}
@@ -169,7 +169,7 @@ namespace p2sr::restart {
 		bool reset_run( const reset_plan_t& plan );
 		bool start_run( const char* map );
 
-		// a coop run's progress reset on its way to both games (#1376): the
+		// a coop run's progress reset on its way to both games: the
 		// course starts once it arrived.
 		bool reset_coop( const char* map );
 		void wait_for_reset( float frame_time );
@@ -192,7 +192,7 @@ namespace p2sr::restart {
 		std::size_t   m_seen_splits{ };  // splits already checked
 		std::uint32_t m_auto_restarts{ };
 
-		// a guest's restart waiting to show (#993): its kind and the time it waited.
+		// a guest's restart waiting to show: its kind and the time it waited.
 		bool         m_waiting{ };
 		reset_kind_t m_wait_kind{ reset_kind_t::host_level };
 		float        m_waited{ };

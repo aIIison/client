@@ -10,7 +10,7 @@
 #include <vector>
 
 // the layout of the verification data in a demo: the speedrun moderators'
-// Plugin Demo Data format (#1018, docs/verification.md has the client's
+// Plugin Demo Data format (docs/verification.md has the client's
 // namespace in full), with the client as the one writer and signer the
 // format gives SourceAutoRecord. SAR is a reference only; this is written
 // from the format, not from its code.
@@ -50,7 +50,7 @@ namespace p2sr::demos::stamp {
 		message_record        = 0x00,  // u8 count, then entries: the loaded-plugin record from here on
 		message_record_more   = 0x01,  // u8 count, then entries: more of the record just before
 		message_variable      = 0x02,  // name, value: a console variable at the start, then each change (SAR's 0x02)
-		message_pause         = 0x08,  // u32 ticks paused, u8 timed (SAR's 0x08), u32 ticks the timer counted (#1341)
+		message_pause         = 0x08,  // u32 ticks paused, u8 timed (SAR's 0x08), u32 ticks the timer counted
 		message_speedrun      = 0x0a,  // a finished run's splits (SAR's 0x0a)
 		message_timestamp     = 0x0b,  // u16 year, u8 month (0-11), day, hour, minute, second; UTC (SAR's 0x0b)
 		message_file          = 0x0c,  // u32 CRC-32, path: a game file runs depend on (SAR's 0x0c)
@@ -69,8 +69,8 @@ namespace p2sr::demos::stamp {
 		message_hash_missing  = 0x2b,  // file (as its record entry names it), reason: a listed library whose hash couldn't be read
 		message_run_save      = 0x2c,  // start, u32 ticks, file, BLAKE3 (32 bytes, zeros: unreadable): the save a fullgame run started from
 		message_dropped       = 0x2d,  // u32 count, from map, to map: messages the wait across a level change had no room for
-		message_input         = 0x30,  // "press <key>" or "release <key>", its Action commands ("; " between them): a key's press or release that ran one (#1342)
-		message_place         = 0x31,  // setting, value, place (empty: the row's own value is back), trigger: a value by place holding at the start, or set or taken back by the client (#1339)
+		message_input         = 0x30,  // "press <key>" or "release <key>", its Action commands ("; " between them): a key's press or release that ran one
+		message_place         = 0x31,  // setting, value, place (empty: the row's own value is back), trigger: a value by place holding at the start, or set or taken back by the client
 	};
 
 	// what a loaded-plugin entry is.
@@ -82,7 +82,7 @@ namespace p2sr::demos::stamp {
 
 	// one loaded library: kind, name (empty for none), file name (a path
 	// relative to the game folder, with '/', for a first-party one) and the
-	// BLAKE3 of the file, all zeros when it couldn't be read (#1340). on
+	// BLAKE3 of the file, all zeros when it couldn't be read. on
 	// disk: u8 kind, u8 length and the name, u8 length and the file name, 32
 	// hash bytes.
 	struct plugin_entry_t {
@@ -162,21 +162,21 @@ namespace p2sr::demos::stamp {
 	MessageWriter timestamp( std::int64_t unix_time ) noexcept;
 	MessageWriter file_checksum( std::uint32_t crc, const char* path ) noexcept;
 	// a pause: how long it lasted, and the ticks the fullgame timer added for
-	// it by its own count (#1341); timed when it added any.
+	// it by its own count; timed when it added any.
 	MessageWriter pause( std::uint32_t ticks, std::uint32_t counted ) noexcept;
-	// a key's press or release in Run mode (#1342): its engine name ("SPACE")
+	// a key's press or release in Run mode: its engine name ("SPACE")
 	// and the Action commands its bind ran, "; " between them.
 	MessageWriter input( bool pressed, const char* key, const char* actions ) noexcept;
 	MessageWriter hash_missing( const char* file, const char* reason ) noexcept;
 	// how many of the client's messages were dropped while a level change
-	// held them (#1345), and between which maps (empty: not known).
+	// held them, and between which maps (empty: not known).
 	MessageWriter dropped( std::uint32_t count, const char* from, const char* to ) noexcept;
-	// a fullgame run's save start (#1344): the start's id ("vault",
+	// a fullgame run's save start: the start's id ("vault",
 	// "container_ride"), the time it gives the run in ticks, the save's file
 	// name and its BLAKE3 (zeros when it couldn't be read).
 	MessageWriter run_save( const char* start, std::int32_t ticks, const char* file, const blake3_digest_t& digest ) noexcept;
 
-	// a Settings row's value by place (#1339): at a file's start each one
+	// a Settings row's value by place: at a file's start each one
 	// holding, and as the client changes the row by itself, each start and
 	// end of one with what made it (the map that loaded, the level ending).
 	// m_place is its place as the settings file writes it ("cm",
@@ -189,7 +189,7 @@ namespace p2sr::demos::stamp {
 	};
 	MessageWriter place( const place_t& place ) noexcept;
 
-	// a mounted modpack (#1013): its name and the BLAKE3 hash of its manifest
+	// a mounted modpack: its name and the BLAKE3 hash of its manifest
 	// (modpacks/modpack_approval.h, manifest_hash), the value the approved
 	// list is checked by. on disk: the name with its terminator, 32 bytes.
 	struct modpack_t {
@@ -294,7 +294,7 @@ namespace p2sr::demos::stamp {
 	// (its timer writes it into a run's last demo) or the client's
 	// message_speedrun. The timer splits at every demo of a fullgame run, so
 	// that is each demo's time under the rules: a save start's time and the
-	// fixed cutscenes included, coop's paused ticks left out (#1478). false
+	// fixed cutscenes included, coop's paused ticks left out. false
 	// when the demo has none.
 	bool run_segments( const std::uint8_t* bytes, std::size_t size, std::vector< std::int32_t >& ticks );
 
@@ -302,7 +302,7 @@ namespace p2sr::demos::stamp {
 	// and features), or null.
 	const entry_t* find( const report_t& report, message_t type, const char* name = nullptr ) noexcept;
 
-	// a library the signature's summary lists without its hash (#1340), and
+	// a library the signature's summary lists without its hash, and
 	// why, from the client's message about it ("no reason recorded" without one).
 	struct missing_hash_t {
 		plugin_entry_t m_entry;
@@ -314,7 +314,7 @@ namespace p2sr::demos::stamp {
 	std::vector< missing_hash_t > missing_hashes( const report_t& report );
 
 	// the presses and releases that ran more than one Action command, which
-	// the scripting rules don't allow (#1342): one line each, "tick <n>:
+	// the scripting rules don't allow: one line each, "tick <n>:
 	// press SPACE ran 2 Action commands: +jump; +use".
 	std::vector< std::string > input_flags( const report_t& report );
 

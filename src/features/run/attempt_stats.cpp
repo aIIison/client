@@ -41,7 +41,7 @@ namespace p2sr::attempts {
 		// the reset map: the segments with a reset, their shares and bars.
 		void build_reset_map( const stats_input_t& input, stats_view_t& view ) noexcept {
 			// a route without splits is one segment: every reset ended in
-			// it, so there is nothing to break down (#876).
+			// it, so there is nothing to break down.
 			const std::size_t split_count = input.m_splits ? input.m_split_count : 0;
 			view.m_has_reset_map          = input.m_resets != nullptr && split_count > 0;
 			if( !view.m_has_reset_map )
@@ -106,7 +106,7 @@ namespace p2sr::attempts {
 		}
 
 		// the median of the finished run-mode times the store keeps, as the
-		// chamber panel's runs tab names it (#876), and the best. without
+		// chamber panel's runs tab names it, and the best. without
 		// attempts the empty state says so, once.
 		const std::size_t  timed  = input.m_history ? input.m_history_count : 0;
 		const std::int32_t median = median_ticks( input.m_history, timed );
@@ -123,7 +123,7 @@ namespace p2sr::attempts {
 			               static_cast< unsigned >( timed ) );
 
 		// the best finished run, the player's own or another timer's
-		// imported ones (#1255): the local PB, the fastest kept finish, and
+		// imported ones: the local PB, the fastest kept finish, and
 		// the PB when it isn't the boards' time (so an imported one).
 		std::int32_t best = chamber.m_local_pb_ticks;
 		for( std::size_t index = 0; index < timed; ++index )

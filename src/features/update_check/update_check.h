@@ -23,7 +23,7 @@ namespace p2sr {
 	}
 }
 
-// the update check (#385) and automatic updates (#1028): at every start,
+// the update check and automatic updates: at every start,
 // on the leaderboard's network worker, the client reads the releases and
 // picks the newest (pre-releases too when the player allows them). When it is
 // newer than the client and signed, and the player lets updates install
@@ -34,7 +34,7 @@ namespace p2sr {
 // Settings > About. The answer is kept in <user data>/cache/update_check.json, so
 // it also shows offline. A development build never checks or installs on its
 // own; it reads the releases once and offers the newest on the Updates
-// heading, which the player can pick to go back to a real build (#1054).
+// heading, which the player can pick to go back to a real build.
 namespace p2sr::update_check {
 	// where the releases are read: GitHub's API for the repo, newest first.
 	// the one place to change when releases move to a public endpoint; each
@@ -102,7 +102,7 @@ namespace p2sr::update_check {
 		const package_kind_t*   m_package{ };        // this OS's package; null: never installs
 		const char*             m_test_origin{ };    // a test stub's http://127.0.0.1:<port>/ its assets may come from; null outside tests
 		const std::uint8_t*     m_test_key{ };       // a test's 32-byte public key, trusted besides the release key; null outside tests
-		bool                    m_chosen{ };         // stage_release marks the package as the player's choice on a development build (#1054)
+		bool                    m_chosen{ };         // stage_release marks the package as the player's choice on a development build
 	};
 
 	struct check_result_t {
@@ -144,7 +144,7 @@ namespace p2sr::update_check {
 	// with a version tag is left.
 	bool parse_releases( const std::string& body, bool prereleases, const package_kind_t* package, release_t& out );
 
-	// ---- a development build's way back (#1054) -------------------------------
+	// ---- a development build's way back -------------------------------
 
 	// what a development build offers to install from Settings > General >
 	// Updates: the newest release, and the newest counting pre-releases.
@@ -209,7 +209,7 @@ namespace p2sr::update_check {
 
 	// ---- in the client -----------------------------------------------------
 
-	// how far a development build's chosen install got (#1054).
+	// how far a development build's chosen install got.
 	enum class dev_install_t : std::uint8_t {
 		idle,        // the heading offers "Install <version>"
 		confirming,  // pressed once: "Confirm install <version>"

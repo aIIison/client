@@ -39,7 +39,7 @@ namespace p2sr {
 	namespace {
 		// the search path id of the folder demos are recorded into.
 		constexpr const char* demo_path_id{ "P2SR_DEMOS" };
-		// and of the folder run saves are kept in (#393).
+		// and of the folder run saves are kept in.
 		constexpr const char* run_save_path_id{ "P2SR_SAVES" };
 
 		// Portal 2's default cl_forwardspeed and cl_sidespeed, used when the
@@ -47,7 +47,7 @@ namespace p2sr {
 		constexpr float default_move_speed{ 175.0f };
 
 		// the events only the server sees: a coop guest of a stock host
-		// can't fire them (#103).
+		// can't fire them.
 		constexpr bool server_only( event_t event ) noexcept {
 			return event == event_t::player_spawn || event == event_t::cm_timer_start || event == event_t::cm_timer_stop ||
 			       event == event_t::entity_input || event == event_t::portal_placed || event == event_t::cm_flags || event == event_t::crouch_fly;
@@ -135,7 +135,7 @@ namespace p2sr {
 		const bool client_loaded = m_signatures && m_signatures->client_module && os::find_module( m_signatures->client_module ) != 0;
 		if( !m_hooks_removed && client_loaded ) {
 			// the client unloads while the game runs on: a recording ends
-			// here, so the demo stamps sign it before the hooks come out (#1018).
+			// here, so the demo stamps sign it before the hooks come out.
 			stop_recording( );
 			remove_hooks( );
 		}
@@ -279,7 +279,7 @@ namespace p2sr {
 			m_player_avoidance = m_commands.find_variable( "portal_use_player_avoidance" );
 			if( !m_player_avoidance )
 				add_problem( "engine bridge: portal_use_player_avoidance wasn't found; the robots are taken to block each other" );
-			// the match session's cheat mark follows it (#849, docs/re/coop.md);
+			// the match session's cheat mark follows it (docs/re/coop.md);
 			// development-only and hidden, so the console couldn't set it back.
 			m_commands.remove_flags( "sv_cheats_flagged", cvar_flag_development_only | cvar_flag_hidden );
 			m_cheats_flagged = m_commands.find_variable( "sv_cheats_flagged" );
@@ -292,10 +292,10 @@ namespace p2sr {
 			// the coop lobby holds the game's own auto start while it hosts
 			// (frontend/match_lobby.h); development-only, so the console couldn't.
 			m_commands.remove_flags( "ui_lobby_noautostart", cvar_flag_development_only );
-			// the Video page's Portal gun field of view (#248); development-only,
+			// the Video page's Portal gun field of view; development-only,
 			// so the console couldn't set it.
 			m_commands.remove_flags( "cl_viewmodelfov", cvar_flag_development_only );
-			// Solo Co-op's Switch robot key (#401, docs/re/coop.md); development-only,
+			// Solo Co-op's Switch robot key (docs/re/coop.md); development-only,
 			// so the console couldn't. it stays a cheat: sv_cheats still decides.
 			m_commands.remove_flags( "in_forceuser", cvar_flag_development_only );
 			// Slow walk's speeds (game_options/cvar_rows.h): cheats, so
@@ -308,8 +308,8 @@ namespace p2sr {
 			m_second_name   = m_commands.find_variable( "name2" );
 			m_forward_speed = m_commands.find_variable( "cl_forwardspeed" );
 			m_side_speed    = m_commands.find_variable( "cl_sidespeed" );
-			// a test run's config stays out of the player's Steam Cloud (#866,
-			// docs/re/cloud_config.md): the config writer copies each file it
+			// a test run's config stays out of the player's Steam Cloud
+			// (docs/re/cloud_config.md): the config writer copies each file it
 			// writes into remote storage only while cl_cloud_settings' value
 			// has bit 0 set. the value is set directly, as SetValue's change
 			// callback would write it into the player's registry. kept until
@@ -327,7 +327,7 @@ namespace p2sr {
 		} else {
 			add_problem( "engine bridge: the console couldn't be reached; p2sr_status and p2sr_debug_events are missing" );
 		}
-		// the console's output for the client's own console (#276); without
+		// the console's output for the client's own console; without
 		// it that console stays off and the stock one stays.
 		if( !m_console_capture.install( m_interfaces.cvar( ) ) )
 			add_problem( "engine bridge: the console's output can't be captured; the client's console is off and the game's own stays" );
@@ -336,7 +336,7 @@ namespace p2sr {
 			m_hooked[ static_cast< std::size_t >( event_t::frame ) ] = true;
 			install_client( );
 			install_demo_recorder( );
-			// the demo start fix's view of the demo player (#545).
+			// the demo start fix's view of the demo player.
 			const char* problem{ };
 			if( !m_key_releases.install( m_modules ) )
 				add_problem( "engine bridge: the game's input can't be followed; a key with several actions may keep some of them held" );
@@ -348,7 +348,7 @@ namespace p2sr {
 				add_problem( problem );
 		}
 		install_server( );
-		// what a savestate load keeps held (#1402), read from the client's
+		// what a savestate load keeps held, read from the client's
 		// button commands before install_coop wraps them.
 		auto* const input_system = m_modules.m_input_system ? static_cast< sdk::IInputSystem* >( sdk::InterfaceFactory{ m_modules.m_input_system }.get( sdk::IInputSystem::version ) ) : nullptr;
 		const char* held_problem{ };
@@ -359,7 +359,7 @@ namespace p2sr {
 			if( !m_player_model.install( m_modules, *m_signatures, base_client->GetAllClasses( ), m_model_info, m_interfaces.model_render( ), m_material_system, problem ) && problem )
 				add_problem( problem );
 		}
-		// the world overlay against the scene's depth (#408); without it the
+		// the world overlay against the scene's depth; without it the
 		// UI draws the overlay whole over the picture.
 		if( m_screen_lines && m_signatures ) {
 			const char* problem{ };
@@ -412,7 +412,7 @@ namespace p2sr {
 		else
 			add_problem( "engine bridge: the client's globals weren't found; the tick on a coop guest stays 0" );
 
-		// the stock crosshair's ShouldDraw (#957): its answer, each time the
+		// the stock crosshair's ShouldDraw: its answer, each time the
 		// HUD asks, says whether the game draws its crosshair.
 		const Address should_draw = m_signatures->crosshair_should_draw ? m_modules.m_client.find( m_signatures->crosshair_should_draw ) : Address{ };
 		void**        draw_slot   = should_draw ? m_modules.m_client.unique_slot( should_draw ) : nullptr;
@@ -441,7 +441,7 @@ namespace p2sr {
 		// a session made while a map runs ends with that map: the server's
 		// `map` for it, or the disconnect a map from challenge mode adds,
 		// leaves the map, which ends every match session. the map is left
-		// first, and on_frame starts the chamber at the menu (#343).
+		// first, and on_frame starts the chamber at the menu.
 		if( m_engine_client && m_engine_client->IsConnected( ) ) {
 			if( !m_challenge_start.queue( map ) )
 				return false;
@@ -504,11 +504,11 @@ namespace p2sr {
 		m_hooked[ static_cast< std::size_t >( event_t::demo_start ) ] = true;
 		m_hooked[ static_cast< std::size_t >( event_t::demo_stop ) ]  = true;
 
-		// custom data for the demo stamps (#583); without it demos are
+		// custom data for the demo stamps; without it demos are
 		// recorded unstamped.
 		if( !m_demo_recorder_data.install( recorder, m_signatures->demo_recorder_record_custom_data_slot, m_interfaces.cvar( ) ) )
 			add_problem( "engine bridge: the demo recorder's custom data isn't known on this OS or couldn't be hooked; demos aren't stamped" );
-		// a relative demo name is recorded into the game folder (#1018).
+		// a relative demo name is recorded into the game folder.
 		else if( m_engine_client )
 			m_demo_recorder_data.set_game_directory( m_engine_client->GetGameDirectory( ) );
 	}
@@ -773,7 +773,7 @@ namespace p2sr {
 	}
 
 	// a portal's pair and number, a portal gun's pair and a player's weapon
-	// (#1026, docs/re/portal_placement.md): the fields are found by name in
+	// (docs/re/portal_placement.md): the fields are found by name in
 	// the class's data map, once, on both OSes.
 	void EngineBridge::portal_fields( sdk::CBaseEntity* entity, server_entity_t& found ) const noexcept {
 		const game::engine_signatures_t* names = m_signatures;
@@ -827,7 +827,7 @@ namespace p2sr {
 
 	screen_frame_t* EngineBridge::SceneFrame( void* context, const screen_view_t& area ) {
 		// one projection a frame, for its first 3D view; in split screen one
-		// per player's view, each into its own part of the screen (#1081).
+		// per player's view, each into its own part of the screen.
 		auto*      bridge       = static_cast< EngineBridge* >( context );
 		const bool split_screen = bridge->m_game_state->m_splitscreen;
 		// in split screen each slot's view centre, for what is drawn per
@@ -864,7 +864,7 @@ namespace p2sr {
 			return nullptr;
 
 		// the slot whose view this is, so the screen rects kept to a slot
-		// (each robot's portal indicator, #1399) show in their own view.
+		// (each robot's portal indicator) show in their own view.
 		const std::uint8_t slot = view_slot( split_screen, bridge->m_engine_client->GetActiveSplitScreenPlayerSlot( ) );
 		bridge->m_world_draw.set_slot( slot );
 		if( split_screen && bridge->m_scene_view < 2 && bridge->m_logged_slots[ bridge->m_scene_view ] != slot ) {
@@ -910,7 +910,7 @@ namespace p2sr {
 
 		// marked a UI sound, as the stock menus' sounds are, so the mixer
 		// plays it while the game is paused instead of holding it until
-		// the game resumes (#600). the mark stays on the engine's entry
+		// the game resumes. the mark stays on the engine's entry
 		// for the file.
 		if( m_find_sound ) {
 			if( auto* sfx = static_cast< std::uint8_t* >( m_find_sound( file ) ) )
@@ -936,7 +936,7 @@ namespace p2sr {
 	}
 
 	// a demo runs its recording's "+moveleft" and "-moveleft" again as it
-	// plays, so one left between the two holds the button (#334): "-name"
+	// plays, so one left between the two holds the button: "-name"
 	// for every key button lets go of them all (held_buttons.h).
 	void EngineBridge::release_held_buttons( ) {
 		console_detail( "[p2sr] demo playback stopped: let go of %u buttons\n", static_cast< unsigned >( release_buttons( ) ) );
@@ -1060,7 +1060,7 @@ namespace p2sr {
 		m_hooked[ static_cast< std::size_t >( event_t::player_spawn ) ] = true;
 
 		// the level's start, before its entities spawn: challenge mode for
-		// a coop map's end flags (#841).
+		// a coop map's end flags.
 		m_original_level_init.store( reinterpret_cast< level_init_fn_t >( *game_dll->LevelInitSlot( ) ), std::memory_order_release );
 		if( !m_level_init.install( game_dll->LevelInitSlot( ), reinterpret_cast< void* >( &LevelInit ) ) )
 			add_problem( "engine bridge: the server's LevelInit couldn't be hooked; a coop map started in challenge mode has no end flags" );
@@ -1127,7 +1127,7 @@ namespace p2sr {
 			add_problem( "engine bridge: the challenge mode timer's statistic or sv_bonus_challenge wasn't found; cm_timer_start and cm_timer_stop are off" );
 		}
 
-		// placing a player every tick (#1120).
+		// placing a player every tick.
 		const Address set_origin   = m_signatures->base_entity_set_abs_origin ? server.find( m_signatures->base_entity_set_abs_origin ) : Address{ };
 		const Address set_velocity = m_signatures->base_entity_set_abs_velocity ? server.find( m_signatures->base_entity_set_abs_velocity ) : Address{ };
 		if( set_origin && set_velocity ) {
@@ -1137,7 +1137,7 @@ namespace p2sr {
 			add_problem( "engine bridge: the server's SetAbsOrigin or SetAbsVelocity wasn't found; the recorded partner is placed by teleports" );
 		}
 
-		// the coop progress reset's dialogue flags (#1343).
+		// the coop progress reset's dialogue flags.
 		const Address global_index   = m_signatures->global_entity_get_index ? server.find( m_signatures->global_entity_get_index ) : Address{ };
 		const Address global_counter = m_signatures->global_entity_set_counter ? server.find( m_signatures->global_entity_set_counter ) : Address{ };
 		if( global_index && global_counter ) {
@@ -1418,7 +1418,7 @@ namespace p2sr {
 	}
 
 	// whether the waiting savestate may run in this frame with what is on its
-	// way to an online guest (#1624, docs/re/savestates_online.md).
+	// way to an online guest (docs/re/savestates_online.md).
 	void EngineBridge::wait_for_guest( bool online, sdk::INetChannelInfo* guest, SavestateService::frame_t& frame ) {
 		constexpr std::chrono::seconds wait_limit{ 2 };
 
@@ -1481,8 +1481,8 @@ namespace p2sr {
 			m_level    = m_savestate_trackers[ done.m_slot ].m_level;
 			m_cm_timer = m_savestate_trackers[ done.m_slot ].m_cm_timer;
 			m_run_start.restore( m_savestate_trackers[ done.m_slot ].m_run_start );
-			// the load kept the held keys as they are (#1402); a button it
-			// couldn't keep is as it was at the save, so it goes up (#801).
+			// the load kept the held keys as they are; a button it
+			// couldn't keep is as it was at the save, so it goes up.
 			release_buttons( savestates::keeps_held_input( ) );
 			// the players as the last tick left them aren't there any more: a
 			// zone they stood in would fire again.
@@ -1534,8 +1534,7 @@ namespace p2sr {
 
 		// the players come from the server's last tick. a coop guest doesn't
 		// see the server: its players come from the client's entities and
-		// its button commands instead, as do its events (coop_bridge.cpp,
-		// #428). p2sr_debug_client_player reads a splitscreen slot that way.
+		// its button commands instead, as do its events (coop_bridge.cpp). p2sr_debug_client_player reads a splitscreen slot that way.
 		if( in_game && ( m_client_view_slot >= 0 || ( role == coop_role_t::guest && !m_server_active ) ) ) {
 			client_players( m_client_view_slot, state.m_player, state.m_partner );
 			m_buttons_seen[ 0 ] = m_buttons_seen[ 1 ] = 0;
@@ -1663,7 +1662,7 @@ namespace p2sr {
 		EngineBridge*          bridge   = m_instance;
 		if( bridge && !bridge->m_hooks_removed ) {
 			// a recording still running ends here, through the engine's own
-			// stop, so the demo stamps sign it while the hooks are in (#1018).
+			// stop, so the demo stamps sign it while the hooks are in.
 			bridge->stop_recording( );
 			bridge->m_events->dispatch( client_shutdown_event_t{ } );
 			bridge->m_savestates.shutdown( );
@@ -2039,7 +2038,7 @@ namespace p2sr {
 	// first touch per player per level is the event. in single player the
 	// game submits its time from inside this call, so that is where the
 	// timer stops finished. in coop the run ends when both players' flags
-	// are in, inside the second one's call (#843): the game's own result
+	// are in, inside the second one's call: the game's own result
 	// message comes only in a match session without cheats, so the timer
 	// doesn't wait for it.
 	bool EngineBridge::crosshair_drawn( std::int32_t slot, bool& shown ) const noexcept {
@@ -2065,7 +2064,7 @@ namespace p2sr {
 
 	// the HUD asks each element every frame whether to draw it; the stock
 	// crosshair's answer is kept as it is. In split screen each slot's HUD
-	// asks its own panel with that slot active (#1412).
+	// asks its own panel with that slot active.
 	bool P2SR_THISCALL_HOOK EngineBridge::CrosshairShouldDraw( void* self P2SR_EDX ) {
 		const bool    shown  = m_original_crosshair_should_draw.load( std::memory_order_acquire )( self );
 		EngineBridge* bridge = m_instance;

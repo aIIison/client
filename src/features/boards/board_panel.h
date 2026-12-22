@@ -10,7 +10,7 @@
 
 // the board panel of the challenge mode browser: a window of a chamber's
 // whole board, which the panel's row window (ui/elements/row_window.h) scrolls
-// through (#1097), the player's place and their rank, as plain rows the
+// through, the player's place and their rank, as plain rows the
 // browser binds. Portable and UI-free, so the tests check it with the
 // recorded boards; boards.h feeds it from the leaderboard.
 namespace p2sr::boards {
@@ -35,8 +35,8 @@ namespace p2sr::boards {
 		std::int64_t  m_demos[ 2 ];      // each runner's demo id; 0 for none
 		bool          m_has_demo[ 2 ];   // each runner's own
 		bool          m_friends[ 2 ];    // each runner is a Steam friend (the panel fills it; the board doesn't know)
-		bool          m_has_video[ 2 ];  // each runner's own YouTube or autorender video (#1100)
-		bool          m_compared;        // the timer's splits compare against this run (#304)
+		bool          m_has_video[ 2 ];  // each runner's own YouTube or autorender video
+		bool          m_compared;        // the timer's splits compare against this run
 	};
 
 	// what the panel shows for one chamber.
@@ -53,7 +53,7 @@ namespace p2sr::boards {
 		std::int32_t                               m_download_percent;  // 0 to 100; 0 while the size is unknown
 		char                                       m_download[ 96 ];    // "Downloading the demo · 45%", or why the last download failed
 
-		// the board run the timer compares against (#304), while it compares
+		// the board run the timer compares against, while it compares
 		// against the WR or a chosen run: who it is, and how far its splits
 		// got (format_run_status).
 		bool m_comparing;
@@ -83,12 +83,12 @@ namespace p2sr::boards {
 	// the boards may have segments for. null for none.
 	const leaderboard::runner_t* demo_runner( const leaderboard::board_entry_t& entry ) noexcept;
 
-	// a runner's video page (#1100): YouTube when they uploaded one (with
+	// a runner's video page: YouTube when they uploaded one (with
 	// its start time), else their autorender. false, with an empty buffer,
 	// when there is none or an id holds anything but an id's characters.
 	bool video_url( const leaderboard::board_entry_t& entry, std::size_t runner, char* buffer, std::size_t size ) noexcept;
 
-	// the board tab's line about the board (#876): "2311 runs on the
+	// the board tab's line about the board: "2311 runs on the
 	// board", "2311 runs, none of them yours", or "Load a map once to show
 	// your place" without a profile. the player's rank itself is the
 	// panel's Board rank, shown once.

@@ -97,7 +97,7 @@ namespace p2sr::ui_text_hit {
 }
 
 // the screen's size, for a drag that sizes something (the console's bottom
-// edge, #1228): mouse events (as for text-hit) inside an element that
+// edge): mouse events (as for text-hit) inside an element that
 // carries the attribute carry screen_height, the screen's height in pixels,
 // and dp_ratio, its pixels per dp (the Interface scale):
 //   <body screen-size="" data-event-mousemove="drag(ev.mouse_y, ev.screen_height, ev.dp_ratio)">

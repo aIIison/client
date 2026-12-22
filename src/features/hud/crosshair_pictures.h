@@ -8,7 +8,7 @@
 #include <cstdint>
 #include <string>
 
-// the custom crosshair's and quickhud's pictures (#781): PNG files the
+// the custom crosshair's and quickhud's pictures: PNG files the
 // player puts in <user data>/crosshairs. A crosshair picture is one file
 // there; a quickhud picture set is a folder there holding one picture per
 // side and per state (set_files). A crosshair picture is drawn as many
@@ -105,8 +105,8 @@ namespace p2sr::crosshair {
 	// for the picture.
 	inline constexpr std::size_t max_picture_layers{ 9 };
 
-	// a crosshair picture width by height at scale as the options draw it
-	// (#952), options.m_pixels across (its own width while it is 0), into out (max_picture_layers of them), in drawing order: with
+	// a crosshair picture width by height at scale as the options draw it,
+	// options.m_pixels across (its own width while it is 0), into out (max_picture_layers of them), in drawing order: with
 	// an outline, eight black copies, as opaque as the crosshair, moved the
 	// outline's width each way, as the shapes' outline; then the picture,
 	// centred and tinted by the crosshair's colour and opacity, so a white

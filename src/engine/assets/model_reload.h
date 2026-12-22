@@ -13,8 +13,8 @@ namespace p2sr {
 		class ICvar;
 	}
 
-	// the engine's reload of every loaded studio model (#415,
-	// docs/re/modpacks.md "Models"): what r_flushlod and the model detail
+	// the engine's reload of every loaded studio model
+	// (docs/re/modpacks.md "Models"): what r_flushlod and the model detail
 	// setting run. the client's and the server's per-entity model data is
 	// dropped, the model cache flushed but for collision, and every loaded
 	// model read again through the file system, so a model a modpack mount

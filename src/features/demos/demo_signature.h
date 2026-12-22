@@ -6,7 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// the client's demo signature (#980): Ed25519 (RFC 8032) through Monocypher.
+// the client's demo signature: Ed25519 (RFC 8032) through Monocypher.
 // A release build signs with the release key, compiled in from the release
 // workflow's secret (cmake/demo_key.cmake); every other build signs with the
 // development key, whose seed is the SHA-256 of public text, so anyone can

@@ -15,13 +15,13 @@
 // the Mods page in Settings (plan section 4): every mod folder in one list
 // with its version, author, kind, state and why it failed, and the switch
 // that turns it on or off from the next start (unloading native code at
-// runtime has crashed before, #79). The navigation lists the mods with a
-// dot for their state; the keyboard works it as on Settings' list (#880):
+// runtime has crashed before). The navigation lists the mods with a
+// dot for their state; the keyboard works it as on Settings' list:
 // Up and Down (Home, End) move between mods, Left and Right or Enter
 // switch one, Page Up and Page Down go to the pages around it. The
 // bar has Settings' search, "Open mods folder" and Close; a changed switch
-// offers "Quit to apply", which asks first. A mod's settings show here too
-// (#1150), in place of the list: its rows are Settings' own (the "mods"
+// offers "Quit to apply", which asks first. A mod's settings show here too,
+// in place of the list: its rows are Settings' own (the "mods"
 // layout page, SettingsScreen::show_page_rows with the mod's id), opened
 // by the mod in the navigation, its settings button or Shift+Enter, and
 // left by Back, Esc or the navigation. The "mods" data model and screen

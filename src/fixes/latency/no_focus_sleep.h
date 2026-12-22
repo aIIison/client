@@ -15,7 +15,7 @@ namespace p2sr {
 		return enabled ? 0 : requested;
 	}
 
-	// no_focus_sleep (#563): while the game window isn't focused, the engine
+	// no_focus_sleep: while the game window isn't focused, the engine
 	// hands the input system a few milliseconds a frame to wait for input
 	// (CInputSystem::SleepUntilInput), which holds a background game well
 	// below its frame cap. With the row on that wait is 0, so an unfocused

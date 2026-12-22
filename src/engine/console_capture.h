@@ -10,8 +10,8 @@
 
 namespace p2sr {
 
-	// the game's console output, as the console itself gets it (#276,
-	// docs/re/console.md). vstdlib's ICvar hands every printed line to each
+	// the game's console output, as the console itself gets it
+	// (docs/re/console.md). vstdlib's ICvar hands every printed line to each
 	// installed IConsoleDisplayFunc, the stock console panel among them; the
 	// capture installs one more, through the public interface, and copies
 	// each line into a ConsoleLog. nothing is hooked, and the stock console,
@@ -70,7 +70,7 @@ namespace p2sr {
 	bool visit_console_commands( sdk::ICvar* cvar, console_command_visit_fn_t visit, void* context );
 
 	// the lines the game's own completion offers for a command's arguments
-	// (#847, docs/re/console.md): line is what's typed, "map sp_a1" say, and
+	// (docs/re/console.md): line is what's typed, "map sp_a1" say, and
 	// each whole line it suggests ("map sp_a1_intro1") goes to visit, in
 	// the game's order. false when the first word isn't a command with a
 	// completion function. game thread only: the function may look through

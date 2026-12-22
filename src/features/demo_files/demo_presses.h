@@ -7,7 +7,7 @@
 #include <unordered_map>
 #include <vector>
 
-// the buttons of a coop run going down and up (#1004), read from a demo's
+// the buttons of a coop run going down and up, read from a demo's
 // entity updates (demo_entities.h): each button's animation
 // (m_nSequence) leaving the one it rests in, and coming back to it. a
 // floor button (CPropFloorButton, also on walls) is pressed by touch; a

@@ -36,7 +36,7 @@ namespace p2sr {
 			                               this );
 		}
 
-		// the restart that changes instant savestates (#1218), on the
+		// the restart that changes instant savestates, on the
 		// savestates' heading in Practice mode: for runs in a game with
 		// them, else with them for one game.
 		bool switch_listed = false;
@@ -69,7 +69,7 @@ namespace p2sr {
 		timescale.m_act = []( void* context, std::int32_t ) {
 			static_cast< Client* >( context )->m_practice_tools.action( "timescale" );
 		};
-		// a loop action stops a loop that runs; each row shows its own kind (#1212).
+		// a loop action stops a loop that runs; each row shows its own kind.
 		row_tool_t loop{ practice::loop_row_setting };
 		loop.m_state = []( void* context ) {
 			return static_cast< const Client* >( context )->m_practice_tools.looping_splits( );
@@ -146,19 +146,19 @@ namespace p2sr {
 			sources.m_link      = client.feature_available( feature_t::coop_link ) ? &client.m_coop_link : nullptr;
 			sources.m_triggers  = &client.m_triggers;
 			sources.m_user_data = client.m_user_data.c_str( );
-			// the coop connection element reads the engine's net channel (#612).
+			// the coop connection element reads the engine's net channel.
 			sources.m_connection         = member_callback< &Client::m_engine, &EngineBridge::coop_connection >;
 			sources.m_connection_context = &client;
-			// a demo's values come from its file, when the client started it (#717).
+			// a demo's values come from its file, when the client started it.
 			sources.m_demo_player_context = &client;
 			sources.m_demo_player         = []( void* context ) {
                 auto& client = *static_cast< Client* >( context );
                 return client.m_playback.own_demo( ) ? client.m_demo_values.at( client.m_demo_start_engine.playback_tick( ) ) : player_state_t{ };
 			};
-			// the position's eye (#1405): the view offset of the player it shows.
+			// the position's eye: the view offset of the player it shows.
 			sources.m_view_offset         = member_callback< &Client::m_engine, &EngineBridge::player_view_offset >;
 			sources.m_view_offset_context = &client;
-			// the performance overlay's latencies (#1207): the frame trace's
+			// the performance overlay's latencies: the frame trace's
 			// input delay and the Vulkan layer's render time, timed only
 			// while the overlay shows them.
 			sources.m_latency_context = &client;
@@ -194,12 +194,12 @@ namespace p2sr {
 			m_settings.set_heading_button( "HUD", "Edit layout", member_callback< &Client::open_hud_editor >, this );
 		}
 
-		// Leaderboards imports the player's own data from the boards again (#523).
+		// Leaderboards imports the player's own data from the boards again.
 		if( feature_available( feature_t::leaderboards ) )
 			m_settings.set_heading_button( "Leaderboards", "Import my times", member_callback< &Client::m_boards, &boards::Boards::import_again >, this );
 	}
 
-	// the menus' sounds (#584): the UI asks for them as it is used, and the
+	// the menus' sounds: the UI asks for them as it is used, and the
 	// game thread plays them through the engine's sound system. Settings >
 	// Audio switches them and sets their volume.
 	void Client::install_menu_sounds( ) {
@@ -254,7 +254,7 @@ namespace p2sr {
 		};
 		options.m_binding = member_callback< &Client::m_engine, &EngineBridge::key_binding >;
 		options.m_changed = member_callback< &Client::option_changed >;
-		// a Settings row's binds show its label and description (#609).
+		// a Settings row's binds show its label and description.
 		options.m_setting_text = []( void* context, const char* setting, const char*& label, const char*& description ) {
 			const Config&         config = static_cast< Client* >( context )->m_config;
 			const setting_info_t* info   = config.info( config.find( setting ) );
@@ -264,13 +264,13 @@ namespace p2sr {
 			description = info->m_description;
 			return true;
 		};
-		// and the section that holds the row, for Your keys (#1270).
+		// and the section that holds the row, for Your keys.
 		options.m_setting_section = []( void* context, const char* setting ) -> const char* {
 			const Config&         config = static_cast< Client* >( context )->m_config;
 			const setting_info_t* info   = config.info( config.find( setting ) );
 			return info ? settings::shown_section( *info ) : nullptr;
 		};
-		// the player's custom actions get a key row each (#1061).
+		// the player's custom actions get a key row each.
 		options.m_custom_action = []( void* context, std::size_t index, char* command, std::size_t command_size, char* name, std::size_t name_size ) {
 			const auto& actions = static_cast< Client* >( context )->m_custom_actions.actions( );
 			if( index >= actions.size( ) )
@@ -279,7 +279,7 @@ namespace p2sr {
 			copy_text( name, name_size, actions[ index ].m_name );
 			return true;
 		};
-		// their "Key does..." steps join Your keys (#1270), which can move one.
+		// their "Key does..." steps join Your keys, which can move one.
 		options.m_key_remap = []( void* context, std::size_t index, game_options::key_remap_t& remap ) {
 			return game_options::remap_at( static_cast< Client* >( context )->m_custom_actions.actions( ), index, remap );
 		};
@@ -298,7 +298,7 @@ namespace p2sr {
 		owners.m_context = this;
 		m_game_options.set_owners( owners );
 
-		// the Custom actions page (#1061); its actions are bound on Controls.
+		// the Custom actions page; its actions are bound on Controls.
 		custom_actions::page_sources_t actions{ };
 		actions.m_ui       = &m_ui;
 		actions.m_settings = &m_settings;
@@ -372,7 +372,7 @@ namespace p2sr {
 		}
 	}
 
-	// Settings and its pages load ahead once the main menu shows (#946): the
+	// Settings and its pages load ahead once the main menu shows: the
 	// first visit to a page would otherwise wait for its document, up to
 	// 450 ms in the game. The UI loads them while the menu sits still.
 	void Client::install_preload( ) {
@@ -407,12 +407,12 @@ namespace p2sr {
 		update.m_config      = &m_config;
 		update.m_ui          = &m_ui;
 		update.m_about       = &m_about_page;
-		// a development build offers the newest release on the Updates heading (#1054).
+		// a development build offers the newest release on the Updates heading.
 		update.m_settings  = feature_available( feature_t::settings_screen ) ? &m_settings : nullptr;
 		update.m_user_data = m_user_data.c_str( );
 		update.m_version   = version( );
 		// the client folder p2sr and the core run from, where an update is
-		// staged (#1028), and the package of the OS the core was built for.
+		// staged, and the package of the OS the core was built for.
 		const std::string client_folder = core_folder( );
 		update.m_client_folder          = client_folder.c_str( );
 		update.m_package                = &update_check::package_for( os::module_path( os::module_containing( reinterpret_cast< const void* >( &core_folder ) ) ) );
@@ -452,11 +452,11 @@ namespace p2sr {
 			actions.m_set_mode   = member_callback< &Client::set_mode >;
 			actions.m_paused     = member_callback< &Client::m_pause_takeover, &PauseTakeover::game_ui_visible >;
 			actions.m_hud_layout = member_callback< &Client::open_hud_editor >;
-			// Select chamber (#425) stays in the session and the mode: in
+			// Select chamber stays in the session and the mode: in
 			// coop start_map's changelevel takes the partner along, so no
 			// new session starts and no one is invited again.
 			// a chamber in challenge mode is a new attempt, which the pre-run
-			// check may hold over the menu first (#934).
+			// check may hold over the menu first.
 			actions.m_load_chamber = []( void* context, const char* map ) {
 				auto&                 client = *static_cast< Client* >( context );
 				static constexpr auto load   = []( void* context, const char* target, const char* ) {
@@ -468,22 +468,22 @@ namespace p2sr {
 
 				return client.m_preflight.start( { load, context, map, nullptr } );
 			};
-			// the coop host swap's entry (#431): in online coop with a partner
-			// who may run the client it shows, greyed with why while it can't act (#1379).
+			// the coop host swap's entry: in online coop with a partner
+			// who may run the client it shows, greyed with why while it can't act.
 			actions.m_swap_view = member_callback< &Client::m_host_swap, &coop::HostSwap::view >;
 			actions.m_swap      = member_callback< &Client::m_host_swap, &coop::HostSwap::act >;
-			// leaving a run whose timer goes asks first (#877): in Run mode,
+			// leaving a run whose timer goes asks first: in Run mode,
 			// a challenge mode attempt or a fullgame run.
 			actions.m_run_going = []( void* context ) {
 				const auto& client = *static_cast< const Client* >( context );
 				return client.m_mode == run_mode_t::run && client.timer_running( );
 			};
-			// the Session settings panel (#1079) holds the in-play tools and the trigger editor.
+			// the Session settings panel holds the in-play tools and the trigger editor.
 			actions.m_session_settings = member_callback< &Client::m_session_panel, &settings::SessionPanel::open >;
-			// a click on the menu beside the panel acts there and closes the panel (#1212).
+			// a click on the menu beside the panel acts there and closes the panel.
 			actions.m_clicked = member_callback< &Client::m_session_panel, &settings::SessionPanel::clicked_outside >;
 			// a session started from the Practice screen picks its next
-			// chamber there (#988), at the one the player is in; not an online
+			// chamber there, at the one the player is in; not an online
 			// coop one, which leaving would end for the partner too.
 			actions.m_practice_session = []( void* context ) {
 				const auto&         client = *static_cast< const Client* >( context );
@@ -497,7 +497,7 @@ namespace p2sr {
 				copy_text( map, client.m_game_state.m_map );
 				return client.leave_map( ) && client.m_practice.open_after_leaving( map );
 			};
-			// Select chamber's panel is the CM browser's, with its actions (#491).
+			// Select chamber's panel is the CM browser's, with its actions.
 			pause::PauseScreen::sources_t sources{ };
 			sources.m_ui              = &client.m_ui;
 			sources.m_events          = &client.m_events;
@@ -508,7 +508,7 @@ namespace p2sr {
 			sources.m_attempts        = &client.m_attempts;
 			sources.m_chamber_actions = client.m_cm.actions( );
 			sources.m_invite_card     = &client.m_coop_lobby.invite_card( );
-			// the Session settings panel over the menu (#1079), which holds the
+			// the Session settings panel over the menu, which holds the
 			// trigger editor too.
 			if( client.feature_available( feature_t::settings_screen ) ) {
 				settings::SessionPanel::sources_t panel{ &client.m_ui, &client.m_events, &client.m_settings, &client };
@@ -523,7 +523,7 @@ namespace p2sr {
 				panel.m_practice = []( void* context ) {
 					static_cast< Client* >( context )->m_pause.switch_mode( run_mode_t::practice, false );
 				};
-				// where the sections apply (#1212): coop, a coop chamber a
+				// where the sections apply: coop, a coop chamber a
 				// recorded partner can play, and hosting an online coop game.
 				panel.m_where = []( void* context, settings::session_where_t& where ) {
 					const game_state_t& state = static_cast< const Client* >( context )->m_game_state;
@@ -547,7 +547,7 @@ namespace p2sr {
 			// running map. a load activates the game's UI as it starts, before
 			// the frame's state says it loads: the stock menu stays closed
 			// as before, and the client's doesn't open either, since the
-			// loading screen fades in over a still of the game (#1226).
+			// loading screen fades in over a still of the game.
 			takeover.m_open = []( void* context ) {
 				auto&               client = *static_cast< Client* >( context );
 				const game_state_t& state  = client.m_game_state;
@@ -556,8 +556,8 @@ namespace p2sr {
 				return client.m_load_hooks.loading( ) || client.m_pause.open( );
 			};
 			// the run-finished panel paused the game the stock way: it stays the only thing over it.
-			// so does the pre-run check holding a restart (#934).
-			// so does the console that paused the game the stock console's way (#1016), a
+			// so does the pre-run check holding a restart.
+			// so does the console that paused the game the stock console's way, a
 			// delayed activation included.
 			takeover.m_keep_closed = []( void* context ) {
 				const auto& client = *static_cast< const Client* >( context );
@@ -570,9 +570,9 @@ namespace p2sr {
 		} );
 	}
 
-	// the pre-run check (#611): any run badge opens it, over the menus or
+	// the pre-run check: any run badge opens it, over the menus or
 	// the pause menu, and it comes up by itself before a Run-mode start
-	// with problems (#934, play_chamber, request_restart and the Fullgame
+	// with problems (play_chamber, request_restart and the Fullgame
 	// screen's starts). it reads what the badge reads, plus what waits for the
 	// next start, and fixes through the client: the mode, the game's
 	// settings as the console sets them, the feature rows, the Video page's
@@ -603,7 +603,7 @@ namespace p2sr {
                 }
             }
             setup.m_mods_next_off = unverified && !switched_on;
-            // the modpack Run mode doesn't allow (#1013, #1338): its switch
+            // the modpack Run mode doesn't allow: its switch
             // takes it out; its sounds go when the map ends.
             const std::string& unapproved = client.m_run_mode.unapproved_modpack( );
             bool               on{ };
@@ -620,7 +620,7 @@ namespace p2sr {
                 setup.m_rule_starts[ index ] = client.m_run_mode.rule_start( index );
             }
 		};
-		// a setting outside the rules (#978): set as the console would.
+		// a setting outside the rules: set as the console would.
 		actions.m_set_variable = []( void* context, const char* name, float value ) {
 			char command[ 64 ];
 			std::snprintf( command, sizeof( command ), "%s %g", name, static_cast< double >( value ) );
@@ -664,7 +664,7 @@ namespace p2sr {
 			}
 		};
 		// in a map it opens over the pause menu, and goes with it; a start it
-		// holds in a running map (a restart, #934) pauses the game the
+		// holds in a running map (a restart) pauses the game the
 		// GameUI's way, as the run-finished panel does, with no menu over it.
 		actions.m_paused = []( void* context ) {
 			const auto& client = *static_cast< const Client* >( context );
@@ -689,7 +689,7 @@ namespace p2sr {
 		g_badge_click = { member_callback< &Client::m_preflight, &preflight::PreflightScreen::open >, this, member_callback< &Client::restart_game > };
 	}
 
-	// the coop lobby (#143): the CM browser's coop Play and Practice and a
+	// the coop lobby: the CM browser's coop Play and Practice and a
 	// friend's session joined from the Steam overlay open it. it drives
 	// the game's own match session through frontend/match_lobby.h; on an
 	// OS without its values, or when the game's interfaces aren't found,
@@ -715,7 +715,7 @@ namespace p2sr {
 			actions.m_invites        = member_callback< &Client::m_match_lobby, &MatchLobby::invites >;
 			actions.m_avatar         = member_callback< &Client::m_match_lobby, &MatchLobby::avatar >;
 			actions.m_set_mode       = member_callback< &Client::set_mode >;
-			// the progress reset (#399): the game's own commands, the menu,
+			// the progress reset: the game's own commands, the menu,
 			// and the coop link to a partner on the client.
 			actions.m_command    = member_callback< &Client::run_command >;
 			actions.m_leave_map  = member_callback< &Client::leave_map >;
@@ -737,7 +737,7 @@ namespace p2sr {
 			// found out on the game thread: the row goes off, and p2sr_status says why.
 			sources.m_failed  = &row_failed< feature_t::coop_lobby >;
 			sources.m_command = member_callback< &Client::run_command >;
-			// a partner gone takes the player back to the lobby (#1383); a
+			// a partner gone takes the player back to the lobby; a
 			// host swap moves both players itself.
 			sources.m_disconnected = []( void* context, disconnect_reason_t reason, const lobby_state_t& before ) {
 				auto& client = *static_cast< Client* >( context );
@@ -751,7 +751,7 @@ namespace p2sr {
 		} );
 	}
 
-	// the coop host swap (#431, coop/host_swap.h): both players on the
+	// the coop host swap (coop/host_swap.h): both players on the
 	// client agree in the pause menu, then each takes the stock path. the
 	// guest leaves its session and creates one from the menu, inviting the
 	// host; the host closes its session and accepts that invite. it talks
@@ -811,7 +811,7 @@ namespace p2sr {
 		client.m_host_swap.frame( frame );
 	}
 
-	// the client's console (#276): the game's console output, captured
+	// the client's console: the game's console output, captured
 	// by the engine bridge, and the game's console underneath. the
 	// console key opens it through the UI's shortcut listener over every
 	// screen; the takeover sends showconsole, toggleconsole and -console
@@ -826,7 +826,7 @@ namespace p2sr {
 			sources.m_context  = &client;
 			sources.m_log      = member_callback< &Client::m_engine, &EngineBridge::console_log >;
 			sources.m_commands = member_callback< &Client::m_engine, &EngineBridge::visit_console_commands >;
-			// the game's own argument completion, map names for map say (#847).
+			// the game's own argument completion, map names for map say.
 			sources.m_arguments = member_callback< &Client::m_engine, &EngineBridge::visit_command_arguments >;
 			sources.m_apply     = []( void* context, const char* line ) {
                 static_cast< Client* >( context )->run_command( line );
@@ -838,7 +838,7 @@ namespace p2sr {
 				console_print( "] %s\n", line );
 				static_cast< Client* >( context )->run_command( line );
 			};
-			// it pauses a level as the stock console does (#1016): the stock
+			// it pauses a level as the stock console does: the stock
 			// ShowConsole's own GameUI activation, with no menu over it, and
 			// gameui_hide (the stock resume) when it closes.
 			sources.m_pause = []( void* context ) {
@@ -847,7 +847,7 @@ namespace p2sr {
 				return state.m_map[ 0 ] && !state.m_loading && !client.m_pause_takeover.game_ui_visible( ) && client.m_console_takeover.pause_game( );
 			};
 			// HideGameUI at once, as the stock panel's own close runs
-			// gameui_hide at once (#1062); queued only without the slot.
+			// gameui_hide at once; queued only without the slot.
 			sources.m_resume = []( void* context ) {
 				auto& client = *static_cast< Client* >( context );
 				if( client.m_pause_takeover.game_ui_visible( ) && !client.m_pause.showing( ) && !client.m_console_takeover.resume_game( ) )
@@ -885,7 +885,7 @@ namespace p2sr {
 				static_cast< Client* >( context )->m_errors.emplace_back( std::string{ "console: " } + why );
 			};
 			// toggleconsole closes a console that paused, as it closes the
-			// stock panel: HideConsole, then its own HideGameUI (#1062).
+			// stock panel: HideConsole, then its own HideGameUI.
 			takeover.m_holding = []( void* context ) {
 				return static_cast< Client* >( context )->m_console.holding_pause( );
 			};
@@ -896,7 +896,7 @@ namespace p2sr {
 		} );
 	}
 
-	// the client's chat (#989): its own feed on the HUD and its own chat box,
+	// the client's chat: its own feed on the HUD and its own chat box,
 	// in place of the game's. the takeover hands it every line the game's
 	// chat HUD prints and the say and say_team binds. its feed is a HUD
 	// element, so with the HUD row off the game's own chat stays. where the
@@ -950,7 +950,7 @@ namespace p2sr {
 	}
 
 	bool Client::leave_map( ) {
-		// by choice: the main menu after it, not the coop lobby (#1383).
+		// by choice: the main menu after it, not the coop lobby.
 		m_coop_lobby.note_left( );
 		return run_command( "disconnect" );
 	}

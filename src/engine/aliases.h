@@ -19,7 +19,7 @@ namespace p2sr {
 		char*        m_value;
 	};
 
-	// the game's aliases (#1360, docs/re/console.md, "Aliases"), read where
+	// the game's aliases (docs/re/console.md, "Aliases"), read where
 	// the engine keeps them. game thread only.
 	class Aliases {
 	public:

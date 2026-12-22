@@ -7,8 +7,8 @@
 #include <string>
 #include <vector>
 
-// what the recording player did in a Portal 2 demo, for the HUD while it plays
-// (#717): the game has no player to read then, or in coop one with the
+// what the recording player did in a Portal 2 demo, for the HUD while it plays:
+// the game has no player to read then, or in coop one with the
 // viewer's own buttons. the packets hold the position and angles, the user
 // commands between them the buttons; the velocity is worked out from the
 // positions. whether the player stood on the ground isn't in a demo.
@@ -22,7 +22,7 @@ namespace p2sr::demos {
 		std::uint32_t m_buttons_seen;  // those of every command since the moment before
 		// the last user command's tick_count before this packet: the server's
 		// tick its client had reached, so the position is on the server's
-		// clock (#852, docs/re/coop.md); 0 before any command.
+		// clock (docs/re/coop.md); 0 before any command.
 		std::int32_t m_command_tick;
 		// the step to this moment is a portal trip (the robot's own count of
 		// trips went up, demos::robot_track_t::m_trips), however short.

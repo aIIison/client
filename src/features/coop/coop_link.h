@@ -13,7 +13,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// the coop link (#104, docs/re/coop.md "Timer and split sync"): when both
+// the coop link (docs/re/coop.md "Timer and split sync"): when both
 // coop players run the client, the host's challenge mode timer is the one
 // both show. the host sends its start, splits and stop as sync lines over the
 // channel #103 opened (EngineBridge::send_coop_sync, only to a guest that
@@ -22,7 +22,7 @@
 // a userinfo setting the host reads, so each side can compare the shared run
 // with the partner's PB. a handful of lines per attempt, nothing per frame,
 // and nothing ever goes to a stock partner. coop fullgame runs follow the
-// host's fullgame timer the same way (#237): a guest sees no entity inputs,
+// host's fullgame timer the same way: a guest sees no entity inputs,
 // so its own can't start or end one. the protocol is the free functions
 // below plus Link's state, so the tests run it over a fake channel.
 namespace p2sr::coop {
@@ -37,12 +37,12 @@ namespace p2sr::coop {
 	// host's line it took. one setting per reset.
 	inline constexpr const char* reset_setting{ "p2sr_coop_reset" };
 
-	// the coop spawn fix's (#624): its setting, "1" while this player's fix
+	// the coop spawn fix's: its setting, "1" while this player's fix
 	// follows the host's schedules, and the kind of the host's lines for it.
 	inline constexpr const char* spawn_setting{ "p2sr_coop_spawn" };
 	inline constexpr const char* spawn_line_kind{ "spawn" };
 
-	// the host's Run / Practice mode (#844): "mode run" or "mode practice".
+	// the host's Run / Practice mode: "mode run" or "mode practice".
 	// the host sends it once its guest is known to run P2SR and again on
 	// every switch; the guest's mode follows it, and the guest can't switch
 	// on its own while a host leads. like the spawn lines, it rides on the
@@ -52,7 +52,7 @@ namespace p2sr::coop {
 	// frames between two tries when the host's mode line couldn't go out.
 	inline constexpr std::uint32_t mode_retry_frames{ 60 };
 
-	// a guest's restart request (#993), for what the host's server can't
+	// a guest's restart request, for what the host's server can't
 	// restart by itself: a coop fullgame run, which the host's client
 	// resets (a chamber needs none: the server takes mp_restart_level
 	// from either player, docs/re/restart.md). the guest sets its
@@ -79,7 +79,7 @@ namespace p2sr::coop {
 	const char* restart_answer_name( restart_answer_t answer ) noexcept;
 	bool        parse_restart_answer( const char* text, restart_answer_t& answer ) noexcept;
 
-	// a guest's bookmark load (#1040), which only the host's server can carry
+	// a guest's bookmark load, which only the host's server can carry
 	// out. the guest sends a request its host's server runs
 	// (link_sources_t::m_ask, coop_ask_command): "teleport <session>.<request>
 	// <x> <y> <z> <pitch> <yaw> <roll> <vx> <vy> <vz>", its own session and a
@@ -126,7 +126,7 @@ namespace p2sr::coop {
 	// the run's time (split, stop), never wall clock. pb is the host's PB, -1
 	// without one; the name is one escaped token.
 	//
-	// the host's fullgame run (#237), numbered apart from its CM attempts:
+	// the host's fullgame run, numbered apart from its CM attempts:
 	//   fullgame_start <session> <attempt> <tick> <category>
 	//   fullgame_split <session> <attempt> <index> <ticks> <name>
 	//   fullgame_level <session> <attempt> <splits> <ticks> <tick> <map>
@@ -136,12 +136,12 @@ namespace p2sr::coop {
 	// is ticks at server tick tick on map (a level's ticks start over), after
 	// that many splits. a host that times coop levels by the rules
 	// (fullgame::Timer::coop_rules) counts a level from its coop_level_resume
-	// and sends a resume line there too, the same count at the resume's tick
-	// (#444): the guest's level counts from it (Timer::follow_resume). the
+	// and sends a resume line there too, the same count at the resume's tick:
+	// the guest's level counts from it (Timer::follow_resume). the
 	// category is fullgame::category_t's id. a client without these kinds
 	// refuses them, so the protocol stays the same; kinds are only appended.
 	//
-	// the host's progress reset (#399), numbered by its own requests:
+	// the host's progress reset, numbered by its own requests:
 	//   reset_progress <session> <request>
 	// it comes after the reset's own messages on the same ordered stream, so
 	// a guest that has it has its progress written; it answers in its
@@ -205,7 +205,7 @@ namespace p2sr::coop {
 	// ---- the link ----------------------------------------------------------------
 
 	// what the link uses; Link::install takes it. the functions are the
-	// engine bridge's coop channel (#103) in the client, fakes in the tests.
+	// engine bridge's coop channel in the client, fakes in the tests.
 	struct link_sources_t {
 		Events*       m_events;
 		timer::Timer* m_timer;
@@ -226,18 +226,18 @@ namespace p2sr::coop {
 		// the host's session id; 0 takes it from the clock.
 		std::uint32_t m_session;
 
-		// the fullgame timer (#237); may be null: CM runs only.
+		// the fullgame timer; may be null: CM runs only.
 		fullgame::Timer* m_fullgame;
 
-		// this player's Run / Practice mode, which a host sends its guest
-		// (#844); null: the mode isn't shared.
+		// this player's Run / Practice mode, which a host sends its guest;
+		// null: the mode isn't shared.
 		run_mode_t ( *m_mode )( void* context );
 
-		// the partner's coop protocol, 0 unless it runs P2SR (#1040); null:
+		// the partner's coop protocol, 0 unless it runs P2SR; null:
 		// 0, so a guest's bookmarks never go through the link.
 		std::int32_t ( *m_protocol )( void* context ){ };
 
-		// the guest's half of its requests (#1040): one line its P2SR host's
+		// the guest's half of its requests: one line its P2SR host's
 		// server runs (send_coop_ask). null: the guest asks nothing.
 		bool ( *m_ask )( void* context, const char* line ){ };
 	};
@@ -273,7 +273,7 @@ namespace p2sr::coop {
 			static_cast< Link* >( context )->receive( count, arguments );
 		}
 
-		// the host's half of a progress reset (#399): asks its P2SR guest to
+		// the host's half of a progress reset: asks its P2SR guest to
 		// confirm request, after the game's own reset ran. false unless the
 		// guest runs P2SR and the line went out.
 		bool send_reset( std::uint32_t request );
@@ -289,7 +289,7 @@ namespace p2sr::coop {
 			m_reset_context  = context;
 		}
 
-		// the host swap (#431, host_swap.h) rides on the link. the host's
+		// the host swap (host_swap.h) rides on the link. the host's
 		// half: a line "swap_host <message>" to its P2SR guest. the guest's:
 		// its swap_setting, which the host reads ("" when unknown or not
 		// linked). post works for either side while linked; the host posts
@@ -306,7 +306,7 @@ namespace p2sr::coop {
 			m_swap_context  = context;
 		}
 
-		// the coop spawn fix (#624, fixes/coop/coop_spawn.h) rides on the link
+		// the coop spawn fix (fixes/coop/coop_spawn.h) rides on the link
 		// too, whether or not the link's own row is on: the fix is always on.
 		// the host's half: a line "spawn <message>" to its P2SR guest. each
 		// side's spawn_setting says whether its fix follows schedules; the
@@ -322,7 +322,7 @@ namespace p2sr::coop {
 			m_spawn_context  = context;
 		}
 
-		// the host's mode (#844). the guest's half: whether a P2SR host leads
+		// the host's mode. the guest's half: whether a P2SR host leads
 		// this player's mode, which it does from its first mode line until
 		// the coop session ends. the listener gets each line's mode on the
 		// frame after it came; null stops, and while none listens, the line
@@ -335,7 +335,7 @@ namespace p2sr::coop {
 			m_mode_context  = context;
 		}
 
-		// a guest's restart (#993). the guest's half: asks its P2SR host to
+		// a guest's restart. the guest's half: asks its P2SR host to
 		// restart; false unless the host runs P2SR and the setting went
 		// out. each call is a new request.
 		bool request_restart( );
@@ -360,7 +360,7 @@ namespace p2sr::coop {
 			return m_restarts;
 		}
 
-		// a guest's bookmark (#1040). the guest's half: why it can't ask its
+		// a guest's bookmark. the guest's half: why it can't ask its
 		// host to move its player now, for the player; null when it can.
 		const char* teleport_problem( ) const;
 
@@ -436,18 +436,18 @@ namespace p2sr::coop {
 		static void on_timer_reset( void* context, const timer_reset_event_t& event );
 		static void on_frame( void* context, const frame_event_t& event );
 
-		// the host's mode line (#844): a new coop session starts over; the
+		// the host's mode line: a new coop session starts over; the
 		// host sends its mode when the guest is new or the mode changed.
 		void mode_follow_role( );
 		void host_send_mode( );
 		bool guest_take_mode( std::int32_t count, const char* const* arguments );
 
-		// the guest's restart request (#993): the host reads it on its frames,
+		// the guest's restart request: the host reads it on its frames,
 		// the guest takes the answer line.
 		void host_poll_restart( );
 		bool guest_take_restart( std::int32_t count, const char* const* arguments );
 
-		// the guest's bookmark (#1040): a new connection starts the counts
+		// the guest's bookmark: a new connection starts the counts
 		// over; the guest takes the answer line.
 		void         teleport_follow_role( );
 		bool         guest_take_teleport( std::int32_t count, const char* const* arguments );
@@ -496,7 +496,7 @@ namespace p2sr::coop {
 		mode_fn_t        m_mode_listener{ };
 		void*            m_mode_context{ };
 
-		// the guest's restart request (#993). the host: whether it has the
+		// the guest's restart request. the host: whether it has the
 		// setting itself for this guest (the engine reads only such names),
 		// whether it noted the value the guest came with, the guest's value
 		// last seen, and frames to the next read. the guest: its request
@@ -513,7 +513,7 @@ namespace p2sr::coop {
 		char                m_restart_pending[ 32 ]{ };
 		std::uint32_t       m_restarts{ };
 
-		// the guest's bookmark (#1040). the connection's role; the guest: its
+		// the guest's bookmark. the connection's role; the guest: its
 		// request count (never reset, so an id is never used twice), the id it
 		// waits an answer for, and its requests in the second that runs (the
 		// window's seconds so far). both: m_teleports.

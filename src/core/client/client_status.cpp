@@ -148,7 +148,7 @@ namespace p2sr {
 		               m_leaderboard_guard.hooked( ) ? "hooked" : "not hooked, the game's own upload can't be blocked", counts ? "may go to the boards" : why,
 		               static_cast< unsigned >( m_leaderboard_guard.kept( ) ), static_cast< unsigned >( m_leaderboard_guard.passed( ) ) );
 		print( context, line );
-		// the server plugins the engine was kept from loading (#933).
+		// the server plugins the engine was kept from loading.
 		char plugins[ 400 ];
 		plugin_block_status( m_plugin_block.blocked( ), m_plugin_block.hooked( ), m_plugin_block.problem( ), plugins, sizeof( plugins ) );
 		std::snprintf( line, sizeof( line ), "[p2sr]   server plugins: %s", plugins );
@@ -179,7 +179,7 @@ namespace p2sr {
 		m_menu_cursor.status( cursor, sizeof( cursor ) );
 		std::snprintf( line, sizeof( line ), "[p2sr]   menu cursor: %s", cursor );
 		print( context, line );
-		// the client's chat (#989); a hook it couldn't find is among the problems below.
+		// the client's chat; a hook it couldn't find is among the problems below.
 		std::snprintf( line, sizeof( line ), "[p2sr]   chat: %s",
 		               m_chat_takeover.hooked( )     ? "the client's feed and chat box"
 		               : !ChatTakeover::supported( ) ? "the game's own, the client's chat isn't known on this OS yet"
@@ -219,7 +219,7 @@ namespace p2sr {
 		};
 		print_base( "triggers", m_base_triggers, "sets", "your own sets in triggers/user" );
 		print_base( "viewsnaps", m_base_viewsnaps, "route files", "your own routes in viewsnaps/user" );
-		// whether a newer release is out (#385); a release that can't be read is only noted.
+		// whether a newer release is out; a release that can't be read is only noted.
 		const update_check::check_result_t& release = m_update_check.result( );
 		std::snprintf( line, sizeof( line ), "[p2sr]   update check: %s%s%s%s", m_update_check.enabled( ) && !m_update_check.done( ) ? "checking" : update_check::UpdateCheck::about_line( release, m_update_check.enabled( ) ).c_str( ),
 		               release.m_problem.empty( ) ? "" : " (", release.m_problem.c_str( ), release.m_problem.empty( ) ? "" : ")" );
@@ -232,9 +232,9 @@ namespace p2sr {
 
 		m_mods.print_status( print, context );
 
-		// the display adjustments' passes (#497): the gamma pass counts every
+		// the display adjustments' passes: the gamma pass counts every
 		// final-frame pass (Brightness in a window, or Intensity). the commit
-		// patch is on only while Render scale is below 100% (#1014).
+		// patch is on only while Render scale is below 100%.
 		if( m_display.available( ) )
 			std::snprintf( line, sizeof( line ), "[p2sr]   display: %s, gamma passes %llu, viewport passes %llu, viewport commit patch %s, r_intensity %g",
 			               m_display.windowed( ) ? "windowed" : "exclusive fullscreen", static_cast< unsigned long long >( m_display.gamma_passes( ) ),
@@ -243,7 +243,7 @@ namespace p2sr {
 			std::snprintf( line, sizeof( line ), "[p2sr]   display: %s", m_display.installed( ) ? "waiting for the renderer" : "off" );
 		print( context, line );
 
-		// the present path the game asked DXVK for (#1167); flip or composed
+		// the present path the game asked DXVK for; flip or composed
 		// is the driver's call, which only PresentMon sees.
 		{
 			std::int32_t width{ };
@@ -254,7 +254,7 @@ namespace p2sr {
 			char         presented[ 160 ]{ };
 			const auto   asked = m_render.present_path( );
 			describe_present_path( asked, m_engine.video_mode( width, height, windowed, borderless ) && borderless, path, sizeof( path ) );
-			// what the Vulkan presents use (#1175), through the client's layer.
+			// what the Vulkan presents use, through the client's layer.
 			const VulkanLayer& layer        = vulkan_layer( );
 			const bool         window_vsync = asked.m_windowed && m_mat_vsync && m_mat_vsync->value_integer( ) != 0;
 			if( layer.display_problem( ) && !layer.loaded( ) )
@@ -265,7 +265,7 @@ namespace p2sr {
 			print( context, line );
 		}
 
-		// what Low latency holds frames back with (#1177): a vendor's path
+		// what Low latency holds frames back with: a vendor's path
 		// through the client's Vulkan layer, or the client's pacing and why.
 		{
 			char detail[ 256 ]{ };
@@ -279,7 +279,7 @@ namespace p2sr {
 		{
 			const RawMouse&     mouse   = m_fixes.raw_mouse( );
 			const CountDivider& divider = mouse.count_divider( );
-			// "set at read": the game's reads of the mouse before the divider was set (#1378).
+			// "set at read": the game's reads of the mouse before the divider was set.
 			const auto set_at = static_cast< unsigned long long >( mouse.divider_read( ) );
 			const auto reads  = static_cast< unsigned long long >( mouse.reads( ) );
 			if( !mouse.divider_installed( ) )
@@ -293,8 +293,8 @@ namespace p2sr {
 			print( context, line );
 		}
 
-		// the menus' sounds (#584): off, or on through the engine's sound
-		// system once the bridge found it, in the pause menu too (#600).
+		// the menus' sounds: off, or on through the engine's sound
+		// system once the bridge found it, in the pause menu too.
 		const UiSounds& sounds = UiBackend::instance( ).sounds( );
 		const char*     state  = !sounds.enabled( )                   ? "off"
 		                         : !m_engine.ui_sound_available( )    ? "on, but the engine's sound interface (IEngineSoundClient003) wasn't found"

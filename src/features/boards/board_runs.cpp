@@ -84,7 +84,7 @@ namespace p2sr::boards {
 			return ( rule.m_action == triggers::action_t::inherit ? set.m_default_action : rule.m_action ) == triggers::action_t::split;
 		}
 
-		// an older category's name for one player's split (#1112): "Ground B"
+		// an older category's name for one player's split: "Ground B"
 		// and "Ground O", or "Start Catapult - Blue", are "<checkpoint>
 		// Blue" or "<checkpoint> Orange" in today's sets. empty for any
 		// other name. "Flags 1" and "Flags 2" name the first and the second
@@ -150,9 +150,9 @@ namespace p2sr::boards {
 		}
 		// renamed rules: one segment per split rule, then the finish. a
 		// guess, so only for a set the run's demo can't replay: the player's
-		// own zones have other names than the boards' category and its rules
-		// (#918), and the demo gives their exact times. never for a coop set
-		// with one player's rules, whose order changes between runs (#1112).
+		// own zones have other names than the boards' category and its rules,
+		// and the demo gives their exact times. never for a coop set
+		// with one player's rules, whose order changes between runs.
 		if( matched > 0 || rules == 0 || count != rules + 1 || triggers::replayable( set ) || has_player_rules( set ) )
 			return matched;
 
@@ -517,7 +517,7 @@ namespace p2sr::boards {
 		return true;
 	}
 
-	// the player's own entry on a known board (#360): found by their Steam ID.
+	// the player's own entry on a known board: found by their Steam ID.
 	bool Boards::own_run( std::size_t index, run_key_t& key, board_row_t& row, std::int32_t& ticks ) const {
 		const map_board_t& board = m_boards[ index ];
 		const std::int32_t you   = board.m_known ? find_entry( board.m_entries.data( ), board.m_entries.size( ), m_profile ) : -1;
@@ -893,7 +893,7 @@ namespace p2sr::boards {
 		board_row_t       row{ };
 		bool              world_record{ };
 
-		// the player's own run, the PB when it beats the local one (#360).
+		// the player's own run, the PB when it beats the local one.
 		if( comparison == timer::comparison_t::personal_best ) {
 			if( !own_run( index, key, row, run.m_ticks ) ) {
 				ask( index, false );

@@ -97,7 +97,7 @@ namespace p2sr::hud {
 			option_values_t values    = registry.values( index, layout );
 			if( !parse_setting( element.m_setting.c_str( ), registry.options( index ), placement, values ) )
 				continue;
-			// Run mode never shows a practice-only element (#615).
+			// Run mode never shows a practice-only element.
 			if( placement.m_visible && registry.element( index )->m_practice_only && layout != layout_id_t::practice ) {
 				placement.m_visible = false;
 				++result.m_held;

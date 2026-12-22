@@ -145,7 +145,7 @@ namespace p2sr::chat {
 		if( !name || !name[ 0 ] )
 			return;
 
-		// the name as the game took it (name2 drops these, #855).
+		// the name as the game took it (name2 drops these).
 		char        kept[ name_capacity * 4 ];
 		std::size_t length{ };
 		for( const char* at = name; *at && length + 1 < sizeof( kept ); ++at ) {

@@ -8,7 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// the attempt stats view (#614): for one chamber or fullgame category, its
+// the attempt stats view: for one chamber or fullgame category, its
 // attempts, finishes and finish rate, the median and best of its finished
 // times, and the reset map, where its reset attempts ended by split. All
 // from the store's history. Its markup is the p2sr-attempt-stats template

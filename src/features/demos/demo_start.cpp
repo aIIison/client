@@ -198,7 +198,7 @@ namespace p2sr::demos {
 				fix.m_phase = start_phase_t::playing;
 				return start_action_t::finish;
 			}
-			// frames too long for the held tick to show (#568).
+			// frames too long for the held tick to show.
 			if( fix.m_frames >= start_hold_frames ) {
 				fix.m_phase = start_phase_t::playing;
 				fix.m_tries = start_tries;

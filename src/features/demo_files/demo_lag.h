@@ -7,7 +7,7 @@
 #include <cstdint>
 #include <vector>
 
-// how late the run's server ran the recording player's commands (#912). A
+// how late the run's server ran the recording player's commands. A
 // command's tick_count is the server tick its client made it for, but a coop
 // guest's server only has it a round trip later; the host's runs on its own
 // tick. docs/re/coop.md ("A guest's commands run a round trip late") has the

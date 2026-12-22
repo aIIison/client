@@ -75,7 +75,7 @@ namespace p2sr {
 
 		// hovers and clicks anywhere in the context, heard as they bubble
 		// up to its root. a click's handlers only queue their events for
-		// the game thread (#504), so a switch still shows the state from
+		// the game thread, so a switch still shows the state from
 		// before the click here.
 		class SoundListener final : public Rml::EventListener {
 		public:

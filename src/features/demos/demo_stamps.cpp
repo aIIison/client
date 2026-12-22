@@ -141,7 +141,7 @@ namespace p2sr::demos {
 
 		// anything else the client loads from its own folder (the bundled
 		// DXVK, helper libraries): part of the client, under no name, by its
-		// path in that folder (#1017).
+		// path in that folder.
 		const std::size_t client_slash = where.m_client_library.rfind( '/' );
 		if( client_slash != std::string::npos && inside( folded, where.m_client_library.substr( 0, client_slash ), path, out.m_file ) ) {
 			out.m_kind = stamp::kind_registered;
@@ -347,7 +347,7 @@ namespace p2sr::demos {
 		std::stable_partition( context.m_modules.begin( ), context.m_modules.end( ), []( const stamp_module_t& module ) {
 			return module.m_name == stamp::client_name;
 		} );
-		// one that can't be hashed stays listed, its hash zeros (#1340).
+		// one that can't be hashed stays listed, its hash zeros.
 		std::vector< stamp::plugin_entry_t > entries;
 		m_missing.clear( );
 		for( const stamp_module_t& module : context.m_modules ) {
@@ -595,7 +595,7 @@ namespace p2sr::demos {
 			stamps->m_paused       = state.m_paused;
 			const std::int64_t now = stamps->m_sources.m_unix_milliseconds( );
 			// the ticks the timer added for the pause, by its own count:
-			// the records add up to its total (#1341).
+			// the records add up to its total.
 			const std::int32_t counted = stamps->m_sources.m_timed_pause_ticks ? stamps->m_sources.m_timed_pause_ticks( stamps->m_sources.m_context ) : 0;
 			if( state.m_paused ) {
 				stamps->m_paused_at      = now;
@@ -634,7 +634,7 @@ namespace p2sr::demos {
 		stamps->timer_entry( "start", fields );
 
 		// a save start: which, its ticks and the save's hash, here and in
-		// every later file of the run (#1344).
+		// every later file of the run.
 		stamp_run_save_t save{ };
 		stamps->m_has_run_save = event.m_timer == timer_kind_t::fullgame && stamps->m_sources.m_run_save && stamps->m_sources.m_run_save( stamps->m_sources.m_context, save );
 		if( !stamps->m_has_run_save )

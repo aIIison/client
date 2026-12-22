@@ -15,35 +15,35 @@
 #include <string>
 #include <vector>
 
-// the HUD layout editor (#189): the HUD elements the edited layout shows,
+// the HUD layout editor: the HUD elements the edited layout shows,
 // the client's and mods', dragged into place over the game or the menu. A
 // hidden element isn't drawn and can't be dragged; the Add element picker
-// on the bar (#585, hud_picker.h) lists every element, grouped by who adds
+// on the bar (hud_picker.h) lists every element, grouped by who adds
 // it, with a search and a toggle each, and Remove (or Delete) hides the
 // selected one again. Each element's frame fades in and out with it,
 // and the picker fades in and out beside the bar. The elements stay editable
-// while it is open (#1213): its search takes the keys only while it has the
+// while it is open: its search takes the keys only while it has the
 // focus, and the options panel moves past it when both are on the left. Elements snap to the
 // screen's edges, centre lines and safe margin and to each other, with
 // guides for what they line up with (Alt drags freely); arrow keys nudge
 // the selected one (Shift for ten pixels). The info bar keeps out of the
-// way (#315): it fades out and lets clicks through while an element is
+// way: it fades out and lets clicks through while an element is
 // dragged, moves to the bottom edge when the element it is about reaches
 // into its strip at the top, and H hides and shows it. The document
-// animates all of it with RCSS transitions (#331), so nothing here runs
+// animates all of it with RCSS transitions, so nothing here runs
 // per frame for it. It opens on the layout the mode uses, and the layout switch
-// on its bar edits any other (#336), marking the one in use. Each drop
+// on its bar edits any other, marking the one in use. Each drop
 // saves the element's anchor and offset (hud_layout.h) in the edited
-// layout. The options panel (#500) beside the selected element sets its
+// layout. The options panel beside the selected element sets its
 // size, opacity and background and its own options, saved in the edited
 // layout as they change. Done saves the layouts, Cancel puts back every
-// layout as it was when the editor opened. Share on the bar (#616,
-// hud/share_panel.h) exports the edited layout as a code or a file under
+// layout as it was when the editor opened. Share on the bar
+// (hud/share_panel.h) exports the edited layout as a code or a file under
 // a name, and imports one into it: the HUD previews it at once, and Cancel
 // in the panel puts back what was there. Each layout's name is kept with
 // the layouts (HudRegistry::name), which the next export starts from. While
 // it is closed nothing of it runs: it listens to frames only while open.
-// Edit all layouts on the bar (#803) makes every edit land in all the layouts at
+// Edit all layouts on the bar makes every edit land in all the layouts at
 // once: adding, removing, moving, restyling and resetting an element; and
 // Copy to all replaces the other layouts with the edited one.
 // Everything on the game thread.
@@ -81,12 +81,12 @@ namespace p2sr::hud {
 	// bar's strip at the top, else the top.
 	bool editor_bar_bottom( const box_t& element, float screen_width, float screen_height ) noexcept;
 
-	// with nothing selected (#875): the edge whose strip the boxes (the
+	// with nothing selected: the edge whose strip the boxes (the
 	// elements shown) cover less of, so the bar starts off the default
 	// timer and chips at the top. the top when they cover both alike.
 	bool editor_bar_bottom( const box_t* boxes, std::size_t count, float screen_width, float screen_height ) noexcept;
 
-	// the resize handle at a box's bottom-right corner (#875): size pixels
+	// the resize handle at a box's bottom-right corner: size pixels
 	// across (editor_handle_dp at the HUD's scale, ui_hud_dp_ratio, as the
 	// frames are), centred on the corner; whether a press at x, y takes it.
 	inline constexpr float editor_handle_dp{ 18.0f };
@@ -108,7 +108,7 @@ namespace p2sr::hud {
 		char         m_choice_1[ 16 ];
 		char         m_choice_2[ 16 ];
 		char         m_choice_3[ 16 ];
-		bool         m_focused;  // the option last pressed or typed in: the panel scrolls it into view whole (#1221)
+		bool         m_focused;  // the option last pressed or typed in: the panel scrolls it into view whole
 	};
 
 	// the options panel's side: the left edge when the element's middle is
@@ -178,7 +178,7 @@ namespace p2sr::hud {
 		// input, as the document hands it over: positions in screen pixels.
 		// press picks the topmost element under the point (or none), and
 		// starts dragging it; on the selected element's resize handle it
-		// starts resizing it instead (#875, snap_resize), which sets its size
+		// starts resizing it instead (snap_resize), which sets its size
 		// option on release. free is Alt, which turns snapping off. select
 		// takes an element's index in the registry; one not shown selects
 		// none. key takes Ctrl for Ctrl+Z (Undo).
@@ -197,7 +197,7 @@ namespace p2sr::hud {
 		// Remove: hides the selected element.
 		void remove_selected( );
 
-		// Undo (#875): Remove, Reset, Reset layout, Copy to all and Copy to
+		// Undo: Remove, Reset, Reset layout, Copy to all and Copy to
 		// all layouts each keep every layout as it was first; Undo (and
 		// Ctrl+Z) puts back the last kept, with the element that was
 		// selected, up to max_undo back. false with nothing to undo or
@@ -220,7 +220,7 @@ namespace p2sr::hud {
 		// a bad index or while dragging.
 		bool set_shown_all( std::size_t index, bool shown );
 
-		// Edit all layouts (#803): while on, every edit (set_shown, Remove, a
+		// Edit all layouts: while on, every edit (set_shown, Remove, a
 		// move or nudge, an option, Reset and Reset layout) lands in every
 		// layout, not only the edited one. a move or an option changes only
 		// that in the other layouts; their visibility and other options stay.
@@ -278,7 +278,7 @@ namespace p2sr::hud {
 			return m_options.data( );
 		}
 
-		// an option pressed or its field focused (#1221): marked focused, so
+		// an option pressed or its field focused: marked focused, so
 		// the panel, which scrolls when it is taller than the screen allows,
 		// scrolls it into view whole.
 		void focus_option( std::size_t option );
@@ -408,7 +408,7 @@ namespace p2sr::hud {
 		void sync_picker( );
 
 		// the picker's list for the layout edited: every element but the
-		// practice-only ones outside the practice layout (#615).
+		// practice-only ones outside the practice layout.
 		void list_elements( );
 		void show_element( std::size_t index );
 

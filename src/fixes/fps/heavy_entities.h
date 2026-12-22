@@ -30,7 +30,7 @@ namespace p2sr {
 	// Pure, for the tests.
 	bool heavy_entities_active( bool enabled, coop_role_t role ) noexcept;
 
-	// send_heavy_entities (#547, docs/re/server_fixes.md): the server sends a
+	// send_heavy_entities (docs/re/server_fixes.md): the server sends a
 	// heavy entity to every client all the time, instead of only while it is
 	// in the client's PVS. otherwise a coop partner who turns a corner gets
 	// many of them at once, and the burst is the lag spike SourceAutoRecord's

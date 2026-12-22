@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-// sharing a HUD layout or a trigger set (#616): what it holds, as a short
+// sharing a HUD layout or a trigger set: what it holds, as a short
 // code a player copies into a chat or saves as a file, and back. A code is
 // one line, p2sr.<kind>.<version>.<data>.<check>: the data is the payload
 // (the layout's or the set's own text) in URL-safe base64 without padding,

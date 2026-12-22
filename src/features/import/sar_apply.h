@@ -9,14 +9,14 @@
 #include <vector>
 #include <string>
 
-// applying a SAR setup import (#1243) and taking it back. Apply writes the
+// applying a SAR setup import and taking it back. Apply writes the
 // binds the way Controls does (an engine bind), sets the rows the way their
 // controls do, adds the custom actions and writes the trigger sets to the
 // player's own triggers/user files; before it changes anything it keeps
 // what each of those was in <user data>/sar_import/undo.json, so Undo puts
 // every bind, row, value by place, action and trigger file back; the
-// sar_on_load rules for certain places become the rows' values by place
-// (#1269), after the row's own. The snapshot
+// sar_on_load rules for certain places become the rows' values by place,
+// after the row's own. The snapshot
 // also keeps the imported binds a cfg file would put back (kept_bind_t);
 // Undo ends that. A second import
 // adds to the same snapshot and keeps the oldest values, so one Undo goes
@@ -88,7 +88,7 @@ namespace p2sr::sar_import {
 	// is, kept in its range; false for an option or a value it refuses.
 	bool store_row( Config& config, const custom_actions::step_t& step, const char* value );
 
-	// the lines of a plan the player can leave out in the review (#1254),
+	// the lines of a plan the player can leave out in the review,
 	// each named so the choice holds when the plan is made again for other
 	// files: a key by its code, an action and a trigger set by their names, a
 	// setting and a value by place by their row (and place) and where the

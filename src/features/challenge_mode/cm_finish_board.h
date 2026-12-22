@@ -54,7 +54,7 @@ namespace p2sr::cm {
 		char          m_runners[ 2 ][ leaderboard::max_name ];
 		bool          m_has_runner_demo[ 2 ];
 		std::int64_t  m_runner_demo[ 2 ];
-		bool          m_has_runner_video[ 2 ];  // each runner's own video (#1100)
+		bool          m_has_runner_video[ 2 ];  // each runner's own video
 		std::int32_t  m_entry;                  // into the board's entries; -1 for a local PB
 		std::int32_t  m_place;                  // its place in the list, as the board cursor counts
 	};

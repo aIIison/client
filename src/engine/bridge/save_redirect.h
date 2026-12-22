@@ -16,9 +16,9 @@ namespace p2sr {
 		class IFileSystem;
 	}
 
-	// the run saves (#393): a single player run may start from the Vault
+	// the run saves: a single player run may start from the Vault
 	// save or the Container Ride save, which the client bundles under these
-	// names in its own folder's saves/ (#398), never the game's save folder. moving
+	// names in its own folder's saves/, never the game's save folder. moving
 	// where a file lives changes no gameplay, so they work in run mode too.
 	inline constexpr const char* vault_save_name{ "p2sr_vault" };
 	inline constexpr const char* container_ride_save_name{ "p2sr_containerride" };
@@ -34,7 +34,7 @@ namespace p2sr {
 	// the level state files a save packs and every other file are untouched.
 	bool redirect_save_name( const char* name, const char* run_saves, char* out, std::size_t size ) noexcept;
 
-	// keeps the client's run saves (#393) out of the game folder (docs/re/practice.md): the game's save and load name their
+	// keeps the client's run saves out of the game folder (docs/re/practice.md): the game's save and load name their
 	// files after the game's save folder, and these hooks on the file
 	// system's open, size, exists, rename, remove and asynchronous write
 	// give the file system the same file in the client's own folder

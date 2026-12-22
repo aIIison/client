@@ -273,7 +273,7 @@ namespace p2sr::fullgame {
 			m_start_setting        = setting( { start_setting, "client", "Fullgame", "Single player start",
 			                                    "How Single Player and chapter 1 runs start: a new game, or the Container Ride or Vault save with the time the rules give it.",
 			                                    setting_type_t::choice, 0.0, 0.0, 0.0, default_start, start_choice_items.data( ), start_choice_items.size( ) } );
-			// on by default, as srconfigs has them (#402).
+			// on by default, as srconfigs has them.
 			m_betsrighter_setting = setting( { betsrighter_setting, "client", "Fullgame", "Chapter runs start with betsrighter",
 			                                   "Chapters 2 to 9 start as a full game run carries on: the player takes no damage. A board variable on speedrun.com.",
 			                                   setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
@@ -361,7 +361,7 @@ namespace p2sr::fullgame {
 		if( category != m_category && m_state == timer::timer_state_t::running )
 			end( attempt_result_t::reset, m_ticks );
 		// the comparison (PB splits, golds, the sum of best) is the new
-		// category's from now on, not the last run's category's (#1485).
+		// category's from now on, not the last run's category's.
 		const bool changed = category != m_category;
 		m_category         = category;
 		apply_rules( );
@@ -407,7 +407,7 @@ namespace p2sr::fullgame {
 		apply_rules( );
 
 		// a chapter's first map with no run going: the run that starts here
-		// gets its setups once the player spawns in it (#402). never mid-run.
+		// gets its setups once the player spawns in it. never mid-run.
 		m_setup_pending = m_state != timer::timer_state_t::running && !m_following && m_map[ 0 ] && std::strcmp( m_map, m_category->m_first_map ) == 0 && setup( ).any( );
 
 		// the map an end rule waited on ended with a change to another map.
@@ -450,7 +450,7 @@ namespace p2sr::fullgame {
 	}
 
 	// the player's spawn comes a tick after the level starts and sets its
-	// damage mode afresh, so the setups go after it (#402).
+	// damage mode afresh, so the setups go after it.
 	void Timer::on_player_spawn( std::int32_t player ) {
 		if( !m_setup_pending || player != 0 )
 			return;
@@ -500,7 +500,7 @@ namespace p2sr::fullgame {
 		if( m_state == timer::timer_state_t::running && m_in_level ) {
 			m_level_ticks += elapsed( tick );
 			m_ticks = m_level_ticks + extra_ticks( );
-			// what the run counted paused on Wakeup, for verifiers (#1062).
+			// what the run counted paused on Wakeup, for verifiers.
 			if( m_wakeup_paused_seconds > 0.0 && std::strcmp( m_map, wakeup_map ) == 0 )
 				console_print( "[p2sr] fullgame: %d paused ticks on sp_a1_wakeup are timed (the run's time %d ticks)\n", static_cast< int >( wakeup_paused_ticks( ) ), static_cast< int >( m_ticks ) );
 		}
@@ -630,8 +630,8 @@ namespace p2sr::fullgame {
 		const bool between = !m_in_level || m_load_tail;
 		if( between && ( !m_load_removal || ( menu && m_category->m_menu_timed ) ) && frame_time > 0.0f )
 			m_extra_seconds += frame_time;
-		// paused on sp_a1_wakeup in a single player run: the rules time it
-		// (#1062). paused ticks don't move the game's tick, so the frame
+		// paused on sp_a1_wakeup in a single player run: the rules time it.
+		// paused ticks don't move the game's tick, so the frame
 		// time counts, as for a load; anywhere else a pause adds nothing.
 		else if( !between && state.m_paused && !state.m_loading && !m_category->m_coop && frame_time > 0.0f && std::strcmp( state.m_map, wakeup_map ) == 0 ) {
 			m_extra_seconds += frame_time;
@@ -691,7 +691,7 @@ namespace p2sr::fullgame {
 		m_end_pending = false;
 
 		// the rules time a save start, and chapter 6, from a fixed time. the
-		// setups chosen now are the run's variant (#402).
+		// setups chosen now are the run's variant.
 		const std::int32_t at   = start_ticks( *m_category, *m_start_choice );
 		m_run_setup             = setup( );
 		m_state                 = timer::timer_state_t::running;
@@ -753,7 +753,7 @@ namespace p2sr::fullgame {
 		m_ticks         = 0;
 		load_comparison( setup( ) );
 
-		// every demo's split, from a replay through them all and the end's (#1486).
+		// every demo's split, from a replay through them all and the end's.
 		m_watch_splits.assign( bounds.m_times.size( ), no_time );
 		replay_watch( bounds.m_times.size( ) );
 		const std::size_t splits = m_split_count;
@@ -792,7 +792,7 @@ namespace p2sr::fullgame {
 		if( !state.m_demo_playback || state.m_loading || !state.m_map[ 0 ] )
 			return;
 
-		// a jump (#1486) to any demo but the next: the splits before it.
+		// a jump to any demo but the next: the splits before it.
 		if( run.m_demo != m_watch_demo && run.m_demo != m_watch_demo + 1 )
 			replay_watch( run.m_demo );
 		m_watch_demo = run.m_demo;
@@ -1012,7 +1012,7 @@ namespace p2sr::fullgame {
 		m_state = result == attempt_result_t::finished ? timer::timer_state_t::finished : timer::timer_state_t::idle;
 
 		// a run the setup kept from counting is never stored: not as a PB,
-		// a gold or an attempt, the same as a cm attempt (#326).
+		// a gold or an attempt, the same as a cm attempt.
 		if( Store* store = m_sources.m_store; store && m_not_legal == 0 ) {
 			attempt_t attempt{ };
 			copy_text( attempt.m_map, m_category->m_first_map );
@@ -1058,7 +1058,7 @@ namespace p2sr::fullgame {
 		char starts[ 80 ]{ };
 		if( m_category->m_start_choice )
 			std::snprintf( starts, sizeof( starts ), ", start %s", m_start_choice->m_name );
-		// a chapter run's setups (#402): the run's while one goes, else the next one's.
+		// a chapter run's setups: the run's while one goes, else the next one's.
 		const chapter_setup_t shown = m_state == timer::timer_state_t::running ? m_run_setup : setup( );
 		if( shown.any( ) )
 			std::snprintf( starts, sizeof( starts ), ", setups%s%s", shown.m_betsrighter ? " betsrighter" : "", shown.m_fly ? " crouch fly" : "" );

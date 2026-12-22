@@ -60,13 +60,13 @@ namespace p2sr {
 
 	// the layer goes into the loader's environment now or not at all: the
 	// renderer makes its Vulkan instance once, at the engine's start. it
-	// loads in every game (#1176): a window's vsync and the display times
+	// loads in every game: a window's vsync and the display times
 	// need it, and it measured free (docs/performance.md). the vendor's
 	// extensions go on the game's device wherever the GPU has them, so the
-	// Video page's NVIDIA Reflex and AMD Anti-Lag 2 rows switch live
-	// (#1205). P2SR_NO_VULKAN_LAYER=1 leaves it out (development:
+	// Video page's NVIDIA Reflex and AMD Anti-Lag 2 rows switch live.
+	// P2SR_NO_VULKAN_LAYER=1 leaves it out (development:
 	// the cost measure, a driver that minds it). where the loader ignores
-	// its environment (a game run as administrator, #1201), the layer goes
+	// its environment (a game run as administrator), the layer goes
 	// straight under the bundled DXVK, loaded just before, instead: only one
 	// of the two ways, so it never loads twice.
 	void Client::install_vulkan_layer( ) {
@@ -98,7 +98,7 @@ namespace p2sr {
 		}
 	}
 
-	// mat_vsync in a window (#1175): the game asks DXVK for immediate
+	// mat_vsync in a window: the game asks DXVK for immediate
 	// presents in every window and never resets the device for mat_vsync
 	// there, so the layer presents in FIFO while it is on.
 	void Client::follow_window_vsync( void* client, const frame_event_t& ) {
@@ -156,7 +156,7 @@ namespace p2sr {
 		require( m_render.install( m_ui_folder.c_str( ), ui_log.c_str( ) ), "UI unavailable: the render hook couldn't start" );
 		// the screens' events (clicks, keys, typing) are raised where the UI
 		// takes input, on the thread that presents, and run here on the game
-		// thread (#504): first of every frame, so the frame's other listeners
+		// thread: first of every frame, so the frame's other listeners
 		// already see what they did.
 		require( m_events.add_listener< frame_event_t >(
 		             []( void*, const frame_event_t& ) {
@@ -164,12 +164,12 @@ namespace p2sr {
 		             },
 		             this ),
 		         "the screens don't answer: no room for the UI's frame listener" );
-		// the UI draws from the engine's start-up (the boot screen, #1226),
+		// the UI draws from the engine's start-up (the boot screen),
 		// but takes the window's input only once the engine runs frames: by
 		// then the engine's and the input system's window handlers are in,
-		// so the UI's goes over them as it always has (#1220).
+		// so the UI's goes over them as it always has.
 		require( m_events.add_listener< frame_event_t >( &attach_input, this ), "the screens take no input: no room for the UI's input listener" );
-		// the display adjustments (#497) join the render hook once it draws.
+		// the display adjustments join the render hook once it draws.
 		// the first frame comes before the fixes' (restore_options runs
 		// r_intensity, which this registers).
 		require( m_events.add_listener< frame_event_t >( &attach_display, this ) && m_events.add_listener< client_shutdown_event_t >( &remove_display, this ),
@@ -194,7 +194,7 @@ namespace p2sr {
 		m_engine.set_screen_lines( m_screen_lines.get( ) );
 		UiBackend::instance( ).set_screen_lines( m_screen_lines.get( ) );
 		m_engine.set_scene_draw( &UiBackend::DrawScene, &UiBackend::instance( ) );
-		// a test run never writes the player's own config (#866).
+		// a test run never writes the player's own config.
 		if( m_test_mode )
 			m_engine.keep_config_out_of_cloud( );
 		require( m_engine.install( m_events, m_game_state, &print_client_status, this ), "game events unavailable: the engine bridge couldn't start" );
@@ -208,8 +208,8 @@ namespace p2sr {
 		// modpacks mount through the bridge's file system once the engine is
 		// up; whether this OS has the slots for it is known at the first
 		// frame (connect_console). the page refreshes when a scan comes back,
-		// and the run badge follows what is mounted (#464): a modpack Run
-		// mode doesn't allow, whatever mounted it (#1013, #1338).
+		// and the run badge follows what is mounted: a modpack Run
+		// mode doesn't allow, whatever mounted it.
 		modpacks::modpacks_sources_t modpacks{ };
 		modpacks.m_config    = &m_config;
 		modpacks.m_events    = &m_events;
@@ -220,16 +220,16 @@ namespace p2sr {
             auto& client = *static_cast< Client* >( context );
             client.m_modpacks_page.refresh( );
             client.m_run_mode.set_unapproved_modpack( client.m_modpacks.unapproved_mounted( ) );
-            // a recording writes what is mounted when that changed (#1013).
+            // a recording writes what is mounted when that changed.
             client.m_demo_stamps.modpacks_changed( );
 		};
 		modpacks.m_changed_context = this;
-		// a change applied in a map loads the level again (#503): a chamber
+		// a change applied in a map loads the level again: a chamber
 		// the way the Restart key restarts it, any other map with its
 		// restart command.
 		modpacks.m_restart = member_callback< &Client::m_restart, &restart::Restart::request >;
 		modpacks.m_run     = member_callback< &Client::run_command >;
-		// never while a run's timer goes, for a change found on its own (#880).
+		// never while a run's timer goes, for a change found on its own.
 		modpacks.m_run_going = member_callback< &Client::timer_running >;
 		require( feature_t::modpacks, m_modpacks.install( modpacks ), "modpacks unavailable: the config refused their setting or no events" );
 
@@ -254,7 +254,7 @@ namespace p2sr {
 				    client.m_errors.emplace_back( problem );
 			    client.apply_enabled_state( );
 		    },
-		    // p2sr_coop_spawn_test is development: off in Run mode (#978).
+		    // p2sr_coop_spawn_test is development: off in Run mode.
 		    []( Client& client, const char* command ) {
 			    return client.m_run_mode.allow_development( command, &console_print_line, nullptr );
 		    },
@@ -273,7 +273,7 @@ namespace p2sr {
 		stamp_sources.m_client_library = os::module_path( os::module_containing( reinterpret_cast< const void* >( &version ) ) );
 		stamp_sources.m_binaries       = { stamp_sources.m_client_library, os::executable_path( ) };
 		// a recording's signature goes on the worker Demos moves files on,
-		// ahead of the move (#1018).
+		// ahead of the move.
 		stamp_sources.m_files         = &m_demos.files( );
 		stamp_sources.m_server_plugin = &EngineBridge::server_plugin;
 		stamp_sources.m_game_root     = &Client::game_root;
@@ -287,26 +287,26 @@ namespace p2sr {
                 const auto which          = static_cast< feature_t >( index );
                 state.m_features[ index ] = { client.feature( which ), client.feature_available( which ), client.feature_active( which ) };
             }
-            // the funnel row acts in a challenge mode run, as the rules allow (#1212).
+            // the funnel row acts in a challenge mode run, as the rules allow.
             demos::stamp_feature_t& funnel = state.m_features[ static_cast< std::size_t >( feature_t::funnel_into_portals ) ];
             funnel.m_run_allowed           = client.mode( ) == run_mode_t::run && game_options::funnel_run_allowed( client.m_game_state.m_challenge_mode );
             funnel.m_active                = funnel.m_active || ( funnel.m_run_allowed && funnel.m_value != 0 );
 		};
-		// the loaded-plugin record lists every loaded native mod's library (#1018).
+		// the loaded-plugin record lists every loaded native mod's library.
 		stamp_sources.m_native_mods = []( void* context, std::vector< demos::stamp_mod_t >& loaded ) {
 			for( const mods::native_mod_t& mod : static_cast< const Client* >( context )->m_mods.native_mods( ) )
 				loaded.push_back( { mod.m_id, mod.m_library } );
 		};
-		// whether this session is a game test run (#978).
+		// whether this session is a game test run.
 		stamp_sources.m_test_mode = []( void* context ) {
 			return static_cast< const Client* >( context )->m_run_mode.test_mode( );
 		};
-		// the modpacks mounted, each with its manifest's hash (#1013).
-		// the timer's paused ticks on Wakeup (#1062), for each pause's record (#1341).
+		// the modpacks mounted, each with its manifest's hash.
+		// the timer's paused ticks on Wakeup, for each pause's record.
 		stamp_sources.m_timed_pause_ticks = []( void* context ) {
 			return static_cast< const Client* >( context )->m_fullgame.wakeup_paused_ticks( );
 		};
-		// the fullgame save start chosen now (#1344).
+		// the fullgame save start chosen now.
 		stamp_sources.m_run_save = []( void* context, demos::stamp_run_save_t& save ) {
 			const fullgame::Timer&          timer  = static_cast< const Client* >( context )->m_fullgame;
 			const fullgame::start_choice_t& choice = timer.start_choice( );
@@ -326,7 +326,7 @@ namespace p2sr {
 			    },
 			    &packs );
 		};
-		// the Settings rows' values by place holding now (#1339).
+		// the Settings rows' values by place holding now.
 		stamp_sources.m_places = []( void* context, std::vector< demos::stamp::place_t >& places ) {
 			const auto& client = *static_cast< const Client* >( context );
 			for( setting_id_t setting = 0; setting < client.m_config.count( ); ++setting ) {
@@ -335,7 +335,7 @@ namespace p2sr {
 			}
 		};
 		// the crosshair's and the portal indicator's options, kept outside
-		// the console, and the pictures they draw (#1020).
+		// the console, and the pictures they draw.
 		stamp_sources.m_settings.m_config  = &m_config;
 		stamp_sources.m_settings.m_names   = { crosshair::style_setting, crosshair::size_setting, crosshair::gap_setting, crosshair::thickness_setting,
 		                                       crosshair::outline_setting, crosshair::resolution_setting, crosshair::scaling_setting, crosshair::colour_setting,
@@ -380,7 +380,7 @@ namespace p2sr {
 		demo_sources.m_context  = this;
 		demo_sources.m_counts   = member_callback< &Client::m_timer, &timer::Timer::counts >;
 		require( feature_t::auto_demos, m_demos.install( demo_sources ), "automatic demos unavailable: no demos folder" );
-		// the commands any demo carries pass the block (#548) on their way
+		// the commands any demo carries pass the block on their way
 		// from the demo player to the console.
 		if( m_demo_commands.install( m_config ) )
 			DemoPlayer::set_command_filter( &demos::CommandBlock::filter_command, &m_demo_commands );
@@ -390,7 +390,7 @@ namespace p2sr {
 		// unavailable in p2sr_status.
 		if( HideStockMenu::supported( ) )
 			require( feature_t::hide_stock_menu, m_hide_stock_menu.install( m_events ), "hide_stock_menu couldn't start" );
-		// the client's loading screen (#172) covers every load. the engine
+		// the client's loading screen covers every load. the engine
 		// says when a load starts, moves on and finishes through the load
 		// hooks; frames don't run meanwhile. at the start the stock front
 		// end stays hidden under the client's screen, or is shown so the
@@ -428,10 +428,10 @@ namespace p2sr {
 			};
 			return client.m_loading.install( sources );
 		} );
-		// the boot screen (#1226) shares the loading screen's row: from the
+		// the boot screen shares the loading screen's row: from the
 		// UI's first frame to the menu, moved and presented by the engine's
 		// start-up stages until the engine runs frames.
-		// a restart's switching screen (#1226), the boot screen's look.
+		// a restart's switching screen, the boot screen's look.
 		require_ui( feature_t::loading_screen, loading::SwitchingScreen::document, []( Client& client ) {
 			return client.m_switching.install( client.m_ui, client.m_events );
 		} );
@@ -464,7 +464,7 @@ namespace p2sr {
 					early_log( "[p2sr] boot: the boot screen showed %.3f s, %u start-up stages, %u presented, the bar at %d%%", static_cast< double >( shown_us ) / 1000000.0,
 					           static_cast< unsigned >( client.m_startup_stages.stages( ) ), static_cast< unsigned >( client.m_boot.presents( ) ), client.m_boot.percent( ) );
 				};
-				// a restart's cover (#1226) hands its bar over and closes
+				// a restart's cover hands its bar over and closes
 				// once this screen is on screen.
 				boot.m_cover_percent = []( void* ) {
 					return os::restart_cover_percent( );
@@ -517,7 +517,7 @@ namespace p2sr {
 			};
 			require( m_load_hooks.install( m_events ) && m_load_hooks.add_listener( load_listener ), "the load hooks couldn't start: the loading screen is off" );
 		}
-		// the game's own challenge mode stats popups never show (#167); found
+		// the game's own challenge mode stats popups never show; found
 		// out on the game thread: without the commands the row goes off, and
 		// p2sr_status says why.
 		HideCmPopup::sources_t popup_sources{ };
@@ -525,13 +525,13 @@ namespace p2sr {
 		popup_sources.m_context = this;
 		popup_sources.m_cvar    = member_callback< &Client::m_engine, &EngineBridge::cvar >;
 		popup_sources.m_failed  = &row_failed< feature_t::hide_cm_popup >;
-		// without the cheated-run popup's handler (#489) the row still keeps
+		// without the cheated-run popup's handler the row still keeps
 		// the other popups closed; p2sr_status says which one stays.
 		popup_sources.m_problem = []( void* context, const char* why ) {
 			static_cast< Client* >( context )->m_errors.emplace_back( std::string{ "hide_cm_popup: " } + why );
 		};
 		require( feature_t::hide_cm_popup, m_hide_cm_popup.install( popup_sources ), "hide_cm_popup couldn't start" );
-		// a `map` from a challenge mode session runs as `disconnect; map` (#158).
+		// a `map` from a challenge mode session runs as `disconnect; map`.
 		MapFromChallenge::sources_t map_sources{ };
 		map_sources.m_events  = &m_events;
 		map_sources.m_state   = &m_game_state;
@@ -542,7 +542,7 @@ namespace p2sr {
             static_cast< Client* >( context )->m_errors.emplace_back( std::string{ "map from challenge mode: " } + why );
 		};
 		require( m_map_from_challenge.install( map_sources ), "map from challenge mode couldn't start" );
-		// the OS cursor shows while a client screen is open (#177); without
+		// the OS cursor shows while a client screen is open; without
 		// it the game's own input context hides it at the menu. a load keeps
 		// the game's cursor (the loading screen takes no clicks), and so does a
 		// demo with its UI or its playback bar hidden, unless it asks "Leave
@@ -557,8 +557,8 @@ namespace p2sr {
 		         "menu cursor couldn't start" );
 	}
 
-	// the run saves (#393) are the approved ones bundled in the client
-	// folder (#398), whatever the mode. A build without them still gets the
+	// the run saves are the approved ones bundled in the client
+	// folder, whatever the mode. A build without them still gets the
 	// redirect; the Fullgame screen says they are missing.
 	void Client::install_save_redirect( ) {
 		// a failed redirect: the bridge lists what it couldn't find among its
@@ -605,7 +605,7 @@ namespace p2sr {
 
 		client.m_render.set_display( &client.m_display );
 		// the performance fixes get its hooks, as p2boost's Plugin hands them
-		// over (#511).
+		// over.
 		client.m_fixes.attach_display( &client.m_display );
 		if( !client.m_display.viewport_commit_found( ) )
 			client.m_errors.emplace_back( game::portal2_platform_signatures( ).viewport_commit_skip
@@ -621,12 +621,12 @@ namespace p2sr {
 	}
 
 	bool Client::variable_value( const char* name, float& value ) const {
-		// r_intensity is the display adjustments' command, not a cvar (#497).
+		// r_intensity is the display adjustments' command, not a cvar.
 		if( name && std::strcmp( name, "r_intensity" ) == 0 ) {
 			value = m_display.intensity( );
 			return m_display.installed( );
 		}
-		// the menu sounds' rows are the client's settings (#584).
+		// the menu sounds' rows are the client's settings.
 		if( m_menu_sounds.value( name, value ) )
 			return true;
 
@@ -655,7 +655,7 @@ namespace p2sr {
 			return;
 		}
 
-		// the game thread's mouse messages are counted only while tracing (#1161).
+		// the game thread's mouse messages are counted only while tracing.
 		if( enabled )
 			m_frame_metrics->set_counting_mouse( m_mouse_messages.start( m_frame_metrics.get( ) ) );
 		else
@@ -674,7 +674,7 @@ namespace p2sr {
 
 		// the trace that ended, in one line scripts/latency_bench.ps1 reads.
 		const frame_summary_t summary = m_frame_metrics->summary( );
-		// input to display (#1176): the driver's own word that a frame was
+		// input to display: the driver's own word that a frame was
 		// shown, through the client's Vulkan layer; why there is none.
 		const char* no_display = summary.m_display_frames ? nullptr : vulkan_layer( ).display_problem( );
 		console_print( "[p2sr] trace summary: frames %u, average %.1f fps, 1%% low %.1f fps, 0.1%% low %.1f fps, frame time sd %.3f ms; "
@@ -687,7 +687,7 @@ namespace p2sr {
 	}
 
 	// once per load, at its end.
-	// the traced presents one by one (#1226), into the client's log while
+	// the traced presents one by one, into the client's log while
 	// the detail lines are on or a game test runs: each one's time from the
 	// trace's start in ms and how opaque the covering screen was on it (1000
 	// is fully), ten to a line, "s" marking one where it faded in over a
@@ -717,7 +717,7 @@ namespace p2sr {
 		}
 	}
 
-	// a loading or boot screen's bar step by step (#1240), each step
+	// a loading or boot screen's bar step by step, each step
 	// presented before the next, like log_frames: its largest step and
 	// longest stand-still (and the load's longest gap between the engine's
 	// progress calls, gap_us, or -1), then each step's time in ms, the bar
@@ -744,7 +744,7 @@ namespace p2sr {
 		}
 	}
 
-	// an engine start-up stage on the main thread (#1226): the startup
+	// an engine start-up stage on the main thread: the startup
 	// picture's redirect and the boot screen's bar.
 	void Client::startup_stage( void* context, const char* stage ) {
 		auto& client = *static_cast< Client* >( context );

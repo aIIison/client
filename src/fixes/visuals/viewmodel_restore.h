@@ -17,7 +17,7 @@ namespace p2sr {
 	// when level_start comes, so the game state can't say it runs.
 	bool restores_view_model( bool enabled, std::int32_t max_clients, bool demo_playback ) noexcept;
 
-	// fix_viewmodel (#546): the portal gun can go missing in single player:
+	// fix_viewmodel: the portal gun can go missing in single player:
 	// a level starts with the player's view model gone (often after a save
 	// was loaded), and nothing in the game makes it again. Each time a single
 	// player level starts, the server's own CreateViewModel runs for the

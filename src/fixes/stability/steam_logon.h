@@ -18,7 +18,7 @@ namespace p2sr {
 	// Steam logon" for the first two and "Client timed out" for the last. a
 	// player Steam reports as not logged on (3) is dropped as the game has
 	// it: the speedrun moderators can't allow anything that could help a
-	// copy without a valid Steam logon (#1015).
+	// copy without a valid Steam logon.
 	inline constexpr std::int32_t steam_deny_connection_lost{ 11 };
 	inline constexpr std::int32_t steam_deny_connection_error{ 12 };
 	inline constexpr std::int32_t steam_deny_response_timed_out{ 13 };
@@ -28,7 +28,7 @@ namespace p2sr {
 	// in use elsewhere, a kick) drops as the game has it. Pure, for the tests.
 	bool steam_logon_kept( std::int32_t reason ) noexcept;
 
-	// keep_steam_logon (#547, docs/re/server_fixes.md): a coop partner isn't
+	// keep_steam_logon (docs/re/server_fixes.md): a coop partner isn't
 	// dropped when Steam fails to confirm their logon. the game drops a
 	// player in two places: the host's server, when Steam denies or kicks
 	// the guest (CSteam3Server's deny helper, detoured), and the guest's own
@@ -36,7 +36,7 @@ namespace p2sr {
 	// ClientGameServerDeny_t callback, whose Run slot is replaced). while
 	// the row is on, either ignores a deny steam_logon_kept says yes to and
 	// logs it; off, both only forward. the row is on by default: it changes
-	// neither gameplay nor timing (#547). everything on the game thread,
+	// neither gameplay nor timing. everything on the game thread,
 	// where Steam's callbacks run.
 	class SteamLogon {
 	public:

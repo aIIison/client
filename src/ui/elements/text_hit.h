@@ -4,7 +4,7 @@
 #include <RmlUi/Core/Types.h>
 
 // where in its text the mouse is, for screens that select text (the
-// console, #311); mouse_events.h adds it to their mouse events.
+// console); mouse_events.h adds it to their mouse events.
 namespace p2sr {
 	// the byte offset into element's text (its text descendants' text, in
 	// order, joined) of the character boundary nearest point, in the

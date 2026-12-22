@@ -7,8 +7,8 @@
 #include <string>
 #include <vector>
 
-// the light bridges and funnels a coop run's robots used (#1499,
-// docs/re/demo_carriers.md): a robot uses a bridge on a tick its
+// the light bridges and funnels a coop run's robots used
+// (docs/re/demo_carriers.md): a robot uses a bridge on a tick its
 // m_hGroundEntity is a CProjectedWallEntity, and a funnel on a tick its
 // m_hTractorBeam is the CTrigger_TractorBeam a CProjectedTractorBeamEntity
 // names in m_hTractorBeamTrigger. each projected stretch's m_hSourcePortal is

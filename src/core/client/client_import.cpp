@@ -8,10 +8,10 @@
 #include <string>
 #include <system_error>
 
-// the imports in Settings > General > Import (#1246), the SAR setup's row
-// first, then the LiveSplit splits' (#1244), each with Import… and an Undo
+// the imports in Settings > General > Import, the SAR setup's row
+// first, then the LiveSplit splits', each with Import… and an Undo
 // shown while there is an import, and a note with its local date. The SAR
-// setup import (#1243): Import… opens its review, Undo undoes it, and
+// setup import: Import… opens its review, Undo undoes it, and
 // p2sr_import_sar does both from the console for
 // development and the game test. The cfg folder is only read. A cfg that
 // binds imported keys again is outdone at runtime: after the game ran its
@@ -109,7 +109,7 @@ namespace p2sr {
 	void Client::install_imports( ) {
 		refresh_import( );
 
-		// the first start's import offer (#1246): once the main menu shows, the
+		// the first start's import offer: once the main menu shows, the
 		// menu offers the SAR setup, when the import's own discovery finds one
 		// in the cfg folder and it wasn't imported, and the LiveSplit splits.
 		// Asked once per config; the listener goes as soon as it is answered

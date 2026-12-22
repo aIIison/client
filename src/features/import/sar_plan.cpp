@@ -242,7 +242,7 @@ namespace p2sr::sar_import {
 						out.push_back( { { step_kind_t::setting, brightness_row, number_text( number ) }, true } );
 					return true;
 				}
-				// Slow walk has no row of its own, only its key (#1268): its step
+				// Slow walk has no row of its own, only its key: its step
 				// makes a bind (one_row) and is no plain change.
 				if( ( name == "cl_forwardspeed" || name == "cl_backspeed" || name == "cl_sidespeed" ) && numeric ) {
 					out.push_back( { { step_kind_t::setting, slow_walk_row, number < normal_speed ? "1" : "0" }, false } );
@@ -784,7 +784,7 @@ namespace p2sr::sar_import {
 				return skipped( alias.m_note ? alias.m_note : "The client has nothing like it." );
 			}
 
-			// Slow walk is a key held on Controls (#1268), never a switch: a
+			// Slow walk is a key held on Controls, never a switch: a
 			// SAR switch for it comes over as that key, and the review says so.
 			part_t slow_walk_part( bool switched ) const {
 				const std::string bind = settings::setting_bind( settings::bind_kind_t::hold_on, slow_walk_row );

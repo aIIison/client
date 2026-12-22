@@ -69,7 +69,7 @@ namespace p2sr {
 		}
 
 		// the display adjustments' passes run from this hook's Present and
-		// Reset (#497): their scaled-view expansion before the UI, the gamma
+		// Reset: their scaled-view expansion before the UI, the gamma
 		// pass after it. null takes them out; the object outlives the hook's
 		// use of it until it is set to null.
 		void set_display( DisplayAdjustments* display ) noexcept {
@@ -77,19 +77,19 @@ namespace p2sr {
 		}
 
 		// the present path the game asked for at the device's creation or
-		// its last Reset (#1167); not known before drawing( ).
+		// its last Reset; not known before drawing( ).
 		present_path_t present_path( ) const noexcept {
 			return unpack_present_path( m_present_path.load( std::memory_order_relaxed ) );
 		}
 
-		// the frame trace (#1161): each Present of the game's device is timed
+		// the frame trace: each Present of the game's device is timed
 		// for it, when called and when DXVK returns. null takes it out; it
 		// belongs to the client and outlives the hook's use of it.
 		void set_frame_trace( FrameMetrics* metrics ) noexcept {
 			m_metrics.store( metrics, std::memory_order_release );
 		}
 
-		// Low latency's pacing (#1168): each Present of the game's device is
+		// Low latency's pacing: each Present of the game's device is
 		// timed for it while it asks, and the presenting thread's priority
 		// follows it. null takes it out; it belongs to the fixes and outlives
 		// the hook's use of it.
@@ -97,7 +97,7 @@ namespace p2sr {
 			m_timing.store( timing, std::memory_order_release );
 		}
 
-		// --- presents during a load (#312) ---
+		// --- presents during a load ---
 		// while a load runs the engine presents only when its progress bar
 		// moves, sometimes a second apart. between set_load_presents( true )
 		// and ( false ), present_ui( ) draws the UI on the back buffer and
@@ -111,7 +111,7 @@ namespace p2sr {
 		bool present_ui( std::int64_t min_interval_us );
 
 		// the engine runs frames, so its own window handlers are in place:
-		// the UI takes the window's input at the next Present (#1226). until
+		// the UI takes the window's input at the next Present. until
 		// then it draws (the boot screen) without it. any thread.
 		void attach_input( ) noexcept;
 

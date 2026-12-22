@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <string>
 
-// instant savestates for one game (#1218): they are no setting. Practice
+// instant savestates for one game: they are no setting. Practice
 // mode's Restart with instant savestates starts one game with them (the
 // resume file, resume.h); that game leaves a mark in the user data folder,
 // and the next start through the boot step asks before the game starts:

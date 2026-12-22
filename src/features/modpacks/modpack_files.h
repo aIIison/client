@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-// modpacks (#230): folders in <user data>/modpacks/<name>/ with loose files
+// modpacks: folders in <user data>/modpacks/<name>/ with loose files
 // in the game's layout or VPKs, mounted at runtime as VPKs at the head of the
 // file system's VPK list (docs/re/modpacks.md). this file is the pure part:
 // the saved order, what a mount holds, and which files a change of mounts
@@ -38,10 +38,10 @@ namespace p2sr::modpacks {
 		// and models (read whole, or reloaded in the same frame).
 		bool m_streams{ };
 		// its modpack loads in Run mode (run_allowed) by the scan that made
-		// it (#1013, #1338): on the approved list, or only allowed textures.
+		// it: on the approved list, or only allowed textures.
 		// what its badge checks of what is mounted (unverified otherwise).
 		bool m_run_allowed{ };
-		// its modpack has a collision file: Run mode doesn't mount it (#1455).
+		// its modpack has a collision file: Run mode doesn't mount it.
 		bool m_run_refused{ };
 		// that scan's manifest_hash of its modpack: what the demos record.
 		std::string                 m_manifest_hash;
@@ -63,7 +63,7 @@ namespace p2sr::modpacks {
 	std::size_t kept_tail( const std::vector< mount_t >& before, const std::vector< mount_t >& after ) noexcept;
 
 	// whether after is before with some mounts taken out and the rest in the
-	// same order (#1013): those come out alone, and nothing goes back in.
+	// same order: those come out alone, and nothing goes back in.
 	bool removal_only( const std::vector< mount_t >& before, const std::vector< mount_t >& after ) noexcept;
 
 	// the indices of before that come out when after follows it: those
@@ -73,11 +73,11 @@ namespace p2sr::modpacks {
 
 	// what can change now in a loaded map of a removal_only( ) change: before
 	// with the mounts that come out and can't stream taken out, the ones
-	// that may stream left for no map (#1013). before when it isn't
+	// that may stream left for no map. before when it isn't
 	// removal_only( ).
 	std::vector< mount_t > removal_now( const std::vector< mount_t >& before, const std::vector< mount_t >& after );
 
-	// what Run mode keeps (#1455): the mounts of the modpacks without a
+	// what Run mode keeps: the mounts of the modpacks without a
 	// collision file (mount_t::m_run_refused).
 	std::vector< mount_t > run_mounts( const std::vector< mount_t >& mounts );
 
@@ -114,7 +114,7 @@ namespace p2sr::modpacks {
 		streaming,  // a map is loaded, and a VPK a sound may stream from would come out
 		models,     // a model's files change, and the engine's model reload wasn't found
 		// a model's files change in a loaded map: they change as the level
-		// shuts down (#606), when no entity draws or thinks any more with
+		// shuts down, when no entity draws or thinks any more with
 		// what it took from the old model.
 		level_end,
 	};
@@ -132,7 +132,7 @@ namespace p2sr::modpacks {
 	// renderer's, e.g. .dx90.vtx), .ani or .phy (collision).
 	bool model_file( const std::string& path ) noexcept;
 
-	// a collision file (.phy): a modpack with one never loads in Run mode (#1455).
+	// a collision file (.phy): a modpack with one never loads in Run mode.
 	bool physics_file( const std::string& path ) noexcept;
 
 	// a sound's file under sound/: .wav or .mp3.

@@ -15,9 +15,9 @@
 #include <filesystem>
 #include <system_error>
 
-// the one-click restarts (#1019): instant savestates replace the game's
+// the one-click restarts: instant savestates replace the game's
 // allocator as it starts, so they can only change with a new start, and
-// they are on only in the game Practice mode's restart starts (#1218). A
+// they are on only in the game Practice mode's restart starts. A
 // restart writes where the player is into the resume file
 // (loading/resume.h), has the boot step start the game again once this
 // one has closed, and quits; the next start reads it once and goes back
@@ -26,7 +26,7 @@ namespace p2sr {
 	namespace {
 		// the resume file waits this many frames at the main menu, so the
 		// menus and the engine's own start-up have settled: a few are
-		// enough (#1226, 30 before).
+		// enough (30 before).
 		constexpr std::uint32_t resume_delay_frames{ 5 };
 
 		// frames a resumed map has to take its players back.
@@ -48,7 +48,7 @@ namespace p2sr {
 		                      : "savestates need instant savestates, which only Practice mode's restart brings, and this game can't restart itself";
 	}
 
-	// the restart offers (#1218): Restart for runs while this start has
+	// the restart offers: Restart for runs while this start has
 	// the hooks, Restart with instant savestates while it hasn't (Practice
 	// mode shows it). only where the boot step can be started again.
 	void Client::offer_restart( ) {
@@ -68,7 +68,7 @@ namespace p2sr {
 		}
 
 		// where the player is. a map counts once it has loaded, with where
-		// each player stands (#1226): split screen's two come back on the
+		// each player stands: split screen's two come back on the
 		// same map; online coop is named, since one game can't bring it back.
 		game_restart::resume_t resume{ };
 		resume.m_instant = instant;
@@ -117,7 +117,7 @@ namespace p2sr {
 			return false;
 		}
 
-		// the switching screen fades in first (#1226); its frame becomes the
+		// the switching screen fades in first; its frame becomes the
 		// cover's picture. without it the game quits at once, as before.
 		early_log( "[p2sr] restart: switching %s instant savestates", instant ? "to" : "away from" );
 		m_switch_instant = instant;
@@ -297,8 +297,8 @@ namespace p2sr {
 	}
 
 	// the resumed map runs: in Practice, each player goes back where the
-	// restart found them, with the engine's teleport that bookmarks use
-	// (#1226), as soon as the server has run a frame of the map. one that
+	// restart found them, with the engine's teleport that bookmarks use,
+	// as soon as the server has run a frame of the map. one that
 	// can't within place_frames stays at the map's start, and the player
 	// hears why.
 	void Client::resume_place( void* client, const level_start_event_t& ) {
@@ -336,7 +336,7 @@ namespace p2sr {
 
 	// one line that shows which of instant savestates' hooks this start
 	// has: none of them in a default start, and tier0's allocator table as
-	// the game uses it, read now (#1019).
+	// the game uses it, read now.
 	void Client::print_instant_status( print_fn_t print, void* context ) const {
 		const savestates::early_state_t state = savestates::early_state( );
 		char                            table[ 128 ];

@@ -793,7 +793,7 @@ namespace p2sr::timer {
 				std::copy( at + 1, m_golds.begin( ) + static_cast< std::ptrdiff_t >( m_gold_count ), at );
 				--m_gold_count;
 			}
-			// a run from before checkpoints (#723) has no golds of theirs.
+			// a run from before checkpoints has no golds of theirs.
 			improve_golds( m_local_pb_splits.data( ), m_local_pb_split_count, m_local_pb_ticks );
 		}
 	}
@@ -841,7 +841,7 @@ namespace p2sr::timer {
 		}
 		improve_golds( m_own_splits.data( ), own_count, own.m_ticks );
 
-		// a local PB counts only when it beats the board run (#360).
+		// a local PB counts only when it beats the board run.
 		m_pb_from_board              = board_pb_wins( m_local_pb_ticks, board );
 		m_pb_ticks                   = m_pb_from_board ? board : m_local_pb_ticks;
 		const split_t*    from       = m_pb_from_board ? m_own_splits.data( ) : m_local_pb_splits.data( );
@@ -865,7 +865,7 @@ namespace p2sr::timer {
 
 		// a PB with splits the set doesn't have (another set's, a mod's) is
 		// the route. else the set's checkpoints are, with the PB's times: a
-		// board run read with an older category lacks some of them (#918),
+		// board run read with an older category lacks some of them,
 		// and the sum of best counts every one.
 		const bool within = set_count > 0 && std::all_of( pb.begin( ), pb.begin( ) + static_cast< std::ptrdiff_t >( pb_count ), [ & ]( const split_t& split ) {
 			                    return find_split( m_route.data( ), set_count, split.m_name ) != nullptr;
@@ -1027,7 +1027,7 @@ namespace p2sr::timer {
 		// the engine's timer runs: the game is played, not a demo.
 		timer->stop_watching( );
 
-		// a start while running is the same attempt (#1384): the game
+		// a start while running is the same attempt: the game
 		// counting it again from zero within the level, which the attempt's
 		// time follows, or a coop guest's own start of an attempt that
 		// already follows the host's, seen a snapshot later. only a held
@@ -1156,7 +1156,7 @@ namespace p2sr::timer {
 		m_held_finish = no_time;
 		check_legal( );
 
-		// an attempt that doesn't count is never stored (#326): not as a PB,
+		// an attempt that doesn't count is never stored: not as a PB,
 		// a gold or a finished attempt.
 		m_saved = false;
 		if( Store* store = m_sources.m_store; store && m_map[ 0 ] && counts( ) ) {
@@ -1270,8 +1270,8 @@ namespace p2sr::timer {
 
 	void Timer::measure_split( const char* name, std::int32_t ticks ) {
 		// a player's own split of a pair is a segment from the last
-		// checkpoint both passed (player_segment_start), as golds store it
-		// (#1101); every other split's is from the split before.
+		// checkpoint both passed (player_segment_start), as golds store it;
+		// every other split's is from the split before.
 		std::int32_t previous = m_split_count ? m_splits[ m_split_count - 1 ].m_split.m_ticks : 0;
 		// the hits so far and this one, which pairs a half before it too.
 		std::array< split_t, max_store_splits + 1 > hits{ };
@@ -1305,7 +1305,7 @@ namespace p2sr::timer {
 		live.m_segment       = live.m_split.m_ticks - previous;
 
 		const split_t* pb = find_split( pb_splits, pb_count, name );
-		// no gold in practice (#1111): nothing shows one or a time save.
+		// no gold in practice: nothing shows one or a time save.
 		const split_t* gold = shows_golds( ) ? find_split( m_golds.data( ), m_gold_count, name ) : nullptr;
 		live.m_pb_delta     = pb ? delta( live.m_split.m_ticks, pb->m_ticks ) : no_time;
 		live.m_gold         = gold ? gold->m_ticks : no_time;

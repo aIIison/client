@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <string>
 
-// a restart's cover window (#1226): between the game a restart replaces and
+// a restart's cover window: between the game a restart replaces and
 // the one it starts, p2sr.exe shows the old game's last frame (its switching
 // screen, saved as a picture) at the old game's place, its bar easing on,
 // until the new game's boot screen is on screen. the old game names its

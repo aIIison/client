@@ -50,7 +50,7 @@ namespace p2sr {
 		// a client frame started at tick; loading: the game is drawing its
 		// loading screen or isn't in the level. after a mark the old level
 		// runs on for the frame the command landed in, as many ticks as the
-		// frame's time holds (#207); the load begins at the first frame that
+		// frame's time holds; the load begins at the first frame that
 		// loads, or at the shutdown.
 		void frame( std::int32_t tick, bool loading ) noexcept;
 

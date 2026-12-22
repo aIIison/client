@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-// which of the player's cfg files the SAR setup import reads (#1243): the
+// which of the player's cfg files the SAR setup import reads: the
 // game's autoexec.cfg and every file it execs, srconfigs (by its folder),
 // and the other .cfg files at the top of the cfg folder that use SAR's
 // words, which players exec by hand (an exec.cfg); plus a file the player

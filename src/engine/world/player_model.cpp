@@ -124,7 +124,7 @@ namespace p2sr {
 			return false;
 		}
 
-		// drawn untextured, or not at all (#806).
+		// drawn untextured, or not at all.
 		const std::size_t renderable_words = signatures.renderable_vtable_prefix + signatures.renderable_slots;
 		if( !model_render || !material_system || !signatures.temp_model_renderable || !signatures.renderable_slots || renderable_words > max_renderable_words ||
 		    signatures.renderable_draw_model_slot >= signatures.renderable_slots || !signatures.renderable_model_renderable_slot ||

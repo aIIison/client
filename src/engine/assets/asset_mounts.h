@@ -19,12 +19,12 @@ namespace p2sr {
 		class IMaterialSystem;
 	}
 
-	// the engine side of modpacks (#230, docs/re/modpacks.md): VPKs mounted
+	// the engine side of modpacks (docs/re/modpacks.md): VPKs mounted
 	// at the head of the file system's VPK list, which every relative open
 	// searches before any folder, so a mounted VPK wins over the game's own
 	// files and its DLC, the way an extra DLC folder's VPK does; and the
 	// material system's reload of the materials and textures whose file
-	// changed, and the engine's reload of every loaded model (#415). no
+	// changed, and the engine's reload of every loaded model. no
 	// hook: the file system's own AddVPKFile and RemoveVPKFile, the material
 	// system's own ReloadFilesInList and r_flushlod's callback. game thread
 	// only, never per frame, and never while a load runs.
@@ -77,7 +77,7 @@ namespace p2sr {
 		void settle( );
 
 		// what ReloadFilesInList reloads of what contains( name ) is true for
-		// (#519, docs/re/modpacks.md "A texture's handles"). a material's
+		// (docs/re/modpacks.md "A texture's handles"). a material's
 		// own files always: its shaders build their command buffers again
 		// after it reloads. a loaded texture's only when textures reload in
 		// place (mark_materials, below), since a material that doesn't reload
@@ -142,7 +142,7 @@ namespace p2sr {
 		bool reload_models( );
 
 		// changed sounds the engine had loaded are read again when they next
-		// play: the sound reload was found on this OS (#459).
+		// play: the sound reload was found on this OS.
 		bool sounds_reload( ) const noexcept {
 			return m_sounds.installed( );
 		}

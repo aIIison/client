@@ -4,7 +4,7 @@
 
 namespace p2sr::dialogue_mute {
 
-	// dialogue_mute (#1060): the mix groups the stock soundmixers.txt puts
+	// dialogue_mute: the mix groups the stock soundmixers.txt puts
 	// the voice lines in (by their sound folders under vo/): the potato
 	// (vo/glados/potatos), GLaDOS, the announcer, Wheatley, Cave Johnson
 	// and the cores. The same six srconfigs' dialogue toggle turns down. The

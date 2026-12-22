@@ -104,7 +104,7 @@ namespace p2sr::attempts {
 	// timer's own end of an attempt (timer_finish, timer_reset) is the one
 	// place an attempt ends, so each counts exactly once: never again from
 	// the raw game events that led to it, which a coop guest sees twice (its
-	// own and the host's), and which go on after the attempt ended (#1384).
+	// own and the host's), and which go on after the attempt ended.
 	class SessionStats {
 	public:
 		SessionStats( ) = default;

@@ -13,7 +13,7 @@
 #include <thread>
 #include <vector>
 
-// the first start's import (#523): what the boards already know of the
+// the first start's import: what the boards already know of the
 // player goes into the store, so the client doesn't start empty. Their PB
 // on every challenge mode chamber (scores), each chamber's PB history (the
 // changelog) and the golds the segments of their board runs give. One

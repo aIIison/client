@@ -12,7 +12,7 @@
 
 // p2sr_test_record (test mode only): a recording of the game as the player
 // sees it that doesn't slow the game down, for the showcase's footage of the
-// performance overlay (#574). p2sr_test_capture saves every frame it's asked
+// performance overlay. p2sr_test_capture saves every frame it's asked
 // for at once, stalling the frame on the read back and the disk, so an
 // uncapped game drops to the capture's pace. This instead copies the back
 // buffer only when the next 1/fps s of wall time is due, starts the copy into

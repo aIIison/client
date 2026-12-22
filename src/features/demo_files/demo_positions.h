@@ -9,9 +9,9 @@
 #include <vector>
 
 // where the recording player's origin (feet) was on each recorded tick of a Portal 2
-// demo (#256): each packet frame's first command info (its view origin), for
+// demo: each packet frame's first command info (its view origin), for
 // working out split times from a downloaded run; and the demo's first packet
-// tick, for starting its playback aligned (#545). The frame
+// tick, for starting its playback aligned. The frame
 // layout is Portal 2's demo protocol 4 (docs/re/engine_events.md has the
 // header): a command byte, the tick, the split-screen slot, then per
 // command: packets and sign-on data carry two command infos (76 bytes each,
@@ -40,7 +40,7 @@ namespace p2sr::demos {
 	// the run on its own timeline: a demo ends with its run, so the final
 	// time says where it began. a coop demo starts before that (its players
 	// load in and drop first) and loses what comes before; one started late,
-	// some way into the elevator (#716, docs/re/ghost.md), waits at its first
+	// some way into the elevator (docs/re/ghost.md), waits at its first
 	// position. the first position is then at the run's start. nothing
 	// changes without a time.
 	void keep_run( std::vector< demo_position_t >& positions, std::int32_t final_ticks );

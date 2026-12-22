@@ -44,7 +44,7 @@ namespace p2sr {
 		auto& client = *static_cast< Client* >( context );
 		client.m_events.remove_listener< frame_event_t >( &connect_console, context );
 		client.install_save_redirect( );
-		// the server plugins kept out while the engine started (#933): told
+		// the server plugins kept out while the engine started: told
 		// once, now the console and the UI are there.
 		const blocked_plugins_t& blocked = client.m_plugin_block.blocked( );
 		const std::size_t        plugins = blocked.m_count.load( std::memory_order_acquire );
@@ -60,7 +60,7 @@ namespace p2sr {
 				std::snprintf( toast, sizeof( toast ), "Blocked %u server plugins: P2SR Client doesn't load other plugins", static_cast< unsigned >( plugins + blocked.m_dropped ) );
 			client.m_ui.toast( toast, toast_t::warning );
 		}
-		// the modpacks' file system and material system slots (#230).
+		// the modpacks' file system and material system slots.
 		if( client.feature_available( feature_t::modpacks ) && !client.m_engine.asset_mounts_supported( ) )
 			client.feature_failed( feature_t::modpacks, "the file system's slots for them aren't known on this OS" );
 		if( !client.m_events.available( event_t::map_loaded ) )
@@ -68,7 +68,7 @@ namespace p2sr {
 		// without the console the bridge already lists that p2sr_status and
 		// its other commands are missing; these go with them.
 		client.m_engine.add_command( "p2sr_feature", "List features, or read or set one: p2sr_feature [name] [value].", &FeatureCommand );
-		// Settings > Audio's menu sound rows set these (#584), as the game's
+		// Settings > Audio's menu sound rows set these, as the game's
 		// rows run their cvars; without a value they print it.
 		constexpr auto menu_sounds = []( const sdk::CCommand& command ) {
 			float value{ };
@@ -90,8 +90,8 @@ namespace p2sr {
 				const std::int32_t player = std::strcmp( command.Arg( 4 ), "1" ) == 0 ? 1 : 0;
 				console_print( g_client.m_engine.teleport( player, &position, nullptr, nullptr ) ? "[p2sr] test teleport: moved\n" : "[p2sr] test teleport: the player couldn't be moved\n" );
 			} );
-		// p2sr_test_restart <runs|instant> [script]: the badge's restart
-		// (#1019), with the script the next start runs in place of this
+		// p2sr_test_restart <runs|instant> [script]: the badge's restart,
+		// with the script the next start runs in place of this
 		// one's (tests/game/game_restart.ps1). only under -p2sr_test.
 		if( client.m_test_mode )
 			client.m_engine.add_command( "p2sr_test_restart", "Restart the game for runs or with instant savestates (test mode only): p2sr_test_restart <runs|instant> [next script].",
@@ -105,7 +105,7 @@ namespace p2sr {
 				                             g_client.restart_game( instant );
 			                             } );
 		// p2sr_test_crosshair_lock 0: the Crosshair section stays free in
-		// maps (#1012), for the crosshair's game tests that change it there.
+		// maps, for the crosshair's game tests that change it there.
 		if( client.m_test_mode )
 			client.m_engine.add_command( "p2sr_test_crosshair_lock", "Lock the Crosshair section while a map is loaded, or not (test mode only): p2sr_test_crosshair_lock <0|1>.", []( const sdk::CCommand& command ) {
 				g_client.m_crosshair_lock = std::strcmp( command.Arg( 1 ), "0" ) != 0;
@@ -113,7 +113,7 @@ namespace p2sr {
 					g_client.follow_crosshair_lock( );
 				console_print( "[p2sr] test: the Crosshair section %s while a map is loaded\n", g_client.m_crosshair_lock ? "locks" : "stays free" );
 			} );
-		// p2sr_partner_gates: the recorded partner's run's gates (#962), as
+		// p2sr_partner_gates: the recorded partner's run's gates, as
 		// read from both of its demos, for development and the game tests.
 		if( client.m_test_mode )
 			client.m_engine.add_command( "p2sr_partner_gates", "Print the recorded partner's run's gates (test mode only).", []( const sdk::CCommand& ) {
@@ -129,7 +129,7 @@ namespace p2sr {
 			} );
 		// p2sr_test_drive <player> <demo> [run ticks] [other demo] | off: a player driven
 		// from a demo's inputs from the next level start of its map, as the
-		// recorded partner is (#915), for the showcase video and the game
+		// recorded partner is, for the showcase video and the game
 		// tests (tests/game/test_drive_coop.cfg), reading the other robot's demo
 		// of the run too when given. a path that isn't absolute is in the user
 		// data folder.
@@ -153,7 +153,7 @@ namespace p2sr {
 			} );
 		// p2sr_test_drive_hold <player> <ticks into the run> <ticks>: a driven
 		// player waits that long there, slower than its run, for the recorded
-		// partner to wait for (#963).
+		// partner to wait for.
 		if( client.m_test_mode )
 			client.m_engine.add_command( "p2sr_test_drive_hold", "Make a driven player wait (test mode only): p2sr_test_drive_hold <0|1> <ticks into the run> <ticks>.",
 			                             []( const sdk::CCommand& command ) {
@@ -167,14 +167,14 @@ namespace p2sr {
 			                             } );
 		// p2sr_test_drive_swap_portals <0|1>: the driven players shoot each
 		// portal with the other button, so the recorded partner sees the
-		// other colour (tests/game/partner_links_flings.cfg, #1497).
+		// other colour (tests/game/partner_links_flings.cfg).
 		if( client.m_test_mode )
 			client.m_engine.add_command( "p2sr_test_drive_swap_portals", "Exchange the driven players' portal buttons (test mode only): p2sr_test_drive_swap_portals <0|1>.",
 			                             []( const sdk::CCommand& command ) {
 				                             g_client.m_test_drive.swap_portals( std::strcmp( command.Arg( 1 ), "0" ) != 0 );
 			                             } );
 		// p2sr_test_drive_adaptive <0|1>: the driven players play like a
-		// runner, waiting on their run's links (tests/game/partner_full_runs.ps1, #1499).
+		// runner, waiting on their run's links (tests/game/partner_full_runs.ps1).
 		if( client.m_test_mode )
 			client.m_engine.add_command( "p2sr_test_drive_adaptive", "Drive the players on the adaptive clock (test mode only): p2sr_test_drive_adaptive <0|1>.",
 			                             []( const sdk::CCommand& command ) {
@@ -182,7 +182,7 @@ namespace p2sr {
 			                             } );
 		// p2sr_test_partner_hold <ticks into the run> <ticks>: the recorded
 		// partner stands that long there, so the player gets ahead of it
-		// (tests/game/partner_links_flings_standing.cfg, #1497).
+		// (tests/game/partner_links_flings_standing.cfg).
 		if( client.m_test_mode )
 			client.m_engine.add_command( "p2sr_test_partner_hold", "Make the recorded partner wait (test mode only): p2sr_test_partner_hold <ticks into the run> <ticks>.",
 			                             []( const sdk::CCommand& command ) {
@@ -195,7 +195,7 @@ namespace p2sr {
 			                             } );
 		// p2sr_test_you <board row> [map]: the runner of that row of the loaded
 		// chamber's board, or the map's, is "you" until the next level start, so
-		// a game test has a board run of its own (tests/game/pb_board.cfg, #360).
+		// a game test has a board run of its own (tests/game/pb_board.cfg).
 		if( client.m_test_mode )
 			client.m_engine.add_command( "p2sr_test_you", "Be the runner of a board row of this chamber (test mode only): p2sr_test_you <row> [map].", []( const sdk::CCommand& command ) {
 				std::int32_t row{ };
@@ -206,7 +206,7 @@ namespace p2sr {
 		// p2sr_test_board_pictures [map]: with a map, opens the challenge mode
 		// browser on that chamber's Board tab; either way says how many rows
 		// of the board show now and how many show a Steam picture
-		// (tests/game/board_avatars.cfg, #1091).
+		// (tests/game/board_avatars.cfg).
 		if( client.m_test_mode )
 			client.m_engine.add_command( "p2sr_test_board_pictures", "Open the browser's Board tab on a chamber and count its rows' pictures (test mode only): p2sr_test_board_pictures [map].", []( const sdk::CCommand& command ) {
 				if( command.ArgC( ) > 1 ) {
@@ -243,11 +243,11 @@ namespace p2sr {
 		// p2sr_test_capture <name>: the next frame as the player sees it, the
 		// client's drawing included, into <user data>/logs/<name>.bmp, so a
 		// game test can show a look without a screenshot of anyone's screen
-		// (tests/game/ghost_wr.cfg, #371). letters, digits, - and _ only.
+		// (tests/game/ghost_wr.cfg). letters, digits, - and _ only.
 		if( client.m_test_mode )
 			client.m_engine.add_command( "p2sr_test_capture", "Save the next frame to logs/<name>.bmp (test mode only): p2sr_test_capture <name>.", []( const sdk::CCommand& command ) {
 				const char* name = command.Arg( 1 );
-				// a demo whose start is still being aligned (#545) hasn't
+				// a demo whose start is still being aligned hasn't
 				// started yet: its frames aren't the run's.
 				if( g_client.m_demo_start.starting( ) ) {
 					console_print( "[p2sr] test capture: %s not saved, the demo's start is still being aligned\n", name );
@@ -261,7 +261,7 @@ namespace p2sr {
 				console_print( ok ? "[p2sr] test capture: logs/%s.bmp\n" : "[p2sr] test capture: %s isn't a name of letters, digits, - and _\n", name );
 			} );
 		// p2sr_test_pointer <step>: the UI's own scripted pointer (test_pointer.h),
-		// so a hidden game run drags in a screen without anyone's mouse (#574);
+		// so a hidden game run drags in a screen without anyone's mouse;
 		// `glide handle <name> <dx> <dy> [ms]` aims at the trigger editor's
 		// handle of the selected zone, as it is on the screen now.
 		if( client.m_test_mode )
@@ -293,7 +293,7 @@ namespace p2sr {
 				UiBackend::instance( ).queue_test_pointer( std::move( steps ) );
 			} );
 		// p2sr_test_record <name> [fps] [seconds] | stop: a recording that
-		// doesn't slow the game down (frame_recorder.h, #574), into
+		// doesn't slow the game down (frame_recorder.h), into
 		// <user data>/logs/<name>_<n>.qoi (QOI images) and <name>.txt.
 		if( client.m_test_mode )
 			client.m_engine.add_command( "p2sr_test_record", "Record the game without slowing it (test mode only): p2sr_test_record <name> [fps 60] [seconds, 0 until stop] | stop.", []( const sdk::CCommand& command ) {
@@ -318,9 +318,9 @@ namespace p2sr {
 			} );
 		// p2sr_test_key <letter> [down|up]: a press and release of a letter
 		// key posted to the game's window, so a game test shows a game bind
-		// running (tests/game/binds.cfg, #424) without anyone's keyboard or
+		// running (tests/game/binds.cfg) without anyone's keyboard or
 		// focus; down or up sends only that half: a key held, and its
-		// repeats (tests/game/held_keys_restart.cfg, #1400).
+		// repeats (tests/game/held_keys_restart.cfg).
 		if( client.m_test_mode )
 			client.m_engine.add_command( "p2sr_test_key", "Press and let go of a letter key in the game's window (test mode only): p2sr_test_key <a-z> [down|up].", []( const sdk::CCommand& command ) {
 				const char*          key  = command.Arg( 1 );
@@ -331,8 +331,7 @@ namespace p2sr {
 				console_print( ok ? "[p2sr] test key: %s %s\n" : "[p2sr] test key: %s %s couldn't be sent (one letter, a to z; down, up or nothing)\n", key, half[ 0 ] ? half : "pressed" );
 			} );
 		// p2sr_test_remap <hold|toggle|press> <key> <+action>: a custom action
-		// with one "Key does..." step, for the game tests (tests/game/key_remap.cfg,
-		// #1072); it prints the action's number for +p2sr_action.
+		// with one "Key does..." step, for the game tests (tests/game/key_remap.cfg); it prints the action's number for +p2sr_action.
 		if( client.m_test_mode )
 			client.m_engine.add_command( "p2sr_test_remap", "Make a custom action of one Key does step (test mode only): p2sr_test_remap <press|toggle|hold> <key> <+action>.", []( const sdk::CCommand& command ) {
 				custom_actions::CustomActions& actions = g_client.m_custom_actions;
@@ -357,7 +356,7 @@ namespace p2sr {
 		} );
 		client.m_engine.add_command( "p2sr_practice_start", "Start a map in practice through the Practice screen: p2sr_practice_start <map> [cm|nocm].", []( const sdk::CCommand& command ) {
 			const char* map = command.Arg( 1 );
-			// cm or nocm sets the screen's Challenge mode switch first (#833).
+			// cm or nocm sets the screen's Challenge mode switch first.
 			if( std::strcmp( command.Arg( 2 ), "cm" ) == 0 || std::strcmp( command.Arg( 2 ), "nocm" ) == 0 )
 				g_client.m_practice.set_challenge( std::strcmp( command.Arg( 2 ), "cm" ) == 0 );
 			console_print( g_client.m_practice.start_map( map ) ? "[p2sr] practice screen: starting %s\n" : "[p2sr] practice screen: %s couldn't start\n", map );
@@ -375,7 +374,7 @@ namespace p2sr {
 			const char* file = command.Arg( 1 );
 			console_print( g_client.m_demos_screen.play_file( file ) ? "[p2sr] demos screen: playing %s\n" : "[p2sr] demos screen: %s couldn't play\n", file );
 		} );
-		// p2sr_demo_verify [file]: a demo's verification data (#583, #1018), for
+		// p2sr_demo_verify [file]: a demo's verification data, for
 		// development and the game tests; players see the summary on the
 		// Demos screen. a path that isn't absolute is in the demos folder;
 		// without one, the newest recorded demo.
@@ -406,7 +405,7 @@ namespace p2sr {
 			    nullptr );
 		} );
 		// p2sr_demo_settings: the client settings outside the console a demo
-		// starting now records (#1020), with each picture's BLAKE3, for
+		// starting now records, with each picture's BLAKE3, for
 		// verifiers and the game tests; the Settings page shows them to players.
 		client.m_engine.add_command( "p2sr_demo_settings", "Print the crosshair and portal indicator settings a demo records, with each picture's file and BLAKE3.", []( const sdk::CCommand& ) {
 			g_client.m_demo_stamps.print_settings(
@@ -429,7 +428,7 @@ namespace p2sr {
 				               playback.asking( ) ? "open" : "closed" );
 				return;
 			}
-			// the position a control went to (a seek lands on an aligned tick, #1130).
+			// the position a control went to (a seek lands on an aligned tick).
 			const bool done = g_client.m_playback.command( command.Arg( 1 ), command.Arg( 2 ) );
 			if( done )
 				console_print( "[p2sr] playback: %s %s, at %d\n", command.Arg( 1 ), command.Arg( 2 ), static_cast< int >( playback.position( ) ) );
@@ -463,7 +462,7 @@ namespace p2sr {
 				console_print( "[p2sr] cm browser: no demo to watch\n" );
 		} );
 		// p2sr_demo_watch <file>: any demo file through the client's own
-		// playback, as the Demos screen plays one (its run on the timer, #1146),
+		// playback, as the Demos screen plays one (its run on the timer),
 		// for the game tests (tests/game/demo_entity_splits.cfg).
 		client.m_engine.add_command( "p2sr_demo_watch", "Watch a demo file through the client's playback: p2sr_demo_watch <file>, a path that isn't absolute in the user data folder.", []( const sdk::CCommand& command ) {
 			const std::filesystem::path file = std::filesystem::u8path( command.Arg( 1 ) );
@@ -489,14 +488,14 @@ namespace p2sr {
 			return paths;
 		};
 		// p2sr_demo_watch_list <file> <file>... or newest <count>: demos
-		// played one after another as one watch (#1422), for
+		// played one after another as one watch, for
 		// tests/game/watch_demo_list.cfg.
 		client.m_engine.add_command( "p2sr_demo_watch_list", "Watch demos one after another: p2sr_demo_watch_list <file> <file>... (paths that aren't absolute in the user data folder) or newest <count>.", []( const sdk::CCommand& command ) {
 			const std::vector< std::string > paths = watch_list_paths( command );
 			console_print( g_client.m_cm_watch.play_list( paths, "Demo list" ) ? "[p2sr] demo watch list: playing %zu demos\n" : "[p2sr] demo watch list: none of %zu played\n", paths.size( ) );
 		} );
 		// p2sr_fullgame_watch_list, the same files: a run's demos as the Full
-		// game board plays them, on the fullgame timer (#1478), for
+		// game board plays them, on the fullgame timer, for
 		// tests/game/fullgame_watch.cfg.
 		client.m_engine.add_command( "p2sr_fullgame_watch_list", "Watch demos as a fullgame run's, on the fullgame timer: p2sr_fullgame_watch_list <file> <file>... or newest <count>.", []( const sdk::CCommand& command ) {
 			// the bounds read the demos here, on the game thread: a test command's.
@@ -517,7 +516,7 @@ namespace p2sr {
 		client.m_engine.add_command( "p2sr_options", "Check or change the game options pages: p2sr_options refresh|check|set|bind|clear|keys.", []( const sdk::CCommand& command ) {
 			g_client.m_game_options.command( command.ArgC( ), arguments_of< 4 >( command ).data( ), &console_print_line, nullptr );
 		} );
-		// comparisons (#1177, #1180): the Video page's NVIDIA Reflex and AMD
+		// comparisons: the Video page's NVIDIA Reflex and AMD
 		// Anti-Lag 2 rows without the settings screen. client is both Off.
 		client.m_engine.add_command( "p2sr_latency_mode", "Development: read or set NVIDIA Reflex and AMD Anti-Lag 2: p2sr_latency_mode [client|reflex|boost|anti_lag].", []( const sdk::CCommand& command ) {
 			Config&            config   = g_client.m_config;
@@ -544,7 +543,7 @@ namespace p2sr {
 			};
 			console_print( "[p2sr] video_reflex %s (%s), video_anti_lag %s (%s)\n", config.text( reflex ), shown( reflex ), config.text( anti_lag ), shown( anti_lag ) );
 		} );
-		// a Settings row's binds (#609): what the binds its menu adds run.
+		// a Settings row's binds: what the binds its menu adds run.
 		client.m_engine.add_command( settings::toggle_command, "Switch a Settings row on or off, as clicking it does: p2sr_setting_toggle <setting>.", []( const sdk::CCommand& command ) {
 			const char* lock = g_client.m_feature_settings.section_lock( g_client.m_config.find( command.Arg( 1 ) ) );
 			if( lock )
@@ -552,8 +551,8 @@ namespace p2sr {
 			else if( !g_client.m_settings.toggle( command.Arg( 1 ) ) )
 				console_print( "[p2sr] %s: %s isn't an on/off row that can change now\n", settings::toggle_command, command.Arg( 1 ) );
 		} );
-		// a number's two values (#662): a Settings row, or a game option.
-		// the key toggles between them, or holds one while it is down (#903);
+		// a number's two values: a Settings row, or a game option.
+		// the key toggles between them, or holds one while it is down;
 		// the engine runs the '-' command with the same words, and the key's
 		// code after them, when the key goes up.
 		constexpr auto press_value = []( const sdk::CCommand& command ) {
@@ -562,7 +561,7 @@ namespace p2sr {
 			const bool        second  = std::strcmp( name + ( name[ 0 ] == '+' || name[ 0 ] == '-' ? 1 : 0 ), settings::hold_second_command + 1 ) == 0;
 			const auto        kind    = name[ 0 ] != '+' && name[ 0 ] != '-' ? settings::bind_kind_t::values : second ? settings::bind_kind_t::hold_second
 			                                                                                                          : settings::bind_kind_t::hold_first;
-			// a locked row (#1012): one line at the press, nothing at the release.
+			// a locked row: one line at the press, nothing at the release.
 			if( const char* lock = g_client.m_feature_settings.section_lock( g_client.m_config.find( command.Arg( 1 ) ) ) ) {
 				if( pressed )
 					console_print( "[p2sr] %s: %s: %s\n", name, command.Arg( 1 ), lock );
@@ -591,7 +590,7 @@ namespace p2sr {
 				g_client.m_feature_settings.release_holds( );
 				console_print( "[p2sr] %s: every held row let go\n", name );
 			} else if( const char* lock = g_client.m_feature_settings.section_lock( setting ) ) {
-				// a locked row (#1012): one line at the press; a hold from
+				// a locked row: one line at the press; a hold from
 				// before the map keeps until the level ends.
 				if( pressed )
 					console_print( "[p2sr] %s: %s: %s\n", name, command.Arg( 1 ), lock );
@@ -604,7 +603,7 @@ namespace p2sr {
 		client.m_engine.add_command( settings::hold_on_release, "Let go of +p2sr_setting_on.", hold_setting );
 		client.m_engine.add_command( settings::hold_off_command, "Hold a Settings row off while the key is down: +p2sr_setting_off <setting>.", hold_setting );
 		client.m_engine.add_command( settings::hold_off_release, "Let go of +p2sr_setting_off.", hold_setting );
-		// a custom action's key (#1061); the engine runs the '-' command with
+		// a custom action's key; the engine runs the '-' command with
 		// the same id, and the key's code after it, when the key goes up.
 		constexpr auto custom_action = []( const sdk::CCommand& command ) {
 			const char* const name    = command.Arg( 0 );
@@ -638,7 +637,7 @@ namespace p2sr {
 		client.m_engine.add_command( custom_actions::press_command, "Run a custom action, as its key on Controls does: +p2sr_action <id>.", custom_action );
 		client.m_engine.add_command( custom_actions::release_command, "Let go of +p2sr_action: a held action puts its values back.", custom_action );
 		// p2sr_by_place: a row's values by place, as its place editor sets
-		// them (#1269), for game tests (tests/game/by_place.ps1,
+		// them, for game tests (tests/game/by_place.ps1,
 		// setting_conditions.cfg); players use the row's menu.
 		client.m_engine.add_command( "p2sr_by_place", "Read or change a Settings row's values by place: p2sr_by_place <setting> [clear | add <place> <value>]; a place is cm, coop+orange, @sp_a1_intro3 or cm@map1,map2.",
 		                             []( const sdk::CCommand& command ) {
@@ -683,17 +682,17 @@ namespace p2sr {
 		client.m_engine.add_command( "p2sr_segment", "Practice: loop a segment: p2sr_segment bookmarks <a> <b> | splits <name> <name> | again | stop.", []( const sdk::CCommand& command ) {
 			g_client.m_practice_tools.segment( command.ArgC( ), arguments_of< 4 >( command ).data( ), &console_print_line, nullptr );
 		} );
-		// p2sr_preflight: the pre-run check's lines (#611), for development
+		// p2sr_preflight: the pre-run check's lines, for development
 		// and the game test (tests/game/preflight.cfg); players open it from
 		// the run badge.
 		client.m_engine.add_command( "p2sr_preflight", "Print the pre-run check: what keeps an attempt from counting or from showing as verified.", []( const sdk::CCommand& ) {
 			g_client.m_preflight.print( &console_print_line, nullptr );
 		} );
-		// the SAR setup import (#1243), for development and the game test.
+		// the SAR setup import, for development and the game test.
 		client.m_engine.add_command( "p2sr_import_sar", "Import the SAR setup from the cfg folder or another: p2sr_import_sar [plan|apply|undo] [folder].", []( const sdk::CCommand& command ) {
 			g_client.import_command( command.Arg( 1 ), command.Arg( 2 ) );
 		} );
-		// the modpacks' commands (#230), for development and game tests
+		// the modpacks' commands, for development and game tests
 		// (tests/game/modpacks.cfg); the Modpacks page in Settings does the same.
 		client.m_engine.add_command( "p2sr_modpacks", "List the modpacks, their state and what is mounted.", []( const sdk::CCommand& ) {
 			g_client.m_modpacks.print( &console_print_line, nullptr );
@@ -719,21 +718,21 @@ namespace p2sr {
 			else
 				console_print( "[p2sr] modpacks: no modpack %s in the list, or no number of places\n", command.Arg( 1 ) );
 		} );
-		// a mounted modpack's manifest as an entry of the approved list
-		// (#1013), for the maintainers adding one the moderators approved.
+		// a mounted modpack's manifest as an entry of the approved list,
+		// for the maintainers adding one the moderators approved.
 		client.m_engine.add_command( "p2sr_modpacks_manifest", "Print a mounted modpack's files and hashes as an approved list entry: p2sr_modpacks_manifest <name>.",
 		                             []( const sdk::CCommand& command ) {
 			                             if( !g_client.m_modpacks.print_manifest( command.Arg( 1 ), &console_print_line, nullptr ) )
 				                             console_print( "[p2sr] modpacks: %s isn't a mounted modpack (switch it on in Practice mode first)\n", command.Arg( 1 ) );
 		                             } );
 		// the Modpacks page over whatever shows, for the game test that clicks
-		// its switch through p2sr_ui_probe (#488).
+		// its switch through p2sr_ui_probe.
 		client.m_engine.add_command( "p2sr_modpacks_page", "Open the Modpacks page.", []( const sdk::CCommand& ) {
 			if( !g_client.m_ui.open( modpacks::ModpacksPage::screen_id ) )
 				console_print( "[p2sr] modpacks: the Modpacks page isn't there\n" );
 		} );
-		// p2sr_switch_robot: what the Switch robot bind runs (#401).
-		// the view follows the controls (#772): the layout runs again after
+		// p2sr_switch_robot: what the Switch robot bind runs.
+		// the view follows the controls: the layout runs again after
 		// in_forceuser, both queued in that order.
 		client.m_engine.add_command( coop::switch_command, "Solo Co-op: hand the controls to the other robot of a splitscreen coop game.", []( const sdk::CCommand& ) {
 			if( g_client.m_robot_switch.request( ) && g_client.feature_active( feature_t::ss_fullscreen_active ) )
@@ -743,8 +742,8 @@ namespace p2sr {
 		client.m_engine.add_command( "p2sr_restart", "Restart the challenge mode chamber the way the game's own Restart does.", []( const sdk::CCommand& ) {
 			g_client.request_restart( );
 		} );
-		// p2sr_practice: the practice actions the Controls page binds to keys
-		// (#424), each with its slot from Settings and a toast.
+		// p2sr_practice: the practice actions the Controls page binds to keys,
+		// each with its slot from Settings and a toast.
 		client.m_engine.add_command( "p2sr_practice", "Practice: a bindable action: p2sr_practice save_bookmark|load_bookmark|save_savestate|load_savestate|noclip|timescale|restart_segment|loop_bookmarks|loop_splits|slot_serial.",
 		                             []( const sdk::CCommand& command ) {
 			                             if( !g_client.m_practice_tools.action( command.Arg( 1 ) ) )
@@ -762,7 +761,7 @@ namespace p2sr {
 		                             } );
 		// p2sr_compare: what the timer's splits compare against
 		// (timer_compare); run <row> picks that row of the loaded chamber's
-		// Board tab, as its Compare button does (#304).
+		// Board tab, as its Compare button does.
 		client.m_engine.add_command( "p2sr_compare", "Show or pick what the timer's splits compare against: p2sr_compare [pb|best|wr|run [board row]].", []( const sdk::CCommand& command ) {
 			char        line[ 1024 ];
 			const char* map = g_client.m_timer.map( );
@@ -797,7 +796,7 @@ namespace p2sr {
 		// layout editor, close the open one keeping or dropping its changes,
 		// or drag in it the way the mouse does (screen pixels; free is Alt),
 		// or edit another layout (cm, fullgame, practice), switch Edit all
-		// layouts (#803) or Copy to all layouts, for the game tests
+		// layouts or Copy to all layouts, for the game tests
 		// (tests/game/hud_editor.cfg, hud_all_layouts.cfg). then its state and
 		// every element it measured.
 		client.m_engine.add_command( "p2sr_hud_edit", "Open the HUD layout editor, close it, drag in it or edit another layout: p2sr_hud_edit [done|cancel|drag <x> <y> <to x> <to y> [free]|layout <cm|fullgame|practice>|all <on|off>|copy].", []( const sdk::CCommand& command ) {
@@ -863,8 +862,8 @@ namespace p2sr {
 			console_print( "[p2sr] hud splits: %s\n", line[ 0 ] ? line : "none" );
 		} );
 		// p2sr_hud_values: the HUD's timer, speed and lit keys in a line, then
-		// the performance overlay's frame rate and latencies (#1207) and the
-		// position element's axes (#1405), for the game tests
+		// the performance overlay's frame rate and latencies and the
+		// position element's axes, for the game tests
 		// (tests/game/coop_guest_hud.cfg, #428; hud_latency.cfg; position_eye.cfg).
 		client.m_engine.add_command( "p2sr_hud_values", "Print what the HUD shows: shown, time, delta, comparison, speed, the lit keys, the performance overlay's numbers and the position.", []( const sdk::CCommand& ) {
 			const hud::Hud&         hud         = g_client.m_hud;
@@ -941,7 +940,7 @@ namespace p2sr {
 			// up, down: the arrow keys in the input line.
 			else if( std::strcmp( action, "up" ) == 0 || std::strcmp( action, "down" ) == 0 )
 				console.key( action[ 0 ] == 'u' ? ui_key::up : ui_key::down, false, false );
-			// tab, shift_tab: Tab and Shift+Tab, the completions in turn (#847).
+			// tab, shift_tab: Tab and Shift+Tab, the completions in turn.
 			else if( std::strcmp( action, "tab" ) == 0 || std::strcmp( action, "shift_tab" ) == 0 )
 				console.key( ui_key::tab, false, action[ 0 ] == 's' );
 			else if( std::strcmp( action, "filter" ) == 0 )
@@ -1091,7 +1090,7 @@ namespace p2sr {
 				console_print( g_client.m_coop_lobby.primary( ) ? "[p2sr] coop lobby: started\n" : "[p2sr] coop lobby: couldn't start\n" );
 			}
 			g_client.m_match_lobby.print_status( []( void*, const char* line ) { console_print( "[p2sr] %s\n", line ); }, nullptr );
-			// the invite list (#314): how many friends it lists and how many show their picture.
+			// the invite list: how many friends it lists and how many show their picture.
 			const coop_lobby::CoopLobbyScreen& lobby = g_client.m_coop_lobby;
 			unsigned                           pictures{ };
 			for( std::size_t row = 0; row < lobby.friend_count( ); ++row )
@@ -1101,7 +1100,7 @@ namespace p2sr {
 			lobby.print_status( []( void*, const char* line ) { console_print( "%s\n", line ); }, nullptr );
 		} );
 		// p2sr_coop_swap_host: the pause menu's Swap host entry as a bindable
-		// command (#783): both players press it, and the swap starts once
+		// command: both players press it, and the swap starts once
 		// both have; pressed again while waiting, it withdraws.
 		client.m_engine.add_command( "p2sr_coop_swap_host", "Coop: press Swap host (the swap starts once both players pressed it; again to withdraw).", []( const sdk::CCommand& ) {
 			coop::HostSwap& swap = g_client.m_host_swap;

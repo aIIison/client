@@ -10,7 +10,7 @@ namespace Rml {
 	class EventListener;
 }
 
-// the menus' sounds (#584): every screen sounds the same because the shared
+// the menus' sounds: every screen sounds the same because the shared
 // components make them, not the screens. a listener on the UI's RmlUi
 // context hears hovers and clicks on any element with a click action, the
 // UI backend adds screens opening and closing and toasts, and the game

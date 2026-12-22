@@ -27,7 +27,7 @@ namespace p2sr::restart {
 	reset_plan_t plan_reset( const game_state_t& state, const fullgame::category_t* category, const fullgame::start_choice_t* choice, bool practice ) noexcept {
 		const bool guest = state.m_coop_role == coop_role_t::guest;
 		// in practice the level restarts as a chamber does, whatever the
-		// map (#832); the same commands restart a level out of challenge
+		// map; the same commands restart a level out of challenge
 		// mode (docs/re/restart.md).
 		const bool level = state.m_map[ 0 ] && ( state.m_challenge_mode || practice );
 		if( level || !category || !choice ) {
@@ -35,13 +35,13 @@ namespace p2sr::restart {
 				return { reset_kind_t::unavailable, nullptr, "[p2sr] restart: only in challenge mode, or any map in practice" };
 			// the host's restart restarts both players, as the stock one does.
 			// the host's server takes the same command from its guest, as from
-			// the stock pause menu's Restart (#993, docs/re/restart.md).
+			// the stock pause menu's Restart (docs/re/restart.md).
 			if( guest )
 				return { reset_kind_t::host_level, "mp_restart_level", nullptr };
 			return { reset_kind_t::chamber, state.m_coop_role == coop_role_t::host ? "mp_restart_level" : "restart_level", nullptr };
 		}
 
-		// a run is reset by the host's client for both (#993).
+		// a run is reset by the host's client for both.
 		if( guest )
 			return { reset_kind_t::host_run, nullptr, nullptr };
 		if( category->m_session == fullgame::session_t::splitscreen )
@@ -134,7 +134,7 @@ namespace p2sr::restart {
 		}
 	}
 
-	// a guest's restart is the host's (#993): a level through the host's
+	// a guest's restart is the host's: a level through the host's
 	// server, a run through the host's client. either shows within about a
 	// second, or the guest is told.
 	bool Restart::ask_host( const reset_plan_t& plan ) {
@@ -195,7 +195,7 @@ namespace p2sr::restart {
 		return m_sources.m_run( m_sources.m_run_context, command );
 	}
 
-	// the run ends as a reset first (its demos are filed as one, #394), then
+	// the run ends as a reset first (its demos are filed as one), then
 	// the category starts again; its start rule begins the next run.
 	bool Restart::reset_run( const reset_plan_t& plan ) {
 		// the key again while the reset is on its way: the course starts anyway.
@@ -225,9 +225,9 @@ namespace p2sr::restart {
 	}
 
 	// the host's server resets every player in it and clears its dialogue
-	// flags, as the coop lobby's reset does (#399, #1343), then the course
-	// starts for both once the reset arrived: the level change would drop it
-	// (#1376). no new session: the session's own copy of the calibration
+	// flags, as the coop lobby's reset does, then the course
+	// starts for both once the reset arrived: the level change would drop it.
+	// no new session: the session's own copy of the calibration
 	// progress only picks the map a menu start loads, and this start names
 	// its map (docs/re/coop.md).
 	bool Restart::reset_coop( const char* map ) {

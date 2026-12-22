@@ -99,7 +99,7 @@ namespace p2sr {
 	}
 
 	// GCC: RunFrame calls the activation body for a delayed activation; that
-	// call goes through the same decision as the detoured function (#273).
+	// call goes through the same decision as the detoured function.
 	// nothing to do where the signature is null.
 	bool PauseTakeover::hook_delayed( const Address& activated ) {
 		const game::frontend_signatures_t& names = game::portal2_frontend_signatures( );

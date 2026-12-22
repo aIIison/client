@@ -5,7 +5,7 @@
 #include <cstddef>
 
 // projecting between the world and the screen with the engine's
-// world-to-screen matrix (IVEngineClient::WorldToScreenMatrix, #91). Pure
+// world-to-screen matrix (IVEngineClient::WorldToScreenMatrix). Pure
 // maths: the tests check it with a known matrix.
 namespace p2sr {
 	// a 4x4 matrix in the engine's VMatrix order: rows, applied to (x, y, z, 1).

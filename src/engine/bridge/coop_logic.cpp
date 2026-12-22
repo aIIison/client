@@ -215,7 +215,7 @@ namespace p2sr {
 
 	bool CoopLevelTracker::transition( bool timed ) noexcept {
 		// before the resume it's the waiting or joining video of an online
-		// player who spawned without the partner (#827), not the level's end.
+		// player who spawned without the partner, not the level's end.
 		if( !timed || !m_resumed || m_transitioned )
 			return false;
 
@@ -268,7 +268,7 @@ namespace p2sr {
 		if( !parse_coop_protocol( value, protocol ) ) {
 			// only reads that didn't say P2SR since the last that did count
 			// toward the cap: a P2SR guest's reads never run it out, so one
-			// that doesn't parse (cleared, or gone for a moment) is read again (#1379).
+			// that doesn't parse (cleared, or gone for a moment) is read again.
 			++m_setting_reads;
 			if( m_partner == coop_partner_t::p2sr )
 				m_partner = coop_partner_t::stock;

@@ -4,13 +4,13 @@
 #include <cstddef>
 #include <cstdint>
 
-// the search at the top of Settings (#610): one query over the rows of every
+// the search at the top of Settings: one query over the rows of every
 // page (the client's list, Video, Audio, Controls and the rest), with
 // the matches grouped by page, then by the sub-section they sit in. Pages
 // hand their rows over through a search_source_t when a search runs, so
 // nothing is run while nobody types. A key fills the same rows again in
-// place, and only a row that changed fades in anew (#910). "Changed by place"
-// (#1269) lists only the rows with values by place, with what they are,
+// place, and only a row that changed fades in anew. "Changed by place"
+// lists only the rows with values by place, with what they are,
 // query or not. Portable and UI-free:
 // SettingsScreen binds the results, the tests drive it directly. All calls
 // on the game thread.
@@ -72,7 +72,7 @@ namespace p2sr::settings {
 	public:
 		// more than a screen shows; past it the player types more. Every
 		// row is laid out again on each key, so this bounds what a key
-		// costs (#910).
+		// costs.
 		static constexpr std::size_t max_results{ 32 };
 		static constexpr std::size_t max_query{ 64 };
 

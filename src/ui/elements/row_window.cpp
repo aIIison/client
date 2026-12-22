@@ -20,7 +20,7 @@ namespace p2sr {
 				if( changed.count( "serial" ) )
 					m_jump = true;
 				// a list that grew or shrank under a still view binds its
-				// window again (a board's next page, #1510).
+				// window again (a board's next page).
 				if( changed.count( "rows" ) || changed.count( "pitch" ) ) {
 					size_rows( );
 					m_top = -1;

@@ -335,7 +335,7 @@ namespace p2sr::recorded_partner {
 			return false;
 
 		// between two packets a server step apart, the way from one's view to
-		// the other's (#922): a command's angles between them are a tick off
+		// the other's: a command's angles between them are a tick off
 		// the packets', so going through them held the view half the step.
 		const double wanted = tick - static_cast< double >( moments_lag );
 		const auto   after  = std::upper_bound( moments.begin( ), moments.end( ), wanted, []( double at, const demos::demo_moment_t& moment ) {
@@ -530,7 +530,7 @@ namespace p2sr::recorded_partner {
 
 	// the game holds an object along the view: only its distance from the
 	// eye is the run's. a moment's angles can be past a portal its position
-	// isn't yet (Bridge Testing's orange at 1527, #1515), so the run's view
+	// isn't yet (Bridge Testing's orange at 1527), so the run's view
 	// at then isn't used.
 	vector_t held_in_front( const path_t& then, const vector_t& object, const path_t& to ) noexcept {
 		const float    distance = apart( object, { then.m_position.m_x, then.m_position.m_y, then.m_position.m_z + eye_height } );
@@ -795,7 +795,7 @@ namespace p2sr::recorded_partner {
 			std::string bytes;
 			m_load_ok = read_file( path, bytes, max_demo_bytes ) &&
 			            read_replay( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), slot, final_ticks, m_load );
-			// the partner's own robot (its ground, #1496), and the runner's: from
+			// the partner's own robot (its ground), and the runner's: from
 			// the runner's own demo of the same run, then as the partner's saw it.
 			const robot_t        theirs = m_load.m_robot == robot_t::blue ? robot_t::orange : robot_t::blue;
 			demos::robot_track_t runner, partner, seen, hosts;
@@ -1009,7 +1009,7 @@ namespace p2sr::recorded_partner {
 	// the timeline starts over from there, as at the level's start: the
 	// clocks and cursors of the run's commands, signals, drops and outcomes
 	// kept counting from the old start, and after the move back skipped what
-	// they had passed or held syncs off (#1108).
+	// they had passed or held syncs off.
 	void Replay::timer_started( std::int32_t tick ) {
 		if( !m_source_set || m_start_tick < 0 )
 			return;
@@ -1164,7 +1164,7 @@ namespace p2sr::recorded_partner {
 	// had it, in Exact clear of the other player (else its body stops at
 	// them). a step further than jump_reach a
 	// tick is a teleport; every other is drawn smoothly. the game's own
-	// movement stays on (#1139): from there it runs the run's command,
+	// movement stays on: from there it runs the run's command,
 	// which takes it to the run's next place, crouches it, and touches the
 	// triggers on its way, as the run's player did.
 	bool Replay::place( const player_state_t& player, const path_t& path, std::int32_t ran, std::int32_t at ) {
@@ -1265,7 +1265,7 @@ namespace p2sr::recorded_partner {
 		                static_cast< double >( event.m_position.m_y ), static_cast< double >( event.m_position.m_z ), tick );
 		if( portal == 0 || portal == 1 )
 			m_own_portals[ portal ] = { event.m_position, true };
-		// the run's portal it is (#1004): the same one, near its place, near its time.
+		// the run's portal it is: the same one, near its place, near its time.
 		std::vector< partner_outcome_t >& list = m_demo.m_outcomes;
 		for( std::size_t index = m_next_outcome; index < list.size( ) && list[ index ].m_tick - outcome_early <= tick; ++index ) {
 			partner_outcome_t& outcome = list[ index ];

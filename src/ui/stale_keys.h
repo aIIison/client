@@ -8,7 +8,7 @@
 #include <cstdint>
 
 namespace p2sr {
-	// keys held when a screen opened (#1400). A screen's key actions act
+	// keys held when a screen opened. A screen's key actions act
 	// only on a press that began while it showed: a key held into it repeats
 	// as presses from the OS, and W held through a chamber's end into the CM
 	// finish screen, whose W watches the demo, started the demo. Those

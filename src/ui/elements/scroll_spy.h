@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// a long list's sections, followed as it scrolls (#898): the Settings page
+// a long list's sections, followed as it scrolls: the Settings page
 // that shows all its sections one under the other. Put <scroll-spy> in the
 // scrolling element, and give each of that element's children (its rows)
 // spy-row="their index" and, on a section's heading, spy-section="the

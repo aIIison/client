@@ -74,7 +74,7 @@ namespace p2sr::cm {
 
 		// a board row's buttons left to right: a single runner's Compare,
 		// Watch and Video; each of a coop run's players' Watch, Video and
-		// Practice with this partner (#1100), then the run's one Compare.
+		// Practice with this partner, then the run's one Compare.
 		constexpr board_button_t single_order[]{ board_button_t::compare, board_button_t::watch, board_button_t::video };
 		constexpr board_button_t coop_order[]{ board_button_t::watch, board_button_t::video, board_button_t::practice,
 		                                       board_button_t::watch_partner, board_button_t::video_partner, board_button_t::practice_partner,
@@ -144,7 +144,7 @@ namespace p2sr::cm {
 		bound = bound && text( "pb_note", detail.m_pb_note, sizeof( detail.m_pb_note ) ) &&
 		        ui.bind_list( model, "pb_history", history_fields, field_count( history_fields ), detail.m_history.data( ), sizeof( history_row_t ), &detail.m_history_count );
 
-		// the stats tab (#614).
+		// the stats tab.
 		bound = bound && m_stats.bind( { m_sources.m_ui, m_sources.m_store }, model );
 
 		// the board tab.
@@ -157,12 +157,12 @@ namespace p2sr::cm {
 		        toggle( "comparing", &panel.m_comparing ) &&
 		        text( "compare_line", panel.m_compare, sizeof( panel.m_compare ) ) && text( "compare_note", panel.m_compare_note, sizeof( panel.m_compare_note ) );
 
-		// the board's row window (#1097): the whole board scrolls, a window
+		// the board's row window: the whole board scrolls, a window
 		// of it bound at a time, and My PB and WR jump. one row of one list,
 		// to spare the model's variables.
 		bound = bound && ui.bind_list( model, "panel_window", window_fields, field_count( window_fields ), &m_window, sizeof( board_window_t ), &m_window_count );
 
-		// the keyboard's focus (#876).
+		// the keyboard's focus.
 		bound = bound && ui.bind_integer( model, "panel_focus", &m_focus ) && ui.bind_integer( model, "board_button", &m_board_button );
 
 		// Compare against: the timer's setting, picked from a dropdown as in Settings.
@@ -518,7 +518,7 @@ namespace p2sr::cm {
 	}
 
 	// a scroll or an arrived picture changes the board's rows and window
-	// only: the rest of the screen's model isn't read again (#1097).
+	// only: the rest of the screen's model isn't read again.
 	void ChamberPanel::publish_rows( ) {
 		if( !m_sources.m_ui || m_model == invalid_model )
 			return;

@@ -9,7 +9,7 @@
 
 namespace p2sr {
 
-	// no_weapon_sway (#546): the portal gun no longer lags behind the view
+	// no_weapon_sway: the portal gun no longer lags behind the view
 	// as the player turns. The client's view model calls CalcViewModelLag
 	// each frame to move itself back along the last facing; while the row is
 	// on, the function returns at once and leaves the position and angles it

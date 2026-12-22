@@ -611,7 +611,7 @@ namespace p2sr::hud {
 		m_has_selection        = any;
 		m_picker_shown         = m_picker_open && !m_dragging && !m_bar_hidden;
 		if( !any ) {
-			// the bar starts on the edge the elements cover less (#875).
+			// the bar starts on the edge the elements cover less.
 			std::array< box_t, max_items > boxes{ };
 			for( std::size_t frame = 0; frame < m_item_count; ++frame )
 				boxes[ frame ] = item_box( frame );

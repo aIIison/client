@@ -60,7 +60,7 @@ namespace p2sr::modpacks {
 		append_count( detail, pack.m_unused, "other file not loaded", "other files not loaded" );
 		copy_text( row.m_detail, detail.empty( ) ? "Empty: nothing in the game's layout" : detail.c_str( ) );
 		copy_text( row.m_error, !pack.m_run_refusal.empty( ) ? pack.m_run_refusal : pack.m_error );
-		// a switched-on one that isn't allowed still loads, in every mode (#1455).
+		// a switched-on one that isn't allowed still loads, in every mode.
 		if( run_warned( pack ) && pack.m_run_refusal.empty( ) )
 			copy_text( row.m_warning, run_warning );
 	}

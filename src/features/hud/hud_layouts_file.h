@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-// the HUD layouts' file, <user data>/hud_layouts.json (#1330): per layout
+// the HUD layouts' file, <user data>/hud_layouts.json: per layout
 // its name and the elements that differ from their defaults, each with only
 // the fields that differ, so a better default in a later release reaches
 // every element the player left alone:

@@ -164,7 +164,7 @@ namespace p2sr {
 	// the image that maps one patched address, remembered when the patch goes
 	// in. at process exit the game unloads its modules before the client's
 	// shutdown, so whatever undoes a patch asks mapped( ) first and never
-	// writes into an image that's gone (#369). memory outside every image,
+	// writes into an image that's gone. memory outside every image,
 	// such as the heap, stays mapped( ).
 	class ModuleWatch {
 	public:

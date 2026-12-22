@@ -54,10 +54,10 @@ namespace p2sr::demos {
 	// tick when that is later: a demo that ended on a map change counts its
 	// stop on the next map's clock (negative in sar_autorecord's fullgame
 	// demos, #1475). only frames after the sign-on count: those carry the
-	// clock of the level or save the recording came from (#1480). a demo that
+	// clock of the level or save the recording came from. a demo that
 	// pauses for good (setpause with no unpause after it, as a coop level's
-	// transition ends) plays to that tick: its paused tail goes by at once
-	// (#1480). 0 when the file isn't a demo. reads the whole file: once per
+	// transition ends) plays to that tick: its paused tail goes by at once.
+	// 0 when the file isn't a demo. reads the whole file: once per
 	// demo played.
 	std::int32_t playback_ticks( const std::string& path );
 
@@ -65,8 +65,8 @@ namespace p2sr::demos {
 
 	// <yyyymmdd-hhmmss>_<time|reset>: when an attempt started, with the date
 	// in UTC, and its time as "9-42" or "1-35-13": no ':' (not allowed on
-	// Windows) and no '.', which playdemo would take as the extension
-	// (#282). ticks < 0 means reset.
+	// Windows) and no '.', which playdemo would take as the extension.
+	// ticks < 0 means reset.
 	std::string attempt_stamp( std::int64_t unix_time, std::int32_t ticks, float interval_per_tick = default_interval_per_tick );
 
 	// <map>_<attempt_stamp>.dem. Demos recorded before #282 are named "9.42"
@@ -76,7 +76,7 @@ namespace p2sr::demos {
 	// true for a demo of an attempt that was reset (its name ends in _reset.dem).
 	bool reset_demo( const char* file ) noexcept;
 
-	// a fullgame or chapter run's demos (#394) go into one folder per
+	// a fullgame or chapter run's demos go into one folder per
 	// attempt, relative to the demos folder: fullgame/<id>/<attempt_stamp>,
 	// each demo numbered in play order, <nn>_<map>.dem. category is the
 	// store key "fullgame:<id>" or the bare id; anything in it but letters,
@@ -126,7 +126,7 @@ namespace p2sr::demos {
 		std::int64_t ( *m_unix_time )( );
 
 		// the finished attempt counts (the timer's counts( )): one that
-		// doesn't is never indexed as a PB demo (#326). null: every one counts.
+		// doesn't is never indexed as a PB demo. null: every one counts.
 		bool ( *m_counts )( void* context ){ };
 		void* m_context{ };
 	};
@@ -156,7 +156,7 @@ namespace p2sr::demos {
 		}
 
 		// the worker: the demo stamps append a recording's signature here
-		// before Demos moves the file (#1018).
+		// before Demos moves the file.
 		JobQueue& files( ) noexcept {
 			return m_files;
 		}
@@ -169,10 +169,10 @@ namespace p2sr::demos {
 		// the demo of the attempt finished in this map: a finished attempt's
 		// recording stops at the game's finish (cm_timer_stop) and moves
 		// into the demos folder under its final name, so the run-finished
-		// panel's Watch demo (#326, #350) plays it at once. its path, or
+		// panel's Watch demo plays it at once. its path, or
 		// empty when no finished attempt was recorded since the map (or the
 		// attempt) started. leaving the map keeps it, so Watch demo plays it
-		// from the menu (#426). the move runs on the worker: flush( ) before
+		// from the menu. the move runs on the worker: flush( ) before
 		// opening the file.
 		const std::string& finished_demo( ) const noexcept {
 			return m_finished;
@@ -218,9 +218,9 @@ namespace p2sr::demos {
 		float           m_interval{ default_interval_per_tick };
 		bool            m_practice_mode{ };  // the client is in practice mode
 
-		// the fullgame or chapter run going (#394): the recording that runs
+		// the fullgame or chapter run going: the recording that runs
 		// when it starts, and every one after it until it ends, is its own.
-		// it goes on through the run's loads (#1380), and each of its files
+		// it goes on through the run's loads, and each of its files
 		// (one per level) moves into the run's folder as the engine closes
 		// it, under the folder's working name (its start stamp alone); the
 		// run's end renames the folder with the time and indexes its demos.

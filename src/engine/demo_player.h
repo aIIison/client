@@ -19,8 +19,8 @@ namespace p2sr {
 		class IVEngineClient;
 	}
 
-	// what the demo start fix (#545, features/demos/demo_start.h) and the
-	// demo command block (#548, features/demos/demo_commands.h) need from the
+	// what the demo start fix (features/demos/demo_start.h) and the
+	// demo command block (features/demos/demo_commands.h) need from the
 	// engine's demo player (docs/re/demo_playback.md, "Starting a demo
 	// aligned" and "Blocking a demo's commands"): the playing demo's own
 	// tick, whether it is skipping to a tick (demo_gototick), and a filter on

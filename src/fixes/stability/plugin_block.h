@@ -10,7 +10,7 @@
 
 namespace p2sr {
 
-	// the server plugins the engine was kept from loading (#933): the file
+	// the server plugins the engine was kept from loading: the file
 	// each addons/*.vdf named, as the vdf wrote it, in the order they came.
 	struct blocked_plugins_t {
 		static constexpr std::size_t max_plugins{ 8 };
@@ -34,7 +34,7 @@ namespace p2sr {
 	void plugin_block_status( const blocked_plugins_t& blocked, bool hooked, const char* problem, char* out, std::size_t size ) noexcept;
 
 	// keeps other server plugins (SourceAutoRecord and the like) out of the
-	// game (#933, docs/re/server_plugins.md). the engine loads every plugin
+	// game (docs/re/server_plugins.md). the engine loads every plugin
 	// an addons/*.vdf names while it starts, in CServerPlugin::LoadPlugins;
 	// that call is rewritten when engine.dll is mapped, before any of its
 	// code runs, so LoadPlugin never runs and no plugin module is loaded.

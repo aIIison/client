@@ -16,7 +16,7 @@
 #include <limits>
 
 // what the run's player did to the world, and the same done in our game
-// when it didn't happen there on its own (#1004, docs/recorded_partner.md,
+// when it didn't happen there on its own (docs/recorded_partner.md,
 // "The run's outcomes").
 namespace p2sr::recorded_partner {
 	namespace {
@@ -560,7 +560,7 @@ namespace p2sr::recorded_partner {
 	}
 
 	// a shot that would land on a portal of the player's it still goes through
-	// would take that down (#1606): it stood elsewhere in the run. it aims beside
+	// would take that down: it stood elsewhere in the run. it aims beside
 	// it, as a person who sees it does, on every command until the portal is there;
 	// where there is no room it shoots as in the run.
 	void Replay::spare_portals( std::int32_t tick, player_command_t& command ) {
@@ -753,8 +753,8 @@ namespace p2sr::recorded_partner {
 	}
 
 	// its own portal of that pair, the one of its portal gun's linkage group
-	// or where our game last placed it, goes to the run's place and facing
-	// (#1007, #1026). without one to find, or without a way to run the
+	// or where our game last placed it, goes to the run's place and facing.
+	// without one to find, or without a way to run the
 	// line, it is missed.
 	void Replay::place_portal( partner_outcome_t& outcome, std::int32_t server_tick ) {
 		const char*   name = outcome.m_name[ 0 ] ? outcome.m_name : "a portal";
@@ -845,7 +845,7 @@ namespace p2sr::recorded_partner {
 	void Replay::heard( const char* target, const char* input, const char* parameter, std::int32_t server_tick ) {
 		if( !ready( ) || m_start_tick < 0 )
 			return;
-		// the events of press group links (#1497), kept until a press's undoing.
+		// the events of press group links, kept until a press's undoing.
 		for( std::size_t index = 0; !m_exact && index < m_demo.m_links.size( ) && index < m_states.size( ); ++index ) {
 			const link_t& link  = m_demo.m_links[ index ];
 			link_state_t& state = m_states[ index ];
@@ -894,12 +894,12 @@ namespace p2sr::recorded_partner {
 
 	// while the run holds an object, the game's own hold carries ours as the
 	// run's carried it, and it is put back where the run's was once it was
-	// left behind: at once after a teleport (Bridge Testing's ball, #1515),
+	// left behind: at once after a teleport (Bridge Testing's ball),
 	// else after held_grace ticks (a pickup that didn't take). it isn't moved
 	// while held: moved each tick, the hold turns it with the player's view,
 	// not as what it touches turns it, and Catapult Catch's cube came 55
-	// degrees off the run's and its bounds reached the fizzler beside it
-	// (#1524); left alone it stays within 9 units of the run's place, turned
+	// degrees off the run's and its bounds reached the fizzler beside it;
+	// left alone it stays within 9 units of the run's place, turned
 	// as the run's. where the recording can't say where it was, across a
 	// teleport (the player's or the object's step through a portal, or the
 	// placement before) and past its last packet in hand, or when its path is

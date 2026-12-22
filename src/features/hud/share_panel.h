@@ -9,7 +9,7 @@
 #include <string>
 
 // the Share panel of the HUD layout editor, the trigger editor and the
-// viewsnap route editor (#616), one implementation for all. Its markup is
+// viewsnap route editor, one implementation for all. Its markup is
 // the p2sr-share-panel template (ui/screens/share/share_panel.rml), bound into the editor's own data model
 // next to the editor's values. Export names what the editor shows and puts
 // its code on the clipboard or saves it as a file in <user data>/shared.

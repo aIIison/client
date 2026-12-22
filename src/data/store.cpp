@@ -45,8 +45,8 @@ namespace p2sr {
 
 	namespace {
 		// every PB history row for load_cache's two history reads: the
-		// player's own and the boards' (#523) as pb_history keeps them, and
-		// another timer's import (#1244) as source 2, after them on a tie.
+		// player's own and the boards' as pb_history keeps them, and
+		// another timer's import as source 2, after them on a tie.
 		constexpr const char* pb_rows{ "select map, category, ticks, previous_ticks, set_at, source, id from pb_history union all "
 		                               "select map, category, ticks, previous_ticks, set_at, 2, -1 - position from split_import_rows where kind = 2" };
 
@@ -123,9 +123,9 @@ namespace p2sr {
 			std::vector< split_t >       m_golds;                      // best segments, in split order
 			std::vector< pb_t >          m_pbs;                        // this chamber's PBs, newest first
 			std::vector< std::uint32_t > m_resets;                     // reset attempts by splits reached; at most max_store_splits + 1
-			std::int32_t                 m_board_pb_ticks{ no_time };  // the imported board PB (#523)
+			std::int32_t                 m_board_pb_ticks{ no_time };  // the imported board PB
 
-			// another timer's import (#1244), kept apart so the local rows
+			// another timer's import, kept apart so the local rows
 			// stay as they are: the fastest imported PB with its splits,
 			// the golds (the fastest per name) and the attempt counts.
 			std::int32_t           m_import_pb_ticks{ no_time };
@@ -451,9 +451,9 @@ namespace p2sr {
 			}
 
 			// pb_history rows: map, category, ticks, previous_ticks, set_at,
-			// source. newest first by when they were set: an import (#523)
+			// source. newest first by when they were set: an import
 			// adds older PBs after newer local ones. another timer's imported
-			// history (#1244) joins them as source 2.
+			// history joins them as source 2.
 			const auto read_pb = []( const Statement& row ) {
 				pb_t pb{ };
 				copy_text( pb.m_map, sizeof( pb.m_map ), row.text( 0 ) );
@@ -535,7 +535,7 @@ namespace p2sr {
 			return SQLITE_OK;
 		}
 
-		// another timer's imports (#1244): each chamber's attempt counts add
+		// another timer's imports: each chamber's attempt counts add
 		// up over the sources, its PB is the fastest one's with that one's
 		// splits, and its golds the fastest per name.
 		int load_splits_imports( cache_t& cache ) {
@@ -1273,7 +1273,7 @@ namespace p2sr {
 			return;
 
 		// a finished attempt's last split without a time of its own is the
-		// finish: no split, but the segment up to it has a gold (#722).
+		// finish: no split, but the segment up to it has a gold.
 		split_t finish{ };
 		if( split_count > 1 && splits[ split_count - 1 ].m_ticks == no_time && attempt.m_result == attempt_result_t::finished ) {
 			finish         = splits[ --split_count ];
@@ -1323,7 +1323,7 @@ namespace p2sr {
 
 		// the PB is the best of the local one, the board's (the boards'
 		// answer of this start or the imported one) and another timer's
-		// imported one (#1244).
+		// imported one.
 		stats.m_local_pb_ticks = stats.m_pb_ticks;
 		stats.m_board_pb_ticks = impl_t::better_time( m_impl->board_pb( map, category ), chamber ? chamber->m_board_pb_ticks : no_time );
 		stats.m_pb_ticks       = impl_t::better_time( impl_t::better_time( stats.m_local_pb_ticks, stats.m_board_pb_ticks ), chamber ? chamber->m_import_pb_ticks : no_time );
@@ -1397,7 +1397,7 @@ namespace p2sr {
 			return 0;
 
 		// the local golds in their order, each the faster of it and an
-		// imported one of its name (#1244); imported names after them.
+		// imported one of its name; imported names after them.
 		std::size_t count = std::min( capacity, chamber->m_golds.size( ) );
 		std::copy_n( chamber->m_golds.begin( ), count, splits );
 		const std::size_t local = count;

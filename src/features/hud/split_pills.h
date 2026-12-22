@@ -5,7 +5,7 @@
 
 #include <cstddef>
 
-// the coop players' pills on a split row (#1101, #1127): "-0.12" in a blue
+// the coop players' pills on a split row: "-0.12" in a blue
 // pill and "+0.05" in an orange one on a line under the split's name, by
 // colour only and always blue first, each that player's own delta against
 // the same player's split in the comparison. A pill only ever holds a

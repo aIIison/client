@@ -16,7 +16,7 @@
 
 extern char** environ;
 
-// the restart on Linux (#1200). The boot step execs the game, so the game's
+// the restart on Linux. The boot step execs the game, so the game's
 // process is the one p2sr started as, with its environment: the boot step
 // keeps its path and arguments there, and the game starts p2sr again as a
 // child in a session of its own. Under Steam's scout runtime the game runs

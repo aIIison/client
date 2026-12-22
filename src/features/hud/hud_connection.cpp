@@ -56,7 +56,7 @@ namespace p2sr::hud {
 		for( const auto& [ value, number ] : { std::pair{ &m_view.m_ping, reading.m_ping }, std::pair{ &m_view.m_loss, reading.m_loss }, std::pair{ &m_view.m_choke, reading.m_choke } } ) {
 			if( read_axis( *value, static_cast< float >( number ), online, 0, force ) ) {
 				changed = true;
-				fit_axis( *value, now, force );  // its width follows (#1206)
+				fit_axis( *value, now, force );  // its width follows
 			}
 		}
 		if( force || !m_read || connection.m_link != m_link || warning != m_view.m_warning || ping != m_view.m_ping_high || loss != m_view.m_loss_high ||

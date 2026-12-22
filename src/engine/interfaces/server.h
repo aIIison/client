@@ -309,7 +309,7 @@ namespace p2sr::sdk {
 
 		// LevelInit( map, entities, old level, landmark, load game,
 		// background): parses the map's entities and runs the game systems'
-		// level init (docs/re/engine_events.md, #841).
+		// level init (docs/re/engine_events.md).
 		void** LevelInitSlot( ) noexcept {
 			return method_slot( level_init_slot );
 		}

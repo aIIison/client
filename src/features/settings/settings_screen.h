@@ -54,7 +54,7 @@ namespace p2sr::settings {
 
 		static constexpr std::size_t max_pages{ 12 };
 
-		// Settings > General > Interface scale (#1075): Auto or a percent,
+		// Settings > General > Interface scale: Auto or a percent,
 		// which ui_scale.h's dp ratio follows. The screen adds it on install.
 		static constexpr const char* interface_scale_setting = "interface_scale";
 
@@ -87,13 +87,13 @@ namespace p2sr::settings {
 		// ("subsection", listed under the page by its document as the list's
 		// sections are) and the events "settings( )", "page( index )" and
 		// "subsection( index )" into the page's own data model. A page shows
-		// all its sub-sections in one scrolling list, as the list does
-		// (#902): its <scroll-spy> binds "jump_section", "jump_row",
+		// all its sub-sections in one scrolling list, as the list does:
+		// its <scroll-spy> binds "jump_section", "jump_row",
 		// "jump_serial" and "jump_instant" and sends "spied( section )".
 		// false when the UI refused them.
 		bool bind_navigation( ui_model_t model );
 
-		// the search's field and matches on that page too (#721): binds "query",
+		// the search's field and matches on that page too: binds "query",
 		// "searching", "results", "found", "truncated" and "by_place" and the
 		// events "search( text )", "search_key( key )", "result( index )" and
 		// "by_place( )" (Changed by place on or off), which the document shows
@@ -145,14 +145,14 @@ namespace p2sr::settings {
 		page_jump_t page_jump( ui_model_t model ) noexcept;
 
 		// a button on the heading of the section with this label: "Edit
-		// layout" on HUD opens the HUD layout editor (#189), "Import my
+		// layout" on HUD opens the HUD layout editor, "Import my
 		// times" on Leaderboards imports the player's data from the boards
-		// again (#523). null open takes the button away. false for a full
+		// again. null open takes the button away. false for a full
 		// table.
 		using open_fn_t = bool ( * )( void* context );
 		bool set_heading_button( const char* section, const char* label, open_fn_t open, void* context );
 
-		// a tool's row (SettingsModel::set_row_tool, #1102) on the list and
+		// a tool's row (SettingsModel::set_row_tool) on the list and
 		// the game pages' rows. false for a full table.
 		bool set_row_tool( const row_tool_t& tool );
 		// a tool's state changed without its row (its bind ran): the rows
@@ -161,14 +161,14 @@ namespace p2sr::settings {
 
 		// a picture under the heading of the section with this label
 		// (SettingsModel::set_heading_image): the Crosshair section's live
-		// preview (#774). an empty source takes it away.
+		// preview. an empty source takes it away.
 		bool set_heading_image( const char* section, const char* source );
 
 		// show the list's page with a section of this label, at that
 		// section; false when none has it.
 		bool select_section( const char* label );
 
-		// the search (#610): the bar's field on every page (#721) searches every
+		// the search: the bar's field on every page searches every
 		// page's rows and lists the matches by page. a page offers its rows
 		// with a source (by its add_page id, after add_page); a page without
 		// one is found by its name. false for an unknown page.
@@ -178,7 +178,7 @@ namespace p2sr::settings {
 		// unless Changed by place is on.
 		void set_query( const char* query );
 
-		// Changed by place (#1269): the search lists every row with values by
+		// Changed by place: the search lists every row with values by
 		// place, narrowed by the field's text; off goes back to the search
 		// alone. Ending the search ends it too.
 		void set_by_place( bool on );
@@ -191,14 +191,14 @@ namespace p2sr::settings {
 		bool open_result( std::size_t index );
 
 		// the list at a row (a setting id), scrolled to it and highlighted,
-		// as a match opens: Your keys' Go to on Controls (#1270). false for a
+		// as a match opens: Your keys' Go to on Controls. false for a
 		// row the list doesn't show.
 		bool reveal_setting( setting_id_t setting );
 
 		// a key on the screen (ui_key): Escape cancels a key capture, else
 		// clears a search, else leaves. a capture or an open list takes
 		// their keys before they get here. The rows work by keyboard as the
-		// main menu does (#872): Up and Down (Home, End) move between rows,
+		// main menu does: Up and Down (Home, End) move between rows,
 		// Left and Right change a value (shift: ten steps), Enter or Space
 		// switches a toggle, opens a choice or a colour's picker or binds a
 		// key, Delete resets,
@@ -240,7 +240,7 @@ namespace p2sr::settings {
 			m_page_model.set_heading_state( heading_state, context );
 		}
 
-		// the rows' menus (#609): each row's offers and tag
+		// the rows' menus: each row's offers and tag
 		// (SettingsModel::set_row_menu, FeatureSettings), and what the menu
 		// changes. The game pages' rows too.
 		void set_row_menu( SettingsModel::row_menu_fn_t row_menu, void* context, const RowMenu::source_t& source ) noexcept {
@@ -249,10 +249,10 @@ namespace p2sr::settings {
 			m_menu.set_source( source );
 		}
 
-		// the client's rows on the game's own pages (#1064): the sections the
+		// the client's rows on the game's own pages: the sections the
 		// layout puts on Video, Audio or Controls (layout_page_t::m_game),
 		// which that page's document shows after the game's options, and a
-		// mod's on Mods (#1150), in the list's own row markup
+		// mod's on Mods, in the list's own row markup
 		// (screens/settings/settings_row.rml), bound into this "settings"
 		// model as "page_rows". Every event of those
 		// rows is the list's own: their menu, binds, dropdown and value
@@ -266,7 +266,7 @@ namespace p2sr::settings {
 		// same name, under that section's heading, or after them all.
 		// page_entries lists them for the page's own search and focus order
 		// (SettingsModel::search_entries). On Mods, owner (a mod's id) shows
-		// that mod's rows only (#1150); has_rows says whether a mod has any.
+		// that mod's rows only; has_rows says whether a mod has any.
 		bool show_page_rows( const char* id, const page_slot_t* slots, std::size_t count, const char* owner = nullptr );
 		bool has_rows( const char* owner ) const {
 			return m_page_model.has_rows( owner );
@@ -297,7 +297,7 @@ namespace p2sr::settings {
 		}
 
 		// where the player is, for the Session settings panel's sections and
-		// rows (#1212); show_page_rows lays them out again.
+		// rows; show_page_rows lays them out again.
 		void set_session_where( const session_where_t& where ) noexcept {
 			m_page_model.set_where( where );
 		}
@@ -313,7 +313,7 @@ namespace p2sr::settings {
 		// settle_page_rows after it (once a frame: the first may come before
 		// the UI has drawn them hidden), then fade in (.swap; page_settling
 		// and page_kept): the Session settings panel's rows after Run when
-		// where the player is changes (#1219). A row the UI makes fades only
+		// where the player is changes. A row the UI makes fades only
 		// once it existed hidden.
 		void hold_page_rows( std::int32_t kept );
 		void settle_page_rows( );
@@ -322,7 +322,7 @@ namespace p2sr::settings {
 			return m_page_model;
 		}
 
-		// a toggle bind's press (#609): the row's switch, as a click on it
+		// a toggle bind's press: the row's switch, as a click on it
 		// (refused while the row is locked). false for an unknown or locked
 		// on/off setting, or one that isn't one.
 		bool toggle( const char* setting );
@@ -351,7 +351,7 @@ namespace p2sr::settings {
 			return m_dropdown;
 		}
 
-		// the colour rows' picker (#1416); its owner is the setting.
+		// the colour rows' picker; its owner is the setting.
 		ColourPicker& colours( ) noexcept {
 			return m_colours;
 		}
@@ -363,8 +363,8 @@ namespace p2sr::settings {
 			return m_model.set_colour_alpha( colour, alpha ) && m_page_model.set_colour_alpha( colour, alpha );
 		}
 
-		// a number row's two values for a key (#662): the bar that asks for
-		// them, starting at the bind kind picked in the row's menu (#903),
+		// a number row's two values for a key: the bar that asks for
+		// them, starting at the bind kind picked in the row's menu,
 		// and what hands the bind on to the page that takes the key.
 		void edit_values( setting_id_t setting, bind_kind_t kind = bind_kind_t::values );
 		void set_value_capture( ValueBind::capture_fn_t capture, void* context ) noexcept {
@@ -389,7 +389,7 @@ namespace p2sr::settings {
 			return m_menu;
 		}
 
-		// a row's value by place (#1269), opened from its menu, on the list
+		// a row's value by place, opened from its menu, on the list
 		// or a game page's rows; its owner is the setting.
 		PlaceEditor& places( ) noexcept {
 			return m_places;
@@ -409,7 +409,7 @@ namespace p2sr::settings {
 		void publish( );
 
 		// the search changed: only the model whose field was typed in
-		// shows it (#910). Every other page's document stays as it is, so a
+		// shows it. Every other page's document stays as it is, so a
 		// key lays out one list, not one per document.
 		void publish_search( );
 

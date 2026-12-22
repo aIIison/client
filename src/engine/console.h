@@ -24,7 +24,7 @@ namespace p2sr {
 	// command output go through (context unused).
 	void console_print_line( void* context, const char* line );
 
-	// the Console > Show client details row (#1036), off by default: whether
+	// the Console > Show client details row, off by default: whether
 	// the client's own status chatter, per-event traces and debug detail
 	// reach the console. errors, a feature that went off and why, and the
 	// answer to a command the player ran always print.

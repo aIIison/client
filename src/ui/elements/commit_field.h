@@ -7,7 +7,7 @@ namespace Rml {
 	class ElementDocument;
 }
 
-// text fields that report their value only when an edit ends (#310): a text
+// text fields that report their value only when an edit ends: a text
 // input that binds the commit event (data-event-commit="set(row.id,
 // ev.value)", a number setting's field) instead of change gets it on Enter,
 // or when it loses focus after an edit. while typing, nothing reapplies,
@@ -15,7 +15,7 @@ namespace Rml {
 // once, on commit. Escape leaves the field and commits nothing, so it shows
 // its value again.
 //
-// every number control has such a field and steps the same way (#650): Up,
+// every number control has such a field and steps the same way: Up,
 // Down and the page keys in it send the step event, which its handler takes
 // like a press of its - and + buttons (number_steps.h):
 //   data-event-step="step(row.id, ev.direction, ev.shift_key, ev.alt_key)"
@@ -58,8 +58,7 @@ namespace p2sr {
 	// make the document's commit fields behave so; once per loaded document.
 	void watch_commit_fields( Rml::ElementDocument* document );
 
-	// a commit field a key puts the focus in (the Demos card's name, F2,
-	// #878): put <focus-field data-attrif-on="renaming"/> next to it. When
+	// a commit field a key puts the focus in (the Demos card's name, F2): put <focus-field data-attrif-on="renaming"/> next to it. When
 	// the on attribute appears, the first commit field in the element around
 	// it takes the focus with its text selected, as a click on its row does;
 	// the screen clears the flag when the field loses the focus. makes the

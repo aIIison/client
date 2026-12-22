@@ -11,7 +11,7 @@
 #include <cstdint>
 #include <vector>
 
-// the partner's body (#1550, docs/recorded_partner.md, "The partner's body"): the
+// the partner's body (docs/recorded_partner.md, "The partner's body"): the
 // partner takes the next step of its recording only if our game's world lets
 // a body take it, and leaves the ground only when the whole jump can be made.
 // what a step or a flight needs is found once in the recording (build_body,

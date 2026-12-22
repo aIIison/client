@@ -8,8 +8,8 @@
 #include <cstdint>
 #include <vector>
 
-// how a LiveSplit file's segments become a fullgame category's splits
-// (#1244): the category's route as the fullgame timer names its splits (per
+// how a LiveSplit file's segments become a fullgame category's splits:
+// the category's route as the fullgame timer names its splits (per
 // map or per chapter), a guess of the category from the file's category name
 // and segments, the segments matched to the route by name and order, and
 // what the store is given. Fullgame and chapter categories only; challenge
@@ -98,7 +98,7 @@ namespace p2sr::livesplit_import {
 	void build_import( const lss_run_t& run, const fullgame::category_t& category, const char* store_key, const route_t& route, const std::vector< std::int32_t >& match,
 	                   import_plan_t& plan );
 
-	// ---- every attempt (#1255) ----------------------------------------------------
+	// ---- every attempt ----------------------------------------------------
 
 	// attempts further apart than this (from one's end to the next one's
 	// start) are in different sessions: the client starts one per game

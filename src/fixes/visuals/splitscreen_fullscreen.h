@@ -48,7 +48,7 @@ namespace p2sr {
 	// isn't held. Pure, for the tests.
 	std::int32_t pipsplit_step( bool wanted, std::int32_t current, pipsplit_hold_t& hold ) noexcept;
 
-	// ss_fullscreen_active (#772, docs/re/splitscreen.md): in split-screen
+	// ss_fullscreen_active (docs/re/splitscreen.md): in split-screen
 	// coop (both players on this computer) the robot in_forceuser gives the
 	// keyboard and mouse to fills the screen, and the other robot's view
 	// isn't shown. the client's split-screen layout (ComputeSplitscreen-

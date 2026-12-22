@@ -11,7 +11,7 @@ namespace p2sr {
 		return std::chrono::duration_cast< std::chrono::microseconds >( std::chrono::steady_clock::now( ).time_since_epoch( ) ).count( );
 	}
 
-	// one present of a trace, for the frame-by-frame log (#1226).
+	// one present of a trace, for the frame-by-frame log.
 	struct present_frame_t {
 		std::int32_t  m_us;       // from arming, microseconds
 		std::uint16_t m_opacity;  // the traced screen's, per mille; 1000 is fully covered
@@ -31,8 +31,8 @@ namespace p2sr {
 		std::int64_t  m_total_interval_us;  // from the first present to the last
 	};
 
-	// presented frames while a screen covers a load (#312) or the start
-	// (#1226): how often the UI presented, and whether that screen was drawn
+	// presented frames while a screen covers a load or the start:
+	// how often the UI presented, and whether that screen was drawn
 	// on top, fully opaque, at every present; the first max_frames presents
 	// are also kept one by one for the frame-by-frame log. armed and read on
 	// the game thread; record( ) runs on whichever thread presents, so every

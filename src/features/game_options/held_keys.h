@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <string_view>
 
-// keys that run several commands (#710). When a key goes up, the game runs the
+// keys that run several commands. When a key goes up, the game runs the
 // '-' of its bind's first command only, so in "+jump; +use" the use would stay
 // held. This sends the releases the game leaves out. Portable: the tests drive
 // it with made-up keys.
@@ -17,7 +17,7 @@ namespace p2sr::game_options {
 	bool missing_releases( const char* bind, std::int32_t code, char* line, std::size_t size ) noexcept;
 
 	// every command a key's press or release runs through its bind, in
-	// order (#1342), each trimmed, with the arguments the bind gives it but
+	// order, each trimmed, with the arguments the bind gives it but
 	// without the key's code the game adds: on a press the bind's commands; on a release, for a bind that
 	// starts with a '+', the game's "-<first>" and the bind's other commands
 	// again; then what missing_releases sends. The game runs nothing on the

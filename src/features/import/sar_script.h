@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-// the SAR setup import's reader (#1243): runs a player's cfg files as the
+// the SAR setup import's reader: runs a player's cfg files as the
 // game with SAR would at its start, with no engine. It follows exec (cycle
 // safe), alias, sar_alias, sar_function (with $1, $+1, $#, $', $$, $- and
 // svars), cond, conds, sar_expand, the svar commands it can follow,

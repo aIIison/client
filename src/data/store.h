@@ -19,7 +19,7 @@ namespace p2sr {
 	// a time of -1 means none (no PB yet, no gold yet).
 	inline constexpr std::int32_t no_time{ -1 };
 
-	// an imported attempt this close to one recorded here (#1255) is the same one.
+	// an imported attempt this close to one recorded here is the same one.
 	inline constexpr std::int64_t import_overlap_seconds{ 10 };
 
 	enum class attempt_result_t : std::uint8_t {
@@ -75,7 +75,7 @@ namespace p2sr {
 		std::int32_t m_ticks;
 		std::int32_t m_previous_ticks;  // no_time for a first PB
 		std::int64_t m_set_at;
-		bool         m_board;  // imported from the player's board changelog (#523); false for a run played here
+		bool         m_board;  // imported from the player's board changelog; false for a run played here
 	};
 
 	// one recorded demo, for the demo index.
@@ -95,14 +95,14 @@ namespace p2sr {
 		std::int64_t m_set_at;
 	};
 
-	// one best segment the player's board runs give a chamber (#523): the
+	// one best segment the player's board runs give a chamber: the
 	// split's name and the segment's ticks, as golds keep them.
 	struct board_gold_t {
 		char    m_map[ max_store_map ];
 		split_t m_segment;
 	};
 
-	// one chamber's run history imported from another timer (#1244): the
+	// one chamber's run history imported from another timer: the
 	// PB's final time and how many attempts that timer counted; the PB's
 	// splits, the golds and the PB history come beside it. m_source names
 	// the timer ("livesplit").
@@ -115,7 +115,7 @@ namespace p2sr {
 		std::uint32_t m_finished;  // finished attempts
 	};
 
-	// one attempt another timer recorded (#1255), for import_attempts: the
+	// one attempt another timer recorded, for import_attempts: the
 	// attempt as record_attempt takes it (map, category, result, ticks,
 	// started_at; never practice, no demo), the session it belongs to and
 	// where its splits are in the import's splits: the cumulative time at
@@ -173,7 +173,7 @@ namespace p2sr {
 		// recent_pbs( ); at most max_store_history.
 		std::size_t pb_history( const char* map, const char* category, pb_t* pbs, std::size_t capacity ) const;
 
-		// where a chamber's reset attempts ended (#614): counts[ n ] is the
+		// where a chamber's reset attempts ended: counts[ n ] is the
 		// number of reset attempts that reached n splits, so 0 is the first
 		// segment; attempts that reached capacity - 1 or more count in the last.
 		// run and practice alike, like chamber( )'s m_attempts, so the counts
@@ -196,7 +196,7 @@ namespace p2sr {
 		// boards' own cache brings them back on the next start. game thread.
 		void set_board_pbs( const char* category, const board_pb_t* pbs, std::size_t count );
 
-		// the player's own data from the boards, imported once (#523): their
+		// the player's own data from the boards, imported once: their
 		// PB per chamber, their PB history (the changelog, newest first per
 		// chamber) and the best segments of their board runs, all for one
 		// category. kept on disk, marked as from the boards. it replaces
@@ -210,7 +210,7 @@ namespace p2sr {
 		void import_board( const char* category, const board_pb_t* pbs, std::size_t pb_count, const pb_t* history, std::size_t history_count, const board_gold_t* golds,
 		                   std::size_t gold_count );
 
-		// a chamber's run history imported from another timer (#1244), kept
+		// a chamber's run history imported from another timer, kept
 		// on disk beside the player's own and marked with its source. it
 		// replaces that source's earlier import for the same category, and
 		// never changes a row of the player's own: reads fold it in.
@@ -228,7 +228,7 @@ namespace p2sr {
 		// the player's own rows stay as they are.
 		void remove_splits_import( const char* source, const char* category );
 
-		// another timer's attempts (#1255), kept as attempts marked with
+		// another timer's attempts, kept as attempts marked with
 		// their source, in sessions of their own (one per session number,
 		// starting with its first attempt), so chamber( )'s counts,
 		// history( ) and reset_segments( ) count them like the player's own.

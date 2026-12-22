@@ -5,9 +5,9 @@
 
 #include <cstddef>
 
-// Settings rows that set game cvars the player usually sets in a config
-// (#1059): Slow walk with its speed (cl_forwardspeed, cl_backspeed and
-// cl_sidespeed together; on while its key on Controls is held, #1268),
+// Settings rows that set game cvars the player usually sets in a config:
+// Slow walk with its speed (cl_forwardspeed, cl_backspeed and
+// cl_sidespeed together; on while its key on Controls is held),
 // Fullbright with its brightness (mat_ambient_light_r, _g and _b together)
 // and, as the feature row Funnel into portals, the game's
 // sv_player_funnel_into_portals. A row changes the game's value only
@@ -28,7 +28,7 @@ namespace p2sr::game_options {
 	inline constexpr int   slow_walk_default{ 84 };
 	inline constexpr float fullbright_default{ 0.05f };
 
-	// whether Run mode lets the funnel row act (#1212): a challenge mode run
+	// whether Run mode lets the funnel row act: a challenge mode run
 	// may switch the funnel off, by the maintainer's ruling; a fullgame run
 	// keeps the game's funnel, as the rules have it.
 	constexpr bool funnel_run_allowed( bool challenge_mode ) noexcept {

@@ -19,14 +19,14 @@ namespace p2sr::hud {
 // (demo_togglepause, demo_gototick <tick> [relative] [pause], demo_timescale,
 // stopdemo), run through the client. The position is counted from the
 // game's tick while it plays, which is the demo's own tick, so it holds
-// when a seek back plays the demo again from its start (#426); the
+// when a seek back plays the demo again from its start; the
 // controls stay up through that. The length comes from the demo's header when
 // the demo was played through the client. The whole demo UI (the controls,
-// the HUD and notices) can fade out while the demo plays on (#717), or only
-// the bar (#805); the keys still work, and nothing is left in the bar's
-// place (#948). The HUD's elements at the bottom edge are lifted clear of
+// the HUD and notices) can fade out while the demo plays on, or only
+// the bar; the keys still work, and nothing is left in the bar's
+// place. The HUD's elements at the bottom edge are lifted clear of
 // the bar only while it shows. Escape and the bar's Stop ask "Leave the
-// demo?" first (#1401): the demo pauses under the question, Leave (Enter)
+// demo?" first: the demo pauses under the question, Leave (Enter)
 // stops it and Keep watching (Escape) plays on from the same tick. Everything
 // on the game thread.
 namespace p2sr::boards {
@@ -38,7 +38,7 @@ namespace p2sr::boards {
 	// how far one seek step jumps, in ticks (5 seconds).
 	inline constexpr std::int32_t seek_step_ticks{ 5 * 60 };
 
-	// a seek back plays the demo again from its start (#426): for this many
+	// a seek back plays the demo again from its start: for this many
 	// frames after a seek (loading ones not counted), playback stopping
 	// keeps the controls up.
 	inline constexpr std::int32_t seek_reload_frames{ 60 };
@@ -100,7 +100,7 @@ namespace p2sr::boards {
 			// a console command line (EngineBridge::run_command).
 			bool ( *m_command )( void* context, const char* command );
 			void* m_context;
-			// the demo doesn't count as started yet (demos::DemoStart, #545):
+			// the demo doesn't count as started yet (demos::DemoStart):
 			// the controls wait for it. null: a demo counts from its first frame.
 			bool ( *m_starting )( void* context ){ };
 			// the playing demo's own tick, so the position the controls open at
@@ -108,7 +108,7 @@ namespace p2sr::boards {
 			// they open at 0.
 			std::int32_t ( *m_demo_tick )( void* context ){ };
 			// the parity of the ticks a jump in the playing demo may land on
-			// (demos::DemoStart::seek_parity, #1130): 0 even, 1 odd, -1 any.
+			// (demos::DemoStart::seek_parity): 0 even, 1 odd, -1 any.
 			// null: any.
 			std::int32_t ( *m_seek_parity )( void* context ){ };
 			// a jump to tick is about to run (demos::DemoStart::jump), in a demo
@@ -175,7 +175,7 @@ namespace p2sr::boards {
 			return m_clean;
 		}
 
-		// the player hid only the playback bar (#805).
+		// the player hid only the playback bar.
 		bool bar_hidden( ) const noexcept {
 			return m_bar_hidden;
 		}
@@ -186,7 +186,7 @@ namespace p2sr::boards {
 			return m_clean || m_bar_hidden;
 		}
 
-		// "Leave the demo?" is open (#1401); it takes clicks whatever the bar does.
+		// "Leave the demo?" is open; it takes clicks whatever the bar does.
 		bool asking( ) const noexcept {
 			return m_asking;
 		}

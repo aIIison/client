@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-// a partner track's links (#1496, docs/recorded_partner.md, "Links"): the moments where, in the recording, the partner
+// a partner track's links (docs/recorded_partner.md, "Links"): the moments where, in the recording, the partner
 // used something the runner made that its body can't see (partner_body.h), or
 // made something that ends by itself. each has one block tick, the last safe
 // moment before that. found once, offline, from the recording of both robots,

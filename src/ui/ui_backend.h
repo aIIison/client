@@ -46,7 +46,7 @@ namespace p2sr {
 	};
 
 	// what push_input does with one window event once the key listeners had
-	// it (#427): queue it for the next frame, park it (a pointer move while no
+	// it: queue it for the next frame, park it (a pointer move while no
 	// screen takes input, see ParkedPointer) or leave it to the game alone.
 	enum class input_route_t : std::uint8_t {
 		queue,
@@ -58,7 +58,7 @@ namespace p2sr {
 	// the pointer's latest position while no screen takes input. A game that
 	// owns the mouse re-centres the cursor every frame, so the window gets a
 	// move or two per frame; queueing them made RmlUi hit-test the HUD on
-	// every frame (#427). They are kept here instead, one store each, and a
+	// every frame. They are kept here instead, one store each, and a
 	// screen that opens takes the last one once. Any thread; lock-free.
 	class ParkedPointer {
 	public:
@@ -116,7 +116,7 @@ namespace p2sr {
 	void   set_ui_clock( ui_clock_fn_t clock ) noexcept;
 	double ui_clock( ) noexcept;
 
-	// the screens by id (#762): one entry for each. adding an id that is
+	// the screens by id: one entry for each. adding an id that is
 	// there replaces its entry, and removing one erases it; drop runs on the
 	// entry going away first (the backend closes its document). templates so
 	// the tests can run them without RmlUi.
@@ -165,11 +165,11 @@ namespace p2sr {
 			remove_stylesheet,
 			add_font,
 			hud_anchor,
-			hud_style,  // set_hud_element_style (#512)
+			hud_style,  // set_hud_element_style
 			probe,
-			release_image,  // the texture of a picture ui_images.h dropped (#314)
-			remove_screen,  // Ui::remove_screen (#762)
-			preload,        // UiBackend::preload (#946)
+			release_image,  // the texture of a picture ui_images.h dropped
+			remove_screen,  // Ui::remove_screen
+			preload,        // UiBackend::preload
 		};
 
 		// one field of a bound list row, with its name copied.
@@ -203,7 +203,7 @@ namespace p2sr {
 	// the platform's present hook, or ui_sandbox, drives it from the thread
 	// that presents. nothing here blocks that thread: commands are taken with
 	// try_lock, input arrives through a lock-free ring, and the screens'
-	// bound events leave through another one for the game thread (#504).
+	// bound events leave through another one for the game thread.
 	class UiBackend {
 	public:
 		static constexpr std::size_t max_models{ 64 };
@@ -229,7 +229,7 @@ namespace p2sr {
 		// ui_folder; window gets input routing when the OS supports it.
 		// false when RmlUi can't start. calling again with the same device
 		// only adds the window's input when it had none (the boot screen
-		// draws before the engine's window handlers are in, #1226).
+		// draws before the engine's window handlers are in).
 		bool attach( IDirect3DDevice9* device, void* window, const char* ui_folder );
 
 		// stop routing input and shut RmlUi down. blocks until no frame is in
@@ -269,7 +269,7 @@ namespace p2sr {
 		void mark_dirty( ui_model_t model, const char* name ) noexcept;
 		void mark_all_dirty( ui_model_t model ) noexcept;
 
-		// --- bound events (#504) ---
+		// --- bound events ---
 		// RmlUi raises a screen's events where it handles input, on the
 		// thread that presents; Ui promises them on the game thread. so
 		// raising one only queues it with its arguments copied, and the game
@@ -301,14 +301,14 @@ namespace p2sr {
 			return m_open_screens.load( std::memory_order_relaxed ) > 0;
 		}
 
-		// the world drawing (#91, #388): its triangles and labels, drawn every
+		// the world drawing: its triangles and labels, drawn every
 		// frame under the documents.
 		// set once at startup; null draws none.
 		void set_screen_lines( ScreenLines* lines ) noexcept {
 			m_screen_lines = lines;
 		}
 
-		// the world drawing's frame against the scene's depth (#408), on the
+		// the world drawing's frame against the scene's depth, on the
 		// thread that renders, where the 3D view ended (engine/world/scene_depth.h,
 		// whose draw_fn_t context is this object). The next present
 		// composites it; false when it couldn't be drawn there, and that
@@ -319,7 +319,7 @@ namespace p2sr {
 		bool push_input( const os::input_event_t& event ) noexcept;
 
 		// keys that act over every screen and over the game (the console
-		// key, #276) go to one listener before anything else, except while a
+		// key) go to one listener before anything else, except while a
 		// key capture waits for a key: ui_key is RmlUi's key identifier, down
 		// is false on release, and it returns true to keep the key from the
 		// game and the screens. called on the window thread when no screen
@@ -331,7 +331,7 @@ namespace p2sr {
 			m_shortcut_listener.store( listener, std::memory_order_release );
 		}
 
-		// a load's presents (#312): from now on every frame records whether
+		// a load's presents: from now on every frame records whether
 		// the screen with this id was drawn on it fully opaque, until
 		// trace_presents( nullptr ). game thread; the stats can be read at
 		// any time.
@@ -340,7 +340,7 @@ namespace p2sr {
 			return m_present_trace.read( );
 		}
 
-		// one of the trace's presents, frame by frame (#1226).
+		// one of the trace's presents, frame by frame.
 		present_frame_t present_frame( std::size_t index ) const noexcept {
 			return m_present_trace.frame( index );
 		}
@@ -352,7 +352,7 @@ namespace p2sr {
 		}
 
 		// how long the last backdrop capture took on the presenting thread,
-		// in microseconds (#246): the copy and the blur passes, sent to the
+		// in microseconds: the copy and the blur passes, sent to the
 		// GPU once per screen that opens. 0 before the first.
 		// how long the last still (p2sr-open="still") took to read back, in
 		// microseconds, for the load's detail line.
@@ -366,18 +366,18 @@ namespace p2sr {
 
 		// save the back buffer, UI included, as a 32-bit BMP once the UI has
 		// been drawing for delay_ms more milliseconds: the in-game check for
-		// -p2sr_ui_test and the background test runner (#26). Requests run in
+		// -p2sr_ui_test and the background test runner. Requests run in
 		// order, each counting from the one before. Time, not frames: a
 		// hidden game's frame rate swings from thousands to a handful.
 		void request_capture( const char* path, std::uint32_t delay_ms );
 
-		// p2sr_test_pointer (test mode only, #574): steps for the UI's own
+		// p2sr_test_pointer (test mode only): steps for the UI's own
 		// scripted pointer, run after the ones queued before, through the
 		// same input path as the window's events, with an arrow drawn where
 		// it is. any thread.
 		void queue_test_pointer( std::vector< test_pointer_step_t > steps );
 
-		// p2sr_test_record (test mode only, #574): the presenting thread
+		// p2sr_test_record (test mode only): the presenting thread
 		// runs it after every frame.
 		FrameRecorder& recorder( ) noexcept {
 			return m_recorder;
@@ -388,20 +388,20 @@ namespace p2sr {
 			return m_window;
 		}
 
-		// the game tests' click check (#277): the next frame writes a report of
+		// the game tests' click check: the next frame writes a report of
 		// the documents shown, top first, and, for every clickable element
 		// (data-event-click) of the open screen, what a click at its centre
 		// lands on. click names an element by its action ("play()") to click
 		// there through RmlUi the way the mouse does; empty clicks none. the
 		// report also lists the screen's text fields, and click can instead
 		// type into one: "type <n> <text>" (probe_text_fields, #310), or turn the
-		// mouse wheel over an element: "wheel <action> <notches>" (#314).
+		// mouse wheel over an element: "wheel <action> <notches>".
 		// probe_report( ) hands the report over once.
 		void request_probe( const char* screen, const char* click );
 		bool probe_report( std::string& report );
 
 		// loads a screen's document ahead, hidden, so the first time it opens
-		// doesn't wait for it (#946). Queued screens load in the order given,
+		// doesn't wait for it. Queued screens load in the order given,
 		// one at a time while open screens sit still (preload_next); a
 		// document's lists make a few rows a frame while it stays hidden
 		// (third_party/rmlui/P2SR_PATCHES.md), and the next loads once
@@ -419,7 +419,7 @@ namespace p2sr {
 		// pointer with it.
 		bool clickable_centre( const char* screen, const char* action, std::size_t nth, float& x, float& y );
 
-		// the menus' sounds (#584): what plays them, whether they are on and
+		// the menus' sounds: what plays them, whether they are on and
 		// their volume. run_events plays the one asked for since.
 		UiSounds& sounds( ) noexcept {
 			return m_sounds;
@@ -469,7 +469,7 @@ namespace p2sr {
 			bool                  m_open{ };
 			style_t               m_style;
 
-			// opening and closing fade (#260). a closed screen stays drawn,
+			// opening and closing fade. a closed screen stays drawn,
 			// taking no input, until it has faded out.
 			screen_fade_t m_fade;
 			bool          m_fading{ };
@@ -494,14 +494,14 @@ namespace p2sr {
 			std::int32_t m_placed_width{ };
 			std::int32_t m_placed_height{ };
 
-			// set_hud_element_visible fades it in and out (#336), as a
+			// set_hud_element_visible fades it in and out, as a
 			// screen fades; a hidden one stays drawn until it has faded.
 			// m_fading (counted in m_hud_fading) also covers its style's
 			// scale and opacity tweening.
 			screen_fade_t m_fade{ };
 			bool          m_fading{ };
 
-			// set_hud_element_style (#512): the scale it is drawn at about its
+			// set_hud_element_style: the scale it is drawn at about its
 			// anchor point and its opacity, tweened from the last ones and
 			// settled at 1 when added, and whether its panel shows (the body
 			// has .hud-bare without). the fade filter stays on while the
@@ -640,8 +640,8 @@ namespace p2sr {
 		// it (D3d9RenderInterface::backdrop_source). render thread only.
 		bool m_backdrop_wanted{ };
 
-		// a screen that fades in over a still of the frame before it (#1226,
-		// p2sr-open="still"): its document while the still shows under it,
+		// a screen that fades in over a still of the frame before it
+		// (p2sr-open="still"): its document while the still shows under it,
 		// and whether the next frame takes the still. render thread only.
 		const Rml::ElementDocument*  m_still_document{ };
 		bool                         m_still_wanted{ };

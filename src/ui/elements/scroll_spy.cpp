@@ -140,7 +140,7 @@ namespace p2sr {
 				Rml::Element* heading{ };
 				Rml::Element* row{ };
 				// rows that don't show (another page's, in a document that
-				// holds several, #941) are passed over.
+				// holds several) are passed over.
 				for( int index = 0; index < list.GetNumChildren( ); ++index ) {
 					Rml::Element* child = list.GetChild( index );
 					if( !child->IsVisible( ) )
@@ -150,7 +150,7 @@ namespace p2sr {
 					if( wanted >= 0 && child->GetAttribute< int >( row_attribute, -1 ) == wanted )
 						row = child;
 				}
-				// a page that is still opening has no layout yet (#909): the
+				// a page that is still opening has no layout yet: the
 				// jump waits for it, a little while at most.
 				if( !heading || !list.IsVisible( true ) || heading->GetOffsetHeight( ) <= 0.0f ) {
 					if( ++m_tries < max_tries )

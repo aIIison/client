@@ -220,7 +220,7 @@ namespace p2sr::boot {
 			return apply_t::nothing;
 		}
 		// a development build installs only the release the player chose
-		// for it in Settings (#1054), even though it compares as older; it
+		// for it in Settings, even though it compares as older; it
 		// never installs an update of its own. elsewhere an update that
 		// isn't newer (the player installed one by hand since) is dropped.
 		const bool dev = update_check::is_dev_build( own_version );

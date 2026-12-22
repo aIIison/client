@@ -82,7 +82,7 @@ namespace p2sr::game_options {
 		    { page_t::video, option_kind_t::choice, special_t::resolution, "Display", "Resolution", "The game's size in pixels.", "", 0, 0, false, 0, true, nullptr, 0 },
 		    { page_t::video, option_kind_t::choice, special_t::display, "Display", "Display mode", "Exclusive fullscreen sets the display to the game's resolution; borderless keeps the desktop's and alt-tabs at once. Both run equally fast.", "", 0, 0, false, 0, true, display_choices, std::size( display_choices ) },
 		    // the client draws Render scale's upscale and, in a window, Brightness
-		    // and Intensity itself (platform/display_adjustments.h, #497).
+		    // and Intensity itself (platform/display_adjustments.h).
 		    { page_t::video, option_kind_t::number, special_t::none, "Display", "Render scale", "Draws the 3D view at this share of the resolution and stretches it to fill the screen: lower is faster and blurrier.",
 		      "mat_viewportscale", 0.25f, 1.0f, true, 0, false, nullptr, 0 },
 		    { page_t::video, option_kind_t::number, special_t::none, "Display", "Brightness", "The display gamma: lower is brighter.", "mat_monitorgamma", 1.6f, 2.6f, false, 1, false, nullptr, 0 },
@@ -105,7 +105,7 @@ namespace p2sr::game_options {
 		    { page_t::audio, option_kind_t::number, special_t::none, "Volume", "Music volume", "The soundtrack, on top of the master volume.", "snd_musicvolume", 0.0f, 1.0f, true, 0, false, nullptr, 0 },
 		    { page_t::audio, option_kind_t::toggle, special_t::none, "Volume", "Mute in the background", "No sound while the game window isn't focused.", "snd_mute_losefocus", 0, 1, false, 0, false, nullptr, 0 },
 		    { page_t::audio, option_kind_t::number, special_t::none, "Voice", "Voice volume", "Your coop partner's voice chat.", "voice_scale", 0.0f, 1.0f, true, 0, false, nullptr, 0 },
-		    // the client's menu sounds (#584): its own settings, which the
+		    // the client's menu sounds: its own settings, which the
 		    // client serves under these names like the game's cvars
 		    // (settings/menu_sounds.h).
 		    { page_t::audio, option_kind_t::toggle, special_t::none, "Menus", "Menu sounds", "The client's menus play the game's own UI sounds when you point at, click and switch things.", "p2sr_menu_sounds", 0, 1, false, 0, false, nullptr, 0 },
@@ -121,14 +121,14 @@ namespace p2sr::game_options {
 		    { page_t::controls, option_kind_t::key, special_t::none, "Movement", "Move right", "", "+moveright", 0, 0, false, 0, false, nullptr, 0 },
 		    { page_t::controls, option_kind_t::key, special_t::none, "Movement", "Jump", "", "+jump", 0, 0, false, 0, false, nullptr, 0 },
 		    { page_t::controls, option_kind_t::key, special_t::none, "Movement", "Duck", "", "+duck", 0, 0, false, 0, false, nullptr, 0 },
-		    // the client's Slow walk (#1268): a hold of its row (cvar_rows.h)
+		    // the client's Slow walk: a hold of its row (cvar_rows.h)
 		    // through the Settings rows' bind, with the speed row after it.
 		    { page_t::controls, option_kind_t::key, special_t::none, "Movement", "Slow walk", "Hold it to walk at the Slow walk speed below: slower than the game's, never faster.", "+p2sr_setting_on slow_walk", 0, 0, false, 0, false, nullptr, 0 },
 		    { page_t::controls, option_kind_t::key, special_t::none, "Portal gun", "Fire blue portal", "", "+attack", 0, 0, false, 0, false, nullptr, 0 },
 		    { page_t::controls, option_kind_t::key, special_t::none, "Portal gun", "Fire orange portal", "", "+attack2", 0, 0, false, 0, false, nullptr, 0 },
 		    { page_t::controls, option_kind_t::key, special_t::none, "Interaction", "Use", "Pick up and use things.", "+use", 0, 0, false, 0, false, nullptr, 0 },
 		    { page_t::controls, option_kind_t::key, special_t::none, "Interaction", "Zoom", "", "+zoom", 0, 0, false, 0, false, nullptr, 0 },
-		    // the client's own actions (#424): console commands bound like any
+		    // the client's own actions: console commands bound like any
 		    // other, so the game's input runs them and its config keeps them.
 		    { page_t::controls, option_kind_t::key, special_t::none, "Run", "Restart", "Restart the challenge mode chamber the way the game's own Restart does. Out of challenge mode, reset the fullgame or chapter run and start the category again.", "p2sr_restart", 0, 0, false, 0, false, nullptr, 0 },
 		    { page_t::controls, option_kind_t::key, special_t::none, "Run", "Switch robot", "Solo Co-op: hand the keyboard and mouse to the other robot, letting go of held keys first.",
@@ -170,7 +170,7 @@ namespace p2sr::game_options {
 		constexpr std::size_t options_size = std::size( options );
 		static_assert( options_size <= GameOptionsModel::max_options, "raise max_options" );
 
-		// the values Reset and Restore defaults set (#873): the game's own, as
+		// the values Reset and Restore defaults set: the game's own, as
 		// its console reports them, or the client's where it keeps another
 		// (remembered_cvar.h). an
 		// option missing here has none: the detail levels and the display,
@@ -962,9 +962,9 @@ namespace p2sr::game_options {
 			}
 		}
 
-		// every bound key's jobs (#1270), wherever they were set up: the
-		// game's binds, the Settings rows' (#609) and the custom actions'
-		// (#1061), one list after the page's other keys.
+		// every bound key's jobs, wherever they were set up: the
+		// game's binds, the Settings rows' and the custom actions',
+		// one list after the page's other keys.
 		const auto controls = static_cast< std::size_t >( page_t::controls );
 		const auto page     = static_cast< std::int32_t >( page_t::controls );
 		const auto keys     = page_sections[ controls ]++;
@@ -1270,7 +1270,7 @@ namespace p2sr::game_options {
 		if( choice >= choice_count( index ) )
 			return false;
 
-		// a new video mode is on trial (#873), from the mode before its first
+		// a new video mode is on trial, from the mode before its first
 		// change; going back to that one by hand ends the trial.
 		const video_mode_t before{ m_video.m_width, m_video.m_height, m_display };
 		video_mode_t       after = before;

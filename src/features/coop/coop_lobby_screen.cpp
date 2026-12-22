@@ -330,7 +330,7 @@ namespace p2sr::coop_lobby {
 			m_campaign = false;
 		} else if( lobby->m_role == lobby_role_t::host ) {
 			// a session this game may have created without the screen (the
-			// host swap, #431): the view follows its mode and chamber.
+			// host swap): the view follows its mode and chamber.
 			if( m_campaign != campaign_session( *lobby ) ) {
 				m_campaign = !m_campaign;
 				copy_text( m_campaign_map, "" );
@@ -380,7 +380,7 @@ namespace p2sr::coop_lobby {
 
 		const std::size_t invites_before = m_last_invites;
 		refresh( );
-		// the invite card on the main menu and the pause menu (#816) follows
+		// the invite card on the main menu and the pause menu follows
 		// the invites too; in a map the toast says where it is.
 		const game_state_t* playing = m_sources.m_state;
 		const bool          in_map  = playing && playing->m_map[ 0 ] != '\0';
@@ -838,7 +838,7 @@ namespace p2sr::coop_lobby {
 
 	void CoopLobbyScreen::key( std::int32_t key ) {
 		const coop_lobby_actions_t& actions = m_sources.m_actions;
-		// the friends list has the keys (#1278): it shows only while inviting.
+		// the friends list has the keys: it shows only while inviting.
 		if( m_friend_focus >= 0 && ( !m_view.m_can_invite || m_friend_count == 0 ) )
 			m_friend_focus = -1;
 		if( m_friend_focus >= 0 ) {
@@ -920,7 +920,7 @@ namespace p2sr::coop_lobby {
 		}
 	}
 
-	// a guest plays in the host's mode (#844), so only the host or a player
+	// a guest plays in the host's mode, so only the host or a player
 	// without a lobby switches it.
 	bool CoopLobbyScreen::switch_mode( ) {
 		const coop_lobby_actions_t& actions = m_sources.m_actions;

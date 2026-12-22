@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-// custom actions (#1061): the player's own actions, made on the Custom
+// custom actions: the player's own actions, made on the Custom
 // actions page in Settings out of the client's base actions and bound on the
 // Controls page like any other key. An action has a name and steps: a step
 // sets a Settings row or a game option to a value, or holds one game action
@@ -21,7 +21,7 @@
 // through its row's own way (targets_t, step_rows.h), so its range, Run
 // mode, practice_only and the row's own condition apply exactly as if the
 // player set it by hand; the action's condition decides whether a press does
-// anything. A "Key does..." step (#1072) makes a key run a game action
+// anything. A "Key does..." step makes a key run a game action
 // instead of its own bind while the action is on, a remap in the key hook
 // (key_remaps.h) that never touches the binds; it presses nothing itself, so
 // it isn't the action's one game action, and in an Each press action it lasts
@@ -99,7 +99,7 @@ namespace p2sr::custom_actions {
 		// remap's "+jump 112" and "-jump 112" too.
 		bool ( *m_command )( void* context, const char* command );
 
-		// the first key remap came on or the last went off (#1072): the key
+		// the first key remap came on or the last went off: the key
 		// hook takes keys only while one is on. null: nothing to tell.
 		void ( *m_remapping )( void* context, bool active );
 

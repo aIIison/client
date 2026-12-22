@@ -7,7 +7,7 @@
 #include <iterator>
 #include <string>
 
-// the SAR setup import's tables (#1243): which client row does what a SAR
+// the SAR setup import's tables: which client row does what a SAR
 // cvar did, and the aliases srconfigs gives runners to bind. Each SAR row
 // names where SAR says what the cvar does (its docs/cvars.md); a cvar with
 // no row here is skipped. Portable data.

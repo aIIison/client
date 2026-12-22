@@ -3,8 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// what native mods write their demo data through (sdk/p2sr_mod.h, 1.2,
-// #1018): the demo stamps (demo_stamps.h) write each message under the
+// what native mods write their demo data through (sdk/p2sr_mod.h, 1.2): the demo stamps (demo_stamps.h) write each message under the
 // name the moderators assigned the mod, bound to its library, and list the
 // library in the demo's loaded-plugin record. Game thread.
 namespace p2sr::demos {

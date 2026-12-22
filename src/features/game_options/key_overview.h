@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-// "Your keys" on Controls (#1270): every bound key in one list, whichever of
+// "Your keys" on Controls: every bound key in one list, whichever of
 // the three places set it up: the game's binds on Controls (or the console,
 // a cfg), a Settings row's bind (its Key & conditions, setting_binds.h) and
 // custom actions, their keys and their "Key does..." remaps

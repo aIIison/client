@@ -139,7 +139,7 @@ namespace p2sr {
 	void CommandWrap::remove( ) noexcept {
 		// another plugin may have wrapped it after us; then its wrapper calls
 		// ours, and the original can't go back without dropping it. a command
-		// of a module the game unloaded is gone with it (#369).
+		// of a module the game unloaded is gone with it.
 		if( m_command && m_owner.mapped( ) && m_command->m_callback == m_callback )
 			m_command->m_callback = m_original;
 		m_command  = nullptr;

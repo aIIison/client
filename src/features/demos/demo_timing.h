@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <string>
 
-// coop demos play as evenly as they were played (#715). Over a network their
+// coop demos play as evenly as they were played. Over a network their
 // packets hold two kinds of unevenness, and playback shows both
 // (docs/re/demo_playback.md, "Coop demos play evenly", has the numbers):
 //  - a packet is kept at the recording client's tick, where they come in

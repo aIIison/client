@@ -10,7 +10,7 @@
 
 namespace p2sr {
 
-	// hide_cm_popup (#167): the game's own challenge mode stats popups never
+	// hide_cm_popup: the game's own challenge mode stats popups never
 	// show. The server opens them with two client commands
 	// (docs/re/frontend.md, "Challenge mode popups"): `+leaderboard 4`
 	// about 3.5 s into a chamber (the board at the start of a run) and
@@ -23,7 +23,7 @@ namespace p2sr {
 	// which this leaves alone. A finish in a session that had cheats on gets
 	// neither command: the server sends the ChallengeModeCheatSession user
 	// message instead, and the client's handler opens the stock "cheated
-	// run" dialog (#489, "The cheated-run popup"). That handler is detoured
+	// run" dialog ("The cheated-run popup"). That handler is detoured
 	// and returns at once while the row is on. Everything on the game thread.
 	class HideCmPopup {
 	public:

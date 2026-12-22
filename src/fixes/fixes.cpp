@@ -146,14 +146,14 @@ namespace p2sr {
 	void Fixes::install_fixes( ) {
 		// the loading screen's waits are cvars, on every OS.
 		require( m_load_screen_delays.install( m_commands, m_interfaces.engine_client( ) ), "load_screen_delays: the loading screen's cvars weren't found" );
-		// fps_max during loads is a cvar, on every OS (#355).
+		// fps_max during loads is a cvar, on every OS.
 		require( m_load_uncap.install( m_commands, m_interfaces.engine_client( ) ),
 		         "load_uncap: fps_max wasn't found; loads keep the frame cap" );
 		// the cl_fov reset has its own signatures (#210, Linux #232).
 		require( m_hold_fov.install( m_modules, held_cvar_t::fov ), "hold_fov: the client's cl_fov reset wasn't found on this build; cl_fov still works, but the game puts it back to 90 on every load" );
 		require( m_hold_viewmodel_fov.install( m_modules, held_cvar_t::viewmodel_fov ),
 		         "hold_viewmodel_fov: the client's cl_viewmodelfov reset wasn't found on this build; cl_viewmodelfov still works, but the game puts it back to 50 on every load" );
-		// the console's help text (#1630).
+		// the console's help text.
 		require( m_help_text.install( m_modules ), "help text: the engine's or vstdlib's help format wasn't found on this build; descriptions printed with it stop after 80 characters" );
 		// the coop HUD's two hooks (#335, Linux #347).
 		require( m_hide_coop_score.install( m_modules ), "hide_coop_score: the coop score panel's draw test wasn't found on this build; the panel shows in coop" );
@@ -180,7 +180,7 @@ namespace p2sr {
 		require( m_raw_mouse.install( m_modules, m_interfaces.cvar( ) ), game::portal2_platform_signatures( ).raw_mouse_accumulators_code
 		                                                                     ? "raw_mouse_thread: the input system's mouse code wasn't found on this build; the game reads the mouse itself"
 		                                                                     : "raw_mouse_thread: not ported to this OS yet; the game reads the mouse itself" );
-		// Linux: the viewsnaps' count divider has a read of its own (#1289);
+		// Linux: the viewsnaps' count divider has a read of its own;
 		// the client says so when it isn't there (fixes_installed).
 		if( !m_raw_mouse.installed( ) )
 			m_raw_mouse.install_mouse_delta( m_modules, m_interfaces.engine_client( ) );
@@ -188,7 +188,7 @@ namespace p2sr {
 		require( m_angle_decay.install( m_modules, m_interfaces.entity_list( ) ), "no_small_angle_decay: the client's ApplyMouse wasn't found on this build; the view drifts as the game has it" );
 		require( m_angle_decay.minor_available( ), ported.apply_mouse_acos ? "no_minor_angle_decay: the client's ApplyMouse or its arc cosine call wasn't found on this build; the view drifts as the game has it"
 		                                                                   : "no_minor_angle_decay: not applicable here: this OS's game computes the pitch in float already" );
-		// the voice lines' mix groups at the mixer (#1060).
+		// the voice lines' mix groups at the mixer.
 		m_dialogue_mute.set_groups( dialogue_mute::mixgroups, dialogue_mute::mixgroup_count );
 		require( m_dialogue_mute.install( m_modules.m_engine, game::portal2_engine_signatures( ) ),
 		         game::portal2_engine_signatures( ).sound_mix_channels ? "dialogue_mute: the mixer's channel paint, its duck update or its mix group lookup wasn't found on this build; voice lines play as the game has them"
@@ -217,13 +217,13 @@ namespace p2sr {
 		require( m_coop_spawn.install( m_modules, m_interfaces, m_commands ),
 		         ported.portal_player_constructor ? "coop_spawn_fix: the server's player, the engine's client state or the client's prediction wasn't found on this build; coop plays as stock"
 		                                          : "coop_spawn_fix: not ported to this OS yet; coop plays as stock" );
-		// the split-screen layout (#772).
+		// the split-screen layout.
 		require( m_splitscreen_fullscreen.install( m_modules, m_commands ),
 		         "ss_fullscreen_active: the client's split-screen layout wasn't found on this build; split screen shows both robots" );
-		// the crosshair's sizes (#773).
+		// the crosshair's sizes.
 		require( m_crosshair_scale.install( m_modules, m_interfaces ),
 		         "crosshair_pixels: the crosshair panel's sizes weren't found on this build; the crosshair keeps its stock size" );
-		// the stock dots under a custom crosshair (#774).
+		// the stock dots under a custom crosshair.
 		require( m_stock_dots.install( m_modules ), "custom_crosshair: the stock crosshair's dots weren't found on this build; they show under a custom crosshair" );
 
 		m_device = find_dxvk_device( m_modules );
@@ -237,7 +237,7 @@ namespace p2sr {
 		require( m_frame_limiter.install( m_modules ),
 		         why( names.frame_host_call, "frame_limiter: frame-limiter signature mismatch", "frame_limiter: not ported to this OS yet" ) );
 		// the precise wait and Low latency's pacing time the next frame from
-		// the frame's start in CEngine and tier0's clock (#1168).
+		// the frame's start in CEngine and tier0's clock.
 		require( !m_frame_limiter.installed( ) || m_frame_limiter.wait_available( ),
 		         names.frame_ready_call ? "frame_limiter: the fps_max check or tier0's Plat_FloatTime wasn't found on this build; the engine's own wait holds the cap"
 		                                : "frame_limiter: the precise wait isn't ported to this OS yet; the engine's own wait holds the cap" );
@@ -595,8 +595,8 @@ namespace p2sr {
 				               m_frame_limiter.margin_us( ) );
 			break;
 		case feature_t::low_latency:
-			// the vendor's path through the client's Vulkan layer (#1177),
-			// which runs with the row on or off (#1180), or the client's
+			// the vendor's path through the client's Vulkan layer,
+			// which runs with the row on or off, or the client's
 			// pacing and why no vendor's.
 			if( !m_frame_limiter.low_latency( ) && m_frame_limiter.latency_path( ) == latency_path_t::client )
 				break;
@@ -886,7 +886,7 @@ namespace p2sr {
 		if( !fixes || !fixes->m_installed || fixes->m_hooks_removed )
 			return;
 
-		// forcing the pacing is development, refused in Run mode (#978);
+		// forcing the pacing is development, refused in Run mode;
 		// giving it back works in every mode.
 		const double milliseconds = command.ArgC( ) == 2 ? std::atof( command.Arg( 1 ) ) : -1.0;
 		if( milliseconds >= 0.0 && milliseconds <= 100.0 &&
@@ -919,7 +919,7 @@ namespace p2sr {
 		if( !fixes || !fixes->m_installed || fixes->m_hooks_removed )
 			return;
 
-		// turning it on is development, refused in Run mode (#978); off
+		// turning it on is development, refused in Run mode; off
 		// works in every mode.
 		bool on{ };
 		if( parse_toggle( command, on ) && ( !on || !fixes->m_host.m_development || fixes->m_host.m_development( *fixes->m_host.m_client, "p2sr_coop_spawn_test" ) ) )
@@ -932,7 +932,7 @@ namespace p2sr {
 		if( !fixes || !fixes->m_installed || fixes->m_hooks_removed )
 			return;
 
-		// development, refused in Run mode (#978). it changes no game state:
+		// development, refused in Run mode. it changes no game state:
 		// the angles are the command's own, never the view's.
 		if( fixes->m_host.m_development && !fixes->m_host.m_development( *fixes->m_host.m_client, "p2sr_angle_decay_test" ) )
 			return;

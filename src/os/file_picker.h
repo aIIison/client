@@ -35,6 +35,6 @@ namespace p2sr::os {
 	// already unavailable.
 	std::shared_ptr< const file_pick_t > pick_file( const char* title, const char* filter_label, const char* extension );
 
-	// the same picker for one or more files at once (#1255): m_paths has each.
+	// the same picker for one or more files at once: m_paths has each.
 	std::shared_ptr< const file_pick_t > pick_files( const char* title, const char* filter_label, const char* extension );
 }

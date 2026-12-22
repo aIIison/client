@@ -8,8 +8,8 @@
 #include <string>
 #include <vector>
 
-// the run's own clock and the recording player's crouch in a Portal 2 demo
-// (#916), from the entities in its packets (demo_entities.h): the challenge
+// the run's own clock and the recording player's crouch in a Portal 2 demo,
+// from the entities in its packets (demo_entities.h): the challenge
 // mode timer is the first player's m_StatsThisLevel.fNumSecondsTaken, which
 // the board's time is read from (docs/re/coop.md), and whether the recording
 // player was crouched. docs/re/demo_playback.md ("The run's own timer and
@@ -39,7 +39,7 @@ namespace p2sr::demos {
 	// the server's tick of the last packet that has the timer; -1 without any.
 	std::int32_t timer_last_tick( const std::vector< runner_state_t >& states ) noexcept;
 
-	// the demo's tick its run started on (#923): the timer's start
+	// the demo's tick its run started on: the timer's start
 	// (timer_start_tick) on the demo's ticks, by the first packet (ticks,
 	// demo_positions.h) with the server's tick from then on. a single player
 	// demo starts a few ticks after the timer and ends a few after the
@@ -48,7 +48,7 @@ namespace p2sr::demos {
 	// false without the timer.
 	bool run_start_tick( const std::vector< runner_state_t >& states, const std::vector< server_tick_t >& ticks, float interval, std::int32_t& tick ) noexcept;
 
-	// a coop run's demo on the run's own clock (#1132, #1141). A coop demo's
+	// a coop run's demo on the run's own clock. A coop demo's
 	// own ticks drift from the server's while the run plays (the game waits
 	// now and then), and it ends some ticks after the finish, so counting
 	// the run's time back from its end put the run 15 to 40 ticks early

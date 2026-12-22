@@ -13,12 +13,12 @@
 #include <vector>
 
 // a demo's split rules on entity inputs and portals, judged from what the
-// demo shows (#1146): the map's outputs (demo_files/map_io.h) say what sends a
+// demo shows: the map's outputs (demo_files/map_io.h) say what sends a
 // rule's input, and the demo has when that happened. what a demo shows is
 // where its player stood (a trigger's box touched), its named buttons going
 // down and up (demo_presses.h), the portals placed (demo_gates.h, and so a
 // portal detector's box reached) and the movies the server had the player
-// play (demo_commands.h: a logic_playmovie's input, #1478). an
+// play (demo_commands.h: a logic_playmovie's input). an
 // input sent from anything else (a script, a counter, a cube on a trigger)
 // can't be judged, nor can one with any sender that can't. in coop the
 // demo has one player's positions, so a trigger the partner may touch

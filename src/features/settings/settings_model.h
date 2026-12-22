@@ -24,10 +24,10 @@ namespace p2sr::settings {
 		none,  // a blank row after the page's (listed_count)
 	};
 
-	// what a row's menu offers (#609), as bits: "only in…" conditions (a
+	// what a row's menu offers, as bits: "only in…" conditions (a
 	// custom action's), a toggle bind, binds that hold it on or off, a
-	// number's binds, which toggle between two values or hold one of them
-	// (#903), and a Settings row's values by place (row_places.h, #1269).
+	// number's binds, which toggle between two values or hold one of them,
+	// and a Settings row's values by place (row_places.h).
 	namespace row_offer {
 		inline constexpr std::uint32_t conditions{ 1u << 0 };
 		inline constexpr std::uint32_t toggle_bind{ 1u << 1 };
@@ -36,7 +36,7 @@ namespace p2sr::settings {
 		inline constexpr std::uint32_t places{ 1u << 4 };
 	}
 
-	// a tool's row (#1102): the tools that act only when used get rows that
+	// a tool's row: the tools that act only when used get rows that
 	// do what their bind does, so the menu works with nothing bound. A
 	// toggle row shows the tool's state (m_state) and switching it runs the
 	// tool's action (m_act with 0), as the bind does; its setting is only
@@ -46,7 +46,7 @@ namespace p2sr::settings {
 	// LiveSplit import's, #1244; Enter presses its first button). A button
 	// can be text (m_labels) in place of an icon; m_shown hides the row
 	// while it has nothing to do, m_second_shown its second button, and
-	// m_note gives its note (an import's date, #1246); all are read each frame the page shows,
+	// m_note gives its note (an import's date); all are read each frame the page shows,
 	// so they only read what their owner keeps. Tool rows have no Reset
 	// and no bind menu: the tool's own bind is on Controls.
 	inline constexpr std::size_t max_row_actions{ 2 };
@@ -61,7 +61,7 @@ namespace p2sr::settings {
 		bool ( *m_shown )( void* context ){ };       // null: always listed
 		const char* ( *m_note )(void* context){ };   // null or "": the row's own note
 		// the second button shows only while this says so (an import's
-		// Undo, while there is an import, #1246); null: always.
+		// Undo, while there is an import); null: always.
 		bool ( *m_second_shown )( void* context ){ };
 	};
 
@@ -84,7 +84,7 @@ namespace p2sr::settings {
 		float        m_maximum;
 		char         m_label[ 64 ];
 		char         m_description[ 192 ];
-		char         m_value[ 512 ];  // the value as text (text, key, numbers; a choice's label); room for a list (#548)
+		char         m_value[ 512 ];  // the value as text (text, key, numbers; a choice's label); room for a list
 		char         m_range[ 48 ];   // a number's range ("0 to 1000"), the same on every number row
 		char         m_note[ 160 ];   // conflict or row state note; a heading's note (set_heading_state)
 		char         m_button[ 32 ];  // a heading's button (set_heading_button); empty for none
@@ -144,7 +144,7 @@ namespace p2sr::settings {
 		static constexpr std::size_t max_row_tools{ 10 };
 
 		// game_pages: the model of the game's own pages' client rows
-		// (layout_page_t::m_game, #1064), which shows one of them by id
+		// (layout_page_t::m_game), which shows one of them by id
 		// (show_page) and no rows for one without; else the list's, which
 		// leaves those out.
 		explicit SettingsModel( Config& config, bool game_pages = false );
@@ -171,7 +171,7 @@ namespace p2sr::settings {
 		// shows a page, its first section highlighted and in view at once.
 		// false out of range. By its id: false for a page without rows,
 		// which a game pages' model shows as no rows. On Mods, owner (a mod's
-		// id) shows that mod's rows only, as the Mods page does (#1150);
+		// id) shows that mod's rows only, as the Mods page does;
 		// null shows every mod's.
 		bool select_page( std::size_t page );
 		bool show_page( const char* id, const char* owner = nullptr );
@@ -217,13 +217,13 @@ namespace p2sr::settings {
 			return m_jump_instant;
 		}
 
-		// every row a page shows, for the search (#610), section by section
+		// every row a page shows, for the search, section by section
 		// in the navigation's order: its label, description, section (a mod's
 		// name for a mod's) and name, with the setting id as the item.
 		void search_entries( std::size_t page, search_add_fn_t add, void* sink ) const;
 
 		// the same for a layout page by its id, shown or not: a game page's
-		// client rows (#1064), in the order the page lists them.
+		// client rows, in the order the page lists them.
 		void search_entries( const char* id, search_add_fn_t add, void* sink ) const;
 
 		const section_t* sections( ) const noexcept {
@@ -255,7 +255,7 @@ namespace p2sr::settings {
 		std::size_t current_choice( setting_id_t setting ) const noexcept;
 		bool        choose( setting_id_t setting, std::size_t index );
 
-		// a colour row (#1416): a text setting whose default is a hex
+		// a colour row: a text setting whose default is a hex
 		// colour ("#RRGGBB" or "#RRGGBBAA", util/colour.h). Its row shows a
 		// swatch that opens the colour picker (ui/elements/colour_picker.h) beside
 		// its hex field. colour_format is how its value is stored, none for
@@ -296,7 +296,7 @@ namespace p2sr::settings {
 		// false for a row that is no heading, or when nothing changed.
 		bool reset_section( std::size_t heading );
 
-		// the Session settings panel's rows (#1079) read and write through this:
+		// the Session settings panel's rows read and write through this:
 		// a row that is not saved keeps its value there (SessionRows). null: every
 		// row is the config's own.
 		void set_session( SessionRows* session ) noexcept {
@@ -304,7 +304,7 @@ namespace p2sr::settings {
 		}
 
 		// where the player is, for the Session settings panel's sections and
-		// rows (#1212): each shows only where it applies. Every one shows
+		// rows: each shows only where it applies. Every one shows
 		// until it is set. The caller rebuilds.
 		void set_where( const session_where_t& where ) noexcept {
 			m_where = where;
@@ -316,7 +316,7 @@ namespace p2sr::settings {
 		// what a number or switch row stands at: this session's value, else the saved one.
 		double stored( setting_id_t setting ) const noexcept;
 
-		// the keyboard (#872): one setting row has the focus, kept by its
+		// the keyboard: one setting row has the focus, kept by its
 		// setting across rebuilds. move_focus goes to the previous (< 0) or
 		// next setting row, staying at the ends; with none focused (or the
 		// focused one gone) it takes the first. focus_edge takes the first
@@ -346,12 +346,12 @@ namespace p2sr::settings {
 		// the live count RML reads; stable address: the page's rows, then
 		// blank ones (row_kind_t::none) up to the most a page had, so a page
 		// turn changes the rows in place instead of making and removing
-		// them (#941).
+		// them.
 		const std::size_t* listed_count( ) const noexcept {
 			return &m_listed;
 		}
 
-		// a row's state the config doesn't hold (#263), e.g. a feature row
+		// a row's state the config doesn't hold, e.g. a feature row
 		// that couldn't start: the note under it (replacing the range note)
 		// when it writes one, and true to lock it. null for none.
 		using row_state_fn_t = bool ( * )( void* context, setting_id_t setting, char* note, std::size_t size );
@@ -388,7 +388,7 @@ namespace p2sr::settings {
 			m_heading_state_context = context;
 		}
 
-		// a row's menu (#609): what it offers (row_offer bits, 0 for no
+		// a row's menu: what it offers (row_offer bits, 0 for no
 		// menu) and the tag it shows. null for no menus.
 		using row_menu_fn_t = std::uint32_t ( * )( void* context, setting_id_t setting, char* tag, std::size_t size );
 		void set_row_menu( row_menu_fn_t row_menu, void* context ) noexcept {
@@ -408,7 +408,7 @@ namespace p2sr::settings {
 
 		// a picture under the heading of the section with this label, a
 		// runtime image's source (ui_images.h), which the heading carries as
-		// m_image: the Crosshair section's live preview (#774). setting a
+		// m_image: the Crosshair section's live preview. setting a
 		// section again replaces it, an empty source takes it away. false
 		// for a full table.
 		bool set_heading_image( const char* section, const char* source );
@@ -426,8 +426,8 @@ namespace p2sr::settings {
 		// a dotted name ("mods.<id>") belongs to a Settings page, which shows
 		// it itself (SettingsScreen::add_page), or to a tool such as the HUD
 		// layout editor (hud.<layout>.<id>); the list leaves it out, and a
-		// HUD element's settings from before the layouts (#336), and the
-		// client's key settings: its keys are game binds on the Controls page (#424).
+		// HUD element's settings from before the layouts, and the
+		// client's key settings: its keys are game binds on the Controls page.
 		static bool listed( const setting_info_t& info ) noexcept;
 
 	private:

@@ -23,7 +23,7 @@ namespace p2sr::demos {
 		// the ground, 3 off it without a jump.
 		constexpr std::int64_t air_jumped{ 1 };
 
-		// the run's tick a coop demo's packet shows (#1132): the one after
+		// the run's tick a coop demo's packet shows: the one after
 		// the last command before it. a host's commands carry the tick of
 		// the packet before (docs/re/coop.md), so this is the packet's own
 		// server tick.

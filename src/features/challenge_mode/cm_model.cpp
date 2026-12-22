@@ -167,8 +167,8 @@ namespace p2sr::cm {
 				all[ count++ ] = record;
 		};
 		// a local PB was a PB only when it beat the player's board run of the
-		// time (#360): one slower than a board time set before it is left out.
-		// the store's rows imported from the boards (#523) are board runs.
+		// time: one slower than a board time set before it is left out.
+		// the store's rows imported from the boards are board runs.
 		const auto beaten = [ & ]( const pb_t& pb ) {
 			for( std::size_t index = 0; board && index < board_count && index < max_history_sources; ++index ) {
 				if( board[ index ].m_set_at <= pb.m_set_at && timer::board_pb_wins( pb.m_ticks, board[ index ].m_ticks ) )
@@ -288,7 +288,7 @@ namespace p2sr::cm {
 		}
 
 		// the last finished attempts, scaled by the history graph. without
-		// any, the empty graph says so on its own (#876).
+		// any, the empty graph says so on its own.
 		attempts::history_graph_t graph;
 		const bool                graphed = attempts::chamber_graph( store, map.m_file, timer::cm_category, graph );
 		if( graphed ) {

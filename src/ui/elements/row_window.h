@@ -9,11 +9,11 @@ namespace p2sr {
 	// placed in that box at their own row (absolute, each a layout
 	// boundary), so a row the window binds again lays out alone. A changed
 	// serial centres index.
-	// Every board list binds its rows through one (#1092, #1097).
+	// Every board list binds its rows through one.
 	void register_row_window_element( );
 
 	// rows the window moves at most a frame: a scroll rebinds a few rows a
-	// frame, never the whole window at once (#1097).
+	// frame, never the whole window at once.
 	inline constexpr std::int32_t row_window_step{ 6 };
 
 	// the first row a window of capacity rows (out of count) binds next,

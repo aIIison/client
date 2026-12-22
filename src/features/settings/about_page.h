@@ -34,7 +34,7 @@ namespace p2sr::settings {
 			return m_folder;
 		}
 
-		// the update check's line (#385), and the release page its button
+		// the update check's line, and the release page its button
 		// opens in the browser; an empty page hides the button. copied.
 		void set_update( const char* line, const char* page );
 

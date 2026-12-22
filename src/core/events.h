@@ -249,7 +249,7 @@ namespace p2sr {
 		static constexpr event_t type{ event_t::client_shutdown };
 	};
 
-	// coop level timing (#392): in a coop session out of challenge mode, the
+	// coop level timing: in a coop session out of challenge mode, the
 	// first time in a level that ss_force_primary_fullscreen goes to 0 after
 	// stop_transition_videos_fadeout ran. where the rules start timing a coop
 	// level.

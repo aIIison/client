@@ -264,8 +264,8 @@ namespace p2sr::demos {
 
 	// a recording for the level that runs, under a name of its own for each
 	// one: the worker may still be moving the last file when this one
-	// starts, and a recording under the same name would write over it
-	// (#350). a run going owns it.
+	// starts, and a recording under the same name would write over it.
+	// a run going owns it.
 	void Demos::begin_recording( ) {
 		if( !m_enabled || m_recording || m_other_recording || !m_sources.m_recorder || m_map.empty( ) )
 			return;
@@ -317,7 +317,7 @@ namespace p2sr::demos {
 		const bool        counts = !m_sources.m_counts || m_sources.m_counts( m_sources.m_context );
 		const bool        pb     = ticks >= 0 && counts && ( m_previous_pb == no_time || ticks < m_previous_pb );
 		// the stamps queued the file's signature on the same worker as the
-		// engine closed it (#1018): it is appended before the file moves.
+		// engine closed it: it is appended before the file moves.
 		m_files.post( [ source, target ] {
 			move_file( source, target );
 		} );
@@ -346,7 +346,7 @@ namespace p2sr::demos {
 
 		const std::string target = m_sources.m_folder + "/" + run_folder( m_run_category.c_str( ), m_run_started_at, -1 ) + "/" + demo.m_file;
 		// the stamps queued the file's signature on the same worker as the
-		// engine closed it (#1018): it is appended before the file moves.
+		// engine closed it: it is appended before the file moves.
 		m_files.post( [ source, target ] {
 			move_file( source, target );
 		} );
@@ -463,7 +463,7 @@ namespace p2sr::demos {
 	// a finished attempt's demo ends at the finish, not at the restart or
 	// the level's end: nothing after it (the run-finished panel, the
 	// player walking around) is recorded, and Watch demo has the file at
-	// once (#350). an attempt that ends without finishing is a reset, filed
+	// once. an attempt that ends without finishing is a reset, filed
 	// at the restart or the level's end.
 	void Demos::on_timer_stop( void* context, const cm_timer_stop_event_t& event ) {
 		auto* demos = static_cast< Demos* >( context );
@@ -480,11 +480,11 @@ namespace p2sr::demos {
 	}
 
 	// an attempt's recording ends with its level. a run's goes on through
-	// the load (#1380): the engine closes this level's file at the next
+	// the load: the engine closes this level's file at the next
 	// level's sign-on (on_closed) and records the next one from its full
 	// update, so no tick between the two maps is missing, as with
 	// SourceAutoRecord's sar_autorecord 1. the finished demo stays: Watch
-	// demo plays it once the panel left the map (#426); the next attempt's
+	// demo plays it once the panel left the map; the next attempt's
 	// start clears it.
 	void Demos::on_level_end( void* context, const level_end_event_t& ) {
 		auto* demos       = static_cast< Demos* >( context );
@@ -528,7 +528,7 @@ namespace p2sr::demos {
 			demos->m_run_previous_pb = stats.m_pb_ticks;
 	}
 
-	// the run's last demo stops at its finish, like a chamber's (#350).
+	// the run's last demo stops at its finish, like a chamber's.
 	void Demos::on_run_finish( void* context, const timer_finish_event_t& event ) {
 		auto* demos = static_cast< Demos* >( context );
 		if( event.m_timer != timer_kind_t::fullgame || !demos->m_run )

@@ -17,7 +17,7 @@
 #include <thread>
 #include <vector>
 
-// the LiveSplit import (#1244, #1255): the Settings row's Import button
+// the LiveSplit import: the Settings row's Import button
 // opens a review screen. Its files come from the system's file picker (one
 // or more .lss files) or from LiveSplit's own recent splits list (its
 // settings.cfg, in a folder the player shows once and the client then

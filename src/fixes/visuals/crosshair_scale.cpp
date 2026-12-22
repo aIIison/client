@@ -66,7 +66,7 @@ namespace p2sr {
 			return false;
 		}
 		// a row or hidden brackets set before the fixes installed (a saved
-		// setting at start-up, #1001) reach the panels built before then.
+		// setting at start-up) reach the panels built before then.
 		refresh( );
 		return true;
 	}

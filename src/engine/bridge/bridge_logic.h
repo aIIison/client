@@ -49,7 +49,7 @@ namespace p2sr {
 	public:
 		// one server tick. the timer starts once the value counts in a
 		// challenge mode map. a value that drops while it runs counts the
-		// same attempt again from zero: a start without a stop (#1384).
+		// same attempt again from zero: a start without a stop.
 		cm_timer_change_t sample( bool challenge_mode, float seconds, std::int32_t tick, float interval ) noexcept;
 
 		// the player reached the end flags with this value: the chamber is done.
@@ -192,7 +192,7 @@ namespace p2sr {
 		bool m_menu{ true };  // the client was disconnected since the last level
 	};
 
-	// ---- challenge mode starts (#343) -------------------------------------------
+	// ---- challenge mode starts -------------------------------------------
 
 	// what a frame does with a challenge mode start that waits for the menu.
 	enum class challenge_step_t {
@@ -237,7 +237,7 @@ namespace p2sr {
 		std::uint32_t m_menu_frames{ };  // frames in a row at the menu
 	};
 
-	// ---- player info and demos (#91) --------------------------------------------
+	// ---- player info and demos --------------------------------------------
 
 	// Portal 2's player_info_t: 0x90 bytes; the 64-bit xuid first, the Steam
 	// account id (friendsID) at 80 (docs/re/engine_events.md).
@@ -256,7 +256,7 @@ namespace p2sr {
 	inline constexpr std::size_t player_info_name_size{ 32 };
 
 	// the console line that names Solo Co-op's second splitscreen player
-	// (#855, docs/re/coop.md): name2 "<name>". the name keeps at most 31
+	// (docs/re/coop.md): name2 "<name>". the name keeps at most 31
 	// bytes, never half a UTF-8 character, and loses the quotes, semicolons
 	// and control characters that would end or split the line. false when
 	// nothing is left of it or out is too small.
@@ -266,11 +266,11 @@ namespace p2sr {
 	// path ends in .dem (any case) and has no character that would break the
 	// console line (quote, semicolon, newline). The command keeps the .dem:
 	// playdemo adds it only to a name without an extension, so a name with
-	// another dot ("..._2.83") would lose it (#282). An absolute path plays
+	// another dot ("..._2.83") would lose it. An absolute path plays
 	// from anywhere, the user data folder included.
 	bool play_demo_command( const char* path, char* out, std::size_t size ) noexcept;
 
-	// ---- user commands (#145) ---------------------------------------------------
+	// ---- user commands ---------------------------------------------------
 
 	// the buttons of one batch of user commands a player's ProcessUsercmds
 	// receives (docs/re/input_hud.md), OR'd together. the batch holds the
@@ -279,7 +279,7 @@ namespace p2sr {
 	// the server runs. none while paused: the server clears their buttons.
 	std::uint32_t batch_buttons( const sdk::CUserCmd* commands, std::int32_t count, std::int32_t total, std::int32_t dropped, bool paused ) noexcept;
 
-	// ---- a player's commands from a feature (#796) ------------------------------
+	// ---- a player's commands from a feature ------------------------------
 
 	// the inputs of one command a feature gives a player in place of its
 	// own: where it looks, how it moves and what it presses. the weapon
@@ -308,12 +308,12 @@ namespace p2sr {
 	// refuses are left alone.
 	void replace_commands( sdk::CUserCmd* commands, std::int32_t total, command_source_fn_t source, void* context ) noexcept;
 
-	// ---- a server entity for a feature (#914) -----------------------------------
+	// ---- a server entity for a feature -----------------------------------
 
 	// one of the server's entities as a feature sees it: its class name
 	// (the server's, prop_weighted_cube; it lives as long as the entity),
 	// where it is and how it moves.
-	// a portal's own fields (#1026, docs/re/portal_placement.md): the
+	// a portal's own fields (docs/re/portal_placement.md): the
 	// linkage group of its pair (the one its portal gun has), and whether
 	// it is the pair's second and placed; a portal gun's linkage group; a
 	// player's active weapon. -1 where the entity has none.
@@ -326,17 +326,17 @@ namespace p2sr {
 		bool         m_second{ };      // prop_portal m_bIsPortal2
 		bool         m_placed{ };      // prop_portal m_bActivated
 		std::int32_t m_weapon{ -1 };   // a player's m_hActiveWeapon, as an entity index
-		const char*  m_name{ };        // m_iName; null or empty when it has none (#1032)
+		const char*  m_name{ };        // m_iName; null or empty when it has none
 	};
 
-	// ---- game options (#154) ----------------------------------------------------
+	// ---- game options ----------------------------------------------------
 
 	// the video mode a material system config holds: its size, whether the
 	// game runs windowed, and whether that window has no border (only ever
 	// true while windowed). false while the size isn't set.
 	bool video_mode_from_config( const sdk::MaterialSystemConfig& config, std::int32_t& width, std::int32_t& height, bool& windowed, bool& borderless ) noexcept;
 
-	// ---- a server entity's data map field by name (#1495) -----------------------
+	// ---- a server entity's data map field by name -----------------------
 
 	// where a named field of one class's data map sits and what type it is,
 	// looked up once and kept, so the recorded partner can read a gate's own
@@ -365,11 +365,11 @@ namespace p2sr {
 
 	// the field of type at offset in entity as a whole number: an integer,
 	// boolean, short or character widened, a float rounded (as a demo gate's
-	// value), an entity handle as its entity's index (-1 for none, #1499).
+	// value), an entity handle as its entity's index (-1 for none).
 	// false for a null entity or any other type.
 	bool entity_field_value( const void* entity, sdk::field_type_t type, std::ptrdiff_t offset, std::int64_t& value ) noexcept;
 
-	// ---- a box moved through the world (#1548, docs/re/traces.md) ---------------
+	// ---- a box moved through the world (docs/re/traces.md) ---------------
 
 	// what a sweep met first: how far along it (0 to 1), whether it began
 	// inside something, and the entity's index (0 the world and its static

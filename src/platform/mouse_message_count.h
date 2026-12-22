@@ -4,7 +4,7 @@ namespace p2sr {
 	class FrameMetrics;
 
 	// counts the mouse messages the game thread takes from its queue, for
-	// the frame trace (#1161): WM_INPUT and the WM_MOUSE* messages its
+	// the frame trace: WM_INPUT and the WM_MOUSE* messages its
 	// input system pumps every frame (docs/re/latency.md). on Windows a
 	// message hook on that thread does it, only between start( ) and
 	// stop( ), so nothing runs while the trace is off. Linux delivers the

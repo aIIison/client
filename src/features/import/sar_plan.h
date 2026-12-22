@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-// what importing a SAR setup changes (#1243), worked out from what the files
+// what importing a SAR setup changes, worked out from what the files
 // set up (sar_script.h) and the game's binds, before anything changes:
 //   binds     each key whose bind went through SAR gets the client's own:
 //             a toggle alias becomes p2sr_setting_toggle, a +/- pair the
@@ -24,7 +24,7 @@
 //   actions   the custom actions those binds need
 //   triggers  sar_speedrun_cc_* sets and their hookups
 //   places    sar_on_load rules for certain maps or where the player
-//             plays: the rows' values by place (#1269, place_change.h)
+//             plays: the rows' values by place (place_change.h)
 //   skipped   everything else, each with why
 // Game cvars a cfg sets itself keep working as they are and are only
 // counted. Portable and UI-free; never per frame.

@@ -260,7 +260,7 @@ namespace p2sr::cm {
 	}
 
 	// a coop chamber never starts in single player: without a partner Play
-	// and Practice open the coop lobby (#143) on it, or say why they can't.
+	// and Practice open the coop lobby on it, or say why they can't.
 	bool CmScreen::partner_missing( const cm_map_t& map ) const {
 		const cm_actions_t& actions = m_sources.m_actions;
 		return map.m_mode == cm_mode_t::coop && ( !actions.m_partner || !actions.m_partner( actions.m_context ) );

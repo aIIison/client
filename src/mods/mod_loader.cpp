@@ -891,7 +891,7 @@ namespace p2sr::mods {
 
 	// the frame and entity-input events cost the game something on every
 	// frame or entity input, so the loader listens to them only while a
-	// loaded mod does (#761).
+	// loaded mod does.
 	void ModLoader::update_listeners( ) {
 		bool frame = false, input = false;
 		for( const std::unique_ptr< instance_t >& instance : m_mods ) {
@@ -1031,7 +1031,7 @@ namespace p2sr::mods {
 			return fail( std::string( "not made for " ) + current_platform( ) );
 
 		// a native mod is first-party only when its library hashes to the
-		// build's entry for it, wherever it sits (#979): the one hash it gets,
+		// build's entry for it, wherever it sits: the one hash it gets,
 		// taken before the switch so a switched-off one still shows as built in.
 		const std::string library_path = manifest.native( ) ? folder + "/" + native_library( manifest ) : std::string( );
 		if( manifest.native( ) ) {
@@ -1121,7 +1121,7 @@ namespace p2sr::mods {
 		// a HUD element's document loads when it is added, and binds to the
 		// mod's data model only if that exists by then. A native mod's init is
 		// where its values (and so the model) are made, so the declared
-		// elements come after it, not before (#586).
+		// elements come after it, not before.
 		for( const mod_document_t& element : manifest.m_hud_elements ) {
 			const p2sr_hud_element_info_t info{ sizeof( p2sr_hud_element_info_t ), element.m_id.c_str( ), element.m_document.c_str( ), element.m_title.c_str( ), element.m_x, element.m_y };
 			api_access_t::add_hud_element( &mod, &info );
@@ -1156,7 +1156,7 @@ namespace p2sr::mods {
 		for( const std::string& element : instance.m_hud )
 			api_access_t::drop_hud_element( &instance, element );
 		if( Ui* ui = m_services.m_ui ) {
-			// taken away, not just closed: a reload adds them again (#762).
+			// taken away, not just closed: a reload adds them again.
 			for( const std::string& screen : instance.m_screens )
 				ui->remove_screen( screen.c_str( ) );
 			for( const std::string& stylesheet : instance.m_stylesheets )
@@ -1219,7 +1219,7 @@ namespace p2sr::mods {
 
 	bool ModLoader::unverified_loaded( ) const noexcept {
 		for( const std::unique_ptr< instance_t >& instance : m_mods ) {
-			// a first-party mod's library is the one the build shipped (#979).
+			// a first-party mod's library is the one the build shipped.
 			if( instance->m_status.m_loaded && instance->m_manifest.native( ) && !instance->m_status.m_first_party )
 				return true;
 		}

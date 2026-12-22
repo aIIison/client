@@ -55,7 +55,7 @@ namespace p2sr {
 	// arguments. Pure, for the tests.
 	bool parse_bounded( const char* text, std::int32_t minimum, std::int32_t maximum, std::int32_t& value ) noexcept;
 
-	// prevent_ehm and custom_ehm (#547, docs/re/server_fixes.md), both in the
+	// prevent_ehm and custom_ehm (docs/re/server_fixes.md), both in the
 	// server's entity list, whose OnRemoveEntity runs just before a removal
 	// adds one to the slot's serial number. the vtable slot is replaced:
 	// - prevent_ehm: a slot whose serial would reach 16384 skips to 16385,
