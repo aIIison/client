@@ -15,7 +15,7 @@ namespace p2sr {
 	// model named the portal gun's view model. name may be null.
 	bool skips_shadow_receiver( int type, const char* name ) noexcept;
 
-	// no_viewmodel_shadow (#546): the portal gun (its view model,
+	// no_viewmodel_shadow: the portal gun (its view model,
 	// models/weapons/v_portalgun.mdl) receives no shadows: projected
 	// lights' and the render-to-texture shadows of things in front of it no
 	// longer fall on it. The client's shadow manager adds each shadow to
@@ -48,9 +48,11 @@ namespace p2sr {
 		}
 
 	private:
-		using add_fn_t = void( P2SR_THISCALL* )( void* manager, std::uint16_t handle, sdk::IClientRenderable* renderable, int type );
+		using add_fn_t = void( P2SR_THISCALL* )( void* manager, std::uint16_t handle,
+		                                         sdk::IClientRenderable* renderable, int type );
 
-		static void P2SR_THISCALL_HOOK AddShadowToReceiver( void* manager P2SR_EDX, std::uint16_t handle, sdk::IClientRenderable* renderable, int type );
+		static void P2SR_THISCALL_HOOK AddShadowToReceiver( void* manager P2SR_EDX, std::uint16_t handle,
+		                                                    sdk::IClientRenderable* renderable, int type );
 
 		// the name of the renderable's model; null without a model.
 		const char* model_name( sdk::IClientRenderable* renderable ) const noexcept;

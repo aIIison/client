@@ -9,7 +9,7 @@
 #include <string>
 
 // the Share panel of the HUD layout editor, the trigger editor and the
-// viewsnap route editor (#616), one implementation for all. Its markup is
+// viewsnap route editor, one implementation for all. Its markup is
 // the p2sr-share-panel template (ui/screens/share/share_panel.rml), bound into the editor's own data model
 // next to the editor's values. Export names what the editor shows and puts
 // its code on the clipboard or saves it as a file in <user data>/shared.
@@ -30,7 +30,8 @@ namespace p2sr::share {
 		// shows a payload instead of what the editor showed. false with the
 		// reason the player reads when it can't be used, and nothing
 		// changes; else name is its name and summary what it holds.
-		bool ( *m_preview )( void* context, const std::string& payload, std::string& name, std::string& summary, std::string& error );
+		bool ( *m_preview )( void* context, const std::string& payload, std::string& name, std::string& summary,
+		                     std::string& error );
 		// keeps what is previewed, under name; false with the reason.
 		bool ( *m_keep )( void* context, const std::string& name, std::string& error );
 		// drops what is previewed: what the editor showed before comes back.

@@ -28,7 +28,8 @@ namespace p2sr::os {
 		clock_gettime( CLOCK_REALTIME, &now );
 		std::tm local{ };
 		localtime_r( &now.tv_sec, &local );
-		std::snprintf( out, sizeof( out ), "%02d:%02d:%02d.%03ld", local.tm_hour, local.tm_min, local.tm_sec, now.tv_nsec / 1000000 );
+		std::snprintf( out, sizeof( out ), "%02d:%02d:%02d.%03ld", local.tm_hour, local.tm_min, local.tm_sec,
+		               now.tv_nsec / 1000000 );
 	}
 
 	std::int64_t local_offset_seconds( std::int64_t unix_time ) noexcept {

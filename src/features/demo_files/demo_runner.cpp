@@ -23,7 +23,7 @@ namespace p2sr::demos {
 		// the ground, 3 off it without a jump.
 		constexpr std::int64_t air_jumped{ 1 };
 
-		// the run's tick a coop demo's packet shows (#1132): the one after
+		// the run's tick a coop demo's packet shows: the one after
 		// the last command before it. a host's commands carry the tick of
 		// the packet before (docs/re/coop.md), so this is the packet's own
 		// server tick.
@@ -91,7 +91,9 @@ namespace p2sr::demos {
 			if( reading.m_tick < 0 )
 				return;
 
-			const runner_state_t           state{ reading.m_tick, reading.m_seconds, reading.m_ducked || ( reading.m_flags & flag_ducking ) != 0, ( reading.m_flags & flag_on_ground ) != 0, reading.m_jumped };
+			const runner_state_t           state{ reading.m_tick, reading.m_seconds,
+                                        reading.m_ducked || ( reading.m_flags & flag_ducking ) != 0,
+                                        ( reading.m_flags & flag_on_ground ) != 0, reading.m_jumped };
 			std::vector< runner_state_t >& states = *reading.m_states;
 			reading.m_seconds                     = -1.0f;
 			if( !states.empty( ) && states.back( ).m_tick == state.m_tick )
@@ -108,24 +110,25 @@ namespace p2sr::demos {
 		reading->m_entities.follow( every_entity, &on_prop, reading.get( ) );
 
 		demo_header_t header{ };
-		const bool    walked = parse_header( bytes, size, header ) && walk_frames( bytes, size, header_size, false, [ & ]( const frame_t& frame ) {
-                                if( frame.m_command == command_data_tables ) {
-                                    if( !reading->m_entities.read_tables( frame.m_body, frame.m_body_size ) )
-                                        reading->m_failed = true;
-                                } else if( frame.m_command == command_string_table ) {
-                                    if( !reading->m_entities.read_string_tables( frame.m_body, frame.m_body_size ) )
-                                        reading->m_failed = true;
-                                } else if( frame.m_command == command_signon || frame.m_command == command_packet ) {
-                                    if( !walk_messages( frame.m_body, frame.m_body_size, &on_message, reading.get( ) ) )
-                                        reading->m_failed = true;
-                                    else if( frame.m_command == command_packet )
-                                        take_packet( *reading );
-                                }
-                                return !reading->m_failed;
-                            } );
-		std::stable_sort( states.begin( ), states.end( ), []( const runner_state_t& left, const runner_state_t& right ) {
-			return left.m_tick < right.m_tick;
-		} );
+		const bool    walked = parse_header( bytes, size, header ) &&
+		                    walk_frames( bytes, size, header_size, false, [ & ]( const frame_t& frame ) {
+			                    if( frame.m_command == command_data_tables ) {
+				                    if( !reading->m_entities.read_tables( frame.m_body, frame.m_body_size ) )
+					                    reading->m_failed = true;
+			                    } else if( frame.m_command == command_string_table ) {
+				                    if( !reading->m_entities.read_string_tables( frame.m_body, frame.m_body_size ) )
+					                    reading->m_failed = true;
+			                    } else if( frame.m_command == command_signon || frame.m_command == command_packet ) {
+				                    if( !walk_messages( frame.m_body, frame.m_body_size, &on_message, reading.get( ) ) )
+					                    reading->m_failed = true;
+				                    else if( frame.m_command == command_packet )
+					                    take_packet( *reading );
+			                    }
+			                    return !reading->m_failed;
+		                    } );
+		std::stable_sort(
+		    states.begin( ), states.end( ),
+		    []( const runner_state_t& left, const runner_state_t& right ) { return left.m_tick < right.m_tick; } );
 		return walked && !reading->m_failed;
 	}
 
@@ -147,13 +150,13 @@ namespace p2sr::demos {
 	}
 
 	std::int32_t timer_last_tick( const std::vector< runner_state_t >& states ) noexcept {
-		const auto last = std::find_if( states.rbegin( ), states.rend( ), []( const runner_state_t& state ) {
-			return state.m_seconds >= 0.0f;
-		} );
+		const auto last = std::find_if( states.rbegin( ), states.rend( ),
+		                                []( const runner_state_t& state ) { return state.m_seconds >= 0.0f; } );
 		return last == states.rend( ) ? -1 : last->m_tick;
 	}
 
-	bool run_start_tick( const std::vector< runner_state_t >& states, const std::vector< server_tick_t >& ticks, float interval, std::int32_t& tick ) noexcept {
+	bool run_start_tick( const std::vector< runner_state_t >& states, const std::vector< server_tick_t >& ticks,
+	                     float interval, std::int32_t& tick ) noexcept {
 		const std::int32_t start = timer_start_tick( states, interval );
 		if( start < 0 )
 			return false;
@@ -170,7 +173,8 @@ namespace p2sr::demos {
 		return true;
 	}
 
-	std::int32_t coop_run_start( const std::vector< runner_state_t >& states, const std::vector< demo_moment_t >& moments, std::int32_t final_ticks ) noexcept {
+	std::int32_t coop_run_start( const std::vector< runner_state_t >& states,
+	                             const std::vector< demo_moment_t >& moments, std::int32_t final_ticks ) noexcept {
 		const std::int32_t timer = timer_start_tick( states, default_interval_per_tick );
 		if( timer >= 0 )
 			return timer;
@@ -179,7 +183,8 @@ namespace p2sr::demos {
 		return run_tick( moments.back( ) ) - final_ticks;
 	}
 
-	void coop_positions( const std::vector< demo_moment_t >& moments, std::int32_t start, std::vector< demo_position_t >& positions ) {
+	void coop_positions( const std::vector< demo_moment_t >& moments, std::int32_t start,
+	                     std::vector< demo_position_t >& positions ) {
 		// a moment before the player's first command has no tick of the run.
 		positions.clear( );
 		positions.reserve( moments.size( ) );
@@ -193,7 +198,8 @@ namespace p2sr::demos {
 			keep_run_from( positions, start );
 	}
 
-	bool read_run_positions( const std::uint8_t* bytes, std::size_t size, bool by_timer, std::int32_t final_ticks, std::vector< demo_position_t >& positions ) {
+	bool read_run_positions( const std::uint8_t* bytes, std::size_t size, bool by_timer, std::int32_t final_ticks,
+	                         std::vector< demo_position_t >& positions ) {
 		positions.clear( );
 		std::vector< runner_state_t > states;
 		if( recorded_robot( bytes, size ) != robot_t::none ) {
@@ -223,16 +229,18 @@ namespace p2sr::demos {
 		return true;
 	}
 
-	bool read_run_positions_file( const std::string& path, bool by_timer, std::int32_t final_ticks, std::vector< demo_position_t >& positions ) {
+	bool read_run_positions_file( const std::string& path, bool by_timer, std::int32_t final_ticks,
+	                              std::vector< demo_position_t >& positions ) {
 		positions.clear( );
 		std::string bytes;
-		return read_file( path, bytes ) && read_run_positions( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), by_timer, final_ticks, positions );
+		return read_file( path, bytes ) && read_run_positions( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ),
+		                                                       bytes.size( ), by_timer, final_ticks, positions );
 	}
 
 	const runner_state_t* runner_at( const std::vector< runner_state_t >& states, std::int32_t tick ) noexcept {
-		const auto after = std::upper_bound( states.begin( ), states.end( ), tick, []( std::int32_t wanted, const runner_state_t& state ) {
-			return wanted < state.m_tick;
-		} );
+		const auto after = std::upper_bound(
+		    states.begin( ), states.end( ), tick,
+		    []( std::int32_t wanted, const runner_state_t& state ) { return wanted < state.m_tick; } );
 		return after == states.begin( ) ? nullptr : &*( after - 1 );
 	}
 }

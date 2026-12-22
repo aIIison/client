@@ -33,7 +33,7 @@ namespace p2sr {
 	class Dropdown {
 	public:
 		// entries in one list, and how many show at once; the rest scroll.
-		// the Demos screen's map filter lists every map with a demo (#878).
+		// the Demos screen's map filter lists every map with a demo.
 		static constexpr std::size_t max_items{ 128 };
 		static constexpr std::size_t shown_items{ 8 };
 		// no list open; row ids are never negative.

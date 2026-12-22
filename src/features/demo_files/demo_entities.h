@@ -8,9 +8,9 @@
 #include <unordered_map>
 #include <vector>
 
-// the entities in a demo's packets (#856): the server's send tables, from the
+// the entities in a demo's packets: the server's send tables, from the
 // demo's data tables frame, and each packet's changed entities read with
-// them, so one entity's networked values, or every entity's (#914), can be
+// them, so one entity's networked values, or every entity's, can be
 // followed through the demo.
 // docs/re/coop.md ("A coop demo's entities") has the layouts. for the files
 // in this folder only; never on the game thread's frame path.
@@ -88,10 +88,10 @@ namespace p2sr::demos {
 		bool position( vector_t& position ) const noexcept;
 	};
 
-	// where a demo's entities are in the world (#1573). one with a parent
+	// where a demo's entities are in the world. one with a parent
 	// (moveparent) sends its origin and rotation from it, so every entity's
 	// props are taken, not only those of the entities asked for. a portal
-	// sends its place in the world too (m_ptOrigin, #1570).
+	// sends its place in the world too (m_ptOrigin).
 	class EntityPlaces {
 	public:
 		// a prop that is part of an entity's place; false for any other.
@@ -115,7 +115,8 @@ namespace p2sr::demos {
 		std::unordered_map< std::int32_t, place_t > m_places;
 	};
 
-	using prop_visit_fn_t = void ( * )( void* context, std::int32_t entity, const send_prop_t& prop, const prop_value_t& value );
+	using prop_visit_fn_t = void ( * )( void* context, std::int32_t entity, const send_prop_t& prop,
+	                                    const prop_value_t& value );
 	// an entity left the client's view (deleted when gone for good).
 	using entity_leave_fn_t = void ( * )( void* context, std::int32_t entity, bool deleted );
 
@@ -150,7 +151,7 @@ namespace p2sr::demos {
 		// from, as the packets send only the props that differ from it.
 		// false when the frame can't be read.
 		bool read_string_tables( const std::uint8_t* body, std::size_t size );
-		// a string table's creation or update in a packet or sign-on (#1009):
+		// a string table's creation or update in a packet or sign-on:
 		// a class whose first entity comes during the run (a dropper's cube)
 		// has its baseline added to the instancebaseline table then, after
 		// the string tables frame. other tables' are passed by.
@@ -187,16 +188,16 @@ namespace p2sr::demos {
 		std::vector< std::vector< const send_prop_t* > > m_flat;
 		std::vector< bool >                              m_flat_built;
 		std::vector< std::int32_t >                      m_entity_classes;
-		std::unordered_map< std::uint32_t, std::string > m_baselines;             // each class's baseline props
-		std::vector< std::string >                       m_baseline_keys;         // the instancebaseline table's, by entry
-		std::int32_t                                     m_string_tables{ };      // created so far
-		std::int32_t                                     m_baseline_table{ -1 };  // the instancebaseline table's place among them
-		std::uint32_t                                    m_baseline_entry_bits{ };
-		std::int32_t                                     m_followed{ -1 };
-		prop_visit_fn_t                                  m_visit{ };
-		entity_leave_fn_t                                m_leave{ };
-		void*                                            m_context{ };
-		bool                                             m_from_baseline{ };
+		std::unordered_map< std::uint32_t, std::string > m_baselines;         // each class's baseline props
+		std::vector< std::string >                       m_baseline_keys;     // the instancebaseline table's, by entry
+		std::int32_t                                     m_string_tables{ };  // created so far
+		std::int32_t      m_baseline_table{ -1 };  // the instancebaseline table's place among them
+		std::uint32_t     m_baseline_entry_bits{ };
+		std::int32_t      m_followed{ -1 };
+		prop_visit_fn_t   m_visit{ };
+		entity_leave_fn_t m_leave{ };
+		void*             m_context{ };
+		bool              m_from_baseline{ };
 	};
 
 	// once a packet's entities are read, with the server's tick it holds.
@@ -205,5 +206,6 @@ namespace p2sr::demos {
 	// walks a demo's frames with entities, which follow( ) set up: its
 	// tables, then each packet's entities, and packet after each. false when
 	// the demo or its entities can't be read to the end.
-	bool walk_entity_packets( const std::uint8_t* bytes, std::size_t size, DemoEntities& entities, entity_packet_fn_t packet, void* context );
+	bool walk_entity_packets( const std::uint8_t* bytes, std::size_t size, DemoEntities& entities,
+	                          entity_packet_fn_t packet, void* context );
 }

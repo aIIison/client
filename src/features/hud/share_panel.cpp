@@ -37,8 +37,8 @@ namespace p2sr::share {
 	bool SharePanel::bind( const sources_t& sources ) {
 		unbind( );
 		const panel_actions_t& actions = sources.m_actions;
-		if( !sources.m_ui || sources.m_model == invalid_model || !kind_name( sources.m_kind ) || !actions.m_name || !actions.m_export || !actions.m_preview || !actions.m_keep ||
-		    !actions.m_drop )
+		if( !sources.m_ui || sources.m_model == invalid_model || !kind_name( sources.m_kind ) || !actions.m_name ||
+		    !actions.m_export || !actions.m_preview || !actions.m_keep || !actions.m_drop )
 			return false;
 
 		m_sources = sources;
@@ -55,10 +55,14 @@ namespace p2sr::share {
 		    { "index", ui_value_t::integer, offsetof( file_row_t, m_index ), 0 },
 		    { "name", ui_value_t::text, offsetof( file_row_t, m_name ), sizeof( file_row_t::m_name ) },
 		};
-		bool bound = ui.bind_integer( model, "share_mode", &m_mode ) && ui.bind_text( model, "share_name", m_name, sizeof( m_name ) ) &&
-		             ui.bind_text( model, "share_summary", m_summary, sizeof( m_summary ) ) && ui.bind_text( model, "share_note", m_note, sizeof( m_note ) ) &&
-		             ui.bind_toggle( model, "share_failed", &m_failed ) && ui.bind_toggle( model, "share_ready", &m_ready ) &&
-		             ui.bind_list( model, "share_files", file_fields, sizeof( file_fields ) / sizeof( file_fields[ 0 ] ), m_files.data( ), sizeof( file_row_t ), &m_file_count );
+		bool bound =
+		    ui.bind_integer( model, "share_mode", &m_mode ) &&
+		    ui.bind_text( model, "share_name", m_name, sizeof( m_name ) ) &&
+		    ui.bind_text( model, "share_summary", m_summary, sizeof( m_summary ) ) &&
+		    ui.bind_text( model, "share_note", m_note, sizeof( m_note ) ) &&
+		    ui.bind_toggle( model, "share_failed", &m_failed ) && ui.bind_toggle( model, "share_ready", &m_ready ) &&
+		    ui.bind_list( model, "share_files", file_fields, sizeof( file_fields ) / sizeof( file_fields[ 0 ] ),
+		                  m_files.data( ), sizeof( file_row_t ), &m_file_count );
 
 		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
 			bound = bound && ui.bind_event( model, name, callback, this );
@@ -95,9 +99,7 @@ namespace p2sr::share {
 		if( !m_bound || !verb )
 			return false;
 
-		const auto is = [ verb ]( const char* name ) {
-			return std::strcmp( verb, name ) == 0;
-		};
+		const auto is = [ verb ]( const char* name ) { return std::strcmp( verb, name ) == 0; };
 		if( is( "toggle" ) ) {
 			if( showing( ) )
 				close( );
@@ -246,7 +248,8 @@ namespace p2sr::share {
 		std::string    payload;
 		kind_t         found_kind{ };
 		std::int32_t   found_version{ };
-		const decode_t result = decode( text, m_sources.m_kind, m_sources.m_version, payload, found_kind, found_version );
+		const decode_t result = decode( text, m_sources.m_kind, m_sources.m_version, payload, found_kind,
+		                                found_version );
 		if( result != decode_t::ok ) {
 			say( refusal( result, m_sources.m_kind, found_kind ), true );
 			return false;

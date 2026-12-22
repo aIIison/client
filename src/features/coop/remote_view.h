@@ -7,7 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// co-op's partner view kept open (#935): with the Always show partner's view
+// co-op's partner view kept open: with the Always show partner's view
 // row on, the client holds the game's +remote_view itself for as long as a
 // coop map is played, as a key held down the whole time would, so no bind
 // has to leave it stuck. A '+' command run with the key number -1 takes one
@@ -55,7 +55,7 @@ namespace p2sr::coop {
 		void reapply( );
 
 		// an instant savestate finished: a load lets go of every held
-		// button (the game's memory holds them as at the save, #801), so a
+		// button (the game's memory holds them as at the save), so a
 		// load that worked is followed by reapply( ).
 		void savestate_done( bool load, bool ok );
 

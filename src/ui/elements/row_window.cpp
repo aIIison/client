@@ -10,8 +10,7 @@ namespace p2sr {
 	namespace {
 		class RowWindow final : public Rml::Element {
 		public:
-			explicit RowWindow( const Rml::String& tag )
-			    : Rml::Element( tag ) {
+			explicit RowWindow( const Rml::String& tag ) : Rml::Element( tag ) {
 			}
 
 		protected:
@@ -20,7 +19,7 @@ namespace p2sr {
 				if( changed.count( "serial" ) )
 					m_jump = true;
 				// a list that grew or shrank under a still view binds its
-				// window again (a board's next page, #1510).
+				// window again (a board's next page).
 				if( changed.count( "rows" ) || changed.count( "pitch" ) ) {
 					size_rows( );
 					m_top = -1;
@@ -34,14 +33,16 @@ namespace p2sr {
 				Rml::Element* const rows  = GetNextSibling( );
 				const float         count = static_cast< float >( std::max( 0, GetAttribute< int >( "rows", 0 ) ) );
 				if( rows )
-					rows->SetProperty( Rml::PropertyId::Height, Rml::Property( count * GetAttribute< float >( "pitch", 0.0f ), Rml::Unit::DP ) );
+					rows->SetProperty( Rml::PropertyId::Height,
+					                   Rml::Property( count * GetAttribute< float >( "pitch", 0.0f ), Rml::Unit::DP ) );
 			}
 
 		protected:
 			void OnUpdate( ) override {
 				Rml::Element::OnUpdate( );
 				auto* list = GetParentNode( );
-				if( !list || ( !m_jump && !m_chasing && list->GetScrollTop( ) == m_top && list->GetClientHeight( ) == m_height ) )
+				if( !list || ( !m_jump && !m_chasing && list->GetScrollTop( ) == m_top &&
+				               list->GetClientHeight( ) == m_height ) )
 					return;
 
 				const int count    = GetAttribute< int >( "rows", 0 );
@@ -65,7 +66,8 @@ namespace p2sr {
 					const float centre = ( static_cast< float >( row ) + 0.5f ) * pitch;
 					float       target = centre - m_height * 0.5f;
 					if( HasAttribute( "nearest" ) )
-						target = std::clamp( list->GetScrollTop( ), centre + pitch * 0.5f - std::max( m_height, pitch ), centre - pitch * 0.5f );
+						target = std::clamp( list->GetScrollTop( ), centre + pitch * 0.5f - std::max( m_height, pitch ),
+						                     centre - pitch * 0.5f );
 					list->ScrollTo( { 0.0f, std::max( 0.0f, target ) }, Rml::ScrollBehavior::Instant );
 				}
 				m_top             = list->GetScrollTop( );
@@ -90,7 +92,8 @@ namespace p2sr {
 		};
 	}
 
-	std::int32_t row_window_first( std::int32_t count, std::int32_t capacity, std::int32_t first, std::int32_t visible, std::int32_t end ) noexcept {
+	std::int32_t row_window_first( std::int32_t count, std::int32_t capacity, std::int32_t first, std::int32_t visible,
+	                               std::int32_t end ) noexcept {
 		if( count <= 0 || capacity <= 0 )
 			return 0;
 

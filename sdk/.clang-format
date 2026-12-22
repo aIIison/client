@@ -1,0 +1,3 @@
+# the mod API header keeps its own line breaks: no column limit.
+BasedOnStyle: InheritParentConfig
+ColumnLimit: 0

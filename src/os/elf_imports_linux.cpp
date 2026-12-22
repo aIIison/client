@@ -23,7 +23,8 @@ namespace p2sr::os {
 
 		bool read_dynamic( std::uintptr_t base, dynamic_t& out ) noexcept {
 			const auto* header = reinterpret_cast< const Elf32_Ehdr* >( base );
-			if( !base || std::memcmp( header->e_ident, ELFMAG, SELFMAG ) != 0 || header->e_ident[ EI_CLASS ] != ELFCLASS32 )
+			if( !base || std::memcmp( header->e_ident, ELFMAG, SELFMAG ) != 0 ||
+			    header->e_ident[ EI_CLASS ] != ELFCLASS32 )
 				return false;
 
 			out.m_base         = base;
@@ -70,9 +71,11 @@ namespace p2sr::os {
 			for( std::size_t index = 0; index < module.m_header_count; ++index ) {
 				const Elf32_Phdr&    header = module.m_headers[ index ];
 				const std::uintptr_t start  = ( module.m_base + header.p_vaddr ) & ~page_mask;
-				if( header.p_type != PT_LOAD || address < start || address >= module.m_base + header.p_vaddr + header.p_memsz )
+				if( header.p_type != PT_LOAD || address < start ||
+				    address >= module.m_base + header.p_vaddr + header.p_memsz )
 					continue;
-				return ( header.p_flags & PF_R ? PROT_READ : 0 ) | ( header.p_flags & PF_W ? PROT_WRITE : 0 ) | ( header.p_flags & PF_X ? PROT_EXEC : 0 );
+				return ( header.p_flags & PF_R ? PROT_READ : 0 ) | ( header.p_flags & PF_W ? PROT_WRITE : 0 ) |
+				       ( header.p_flags & PF_X ? PROT_EXEC : 0 );
 			}
 			return PROT_READ;
 		}
@@ -96,7 +99,8 @@ namespace p2sr::os {
 		bool relocated( const dynamic_t& module ) noexcept {
 			for( std::size_t index = 0; index < module.m_relocation_count[ 0 ]; ++index )
 				if( ELF32_R_TYPE( module.m_relocations[ 0 ][ index ].r_info ) == R_386_RELATIVE )
-					return *reinterpret_cast< const std::uintptr_t* >( module.m_base + module.m_relocations[ 0 ][ index ].r_offset ) >= module.m_base;
+					return *reinterpret_cast< const std::uintptr_t* >(
+					           module.m_base + module.m_relocations[ 0 ][ index ].r_offset ) >= module.m_base;
 			return false;
 		}
 
@@ -134,12 +138,13 @@ namespace p2sr::os {
 				if( !done ) {
 					// the symbol becomes the module's own, at the replacement:
 					// the loader takes it from here for every relocation.
-					ok = write_pages( module, reinterpret_cast< std::uintptr_t >( &symbol ), sizeof( symbol ), [ & ] {
-						     symbol.st_info  = ELF32_ST_INFO( STB_LOCAL, ELF32_ST_TYPE( symbol.st_info ) );
-						     symbol.st_other = STV_HIDDEN;
-						     symbol.st_value = target - base;
-						     symbol.st_shndx = 1;
-					     } ) &&
+					ok = write_pages( module, reinterpret_cast< std::uintptr_t >( &symbol ), sizeof( symbol ),
+					                  [ & ] {
+						                  symbol.st_info  = ELF32_ST_INFO( STB_LOCAL, ELF32_ST_TYPE( symbol.st_info ) );
+						                  symbol.st_other = STV_HIDDEN;
+						                  symbol.st_value = target - base;
+						                  symbol.st_shndx = 1;
+					                  } ) &&
 					     ok;
 					continue;
 				}
@@ -148,11 +153,12 @@ namespace p2sr::os {
 				const int            type = ELF32_R_TYPE( relocation.r_info );
 				if( type != R_386_PC32 && type != R_386_32 && type != R_386_GLOB_DAT && type != R_386_JMP_SLOT )
 					continue;
-				ok = write_pages( module, site, sizeof( std::uintptr_t ), [ & ] {
-					     // a call's relocation counts from after its 4 bytes.
-					     const std::uintptr_t value = type == R_386_PC32 ? target - site - 4 : target;
-					     std::memcpy( reinterpret_cast< void* >( site ), &value, sizeof( value ) );
-				     } ) &&
+				ok = write_pages( module, site, sizeof( std::uintptr_t ),
+				                  [ & ] {
+					                  // a call's relocation counts from after its 4 bytes.
+					                  const std::uintptr_t value = type == R_386_PC32 ? target - site - 4 : target;
+					                  std::memcpy( reinterpret_cast< void* >( site ), &value, sizeof( value ) );
+				                  } ) &&
 				     ok;
 			}
 		}

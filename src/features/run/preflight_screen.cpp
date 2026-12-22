@@ -34,11 +34,14 @@ namespace p2sr::preflight {
 		if( m_model == invalid_model )
 			return false;
 
-		bool bound = m_badge.bind( ui, m_model ) && ui.bind_toggle( m_model, "clear", &m_clear ) && ui.bind_integer( m_model, "focus", &m_focus ) &&
-		             ui.bind_toggle( m_model, "gate", &m_gate ) && ui.bind_toggle( m_model, "play_focused", &m_play_focused ) &&
+		bool bound = m_badge.bind( ui, m_model ) && ui.bind_toggle( m_model, "clear", &m_clear ) &&
+		             ui.bind_integer( m_model, "focus", &m_focus ) && ui.bind_toggle( m_model, "gate", &m_gate ) &&
+		             ui.bind_toggle( m_model, "play_focused", &m_play_focused ) &&
 		             ui.bind_integer( m_model, "play_stop", &m_play_stop ) &&
-		             ui.bind_list( m_model, "counting", line_fields, line_field_count, m_counting.data( ), sizeof( line_t ), &m_counting_count ) &&
-		             ui.bind_list( m_model, "unverified", line_fields, line_field_count, m_unverified.data( ), sizeof( line_t ), &m_unverified_count );
+		             ui.bind_list( m_model, "counting", line_fields, line_field_count, m_counting.data( ),
+		                           sizeof( line_t ), &m_counting_count ) &&
+		             ui.bind_list( m_model, "unverified", line_fields, line_field_count, m_unverified.data( ),
+		                           sizeof( line_t ), &m_unverified_count );
 
 		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
 			bound = bound && ui.bind_event( m_model, name, callback, this );
@@ -54,7 +57,8 @@ namespace p2sr::preflight {
 			if( !argument_number( arguments, count, index ) || index == screen->m_focus )
 				return;
 
-			const bool line = index >= 0 && static_cast< std::size_t >( index ) < screen->m_count && screen->m_lines[ index ].m_can_fix;
+			const bool line = index >= 0 && static_cast< std::size_t >( index ) < screen->m_count &&
+			                  screen->m_lines[ index ].m_can_fix;
 			if( line || ( index == play_focus && screen->holding( ) ) ) {
 				screen->m_focus = index;
 				screen->publish( );
@@ -109,7 +113,7 @@ namespace p2sr::preflight {
 		const preflight_actions_t& actions = m_sources.m_actions;
 		m_in_map                           = state && state->m_map[ 0 ] != '\0' && !state->m_loading;
 		m_pause_seen                       = !actions.m_paused || actions.m_paused( actions.m_context );
-		m_open                             = show_screen( *m_sources.m_ui, m_sources.m_events, screen_id, &on_frame, this );
+		m_open = show_screen( *m_sources.m_ui, m_sources.m_events, screen_id, &on_frame, this );
 
 		return m_open;
 	}
@@ -209,10 +213,13 @@ namespace p2sr::preflight {
 
 		const line_t&              line    = m_lines[ index ];
 		const preflight_actions_t& actions = m_sources.m_actions;
-		const feature_t            feature = line.m_feature >= 0 ? static_cast< feature_t >( line.m_feature ) : feature_t::count;
-		const bool                 rule    = static_cast< fix_t >( line.m_fix ) == fix_t::rule_value && line.m_rule >= 0 && static_cast< std::size_t >( line.m_rule ) < run_mode::rule_count;
-		const bool                 fixed   = rule ? actions.m_set_variable && actions.m_set_variable( actions.m_context, run_mode::rules[ line.m_rule ].m_name, line.m_value )
-		                                          : actions.m_fix && actions.m_fix( actions.m_context, static_cast< fix_t >( line.m_fix ), feature );
+		const feature_t feature = line.m_feature >= 0 ? static_cast< feature_t >( line.m_feature ) : feature_t::count;
+		const bool      rule    = static_cast< fix_t >( line.m_fix ) == fix_t::rule_value && line.m_rule >= 0 &&
+		                  static_cast< std::size_t >( line.m_rule ) < run_mode::rule_count;
+		const bool fixed =
+		    rule ? actions.m_set_variable &&
+		               actions.m_set_variable( actions.m_context, run_mode::rules[ line.m_rule ].m_name, line.m_value )
+		         : actions.m_fix && actions.m_fix( actions.m_context, static_cast< fix_t >( line.m_fix ), feature );
 		if( !fixed && m_sources.m_ui )
 			m_sources.m_ui->toast( "That couldn't be fixed from here", toast_t::warning );
 
@@ -265,13 +272,16 @@ namespace p2sr::preflight {
 			return;
 
 		char text[ 160 ];
-		std::snprintf( text, sizeof( text ), "[p2sr] pre-run check: %s, %s%s", m_badge.m_text, holding( ) ? "a start waits, " : "", m_open ? "open" : "closed" );
+		std::snprintf( text, sizeof( text ), "[p2sr] pre-run check: %s, %s%s", m_badge.m_text,
+		               holding( ) ? "a start waits, " : "", m_open ? "open" : "closed" );
 		print( context, text );
 		if( !m_count )
 			print( context, "[p2sr]   nothing to fix: the setup is legal" );
 		for( std::size_t index = 0; index < m_count; ++index ) {
 			const line_t& line = m_lines[ index ];
-			std::snprintf( text, sizeof( text ), "[p2sr]   %s (%s): %s", line.m_title, line.m_counts ? "doesn't count" : "not verified", line.m_can_fix ? line.m_button : line.m_when );
+			std::snprintf( text, sizeof( text ), "[p2sr]   %s (%s): %s", line.m_title,
+			               line.m_counts ? "doesn't count" : "not verified",
+			               line.m_can_fix ? line.m_button : line.m_when );
 			print( context, text );
 		}
 	}

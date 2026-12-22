@@ -14,7 +14,7 @@
 #include <vector>
 
 // a challenge mode demo the client plays shows its run on the CM timer, and
-// so on the HUD, the way a live attempt does (#530): the time, the splits as
+// so on the HUD, the way a live attempt does: the time, the splits as
 // they are reached and the comparison with its deltas. Its run comes from the
 // demo file: the final time from the demo index for one of the player's own
 // demos (else the demo's length), and the splits the client wrote into the
@@ -22,8 +22,8 @@
 // without them has the run's segments on the boards (boards::board_splits,
 // #1146); any other has them replayed from where the player was on each tick
 // through the chamber's split triggers, as a board run's are
-// (boards::replay_demo, #256), its entity and portal rules judged from the
-// demo's entity data and the map's outputs (boards/demo_rules.h, #1146). The file is read on a thread of its own; the
+// (boards::replay_demo), its entity and portal rules judged from the
+// demo's entity data and the map's outputs (boards/demo_rules.h). The file is read on a thread of its own; the
 // timer follows the game's tick while the demo plays. Nothing about a
 // watched demo is ever stored.
 namespace p2sr::demos {
@@ -35,14 +35,14 @@ namespace p2sr::demos {
 	// player's attempts (index_name without a '/': a fullgame or chapter
 	// run's demos sit in their run's folder) or, outside the demo folder
 	// (index_name ""), a run the boards have (board_run). a fullgame run's
-	// demo downloaded from speedrun.com is neither (#1475).
+	// demo downloaded from speedrun.com is neither.
 	bool challenge_mode_demo( const char* map, const std::string& index_name, bool board_run ) noexcept;
 
 	// the watched run's times, before its splits are read: final_ticks is
 	// the run's time from the demo index or the board (no_time when unknown), and the
 	// demo holds demo_ticks. a demo ends with its run, so the run's time at
 	// its first tick is about the difference, until the read places the run
-	// to the tick (a single player demo by its own timer, #923); without a
+	// to the tick (a single player demo by its own timer); without a
 	// time the demo's end is the finish. a reset demo has no final time.
 	timer::watched_run_t run_times( std::int32_t final_ticks, std::int32_t demo_ticks, bool reset ) noexcept;
 
@@ -51,7 +51,7 @@ namespace p2sr::demos {
 	// the run's time, under the names the timer stored, so a coop player's
 	// own split ("Ground Blue") keeps its player. a replay from positions
 	// only works for a split set of zones, and most chambers' sets split on
-	// entities, so this is what gives a watched run its splits (#1128).
+	// entities, so this is what gives a watched run its splits.
 	// returns the split count; 0 for a demo the client didn't record.
 	std::size_t recorded_splits( const stamp::report_t& report, split_t* splits, std::size_t capacity );
 
@@ -61,12 +61,13 @@ namespace p2sr::demos {
 		std::string   m_folder;     // <user data>/demos
 		std::string   m_user_data;  // the trigger sets the splits are replayed with
 		// the game's folder, which has the maps whose outputs judge a split
-		// set's entity rules (#1146); null or "": positions only.
+		// set's entity rules; null or "": positions only.
 		std::string ( *m_game_root )( ){ };
 		// the time of a board run's demo, as the board has it, and the run's
 		// segments on the boards (none when they have none); no_time, and no
 		// segments, for any other. null: none is known.
-		std::int32_t ( *m_board_run )( void* context, const char* path, std::vector< leaderboard::segment_t >& segments ){ };
+		std::int32_t ( *m_board_run )( void* context, const char* path,
+		                               std::vector< leaderboard::segment_t >& segments ){ };
 		void* m_context{ };
 	};
 
@@ -95,7 +96,7 @@ namespace p2sr::demos {
 		void flush( );
 
 		// where the watched run's splits came from, and the split rules no
-		// data of the demo judges (#1146), for p2sr_status: "sp_a1_intro3: 5
+		// data of the demo judges, for p2sr_status: "sp_a1_intro3: 5
 		// splits from the demo; can't judge Exit". empty before any watch.
 		void status( char* line, std::size_t size ) const;
 

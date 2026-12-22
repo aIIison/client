@@ -64,7 +64,7 @@ namespace p2sr {
 		void close( const char* screen );
 		void close_all( );
 		bool showing( const char* screen ) const noexcept;
-		// appended (#767): takes a screen away. closes it if open, unloads
+		// appended: takes a screen away. closes it if open, unloads
 		// its document and forgets the id, so opening it again does nothing
 		// until it is added again. adding an id that is there replaces that
 		// screen the same way. false for an invalid id.
@@ -81,7 +81,8 @@ namespace p2sr {
 
 		// a list of rows (the CM chamber table, the attempt history bars): an
 		// array of plain structs described by fields, with a live row count.
-		bool bind_list( ui_model_t model, const char* name, const ui_field_t* fields, std::size_t field_count, const void* rows, std::size_t row_size, const std::size_t* row_count );
+		bool bind_list( ui_model_t model, const char* name, const ui_field_t* fields, std::size_t field_count,
+		                const void* rows, std::size_t row_size, const std::size_t* row_count );
 
 		bool bind_event( ui_model_t model, const char* name, ui_event_fn_t callback, void* context );
 
@@ -115,14 +116,14 @@ namespace p2sr {
 		// a TrueType font face every document can use by family name.
 		bool add_font( const char* path );
 
-		// the HUD layout editor (#189). which point of the element
+		// the HUD layout editor. which point of the element
 		// set_hud_element_position places, as fractions of the element's own
 		// size: (0, 0) its top-left corner, the default; (1, 0) its top-right;
 		// (0.5, 1) the middle of its bottom edge. the UI keeps that point in
 		// place when the element's content or the screen changes size.
 		bool set_hud_element_anchor( const char* id, float x, float y );
 
-		// the HUD editor's common options (#500, #512) for any element, the
+		// the HUD editor's common options for any element, the
 		// client's, the fullgame timer's or a mod's: scale (1 the document's
 		// own size, 0.25 to 4) about the element's anchor point, so the
 		// anchored point stays put; opacity (0 to 1) of everything it draws,
@@ -138,7 +139,8 @@ namespace p2sr {
 		// screen's, in pixels, as of the last frame drawn while a screen was
 		// open (the editor is one). false
 		// for an unknown id, or before such a frame laid the element out.
-		bool hud_element_size( const char* id, float& width, float& height, float& screen_width, float& screen_height ) const;
+		bool hud_element_size( const char* id, float& width, float& height, float& screen_width,
+		                       float& screen_height ) const;
 
 	private:
 		// ui/ui.cpp: the implementing task owns this type.

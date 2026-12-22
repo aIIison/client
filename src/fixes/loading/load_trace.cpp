@@ -88,11 +88,15 @@ namespace p2sr {
 		if( !out || !size )
 			return;
 
-		std::snprintf( out, size, "load %u %s: total %.1f ms, level_end %.1f, map_loaded %.1f, frames %u, ticks %d %d, cm_start %d, old level ticks %d %d, load began at %d%s",
-		               static_cast< unsigned >( number ), record.m_map[ 0 ] ? record.m_map : "?", record.m_level_start_ms, record.m_level_end_ms,
-		               record.m_map_loaded_ms, record.m_frames, static_cast< int >( record.m_map_loaded_tick ), static_cast< int >( record.m_level_start_tick ),
+		std::snprintf( out, size,
+		               "load %u %s: total %.1f ms, level_end %.1f, map_loaded %.1f, frames %u, ticks %d %d, cm_start "
+		               "%d, old level ticks %d %d, load began at %d%s",
+		               static_cast< unsigned >( number ), record.m_map[ 0 ] ? record.m_map : "?",
+		               record.m_level_start_ms, record.m_level_end_ms, record.m_map_loaded_ms, record.m_frames,
+		               static_cast< int >( record.m_map_loaded_tick ), static_cast< int >( record.m_level_start_tick ),
 		               static_cast< int >( record.m_cm_start_tick ), static_cast< int >( record.m_start_tick ),
-		               static_cast< int >( record.m_level_end_tick ), static_cast< int >( record.m_load_tick ), record.m_marked ? "" : ", unmarked" );
+		               static_cast< int >( record.m_level_end_tick ), static_cast< int >( record.m_load_tick ),
+		               record.m_marked ? "" : ", unmarked" );
 	}
 
 }

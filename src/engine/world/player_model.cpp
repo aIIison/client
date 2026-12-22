@@ -35,7 +35,8 @@ namespace p2sr {
 		    { "portalgun_crouchWalk", nullptr },
 		    { "portalgun_jump_float", "portalgun_jumpfloat" },
 		};
-		static_assert( sizeof( animation_names ) / sizeof( animation_names[ 0 ] ) == static_cast< std::size_t >( player_animation_t::count ) );
+		static_assert( sizeof( animation_names ) / sizeof( animation_names[ 0 ] ) ==
+		               static_cast< std::size_t >( player_animation_t::count ) );
 
 		// the game's own untextured, see-through material: UnlitGeneric in
 		// white at half alpha, tinted by the model's colour and alpha
@@ -88,12 +89,15 @@ namespace p2sr {
 		}
 	}
 
-	bool PlayerModel::install( const portal2_modules_t& modules, const game::engine_signatures_t& signatures, const sdk::client_class_t* classes, sdk::IVModelInfoClient* model_info,
-	                           sdk::IVModelRender* model_render, sdk::IMaterialSystem* material_system, const char*& problem ) {
+	bool PlayerModel::install( const portal2_modules_t& modules, const game::engine_signatures_t& signatures,
+	                           const sdk::client_class_t* classes, sdk::IVModelInfoClient* model_info,
+	                           sdk::IVModelRender* model_render, sdk::IMaterialSystem* material_system,
+	                           const char*& problem ) {
 		problem = nullptr;
 		if( installed( ) )
 			return false;
-		if( !model_info || !signatures.model_info_get_model_index_slot || !signatures.temp_models || !signatures.pose_entity ) {
+		if( !model_info || !signatures.model_info_get_model_index_slot || !signatures.temp_models ||
+		    !signatures.pose_entity ) {
 			problem = "ghost: the player model isn't known on this OS; the ghost is drawn as a plain figure";
 			return false;
 		}
@@ -106,9 +110,10 @@ namespace p2sr {
 		}
 		const Address set_origin      = call_in( modules.m_client, pose.add( signatures.xref_pose_entity_set_origin ) );
 		const Address set_angles      = call_in( modules.m_client, pose.add( signatures.xref_pose_entity_set_angles ) );
-		const Address lookup_sequence = call_in( modules.m_client, pose.add( signatures.xref_pose_entity_lookup_sequence ) );
-		const Address set_sequence    = call_in( modules.m_client, pose.add( signatures.xref_pose_entity_set_sequence ) );
-		const Address set_cycle       = call_in( modules.m_client, pose.add( signatures.xref_pose_entity_set_cycle ) );
+		const Address lookup_sequence = call_in( modules.m_client,
+		                                         pose.add( signatures.xref_pose_entity_lookup_sequence ) );
+		const Address set_sequence = call_in( modules.m_client, pose.add( signatures.xref_pose_entity_set_sequence ) );
+		const Address set_cycle    = call_in( modules.m_client, pose.add( signatures.xref_pose_entity_set_cycle ) );
 		if( !set_origin || !set_angles || !lookup_sequence || !set_sequence || !set_cycle ) {
 			problem = "ghost: the game's animation calls weren't found; the ghost is drawn as a plain figure";
 			return false;
@@ -124,12 +129,15 @@ namespace p2sr {
 			return false;
 		}
 
-		// drawn untextured, or not at all (#806).
+		// drawn untextured, or not at all.
 		const std::size_t renderable_words = signatures.renderable_vtable_prefix + signatures.renderable_slots;
-		if( !model_render || !material_system || !signatures.temp_model_renderable || !signatures.renderable_slots || renderable_words > max_renderable_words ||
-		    signatures.renderable_draw_model_slot >= signatures.renderable_slots || !signatures.renderable_model_renderable_slot ||
+		if( !model_render || !material_system || !signatures.temp_model_renderable || !signatures.renderable_slots ||
+		    renderable_words > max_renderable_words ||
+		    signatures.renderable_draw_model_slot >= signatures.renderable_slots ||
+		    !signatures.renderable_model_renderable_slot ||
 		    signatures.renderable_model_renderable_slot >= signatures.renderable_slots ) {
-			problem = "ghost: drawing the player model untextured isn't known on this OS; the ghost is drawn as a plain figure";
+			problem = "ghost: drawing the player model untextured isn't known on this OS; the ghost is drawn as a "
+			          "plain figure";
 			return false;
 		}
 		sdk::IMaterial* material = material_system->FindMaterial( ghost_material, model_textures, false, nullptr );
@@ -180,10 +188,11 @@ namespace p2sr {
 			void** const words = vtable - m_renderable_prefix;
 			for( std::size_t word = 0; word < m_renderable_prefix + m_renderable_slots; ++word )
 				m_renderable_copy[ word ] = words[ word ];
-			m_game_renderable                                                  = vtable;
-			untextured_draw.m_original                                         = reinterpret_cast< draw_model_fn_t >( vtable[ m_draw_model_slot ] );
-			m_renderable_copy[ m_renderable_prefix + m_draw_model_slot ]       = reinterpret_cast< void* >( &DrawUntextured );
-			m_renderable_copy[ m_renderable_prefix + m_model_renderable_slot ] = reinterpret_cast< void* >( &NoModelRenderable );
+			m_game_renderable          = vtable;
+			untextured_draw.m_original = reinterpret_cast< draw_model_fn_t >( vtable[ m_draw_model_slot ] );
+			m_renderable_copy[ m_renderable_prefix + m_draw_model_slot ] = reinterpret_cast< void* >( &DrawUntextured );
+			m_renderable_copy[ m_renderable_prefix + m_model_renderable_slot ] =
+			    reinterpret_cast< void* >( &NoModelRenderable );
 		}
 		if( vtable != m_game_renderable )
 			return false;
@@ -203,8 +212,8 @@ namespace p2sr {
 		if( !m_entity || !models )
 			return false;
 
-		const utl_linked_list_t& list  = models->m_TempEnts( );
-		const auto*              nodes = reinterpret_cast< const utl_list_node_t< sdk::C_LocalTempEntity* >* >( list.m_memory );
+		const utl_linked_list_t& list = models->m_TempEnts( );
+		const auto* nodes = reinterpret_cast< const utl_list_node_t< sdk::C_LocalTempEntity* >* >( list.m_memory );
 		for( std::uint16_t node = list.m_head; nodes && node != invalid_list_index; node = nodes[ node ].m_next ) {
 			if( nodes[ node ].m_element == m_entity )
 				return m_entity->die( ) == our_time;
@@ -237,8 +246,9 @@ namespace p2sr {
 		const vector_t angles{ 0.0f, pose.m_yaw, 0.0f };
 		if( !there || model != m_model ) {
 			const vector_t still{ };
-			m_entity = ( *m_temp_models )->SpawnTempModel( model, pose.m_position, angles, still, 1.0f, keep_until_dead );
-			m_model  = model;
+			m_entity =
+			    ( *m_temp_models )->SpawnTempModel( model, pose.m_position, angles, still, 1.0f, keep_until_dead );
+			m_model = model;
 			if( !m_entity )
 				return false;
 			m_entity->die( ) = our_time;
@@ -248,7 +258,8 @@ namespace p2sr {
 			}
 			if( sdk::IClientAlphaProperty* alpha = m_entity->GetClientAlphaProperty( ) )
 				alpha->SetRenderFX( 0, see_through_mode, std::numeric_limits< float >::max( ), 0.0f );
-			for( std::size_t animation = 0; animation < static_cast< std::size_t >( player_animation_t::count ); ++animation ) {
+			for( std::size_t animation = 0; animation < static_cast< std::size_t >( player_animation_t::count );
+			     ++animation ) {
 				const auto& names = animation_names[ animation ];
 				int&        found = m_sequences[ animation ];
 				found             = m_lookup_sequence( m_entity, names[ 0 ] );

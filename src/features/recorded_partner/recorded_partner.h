@@ -13,34 +13,34 @@
 #include <cstdint>
 #include <string>
 
-// practising a coop map with a recorded partner (#775, #797): Solo Co-op on
+// practising a coop map with a recorded partner: Solo Co-op on
 // the map, where the other robot replays a board run's partner from its
 // demo: the run chosen on the Board tab, else the WR. The partner runs the
 // demo's recorded inputs (demo_files/demo_usercmds.h) through the engine's
-// command source (#796), and each server tick it is placed where its run
-// was, clear of the player, as p2-practice plays a partner (#1108, #1129);
+// command source, and each server tick it is placed where its run
+// was, clear of the player, as p2-practice plays a partner;
 // from there the game runs its command, which gives its next step, crouch,
-// view, shots and uses (#1139). Where the engine can't place it, there is no partner
+// view, shots and uses. Where the engine can't place it, there is no partner
 // (fail closed). It pings, counts
-// down and taunts where its runner did (#856), unless that is turned off:
+// down and taunts where its runner did, unless that is turned off:
 // the demo's signals (demo_files/demo_signals.h) become the partner's own
 // commands as the second split-screen player. What it lets go of is put
-// on the run's recorded path until it comes to rest where the run's did
-// (#914): the demo's entities say what the run's partner carried
+// on the run's recorded path until it comes to rest where the run's did:
+// the demo's entities say what the run's partner carried
 // (demo_files/demo_carried.h). All of it runs on the
-// server's clock (#852): each recorded command
+// server's clock: each recorded command
 // carries the server's tick its client made it for, and each position the
 // tick of the command before it. A guest's commands ran on the run's
-// server a round trip after that tick, which its demo's packets tell (#912,
-// demo_files/demo_lag.h), so they run that much later here. The
+// server a round trip after that tick, which its demo's packets tell
+// (demo_files/demo_lag.h), so they run that much later here. The
 // server's tick since the level
 // started is as far into the run as that, so a savestate load, a restart
 // or the player's death needs nothing of its own. All of that is one
-// player's Replay (replay.h, #915), which the test mode's drive uses too.
+// player's Replay (replay.h), which the test mode's drive uses too.
 // The partner belongs to
-// the session, not to one map (#854): while it is on, every coop map that
+// the session, not to one map: while it is on, every coop map that
 // loads arms it for that map; a single-player map, the menu, run mode or
-// the feature off ends it. The player picks their robot (#855): the setting
+// the feature off ends it. The player picks their robot: the setting
 // stores the partner's, which plays from the demo of the runner who was
 // that robot; an orange partner takes its runner's name on the coop
 // scoreboard. It drives a player and teleports it: practice
@@ -48,7 +48,7 @@
 // thread of its own.
 namespace p2sr::recorded_partner {
 	inline constexpr const char* robot_setting{ "recorded_partner_robot" };
-	// Partner timing (#1497): "adaptive" (the default) or "strict"; anything
+	// Partner timing: "adaptive" (the default) or "strict"; anything
 	// else saved reads as "adaptive".
 	inline constexpr const char* timing_setting{ "recorded_partner_timing" };
 	// #1102: its Session settings row, which shows whether a partner plays
@@ -58,7 +58,7 @@ namespace p2sr::recorded_partner {
 	// why there is none outside challenge mode: the Practice screen and the row.
 	inline constexpr const char* needs_challenge_mode{ "A recorded partner needs challenge mode" };
 
-	// Partner timing (#1497), the Settings row and the Practice screen's:
+	// Partner timing, the Settings row and the Practice screen's:
 	// Adaptive, where the partner waits where its run needed the
 	// player and keeps what they still need, or Exact, where it
 	// repeats its run tick for tick.
@@ -86,35 +86,38 @@ namespace p2sr::recorded_partner {
 		// the demo of the player who was robot in the map's chosen run (else
 		// its WR): path gets the file once ready, ticks the run's time. the
 		// first ask starts the download.
-		demo_state_t ( *m_demo )( void* context, const char* map, robot_t robot, char* path, std::size_t size, std::int32_t* ticks );
+		demo_state_t ( *m_demo )( void* context, const char* map, robot_t robot, char* path, std::size_t size,
+		                          std::int32_t* ticks );
 		// the engine's command source and teleport for one player (0, 1).
 		bool ( *m_set_source )( void* context, std::int32_t player, command_source_fn_t source, void* source_context );
-		bool ( *m_teleport )( void* context, std::int32_t player, const vector_t* position, const vector_t* angles, const vector_t* velocity );
+		bool ( *m_teleport )( void* context, std::int32_t player, const vector_t* position, const vector_t* angles,
+		                      const vector_t* velocity );
 		run_command_fn_t m_run;  // a console command
 		void ( *m_toast )( void* context, const char* text );
 		// the second splitscreen player's name on the coop scoreboard; null
 		// gives it back. optional.
 		bool ( *m_name )( void* context, const char* name );
 		// one of the server's entities, and a teleport of it, for what the
-		// partner drops (#914): optional; without them a dropped object goes
+		// partner drops: optional; without them a dropped object goes
 		// where the inputs put it. problem says once why it can't be moved.
 		entity_fn_t m_entity;
-		bool ( *m_move )( void* context, std::int32_t index, const vector_t* position, const vector_t* angles, const vector_t* velocity );
+		bool ( *m_move )( void* context, std::int32_t index, const vector_t* position, const vector_t* angles,
+		                  const vector_t* velocity );
 		void ( *m_problem )( void* context, const char* why );
 		void* m_context;
 		// the ticks our challenge mode timer has counted, -1 when it isn't
-		// running (#916): the run plays where its timer had counted as
+		// running: the run plays where its timer had counted as
 		// many. optional.
 		std::int32_t ( *m_timer_ticks )( void* context );
 		// holds the start of a level's run until this server tick
 		// (EngineBridge::set_run_start), and whether it is still to come. optional.
 		void ( *m_set_run_start )( void* context, std::int32_t tick );
 		bool ( *m_run_start_waits )( void* context );
-		// the client's view of a split-screen player (#931): the partner's
+		// the client's view of a split-screen player: the partner's
 		// is set to the run's each frame, so its model aims where the
 		// runner looked. optional.
 		bool ( *m_set_view )( void* context, std::int32_t player, const vector_t& angles );
-		// placement every tick (#1108), as in replay_sources_t.
+		// placement every tick, as in replay_sources_t.
 		bool ( *m_place )( void* context, std::int32_t player, const vector_t& position, const vector_t& velocity );
 		// test mode only: what the client has for a player's view, and the
 		// eye angles the server sent for it, checked against the run.
@@ -124,7 +127,7 @@ namespace p2sr::recorded_partner {
 		// asked at each load: the client starts before the engine is loaded.
 		// optional: without it the track has no gate, press or gel links.
 		std::string ( *m_game_root )( );
-		// the partner's waits for the run-finished panel (#1429). optional.
+		// the partner's waits for the run-finished panel. optional.
 		void ( *m_sync )( void* context, const partner_sync::event_t& event );
 		// a line of the partner in the local chat, "<runner>: <line>", as the
 		// robot's player (1 blue, 2 orange). optional.
@@ -137,8 +140,9 @@ namespace p2sr::recorded_partner {
 		bool ( *m_paint )( void* context, const vector_t& place, std::int32_t& power );
 		// the partner's body (EngineBridge::sweep, players_collide), as in
 		// replay_sources_t. optional: without the sweep the timing is Exact.
-		bool ( *m_sweep )( void* context, const vector_t& from, const vector_t& to, const vector_t& mins, const vector_t& maxs, const std::int32_t* only, std::size_t count,
-		                   std::int32_t skip, sweep_t& out );
+		bool ( *m_sweep )( void* context, const vector_t& from, const vector_t& to, const vector_t& mins,
+		                   const vector_t& maxs, const std::int32_t* only, std::size_t count, std::int32_t skip,
+		                   sweep_t& out );
 		bool ( *m_players_collide )( void* context );
 		// what may hurt a player (EngineBridge::set_player_damage), as in
 		// replay_sources_t. optional: without it the game can kill the partner.
@@ -206,7 +210,8 @@ namespace p2sr::recorded_partner {
 		// the partner on map, its demo taken: the run's server ticks of its
 		// start (its timer's, when the demo has it), of the last packet that had
 		// the timer (-1 for none) and of its last command. false otherwise.
-		bool run_clock( const char* map, std::int32_t& run_start, std::int32_t& timer_seen, std::int32_t& last_command ) const noexcept;
+		bool run_clock( const char* map, std::int32_t& run_start, std::int32_t& timer_seen,
+		                std::int32_t& last_command ) const noexcept;
 
 		// test mode: the partner in play stands ticks server ticks at into
 		// ticks into its run, slower than its run, so the player gets ahead
@@ -215,7 +220,7 @@ namespace p2sr::recorded_partner {
 		bool test_hold( std::int32_t into, std::int32_t ticks );
 
 		// the server ticks the partner in play stood for the player this
-		// level (#974); 0 without one.
+		// level; 0 without one.
 		std::int32_t waited( ) const noexcept {
 			return armed( ) ? m_replay.waited( ) : 0;
 		}
@@ -229,13 +234,13 @@ namespace p2sr::recorded_partner {
 			return m_replay.placed_drops( );
 		}
 
-		// the demo in play, as read: its run's start, gates (#962) and
+		// the demo in play, as read: its run's start, gates and
 		// links, for the test mode's p2sr_partner_gates.
 		const replay_demo_t& replay_demo( ) const noexcept {
 			return m_replay.demo( );
 		}
 
-		// for the Practice screen (#857), in partner_run.cpp: the robot the
+		// for the Practice screen, in partner_run.cpp: the robot the
 		// player plays (You play; the partner plays the other), and how far
 		// the demo the partner would play on a map got. asking starts its
 		// download, unless the partner in play still waits for another map's.
@@ -295,13 +300,13 @@ namespace p2sr::recorded_partner {
 		char         m_map[ max_map_name ]{ };
 		robot_t      m_robot{ robot_t::orange };
 		bool         m_fetching{ };
-		std::string  m_demo_path;      // the partner's demo, once there, while the other robot's comes (#954)
+		std::string  m_demo_path;      // the partner's demo, once there, while the other robot's comes
 		std::int32_t m_demo_ticks{ };  // the run's time
 		bool         m_named{ };       // the scoreboard names the partner after its runner
 		bool         m_end_said{ };    // the time it waited was said this level
 		Replay       m_replay;
 		std::int32_t m_cued{ -1 };  // the link whose wait was said
-		// the partner's sync (#1429): our server tick of the run's start, the
+		// the partner's sync: our server tick of the run's start, the
 		// link it stands at, and a savestate load not yet said.
 		std::int32_t        m_run_origin{ };
 		std::int32_t        m_wait_link{ -1 };
@@ -313,7 +318,7 @@ namespace p2sr::recorded_partner {
 		clock_save_t m_saved[ 9 ]{ };
 		char         m_saved_map[ 9 ][ max_map_name ]{ };
 
-		// test mode (#931): the partner's view on the server, on the client
+		// test mode: the partner's view on the server, on the client
 		// and as the server sent it, against the run's, once a tick.
 		std::int32_t m_view_checked{ -1 };  // the server tick last checked
 		view_check_t m_views[ 3 ]{ };

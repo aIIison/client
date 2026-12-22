@@ -19,7 +19,8 @@ namespace p2sr::coop {
 	bool RobotSwitch::install( const robot_switch_sources_t& sources ) {
 		if( m_installed )
 			return true;
-		if( !sources.m_events || !sources.m_run || !sources.m_splitscreen || !sources.m_solo_category || !sources.m_mode || !sources.m_cheats || !sources.m_release )
+		if( !sources.m_events || !sources.m_run || !sources.m_splitscreen || !sources.m_solo_category ||
+		    !sources.m_mode || !sources.m_cheats || !sources.m_release )
 			return false;
 
 		m_sources   = sources;
@@ -47,7 +48,8 @@ namespace p2sr::coop {
 			return false;
 
 		void* const context = m_sources.m_context;
-		if( const char* why = switch_refusal( m_sources.m_splitscreen( context ), m_sources.m_mode( context ), m_sources.m_solo_category( context ) ) ) {
+		if( const char* why = switch_refusal( m_sources.m_splitscreen( context ), m_sources.m_mode( context ),
+		                                      m_sources.m_solo_category( context ) ) ) {
 			say( why );
 			return false;
 		}

@@ -16,13 +16,13 @@
 #include <string>
 #include <vector>
 
-// the SAR setup import's review (#1243), from Settings > General > Import:
+// the SAR setup import's review, from Settings > General > Import:
 // the cfg files found, in a tree as they run each other, each with a switch
 // and Add file for one the player picks; then every change before it
 // happens: each key's bind old and new, the settings, the new custom actions
 // and trigger sets, what becomes a load rule and what is skipped with why.
-// Nothing changes until Apply. A big setup stays quick to go through
-// (#1254): one search over every section, sections and file trees that
+// Nothing changes until Apply. A big setup stays quick to go through:
+// one search over every section, sections and file trees that
 // fold, where each line comes from (its cfg line on hover), a switch on
 // each line and the keyboard. Everything on the game thread; the picker runs
 // on its own and is polled on frames while the screen is up.
@@ -44,20 +44,21 @@ namespace p2sr::sar_import {
 	struct review_line_t {
 		std::int32_t m_index{ };
 		std::int32_t m_section{ };
-		std::int32_t m_depth{ };    // a file's depth in the exec tree
-		bool         m_on{ };       // its switch, or the one it follows
-		bool         m_switch{ };   // it has a switch
-		bool         m_follows{ };  // that switch is another's: a file under the one that runs it, a key whose custom action is left out
-		bool         m_branch{ };   // a file that runs others: it folds
-		bool         m_open{ };
-		bool         m_shown{ };  // it matches the search, or holds a match, and its tree is open
-		bool         m_focused{ };
-		char         m_title[ 192 ]{ };
-		char         m_main[ 384 ]{ };
-		char         m_sub[ 384 ]{ };
-		char         m_where[ 128 ]{ };   // "binds.cfg:12"
-		char         m_source[ 192 ]{ };  // that cfg line, for the tip
-		char         m_folded[ 32 ]{ };   // "3 files": what a closed file holds
+		std::int32_t m_depth{ };   // a file's depth in the exec tree
+		bool         m_on{ };      // its switch, or the one it follows
+		bool         m_switch{ };  // it has a switch
+		// that switch is another's: a file under the one that runs it, a key whose custom action is left out
+		bool m_follows{ };
+		bool m_branch{ };  // a file that runs others: it folds
+		bool m_open{ };
+		bool m_shown{ };  // it matches the search, or holds a match, and its tree is open
+		bool m_focused{ };
+		char m_title[ 192 ]{ };
+		char m_main[ 384 ]{ };
+		char m_sub[ 384 ]{ };
+		char m_where[ 128 ]{ };   // "binds.cfg:12"
+		char m_source[ 192 ]{ };  // that cfg line, for the tip
+		char m_folded[ 32 ]{ };   // "3 files": what a closed file holds
 	};
 
 	// a section's heading, as RML binds it.

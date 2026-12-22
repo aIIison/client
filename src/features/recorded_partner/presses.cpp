@@ -9,7 +9,7 @@
 #include <cstring>
 #include <iterator>
 
-// presses made together with the other player's (#1032, docs/recorded_partner.md,
+// presses made together with the other player's (docs/recorded_partner.md,
 // "Presses made together"): Bridge Testing's two end levers each hold their
 // state only while they swing open, so the two robots' presses must come
 // close together, as in the run.
@@ -17,10 +17,11 @@ namespace p2sr::recorded_partner {
 	namespace {
 		// the tick of the player's last use (a command pressing it that the
 		// one before didn't) from earliest to latest; -1 for none.
-		std::int32_t last_use( const std::vector< demos::demo_usercmd_t >& commands, std::int32_t earliest, std::int32_t latest ) noexcept {
-			auto at = std::upper_bound( commands.begin( ), commands.end( ), latest, []( std::int32_t wanted, const demos::demo_usercmd_t& one ) {
-				return wanted < one.m_tick;
-			} );
+		std::int32_t last_use( const std::vector< demos::demo_usercmd_t >& commands, std::int32_t earliest,
+		                       std::int32_t latest ) noexcept {
+			auto at = std::upper_bound(
+			    commands.begin( ), commands.end( ), latest,
+			    []( std::int32_t wanted, const demos::demo_usercmd_t& one ) { return wanted < one.m_tick; } );
 			while( at != commands.begin( ) ) {
 				--at;
 				if( at->m_tick < earliest )
@@ -48,7 +49,8 @@ namespace p2sr::recorded_partner {
 
 		// two movers of one make: their moves as long, within twin_slack.
 		bool twins( const demos::gate_t& one, const demos::gate_t& other ) noexcept {
-			return moves( one ) && moves( other ) && std::abs( ( one.m_close - one.m_open ) - ( other.m_close - other.m_open ) ) <= twin_slack;
+			return moves( one ) && moves( other ) &&
+			       std::abs( ( one.m_close - one.m_open ) - ( other.m_close - other.m_open ) ) <= twin_slack;
 		}
 	}
 
@@ -65,7 +67,8 @@ namespace p2sr::recorded_partner {
 			return -1;
 		// a mover nearer the eye that started moving soon after took the use.
 		for( const demos::gate_t& other : demo.m_gates ) {
-			if( &other != &gate && moves( other ) && other.m_open >= use && other.m_open <= use + use_lead && apart( eye, other.m_position ) < away )
+			if( &other != &gate && moves( other ) && other.m_open >= use && other.m_open <= use + use_lead &&
+			    apart( eye, other.m_position ) < away )
 				return -1;
 		}
 		return use;
@@ -80,7 +83,8 @@ namespace p2sr::recorded_partner {
 			// its twin opened nearest in time, by either player.
 			const demos::gate_t* other = nullptr;
 			for( const demos::gate_t& gate : demo.m_gates ) {
-				if( &gate == &own || !twins( gate, own ) || std::abs( gate.m_open - own.m_open ) > pair_window || std::strcmp( gate.m_name, own.m_name ) == 0 )
+				if( &gate == &own || !twins( gate, own ) || std::abs( gate.m_open - own.m_open ) > pair_window ||
+				    std::strcmp( gate.m_name, own.m_name ) == 0 )
 					continue;
 				if( !other || std::abs( gate.m_open - own.m_open ) < std::abs( other->m_open - own.m_open ) )
 					other = &gate;
@@ -101,7 +105,8 @@ namespace p2sr::recorded_partner {
 		if( !name || !name[ 0 ] || std::strpbrk( name, "\":,;{}" ) )
 			return false;
 		char      line[ 256 ];
-		const int written = std::snprintf( line, sizeof( line ), R"(cmd1 script {EntFire("%s","Open","",0,null)})", name );
+		const int written = std::snprintf( line, sizeof( line ), R"(cmd1 script {EntFire("%s","Open","",0,null)})",
+		                                   name );
 		if( written <= 0 || static_cast< std::size_t >( written ) >= sizeof( line ) )
 			return false;
 		command = line;
@@ -117,7 +122,8 @@ namespace p2sr::recorded_partner {
 		if( watched.m_index < 0 ) {
 			watched.m_index = -1;
 			for( std::int32_t index = 1; index < max_entity_index; ++index ) {
-				if( m_sources.m_entity( m_sources.m_context, index, found ) && found.m_name && equal_without_case( found.m_name, name ) ) {
+				if( m_sources.m_entity( m_sources.m_context, index, found ) && found.m_name &&
+				    equal_without_case( found.m_name, name ) ) {
 					watched.m_index      = index;
 					watched.m_rest       = found.m_position;
 					watched.m_rest_angle = found.m_angles;
@@ -131,7 +137,8 @@ namespace p2sr::recorded_partner {
 		}
 		if( !m_sources.m_entity( m_sources.m_context, watched.m_index, found ) )
 			return;
-		const bool moving = apart( found.m_position, watched.m_rest ) > moved_least || turned( found.m_angles, watched.m_rest_angle ) > moved_least;
+		const bool moving = apart( found.m_position, watched.m_rest ) > moved_least ||
+		                    turned( found.m_angles, watched.m_rest_angle ) > moved_least;
 		if( moving && !watched.m_moving )
 			watched.m_moved = server_tick;
 		watched.m_moving = moving;
@@ -142,7 +149,8 @@ namespace p2sr::recorded_partner {
 	// other's moves later than the run's lead and slack allow.
 	void Replay::press_together( std::int32_t tick, std::int32_t server_tick ) {
 		for( press_pair_t& pair : m_pairs ) {
-			if( tick < pair.m_use - pair_watch || tick > pair.m_own.m_open + pair_give_up || pair.m_presses >= press_most )
+			if( tick < pair.m_use - pair_watch || tick > pair.m_own.m_open + pair_give_up ||
+			    pair.m_presses >= press_most )
 				continue;
 			watch( pair.m_own_mover, pair.m_own.m_name, server_tick );
 			watch( pair.m_other_mover, pair.m_other.m_name, server_tick );
@@ -159,11 +167,13 @@ namespace p2sr::recorded_partner {
 			const watched_t&   other = pair.m_other_mover;
 			const bool         moved = own.m_moved >= pair.m_pressed_from - press_late;
 			const std::int32_t lead  = std::max( pair.m_other.m_open - pair.m_own.m_open, 0 );
-			const bool         late  = moved && other.m_moved > own.m_moved + lead + pair_slack && other.m_moved > pair.m_pressed_at;
+			const bool         late  = moved && other.m_moved > own.m_moved + lead + pair_slack &&
+			                  other.m_moved > pair.m_pressed_at;
 			if( moved && !late )
 				continue;
 			std::string command;
-			if( !m_sources.m_run || !press_command( pair.m_own.m_name, command ) || !m_sources.m_run( m_sources.m_context, command.c_str( ) ) ) {
+			if( !m_sources.m_run || !press_command( pair.m_own.m_name, command ) ||
+			    !m_sources.m_run( m_sources.m_context, command.c_str( ) ) ) {
 				pair.m_presses = press_most;
 				continue;
 			}
@@ -173,11 +183,14 @@ namespace p2sr::recorded_partner {
 			if( own.m_moving )
 				pair.m_own_mover.m_moved = server_tick;
 			if( late )
-				console_detail( "[p2sr] %s: %s moved %d ticks after its %s (the run's %d), so it is pressed again (Open) at run tick %d\n", m_name, pair.m_other.m_name,
-				                other.m_moved - own.m_moved, pair.m_own.m_name, pair.m_other.m_open - pair.m_own.m_open, tick );
+				console_detail( "[p2sr] %s: %s moved %d ticks after its %s (the run's %d), so it is pressed again "
+				                "(Open) at run tick %d\n",
+				                m_name, pair.m_other.m_name, other.m_moved - own.m_moved, pair.m_own.m_name,
+				                pair.m_other.m_open - pair.m_own.m_open, tick );
 			else
-				console_detail( "[p2sr] %s: its press of %s at run tick %d didn't move it in our game, so it is pressed again (Open) at run tick %d\n", m_name,
-				                pair.m_own.m_name, pair.m_use, tick );
+				console_detail( "[p2sr] %s: its press of %s at run tick %d didn't move it in our game, so it is "
+				                "pressed again (Open) at run tick %d\n",
+				                m_name, pair.m_own.m_name, pair.m_use, tick );
 		}
 	}
 }

@@ -7,8 +7,8 @@
 
 namespace p2sr {
 
-	// what the presenting thread tells Low latency's pacing (#1168,
-	// fixes/latency/latency_pacer.h) about each Present of the game's device: how long
+	// what the presenting thread tells Low latency's pacing
+	// (fixes/latency/latency_pacer.h) about each Present of the game's device: how long
 	// DXVK's Present held it, and when it returned. DXVK's Present waits there
 	// while its queue of frames is full, so a long Present means the frames
 	// back up behind the GPU or the display, and the game thread then waits
@@ -43,8 +43,12 @@ namespace p2sr {
 				return;
 
 			const os::wait_clock_t::time_point returned = os::wait_clock_t::now( );
-			m_timing->m_held_ns.store( std::chrono::duration_cast< os::wait_duration_t >( returned - m_called ).count( ), std::memory_order_relaxed );
-			m_timing->m_returned_ns.store( std::chrono::duration_cast< os::wait_duration_t >( returned.time_since_epoch( ) ).count( ), std::memory_order_relaxed );
+			m_timing->m_held_ns.store(
+			    std::chrono::duration_cast< os::wait_duration_t >( returned - m_called ).count( ),
+			    std::memory_order_relaxed );
+			m_timing->m_returned_ns.store(
+			    std::chrono::duration_cast< os::wait_duration_t >( returned.time_since_epoch( ) ).count( ),
+			    std::memory_order_relaxed );
 			m_timing->m_presents.fetch_add( 1, std::memory_order_release );
 		}
 
@@ -54,7 +58,7 @@ namespace p2sr {
 		static void update_priority( present_timing_t* timing ) noexcept {
 			thread_local os::thread_priority_t priority{ };
 			thread_local bool                  raised{ };
-			const bool                         wanted = timing && timing->m_raise_priority.load( std::memory_order_relaxed );
+			const bool wanted = timing && timing->m_raise_priority.load( std::memory_order_relaxed );
 			if( wanted == raised )
 				return;
 

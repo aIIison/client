@@ -11,12 +11,14 @@ namespace p2sr::os {
 			if( !text || length == 0 )
 				return { };
 
-			const int size = WideCharToMultiByte( code_page, 0, text, static_cast< int >( length ), nullptr, 0, nullptr, nullptr );
+			const int size = WideCharToMultiByte( code_page, 0, text, static_cast< int >( length ), nullptr, 0, nullptr,
+			                                      nullptr );
 			if( size <= 0 )
 				return { };
 
 			std::string out( static_cast< std::size_t >( size ), '\0' );
-			WideCharToMultiByte( code_page, 0, text, static_cast< int >( length ), out.data( ), size, nullptr, nullptr );
+			WideCharToMultiByte( code_page, 0, text, static_cast< int >( length ), out.data( ), size, nullptr,
+			                     nullptr );
 
 			return out;
 		}
@@ -26,12 +28,14 @@ namespace p2sr::os {
 		if( text.empty( ) )
 			return { };
 
-		const int length = MultiByteToWideChar( CP_UTF8, MB_ERR_INVALID_CHARS, text.data( ), static_cast< int >( text.size( ) ), nullptr, 0 );
+		const int length = MultiByteToWideChar( CP_UTF8, MB_ERR_INVALID_CHARS, text.data( ),
+		                                        static_cast< int >( text.size( ) ), nullptr, 0 );
 		if( length <= 0 )
 			return { };
 
 		std::wstring out( static_cast< std::size_t >( length ), L'\0' );
-		MultiByteToWideChar( CP_UTF8, MB_ERR_INVALID_CHARS, text.data( ), static_cast< int >( text.size( ) ), out.data( ), length );
+		MultiByteToWideChar( CP_UTF8, MB_ERR_INVALID_CHARS, text.data( ), static_cast< int >( text.size( ) ),
+		                     out.data( ), length );
 
 		return out;
 	}
@@ -71,9 +75,11 @@ namespace p2sr::os {
 
 	std::string system_error_text( unsigned long code ) {
 		wchar_t      buffer[ 512 ]{ };
-		const DWORD  length = FormatMessageW( FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr, code, 0, buffer, static_cast< DWORD >( std::size( buffer ) ), nullptr );
+		const DWORD  length = FormatMessageW( FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr, code,
+		                                      0, buffer, static_cast< DWORD >( std::size( buffer ) ), nullptr );
 		std::wstring text( buffer, length );
-		while( !text.empty( ) && ( text.back( ) == L'\n' || text.back( ) == L'\r' || text.back( ) == L' ' || text.back( ) == L'.' ) )
+		while( !text.empty( ) &&
+		       ( text.back( ) == L'\n' || text.back( ) == L'\r' || text.back( ) == L' ' || text.back( ) == L'.' ) )
 			text.pop_back( );
 
 		char number[ 32 ]{ };

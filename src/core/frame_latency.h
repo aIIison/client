@@ -3,7 +3,7 @@
 #include <cstdint>
 
 namespace p2sr {
-	// what a frame's latency was measured to (#1207): from its last input
+	// what a frame's latency was measured to: from its last input
 	// read to its present returning or to the driver showing it (the
 	// frame trace's input to present and input to display), or from its
 	// start to the GPU finishing it (NVIDIA's latency timings, Reflex).

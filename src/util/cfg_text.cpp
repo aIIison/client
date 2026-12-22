@@ -46,7 +46,8 @@ namespace p2sr {
 				if( index < size && text[ index ] == '"' )
 					++index;
 			} else {
-				while( index < size && text[ index ] != ' ' && text[ index ] != '\t' && text[ index ] != '\r' && text[ index ] != '\n' && text[ index ] != ';' && text[ index ] != '"' )
+				while( index < size && text[ index ] != ' ' && text[ index ] != '\t' && text[ index ] != '\r' &&
+				       text[ index ] != '\n' && text[ index ] != ';' && text[ index ] != '"' )
 					word += text[ index++ ];
 			}
 			current.m_words.push_back( std::move( word ) );

@@ -21,8 +21,7 @@ namespace p2sr {
 
 		class LabelTween final : public Rml::Element {
 		public:
-			explicit LabelTween( const Rml::String& tag )
-			    : Rml::Element( tag ) {
+			explicit LabelTween( const Rml::String& tag ) : Rml::Element( tag ) {
 				// the label is as wide as its text, unless a tween holds it;
 				// the text is measured by its font.
 				SetProperty( Rml::PropertyId::Display, Rml::Property( Rml::Style::Display::InlineBlock ) );
@@ -50,7 +49,8 @@ namespace p2sr {
 				}
 				m_label->SetInnerRML( Rml::StringUtilities::EncodeRml( text ) );
 				// a label still fading from the last change just shows.
-				if( !m_label->Animate( "opacity", Rml::Property( 1.0f, Rml::Unit::NUMBER ), motion_seconds, Rml::Tween{ Rml::Tween::Quadratic, Rml::Tween::Out }, 1, false, 0.0f,
+				if( !m_label->Animate( "opacity", Rml::Property( 1.0f, Rml::Unit::NUMBER ), motion_seconds,
+				                       Rml::Tween{ Rml::Tween::Quadratic, Rml::Tween::Out }, 1, false, 0.0f,
 				                       &zero_opacity ) )
 					m_label->SetProperty( Rml::PropertyId::Opacity, Rml::Property( 1.0f, Rml::Unit::NUMBER ) );
 				if( had_text ) {
@@ -65,7 +65,7 @@ namespace p2sr {
 					return;
 
 				// the new text's own width: the label tweens there.
-				const float         target = static_cast< float >( Rml::ElementUtilities::GetStringWidth( m_label, m_text ) );
+				const float target = static_cast< float >( Rml::ElementUtilities::GetStringWidth( m_label, m_text ) );
 				const Rml::Property width{ target, Rml::Unit::PX };
 				if( !Animate( "width", width, motion_seconds, Rml::Tween{ Rml::Tween::Quadratic, Rml::Tween::Out } ) )
 					SetProperty( Rml::PropertyId::Width, width );

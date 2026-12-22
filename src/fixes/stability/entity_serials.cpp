@@ -9,7 +9,8 @@ namespace p2sr {
 
 	EntitySerials* EntitySerials::m_instance{ };
 
-	std::int32_t serial_before_removal( std::int32_t serial, bool prevent, bool custom, std::int32_t custom_serial ) noexcept {
+	std::int32_t serial_before_removal( std::int32_t serial, bool prevent, bool custom,
+	                                    std::int32_t custom_serial ) noexcept {
 		if( custom )
 			return ( custom_serial - 1 ) & entity_serial_mask;
 		if( prevent && ( ( serial + 1 ) & entity_serial_mask ) == ehm_serial )
@@ -61,7 +62,9 @@ namespace p2sr {
 
 		// the Set slot serial key runs it (practice/practice.cpp); a missing
 		// command leaves the key with nothing to run, so it fails the row.
-		if( !commands.add( "p2sr_slot_serial", "Practice: set an entity slot's serial the next time it is removed: p2sr_slot_serial <slot 0-8191> <serial 0-32767>.",
+		if( !commands.add( "p2sr_slot_serial",
+		                   "Practice: set an entity slot's serial the next time it is removed: p2sr_slot_serial <slot "
+		                   "0-8191> <serial 0-32767>.",
 		                   &SlotSerialCommand ) ) {
 			remove( );
 			return false;
@@ -116,7 +119,8 @@ namespace p2sr {
 
 		auto&              serial = list.m_EntPtrArray[ slot ].m_SerialNumber;
 		const std::int32_t before = serial;
-		const std::int32_t stored = serial_before_removal( before, m_prevent.load( std::memory_order_relaxed ), custom, custom_serial );
+		const std::int32_t stored = serial_before_removal( before, m_prevent.load( std::memory_order_relaxed ), custom,
+		                                                   custom_serial );
 		if( stored == before )
 			return;
 
@@ -124,14 +128,17 @@ namespace p2sr {
 		// rare: one line each, for the player and the game tests.
 		if( custom ) {
 			++m_customized;
-			console_detail( "[p2sr] custom_ehm: entity slot %d's serial becomes %d instead of %d\n", slot, custom_serial, ( before + 1 ) & entity_serial_mask );
+			console_detail( "[p2sr] custom_ehm: entity slot %d's serial becomes %d instead of %d\n", slot,
+			                custom_serial, ( before + 1 ) & entity_serial_mask );
 		} else {
 			++m_prevented;
-			console_detail( "[p2sr] prevent_ehm: entity slot %d's serial would have reached %d; it goes to %d\n", slot, ehm_serial, ( stored + 1 ) & entity_serial_mask );
+			console_detail( "[p2sr] prevent_ehm: entity slot %d's serial would have reached %d; it goes to %d\n", slot,
+			                ehm_serial, ( stored + 1 ) & entity_serial_mask );
 		}
 	}
 
-	void P2SR_THISCALL_HOOK EntitySerials::OnRemoveEntity( sdk::CBaseEntityList* list P2SR_EDX, void* entity, entity_handle_t handle ) {
+	void P2SR_THISCALL_HOOK EntitySerials::OnRemoveEntity( sdk::CBaseEntityList* list P2SR_EDX, void* entity,
+	                                                       entity_handle_t handle ) {
 		EntitySerials* self     = m_instance;
 		const auto     original = self ? self->m_on_remove.previous< on_remove_fn_t >( ) : nullptr;
 		if( !original )
@@ -139,7 +146,8 @@ namespace p2sr {
 
 		// nothing to do costs one load each: no request waits and prevent is off.
 		const auto slot = static_cast< std::int32_t >( handle.m_value & sdk::entity_handle_slot_mask );
-		if( ( self->m_request_count || self->m_prevent.load( std::memory_order_relaxed ) ) && slot < sdk::entity_slot_count )
+		if( ( self->m_request_count || self->m_prevent.load( std::memory_order_relaxed ) ) &&
+		    slot < sdk::entity_slot_count )
 			self->removing( *list, slot );
 
 		original( list, entity, handle );
@@ -157,11 +165,13 @@ namespace p2sr {
 			return;
 		}
 		if( !request( slot, serial ) ) {
-			console_print( "[p2sr] custom_ehm: %u slots already wait for their removal\n", static_cast< unsigned >( max_requests ) );
+			console_print( "[p2sr] custom_ehm: %u slots already wait for their removal\n",
+			               static_cast< unsigned >( max_requests ) );
 			return;
 		}
 
-		console_print( "[p2sr] custom_ehm: entity slot %d's serial becomes %d the next time its entity is removed\n", slot, serial );
+		console_print( "[p2sr] custom_ehm: entity slot %d's serial becomes %d the next time its entity is removed\n",
+		               slot, serial );
 	}
 
 	void P2SR_CDECL EntitySerials::SlotSerialCommand( const sdk::CCommand& command ) {

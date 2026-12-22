@@ -1,6 +1,6 @@
 #include "restart_cover.h"
 
-// no cover window on Linux (#1200): the game shows its switching screen,
+// no cover window on Linux: the game shows its switching screen,
 // waits the core's 3 s for a cover that never comes, and quits; the new
 // game's boot screen follows.
 namespace p2sr::os {

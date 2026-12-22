@@ -5,9 +5,9 @@
 
 namespace p2sr::fullgame {
 	namespace {
-		// its parts the HUD editor shows or hides (#613), in the values
+		// its parts the HUD editor shows or hides, in the values
 		// after the common options. layouts save them by id, so the time
-		// save's, gone with its column (#1211), is skipped as it loads.
+		// save's, gone with its column, is skipped as it loads.
 		constexpr hud::option_t options[]{
 		    { "sum_of_best", "Sum of best", hud::option_type_t::toggle, 1, 0, 1, 0, nullptr, 0, nullptr, nullptr },
 		    { "gold_flash", "Gold highlight", hud::option_type_t::toggle, 1, 0, 1, 0, nullptr, 0, nullptr, nullptr },
@@ -28,14 +28,29 @@ namespace p2sr::fullgame {
 		if( m_model == invalid_model )
 			return false;
 
-		const bool bound = ui.bind_text( m_model, "category", m_category, sizeof( m_category ) ) && ui.bind_text( m_model, "time", m_time, sizeof( m_time ) ) &&
-		                   ui.bind_text( m_model, "split", m_split, sizeof( m_split ) ) && ui.bind_text( m_model, "delta", m_delta, sizeof( m_delta ) ) &&
-		                   ui.bind_toggle( m_model, "delta_ahead", &m_delta_ahead ) && ui.bind_toggle( m_model, "delta_behind", &m_delta_behind ) &&
+		const bool bound = ui.bind_text( m_model, "category", m_category, sizeof( m_category ) ) &&
+		                   ui.bind_text( m_model, "time", m_time, sizeof( m_time ) ) &&
+		                   ui.bind_text( m_model, "split", m_split, sizeof( m_split ) ) &&
+		                   ui.bind_text( m_model, "delta", m_delta, sizeof( m_delta ) ) &&
+		                   ui.bind_toggle( m_model, "delta_ahead", &m_delta_ahead ) &&
+		                   ui.bind_toggle( m_model, "delta_behind", &m_delta_behind ) &&
 		                   ui.bind_toggle( m_model, "gold", &m_gold ) && ui.bind_toggle( m_model, "flash", &m_flash ) &&
-		                   ui.bind_text( m_model, "sum_of_best", m_sum_of_best, sizeof( m_sum_of_best ) ) && ui.bind_toggle( m_model, "show_sum_of_best", &m_show_sum_of_best );
+		                   ui.bind_text( m_model, "sum_of_best", m_sum_of_best, sizeof( m_sum_of_best ) ) &&
+		                   ui.bind_toggle( m_model, "show_sum_of_best", &m_show_sum_of_best );
 		// the CM timer's corner, which the fullgame layout leaves to it.
-		const hud::hud_element_t element{ element_id, document, "Fullgame timer", 0.025f, 0.044f, true, hud::anchor_t::top_left,
-		                                  hud::layout_bit( hud::layout_id_t::challenge_mode ) | hud::layout_bit( hud::layout_id_t::practice ), options, option_count, &on_options, this };
+		const hud::hud_element_t element{ element_id,
+		                                  document,
+		                                  "Fullgame timer",
+		                                  0.025f,
+		                                  0.044f,
+		                                  true,
+		                                  hud::anchor_t::top_left,
+		                                  hud::layout_bit( hud::layout_id_t::challenge_mode ) |
+		                                      hud::layout_bit( hud::layout_id_t::practice ),
+		                                  options,
+		                                  option_count,
+		                                  &on_options,
+		                                  this };
 		if( !bound || !registry.add( element ) ) {
 			remove( );
 			return false;
@@ -44,7 +59,8 @@ namespace p2sr::fullgame {
 
 		if( !events.add_listener< frame_event_t >(
 		        []( void* context, const frame_event_t& event ) {
-			        static_cast< FullgameHud* >( context )->update( event.m_frame_time, event.m_state->m_demo_playback );
+			        static_cast< FullgameHud* >( context )->update( event.m_frame_time,
+			                                                        event.m_state->m_demo_playback );
 		        },
 		        this ) ) {
 			remove( );
@@ -116,7 +132,7 @@ namespace p2sr::fullgame {
 			m_last_category = &timer.category( );
 			copy_text( m_category, m_last_category->m_name );
 			push( "category" );
-			// the splits and the sum of best are read again: the new category's (#1485).
+			// the splits and the sum of best are read again: the new category's.
 			m_last_splits = static_cast< std::size_t >( -1 );
 		}
 		if( timer.ticks( ) != m_last_ticks ) {
@@ -125,11 +141,12 @@ namespace p2sr::fullgame {
 			push( "time" );
 		}
 		if( timer.split_count( ) != m_last_splits ) {
-			// a split just reached that set a gold lights its row up (#613).
-			const bool reached = m_last_splits != static_cast< std::size_t >( -1 ) && timer.split_count( ) > m_last_splits;
-			m_last_splits      = timer.split_count( );
-			m_delta[ 0 ]       = '\0';
-			m_split[ 0 ]       = '\0';
+			// a split just reached that set a gold lights its row up.
+			const bool reached = m_last_splits != static_cast< std::size_t >( -1 ) &&
+			                     timer.split_count( ) > m_last_splits;
+			m_last_splits = timer.split_count( );
+			m_delta[ 0 ]  = '\0';
+			m_split[ 0 ]  = '\0';
 			m_delta_ahead = m_delta_behind = m_gold = false;
 			m_flash                                 = false;
 			if( m_last_splits > 0 ) {
@@ -140,15 +157,19 @@ namespace p2sr::fullgame {
 				if( m_flash )
 					m_flash_until = m_clock + hud::gold_flash_seconds;
 				std::int64_t centiseconds{ };
-				if( timer::delta_centiseconds( last.m_split.m_ticks, last.m_pb_delta == no_time ? no_time : last.m_split.m_ticks - last.m_pb_delta, centiseconds,
-				                               timer.interval_per_tick( ) ) ) {
+				if( timer::delta_centiseconds( last.m_split.m_ticks,
+				                               last.m_pb_delta == no_time ? no_time
+				                                                          : last.m_split.m_ticks - last.m_pb_delta,
+				                               centiseconds, timer.interval_per_tick( ) ) ) {
 					timer::format_delta_centiseconds( centiseconds, m_delta, sizeof( m_delta ) );
 					m_delta_ahead  = centiseconds < 0;
 					m_delta_behind = centiseconds > 0;
 				}
 			}
-			display::format_time( timer.sum_of_best( ), m_sum_of_best, sizeof( m_sum_of_best ), timer.interval_per_tick( ) );
-			for( const char* name : { "split", "delta", "delta_ahead", "delta_behind", "gold", "flash", "sum_of_best" } )
+			display::format_time( timer.sum_of_best( ), m_sum_of_best, sizeof( m_sum_of_best ),
+			                      timer.interval_per_tick( ) );
+			for( const char* name :
+			     { "split", "delta", "delta_ahead", "delta_behind", "gold", "flash", "sum_of_best" } )
 				push( name );
 		}
 	}

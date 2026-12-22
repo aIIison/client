@@ -32,7 +32,8 @@ namespace p2sr::recorded_partner {
 	// objects, each by tick) of the cubes and balls that fell from where they lay or
 	// were made, until they lay still, were taken or were lost from sight. one a
 	// player let go of isn't one until it has lain still.
-	void falls_from( const std::vector< demos::object_place_t >& own, const std::vector< demos::object_place_t >& others, std::vector< partner_fall_t >& falls );
+	void falls_from( const std::vector< demos::object_place_t >& own,
+	                 const std::vector< demos::object_place_t >& others, std::vector< partner_fall_t >& falls );
 
 	// the tick of a fall's way at which the run's was as high as ours, which goes
 	// down so far a tick; -1 when ours isn't on that way.

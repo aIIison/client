@@ -30,7 +30,8 @@ namespace p2sr::tests {
 			VmtHook hook;
 			if( !hook.install( &table[ 0 ], reinterpret_cast< void* >( &replacement ) ) )
 				return false;
-			if( table[ 0 ] != reinterpret_cast< void* >( &replacement ) || hook.previous( ) != reinterpret_cast< void* >( &original ) )
+			if( table[ 0 ] != reinterpret_cast< void* >( &replacement ) ||
+			    hook.previous( ) != reinterpret_cast< void* >( &original ) )
 				return false;
 			table[ 0 ] = reinterpret_cast< void* >( &original );  // simulate a later owner replacing our method.
 			if( hook.remove( ) )
@@ -48,7 +49,8 @@ namespace p2sr::tests {
 			const Stack   stack( address );
 			return address.add( sizeof( std::uintptr_t ) ).to< std::uintptr_t >( ) == frame[ 1 ] &&
 			       stack.ReturnAddress( ).as< void* >( ) == reinterpret_cast< void* >( &original ) &&
-			       stack.arg( 0 ).to< std::uintptr_t >( ) == frame[ 2 ] && stack.next( ).as< std::uintptr_t >( ) == frame[ 0 ];
+			       stack.arg( 0 ).to< std::uintptr_t >( ) == frame[ 2 ] &&
+			       stack.next( ).as< std::uintptr_t >( ) == frame[ 0 ];
 		}
 
 		bool test_relative_call_encoding( ) {
@@ -65,7 +67,8 @@ namespace p2sr::tests {
 
 			// a target further away than a signed 32-bit distance, as between a
 			// Linux library and the executable, is reached by wrapping around.
-			const auto   far = x86::relative_call( Address{ std::uintptr_t{ 0xf7000000u } }, Address{ std::uintptr_t{ 0x56000000u } } );
+			const auto   far = x86::relative_call( Address{ std::uintptr_t{ 0xf7000000u } },
+			                                       Address{ std::uintptr_t{ 0x56000000u } } );
 			std::int32_t wrapped{ };
 			if( far.size( ) != 5 )
 				return false;
@@ -85,8 +88,8 @@ namespace p2sr::tests {
 			dos->m_magic                    = image::pe_dos_magic;
 			dos->m_nt_headers               = sizeof( image::pe_dos_header_t );
 
-			auto* nt                          = reinterpret_cast< image::pe_nt_headers_t* >( image.data( ) + dos->m_nt_headers );
-			nt->m_signature                   = image::pe_nt_signature;
+			auto* nt        = reinterpret_cast< image::pe_nt_headers_t* >( image.data( ) + dos->m_nt_headers );
+			nt->m_signature = image::pe_nt_signature;
 			nt->m_file.m_section_count        = 1;
 			nt->m_file.m_optional_header_size = sizeof( image::pe_optional_header_t );
 			nt->m_optional.m_magic            = image::pe_optional_magic32;
@@ -97,7 +100,8 @@ namespace p2sr::tests {
 			section.m_virtual_address = 0x100;
 			section.m_virtual_size    = 0x80;
 			section.m_characteristics = image::pe_section_read | image::pe_section_execute;
-			std::memcpy( image.data( ) + dos->m_nt_headers + sizeof( image::pe_nt_headers_t ), &section, sizeof( section ) );
+			std::memcpy( image.data( ) + dos->m_nt_headers + sizeof( image::pe_nt_headers_t ), &section,
+			             sizeof( section ) );
 			return image;
 		}
 
@@ -181,8 +185,8 @@ namespace p2sr::tests {
 				return false;
 
 			const image::section_t& text = sections.m_sections[ 0 ];
-			if( std::strcmp( text.m_name, ".text" ) != 0 || text.m_base != Address{ pe.data( ) + 0x100 } || text.m_size != 0x80 ||
-			    text.m_protection != os::protection_t::read_execute )
+			if( std::strcmp( text.m_name, ".text" ) != 0 || text.m_base != Address{ pe.data( ) + 0x100 } ||
+			    text.m_size != 0x80 || text.m_protection != os::protection_t::read_execute )
 				return false;
 
 			std::vector< std::uint8_t > elf = make_elf_image( );
@@ -191,8 +195,9 @@ namespace p2sr::tests {
 
 			const image::section_t& code = sections.m_sections[ 0 ];
 			const image::section_t& data = sections.m_sections[ 1 ];
-			if( code.m_base != Address{ elf.data( ) } || code.m_size != 256 || code.m_protection != os::protection_t::read_execute ||
-			    data.m_base != Address{ elf.data( ) + 384 } || data.m_size != 128 || data.m_protection != os::protection_t::read_write )
+			if( code.m_base != Address{ elf.data( ) } || code.m_size != 256 ||
+			    code.m_protection != os::protection_t::read_execute || data.m_base != Address{ elf.data( ) + 384 } ||
+			    data.m_size != 128 || data.m_protection != os::protection_t::read_write )
 				return false;
 
 			// anything else is no image at all.
@@ -204,15 +209,16 @@ namespace p2sr::tests {
 		// an import's slot is found by its name in any library's list, and
 		// an ordinal import or a missing name finds none.
 		bool test_pe_import( ) {
-			std::vector< std::uint8_t > pe    = make_pe_image( 1024 );
-			auto*                       nt    = reinterpret_cast< image::pe_nt_headers_t* >( pe.data( ) + sizeof( image::pe_dos_header_t ) );
+			std::vector< std::uint8_t > pe = make_pe_image( 1024 );
+			auto* nt = reinterpret_cast< image::pe_nt_headers_t* >( pe.data( ) + sizeof( image::pe_dos_header_t ) );
 			nt->m_file.m_optional_header_size = image::pe_import_directory + 8;
 
 			const auto put = [ & ]( std::size_t at, const void* data, std::size_t size ) {
 				std::memcpy( pe.data( ) + at, data, size );
 			};
 			const std::uint32_t directory = 0x200;
-			put( reinterpret_cast< std::uint8_t* >( &nt->m_optional ) - pe.data( ) + image::pe_import_directory, &directory, sizeof( directory ) );
+			put( reinterpret_cast< std::uint8_t* >( &nt->m_optional ) - pe.data( ) + image::pe_import_directory,
+			     &directory, sizeof( directory ) );
 
 			const image::pe_import_descriptor_t library{ 0x240, 0, 0, 0x280, 0x260 };
 			put( 0x200, &library, sizeof( library ) );
@@ -224,7 +230,8 @@ namespace p2sr::tests {
 
 			const Address base{ pe.data( ) };
 			return image::pe_import( base, "GetProcAddress" ) == base.add( 0x268 ).as< void** >( ) &&
-			       image::pe_import( base, "LoadLibraryA" ) == base.add( 0x264 ).as< void** >( ) && !image::pe_import( base, "FreeLibrary" ) &&
+			       image::pe_import( base, "LoadLibraryA" ) == base.add( 0x264 ).as< void** >( ) &&
+			       !image::pe_import( base, "FreeLibrary" ) &&
 			       !image::pe_import( Address{ make_elf_image( ).data( ) }, "GetProcAddress" );
 		}
 
@@ -260,7 +267,8 @@ namespace p2sr::tests {
 			for( std::size_t index = 0; index < sections.m_count; ++index ) {
 				const image::section_t& section = sections.m_sections[ index ];
 				const auto              address = reinterpret_cast< std::uintptr_t >( &test_module_self );
-				if( address >= section.m_base.as< std::uintptr_t >( ) && address - section.m_base.as< std::uintptr_t >( ) < section.m_size )
+				if( address >= section.m_base.as< std::uintptr_t >( ) &&
+				    address - section.m_base.as< std::uintptr_t >( ) < section.m_size )
 					holding += os::executable( section.m_protection ) ? 1 : 100;
 			}
 			if( holding != 1 )
@@ -273,7 +281,8 @@ namespace p2sr::tests {
 		}
 
 		bool test_call_site_patch( ) {
-			auto* memory = static_cast< unsigned char* >( os::allocate_pages( 64, os::protection_t::read_write_execute ) );
+			auto* memory =
+			    static_cast< unsigned char* >( os::allocate_pages( 64, os::protection_t::read_write_execute ) );
 			if( !memory )
 				return false;
 			const std::vector< std::uint8_t > expected{ 0xff, 0x15, 1, 2, 3, 4 };
@@ -287,7 +296,8 @@ namespace p2sr::tests {
 		}
 
 		bool test_call_site_chain( ) {
-			auto* memory = static_cast< unsigned char* >( os::allocate_pages( 64, os::protection_t::read_write_execute ) );
+			auto* memory =
+			    static_cast< unsigned char* >( os::allocate_pages( 64, os::protection_t::read_write_execute ) );
 			if( !memory )
 				return false;
 			const std::vector< std::uint8_t > expected{ 0xff, 0x15, 1, 2, 3, 4 };
@@ -305,8 +315,8 @@ namespace p2sr::tests {
 
 		// a patch on a read-only code page leaves the page as it found it.
 		bool test_byte_patch_protection( ) {
-			const std::size_t page   = os::page_size( );
-			auto*             memory = static_cast< unsigned char* >( os::allocate_pages( page, os::protection_t::read_write ) );
+			const std::size_t page = os::page_size( );
+			auto* memory = static_cast< unsigned char* >( os::allocate_pages( page, os::protection_t::read_write ) );
 			if( !memory )
 				return false;
 			const std::vector< std::uint8_t > expected{ 0x74, 0x10 };
@@ -319,8 +329,8 @@ namespace p2sr::tests {
 			          old_protection == os::protection_t::read_write;
 
 			BytePatch patch;
-			ok = ok && patch.install( memory, expected, patched ) && memory[ 0 ] == 0xeb && os::query( memory, region ) &&
-			     region.m_protection == os::protection_t::read_execute;
+			ok = ok && patch.install( memory, expected, patched ) && memory[ 0 ] == 0xeb &&
+			     os::query( memory, region ) && region.m_protection == os::protection_t::read_execute;
 			ok = ok && patch.remove( ) && memory[ 0 ] == 0x74 && os::query( memory, region ) &&
 			     region.m_protection == os::protection_t::read_execute;
 
@@ -376,10 +386,12 @@ namespace p2sr::tests {
 		bool test_call_virtual( ) {
 			fake_engine_t engine;
 			void* const   object = &engine;
-			if( call_virtual< int >( object, 0, 5 ) != 15 || call_virtual< int >( object, static_cast< short >( 0 ), 7 ) != 17 ||
+			if( call_virtual< int >( object, 0, 5 ) != 15 ||
+			    call_virtual< int >( object, static_cast< short >( 0 ), 7 ) != 17 ||
 			    call_virtual< int >( object, static_cast< std::ptrdiff_t >( 0 ), 1 ) != 11 )
 				return false;
-			if( !call_virtual< bool, bool >( object, std::size_t{ 1 }, 1 ) || call_virtual< bool, bool >( object, 1, 0 ) )
+			if( !call_virtual< bool, bool >( object, std::size_t{ 1 }, 1 ) ||
+			    call_virtual< bool, bool >( object, 1, 0 ) )
 				return false;
 			int width = 0, height = 0;
 			call_virtual< void, int&, int& >( object, 2, width, height );
@@ -401,7 +413,7 @@ namespace p2sr::tests {
 
 			VmtHook   hook;
 			BytePatch patch;
-			bool      ok = hook.install( reinterpret_cast< void** >( code ), reinterpret_cast< void* >( &replacement ) ) &&
+			bool ok = hook.install( reinterpret_cast< void** >( code ), reinterpret_cast< void* >( &replacement ) ) &&
 			          patch.install( code + 8, { code[ 8 ] }, { static_cast< std::uint8_t >( code[ 8 ] ^ 0xff ) } );
 			os::free_library( library );
 			ok = ok && !os::module_containing( code );

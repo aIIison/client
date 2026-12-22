@@ -13,7 +13,8 @@ namespace p2sr {
 		}
 	}
 
-	void encode_qoi( const void* pixels, std::uint32_t width, std::uint32_t height, std::int32_t pitch, std::vector< std::uint8_t >& out ) {
+	void encode_qoi( const void* pixels, std::uint32_t width, std::uint32_t height, std::int32_t pitch,
+	                 std::vector< std::uint8_t >& out ) {
 		const auto put32 = [ &out ]( std::uint32_t value ) {
 			for( int shift = 24; shift >= 0; shift -= 8 )
 				out.push_back( static_cast< std::uint8_t >( value >> shift ) );
@@ -36,7 +37,8 @@ namespace p2sr {
 		rgb_t        previous{ 0, 0, 0 };
 		std::uint8_t run = 0;
 		for( std::uint32_t y = 0; y < height; ++y ) {
-			const auto* row = static_cast< const std::uint8_t* >( pixels ) + static_cast< std::size_t >( y ) * static_cast< std::size_t >( pitch );
+			const auto* row = static_cast< const std::uint8_t* >( pixels ) +
+			                  static_cast< std::size_t >( y ) * static_cast< std::size_t >( pitch );
 			for( std::uint32_t x = 0; x < width; ++x ) {
 				const rgb_t pixel{ row[ x * 4 + 2 ], row[ x * 4 + 1 ], row[ x * 4 ] };
 				const bool  last = y + 1 == height && x + 1 == width;
@@ -66,7 +68,8 @@ namespace p2sr {
 					const int  red_g  = red - green;
 					const int  blue_g = blue - green;
 					if( red >= -2 && red <= 1 && green >= -2 && green <= 1 && blue >= -2 && blue <= 1 )
-						out.push_back( static_cast< std::uint8_t >( 0x40 | ( red + 2 ) << 4 | ( green + 2 ) << 2 | ( blue + 2 ) ) );
+						out.push_back( static_cast< std::uint8_t >( 0x40 | ( red + 2 ) << 4 | ( green + 2 ) << 2 |
+						                                            ( blue + 2 ) ) );
 					else if( green >= -32 && green <= 31 && red_g >= -8 && red_g <= 7 && blue_g >= -8 && blue_g <= 7 ) {
 						out.push_back( static_cast< std::uint8_t >( 0x80 | ( green + 32 ) ) );
 						out.push_back( static_cast< std::uint8_t >( ( red_g + 8 ) << 4 | ( blue_g + 8 ) ) );
@@ -163,7 +166,8 @@ namespace p2sr {
 	void FrameRecorder::begin( IDirect3DDevice9* device ) {
 		IDirect3DSurface9* back_buffer{ };
 		D3DSURFACE_DESC    description{ };
-		const bool         read = SUCCEEDED( device->GetBackBuffer( 0, 0, D3DBACKBUFFER_TYPE_MONO, &back_buffer ) ) && SUCCEEDED( back_buffer->GetDesc( &description ) );
+		const bool         read = SUCCEEDED( device->GetBackBuffer( 0, 0, D3DBACKBUFFER_TYPE_MONO, &back_buffer ) ) &&
+		                  SUCCEEDED( back_buffer->GetDesc( &description ) );
 		if( back_buffer )
 			back_buffer->Release( );
 
@@ -173,9 +177,12 @@ namespace p2sr {
 		shared->m_height = description.Height;
 		bool ok          = read && ( description.Format == D3DFMT_X8R8G8B8 || description.Format == D3DFMT_A8R8G8B8 );
 		for( slot_t& slot : shared->m_slots )
-			ok = ok && SUCCEEDED( device->CreateOffscreenPlainSurface( description.Width, description.Height, description.Format, D3DPOOL_SYSTEMMEM, &slot.m_surface, nullptr ) );
+			ok = ok && SUCCEEDED( device->CreateOffscreenPlainSurface( description.Width, description.Height,
+			                                                           description.Format, D3DPOOL_SYSTEMMEM,
+			                                                           &slot.m_surface, nullptr ) );
 		if( ok && description.MultiSampleType != D3DMULTISAMPLE_NONE && !m_resolve )
-			ok = SUCCEEDED( device->CreateRenderTarget( description.Width, description.Height, description.Format, D3DMULTISAMPLE_NONE, 0, FALSE, &m_resolve, nullptr ) );
+			ok = SUCCEEDED( device->CreateRenderTarget( description.Width, description.Height, description.Format,
+			                                            D3DMULTISAMPLE_NONE, 0, FALSE, &m_resolve, nullptr ) );
 
 		m_shared          = shared;
 		m_last_step       = -1;
@@ -189,7 +196,9 @@ namespace p2sr {
 		m_recording       = ok;
 		if( !ok ) {
 			char summary[ 160 ];
-			std::snprintf( summary, sizeof( summary ), "not recorded: the back buffer (%ux%u, format %d) can't be copied\n", description.Width, description.Height, static_cast< int >( description.Format ) );
+			std::snprintf( summary, sizeof( summary ),
+			               "not recorded: the back buffer (%ux%u, format %d) can't be copied\n", description.Width,
+			               description.Height, static_cast< int >( description.Format ) );
 			shared->m_summary = summary;
 		}
 		for( std::size_t writer = 0; writer < writer_count; ++writer )
@@ -206,7 +215,7 @@ namespace p2sr {
 		}
 
 		IDirect3DSurface9* back_buffer{ };
-		bool               copied = free_slot && SUCCEEDED( device->GetBackBuffer( 0, 0, D3DBACKBUFFER_TYPE_MONO, &back_buffer ) );
+		bool copied = free_slot && SUCCEEDED( device->GetBackBuffer( 0, 0, D3DBACKBUFFER_TYPE_MONO, &back_buffer ) );
 		IDirect3DSurface9* source = back_buffer;
 		if( copied && m_resolve ) {
 			copied = SUCCEEDED( device->StretchRect( back_buffer, nullptr, m_resolve, nullptr, D3DTEXF_NONE ) );
@@ -264,10 +273,14 @@ namespace p2sr {
 		if( m_shared->m_summary.empty( ) ) {
 			const double seconds = m_ended - m_started;
 			char         summary[ 320 ];
-			std::snprintf( summary, sizeof( summary ),
-			               "fps %.3f\nsize %ux%u\nsaved %llu\ndropped %llu\nskipped %llu\ngame frames %llu\nseconds %.3f\ngame fps %.1f\nlongest frame ms %.1f\n", m_fps, m_shared->m_width,
-			               m_shared->m_height, static_cast< unsigned long long >( m_saved ), static_cast< unsigned long long >( m_dropped ), static_cast< unsigned long long >( m_skipped ),
-			               static_cast< unsigned long long >( m_frames_recorded ), seconds, seconds > 0.0 ? static_cast< double >( m_frames_recorded ) / seconds : 0.0, m_longest * 1000.0 );
+			std::snprintf(
+			    summary, sizeof( summary ),
+			    "fps %.3f\nsize %ux%u\nsaved %llu\ndropped %llu\nskipped %llu\ngame frames %llu\nseconds %.3f\ngame "
+			    "fps %.1f\nlongest frame ms %.1f\n",
+			    m_fps, m_shared->m_width, m_shared->m_height, static_cast< unsigned long long >( m_saved ),
+			    static_cast< unsigned long long >( m_dropped ), static_cast< unsigned long long >( m_skipped ),
+			    static_cast< unsigned long long >( m_frames_recorded ), seconds,
+			    seconds > 0.0 ? static_cast< double >( m_frames_recorded ) / seconds : 0.0, m_longest * 1000.0 );
 			m_shared->m_summary = summary;
 		}
 		m_shared->m_done.store( true, std::memory_order_release );
@@ -288,9 +301,12 @@ namespace p2sr {
 				image.clear( );
 				encode_qoi( slot.m_bits, shared->m_width, shared->m_height, slot.m_pitch, image );
 				char path_suffix[ 32 ];
-				std::snprintf( path_suffix, sizeof( path_suffix ), "_%05lld.qoi", static_cast< long long >( slot.m_step ) );
-				std::ofstream file{ std::filesystem::u8path( shared->m_prefix + path_suffix ), std::ios::binary | std::ios::trunc };
-				file.write( reinterpret_cast< const char* >( image.data( ) ), static_cast< std::streamsize >( image.size( ) ) );
+				std::snprintf( path_suffix, sizeof( path_suffix ), "_%05lld.qoi",
+				               static_cast< long long >( slot.m_step ) );
+				std::ofstream file{ std::filesystem::u8path( shared->m_prefix + path_suffix ),
+				                    std::ios::binary | std::ios::trunc };
+				file.write( reinterpret_cast< const char* >( image.data( ) ),
+				            static_cast< std::streamsize >( image.size( ) ) );
 				file.close( );
 				slot.m_state.store( slot_state_t::written, std::memory_order_release );
 				wrote = true;
@@ -298,7 +314,8 @@ namespace p2sr {
 
 			if( shared->m_done.load( std::memory_order_acquire ) ) {
 				if( shared->m_writers.fetch_sub( 1, std::memory_order_acq_rel ) == 1 ) {
-					std::ofstream summary{ std::filesystem::u8path( shared->m_prefix + ".txt" ), std::ios::binary | std::ios::trunc };
+					std::ofstream summary{ std::filesystem::u8path( shared->m_prefix + ".txt" ),
+					                       std::ios::binary | std::ios::trunc };
 					summary << shared->m_summary;
 				}
 				return;

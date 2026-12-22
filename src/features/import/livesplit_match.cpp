@@ -77,7 +77,8 @@ namespace p2sr::livesplit_import {
 					continue;
 
 				const std::string number = word + std::to_string( chapter );
-				if( starts_with( key, number.c_str( ) ) && ( key.size( ) == number.size( ) || key[ number.size( ) ] < '0' || key[ number.size( ) ] > '9' ) )
+				if( starts_with( key, number.c_str( ) ) &&
+				    ( key.size( ) == number.size( ) || key[ number.size( ) ] < '0' || key[ number.size( ) ] > '9' ) )
 					return true;
 			}
 			return false;
@@ -88,7 +89,8 @@ namespace p2sr::livesplit_import {
 		}
 
 		// the maps a run of the category plays, in order.
-		std::size_t route_maps( const fullgame::category_t& category, const char** maps, std::size_t capacity ) noexcept {
+		std::size_t route_maps( const fullgame::category_t& category, const char** maps,
+		                        std::size_t capacity ) noexcept {
 			std::size_t count = 0;
 			const auto  add   = [ & ]( const char* map ) {
                 if( count < capacity )
@@ -118,8 +120,7 @@ namespace p2sr::livesplit_import {
 			// the run ends in it too.
 			const std::uint8_t course    = fullgame::map_chapter( category.m_first_map );
 			const std::uint8_t first     = course ? course : 1;
-			const std::uint8_t last      = course ? course : category.m_end_count > 1 ? 6
-			                                                                          : 5;
+			const std::uint8_t last      = course ? course : category.m_end_count > 1 ? 6 : 5;
 			const bool         full_game = course == 0;
 			if( full_game )
 				add( category.m_first_map );
@@ -192,8 +193,9 @@ namespace p2sr::livesplit_import {
 				if( word.compare( 0, length, prefix ) != 0 )
 					continue;
 
-				const std::string rest = word.size( ) > length ? word.substr( length ) : index + 1 < list.size( ) ? list[ index + 1 ]
-				                                                                                                  : std::string{ };
+				const std::string rest = word.size( ) > length      ? word.substr( length )
+				                         : index + 1 < list.size( ) ? list[ index + 1 ]
+				                                                    : std::string{ };
 				if( !rest.empty( ) && rest.size( ) <= 2 && std::all_of( rest.begin( ), rest.end( ), []( char digit ) {
 					    return digit >= '0' && digit <= '9';
 				    } ) )
@@ -216,11 +218,13 @@ namespace p2sr::livesplit_import {
 				return false;
 			};
 
-			const bool solo    = has( "solo" );
-			const bool coop    = solo || has( "coop" ) || joined( "co", "op" ) || has( "cooperative" ) || has( "amc" ) || has( "course" ) || has( "courses" );
+			const bool solo = has( "solo" );
+			const bool coop = solo || has( "coop" ) || joined( "co", "op" ) || has( "cooperative" ) || has( "amc" ) ||
+			                  has( "course" ) || has( "courses" );
 			const bool no_sla  = has( "nosla" ) || joined( "no", "sla" );
 			const bool sla     = !no_sla && has( "sla" );
-			const int  chapter = number_after( list, "chapter" ) ? number_after( list, "chapter" ) : number_after( list, "ch" );
+			const int  chapter = number_after( list, "chapter" ) ? number_after( list, "chapter" )
+			                                                     : number_after( list, "ch" );
 			const int  course  = number_after( list, "course" );
 			char       id[ 24 ]{ };
 			if( coop ) {
@@ -238,7 +242,8 @@ namespace p2sr::livesplit_import {
 				std::snprintf( id, sizeof( id ), "%s_ch%d", sla ? "sp_sla" : "sp", chapter );
 			else if( sla )
 				copy_text( id, "sp_sla" );
-			else if( no_sla || has( "sp" ) || has( "singleplayer" ) || joined( "single", "player" ) || has( "inbounds" ) || has( "glitchless" ) || has( "oob" ) )
+			else if( no_sla || has( "sp" ) || has( "singleplayer" ) || joined( "single", "player" ) ||
+			         has( "inbounds" ) || has( "glitchless" ) || has( "oob" ) )
 				copy_text( id, "sp" );
 
 			return id[ 0 ] ? category_by_id( id ) : nullptr;
@@ -254,15 +259,15 @@ namespace p2sr::livesplit_import {
 
 		// named as the timer names them, a second visit's with " (2)".
 		std::array< timer::live_split_t, max_route > named{ };
-		const auto                                   add = [ & ]( const char* name, const char* map, std::uint8_t chapter ) {
-            if( route.m_count >= max_route )
-                return;
-            route_split_t& split = route.m_splits[ route.m_count ];
-            fullgame::unique_split_name( named.data( ), route.m_count, name, split.m_name, sizeof( split.m_name ) );
-            split.m_map     = map;
-            split.m_chapter = chapter;
-            copy_text( named[ route.m_count ].m_split.m_name, split.m_name );
-            ++route.m_count;
+		const auto add = [ & ]( const char* name, const char* map, std::uint8_t chapter ) {
+			if( route.m_count >= max_route )
+				return;
+			route_split_t& split = route.m_splits[ route.m_count ];
+			fullgame::unique_split_name( named.data( ), route.m_count, name, split.m_name, sizeof( split.m_name ) );
+			split.m_map     = map;
+			split.m_chapter = chapter;
+			copy_text( named[ route.m_count ].m_split.m_name, split.m_name );
+			++route.m_count;
 		};
 
 		char name[ max_store_split_name ];
@@ -311,9 +316,7 @@ namespace p2sr::livesplit_import {
 	std::string section_opened( const lss_run_t& run, std::size_t index ) {
 		// a section opens after the previous one's last segment (a name
 		// without a leading '-'), and ends at the first such name.
-		const auto ends = []( const std::string& name ) {
-			return name.empty( ) || name.front( ) != '-';
-		};
+		const auto ends = []( const std::string& name ) { return name.empty( ) || name.front( ) != '-'; };
 		if( index >= run.m_segments.size( ) || ( index > 0 && !ends( run.m_segments[ index - 1 ].m_name ) ) )
 			return { };
 		for( std::size_t last = index; last < run.m_segments.size( ); ++last ) {
@@ -340,7 +343,8 @@ namespace p2sr::livesplit_import {
 		// a chapter split: its number, or a name that starts with it
 		// ("Chapter 2: The Cold Boot").
 		const bool  coop         = coop_map( split.m_map );
-		const char* chapter_name = cm_chapter_name( coop ? cm_mode_t::coop : cm_mode_t::single_player, split.m_chapter );
+		const char* chapter_name = cm_chapter_name( coop ? cm_mode_t::coop : cm_mode_t::single_player,
+		                                            split.m_chapter );
 		if( chapter_name && std::strcmp( chapter_name, split.m_name ) == 0 )
 			return numbered( key, split.m_chapter, coop ) || ends_with( key, folded( chapter_name ).c_str( ) );
 
@@ -400,7 +404,8 @@ namespace p2sr::livesplit_import {
 			category_route( category, true, chapter_route );
 			const std::size_t by_map     = name_score( run, maps );
 			const std::size_t by_chapter = name_score( run, chapter_route );
-			return by_chapter > by_map || ( by_chapter == by_map && run.m_segments.size( ) == chapter_route.m_count && run.m_segments.size( ) != maps.m_count );
+			return by_chapter > by_map || ( by_chapter == by_map && run.m_segments.size( ) == chapter_route.m_count &&
+			                                run.m_segments.size( ) != maps.m_count );
 		};
 
 		chapters                   = false;
@@ -452,8 +457,8 @@ namespace p2sr::livesplit_import {
 		}
 	}
 
-	void build_import( const lss_run_t& run, const fullgame::category_t& category, const char* store_key, const route_t& route, const std::vector< std::int32_t >& match,
-	                   import_plan_t& plan ) {
+	void build_import( const lss_run_t& run, const fullgame::category_t& category, const char* store_key,
+	                   const route_t& route, const std::vector< std::int32_t >& match, import_plan_t& plan ) {
 		plan                    = { };
 		splits_import_t& import = plan.m_import;
 		copy_text( import.m_source, store_source );
@@ -480,7 +485,8 @@ namespace p2sr::livesplit_import {
 
 			// the segment is its split's whole segment only when it starts
 			// where the split's does.
-			const bool whole = index == 0 ? split == 0 : match[ index - 1 ] != skipped && match[ index - 1 ] == split - 1;
+			const bool whole = index == 0 ? split == 0
+			                              : match[ index - 1 ] != skipped && match[ index - 1 ] == split - 1;
 			if( whole && segment.m_gold_ticks != no_time ) {
 				split_t gold{ };
 				copy_text( gold.m_name, name );
@@ -492,9 +498,9 @@ namespace p2sr::livesplit_import {
 		// each finished attempt that beat every one before it, oldest first;
 		// the PB too when the history no longer holds it.
 		std::vector< lss_attempt_t > attempts = run.m_attempts;
-		std::stable_sort( attempts.begin( ), attempts.end( ), []( const lss_attempt_t& left, const lss_attempt_t& right ) {
-			return left.m_id < right.m_id;
-		} );
+		std::stable_sort(
+		    attempts.begin( ), attempts.end( ),
+		    []( const lss_attempt_t& left, const lss_attempt_t& right ) { return left.m_id < right.m_id; } );
 		std::int32_t best = no_time;
 		std::int64_t latest{ };
 		for( const lss_attempt_t& attempt : attempts ) {
@@ -537,7 +543,9 @@ namespace p2sr::livesplit_import {
 			++own_attempts;
 			own_finished += attempt.m_ticks != no_time ? 1 : 0;
 		}
-		import.m_attempts = std::max< std::uint32_t >( run.m_attempt_count, static_cast< std::uint32_t >( attempts.size( ) ) ) - own_attempts;
+		import.m_attempts = std::max< std::uint32_t >( run.m_attempt_count,
+		                                               static_cast< std::uint32_t >( attempts.size( ) ) ) -
+		                    own_attempts;
 		import.m_finished = std::min( import.m_finished - own_finished, import.m_attempts );
 	}
 
@@ -578,7 +586,8 @@ namespace p2sr::livesplit_import {
 			summary.m_finished += attempt.m_ticks != no_time ? 1 : 0;
 			// as group_sessions sees it: a finished run ends with its time.
 			const std::int64_t start = started( attempt );
-			spans.emplace_back( start, attempt.m_ticks != no_time ? start + attempt.m_ticks / store_ticks_per_second : ended( attempt ) );
+			spans.emplace_back( start, attempt.m_ticks != no_time ? start + attempt.m_ticks / store_ticks_per_second
+			                                                      : ended( attempt ) );
 		}
 		std::sort( spans.begin( ), spans.end( ) );
 		summary.m_resets   = summary.m_attempts - summary.m_finished;
@@ -590,7 +599,8 @@ namespace p2sr::livesplit_import {
 		return summary;
 	}
 
-	void build_attempts( const lss_run_t& run, const fullgame::category_t& category, const char* store_key, const route_t& route, const std::vector< std::int32_t >& match,
+	void build_attempts( const lss_run_t& run, const fullgame::category_t& category, const char* store_key,
+	                     const route_t& route, const std::vector< std::int32_t >& match,
 	                     std::vector< imported_attempt_t >& attempts, std::vector< split_t >& splits ) {
 		// each dated attempt's row, found by its id.
 		std::vector< const lss_attempt_t* > dated_attempts;
@@ -598,9 +608,10 @@ namespace p2sr::livesplit_import {
 			if( dated( attempt ) )
 				dated_attempts.push_back( &attempt );
 		}
-		std::stable_sort( dated_attempts.begin( ), dated_attempts.end( ), []( const lss_attempt_t* left, const lss_attempt_t* right ) {
-			return started( *left ) < started( *right );
-		} );
+		std::stable_sort( dated_attempts.begin( ), dated_attempts.end( ),
+		                  []( const lss_attempt_t* left, const lss_attempt_t* right ) {
+			                  return started( *left ) < started( *right );
+		                  } );
 		std::unordered_map< std::int32_t, std::size_t > by_id;
 		by_id.reserve( dated_attempts.size( ) );
 		for( std::size_t index = 0; index < dated_attempts.size( ); ++index )
@@ -648,7 +659,8 @@ namespace p2sr::livesplit_import {
 				}
 
 				const std::int32_t split = match[ segment ];
-				if( split == skipped || static_cast< std::size_t >( split ) >= route.m_count || out.m_split_count >= max_store_splits )
+				if( split == skipped || static_cast< std::size_t >( split ) >= route.m_count ||
+				    out.m_split_count >= max_store_splits )
 					continue;
 				split_t& at = splits.emplace_back( );
 				copy_text( at.m_name, route.m_splits[ split ].m_name );
@@ -658,15 +670,19 @@ namespace p2sr::livesplit_import {
 
 			// a reset's time: how long it ran, wall clock, and at least its last split.
 			const std::int64_t ran = ( ended( source ) - started( source ) ) * store_ticks_per_second;
-			out.m_attempt.m_ticks  = finished ? source.m_ticks : std::max< std::int32_t >( latest, static_cast< std::int32_t >( std::min< std::int64_t >( ran, INT32_MAX ) ) );
+			out.m_attempt.m_ticks =
+			    finished ? source.m_ticks
+			             : std::max< std::int32_t >(
+			                   latest, static_cast< std::int32_t >( std::min< std::int64_t >( ran, INT32_MAX ) ) );
 			attempts.push_back( out );
 		}
 	}
 
 	std::uint32_t group_sessions( std::vector< imported_attempt_t >& attempts ) {
-		std::stable_sort( attempts.begin( ), attempts.end( ), []( const imported_attempt_t& left, const imported_attempt_t& right ) {
-			return left.m_attempt.m_started_at < right.m_attempt.m_started_at;
-		} );
+		std::stable_sort( attempts.begin( ), attempts.end( ),
+		                  []( const imported_attempt_t& left, const imported_attempt_t& right ) {
+			                  return left.m_attempt.m_started_at < right.m_attempt.m_started_at;
+		                  } );
 		std::uint32_t sessions{ };
 		std::int64_t  last_end{ };
 		for( imported_attempt_t& attempt : attempts ) {

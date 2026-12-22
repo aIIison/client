@@ -44,7 +44,8 @@ namespace p2sr::tests {
 			hud::layout_named( layout_name, layout );
 			for( std::size_t index = 0; index < registry.count( ); ++index ) {
 				if( registry.element( index )->m_id == id )
-					return hud::format_setting( registry.placement( index, layout ), registry.options( index ), registry.values( index, layout ) );
+					return hud::format_setting( registry.placement( index, layout ), registry.options( index ),
+					                            registry.values( index, layout ) );
 			}
 			return { };
 		}
@@ -53,17 +54,19 @@ namespace p2sr::tests {
 		// held, and hold 0 exactly as the commands say.
 		bool test_hold_key( ) {
 			hud::key_hold_t key{ };
-			const bool      one_tick = hud::hold_key( key, true, 0.0, 0.1 ) && hud::hold_key( key, false, 0.016, 0.1 ) && hud::hold_key( key, false, 0.099, 0.1 ) &&
-			                      !hud::hold_key( key, false, 0.1, 0.1 );
+			const bool one_tick = hud::hold_key( key, true, 0.0, 0.1 ) && hud::hold_key( key, false, 0.016, 0.1 ) &&
+			                      hud::hold_key( key, false, 0.099, 0.1 ) && !hud::hold_key( key, false, 0.1, 0.1 );
 
 			// held for 0.5 s: lit until released, not one hold past it.
 			key                   = { };
-			const bool long_press = hud::hold_key( key, true, 1.0, 0.1 ) && hud::hold_key( key, true, 1.5, 0.1 ) && !hud::hold_key( key, false, 1.516, 0.1 );
+			const bool long_press = hud::hold_key( key, true, 1.0, 0.1 ) && hud::hold_key( key, true, 1.5, 0.1 ) &&
+			                        !hud::hold_key( key, false, 1.516, 0.1 );
 
 			// a second press restarts the hold.
 			key              = { };
-			const bool again = hud::hold_key( key, true, 2.0, 0.1 ) && hud::hold_key( key, false, 2.05, 0.1 ) && hud::hold_key( key, true, 2.08, 0.1 ) &&
-			                   hud::hold_key( key, false, 2.17, 0.1 ) && !hud::hold_key( key, false, 2.181, 0.1 );
+			const bool again = hud::hold_key( key, true, 2.0, 0.1 ) && hud::hold_key( key, false, 2.05, 0.1 ) &&
+			                   hud::hold_key( key, true, 2.08, 0.1 ) && hud::hold_key( key, false, 2.17, 0.1 ) &&
+			                   !hud::hold_key( key, false, 2.181, 0.1 );
 
 			key              = { };
 			const bool exact = hud::hold_key( key, true, 3.0, 0.0 ) && !hud::hold_key( key, false, 3.016, 0.0 );
@@ -148,7 +151,9 @@ namespace p2sr::tests {
 			rig.frame( false );
 			const bool fed = shown && rig.m_hud.pushes( ) == again + 4;
 			if( !unfed || !fed )
-				std::printf( "  unfed=%d fed=%d pushes %llu -> %llu\n", unfed, fed, static_cast< unsigned long long >( again ), static_cast< unsigned long long >( rig.m_hud.pushes( ) ) );
+				std::printf( "  unfed=%d fed=%d pushes %llu -> %llu\n", unfed, fed,
+				             static_cast< unsigned long long >( again ),
+				             static_cast< unsigned long long >( rig.m_hud.pushes( ) ) );
 
 			return unfed && fed;
 		}
@@ -193,9 +198,10 @@ namespace p2sr::tests {
 		bool test_inputs_hold_moved( ) {
 			TempFolder   folder{ "hud_inputs_hold" };
 			inputs_rig_t rig;
-			rig.m_user_data        = folder.path( );
-			const setting_id_t old = rig.m_config.add( { "hud_inputs_hold", "client", "HUD", "Inputs: shortest press shown", "Old.", setting_type_t::integer,
-			                                             100.0, 0.0, 1000.0, nullptr } );
+			rig.m_user_data = folder.path( );
+			const setting_id_t old =
+			    rig.m_config.add( { "hud_inputs_hold", "client", "HUD", "Inputs: shortest press shown", "Old.",
+			                        setting_type_t::integer, 100.0, 0.0, 1000.0, nullptr } );
 			if( old == invalid_setting || !rig.m_config.set_integer( old, 250 ) || !rig.start( ) )
 				return false;
 
@@ -206,7 +212,7 @@ namespace p2sr::tests {
 					inputs = index;
 			}
 			const std::size_t hold = registry.options( inputs ).find( "hold" );
-			bool              ok   = inputs < registry.count( ) && rig.m_config.integer( old ) == hud::default_input_hold_ms;
+			bool ok = inputs < registry.count( ) && rig.m_config.integer( old ) == hud::default_input_hold_ms;
 			for( std::size_t layout = 0; layout < hud::layout_count; ++layout )
 				ok = ok && registry.values( inputs, static_cast< hud::layout_id_t >( layout ) )[ hold ] == 250;
 			// 250 ms: fifteen frames.
@@ -214,7 +220,8 @@ namespace p2sr::tests {
 			rig.m_hud.remove( );
 
 			// a second start reads it from hud_layouts.json and moves nothing more.
-			ok = ok && rig.start( ) && registry.values( inputs, hud::layout_id_t::practice )[ hold ] == 250 && rig.m_config.integer( old ) == hud::default_input_hold_ms;
+			ok = ok && rig.start( ) && registry.values( inputs, hud::layout_id_t::practice )[ hold ] == 250 &&
+			     rig.m_config.integer( old ) == hud::default_input_hold_ms;
 			return ok;
 		}
 
@@ -227,7 +234,8 @@ namespace p2sr::tests {
 
 			rig.m_state.m_player.m_buttons = button_forward | button_duck;
 			rig.frame( false );
-			const bool held = rig.m_hud.key( 0 ) && rig.m_hud.key( 5 ) && !rig.m_hud.key( 1 ) && !rig.m_hud.key( hud::Hud::key_jump );
+			const bool held = rig.m_hud.key( 0 ) && rig.m_hud.key( 5 ) && !rig.m_hud.key( 1 ) &&
+			                  !rig.m_hud.key( hud::Hud::key_jump );
 
 			// released after ten frames: off once the hold from the press start is over.
 			for( int frame = 0; frame < 10; ++frame )
@@ -242,7 +250,8 @@ namespace p2sr::tests {
 		}
 
 		bool same_box( const hud::box_t& a, const hud::box_t& b ) {
-			return near( a.m_x, b.m_x ) && near( a.m_y, b.m_y ) && near( a.m_width, b.m_width ) && near( a.m_height, b.m_height );
+			return near( a.m_x, b.m_x ) && near( a.m_y, b.m_y ) && near( a.m_width, b.m_width ) &&
+			       near( a.m_height, b.m_height );
 		}
 
 		// one stored layout on three screens: 16:9, ultrawide 21:9 and 5:4,
@@ -262,11 +271,13 @@ namespace p2sr::tests {
 				// top right, 2.5% in from the right and 4% down: the right edge
 				// stays 2.5% of the width from the screen's right edge.
 				const box_t right = layout_box( { anchor_t::top_right, -0.025f, 0.04f }, w, h, width, height );
-				ok                = ok && near( width - ( right.m_x + right.m_width ), 0.025f * width ) && near( right.m_y, 0.04f * height );
+				ok                = ok && near( width - ( right.m_x + right.m_width ), 0.025f * width ) &&
+				     near( right.m_y, 0.04f * height );
 
 				// bottom centre, 5% up: centred, the bottom edge 5% above the screen's.
 				const box_t bottom = layout_box( { anchor_t::bottom, 0.0f, -0.05f }, w, h, width, height );
-				ok                 = ok && near( bottom.m_x + bottom.m_width * 0.5f, width * 0.5f ) && near( height - ( bottom.m_y + bottom.m_height ), 0.05f * height );
+				ok                 = ok && near( bottom.m_x + bottom.m_width * 0.5f, width * 0.5f ) &&
+				     near( height - ( bottom.m_y + bottom.m_height ), 0.05f * height );
 
 				// top left: the old top-left fractions, unchanged.
 				const box_t left = layout_box( { anchor_t::top_left, 0.025f, 0.044f }, w, h, width, height );
@@ -282,12 +293,16 @@ namespace p2sr::tests {
 
 			// anchors by name, the choice list and the nearest anchor by thirds.
 			anchor_t   named{ };
-			const bool names = anchor_named( "bottom_right", named ) && named == anchor_t::bottom_right && !anchor_named( "middle", named ) &&
-			                   std::strcmp( anchor_choices( )[ 4 ].m_id, "center" ) == 0 && std::strcmp( anchor_label( anchor_t::top ), "Top" ) == 0 && anchor_x( anchor_t::right ) == 1.0f &&
-			                   anchor_y( anchor_t::right ) == 0.5f && anchor_name( anchor_t::count ) == nullptr;
-			const bool thirds = nearest_anchor( { 1400.0f, 20.0f, 160.0f, 40.0f }, 1600.0f, 900.0f ) == anchor_t::top_right &&
-			                    nearest_anchor( { 700.0f, 800.0f, 200.0f, 60.0f }, 1600.0f, 900.0f ) == anchor_t::bottom &&
-			                    nearest_anchor( { 40.0f, 400.0f, 100.0f, 100.0f }, 1600.0f, 900.0f ) == anchor_t::left;
+			const bool names = anchor_named( "bottom_right", named ) && named == anchor_t::bottom_right &&
+			                   !anchor_named( "middle", named ) &&
+			                   std::strcmp( anchor_choices( )[ 4 ].m_id, "center" ) == 0 &&
+			                   std::strcmp( anchor_label( anchor_t::top ), "Top" ) == 0 &&
+			                   anchor_x( anchor_t::right ) == 1.0f && anchor_y( anchor_t::right ) == 0.5f &&
+			                   anchor_name( anchor_t::count ) == nullptr;
+			const bool thirds =
+			    nearest_anchor( { 1400.0f, 20.0f, 160.0f, 40.0f }, 1600.0f, 900.0f ) == anchor_t::top_right &&
+			    nearest_anchor( { 700.0f, 800.0f, 200.0f, 60.0f }, 1600.0f, 900.0f ) == anchor_t::bottom &&
+			    nearest_anchor( { 40.0f, 400.0f, 100.0f, 100.0f }, 1600.0f, 900.0f ) == anchor_t::left;
 
 			return ok && names && thirds;
 		}
@@ -311,7 +326,8 @@ namespace p2sr::tests {
 				const float    spot_y = ( ay + layout.m_y ) * height;
 				for( const auto& size : sizes ) {
 					const box_t box = layout_box( layout, size[ 0 ], size[ 1 ], width, height );
-					ok              = ok && near( box.m_x + ax * box.m_width, spot_x ) && near( box.m_y + ay * box.m_height, spot_y );
+					ok              = ok && near( box.m_x + ax * box.m_width, spot_x ) &&
+					     near( box.m_y + ay * box.m_height, spot_y );
 				}
 			}
 
@@ -344,8 +360,10 @@ namespace p2sr::tests {
 			if( !hud.install( sources ) )
 				return false;
 
-			const bool anchored = at( "timer", hud::anchor_t::top_left, 0.025f, 0.044f ) && at( "status", hud::anchor_t::top_right, -0.025f, 0.044f ) &&
-			                      at( "inputs", hud::anchor_t::bottom_left, 0.025f, -0.044f ) && at( "speed", hud::anchor_t::bottom, 0.0f, -0.044f ) &&
+			const bool anchored = at( "timer", hud::anchor_t::top_left, 0.025f, 0.044f ) &&
+			                      at( "status", hud::anchor_t::top_right, -0.025f, 0.044f ) &&
+			                      at( "inputs", hud::anchor_t::bottom_left, 0.025f, -0.044f ) &&
+			                      at( "speed", hud::anchor_t::bottom, 0.0f, -0.044f ) &&
 			                      at( "attempt", hud::anchor_t::bottom_right, -0.025f, -0.044f );
 			hud.remove( );
 
@@ -358,25 +376,31 @@ namespace p2sr::tests {
 		// changing, nothing else; and the names and setting text read back.
 		bool test_layout_choice( ) {
 			using hud::layout_id_t;
-			const bool choose = hud::choose_layout( run_mode_t::run, true ) == layout_id_t::challenge_mode && hud::choose_layout( run_mode_t::run, false ) == layout_id_t::fullgame &&
-			                    hud::choose_layout( run_mode_t::practice, true ) == layout_id_t::practice && hud::choose_layout( run_mode_t::practice, false ) == layout_id_t::practice;
+			const bool choose = hud::choose_layout( run_mode_t::run, true ) == layout_id_t::challenge_mode &&
+			                    hud::choose_layout( run_mode_t::run, false ) == layout_id_t::fullgame &&
+			                    hud::choose_layout( run_mode_t::practice, true ) == layout_id_t::practice &&
+			                    hud::choose_layout( run_mode_t::practice, false ) == layout_id_t::practice;
 
 			bool names = true;
 			for( std::size_t index = 0; index < hud::layout_count; ++index ) {
 				layout_id_t named{ };
-				names = names && hud::layout_named( hud::layout_name( static_cast< layout_id_t >( index ) ), named ) && named == static_cast< layout_id_t >( index ) &&
-				        hud::layout_label( named ) != nullptr;
+				names = names && hud::layout_named( hud::layout_name( static_cast< layout_id_t >( index ) ), named ) &&
+				        named == static_cast< layout_id_t >( index ) && hud::layout_label( named ) != nullptr;
 			}
 			layout_id_t coop{ };
-			names = names && !hud::layout_named( "coop", coop ) && !hud::layout_named( nullptr, coop ) && !hud::layout_name( layout_id_t::count );
+			names = names && !hud::layout_named( "coop", coop ) && !hud::layout_named( nullptr, coop ) &&
+			        !hud::layout_name( layout_id_t::count );
 
 			const hud::placement_t placement{ { hud::anchor_t::top_right, -0.025f, 0.044f }, true };
 			hud::placement_t       read{ };
-			const bool             text = hud::format_placement( placement ) == "1 top_right -0.025 0.044" && hud::parse_placement( "1 top_right -0.025 0.044", read ) &&
-			                  hud::same_placement( read, placement ) && hud::parse_placement( "0 center 0 -0.5", read ) && !read.m_visible && read.m_layout.m_anchor == hud::anchor_t::center &&
-			                  !hud::parse_placement( "1 top_right 0.1", read ) && !hud::parse_placement( "2 top_left 0 0", read ) && !hud::parse_placement( "1 top_left 0 0 0", read ) &&
-			                  !hud::parse_placement( "1 top_left 1.5 0", read ) && !hud::parse_placement( "1 nowhere 0 0", read ) && !hud::parse_placement( nullptr, read ) &&
-			                  read.m_layout.m_anchor == hud::anchor_t::center;
+			const bool             text =
+			    hud::format_placement( placement ) == "1 top_right -0.025 0.044" &&
+			    hud::parse_placement( "1 top_right -0.025 0.044", read ) && hud::same_placement( read, placement ) &&
+			    hud::parse_placement( "0 center 0 -0.5", read ) && !read.m_visible &&
+			    read.m_layout.m_anchor == hud::anchor_t::center && !hud::parse_placement( "1 top_right 0.1", read ) &&
+			    !hud::parse_placement( "2 top_left 0 0", read ) && !hud::parse_placement( "1 top_left 0 0 0", read ) &&
+			    !hud::parse_placement( "1 top_left 1.5 0", read ) && !hud::parse_placement( "1 nowhere 0 0", read ) &&
+			    !hud::parse_placement( nullptr, read ) && read.m_layout.m_anchor == hud::anchor_t::center;
 
 			// a coop host in a challenge mode map: the challenge mode layout.
 			Events             events;
@@ -396,7 +420,8 @@ namespace p2sr::tests {
                 events.dispatch( frame_event_t{ 0, 0.016f, &state } );
                 return hud.layout( );
 			};
-			const bool coop_cm = frame( ) == layout_id_t::challenge_mode && hud.registry( ).selected( ) == layout_id_t::challenge_mode;
+			const bool coop_cm = frame( ) == layout_id_t::challenge_mode &&
+			                     hud.registry( ).selected( ) == layout_id_t::challenge_mode;
 
 			// the pause menu's switch to practice and back, then a fullgame map.
 			events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
@@ -404,7 +429,8 @@ namespace p2sr::tests {
 			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
 			const bool run = hud.layout( ) == layout_id_t::challenge_mode;
 			// the status chips sit elsewhere in the fullgame layout, so they move.
-			hud.registry( ).set_placement( 1, layout_id_t::fullgame, { { hud::anchor_t::top_left, 0.1f, 0.1f }, true } );
+			hud.registry( ).set_placement( 1, layout_id_t::fullgame,
+			                               { { hud::anchor_t::top_left, 0.1f, 0.1f }, true } );
 			state.m_challenge_mode = false;
 			const bool fullgame    = frame( ) == layout_id_t::fullgame;
 
@@ -434,7 +460,8 @@ namespace p2sr::tests {
 			sources.m_config = &config;
 			sources.m_events = &events;
 			fullgame::FullgameHud fullgame_hud;
-			if( !hud.install( sources ) || !timer.install( { &events, nullptr, &config, nullptr } ) || !fullgame_hud.install( ui, events, hud.registry( ), timer ) )
+			if( !hud.install( sources ) || !timer.install( { &events, nullptr, &config, nullptr } ) ||
+			    !fullgame_hud.install( ui, events, hud.registry( ), timer ) )
 				return false;
 
 			const hud::HudRegistry& registry = hud.registry( );
@@ -446,9 +473,14 @@ namespace p2sr::tests {
                 return false;
 			};
 			using hud::layout_id_t;
-			const bool cm       = shows( "timer", layout_id_t::challenge_mode ) && !shows( "fullgame", layout_id_t::challenge_mode ) && shows( "status", layout_id_t::challenge_mode );
-			const bool full     = shows( "fullgame", layout_id_t::fullgame ) && !shows( "timer", layout_id_t::fullgame ) && shows( "status", layout_id_t::fullgame );
-			const bool practice = shows( "timer", layout_id_t::practice ) && !shows( "fullgame", layout_id_t::practice ) && shows( "status", layout_id_t::practice );
+			const bool cm = shows( "timer", layout_id_t::challenge_mode ) &&
+			                !shows( "fullgame", layout_id_t::challenge_mode ) &&
+			                shows( "status", layout_id_t::challenge_mode );
+			const bool full = shows( "fullgame", layout_id_t::fullgame ) && !shows( "timer", layout_id_t::fullgame ) &&
+			                  shows( "status", layout_id_t::fullgame );
+			const bool practice = shows( "timer", layout_id_t::practice ) &&
+			                      !shows( "fullgame", layout_id_t::practice ) &&
+			                      shows( "status", layout_id_t::practice );
 			// a lighter default (#802): no inputs, speed, velocity or attempt
 			// in any mode's layout; each is in the editor's picker.
 			bool light = true;
@@ -456,7 +488,8 @@ namespace p2sr::tests {
 				for( const char* id : { "inputs", "speed", "velocity", "attempt" } )
 					light = light && !shows( id, static_cast< layout_id_t >( index ) );
 			}
-			const bool corner = stored_text( registry, "fullgame", "fullgame" ) == "1 top_left 0.025 0.044" && stored_text( registry, "cm", "fullgame" ) == "0 top_left 0.025 0.044";
+			const bool corner = stored_text( registry, "fullgame", "fullgame" ) == "1 top_left 0.025 0.044" &&
+			                    stored_text( registry, "cm", "fullgame" ) == "0 top_left 0.025 0.044";
 			fullgame_hud.remove( );
 			timer.remove( );
 			hud.remove( );
@@ -508,7 +541,9 @@ namespace p2sr::tests {
 			const bool kept  = registry.placement( 0, hud::layout_id_t::practice ).m_visible;
 			hud.remove( );
 			if( story != 0 || preview != 2 || after != 0 || challenge != 2 || run != 0 || again != 0 || !kept )
-				std::printf( "    practice out of challenge mode: story %d preview %d after %d challenge %d run %d again %d kept %d\n", story, preview, after, challenge, run, again, kept );
+				std::printf( "    practice out of challenge mode: story %d preview %d after %d challenge %d run %d "
+				             "again %d kept %d\n",
+				             story, preview, after, challenge, run, again, kept );
 			return story == 0 && preview == 2 && after == 0 && challenge == 2 && run == 0 && again == 0 && kept;
 		}
 
@@ -520,8 +555,11 @@ namespace p2sr::tests {
 		bool test_single_layout_migration( ) {
 			using hud::layout_id_t;
 			TempFolder folder{ "hud_single_layout" };
-			write_file( folder.file( config_file_name ), "version = 2\nhud_status_anchor = top_left\nhud_status_x = 0.805\nhud_status_y = 0.044\nhud_attempt_anchor = top_left\n"
-			                                             "hud_attempt_x = 0.5\nhud_attempt_y = 0.5\nhud_attempt_visible = 1\nhud_speed_visible = 1\nhud_inputs_visible = 0\nhud_timer_x = 0.3\nhud_fullgame_x = 0.1\nhud_fullgame_y = 0.3\n" );
+			write_file( folder.file( config_file_name ),
+			            "version = 2\nhud_status_anchor = top_left\nhud_status_x = 0.805\nhud_status_y = "
+			            "0.044\nhud_attempt_anchor = top_left\n"
+			            "hud_attempt_x = 0.5\nhud_attempt_y = 0.5\nhud_attempt_visible = 1\nhud_speed_visible = "
+			            "1\nhud_inputs_visible = 0\nhud_timer_x = 0.3\nhud_fullgame_x = 0.1\nhud_fullgame_y = 0.3\n" );
 			const auto check = [ & ]( bool first ) {
 				Config             config;
 				Events             events;
@@ -534,32 +572,41 @@ namespace p2sr::tests {
 				sources.m_events    = &events;
 				sources.m_user_data = folder.path( );
 				fullgame::FullgameHud fullgame_hud;
-				if( !config.load( folder.path( ) ) || !hud.install( sources ) || !timer.install( { &events, nullptr, &config, nullptr } ) ||
+				if( !config.load( folder.path( ) ) || !hud.install( sources ) ||
+				    !timer.install( { &events, nullptr, &config, nullptr } ) ||
 				    !fullgame_hud.install( ui, events, hud.registry( ), timer ) )
 					return false;
 
 				const hud::HudRegistry& registry = hud.registry( );
-				const auto              at       = [ & ]( const char* id, layout_id_t layout, bool visible, hud::anchor_t anchor, float x, float y ) {
-                    for( std::size_t index = 0; index < registry.count( ); ++index ) {
-                        if( registry.element( index )->m_id == id ) {
-                            const hud::placement_t place = registry.placement( index, layout );
-                            return place.m_visible == visible && place.m_layout.m_anchor == anchor && near( place.m_layout.m_x, x, 0.0001f ) && near( place.m_layout.m_y, y, 0.0001f );
-                        }
-                    }
-                    return false;
+				const auto at = [ & ]( const char* id, layout_id_t layout, bool visible, hud::anchor_t anchor, float x,
+				                       float y ) {
+					for( std::size_t index = 0; index < registry.count( ); ++index ) {
+						if( registry.element( index )->m_id == id ) {
+							const hud::placement_t place = registry.placement( index, layout );
+							return place.m_visible == visible && place.m_layout.m_anchor == anchor &&
+							       near( place.m_layout.m_x, x, 0.0001f ) && near( place.m_layout.m_y, y, 0.0001f );
+						}
+					}
+					return false;
 				};
 				bool ok = true;
 				for( std::size_t index = 0; index < hud::layout_count; ++index ) {
 					const auto layout  = static_cast< layout_id_t >( index );
 					const bool chamber = layout != layout_id_t::fullgame;
-					ok                 = ok && at( "status", layout, true, hud::anchor_t::top_right, -0.025f, 0.044f ) && at( "speed", layout, true, hud::anchor_t::bottom, 0.0f, -0.044f ) &&
-					     at( "inputs", layout, false, hud::anchor_t::bottom_left, 0.025f, -0.044f ) && at( "attempt", layout, chamber, hud::anchor_t::top_left, 0.5f, 0.5f ) &&
-					     at( "timer", layout, chamber, hud::anchor_t::top_left, 0.3f, 0.044f ) && at( "fullgame", layout, !chamber, hud::anchor_t::top_left, 0.1f, 0.3f );
+					ok = ok && at( "status", layout, true, hud::anchor_t::top_right, -0.025f, 0.044f ) &&
+					     at( "speed", layout, true, hud::anchor_t::bottom, 0.0f, -0.044f ) &&
+					     at( "inputs", layout, false, hud::anchor_t::bottom_left, 0.025f, -0.044f ) &&
+					     at( "attempt", layout, chamber, hud::anchor_t::top_left, 0.5f, 0.5f ) &&
+					     at( "timer", layout, chamber, hud::anchor_t::top_left, 0.3f, 0.044f ) &&
+					     at( "fullgame", layout, !chamber, hud::anchor_t::top_left, 0.1f, 0.3f );
 				}
 				// the first start reset them; the second doesn't register them.
-				const bool reset = first ? near( config.decimal( config.find( "hud_timer_x" ) ), 0.025f ) && !config.toggle( config.find( "hud_inputs_visible" ) ) &&
-				                               std::strcmp( config.text( config.find( "hud_attempt_anchor" ) ), "bottom_right" ) == 0
-				                         : config.find( "hud_timer_x" ) == invalid_setting && config.find( "hud.cm.timer" ) == invalid_setting;
+				const bool reset = first ? near( config.decimal( config.find( "hud_timer_x" ) ), 0.025f ) &&
+				                               !config.toggle( config.find( "hud_inputs_visible" ) ) &&
+				                               std::strcmp( config.text( config.find( "hud_attempt_anchor" ) ),
+				                                            "bottom_right" ) == 0
+				                         : config.find( "hud_timer_x" ) == invalid_setting &&
+				                               config.find( "hud.cm.timer" ) == invalid_setting;
 				if( first && !config.save( ) )
 					return false;
 
@@ -581,16 +628,20 @@ namespace p2sr::tests {
 
 			// 5 px from the left edge: snaps onto it, with a vertical guide at 0.
 			snap_t     snap = snap_box( { 5.0f, 300.0f, 200.0f, 100.0f }, nullptr, 0, width, height, margin, distance );
-			const bool edge = near( snap.m_box.m_x, 0.0f ) && near( snap.m_box.m_y, 300.0f ) && snap.m_guide_count == 1 && snap.m_guides[ 0 ].m_vertical &&
-			                  near( snap.m_guides[ 0 ].m_position, 0.0f ) && snap.m_guides[ 0 ].m_source == guide_source_t::screen_edge;
+			const bool edge = near( snap.m_box.m_x, 0.0f ) && near( snap.m_box.m_y, 300.0f ) &&
+			                  snap.m_guide_count == 1 && snap.m_guides[ 0 ].m_vertical &&
+			                  near( snap.m_guides[ 0 ].m_position, 0.0f ) &&
+			                  snap.m_guides[ 0 ].m_source == guide_source_t::screen_edge;
 
 			// centre 6 px right of the screen's centre: centred.
-			snap              = snap_box( { 706.0f, 300.0f, 200.0f, 100.0f }, nullptr, 0, width, height, margin, distance );
-			const bool centre = near( snap.m_box.m_x, 700.0f ) && snap.m_guide_count == 1 && snap.m_guides[ 0 ].m_source == guide_source_t::screen_center;
+			snap = snap_box( { 706.0f, 300.0f, 200.0f, 100.0f }, nullptr, 0, width, height, margin, distance );
+			const bool centre = near( snap.m_box.m_x, 700.0f ) && snap.m_guide_count == 1 &&
+			                    snap.m_guides[ 0 ].m_source == guide_source_t::screen_center;
 
 			// bottom edge 3 px past the safe margin: onto it, horizontal guide at 860.
-			snap              = snap_box( { 300.0f, 763.0f, 200.0f, 100.0f }, nullptr, 0, width, height, margin, distance );
-			const bool safety = near( snap.m_box.m_y, 760.0f ) && snap.m_guide_count == 1 && !snap.m_guides[ 0 ].m_vertical && near( snap.m_guides[ 0 ].m_position, 860.0f ) &&
+			snap = snap_box( { 300.0f, 763.0f, 200.0f, 100.0f }, nullptr, 0, width, height, margin, distance );
+			const bool safety = near( snap.m_box.m_y, 760.0f ) && snap.m_guide_count == 1 &&
+			                    !snap.m_guides[ 0 ].m_vertical && near( snap.m_guides[ 0 ].m_position, 860.0f ) &&
 			                    snap.m_guides[ 0 ].m_source == guide_source_t::safe_margin;
 
 			// another element: its right edge (520) and top (200); both snap.
@@ -602,8 +653,9 @@ namespace p2sr::tests {
 			const bool element = near( snap.m_box.m_x, 520.0f ) && near( snap.m_box.m_y, 200.0f ) && both_guides;
 
 			// out of reach of everything: stays, no guides.
-			snap             = snap_box( { 250.0f, 333.0f, 200.0f, 100.0f }, other, 1, width, height, margin, distance );
-			const bool stays = near( snap.m_box.m_x, 250.0f ) && near( snap.m_box.m_y, 333.0f ) && snap.m_guide_count == 0;
+			snap = snap_box( { 250.0f, 333.0f, 200.0f, 100.0f }, other, 1, width, height, margin, distance );
+			const bool stays = near( snap.m_box.m_x, 250.0f ) && near( snap.m_box.m_y, 333.0f ) &&
+			                   snap.m_guide_count == 0;
 
 			// Alt: no snapping and no guides, even 2 px from an edge.
 			snap            = snap_box( { 2.0f, 300.0f, 200.0f, 100.0f }, other, 1, width, height, 0.0f, 0.0f );
@@ -611,12 +663,17 @@ namespace p2sr::tests {
 
 			// dragged past the corner: back on the screen, snapping or not.
 			snap               = snap_box( { 1500.0f, -60.0f, 200.0f, 100.0f }, nullptr, 0, width, height, 0.0f, 0.0f );
-			const bool clamped = same_box( snap.m_box, { 1400.0f, 0.0f, 200.0f, 100.0f } ) && same_box( clamp_box( { -50.0f, 870.0f, 200.0f, 100.0f }, width, height ), { 0.0f, 800.0f, 200.0f, 100.0f } ) &&
-			                     same_box( clamp_box( { 30.0f, 30.0f, 2000.0f, 100.0f }, width, height ), { 0.0f, 30.0f, 2000.0f, 100.0f } );
+			const bool clamped = same_box( snap.m_box, { 1400.0f, 0.0f, 200.0f, 100.0f } ) &&
+			                     same_box( clamp_box( { -50.0f, 870.0f, 200.0f, 100.0f }, width, height ),
+			                               { 0.0f, 800.0f, 200.0f, 100.0f } ) &&
+			                     same_box( clamp_box( { 30.0f, 30.0f, 2000.0f, 100.0f }, width, height ),
+			                               { 0.0f, 30.0f, 2000.0f, 100.0f } );
 
 			// the topmost box under a point; empty boxes are never hit.
-			const box_t boxes[]{ { 0.0f, 0.0f, 100.0f, 100.0f }, { 50.0f, 50.0f, 100.0f, 100.0f }, { 60.0f, 60.0f, 0.0f, 0.0f } };
-			const bool  hits = hit_box( boxes, 3, 70.0f, 70.0f ) == 1 && hit_box( boxes, 3, 10.0f, 10.0f ) == 0 && hit_box( boxes, 3, 300.0f, 10.0f ) == -1 && hit_box( nullptr, 0, 1.0f, 1.0f ) == -1;
+			const box_t boxes[]{
+			    { 0.0f, 0.0f, 100.0f, 100.0f }, { 50.0f, 50.0f, 100.0f, 100.0f }, { 60.0f, 60.0f, 0.0f, 0.0f } };
+			const bool hits = hit_box( boxes, 3, 70.0f, 70.0f ) == 1 && hit_box( boxes, 3, 10.0f, 10.0f ) == 0 &&
+			                  hit_box( boxes, 3, 300.0f, 10.0f ) == -1 && hit_box( nullptr, 0, 1.0f, 1.0f ) == -1;
 
 			return edge && centre && safety && element && stays && free && clamped && hits;
 		}
@@ -630,32 +687,44 @@ namespace p2sr::tests {
 			Ui               ui;
 			hud::HudRegistry registry;
 			registry.install( ui, nullptr );
-			const bool added = registry.add( { "timer", "screens/hud/timer.rml", "Timer", 0.025f, 0.044f, true } ) &&
-			                   registry.add( { "hud_value_chip", "/mods/hud_value/chip.rml", "Value chip", 0.4f, 0.2f, true } );
+			const bool added =
+			    registry.add( { "timer", "screens/hud/timer.rml", "Timer", 0.025f, 0.044f, true } ) &&
+			    registry.add( { "hud_value_chip", "/mods/hud_value/chip.rml", "Value chip", 0.4f, 0.2f, true } );
 
-			const bool fresh = added && stored_text( registry, "cm", "timer" ) == "1 top_left 0.025 0.044" && registry.selected( ) == layout_id_t::challenge_mode &&
-			                   registry.layout( 0 ).m_anchor == hud::anchor_t::top_left && near( registry.layout( 0 ).m_x, 0.025f );
+			const bool fresh = added && stored_text( registry, "cm", "timer" ) == "1 top_left 0.025 0.044" &&
+			                   registry.selected( ) == layout_id_t::challenge_mode &&
+			                   registry.layout( 0 ).m_anchor == hud::anchor_t::top_left &&
+			                   near( registry.layout( 0 ).m_x, 0.025f );
 
 			// a layout anchored to the bottom right, in this layout alone.
-			const bool set = registry.set_layout( 1, { hud::anchor_t::bottom_right, -0.02f, -0.05f } ) && stored_text( registry, "cm", "hud_value_chip" ) == "1 bottom_right -0.02 -0.05" &&
-			                 registry.layout( 1 ).m_anchor == hud::anchor_t::bottom_right && registry.placement( 1, layout_id_t::fullgame ).m_layout.m_anchor == hud::anchor_t::top_left;
-			const bool refuse = !registry.set_layout( 1, { hud::anchor_t::top_left, 1.5f, 0.0f } ) && !registry.set_layout( 7, { } ) &&
-			                    !registry.set_placement( 0, layout_id_t::count, { } );
-			const bool hidden = registry.set_visible( 1, false ) && !registry.visible( 1 ) && registry.placement( 1, layout_id_t::practice ).m_visible;
+			const bool set = registry.set_layout( 1, { hud::anchor_t::bottom_right, -0.02f, -0.05f } ) &&
+			                 stored_text( registry, "cm", "hud_value_chip" ) == "1 bottom_right -0.02 -0.05" &&
+			                 registry.layout( 1 ).m_anchor == hud::anchor_t::bottom_right &&
+			                 registry.placement( 1, layout_id_t::fullgame ).m_layout.m_anchor ==
+			                     hud::anchor_t::top_left;
+			const bool refuse = !registry.set_layout( 1, { hud::anchor_t::top_left, 1.5f, 0.0f } ) &&
+			                    !registry.set_layout( 7, { } ) && !registry.set_placement( 0, layout_id_t::count, { } );
+			const bool hidden = registry.set_visible( 1, false ) && !registry.visible( 1 ) &&
+			                    registry.placement( 1, layout_id_t::practice ).m_visible;
 
 			// another layout shows its own placements; reset changes only it.
 			registry.select( layout_id_t::practice, 0.0, false );
-			const bool other = registry.selected( ) == layout_id_t::practice && registry.visible( 1 ) && registry.layout( 1 ).m_anchor == hud::anchor_t::top_left;
+			const bool other = registry.selected( ) == layout_id_t::practice && registry.visible( 1 ) &&
+			                   registry.layout( 1 ).m_anchor == hud::anchor_t::top_left;
 			registry.set_layout( 1, { hud::anchor_t::center, 0.0f, 0.1f } );
 			registry.reset( 1 );
-			const bool reset = registry.layout( 1 ).m_anchor == hud::anchor_t::top_left && near( registry.layout( 1 ).m_x, 0.4f ) && near( registry.layout( 1 ).m_y, 0.2f ) &&
-			                   registry.visible( 1 ) && registry.placement( 1, layout_id_t::challenge_mode ).m_layout.m_anchor == hud::anchor_t::bottom_right;
+			const bool reset =
+			    registry.layout( 1 ).m_anchor == hud::anchor_t::top_left && near( registry.layout( 1 ).m_x, 0.4f ) &&
+			    near( registry.layout( 1 ).m_y, 0.2f ) && registry.visible( 1 ) &&
+			    registry.placement( 1, layout_id_t::challenge_mode ).m_layout.m_anchor == hud::anchor_t::bottom_right;
 
 			// without a config the registry keeps the layouts itself.
 			hud::HudRegistry bare;
 			bare.install( ui, nullptr );
-			const bool kept = bare.add( { "bare", "x.rml", "Bare", 0.1f, 0.1f, true } ) && bare.set_layout( 0, { hud::anchor_t::center, 0.0f, 0.1f } ) &&
-			                  bare.layout( 0 ).m_anchor == hud::anchor_t::center && near( bare.layout( 0 ).m_y, 0.1f ) &&
+			const bool kept = bare.add( { "bare", "x.rml", "Bare", 0.1f, 0.1f, true } ) &&
+			                  bare.set_layout( 0, { hud::anchor_t::center, 0.0f, 0.1f } ) &&
+			                  bare.layout( 0 ).m_anchor == hud::anchor_t::center &&
+			                  near( bare.layout( 0 ).m_y, 0.1f ) &&
 			                  bare.placement( 0, layout_id_t::fullgame ).m_layout.m_anchor == hud::anchor_t::top_left;
 			bare.remove( );
 			registry.remove( );
@@ -680,7 +749,8 @@ namespace p2sr::tests {
 				return 1.0f;
 			}
 
-			static bool measure( void* context, const char* id, float& width, float& height, float& screen_width, float& screen_height ) {
+			static bool measure( void* context, const char* id, float& width, float& height, float& screen_width,
+			                     float& screen_height ) {
 				auto* self = static_cast< measured_t* >( context );
 				++self->m_calls;
 				const float scaled = self->m_held > 0.0f ? self->m_held : scale( self->m_registry, id );
@@ -734,7 +804,8 @@ namespace p2sr::tests {
 					return rig->m_connection;
 				};
 				sources.m_connection_context = this;
-				sources.m_latency            = []( void* context, bool delay, bool render, latency_reading_t* out, std::size_t max ) -> std::size_t {
+				sources.m_latency            = []( void* context, bool delay, bool render, latency_reading_t* out,
+                                        std::size_t max ) -> std::size_t {
                     auto* rig = static_cast< editor_rig_t* >( context );
                     ++rig->m_latency_calls;
                     rig->m_latency_delay  = delay;
@@ -761,7 +832,8 @@ namespace p2sr::tests {
 				m_editor.set_measure( &measured_t::measure, &m_measured );
 				m_state.m_challenge_mode = true;
 				frame( );
-				return m_hud.registry( ).add( { "hud_value_chip", "/mods/hud_value/chip.rml", "Value chip", 0.4f, 0.4f, true } ) &&
+				return m_hud.registry( ).add(
+				           { "hud_value_chip", "/mods/hud_value/chip.rml", "Value chip", 0.4f, 0.4f, true } ) &&
 				       m_hud.layout( ) == hud::layout_id_t::challenge_mode;
 			}
 
@@ -804,7 +876,9 @@ namespace p2sr::tests {
 			hud::box_t measured( std::size_t index ) {
 				const char* id     = m_hud.registry( ).element( index )->m_id.c_str( );
 				const float scaled = measured_t::scale( &m_hud.registry( ), id );
-				return hud::layout_box( m_hud.registry( ).layout( index ), ( std::strcmp( id, "speed" ) == 0 ? 320.0f : 240.0f ) * scaled, 100.0f * scaled, 1600.0f, 900.0f );
+				return hud::layout_box( m_hud.registry( ).layout( index ),
+				                        ( std::strcmp( id, "speed" ) == 0 ? 320.0f : 240.0f ) * scaled, 100.0f * scaled,
+				                        1600.0f, 900.0f );
 			}
 
 			// enough frames for a tween (screen_fade_seconds) to end.
@@ -815,7 +889,8 @@ namespace p2sr::tests {
 		};
 
 		bool on_screen( const hud::box_t& box ) {
-			return box.m_x >= -0.01f && box.m_y >= -0.01f && box.m_x + box.m_width <= 1600.01f && box.m_y + box.m_height <= 900.01f;
+			return box.m_x >= -0.01f && box.m_y >= -0.01f && box.m_x + box.m_width <= 1600.01f &&
+			       box.m_y + box.m_height <= 900.01f;
 		}
 
 		// the editor costs nothing closed: frames never reach it; open, it
@@ -829,17 +904,23 @@ namespace p2sr::tests {
 				rig.frame( );
 			const bool closed = rig.m_measured.m_calls == 0 && !rig.m_editor.showing( ) && !rig.m_hud.preview( );
 
-			const bool          opened = rig.open( ) && rig.m_editor.showing( ) && rig.m_ui.showing( hud::HudEditor::screen_id ) && rig.m_hud.preview( ) && rig.m_hud.split_count( ) == 3;
+			const bool opened = rig.open( ) && rig.m_editor.showing( ) &&
+			                    rig.m_ui.showing( hud::HudEditor::screen_id ) && rig.m_hud.preview( ) &&
+			                    rig.m_hud.split_count( ) == 3;
 			const std::uint32_t before = rig.m_measured.m_calls;
 			rig.frame( );
-			// a frame for each element shown (the readouts, the performance overlay, the movement stats, inputs, speed and attempt are off).
-			const bool measuring = rig.m_measured.m_calls > before && rig.m_editor.item_count( ) == rig.shown_count( ) && rig.shown_count( ) == hud::Hud::element_count + 1 - 9;
+			// a frame for each element shown (the readouts, the performance overlay, the movement stats, inputs, speed
+			// and attempt are off).
+			const bool measuring = rig.m_measured.m_calls > before &&
+			                       rig.m_editor.item_count( ) == rig.shown_count( ) &&
+			                       rig.shown_count( ) == hud::Hud::element_count + 1 - 9;
 
 			rig.m_editor.done( );
 			const std::uint32_t after = rig.m_measured.m_calls;
 			for( int frame = 0; frame < 10; ++frame )
 				rig.frame( );
-			const bool quiet = rig.m_measured.m_calls == after && !rig.m_hud.preview( ) && rig.m_hud.split_count( ) == 0 && rig.m_closed == 1 && rig.m_saved &&
+			const bool quiet = rig.m_measured.m_calls == after && !rig.m_hud.preview( ) &&
+			                   rig.m_hud.split_count( ) == 0 && rig.m_closed == 1 && rig.m_saved &&
 			                   !rig.m_ui.showing( hud::HudEditor::screen_id );
 
 			return closed && opened && measuring && quiet;
@@ -862,8 +943,8 @@ namespace p2sr::tests {
 			const bool grabbed = editor.dragging( ) && editor.selected( ) == static_cast< std::int32_t >( chip );
 			editor.move( 1600.0f - 5.0f - 120.0f, 400.0f, false );
 			const hud::box_t snapped = rig.box( chip );
-			const bool       snap    = near( snapped.m_x + snapped.m_width, 1600.0f ) && editor.guide_count( ) >= 1 && editor.guides( )[ 0 ].m_vertical &&
-			                  near( editor.guides( )[ 0 ].m_position, 1600.0f );
+			const bool       snap    = near( snapped.m_x + snapped.m_width, 1600.0f ) && editor.guide_count( ) >= 1 &&
+			                  editor.guides( )[ 0 ].m_vertical && near( editor.guides( )[ 0 ].m_position, 1600.0f );
 
 			// with Alt, 5 px short stays 5 px short; past the edge stays on screen.
 			editor.move( 1600.0f - 5.0f - 120.0f, 400.0f, true );
@@ -874,15 +955,19 @@ namespace p2sr::tests {
 			// dropped at the top right: saved anchored there, the right edge on the screen's.
 			editor.release( 2400.0f, -300.0f, true );
 			const hud::layout_t saved   = rig.m_hud.registry( ).layout( chip );
-			const bool          dropped = !editor.dragging( ) && editor.guide_count( ) == 0 && saved.m_anchor == hud::anchor_t::top_right && near( saved.m_x, 0.0f, 0.0001f ) &&
-			                     near( saved.m_y, 0.0f, 0.0001f ) && std::strncmp( stored_text( rig.m_hud.registry( ), "cm", "hud_value_chip" ).c_str( ), "1 top_right ", 12 ) == 0;
+			const bool          dropped = !editor.dragging( ) && editor.guide_count( ) == 0 &&
+			                     saved.m_anchor == hud::anchor_t::top_right && near( saved.m_x, 0.0f, 0.0001f ) &&
+			                     near( saved.m_y, 0.0f, 0.0001f ) &&
+			                     std::strncmp( stored_text( rig.m_hud.registry( ), "cm", "hud_value_chip" ).c_str( ),
+			                                   "1 top_right ", 12 ) == 0;
 
 			// arrows: 1 px, 10 with Shift; clamped at the edge.
 			editor.key( ui_key::left, false );
 			editor.key( ui_key::down, true );
 			const hud::box_t nudged = rig.box( chip );
 			editor.key( ui_key::right, true );
-			const bool nudge = near( nudged.m_x, 1359.0f ) && near( nudged.m_y, 10.0f ) && near( rig.box( chip ).m_x, 1360.0f );
+			const bool nudge = near( nudged.m_x, 1359.0f ) && near( nudged.m_y, 10.0f ) &&
+			                   near( rig.box( chip ).m_x, 1360.0f );
 
 			// a click on nothing selects nothing and drags nothing.
 			editor.press( 800.0f, 450.0f );
@@ -911,7 +996,8 @@ namespace p2sr::tests {
 				return false;
 
 			// the hidden element has no frame, and a press where it would be finds nothing.
-			const bool listed = !rig.m_editor.item( rig.find( "attempt" ) ) && rig.m_editor.item( chip ) && rig.m_editor.item( chip )->m_measured;
+			const bool listed = !rig.m_editor.item( rig.find( "attempt" ) ) && rig.m_editor.item( chip ) &&
+			                    rig.m_editor.item( chip )->m_measured;
 			rig.m_editor.select( static_cast< std::int32_t >( rig.find( "attempt" ) ) );
 			const bool unselected = rig.m_editor.selected( ) == -1;
 
@@ -922,32 +1008,38 @@ namespace p2sr::tests {
 			rig.m_editor.move( target.m_x + 4.0f + 10.0f, 500.0f, false );
 			bool guide = false;
 			for( std::size_t index = 0; index < rig.m_editor.guide_count( ); ++index )
-				guide = guide || ( rig.m_editor.guides( )[ index ].m_vertical && near( rig.m_editor.guides( )[ index ].m_position, target.m_x ) );
+				guide = guide || ( rig.m_editor.guides( )[ index ].m_vertical &&
+				                   near( rig.m_editor.guides( )[ index ].m_position, target.m_x ) );
 			const bool aligned = near( rig.box( chip ).m_x, target.m_x ) && guide;
 			rig.m_editor.release( target.m_x + 4.0f + 10.0f, 500.0f, false );
 
 			// Reset puts the selected element back.
 			rig.m_editor.reset_selected( );
-			const bool reset = registry.layout( chip ).m_anchor == hud::anchor_t::top_left && near( registry.layout( chip ).m_x, 0.4f );
+			const bool reset = registry.layout( chip ).m_anchor == hud::anchor_t::top_left &&
+			                   near( registry.layout( chip ).m_x, 0.4f );
 
 			// move the timer, remove it (Delete), then Cancel: as it was, hidden attempt included.
 			rig.m_editor.select( static_cast< std::int32_t >( timer ) );
 			rig.m_editor.key( ui_key::down, true );
 			rig.m_editor.key( ui_key::del, false );
-			const bool moved = !near( registry.layout( timer ).m_y, before.m_y, 0.0001f ) && !registry.visible( timer ) && rig.m_editor.selected( ) == -1 &&
+			const bool moved = !near( registry.layout( timer ).m_y, before.m_y, 0.0001f ) &&
+			                   !registry.visible( timer ) && rig.m_editor.selected( ) == -1 &&
 			                   !rig.m_editor.item( timer )->m_shown;
 			rig.m_editor.key( ui_key::escape, false );
 			const hud::layout_t after     = registry.layout( timer );
-			const bool          cancelled = !rig.m_editor.showing( ) && rig.m_closed == 1 && !rig.m_saved && after.m_anchor == before.m_anchor && near( after.m_x, before.m_x, 0.0001f ) &&
-			                       near( after.m_y, before.m_y, 0.0001f ) && registry.visible( timer ) && !registry.visible( rig.find( "attempt" ) );
+			const bool          cancelled = !rig.m_editor.showing( ) && rig.m_closed == 1 && !rig.m_saved &&
+			                       after.m_anchor == before.m_anchor && near( after.m_x, before.m_x, 0.0001f ) &&
+			                       near( after.m_y, before.m_y, 0.0001f ) && registry.visible( timer ) &&
+			                       !registry.visible( rig.find( "attempt" ) );
 
 			// Reset all, then Enter keeps it.
 			registry.set_layout( timer, { hud::anchor_t::bottom_right, -0.1f, -0.1f } );
 			const bool again = rig.open( );
 			rig.m_editor.reset_all( );
 			rig.m_editor.key( ui_key::enter, false );
-			const bool all = again && registry.layout( timer ).m_anchor == hud::anchor_t::top_left && near( registry.layout( timer ).m_x, 0.025f ) && !registry.visible( rig.find( "attempt" ) ) &&
-			                 rig.m_closed == 2 && rig.m_saved;
+			const bool all = again && registry.layout( timer ).m_anchor == hud::anchor_t::top_left &&
+			                 near( registry.layout( timer ).m_x, 0.025f ) &&
+			                 !registry.visible( rig.find( "attempt" ) ) && rig.m_closed == 2 && rig.m_saved;
 
 			return listed && unselected && aligned && reset && moved && cancelled && all;
 		}
@@ -971,12 +1063,14 @@ namespace p2sr::tests {
 			if( !rig.open( ) )
 				return false;
 
-			const bool opened = editor.layout( ) == layout_id_t::challenge_mode && registry.selected( ) == layout_id_t::challenge_mode;
+			const bool opened = editor.layout( ) == layout_id_t::challenge_mode &&
+			                    registry.selected( ) == layout_id_t::challenge_mode;
 
 			// the fullgame layout: shown while the CM one stays in use.
 			editor.pick_layout( layout_id_t::fullgame );
-			const bool picked = editor.layout( ) == layout_id_t::fullgame && registry.selected( ) == layout_id_t::fullgame && rig.m_hud.layout( ) == layout_id_t::challenge_mode &&
-			                    registry.switching( );
+			const bool picked = editor.layout( ) == layout_id_t::fullgame &&
+			                    registry.selected( ) == layout_id_t::fullgame &&
+			                    rig.m_hud.layout( ) == layout_id_t::challenge_mode && registry.switching( );
 			for( int frame = 0; frame < 10; ++frame )
 				rig.frame( );
 			const bool faded = !registry.switching( ) && registry.layout( chip ).m_anchor == hud::anchor_t::top_left;
@@ -984,36 +1078,49 @@ namespace p2sr::tests {
 			// the timer is hidden there, its frame faded out; added (and so
 			// selected) and nudged, there only.
 			const bool hidden_there = !rig.m_editor.item( timer )->m_shown;
-			const bool added        = editor.set_shown( timer, true ) && editor.selected( ) == static_cast< std::int32_t >( timer );
+			const bool added        = editor.set_shown( timer, true ) &&
+			                   editor.selected( ) == static_cast< std::int32_t >( timer );
 			rig.frame( );
 			editor.key( ui_key::down, true );
 			const hud::placement_t full   = registry.placement( timer, layout_id_t::fullgame );
 			const hud::placement_t cm     = registry.placement( timer, layout_id_t::challenge_mode );
-			const bool             edited = hidden_there && added && full.m_visible && !near( full.m_layout.m_y, 0.044f, 0.0001f ) && cm.m_visible && near( cm.m_layout.m_y, 0.044f, 0.0001f ) &&
-			                    std::strncmp( stored_text( rig.m_hud.registry( ), "fullgame", "timer" ).c_str( ), "1 top_left ", 11 ) == 0;
+			const bool             edited = hidden_there && added && full.m_visible &&
+			                    !near( full.m_layout.m_y, 0.044f, 0.0001f ) && cm.m_visible &&
+			                    near( cm.m_layout.m_y, 0.044f, 0.0001f ) &&
+			                    std::strncmp( stored_text( rig.m_hud.registry( ), "fullgame", "timer" ).c_str( ),
+			                                  "1 top_left ", 11 ) == 0;
 
 			// Reset layout: the fullgame one only.
 			editor.reset_all( );
-			const bool reset = !registry.placement( timer, layout_id_t::fullgame ).m_visible && registry.placement( chip, layout_id_t::challenge_mode ).m_layout.m_anchor == hud::anchor_t::bottom_right;
+			const bool reset = !registry.placement( timer, layout_id_t::fullgame ).m_visible &&
+			                   registry.placement( chip, layout_id_t::challenge_mode ).m_layout.m_anchor ==
+			                       hud::anchor_t::bottom_right;
 
 			// Apply to all layouts: the fullgame setup of one element becomes
 			// the place and options of the other two.
 			editor.select( chip );
 			registry.set_layout( chip, { hud::anchor_t::bottom_left, -0.2f, -0.2f } );
-			const bool applied = editor.apply_all( ) && hud::same_placement( registry.placement( chip, layout_id_t::challenge_mode ), registry.placement( chip, layout_id_t::fullgame ) ) &&
-			                     hud::same_placement( registry.placement( chip, layout_id_t::practice ), registry.placement( chip, layout_id_t::fullgame ) );
+			const bool applied = editor.apply_all( ) &&
+			                     hud::same_placement( registry.placement( chip, layout_id_t::challenge_mode ),
+			                                          registry.placement( chip, layout_id_t::fullgame ) ) &&
+			                     hud::same_placement( registry.placement( chip, layout_id_t::practice ),
+			                                          registry.placement( chip, layout_id_t::fullgame ) );
 
 			// Add for all layouts: the hidden timer is shown in every one, from
 			// the edited layout's place.
-			const bool shown_all = editor.set_shown_all( timer, true ) && registry.placement( timer, layout_id_t::challenge_mode ).m_visible &&
-			                       registry.placement( timer, layout_id_t::fullgame ).m_visible && registry.placement( timer, layout_id_t::practice ).m_visible &&
-			                       hud::same_placement( registry.placement( timer, layout_id_t::practice ), registry.placement( timer, layout_id_t::fullgame ) );
+			const bool shown_all = editor.set_shown_all( timer, true ) &&
+			                       registry.placement( timer, layout_id_t::challenge_mode ).m_visible &&
+			                       registry.placement( timer, layout_id_t::fullgame ).m_visible &&
+			                       registry.placement( timer, layout_id_t::practice ).m_visible &&
+			                       hud::same_placement( registry.placement( timer, layout_id_t::practice ),
+			                                            registry.placement( timer, layout_id_t::fullgame ) );
 
 			// a change kept with Done; the HUD shows the CM layout again.
 			editor.select( static_cast< std::int32_t >( chip ) );
 			editor.key( ui_key::right, true );
 			editor.done( );
-			const bool done = !editor.showing( ) && registry.selected( ) == layout_id_t::challenge_mode && !registry.switching( ) &&
+			const bool done = !editor.showing( ) && registry.selected( ) == layout_id_t::challenge_mode &&
+			                  !registry.switching( ) &&
 			                  !near( registry.placement( chip, layout_id_t::fullgame ).m_layout.m_x, 0.4f, 0.0001f );
 
 			// Cancel after editing the practice layout: every layout as it was.
@@ -1024,7 +1131,9 @@ namespace p2sr::tests {
 			editor.remove_selected( );
 			const bool changed = !registry.placement( chip, layout_id_t::practice ).m_visible;
 			editor.cancel( );
-			const bool cancelled = again && changed && hud::same_placement( registry.placement( chip, layout_id_t::practice ), before ) && registry.selected( ) == layout_id_t::challenge_mode;
+			const bool cancelled = again && changed &&
+			                       hud::same_placement( registry.placement( chip, layout_id_t::practice ), before ) &&
+			                       registry.selected( ) == layout_id_t::challenge_mode;
 
 			return opened && picked && faded && edited && reset && applied && shown_all && done && cancelled;
 		}
@@ -1055,7 +1164,8 @@ namespace p2sr::tests {
 				return false;
 
 			// the chip differs per layout: hidden in practice, another opacity in fullgame.
-			registry.set_placement( chip, layout_id_t::practice, { { hud::anchor_t::bottom_left, 0.1f, -0.1f }, false } );
+			registry.set_placement( chip, layout_id_t::practice,
+			                        { { hud::anchor_t::bottom_left, 0.1f, -0.1f }, false } );
 			hud::option_values_t faint   = registry.values( chip, layout_id_t::fullgame );
 			faint[ hud::option_opacity ] = 40;
 			registry.set_values( chip, layout_id_t::fullgame, faint );
@@ -1067,8 +1177,10 @@ namespace p2sr::tests {
 			editor.set_all_layouts( true );
 
 			// added in every layout, from the edited one's place.
-			const bool added = editor.set_shown( timer, true ) && registry.placement( timer, layout_id_t::challenge_mode ).m_visible &&
-			                   registry.placement( timer, layout_id_t::fullgame ).m_visible && registry.placement( timer, layout_id_t::practice ).m_visible;
+			const bool added = editor.set_shown( timer, true ) &&
+			                   registry.placement( timer, layout_id_t::challenge_mode ).m_visible &&
+			                   registry.placement( timer, layout_id_t::fullgame ).m_visible &&
+			                   registry.placement( timer, layout_id_t::practice ).m_visible;
 
 			// moved in every layout; still hidden in practice.
 			editor.select( static_cast< std::int32_t >( chip ) );
@@ -1077,39 +1189,48 @@ namespace p2sr::tests {
 			const hud::placement_t cm       = registry.placement( chip, layout_id_t::challenge_mode );
 			const hud::placement_t full     = registry.placement( chip, layout_id_t::fullgame );
 			const hud::placement_t practice = registry.placement( chip, layout_id_t::practice );
-			const bool             moved    = !hud::same_placement( cm, cm_before ) && hud::same_placement( full, cm ) && practice.m_layout.m_anchor == cm.m_layout.m_anchor &&
-			                   near( practice.m_layout.m_x, cm.m_layout.m_x, 0.0001f ) && near( practice.m_layout.m_y, cm.m_layout.m_y, 0.0001f ) && !practice.m_visible;
+			const bool             moved = !hud::same_placement( cm, cm_before ) && hud::same_placement( full, cm ) &&
+			                   practice.m_layout.m_anchor == cm.m_layout.m_anchor &&
+			                   near( practice.m_layout.m_x, cm.m_layout.m_x, 0.0001f ) &&
+			                   near( practice.m_layout.m_y, cm.m_layout.m_y, 0.0001f ) && !practice.m_visible;
 
 			// the size in every layout; fullgame keeps its own opacity.
 			editor.set_option( hud::option_size, 120 );
 			const bool restyled = registry.values( chip, layout_id_t::challenge_mode )[ hud::option_size ] == 120 &&
-			                      registry.values( chip, layout_id_t::fullgame )[ hud::option_size ] == 120 && registry.values( chip, layout_id_t::practice )[ hud::option_size ] == 120 &&
+			                      registry.values( chip, layout_id_t::fullgame )[ hud::option_size ] == 120 &&
+			                      registry.values( chip, layout_id_t::practice )[ hud::option_size ] == 120 &&
 			                      registry.values( chip, layout_id_t::fullgame )[ hud::option_opacity ] == 40 &&
 			                      registry.values( chip, layout_id_t::challenge_mode )[ hud::option_opacity ] != 40;
 
 			// shown everywhere, the practice-only element stays hidden outside practice.
 			editor.pick_layout( layout_id_t::practice );
-			const bool held = editor.set_shown( practice_only, true ) && registry.placement( practice_only, layout_id_t::practice ).m_visible &&
-			                  !registry.placement( practice_only, layout_id_t::challenge_mode ).m_visible && !registry.placement( practice_only, layout_id_t::fullgame ).m_visible;
+			const bool held = editor.set_shown( practice_only, true ) &&
+			                  registry.placement( practice_only, layout_id_t::practice ).m_visible &&
+			                  !registry.placement( practice_only, layout_id_t::challenge_mode ).m_visible &&
+			                  !registry.placement( practice_only, layout_id_t::fullgame ).m_visible;
 
 			// removed from every layout.
 			editor.select( static_cast< std::int32_t >( timer ) );
 			editor.remove_selected( );
-			const bool removed = !registry.placement( timer, layout_id_t::challenge_mode ).m_visible && !registry.placement( timer, layout_id_t::fullgame ).m_visible &&
+			const bool removed = !registry.placement( timer, layout_id_t::challenge_mode ).m_visible &&
+			                     !registry.placement( timer, layout_id_t::fullgame ).m_visible &&
 			                     !registry.placement( timer, layout_id_t::practice ).m_visible;
 
 			// Reset all layouts: the chip back to its defaults in every one.
 			editor.reset_all( );
-			const bool reset = registry.placement( chip, layout_id_t::challenge_mode ).m_layout.m_anchor == hud::anchor_t::top_left &&
-			                   registry.placement( chip, layout_id_t::fullgame ).m_layout.m_anchor == hud::anchor_t::top_left &&
-			                   registry.placement( chip, layout_id_t::practice ).m_visible && registry.values( chip, layout_id_t::fullgame )[ hud::option_opacity ] != 40;
+			const bool reset =
+			    registry.placement( chip, layout_id_t::challenge_mode ).m_layout.m_anchor == hud::anchor_t::top_left &&
+			    registry.placement( chip, layout_id_t::fullgame ).m_layout.m_anchor == hud::anchor_t::top_left &&
+			    registry.placement( chip, layout_id_t::practice ).m_visible &&
+			    registry.values( chip, layout_id_t::fullgame )[ hud::option_opacity ] != 40;
 
 			// this layout only again: a nudge leaves the others alone.
 			editor.set_all_layouts( false );
 			editor.select( static_cast< std::int32_t >( chip ) );
 			rig.frame( );
 			editor.key( ui_key::right, true );
-			const bool alone = !hud::same_placement( registry.placement( chip, layout_id_t::practice ), registry.placement( chip, layout_id_t::fullgame ) );
+			const bool alone = !hud::same_placement( registry.placement( chip, layout_id_t::practice ),
+			                                         registry.placement( chip, layout_id_t::fullgame ) );
 
 			// Copy to all: every element of the practice layout, exactly, the
 			// practice-only one hidden elsewhere.
@@ -1120,21 +1241,28 @@ namespace p2sr::tests {
 					hud::placement_t expected = registry.placement( index, layout_id_t::practice );
 					if( index == practice_only )
 						expected.m_visible = false;
-					same = same && hud::same_placement( registry.placement( index, other ), expected ) && registry.values( index, other ) == registry.values( index, layout_id_t::practice );
+					same = same && hud::same_placement( registry.placement( index, other ), expected ) &&
+					       registry.values( index, other ) == registry.values( index, layout_id_t::practice );
 				}
 			}
 
 			// Cancel: every layout as it was.
 			editor.cancel( );
-			const bool cancelled = hud::same_placement( registry.placement( chip, layout_id_t::challenge_mode ), cm_before ) &&
-			                       !registry.placement( chip, layout_id_t::practice ).m_visible && registry.values( chip, layout_id_t::fullgame )[ hud::option_opacity ] == 40;
+			const bool cancelled = hud::same_placement( registry.placement( chip, layout_id_t::challenge_mode ),
+			                                            cm_before ) &&
+			                       !registry.placement( chip, layout_id_t::practice ).m_visible &&
+			                       registry.values( chip, layout_id_t::fullgame )[ hud::option_opacity ] == 40;
 			const bool reopened = rig.open( ) && !editor.all_layouts( );
-			if( !( off_at_open && added && moved && restyled && held && removed && reset && alone && same && cancelled && reopened ) )
-				std::printf( "off=%d added=%d moved=%d restyled=%d held=%d removed=%d reset=%d alone=%d same=%d cancelled=%d reopened=%d\n", off_at_open, added, moved, restyled, held, removed,
-				             reset, alone, same, cancelled, reopened );
+			if( !( off_at_open && added && moved && restyled && held && removed && reset && alone && same &&
+			       cancelled && reopened ) )
+				std::printf( "off=%d added=%d moved=%d restyled=%d held=%d removed=%d reset=%d alone=%d same=%d "
+				             "cancelled=%d reopened=%d\n",
+				             off_at_open, added, moved, restyled, held, removed, reset, alone, same, cancelled,
+				             reopened );
 			editor.cancel( );
 
-			return off_at_open && added && moved && restyled && held && removed && reset && alone && same && cancelled && reopened;
+			return off_at_open && added && moved && restyled && held && removed && reset && alone && same &&
+			       cancelled && reopened;
 		}
 
 		// the picker's list (#585): groups the client's first and then the
@@ -1147,7 +1275,8 @@ namespace p2sr::tests {
 			for( std::size_t index = 0; index < 150; ++index ) {
 				const std::size_t group  = index % 4;
 				const std::string source = group == 3 ? hud::client_source : mods[ group ];
-				entries.push_back( { source, "Element " + std::to_string( 1000 - index ), index, group == 3 && index < 20 } );
+				entries.push_back(
+				    { source, "Element " + std::to_string( 1000 - index ), index, group == 3 && index < 20 } );
 			}
 			hud::ElementPicker picker;
 			picker.set_entries( entries );
@@ -1155,22 +1284,28 @@ namespace p2sr::tests {
 
 			// 150 elements and 4 headings; the client's group first (37 of
 			// them, 5 on), its labels in order.
-			const bool grouped = picker.count( ) == 150 && picker.on_count( ) == 5 && picker.line_count( ) == 154 && *picker.row_count( ) == hud::ElementPicker::shown_rows &&
-			                     rows[ 0 ].m_heading && std::strcmp( rows[ 0 ].m_label, hud::client_source ) == 0 && std::strcmp( rows[ 0 ].m_count, "5 / 37" ) == 0 &&
-			                     !rows[ 1 ].m_heading && std::strcmp( rows[ 1 ].m_label, "Element 853" ) == 0 && std::strcmp( rows[ 2 ].m_label, "Element 857" ) == 0;
+			const bool grouped = picker.count( ) == 150 && picker.on_count( ) == 5 && picker.line_count( ) == 154 &&
+			                     *picker.row_count( ) == hud::ElementPicker::shown_rows && rows[ 0 ].m_heading &&
+			                     std::strcmp( rows[ 0 ].m_label, hud::client_source ) == 0 &&
+			                     std::strcmp( rows[ 0 ].m_count, "5 / 37" ) == 0 && !rows[ 1 ].m_heading &&
+			                     std::strcmp( rows[ 1 ].m_label, "Element 853" ) == 0 &&
+			                     std::strcmp( rows[ 2 ].m_label, "Element 857" ) == 0;
 
 			// the mods after it by name, ignoring case: alpha, Mid, Zeta.
 			picker.scroll_to( 38 );
-			const bool second = rows[ 0 ].m_heading && std::strcmp( rows[ 0 ].m_label, "alpha hud" ) == 0 && std::strcmp( rows[ 0 ].m_count, "0 / 38" ) == 0;
+			const bool second = rows[ 0 ].m_heading && std::strcmp( rows[ 0 ].m_label, "alpha hud" ) == 0 &&
+			                    std::strcmp( rows[ 0 ].m_count, "0 / 38" ) == 0;
 			picker.scroll( 1000 );
-			const bool end = picker.first( ) == 154 - hud::ElementPicker::shown_rows && !rows[ hud::ElementPicker::shown_rows - 1 ].m_heading && picker.scrolls( ) &&
+			const bool end = picker.first( ) == 154 - hud::ElementPicker::shown_rows &&
+			                 !rows[ hud::ElementPicker::shown_rows - 1 ].m_heading && picker.scrolls( ) &&
 			                 near( picker.thumb_top( ) + picker.thumb_size( ), 100.0f, 0.01f );
 			picker.scroll( -2000 );
 			const bool top = picker.first( ) == 0 && near( picker.thumb_top( ), 0.0f );
 
 			// turned on: its row and its heading show it.
 			const auto element = static_cast< std::size_t >( rows[ 1 ].m_element );
-			const bool on      = !rows[ 1 ].m_on && picker.set_on( element, true ) && rows[ 1 ].m_on && std::strcmp( rows[ 0 ].m_count, "6 / 37" ) == 0 && picker.on_count( ) == 6 &&
+			const bool on      = !rows[ 1 ].m_on && picker.set_on( element, true ) && rows[ 1 ].m_on &&
+			                std::strcmp( rows[ 0 ].m_count, "6 / 37" ) == 0 && picker.on_count( ) == 6 &&
 			                !picker.set_on( element, true ) && !picker.set_on( 999, true );
 
 			// a search on labels keeps the headings of groups with a match;
@@ -1178,15 +1313,18 @@ namespace p2sr::tests {
 			picker.set_query( "ELEMENT 99" );
 			bool matches = picker.line_count( ) > 0;
 			for( std::size_t row = 0; row < *picker.row_count( ); ++row )
-				matches = matches && ( rows[ row ].m_heading || std::strncmp( rows[ row ].m_label, "Element 99", 10 ) == 0 );
+				matches = matches &&
+				          ( rows[ row ].m_heading || std::strncmp( rows[ row ].m_label, "Element 99", 10 ) == 0 );
 			picker.set_query( "mid" );
-			const bool group = picker.line_count( ) == 38 && std::strcmp( rows[ 0 ].m_label, "Mid mod" ) == 0 && picker.scrolls( );
+			const bool group = picker.line_count( ) == 38 && std::strcmp( rows[ 0 ].m_label, "Mid mod" ) == 0 &&
+			                   picker.scrolls( );
 			picker.set_query( "nothing like it" );
 			const bool none = picker.empty( ) && *picker.row_count( ) == 0 && !picker.scrolls( );
 			picker.set_query( "" );
 			const bool all = picker.line_count( ) == 154;
 			if( !( grouped && second && end && top && on && matches && group && none && all ) )
-				std::printf( "  grouped=%d second=%d end=%d top=%d on=%d matches=%d group=%d none=%d all=%d\n", grouped, second, end, top, on, matches, group, none, all );
+				std::printf( "  grouped=%d second=%d end=%d top=%d on=%d matches=%d group=%d none=%d all=%d\n", grouped,
+				             second, end, top, on, matches, group, none, all );
 
 			return grouped && second && end && top && on && matches && group && none && all;
 		}
@@ -1206,7 +1344,12 @@ namespace p2sr::tests {
 			hud::HudRegistry& registry = rig.m_hud.registry( );
 			hud::HudEditor&   editor   = rig.m_editor;
 			for( std::size_t index = 0; index < 120; ++index ) {
-				hud::hud_element_t element{ "fake_" + std::to_string( index ), "/mods/fake/element.rml", "Fake " + std::to_string( index ), 0.1f, 0.1f, index < 3 };
+				hud::hud_element_t element{ "fake_" + std::to_string( index ),
+				                            "/mods/fake/element.rml",
+				                            "Fake " + std::to_string( index ),
+				                            0.1f,
+				                            0.1f,
+				                            index < 3 };
 				element.m_source = index % 2 == 0 ? "Even mod" : "Odd mod";
 				if( !registry.add( element ) )
 					return false;
@@ -1216,30 +1359,39 @@ namespace p2sr::tests {
 			rig.frame( );
 
 			const std::size_t elements = registry.count( );
-			const bool        framed   = rig.shown_count( ) == hud::Hud::element_count + 1 - 9 + 3 && editor.item_count( ) == rig.shown_count( ) && !editor.item( rig.find( "fake_50" ) );
+			const bool        framed   = rig.shown_count( ) == hud::Hud::element_count + 1 - 9 + 3 &&
+			                    editor.item_count( ) == rig.shown_count( ) && !editor.item( rig.find( "fake_50" ) );
 
 			// every element listed but the two practice-only ones, the shown
 			// ones on; closed, nothing of it bound.
 			editor.open_picker( );
 			const hud::ElementPicker& picker   = editor.picker( );
 			const std::size_t         listable = elements - 2;
-			const bool                listed   = editor.picker_open( ) && picker.count( ) == listable && picker.on_count( ) == rig.shown_count( ) && picker.line_count( ) == listable + 3 && picker.scrolls( );
+			const bool                listed   = editor.picker_open( ) && picker.count( ) == listable &&
+			                    picker.on_count( ) == rig.shown_count( ) && picker.line_count( ) == listable + 3 &&
+			                    picker.scrolls( );
 
 			// found and turned on: a frame, selected, saved in the CM layout only.
 			editor.search( "fake 50" );
 			const hud::picker_row_t* rows  = picker.rows( );
-			const bool               found = *picker.row_count( ) == 2 && rows[ 0 ].m_heading && std::strcmp( rows[ 0 ].m_label, "Even mod" ) == 0 && !rows[ 1 ].m_on;
-			const auto               fake  = static_cast< std::size_t >( rows[ 1 ].m_element );
-			const bool               added = editor.set_shown( fake, true ) && rows[ 1 ].m_on && registry.visible( fake ) && editor.selected( ) == static_cast< std::int32_t >( fake ) &&
-			                   editor.item( fake ) && editor.item( fake )->m_shown && !registry.placement( fake, layout_id_t::fullgame ).m_visible &&
-			                   std::strncmp( stored_text( rig.m_hud.registry( ), "cm", "fake_50" ).c_str( ), "1 ", 2 ) == 0 && editor.options_shown( );
+			const bool               found = *picker.row_count( ) == 2 && rows[ 0 ].m_heading &&
+			                   std::strcmp( rows[ 0 ].m_label, "Even mod" ) == 0 && !rows[ 1 ].m_on;
+			const auto fake = static_cast< std::size_t >( rows[ 1 ].m_element );
+			const bool added =
+			    editor.set_shown( fake, true ) && rows[ 1 ].m_on && registry.visible( fake ) &&
+			    editor.selected( ) == static_cast< std::int32_t >( fake ) && editor.item( fake ) &&
+			    editor.item( fake )->m_shown && !registry.placement( fake, layout_id_t::fullgame ).m_visible &&
+			    std::strncmp( stored_text( rig.m_hud.registry( ), "cm", "fake_50" ).c_str( ), "1 ", 2 ) == 0 &&
+			    editor.options_shown( );
 			rig.frame( );
 			const bool measured = editor.item( fake )->m_measured;
 
 			// with the picker open the selected element still nudges and takes its options.
 			const hud::layout_t before = registry.layout( fake );
 			editor.key( ui_key::right, false );
-			const bool         nudged  = editor.picker_open( ) && !hud::same_placement( { registry.layout( fake ), true }, { before, true } ) && editor.options_shown( );
+			const bool nudged = editor.picker_open( ) &&
+			                    !hud::same_placement( { registry.layout( fake ), true }, { before, true } ) &&
+			                    editor.options_shown( );
 			const std::int32_t opacity = registry.values( fake )[ hud::option_opacity ];
 			editor.step_option( hud::option_opacity, -1.0 );
 			const bool edited = editor.picker_open( ) && registry.values( fake )[ hud::option_opacity ] != opacity;
@@ -1250,7 +1402,8 @@ namespace p2sr::tests {
 			editor.key( ui_key::right, true );
 			editor.key( ui_key::a + ( 'h' - 'a' ), false );
 			editor.key( ui_key::del, false );
-			const bool typed = hud::same_placement( { registry.layout( fake ), true }, { place, true } ) && !editor.bar_hidden( ) && registry.visible( fake ) && editor.showing( );
+			const bool typed = hud::same_placement( { registry.layout( fake ), true }, { place, true } ) &&
+			                   !editor.bar_hidden( ) && registry.visible( fake ) && editor.showing( );
 			// Escape closes the picker first, with the search focused or not, then the editor would go.
 			editor.key( ui_key::escape, false );
 			const bool closed = !editor.picker_open( ) && editor.showing( ) && editor.options_shown( );
@@ -1262,18 +1415,23 @@ namespace p2sr::tests {
 			editor.remove_selected( );
 			editor.open_picker( );
 			editor.search( "fake 50" );
-			const bool removed = !registry.visible( fake ) && editor.selected( ) == -1 && !editor.item( fake )->m_shown && !picker.rows( )[ 1 ].m_on &&
-			                     std::strncmp( stored_text( rig.m_hud.registry( ), "cm", "fake_50" ).c_str( ), "0 ", 2 ) == 0;
+			const bool removed = !registry.visible( fake ) && editor.selected( ) == -1 &&
+			                     !editor.item( fake )->m_shown && !picker.rows( )[ 1 ].m_on &&
+			                     std::strncmp( stored_text( rig.m_hud.registry( ), "cm", "fake_50" ).c_str( ), "0 ",
+			                                   2 ) == 0;
 
 			// another layout: the picker shows its elements.
 			editor.pick_layout( layout_id_t::fullgame );
 			editor.search( "" );
 			const bool other = picker.on_count( ) == rig.shown_count( ) && !registry.visible( rig.find( "timer" ) );
 			editor.done( );
-			const bool ok = framed && listed && found && added && measured && nudged && edited && typed && closed && closed_again && removed && other;
+			const bool ok = framed && listed && found && added && measured && nudged && edited && typed && closed &&
+			                closed_again && removed && other;
 			if( !ok )
-				std::printf( "  framed=%d listed=%d found=%d added=%d measured=%d nudged=%d edited=%d typed=%d closed=%d closed_again=%d removed=%d other=%d\n", framed, listed, found, added,
-				             measured, nudged, edited, typed, closed, closed_again, removed, other );
+				std::printf( "  framed=%d listed=%d found=%d added=%d measured=%d nudged=%d edited=%d typed=%d "
+				             "closed=%d closed_again=%d removed=%d other=%d\n",
+				             framed, listed, found, added, measured, nudged, edited, typed, closed, closed_again,
+				             removed, other );
 
 			return ok;
 		}
@@ -1284,18 +1442,26 @@ namespace p2sr::tests {
 		// element, or one below the strip, leaves it at the top. With nothing
 		// selected it starts on the edge the elements cover less (#875).
 		bool test_editor_bar_rule( ) {
-			const bool top     = hud::editor_bar_bottom( { 640.0f, 0.0f, 240.0f, 100.0f }, 1920.0f, 1080.0f ) && hud::editor_bar_bottom( { 0.0f, 60.0f, 50.0f, 50.0f }, 1920.0f, 1080.0f );
-			const bool below   = !hud::editor_bar_bottom( { 640.0f, 68.0f, 240.0f, 100.0f }, 1920.0f, 1080.0f ) && !hud::editor_bar_bottom( { 640.0f, 700.0f, 240.0f, 100.0f }, 1920.0f, 1080.0f );
-			const bool none    = !hud::editor_bar_bottom( { }, 1920.0f, 1080.0f );
-			const bool scaled  = hud::editor_bar_bottom( { 0.0f, 80.0f, 50.0f, 50.0f }, 3840.0f, 2160.0f ) && !hud::editor_bar_bottom( { 0.0f, 80.0f, 50.0f, 50.0f }, 1920.0f, 1080.0f );
-			const bool wrapped = near( hud::editor_bar_strip( 1920.0f, 1080.0f ), 64.0f ) && near( hud::editor_bar_strip( 1440.0f, 1080.0f ), 104.0f ) &&
-			                     hud::editor_bar_bottom( { 0.0f, 80.0f, 50.0f, 50.0f }, 1440.0f, 1080.0f ) && !hud::editor_bar_bottom( { 0.0f, 80.0f, 50.0f, 50.0f }, 1920.0f, 1080.0f );
+			const bool top = hud::editor_bar_bottom( { 640.0f, 0.0f, 240.0f, 100.0f }, 1920.0f, 1080.0f ) &&
+			                 hud::editor_bar_bottom( { 0.0f, 60.0f, 50.0f, 50.0f }, 1920.0f, 1080.0f );
+			const bool below = !hud::editor_bar_bottom( { 640.0f, 68.0f, 240.0f, 100.0f }, 1920.0f, 1080.0f ) &&
+			                   !hud::editor_bar_bottom( { 640.0f, 700.0f, 240.0f, 100.0f }, 1920.0f, 1080.0f );
+			const bool none   = !hud::editor_bar_bottom( { }, 1920.0f, 1080.0f );
+			const bool scaled = hud::editor_bar_bottom( { 0.0f, 80.0f, 50.0f, 50.0f }, 3840.0f, 2160.0f ) &&
+			                    !hud::editor_bar_bottom( { 0.0f, 80.0f, 50.0f, 50.0f }, 1920.0f, 1080.0f );
+			const bool wrapped = near( hud::editor_bar_strip( 1920.0f, 1080.0f ), 64.0f ) &&
+			                     near( hud::editor_bar_strip( 1440.0f, 1080.0f ), 104.0f ) &&
+			                     hud::editor_bar_bottom( { 0.0f, 80.0f, 50.0f, 50.0f }, 1440.0f, 1080.0f ) &&
+			                     !hud::editor_bar_bottom( { 0.0f, 80.0f, 50.0f, 50.0f }, 1920.0f, 1080.0f );
 
 			// nothing selected: a timer and chips at the top send it to the
 			// bottom; an element at the bottom covering more keeps it at the top.
-			const hud::box_t defaults[]{ { 40.0f, 40.0f, 320.0f, 260.0f }, { 1300.0f, 40.0f, 260.0f, 36.0f }, { 600.0f, 800.0f, 200.0f, 60.0f } };
+			const hud::box_t defaults[]{ { 40.0f, 40.0f, 320.0f, 260.0f },
+			                             { 1300.0f, 40.0f, 260.0f, 36.0f },
+			                             { 600.0f, 800.0f, 200.0f, 60.0f } };
 			const hud::box_t bottom_heavy[]{ { 40.0f, 40.0f, 100.0f, 30.0f }, { 400.0f, 820.0f, 800.0f, 80.0f } };
-			const bool       start = hud::editor_bar_bottom( defaults, 3, 1600.0f, 900.0f ) && !hud::editor_bar_bottom( bottom_heavy, 2, 1600.0f, 900.0f ) &&
+			const bool       start = hud::editor_bar_bottom( defaults, 3, 1600.0f, 900.0f ) &&
+			                   !hud::editor_bar_bottom( bottom_heavy, 2, 1600.0f, 900.0f ) &&
 			                   !hud::editor_bar_bottom( nullptr, 0, 1600.0f, 900.0f );
 
 			return top && below && none && scaled && wrapped && start;
@@ -1307,26 +1473,41 @@ namespace p2sr::tests {
 		// the box on the screen; Alt (distance 0) snaps nothing.
 		bool test_editor_resize_rule( ) {
 			const hud::box_t box{ 100.0f, 100.0f, 200.0f, 100.0f };
-			const bool       hit = hud::editor_handle_hit( box, 300.0f, 200.0f, 18.0f ) && hud::editor_handle_hit( box, 306.0f, 194.0f, 18.0f ) &&
-			                 !hud::editor_handle_hit( box, 280.0f, 200.0f, 18.0f ) && !hud::editor_handle_hit( { }, 0.0f, 0.0f, 18.0f );
+			const bool       hit = hud::editor_handle_hit( box, 300.0f, 200.0f, 18.0f ) &&
+			                 hud::editor_handle_hit( box, 306.0f, 194.0f, 18.0f ) &&
+			                 !hud::editor_handle_hit( box, 280.0f, 200.0f, 18.0f ) &&
+			                 !hud::editor_handle_hit( { }, 0.0f, 0.0f, 18.0f );
 
 			// free: the farther edge follows, the shape stays.
-			const hud::snap_t free     = hud::snap_resize( box, 400.0f, 220.0f, 0.5f, 2.0f, nullptr, 0, 1600.0f, 900.0f, 0.0f, 0.0f );
-			const bool        followed = near( free.m_box.m_x, 100.0f ) && near( free.m_box.m_y, 100.0f ) && near( free.m_box.m_width, 300.0f ) && near( free.m_box.m_height, 150.0f ) &&
+			const hud::snap_t free     = hud::snap_resize( box, 400.0f, 220.0f, 0.5f, 2.0f, nullptr, 0, 1600.0f, 900.0f,
+			                                               0.0f, 0.0f );
+			const bool        followed = near( free.m_box.m_x, 100.0f ) && near( free.m_box.m_y, 100.0f ) &&
+			                      near( free.m_box.m_width, 300.0f ) && near( free.m_box.m_height, 150.0f ) &&
 			                      free.m_guide_count == 0;
 
 			// the right edge 4 px short of another box's left edge: onto it, with a guide.
 			const hud::box_t  other{ 500.0f, 600.0f, 100.0f, 100.0f };
-			const hud::snap_t snapped = hud::snap_resize( box, 496.0f, 150.0f, 0.5f, 2.0f, &other, 1, 1600.0f, 900.0f, 40.0f, 8.0f );
+			const hud::snap_t snapped = hud::snap_resize( box, 496.0f, 150.0f, 0.5f, 2.0f, &other, 1, 1600.0f, 900.0f,
+			                                              40.0f, 8.0f );
 			bool              guide   = false;
 			for( std::size_t index = 0; index < snapped.m_guide_count; ++index )
-				guide = guide || ( snapped.m_guides[ index ].m_vertical && near( snapped.m_guides[ index ].m_position, 500.0f ) );
+				guide = guide || ( snapped.m_guides[ index ].m_vertical &&
+				                   near( snapped.m_guides[ index ].m_position, 500.0f ) );
 			const bool onto = near( snapped.m_box.m_width, 400.0f ) && near( snapped.m_box.m_height, 200.0f ) && guide;
 
 			// within the range and the screen.
-			const bool least  = near( hud::snap_resize( box, 110.0f, 105.0f, 0.5f, 2.0f, nullptr, 0, 1600.0f, 900.0f, 0.0f, 0.0f ).m_box.m_width, 100.0f );
-			const bool most   = near( hud::snap_resize( box, 1500.0f, 105.0f, 0.5f, 2.0f, nullptr, 0, 1600.0f, 900.0f, 0.0f, 0.0f ).m_box.m_width, 400.0f );
-			const bool inside = near( hud::snap_resize( box, 1500.0f, 105.0f, 0.5f, 20.0f, nullptr, 0, 1000.0f, 900.0f, 0.0f, 0.0f ).m_box.m_width, 900.0f );
+			const bool least =
+			    near( hud::snap_resize( box, 110.0f, 105.0f, 0.5f, 2.0f, nullptr, 0, 1600.0f, 900.0f, 0.0f, 0.0f )
+			              .m_box.m_width,
+			          100.0f );
+			const bool most =
+			    near( hud::snap_resize( box, 1500.0f, 105.0f, 0.5f, 2.0f, nullptr, 0, 1600.0f, 900.0f, 0.0f, 0.0f )
+			              .m_box.m_width,
+			          400.0f );
+			const bool inside =
+			    near( hud::snap_resize( box, 1500.0f, 105.0f, 0.5f, 20.0f, nullptr, 0, 1000.0f, 900.0f, 0.0f, 0.0f )
+			              .m_box.m_width,
+			          900.0f );
 
 			return hit && followed && onto && least && most && inside;
 		}
@@ -1356,7 +1537,8 @@ namespace p2sr::tests {
 			rig.frame( );
 			editor.remove_selected( );
 			const bool removed = !registry.visible( chip ) && editor.can_undo( );
-			const bool back    = editor.undo( ) && registry.visible( chip ) && editor.selected( ) == selected && !editor.can_undo( );
+			const bool back    = editor.undo( ) && registry.visible( chip ) && editor.selected( ) == selected &&
+			                  !editor.can_undo( );
 
 			// Reset after a nudge, undone with Ctrl+Z.
 			rig.frame( );
@@ -1365,13 +1547,15 @@ namespace p2sr::tests {
 			editor.reset_selected( );
 			const bool reset = !near( registry.layout( chip ).m_x, moved.m_x, 0.0001f );
 			editor.key( ui_key::z, false, true );
-			const bool unreset = near( registry.layout( chip ).m_x, moved.m_x, 0.0001f ) && editor.selected( ) == selected;
+			const bool unreset = near( registry.layout( chip ).m_x, moved.m_x, 0.0001f ) &&
+			                     editor.selected( ) == selected;
 
 			// Reset layout, then Copy to all layouts: undone in turn.
 			editor.reset_all( );
 			editor.copy_to_all( );
 			const bool copied   = registry.placement( chip, layout_id_t::practice ).m_visible;
-			const bool uncopied = editor.undo( ) && hud::same_placement( registry.placement( chip, layout_id_t::practice ), practice ) &&
+			const bool uncopied = editor.undo( ) &&
+			                      hud::same_placement( registry.placement( chip, layout_id_t::practice ), practice ) &&
 			                      !near( registry.layout( chip ).m_x, moved.m_x, 0.0001f );
 			const bool unreset_all = editor.undo( ) && near( registry.layout( chip ).m_x, moved.m_x, 0.0001f );
 
@@ -1380,8 +1564,9 @@ namespace p2sr::tests {
 			const bool fresh = rig.open( ) && !editor.can_undo( );
 			editor.cancel( );
 			if( !( empty && removed && back && reset && unreset && copied && uncopied && unreset_all && fresh ) )
-				std::printf( "  empty=%d removed=%d back=%d reset=%d unreset=%d copied=%d uncopied=%d unreset_all=%d fresh=%d\n", empty, removed, back, reset, unreset, copied, uncopied,
-				             unreset_all, fresh );
+				std::printf(
+				    "  empty=%d removed=%d back=%d reset=%d unreset=%d copied=%d uncopied=%d unreset_all=%d fresh=%d\n",
+				    empty, removed, back, reset, unreset, copied, uncopied, unreset_all, fresh );
 			return empty && removed && back && reset && unreset && copied && uncopied && unreset_all && fresh;
 		}
 
@@ -1407,12 +1592,14 @@ namespace p2sr::tests {
 			const bool resizing = editor.resizing( ) && editor.dragging( );
 			editor.move( box.m_x + box.m_width * 1.5f, box.m_y + box.m_height * 1.2f, true );
 			const hud::box_t held  = rig.box( chip );
-			const bool       grown = near( held.m_x, box.m_x ) && near( held.m_y, box.m_y ) && near( held.m_width, box.m_width * 1.5f ) && near( held.m_height, box.m_height * 1.5f ) &&
+			const bool       grown = near( held.m_x, box.m_x ) && near( held.m_y, box.m_y ) &&
+			                   near( held.m_width, box.m_width * 1.5f ) && near( held.m_height, box.m_height * 1.5f ) &&
 			                   registry.values( chip )[ hud::option_size ] == 100;
 			editor.release( box.m_x + box.m_width * 1.5f, box.m_y + box.m_height * 1.2f, true );
 			rig.settle( );
 			const hud::box_t drawn = rig.measured( chip );
-			const bool       saved = !editor.resizing( ) && registry.values( chip )[ hud::option_size ] == 150 && near( drawn.m_x, box.m_x, 1.0f ) && near( drawn.m_y, box.m_y, 1.0f );
+			const bool       saved = !editor.resizing( ) && registry.values( chip )[ hud::option_size ] == 150 &&
+			                   near( drawn.m_x, box.m_x, 1.0f ) && near( drawn.m_y, box.m_y, 1.0f );
 
 			// snapped: the right edge 4 px past the screen's centre line goes onto it.
 			const hud::box_t now = rig.box( chip );
@@ -1420,17 +1607,20 @@ namespace p2sr::tests {
 			editor.move( 804.0f, now.m_y + 10.0f, false );
 			bool guide = false;
 			for( std::size_t index = 0; index < editor.guide_count( ); ++index )
-				guide = guide || ( editor.guides( )[ index ].m_vertical && near( editor.guides( )[ index ].m_position, 800.0f ) );
+				guide = guide || ( editor.guides( )[ index ].m_vertical &&
+				                   near( editor.guides( )[ index ].m_position, 800.0f ) );
 			editor.release( 804.0f, now.m_y + 10.0f, false );
 			const std::int32_t size    = registry.values( chip )[ hud::option_size ];
-			const bool         snapped = guide && size == static_cast< std::int32_t >( std::lround( 100.0f * ( 800.0f - box.m_x ) / box.m_width ) );
+			const bool         snapped = guide && size == static_cast< std::int32_t >(
+                                                      std::lround( 100.0f * ( 800.0f - box.m_x ) / box.m_width ) );
 
 			// - and + go by tens from there.
 			editor.step_option( hud::option_size, 1 );
 			const bool tens = registry.values( chip )[ hud::option_size ] == ( size / 10 + 1 ) * 10;
 			editor.cancel( );
 			if( !( resizing && grown && saved && snapped && tens ) )
-				std::printf( "  resizing=%d grown=%d saved=%d snapped=%d (size %d) tens=%d\n", resizing, grown, saved, snapped, static_cast< int >( size ), tens );
+				std::printf( "  resizing=%d grown=%d saved=%d snapped=%d (size %d) tens=%d\n", resizing, grown, saved,
+				             snapped, static_cast< int >( size ), tens );
 			return resizing && grown && saved && snapped && tens;
 		}
 
@@ -1528,18 +1718,10 @@ namespace p2sr::tests {
 				link.m_timer   = &m_timer;
 				link.m_context = this;
 				link.m_session = 7;
-				link.m_role    = []( void* ) {
-                    return coop_role_t::host;
-				};
-				link.m_partner = []( void* context ) {
-					return static_cast< partner_rig_t* >( context )->m_partner;
-				};
-				link.m_send = []( void*, const char* ) {
-					return true;
-				};
-				link.m_set_setting = []( void*, const char*, const char* ) {
-					return true;
-				};
+				link.m_role    = []( void* ) { return coop_role_t::host; };
+				link.m_partner = []( void* context ) { return static_cast< partner_rig_t* >( context )->m_partner; };
+				link.m_send    = []( void*, const char* ) { return true; };
+				link.m_set_setting     = []( void*, const char*, const char* ) { return true; };
 				link.m_partner_setting = []( void* context, const char* ) {
 					const auto& rig = *static_cast< const partner_rig_t* >( context );
 					return rig.m_partner == coop_partner_t::p2sr ? rig.m_setting.c_str( ) : "";
@@ -1550,7 +1732,8 @@ namespace p2sr::tests {
 				sources.m_events = &m_events;
 				sources.m_timer  = &m_timer;
 				sources.m_link   = with_link ? &m_link : nullptr;
-				if( !m_timer.install( { &m_events, &m_store, nullptr } ) || !m_link.install( link ) || !m_hud.install( sources ) )
+				if( !m_timer.install( { &m_events, &m_store, nullptr } ) || !m_link.install( link ) ||
+				    !m_hud.install( sources ) )
 					return false;
 
 				m_state.m_interval_per_tick = 1.0f / 60.0f;
@@ -1589,18 +1772,22 @@ namespace p2sr::tests {
 				return false;
 			rig.run( );
 
-			const hud::split_row_t* rows   = rig.m_hud.splits( );
-			const bool              splits = rig.m_hud.split_count( ) == 3 && std::strcmp( rows[ 0 ].m_delta, "-0.05" ) == 0 && rows[ 0 ].m_partner &&
-			                    std::strcmp( rows[ 0 ].m_partner_delta, "+0.08" ) == 0 && rows[ 0 ].m_partner_behind && !rows[ 0 ].m_partner_ahead && rows[ 1 ].m_partner &&
-			                    std::strcmp( rows[ 1 ].m_partner_delta, "-0.47" ) == 0 && rows[ 1 ].m_partner_ahead && !rows[ 2 ].m_partner && rows[ 2 ].m_partner_delta[ 0 ] == '\0';
-			const bool pace = std::strcmp( rig.m_hud.delta_text( ), "-0.15" ) == 0 && std::strcmp( rig.m_hud.partner_delta_text( ), "-0.47" ) == 0;
+			const hud::split_row_t* rows = rig.m_hud.splits( );
+			const bool splits = rig.m_hud.split_count( ) == 3 && std::strcmp( rows[ 0 ].m_delta, "-0.05" ) == 0 &&
+			                    rows[ 0 ].m_partner && std::strcmp( rows[ 0 ].m_partner_delta, "+0.08" ) == 0 &&
+			                    rows[ 0 ].m_partner_behind && !rows[ 0 ].m_partner_ahead && rows[ 1 ].m_partner &&
+			                    std::strcmp( rows[ 1 ].m_partner_delta, "-0.47" ) == 0 && rows[ 1 ].m_partner_ahead &&
+			                    !rows[ 2 ].m_partner && rows[ 2 ].m_partner_delta[ 0 ] == '\0';
+			const bool pace = std::strcmp( rig.m_hud.delta_text( ), "-0.15" ) == 0 &&
+			                  std::strcmp( rig.m_hud.partner_delta_text( ), "-0.47" ) == 0;
 
 			// an unchanged frame pushes only the time.
 			const std::uint64_t before = rig.m_hud.pushes( );
 			rig.frame( 1293 );
 			const bool idle = rig.m_hud.pushes( ) == before + 1;
 			if( !( splits && pace && idle ) )
-				std::printf( "  splits=%d pace=%d idle=%d partner=%s/%s pace=%s\n", splits, pace, idle, rows[ 0 ].m_partner_delta, rows[ 1 ].m_partner_delta, rig.m_hud.partner_delta_text( ) );
+				std::printf( "  splits=%d pace=%d idle=%d partner=%s/%s pace=%s\n", splits, pace, idle,
+				             rows[ 0 ].m_partner_delta, rows[ 1 ].m_partner_delta, rig.m_hud.partner_delta_text( ) );
 
 			return splits && pace && idle;
 		}
@@ -1617,7 +1804,8 @@ namespace p2sr::tests {
 			stock.run( );
 			alone.run( );
 
-			bool none = stock.m_hud.partner_delta_text( )[ 0 ] == '\0' && alone.m_hud.partner_delta_text( )[ 0 ] == '\0';
+			bool none = stock.m_hud.partner_delta_text( )[ 0 ] == '\0' &&
+			            alone.m_hud.partner_delta_text( )[ 0 ] == '\0';
 			for( std::size_t index = 0; index < stock.m_hud.split_count( ); ++index )
 				none = none && !stock.m_hud.splits( )[ index ].m_partner;
 
@@ -1637,29 +1825,38 @@ namespace p2sr::tests {
 			rig.m_state.m_coop_role      = coop_role_t::none;
 			rig.m_state.m_demo_playback  = true;
 			const split_t splits[]{ { "Entry", 110 }, { "Button", 300 }, { "Exit", 560 } };
-			const bool    armed = rig.m_timer.watch( "mp_coop_doors" ) && rig.m_timer.set_watched_run( { 0, 560, splits, 3 } );
+			const bool    armed = rig.m_timer.watch( "mp_coop_doors" ) &&
+			                   rig.m_timer.set_watched_run( { 0, 560, splits, 3 } );
 			rig.frame( 2000 );
 			char       line[ 128 ];
-			const bool layout = rig.m_hud.layout( ) == hud::layout_id_t::challenge_mode && std::strcmp( rig.m_hud.time_text( ), "0.00" ) == 0;
+			const bool layout = rig.m_hud.layout( ) == hud::layout_id_t::challenge_mode &&
+			                    std::strcmp( rig.m_hud.time_text( ), "0.00" ) == 0;
 
 			rig.frame( 2110 );
 			rig.m_hud.format_splits( line, sizeof( line ) );
-			const bool entry = std::strcmp( rig.m_hud.time_text( ), "1.83" ) == 0 && std::strcmp( rig.m_hud.delta_text( ), "-0.13" ) == 0 &&
-			                   std::strcmp( line, "Entry x, Button -*, Exit -" ) == 0 && std::strcmp( rig.m_hud.splits( )[ 0 ].m_delta, "-0.13" ) == 0;
+			const bool entry = std::strcmp( rig.m_hud.time_text( ), "1.83" ) == 0 &&
+			                   std::strcmp( rig.m_hud.delta_text( ), "-0.13" ) == 0 &&
+			                   std::strcmp( line, "Entry x, Button -*, Exit -" ) == 0 &&
+			                   std::strcmp( rig.m_hud.splits( )[ 0 ].m_delta, "-0.13" ) == 0;
 
 			rig.frame( 2600 );
 			rig.m_hud.format_splits( line, sizeof( line ) );
-			const bool finished = std::strcmp( rig.m_hud.time_text( ), "9.33" ) == 0 && std::strcmp( rig.m_hud.delta_text( ), "-0.08" ) == 0 &&
-			                      std::strcmp( rig.m_hud.comparison_text( ), "vs PB 9.41" ) == 0 && std::strcmp( line, "Entry x, Button x, Exit x" ) == 0;
+			const bool finished = std::strcmp( rig.m_hud.time_text( ), "9.33" ) == 0 &&
+			                      std::strcmp( rig.m_hud.delta_text( ), "-0.08" ) == 0 &&
+			                      std::strcmp( rig.m_hud.comparison_text( ), "vs PB 9.41" ) == 0 &&
+			                      std::strcmp( line, "Entry x, Button x, Exit x" ) == 0;
 
 			// a seek back loads the map again; its level start keeps the run.
 			rig.m_events.dispatch( level_start_event_t{ "mp_coop_doors", 2050 } );
 			rig.frame( 2050 );
 			rig.m_hud.format_splits( line, sizeof( line ) );
-			const bool rewound = std::strcmp( rig.m_hud.time_text( ), "0.83" ) == 0 && std::strcmp( line, "Entry -*, Button -, Exit -" ) == 0;
+			const bool rewound = std::strcmp( rig.m_hud.time_text( ), "0.83" ) == 0 &&
+			                     std::strcmp( line, "Entry -*, Button -, Exit -" ) == 0;
 			if( !( armed && layout && entry && finished && rewound ) )
-				std::printf( "  armed=%d layout=%d entry=%d finished=%d rewound=%d time=%s delta=%s comparison=%s splits=%s\n", armed, layout, entry, finished, rewound, rig.m_hud.time_text( ),
-				             rig.m_hud.delta_text( ), rig.m_hud.comparison_text( ), line );
+				std::printf(
+				    "  armed=%d layout=%d entry=%d finished=%d rewound=%d time=%s delta=%s comparison=%s splits=%s\n",
+				    armed, layout, entry, finished, rewound, rig.m_hud.time_text( ), rig.m_hud.delta_text( ),
+				    rig.m_hud.comparison_text( ), line );
 
 			return armed && layout && entry && finished && rewound;
 		}
@@ -1749,7 +1946,7 @@ namespace p2sr::tests {
 				return false;
 
 			const triggers::trigger_set_t chamber = route_set( { "Entry", "Button", "Exit" } );
-			const bool                    loaded  = rig.load( "sp_route", &chamber ) && rig.rows( ) == "Entry -, Button -, Exit -";
+			const bool loaded = rig.load( "sp_route", &chamber ) && rig.rows( ) == "Entry -, Button -, Exit -";
 
 			rig.m_events.dispatch( cm_timer_start_event_t{ rig.m_tick } );
 			rig.frame( );
@@ -1760,13 +1957,15 @@ namespace p2sr::tests {
 
 			// a restart: the timer keeps the attempt's splits, the panel doesn't mark them.
 			rig.m_events.dispatch( cm_timer_stop_event_t{ rig.m_tick, 200, false } );
-			const bool restarted = rig.load( "sp_route", &chamber ) && rig.m_timer.split_count( ) == 1 && rig.rows( ) == "Entry -, Button -, Exit -";
+			const bool restarted = rig.load( "sp_route", &chamber ) && rig.m_timer.split_count( ) == 1 &&
+			                       rig.rows( ) == "Entry -, Button -, Exit -";
 
 			const triggers::trigger_set_t next  = route_set( { "Gate" } );
 			const bool                    moved = rig.load( "sp_next", &next ) && rig.rows( ) == "Gate -";
 			const bool                    bare  = rig.load( "sp_bare", nullptr ) && rig.m_hud.split_count( ) == 0;
 			if( !( loaded && started && hit && restarted && moved && bare ) )
-				std::printf( "  loaded=%d started=%d hit=%d restarted=%d moved=%d bare=%d rows=%s\n", loaded, started, hit, restarted, moved, bare, rig.rows( ).c_str( ) );
+				std::printf( "  loaded=%d started=%d hit=%d restarted=%d moved=%d bare=%d rows=%s\n", loaded, started,
+				             hit, restarted, moved, bare, rig.rows( ).c_str( ) );
 
 			return loaded && started && hit && restarted && moved && bare;
 		}
@@ -1779,7 +1978,7 @@ namespace p2sr::tests {
 				return false;
 
 			const triggers::trigger_set_t chamber = route_set( { "Ground Blue", "Ground Orange", "Portal" } );
-			const bool                    loaded  = rig.load( "mp_route", &chamber ) && rig.rows( ) == "Ground -, Portal -";
+			const bool loaded = rig.load( "mp_route", &chamber ) && rig.rows( ) == "Ground -, Portal -";
 			rig.m_events.dispatch( cm_timer_start_event_t{ rig.m_tick } );
 			rig.m_timer.split( "Ground Orange", rig.m_tick + 100 );
 			rig.frame( );
@@ -1789,13 +1988,16 @@ namespace p2sr::tests {
 				return view.m_shown && view.m_reached == reached && std::strcmp( view.m_text, text ) == 0;
 			};
 			const hud::split_row_t& ground = rig.m_hud.splits( )[ 0 ];
-			const bool              first  = rig.rows( ) == "Ground -*, Portal -" && pill( ground.m_blue, false, "\xE2\x80\x94" ) && pill( ground.m_orange, true, "\xE2\x80\x94" );
+			const bool first = rig.rows( ) == "Ground -*, Portal -" && pill( ground.m_blue, false, "\xE2\x80\x94" ) &&
+			                   pill( ground.m_orange, true, "\xE2\x80\x94" );
 			rig.m_timer.split( "Ground Blue", rig.m_tick + 119 );
 			rig.frame( );
-			const bool both = rig.rows( ) == "Ground x, Portal -*" && pill( ground.m_blue, true, "\xE2\x80\x94" ) && pill( ground.m_orange, true, "\xE2\x80\x94" ) &&
+			const bool both = rig.rows( ) == "Ground x, Portal -*" && pill( ground.m_blue, true, "\xE2\x80\x94" ) &&
+			                  pill( ground.m_orange, true, "\xE2\x80\x94" ) &&
 			                  !rig.m_hud.splits( )[ 1 ].m_blue.m_shown && !rig.m_hud.splits( )[ 1 ].m_orange.m_shown;
 			if( !( loaded && first && both ) )
-				std::printf( "  loaded=%d first=%d both=%d rows=%s blue=%s orange=%s\n", loaded, first, both, rig.rows( ).c_str( ), ground.m_blue.m_text, ground.m_orange.m_text );
+				std::printf( "  loaded=%d first=%d both=%d rows=%s blue=%s orange=%s\n", loaded, first, both,
+				             rig.rows( ).c_str( ), ground.m_blue.m_text, ground.m_orange.m_text );
 
 			return loaded && first && both;
 		}
@@ -1804,8 +2006,8 @@ namespace p2sr::tests {
 		// shows only once the attempt reaches it; a comparison without split
 		// times hides none.
 		bool test_split_row_shown( ) {
-			return hud::split_row_shown( false, true, true ) && hud::split_row_shown( true, false, true ) && !hud::split_row_shown( false, false, true ) &&
-			       hud::split_row_shown( false, false, false );
+			return hud::split_row_shown( false, true, true ) && hud::split_row_shown( true, false, true ) &&
+			       !hud::split_row_shown( false, false, true ) && hud::split_row_shown( false, false, false );
 		}
 
 		// a pill holds only its player's delta (#1127): a dash before they
@@ -1819,7 +2021,8 @@ namespace p2sr::tests {
 				return out;
 			};
 			const auto is = []( const pill_view_t& pill, bool reached, bool compared, bool gold, const char* text ) {
-				return pill.m_shown && pill.m_reached == reached && pill.m_compared == compared && pill.m_gold == gold && std::strcmp( pill.m_text, text ) == 0;
+				return pill.m_shown && pill.m_reached == reached && pill.m_compared == compared &&
+				       pill.m_gold == gold && std::strcmp( pill.m_text, text ) == 0;
 			};
 			const char*          dash = "\xE2\x80\x94";
 			timer::player_pill_t none{ };
@@ -1827,8 +2030,10 @@ namespace p2sr::tests {
 			none.m_compare = no_time;
 			pill_view_t absent{ };
 			pill_view( none, absent );
-			return is( view( no_time, 120, false ), false, true, false, dash ) && is( view( 130, no_time, true ), true, false, false, dash ) &&
-			       is( view( 110, 120, true ), true, true, true, "-0.17" ) && is( view( 130, 120, false ), true, true, false, "+0.16" ) && !absent.m_shown;
+			return is( view( no_time, 120, false ), false, true, false, dash ) &&
+			       is( view( 130, no_time, true ), true, false, false, dash ) &&
+			       is( view( 110, 120, true ), true, true, true, "-0.17" ) &&
+			       is( view( 130, 120, false ), true, true, false, "+0.16" ) && !absent.m_shown;
 		}
 
 		// a coop run against a PB that never reached Button Stick or End
@@ -1848,7 +2053,8 @@ namespace p2sr::tests {
 			pb.m_result     = attempt_result_t::finished;
 			pb.m_ticks      = 600;
 			pb.m_started_at = 1;
-			const split_t splits[]{ { "Ground Blue", 100 }, { "Ground Orange", 120 }, { "Exit Blue", 500 }, { "Exit Orange", 520 } };
+			const split_t splits[]{
+			    { "Ground Blue", 100 }, { "Ground Orange", 120 }, { "Exit Blue", 500 }, { "Exit Orange", 520 } };
 			store.record_attempt( pb, splits, 4 );
 			store.close( );
 			if( !store.open( folder.path( ) ) )
@@ -1861,11 +2067,14 @@ namespace p2sr::tests {
 					return false;
 
 				const triggers::trigger_set_t chamber =
-				    route_set( { "Ground Blue", "Ground Orange", "Button Stick Blue", "Button Stick Orange", "Exit Blue", "Exit Orange", "End Trigger Blue", "End Trigger Orange" } );
+				    route_set( { "Ground Blue", "Ground Orange", "Button Stick Blue", "Button Stick Orange",
+				                 "Exit Blue", "Exit Orange", "End Trigger Blue", "End Trigger Orange" } );
 				const bool              loaded = rig.load( "sp_route", &chamber );
 				const std::string       before = rig.rows( );
 				const hud::split_row_t& first  = rig.m_hud.splits( )[ 0 ];
-				const bool              ahead  = loaded && before == "Ground -, Exit -" && first.m_target && std::strcmp( first.m_time, "2.00" ) == 0 && first.m_delta[ 0 ] == '\0' && rig.m_hud.splits( )[ 1 ].m_target &&
+				const bool              ahead  = loaded && before == "Ground -, Exit -" && first.m_target &&
+				                   std::strcmp( first.m_time, "2.00" ) == 0 && first.m_delta[ 0 ] == '\0' &&
+				                   rig.m_hud.splits( )[ 1 ].m_target &&
 				                   std::strcmp( rig.m_hud.splits( )[ 1 ].m_time, "8.66" ) == 0;
 
 				const std::int32_t start = rig.m_tick;
@@ -1874,15 +2083,20 @@ namespace p2sr::tests {
 				rig.m_timer.split( "Ground Orange", start + 130 );
 				rig.m_timer.split( "Button Stick Blue", start + 200 );
 				rig.frame( );
-				const hud::split_row_t& stick   = rig.m_hud.splits( )[ 1 ];
-				const bool              reached = rig.rows( ) == "Ground x, Button Stick -*, Exit -" && !first.m_target && std::strcmp( first.m_time, "2.16" ) == 0 &&
-				                     std::strcmp( first.m_delta, "+0.16" ) == 0 && first.m_behind && std::strcmp( first.m_blue.m_text, "-0.08" ) == 0 &&
-				                     std::strcmp( first.m_orange.m_text, "+0.16" ) == 0 && !stick.m_target && std::strcmp( stick.m_time, "\xE2\x80\x94" ) == 0 &&
-				                     stick.m_delta[ 0 ] == '\0' && stick.m_blue.m_reached && !stick.m_orange.m_reached && rig.m_hud.splits( )[ 2 ].m_target;
+				const hud::split_row_t& stick = rig.m_hud.splits( )[ 1 ];
+				const bool reached            = rig.rows( ) == "Ground x, Button Stick -*, Exit -" && !first.m_target &&
+				                     std::strcmp( first.m_time, "2.16" ) == 0 &&
+				                     std::strcmp( first.m_delta, "+0.16" ) == 0 && first.m_behind &&
+				                     std::strcmp( first.m_blue.m_text, "-0.08" ) == 0 &&
+				                     std::strcmp( first.m_orange.m_text, "+0.16" ) == 0 && !stick.m_target &&
+				                     std::strcmp( stick.m_time, "\xE2\x80\x94" ) == 0 && stick.m_delta[ 0 ] == '\0' &&
+				                     stick.m_blue.m_reached && !stick.m_orange.m_reached &&
+				                     rig.m_hud.splits( )[ 2 ].m_target;
 				passed = ahead && reached;
 				if( !passed )
-					std::printf( "  ahead=%d reached=%d before=%s rows=%s first=%s/%s/%s/%s\n", ahead, reached, before.c_str( ), rig.rows( ).c_str( ), first.m_time, first.m_delta, first.m_blue.m_text,
-					             first.m_orange.m_text );
+					std::printf( "  ahead=%d reached=%d before=%s rows=%s first=%s/%s/%s/%s\n", ahead, reached,
+					             before.c_str( ), rig.rows( ).c_str( ), first.m_time, first.m_delta,
+					             first.m_blue.m_text, first.m_orange.m_text );
 			}
 			store.close( );
 			return passed;
@@ -1937,7 +2151,8 @@ namespace p2sr::tests {
 			sources.m_timer    = &timer;
 			sources.m_store    = &store;
 			sources.m_triggers = &matcher;
-			if( !timer.install( { &events, &store, nullptr } ) || !matcher.install( events, triggers::timer_listener( timer ) ) || !matcher.set( set, true, "cm" ) ||
+			if( !timer.install( { &events, &store, nullptr } ) ||
+			    !matcher.install( events, triggers::timer_listener( timer ) ) || !matcher.set( set, true, "cm" ) ||
 			    !hud.install( sources ) )
 				return false;
 
@@ -1974,15 +2189,18 @@ namespace p2sr::tests {
 			buttons.command( 0, jump, false, "112" );
 			events.dispatch( cm_timer_start_event_t{ 1000 } );
 			frame( 1001 );
-			const bool moving = hud.speed( ) == 500 && hud.key( 0 ) && hud.key( hud::Hud::key_jump ) && timer.state( ) == timer::timer_state_t::running;
+			const bool moving = hud.speed( ) == 500 && hud.key( 0 ) && hud.key( hud::Hud::key_jump ) &&
+			                    timer.state( ) == timer::timer_state_t::running;
 
 			// the networked position reaches the Entry zone at 1.92.
 			frame( 1114 );
 			const bool before         = std::strcmp( hud.time_text( ), "1.90" ) == 0 && timer.split_count( ) == 0;
 			state.m_player.m_position = { 100.0f, 0.0f, 5.0f };
 			frame( 1115 );
-			const bool split = timer.split_count( ) == 1 && hud.split_count( ) >= 1 && std::strcmp( hud.splits( )[ 0 ].m_name, "Entry" ) == 0 &&
-			                   std::strcmp( hud.splits( )[ 0 ].m_delta, "-0.05" ) == 0 && hud.splits( )[ 0 ].m_ahead && std::strcmp( hud.delta_text( ), "-0.05" ) == 0;
+			const bool split = timer.split_count( ) == 1 && hud.split_count( ) >= 1 &&
+			                   std::strcmp( hud.splits( )[ 0 ].m_name, "Entry" ) == 0 &&
+			                   std::strcmp( hud.splits( )[ 0 ].m_delta, "-0.05" ) == 0 && hud.splits( )[ 0 ].m_ahead &&
+			                   std::strcmp( hud.delta_text( ), "-0.05" ) == 0;
 
 			// ScoreboardTempUpdate's finish: the bridge's cm_timer_stop.
 			buttons.command( 0, forward, false, "87" );
@@ -1990,12 +2208,15 @@ namespace p2sr::tests {
 			// past the inputs element's shortest press (100 ms).
 			for( std::int32_t tick = 1541; tick < 1551; ++tick )
 				frame( tick );
-			const bool finished = timer.state( ) == timer::timer_state_t::finished && std::strcmp( hud.time_text( ), "9.00" ) == 0 && std::strcmp( hud.delta_text( ), "-0.41" ) == 0 &&
-			                      !hud.key( 0 );
+			const bool finished = timer.state( ) == timer::timer_state_t::finished &&
+			                      std::strcmp( hud.time_text( ), "9.00" ) == 0 &&
+			                      std::strcmp( hud.delta_text( ), "-0.41" ) == 0 && !hud.key( 0 );
 
 			if( !( shown && moving && before && split && finished ) )
-				std::printf( "  shown=%d moving=%d before=%d split=%d finished=%d time=%s delta=%s comparison=%s speed=%d\n", shown, moving, before, split, finished, hud.time_text( ),
-				             hud.delta_text( ), hud.comparison_text( ), hud.speed( ) );
+				std::printf(
+				    "  shown=%d moving=%d before=%d split=%d finished=%d time=%s delta=%s comparison=%s speed=%d\n",
+				    shown, moving, before, split, finished, hud.time_text( ), hud.delta_text( ), hud.comparison_text( ),
+				    hud.speed( ) );
 
 			hud.remove( );
 			timer.remove( );
@@ -2019,57 +2240,79 @@ namespace p2sr::tests {
 			using hud::option_type_t;
 			const hud::option_table_t table{ sample_options, 4 };
 			const option_t            same_id[]{ sample_options[ 0 ], sample_options[ 0 ] };
-			const option_t            common_id[]{ { "size", "Size", option_type_t::toggle, 1, 0, 1, 0, nullptr, 0, nullptr, nullptr } };
-			const option_t            bad_default[]{ { "count", "Count", option_type_t::number, 3, 0, 8, 2, nullptr, 0, nullptr, nullptr } };
-			const option_t            no_choices[]{ { "style", "Style", option_type_t::choice, 0, 0, 0, 0, nullptr, 0, nullptr, nullptr } };
-			const option_t            bad_id[]{ { "Rows", "Rows", option_type_t::toggle, 1, 0, 1, 0, nullptr, 0, nullptr, nullptr } };
-			const bool                checks = hud::valid_options( sample_options, 4 ) && hud::valid_options( nullptr, 0 ) && !hud::valid_options( same_id, 2 ) &&
-			                    !hud::valid_options( common_id, 1 ) && !hud::valid_options( bad_default, 1 ) && !hud::valid_options( no_choices, 1 ) &&
-			                    !hud::valid_options( bad_id, 1 ) && !hud::valid_options( sample_options, hud::max_element_options + 1 );
+			const option_t            common_id[]{
+                { "size", "Size", option_type_t::toggle, 1, 0, 1, 0, nullptr, 0, nullptr, nullptr } };
+			const option_t bad_default[]{
+			    { "count", "Count", option_type_t::number, 3, 0, 8, 2, nullptr, 0, nullptr, nullptr } };
+			const option_t no_choices[]{
+			    { "style", "Style", option_type_t::choice, 0, 0, 0, 0, nullptr, 0, nullptr, nullptr } };
+			const option_t bad_id[]{
+			    { "Rows", "Rows", option_type_t::toggle, 1, 0, 1, 0, nullptr, 0, nullptr, nullptr } };
+			const bool checks = hud::valid_options( sample_options, 4 ) && hud::valid_options( nullptr, 0 ) &&
+			                    !hud::valid_options( same_id, 2 ) && !hud::valid_options( common_id, 1 ) &&
+			                    !hud::valid_options( bad_default, 1 ) && !hud::valid_options( no_choices, 1 ) &&
+			                    !hud::valid_options( bad_id, 1 ) &&
+			                    !hud::valid_options( sample_options, hud::max_element_options + 1 );
 
 			// a group's heading over the option that starts it (#1221): 1 to 15 characters.
 			option_t grouped[]{ sample_options[ 0 ], sample_options[ 1 ] };
 			grouped[ 1 ].m_group = "Numbers";
 			const hud::option_table_t grouped_table{ grouped, 2 };
-			const bool                headings = hud::valid_options( grouped, 2 ) && std::strcmp( hud::option_heading( grouped_table, 0 ), "Look" ) == 0 &&
-			                      std::strcmp( hud::option_heading( grouped_table, 1 ), "" ) == 0 && std::strcmp( hud::option_heading( grouped_table, 3 ), "Content" ) == 0 &&
-			                      std::strcmp( hud::option_heading( grouped_table, 4 ), "Numbers" ) == 0 && std::strcmp( hud::option_heading( grouped_table, 5 ), "" ) == 0;
+			const bool                headings = hud::valid_options( grouped, 2 ) &&
+			                      std::strcmp( hud::option_heading( grouped_table, 0 ), "Look" ) == 0 &&
+			                      std::strcmp( hud::option_heading( grouped_table, 1 ), "" ) == 0 &&
+			                      std::strcmp( hud::option_heading( grouped_table, 3 ), "Content" ) == 0 &&
+			                      std::strcmp( hud::option_heading( grouped_table, 4 ), "Numbers" ) == 0 &&
+			                      std::strcmp( hud::option_heading( grouped_table, 5 ), "" ) == 0;
 			grouped[ 1 ].m_group     = "A heading too long";
 			const bool long_heading  = !hud::valid_options( grouped, 2 );
 			grouped[ 1 ].m_group     = "";
 			const bool empty_heading = !hud::valid_options( grouped, 2 );
 
 			const hud::option_values_t values   = hud::default_values( table );
-			const bool                 defaults = table.count( ) == 7 && values[ hud::option_size ] == 100 && values[ hud::option_opacity ] == 100 &&
-			                      values[ hud::option_background ] == 1 && values[ 3 ] == 1 && values[ 4 ] == 4 && values[ 5 ] == 0 && values[ 6 ] == 500 &&
-			                      table.find( "count" ) == 4 && table.find( "size" ) == hud::option_size && table.find( "none" ) == table.count( ) && !table.at( 7 );
+			const bool                 defaults = table.count( ) == 7 && values[ hud::option_size ] == 100 &&
+			                      values[ hud::option_opacity ] == 100 && values[ hud::option_background ] == 1 &&
+			                      values[ 3 ] == 1 && values[ 4 ] == 4 && values[ 5 ] == 0 && values[ 6 ] == 500 &&
+			                      table.find( "count" ) == 4 && table.find( "size" ) == hud::option_size &&
+			                      table.find( "none" ) == table.count( ) && !table.at( 7 );
 
 			const option_t& count = sample_options[ 1 ];
 			const option_t& style = sample_options[ 2 ];
 			std::int32_t    typed{ };
-			const bool      number = hud::parse_number( count, "5.9 lines", typed ) && typed == 6 && hud::parse_number( count, "99", typed ) && typed == 8 && !hud::parse_number( count, "", typed ) &&
-			                    typed == 8 && hud::step_value( count, 2, 10 ) == 8 && hud::step_value( count, 2, 0.1 ) == 4;
-			const bool steps = number && hud::step_value( count, 4, 1 ) == 6 && hud::step_value( count, 8, 1 ) == 8 && hud::step_value( count, 0, -1 ) == 0 &&
-			                   hud::step_value( style, 0, 1 ) == 1 && hud::step_value( style, 1, 1 ) == 1 && hud::step_value( sample_options[ 0 ], 1, 1 ) == 0 &&
-			                   hud::valid_value( count, 6 ) && !hud::valid_value( count, 5 ) && !hud::valid_value( count, 10 ) && !hud::valid_value( style, 2 );
+			const bool      number = hud::parse_number( count, "5.9 lines", typed ) && typed == 6 &&
+			                    hud::parse_number( count, "99", typed ) && typed == 8 &&
+			                    !hud::parse_number( count, "", typed ) && typed == 8 &&
+			                    hud::step_value( count, 2, 10 ) == 8 && hud::step_value( count, 2, 0.1 ) == 4;
+			const bool steps = number && hud::step_value( count, 4, 1 ) == 6 && hud::step_value( count, 8, 1 ) == 8 &&
+			                   hud::step_value( count, 0, -1 ) == 0 && hud::step_value( style, 0, 1 ) == 1 &&
+			                   hud::step_value( style, 1, 1 ) == 1 &&
+			                   hud::step_value( sample_options[ 0 ], 1, 1 ) == 0 && hud::valid_value( count, 6 ) &&
+			                   !hud::valid_value( count, 5 ) && !hud::valid_value( count, 10 ) &&
+			                   !hud::valid_value( style, 2 );
 			// #1172: the size goes by tens, Alt a whole percent; a wide range
 			// (the speed meter's, 100 to 2000 by 50) steps by its value's size.
 			const option_t& size = *table.at( hud::option_size );
-			const option_t  meter{ "meter", "Meter", option_type_t::number, 500, 100, 2000, 50, nullptr, 0, "u/s", nullptr };
-			const bool      sized = hud::step_value( size, 105, 1 ) == 110 && hud::step_value( size, 105, 0.1 ) == 106 && hud::step_value( size, 100, -1 ) == 90 &&
-			                   hud::step_value( meter, 100, 1 ) == 200 && hud::step_value( meter, 100, -1 ) == 100 && hud::step_value( meter, 150, -1 ) == 100;
+			const option_t  meter{ "meter", "Meter", option_type_t::number, 500, 100, 2000, 50, nullptr, 0,
+                                  "u/s",   nullptr };
+			const bool sized = hud::step_value( size, 105, 1 ) == 110 && hud::step_value( size, 105, 0.1 ) == 106 &&
+			                   hud::step_value( size, 100, -1 ) == 90 && hud::step_value( meter, 100, 1 ) == 200 &&
+			                   hud::step_value( meter, 100, -1 ) == 100 && hud::step_value( meter, 150, -1 ) == 100;
 
 			char percent[ 24 ], speed[ 24 ], choice[ 24 ], toggle[ 24 ];
 			hud::format_value( *table.at( hud::option_size ), 120, percent, sizeof( percent ) );
 			hud::format_value( sample_options[ 3 ], 500, speed, sizeof( speed ) );
 			hud::format_value( style, 1, choice, sizeof( choice ) );
 			hud::format_value( sample_options[ 0 ], 0, toggle, sizeof( toggle ) );
-			const bool shown = std::strcmp( percent, "120%" ) == 0 && std::strcmp( speed, "500 u/s" ) == 0 && std::strcmp( choice, "Long" ) == 0 && std::strcmp( toggle, "Off" ) == 0;
+			const bool shown = std::strcmp( percent, "120%" ) == 0 && std::strcmp( speed, "500 u/s" ) == 0 &&
+			                   std::strcmp( choice, "Long" ) == 0 && std::strcmp( toggle, "Off" ) == 0;
 
-			const bool common = hud::scale_of( values ) == 1.0f && hud::opacity_of( values ) == 1.0f && hud::panel_of( values );
+			const bool common = hud::scale_of( values ) == 1.0f && hud::opacity_of( values ) == 1.0f &&
+			                    hud::panel_of( values );
 
-			if( !( checks && defaults && steps && sized && shown && common && headings && long_heading && empty_heading ) )
-				std::printf( "checks=%d defaults=%d steps=%d shown=%d (%s %s %s %s) common=%d\n", checks, defaults, steps, shown, percent, speed, choice, toggle, common );
+			if( !( checks && defaults && steps && sized && shown && common && headings && long_heading &&
+			       empty_heading ) )
+				std::printf( "checks=%d defaults=%d steps=%d shown=%d (%s %s %s %s) common=%d\n", checks, defaults,
+				             steps, shown, percent, speed, choice, toggle, common );
 			return checks && defaults && steps && sized && shown && common && headings && long_heading && empty_heading;
 		}
 
@@ -2086,25 +2329,33 @@ namespace p2sr::tests {
 			const hud::placement_t placement{ { hud::anchor_t::top_right, -0.025f, 0.044f }, true };
 			const std::string      text  = hud::format_setting( placement, table, values );
 			const bool             saved = text == "1 top_right -0.025 0.044 size=120 rows=0 style=long" &&
-			                   hud::format_setting( placement, table, hud::default_values( table ) ) == "1 top_right -0.025 0.044";
+			                   hud::format_setting( placement, table, hud::default_values( table ) ) ==
+			                       "1 top_right -0.025 0.044";
 
 			hud::placement_t     read_place{ };
 			hud::option_values_t read = hud::default_values( table );
-			const bool           back = hud::parse_setting( text.c_str( ), table, read_place, read ) && read == values && hud::same_placement( read_place, placement );
+			const bool back = hud::parse_setting( text.c_str( ), table, read_place, read ) && read == values &&
+			                  hud::same_placement( read_place, placement );
 
 			hud::option_values_t old  = values;
-			const bool           four = hud::parse_setting( "0 center 0.1 -0.2", table, read_place, old ) && old == hud::default_values( table ) && !read_place.m_visible;
+			const bool           four = hud::parse_setting( "0 center 0.1 -0.2", table, read_place, old ) &&
+			                  old == hud::default_values( table ) && !read_place.m_visible;
 
 			hud::option_values_t skipped = hud::default_values( table );
-			const bool           loose   = hud::parse_setting( "1 top_left 0 0 size=250 count=3 nothing=1 style=wide opacity=50 rows=x speed=900", table, read_place, skipped ) &&
-			                   skipped[ hud::option_size ] == 100 && skipped[ table.find( "count" ) ] == 4 && skipped[ table.find( "style" ) ] == 0 &&
-			                   skipped[ hud::option_opacity ] == 50 && skipped[ table.find( "rows" ) ] == 1 && skipped[ table.find( "speed" ) ] == 900;
+			const bool           loose =
+			    hud::parse_setting( "1 top_left 0 0 size=250 count=3 nothing=1 style=wide opacity=50 rows=x speed=900",
+			                        table, read_place, skipped ) &&
+			    skipped[ hud::option_size ] == 100 && skipped[ table.find( "count" ) ] == 4 &&
+			    skipped[ table.find( "style" ) ] == 0 && skipped[ hud::option_opacity ] == 50 &&
+			    skipped[ table.find( "rows" ) ] == 1 && skipped[ table.find( "speed" ) ] == 900;
 
 			hud::option_values_t untouched = values;
-			const bool           refused   = !hud::parse_setting( "1 nowhere 0 0 size=50", table, read_place, untouched ) && untouched == values;
+			const bool refused = !hud::parse_setting( "1 nowhere 0 0 size=50", table, read_place, untouched ) &&
+			                     untouched == values;
 
 			if( !( saved && back && four && loose && refused ) )
-				std::printf( "saved=%d (%s) back=%d four=%d loose=%d refused=%d\n", saved, text.c_str( ), back, four, loose, refused );
+				std::printf( "saved=%d (%s) back=%d four=%d loose=%d refused=%d\n", saved, text.c_str( ), back, four,
+				             loose, refused );
 			return saved && back && four && loose && refused;
 		}
 
@@ -2117,12 +2368,15 @@ namespace p2sr::tests {
 			hud::trim_decimals( delta, 1 );
 			hud::trim_decimals( plain, 1 );
 			hud::trim_decimals( none, 2 );
-			const bool trimmed = std::strcmp( time, "1:02.3" ) == 0 && std::strcmp( delta, "-0.0" ) == 0 && std::strcmp( plain, "12" ) == 0 && std::strcmp( none, "9.4" ) == 0;
+			const bool trimmed = std::strcmp( time, "1:02.3" ) == 0 && std::strcmp( delta, "-0.0" ) == 0 &&
+			                     std::strcmp( plain, "12" ) == 0 && std::strcmp( none, "9.4" ) == 0;
 
-			const bool window = hud::split_window( 3, 1, 5 ) == 0 && hud::split_window( 10, 0, 3 ) == 0 && hud::split_window( 10, 5, 3 ) == 4 && hud::split_window( 10, 9, 3 ) == 7 &&
+			const bool window = hud::split_window( 3, 1, 5 ) == 0 && hud::split_window( 10, 0, 3 ) == 0 &&
+			                    hud::split_window( 10, 5, 3 ) == 4 && hud::split_window( 10, 9, 3 ) == 7 &&
 			                    hud::split_window( 10, 10, 3 ) == 7 && hud::split_window( 10, 10, 0 ) == 10;
 
-			const bool fill = hud::meter_fill( 250.0, 500.0f ) == 50 && hud::meter_fill( 250.0, 1000.0f ) == 25 && hud::meter_fill( 900.0, 500.0f ) == 100;
+			const bool fill = hud::meter_fill( 250.0, 500.0f ) == 50 && hud::meter_fill( 250.0, 1000.0f ) == 25 &&
+			                  hud::meter_fill( 900.0, 500.0f ) == 100;
 
 			return trimmed && window && fill;
 		}
@@ -2147,7 +2401,8 @@ namespace p2sr::tests {
 				registry.add( { "timer", "screens/hud/timer.rml", "Timer", 0.025f, 0.044f, true } );
 				registry.add( { "mod_chip", "/mods/m/chip.rml", "Mod chip", 0.2f, 0.2f, true } );
 				registry.select( layout_id_t::fullgame, 0.0, false );
-				registry.set_placement( 0, layout_id_t::fullgame, { { hud::anchor_t::bottom_right, -0.025f, 0.1f }, true } );
+				registry.set_placement( 0, layout_id_t::fullgame,
+				                        { { hud::anchor_t::bottom_right, -0.025f, 0.1f }, true } );
 				registry.set_value( 0, registry.options( 0 ).find( "count" ), 8 );
 				registry.set_value( 0, hud::option_opacity, 60 );
 				registry.set_visible( 2, false );
@@ -2155,9 +2410,12 @@ namespace p2sr::tests {
 
 				std::string text;
 				written = registry.save_file( ) && read_file( folder.file( hud::layouts_file_name ), text ) &&
-				          text == "{\n  \"version\": 1,\n  \"layouts\": {\n    \"fullgame\": {\n      \"name\": \"Mine\",\n      \"elements\": {\n        \"chip\": {\n"
-				                  "          \"anchor\": \"bottom_right\",\n          \"x\": -0.025,\n          \"options\": {\n            \"opacity\": 60,\n            \"count\": 8\n"
-				                  "          }\n        },\n        \"mod_chip\": {\n          \"shown\": false\n        }\n      }\n    }\n  }\n}\n";
+				          text == "{\n  \"version\": 1,\n  \"layouts\": {\n    \"fullgame\": {\n      \"name\": "
+				                  "\"Mine\",\n      \"elements\": {\n        \"chip\": {\n"
+				                  "          \"anchor\": \"bottom_right\",\n          \"x\": -0.025,\n          "
+				                  "\"options\": {\n            \"opacity\": 60,\n            \"count\": 8\n"
+				                  "          }\n        },\n        \"mod_chip\": {\n          \"shown\": false\n      "
+				                  "  }\n      }\n    }\n  }\n}\n";
 				if( !written )
 					std::printf( "  written:\n%s\n", text.c_str( ) );
 			}
@@ -2166,31 +2424,41 @@ namespace p2sr::tests {
 				hud::HudRegistry registry;
 				registry.install( ui, nullptr, folder.path( ) );
 				registry.add( element );
-				back = stored_text( registry, "fullgame", "chip" ) == "1 bottom_right -0.025 0.1 opacity=60 count=8" && stored_text( registry, "cm", "chip" ) == "1 top_left 0.1 0.1" &&
-				       registry.name( layout_id_t::fullgame ) == "Mine" && registry.name( layout_id_t::practice ).empty( );
+				back = stored_text( registry, "fullgame", "chip" ) == "1 bottom_right -0.025 0.1 opacity=60 count=8" &&
+				       stored_text( registry, "cm", "chip" ) == "1 top_left 0.1 0.1" &&
+				       registry.name( layout_id_t::fullgame ) == "Mine" &&
+				       registry.name( layout_id_t::practice ).empty( );
 				registry.set_name( layout_id_t::practice, "Practice one" );
 				std::string text;
-				kept = registry.save_file( ) && read_file( folder.file( hud::layouts_file_name ), text ) && text.find( "\"mod_chip\": {\n          \"shown\": false" ) != std::string::npos &&
+				kept = registry.save_file( ) && read_file( folder.file( hud::layouts_file_name ), text ) &&
+				       text.find( "\"mod_chip\": {\n          \"shown\": false" ) != std::string::npos &&
 				       text.find( "\"Practice one\"" ) != std::string::npos;
 			}
 
 			hud::stored_layouts_t layouts;
-			const bool            refused = !hud::read_layouts( "{ \"version\": 2, \"layouts\": { } }", layouts ) && !hud::read_layouts( "{ \"version\": 1, ", layouts ) &&
-			                     hud::read_layouts( "{ \"version\": 1, \"layouts\": { \"nowhere\": { \"name\": \"x\" }, \"cm\": { \"elements\": { \"a\": 1, \"b\": { } } } } }", layouts ) &&
+			const bool            refused = !hud::read_layouts( "{ \"version\": 2, \"layouts\": { } }", layouts ) &&
+			                     !hud::read_layouts( "{ \"version\": 1, ", layouts ) &&
+			                     hud::read_layouts( "{ \"version\": 1, \"layouts\": { \"nowhere\": { \"name\": \"x\" "
+			                                        "}, \"cm\": { \"elements\": { \"a\": 1, \"b\": { } } } } }",
+			                                        layouts ) &&
 			                     layouts[ 0 ].m_ids.size( ) == 1 && layouts[ 0 ].m_ids[ 0 ] == "b";
 
 			// fields of the wrong type or out of range leave the defaults.
 			hud::placement_t      place{ { hud::anchor_t::top_left, 0.1f, 0.1f }, true };
 			hud::option_values_t  values = hud::default_values( { sample_options, 4 } );
 			hud::stored_layouts_t odd;
-			hud::read_layouts( "{ \"version\": 1, \"layouts\": { \"cm\": { \"elements\": { \"a\": { \"shown\": 0, \"anchor\": \"nowhere\", \"x\": 3, \"y\": \"0.5\", "
+			hud::read_layouts( "{ \"version\": 1, \"layouts\": { \"cm\": { \"elements\": { \"a\": { \"shown\": 0, "
+			                   "\"anchor\": \"nowhere\", \"x\": 3, \"y\": \"0.5\", "
 			                   "\"options\": { \"count\": 7, \"size\": true } } } } } }",
 			                   odd );
 			hud::read_fields( odd[ 0 ].m_fields[ 0 ], { sample_options, 4 }, place, values );
-			const bool loose = place.m_visible && place.m_layout.m_anchor == hud::anchor_t::top_left && near( place.m_layout.m_x, 0.1f ) && values == hud::default_values( { sample_options, 4 } );
+			const bool loose = place.m_visible && place.m_layout.m_anchor == hud::anchor_t::top_left &&
+			                   near( place.m_layout.m_x, 0.1f ) &&
+			                   values == hud::default_values( { sample_options, 4 } );
 
 			if( !( written && back && kept && refused && loose ) )
-				std::printf( "  written=%d back=%d kept=%d refused=%d loose=%d\n", written, back, kept, refused, loose );
+				std::printf( "  written=%d back=%d kept=%d refused=%d loose=%d\n", written, back, kept, refused,
+				             loose );
 			return written && back && kept && refused && loose;
 		}
 
@@ -2202,8 +2470,11 @@ namespace p2sr::tests {
 		bool test_layouts_migration( ) {
 			using hud::layout_id_t;
 			TempFolder folder{ "hud_layouts_migration" };
-			write_file( folder.file( config_file_name ), "version = 2\nhud.cm.timer = \"1 bottom 0 -0.10416669 splits=0 sum_of_best=0 gold_flash=0\"\nhud.cm.status = \"1 top_right -0.025 0.044\"\n"
-			                                             "hud.practice.speed = \"1 bottom 0 -0.044\"\nhud_name.cm = \"Bottom timer\"\nhud_inputs_hold = 250\n" );
+			write_file(
+			    folder.file( config_file_name ),
+			    "version = 2\nhud.cm.timer = \"1 bottom 0 -0.10416669 splits=0 sum_of_best=0 "
+			    "gold_flash=0\"\nhud.cm.status = \"1 top_right -0.025 0.044\"\n"
+			    "hud.practice.speed = \"1 bottom 0 -0.044\"\nhud_name.cm = \"Bottom timer\"\nhud_inputs_hold = 250\n" );
 			std::string first_text;
 			const auto  check = [ & ]( bool first ) {
                 Config             config;
@@ -2219,22 +2490,30 @@ namespace p2sr::tests {
                     return false;
 
                 const hud::HudRegistry& registry = hud.registry( );
-                bool                    ok       = stored_text( registry, "cm", "timer" ) == "1 bottom 0 -0.10416669 splits=0 sum_of_best=0 gold_flash=0" &&
-                          stored_text( registry, "fullgame", "timer" ) == "0 top_left 0.025 0.044" && stored_text( registry, "cm", "status" ) == "1 top_right -0.025 0.044" &&
-                          stored_text( registry, "practice", "speed" ) == "1 bottom 0 -0.044" && stored_text( registry, "cm", "inputs" ).find( "hold=250" ) != std::string::npos &&
+                bool                    ok       = stored_text( registry, "cm", "timer" ) ==
+                              "1 bottom 0 -0.10416669 splits=0 sum_of_best=0 gold_flash=0" &&
+                          stored_text( registry, "fullgame", "timer" ) == "0 top_left 0.025 0.044" &&
+                          stored_text( registry, "cm", "status" ) == "1 top_right -0.025 0.044" &&
+                          stored_text( registry, "practice", "speed" ) == "1 bottom 0 -0.044" &&
+                          stored_text( registry, "cm", "inputs" ).find( "hold=250" ) != std::string::npos &&
                           registry.name( layout_id_t::challenge_mode ) == "Bottom timer";
                 if( first ) {
-                    ok = ok && std::strcmp( config.text( config.find( "hud.cm.timer" ) ), "" ) == 0 && std::strcmp( config.text( config.find( "hud_name.cm" ) ), "" ) == 0 &&
-                         config.integer( config.find( "hud_inputs_hold" ) ) == hud::default_input_hold_ms && config.info( config.find( "hud.cm.timer" ) )->m_store == setting_store_t::state;
+                    ok = ok && std::strcmp( config.text( config.find( "hud.cm.timer" ) ), "" ) == 0 &&
+                         std::strcmp( config.text( config.find( "hud_name.cm" ) ), "" ) == 0 &&
+                         config.integer( config.find( "hud_inputs_hold" ) ) == hud::default_input_hold_ms &&
+                         config.info( config.find( "hud.cm.timer" ) )->m_store == setting_store_t::state;
                     ok = ok && config.save( );
                 } else
-                    ok = ok && config.find( "hud.cm.timer" ) == invalid_setting && config.find( "hud_name.cm" ) == invalid_setting && config.find( "hud_inputs_hold" ) == invalid_setting &&
+                    ok = ok && config.find( "hud.cm.timer" ) == invalid_setting &&
+                         config.find( "hud_name.cm" ) == invalid_setting &&
+                         config.find( "hud_inputs_hold" ) == invalid_setting &&
                          config.find( "hud_timer_x" ) == invalid_setting;
                 hud.remove( );
 
                 // the file, and the second start leaves it as it was.
                 std::string text;
-                ok = ok && read_file( folder.file( hud::layouts_file_name ), text ) && text.find( "\"name\": \"Bottom timer\"" ) != std::string::npos &&
+                ok = ok && read_file( folder.file( hud::layouts_file_name ), text ) &&
+                     text.find( "\"name\": \"Bottom timer\"" ) != std::string::npos &&
                      text.find( "\"status\"" ) == std::string::npos && ( first || text == first_text );
                 first_text = text;
                 return ok;
@@ -2257,15 +2536,20 @@ namespace p2sr::tests {
 				hud::hud_element_t element{ "chip", "x.rml", "Chip", 0.1f, 0.1f, true };
 				element.m_options      = sample_options;
 				element.m_option_count = 4;
-				element.m_apply        = []( void*, const char*, const hud::option_values_t& ) {
-                };
-				const bool        added = registry.add( element ) && registry.add( { "mod_chip", "/mods/m/chip.rml", "Mod chip", 0.2f, 0.2f, true } );
+				element.m_apply        = []( void*, const char*, const hud::option_values_t& ) {};
+				const bool added       = registry.add( element ) &&
+				                   registry.add( { "mod_chip", "/mods/m/chip.rml", "Mod chip", 0.2f, 0.2f, true } );
 				const std::size_t count = registry.options( 0 ).find( "count" );
 				registry.select( layout_id_t::practice, 0.0, false );
-				saved = added && registry.set_value( 0, count, 8 ) && registry.set_value( 0, hud::option_opacity, 60 ) && !registry.set_value( 0, count, 7 ) &&
+				saved = added && registry.set_value( 0, count, 8 ) &&
+				        registry.set_value( 0, hud::option_opacity, 60 ) && !registry.set_value( 0, count, 7 ) &&
 				        stored_text( registry, "practice", "chip" ) == "1 top_left 0.1 0.1 opacity=60 count=8" &&
-				        registry.values( 0, layout_id_t::challenge_mode ) == hud::default_values( registry.options( 0 ) ) && stored_text( registry, "cm", "chip" ) == "1 top_left 0.1 0.1";
-				refused = registry.set_value( 1, hud::option_size, 120 ) && registry.applied( 1 )[ hud::option_size ] == 120 && !registry.set_value( 1, hud::common_option_count, 1 ) &&
+				        registry.values( 0, layout_id_t::challenge_mode ) ==
+				            hud::default_values( registry.options( 0 ) ) &&
+				        stored_text( registry, "cm", "chip" ) == "1 top_left 0.1 0.1";
+				refused = registry.set_value( 1, hud::option_size, 120 ) &&
+				          registry.applied( 1 )[ hud::option_size ] == 120 &&
+				          !registry.set_value( 1, hud::common_option_count, 1 ) &&
 				          registry.options( 1 ).count( ) == hud::common_option_count;
 			}
 			{
@@ -2274,11 +2558,10 @@ namespace p2sr::tests {
 				hud::hud_element_t element{ "chip", "x.rml", "Chip", 0.1f, 0.1f, true };
 				element.m_options      = sample_options;
 				element.m_option_count = 4;
-				element.m_apply        = []( void*, const char*, const hud::option_values_t& ) {
-                };
+				element.m_apply        = []( void*, const char*, const hud::option_values_t& ) {};
 				registry.add( element );
 				const hud::option_values_t practice = registry.values( 0, layout_id_t::practice );
-				back                                = practice[ registry.options( 0 ).find( "count" ) ] == 8 && practice[ hud::option_opacity ] == 60;
+				back = practice[ registry.options( 0 ).find( "count" ) ] == 8 && practice[ hud::option_opacity ] == 60;
 
 				registry.select( layout_id_t::practice, 0.0, false );
 				registry.reset( 0 );
@@ -2304,7 +2587,8 @@ namespace p2sr::tests {
 			const std::size_t          chip     = rig.find( "hud_value_chip" );
 			const hud::option_values_t speed    = *rig.m_hud.view( "speed" );
 			const hud::option_values_t status   = *rig.m_hud.view( "status" );
-			const hud::option_values_t styles[]{ registry.applied( rig.find( "speed" ) ), registry.applied( rig.find( "status" ) ), registry.applied( chip ) };
+			const hud::option_values_t styles[]{ registry.applied( rig.find( "speed" ) ),
+			                                     registry.applied( rig.find( "status" ) ), registry.applied( chip ) };
 			const std::size_t          splits = registry.options( timer ).find( "splits" );
 
 			// frames with nothing changing push nothing, before and after.
@@ -2313,12 +2597,16 @@ namespace p2sr::tests {
 			rig.frame( );
 			const bool quiet = rig.m_hud.pushes( ) == idle;
 
-			const std::uint64_t before     = rig.m_hud.pushes( );
-			const bool          changed    = registry.set_value( timer, hud::option_size, 130 ) && registry.set_value( timer, splits, 2 );
+			const std::uint64_t before  = rig.m_hud.pushes( );
+			const bool          changed = registry.set_value( timer, hud::option_size, 130 ) &&
+			                     registry.set_value( timer, splits, 2 );
 			const std::uint64_t pushed     = rig.m_hud.pushes( ) - before;
-			const bool          timer_view = registry.applied( timer )[ hud::option_size ] == 130 && ( *rig.m_hud.view( "timer" ) )[ splits ] == 2;
-			const bool          others     = speed == *rig.m_hud.view( "speed" ) && status == *rig.m_hud.view( "status" ) && styles[ 0 ] == registry.applied( rig.find( "speed" ) ) &&
-			                    styles[ 1 ] == registry.applied( rig.find( "status" ) ) && styles[ 2 ] == registry.applied( chip );
+			const bool          timer_view = registry.applied( timer )[ hud::option_size ] == 130 &&
+			                        ( *rig.m_hud.view( "timer" ) )[ splits ] == 2;
+			const bool others = speed == *rig.m_hud.view( "speed" ) && status == *rig.m_hud.view( "status" ) &&
+			                    styles[ 0 ] == registry.applied( rig.find( "speed" ) ) &&
+			                    styles[ 1 ] == registry.applied( rig.find( "status" ) ) &&
+			                    styles[ 2 ] == registry.applied( chip );
 
 			const std::uint64_t again = rig.m_hud.pushes( );
 			registry.set_value( timer, hud::option_size, 130 );
@@ -2330,7 +2618,8 @@ namespace p2sr::tests {
 			const bool still = rig.m_hud.pushes( ) == later;
 
 			if( !( quiet && changed && pushed > 0 && timer_view && others && same && still ) )
-				std::printf( "quiet=%d changed=%d pushed=%u view=%d others=%d same=%d still=%d\n", quiet, changed, static_cast< unsigned >( pushed ), timer_view, others, same, still );
+				std::printf( "quiet=%d changed=%d pushed=%u view=%d others=%d same=%d still=%d\n", quiet, changed,
+				             static_cast< unsigned >( pushed ), timer_view, others, same, still );
 			return quiet && changed && pushed > 0 && timer_view && others && same && still;
 		}
 
@@ -2349,12 +2638,13 @@ namespace p2sr::tests {
 			sources.m_config = &config;
 			sources.m_events = &events;
 			fullgame::FullgameHud fullgame_hud;
-			if( !hud.install( sources ) || !timer.install( { &events, nullptr, &config, nullptr } ) || !fullgame_hud.install( ui, events, hud.registry( ), timer ) )
+			if( !hud.install( sources ) || !timer.install( { &events, nullptr, &config, nullptr } ) ||
+			    !fullgame_hud.install( ui, events, hud.registry( ), timer ) )
 				return false;
 
 			hud::HudRegistry& registry = hud.registry( );
-			const bool        added    = registry.add( { "mod_chip", "/mods/m/chip.rml", "Mod chip", 0.2f, 0.2f, true } );
-			const auto        find     = [ & ]( const char* id ) {
+			const bool        added = registry.add( { "mod_chip", "/mods/m/chip.rml", "Mod chip", 0.2f, 0.2f, true } );
+			const auto        find  = [ & ]( const char* id ) {
                 std::size_t index = 0;
                 while( index < registry.count( ) && registry.element( index )->m_id != id )
                     ++index;
@@ -2364,27 +2654,35 @@ namespace p2sr::tests {
 			const std::size_t          chip         = find( "mod_chip" );
 			const hud::option_values_t timer_before = registry.applied( find( "timer" ) );
 			const hud::option_values_t defaults     = hud::default_values( { } );
-			const bool                 start        = added && fullgame < registry.count( ) && chip < registry.count( ) && registry.applied( fullgame ) == hud::default_values( registry.options( fullgame ) ) &&
+			const bool                 start = added && fullgame < registry.count( ) && chip < registry.count( ) &&
+			                   registry.applied( fullgame ) == hud::default_values( registry.options( fullgame ) ) &&
 			                   registry.applied( chip ) == defaults;
 
-			const bool set = registry.set_value( fullgame, hud::option_size, 150 ) && registry.set_value( fullgame, hud::option_background, 0 ) &&
-			                 registry.set_value( chip, hud::option_opacity, 40 ) && registry.set_value( chip, hud::option_size, 80 );
-			const hud::option_values_t full_shown     = registry.applied( fullgame );
-			const hud::option_values_t chip_shown     = registry.applied( chip );
-			const bool                 fullgame_style = hud::scale_of( full_shown ) == 1.5f && hud::opacity_of( full_shown ) == 1.0f && !hud::panel_of( full_shown );
-			const bool                 chip_style     = near( hud::scale_of( chip_shown ), 0.8f ) && near( hud::opacity_of( chip_shown ), 0.4f ) && hud::panel_of( chip_shown );
-			const bool                 alone          = registry.applied( find( "timer" ) ) == timer_before;
+			const bool set = registry.set_value( fullgame, hud::option_size, 150 ) &&
+			                 registry.set_value( fullgame, hud::option_background, 0 ) &&
+			                 registry.set_value( chip, hud::option_opacity, 40 ) &&
+			                 registry.set_value( chip, hud::option_size, 80 );
+			const hud::option_values_t full_shown = registry.applied( fullgame );
+			const hud::option_values_t chip_shown = registry.applied( chip );
+			const bool fullgame_style = hud::scale_of( full_shown ) == 1.5f && hud::opacity_of( full_shown ) == 1.0f &&
+			                            !hud::panel_of( full_shown );
+			const bool chip_style = near( hud::scale_of( chip_shown ), 0.8f ) &&
+			                        near( hud::opacity_of( chip_shown ), 0.4f ) && hud::panel_of( chip_shown );
+			const bool alone = registry.applied( find( "timer" ) ) == timer_before;
 
 			// what the registry hands the UI, the UI takes for these ids.
-			const bool taken = ui.set_hud_element_style( fullgame::FullgameHud::element_id, hud::scale_of( full_shown ), hud::opacity_of( full_shown ), false ) &&
-			                   ui.set_hud_element_style( "mod_chip", hud::scale_of( chip_shown ), hud::opacity_of( chip_shown ), true );
+			const bool taken = ui.set_hud_element_style( fullgame::FullgameHud::element_id, hud::scale_of( full_shown ),
+			                                             hud::opacity_of( full_shown ), false ) &&
+			                   ui.set_hud_element_style( "mod_chip", hud::scale_of( chip_shown ),
+			                                             hud::opacity_of( chip_shown ), true );
 
 			fullgame_hud.remove( );
 			timer.remove( );
 			hud.remove( );
 
 			if( !( start && set && fullgame_style && chip_style && alone && taken ) )
-				std::printf( "start=%d set=%d fullgame=%d chip=%d alone=%d taken=%d\n", start, set, fullgame_style, chip_style, alone, taken );
+				std::printf( "start=%d set=%d fullgame=%d chip=%d alone=%d taken=%d\n", start, set, fullgame_style,
+				             chip_style, alone, taken );
 			return start && set && fullgame_style && chip_style && alone && taken;
 		}
 
@@ -2403,10 +2701,12 @@ namespace p2sr::tests {
 			const bool mod = rig.m_editor.options_shown( ) && rig.m_editor.option_count( ) == hud::common_option_count;
 
 			rig.m_editor.select( static_cast< std::int32_t >( timer ) );
-			const hud::option_table_t table  = registry.options( timer );
-			const bool                listed = rig.m_editor.options_shown( ) && rig.m_editor.option_count( ) == table.count( ) &&
-			                    std::strcmp( rig.m_editor.options( )[ 0 ].m_heading, "Look" ) == 0 && std::strcmp( rig.m_editor.options( )[ 0 ].m_value, "100%" ) == 0 &&
-			                    std::strcmp( rig.m_editor.options( )[ hud::common_option_count ].m_heading, "Content" ) == 0;
+			const hud::option_table_t table = registry.options( timer );
+			const bool listed = rig.m_editor.options_shown( ) && rig.m_editor.option_count( ) == table.count( ) &&
+			                    std::strcmp( rig.m_editor.options( )[ 0 ].m_heading, "Look" ) == 0 &&
+			                    std::strcmp( rig.m_editor.options( )[ 0 ].m_value, "100%" ) == 0 &&
+			                    std::strcmp( rig.m_editor.options( )[ hud::common_option_count ].m_heading,
+			                                 "Content" ) == 0;
 
 			rig.m_editor.step_option( hud::option_size, 1 );
 			rig.m_editor.step_option( hud::option_size, 1 );
@@ -2414,8 +2714,10 @@ namespace p2sr::tests {
 			rig.m_editor.pick_option( decimals, 0 );
 			rig.m_editor.step_option( table.find( "pace" ), 1 );
 			rig.settle( );
-			const bool stepped = registry.values( timer )[ hud::option_size ] == 120 && near( rig.box( timer ).m_width, 288.0f ) &&
-			                     registry.values( timer )[ decimals ] == 0 && registry.values( timer )[ table.find( "pace" ) ] == 0 &&
+			const bool stepped = registry.values( timer )[ hud::option_size ] == 120 &&
+			                     near( rig.box( timer ).m_width, 288.0f ) &&
+			                     registry.values( timer )[ decimals ] == 0 &&
+			                     registry.values( timer )[ table.find( "pace" ) ] == 0 &&
 			                     std::strcmp( rig.m_editor.options( )[ hud::option_size ].m_value, "120%" ) == 0;
 
 			// an option pressed is marked focused, so the panel scrolls it into
@@ -2423,7 +2725,8 @@ namespace p2sr::tests {
 			// which scrolls the panel back to its top.
 			const std::int32_t serial = rig.m_editor.options_serial( );
 			rig.m_editor.focus_option( table.count( ) - 1 );
-			const bool focused = rig.m_editor.options( )[ table.count( ) - 1 ].m_focused && !rig.m_editor.options( )[ 0 ].m_focused && rig.m_editor.options_serial( ) == serial;
+			const bool focused = rig.m_editor.options( )[ table.count( ) - 1 ].m_focused &&
+			                     !rig.m_editor.options( )[ 0 ].m_focused && rig.m_editor.options_serial( ) == serial;
 			rig.m_editor.select( -1 );
 			const bool cleared = rig.m_editor.options_serial( ) != serial;
 			rig.m_editor.select( static_cast< std::int32_t >( timer ) );
@@ -2433,7 +2736,8 @@ namespace p2sr::tests {
 			const bool cancelled = registry.values( timer ) == hud::default_values( table );
 
 			if( !( mod && listed && stepped && focused && cleared && unfocused && cancelled ) )
-				std::printf( "mod=%d listed=%d stepped=%d focused=%d cleared=%d unfocused=%d cancelled=%d\n", mod, listed, stepped, focused, cleared, unfocused, cancelled );
+				std::printf( "mod=%d listed=%d stepped=%d focused=%d cleared=%d unfocused=%d cancelled=%d\n", mod,
+				             listed, stepped, focused, cleared, unfocused, cancelled );
 			return mod && listed && stepped && focused && cleared && unfocused && cancelled;
 		}
 
@@ -2449,7 +2753,8 @@ namespace p2sr::tests {
 
 			hud::HudRegistry&   registry = rig.m_hud.registry( );
 			const std::size_t   chip     = rig.find( "hud_value_chip" );
-			const hud::anchor_t anchors[]{ hud::anchor_t::top_left, hud::anchor_t::top_right, hud::anchor_t::center, hud::anchor_t::bottom, hud::anchor_t::bottom_right };
+			const hud::anchor_t anchors[]{ hud::anchor_t::top_left, hud::anchor_t::top_right, hud::anchor_t::center,
+			                               hud::anchor_t::bottom, hud::anchor_t::bottom_right };
 			const std::int32_t  sizes[]{ 50, 100, 150, 200 };
 			bool                fits = true;
 			for( const hud::anchor_t anchor : anchors ) {
@@ -2476,8 +2781,10 @@ namespace p2sr::tests {
 			const hud::box_t end     = rig.measured( status );
 			rig.m_measured.m_held    = 0.0f;
 			rig.settle( );
-			const bool grown = same_box( start, small ) && between.m_width > small.m_width && between.m_width < end.m_width &&
-			                   near( between.m_x + between.m_width, end.m_x + end.m_width ) && near( between.m_y, end.m_y ) && same_box( rig.box( status ), end ) &&
+			const bool grown = same_box( start, small ) && between.m_width > small.m_width &&
+			                   between.m_width < end.m_width &&
+			                   near( between.m_x + between.m_width, end.m_x + end.m_width ) &&
+			                   near( between.m_y, end.m_y ) && same_box( rig.box( status ), end ) &&
 			                   near( end.m_width, 360.0f ) && rig.m_editor.bar_bottom( );
 
 			if( !( fits && chips && grown ) )
@@ -2507,7 +2814,8 @@ namespace p2sr::tests {
 			editor.release( 1700.0f, 1000.0f, true );
 			rig.settle( );
 			const hud::box_t dropped = rig.box( chip );
-			const bool       drop    = near( dropped.m_x, 1240.0f ) && near( dropped.m_y, 750.0f ) && same_box( dropped, rig.measured( chip ) );
+			const bool       drop    = near( dropped.m_x, 1240.0f ) && near( dropped.m_y, 750.0f ) &&
+			                  same_box( dropped, rig.measured( chip ) );
 
 			// top-left anchored, 10 px from the right edge at 100%: grown to
 			// 200% it moves left by what it grew, anchored the same.
@@ -2524,7 +2832,8 @@ namespace p2sr::tests {
 			rig.settle( );
 			const hud::layout_t place = registry.layout( chip );
 			const hud::box_t    grown = rig.box( chip );
-			const bool          kept  = inside && place.m_anchor == hud::anchor_t::top_left && near( grown.m_x + grown.m_width, 1600.0f ) && near( grown.m_width, 480.0f ) &&
+			const bool          kept  = inside && place.m_anchor == hud::anchor_t::top_left &&
+			                  near( grown.m_x + grown.m_width, 1600.0f ) && near( grown.m_width, 480.0f ) &&
 			                  near( grown.m_y, 360.0f ) && same_box( grown, rig.measured( chip ) );
 
 			// shrunk again it stays where it was moved to.
@@ -2581,29 +2890,40 @@ namespace p2sr::tests {
 				hud::format_readout( hud::readout_steps( value, decimals ), decimals, text, sizeof( text ) );
 				if( std::strcmp( text, expected ) == 0 )
 					return true;
-				std::printf( "  %g at %u: \"%s\", wanted \"%s\"\n", static_cast< double >( value ), static_cast< unsigned >( decimals ), text, expected );
+				std::printf( "  %g at %u: \"%s\", wanted \"%s\"\n", static_cast< double >( value ),
+				             static_cast< unsigned >( decimals ), text, expected );
 				return false;
 			};
 
-			const bool numbers = shown( 1024.5f, 2, "1024.50" ) && shown( -1243.518f, 2, "-1243.52" ) && shown( 12.5f, 0, "13" ) && shown( -97.31f, 1, "-97.3" ) &&
+			const bool numbers = shown( 1024.5f, 2, "1024.50" ) && shown( -1243.518f, 2, "-1243.52" ) &&
+			                     shown( 12.5f, 0, "13" ) && shown( -97.31f, 1, "-97.3" ) &&
 			                     shown( 0.1234f, 3, "0.123" ) && shown( 3.0f, 12, "3.000000000" );
 			// 9 decimals are the float's own: the map's edge, the smallest step
 			// from 0.1, and the longest text there is.
-			const bool full = shown( -1243.518f, 9, "-1243.517944336" ) && shown( 16383.9990234375f, 9, "16383.999023438" ) && shown( -16383.9990234375f, 9, "-16383.999023438" ) &&
-			                  shown( 0.1f, 9, "0.100000001" ) && shown( std::nextafter( 0.1f, 1.0f ), 9, "0.100000009" ) && shown( -0.0f, 9, "0.000000000" ) &&
-			                  shown( -1e30f, 9, "-1000000.000000000" );
-			const bool zero    = shown( -0.004f, 2, "0.00" ) && shown( -0.4f, 0, "0" ) && shown( -0.006f, 2, "-0.01" ) && shown( 0.0f, 0, "0" );
-			const bool missing = shown( std::nanf( "" ), 2, "\xE2\x80\x94" ) && hud::readout_steps( std::numeric_limits< float >::infinity( ), 1 ) == hud::no_reading;
+			const bool full = shown( -1243.518f, 9, "-1243.517944336" ) &&
+			                  shown( 16383.9990234375f, 9, "16383.999023438" ) &&
+			                  shown( -16383.9990234375f, 9, "-16383.999023438" ) && shown( 0.1f, 9, "0.100000001" ) &&
+			                  shown( std::nextafter( 0.1f, 1.0f ), 9, "0.100000009" ) &&
+			                  shown( -0.0f, 9, "0.000000000" ) && shown( -1e30f, 9, "-1000000.000000000" );
+			const bool zero = shown( -0.004f, 2, "0.00" ) && shown( -0.4f, 0, "0" ) && shown( -0.006f, 2, "-0.01" ) &&
+			                  shown( 0.0f, 0, "0" );
+			const bool missing = shown( std::nanf( "" ), 2, "\xE2\x80\x94" ) &&
+			                     hud::readout_steps( std::numeric_limits< float >::infinity( ), 1 ) == hud::no_reading;
 
 			// an axis formats only when it reads differently at its decimals.
 			hud::readout_axis_t axis{ };
-			const bool          first = hud::read_axis( axis, 1.234f, true, 2, false ) && std::strcmp( axis.m_text, "1.23" ) == 0;
-			const bool          same  = !hud::read_axis( axis, 1.2349f, true, 2, false ) && hud::read_axis( axis, 1.2349f, true, 2, true );
-			const bool          moved = hud::read_axis( axis, 1.236f, true, 2, false ) && std::strcmp( axis.m_text, "1.24" ) == 0;
-			const bool          gone  = hud::read_axis( axis, 1.236f, false, 2, false ) && std::strcmp( axis.m_text, "\xE2\x80\x94" ) == 0;
+			const bool          first = hud::read_axis( axis, 1.234f, true, 2, false ) &&
+			                   std::strcmp( axis.m_text, "1.23" ) == 0;
+			const bool same = !hud::read_axis( axis, 1.2349f, true, 2, false ) &&
+			                  hud::read_axis( axis, 1.2349f, true, 2, true );
+			const bool moved = hud::read_axis( axis, 1.236f, true, 2, false ) &&
+			                   std::strcmp( axis.m_text, "1.24" ) == 0;
+			const bool gone = hud::read_axis( axis, 1.236f, false, 2, false ) &&
+			                  std::strcmp( axis.m_text, "\xE2\x80\x94" ) == 0;
 
 			if( !( numbers && full && zero && missing && first && same && moved && gone ) )
-				std::printf( "numbers=%d full=%d zero=%d missing=%d first=%d same=%d moved=%d gone=%d\n", numbers, full, zero, missing, first, same, moved, gone );
+				std::printf( "numbers=%d full=%d zero=%d missing=%d first=%d same=%d moved=%d gone=%d\n", numbers, full,
+				             zero, missing, first, same, moved, gone );
 			return numbers && full && zero && missing && first && same && moved && gone;
 		}
 
@@ -2631,22 +2951,25 @@ namespace p2sr::tests {
 				const hud::option_values_t values = registry.values( index );
 				for( std::size_t axis = 0; axis < 3; ++axis ) {
 					const std::size_t option = table.find( axes[ readout ][ axis ] );
-					ok                       = ok && option == hud::common_option_count + axis && values[ option ] == ( readout == 1 && axis == 2 ? 0 : 1 );
+					ok                       = ok && option == hud::common_option_count + axis &&
+					     values[ option ] == ( readout == 1 && axis == 2 ? 0 : 1 );
 				}
 				// the position alone has a point (#1405), its origin by default.
 				const std::size_t point = table.find( "point" );
-				ok                      = ok && values[ table.find( "decimals" ) ] == 2 && values[ table.find( "title" ) ] == 1 && values[ table.find( "labels" ) ] == 1 &&
-				     values[ table.find( "layout" ) ] == 0 &&
-				     ( readout == 0 ? point < table.count( ) && table.at( point )->m_type == hud::option_type_t::choice && values[ point ] == 0 &&
-				                          table.count( ) == hud::common_option_count + 8
-				                    : point >= table.count( ) && table.count( ) == hud::common_option_count + 7 );
+				ok = ok && values[ table.find( "decimals" ) ] == 2 && values[ table.find( "title" ) ] == 1 &&
+				     values[ table.find( "labels" ) ] == 1 && values[ table.find( "layout" ) ] == 0 &&
+				     ( readout == 0
+				           ? point < table.count( ) && table.at( point )->m_type == hud::option_type_t::choice &&
+				                 values[ point ] == 0 && table.count( ) == hud::common_option_count + 8
+				           : point >= table.count( ) && table.count( ) == hud::common_option_count + 7 );
 			}
 
 			// a decimals choice is saved by its id.
 			const std::size_t position = rig.find( "position" );
 			const std::size_t decimals = registry.options( position ).find( "decimals" );
-			const bool        saved    = registry.set_value( position, decimals, 0 ) && !registry.set_value( position, decimals, 10 ) &&
-			                   std::strstr( stored_text( rig.m_hud.registry( ), "cm", "position" ).c_str( ), "decimals=0" ) != nullptr;
+			const bool        saved =
+			    registry.set_value( position, decimals, 0 ) && !registry.set_value( position, decimals, 10 ) &&
+			    std::strstr( stored_text( rig.m_hud.registry( ), "cm", "position" ).c_str( ), "decimals=0" ) != nullptr;
 
 			// what the layouts' file holds reads back: a new 9, and the 3 that was
 			// the most before.
@@ -2686,14 +3009,17 @@ namespace p2sr::tests {
 			rig.m_state.m_player.m_position.m_x = 150.0f;
 			rig.m_state.m_player.m_angles       = { 10.0f, 20.0f, 0.0f };
 			rig.frame( );
-			const bool hidden = hud.pushes( ) == before && hud.readout_text( 0, 0 )[ 0 ] == '\0' && hud.readout_text( 1, 1 )[ 0 ] == '\0';
+			const bool hidden = hud.pushes( ) == before && hud.readout_text( 0, 0 )[ 0 ] == '\0' &&
+			                    hud.readout_text( 1, 1 )[ 0 ] == '\0';
 
 			// shown: each axis formatted once.
 			const std::size_t position = rig.find( "position" );
 			const bool        shown    = registry.set_visible( position, true );
 			rig.frame( );
-			const bool formatted = shown && std::strcmp( hud.readout_text( 0, 0 ), "150.00" ) == 0 && std::strcmp( hud.readout_text( 0, 1 ), "-200.50" ) == 0 &&
-			                       std::strcmp( hud.readout_text( 0, 2 ), "64.03" ) == 0 && hud.readout_text( 1, 0 )[ 0 ] == '\0';
+			const bool formatted = shown && std::strcmp( hud.readout_text( 0, 0 ), "150.00" ) == 0 &&
+			                       std::strcmp( hud.readout_text( 0, 1 ), "-200.50" ) == 0 &&
+			                       std::strcmp( hud.readout_text( 0, 2 ), "64.03" ) == 0 &&
+			                       hud.readout_text( 1, 0 )[ 0 ] == '\0';
 
 			// a move under a hundredth formats nothing; a move past one, that axis only.
 			before                              = hud.pushes( );
@@ -2705,21 +3031,24 @@ namespace p2sr::tests {
 			const bool one = hud.pushes( ) == before + 1 && std::strcmp( hud.readout_text( 0, 1 ), "-200.52" ) == 0;
 
 			// an axis switched off formats nothing; whole units read the rest again.
-			const hud::option_table_t table     = registry.options( position );
-			const bool                off       = registry.set_value( position, table.find( "z" ), 0 ) && registry.set_value( position, table.find( "decimals" ), 0 );
+			const hud::option_table_t table = registry.options( position );
+			const bool                off   = registry.set_value( position, table.find( "z" ), 0 ) &&
+			                 registry.set_value( position, table.find( "decimals" ), 0 );
 			before                              = hud.pushes( );
 			rig.m_state.m_player.m_position.m_z = 900.0f;
 			rig.frame( );
 			// (each with its width, at once: the decimals changed, #1206)
-			const bool whole = off && std::strcmp( hud.readout_text( 0, 0 ), "150" ) == 0 && std::strcmp( hud.readout_text( 0, 1 ), "-201" ) == 0 &&
+			const bool whole = off && std::strcmp( hud.readout_text( 0, 0 ), "150" ) == 0 &&
+			                   std::strcmp( hud.readout_text( 0, 1 ), "-201" ) == 0 &&
 			                   std::strcmp( hud.readout_text( 0, 2 ), "64.03" ) == 0 && hud.pushes( ) == before + 4;
 			before = hud.pushes( );
 			rig.frame( );
 			const bool quiet = hud.pushes( ) == before;
 
 			if( !( hidden && formatted && still && one && whole && quiet ) )
-				std::printf( "hidden=%d formatted=%d (%s %s %s) still=%d one=%d whole=%d quiet=%d\n", hidden, formatted, hud.readout_text( 0, 0 ), hud.readout_text( 0, 1 ),
-				             hud.readout_text( 0, 2 ), still, one, whole, quiet );
+				std::printf( "hidden=%d formatted=%d (%s %s %s) still=%d one=%d whole=%d quiet=%d\n", hidden, formatted,
+				             hud.readout_text( 0, 0 ), hud.readout_text( 0, 1 ), hud.readout_text( 0, 2 ), still, one,
+				             whole, quiet );
 			return hidden && formatted && still && one && whole && quiet;
 		}
 
@@ -2740,16 +3069,19 @@ namespace p2sr::tests {
 			const std::size_t position      = rig.find( "position" );
 			const bool        shown         = registry.set_visible( position, true );
 			rig.settle( );
-			const bool origin = shown && std::strcmp( hud.readout_text( 0, 2 ), "0.03" ) == 0 && rig.m_view_offset_reads == 0;
+			const bool origin = shown && std::strcmp( hud.readout_text( 0, 2 ), "0.03" ) == 0 &&
+			                    rig.m_view_offset_reads == 0;
 
 			// the eye: the point changed reads it at once, then each frame it shows.
 			const std::size_t point = registry.options( position ).find( "point" );
 			const bool        set   = registry.set_value( position, point, 1 );
 			const bool        read  = rig.m_view_offset_reads == 1;
 			rig.frame( );
-			const bool eye = set && read && std::strcmp( hud.readout_text( 0, 0 ), "100.00" ) == 0 && std::strcmp( hud.readout_text( 0, 1 ), "-200.50" ) == 0 &&
+			const bool eye = set && read && std::strcmp( hud.readout_text( 0, 0 ), "100.00" ) == 0 &&
+			                 std::strcmp( hud.readout_text( 0, 1 ), "-200.50" ) == 0 &&
 			                 std::strcmp( hud.readout_text( 0, 2 ), "64.03" ) == 0 && rig.m_view_offset_reads == 2;
-			const bool saved = std::strstr( stored_text( registry, "cm", "position" ).c_str( ), "point=eye" ) != nullptr;
+			const bool saved = std::strstr( stored_text( registry, "cm", "position" ).c_str( ), "point=eye" ) !=
+			                   nullptr;
 
 			// ducked: the offset follows; unknown: an em dash.
 			rig.m_view_offset.m_z = 28.0f;
@@ -2767,11 +3099,13 @@ namespace p2sr::tests {
 			const bool no_hidden = hidden && rig.m_view_offset_reads == reads;
 			const bool back      = registry.set_visible( position, true ) && registry.set_value( position, point, 0 );
 			rig.settle( );
-			const bool feet = back && std::strcmp( hud.readout_text( 0, 2 ), "0.03" ) == 0 && rig.m_view_offset_reads == reads;
+			const bool feet = back && std::strcmp( hud.readout_text( 0, 2 ), "0.03" ) == 0 &&
+			                  rig.m_view_offset_reads == reads;
 
 			if( !( origin && eye && saved && ducked && unknown && no_hidden && feet ) )
-				std::printf( "origin=%d eye=%d (%s %u) saved=%d ducked=%d unknown=%d no_hidden=%d feet=%d (%s %u)\n", origin, eye, hud.readout_text( 0, 2 ), rig.m_view_offset_reads, saved,
-				             ducked, unknown, no_hidden, feet, hud.readout_text( 0, 2 ), rig.m_view_offset_reads );
+				std::printf( "origin=%d eye=%d (%s %u) saved=%d ducked=%d unknown=%d no_hidden=%d feet=%d (%s %u)\n",
+				             origin, eye, hud.readout_text( 0, 2 ), rig.m_view_offset_reads, saved, ducked, unknown,
+				             no_hidden, feet, hud.readout_text( 0, 2 ), rig.m_view_offset_reads );
 			return origin && eye && saved && ducked && unknown && no_hidden && feet;
 		}
 
@@ -2788,14 +3122,17 @@ namespace p2sr::tests {
 			rig.frame( );
 			const bool none = rig.m_hud.readout_text( 2, 0 )[ 0 ] == '\0';
 
-			const bool        opened   = rig.open( );
-			const bool        previews = std::strcmp( rig.m_hud.readout_text( 2, 0 ), "290.25" ) == 0 && std::strcmp( rig.m_hud.readout_text( 2, 1 ), "-87.00" ) == 0;
+			const bool opened   = rig.open( );
+			const bool previews = std::strcmp( rig.m_hud.readout_text( 2, 0 ), "290.25" ) == 0 &&
+			                      std::strcmp( rig.m_hud.readout_text( 2, 1 ), "-87.00" ) == 0;
 			const std::size_t velocity = rig.find( "velocity" );
-			const bool        changed  = rig.m_hud.registry( ).set_value( velocity, rig.m_hud.registry( ).options( velocity ).find( "decimals" ), 1 ) &&
+			const bool        changed  = rig.m_hud.registry( ).set_value(
+                                     velocity, rig.m_hud.registry( ).options( velocity ).find( "decimals" ), 1 ) &&
 			                     std::strcmp( rig.m_hud.readout_text( 2, 0 ), "290.3" ) == 0;
 
 			if( !( none && opened && previews && changed ) )
-				std::printf( "none=%d opened=%d previews=%d (%s) changed=%d\n", none, opened, previews, rig.m_hud.readout_text( 2, 0 ), changed );
+				std::printf( "none=%d opened=%d previews=%d (%s) changed=%d\n", none, opened, previews,
+				             rig.m_hud.readout_text( 2, 0 ), changed );
 			return none && opened && previews && changed;
 		}
 
@@ -2803,8 +3140,10 @@ namespace p2sr::tests {
 		// rules allow (#596): a layout set to 9 shows 2 in Run mode and 9 in
 		// Practice, and switching the mode reads the axes again.
 		bool test_readout_run_mode( ) {
-			const bool capped = hud::shown_decimals( 9, run_mode_t::run ) == 2 && hud::shown_decimals( 9, run_mode_t::practice ) == 9 &&
-			                    hud::shown_decimals( 1, run_mode_t::run ) == 1 && hud::shown_decimals( 0, run_mode_t::run ) == 0 &&
+			const bool capped = hud::shown_decimals( 9, run_mode_t::run ) == 2 &&
+			                    hud::shown_decimals( 9, run_mode_t::practice ) == 9 &&
+			                    hud::shown_decimals( 1, run_mode_t::run ) == 1 &&
+			                    hud::shown_decimals( 0, run_mode_t::run ) == 0 &&
 			                    hud::shown_decimals( 10, run_mode_t::practice ) == hud::max_readout_decimals;
 
 			editor_rig_t rig;
@@ -2817,8 +3156,10 @@ namespace p2sr::tests {
 			rig.frame( );
 
 			const std::size_t velocity = rig.find( "velocity" );
-			const bool        nine     = rig.open( ) && rig.m_hud.registry( ).set_value( velocity, rig.m_hud.registry( ).options( velocity ).find( "decimals" ), 9 );
-			const bool        run      = std::strcmp( rig.m_hud.readout_text( 2, 0 ), "290.10" ) == 0;
+			const bool        nine     = rig.open( ) &&
+			                  rig.m_hud.registry( ).set_value(
+			                      velocity, rig.m_hud.registry( ).options( velocity ).find( "decimals" ), 9 );
+			const bool run = std::strcmp( rig.m_hud.readout_text( 2, 0 ), "290.10" ) == 0;
 			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
 			rig.frame( );
 			const bool practice = std::strcmp( rig.m_hud.readout_text( 2, 0 ), "290.100006104" ) == 0;
@@ -2835,14 +3176,16 @@ namespace p2sr::tests {
 			level.m_state.m_player.m_velocity = { 290.1f, -87.0f, 0.0f };
 			hud::HudRegistry& registry        = level.m_hud.registry( );
 			const std::size_t shown           = level.find( "velocity" );
-			const bool        set             = registry.set_visible( shown, true ) && registry.set_value( shown, registry.options( shown ).find( "decimals" ), 9 );
+			const bool        set             = registry.set_visible( shown, true ) &&
+			                 registry.set_value( shown, registry.options( shown ).find( "decimals" ), 9 );
 			level.frame( );
 			const bool level_run = std::strcmp( level.m_hud.readout_text( 2, 0 ), "290.10" ) == 0;
 			level.m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
 			for( int frame = 0; frame < 120 && registry.switching( ); ++frame )
 				level.frame( );
 			// each layout keeps its own options: the practice one is set to 9 too.
-			const bool also = !registry.switching( ) && registry.set_visible( shown, true ) && registry.set_value( shown, registry.options( shown ).find( "decimals" ), 9 );
+			const bool also = !registry.switching( ) && registry.set_visible( shown, true ) &&
+			                  registry.set_value( shown, registry.options( shown ).find( "decimals" ), 9 );
 			level.frame( );
 			const bool level_practice = std::strcmp( level.m_hud.readout_text( 2, 0 ), "290.100006104" ) == 0;
 			level.m_events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
@@ -2854,8 +3197,10 @@ namespace p2sr::tests {
 			const bool preview_ok = capped && nine && run && practice && back;
 			const bool level_ok   = set && level_run && also && level_practice && level_back;
 			if( !( preview_ok && level_ok ) )
-				std::printf( "capped=%d nine=%d run=%d practice=%d back=%d set=%d level_run=%d also=%d level_practice=%d level_back=%d (%s)\n", capped, nine, run, practice,
-				             back, set, level_run, also, level_practice, level_back, level.m_hud.readout_text( 2, 0 ) );
+				std::printf( "capped=%d nine=%d run=%d practice=%d back=%d set=%d level_run=%d also=%d "
+				             "level_practice=%d level_back=%d (%s)\n",
+				             capped, nine, run, practice, back, set, level_run, also, level_practice, level_back,
+				             level.m_hud.readout_text( 2, 0 ) );
 			return preview_ok && level_ok;
 		}
 
@@ -2871,7 +3216,8 @@ namespace p2sr::tests {
 			for( int frame = 0; frame < 500; ++frame )
 				frames.push( 0.004f );
 			const hud::frame_stats_t steady = hud::frame_stats( frames );
-			const bool               even   = steady.m_known && near( steady.m_fps, 250.0f, 0.1f ) && near( steady.m_frame_ms, 4.0f, 0.001f ) && near( steady.m_low_fps, 250.0f, 0.1f ) &&
+			const bool               even   = steady.m_known && near( steady.m_fps, 250.0f, 0.1f ) &&
+			                  near( steady.m_frame_ms, 4.0f, 0.001f ) && near( steady.m_low_fps, 250.0f, 0.1f ) &&
 			                  near( steady.m_min_fps, 250.0f, 0.1f ) && near( steady.m_max_fps, 250.0f, 0.1f );
 
 			// 990 frames of 4 ms and 10 of 20 ms (4.16 s, all in the window):
@@ -2880,7 +3226,8 @@ namespace p2sr::tests {
 			for( int frame = 0; frame < 1000; ++frame )
 				frames.push( frame % 100 == 50 ? 0.02f : 0.004f );
 			const hud::frame_stats_t hitches = hud::frame_stats( frames );
-			const bool               low     = near( hitches.m_low_fps, 50.0f, 0.01f ) && near( hitches.m_min_fps, 50.0f, 0.01f ) && near( hitches.m_max_fps, 250.0f, 0.1f );
+			const bool low = near( hitches.m_low_fps, 50.0f, 0.01f ) && near( hitches.m_min_fps, 50.0f, 0.01f ) &&
+			                 near( hitches.m_max_fps, 250.0f, 0.1f );
 
 			// 150 frames: the 1% low is the slowest frame alone. a frame 6 s
 			// ago falls out of the 5 s window, and one 0.4 s ago is in the
@@ -2889,14 +3236,17 @@ namespace p2sr::tests {
 			frames.push( 0.5f );
 			for( int frame = 0; frame < 149; ++frame )
 				frames.push( 0.04f );
-			const hud::frame_stats_t window  = hud::frame_stats( frames );
-			const bool               windows = near( window.m_low_fps, 25.0f, 0.01f ) && near( window.m_min_fps, 25.0f, 0.01f ) && near( window.m_fps, 25.0f, 0.01f );
+			const hud::frame_stats_t window = hud::frame_stats( frames );
+			const bool windows = near( window.m_low_fps, 25.0f, 0.01f ) && near( window.m_min_fps, 25.0f, 0.01f ) &&
+			                     near( window.m_fps, 25.0f, 0.01f );
 			frames.clear( );
 			frames.push( 0.1f );
 			for( int frame = 0; frame < 10; ++frame )
 				frames.push( 0.04f );
 			const hud::frame_stats_t average = hud::frame_stats( frames );
-			const bool               half    = near( average.m_fps, 11.0f / 0.5f, 0.01f ) && near( average.m_frame_ms, 500.0f / 11.0f, 0.01f ) && near( average.m_min_fps, 10.0f, 0.01f );
+			const bool               half    = near( average.m_fps, 11.0f / 0.5f, 0.01f ) &&
+			                  near( average.m_frame_ms, 500.0f / 11.0f, 0.01f ) &&
+			                  near( average.m_min_fps, 10.0f, 0.01f );
 			frames.clear( );
 			for( int frame = 0; frame < 15; ++frame )
 				frames.push( 0.04f );
@@ -2906,12 +3256,15 @@ namespace p2sr::tests {
 			frames.clear( );
 			for( std::size_t frame = 0; frame < hud::max_frames + 10; ++frame )
 				frames.push( static_cast< float >( frame ) );
-			const bool ring = frames.count( ) == hud::max_frames && frames.newest( 0 ) == static_cast< float >( hud::max_frames + 9 ) &&
+			const bool ring = frames.count( ) == hud::max_frames &&
+			                  frames.newest( 0 ) == static_cast< float >( hud::max_frames + 9 ) &&
 			                  frames.newest( hud::max_frames - 1 ) == 10.0f;
 
 			if( !( empty && even && low && windows && half && crossing && ring ) )
-				std::printf( "empty=%d even=%d low=%d (%g %g %g) windows=%d half=%d (%g %g) crossing=%d ring=%d\n", empty, even, low, static_cast< double >( hitches.m_low_fps ),
-				             static_cast< double >( hitches.m_min_fps ), static_cast< double >( hitches.m_max_fps ), windows, half, static_cast< double >( average.m_fps ),
+				std::printf( "empty=%d even=%d low=%d (%g %g %g) windows=%d half=%d (%g %g) crossing=%d ring=%d\n",
+				             empty, even, low, static_cast< double >( hitches.m_low_fps ),
+				             static_cast< double >( hitches.m_min_fps ), static_cast< double >( hitches.m_max_fps ),
+				             windows, half, static_cast< double >( average.m_fps ),
 				             static_cast< double >( average.m_frame_ms ), crossing, ring );
 			return empty && even && low && windows && half && crossing && ring;
 		}
@@ -2920,30 +3273,39 @@ namespace p2sr::tests {
 		// filling each column it covers; a column's points as a fraction of
 		// the graph's top, the columns not there yet empty.
 		bool test_perf_graph( ) {
-			const bool points = graph_point( 0.0f ) == graph_lowest && graph_point( -1.0f ) == graph_lowest && graph_point( std::nanf( "" ) ) == graph_lowest &&
-			                    graph_point( 2.0f ) == static_cast< char >( graph_lowest + graph_levels - 1 ) && near( graph_fraction( graph_point( 0.5f ) ), 0.5f ) &&
-			                    near( graph_fraction( graph_point( 1.0f ) ), 1.0f, 0.0001f ) && graph_fraction( graph_no_point ) < 0.0f;
+			const bool points = graph_point( 0.0f ) == graph_lowest && graph_point( -1.0f ) == graph_lowest &&
+			                    graph_point( std::nanf( "" ) ) == graph_lowest &&
+			                    graph_point( 2.0f ) == static_cast< char >( graph_lowest + graph_levels - 1 ) &&
+			                    near( graph_fraction( graph_point( 0.5f ) ), 0.5f ) &&
+			                    near( graph_fraction( graph_point( 1.0f ) ), 1.0f, 0.0001f ) &&
+			                    graph_fraction( graph_no_point ) < 0.0f;
 
 			// a second at 60 FPS: 30 columns of two frames each.
 			hud::GraphColumns columns;
 			bool              completed = false;
 			for( int frame = 0; frame < 60; ++frame )
 				completed = columns.add( 1.0f / 60.0f ) || completed;
-			const bool second = completed && columns.columns( ).count( ) == 30 && near( columns.columns( ).newest( 0 ).m_slowest, 1.0f / 60.0f, 0.0001f );
+			const bool second = completed && columns.columns( ).count( ) == 30 &&
+			                    near( columns.columns( ).newest( 0 ).m_slowest, 1.0f / 60.0f, 0.0001f );
 
 			// a 100 ms frame: three more columns, each with that frame.
 			columns.add( 0.1f );
-			const bool hitch = columns.columns( ).count( ) == 33 && near( columns.columns( ).newest( 0 ).m_slowest, 0.1f ) && near( columns.columns( ).newest( 2 ).m_slowest, 0.1f ) &&
+			const bool hitch = columns.columns( ).count( ) == 33 &&
+			                   near( columns.columns( ).newest( 0 ).m_slowest, 0.1f ) &&
+			                   near( columns.columns( ).newest( 2 ).m_slowest, 0.1f ) &&
 			                   near( columns.columns( ).newest( 3 ).m_slowest, 1.0f / 60.0f, 0.0001f );
 
 			// a 5 s graph (150 columns): 117 empty, then the 30 at 16.7 ms of
 			// a 20 ms top and the three at the top; the FPS graph at 120.
 			char frame_time[ hud::max_graph_columns + 1 ];
 			char fps[ hud::max_graph_columns + 1 ];
-			hud::graph_points( columns.columns( ), 150, hud::graph_kind_t::frame_time, 20.0f, frame_time, sizeof( frame_time ) );
+			hud::graph_points( columns.columns( ), 150, hud::graph_kind_t::frame_time, 20.0f, frame_time,
+			                   sizeof( frame_time ) );
 			hud::graph_points( columns.columns( ), 150, hud::graph_kind_t::fps, 120.0f, fps, sizeof( fps ) );
-			const bool drawn = std::strlen( frame_time ) == 150 && frame_time[ 116 ] == graph_no_point && near( graph_fraction( frame_time[ 117 ] ), 1000.0f / 60.0f / 20.0f ) &&
-			                   frame_time[ 149 ] == graph_point( 1.0f ) && near( graph_fraction( fps[ 117 ] ), 0.5f ) && near( graph_fraction( fps[ 149 ] ), 10.0f / 120.0f );
+			const bool drawn = std::strlen( frame_time ) == 150 && frame_time[ 116 ] == graph_no_point &&
+			                   near( graph_fraction( frame_time[ 117 ] ), 1000.0f / 60.0f / 20.0f ) &&
+			                   frame_time[ 149 ] == graph_point( 1.0f ) && near( graph_fraction( fps[ 117 ] ), 0.5f ) &&
+			                   near( graph_fraction( fps[ 149 ] ), 10.0f / 120.0f );
 
 			// a buffer too small for the length holds what fits.
 			char small[ 8 ];
@@ -2951,7 +3313,8 @@ namespace p2sr::tests {
 			const bool capped = std::strlen( small ) == 7;
 
 			if( !( points && second && hitch && drawn && capped ) )
-				std::printf( "points=%d second=%d (%u) hitch=%d drawn=%d capped=%d\n", points, second, static_cast< unsigned >( columns.columns( ).count( ) ), hitch, drawn, capped );
+				std::printf( "points=%d second=%d (%u) hitch=%d drawn=%d capped=%d\n", points, second,
+				             static_cast< unsigned >( columns.columns( ).count( ) ), hitch, drawn, capped );
 			return points && second && hitch && drawn && capped;
 		}
 
@@ -2977,14 +3340,19 @@ namespace p2sr::tests {
                 const std::size_t option = table.find( id );
                 return option < table.count( ) ? values[ option ] : -1;
 			};
-			const bool defaults = table.count( ) == hud::common_option_count + hud::max_element_options && value( "fps" ) == 1 && value( "frame_time" ) == 0 && value( "low" ) == 0 &&
-			                      value( "min_max" ) == 0 && value( "frame_graph" ) == 0 && value( "fps_graph" ) == 0 && value( "graph_length" ) == 5 && value( "graph_ms" ) == 20 &&
-			                      value( "graph_fps" ) == 300 && value( "title" ) == 0 && value( "labels" ) == 1 && value( "layout" ) == 0;
+			const bool defaults = table.count( ) == hud::common_option_count + hud::max_element_options &&
+			                      value( "fps" ) == 1 && value( "frame_time" ) == 0 && value( "low" ) == 0 &&
+			                      value( "min_max" ) == 0 && value( "frame_graph" ) == 0 && value( "fps_graph" ) == 0 &&
+			                      value( "graph_length" ) == 5 && value( "graph_ms" ) == 20 &&
+			                      value( "graph_fps" ) == 300 && value( "title" ) == 0 && value( "labels" ) == 1 &&
+			                      value( "layout" ) == 0;
 
 			// the length takes 2 to 10 s; a change is saved with the layout.
 			const std::size_t length = table.find( "graph_length" );
-			const bool        saved  = registry.set_value( index, length, 10 ) && !registry.set_value( index, length, 11 ) && !registry.set_value( index, length, 1 ) &&
-			                   std::strstr( stored_text( rig.m_hud.registry( ), "cm", "performance" ).c_str( ), "graph_length=10" ) != nullptr;
+			const bool saved = registry.set_value( index, length, 10 ) && !registry.set_value( index, length, 11 ) &&
+			                   !registry.set_value( index, length, 1 ) &&
+			                   std::strstr( stored_text( rig.m_hud.registry( ), "cm", "performance" ).c_str( ),
+			                                "graph_length=10" ) != nullptr;
 
 			if( !( hidden && defaults && saved ) )
 				std::printf( "hidden=%d defaults=%d saved=%d\n", hidden, defaults, saved );
@@ -3023,22 +3391,27 @@ namespace p2sr::tests {
 			pushes                  = rig.m_hud.pushes( );
 			frames( 100, 0.01f );
 			const std::uint64_t first = performance.formats( ) - formats;
-			const bool          on    = shown && std::strcmp( performance.text( hud::perf_value_t::fps ), "100" ) == 0 && first >= 1 && first <= 3 && rig.m_hud.pushes( ) - pushes >= first &&
+			const bool          on = shown && std::strcmp( performance.text( hud::perf_value_t::fps ), "100" ) == 0 &&
+			                first >= 1 && first <= 3 && rig.m_hud.pushes( ) - pushes >= first &&
 			                rig.m_hud.pushes( ) - pushes <= 2 * first;
 			const std::uint64_t steady = performance.formats( );
 			frames( 100, 0.01f );
-			const bool still = performance.formats( ) == steady && performance.text( hud::perf_value_t::frame_time )[ 0 ] == '\0';
+			const bool still = performance.formats( ) == steady &&
+			                   performance.text( hud::perf_value_t::frame_time )[ 0 ] == '\0';
 
 			// the frame time turned on: formatted at once, "10.00".
 			const hud::option_table_t table = registry.options( index );
-			const bool                part  = registry.set_value( index, table.find( "frame_time" ), 1 ) && std::strcmp( performance.text( hud::perf_value_t::frame_time ), "10.00" ) == 0;
+			const bool                part  = registry.set_value( index, table.find( "frame_time" ), 1 ) &&
+			                  std::strcmp( performance.text( hud::perf_value_t::frame_time ), "10.00" ) == 0;
 
 			// the frame time graph: points at most once per column, 30 a second.
 			pushes           = rig.m_hud.pushes( );
-			const bool graph = registry.set_value( index, table.find( "frame_graph" ), 1 ) && std::strlen( performance.text( hud::perf_value_t::frame_graph ) ) == 150;
+			const bool graph = registry.set_value( index, table.find( "frame_graph" ), 1 ) &&
+			                   std::strlen( performance.text( hud::perf_value_t::frame_graph ) ) == 150;
 			frames( 50, 0.02f );
 			const std::uint64_t graphed = rig.m_hud.pushes( ) - pushes;
-			const bool          drawn   = graph && graphed >= 25 && graphed <= 1 + 30 + 4 * 3 && performance.text( hud::perf_value_t::frame_graph )[ 149 ] == graph_point( 1.0f );
+			const bool          drawn   = graph && graphed >= 25 && graphed <= 1 + 30 + 4 * 3 &&
+			                   performance.text( hud::perf_value_t::frame_graph )[ 149 ] == graph_point( 1.0f );
 
 			// off again: nothing.
 			const bool          hide   = registry.set_visible( index, false );
@@ -3048,8 +3421,9 @@ namespace p2sr::tests {
 			const bool quiet = hide && rig.m_hud.pushes( ) == pushes && performance.formats( ) == before;
 
 			if( !( off && on && still && part && drawn && quiet ) )
-				std::printf( "off=%d on=%d (%s, %u formats) still=%d part=%d drawn=%d (%u pushes) quiet=%d\n", off, on, performance.text( hud::perf_value_t::fps ), static_cast< unsigned >( first ),
-				             still, part, drawn, static_cast< unsigned >( graphed ), quiet );
+				std::printf( "off=%d on=%d (%s, %u formats) still=%d part=%d drawn=%d (%u pushes) quiet=%d\n", off, on,
+				             performance.text( hud::perf_value_t::fps ), static_cast< unsigned >( first ), still, part,
+				             drawn, static_cast< unsigned >( graphed ), quiet );
 			return off && on && still && part && drawn && quiet;
 		}
 
@@ -3064,12 +3438,15 @@ namespace p2sr::tests {
 			for( int frame = 0; frame < 40; ++frame )
 				rig.m_events.dispatch( frame_event_t{ 0, 0.01f, &rig.m_state } );
 			const hud::Performance& performance = rig.m_hud.performance( );
-			const bool              parts       = std::strcmp( performance.text( hud::perf_value_t::fps ), "100" ) == 0 && std::strcmp( performance.text( hud::perf_value_t::frame_time ), "10.00" ) == 0 &&
-			                   std::strcmp( performance.text( hud::perf_value_t::low ), "100" ) == 0 && std::strcmp( performance.text( hud::perf_value_t::max ), "100" ) == 0 &&
+			const bool              parts = std::strcmp( performance.text( hud::perf_value_t::fps ), "100" ) == 0 &&
+			                   std::strcmp( performance.text( hud::perf_value_t::frame_time ), "10.00" ) == 0 &&
+			                   std::strcmp( performance.text( hud::perf_value_t::low ), "100" ) == 0 &&
+			                   std::strcmp( performance.text( hud::perf_value_t::max ), "100" ) == 0 &&
 			                   std::strlen( performance.text( hud::perf_value_t::fps_graph ) ) == 150;
 
 			if( !( opened && parts ) )
-				std::printf( "opened=%d parts=%d (%s %s)\n", opened, parts, performance.text( hud::perf_value_t::fps ), performance.text( hud::perf_value_t::frame_time ) );
+				std::printf( "opened=%d parts=%d (%s %s)\n", opened, parts, performance.text( hud::perf_value_t::fps ),
+				             performance.text( hud::perf_value_t::frame_time ) );
 			return opened && parts;
 		}
 
@@ -3078,15 +3455,21 @@ namespace p2sr::tests {
 		// them), at once when an option changed what shows.
 		bool test_fit_hold( ) {
 			hud::fit_t fit{ };
-			const bool grew    = hud::fit_length( fit, 2, 0.0 ) && fit.m_width == 2 && hud::fit_length( fit, 3, 1.0 ) && fit.m_width == 3;
-			const bool held    = !hud::fit_length( fit, 2, 1.5 ) && !hud::fit_length( fit, 1, 2.0 ) && fit.m_width == 3 && !hud::settle_fit( fit, 3.4 ) && fit.m_width == 3;
-			const bool settled = hud::settle_fit( fit, 3.5 ) && fit.m_width == 2 && hud::next_narrowing( 0.0, fit ) == 5.5 && hud::settle_fit( fit, 5.5 ) && fit.m_width == 1 &&
-			                     hud::next_narrowing( 0.0, fit ) == 0.0;
-			const bool flicker = hud::fit_length( fit, 3, 6.0 ) && !hud::fit_length( fit, 2, 6.1 ) && !hud::fit_length( fit, 3, 6.2 ) && hud::next_narrowing( 0.0, fit ) == 0.0 &&
+			const bool grew = hud::fit_length( fit, 2, 0.0 ) && fit.m_width == 2 && hud::fit_length( fit, 3, 1.0 ) &&
+			                  fit.m_width == 3;
+			const bool held = !hud::fit_length( fit, 2, 1.5 ) && !hud::fit_length( fit, 1, 2.0 ) && fit.m_width == 3 &&
+			                  !hud::settle_fit( fit, 3.4 ) && fit.m_width == 3;
+			const bool settled = hud::settle_fit( fit, 3.5 ) && fit.m_width == 2 &&
+			                     hud::next_narrowing( 0.0, fit ) == 5.5 && hud::settle_fit( fit, 5.5 ) &&
+			                     fit.m_width == 1 && hud::next_narrowing( 0.0, fit ) == 0.0;
+			const bool flicker = hud::fit_length( fit, 3, 6.0 ) && !hud::fit_length( fit, 2, 6.1 ) &&
+			                     !hud::fit_length( fit, 3, 6.2 ) && hud::next_narrowing( 0.0, fit ) == 0.0 &&
 			                     fit.m_width == 3;
-			const bool at_once = hud::fit_length( fit, 1, 7.0, true ) && fit.m_width == 1 && hud::text_length( "\xE2\x80\x94" ) == 1 && hud::text_length( "-12.48" ) == 6;
+			const bool at_once = hud::fit_length( fit, 1, 7.0, true ) && fit.m_width == 1 &&
+			                     hud::text_length( "\xE2\x80\x94" ) == 1 && hud::text_length( "-12.48" ) == 6;
 			if( !( grew && held && settled && flicker && at_once ) )
-				std::printf( "grew=%d held=%d settled=%d flicker=%d at_once=%d\n", grew, held, settled, flicker, at_once );
+				std::printf( "grew=%d held=%d settled=%d flicker=%d at_once=%d\n", grew, held, settled, flicker,
+				             at_once );
 			return grew && held && settled && flicker && at_once;
 		}
 
@@ -3106,28 +3489,29 @@ namespace p2sr::tests {
 			const auto frames  = [ & ]( int count, float present_ms, float screen_ms ) {
                 for( int frame = 0; frame < count; ++frame ) {
                     if( present_ms > 0.0f )
-                        performance.add_latency( { frame % 40 == 0 && present_ms == 20.0f ? 100.0f : present_ms, latency_kind_t::to_present } );
+                        performance.add_latency( { frame % 40 == 0 && present_ms == 20.0f ? 100.0f : present_ms,
+						                            latency_kind_t::to_present } );
                     if( screen_ms > 0.0f )
                         performance.add_latency( { screen_ms, latency_kind_t::to_screen } );
                     performance.frame( 0.01f, view, false );
                 }
 			};
-			const auto text = [ & ]( hud::perf_value_t value ) {
-				return std::string{ performance.text( value ) };
-			};
+			const auto text = [ & ]( hud::perf_value_t value ) { return std::string{ performance.text( value ) }; };
 
 			// four seconds with a 100 ms spike every 40 frames, then one plain:
 			// the average 20, the 1% high the spikes'.
 			frames( 400, 20.0f, 0.0f );
 			frames( 100, 25.0f, 0.0f );
-			const bool present = text( hud::perf_value_t::delay ) == "25.0" && text( hud::perf_value_t::delay_high ) == "100.0" && !performance.row( ).m_to_screen &&
+			const bool present = text( hud::perf_value_t::delay ) == "25.0" &&
+			                     text( hud::perf_value_t::delay_high ) == "100.0" && !performance.row( ).m_to_screen &&
 			                     !performance.row( ).m_render_known;
 
 			// a display time: the input delay runs to the screen from then on.
 			frames( 60, 20.0f, 30.0f );
 			const std::string graph  = text( hud::perf_value_t::delay_graph );
-			const bool        screen = performance.row( ).m_to_screen && text( hud::perf_value_t::delay ) == "30.0" && text( hud::perf_value_t::delay_high ) == "30.0" &&
-			                    graph.size( ) == 150 && graph.back( ) == graph_point( 30.0f / 40.0f );
+			const bool        screen = performance.row( ).m_to_screen && text( hud::perf_value_t::delay ) == "30.0" &&
+			                    text( hud::perf_value_t::delay_high ) == "30.0" && graph.size( ) == 150 &&
+			                    graph.back( ) == graph_point( 30.0f / 40.0f );
 
 			// render times, 16 at once: shown while they come, gone two seconds on.
 			for( int reading = 0; reading < 16; ++reading )
@@ -3135,11 +3519,13 @@ namespace p2sr::tests {
 			frames( 30, 0.0f, 30.0f );
 			const bool render = performance.row( ).m_render_known && text( hud::perf_value_t::render ) == "6.0";
 			frames( 250, 22.0f, 0.0f );
-			const bool fell = !performance.row( ).m_render_known && !performance.row( ).m_to_screen && text( hud::perf_value_t::delay ) == "22.0";
+			const bool fell = !performance.row( ).m_render_known && !performance.row( ).m_to_screen &&
+			                  text( hud::perf_value_t::delay ) == "22.0";
 
 			if( !( present && screen && render && fell ) )
-				std::printf( "present=%d screen=%d render=%d fell=%d (%s / %s / %s)\n", present, screen, render, fell, text( hud::perf_value_t::delay ).c_str( ),
-				             text( hud::perf_value_t::delay_high ).c_str( ), text( hud::perf_value_t::render ).c_str( ) );
+				std::printf( "present=%d screen=%d render=%d fell=%d (%s / %s / %s)\n", present, screen, render, fell,
+				             text( hud::perf_value_t::delay ).c_str( ), text( hud::perf_value_t::delay_high ).c_str( ),
+				             text( hud::perf_value_t::render ).c_str( ) );
 			return present && screen && render && fell;
 		}
 
@@ -3170,11 +3556,13 @@ namespace p2sr::tests {
 			const bool delay_on = registry.set_value( index, table.find( "input_delay" ), 1 );
 			frames( 50 );
 			const hud::Performance& performance = rig.m_hud.performance( );
-			const bool              delay       = delay_on && rig.m_latency_calls == 50 && rig.m_latency_delay && !rig.m_latency_render &&
-			                   std::strcmp( performance.text( hud::perf_value_t::delay ), "16.0" ) == 0 && performance.row( ).m_to_screen;
+			const bool delay = delay_on && rig.m_latency_calls == 50 && rig.m_latency_delay && !rig.m_latency_render &&
+			                   std::strcmp( performance.text( hud::perf_value_t::delay ), "16.0" ) == 0 &&
+			                   performance.row( ).m_to_screen;
 
 			// the render time too, then both off: told once, then left alone.
-			const bool render = registry.set_value( index, table.find( "render_time" ), 1 ) && ( frames( 1 ), rig.m_latency_render );
+			const bool render = registry.set_value( index, table.find( "render_time" ), 1 ) &&
+			                    ( frames( 1 ), rig.m_latency_render );
 			registry.set_value( index, table.find( "input_delay" ), 0 );
 			registry.set_value( index, table.find( "render_time" ), 0 );
 			const std::uint32_t before = rig.m_latency_calls;
@@ -3191,7 +3579,8 @@ namespace p2sr::tests {
 			const bool quiet = hidden && rig.m_latency_calls == asked + 1 && !rig.m_latency_delay;
 
 			if( !( idle && delay && render && stopped && graph && quiet ) )
-				std::printf( "idle=%d delay=%d render=%d stopped=%d graph=%d quiet=%d (%u calls)\n", idle, delay, render, stopped, graph, quiet, static_cast< unsigned >( rig.m_latency_calls ) );
+				std::printf( "idle=%d delay=%d render=%d stopped=%d graph=%d quiet=%d (%u calls)\n", idle, delay,
+				             render, stopped, graph, quiet, static_cast< unsigned >( rig.m_latency_calls ) );
 			return idle && delay && render && stopped && graph && quiet;
 		}
 
@@ -3206,10 +3595,12 @@ namespace p2sr::tests {
 				performance.frame( 0.0004f, view, false );
 
 			bool capped = true;
-			for( const hud::perf_value_t value : { hud::perf_value_t::fps, hud::perf_value_t::low, hud::perf_value_t::min, hud::perf_value_t::max } )
+			for( const hud::perf_value_t value :
+			     { hud::perf_value_t::fps, hud::perf_value_t::low, hud::perf_value_t::min, hud::perf_value_t::max } )
 				capped = capped && std::strcmp( performance.text( value ), "999" ) == 0;
 			if( !capped )
-				std::printf( "fps=%s low=%s\n", performance.text( hud::perf_value_t::fps ), performance.text( hud::perf_value_t::low ) );
+				std::printf( "fps=%s low=%s\n", performance.text( hud::perf_value_t::fps ),
+				             performance.text( hud::perf_value_t::low ) );
 			return capped;
 		}
 
@@ -3252,7 +3643,8 @@ namespace p2sr::tests {
 		// again changes nothing; walking off a ledge is no jump; a tick back
 		// in time or an unknown player drops a jump in the air.
 		bool test_jump_tracker( ) {
-			static_assert( std::is_trivially_copyable_v< hud::JumpTracker >, "the tracker is plain data: following a tick never allocates" );
+			static_assert( std::is_trivially_copyable_v< hud::JumpTracker >,
+			               "the tracker is plain data: following a tick never allocates" );
 
 			hud::JumpTracker tracker;
 			bool             changed[ 6 ]{ };
@@ -3263,33 +3655,47 @@ namespace p2sr::tests {
 			}
 			const bool again = !tracker.sample( player_at( recorded_jump[ 5 ] ), 105 );
 
-			const hud::jump_t& jump  = tracker.last( );
-			const bool         ticks = !changed[ 0 ] && changed[ 1 ] && !changed[ 2 ] && changed[ 3 ] && !changed[ 4 ] && changed[ 5 ] && live[ 0 ] == -1 && live[ 2 ] == 100 &&
-			                   live[ 3 ] == 67 && live[ 5 ] == 67;
-			const bool stats = tracker.landed( ) && !tracker.jumping( ) && near( jump.m_takeoff_speed, 300.0f ) && near( jump.m_gain, 12.0f ) && near( jump.m_distance, 50.0f ) &&
-			                   near( jump.m_height, 8.0f ) && tracker.sync( ).m_synced == 2 && tracker.sync( ).m_counted == 3;
+			const hud::jump_t& jump = tracker.last( );
+			const bool ticks        = !changed[ 0 ] && changed[ 1 ] && !changed[ 2 ] && changed[ 3 ] && !changed[ 4 ] &&
+			                   changed[ 5 ] && live[ 0 ] == -1 && live[ 2 ] == 100 && live[ 3 ] == 67 &&
+			                   live[ 5 ] == 67;
+			const bool stats = tracker.landed( ) && !tracker.jumping( ) && near( jump.m_takeoff_speed, 300.0f ) &&
+			                   near( jump.m_gain, 12.0f ) && near( jump.m_distance, 50.0f ) &&
+			                   near( jump.m_height, 8.0f ) && tracker.sync( ).m_synced == 2 &&
+			                   tracker.sync( ).m_counted == 3;
 
 			// the yaw turns the short way round.
-			const bool wrap = near( hud::yaw_turn( 179.0f, -179.0f ), 2.0f ) && near( hud::yaw_turn( -179.0f, 179.0f ), -2.0f ) && near( hud::yaw_turn( 10.0f, 10.0f ), 0.0f );
+			const bool wrap = near( hud::yaw_turn( 179.0f, -179.0f ), 2.0f ) &&
+			                  near( hud::yaw_turn( -179.0f, 179.0f ), -2.0f ) &&
+			                  near( hud::yaw_turn( 10.0f, 10.0f ), 0.0f );
 
 			// off a ledge going down: no jump, the last one's stats stay.
 			hud::JumpTracker ledge;
 			ledge.sample( player_at( { 1, true, { }, { 200.0f, 0.0f, 0.0f }, 0.0f, 0.0f } ), 1 );
 			ledge.sample( player_at( { 2, false, { 3.0f, 0.0f, -1.0f }, { 200.0f, 0.0f, -10.0f }, 0.0f, 0.0f } ), 2 );
-			const bool walked = !ledge.jumping( ) && !ledge.sample( player_at( { 3, true, { 6.0f, 0.0f, -2.0f }, { 200.0f, 0.0f, 0.0f }, 0.0f, 0.0f } ), 3 ) && !ledge.landed( );
+			const bool walked =
+			    !ledge.jumping( ) &&
+			    !ledge.sample( player_at( { 3, true, { 6.0f, 0.0f, -2.0f }, { 200.0f, 0.0f, 0.0f }, 0.0f, 0.0f } ),
+			                   3 ) &&
+			    !ledge.landed( );
 
 			// time going back mid-jump, and an unknown player: the jump is dropped.
 			hud::JumpTracker dropped;
 			for( std::size_t at = 0; at < 3; ++at )
 				dropped.sample( player_at( recorded_jump[ at ] ), recorded_jump[ at ].m_tick );
-			const bool back = dropped.jumping( ) && dropped.sample( player_at( recorded_jump[ 1 ] ), 50 ) && !dropped.jumping( ) && !dropped.landed( );
+			const bool back = dropped.jumping( ) && dropped.sample( player_at( recorded_jump[ 1 ] ), 50 ) &&
+			                  !dropped.jumping( ) && !dropped.landed( );
 			for( std::size_t at = 0; at < 3; ++at )
 				dropped.sample( player_at( recorded_jump[ at ] ), 200 + recorded_jump[ at ].m_tick );
-			const bool unknown = dropped.jumping( ) && dropped.sample( player_state_t{ }, 303 ) && !dropped.jumping( ) && hud::sync_percent( dropped.sync( ) ) == -1;
+			const bool unknown = dropped.jumping( ) && dropped.sample( player_state_t{ }, 303 ) &&
+			                     !dropped.jumping( ) && hud::sync_percent( dropped.sync( ) ) == -1;
 
 			if( !( again && ticks && stats && wrap && walked && back && unknown ) )
-				std::printf( "again=%d ticks=%d (%d %d %d %d %d %d) stats=%d (%.2f %.2f %.2f %.2f) wrap=%d walked=%d back=%d unknown=%d\n", again, ticks, live[ 0 ], live[ 1 ], live[ 2 ],
-				             live[ 3 ], live[ 4 ], live[ 5 ], stats, jump.m_takeoff_speed, jump.m_gain, jump.m_distance, jump.m_height, wrap, walked, back, unknown );
+				std::printf( "again=%d ticks=%d (%d %d %d %d %d %d) stats=%d (%.2f %.2f %.2f %.2f) wrap=%d walked=%d "
+				             "back=%d unknown=%d\n",
+				             again, ticks, live[ 0 ], live[ 1 ], live[ 2 ], live[ 3 ], live[ 4 ], live[ 5 ], stats,
+				             jump.m_takeoff_speed, jump.m_gain, jump.m_distance, jump.m_height, wrap, walked, back,
+				             unknown );
 			return again && ticks && stats && wrap && walked && back && unknown;
 		}
 
@@ -3297,19 +3703,25 @@ namespace p2sr::tests {
 		// the em dash; the same number shown again formats nothing.
 		bool test_movement_format( ) {
 			hud::readout_axis_t gain{ };
-			const bool          up   = hud::read_gain( gain, 17.6f, true, false ) && std::strcmp( gain.m_text, "+18" ) == 0 && !hud::read_gain( gain, 18.2f, true, false );
-			const bool          down = hud::read_gain( gain, -7.0f, true, false ) && std::strcmp( gain.m_text, "-7" ) == 0;
-			const bool          zero = hud::read_gain( gain, 0.2f, true, false ) && std::strcmp( gain.m_text, "0" ) == 0;
-			const bool          none = hud::read_gain( gain, 5.0f, false, false ) && std::strcmp( gain.m_text, "\xE2\x80\x94" ) == 0;
+			const bool up = hud::read_gain( gain, 17.6f, true, false ) && std::strcmp( gain.m_text, "+18" ) == 0 &&
+			                !hud::read_gain( gain, 18.2f, true, false );
+			const bool down = hud::read_gain( gain, -7.0f, true, false ) && std::strcmp( gain.m_text, "-7" ) == 0;
+			const bool zero = hud::read_gain( gain, 0.2f, true, false ) && std::strcmp( gain.m_text, "0" ) == 0;
+			const bool none = hud::read_gain( gain, 5.0f, false, false ) &&
+			                  std::strcmp( gain.m_text, "\xE2\x80\x94" ) == 0;
 
 			hud::readout_axis_t sync{ };
-			const bool          percent = hud::read_percent( sync, 82, false ) && std::strcmp( sync.m_text, "82%" ) == 0 && !hud::read_percent( sync, 82, false ) &&
-			                     hud::read_percent( sync, 82, true ) && std::strcmp( sync.m_text, "82%" ) == 0;
-			const bool missing = hud::read_percent( sync, -1, false ) && std::strcmp( sync.m_text, "\xE2\x80\x94" ) == 0;
-			const bool counted = hud::sync_percent( { 2, 3 } ) == 67 && hud::sync_percent( { 0, 0 } ) == -1 && hud::sync_percent( { 5, 5 } ) == 100;
+			const bool percent = hud::read_percent( sync, 82, false ) && std::strcmp( sync.m_text, "82%" ) == 0 &&
+			                     !hud::read_percent( sync, 82, false ) && hud::read_percent( sync, 82, true ) &&
+			                     std::strcmp( sync.m_text, "82%" ) == 0;
+			const bool missing = hud::read_percent( sync, -1, false ) &&
+			                     std::strcmp( sync.m_text, "\xE2\x80\x94" ) == 0;
+			const bool counted = hud::sync_percent( { 2, 3 } ) == 67 && hud::sync_percent( { 0, 0 } ) == -1 &&
+			                     hud::sync_percent( { 5, 5 } ) == 100;
 
 			if( !( up && down && zero && none && percent && missing && counted ) )
-				std::printf( "up=%d down=%d zero=%d none=%d percent=%d missing=%d counted=%d (%s %s)\n", up, down, zero, none, percent, missing, counted, gain.m_text, sync.m_text );
+				std::printf( "up=%d down=%d zero=%d none=%d percent=%d missing=%d counted=%d (%s %s)\n", up, down, zero,
+				             none, percent, missing, counted, gain.m_text, sync.m_text );
 			return up && down && zero && none && percent && missing && counted;
 		}
 
@@ -3327,16 +3739,20 @@ namespace p2sr::tests {
 			hud::Hud&         hud      = rig.m_hud;
 			const std::size_t jump     = rig.find( "jump_stats" );
 			const std::size_t sync     = rig.find( "strafe_sync" );
-			const bool        refused  = jump < registry.count( ) && sync < registry.count( ) && !registry.set_visible( jump, true ) && !registry.visible( jump ) &&
-			                     !registry.set_placement( sync, layout_id_t::fullgame, { { }, true } ) && !registry.placement( sync, layout_id_t::fullgame ).m_visible;
+			const bool        refused  = jump < registry.count( ) && sync < registry.count( ) &&
+			                     !registry.set_visible( jump, true ) && !registry.visible( jump ) &&
+			                     !registry.set_placement( sync, layout_id_t::fullgame, { { }, true } ) &&
+			                     !registry.placement( sync, layout_id_t::fullgame ).m_visible;
 
 			// the picker: not in the challenge mode layout, listed in the practice one.
 			const bool opened = rig.open( );
 			rig.m_editor.open_picker( );
 			const std::size_t run_listed = rig.m_editor.picker( ).count( );
 			rig.m_editor.pick_layout( layout_id_t::practice );
-			const bool listed = opened && run_listed + 2 == rig.m_editor.picker( ).count( ) && rig.m_editor.set_shown( jump, true ) && rig.m_editor.set_shown( sync, true ) &&
-			                    std::strcmp( hud.jump_text( 0 ), "+18" ) == 0 && std::strcmp( hud.sync_text( ), "82%" ) == 0;
+			const bool listed = opened && run_listed + 2 == rig.m_editor.picker( ).count( ) &&
+			                    rig.m_editor.set_shown( jump, true ) && rig.m_editor.set_shown( sync, true ) &&
+			                    std::strcmp( hud.jump_text( 0 ), "+18" ) == 0 &&
+			                    std::strcmp( hud.sync_text( ), "82%" ) == 0;
 			rig.m_editor.done( );
 
 			// in Practice, a level running: the recorded jump.
@@ -3349,12 +3765,16 @@ namespace p2sr::tests {
                 rig.frame( );
 			};
 			play( recorded_jump[ 0 ] );
-			const bool fresh = hud.layout( ) == layout_id_t::practice && registry.visible( jump ) && std::strcmp( hud.jump_text( 0 ), "\xE2\x80\x94" ) == 0 &&
+			const bool fresh = hud.layout( ) == layout_id_t::practice && registry.visible( jump ) &&
+			                   std::strcmp( hud.jump_text( 0 ), "\xE2\x80\x94" ) == 0 &&
 			                   std::strcmp( hud.sync_text( ), "\xE2\x80\x94" ) == 0;
 			for( const recorded_tick_t& tick : recorded_jump )
 				play( tick );
-			const bool stats = std::strcmp( hud.jump_text( 0 ), "+12" ) == 0 && std::strcmp( hud.jump_text( 1 ), "300" ) == 0 && std::strcmp( hud.jump_text( 2 ), "50.0" ) == 0 &&
-			                   std::strcmp( hud.jump_text( 3 ), "8.0" ) == 0 && std::strcmp( hud.sync_text( ), "67%" ) == 0;
+			const bool stats = std::strcmp( hud.jump_text( 0 ), "+12" ) == 0 &&
+			                   std::strcmp( hud.jump_text( 1 ), "300" ) == 0 &&
+			                   std::strcmp( hud.jump_text( 2 ), "50.0" ) == 0 &&
+			                   std::strcmp( hud.jump_text( 3 ), "8.0" ) == 0 &&
+			                   std::strcmp( hud.sync_text( ), "67%" ) == 0;
 			std::uint64_t before = hud.pushes( );
 			play( recorded_jump[ 5 ] );
 			const bool quiet = hud.pushes( ) == before;
@@ -3370,11 +3790,13 @@ namespace p2sr::tests {
 				later.m_position.m_y *= 2.0f;
 				play( later );
 			}
-			const bool run = hud.layout( ) == layout_id_t::challenge_mode && !registry.visible( jump ) && !registry.visible( sync ) && std::strcmp( hud.jump_text( 2 ), "50.0" ) == 0;
+			const bool run = hud.layout( ) == layout_id_t::challenge_mode && !registry.visible( jump ) &&
+			                 !registry.visible( sync ) && std::strcmp( hud.jump_text( 2 ), "50.0" ) == 0;
 
 			if( !( refused && listed && fresh && stats && quiet && run ) )
-				std::printf( "refused=%d listed=%d fresh=%d stats=%d (%s %s %s %s %s) quiet=%d run=%d\n", refused, listed, fresh, stats, hud.jump_text( 0 ), hud.jump_text( 1 ),
-				             hud.jump_text( 2 ), hud.jump_text( 3 ), hud.sync_text( ), quiet, run );
+				std::printf( "refused=%d listed=%d fresh=%d stats=%d (%s %s %s %s %s) quiet=%d run=%d\n", refused,
+				             listed, fresh, stats, hud.jump_text( 0 ), hud.jump_text( 1 ), hud.jump_text( 2 ),
+				             hud.jump_text( 3 ), hud.sync_text( ), quiet, run );
 			return refused && listed && fresh && stats && quiet && run;
 		}
 
@@ -3389,37 +3811,46 @@ namespace p2sr::tests {
 			const char*                   dash   = "\xE2\x80\x94";
 			ConnectionMonitor             monitor;
 			const hud::connection_view_t& view = monitor.view( );
-			const auto                    is   = []( const char* text, const char* expected ) {
-                return std::strcmp( text, expected ) == 0;
-			};
+			const auto is = []( const char* text, const char* expected ) { return std::strcmp( text, expected ) == 0; };
 
-			const bool good = monitor.show( { online, 0.0424f, 0.004f, 0.0f }, 0.0, true ) && is( view.m_status, "Good" ) && !view.m_warning && is( view.m_ping.m_text, "42" ) &&
+			const bool good = monitor.show( { online, 0.0424f, 0.004f, 0.0f }, 0.0, true ) &&
+			                  is( view.m_status, "Good" ) && !view.m_warning && is( view.m_ping.m_text, "42" ) &&
 			                  is( view.m_loss.m_text, "0" ) && is( view.m_choke.m_text, "0" );
-			const bool same = !monitor.show( { online, 0.0421f, 0.0f, 0.0f }, 0.5, false ) && !monitor.due( 0.9 ) && monitor.due( 1.0 );
+			const bool same = !monitor.show( { online, 0.0421f, 0.0f, 0.0f }, 0.5, false ) && !monitor.due( 0.9 ) &&
+			                  monitor.due( 1.0 );
 
 			// past the ping's limit, then fine again: warning for the hold, then calm.
-			const bool lagging = monitor.show( { online, 0.16f, 0.0f, 0.0f }, 1.0, false ) && is( view.m_status, "Lagging" ) && view.m_warning && view.m_ping_high &&
+			const bool lagging = monitor.show( { online, 0.16f, 0.0f, 0.0f }, 1.0, false ) &&
+			                     is( view.m_status, "Lagging" ) && view.m_warning && view.m_ping_high &&
 			                     is( view.m_ping.m_text, "160" );
-			const bool held = monitor.show( { online, 0.04f, 0.0f, 0.0f }, 2.0, false ) && is( view.m_status, "Lagging" ) && view.m_warning && !view.m_ping_high;
-			const bool calm = monitor.show( { online, 0.04f, 0.0f, 0.0f }, 4.0, false ) && is( view.m_status, "Good" ) && !view.m_warning;
+			const bool held = monitor.show( { online, 0.04f, 0.0f, 0.0f }, 2.0, false ) &&
+			                  is( view.m_status, "Lagging" ) && view.m_warning && !view.m_ping_high;
+			const bool calm = monitor.show( { online, 0.04f, 0.0f, 0.0f }, 4.0, false ) &&
+			                  is( view.m_status, "Good" ) && !view.m_warning;
 
 			// loss and choke at their limits, and just under them.
-			const bool limits = monitor.show( { online, 0.04f, 0.02f, 0.1f }, 5.0, false ) && view.m_loss_high && view.m_choke_high && is( view.m_loss.m_text, "2" ) &&
-			                    is( view.m_choke.m_text, "10" ) && view.m_warning;
-			const bool under = monitor.show( { online, 0.04f, 0.014f, 0.094f }, 9.0, false ) && !view.m_loss_high && !view.m_choke_high && !view.m_warning &&
-			                   is( view.m_loss.m_text, "1" ) && is( view.m_choke.m_text, "9" );
+			const bool limits = monitor.show( { online, 0.04f, 0.02f, 0.1f }, 5.0, false ) && view.m_loss_high &&
+			                    view.m_choke_high && is( view.m_loss.m_text, "2" ) && is( view.m_choke.m_text, "10" ) &&
+			                    view.m_warning;
+			const bool under = monitor.show( { online, 0.04f, 0.014f, 0.094f }, 9.0, false ) && !view.m_loss_high &&
+			                   !view.m_choke_high && !view.m_warning && is( view.m_loss.m_text, "1" ) &&
+			                   is( view.m_choke.m_text, "9" );
 
 			// no channel to the partner: em dashes, and what stands in for one.
-			const bool waiting = monitor.show( { coop_link_t::waiting, 0.0f, 0.0f, 0.0f }, 10.0, false ) && is( view.m_status, "No partner" ) && is( view.m_ping.m_text, dash ) &&
+			const bool waiting = monitor.show( { coop_link_t::waiting, 0.0f, 0.0f, 0.0f }, 10.0, false ) &&
+			                     is( view.m_status, "No partner" ) && is( view.m_ping.m_text, dash ) &&
 			                     is( view.m_loss.m_text, dash ) && !view.m_warning;
-			const bool local = monitor.show( { coop_link_t::local, 0.0f, 0.0f, 0.0f }, 11.0, false ) && is( view.m_status, "Split screen" ) && is( view.m_choke.m_text, dash );
+			const bool local = monitor.show( { coop_link_t::local, 0.0f, 0.0f, 0.0f }, 11.0, false ) &&
+			                   is( view.m_status, "Split screen" ) && is( view.m_choke.m_text, dash );
 
 			const hud::connection_reading_t reading = hud::read_connection( { online, 0.1496f, 0.026f, 0.104f } );
-			const bool                      rounded = reading.m_ping == 150 && reading.m_loss == 3 && reading.m_choke == 10;
+			const bool rounded = reading.m_ping == 150 && reading.m_loss == 3 && reading.m_choke == 10;
 
 			if( !( good && same && lagging && held && calm && limits && under && waiting && local && rounded ) )
-				std::printf( "good=%d same=%d lagging=%d held=%d calm=%d limits=%d under=%d waiting=%d local=%d rounded=%d (%s %s %s %s)\n", good, same, lagging, held, calm, limits, under,
-				             waiting, local, rounded, view.m_status, view.m_ping.m_text, view.m_loss.m_text, view.m_choke.m_text );
+				std::printf( "good=%d same=%d lagging=%d held=%d calm=%d limits=%d under=%d waiting=%d local=%d "
+				             "rounded=%d (%s %s %s %s)\n",
+				             good, same, lagging, held, calm, limits, under, waiting, local, rounded, view.m_status,
+				             view.m_ping.m_text, view.m_loss.m_text, view.m_choke.m_text );
 			return good && same && lagging && held && calm && limits && under && waiting && local && rounded;
 		}
 
@@ -3447,14 +3878,16 @@ namespace p2sr::tests {
 			// single player: never read, nothing pushed.
 			std::uint64_t pushes = hud.pushes( );
 			frames( 100 );
-			const bool single = index < registry.count( ) && registry.visible( index ) && rig.m_connection_reads == 0 && hud.pushes( ) == pushes;
+			const bool single = index < registry.count( ) && registry.visible( index ) && rig.m_connection_reads == 0 &&
+			                    hud.pushes( ) == pushes;
 
 			// a coop host with its guest: read on the first frame, then every half second.
 			rig.m_state.m_coop_role = coop_role_t::host;
 			rig.m_connection        = { coop_link_t::online, 0.05f, 0.0f, 0.0f };
 			pushes                  = hud.pushes( );
 			rig.frame( );
-			const bool read = rig.m_connection_reads == 1 && hud.pushes( ) == pushes + 1 && std::strcmp( hud.connection( ).m_status, "Good" ) == 0 &&
+			const bool read = rig.m_connection_reads == 1 && hud.pushes( ) == pushes + 1 &&
+			                  std::strcmp( hud.connection( ).m_status, "Good" ) == 0 &&
 			                  std::strcmp( hud.connection( ).m_ping.m_text, "50" ) == 0;
 			frames( 25 );
 			const bool waits = rig.m_connection_reads == 1;
@@ -3464,7 +3897,9 @@ namespace p2sr::tests {
 			// the ping climbs: the next reading warns.
 			rig.m_connection.m_latency = 0.2f;
 			frames( 32 );
-			const bool warns = rig.m_connection_reads == 3 && hud.connection( ).m_warning && hud.connection( ).m_ping_high && std::strcmp( hud.connection( ).m_status, "Lagging" ) == 0;
+			const bool warns = rig.m_connection_reads == 3 && hud.connection( ).m_warning &&
+			                   hud.connection( ).m_ping_high &&
+			                   std::strcmp( hud.connection( ).m_status, "Lagging" ) == 0;
 
 			// split screen: nothing to report, so held hidden (no space left)
 			// though still read now and then; a channel again shows it.
@@ -3491,14 +3926,17 @@ namespace p2sr::tests {
 			registry.set_visible( index, true );
 			rig.frame( );
 			const bool opened = rig.open( );
-			const bool sample = opened && std::strcmp( hud.connection( ).m_status, "Coop only" ) == 0 && std::strcmp( hud.connection( ).m_ping.m_text, "42" ) == 0 &&
-			                    registry.drawn( index ) && rig.m_connection_reads == 5;
+			const bool sample = opened && std::strcmp( hud.connection( ).m_status, "Coop only" ) == 0 &&
+			                    std::strcmp( hud.connection( ).m_ping.m_text, "42" ) == 0 && registry.drawn( index ) &&
+			                    rig.m_connection_reads == 5;
 			rig.m_editor.done( );
 			const bool held = registry.visible( index ) && !registry.drawn( index );
 
 			if( !( single && read && waits && again && warns && split && online && left && off && sample && held ) )
-				std::printf( "single=%d read=%d waits=%d again=%d warns=%d split=%d online=%d left=%d off=%d sample=%d held=%d (%u reads, %s)\n", single, read, waits, again, warns, split, online, left, off, sample,
-				             held, static_cast< unsigned >( rig.m_connection_reads ), hud.connection( ).m_status );
+				std::printf( "single=%d read=%d waits=%d again=%d warns=%d split=%d online=%d left=%d off=%d sample=%d "
+				             "held=%d (%u reads, %s)\n",
+				             single, read, waits, again, warns, split, online, left, off, sample, held,
+				             static_cast< unsigned >( rig.m_connection_reads ), hud.connection( ).m_status );
 			return single && read && waits && again && warns && split && online && left && off && sample && held;
 		}
 
@@ -3524,50 +3962,72 @@ namespace p2sr::tests {
 			using share::decode_t;
 			using share::kind_t;
 			std::string bytes;
-			const bool  base64 = share::base64_encode( "" ).empty( ) && share::base64_encode( "f" ) == "Zg" && share::base64_encode( "fo" ) == "Zm8" &&
-			                    share::base64_encode( "foo" ) == "Zm9v" && share::base64_encode( "foob" ) == "Zm9vYg" && share::base64_encode( "\xFB\xFF" ) == "-_8" &&
-			                    share::base64_decode( "Zm9vYg", bytes ) && bytes == "foob" && share::base64_decode( "-_8", bytes ) && bytes == "\xFB\xFF" &&
-			                    !share::base64_decode( "Zm9vY", bytes ) && !share::base64_decode( "Zm9v+g", bytes ) && bytes.empty( );
+			const bool  base64 = share::base64_encode( "" ).empty( ) && share::base64_encode( "f" ) == "Zg" &&
+			                    share::base64_encode( "fo" ) == "Zm8" && share::base64_encode( "foo" ) == "Zm9v" &&
+			                    share::base64_encode( "foob" ) == "Zm9vYg" &&
+			                    share::base64_encode( "\xFB\xFF" ) == "-_8" &&
+			                    share::base64_decode( "Zm9vYg", bytes ) && bytes == "foob" &&
+			                    share::base64_decode( "-_8", bytes ) && bytes == "\xFB\xFF" &&
+			                    !share::base64_decode( "Zm9vY", bytes ) && !share::base64_decode( "Zm9v+g", bytes ) &&
+			                    bytes.empty( );
 
 			const std::string payload = "Speedrun layout\ntimer 1 top_right -0.025 0.044 size=120\n";
 			const std::string code    = share::encode( kind_t::hud_layout, 1, payload );
 			std::string       out;
 			kind_t            kind{ };
 			std::int32_t      version{ };
-			const bool        round = code.rfind( "p2sr.hud.1.", 0 ) == 0 && code.find_first_of( " \n+/=" ) == std::string::npos &&
-			                   share::decode( code, kind_t::hud_layout, 1, out, kind, version ) == decode_t::ok && out == payload && kind == kind_t::hud_layout && version == 1;
+			const bool        round = code.rfind( "p2sr.hud.1.", 0 ) == 0 &&
+			                   code.find_first_of( " \n+/=" ) == std::string::npos &&
+			                   share::decode( code, kind_t::hud_layout, 1, out, kind, version ) == decode_t::ok &&
+			                   out == payload && kind == kind_t::hud_layout && version == 1;
 
 			// a chat wraps it and puts it in a code block: still the same.
 			std::string wrapped = "```\n" + code.substr( 0, 20 ) + "\n  " + code.substr( 20 ) + "\n```";
-			const bool  blanks  = share::decode( wrapped, kind_t::hud_layout, 1, out, kind, version ) == decode_t::ok && out == payload;
+			const bool  blanks  = share::decode( wrapped, kind_t::hud_layout, 1, out, kind, version ) == decode_t::ok &&
+			                    out == payload;
 
 			// cut short, one character changed, the check gone: damaged.
 			std::string changed = code;
 			changed[ 14 ]       = changed[ 14 ] == 'A' ? 'B' : 'A';
-			const bool damaged  = share::decode( code.substr( 0, code.size( ) - 12 ), kind_t::hud_layout, 1, out, kind, version ) == decode_t::damaged &&
-			                     share::decode( changed, kind_t::hud_layout, 1, out, kind, version ) == decode_t::damaged && out.empty( ) &&
-			                     share::decode( code.substr( 0, code.rfind( '.' ) ), kind_t::hud_layout, 1, out, kind, version ) == decode_t::damaged;
+			const bool damaged =
+			    share::decode( code.substr( 0, code.size( ) - 12 ), kind_t::hud_layout, 1, out, kind, version ) ==
+			        decode_t::damaged &&
+			    share::decode( changed, kind_t::hud_layout, 1, out, kind, version ) == decode_t::damaged &&
+			    out.empty( ) &&
+			    share::decode( code.substr( 0, code.rfind( '.' ) ), kind_t::hud_layout, 1, out, kind, version ) ==
+			        decode_t::damaged;
 
 			// a newer client's code is refused by its version, whatever follows.
-			const bool newer = share::decode( "p2sr.hud.2.anything at all", kind_t::hud_layout, 1, out, kind, version ) == decode_t::newer && version == 2 &&
-			                   share::decode( share::encode( kind_t::hud_layout, 2, payload ), kind_t::hud_layout, 1, out, kind, version ) == decode_t::newer;
+			const bool newer = share::decode( "p2sr.hud.2.anything at all", kind_t::hud_layout, 1, out, kind,
+			                                  version ) == decode_t::newer &&
+			                   version == 2 &&
+			                   share::decode( share::encode( kind_t::hud_layout, 2, payload ), kind_t::hud_layout, 1,
+			                                  out, kind, version ) == decode_t::newer;
 
 			// the other kind, no code at all, nothing.
-			const bool other = share::decode( share::encode( kind_t::trigger_set, 1, "{}" ), kind_t::hud_layout, 1, out, kind, version ) == decode_t::wrong_kind &&
-			                   kind == kind_t::trigger_set && share::decode( "hello there", kind_t::hud_layout, 1, out, kind, version ) == decode_t::not_code &&
-			                   share::decode( "p2sr.splits.1.abc.0", kind_t::hud_layout, 1, out, kind, version ) == decode_t::not_code &&
+			const bool other = share::decode( share::encode( kind_t::trigger_set, 1, "{}" ), kind_t::hud_layout, 1, out,
+			                                  kind, version ) == decode_t::wrong_kind &&
+			                   kind == kind_t::trigger_set &&
+			                   share::decode( "hello there", kind_t::hud_layout, 1, out, kind, version ) ==
+			                       decode_t::not_code &&
+			                   share::decode( "p2sr.splits.1.abc.0", kind_t::hud_layout, 1, out, kind, version ) ==
+			                       decode_t::not_code &&
 			                   share::decode( " \n\t", kind_t::hud_layout, 1, out, kind, version ) == decode_t::empty;
 
 			// each refusal is a sentence for the player.
-			const bool said = share::refusal( decode_t::newer, kind_t::hud_layout, kind_t::hud_layout ) ==
-			                      "This HUD layout comes from a newer version of the client. Update the client to import it." &&
-			                  share::refusal( decode_t::wrong_kind, kind_t::hud_layout, kind_t::trigger_set ) ==
-			                      "That's a trigger set, not a HUD layout. Import it in the trigger editor." &&
-			                  share::refusal( decode_t::damaged, kind_t::trigger_set, kind_t::trigger_set ).find( "cut short" ) != std::string::npos &&
-			                  share::refusal( decode_t::not_code, kind_t::trigger_set, kind_t::count ) == "That isn't a trigger set code. Copy the whole code and try again." &&
-			                  share::refusal( decode_t::ok, kind_t::hud_layout, kind_t::hud_layout ).empty( );
+			const bool said =
+			    share::refusal( decode_t::newer, kind_t::hud_layout, kind_t::hud_layout ) ==
+			        "This HUD layout comes from a newer version of the client. Update the client to import it." &&
+			    share::refusal( decode_t::wrong_kind, kind_t::hud_layout, kind_t::trigger_set ) ==
+			        "That's a trigger set, not a HUD layout. Import it in the trigger editor." &&
+			    share::refusal( decode_t::damaged, kind_t::trigger_set, kind_t::trigger_set ).find( "cut short" ) !=
+			        std::string::npos &&
+			    share::refusal( decode_t::not_code, kind_t::trigger_set, kind_t::count ) ==
+			        "That isn't a trigger set code. Copy the whole code and try again." &&
+			    share::refusal( decode_t::ok, kind_t::hud_layout, kind_t::hud_layout ).empty( );
 			if( !( base64 && round && blanks && damaged && newer && other && said ) )
-				std::printf( "base64=%d round=%d blanks=%d damaged=%d newer=%d other=%d said=%d\n", base64, round, blanks, damaged, newer, other, said );
+				std::printf( "base64=%d round=%d blanks=%d damaged=%d newer=%d other=%d said=%d\n", base64, round,
+				             blanks, damaged, newer, other, said );
 
 			return base64 && round && blanks && damaged && newer && other && said;
 		}
@@ -3576,22 +4036,32 @@ namespace p2sr::tests {
 		// and each kind listing only its own files, newest first.
 		bool test_share_files( ) {
 			TempFolder root{ "share_files" };
-			const bool stems = share::file_stem( "My layout: v2/final?" ) == "My layout_ v2_final_" && share::file_stem( "  " ) == "Shared" &&
-			                   share::file_stem( std::string( 80, 'a' ) ).size( ) == 48 && share::file_stem( " Doors (fast) " ) == "Doors (fast)";
+			const bool stems = share::file_stem( "My layout: v2/final?" ) == "My layout_ v2_final_" &&
+			                   share::file_stem( "  " ) == "Shared" &&
+			                   share::file_stem( std::string( 80, 'a' ) ).size( ) == 48 &&
+			                   share::file_stem( " Doors (fast) " ) == "Doors (fast)";
 
 			std::string first, second, other;
-			const bool  saved = share::save_file( root.path( ), share::kind_t::hud_layout, "Run", "p2sr.hud.1.a.b", first ) &&
-			                   share::save_file( root.path( ), share::kind_t::hud_layout, "Run", "p2sr.hud.1.c.d", second ) &&
-			                   share::save_file( root.path( ), share::kind_t::trigger_set, "Doors", "p2sr.triggers.1.e.f", other ) && ends_with( first, "/Run.p2sr-hud.txt" ) &&
-			                   ends_with( second, "/Run 2.p2sr-hud.txt" ) && read_text( first ) == "p2sr.hud.1.a.b\n" && !share::save_file( nullptr, share::kind_t::hud_layout, "Run", "x", other );
+			const bool  saved =
+			    share::save_file( root.path( ), share::kind_t::hud_layout, "Run", "p2sr.hud.1.a.b", first ) &&
+			    share::save_file( root.path( ), share::kind_t::hud_layout, "Run", "p2sr.hud.1.c.d", second ) &&
+			    share::save_file( root.path( ), share::kind_t::trigger_set, "Doors", "p2sr.triggers.1.e.f", other ) &&
+			    ends_with( first, "/Run.p2sr-hud.txt" ) && ends_with( second, "/Run 2.p2sr-hud.txt" ) &&
+			    read_text( first ) == "p2sr.hud.1.a.b\n" &&
+			    !share::save_file( nullptr, share::kind_t::hud_layout, "Run", "x", other );
 
 			// newest first: Run 2 was written last; make Run older still to be sure.
 			std::error_code error;
-			std::filesystem::last_write_time( std::filesystem::u8path( first ), std::filesystem::last_write_time( std::filesystem::u8path( second ) ) - std::chrono::hours{ 1 }, error );
-			const std::vector< share::file_t > hud      = share::list_files( root.path( ), share::kind_t::hud_layout, 6 );
-			const std::vector< share::file_t > triggers = share::list_files( root.path( ), share::kind_t::trigger_set, 6 );
-			const bool                         listed   = hud.size( ) == 2 && hud[ 0 ].m_name == "Run 2" && hud[ 1 ].m_name == "Run" && triggers.size( ) == 1 &&
-			                    triggers[ 0 ].m_name == "Doors" && share::list_files( root.path( ), share::kind_t::hud_layout, 1 ).size( ) == 1 &&
+			std::filesystem::last_write_time( std::filesystem::u8path( first ),
+			                                  std::filesystem::last_write_time( std::filesystem::u8path( second ) ) -
+			                                      std::chrono::hours{ 1 },
+			                                  error );
+			const std::vector< share::file_t > hud = share::list_files( root.path( ), share::kind_t::hud_layout, 6 );
+			const std::vector< share::file_t > triggers = share::list_files( root.path( ), share::kind_t::trigger_set,
+			                                                                 6 );
+			const bool listed = hud.size( ) == 2 && hud[ 0 ].m_name == "Run 2" && hud[ 1 ].m_name == "Run" &&
+			                    triggers.size( ) == 1 && triggers[ 0 ].m_name == "Doors" &&
+			                    share::list_files( root.path( ), share::kind_t::hud_layout, 1 ).size( ) == 1 &&
 			                    share::list_files( nullptr, share::kind_t::hud_layout, 6 ).empty( );
 
 			return stems && saved && listed;
@@ -3614,27 +4084,37 @@ namespace p2sr::tests {
 			hud::option_values_t larger   = registry.values( timer, layout_id_t::challenge_mode );
 			larger[ hud::option_size ]    = 120;
 			larger[ hud::option_opacity ] = 80;
-			const bool edited             = registry.set_placement( timer, layout_id_t::challenge_mode, { { hud::anchor_t::bottom_right, -0.03f, -0.07f }, true } ) &&
+
+			const bool edited = registry.set_placement( timer, layout_id_t::challenge_mode,
+			                                            { { hud::anchor_t::bottom_right, -0.03f, -0.07f }, true } ) &&
 			                    registry.set_values( timer, layout_id_t::challenge_mode, larger ) &&
-			                    registry.set_placement( chip, layout_id_t::challenge_mode, { { hud::anchor_t::center, 0.0f, 0.125f }, false } );
+			                    registry.set_placement( chip, layout_id_t::challenge_mode,
+			                                            { { hud::anchor_t::center, 0.0f, 0.125f }, false } );
 
 			// out through a code, as another player's client reads it.
-			const std::string    code = share::encode( share::kind_t::hud_layout, hud::share_version,
-			                                           hud::write_shared( hud::share_layout( registry, layout_id_t::challenge_mode, "Tidy CM" ) ) );
+			const std::string code = share::encode(
+			    share::kind_t::hud_layout, hud::share_version,
+			    hud::write_shared( hud::share_layout( registry, layout_id_t::challenge_mode, "Tidy CM" ) ) );
 			std::string          payload, error;
 			share::kind_t        kind{ };
 			std::int32_t         version{ };
 			hud::shared_layout_t shared;
-			const bool           read = share::decode( code, share::kind_t::hud_layout, hud::share_version, payload, kind, version ) == share::decode_t::ok &&
-			                  hud::read_shared( payload, shared, error ) && shared.m_name == "Tidy CM" && shared.m_elements.size( ) == registry.count( );
+			const bool read = share::decode( code, share::kind_t::hud_layout, hud::share_version, payload, kind,
+			                                 version ) == share::decode_t::ok &&
+			                  hud::read_shared( payload, shared, error ) && shared.m_name == "Tidy CM" &&
+			                  shared.m_elements.size( ) == registry.count( );
 
 			const hud::shared_import_t result = hud::import_layout( registry, layout_id_t::fullgame, shared );
 			bool                       same   = result.m_placed == registry.count( ) && result.m_unknown == 0;
 			for( std::size_t index = 0; index < registry.count( ); ++index ) {
-				same = same && hud::same_placement( registry.placement( index, layout_id_t::fullgame ), registry.placement( index, layout_id_t::challenge_mode ) ) &&
-				       registry.values( index, layout_id_t::fullgame ) == registry.values( index, layout_id_t::challenge_mode );
+				same = same &&
+				       hud::same_placement( registry.placement( index, layout_id_t::fullgame ),
+				                            registry.placement( index, layout_id_t::challenge_mode ) ) &&
+				       registry.values( index, layout_id_t::fullgame ) ==
+				           registry.values( index, layout_id_t::challenge_mode );
 			}
-			const bool timer_moved = registry.placement( timer, layout_id_t::fullgame ).m_layout.m_anchor == hud::anchor_t::bottom_right &&
+			const bool timer_moved = registry.placement( timer, layout_id_t::fullgame ).m_layout.m_anchor ==
+			                             hud::anchor_t::bottom_right &&
 			                         registry.values( timer, layout_id_t::fullgame )[ hud::option_size ] == 120;
 
 			// a code from a client with a mod this one lacks, which shows a
@@ -3646,15 +4126,19 @@ namespace p2sr::tests {
 					practice_only = index;
 			}
 			const hud::placement_t chip_before = registry.placement( chip, layout_id_t::fullgame );
-			hud::shared_layout_t   foreign{ "Theirs", { { "other_mod_panel", "1 top 0 0.1" }, { "timer", "1 top_left 0.1 0.1 size=90" } } };
+			hud::shared_layout_t   foreign{
+                "Theirs", { { "other_mod_panel", "1 top 0 0.1" }, { "timer", "1 top_left 0.1 0.1 size=90" } } };
 			if( practice_only < registry.count( ) )
 				foreign.m_elements.push_back( { registry.element( practice_only )->m_id, "1 left 0 0" } );
 			const hud::shared_import_t mixed = hud::import_layout( registry, layout_id_t::fullgame, foreign );
-			const bool                 held  = practice_only < registry.count( ) && mixed.m_unknown == 1 && mixed.m_held == 1 && mixed.m_shown == 1 &&
-			                  !registry.placement( practice_only, layout_id_t::fullgame ).m_visible && hud::same_placement( registry.placement( chip, layout_id_t::fullgame ), chip_before ) &&
+			const bool held = practice_only < registry.count( ) && mixed.m_unknown == 1 && mixed.m_held == 1 &&
+			                  mixed.m_shown == 1 &&
+			                  !registry.placement( practice_only, layout_id_t::fullgame ).m_visible &&
+			                  hud::same_placement( registry.placement( chip, layout_id_t::fullgame ), chip_before ) &&
 			                  registry.values( timer, layout_id_t::fullgame )[ hud::option_size ] == 90;
 			if( !( edited && read && same && timer_moved && held ) )
-				std::printf( "edited=%d read=%d (%s) same=%d moved=%d held=%d\n", edited, read, error.c_str( ), same, timer_moved, held );
+				std::printf( "edited=%d read=%d (%s) same=%d moved=%d held=%d\n", edited, read, error.c_str( ), same,
+				             timer_moved, held );
 
 			return edited && read && same && timer_moved && held;
 		}
@@ -3665,13 +4149,19 @@ namespace p2sr::tests {
 			std::string          error;
 			const auto           refused = [ & ]( const char* payload, const char* reason ) {
                 error.clear( );
-                return !hud::read_shared( payload, layout, error ) && error.find( reason ) != std::string::npos && layout.m_elements.empty( );
+                return !hud::read_shared( payload, layout, error ) && error.find( reason ) != std::string::npos &&
+                       layout.m_elements.empty( );
 			};
-			const bool bad = refused( "Name only\n", "no elements" ) && refused( "", "no elements" ) && refused( "Name\ntimer 1 top_left 0 0\nTimer! 1 top 0 0\n", "line 3" ) &&
-			                 refused( "Name\ntimer 1 nowhere 0 0\n", "line 2" ) && refused( "Name\ntimer 1 top_left 0 5\n", "line 2" ) &&
-			                 refused( "Name\ntimer 1 top_left 0 0\ntimer 0 top 0 0\n", "twice" ) && refused( "Name\ntimer\n", "line 2" );
-			const bool good = hud::read_shared( "  Spaced name \r\ntimer 1 top_left 0 0 size=120 unknown=3\r\n\r\n", layout, error ) && layout.m_name == "Spaced name" &&
-			                  layout.m_elements.size( ) == 1 && layout.m_elements[ 0 ].m_setting == "1 top_left 0 0 size=120 unknown=3";
+			const bool bad = refused( "Name only\n", "no elements" ) && refused( "", "no elements" ) &&
+			                 refused( "Name\ntimer 1 top_left 0 0\nTimer! 1 top 0 0\n", "line 3" ) &&
+			                 refused( "Name\ntimer 1 nowhere 0 0\n", "line 2" ) &&
+			                 refused( "Name\ntimer 1 top_left 0 5\n", "line 2" ) &&
+			                 refused( "Name\ntimer 1 top_left 0 0\ntimer 0 top 0 0\n", "twice" ) &&
+			                 refused( "Name\ntimer\n", "line 2" );
+			const bool good = hud::read_shared( "  Spaced name \r\ntimer 1 top_left 0 0 size=120 unknown=3\r\n\r\n",
+			                                    layout, error ) &&
+			                  layout.m_name == "Spaced name" && layout.m_elements.size( ) == 1 &&
+			                  layout.m_elements[ 0 ].m_setting == "1 top_left 0 0 size=120 unknown=3";
 
 			return bad && good;
 		}
@@ -3696,11 +4186,14 @@ namespace p2sr::tests {
 			// export: the name starts from the layout's, the code goes on the clipboard.
 			g_clipboard.clear( );
 			rig.m_editor.open_picker( );
-			const bool exported = panel.act( "toggle" ) && panel.mode( ) == share::panel_mode_t::exporting && !rig.m_editor.picker_open( ) &&
-			                      std::strcmp( panel.name( ), "Challenge mode layout" ) == 0 && panel.act( "copy" ) && g_clipboard == panel.code( ) && !panel.failed( ) &&
+			const bool exported = panel.act( "toggle" ) && panel.mode( ) == share::panel_mode_t::exporting &&
+			                      !rig.m_editor.picker_open( ) &&
+			                      std::strcmp( panel.name( ), "Challenge mode layout" ) == 0 && panel.act( "copy" ) &&
+			                      g_clipboard == panel.code( ) && !panel.failed( ) &&
 			                      g_clipboard.rfind( "p2sr.hud.1.", 0 ) == 0;
 			panel.set_name( " " );
-			const bool unnamed = !panel.act( "copy" ) && panel.failed( ) && std::strcmp( panel.note( ), "Give it a name first." ) == 0;
+			const bool unnamed = !panel.act( "copy" ) && panel.failed( ) &&
+			                     std::strcmp( panel.note( ), "Give it a name first." ) == 0;
 
 			// someone else's layout: the timer at the bottom right.
 			hud::shared_layout_t theirs = hud::share_layout( registry, layout_id_t::challenge_mode, "Bottom timer" );
@@ -3712,18 +4205,24 @@ namespace p2sr::tests {
 
 			// import: previewed at once, Close puts the timer back.
 			panel.act( "import" );
-			const bool previewed = panel.act( "paste" ) && panel.ready( ) && std::strcmp( panel.name( ), "Bottom timer" ) == 0 &&
-			                       registry.placement( timer, layout_id_t::challenge_mode ).m_layout.m_anchor == hud::anchor_t::bottom_right &&
+			const bool previewed = panel.act( "paste" ) && panel.ready( ) &&
+			                       std::strcmp( panel.name( ), "Bottom timer" ) == 0 &&
+			                       registry.placement( timer, layout_id_t::challenge_mode ).m_layout.m_anchor ==
+			                           hud::anchor_t::bottom_right &&
 			                       std::strstr( panel.summary( ), "Challenge mode layout" );
 			rig.m_editor.key( ui_key::escape, false );
-			const bool dropped = !panel.showing( ) && rig.m_editor.showing( ) && hud::same_placement( registry.placement( timer, layout_id_t::challenge_mode ), before );
+			const bool dropped = !panel.showing( ) && rig.m_editor.showing( ) &&
+			                     hud::same_placement( registry.placement( timer, layout_id_t::challenge_mode ),
+			                                          before );
 
 			// a newer code and a broken one: said why, nothing changes.
 			panel.act( "import" );
-			g_clipboard       = "p2sr.hud.9.whatever";
-			const bool newer  = !panel.act( "paste" ) && panel.failed( ) && std::strstr( panel.note( ), "newer version" ) && !panel.ready( );
-			g_clipboard       = share::encode( share::kind_t::hud_layout, hud::share_version, "Name\ntimer nonsense\n" );
-			const bool broken = !panel.act( "paste" ) && panel.failed( ) && std::strstr( panel.note( ), "can't be read" ) && !panel.ready( ) &&
+			g_clipboard      = "p2sr.hud.9.whatever";
+			const bool newer = !panel.act( "paste" ) && panel.failed( ) &&
+			                   std::strstr( panel.note( ), "newer version" ) && !panel.ready( );
+			g_clipboard = share::encode( share::kind_t::hud_layout, hud::share_version, "Name\ntimer nonsense\n" );
+			const bool broken = !panel.act( "paste" ) && panel.failed( ) &&
+			                    std::strstr( panel.note( ), "can't be read" ) && !panel.ready( ) &&
 			                    hud::same_placement( registry.placement( timer, layout_id_t::challenge_mode ), before );
 			const bool keep_none = !panel.act( "keep" );
 
@@ -3731,14 +4230,20 @@ namespace p2sr::tests {
 			g_clipboard = share::encode( share::kind_t::hud_layout, hud::share_version, hud::write_shared( theirs ) );
 			panel.act( "paste" );
 			panel.set_name( "Mine now" );
-			const bool kept = panel.act( "keep" ) && !panel.showing( ) && registry.placement( timer, layout_id_t::challenge_mode ).m_layout.m_anchor == hud::anchor_t::bottom_right &&
+			const bool kept = panel.act( "keep" ) && !panel.showing( ) &&
+			                  registry.placement( timer, layout_id_t::challenge_mode ).m_layout.m_anchor ==
+			                      hud::anchor_t::bottom_right &&
 			                  registry.name( layout_id_t::challenge_mode ) == "Mine now" &&
 			                  rig.m_editor.layout_name_text( layout_id_t::challenge_mode ) == "Mine now";
 			rig.m_editor.cancel( );
-			const bool cancelled = hud::same_placement( registry.placement( timer, layout_id_t::challenge_mode ), before ) && registry.name( layout_id_t::challenge_mode ).empty( );
+			const bool cancelled = hud::same_placement( registry.placement( timer, layout_id_t::challenge_mode ),
+			                                            before ) &&
+			                       registry.name( layout_id_t::challenge_mode ).empty( );
 			if( !( exported && unnamed && previewed && dropped && newer && broken && keep_none && kept && cancelled ) )
-				std::printf( "exported=%d unnamed=%d previewed=%d dropped=%d newer=%d broken=%d keep_none=%d kept=%d cancelled=%d note=%s\n", exported, unnamed, previewed, dropped, newer,
-				             broken, keep_none, kept, cancelled, panel.note( ) );
+				std::printf( "exported=%d unnamed=%d previewed=%d dropped=%d newer=%d broken=%d keep_none=%d kept=%d "
+				             "cancelled=%d note=%s\n",
+				             exported, unnamed, previewed, dropped, newer, broken, keep_none, kept, cancelled,
+				             panel.note( ) );
 			g_clipboard.clear( );
 
 			return exported && unnamed && previewed && dropped && newer && broken && keep_none && kept && cancelled;
@@ -3758,9 +4263,7 @@ namespace p2sr::tests {
 			sources.m_ui                  = &ui;
 			sources.m_events              = &events;
 			sources.m_demo_player_context = &recorded;
-			sources.m_demo_player         = []( void* context ) {
-                return *static_cast< player_state_t* >( context );
-			};
+			sources.m_demo_player         = []( void* context ) { return *static_cast< player_state_t* >( context ); };
 			if( !hud.install( sources ) )
 				return false;
 
@@ -3770,14 +4273,12 @@ namespace p2sr::tests {
 			state.m_player.m_known    = true;
 			state.m_player.m_velocity = { 10.0f, 0.0f, 0.0f };
 			state.m_player.m_buttons  = button_forward;
-			const auto frame          = [ & ] {
-                events.dispatch( frame_event_t{ 0, 1.0f, &state } );
-			};
-			const auto keys = [ & ] {
-				std::size_t lit{ };
-				for( std::size_t key = 0; key < hud::Hud::key_count; ++key )
-					lit += hud.key( key ) ? 1 : 0;
-				return lit;
+			const auto frame          = [ & ] { events.dispatch( frame_event_t{ 0, 1.0f, &state } ); };
+			const auto keys           = [ & ] {
+                std::size_t lit{ };
+                for( std::size_t key = 0; key < hud::Hud::key_count; ++key )
+                    lit += hud.key( key ) ? 1 : 0;
+                return lit;
 			};
 			frame( );
 			const bool shown = hud.speed( ) == 300 && keys( ) == 1;

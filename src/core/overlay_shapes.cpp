@@ -4,8 +4,9 @@
 
 namespace p2sr {
 	std::uint32_t scale_alpha( std::uint32_t colour, float factor ) noexcept {
-		factor                    = factor < 0.0f ? 0.0f : ( factor > 1.0f ? 1.0f : factor );
-		const std::uint32_t alpha = static_cast< std::uint32_t >( static_cast< float >( colour >> 24 ) * factor + 0.5f );
+		factor = factor < 0.0f ? 0.0f : ( factor > 1.0f ? 1.0f : factor );
+		const std::uint32_t alpha =
+		    static_cast< std::uint32_t >( static_cast< float >( colour >> 24 ) * factor + 0.5f );
 		return ( alpha << 24 ) | ( colour & 0x00FFFFFFu );
 	}
 
@@ -38,14 +39,17 @@ namespace p2sr {
 
 			std::uint32_t result = static_cast< std::uint32_t >( alpha * 255.0f + 0.5f ) << 24;
 			for( int shift = 0; shift < 24; shift += 8 ) {
-				const float channel = ( static_cast< float >( ( top >> shift ) & 0xFFu ) * top_alpha + static_cast< float >( ( bottom >> shift ) & 0xFFu ) * bottom_alpha ) / alpha;
+				const float channel = ( static_cast< float >( ( top >> shift ) & 0xFFu ) * top_alpha +
+				                        static_cast< float >( ( bottom >> shift ) & 0xFFu ) * bottom_alpha ) /
+				                      alpha;
 				result |= static_cast< std::uint32_t >( channel + 0.5f ) << shift;
 			}
 
 			return result;
 		}
 
-		bool add_line( triangle_sink_t& sink, float x0, float y0, float x1, float y1, float width, std::uint32_t colour, const line_depth_t* depth ) noexcept {
+		bool add_line( triangle_sink_t& sink, float x0, float y0, float x1, float y1, float width, std::uint32_t colour,
+		               const line_depth_t* depth ) noexcept {
 			if( !sink.room( line_triangles ) )
 				return false;
 
@@ -75,8 +79,18 @@ namespace p2sr {
 			const float edge  = depth ? 1.0f : 0.0f;
 			const float along = depth ? length + width : 0.0f;
 			const auto  at    = [ & ]( bool end, int level ) -> shape_vertex_t {
-                return end ? shape_vertex_t{ end_x + nx * offsets[ level ], end_y + ny * offsets[ level ], end_z, colours[ level ], along, edge }
-				               : shape_vertex_t{ start_x + nx * offsets[ level ], start_y + ny * offsets[ level ], start_z, colours[ level ], 0.0f, edge };
+                return end ? shape_vertex_t{ end_x + nx * offsets[ level ],
+                                             end_y + ny * offsets[ level ],
+                                             end_z,
+                                             colours[ level ],
+                                             along,
+                                             edge }
+				               : shape_vertex_t{ start_x + nx * offsets[ level ],
+                                             start_y + ny * offsets[ level ],
+                                             start_z,
+                                             colours[ level ],
+                                             0.0f,
+                                             edge };
 			};
 			for( int level = 0; level < 3; ++level ) {
 				sink.add( at( false, level ), at( false, level + 1 ), at( true, level + 1 ) );
@@ -86,7 +100,8 @@ namespace p2sr {
 			return true;
 		}
 
-		void rounded_outline( float left, float top, float right, float bottom, float radius, edge_point_t ( &points )[ rounded_points ] ) noexcept {
+		void rounded_outline( float left, float top, float right, float bottom, float radius,
+		                      edge_point_t ( &points )[ rounded_points ] ) noexcept {
 			const float shorter = right - left < bottom - top ? right - left : bottom - top;
 			radius              = radius < 0.0f ? 0.0f : ( radius > shorter / 2.0f ? shorter / 2.0f : radius );
 			// clockwise on the screen (y down): top left, top right, bottom
@@ -100,9 +115,12 @@ namespace p2sr {
 			std::size_t point = 0;
 			for( std::size_t corner = 0; corner < 4; ++corner ) {
 				for( std::size_t step = 0; step <= corner_steps; ++step ) {
-					const float angle = pi + ( static_cast< float >( corner ) + static_cast< float >( step ) / static_cast< float >( corner_steps ) ) * pi / 2.0f;
+					const float angle = pi + ( static_cast< float >( corner ) +
+					                           static_cast< float >( step ) / static_cast< float >( corner_steps ) ) *
+					                             pi / 2.0f;
 					const float nx = std::cos( angle ), ny = std::sin( angle );
-					points[ point++ ] = { centres[ corner ][ 0 ] + nx * radius, centres[ corner ][ 1 ] + ny * radius, nx, ny };
+					points[ point++ ] = { centres[ corner ][ 0 ] + nx * radius, centres[ corner ][ 1 ] + ny * radius,
+					                      nx, ny };
 				}
 			}
 		}
@@ -115,7 +133,8 @@ namespace p2sr {
 			}
 		}
 
-		bool add_shape( triangle_sink_t& sink, const edge_point_t* points, std::size_t count, std::uint32_t fill, std::uint32_t border, float border_width, float depth ) noexcept {
+		bool add_shape( triangle_sink_t& sink, const edge_point_t* points, std::size_t count, std::uint32_t fill,
+		                std::uint32_t border, float border_width, float depth ) noexcept {
 			const bool bordered = border_width > 0.0f && ( border >> 24 ) != 0;
 			if( !points || count < 3 || !sink.room( shape_triangles( count, bordered ) ) )
 				return false;
@@ -132,9 +151,9 @@ namespace p2sr {
 			// fill's edge, the outline, the feather's outer edge.
 			const float         inset = bordered ? -border_width : 0.0f;
 			const std::uint32_t edge  = bordered ? border : fill;
-			const auto          ring  = [ & ]( std::size_t point, float offset, std::uint32_t colour ) -> shape_vertex_t {
-                const edge_point_t& at = points[ point % count ];
-                return { at.m_x + at.m_nx * offset, at.m_y + at.m_ny * offset, depth, colour, 0.0f, 0.0f };
+			const auto ring = [ & ]( std::size_t point, float offset, std::uint32_t colour ) -> shape_vertex_t {
+				const edge_point_t& at = points[ point % count ];
+				return { at.m_x + at.m_nx * offset, at.m_y + at.m_ny * offset, depth, colour, 0.0f, 0.0f };
 			};
 			const shape_vertex_t centre{ centre_x, centre_y, depth, fill, 0.0f, 0.0f };
 			for( std::size_t point = 0; point < count; ++point ) {
@@ -144,8 +163,10 @@ namespace p2sr {
 					sink.add( ring( point, inset, border ), ring( point, 0.0f, border ), ring( next, 0.0f, border ) );
 					sink.add( ring( point, inset, border ), ring( next, 0.0f, border ), ring( next, inset, border ) );
 				}
-				sink.add( ring( point, 0.0f, edge ), ring( point, feather, edge & 0x00FFFFFFu ), ring( next, feather, edge & 0x00FFFFFFu ) );
-				sink.add( ring( point, 0.0f, edge ), ring( next, feather, edge & 0x00FFFFFFu ), ring( next, 0.0f, edge ) );
+				sink.add( ring( point, 0.0f, edge ), ring( point, feather, edge & 0x00FFFFFFu ),
+				          ring( next, feather, edge & 0x00FFFFFFu ) );
+				sink.add( ring( point, 0.0f, edge ), ring( next, feather, edge & 0x00FFFFFFu ),
+				          ring( next, 0.0f, edge ) );
 			}
 
 			return true;
@@ -154,7 +175,8 @@ namespace p2sr {
 		void layout_labels( label_box_t* boxes, std::size_t count, float gap, float max_shift ) noexcept {
 			const auto overlap = [ gap ]( const label_box_t& a, float a_y, const label_box_t& b ) {
 				const float b_y = b.m_y - b.m_shift;
-				return a.m_x < b.m_x + b.m_width + gap && b.m_x < a.m_x + a.m_width + gap && a_y < b_y + b.m_height + gap && b_y < a_y + a.m_height + gap;
+				return a.m_x < b.m_x + b.m_width + gap && b.m_x < a.m_x + a.m_width + gap &&
+				       a_y < b_y + b.m_height + gap && b_y < a_y + a.m_height + gap;
 			};
 			for( std::size_t index = 0; index < count; ++index ) {
 				label_box_t& box = boxes[ index ];

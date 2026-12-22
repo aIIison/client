@@ -43,7 +43,8 @@ namespace p2sr::game {
 	}
 
 	const profile_t& portal2( ) noexcept {
-		static const profile_t instance{ "Portal 2", &portal2_engine_signatures( ), &portal2_platform_signatures( ), &portal2_fixes_signatures( ), &portal2_frontend_signatures( ) };
+		static const profile_t instance{ "Portal 2", &portal2_engine_signatures( ), &portal2_platform_signatures( ),
+		                                 &portal2_fixes_signatures( ), &portal2_frontend_signatures( ) };
 		return instance;
 	}
 

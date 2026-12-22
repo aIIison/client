@@ -10,7 +10,7 @@ namespace p2sr::recorded_partner {
 	// a lag: a view this many ticks late or early shows as closer there.
 	inline constexpr std::int32_t view_check_lags{ 4 };
 
-	// how a player's view followed its run's recorded view (#931), one
+	// how a player's view followed its run's recorded view, one
 	// sample a tick: how far apart (view_apart), against the run's view at
 	// the same run tick and at view_check_lags ticks either side, and the
 	// mean signed pitch and yaw differences at the same tick (a constant

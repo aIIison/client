@@ -58,7 +58,8 @@ namespace p2sr::demos {
 			if( data.over( ) || !signal_name( ping.m_name ) )
 				return;
 
-			ping.m_delay = std::clamp( shows - static_cast< float >( reading.m_tick ) * reading.m_interval, 0.0f, longest_delay );
+			ping.m_delay = std::clamp( shows - static_cast< float >( reading.m_tick ) * reading.m_interval, 0.0f,
+			                           longest_delay );
 			reading.m_pings.push_back( ping );
 		}
 
@@ -84,7 +85,8 @@ namespace p2sr::demos {
 				reading.m_entities.take_string_table( message );
 				break;
 			case net_packet_entities:
-				if( reading.m_player > 0 && reading.m_entities.has_tables( ) && !reading.m_entities.read_entities( message ) ) {
+				if( reading.m_player > 0 && reading.m_entities.has_tables( ) &&
+				    !reading.m_entities.read_entities( message ) ) {
 					reading.m_failed = true;
 					return false;
 				}
@@ -124,7 +126,8 @@ namespace p2sr::demos {
 		std::size_t length{ };
 		for( ; name[ length ]; ++length ) {
 			const char letter = name[ length ];
-			const bool fits   = ( letter >= 'a' && letter <= 'z' ) || ( letter >= 'A' && letter <= 'Z' ) || ( letter >= '0' && letter <= '9' ) || letter == '_';
+			const bool fits   = ( letter >= 'a' && letter <= 'z' ) || ( letter >= 'A' && letter <= 'Z' ) ||
+			                  ( letter >= '0' && letter <= '9' ) || letter == '_';
 			if( !fits || length >= 63 )
 				return false;
 		}
@@ -135,26 +138,27 @@ namespace p2sr::demos {
 		signals.clear( );
 		auto          reading = std::make_unique< reading_t >( );
 		demo_header_t header{ };
-		const bool    walked = parse_header( bytes, size, header ) && walk_frames( bytes, size, header_size, false, [ & ]( const frame_t& frame ) {
-                                if( frame.m_command == command_data_tables ) {
-                                    if( !reading->m_entities.read_tables( frame.m_body, frame.m_body_size ) )
-                                        reading->m_failed = true;
-                                } else if( frame.m_command == command_signon || frame.m_command == command_packet ) {
-                                    if( !walk_messages( frame.m_body, frame.m_body_size, &on_message, reading.get( ) ) )
-                                        reading->m_failed = true;
-                                    take_conditions( *reading );
-                                }
-                                return !reading->m_failed;
-                            } );
+		const bool    walked = parse_header( bytes, size, header ) &&
+		                    walk_frames( bytes, size, header_size, false, [ & ]( const frame_t& frame ) {
+			                    if( frame.m_command == command_data_tables ) {
+				                    if( !reading->m_entities.read_tables( frame.m_body, frame.m_body_size ) )
+					                    reading->m_failed = true;
+			                    } else if( frame.m_command == command_signon || frame.m_command == command_packet ) {
+				                    if( !walk_messages( frame.m_body, frame.m_body_size, &on_message, reading.get( ) ) )
+					                    reading->m_failed = true;
+				                    take_conditions( *reading );
+			                    }
+			                    return !reading->m_failed;
+		                    } );
 		if( !walked || reading->m_failed || reading->m_player < 0 )
 			return false;
 
 		// a pointing without a ping of its own is one sent only to the other player.
 		signals = reading->m_pings;
 		for( const std::int32_t tick : reading->m_pointing ) {
-			const bool whole = std::any_of( reading->m_pings.begin( ), reading->m_pings.end( ), [ tick ]( const demo_signal_t& ping ) {
-				return std::abs( ping.m_tick - tick ) <= ping_window;
-			} );
+			const bool whole = std::any_of(
+			    reading->m_pings.begin( ), reading->m_pings.end( ),
+			    [ tick ]( const demo_signal_t& ping ) { return std::abs( ping.m_tick - tick ) <= ping_window; } );
 			if( whole )
 				continue;
 			demo_signal_t point{ };
@@ -164,9 +168,9 @@ namespace p2sr::demos {
 			signals.push_back( point );
 		}
 		signals.insert( signals.end( ), reading->m_others.begin( ), reading->m_others.end( ) );
-		std::stable_sort( signals.begin( ), signals.end( ), []( const demo_signal_t& left, const demo_signal_t& right ) {
-			return left.m_tick < right.m_tick;
-		} );
+		std::stable_sort(
+		    signals.begin( ), signals.end( ),
+		    []( const demo_signal_t& left, const demo_signal_t& right ) { return left.m_tick < right.m_tick; } );
 		return true;
 	}
 }

@@ -7,7 +7,8 @@
 #include <vector>
 
 namespace p2sr::run_demos {
-	bool run_ordered( std::size_t count, std::size_t width, bool ( *work )( void*, std::size_t ), bool ( *done )( void*, std::size_t ), void* context ) {
+	bool run_ordered( std::size_t count, std::size_t              width, bool ( *work )( void*, std::size_t ),
+	                  bool ( *done )( void*, std::size_t ), void* context ) {
 		enum state_t : std::uint8_t {
 			waiting,
 			worked,
@@ -23,9 +24,7 @@ namespace p2sr::run_demos {
 		const auto worker = [ & ] {
 			std::unique_lock lock{ mutex };
 			while( true ) {
-				changed.wait( lock, [ & ] {
-					return stop || next >= count || next < finished + width;
-				} );
+				changed.wait( lock, [ & ] { return stop || next >= count || next < finished + width; } );
 				if( stop || next >= count )
 					return;
 				const std::size_t index = next++;
@@ -43,9 +42,7 @@ namespace p2sr::run_demos {
 		{
 			std::unique_lock lock{ mutex };
 			while( finished < count ) {
-				changed.wait( lock, [ & ] {
-					return states[ finished ] != waiting;
-				} );
+				changed.wait( lock, [ & ] { return states[ finished ] != waiting; } );
 				if( states[ finished ] == failed )
 					break;
 				lock.unlock( );

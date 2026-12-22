@@ -19,8 +19,8 @@ namespace p2sr {
 		class IVEngineClient;
 	}
 
-	// what the demo start fix (#545, features/demos/demo_start.h) and the
-	// demo command block (#548, features/demos/demo_commands.h) need from the
+	// what the demo start fix (features/demos/demo_start.h) and the
+	// demo command block (features/demos/demo_commands.h) need from the
 	// engine's demo player (docs/re/demo_playback.md, "Starting a demo
 	// aligned" and "Blocking a demo's commands"): the playing demo's own
 	// tick, whether it is skipping to a tick (demo_gototick), and a filter on
@@ -36,7 +36,8 @@ namespace p2sr {
 		// finds the demo player and patches the call that reads a demo's
 		// console commands. false, with problem set, when a piece isn't known
 		// on this OS or isn't found; nothing stays patched then.
-		bool install( const portal2_modules_t& modules, const game::engine_signatures_t& signatures, sdk::IVEngineClient* engine_client, const char*& problem );
+		bool install( const portal2_modules_t& modules, const game::engine_signatures_t& signatures,
+		              sdk::IVEngineClient* engine_client, const char*& problem );
 		void remove( );
 
 		bool installed( ) const noexcept {

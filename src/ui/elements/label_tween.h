@@ -1,6 +1,6 @@
 #pragma once
 
-// a label that changes without a pop (#1054): put
+// a label that changes without a pop: put
 // <label-tween data-attr-text="row.button"/> in a button. When its text
 // attribute changes, the new text fades in (as .swap does: the old one
 // leaves at once) and the label's width tweens from the old text's to the

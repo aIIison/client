@@ -60,9 +60,7 @@ namespace p2sr::speedrun {
 		if( !m_transport )
 			m_transport = system_transport;
 		if( !m_clock )
-			m_clock = []( void* ) {
-				return unix_time( );
-			};
+			m_clock = []( void* ) { return unix_time( ); };
 
 		std::error_code error;
 		const fs::path  folder = fs::u8path( user_data ) / "cache" / "speedrun";
@@ -77,9 +75,7 @@ namespace p2sr::speedrun {
 		m_cancel.store( false, std::memory_order_relaxed );
 
 		try {
-			m_worker = std::thread{ [ this ] {
-				work( );
-			} };
+			m_worker = std::thread{ [ this ] { work( ); } };
 		} catch( ... ) {
 			return false;
 		}
@@ -117,7 +113,8 @@ namespace p2sr::speedrun {
 	}
 
 	request_id_t Boards::board( const char* client_category, std::int32_t top ) {
-		return board_key( client_category ) && top > 0 ? queue( request_t::board, client_category, top ) : invalid_request;
+		return board_key( client_category ) && top > 0 ? queue( request_t::board, client_category, top )
+		                                               : invalid_request;
 	}
 
 	request_id_t Boards::run( const char* run_id ) {
@@ -160,9 +157,7 @@ namespace p2sr::speedrun {
 			job_t job;
 			{
 				std::unique_lock lock{ m_mutex };
-				m_wake.wait( lock, [ this ] {
-					return m_stop || !m_jobs.empty( );
-				} );
+				m_wake.wait( lock, [ this ] { return m_stop || !m_jobs.empty( ); } );
 				if( m_stop )
 					return;
 
@@ -185,9 +180,8 @@ namespace p2sr::speedrun {
 		if( m_asked ) {
 			const auto       next = m_last_request + m_min_interval;
 			std::unique_lock lock{ m_mutex };
-			m_wake.wait_until( lock, next, [ this, next ] {
-				return m_stop || std::chrono::steady_clock::now( ) >= next;
-			} );
+			m_wake.wait_until( lock, next,
+			                   [ this, next ] { return m_stop || std::chrono::steady_clock::now( ) >= next; } );
 			if( m_stop )
 				return false;
 		}
@@ -215,7 +209,8 @@ namespace p2sr::speedrun {
 		std::int64_t cached_at{ };
 		const bool   have_cache = read_cache( path, cached, cached_at );
 		std::int64_t current    = now( );
-		if( have_cache && cached_at <= current && current - cached_at < ttl && parse( job.m_request, cached, result ) ) {
+		if( have_cache && cached_at <= current && current - cached_at < ttl &&
+		    parse( job.m_request, cached, result ) ) {
 			result.m_status     = status_t::ok;
 			result.m_fetched_at = cached_at;
 			return result;
@@ -256,7 +251,8 @@ namespace p2sr::speedrun {
 			return result;
 		}
 
-		const bool answered = response.m_status == os::http_status_t::ok || response.m_status == os::http_status_t::http_error;
+		const bool answered = response.m_status == os::http_status_t::ok ||
+		                      response.m_status == os::http_status_t::http_error;
 		m_online.store( answered, std::memory_order_relaxed );
 		current = now( );
 

@@ -17,7 +17,7 @@ namespace p2sr {
 		return enabled && !loading;
 	}
 
-	// frametime_uncap (#579): above 1000 fps the engine's Host_AccumulateTime
+	// frametime_uncap: above 1000 fps the engine's Host_AccumulateTime
 	// counts every frame as at least 1 ms, so the game simulates more time
 	// than really passes and physics speeds up. While a level runs, a short
 	// jump goes over that floor, so the frame time is the time that really

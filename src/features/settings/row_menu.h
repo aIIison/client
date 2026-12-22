@@ -9,12 +9,12 @@
 #include <cstddef>
 #include <cstdint>
 
-// a Settings row's menu (#609, "Key & conditions"): right-click a row, or
+// a Settings row's menu ("Key & conditions"): right-click a row, or
 // Shift+Enter on it (SettingsScreen::key), for "By place" (the row's values
 // in certain places, #1269: each one, and Add a place, which open the place
 // editor, place_editor.h), or "Only in" (where a custom action acts), and
 // "Bind" (a key that toggles the row or holds it on or off; for a number,
-// toggles between two values or holds one of them, #903). It looks like the
+// toggles between two values or holds one of them). It looks like the
 // theme's dropdown list: the open menu is a key capture (screen_input.h)
 // where Up, Down, Home and End move, Enter or Space picks, Escape or Tab
 // closes and a press outside closes. A condition picked keeps the menu open,
@@ -140,7 +140,8 @@ namespace p2sr::settings {
 
 		// the row's entries, as its offers and condition say now.
 		void fill( );
-		void add( action_t action, const char* label, condition_t bit = only_in::anywhere, bind_kind_t kind = bind_kind_t::toggle, std::int32_t place = -1 );
+		void add( action_t action, const char* label, condition_t bit = only_in::anywhere,
+		          bind_kind_t kind = bind_kind_t::toggle, std::int32_t place = -1 );
 
 		// the next entry that isn't a heading, from index in direction; index
 		// itself when there is none.

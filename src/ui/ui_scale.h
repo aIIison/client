@@ -4,11 +4,11 @@
 #include <atomic>
 #include <cstdint>
 
-// the interface scale (#1075): how many pixels one dp takes on the menus,
+// the interface scale: how many pixels one dp takes on the menus,
 // the screens and the HUD editor's own panels. A 1080-pixel-high screen is the
 // base, 1 px per dp. Above it the UI grows with the height (1440p 1.33,
 // 2160p 2), so a 16:9 screen always has the same 1920 dp of width and a menu
-// looks the same size at any resolution (#1087); the screens keep their side
+// looks the same size at any resolution; the screens keep their side
 // panels and content at fixed widths, so a wider screen doesn't stretch them.
 // Below it the UI shrinks with the height down to 0.8 and the layouts make
 // room instead of the text getting smaller. The player's

@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <vector>
 
-// a run's laser strikes (#1529, docs/re/lasers.md): a laser (CPortalLaser,
+// a run's laser strikes (docs/re/lasers.md): a laser (CPortalLaser,
 // env_portal_laser and the beam a reflection cube sends on) traces its beam
 // only when its StrikeThink runs, every portal_laser_normal_update (0.05 s,
 // 3 ticks), so what its beam burns or reflects off happens on those ticks.

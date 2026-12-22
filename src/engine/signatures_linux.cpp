@@ -10,13 +10,14 @@ namespace p2sr::game {
 		// docs/re/engine_events.md ("Linux") or docs/re/renderer.md.
 		engine_signatures_t portal2_linux( ) noexcept {
 			engine_signatures_t signatures{ };
+			// clang-format off: a byte pattern stays one line.
 			signatures.engine_module          = "engine.so";
 			signatures.input_system_module    = "inputsystem.so";
 			signatures.client_module          = "client.so";
 			signatures.material_system_module = "materialsystem.so";
 			// VFileSystem017 keeps Windows' slot numbers on Linux: 10, 11 and
 			// 16 for the search paths, 44, 110 and 111 for the modpacks
-			// (docs/re/modpacks.md, #414).
+			// (docs/re/modpacks.md).
 			signatures.file_system_module      = "filesystem_stdio.so";
 			signatures.steam_api_module        = "libsteam_api.so";
 			signatures.surface_module          = "vguimatsurface.so";
@@ -41,13 +42,13 @@ namespace p2sr::game {
 			signatures.demo_recorder_set_signon_state_slot        = 3;
 			signatures.demo_recorder_is_recording_slot            = 4;
 			signatures.demo_recorder_stop_recording_slot          = 7;
-			// RecordCustomData( index, data, size ), as on Windows (#583, #587):
+			// RecordCustomData( index, data, size ), as on Windows:
 			// RecordDemoCustomData checks slot 4, then jumps to the recorder's
 			// +0x38 (docs/re/engine_events.md).
 			signatures.demo_recorder_record_custom_data_slot = 14;
 
-			// docs/re/demo_playback.md, "Starting a demo aligned" (#545,
-			// #553): the player's pointer is the `A1` load before StopPlayback
+			// docs/re/demo_playback.md, "Starting a demo aligned":
+			// the player's pointer is the `A1` load before StopPlayback
 			// (`FF 52 44`, slot 17); IsSkipping is one slot later than on
 			// Windows (GCC's destructor pair); the console command read is
 			// cdecl, with the CDemoFile pushed.
@@ -55,12 +56,12 @@ namespace p2sr::game {
 			signatures.demo_player_is_skipping_slot             = 10;
 			signatures.demo_console_command                     = "68 FE 04 00 00 68 ? ? ? ? 56 E8 ? ? ? ? 58 FF B5 ? ? ? ? E8 ? ? ? ? 89 C7 A1";
 			signatures.xref_demo_console_command                = 23;
-			// "A demo's own end" (#1483): the same loop over the split-screen
+			// "A demo's own end": the same loop over the split-screen
 			// slots in the dem_stop case; the getter takes no arguments here too.
 			signatures.demo_stop      = "68 F6 04 00 00 68 ? ? ? ? 56 E8 ? ? ? ? 83 C4 10 E8 ? ? ? ? 8B 10";
 			signatures.xref_demo_stop = 19;
 
-			// docs/re/console.md, "Aliases" (#1365): where the alias command
+			// docs/re/console.md, "Aliases": where the alias command
 			// lists the aliases, not its start as on Windows.
 			signatures.alias_command   = "83 EC 0C 68 ? ? ? ? E8 ? ? ? ? 8B 1D ? ? ? ? 83 C4 10 85 DB 74 ? 8D B6 00 00 00 00 8D 43 04 83 EC 04 FF 73 24 50 68";
 			signatures.xref_alias_list = 15;
@@ -68,13 +69,13 @@ namespace p2sr::game {
 			signatures.client_hud_update              = "55 89 E5 57 56 53 83 EC 3C A1 ? ? ? ? 0F B6 7D 0C F3 0F 10 48 10";
 			signatures.xref_client_hud_update_globals = 10;
 
-			// docs/re/crosshair.md, "When the game draws its crosshair" (#957,
-			// #968): this from the stack, the four bracket textures, then the
+			// docs/re/crosshair.md, "When the game draws its crosshair":
+			// this from the stack, the four bracket textures, then the
 			// client mode's virtual at +0x74.
 			signatures.crosshair_should_draw = "57 56 53 8B 5C 24 10 8B 83 ? ? ? ? 85 C0 74 ? 8B 83 ? ? ? ? 85 C0 74 ? 8B 83 ? ? ? ? 85 C0 74 ? 8B 83 ? ? ? ? 85 C0 74 ? E8 ? ? ? ? 83 EC 0C 8B 10 50 FF 52 74 83 C4 10 84 C0 75";
 
 			// CFadeOutStartGame's start handler: call CUIGameData::Get, then
-			// InitiateSinglePlayerPlay with this on the stack (#107).
+			// InitiateSinglePlayerPlay with this on the stack.
 			signatures.start_single_player           = "E8 ? ? ? ? 83 EC 0C 31 FF 89 44 24 18 55 E8 ? ? ? ? 83 C4 10 85 C0 75 ? 83 EC 0C 53 E8 ? ? ? ? 83 C4 10 56 57 50 FF 74 24 18 E8 ? ? ? ? 83 C4 10";
 			signatures.xref_start_single_player_ui   = 0;
 			signatures.xref_start_single_player_play = 46;
@@ -94,7 +95,7 @@ namespace p2sr::game {
 			signatures.portal_placement          = "55 57 56 53 83 EC 34 8B 5C 24 48 8D 6C 24 1C 8D 83 54 05 00 00 89 44 24 08 55 50 E8 ? ? ? ? 8B 83 60 05 00 00 83 C4 10 8D 48 F8 83 F9 01";
 			signatures.portal_placement_prologue = 7;
 
-			// docs/re/coop.md, "The run's start" (#1620): the rules on the stack.
+			// docs/re/coop.md, "The run's start": the rules on the stack.
 			signatures.coop_start          = "55 57 56 53 83 EC 1C A1 ? ? ? ? 8B 48 14 85 C9 0F 8E ? ? ? ? BD 01 00 00 00";
 			signatures.coop_start_prologue = 7;
 
@@ -104,11 +105,11 @@ namespace p2sr::game {
 			signatures.update_seconds_taken              = "55 57 56 53 83 EC 6C A1 ? ? ? ? 8B 9C 24 80 00 00 00 F3 0F 10 50 0C F3 0F 10 8B ? ? ? ? 0F 28 C2 F3 0F 58 C1 F3 0F 5C 83";
 			signatures.xref_update_seconds_taken_seconds = 28;
 
-			// docs/re/input_hud.md: CBasePlayer::ProcessUsercmds in server.so (#152).
+			// docs/re/input_hud.md: CBasePlayer::ProcessUsercmds in server.so.
 			signatures.player_process_usercmds          = "55 57 56 53 83 EC 38 8B 44 24 60 8B 74 24 4C 89 44 24 14 88 44 24 1B 56 E8 ? ? ? ? 8B 6C 24 5C 83 C4 10 89 C3 8B 7C 24 44 83 ED 01 78 ? 90 83 EC 04 83 ED 01 57 83 C7 60";
 			signatures.player_process_usercmds_prologue = 7;
 
-			// docs/re/coop.md (#165): client.so and server.so register the same
+			// docs/re/coop.md: client.so and server.so register the same
 			// 63 user messages in the same order, ScoreboardTempUpdate 61st.
 			// VModelInfoClient004's GetModelIndex is one slot later than on
 			// Windows, after GCC's destructor pair.
@@ -116,7 +117,7 @@ namespace p2sr::game {
 			signatures.model_info_get_model_index_slot = 3;
 			signatures.model_info_get_model_name_slot  = 4;
 
-			// docs/re/ghost.md, "The player model" (#665).
+			// docs/re/ghost.md, "The player model".
 			signatures.temp_models                        = "83 78 14 01 F3 0F 59 D8 A1 ? ? ? ? F3 0F 10 4B 08";
 			signatures.xref_temp_models_global            = 9;
 			signatures.temp_models_spawn_slot             = 12;
@@ -151,7 +152,7 @@ namespace p2sr::game {
 			signatures.portal_is_secondary    = 0x51c;
 			signatures.portal_placed_position = 0x548;
 
-			// the trigger view's map triggers (#442, docs/re/map_triggers.md):
+			// the trigger view's map triggers (docs/re/map_triggers.md):
 			// GetDataDescMap one slot later (two destructors), the entity
 			// fields 8 bytes later, and typedescription_t 4 bytes longer
 			// (inputfunc_t is a member function pointer, 8 bytes on GCC).
@@ -160,30 +161,30 @@ namespace p2sr::game {
 			signatures.entity_collision_mins              = 0xf0 + 0x8;
 			signatures.entity_collision_maxs              = 0xf0 + 0x14;
 
-			// docs/re/paint.md (#1518): IVEngineServer has no destructor, so
+			// docs/re/paint.md: IVEngineServer has no destructor, so
 			// the slot is Windows'.
 			signatures.engine_server_sphere_trace_paint_surface_slot = 131;
 
-			// docs/re/traces.md (#1549): GetRefEHandle one slot later, after
+			// docs/re/traces.md: GetRefEHandle one slot later, after
 			// GCC's destructor pair.
 			signatures.engine_trace_trace_ray_slot        = 5;
 			signatures.handle_entity_get_ref_ehandle_slot = 3;
 
-			// placing a player (#1120, docs/re/map_triggers.md).
+			// placing a player (docs/re/map_triggers.md).
 			signatures.base_entity_set_abs_origin   = "55 57 56 53 83 EC 78 8B 9C 24 ? ? ? ? 8B B4 24 ? ? ? ? 53 E8 ? ? ? ? F3 0F 10 06";
 			signatures.base_entity_set_abs_velocity = "57 56 53 83 EC 30 8B 5C 24 ? 8B 74 24 ? F3 0F 10 06";
 
-			// the server's global states (#1343, #1356, docs/re/coop.md). the
+			// the server's global states (docs/re/coop.md). the
 			// counter's pattern runs into the next function's start: an
 			// identical copy sits just before it.
 			signatures.global_entity_get_index   = "53 83 EC 18 8D 44 24 0E 83 EC 04 FF 74 24 24 68 ? ? ? ? 50 E8 ? ? ? ? 0F B7 4C 24 1A 83 C4 0C 66 83 F9 FF 74 ? 8B 15 ? ? ? ? 89 D0 83 E8 01 78";
 			signatures.global_entity_set_counter = "80 3D ? ? ? ? 01 8B 44 24 04 74 ? 85 C0 78 ? 3B 05 ? ? ? ? 7D ? 8B 15 ? ? ? ? 8D 04 40 8D 04 82 8B 54 24 08 89 50 08 C3 8D 76 00 8B 44 24 04 85 C0 78";
 
 			// vstdlib's CCvar keeps the command list's head at +0x30 on Linux
-			// too (docs/re/console.md, #287).
+			// too (docs/re/console.md).
 			signatures.cvar_command_list = 0x30;
 
-			// docs/re/world_overlay.md (#446): the virtual call at +0x94 (with
+			// docs/re/world_overlay.md: the virtual call at +0x94 (with
 			// its inlined default), the screen-space effects, then the
 			// DrawViewModels call at 68 (this, the view and flags & 1 on the
 			// stack), then the post-processing.
@@ -191,7 +192,7 @@ namespace p2sr::game {
 			                                   "18 83 C4 0C 83 E0 01 50 53 FF 75 08 E8 ? ? ? ? 59 FF 75 08 E8";
 			signatures.xref_view_models_call = 68;
 
-			// the savestate redirect (#351, docs/re/practice.md): the primary
+			// the savestate redirect (docs/re/practice.md): the primary
 			// table's slots are Windows' numbers; in the IBaseFileSystem table
 			// (at +4, as on Windows) GCC puts Size( handle ) at 6 and
 			// Size( name, path id ) at 7, the other way round.
@@ -203,7 +204,7 @@ namespace p2sr::game {
 			signatures.base_file_system_size_slot        = 7;
 			signatures.base_file_system_file_exists_slot = 10;
 
-			// modpacks (#414, docs/re/modpacks.md): the same slots and the same
+			// modpacks (docs/re/modpacks.md): the same slots and the same
 			// argument-less r_flushlod as on Windows, named on Linux from the
 			// functions' bodies (filesystem_stdio.so and materialsystem.so
 			// have no method symbols).
@@ -212,7 +213,7 @@ namespace p2sr::game {
 			signatures.file_system_async_finish_all_slot = 44;
 			signatures.material_system_reload_files_slot = 131;
 			signatures.model_reload_command              = "r_flushlod";
-			// the material walk and ReportVarChanged (#519, #527): the same
+			// the material walk and ReportVarChanged: the same
 			// slots as on Windows, since neither IMaterialSystem nor IMaterial
 			// has a virtual destructor before them. InvalidMaterial returns
 			// 0xffffffff here; the walk reads the handles as 16 bits.
@@ -222,7 +223,7 @@ namespace p2sr::game {
 			signatures.material_system_get_material_slot     = 87;
 			signatures.material_report_var_changed_slot      = 87;
 
-			// the sound reload (#471, docs/re/modpacks.md "Sounds"): engine.so
+			// the sound reload (docs/re/modpacks.md "Sounds"): engine.so
 			// keeps Windows' layouts (the channels, the sound table, the
 			// CSfxTable), but locks the mixer's mutex inline with
 			// pthread_mutex_lock on the pthread_mutex_t at its start, so the
@@ -248,7 +249,7 @@ namespace p2sr::game {
 			signatures.thread_mutex_unlock_export        = "pthread_mutex_unlock";
 			signatures.audio_source_cache_unload_slot    = 18;
 			signatures.audio_source_delete_slot          = 1;
-			// the menus' sounds while paused (#600, #601): EmitAmbientSound
+			// the menus' sounds while paused: EmitAmbientSound
 			// (slot 12, 0x441130) from its entry through the start time test
 			// to its call of the find-or-precache (0x2d84a0) with the sample;
 			// the engine's VGUI sound path (0x58a3e0) marks the same way,
@@ -259,7 +260,7 @@ namespace p2sr::game {
 			signatures.sfx_flags                    = 0xc;
 			signatures.sfx_ui_sound                 = 0x2;
 
-			// dialogue_mute (#1060): MIX_PaintChannels' paint of one channel
+			// dialogue_mute: MIX_PaintChannels' paint of one channel
 			// list, the mix groups' duck and layer trigger update and
 			// S_GetMixGroupIndex (docs/re/dialogue_mute.md).
 			signatures.sound_mix_channels             = "55 89 E5 57 56 53 83 EC 2C A1 ? ? ? ? F3 0F 7E 45 0C 89 45 CC 85 C0 0F 85 ? ? ? ? F3 0F 7E 0D ? ? ? ? B8 44 AC 00 00 99 F7 7D 1C";
@@ -291,7 +292,7 @@ namespace p2sr::game {
 			signatures.engine_type                    = "7CEngine";
 			signatures.engine_frame_timing            = 0x10;
 			signatures.engine_frame_timing_size       = 0x18;
-			// held keys through a load (#1408, docs/re/savestates.md "Held keys").
+			// held keys through a load (docs/re/savestates.md "Held keys").
 			signatures.input_state_check          = "0F B6 BE 9E 09 00 00 89 7C 24 0C EB ? 8D B6 00 00 00 00 83 C3 01 81 FB A2 02 00 00 74 ? 69 54 24 0C 60 16 00 00 89 D8 "
 			                                        "89 D9 C1 F8 05 BF 01 00 00 00 D3 E7 8D 84 82 A0 09 00 00";
 			signatures.input_state_buttons        = 0x9a0;
@@ -331,6 +332,7 @@ namespace p2sr::game {
 			signatures.game_console_hide_slot              = 4;
 			signatures.game_console_is_visible_slot        = 6;
 			signatures.materials_layout                    = &material_system::gcc_layout;
+			// clang-format on
 			return signatures;
 		}
 

@@ -46,11 +46,9 @@ namespace p2sr {
 		remove( );
 	}
 
-	bool PartnerView::install( const portal2_modules_t&      modules,
-	                           const Portal2Interfaces&      interfaces,
-	                           const ConsoleCommandRegistry& commands,
-	                           IDirect3DDevice9*             device,
-	                           DisplayHooks*                 display ) {
+	bool PartnerView::install( const portal2_modules_t& modules, const Portal2Interfaces& interfaces,
+	                           const ConsoleCommandRegistry& commands, IDirect3DDevice9* device,
+	                           DisplayHooks* display ) {
 		if( m_instance || !modules.m_client || !game::fixes( ) || !game::fixes( )->split_view_player )
 			return false;
 
@@ -59,8 +57,10 @@ namespace p2sr {
 			return false;
 
 		const Address split_player = modules.m_client.find( game::fixes( )->split_view_player );
-		const Address local_mask   = split_player ? split_player.operand( game::fixes( )->xref_split_view_local_mask ) : Address{ };
-		const Address remote       = split_player ? split_player.operand( game::fixes( )->xref_split_view_remote_players ) : Address{ };
+		const Address local_mask   = split_player ? split_player.operand( game::fixes( )->xref_split_view_local_mask )
+		                                          : Address{ };
+		const Address remote = split_player ? split_player.operand( game::fixes( )->xref_split_view_remote_players )
+		                                    : Address{ };
 		if( !modules.m_client.contains( local_mask, sizeof( std::uint32_t ) ) ||
 		    !modules.m_client.contains( remote, 2 * sizeof( std::uint32_t ) ) )
 			return false;
@@ -172,7 +172,8 @@ namespace p2sr {
 		return true;
 	}
 
-	void P2SR_THISCALL_HOOK PartnerView::RenderView( sdk::CViewRender* self P2SR_EDX, const sdk::CViewSetup* view, const void* hud_view, int clear_flags, int what_to_draw ) {
+	void P2SR_THISCALL_HOOK PartnerView::RenderView( sdk::CViewRender* self P2SR_EDX, const sdk::CViewSetup* view,
+	                                                 const void* hud_view, int clear_flags, int what_to_draw ) {
 		PartnerView* instance = m_instance;
 		const auto   original = instance ? instance->m_render_view.previous< render_view_fn_t >( ) : nullptr;
 		if( !original )
@@ -194,10 +195,10 @@ namespace p2sr {
 		const RECT rect{ left, top, left + view->m_nUnscaledWidth, top + view->m_nUnscaledHeight };
 		const bool reusable = instance->reuse_available( ) && rect.right > rect.left && rect.bottom > rect.top;
 
-		const Qpc::tick_t now      = Qpc::now( );
-		const Qpc::tick_t interval = reusable ? Qpc::frequency( ) / fps : 0;
-		const bool        same_rect =
-		    instance->m_picture_rect_valid && std::memcmp( &instance->m_picture_rect, &rect, sizeof( rect ) ) == 0;
+		const Qpc::tick_t now       = Qpc::now( );
+		const Qpc::tick_t interval  = reusable ? Qpc::frequency( ) / fps : 0;
+		const bool        same_rect = instance->m_picture_rect_valid &&
+		                       std::memcmp( &instance->m_picture_rect, &rect, sizeof( rect ) ) == 0;
 
 		if( reusable && same_rect && instance->m_picture_ready.load( std::memory_order_acquire ) &&
 		    now - instance->m_last_render < interval && instance->queue_device_call( false, rect ) ) {
@@ -226,8 +227,10 @@ namespace p2sr {
 
 		const RECT rect{ std::max< decltype( RECT::left ) >( requested.left, 0 ),
 		                 std::max< decltype( RECT::left ) >( requested.top, 0 ),
-		                 std::min< decltype( RECT::left ) >( requested.right, static_cast< decltype( RECT::left ) >( description.Width ) ),
-		                 std::min< decltype( RECT::left ) >( requested.bottom, static_cast< decltype( RECT::left ) >( description.Height ) ) };
+		                 std::min< decltype( RECT::left ) >(
+		                     requested.right, static_cast< decltype( RECT::left ) >( description.Width ) ),
+		                 std::min< decltype( RECT::left ) >(
+		                     requested.bottom, static_cast< decltype( RECT::left ) >( description.Height ) ) };
 		const bool valid_rect = ready && rect.right > rect.left && rect.bottom > rect.top;
 		const UINT width      = valid_rect ? static_cast< UINT >( rect.right - rect.left ) : 0;
 		const UINT height     = valid_rect ? static_cast< UINT >( rect.bottom - rect.top ) : 0;
@@ -242,11 +245,12 @@ namespace p2sr {
 			if( valid_rect && ensure_picture( device, width, height, description.Format ) &&
 			    SUCCEEDED( m_picture->GetSurfaceLevel( 0, surface.put( ) ) ) && surface ) {
 				// a multisampled back buffer resolves into the single-sample copy.
-				saved = SUCCEEDED( device->StretchRect( back_buffer( device ).get( ), &rect, surface.get( ), nullptr, D3DTEXF_NONE ) );
+				saved = SUCCEEDED(
+				    device->StretchRect( back_buffer( device ).get( ), &rect, surface.get( ), nullptr, D3DTEXF_NONE ) );
 			}
 			m_picture_ready.store( saved, std::memory_order_release );
-		} else if( valid_rect && m_picture && m_picture_ready.load( std::memory_order_acquire ) && m_picture_width == width &&
-		           m_picture_height == height ) {
+		} else if( valid_rect && m_picture && m_picture_ready.load( std::memory_order_acquire ) &&
+		           m_picture_width == width && m_picture_height == height ) {
 			// draw instead of StretchRect: copying into a multisampled back buffer
 			// is not portable D3D9.
 			draw_picture( device, rect );
@@ -259,7 +263,8 @@ namespace p2sr {
 
 		m_picture.reset( );
 		m_picture_ready.store( false, std::memory_order_release );
-		if( FAILED( device->CreateTexture( width, height, 1, D3DUSAGE_RENDERTARGET, format, D3DPOOL_DEFAULT, m_picture.put( ), nullptr ) ) ) {
+		if( FAILED( device->CreateTexture( width, height, 1, D3DUSAGE_RENDERTARGET, format, D3DPOOL_DEFAULT,
+		                                   m_picture.put( ), nullptr ) ) ) {
 			m_picture.reset( );
 			return false;
 		}
@@ -312,10 +317,9 @@ namespace p2sr {
 		device->SetSamplerState( 0, D3DSAMP_MIPFILTER, D3DTEXF_NONE );
 		device->SetSamplerState( 0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP );
 		device->SetSamplerState( 0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP );
-		const bool drawn = draw_screen_quad( device, screen_quad( static_cast< float >( rect.left ),
-		                                                          static_cast< float >( rect.top ),
-		                                                          static_cast< float >( rect.right ),
-		                                                          static_cast< float >( rect.bottom ) ) );
+		const bool drawn = draw_screen_quad(
+		    device, screen_quad( static_cast< float >( rect.left ), static_cast< float >( rect.top ),
+		                         static_cast< float >( rect.right ), static_cast< float >( rect.bottom ) ) );
 
 		m_state_block->Apply( );
 		return drawn;

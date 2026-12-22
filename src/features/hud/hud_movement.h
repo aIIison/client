@@ -7,7 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// the practice HUD's movement stats (#615): each jump's speed gained or lost
+// the practice HUD's movement stats: each jump's speed gained or lost
 // in the air, its distance and height, and the strafe sync, how much of the
 // time in the air the view turned the way the strafe key pushed. Worked out
 // from the game state's ticks, so it needs no hook. Pure functions and plain
@@ -115,12 +115,13 @@ namespace p2sr::hud {
 		readout_axis_t                                 m_sync{ };
 		bool                                           m_gain_up{ };    // the gain shown is a gain
 		bool                                           m_gain_down{ };  // or a loss
-		bool                                           m_jumped{ };     // a jump is shown: the values have their units (#875)
+		bool                                           m_jumped{ };     // a jump is shown: the values have their units
 	};
 
 	// the view of a jump (null before the first) and a sync percentage (-1
 	// for none): speeds in whole units, distance and height to a tenth.
 	// true when anything shown changed (everything is formatted with force).
-	// each value's width (#1206) follows its text, at now; at once with force.
-	bool show_movement( movement_view_t& view, const jump_t* jump, std::int32_t sync, bool force, double now = 0.0 ) noexcept;
+	// each value's width follows its text, at now; at once with force.
+	bool show_movement( movement_view_t& view, const jump_t* jump, std::int32_t sync, bool force,
+	                    double now = 0.0 ) noexcept;
 }

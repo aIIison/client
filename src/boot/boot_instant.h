@@ -2,7 +2,7 @@
 
 #include <string>
 
-// instant savestates for one start (#1218): after a game that had them the
+// instant savestates for one start: after a game that had them the
 // boot step asks before the game starts, through os/dialog.h, and tells
 // the core the answer through game_restart::instant_variable. both OSes.
 namespace p2sr::boot {

@@ -11,7 +11,8 @@ namespace p2sr::sandbox {
 		constexpr int reopen_frames = 60;
 
 		// the made-up setup's badge, as run mode works it out.
-		run_mode::badge_t setup_badge( run_mode_t mode, const feature_values_t& values, bool mods, bool modpacks, bool cheats, bool plugins, bool development_build, const std::string& state ) {
+		run_mode::badge_t setup_badge( run_mode_t mode, const feature_values_t& values, bool mods, bool modpacks,
+		                               bool cheats, bool plugins, bool development_build, const std::string& state ) {
 			feature_flags_t available{ };
 			available.fill( true );
 			run_mode::game_setup_t game{ };
@@ -24,8 +25,7 @@ namespace p2sr::sandbox {
 		}
 	}
 
-	SamplePause::SamplePause( Ui& ui )
-	    : m_ui( ui ), m_chambers( ui ) {
+	SamplePause::SamplePause( Ui& ui ) : m_ui( ui ), m_chambers( ui ) {
 	}
 
 	SamplePause::~SamplePause( ) {
@@ -86,13 +86,14 @@ namespace p2sr::sandbox {
 		m_mode  = sample_mode( m_badge );
 		// the --badge state is the setup the pre-run check reads and fixes:
 		// "all" has something on every line.
-		const bool all                                                           = m_badge == "all";
-		m_cheats                                                                 = all || m_badge == "cheats";
-		m_plugins                                                                = all || m_badge == "plugins";
-		m_development_build                                                      = all || m_badge == "devbuild";
-		m_mods                                                                   = all || m_badge == "mods" || m_badge == "both";
-		m_modpacks                                                               = all || m_badge == "modpacks";
-		m_values[ static_cast< std::size_t >( feature_t::no_viewmodel_shadow ) ] = all || m_badge == "fixes" || m_badge == "both" ? 1 : 0;
+		const bool all      = m_badge == "all";
+		m_cheats            = all || m_badge == "cheats";
+		m_plugins           = all || m_badge == "plugins";
+		m_development_build = all || m_badge == "devbuild";
+		m_mods              = all || m_badge == "mods" || m_badge == "both";
+		m_modpacks          = all || m_badge == "modpacks";
+		m_values[ static_cast< std::size_t >( feature_t::no_viewmodel_shadow ) ] =
+		    all || m_badge == "fixes" || m_badge == "both" ? 1 : 0;
 
 		pause::pause_actions_t actions{ };
 		actions.m_context = this;
@@ -112,13 +113,12 @@ namespace p2sr::sandbox {
 			say( context, "The game would leave the map for the main menu now" );
 			return true;
 		};
-		actions.m_quit = []( void* context ) {
-			say( context, "The game would quit now" );
-		};
+		actions.m_quit     = []( void* context ) { say( context, "The game would quit now" ); };
 		actions.m_set_mode = []( void* context, run_mode_t mode ) {
 			auto& sample  = *static_cast< SamplePause* >( context );
 			sample.m_mode = mode;
-			sample.m_events.dispatch( mode_changed_event_t{ mode, mode == run_mode_t::run ? run_mode_t::practice : run_mode_t::run } );
+			sample.m_events.dispatch(
+			    mode_changed_event_t{ mode, mode == run_mode_t::run ? run_mode_t::practice : run_mode_t::run } );
 			sample.show_badge( );
 		};
 		// a chamber attempt runs in Run mode, so leaving it asks first.
@@ -167,7 +167,8 @@ namespace p2sr::sandbox {
 	}
 
 	void SamplePause::show_badge( ) {
-		const run_mode::badge_t shown = setup_badge( m_mode, m_values, m_mods, m_modpacks, m_cheats, m_plugins, m_development_build, m_badge );
+		const run_mode::badge_t shown = setup_badge( m_mode, m_values, m_mods, m_modpacks, m_cheats, m_plugins,
+		                                             m_development_build, m_badge );
 		m_screen.set_badge( shown );
 		m_preflight.refresh( );
 	}
@@ -179,7 +180,9 @@ namespace p2sr::sandbox {
 		actions.m_context = this;
 		actions.m_read    = []( void* context, preflight::setup_t& setup ) {
             const auto& sample = *static_cast< const SamplePause* >( context );
-            setup.m_badge      = setup_badge( sample.m_mode, sample.m_values, sample.m_mods, sample.m_modpacks, sample.m_cheats, sample.m_plugins, sample.m_development_build, sample.m_badge );
+            setup.m_badge      = setup_badge( sample.m_mode, sample.m_values, sample.m_mods, sample.m_modpacks,
+			                                     sample.m_cheats, sample.m_plugins, sample.m_development_build,
+			                                     sample.m_badge );
             setup.m_mode       = sample.m_mode;
             setup.m_values     = sample.m_values;
             setup.m_available.fill( true );
@@ -220,9 +223,7 @@ namespace p2sr::sandbox {
 		actions.m_paused = []( void* context ) {
 			return static_cast< const SamplePause* >( context )->m_screen.showing( );
 		};
-		g_badge_click = { []( void* context ) {
-			                 return static_cast< SamplePause* >( context )->m_preflight.open( );
-		                 },
+		g_badge_click = { []( void* context ) { return static_cast< SamplePause* >( context )->m_preflight.open( ); },
 		                  this };
 		return m_preflight.install( { &m_ui, &m_events, &m_state, actions } );
 	}

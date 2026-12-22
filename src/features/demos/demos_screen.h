@@ -19,7 +19,7 @@
 // demo index, newest first or sorted by a column, filtered by map, by a
 // search and to PBs only. Play plays one and the screen comes back when the
 // demo ends; Delete asks first, and a PB demo asks twice; the card's name
-// field renames the file (#878). What it does to the game and the files goes through
+// field renames the file. What it does to the game and the files goes through
 // demos_actions_t, which the client provides. Built when it opens (it reads
 // each file's size then); while it is closed no frame reaches it. Coming
 // back after a demo is the shared watch flow (boards/demo_watch.h).
@@ -81,10 +81,12 @@ namespace p2sr::demos {
 	// the rows of index (newest first) that pass the filter, in the index's
 	// order. sizes holds each entry's file size, missing_file when it isn't
 	// there. returns the row count.
-	std::size_t build_rows( const demo_t* index, const std::int64_t* sizes, std::size_t count, const row_filter_t& filter, demo_row_t* rows, std::size_t capacity );
+	std::size_t build_rows( const demo_t* index, const std::int64_t* sizes, std::size_t count,
+	                        const row_filter_t& filter, demo_row_t* rows, std::size_t capacity );
 
 	// sorts built rows by a column; rows that tie keep the index's order.
-	void sort_rows( demo_row_t* rows, std::size_t count, const demo_t* index, const std::int64_t* sizes, sort_t sort, bool descending ) noexcept;
+	void sort_rows( demo_row_t* rows, std::size_t count, const demo_t* index, const std::int64_t* sizes, sort_t sort,
+	                bool descending ) noexcept;
 
 	// the name the card's field shows for a file: its own name without the
 	// folder and ".dem".
@@ -294,7 +296,7 @@ namespace p2sr::demos {
 		screen_badge_t            m_badge;
 		ChamberBackdrop           m_backdrop;  // the selected demo's map
 
-		// the selected demo's verification data (#583), read on a worker.
+		// the selected demo's verification data, read on a worker.
 		StampReader     m_stamp_reader;
 		std::string     m_stamp_path;  // what it was asked for
 		stamp_summary_t m_stamp{ };

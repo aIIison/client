@@ -152,13 +152,16 @@ namespace p2sr::sdk {
 		}
 
 		const datamap_t* GetDataDescMap( ) {
-			return call_virtual< const datamap_t* >( this, game::portal2_engine_signatures( ).base_entity_get_data_desc_map_slot );
+			return call_virtual< const datamap_t* >(
+			    this, game::portal2_engine_signatures( ).base_entity_get_data_desc_map_slot );
 		}
 
 		// null pointers keep that part.
-		void Teleport( const vector_t* origin, const vector_t* angles, const vector_t* velocity, bool slow_high_accuracy ) {
-			call_virtual< void, const vector_t*, const vector_t*, const vector_t*, bool >( this, game::portal2_engine_signatures( ).base_entity_teleport_slot, origin,
-			                                                                               angles, velocity, slow_high_accuracy );
+		void Teleport( const vector_t* origin, const vector_t* angles, const vector_t* velocity,
+		               bool slow_high_accuracy ) {
+			call_virtual< void, const vector_t*, const vector_t*, const vector_t*, bool >(
+			    this, game::portal2_engine_signatures( ).base_entity_teleport_slot, origin, angles, velocity,
+			    slow_high_accuracy );
 		}
 
 		void Think( ) {
@@ -203,7 +206,8 @@ namespace p2sr::sdk {
 		}
 
 		const utl_vector_t< CCommandContext >& m_CommandContext( ) noexcept {
-			return field< utl_vector_t< CCommandContext > >( game::portal2_engine_signatures( ).player_command_context );
+			return field< utl_vector_t< CCommandContext > >(
+			    game::portal2_engine_signatures( ).player_command_context );
 		}
 	};
 
@@ -223,7 +227,8 @@ namespace p2sr::sdk {
 	class IServerUnknown final : public Interface {
 	public:
 		CBaseEntity* GetBaseEntity( ) {
-			return call_virtual< CBaseEntity* >( this, game::portal2_engine_signatures( ).server_unknown_get_base_entity_slot );
+			return call_virtual< CBaseEntity* >(
+			    this, game::portal2_engine_signatures( ).server_unknown_get_base_entity_slot );
 		}
 	};
 
@@ -309,7 +314,7 @@ namespace p2sr::sdk {
 
 		// LevelInit( map, entities, old level, landmark, load game,
 		// background): parses the map's entities and runs the game systems'
-		// level init (docs/re/engine_events.md, #841).
+		// level init (docs/re/engine_events.md).
 		void** LevelInitSlot( ) noexcept {
 			return method_slot( level_init_slot );
 		}

@@ -6,7 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// the client's demo signature (#980): Ed25519 (RFC 8032) through Monocypher.
+// the client's demo signature: Ed25519 (RFC 8032) through Monocypher.
 // A release build signs with the release key, compiled in from the release
 // workflow's secret (cmake/demo_key.cmake); every other build signs with the
 // development key, whose seed is the SHA-256 of public text, so anyone can
@@ -58,5 +58,6 @@ namespace p2sr::demos::signature {
 	signature_t sign( const seed_t& seed, const std::uint8_t* message, std::size_t size ) noexcept;
 
 	// the key that made signature over message, or false for none of them.
-	bool check( const signature_t& signature, const trusted_keys_t& keys, const std::uint8_t* message, std::size_t size, key_kind_t& kind ) noexcept;
+	bool check( const signature_t& signature, const trusted_keys_t& keys, const std::uint8_t* message, std::size_t size,
+	            key_kind_t& kind ) noexcept;
 }

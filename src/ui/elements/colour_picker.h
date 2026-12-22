@@ -7,7 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// a colour picker for colour rows (#1416): the row's colour as a swatch
+// a colour picker for colour rows: the row's colour as a swatch
 // beside its hex field, and a popover the swatch opens with a saturation
 // and value square, a hue strip, an alpha strip when the colour has alpha,
 // the hex field, R, G and B fields (and A) and a row of preset swatches.
@@ -176,20 +176,20 @@ namespace p2sr {
 		colour_format_t m_format{ colour_format_t::rgb };
 
 		// bound: the open row and every part of the popover.
-		std::int32_t                                m_owner{ no_owner };
-		bool                                        m_alpha{ };
-		char                                        m_hue_css[ 12 ]{ };
-		char                                        m_now_css[ 12 ]{ };
-		char                                        m_solid_css[ 12 ]{ };
-		char                                        m_alpha_fill[ 80 ]{ };
-		float                                       m_x{ };
-		float                                       m_y{ };
-		float                                       m_hue_at{ };
-		float                                       m_alpha_at{ };
-		char                                        m_hex[ 12 ]{ };  // as typed while its field is edited (at most 9 characters)
-		bool                                        m_hex_bad{ };
-		std::array< colour_channel_t, 4 >           m_channels{ };
-		std::size_t                                 m_channel_count{ };
+		std::int32_t                      m_owner{ no_owner };
+		bool                              m_alpha{ };
+		char                              m_hue_css[ 12 ]{ };
+		char                              m_now_css[ 12 ]{ };
+		char                              m_solid_css[ 12 ]{ };
+		char                              m_alpha_fill[ 80 ]{ };
+		float                             m_x{ };
+		float                             m_y{ };
+		float                             m_hue_at{ };
+		float                             m_alpha_at{ };
+		char                              m_hex[ 12 ]{ };  // as typed while its field is edited (at most 9 characters)
+		bool                              m_hex_bad{ };
+		std::array< colour_channel_t, 4 > m_channels{ };
+		std::size_t                       m_channel_count{ };
 		std::array< colour_preset_t, preset_count > m_presets{ };
 		std::size_t                                 m_preset_count{ preset_count };
 	};

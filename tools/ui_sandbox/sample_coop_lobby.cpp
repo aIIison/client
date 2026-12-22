@@ -70,8 +70,7 @@ namespace p2sr::sandbox {
 		}
 	}
 
-	SampleCoopLobby::SampleCoopLobby( Ui& ui )
-	    : m_ui( ui ) {
+	SampleCoopLobby::SampleCoopLobby( Ui& ui ) : m_ui( ui ) {
 	}
 
 	SampleCoopLobby::~SampleCoopLobby( ) {
@@ -110,7 +109,9 @@ namespace p2sr::sandbox {
 		};
 		actions.m_start = []( void* context ) {
 			static_cast< SampleCoopLobby* >( context )->m_pass_frames = 0;
-			say( context, campaign_session( static_cast< SampleCoopLobby* >( context )->m_lobby ) ? "Both players would load the run's first map now" : "Both players would load the chamber now" );
+			say( context, campaign_session( static_cast< SampleCoopLobby* >( context )->m_lobby )
+			                  ? "Both players would load the run's first map now"
+			                  : "Both players would load the chamber now" );
 			return true;
 		};
 		actions.m_leave = []( void* context ) {
@@ -136,9 +137,7 @@ namespace p2sr::sandbox {
 			say( context, "The Steam overlay's invite dialog would open now" );
 			return true;
 		};
-		actions.m_invite = []( void*, std::uint64_t ) {
-			return true;
-		};
+		actions.m_invite  = []( void*, std::uint64_t ) { return true; };
 		actions.m_friends = []( void*, lobby_friend_t* out, std::size_t capacity ) {
 			std::size_t count = 0;
 			for( ; count < capacity && count < friend_count; ++count )
@@ -189,14 +188,11 @@ namespace p2sr::sandbox {
 			return true;
 		};
 		actions.m_partner = []( void* context ) {
-			return static_cast< SampleCoopLobby* >( context )->m_state.m_map[ 0 ] ? coop_partner_t::p2sr : coop_partner_t::none;
+			return static_cast< SampleCoopLobby* >( context )->m_state.m_map[ 0 ] ? coop_partner_t::p2sr
+			                                                                      : coop_partner_t::none;
 		};
-		actions.m_send_reset = []( void*, std::uint32_t ) {
-			return true;
-		};
-		actions.m_reset_confirmed = []( void*, std::uint32_t ) {
-			return true;
-		};
+		actions.m_send_reset      = []( void*, std::uint32_t ) { return true; };
+		actions.m_reset_confirmed = []( void*, std::uint32_t ) { return true; };
 		if( !m_screen.install( { &m_ui, &m_events, &m_state, actions, &m_config } ) )
 			return false;
 

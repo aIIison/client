@@ -40,7 +40,7 @@ namespace p2sr {
 
 		// frees the third context once no frame is queued; the next queued
 		// frame makes it again. it refers to the engine's memory, so a
-		// savestate (#619) that brings an older state of it back can't keep it.
+		// savestate that brings an older state of it back can't keep it.
 		// game thread only.
 		void release_context( );
 
@@ -80,11 +80,12 @@ namespace p2sr {
 		using context_init_fn_t  = void( P2SR_THISCALL* )( void*, void*, void* );
 		// p2boost typed these two __fastcall( this ): with one argument that is
 		// this in ecx, the same as __thiscall.
-		using context_shut_fn_t   = void( P2SR_THISCALL* )( void* );
-		using context_ctor_fn_t   = void*(P2SR_THISCALL*)( void* );
-		using stack_init_fn_t     = bool( P2SR_THISCALL* )( void*, const char*, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t );
-		using stack_term_fn_t     = void( P2SR_THISCALL* )( void* );
-		using allocate_fn_t       = void*(P2SR_CDECL*)( std::size_t );
+		using context_shut_fn_t = void( P2SR_THISCALL* )( void* );
+		using context_ctor_fn_t = void*(P2SR_THISCALL*)( void* );
+		using stack_init_fn_t = bool( P2SR_THISCALL* )( void*, const char*, std::uint32_t, std::uint32_t, std::uint32_t,
+		                                                std::uint32_t );
+		using stack_term_fn_t = void( P2SR_THISCALL* )( void* );
+		using allocate_fn_t   = void*(P2SR_CDECL*)( std::size_t );
 		using job_construct_fn_t  = sdk::CJob*(P2SR_THISCALL*)( void*, void*, const char* );
 		using thread_execute_fn_t = void( P2SR_THISCALL* )( void*, void* );
 		using in_main_thread_fn_t = bool( P2SR_CDECL* )( );

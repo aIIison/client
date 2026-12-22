@@ -2,13 +2,13 @@
 
 #include <string>
 
-// a staged update (#1028), shared by the core, which stages it, and the boot
+// a staged update, shared by the core, which stages it, and the boot
 // binary, which applies it at the next start before it loads the core. All
 // of it lives in <client>/update/, inside the client's own folder:
 //   staged/      the unpacked, checked package of the new version
 //   staged.txt   that version, written last: a staged/ without it is partial;
 //                a second line "chosen" when the player picked it on a
-//                development build (#1054)
+//                development build
 //   applying.txt the swap's journal while it runs, so a start after a crash
 //                puts the old files back
 //   backup/      the old files the swap moved aside, until the next start
@@ -51,7 +51,8 @@ namespace p2sr::boot {
 	// only a version the player chose (mark_staged), whatever its number;
 	// anything else waits. Also finishes what an interrupted swap left and
 	// clears the last swap's backup.
-	apply_t apply_update( const std::string& client_folder, const char* own_version, const char* boot, const char* core, std::string& version, std::string& problem );
+	apply_t apply_update( const std::string& client_folder, const char* own_version, const char* boot, const char* core,
+	                      std::string& version, std::string& problem );
 
 	// the last swap's outcome, written by apply_update.
 	struct update_result_t {

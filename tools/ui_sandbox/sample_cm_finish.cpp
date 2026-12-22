@@ -13,8 +13,7 @@ namespace p2sr::sandbox {
 
 	}
 
-	SampleCmFinish::SampleCmFinish( Ui& ui )
-	    : m_ui( ui ), m_chambers( ui ) {
+	SampleCmFinish::SampleCmFinish( Ui& ui ) : m_ui( ui ), m_chambers( ui ) {
 	}
 
 	SampleCmFinish::~SampleCmFinish( ) {
@@ -37,7 +36,7 @@ namespace p2sr::sandbox {
 		// the Splits tab, the partner's waits under the splits (#1429).
 		const bool partner_splits = state == "partner-splits";
 		const bool partner        = state == "partner" || partner_splits;
-		const bool coop           = state == "coop";  // each player's splits against the PB's (#1101), on the Splits tab
+		const bool coop = state == "coop";  // each player's splits against the PB's (#1101), on the Splits tab
 		copy_text( m_state.m_map, guest || partner || coop ? "mp_coop_doors" : "sp_a1_intro3" );
 		m_state.m_challenge_mode = true;
 
@@ -118,7 +117,9 @@ namespace p2sr::sandbox {
 		if( state == "cheated" || state == "unguarded" ) {
 			input.m_saved             = false;
 			input.m_guarded           = state == "cheated";
-			input.m_check.m_not_legal = 1u << static_cast< std::uint32_t >( state == "cheated" ? run_mode::reason_t::cheats : run_mode::reason_t::fixes );
+			input.m_check.m_not_legal = 1u << static_cast< std::uint32_t >( state == "cheated"
+			                                                                    ? run_mode::reason_t::cheats
+			                                                                    : run_mode::reason_t::fixes );
 		}
 
 		// --cm-finish coop: Doors finished in 6.28 against a PB of 6.33. each
@@ -134,17 +135,27 @@ namespace p2sr::sandbox {
 			split.m_new_gold      = segment < gold;
 			return split;
 		};
-		const timer::live_split_t hits[]{ live( "Ground Blue", 138, 138, 141 ), live( "Ground Orange", 152, 152, 149 ), live( "Portal", 236, 84, 92 ),
-		                                  live( "Button Orange", 296, 60, 49 ), live( "End Trigger Orange", 309, 73, 71 ), live( "End Trigger Blue", 333, 97, 89 ),
-		                                  live( "Flags Orange", 368, 35, 41 ), live( "Flags Blue", 377, 44, 44 ) };
-		const timer::live_split_t checkpoints[]{ live( "Ground", 152, 152, 149 ), live( "Portal", 236, 84, 92 ), live( "Button Orange", 296, 60, 49 ), live( "End Trigger", 333, 37, 40 ),
-		                                         live( "Flags", 377, 44, 44 ) };
-		const split_t             compare[]{ { "Ground Blue", 141 }, { "Ground Orange", 149 }, { "Button Orange", 290 }, { "End Trigger Orange", 312 }, { "End Trigger Blue", 330 }, { "Flags Orange", 371 }, { "Flags Blue", 374 } };
-		const char*               rules[]{ "Ground Blue", "Ground Orange", "Portal", "Button Orange", "End Trigger Blue", "End Trigger Orange", "Flags Blue", "Flags Orange" };
-		timer::row_players_t      players[ 5 ]{ };
+		const timer::live_split_t hits[]{ live( "Ground Blue", 138, 138, 141 ),
+		                                  live( "Ground Orange", 152, 152, 149 ),
+		                                  live( "Portal", 236, 84, 92 ),
+		                                  live( "Button Orange", 296, 60, 49 ),
+		                                  live( "End Trigger Orange", 309, 73, 71 ),
+		                                  live( "End Trigger Blue", 333, 97, 89 ),
+		                                  live( "Flags Orange", 368, 35, 41 ),
+		                                  live( "Flags Blue", 377, 44, 44 ) };
+		const timer::live_split_t checkpoints[]{ live( "Ground", 152, 152, 149 ), live( "Portal", 236, 84, 92 ),
+		                                         live( "Button Orange", 296, 60, 49 ),
+		                                         live( "End Trigger", 333, 37, 40 ), live( "Flags", 377, 44, 44 ) };
+		const split_t compare[]{ { "Ground Blue", 141 },        { "Ground Orange", 149 },    { "Button Orange", 290 },
+		                         { "End Trigger Orange", 312 }, { "End Trigger Blue", 330 }, { "Flags Orange", 371 },
+		                         { "Flags Blue", 374 } };
+		const char*   rules[]{ "Ground Blue",      "Ground Orange",      "Portal",     "Button Orange",
+		                       "End Trigger Blue", "End Trigger Orange", "Flags Blue", "Flags Orange" };
+		timer::row_players_t players[ 5 ]{ };
 		if( coop ) {
 			for( std::size_t index = 0; index < 5; ++index )
-				timer::row_players( checkpoints[ index ].m_split.m_name, rules, 8, hits, 8, compare, 7, players[ index ] );
+				timer::row_players( checkpoints[ index ].m_split.m_name, rules, 8, hits, 8, compare, 7,
+				                    players[ index ] );
 			input.m_ticks       = 377;
 			input.m_previous_pb = 380;
 			input.m_splits      = checkpoints;
@@ -157,11 +168,9 @@ namespace p2sr::sandbox {
 
 		cm::finish_actions_t actions{ };
 		actions.m_context = this;
-		actions.m_restart = []( void* context ) {
-			return say( context, "The chamber would restart now" );
-		};
-		actions.m_next = []( void* context, const char* ) {
-			return say( context, "The next chamber would start now" );
+		actions.m_restart = []( void* context ) { return say( context, "The chamber would restart now" ); };
+		actions.m_next    = []( void* context, const char* ) {
+            return say( context, "The next chamber would start now" );
 		};
 		actions.m_leave = []( void* context ) {
 			return say( context, "The game would leave the chamber; the chamber picked starts at the menu" );
@@ -177,7 +186,8 @@ namespace p2sr::sandbox {
 		// The sample board assigns these profiles by place, including runners
 		// far outside both the top ten and the player's neighbourhood.
 		actions.m_friend_ids = []( void*, std::vector< std::uint64_t >& ids ) {
-			ids = { 76561198000100014ull, 76561198000100055ull, 76561198000100080ull, 76561198000100092ull, 76561198000100103ull };
+			ids = { 76561198000100014ull, 76561198000100055ull, 76561198000100080ull, 76561198000100092ull,
+			        76561198000100103ull };
 			return true;
 		};
 		actions.m_avatar = []( void*, std::uint64_t id, avatar_t& avatar ) {
@@ -196,15 +206,27 @@ namespace p2sr::sandbox {
 		}
 		// the timer's Compare against, which the Splits tab starts at:
 		// --cm-finish splits-best, splits-wr and splits-run pick another.
-		setting_info_t compare_info{ timer::compare_setting, "client", "Timer", "Compare against", "", setting_type_t::choice, 0.0, 0.0, 0.0, "pb" };
+		setting_info_t compare_info{ timer::compare_setting,
+		                             "client",
+		                             "Timer",
+		                             "Compare against",
+		                             "",
+		                             setting_type_t::choice,
+		                             0.0,
+		                             0.0,
+		                             0.0,
+		                             "pb" };
 		compare_info.m_choices         = timer::comparison_choices( );
 		compare_info.m_choice_count    = timer::comparison_count;
-		const setting_id_t  compare_id = m_config.find( timer::compare_setting ) != invalid_setting ? m_config.find( timer::compare_setting ) : m_config.add( compare_info );
+		const setting_id_t  compare_id = m_config.find( timer::compare_setting ) != invalid_setting
+		                                     ? m_config.find( timer::compare_setting )
+		                                     : m_config.add( compare_info );
 		const bool          splits_tab = state.rfind( "splits", 0 ) == 0;
 		timer::comparison_t named{ };
 		if( splits_tab && state.size( ) > 7 && timer::comparison_named( state.c_str( ) + 7, named ) )
 			m_config.set_text( compare_id, timer::comparison_id( named ) );
-		if( !m_screen.install( { &m_ui, &m_events, actions, &m_chambers.store( ), browser, &m_chambers.boards( ), &m_config } ) )
+		if( !m_screen.install(
+		        { &m_ui, &m_events, actions, &m_chambers.store( ), browser, &m_chambers.boards( ), &m_config } ) )
 			return false;
 		if( state == "wr" || state == "friends" )
 			m_config.set_text( m_config.find( cm::board_start_setting( ).m_name ), state.c_str( ) );
@@ -245,7 +267,8 @@ namespace p2sr::sandbox {
 		for( std::size_t index = 0; index < count; ++index ) {
 			const split_t& split = input.m_splits[ index ].m_split;
 			copy_text( pb.m_splits[ index ].m_name, split.m_name );
-			pb.m_splits[ index ].m_ticks = index + 1 == count ? input.m_previous_pb : split.m_ticks + ( index % 2 == 0 ? 8 : -8 );
+			pb.m_splits[ index ].m_ticks = index + 1 == count ? input.m_previous_pb
+			                                                  : split.m_ticks + ( index % 2 == 0 ? 8 : -8 );
 			golds += input.m_splits[ index ].m_gold;
 			best.m_splits[ index ]         = pb.m_splits[ index ];
 			best.m_splits[ index ].m_ticks = golds;
@@ -263,8 +286,10 @@ namespace p2sr::sandbox {
 		}
 	}
 
-	std::size_t SampleCmFinish::comparison( void* context, timer::comparison_t comparison, split_t* splits, std::size_t capacity, std::int32_t& final_ticks ) {
-		const compare_t&  from  = static_cast< SampleCmFinish* >( context )->m_compares[ static_cast< std::size_t >( comparison ) ];
+	std::size_t SampleCmFinish::comparison( void* context, timer::comparison_t comparison, split_t* splits,
+	                                        std::size_t capacity, std::int32_t& final_ticks ) {
+		const compare_t& from =
+		    static_cast< SampleCmFinish* >( context )->m_compares[ static_cast< std::size_t >( comparison ) ];
 		const std::size_t count = from.m_count < capacity ? from.m_count : capacity;
 		final_ticks             = from.m_final;
 		for( std::size_t index = 0; index < count; ++index )

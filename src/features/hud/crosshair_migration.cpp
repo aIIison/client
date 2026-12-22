@@ -31,9 +31,11 @@ namespace p2sr::crosshair {
 			for( std::size_t index = 0; place && index < config.variant_count( setting ); ++index ) {
 				setting_variant_t variant{ };
 				if( config.variant( setting, index, variant ) && std::strcmp( variant.m_place, place ) == 0 )
-					return stores_text( info ) ? value_t{ 0.0, variant.m_text ? variant.m_text : "" } : value_t{ variant.m_value, {} };
+					return stores_text( info ) ? value_t{ 0.0, variant.m_text ? variant.m_text : "" }
+					                           : value_t{ variant.m_value, {} };
 			}
-			return stores_text( info ) ? value_t{ 0.0, config.text( setting ) } : value_t{ config.saved( setting ), {} };
+			return stores_text( info ) ? value_t{ 0.0, config.text( setting ) }
+			                           : value_t{ config.saved( setting ), {} };
 		}
 
 		// whether a text setting can take text: a choice only one it offers.
@@ -71,7 +73,8 @@ namespace p2sr::crosshair {
 
 		// the target from its own value and the sources', for its value and
 		// at every place any of them has one.
-		void fold( Config& config, const char* target, const char* const* sources, std::size_t count, combine_fn combine, const picture_widths_t& widths ) {
+		void fold( Config& config, const char* target, const char* const* sources, std::size_t count,
+		           combine_fn combine, const picture_widths_t& widths ) {
 			std::vector< setting_id_t > ids{ config.find( target ) };
 			for( std::size_t index = 0; index < count; ++index )
 				ids.push_back( config.find( sources[ index ] ) );
@@ -85,7 +88,8 @@ namespace p2sr::crosshair {
 			for( const setting_id_t id : ids ) {
 				for( std::size_t index = 0; index < config.variant_count( id ); ++index ) {
 					setting_variant_t variant{ };
-					if( config.variant( id, index, variant ) && std::find( places.begin( ), places.end( ), variant.m_place ) == places.end( ) )
+					if( config.variant( id, index, variant ) &&
+					    std::find( places.begin( ), places.end( ), variant.m_place ) == places.end( ) )
 						places.emplace_back( variant.m_place );
 				}
 			}
@@ -109,7 +113,8 @@ namespace p2sr::crosshair {
 			}
 			std::vector< setting_variant_t > list;
 			for( std::size_t index = 0; index < kept.size( ); ++index )
-				list.push_back( { kept[ index ]->c_str( ), values[ index ].m_number, values[ index ].m_text.c_str( ) } );
+				list.push_back(
+				    { kept[ index ]->c_str( ), values[ index ].m_number, values[ index ].m_text.c_str( ) } );
 
 			if( is_text && own.m_text != config.text( ids[ 0 ] ) && takes( info, own.m_text ) )
 				config.set_text( ids[ 0 ], own.m_text.c_str( ) );
@@ -149,7 +154,8 @@ namespace p2sr::crosshair {
 			std::uint32_t colour{ 0xFFFFFFFFu };
 			parse_colour( values[ 0 ].m_text.c_str( ), colour );
 			char out[ 16 ]{ };
-			std::snprintf( out, sizeof( out ), "#%06X%02X", static_cast< unsigned >( colour & 0xFFFFFFu ), static_cast< unsigned >( alpha + 0.5 ) );
+			std::snprintf( out, sizeof( out ), "#%06X%02X", static_cast< unsigned >( colour & 0xFFFFFFu ),
+			               static_cast< unsigned >( alpha + 0.5 ) );
 			return text_value( out );
 		}
 
@@ -167,9 +173,11 @@ namespace p2sr::crosshair {
 		// are at their defaults, so a setup saved with the new settings stays
 		// as it is.
 
-		// the thickness and the old one, snapped to the steps (#1484).
+		// the thickness and the old one, snapped to the steps.
 		value_t thickness( const value_t* values, const picture_widths_t& ) {
-			return number_value( snapped_thickness( values[ 1 ].m_number != crosshair_options_t{ }.m_thickness ? values[ 1 ].m_number : values[ 0 ].m_number ) );
+			return number_value( snapped_thickness( values[ 1 ].m_number != crosshair_options_t{ }.m_thickness
+			                                            ? values[ 1 ].m_number
+			                                            : values[ 0 ].m_number ) );
 		}
 
 		bool scaled( const value_t& mode, const value_t& height ) {
@@ -177,7 +185,7 @@ namespace p2sr::crosshair {
 		}
 
 		// Scale with resolution, the size mode and the window height: either
-		// scaled the custom crosshair before (#1415).
+		// scaled the custom crosshair before.
 		value_t resolution( const value_t* values, const picture_widths_t& ) {
 			return scaled( values[ 1 ], values[ 2 ] ) ? number_value( 1.0 ) : values[ 0 ];
 		}
@@ -188,14 +196,18 @@ namespace p2sr::crosshair {
 		// with the size mode scaled by the screen over H (1080 while H was 0),
 		// so in 1080p pixels its width × 1080 / H.
 		value_t pixels( const value_t* values, const picture_widths_t& widths ) {
-			const feature_info_t& row     = feature_info( feature_t::crosshair_pixels );
-			const double          height  = values[ 1 ].m_number;
-			const std::string&    style   = values[ 3 ].m_text;
-			const std::string     picture = style.rfind( picture_prefix, 0 ) == 0 ? style.substr( std::strlen( picture_prefix ) ) : std::string( );
-			const std::int32_t    width   = !picture.empty( ) && widths.m_width ? widths.m_width( widths.m_context, picture.c_str( ) ) : 0;
-			double                across  = 0.0;
+			const feature_info_t& row    = feature_info( feature_t::crosshair_pixels );
+			const double          height = values[ 1 ].m_number;
+			const std::string&    style  = values[ 3 ].m_text;
+			const std::string     picture =
+                style.rfind( picture_prefix, 0 ) == 0 ? style.substr( std::strlen( picture_prefix ) ) : std::string( );
+			const std::int32_t width =
+			    !picture.empty( ) && widths.m_width ? widths.m_width( widths.m_context, picture.c_str( ) ) : 0;
+			double across = 0.0;
 			if( width > 0 )
-				across = scaled( values[ 2 ], values[ 1 ] ) ? width * resolution_height / ( height > 0.0 ? height : resolution_height ) : width;
+				across = scaled( values[ 2 ], values[ 1 ] )
+				             ? width * resolution_height / ( height > 0.0 ? height : resolution_height )
+				             : width;
 			else if( height > 0.0 )
 				across = row.m_default * resolution_height / height;
 			else
@@ -218,13 +230,15 @@ namespace p2sr::crosshair {
 		const char*            pixels_sources[]{ scale_row, size_mode_setting, style_setting };
 		fold( config, style_setting, style_sources, std::size( style_sources ), &crosshair_style, widths );
 		fold( config, colour_setting, colour_sources, std::size( colour_sources ), &crosshair_colour, widths );
-		fold( config, quickhud_style_setting, quickhud_sources, std::size( quickhud_sources ), &quickhud_style, widths );
+		fold( config, quickhud_style_setting, quickhud_sources, std::size( quickhud_sources ), &quickhud_style,
+		      widths );
 		fold( config, thickness_setting, thickness_sources, std::size( thickness_sources ), &thickness, widths );
 		fold( config, resolution_setting, resolution_sources, std::size( resolution_sources ), &resolution, widths );
 		fold( config, pixels_row, pixels_sources, std::size( pixels_sources ), &pixels, widths );
 
 		// the old ones reset, so they leave the files.
-		const char* old[]{ centre_dot_setting, picture_setting, alpha_setting, hidden_setting, quickhud_picture_setting, old_thickness_setting, size_mode_setting, scale_row };
+		const char* old[]{ centre_dot_setting,       picture_setting,       alpha_setting,     hidden_setting,
+		                   quickhud_picture_setting, old_thickness_setting, size_mode_setting, scale_row };
 		for( const char* name : old ) {
 			const setting_id_t setting = config.find( name );
 			if( setting != invalid_setting ) {

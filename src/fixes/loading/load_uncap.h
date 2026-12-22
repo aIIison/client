@@ -46,7 +46,7 @@ namespace p2sr {
 		bool m_lifted{ };
 	};
 
-	// load_uncap (#355): fps_max is 0 (uncapped) while a level loads, so the
+	// load_uncap: fps_max is 0 (uncapped) while a level loads, so the
 	// frames the engine runs around the load call (before the old level shuts
 	// down, and until the player is in the new one) aren't held back by the
 	// frame cap. the player's own value comes back as soon as the load is

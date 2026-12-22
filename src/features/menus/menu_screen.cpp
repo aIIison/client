@@ -55,17 +55,22 @@ namespace p2sr::menu {
 		if( Config* config = m_sources.m_config ) {
 			m_last_chamber = config->find( last_chamber_setting );
 			if( m_last_chamber == invalid_setting )
-				m_last_chamber = config->add( { last_chamber_setting, "client", "Menu", "Last chamber", "The challenge mode chamber the main menu's Continue resumes.",
-				                                setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
+				m_last_chamber =
+				    config->add( { last_chamber_setting, "client", "Menu", "Last chamber",
+				                   "The challenge mode chamber the main menu's Continue resumes.", setting_type_t::text,
+				                   0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
 			m_cycle_pictures = config->find( cycle_pictures_setting );
 			if( m_cycle_pictures == invalid_setting )
 				m_cycle_pictures = config->add( { cycle_pictures_setting, "client", "Menu", "Cycle chamber pictures",
-				                                  "The main menu's background drifts slowly through the chamber pictures; off keeps one still picture.", setting_type_t::toggle, 1.0, 0.0, 1.0,
-				                                  nullptr } );
+				                                  "The main menu's background drifts slowly through the chamber "
+				                                  "pictures; off keeps one still picture.",
+				                                  setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
 			m_import_offered = config->find( import_offered_setting );
 			if( m_import_offered == invalid_setting )
-				m_import_offered = config->add( { import_offered_setting, "client", "Menu", "Import offered", "The main menu showed the first start's import offer.", setting_type_t::toggle,
-				                                  0.0, 0.0, 1.0, nullptr, nullptr, 0, setting_store_t::state } );
+				m_import_offered =
+				    config->add( { import_offered_setting, "client", "Menu", "Import offered",
+				                   "The main menu showed the first start's import offer.", setting_type_t::toggle, 0.0,
+				                   0.0, 1.0, nullptr, nullptr, 0, setting_store_t::state } );
 		}
 
 		if( Events* events = m_sources.m_events ) {
@@ -83,26 +88,40 @@ namespace p2sr::menu {
 		const auto text = [ & ]( const char* name, char* buffer, std::size_t size ) {
 			return ui.bind_text( m_model, name, buffer, size );
 		};
-		menu_view_t& view  = m_view;
-		bool         bound = ui.bind_integer( m_model, "focus", &m_focus ) && ui.bind_integer( m_model, "mode", &m_mode ) && ui.bind_toggle( m_model, "confirm_quit", &m_confirm_quit ) &&
-		             ui.bind_toggle( m_model, "offer_shown", &m_offer_shown ) && ui.bind_toggle( m_model, "offer_sar", &m_offer_sar ) &&
-		             ui.bind_toggle( m_model, "offer_livesplit", &m_offer_livesplit ) && text( "offer_text", m_offer_text, sizeof( m_offer_text ) ) &&
-		             m_badge.bind( ui, m_model ) && m_backdrop.bind( ui, m_model ) &&
+		menu_view_t& view = m_view;
+		bool bound = ui.bind_integer( m_model, "focus", &m_focus ) && ui.bind_integer( m_model, "mode", &m_mode ) &&
+		             ui.bind_toggle( m_model, "confirm_quit", &m_confirm_quit ) &&
+		             ui.bind_toggle( m_model, "offer_shown", &m_offer_shown ) &&
+		             ui.bind_toggle( m_model, "offer_sar", &m_offer_sar ) &&
+		             ui.bind_toggle( m_model, "offer_livesplit", &m_offer_livesplit ) &&
+		             text( "offer_text", m_offer_text, sizeof( m_offer_text ) ) && m_badge.bind( ui, m_model ) &&
+		             m_backdrop.bind( ui, m_model ) &&
 		             ( !m_sources.m_invite_card || m_sources.m_invite_card->bind( ui, m_model ) ) &&
-		             text( "version", m_version, sizeof( m_version ) ) && ui.bind_toggle( m_model, "has_continue", &view.m_has_continue ) && ui.bind_toggle( m_model, "waiting", &m_waiting ) &&
-		             text( "continue_name", view.m_continue_name, sizeof( view.m_continue_name ) ) && text( "continue_detail", view.m_continue_detail, sizeof( view.m_continue_detail ) ) &&
-		             text( "pb", view.m_pb, sizeof( view.m_pb ) ) && text( "world_record", view.m_world_record, sizeof( view.m_world_record ) ) && text( "gap", view.m_gap, sizeof( view.m_gap ) ) &&
-		             ui.bind_toggle( m_model, "gap_behind", &view.m_gap_behind ) && ui.bind_integer( m_model, "attempts", &view.m_attempts ) &&
-		             ui.bind_integer( m_model, "session_attempts", &view.m_session_attempts ) && ui.bind_integer( m_model, "session_pbs", &view.m_session_pbs ) &&
+		             text( "version", m_version, sizeof( m_version ) ) &&
+		             ui.bind_toggle( m_model, "has_continue", &view.m_has_continue ) &&
+		             ui.bind_toggle( m_model, "waiting", &m_waiting ) &&
+		             text( "continue_name", view.m_continue_name, sizeof( view.m_continue_name ) ) &&
+		             text( "continue_detail", view.m_continue_detail, sizeof( view.m_continue_detail ) ) &&
+		             text( "pb", view.m_pb, sizeof( view.m_pb ) ) &&
+		             text( "world_record", view.m_world_record, sizeof( view.m_world_record ) ) &&
+		             text( "gap", view.m_gap, sizeof( view.m_gap ) ) &&
+		             ui.bind_toggle( m_model, "gap_behind", &view.m_gap_behind ) &&
+		             ui.bind_integer( m_model, "attempts", &view.m_attempts ) &&
+		             ui.bind_integer( m_model, "session_attempts", &view.m_session_attempts ) &&
+		             ui.bind_integer( m_model, "session_pbs", &view.m_session_pbs ) &&
 		             text( "play_time", view.m_play_time, sizeof( view.m_play_time ) ) &&
-		             ui.bind_list( m_model, "recent", recent_fields, sizeof( recent_fields ) / sizeof( recent_fields[ 0 ] ), view.m_recent.data( ), sizeof( recent_pb_t ), &view.m_recent_count );
+		             ui.bind_list( m_model, "recent", recent_fields,
+		                           sizeof( recent_fields ) / sizeof( recent_fields[ 0 ] ), view.m_recent.data( ),
+		                           sizeof( recent_pb_t ), &view.m_recent_count );
 
 		const ui_field_t status_fields[]{
 		    { "index", ui_value_t::integer, offsetof( status_row_t, m_index ), 0 },
 		    { "text", ui_value_t::text, offsetof( status_row_t, m_text ), sizeof( status_row_t::m_text ) },
 		    { "on", ui_value_t::toggle, offsetof( status_row_t, m_on ), 0 },
 		};
-		bound = bound && ui.bind_list( m_model, "status", status_fields, sizeof( status_fields ) / sizeof( status_fields[ 0 ] ), m_status.data( ), sizeof( status_row_t ), &m_status_count );
+		bound = bound &&
+		        ui.bind_list( m_model, "status", status_fields, sizeof( status_fields ) / sizeof( status_fields[ 0 ] ),
+		                      m_status.data( ), sizeof( status_row_t ), &m_status_count );
 
 		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
 			bound = bound && ui.bind_event( m_model, name, callback, this );
@@ -114,14 +133,17 @@ namespace p2sr::menu {
 		} );
 		event( "select", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t entry{ };
-			if( argument_number( arguments, count, entry ) && entry >= 0 && entry < static_cast< std::int32_t >( entry_t::count ) )
+			if( argument_number( arguments, count, entry ) && entry >= 0 &&
+			    entry < static_cast< std::int32_t >( entry_t::count ) )
 				static_cast< MenuScreen* >( context )->activate( static_cast< entry_t >( entry ) );
 		} );
 		event( "mode", []( void* context, const char* const* arguments, std::size_t count ) {
 			auto*        screen = static_cast< MenuScreen* >( context );
 			std::int32_t mode{ };
-			if( argument_number( arguments, count, mode ) && mode != screen->m_mode && screen->m_sources.m_actions.m_set_mode )
-				screen->m_sources.m_actions.m_set_mode( screen->m_sources.m_actions.m_context, mode == 0 ? run_mode_t::run : run_mode_t::practice );
+			if( argument_number( arguments, count, mode ) && mode != screen->m_mode &&
+			    screen->m_sources.m_actions.m_set_mode )
+				screen->m_sources.m_actions.m_set_mode( screen->m_sources.m_actions.m_context,
+				                                        mode == 0 ? run_mode_t::run : run_mode_t::practice );
 		} );
 		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t key{ };
@@ -174,10 +196,12 @@ namespace p2sr::menu {
 	}
 
 	void MenuScreen::refresh( ) {
-		const char*           last    = m_sources.m_config && m_last_chamber != invalid_setting ? m_sources.m_config->text( m_last_chamber ) : "";
+		const char* last =
+		    m_sources.m_config && m_last_chamber != invalid_setting ? m_sources.m_config->text( m_last_chamber ) : "";
 		const menu_actions_t& actions = m_sources.m_actions;
 		std::int32_t          world_record{ no_time };
-		if( last[ 0 ] && ( !actions.m_world_record || !actions.m_world_record( actions.m_context, last, world_record ) ) )
+		if( last[ 0 ] &&
+		    ( !actions.m_world_record || !actions.m_world_record( actions.m_context, last, world_record ) ) )
 			world_record = no_time;
 		m_waiting        = last[ 0 ] && actions.m_board_pending && actions.m_board_pending( actions.m_context, last );
 		m_board_revision = actions.m_board_revision ? actions.m_board_revision( actions.m_context ) : 0;
@@ -203,7 +227,8 @@ namespace p2sr::menu {
 		m_confirm_quit       = false;
 		const Config* config = m_sources.m_config;
 		const bool    cycle  = !config || m_cycle_pictures == invalid_setting || config->toggle( m_cycle_pictures );
-		if( m_backdrop.start_slideshow( m_view.m_has_continue ? m_view.m_continue_map : "", static_cast< std::uint32_t >( m_sources.m_unix_time( ) ), cycle ) )
+		if( m_backdrop.start_slideshow( m_view.m_has_continue ? m_view.m_continue_map : "",
+		                                static_cast< std::uint32_t >( m_sources.m_unix_time( ) ), cycle ) )
 			publish( );
 		m_open = m_sources.m_ui->open( screen_id ) || m_sources.m_ui->showing( screen_id );
 		return m_open;
@@ -222,7 +247,8 @@ namespace p2sr::menu {
 		m_status_count = count < max_status ? count : max_status;
 		for( std::size_t index = 0; index < m_status_count; ++index ) {
 			m_status[ index ].m_index = static_cast< std::int32_t >( index );
-			std::snprintf( m_status[ index ].m_text, sizeof( m_status[ index ].m_text ), "%s", texts && texts[ index ] ? texts[ index ] : "" );
+			std::snprintf( m_status[ index ].m_text, sizeof( m_status[ index ].m_text ), "%s",
+			               texts && texts[ index ] ? texts[ index ] : "" );
 			m_status[ index ].m_on = on && on[ index ];
 		}
 		publish( );
@@ -234,7 +260,8 @@ namespace p2sr::menu {
 	}
 
 	void MenuScreen::set_focus( std::int32_t focus ) {
-		if( focus < 0 || focus >= static_cast< std::int32_t >( entry_t::count ) || ( focus == static_cast< std::int32_t >( entry_t::resume ) && !m_view.m_has_continue ) )
+		if( focus < 0 || focus >= static_cast< std::int32_t >( entry_t::count ) ||
+		    ( focus == static_cast< std::int32_t >( entry_t::resume ) && !m_view.m_has_continue ) )
 			return;
 
 		// another entry drops Quit's question.
@@ -280,7 +307,8 @@ namespace p2sr::menu {
 			break;
 		case ui_key::tab:
 			if( m_sources.m_actions.m_set_mode )
-				m_sources.m_actions.m_set_mode( m_sources.m_actions.m_context, m_mode == 0 ? run_mode_t::practice : run_mode_t::run );
+				m_sources.m_actions.m_set_mode( m_sources.m_actions.m_context,
+				                                m_mode == 0 ? run_mode_t::practice : run_mode_t::run );
 			break;
 		case ui_key::c:
 			if( g_badge_click.m_open )
@@ -308,7 +336,8 @@ namespace p2sr::menu {
 		}
 		m_confirm_quit = false;
 		if( entry == entry_t::resume ) {
-			if( !m_view.m_has_continue || !actions.m_resume || !actions.m_resume( actions.m_context, m_view.m_continue_map ) )
+			if( !m_view.m_has_continue || !actions.m_resume ||
+			    !actions.m_resume( actions.m_context, m_view.m_continue_map ) )
 				notice( "Nothing to resume yet" );
 			return;
 		}
@@ -364,7 +393,8 @@ namespace p2sr::menu {
 		m_offer_sar       = sar;
 		m_offer_livesplit = livesplit;
 		m_offer_shown     = true;
-		copy_text( m_offer_text, sar ? "Your SAR setup is in the game's cfg folder: bring its binds, settings and split triggers over, and your PBs and golds from a LiveSplit "
+		copy_text( m_offer_text, sar ? "Your SAR setup is in the game's cfg folder: bring its binds, settings and "
+		                               "split triggers over, and your PBs and golds from a LiveSplit "
 		                               "splits file."
 		                             : "Bring your PBs, golds and attempts over from a LiveSplit splits file." );
 		publish( );
@@ -387,7 +417,8 @@ namespace p2sr::menu {
 
 	void MenuScreen::on_map_loaded( void* context, const map_loaded_event_t& event ) {
 		auto* screen = static_cast< MenuScreen* >( context );
-		if( screen->m_sources.m_config && screen->m_last_chamber != invalid_setting && event.m_map && find_cm_map( event.m_map ) )
+		if( screen->m_sources.m_config && screen->m_last_chamber != invalid_setting && event.m_map &&
+		    find_cm_map( event.m_map ) )
 			screen->m_sources.m_config->set_text( screen->m_last_chamber, event.m_map );
 	}
 
@@ -401,13 +432,15 @@ namespace p2sr::menu {
 	// the changes cost anything.
 	void MenuScreen::on_frame( void* context, const frame_event_t& event ) {
 		auto*      screen  = static_cast< MenuScreen* >( context );
-		const bool at_menu = screen->m_enabled.load( std::memory_order_relaxed ) && event.m_state->m_map[ 0 ] == '\0' && !event.m_state->m_loading;
+		const bool at_menu = screen->m_enabled.load( std::memory_order_relaxed ) && event.m_state->m_map[ 0 ] == '\0' &&
+		                     !event.m_state->m_loading;
 		if( at_menu && !screen->m_open )
 			screen->open( );
 		else if( !at_menu && screen->m_open )
 			screen->close( );
 		else if( screen->m_open && screen->m_sources.m_actions.m_board_revision &&
-		         screen->m_sources.m_actions.m_board_revision( screen->m_sources.m_actions.m_context ) != screen->m_board_revision )
+		         screen->m_sources.m_actions.m_board_revision( screen->m_sources.m_actions.m_context ) !=
+		             screen->m_board_revision )
 			screen->refresh( );
 		// the next picture, every ChamberBackdrop::slide_seconds.
 		if( screen->m_open && screen->m_backdrop.tick( event.m_frame_time ) )

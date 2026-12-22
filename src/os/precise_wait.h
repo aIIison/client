@@ -2,7 +2,7 @@
 
 #include <chrono>
 
-// a precise wait for the frame limiter (#1168), next to os.h like
+// a precise wait for the frame limiter, next to os.h like
 // raw_input.h. the engine's own fps_max wait sleeps 1 ms at a time while more
 // than 2.25 ms remain and spins the rest, so it keeps a core busy and spins
 // the whole wait at caps near 1000. this one sleeps on a high-resolution

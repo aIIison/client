@@ -156,9 +156,12 @@ namespace p2sr::demos {
 		}
 
 		// what an entity hangs on, up to the last, each once.
-		void add_parents( const std::unordered_map< std::int32_t, std::int32_t >& parents, std::int32_t entity, std::vector< track_parent_t >& out ) {
-			for( auto found = parents.find( entity ); entity > 0 && found != parents.end( ) && found->second > 0; found = parents.find( entity ) ) {
-				if( std::any_of( out.begin( ), out.end( ), [ entity ]( const track_parent_t& one ) { return one.m_entity == entity; } ) )
+		void add_parents( const std::unordered_map< std::int32_t, std::int32_t >& parents, std::int32_t entity,
+		                  std::vector< track_parent_t >& out ) {
+			for( auto found = parents.find( entity ); entity > 0 && found != parents.end( ) && found->second > 0;
+			     found      = parents.find( entity ) ) {
+				if( std::any_of( out.begin( ), out.end( ),
+				                 [ entity ]( const track_parent_t& one ) { return one.m_entity == entity; } ) )
 					return;
 				out.push_back( { entity, found->second } );
 				entity = found->second;
@@ -186,90 +189,95 @@ namespace p2sr::demos {
 			std::vector< std::int32_t >   view_ticks;                 // each packet's server tick, -1 without one
 			std::int32_t                  seen_until[ 2 ]{ -1, -1 };  // the last tick each player was in view on
 			bool                          seen[ 2 ]{ };
-			const bool                    walked = walk_frames( bytes, size, header_size, false, [ & ]( const frame_t& frame ) {
-                switch( frame.m_command ) {
-                case command_user_command: {
-                    demo_usercmd_t command{ frame.m_tick, frame.m_slot, {} };
-                    decode_usercmd( frame.m_body, frame.m_body_size, command.m_command );
-                    if( frame.m_slot < 2 && command.m_command.m_tick > 0 )
-                        command_ticks[ frame.m_slot ] = command.m_command.m_tick;
-                    if( frame.m_tick >= 0 )
-                        commands.push_back( command );
-                    break;
-                }
-                case command_data_tables:
-                    if( !reading->m_entities.read_tables( frame.m_body, frame.m_body_size ) )
-                        reading->m_failed = true;
-                    break;
-                case command_string_table:
-                    if( !reading->m_entities.read_string_tables( frame.m_body, frame.m_body_size ) )
-                        reading->m_failed = true;
-                    break;
-                case command_signon:
-                case command_packet: {
-                    reading->m_server_tick = -1;
-                    if( !walk_messages( frame.m_body, frame.m_body_size, &on_message, reading.get( ) ) ) {
-                        reading->m_failed = true;
-                        break;
-                    }
-                    if( frame.m_command != command_packet || frame.m_tick < 0 )
-                        break;
+			const bool walked = walk_frames( bytes, size, header_size, false, [ & ]( const frame_t& frame ) {
+				switch( frame.m_command ) {
+				case command_user_command: {
+					demo_usercmd_t command{ frame.m_tick, frame.m_slot, {} };
+					decode_usercmd( frame.m_body, frame.m_body_size, command.m_command );
+					if( frame.m_slot < 2 && command.m_command.m_tick > 0 )
+						command_ticks[ frame.m_slot ] = command.m_command.m_tick;
+					if( frame.m_tick >= 0 )
+						commands.push_back( command );
+					break;
+				}
+				case command_data_tables:
+					if( !reading->m_entities.read_tables( frame.m_body, frame.m_body_size ) )
+						reading->m_failed = true;
+					break;
+				case command_string_table:
+					if( !reading->m_entities.read_string_tables( frame.m_body, frame.m_body_size ) )
+						reading->m_failed = true;
+					break;
+				case command_signon:
+				case command_packet: {
+					reading->m_server_tick = -1;
+					if( !walk_messages( frame.m_body, frame.m_body_size, &on_message, reading.get( ) ) ) {
+						reading->m_failed = true;
+						break;
+					}
+					if( frame.m_command != command_packet || frame.m_tick < 0 )
+						break;
 
-                    for( std::size_t slot = 0; slot < command_infos; ++slot ) {
-                        const std::uint8_t* info = frame.m_info + slot * command_info_bytes;
-                        view_t              view{ };
-                        std::memcpy( &view.m_position, info + info_origin, sizeof( view.m_position ) );
-                        std::memcpy( &view.m_angles, info + info_angles, sizeof( view.m_angles ) );
-                        view.m_command_tick = command_ticks[ slot ];
-                        views[ slot ].push_back( view );
-                    }
-                    view_ticks.push_back( reading->m_server_tick );
+					for( std::size_t slot = 0; slot < command_infos; ++slot ) {
+						const std::uint8_t* info = frame.m_info + slot * command_info_bytes;
+						view_t              view{ };
+						std::memcpy( &view.m_position, info + info_origin, sizeof( view.m_position ) );
+						std::memcpy( &view.m_angles, info + info_angles, sizeof( view.m_angles ) );
+						view.m_command_tick = command_ticks[ slot ];
+						views[ slot ].push_back( view );
+					}
+					view_ticks.push_back( reading->m_server_tick );
 
-                    // the players the server sent: each in view at this tick.
-                    const std::int32_t tick = reading->m_server_tick;
-                    for( std::size_t index = 0; index < 2 && tick >= 0; ++index ) {
-                        player_t& player = reading->m_players[ index ];
-                        vector_t  position{ };
-                        if( !player.m_in_view || !player.m_origin.position( position ) )
-                            continue;
-                        if( player.m_split_xy )
-                            position.m_z = player.m_height;
-                        std::vector< track_gap_t >& gaps = both.m_tracks[ index ].m_gaps;
-                        if( !gaps.empty( ) && gaps.back( ).m_to < 0 )
-                            gaps.back( ).m_to = tick;
-                        const track_moment_t moment{ tick, position, { player.m_pitch, player.m_yaw, 0.0f }, player.m_ducked || ( player.m_flags & flag_ducking ) != 0 };
-                        add_moment( both.m_tracks[ index ].m_moments, moment );
-                        std::vector< track_ground_t >& grounds = both.m_tracks[ index ].m_grounds;
-                        const char*                    under   = reading->m_entities.entity_class( player.m_ground );
-                        const std::int32_t             ground  = under && std::strcmp( under, "CPSCollisionEntity" ) == 0 ? 0 : player.m_ground;
-                        if( grounds.empty( ) || grounds.back( ).m_entity != ground )
-                            grounds.push_back( { tick, ground } );
-                        add_parents( reading->m_parents, ground, both.m_tracks[ index ].m_parents );
-                        std::vector< track_ground_t >& funnels = both.m_tracks[ index ].m_funnels;
-                        if( funnels.empty( ) ? player.m_funnel >= 0 : funnels.back( ).m_entity != player.m_funnel )
-                            funnels.push_back( { tick, player.m_funnel } );
-                        if( player.m_trip )
-                            both.m_tracks[ index ].m_trips.push_back( tick );
-                        player.m_trip = false;
-                        if( player.m_died )
-                            both.m_tracks[ index ].m_deaths.push_back( tick );
-                        player.m_died       = false;
-                        seen[ index ]       = true;
-                        seen_until[ index ] = tick;
-                    }
-                    // one that left the view since: a gap from its last tick.
-                    for( std::size_t index = 0; index < 2 && tick >= 0; ++index ) {
-                        robot_track_t& track = both.m_tracks[ index ];
-                        if( seen[ index ] && !reading->m_players[ index ].m_in_view && ( track.m_gaps.empty( ) || track.m_gaps.back( ).m_to >= 0 ) )
-                            track.m_gaps.push_back( { seen_until[ index ], -1 } );
-                    }
-                    break;
-                }
-                default:
-                    break;
-                }
-                return !reading->m_failed;
-            } );
+					// the players the server sent: each in view at this tick.
+					const std::int32_t tick = reading->m_server_tick;
+					for( std::size_t index = 0; index < 2 && tick >= 0; ++index ) {
+						player_t& player = reading->m_players[ index ];
+						vector_t  position{ };
+						if( !player.m_in_view || !player.m_origin.position( position ) )
+							continue;
+						if( player.m_split_xy )
+							position.m_z = player.m_height;
+						std::vector< track_gap_t >& gaps = both.m_tracks[ index ].m_gaps;
+						if( !gaps.empty( ) && gaps.back( ).m_to < 0 )
+							gaps.back( ).m_to = tick;
+						const track_moment_t moment{ tick,
+						                             position,
+						                             { player.m_pitch, player.m_yaw, 0.0f },
+						                             player.m_ducked || ( player.m_flags & flag_ducking ) != 0 };
+						add_moment( both.m_tracks[ index ].m_moments, moment );
+						std::vector< track_ground_t >& grounds = both.m_tracks[ index ].m_grounds;
+						const char*                    under   = reading->m_entities.entity_class( player.m_ground );
+						const std::int32_t             ground =
+                            under && std::strcmp( under, "CPSCollisionEntity" ) == 0 ? 0 : player.m_ground;
+						if( grounds.empty( ) || grounds.back( ).m_entity != ground )
+							grounds.push_back( { tick, ground } );
+						add_parents( reading->m_parents, ground, both.m_tracks[ index ].m_parents );
+						std::vector< track_ground_t >& funnels = both.m_tracks[ index ].m_funnels;
+						if( funnels.empty( ) ? player.m_funnel >= 0 : funnels.back( ).m_entity != player.m_funnel )
+							funnels.push_back( { tick, player.m_funnel } );
+						if( player.m_trip )
+							both.m_tracks[ index ].m_trips.push_back( tick );
+						player.m_trip = false;
+						if( player.m_died )
+							both.m_tracks[ index ].m_deaths.push_back( tick );
+						player.m_died       = false;
+						seen[ index ]       = true;
+						seen_until[ index ] = tick;
+					}
+					// one that left the view since: a gap from its last tick.
+					for( std::size_t index = 0; index < 2 && tick >= 0; ++index ) {
+						robot_track_t& track = both.m_tracks[ index ];
+						if( seen[ index ] && !reading->m_players[ index ].m_in_view &&
+						    ( track.m_gaps.empty( ) || track.m_gaps.back( ).m_to >= 0 ) )
+							track.m_gaps.push_back( { seen_until[ index ], -1 } );
+					}
+					break;
+				}
+				default:
+					break;
+				}
+				return !reading->m_failed;
+			} );
 
 			// who recorded it, and whether the second slot played too.
 			both.m_recording            = recording_robot( bytes, size );
@@ -297,13 +305,15 @@ namespace p2sr::demos {
 			};
 
 			// the entity moments of each robot, kept for the crouch of its view.
-			const std::vector< track_moment_t > entity_moments[ 2 ]{ both.m_tracks[ 0 ].m_moments, both.m_tracks[ 1 ].m_moments };
+			const std::vector< track_moment_t > entity_moments[ 2 ]{ both.m_tracks[ 0 ].m_moments,
+			                                                         both.m_tracks[ 1 ].m_moments };
 			for( std::size_t index = 0; index < 2; ++index )
 				both.m_tracks[ index ].m_robot = index == 0 ? robot_t::blue : robot_t::orange;
 			if( recording.m_robot != robot_t::none ) {
 				take_view( 0, recording.m_robot, track_source_t::own );
 				if( recording.m_split_screen )
-					take_view( 1, recording.m_robot == robot_t::blue ? robot_t::orange : robot_t::blue, track_source_t::split_screen );
+					take_view( 1, recording.m_robot == robot_t::blue ? robot_t::orange : robot_t::blue,
+					           track_source_t::split_screen );
 			}
 			for( std::size_t index = 0; index < 2; ++index ) {
 				robot_track_t& track = both.m_tracks[ index ];
@@ -313,9 +323,9 @@ namespace p2sr::demos {
 					continue;
 				// a view's crouch: its entity's last before each moment.
 				for( track_moment_t& moment : track.m_moments ) {
-					const auto after = std::upper_bound( entity_moments[ index ].begin( ), entity_moments[ index ].end( ), moment.m_tick, []( std::int32_t wanted, const track_moment_t& one ) {
-						return wanted < one.m_tick;
-					} );
+					const auto after = std::upper_bound(
+					    entity_moments[ index ].begin( ), entity_moments[ index ].end( ), moment.m_tick,
+					    []( std::int32_t wanted, const track_moment_t& one ) { return wanted < one.m_tick; } );
 					if( after != entity_moments[ index ].begin( ) )
 						moment.m_ducked = std::prev( after )->m_ducked;
 				}
@@ -330,9 +340,9 @@ namespace p2sr::demos {
 		// where a track had the robot at a tick: its last moment by then,
 		// unless it was out of view; false then or before its first.
 		bool position_at( const robot_track_t& track, std::int32_t tick, vector_t& position ) noexcept {
-			const auto after = std::upper_bound( track.m_moments.begin( ), track.m_moments.end( ), tick, []( std::int32_t wanted, const track_moment_t& one ) {
-				return wanted < one.m_tick;
-			} );
+			const auto after = std::upper_bound(
+			    track.m_moments.begin( ), track.m_moments.end( ), tick,
+			    []( std::int32_t wanted, const track_moment_t& one ) { return wanted < one.m_tick; } );
 			if( after == track.m_moments.begin( ) )
 				return false;
 			for( const track_gap_t& gap : track.m_gaps ) {
@@ -346,9 +356,9 @@ namespace p2sr::demos {
 
 	namespace {
 		std::int32_t entity_at( const std::vector< track_ground_t >& changes, std::int32_t tick ) noexcept {
-			const auto after = std::upper_bound( changes.begin( ), changes.end( ), tick, []( std::int32_t wanted, const track_ground_t& one ) {
-				return wanted < one.m_tick;
-			} );
+			const auto after = std::upper_bound(
+			    changes.begin( ), changes.end( ), tick,
+			    []( std::int32_t wanted, const track_ground_t& one ) { return wanted < one.m_tick; } );
 			return after == changes.begin( ) ? -1 : std::prev( after )->m_entity;
 		}
 	}
@@ -360,7 +370,9 @@ namespace p2sr::demos {
 	bool hangs_on( const robot_track_t& track, std::int32_t entity, std::int32_t other ) noexcept {
 		// each entity has one parent in the list at most, and no parent is its own child.
 		for( std::size_t depth = 0; entity != other && depth <= track.m_parents.size( ); ++depth ) {
-			const auto found = std::find_if( track.m_parents.begin( ), track.m_parents.end( ), [ entity ]( const track_parent_t& one ) { return one.m_entity == entity; } );
+			const auto found =
+			    std::find_if( track.m_parents.begin( ), track.m_parents.end( ),
+			                  [ entity ]( const track_parent_t& one ) { return one.m_entity == entity; } );
 			if( found == track.m_parents.end( ) )
 				return false;
 			entity = found->m_parent;
@@ -383,9 +395,11 @@ namespace p2sr::demos {
 		const auto   add  = [ & ]( const robot_track_t& of, std::int32_t until ) {
             if( const std::int32_t ground = entity_at( of.m_grounds, from ); from > of.m_grounds.front( ).m_tick )
                 out.push_back( { from, ground } );
-            std::copy_if( of.m_grounds.begin( ), of.m_grounds.end( ), std::back_inserter( out ), [ & ]( const track_ground_t& one ) {
-                return one.m_tick >= from && one.m_tick < until && ( out.empty( ) || one.m_tick > out.back( ).m_tick );
-            } );
+            std::copy_if( of.m_grounds.begin( ), of.m_grounds.end( ), std::back_inserter( out ),
+			                 [ & ]( const track_ground_t& one ) {
+                              return one.m_tick >= from && one.m_tick < until &&
+                                     ( out.empty( ) || one.m_tick > out.back( ).m_tick );
+                          } );
             from = until;
 		};
 		for( const track_gap_t& gap : unseen ) {
@@ -399,12 +413,11 @@ namespace p2sr::demos {
 	}
 
 	void continue_track( robot_track_t& track, const robot_track_t& seen ) {
-		const std::int32_t end   = track.m_moments.empty( ) ? std::numeric_limits< std::int32_t >::min( ) : track.m_moments.back( ).m_tick;
-		const auto         after = [ end ]( const auto& one ) {
-            return one.m_tick > end;
-		};
-		const auto add = [ & ]( auto& to, const auto& from ) {
-			std::copy_if( from.begin( ), from.end( ), std::back_inserter( to ), after );
+		const std::int32_t end   = track.m_moments.empty( ) ? std::numeric_limits< std::int32_t >::min( )
+		                                                    : track.m_moments.back( ).m_tick;
+		const auto         after = [ end ]( const auto& one ) { return one.m_tick > end; };
+		const auto         add   = [ & ]( auto& to, const auto& from ) {
+            std::copy_if( from.begin( ), from.end( ), std::back_inserter( to ), after );
 		};
 		add( track.m_moments, seen.m_moments );
 		add( track.m_portals, seen.m_portals );
@@ -412,9 +425,7 @@ namespace p2sr::demos {
 		add( track.m_grounds, seen.m_grounds );
 		track.m_parents.insert( track.m_parents.end( ), seen.m_parents.begin( ), seen.m_parents.end( ) );
 		add( track.m_funnels, seen.m_funnels );
-		const auto later = [ end ]( std::int32_t tick ) {
-			return tick > end;
-		};
+		const auto later = [ end ]( std::int32_t tick ) { return tick > end; };
 		std::copy_if( seen.m_trips.begin( ), seen.m_trips.end( ), std::back_inserter( track.m_trips ), later );
 		std::copy_if( seen.m_deaths.begin( ), seen.m_deaths.end( ), std::back_inserter( track.m_deaths ), later );
 		for( const track_gap_t& gap : seen.m_gaps ) {
@@ -475,8 +486,10 @@ namespace p2sr::demos {
 		std::vector< gate_change_t > changes;
 		read_gate_changes( bytes, size, 0, changes );
 		for( const gate_change_t& change : changes ) {
-			if( change.m_kind == gate_kind_t::portal && change.m_prop == gate_prop_t::activated && change.m_owner == entity )
-				track.m_portals.push_back( { change.m_tick, change.m_portal, change.m_value != 0, change.m_position, change.m_angles } );
+			if( change.m_kind == gate_kind_t::portal && change.m_prop == gate_prop_t::activated &&
+			    change.m_owner == entity )
+				track.m_portals.push_back(
+				    { change.m_tick, change.m_portal, change.m_value != 0, change.m_position, change.m_angles } );
 		}
 
 		// its buttons: each that went down while it was the nearer robot,
@@ -496,7 +509,8 @@ namespace p2sr::demos {
 			vector_t   mine{ }, theirs{ };
 			const bool known_mine   = position_at( track, press.m_tick, mine );
 			const bool known_theirs = position_at( other, press.m_tick, theirs );
-			const bool by_it        = known_mine && ( !known_theirs || apart( mine, press.m_position ) <= apart( theirs, press.m_position ) );
+			const bool by_it        = known_mine && ( !known_theirs ||
+                                               apart( mine, press.m_position ) <= apart( theirs, press.m_position ) );
 			if( by_it ) {
 				if( down_by_it == held.end( ) )
 					held.push_back( press.m_entity );
@@ -513,6 +527,7 @@ namespace p2sr::demos {
 			track = { };
 			return false;
 		}
-		return read_robot_track( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), robot, track );
+		return read_robot_track( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), robot,
+		                         track );
 	}
 }

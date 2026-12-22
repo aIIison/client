@@ -53,7 +53,8 @@ namespace p2sr {
 		// control, or the row has none.
 		Rml::Element* clicked_field( Rml::Element* element ) {
 			for( ; element; element = element->GetParentNode( ) ) {
-				if( element->GetTagName( ) == "input" || element->HasAttribute( "data-event-click" ) || element->HasAttribute( "data-event-keycapture" ) )
+				if( element->GetTagName( ) == "input" || element->HasAttribute( "data-event-click" ) ||
+				    element->HasAttribute( "data-event-keycapture" ) )
 					return nullptr;
 				if( element->HasAttribute( "number-row" ) )
 					return field_in( element );
@@ -109,7 +110,8 @@ namespace p2sr {
 			}
 
 			static void key( Rml::Element& field, Rml::Event& event ) {
-				const field_action_t action = field_key( event.GetParameter< int >( "key_identifier", 0 ), field.HasAttribute( "data-event-step" ) );
+				const field_action_t action = field_key( event.GetParameter< int >( "key_identifier", 0 ),
+				                                         field.HasAttribute( "data-event-step" ) );
 				const bool           edited = field.HasAttribute( edited_attribute );
 				if( action.m_key != field_key_t::cancel && action.m_key != field_key_t::stepped )
 					return;
@@ -127,9 +129,10 @@ namespace p2sr {
 				if( edited )
 					send( field, field.GetAttribute< Rml::String >( "value", "" ) );
 				const bool shift = action.m_large || event.GetParameter< bool >( "shift_key", false );
-				field.DispatchEvent( "step", { { "direction", Rml::Variant( static_cast< int >( action.m_direction ) ) },
-				                               { "shift_key", Rml::Variant( shift ) },
-				                               { "alt_key", Rml::Variant( event.GetParameter< bool >( "alt_key", false ) ) } } );
+				field.DispatchEvent(
+				    "step", { { "direction", Rml::Variant( static_cast< int >( action.m_direction ) ) },
+				              { "shift_key", Rml::Variant( shift ) },
+				              { "alt_key", Rml::Variant( event.GetParameter< bool >( "alt_key", false ) ) } } );
 			}
 		};
 	}
@@ -170,7 +173,8 @@ namespace p2sr {
 
 		std::string report;
 		for( std::size_t index = 0; index < fields.size( ); ++index )
-			report += "[p2sr] ui probe   field " + std::to_string( index ) + ": \"" + fields[ index ]->GetAttribute< Rml::String >( "value", "" ) + "\"\n";
+			report += "[p2sr] ui probe   field " + std::to_string( index ) + ": \"" +
+			          fields[ index ]->GetAttribute< Rml::String >( "value", "" ) + "\"\n";
 
 		// "type <field> <text>" ends with Enter, "leave <field> <text>" by
 		// taking the focus away, "keys <field> <text>" not at all; the text
@@ -202,8 +206,10 @@ namespace p2sr {
 			context->ProcessKeyDown( Rml::Input::KI_RETURN, 0 );
 		else if( verb == "leave" )
 			target->Blur( );
-		report += "[p2sr] ui probe   " + std::string( enter ? "pressed Enter" : verb == "leave" ? "left the field"
-		                                                                                        : "still in the field" ) +
+		report += "[p2sr] ui probe   " +
+		          std::string( enter             ? "pressed Enter"
+		                       : verb == "leave" ? "left the field"
+		                                         : "still in the field" ) +
 		          "; the next probe shows the value\n";
 
 		return report;
@@ -212,8 +218,7 @@ namespace p2sr {
 	namespace {
 		class FocusField final : public Rml::Element {
 		public:
-			explicit FocusField( const Rml::String& tag )
-			    : Rml::Element( tag ) {
+			explicit FocusField( const Rml::String& tag ) : Rml::Element( tag ) {
 			}
 
 		protected:

@@ -14,7 +14,7 @@ namespace p2sr {
 		struct engine_signatures_t;
 	}
 
-	// the engine's reload of a changed sound (#416, docs/re/modpacks.md
+	// the engine's reload of a changed sound (docs/re/modpacks.md
 	// "Sounds"). the engine keeps every sound it has played in a table, each
 	// with its CAudioSource: the header it read, and its data in the wave
 	// data cache (or streamed from the open file); and a cache of headers by
@@ -50,8 +50,8 @@ namespace p2sr {
 
 		// every sound the engine has loaded whose file contains( name ) is
 		// true for, as "sound/<path>" in the game's layout (lowercase, '/').
-		// only while no map is loaded, and not in the frame one was left
-		// (#459): with a map loaded the header cache's rebuild goes into the
+		// only while no map is loaded, and not in the frame one was left:
+		// with a map loaded the header cache's rebuild goes into the
 		// map's own cache, which the level's shutdown tears down.
 		result_t reload( contains_fn_t contains, void* context );
 

@@ -5,7 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// pictures made at run time (a Steam friend's avatar, #314) that documents
+// pictures made at run time (a Steam friend's avatar) that documents
 // show like image files: add the pixels under a name, then point an img's
 // src (or a decorator) at the name's source, "?p2sr/image/<name>". The
 // renderer turns the pixels into a texture the first time a document draws
@@ -23,9 +23,10 @@ namespace p2sr {
 
 	// keep a copy of straight-alpha RGBA pixels (rows top first) under name,
 	// replacing a picture of the same name. nearest: drawn scaled nearest
-	// pixel, crisp, instead of filtered (#1415). any thread; never per
+	// pixel, crisp, instead of filtered. any thread; never per
 	// frame: it allocates and locks. false for a bad name or size.
-	bool add_ui_image( const char* name, std::int32_t width, std::int32_t height, const std::uint8_t* rgba, bool nearest = false );
+	bool add_ui_image( const char* name, std::int32_t width, std::int32_t height, const std::uint8_t* rgba,
+	                   bool nearest = false );
 
 	// drop the picture, and the texture the renderer made of it.
 	void remove_ui_image( const char* name );

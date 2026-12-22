@@ -4,7 +4,7 @@
 
 #include <cstdint>
 
-// the signed-in Steam account, read at startup (#495) through the Steam
+// the signed-in Steam account, read at startup through the Steam
 // API's flat exports, so it is known in the main menu instead of only once a
 // map loads (docs/re/steam_user.md). SteamAPI_SteamUser_v021 answers the
 // ISteamUser021 interface, null until the game has initialised Steam;

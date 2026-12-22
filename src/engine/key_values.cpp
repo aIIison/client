@@ -35,7 +35,8 @@ namespace p2sr::sdk {
 			}
 
 			const char* start = cursor;
-			while( *cursor && *cursor != ' ' && *cursor != '\t' && *cursor != '\r' && *cursor != '\n' && *cursor != '{' && *cursor != '}' && *cursor != '"' )
+			while( *cursor && *cursor != ' ' && *cursor != '\t' && *cursor != '\r' && *cursor != '\n' &&
+			       *cursor != '{' && *cursor != '}' && *cursor != '"' )
 				++cursor;
 			token = { start, static_cast< std::size_t >( cursor - start ), false };
 			return true;
@@ -65,8 +66,9 @@ namespace p2sr::sdk {
 		if( !node || !symbols.m_name )
 			return "";
 
-		const std::int32_t case_sensitive = static_cast< std::int32_t >( ( node->m_key >> 24 ) | ( static_cast< std::uint32_t >( node->m_key_case_high ) << 8 ) );
-		const char*        name           = symbols.m_name( symbols.m_context, case_sensitive );
+		const std::int32_t case_sensitive = static_cast< std::int32_t >(
+		    ( node->m_key >> 24 ) | ( static_cast< std::uint32_t >( node->m_key_case_high ) << 8 ) );
+		const char* name = symbols.m_name( symbols.m_context, case_sensitive );
 		return name ? name : "";
 	}
 
@@ -93,12 +95,14 @@ namespace p2sr::sdk {
 		return node;
 	}
 
-	const char* key_text( const key_symbols_t& symbols, const key_values_t* node, const char* path, const char* fallback ) noexcept {
+	const char* key_text( const key_symbols_t& symbols, const key_values_t* node, const char* path,
+	                      const char* fallback ) noexcept {
 		const key_values_t* key = find_key( symbols, node, path );
 		return key && key->m_type == key_values_t::type_string && key->m_string ? key->m_string : fallback;
 	}
 
-	std::int32_t key_integer( const key_symbols_t& symbols, const key_values_t* node, const char* path, std::int32_t fallback ) noexcept {
+	std::int32_t key_integer( const key_symbols_t& symbols, const key_values_t* node, const char* path,
+	                          std::int32_t fallback ) noexcept {
 		const key_values_t* key = find_key( symbols, node, path );
 		if( !key )
 			return fallback;
@@ -112,7 +116,8 @@ namespace p2sr::sdk {
 			return static_cast< std::int32_t >( value );
 		}
 		case key_values_t::type_uint64:
-			return static_cast< std::int32_t >( key_uint64( symbols, key, "", static_cast< std::uint64_t >( fallback ) ) );
+			return static_cast< std::int32_t >(
+			    key_uint64( symbols, key, "", static_cast< std::uint64_t >( fallback ) ) );
 		case key_values_t::type_string:
 			return key->m_string ? static_cast< std::int32_t >( std::strtol( key->m_string, nullptr, 10 ) ) : fallback;
 		default:
@@ -120,7 +125,8 @@ namespace p2sr::sdk {
 		}
 	}
 
-	std::uint64_t key_uint64( const key_symbols_t& symbols, const key_values_t* node, const char* path, std::uint64_t fallback ) noexcept {
+	std::uint64_t key_uint64( const key_symbols_t& symbols, const key_values_t* node, const char* path,
+	                          std::uint64_t fallback ) noexcept {
 		const key_values_t* key = find_key( symbols, node, path );
 		if( !key )
 			return fallback;
@@ -153,7 +159,8 @@ namespace p2sr::sdk {
 		return kept;
 	}
 
-	key_values_t* KeyValuesBuilder::node( const key_symbols_t& symbols, const char* name, std::size_t length ) noexcept {
+	key_values_t* KeyValuesBuilder::node( const key_symbols_t& symbols, const char* name,
+	                                      std::size_t length ) noexcept {
 		const char* kept = keep( name, length );
 		if( !kept || m_node_count >= max_nodes || !symbols.m_symbol )
 			return nullptr;

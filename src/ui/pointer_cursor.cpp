@@ -13,7 +13,8 @@ namespace p2sr {
 
 		// the arrow's outline with its tip at 0, 0, y down, in units of
 		// height / 600 pixels: 44 pixels tall on a 1440 pixel high picture.
-		constexpr point_t arrow[]{ { 0.0f, 0.0f }, { 0.0f, 16.0f }, { 3.8f, 12.4f }, { 6.4f, 18.4f }, { 8.9f, 17.4f }, { 6.4f, 11.6f }, { 11.3f, 11.6f } };
+		constexpr point_t arrow[]{ { 0.0f, 0.0f },  { 0.0f, 16.0f }, { 3.8f, 12.4f }, { 6.4f, 18.4f },
+		                           { 8.9f, 17.4f }, { 6.4f, 11.6f }, { 11.3f, 11.6f } };
 		constexpr int     arrow_points = sizeof( arrow ) / sizeof( arrow[ 0 ] );
 
 		// the distance from x, y to the outline scaled by scale, negative inside.
@@ -22,9 +23,11 @@ namespace p2sr {
 			bool  inside{ };
 			for( int index = 0; index < arrow_points; ++index ) {
 				const point_t a{ arrow[ index ].m_x * scale, arrow[ index ].m_y * scale };
-				const point_t b{ arrow[ ( index + 1 ) % arrow_points ].m_x * scale, arrow[ ( index + 1 ) % arrow_points ].m_y * scale };
+				const point_t b{ arrow[ ( index + 1 ) % arrow_points ].m_x * scale,
+				                 arrow[ ( index + 1 ) % arrow_points ].m_y * scale };
 				const float   ex = b.m_x - a.m_x, ey = b.m_y - a.m_y;
-				const float   t  = std::clamp( ( ( x - a.m_x ) * ex + ( y - a.m_y ) * ey ) / ( ex * ex + ey * ey ), 0.0f, 1.0f );
+				const float   t = std::clamp( ( ( x - a.m_x ) * ex + ( y - a.m_y ) * ey ) / ( ex * ex + ey * ey ), 0.0f,
+				                              1.0f );
 				const float   dx = x - ( a.m_x + ex * t ), dy = y - ( a.m_y + ey * t );
 				nearest = std::min( nearest, std::sqrt( dx * dx + dy * dy ) );
 				if( ( a.m_y > y ) != ( b.m_y > y ) && x < a.m_x + ( y - a.m_y ) * ex / ey )
@@ -62,7 +65,8 @@ namespace p2sr {
 		m_origin        = std::ceil( rim + 1.0f );
 		m_size          = std::ceil( m_origin + 19.0f * scale + shadow + shift_y + 2.0f );
 		const auto side = static_cast< UINT >( m_size );
-		if( FAILED( device->CreateTexture( side, side, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, &m_texture, nullptr ) ) ) {
+		if( FAILED(
+		        device->CreateTexture( side, side, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, &m_texture, nullptr ) ) ) {
 			m_texture = nullptr;
 			return false;
 		}
@@ -71,7 +75,8 @@ namespace p2sr {
 		if( FAILED( m_texture->LockRect( 0, &locked, nullptr, 0 ) ) )
 			return false;
 		for( UINT row = 0; row < side; ++row ) {
-			auto* pixels = reinterpret_cast< std::uint32_t* >( static_cast< std::uint8_t* >( locked.pBits ) + row * static_cast< UINT >( locked.Pitch ) );
+			auto* pixels = reinterpret_cast< std::uint32_t* >( static_cast< std::uint8_t* >( locked.pBits ) +
+			                                                   row * static_cast< UINT >( locked.Pitch ) );
 			for( UINT column = 0; column < side; ++column ) {
 				const float x = static_cast< float >( column ) + 0.5f - m_origin;
 				const float y = static_cast< float >( row ) + 0.5f - m_origin;
@@ -79,7 +84,8 @@ namespace p2sr {
 
 				// a soft shadow below and right, the dark rim, the white face;
 				// premultiplied grey over each other.
-				const float fall   = std::clamp( 1.0f - std::max( signed_distance( x - shift_x, y - shift_y, scale ), 0.0f ) / shadow, 0.0f, 1.0f );
+				const float fall = std::clamp(
+				    1.0f - std::max( signed_distance( x - shift_x, y - shift_y, scale ), 0.0f ) / shadow, 0.0f, 1.0f );
 				float       alpha  = 0.35f * fall * fall;
 				float       grey   = 0.0f;
 				const float dark   = coverage( d - rim );
@@ -88,8 +94,10 @@ namespace p2sr {
 				const float white  = coverage( d );
 				grey               = white + grey * ( 1.0f - white );
 				alpha              = white + alpha * ( 1.0f - white );
-				const auto channel = static_cast< std::uint32_t >( std::lround( alpha > 0.0f ? std::min( grey / alpha, 1.0f ) * 255.0f : 0.0f ) );
-				pixels[ column ]   = static_cast< std::uint32_t >( std::lround( alpha * 255.0f ) ) << 24 | channel << 16 | channel << 8 | channel;
+				const auto channel = static_cast< std::uint32_t >(
+				    std::lround( alpha > 0.0f ? std::min( grey / alpha, 1.0f ) * 255.0f : 0.0f ) );
+				pixels[ column ] = static_cast< std::uint32_t >( std::lround( alpha * 255.0f ) ) << 24 | channel << 16 |
+				                   channel << 8 | channel;
 			}
 		}
 		m_texture->UnlockRect( 0 );
@@ -107,7 +115,10 @@ namespace p2sr {
 		const float    left  = x - m_origin * scale - 0.5f;
 		const float    top   = y - m_origin * scale - 0.5f;
 		const float    size  = m_size * scale;
-		const vertex_t quad[]{ { left, top, 0.0f, 1.0f, 0.0f, 0.0f }, { left + size, top, 0.0f, 1.0f, 1.0f, 0.0f }, { left, top + size, 0.0f, 1.0f, 0.0f, 1.0f }, { left + size, top + size, 0.0f, 1.0f, 1.0f, 1.0f } };
+		const vertex_t quad[]{ { left, top, 0.0f, 1.0f, 0.0f, 0.0f },
+		                       { left + size, top, 0.0f, 1.0f, 1.0f, 0.0f },
+		                       { left, top + size, 0.0f, 1.0f, 0.0f, 1.0f },
+		                       { left + size, top + size, 0.0f, 1.0f, 1.0f, 1.0f } };
 
 		// whatever the UI's drawing set stays as it was.
 		IDirect3DStateBlock9* saved{ };

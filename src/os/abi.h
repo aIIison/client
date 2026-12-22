@@ -42,10 +42,10 @@
 // no ordinary calling convention (see registers_t below). MSVC code needs
 // only 4-byte stack alignment, so the pointer to the saved registers is
 // pushed as is.
-#define P2SR_REGISTER_THUNK( name, dispatch )                                                  \
-	extern "C" void P2SR_CDECL dispatch( ::p2sr::os::registers_t* registers );                 \
-	P2SR_NAKED void P2SR_CDECL name( ) {                                                       \
-		__asm pushad __asm push esp __asm call dispatch __asm add esp, 4 __asm popad __asm ret \
+#define P2SR_REGISTER_THUNK( name, dispatch )                                                                          \
+	extern "C" void P2SR_CDECL dispatch( ::p2sr::os::registers_t* registers );                                         \
+	P2SR_NAKED void P2SR_CDECL name( ) {                                                                               \
+		__asm pushad __asm push esp __asm call dispatch __asm add esp, 4 __asm popad __asm ret                         \
 	}
 
 #elif defined( __GNUC__ )  // GCC and Clang

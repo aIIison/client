@@ -13,7 +13,8 @@ namespace p2sr {
 
 	namespace {
 		// the stock crosshair's extent, the row's default (feature_table.h).
-		constexpr int stock_extent = feature_table[ static_cast< std::size_t >( feature_t::crosshair_pixels ) ].m_default;
+		constexpr int stock_extent =
+		    feature_table[ static_cast< std::size_t >( feature_t::crosshair_pixels ) ].m_default;
 	}
 
 	float crosshair_scale_for( int pixels, int stock_pixels, int reference_height, int screen_height ) noexcept {
@@ -29,7 +30,8 @@ namespace p2sr {
 		const auto pixels = [ scale ]( std::int32_t value ) {
 			return static_cast< std::int32_t >( std::lround( static_cast< float >( value ) * scale ) );
 		};
-		return { pixels( stock.m_dot_gap ), pixels( stock.m_bracket_x ), pixels( stock.m_bracket_y ), stock.m_bracket_scale * scale };
+		return { pixels( stock.m_dot_gap ), pixels( stock.m_bracket_x ), pixels( stock.m_bracket_y ),
+		         stock.m_bracket_scale * scale };
 	}
 
 	CrosshairScale::~CrosshairScale( ) {
@@ -49,7 +51,8 @@ namespace p2sr {
 		if( !slot )
 			return false;
 
-		const std::ptrdiff_t xrefs[]{ game->xref_crosshair_dot_gap, game->xref_crosshair_bracket_x, game->xref_crosshair_bracket_y, game->xref_crosshair_bracket_scale };
+		const std::ptrdiff_t xrefs[]{ game->xref_crosshair_dot_gap, game->xref_crosshair_bracket_x,
+		                              game->xref_crosshair_bracket_y, game->xref_crosshair_bracket_scale };
 		for( std::size_t index = 0; index < m_fields.size( ); ++index ) {
 			m_fields[ index ] = apply_scheme.operand< std::int32_t >( xrefs[ index ] );
 			// a field of a panel, not past a few kilobytes into it.
@@ -66,7 +69,7 @@ namespace p2sr {
 			return false;
 		}
 		// a row or hidden brackets set before the fixes installed (a saved
-		// setting at start-up, #1001) reach the panels built before then.
+		// setting at start-up) reach the panels built before then.
 		refresh( );
 		return true;
 	}
@@ -165,8 +168,9 @@ namespace p2sr {
 		// one line when the drawn scale changes; the game tests read it.
 		if( m_reported != scale ) {
 			m_reported = scale;
-			console_detail( "[p2sr] crosshair_pixels: drawn at %.3fx on a %d px high window (dots %d px from the centre, %d px across)\n", scale, height, sizes.m_dot_gap,
-			                2 * sizes.m_dot_gap + 1 );
+			console_detail( "[p2sr] crosshair_pixels: drawn at %.3fx on a %d px high window (dots %d px from the "
+			                "centre, %d px across)\n",
+			                scale, height, sizes.m_dot_gap, 2 * sizes.m_dot_gap + 1 );
 		}
 	}
 

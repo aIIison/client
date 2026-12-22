@@ -16,7 +16,8 @@ namespace p2sr {
 		};
 
 		// write only while the caller still owns the expected bytes.
-		write_result_t write_bytes( void* address, const void* expected, const void* replacement, size_t size, os::protection_t protection ) {
+		write_result_t write_bytes( void* address, const void* expected, const void* replacement, size_t size,
+		                            os::protection_t protection ) {
 			os::protection_t old_protection{ };
 			if( !os::protect( address, size, protection, &old_protection ) )
 				return write_result_t::protection_failed;
@@ -81,7 +82,8 @@ namespace p2sr {
 
 		// restore only while our replacement still owns the entry, and only
 		// while its image is mapped: an unloaded one has nothing to restore.
-		write_result_t result{ m_owner.mapped( ) ? write_method( m_method, m_replacement, m_previous ) : write_result_t::written };
+		write_result_t result{ m_owner.mapped( ) ? write_method( m_method, m_replacement, m_previous )
+		                                         : write_result_t::written };
 		if( result == write_result_t::protection_failed )
 			return false;
 
@@ -108,7 +110,8 @@ namespace p2sr {
 		if( m_patched.empty( ) )
 			return false;
 
-		m_installed = write_bytes( m_address, m_original.data( ), m_patched.data( ), m_patched.size( ), os::protection_t::read_write_execute ) == write_result_t::written;
+		m_installed = write_bytes( m_address, m_original.data( ), m_patched.data( ), m_patched.size( ),
+		                           os::protection_t::read_write_execute ) == write_result_t::written;
 		if( !m_installed )
 			m_address = nullptr;
 
@@ -121,7 +124,10 @@ namespace p2sr {
 
 		// a later owner wins; never overwrite bytes changed after installation,
 		// nor an image that's unloaded.
-		write_result_t result{ m_owner.mapped( ) ? write_bytes( m_address, m_patched.data( ), m_original.data( ), m_original.size( ), os::protection_t::read_write_execute ) : write_result_t::written };
+		write_result_t result{ m_owner.mapped( )
+		                           ? write_bytes( m_address, m_patched.data( ), m_original.data( ), m_original.size( ),
+		                                          os::protection_t::read_write_execute )
+		                           : write_result_t::written };
 		if( result == write_result_t::protection_failed )
 			return false;
 
@@ -134,7 +140,8 @@ namespace p2sr {
 		remove( );
 	}
 
-	bool BytePatch::install( void* address, const std::vector< std::uint8_t >& expected, const std::vector< std::uint8_t >& replacement ) {
+	bool BytePatch::install( void* address, const std::vector< std::uint8_t >& expected,
+	                         const std::vector< std::uint8_t >& replacement ) {
 		if( m_installed || !address || expected.empty( ) || expected.size( ) != replacement.size( ) )
 			return false;
 
@@ -143,7 +150,8 @@ namespace p2sr {
 		m_original = expected;
 		m_patched  = replacement;
 
-		m_installed = write_bytes( m_address, m_original.data( ), m_patched.data( ), m_patched.size( ), os::protection_t::read_write_execute ) == write_result_t::written;
+		m_installed = write_bytes( m_address, m_original.data( ), m_patched.data( ), m_patched.size( ),
+		                           os::protection_t::read_write_execute ) == write_result_t::written;
 		if( !m_installed )
 			m_address = nullptr;
 
@@ -156,7 +164,10 @@ namespace p2sr {
 
 		// a later owner wins; never overwrite bytes changed after installation,
 		// nor an image that's unloaded.
-		write_result_t result{ m_owner.mapped( ) ? write_bytes( m_address, m_patched.data( ), m_original.data( ), m_original.size( ), os::protection_t::read_write_execute ) : write_result_t::written };
+		write_result_t result{ m_owner.mapped( )
+		                           ? write_bytes( m_address, m_patched.data( ), m_original.data( ), m_original.size( ),
+		                                          os::protection_t::read_write_execute )
+		                           : write_result_t::written };
 		if( result == write_result_t::protection_failed )
 			return false;
 

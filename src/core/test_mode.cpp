@@ -93,9 +93,11 @@ namespace p2sr {
 			} else if( word == "p2sr_expect_state" ) {
 				step.m_kind = test_step_kind_t::expect_state;
 				split_word( rest, step.m_text, step.m_value );
-				if( step.m_text != "map" && step.m_text != "challenge_mode" && step.m_text != "loading" && step.m_text != "demo_playback" && step.m_text != "coop_role" &&
-				    step.m_text != "partner" ) {
-					error = where + "p2sr_expect_state checks map, challenge_mode, loading, demo_playback, coop_role or partner";
+				if( step.m_text != "map" && step.m_text != "challenge_mode" && step.m_text != "loading" &&
+				    step.m_text != "demo_playback" && step.m_text != "coop_role" && step.m_text != "partner" ) {
+					error =
+					    where +
+					    "p2sr_expect_state checks map, challenge_mode, loading, demo_playback, coop_role or partner";
 					return false;
 				}
 			} else if( word == "p2sr_pass" ) {
@@ -126,7 +128,8 @@ namespace p2sr {
 		std::string text;
 		if( !read_file( script_path ? script_path : "", text ) ) {
 			if( log )
-				log( ( std::string( "[p2sr] test FAIL: can't read the script " ) + ( script_path ? script_path : "" ) ).c_str( ) );
+				log( ( std::string( "[p2sr] test FAIL: can't read the script " ) + ( script_path ? script_path : "" ) )
+				         .c_str( ) );
 			return false;
 		}
 		return install_text( events, text, log, run_command );
@@ -155,22 +158,28 @@ namespace p2sr {
 		// waiting forever, so a listener that can't be added fails the test.
 		bool listening = true;
 		listening      = events.add_listener< frame_event_t >( &on_frame, this ) && listening;
-		listening      = events.add_listener< map_loaded_event_t >( &on_event< map_loaded_event_t >, this ) && listening;
-		listening      = events.add_listener< level_start_event_t >( &on_event< level_start_event_t >, this ) && listening;
-		listening      = events.add_listener< level_end_event_t >( &on_event< level_end_event_t >, this ) && listening;
-		listening      = events.add_listener< cm_timer_start_event_t >( &on_event< cm_timer_start_event_t >, this ) && listening;
-		listening      = events.add_listener< cm_timer_stop_event_t >( &on_event< cm_timer_stop_event_t >, this ) && listening;
-		listening      = events.add_listener< player_spawn_event_t >( &on_event< player_spawn_event_t >, this ) && listening;
-		listening      = events.add_listener< crouch_fly_event_t >( &on_event< crouch_fly_event_t >, this ) && listening;
-		listening      = events.add_listener< restart_event_t >( &on_event< restart_event_t >, this ) && listening;
-		listening      = events.add_listener< demo_start_event_t >( &on_event< demo_start_event_t >, this ) && listening;
-		listening      = events.add_listener< demo_stop_event_t >( &on_event< demo_stop_event_t >, this ) && listening;
-		listening      = events.add_listener< mode_changed_event_t >( &on_event< mode_changed_event_t >, this ) && listening;
-		listening      = events.add_listener< entity_input_event_t >( &on_event< entity_input_event_t >, this ) && listening;
-		listening      = events.add_listener< portal_placed_event_t >( &on_event< portal_placed_event_t >, this ) && listening;
-		listening      = events.add_listener< cm_flags_event_t >( &on_event< cm_flags_event_t >, this ) && listening;
-		listening      = events.add_listener< coop_level_resume_event_t >( &on_event< coop_level_resume_event_t >, this ) && listening;
-		listening      = events.add_listener< coop_level_transition_event_t >( &on_event< coop_level_transition_event_t >, this ) && listening;
+		listening = events.add_listener< map_loaded_event_t >( &on_event< map_loaded_event_t >, this ) && listening;
+		listening = events.add_listener< level_start_event_t >( &on_event< level_start_event_t >, this ) && listening;
+		listening = events.add_listener< level_end_event_t >( &on_event< level_end_event_t >, this ) && listening;
+		listening = events.add_listener< cm_timer_start_event_t >( &on_event< cm_timer_start_event_t >, this ) &&
+		            listening;
+		listening = events.add_listener< cm_timer_stop_event_t >( &on_event< cm_timer_stop_event_t >, this ) &&
+		            listening;
+		listening = events.add_listener< player_spawn_event_t >( &on_event< player_spawn_event_t >, this ) && listening;
+		listening = events.add_listener< crouch_fly_event_t >( &on_event< crouch_fly_event_t >, this ) && listening;
+		listening = events.add_listener< restart_event_t >( &on_event< restart_event_t >, this ) && listening;
+		listening = events.add_listener< demo_start_event_t >( &on_event< demo_start_event_t >, this ) && listening;
+		listening = events.add_listener< demo_stop_event_t >( &on_event< demo_stop_event_t >, this ) && listening;
+		listening = events.add_listener< mode_changed_event_t >( &on_event< mode_changed_event_t >, this ) && listening;
+		listening = events.add_listener< entity_input_event_t >( &on_event< entity_input_event_t >, this ) && listening;
+		listening = events.add_listener< portal_placed_event_t >( &on_event< portal_placed_event_t >, this ) &&
+		            listening;
+		listening = events.add_listener< cm_flags_event_t >( &on_event< cm_flags_event_t >, this ) && listening;
+		listening = events.add_listener< coop_level_resume_event_t >( &on_event< coop_level_resume_event_t >, this ) &&
+		            listening;
+		listening = events.add_listener< coop_level_transition_event_t >( &on_event< coop_level_transition_event_t >,
+		                                                                  this ) &&
+		            listening;
 		if( !listening ) {
 			events.remove_listeners( this );
 			m_events = nullptr;
@@ -224,7 +233,8 @@ namespace p2sr {
 		const auto  now     = std::chrono::steady_clock::now( );
 		const float elapsed = std::chrono::duration< float >( now - m_started ).count( );
 		if( elapsed > default_timeout_seconds ) {
-			finish( false, "the whole test took longer than " + std::to_string( static_cast< int >( default_timeout_seconds ) ) + " seconds" );
+			finish( false, "the whole test took longer than " +
+			                   std::to_string( static_cast< int >( default_timeout_seconds ) ) + " seconds" );
 			return;
 		}
 
@@ -273,9 +283,11 @@ namespace p2sr {
 					m_waiting      = true;
 					m_step_started = now;
 				}
-				if( m_used[ static_cast< std::size_t >( step.m_number ) ] == m_fired[ static_cast< std::size_t >( step.m_number ) ] ) {
+				if( m_used[ static_cast< std::size_t >( step.m_number ) ] ==
+				    m_fired[ static_cast< std::size_t >( step.m_number ) ] ) {
 					if( std::chrono::duration< float >( now - m_step_started ).count( ) > step.m_seconds )
-						finish( false, where + step.m_text + " didn't fire within " + std::to_string( static_cast< int >( step.m_seconds ) ) + " seconds" );
+						finish( false, where + step.m_text + " didn't fire within " +
+						                   std::to_string( static_cast< int >( step.m_seconds ) ) + " seconds" );
 					return;
 				}
 				++m_used[ static_cast< std::size_t >( step.m_number ) ];

@@ -31,7 +31,7 @@ namespace p2sr::console {
 		// lines a wheel notch moves.
 		constexpr float wheel_lines{ 3.0f };
 
-		// the Console settings that set a game variable (#847, #897), in
+		// the Console settings that set a game variable, in
 		// Console::m_engine_settings' order: the game's notify area at the
 		// top left.
 		struct engine_setting_t {
@@ -42,19 +42,22 @@ namespace p2sr::console {
 			std::int32_t m_offset;
 		};
 		constexpr engine_setting_t engine_settings[]{
-		    { { Console::notify_lines_setting, "client", "Console", "Lines at the top left", "How many recent console lines show at the top left of the screen; 0 shows none.",
+		    { { Console::notify_lines_setting, "client", "Console", "Lines at the top left",
+		        "How many recent console lines show at the top left of the screen; 0 shows none.",
 		        setting_type_t::integer, Console::default_notify_lines, 0.0, Console::max_notify_lines, nullptr },
 		      "contimes",
 		      2 },
-		    { { Console::notify_time_setting, "client", "Console", "Seconds at the top left", "How long a console line stays at the top left of the screen, in seconds.",
-		        setting_type_t::integer, Console::default_notify_time, 1.0, Console::max_notify_time, nullptr },
+		    { { Console::notify_time_setting, "client", "Console", "Seconds at the top left",
+		        "How long a console line stays at the top left of the screen, in seconds.", setting_type_t::integer,
+		        Console::default_notify_time, 1.0, Console::max_notify_time, nullptr },
 		      "con_notifytime",
 		      0 },
 		};
 
 		// the binds that open the stock console.
 		bool console_binding( const char* binding ) noexcept {
-			return binding && ( equal_without_case( binding, "toggleconsole" ) || equal_without_case( binding, "showconsole" ) );
+			return binding &&
+			       ( equal_without_case( binding, "toggleconsole" ) || equal_without_case( binding, "showconsole" ) );
 		}
 
 		// the part of the help a suggestion shows: its first line.
@@ -64,7 +67,8 @@ namespace p2sr::console {
 		}
 
 		// a whole number event argument that can't be negative.
-		bool argument_size( const char* const* arguments, std::size_t count, std::size_t& value, std::size_t index ) noexcept {
+		bool argument_size( const char* const* arguments, std::size_t count, std::size_t& value,
+		                    std::size_t index ) noexcept {
 			std::int32_t number{ };
 			if( !argument_number( arguments, count, number, index ) || number < 0 )
 				return false;
@@ -79,7 +83,8 @@ namespace p2sr::console {
 		         "client",
 		         "Console",
 		         "Show client details",
-		         "Shows the client's status lines and traces in the console. Errors, features that turn off and the answers to commands always show.",
+		         "Shows the client's status lines and traces in the console. Errors, features that turn off and the "
+		         "answers to commands always show.",
 		         setting_type_t::toggle,
 		         0.0,
 		         0.0,
@@ -102,29 +107,34 @@ namespace p2sr::console {
 			m_height_setting = config.find( height_setting );
 			if( m_height_setting == invalid_setting ) {
 				setting_info_t height{ };
-				height.m_name        = height_setting;
-				height.m_owner       = "client";
-				height.m_section     = "Console";
-				height.m_label       = "Console height";
-				height.m_description = "How far down the screen the console reaches, in percent; the game stays in view below it. Dragging the console's bottom edge sets it too, and a double click there puts it back.";
-				height.m_type        = setting_type_t::integer;
-				height.m_default     = default_height;
-				height.m_minimum     = min_height;
-				height.m_maximum     = max_height;
-				m_height_setting     = config.add( height );
+				height.m_name    = height_setting;
+				height.m_owner   = "client";
+				height.m_section = "Console";
+				height.m_label   = "Console height";
+				height.m_description =
+				    "How far down the screen the console reaches, in percent; the game stays in view below it. "
+				    "Dragging the console's bottom edge sets it too, and a double click there puts it back.";
+				height.m_type    = setting_type_t::integer;
+				height.m_default = default_height;
+				height.m_minimum = min_height;
+				height.m_maximum = max_height;
+				m_height_setting = config.add( height );
 			}
 
 			// the game's defaults: 8 lines for 8 seconds.
 			static_assert( std::size( engine_settings ) == engine_setting_count );
 			for( std::size_t index = 0; index < engine_setting_count; ++index ) {
 				const setting_id_t found   = config.find( engine_settings[ index ].m_info.m_name );
-				m_engine_settings[ index ] = found != invalid_setting ? found : config.add( engine_settings[ index ].m_info );
+				m_engine_settings[ index ] = found != invalid_setting ? found
+				                                                      : config.add( engine_settings[ index ].m_info );
 			}
 			m_filter_setting = config.find( filter_setting );
 			if( m_filter_setting == invalid_setting )
-				m_filter_setting = config.add( { filter_setting, "client", "Console", "Filter",
-				                                 "The console shows only the lines that contain this text, ignoring case; empty shows every line. The console's Filter box changes it too.",
-				                                 setting_type_t::text, 0.0, 0.0, 0.0, nullptr } );
+				m_filter_setting =
+				    config.add( { filter_setting, "client", "Console", "Filter",
+				                  "The console shows only the lines that contain this text, ignoring case; empty shows "
+				                  "every line. The console's Filter box changes it too.",
+				                  setting_type_t::text, 0.0, 0.0, 0.0, nullptr } );
 			if( m_filter_setting != invalid_setting ) {
 				const std::lock_guard lock{ m_mutex };
 				m_filter.set( config.text( m_filter_setting ) );
@@ -161,14 +171,19 @@ namespace p2sr::console {
 			       ui.bind_text( m_model, ( name + "_after" ).c_str( ), view.m_after, sizeof( view.m_after ) ) &&
 			       ui.bind_toggle( m_model, ( name + "_caret_first" ).c_str( ), &view.m_caret_first );
 		};
-		bool bound = bind_field( "input", m_input_view ) && bind_field( "filter", m_filter_view ) && ui.bind_integer( m_model, "focus", &m_focus ) &&
-		             ui.bind_toggle( m_model, "filtering", &m_filtering ) && ui.bind_toggle( m_model, "scrolled", &m_scrolled ) &&
-		             ui.bind_decimal( m_model, "height", &m_height ) && ui.bind_toggle( m_model, "resizing", &m_resizing_shown ) && ui.bind_toggle( m_model, "menu", &m_menu_shown ) &&
-		             ui.bind_integer( m_model, "menu_left", &m_menu_left ) && ui.bind_integer( m_model, "menu_top", &m_menu_top ) &&
-		             ui.bind_text( m_model, "status", m_status, sizeof( m_status ) ) &&
-		             ui.bind_list( m_model, "rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_rows.get( ), sizeof( row_t ), &m_row_count ) &&
-		             ui.bind_list( m_model, "suggestions", suggestion_fields, sizeof( suggestion_fields ) / sizeof( suggestion_fields[ 0 ] ), m_suggestions, sizeof( suggestion_t ),
-		                           &m_suggestion_count );
+		bool bound =
+		    bind_field( "input", m_input_view ) && bind_field( "filter", m_filter_view ) &&
+		    ui.bind_integer( m_model, "focus", &m_focus ) && ui.bind_toggle( m_model, "filtering", &m_filtering ) &&
+		    ui.bind_toggle( m_model, "scrolled", &m_scrolled ) && ui.bind_decimal( m_model, "height", &m_height ) &&
+		    ui.bind_toggle( m_model, "resizing", &m_resizing_shown ) &&
+		    ui.bind_toggle( m_model, "menu", &m_menu_shown ) && ui.bind_integer( m_model, "menu_left", &m_menu_left ) &&
+		    ui.bind_integer( m_model, "menu_top", &m_menu_top ) &&
+		    ui.bind_text( m_model, "status", m_status, sizeof( m_status ) ) &&
+		    ui.bind_list( m_model, "rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_rows.get( ),
+		                  sizeof( row_t ), &m_row_count ) &&
+		    ui.bind_list( m_model, "suggestions", suggestion_fields,
+		                  sizeof( suggestion_fields ) / sizeof( suggestion_fields[ 0 ] ), m_suggestions,
+		                  sizeof( suggestion_t ), &m_suggestion_count );
 
 		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
 			bound = bound && ui.bind_event( m_model, name, callback, this );
@@ -275,15 +290,16 @@ namespace p2sr::console {
 			}
 			console.resize_release( );
 		} );
-		// the bottom edge's handle (#1228): a left press starts sizing the
+		// the bottom edge's handle: a left press starts sizing the
 		// console; the mouse moving anywhere on the screen sizes it; a double
 		// click puts the default height back. arguments: the mouse's y, the
 		// screen's height and dp ratio (ui_screen_size), the button.
 		event( "resize_press", []( void* context, const char* const* arguments, std::size_t count ) {
 			float        y{ }, screen{ }, dp{ };
 			std::int32_t button{ };
-			if( argument_decimal( arguments, count, y ) && argument_decimal( arguments, count, screen, 1 ) && argument_decimal( arguments, count, dp, 2 ) &&
-			    argument_number( arguments, count, button, 3 ) && button == left_button )
+			if( argument_decimal( arguments, count, y ) && argument_decimal( arguments, count, screen, 1 ) &&
+			    argument_decimal( arguments, count, dp, 2 ) && argument_number( arguments, count, button, 3 ) &&
+			    button == left_button )
 				static_cast< Console* >( context )->resize_press( y, screen, dp );
 		} );
 		event( "resize_move", []( void* context, const char* const* arguments, std::size_t count ) {
@@ -297,7 +313,8 @@ namespace p2sr::console {
 		event( "complete", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t index{ };
 			auto&        console = *static_cast< Console* >( context );
-			if( !argument_number( arguments, count, index ) || index < 0 || static_cast< std::size_t >( index ) >= console.m_suggestion_count )
+			if( !argument_number( arguments, count, index ) || index < 0 ||
+			    static_cast< std::size_t >( index ) >= console.m_suggestion_count )
 				return;
 			const std::string name{ console.m_suggestions[ index ].m_name };
 			console.set_input( ( name + ' ' ).c_str( ) );
@@ -323,7 +340,8 @@ namespace p2sr::console {
 			++console.m_state_revision;
 		} );
 
-		bound = bound && ui.add_screen( screen_id, document ) && m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
+		bound = bound && ui.add_screen( screen_id, document ) &&
+		        m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
 		if( !bound ) {
 			remove( );
 			return false;
@@ -358,7 +376,8 @@ namespace p2sr::console {
 	}
 
 	bool Console::open( ) {
-		if( !m_installed || !m_enabled.load( std::memory_order_relaxed ) || !m_sources.m_log || !m_sources.m_log( m_sources.m_context ) )
+		if( !m_installed || !m_enabled.load( std::memory_order_relaxed ) || !m_sources.m_log ||
+		    !m_sources.m_log( m_sources.m_context ) )
 			return false;
 		if( m_open )
 			return true;
@@ -416,7 +435,8 @@ namespace p2sr::console {
 
 	bool Console::on_shortcut( void* context, std::int32_t ui_key, bool down ) {
 		auto& console = *static_cast< Console* >( context );
-		if( !console.m_enabled.load( std::memory_order_relaxed ) || !console.m_have_log.load( std::memory_order_relaxed ) ||
+		if( !console.m_enabled.load( std::memory_order_relaxed ) ||
+		    !console.m_have_log.load( std::memory_order_relaxed ) ||
 		    !console.console_key( settings::key_from_ui( ui_key ) ) )
 			return false;
 
@@ -468,7 +488,7 @@ namespace p2sr::console {
 				m_paste = true;
 			else if( key == ui_key::f )
 				m_field = field_t::filter;
-			// by words, as the chat box does (#989).
+			// by words, as the chat box does.
 			else if( key == ui_key::left )
 				field.word_left( shift );
 			else if( key == ui_key::right )
@@ -584,7 +604,8 @@ namespace p2sr::console {
 			return;
 
 		// the console key's own character, typed as it opened or closed the console.
-		if( m_swallow_text.exchange( false, std::memory_order_relaxed ) && ( std::strcmp( text, "`" ) == 0 || std::strcmp( text, "~" ) == 0 ) )
+		if( m_swallow_text.exchange( false, std::memory_order_relaxed ) &&
+		    ( std::strcmp( text, "`" ) == 0 || std::strcmp( text, "~" ) == 0 ) )
 			return;
 
 		insert( text );
@@ -670,7 +691,8 @@ namespace p2sr::console {
 			input_changed( );
 	}
 
-	void Console::select_output( std::size_t from_row, std::size_t from_offset, std::size_t to_row, std::size_t to_offset ) {
+	void Console::select_output( std::size_t from_row, std::size_t from_offset, std::size_t to_row,
+	                             std::size_t to_offset ) {
 		const std::lock_guard lock{ m_mutex };
 		std::uint64_t         line{ };
 		press_output( from_row, from_offset, false );
@@ -703,7 +725,7 @@ namespace p2sr::console {
 
 	// Tab: the next suggestion (Shift+Tab the one before) goes into the line;
 	// the list stays the one for what was typed until something else is.
-	// every match, not only the ones the list shows (#847): the list scrolls
+	// every match, not only the ones the list shows: the list scrolls
 	// with the choice. after a command's name and a space, Tab goes through
 	// the lines the game's own completion offers (map names for map, say)
 	// once the frame has them; until then it does nothing, so a value typed
@@ -718,7 +740,8 @@ namespace p2sr::console {
 
 		const char*       prefix    = m_cycle_prefix.c_str( );
 		const bool        arguments = typing_arguments( prefix );
-		const std::size_t total     = arguments ? ( argument_list( prefix ) ? m_arguments.size( ) : 0 ) : m_completions.total( prefix );
+		const std::size_t total     = arguments ? ( argument_list( prefix ) ? m_arguments.size( ) : 0 )
+		                                        : m_completions.total( prefix );
 		if( total == 0 ) {
 			m_cycling = false;
 			return;
@@ -806,7 +829,9 @@ namespace p2sr::console {
 				open( );
 		}
 		if( !m_open ) {
-			m_key_to_game.store( enabled && log && m_sources.m_key_to_game && m_sources.m_key_to_game( m_sources.m_context ), std::memory_order_relaxed );
+			m_key_to_game.store( enabled && log && m_sources.m_key_to_game &&
+			                         m_sources.m_key_to_game( m_sources.m_context ),
+			                     std::memory_order_relaxed );
 			return;
 		}
 
@@ -1056,7 +1081,8 @@ namespace p2sr::console {
 
 			char               line[ 48 ];
 			const std::int32_t value = config.integer( setting );
-			std::snprintf( line, sizeof( line ), "%s %d", engine_settings[ index ].m_variable, static_cast< int >( value > 0 ? value + engine_settings[ index ].m_offset : value ) );
+			std::snprintf( line, sizeof( line ), "%s %d", engine_settings[ index ].m_variable,
+			               static_cast< int >( value > 0 ? value + engine_settings[ index ].m_offset : value ) );
 			run( m_sources.m_context, line );
 		}
 	}
@@ -1120,7 +1146,9 @@ namespace p2sr::console {
 		for( std::size_t index = 0; index < count; ++index ) {
 			suggestion_t&          suggestion = m_suggestions[ index ];
 			const command_entry_t& entry      = *matches[ index ];
-			const char*            value      = !arguments && m_sources.m_value ? m_sources.m_value( m_sources.m_context, entry.m_name.c_str( ) ) : nullptr;
+			const char*            value      = !arguments && m_sources.m_value
+			                                        ? m_sources.m_value( m_sources.m_context, entry.m_name.c_str( ) )
+			                                        : nullptr;
 			copy_text( suggestion.m_name, entry.m_name );
 			copy_text( suggestion.m_value, value ? value : "" );
 			first_line( suggestion.m_help, sizeof( suggestion.m_help ), entry.m_help );
@@ -1190,7 +1218,8 @@ namespace p2sr::console {
 		const bool        copied = os::copy_text( text.c_str( ) );
 		if( m_sources.m_ui ) {
 			char message[ 64 ];
-			std::snprintf( message, sizeof( message ), copied ? "Copied %zu lines" : "The clipboard couldn't be reached", lines );
+			std::snprintf( message, sizeof( message ),
+			               copied ? "Copied %zu lines" : "The clipboard couldn't be reached", lines );
 			m_sources.m_ui->toast( message, copied ? toast_t::success : toast_t::error );
 		}
 	}

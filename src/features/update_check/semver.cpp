@@ -49,14 +49,12 @@ namespace p2sr::update_check {
 			if( a_number && b_number ) {
 				if( a.size( ) != b.size( ) )
 					return a.size( ) < b.size( ) ? -1 : 1;
-				return a.compare( b ) < 0 ? -1 : a.compare( b ) > 0 ? 1
-				                                                    : 0;
+				return a.compare( b ) < 0 ? -1 : a.compare( b ) > 0 ? 1 : 0;
 			}
 			if( a_number != b_number )
 				return a_number ? -1 : 1;
 
-			return a.compare( b ) < 0 ? -1 : a.compare( b ) > 0 ? 1
-			                                                    : 0;
+			return a.compare( b ) < 0 ? -1 : a.compare( b ) > 0 ? 1 : 0;
 		}
 	}
 
@@ -75,7 +73,9 @@ namespace p2sr::update_check {
 				if( part.empty( ) )
 					return false;
 				for( const char character : part ) {
-					const bool plain = ( character >= '0' && character <= '9' ) || ( character >= 'a' && character <= 'z' ) || ( character >= 'A' && character <= 'Z' ) || character == '-';
+					const bool plain = ( character >= '0' && character <= '9' ) ||
+					                   ( character >= 'a' && character <= 'z' ) ||
+					                   ( character >= 'A' && character <= 'Z' ) || character == '-';
 					if( !plain )
 						return false;
 				}
@@ -84,7 +84,8 @@ namespace p2sr::update_check {
 
 		const std::vector< std::string > core = split_dots( rest );
 
-		return core.size( ) == 3 && parse_number( core[ 0 ], out.m_major ) && parse_number( core[ 1 ], out.m_minor ) && parse_number( core[ 2 ], out.m_patch );
+		return core.size( ) == 3 && parse_number( core[ 0 ], out.m_major ) && parse_number( core[ 1 ], out.m_minor ) &&
+		       parse_number( core[ 2 ], out.m_patch );
 	}
 
 	int compare_versions( const version_t& a, const version_t& b ) {
@@ -97,8 +98,7 @@ namespace p2sr::update_check {
 
 		// a release is newer than any of its pre-releases.
 		if( a.m_pre.empty( ) || b.m_pre.empty( ) )
-			return a.m_pre.empty( ) == b.m_pre.empty( ) ? 0 : a.m_pre.empty( ) ? 1
-			                                                                   : -1;
+			return a.m_pre.empty( ) == b.m_pre.empty( ) ? 0 : a.m_pre.empty( ) ? 1 : -1;
 
 		const std::vector< std::string > a_parts = split_dots( a.m_pre ), b_parts = split_dots( b.m_pre );
 		for( std::size_t index = 0; index < a_parts.size( ) && index < b_parts.size( ); ++index ) {
@@ -114,7 +114,8 @@ namespace p2sr::update_check {
 	bool is_dev_build( const char* version ) {
 		version_t parsed;
 
-		return !parse_version( version, parsed ) || ( parsed.m_major == 0 && parsed.m_minor == 0 && parsed.m_patch == 0 );
+		return !parse_version( version, parsed ) ||
+		       ( parsed.m_major == 0 && parsed.m_minor == 0 && parsed.m_patch == 0 );
 	}
 
 	bool newer_version( const char* a, const char* b ) {

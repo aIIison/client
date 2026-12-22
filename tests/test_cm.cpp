@@ -80,7 +80,9 @@ namespace p2sr::tests {
 		// Container Ride better than the local 835, Portal Carousel the same
 		// 565 as the local PB, Portal Gun on the board only.
 		void set_board_pbs( Store& store ) {
-			const board_pb_t pbs[]{ { "sp_a1_intro1", 800, 1760000000 }, { "sp_a1_intro2", 565, 1780000000 }, { "sp_a1_intro3", 400, 1770000000 } };
+			const board_pb_t pbs[]{ { "sp_a1_intro1", 800, 1760000000 },
+			                        { "sp_a1_intro2", 565, 1780000000 },
+			                        { "sp_a1_intro3", 400, 1770000000 } };
 			store.set_board_pbs( timer::cm_category, pbs, 3 );
 		}
 
@@ -103,12 +105,16 @@ namespace p2sr::tests {
 
 			const cm::board_source_t board{ &fake_board, nullptr, nullptr };
 			cm::chamber_row_t        rows[ cm::max_rows ]{ };
-			const std::size_t        count   = cm::build_rows( store.m_store, 0, "", board, rows, cm::max_rows );
-			const bool               chapter = count == 9 && rows[ 0 ].m_index == 0 && text_is( rows[ 0 ].m_number, "01" ) && text_is( rows[ 0 ].m_name, "Container Ride" ) && rows[ 0 ].m_has_pb &&
-			                     text_is( rows[ 0 ].m_world_record, dash ) && !rows[ 0 ].m_has_gap && text_is( rows[ 0 ].m_gap, dash ) && rows[ 0 ].m_attempts == 1 &&
-			                     text_is( rows[ 1 ].m_pb, "9.41" ) && text_is( rows[ 1 ].m_world_record, "8.83" ) && rows[ 1 ].m_has_gap && rows[ 1 ].m_gap_behind &&
-			                     text_is( rows[ 1 ].m_gap, "+0.58" ) && rows[ 1 ].m_attempts == 3 && !rows[ 7 ].m_has_pb && text_is( rows[ 7 ].m_pb, dash ) &&
-			                     rows[ 7 ].m_attempts == 0 && text_is( rows[ 8 ].m_name, "Incinerator" ) && text_is( rows[ 8 ].m_number, "09" );
+			const std::size_t        count = cm::build_rows( store.m_store, 0, "", board, rows, cm::max_rows );
+			const bool chapter = count == 9 && rows[ 0 ].m_index == 0 && text_is( rows[ 0 ].m_number, "01" ) &&
+			                     text_is( rows[ 0 ].m_name, "Container Ride" ) && rows[ 0 ].m_has_pb &&
+			                     text_is( rows[ 0 ].m_world_record, dash ) && !rows[ 0 ].m_has_gap &&
+			                     text_is( rows[ 0 ].m_gap, dash ) && rows[ 0 ].m_attempts == 1 &&
+			                     text_is( rows[ 1 ].m_pb, "9.41" ) && text_is( rows[ 1 ].m_world_record, "8.83" ) &&
+			                     rows[ 1 ].m_has_gap && rows[ 1 ].m_gap_behind && text_is( rows[ 1 ].m_gap, "+0.58" ) &&
+			                     rows[ 1 ].m_attempts == 3 && !rows[ 7 ].m_has_pb && text_is( rows[ 7 ].m_pb, dash ) &&
+			                     rows[ 7 ].m_attempts == 0 && text_is( rows[ 8 ].m_name, "Incinerator" ) &&
+			                     text_is( rows[ 8 ].m_number, "09" );
 
 			// no boards: every WR and gap is "—".
 			cm::build_rows( store.m_store, 0, "", { nullptr, nullptr, nullptr }, rows, cm::max_rows );
@@ -116,7 +122,8 @@ namespace p2sr::tests {
 
 			// coop course 1 starts with Doors, numbered from 1 again.
 			const std::size_t coop_count = cm::build_rows( store.m_store, 9, nullptr, board, rows, cm::max_rows );
-			const bool        coop       = coop_count == 6 && text_is( rows[ 0 ].m_name, "Doors" ) && text_is( rows[ 0 ].m_number, "01" );
+			const bool        coop       = coop_count == 6 && text_is( rows[ 0 ].m_name, "Doors" ) &&
+			                  text_is( rows[ 0 ].m_number, "01" );
 
 			// chapter 1 lacks PBs, so no sum; chapter 9 sums all four.
 			cm::summary_t summary{ };
@@ -131,9 +138,11 @@ namespace p2sr::tests {
 			const std::size_t found  = cm::build_rows( store.m_store, 5, "LASER", board, rows, cm::max_rows );
 			bool              search = found >= 10;
 			for( std::size_t row = 0; row < found; ++row )
-				search = search && contains_without_case( rows[ row ].m_name, "laser" ) && ( row == 0 || rows[ row ].m_index > rows[ row - 1 ].m_index );
+				search = search && contains_without_case( rows[ row ].m_name, "laser" ) &&
+				         ( row == 0 || rows[ row ].m_index > rows[ row - 1 ].m_index );
 			search            = search && cm_maps[ rows[ found - 1 ].m_index ].m_mode == cm_mode_t::coop;
-			const bool single = cm::build_rows( store.m_store, 5, "portal gun", board, rows, cm::max_rows ) == 1 && rows[ 0 ].m_index == 2 &&
+			const bool single = cm::build_rows( store.m_store, 5, "portal gun", board, rows, cm::max_rows ) == 1 &&
+			                    rows[ 0 ].m_index == 2 &&
 			                    cm::build_rows( store.m_store, 0, "no such chamber", board, rows, cm::max_rows ) == 0;
 
 			return chapter && unboarded && coop && partial && full && search && single;
@@ -151,9 +160,11 @@ namespace p2sr::tests {
 			cm::format_subtitle( 0, "jazz", 1, subtitle, sizeof( subtitle ) );
 			const bool search = text_is( subtitle, "1 chamber match \xE2\x80\x9Cjazz\xE2\x80\x9D" );
 
-			return cm::chapter_count == 15 && text_is( tabs[ 0 ].m_label, "1" ) && text_is( tabs[ 8 ].m_label, "9" ) && text_is( tabs[ 9 ].m_label, "1" ) &&
-			       tabs[ 14 ].m_index == 14 && cm::chapter_of( "mp_coop_doors" ) == 9 && cm::chapter_of( "sp_a2_intro" ) == 0 && cm::chapter_of( "nope" ) == 0 &&
-			       cm::map_index( "sp_a1_intro4" ) == 3 && cm::map_index( "nope" ) == -1 && chapter && coop && search;
+			return cm::chapter_count == 15 && text_is( tabs[ 0 ].m_label, "1" ) && text_is( tabs[ 8 ].m_label, "9" ) &&
+			       text_is( tabs[ 9 ].m_label, "1" ) && tabs[ 14 ].m_index == 14 &&
+			       cm::chapter_of( "mp_coop_doors" ) == 9 && cm::chapter_of( "sp_a2_intro" ) == 0 &&
+			       cm::chapter_of( "nope" ) == 0 && cm::map_index( "sp_a1_intro4" ) == 3 &&
+			       cm::map_index( "nope" ) == -1 && chapter && coop && search;
 		}
 
 		// the panel: PB, the boards' numbers, the history graph's bars and
@@ -183,11 +194,16 @@ namespace p2sr::tests {
 			bool heights = detail.m_bar_count == attempts::max_graph_bars;
 			for( std::size_t bar = 0; bar < detail.m_bar_count; ++bar ) {
 				pb_bar  = pb_bar || detail.m_bars[ bar ].m_pb;
-				heights = heights && ( detail.m_bars[ bar ].m_pb ? detail.m_bars[ bar ].m_height == 22 : detail.m_bars[ bar ].m_height >= 28 && detail.m_bars[ bar ].m_height <= 94 );
+				heights = heights && ( detail.m_bars[ bar ].m_pb ? detail.m_bars[ bar ].m_height == 22
+				                                                 : detail.m_bars[ bar ].m_height >= 28 &&
+				                                                       detail.m_bars[ bar ].m_height <= 94 );
 			}
-			const bool panel = text_is( detail.m_eyebrow, "Chamber 02 \xC2\xB7 Chapter 1" ) && text_is( detail.m_name, "Portal Carousel" ) && text_is( detail.m_pb, "9.41" ) &&
-			                   text_is( detail.m_world_record, "8.83" ) && text_is( detail.m_gap, "+0.58" ) && text_is( detail.m_rank, "#142" ) && pb_bar && heights &&
-			                   detail.m_bars[ attempts::max_graph_bars - 1 ].m_height == 94 && std::strstr( detail.m_median, "highlighted bar is your PB" ) &&
+			const bool panel = text_is( detail.m_eyebrow, "Chamber 02 \xC2\xB7 Chapter 1" ) &&
+			                   text_is( detail.m_name, "Portal Carousel" ) && text_is( detail.m_pb, "9.41" ) &&
+			                   text_is( detail.m_world_record, "8.83" ) && text_is( detail.m_gap, "+0.58" ) &&
+			                   text_is( detail.m_rank, "#142" ) && pb_bar && heights &&
+			                   detail.m_bars[ attempts::max_graph_bars - 1 ].m_height == 94 &&
+			                   std::strstr( detail.m_median, "highlighted bar is your PB" ) &&
 			                   text_is( detail.m_session, "No attempts this session" ) && detail.m_reset_count == 0;
 
 			// two attempts this session: one reset, one finished.
@@ -201,13 +217,14 @@ namespace p2sr::tests {
 			events.dispatch( cm_timer_start_event_t{ 200 } );
 			events.dispatch( cm_timer_stop_event_t{ 800, 600, true } );
 			cm::build_detail( store.m_store, &session, false, 1, { nullptr, nullptr, nullptr }, detail );
-			const bool played = text_is( detail.m_session, "This session 1 / 2 \xC2\xB7 50% \xC2\xB7 best 10.00" ) && text_is( detail.m_rank, dash ) &&
-			                    text_is( detail.m_gap, dash ) && !detail.m_has_gap;
+			const bool played = text_is( detail.m_session, "This session 1 / 2 \xC2\xB7 50% \xC2\xB7 best 10.00" ) &&
+			                    text_is( detail.m_rank, dash ) && text_is( detail.m_gap, dash ) && !detail.m_has_gap;
 
 			// a chamber never played, and no chamber.
 			cm::build_detail( store.m_store, nullptr, false, 0, { nullptr, nullptr, nullptr }, detail );
 			// a chamber never played: the empty graph says it once (#876).
-			const bool fresh = detail.m_bar_count == 0 && text_is( detail.m_median, "" ) && text_is( detail.m_session, "" ) && text_is( detail.m_pb, dash );
+			const bool fresh = detail.m_bar_count == 0 && text_is( detail.m_median, "" ) &&
+			                   text_is( detail.m_session, "" ) && text_is( detail.m_pb, dash );
 			cm::build_detail( store.m_store, nullptr, false, -1, { nullptr, nullptr, nullptr }, detail );
 
 			timer.remove( );
@@ -221,9 +238,12 @@ namespace p2sr::tests {
 			const auto source_of = []( std::int32_t pb, std::int32_t local, std::int32_t board ) {
 				return cm::pb_source( { pb, 0, 0, 0, 0, no_time, local, board } );
 			};
-			const bool picks = source_of( no_time, no_time, no_time ) == cm::pb_source_t::none && source_of( 500, 500, no_time ) == cm::pb_source_t::local &&
-			                   source_of( 450, no_time, 450 ) == cm::pb_source_t::board && source_of( 450, 500, 450 ) == cm::pb_source_t::board &&
-			                   source_of( 440, 440, 450 ) == cm::pb_source_t::local && source_of( 450, 450, 450 ) == cm::pb_source_t::both;
+			const bool picks = source_of( no_time, no_time, no_time ) == cm::pb_source_t::none &&
+			                   source_of( 500, 500, no_time ) == cm::pb_source_t::local &&
+			                   source_of( 450, no_time, 450 ) == cm::pb_source_t::board &&
+			                   source_of( 450, 500, 450 ) == cm::pb_source_t::board &&
+			                   source_of( 440, 440, 450 ) == cm::pb_source_t::local &&
+			                   source_of( 450, 450, 450 ) == cm::pb_source_t::both;
 
 			// local 560 (set at 1000) and 600 (at 500); the board has 560 a
 			// little later, 580 twice, and 600 earlier than the local one.
@@ -232,18 +252,25 @@ namespace p2sr::tests {
 			local[ 0 ].m_set_at = 1000;
 			local[ 1 ].m_ticks  = 600;
 			local[ 1 ].m_set_at = 500;
-			const cm::pb_record_t board[]{ { 560, 1200, true, false }, { 580, 800, true, false }, { 580, 790, true, false }, { 600, 400, true, false } };
+			const cm::pb_record_t board[]{ { 560, 1200, true, false },
+			                               { 580, 800, true, false },
+			                               { 580, 790, true, false },
+			                               { 600, 400, true, false } };
 			cm::pb_record_t       merged[ 8 ]{ };
 			const std::size_t     count = cm::merge_history( local, 2, board, 4, merged, 8 );
-			const bool            merge = count == 3 && merged[ 0 ].m_ticks == 560 && merged[ 0 ].m_set_at == 1000 && merged[ 0 ].m_board && merged[ 0 ].m_local && merged[ 1 ].m_ticks == 580 &&
-			                   merged[ 1 ].m_set_at == 790 && merged[ 1 ].m_board && !merged[ 1 ].m_local && merged[ 2 ].m_ticks == 600 && merged[ 2 ].m_set_at == 400 && merged[ 2 ].m_local;
+			const bool            merge = count == 3 && merged[ 0 ].m_ticks == 560 && merged[ 0 ].m_set_at == 1000 &&
+			                   merged[ 0 ].m_board && merged[ 0 ].m_local && merged[ 1 ].m_ticks == 580 &&
+			                   merged[ 1 ].m_set_at == 790 && merged[ 1 ].m_board && !merged[ 1 ].m_local &&
+			                   merged[ 2 ].m_ticks == 600 && merged[ 2 ].m_set_at == 400 && merged[ 2 ].m_local;
 			const bool cut     = cm::merge_history( local, 2, board, 4, merged, 2 ) == 2 && merged[ 1 ].m_ticks == 580;
-			const bool nothing = cm::merge_history( nullptr, 0, nullptr, 0, merged, 8 ) == 0 && cm::merge_history( local, 2, nullptr, 0, merged, 8 ) == 2 && !merged[ 0 ].m_board;
+			const bool nothing = cm::merge_history( nullptr, 0, nullptr, 0, merged, 8 ) == 0 &&
+			                     cm::merge_history( local, 2, nullptr, 0, merged, 8 ) == 2 && !merged[ 0 ].m_board;
 
 			// #360: a local PB slower than a board time set before it never
 			// was the PB; one set before that board time still was.
 			const cm::pb_record_t faster[]{ { 550, 900, true, false } };
-			const bool            beaten = cm::merge_history( local, 2, faster, 1, merged, 8 ) == 2 && merged[ 0 ].m_ticks == 550 && merged[ 1 ].m_ticks == 600 && merged[ 1 ].m_local;
+			const bool            beaten = cm::merge_history( local, 2, faster, 1, merged, 8 ) == 2 &&
+			                    merged[ 0 ].m_ticks == 550 && merged[ 1 ].m_ticks == 600 && merged[ 1 ].m_local;
 
 			// the table, the sum and the panel with board times.
 			cm_store_t store;
@@ -262,8 +289,11 @@ namespace p2sr::tests {
 			char                     board_only[ 16 ]{ };
 			timer::format_time( 800, board_time, sizeof( board_time ) );
 			timer::format_time( 400, board_only, sizeof( board_only ) );
-			const bool table = cm::build_rows( store.m_store, 0, "", source, rows, cm::max_rows ) == 9 && text_is( rows[ 0 ].m_pb, board_time ) && text_is( rows[ 1 ].m_pb, "9.41" ) &&
-			                   rows[ 2 ].m_has_pb && text_is( rows[ 2 ].m_pb, board_only ) && text_is( rows[ 2 ].m_world_record, dash ) && rows[ 2 ].m_attempts == 0 && !rows[ 3 ].m_has_pb;
+			const bool table = cm::build_rows( store.m_store, 0, "", source, rows, cm::max_rows ) == 9 &&
+			                   text_is( rows[ 0 ].m_pb, board_time ) && text_is( rows[ 1 ].m_pb, "9.41" ) &&
+			                   rows[ 2 ].m_has_pb && text_is( rows[ 2 ].m_pb, board_only ) &&
+			                   text_is( rows[ 2 ].m_world_record, dash ) && rows[ 2 ].m_attempts == 0 &&
+			                   !rows[ 3 ].m_has_pb;
 
 			cm::summary_t summary{ };
 			cm::build_summary( store.m_store, 0, summary );
@@ -273,18 +303,24 @@ namespace p2sr::tests {
 			// set after it, never was, so the history is the board's 800 and 900.
 			cm::detail_t detail{ };
 			cm::build_detail( store.m_store, nullptr, false, 0, source, detail );
-			const bool board_pb = detail.m_pb_source == cm::pb_source_t::board && text_is( detail.m_pb, board_time ) && text_is( detail.m_pb_note, "From the boards" ) && detail.m_history_count == 2 &&
-			                      text_is( detail.m_history[ 0 ].m_time, board_time ) && text_is( detail.m_history[ 0 ].m_source, "Board" ) &&
-			                      text_is( detail.m_history[ 0 ].m_date, "2025-10-09 08:53" ) && detail.m_history[ 1 ].m_date[ 0 ] != '\0';
+			const bool board_pb = detail.m_pb_source == cm::pb_source_t::board && text_is( detail.m_pb, board_time ) &&
+			                      text_is( detail.m_pb_note, "From the boards" ) && detail.m_history_count == 2 &&
+			                      text_is( detail.m_history[ 0 ].m_time, board_time ) &&
+			                      text_is( detail.m_history[ 0 ].m_source, "Board" ) &&
+			                      text_is( detail.m_history[ 0 ].m_date, "2025-10-09 08:53" ) &&
+			                      detail.m_history[ 1 ].m_date[ 0 ] != '\0';
 
 			// Portal Carousel: the same time on both; Portal Gun: the board only.
 			cm::build_detail( store.m_store, nullptr, false, 1, source, detail );
-			const bool same = detail.m_pb_source == cm::pb_source_t::both && text_is( detail.m_pb_note, "Set with the client, on the boards" ) && detail.m_history_count == 1 &&
-			                  text_is( detail.m_history[ 0 ].m_source, "Client" );
+			const bool same = detail.m_pb_source == cm::pb_source_t::both &&
+			                  text_is( detail.m_pb_note, "Set with the client, on the boards" ) &&
+			                  detail.m_history_count == 1 && text_is( detail.m_history[ 0 ].m_source, "Client" );
 			cm::build_detail( store.m_store, nullptr, false, 2, source, detail );
-			const bool only = detail.m_pb_source == cm::pb_source_t::board && detail.m_has_pb && detail.m_history_count == 0;
+			const bool only = detail.m_pb_source == cm::pb_source_t::board && detail.m_has_pb &&
+			                  detail.m_history_count == 0;
 			cm::build_detail( store.m_store, nullptr, false, 3, source, detail );
-			const bool none = detail.m_pb_source == cm::pb_source_t::none && detail.m_pb_note[ 0 ] == '\0' && !detail.m_has_pb;
+			const bool none = detail.m_pb_source == cm::pb_source_t::none && detail.m_pb_note[ 0 ] == '\0' &&
+			                  !detail.m_has_pb;
 
 			return picks && merge && cut && nothing && beaten && table && sum && board_pb && same && only && none;
 		}
@@ -307,12 +343,8 @@ namespace p2sr::tests {
 					static_cast< cm_actions_log_t* >( context )->m_log += std::string( "practice:" ) + map + " ";
 					return true;
 				};
-				out.m_partner = []( void* context ) {
-					return static_cast< cm_actions_log_t* >( context )->m_partner;
-				};
-				out.m_run_mode = []( void* context ) {
-					++static_cast< cm_actions_log_t* >( context )->m_run_modes;
-				};
+				out.m_partner  = []( void* context ) { return static_cast< cm_actions_log_t* >( context )->m_partner; };
+				out.m_run_mode = []( void* context ) { ++static_cast< cm_actions_log_t* >( context )->m_run_modes; };
 				// auto_restart isn't installed: it can't be switched on.
 				out.m_feature = []( void* context, feature_t which, bool& available ) {
 					available = which != feature_t::auto_restart;
@@ -320,7 +352,8 @@ namespace p2sr::tests {
 				};
 				out.m_set_feature = []( void* context, feature_t which, int value ) {
 					auto* log = static_cast< cm_actions_log_t* >( context );
-					log->m_log += std::string( "set:" ) + feature_info( which ).m_name + "=" + std::to_string( value ) + " ";
+					log->m_log += std::string( "set:" ) + feature_info( which ).m_name + "=" + std::to_string( value ) +
+					              " ";
 					if( which == feature_t::auto_restart && value )
 						return false;
 
@@ -343,7 +376,8 @@ namespace p2sr::tests {
 			Events           events;
 			cm_actions_log_t log;
 			log.m_values[ static_cast< std::size_t >( feature_t::auto_demos ) ] = 1;
-			const setting_id_t last                                             = config.add( { menu::MenuScreen::last_chamber_setting, "client", "Menu", "Last chamber", "", setting_type_t::text, 0.0, 0.0, 0.0, "" } );
+			const setting_id_t last = config.add( { menu::MenuScreen::last_chamber_setting, "client", "Menu",
+			                                        "Last chamber", "", setting_type_t::text, 0.0, 0.0, 0.0, "" } );
 			config.set_text( last, "sp_a1_intro3" );
 
 			cm::CmScreen            screen;
@@ -357,8 +391,11 @@ namespace p2sr::tests {
 				return false;
 
 			// it opens at Continue's chamber, built once; reopening doesn't rebuild.
-			const bool opened = screen.open( ) && ui.showing( cm::CmScreen::screen_id ) && screen.chapter( ) == 0 && screen.selected( ) == 2 && screen.row_count( ) == 9 &&
-			                    events.listener_count( event_t::frame ) == 1 && !screen.panel( ).toggle_value( cm::toggle_t::pb_ghost ) && screen.panel( ).toggle_value( cm::toggle_t::record_demo );
+			const bool opened = screen.open( ) && ui.showing( cm::CmScreen::screen_id ) && screen.chapter( ) == 0 &&
+			                    screen.selected( ) == 2 && screen.row_count( ) == 9 &&
+			                    events.listener_count( event_t::frame ) == 1 &&
+			                    !screen.panel( ).toggle_value( cm::toggle_t::pb_ghost ) &&
+			                    screen.panel( ).toggle_value( cm::toggle_t::record_demo );
 			screen.close( );
 			const bool closed = !ui.showing( cm::CmScreen::screen_id ) && events.listener_count( event_t::frame ) == 0;
 			screen.open( );
@@ -392,12 +429,14 @@ namespace p2sr::tests {
 			const bool ghost = screen.panel( ).toggle_value( cm::toggle_t::pb_ghost );
 			screen.panel( ).toggle( cm::toggle_t::auto_restart );
 			screen.panel( ).toggle( cm::toggle_t::record_demo );
-			const bool switches = !screen.panel( ).toggle_value( cm::toggle_t::auto_restart ) && !screen.panel( ).toggle_value( cm::toggle_t::record_demo );
+			const bool switches = !screen.panel( ).toggle_value( cm::toggle_t::auto_restart ) &&
+			                      !screen.panel( ).toggle_value( cm::toggle_t::record_demo );
 			screen.select_chamber( 3 );
 			screen.practice( );
 			const bool practiced = std::strcmp( config.text( last ), "sp_a1_intro4" ) == 0 && !screen.watch( );
 
-			const std::string expected = "play:sp_a1_intro2 set:pb_ghost=1 set:auto_restart=1 set:auto_demos=0 practice:sp_a1_intro4 ";
+			const std::string expected =
+			    "play:sp_a1_intro2 set:pb_ghost=1 set:auto_restart=1 set:auto_demos=0 practice:sp_a1_intro4 ";
 			if( log.m_log != expected )
 				std::printf( "  got: %s\n", log.m_log.c_str( ) );
 
@@ -427,32 +466,42 @@ namespace p2sr::tests {
 			// there is one (#168), and single player chambers don't care.
 			const std::size_t run_modes = log.m_run_modes;
 			const std::size_t asked     = log.m_log.size( );
-			const bool        alone     = !screen.play_map( "mp_coop_doors" ) && screen.chapter( ) == 9 && screen.selected( ) == 60 && screen.needs_partner( ) && !screen.practice( ) &&
+			const bool        alone     = !screen.play_map( "mp_coop_doors" ) && screen.chapter( ) == 9 &&
+			                   screen.selected( ) == 60 && screen.needs_partner( ) && !screen.practice( ) &&
 			                   log.m_log.size( ) == asked;
 			log.m_partner        = true;
-			const bool partnered = screen.play_map( "mp_coop_doors" ) && !screen.needs_partner( ) && log.m_log.find( "play:mp_coop_doors" ) == asked;
-			log.m_partner        = false;
-			const bool single    = screen.play_map( "sp_a1_intro2" ) && !screen.needs_partner( );
-			const bool console   = alone && partnered && single && !screen.play_map( "nope" ) && log.m_run_modes == run_modes;
+			const bool partnered = screen.play_map( "mp_coop_doors" ) && !screen.needs_partner( ) &&
+			                       log.m_log.find( "play:mp_coop_doors" ) == asked;
+			log.m_partner      = false;
+			const bool single  = screen.play_map( "sp_a1_intro2" ) && !screen.needs_partner( );
+			const bool console = alone && partnered && single && !screen.play_map( "nope" ) &&
+			                     log.m_run_modes == run_modes;
 
 			screen.remove( );
-			return opened && closed && once && down && top && next && back && searched && coop && remembered && ghost && switches && practiced && log.m_log.find( expected ) == 0 &&
-			       rebuilt && left && escaped && console && events.listener_count( event_t::mode_changed ) == 0;
+			return opened && closed && once && down && top && next && back && searched && coop && remembered && ghost &&
+			       switches && practiced && log.m_log.find( expected ) == 0 && rebuilt && left && escaped && console &&
+			       events.listener_count( event_t::mode_changed ) == 0;
 		}
 
 		// coop maps start only as the host of a session whose partner is
 		// known to be there (#168).
 		bool test_cm_coop_start( ) {
-			const bool maps = cm::coop_map( "mp_coop_doors" ) && cm::coop_map( "mp_coop_lobby_3" ) && !cm::coop_map( "sp_a1_intro1" ) && !cm::coop_map( nullptr );
-			const bool host = cm::coop_partner_ready( coop_role_t::host, coop_partner_t::stock ) && cm::coop_partner_ready( coop_role_t::host, coop_partner_t::p2sr ) &&
+			const bool maps = cm::coop_map( "mp_coop_doors" ) && cm::coop_map( "mp_coop_lobby_3" ) &&
+			                  !cm::coop_map( "sp_a1_intro1" ) && !cm::coop_map( nullptr );
+			const bool host = cm::coop_partner_ready( coop_role_t::host, coop_partner_t::stock ) &&
+			                  cm::coop_partner_ready( coop_role_t::host, coop_partner_t::p2sr ) &&
 			                  cm::coop_partner_ready( coop_role_t::host, coop_partner_t::splitscreen );
-			const bool refused = !cm::coop_partner_ready( coop_role_t::none, coop_partner_t::none ) && !cm::coop_partner_ready( coop_role_t::host, coop_partner_t::unknown ) &&
-			                     !cm::coop_partner_ready( coop_role_t::host, coop_partner_t::none ) && !cm::coop_partner_ready( coop_role_t::guest, coop_partner_t::p2sr );
+			const bool refused = !cm::coop_partner_ready( coop_role_t::none, coop_partner_t::none ) &&
+			                     !cm::coop_partner_ready( coop_role_t::host, coop_partner_t::unknown ) &&
+			                     !cm::coop_partner_ready( coop_role_t::host, coop_partner_t::none ) &&
+			                     !cm::coop_partner_ready( coop_role_t::guest, coop_partner_t::p2sr );
 
 			// from the Practice screen, outside a coop session: Solo Co-op
 			// (#770); a session's host or guest doesn't leave it.
-			const bool solo = cm::practice_solo_coop( "mp_coop_doors", coop_role_t::none ) && !cm::practice_solo_coop( "sp_a1_intro1", coop_role_t::none ) &&
-			                  !cm::practice_solo_coop( nullptr, coop_role_t::none ) && !cm::practice_solo_coop( "mp_coop_doors", coop_role_t::host ) &&
+			const bool solo = cm::practice_solo_coop( "mp_coop_doors", coop_role_t::none ) &&
+			                  !cm::practice_solo_coop( "sp_a1_intro1", coop_role_t::none ) &&
+			                  !cm::practice_solo_coop( nullptr, coop_role_t::none ) &&
+			                  !cm::practice_solo_coop( "mp_coop_doors", coop_role_t::host ) &&
 			                  !cm::practice_solo_coop( "mp_coop_doors", coop_role_t::guest );
 
 			return maps && host && refused && solo;
@@ -470,13 +519,17 @@ namespace p2sr::tests {
 			campaign.m_challenge_mode = false;
 			game_state_t demo         = single;
 			demo.m_demo_playback      = true;
-			const auto clears         = []( const game_state_t& state, const char* map, run_mode_t mode = run_mode_t::run, std::int32_t cheats = 0 ) {
-                return cm::clears_cheat_mark( mode, state, map, cheats );
+			const auto clears = []( const game_state_t& state, const char* map, run_mode_t mode = run_mode_t::run,
+			                        std::int32_t cheats = 0 ) {
+				return cm::clears_cheat_mark( mode, state, map, cheats );
 			};
-			const bool cleared  = clears( single, "sp_a1_intro3" ) && clears( host, "mp_coop_doors" );
-			const bool cheats   = !clears( single, "sp_a1_intro3", run_mode_t::run, 1 ) && !clears( host, "mp_coop_doors", run_mode_t::run, 1 );
-			const bool practice = !clears( single, "sp_a1_intro3", run_mode_t::practice ) && !clears( host, "mp_coop_doors", run_mode_t::practice );
-			const bool others   = !clears( guest, "mp_coop_doors" ) && !clears( guest, "sp_a1_intro3" ) && !clears( single, "mp_coop_doors" ) && !clears( campaign, "sp_a1_intro3" ) &&
+			const bool cleared = clears( single, "sp_a1_intro3" ) && clears( host, "mp_coop_doors" );
+			const bool cheats  = !clears( single, "sp_a1_intro3", run_mode_t::run, 1 ) &&
+			                    !clears( host, "mp_coop_doors", run_mode_t::run, 1 );
+			const bool practice = !clears( single, "sp_a1_intro3", run_mode_t::practice ) &&
+			                      !clears( host, "mp_coop_doors", run_mode_t::practice );
+			const bool others = !clears( guest, "mp_coop_doors" ) && !clears( guest, "sp_a1_intro3" ) &&
+			                    !clears( single, "mp_coop_doors" ) && !clears( campaign, "sp_a1_intro3" ) &&
 			                    !clears( demo, "sp_a1_intro3" ) && !clears( single, nullptr );
 			return cleared && cheats && practice && others;
 		}
@@ -485,10 +538,13 @@ namespace p2sr::tests {
 		// board id; anything else has none (#228).
 		bool test_chamber_pictures( ) {
 			char picture[ 48 ];
-			if( !chamber_picture( "sp_a1_intro3", picture, sizeof( picture ) ) || !text_is( picture, "/p2sr/theme/chambers/47458.jpg" ) )
+			if( !chamber_picture( "sp_a1_intro3", picture, sizeof( picture ) ) ||
+			    !text_is( picture, "/p2sr/theme/chambers/47458.jpg" ) )
 				return false;
-			if( chamber_picture( "sp_a2_bts6", picture, sizeof( picture ) ) || picture[ 0 ] || chamber_picture( "", picture, sizeof( picture ) ) ||
-			    chamber_picture( nullptr, picture, sizeof( picture ) ) || chamber_picture( "sp_a1_intro3", picture, 12 ) || picture[ 0 ] )
+			if( chamber_picture( "sp_a2_bts6", picture, sizeof( picture ) ) || picture[ 0 ] ||
+			    chamber_picture( "", picture, sizeof( picture ) ) ||
+			    chamber_picture( nullptr, picture, sizeof( picture ) ) ||
+			    chamber_picture( "sp_a1_intro3", picture, 12 ) || picture[ 0 ] )
 				return false;
 
 			for( const cm_map_t& map : cm_maps ) {
@@ -496,9 +552,11 @@ namespace p2sr::tests {
 					return false;
 
 				// "/p2sr/theme/" is the theme folder, src/ui/theme here.
-				const std::string bytes = read_text( fixture_path( ( std::string{ "../src/ui/theme/" } + ( picture + std::strlen( "/p2sr/theme/" ) ) ).c_str( ) ) );
+				const std::string bytes = read_text( fixture_path(
+				    ( std::string{ "../src/ui/theme/" } + ( picture + std::strlen( "/p2sr/theme/" ) ) ).c_str( ) ) );
 				image_t           image;
-				if( !decode_jpeg( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), image ) || image.m_width != 512 || image.m_height != 133 ) {
+				if( !decode_jpeg( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), image ) ||
+				    image.m_width != 512 || image.m_height != 133 ) {
 					std::printf( "  %s: %s doesn't decode to 512x133\n", map.m_file, picture );
 					return false;
 				}
@@ -512,15 +570,22 @@ namespace p2sr::tests {
 		// within a round and drifts only while it cycles.
 		bool test_chamber_backdrop( ) {
 			ChamberBackdrop backdrop;
-			const bool      first = backdrop.select( "sp_a1_intro3" ) && backdrop.front( ) == 1 && text_is( backdrop.decorator( 1 ), "image( /p2sr/theme/chambers/47458.jpg cover center center )" ) &&
+			const bool      first = backdrop.select( "sp_a1_intro3" ) && backdrop.front( ) == 1 &&
+			                   text_is( backdrop.decorator( 1 ),
+			                            "image( /p2sr/theme/chambers/47458.jpg cover center center )" ) &&
 			                   text_is( backdrop.decorator( 0 ), "none" ) && backdrop.motion( 1 ) == 0;
-			const bool quick = !backdrop.select( "sp_a1_intro4" ) && !backdrop.select( "sp_a1_intro5" ) && text_is( backdrop.map( ), "sp_a1_intro3" ) && !backdrop.tick( 0.1f ) &&
+			const bool quick = !backdrop.select( "sp_a1_intro4" ) && !backdrop.select( "sp_a1_intro5" ) &&
+			                   text_is( backdrop.map( ), "sp_a1_intro3" ) && !backdrop.tick( 0.1f ) &&
 			                   !backdrop.select( "sp_a1_intro5" );
-			const bool settled = backdrop.tick( 0.1f ) && text_is( backdrop.map( ), "sp_a1_intro5" ) && backdrop.front( ) == 0 && !backdrop.tick( 1.0f ) && !backdrop.select( "sp_a1_intro5" );
+			const bool settled = backdrop.tick( 0.1f ) && text_is( backdrop.map( ), "sp_a1_intro5" ) &&
+			                     backdrop.front( ) == 0 && !backdrop.tick( 1.0f ) && !backdrop.select( "sp_a1_intro5" );
 			// show( ) doesn't wait; a map without a picture shows the plain background.
-			const bool plain = backdrop.select( "sp_a1_intro6" ) && backdrop.show( "sp_a2_bts6" ) && text_is( backdrop.decorator( backdrop.front( ) ), "none" ) && !backdrop.show( "sp_a2_bts6" );
+			const bool plain = backdrop.select( "sp_a1_intro6" ) && backdrop.show( "sp_a2_bts6" ) &&
+			                   text_is( backdrop.decorator( backdrop.front( ) ), "none" ) &&
+			                   !backdrop.show( "sp_a2_bts6" );
 
-			const bool started = backdrop.start_slideshow( "mp_coop_doors", 7u, true ) && text_is( backdrop.map( ), "mp_coop_doors" ) && backdrop.cycling( ) &&
+			const bool started = backdrop.start_slideshow( "mp_coop_doors", 7u, true ) &&
+			                     text_is( backdrop.map( ), "mp_coop_doors" ) && backdrop.cycling( ) &&
 			                     backdrop.motion( backdrop.front( ) ) == 1;
 			std::string seen   = std::string{ backdrop.map( ) } + ";";
 			bool        unique = true;
@@ -533,13 +598,16 @@ namespace p2sr::tests {
 
 				const std::string map = std::string{ backdrop.map( ) } + ";";
 				unique                = unique && seen.find( ";" + map ) == std::string::npos && seen.find( map ) != 0;
-				drifts                = drifts && backdrop.front( ) == layer && backdrop.motion( layer ) != before && backdrop.motion( layer ) != 0;
+				drifts                = drifts && backdrop.front( ) == layer && backdrop.motion( layer ) != before &&
+				         backdrop.motion( layer ) != 0;
 				seen += map;
 			}
 
 			// stopped, nothing moves; without cycling a random still picture.
-			const bool stopped = backdrop.stop( ) && backdrop.motion( 0 ) == 0 && backdrop.motion( 1 ) == 0 && !backdrop.tick( 60.0f );
-			const bool still   = backdrop.start_slideshow( "sp_a2_bts6", 7u, false ) && find_cm_map( backdrop.map( ) ) && !backdrop.cycling( ) && backdrop.motion( backdrop.front( ) ) == 0 &&
+			const bool stopped = backdrop.stop( ) && backdrop.motion( 0 ) == 0 && backdrop.motion( 1 ) == 0 &&
+			                     !backdrop.tick( 60.0f );
+			const bool still = backdrop.start_slideshow( "sp_a2_bts6", 7u, false ) && find_cm_map( backdrop.map( ) ) &&
+			                   !backdrop.cycling( ) && backdrop.motion( backdrop.front( ) ) == 0 &&
 			                   !backdrop.tick( 60.0f );
 
 			return first && quick && settled && plain && started && unique && drifts && stopped && still;
@@ -565,7 +633,8 @@ namespace p2sr::tests {
 			sources.m_actions = log.actions( );
 			if( !screen.install( sources ) || !screen.open( ) )
 				return false;
-			const bool hidden = screen.panel( ).comparison_text( )[ 0 ] == '\0' && !screen.panel( ).choose_comparison( 0 ) && !screen.panel( ).dropdown( ).open( 0 );
+			const bool hidden = screen.panel( ).comparison_text( )[ 0 ] == '\0' &&
+			                    !screen.panel( ).choose_comparison( 0 ) && !screen.panel( ).dropdown( ).open( 0 );
 			screen.close( );
 
 			timer::Timer           timer;
@@ -579,29 +648,38 @@ namespace p2sr::tests {
 			const bool         shown   = std::strcmp( screen.panel( ).comparison_text( ), "Personal best" ) == 0;
 
 			// the list holds the entries with the current one marked; a pick applies.
-			const bool listed = screen.panel( ).dropdown( ).open( owner ) && screen.panel( ).dropdown( ).count( ) == timer::comparison_count &&
-			                    std::strcmp( screen.panel( ).dropdown( ).label( 1 ), "Best segments" ) == 0 && screen.panel( ).dropdown( ).highlighted( ) == 0;
+			const bool listed = screen.panel( ).dropdown( ).open( owner ) &&
+			                    screen.panel( ).dropdown( ).count( ) == timer::comparison_count &&
+			                    std::strcmp( screen.panel( ).dropdown( ).label( 1 ), "Best segments" ) == 0 &&
+			                    screen.panel( ).dropdown( ).highlighted( ) == 0;
 			screen.panel( ).dropdown( ).pick( 2 );
-			const bool picked = std::strcmp( screen.panel( ).comparison_text( ), "World record" ) == 0 && std::strcmp( config.text( setting ), "wr" ) == 0 &&
-			                    timer.comparison( ) == timer::comparison_t::world_record && !screen.panel( ).dropdown( ).showing( );
+			const bool picked = std::strcmp( screen.panel( ).comparison_text( ), "World record" ) == 0 &&
+			                    std::strcmp( config.text( setting ), "wr" ) == 0 &&
+			                    timer.comparison( ) == timer::comparison_t::world_record &&
+			                    !screen.panel( ).dropdown( ).showing( );
 
 			// Right on the closed row steps to the chosen board run, then wraps
 			// to the first entry; Left goes back.
 			screen.panel( ).dropdown( ).key( owner, ui_key::right );
-			const bool run = timer.comparison( ) == timer::comparison_t::board_run && std::strcmp( screen.panel( ).comparison_text( ), "Board run" ) == 0;
+			const bool run = timer.comparison( ) == timer::comparison_t::board_run &&
+			                 std::strcmp( screen.panel( ).comparison_text( ), "Board run" ) == 0;
 			screen.panel( ).dropdown( ).key( owner, ui_key::right );
-			const bool stepped = run && timer.comparison( ) == timer::comparison_t::personal_best && std::strcmp( screen.panel( ).comparison_text( ), "Personal best" ) == 0;
+			const bool stepped = run && timer.comparison( ) == timer::comparison_t::personal_best &&
+			                     std::strcmp( screen.panel( ).comparison_text( ), "Personal best" ) == 0;
 			screen.panel( ).dropdown( ).key( owner, ui_key::left );
-			const bool back = timer.comparison( ) == timer::comparison_t::board_run && !screen.panel( ).choose_comparison( timer::comparison_count );
+			const bool back = timer.comparison( ) == timer::comparison_t::board_run &&
+			                  !screen.panel( ).choose_comparison( timer::comparison_count );
 
 			// a change elsewhere (Settings, p2sr_compare) shows when the browser opens again.
 			screen.close( );
 			timer.set_comparison( timer::comparison_t::best_segments );
-			const bool reopened = screen.open( ) && std::strcmp( screen.panel( ).comparison_text( ), "Best segments" ) == 0;
+			const bool reopened = screen.open( ) &&
+			                      std::strcmp( screen.panel( ).comparison_text( ), "Best segments" ) == 0;
 			screen.close( );
 			timer.remove( );
 			if( !( hidden && shown && listed && picked && stepped && back && reopened ) )
-				std::printf( "  hidden=%d shown=%d listed=%d picked=%d stepped=%d back=%d reopened=%d\n", hidden, shown, listed, picked, stepped, back, reopened );
+				std::printf( "  hidden=%d shown=%d listed=%d picked=%d stepped=%d back=%d reopened=%d\n", hidden, shown,
+				             listed, picked, stepped, back, reopened );
 
 			return hidden && shown && listed && picked && stepped && back && reopened;
 		}
@@ -679,11 +757,15 @@ namespace p2sr::tests {
 			const bool closed = !screen.showing( );
 
 			timer.remove( );
-			if( !( practised && tabs && versus && compare && stepped && ghost && record && out && last && top && opened && back && closed ) )
-				std::printf( "  practised=%d tabs=%d versus=%d compare=%d stepped=%d ghost=%d record=%d out=%d last=%d top=%d opened=%d back=%d closed=%d log=%s\n", practised, tabs, versus,
-				             compare, stepped, ghost, record, out, last, top, opened, back, closed, log.m_log.c_str( ) );
+			if( !( practised && tabs && versus && compare && stepped && ghost && record && out && last && top &&
+			       opened && back && closed ) )
+				std::printf( "  practised=%d tabs=%d versus=%d compare=%d stepped=%d ghost=%d record=%d out=%d last=%d "
+				             "top=%d opened=%d back=%d closed=%d log=%s\n",
+				             practised, tabs, versus, compare, stepped, ghost, record, out, last, top, opened, back,
+				             closed, log.m_log.c_str( ) );
 
-			return practised && tabs && versus && compare && stepped && ghost && record && out && last && top && opened && back && closed;
+			return practised && tabs && versus && compare && stepped && ghost && record && out && last && top &&
+			       opened && back && closed;
 		}
 
 		// the legality gate's words and the upload decision (#326): only a
@@ -693,23 +775,31 @@ namespace p2sr::tests {
 			constexpr std::uint32_t timescale = 1u << static_cast< std::uint32_t >( run_mode::reason_t::timescale );
 			constexpr std::uint32_t fixes     = 1u << static_cast< std::uint32_t >( run_mode::reason_t::fixes );
 			constexpr std::uint32_t unknown   = 1u << static_cast< std::uint32_t >( run_mode::reason_t::game_unknown );
-			const bool              reasons   = !cm::not_counted_reason( false, 0 ) && text_is( cm::not_counted_reason( true, 0 ), "practice mode was on" ) &&
+			const bool              reasons   = !cm::not_counted_reason( false, 0 ) &&
+			                     text_is( cm::not_counted_reason( true, 0 ), "practice mode was on" ) &&
 			                     text_is( cm::not_counted_reason( false, cheats | fixes ), "cheats were on" ) &&
 			                     text_is( cm::not_counted_reason( false, timescale ), "the timescale was changed" ) &&
 			                     text_is( cm::not_counted_reason( false, fixes ), "unverified fixes were on" ) &&
 			                     text_is( cm::not_counted_reason( true, cheats ), "practice mode was on" );
-			const bool fixes_named = !cm::not_counted_fix( false, 0 ) && text_is( cm::not_counted_fix( true, cheats ), "Switch to Run mode" ) &&
+			const bool fixes_named = !cm::not_counted_fix( false, 0 ) &&
+			                         text_is( cm::not_counted_fix( true, cheats ), "Switch to Run mode" ) &&
 			                         text_is( cm::not_counted_fix( false, cheats | fixes ), "Turn off sv_cheats" ) &&
-			                         text_is( cm::not_counted_fix( false, timescale ), "Set the timescale back to 1" ) &&
+			                         text_is( cm::not_counted_fix( false, timescale ),
+			                                  "Set the timescale back to 1" ) &&
 			                         text_is( cm::not_counted_fix( false, unknown ), "Restart the game" );
 
-			const char* why      = nullptr;
-			const bool  legal    = cm::may_upload( { false, true, false, 0 }, why ) && why == nullptr;
-			const bool  test     = !cm::may_upload( { true, true, false, 0 }, why ) && text_is( why, "test runs never go to the boards" );
-			const bool  untimed  = !cm::may_upload( { false, false, false, 0 }, why ) && text_is( why, "the client didn't time this run" );
-			const bool  cheated  = !cm::may_upload( { false, true, false, cheats }, why ) && text_is( why, "cheats were on" );
-			const bool  practice = !cm::may_upload( { false, true, true, 0 }, why ) && text_is( why, "practice mode was on" );
-			const bool  unread   = !cm::may_upload( { false, true, false, unknown }, why ) && text_is( why, "sv_cheats and host_timescale couldn't be read" );
+			const char* why   = nullptr;
+			const bool  legal = cm::may_upload( { false, true, false, 0 }, why ) && why == nullptr;
+			const bool  test  = !cm::may_upload( { true, true, false, 0 }, why ) &&
+			                  text_is( why, "test runs never go to the boards" );
+			const bool untimed = !cm::may_upload( { false, false, false, 0 }, why ) &&
+			                     text_is( why, "the client didn't time this run" );
+			const bool cheated = !cm::may_upload( { false, true, false, cheats }, why ) &&
+			                     text_is( why, "cheats were on" );
+			const bool practice = !cm::may_upload( { false, true, true, 0 }, why ) &&
+			                      text_is( why, "practice mode was on" );
+			const bool unread = !cm::may_upload( { false, true, false, unknown }, why ) &&
+			                    text_is( why, "sv_cheats and host_timescale couldn't be read" );
 			return reasons && fixes_named && legal && test && untimed && cheated && practice && unread;
 		}
 
@@ -718,9 +808,14 @@ namespace p2sr::tests {
 		// Orange's own button named without its colour.
 		bool test_cm_finish_coop_splits( ) {
 			const char*               rules[]{ "Ground Blue", "Ground Orange", "Portal", "Button Orange" };
-			const timer::live_split_t hits[]{ { { "Ground Blue", 138 }, 138, no_time, 141, true }, { { "Ground Orange", 152 }, 152, no_time, 149, false }, { { "Portal", 236 }, 84, no_time, 92, true }, { { "Button Orange", 296 }, 60, no_time, 49, false } };
+			const timer::live_split_t hits[]{ { { "Ground Blue", 138 }, 138, no_time, 141, true },
+			                                  { { "Ground Orange", 152 }, 152, no_time, 149, false },
+			                                  { { "Portal", 236 }, 84, no_time, 92, true },
+			                                  { { "Button Orange", 296 }, 60, no_time, 49, false } };
 			const split_t             compare[]{ { "Ground Blue", 141 }, { "Ground Orange", 149 } };
-			timer::live_split_t       splits[ 3 ]{ { { "Ground", 152 }, 152, no_time, 149, false }, { { "Portal", 236 }, 84, no_time, 92, true }, { { "Button Orange", 296 }, 60, no_time, 49, false } };
+			timer::live_split_t       splits[ 3 ]{ { { "Ground", 152 }, 152, no_time, 149, false },
+			                                       { { "Portal", 236 }, 84, no_time, 92, true },
+			                                       { { "Button Orange", 296 }, 60, no_time, 49, false } };
 			timer::row_players_t      players[ 3 ]{ };
 			for( std::size_t index = 0; index < 3; ++index )
 				timer::row_players( splits[ index ].m_split.m_name, rules, 4, hits, 4, compare, 2, players[ index ] );
@@ -739,19 +834,24 @@ namespace p2sr::tests {
 			cm::build_finish( input, view );
 			const cm::finish_split_t& ground = view.m_splits[ 0 ];
 			const cm::finish_split_t& button = view.m_splits[ 2 ];
-			const bool                pills  = text_is( ground.m_name, "Ground" ) && ground.m_blue.m_shown && ground.m_blue.m_reached && ground.m_blue.m_gold &&
-			                   text_is( ground.m_blue.m_text, "-0.05" ) && ground.m_orange.m_reached && !ground.m_orange.m_gold && text_is( ground.m_orange.m_text, "+0.05" ) &&
-			                   !view.m_splits[ 1 ].m_blue.m_shown && !view.m_splits[ 1 ].m_orange.m_shown;
+			const bool pills = text_is( ground.m_name, "Ground" ) && ground.m_blue.m_shown && ground.m_blue.m_reached &&
+			                   ground.m_blue.m_gold && text_is( ground.m_blue.m_text, "-0.05" ) &&
+			                   ground.m_orange.m_reached && !ground.m_orange.m_gold &&
+			                   text_is( ground.m_orange.m_text, "+0.05" ) && !view.m_splits[ 1 ].m_blue.m_shown &&
+			                   !view.m_splits[ 1 ].m_orange.m_shown;
 			// no PB split for the button: no delta, so a dash, never Orange's
 			// own time (#1127).
-			const bool single = text_is( button.m_name, "Button" ) && !button.m_blue.m_shown && button.m_orange.m_shown && text_is( button.m_orange.m_text, "\xE2\x80\x94" );
+			const bool single = text_is( button.m_name, "Button" ) && !button.m_blue.m_shown &&
+			                    button.m_orange.m_shown && text_is( button.m_orange.m_text, "\xE2\x80\x94" );
 
 			// not saved: no gold pills.
 			input.m_saved = false;
 			cm::build_finish( input, view );
-			const bool unsaved = !view.m_splits[ 0 ].m_blue.m_gold && text_is( view.m_splits[ 0 ].m_blue.m_text, "-0.05" );
+			const bool unsaved = !view.m_splits[ 0 ].m_blue.m_gold &&
+			                     text_is( view.m_splits[ 0 ].m_blue.m_text, "-0.05" );
 			if( !( pills && single && unsaved ) )
-				std::printf( "  pills=%d single=%d unsaved=%d blue=%s orange=%s button=%s\n", pills, single, unsaved, ground.m_blue.m_text, ground.m_orange.m_text, button.m_orange.m_text );
+				std::printf( "  pills=%d single=%d unsaved=%d blue=%s orange=%s button=%s\n", pills, single, unsaved,
+				             ground.m_blue.m_text, ground.m_orange.m_text, button.m_orange.m_text );
 
 			return pills && single && unsaved;
 		}
@@ -760,7 +860,9 @@ namespace p2sr::tests {
 		// attempt that wasn't saved and why, the boards line, the next chamber.
 		bool test_cm_finish_view( ) {
 			// Entry a gold, Button 0.30 off its gold, Exit a first gold.
-			timer::live_split_t splits[ 3 ]{ { { "Entry", 112 }, 112, no_time, 118, true }, { { "Button", 310 }, 198, no_time, 180, false }, { { "Exit", 565 }, 255, no_time, no_time, true } };
+			timer::live_split_t splits[ 3 ]{ { { "Entry", 112 }, 112, no_time, 118, true },
+			                                 { { "Button", 310 }, 198, no_time, 180, false },
+			                                 { { "Exit", 565 }, 255, no_time, no_time, true } };
 
 			// a legal new PB with the boards known.
 			cm::finish_input_t input{ };
@@ -778,31 +880,42 @@ namespace p2sr::tests {
 			cm::finish_view_t view{ };
 			cm::build_finish( input, view );
 			const std::int32_t intro3 = cm::map_index( "sp_a1_intro3" );
-			const bool         pb     = view.m_index == intro3 && text_is( view.m_eyebrow, "Chamber 03 \xC2\xB7 Chapter 1" ) && text_is( view.m_name, "Portal Gun" ) &&
-			                text_is( view.m_time, "9.41" ) && view.m_has_delta && !view.m_behind && text_is( view.m_delta, "-0.59" ) && view.m_new_pb &&
-			                text_is( view.m_pb_label, "Previous PB" ) && text_is( view.m_pb, "10.00" ) && text_is( view.m_golds, "2 new golds \xC2\xB7 3 splits" ) && text_is( view.m_sum_of_best, "8.83" ) &&
-			                text_is( view.m_rank, "#142" ) && text_is( view.m_world_record, "8.33" ) && view.m_board_known && !view.m_has_gap && text_is( view.m_gap, dash ) &&
-			                text_is( view.m_splits[ 0 ].m_delta, dash ) && view.m_saved && text_is( view.m_status, "Saved" ) && view.m_fix[ 0 ] == '\0' &&
-			                text_is( view.m_boards, "The game submits it to the boards" ) && !view.m_boards_problem && view.m_next == intro3 + 1 &&
-			                text_is( view.m_next_name, "Smooth Jazz" ) && text_is( view.m_next_label, "Next: Smooth Jazz" );
+			const bool pb = view.m_index == intro3 && text_is( view.m_eyebrow, "Chamber 03 \xC2\xB7 Chapter 1" ) &&
+			                text_is( view.m_name, "Portal Gun" ) && text_is( view.m_time, "9.41" ) &&
+			                view.m_has_delta && !view.m_behind && text_is( view.m_delta, "-0.59" ) && view.m_new_pb &&
+			                text_is( view.m_pb_label, "Previous PB" ) && text_is( view.m_pb, "10.00" ) &&
+			                text_is( view.m_golds, "2 new golds \xC2\xB7 3 splits" ) &&
+			                text_is( view.m_sum_of_best, "8.83" ) && text_is( view.m_rank, "#142" ) &&
+			                text_is( view.m_world_record, "8.33" ) && view.m_board_known && !view.m_has_gap &&
+			                text_is( view.m_gap, dash ) && text_is( view.m_splits[ 0 ].m_delta, dash ) &&
+			                view.m_saved && text_is( view.m_status, "Saved" ) && view.m_fix[ 0 ] == '\0' &&
+			                text_is( view.m_boards, "The game submits it to the boards" ) && !view.m_boards_problem &&
+			                view.m_next == intro3 + 1 && text_is( view.m_next_name, "Smooth Jazz" ) &&
+			                text_is( view.m_next_label, "Next: Smooth Jazz" );
 
 			// each split with its time (#613); the golds lit.
-			const bool rows = view.m_split_count == 3 && text_is( view.m_splits[ 0 ].m_name, "Entry" ) && text_is( view.m_splits[ 0 ].m_time, "1.86" ) &&
-			                  view.m_splits[ 0 ].m_gold && text_is( view.m_splits[ 1 ].m_time, "5.16" ) && !view.m_splits[ 1 ].m_gold && view.m_splits[ 2 ].m_gold;
+			const bool rows = view.m_split_count == 3 && text_is( view.m_splits[ 0 ].m_name, "Entry" ) &&
+			                  text_is( view.m_splits[ 0 ].m_time, "1.86" ) && view.m_splits[ 0 ].m_gold &&
+			                  text_is( view.m_splits[ 1 ].m_time, "5.16" ) && !view.m_splits[ 1 ].m_gold &&
+			                  view.m_splits[ 2 ].m_gold;
 
 			// against a comparison (#1211): each split's time in it and the
 			// delta, a dash where it has no time or lacks the split, and the
 			// footer's gap named after it.
 			const split_t wr[]{ { "Entry", 120 }, { "Button", no_time } };
 			cm::compare_finish( timer::comparison_t::world_record, wr, 2, 500, view );
-			const bool compared = text_is( view.m_gap_label, "Gap to WR" ) && view.m_has_gap && view.m_gap_behind && text_is( view.m_gap, "+1.08" ) &&
-			                      text_is( view.m_splits[ 0 ].m_compare, "2.00" ) && text_is( view.m_splits[ 0 ].m_delta, "-0.14" ) && view.m_splits[ 0 ].m_compared &&
-			                      view.m_splits[ 0 ].m_ahead && !view.m_splits[ 0 ].m_behind && text_is( view.m_splits[ 1 ].m_compare, dash ) && text_is( view.m_splits[ 1 ].m_delta, dash ) &&
-			                      !view.m_splits[ 1 ].m_compared && !view.m_splits[ 1 ].m_ahead && !view.m_splits[ 1 ].m_behind && text_is( view.m_splits[ 2 ].m_delta, dash ) &&
-			                      !view.m_splits[ 2 ].m_compared;
+			const bool compared = text_is( view.m_gap_label, "Gap to WR" ) && view.m_has_gap && view.m_gap_behind &&
+			                      text_is( view.m_gap, "+1.08" ) && text_is( view.m_splits[ 0 ].m_compare, "2.00" ) &&
+			                      text_is( view.m_splits[ 0 ].m_delta, "-0.14" ) && view.m_splits[ 0 ].m_compared &&
+			                      view.m_splits[ 0 ].m_ahead && !view.m_splits[ 0 ].m_behind &&
+			                      text_is( view.m_splits[ 1 ].m_compare, dash ) &&
+			                      text_is( view.m_splits[ 1 ].m_delta, dash ) && !view.m_splits[ 1 ].m_compared &&
+			                      !view.m_splits[ 1 ].m_ahead && !view.m_splits[ 1 ].m_behind &&
+			                      text_is( view.m_splits[ 2 ].m_delta, dash ) && !view.m_splits[ 2 ].m_compared;
 			const split_t pb_splits[]{ { "Button", 300 } };
 			cm::compare_finish( timer::comparison_t::personal_best, pb_splits, 1, no_time, view );
-			const bool against_pb = text_is( view.m_gap_label, "Gap to PB" ) && !view.m_has_gap && text_is( view.m_gap, dash ) && view.m_splits[ 1 ].m_behind &&
+			const bool against_pb = text_is( view.m_gap_label, "Gap to PB" ) && !view.m_has_gap &&
+			                        text_is( view.m_gap, dash ) && view.m_splits[ 1 ].m_behind &&
 			                        text_is( view.m_splits[ 1 ].m_delta, "+0.16" ) && !view.m_splits[ 0 ].m_compared;
 
 			// a practice attempt (#1111): no gold count, no sum of best, no
@@ -812,16 +925,20 @@ namespace p2sr::tests {
 			practice_input.m_saved            = false;
 			cm::finish_view_t practice_view{ };
 			cm::build_finish( practice_input, practice_view );
-			const bool practice = !practice_view.m_golds_shown && view.m_golds_shown && text_is( practice_view.m_golds, "3 splits" ) &&
-			                      text_is( practice_view.m_sum_of_best, dash ) && !practice_view.m_splits[ 0 ].m_gold && !practice_view.m_splits[ 2 ].m_gold;
+			const bool practice = !practice_view.m_golds_shown && view.m_golds_shown &&
+			                      text_is( practice_view.m_golds, "3 splits" ) &&
+			                      text_is( practice_view.m_sum_of_best, dash ) && !practice_view.m_splits[ 0 ].m_gold &&
+			                      !practice_view.m_splits[ 2 ].m_gold;
 
 			// slower than the PB, no new golds, the boards unknown.
 			splits[ 0 ].m_new_gold = splits[ 2 ].m_new_gold = false;
 			input.m_ticks                                   = 660;
 			input.m_board_known                             = false;
 			cm::build_finish( input, view );
-			const bool slower = view.m_has_delta && view.m_behind && text_is( view.m_delta, "+1.00" ) && !view.m_new_pb && text_is( view.m_pb_label, "PB" ) &&
-			                    text_is( view.m_golds, "No new golds \xC2\xB7 3 splits" ) && text_is( view.m_rank, dash ) && text_is( view.m_world_record, dash ) &&
+			const bool slower = view.m_has_delta && view.m_behind && text_is( view.m_delta, "+1.00" ) &&
+			                    !view.m_new_pb && text_is( view.m_pb_label, "PB" ) &&
+			                    text_is( view.m_golds, "No new golds \xC2\xB7 3 splits" ) &&
+			                    text_is( view.m_rank, dash ) && text_is( view.m_world_record, dash ) &&
 			                    !view.m_board_known && !view.m_has_gap && view.m_saved;
 
 			// the first finish: no PB to compare with, and it is the PB.
@@ -829,7 +946,8 @@ namespace p2sr::tests {
 			input.m_split_count = 0;
 			input.m_sum_of_best = no_time;
 			cm::build_finish( input, view );
-			const bool first = !view.m_has_delta && text_is( view.m_delta, dash ) && view.m_new_pb && text_is( view.m_pb, dash ) && text_is( view.m_golds, "No splits" ) &&
+			const bool first = !view.m_has_delta && text_is( view.m_delta, dash ) && view.m_new_pb &&
+			                   text_is( view.m_pb, dash ) && text_is( view.m_golds, "No splits" ) &&
 			                   text_is( view.m_sum_of_best, dash );
 
 			// cheats on at some point: faster, but not saved and not submitted.
@@ -837,17 +955,22 @@ namespace p2sr::tests {
 			input.m_ticks       = 500;
 			input.m_split_count = 1;
 			input.m_saved       = false;
-			input.m_check       = { false, true, false, 1u << static_cast< std::uint32_t >( run_mode::reason_t::cheats ) };
+			input.m_check = { false, true, false, 1u << static_cast< std::uint32_t >( run_mode::reason_t::cheats ) };
 			cm::build_finish( input, view );
-			const bool cheated = !view.m_new_pb && !view.m_saved && view.m_has_delta && !view.m_behind && text_is( view.m_pb_label, "PB" ) &&
-			                     text_is( view.m_status, "Not saved \xC2\xB7 cheats were on" ) && text_is( view.m_fix, "Turn off sv_cheats" ) &&
-			                     text_is( view.m_golds, "No golds saved \xC2\xB7 1 split" ) && text_is( view.m_boards, "Not submitted to the boards" ) && !view.m_boards_problem &&
+			const bool cheated = !view.m_new_pb && !view.m_saved && view.m_has_delta && !view.m_behind &&
+			                     text_is( view.m_pb_label, "PB" ) &&
+			                     text_is( view.m_status, "Not saved \xC2\xB7 cheats were on" ) &&
+			                     text_is( view.m_fix, "Turn off sv_cheats" ) &&
+			                     text_is( view.m_golds, "No golds saved \xC2\xB7 1 split" ) &&
+			                     text_is( view.m_boards, "Not submitted to the boards" ) && !view.m_boards_problem &&
 			                     view.m_split_count == 1 && !view.m_splits[ 0 ].m_gold;
 
 			// the same without the guard: the panel says the game may still submit it.
 			input.m_guarded = false;
 			cm::build_finish( input, view );
-			const bool unguarded = view.m_boards_problem && text_is( view.m_boards, "The game's own upload couldn't be blocked, so it may still submit this run" );
+			const bool unguarded =
+			    view.m_boards_problem &&
+			    text_is( view.m_boards, "The game's own upload couldn't be blocked, so it may still submit this run" );
 
 			// an attempt that counts in a session still marked as cheated (#1643): the game drops it.
 			input.m_guarded       = true;
@@ -855,7 +978,9 @@ namespace p2sr::tests {
 			input.m_check         = { false, true, false, 0 };
 			input.m_cheat_session = true;
 			cm::build_finish( input, view );
-			const bool marked     = view.m_saved && !view.m_boards_problem && text_is( view.m_boards, "Not submitted: the game still counts this session as cheated" );
+			const bool marked = view.m_saved && !view.m_boards_problem &&
+			                    text_is( view.m_boards,
+			                             "Not submitted: the game still counts this session as cheated" );
 			input.m_cheat_session = false;
 
 			// a legal test run is saved (in the test's own data) but never submitted.
@@ -863,23 +988,27 @@ namespace p2sr::tests {
 			input.m_saved   = true;
 			input.m_check   = { true, true, false, 0 };
 			cm::build_finish( input, view );
-			const bool test = view.m_saved && view.m_fix[ 0 ] == '\0' && text_is( view.m_boards, "A test run: not submitted to the boards" );
+			const bool test = view.m_saved && view.m_fix[ 0 ] == '\0' &&
+			                  text_is( view.m_boards, "A test run: not submitted to the boards" );
 
 			// a coop guest: the host's time, the host picks the next chamber.
 			input.m_map        = "mp_coop_doors";
 			input.m_check      = { false, true, false, 0 };
 			input.m_coop_guest = true;
 			cm::build_finish( input, view );
-			const bool guest = view.m_coop_guest && text_is( view.m_name, "Doors" ) && text_is( view.m_boards, "The game submits it to the boards" ) &&
+			const bool guest = view.m_coop_guest && text_is( view.m_name, "Doors" ) &&
+			                   text_is( view.m_boards, "The game submits it to the boards" ) &&
 			                   text_is( view.m_next_label, "Next: Buttons" );
 
 			// the last chamber has no next one; a map the browser doesn't list keeps its file name.
 			input.m_map = "sp_a4_finale4";
 			cm::build_finish( input, view );
-			const bool last = view.m_next == -1 && view.m_next_name[ 0 ] == '\0' && text_is( view.m_next_label, "Next chamber" ) && cm::next_chamber( -1 ) == -1;
-			input.m_map     = "my_workshop_map";
+			const bool last = view.m_next == -1 && view.m_next_name[ 0 ] == '\0' &&
+			                  text_is( view.m_next_label, "Next chamber" ) && cm::next_chamber( -1 ) == -1;
+			input.m_map = "my_workshop_map";
 			cm::build_finish( input, view );
-			const bool workshop = view.m_index == -1 && text_is( view.m_name, "my_workshop_map" ) && view.m_eyebrow[ 0 ] == '\0';
+			const bool workshop = view.m_index == -1 && text_is( view.m_name, "my_workshop_map" ) &&
+			                      view.m_eyebrow[ 0 ] == '\0';
 
 			// a recorded partner that waited for the player (#974): its row and
 			// time; none without a wait.
@@ -888,7 +1017,8 @@ namespace p2sr::tests {
 			cm::build_finish( input, view );
 			const bool waited = view.m_partner_waited && text_is( view.m_partner_wait, "12.00" );
 
-			return pb && rows && compared && against_pb && practice && slower && first && cheated && unguarded && marked && test && guest && last && workshop && no_wait && waited;
+			return pb && rows && compared && against_pb && practice && slower && first && cheated && unguarded &&
+			       marked && test && guest && last && workshop && no_wait && waited;
 		}
 
 		// what the panel's buttons did, in order.
@@ -913,27 +1043,32 @@ namespace p2sr::tests {
 			timer::Timer           timer;
 			timer::timer_sources_t timer_sources{ &events, nullptr, nullptr };
 			timer_sources.m_config = &config;
-			const setting_id_t setting{ timer.install( timer_sources ) ? config.find( timer::compare_setting ) : invalid_setting };
+			const setting_id_t setting{ timer.install( timer_sources ) ? config.find( timer::compare_setting )
+			                                                           : invalid_setting };
 			if( setting == invalid_setting || !config.set_text( setting, "best" ) )
 				return false;
 
 			// the comparisons as the client's timer would build them: the
 			// golds added up, and the WR without its Button split.
 			cm::finish_actions_t actions{ };
-			actions.m_comparison = []( void*, timer::comparison_t comparison, split_t* splits, std::size_t capacity, std::int32_t& final_ticks ) -> std::size_t {
-				final_ticks = comparison == timer::comparison_t::best_segments ? 540 : comparison == timer::comparison_t::world_record ? 500
-				                                                                                                                       : no_time;
+			actions.m_comparison = []( void*, timer::comparison_t comparison, split_t* splits, std::size_t capacity,
+			                           std::int32_t& final_ticks ) -> std::size_t {
+				final_ticks = comparison == timer::comparison_t::best_segments  ? 540
+				              : comparison == timer::comparison_t::world_record ? 500
+				                                                                : no_time;
 				if( capacity < 2 || final_ticks == no_time )
 					return 0;
 				splits[ 0 ] = { "Entry", comparison == timer::comparison_t::best_segments ? 110 : 120 };
-				splits[ 1 ] = comparison == timer::comparison_t::best_segments ? split_t{ "Button", 300 } : split_t{ "Exit", 500 };
+				splits[ 1 ] = comparison == timer::comparison_t::best_segments ? split_t{ "Button", 300 }
+				                                                               : split_t{ "Exit", 500 };
 				return 2;
 			};
 			cm::CmFinishScreen screen;
 			if( !screen.install( { &ui, &events, actions, nullptr, { }, nullptr, &config } ) )
 				return false;
 
-			timer::live_split_t splits[ 2 ]{ { { "Entry", 112 }, 112, no_time, 118, true }, { { "Button", 310 }, 198, no_time, 180, false } };
+			timer::live_split_t splits[ 2 ]{ { { "Entry", 112 }, 112, no_time, 118, true },
+			                                 { { "Button", 310 }, 198, no_time, 180, false } };
 			cm::finish_input_t  input{ };
 			input.m_map         = "sp_a1_intro3";
 			input.m_ticks       = 565;
@@ -946,20 +1081,26 @@ namespace p2sr::tests {
 			cm::finish_view_t view{ };
 			cm::build_finish( input, view );
 
-			const auto& shown     = screen.view( );
-			const bool  defaulted = screen.open( view, false ) && screen.comparison( ) == timer::comparison_t::best_segments && text_is( shown.m_gap_label, "Gap to Best segments" ) &&
-			                       text_is( shown.m_gap, "+0.41" ) && text_is( shown.m_splits[ 1 ].m_compare, "5.00" ) && text_is( shown.m_splits[ 1 ].m_delta, "+0.16" );
+			const auto& shown = screen.view( );
+			const bool  defaulted =
+			    screen.open( view, false ) && screen.comparison( ) == timer::comparison_t::best_segments &&
+			    text_is( shown.m_gap_label, "Gap to Best segments" ) && text_is( shown.m_gap, "+0.41" ) &&
+			    text_is( shown.m_splits[ 1 ].m_compare, "5.00" ) && text_is( shown.m_splits[ 1 ].m_delta, "+0.16" );
 			screen.choose_comparison( static_cast< std::int32_t >( timer::comparison_t::world_record ) );
-			const bool picked = screen.comparison( ) == timer::comparison_t::world_record && text_is( shown.m_gap_label, "Gap to WR" ) && text_is( shown.m_gap, "+1.08" ) &&
-			                    text_is( shown.m_splits[ 1 ].m_delta, dash ) && std::strcmp( config.text( setting ), "best" ) == 0 && timer.comparison( ) == timer::comparison_t::best_segments;
+			const bool picked = screen.comparison( ) == timer::comparison_t::world_record &&
+			                    text_is( shown.m_gap_label, "Gap to WR" ) && text_is( shown.m_gap, "+1.08" ) &&
+			                    text_is( shown.m_splits[ 1 ].m_delta, dash ) &&
+			                    std::strcmp( config.text( setting ), "best" ) == 0 &&
+			                    timer.comparison( ) == timer::comparison_t::best_segments;
 			screen.choose_comparison( static_cast< std::int32_t >( timer::comparison_count ) );
 			const bool refused = screen.comparison( ) == timer::comparison_t::world_record;
 
 			// the setting moves the next opening, never a pick on the tab.
 			screen.close( );
 			config.set_text( setting, "pb" );
-			const bool reopened = screen.open( view, false ) && screen.comparison( ) == timer::comparison_t::personal_best && text_is( shown.m_gap_label, "Gap to PB" ) &&
-			                      text_is( shown.m_gap, dash );
+			const bool reopened = screen.open( view, false ) &&
+			                      screen.comparison( ) == timer::comparison_t::personal_best &&
+			                      text_is( shown.m_gap_label, "Gap to PB" ) && text_is( shown.m_gap, dash );
 			screen.close( );
 			timer.remove( );
 			return defaulted && picked && refused && reopened;
@@ -975,15 +1116,11 @@ namespace p2sr::tests {
 			cm::CmFinishScreen   screen;
 			cm::finish_actions_t actions{ };
 			actions.m_context = &log;
-			actions.m_restart = []( void* context ) {
-				return finish_action( context, "restart" );
+			actions.m_restart = []( void* context ) { return finish_action( context, "restart" ); };
+			actions.m_next    = []( void* context, const char* map ) {
+                return finish_action( context, ( std::string( "next " ) + map ).c_str( ) );
 			};
-			actions.m_next = []( void* context, const char* map ) {
-				return finish_action( context, ( std::string( "next " ) + map ).c_str( ) );
-			};
-			actions.m_leave = []( void* context ) {
-				return finish_action( context, "leave" );
-			};
+			actions.m_leave = []( void* context ) { return finish_action( context, "leave" ); };
 			actions.m_watch = []( void* context, const char* title ) {
 				return finish_action( context, ( std::string( "watch " ) + title ).c_str( ) );
 			};
@@ -1003,13 +1140,13 @@ namespace p2sr::tests {
 			game_state_t state{ };
 			copy_text( state.m_map, "sp_a1_intro3" );
 			state.m_challenge_mode = true;
-			const auto frame       = [ & ] {
-                events.dispatch( frame_event_t{ 0, 0.0f, &state } );
-			};
+			const auto frame       = [ & ] { events.dispatch( frame_event_t{ 0, 0.0f, &state } ); };
 
 			// opened without a demo: the summary has the focus, so Enter
 			// restarts; the arrows move between the columns and stop at the ends.
-			const bool opened = screen.open( view, false ) && screen.showing( ) && ui.showing( cm::CmFinishScreen::screen_id ) && events.listener_count( event_t::frame ) == 1 &&
+			const bool opened = screen.open( view, false ) && screen.showing( ) &&
+			                    ui.showing( cm::CmFinishScreen::screen_id ) &&
+			                    events.listener_count( event_t::frame ) == 1 &&
 			                    screen.column( ) == cm::finish_column_t::summary;
 			frame( );
 			screen.key( ui_key::right );
@@ -1027,13 +1164,15 @@ namespace p2sr::tests {
 			// from the menu, on its second frame there, so it gets the game's
 			// own challenge mode session.
 			screen.key( ui_key::n );
-			const bool leaves = !screen.showing( ) && log.m_log == "leave;" && events.listener_count( event_t::frame ) == 1;
+			const bool leaves = !screen.showing( ) && log.m_log == "leave;" &&
+			                    events.listener_count( event_t::frame ) == 1;
 			frame( );
 			state.m_map[ 0 ] = '\0';
 			frame( );
 			const bool at_menu = log.m_log == "leave;";
 			frame( );
-			const bool next = leaves && at_menu && log.m_log == "leave;next sp_a1_intro4;" && events.listener_count( event_t::frame ) == 0;
+			const bool next = leaves && at_menu && log.m_log == "leave;next sp_a1_intro4;" &&
+			                  events.listener_count( event_t::frame ) == 0;
 			copy_text( state.m_map, "sp_a1_intro3" );
 
 			// Enter on the summary and R restart; W watches this attempt's
@@ -1045,13 +1184,17 @@ namespace p2sr::tests {
 			screen.key( ui_key::r );
 			screen.open( view, true );
 			screen.activate( cm::finish_action_t::watch );
-			const bool watch_leaves = !screen.showing( ) && log.m_log == "leave;next sp_a1_intro4;restart;restart;leave;";
+			const bool watch_leaves = !screen.showing( ) &&
+			                          log.m_log == "leave;next sp_a1_intro4;restart;restart;leave;";
 			frame( );
 			state.m_map[ 0 ] = '\0';
 			frame( );
 			frame( );
-			const bool keys = watch_leaves && log.m_log == "leave;next sp_a1_intro4;restart;restart;leave;watch Portal Gun \xC2\xB7 this run \xC2\xB7 9.41;" &&
-			                  events.listener_count( event_t::frame ) == 0;
+			const bool keys =
+			    watch_leaves &&
+			    log.m_log ==
+			        "leave;next sp_a1_intro4;restart;restart;leave;watch Portal Gun \xC2\xB7 this run \xC2\xB7 9.41;" &&
+			    events.listener_count( event_t::frame ) == 0;
 			copy_text( state.m_map, "sp_a1_intro3" );
 
 			// the map loading closes it.
@@ -1082,7 +1225,8 @@ namespace p2sr::tests {
 			state.m_map[ 0 ] = '\0';
 			frame( );
 			frame( );
-			const bool watch_back = screen.chamber_list( ) == cm::chamber_list_t::practice && screen.take_watch_list( ) == cm::chamber_list_t::practice &&
+			const bool watch_back = screen.chamber_list( ) == cm::chamber_list_t::practice &&
+			                        screen.take_watch_list( ) == cm::chamber_list_t::practice &&
 			                        screen.take_watch_list( ) == cm::chamber_list_t::browser;
 			screen.set_chamber_list( cm::chamber_list_t::browser );
 			copy_text( state.m_map, "sp_a1_intro3" );
@@ -1096,7 +1240,8 @@ namespace p2sr::tests {
 			log.m_log.clear( );
 			screen.open( view, true );
 			screen.key( ui_key::n );
-			const bool guest = screen.showing( ) && log.m_log.empty( ) && screen.can( cm::finish_action_t::restart ) && !screen.can( cm::finish_action_t::next );
+			const bool guest = screen.showing( ) && log.m_log.empty( ) && screen.can( cm::finish_action_t::restart ) &&
+			                   !screen.can( cm::finish_action_t::next );
 			screen.key( ui_key::r );
 			const bool restarted = !screen.showing( ) && log.m_log == "restart;";
 			screen.open( view, true );
@@ -1104,7 +1249,8 @@ namespace p2sr::tests {
 			const bool escaped = !screen.showing( ) && log.m_log == "restart;";
 
 			screen.remove( );
-			const bool results[]{ opened, right, left, no_demo, next, keys, closed, menu, main_menu, watch_back, guest, restarted, escaped };
+			const bool results[]{ opened, right,     left,       no_demo, next,      keys,   closed,
+			                      menu,   main_menu, watch_back, guest,   restarted, escaped };
 			bool       all = !screen.open( view, true );
 			for( std::size_t index = 0; index < sizeof( results ) / sizeof( results[ 0 ] ); ++index ) {
 				if( !results[ index ] )
@@ -1116,10 +1262,12 @@ namespace p2sr::tests {
 
 		bool test_cm_finish_board( ) {
 			// the sparkline: oldest first, the newest PB marked, the fastest the shortest.
-			const cm::pb_record_t records[]{ { 1400, 300, true, false }, { 1450, 200, true, false }, { 1500, 100, true, false } };
-			cm::finish_bar_t      bars[ cm::max_pb_bars ];
-			const std::size_t     bar_count = cm::build_pb_bars( records, 3, bars, cm::max_pb_bars );
-			const bool            spark     = bar_count == 3 && bars[ 0 ].m_height > bars[ 1 ].m_height && bars[ 1 ].m_height > bars[ 2 ].m_height && bars[ 2 ].m_pb && !bars[ 0 ].m_pb;
+			const cm::pb_record_t records[]{
+			    { 1400, 300, true, false }, { 1450, 200, true, false }, { 1500, 100, true, false } };
+			cm::finish_bar_t  bars[ cm::max_pb_bars ];
+			const std::size_t bar_count = cm::build_pb_bars( records, 3, bars, cm::max_pb_bars );
+			const bool        spark     = bar_count == 3 && bars[ 0 ].m_height > bars[ 1 ].m_height &&
+			                   bars[ 1 ].m_height > bars[ 2 ].m_height && bars[ 2 ].m_pb && !bars[ 0 ].m_pb;
 
 			return spark;
 		}
@@ -1145,8 +1293,9 @@ namespace p2sr::tests {
 			cm::finish_list_t                  list;
 			const auto&                        rows = list.m_places;
 			cm::build_finish_list( list, entries, "20", ids, 1320, true );
-			if( rows.size( ) != 10 || list.m_global_rank != 12 || rows[ 0 ].m_profile != 11 || list.m_own != 1 || rows[ 1 ].m_entry >= 0 ||
-			    rows[ 1 ].m_ticks != 1320 || rows[ 2 ].m_rank != 2 || rows[ 3 ].m_rank != 4 || !list.m_has_friends )
+			if( rows.size( ) != 10 || list.m_global_rank != 12 || rows[ 0 ].m_profile != 11 || list.m_own != 1 ||
+			    rows[ 1 ].m_entry >= 0 || rows[ 1 ].m_ticks != 1320 || rows[ 2 ].m_rank != 2 || rows[ 3 ].m_rank != 4 ||
+			    !list.m_has_friends )
 				return false;
 			cm::build_finish_list( list, entries, "20", ids, no_time, false );
 			if( rows.size( ) != 20 || rows[ 0 ].m_friend || !rows[ 18 ].m_friend || list.m_own != 19 ||
@@ -1165,18 +1314,21 @@ namespace p2sr::tests {
 			copy_text( team.m_runners[ 1 ].m_profile, "12" );
 			copy_text( team.m_runners[ 1 ].m_name, "Partner" );
 			cm::build_finish_list( list, entries, "", { 12 }, no_time, true );
-			if( rows.size( ) != 1 || rows[ 0 ].m_profile != 12 || cm::finish_row( rows[ 0 ], entries, no_time ).m_demo != 501 )
+			if( rows.size( ) != 1 || rows[ 0 ].m_profile != 12 ||
+			    cm::finish_row( rows[ 0 ], entries, no_time ).m_demo != 501 )
 				return false;
 			team.m_runners[ 1 ].m_demo_id = 888;
 			cm::build_finish_list( list, entries, "", ids, no_time, true );
 			if( rows.size( ) != 1 )
 				return false;
 			const auto pair = cm::finish_row( rows[ 0 ], entries, no_time );
-			if( !pair.m_coop || pair.m_demo != 501 || pair.m_runner_demo[ 0 ] != 501 || pair.m_runner_demo[ 1 ] != 888 ||
-			    !pair.m_has_runner_demo[ 0 ] || !pair.m_has_runner_demo[ 1 ] || !text_is( pair.m_runners[ 1 ], "Partner" ) )
+			if( !pair.m_coop || pair.m_demo != 501 || pair.m_runner_demo[ 0 ] != 501 ||
+			    pair.m_runner_demo[ 1 ] != 888 || !pair.m_has_runner_demo[ 0 ] || !pair.m_has_runner_demo[ 1 ] ||
+			    !text_is( pair.m_runners[ 1 ], "Partner" ) )
 				return false;
 			cm::build_finish_list( list, entries, "12", ids, no_time, true );
-			if( rows.size( ) != 1 || list.m_has_friends || !rows[ 0 ].m_you || cm::finish_row( rows[ 0 ], entries, no_time ).m_demo != 888 )
+			if( rows.size( ) != 1 || list.m_has_friends || !rows[ 0 ].m_you ||
+			    cm::finish_row( rows[ 0 ], entries, no_time ).m_demo != 888 )
 				return false;
 			cm::build_finish_list( list, { finish_entry( "11bad", 1300, 1 ) }, "", ids, no_time, true );
 			return rows.empty( ) && !list.m_has_friends;
@@ -1189,7 +1341,8 @@ namespace p2sr::tests {
 				return false;
 			boards->set_steam_id( 10 );
 			const auto set = [ & ]( const char* map, const char* id ) {
-				boards->set_board( map, { finish_entry( id, 2300, 1 ) }, board_status_t::ok, leaderboard::source_t::new_boards, 0 );
+				boards->set_board( map, { finish_entry( id, 2300, 1 ) }, board_status_t::ok,
+				                   leaderboard::source_t::new_boards, 0 );
 			};
 			set( "sp_a1_intro3", "11" );
 			set( "sp_a1_intro4", "12" );
@@ -1220,7 +1373,8 @@ namespace p2sr::tests {
 			input.m_saved       = false;
 			cm::finish_view_t view{ };
 			cm::build_finish( input, view );
-			if( !screen.open( view, true ) || screen.board_tab( ) != cm::finish_board_tab_t::leaderboard || screen.friends_only( ) || screen.board_cursor( ) != 1 || screen.board_count( ) != 2 ||
+			if( !screen.open( view, true ) || screen.board_tab( ) != cm::finish_board_tab_t::leaderboard ||
+			    screen.friends_only( ) || screen.board_cursor( ) != 1 || screen.board_count( ) != 2 ||
 			    screen.board_rows( )[ 0 ].m_profile != 11 || screen.board_rows( )[ 1 ].m_ticks != input.m_previous_pb )
 				return false;
 
@@ -1228,7 +1382,8 @@ namespace p2sr::tests {
 			if( !config.set_text( setting, "wr" ) || !screen.open( view, true ) || screen.board_cursor( ) != 0 )
 				return false;
 			screen.jump_board( false );
-			if( screen.board_cursor( ) != 1 || !config.set_text( setting, "friends" ) || !screen.open( view, true ) || !screen.friends_only( ) )
+			if( screen.board_cursor( ) != 1 || !config.set_text( setting, "friends" ) || !screen.open( view, true ) ||
+			    !screen.friends_only( ) )
 				return false;
 			screen.jump_board( true );
 			if( screen.friends_only( ) || screen.board_cursor( ) != 0 || !text_is( config.text( setting ), "friends" ) )
@@ -1244,10 +1399,12 @@ namespace p2sr::tests {
 			if( screen.cursor( ) != 3 || screen.board_rows( )[ 0 ].m_profile != 11 )
 				return false;
 			screen.key( ui_key::tab );
-			if( screen.board_tab( ) != cm::finish_board_tab_t::splits || screen.board_count( ) || !text_is( screen.view( ).m_name, "Portal Gun" ) || screen.view( ).m_ticks != input.m_ticks )
+			if( screen.board_tab( ) != cm::finish_board_tab_t::splits || screen.board_count( ) ||
+			    !text_is( screen.view( ).m_name, "Portal Gun" ) || screen.view( ).m_ticks != input.m_ticks )
 				return false;
 			screen.key( ui_key::tab );
-			if( screen.board_tab( ) != cm::finish_board_tab_t::leaderboard || !screen.friends_only( ) || screen.board_count( ) != 1 || screen.board_rows( )[ 0 ].m_run )
+			if( screen.board_tab( ) != cm::finish_board_tab_t::leaderboard || !screen.friends_only( ) ||
+			    screen.board_count( ) != 1 || screen.board_rows( )[ 0 ].m_run )
 				return false;
 
 			// No PB or matching friends here. WR still opens the full board.
@@ -1277,7 +1434,8 @@ namespace p2sr::tests {
 				return false;
 			std::vector< leaderboard::board_entry_t > entries;
 			for( int rank = 1; rank <= 4; ++rank ) {
-				leaderboard::board_entry_t entry = finish_entry( std::to_string( rank ).c_str( ), 1000 + rank * 10, rank );
+				leaderboard::board_entry_t entry = finish_entry( std::to_string( rank ).c_str( ), 1000 + rank * 10,
+				                                                 rank );
 				entry.m_runner_count             = 2;
 				entry.m_roles                    = true;
 				copy_text( entry.m_runners[ 1 ].m_profile, ( "9" + std::to_string( rank ) ).c_str( ) );
@@ -1297,30 +1455,28 @@ namespace p2sr::tests {
 
 			cm::finish_actions_t actions{ };
 			actions.m_context = &log.m_finish;
-			actions.m_leave   = []( void* context ) {
-                return finish_action( context, "leave" );
-			};
+			actions.m_leave   = []( void* context ) { return finish_action( context, "leave" ); };
 			cm::cm_actions_t browser{ };
 			browser.m_context     = &log;
 			browser.m_board_panel = []( void* context, const char* map, boards::board_panel_t& panel ) {
 				static_cast< log_t* >( context )->m_boards->panel( map, panel );
 			};
-			browser.m_board_revision = []( void* context ) {
-				return static_cast< log_t* >( context )->m_revision;
+			browser.m_board_revision = []( void* context ) { return static_cast< log_t* >( context )->m_revision; };
+			browser.m_watch_video    = []( void* context, const char* map, std::int32_t row, std::int32_t runner ) {
+                return finish_action(
+                    &static_cast< log_t* >( context )->m_finish,
+                    ( std::string( "video " ) + map + " " + std::to_string( row ) + " " + std::to_string( runner ) )
+                        .c_str( ) );
 			};
-			browser.m_watch_video = []( void* context, const char* map, std::int32_t row, std::int32_t runner ) {
-				return finish_action( &static_cast< log_t* >( context )->m_finish, ( std::string( "video " ) + map + " " + std::to_string( row ) + " " + std::to_string( runner ) ).c_str( ) );
-			};
-			browser.m_partner_offered = []( void* ) {
-				return true;
-			};
-			browser.m_partner_ready = []( void* context, const char*, std::int64_t demo ) {
-				auto* log = static_cast< log_t* >( context );
-				finish_action( &log->m_finish, ( "ready? " + std::to_string( demo ) ).c_str( ) );
-				return log->m_ready;
+			browser.m_partner_offered = []( void* ) { return true; };
+			browser.m_partner_ready   = []( void* context, const char*, std::int64_t demo ) {
+                auto* log = static_cast< log_t* >( context );
+                finish_action( &log->m_finish, ( "ready? " + std::to_string( demo ) ).c_str( ) );
+                return log->m_ready;
 			};
 			browser.m_practice_partner = []( void* context, const char* map, std::int64_t demo ) {
-				return finish_action( &static_cast< log_t* >( context )->m_finish, ( std::string( "practice " ) + map + " " + std::to_string( demo ) ).c_str( ) );
+				return finish_action( &static_cast< log_t* >( context )->m_finish,
+				                      ( std::string( "practice " ) + map + " " + std::to_string( demo ) ).c_str( ) );
 			};
 			cm::CmFinishScreen screen;
 			if( !screen.install( { &ui, &events, actions, &store.m_store, browser, boards.get( ) } ) )
@@ -1336,9 +1492,7 @@ namespace p2sr::tests {
 			cm::build_finish( input, view );
 			game_state_t state{ };
 			copy_text( state.m_map, "mp_coop_doors" );
-			const auto frame = [ & ] {
-				events.dispatch( frame_event_t{ 0, 0.0f, &state } );
-			};
+			const auto frame   = [ & ] { events.dispatch( frame_event_t{ 0, 0.0f, &state } ); };
 			const auto to_menu = [ & ] {
 				frame( );
 				state.m_map[ 0 ] = '\0';
@@ -1350,7 +1504,8 @@ namespace p2sr::tests {
 			screen.jump_board( true );
 			const auto& rows  = screen.board_rows( );
 			const auto& first = rows[ row_window_slot( 1, static_cast< std::int32_t >( cm::max_finish_board_rows ) ) ];
-			const bool  shown = screen.board_total( ) == 5 && first.m_coop && first.m_entry == 0 && !first.m_has_runner_video[ 0 ] && first.m_has_runner_video[ 1 ];
+			const bool  shown = screen.board_total( ) == 5 && first.m_coop && first.m_entry == 0 &&
+			                   !first.m_has_runner_video[ 0 ] && first.m_has_runner_video[ 1 ];
 
 			// each player's video, by the run's place on the board.
 			screen.video_board( 2, 1 );
@@ -1370,13 +1525,16 @@ namespace p2sr::tests {
 			screen.open( view, true );
 			screen.jump_board( true );
 			screen.practice_board( 1, 0 );
-			const bool waiting = screen.showing( ) && screen.practice_waiting( ) == 501 && log.m_finish.m_log == "ready? 501;";
-			log.m_ready        = cm::partner_ready_t::ready;
+			const bool waiting = screen.showing( ) && screen.practice_waiting( ) == 501 &&
+			                     log.m_finish.m_log == "ready? 501;";
+			log.m_ready = cm::partner_ready_t::ready;
 			++log.m_revision;
 			frame( );
-			const bool learned = !screen.showing( ) && screen.practice_waiting( ) == 0 && log.m_finish.m_log == "ready? 501;ready? 501;leave;";
+			const bool learned = !screen.showing( ) && screen.practice_waiting( ) == 0 &&
+			                     log.m_finish.m_log == "ready? 501;ready? 501;leave;";
 			to_menu( );
-			const bool learned_started = log.m_finish.m_log == "ready? 501;ready? 501;leave;practice mp_coop_doors 501;";
+			const bool learned_started = log.m_finish.m_log ==
+			                             "ready? 501;ready? 501;leave;practice mp_coop_doors 501;";
 
 			// a coop guest has no practice.
 			log.m_finish.m_log.clear( );
@@ -1392,7 +1550,8 @@ namespace p2sr::tests {
 			bool       all = true;
 			for( std::size_t index = 0; index < sizeof( results ) / sizeof( results[ 0 ] ); ++index ) {
 				if( !results[ index ] )
-					std::printf( "  finish coop players check %zu failed (log %s)\n", index, log.m_finish.m_log.c_str( ) );
+					std::printf( "  finish coop players check %zu failed (log %s)\n", index,
+					             log.m_finish.m_log.c_str( ) );
 				all = all && results[ index ];
 			}
 			return all;
@@ -1419,15 +1578,11 @@ namespace p2sr::tests {
 			cm::CmFinishScreen   screen;
 			cm::finish_actions_t actions{ };
 			actions.m_context = &log;
-			actions.m_restart = []( void* context ) {
-				return finish_action( context, "restart" );
+			actions.m_restart = []( void* context ) { return finish_action( context, "restart" ); };
+			actions.m_next    = []( void* context, const char* map ) {
+                return finish_action( context, ( std::string( "next " ) + map ).c_str( ) );
 			};
-			actions.m_next = []( void* context, const char* map ) {
-				return finish_action( context, ( std::string( "next " ) + map ).c_str( ) );
-			};
-			actions.m_leave = []( void* context ) {
-				return finish_action( context, "leave" );
-			};
+			actions.m_leave = []( void* context ) { return finish_action( context, "leave" ); };
 			cm::cm_actions_t browser{ };
 			browser.m_board       = fake_board;
 			browser.m_context     = boards.get( );
@@ -1435,7 +1590,8 @@ namespace p2sr::tests {
 				static_cast< boards::Boards* >( context )->panel( map, panel );
 			};
 			actions.m_watch_board = []( void* context, const char* map, std::int64_t demo ) {
-				return finish_action( context, ( std::string( "watch " ) + map + " " + std::to_string( demo ) ).c_str( ) );
+				return finish_action( context,
+				                      ( std::string( "watch " ) + map + " " + std::to_string( demo ) ).c_str( ) );
 			};
 			if( !screen.install( { &ui, &events, actions, &store.m_store, browser, boards.get( ) } ) )
 				return false;
@@ -1451,9 +1607,7 @@ namespace p2sr::tests {
 			cm::build_finish( input, view );
 			game_state_t state{ };
 			copy_text( state.m_map, "sp_a1_intro3" );
-			const auto frame = [ & ] {
-				events.dispatch( frame_event_t{ 0, 0.0f, &state } );
-			};
+			const auto frame   = [ & ] { events.dispatch( frame_event_t{ 0, 0.0f, &state } ); };
 			const auto to_menu = [ & ] {
 				frame( );
 				state.m_map[ 0 ] = '\0';
@@ -1464,10 +1618,17 @@ namespace p2sr::tests {
 
 			// the chapter's nine chambers, the cursor on the one just run, PBs
 			// where there are any, and the run at its place on the board.
-			const bool opened = screen.open( view, true ) && screen.chapter( ) == 0 && screen.level_count( ) == 9 && screen.cursor( ) == 2 &&
-			                    text_is( screen.levels( )[ 1 ].m_pb, "9.41" ) && text_is( screen.levels( )[ 3 ].m_pb, dash ) && screen.run_rank( ) == 74 &&
-			                    screen.board_tab( ) == cm::finish_board_tab_t::leaderboard && screen.board_total( ) == 121 && screen.board_count( ) == cm::max_finish_board_rows && screen.board_rows( )[ row_window_slot( screen.board_cursor( ), static_cast< std::int32_t >( cm::max_finish_board_rows ) ) ].m_run &&
-			                    text_is( screen.view( ).m_rank, "#74" );
+			const bool opened =
+			    screen.open( view, true ) && screen.chapter( ) == 0 && screen.level_count( ) == 9 &&
+			    screen.cursor( ) == 2 && text_is( screen.levels( )[ 1 ].m_pb, "9.41" ) &&
+			    text_is( screen.levels( )[ 3 ].m_pb, dash ) && screen.run_rank( ) == 74 &&
+			    screen.board_tab( ) == cm::finish_board_tab_t::leaderboard && screen.board_total( ) == 121 &&
+			    screen.board_count( ) == cm::max_finish_board_rows &&
+			    screen
+			        .board_rows( )[ row_window_slot( screen.board_cursor( ),
+			                                         static_cast< std::int32_t >( cm::max_finish_board_rows ) ) ]
+			        .m_run &&
+			    text_is( screen.view( ).m_rank, "#74" );
 
 			// the cursor moves in the level select only while it has the focus.
 			screen.key( ui_key::down );
@@ -1495,7 +1656,8 @@ namespace p2sr::tests {
 			// chamber; the chamber just run is marked in its own chapter again.
 			screen.open( view, true );
 			screen.key( ui_key::page_down );
-			const bool chapter = screen.chapter( ) == 1 && screen.cursor( ) == cm::map_index( "sp_a2_laser_intro" ) && screen.level_count( ) == 8;
+			const bool chapter = screen.chapter( ) == 1 && screen.cursor( ) == cm::map_index( "sp_a2_laser_intro" ) &&
+			                     screen.level_count( ) == 8;
 			screen.key( ui_key::page_up );
 			const bool back = screen.chapter( ) == 0 && screen.cursor( ) == 2;
 
@@ -1521,7 +1683,8 @@ namespace p2sr::tests {
 			screen.key( ui_key::enter );
 			const bool watch_leaves = !screen.showing( ) && log.m_log == "leave;";
 			to_menu( );
-			const bool watched = log.m_log == "leave;watch sp_a1_intro4 504;" && screen.take_watch_list( ) == cm::chamber_list_t::browser;
+			const bool watched = log.m_log == "leave;watch sp_a1_intro4 504;" &&
+			                     screen.take_watch_list( ) == cm::chamber_list_t::browser;
 
 			// a coop guest can't pick a chamber: its host does.
 			input.m_map        = "mp_coop_doors";
@@ -1539,7 +1702,8 @@ namespace p2sr::tests {
 			// in the list and with Page Up and Page Down; an unlisted coop map
 			// has the courses too.
 			screen.install( { &ui, &events, actions, &store.m_store, browser, boards.get( ) } );
-			const auto chapters = [ & ]( const char* map, bool in_coop, std::int32_t first, std::size_t count, const char* first_label, const char* last_label ) {
+			const auto chapters = [ & ]( const char* map, bool in_coop, std::int32_t first, std::size_t count,
+			                             const char* first_label, const char* last_label ) {
 				input.m_map        = map;
 				input.m_coop       = in_coop;
 				input.m_coop_guest = false;
@@ -1547,7 +1711,9 @@ namespace p2sr::tests {
 				screen.open( view, true );
 				Dropdown& list = screen.dropdown( );
 				screen.key( ui_key::space );
-				const bool listed = list.showing( ) && list.count( ) == count && text_is( list.label( 0 ), first_label ) && text_is( list.label( count - 1 ), last_label );
+				const bool listed = list.showing( ) && list.count( ) == count &&
+				                    text_is( list.label( 0 ), first_label ) &&
+				                    text_is( list.label( count - 1 ), last_label );
 				list.captured( ui_key::end, -1, 0 );
 				list.captured( ui_key::enter, -1, 0 );
 				const auto last   = static_cast< std::size_t >( first ) + count - 1;
@@ -1556,17 +1722,22 @@ namespace p2sr::tests {
 				const bool end = screen.chapter( ) == last;
 				screen.key( ui_key::space );
 				list.pick( 1 );
-				const bool second = screen.chapter( ) == static_cast< std::size_t >( first ) + 1 && cm::in_chapter( cm_maps[ screen.cursor( ) ], screen.chapter( ) );
+				const bool second = screen.chapter( ) == static_cast< std::size_t >( first ) + 1 &&
+				                    cm::in_chapter( cm_maps[ screen.cursor( ) ], screen.chapter( ) );
 				screen.key( ui_key::page_up );
 				screen.key( ui_key::page_up );
 				const bool start = screen.chapter( ) == static_cast< std::size_t >( first );
 				screen.close( );
 				return listed && picked && end && second && start;
 			};
-			const bool sp_chapters   = chapters( "sp_a1_intro3", false, 0, 9, "1 \xC2\xB7 The Courtesy Call", "9 \xC2\xB7 The Part Where He Kills You" );
-			const bool coop_chapters = chapters( "mp_coop_doors", true, 9, 6, "1 \xC2\xB7 Team Building", "6 \xC2\xB7 Art Therapy" );
-			const bool unlisted      = chapters( "a_community_map", false, 0, 9, "1 \xC2\xB7 The Courtesy Call", "9 \xC2\xB7 The Part Where He Kills You" ) &&
-			                      chapters( "a_community_map", true, 9, 6, "1 \xC2\xB7 Team Building", "6 \xC2\xB7 Art Therapy" );
+			const bool sp_chapters   = chapters( "sp_a1_intro3", false, 0, 9, "1 \xC2\xB7 The Courtesy Call",
+			                                     "9 \xC2\xB7 The Part Where He Kills You" );
+			const bool coop_chapters = chapters( "mp_coop_doors", true, 9, 6, "1 \xC2\xB7 Team Building",
+			                                     "6 \xC2\xB7 Art Therapy" );
+			const bool unlisted      = chapters( "a_community_map", false, 0, 9, "1 \xC2\xB7 The Courtesy Call",
+			                                     "9 \xC2\xB7 The Part Where He Kills You" ) &&
+			                      chapters( "a_community_map", true, 9, 6, "1 \xC2\xB7 Team Building",
+			                                "6 \xC2\xB7 Art Therapy" );
 			screen.remove( );
 			input.m_coop = false;
 
@@ -1577,14 +1748,17 @@ namespace p2sr::tests {
 			input.m_map        = "sp_a1_intro3";
 			input.m_coop_guest = false;
 			cm::build_finish( input, view );
-			const bool none = bare.open( view, true ) && bare.board_count( ) == 0 && bare.level_count( ) == 9 && bare.run_rank( ) == 0;
+			const bool none = bare.open( view, true ) && bare.board_count( ) == 0 && bare.level_count( ) == 9 &&
+			                  bare.run_rank( ) == 0;
 			bare.key( ui_key::right );
 			bare.key( ui_key::right );
 			bare.key( ui_key::enter );
 			const bool bare_ok = none && bare.showing( ) && log.m_log.empty( );
 			bare.remove( );
 
-			const bool results[]{ opened, still, moved, loads, started, again, chapter, back, top, no_demo, watch_leaves, watched, guest, sp_chapters, coop_chapters, unlisted, bare_ok };
+			const bool results[]{ opened,  still,       moved,         loads,    started,      again,
+			                      chapter, back,        top,           no_demo,  watch_leaves, watched,
+			                      guest,   sp_chapters, coop_chapters, unlisted, bare_ok };
 			bool       all = true;
 			for( std::size_t index = 0; index < sizeof( results ) / sizeof( results[ 0 ] ); ++index ) {
 				if( !results[ index ] )
@@ -1606,25 +1780,15 @@ namespace p2sr::tests {
 			cm::CmFinishScreen   screen;
 			cm::finish_actions_t actions{ };
 			actions.m_context = &log;
-			actions.m_restart = []( void* context ) {
-				return finish_action( context, "restart" );
+			actions.m_restart = []( void* context ) { return finish_action( context, "restart" ); };
+			actions.m_leave   = []( void* context ) { return finish_action( context, "leave" ); };
+			actions.m_watch   = []( void* context, const char* ) { return finish_action( context, "watch" ); };
+			actions.m_pause   = []( void* context ) {
+                finish_action( context, "pause" );
+                return static_cast< finish_log_t* >( context )->m_can_pause;
 			};
-			actions.m_leave = []( void* context ) {
-				return finish_action( context, "leave" );
-			};
-			actions.m_watch = []( void* context, const char* ) {
-				return finish_action( context, "watch" );
-			};
-			actions.m_pause = []( void* context ) {
-				finish_action( context, "pause" );
-				return static_cast< finish_log_t* >( context )->m_can_pause;
-			};
-			actions.m_resume = []( void* context ) {
-				finish_action( context, "resume" );
-			};
-			actions.m_paused = []( void* context ) {
-				return static_cast< finish_log_t* >( context )->m_paused;
-			};
+			actions.m_resume = []( void* context ) { finish_action( context, "resume" ); };
+			actions.m_paused = []( void* context ) { return static_cast< finish_log_t* >( context )->m_paused; };
 			if( !screen.install( { &ui, &events, actions } ) )
 				return false;
 
@@ -1639,9 +1803,7 @@ namespace p2sr::tests {
 			cm::build_finish( input, view );
 			game_state_t state{ };
 			copy_text( state.m_map, "sp_a1_intro3" );
-			const auto frame = [ & ] {
-				events.dispatch( frame_event_t{ 0, 0.0f, &state } );
-			};
+			const auto frame = [ & ] { events.dispatch( frame_event_t{ 0, 0.0f, &state } ); };
 
 			// opening pauses; the pause taking hold a few frames later keeps it open.
 			const bool paused = screen.open( view, true ) && screen.holding( ) && log.m_log == "pause;";
@@ -1696,7 +1858,8 @@ namespace p2sr::tests {
 
 			screen.remove( );
 			if( !( paused && held && restart && actions_resume && ended && hidden && none ) )
-				std::printf( "  paused=%d held=%d restart=%d actions=%d ended=%d hidden=%d none=%d (%s)\n", paused, held, restart, actions_resume, ended, hidden, none, log.m_log.c_str( ) );
+				std::printf( "  paused=%d held=%d restart=%d actions=%d ended=%d hidden=%d none=%d (%s)\n", paused,
+				             held, restart, actions_resume, ended, hidden, none, log.m_log.c_str( ) );
 			return paused && held && restart && actions_resume && ended && hidden && none;
 		}
 
@@ -1726,11 +1889,14 @@ namespace p2sr::tests {
 			const bool empty = panel.selected( ) < 0 && panel.detail( ).m_name[ 0 ] == '\0';
 			panel.select( cm::map_index( "sp_a1_intro2" ) );
 			panel.read_settings( );
-			const bool shown = panel.selected( ) == cm::map_index( "sp_a1_intro2" ) && std::strcmp( panel.detail( ).m_name, "Portal Carousel" ) == 0 &&
-			                   panel.toggle_value( cm::toggle_t::record_demo ) && !panel.toggle_value( cm::toggle_t::pb_ghost );
+			const bool shown = panel.selected( ) == cm::map_index( "sp_a1_intro2" ) &&
+			                   std::strcmp( panel.detail( ).m_name, "Portal Carousel" ) == 0 &&
+			                   panel.toggle_value( cm::toggle_t::record_demo ) &&
+			                   !panel.toggle_value( cm::toggle_t::pb_ghost );
 
 			// no board action: B keeps the runs; no download: Escape isn't the panel's.
-			const bool keys = panel.key( ui_key::b ) && !panel.board_shown( ) && !panel.key( ui_key::escape ) && !panel.key( ui_key::enter ) && panel.key( ui_key::g ) &&
+			const bool keys = panel.key( ui_key::b ) && !panel.board_shown( ) && !panel.key( ui_key::escape ) &&
+			                  !panel.key( ui_key::enter ) && panel.key( ui_key::g ) &&
 			                  panel.toggle_value( cm::toggle_t::pb_ghost ) && log.m_log == "set:pb_ghost=1 ";
 			const bool history = !panel.board_shown( );
 
@@ -1767,8 +1933,8 @@ namespace p2sr::tests {
 			screen.select_chamber( 1 );
 			cm::ChamberPanel& panel = screen.panel( );
 			// the stats sit on the runs, so they show with the chamber.
-			const bool shown = !panel.board_shown( ) && text_is( panel.stats( ).m_attempts, "3" ) && text_is( panel.stats( ).m_finished, "2 / 3" ) &&
-			                   !panel.stats( ).m_has_reset_map;
+			const bool shown = !panel.board_shown( ) && text_is( panel.stats( ).m_attempts, "3" ) &&
+			                   text_is( panel.stats( ).m_finished, "2 / 3" ) && !panel.stats( ).m_has_reset_map;
 			screen.select_chamber( 0 );
 			const bool follows = text_is( panel.stats( ).m_attempts, "1" ) && text_is( panel.stats( ).m_rate, "100%" );
 

@@ -49,7 +49,8 @@ namespace p2sr {
 		// the short forms double each digit: #F80 is #FF8800.
 		const bool short_form = count < 6;
 		const auto channel    = [ & ]( std::size_t index ) {
-            return static_cast< std::uint8_t >( short_form ? digits[ index ] * 17 : digits[ index * 2 ] * 16 + digits[ index * 2 + 1 ] );
+            return static_cast< std::uint8_t >( short_form ? digits[ index ] * 17
+			                                                  : digits[ index * 2 ] * 16 + digits[ index * 2 + 1 ] );
 		};
 		const bool alpha = count == 4 || count == 8;
 		out              = { channel( 0 ), channel( 1 ), channel( 2 ), alpha ? channel( 3 ) : std::uint8_t{ 255 } };

@@ -11,7 +11,8 @@
 namespace p2sr::x86 {
 
 	// encode one x86 rel32 branch and pad the displaced span.
-	P2SR_FORCEINLINE std::vector< std::uint8_t > relative_branch( Address instruction, Address target, std::uint8_t opcode, size_t size = 5 ) {
+	P2SR_FORCEINLINE std::vector< std::uint8_t > relative_branch( Address instruction, Address target,
+	                                                              std::uint8_t opcode, size_t size = 5 ) {
 		if( !instruction || !target )
 			return { };
 		if( size < 5 )
@@ -21,9 +22,10 @@ namespace p2sr::x86 {
 		// process every target is in range and the wrapped difference is the
 		// displacement. Linux maps libraries near the top of the address space
 		// and the executable low, further apart than a signed 32-bit distance.
-		static_assert( sizeof( std::uintptr_t ) == sizeof( std::uint32_t ), "rel32 reaches every address only in a 32-bit process" );
-		const std::uint32_t relative = static_cast< std::uint32_t >( static_cast< std::uintptr_t >( target ) -
-		                                                             static_cast< std::uintptr_t >( instruction.add( 5 ) ) );
+		static_assert( sizeof( std::uintptr_t ) == sizeof( std::uint32_t ),
+		               "rel32 reaches every address only in a 32-bit process" );
+		const std::uint32_t relative = static_cast< std::uint32_t >(
+		    static_cast< std::uintptr_t >( target ) - static_cast< std::uintptr_t >( instruction.add( 5 ) ) );
 
 		std::vector< std::uint8_t > bytes( size, 0x90 );
 		bytes[ 0 ] = opcode;
@@ -102,7 +104,8 @@ namespace p2sr::x86 {
 				return 5;
 
 			// op r/m, r without an immediate.
-			constexpr std::uint8_t register_forms[]{ 0x01, 0x03, 0x09, 0x0b, 0x21, 0x23, 0x29, 0x2b, 0x31, 0x33, 0x39, 0x3b, 0x85, 0x89, 0x8b, 0x8d };
+			constexpr std::uint8_t register_forms[]{ 0x01, 0x03, 0x09, 0x0b, 0x21, 0x23, 0x29, 0x2b,
+			                                         0x31, 0x33, 0x39, 0x3b, 0x85, 0x89, 0x8b, 0x8d };
 			for( const std::uint8_t form : register_forms )
 				if( opcode == form )
 					return 1 + modrm_length( code + 1 );

@@ -27,7 +27,9 @@ namespace p2sr::run_mode {
 		    "Development build: its demos carry the development key, which verifiers don't accept",
 		    "Instant savestates: the game started with its memory allocator replaced, which runs can't have",
 		};
-		static_assert( sizeof( reason_texts ) / sizeof( reason_texts[ 0 ] ) == static_cast< std::size_t >( reason_t::count ), "every reason needs a text" );
+		static_assert( sizeof( reason_texts ) / sizeof( reason_texts[ 0 ] ) ==
+		                   static_cast< std::size_t >( reason_t::count ),
+		               "every reason needs a text" );
 
 		constexpr std::uint32_t bit( reason_t reason ) noexcept {
 			return 1u << static_cast< std::uint32_t >( reason );
@@ -36,15 +38,17 @@ namespace p2sr::run_mode {
 		// what changes gameplay or can't be vouched for: the game's settings,
 		// on now or earlier in the run, a test run, development commands and
 		// settings outside the rules. a modpack Run mode doesn't allow only
-		// makes the run unverified (#1455).
-		constexpr std::uint32_t not_legal_reasons = bit( reason_t::cheats ) | bit( reason_t::timescale ) | bit( reason_t::cheats_earlier ) | bit( reason_t::timescale_earlier ) |
-		                                            bit( reason_t::test_mode ) | bit( reason_t::development ) | bit( reason_t::rules ) | bit( reason_t::development_build ) |
-		                                            bit( reason_t::instant_savestates );
+		// makes the run unverified.
+		constexpr std::uint32_t not_legal_reasons =
+		    bit( reason_t::cheats ) | bit( reason_t::timescale ) | bit( reason_t::cheats_earlier ) |
+		    bit( reason_t::timescale_earlier ) | bit( reason_t::test_mode ) | bit( reason_t::development ) |
+		    bit( reason_t::rules ) | bit( reason_t::development_build ) | bit( reason_t::instant_savestates );
 	}
 
 	bool same_badge( const badge_t& left, const badge_t& right ) noexcept {
-		return left.m_level == right.m_level && left.m_text == right.m_text && left.m_reasons == right.m_reasons && left.m_rules == right.m_rules &&
-		       left.m_rules_earlier == right.m_rules_earlier && left.m_restart == right.m_restart;
+		return left.m_level == right.m_level && left.m_text == right.m_text && left.m_reasons == right.m_reasons &&
+		       left.m_rules == right.m_rules && left.m_rules_earlier == right.m_rules_earlier &&
+		       left.m_restart == right.m_restart;
 	}
 
 	const char* level_class( badge_level_t level ) noexcept {
@@ -62,25 +66,26 @@ namespace p2sr::run_mode {
 		return "practice";
 	}
 
-	badge_t make_badge( run_mode_t              mode,
-	                    const feature_values_t& values,
-	                    const feature_flags_t&  available,
-	                    bool                    unverified_mods,
-	                    bool                    unapproved_modpack,
-	                    const game_setup_t&     game ) noexcept {
+	badge_t make_badge( run_mode_t mode, const feature_values_t& values, const feature_flags_t& available,
+	                    bool unverified_mods, bool unapproved_modpack, const game_setup_t& game ) noexcept {
 		// practice_only rows are never active in run mode, so in a run the
 		// strictest status is at most pending_approval.
 		const bool pending = strictest_run_status( values, available, mode ) == run_status_t::pending_approval;
 		// a setting outside the rules earlier in the run still marks it.
 		const std::uint32_t rules_earlier = game.m_rules_seen & ~game.m_rules;
-		std::uint32_t       reasons       = ( mode == run_mode_t::practice ? bit( reason_t::practice ) : 0u ) | ( game.m_cheats ? bit( reason_t::cheats ) : 0u ) |
-		                        ( game.m_timescale ? bit( reason_t::timescale ) : 0u ) | ( game.m_cheats_seen && !game.m_cheats ? bit( reason_t::cheats_earlier ) : 0u ) |
-		                        ( game.m_timescale_seen && !game.m_timescale ? bit( reason_t::timescale_earlier ) : 0u ) | ( game.m_unknown ? bit( reason_t::game_unknown ) : 0u ) |
-		                        ( game.m_plugins ? bit( reason_t::plugins ) : 0u ) | ( unverified_mods ? bit( reason_t::mods ) : 0u ) | ( pending ? bit( reason_t::fixes ) : 0u ) |
-		                        ( unapproved_modpack ? bit( reason_t::modpacks ) : 0u ) | ( game.m_test_mode ? bit( reason_t::test_mode ) : 0u ) |
-		                        ( game.m_development ? bit( reason_t::development ) : 0u ) | ( game.m_rules || rules_earlier ? bit( reason_t::rules ) : 0u ) |
-		                        ( game.m_development_build ? bit( reason_t::development_build ) : 0u ) |
-		                        ( game.m_instant_savestates ? bit( reason_t::instant_savestates ) : 0u );
+		std::uint32_t       reasons =
+		    ( mode == run_mode_t::practice ? bit( reason_t::practice ) : 0u ) |
+		    ( game.m_cheats ? bit( reason_t::cheats ) : 0u ) | ( game.m_timescale ? bit( reason_t::timescale ) : 0u ) |
+		    ( game.m_cheats_seen && !game.m_cheats ? bit( reason_t::cheats_earlier ) : 0u ) |
+		    ( game.m_timescale_seen && !game.m_timescale ? bit( reason_t::timescale_earlier ) : 0u ) |
+		    ( game.m_unknown ? bit( reason_t::game_unknown ) : 0u ) |
+		    ( game.m_plugins ? bit( reason_t::plugins ) : 0u ) | ( unverified_mods ? bit( reason_t::mods ) : 0u ) |
+		    ( pending ? bit( reason_t::fixes ) : 0u ) | ( unapproved_modpack ? bit( reason_t::modpacks ) : 0u ) |
+		    ( game.m_test_mode ? bit( reason_t::test_mode ) : 0u ) |
+		    ( game.m_development ? bit( reason_t::development ) : 0u ) |
+		    ( game.m_rules || rules_earlier ? bit( reason_t::rules ) : 0u ) |
+		    ( game.m_development_build ? bit( reason_t::development_build ) : 0u ) |
+		    ( game.m_instant_savestates ? bit( reason_t::instant_savestates ) : 0u );
 
 		badge_t badge{ badge_level_t::legal, "Run \xC2\xB7 legal", reasons, game.m_rules, rules_earlier };
 		if( game.m_restart_possible && game.m_instant_savestates )
@@ -106,7 +111,8 @@ namespace p2sr::run_mode {
 		return badge;
 	}
 
-	run_status_t setup_run_status( run_mode_t mode, const feature_values_t& values, const feature_flags_t& available ) noexcept {
+	run_status_t setup_run_status( run_mode_t mode, const feature_values_t& values,
+	                               const feature_flags_t& available ) noexcept {
 		return strictest_run_status( values, available, mode );
 	}
 
@@ -192,7 +198,8 @@ namespace p2sr::run_mode {
 			std::snprintf( out, size, "%s isn't a number (the rules ban NaN and infinite values)", rule.m_name );
 			break;
 		case rule_kind_t::game:
-			std::snprintf( out, size, "%s was changed from the game's %s (the rules ban changing it)", rule.m_name, allowed );
+			std::snprintf( out, size, "%s was changed from the game's %s (the rules ban changing it)", rule.m_name,
+			               allowed );
 			break;
 		case rule_kind_t::tickrate:
 			std::snprintf( out, size, "the tickrate isn't the game's %s (the rules ban changing it)", allowed );
@@ -228,7 +235,9 @@ namespace p2sr::run_mode {
 		if( mode == run_mode_t::practice )
 			return true;
 
-		console_print( "[p2sr] %s is a practice tool and is off in run mode; switch with Run / Practice in the pause menu\n", tool ? tool : "this" );
+		console_print(
+		    "[p2sr] %s is a practice tool and is off in run mode; switch with Run / Practice in the pause menu\n",
+		    tool ? tool : "this" );
 		return false;
 	}
 
@@ -244,8 +253,10 @@ namespace p2sr::run_mode {
 		remove( );
 		m_sources = sources;
 		if( Events* events = sources.m_events ) {
-			if( !events->add_listener< frame_event_t >( &on_frame, this ) || !events->add_listener< map_loaded_event_t >( &on_map_loaded, this ) ||
-			    !events->add_listener< timer_start_event_t >( &on_timer_start, this ) || !events->add_listener< timer_reset_event_t >( &on_timer_reset, this ) ||
+			if( !events->add_listener< frame_event_t >( &on_frame, this ) ||
+			    !events->add_listener< map_loaded_event_t >( &on_map_loaded, this ) ||
+			    !events->add_listener< timer_start_event_t >( &on_timer_start, this ) ||
+			    !events->add_listener< timer_reset_event_t >( &on_timer_reset, this ) ||
 			    !events->add_listener< timer_finish_event_t >( &on_timer_finish, this ) ) {
 				events->remove_listeners( this );
 				m_sources = { };
@@ -335,7 +346,10 @@ namespace p2sr::run_mode {
 
 		if( print ) {
 			char line[ 192 ];
-			std::snprintf( line, sizeof( line ), "[p2sr] %s is a development command and is off in run mode; switch with Run / Practice in the pause menu", command ? command : "this" );
+			std::snprintf( line, sizeof( line ),
+			               "[p2sr] %s is a development command and is off in run mode; switch with Run / Practice in "
+			               "the pause menu",
+			               command ? command : "this" );
 			print( context, line );
 		}
 		if( !m_game.m_development ) {
@@ -350,8 +364,10 @@ namespace p2sr::run_mode {
 	// value comes from Steam's own setting (docs/re/rules.md).
 	void RunMode::watch_rules( const con_var_t* const* variables ) {
 		for( std::size_t index = 0; index < rule_count; ++index ) {
-			m_rule_variables[ index ] = variables && rules[ index ].m_kind != rule_kind_t::tickrate ? variables[ index ] : nullptr;
-			m_rule_starts[ index ]    = m_rule_variables[ index ] ? m_rule_variables[ index ]->value_float( ) : ( std::numeric_limits< float >::quiet_NaN )( );
+			m_rule_variables[ index ] = variables && rules[ index ].m_kind != rule_kind_t::tickrate ? variables[ index ]
+			                                                                                        : nullptr;
+			m_rule_starts[ index ]    = m_rule_variables[ index ] ? m_rule_variables[ index ]->value_float( )
+			                                                      : ( std::numeric_limits< float >::quiet_NaN )( );
 		}
 		check_rules( );
 	}
@@ -398,7 +414,7 @@ namespace p2sr::run_mode {
 	}
 
 	// the attempt or run going on remembers each setting that was outside
-	// the rules while a map was played (#992), the way it remembers sv_cheats.
+	// the rules while a map was played, the way it remembers sv_cheats.
 	void RunMode::remember_rules( ) {
 		if( m_running == 0 || !m_playing || ( m_game.m_rules_seen | m_game.m_rules ) == m_game.m_rules_seen )
 			return;
@@ -459,17 +475,20 @@ namespace p2sr::run_mode {
 
 	// a few loads and compares; refresh( ) only when one changed.
 	void RunMode::check_variables( ) {
-		// Solo Co-op's runs keep sv_cheats on, as the rules allow (#401).
-		const bool cheats = m_cheats && m_cheats->value_integer( ) != 0 && !( m_cheats_allowed && m_cheats_allowed( m_cheats_context ) );
+		// Solo Co-op's runs keep sv_cheats on, as the rules allow.
+		const bool cheats = m_cheats && m_cheats->value_integer( ) != 0 &&
+		                    !( m_cheats_allowed && m_cheats_allowed( m_cheats_context ) );
 		// the wait for a run's start isn't part of it (EngineBridge::hurry).
-		const bool timescale = m_timescale && m_timescale->value_float( ) != 1.0f && !( m_sources.m_engine && m_sources.m_engine->run_start_waits( ) );
+		const bool timescale = m_timescale && m_timescale->value_float( ) != 1.0f &&
+		                       !( m_sources.m_engine && m_sources.m_engine->run_start_waits( ) );
 		// the attempt or run going on remembers what it had while a map was
 		// played: between maps Solo Co-op's allowance can't be told, so a
 		// load never marks its run.
 		const bool remember       = m_running != 0 && m_playing;
 		const bool cheats_seen    = m_game.m_cheats_seen || ( remember && cheats );
 		const bool timescale_seen = m_game.m_timescale_seen || ( remember && timescale );
-		if( cheats == m_game.m_cheats && timescale == m_game.m_timescale && cheats_seen == m_game.m_cheats_seen && timescale_seen == m_game.m_timescale_seen )
+		if( cheats == m_game.m_cheats && timescale == m_game.m_timescale && cheats_seen == m_game.m_cheats_seen &&
+		    timescale_seen == m_game.m_timescale_seen )
 			return;
 
 		m_game.m_cheats         = cheats;
@@ -483,7 +502,8 @@ namespace p2sr::run_mode {
 	// development command still on.
 	void RunMode::forget( ) {
 		const bool development = m_mode == run_mode_t::run && development_on( );
-		if( !m_game.m_cheats_seen && !m_game.m_timescale_seen && !m_game.m_rules_seen && development == m_game.m_development )
+		if( !m_game.m_cheats_seen && !m_game.m_timescale_seen && !m_game.m_rules_seen &&
+		    development == m_game.m_development )
 			return;
 
 		m_game.m_cheats_seen    = false;
@@ -498,7 +518,10 @@ namespace p2sr::run_mode {
 	// game's shutdown; after remove( ) it does nothing.
 	void RunMode::connect( ) {
 		EngineBridge& engine = *m_sources.m_engine;
-		if( !engine.add_command( "p2sr_mode", "Switch between run and practice mode: p2sr_mode run|practice. Without an argument, print the mode and the run badge.", &ModeCommand ) )
+		if( !engine.add_command( "p2sr_mode",
+		                         "Switch between run and practice mode: p2sr_mode run|practice. Without an argument, "
+		                         "print the mode and the run badge.",
+		                         &ModeCommand ) )
 			m_problem = "run mode: the console couldn't be reached; p2sr_mode is missing";
 		watch( engine.find_variable( "sv_cheats" ), engine.find_variable( "host_timescale" ) );
 		set_plugins( engine.server_plugins_loaded( ) );
@@ -565,7 +588,8 @@ namespace p2sr::run_mode {
 
 				char text[ 112 ];
 				rule_text( rules[ rule ], m_rule_starts[ rule ], text, sizeof( text ) );
-				std::snprintf( line, sizeof( line ), "[p2sr]     - %s%s", earlier ? "earlier in this run: " : "", text );
+				std::snprintf( line, sizeof( line ), "[p2sr]     - %s%s", earlier ? "earlier in this run: " : "",
+				               text );
 				print( context, line );
 			}
 		}
@@ -585,7 +609,7 @@ namespace p2sr::run_mode {
 		const bool playing  = event.m_state->m_map[ 0 ] && !event.m_state->m_loading;
 		if( playing != run_mode->m_playing ) {
 			run_mode->m_playing = playing;
-			// a map came in: its tick interval, read once per map (#992); the
+			// a map came in: its tick interval, read once per map; the
 			// check also marks the run going on with any setting outside.
 			if( playing )
 				run_mode->set_tick_interval( event.m_state->m_interval_per_tick );

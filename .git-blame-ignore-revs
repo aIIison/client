@@ -1,0 +1,2 @@
+# commits git blame skips: git config blame.ignoreRevsFile .git-blame-ignore-revs
+# (GitHub reads this file on its own). Hashes must be the ones on main.

@@ -49,7 +49,9 @@ namespace p2sr::viewsnaps {
 	// the page's route rows from the player's and the base files (read_route_files),
 	// the player's first, each map's routes together in file order; picks is the
 	// picks_setting's text. never reads a file itself.
-	std::vector< page_row_t > list_rows( const std::vector< route_file_t >& yours, const std::vector< route_file_t >& base, const std::string& picks, const char* current_map );
+	std::vector< page_row_t > list_rows( const std::vector< route_file_t >& yours,
+	                                     const std::vector< route_file_t >& base, const std::string& picks,
+	                                     const char* current_map );
 
 	struct page_sources_t {
 		Ui*                       m_ui;

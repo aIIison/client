@@ -22,7 +22,8 @@ namespace p2sr::modpacks {
 		}
 
 		bool same_winner( const winner_t& left, const winner_t& right ) noexcept {
-			return left.m_mount->m_pack == right.m_mount->m_pack && left.m_file->m_size == right.m_file->m_size && left.m_file->m_stamp == right.m_file->m_stamp;
+			return left.m_mount->m_pack == right.m_mount->m_pack && left.m_file->m_size == right.m_file->m_size &&
+			       left.m_file->m_stamp == right.m_file->m_stamp;
 		}
 	}
 
@@ -32,7 +33,8 @@ namespace p2sr::modpacks {
 
 	std::size_t kept_tail( const std::vector< mount_t >& before, const std::vector< mount_t >& after ) noexcept {
 		std::size_t kept{ };
-		while( kept < before.size( ) && kept < after.size( ) && same_mount( before[ before.size( ) - 1 - kept ], after[ after.size( ) - 1 - kept ] ) )
+		while( kept < before.size( ) && kept < after.size( ) &&
+		       same_mount( before[ before.size( ) - 1 - kept ], after[ after.size( ) - 1 - kept ] ) )
 			++kept;
 
 		return kept;
@@ -86,7 +88,8 @@ namespace p2sr::modpacks {
 		return kept;
 	}
 
-	std::vector< std::string > changed_paths( const std::vector< mount_t >& before, const std::vector< mount_t >& after ) {
+	std::vector< std::string > changed_paths( const std::vector< mount_t >& before,
+	                                          const std::vector< mount_t >& after ) {
 		const auto old_winners = winners( before );
 		const auto new_winners = winners( after );
 
@@ -143,8 +146,8 @@ namespace p2sr::modpacks {
 		return changes;
 	}
 
-	wait_t apply_wait( const std::vector< mount_t >& mounted, const std::vector< mount_t >& plan, const changes_t& changes, bool loading, bool map_loaded,
-	                   bool models_reload ) {
+	wait_t apply_wait( const std::vector< mount_t >& mounted, const std::vector< mount_t >& plan,
+	                   const changes_t& changes, bool loading, bool map_loaded, bool models_reload ) {
 		if( loading )
 			return wait_t::loading;
 		if( !map_loaded )
@@ -165,7 +168,8 @@ namespace p2sr::modpacks {
 
 	bool model_file( const std::string& path ) noexcept {
 		return in_folder( path, "models/" ) &&
-		       ( ends_with( path, ".mdl" ) || ends_with( path, ".vvd" ) || ends_with( path, ".vtx" ) || ends_with( path, ".ani" ) || ends_with( path, ".phy" ) );
+		       ( ends_with( path, ".mdl" ) || ends_with( path, ".vvd" ) || ends_with( path, ".vtx" ) ||
+		         ends_with( path, ".ani" ) || ends_with( path, ".phy" ) );
 	}
 
 	bool physics_file( const std::string& path ) noexcept {
@@ -203,7 +207,8 @@ namespace p2sr::modpacks {
 			return false;
 
 		for( const char letter : name ) {
-			const bool plain = ( letter >= 'a' && letter <= 'z' ) || ( letter >= 'A' && letter <= 'Z' ) || ( letter >= '0' && letter <= '9' );
+			const bool plain = ( letter >= 'a' && letter <= 'z' ) || ( letter >= 'A' && letter <= 'Z' ) ||
+			                   ( letter >= '0' && letter <= '9' );
 			if( !plain && letter != ' ' && letter != '_' && letter != '-' && letter != '.' )
 				return false;
 		}
@@ -224,7 +229,8 @@ namespace p2sr::modpacks {
 			}
 
 			const std::size_t colon = entry.rfind( ':' );
-			if( colon != std::string::npos && colon + 2 == entry.size( ) && ( entry.back( ) == '0' || entry.back( ) == '1' ) ) {
+			if( colon != std::string::npos && colon + 2 == entry.size( ) &&
+			    ( entry.back( ) == '0' || entry.back( ) == '1' ) ) {
 				pack_order_t pack{ entry.substr( 0, colon ), entry.back( ) == '1' };
 				const bool   seen = std::any_of( order.begin( ), order.end( ), [ &pack ]( const pack_order_t& other ) {
                     return other.m_name == pack.m_name;
@@ -251,15 +257,15 @@ namespace p2sr::modpacks {
 		return text;
 	}
 
-	std::vector< pack_order_t > merge_order( const std::vector< pack_order_t >& saved, const std::vector< std::string >& found ) {
+	std::vector< pack_order_t > merge_order( const std::vector< pack_order_t >& saved,
+	                                         const std::vector< std::string >&  found ) {
 		std::vector< pack_order_t > merged;
 		for( const pack_order_t& pack : saved )
 			if( std::find( found.begin( ), found.end( ), pack.m_name ) != found.end( ) )
 				merged.push_back( pack );
 		for( const std::string& name : found ) {
-			const bool known = std::any_of( merged.begin( ), merged.end( ), [ &name ]( const pack_order_t& pack ) {
-				return pack.m_name == name;
-			} );
+			const bool known = std::any_of( merged.begin( ), merged.end( ),
+			                                [ &name ]( const pack_order_t& pack ) { return pack.m_name == name; } );
 			if( !known )
 				merged.push_back( { name, false } );
 		}

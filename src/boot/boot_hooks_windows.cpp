@@ -54,7 +54,8 @@ namespace p2sr::boot {
 					return g_get_module_file_name_w( module, buffer, size );
 
 				bool        truncated{ };
-				const DWORD result = copy_module_path( g_identity.m_executable_wide.c_str( ), g_identity.m_executable_wide.size( ), buffer, size, truncated );
+				const DWORD result = copy_module_path( g_identity.m_executable_wide.c_str( ),
+				                                       g_identity.m_executable_wide.size( ), buffer, size, truncated );
 				if( truncated )
 					SetLastError( ERROR_INSUFFICIENT_BUFFER );
 
@@ -68,17 +69,19 @@ namespace p2sr::boot {
 			static DWORD WINAPI GetModuleFileNameA( HMODULE module, LPSTR buffer, DWORD size ) {
 				bool truncated{ };
 				if( main_module( module ) ) {
-					const DWORD result = copy_module_path( g_identity.m_executable_ansi.c_str( ), g_identity.m_executable_ansi.size( ), buffer, size, truncated );
+					const DWORD result = copy_module_path( g_identity.m_executable_ansi.c_str( ),
+					                                       g_identity.m_executable_ansi.size( ), buffer, size,
+					                                       truncated );
 					if( truncated )
 						SetLastError( ERROR_INSUFFICIENT_BUFFER );
 
 					return result;
 				}
 
-				wchar_t        small[ 1024 ]{ };
-				std::wstring   large;
-				DWORD          length = g_get_module_file_name_w( module, small, static_cast< DWORD >( std::size( small ) ) );
-				const wchar_t* wide   = small;
+				wchar_t      small[ 1024 ]{ };
+				std::wstring large;
+				DWORD length = g_get_module_file_name_w( module, small, static_cast< DWORD >( std::size( small ) ) );
+				const wchar_t* wide = small;
 				if( length >= std::size( small ) ) {
 					// longer than any game path, but long paths exist.
 					large.resize( 32768 );
@@ -164,7 +167,8 @@ namespace p2sr::boot {
 		}
 	}
 
-	bool install_game_identity( const std::string& game_executable, const std::string& command_line, std::string& error ) {
+	bool install_game_identity( const std::string& game_executable, const std::string& command_line,
+	                            std::string& error ) {
 		if( g_get_module_file_name_w ) {
 			error = "the game identity hooks are already installed";
 			return false;
@@ -192,10 +196,14 @@ namespace p2sr::boot {
 		}
 
 		patch_t patches[]{
-		    { "GetModuleFileNameW", reinterpret_cast< const void* >( &IdentityHooks::GetModuleFileNameW ), true, nullptr, false },
-		    { "GetModuleFileNameA", reinterpret_cast< const void* >( &IdentityHooks::GetModuleFileNameA ), false, nullptr, false },
-		    { "GetCommandLineW", reinterpret_cast< const void* >( &IdentityHooks::GetCommandLineW ), false, nullptr, false },
-		    { "GetCommandLineA", reinterpret_cast< const void* >( &IdentityHooks::GetCommandLineA ), false, nullptr, false },
+		    { "GetModuleFileNameW", reinterpret_cast< const void* >( &IdentityHooks::GetModuleFileNameW ), true,
+		      nullptr, false },
+		    { "GetModuleFileNameA", reinterpret_cast< const void* >( &IdentityHooks::GetModuleFileNameA ), false,
+		      nullptr, false },
+		    { "GetCommandLineW", reinterpret_cast< const void* >( &IdentityHooks::GetCommandLineW ), false, nullptr,
+		      false },
+		    { "GetCommandLineA", reinterpret_cast< const void* >( &IdentityHooks::GetCommandLineA ), false, nullptr,
+		      false },
 		};
 
 		// check every target before writing anything, so a refusal leaves the
@@ -209,20 +217,24 @@ namespace p2sr::boot {
 
 			patch.m_hot_patch = hot_patchable( patch.m_target );
 			if( patch.m_needs_original && !patch.m_hot_patch ) {
-				error = std::string{ "kernelbase.dll's " } + patch.m_name + " can't be hooked safely on this Windows version (unexpected code at its entry; is another tool hooking it?)";
+				error = std::string{ "kernelbase.dll's " } + patch.m_name +
+				        " can't be hooked safely on this Windows version (unexpected code at its entry; is another "
+				        "tool hooking it?)";
 				return false;
 			}
 		}
 
 		void* const original = make_original( patches[ 0 ].m_target );
 		if( !original ) {
-			error = std::string{ "couldn't make a stub for GetModuleFileNameW: " } + os::system_error_text( GetLastError( ) );
+			error = std::string{ "couldn't make a stub for GetModuleFileNameW: " } +
+			        os::system_error_text( GetLastError( ) );
 			return false;
 		}
 		g_get_module_file_name_w = reinterpret_cast< get_module_file_name_w_fn_t >( original );
 		for( const patch_t& patch : patches ) {
 			if( !apply( patch ) ) {
-				error = std::string{ "couldn't patch " } + patch.m_name + ": " + os::system_error_text( GetLastError( ) );
+				error = std::string{ "couldn't patch " } + patch.m_name + ": " +
+				        os::system_error_text( GetLastError( ) );
 				return false;
 			}
 		}

@@ -39,7 +39,8 @@ namespace p2sr::sdk {
 	class IHandleEntity final : public Interface {
 	public:
 		const std::uint32_t& GetRefEHandle( ) {
-			return *call_virtual< const std::uint32_t* >( this, game::portal2_engine_signatures( ).handle_entity_get_ref_ehandle_slot );
+			return *call_virtual< const std::uint32_t* >(
+			    this, game::portal2_engine_signatures( ).handle_entity_get_ref_ehandle_slot );
 		}
 	};
 
@@ -96,8 +97,8 @@ namespace p2sr::sdk {
 		static constexpr const char* version{ "EngineTraceServer004" };
 
 		void TraceRay( const Ray_t& ray, std::uint32_t mask, ITraceFilter* filter, trace_t& trace ) {
-			call_virtual< void, const Ray_t&, std::uint32_t, ITraceFilter*, trace_t& >( this, game::portal2_engine_signatures( ).engine_trace_trace_ray_slot, ray, mask,
-			                                                                            filter, trace );
+			call_virtual< void, const Ray_t&, std::uint32_t, ITraceFilter*, trace_t& >(
+			    this, game::portal2_engine_signatures( ).engine_trace_trace_ray_slot, ray, mask, filter, trace );
 		}
 	};
 

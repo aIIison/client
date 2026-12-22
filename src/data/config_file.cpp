@@ -105,8 +105,8 @@ namespace p2sr {
 
 		for( const char* character = name; *character; ++character ) {
 			const char value = *character;
-			const bool valid = ( value >= 'a' && value <= 'z' ) || ( value >= 'A' && value <= 'Z' ) || ( value >= '0' && value <= '9' ) || value == '_' ||
-			                   value == '.' || value == '-';
+			const bool valid = ( value >= 'a' && value <= 'z' ) || ( value >= 'A' && value <= 'Z' ) ||
+			                   ( value >= '0' && value <= '9' ) || value == '_' || value == '.' || value == '-';
 			if( !valid )
 				return false;
 		}
@@ -147,7 +147,8 @@ namespace p2sr {
 			// a version 1 profile section: [shared] and [challenge_mode] keep
 			// their values, [fullgame] and [practice] are skipped.
 			if( line[ 0 ] == '[' ) {
-				const std::string section = line.back( ) == ']' ? trim( line.substr( 1, line.size( ) - 2 ), blanks ) : std::string{ };
+				const std::string section = line.back( ) == ']' ? trim( line.substr( 1, line.size( ) - 2 ), blanks )
+				                                                : std::string{ };
 				skipping                  = section == "fullgame" || section == "practice";
 				if( !skipping && section != "shared" && section != "challenge_mode" )
 					malformed = true;
@@ -195,9 +196,9 @@ namespace p2sr {
 				continue;
 
 			// a later line for a name replaces the earlier one.
-			const auto same = std::find_if( document.m_lines.begin( ), document.m_lines.end( ), [ & ]( const config_line_t& other ) {
-				return other.m_name == entry.m_name;
-			} );
+			const auto same =
+			    std::find_if( document.m_lines.begin( ), document.m_lines.end( ),
+			                  [ & ]( const config_line_t& other ) { return other.m_name == entry.m_name; } );
 			if( same != document.m_lines.end( ) )
 				*same = std::move( entry );
 			else
@@ -252,8 +253,9 @@ namespace p2sr {
 				continue;
 			}
 
-			const bool valid = ( character >= 'a' && character <= 'z' ) || ( character >= 'A' && character <= 'Z' ) || ( character >= '0' && character <= '9' ) ||
-			                   character == '_' || character == '.' || character == '/' || character == '-';
+			const bool valid = ( character >= 'a' && character <= 'z' ) || ( character >= 'A' && character <= 'Z' ) ||
+			                   ( character >= '0' && character <= '9' ) || character == '_' || character == '.' ||
+			                   character == '/' || character == '-';
 			if( !valid )
 				return false;
 			if( blank )
@@ -291,7 +293,8 @@ namespace p2sr {
 				continue;
 
 			if( line[ 0 ] == '[' ) {
-				const std::string name = line.back( ) == ']' ? trim( line.substr( 1, line.size( ) - 2 ), blanks ) : std::string{ };
+				const std::string name = line.back( ) == ']' ? trim( line.substr( 1, line.size( ) - 2 ), blanks )
+				                                             : std::string{ };
 				if( !config_name_valid( name.c_str( ) ) ) {
 					document.m_skipped.push_back( { number, "not a [section]" } );
 					section.clear( );
@@ -351,9 +354,10 @@ namespace p2sr {
 			}
 
 			// a later line for a name and place replaces the earlier one.
-			const auto same = std::find_if( document.m_lines.begin( ), document.m_lines.end( ), [ & ]( const ini_line_t& other ) {
-				return other.m_name == entry.m_name && other.m_place == entry.m_place;
-			} );
+			const auto same = std::find_if( document.m_lines.begin( ), document.m_lines.end( ),
+			                                [ & ]( const ini_line_t& other ) {
+				                                return other.m_name == entry.m_name && other.m_place == entry.m_place;
+			                                } );
 			if( same != document.m_lines.end( ) )
 				*same = std::move( entry );
 			else
@@ -399,7 +403,8 @@ namespace p2sr {
 			break;
 		case setting_type_t::integer:
 		case setting_type_t::decimal:
-			comment += format_config_number( info.m_type, info.m_default ) + " (" + format_config_number( info.m_type, info.m_minimum ) + " to " +
+			comment += format_config_number( info.m_type, info.m_default ) + " (" +
+			           format_config_number( info.m_type, info.m_minimum ) + " to " +
 			           format_config_number( info.m_type, info.m_maximum ) + ")";
 			break;
 		case setting_type_t::key:

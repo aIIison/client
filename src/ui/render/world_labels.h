@@ -12,7 +12,7 @@
 #include <memory>
 
 namespace p2sr {
-	// the world overlay's labels (#388) as the UI draws them over the game's
+	// the world overlay's labels as the UI draws them over the game's
 	// picture: pills like the HUD's chips (.tag.hud) with a dot of the
 	// label's colour and its text in the theme's Inter SemiBold at 13 dp,
 	// laid out so they never overlap (overlay::layout_labels). A label that
@@ -27,7 +27,8 @@ namespace p2sr {
 		// point's dot, and a quad per character.
 		static constexpr std::size_t dot_points{ 12 };
 		static constexpr std::size_t max_triangles{ ScreenLines::label_capacity *
-		                                            ( overlay::shape_triangles( overlay::rounded_points, true ) + 2 * overlay::shape_triangles( dot_points, false ) +
+		                                            ( overlay::shape_triangles( overlay::rounded_points, true ) +
+		                                              2 * overlay::shape_triangles( dot_points, false ) +
 		                                              overlay::line_triangles + 2 * screen_label_t::max_text ) };
 
 		// draws the frame's labels between the render interface's
@@ -70,7 +71,7 @@ namespace p2sr {
 
 		Rml::TextureHandle                                 m_atlas{ };
 		IDirect3DDevice9*                                  m_device{ };
-		int                                                m_pixels{ };    // the size the atlas was built (or tried) for
+		int                                                m_pixels{ };  // the size the atlas was built (or tried) for
 		float                                              m_baseline{ };  // from a line's middle down to its baseline
 		std::array< glyph_t, glyph_count >                 m_glyphs{ };
 		std::array< state_t, ScreenLines::label_capacity > m_states{ };

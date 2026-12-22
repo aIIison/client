@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-// the HUD editor's element picker (#585): every element the HUD has, the
+// the HUD editor's element picker: every element the HUD has, the
 // client's and mods', grouped by who adds it, with a search and a toggle
 // each. It lists hundreds as a window of shown_rows rows that scrolls, so
 // the document only ever holds those rows. Plain data and no UI, so the

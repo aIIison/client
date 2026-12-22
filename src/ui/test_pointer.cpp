@@ -19,9 +19,7 @@ namespace p2sr {
 			const std::string word = at < words.size( ) ? words[ at ] : "left";
 			if( words.size( ) > at + 1 )
 				return -1;
-			return word == "left" ? 0 : word == "right" ? 1
-			                        : word == "middle"  ? 2
-			                                            : -1;
+			return word == "left" ? 0 : word == "right" ? 1 : word == "middle" ? 2 : -1;
 		}
 
 	}
@@ -41,7 +39,8 @@ namespace p2sr {
 
 	float ease_in_out( float t ) noexcept {
 		t = std::clamp( t, 0.0f, 1.0f );
-		return t < 0.5f ? 4.0f * t * t * t : 1.0f - ( -2.0f * t + 2.0f ) * ( -2.0f * t + 2.0f ) * ( -2.0f * t + 2.0f ) * 0.5f;
+		return t < 0.5f ? 4.0f * t * t * t
+		                : 1.0f - ( -2.0f * t + 2.0f ) * ( -2.0f * t + 2.0f ) * ( -2.0f * t + 2.0f ) * 0.5f;
 	}
 
 	os::key_t key_named( const std::string& name ) noexcept {
@@ -60,7 +59,25 @@ namespace p2sr {
 			const char* m_name;
 			key_t       m_key;
 		};
-		constexpr named_t named[]{ { "up", key_t::up }, { "down", key_t::down }, { "left", key_t::left }, { "right", key_t::right }, { "home", key_t::home }, { "end", key_t::end }, { "page_up", key_t::page_up }, { "page_down", key_t::page_down }, { "insert", key_t::insert }, { "delete", key_t::delete_key }, { "backspace", key_t::backspace }, { "tab", key_t::tab }, { "enter", key_t::enter }, { "escape", key_t::escape }, { "space", key_t::space }, { "shift", key_t::shift }, { "ctrl", key_t::control }, { "alt", key_t::alt }, { "grave", key_t::grave } };
+		constexpr named_t named[]{ { "up", key_t::up },
+		                           { "down", key_t::down },
+		                           { "left", key_t::left },
+		                           { "right", key_t::right },
+		                           { "home", key_t::home },
+		                           { "end", key_t::end },
+		                           { "page_up", key_t::page_up },
+		                           { "page_down", key_t::page_down },
+		                           { "insert", key_t::insert },
+		                           { "delete", key_t::delete_key },
+		                           { "backspace", key_t::backspace },
+		                           { "tab", key_t::tab },
+		                           { "enter", key_t::enter },
+		                           { "escape", key_t::escape },
+		                           { "space", key_t::space },
+		                           { "shift", key_t::shift },
+		                           { "ctrl", key_t::control },
+		                           { "alt", key_t::alt },
+		                           { "grave", key_t::grave } };
 		for( const named_t& key : named ) {
 			if( name == key.m_name )
 				return key.m_key;
@@ -69,7 +86,8 @@ namespace p2sr {
 		return key_t::unknown;
 	}
 
-	bool parse_test_pointer( const std::vector< std::string >& words, std::vector< test_pointer_step_t >& steps, std::string& error ) {
+	bool parse_test_pointer( const std::vector< std::string >& words, std::vector< test_pointer_step_t >& steps,
+	                         std::string& error ) {
 		using kind_t = test_pointer_step_t::kind_t;
 		test_pointer_step_t step{ };
 		const std::string   what = words.empty( ) ? std::string( ) : words[ 0 ];
@@ -87,7 +105,8 @@ namespace p2sr {
 					step.m_text.erase( sharp );
 				}
 			}
-			if( ( words.size( ) == 3 || words.size( ) == 4 ) && ( element || ( number( words[ 1 ], step.m_x ) && number( words[ 2 ], step.m_y ) ) ) &&
+			if( ( words.size( ) == 3 || words.size( ) == 4 ) &&
+			    ( element || ( number( words[ 1 ], step.m_x ) && number( words[ 2 ], step.m_y ) ) ) &&
 			    ( words.size( ) == 3 || ( number( words[ 3 ], milliseconds ) && milliseconds >= 0.0f ) ) ) {
 				step.m_seconds = milliseconds / 1000.0;
 				steps.push_back( step );
@@ -161,7 +180,8 @@ namespace p2sr {
 		events.push_back( move );
 	}
 
-	void TestPointer::advance( double now, std::vector< os::input_event_t >& events, resolve_fn_t resolve, void* context ) {
+	void TestPointer::advance( double now, std::vector< os::input_event_t >& events, resolve_fn_t resolve,
+	                           void* context ) {
 		using kind_t = test_pointer_step_t::kind_t;
 		while( !m_steps.empty( ) ) {
 			test_pointer_step_t& step = m_steps.front( );
@@ -195,7 +215,7 @@ namespace p2sr {
 				break;
 			case kind_t::press:
 			case kind_t::release:
-				event.m_kind   = step.m_kind == kind_t::press ? os::input_kind_t::mouse_down : os::input_kind_t::mouse_up;
+				event.m_kind = step.m_kind == kind_t::press ? os::input_kind_t::mouse_down : os::input_kind_t::mouse_up;
 				event.m_button = step.m_button;
 				event.m_x      = static_cast< std::int32_t >( m_x + 0.5f );
 				event.m_y      = static_cast< std::int32_t >( m_y + 0.5f );
@@ -221,7 +241,8 @@ namespace p2sr {
 					event.m_character = static_cast< unsigned char >( step.m_text[ m_typed ] );
 					events.push_back( event );
 				}
-				ended = m_typed == step.m_text.size( ) && elapsed >= static_cast< double >( step.m_text.size( ) ) * type_step;
+				ended = m_typed == step.m_text.size( ) &&
+				        elapsed >= static_cast< double >( step.m_text.size( ) ) * type_step;
 				break;
 			}
 			case kind_t::hide:
@@ -234,8 +255,9 @@ namespace p2sr {
 			// the next step starts where this one should have ended, so a late
 			// frame doesn't stretch the script.
 			const double length = step.m_kind == kind_t::glide || step.m_kind == kind_t::wait ? step.m_seconds
-			                      : step.m_kind == kind_t::type                               ? static_cast< double >( step.m_text.size( ) ) * type_step
-			                                                                                  : 0.0;
+			                      : step.m_kind == kind_t::type
+			                          ? static_cast< double >( step.m_text.size( ) ) * type_step
+			                          : 0.0;
 			m_steps.pop_front( );
 			m_started = m_steps.empty( ) ? -1.0 : std::min( now, m_started + length );
 			m_typed   = 0;

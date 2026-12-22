@@ -6,8 +6,8 @@
 #include <string>
 
 // BLAKE3 (the BLAKE3 paper and its reference implementation), the hash the
-// moderators' Plugin Demo Data format records every loaded library with
-// (#1018). Portable, one thread, 32-byte output only: what a demo needs.
+// moderators' Plugin Demo Data format records every loaded library with.
+// Portable, one thread, 32-byte output only: what a demo needs.
 namespace p2sr {
 	using blake3_digest_t = std::array< std::uint8_t, 32 >;
 

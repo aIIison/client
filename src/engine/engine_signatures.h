@@ -68,7 +68,7 @@ namespace p2sr::game {
 		const char*    dxvk_device{ };
 		std::ptrdiff_t xref_dxvk_device_global{ };
 
-		// the engine bridge (#8, docs/re/engine_events.md) from here on.
+		// the engine bridge (docs/re/engine_events.md) from here on.
 		const char* server_module{ };
 
 		// CClientState::Disconnect stops the demo recorder; the operand at
@@ -111,10 +111,10 @@ namespace p2sr::game {
 		std::size_t demo_recorder_is_recording_slot{ };
 		std::size_t demo_recorder_stop_recording_slot{ };
 		// RecordCustomData( callback, data, size ), for the demo stamps
-		// (#583, docs/re/engine_events.md). 0: not known on this OS.
+		// (docs/re/engine_events.md). 0: not known on this OS.
 		std::size_t demo_recorder_record_custom_data_slot{ };
 
-		// the demo player (#545, docs/re/demo_playback.md, "Starting a demo
+		// the demo player (docs/re/demo_playback.md, "Starting a demo
 		// aligned"): CClientState::Disconnect stops it too, so the operand at
 		// xref_client_state_disconnect_demo_player is the address of its
 		// pointer; IsSkipping is a slot of its own. demo_console_command is
@@ -125,14 +125,14 @@ namespace p2sr::game {
 		std::size_t    demo_player_is_skipping_slot{ };
 		const char*    demo_console_command{ };
 		std::ptrdiff_t xref_demo_console_command{ };
-		// the packet reader's dem_stop case (#1480, docs/re/demo_playback.md,
+		// the packet reader's dem_stop case (docs/re/demo_playback.md,
 		// "A demo's own end"): the call at xref_demo_stop runs only when a demo
 		// plays to its stop frame, never for stopdemo or a disconnect. null:
 		// not known on this OS, and a run's demo list ends after its first demo.
 		const char*    demo_stop{ };
 		std::ptrdiff_t xref_demo_stop{ };
 
-		// the console's alias list (#1360, docs/re/console.md, "Aliases"):
+		// the console's alias list (docs/re/console.md, "Aliases"):
 		// the alias command's callback; the operand at xref_alias_list is
 		// the address of the list's head. null: not known on this OS, and a
 		// key bound to an alias records only the alias's name.
@@ -145,8 +145,8 @@ namespace p2sr::game {
 		const char*    client_hud_update{ };
 		std::ptrdiff_t xref_client_hud_update_globals{ };
 
-		// the stock crosshair's CHUDQuickInfo::ShouldDraw (#957,
-		// docs/re/crosshair.md), from its start: one vtable slot of the
+		// the stock crosshair's CHUDQuickInfo::ShouldDraw
+		// (docs/re/crosshair.md), from its start: one vtable slot of the
 		// client module. null: not known on this OS, and the client's
 		// crosshair draws without asking.
 		const char* crosshair_should_draw{ };
@@ -236,17 +236,17 @@ namespace p2sr::game {
 		// paused ), which every player class shares: each batch of user
 		// commands a player sends reaches it before the server runs them, so
 		// it is detoured to see every command, not only the last one
-		// (docs/re/input_hud.md, #145). null: the bridge sees one per tick.
+		// (docs/re/input_hud.md). null: the bridge sees one per tick.
 		const char* player_process_usercmds{ };
 		std::size_t player_process_usercmds_prologue{ };
 
-		// a coop guest (#103, docs/re/coop.md). IVModelInfoClient::
+		// a coop guest (docs/re/coop.md). IVModelInfoClient::
 		// GetModelIndex, a slot later on GCC for the destructor pair; 0:
 		// unavailable, and the guest's cm_flags stays off.
 		std::size_t model_info_get_model_index_slot{ };
 		// IVModelInfoClient::GetModelName( model ), the slot after
-		// GetModelIndex; "?" for a null model. no_viewmodel_shadow (#546,
-		// docs/re/viewmodel.md) names a shadow receiver's model with it. 0:
+		// GetModelIndex; "?" for a null model. no_viewmodel_shadow
+		// (docs/re/viewmodel.md) names a shadow receiver's model with it. 0:
 		// unknown, and the row stays off.
 		std::size_t model_info_get_model_name_slot{ };
 		// ScoreboardTempUpdate's user message type: its place in the game's
@@ -254,7 +254,7 @@ namespace p2sr::game {
 		// and coop finishes aren't seen.
 		std::int32_t scoreboard_message_type{ -1 };
 
-		// the ghost's player model (#665, docs/re/ghost.md). the client's
+		// the ghost's player model (docs/re/ghost.md). the client's
 		// temporary models (ITempEnts): the operand at xref_temp_models_global
 		// in temp_models is the global that points to them, and
 		// temp_models_spawn_slot is SpawnTempModel. null or 0: not known on
@@ -271,7 +271,7 @@ namespace p2sr::game {
 		// stand in front of it, the slot of DrawModel and that of
 		// GetClientModelRenderable, which lets the game draw the model in a
 		// batch without DrawModel. the ghost is drawn untextured through its
-		// own copy of it (#806). 0: not known on this OS, and the ghost
+		// own copy of it. 0: not known on this OS, and the ghost
 		// stays a figure.
 		std::ptrdiff_t temp_model_renderable{ };
 		std::size_t    renderable_slots{ };
@@ -305,7 +305,7 @@ namespace p2sr::game {
 		std::ptrdiff_t portal_is_secondary{ };     // bool, set on the second portal of a pair
 		std::ptrdiff_t portal_placed_position{ };  // Vector, where the placement put the portal
 
-		// the trigger view's map triggers (#429, docs/re/map_triggers.md):
+		// the trigger view's map triggers (docs/re/map_triggers.md):
 		// CBaseEntity::GetDataDescMap's vtable slot, the entity's angles and
 		// collision box, and typedescription_t's size and the offset of an
 		// embedded field's data map in it. slot 0: not known on this OS,
@@ -315,27 +315,27 @@ namespace p2sr::game {
 		std::ptrdiff_t entity_collision_mins{ };  // m_Collision ( CCollisionProperty ).m_vecMins
 		std::ptrdiff_t entity_collision_maxs{ };  // m_Collision.m_vecMaxs
 
-		// a player placed every tick without a teleport (#1120,
-		// docs/re/map_triggers.md, "Placing a player"): the server's
+		// a player placed every tick without a teleport
+		// (docs/re/map_triggers.md, "Placing a player"): the server's
 		// CBaseEntity::SetAbsOrigin and SetAbsVelocity, each ( this, const
 		// Vector& ).
 		const char* base_entity_set_abs_origin{ };
 		const char* base_entity_set_abs_velocity{ };
 
-		// the server's global states (#1343, docs/re/coop.md, "Coop dialogue
+		// the server's global states (docs/re/coop.md, "Coop dialogue
 		// flags"): GlobalEntity_GetIndex( name ) and GlobalEntity_SetCounter(
 		// index, counter ), both cdecl. null: the coop reset keeps the
 		// dialogue flags on this OS.
 		const char* global_entity_get_index{ };
 		const char* global_entity_set_counter{ };
 
-		// the console (#276, docs/re/console.md): the offset in vstdlib's
+		// the console (docs/re/console.md): the offset in vstdlib's
 		// CCvar of the head of its list of every registered command and
 		// variable, linked through ConCommandBase::m_pNext. 0: unknown, and
 		// the client's console completes nothing.
 		std::ptrdiff_t cvar_command_list{ };
 
-		// the run saves' redirect (#393, docs/re/practice.md): the file system calls the
+		// the run saves' redirect (docs/re/practice.md): the file system calls the
 		// game's save and load make by file name, as VFileSystem017 slots.
 		// in the object's own table: OpenEx, which IBaseFileSystem::Open
 		// forwards to, RemoveFile, RenameFile and AsyncWrite. in the
@@ -350,7 +350,7 @@ namespace p2sr::game {
 		std::size_t    base_file_system_size_slot{ };
 		std::size_t    base_file_system_file_exists_slot{ };
 
-		// modpacks (#230, docs/re/modpacks.md): VFileSystem017's AddVPKFile
+		// modpacks (docs/re/modpacks.md): VFileSystem017's AddVPKFile
 		// and RemoveVPKFile, which keep the VPK list every relative open
 		// searches before any folder, and the wait for its async reads that
 		// it runs itself before a search path changes; VMaterialSystem080's
@@ -363,7 +363,7 @@ namespace p2sr::game {
 
 		// a texture reloaded in place gets new shader API handles when its
 		// size or format changed, and a material's shaders keep the old ones
-		// in the command buffers they built (#519, docs/re/modpacks.md "A
+		// in the command buffers they built (docs/re/modpacks.md "A
 		// texture's handles"). after a texture reloads, every material is
 		// marked changed, so its shaders build them again at its next draw:
 		// VMaterialSystem080's FirstMaterial, NextMaterial, InvalidMaterial
@@ -376,7 +376,7 @@ namespace p2sr::game {
 		std::size_t material_system_get_material_slot{ };
 		std::size_t material_report_var_changed_slot{ };
 
-		// modpack models (#415, docs/re/modpacks.md): the engine command whose
+		// modpack models (docs/re/modpacks.md): the engine command whose
 		// callback reloads every loaded studio model from the file system
 		// (r_flushlod: the client's and the server's model caches dropped,
 		// the model cache flushed but for collision, every loaded model read
@@ -384,7 +384,7 @@ namespace p2sr::game {
 		// model shows when the game loads it again.
 		const char* model_reload_command{ };
 
-		// modpack sounds (#416, #459, docs/re/modpacks.md "Sounds"): what the
+		// modpack sounds (docs/re/modpacks.md "Sounds"): what the
 		// map load's sound purge does to one sound, so a changed sound file
 		// is read again when it next plays. sound_stop_all is S_StopAllSounds:
 		// the operands at its xrefs are the mixer's CThreadMutex, the active
@@ -410,7 +410,7 @@ namespace p2sr::game {
 		std::ptrdiff_t xref_sound_purge_sfx_table{ };
 		const char*    sound_cache_init{ };
 		std::ptrdiff_t xref_sound_cache_init_cache{ };
-		// the purge's last step (#459): the async wave data cache's flush of
+		// the purge's last step: the async wave data cache's flush of
 		// every unlocked entry, after the
 		// sources are gone. the operand at the xref is the pointer to the
 		// cache.
@@ -422,8 +422,8 @@ namespace p2sr::game {
 		std::size_t    audio_source_cache_unload_slot{ };
 		std::size_t    audio_source_delete_slot{ };
 
-		// the menus' sounds while the game is paused (#600,
-		// docs/re/menu_sounds.md "Playing while paused"): the mixer holds
+		// the menus' sounds while the game is paused
+		// (docs/re/menu_sounds.md "Playing while paused"): the mixer holds
 		// every channel while paused except a UI sound's, a CSfxTable whose
 		// byte at sfx_flags has sfx_ui_sound set, which the engine's VGUI
 		// sound path sets. emit_ambient_sound is IEngineSound's
@@ -437,7 +437,7 @@ namespace p2sr::game {
 		std::ptrdiff_t sfx_flags{ };
 		std::uint8_t   sfx_ui_sound{ };
 
-		// dialogue_mute (#1060, docs/re/dialogue_mute.md): the mixer's paint
+		// dialogue_mute (docs/re/dialogue_mute.md): the mixer's paint
 		// of one channel list (cdecl: the list, the end time as two halves,
 		// the list's kind, the sample rate and its divisor), detoured to mix
 		// the muted mix groups' channels at no volume; the mix groups' duck
@@ -463,15 +463,15 @@ namespace p2sr::game {
 		std::size_t    channel_mixgroup_count{ };
 		std::ptrdiff_t channel_duck_volume{ };
 
-		// the world overlay against the scene's depth (#408,
-		// docs/re/world_overlay.md): CViewRender::RenderView's direct call of
+		// the world overlay against the scene's depth
+		// (docs/re/world_overlay.md): CViewRender::RenderView's direct call of
 		// DrawViewModels (client), right after the world and its entities are
 		// drawn; the call is at xref_view_models_call. null: the overlay is
 		// drawn whole over the picture.
 		const char*    view_models_call{ };
 		std::ptrdiff_t xref_view_models_call{ };
 
-		// instant savestates (#619, docs/re/savestates.md). a null name: not
+		// instant savestates (docs/re/savestates.md). a null name: not
 		// known on this OS, and savestates use the game's own save there.
 		// the game's modules, with a space around each name: a savestate
 		// copies their writable sections, and their calls are the game's.
@@ -513,8 +513,8 @@ namespace p2sr::game {
 		const char*    engine_type{ };
 		std::ptrdiff_t engine_frame_timing{ };
 		std::size_t    engine_frame_timing_size{ };
-		// the player's held input, which a load leaves as it is (#1402,
-		// docs/re/savestates.md "Held keys"). null input_state_check or
+		// the player's held input, which a load leaves as it is
+		// (docs/re/savestates.md "Held keys"). null input_state_check or
 		// key_states: not known on this OS, and a load lets go of every key.
 		// inputsystem: input_state_check is code that reads CInputSystem's
 		// input states at exactly these offsets; each of the input_state_count

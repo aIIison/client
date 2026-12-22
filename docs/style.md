@@ -1,13 +1,12 @@
 # Code style
 
-P2SR Client follows **p2boost's** style exactly. New code should be indistinguishable from
-p2boost's. When this document and p2boost disagree, p2boost wins, with one exception:
-p2boost is Windows-only and P2SR Client is not, so the [cross-platform rules](#cross-platform)
-below override p2boost wherever they conflict. When neither covers a case, match the code
-around you.
+P2SR Client's style comes from **p2boost**; this file decides. p2boost is Windows-only and
+P2SR Client is not, so the [cross-platform rules](#cross-platform) hold wherever p2boost's habits
+conflict with them. When this file doesn't cover a case, match the code around you.
 
 `scripts/format.ps1` (clang-format, config in `.clang-format`) enforces the mechanical rules,
-and CI fails on any diff. Everything below the formatting section is convention, and reviewers
+and CI fails on any diff. It needs clang-format 19.1.5 exactly, the one Visual Studio 2022
+brings; anywhere else, `pip install clang-format==19.1.5`. Everything below the formatting section is convention, and reviewers
 enforce it.
 
 ---
@@ -15,7 +14,8 @@ enforce it.
 ## Formatting (`.clang-format`)
 
 - **Tabs** for indentation, width 4. Spaces for alignment after the indent.
-- **No column limit.** Lines stay as written, and manual breaks are kept.
+- **120 columns** (below, under Readable code). clang-format joins and breaks lines to fit.
+  It leaves `sdk/` without a limit (`sdk/.clang-format`).
 - **Attached braces.** `public:` / `private:` sit flush with the `class` line.
 - **Namespace bodies are indented**, with no `// namespace x` closing comments.
 - **Pointers and references bind left:** `char* p`, `const T& x`.
@@ -32,7 +32,6 @@ enforce it.
   Use braces only for bodies with more than one statement.
 - Leave a blank line after a guard clause, and usually one before the final `return`.
 - Constructor initializer lists go on a continuation line that starts with `    : `.
-- Break long parameter lists one per line, with the names aligned.
 - Write an empty body as `{` and then `}` on the next line, never `{}`.
 - Parenthesize `std::numeric_limits` calls: `( std::numeric_limits< int >::max )( )`.
 
@@ -64,11 +63,32 @@ namespace p2sr {
 
 ---
 
+## Readable code
+
+- **Lines** are at most 120 characters, tabs counted as 4. clang-format breaks code; comments
+  and long strings are broken by hand. CI checks it. Tables of signatures may be longer (they
+  and data tables go between `// clang-format off` and `on`).
+- **Functions** aim at 60 lines and stay under 100. A long function is a list of steps: give each
+  step a function named for what it does. Tables are exempt. Don't cut a function only to meet the
+  number: a piece that needs six parameters was not a step.
+- **Blank lines** separate steps inside a function: what is prepared, what is decided, what is
+  done. Lines that belong together stay together.
+- **Names before nesting.** A lambda longer than about ten lines, or one inside another, becomes a
+  named function.
+- **Comments say why**, where the code can't: an engine fact, an order that matters, a case that
+  looks wrong but isn't. Don't repeat what a name already says. No issue or PR numbers: git knows
+  them. A link to `docs/re/…` is fine.
+- **A file holds one subject.** Its first comment says in a sentence what it is for. When it can't
+  be read in one go, look for the second subject in it.
+
+---
+
 ## Files and layout
 
 - `snake_case.h` / `.cpp`. Never `.hpp`.
 - `#pragma once` in every header. No include guards.
-- Each area folder under `src/` (`core`, `engine`, `features`, ...) is an include directory, so a header is included by its path from its area folder: `#include "hook.h"` for `src/util/memory/hook.h`, `#include "interfaces/cvar.h"` for `src/engine/interfaces/cvar.h`. Never include from `src/`: `#include "memory/hook.h"` is wrong.
+- Each area folder under `src/` (`core`, `engine`, `features`, ...) is an include directory, so a header is included by its path from its area folder: `#include "hook.h"` for `src/util/memory/hook.h`, `#include "interfaces/cvar.h"` for `src/engine/interfaces/cvar.h`. Never include from `src/`: `#include "memory/hook.h"` is wrong. A topic folder below an area is part of the path:
+  `#include "run/timer.h"` for `src/features/run/timer.h`.
 - `util/` holds the general helpers (text, files, hashes, JSON, the memory helpers in `util/memory/`) and depends only on `os/` and the standard library, never on `core/`, `engine/` or a feature. A helper that is not about the client goes there, not into `core/` or a feature folder.
 - **Include order** (manual, with a blank line between groups):
   1. in a `.cpp`, its own header first;
@@ -175,7 +195,8 @@ namespace p2sr {
   `com_ptr< T >` (WRL `ComPtr`) for COM.
 - **Avoid:** `std::shared_ptr`, `std::function`, `std::optional`, `std::string_view`, iostreams,
   RTTI, `NULL`, C-style casts.
-- Callbacks are plain function pointers with a `void* context`, usually given a captureless lambda.
+- Callbacks are plain function pointers with a `void* context`: `member_callback` first
+  (`util/callback.h`), a captureless lambda for logic.
 - Use brace initialization everywhere (`DWORD old_protection{ };`, `return { };`).
   `const` locals by default, and `auto` in moderation (cast results, lambdas, iterators).
 - `inline constexpr` for tables and constants in headers.
@@ -184,8 +205,8 @@ namespace p2sr {
 
 ## Comments
 - Only `//` comments. No `/* */`, no Doxygen, no TODO/FIXME (open an issue instead).
-- Put a short comment above almost every declaration and non-trivial block, explaining **why**:
-  intent, an invariant, or an engine fact. Mostly lowercase, ending with a period.
+- Comment where the why isn't visible in the code: intent, an invariant, or an engine fact.
+  Mostly lowercase, ending with a period.
 - Reverse-engineering notes can include the disassembly that justifies a patch.
 
 ---

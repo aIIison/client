@@ -21,13 +21,13 @@
 // the host has sv_cheats on, as it has in practice mode (#844; a P2SR host's
 // mode is its guest's). a guest keeps its bookmarks here and loads one
 // through its P2SR host, whose server moves the guest's player when the host
-// is in practice mode too and its Guest bookmarks row allows it (#1040). as
+// is in practice mode too and its Guest bookmarks row allows it. as
 // host a tool moves the host's own player and changes the partner's game
 // too, which practice mode allows.
-// Savestates are kept in memory (#619): a load takes a moment, shows no
+// Savestates are kept in memory: a load takes a moment, shows no
 // loading screen and works in challenge mode, where the game refuses to
 // save; the timer and the split triggers come back with it. They exist only
-// in a game started with Instant savestates (#1019); without them a save or
+// in a game started with Instant savestates; without them a save or
 // load only says what they need (m_instant_problem). Noclip and timescale are the game's
 // own commands and need sv_cheats, which the tools turn on only in practice
 // mode; switching to run mode puts noclip, host_timescale and sv_cheats back
@@ -35,7 +35,7 @@
 // the game thread.
 namespace p2sr::practice {
 	// #269: the tools without the console. their keys are game binds of
-	// p2sr_practice <action> on the Controls page (#424).
+	// p2sr_practice <action> on the Controls page.
 	inline constexpr const char* bookmark_slot_setting{ "bookmark_slot" };
 	inline constexpr const char* timescale_setting{ "practice_timescale" };
 	// the savestate slot the save and load savestate actions use.
@@ -60,7 +60,7 @@ namespace p2sr::practice {
 	// for its P2SR guest's noclip 0 to arrive (practice_sources_t::m_guest_follows).
 	inline constexpr float cheats_hold_seconds{ 2.0f };
 
-	// how an instant savestate's save or load went (#619).
+	// how an instant savestate's save or load went.
 	struct instant_done_t {
 		bool        m_load;
 		std::size_t m_slot;  // 1 to 9
@@ -79,33 +79,34 @@ namespace p2sr::practice {
 		// the engine, through the client.
 		bool ( *m_run )( void* context, const char* command );
 		// moves the local player; null arguments keep that part. null: no teleports.
-		bool ( *m_teleport )( void* context, const vector_t* position, const vector_t* angles, const vector_t* velocity );
+		bool ( *m_teleport )( void* context, const vector_t* position, const vector_t* angles,
+		                      const vector_t* velocity );
 		// an engine console variable as a number; false when it isn't there.
 		bool ( *m_cvar )( void* context, const char* name, float& value );
 		void ( *m_toast )( void* context, const char* text );  // may be null
 		run_mode_t ( *m_mode )( void* context );
-		// whether the run's category keeps sv_cheats on (Solo Co-op, #401),
+		// whether the run's category keeps sv_cheats on (Solo Co-op),
 		// so leaving practice leaves it on. null: never.
 		bool ( *m_keep_cheats )( void* context );
-		// a coop host whose P2SR guest follows its mode (#844): leaving
+		// a coop host whose P2SR guest follows its mode: leaving
 		// practice holds sv_cheats off for cheats_hold_seconds, so the
 		// guest's own noclip 0 reaches the server while it still takes it
 		// (the server's noclip needs sv_cheats on). null: never.
 		bool ( *m_guest_follows )( void* context );
 		// both coop players are on this computer (split screen), so an
-		// instant savestate holds both (#771). null: never.
+		// instant savestate holds both. null: never.
 		bool ( *m_splitscreen )( void* context );
 		// the row is switched on and its feature available, whatever the mode.
 		bool ( *m_row )( void* context, feature_t row );
-		// instant savestates (#619): a save or load of slot (1 to 9) at the
+		// instant savestates: a save or load of slot (1 to 9) at the
 		// start of a later frame; Practice::instant_done hears how it went.
 		// false when one waits already. m_instant_problem: why they don't
 		// work in this session, or what they need, as the player reads it;
 		// null when they do. m_instant null: no savestates.
 		bool ( *m_instant )( void* context, bool load, std::size_t slot );
 		const char* ( *m_instant_problem )( void* context );
-		// a scripted test may use them as an online coop host (#1624); players
-		// can't until both games know of a load (#1626).
+		// a scripted test may use them as an online coop host; players
+		// can't until both games know of a load.
 		bool m_instant_online_test{ };
 		// what comes back with an instant savestate besides the game; null
 		// leaves that part as it is.
@@ -113,7 +114,7 @@ namespace p2sr::practice {
 		triggers::Matcher* m_triggers;
 		void*              m_context;
 
-		// a coop guest's bookmarks (#1040). the guest's half: m_host_problem
+		// a coop guest's bookmarks. the guest's half: m_host_problem
 		// says why its host can't load one now, for the player (null when it
 		// can); m_ask_host sends one load, whose answer comes to
 		// host_answered, and is false when it didn't go out. the host's half:
@@ -122,7 +123,8 @@ namespace p2sr::practice {
 		// refuses its guest's.
 		const char* ( *m_host_problem )(void* context){ };
 		bool ( *m_ask_host )( void* context, const bookmark_t& bookmark ){ };
-		bool ( *m_teleport_guest )( void* context, const vector_t* position, const vector_t* angles, const vector_t* velocity ){ };
+		bool ( *m_teleport_guest )( void* context, const vector_t* position, const vector_t* angles,
+		                            const vector_t* velocity ){ };
 	};
 
 	class Practice {
@@ -159,7 +161,7 @@ namespace p2sr::practice {
 		// did is printed and toasted. false for an unknown action.
 		bool action( const char* name );
 
-		// the host's half of a coop guest's bookmark (#1040): moves the
+		// the host's half of a coop guest's bookmark: moves the
 		// guest's player to the spot when this player's bookmarks row is on,
 		// it is in Practice mode, its Guest bookmarks row allows it and a map
 		// runs; otherwise the answer says why not.
@@ -177,7 +179,7 @@ namespace p2sr::practice {
 			return m_loop.running( );
 		}
 
-		// which loop runs (#1212): one between split zones ends in a zone,
+		// which loop runs: one between split zones ends in a zone,
 		// one between bookmarks at a spot.
 		bool looping_splits( ) const noexcept {
 			return m_loop.running( ) && m_loop.segment( ).m_end_is_zone;
@@ -186,7 +188,7 @@ namespace p2sr::practice {
 			return m_loop.running( ) && !m_loop.segment( ).m_end_is_zone;
 		}
 
-		// the tools' state as their rows show it (#1102): noclip switched on
+		// the tools' state as their rows show it: noclip switched on
 		// by the tools, and the game at another speed than normal (what the
 		// Timescale bind switches back from). The timescale reads the game's
 		// setting: only while the rows show.
@@ -201,7 +203,7 @@ namespace p2sr::practice {
 
 		// for tests: put back what the tools changed, as switching to run mode does.
 		void restore( );
-		// the held sv_cheats command (#844) runs now; true when one was held.
+		// the held sv_cheats command runs now; true when one was held.
 		bool        release_cheats( );
 		static void on_cheats_hold( void* context, const frame_event_t& event );
 
@@ -229,7 +231,7 @@ namespace p2sr::practice {
 		bool cheats_on( print_fn_t print, void* context );
 		bool save_bookmark( std::size_t slot, print_fn_t print, void* context );
 		bool load_bookmark( std::size_t slot, print_fn_t print, void* context );
-		// a coop guest's bookmarks go through its host (#1040): false, and
+		// a coop guest's bookmarks go through its host: false, and
 		// why said, when they can't now.
 		bool host_takes_bookmarks( print_fn_t print, void* context ) const;
 		bool save_savestate( std::size_t slot, print_fn_t print, void* context );
@@ -271,11 +273,12 @@ namespace p2sr::practice {
 		setting_id_t       m_loop_end_setting{ invalid_setting };
 		setting_id_t       m_ehm_slot_setting{ invalid_setting };
 		setting_id_t       m_ehm_serial_setting{ invalid_setting };
-		setting_id_t       m_guest_bookmarks_setting{ invalid_setting };                                                // #1040
-		setting_id_t       m_tool_settings[ 4 ]{ invalid_setting, invalid_setting, invalid_setting, invalid_setting };  // #1102, #1212: the tool rows
-		std::size_t        m_host_load_slot{ };                                                                         // the guest's load its host hasn't answered; 0: none
+		setting_id_t       m_guest_bookmarks_setting{ invalid_setting };  // #1040
+		setting_id_t       m_tool_settings[ 4 ]{ invalid_setting, invalid_setting, invalid_setting,
+		                                         invalid_setting };  // #1102, #1212: the tool rows
+		std::size_t        m_host_load_slot{ };  // the guest's load its host hasn't answered; 0: none
 
-		// each instant savestate's map, timer and split triggers (#619).
+		// each instant savestate's map, timer and split triggers.
 		struct instant_slot_t {
 			char                          m_map[ max_map_name ];
 			timer::timer_snapshot_t       m_timer;

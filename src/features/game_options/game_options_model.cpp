@@ -48,28 +48,22 @@ namespace p2sr::game_options {
 			std::size_t     m_choice_count;
 		};
 
-		constexpr choice_t antialias_choices[]{ { "Off", 1.0f }, { "2x MSAA", 2.0f }, { "4x MSAA", 4.0f }, { "8x MSAA", 8.0f } };
-		constexpr choice_t aniso_choices[]{ { "Off", 1.0f }, { "2x", 2.0f }, { "4x", 4.0f }, { "8x", 8.0f }, { "16x", 16.0f } };
-		constexpr choice_t four_levels[]{ { "Low", 0.0f }, { "Medium", 1.0f }, { "High", 2.0f }, { "Very high", 3.0f } };
+		constexpr choice_t antialias_choices[]{
+		    { "Off", 1.0f }, { "2x MSAA", 2.0f }, { "4x MSAA", 4.0f }, { "8x MSAA", 8.0f } };
+		constexpr choice_t aniso_choices[]{
+		    { "Off", 1.0f }, { "2x", 2.0f }, { "4x", 4.0f }, { "8x", 8.0f }, { "16x", 16.0f } };
+		constexpr choice_t four_levels[]{
+		    { "Low", 0.0f }, { "Medium", 1.0f }, { "High", 2.0f }, { "Very high", 3.0f } };
 		constexpr choice_t three_levels[]{ { "Low", 0.0f }, { "Medium", 1.0f }, { "High", 2.0f } };
-		constexpr choice_t display_choices[]{ { "Exclusive fullscreen", 0.0f }, { "Windowed", 1.0f }, { "Borderless fullscreen", 2.0f } };
+		constexpr choice_t display_choices[]{
+		    { "Exclusive fullscreen", 0.0f }, { "Windowed", 1.0f }, { "Borderless fullscreen", 2.0f } };
 
 		// the resolutions offered when the display's can't be read; the
 		// current one always joins them.
 		constexpr os::display_size_t fallback_resolutions[]{
-		    { 1280, 720 },
-		    { 1280, 800 },
-		    { 1366, 768 },
-		    { 1440, 900 },
-		    { 1600, 900 },
-		    { 1680, 1050 },
-		    { 1920, 1080 },
-		    { 1920, 1200 },
-		    { 2560, 1080 },
-		    { 2560, 1440 },
-		    { 2560, 1600 },
-		    { 3440, 1440 },
-		    { 3840, 2160 },
+		    { 1280, 720 },  { 1280, 800 },  { 1366, 768 },  { 1440, 900 },  { 1600, 900 },
+		    { 1680, 1050 }, { 1920, 1080 }, { 1920, 1200 }, { 2560, 1080 }, { 2560, 1440 },
+		    { 2560, 1600 }, { 3440, 1440 }, { 3840, 2160 },
 		};
 
 		// the stock options menus' options a runner needs, in their order,
@@ -79,98 +73,218 @@ namespace p2sr::game_options {
 		// no-border flag); one the game doesn't have is left out.
 		const option_t options[]{
 		    // video
-		    { page_t::video, option_kind_t::choice, special_t::resolution, "Display", "Resolution", "The game's size in pixels.", "", 0, 0, false, 0, true, nullptr, 0 },
-		    { page_t::video, option_kind_t::choice, special_t::display, "Display", "Display mode", "Exclusive fullscreen sets the display to the game's resolution; borderless keeps the desktop's and alt-tabs at once. Both run equally fast.", "", 0, 0, false, 0, true, display_choices, std::size( display_choices ) },
+		    { page_t::video, option_kind_t::choice, special_t::resolution, "Display", "Resolution",
+		      "The game's size in pixels.", "", 0, 0, false, 0, true, nullptr, 0 },
+		    { page_t::video, option_kind_t::choice, special_t::display, "Display", "Display mode",
+		      "Exclusive fullscreen sets the display to the game's resolution; borderless keeps the desktop's and "
+		      "alt-tabs at once. Both run equally fast.",
+		      "", 0, 0, false, 0, true, display_choices, std::size( display_choices ) },
 		    // the client draws Render scale's upscale and, in a window, Brightness
-		    // and Intensity itself (platform/display_adjustments.h, #497).
-		    { page_t::video, option_kind_t::number, special_t::none, "Display", "Render scale", "Draws the 3D view at this share of the resolution and stretches it to fill the screen: lower is faster and blurrier.",
+		    // and Intensity itself (platform/display_adjustments.h).
+		    { page_t::video, option_kind_t::number, special_t::none, "Display", "Render scale",
+		      "Draws the 3D view at this share of the resolution and stretches it to fill the screen: lower is faster "
+		      "and blurrier.",
 		      "mat_viewportscale", 0.25f, 1.0f, true, 0, false, nullptr, 0 },
-		    { page_t::video, option_kind_t::number, special_t::none, "Display", "Brightness", "The display gamma: lower is brighter.", "mat_monitorgamma", 1.6f, 2.6f, false, 1, false, nullptr, 0 },
-		    { page_t::video, option_kind_t::number, special_t::none, "Display", "Intensity", "Multiplies every colour on the screen: 1.0 leaves the picture as it is, higher is brighter.", "r_intensity", 0.2f, 2.0f, false, 1,
-		      false, nullptr, 0 },
-		    { page_t::video, option_kind_t::number, special_t::none, "Display", "FPS cap", "The highest frame rate the game draws at; the client keeps it across restarts.", "fps_max", 30.0f, 999.0f, false, 0, false, nullptr, 0 },
-		    { page_t::video, option_kind_t::toggle, special_t::none, "Display", "Vertical sync", "Waits for the display before each frame: no tearing, more input delay.", "mat_vsync", 0, 1, false, 0, true, nullptr, 0 },
-		    { page_t::video, option_kind_t::number, special_t::none, "Display", "Field of view", "How wide the view is, in degrees; the client keeps it through every load.", "cl_fov", 45.0f, 140.0f, false, 0, false, nullptr, 0 },
-		    { page_t::video, option_kind_t::choice, special_t::none, "Quality", "Anti-aliasing", "Smooths the edges of geometry.", "mat_antialias", 0, 0, false, 0, true, antialias_choices, std::size( antialias_choices ) },
-		    { page_t::video, option_kind_t::choice, special_t::none, "Quality", "Anisotropic filtering", "Keeps textures sharp at steep angles.", "mat_forceaniso", 0, 0, false, 0, true, aniso_choices, std::size( aniso_choices ) },
-		    { page_t::video, option_kind_t::choice, special_t::none, "Quality", "Shader detail", "The quality of lighting and surface shaders.", "gpu_level", 0, 0, false, 0, true, four_levels, std::size( four_levels ) },
-		    { page_t::video, option_kind_t::choice, special_t::none, "Quality", "Effect detail", "Particles, decals and other effects.", "cpu_level", 0, 0, false, 0, true, three_levels, std::size( three_levels ) },
-		    { page_t::video, option_kind_t::choice, special_t::none, "Quality", "Model and texture detail", "The resolution of textures and models.", "gpu_mem_level", 0, 0, false, 0, true, three_levels, std::size( three_levels ) },
-		    { page_t::video, option_kind_t::toggle, special_t::none, "Quality", "Motion blur", "Blurs the view while it turns fast.", "mat_motion_blur_enabled", 0, 1, false, 0, true, nullptr, 0 },
-		    { page_t::video, option_kind_t::toggle, special_t::none, "Quality", "Portal visibility optimization", "Draws through portals only what their visibility sets say can be seen. Off by default; the client keeps it through every load.", "r_portal_use_pvs_optimization", 0, 1, false, 0, false, nullptr, 0 },
-		    { page_t::video, option_kind_t::toggle, special_t::none, "Quality", "Screenshots with saves", "Takes a screenshot with every save. Off by default, which makes saving faster; the client keeps it through every load.", "save_screenshot", 0, 1, false, 0, false, nullptr, 0 },
-		    { page_t::video, option_kind_t::number, special_t::none, "Portal gun", "Portal gun field of view", "How wide the portal gun is drawn, in degrees; the client keeps it through every load.", "cl_viewmodelfov", 40.0f, 90.0f, false, 0, false, nullptr, 0 },
+		    { page_t::video, option_kind_t::number, special_t::none, "Display", "Brightness",
+		      "The display gamma: lower is brighter.", "mat_monitorgamma", 1.6f, 2.6f, false, 1, false, nullptr, 0 },
+		    { page_t::video, option_kind_t::number, special_t::none, "Display", "Intensity",
+		      "Multiplies every colour on the screen: 1.0 leaves the picture as it is, higher is brighter.",
+		      "r_intensity", 0.2f, 2.0f, false, 1, false, nullptr, 0 },
+		    { page_t::video, option_kind_t::number, special_t::none, "Display", "FPS cap",
+		      "The highest frame rate the game draws at; the client keeps it across restarts.", "fps_max", 30.0f,
+		      999.0f, false, 0, false, nullptr, 0 },
+		    { page_t::video, option_kind_t::toggle, special_t::none, "Display", "Vertical sync",
+		      "Waits for the display before each frame: no tearing, more input delay.", "mat_vsync", 0, 1, false, 0,
+		      true, nullptr, 0 },
+		    { page_t::video, option_kind_t::number, special_t::none, "Display", "Field of view",
+		      "How wide the view is, in degrees; the client keeps it through every load.", "cl_fov", 45.0f, 140.0f,
+		      false, 0, false, nullptr, 0 },
+		    { page_t::video, option_kind_t::choice, special_t::none, "Quality", "Anti-aliasing",
+		      "Smooths the edges of geometry.", "mat_antialias", 0, 0, false, 0, true, antialias_choices,
+		      std::size( antialias_choices ) },
+		    { page_t::video, option_kind_t::choice, special_t::none, "Quality", "Anisotropic filtering",
+		      "Keeps textures sharp at steep angles.", "mat_forceaniso", 0, 0, false, 0, true, aniso_choices,
+		      std::size( aniso_choices ) },
+		    { page_t::video, option_kind_t::choice, special_t::none, "Quality", "Shader detail",
+		      "The quality of lighting and surface shaders.", "gpu_level", 0, 0, false, 0, true, four_levels,
+		      std::size( four_levels ) },
+		    { page_t::video, option_kind_t::choice, special_t::none, "Quality", "Effect detail",
+		      "Particles, decals and other effects.", "cpu_level", 0, 0, false, 0, true, three_levels,
+		      std::size( three_levels ) },
+		    { page_t::video, option_kind_t::choice, special_t::none, "Quality", "Model and texture detail",
+		      "The resolution of textures and models.", "gpu_mem_level", 0, 0, false, 0, true, three_levels,
+		      std::size( three_levels ) },
+		    { page_t::video, option_kind_t::toggle, special_t::none, "Quality", "Motion blur",
+		      "Blurs the view while it turns fast.", "mat_motion_blur_enabled", 0, 1, false, 0, true, nullptr, 0 },
+		    { page_t::video, option_kind_t::toggle, special_t::none, "Quality", "Portal visibility optimization",
+		      "Draws through portals only what their visibility sets say can be seen. Off by default; the client keeps "
+		      "it through every load.",
+		      "r_portal_use_pvs_optimization", 0, 1, false, 0, false, nullptr, 0 },
+		    { page_t::video, option_kind_t::toggle, special_t::none, "Quality", "Screenshots with saves",
+		      "Takes a screenshot with every save. Off by default, which makes saving faster; the client keeps it "
+		      "through every load.",
+		      "save_screenshot", 0, 1, false, 0, false, nullptr, 0 },
+		    { page_t::video, option_kind_t::number, special_t::none, "Portal gun", "Portal gun field of view",
+		      "How wide the portal gun is drawn, in degrees; the client keeps it through every load.",
+		      "cl_viewmodelfov", 40.0f, 90.0f, false, 0, false, nullptr, 0 },
 		    // audio
-		    { page_t::audio, option_kind_t::number, special_t::none, "Volume", "Master volume", "Every sound the game makes.", "volume", 0.0f, 1.0f, true, 0, false, nullptr, 0 },
-		    { page_t::audio, option_kind_t::number, special_t::none, "Volume", "Music volume", "The soundtrack, on top of the master volume.", "snd_musicvolume", 0.0f, 1.0f, true, 0, false, nullptr, 0 },
-		    { page_t::audio, option_kind_t::toggle, special_t::none, "Volume", "Mute in the background", "No sound while the game window isn't focused.", "snd_mute_losefocus", 0, 1, false, 0, false, nullptr, 0 },
-		    { page_t::audio, option_kind_t::number, special_t::none, "Voice", "Voice volume", "Your coop partner's voice chat.", "voice_scale", 0.0f, 1.0f, true, 0, false, nullptr, 0 },
-		    // the client's menu sounds (#584): its own settings, which the
+		    { page_t::audio, option_kind_t::number, special_t::none, "Volume", "Master volume",
+		      "Every sound the game makes.", "volume", 0.0f, 1.0f, true, 0, false, nullptr, 0 },
+		    { page_t::audio, option_kind_t::number, special_t::none, "Volume", "Music volume",
+		      "The soundtrack, on top of the master volume.", "snd_musicvolume", 0.0f, 1.0f, true, 0, false, nullptr,
+		      0 },
+		    { page_t::audio, option_kind_t::toggle, special_t::none, "Volume", "Mute in the background",
+		      "No sound while the game window isn't focused.", "snd_mute_losefocus", 0, 1, false, 0, false, nullptr,
+		      0 },
+		    { page_t::audio, option_kind_t::number, special_t::none, "Voice", "Voice volume",
+		      "Your coop partner's voice chat.", "voice_scale", 0.0f, 1.0f, true, 0, false, nullptr, 0 },
+		    // the client's menu sounds: its own settings, which the
 		    // client serves under these names like the game's cvars
 		    // (settings/menu_sounds.h).
-		    { page_t::audio, option_kind_t::toggle, special_t::none, "Menus", "Menu sounds", "The client's menus play the game's own UI sounds when you point at, click and switch things.", "p2sr_menu_sounds", 0, 1, false, 0, false, nullptr, 0 },
-		    { page_t::audio, option_kind_t::number, special_t::none, "Menus", "Menu sound volume", "How loud the menu sounds are, on top of the master volume.", "p2sr_menu_sounds_volume", 0.0f, 1.0f, true, 0, false, nullptr, 0 },
+		    { page_t::audio, option_kind_t::toggle, special_t::none, "Menus", "Menu sounds",
+		      "The client's menus play the game's own UI sounds when you point at, click and switch things.",
+		      "p2sr_menu_sounds", 0, 1, false, 0, false, nullptr, 0 },
+		    { page_t::audio, option_kind_t::number, special_t::none, "Menus", "Menu sound volume",
+		      "How loud the menu sounds are, on top of the master volume.", "p2sr_menu_sounds_volume", 0.0f, 1.0f, true,
+		      0, false, nullptr, 0 },
 		    // controls: the mouse, then every key a player binds.
-		    { page_t::controls, option_kind_t::number, special_t::none, "Mouse", "Mouse sensitivity", "How far the view turns for each count of the mouse.", "sensitivity", 0.01f, 20.0f, false, 2, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::toggle, special_t::invert, "Mouse", "Invert mouse", "Moving the mouse forward looks down.", "m_pitch", 0, 1, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::toggle, special_t::none, "Mouse", "Raw input", "Reads the mouse directly, without the system's acceleration.", "m_rawinput", 0, 1, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::number, special_t::none, "Mouse", "Mouse sensitivity",
+		      "How far the view turns for each count of the mouse.", "sensitivity", 0.01f, 20.0f, false, 2, false,
+		      nullptr, 0 },
+		    { page_t::controls, option_kind_t::toggle, special_t::invert, "Mouse", "Invert mouse",
+		      "Moving the mouse forward looks down.", "m_pitch", 0, 1, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::toggle, special_t::none, "Mouse", "Raw input",
+		      "Reads the mouse directly, without the system's acceleration.", "m_rawinput", 0, 1, false, 0, false,
+		      nullptr, 0 },
 		    // the keys: the game's actions and the client's.
-		    { page_t::controls, option_kind_t::key, special_t::none, "Movement", "Move forward", "", "+forward", 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Movement", "Move back", "", "+back", 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Movement", "Move left", "", "+moveleft", 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Movement", "Move right", "", "+moveright", 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Movement", "Jump", "", "+jump", 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Movement", "Duck", "", "+duck", 0, 0, false, 0, false, nullptr, 0 },
-		    // the client's Slow walk (#1268): a hold of its row (cvar_rows.h)
+		    { page_t::controls, option_kind_t::key, special_t::none, "Movement", "Move forward", "", "+forward", 0, 0,
+		      false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Movement", "Move back", "", "+back", 0, 0, false,
+		      0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Movement", "Move left", "", "+moveleft", 0, 0,
+		      false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Movement", "Move right", "", "+moveright", 0, 0,
+		      false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Movement", "Jump", "", "+jump", 0, 0, false, 0,
+		      false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Movement", "Duck", "", "+duck", 0, 0, false, 0,
+		      false, nullptr, 0 },
+		    // the client's Slow walk: a hold of its row (cvar_rows.h)
 		    // through the Settings rows' bind, with the speed row after it.
-		    { page_t::controls, option_kind_t::key, special_t::none, "Movement", "Slow walk", "Hold it to walk at the Slow walk speed below: slower than the game's, never faster.", "+p2sr_setting_on slow_walk", 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Portal gun", "Fire blue portal", "", "+attack", 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Portal gun", "Fire orange portal", "", "+attack2", 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Interaction", "Use", "Pick up and use things.", "+use", 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Interaction", "Zoom", "", "+zoom", 0, 0, false, 0, false, nullptr, 0 },
-		    // the client's own actions (#424): console commands bound like any
+		    { page_t::controls, option_kind_t::key, special_t::none, "Movement", "Slow walk",
+		      "Hold it to walk at the Slow walk speed below: slower than the game's, never faster.",
+		      "+p2sr_setting_on slow_walk", 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Portal gun", "Fire blue portal", "", "+attack", 0,
+		      0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Portal gun", "Fire orange portal", "", "+attack2",
+		      0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Interaction", "Use", "Pick up and use things.",
+		      "+use", 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Interaction", "Zoom", "", "+zoom", 0, 0, false, 0,
+		      false, nullptr, 0 },
+		    // the client's own actions: console commands bound like any
 		    // other, so the game's input runs them and its config keeps them.
-		    { page_t::controls, option_kind_t::key, special_t::none, "Run", "Restart", "Restart the challenge mode chamber the way the game's own Restart does. Out of challenge mode, reset the fullgame or chapter run and start the category again.", "p2sr_restart", 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Run", "Switch robot", "Solo Co-op: hand the keyboard and mouse to the other robot, letting go of held keys first.",
+		    { page_t::controls, option_kind_t::key, special_t::none, "Run", "Restart",
+		      "Restart the challenge mode chamber the way the game's own Restart does. Out of challenge mode, reset "
+		      "the fullgame or chapter run and start the category again.",
+		      "p2sr_restart", 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Run", "Switch robot",
+		      "Solo Co-op: hand the keyboard and mouse to the other robot, letting go of held keys first.",
 		      "p2sr_switch_robot", 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Practice", "Save bookmark", "Practice mode: save your position to the bookmark slot set in Settings.", "p2sr_practice save_bookmark", 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Practice", "Load bookmark", "Practice mode: go back to the bookmark slot set in Settings.", "p2sr_practice load_bookmark", 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Practice", "Save savestate", "Practice mode, in a game started with Instant savestates: save to the savestate slot set in Settings.", "p2sr_practice save_savestate", 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Practice", "Load savestate", "Practice mode, in a game started with Instant savestates: load the savestate slot set in Settings, on the map it was saved on.", "p2sr_practice load_savestate", 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Practice", "Noclip", "Practice mode: fly through walls, or stop.", "p2sr_practice noclip", 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Practice", "Timescale", "Practice mode: switch between normal speed and the practice timescale set in Settings.", "p2sr_practice timescale", 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Practice", "Restart segment", "Practice mode: go back to the start of the segment that loops.", "p2sr_practice restart_segment", 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Practice", "Loop between bookmarks", "Practice mode: loop the segment from bookmark 1 to bookmark 2 on this map, or stop the loop.", "p2sr_practice loop_bookmarks", 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Practice", "Loop between splits", "Practice mode: loop the segment between the two split zones set in Settings, or stop the loop.", "p2sr_practice loop_splits", 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Practice", "Set slot serial", "Practice mode: give the entity slot set in Settings the EHM serial set there, the next time its entity is removed (custom EHM).", "p2sr_practice slot_serial", 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Viewsnaps", "Arm next snap", "Sets your mouse for this map's next viewsnap: then one count up and one right lands the shot. Past the last snap, puts your mouse back.", "p2sr_viewsnap next", 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Viewsnaps", "Previous snap", "Arms the snap before the one armed.", "p2sr_viewsnap prev", 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Viewsnaps", "Reset mouse", "Puts back your sensitivity and the rest of your mouse settings from before the first snap.", "p2sr_viewsnap reset", 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Viewsnaps", "Record snap from this view", "The first press keeps your view as a snap's start, the second adds the snap from there to your view now to the route open in the route editor, else to your route for this map.", "p2sr_viewsnap record", 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Viewsnaps", "Route editor", "Opens the viewsnap route editor over the game, or hides it.", "p2sr_viewsnap edit", 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Demos", "Hide UI", "While a demo plays: hide the playback bar, the HUD and notices, or show them again.", "p2sr_playback hide", 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Demos", "Hide playback bar", "While a demo plays: hide only the playback bar and keep the HUD, or show the bar again.", "p2sr_playback bar", 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Demos", "Previous demo", "While a fullgame run's demos play: go back to the run's demo before this one.", "p2sr_playback previous", 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Demos", "Next demo", "While a fullgame run's demos play: skip to the run's next demo.", "p2sr_playback next", 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Triggers", "Trigger editor", "Practice mode: open the split trigger editor on this map.", "p2sr_trigger edit", 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Triggers", "Drop a split zone", "Practice mode: drop a split zone where you stand, for the trigger editor.", "p2sr_trigger zone", 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Coop", "Ping", "", "+mouse_menu", 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Coop", "Gestures", "", "+mouse_menu_taunt", 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Coop", "Remote view", "Your partner's view.", "+remote_view", 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Coop", "Voice chat", "", "+voicerecord", 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Coop", "Chat", "", "say", 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Coop", "Team chat", "", "say_team", 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Game", "Quick save", "", "save quick", 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Game", "Quick load", "", "load quick", 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Game", "Pause", "", "pause", 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Game", "Screenshot", "", "jpeg", 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Game", "Console", "Opens and closes the console: the client's own while its console is on.", "toggleconsole", 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Practice", "Save bookmark",
+		      "Practice mode: save your position to the bookmark slot set in Settings.", "p2sr_practice save_bookmark",
+		      0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Practice", "Load bookmark",
+		      "Practice mode: go back to the bookmark slot set in Settings.", "p2sr_practice load_bookmark", 0, 0,
+		      false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Practice", "Save savestate",
+		      "Practice mode, in a game started with Instant savestates: save to the savestate slot set in Settings.",
+		      "p2sr_practice save_savestate", 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Practice", "Load savestate",
+		      "Practice mode, in a game started with Instant savestates: load the savestate slot set in Settings, on "
+		      "the map it was saved on.",
+		      "p2sr_practice load_savestate", 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Practice", "Noclip",
+		      "Practice mode: fly through walls, or stop.", "p2sr_practice noclip", 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Practice", "Timescale",
+		      "Practice mode: switch between normal speed and the practice timescale set in Settings.",
+		      "p2sr_practice timescale", 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Practice", "Restart segment",
+		      "Practice mode: go back to the start of the segment that loops.", "p2sr_practice restart_segment", 0, 0,
+		      false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Practice", "Loop between bookmarks",
+		      "Practice mode: loop the segment from bookmark 1 to bookmark 2 on this map, or stop the loop.",
+		      "p2sr_practice loop_bookmarks", 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Practice", "Loop between splits",
+		      "Practice mode: loop the segment between the two split zones set in Settings, or stop the loop.",
+		      "p2sr_practice loop_splits", 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Practice", "Set slot serial",
+		      "Practice mode: give the entity slot set in Settings the EHM serial set there, the next time its entity "
+		      "is removed (custom EHM).",
+		      "p2sr_practice slot_serial", 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Viewsnaps", "Arm next snap",
+		      "Sets your mouse for this map's next viewsnap: then one count up and one right lands the shot. Past the "
+		      "last snap, puts your mouse back.",
+		      "p2sr_viewsnap next", 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Viewsnaps", "Previous snap",
+		      "Arms the snap before the one armed.", "p2sr_viewsnap prev", 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Viewsnaps", "Reset mouse",
+		      "Puts back your sensitivity and the rest of your mouse settings from before the first snap.",
+		      "p2sr_viewsnap reset", 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Viewsnaps", "Record snap from this view",
+		      "The first press keeps your view as a snap's start, the second adds the snap from there to your view now "
+		      "to the route open in the route editor, else to your route for this map.",
+		      "p2sr_viewsnap record", 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Viewsnaps", "Route editor",
+		      "Opens the viewsnap route editor over the game, or hides it.", "p2sr_viewsnap edit", 0, 0, false, 0,
+		      false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Demos", "Hide UI",
+		      "While a demo plays: hide the playback bar, the HUD and notices, or show them again.",
+		      "p2sr_playback hide", 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Demos", "Hide playback bar",
+		      "While a demo plays: hide only the playback bar and keep the HUD, or show the bar again.",
+		      "p2sr_playback bar", 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Demos", "Previous demo",
+		      "While a fullgame run's demos play: go back to the run's demo before this one.", "p2sr_playback previous",
+		      0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Demos", "Next demo",
+		      "While a fullgame run's demos play: skip to the run's next demo.", "p2sr_playback next", 0, 0, false, 0,
+		      false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Triggers", "Trigger editor",
+		      "Practice mode: open the split trigger editor on this map.", "p2sr_trigger edit", 0, 0, false, 0, false,
+		      nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Triggers", "Drop a split zone",
+		      "Practice mode: drop a split zone where you stand, for the trigger editor.", "p2sr_trigger zone", 0, 0,
+		      false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Coop", "Ping", "", "+mouse_menu", 0, 0, false, 0,
+		      false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Coop", "Gestures", "", "+mouse_menu_taunt", 0, 0,
+		      false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Coop", "Remote view", "Your partner's view.",
+		      "+remote_view", 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Coop", "Voice chat", "", "+voicerecord", 0, 0,
+		      false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Coop", "Chat", "", "say", 0, 0, false, 0, false,
+		      nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Coop", "Team chat", "", "say_team", 0, 0, false,
+		      0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Game", "Quick save", "", "save quick", 0, 0,
+		      false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Game", "Quick load", "", "load quick", 0, 0,
+		      false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Game", "Pause", "", "pause", 0, 0, false, 0,
+		      false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Game", "Screenshot", "", "jpeg", 0, 0, false, 0,
+		      false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Game", "Console",
+		      "Opens and closes the console: the client's own while its console is on.", "toggleconsole", 0, 0, false,
+		      0, false, nullptr, 0 },
 		};
 
 		constexpr std::size_t options_size = std::size( options );
 		static_assert( options_size <= GameOptionsModel::max_options, "raise max_options" );
 
-		// the values Reset and Restore defaults set (#873): the game's own, as
+		// the values Reset and Restore defaults set: the game's own, as
 		// its console reports them, or the client's where it keeps another
 		// (remembered_cvar.h). an
 		// option missing here has none: the detail levels and the display,
@@ -209,26 +323,11 @@ namespace p2sr::game_options {
 			const char* m_command;
 		};
 		constexpr default_bind_t default_binds[]{
-		    { "w", "+forward" },
-		    { "s", "+back" },
-		    { "a", "+moveleft" },
-		    { "d", "+moveright" },
-		    { "SPACE", "+jump" },
-		    { "CTRL", "+duck" },
-		    { "MOUSE1", "+attack" },
-		    { "MOUSE2", "+attack2" },
-		    { "e", "+use" },
-		    { "MOUSE3", "+zoom" },
-		    { "f", "+mouse_menu" },
-		    { "q", "+mouse_menu_taunt" },
-		    { "TAB", "+remote_view" },
-		    { "c", "+voicerecord" },
-		    { "t", "say" },
-		    { "F6", "save quick" },
-		    { "F7", "load quick" },
-		    { "PAUSE", "pause" },
-		    { "F5", "jpeg" },
-		    { "`", "toggleconsole" },
+		    { "w", "+forward" },       { "s", "+back" },        { "a", "+moveleft" },    { "d", "+moveright" },
+		    { "SPACE", "+jump" },      { "CTRL", "+duck" },     { "MOUSE1", "+attack" }, { "MOUSE2", "+attack2" },
+		    { "e", "+use" },           { "MOUSE3", "+zoom" },   { "f", "+mouse_menu" },  { "q", "+mouse_menu_taunt" },
+		    { "TAB", "+remote_view" }, { "c", "+voicerecord" }, { "t", "say" },          { "F6", "save quick" },
+		    { "F7", "load quick" },    { "PAUSE", "pause" },    { "F5", "jpeg" },        { "`", "toggleconsole" },
 		};
 
 		bool has_default_keys( const char* command ) noexcept {
@@ -271,7 +370,9 @@ namespace p2sr::game_options {
 			const char* m_name;
 			double      m_ratio;
 		};
-		constexpr aspect_t aspects[]{ { "4:3", 4.0 / 3.0 }, { "5:4", 5.0 / 4.0 }, { "3:2", 3.0 / 2.0 }, { "16:10", 16.0 / 10.0 }, { "16:9", 16.0 / 9.0 }, { "21:9", 21.0 / 9.0 }, { "32:9", 32.0 / 9.0 } };
+		constexpr aspect_t aspects[]{ { "4:3", 4.0 / 3.0 },     { "5:4", 5.0 / 4.0 },   { "3:2", 3.0 / 2.0 },
+		                              { "16:10", 16.0 / 10.0 }, { "16:9", 16.0 / 9.0 }, { "21:9", 21.0 / 9.0 },
+		                              { "32:9", 32.0 / 9.0 } };
 		constexpr double   aspect_tolerance = 0.03;
 
 		std::int32_t greatest_divisor( std::int32_t left, std::int32_t right ) noexcept {
@@ -308,7 +409,8 @@ namespace p2sr::game_options {
 		}
 	}
 
-	std::int32_t next_focus( const option_row_t* rows, std::size_t count, std::int32_t page, std::int32_t section, std::int32_t focus, std::int32_t move ) noexcept {
+	std::int32_t next_focus( const option_row_t* rows, std::size_t count, std::int32_t page, std::int32_t section,
+	                         std::int32_t focus, std::int32_t move ) noexcept {
 		// the shown rows' places: the first, the last, and the focused one's.
 		std::size_t first = count;
 		std::size_t last  = count;
@@ -373,8 +475,7 @@ namespace p2sr::game_options {
 			std::snprintf( buffer, size, "%d \xC3\x97 %d", width, height );
 	}
 
-	GameOptionsModel::GameOptionsModel( const sources_t& sources )
-	    : m_sources( sources ) {
+	GameOptionsModel::GameOptionsModel( const sources_t& sources ) : m_sources( sources ) {
 	}
 
 	std::size_t GameOptionsModel::option_count( ) noexcept {
@@ -402,9 +503,13 @@ namespace p2sr::game_options {
 			return options[ option ].m_kind == option_kind_t::key ? options[ option ].m_variable : nullptr;
 
 		if( option >= custom_action_base )
-			return option - custom_action_base < m_custom_action_count ? m_custom_actions[ option - custom_action_base ].m_command : nullptr;
+			return option - custom_action_base < m_custom_action_count
+			           ? m_custom_actions[ option - custom_action_base ].m_command
+			           : nullptr;
 
-		return option >= setting_bind_base && option - setting_bind_base < m_setting_bind_count ? m_setting_binds[ option - setting_bind_base ].m_command : nullptr;
+		return option >= setting_bind_base && option - setting_bind_base < m_setting_bind_count
+		           ? m_setting_binds[ option - setting_bind_base ].m_command
+		           : nullptr;
 	}
 
 	const char* GameOptionsModel::key_label_of( std::size_t option ) const noexcept {
@@ -412,9 +517,13 @@ namespace p2sr::game_options {
 			return options[ option ].m_label;
 
 		if( option >= custom_action_base )
-			return option - custom_action_base < m_custom_action_count ? m_custom_actions[ option - custom_action_base ].m_label : "";
+			return option - custom_action_base < m_custom_action_count
+			           ? m_custom_actions[ option - custom_action_base ].m_label
+			           : "";
 
-		return option >= setting_bind_base && option - setting_bind_base < m_setting_bind_count ? m_setting_binds[ option - setting_bind_base ].m_label : "";
+		return option >= setting_bind_base && option - setting_bind_base < m_setting_bind_count
+		           ? m_setting_binds[ option - setting_bind_base ].m_label
+		           : "";
 	}
 
 	std::size_t GameOptionsModel::add_setting_bind( const char* command ) {
@@ -452,7 +561,13 @@ namespace p2sr::game_options {
 
 		const option_t& option = options[ index ];
 		const double    scale  = option.m_percent ? 100.0 : 1.0;
-		row                    = { option.m_variable, option.m_label, option.m_minimum * scale, option.m_maximum * scale, m_values[ index ].m_value * scale, option.m_percent || option.m_decimals == 0, option.m_percent };
+		row                    = { option.m_variable,
+		                           option.m_label,
+		                           option.m_minimum * scale,
+		                           option.m_maximum * scale,
+		                           m_values[ index ].m_value * scale,
+		                           option.m_percent || option.m_decimals == 0,
+		                           option.m_percent };
 		return true;
 	}
 
@@ -496,7 +611,8 @@ namespace p2sr::game_options {
 		if( !value_row( index, row ) )
 			return false;
 
-		return !settings::press_value( kind, pair, row.m_value, pressed, value ) || set_value( index, settings::value_text( value ).c_str( ) );
+		return !settings::press_value( kind, pair, row.m_value, pressed, value ) ||
+		       set_value( index, settings::value_text( value ).c_str( ) );
 	}
 
 	void GameOptionsModel::relist( ) {
@@ -536,10 +652,12 @@ namespace p2sr::game_options {
 		}
 		m_setting_bind_count = count;
 		for( std::int32_t code = 1; code < static_cast< std::int32_t >( bind_code_count ); ++code ) {
-			for( const std::string& part : settings::bind_parts( m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( ) ) ) {
+			for( const std::string& part :
+			     settings::bind_parts( m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( ) ) ) {
 				settings::bind_kind_t kind{ };
 				std::string           setting;
-				if( m_setting_bind_count >= max_setting_binds || !settings::parse_setting_bind( part.c_str( ), kind, setting ) )
+				if( m_setting_bind_count >= max_setting_binds ||
+				    !settings::parse_setting_bind( part.c_str( ), kind, setting ) )
 					continue;
 
 				// a bind a key row of the page's own stands for (Slow walk) is
@@ -563,7 +681,7 @@ namespace p2sr::game_options {
 			std::string           setting;
 			settings::parse_setting_bind( row.m_command, kind, setting );
 			settings::value_pair_t pair;
-			const bool             values = settings::number_bind( kind ) && settings::parse_value_pair( setting, pair );
+			const bool values = settings::number_bind( kind ) && settings::parse_value_pair( setting, pair );
 			if( values )
 				setting = pair.m_name;
 			const std::size_t option      = find( setting.c_str( ) );
@@ -571,7 +689,8 @@ namespace p2sr::game_options {
 			const char*       description = nullptr;
 			if( valid( option ) )
 				label = options[ option ].m_label;
-			else if( !m_sources.m_setting_text || !m_sources.m_setting_text( m_sources.m_context, setting.c_str( ), label, description ) || !label )
+			else if( !m_sources.m_setting_text ||
+			         !m_sources.m_setting_text( m_sources.m_context, setting.c_str( ), label, description ) || !label )
 				label = setting.c_str( );
 			std::string kind_label = values ? settings::values_label( kind, pair ) : settings::bind_kind_label( kind );
 			kind_label[ 0 ]        = lowercase( kind_label[ 0 ] );
@@ -579,9 +698,11 @@ namespace p2sr::game_options {
 		}
 
 		// by name, so the list doesn't move with the keys.
-		std::sort( m_setting_binds.begin( ), m_setting_binds.begin( ) + static_cast< std::ptrdiff_t >( m_setting_bind_count ), []( const setting_bind_row_t& left, const setting_bind_row_t& right ) {
-			return std::strcmp( left.m_label, right.m_label ) < 0;
-		} );
+		std::sort( m_setting_binds.begin( ),
+		           m_setting_binds.begin( ) + static_cast< std::ptrdiff_t >( m_setting_bind_count ),
+		           []( const setting_bind_row_t& left, const setting_bind_row_t& right ) {
+			           return std::strcmp( left.m_label, right.m_label ) < 0;
+		           } );
 	}
 
 	void GameOptionsModel::read_custom_actions( ) {
@@ -589,7 +710,8 @@ namespace p2sr::game_options {
 		while( m_sources.m_custom_action && m_custom_action_count < max_custom_actions ) {
 			custom_action_row_t& row = m_custom_actions[ m_custom_action_count ];
 			row                      = { };
-			if( !m_sources.m_custom_action( m_sources.m_context, m_custom_action_count, row.m_command, sizeof( row.m_command ), row.m_label, sizeof( row.m_label ) ) )
+			if( !m_sources.m_custom_action( m_sources.m_context, m_custom_action_count, row.m_command,
+			                                sizeof( row.m_command ), row.m_label, sizeof( row.m_label ) ) )
 				break;
 			++m_custom_action_count;
 		}
@@ -623,7 +745,8 @@ namespace p2sr::game_options {
 
 	void GameOptionsModel::read_bound_keys( ) {
 		std::vector< key_remap_t > remaps;
-		for( key_remap_t remap; m_sources.m_key_remap && m_sources.m_key_remap( m_sources.m_context, remaps.size( ), remap ); remap = { } )
+		for( key_remap_t remap;
+		     m_sources.m_key_remap && m_sources.m_key_remap( m_sources.m_context, remaps.size( ), remap ); remap = { } )
 			remaps.push_back( std::move( remap ) );
 
 		// each command by its row's name on Controls, a setting bind with its section.
@@ -657,13 +780,16 @@ namespace p2sr::game_options {
 
 		// a game option's section on its page, else the Settings row's.
 		const std::size_t option  = find( setting.c_str( ) );
-		const char*       section = valid( option ) ? options[ option ].m_section : m_sources.m_setting_section ? m_sources.m_setting_section( m_sources.m_context, setting.c_str( ) )
-		                                                                                                        : nullptr;
+		const char*       section = valid( option ) ? options[ option ].m_section
+		                            : m_sources.m_setting_section
+		                                ? m_sources.m_setting_section( m_sources.m_context, setting.c_str( ) )
+		                                : nullptr;
 		return section && section[ 0 ] ? section : "Settings";
 	}
 
 	const bound_key_t* GameOptionsModel::bound_key( std::size_t option ) const noexcept {
-		return option >= key_base && option - key_base < m_bound_keys.size( ) ? &m_bound_keys[ option - key_base ] : nullptr;
+		return option >= key_base && option - key_base < m_bound_keys.size( ) ? &m_bound_keys[ option - key_base ]
+		                                                                      : nullptr;
 	}
 
 	void GameOptionsModel::set_display_sizes( const os::display_size_t* sizes, std::size_t count ) noexcept {
@@ -674,8 +800,9 @@ namespace p2sr::game_options {
 
 	void GameOptionsModel::refresh( ) {
 		video_mode_t mode{ 0, 0, display_mode_t::unknown };
-		m_video_known = m_sources.m_video_mode && m_sources.m_video_mode( m_sources.m_context, mode ) && mode.m_width > 0 && mode.m_height > 0;
-		m_video       = mode;
+		m_video_known = m_sources.m_video_mode && m_sources.m_video_mode( m_sources.m_context, mode ) &&
+		                mode.m_width > 0 && mode.m_height > 0;
+		m_video = mode;
 		if( mode.m_display != display_mode_t::unknown )
 			m_display = mode.m_display;
 
@@ -685,9 +812,11 @@ namespace p2sr::game_options {
 		const std::size_t         count   = display ? m_display_size_count : std::size( fallback_resolutions );
 		m_resolution_count                = 0;
 		for( std::size_t index = 0; index < count; ++index )
-			os::add_display_size( m_resolutions.data( ), m_resolutions.size( ), m_resolution_count, sizes[ index ].m_width, sizes[ index ].m_height );
+			os::add_display_size( m_resolutions.data( ), m_resolutions.size( ), m_resolution_count,
+			                      sizes[ index ].m_width, sizes[ index ].m_height );
 		if( m_video_known )
-			os::add_display_size( m_resolutions.data( ), m_resolutions.size( ), m_resolution_count, m_video.m_width, m_video.m_height );
+			os::add_display_size( m_resolutions.data( ), m_resolutions.size( ), m_resolution_count, m_video.m_width,
+			                      m_video.m_height );
 		read( );
 		read_binds( );
 		read_client_rows( );
@@ -729,7 +858,9 @@ namespace p2sr::game_options {
 
 	std::int32_t GameOptionsModel::client_setting( std::int32_t option ) const noexcept {
 		const auto index = static_cast< std::size_t >( option ) - client_row_base;
-		return option >= 0 && static_cast< std::size_t >( option ) >= client_row_base && index < m_client_row_count ? m_client_rows[ index ].m_setting : -1;
+		return option >= 0 && static_cast< std::size_t >( option ) >= client_row_base && index < m_client_row_count
+		           ? m_client_rows[ index ].m_setting
+		           : -1;
 	}
 
 	std::int32_t GameOptionsModel::client_option( std::int32_t setting ) const noexcept {
@@ -767,7 +898,8 @@ namespace p2sr::game_options {
 			m_slot_count[ page ] = std::max( m_slot_count[ page ], k + 1 );
 			for( std::size_t section = 0; section < m_section_count; ++section ) {
 				const option_section_t& own = m_sections[ section ];
-				if( own.m_page == static_cast< std::int32_t >( page ) && std::strcmp( own.m_label, client.m_section_label ) == 0 )
+				if( own.m_page == static_cast< std::int32_t >( page ) &&
+				    std::strcmp( own.m_label, client.m_section_label ) == 0 )
 					join[ page ][ k ] = own.m_index;
 			}
 		}
@@ -785,7 +917,8 @@ namespace p2sr::game_options {
 
 				// seg: 0 before the split; the end of the page is seg 1 past one.
 				const std::int32_t end_seg = split[ page ] >= 0 ? 1 : 0;
-				m_slots[ page ][ k ]       = { at == split[ page ] && at >= 0 ? 0 : end_seg, at >= 0 ? -1 : m_own_sections[ page ] + unjoined++ };
+				m_slots[ page ][ k ]       = { at == split[ page ] && at >= 0 ? 0 : end_seg,
+                                         at >= 0 ? -1 : m_own_sections[ page ] + unjoined++ };
 			}
 		}
 
@@ -794,12 +927,13 @@ namespace p2sr::game_options {
 		std::int32_t last_section{ -1 };
 		page_t       last_page{ };
 		for( std::size_t index = 0; index < m_client_row_count && m_count < max_rows; ++index ) {
-			const client_row_t& client  = m_client_rows[ index ];
-			const auto          page    = static_cast< std::size_t >( client.m_page );
-			const auto          k       = static_cast< std::size_t >( std::min< std::int32_t >( client.m_section, max_client_sections - 1 ) );
-			const std::int32_t  seg     = m_slots[ page ][ k ].m_seg;
-			const std::int32_t  place   = m_slots[ page ][ k ].m_place;
-			const std::int32_t  section = place >= 0 ? place : join[ page ][ k ];
+			const client_row_t& client = m_client_rows[ index ];
+			const auto          page   = static_cast< std::size_t >( client.m_page );
+			const auto          k =
+			    static_cast< std::size_t >( std::min< std::int32_t >( client.m_section, max_client_sections - 1 ) );
+			const std::int32_t seg     = m_slots[ page ][ k ].m_seg;
+			const std::int32_t place   = m_slots[ page ][ k ].m_place;
+			const std::int32_t section = place >= 0 ? place : join[ page ][ k ];
 			// a new section, unless it is joined to one of the page's own
 			// (its section and heading are the page's).
 			const bool new_section = client.m_page != last_page || static_cast< std::int32_t >( k ) != last_section;
@@ -846,14 +980,18 @@ namespace p2sr::game_options {
 			if( !row.m_client && split[ row.m_page ] >= 0 && row.m_section > split[ row.m_page ] )
 				row.m_seg = 1;
 		}
-		std::stable_sort( m_rows.begin( ), m_rows.begin( ) + static_cast< std::ptrdiff_t >( m_count ), []( const option_row_t& left, const option_row_t& right ) {
-			return left.m_page != right.m_page ? left.m_page < right.m_page : left.m_seg * 2 + ( left.m_client ? 1 : 0 ) < right.m_seg * 2 + ( right.m_client ? 1 : 0 );
-		} );
+		std::stable_sort( m_rows.begin( ), m_rows.begin( ) + static_cast< std::ptrdiff_t >( m_count ),
+		                  []( const option_row_t& left, const option_row_t& right ) {
+			                  return left.m_page != right.m_page ? left.m_page < right.m_page
+			                                                     : left.m_seg * 2 + ( left.m_client ? 1 : 0 ) <
+			                                                           right.m_seg * 2 + ( right.m_client ? 1 : 0 );
+		                  } );
 	}
 
 	std::int32_t GameOptionsModel::find_section( page_t page, const char* label ) const noexcept {
 		for( std::size_t index = 0; label && index < m_section_count; ++index ) {
-			if( m_sections[ index ].m_page == static_cast< std::int32_t >( page ) && std::strcmp( m_sections[ index ].m_label, label ) == 0 )
+			if( m_sections[ index ].m_page == static_cast< std::int32_t >( page ) &&
+			    std::strcmp( m_sections[ index ].m_label, label ) == 0 )
 				return m_sections[ index ].m_index;
 		}
 
@@ -873,7 +1011,8 @@ namespace p2sr::game_options {
 
 			// a sub-section starts with its first shown option.
 			const auto page        = static_cast< std::size_t >( option.m_page );
-			const bool new_section = !section_start || section_start->m_page != option.m_page || std::strcmp( section_start->m_section, option.m_section ) != 0;
+			const bool new_section = !section_start || section_start->m_page != option.m_page ||
+			                         std::strcmp( section_start->m_section, option.m_section ) != 0;
 			if( new_section ) {
 				section_start = &option;
 				if( m_section_count < max_sections ) {
@@ -933,7 +1072,8 @@ namespace p2sr::game_options {
 					resolution_label( row.m_value, sizeof( row.m_value ), m_video.m_width, m_video.m_height );
 					if( m_display == display_mode_t::unknown ) {
 						row.m_disabled = true;
-						copy_text( row.m_note, "Pick a display mode first: the game doesn't say which one it runs in." );
+						copy_text( row.m_note,
+						           "Pick a display mode first: the game doesn't say which one it runs in." );
 					}
 				} else if( option.m_special == special_t::display ) {
 					if( m_display == display_mode_t::unknown ) {
@@ -962,9 +1102,9 @@ namespace p2sr::game_options {
 			}
 		}
 
-		// every bound key's jobs (#1270), wherever they were set up: the
-		// game's binds, the Settings rows' (#609) and the custom actions'
-		// (#1061), one list after the page's other keys.
+		// every bound key's jobs, wherever they were set up: the
+		// game's binds, the Settings rows' and the custom actions',
+		// one list after the page's other keys.
 		const auto controls = static_cast< std::size_t >( page_t::controls );
 		const auto page     = static_cast< std::int32_t >( page_t::controls );
 		const auto keys     = page_sections[ controls ]++;
@@ -991,7 +1131,8 @@ namespace p2sr::game_options {
 		std::size_t pending{ };
 		for( std::size_t option = setting_bind_base; option < client_row_base && m_count < max_rows; ++option ) {
 			const bool setting = option < custom_action_base;
-			const bool kept    = setting && option - setting_bind_base < m_setting_bind_count && m_setting_binds[ option - setting_bind_base ].m_kept;
+			const bool kept    = setting && option - setting_bind_base < m_setting_bind_count &&
+			                  m_setting_binds[ option - setting_bind_base ].m_kept;
 			const bool unbound = key_option( option ) && keys_of( key_command( option ) ).empty( );
 			if( !key_option( option ) || ( m_capturing != option && !( kept && unbound ) ) )
 				continue;
@@ -1005,7 +1146,8 @@ namespace p2sr::game_options {
 			row.m_capturing   = m_capturing == option;
 			copy_text( row.m_label, unbound ? "Not bound" : "Another key" );
 			const std::string where = setting ? setting_section( key_command( option ) ) : "Custom action";
-			std::snprintf( row.m_description, sizeof( row.m_description ), "%s \xC2\xB7 %s", key_label_of( option ), where.c_str( ) );
+			std::snprintf( row.m_description, sizeof( row.m_description ), "%s \xC2\xB7 %s", key_label_of( option ),
+			               where.c_str( ) );
 			if( m_last_option == option && m_last_note[ 0 ] ) {
 				row.m_conflict = true;
 				copy_text( row.m_note, m_last_note.data( ) );
@@ -1060,13 +1202,13 @@ namespace p2sr::game_options {
 		// whatever else its keys do: the game runs all of it.
 		for( const other_command_t& other : others_of( option ) ) {
 			if( row.m_other_count < static_cast< std::int32_t >( row_others ) )
-				std::snprintf( row.m_others[ row.m_other_count ], sizeof( row.m_others[ 0 ] ), "%s also does %s", key_label( other.m_code ), label_of_command( other.m_command ).c_str( ) );
+				std::snprintf( row.m_others[ row.m_other_count ], sizeof( row.m_others[ 0 ] ), "%s also does %s",
+				               key_label( other.m_code ), label_of_command( other.m_command ).c_str( ) );
 			++row.m_other_count;
 		}
 		row.m_resettable = valid( option ) && has_default_keys( command );
 		row.m_at_default = !row.m_resettable || at_default( option );
-		copy_text( row.m_value, row.m_capturing ? "Press a key" : keys.empty( ) ? "Not bound"
-		                                                                        : keys.c_str( ) );
+		copy_text( row.m_value, row.m_capturing ? "Press a key" : keys.empty( ) ? "Not bound" : keys.c_str( ) );
 		if( m_last_option == option && m_last_note[ 0 ] ) {
 			row.m_conflict = true;
 			copy_text( row.m_note, m_last_note.data( ) );
@@ -1108,7 +1250,7 @@ namespace p2sr::game_options {
 
 		const other_command_t& other   = others[ index ];
 		const char*            current = m_binds.m_commands[ static_cast< std::size_t >( other.m_code ) ].data( );
-		const bool             done    = bind( other.m_code, settings::bind_without( current, other.m_command.c_str( ) ).c_str( ) );
+		const bool done = bind( other.m_code, settings::bind_without( current, other.m_command.c_str( ) ).c_str( ) );
 		relist( );
 		return done;
 	}
@@ -1168,7 +1310,8 @@ namespace p2sr::game_options {
 			return false;
 
 		char command[ 96 ];
-		std::snprintf( command, sizeof( command ), "mat_setvideomode %d %d %d %d", width, height, display == display_mode_t::fullscreen ? 0 : 1, display == display_mode_t::borderless ? 1 : 0 );
+		std::snprintf( command, sizeof( command ), "mat_setvideomode %d %d %d %d", width, height,
+		               display == display_mode_t::fullscreen ? 0 : 1, display == display_mode_t::borderless ? 1 : 0 );
 		if( !run( command ) )
 			return false;
 
@@ -1201,7 +1344,10 @@ namespace p2sr::game_options {
 			// stepped as the row shows it: a percent in whole percents.
 			const double scale  = option.m_percent ? 100.0 : 1.0;
 			const double finest = option.m_percent ? 1.0 : std::pow( 10.0, -option.m_decimals );
-			const auto   next   = static_cast< float >( step_number( value * scale, steps, settings::row_steps( option.m_variable ), option.m_minimum * scale, option.m_maximum * scale, finest ) / scale );
+			const auto   next =
+			    static_cast< float >( step_number( value * scale, steps, settings::row_steps( option.m_variable ),
+			                                       option.m_minimum * scale, option.m_maximum * scale, finest ) /
+			                          scale );
 			// a step that rounds to the same float stays.
 			return !same( next, value ) && apply( index, next );
 		}
@@ -1215,8 +1361,9 @@ namespace p2sr::game_options {
 			return false;
 
 		const std::size_t current = current_choice( index );
-		const std::size_t next    = current >= count ? ( steps > 0.0 ? 0 : count - 1 ) : steps > 0.0 ? ( current + 1 ) % count
-		                                                                                             : ( current + count - 1 ) % count;
+		const std::size_t next    = current >= count ? ( steps > 0.0 ? 0 : count - 1 )
+		                            : steps > 0.0    ? ( current + 1 ) % count
+		                                             : ( current + count - 1 ) % count;
 		return choose( index, next );
 	}
 
@@ -1234,7 +1381,8 @@ namespace p2sr::game_options {
 		}
 	}
 
-	bool GameOptionsModel::choice_label( std::size_t index, std::size_t choice, char* buffer, std::size_t size ) const noexcept {
+	bool GameOptionsModel::choice_label( std::size_t index, std::size_t choice, char* buffer,
+	                                     std::size_t size ) const noexcept {
 		if( !buffer || size == 0 || choice >= choice_count( index ) )
 			return false;
 
@@ -1255,7 +1403,8 @@ namespace p2sr::game_options {
 		switch( options[ index ].m_special ) {
 		case special_t::resolution:
 			for( std::size_t choice = 0; choice < count; ++choice ) {
-				if( m_resolutions[ choice ].m_width == m_video.m_width && m_resolutions[ choice ].m_height == m_video.m_height )
+				if( m_resolutions[ choice ].m_width == m_video.m_width &&
+				    m_resolutions[ choice ].m_height == m_video.m_height )
 					return choice;
 			}
 			return count;
@@ -1270,7 +1419,7 @@ namespace p2sr::game_options {
 		if( choice >= choice_count( index ) )
 			return false;
 
-		// a new video mode is on trial (#873), from the mode before its first
+		// a new video mode is on trial, from the mode before its first
 		// change; going back to that one by hand ends the trial.
 		const video_mode_t before{ m_video.m_width, m_video.m_height, m_display };
 		video_mode_t       after = before;
@@ -1293,7 +1442,8 @@ namespace p2sr::game_options {
 		if( !m_trial )
 			m_trial_from = before;
 		m_trial = m_trial_from.m_display != display_mode_t::unknown &&
-		          ( after.m_width != m_trial_from.m_width || after.m_height != m_trial_from.m_height || after.m_display != m_trial_from.m_display );
+		          ( after.m_width != m_trial_from.m_width || after.m_height != m_trial_from.m_height ||
+		            after.m_display != m_trial_from.m_display );
 		m_trial_serial += m_trial ? 1 : 0;
 		return true;
 	}
@@ -1333,7 +1483,8 @@ namespace p2sr::game_options {
 
 		case option_kind_t::toggle:
 			if( option.m_special == special_t::invert )
-				return ( value != 0.0f ) == ( m_values[ index ].m_value < 0.0f ) || apply( index, -m_values[ index ].m_value );
+				return ( value != 0.0f ) == ( m_values[ index ].m_value < 0.0f ) ||
+				       apply( index, -m_values[ index ].m_value );
 			if( value != 0.0f && value != 1.0f )
 				return false;
 			return apply( index, value );
@@ -1397,7 +1548,8 @@ namespace p2sr::game_options {
 			return false;
 		}
 		// keys the engine can't bind keep the capture waiting.
-		if( code <= settings::key_none || code >= static_cast< std::int32_t >( bind_code_count ) || !settings::engine_key_name( code ) )
+		if( code <= settings::key_none || code >= static_cast< std::int32_t >( bind_code_count ) ||
+		    !settings::engine_key_name( code ) )
 			return false;
 
 		return add_key( code );
@@ -1434,7 +1586,8 @@ namespace p2sr::game_options {
 	}
 
 	bool GameOptionsModel::remove_key( std::size_t index, std::int32_t code ) {
-		if( !key_option( index ) || code <= settings::key_none || code >= static_cast< std::int32_t >( bind_code_count ) )
+		if( !key_option( index ) || code <= settings::key_none ||
+		    code >= static_cast< std::int32_t >( bind_code_count ) )
 			return false;
 
 		const char* command = key_command( index );
@@ -1459,7 +1612,8 @@ namespace p2sr::game_options {
 
 		forget_undo( );
 		for( std::size_t index = 0; index < options_size; ++index ) {
-			if( values[ index ].m_present && m_values[ index ].m_present && !same( values[ index ].m_value, m_values[ index ].m_value ) )
+			if( values[ index ].m_present && m_values[ index ].m_present &&
+			    !same( values[ index ].m_value, m_values[ index ].m_value ) )
 				m_undo_values.push_back( { index, values[ index ].m_value, m_values[ index ].m_value } );
 		}
 		for( std::size_t code = 1; code < bind_code_count; ++code ) {
@@ -1557,8 +1711,10 @@ namespace p2sr::game_options {
 			for( std::int32_t code = 1; code < static_cast< std::int32_t >( bind_code_count ); ++code ) {
 				bool expected{ };
 				for( const default_bind_t& bind : default_binds )
-					expected = expected || ( std::strcmp( bind.m_command, option.m_variable ) == 0 && settings::key_named( bind.m_key ) == code );
-				if( expected != settings::bind_has( m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( ), option.m_variable ) )
+					expected = expected || ( std::strcmp( bind.m_command, option.m_variable ) == 0 &&
+					                         settings::key_named( bind.m_key ) == code );
+				if( expected != settings::bind_has( m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( ),
+				                                    option.m_variable ) )
 					return false;
 			}
 			return true;
@@ -1568,7 +1724,8 @@ namespace p2sr::game_options {
 		if( !m_values[ index ].m_present || !default_value( index, value ) )
 			return false;
 
-		return option.m_special == special_t::invert ? m_values[ index ].m_value >= 0.0f : same( m_values[ index ].m_value, value );
+		return option.m_special == special_t::invert ? m_values[ index ].m_value >= 0.0f
+		                                             : same( m_values[ index ].m_value, value );
 	}
 
 	bool GameOptionsModel::reset_value( std::size_t index ) {
@@ -1622,12 +1779,14 @@ namespace p2sr::game_options {
 		// the bind's jobs join what the new key does, as one undoable edit;
 		// a remap's key is its action's step.
 		bool done = true;
-		if( std::any_of( key.m_jobs.begin( ), key.m_jobs.end( ), []( const key_job_t& job ) { return job.m_source != key_source_t::remap; } ) ) {
+		if( std::any_of( key.m_jobs.begin( ), key.m_jobs.end( ),
+		                 []( const key_job_t& job ) { return job.m_source != key_source_t::remap; } ) ) {
 			const std::string text = std::string{ key_label( key.m_code ) } + " moved to " + key_label( code );
 			done                   = undoable( text.c_str( ), [ this, &key, code ] {
                 bool moved = true;
                 for( const key_job_t& job : key.m_jobs )
-                    moved = moved && ( job.m_source == key_source_t::remap || also_bind( code, job.m_command.c_str( ) ) );
+                    moved = moved &&
+                            ( job.m_source == key_source_t::remap || also_bind( code, job.m_command.c_str( ) ) );
                 moved = moved && bind( key.m_code, "" );
                 relist( );
                 return moved;
@@ -1635,7 +1794,8 @@ namespace p2sr::game_options {
 		}
 		for( const key_job_t& job : key.m_jobs ) {
 			if( job.m_source == key_source_t::remap )
-				done = m_sources.m_remap_key && m_sources.m_remap_key( m_sources.m_context, job.m_action, job.m_step, code ) && done;
+				done = m_sources.m_remap_key &&
+				       m_sources.m_remap_key( m_sources.m_context, job.m_action, job.m_step, code ) && done;
 		}
 		relist( );
 		if( !done ) {
@@ -1657,13 +1817,13 @@ namespace p2sr::game_options {
 		bool done = true;
 		if( m_binds.m_commands[ static_cast< std::size_t >( key.m_code ) ][ 0 ] ) {
 			const std::string text = std::string{ "Cleared " } + key_label( key.m_code );
-			done                   = undoable( text.c_str( ), [ this, &key ] {
-                return bind( key.m_code, "" );
-            } );
+			done                   = undoable( text.c_str( ), [ this, &key ] { return bind( key.m_code, "" ); } );
 		}
 		for( const key_job_t& job : key.m_jobs ) {
 			if( job.m_source == key_source_t::remap )
-				done = m_sources.m_remap_key && m_sources.m_remap_key( m_sources.m_context, job.m_action, job.m_step, settings::key_none ) && done;
+				done = m_sources.m_remap_key &&
+				       m_sources.m_remap_key( m_sources.m_context, job.m_action, job.m_step, settings::key_none ) &&
+				       done;
 		}
 		relist( );
 		return done;
@@ -1674,7 +1834,8 @@ namespace p2sr::game_options {
 			return false;
 
 		const std::string previous = m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( );
-		return settings::bind_has( previous.c_str( ), command ) || bind( code, with_command( previous, command ).c_str( ) );
+		return settings::bind_has( previous.c_str( ), command ) ||
+		       bind( code, with_command( previous, command ).c_str( ) );
 	}
 
 	bool GameOptionsModel::reset( std::size_t index ) {
@@ -1688,9 +1849,7 @@ namespace p2sr::game_options {
 			return false;
 
 		const std::string text = std::string{ "Reset the keys of " } + options[ index ].m_label;
-		return undoable( text.c_str( ), [ this, index ] {
-			return reset_keys( index );
-		} );
+		return undoable( text.c_str( ), [ this, index ] { return reset_keys( index ); } );
 	}
 
 	bool GameOptionsModel::restore_defaults( page_t page ) {
@@ -1704,7 +1863,8 @@ namespace p2sr::game_options {
 				float value{ };
 				if( option.m_kind == option_kind_t::key && has_default_keys( option.m_variable ) )
 					done = reset_keys( index ) && done;
-				else if( option.m_kind != option_kind_t::key && default_value( index, value ) && m_values[ index ].m_present )
+				else if( option.m_kind != option_kind_t::key && default_value( index, value ) &&
+				         m_values[ index ].m_present )
 					done = reset_value( index ) && done;
 			}
 			return done;
@@ -1719,7 +1879,9 @@ namespace p2sr::game_options {
 		for( std::int32_t code = 1; code < static_cast< std::int32_t >( bind_code_count ); ++code ) {
 			// read the engine's bind when it is there: Controls may
 			// never have opened, so m_binds can still be empty.
-			const char* current = m_sources.m_binding ? m_sources.m_binding( m_sources.m_context, code ) : m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( );
+			const char* current = m_sources.m_binding
+			                          ? m_sources.m_binding( m_sources.m_context, code )
+			                          : m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( );
 			if( !settings::bind_has( current, command ) )
 				continue;
 
@@ -1738,21 +1900,25 @@ namespace p2sr::game_options {
 		std::size_t count{ };
 		for( std::size_t index = 0; index < options_size; ++index ) {
 			const option_t& option = options[ index ];
-			if( !m_values[ index ].m_present || option.m_kind == option_kind_t::key || option.m_special == special_t::resolution || option.m_special == special_t::display )
+			if( !m_values[ index ].m_present || option.m_kind == option_kind_t::key ||
+			    option.m_special == special_t::resolution || option.m_special == special_t::display )
 				continue;
 
 			float now{ };
-			if( !m_sources.m_variable || !m_sources.m_variable( m_sources.m_context, option.m_variable, now ) || !same( now, m_values[ index ].m_value ) )
+			if( !m_sources.m_variable || !m_sources.m_variable( m_sources.m_context, option.m_variable, now ) ||
+			    !same( now, m_values[ index ].m_value ) )
 				++count;
 		}
 
 		video_mode_t mode{ 0, 0, display_mode_t::unknown };
-		if( m_video_known && m_sources.m_video_mode && m_sources.m_video_mode( m_sources.m_context, mode ) && ( mode.m_width != m_video.m_width || mode.m_height != m_video.m_height ) )
+		if( m_video_known && m_sources.m_video_mode && m_sources.m_video_mode( m_sources.m_context, mode ) &&
+		    ( mode.m_width != m_video.m_width || mode.m_height != m_video.m_height ) )
 			++count;
 		if( m_sources.m_binding ) {
 			for( std::int32_t code = 1; code < static_cast< std::int32_t >( bind_code_count ); ++code ) {
 				const char* now = m_sources.m_binding( m_sources.m_context, code );
-				if( std::strcmp( now ? now : "", m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( ) ) != 0 )
+				if( std::strcmp( now ? now : "", m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( ) ) !=
+				    0 )
 					++count;
 			}
 		}
@@ -1768,11 +1934,13 @@ namespace p2sr::game_options {
 		return key_names_of( command, settings::key_display_name );
 	}
 
-	std::string GameOptionsModel::key_names_of( const char* command, const char* ( *name )( std::int32_t ) noexcept ) const {
+	std::string GameOptionsModel::key_names_of( const char* command,
+	                                            const char* ( *name )( std::int32_t ) noexcept ) const {
 		std::string keys;
 		for( std::int32_t code = 1; code < static_cast< std::int32_t >( bind_code_count ); ++code ) {
 			const char* key = name( code );
-			if( !key || !settings::bind_has( m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( ), command ) )
+			if( !key ||
+			    !settings::bind_has( m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( ), command ) )
 				continue;
 
 			if( !keys.empty( ) )

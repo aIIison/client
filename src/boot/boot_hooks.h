@@ -13,5 +13,6 @@ namespace p2sr::boot {
 	// patches kernelbase in memory, process-wide, and never undoes it. every
 	// target is checked before the first write; on failure error says why and
 	// the game must not be started.
-	bool install_game_identity( const std::string& game_executable, const std::string& command_line, std::string& error );
+	bool install_game_identity( const std::string& game_executable, const std::string& command_line,
+	                            std::string& error );
 }

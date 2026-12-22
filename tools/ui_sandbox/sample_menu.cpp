@@ -29,7 +29,8 @@ namespace p2sr::sandbox {
 	// a chamber played until a new PB of pb ticks: resets part of the way
 	// in, finishes slower than the old PB, then the PB at until. the
 	// attempts are spread evenly from from; returns how many there were.
-	std::uint32_t SampleMenu::grind( const char* map, std::int32_t pb, std::int32_t resets, std::int32_t slower, std::int64_t from, std::int64_t until ) {
+	std::uint32_t SampleMenu::grind( const char* map, std::int32_t pb, std::int32_t resets, std::int32_t slower,
+	                                 std::int64_t from, std::int64_t until ) {
 		const std::int32_t count = resets + slower + 1;
 		const std::int32_t step  = count / ( slower + 1 );
 		for( std::int32_t index = 0; index < count; ++index ) {
@@ -42,8 +43,9 @@ namespace p2sr::sandbox {
 			// every few attempts a finish; the rest end somewhere in the run.
 			const bool         finish = ( index + 1 ) % step == 0 && ( index + 1 ) / step <= slower;
 			const double       share  = 0.25 + 0.7 * ( index * 0.618034 - std::floor( index * 0.618034 ) );
-			const std::int32_t ticks  = finish ? pb + 60 + 9 * ( index % 7 ) : static_cast< std::int32_t >( pb * share );
-			m_store.record_attempt( attempt( map, finish ? attempt_result_t::finished : attempt_result_t::reset, ticks, at ), nullptr, 0 );
+			const std::int32_t ticks = finish ? pb + 60 + 9 * ( index % 7 ) : static_cast< std::int32_t >( pb * share );
+			m_store.record_attempt(
+			    attempt( map, finish ? attempt_result_t::finished : attempt_result_t::reset, ticks, at ), nullptr, 0 );
 		}
 
 		return static_cast< std::uint32_t >( count );
@@ -65,7 +67,8 @@ namespace p2sr::sandbox {
 	bool SampleMenu::start( const std::string& badge, bool invite, int import_offer ) {
 		std::error_code error;
 		const auto      stamp = std::chrono::steady_clock::now( ).time_since_epoch( ).count( );
-		const auto      path  = std::filesystem::temp_directory_path( error ) / ( "p2sr_ui_sandbox_" + std::to_string( stamp ) );
+		const auto      path  = std::filesystem::temp_directory_path( error ) /
+		                  ( "p2sr_ui_sandbox_" + std::to_string( stamp ) );
 		std::filesystem::create_directories( path, error );
 		m_folder = path.u8string( );
 		if( !m_store.open( m_folder.c_str( ) ) )
@@ -76,9 +79,12 @@ namespace p2sr::sandbox {
 		// the three ground until a new PB (1 h 10 min, 48 min and 2 min
 		// ago), about 70 minutes of play in all.
 		const std::int64_t now = unix_time( );
-		m_store.record_attempt( attempt( "sp_a1_intro7", attempt_result_t::finished, 880, now - 2 * 86400 ), nullptr, 0 );
-		m_store.record_attempt( attempt( "sp_a1_intro4", attempt_result_t::finished, 1371, now - 2 * 86400 + 600 ), nullptr, 0 );
-		m_store.record_attempt( attempt( "sp_a1_intro2", attempt_result_t::finished, 1548, now - 2 * 86400 + 1200 ), nullptr, 0 );
+		m_store.record_attempt( attempt( "sp_a1_intro7", attempt_result_t::finished, 880, now - 2 * 86400 ), nullptr,
+		                        0 );
+		m_store.record_attempt( attempt( "sp_a1_intro4", attempt_result_t::finished, 1371, now - 2 * 86400 + 600 ),
+		                        nullptr, 0 );
+		m_store.record_attempt( attempt( "sp_a1_intro2", attempt_result_t::finished, 1548, now - 2 * 86400 + 1200 ),
+		                        nullptr, 0 );
 		m_store.begin_session( now - 4800 );
 		std::uint32_t session_attempts{ };
 		session_attempts += grind( "sp_a1_intro7", 852, 60, 6, now - 4800, now - 4200 );
@@ -89,7 +95,8 @@ namespace p2sr::sandbox {
 		// it caught up (reopening would end the session).
 		const auto      deadline = std::chrono::steady_clock::now( ) + std::chrono::seconds{ 20 };
 		session_stats_t session{ };
-		while( std::chrono::steady_clock::now( ) < deadline && ( !m_store.session( session ) || session.m_attempts < session_attempts ) )
+		while( std::chrono::steady_clock::now( ) < deadline &&
+		       ( !m_store.session( session ) || session.m_attempts < session_attempts ) )
 			std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
 
 		menu::MenuScreen::sources_t sources{ };
@@ -134,10 +141,12 @@ namespace p2sr::sandbox {
 			offer.m_sar        = import_offer == 1;
 			offer.m_context    = this;
 			offer.m_import_sar = []( void* context ) {
-				static_cast< SampleMenu* >( context )->m_ui.toast( "The SAR setup import's review would open now", toast_t::success );
+				static_cast< SampleMenu* >( context )->m_ui.toast( "The SAR setup import's review would open now",
+				                                                   toast_t::success );
 			};
 			offer.m_import_livesplit = []( void* context ) {
-				static_cast< SampleMenu* >( context )->m_ui.toast( "The system's file picker would open now", toast_t::success );
+				static_cast< SampleMenu* >( context )->m_ui.toast( "The system's file picker would open now",
+				                                                   toast_t::success );
 			};
 			m_menu.offer_imports( offer );
 		}

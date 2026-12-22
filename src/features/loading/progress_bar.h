@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// the bar of the loading and boot screens (#1240). it can only move when
+// the bar of the loading and boot screens. it can only move when
 // the game thread calls back (the engine's progress calls, its start-up
 // stages, frames), and those come seconds apart in some stages. between two
 // stages it estimates: it keeps creeping from the stage reached towards the

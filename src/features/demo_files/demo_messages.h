@@ -6,7 +6,7 @@
 #include <cstdint>
 
 // the network messages in a demo's packet and sign-on frames, network
-// protocol 2001 (#856). each starts with a 6-bit type; docs/re/coop.md
+// protocol 2001. each starts with a 6-bit type; docs/re/coop.md
 // ("Reading a coop demo's messages") has every type's layout, from
 // engine.dll's readers. for the files in this folder only.
 namespace p2sr::demos {

@@ -23,7 +23,8 @@ namespace p2sr::loading {
 			moved_us              = samples[ index ].m_us;
 		}
 		if( samples[ index - 1 ].m_bar < 100.0f )
-			motion.m_max_still_us = std::max< std::int64_t >( motion.m_max_still_us, samples[ index - 1 ].m_us - moved_us );
+			motion.m_max_still_us = std::max< std::int64_t >( motion.m_max_still_us,
+			                                                  samples[ index - 1 ].m_us - moved_us );
 
 		return motion;
 	}
@@ -76,17 +77,21 @@ namespace p2sr::loading {
 		if( !due( now_us ) || ( presents != uncounted_presents && presents == m_step_presents ) )
 			return false;
 
-		const float seconds = std::min< float >( static_cast< float >( now_us - m_step_us ) / 1000000.0f, max_step_seconds );
+		const float seconds = std::min< float >( static_cast< float >( now_us - m_step_us ) / 1000000.0f,
+		                                         max_step_seconds );
 		m_step_us           = now_us;
 		float value         = m_value;
 		if( m_finishing ) {
 			// a slow frame after the finish still steps no more than max_step.
 			const float glide = static_cast< float >( now_us - m_finish_us ) / 1000000.0f / finish_seconds;
-			value             = std::min< float >( glide >= 1.0f ? 100.0f : m_finish_from + ( 100.0f - m_finish_from ) * glide, m_value + max_step );
+			value = std::min< float >( glide >= 1.0f ? 100.0f : m_finish_from + ( 100.0f - m_finish_from ) * glide,
+			                           m_value + max_step );
 		} else {
 			const float target = estimate( now_us );
 			if( target > m_value )
-				value = m_value + std::min< float >( ( target - m_value ) * ( 1.0f - std::exp( -3.0f * seconds / follow_seconds ) ), max_step );
+				value = m_value +
+				        std::min< float >(
+				            ( target - m_value ) * ( 1.0f - std::exp( -3.0f * seconds / follow_seconds ) ), max_step );
 		}
 		if( value <= m_value )
 			return false;

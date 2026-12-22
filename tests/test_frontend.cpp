@@ -38,8 +38,10 @@ namespace p2sr::tests {
 		}
 
 		bool test_menu_cursor_step( ) {
-			return menu_cursor_step( false, false ) == menu_cursor_step_t::keep && menu_cursor_step( true, false ) == menu_cursor_step_t::show &&
-			       menu_cursor_step( true, true ) == menu_cursor_step_t::keep && menu_cursor_step( false, true ) == menu_cursor_step_t::release;
+			return menu_cursor_step( false, false ) == menu_cursor_step_t::keep &&
+			       menu_cursor_step( true, false ) == menu_cursor_step_t::show &&
+			       menu_cursor_step( true, true ) == menu_cursor_step_t::keep &&
+			       menu_cursor_step( false, true ) == menu_cursor_step_t::release;
 		}
 
 		// screens opening and closing over frames: the cursor shows once when
@@ -47,14 +49,9 @@ namespace p2sr::tests {
 		bool test_menu_cursor_transitions( ) {
 			constexpr bool               wanted[]{ false, true, true, true, false, false, true, false };
 			constexpr menu_cursor_step_t expected[]{
-			    menu_cursor_step_t::keep,
-			    menu_cursor_step_t::show,
-			    menu_cursor_step_t::keep,
-			    menu_cursor_step_t::keep,
-			    menu_cursor_step_t::release,
-			    menu_cursor_step_t::keep,
-			    menu_cursor_step_t::show,
-			    menu_cursor_step_t::release,
+			    menu_cursor_step_t::keep, menu_cursor_step_t::show,    menu_cursor_step_t::keep,
+			    menu_cursor_step_t::keep, menu_cursor_step_t::release, menu_cursor_step_t::keep,
+			    menu_cursor_step_t::show, menu_cursor_step_t::release,
 			};
 			bool shown = false;
 			for( std::size_t index = 0; index < sizeof( wanted ); ++index ) {
@@ -111,7 +108,9 @@ namespace p2sr::tests {
 			cursor.remove( );
 			events.dispatch( frame_event_t{ 3, 1.0f / 60.0f, &state } );
 			cursor.status( status, sizeof( status ) );
-			return screens.m_asked == 2 && std::strcmp( status, "unavailable, the input system's InputStackSystemVersion001 wasn't found" ) == 0;
+			return screens.m_asked == 2 &&
+			       std::strcmp( status, "unavailable, the input system's InputStackSystemVersion001 wasn't found" ) ==
+			           0;
 		}
 
 		// the client module's two commands as the engine's ICvar finds them
@@ -157,11 +156,13 @@ namespace p2sr::tests {
 
 		// which command lines the row drops: opening ones only.
 		bool test_cm_popup_lines( ) {
-			return HideCmPopup::drops_open( popup_command_t{ "+leaderboard", "4" }.command( ) ) && HideCmPopup::drops_open( popup_command_t{ "+leaderboard" }.command( ) ) &&
+			return HideCmPopup::drops_open( popup_command_t{ "+leaderboard", "4" }.command( ) ) &&
+			       HideCmPopup::drops_open( popup_command_t{ "+leaderboard" }.command( ) ) &&
 			       HideCmPopup::drops_open( popup_command_t{ "leaderboard_open", "1" }.command( ) ) &&
 			       HideCmPopup::drops_open( popup_command_t{ "LEADERBOARD_OPEN", "1", "0" }.command( ) ) &&
 			       !HideCmPopup::drops_open( popup_command_t{ "leaderboard_open", "0" }.command( ) ) &&
-			       !HideCmPopup::drops_open( popup_command_t{ "leaderboard_open" }.command( ) ) && !HideCmPopup::drops_open( popup_command_t{ "-leaderboard" }.command( ) ) &&
+			       !HideCmPopup::drops_open( popup_command_t{ "leaderboard_open" }.command( ) ) &&
+			       !HideCmPopup::drops_open( popup_command_t{ "-leaderboard" }.command( ) ) &&
 			       !HideCmPopup::drops_open( popup_command_t{ "map", "sp_a1_intro3" }.command( ) );
 		}
 
@@ -181,10 +182,9 @@ namespace p2sr::tests {
 			const auto  failed = []( void* context, const char* reason ) {
                 *static_cast< std::string* >( context ) = reason;
 			};
-			const auto no_cvar = []( void* ) -> sdk::ICvar* {
-				return nullptr;
-			};
-			if( !popup.install( { &events, no_cvar, failed, nullptr, &why } ) || !popup.hook( engine_cvar ) || !popup.hooked( ) || !why.empty( ) )
+			const auto no_cvar = []( void* ) -> sdk::ICvar* { return nullptr; };
+			if( !popup.install( { &events, no_cvar, failed, nullptr, &why } ) || !popup.hook( engine_cvar ) ||
+			    !popup.hooked( ) || !why.empty( ) )
 				return false;
 
 			con_command_t& open = popup_cvar_t::open_command;
@@ -201,7 +201,8 @@ namespace p2sr::tests {
 			const bool off = popup_cvar_t::open_calls == 2 && popup_cvar_t::show_calls == 2;
 
 			popup.remove( );
-			const bool restored = open.m_callback == &popup_cvar_t::open && show.m_callback == &popup_cvar_t::show && !popup.hooked( );
+			const bool restored = open.m_callback == &popup_cvar_t::open && show.m_callback == &popup_cvar_t::show &&
+			                      !popup.hooked( );
 			return dropped && closed && off && restored;
 		}
 
@@ -214,17 +215,17 @@ namespace p2sr::tests {
 			auto*        engine_cvar = reinterpret_cast< sdk::ICvar* >( &cvar );
 
 			con_command_t& show = popup_cvar_t::show_command;
-			show.m_callback     = reinterpret_cast< con_command_t::callback_fn_t >( reinterpret_cast< std::uintptr_t >( popup_cvar_t::not_code ) );
+			show.m_callback     = reinterpret_cast< con_command_t::callback_fn_t >(
+                reinterpret_cast< std::uintptr_t >( popup_cvar_t::not_code ) );
 			Events      events;
 			std::string why;
 			HideCmPopup popup;
 			const auto  failed = []( void* context, const char* reason ) {
                 *static_cast< std::string* >( context ) = reason;
 			};
-			const auto none = []( void* ) -> sdk::ICvar* {
-				return nullptr;
-			};
-			const bool refused = popup.install( { &events, none, failed, nullptr, &why } ) && !popup.hook( engine_cvar ) && !popup.hooked( ) && !why.empty( ) &&
+			const auto none    = []( void* ) -> sdk::ICvar* { return nullptr; };
+			const bool refused = popup.install( { &events, none, failed, nullptr, &why } ) &&
+			                     !popup.hook( engine_cvar ) && !popup.hooked( ) && !why.empty( ) &&
 			                     popup_cvar_t::open_command.m_callback == &popup_cvar_t::open;
 			why.clear( );
 			const bool no_cvar = !popup.hook( nullptr ) && !why.empty( );
@@ -242,7 +243,8 @@ namespace p2sr::tests {
 			// push ebp; mov ebp, esp; mov eax, [ebp+8]; inc dword [eax]; pop ebp; ret
 			const std::uint8_t code[]{ 0x55, 0x8b, 0xec, 0x8b, 0x45, 0x08, 0xff, 0x00, 0x5d, 0xc3 };
 			const std::size_t  size = os::page_size( );
-			auto*              page = static_cast< std::uint8_t* >( os::allocate_pages( size, os::protection_t::read_write_execute ) );
+			auto*              page =
+			    static_cast< std::uint8_t* >( os::allocate_pages( size, os::protection_t::read_write_execute ) );
 			if( !page )
 				return false;
 			std::memcpy( page, code, sizeof( code ) );
@@ -255,28 +257,28 @@ namespace p2sr::tests {
 			const auto  reported = []( void* context, const char* reason ) {
                 *static_cast< std::string* >( context ) = reason;
 			};
-			const auto no_cvar = []( void* ) -> sdk::ICvar* {
-				return nullptr;
-			};
+			const auto no_cvar = []( void* ) -> sdk::ICvar* { return nullptr; };
 			{
 				Events      events;
 				HideCmPopup popup;
-				if( popup.install( { &events, no_cvar, reported, reported, &why } ) && popup.hook_cheat_session( page, 6 ) && popup.cheat_session_hooked( ) && why.empty( ) ) {
+				if( popup.install( { &events, no_cvar, reported, reported, &why } ) &&
+				    popup.hook_cheat_session( page, 6 ) && popup.cheat_session_hooked( ) && why.empty( ) ) {
 					handler( &calls );
 					const bool dropped = calls == 0;
 					popup.set_enabled( false );
 					handler( &calls );
 					const bool off = calls == 1;
 					popup.remove( );
-					const bool restored = !popup.cheat_session_hooked( ) && std::memcmp( page, code, sizeof( code ) ) == 0;
+					const bool restored = !popup.cheat_session_hooked( ) &&
+					                      std::memcmp( page, code, sizeof( code ) ) == 0;
 					handler( &calls );
 					passed = dropped && off && restored && calls == 2;
 				}
 
 				// not found: told why, nothing patched.
 				why.clear( );
-				passed = passed && popup.install( { &events, no_cvar, reported, reported, &why } ) && !popup.hook_cheat_session( nullptr, 6 ) && !why.empty( ) &&
-				         !popup.cheat_session_hooked( );
+				passed = passed && popup.install( { &events, no_cvar, reported, reported, &why } ) &&
+				         !popup.hook_cheat_session( nullptr, 6 ) && !why.empty( ) && !popup.cheat_session_hooked( );
 			}
 
 			os::free_pages( page, size );
@@ -309,13 +311,17 @@ namespace p2sr::tests {
 			const bool loading     = !MapFromChallenge::needs_disconnect( state );
 
 			char       line[ 64 ];
-			const bool forward = MapFromChallenge::forward_line( popup_command_t{ "map", "sp_a1_intro4" }.command( ), line, sizeof( line ) ) &&
+			const bool forward = MapFromChallenge::forward_line( popup_command_t{ "map", "sp_a1_intro4" }.command( ),
+			                                                     line, sizeof( line ) ) &&
 			                     std::strcmp( line, "disconnect; map sp_a1_intro4" ) == 0;
-			const bool two = MapFromChallenge::forward_line( popup_command_t{ "map", "sp_a1_intro4", "x" }.command( ), line, sizeof( line ) ) &&
+			const bool two = MapFromChallenge::forward_line( popup_command_t{ "map", "sp_a1_intro4", "x" }.command( ),
+			                                                 line, sizeof( line ) ) &&
 			                 std::strcmp( line, "disconnect; map sp_a1_intro4 x" ) == 0;
-			const bool refused = !MapFromChallenge::forward_line( popup_command_t{ "map" }.command( ), line, sizeof( line ) ) &&
-			                     !MapFromChallenge::forward_line( popup_command_t{ "map", "a;quit" }.command( ), line, sizeof( line ) ) &&
-			                     !MapFromChallenge::forward_line( popup_command_t{ "map", "sp_a1_intro4" }.command( ), line, 12 );
+			const bool refused =
+			    !MapFromChallenge::forward_line( popup_command_t{ "map" }.command( ), line, sizeof( line ) ) &&
+			    !MapFromChallenge::forward_line( popup_command_t{ "map", "a;quit" }.command( ), line,
+			                                     sizeof( line ) ) &&
+			    !MapFromChallenge::forward_line( popup_command_t{ "map", "sp_a1_intro4" }.command( ), line, 12 );
 			return menu && level && cm && loading && forward && two && refused;
 		}
 
@@ -340,20 +346,18 @@ namespace p2sr::tests {
 			sources.m_events  = &events;
 			sources.m_state   = &engine.m_state;
 			sources.m_context = &engine;
-			sources.m_cvar    = []( void* ) -> sdk::ICvar* {
-                return nullptr;
-			};
-			sources.m_run = []( void* context, const char* command ) {
-				static_cast< engine_t* >( context )->m_commands.emplace_back( command );
-				return true;
+			sources.m_cvar    = []( void* ) -> sdk::ICvar* { return nullptr; };
+			sources.m_run     = []( void* context, const char* command ) {
+                static_cast< engine_t* >( context )->m_commands.emplace_back( command );
+                return true;
 			};
 			if( !wrap.install( sources ) || !wrap.hook( reinterpret_cast< sdk::ICvar* >( &cvar ) ) )
 				return false;
 
 			con_command_t& map = map_cvar_t::command;
 			map.m_callback( popup_command_t{ "map", "sp_a1_intro4" }.command( ) );
-			const bool forwarded = map_cvar_t::calls == 0 && engine.m_commands.size( ) == 1 && engine.m_commands[ 0 ] == "disconnect; map sp_a1_intro4" &&
-			                       wrap.forwarded( ) == 1;
+			const bool forwarded = map_cvar_t::calls == 0 && engine.m_commands.size( ) == 1 &&
+			                       engine.m_commands[ 0 ] == "disconnect; map sp_a1_intro4" && wrap.forwarded( ) == 1;
 			// the forwarded map, while the snapshot still says challenge mode.
 			map.m_callback( popup_command_t{ "map", "sp_a1_intro4" }.command( ) );
 			const bool through = map_cvar_t::calls == 1 && engine.m_commands.size( ) == 1;
@@ -414,18 +418,17 @@ namespace p2sr::tests {
 			input->EnableInputContext( context, true );
 
 			const input_stack_call_t expected[]{
-			    { 8, nullptr, false },
-			    { 11, context, true },
-			    { 13, context, false },
-			    { 10, context, false },
-			    { 10, context, true },
+			    { 8, nullptr, false },  { 11, context, true }, { 13, context, false },
+			    { 10, context, false }, { 10, context, true },
 			};
 			const std::vector< input_stack_call_t >& calls = input_stack_fake_t::calls;
-			if( context != &input_stack_fake_t::pushed || calls.size( ) != sizeof( expected ) / sizeof( expected[ 0 ] ) )
+			if( context != &input_stack_fake_t::pushed ||
+			    calls.size( ) != sizeof( expected ) / sizeof( expected[ 0 ] ) )
 				return false;
 
 			for( std::size_t index = 0; index < calls.size( ); ++index ) {
-				if( calls[ index ].m_slot != expected[ index ].m_slot || calls[ index ].m_context != expected[ index ].m_context ||
+				if( calls[ index ].m_slot != expected[ index ].m_slot ||
+				    calls[ index ].m_context != expected[ index ].m_context ||
 				    calls[ index ].m_value != expected[ index ].m_value )
 					return false;
 			}
@@ -465,9 +468,9 @@ namespace p2sr::tests {
 			vgui.m_table[ names.engine_vgui_is_game_ui_visible_slot ] = reinterpret_cast< void* >( &note0< 2 > );
 			vgui.m_results[ 1 ]                                       = number;
 			auto* engine_vgui                                         = reinterpret_cast< sdk::IEngineVGui* >( &vgui );
-			ok                                                        = engine_vgui->GetPanel( 7 ) == 7 && vgui.called( 1, number ) && ok;
-			ok                                                        = !engine_vgui->IsGameUIVisible( ) && vgui.called( 2 ) && ok;
-			ok                                                        = engine_vgui->ShowConsoleSlot( ) == &vgui.m_table[ names.engine_vgui_show_console_slot ] && ok;
+			ok = engine_vgui->GetPanel( 7 ) == 7 && vgui.called( 1, number ) && ok;
+			ok = !engine_vgui->IsGameUIVisible( ) && vgui.called( 2 ) && ok;
+			ok = engine_vgui->ShowConsoleSlot( ) == &vgui.m_table[ names.engine_vgui_show_console_slot ] && ok;
 
 			fake_object_t stock;
 			stock.m_table[ names.game_console_hide_slot ]       = reinterpret_cast< void* >( &note0< 1 > );
@@ -481,14 +484,18 @@ namespace p2sr::tests {
 		// the startup picture's names (#1226): the background in any of its
 		// variants and the title, either slash and any case; nothing else.
 		bool test_startup_picture_names( ) {
-			const bool background = startup_picture_of( "materials/console/portal2_product_1_widescreen.vtf" ) == startup_picture_t::background &&
-			                        startup_picture_of( "MATERIALS\\Console\\portal2_product_2.VTF" ) == startup_picture_t::background;
-			const bool title  = startup_picture_of( "materials/vgui/portal2logo.vtf" ) == startup_picture_t::title;
-			const bool others = startup_picture_of( "materials/console/startup_loading.vtf" ) == startup_picture_t::none &&
-			                    startup_picture_of( "materials/vgui/portal2logo.vtf.bak" ) == startup_picture_t::none &&
-			                    startup_picture_of( "materials/console/portal2_product_1/x.vtf" ) == startup_picture_t::none &&
-			                    startup_picture_of( "materials/console/portal2_product_.vtf" ) == startup_picture_t::none && startup_picture_of( "materials" ) == startup_picture_t::none &&
-			                    startup_picture_of( nullptr ) == startup_picture_t::none;
+			const bool background = startup_picture_of( "materials/console/portal2_product_1_widescreen.vtf" ) ==
+			                            startup_picture_t::background &&
+			                        startup_picture_of( "MATERIALS\\Console\\portal2_product_2.VTF" ) ==
+			                            startup_picture_t::background;
+			const bool title = startup_picture_of( "materials/vgui/portal2logo.vtf" ) == startup_picture_t::title;
+			const bool others =
+			    startup_picture_of( "materials/console/startup_loading.vtf" ) == startup_picture_t::none &&
+			    startup_picture_of( "materials/vgui/portal2logo.vtf.bak" ) == startup_picture_t::none &&
+			    startup_picture_of( "materials/console/portal2_product_1/x.vtf" ) == startup_picture_t::none &&
+			    startup_picture_of( "materials/console/portal2_product_.vtf" ) == startup_picture_t::none &&
+			    startup_picture_of( "materials" ) == startup_picture_t::none &&
+			    startup_picture_of( nullptr ) == startup_picture_t::none;
 
 			return background && title && others;
 		}

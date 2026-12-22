@@ -21,8 +21,10 @@ namespace p2sr {
 	};
 
 	// RmlUi's premultiplied RGBA colour to D3D9's ARGB.
-	inline D3DCOLOR to_d3d_colour( std::uint8_t red, std::uint8_t green, std::uint8_t blue, std::uint8_t alpha ) noexcept {
-		return ( static_cast< D3DCOLOR >( alpha ) << 24 ) | ( static_cast< D3DCOLOR >( red ) << 16 ) | ( static_cast< D3DCOLOR >( green ) << 8 ) | blue;
+	inline D3DCOLOR to_d3d_colour( std::uint8_t red, std::uint8_t green, std::uint8_t blue,
+	                               std::uint8_t alpha ) noexcept {
+		return ( static_cast< D3DCOLOR >( alpha ) << 24 ) | ( static_cast< D3DCOLOR >( red ) << 16 ) |
+		       ( static_cast< D3DCOLOR >( green ) << 8 ) | blue;
 	}
 
 	// a world drawing colour (straight 0xAARRGGBB, shape_vertex_t) as D3D9's
@@ -32,7 +34,8 @@ namespace p2sr {
 		const auto          channel = [ alpha ]( std::uint32_t value ) {
             return static_cast< std::uint8_t >( ( value & 0xFFu ) * alpha / 255u );
 		};
-		return to_d3d_colour( channel( colour >> 16 ), channel( colour >> 8 ), channel( colour ), static_cast< std::uint8_t >( alpha ) );
+		return to_d3d_colour( channel( colour >> 16 ), channel( colour >> 8 ), channel( colour ),
+		                      static_cast< std::uint8_t >( alpha ) );
 	}
 
 	// the orthographic projection for a target of width x height pixels, with
@@ -69,14 +72,15 @@ namespace p2sr {
 		bool begin_frame( std::int32_t width, std::int32_t height );
 		void end_frame( );
 
-		// the world overlay's triangles (#91, #388) between begin_frame and
+		// the world overlay's triangles between begin_frame and
 		// end_frame, in back buffer pixels over everything: the texture (0
 		// for none) modulated by their colours, m_u and m_v its coordinates.
 		// the vertices go through a buffer made once. clip: only inside that
-		// rect (a split-screen view, #1081); null for anywhere.
-		void draw_shapes( const shape_vertex_t* vertices, std::size_t triangles, Rml::TextureHandle texture, const screen_view_t* clip = nullptr );
+		// rect (a split-screen view); null for anywhere.
+		void draw_shapes( const shape_vertex_t* vertices, std::size_t triangles, Rml::TextureHandle texture,
+		                  const screen_view_t* clip = nullptr );
 
-		// the world overlay against the scene's depth (#408), outside a
+		// the world overlay against the scene's depth, outside a
 		// frame, on the thread that renders, where the 3D view ended: the
 		// frame's triangles go into a picture of their own, tested against
 		// the depth stencil bound now. What the depth hides is drawn dimmed
@@ -84,7 +88,7 @@ namespace p2sr {
 		// draw_shapes draws it. The game's state and targets are put back.
 		// One view: false, with nothing drawn, when the bound depth isn't the
 		// back buffer's size or the viewport doesn't cover it. A split-screen
-		// view's frame (#1081) is kept to its rect and joins the picture of
+		// view's frame is kept to its rect and joins the picture of
 		// the frame's earlier view; where the depth or viewport doesn't match
 		// the rect it is drawn without the depth.
 		bool draw_scene_shapes( const screen_frame_t& frame );
@@ -103,7 +107,7 @@ namespace p2sr {
 			m_shutting_down = true;
 		}
 
-		// the game's frame behind a screen, blurred (#246): an image source a
+		// the game's frame behind a screen, blurred: an image source a
 		// document's decorator names, e.g. the pause menu's
 		// "decorator: image( /p2sr/backdrop fill )". It shows the last
 		// capture_backdrop( ), or nothing until one succeeded.
@@ -120,7 +124,7 @@ namespace p2sr {
 		// free the backdrop's textures.
 		void release_backdrop( ) noexcept;
 
-		// a still of what was on screen (#1226): between begin_frame and
+		// a still of what was on screen: between begin_frame and
 		// end_frame, the frame last presented, read back from the swap
 		// chain's front buffer, for a screen that fades in over it (a load's
 		// first frames under it are the engine's, not the game). about a
@@ -139,7 +143,7 @@ namespace p2sr {
 			return m_backdrop_ready;
 		}
 
-		// the filter a fading screen's document carries (#260): its layer is
+		// the filter a fading screen's document carries: its layer is
 		// composited with the opacity this source gives for the document,
 		// read on every frame it is drawn. without a source it is opaque.
 		static constexpr const char* fade_filter{ "p2sr_fade" };
@@ -150,15 +154,18 @@ namespace p2sr {
 		}
 
 		// Rml::RenderInterface
-		Rml::CompiledGeometryHandle CompileGeometry( Rml::Span< const Rml::Vertex > vertices, Rml::Span< const int > indices ) override;
-		void                        RenderGeometry( Rml::CompiledGeometryHandle geometry, Rml::Vector2f translation, Rml::TextureHandle texture ) override;
+		Rml::CompiledGeometryHandle CompileGeometry( Rml::Span< const Rml::Vertex > vertices,
+		                                             Rml::Span< const int >         indices ) override;
+		void                        RenderGeometry( Rml::CompiledGeometryHandle geometry, Rml::Vector2f translation,
+		                                            Rml::TextureHandle texture ) override;
 		void                        ReleaseGeometry( Rml::CompiledGeometryHandle geometry ) override;
-		Rml::TextureHandle          LoadTexture( Rml::Vector2i& texture_dimensions, const Rml::String& source ) override;
-		Rml::TextureHandle          GenerateTexture( Rml::Span< const Rml::byte > source, Rml::Vector2i source_dimensions ) override;
-		void                        ReleaseTexture( Rml::TextureHandle texture ) override;
-		void                        EnableScissorRegion( bool enable ) override;
-		void                        SetScissorRegion( Rml::Rectanglei region ) override;
-		// transformed elements (the menu backgrounds' slow pan and zoom, #228).
+		Rml::TextureHandle LoadTexture( Rml::Vector2i& texture_dimensions, const Rml::String& source ) override;
+		Rml::TextureHandle GenerateTexture( Rml::Span< const Rml::byte > source,
+		                                    Rml::Vector2i                source_dimensions ) override;
+		void               ReleaseTexture( Rml::TextureHandle texture ) override;
+		void               EnableScissorRegion( bool enable ) override;
+		void               SetScissorRegion( Rml::Rectanglei region ) override;
+		// transformed elements (the menu backgrounds' slow pan and zoom).
 		// clip masks aren't drawn, so a transformed element isn't clipped
 		// by an ancestor's overflow.
 		void SetTransform( const Rml::Matrix4f* transform ) override;
@@ -169,9 +176,10 @@ namespace p2sr {
 		// back buffer, made on first use and kept until a Reset or a resize;
 		// past max_layers deep, or if one can't be made, the content is
 		// drawn straight into the layer below.
-		Rml::LayerHandle          PushLayer( ) override;
-		void                      CompositeLayers( Rml::LayerHandle source, Rml::LayerHandle destination, Rml::BlendMode blend_mode, Rml::Span< const Rml::CompiledFilterHandle > filters ) override;
-		void                      PopLayer( ) override;
+		Rml::LayerHandle PushLayer( ) override;
+		void CompositeLayers( Rml::LayerHandle source, Rml::LayerHandle destination, Rml::BlendMode blend_mode,
+		                      Rml::Span< const Rml::CompiledFilterHandle > filters ) override;
+		void PopLayer( ) override;
 		Rml::CompiledFilterHandle CompileFilter( const Rml::String& name, const Rml::Dictionary& parameters ) override;
 		void                      ReleaseFilter( Rml::CompiledFilterHandle filter ) override;
 
@@ -227,7 +235,7 @@ namespace p2sr {
 		void blur_pass( IDirect3DTexture9* source, IDirect3DTexture9* target, float offset );
 
 		// a texture's handle with its lowest bit set draws nearest pixel (a
-		// picture added so, ui_images.h, #1415): textures are aligned, so the
+		// picture added so, ui_images.h): textures are aligned, so the
 		// bit is free.
 		static constexpr Rml::TextureHandle nearest_bit{ 1 };
 		static IDirect3DTexture9*           texture_of( Rml::TextureHandle handle ) noexcept {

@@ -41,13 +41,15 @@ namespace p2sr::json {
 			}
 
 			void skip_space( ) noexcept {
-				while( m_position < m_end && ( *m_position == ' ' || *m_position == '\t' || *m_position == '\n' || *m_position == '\r' ) )
+				while( m_position < m_end &&
+				       ( *m_position == ' ' || *m_position == '\t' || *m_position == '\n' || *m_position == '\r' ) )
 					++m_position;
 			}
 
 			bool literal( const char* word ) noexcept {
 				const std::size_t length = std::strlen( word );
-				if( static_cast< std::size_t >( m_end - m_position ) < length || std::memcmp( m_position, word, length ) != 0 )
+				if( static_cast< std::size_t >( m_end - m_position ) < length ||
+				    std::memcmp( m_position, word, length ) != 0 )
 					return false;
 
 				m_position += length;
@@ -336,7 +338,8 @@ namespace p2sr::json {
 				out.m_type     = type_t::number;
 				out.m_number   = negative ? -value : value;
 				out.m_integral = integral && integer_fits;
-				out.m_integer  = out.m_integral ? ( negative ? -integer : integer ) : static_cast< std::int64_t >( out.m_number );
+				out.m_integer  = out.m_integral ? ( negative ? -integer : integer )
+				                                : static_cast< std::int64_t >( out.m_number );
 
 				return true;
 			}

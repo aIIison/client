@@ -99,7 +99,7 @@ namespace p2sr::mods {
 		std::vector< std::string >                                                        m_hud;
 		std::vector< std::string >                                                        m_stylesheets;
 		ui_model_t                                                                        m_model{ invalid_model };
-		std::string                                                                       m_setting_text;  // keeps setting_text's pointer valid
+		std::string m_setting_text;  // keeps setting_text's pointer valid
 
 		bool has_listener( p2sr_event_t event ) const noexcept {
 			for( const listener_t& listener : m_listeners[ static_cast< std::size_t >( event ) ] ) {
@@ -152,14 +152,16 @@ namespace p2sr::mods {
 
 		static void P2SR_CALL log( p2sr_mod_t* mod, p2sr_log_level_t level, const char* text ) {
 			if( instance_t* instance = of( mod ) )
-				instance->log( level == P2SR_LOG_ERROR ? "error: " : level == P2SR_LOG_WARNING ? "warning: "
-				                                                                               : "",
+				instance->log( level == P2SR_LOG_ERROR     ? "error: "
+				               : level == P2SR_LOG_WARNING ? "warning: "
+				                                           : "",
 				               text );
 		}
 
 		// --- events and state ---
 
-		static p2sr_bool_t P2SR_CALL add_listener( p2sr_mod_t* mod, p2sr_event_t event, p2sr_event_fn_t listener, void* context ) {
+		static p2sr_bool_t P2SR_CALL add_listener( p2sr_mod_t* mod, p2sr_event_t event, p2sr_event_fn_t listener,
+		                                           void* context ) {
 			instance_t* instance = of( mod );
 			if( !instance || !listener || event < 0 || event >= P2SR_EVENT_COUNT )
 				return P2SR_FALSE;
@@ -179,7 +181,8 @@ namespace p2sr::mods {
 			return P2SR_FALSE;
 		}
 
-		static void P2SR_CALL remove_listener( p2sr_mod_t* mod, p2sr_event_t event, p2sr_event_fn_t listener, void* context ) {
+		static void P2SR_CALL remove_listener( p2sr_mod_t* mod, p2sr_event_t event, p2sr_event_fn_t listener,
+		                                       void* context ) {
 			instance_t* instance = of( mod );
 			if( !instance || event < 0 || event >= P2SR_EVENT_COUNT )
 				return;
@@ -205,7 +208,8 @@ namespace p2sr::mods {
 
 		static p2sr_run_mode_t P2SR_CALL run_mode( p2sr_mod_t* mod ) {
 			instance_t* instance = of( mod );
-			return instance && loader( instance ).m_mode == run_mode_t::practice ? P2SR_RUN_MODE_PRACTICE : P2SR_RUN_MODE_RUN;
+			return instance && loader( instance ).m_mode == run_mode_t::practice ? P2SR_RUN_MODE_PRACTICE
+			                                                                     : P2SR_RUN_MODE_RUN;
 		}
 
 		// --- console ---
@@ -221,12 +225,16 @@ namespace p2sr::mods {
 
 		static p2sr_bool_t P2SR_CALL add_command( p2sr_mod_t* mod, const p2sr_command_info_t* info ) {
 			instance_t* instance = of( mod );
-			if( !instance || !info || !info->m_callback || !valid_identifier( info->m_name, 1, 48 ) || !services( instance ).m_console )
+			if( !instance || !info || !info->m_callback || !valid_identifier( info->m_name, 1, 48 ) ||
+			    !services( instance ).m_console )
 				return P2SR_FALSE;
 
-			instance->m_commands.push_back( { instance->prefixed( info->m_name ), info->m_callback, info->m_context, instance } );
+			instance->m_commands.push_back(
+			    { instance->prefixed( info->m_name ), info->m_callback, info->m_context, instance } );
 			instance_t::command_t& command = instance->m_commands.back( );
-			if( !services( instance ).m_console->add_command( command.m_name.c_str( ), info->m_help ? info->m_help : "", &run_command, &command ) ) {
+			if( !services( instance )
+			         .m_console->add_command( command.m_name.c_str( ), info->m_help ? info->m_help : "", &run_command,
+			                                  &command ) ) {
 				instance->m_commands.pop_back( );
 				return P2SR_FALSE;
 			}
@@ -239,7 +247,9 @@ namespace p2sr::mods {
 				return 0;
 
 			const std::string name = instance->prefixed( info->m_name );
-			if( !services( instance ).m_console->add_cvar( name.c_str( ), info->m_help ? info->m_help : "", info->m_default ? info->m_default : "" ) )
+			if( !services( instance )
+			         .m_console->add_cvar( name.c_str( ), info->m_help ? info->m_help : "",
+			                               info->m_default ? info->m_default : "" ) )
 				return 0;
 			instance->m_cvars.push_back( { name, {} } );
 			return static_cast< p2sr_cvar_t >( instance->m_cvars.size( ) );
@@ -273,7 +283,10 @@ namespace p2sr::mods {
 			instance_t* instance = of( mod );
 			if( !cvar( instance, handle ) || !value )
 				return P2SR_FALSE;
-			return services( instance ).m_console->set_cvar_text( instance->m_cvars[ handle - 1 ].m_name.c_str( ), value ) ? P2SR_TRUE : P2SR_FALSE;
+			return services( instance )
+			               .m_console->set_cvar_text( instance->m_cvars[ handle - 1 ].m_name.c_str( ), value )
+			           ? P2SR_TRUE
+			           : P2SR_FALSE;
 		}
 
 		// --- settings ---
@@ -281,12 +294,16 @@ namespace p2sr::mods {
 		static setting_id_t owned_setting( instance_t* instance, p2sr_setting_t setting ) {
 			if( !instance || !services( instance ).m_config )
 				return invalid_setting;
-			return std::find( instance->m_settings.begin( ), instance->m_settings.end( ), setting ) != instance->m_settings.end( ) ? setting : invalid_setting;
+			return std::find( instance->m_settings.begin( ), instance->m_settings.end( ), setting ) !=
+			               instance->m_settings.end( )
+			           ? setting
+			           : invalid_setting;
 		}
 
 		static p2sr_setting_t P2SR_CALL add_setting( p2sr_mod_t* mod, const p2sr_setting_info_t* info ) {
 			instance_t* instance = of( mod );
-			if( !instance || !info || !valid_identifier( info->m_name, 1, 48 ) || !info->m_description || !info->m_description[ 0 ] || !services( instance ).m_config || info->m_type < 0 ||
+			if( !instance || !info || !valid_identifier( info->m_name, 1, 48 ) || !info->m_description ||
+			    !info->m_description[ 0 ] || !services( instance ).m_config || info->m_type < 0 ||
 			    info->m_type > P2SR_SETTING_KEY )
 				return P2SR_INVALID_SETTING;
 
@@ -346,34 +363,42 @@ namespace p2sr::mods {
 		static p2sr_bool_t P2SR_CALL set_setting_toggle( p2sr_mod_t* mod, p2sr_setting_t setting, p2sr_bool_t value ) {
 			instance_t*        instance = of( mod );
 			const setting_id_t id       = owned_setting( instance, setting );
-			return id != invalid_setting && services( instance ).m_config->set_toggle( id, value != P2SR_FALSE ) ? P2SR_TRUE : P2SR_FALSE;
+			return id != invalid_setting && services( instance ).m_config->set_toggle( id, value != P2SR_FALSE )
+			           ? P2SR_TRUE
+			           : P2SR_FALSE;
 		}
 
-		static p2sr_bool_t P2SR_CALL set_setting_integer( p2sr_mod_t* mod, p2sr_setting_t setting, std::int32_t value ) {
+		static p2sr_bool_t P2SR_CALL set_setting_integer( p2sr_mod_t* mod, p2sr_setting_t setting,
+		                                                  std::int32_t value ) {
 			instance_t*        instance = of( mod );
 			const setting_id_t id       = owned_setting( instance, setting );
-			return id != invalid_setting && services( instance ).m_config->set_integer( id, value ) ? P2SR_TRUE : P2SR_FALSE;
+			return id != invalid_setting && services( instance ).m_config->set_integer( id, value ) ? P2SR_TRUE
+			                                                                                        : P2SR_FALSE;
 		}
 
 		static p2sr_bool_t P2SR_CALL set_setting_decimal( p2sr_mod_t* mod, p2sr_setting_t setting, float value ) {
 			instance_t*        instance = of( mod );
 			const setting_id_t id       = owned_setting( instance, setting );
-			return id != invalid_setting && services( instance ).m_config->set_decimal( id, value ) ? P2SR_TRUE : P2SR_FALSE;
+			return id != invalid_setting && services( instance ).m_config->set_decimal( id, value ) ? P2SR_TRUE
+			                                                                                        : P2SR_FALSE;
 		}
 
 		static p2sr_bool_t P2SR_CALL set_setting_key( p2sr_mod_t* mod, p2sr_setting_t setting, std::int32_t value ) {
 			instance_t*        instance = of( mod );
 			const setting_id_t id       = owned_setting( instance, setting );
-			return id != invalid_setting && services( instance ).m_config->set_key( id, value ) ? P2SR_TRUE : P2SR_FALSE;
+			return id != invalid_setting && services( instance ).m_config->set_key( id, value ) ? P2SR_TRUE
+			                                                                                    : P2SR_FALSE;
 		}
 
 		static p2sr_bool_t P2SR_CALL set_setting_text( p2sr_mod_t* mod, p2sr_setting_t setting, const char* value ) {
 			instance_t*        instance = of( mod );
 			const setting_id_t id       = owned_setting( instance, setting );
-			return id != invalid_setting && value && services( instance ).m_config->set_text( id, value ) ? P2SR_TRUE : P2SR_FALSE;
+			return id != invalid_setting && value && services( instance ).m_config->set_text( id, value ) ? P2SR_TRUE
+			                                                                                              : P2SR_FALSE;
 		}
 
-		static p2sr_bool_t P2SR_CALL add_setting_listener( p2sr_mod_t* mod, p2sr_setting_fn_t listener, void* context ) {
+		static p2sr_bool_t P2SR_CALL add_setting_listener( p2sr_mod_t* mod, p2sr_setting_fn_t listener,
+		                                                   void* context ) {
 			instance_t* instance = of( mod );
 			if( !instance || !listener )
 				return P2SR_FALSE;
@@ -392,7 +417,8 @@ namespace p2sr::mods {
 			auto& listeners = instance->m_setting_listeners;
 			listeners.erase( std::remove_if( listeners.begin( ), listeners.end( ),
 			                                 [ & ]( const instance_t::setting_listener_t& existing ) {
-				                                 return existing.m_function == listener && existing.m_context == context;
+				                                 return existing.m_function == listener &&
+				                                        existing.m_context == context;
 			                                 } ),
 			                 listeners.end( ) );
 		}
@@ -405,7 +431,8 @@ namespace p2sr::mods {
 
 		static bool relative_document( const char* path ) {
 			const std::string text = path ? path : "";
-			return !text.empty( ) && text[ 0 ] != '/' && text.find( '\\' ) == std::string::npos && text.find( ".." ) == std::string::npos && ( text.size( ) < 2 || text[ 1 ] != ':' );
+			return !text.empty( ) && text[ 0 ] != '/' && text.find( '\\' ) == std::string::npos &&
+			       text.find( ".." ) == std::string::npos && ( text.size( ) < 2 || text[ 1 ] != ':' );
 		}
 
 		static p2sr_bool_t P2SR_CALL add_screen( p2sr_mod_t* mod, const p2sr_screen_info_t* info ) {
@@ -416,9 +443,11 @@ namespace p2sr::mods {
 			const std::string id = instance->prefixed( info->m_id );
 			if( client_id( id ) )
 				return P2SR_FALSE;
-			if( std::find( instance->m_screens.begin( ), instance->m_screens.end( ), id ) != instance->m_screens.end( ) )
+			if( std::find( instance->m_screens.begin( ), instance->m_screens.end( ), id ) !=
+			    instance->m_screens.end( ) )
 				return P2SR_FALSE;
-			if( Ui* ui = services( instance ).m_ui; ui && !ui->add_screen( id.c_str( ), ( instance->m_folder + "/" + info->m_document ).c_str( ) ) )
+			if( Ui* ui = services( instance ).m_ui;
+			    ui && !ui->add_screen( id.c_str( ), ( instance->m_folder + "/" + info->m_document ).c_str( ) ) )
 				return P2SR_FALSE;
 			instance->m_screens.push_back( id );
 			return P2SR_TRUE;
@@ -429,7 +458,8 @@ namespace p2sr::mods {
 			if( !instance || !id )
 				return P2SR_FALSE;
 			const std::string full = instance->prefixed( id );
-			if( std::find( instance->m_screens.begin( ), instance->m_screens.end( ), full ) == instance->m_screens.end( ) )
+			if( std::find( instance->m_screens.begin( ), instance->m_screens.end( ), full ) ==
+			    instance->m_screens.end( ) )
 				return P2SR_FALSE;
 			Ui* ui = services( instance ).m_ui;
 			return !ui || ui->open( full.c_str( ) ) || ui->showing( full.c_str( ) ) ? P2SR_TRUE : P2SR_FALSE;
@@ -456,7 +486,8 @@ namespace p2sr::mods {
 			// an element still shows, without settings of its own. the HUD
 			// editor's picker lists it under the mod's name.
 			hud::hud_element_t element{ id, document, info->m_label ? info->m_label : id, info->m_x, info->m_y, true };
-			element.m_source = instance->m_manifest.m_name.empty( ) ? instance->m_manifest.m_id : instance->m_manifest.m_name;
+			element.m_source = instance->m_manifest.m_name.empty( ) ? instance->m_manifest.m_id
+			                                                        : instance->m_manifest.m_name;
 			if( !registry || !registry->add( element ) ) {
 				if( ui && !ui->add_hud_element( id.c_str( ), document.c_str( ) ) )
 					return P2SR_FALSE;
@@ -499,16 +530,20 @@ namespace p2sr::mods {
 			return !ui || ui->set_hud_element_visible( full.c_str( ), visible != P2SR_FALSE ) ? P2SR_TRUE : P2SR_FALSE;
 		}
 
-		static p2sr_value_t P2SR_CALL add_value( p2sr_mod_t* mod, const char* name, p2sr_value_type_t type, std::uint32_t text_capacity ) {
+		static p2sr_value_t P2SR_CALL add_value( p2sr_mod_t* mod, const char* name, p2sr_value_type_t type,
+		                                         std::uint32_t text_capacity ) {
 			instance_t* instance = of( mod );
-			if( !instance || !valid_identifier( name, 1, 48 ) || type < P2SR_VALUE_TOGGLE || type > P2SR_VALUE_TEXT || ( type == P2SR_VALUE_TEXT && text_capacity == 0 ) )
+			if( !instance || !valid_identifier( name, 1, 48 ) || type < P2SR_VALUE_TOGGLE || type > P2SR_VALUE_TEXT ||
+			    ( type == P2SR_VALUE_TEXT && text_capacity == 0 ) )
 				return 0;
 			for( const instance_t::value_t& existing : instance->m_values ) {
 				if( existing.m_name == name )
 					return 0;
 			}
 
-			instance->m_values.push_back( { name, type, false, 0, 0.0f, std::vector< char >( type == P2SR_VALUE_TEXT ? text_capacity : 0, '\0' ) } );
+			instance->m_values.push_back(
+			    { name, type, false, 0, 0.0f,
+			      std::vector< char >( type == P2SR_VALUE_TEXT ? text_capacity : 0, '\0' ) } );
 			instance_t::value_t& value = instance->m_values.back( );
 			if( Ui* ui = services( instance ).m_ui ) {
 				bool bound = instance->model( );
@@ -523,7 +558,8 @@ namespace p2sr::mods {
 					bound = bound && ui->bind_decimal( instance->m_model, name, &value.m_decimal );
 					break;
 				default:
-					bound = bound && ui->bind_text( instance->m_model, name, value.m_text.data( ), value.m_text.size( ) );
+					bound = bound &&
+					        ui->bind_text( instance->m_model, name, value.m_text.data( ), value.m_text.size( ) );
 					break;
 				}
 				if( !bound ) {
@@ -591,13 +627,15 @@ namespace p2sr::mods {
 			event->m_handler( event->m_context, static_cast< std::int32_t >( count ), arguments );
 		}
 
-		static p2sr_bool_t P2SR_CALL add_ui_event( p2sr_mod_t* mod, const char* name, p2sr_ui_event_fn_t handler, void* context ) {
+		static p2sr_bool_t P2SR_CALL add_ui_event( p2sr_mod_t* mod, const char* name, p2sr_ui_event_fn_t handler,
+		                                           void* context ) {
 			instance_t* instance = of( mod );
 			if( !instance || !handler || !valid_identifier( name, 1, 48 ) )
 				return P2SR_FALSE;
 			instance->m_ui_events.push_back( { handler, context } );
 			if( Ui* ui = services( instance ).m_ui ) {
-				if( !instance->model( ) || !ui->bind_event( instance->m_model, name, &run_ui_event, &instance->m_ui_events.back( ) ) ) {
+				if( !instance->model( ) ||
+				    !ui->bind_event( instance->m_model, name, &run_ui_event, &instance->m_ui_events.back( ) ) ) {
 					instance->m_ui_events.pop_back( );
 					return P2SR_FALSE;
 				}
@@ -608,24 +646,30 @@ namespace p2sr::mods {
 		static void P2SR_CALL toast( p2sr_mod_t* mod, const char* text, p2sr_toast_t kind ) {
 			instance_t* instance = of( mod );
 			if( instance && text && services( instance ).m_ui )
-				services( instance ).m_ui->toast( text, kind >= P2SR_TOAST_INFO && kind <= P2SR_TOAST_ERROR ? static_cast< toast_t >( kind ) : toast_t::info );
+				services( instance )
+				    .m_ui->toast( text, kind >= P2SR_TOAST_INFO && kind <= P2SR_TOAST_ERROR
+				                            ? static_cast< toast_t >( kind )
+				                            : toast_t::info );
 		}
 
 		// --- storage ---
 
 		static p2sr_bool_t P2SR_CALL store_set( p2sr_mod_t* mod, const char* key, const char* value ) {
 			instance_t* instance = of( mod );
-			if( !instance || !key || !key[ 0 ] || std::strlen( key ) > max_store_key || ( value && std::strlen( value ) > max_store_value ) || !services( instance ).m_store ||
+			if( !instance || !key || !key[ 0 ] || std::strlen( key ) > max_store_key ||
+			    ( value && std::strlen( value ) > max_store_value ) || !services( instance ).m_store ||
 			    !services( instance ).m_store->opened( ) )
 				return P2SR_FALSE;
 			services( instance ).m_store->mod_set( instance->m_manifest.m_id.c_str( ), key, value );
 			return P2SR_TRUE;
 		}
 
-		static std::int32_t P2SR_CALL store_get( p2sr_mod_t* mod, const char* key, char* buffer, std::uint32_t capacity ) {
+		static std::int32_t P2SR_CALL store_get( p2sr_mod_t* mod, const char* key, char* buffer,
+		                                         std::uint32_t capacity ) {
 			instance_t* instance = of( mod );
 			std::string value;
-			if( !instance || !key || !services( instance ).m_store || !services( instance ).m_store->mod_get( instance->m_manifest.m_id.c_str( ), key, value ) ) {
+			if( !instance || !key || !services( instance ).m_store ||
+			    !services( instance ).m_store->mod_get( instance->m_manifest.m_id.c_str( ), key, value ) ) {
 				if( buffer && capacity > 0 )
 					buffer[ 0 ] = '\0';
 				return -1;
@@ -656,13 +700,16 @@ namespace p2sr::mods {
 
 		// --- demo data (1.2) ---
 
-		static p2sr_bool_t P2SR_CALL register_demo_data( p2sr_mod_t* mod, const char* name, std::uint8_t format_version ) {
+		static p2sr_bool_t P2SR_CALL register_demo_data( p2sr_mod_t* mod, const char* name,
+		                                                 std::uint8_t format_version ) {
 			instance_t*            instance = of( mod );
 			demos::PluginDataHost* host     = instance ? services( instance ).m_demo_data : nullptr;
 			if( !host || instance->m_library_path.empty( ) )
 				return P2SR_FALSE;
 			if( !host->register_name( instance->m_library_path.c_str( ), name, format_version ) ) {
-				instance->log( "warning: ", ( "demo data name " + std::string( name ? name : "" ) + " refused: invalid, reserved or taken" ).c_str( ) );
+				instance->log( "warning: ", ( "demo data name " + std::string( name ? name : "" ) +
+				                              " refused: invalid, reserved or taken" )
+				                                .c_str( ) );
 				return P2SR_FALSE;
 			}
 			return P2SR_TRUE;
@@ -794,7 +841,8 @@ namespace p2sr::mods {
 			return { sizeof( p2sr_cm_timer_start_event_t ), event.m_tick };
 		}
 		p2sr_cm_timer_stop_event_t convert( const cm_timer_stop_event_t& event ) {
-			return { sizeof( p2sr_cm_timer_stop_event_t ), event.m_tick, event.m_ticks, event.m_finished ? P2SR_TRUE : P2SR_FALSE };
+			return { sizeof( p2sr_cm_timer_stop_event_t ), event.m_tick, event.m_ticks,
+			         event.m_finished ? P2SR_TRUE : P2SR_FALSE };
 		}
 		p2sr_player_spawn_event_t convert( const player_spawn_event_t& event ) {
 			return { sizeof( p2sr_player_spawn_event_t ), event.m_player, event.m_tick };
@@ -809,14 +857,24 @@ namespace p2sr::mods {
 			return { sizeof( p2sr_demo_stop_event_t ), event.m_name, event.m_ticks };
 		}
 		p2sr_mode_changed_event_t convert( const mode_changed_event_t& event ) {
-			return { sizeof( p2sr_mode_changed_event_t ), event.m_mode == run_mode_t::practice ? P2SR_RUN_MODE_PRACTICE : P2SR_RUN_MODE_RUN,
+			return { sizeof( p2sr_mode_changed_event_t ),
+			         event.m_mode == run_mode_t::practice ? P2SR_RUN_MODE_PRACTICE : P2SR_RUN_MODE_RUN,
 			         event.m_previous == run_mode_t::practice ? P2SR_RUN_MODE_PRACTICE : P2SR_RUN_MODE_RUN };
 		}
 		p2sr_entity_input_event_t convert( const entity_input_event_t& event ) {
-			return { sizeof( p2sr_entity_input_event_t ), event.m_target_name, event.m_class_name, event.m_input_name, event.m_parameter, event.m_tick };
+			return { sizeof( p2sr_entity_input_event_t ),
+			         event.m_target_name,
+			         event.m_class_name,
+			         event.m_input_name,
+			         event.m_parameter,
+			         event.m_tick };
 		}
 		p2sr_portal_placed_event_t convert( const portal_placed_event_t& event ) {
-			return { sizeof( p2sr_portal_placed_event_t ), event.m_player, event.m_portal, { event.m_position.m_x, event.m_position.m_y, event.m_position.m_z }, event.m_tick };
+			return { sizeof( p2sr_portal_placed_event_t ),
+			         event.m_player,
+			         event.m_portal,
+			         { event.m_position.m_x, event.m_position.m_y, event.m_position.m_z },
+			         event.m_tick };
 		}
 		p2sr_cm_flags_event_t convert( const cm_flags_event_t& event ) {
 			return { sizeof( p2sr_cm_flags_event_t ), event.m_player, event.m_tick };
@@ -825,16 +883,24 @@ namespace p2sr::mods {
 			return timer == timer_kind_t::fullgame ? P2SR_TIMER_FULLGAME : P2SR_TIMER_CHALLENGE_MODE;
 		}
 		p2sr_timer_start_event_t convert( const timer_start_event_t& event ) {
-			return { sizeof( p2sr_timer_start_event_t ), convert( event.m_timer ), event.m_map, event.m_category, event.m_tick };
+			return { sizeof( p2sr_timer_start_event_t ), convert( event.m_timer ), event.m_map, event.m_category,
+			         event.m_tick };
 		}
 		p2sr_timer_split_event_t convert( const timer_split_event_t& event ) {
-			return { sizeof( p2sr_timer_split_event_t ), convert( event.m_timer ), event.m_name, event.m_index, event.m_ticks, event.m_segment, event.m_trigger ? P2SR_TRUE : P2SR_FALSE };
+			return { sizeof( p2sr_timer_split_event_t ),
+			         convert( event.m_timer ),
+			         event.m_name,
+			         event.m_index,
+			         event.m_ticks,
+			         event.m_segment,
+			         event.m_trigger ? P2SR_TRUE : P2SR_FALSE };
 		}
 		p2sr_timer_reset_event_t convert( const timer_reset_event_t& event ) {
 			return { sizeof( p2sr_timer_reset_event_t ), convert( event.m_timer ), event.m_ticks };
 		}
 		p2sr_timer_finish_event_t convert( const timer_finish_event_t& event ) {
-			return { sizeof( p2sr_timer_finish_event_t ), convert( event.m_timer ), event.m_ticks, event.m_interval_per_tick, event.m_seconds };
+			return { sizeof( p2sr_timer_finish_event_t ), convert( event.m_timer ), event.m_ticks,
+			         event.m_interval_per_tick, event.m_seconds };
 		}
 	}
 
@@ -846,14 +912,16 @@ namespace p2sr::mods {
 	}
 
 	bool ModLoader::allowed( const instance_t& instance ) const noexcept {
-		return instance.m_initialised && ( instance.m_manifest.m_run_status == mod_run_status_t::allowed || m_mode == run_mode_t::practice );
+		return instance.m_initialised &&
+		       ( instance.m_manifest.m_run_status == mod_run_status_t::allowed || m_mode == run_mode_t::practice );
 	}
 
 	void ModLoader::deliver( p2sr_event_t event, const void* payload ) const {
 		for( const std::unique_ptr< instance_t >& instance : m_mods ) {
 			if( !allowed( *instance ) )
 				continue;
-			for( const instance_t::listener_t& listener : instance->m_listeners[ static_cast< std::size_t >( event ) ] ) {
+			for( const instance_t::listener_t& listener :
+			     instance->m_listeners[ static_cast< std::size_t >( event ) ] ) {
 				if( listener.m_function )
 					listener.m_function( listener.m_context, event, payload );
 			}
@@ -873,14 +941,16 @@ namespace p2sr::mods {
 	void ModLoader::on_frame( void* context, const frame_event_t& event ) {
 		auto* loader = static_cast< ModLoader* >( context );
 		mirror_state( *event.m_state, loader->m_state );
-		const p2sr_frame_event_t converted{ sizeof( p2sr_frame_event_t ), event.m_frame_time, event.m_frame, &loader->m_state, 0 };
+		const p2sr_frame_event_t converted{ sizeof( p2sr_frame_event_t ), event.m_frame_time, event.m_frame,
+		                                    &loader->m_state, 0 };
 		loader->deliver( P2SR_EVENT_FRAME, &converted );
 	}
 
 	void ModLoader::on_setting( void* context, setting_id_t setting ) {
 		auto* loader = static_cast< ModLoader* >( context );
 		for( const std::unique_ptr< instance_t >& instance : loader->m_mods ) {
-			if( std::find( instance->m_settings.begin( ), instance->m_settings.end( ), setting ) == instance->m_settings.end( ) )
+			if( std::find( instance->m_settings.begin( ), instance->m_settings.end( ), setting ) ==
+			    instance->m_settings.end( ) )
 				continue;
 			// copied: a listener may remove itself.
 			const std::vector< instance_t::setting_listener_t > listeners = instance->m_setting_listeners;
@@ -891,7 +961,7 @@ namespace p2sr::mods {
 
 	// the frame and entity-input events cost the game something on every
 	// frame or entity input, so the loader listens to them only while a
-	// loaded mod does (#761).
+	// loaded mod does.
 	void ModLoader::update_listeners( ) {
 		bool frame = false, input = false;
 		for( const std::unique_ptr< instance_t >& instance : m_mods ) {
@@ -1015,27 +1085,33 @@ namespace p2sr::mods {
 		if( client_id( manifest.m_id ) )
 			return fail( "the id \"" + manifest.m_id + "\" is reserved for the client's own screens and data" );
 		// a first-party mod keeps its id: the user's copy is refused, never loaded twice.
-		if( !client_folder && std::find( m_client_mods.begin( ), m_client_mods.end( ), manifest.m_id ) != m_client_mods.end( ) )
-			return fail( "a mod with the id \"" + manifest.m_id + "\" ships with the client; this copy stays off (remove it from " + root + "/mods)" );
+		if( !client_folder &&
+		    std::find( m_client_mods.begin( ), m_client_mods.end( ), manifest.m_id ) != m_client_mods.end( ) )
+			return fail( "a mod with the id \"" + manifest.m_id +
+			             "\" ships with the client; this copy stays off (remove it from " + root + "/mods)" );
 
 		// the Mods screen's switch; read once, so a change waits for the next start.
 		if( m_services.m_config ) {
 			failed.m_switch           = add_switch( *m_services.m_config, manifest.m_id, manifest.m_name );
-			failed.m_enabled_at_start = failed.m_switch == invalid_setting || m_services.m_config->toggle( failed.m_switch );
+			failed.m_enabled_at_start = failed.m_switch == invalid_setting ||
+			                            m_services.m_config->toggle( failed.m_switch );
 		}
 		const std::uint32_t wanted = ( manifest.m_api_major << 16 ) | manifest.m_api_minor;
 		if( !P2SR_API_COMPATIBLE( P2SR_API_VERSION, wanted ) )
-			return fail( "made for mod API " + std::to_string( manifest.m_api_major ) + "." + std::to_string( manifest.m_api_minor ) + "; this client offers " +
+			return fail( "made for mod API " + std::to_string( manifest.m_api_major ) + "." +
+			             std::to_string( manifest.m_api_minor ) + "; this client offers " +
 			             std::to_string( P2SR_API_VERSION_MAJOR ) + "." + std::to_string( P2SR_API_VERSION_MINOR ) );
 		if( !supports_platform( manifest ) )
 			return fail( std::string( "not made for " ) + current_platform( ) );
 
 		// a native mod is first-party only when its library hashes to the
-		// build's entry for it, wherever it sits (#979): the one hash it gets,
+		// build's entry for it, wherever it sits: the one hash it gets,
 		// taken before the switch so a switched-off one still shows as built in.
-		const std::string library_path = manifest.native( ) ? folder + "/" + native_library( manifest ) : std::string( );
+		const std::string library_path = manifest.native( ) ? folder + "/" + native_library( manifest )
+		                                                    : std::string( );
 		if( manifest.native( ) ) {
-			const first_party_mod_t* list = m_services.m_first_party_mods ? m_services.m_first_party_mods : build_first_party_mods( );
+			const first_party_mod_t* list = m_services.m_first_party_mods ? m_services.m_first_party_mods
+			                                                              : build_first_party_mods( );
 			file_sha256( library_path, failed.m_sha256 );
 			failed.m_first_party = !failed.m_sha256.empty( ) && first_party( list, manifest.m_id, failed.m_sha256 );
 		}
@@ -1074,7 +1150,8 @@ namespace p2sr::mods {
 
 		// what the manifest declares is there for content and native mods alike.
 		for( const mod_document_t& screen : manifest.m_screens ) {
-			const p2sr_screen_info_t info{ sizeof( p2sr_screen_info_t ), screen.m_id.c_str( ), screen.m_document.c_str( ), screen.m_title.c_str( ) };
+			const p2sr_screen_info_t info{ sizeof( p2sr_screen_info_t ), screen.m_id.c_str( ),
+			                               screen.m_document.c_str( ), screen.m_title.c_str( ) };
 			api_access_t::add_screen( &mod, &info );
 		}
 		if( Ui* ui = m_services.m_ui ) {
@@ -1091,9 +1168,12 @@ namespace p2sr::mods {
 		if( manifest.native( ) ) {
 			instance.m_library_path = library_path;
 			instance.m_library      = os::load_library( library_path.c_str( ) );
-			const auto  init        = instance.m_library ? reinterpret_cast< p2sr_mod_init_fn_t >( os::library_symbol( instance.m_library, P2SR_MOD_INIT_NAME ) ) : nullptr;
-			std::string reason      = !instance.m_library ? "the library couldn't be loaded" : !init ? "the library has no " P2SR_MOD_INIT_NAME
-			                                                                                         : "";
+			const auto  init        = instance.m_library ? reinterpret_cast< p2sr_mod_init_fn_t >(
+                                                       os::library_symbol( instance.m_library, P2SR_MOD_INIT_NAME ) )
+			                                             : nullptr;
+			std::string reason      = !instance.m_library ? "the library couldn't be loaded"
+			                          : !init             ? "the library has no " P2SR_MOD_INIT_NAME
+			                                              : "";
 
 			// listeners added during init already count as the mod's own.
 			instance.m_initialised = true;
@@ -1121,9 +1201,11 @@ namespace p2sr::mods {
 		// a HUD element's document loads when it is added, and binds to the
 		// mod's data model only if that exists by then. A native mod's init is
 		// where its values (and so the model) are made, so the declared
-		// elements come after it, not before (#586).
+		// elements come after it, not before.
 		for( const mod_document_t& element : manifest.m_hud_elements ) {
-			const p2sr_hud_element_info_t info{ sizeof( p2sr_hud_element_info_t ), element.m_id.c_str( ), element.m_document.c_str( ), element.m_title.c_str( ), element.m_x, element.m_y };
+			const p2sr_hud_element_info_t info{
+			    sizeof( p2sr_hud_element_info_t ), element.m_id.c_str( ), element.m_document.c_str( ),
+			    element.m_title.c_str( ),          element.m_x,           element.m_y };
 			api_access_t::add_hud_element( &mod, &info );
 		}
 
@@ -1156,7 +1238,7 @@ namespace p2sr::mods {
 		for( const std::string& element : instance.m_hud )
 			api_access_t::drop_hud_element( &instance, element );
 		if( Ui* ui = m_services.m_ui ) {
-			// taken away, not just closed: a reload adds them again (#762).
+			// taken away, not just closed: a reload adds them again.
 			for( const std::string& screen : instance.m_screens )
 				ui->remove_screen( screen.c_str( ) );
 			for( const std::string& stylesheet : instance.m_stylesheets )
@@ -1209,17 +1291,17 @@ namespace p2sr::mods {
 		}
 		for( mod_status_t& status : all ) {
 			const Config* config = m_services.m_config;
-			status.m_enabled     = status.m_switch == invalid_setting || !config ? status.m_enabled_at_start : config->toggle( status.m_switch );
+			status.m_enabled     = status.m_switch == invalid_setting || !config ? status.m_enabled_at_start
+			                                                                     : config->toggle( status.m_switch );
 		}
-		std::sort( all.begin( ), all.end( ), []( const mod_status_t& left, const mod_status_t& right ) {
-			return left.m_id < right.m_id;
-		} );
+		std::sort( all.begin( ), all.end( ),
+		           []( const mod_status_t& left, const mod_status_t& right ) { return left.m_id < right.m_id; } );
 		return all;
 	}
 
 	bool ModLoader::unverified_loaded( ) const noexcept {
 		for( const std::unique_ptr< instance_t >& instance : m_mods ) {
-			// a first-party mod's library is the one the build shipped (#979).
+			// a first-party mod's library is the one the build shipped.
 			if( instance->m_status.m_loaded && instance->m_manifest.native( ) && !instance->m_status.m_first_party )
 				return true;
 		}
@@ -1284,18 +1366,26 @@ namespace p2sr::mods {
 			loaded += mod.m_loaded ? 1 : 0;
 
 		char line[ 512 ];
-		std::snprintf( line, sizeof( line ), "[p2sr]   mods: %u found, %u loaded%s%s", static_cast< unsigned >( all.size( ) ), static_cast< unsigned >( loaded ),
-		               m_services.m_safe_mode ? ", safe mode" : "", unverified_loaded( ) ? ", unverified mods loaded" : "" );
+		std::snprintf( line, sizeof( line ), "[p2sr]   mods: %u found, %u loaded%s%s",
+		               static_cast< unsigned >( all.size( ) ), static_cast< unsigned >( loaded ),
+		               m_services.m_safe_mode ? ", safe mode" : "",
+		               unverified_loaded( ) ? ", unverified mods loaded" : "" );
 		print( context, line );
 		for( const mod_status_t& mod : all ) {
 			const mod_state_t state  = mod_state( mod );
-			const std::string reason = state == mod_state_t::failed ? mod.m_error : state == mod_state_t::off ? mod.m_off
-			                                                                                                  : std::string( );
-			const std::string detail = !reason.empty( ) ? reason : state == mod_state_t::loaded ? mod.m_status_text
-			                                                                                    : std::string( );
-			std::snprintf( line, sizeof( line ), "[p2sr]     %-24s %-8s %-8s %s%s%s%s%s", mod.m_id.c_str( ), mod.m_version.empty( ) ? "-" : mod.m_version.c_str( ),
-			               mod.m_native ? "native" : "content", mod_state_name( state ), mod.m_native && !mod.m_first_party ? " (unverified)" : "", detail.empty( ) ? "" : ": ", detail.c_str( ),
-			               switch_pending( mod ) ? ( mod.m_enabled ? " (on from the next start)" : " (off from the next start)" ) : "" );
+			const std::string reason = state == mod_state_t::failed ? mod.m_error
+			                           : state == mod_state_t::off  ? mod.m_off
+			                                                        : std::string( );
+			const std::string detail = !reason.empty( )               ? reason
+			                           : state == mod_state_t::loaded ? mod.m_status_text
+			                                                          : std::string( );
+			std::snprintf( line, sizeof( line ), "[p2sr]     %-24s %-8s %-8s %s%s%s%s%s", mod.m_id.c_str( ),
+			               mod.m_version.empty( ) ? "-" : mod.m_version.c_str( ), mod.m_native ? "native" : "content",
+			               mod_state_name( state ), mod.m_native && !mod.m_first_party ? " (unverified)" : "",
+			               detail.empty( ) ? "" : ": ", detail.c_str( ),
+			               switch_pending( mod )
+			                   ? ( mod.m_enabled ? " (on from the next start)" : " (off from the next start)" )
+			                   : "" );
 			print( context, line );
 		}
 	}
@@ -1338,7 +1428,8 @@ namespace p2sr::mods {
 		if( existing != invalid_setting )
 			return existing;
 
-		return config.add( { keep_text( setting ), "client", "Mods", keep_text( name.empty( ) ? id : name ), "Loads this mod when the client starts.", setting_type_t::toggle, 1.0, 0.0, 0.0,
+		return config.add( { keep_text( setting ), "client", "Mods", keep_text( name.empty( ) ? id : name ),
+		                     "Loads this mod when the client starts.", setting_type_t::toggle, 1.0, 0.0, 0.0,
 		                     nullptr } );
 	}
 }

@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-// sharing a HUD layout or a trigger set (#616): what it holds, as a short
+// sharing a HUD layout or a trigger set: what it holds, as a short
 // code a player copies into a chat or saves as a file, and back. A code is
 // one line, p2sr.<kind>.<version>.<data>.<check>: the data is the payload
 // (the layout's or the set's own text) in URL-safe base64 without padding,
@@ -43,7 +43,8 @@ namespace p2sr::share {
 	// the payload of a code of this kind, at most version. blanks anywhere
 	// (a chat that wraps it) and backticks around it (a chat's code block)
 	// are ignored. found is the code's kind and its version, when it has them.
-	decode_t decode( const std::string& text, kind_t kind, std::int32_t version, std::string& payload, kind_t& found_kind, std::int32_t& found_version );
+	decode_t decode( const std::string& text, kind_t kind, std::int32_t version, std::string& payload,
+	                 kind_t& found_kind, std::int32_t& found_version );
 
 	// the sentence a player reads when decode refuses a code meant for
 	// kind; empty for ok.
@@ -70,7 +71,8 @@ namespace p2sr::share {
 	// writes the code into the folder as <file_stem( name )><suffix>, or
 	// with " 2", " 3", ... when the name is taken, making the folder when
 	// needed. path is the file written; false when it couldn't be.
-	bool save_file( const char* user_data, kind_t kind, const std::string& name, const std::string& code, std::string& path );
+	bool save_file( const char* user_data, kind_t kind, const std::string& name, const std::string& code,
+	                std::string& path );
 
 	// one shared file of a kind.
 	struct file_t {

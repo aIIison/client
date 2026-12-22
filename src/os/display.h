@@ -22,12 +22,14 @@ namespace p2sr::os {
 	// adds a size to a list kept sorted by width, then height, without
 	// duplicates. false when it is there already, the list is full or the
 	// size isn't positive. portable, so both OSes and the tests share it.
-	inline bool add_display_size( display_size_t* sizes, std::size_t capacity, std::size_t& count, std::int32_t width, std::int32_t height ) noexcept {
+	inline bool add_display_size( display_size_t* sizes, std::size_t capacity, std::size_t& count, std::int32_t width,
+	                              std::int32_t height ) noexcept {
 		if( !sizes || width <= 0 || height <= 0 )
 			return false;
 
 		std::size_t place = 0;
-		while( place < count && ( sizes[ place ].m_width < width || ( sizes[ place ].m_width == width && sizes[ place ].m_height < height ) ) )
+		while( place < count && ( sizes[ place ].m_width < width ||
+		                          ( sizes[ place ].m_width == width && sizes[ place ].m_height < height ) ) )
 			++place;
 		if( place < count && sizes[ place ].m_width == width && sizes[ place ].m_height == height )
 			return false;

@@ -37,30 +37,49 @@ namespace p2sr::settings {
 			return false;
 
 		bool bound = true;
-		bound      = bound && ui.bind_event( m_model, "key", []( void* context, const char* const* arguments, std::size_t count ) {
-                            std::int32_t key{ };
-                            std::int32_t shift{ };
-                            argument_number( arguments, count, shift, 1 );
-                            if( argument_number( arguments, count, key ) )
-                                panel_of( context ).key( key, shift != 0 ); }, this );
-		bound      = bound && ui.bind_toggle( m_model, "run_locked", &m_run_locked );
-		bound      = bound && ui.bind_event( m_model, "practice", []( void* context, const char* const*, std::size_t ) { panel_of( context ).switch_to_practice( ); }, this );
-		bound      = bound && ui.bind_event( m_model, "close", []( void* context, const char* const*, std::size_t ) { panel_of( context ).close( ); }, this );
+		bound      = bound && ui.bind_event(
+                             m_model, "key",
+                             []( void* context, const char* const* arguments, std::size_t count ) {
+                                 std::int32_t key{ };
+                                 std::int32_t shift{ };
+                                 argument_number( arguments, count, shift, 1 );
+                                 if( argument_number( arguments, count, key ) )
+                                     panel_of( context ).key( key, shift != 0 );
+                             },
+                             this );
+		bound = bound && ui.bind_toggle( m_model, "run_locked", &m_run_locked );
+		bound = bound &&
+		        ui.bind_event(
+		            m_model, "practice",
+		            []( void* context, const char* const*, std::size_t ) { panel_of( context ).switch_to_practice( ); },
+		            this );
+		bound = bound &&
+		        ui.bind_event(
+		            m_model, "close",
+		            []( void* context, const char* const*, std::size_t ) { panel_of( context ).close( ); }, this );
 
 		// Edit triggers is a button on the Trigger tools heading: the editor
 		// closes the panel and the menu, and says why when it can't open.
 		if( m_sources.m_edit_triggers ) {
-			bound = bound && m_sources.m_settings->set_heading_button( trigger_section, "Edit triggers", []( void* context ) {
-				                                                      auto& panel = panel_of( context );
-				                                                      panel.close( );
-				                                                      return panel.m_sources.m_edit_triggers( panel.m_sources.m_context ); }, this );
+			bound = bound && m_sources.m_settings->set_heading_button(
+			                     trigger_section, "Edit triggers",
+			                     []( void* context ) {
+				                     auto& panel = panel_of( context );
+				                     panel.close( );
+				                     return panel.m_sources.m_edit_triggers( panel.m_sources.m_context );
+			                     },
+			                     this );
 		}
 
 		if( m_sources.m_edit_viewsnaps ) {
-			bound = bound && m_sources.m_settings->set_heading_button( practice_tools_section, "Edit viewsnaps", []( void* context ) {
-				                                                      auto& panel = panel_of( context );
-				                                                      panel.close( );
-				                                                      return panel.m_sources.m_edit_viewsnaps( panel.m_sources.m_context ); }, this );
+			bound = bound && m_sources.m_settings->set_heading_button(
+			                     practice_tools_section, "Edit viewsnaps",
+			                     []( void* context ) {
+				                     auto& panel = panel_of( context );
+				                     panel.close( );
+				                     return panel.m_sources.m_edit_viewsnaps( panel.m_sources.m_context );
+			                     },
+			                     this );
 		}
 
 		bound = bound && ui.add_screen( screen_id, document );
@@ -120,18 +139,20 @@ namespace p2sr::settings {
 		return where;
 	}
 
-	// the sections show where they apply (#1212): Run mode hides the practice
+	// the sections show where they apply: Run mode hides the practice
 	// ones and says once where they are; a change (the pause menu's switch, a
 	// partner joining) lays the rows out again, and a section that comes
 	// fades in. Compared field by field, so nothing changes while still.
 	void SessionPanel::refresh_where( ) {
 		const session_where_t where = where_now( );
-		if( where.m_practice == m_where.m_practice && where.m_coop == m_where.m_coop && where.m_coop_chamber == m_where.m_coop_chamber && where.m_hosting == m_where.m_hosting && std::strcmp( where.m_map, m_where.m_map ) == 0 )
+		if( where.m_practice == m_where.m_practice && where.m_coop == m_where.m_coop &&
+		    where.m_coop_chamber == m_where.m_coop_chamber && where.m_hosting == m_where.m_hosting &&
+		    std::strcmp( where.m_map, m_where.m_map ) == 0 )
 			return;
 
 		// the first section (Run) stays as it is; every row after it waits
 		// a frame unseen, then fades in, as a new section or one that moved
-		// down (#1219).
+		// down.
 		const SettingsModel& rows  = m_sources.m_settings->page_model( );
 		const std::size_t    count = rows.listed_count( ) ? *rows.listed_count( ) : 0;
 		std::size_t          kept  = count;
@@ -172,9 +193,10 @@ namespace p2sr::settings {
 		panel.m_fresh = false;
 		panel.settle( );
 		panel.refresh_where( );
-		// a tool's bind ran while the panel shows: its row follows (#1102).
+		// a tool's bind ran while the panel shows: its row follows.
 		panel.m_sources.m_settings->refresh_tools( );
-		if( map_started( event ) && ( !panel.m_sources.m_active || panel.m_sources.m_active( panel.m_sources.m_context ) ) )
+		if( map_started( event ) &&
+		    ( !panel.m_sources.m_active || panel.m_sources.m_active( panel.m_sources.m_context ) ) )
 			return;
 
 		panel.close( );

@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-// the HUD layouts' file, <user data>/hud_layouts.json (#1330): per layout
+// the HUD layouts' file, <user data>/hud_layouts.json: per layout
 // its name and the elements that differ from their defaults, each with only
 // the fields that differ, so a better default in a later release reaches
 // every element the player left alone:
@@ -44,10 +44,12 @@ namespace p2sr::hud {
 	// the fields of a placement and its values that differ from the
 	// fallback placement and the table's defaults; an object without
 	// members when none do.
-	json::value_t element_fields( const placement_t& placement, const placement_t& fallback, const option_table_t& table, const option_values_t& values );
+	json::value_t element_fields( const placement_t& placement, const placement_t& fallback,
+	                              const option_table_t& table, const option_values_t& values );
 
 	// the fields onto a placement and values (usually the defaults): a
 	// field missing, of the wrong type, or with a value the element doesn't
 	// take leaves what is there.
-	void read_fields( const json::value_t& fields, const option_table_t& table, placement_t& placement, option_values_t& values );
+	void read_fields( const json::value_t& fields, const option_table_t& table, placement_t& placement,
+	                  option_values_t& values );
 }

@@ -59,9 +59,10 @@ namespace p2sr {
 	}
 
 	bool SoundReload::supported( const game::engine_signatures_t& signatures ) noexcept {
-		return signatures.sound_stop_all && signatures.sound_purge && signatures.sound_cache_init && signatures.sound_wave_cache_flush &&
-		       signatures.sound_mutex_module && signatures.thread_mutex_lock_export &&
-		       signatures.thread_mutex_unlock_export && signatures.sound_max_channels && signatures.audio_source_cache_unload_slot;
+		return signatures.sound_stop_all && signatures.sound_purge && signatures.sound_cache_init &&
+		       signatures.sound_wave_cache_flush && signatures.sound_mutex_module &&
+		       signatures.thread_mutex_lock_export && signatures.thread_mutex_unlock_export &&
+		       signatures.sound_max_channels && signatures.audio_source_cache_unload_slot;
 	}
 
 	bool SoundReload::install( const Module& engine, const game::engine_signatures_t& signatures ) {
@@ -93,7 +94,8 @@ namespace p2sr {
 		const Address waves    = flush.operand( signatures.xref_sound_wave_cache_flush_cache );
 		const bool    inside   = engine.contains( mutex ) && engine.contains( count, sizeof( int ) ) &&
 		                    engine.contains( list, sizeof( std::int16_t ) * signatures.sound_max_channels ) &&
-		                    engine.contains( channels, sizeof( sdk::channel_t ) * signatures.sound_max_channels ) && engine.contains( sounds, sizeof( sdk::sfx_table_map_t ) ) &&
+		                    engine.contains( channels, sizeof( sdk::channel_t ) * signatures.sound_max_channels ) &&
+		                    engine.contains( sounds, sizeof( sdk::sfx_table_map_t ) ) &&
 		                    engine.contains( cache, sizeof( void* ) ) && engine.contains( waves, sizeof( void* ) );
 		if( !inside )
 			return false;

@@ -41,13 +41,11 @@ namespace p2sr {
 		RECT m_destination{ };
 	};
 
-	bool scaled_viewport_rect( const D3DVIEWPORT9&    viewport,
-	                           const D3DSURFACE_DESC& target,
-	                           float                  scale,
-	                           viewport_scale_t&      result ) noexcept;
+	bool scaled_viewport_rect( const D3DVIEWPORT9& viewport, const D3DSURFACE_DESC& target, float scale,
+	                           viewport_scale_t& result ) noexcept;
 
 	// mat_viewportscale is below 1: the only case the scaled-view path, the
-	// zero-size clamp and the CommitSetViewports patch take effect (#1014).
+	// zero-size clamp and the CommitSetViewports patch take effect.
 	bool viewport_scale_active( float scale ) noexcept;
 
 	// clamp a degenerate 0-size viewport to one pixel so D3D9 does not silently
@@ -59,9 +57,7 @@ namespace p2sr {
 	// branches (je short), and expected runs from the match to the end of the
 	// second, as code has it; patched has both branches NOP'd. false unless
 	// the signature has exactly two.
-	bool viewport_commit_patch( const std::uint8_t*          code,
-	                            const char*                  signature,
-	                            std::vector< std::uint8_t >& expected,
+	bool viewport_commit_patch( const std::uint8_t* code, const char* signature, std::vector< std::uint8_t >& expected,
 	                            std::vector< std::uint8_t >& patched );
 
 	// p2boost's DisplayAdjustments: restores two display controls that Portal
@@ -178,9 +174,7 @@ namespace p2sr {
 		bool apply_viewport_scale( IDirect3DDevice9* device, const viewport_scale_t& view );
 		bool ensure_upscale_target( IDirect3DDevice9* device, LONG width, LONG height );
 		void clear_back_buffer_rects( IDirect3DDevice9* device, const D3DRECT* rects, DWORD count );
-		bool copy_back_buffer( IDirect3DDevice9*    device,
-		                       const RECT*          source,
-		                       const RECT*          destination,
+		bool copy_back_buffer( IDirect3DDevice9* device, const RECT* source, const RECT* destination,
 		                       D3DTEXTUREFILTERTYPE filter );
 		bool restore_back_buffer( IDirect3DDevice9* device );
 		bool draw_fullscreen_copy( IDirect3DDevice9* device, float curve, float intensity );

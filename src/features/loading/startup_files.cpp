@@ -88,7 +88,8 @@ namespace p2sr::loading {
 
 		// named after the mark, so a changed one is written again.
 		char name[ 48 ];
-		std::snprintf( name, sizeof( name ), "/startup_title_%08x.vtf", static_cast< unsigned >( crc32( png.data( ), png.size( ) ) ) );
+		std::snprintf( name, sizeof( name ), "/startup_title_%08x.vtf",
+		               static_cast< unsigned >( crc32( png.data( ), png.size( ) ) ) );
 		const std::string background = folder + "/startup_background.vtf";
 		const std::string title      = folder + name;
 

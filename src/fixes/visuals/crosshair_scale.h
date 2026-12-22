@@ -32,7 +32,7 @@ namespace p2sr {
 	// for the tests.
 	crosshair_sizes_t scaled_crosshair( const crosshair_sizes_t& stock, float scale ) noexcept;
 
-	// crosshair_pixels (#773, #1484, docs/re/crosshair.md): the game draws
+	// crosshair_pixels (docs/re/crosshair.md): the game draws
 	// its crosshair (the quickinfo panel's dots and portal brackets) at fixed
 	// pixel sizes, 21 pixels across, so it covers less of a taller window.
 	// The row is a size N: the crosshair is drawn N pixels across, its
@@ -68,8 +68,8 @@ namespace p2sr {
 		void set_reference_height( int height );
 
 		// the stock portal brackets drawn at scale 0, so not at all, while a
-		// custom quickhud (#774) is on or the portal indicator is hidden
-		// (#953); the built panels take it at once, and a value set before
+		// custom quickhud is on or the portal indicator is hidden;
+		// the built panels take it at once, and a value set before
 		// install when it installs.
 		void set_hide_brackets( bool hide );
 

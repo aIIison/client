@@ -17,16 +17,20 @@
 #include <utility>
 
 namespace p2sr::boards {
-	void format_run_status( run_status_t status, std::size_t split_count, bool from_board, char* buffer, std::size_t size ) noexcept {
+	void format_run_status( run_status_t status, std::size_t split_count, bool from_board, char* buffer,
+	                        std::size_t size ) noexcept {
 		if( !buffer || size == 0 )
 			return;
 
 		switch( status ) {
 		case run_status_t::ready:
 			if( from_board )
-				std::snprintf( buffer, size, split_count == 1 ? "%u split from the board" : "%u splits from the board", static_cast< unsigned >( split_count ) );
+				std::snprintf( buffer, size, split_count == 1 ? "%u split from the board" : "%u splits from the board",
+				               static_cast< unsigned >( split_count ) );
 			else
-				std::snprintf( buffer, size, split_count == 1 ? "%u split from the run's demo" : "%u splits from the run's demo", static_cast< unsigned >( split_count ) );
+				std::snprintf( buffer, size,
+				               split_count == 1 ? "%u split from the run's demo" : "%u splits from the run's demo",
+				               static_cast< unsigned >( split_count ) );
 			return;
 		case run_status_t::fetching:
 		case run_status_t::matching:
@@ -73,7 +77,8 @@ namespace p2sr::boards {
 		// after the first " - " (another category's name), else all of it.
 		const char* segment_rule( const char* segment, const std::string& set_name ) noexcept {
 			const std::size_t length = set_name.size( );
-			if( length > 0 && std::strncmp( segment, set_name.c_str( ), length ) == 0 && std::strncmp( segment + length, " - ", 3 ) == 0 )
+			if( length > 0 && std::strncmp( segment, set_name.c_str( ), length ) == 0 &&
+			    std::strncmp( segment + length, " - ", 3 ) == 0 )
 				return segment + length + 3;
 
 			const char* separator = std::strstr( segment, " - " );
@@ -81,17 +86,19 @@ namespace p2sr::boards {
 		}
 
 		bool split_rule( const triggers::trigger_set_t& set, const triggers::rule_t& rule ) noexcept {
-			return ( rule.m_action == triggers::action_t::inherit ? set.m_default_action : rule.m_action ) == triggers::action_t::split;
+			return ( rule.m_action == triggers::action_t::inherit ? set.m_default_action : rule.m_action ) ==
+			       triggers::action_t::split;
 		}
 
-		// an older category's name for one player's split (#1112): "Ground B"
+		// an older category's name for one player's split: "Ground B"
 		// and "Ground O", or "Start Catapult - Blue", are "<checkpoint>
 		// Blue" or "<checkpoint> Orange" in today's sets. empty for any
 		// other name. "Flags 1" and "Flags 2" name the first and the second
 		// player to flag, not a colour, so they stay unmatched.
 		std::string player_alias( const char* name ) {
-			constexpr const char* endings[][ 2 ]{ { " B", " Blue" }, { " O", " Orange" }, { " - Blue", " Blue" }, { " - Orange", " Orange" } };
-			const std::size_t     length = std::strlen( name );
+			constexpr const char* endings[][ 2 ]{
+			    { " B", " Blue" }, { " O", " Orange" }, { " - Blue", " Blue" }, { " - Orange", " Orange" } };
+			const std::size_t length = std::strlen( name );
 			for( const auto& ending : endings ) {
 				const std::size_t size = std::strlen( ending[ 0 ] );
 				if( length > size && std::strcmp( name + length - size, ending[ 0 ] ) == 0 )
@@ -115,7 +122,8 @@ namespace p2sr::boards {
 		}
 	}
 
-	std::size_t match_segments( const triggers::trigger_set_t& set, const leaderboard::segment_t* segments, std::size_t count, split_t* splits, std::size_t capacity ) {
+	std::size_t match_segments( const triggers::trigger_set_t& set, const leaderboard::segment_t* segments,
+	                            std::size_t count, split_t* splits, std::size_t capacity ) {
 		if( !segments || !splits || capacity == 0 )
 			return 0;
 
@@ -150,9 +158,9 @@ namespace p2sr::boards {
 		}
 		// renamed rules: one segment per split rule, then the finish. a
 		// guess, so only for a set the run's demo can't replay: the player's
-		// own zones have other names than the boards' category and its rules
-		// (#918), and the demo gives their exact times. never for a coop set
-		// with one player's rules, whose order changes between runs (#1112).
+		// own zones have other names than the boards' category and its rules,
+		// and the demo gives their exact times. never for a coop set
+		// with one player's rules, whose order changes between runs.
 		if( matched > 0 || rules == 0 || count != rules + 1 || triggers::replayable( set ) || has_player_rules( set ) )
 			return matched;
 
@@ -178,8 +186,8 @@ namespace p2sr::boards {
 		return false;
 	}
 
-	run_status_t board_splits( const char* user_data, const char* map, const leaderboard::segment_t* segments, std::size_t count, split_t* splits, std::size_t capacity,
-	                           std::size_t& split_count ) {
+	run_status_t board_splits( const char* user_data, const char* map, const leaderboard::segment_t* segments,
+	                           std::size_t count, split_t* splits, std::size_t capacity, std::size_t& split_count ) {
 		split_count = 0;
 		if( !user_data || !map || !splits )
 			return run_status_t::unmatched;
@@ -238,7 +246,8 @@ namespace p2sr::boards {
 
 	// ---- reading a demo -------------------------------------------------------
 
-	void demo_path( const demos::demo_position_t* positions, std::size_t count, std::vector< timer::path_point_t >& path ) {
+	void demo_path( const demos::demo_position_t* positions, std::size_t count,
+	                std::vector< timer::path_point_t >& path ) {
 		path.clear( );
 		if( !positions || count == 0 )
 			return;
@@ -254,8 +263,10 @@ namespace p2sr::boards {
 		}
 	}
 
-	run_status_t replay_demo( const char* path, const char* user_data, const char* map, std::int32_t final_ticks, split_t* splits, std::size_t capacity,
-	                          std::size_t& count, std::vector< timer::path_point_t >& run_path, std::int32_t* run_start, const char* game_root, std::string* unjudged ) {
+	run_status_t replay_demo( const char* path, const char* user_data, const char* map, std::int32_t final_ticks,
+	                          split_t* splits, std::size_t capacity, std::size_t& count,
+	                          std::vector< timer::path_point_t >& run_path, std::int32_t* run_start,
+	                          const char* game_root, std::string* unjudged ) {
 		count = 0;
 		run_path.clear( );
 		if( unjudged )
@@ -269,7 +280,8 @@ namespace p2sr::boards {
 		const auto*                           data    = reinterpret_cast< const std::uint8_t* >( bytes.data( ) );
 		const cm_map_t*                       chamber = find_cm_map( map );
 		std::vector< demos::demo_position_t > positions;
-		if( !demos::read_run_positions( data, bytes.size( ), chamber != nullptr, final_ticks, positions ) || positions.empty( ) )
+		if( !demos::read_run_positions( data, bytes.size( ), chamber != nullptr, final_ticks, positions ) ||
+		    positions.empty( ) )
 			return run_status_t::unreadable;
 		if( run_start )
 			*run_start = positions.front( ).m_tick;
@@ -292,9 +304,11 @@ namespace p2sr::boards {
 
 			const bool enough = judged_enough( set, judged );
 			if( enough )
-				count = triggers::replay_splits( set, timer::cm_category, points.data( ), points.size( ), events.data( ), events.size( ), splits, capacity );
+				count = triggers::replay_splits( set, timer::cm_category, points.data( ), points.size( ),
+				                                 events.data( ), events.size( ), splits, capacity );
 			if( unjudged )
-				*unjudged = unjudged_names( set, enough ? judged : std::vector< judgement_t >( set.m_rules.size( ), judgement_t::unjudged ) );
+				*unjudged = unjudged_names(
+				    set, enough ? judged : std::vector< judgement_t >( set.m_rules.size( ), judgement_t::unjudged ) );
 			if( count > 0 )
 				return run_status_t::ready;
 		}
@@ -350,7 +364,8 @@ namespace p2sr::boards {
 		return !segments.empty( ) && queue( key, none, segments, no_time );
 	}
 
-	bool RunReader::queue( const run_key_t& key, std::string& path, std::vector< leaderboard::segment_t >& segments, std::int32_t final_ticks ) {
+	bool RunReader::queue( const run_key_t& key, std::string& path, std::vector< leaderboard::segment_t >& segments,
+	                       std::int32_t final_ticks ) {
 		if( m_user_data.empty( ) )
 			return false;
 
@@ -359,9 +374,7 @@ namespace p2sr::boards {
 		if( !m_worker.joinable( ) ) {
 			m_stop = false;
 			try {
-				m_worker = std::thread( [ this ] {
-					work( );
-				} );
+				m_worker = std::thread( [ this ] { work( ); } );
 			} catch( const std::system_error& ) {
 				return false;
 			}
@@ -458,9 +471,12 @@ namespace p2sr::boards {
 				if( map >= 0 && static_cast< std::size_t >( map ) < cm_map_count ) {
 					const char* file = cm_maps[ map ].m_file;
 					if( job->m_path.empty( ) )
-						status = board_splits( m_user_data.c_str( ), file, job->m_segments.data( ), job->m_segments.size( ), job->m_splits.data( ), job->m_splits.size( ), count );
+						status = board_splits( m_user_data.c_str( ), file, job->m_segments.data( ),
+						                       job->m_segments.size( ), job->m_splits.data( ), job->m_splits.size( ),
+						                       count );
 					else
-						status = replay_demo( job->m_path.c_str( ), m_user_data.c_str( ), file, job->m_final_ticks, job->m_splits.data( ), job->m_splits.size( ), count, job->m_run_path );
+						status = replay_demo( job->m_path.c_str( ), m_user_data.c_str( ), file, job->m_final_ticks,
+						                      job->m_splits.data( ), job->m_splits.size( ), count, job->m_run_path );
 				}
 			} catch( const std::bad_alloc& ) {
 				status = job->m_path.empty( ) ? run_status_t::unmatched : run_status_t::unreadable;
@@ -480,18 +496,24 @@ namespace p2sr::boards {
 	namespace {
 		// a board entry's run: the demo Watch would play of it, or none, and
 		// that runner's changelog id.
-		run_key_t entry_key( std::size_t index, const leaderboard::board_entry_t& entry, leaderboard::source_t source ) noexcept {
+		run_key_t entry_key( std::size_t index, const leaderboard::board_entry_t& entry,
+		                     leaderboard::source_t source ) noexcept {
 			const leaderboard::runner_t* runner = demo_runner( entry );
-			return { static_cast< std::int32_t >( index ), runner ? runner->m_demo_id : 0, source, runner ? runner->m_changelog_id : 0 };
+			return { static_cast< std::int32_t >( index ), runner ? runner->m_demo_id : 0, source,
+			         runner ? runner->m_changelog_id : 0 };
 		}
 
 		// runs without a demo share their key, so their row tells them apart.
-		bool same_row( const run_key_t& key, const board_row_t& row, const run_key_t& other, const board_row_t& other_row ) noexcept {
-			return same_run( key, other ) && ( key.m_demo != 0 || ( std::strcmp( row.m_name, other_row.m_name ) == 0 && std::strcmp( row.m_time, other_row.m_time ) == 0 ) );
+		bool same_row( const run_key_t& key, const board_row_t& row, const run_key_t& other,
+		               const board_row_t& other_row ) noexcept {
+			return same_run( key, other ) &&
+			       ( key.m_demo != 0 || ( std::strcmp( row.m_name, other_row.m_name ) == 0 &&
+			                              std::strcmp( row.m_time, other_row.m_time ) == 0 ) );
 		}
 	}
 
-	bool Boards::compared_run( std::size_t index, timer::comparison_t comparison, run_key_t& key, board_row_t& row, std::int32_t& ticks, bool& world_record ) {
+	bool Boards::compared_run( std::size_t index, timer::comparison_t comparison, run_key_t& key, board_row_t& row,
+	                           std::int32_t& ticks, bool& world_record ) {
 		const map_board_t&  board  = m_boards[ index ];
 		const chosen_run_t& chosen = m_chosen[ index ];
 		if( comparison == timer::comparison_t::board_run && chosen.m_set ) {
@@ -517,10 +539,11 @@ namespace p2sr::boards {
 		return true;
 	}
 
-	// the player's own entry on a known board (#360): found by their Steam ID.
+	// the player's own entry on a known board: found by their Steam ID.
 	bool Boards::own_run( std::size_t index, run_key_t& key, board_row_t& row, std::int32_t& ticks ) const {
 		const map_board_t& board = m_boards[ index ];
-		const std::int32_t you   = board.m_known ? find_entry( board.m_entries.data( ), board.m_entries.size( ), m_profile ) : -1;
+		const std::int32_t you =
+		    board.m_known ? find_entry( board.m_entries.data( ), board.m_entries.size( ), m_profile ) : -1;
 		if( you < 0 )
 			return false;
 
@@ -547,7 +570,8 @@ namespace p2sr::boards {
 
 		++m_revision;
 		++m_runs_revision;
-		if( key.m_changelog > 0 && key.m_source == leaderboard::source_t::new_boards && m_sources.m_leaderboard && m_sources.m_user_data ) {
+		if( key.m_changelog > 0 && key.m_source == leaderboard::source_t::new_boards && m_sources.m_leaderboard &&
+		    m_sources.m_user_data ) {
 			request_run( key, true, fetch );
 			return;
 		}
@@ -573,7 +597,8 @@ namespace p2sr::boards {
 				m_runs.forget( fetch.m_key );
 		}
 		// taken again: forgetting the replaced run may have freed this entry.
-		fetch.m_request      = segments ? source->request_segments( key.m_changelog ) : source->request_demo( key.m_demo, key.m_source );
+		fetch.m_request      = segments ? source->request_segments( key.m_changelog )
+		                                : source->request_demo( key.m_demo, key.m_source );
 		fetch.m_key          = key;
 		run_status_t& status = m_runs.take( key ).m_status;
 		if( fetch.m_request != invalid_board_request )
@@ -593,7 +618,8 @@ namespace p2sr::boards {
 		++m_runs_revision;
 		// the boards' segments go to the worker; without any (or offline), the demo.
 		cached_run_t& run = m_runs.take( fetch.m_key );
-		if( ( result.m_status == board_status_t::ok || result.m_status == board_status_t::stale ) && m_reader.match( fetch.m_key, result.m_segments ) )
+		if( ( result.m_status == board_status_t::ok || result.m_status == board_status_t::stale ) &&
+		    m_reader.match( fetch.m_key, result.m_segments ) )
 			run.m_status = run_status_t::matching;
 		else
 			request_run( fetch.m_key, false, fetch );
@@ -608,9 +634,12 @@ namespace p2sr::boards {
 		++m_runs_revision;
 		cached_run_t& run = m_runs.take( fetch.m_key );
 		if( result.m_status != board_status_t::ok || result.m_demo_path.empty( ) )
-			run.m_status = result.m_status == board_status_t::offline ? run_status_t::offline : run_status_t::download_failed;
+			run.m_status = result.m_status == board_status_t::offline ? run_status_t::offline
+			                                                          : run_status_t::download_failed;
 		else
-			run.m_status = m_reader.read( fetch.m_key, result.m_demo_path, run_ticks( fetch.m_key ) ) ? run_status_t::reading : run_status_t::unreadable;
+			run.m_status = m_reader.read( fetch.m_key, result.m_demo_path, run_ticks( fetch.m_key ) )
+			                   ? run_status_t::reading
+			                   : run_status_t::unreadable;
 	}
 
 	// a job the worker finished: segments that named none of the split
@@ -620,8 +649,10 @@ namespace p2sr::boards {
 		++m_runs_revision;
 		const cached_run_t* run = m_runs.find( key );
 		if( run && run->m_status == run_status_t::unmatched )
-			request_run( key, false, same_run( key, m_own_fetch.m_key ) ? m_own_fetch : same_run( key, m_view_fetch.m_key ) ? m_view_fetch
-			                                                                                                                : m_compare_fetch );
+			request_run( key, false,
+			             same_run( key, m_own_fetch.m_key )    ? m_own_fetch
+			             : same_run( key, m_view_fetch.m_key ) ? m_view_fetch
+			                                                   : m_compare_fetch );
 	}
 
 	// every run fetch and the own run's demo stop; a run still out is
@@ -659,7 +690,8 @@ namespace p2sr::boards {
 	}
 
 	std::int32_t Boards::run_ticks( const run_key_t& key ) {
-		const leaderboard::board_entry_t* entry = key.m_map >= 0 ? demo_entry( static_cast< std::size_t >( key.m_map ), key.m_demo ) : nullptr;
+		const leaderboard::board_entry_t* entry =
+		    key.m_map >= 0 ? demo_entry( static_cast< std::size_t >( key.m_map ), key.m_demo ) : nullptr;
 		return entry ? ticks_from_centiseconds( entry->m_score, default_interval_per_tick ) : no_time;
 	}
 
@@ -678,11 +710,13 @@ namespace p2sr::boards {
 		++m_revision;
 	}
 
-	run_status_t Boards::run_demo( const char* map, timer::comparison_t comparison, robot_t robot, char* path, std::size_t size ) {
+	run_status_t Boards::run_demo( const char* map, timer::comparison_t comparison, robot_t robot, char* path,
+	                               std::size_t size ) {
 		return slot_demo( m_ghost_demo, map, comparison, robot, path, size, nullptr );
 	}
 
-	run_status_t Boards::partner_demo( const char* map, timer::comparison_t comparison, robot_t robot, char* path, std::size_t size, std::int32_t* ticks ) {
+	run_status_t Boards::partner_demo( const char* map, timer::comparison_t comparison, robot_t robot, char* path,
+	                                   std::size_t size, std::int32_t* ticks ) {
 		// nothing else may have asked for this map's board yet (the
 		// Practice screen doesn't); asking again within its age is free.
 		if( map_board_t* board = m_enabled ? find_board( map ) : nullptr )
@@ -718,7 +752,9 @@ namespace p2sr::boards {
 		if( m_role_demo.m_failure != run_status_t::ready )
 			return m_role_demo.m_failure;
 		if( m_role_demo.m_request == invalid_board_request ) {
-			m_role_demo.m_request = m_sources.m_leaderboard ? m_sources.m_leaderboard->request_demo( demo, board->m_source ) : invalid_board_request;
+			m_role_demo.m_request = m_sources.m_leaderboard
+			                            ? m_sources.m_leaderboard->request_demo( demo, board->m_source )
+			                            : invalid_board_request;
 			if( m_role_demo.m_request == invalid_board_request ) {
 				m_role_demo.m_failure = run_status_t::download_failed;
 				return m_role_demo.m_failure;
@@ -733,7 +769,8 @@ namespace p2sr::boards {
 		if( !board || !board->m_known || demo <= 0 )
 			return false;
 
-		const leaderboard::board_entry_t* entry = demo_entry( static_cast< std::size_t >( board - m_boards.data( ) ), demo );
+		const leaderboard::board_entry_t* entry = demo_entry( static_cast< std::size_t >( board - m_boards.data( ) ),
+		                                                      demo );
 		return entry && compare( map, static_cast< std::int32_t >( entry - board->m_entries.data( ) ) );
 	}
 
@@ -747,7 +784,8 @@ namespace p2sr::boards {
 			++m_runs_revision;
 	}
 
-	run_status_t Boards::slot_demo( demo_slot_t& slot, const char* map, timer::comparison_t comparison, robot_t robot, char* path, std::size_t size, std::int32_t* ticks ) {
+	run_status_t Boards::slot_demo( demo_slot_t& slot, const char* map, timer::comparison_t comparison, robot_t robot,
+	                                char* path, std::size_t size, std::int32_t* ticks ) {
 		map_board_t* board = m_enabled ? find_board( map ) : nullptr;
 		if( !board || !path || size == 0 )
 			return run_status_t::unknown;
@@ -757,7 +795,9 @@ namespace p2sr::boards {
 		board_row_t       row{ };
 		std::int32_t      run_ticks{ };
 		bool              world_record{ };
-		const bool        found = comparison == timer::comparison_t::personal_best ? own_run( index, key, row, run_ticks ) : compared_run( index, comparison, key, row, run_ticks, world_record );
+		const bool        found = comparison == timer::comparison_t::personal_best
+		                              ? own_run( index, key, row, run_ticks )
+		                              : compared_run( index, comparison, key, row, run_ticks, world_record );
 		if( !found )
 			return run_status_t::unknown;
 
@@ -789,7 +829,8 @@ namespace p2sr::boards {
 		if( slot.m_failure != run_status_t::ready )
 			return slot.m_failure;
 		if( slot.m_request == invalid_board_request ) {
-			slot.m_request = m_sources.m_leaderboard ? m_sources.m_leaderboard->request_demo( key.m_demo, key.m_source ) : invalid_board_request;
+			slot.m_request = m_sources.m_leaderboard ? m_sources.m_leaderboard->request_demo( key.m_demo, key.m_source )
+			                                         : invalid_board_request;
 			if( slot.m_request == invalid_board_request ) {
 				slot.m_failure = run_status_t::download_failed;
 				return slot.m_failure;
@@ -810,7 +851,8 @@ namespace p2sr::boards {
 		if( !slot.m_path.empty( ) )
 			learn_robots( slot.m_key.m_map, slot.m_key.m_demo, slot.m_path );
 		else
-			slot.m_failure = result.m_status == board_status_t::offline ? run_status_t::offline : run_status_t::download_failed;
+			slot.m_failure = result.m_status == board_status_t::offline ? run_status_t::offline
+			                                                            : run_status_t::download_failed;
 	}
 
 	bool Boards::be_row( const char* map, std::int32_t row ) {
@@ -879,7 +921,8 @@ namespace p2sr::boards {
 		return nullptr;
 	}
 
-	bool Boards::find_run( const char* map, timer::comparison_t comparison, timer::board_run_t& run, run_fetch_t& own, run_fetch_t& compared ) {
+	bool Boards::find_run( const char* map, timer::comparison_t comparison, timer::board_run_t& run, run_fetch_t& own,
+	                       run_fetch_t& compared ) {
 		run.m_ticks        = no_time;
 		run.m_label[ 0 ]   = '\0';
 		run.m_split_count  = 0;
@@ -893,7 +936,7 @@ namespace p2sr::boards {
 		board_row_t       row{ };
 		bool              world_record{ };
 
-		// the player's own run, the PB when it beats the local one (#360).
+		// the player's own run, the PB when it beats the local one.
 		if( comparison == timer::comparison_t::personal_best ) {
 			if( !own_run( index, key, row, run.m_ticks ) ) {
 				ask( index, false );
@@ -919,7 +962,8 @@ namespace p2sr::boards {
 
 	// what the timer measures against for one run: its label, and its splits
 	// or path once known. any board entry's run works the same way.
-	void Boards::fill_run( const run_key_t& key, const board_row_t& row, bool world_record, timer::board_run_t& run, run_fetch_t& fetch ) {
+	void Boards::fill_run( const run_key_t& key, const board_row_t& row, bool world_record, timer::board_run_t& run,
+	                       run_fetch_t& fetch ) {
 		if( world_record )
 			std::snprintf( run.m_label, sizeof( run.m_label ), "%s (WR)", row.m_name );
 		else
@@ -935,7 +979,8 @@ namespace p2sr::boards {
 				run.m_splits[ split ] = cached->m_splits[ split ];
 		}
 		if( cached->m_status == run_status_t::path_only && run.m_path ) {
-			run.m_path_count = cached->m_path.size( ) < run.m_path_capacity ? cached->m_path.size( ) : run.m_path_capacity;
+			run.m_path_count = cached->m_path.size( ) < run.m_path_capacity ? cached->m_path.size( )
+			                                                                : run.m_path_capacity;
 			if( run.m_path_count > 0 )
 				std::memcpy( run.m_path, cached->m_path.data( ), run.m_path_count * sizeof( timer::path_point_t ) );
 		}
@@ -950,22 +995,26 @@ namespace p2sr::boards {
 		board_row_t  row{ };
 		std::int32_t ticks{ };
 		bool         world_record{ };
-		if( !compared_run( static_cast< std::size_t >( board - m_boards.data( ) ), comparison, key, row, ticks, world_record ) )
+		if( !compared_run( static_cast< std::size_t >( board - m_boards.data( ) ), comparison, key, row, ticks,
+		                   world_record ) )
 			return false;
 
 		const cached_run_t* run = known_run( key, m_compare_fetch );
 		char                note[ 96 ];
-		format_run_status( run ? run->m_status : run_status_t::unknown, run ? run->m_count : 0, run && run->m_from_board, note, sizeof( note ) );
+		format_run_status( run ? run->m_status : run_status_t::unknown, run ? run->m_count : 0,
+		                   run && run->m_from_board, note, sizeof( note ) );
 		std::snprintf( line, size, "%s %s (%s): %s", row.m_name, row.m_time, row.m_rank, note );
 		for( std::size_t split = 0; run && run->m_status == run_status_t::ready && split < run->m_count; ++split ) {
 			char       time[ 16 ];
 			const auto used = std::strlen( line );
 			timer::format_time( run->m_splits[ split ].m_ticks, time, sizeof( time ) );
-			std::snprintf( line + used, size - used, "%s%s %s", split == 0 ? "; " : ", ", run->m_splits[ split ].m_name, time );
+			std::snprintf( line + used, size - used, "%s%s %s", split == 0 ? "; " : ", ", run->m_splits[ split ].m_name,
+			               time );
 		}
 		if( run && run->m_status == run_status_t::path_only ) {
 			const auto used = std::strlen( line );
-			std::snprintf( line + used, size - used, "; path %u points", static_cast< unsigned >( run->m_path.size( ) ) );
+			std::snprintf( line + used, size - used, "; path %u points",
+			               static_cast< unsigned >( run->m_path.size( ) ) );
 		}
 
 		return true;
@@ -986,15 +1035,18 @@ namespace p2sr::boards {
 
 		const cached_run_t* run = known_run( key, m_compare_fetch );
 		panel.m_comparing       = true;
-		std::snprintf( panel.m_compare, sizeof( panel.m_compare ), "Your splits compare against %s \xC2\xB7 %s (%s)", row.m_name, row.m_time, row.m_rank );
-		format_run_status( run ? run->m_status : run_status_t::unknown, run ? run->m_count : 0, run && run->m_from_board, panel.m_compare_note, sizeof( panel.m_compare_note ) );
+		std::snprintf( panel.m_compare, sizeof( panel.m_compare ), "Your splits compare against %s \xC2\xB7 %s (%s)",
+		               row.m_name, row.m_time, row.m_rank );
+		format_run_status( run ? run->m_status : run_status_t::unknown, run ? run->m_count : 0,
+		                   run && run->m_from_board, panel.m_compare_note, sizeof( panel.m_compare_note ) );
 
 		const map_board_t& board = m_boards[ index ];
 		for( std::size_t shown = 0; shown < panel.m_count; ++shown ) {
 			board_row_t&      candidate = panel.m_rows[ shown ];
 			const std::size_t entry     = static_cast< std::size_t >( candidate.m_entry );
 			if( entry < board.m_entries.size( ) )
-				candidate.m_compared = same_row( key, row, entry_key( index, board.m_entries[ entry ], board.m_source ), candidate );
+				candidate.m_compared = same_row( key, row, entry_key( index, board.m_entries[ entry ], board.m_source ),
+				                                 candidate );
 		}
 	}
 }

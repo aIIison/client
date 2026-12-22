@@ -20,13 +20,15 @@ namespace p2sr {
 
 	bool OcclusionSkip::install( const portal2_modules_t& modules ) {
 		const game::fixes_signatures_t* game = game::fixes( );
-		if( m_instance || m_call.installed( ) || !modules.m_engine || !modules.m_client || !game || !game->world_occluder_count )
+		if( m_instance || m_call.installed( ) || !modules.m_engine || !modules.m_client || !game ||
+		    !game->world_occluder_count )
 			return false;
 
 		// RecomputeOccluderEdgeList reads host_state.worldbrush and walks its
 		// occluders; the signature also pins the numoccluders offset.
 		const Address world = modules.m_engine.find( game->world_occluder_count );
-		m_world_brush       = world ? world.operand< sdk::worldbrushdata_t* const* >( game->xref_world_brush_pointer ) : nullptr;
+		m_world_brush       = world ? world.operand< sdk::worldbrushdata_t* const* >( game->xref_world_brush_pointer )
+		                            : nullptr;
 		if( !m_world_brush )
 			return false;
 
@@ -63,7 +65,8 @@ namespace p2sr {
 			m_instance = nullptr;
 	}
 
-	int P2SR_THISCALL_HOOK OcclusionSkip::ExtractOccluded( void* leaf_system P2SR_EDX, int count, void* renderables, void* infos ) {
+	int P2SR_THISCALL_HOOK OcclusionSkip::ExtractOccluded( void* leaf_system P2SR_EDX, int count, void* renderables,
+	                                                       void* infos ) {
 		OcclusionSkip* instance = m_instance;
 		if( !instance || !instance->m_original )
 			return count;

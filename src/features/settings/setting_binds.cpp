@@ -39,7 +39,9 @@ namespace p2sr::settings {
 
 	std::string value_text( double value ) {
 		char       buffer[ 32 ];
-		const auto end = std::to_chars( buffer, buffer + sizeof( buffer ), static_cast< float >( value ), std::chars_format::general ).ptr;
+		const auto end = std::to_chars( buffer, buffer + sizeof( buffer ), static_cast< float >( value ),
+		                                std::chars_format::general )
+		                     .ptr;
 
 		return { buffer, end };
 	}
@@ -52,8 +54,8 @@ namespace p2sr::settings {
 		std::istringstream words{ setting };
 		std::string        name, first, second, more;
 		value_pair_t       parsed{ };
-		if( !( words >> name >> first >> second ) || words >> more || !setting_word( name ) || !parse_decimal( first.c_str( ), parsed.m_first ) ||
-		    !parse_decimal( second.c_str( ), parsed.m_second ) )
+		if( !( words >> name >> first >> second ) || words >> more || !setting_word( name ) ||
+		    !parse_decimal( first.c_str( ), parsed.m_first ) || !parse_decimal( second.c_str( ), parsed.m_second ) )
 			return false;
 
 		parsed.m_name = name;
@@ -65,7 +67,8 @@ namespace p2sr::settings {
 		return std::fabs( value - pair.m_first ) <= std::fabs( value - pair.m_second ) ? pair.m_second : pair.m_first;
 	}
 
-	bool press_value( bind_kind_t kind, const value_pair_t& pair, double value, bool pressed, double& result ) noexcept {
+	bool press_value( bind_kind_t kind, const value_pair_t& pair, double value, bool pressed,
+	                  double& result ) noexcept {
 		switch( kind ) {
 		case bind_kind_t::values:
 			result = other_value( pair, value );

@@ -179,7 +179,8 @@ namespace p2sr::triggers {
 	// files only exec the others) through import_sar, each set's source filled
 	// with base_upstream, commit and the file's path in the checkout. false
 	// with the file and the message for the first file that doesn't import.
-	bool import_upstream( const char* checkout, const char* commit, std::vector< trigger_set_t >& sets, std::string& error );
+	bool import_upstream( const char* checkout, const char* commit, std::vector< trigger_set_t >& sets,
+	                      std::string& error );
 
 	// the upstream commit a base folder holds, kept as upstream_file next to
 	// its map files (util/upstream.h).
@@ -196,7 +197,8 @@ namespace p2sr::triggers {
 	// upstream_file. false with the reason for a map with two categories
 	// or a file that can't be written. shared by tools/triggers_import and
 	// the online update.
-	bool write_base( const std::vector< trigger_set_t >& sets, const upstream_commit_t& commit, const std::string& folder, std::string& error );
+	bool write_base( const std::vector< trigger_set_t >& sets, const upstream_commit_t& commit,
+	                 const std::string& folder, std::string& error );
 
 	// what install_base did.
 	using base_install_t = upstream::install_t;
@@ -253,7 +255,7 @@ namespace p2sr::triggers {
 		void* m_context;
 	};
 
-	// a listener that sends split rules to the CM timer (#12). start, stop,
+	// a listener that sends split rules to the CM timer. start, stop,
 	// pause and resume stay with the game's own CM timer there; categories
 	// timed entirely by triggers come with fullgame (3.7).
 	listener_t timer_listener( timer::Timer& timer ) noexcept;
@@ -267,7 +269,7 @@ namespace p2sr::triggers {
 		vector_t     m_position;
 	};
 
-	// the split times a set gives a recorded run (#256): the level starts on
+	// the split times a set gives a recorded run: the level starts on
 	// the first point's tick, then zone rules are matched point by point, as
 	// on_state does in the game. split ticks count from the set's start (its
 	// load start rule). positions are all a recording gives here, so a set
@@ -277,13 +279,14 @@ namespace p2sr::triggers {
 	// skipped, since the run's final time comes from the boards. returns the
 	// split count, 0 when the set never starts. loads the set: not for the
 	// frame path.
-	std::size_t replay_splits( const trigger_set_t& set, const char* category, const replay_point_t* points, std::size_t count, split_t* splits, std::size_t capacity );
+	std::size_t replay_splits( const trigger_set_t& set, const char* category, const replay_point_t* points,
+	                           std::size_t count, split_t* splits, std::size_t capacity );
 
 	// whether replay_splits can judge every rule of the set from positions,
 	// so a run's demo gives its exact split times.
 	bool replayable( const trigger_set_t& set ) noexcept;
 
-	// what else a recorded run shows (#1146): an entity rule's input
+	// what else a recorded run shows: an entity rule's input
 	// reaching its entity (m_rule), or else a portal placed.
 	struct replay_event_t {
 		std::int32_t  m_tick;
@@ -297,8 +300,9 @@ namespace p2sr::triggers {
 	// the point of their tick. every rule is matched: a rule nothing judges
 	// (judged_rule) never fires, so the caller decides whether that leaves
 	// the splits right (demo_rules.h).
-	std::size_t replay_splits( const trigger_set_t& set, const char* category, const replay_point_t* points, std::size_t count, const replay_event_t* events,
-	                           std::size_t events_count, split_t* splits, std::size_t capacity );
+	std::size_t replay_splits( const trigger_set_t& set, const char* category, const replay_point_t* points,
+	                           std::size_t count, const replay_event_t* events, std::size_t events_count,
+	                           split_t* splits, std::size_t capacity );
 
 	// whether positions alone judge rule: a load or zone rule, or a flags
 	// or end rule that only stops the run (skipped: the boards have the
@@ -357,7 +361,7 @@ namespace p2sr::triggers {
 			return m_revision;
 		}
 
-		// how far the set got, as a savestate saw it (#619): the practice
+		// how far the set got, as a savestate saw it: the practice
 		// tools keep one per savestate, and a load puts it back so the rules
 		// that fired after the save fire again.
 		struct progress_t {
@@ -408,7 +412,7 @@ namespace p2sr::triggers {
 
 		// entity inputs are heard only while the active set has a rule for
 		// one: the engine formats each input for its listeners, and maps send
-		// many a tick (#761).
+		// many a tick.
 		void listen_inputs( );
 
 		Events*                     m_events{ };

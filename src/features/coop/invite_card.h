@@ -7,8 +7,8 @@
 #include <cstddef>
 #include <cstdint>
 
-// a friend's coop invite as a card on the main menu and the pause menu
-// (#816): the newest pending invite, one per friend, with Accept and
+// a friend's coop invite as a card on the main menu and the pause menu:
+// the newest pending invite, one per friend, with Accept and
 // Dismiss, so an invite never needs the Steam overlay or the coop lobby.
 // Accept joins the friend's session the way the game's own invite accept
 // does (MatchLobby::join); the game leaves the map or session the player is

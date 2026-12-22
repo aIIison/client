@@ -29,7 +29,8 @@ namespace p2sr::os {
 			return result;
 		}
 
-		void run_dialog( file_pick_t& pick, const std::wstring& title, const std::wstring& label, const std::wstring& extension, bool multiple ) {
+		void run_dialog( file_pick_t& pick, const std::wstring& title, const std::wstring& label,
+		                 const std::wstring& extension, bool multiple ) {
 			const HRESULT com = CoInitializeEx( nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE );
 			if( FAILED( com ) ) {
 				pick.m_problem = "COM couldn't be set up: " + system_error_text( static_cast< unsigned long >( com ) );
@@ -39,14 +40,16 @@ namespace p2sr::os {
 
 			pick_status_t    status = pick_status_t::unavailable;
 			IFileOpenDialog* dialog{ };
-			HRESULT          result = CoCreateInstance( CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS( &dialog ) );
+			HRESULT          result = CoCreateInstance( CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER,
+			                                            IID_PPV_ARGS( &dialog ) );
 			if( SUCCEEDED( result ) ) {
 				const std::wstring      pattern = L"*." + extension;
 				const COMDLG_FILTERSPEC types[]{ { label.c_str( ), pattern.c_str( ) } };
 
 				FILEOPENDIALOGOPTIONS options{ };
 				dialog->GetOptions( &options );
-				dialog->SetOptions( options | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST | FOS_PATHMUSTEXIST | ( multiple ? FOS_ALLOWMULTISELECT : 0 ) );
+				dialog->SetOptions( options | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST | FOS_PATHMUSTEXIST |
+				                    ( multiple ? FOS_ALLOWMULTISELECT : 0 ) );
 				dialog->SetFileTypes( 1, types );
 				dialog->SetDefaultExtension( extension.c_str( ) );
 				dialog->SetTitle( title.c_str( ) );
@@ -80,7 +83,8 @@ namespace p2sr::os {
 				dialog->Release( );
 			}
 			if( status == pick_status_t::unavailable && pick.m_problem.empty( ) )
-				pick.m_problem = "the file dialog couldn't be shown: " + system_error_text( static_cast< unsigned long >( result ) );
+				pick.m_problem = "the file dialog couldn't be shown: " +
+				                 system_error_text( static_cast< unsigned long >( result ) );
 
 			CoUninitialize( );
 			pick.m_status.store( status, std::memory_order_release );
@@ -88,11 +92,13 @@ namespace p2sr::os {
 	}
 
 	namespace {
-		std::shared_ptr< const file_pick_t > start_pick( const char* title, const char* filter_label, const char* extension, bool multiple ) {
+		std::shared_ptr< const file_pick_t > start_pick( const char* title, const char* filter_label,
+		                                                 const char* extension, bool multiple ) {
 			auto pick = std::make_shared< file_pick_t >( );
 			try {
-				std::thread{ [ pick, title = to_wide( title ? title : "" ), label = to_wide( filter_label ? filter_label : "" ), extension = to_wide( extension ? extension : "" ),
-				               multiple ] {
+				std::thread{ [ pick, title = to_wide( title ? title : "" ),
+				               label     = to_wide( filter_label ? filter_label : "" ),
+				               extension = to_wide( extension ? extension : "" ), multiple ] {
 					run_dialog( *pick, title, label, extension, multiple );
 				} }.detach( );
 			} catch( ... ) {
@@ -104,11 +110,13 @@ namespace p2sr::os {
 		}
 	}
 
-	std::shared_ptr< const file_pick_t > pick_file( const char* title, const char* filter_label, const char* extension ) {
+	std::shared_ptr< const file_pick_t > pick_file( const char* title, const char* filter_label,
+	                                                const char* extension ) {
 		return start_pick( title, filter_label, extension, false );
 	}
 
-	std::shared_ptr< const file_pick_t > pick_files( const char* title, const char* filter_label, const char* extension ) {
+	std::shared_ptr< const file_pick_t > pick_files( const char* title, const char* filter_label,
+	                                                 const char* extension ) {
 		return start_pick( title, filter_label, extension, true );
 	}
 }

@@ -11,12 +11,9 @@ namespace p2sr::speedrun {
 		// the plan's table). Solo Co-op is a miscellaneous category with no
 		// subcategory; its Dual Control filter is left off, so every run shows.
 		constexpr board_key_t board_keys[]{
-		    { "sp", "jzd33ndn", "9l7x7xzn", "z196dyy1" },
-		    { "sp_sla", "jzd33ndn", "9l7x7xzn", "p12r4mdl" },
-		    { "coop_amc", "l9kv40kg", "38dj54e8", "mln3x8nq" },
-		    { "coop_any", "l9kv40kg", "38dj54e8", "81074vpl" },
-		    { "coop_all", "l9kv40kg", "38dj54e8", "4lxwjer1" },
-		    { "solo", "prkl4wdn", nullptr, nullptr },
+		    { "sp", "jzd33ndn", "9l7x7xzn", "z196dyy1" },       { "sp_sla", "jzd33ndn", "9l7x7xzn", "p12r4mdl" },
+		    { "coop_amc", "l9kv40kg", "38dj54e8", "mln3x8nq" }, { "coop_any", "l9kv40kg", "38dj54e8", "81074vpl" },
+		    { "coop_all", "l9kv40kg", "38dj54e8", "4lxwjer1" }, { "solo", "prkl4wdn", nullptr, nullptr },
 		};
 
 		bool is_alnum( char c ) noexcept {
@@ -42,7 +39,8 @@ namespace p2sr::speedrun {
 		// a run's players: either its own embedded objects ({ "data": [...] },
 		// a run read on its own) or references looked up in the board's
 		// embedded players, which list a player once for every run of theirs.
-		bool read_runners( const json::value_t& players, const json::value_t* embedded, std::vector< runner_t >& runners ) {
+		bool read_runners( const json::value_t& players, const json::value_t* embedded,
+		                   std::vector< runner_t >& runners ) {
 			if( players.m_type == json::type_t::object ) {
 				const json::value_t* data = json::member( players, "data" );
 				if( !data || data->m_type != json::type_t::array )
@@ -60,7 +58,8 @@ namespace p2sr::speedrun {
 				bool       found = false;
 				for( std::size_t at = 0; embedded && at < embedded->m_items.size( ) && !found; ++at ) {
 					const json::value_t& player = embedded->m_items[ at ];
-					if( ( json::text( player, "rel" ) == "guest" ) == guest && json::text( player, guest ? "name" : "id" ) == key ) {
+					if( ( json::text( player, "rel" ) == "guest" ) == guest &&
+					    json::text( player, guest ? "name" : "id" ) == key ) {
 						runners.push_back( runner_from( player ) );
 						found = true;
 					}
@@ -141,7 +140,8 @@ namespace p2sr::speedrun {
 		if( !key || top <= 0 )
 			return { };
 
-		std::string url = std::string{ api_base } + "/leaderboards/" + game_id + "/category/" + key->m_category + "?top=" + std::to_string( top ) + "&embed=players";
+		std::string url = std::string{ api_base } + "/leaderboards/" + game_id + "/category/" + key->m_category +
+		                  "?top=" + std::to_string( top ) + "&embed=players";
 		if( key->m_variable )
 			url += std::string{ "&var-" } + key->m_variable + "=" + key->m_value;
 		return url;

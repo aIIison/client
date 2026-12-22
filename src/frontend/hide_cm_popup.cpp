@@ -46,13 +46,15 @@ namespace p2sr {
 		if( equal_without_case( command.Arg( 0 ), "+leaderboard" ) )
 			return true;
 		// the game reads the first argument as a number: 0 closes, anything else opens.
-		return equal_without_case( command.Arg( 0 ), "leaderboard_open" ) && command.ArgC( ) > 1 && std::atoi( command.Arg( 1 ) ) != 0;
+		return equal_without_case( command.Arg( 0 ), "leaderboard_open" ) && command.ArgC( ) > 1 &&
+		       std::atoi( command.Arg( 1 ) ) != 0;
 	}
 
 	// a line in the console and the log for each popup kept away: at most a
 	// couple per chamber, and the game tests read it.
 	void HideCmPopup::dropped( const sdk::CCommand& command ) {
-		console_detail( "[p2sr] hide_cm_popup: kept the stock popup closed (%s %s)\n", command.Arg( 0 ), command.Arg( 1 ) );
+		console_detail( "[p2sr] hide_cm_popup: kept the stock popup closed (%s %s)\n", command.Arg( 0 ),
+		                command.Arg( 1 ) );
 	}
 
 	void HideCmPopup::fail( const char* why ) {
@@ -75,10 +77,12 @@ namespace p2sr {
 		// the game thread is the only one that runs the handler, and it is
 		// this one, so the original is in place before the next call.
 		if( !m_cheat_session.install( handler, prologue, reinterpret_cast< void* >( &cheat_session ) ) ) {
-			problem( "the client's ChallengeModeCheatSession handler couldn't be hooked; the stock cheated-run popup stays" );
+			problem( "the client's ChallengeModeCheatSession handler couldn't be hooked; the stock cheated-run popup "
+			         "stays" );
 			return false;
 		}
-		m_cheat_session_original.store( reinterpret_cast< cheat_session_fn_t >( m_cheat_session.trampoline( ) ), std::memory_order_release );
+		m_cheat_session_original.store( reinterpret_cast< cheat_session_fn_t >( m_cheat_session.trampoline( ) ),
+		                                std::memory_order_release );
 		return true;
 	}
 
@@ -87,10 +91,12 @@ namespace p2sr {
 			fail( "the engine's VEngineCvar007 wasn't found; the stock challenge mode popups stay" );
 			return false;
 		}
-		if( !m_open.install( cvar, "leaderboard_open", &leaderboard_open ) || !m_show.install( cvar, "+leaderboard", &show_leaderboard ) ) {
+		if( !m_open.install( cvar, "leaderboard_open", &leaderboard_open ) ||
+		    !m_show.install( cvar, "+leaderboard", &show_leaderboard ) ) {
 			m_open.remove( );
 			m_show.remove( );
-			fail( "leaderboard_open or +leaderboard isn't a console command of this game; the stock challenge mode popups stay" );
+			fail( "leaderboard_open or +leaderboard isn't a console command of this game; the stock challenge mode "
+			      "popups stay" );
 			return false;
 		}
 		return true;
@@ -110,7 +116,8 @@ namespace p2sr {
 		hide->hook( hide->m_sources.m_cvar( hide->m_sources.m_context ) );
 
 		const game::frontend_signatures_t& names = game::portal2_frontend_signatures( );
-		hide->hook_cheat_session( client.find( names.challenge_mode_cheat_session ).as< void* >( ), names.challenge_mode_cheat_session_prologue );
+		hide->hook_cheat_session( client.find( names.challenge_mode_cheat_session ).as< void* >( ),
+		                          names.challenge_mode_cheat_session_prologue );
 	}
 
 	// the handler ignores the message (it carries no data); while the row is

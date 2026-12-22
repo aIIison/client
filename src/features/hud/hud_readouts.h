@@ -7,7 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// the HUD's readouts (#501): the player's position, angles and velocity, each
+// the HUD's readouts: the player's position, angles and velocity, each
 // axis a number with the element's decimal places. A value is kept as the
 // steps it shows (the number times 10^decimals, rounded), so the HUD formats
 // an axis only when what it shows changes. Pure functions on plain data, so
@@ -20,7 +20,7 @@ namespace p2sr::hud {
 	inline constexpr std::size_t max_readout_decimals{ 9 };
 
 	// the speedrun rules allow a position, angles or velocity HUD at most 2
-	// decimal places (sar_hud_precision 0 to 2, #596): Run mode shows at most
+	// decimal places (sar_hud_precision 0 to 2): Run mode shows at most
 	// that many, whatever the layout says; Practice up to max_readout_decimals.
 	inline constexpr std::size_t run_readout_decimals{ 2 };
 
@@ -42,8 +42,8 @@ namespace p2sr::hud {
 	// the em dash for no_reading.
 	void format_readout( std::int64_t steps, std::size_t decimals, char* buffer, std::size_t size ) noexcept;
 
-	// a shown number's width, in characters of its monospaced figures
-	// (#1206): as wide as its text, so no room is left around it, and steady
+	// a shown number's width, in characters of its monospaced figures:
+	// as wide as its text, so no room is left around it, and steady
 	// as its digits come and go. a longer text widens it at once; a shorter
 	// one narrows it only once texts that short have held for
 	// fit_hold_seconds, so a rate flickering between 99 and 100 doesn't make

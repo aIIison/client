@@ -97,7 +97,7 @@ namespace p2sr::ui_text_hit {
 }
 
 // the screen's size, for a drag that sizes something (the console's bottom
-// edge, #1228): mouse events (as for text-hit) inside an element that
+// edge): mouse events (as for text-hit) inside an element that
 // carries the attribute carry screen_height, the screen's height in pixels,
 // and dp_ratio, its pixels per dp (the Interface scale):
 //   <body screen-size="" data-event-mousemove="drag(ev.mouse_y, ev.screen_height, ev.dp_ratio)">
@@ -125,7 +125,8 @@ namespace p2sr {
 	// event argument index as a whole number. arguments arrive as text, and
 	// RmlUi may hand integers over as "3.000000". false, leaving value as it
 	// was, when the argument is missing or isn't a number.
-	inline bool argument_number( const char* const* arguments, std::size_t count, std::int32_t& value, std::size_t index = 0 ) noexcept {
+	inline bool argument_number( const char* const* arguments, std::size_t count, std::int32_t& value,
+	                             std::size_t index = 0 ) noexcept {
 		if( index >= count || !arguments || !arguments[ index ] )
 			return false;
 
@@ -139,13 +140,15 @@ namespace p2sr {
 	}
 
 	// event argument index as text; "" when it is missing.
-	inline const char* text_argument( const char* const* arguments, std::size_t count, std::size_t index = 0 ) noexcept {
+	inline const char* text_argument( const char* const* arguments, std::size_t count,
+	                                  std::size_t index = 0 ) noexcept {
 		return index < count && arguments && arguments[ index ] ? arguments[ index ] : "";
 	}
 
 	// event argument index as a number, fractions kept (a dp ratio). false,
 	// leaving value as it was, when the argument is missing or isn't a number.
-	inline bool argument_decimal( const char* const* arguments, std::size_t count, float& value, std::size_t index = 0 ) noexcept {
+	inline bool argument_decimal( const char* const* arguments, std::size_t count, float& value,
+	                              std::size_t index = 0 ) noexcept {
 		if( index >= count || !arguments || !arguments[ index ] )
 			return false;
 

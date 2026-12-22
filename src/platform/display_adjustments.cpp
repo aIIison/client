@@ -22,7 +22,8 @@ namespace p2sr {
 		constexpr std::size_t set_viewport_slot{ 47 };
 
 		bool same_rect( const RECT& left, const RECT& right ) noexcept {
-			return left.left == right.left && left.top == right.top && left.right == right.right && left.bottom == right.bottom;
+			return left.left == right.left && left.top == right.top && left.right == right.right &&
+			       left.bottom == right.bottom;
 		}
 	}
 
@@ -45,7 +46,8 @@ namespace p2sr {
 		return clamped;
 	}
 
-	bool viewport_commit_patch( const std::uint8_t* code, const char* signature, std::vector< std::uint8_t >& expected, std::vector< std::uint8_t >& patched ) {
+	bool viewport_commit_patch( const std::uint8_t* code, const char* signature, std::vector< std::uint8_t >& expected,
+	                            std::vector< std::uint8_t >& patched ) {
 		if( !code || !signature )
 			return false;
 
@@ -88,10 +90,8 @@ namespace p2sr {
 		return true;
 	}
 
-	bool scaled_viewport_rect( const D3DVIEWPORT9&    viewport,
-	                           const D3DSURFACE_DESC& target,
-	                           float                  scale,
-	                           viewport_scale_t&      result ) noexcept {
+	bool scaled_viewport_rect( const D3DVIEWPORT9& viewport, const D3DSURFACE_DESC& target, float scale,
+	                           viewport_scale_t& result ) noexcept {
 		if( scale <= 0.0f || scale >= 1.0f - gamma_epsilon || viewport.Width < 16 || viewport.Height < 16 )
 			return false;
 
@@ -109,15 +109,14 @@ namespace p2sr {
 		const LONG dest_bottom = static_cast< LONG >( viewport.Y + height );
 		if( dest_right < static_cast< LONG >( target.Width ) && static_cast< LONG >( target.Width ) - dest_right <= 2 )
 			width += static_cast< unsigned int >( static_cast< LONG >( target.Width ) - dest_right );
-		if( dest_bottom < static_cast< LONG >( target.Height ) && static_cast< LONG >( target.Height ) - dest_bottom <= 2 )
+		if( dest_bottom < static_cast< LONG >( target.Height ) &&
+		    static_cast< LONG >( target.Height ) - dest_bottom <= 2 )
 			height += static_cast< unsigned int >( static_cast< LONG >( target.Height ) - dest_bottom );
 
-		result.m_source      = { static_cast< LONG >( viewport.X ),
-		                         static_cast< LONG >( viewport.Y ),
+		result.m_source      = { static_cast< LONG >( viewport.X ), static_cast< LONG >( viewport.Y ),
 		                         static_cast< LONG >( viewport.X + viewport.Width ),
 		                         static_cast< LONG >( viewport.Y + viewport.Height ) };
-		result.m_destination = { static_cast< LONG >( viewport.X ),
-		                         static_cast< LONG >( viewport.Y ),
+		result.m_destination = { static_cast< LONG >( viewport.X ), static_cast< LONG >( viewport.Y ),
 		                         static_cast< LONG >( viewport.X + width ),
 		                         static_cast< LONG >( viewport.Y + height ) };
 		return true;
@@ -142,7 +141,8 @@ namespace p2sr {
 
 		m_instance = this;
 		// p2boost's r_intensity command; the Video page's row runs it.
-		m_commands.add( "r_intensity", "Scale final-frame RGB brightness (0.0 to 2.0, 1.0 neutral).", &IntensityCommand );
+		m_commands.add( "r_intensity", "Scale final-frame RGB brightness (0.0 to 2.0, 1.0 neutral).",
+		                &IntensityCommand );
 		// a cheat in the client module, so without this the Video page's
 		// Render scale couldn't set it outside sv_cheats. it only changes how
 		// the picture is drawn. remove( ) restores the flag.
@@ -160,14 +160,16 @@ namespace p2sr {
 		// the swap chain's mode now; every later change comes through Reset.
 		com_ptr< IDirect3DSwapChain9 > swap_chain;
 		D3DPRESENT_PARAMETERS          parameters{ };
-		if( SUCCEEDED( device->GetSwapChain( 0, swap_chain.put( ) ) ) && swap_chain && SUCCEEDED( swap_chain->GetPresentParameters( &parameters ) ) )
+		if( SUCCEEDED( device->GetSwapChain( 0, swap_chain.put( ) ) ) && swap_chain &&
+		    SUCCEEDED( swap_chain->GetPresentParameters( &parameters ) ) )
 			m_windowed.store( parameters.Windowed != FALSE, std::memory_order_relaxed );
 
 		m_device            = device;
 		void** set_viewport = vmt_slot( device, set_viewport_slot );
 		// published before the slot changes, so a hooked call never finds it unset.
 		if( set_viewport && *set_viewport != reinterpret_cast< void* >( &SetViewport ) )
-			m_original_set_viewport.store( reinterpret_cast< set_viewport_fn_t >( *set_viewport ), std::memory_order_release );
+			m_original_set_viewport.store( reinterpret_cast< set_viewport_fn_t >( *set_viewport ),
+			                               std::memory_order_release );
 		if( !m_set_viewport.install( set_viewport, reinterpret_cast< void* >( &SetViewport ) ) ) {
 			m_device = nullptr;
 			return false;
@@ -186,10 +188,11 @@ namespace p2sr {
 		// both falls through to the device dispatch so the degenerate rect
 		// reaches the device, where SetViewport clamps it to one pixel. only
 		// found here: sync_viewport_commit( ) applies it while the scale is
-		// below 1 (#1014).
+		// below 1.
 		const char*   signature = game::portal2_platform_signatures( ).viewport_commit_skip;
 		const Address commit    = modules.m_shader_api.find( signature );
-		if( commit && viewport_commit_patch( commit.as< const std::uint8_t* >( ), signature, m_viewport_commit_expected, m_viewport_commit_patched ) )
+		if( commit && viewport_commit_patch( commit.as< const std::uint8_t* >( ), signature, m_viewport_commit_expected,
+		                                     m_viewport_commit_patched ) )
 			m_viewport_commit_address = commit.as< void* >( );
 	}
 
@@ -199,7 +202,8 @@ namespace p2sr {
 		const bool wanted = m_viewport_commit_address && viewport_scale_active( m_viewport_scale->value_float( ) );
 		if( wanted == m_viewport_commit.installed( ) )
 			return;
-		if( wanted ? !m_viewport_commit.install( m_viewport_commit_address, m_viewport_commit_expected, m_viewport_commit_patched )
+		if( wanted ? !m_viewport_commit.install( m_viewport_commit_address, m_viewport_commit_expected,
+		                                         m_viewport_commit_patched )
 		           : !m_viewport_commit.remove( ) )
 			m_viewport_commit_address = nullptr;  // the bytes changed under us; stop trying.
 	}
@@ -235,7 +239,8 @@ namespace p2sr {
 
 		char*       end   = nullptr;
 		const float value = std::strtof( command.Arg( 1 ), &end );
-		if( command.ArgC( ) != 2 || end == command.Arg( 1 ) || *end != '\0' || std::isnan( value ) || value < min_intensity || value > max_intensity ) {
+		if( command.ArgC( ) != 2 || end == command.Arg( 1 ) || *end != '\0' || std::isnan( value ) ||
+		    value < min_intensity || value > max_intensity ) {
 			console_print( "[p2sr] usage: r_intensity <0.0..2.0>\n" );
 			return;
 		}
@@ -250,14 +255,8 @@ namespace p2sr {
 			return true;
 
 		release_resources( );
-		if( FAILED( device->CreateTexture( description.Width,
-		                                   description.Height,
-		                                   1,
-		                                   D3DUSAGE_RENDERTARGET,
-		                                   description.Format,
-		                                   D3DPOOL_DEFAULT,
-		                                   m_copy_texture.put( ),
-		                                   nullptr ) ) )
+		if( FAILED( device->CreateTexture( description.Width, description.Height, 1, D3DUSAGE_RENDERTARGET,
+		                                   description.Format, D3DPOOL_DEFAULT, m_copy_texture.put( ), nullptr ) ) )
 			return false;
 
 		m_copy_width  = description.Width;
@@ -282,14 +281,9 @@ namespace p2sr {
 		if( !back_buffer_description( device, description ) )
 			return false;
 
-		if( FAILED( device->CreateTexture( static_cast< UINT >( padded_width ),
-		                                   static_cast< UINT >( padded_height ),
-		                                   1,
-		                                   D3DUSAGE_RENDERTARGET,
-		                                   description.Format,
-		                                   D3DPOOL_DEFAULT,
-		                                   m_upscale_texture.put( ),
-		                                   nullptr ) ) )
+		if( FAILED( device->CreateTexture( static_cast< UINT >( padded_width ), static_cast< UINT >( padded_height ), 1,
+		                                   D3DUSAGE_RENDERTARGET, description.Format, D3DPOOL_DEFAULT,
+		                                   m_upscale_texture.put( ), nullptr ) ) )
 			return false;
 
 		m_upscale_width  = static_cast< unsigned int >( padded_width );
@@ -313,17 +307,15 @@ namespace p2sr {
 	}
 
 	bool DisplayAdjustments::ensure_gamma_resources( IDirect3DDevice9* device ) {
-		if( !m_gamma_shader &&
-		    FAILED( device->CreatePixelShader( reinterpret_cast< const DWORD* >( monitor_gamma_shader ), m_gamma_shader.put( ) ) ) )
+		if( !m_gamma_shader && FAILED( device->CreatePixelShader(
+		                           reinterpret_cast< const DWORD* >( monitor_gamma_shader ), m_gamma_shader.put( ) ) ) )
 			return false;
 		if( !m_state_block && FAILED( device->CreateStateBlock( D3DSBT_ALL, m_state_block.put( ) ) ) )
 			return false;
 		return true;
 	}
 
-	bool DisplayAdjustments::copy_back_buffer( IDirect3DDevice9*    device,
-	                                           const RECT*          source,
-	                                           const RECT*          destination,
+	bool DisplayAdjustments::copy_back_buffer( IDirect3DDevice9* device, const RECT* source, const RECT* destination,
 	                                           D3DTEXTUREFILTERTYPE filter ) {
 		const com_ptr< IDirect3DSurface9 > surface = back_buffer( device );
 		D3DSURFACE_DESC                    description{ };
@@ -332,9 +324,11 @@ namespace p2sr {
 		    FAILED( m_copy_texture->GetSurfaceLevel( 0, copy_surface.put( ) ) ) || !copy_surface )
 			return false;
 
-		const RECT  full_target{ 0, 0, static_cast< LONG >( description.Width ), static_cast< LONG >( description.Height ) };
+		const RECT  full_target{ 0, 0, static_cast< LONG >( description.Width ),
+                                static_cast< LONG >( description.Height ) };
 		const RECT* copy_destination = destination ? destination : &full_target;
-		return SUCCEEDED( device->StretchRect( surface.get( ), source, copy_surface.get( ), copy_destination, filter ) );
+		return SUCCEEDED(
+		    device->StretchRect( surface.get( ), source, copy_surface.get( ), copy_destination, filter ) );
 	}
 
 	bool DisplayAdjustments::restore_back_buffer( IDirect3DDevice9* device ) {
@@ -379,8 +373,10 @@ namespace p2sr {
 			return false;
 
 		const RECT stage_rect{ 1, 1, source_width + 1, source_height + 1 };
-		return SUCCEEDED( device->StretchRect( surface.get( ), &view.m_source, stage_surface.get( ), &stage_rect, D3DTEXF_NONE ) ) &&
-		       SUCCEEDED( device->StretchRect( stage_surface.get( ), &stage_rect, surface.get( ), &view.m_destination, D3DTEXF_LINEAR ) );
+		return SUCCEEDED( device->StretchRect( surface.get( ), &view.m_source, stage_surface.get( ), &stage_rect,
+		                                       D3DTEXF_NONE ) ) &&
+		       SUCCEEDED( device->StretchRect( stage_surface.get( ), &stage_rect, surface.get( ), &view.m_destination,
+		                                       D3DTEXF_LINEAR ) );
 	}
 
 	// D3D9 interprets Clear pRects relative to the current viewport, which at
@@ -428,8 +424,8 @@ namespace p2sr {
 		device->SetSamplerState( 0, D3DSAMP_SRGBTEXTURE, 0 );
 		device->SetSamplerState( 0, D3DSAMP_MINFILTER, D3DTEXF_POINT );
 		device->SetSamplerState( 0, D3DSAMP_MAGFILTER, D3DTEXF_POINT );
-		const bool drawn =
-		    draw_screen_quad( device, screen_quad( 0.0f, 0.0f, static_cast< float >( m_copy_width ), static_cast< float >( m_copy_height ) ) );
+		const bool drawn = draw_screen_quad( device, screen_quad( 0.0f, 0.0f, static_cast< float >( m_copy_width ),
+		                                                          static_cast< float >( m_copy_height ) ) );
 
 		// restore state even after a failed draw; callers only need to know
 		// whether this pass actually copied pixels.
@@ -444,9 +440,11 @@ namespace p2sr {
 		// neutral values (and, in exclusive fullscreen, any Brightness) end
 		// here: one comparison per frame, nothing created or copied.
 		final_pass_t pass{ };
-		if( !final_pass( m_windowed.load( std::memory_order_relaxed ), m_monitor_gamma->value_float( ), m_intensity.load( std::memory_order_relaxed ), pass ) )
+		if( !final_pass( m_windowed.load( std::memory_order_relaxed ), m_monitor_gamma->value_float( ),
+		                 m_intensity.load( std::memory_order_relaxed ), pass ) )
 			return false;
-		if( !copy_back_buffer( device, nullptr, nullptr, D3DTEXF_NONE ) || !ensure_gamma_resources( device ) || !draw_fullscreen_copy( device, pass.m_curve, pass.m_intensity ) )
+		if( !copy_back_buffer( device, nullptr, nullptr, D3DTEXF_NONE ) || !ensure_gamma_resources( device ) ||
+		    !draw_fullscreen_copy( device, pass.m_curve, pass.m_intensity ) )
 			return false;
 
 		m_gamma_passes.fetch_add( 1, std::memory_order_relaxed );
@@ -477,7 +475,8 @@ namespace p2sr {
 		D3DSURFACE_DESC description{ };
 		const bool      subview = back_buffer_description( device, description ) &&
 		                     !same_rect( m_scaled_view.m_destination,
-		                                 RECT{ 0, 0, static_cast< LONG >( description.Width ), static_cast< LONG >( description.Height ) } );
+		                                 RECT{ 0, 0, static_cast< LONG >( description.Width ),
+		                                       static_cast< LONG >( description.Height ) } );
 		if( subview && apply_viewport_scale( device, m_scaled_view ) )
 			m_viewport_passes.fetch_add( 1, std::memory_order_relaxed );
 		m_scaled_view_pending = false;
@@ -532,12 +531,13 @@ namespace p2sr {
 	HRESULT P2SR_STDCALL DisplayAdjustments::SetViewport( IDirect3DDevice9* device, const D3DVIEWPORT9* viewport ) {
 		DisplayAdjustments* instance = m_instance;
 		const auto          next     = m_original_set_viewport.load( std::memory_order_acquire );
-		if( !instance || !instance->available( ) || instance->m_internal_viewport || !viewport || !instance->m_viewport_scale || device != instance->m_device )
+		if( !instance || !instance->available( ) || instance->m_internal_viewport || !viewport ||
+		    !instance->m_viewport_scale || device != instance->m_device )
 			return next( device, viewport );
 
 		// the default value is 1.0, so ordinary gameplay takes this inexpensive
 		// branch without querying COM surfaces on every SetViewport call, and
-		// the viewport reaches the device exactly as the game set it (#1014).
+		// the viewport reaches the device exactly as the game set it.
 		const float scale = std::clamp( instance->m_viewport_scale->value_float( ), 1.0f / 640.0f, 1.0f );
 		if( !viewport_scale_active( scale ) )
 			return next( device, viewport );
@@ -553,8 +553,7 @@ namespace p2sr {
 
 		D3DSURFACE_DESC description{ };
 		if( back_buffer_is_target( device, description ) ) {
-			const RECT incoming{ static_cast< LONG >( viewport->X ),
-			                     static_cast< LONG >( viewport->Y ),
+			const RECT incoming{ static_cast< LONG >( viewport->X ), static_cast< LONG >( viewport->Y ),
 			                     static_cast< LONG >( viewport->X + viewport->Width ),
 			                     static_cast< LONG >( viewport->Y + viewport->Height ) };
 
@@ -567,10 +566,8 @@ namespace p2sr {
 			// forever, and unpainted pixels inside it would feed the expansion
 			// feedback loop.
 			if( scaled && !instance->m_scaled_view_pending ) {
-				const D3DRECT region{ candidate.m_destination.left,
-				                      candidate.m_destination.top,
-				                      candidate.m_destination.right,
-				                      candidate.m_destination.bottom };
+				const D3DRECT region{ candidate.m_destination.left, candidate.m_destination.top,
+				                      candidate.m_destination.right, candidate.m_destination.bottom };
 				instance->clear_back_buffer_rects( device, &region, 1 );
 			}
 			if( scaled ) {

@@ -11,7 +11,8 @@ namespace p2sr {
 	std::atomic< ViewmodelShadow::add_fn_t > ViewmodelShadow::m_original{ };
 
 	bool skips_shadow_receiver( int type, const char* name ) noexcept {
-		return type == game::shadow_receiver_studio_model && name && std::strcmp( name, game::portal_gun_view_model ) == 0;
+		return type == game::shadow_receiver_studio_model && name &&
+		       std::strcmp( name, game::portal_gun_view_model ) == 0;
 	}
 
 	ViewmodelShadow::~ViewmodelShadow( ) {
@@ -51,7 +52,8 @@ namespace p2sr {
 
 		m_reported.store( false, std::memory_order_relaxed );
 		m_instance = this;
-		if( !m_detour.install( m_function.as< void* >( ), game->shadow_add_to_receiver_prologue, reinterpret_cast< void* >( &AddShadowToReceiver ) ) ) {
+		if( !m_detour.install( m_function.as< void* >( ), game->shadow_add_to_receiver_prologue,
+		                       reinterpret_cast< void* >( &AddShadowToReceiver ) ) ) {
 			m_instance = nullptr;
 			return;
 		}
@@ -63,7 +65,8 @@ namespace p2sr {
 		return model ? m_model_info->GetModelName( model ) : nullptr;
 	}
 
-	void P2SR_THISCALL_HOOK ViewmodelShadow::AddShadowToReceiver( void* manager P2SR_EDX, std::uint16_t handle, sdk::IClientRenderable* renderable, int type ) {
+	void P2SR_THISCALL_HOOK ViewmodelShadow::AddShadowToReceiver( void* manager P2SR_EDX, std::uint16_t handle,
+	                                                              sdk::IClientRenderable* renderable, int type ) {
 		const add_fn_t original = m_original.load( std::memory_order_acquire );
 		if( !original )
 			return;
@@ -71,7 +74,8 @@ namespace p2sr {
 		// only studio models are named: brush models and static props pass
 		// through untouched.
 		ViewmodelShadow* shadow = m_instance;
-		if( shadow && type == game::shadow_receiver_studio_model && skips_shadow_receiver( type, shadow->model_name( renderable ) ) ) {
+		if( shadow && type == game::shadow_receiver_studio_model &&
+		    skips_shadow_receiver( type, shadow->model_name( renderable ) ) ) {
 			// one line each time the row goes on, at its first refusal; the
 			// game test reads it.
 			if( !shadow->m_reported.load( std::memory_order_relaxed ) ) {

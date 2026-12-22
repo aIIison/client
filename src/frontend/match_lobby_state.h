@@ -49,7 +49,7 @@ namespace p2sr {
 		return std::strcmp( state.m_mode, "coop" ) == 0;
 	}
 
-	// why the engine dropped this game from a map (#1383): the reason its
+	// why the engine dropped this game from a map: the reason its
 	// OnEngineDisconnectReason event carries (docs/re/coop_lobby.md).
 	enum class disconnect_reason_t : std::uint8_t {
 		other,            // any other reason: a kick, a map that differs, ...

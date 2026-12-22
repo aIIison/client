@@ -30,8 +30,10 @@ namespace p2sr {
 		// a command's button call, from code of the module that owns it.
 		bool command_call( const Module& client, sdk::ICvar* cvar, const char* name, button_call_t& out ) {
 			const con_command_t* const command = code_command( cvar, name );
-			const Address              code    = command ? Address{ reinterpret_cast< const void* >( command->m_callback ) } : Address{ };
-			return code && client.contains( code, button_scan_bytes ) && find_button_call( code, button_scan_bytes, out );
+			const Address code = command ? Address{ reinterpret_cast< const void* >( command->m_callback ) }
+			                             : Address{ };
+			return code && client.contains( code, button_scan_bytes ) &&
+			       find_button_call( code, button_scan_bytes, out );
 		}
 
 	}
@@ -43,12 +45,14 @@ namespace p2sr {
 		return true;
 	}
 
-	bool HeldInput::find_buttons( const portal2_modules_t& modules, const game::engine_signatures_t& signatures, sdk::ICvar* cvar ) {
+	bool HeldInput::find_buttons( const portal2_modules_t& modules, const game::engine_signatures_t& signatures,
+	                              sdk::ICvar* cvar ) {
 		// KeyDown and KeyUp, from the commands every build has.
 		button_call_t down{ };
 		button_call_t up{ };
-		if( !command_call( modules.m_client, cvar, "+forward", down ) || !command_call( modules.m_client, cvar, "-forward", up ) ||
-		    down.m_function == up.m_function || down.m_button != up.m_button )
+		if( !command_call( modules.m_client, cvar, "+forward", down ) ||
+		    !command_call( modules.m_client, cvar, "-forward", up ) || down.m_function == up.m_function ||
+		    down.m_button != up.m_button )
 			return false;
 
 		const std::size_t first = m_count;
@@ -63,7 +67,8 @@ namespace p2sr {
 			if( !command_call( modules.m_client, cvar, name, release ) )
 				continue;
 			// the command pair holds one kbutton_t in the client's data.
-			if( press.m_function != down.m_function || release.m_function != up.m_function || press.m_button != release.m_button ||
+			if( press.m_function != down.m_function || release.m_function != up.m_function ||
+			    press.m_button != release.m_button ||
 			    !modules.m_client.writable( press.m_button, signatures.kbutton_size ) )
 				continue;
 
@@ -79,13 +84,14 @@ namespace p2sr {
 		return m_count > first;
 	}
 
-	bool HeldInput::find( const portal2_modules_t& modules, const game::engine_signatures_t& signatures, sdk::ICvar* cvar, sdk::IInputSystem* input_system,
-	                      const char*& problem ) {
+	bool HeldInput::find( const portal2_modules_t& modules, const game::engine_signatures_t& signatures,
+	                      sdk::ICvar* cvar, sdk::IInputSystem* input_system, const char*& problem ) {
 		m_count = 0;
 		m_kept  = { };
 		problem = nullptr;
 		if( !signatures.input_state_check || !signatures.key_states || !signatures.kbutton_size ) {
-			problem = "savestates: keeping the held keys through a load isn't known on this OS; a load lets go of every key";
+			problem =
+			    "savestates: keeping the held keys through a load isn't known on this OS; a load lets go of every key";
 			return false;
 		}
 
@@ -95,17 +101,20 @@ namespace p2sr {
 			return false;
 		}
 		auto* const object = reinterpret_cast< std::uint8_t* >( input_system ) + signatures.input_state_buttons;
-		add( savestates::kept_span_t{ object, signatures.input_state_button_bytes, signatures.input_state_stride, signatures.input_state_count } );
+		add( savestates::kept_span_t{ object, signatures.input_state_button_bytes, signatures.input_state_stride,
+		                              signatures.input_state_count } );
 
 		// the engine's key table: each key's flags byte.
 		const Address site  = modules.m_engine.find( signatures.key_states );
 		const Address flags = site ? site.operand< Address >( signatures.xref_key_states ) : Address{ };
-		if( !flags || !modules.m_engine.writable( flags, ( signatures.key_state_count - 1 ) * signatures.key_state_stride + 1 ) ) {
+		if( !flags || !modules.m_engine.writable(
+		                  flags, ( signatures.key_state_count - 1 ) * signatures.key_state_stride + 1 ) ) {
 			m_count = 0;
 			problem = "savestates: the engine's key table wasn't found; a load lets go of every key";
 			return false;
 		}
-		add( savestates::kept_span_t{ flags.as< std::uint8_t* >( ), 1, signatures.key_state_stride, signatures.key_state_count } );
+		add( savestates::kept_span_t{ flags.as< std::uint8_t* >( ), 1, signatures.key_state_stride,
+		                              signatures.key_state_count } );
 
 		// the client's buttons.
 		if( !find_buttons( modules, signatures, cvar ) ) {

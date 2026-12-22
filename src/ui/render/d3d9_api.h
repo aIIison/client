@@ -22,8 +22,7 @@ namespace p2sr {
 		com_ptr( const com_ptr& )            = delete;
 		com_ptr& operator=( const com_ptr& ) = delete;
 
-		com_ptr( com_ptr&& other ) noexcept
-		    : m_pointer{ other.m_pointer } {
+		com_ptr( com_ptr&& other ) noexcept : m_pointer{ other.m_pointer } {
 			other.m_pointer = nullptr;
 		}
 

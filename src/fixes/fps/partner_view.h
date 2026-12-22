@@ -33,11 +33,8 @@ namespace p2sr {
 		PartnerView( const PartnerView& )            = delete;
 		PartnerView& operator=( const PartnerView& ) = delete;
 
-		bool install( const portal2_modules_t&      modules,
-		              const Portal2Interfaces&      interfaces,
-		              const ConsoleCommandRegistry& commands,
-		              IDirect3DDevice9*             device,
-		              DisplayHooks*                 display );
+		bool install( const portal2_modules_t& modules, const Portal2Interfaces& interfaces,
+		              const ConsoleCommandRegistry& commands, IDirect3DDevice9* device, DisplayHooks* display );
 		void remove( );
 
 		bool available( ) const noexcept {
@@ -71,9 +68,11 @@ namespace p2sr {
 		void run_device_call( bool save, const RECT& rect );
 
 	private:
-		using render_view_fn_t = void( P2SR_THISCALL* )( sdk::CViewRender*, const sdk::CViewSetup*, const void*, int, int );
+		using render_view_fn_t = void( P2SR_THISCALL* )( sdk::CViewRender*, const sdk::CViewSetup*, const void*, int,
+		                                                 int );
 
-		static void P2SR_THISCALL_HOOK RenderView( sdk::CViewRender* self P2SR_EDX, const sdk::CViewSetup* view, const void* hud_view, int clear_flags, int what_to_draw );
+		static void P2SR_THISCALL_HOOK RenderView( sdk::CViewRender* self P2SR_EDX, const sdk::CViewSetup* view,
+		                                           const void* hud_view, int clear_flags, int what_to_draw );
 		static void                    ResetListener( void* context );
 
 		int  view_slot( const sdk::CViewRender* self, const sdk::CViewSetup* view ) const noexcept;

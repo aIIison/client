@@ -16,10 +16,12 @@ namespace p2sr::os {
 		constexpr WORD controls_manifest{ 100 };
 		constexpr WORD client_icon{ 1 };
 
-		using task_dialog_fn_t = HRESULT( WINAPI* )( const TASKDIALOGCONFIG* config, int* button, int* radio, BOOL* checked );
+		using task_dialog_fn_t = HRESULT( WINAPI* )( const TASKDIALOGCONFIG* config, int* button, int* radio,
+		                                             BOOL* checked );
 	}
 
-	choice_t ask_two( const char* title, const char* heading, const char* text, const char* first, const char* second, std::string& problem ) {
+	choice_t ask_two( const char* title, const char* heading, const char* text, const char* first, const char* second,
+	                  std::string& problem ) {
 		// Common Controls 6 only around the dialog, so the game's process
 		// keeps the controls it has always had.
 		ACTCTXW context{ };
@@ -35,13 +37,16 @@ namespace p2sr::os {
 		ULONG_PTR  cookie{ };
 		const bool active = ActivateActCtx( activation, &cookie ) != FALSE;
 
-		const HMODULE controls    = active ? LoadLibraryW( L"comctl32.dll" ) : nullptr;
-		const auto    task_dialog = controls ? reinterpret_cast< task_dialog_fn_t >( GetProcAddress( controls, "TaskDialogIndirect" ) ) : nullptr;
-		choice_t      choice      = choice_t::unavailable;
+		const HMODULE controls = active ? LoadLibraryW( L"comctl32.dll" ) : nullptr;
+		const auto    task_dialog =
+            controls ? reinterpret_cast< task_dialog_fn_t >( GetProcAddress( controls, "TaskDialogIndirect" ) )
+		                : nullptr;
+		choice_t choice = choice_t::unavailable;
 		if( !task_dialog )
 			problem = "the Task dialog isn't available: " + system_error_text( GetLastError( ) );
 		else {
-			const std::wstring      wide_title = to_wide( title ), wide_heading = to_wide( heading ), wide_text = to_wide( text );
+			const std::wstring wide_title = to_wide( title ), wide_heading = to_wide( heading ),
+			                   wide_text       = to_wide( text );
 			const std::wstring      wide_first = to_wide( first ), wide_second = to_wide( second );
 			const TASKDIALOG_BUTTON buttons[]{ { first_id, wide_first.c_str( ) }, { second_id, wide_second.c_str( ) } };
 
@@ -62,7 +67,8 @@ namespace p2sr::os {
 			int           pressed = 0;
 			const HRESULT result  = task_dialog( &config, &pressed, nullptr, nullptr );
 			if( FAILED( result ) )
-				problem = "the Task dialog couldn't be shown: " + system_error_text( static_cast< unsigned long >( result ) );
+				problem = "the Task dialog couldn't be shown: " +
+				          system_error_text( static_cast< unsigned long >( result ) );
 			else
 				choice = pressed == first_id ? choice_t::first : choice_t::second;
 		}

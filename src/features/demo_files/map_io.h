@@ -8,7 +8,7 @@
 #include <utility>
 #include <vector>
 
-// a map's entities and their outputs as its BSP file has them (#1146): what
+// a map's entities and their outputs as its BSP file has them: what
 // a watched demo's split rules on entity inputs are judged by (boards
 // demo_rules.h), when no server runs the map. the entity lump is the map's
 // keyvalues text, the model lump gives a brush entity ("model" "*N") its

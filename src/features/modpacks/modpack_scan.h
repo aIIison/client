@@ -8,9 +8,9 @@
 #include <string>
 #include <vector>
 
-// the disk side of modpacks (#230): what the modpack folders hold and the VPKs
-// the client builds from a modpack's loose materials and models (#415) and
-// from its loose sounds (#416), and the copies of its own VPKs (#606: a
+// the disk side of modpacks: what the modpack folders hold and the VPKs
+// the client builds from a modpack's loose materials and models and
+// from its loose sounds, and the copies of its own VPKs (#606: a
 // single .vpk, or a <name>_dir.vpk with its archives, at the top of its
 // folder, or such a VPK at the top of the modpacks folder as a modpack of
 // its own, #837; version 1 only, docs/re/modpacks.md "The VPK format").
@@ -38,17 +38,17 @@ namespace p2sr::modpacks {
 		std::uint64_t m_bytes{ };      // what the client mounts of it
 		std::string   m_error;         // why it isn't mounted, or part of it
 		// the first file it supplies, in path order, that isn't a texture on
-		// the allowed list (#1338): a loose file in the game's layout, a file
+		// the allowed list: a loose file in the game's layout, a file
 		// in one of its VPKs, or a VPK that can't be read. empty when every
 		// one is: it then loads in Run mode without approval.
 		std::string m_unlisted;
 		// the first collision file (physics_file) it supplies, in path order:
-		// Run mode never loads it, approved or not (#1455).
+		// Run mode never loads it, approved or not.
 		std::string m_physics_file;
 		// in Run mode, why it isn't mounted though it is on. set by
 		// Modpacks, not the scan.
 		std::string m_run_refusal;
-		// its content (#1013), read when it is mounted: every file's path
+		// its content, read when it is mounted: every file's path
 		// and hash, their manifest_hash, and whether that is on the approved
 		// list; m_approval says why not. empty, and not approved, for a pack
 		// that isn't mounted.
@@ -67,14 +67,14 @@ namespace p2sr::modpacks {
 		std::string   m_hash;
 	};
 
-	// whether Run mode mounts it (#1338): approved, or every file it
+	// whether Run mode mounts it: approved, or every file it
 	// supplies is an allowed texture.
 	inline bool run_allowed( const pack_info_t& pack ) noexcept {
 		return pack.m_approved || pack.m_unlisted.empty( );
 	}
 
 	// shown with a switched-on modpack that isn't allowed: it still loads, in
-	// every mode, and a run using it is unverified (#1455).
+	// every mode, and a run using it is unverified.
 	inline bool run_warned( const pack_info_t& pack ) noexcept {
 		return pack.m_enabled && !run_allowed( pack );
 	}
@@ -119,5 +119,6 @@ namespace p2sr::modpacks {
 	// game's layout) into <base>_dir.vpk and <base>_000.vpk. false, with
 	// error set and nothing left behind, when a file can't be read or they
 	// don't fit one archive.
-	bool build_vpk( const std::string& folder, const std::vector< loose_file_t >& files, const std::string& base, std::string& error );
+	bool build_vpk( const std::string& folder, const std::vector< loose_file_t >& files, const std::string& base,
+	                std::string& error );
 }

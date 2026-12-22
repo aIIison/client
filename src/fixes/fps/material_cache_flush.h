@@ -8,7 +8,7 @@
 
 namespace p2sr {
 
-	// IMaterialSystem::CacheUsedMaterials (#1462). With mat_queue_mode 2 its
+	// IMaterialSystem::CacheUsedMaterials. With mat_queue_mode 2 its
 	// texture pass (mat_forcemanagedtextureintohardware) queues a draw of every
 	// texture the texture manager lists. A material released earlier in the
 	// same frame is only deleted when the render thread reaches that release,

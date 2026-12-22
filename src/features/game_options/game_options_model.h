@@ -23,9 +23,9 @@ namespace p2sr::game_options {
 	enum class page_t : std::int32_t {
 		video,
 		audio,
-		// the mouse, then every key a player binds (#424): the game's
+		// the mouse, then every key a player binds: the game's
 		// actions and the client's, whose console commands the game's own
-		// binds run, and the Settings rows' binds (#609).
+		// binds run, and the Settings rows' binds.
 		controls,
 	};
 
@@ -37,7 +37,7 @@ namespace p2sr::game_options {
 		number,  // - and +, or a typed value
 		choice,  // one of a list, picked from a dropdown
 		key,     // a key binding: press a key to bind it
-		bound,   // a bound key in Your keys (#1270): change its key, clear it, go to what set it up
+		bound,   // a bound key in Your keys: change its key, clear it, go to what set it up
 	};
 
 	// the display modes mat_setvideomode sets; unknown when the engine can't
@@ -76,24 +76,25 @@ namespace p2sr::game_options {
 		const char* ( *m_binding )( void* context, std::int32_t code );
 
 		// a value a row set, once its command was sent: the client keeps the
-		// options the game forgets at its next start (#424). null for none.
+		// options the game forgets at its next start. null for none.
 		void ( *m_changed )( void* context, const char* variable, float value );
 
 		// a Settings row's label and description, by its setting's name, for
-		// its binds on the Controls page (#609); false for an unknown setting
+		// its binds on the Controls page; false for an unknown setting
 		// (the row shows the name). null for none.
 		bool ( *m_setting_text )( void* context, const char* setting, const char*& label, const char*& description );
 
 		// the section a Settings row shows under ("Timer & splits"), for
-		// its binds in Your keys (#1270); null or empty for none.
+		// its binds in Your keys; null or empty for none.
 		const char* ( *m_setting_section )( void* context, const char* setting );
 
-		// the player's custom actions (#1061), for their section on Controls:
+		// the player's custom actions, for their section on Controls:
 		// the index'th one's bind command and name; false past the last.
 		// null for none.
-		bool ( *m_custom_action )( void* context, std::size_t index, char* command, std::size_t command_size, char* name, std::size_t name_size );
+		bool ( *m_custom_action )( void* context, std::size_t index, char* command, std::size_t command_size,
+		                           char* name, std::size_t name_size );
 
-		// the custom actions' "Key does..." steps, for Your keys (#1270):
+		// the custom actions' "Key does..." steps, for Your keys:
 		// the index'th one; false past the last. null for none.
 		bool ( *m_key_remap )( void* context, std::size_t index, key_remap_t& remap );
 
@@ -118,13 +119,14 @@ namespace p2sr::game_options {
 		std::int32_t m_section;  // its sub-section's index on the page (option_section_t::m_index)
 		std::int32_t m_kind;     // option_kind_t
 		bool         m_heading;
-		// one of the client's own Settings rows on the page (#1064), or the
+		// one of the client's own Settings rows on the page, or the
 		// heading of their sub-section, after the page's own: it keeps the
 		// row's place in the sub-sections, the keyboard's order and the
 		// search, and the page shows the row itself in Settings' own row
 		// markup (SettingsScreen::show_page_rows).
-		bool         m_client;
-		std::int32_t m_seg;         // the part of the page it shows in (0, or 1 after the sub-section the client's rows join); client_slots
+		bool m_client;
+		// the part of the page it shows in (0, or 1 after the sub-section the client's rows join); client_slots
+		std::int32_t m_seg;
 		bool         m_on;          // a toggle's value
 		bool         m_capturing;   // a key row waiting for a key
 		bool         m_owned;       // a Your keys entry with a row or custom action to go to
@@ -137,18 +139,18 @@ namespace p2sr::game_options {
 		float        m_maximum;
 		char         m_label[ 48 ];
 		char         m_description[ 160 ];
-		char         m_value[ 48 ];                  // what the control shows
-		char         m_range[ 32 ];                  // a number's range, as on Settings' rows: "0% to 100%"
-		char         m_note[ 96 ];                   // why the row can't change, a key it couldn't add, or under a heading what an empty sub-section is for
+		char         m_value[ 48 ];  // what the control shows
+		char         m_range[ 32 ];  // a number's range, as on Settings' rows: "0% to 100%"
+		// why the row can't change, a key it couldn't add, or under a heading what an empty sub-section is for
+		char         m_note[ 96 ];
 		std::int32_t m_key_count;                    // a key row's keys, all of them
 		std::int32_t m_key_codes[ row_keys ];        // the first ones' engine codes
 		char         m_key_names[ row_keys ][ 24 ];  // and their names for people
-		std::int32_t m_other_count;                  // what else those keys do (#710), all of it
+		std::int32_t m_other_count;                  // what else those keys do, all of it
 		char         m_others[ row_others ][ 80 ];   // the first ones: "Space also does Use"
-		// an option the client keeps in a setting of its own (the FPS cap,
-		// #1269): that setting, whose values by place the row's tag sums up
-		// and the place editor under the row edits (GameOptionsScreen fills
-		// these); -1, empty and false for the others.
+		// an option the client keeps in a setting of its own (the FPS cap): that setting, whose values by place the
+		// row's tag sums up and the place editor under the row edits (GameOptionsScreen fills these); -1, empty and
+		// false for the others.
 		std::int32_t m_place;
 		bool         m_placing;  // the place editor is open under it
 		char         m_tag[ 96 ];
@@ -173,13 +175,14 @@ namespace p2sr::game_options {
 	// ultrawides around it); null for any other.
 	const char* aspect_name( std::int32_t width, std::int32_t height ) noexcept;
 
-	// keyboard navigation (#873): the row after (move 1) or before (-1) the
+	// keyboard navigation: the row after (move 1) or before (-1) the
 	// focused one among a page's sub-section's rows (section -1: all the
 	// page's rows, #902), focus_first or focus_last for their ends; the
 	// first or last row when focus isn't one of them. -1 when there are none.
 	inline constexpr std::int32_t focus_first{ -2 };
 	inline constexpr std::int32_t focus_last{ 2 };
-	std::int32_t                  next_focus( const option_row_t* rows, std::size_t count, std::int32_t page, std::int32_t section, std::int32_t focus, std::int32_t move ) noexcept;
+	std::int32_t next_focus( const option_row_t* rows, std::size_t count, std::int32_t page, std::int32_t section,
+	                         std::int32_t focus, std::int32_t move ) noexcept;
 
 	// a resolution as the list shows it: "1920 Ã— 1080 (16:9)"; an unusual
 	// ratio shows reduced when its terms are small ("1280 Ã— 768 (5:3)").
@@ -190,20 +193,20 @@ namespace p2sr::game_options {
 		static constexpr std::size_t max_options{ 80 };
 		static constexpr std::size_t max_rows{ 360 };
 		static constexpr std::size_t max_sections{ 32 };
-		// the Settings rows' binds (#609) and the custom actions' (#1061):
+		// the Settings rows' binds and the custom actions':
 		// key options with ids setting_bind_base and custom_action_base up.
-		// Controls lists their keys in Your keys (#1270), and one waiting for
+		// Controls lists their keys in Your keys, and one waiting for
 		// its first key there too, so a key can be captured for it.
 		static constexpr std::size_t max_setting_binds{ 32 };
 		static constexpr std::size_t setting_bind_base{ max_options };
 		static constexpr std::size_t max_custom_actions{ 32 };
 		static constexpr std::size_t custom_action_base{ setting_bind_base + max_setting_binds };
-		// the client's rows on the pages (#1064, option_row_t::m_client):
+		// the client's rows on the pages (option_row_t::m_client):
 		// option ids client_row_base and up.
 		static constexpr std::size_t max_client_rows{ 16 };
 		static constexpr std::size_t max_client_sections{ 8 };
 		static constexpr std::size_t client_row_base{ custom_action_base + max_custom_actions };
-		// the Controls page's Your keys (#1270): every bound key with its jobs
+		// the Controls page's Your keys: every bound key with its jobs
 		// (key_overview.h), option ids key_base and up, after the page's
 		// other sub-sections. It is listed while there are none too, its
 		// heading's note saying so.
@@ -222,7 +225,7 @@ namespace p2sr::game_options {
 			m_sources = sources;
 		}
 
-		// the client's rows on a page (#1064): add once per row, in the
+		// the client's rows on a page: add once per row, in the
 		// page's order, with its section's label and index among the page's
 		// client sections, and the setting id as the item
 		// (SettingsScreen::page_entries). Read at refresh( ); null for none.
@@ -291,7 +294,7 @@ namespace p2sr::game_options {
 		// the game holds (choice_count( ) for none, e.g. a custom value).
 		// choose applies an entry as step( ) does.
 		std::size_t choice_count( std::size_t option ) const noexcept;
-		bool        choice_label( std::size_t option, std::size_t index, char* buffer, std::size_t size ) const noexcept;
+		bool choice_label( std::size_t option, std::size_t index, char* buffer, std::size_t size ) const noexcept;
 		std::size_t current_choice( std::size_t option ) const noexcept;
 		bool        choose( std::size_t option, std::size_t index );
 
@@ -316,7 +319,7 @@ namespace p2sr::game_options {
 		// key rows: capture waits for the next key; Escape cancels it (the
 		// game ignores binds on Escape: a run of tests/game/options.cfg left
 		// "bind ESCAPE" without effect), a key the engine can name is added
-		// to the action's keys, and whatever else the key does stays (#710).
+		// to the action's keys, and whatever else the key does stays.
 		bool begin_capture( std::size_t option );
 		bool capture_key( std::int32_t engine_code );
 		void cancel_capture( );
@@ -326,7 +329,7 @@ namespace p2sr::game_options {
 		bool remove_key( std::size_t option, std::int32_t engine_code );
 		bool clear_key( std::size_t option );
 
-		// the other commands on a key row's keys (#710), in the row's order:
+		// the other commands on a key row's keys, in the row's order:
 		// takes one of them off its key. false when there is none.
 		bool remove_other( std::size_t option, std::size_t index );
 
@@ -339,8 +342,8 @@ namespace p2sr::game_options {
 		bool reset( std::size_t option );
 		bool restore_defaults( page_t page );
 
-		// the last Clear, key row Reset or Restore defaults can be taken back
-		// (#873): undo sets every value and key it changed back, unless
+		// the last Clear, key row Reset or Restore defaults can be taken back:
+		// undo sets every value and key it changed back, unless
 		// something else changed that one since. undo_text says what it was
 		// ("Jump's keys cleared"); forget_undo drops it.
 		bool undo( );
@@ -359,7 +362,7 @@ namespace p2sr::game_options {
 			return m_undo_serial;
 		}
 
-		// a new resolution or display mode is on trial (#873) until keep_video
+		// a new resolution or display mode is on trial until keep_video
 		// makes it stay or revert_video goes back to the mode before the
 		// first change of the trial. false when there is no trial (or the
 		// mode couldn't be set).
@@ -385,7 +388,7 @@ namespace p2sr::game_options {
 		bool clear_bound( std::size_t option );
 
 		// takes command off every key it is bound to; false when no key had
-		// it. The Settings row menu's Remove uses this (#655).
+		// it. The Settings row menu's Remove uses this.
 		bool clear_command( const char* command );
 
 		bool capturing( ) const noexcept {
@@ -395,13 +398,13 @@ namespace p2sr::game_options {
 		// a Settings row's bind (setting_binds.h) as a key option, kept
 		// without a key until it gets one (Your keys lists it as Not bound),
 		// so a key can be captured for it; clearing its last key takes it
-		// away (#711). its
+		// away. its
 		// option id, or no_option for a command that isn't a setting bind
 		// or a full list.
 		std::size_t add_setting_bind( const char* command );
 
-		// a number option as its row shows it, for binding a key to two values
-		// (#662); false for any other.
+		// a number option as its row shows it, for binding a key to two values;
+		// false for any other.
 		bool value_row( std::size_t option, settings::value_row_t& row ) const;
 
 		// an option's value now as set_value takes it back: a number as its
@@ -433,7 +436,7 @@ namespace p2sr::game_options {
 		static std::size_t option_count( ) noexcept;
 
 		// binds a key as the page does (an empty command unbinds it): the
-		// SAR setup import's Apply and Undo (#1243) too. false for a command
+		// SAR setup import's Apply and Undo too. false for a command
 		// with a '"' or too long for the console's line.
 		bool bind( std::int32_t code, const char* command );
 
@@ -546,16 +549,16 @@ namespace p2sr::game_options {
 		// binds command to code too, after what the key does already.
 		bool also_bind( std::int32_t code, const char* command );
 
-		sources_t                                                                          m_sources{ };
-		std::array< value_t, max_options >                                                 m_values{ };
-		video_mode_t                                                                       m_video{ };
-		bool                                                                               m_video_known{ };
-		std::array< os::display_size_t, os::max_display_sizes >                            m_display_sizes{ };
-		std::size_t                                                                        m_display_size_count{ };
-		std::array< os::display_size_t, os::max_display_sizes + 1 >                        m_resolutions{ };
-		std::size_t                                                                        m_resolution_count{ };
-		display_mode_t                                                                     m_display{ display_mode_t::unknown };  // picked here when the engine can't say
-		bind_table_t                                                                       m_binds{ };
+		sources_t                                                   m_sources{ };
+		std::array< value_t, max_options >                          m_values{ };
+		video_mode_t                                                m_video{ };
+		bool                                                        m_video_known{ };
+		std::array< os::display_size_t, os::max_display_sizes >     m_display_sizes{ };
+		std::size_t                                                 m_display_size_count{ };
+		std::array< os::display_size_t, os::max_display_sizes + 1 > m_resolutions{ };
+		std::size_t                                                 m_resolution_count{ };
+		display_mode_t m_display{ display_mode_t::unknown };  // picked here when the engine can't say
+		bind_table_t   m_binds{ };
 		std::array< setting_bind_row_t, max_setting_binds >                                m_setting_binds{ };
 		std::size_t                                                                        m_setting_bind_count{ };
 		std::array< custom_action_row_t, max_custom_actions >                              m_custom_actions{ };
@@ -569,18 +572,18 @@ namespace p2sr::game_options {
 		std::array< std::array< settings::page_slot_t, max_client_sections >, page_count > m_slots{ };
 		std::array< std::size_t, page_count >                                              m_slot_count{ };
 		std::size_t                                                                        m_capturing{ no_option };
-		std::array< char, 96 >                                                             m_last_note{ };  // why the last key couldn't be added
-		std::size_t                                                                        m_last_option{ no_option };
-		std::array< option_row_t, max_rows >                                               m_rows{ };
-		std::size_t                                                                        m_count{ };
-		std::array< option_section_t, max_sections >                                       m_sections{ };
-		std::size_t                                                                        m_section_count{ };
-		std::vector< value_change_t >                                                      m_undo_values;
-		std::vector< bind_change_t >                                                       m_undo_binds;
-		std::array< char, 96 >                                                             m_undo_text{ };
-		std::uint32_t                                                                      m_undo_serial{ };
-		bool                                                                               m_trial{ };
-		std::uint32_t                                                                      m_trial_serial{ };
-		video_mode_t                                                                       m_trial_from{ };  // the mode before the trial
+		std::array< char, 96 >                       m_last_note{ };  // why the last key couldn't be added
+		std::size_t                                  m_last_option{ no_option };
+		std::array< option_row_t, max_rows >         m_rows{ };
+		std::size_t                                  m_count{ };
+		std::array< option_section_t, max_sections > m_sections{ };
+		std::size_t                                  m_section_count{ };
+		std::vector< value_change_t >                m_undo_values;
+		std::vector< bind_change_t >                 m_undo_binds;
+		std::array< char, 96 >                       m_undo_text{ };
+		std::uint32_t                                m_undo_serial{ };
+		bool                                         m_trial{ };
+		std::uint32_t                                m_trial_serial{ };
+		video_mode_t                                 m_trial_from{ };  // the mode before the trial
 	};
 }

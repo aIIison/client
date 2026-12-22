@@ -15,7 +15,7 @@ namespace p2sr {
 		class ICvar;
 	}
 
-	// what the demo stamps (#583, #1018, features/demos/demo_stamps.h) need
+	// what the demo stamps (features/demos/demo_stamps.h) need
 	// from the engine's demo recorder (docs/re/engine_events.md): writing
 	// custom data into the recording the way SourceAutoRecord does, so stock
 	// Portal 2 still plays the demo, the console variables a demo is recorded
@@ -102,9 +102,11 @@ namespace p2sr {
 		void set_variable_listener( variable_fn_t listener, void* context );
 
 	private:
-		using record_custom_data_fn_t = void( P2SR_THISCALL* )( void* self, int callback, const void* data, unsigned long size );
+		using record_custom_data_fn_t = void( P2SR_THISCALL* )( void* self, int callback, const void* data,
+		                                                        unsigned long size );
 
-		static void P2SR_THISCALL_HOOK RecordCustomData( void* self P2SR_EDX, int callback, const void* data, unsigned long size );
+		static void P2SR_THISCALL_HOOK RecordCustomData( void* self P2SR_EDX, int callback, const void* data,
+		                                                 unsigned long size );
 		static void P2SR_CDECL         VariableChanged( void* variable, const char* old_text, float old_value );
 
 		static DemoRecorderData* m_instance;
@@ -113,17 +115,17 @@ namespace p2sr {
 
 		void close_file( bool continues );
 
-		void*                                    m_recorder{ };
-		sdk::ICvar*                              m_cvar{ };
-		VmtHook                                  m_hook;
-		bool                                     m_ready{ };
-		const char*                              m_game_directory{ };
-		file_listener_t                          m_file_listener{ };
-		char                                     m_name[ 260 ]{ };  // the recording's name, as StartRecording had it
-		int                                      m_file_number{ };  // its file for this level: 1, then 2 after a level change, ...
-		bool                                     m_file_open{ };
-		std::uint32_t                            m_game_thread{ };
-		std::array< std::uint8_t, 8 >            m_cursor{ };  // callback 0's last data: the radial menu cursor
+		void*                         m_recorder{ };
+		sdk::ICvar*                   m_cvar{ };
+		VmtHook                       m_hook;
+		bool                          m_ready{ };
+		const char*                   m_game_directory{ };
+		file_listener_t               m_file_listener{ };
+		char                          m_name[ 260 ]{ };  // the recording's name, as StartRecording had it
+		int                           m_file_number{ };  // its file for this level: 1, then 2 after a level change, ...
+		bool                          m_file_open{ };
+		std::uint32_t                 m_game_thread{ };
+		std::array< std::uint8_t, 8 > m_cursor{ };  // callback 0's last data: the radial menu cursor
 		std::array< std::uint8_t, 8 + max_data > m_buffer{ };
 		variable_fn_t                            m_listener{ };
 		void*                                    m_listener_context{ };

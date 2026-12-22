@@ -13,19 +13,22 @@
 int main( int count, char** arguments ) {
 	using namespace p2sr;
 	if( count != 5 ) {
-		std::fprintf( stderr, "usage: triggers_import <portal2-mtriggers checkout> <commit> <committed at> <out folder>\n" );
+		std::fprintf( stderr,
+		              "usage: triggers_import <portal2-mtriggers checkout> <commit> <committed at> <out folder>\n" );
 		return 2;
 	}
 
 	const triggers::upstream_commit_t commit{ arguments[ 2 ], std::strtoll( arguments[ 3 ], nullptr, 10 ) };
 	if( !triggers::is_commit( commit.m_commit ) || commit.m_committed_at <= 0 ) {
-		std::fprintf( stderr, "triggers_import: %s at %s is not a full commit and a unix time\n", arguments[ 2 ], arguments[ 3 ] );
+		std::fprintf( stderr, "triggers_import: %s at %s is not a full commit and a unix time\n", arguments[ 2 ],
+		              arguments[ 3 ] );
 		return 2;
 	}
 
 	std::vector< triggers::trigger_set_t > sets;
 	std::string                            error;
-	if( !triggers::import_upstream( arguments[ 1 ], arguments[ 2 ], sets, error ) || !triggers::write_base( sets, commit, arguments[ 4 ], error ) ) {
+	if( !triggers::import_upstream( arguments[ 1 ], arguments[ 2 ], sets, error ) ||
+	    !triggers::write_base( sets, commit, arguments[ 4 ], error ) ) {
 		std::fprintf( stderr, "triggers_import: %s\n", error.c_str( ) );
 		return 1;
 	}

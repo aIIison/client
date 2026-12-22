@@ -42,8 +42,7 @@ namespace p2sr {
 		Qpc::tick_t m_begin;
 
 	public:
-		P2SR_FORCEINLINE explicit Stopwatch( bool enabled = true ) noexcept
-		    : m_begin{ enabled ? Qpc::now( ) : 0 } {
+		P2SR_FORCEINLINE explicit Stopwatch( bool enabled = true ) noexcept : m_begin{ enabled ? Qpc::now( ) : 0 } {
 		}
 
 		// return elapsed counter ticks.

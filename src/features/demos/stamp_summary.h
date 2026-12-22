@@ -9,7 +9,7 @@
 #include <string>
 #include <thread>
 
-// reading a demo's verification data back (#583, #1018): the lines p2sr_demo_verify
+// reading a demo's verification data back: the lines p2sr_demo_verify
 // prints, and the short summary the Demos screen's card shows, read on a
 // worker so picking a demo never waits on its file.
 namespace p2sr::demos {

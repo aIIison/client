@@ -73,25 +73,30 @@ namespace p2sr::sandbox {
 		bool         m_help{ };  // --help, -h
 		std::string  m_unknown;  // the first flag the sandbox doesn't know (or that lacks its value)
 		bool         m_hud{ };
-		bool         m_invite{ };          // --invite: --menu and --pause show a friend's coop invite (#816)
-		int          m_import_offer{ };    // --import-offer [nosar]: --menu shows the first start's import offer (#1246); 1 with a SAR setup, 2 without
-		bool         m_pause_chambers{ };  // --pause chambers: the pause menu's Select chamber list (#1113)
-		std::string  m_pause_swap;         // --pause swap|swap-off: in online coop, Swap host offered or greyed (#1379)
-		int          m_chapter{ };         // --chapter n: --cm and --pause chambers show chapter n, 1 the first (#1113)
-		bool         m_hud_coop{ };        // --hud coop: a linked coop partner's deltas too
-		bool         m_hud_long{ };        // --hud long: the run turns long and the recording chip appears mid-run
-		std::string  m_hud_layout;         // --hud cm|fullgame|practice: a run in that mode, so the HUD shows its layout (#336)
+		bool         m_invite{ };  // --invite: --menu and --pause show a friend's coop invite (#816)
+		// --import-offer [nosar]: --menu shows the first start's import offer (#1246); 1 with a SAR setup, 2 without
+		int         m_import_offer{ };
+		bool        m_pause_chambers{ };  // --pause chambers: the pause menu's Select chamber list (#1113)
+		std::string m_pause_swap;         // --pause swap|swap-off: in online coop, Swap host offered or greyed (#1379)
+		int         m_chapter{ };         // --chapter n: --cm and --pause chambers show chapter n, 1 the first (#1113)
+		bool        m_hud_coop{ };        // --hud coop: a linked coop partner's deltas too
+		bool        m_hud_long{ };        // --hud long: the run turns long and the recording chip appears mid-run
+		std::string m_hud_layout;  // --hud cm|fullgame|practice: a run in that mode, so the HUD shows its layout (#336)
 
 		// --hud-option <element> <option> <value> (repeatable): the element's
 		// option set in the layout shown (#500), a choice by its id; the
 		// option "visible" (1 or 0) shows or hides the element.
 		std::vector< std::string > m_hud_options;
 		bool                       m_settings{ };
-		std::string                m_settings_section;          // --settings [section]: that section of the list (e.g. Performance), or a page (video, mods...)
-		std::int32_t               m_settings_subsection{ 1 };  // --settings <page> [n]: the page's nth sub-section
-		std::string                m_scaling;                   // --scaling smooth|point: --settings runs the real Crosshair feature with that Scaling, so its preview shows (#1490)
-		bool                       m_in_map{ };                 // --in-map: --settings as while a map is loaded, the Crosshair section locked (#1012)
-		std::int32_t               m_switch_page{ -2 };         // --switch <page>: --settings opens that page (-1 the list) right before --screenshot (#310)
+		// --settings [section]: that section of the list (e.g. Performance), or a page (video, mods...)
+		std::string  m_settings_section;
+		std::int32_t m_settings_subsection{ 1 };  // --settings <page> [n]: the page's nth sub-section
+		// --scaling smooth|point: --settings runs the real Crosshair feature with that Scaling, so its preview shows
+		// (#1490)
+		std::string m_scaling;
+		bool        m_in_map{ };  // --in-map: --settings as while a map is loaded, the Crosshair section locked (#1012)
+		std::int32_t m_switch_page{
+		    -2 };  // --switch <page>: --settings opens that page (-1 the list) right before --screenshot (#310)
 
 		// --probe <screen> <action>: the UI probe on a screen a few frames
 		// apart, one per option, each report printed (UiBackend::request_probe).
@@ -100,56 +105,71 @@ namespace p2sr::sandbox {
 		bool                                                 m_mods{ };
 		std::string                                          m_mods_view;  // --mods <id>: that mod's settings
 		bool                                                 m_modpacks{ };
-		bool                                                 m_sar_import{ };     // --sar-import [empty | expanded | off | search <text>]: Settings > General > Import with the import's review (#1243, #1254)
-		std::string                                          m_sar_import_state;  // and how it shows (sample_sar_import.h)
-		std::string                                          m_sar_import_query;
-		bool                                                 m_custom_actions{ };
-		std::string                                          m_custom_actions_state;  // --custom-actions [list|editor|remap_key|remap|controls]
-		bool                                                 m_viewsnaps{ };
-		std::string                                          m_viewsnaps_state;  // --viewsnaps [builtin|edit|record|run|menu|left|collapsed|empty]
-		std::string                                          m_by_place;         // --by-place [tag|editor|maps|new|filter]: --settings Console with values by place (#1269)
-		bool                                                 m_fullgame{ };
-		bool                                                 m_cm{ };
-		bool                                                 m_cm_imported{ };  // --cm imported: the store holds only the first start's import (#523)
-		bool                                                 m_cm_long{ };      // --cm long: hour-long times (#652)
-		bool                                                 m_cm_loading{ };   // --cm loading: the times come late (#643)
-		bool                                                 m_cm_board{ };     // --cm board [map]: the chamber's Board tab (#714)
-		bool                                                 m_cm_play{ };      // --cm play: Play pressed in Run mode with problems; the pre-run check holds it (#934)
-		bool                                                 m_fullgame_menu{ };
-		std::string                                          m_stats;  // --cm stats|board [map] or --fullgame-menu stats [many]: the attempt stats (#614)
-		bool                                                 m_practice{ };
-		std::string                                          m_practice_partner;  // --practice partner [state]: Doors with a recorded partner's demo in that state (#857)
-		bool                                                 m_demos{ };
-		bool                                                 m_game_options{ };
-		std::string                                          m_options_page;      // --options [video|audio|controls]
-		std::string                                          m_gpu;               // --gpu nvidia|amd [off|on|boost]: the GPU the Video page's latency rows pretend the game has (#1180); none without
-		std::string                                          m_gpu_value;         // and the shown row's value
-		bool                                                 m_all_available{ };  // --available: every feature row installed, none shown as Unavailable (pictures for the player guide)
-		bool                                                 m_triggers{ };
-		std::string                                          m_triggers_screen;  // --triggers [page|revert|make|editor|share|import|removed|stop|left|collapsed|inputs]
-		bool                                                 m_pause{ };
-		bool                                                 m_preflight{ };         // --preflight: the pause menu with the pre-run check over it (#611)
-		bool                                                 m_session{ };           // --session: the Session settings panel (#1079)
-		bool                                                 m_session_practice{ };  // --session practice: in Practice mode
-		std::string                                          m_session_place;        // --session [practice] [cm|partner|story|host|fullgame]: where the player is (#1212)
-		bool                                                 m_hud_editor{ };
-		std::string                                          m_hud_editor_state;  // --hud-editor [drag|top|hidden|nobar|options|options-end|picker|search|picker-edit|picker-edit-right|share|import|resize]
-		bool                                                 m_dropdown{ };       // --dropdown: --options and --settings open their first choice row's dropdown
-		std::string                                          m_colour;            // --colour NAME: --settings opens that colour row's picker
-		bool                                                 m_loading{ };
-		bool                                                 m_loading_fullgame{ };  // --loading fullgame: a fullgame run's time on it
-		std::string                                          m_boot;                 // --boot: the start-up stage its bar is at
-		std::string                                          m_switching;            // --switching: "runs" or "instant"
-		bool                                                 m_coop_lobby{ };
-		std::string                                          m_coop_lobby_screen;  // --coop-lobby [host|guest]
-		bool                                                 m_console{ };
-		std::string                                          m_console_state;  // --console [output|complete|search|select|drag|tall|short|hover]
-		bool                                                 m_chat{ };
-		std::string                                          m_chat_state;  // --chat [feed|box|select|fade|partner]
-		bool                                                 m_cm_finish{ };
-		std::string                                          m_cm_finish_state;  // --cm-finish [pb|wr|friends|splits|splits-best|splits-wr|splits-run|splits-pick|browse|slower|noboard|cheated|unguarded|guest|partner|practice|coop]
-		std::string                                          m_mid;              // --mid dropdown|toast|hover|close|section|keys: what changes just before --screenshot
-		std::string                                          m_toasts;           // --toasts [one | long | stack]: toasts at the start (stack: three); --mid toast then adds one
+		// --sar-import [empty | expanded | off | search <text>]: Settings > General > Import with the import's review
+		// (#1243, #1254)
+		bool        m_sar_import{ };
+		std::string m_sar_import_state;  // and how it shows (sample_sar_import.h)
+		std::string m_sar_import_query;
+		bool        m_custom_actions{ };
+		std::string m_custom_actions_state;  // --custom-actions [list|editor|remap_key|remap|controls]
+		bool        m_viewsnaps{ };
+		std::string m_viewsnaps_state;  // --viewsnaps [builtin|edit|record|run|menu|left|collapsed|empty]
+		std::string
+		     m_by_place;  // --by-place [tag|editor|maps|new|filter]: --settings Console with values by place (#1269)
+		bool m_fullgame{ };
+		bool m_cm{ };
+		bool m_cm_imported{ };  // --cm imported: the store holds only the first start's import (#523)
+		bool m_cm_long{ };      // --cm long: hour-long times (#652)
+		bool m_cm_loading{ };   // --cm loading: the times come late (#643)
+		bool m_cm_board{ };     // --cm board [map]: the chamber's Board tab (#714)
+		bool m_cm_play{ };      // --cm play: Play pressed in Run mode with problems; the pre-run check holds it (#934)
+		bool m_fullgame_menu{ };
+		std::string m_stats;  // --cm stats|board [map] or --fullgame-menu stats [many]: the attempt stats (#614)
+		bool        m_practice{ };
+		// --practice partner [state]: Doors with a recorded partner's demo in that state (#857)
+		std::string m_practice_partner;
+		bool        m_demos{ };
+		bool        m_game_options{ };
+		std::string m_options_page;  // --options [video|audio|controls]
+		// --gpu nvidia|amd [off|on|boost]: the GPU the Video page's latency rows pretend the game has (#1180); none
+		// without
+		std::string m_gpu;
+		std::string m_gpu_value;  // and the shown row's value
+		// --available: every feature row installed, none shown as Unavailable (pictures for the player guide)
+		bool m_all_available{ };
+		bool m_triggers{ };
+		std::string
+		     m_triggers_screen;  // --triggers [page|revert|make|editor|share|import|removed|stop|left|collapsed|inputs]
+		bool m_pause{ };
+		bool m_preflight{ };         // --preflight: the pause menu with the pre-run check over it (#611)
+		bool m_session{ };           // --session: the Session settings panel (#1079)
+		bool m_session_practice{ };  // --session practice: in Practice mode
+		std::string
+		     m_session_place;  // --session [practice] [cm|partner|story|host|fullgame]: where the player is (#1212)
+		bool m_hud_editor{ };
+		// --hud-editor
+		// [drag|top|hidden|nobar|options|options-end|picker|search|picker-edit|picker-edit-right|share|import|resize]
+		std::string m_hud_editor_state;
+		bool        m_dropdown{ };  // --dropdown: --options and --settings open their first choice row's dropdown
+		std::string m_colour;       // --colour NAME: --settings opens that colour row's picker
+		bool        m_loading{ };
+		bool        m_loading_fullgame{ };  // --loading fullgame: a fullgame run's time on it
+		std::string m_boot;                 // --boot: the start-up stage its bar is at
+		std::string m_switching;            // --switching: "runs" or "instant"
+		bool        m_coop_lobby{ };
+		std::string m_coop_lobby_screen;  // --coop-lobby [host|guest]
+		bool        m_console{ };
+		std::string m_console_state;  // --console [output|complete|search|select|drag|tall|short|hover]
+		bool        m_chat{ };
+		std::string m_chat_state;  // --chat [feed|box|select|fade|partner]
+		bool        m_cm_finish{ };
+		// --cm-finish
+		// [pb|wr|friends|splits|splits-best|splits-wr|splits-run|splits-pick|
+		// browse|slower|noboard|cheated|unguarded|guest|partner|practice|coop]
+		std::string m_cm_finish_state;
+		std::string m_mid;  // --mid dropdown|toast|hover|close|section|keys: what changes just before --screenshot
+		std::string
+		    m_toasts;  // --toasts [one | long | stack]: toasts at the start (stack: three); --mid toast then adds one
 
 		// --record <folder>: --frames pictures at --fps in one run, each
 		// frame a fixed step on from the last (the UI's clock too), saved as
@@ -160,12 +180,12 @@ namespace p2sr::sandbox {
 		std::int32_t m_record_frames{ 600 };
 		std::int32_t m_record_fps{ 60 };
 		std::int32_t m_warmup{ 30 };
-		bool         m_frame_times{ };  // --frame-times: with --record, each frame's cost (events, update and draw) in ms
-		std::string  m_mid_section;     // --mid section NAME: the Settings section it opens
-		std::string  m_mid_keys;        // --mid keys down,down,delete: the keys it presses
-		std::string  m_mid_menu;        // --mid menu NAME: the setting whose row it right-clicks, opening its menu
-		std::string  m_mid_row;         // --mid row NAME: the Session settings row it scrolls to and focuses
-		std::int32_t m_mid_x{ };        // --mid hover X Y: where the mouse moves, in pixels
+		bool m_frame_times{ };       // --frame-times: with --record, each frame's cost (events, update and draw) in ms
+		std::string  m_mid_section;  // --mid section NAME: the Settings section it opens
+		std::string  m_mid_keys;     // --mid keys down,down,delete: the keys it presses
+		std::string  m_mid_menu;     // --mid menu NAME: the setting whose row it right-clicks, opening its menu
+		std::string  m_mid_row;      // --mid row NAME: the Session settings row it scrolls to and focuses
+		std::int32_t m_mid_x{ };     // --mid hover X Y: where the mouse moves, in pixels
 		std::int32_t m_mid_y{ };
 	};
 
@@ -253,15 +273,16 @@ namespace p2sr::sandbox {
 		// --timeline's `@<screen> <name>`: `@hud <element>` is the HUD
 		// editor's element, any other screen UiBackend::clickable_centre's
 		// element by its action, `action#n` the nth with it.
-		static bool resolve_target( void* context, const std::string& screen, const std::string& name, float& x, float& y );
+		static bool resolve_target( void* context, const std::string& screen, const std::string& name, float& x,
+		                            float& y );
 
 		// fake data: a ticking timer any document can bind as {{ sandbox.time }},
 		// a frame count and a list.
-		Ui                m_ui;
-		ui_model_t        m_model{ invalid_model };
-		char              m_time[ 16 ]{ "0.00" };
-		std::int32_t      m_frames{ };
-		row_t             m_rows[ 3 ]{ { "Portal Gun", 1, true }, { "Smooth Jazz", 2, false }, { "Cube Momentum", 3, true } };
+		Ui           m_ui;
+		ui_model_t   m_model{ invalid_model };
+		char         m_time[ 16 ]{ "0.00" };
+		std::int32_t m_frames{ };
+		row_t m_rows[ 3 ]{ { "Portal Gun", 1, true }, { "Smooth Jazz", 2, false }, { "Cube Momentum", 3, true } };
 		const std::size_t m_row_count{ 3 };
 
 		// --mid: when its change was made, for the picture's report.

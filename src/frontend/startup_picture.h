@@ -13,7 +13,7 @@ namespace p2sr {
 		class IFileSystem;
 	}
 
-	// the game's startup picture (#1226, docs/re/boot.md): which of the
+	// the game's startup picture (docs/re/boot.md): which of the
 	// client's two pictures stands in for a file the engine's
 	// SetupStartupGraphic or its material reads. the name may use either
 	// slash and any case.
@@ -62,9 +62,11 @@ namespace p2sr {
 		}
 
 	private:
-		using open_ex_fn_t = void*(P2SR_THISCALL*)( void* self, const char* name, const char* options, unsigned flags, const char* path_id, char** resolved );
+		using open_ex_fn_t = void*(P2SR_THISCALL*)( void* self, const char* name, const char* options, unsigned flags,
+		                                            const char* path_id, char** resolved );
 
-		static void* P2SR_THISCALL_HOOK OpenEx( void* self P2SR_EDX, const char* name, const char* options, unsigned flags, const char* path_id, char** resolved );
+		static void* P2SR_THISCALL_HOOK OpenEx( void* self P2SR_EDX, const char* name, const char* options,
+		                                        unsigned flags, const char* path_id, char** resolved );
 
 		void hook( );
 

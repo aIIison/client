@@ -38,7 +38,7 @@ namespace p2sr {
 	// the game's own bf_read is left as it was.
 	bool say_text2_text( bit_reader_t reader, char* out, std::size_t size ) noexcept;
 
-	// hide_sar_chat (#335): a coop partner running SourceAutoRecord syncs
+	// hide_sar_chat: a coop partner running SourceAutoRecord syncs
 	// with it over chat, and those lines (and its hello) show up in the chat
 	// HUD and the console. While the row is on, the chat HUD's SayText2
 	// handler drops them, so they are neither shown nor printed; every other

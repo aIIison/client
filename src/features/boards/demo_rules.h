@@ -13,12 +13,12 @@
 #include <vector>
 
 // a demo's split rules on entity inputs and portals, judged from what the
-// demo shows (#1146): the map's outputs (demo_files/map_io.h) say what sends a
+// demo shows: the map's outputs (demo_files/map_io.h) say what sends a
 // rule's input, and the demo has when that happened. what a demo shows is
 // where its player stood (a trigger's box touched), its named buttons going
 // down and up (demo_presses.h), the portals placed (demo_gates.h, and so a
 // portal detector's box reached) and the movies the server had the player
-// play (demo_commands.h: a logic_playmovie's input, #1478). an
+// play (demo_commands.h: a logic_playmovie's input). an
 // input sent from anything else (a script, a counter, a cube on a trigger)
 // can't be judged, nor can one with any sender that can't. in coop the
 // demo has one player's positions, so a trigger the partner may touch
@@ -34,7 +34,8 @@ namespace p2sr::boards {
 
 	// each rule of set's judgement, in the set's order, for map (null: no
 	// map file, so only positions judge). coop: a coop run's demo.
-	void judge_rules( const demos::map_io_t* map, const triggers::trigger_set_t& set, bool coop, std::vector< judgement_t >& judged );
+	void judge_rules( const demos::map_io_t* map, const triggers::trigger_set_t& set, bool coop,
+	                  std::vector< judgement_t >& judged );
 
 	// whether the splits of the rules judged are right: every rule that
 	// starts, pauses or resumes the run is judged, and the unjudged ones
@@ -60,13 +61,16 @@ namespace p2sr::boards {
 
 	// the judged rules' events (their inputs, and the portals placed), in
 	// tick order, for triggers::replay_splits.
-	void rule_events( const demos::map_io_t& map, const triggers::trigger_set_t& set, const std::vector< judgement_t >& judged, const demo_shows_t& shows,
+	void rule_events( const demos::map_io_t& map, const triggers::trigger_set_t& set,
+	                  const std::vector< judgement_t >& judged, const demo_shows_t& shows,
 	                  std::vector< triggers::replay_event_t >& events );
 
 	// all of the above for one demo file's bytes, of map, with the map's file
 	// under game_root (demos::map_file; null or "": positions only judge):
 	// each rule's judgement and the judged rules' events, on the demo's
 	// positions (read_positions, or the run's part of them).
-	void demo_rule_events( const std::uint8_t* bytes, std::size_t size, const std::vector< demos::demo_position_t >& positions, const triggers::trigger_set_t& set, const char* map,
-	                       const char* game_root, std::vector< judgement_t >& judged, std::vector< triggers::replay_event_t >& events );
+	void demo_rule_events( const std::uint8_t* bytes, std::size_t size,
+	                       const std::vector< demos::demo_position_t >& positions, const triggers::trigger_set_t& set,
+	                       const char* map, const char* game_root, std::vector< judgement_t >& judged,
+	                       std::vector< triggers::replay_event_t >& events );
 }

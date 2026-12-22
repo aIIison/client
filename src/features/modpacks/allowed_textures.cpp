@@ -5,7 +5,7 @@
 #include <iterator>
 
 // the textures a modpack may change in Run mode without the moderators'
-// approval (#1338): the speedrun rules' list of allowed custom textures,
+// approval: the speedrun rules' list of allowed custom textures,
 // https://rules.portal2.sr/textures/ (source: github.com/p2sr/rules, commit
 // 3cb881691a4c84bcfdc29b6336ee97515624f66a), every path on it as written
 // there, in lowercase and sorted. update it only from that page.
@@ -89,8 +89,8 @@ namespace p2sr::modpacks {
 	}
 
 	bool allowed_texture( const std::string& path ) noexcept {
-		return std::binary_search( std::begin( allowed_list ), std::end( allowed_list ), path.c_str( ), []( const char* left, const char* right ) {
-			return std::strcmp( left, right ) < 0;
-		} );
+		return std::binary_search(
+		    std::begin( allowed_list ), std::end( allowed_list ), path.c_str( ),
+		    []( const char* left, const char* right ) { return std::strcmp( left, right ) < 0; } );
 	}
 }

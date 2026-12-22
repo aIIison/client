@@ -47,7 +47,8 @@ namespace p2sr::demos::signature {
 		// worked out once: deriving a public key costs a scalar multiplication.
 		static const trusted_keys_t keys = [] {
 			trusted_keys_t trusted{ };
-			trusted.m_has_release = parse_hex( release_public_key, sizeof( release_public_key ) - 1, trusted.m_release.data( ), trusted.m_release.size( ) );
+			trusted.m_has_release = parse_hex( release_public_key, sizeof( release_public_key ) - 1,
+			                                   trusted.m_release.data( ), trusted.m_release.size( ) );
 			trusted.m_development = public_key( development_seed( ) );
 			return trusted;
 		}( );
@@ -72,7 +73,8 @@ namespace p2sr::demos::signature {
 		return ed25519::sign( seed, message, size );
 	}
 
-	bool check( const signature_t& signature, const trusted_keys_t& keys, const std::uint8_t* message, std::size_t size, key_kind_t& kind ) noexcept {
+	bool check( const signature_t& signature, const trusted_keys_t& keys, const std::uint8_t* message, std::size_t size,
+	            key_kind_t& kind ) noexcept {
 		if( keys.m_has_release && ed25519::check( signature, keys.m_release, message, size ) ) {
 			kind = key_kind_t::release;
 			return true;

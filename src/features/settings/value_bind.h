@@ -5,7 +5,7 @@
 
 #include <cstdint>
 
-// the bar that gives a number a key with two values (#662): what the key
+// the bar that gives a number a key with two values: what the key
 // does with them, as a toggle row's binds do (#903: toggles between them,
 // the second while held, the first while held), two fields in the row's
 // range, then the Controls page takes the key. Over the page's top bar, like a

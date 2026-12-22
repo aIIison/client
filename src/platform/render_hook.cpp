@@ -66,9 +66,7 @@ namespace p2sr {
 		m_stop.store( false, std::memory_order_relaxed );
 		set_state( render_state_t::waiting_for_modules );
 		try {
-			m_watcher = std::thread{ [ this ] {
-				watch( );
-			} };
+			m_watcher = std::thread{ [ this ] { watch( ); } };
 		} catch( ... ) {
 			m_instance = nullptr;
 			set_state( render_state_t::off );
@@ -101,7 +99,8 @@ namespace p2sr {
 
 	const char* RenderHook::problem( ) const noexcept {
 		const render_state_t current = state( );
-		if( current == render_state_t::wrong_renderer || current == render_state_t::no_device || current == render_state_t::hook_failed )
+		if( current == render_state_t::wrong_renderer || current == render_state_t::no_device ||
+		    current == render_state_t::hook_failed )
 			return render_state_text( current );
 		if( m_attach_failed.load( std::memory_order_relaxed ) )
 			return "UI off: RmlUi couldn't start on the device";
@@ -144,7 +143,8 @@ namespace p2sr {
 
 		while( !m_stop.load( std::memory_order_relaxed ) ) {
 			if( std::chrono::steady_clock::now( ) - start > std::chrono::milliseconds{ give_up_after_ms } ) {
-				set_state( state( ) == render_state_t::waiting_for_modules ? render_state_t::wrong_renderer : render_state_t::no_device );
+				set_state( state( ) == render_state_t::waiting_for_modules ? render_state_t::wrong_renderer
+				                                                           : render_state_t::no_device );
 				return;
 			}
 
@@ -155,7 +155,8 @@ namespace p2sr {
 				// choice is made, and anything but shaderapivk over DXVK is not
 				// a renderer we draw on.
 				if( !modules.m_material_system || !modules.m_shader_api ) {
-					if( modules.m_material_system && names.other_shader_api_module && Module{ names.other_shader_api_module } ) {
+					if( modules.m_material_system && names.other_shader_api_module &&
+					    Module{ names.other_shader_api_module } ) {
 						set_state( render_state_t::wrong_renderer );
 						return;
 					}
@@ -172,8 +173,8 @@ namespace p2sr {
 
 			// the device is found as soon as the shader device initialises (its
 			// global is null before), long before client.dll identifies the
-			// game, so the boot screen draws from the engine's start-up
-			// (#1226). the time limit above ends the wait.
+			// game, so the boot screen draws from the engine's start-up.
+			// the time limit above ends the wait.
 			if( !game::portal2_engine_signatures( ).dxvk_device ) {
 				set_state( render_state_t::no_device );
 				return;
@@ -199,7 +200,8 @@ namespace p2sr {
 		// change comes through Reset.
 		com_ptr< IDirect3DSwapChain9 > swap_chain;
 		D3DPRESENT_PARAMETERS          parameters{ };
-		if( SUCCEEDED( device->GetSwapChain( 0, swap_chain.put( ) ) ) && swap_chain && SUCCEEDED( swap_chain->GetPresentParameters( &parameters ) ) )
+		if( SUCCEEDED( device->GetSwapChain( 0, swap_chain.put( ) ) ) && swap_chain &&
+		    SUCCEEDED( swap_chain->GetPresentParameters( &parameters ) ) )
 			m_present_path.store( pack_present_path( present_path_of( parameters ) ), std::memory_order_relaxed );
 		m_device.store( device, std::memory_order_release );
 
@@ -224,13 +226,15 @@ namespace p2sr {
 	void RenderHook::read_back_buffer( IDirect3DDevice9* device ) noexcept {
 		com_ptr< IDirect3DSurface9 > back_buffer;
 		D3DSURFACE_DESC              description{ };
-		if( SUCCEEDED( device->GetBackBuffer( 0, 0, D3DBACKBUFFER_TYPE_MONO, back_buffer.put( ) ) ) && SUCCEEDED( back_buffer->GetDesc( &description ) ) ) {
+		if( SUCCEEDED( device->GetBackBuffer( 0, 0, D3DBACKBUFFER_TYPE_MONO, back_buffer.put( ) ) ) &&
+		    SUCCEEDED( back_buffer->GetDesc( &description ) ) ) {
 			m_width.store( static_cast< std::int32_t >( description.Width ), std::memory_order_relaxed );
 			m_height.store( static_cast< std::int32_t >( description.Height ), std::memory_order_relaxed );
 		}
 	}
 
-	HRESULT P2SR_STDCALL RenderHook::Present( IDirect3DDevice9* device, const RECT* source, const RECT* destination, HWND window, const RGNDATA* dirty ) {
+	HRESULT P2SR_STDCALL RenderHook::Present( IDirect3DDevice9* device, const RECT* source, const RECT* destination,
+	                                          HWND window, const RGNDATA* dirty ) {
 		RenderHook*         instance = m_instance;
 		DisplayAdjustments* display  = nullptr;
 		FrameMetrics*       metrics  = nullptr;
@@ -266,12 +270,13 @@ namespace p2sr {
 		}
 
 		// the frame this Present shows, for the frame trace and the vendor's
-		// path (#1177): the client's Vulkan layer carries both to the
-		// Vulkan present, which DXVK makes later on its own thread (#1176).
+		// path: the client's Vulkan layer carries both to the
+		// Vulkan present, which DXVK makes later on its own thread.
 		const std::uint32_t traced = metrics ? metrics->present_frame( called ) : 0;
 		const std::uint64_t frame  = own ? vulkan_layer( ).present_begin( traced ) : 0;
 		// a device we don't draw on, or after remove: straight through.
-		const HRESULT result = m_original_present.load( std::memory_order_acquire )( device, source, destination, window, dirty );
+		const HRESULT result = m_original_present.load( std::memory_order_acquire )( device, source, destination,
+		                                                                             window, dirty );
 		if( own )
 			vulkan_layer( ).present_end( frame );
 		timer.end( );
@@ -284,8 +289,8 @@ namespace p2sr {
 	}
 
 	// RmlUi on the device, once; with with_input the window's input too,
-	// which the UI takes only after the engine's own window handlers are in
-	// (#1220, #1226). on the presenting thread.
+	// which the UI takes only after the engine's own window handlers are in.
+	// on the presenting thread.
 	bool RenderHook::attach( UiBackend& backend, bool with_input ) {
 		const bool attached = m_attached.load( std::memory_order_relaxed );
 		if( m_attach_failed.load( std::memory_order_relaxed ) || ( attached && ( !with_input || m_input_attached ) ) )
@@ -312,7 +317,8 @@ namespace p2sr {
 	void RenderHook::draw_ui( DisplayAdjustments* display ) {
 		if( display )
 			display->set_ui_drawing( true );
-		UiBackend::instance( ).frame( m_width.load( std::memory_order_relaxed ), m_height.load( std::memory_order_relaxed ) );
+		UiBackend::instance( ).frame( m_width.load( std::memory_order_relaxed ),
+		                              m_height.load( std::memory_order_relaxed ) );
 		if( display )
 			display->set_ui_drawing( false );
 	}
@@ -336,7 +342,7 @@ namespace p2sr {
 		if( !m_load_presents.load( std::memory_order_relaxed ) || m_present_failed || !device )
 			return false;
 		// before the engine's first frame the UI may not be on the device
-		// yet; it starts here without the window's input (#1226).
+		// yet; it starts here without the window's input.
 		if( !attach( UiBackend::instance( ), false ) )
 			return false;
 
@@ -350,7 +356,8 @@ namespace p2sr {
 		draw_ui( display );
 		const bool          adjusted = display && display->draw_final_pass( device );
 		const std::uint64_t frame    = vulkan_layer( ).present_begin( 0 );
-		const HRESULT       result   = m_original_present.load( std::memory_order_acquire )( device, nullptr, nullptr, nullptr, nullptr );
+		const HRESULT result = m_original_present.load( std::memory_order_acquire )( device, nullptr, nullptr, nullptr,
+		                                                                             nullptr );
 		vulkan_layer( ).present_end( frame );
 		const std::int64_t after = steady_us( );
 		if( adjusted )
@@ -362,7 +369,8 @@ namespace p2sr {
 		// the rest of this load, as before.
 		if( FAILED( result ) ) {
 			m_present_failed = true;
-			log( "a loading screen present failed (0x%08lx); the engine's presents carry the rest of this load", static_cast< unsigned long >( result ) );
+			log( "a loading screen present failed (0x%08lx); the engine's presents carry the rest of this load",
+			     static_cast< unsigned long >( result ) );
 			return false;
 		}
 
@@ -378,7 +386,7 @@ namespace p2sr {
 				display->before_reset( parameters );
 			// a switch into or out of exclusive fullscreen hooks or unhooks
 			// DXVK's own window handler; the UI's input routing steps out
-			// for it and comes back first after, whatever DXVK did (#1220).
+			// for it and comes back first after, whatever DXVK did.
 			os::suspend_window_input( );
 		}
 
@@ -389,8 +397,10 @@ namespace p2sr {
 			if( SUCCEEDED( result ) ) {
 				instance->read_back_buffer( device );
 				if( parameters )
-					instance->m_present_path.store( pack_present_path( present_path_of( *parameters ) ), std::memory_order_relaxed );
-				instance->log( "device reset, back buffer %dx%d", instance->m_width.load( std::memory_order_relaxed ), instance->m_height.load( std::memory_order_relaxed ) );
+					instance->m_present_path.store( pack_present_path( present_path_of( *parameters ) ),
+					                                std::memory_order_relaxed );
+				instance->log( "device reset, back buffer %dx%d", instance->m_width.load( std::memory_order_relaxed ),
+				               instance->m_height.load( std::memory_order_relaxed ) );
 			} else {
 				instance->log( "device reset failed (0x%08lx)", static_cast< unsigned long >( result ) );
 			}

@@ -43,12 +43,12 @@ namespace p2sr {
 	}
 
 	bool AssetMounts::supported( const game::engine_signatures_t& signatures ) noexcept {
-		return signatures.file_system_add_vpk_file_slot && signatures.file_system_remove_vpk_file_slot && signatures.file_system_async_finish_all_slot &&
-		       signatures.material_system_reload_files_slot;
+		return signatures.file_system_add_vpk_file_slot && signatures.file_system_remove_vpk_file_slot &&
+		       signatures.file_system_async_finish_all_slot && signatures.material_system_reload_files_slot;
 	}
 
-	bool AssetMounts::install( sdk::IFileSystem* file_system, sdk::IMaterialSystem* material_system, sdk::ICvar* cvar, const Module& engine,
-	                           const game::engine_signatures_t& signatures ) {
+	bool AssetMounts::install( sdk::IFileSystem* file_system, sdk::IMaterialSystem* material_system, sdk::ICvar* cvar,
+	                           const Module& engine, const game::engine_signatures_t& signatures ) {
 		if( installed( ) )
 			return true;
 		if( !file_system || !material_system || !supported( signatures ) )
@@ -56,7 +56,9 @@ namespace p2sr {
 
 		// all five or none: textures reload in place only where every
 		// material can be marked changed after them.
-		m_marks_materials = signatures.material_system_first_material_slot && signatures.material_system_next_material_slot && signatures.material_system_invalid_material_slot &&
+		m_marks_materials = signatures.material_system_first_material_slot &&
+		                    signatures.material_system_next_material_slot &&
+		                    signatures.material_system_invalid_material_slot &&
 		                    signatures.material_system_get_material_slot && signatures.material_report_var_changed_slot;
 		m_material_system = material_system;
 		m_file_system     = file_system;
@@ -142,7 +144,8 @@ namespace p2sr {
 			return;
 
 		const sdk::material_handle_t invalid = m_material_system->InvalidMaterial( );
-		for( sdk::material_handle_t handle = m_material_system->FirstMaterial( ); handle != invalid; handle = m_material_system->NextMaterial( handle ) ) {
+		for( sdk::material_handle_t handle = m_material_system->FirstMaterial( ); handle != invalid;
+		     handle                        = m_material_system->NextMaterial( handle ) ) {
 			if( sdk::IMaterial* material = m_material_system->GetMaterial( handle ) )
 				material->ReportVarChanged( nullptr );
 		}

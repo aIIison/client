@@ -25,12 +25,14 @@ namespace p2sr::attempts {
 		    { "has_attempts", ui_value_t::toggle, offsetof( stats_view_t, m_has_attempts ), 0 },
 		    { "median", ui_value_t::text, offsetof( stats_view_t, m_median ), sizeof( stats_view_t::m_median ) },
 		    { "has_median", ui_value_t::toggle, offsetof( stats_view_t, m_has_median ), 0 },
-		    { "median_note", ui_value_t::text, offsetof( stats_view_t, m_median_note ), sizeof( stats_view_t::m_median_note ) },
+		    { "median_note", ui_value_t::text, offsetof( stats_view_t, m_median_note ),
+		      sizeof( stats_view_t::m_median_note ) },
 		    { "best", ui_value_t::text, offsetof( stats_view_t, m_best ), sizeof( stats_view_t::m_best ) },
 		    { "has_best", ui_value_t::toggle, offsetof( stats_view_t, m_has_best ), 0 },
 		    { "has_reset_map", ui_value_t::toggle, offsetof( stats_view_t, m_has_reset_map ), 0 },
 		    { "resets", ui_value_t::integer, offsetof( stats_view_t, m_resets ), 0 },
-		    { "reset_note", ui_value_t::text, offsetof( stats_view_t, m_reset_note ), sizeof( stats_view_t::m_reset_note ) },
+		    { "reset_note", ui_value_t::text, offsetof( stats_view_t, m_reset_note ),
+		      sizeof( stats_view_t::m_reset_note ) },
 		};
 
 		template < std::size_t count >
@@ -41,7 +43,7 @@ namespace p2sr::attempts {
 		// the reset map: the segments with a reset, their shares and bars.
 		void build_reset_map( const stats_input_t& input, stats_view_t& view ) noexcept {
 			// a route without splits is one segment: every reset ended in
-			// it, so there is nothing to break down (#876).
+			// it, so there is nothing to break down.
 			const std::size_t split_count = input.m_splits ? input.m_split_count : 0;
 			view.m_has_reset_map          = input.m_resets != nullptr && split_count > 0;
 			if( !view.m_has_reset_map )
@@ -61,7 +63,8 @@ namespace p2sr::attempts {
 				return;
 
 			std::array< hud::reset_row_t, reset_segment_count > named{ };
-			const std::size_t                                   count = hud::reset_rows( counts, input.m_splits, split_count, named.data( ), named.size( ) );
+			const std::size_t count = hud::reset_rows( counts, input.m_splits, split_count, named.data( ),
+			                                           named.size( ) );
 			if( count == 0 )
 				return;
 
@@ -86,7 +89,8 @@ namespace p2sr::attempts {
 
 			// "·" is U+00B7.
 			const reset_map_row_t& top = view.m_reset_rows[ most ];
-			std::snprintf( view.m_reset_note, sizeof( view.m_reset_note ), "Most resets: %s \xC2\xB7 %s", top.m_name, top.m_share );
+			std::snprintf( view.m_reset_note, sizeof( view.m_reset_note ), "Most resets: %s \xC2\xB7 %s", top.m_name,
+			               top.m_share );
 		}
 	}
 
@@ -96,7 +100,8 @@ namespace p2sr::attempts {
 		// attempts, finishes and the rate, run and practice alike.
 		const chamber_stats_t& chamber = input.m_chamber;
 		view.m_has_attempts            = chamber.m_attempts > 0;
-		std::snprintf( view.m_attempts, sizeof( view.m_attempts ), "%u", static_cast< unsigned >( chamber.m_attempts ) );
+		std::snprintf( view.m_attempts, sizeof( view.m_attempts ), "%u",
+		               static_cast< unsigned >( chamber.m_attempts ) );
 		if( view.m_has_attempts ) {
 			display::format_count( chamber.m_finished, chamber.m_attempts, view.m_finished, sizeof( view.m_finished ) );
 			display::format_share( chamber.m_finished, chamber.m_attempts, view.m_rate, sizeof( view.m_rate ) );
@@ -106,7 +111,7 @@ namespace p2sr::attempts {
 		}
 
 		// the median of the finished run-mode times the store keeps, as the
-		// chamber panel's runs tab names it (#876), and the best. without
+		// chamber panel's runs tab names it, and the best. without
 		// attempts the empty state says so, once.
 		const std::size_t  timed  = input.m_history ? input.m_history_count : 0;
 		const std::int32_t median = median_ticks( input.m_history, timed );
@@ -119,17 +124,20 @@ namespace p2sr::attempts {
 		else if( timed == 1 )
 			copy_text( view.m_median_note, "Median of 1 finished run" );
 		else
-			std::snprintf( view.m_median_note, sizeof( view.m_median_note ), timed >= max_store_history ? "Median of the last %u finished runs" : "Median of %u finished runs",
+			std::snprintf( view.m_median_note, sizeof( view.m_median_note ),
+			               timed >= max_store_history ? "Median of the last %u finished runs"
+			                                          : "Median of %u finished runs",
 			               static_cast< unsigned >( timed ) );
 
 		// the best finished run, the player's own or another timer's
-		// imported ones (#1255): the local PB, the fastest kept finish, and
+		// imported ones: the local PB, the fastest kept finish, and
 		// the PB when it isn't the boards' time (so an imported one).
 		std::int32_t best = chamber.m_local_pb_ticks;
 		for( std::size_t index = 0; index < timed; ++index )
 			if( input.m_history[ index ] != no_time && ( best == no_time || input.m_history[ index ] < best ) )
 				best = input.m_history[ index ];
-		if( chamber.m_pb_ticks != no_time && chamber.m_pb_ticks != chamber.m_board_pb_ticks && ( best == no_time || chamber.m_pb_ticks < best ) )
+		if( chamber.m_pb_ticks != no_time && chamber.m_pb_ticks != chamber.m_board_pb_ticks &&
+		    ( best == no_time || chamber.m_pb_ticks < best ) )
 			best = chamber.m_pb_ticks;
 		view.m_has_best = best != no_time;
 		display::format_time( best, view.m_best, sizeof( view.m_best ) );
@@ -161,9 +169,9 @@ namespace p2sr::attempts {
 		// a coop chamber's golds aren't in the order its splits are reached
 		// (checkpoints.h), so without a PB its segments have no names.
 		player_split_t player{ };
-		if( input.m_chamber.m_pb_ticks == no_time && std::any_of( splits.begin( ), splits.begin( ) + static_cast< std::ptrdiff_t >( input.m_split_count ), [ & ]( const split_t& split ) {
-			    return player_split( split.m_name, player );
-		    } ) )
+		if( input.m_chamber.m_pb_ticks == no_time &&
+		    std::any_of( splits.begin( ), splits.begin( ) + static_cast< std::ptrdiff_t >( input.m_split_count ),
+		                 [ & ]( const split_t& split ) { return player_split( split.m_name, player ); } ) )
 			input.m_split_count = 0;
 
 		input.m_resets         = counts.data( );
@@ -182,8 +190,10 @@ namespace p2sr::attempts {
 		// one row of numbers and the reset map's rows: two of the model's
 		// variables, which a screen has few of (UiBackend::max_variables).
 		Ui& ui = *m_sources.m_ui;
-		return ui.bind_list( model, "stats_view", view_fields, field_count( view_fields ), &m_view, sizeof( stats_view_t ), &m_rows ) &&
-		       ui.bind_list( model, "stats_reset_rows", reset_fields, field_count( reset_fields ), m_view.m_reset_rows.data( ), sizeof( reset_map_row_t ), &m_view.m_reset_row_count );
+		return ui.bind_list( model, "stats_view", view_fields, field_count( view_fields ), &m_view,
+		                     sizeof( stats_view_t ), &m_rows ) &&
+		       ui.bind_list( model, "stats_reset_rows", reset_fields, field_count( reset_fields ),
+		                     m_view.m_reset_rows.data( ), sizeof( reset_map_row_t ), &m_view.m_reset_row_count );
 	}
 
 	void StatsView::unbind( ) {

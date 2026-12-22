@@ -33,7 +33,8 @@ namespace p2sr::demos {
 		};
 
 		// the setting recorded covers, or null; with its files hashed.
-		const setting_info_t* covered( const recorded_settings_t& recorded, setting_id_t setting, std::vector< hashed_file_t >& files ) {
+		const setting_info_t* covered( const recorded_settings_t& recorded, setting_id_t setting,
+		                               std::vector< hashed_file_t >& files ) {
 			const setting_info_t* info = recorded.m_config ? recorded.m_config->info( setting ) : nullptr;
 			if( !info )
 				return nullptr;
@@ -67,7 +68,8 @@ namespace p2sr::demos {
 		}
 	}
 
-	bool setting_messages( const recorded_settings_t& recorded, setting_id_t setting, std::vector< stamp::MessageWriter >& out ) {
+	bool setting_messages( const recorded_settings_t& recorded, setting_id_t setting,
+	                       std::vector< stamp::MessageWriter >& out ) {
 		std::vector< hashed_file_t > files;
 		const setting_info_t*        info = covered( recorded, setting, files );
 		if( !info )
@@ -79,9 +81,7 @@ namespace p2sr::demos {
 	}
 
 	void all_setting_messages( const recorded_settings_t& recorded, std::vector< stamp::MessageWriter >& out ) {
-		each_setting( recorded, [ & ]( setting_id_t setting ) {
-			setting_messages( recorded, setting, out );
-		} );
+		each_setting( recorded, [ & ]( setting_id_t setting ) { setting_messages( recorded, setting, out ); } );
 	}
 
 	void print_settings( const recorded_settings_t& recorded, print_fn_t print, void* context ) {
@@ -92,10 +92,13 @@ namespace p2sr::demos {
 			const setting_info_t*        info = covered( recorded, setting, files );
 			if( !info )
 				return;
-			print( context, ( std::string( info->m_name ) + " = " + setting_text( *recorded.m_config, setting ) ).c_str( ) );
+			print( context,
+			       ( std::string( info->m_name ) + " = " + setting_text( *recorded.m_config, setting ) ).c_str( ) );
 			for( const hashed_file_t& file : files ) {
-				const std::string hash = file.m_digest == blake3_digest_t{ } ? std::string{ "unreadable" } : blake3_hex( file.m_digest );
-				print( context, ( std::string( "picture " ) + info->m_name + " = " + file.m_name + " " + hash ).c_str( ) );
+				const std::string hash = file.m_digest == blake3_digest_t{ } ? std::string{ "unreadable" }
+				                                                             : blake3_hex( file.m_digest );
+				print( context,
+				       ( std::string( "picture " ) + info->m_name + " = " + file.m_name + " " + hash ).c_str( ) );
 			}
 		} );
 	}

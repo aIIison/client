@@ -9,7 +9,7 @@
 
 namespace p2sr {
 
-	// the engine's start-up stages (#1226, docs/re/boot.md): every module of
+	// the engine's start-up stages (docs/re/boot.md): every module of
 	// the game marks each step of its start-up (and of a map load) with
 	// tier0's COM_TimestampedLog( format, ... ), which writes nothing unless
 	// the game runs with -profile. tier0 loads with launcher.dll, after the

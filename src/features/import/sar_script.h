@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-// the SAR setup import's reader (#1243): runs a player's cfg files as the
+// the SAR setup import's reader: runs a player's cfg files as the
 // game with SAR would at its start, with no engine. It follows exec (cycle
 // safe), alias, sar_alias, sar_function (with $1, $+1, $#, $', $$, $- and
 // svars), cond, conds, sar_expand, the svar commands it can follow,
@@ -78,13 +78,13 @@ namespace p2sr::sar_import {
 		std::set< std::string >               m_player_svars;  // svars set outside srconfigs' own files
 		std::map< std::string, std::string >  m_cvars;         // each cvar's last value, lowercase names
 		std::vector< cvar_line_t >            m_cvar_lines;
-		std::map< std::string, bind_line_t >  m_binds;          // the files' binds, by lowercase key name
-		bool                                  m_unbind_all{ };  // a file ran unbindall: the game's binds before it are gone
-		std::vector< load_line_t >            m_loads;
-		std::string                           m_triggers;  // trigger set lines, as one cfg
-		std::vector< note_t >                 m_skipped;
-		std::vector< file_read_t >            m_files;
-		bool                                  m_srconfigs{ };  // a srconfigs/ file was run
+		std::map< std::string, bind_line_t >  m_binds;  // the files' binds, by lowercase key name
+		bool                       m_unbind_all{ };     // a file ran unbindall: the game's binds before it are gone
+		std::vector< load_line_t > m_loads;
+		std::string                m_triggers;  // trigger set lines, as one cfg
+		std::vector< note_t >      m_skipped;
+		std::vector< file_read_t > m_files;
+		bool                       m_srconfigs{ };  // a srconfigs/ file was run
 	};
 
 	// what one command of a key's bind does once SAR's words are gone.
@@ -158,10 +158,10 @@ namespace p2sr::sar_import {
 		void        run_line( const std::string& line, const frame_t& frame );
 		void        run( const std::vector< std::string >& words, const frame_t& frame );
 		void        run_file( const std::string& name, const frame_t& frame, bool optional = false );
-		void        call( const definition_t& definition, const std::vector< std::string >& words, const frame_t& frame );
-		void        set_cvar( const std::string& name, const std::string& value, const frame_t& frame );
-		void        skip( const std::string& what, const char* reason, const frame_t& frame );
-		bool        holds( const std::string& condition, const frame_t& frame );
+		void call( const definition_t& definition, const std::vector< std::string >& words, const frame_t& frame );
+		void set_cvar( const std::string& name, const std::string& value, const frame_t& frame );
+		void skip( const std::string& what, const char* reason, const frame_t& frame );
+		bool holds( const std::string& condition, const frame_t& frame );
 		std::string cvar_value( const std::string& name );
 		std::string expand_svars( const std::string& text ) const;
 
@@ -176,5 +176,6 @@ namespace p2sr::sar_import {
 	// a definition's body run with arguments, as SAR expands a sar_function:
 	// $1... the arguments, $+1 the first and the rest, $# how many, $' a
 	// quote, $$ a dollar, $- nothing, $name an svar.
-	std::string expand_function( const std::string& body, const std::vector< std::string >& arguments, const std::map< std::string, std::string >& svars );
+	std::string expand_function( const std::string& body, const std::vector< std::string >& arguments,
+	                             const std::map< std::string, std::string >& svars );
 }

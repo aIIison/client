@@ -12,9 +12,9 @@
 // again, a frame after the main menu opened there, so the screen sits above
 // it. The Demos screen and the challenge mode browser (its PB demo and
 // board runs) each keep one. A list of demos (a fullgame run's, one per
-// level, #1422) plays as one watch: each demo that plays to its own end
+// level) plays as one watch: each demo that plays to its own end
 // starts the next, and the screen comes back after the last, or as soon as
-// the player leaves one in any way (#1475). It listens to frames only while it
+// the player leaves one in any way. It listens to frames only while it
 // waits. Everything on the game thread.
 namespace p2sr::boards {
 	class DemoWatch {
@@ -64,7 +64,7 @@ namespace p2sr::boards {
 		}
 
 		// the player picks the list's demo index (Previous, Next, the map
-		// selector, #1486): its own intent, neither the engine's end nor
+		// selector): its own intent, neither the engine's end nor
 		// leaving. the demo it replaces stops without moving the list on or
 		// ending it, and list_index turns to index once that demo is gone.
 		// false when no list plays or index didn't play.

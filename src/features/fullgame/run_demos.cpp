@@ -98,7 +98,8 @@ namespace p2sr::run_demos {
 			const std::size_t slash = path.find_last_of( "/\\" );
 			std::string       name  = path.substr( slash == std::string::npos ? 0 : slash + 1 );
 			for( char& character : name ) {
-				const bool alnum = ( character >= 'a' && character <= 'z' ) || ( character >= 'A' && character <= 'Z' ) || ( character >= '0' && character <= '9' );
+				const bool alnum = ( character >= 'a' && character <= 'z' ) ||
+				                   ( character >= 'A' && character <= 'Z' ) || ( character >= '0' && character <= '9' );
 				if( !alnum && !std::strchr( "._-()", character ) )
 					character = '_';
 			}
@@ -113,7 +114,8 @@ namespace p2sr::run_demos {
 
 		// the few HTML entities a Drive page writes in a name.
 		std::string html_text( std::string text ) {
-			const std::pair< const char*, const char* > entities[]{ { "&amp;", "&" }, { "&#39;", "'" }, { "&quot;", "\"" }, { "&lt;", "<" }, { "&gt;", ">" } };
+			const std::pair< const char*, const char* > entities[]{
+			    { "&amp;", "&" }, { "&#39;", "'" }, { "&quot;", "\"" }, { "&lt;", "<" }, { "&gt;", ">" } };
 			for( const auto& [ entity, plain ] : entities ) {
 				std::size_t at = 0;
 				while( ( at = text.find( entity, at ) ) != std::string::npos ) {
@@ -170,7 +172,8 @@ namespace p2sr::run_demos {
 			}
 
 			bool cancelled( ) const noexcept {
-				return m_cancelled.load( std::memory_order_relaxed ) || ( m_options.m_cancel && m_options.m_cancel->load( std::memory_order_relaxed ) );
+				return m_cancelled.load( std::memory_order_relaxed ) ||
+				       ( m_options.m_cancel && m_options.m_cancel->load( std::memory_order_relaxed ) );
 			}
 
 		private:
@@ -197,7 +200,9 @@ namespace p2sr::run_demos {
 				request.m_progress_context = m_options.m_progress_context;
 				request.m_cancel           = m_options.m_cancel;
 
-				const os::http_response_t response = m_options.m_transport ? m_options.m_transport( m_options.m_transport_context, request ) : os::http_get( request );
+				const os::http_response_t response =
+				    m_options.m_transport ? m_options.m_transport( m_options.m_transport_context, request )
+				                          : os::http_get( request );
 				if( received.m_too_big )
 					return got_t::too_big;
 				if( response.m_status == os::http_status_t::cancelled ) {
@@ -240,7 +245,8 @@ namespace p2sr::run_demos {
 					unzip( link, body );
 					return;
 				}
-				problem( link, kind == kind_t::page ? "The link opens a page, not a file: it may be private" : "The download is neither a demo nor a zip" );
+				problem( link, kind == kind_t::page ? "The link opens a page, not a file: it may be private"
+				                                    : "The download is neither a demo nor a zip" );
 			}
 
 			static bool want_demo( void*, const std::string& path ) {
@@ -255,11 +261,11 @@ namespace p2sr::run_demos {
 				// every path is checked before anything is written, so a zip
 				// with one path outside its folder gives nothing at all.
 				std::string problem_text;
-				const auto  ignore = []( void*, const zip::entry_t& ) {
-                    return true;
-				};
+				const auto  ignore = []( void*, const zip::entry_t& ) { return true; };
 				if( !zip::read( archive, ignore, nullptr, problem_text, max_demo, &want_none ) ) {
-					problem( link, problem_text.find( "outside" ) != std::string::npos ? "The zip holds a path outside its folder, so nothing was taken from it" : "The zip couldn't be read" );
+					problem( link, problem_text.find( "outside" ) != std::string::npos
+					                   ? "The zip holds a path outside its folder, so nothing was taken from it"
+					                   : "The zip couldn't be read" );
 					return;
 				}
 
@@ -318,7 +324,8 @@ namespace p2sr::run_demos {
 
 					std::string url = action + "?";
 					for( const char* field : { "id", "export", "confirm", "uuid" } ) {
-						const std::string value = between( body, form, ( std::string{ "name=\"" } + field + "\" value=\"" ).c_str( ), "\"" );
+						const std::string value =
+						    between( body, form, ( std::string{ "name=\"" } + field + "\" value=\"" ).c_str( ), "\"" );
 						if( !value.empty( ) )
 							url += std::string{ url.back( ) == '?' ? "" : "&" } + field + "=" + value;
 					}
@@ -379,7 +386,8 @@ namespace p2sr::run_demos {
 						self.take( pool.m_link, entry.m_name, entry.m_body );
 					entry.m_body             = { };
 					const options_t& options = self.m_options;
-					if( options.m_progress && !options.m_progress( options.m_progress_context, index + 1, pool.m_files.size( ) ) )
+					if( options.m_progress &&
+					    !options.m_progress( options.m_progress_context, index + 1, pool.m_files.size( ) ) )
 						self.m_cancelled.store( true, std::memory_order_relaxed );
 					return !self.cancelled( );
 				};
@@ -390,7 +398,8 @@ namespace p2sr::run_demos {
 
 			// a public folder's view lists its files and folders; it is a
 			// page, not an API, so anything unexpected is a problem, not a crash.
-			void list_drive_folder( const std::string& link, const std::string& id, int depth, std::vector< drive_entry_t >& files ) {
+			void list_drive_folder( const std::string& link, const std::string& id, int depth,
+			                        std::vector< drive_entry_t >& files ) {
 				std::string page;
 				const got_t got = get( drive_folder_url( id ), page );
 				if( got != got_t::ok ) {
@@ -404,7 +413,8 @@ namespace p2sr::run_demos {
 				while( at != std::string::npos && !cancelled( ) ) {
 					const std::size_t start = at + sizeof( entry_head ) - 1;
 					const std::size_t next  = page.find( entry_head, start );
-					const std::string entry = page.substr( start, next == std::string::npos ? std::string::npos : next - start );
+					const std::string entry = page.substr( start, next == std::string::npos ? std::string::npos
+					                                                                        : next - start );
 					at                      = next;
 
 					const std::string child = entry.substr( 0, entry.find( '"' ) );
@@ -415,7 +425,8 @@ namespace p2sr::run_demos {
 					if( entry.find( "/drive/folders/" ) != std::string::npos ) {
 						if( depth + 1 < max_folder_depth )
 							list_drive_folder( link, child, depth + 1, files );
-					} else if( has_extension( name, ".dem" ) || has_extension( name, ".zip" ) || archive_reason( name, kind_t::other ) ) {
+					} else if( has_extension( name, ".dem" ) || has_extension( name, ".zip" ) ||
+					           archive_reason( name, kind_t::other ) ) {
 						files.push_back( { child, name, { }, nullptr } );
 					}
 				}
@@ -449,10 +460,12 @@ namespace p2sr::run_demos {
 				// the button's own tag: its href comes before its id.
 				const std::size_t button = page.find( "id=\"downloadButton\"" );
 				const std::size_t tag    = button == std::string::npos ? std::string::npos : page.rfind( "<a", button );
-				const std::string url    = between( page, tag == std::string::npos ? 0 : tag, "href=\"https://download", "\"" );
+				const std::string url    = between( page, tag == std::string::npos ? 0 : tag, "href=\"https://download",
+				                                    "\"" );
 				const std::string full   = "https://download" + url;
 				const std::string host   = full.substr( 8, full.find( '/', 8 ) - 8 );
-				if( url.empty( ) || host.size( ) < 14 || host.compare( host.size( ) - 14, 14, ".mediafire.com" ) != 0 ) {
+				if( url.empty( ) || host.size( ) < 14 ||
+				    host.compare( host.size( ) - 14, 14, ".mediafire.com" ) != 0 ) {
 					problem( link, "The MediaFire page has no download: the file may be gone" );
 					return;
 				}
@@ -528,7 +541,8 @@ namespace p2sr::run_demos {
 		// name in neither form is its own base, number 1.
 		void split_name( const std::string& name, std::string& base, std::uint32_t& number ) {
 			std::string stem = has_extension( name, ".dem" ) ? name.substr( 0, name.size( ) - 4 ) : name;
-			if( const std::size_t copy = stem.rfind( " (" ); copy != std::string::npos && copy > 0 && stem.back( ) == ')' )
+			if( const std::size_t copy = stem.rfind( " (" );
+			    copy != std::string::npos && copy > 0 && stem.back( ) == ')' )
 				stem.erase( copy );
 
 			const auto digits = []( const std::string& text, std::size_t from, std::size_t to ) {
@@ -606,7 +620,8 @@ namespace p2sr::run_demos {
 		}
 		sort_demos( result.m_demos );
 
-		result.m_status = result.m_demos.empty( ) ? status_t::none : ( result.m_problems.empty( ) ? status_t::ok : status_t::partial );
+		result.m_status = result.m_demos.empty( ) ? status_t::none
+		                                          : ( result.m_problems.empty( ) ? status_t::ok : status_t::partial );
 		return true;
 	}
 

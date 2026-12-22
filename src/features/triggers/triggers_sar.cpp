@@ -17,7 +17,8 @@ namespace p2sr::triggers {
 	namespace {
 		using tokens_t = std::vector< std::string >;
 
-		bool read_options( const tokens_t& tokens, std::size_t first, std::map< std::string, std::string >& options, std::string& error ) {
+		bool read_options( const tokens_t& tokens, std::size_t first, std::map< std::string, std::string >& options,
+		                   std::string& error ) {
 			for( std::size_t index = first; index < tokens.size( ); ++index ) {
 				const std::size_t equals = tokens[ index ].find( '=' );
 				if( equals == std::string::npos || equals == 0 ) {
@@ -35,7 +36,8 @@ namespace p2sr::triggers {
 			std::size_t                start = 0;
 			while( start <= maps.size( ) ) {
 				const std::size_t bar = maps.find( '|', start );
-				const std::string map = maps.substr( start, bar == std::string::npos ? std::string::npos : bar - start );
+				const std::string map = maps.substr( start,
+				                                     bar == std::string::npos ? std::string::npos : bar - start );
 				if( !map.empty( ) )
 					out.push_back( map );
 				if( bar == std::string::npos )
@@ -62,7 +64,8 @@ namespace p2sr::triggers {
 			std::size_t start = 0;
 			for( std::size_t index = 0; index < 3; ++index ) {
 				const std::size_t comma = index < 2 ? text.find( ',', start ) : text.size( );
-				if( comma == std::string::npos || !read_number( trim( text.substr( start, comma - start ) ), *parts[ index ] ) )
+				if( comma == std::string::npos ||
+				    !read_number( trim( text.substr( start, comma - start ) ), *parts[ index ] ) )
 					return false;
 				start = comma + 1;
 			}
@@ -110,7 +113,9 @@ namespace p2sr::triggers {
 					rule.m_after             = value.rfind( prefix, 0 ) == 0 ? value.substr( prefix.size( ) ) : value;
 				} else if( key == "cycle" ) {
 					const std::size_t comma = value.find( ',' );
-					known                   = comma != std::string::npos && parse_whole( value.substr( 0, comma ).c_str( ), rule.m_cycle_start ) && parse_whole( value.substr( comma + 1 ).c_str( ), rule.m_cycle_every );
+					known                   = comma != std::string::npos &&
+					        parse_whole( value.substr( 0, comma ).c_str( ), rule.m_cycle_start ) &&
+					        parse_whole( value.substr( comma + 1 ).c_str( ), rule.m_cycle_every );
 				} else if( rule.m_kind == rule_kind_t::entity && key == "targetname" ) {
 					rule.m_target_name = value;
 				} else if( rule.m_kind == rule_kind_t::entity && key == "classname" ) {
@@ -120,11 +125,17 @@ namespace p2sr::triggers {
 				} else if( rule.m_kind == rule_kind_t::entity && key == "parameter" ) {
 					rule.m_parameter     = value;
 					rule.m_has_parameter = true;
-				} else if( ( rule.m_kind == rule_kind_t::zone || rule.m_kind == rule_kind_t::portal || rule.m_kind == rule_kind_t::jump ) && key == "center" ) {
+				} else if( ( rule.m_kind == rule_kind_t::zone || rule.m_kind == rule_kind_t::portal ||
+				             rule.m_kind == rule_kind_t::jump ) &&
+				           key == "center" ) {
 					known = read_vector( value, rule.m_zone.m_center );
-				} else if( ( rule.m_kind == rule_kind_t::zone || rule.m_kind == rule_kind_t::portal || rule.m_kind == rule_kind_t::jump ) && key == "size" ) {
+				} else if( ( rule.m_kind == rule_kind_t::zone || rule.m_kind == rule_kind_t::portal ||
+				             rule.m_kind == rule_kind_t::jump ) &&
+				           key == "size" ) {
 					known = read_vector( value, rule.m_zone.m_size );
-				} else if( ( rule.m_kind == rule_kind_t::zone || rule.m_kind == rule_kind_t::portal || rule.m_kind == rule_kind_t::jump ) && key == "angle" ) {
+				} else if( ( rule.m_kind == rule_kind_t::zone || rule.m_kind == rule_kind_t::portal ||
+				             rule.m_kind == rule_kind_t::jump ) &&
+				           key == "angle" ) {
 					known = read_number( value, rule.m_zone.m_angle );
 				} else if( rule.m_kind == rule_kind_t::portal && key == "portal" ) {
 					known         = value == "blue" || value == "orange";
@@ -174,7 +185,8 @@ namespace p2sr::triggers {
 		}
 
 		std::string vector_option( const char* key, const vector_t& vector ) {
-			return std::string( " " ) + key + "=" + format_decimal( vector.m_x ) + "," + format_decimal( vector.m_y ) + "," + format_decimal( vector.m_z );
+			return std::string( " " ) + key + "=" + format_decimal( vector.m_x ) + "," + format_decimal( vector.m_y ) +
+			       "," + format_decimal( vector.m_z );
 		}
 
 		std::string join_maps( const std::vector< std::string >& maps, const char* prefix ) {
@@ -199,7 +211,8 @@ namespace p2sr::triggers {
 
 			if( command == "sar_speedrun_cc_start" ) {
 				if( open || tokens.size( ) < 2 || tokens[ 1 ].empty( ) ) {
-					error = where + ( open ? "a category starts before the last one finished" : "a category needs a name" );
+					error = where +
+					        ( open ? "a category starts before the last one finished" : "a category needs a name" );
 					return false;
 				}
 				std::map< std::string, std::string > defaults;
@@ -214,7 +227,8 @@ namespace p2sr::triggers {
 					if( key == "map" ) {
 						current.m_maps = split_maps( value );
 					} else if( key == "action" ) {
-						if( !parse_action( value.c_str( ), current.m_default_action ) || current.m_default_action == action_t::inherit ) {
+						if( !parse_action( value.c_str( ), current.m_default_action ) ||
+						    current.m_default_action == action_t::inherit ) {
 							error = where + "unknown action \"" + value + "\"";
 							return false;
 						}
@@ -246,7 +260,8 @@ namespace p2sr::triggers {
 				}
 				sets.push_back( current );
 				open = false;
-			} else if( command == "sar_on_load" && tokens.size( ) == 5 && tokens[ 1 ] == "cond" && tokens[ 3 ] == "sar_speedrun_category" ) {
+			} else if( command == "sar_on_load" && tokens.size( ) == 5 && tokens[ 1 ] == "cond" &&
+			           tokens[ 3 ] == "sar_speedrun_category" ) {
 				trigger_set_t* target = nullptr;
 				for( trigger_set_t& set : sets )
 					target = set.m_name == tokens[ 4 ] ? &set : target;
@@ -273,7 +288,8 @@ namespace p2sr::triggers {
 	}
 
 	std::string export_sar( const trigger_set_t& set ) {
-		std::string out = "sar_speedrun_cc_start \"" + set.m_name + "\" map=" + join_maps( set.m_maps, "" ) + " action=" + action_name( set.m_default_action ) + "\n\n";
+		std::string out = "sar_speedrun_cc_start \"" + set.m_name + "\" map=" + join_maps( set.m_maps, "" ) +
+		                  " action=" + action_name( set.m_default_action ) + "\n\n";
 
 		for( const rule_t& rule : set.m_rules ) {
 			std::string line = "sar_speedrun_cc_rule \"" + rule.m_name + "\" " + sar_kind_name( rule.m_kind );
@@ -290,7 +306,8 @@ namespace p2sr::triggers {
 			case rule_kind_t::zone:
 			case rule_kind_t::portal:
 			case rule_kind_t::jump:
-				line += vector_option( "center", rule.m_zone.m_center ) + vector_option( "size", rule.m_zone.m_size ) + " angle=" + format_decimal( rule.m_zone.m_angle );
+				line += vector_option( "center", rule.m_zone.m_center ) + vector_option( "size", rule.m_zone.m_size ) +
+				        " angle=" + format_decimal( rule.m_zone.m_angle );
 				if( rule.m_portal != -1 )
 					line += rule.m_portal == 0 ? " portal=blue" : " portal=orange";
 				break;
@@ -311,9 +328,11 @@ namespace p2sr::triggers {
 
 		out += "\nsar_speedrun_cc_finish\n\n";
 
-		const bool        gated = set.m_conditions.m_categories.size( ) == 1 && set.m_conditions.m_categories[ 0 ] == "cm";
-		const std::string maps  = set.m_maps.size( ) == 1 ? "map=" + set.m_maps[ 0 ] : "(" + join_maps( set.m_maps, "map=" ) + ")";
-		out += "sar_on_load cond \"" + std::string( gated ? "var:__mtriggers_enable=1 & " : "" ) + maps + "\" sar_speedrun_category \"" + set.m_name + "\"\n";
+		const bool gated = set.m_conditions.m_categories.size( ) == 1 && set.m_conditions.m_categories[ 0 ] == "cm";
+		const std::string maps = set.m_maps.size( ) == 1 ? "map=" + set.m_maps[ 0 ]
+		                                                 : "(" + join_maps( set.m_maps, "map=" ) + ")";
+		out += "sar_on_load cond \"" + std::string( gated ? "var:__mtriggers_enable=1 & " : "" ) + maps +
+		       "\" sar_speedrun_category \"" + set.m_name + "\"\n";
 
 		return out;
 	}

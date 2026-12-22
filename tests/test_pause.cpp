@@ -25,7 +25,8 @@ namespace p2sr::tests {
 			state.m_challenge_mode = true;
 			pause::pause_view_t view{ };
 			pause::build_view( state, view );
-			bool ok = text_is( view.m_map, "Portal Carousel" ) && text_is( view.m_detail, "Challenge mode" ) && view.m_can_restart;
+			bool ok = text_is( view.m_map, "Portal Carousel" ) && text_is( view.m_detail, "Challenge mode" ) &&
+			          view.m_can_restart;
 
 			state.m_coop_role = coop_role_t::host;
 			pause::build_view( state, view );
@@ -38,7 +39,8 @@ namespace p2sr::tests {
 			state.m_challenge_mode = false;
 			copy_text( state.m_map, "sp_a2_bts6" );
 			pause::build_view( state, view );
-			ok = ok && text_is( view.m_map, "Tube Ride" ) && text_is( view.m_detail, "Single player" ) && !view.m_can_restart;
+			ok = ok && text_is( view.m_map, "Tube Ride" ) && text_is( view.m_detail, "Single player" ) &&
+			     !view.m_can_restart;
 
 			state.m_demo_playback  = true;
 			state.m_challenge_mode = true;
@@ -63,15 +65,20 @@ namespace p2sr::tests {
 			pause::pause_view_t view{ };
 			pause::build_view( state, view );
 			pause::apply_restart_plan( state, { reset_kind_t::load_save, "vault", nullptr }, view );
-			bool ok = view.m_can_restart && view.m_restart_run && text_is( view.m_restart_note, "The whole run again from its start" );
+			bool ok = view.m_can_restart && view.m_restart_run &&
+			          text_is( view.m_restart_note, "The whole run again from its start" );
 
 			pause::build_view( state, view );
 			pause::apply_restart_plan( state, { reset_kind_t::start_map, "sp_a1_intro1", nullptr }, view );
 			ok = ok && view.m_can_restart && view.m_restart_run;
 
 			pause::build_view( state, view );
-			pause::apply_restart_plan( state, { reset_kind_t::unavailable, nullptr, "[p2sr] restart: the host resets the run for both of you" }, view );
-			ok = ok && !view.m_can_restart && !view.m_restart_run && text_is( view.m_restart_note, "The host resets the run for both of you" );
+			pause::apply_restart_plan(
+			    state,
+			    { reset_kind_t::unavailable, nullptr, "[p2sr] restart: the host resets the run for both of you" },
+			    view );
+			ok = ok && !view.m_can_restart && !view.m_restart_run &&
+			     text_is( view.m_restart_note, "The host resets the run for both of you" );
 
 			// a coop guest's (#993): the host restarts the run, or the level.
 			state.m_coop_role = coop_role_t::guest;
@@ -81,12 +88,14 @@ namespace p2sr::tests {
 			state.m_challenge_mode = true;
 			pause::build_view( state, view );
 			pause::apply_restart_plan( state, { reset_kind_t::host_level, "mp_restart_level", nullptr }, view );
-			ok                = ok && view.m_can_restart && !view.m_restart_run && text_is( view.m_restart_note, "A new attempt, like the restart key" );
+			ok = ok && view.m_can_restart && !view.m_restart_run &&
+			     text_is( view.m_restart_note, "A new attempt, like the restart key" );
 			state.m_coop_role = coop_role_t::none;
 
 			pause::build_view( state, view );
 			pause::apply_restart_plan( state, { reset_kind_t::chamber, "restart_level", nullptr }, view );
-			ok = ok && view.m_can_restart && !view.m_restart_run && text_is( view.m_restart_note, "A new attempt, like the restart key" );
+			ok = ok && view.m_can_restart && !view.m_restart_run &&
+			     text_is( view.m_restart_note, "A new attempt, like the restart key" );
 
 			state.m_demo_playback = true;
 			pause::build_view( state, view );
@@ -131,52 +140,34 @@ namespace p2sr::tests {
 				m_state.m_challenge_mode = true;
 
 				pause::pause_actions_t actions{ };
-				actions.m_context = &m_log;
-				actions.m_resume  = []( void* context ) {
-                    return log_action( context, "resume" );
-				};
-				actions.m_restart = []( void* context ) {
-					return log_action( context, "restart" );
-				};
+				actions.m_context  = &m_log;
+				actions.m_resume   = []( void* context ) { return log_action( context, "resume" ); };
+				actions.m_restart  = []( void* context ) { return log_action( context, "restart" ); };
 				actions.m_settings = []( void* context ) {
 					return static_cast< log_t* >( context )->m_settings && log_action( context, "settings" );
 				};
-				actions.m_exit = []( void* context ) {
-					return log_action( context, "exit" );
-				};
-				actions.m_quit = []( void* context ) {
-					log_action( context, "quit" );
-				};
+				actions.m_exit     = []( void* context ) { return log_action( context, "exit" ); };
+				actions.m_quit     = []( void* context ) { log_action( context, "quit" ); };
 				actions.m_set_mode = []( void* context, run_mode_t mode ) {
 					log_action( context, mode == run_mode_t::practice ? "practice" : "run" );
 				};
-				actions.m_paused = []( void* context ) {
-					return static_cast< const log_t* >( context )->m_paused;
-				};
+				actions.m_paused = []( void* context ) { return static_cast< const log_t* >( context )->m_paused; };
 				actions.m_load_chamber = []( void* context, const char* map ) {
 					return log_action( context, ( std::string( "load " ) + map ).c_str( ) );
 				};
 				actions.m_swap_view = []( void* context, coop::swap_view_t& view ) {
 					view = static_cast< const log_t* >( context )->m_swap;
 				};
-				actions.m_swap = []( void* context ) {
-					return log_action( context, "swap" );
-				};
-				actions.m_run_going = []( void* context ) {
-					return static_cast< const log_t* >( context )->m_run;
-				};
-				actions.m_session_settings = []( void* context ) {
-					return log_action( context, "session" );
-				};
+				actions.m_swap      = []( void* context ) { return log_action( context, "swap" ); };
+				actions.m_run_going = []( void* context ) { return static_cast< const log_t* >( context )->m_run; };
+				actions.m_session_settings = []( void* context ) { return log_action( context, "session" ); };
 				actions.m_practice_session = []( void* context ) {
 					return static_cast< const log_t* >( context )->m_practice;
 				};
-				actions.m_back_to_practice = []( void* context ) {
-					return log_action( context, "practice" );
-				};
-				actions.m_clicked = []( void* context ) {
-					if( settings::SessionPanel* panel = static_cast< log_t* >( context )->m_panel )
-						panel->clicked_outside( );
+				actions.m_back_to_practice = []( void* context ) { return log_action( context, "practice" ); };
+				actions.m_clicked          = []( void* context ) {
+                    if( settings::SessionPanel* panel = static_cast< log_t* >( context )->m_panel )
+                        panel->clicked_outside( );
 				};
 				pause::PauseScreen::sources_t sources{ };
 				sources.m_ui              = &m_ui;
@@ -195,9 +186,10 @@ namespace p2sr::tests {
 				cm::cm_actions_t chamber{ };
 				chamber.m_context     = &m_log;
 				chamber.m_board_panel = []( void* context, const char* map, boards::board_panel_t& panel ) {
-					panel                     = { };
-					panel.m_count             = 1;
-					panel.m_rows[ 0 ].m_entry = static_cast< std::int32_t >( static_cast< const log_t* >( context )->m_board_revision );
+					panel         = { };
+					panel.m_count = 1;
+					panel.m_rows[ 0 ].m_entry =
+					    static_cast< std::int32_t >( static_cast< const log_t* >( context )->m_board_revision );
 					copy_text( panel.m_rows[ 0 ].m_name, map );
 				};
 				chamber.m_board_revision = []( void* context ) {
@@ -234,13 +226,16 @@ namespace p2sr::tests {
 				return false;
 
 			pause::PauseScreen& screen = rig.m_screen;
-			const bool          opened = screen.open( ) && screen.showing( ) && rig.m_ui.showing( pause::PauseScreen::screen_id ) && rig.listeners( ) == 1 &&
-			                    screen.focus( ) == pause::entry_t::resume && text_is( screen.view( ).m_map, "Portal Carousel" ) && screen.view( ).m_can_restart;
+			const bool          opened = screen.open( ) && screen.showing( ) &&
+			                    rig.m_ui.showing( pause::PauseScreen::screen_id ) && rig.listeners( ) == 1 &&
+			                    screen.focus( ) == pause::entry_t::resume &&
+			                    text_is( screen.view( ).m_map, "Portal Carousel" ) && screen.view( ).m_can_restart;
 			rig.frame( );
 			const bool stays = screen.showing( );
 
 			screen.key( ui_key::escape );
-			const bool resumed = !screen.showing( ) && !rig.m_ui.showing( pause::PauseScreen::screen_id ) && rig.listeners( ) == 0 && rig.m_log.m_log == "resume;";
+			const bool resumed = !screen.showing( ) && !rig.m_ui.showing( pause::PauseScreen::screen_id ) &&
+			                     rig.listeners( ) == 0 && rig.m_log.m_log == "resume;";
 
 			// off: it doesn't open, so the stock menu does.
 			screen.set_enabled( false );
@@ -258,7 +253,8 @@ namespace p2sr::tests {
 		bool test_click_beside_session_panel( ) {
 			rig_t  rig;
 			Config config;
-			config.add( { "feature_pb_ghost", "client", "Challenge mode", "Ghost", "", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
+			config.add( { "feature_pb_ghost", "client", "Challenge mode", "Ghost", "", setting_type_t::toggle, 0.0, 0.0,
+			              1.0, nullptr } );
 			settings::SettingsScreen settings( config, rig.m_ui );
 			settings::SessionPanel   panel;
 			rig.m_log.m_panel = &panel;
@@ -281,7 +277,8 @@ namespace p2sr::tests {
 			panel.remove( );
 			rig.m_screen.remove( );
 			if( !( opened && stays && closed && resumed ) )
-				std::printf( "  opened=%d stays=%d closed=%d resumed=%d log=%s\n", opened, stays, closed, resumed, rig.m_log.m_log.c_str( ) );
+				std::printf( "  opened=%d stays=%d closed=%d resumed=%d log=%s\n", opened, stays, closed, resumed,
+				             rig.m_log.m_log.c_str( ) );
 			return opened && stays && closed && resumed;
 		}
 
@@ -293,7 +290,8 @@ namespace p2sr::tests {
 			rig_t  rig;
 			Config config;
 			// a row for the panel to show.
-			config.add( { "feature_pb_ghost", "client", "Challenge mode", "Ghost", "", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
+			config.add( { "feature_pb_ghost", "client", "Challenge mode", "Ghost", "", setting_type_t::toggle, 0.0, 0.0,
+			              1.0, nullptr } );
 			rig.m_config = &config;
 			if( !rig.start( ) )
 				return false;
@@ -301,7 +299,8 @@ namespace p2sr::tests {
 			pause::PauseScreen&   screen  = rig.m_screen;
 			const setting_id_t    setting = config.find( pause::PauseScreen::confirm_setting );
 			const setting_info_t* info    = config.info( setting );
-			const bool            on      = info && config.toggle( setting ) && std::strcmp( info->m_section, "Interface" ) == 0 && info->m_type == setting_type_t::toggle;
+			const bool on = info && config.toggle( setting ) && std::strcmp( info->m_section, "Interface" ) == 0 &&
+			                info->m_type == setting_type_t::toggle;
 
 			// on: the first Tab asks.
 			rig.m_log.m_run = true;
@@ -342,13 +341,16 @@ namespace p2sr::tests {
 			rig.m_log.m_log.clear( );
 			const bool opened = screen.open( ) && settings.install( ) && panel.install( sources ) && panel.open( );
 			panel.switch_to_practice( );
-			const bool panel_switch = opened && panel.showing( ) && rig.m_ui.showing( settings::SessionPanel::screen_id ) && !screen.confirming_switch( ) &&
-			                          rig.m_log.m_log == "practice;" && context.m_practice;
+			const bool panel_switch = opened && panel.showing( ) &&
+			                          rig.m_ui.showing( settings::SessionPanel::screen_id ) &&
+			                          !screen.confirming_switch( ) && rig.m_log.m_log == "practice;" &&
+			                          context.m_practice;
 
 			panel.remove( );
 			screen.remove( );
 			if( !( on && asks && at_once && quit_asks && panel_switch ) )
-				std::printf( "  on=%d asks=%d at_once=%d quit_asks=%d panel_switch=%d log=%s\n", on, asks, at_once, quit_asks, panel_switch, rig.m_log.m_log.c_str( ) );
+				std::printf( "  on=%d asks=%d at_once=%d quit_asks=%d panel_switch=%d log=%s\n", on, asks, at_once,
+				             quit_asks, panel_switch, rig.m_log.m_log.c_str( ) );
 			return on && asks && at_once && quit_asks && panel_switch;
 		}
 
@@ -416,7 +418,8 @@ namespace p2sr::tests {
 
 			// Settings opens over it; F1 too.
 			screen.key( ui_key::f1 );
-			const bool settings = screen.showing( ) && screen.focus( ) == pause::entry_t::settings && rig.m_log.m_log == "restart;settings;";
+			const bool settings = screen.showing( ) && screen.focus( ) == pause::entry_t::settings &&
+			                      rig.m_log.m_log == "restart;settings;";
 
 			// Tab asks the client to switch; the event moves the switch.
 			screen.key( ui_key::tab );
@@ -431,10 +434,12 @@ namespace p2sr::tests {
 			screen.key( ui_key::enter );
 			const bool quit = rig.m_log.m_log == "restart;settings;practice;quit;";
 			screen.activate( pause::entry_t::exit_to_menu );
-			const bool exited = !screen.showing( ) && rig.listeners( ) == 0 && rig.m_log.m_log == "restart;settings;practice;quit;exit;";
+			const bool exited = !screen.showing( ) && rig.listeners( ) == 0 &&
+			                    rig.m_log.m_log == "restart;settings;practice;quit;exit;";
 
 			screen.remove( );
-			return restart_focus && restarted && skipped && back && refused && settings && asked && switched && bottom && quit && exited;
+			return restart_focus && restarted && skipped && back && refused && settings && asked && switched &&
+			       bottom && quit && exited;
 		}
 
 		// Select chamber per session (#425): single player loads a single
@@ -445,28 +450,35 @@ namespace p2sr::tests {
 			copy_text( state.m_map, "sp_a1_intro2" );
 			pause::pause_view_t view{ };
 			pause::build_view( state, view );
-			bool ok                = view.m_select == pause::chamber_select_t::single_player && view.m_can_select && text_is( view.m_select_note, "Another chamber, outside challenge mode" );
+			bool ok = view.m_select == pause::chamber_select_t::single_player && view.m_can_select &&
+			          text_is( view.m_select_note, "Another chamber, outside challenge mode" );
 			state.m_challenge_mode = true;
 			pause::build_view( state, view );
 			ok = ok && view.m_can_select && text_is( view.m_select_note, "Another chamber, still in challenge mode" );
-			ok = ok && pause::chamber_fits( view.m_select, "sp_a2_laser_intro" ) && !pause::chamber_fits( view.m_select, "mp_coop_doors" ) && !pause::chamber_fits( view.m_select, "sp_a2_bts6" ) &&
-			     !pause::chamber_fits( view.m_select, nullptr );
+			ok = ok && pause::chamber_fits( view.m_select, "sp_a2_laser_intro" ) &&
+			     !pause::chamber_fits( view.m_select, "mp_coop_doors" ) &&
+			     !pause::chamber_fits( view.m_select, "sp_a2_bts6" ) && !pause::chamber_fits( view.m_select, nullptr );
 
 			copy_text( state.m_map, "mp_coop_doors" );
 			state.m_coop_role = coop_role_t::host;
 			pause::build_view( state, view );
-			ok = ok && view.m_select == pause::chamber_select_t::coop_host && view.m_can_select && text_is( view.m_select_note, "You both move there, no new invite" );
-			ok = ok && pause::chamber_fits( view.m_select, "mp_coop_race_2" ) && !pause::chamber_fits( view.m_select, "sp_a1_intro2" ) && !pause::chamber_fits( view.m_select, "mp_coop_lobby_3" );
+			ok = ok && view.m_select == pause::chamber_select_t::coop_host && view.m_can_select &&
+			     text_is( view.m_select_note, "You both move there, no new invite" );
+			ok = ok && pause::chamber_fits( view.m_select, "mp_coop_race_2" ) &&
+			     !pause::chamber_fits( view.m_select, "sp_a1_intro2" ) &&
+			     !pause::chamber_fits( view.m_select, "mp_coop_lobby_3" );
 
 			state.m_coop_role = coop_role_t::guest;
 			pause::build_view( state, view );
-			ok = ok && view.m_select == pause::chamber_select_t::coop_guest && !view.m_can_select && text_is( view.m_select_note, "The host picks the chamber" ) &&
+			ok = ok && view.m_select == pause::chamber_select_t::coop_guest && !view.m_can_select &&
+			     text_is( view.m_select_note, "The host picks the chamber" ) &&
 			     !pause::chamber_fits( view.m_select, "mp_coop_race_2" );
 
 			state.m_coop_role     = coop_role_t::none;
 			state.m_demo_playback = true;
 			pause::build_view( state, view );
-			ok = ok && view.m_select == pause::chamber_select_t::demo && !view.m_can_select && !pause::chamber_fits( view.m_select, "sp_a1_intro2" );
+			ok = ok && view.m_select == pause::chamber_select_t::demo && !view.m_can_select &&
+			     !pause::chamber_fits( view.m_select, "sp_a1_intro2" );
 
 			// at the menu there is no session to load into.
 			state = { };
@@ -488,23 +500,26 @@ namespace p2sr::tests {
 			screen.key( ui_key::down );
 			const bool focused = screen.focus( ) == pause::entry_t::select_chamber;
 			screen.key( ui_key::enter );
-			const bool listed = screen.picking( ) && screen.chapter_tab_count( ) == 9 && screen.chapter( ) == 0 && screen.picked( ) == cm::map_index( "sp_a1_intro2" ) &&
-			                    screen.chamber_count( ) > 2;
+			const bool listed = screen.picking( ) && screen.chapter_tab_count( ) == 9 && screen.chapter( ) == 0 &&
+			                    screen.picked( ) == cm::map_index( "sp_a1_intro2" ) && screen.chamber_count( ) > 2;
 
 			screen.key( ui_key::down );
 			const bool stepped = screen.picked( ) == cm::map_index( "sp_a1_intro3" );
 			// a coop course isn't the session's, a chamber of another chapter isn't listed.
-			const bool refused = !screen.show_chapter( static_cast< std::int32_t >( cm::chapter_of( "mp_coop_doors" ) ) ) && !screen.pick_chamber( cm::map_index( "sp_a2_laser_intro" ) ) &&
-			                     screen.chapter( ) == 0;
+			const bool refused =
+			    !screen.show_chapter( static_cast< std::int32_t >( cm::chapter_of( "mp_coop_doors" ) ) ) &&
+			    !screen.pick_chamber( cm::map_index( "sp_a2_laser_intro" ) ) && screen.chapter( ) == 0;
 
 			screen.key( ui_key::escape );
-			const bool back = screen.showing( ) && !screen.picking( ) && screen.focus( ) == pause::entry_t::select_chamber && rig.m_log.m_log.empty( );
+			const bool back = screen.showing( ) && !screen.picking( ) &&
+			                  screen.focus( ) == pause::entry_t::select_chamber && rig.m_log.m_log.empty( );
 
 			screen.activate( pause::entry_t::select_chamber );
 			screen.key( ui_key::right );
 			const bool chapter = screen.chapter( ) == 1 && screen.picked( ) == cm::map_index( "sp_a2_laser_intro" );
 			screen.key( ui_key::enter );
-			const bool loaded = !screen.showing( ) && !screen.picking( ) && rig.m_log.m_log == "load sp_a2_laser_intro;";
+			const bool loaded = !screen.showing( ) && !screen.picking( ) &&
+			                    rig.m_log.m_log == "load sp_a2_laser_intro;";
 
 			screen.remove( );
 			return focused && listed && stepped && refused && back && chapter && loaded;
@@ -521,7 +536,8 @@ namespace p2sr::tests {
 			pause::PauseScreen& screen = rig.m_screen;
 			rig.m_log.m_practice       = true;
 			screen.open( );
-			const bool noted = screen.to_practice( ) && text_is( screen.view( ).m_select_note, "Back to the Practice screen" );
+			const bool noted = screen.to_practice( ) &&
+			                   text_is( screen.view( ).m_select_note, "Back to the Practice screen" );
 			screen.activate( pause::entry_t::select_chamber );
 			const bool back = !screen.showing( ) && !screen.picking( ) && rig.m_log.m_log == "practice;";
 
@@ -548,7 +564,8 @@ namespace p2sr::tests {
 			rig.m_state.m_coop_role      = coop_role_t::host;
 			screen.open( );
 			screen.activate( pause::entry_t::select_chamber );
-			const bool host = screen.picking( ) && screen.chapter_tab_count( ) == 6 && screen.chapter( ) == static_cast< std::int32_t >( cm::chapter_of( "mp_coop_doors" ) ) &&
+			const bool host = screen.picking( ) && screen.chapter_tab_count( ) == 6 &&
+			                  screen.chapter( ) == static_cast< std::int32_t >( cm::chapter_of( "mp_coop_doors" ) ) &&
 			                  screen.picked( ) == cm::map_index( "mp_coop_doors" ) && !screen.show_chapter( 0 );
 			const bool picked = screen.pick_chamber( cm::map_index( "mp_coop_race_2" ) );
 			screen.load_chamber( );
@@ -560,7 +577,8 @@ namespace p2sr::tests {
 			screen.activate( pause::entry_t::select_chamber );
 			// Down skips Restart and Select chamber, which can't act.
 			screen.key( ui_key::down );
-			const bool guest = screen.showing( ) && !screen.picking( ) && !screen.view( ).m_can_select && screen.focus( ) == pause::entry_t::settings;
+			const bool guest = screen.showing( ) && !screen.picking( ) && !screen.view( ).m_can_select &&
+			                   screen.focus( ) == pause::entry_t::settings;
 			screen.load_chamber( );
 			const bool nothing = rig.m_log.m_log.empty( );
 
@@ -582,16 +600,21 @@ namespace p2sr::tests {
 			screen.open( );
 			const bool closed = panel.selected( ) < 0;
 			screen.activate( pause::entry_t::select_chamber );
-			const bool opened = panel.selected( ) == cm::map_index( "sp_a1_intro2" ) && text_is( panel.detail( ).m_name, "Portal Carousel" ) &&
-			                    text_is( panel.detail( ).m_eyebrow, "Chamber 02 \xC2\xB7 Chapter 1" ) && !panel.toggle_value( cm::toggle_t::pb_ghost );
+			const bool opened = panel.selected( ) == cm::map_index( "sp_a1_intro2" ) &&
+			                    text_is( panel.detail( ).m_name, "Portal Carousel" ) &&
+			                    text_is( panel.detail( ).m_eyebrow, "Chamber 02 \xC2\xB7 Chapter 1" ) &&
+			                    !panel.toggle_value( cm::toggle_t::pb_ghost );
 
 			screen.key( ui_key::down );
-			const bool stepped = panel.selected( ) == cm::map_index( "sp_a1_intro3" ) && text_is( panel.detail( ).m_name, "Portal Gun" );
+			const bool stepped = panel.selected( ) == cm::map_index( "sp_a1_intro3" ) &&
+			                     text_is( panel.detail( ).m_name, "Portal Gun" );
 			screen.key( ui_key::right );
-			const bool chapter = panel.selected( ) == cm::map_index( "sp_a2_laser_intro" ) && panel.selected( ) == screen.picked( );
+			const bool chapter = panel.selected( ) == cm::map_index( "sp_a2_laser_intro" ) &&
+			                     panel.selected( ) == screen.picked( );
 
 			screen.key( ui_key::b );
-			const bool board = panel.board_shown( ) && panel.board_panel( ).m_count == 1 && text_is( panel.board_panel( ).m_rows[ 0 ].m_name, "sp_a2_laser_intro" );
+			const bool board = panel.board_shown( ) && panel.board_panel( ).m_count == 1 &&
+			                   text_is( panel.board_panel( ).m_rows[ 0 ].m_name, "sp_a2_laser_intro" );
 			screen.key( ui_key::g );
 			const bool ghost = panel.toggle_value( cm::toggle_t::pb_ghost ) && rig.m_log.m_log == "ghost on;";
 
@@ -635,7 +658,8 @@ namespace p2sr::tests {
 			screen.key( ui_key::down );
 			const bool held = screen.picked( ) == picked && panel.focus( ) == cm::panel_focus_t::ghost;
 			screen.key( ui_key::enter );
-			const bool toggled = panel.toggle_value( cm::toggle_t::pb_ghost ) && rig.m_log.m_log == "ghost on;" && screen.picking( ) && screen.showing( );
+			const bool toggled = panel.toggle_value( cm::toggle_t::pb_ghost ) && rig.m_log.m_log == "ghost on;" &&
+			                     screen.picking( ) && screen.showing( );
 			screen.key( ui_key::tab );
 			const bool out = panel.focus( ) == cm::panel_focus_t::none;
 			screen.key( ui_key::tab, true );
@@ -668,7 +692,8 @@ namespace p2sr::tests {
 
 			// the partner pressed it: the same entry, pressed here too, and
 			// Settings right below it.
-			rig.m_log.m_swap = { true, true, "Swap host", "Ally pressed it: press it too and you host. The run ends", false };
+			rig.m_log.m_swap = { true, true, "Swap host", "Ally pressed it: press it too and you host. The run ends",
+			                     false };
 			rig.frame( );
 			screen.key( ui_key::up );
 			const bool focus_swap = screen.focus( ) == pause::entry_t::swap_host;
@@ -696,9 +721,7 @@ namespace p2sr::tests {
 			PauseTakeover            takeover;
 			PauseTakeover::sources_t sources{ };
 			sources.m_events = &events;
-			sources.m_open   = []( void* ) {
-                return true;
-			};
+			sources.m_open   = []( void* ) { return true; };
 			if( !PauseTakeover::supported( ) )
 				return !takeover.install( sources ) && events.listener_count( event_t::frame ) == 0;
 
@@ -707,7 +730,8 @@ namespace p2sr::tests {
 			game_state_t state{ };
 			for( std::uint32_t frame = 0; frame <= PauseTakeover::find_interval_frames; ++frame )
 				events.dispatch( frame_event_t{ frame, 0.0f, &state } );
-			const bool waiting = !takeover.hooked( ) && !takeover.game_ui_visible( ) && events.listener_count( event_t::frame ) == 1;
+			const bool waiting = !takeover.hooked( ) && !takeover.game_ui_visible( ) &&
+			                     events.listener_count( event_t::frame ) == 1;
 
 			takeover.remove( );
 			return refused && installed && waiting && events.listener_count( event_t::frame ) == 0;
@@ -727,9 +751,11 @@ namespace p2sr::tests {
 			screen.open( );
 			screen.key( ui_key::down );
 			screen.key( ui_key::enter );
-			const bool asked = screen.showing( ) && screen.confirming( ) == pause::entry_t::restart && rig.m_log.m_log.empty( );
+			const bool asked = screen.showing( ) && screen.confirming( ) == pause::entry_t::restart &&
+			                   rig.m_log.m_log.empty( );
 			screen.key( ui_key::escape );
-			const bool dropped = screen.showing( ) && screen.confirming( ) == pause::entry_t::count && rig.m_log.m_log.empty( );
+			const bool dropped = screen.showing( ) && screen.confirming( ) == pause::entry_t::count &&
+			                     rig.m_log.m_log.empty( );
 			screen.key( ui_key::enter );
 			screen.key( ui_key::enter );
 			const bool restarted = !screen.showing( ) && rig.m_log.m_log == "restart;";
@@ -737,7 +763,8 @@ namespace p2sr::tests {
 			// another entry drops it; Exit and Quit ask the same way.
 			screen.open( );
 			screen.activate( pause::entry_t::exit_to_menu );
-			const bool exit_asks = screen.confirming( ) == pause::entry_t::exit_to_menu && screen.focus( ) == pause::entry_t::exit_to_menu;
+			const bool exit_asks = screen.confirming( ) == pause::entry_t::exit_to_menu &&
+			                       screen.focus( ) == pause::entry_t::exit_to_menu;
 			screen.key( ui_key::up );
 			const bool moved = screen.confirming( ) == pause::entry_t::count && rig.m_log.m_log == "restart;";
 			screen.activate( pause::entry_t::quit );
@@ -762,7 +789,8 @@ namespace p2sr::tests {
 			const bool at_once = !screen.showing( ) && rig.m_log.m_log == "session;exit;";
 
 			screen.remove( );
-			return asked && dropped && restarted && exit_asks && moved && quit_asks && quit && switch_asks && switched && back && at_once;
+			return asked && dropped && restarted && exit_asks && moved && quit_asks && quit && switch_asks &&
+			       switched && back && at_once;
 		}
 
 		const test_t tests[]{

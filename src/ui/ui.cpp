@@ -45,8 +45,7 @@ namespace p2sr {
 		}
 	}
 
-	Ui::Ui( )
-	    : m_impl{ std::make_unique< impl_t >( ) } {
+	Ui::Ui( ) : m_impl{ std::make_unique< impl_t >( ) } {
 	}
 
 	bool Ui::available( ) const noexcept {
@@ -57,7 +56,7 @@ namespace p2sr {
 		if( !valid_name( id ) || !valid_name( document ) )
 			return false;
 
-		// an id that is there is replaced, closed if it was open (#762).
+		// an id that is there is replaced, closed if it was open.
 		auto& open = m_impl->m_open;
 		open.erase( std::remove( open.begin( ), open.end( ), id ), open.end( ) );
 		ui_command_t add = command( ui_command_t::kind_t::add_screen );
@@ -152,7 +151,8 @@ namespace p2sr {
 
 	namespace {
 		bool bind( ui_model_t model, const char* name, ui_value_t type, void* pointer, std::size_t capacity ) {
-			if( model == invalid_model || !valid_name( name ) || !pointer || !UiBackend::instance( ).add_variable( model, name ) )
+			if( model == invalid_model || !valid_name( name ) || !pointer ||
+			    !UiBackend::instance( ).add_variable( model, name ) )
 				return false;
 
 			ui_command_t value = command( ui_command_t::kind_t::bind );
@@ -186,8 +186,10 @@ namespace p2sr {
 	// a list of plain rows: every field must fit in the row and text fields
 	// need a buffer. the rows stay the producer's and are read each frame the
 	// list is dirty, like any bound value.
-	bool Ui::bind_list( ui_model_t model, const char* name, const ui_field_t* fields, std::size_t field_count, const void* rows, std::size_t row_size, const std::size_t* row_count ) {
-		if( model == invalid_model || !valid_name( name ) || !fields || field_count == 0 || !rows || row_size == 0 || !row_count )
+	bool Ui::bind_list( ui_model_t model, const char* name, const ui_field_t* fields, std::size_t field_count,
+	                    const void* rows, std::size_t row_size, const std::size_t* row_count ) {
+		if( model == invalid_model || !valid_name( name ) || !fields || field_count == 0 || !rows || row_size == 0 ||
+		    !row_count )
 			return false;
 
 		ui_command_t list = command( ui_command_t::kind_t::bind_list );
@@ -197,7 +199,8 @@ namespace p2sr {
 			                          : field.m_type == ui_value_t::integer ? sizeof( std::int32_t )
 			                          : field.m_type == ui_value_t::decimal ? sizeof( float )
 			                                                                : field.m_capacity;
-			if( !valid_name( field.m_name ) || size == 0 || field.m_offset > row_size || size > row_size - field.m_offset )
+			if( !valid_name( field.m_name ) || size == 0 || field.m_offset > row_size ||
+			    size > row_size - field.m_offset )
 				return false;
 			list.m_fields.push_back( { field.m_name, field.m_type, field.m_offset, field.m_capacity } );
 		}
@@ -347,7 +350,8 @@ namespace p2sr {
 	bool Ui::set_hud_element_style( const char* id, float scale, float opacity, bool panel ) {
 		// written so a NaN fails every test.
 		const auto& hud = m_impl->m_hud;
-		if( !valid_name( id ) || std::find( hud.begin( ), hud.end( ), id ) == hud.end( ) || !( scale >= 0.25f && scale <= 4.0f ) || !( opacity >= 0.0f && opacity <= 1.0f ) )
+		if( !valid_name( id ) || std::find( hud.begin( ), hud.end( ), id ) == hud.end( ) ||
+		    !( scale >= 0.25f && scale <= 4.0f ) || !( opacity >= 0.0f && opacity <= 1.0f ) )
 			return false;
 
 		ui_command_t style = command( ui_command_t::kind_t::hud_style );
@@ -360,7 +364,8 @@ namespace p2sr {
 		return true;
 	}
 
-	bool Ui::hud_element_size( const char* id, float& width, float& height, float& screen_width, float& screen_height ) const {
+	bool Ui::hud_element_size( const char* id, float& width, float& height, float& screen_width,
+	                           float& screen_height ) const {
 		return valid_name( id ) && UiBackend::instance( ).hud_size( id, width, height, screen_width, screen_height );
 	}
 

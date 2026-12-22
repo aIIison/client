@@ -16,7 +16,9 @@
 namespace p2sr::tests {
 	namespace {
 		std::vector< demos::press_group_t > groups_of( const char* lump, demos::map_io_t& io ) {
-			return demos::parse_map_io( lump, std::string{ lump }.size( ), { }, io ) ? demos::press_groups( io ) : std::vector< demos::press_group_t >{ };
+			return demos::parse_map_io( lump, std::string{ lump }.size( ), { }, io )
+			           ? demos::press_groups( io )
+			           : std::vector< demos::press_group_t >{ };
 		}
 
 		bool is( const demos::map_press_t& press, const char* entity, const char* hears, float lasts ) {
@@ -105,9 +107,12 @@ namespace p2sr::tests {
 			demos::map_io_t                           io;
 			const std::vector< demos::press_group_t > groups = groups_of( lump, io );
 			// down for 150 / 300 s, then the wait and the outputs' delays.
-			const bool ok = groups.size( ) == 2 && groups[ 0 ].m_presses.size( ) == 2 && is( groups[ 0 ].m_presses[ 0 ], "lever_1", "levers", 1.1f ) &&
-			                is( groups[ 0 ].m_presses[ 1 ], "lever_2", "levers", 1.7f ) && io.m_entities[ groups[ 1 ].m_entity ].m_target_name == "plates" &&
-			                groups[ 1 ].m_presses.size( ) == 2 && is( groups[ 1 ].m_presses[ 0 ], "prop_floor_button", "plates", 0.0f ) &&
+			const bool ok = groups.size( ) == 2 && groups[ 0 ].m_presses.size( ) == 2 &&
+			                is( groups[ 0 ].m_presses[ 0 ], "lever_1", "levers", 1.1f ) &&
+			                is( groups[ 0 ].m_presses[ 1 ], "lever_2", "levers", 1.7f ) &&
+			                io.m_entities[ groups[ 1 ].m_entity ].m_target_name == "plates" &&
+			                groups[ 1 ].m_presses.size( ) == 2 &&
+			                is( groups[ 1 ].m_presses[ 0 ], "prop_floor_button", "plates", 0.0f ) &&
 			                groups[ 1 ].m_presses[ 1 ].m_position.m_z == 6.0f;
 			if( !ok )
 				std::printf( "  managers: %zu groups\n", groups.size( ) );
@@ -192,10 +197,14 @@ namespace p2sr::tests {
 )";
 			demos::map_io_t                           io;
 			const std::vector< demos::press_group_t > groups = groups_of( lump, io );
-			const bool                                ok     = groups.size( ) == 3 && groups[ 0 ].m_presses.size( ) == 2 && is( groups[ 0 ].m_presses[ 0 ], "race_buttons", "branch_1", 8.0f ) &&
-			                is( groups[ 0 ].m_presses[ 1 ], "race_buttons", "branch_2", 8.0f ) && groups[ 1 ].m_presses.size( ) == 2 &&
-			                is( groups[ 1 ].m_presses[ 0 ], "button_1", "counter", 2.0f ) && is( groups[ 1 ].m_presses[ 1 ], "button_2", "counter", 1.5f ) &&
-			                groups[ 2 ].m_presses.size( ) == 2 && is( groups[ 2 ].m_presses[ 1 ], "plate_2", "held", 0.0f );
+			const bool                                ok = groups.size( ) == 3 && groups[ 0 ].m_presses.size( ) == 2 &&
+			                is( groups[ 0 ].m_presses[ 0 ], "race_buttons", "branch_1", 8.0f ) &&
+			                is( groups[ 0 ].m_presses[ 1 ], "race_buttons", "branch_2", 8.0f ) &&
+			                groups[ 1 ].m_presses.size( ) == 2 &&
+			                is( groups[ 1 ].m_presses[ 0 ], "button_1", "counter", 2.0f ) &&
+			                is( groups[ 1 ].m_presses[ 1 ], "button_2", "counter", 1.5f ) &&
+			                groups[ 2 ].m_presses.size( ) == 2 &&
+			                is( groups[ 2 ].m_presses[ 1 ], "plate_2", "held", 0.0f );
 			if( !ok )
 				std::printf( "  listener and counter: %zu groups\n", groups.size( ) );
 			return ok;
@@ -237,14 +246,20 @@ namespace p2sr::tests {
 				++read;
 				for( const demos::press_group_t& group : demos::press_groups( io ) ) {
 					const std::string& logic = io.m_entities[ group.m_entity ].m_target_name;
-					const float        lasts = std::min_element( group.m_presses.begin( ), group.m_presses.end( ), []( const demos::map_press_t& left, const demos::map_press_t& right ) {
-                                            return left.m_lasts < right.m_lasts;
-                                        } )->m_lasts;
-					const bool         known = std::any_of( std::begin( expected ), std::end( expected ), [ & ]( const auto& one ) {
-                        return std::string{ map.m_file } == one.m_map && logic == one.m_logic && group.m_presses.size( ) == one.m_presses && std::fabs( lasts - one.m_lasts ) < 0.01f;
-                    } );
+					const float        lasts =
+					    std::min_element( group.m_presses.begin( ), group.m_presses.end( ),
+					                      []( const demos::map_press_t& left, const demos::map_press_t& right ) {
+						                      return left.m_lasts < right.m_lasts;
+					                      } )
+					        ->m_lasts;
+					const bool known =
+					    std::any_of( std::begin( expected ), std::end( expected ), [ & ]( const auto& one ) {
+						    return std::string{ map.m_file } == one.m_map && logic == one.m_logic &&
+						           group.m_presses.size( ) == one.m_presses && std::fabs( lasts - one.m_lasts ) < 0.01f;
+					    } );
 					if( !known )
-						std::printf( "  %s: %s, %zu presses, %.2f s\n", map.m_file, logic.c_str( ), group.m_presses.size( ), lasts );
+						std::printf( "  %s: %s, %zu presses, %.2f s\n", map.m_file, logic.c_str( ),
+						             group.m_presses.size( ), lasts );
 					ok = ok && known;
 					++found;
 				}
@@ -271,18 +286,21 @@ namespace p2sr::tests {
 )";
 			const std::vector< demos::map_model_t > models{ { { }, {} }, { { -184, -224, -64 }, { 184, 224, 64 } } };
 			demos::map_io_t                         io;
-			const bool                              parsed = demos::parse_map_io( lump, sizeof( lump ) - 1, models, io ) && io.m_entities.size( ) == 2;
-			const auto                              near   = []( float value, float expected ) {
-                return std::fabs( value - expected ) < 0.01f;
+			const bool parsed = demos::parse_map_io( lump, sizeof( lump ) - 1, models, io ) &&
+			                    io.m_entities.size( ) == 2;
+			const auto near = []( float value, float expected ) { return std::fabs( value - expected ) < 0.01f; };
+			const auto is   = [ & ]( const demos::map_io_entity_t& entity, vector_t mins, vector_t maxs ) {
+                return entity.m_box && near( entity.m_mins.m_x, mins.m_x ) && near( entity.m_mins.m_y, mins.m_y ) &&
+                       near( entity.m_mins.m_z, mins.m_z ) && near( entity.m_maxs.m_x, maxs.m_x ) &&
+                       near( entity.m_maxs.m_y, maxs.m_y ) && near( entity.m_maxs.m_z, maxs.m_z );
 			};
-			const auto is = [ & ]( const demos::map_io_entity_t& entity, vector_t mins, vector_t maxs ) {
-				return entity.m_box && near( entity.m_mins.m_x, mins.m_x ) && near( entity.m_mins.m_y, mins.m_y ) && near( entity.m_mins.m_z, mins.m_z ) &&
-				       near( entity.m_maxs.m_x, maxs.m_x ) && near( entity.m_maxs.m_y, maxs.m_y ) && near( entity.m_maxs.m_z, maxs.m_z );
-			};
-			const bool ok = parsed && is( io.m_entities[ 0 ], { -96, 112, 128 }, { 352, 480, 256 } ) && is( io.m_entities[ 1 ], { -56, 72, 128 }, { 312, 520, 256 } );
+			const bool ok = parsed && is( io.m_entities[ 0 ], { -96, 112, 128 }, { 352, 480, 256 } ) &&
+			                is( io.m_entities[ 1 ], { -56, 72, 128 }, { 312, 520, 256 } );
 			if( !ok && parsed )
-				std::printf( "  turned %g %g %g .. %g %g %g\n", io.m_entities[ 0 ].m_mins.m_x, io.m_entities[ 0 ].m_mins.m_y, io.m_entities[ 0 ].m_mins.m_z,
-				             io.m_entities[ 0 ].m_maxs.m_x, io.m_entities[ 0 ].m_maxs.m_y, io.m_entities[ 0 ].m_maxs.m_z );
+				std::printf( "  turned %g %g %g .. %g %g %g\n", io.m_entities[ 0 ].m_mins.m_x,
+				             io.m_entities[ 0 ].m_mins.m_y, io.m_entities[ 0 ].m_mins.m_z,
+				             io.m_entities[ 0 ].m_maxs.m_x, io.m_entities[ 0 ].m_maxs.m_y,
+				             io.m_entities[ 0 ].m_maxs.m_z );
 			return ok;
 		}
 

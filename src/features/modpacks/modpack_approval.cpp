@@ -35,7 +35,8 @@ namespace p2sr::modpacks {
 				if( file.m_path < want )
 					return file.m_path + " isn't in the approved version";
 				if( !same_file( pack.m_files[ approved ], file ) )
-					return file.m_path + ( file.m_hash.empty( ) ? " couldn't be read" : " differs from the approved version" );
+					return file.m_path +
+					       ( file.m_hash.empty( ) ? " couldn't be read" : " differs from the approved version" );
 			}
 			if( approved < pack.m_count )
 				return std::string{ pack.m_files[ approved ].m_path } + " is missing from the approved version";
@@ -49,7 +50,9 @@ namespace p2sr::modpacks {
 		std::string identifier( const std::string& name ) {
 			std::string out = "pack_";
 			for( const char letter : name )
-				out += std::isalnum( static_cast< unsigned char >( letter ) ) ? static_cast< char >( std::tolower( static_cast< unsigned char >( letter ) ) ) : '_';
+				out += std::isalnum( static_cast< unsigned char >( letter ) )
+				           ? static_cast< char >( std::tolower( static_cast< unsigned char >( letter ) ) )
+				           : '_';
 			return out;
 		}
 	}
@@ -66,7 +69,8 @@ namespace p2sr::modpacks {
 		return blake3_hex( hash.finish( ) );
 	}
 
-	bool approved( const approved_pack_t* list, const std::string& name, const manifest_t& manifest, std::string& why ) {
+	bool approved( const approved_pack_t* list, const std::string& name, const manifest_t& manifest,
+	               std::string& why ) {
 		why.clear( );
 		const approved_pack_t* named{ };
 		for( const approved_pack_t* pack = list; pack && pack->m_name; ++pack ) {

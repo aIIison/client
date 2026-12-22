@@ -10,7 +10,8 @@ namespace p2sr {
 
 	SplitscreenFullscreen* SplitscreenFullscreen::m_instance{ };
 
-	void fullscreen_rects( int controlled, std::int32_t x, std::int32_t y, std::int32_t width, std::int32_t height, splitscreen_rect_t ( &rects )[ 2 ] ) noexcept {
+	void fullscreen_rects( int controlled, std::int32_t x, std::int32_t y, std::int32_t width, std::int32_t height,
+	                       splitscreen_rect_t ( &rects )[ 2 ] ) noexcept {
 		const int shown          = controlled == 1 ? 1 : 0;
 		const int hidden         = 1 - shown;
 		rects[ shown ].m_x       = x;
@@ -47,7 +48,8 @@ namespace p2sr {
 
 	bool SplitscreenFullscreen::install( const portal2_modules_t& modules, const ConsoleCommandRegistry& commands ) {
 		const game::fixes_signatures_t* game = game::fixes( );
-		if( m_instance || installed( ) || !modules.m_client || !game || !game->splitscreen_layout || !game->split_view_player )
+		if( m_instance || installed( ) || !modules.m_client || !game || !game->splitscreen_layout ||
+		    !game->split_view_player )
 			return false;
 
 		// the layout stores the whole screen's rect first, right after the
@@ -69,7 +71,8 @@ namespace p2sr {
 		m_hold            = { };
 		m_reported        = -1;
 		m_instance        = this;
-		if( !m_layout.install( layout.as< void* >( ), game->splitscreen_layout_prologue, reinterpret_cast< void* >( &Layout ) ) ) {
+		if( !m_layout.install( layout.as< void* >( ), game->splitscreen_layout_prologue,
+		                       reinterpret_cast< void* >( &Layout ) ) ) {
 			remove( );
 			return false;
 		}
@@ -125,7 +128,8 @@ namespace p2sr {
 		// the layout reads ss_pipsplit when it runs: lay the slots out again
 		// while they are on screen.
 		char command[ 128 ]{ };
-		std::snprintf( command, sizeof( command ), "ss_pipsplit %d; %s", static_cast< int >( value ), m_local_split ? relayout_command : "" );
+		std::snprintf( command, sizeof( command ), "ss_pipsplit %d; %s", static_cast< int >( value ),
+		               m_local_split ? relayout_command : "" );
 		engine_client->ExecuteClientCmd( command );
 		console_detail( "[p2sr] ss_fullscreen_active: ss_pipsplit %d\n", static_cast< int >( value ) );
 	}

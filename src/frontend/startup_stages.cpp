@@ -78,7 +78,8 @@ namespace p2sr {
 		}
 
 		m_original.store( nullptr, std::memory_order_relaxed );
-		if( !m_detour.install( log.as< void* >( ), names.startup_stage_log_prologue, reinterpret_cast< void* >( &COM_TimestampedLog ) ) ) {
+		if( !m_detour.install( log.as< void* >( ), names.startup_stage_log_prologue,
+		                       reinterpret_cast< void* >( &COM_TimestampedLog ) ) ) {
 			m_problem = "tier0's COM_TimestampedLog couldn't be patched";
 			return;
 		}

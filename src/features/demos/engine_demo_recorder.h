@@ -10,7 +10,7 @@ namespace p2sr::demos {
 	// the demos feature's recorder: the engine bridge records into
 	// <user data>/demos/recording, outside the game folder, and Demos moves
 	// each finished file into <user data>/demos under its final name. it is
-	// also where the demo stamps write (#583, #1018): the bridge's recorder
+	// also where the demo stamps write: the bridge's recorder
 	// data, for every recording the engine makes.
 	class EngineDemoRecorder final : public DemoRecorder, public StampSink {
 	public:

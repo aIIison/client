@@ -39,13 +39,13 @@ namespace p2sr::tests {
 			coop_partner_t  m_partner{ coop_partner_t::p2sr };
 			player_t*       m_other{ };
 
-			std::vector< std::string > m_sent;                       // lines the host's link sent
-			std::size_t                m_sends{ };                   // every send it tried, sent or not
-			std::string                m_setting;                    // its p2sr_coop_pb
-			std::string                m_reset;                      // its p2sr_coop_reset
-			std::string                m_spawn;                      // its p2sr_coop_spawn
-			std::string                m_restart;                    // its p2sr_coop_restart (#993)
-			std::vector< std::string > m_asks;                       // request lines the guest's link sent its host (#1040)
+			std::vector< std::string > m_sent;      // lines the host's link sent
+			std::size_t                m_sends{ };  // every send it tried, sent or not
+			std::string                m_setting;   // its p2sr_coop_pb
+			std::string                m_reset;     // its p2sr_coop_reset
+			std::string                m_spawn;     // its p2sr_coop_spawn
+			std::string                m_restart;   // its p2sr_coop_restart (#993)
+			std::vector< std::string > m_asks;      // request lines the guest's link sent its host (#1040)
 			std::int32_t               m_protocol{ coop_protocol };  // what this side tells its partner
 			std::size_t                m_resets{ };                  // the link's reset listener calls
 			std::size_t                m_settings{ };
@@ -67,17 +67,14 @@ namespace p2sr::tests {
 				sources.m_timer   = &m_timer;
 				sources.m_context = this;
 				sources.m_session = 7;
-				sources.m_role    = []( void* context ) {
-                    return static_cast< player_t* >( context )->m_role;
-				};
-				sources.m_partner = []( void* context ) {
-					return static_cast< player_t* >( context )->m_partner;
-				};
+				sources.m_role    = []( void* context ) { return static_cast< player_t* >( context )->m_role; };
+				sources.m_partner = []( void* context ) { return static_cast< player_t* >( context )->m_partner; };
 				// as the engine bridge: only a host whose guest runs P2SR sends.
 				sources.m_send = []( void* context, const char* line ) {
 					auto& player = *static_cast< player_t* >( context );
 					++player.m_sends;
-					if( player.m_role != coop_role_t::host || player.m_partner != coop_partner_t::p2sr || !coop_line_safe( line ) )
+					if( player.m_role != coop_role_t::host || player.m_partner != coop_partner_t::p2sr ||
+					    !coop_line_safe( line ) )
 						return false;
 					player.m_sent.emplace_back( line );
 					return true;
@@ -109,14 +106,16 @@ namespace p2sr::tests {
 					// as the engine: only a name the host has itself is read.
 					if( std::strcmp( name, coop::restart_setting ) == 0 )
 						return player.m_restart.empty( ) ? "" : player.m_other->m_restart.c_str( );
-					return std::strcmp( name, coop::reset_setting ) == 0 ? player.m_other->m_reset.c_str( ) : player.m_other->m_setting.c_str( );
+					return std::strcmp( name, coop::reset_setting ) == 0 ? player.m_other->m_reset.c_str( )
+					                                                     : player.m_other->m_setting.c_str( );
 				};
 
 				sources.m_fullgame = &m_fullgame;
 				// as the engine bridge: only a guest of a P2SR host sends.
 				sources.m_ask = []( void* context, const char* line ) {
 					auto& player = *static_cast< player_t* >( context );
-					if( player.m_role != coop_role_t::guest || player.m_partner != coop_partner_t::p2sr || !coop_line_safe( line ) )
+					if( player.m_role != coop_role_t::guest || player.m_partner != coop_partner_t::p2sr ||
+					    !coop_line_safe( line ) )
 						return false;
 					player.m_asks.emplace_back( line );
 					return true;
@@ -126,15 +125,11 @@ namespace p2sr::tests {
 					return player.m_partner == coop_partner_t::p2sr && player.m_other ? player.m_other->m_protocol : 0;
 				};
 				if( m_share_mode )
-					sources.m_mode = []( void* context ) {
-						return static_cast< player_t* >( context )->m_mode;
-					};
-				m_link.set_reset_listener(
-				    []( void* context ) {
-					    ++static_cast< player_t* >( context )->m_resets;
-				    },
-				    this );
-				return m_store.open( m_folder.path( ) ) && m_timer.install( { &m_events, &m_store, &fixed_clock } ) && m_link.install( sources ) &&
+					sources.m_mode = []( void* context ) { return static_cast< player_t* >( context )->m_mode; };
+				m_link.set_reset_listener( []( void* context ) { ++static_cast< player_t* >( context )->m_resets; },
+				                           this );
+				return m_store.open( m_folder.path( ) ) && m_timer.install( { &m_events, &m_store, &fixed_clock } ) &&
+				       m_link.install( sources ) &&
 				       m_fullgame.install( { &m_events, &m_store, nullptr, &fixed_clock } );
 			}
 
@@ -232,8 +227,10 @@ namespace p2sr::tests {
 				for( const std::string& word : words )
 					arguments.push_back( word.c_str( ) );
 				player_t& to = to_host ? m_host : m_guest;
-				return to_host ? to.m_link.receive_ask( static_cast< std::int32_t >( arguments.size( ) ), arguments.data( ) )
-				               : to.m_link.receive( static_cast< std::int32_t >( arguments.size( ) ), arguments.data( ) );
+				return to_host
+				           ? to.m_link.receive_ask( static_cast< std::int32_t >( arguments.size( ) ),
+				                                    arguments.data( ) )
+				           : to.m_link.receive( static_cast< std::int32_t >( arguments.size( ) ), arguments.data( ) );
 			}
 
 			// every line not delivered yet, in order.
@@ -246,7 +243,8 @@ namespace p2sr::tests {
 
 		bool line_is( const coop::sync_line_t& line, const char* expected ) {
 			char text[ max_coop_line + 1 ];
-			return coop::format_sync_line( line, text, sizeof( text ) ) == std::strlen( expected ) && text_is( text, expected ) && coop_line_safe( text );
+			return coop::format_sync_line( line, text, sizeof( text ) ) == std::strlen( expected ) &&
+			       text_is( text, expected ) && coop_line_safe( text );
 		}
 
 		bool parses( std::vector< const char* > arguments, coop::sync_line_t& line ) {
@@ -280,26 +278,39 @@ namespace p2sr::tests {
 			stop.m_finished = true;
 			stop.m_splits   = 2;
 
-			const bool formatted = line_is( start, "start 7 3 41250 -1" ) && line_is( split, "split 7 3 1 612 650 Door%20%28left%29%3A%2050%25" ) && line_is( stop, "stop 7 3 1054 1 2" );
+			const bool formatted = line_is( start, "start 7 3 41250 -1" ) &&
+			                       line_is( split, "split 7 3 1 612 650 Door%20%28left%29%3A%2050%25" ) &&
+			                       line_is( stop, "stop 7 3 1054 1 2" );
 
 			coop::sync_line_t line{ };
-			const bool        round_trip = parses( { "split", "7", "3", "1", "612", "650", "Door%20%28left%29%3A%2050%25" }, line ) && line.m_kind == coop::sync_kind_t::split &&
-			                        line.m_index == 1 && line.m_ticks == 612 && line.m_pb_ticks == 650 && text_is( line.m_name, "Door (left): 50%" ) &&
-			                        parses( { "start", "7", "3", "41250", "-1" }, line ) && line.m_tick == 41250 && line.m_pb_ticks == no_time &&
-			                        parses( { "stop", "4294967295", "3", "1054", "0", "2" }, line ) && line.m_session == 4294967295u && !line.m_finished && line.m_splits == 2;
+			const bool        round_trip =
+			    parses( { "split", "7", "3", "1", "612", "650", "Door%20%28left%29%3A%2050%25" }, line ) &&
+			    line.m_kind == coop::sync_kind_t::split && line.m_index == 1 && line.m_ticks == 612 &&
+			    line.m_pb_ticks == 650 && text_is( line.m_name, "Door (left): 50%" ) &&
+			    parses( { "start", "7", "3", "41250", "-1" }, line ) && line.m_tick == 41250 &&
+			    line.m_pb_ticks == no_time && parses( { "stop", "4294967295", "3", "1054", "0", "2" }, line ) &&
+			    line.m_session == 4294967295u && !line.m_finished && line.m_splits == 2;
 
-			const bool strict = !parses( { "start", "7", "3", "41250" }, line ) && !parses( { "start", "0", "3", "1", "-1" }, line ) && !parses( { "start", "7", "3", "-5", "-1" }, line ) &&
-			                    !parses( { "start", "7", "3", "1x", "-1" }, line ) && !parses( { "split", "7", "3", "64", "1", "1", "a" }, line ) &&
-			                    !parses( { "split", "7", "3", "0", "1", "1", "a b" }, line ) && !parses( { "split", "7", "3", "0", "1", "1", "%2" }, line ) &&
-			                    !parses( { "split", "7", "3", "0", "1", "1", "%00" }, line ) && !parses( { "stop", "7", "3", "1", "2", "0" }, line ) &&
-			                    !parses( { "stop", "7", "3", "1", "1", "65" }, line ) && !parses( { "pause", "7", "3", "1" }, line ) && !parses( { "start", "7", "3", "99999999999", "-1" }, line );
+			const bool strict = !parses( { "start", "7", "3", "41250" }, line ) &&
+			                    !parses( { "start", "0", "3", "1", "-1" }, line ) &&
+			                    !parses( { "start", "7", "3", "-5", "-1" }, line ) &&
+			                    !parses( { "start", "7", "3", "1x", "-1" }, line ) &&
+			                    !parses( { "split", "7", "3", "64", "1", "1", "a" }, line ) &&
+			                    !parses( { "split", "7", "3", "0", "1", "1", "a b" }, line ) &&
+			                    !parses( { "split", "7", "3", "0", "1", "1", "%2" }, line ) &&
+			                    !parses( { "split", "7", "3", "0", "1", "1", "%00" }, line ) &&
+			                    !parses( { "stop", "7", "3", "1", "2", "0" }, line ) &&
+			                    !parses( { "stop", "7", "3", "1", "1", "65" }, line ) &&
+			                    !parses( { "pause", "7", "3", "1" }, line ) &&
+			                    !parses( { "start", "7", "3", "99999999999", "-1" }, line );
 
 			// a long name is cut at a whole character to fit the channel.
 			std::memset( split.m_name, ' ', sizeof( split.m_name ) - 1 );
 			split.m_name[ sizeof( split.m_name ) - 1 ] = '\0';
 			char              text[ max_coop_line + 1 ];
 			const std::size_t length = coop::format_sync_line( split, text, sizeof( text ) );
-			const bool        cut    = length > 0 && length <= max_coop_line && coop_line_safe( text ) && ( length - std::strlen( "split 7 3 1 612 650 " ) ) % 3 == 0;
+			const bool        cut    = length > 0 && length <= max_coop_line && coop_line_safe( text ) &&
+			                 ( length - std::strlen( "split 7 3 1 612 650 " ) ) % 3 == 0;
 
 			return formatted && round_trip && strict && cut;
 		}
@@ -308,8 +319,10 @@ namespace p2sr::tests {
 		// so its host reads them without the engine's "unknown" line; an
 		// older guest's or a stock one's are never read (#1035).
 		bool test_coop_settings_known( ) {
-			for( const char* name : { coop::pb_setting, coop::reset_setting, coop::spawn_setting, coop::restart_setting, coop::swap_setting } ) {
-				if( std::none_of( coop_link_settings.begin( ), coop_link_settings.end( ), [ name ]( const char* known ) { return std::strcmp( known, name ) == 0; } ) )
+			for( const char* name : { coop::pb_setting, coop::reset_setting, coop::spawn_setting, coop::restart_setting,
+			                          coop::swap_setting } ) {
+				if( std::none_of( coop_link_settings.begin( ), coop_link_settings.end( ),
+				                  [ name ]( const char* known ) { return std::strcmp( known, name ) == 0; } ) )
 					return false;
 			}
 
@@ -332,7 +345,8 @@ namespace p2sr::tests {
 			std::int32_t         times[ 1 ]{ };
 			std::size_t          count{ };
 			coop::swap_message_t message{ };
-			const bool           none = !coop::parse_pb_setting( coop_setting_none, coop_map, pb, times, 1, count ) && !coop::parse_swap_setting( coop_setting_none, message );
+			const bool           none = !coop::parse_pb_setting( coop_setting_none, coop_map, pb, times, 1, count ) &&
+			                  !coop::parse_swap_setting( coop_setting_none, message );
 			return coop_protocol >= coop_settings_protocol && unknown && older && current && cleared && guest && none;
 		}
 
@@ -341,23 +355,31 @@ namespace p2sr::tests {
 		bool test_coop_pb_setting( ) {
 			const split_t splits[]{ { "a", 300 }, { "b", no_time }, { "c", 900 } };
 			char          value[ coop::max_pb_setting + 1 ];
-			const bool    formatted = coop::format_pb_setting( "workshop/12/mp,x", 1200, splits, 3, value, sizeof( value ) ) > 0 && text_is( value, "workshop%2F12%2Fmp%2Cx,1200,300,-1,900" );
+			const bool    formatted = coop::format_pb_setting( "workshop/12/mp,x", 1200, splits, 3, value,
+			                                                   sizeof( value ) ) > 0 &&
+			                       text_is( value, "workshop%2F12%2Fmp%2Cx,1200,300,-1,900" );
 
 			std::int32_t pb{ };
 			std::int32_t times[ 4 ]{ };
 			std::size_t  count{ };
-			const bool   parsed = coop::parse_pb_setting( value, "workshop/12/mp,x", pb, times, 4, count ) && pb == 1200 && count == 3 && times[ 0 ] == 300 && times[ 1 ] == no_time &&
-			                    times[ 2 ] == 900 && !coop::parse_pb_setting( value, "mp_coop_doors", pb, times, 4, count ) &&
-			                    coop::parse_pb_setting( "mp_coop_doors,-1", "mp_coop_doors", pb, times, 4, count ) && pb == no_time && count == 0 &&
-			                    !coop::parse_pb_setting( "", "mp_coop_doors", pb, times, 4, count ) && !coop::parse_pb_setting( "mp_coop_doors,", "mp_coop_doors", pb, times, 4, count ) &&
+			const bool   parsed = coop::parse_pb_setting( value, "workshop/12/mp,x", pb, times, 4, count ) &&
+			                    pb == 1200 && count == 3 && times[ 0 ] == 300 && times[ 1 ] == no_time &&
+			                    times[ 2 ] == 900 &&
+			                    !coop::parse_pb_setting( value, "mp_coop_doors", pb, times, 4, count ) &&
+			                    coop::parse_pb_setting( "mp_coop_doors,-1", "mp_coop_doors", pb, times, 4, count ) &&
+			                    pb == no_time && count == 0 &&
+			                    !coop::parse_pb_setting( "", "mp_coop_doors", pb, times, 4, count ) &&
+			                    !coop::parse_pb_setting( "mp_coop_doors,", "mp_coop_doors", pb, times, 4, count ) &&
 			                    !coop::parse_pb_setting( "mp_coop_doors,1,x", "mp_coop_doors", pb, times, 4, count );
 
 			// as many split times as fit the setting.
 			split_t many[ max_store_splits ]{ };
 			for( split_t& split : many )
 				split.m_ticks = 1234567;
-			const std::size_t length = coop::format_pb_setting( coop_map, 1234567, many, max_store_splits, value, sizeof( value ) );
-			const bool        fits   = length > 0 && length <= coop::max_pb_setting && coop::parse_pb_setting( value, coop_map, pb, times, 4, count ) && count == 4;
+			const std::size_t length = coop::format_pb_setting( coop_map, 1234567, many, max_store_splits, value,
+			                                                    sizeof( value ) );
+			const bool        fits   = length > 0 && length <= coop::max_pb_setting &&
+			                  coop::parse_pb_setting( value, coop_map, pb, times, 4, count ) && count == 4;
 
 			return formatted && parsed && fits;
 		}
@@ -380,8 +402,10 @@ namespace p2sr::tests {
 			const bool local = guest.m_timer.split_count( ) == 1 && !guest.m_timer.following( );
 			pair.deliver_all( );
 			guest.frame( 1400 );
-			const bool corrected = guest.m_timer.following( ) && guest.m_timer.ticks( ) == 400 && guest.m_timer.split_count( ) == 1 &&
-			                       guest.m_timer.splits( )[ 0 ].m_split.m_ticks == 300 && !guest.m_timer.split( "door", 1500 );
+			const bool corrected = guest.m_timer.following( ) && guest.m_timer.ticks( ) == 400 &&
+			                       guest.m_timer.split_count( ) == 1 &&
+			                       guest.m_timer.splits( )[ 0 ].m_split.m_ticks == 300 &&
+			                       !guest.m_timer.split( "door", 1500 );
 
 			host.m_timer.split( "button", 1600 );
 			guest.stop( 1610, 650, true );  // the guest's own ScoreboardTempUpdate comes first
@@ -389,9 +413,12 @@ namespace p2sr::tests {
 			const bool held = guest.m_timer.state( ) == timer::timer_state_t::running && guest.m_timer.ticks( ) == 650;
 			host.stop( 1650, 650, true );
 			pair.deliver_all( );
-			const bool finished = guest.m_timer.state( ) == timer::timer_state_t::finished && guest.m_timer.ticks( ) == 650 && guest.m_timer.split_count( ) == 2 &&
-			                      text_is( guest.m_timer.splits( )[ 1 ].m_split.m_name, "button" ) && guest.m_timer.splits( )[ 1 ].m_split.m_ticks == 600;
-			const bool few = host.m_sent.size( ) == 4 && host.m_link.lines( ) == 4 && guest.m_link.lines( ) == 4 && guest.m_link.dropped( ) == 0;
+			const bool finished = guest.m_timer.state( ) == timer::timer_state_t::finished &&
+			                      guest.m_timer.ticks( ) == 650 && guest.m_timer.split_count( ) == 2 &&
+			                      text_is( guest.m_timer.splits( )[ 1 ].m_split.m_name, "button" ) &&
+			                      guest.m_timer.splits( )[ 1 ].m_split.m_ticks == 600;
+			const bool few = host.m_sent.size( ) == 4 && host.m_link.lines( ) == 4 && guest.m_link.lines( ) == 4 &&
+			                 guest.m_link.dropped( ) == 0;
 			if( !local || !corrected || !held || !finished || !few )
 				return false;
 
@@ -407,9 +434,11 @@ namespace p2sr::tests {
 			pair.deliver_all( );
 			host.m_timer.split( "door", 5280 );
 			pair.deliver_all( );
-			const bool pbs = guest.m_link.partner_pb_ticks( ) == 650 && guest.m_link.partner_pb_split( 0 ) == 300 && guest.m_link.partner_delta( 0 ) == -20 &&
-			                 host.m_link.partner_pb_ticks( ) == 650 && host.m_link.partner_pb_split( 1 ) == 600 && host.m_link.partner_delta( 0 ) == -20 &&
-			                 text_is( guest.m_setting.c_str( ), "mp_coop_doors,650,300,600" ) && guest.m_timer.splits( )[ 0 ].m_pb_delta == -20;
+			const bool pbs = guest.m_link.partner_pb_ticks( ) == 650 && guest.m_link.partner_pb_split( 0 ) == 300 &&
+			                 guest.m_link.partner_delta( 0 ) == -20 && host.m_link.partner_pb_ticks( ) == 650 &&
+			                 host.m_link.partner_pb_split( 1 ) == 600 && host.m_link.partner_delta( 0 ) == -20 &&
+			                 text_is( guest.m_setting.c_str( ), "mp_coop_doors,650,300,600" ) &&
+			                 guest.m_timer.splits( )[ 0 ].m_pb_delta == -20;
 			host.stop( 5600, 600, true );
 			guest.stop( 5600, 600, true );
 			pair.deliver_all( );
@@ -417,9 +446,11 @@ namespace p2sr::tests {
 			chamber_stats_t host_stats{ };
 			chamber_stats_t guest_stats{ };
 			split_t         guest_splits[ max_store_splits ]{ };
-			const bool      stored = host.stats( host_stats ) && guest.stats( guest_stats ) && guest_stats.m_attempts == 2 && guest_stats.m_finished == 2 &&
-			                    guest_stats.m_pb_ticks == 600 && host_stats.m_pb_ticks == 600 &&
-			                    guest.m_store.pb_splits( coop_map, timer::cm_category, guest_splits, max_store_splits ) == 1 && guest_splits[ 0 ].m_ticks == 280;
+			const bool      stored =
+			    host.stats( host_stats ) && guest.stats( guest_stats ) && guest_stats.m_attempts == 2 &&
+			    guest_stats.m_finished == 2 && guest_stats.m_pb_ticks == 600 && host_stats.m_pb_ticks == 600 &&
+			    guest.m_store.pb_splits( coop_map, timer::cm_category, guest_splits, max_store_splits ) == 1 &&
+			    guest_splits[ 0 ].m_ticks == 280;
 
 			// the PB setting changed once per PB: the first attempt had none.
 			return pbs && stored && guest.m_settings == 2 && host.m_settings == 2;
@@ -446,8 +477,10 @@ namespace p2sr::tests {
 			const bool waiting = guest.m_timer.state( ) == timer::timer_state_t::idle;
 			pair.deliver( 1 );
 			pair.deliver( 0 );
-			const bool applied = guest.m_timer.state( ) == timer::timer_state_t::finished && guest.m_timer.ticks( ) == 400 && guest.m_timer.split_count( ) == 2 &&
-			                     text_is( guest.m_timer.splits( )[ 0 ].m_split.m_name, "a" ) && guest.m_timer.splits( )[ 1 ].m_split.m_ticks == 250;
+			const bool applied = guest.m_timer.state( ) == timer::timer_state_t::finished &&
+			                     guest.m_timer.ticks( ) == 400 && guest.m_timer.split_count( ) == 2 &&
+			                     text_is( guest.m_timer.splits( )[ 0 ].m_split.m_name, "a" ) &&
+			                     guest.m_timer.splits( )[ 1 ].m_split.m_ticks == 250;
 
 			// the next attempt's start reaches a guest still loading the level.
 			host.level_end( );
@@ -458,7 +491,8 @@ namespace p2sr::tests {
 			const bool loading = guest.m_timer.state( ) == timer::timer_state_t::finished;
 			guest.load( coop_map );
 			guest.frame( 960 );
-			const bool started = guest.m_timer.state( ) == timer::timer_state_t::running && guest.m_timer.following( ) && guest.m_timer.ticks( ) == 60;
+			const bool started = guest.m_timer.state( ) == timer::timer_state_t::running &&
+			                     guest.m_timer.following( ) && guest.m_timer.ticks( ) == 60;
 
 			return sent && waiting && applied && loading && started;
 		}
@@ -478,8 +512,10 @@ namespace p2sr::tests {
 			host.start( 300 );                                           // line 3
 			pair.deliver( 0 );
 			pair.deliver( 3 );
-			const bool second = guest.m_timer.state( ) == timer::timer_state_t::running && guest.m_timer.split_count( ) == 0;
-			const bool stale  = !pair.deliver( 1 ) && !pair.deliver( 2 ) && guest.m_link.dropped( ) == 2 && guest.m_timer.state( ) == timer::timer_state_t::running &&
+			const bool second = guest.m_timer.state( ) == timer::timer_state_t::running &&
+			                    guest.m_timer.split_count( ) == 0;
+			const bool stale = !pair.deliver( 1 ) && !pair.deliver( 2 ) && guest.m_link.dropped( ) == 2 &&
+			                   guest.m_timer.state( ) == timer::timer_state_t::running &&
 			                   guest.m_timer.split_count( ) == 0;
 
 			// the level ends on both; the host's stop for it comes after.
@@ -487,12 +523,14 @@ namespace p2sr::tests {
 			pair.deliver( 4 );
 			host.level_end( );  // line 5: stop, reset
 			guest.level_end( );
-			const bool closed = guest.m_timer.state( ) == timer::timer_state_t::idle && !pair.deliver( 5 ) && guest.m_link.dropped( ) == 3;
+			const bool closed = guest.m_timer.state( ) == timer::timer_state_t::idle && !pair.deliver( 5 ) &&
+			                    guest.m_link.dropped( ) == 3;
 
 			// a new local attempt isn't ended by the old attempt's stop.
 			guest.load( coop_map );
 			guest.start( 900 );
-			const bool kept = !pair.deliver( 5 ) && guest.m_timer.state( ) == timer::timer_state_t::running && !guest.m_timer.following( );
+			const bool kept = !pair.deliver( 5 ) && guest.m_timer.state( ) == timer::timer_state_t::running &&
+			                  !guest.m_timer.following( );
 
 			return second && stale && closed && kept;
 		}
@@ -518,7 +556,8 @@ namespace p2sr::tests {
 			guest.m_role = coop_role_t::none;
 			guest.level_end( );
 			chamber_stats_t stats{ };
-			const bool      ended = guest.m_timer.state( ) == timer::timer_state_t::idle && guest.stats( stats ) && stats.m_attempts == 1 && stats.m_finished == 0;
+			const bool      ended = guest.m_timer.state( ) == timer::timer_state_t::idle && guest.stats( stats ) &&
+			                   stats.m_attempts == 1 && stats.m_finished == 0;
 
 			// the guest comes back; the host knows it again only after the start.
 			guest.m_role = coop_role_t::guest;
@@ -532,7 +571,8 @@ namespace p2sr::tests {
 			host.m_timer.split( "a", 1200 );
 			pair.deliver_all( );
 			guest.frame( 1210 );
-			const bool caught_up = host.m_sent.size( ) == 3 && guest.m_timer.following( ) && guest.m_timer.ticks( ) == 210 && guest.m_timer.split_count( ) == 1 &&
+			const bool caught_up = host.m_sent.size( ) == 3 && guest.m_timer.following( ) &&
+			                       guest.m_timer.ticks( ) == 210 && guest.m_timer.split_count( ) == 1 &&
 			                       guest.m_timer.splits( )[ 0 ].m_split.m_ticks == 200;
 
 			// an attempt the guest never got the start of stays its own.
@@ -569,9 +609,11 @@ namespace p2sr::tests {
 			// a line that reaches a guest without the hello is ignored.
 			guest.start( 103 );
 			const bool ignored = !pair.deliver_text( "start 7 1 100 -1" ) && guest.m_link.lines( ) == 0;
-			const bool local   = guest.m_timer.split( "a", 205 ) && guest.m_timer.splits( )[ 0 ].m_split.m_ticks == 102 && !guest.m_timer.following( );
+			const bool local = guest.m_timer.split( "a", 205 ) && guest.m_timer.splits( )[ 0 ].m_split.m_ticks == 102 &&
+			                   !guest.m_timer.following( );
 			guest.stop( 305, 200, true );
-			const bool alone = guest.m_timer.state( ) == timer::timer_state_t::finished && guest.m_timer.ticks( ) == 200 && guest.m_settings == 0;
+			const bool alone = guest.m_timer.state( ) == timer::timer_state_t::finished &&
+			                   guest.m_timer.ticks( ) == 200 && guest.m_settings == 0;
 
 			// switched off, a linked pair times alone too.
 			pair_t off;
@@ -595,9 +637,12 @@ namespace p2sr::tests {
 			line.m_kind          = coop::sync_kind_t::reset_progress;
 			line.m_session       = 7;
 			line.m_attempt       = 2;
-			const bool formatted = line_is( line, "reset_progress 7 2" ) && parses( { "reset_progress", "7", "2" }, line ) &&
-			                       line.m_kind == coop::sync_kind_t::reset_progress && line.m_attempt == 2 && !parses( { "reset_progress", "7" }, line ) &&
-			                       !parses( { "reset_progress", "7", "2", "1" }, line ) && !parses( { "reset_progress", "7", "0" }, line );
+			const bool formatted = line_is( line, "reset_progress 7 2" ) &&
+			                       parses( { "reset_progress", "7", "2" }, line ) &&
+			                       line.m_kind == coop::sync_kind_t::reset_progress && line.m_attempt == 2 &&
+			                       !parses( { "reset_progress", "7" }, line ) &&
+			                       !parses( { "reset_progress", "7", "2", "1" }, line ) &&
+			                       !parses( { "reset_progress", "7", "0" }, line );
 
 			pair_t pair;
 			if( !pair.install( ) )
@@ -605,13 +650,17 @@ namespace p2sr::tests {
 			player_t& host  = pair.m_host;
 			player_t& guest = pair.m_guest;
 
-			const bool sent    = host.m_link.send_reset( 1 ) && host.m_sent.size( ) == 1 && host.m_sent[ 0 ] == "reset_progress 7 1" && host.m_reset == "7.1";
+			const bool sent = host.m_link.send_reset( 1 ) && host.m_sent.size( ) == 1 &&
+			                  host.m_sent[ 0 ] == "reset_progress 7 1" && host.m_reset == "7.1";
 			const bool waiting = !host.m_link.reset_confirmed( 1 );
 			const bool taken   = pair.deliver( 0 ) && guest.m_resets == 1 && guest.m_reset == "7.1";
-			const bool answer  = host.m_link.reset_confirmed( 1 ) && !host.m_link.reset_confirmed( 2 ) && !guest.m_link.reset_confirmed( 1 );
+			const bool answer  = host.m_link.reset_confirmed( 1 ) && !host.m_link.reset_confirmed( 2 ) &&
+			                    !guest.m_link.reset_confirmed( 1 );
 
 			// a guest never sends one, and a host's line reaches no host.
-			const bool one_way = !guest.m_link.send_reset( 1 ) && !host.m_link.receive( 3, std::vector< const char* >{ "reset_progress", "7", "1" }.data( ) );
+			const bool one_way =
+			    !guest.m_link.send_reset( 1 ) &&
+			    !host.m_link.receive( 3, std::vector< const char* >{ "reset_progress", "7", "1" }.data( ) );
 
 			// a stock guest: nothing goes out and nothing is confirmed.
 			pair_t stock;
@@ -619,7 +668,8 @@ namespace p2sr::tests {
 				return false;
 			stock.m_host.m_partner  = coop_partner_t::stock;
 			stock.m_guest.m_partner = coop_partner_t::unknown;
-			const bool silent       = !stock.m_host.m_link.send_reset( 1 ) && stock.m_host.m_sent.empty( ) && !stock.m_host.m_link.reset_confirmed( 1 ) &&
+			const bool silent       = !stock.m_host.m_link.send_reset( 1 ) && stock.m_host.m_sent.empty( ) &&
+			                    !stock.m_host.m_link.reset_confirmed( 1 ) &&
 			                    !stock.deliver_text( "reset_progress 7 1" ) && stock.m_guest.m_resets == 0;
 
 			return formatted && sent && waiting && taken && answer && one_way && silent;
@@ -632,8 +682,9 @@ namespace p2sr::tests {
 		bool test_coop_final_time( ) {
 			const std::string           board = read_text( fixture_path( "fixtures/leaderboard/map_coop_47825.json" ) );
 			std::vector< std::int32_t > recorded;
-			for( std::size_t at = board.find( "\"score\":" ); at != std::string::npos; at = board.find( "\"score\":", at + 1 ) )
-				recorded.push_back( std::atoi( board.c_str( ) + at + 8 ) );
+			for( std::size_t at = board.find( "\"score\":" ); at != std::string::npos;
+			     at             = board.find( "\"score\":", at + 1 ) )
+                recorded.push_back( std::atoi( board.c_str( ) + at + 8 ) );
 			// and the cents a float sum can lose: 5t/3 whole for t = 3, 6, 600.
 			recorded.push_back( 5 );
 			recorded.push_back( 10 );
@@ -653,10 +704,13 @@ namespace p2sr::tests {
 				guest.start( tick + 2 );
 				pair.deliver_all( );
 				host.stop( tick + ticks, ticks, true );
-				guest.stop( tick + ticks + 2, ticks_from_centiseconds( centiseconds, guest.m_state.m_interval_per_tick ), true );
+				guest.stop( tick + ticks + 2,
+				            ticks_from_centiseconds( centiseconds, guest.m_state.m_interval_per_tick ), true );
 				pair.deliver_all( );
-				if( guest.m_timer.state( ) != timer::timer_state_t::finished || guest.m_timer.ticks( ) != host.m_timer.ticks( ) ||
-				    ticks_to_centiseconds( guest.m_timer.ticks( ), guest.m_timer.interval_per_tick( ) ) != centiseconds ) {
+				if( guest.m_timer.state( ) != timer::timer_state_t::finished ||
+				    guest.m_timer.ticks( ) != host.m_timer.ticks( ) ||
+				    ticks_to_centiseconds( guest.m_timer.ticks( ), guest.m_timer.interval_per_tick( ) ) !=
+				        centiseconds ) {
 					std::printf( "  %d cs: guest %d ticks\n", centiseconds, guest.m_timer.ticks( ) );
 					return false;
 				}
@@ -711,24 +765,36 @@ namespace p2sr::tests {
 			resume.m_kind            = coop::sync_kind_t::fullgame_resume;
 			resume.m_tick            = 40;
 
-			const bool formatted = line_is( start, "fullgame_start 7 2 4410 coop_amc" ) && line_is( split, "fullgame_split 7 2 3 9000 Doors%20%282%29" ) &&
-			                       line_is( level, "fullgame_level 7 2 4 9000 12 mp_coop_race_2" ) && line_is( stop, "fullgame_stop 7 2 99000 1 40" ) &&
+			const bool formatted = line_is( start, "fullgame_start 7 2 4410 coop_amc" ) &&
+			                       line_is( split, "fullgame_split 7 2 3 9000 Doors%20%282%29" ) &&
+			                       line_is( level, "fullgame_level 7 2 4 9000 12 mp_coop_race_2" ) &&
+			                       line_is( stop, "fullgame_stop 7 2 99000 1 40" ) &&
 			                       line_is( resume, "fullgame_resume 7 2 4 9000 40 mp_coop_race_2" );
 
 			coop::sync_line_t line{ };
-			const bool        round_trip = parses( { "fullgame_start", "7", "2", "4410", "coop_amc" }, line ) && line.m_kind == coop::sync_kind_t::fullgame_start && line.m_tick == 4410 &&
-			                        text_is( line.m_name, "coop_amc" ) && parses( { "fullgame_split", "7", "2", "3", "9000", "Doors%20%282%29" }, line ) &&
-			                        line.m_kind == coop::sync_kind_t::fullgame_split && line.m_index == 3 && text_is( line.m_name, "Doors (2)" ) &&
-			                        parses( { "fullgame_level", "7", "2", "4", "9000", "12", "mp_coop_race_2" }, line ) && line.m_kind == coop::sync_kind_t::fullgame_level &&
-			                        line.m_splits == 4 && line.m_ticks == 9000 && line.m_tick == 12 && text_is( line.m_map, "mp_coop_race_2" ) &&
-			                        parses( { "fullgame_stop", "7", "2", "99000", "0", "40" }, line ) && line.m_kind == coop::sync_kind_t::fullgame_stop && !line.m_finished &&
-			                        parses( { "fullgame_resume", "7", "2", "4", "9000", "40", "mp_coop_race_2" }, line ) && line.m_kind == coop::sync_kind_t::fullgame_resume &&
-			                        line.m_splits == 4 && line.m_ticks == 9000 && line.m_tick == 40 && text_is( line.m_map, "mp_coop_race_2" );
+			const bool        round_trip =
+			    parses( { "fullgame_start", "7", "2", "4410", "coop_amc" }, line ) &&
+			    line.m_kind == coop::sync_kind_t::fullgame_start && line.m_tick == 4410 &&
+			    text_is( line.m_name, "coop_amc" ) &&
+			    parses( { "fullgame_split", "7", "2", "3", "9000", "Doors%20%282%29" }, line ) &&
+			    line.m_kind == coop::sync_kind_t::fullgame_split && line.m_index == 3 &&
+			    text_is( line.m_name, "Doors (2)" ) &&
+			    parses( { "fullgame_level", "7", "2", "4", "9000", "12", "mp_coop_race_2" }, line ) &&
+			    line.m_kind == coop::sync_kind_t::fullgame_level && line.m_splits == 4 && line.m_ticks == 9000 &&
+			    line.m_tick == 12 && text_is( line.m_map, "mp_coop_race_2" ) &&
+			    parses( { "fullgame_stop", "7", "2", "99000", "0", "40" }, line ) &&
+			    line.m_kind == coop::sync_kind_t::fullgame_stop && !line.m_finished &&
+			    parses( { "fullgame_resume", "7", "2", "4", "9000", "40", "mp_coop_race_2" }, line ) &&
+			    line.m_kind == coop::sync_kind_t::fullgame_resume && line.m_splits == 4 && line.m_ticks == 9000 &&
+			    line.m_tick == 40 && text_is( line.m_map, "mp_coop_race_2" );
 
-			const bool strict = !parses( { "fullgame_resume", "7", "2", "4", "9000", "40" }, line ) && !parses( { "fullgame_start", "7", "2", "4410" }, line ) &&
+			const bool strict = !parses( { "fullgame_resume", "7", "2", "4", "9000", "40" }, line ) &&
+			                    !parses( { "fullgame_start", "7", "2", "4410" }, line ) &&
 			                    !parses( { "fullgame_start", "7", "2", "4410", "" }, line ) &&
-			                    !parses( { "fullgame_split", "7", "2", "64", "1", "a" }, line ) && !parses( { "fullgame_level", "7", "2", "65", "1", "1", "m" }, line ) &&
-			                    !parses( { "fullgame_level", "7", "2", "1", "1", "-1", "m" }, line ) && !parses( { "fullgame_stop", "7", "2", "1", "2", "0" }, line ) &&
+			                    !parses( { "fullgame_split", "7", "2", "64", "1", "a" }, line ) &&
+			                    !parses( { "fullgame_level", "7", "2", "65", "1", "1", "m" }, line ) &&
+			                    !parses( { "fullgame_level", "7", "2", "1", "1", "-1", "m" }, line ) &&
+			                    !parses( { "fullgame_stop", "7", "2", "1", "2", "0" }, line ) &&
 			                    !parses( { "fullgame_pause", "7", "2", "1" }, line );
 
 			return formatted && round_trip && strict;
@@ -753,8 +819,10 @@ namespace p2sr::tests {
 			host.m_fullgame.start( 100 );  // the start rule, which only the host sees
 			pair.deliver_all( );
 			guest.frame( 130 );
-			const bool started = guest.m_fullgame.following( ) && guest.m_fullgame.state( ) == timer::timer_state_t::running &&
-			                     text_is( guest.m_fullgame.category( ).m_id, "coop_amc" ) && guest.m_fullgame.ticks( ) == 30;
+			const bool started = guest.m_fullgame.following( ) &&
+			                     guest.m_fullgame.state( ) == timer::timer_state_t::running &&
+			                     text_is( guest.m_fullgame.category( ).m_id, "coop_amc" ) &&
+			                     guest.m_fullgame.ticks( ) == 30;
 
 			// the next map: the host is back at tick 5, the guest only at 40.
 			host.frame( 400 );
@@ -770,21 +838,26 @@ namespace p2sr::tests {
 			pair.deliver_all( );
 			host.frame( 70 );
 			guest.frame( 70 );
-			const bool synced = host.m_fullgame.ticks( ) == 365 && guest.m_fullgame.ticks( ) == 365 && guest.m_fullgame.split_count( ) == 1 &&
-			                    text_is( guest.m_fullgame.splits( )[ 0 ].m_split.m_name, host.m_fullgame.splits( )[ 0 ].m_split.m_name ) &&
+			const bool synced = host.m_fullgame.ticks( ) == 365 && guest.m_fullgame.ticks( ) == 365 &&
+			                    guest.m_fullgame.split_count( ) == 1 &&
+			                    text_is( guest.m_fullgame.splits( )[ 0 ].m_split.m_name,
+			                             host.m_fullgame.splits( )[ 0 ].m_split.m_name ) &&
 			                    guest.m_fullgame.splits( )[ 0 ].m_split.m_ticks == 300;
 
 			// the end rule fires on the host.
 			host.m_fullgame.end_rule( 0, 200 );
 			pair.deliver_all( );
 			chamber_stats_t stats{ };
-			const bool      finished = guest.m_fullgame.state( ) == timer::timer_state_t::finished && guest.m_fullgame.ticks( ) == 495 && guest.m_fullgame.split_count( ) == 2 &&
+			const bool      finished = guest.m_fullgame.state( ) == timer::timer_state_t::finished &&
+			                      guest.m_fullgame.ticks( ) == 495 && guest.m_fullgame.split_count( ) == 2 &&
 			                      guest.m_fullgame.splits( )[ 1 ].m_split.m_ticks == 495 && guest.flush( ) &&
-			                      guest.m_store.chamber( "mp_coop_start", "fullgame:coop_amc", stats ) && stats.m_attempts == 1 && stats.m_finished == 1 && stats.m_pb_ticks == 495;
+			                      guest.m_store.chamber( "mp_coop_start", "fullgame:coop_amc", stats ) &&
+			                      stats.m_attempts == 1 && stats.m_finished == 1 && stats.m_pb_ticks == 495;
 			const bool counted = host.m_sent.size( ) == 5 && guest.m_link.dropped( ) == 0;
 			if( !( started && own && synced && finished && counted ) )
-				std::printf( "  started=%d own=%d synced=%d finished=%d counted=%d guest=%d host=%d sent=%u\n", started, own, synced, finished, counted, guest.m_fullgame.ticks( ),
-				             host.m_fullgame.ticks( ), static_cast< unsigned >( host.m_sent.size( ) ) );
+				std::printf( "  started=%d own=%d synced=%d finished=%d counted=%d guest=%d host=%d sent=%u\n", started,
+				             own, synced, finished, counted, guest.m_fullgame.ticks( ), host.m_fullgame.ticks( ),
+				             static_cast< unsigned >( host.m_sent.size( ) ) );
 
 			return started && own && synced && finished && counted;
 		}
@@ -816,8 +889,10 @@ namespace p2sr::tests {
 				pair.deliver( index );
 			const bool waiting = guest.m_fullgame.state( ) == timer::timer_state_t::idle;
 			pair.deliver( 0 );
-			const bool applied = guest.m_fullgame.state( ) == timer::timer_state_t::finished && guest.m_fullgame.ticks( ) == 300 && guest.m_fullgame.split_count( ) == 2 &&
-			                     guest.m_fullgame.splits( )[ 1 ].m_split.m_ticks == 300 && text_is( guest.m_fullgame.category( ).m_id, "coop_any" );
+			const bool applied = guest.m_fullgame.state( ) == timer::timer_state_t::finished &&
+			                     guest.m_fullgame.ticks( ) == 300 && guest.m_fullgame.split_count( ) == 2 &&
+			                     guest.m_fullgame.splits( )[ 1 ].m_split.m_ticks == 300 &&
+			                     text_is( guest.m_fullgame.category( ).m_id, "coop_any" );
 
 			// the host's next run, a new game; the first one's lines are stale now.
 			host.level_end( );
@@ -829,8 +904,10 @@ namespace p2sr::tests {
 			host.frame( 200 );
 			host.m_fullgame.start( 200 );  // line 5
 			pair.deliver( 5 );
-			const bool second = guest.m_fullgame.state( ) == timer::timer_state_t::running && guest.m_fullgame.following( ) && guest.m_fullgame.split_count( ) == 0;
-			const bool stale  = !pair.deliver( 1 ) && !pair.deliver( 4 ) && guest.m_link.dropped( ) == 2 && guest.m_fullgame.split_count( ) == 0;
+			const bool second = guest.m_fullgame.state( ) == timer::timer_state_t::running &&
+			                    guest.m_fullgame.following( ) && guest.m_fullgame.split_count( ) == 0;
+			const bool stale = !pair.deliver( 1 ) && !pair.deliver( 4 ) && guest.m_link.dropped( ) == 2 &&
+			                   guest.m_fullgame.split_count( ) == 0;
 
 			// the next map's level line comes before its split: it waits.
 			host.frame( 260 );
@@ -843,13 +920,17 @@ namespace p2sr::tests {
 			guest.load( "mp_coop_race_2" );
 			pair.deliver( 7 );
 			guest.frame( 40 );
-			const bool held = guest.m_fullgame.split_count( ) == 0 && guest.m_fullgame.ticks( ) == 72;  // its own count: 62 + 10
+			const bool held = guest.m_fullgame.split_count( ) == 0 &&
+			                  guest.m_fullgame.ticks( ) == 72;  // its own count: 62 + 10
 			pair.deliver( 6 );
 			guest.frame( 40 );
-			const bool caught_up = guest.m_fullgame.split_count( ) == 1 && guest.m_fullgame.splits( )[ 0 ].m_split.m_ticks == 60 && guest.m_fullgame.ticks( ) == 97;
+			const bool caught_up = guest.m_fullgame.split_count( ) == 1 &&
+			                       guest.m_fullgame.splits( )[ 0 ].m_split.m_ticks == 60 &&
+			                       guest.m_fullgame.ticks( ) == 97;
 			if( !( waiting && applied && second && stale && held && caught_up ) )
-				std::printf( "  waiting=%d applied=%d second=%d stale=%d held=%d caught_up=%d ticks=%d sent=%u\n", waiting, applied, second, stale, held, caught_up,
-				             guest.m_fullgame.ticks( ), static_cast< unsigned >( host.m_sent.size( ) ) );
+				std::printf( "  waiting=%d applied=%d second=%d stale=%d held=%d caught_up=%d ticks=%d sent=%u\n",
+				             waiting, applied, second, stale, held, caught_up, guest.m_fullgame.ticks( ),
+				             static_cast< unsigned >( host.m_sent.size( ) ) );
 
 			return waiting && applied && second && stale && held && caught_up;
 		}
@@ -879,7 +960,8 @@ namespace p2sr::tests {
 			host.m_fullgame.start( 100 );  // line 0: the start input, after the resume
 			pair.deliver_all( );
 			guest.frame( 130 );
-			const bool started = host.m_fullgame.coop_rules( ) && guest.m_fullgame.following( ) && guest.m_fullgame.ticks( ) == 30;
+			const bool started = host.m_fullgame.coop_rules( ) && guest.m_fullgame.following( ) &&
+			                     guest.m_fullgame.ticks( ) == 30;
 
 			// the end video holds both at 300 through the load.
 			host.transition( 400 );
@@ -896,7 +978,8 @@ namespace p2sr::tests {
 			guest.load( "mp_coop_doors" );
 			host.frame( 39 );
 			guest.frame( 39 );
-			const bool held = host.m_fullgame.ticks( ) == 300 && guest.m_fullgame.ticks( ) == 300 && host.m_sent.size( ) == 3;
+			const bool held = host.m_fullgame.ticks( ) == 300 && guest.m_fullgame.ticks( ) == 300 &&
+			                  host.m_sent.size( ) == 3;
 
 			// the host's resume line (3) comes before the guest's own resume.
 			host.resume( 40 );
@@ -905,7 +988,8 @@ namespace p2sr::tests {
 			pair.deliver_all( );
 			host.frame( 50 );
 			guest.frame( 50 );
-			const bool counting = host.m_sent.size( ) == 4 && host.m_fullgame.ticks( ) == 310 && guest.m_fullgame.ticks( ) == 310;
+			const bool counting = host.m_sent.size( ) == 4 && host.m_fullgame.ticks( ) == 310 &&
+			                      guest.m_fullgame.ticks( ) == 310;
 			guest.resume( 43 );
 			host.frame( 60 );
 			guest.frame( 60 );
@@ -927,11 +1011,14 @@ namespace p2sr::tests {
 			guest.resume( 30 );
 			host.frame( 80 );
 			guest.frame( 80 );
-			const bool old_host = host.m_sent.size( ) == 7 && host.m_fullgame.ticks( ) == 410 && guest.m_fullgame.ticks( ) == 410 && guest.m_link.dropped( ) == 0;
+			const bool old_host = host.m_sent.size( ) == 7 && host.m_fullgame.ticks( ) == 410 &&
+			                      guest.m_fullgame.ticks( ) == 410 && guest.m_link.dropped( ) == 0;
 
 			if( !( started && held && waiting && counting && same && old_held && old_host ) )
-				std::printf( "  started=%d held=%d waiting=%d counting=%d same=%d old_held=%d old_host=%d guest=%d host=%d sent=%u\n", started, held, waiting, counting, same,
-				             old_held, old_host, guest.m_fullgame.ticks( ), host.m_fullgame.ticks( ), static_cast< unsigned >( host.m_sent.size( ) ) );
+				std::printf( "  started=%d held=%d waiting=%d counting=%d same=%d old_held=%d old_host=%d guest=%d "
+				             "host=%d sent=%u\n",
+				             started, held, waiting, counting, same, old_held, old_host, guest.m_fullgame.ticks( ),
+				             host.m_fullgame.ticks( ), static_cast< unsigned >( host.m_sent.size( ) ) );
 			return started && held && waiting && counting && same && old_held && old_host;
 		}
 
@@ -955,10 +1042,12 @@ namespace p2sr::tests {
 			guest.level_end( );
 			chamber_stats_t stats{ };
 			const bool      ended = guest.m_fullgame.state( ) == timer::timer_state_t::idle && guest.flush( ) &&
-			                   guest.m_store.chamber( "mp_coop_start", "fullgame:coop_amc", stats ) && stats.m_attempts == 1 && stats.m_finished == 0;
+			                   guest.m_store.chamber( "mp_coop_start", "fullgame:coop_amc", stats ) &&
+			                   stats.m_attempts == 1 && stats.m_finished == 0;
 
 			host.m_fullgame.end_rule( 0, 300 );
-			const bool refused = !pair.deliver( host.m_sent.size( ) - 1 ) && guest.m_fullgame.state( ) == timer::timer_state_t::idle;
+			const bool refused = !pair.deliver( host.m_sent.size( ) - 1 ) &&
+			                     guest.m_fullgame.state( ) == timer::timer_state_t::idle;
 
 			return following && ended && refused;
 		}
@@ -980,8 +1069,10 @@ namespace p2sr::tests {
 			host.m_fullgame.start( 100 );
 			host.m_fullgame.end_rule( 0, 200 );
 			const bool silent  = host.m_sends == 0 && host.m_sent.empty( );
-			const bool ignored = !pair.deliver_text( "fullgame_start 7 1 100 coop_amc" ) && guest.m_link.lines( ) == 0 &&
-			                     guest.m_fullgame.state( ) == timer::timer_state_t::idle && !guest.m_fullgame.following( );
+			const bool ignored = !pair.deliver_text( "fullgame_start 7 1 100 coop_amc" ) &&
+			                     guest.m_link.lines( ) == 0 &&
+			                     guest.m_fullgame.state( ) == timer::timer_state_t::idle &&
+			                     !guest.m_fullgame.following( );
 
 			return silent && ignored;
 		}
@@ -1017,29 +1108,25 @@ namespace p2sr::tests {
 			sources.m_splitscreen = []( void* context ) {
 				return static_cast< robot_rig_t* >( context )->m_splitscreen;
 			};
-			sources.m_solo_category = []( void* context ) {
-				return static_cast< robot_rig_t* >( context )->m_solo;
-			};
-			sources.m_mode = []( void* context ) {
-				return static_cast< robot_rig_t* >( context )->m_mode;
-			};
-			sources.m_cheats = []( void* context ) {
-				return static_cast< robot_rig_t* >( context )->m_cheats;
-			};
-			sources.m_release = []( void* context ) {
-				static_cast< robot_rig_t* >( context )->m_log.emplace_back( "release" );
+			sources.m_solo_category = []( void* context ) { return static_cast< robot_rig_t* >( context )->m_solo; };
+			sources.m_mode          = []( void* context ) { return static_cast< robot_rig_t* >( context )->m_mode; };
+			sources.m_cheats        = []( void* context ) { return static_cast< robot_rig_t* >( context )->m_cheats; };
+			sources.m_release       = []( void* context ) {
+                static_cast< robot_rig_t* >( context )->m_log.emplace_back( "release" );
 			};
 			if( !rig.m_switch.install( sources ) )
 				return false;
 
-			const bool refusals = coop::switch_refusal( false, run_mode_t::practice, true ) && coop::switch_refusal( true, run_mode_t::run, false ) &&
-			                      !coop::switch_refusal( true, run_mode_t::practice, false ) && !coop::switch_refusal( true, run_mode_t::run, true );
+			const bool refusals = coop::switch_refusal( false, run_mode_t::practice, true ) &&
+			                      coop::switch_refusal( true, run_mode_t::run, false ) &&
+			                      !coop::switch_refusal( true, run_mode_t::practice, false ) &&
+			                      !coop::switch_refusal( true, run_mode_t::run, true );
 
 			// a Solo Co-op run: cheats on once, a release before each switch.
-			const bool first  = rig.m_switch.request( ) && rig.m_switch.user( ) == 1 && rig.m_switch.cheats_on( );
-			const bool second = rig.m_switch.request( ) && rig.m_switch.user( ) == 0;
-			const bool switched =
-			    rig.m_log == std::vector< std::string >{ "sv_cheats 1", "release", "in_forceuser 1", "release", "in_forceuser 0" };
+			const bool first    = rig.m_switch.request( ) && rig.m_switch.user( ) == 1 && rig.m_switch.cheats_on( );
+			const bool second   = rig.m_switch.request( ) && rig.m_switch.user( ) == 0;
+			const bool switched = rig.m_log == std::vector< std::string >{ "sv_cheats 1", "release", "in_forceuser 1",
+			                                                               "release", "in_forceuser 0" };
 
 			// another category in run mode, or no splitscreen: nothing.
 			rig.m_log.clear( );
@@ -1054,7 +1141,8 @@ namespace p2sr::tests {
 			// a coop map: the first robot again, cheats stay; a single player map: cheats off.
 			rig.m_log.clear( );
 			rig.m_events.dispatch( map_loaded_event_t{ "mp_coop_doors" } );
-			const bool coop_load = rig.m_switch.user( ) == 0 && rig.m_cheats && rig.m_log == std::vector< std::string >{ "in_forceuser 0" };
+			const bool coop_load = rig.m_switch.user( ) == 0 && rig.m_cheats &&
+			                       rig.m_log == std::vector< std::string >{ "in_forceuser 0" };
 			rig.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro1" } );
 			const bool sp_load = !rig.m_cheats && !rig.m_switch.cheats_on( ) && rig.m_log.back( ) == "sv_cheats 0";
 
@@ -1084,9 +1172,7 @@ namespace p2sr::tests {
                 static_cast< view_rig_t* >( context )->m_log.emplace_back( command );
                 return true;
 			};
-			sources.m_demo = []( void* context ) {
-				return static_cast< view_rig_t* >( context )->m_demo;
-			};
+			sources.m_demo = []( void* context ) { return static_cast< view_rig_t* >( context )->m_demo; };
 			if( !rig.m_view.install( sources ) )
 				return false;
 
@@ -1094,7 +1180,8 @@ namespace p2sr::tests {
 			const std::string     release{ coop::RemoteView::release_command };
 			const setting_id_t    setting = rig.m_config.find( coop::RemoteView::setting );
 			const setting_info_t* info    = rig.m_config.info( setting );
-			const bool            row     = info && info->m_type == setting_type_t::toggle && std::strcmp( info->m_section, "Coop" ) == 0 && !rig.m_config.toggle( setting );
+			const bool            row     = info && info->m_type == setting_type_t::toggle &&
+			                 std::strcmp( info->m_section, "Coop" ) == 0 && !rig.m_config.toggle( setting );
 
 			// off: a coop map loads as stock.
 			rig.m_events.dispatch( map_loaded_event_t{ coop_map } );
@@ -1102,7 +1189,8 @@ namespace p2sr::tests {
 			const bool stock = rig.m_log.empty( ) && !rig.m_view.held( );
 
 			// on: held at once, and again at a restart and a respawn.
-			const bool on = rig.m_config.set_toggle( setting, true ) && rig.m_view.held( ) && rig.m_log == std::vector< std::string >{ hold };
+			const bool on = rig.m_config.set_toggle( setting, true ) && rig.m_view.held( ) &&
+			                rig.m_log == std::vector< std::string >{ hold };
 			rig.m_events.dispatch( restart_event_t{ coop_map, 20 } );
 			rig.m_events.dispatch( player_spawn_event_t{ 1, 30 } );
 			const bool again = rig.m_log == std::vector< std::string >{ hold, hold, hold } && rig.m_view.held( );
@@ -1142,7 +1230,8 @@ namespace p2sr::tests {
 
 			// off again: only the client's place is let go of, once.
 			rig.m_log.clear( );
-			const bool off = rig.m_config.set_toggle( setting, false ) && !rig.m_view.held( ) && rig.m_log == std::vector< std::string >{ release };
+			const bool off = rig.m_config.set_toggle( setting, false ) && !rig.m_view.held( ) &&
+			                 rig.m_log == std::vector< std::string >{ release };
 			rig.m_events.dispatch( restart_event_t{ coop_map, 60 } );
 			const bool stays_off = rig.m_log.size( ) == 1;
 
@@ -1150,7 +1239,8 @@ namespace p2sr::tests {
 			rig.m_view.status( coop::button_remote_view, 0, line, sizeof( line ) );
 			const bool status = text_is( line, "off, not held; remote view in the players' commands: 1 0" );
 
-			return row && stock && on && again && reheld && kept && loaded && single && level && demo && off && stays_off && status;
+			return row && stock && on && again && reheld && kept && loaded && single && level && demo && off &&
+			       stays_off && status;
 		}
 
 		// ---- the host swap (#431) ---------------------------------------------------
@@ -1158,22 +1248,29 @@ namespace p2sr::tests {
 		// the messages: both separators round trip; anything else is refused.
 		bool test_swap_messages( ) {
 			char                 text[ 64 ];
-			coop::swap_message_t message{ 7, coop::swap_asker_t::guest, coop::swap_step_t::accept, 76561198000000001ull };
-			const bool           line_ok = coop::format_swap_message( message, ' ', text, sizeof( text ) ) && text_is( text, "7 g accept 76561198000000001" );
+			coop::swap_message_t message{ 7, coop::swap_asker_t::guest, coop::swap_step_t::accept,
+			                              76561198000000001ull };
+			const bool           line_ok = coop::format_swap_message( message, ' ', text, sizeof( text ) ) &&
+			                     text_is( text, "7 g accept 76561198000000001" );
 
 			const char*          words[]{ "7", "g", "accept", "76561198000000001" };
 			coop::swap_message_t parsed{ };
-			const bool           parsed_line = coop::parse_swap_line( 4, words, parsed ) && parsed.m_request == 7 && parsed.m_asker == coop::swap_asker_t::guest &&
-			                         parsed.m_step == coop::swap_step_t::accept && parsed.m_steam_id == 76561198000000001ull;
+			const bool           parsed_line = coop::parse_swap_line( 4, words, parsed ) && parsed.m_request == 7 &&
+			                         parsed.m_asker == coop::swap_asker_t::guest &&
+			                         parsed.m_step == coop::swap_step_t::accept &&
+			                         parsed.m_steam_id == 76561198000000001ull;
 
 			message               = { 12, coop::swap_asker_t::host, coop::swap_step_t::go, 5 };
-			const bool setting_ok = coop::format_swap_message( message, '.', text, sizeof( text ) ) && text_is( text, "12.h.go.5" ) &&
-			                        coop::parse_swap_setting( text, parsed ) && parsed.m_request == 12 && parsed.m_asker == coop::swap_asker_t::host &&
+			const bool setting_ok = coop::format_swap_message( message, '.', text, sizeof( text ) ) &&
+			                        text_is( text, "12.h.go.5" ) && coop::parse_swap_setting( text, parsed ) &&
+			                        parsed.m_request == 12 && parsed.m_asker == coop::swap_asker_t::host &&
 			                        parsed.m_step == coop::swap_step_t::go && parsed.m_steam_id == 5;
 
 			// no request or no Steam account: nothing to send.
-			const bool unsent = !coop::format_swap_message( { 0, coop::swap_asker_t::host, coop::swap_step_t::ask, 5 }, ' ', text, sizeof( text ) ) &&
-			                    !coop::format_swap_message( { 1, coop::swap_asker_t::host, coop::swap_step_t::ask, 0 }, ' ', text, sizeof( text ) ) &&
+			const bool unsent = !coop::format_swap_message( { 0, coop::swap_asker_t::host, coop::swap_step_t::ask, 5 },
+			                                                ' ', text, sizeof( text ) ) &&
+			                    !coop::format_swap_message( { 1, coop::swap_asker_t::host, coop::swap_step_t::ask, 0 },
+			                                                ' ', text, sizeof( text ) ) &&
 			                    !coop::format_swap_message( message, ' ', text, 4 ) && text[ 0 ] == '\0';
 
 			const char* wrong_step[]{ "7", "g", "maybe", "5" };
@@ -1181,12 +1278,17 @@ namespace p2sr::tests {
 			const char* zero[]{ "0", "g", "ask", "5" };
 			const char* sign[]{ "7", "g", "ask", "-5" };
 			const char* huge[]{ "4294967296", "g", "ask", "5" };
-			const bool  strict = !coop::parse_swap_line( 4, wrong_step, parsed ) && !coop::parse_swap_line( 4, wrong_side, parsed ) && !coop::parse_swap_line( 4, zero, parsed ) &&
-			                    !coop::parse_swap_line( 4, sign, parsed ) && !coop::parse_swap_line( 4, huge, parsed ) && !coop::parse_swap_line( 3, words, parsed ) &&
-			                    !coop::parse_swap_line( 4, nullptr, parsed );
-			const bool settings = !coop::parse_swap_setting( "0", parsed ) && !coop::parse_swap_setting( "", parsed ) && !coop::parse_swap_setting( nullptr, parsed ) &&
-			                      !coop::parse_swap_setting( "7.g.ask", parsed ) && !coop::parse_swap_setting( "7.g.ask.5.1", parsed ) &&
-			                      !coop::parse_swap_setting( "7.g.ask.5.", parsed ) && !coop::parse_swap_setting( "7 g ask 5", parsed );
+			const bool  strict =
+			    !coop::parse_swap_line( 4, wrong_step, parsed ) && !coop::parse_swap_line( 4, wrong_side, parsed ) &&
+			    !coop::parse_swap_line( 4, zero, parsed ) && !coop::parse_swap_line( 4, sign, parsed ) &&
+			    !coop::parse_swap_line( 4, huge, parsed ) && !coop::parse_swap_line( 3, words, parsed ) &&
+			    !coop::parse_swap_line( 4, nullptr, parsed );
+			const bool settings = !coop::parse_swap_setting( "0", parsed ) && !coop::parse_swap_setting( "", parsed ) &&
+			                      !coop::parse_swap_setting( nullptr, parsed ) &&
+			                      !coop::parse_swap_setting( "7.g.ask", parsed ) &&
+			                      !coop::parse_swap_setting( "7.g.ask.5.1", parsed ) &&
+			                      !coop::parse_swap_setting( "7.g.ask.5.", parsed ) &&
+			                      !coop::parse_swap_setting( "7 g ask 5", parsed );
 
 			return line_ok && parsed_line && setting_ok && unsent && strict && settings;
 		}
@@ -1269,11 +1371,10 @@ namespace p2sr::tests {
 
 				const bool         together = in_game( ) && m_other->in_game( ) && m_other->m_role != m_role;
 				coop::swap_frame_t frame{ };
-				frame.m_role            = m_role;
-				frame.m_partner         = !in_game( ) ? coop_partner_t::none : together ? m_partner
-				                                                                        : coop_partner_t::unknown;
-				frame.m_protocol        = together && m_partner == coop_partner_t::p2sr ? m_other->m_protocol : 0;
-				frame.m_linked          = m_linked;
+				frame.m_role     = m_role;
+				frame.m_partner  = !in_game( ) ? coop_partner_t::none : together ? m_partner : coop_partner_t::unknown;
+				frame.m_protocol = together && m_partner == coop_partner_t::p2sr ? m_other->m_protocol : 0;
+				frame.m_linked   = m_linked;
 				frame.m_partner_present = m_role == coop_role_t::host && ( together || m_other->m_lingers );
 				frame.m_at_menu         = !in_game( );
 				frame.m_map             = m_map;
@@ -1283,7 +1384,8 @@ namespace p2sr::tests {
 			}
 
 			bool linked_host( ) const {
-				return m_linked && m_role == coop_role_t::host && m_other->m_role == coop_role_t::guest && m_partner == coop_partner_t::p2sr;
+				return m_linked && m_role == coop_role_t::host && m_other->m_role == coop_role_t::guest &&
+				       m_partner == coop_partner_t::p2sr;
 			}
 
 			void install( );
@@ -1319,12 +1421,13 @@ namespace p2sr::tests {
 			// who hosts the session the other one is a guest in.
 			bool hosted_by( const swap_side_t& host ) const {
 				const swap_side_t& guest = *host.m_other;
-				return host.m_lobby.m_role == lobby_role_t::host && guest.m_lobby.m_role == lobby_role_t::guest && host.m_lobby.m_lobby &&
-				       guest.m_lobby.m_lobby == host.m_lobby.m_lobby && host.m_lobby.m_partner;
+				return host.m_lobby.m_role == lobby_role_t::host && guest.m_lobby.m_role == lobby_role_t::guest &&
+				       host.m_lobby.m_lobby && guest.m_lobby.m_lobby == host.m_lobby.m_lobby && host.m_lobby.m_partner;
 			}
 
 			bool idle( ) const {
-				return m_host.m_swap.phase( ) == coop::swap_phase_t::idle && m_guest.m_swap.phase( ) == coop::swap_phase_t::idle;
+				return m_host.m_swap.phase( ) == coop::swap_phase_t::idle &&
+				       m_guest.m_swap.phase( ) == coop::swap_phase_t::idle;
 			}
 		};
 
@@ -1357,13 +1460,13 @@ namespace p2sr::tests {
 			// the engine reads the guest's value only for a name the host has.
 			actions.m_read = []( void* context ) -> const char* {
 				const auto& side = *static_cast< const swap_side_t* >( context );
-				return side.linked_host( ) && !side.m_setting.empty( ) && !side.m_other->m_frozen ? side.m_other->m_setting.c_str( ) : "";
+				return side.linked_host( ) && !side.m_setting.empty( ) && !side.m_other->m_frozen
+				           ? side.m_other->m_setting.c_str( )
+				           : "";
 			};
-			actions.m_steam_id = []( void* context ) {
-				return static_cast< const swap_side_t* >( context )->m_id;
-			};
-			actions.m_end_run = []( void* context ) {
-				static_cast< swap_side_t* >( context )->m_log.emplace_back( "end run" );
+			actions.m_steam_id = []( void* context ) { return static_cast< const swap_side_t* >( context )->m_id; };
+			actions.m_end_run  = []( void* context ) {
+                static_cast< swap_side_t* >( context )->m_log.emplace_back( "end run" );
 			};
 			actions.m_leave = []( void* context ) {
 				auto& side = *static_cast< swap_side_t* >( context );
@@ -1392,7 +1495,8 @@ namespace p2sr::tests {
 			};
 			actions.m_host = []( void* context, const char* map, lobby_mode_t mode ) {
 				auto& side = *static_cast< swap_side_t* >( context );
-				side.m_log.push_back( std::string( "host " ) + map + ( mode == lobby_mode_t::campaign ? " campaign" : " challenge" ) );
+				side.m_log.push_back( std::string( "host " ) + map +
+				                      ( mode == lobby_mode_t::campaign ? " campaign" : " challenge" ) );
 				if( side.m_host_fails || side.m_frozen || side.m_lobby.m_role != lobby_role_t::none )
 					return false;
 				side.m_lobby         = { };
@@ -1447,25 +1551,34 @@ namespace p2sr::tests {
 			swap_world_t      world;
 			coop::swap_view_t view{ };
 			world.m_host.m_swap.view( view );
-			const bool offered = view.m_shown && view.m_can_act && text_is( view.m_title, "Swap host" ) && !world.m_host.m_swap.unavailable( )[ 0 ];
+			const bool offered = view.m_shown && view.m_can_act && text_is( view.m_title, "Swap host" ) &&
+			                     !world.m_host.m_swap.unavailable( )[ 0 ];
 
 			const bool asked = world.m_host.m_swap.act( ) && world.m_host.m_swap.phase( ) == coop::swap_phase_t::asking;
 			world.run( 0.5f );
 			world.m_guest.m_swap.view( view );
-			const bool prompt = world.m_guest.m_swap.phase( ) == coop::swap_phase_t::asked && view.m_can_act && text_is( view.m_title, "Swap host" ) &&
-			                    std::string( view.m_note ).find( "pressed it" ) != std::string::npos && !world.m_guest.m_notices.empty( ) &&
+			const bool prompt = world.m_guest.m_swap.phase( ) == coop::swap_phase_t::asked && view.m_can_act &&
+			                    text_is( view.m_title, "Swap host" ) &&
+			                    std::string( view.m_note ).find( "pressed it" ) != std::string::npos &&
+			                    !world.m_guest.m_notices.empty( ) &&
 			                    world.m_guest.m_notices.back( ).find( "press Swap host" ) != std::string::npos;
 			world.m_host.m_swap.view( view );
-			const bool waiting  = text_is( view.m_title, "Cancel host swap" ) && std::string( view.m_note ).find( "press Swap host too" ) != std::string::npos;
-			const bool accepted = world.m_guest.m_swap.act( ) && world.m_guest.m_swap.phase( ) == coop::swap_phase_t::agreed;
+			const bool waiting = text_is( view.m_title, "Cancel host swap" ) &&
+			                     std::string( view.m_note ).find( "press Swap host too" ) != std::string::npos;
+			const bool accepted = world.m_guest.m_swap.act( ) &&
+			                      world.m_guest.m_swap.phase( ) == coop::swap_phase_t::agreed;
 			world.run( 5.0f );
 
-			const bool swapped = world.idle( ) && world.hosted_by( world.m_guest ) && std::string( world.m_guest.m_lobby.m_map ) == coop_map &&
+			const bool swapped = world.idle( ) && world.hosted_by( world.m_guest ) &&
+			                     std::string( world.m_guest.m_lobby.m_map ) == coop_map &&
 			                     std::string( world.m_guest.m_lobby.m_mode ) == "coop_challenge";
-			const bool stock = logged( world.m_host, "end run" ) && logged( world.m_host, "leave" ) && logged( world.m_host, "join" ) &&
-			                   logged( world.m_guest, "leave" ) && logged( world.m_guest, "host mp_coop_doors challenge" ) && logged( world.m_guest, "invite" ) &&
-			                   logged( world.m_guest, "lobby" ) && !logged( world.m_host, "host mp_coop_doors challenge" );
-			const bool ids = world.m_host.m_swap.partner_id( ) == world.m_guest.m_id && world.m_guest.m_swap.partner_id( ) == world.m_host.m_id;
+			const bool stock = logged( world.m_host, "end run" ) && logged( world.m_host, "leave" ) &&
+			                   logged( world.m_host, "join" ) && logged( world.m_guest, "leave" ) &&
+			                   logged( world.m_guest, "host mp_coop_doors challenge" ) &&
+			                   logged( world.m_guest, "invite" ) && logged( world.m_guest, "lobby" ) &&
+			                   !logged( world.m_host, "host mp_coop_doors challenge" );
+			const bool ids = world.m_host.m_swap.partner_id( ) == world.m_guest.m_id &&
+			                 world.m_guest.m_swap.partner_id( ) == world.m_host.m_id;
 			// each leaves its server and then its session (#800): the
 			// disconnect first, while the session still carries it.
 			const auto left_server = []( const std::vector< std::string >& log ) {
@@ -1503,15 +1616,16 @@ namespace p2sr::tests {
 			std::vector< const char* > arguments;
 			for( const std::string& word : words )
 				arguments.push_back( word.c_str( ) );
-			const bool taken   = world.m_guest.m_swap.receive( static_cast< std::int32_t >( arguments.size( ) ), arguments.data( ) );
-			const bool waiting = world.m_guest.m_swap.phase( ) == coop::swap_phase_t::agreed && !logged( world.m_guest, "leave" ) &&
-			                     !logged( world.m_guest, "disconnect" );
+			const bool taken   = world.m_guest.m_swap.receive( static_cast< std::int32_t >( arguments.size( ) ),
+			                                                   arguments.data( ) );
+			const bool waiting = world.m_guest.m_swap.phase( ) == coop::swap_phase_t::agreed &&
+			                     !logged( world.m_guest, "leave" ) && !logged( world.m_guest, "disconnect" );
 
 			// the next frame it disconnects; once it is off the server it
 			// closes its session.
 			world.m_guest.frame( 0.1f );
-			const bool off = world.m_guest.m_swap.phase( ) == coop::swap_phase_t::hosting && logged( world.m_guest, "disconnect" ) &&
-			                 !logged( world.m_guest, "leave" );
+			const bool off = world.m_guest.m_swap.phase( ) == coop::swap_phase_t::hosting &&
+			                 logged( world.m_guest, "disconnect" ) && !logged( world.m_guest, "leave" );
 			world.m_guest.frame( 0.1f );
 			const bool closed = logged( world.m_guest, "leave" );
 			return taken && waiting && off && closed;
@@ -1525,7 +1639,8 @@ namespace p2sr::tests {
 			coop::swap_view_t view{ };
 			world.m_guest.m_swap.view( view );
 			const bool offered = view.m_shown && view.m_can_act && !world.m_guest.m_swap.unavailable( )[ 0 ];
-			const bool asked   = world.m_guest.m_swap.ask( ) && world.m_guest.m_swap.phase( ) == coop::swap_phase_t::asking;
+			const bool asked   = world.m_guest.m_swap.ask( ) &&
+			                   world.m_guest.m_swap.phase( ) == coop::swap_phase_t::asking;
 			world.run( 0.5f );
 			const bool prompt = world.m_host.m_swap.phase( ) == coop::swap_phase_t::asked;
 			// a second ask while one runs is refused.
@@ -1533,9 +1648,11 @@ namespace p2sr::tests {
 			const bool accepted = world.m_host.m_swap.accept( );
 			world.run( 5.0f );
 
-			const bool swapped = world.idle( ) && world.hosted_by( world.m_guest ) && std::string( world.m_guest.m_lobby.m_map ) == "default" &&
+			const bool swapped = world.idle( ) && world.hosted_by( world.m_guest ) &&
+			                     std::string( world.m_guest.m_lobby.m_map ) == "default" &&
 			                     std::string( world.m_guest.m_lobby.m_mode ) == "coop";
-			return offered && asked && prompt && once && accepted && swapped && logged( world.m_guest, "host default campaign" ) && logged( world.m_host, "end run" );
+			return offered && asked && prompt && once && accepted && swapped &&
+			       logged( world.m_guest, "host default campaign" ) && logged( world.m_host, "end run" );
 		}
 
 		// both ask at once: that is both agreeing, and one swap runs.
@@ -1552,16 +1669,20 @@ namespace p2sr::tests {
 			swap_world_t world;
 			world.m_host.m_swap.act( );
 			world.run( 0.5f );
-			const bool host_withdrew = world.m_guest.m_swap.phase( ) == coop::swap_phase_t::asked && world.m_host.m_swap.act( );
+			const bool host_withdrew = world.m_guest.m_swap.phase( ) == coop::swap_phase_t::asked &&
+			                           world.m_host.m_swap.act( );
 			world.run( 1.0f );
-			const bool first = host_withdrew && world.idle( ) && world.hosted_by( world.m_host ) && !std::string( world.m_guest.m_swap.result( ) ).empty( );
+			const bool first = host_withdrew && world.idle( ) && world.hosted_by( world.m_host ) &&
+			                   !std::string( world.m_guest.m_swap.result( ) ).empty( );
 
 			world.m_guest.m_swap.act( );
 			world.run( 0.5f );
-			const bool guest_withdrew = world.m_host.m_swap.phase( ) == coop::swap_phase_t::asked && world.m_guest.m_swap.act( );
+			const bool guest_withdrew = world.m_host.m_swap.phase( ) == coop::swap_phase_t::asked &&
+			                            world.m_guest.m_swap.act( );
 			world.run( 1.0f );
 			const bool second = guest_withdrew && world.idle( ) && world.hosted_by( world.m_host );
-			const bool kept   = !logged( world.m_host, "leave" ) && !logged( world.m_guest, "leave" ) && !logged( world.m_host, "end run" );
+			const bool kept   = !logged( world.m_host, "leave" ) && !logged( world.m_guest, "leave" ) &&
+			                  !logged( world.m_host, "end run" );
 
 			// pressed by both after all: the swap runs.
 			world.m_guest.m_swap.act( );
@@ -1582,16 +1703,20 @@ namespace p2sr::tests {
 				world.m_host.m_swap.view( host );
 				world.m_guest.m_swap.view( guest );
 				const auto greyed = [ shown ]( const coop::swap_view_t& view ) {
-					return shown ? view.m_shown && !view.m_can_act && !view.m_waiting && text_is( view.m_title, "Swap host" ) && view.m_note[ 0 ] : !view.m_shown;
+					return shown ? view.m_shown && !view.m_can_act && !view.m_waiting &&
+					                   text_is( view.m_title, "Swap host" ) && view.m_note[ 0 ]
+					             : !view.m_shown;
 				};
-				return greyed( host ) && greyed( guest ) && world.m_host.m_swap.unavailable( )[ 0 ] && !world.m_host.m_swap.ask( ) && !world.m_guest.m_swap.ask( ) &&
-				       world.m_host.m_inbox.empty( ) && world.m_guest.m_inbox.empty( );
+				return greyed( host ) && greyed( guest ) && world.m_host.m_swap.unavailable( )[ 0 ] &&
+				       !world.m_host.m_swap.ask( ) && !world.m_guest.m_swap.ask( ) && world.m_host.m_inbox.empty( ) &&
+				       world.m_guest.m_inbox.empty( );
 			};
 
 			swap_world_t stock;
 			stock.m_host.m_partner = stock.m_guest.m_partner = coop_partner_t::stock;
 			stock.run( 0.2f );
-			const bool stock_ok = refused( stock, false ) && stock.m_host.m_swap.blocker( ) == coop::swap_blocker_t::stock_partner;
+			const bool stock_ok = refused( stock, false ) &&
+			                      stock.m_host.m_swap.blocker( ) == coop::swap_blocker_t::stock_partner;
 
 			swap_world_t splitscreen;
 			splitscreen.m_host.m_partner = splitscreen.m_guest.m_partner = coop_partner_t::splitscreen;
@@ -1603,8 +1728,10 @@ namespace p2sr::tests {
 			older.run( 0.2f );
 			coop::swap_view_t older_view{ };
 			older.m_host.m_swap.view( older_view );
-			const bool older_ok = refused( older, true ) && text_is( older.m_host.m_swap.unavailable( ), "the partner's client is older and can't swap hosts" ) &&
-			                      text_is( older_view.m_note, "Your partner's client is too old to swap hosts: they need to update it" );
+			const bool older_ok =
+			    refused( older, true ) &&
+			    text_is( older.m_host.m_swap.unavailable( ), "the partner's client is older and can't swap hosts" ) &&
+			    text_is( older_view.m_note, "Your partner's client is too old to swap hosts: they need to update it" );
 
 			// this player's Coop link row off: the entry says to turn it on.
 			swap_world_t off;
@@ -1612,7 +1739,8 @@ namespace p2sr::tests {
 			off.run( 0.2f );
 			coop::swap_view_t off_view{ };
 			off.m_guest.m_swap.view( off_view );
-			const bool off_ok = refused( off, true ) && text_is( off_view.m_note, "Needs Coop link on (Settings, Challenge mode)" );
+			const bool off_ok = refused( off, true ) &&
+			                    text_is( off_view.m_note, "Needs Coop link on (Settings, Challenge mode)" );
 
 			swap_world_t disabled;
 			disabled.m_host.m_swap.set_enabled( false );
@@ -1625,14 +1753,16 @@ namespace p2sr::tests {
 			swap_world_t unknown;
 			unknown.m_host.m_lobby.m_role = unknown.m_guest.m_lobby.m_role = lobby_role_t::none;
 			unknown.run( 0.2f );
-			const bool unknown_ok = refused( unknown, true ) && unknown.m_host.m_swap.blocker( ) == coop::swap_blocker_t::no_session;
+			const bool unknown_ok = refused( unknown, true ) &&
+			                        unknown.m_host.m_swap.blocker( ) == coop::swap_blocker_t::no_session;
 
 			// a partner whose client isn't known yet: greyed while the
 			// client finds out, offered once it knows.
 			swap_world_t checking;
 			checking.m_host.m_partner = checking.m_guest.m_partner = coop_partner_t::unknown;
 			checking.run( 0.2f );
-			const bool checking_greyed = refused( checking, true ) && checking.m_guest.m_swap.blocker( ) == coop::swap_blocker_t::unknown;
+			const bool checking_greyed = refused( checking, true ) &&
+			                             checking.m_guest.m_swap.blocker( ) == coop::swap_blocker_t::unknown;
 			checking.m_host.m_partner = checking.m_guest.m_partner = coop_partner_t::p2sr;
 			checking.run( 0.2f );
 			coop::swap_view_t checked{ };
@@ -1665,7 +1795,8 @@ namespace p2sr::tests {
 			world.m_guest.m_frozen  = false;
 			world.run( coop::HostSwap::go_seconds + 1.0f );
 
-			return answered && host_gave_up && world.idle( ) && world.hosted_by( world.m_host ) && !logged( world.m_host, "leave" ) && !logged( world.m_guest, "leave" );
+			return answered && host_gave_up && world.idle( ) && world.hosted_by( world.m_host ) &&
+			       !logged( world.m_host, "leave" ) && !logged( world.m_guest, "leave" );
 		}
 
 		// the guest left, but its disconnect never reached the host's server,
@@ -1691,7 +1822,8 @@ namespace p2sr::tests {
 			before.run( 0.5f );
 			before.m_host.m_linked = before.m_guest.m_linked = false;
 			before.run( 0.5f );
-			const bool before_ok = before.idle( ) && before.hosted_by( before.m_host ) && !logged( before.m_guest, "leave" );
+			const bool before_ok = before.idle( ) && before.hosted_by( before.m_host ) &&
+			                       !logged( before.m_guest, "leave" );
 
 			// go is lost: the host leaves anyway and its server takes the guest
 			// out; nobody's session comes, so the former host hosts again and
@@ -1702,7 +1834,8 @@ namespace p2sr::tests {
 			lost.m_guest.m_swap.accept( );
 			lost.m_drop_lines = true;
 			lost.run( coop::HostSwap::handover_seconds + coop::HostSwap::invite_seconds + 10.0f );
-			const bool lost_ok = lost.idle( ) && lost.hosted_by( lost.m_host ) && logged( lost.m_host, "leave" ) && logged( lost.m_guest, "join" ) &&
+			const bool lost_ok = lost.idle( ) && lost.hosted_by( lost.m_host ) && logged( lost.m_host, "leave" ) &&
+			                     logged( lost.m_guest, "join" ) &&
 			                     !logged( lost.m_guest, "host mp_coop_doors challenge" );
 
 			// the guest left but can't create the session: the former host
@@ -1713,8 +1846,9 @@ namespace p2sr::tests {
 			failed.run( 0.5f );
 			failed.m_guest.m_swap.accept( );
 			failed.run( coop::HostSwap::invite_seconds + 10.0f );
-			const bool failed_ok = failed.idle( ) && failed.hosted_by( failed.m_host ) && logged( failed.m_host, "host mp_coop_doors challenge" ) && logged( failed.m_host, "invite" ) &&
-			                       logged( failed.m_guest, "join" );
+			const bool failed_ok = failed.idle( ) && failed.hosted_by( failed.m_host ) &&
+			                       logged( failed.m_host, "host mp_coop_doors challenge" ) &&
+			                       logged( failed.m_host, "invite" ) && logged( failed.m_guest, "join" );
 
 			// the guest's game stops as it leaves: the former host hosts again,
 			// invites it, and keeps hosting.
@@ -1726,8 +1860,8 @@ namespace p2sr::tests {
 			gone.run( 1.0f );
 			const bool left = !gone.m_guest.in_game( ) && gone.m_guest.m_frozen;
 			gone.run( coop::HostSwap::invite_seconds + coop::HostSwap::join_seconds + 5.0f );
-			const bool gone_ok = left && gone.m_host.m_swap.phase( ) == coop::swap_phase_t::idle && gone.m_host.m_lobby.m_role == lobby_role_t::host &&
-			                     logged( gone.m_host, "invite" );
+			const bool gone_ok = left && gone.m_host.m_swap.phase( ) == coop::swap_phase_t::idle &&
+			                     gone.m_host.m_lobby.m_role == lobby_role_t::host && logged( gone.m_host, "invite" );
 
 			return before_ok && lost_ok && failed_ok && gone_ok;
 		}
@@ -1753,22 +1887,27 @@ namespace p2sr::tests {
 			};
 
 			// nobody listens yet: the line is refused.
-			const bool sent    = pair.m_host.m_link.send_spawn( "schedule 501 2000" ) && pair.m_host.m_sent.size( ) == 1 && pair.m_host.m_sent[ 0 ] == "spawn schedule 501 2000";
+			const bool sent = pair.m_host.m_link.send_spawn( "schedule 501 2000" ) && pair.m_host.m_sent.size( ) == 1 &&
+			                  pair.m_host.m_sent[ 0 ] == "spawn schedule 501 2000";
 			const bool unheard = !pair.deliver( 0 );
 			pair.m_guest.m_link.set_spawn_listener( listener, &heard );
-			const bool heard_ok = pair.deliver( 0 ) && heard.m_words.size( ) == 3 && heard.m_words[ 0 ] == "schedule" && heard.m_words[ 2 ] == "2000";
+			const bool heard_ok = pair.deliver( 0 ) && heard.m_words.size( ) == 3 && heard.m_words[ 0 ] == "schedule" &&
+			                      heard.m_words[ 2 ] == "2000";
 			// the listener's refusal is the link's.
 			const bool refused = !pair.deliver_text( "spawn hold 1" );
 
 			// each side posts its setting; the host reads the guest's.
-			const bool posted = pair.m_guest.m_link.post_spawn( "1" ) && pair.m_host.m_link.post_spawn( "1" ) && text_is( pair.m_host.m_link.partner_spawn( ), "1" ) &&
+			const bool posted = pair.m_guest.m_link.post_spawn( "1" ) && pair.m_host.m_link.post_spawn( "1" ) &&
+			                    text_is( pair.m_host.m_link.partner_spawn( ), "1" ) &&
 			                    text_is( pair.m_guest.m_link.partner_spawn( ), "" );
 
 			// a stock partner: nothing goes out, nothing is read or taken.
 			pair.m_host.m_partner  = coop_partner_t::stock;
 			pair.m_guest.m_partner = coop_partner_t::stock;
-			const bool stock       = !pair.m_host.m_link.send_spawn( "stop" ) && pair.m_host.m_sent.size( ) == 1 && text_is( pair.m_host.m_link.partner_spawn( ), "" ) &&
-			                   !pair.m_guest.m_link.post_spawn( "1" ) && !pair.deliver_text( "spawn schedule 501 2000" );
+			const bool stock       = !pair.m_host.m_link.send_spawn( "stop" ) && pair.m_host.m_sent.size( ) == 1 &&
+			                   text_is( pair.m_host.m_link.partner_spawn( ), "" ) &&
+			                   !pair.m_guest.m_link.post_spawn( "1" ) &&
+			                   !pair.deliver_text( "spawn schedule 501 2000" );
 
 			pair.m_guest.m_link.set_spawn_listener( nullptr, nullptr );
 			return sent && unheard && heard_ok && refused && posted && stock;
@@ -1805,18 +1944,22 @@ namespace p2sr::tests {
 			// the guest applies it on its next frame, outside the line's command.
 			const bool taken = pair.deliver( 0 ) && heard.m_modes.empty( ) && pair.m_guest.m_link.host_leads_mode( );
 			pair.m_guest.frame( 11 );
-			const bool led = heard.m_modes == std::vector< run_mode_t >{ run_mode_t::run } && !pair.m_host.m_link.host_leads_mode( );
+			const bool led = heard.m_modes == std::vector< run_mode_t >{ run_mode_t::run } &&
+			                 !pair.m_host.m_link.host_leads_mode( );
 
 			// a switch goes out on the next frame, once.
 			pair.m_host.m_mode = run_mode_t::practice;
 			pair.m_host.frame( 12 );
 			pair.m_host.frame( 13 );
-			const bool delivered = pair.m_host.m_sent.size( ) == 2 && pair.m_host.m_sent[ 1 ] == "mode practice" && pair.deliver( 1 );
+			const bool delivered = pair.m_host.m_sent.size( ) == 2 && pair.m_host.m_sent[ 1 ] == "mode practice" &&
+			                       pair.deliver( 1 );
 			pair.m_guest.frame( 12 );
 			pair.m_guest.frame( 13 );
-			const bool switched = delivered && heard.m_modes == std::vector< run_mode_t >{ run_mode_t::run, run_mode_t::practice };
+			const bool switched = delivered &&
+			                      heard.m_modes == std::vector< run_mode_t >{ run_mode_t::run, run_mode_t::practice };
 			// a broken line is refused.
-			const bool broken = !pair.deliver_text( "mode fly" ) && !pair.deliver_text( "mode" ) && heard.m_modes.size( ) == 2;
+			const bool broken = !pair.deliver_text( "mode fly" ) && !pair.deliver_text( "mode" ) &&
+			                    heard.m_modes.size( ) == 2;
 
 			// the guest leaves: it isn't led any more. the host tells the next
 			// P2SR guest again.
@@ -1884,21 +2027,27 @@ namespace p2sr::tests {
 			const bool asked = guest.m_link.request_restart( ) && guest.m_restart == "7.1";
 			poll( );
 			poll( );
-			const bool acted = heard.m_runs == 1 && host.m_sent == std::vector< std::string >{ "restart 7.1 done" } && host.m_link.restarts( ) == 1;
+			const bool acted = heard.m_runs == 1 && host.m_sent == std::vector< std::string >{ "restart 7.1 done" } &&
+			                   host.m_link.restarts( ) == 1;
 			// the answer reaches the guest once; a repeat or another id is refused.
-			const bool answered = pair.deliver( 0 ) && heard.m_answers == std::vector< coop::restart_answer_t >{ coop::restart_answer_t::done } && !pair.deliver( 0 ) &&
-			                      !pair.deliver_text( "restart 7.2 done" ) && !pair.deliver_text( "restart 7.1" ) && heard.m_answers.size( ) == 1;
+			const bool answered = pair.deliver( 0 ) &&
+			                      heard.m_answers ==
+			                          std::vector< coop::restart_answer_t >{ coop::restart_answer_t::done } &&
+			                      !pair.deliver( 0 ) && !pair.deliver_text( "restart 7.2 done" ) &&
+			                      !pair.deliver_text( "restart 7.1" ) && heard.m_answers.size( ) == 1;
 
 			// the next one: a busy host ignores it and says so.
 			heard.m_answer = coop::restart_answer_t::busy;
 			guest.m_link.request_restart( );
 			poll( );
-			const bool busy = heard.m_runs == 2 && host.m_sent.size( ) == 2 && host.m_sent[ 1 ] == "restart 7.2 busy" && pair.deliver( 1 ) &&
-			                  heard.m_answers.back( ) == coop::restart_answer_t::busy && host.m_link.restarts( ) == 1;
+			const bool busy = heard.m_runs == 2 && host.m_sent.size( ) == 2 && host.m_sent[ 1 ] == "restart 7.2 busy" &&
+			                  pair.deliver( 1 ) && heard.m_answers.back( ) == coop::restart_answer_t::busy &&
+			                  host.m_link.restarts( ) == 1;
 			// a broken value is noted and not acted on; an older id is answered no more.
 			guest.m_restart = "7.x";
 			poll( );
-			const bool broken = heard.m_runs == 2 && host.m_sent.size( ) == 2 && !pair.deliver_text( "restart 7.2 fly" );
+			const bool broken = heard.m_runs == 2 && host.m_sent.size( ) == 2 &&
+			                    !pair.deliver_text( "restart 7.2 fly" );
 
 			// a stock host is never asked: the guest's request doesn't go out.
 			pair_t stock;
@@ -1932,27 +2081,35 @@ namespace p2sr::tests {
 				}
 				return out;
 			};
-			const auto parses = [ & ]( const std::string& line, char* id, std::size_t size, coop::teleport_request_t& read ) {
+			const auto parses = [ & ]( const std::string& line, char* id, std::size_t size,
+			                           coop::teleport_request_t& read ) {
 				const std::vector< std::string > split = words( line );
 				std::vector< const char* >       arguments;
 				for( const std::string& word : split )
 					arguments.push_back( word.c_str( ) );
-				return coop::parse_teleport_request( static_cast< std::int32_t >( arguments.size( ) ), arguments.data( ), id, size, read );
+				return coop::parse_teleport_request( static_cast< std::int32_t >( arguments.size( ) ),
+				                                     arguments.data( ), id, size, read );
 			};
 			coop::teleport_request_t spot{ { 1.5f, -2.25f, 64.0f }, { 10.0f, 90.0f, 0.0f }, { 0.0f, 0.0f, -300.0f } };
 			char                     text[ max_coop_line + 1 ];
 			char                     id[ 32 ];
 			coop::teleport_request_t read{ };
-			const bool               formatted = coop::format_teleport_request( "7.1", spot, text, sizeof( text ) ) > 0 && coop_line_safe( text ) &&
+			const bool formatted = coop::format_teleport_request( "7.1", spot, text, sizeof( text ) ) > 0 &&
+			                       coop_line_safe( text ) &&
 			                       std::string( text ).rfind( "teleport 7.1 1.500 -2.250 64.000 ", 0 ) == 0;
-			const bool round = parses( text + std::strlen( "teleport " ), id, sizeof( id ), read ) && std::strcmp( id, "7.1" ) == 0 && read.m_position.m_y == -2.25f &&
+			const bool round = parses( text + std::strlen( "teleport " ), id, sizeof( id ), read ) &&
+			                   std::strcmp( id, "7.1" ) == 0 && read.m_position.m_y == -2.25f &&
 			                   read.m_angles.m_y == 90.0f && read.m_velocity.m_z == -300.0f;
 			bool strict = true;
-			for( const char* bad : { "", "7.1", "7.1 1 2 3 4 5 6 7 8", "7.1 1 2 3 4 5 6 7 8 9 10", "7.x 1 2 3 4 5 6 7 8 9", ".1 1 2 3 4 5 6 7 8 9", "7. 1 2 3 4 5 6 7 8 9",
-			                         "7.1.2 1 2 3 4 5 6 7 8 9", "7.1 1 2 3 4 5 6 7 8 nan", "7.1 1 2 3 4 5 6 7 8 1e9", "7.1 1 2 3 4 5 6 7 8 9x", "7.1 1 2 3 4 5 6 7 8  9" } )
+			for( const char* bad :
+			     { "", "7.1", "7.1 1 2 3 4 5 6 7 8", "7.1 1 2 3 4 5 6 7 8 9 10", "7.x 1 2 3 4 5 6 7 8 9",
+			       ".1 1 2 3 4 5 6 7 8 9", "7. 1 2 3 4 5 6 7 8 9", "7.1.2 1 2 3 4 5 6 7 8 9", "7.1 1 2 3 4 5 6 7 8 nan",
+			       "7.1 1 2 3 4 5 6 7 8 1e9", "7.1 1 2 3 4 5 6 7 8 9x", "7.1 1 2 3 4 5 6 7 8  9" } )
 				strict = strict && !parses( bad, id, sizeof( id ), read );
 			coop_teleport_answer_t answer{ };
-			const bool             answer_words = coop::parse_teleport_answer( "run", answer ) && answer == coop_teleport_answer_t::run_mode && !coop::parse_teleport_answer( "fly", answer );
+			const bool             answer_words = coop::parse_teleport_answer( "run", answer ) &&
+			                          answer == coop_teleport_answer_t::run_mode &&
+			                          !coop::parse_teleport_answer( "fly", answer );
 
 			pair_t pair;
 			if( !pair.install( ) )
@@ -1987,20 +2144,29 @@ namespace p2sr::tests {
 			};
 
 			// a request: the host acts on it and answers; the guest hears it once.
-			const bool asked = !guest.m_link.teleport_problem( ) && guest.m_link.request_teleport( spot ) && guest.m_asks.size( ) == 1 &&
+			const bool asked = !guest.m_link.teleport_problem( ) && guest.m_link.request_teleport( spot ) &&
+			                   guest.m_asks.size( ) == 1 &&
 			                   guest.m_asks[ 0 ].rfind( "teleport 7.1 1.500 -2.250 64.000 ", 0 ) == 0;
-			const bool acted = pair.ask( 0 ) && heard.m_requests.size( ) == 1 && heard.m_requests[ 0 ].m_position.m_z == 64.0f &&
-			                   host.m_sent == std::vector< std::string >{ "teleport 7.1 done" } && host.m_link.teleports( ) == 1;
-			const bool answered = pair.deliver( 0 ) && heard.m_answers == std::vector< coop_teleport_answer_t >{ coop_teleport_answer_t::done } && !pair.deliver( 0 ) &&
-			                      !pair.deliver_text( "teleport 7.2 done" ) && !pair.deliver_text( "teleport 7.1" ) && heard.m_answers.size( ) == 1;
+			const bool acted = pair.ask( 0 ) && heard.m_requests.size( ) == 1 &&
+			                   heard.m_requests[ 0 ].m_position.m_z == 64.0f &&
+			                   host.m_sent == std::vector< std::string >{ "teleport 7.1 done" } &&
+			                   host.m_link.teleports( ) == 1;
+			const bool answered = pair.deliver( 0 ) &&
+			                      heard.m_answers ==
+			                          std::vector< coop_teleport_answer_t >{ coop_teleport_answer_t::done } &&
+			                      !pair.deliver( 0 ) && !pair.deliver_text( "teleport 7.2 done" ) &&
+			                      !pair.deliver_text( "teleport 7.1" ) && heard.m_answers.size( ) == 1;
 
 			// a host that refuses says so, and doesn't count it; a broken line is dropped.
 			heard.m_answer = coop_teleport_answer_t::refused;
 			guest.m_link.request_teleport( spot );
-			const bool refused = pair.ask( 1 ) && host.m_sent.size( ) == 2 && host.m_sent[ 1 ] == "teleport 7.2 refused" && pair.deliver( 1 ) &&
-			                     heard.m_answers.back( ) == coop_teleport_answer_t::refused && host.m_link.teleports( ) == 1;
-			const bool broken = !pair.pass_text( "teleport 7.3 1 2 3", true ) && !pair.pass_text( "fly 7.3", true ) && heard.m_requests.size( ) == 2;
-			heard.m_answer    = coop_teleport_answer_t::done;
+			const bool refused = pair.ask( 1 ) && host.m_sent.size( ) == 2 &&
+			                     host.m_sent[ 1 ] == "teleport 7.2 refused" && pair.deliver( 1 ) &&
+			                     heard.m_answers.back( ) == coop_teleport_answer_t::refused &&
+			                     host.m_link.teleports( ) == 1;
+			const bool broken = !pair.pass_text( "teleport 7.3 1 2 3", true ) && !pair.pass_text( "fly 7.3", true ) &&
+			                    heard.m_requests.size( ) == 2;
+			heard.m_answer = coop_teleport_answer_t::done;
 
 			// no cap: 600 loads in one connection, never more than the rate a second.
 			second( );
@@ -2013,7 +2179,8 @@ namespace p2sr::tests {
 				held += guest.m_link.teleport_problem( ) && !guest.m_link.request_teleport( spot ) ? 1 : 0;
 				second( );
 			}
-			const bool uncapped = loads == 610 && held == 61 && host.m_link.teleports( ) == 611 && !guest.m_link.teleport_problem( );
+			const bool uncapped = loads == 610 && held == 61 && host.m_link.teleports( ) == 611 &&
+			                      !guest.m_link.teleport_problem( );
 
 			// an older P2SR host: the guest says why and asks nothing; a host
 			// takes nothing from an older guest.
@@ -2021,7 +2188,8 @@ namespace p2sr::tests {
 			if( !older.install( ) )
 				return false;
 			older.m_host.m_protocol = older.m_guest.m_protocol = coop_teleport_protocol - 1;
-			const bool old                                     = older.m_guest.m_link.teleport_problem( ) && !older.m_guest.m_link.request_teleport( spot ) && older.m_guest.m_asks.empty( ) &&
+			const bool old                                     = older.m_guest.m_link.teleport_problem( ) &&
+			                 !older.m_guest.m_link.request_teleport( spot ) && older.m_guest.m_asks.empty( ) &&
 			                 !older.pass_text( "teleport 7.1 1 2 3 0 0 0 0 0 0", true ) && older.m_host.m_sent.empty( );
 
 			// a stock host is never asked.
@@ -2029,11 +2197,13 @@ namespace p2sr::tests {
 			if( !stock.install( ) )
 				return false;
 			stock.m_guest.m_partner = coop_partner_t::stock;
-			const bool silent       = stock.m_guest.m_link.teleport_problem( ) && !stock.m_guest.m_link.request_teleport( spot ) && stock.m_guest.m_asks.empty( );
+			const bool silent       = stock.m_guest.m_link.teleport_problem( ) &&
+			                    !stock.m_guest.m_link.request_teleport( spot ) && stock.m_guest.m_asks.empty( );
 
 			host.m_link.set_teleport_listener( nullptr, nullptr );
 			guest.m_link.set_teleport_answer_listener( nullptr, nullptr );
-			return formatted && round && strict && answer_words && asked && acted && answered && refused && broken && uncapped && old && silent;
+			return formatted && round && strict && answer_words && asked && acted && answered && refused && broken &&
+			       uncapped && old && silent;
 		}
 
 		constexpr test_t tests[]{

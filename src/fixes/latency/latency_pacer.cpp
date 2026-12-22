@@ -18,7 +18,9 @@ namespace p2sr {
 		// change in it is followed.
 		m_cost = m_cost < 0.0 ? held : std::min( held, m_cost + cost_rise );
 		if( since_previous > 0.0 )
-			m_present_interval = m_present_interval > 0.0 ? m_present_interval + ( since_previous - m_present_interval ) * 0.1 : since_previous;
+			m_present_interval = m_present_interval > 0.0
+			                         ? m_present_interval + ( since_previous - m_present_interval ) * 0.1
+			                         : since_previous;
 
 		const double backlog = held - std::min( m_cost, cost_limit );
 		m_held_in_row        = backlog > backlog_threshold ? m_held_in_row + 1 : 0;

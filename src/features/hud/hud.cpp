@@ -28,7 +28,7 @@ namespace p2sr::hud {
 		}
 
 		// one of the client's elements, and the top-left corner it had by
-		// default before elements were anchored (#261): a config still holding
+		// default before elements were anchored: a config still holding
 		// that corner gets the new default.
 		struct built_in_t {
 			hud_element_t m_element;
@@ -40,13 +40,13 @@ namespace p2sr::hud {
 		// (hud.h) in from the screen's edges. A value that grows pushes the
 		// element away from its anchor, never off the screen. The challenge
 		// mode timer and the attempt element, both about one chamber, are
-		// hidden in the fullgame layout (#336).
+		// hidden in the fullgame layout.
 
 		// how far the playback bar (playback.rml) reaches past that margin.
 		constexpr float         playback_lift{ 0.165f };
 		constexpr std::uint32_t chamber_only{ layout_bit( layout_id_t::fullgame ) };
 
-		// each element's own options (#500), which its document binds as
+		// each element's own options, which its document binds as
 		// <id>_<option>; a toggle shows or hides a part of it.
 		constexpr option_t on( const char* id, const char* label ) noexcept {
 			return { id, label, option_type_t::toggle, 1, 0, 1, 0, nullptr, 0, nullptr, nullptr };
@@ -58,7 +58,8 @@ namespace p2sr::hud {
             on( "chamber", "Chamber name" ),
             on( "pace", "Pace" ),
             on( "comparison", "Comparison" ),
-            { "splits", "Splits shown", option_type_t::number, static_cast< std::int32_t >( Hud::max_splits ), 0, static_cast< std::int32_t >( Hud::max_splits ), 1, nullptr, 0, nullptr, nullptr },
+            { "splits", "Splits shown", option_type_t::number, static_cast< std::int32_t >( Hud::max_splits ), 0,
+		              static_cast< std::int32_t >( Hud::max_splits ), 1, nullptr, 0, nullptr, nullptr },
             { "decimals", "Decimal places", option_type_t::choice, 1, 0, 0, 0, decimal_choices, 2, nullptr, nullptr },
             on( "sum_of_best", "Sum of best" ),
             on( "gold_flash", "Gold highlight" ),
@@ -73,56 +74,72 @@ namespace p2sr::hud {
 		    on( "duck", "Duck" ),
 		    on( "mouse", "Mouse buttons" ),
 		    // the least time a press stays lit (#787; Settings > HUD before).
-		    { "hold", "Shortest press shown", option_type_t::number, default_input_hold_ms, 0, 1000, 10, nullptr, 0, "ms", nullptr },
+		    { "hold", "Shortest press shown", option_type_t::number, default_input_hold_ms, 0, 1000, 10, nullptr, 0,
+		      "ms", nullptr },
 		};
 		constexpr option_t speed_options[]{
 		    on( "meter", "Meter" ),
 		    on( "horizontal", "Horizontal speed" ),
 		    on( "vertical", "Vertical speed" ),
-		    { "meter_full", "Meter full at", option_type_t::number, static_cast< std::int32_t >( meter_speed ), 100, 2000, 50, nullptr, 0, "u/s", nullptr },
+		    { "meter_full", "Meter full at", option_type_t::number, static_cast< std::int32_t >( meter_speed ), 100,
+		      2000, 50, nullptr, 0, "u/s", nullptr },
 		};
 		constexpr option_t attempt_options[]{
-		    on( "number", "Attempt number" ),
-		    on( "session_best", "Session best" ),
-		    on( "finished", "Finished" ),
-		    on( "resets", "Resets" ),
-		    on( "segments", "Reset segments" ),
+		    on( "number", "Attempt number" ), on( "session_best", "Session best" ), on( "finished", "Finished" ),
+		    on( "resets", "Resets" ),         on( "segments", "Reset segments" ),
 		};
 
-		// the readouts (#501): an axis each first, then how they show. off
+		// the readouts: an axis each first, then how they show. off
 		// shows an axis only when the player picks it (the angles' roll,
 		// which the game keeps at 0 nearly always).
 		constexpr option_t off( const char* id, const char* label ) noexcept {
 			return { id, label, option_type_t::toggle, 0, 0, 1, 0, nullptr, 0, nullptr, nullptr };
 		}
 		constexpr setting_choice_t readout_layout_choices[]{ { "column", "Column" }, { "row", "Row" } };
-		constexpr option_t         readout_decimals{ "decimals", "Decimals (run max 2)", option_type_t::number, 2, 0, static_cast< std::int32_t >( max_readout_decimals ), 1, nullptr, 0, nullptr, nullptr };
+		constexpr option_t         readout_decimals{ "decimals",
+                                             "Decimals (run max 2)",
+                                             option_type_t::number,
+                                             2,
+                                             0,
+                                             static_cast< std::int32_t >( max_readout_decimals ),
+                                             1,
+                                             nullptr,
+                                             0,
+                                             nullptr,
+                                             nullptr };
 		constexpr option_t         readout_title{ on( "title", "Title" ) };
 		constexpr option_t         readout_labels{ on( "labels", "Axis labels" ) };
-		constexpr option_t         readout_layout{ "layout", "Layout", option_type_t::choice, 0, 0, 0, 0, readout_layout_choices, 2, nullptr, nullptr };
+		constexpr option_t         readout_layout{
+            "layout", "Layout", option_type_t::choice, 0, 0, 0, 0, readout_layout_choices, 2, nullptr, nullptr };
 
-		// the position's point (#1405): the player's origin, at their feet,
+		// the position's point: the player's origin, at their feet,
 		// or their eye, the origin plus the view offset.
 		constexpr setting_choice_t position_point_choices[]{ { "origin", "Origin (feet)" }, { "eye", "Eye" } };
 		constexpr std::int32_t     point_eye{ 1 };
-		constexpr option_t         position_point{ "point", "Point", option_type_t::choice, 0, 0, 0, 0, position_point_choices, 2, nullptr, nullptr };
+		constexpr option_t         position_point{
+            "point", "Point", option_type_t::choice, 0, 0, 0, 0, position_point_choices, 2, nullptr, nullptr };
 
-		constexpr option_t position_options[]{ on( "x", "X" ), on( "y", "Y" ), on( "z", "Z" ), readout_decimals, position_point, readout_title, readout_labels, readout_layout };
-		constexpr option_t angles_options[]{ on( "pitch", "Pitch" ), on( "yaw", "Yaw" ), off( "roll", "Roll" ), readout_decimals, readout_title, readout_labels, readout_layout };
-		constexpr option_t velocity_options[]{ on( "x", "X" ), on( "y", "Y" ), on( "z", "Z" ), readout_decimals, readout_title, readout_labels, readout_layout };
+		constexpr option_t position_options[]{ on( "x", "X" ), on( "y", "Y" ), on( "z", "Z" ), readout_decimals,
+		                                       position_point, readout_title,  readout_labels, readout_layout };
+		constexpr option_t angles_options[]{ on( "pitch", "Pitch" ), on( "yaw", "Yaw" ), off( "roll", "Roll" ),
+		                                     readout_decimals,       readout_title,      readout_labels,
+		                                     readout_layout };
+		constexpr option_t velocity_options[]{ on( "x", "X" ), on( "y", "Y" ), on( "z", "Z" ), readout_decimals,
+		                                       readout_title,  readout_labels, readout_layout };
 
-		// an option that starts a group under its own heading in the editor
-		// (#1221), for an element with a long list.
+		// an option that starts a group under its own heading in the editor,
+		// for an element with a long list.
 		constexpr option_t grouped( const char* group, option_t option ) noexcept {
 			option.m_group = group;
 			return option;
 		}
 
-		// the input delay (#1207): off, its average, or with its 1% high.
-		constexpr setting_choice_t input_delay_choices[]{ { "off", "Off" }, { "average", "Average" }, { "with_high", "With 1% high" } };
+		// the input delay: off, its average, or with its 1% high.
+		constexpr setting_choice_t input_delay_choices[]{
+		    { "off", "Off" }, { "average", "Average" }, { "with_high", "With 1% high" } };
 
-		// the performance overlay (#502): the frame rate alone by default; the
-		// other numbers, the latencies (#1207) and the graphs, then the
+		// the performance overlay: the frame rate alone by default; the
+		// other numbers, the latencies and the graphs, then the
 		// graphs' length and tops, then how it shows. its layout is the
 		// readouts' (a column or one line). the latencies are measured only
 		// while one of them shows. the editor lists them in four groups.
@@ -131,21 +148,24 @@ namespace p2sr::hud {
 		    off( "frame_time", "Frame time" ),
 		    off( "low", "1% low" ),
 		    off( "min_max", "Min / max" ),
-		    { "input_delay", "Input delay", option_type_t::choice, 0, 0, 0, 0, input_delay_choices, 3, nullptr, "Latency" },
+		    { "input_delay", "Input delay", option_type_t::choice, 0, 0, 0, 0, input_delay_choices, 3, nullptr,
+		      "Latency" },
 		    off( "render_time", "Render time" ),
 		    grouped( "Graphs", off( "frame_graph", "Frame time graph" ) ),
 		    off( "fps_graph", "FPS graph" ),
 		    off( "delay_graph", "Input delay graph" ),
-		    { "graph_length", "Graph length", option_type_t::number, 5, min_graph_seconds, max_graph_seconds, 1, nullptr, 0, "s", nullptr },
+		    { "graph_length", "Graph length", option_type_t::number, 5, min_graph_seconds, max_graph_seconds, 1,
+		      nullptr, 0, "s", nullptr },
 		    { "graph_ms", "Frame time graph top", option_type_t::number, 20, 5, 100, 5, nullptr, 0, "ms", nullptr },
 		    { "graph_fps", "FPS graph top", option_type_t::number, 300, 30, 1000, 10, nullptr, 0, "FPS", nullptr },
-		    { "graph_delay", "Input delay graph top", option_type_t::number, 40, 10, 200, 5, nullptr, 0, "ms", nullptr },
+		    { "graph_delay", "Input delay graph top", option_type_t::number, 40, 10, 200, 5, nullptr, 0, "ms",
+		      nullptr },
 		    grouped( "Display", off( "title", "Title" ) ),
 		    on( "labels", "Labels" ),
 		    readout_layout,
 		};
 
-		// the movement stats (#615): the jump's values in jump_t's order,
+		// the movement stats: the jump's values in jump_t's order,
 		// then how they show, as the readouts do.
 		constexpr option_t jump_options[]{
 		    on( "gain", "Speed gain" ),
@@ -158,18 +178,15 @@ namespace p2sr::hud {
 		};
 		constexpr option_t sync_options[]{ readout_title };
 
-		// the coop connection (#612): its numbers, then how they show.
+		// the coop connection: its numbers, then how they show.
 		constexpr option_t connection_options[]{
-		    on( "ping", "Ping" ),
-		    on( "loss", "Packet loss" ),
-		    on( "choke", "Choke" ),
-		    readout_title,
-		    readout_labels,
+		    on( "ping", "Ping" ), on( "loss", "Packet loss" ), on( "choke", "Choke" ), readout_title, readout_labels,
 		    readout_layout,
 		};
 
 		// practice-only elements show in the practice layout alone.
-		constexpr std::uint32_t run_layouts{ layout_bit( layout_id_t::challenge_mode ) | layout_bit( layout_id_t::fullgame ) };
+		constexpr std::uint32_t run_layouts{ layout_bit( layout_id_t::challenge_mode ) |
+		                                     layout_bit( layout_id_t::fullgame ) };
 
 		template < std::size_t count >
 		constexpr std::size_t size_of( const option_t ( & )[ count ] ) noexcept {
@@ -202,13 +219,12 @@ namespace p2sr::hud {
 		// the performance overlay's graphs in the "hud" model, in perf_value_t's
 		// order; its numbers are one row, "perf" (perf_row_t).
 		constexpr const char* performance_graph_names[]{ "perf_frame_graph", "perf_fps_graph", "perf_delay_graph" };
-		static_assert( sizeof( performance_graph_names ) / sizeof( performance_graph_names[ 0 ] ) == perf_graph_count, "one name per graph" );
+		static_assert( sizeof( performance_graph_names ) / sizeof( performance_graph_names[ 0 ] ) == perf_graph_count,
+		               "one name per graph" );
 
 		// the overlay's options as Performance reads them.
 		perf_view_t performance_view( const option_values_t& values ) noexcept {
-			const auto option = [ & ]( std::size_t index ) {
-				return values[ common_option_count + index ];
-			};
+			const auto  option = [ & ]( std::size_t index ) { return values[ common_option_count + index ]; };
 			perf_view_t view{ };
 			view.m_fps           = option( 0 ) != 0;
 			view.m_frame_time    = option( 1 ) != 0;
@@ -233,16 +249,21 @@ namespace p2sr::hud {
 		    { "velocity_x", "velocity_y", "velocity_z" },
 		};
 
-		// the values' widths (#1206), in characters: a list of one row per
+		// the values' widths, in characters: a list of one row per
 		// element, so they take few of the model's values. a readout's row is
 		// its axes (x, y, z or pitch, yaw, roll), the speed's its fits (total,
 		// horizontal, vertical).
-		constexpr const char* readout_width_lists[ Hud::readout_count ]{ "position_widths", "angles_widths", "velocity_widths" };
-		constexpr const char* readout_axis_ids[ Hud::readout_count ][ readout_axes ]{ { "x", "y", "z" }, { "pitch", "yaw", "roll" }, { "x", "y", "z" } };
+		constexpr const char* readout_width_lists[ Hud::readout_count ]{ "position_widths", "angles_widths",
+		                                                                 "velocity_widths" };
+		constexpr const char* readout_axis_ids[ Hud::readout_count ][ readout_axes ]{
+		    { "x", "y", "z" }, { "pitch", "yaw", "roll" }, { "x", "y", "z" } };
 		// the performance overlay's row: its numbers' texts in perf_value_t's
 		// order, then their widths (min's for the min / max pair).
-		constexpr const char* performance_ids[ perf_number_count ]{ "fps", "frame_time", "low", "min", "max", "delay", "delay_high", "render" };
-		constexpr const char* performance_width_ids[ perf_number_count ]{ "fps_width", "frame_time_width", "low_width", "min_max_width", nullptr, "delay_width", "delay_high_width", "render_width" };
+		constexpr const char* performance_ids[ perf_number_count ]{ "fps", "frame_time", "low",        "min",
+		                                                            "max", "delay",      "delay_high", "render" };
+		constexpr const char* performance_width_ids[ perf_number_count ]{
+		    "fps_width", "frame_time_width", "low_width",        "min_max_width",
+		    nullptr,     "delay_width",      "delay_high_width", "render_width" };
 		constexpr const char* speed_width_ids[]{ "speed", "horizontal", "vertical" };
 
 		constexpr std::size_t width_offset( std::size_t index, std::size_t stride, std::size_t fit ) noexcept {
@@ -252,7 +273,8 @@ namespace p2sr::hud {
 		// the characters a whole number shows: its digits and a sign.
 		std::size_t digit_count( std::int32_t value ) noexcept {
 			std::size_t   count    = value < 0 ? 2 : 1;
-			std::uint32_t quotient = value < 0 ? 0u - static_cast< std::uint32_t >( value ) : static_cast< std::uint32_t >( value );
+			std::uint32_t quotient = value < 0 ? 0u - static_cast< std::uint32_t >( value )
+			                                   : static_cast< std::uint32_t >( value );
 			while( quotient >= 10 ) {
 				quotient /= 10;
 				++count;
@@ -268,38 +290,79 @@ namespace p2sr::hud {
 		constexpr coop_connection_t sample_connection{ coop_link_t::online, 0.042f, 0.0f, 0.0f };
 
 		const built_in_t built_in[]{
-		    { { "timer", "screens/hud/timer.rml", "Timer", margin_x, margin_y, true, anchor_t::top_left, chamber_only, timer_options, size_of( timer_options ) },
+		    { { "timer", "screens/hud/timer.rml", "Timer", margin_x, margin_y, true, anchor_t::top_left, chamber_only,
+		        timer_options, size_of( timer_options ) },
 		      { anchor_t::top_left, 0.025f, 0.044f } },
-		    { { "status", "screens/hud/status.rml", "Status chips", -margin_x, margin_y, true, anchor_t::top_right, 0, status_options, size_of( status_options ) },
+		    { { "status", "screens/hud/status.rml", "Status chips", -margin_x, margin_y, true, anchor_t::top_right, 0,
+		        status_options, size_of( status_options ) },
 		      { anchor_t::top_left, 0.805f, 0.044f } },
-		    // off until the player turns them on (#802): a fresh layout shows the
+		    // off until the player turns them on: a fresh layout shows the
 		    // timer and the status chips. a saved layout keeps what it has.
-		    { { "inputs", "screens/hud/inputs.rml", "Inputs", margin_x, -margin_y, false, anchor_t::bottom_left, 0, inputs_options, size_of( inputs_options ) },
+		    { { "inputs", "screens/hud/inputs.rml", "Inputs", margin_x, -margin_y, false, anchor_t::bottom_left, 0,
+		        inputs_options, size_of( inputs_options ) },
 		      { anchor_t::top_left, 0.025f, 0.778f } },
-		    { { "speed", "screens/hud/speed.rml", "Speed", 0.0f, -margin_y, false, anchor_t::bottom, 0, speed_options, size_of( speed_options ) },
+		    { { "speed", "screens/hud/speed.rml", "Speed", 0.0f, -margin_y, false, anchor_t::bottom, 0, speed_options,
+		        size_of( speed_options ) },
 		      { anchor_t::top_left, 0.4f, 0.823f } },
-		    { { "attempt", "screens/hud/attempt.rml", "Attempt", -margin_x, -margin_y, false, anchor_t::bottom_right, chamber_only, attempt_options, size_of( attempt_options ) },
+		    { { "attempt", "screens/hud/attempt.rml", "Attempt", -margin_x, -margin_y, false, anchor_t::bottom_right,
+		        chamber_only, attempt_options, size_of( attempt_options ) },
 		      { anchor_t::top_left, 0.825f, 0.7f } },
 		    // off until the player turns them on, stacked at the right edge's middle.
-		    { { "position", "screens/hud/position.rml", "Position", -margin_x, -0.165f, false, anchor_t::right, 0, position_options, size_of( position_options ) } },
-		    { { "angles", "screens/hud/angles.rml", "Angles", -margin_x, 0.0f, false, anchor_t::right, 0, angles_options, size_of( angles_options ) } },
-		    { { "velocity", "screens/hud/velocity.rml", "Velocity", -margin_x, 0.165f, false, anchor_t::right, 0, velocity_options, size_of( velocity_options ) } },
+		    { { "position", "screens/hud/position.rml", "Position", -margin_x, -0.165f, false, anchor_t::right, 0,
+		        position_options, size_of( position_options ) } },
+		    { { "angles", "screens/hud/angles.rml", "Angles", -margin_x, 0.0f, false, anchor_t::right, 0,
+		        angles_options, size_of( angles_options ) } },
+		    { { "velocity", "screens/hud/velocity.rml", "Velocity", -margin_x, 0.165f, false, anchor_t::right, 0,
+		        velocity_options, size_of( velocity_options ) } },
 		    // off until the player turns it on, at the top edge's middle, clear of the corners.
-		    { { "performance", "screens/hud/performance.rml", "Performance", 0.0f, margin_y, false, anchor_t::top, 0, performance_options, size_of( performance_options ) } },
+		    { { "performance", "screens/hud/performance.rml", "Performance", 0.0f, margin_y, false, anchor_t::top, 0,
+		        performance_options, size_of( performance_options ) } },
 		    // practice only, off until the player turns them on, stacked at the left edge's middle.
-		    { { "jump_stats", "screens/hud/jump_stats.rml", "Jump stats", margin_x, -0.06f, false, anchor_t::left, run_layouts, jump_options, size_of( jump_options ), nullptr, nullptr, { }, true } },
-		    { { "strafe_sync", "screens/hud/strafe_sync.rml", "Strafe sync", margin_x, 0.12f, false, anchor_t::left, run_layouts, sync_options, size_of( sync_options ), nullptr, nullptr, { }, true } },
+		    { { "jump_stats",
+		        "screens/hud/jump_stats.rml",
+		        "Jump stats",
+		        margin_x,
+		        -0.06f,
+		        false,
+		        anchor_t::left,
+		        run_layouts,
+		        jump_options,
+		        size_of( jump_options ),
+		        nullptr,
+		        nullptr,
+		        { },
+		        true } },
+		    { { "strafe_sync",
+		        "screens/hud/strafe_sync.rml",
+		        "Strafe sync",
+		        margin_x,
+		        0.12f,
+		        false,
+		        anchor_t::left,
+		        run_layouts,
+		        sync_options,
+		        size_of( sync_options ),
+		        nullptr,
+		        nullptr,
+		        { },
+		        true } },
 		    // on in every layout, but held hidden outside coop: under the status chips.
-		    { { Hud::connection_id, "screens/hud/coop_connection.rml", "Coop connection", -margin_x, 0.11f, true, anchor_t::top_right, 0, connection_options, size_of( connection_options ) } },
+		    { { Hud::connection_id, "screens/hud/coop_connection.rml", "Coop connection", -margin_x, 0.11f, true,
+		        anchor_t::top_right, 0, connection_options, size_of( connection_options ) } },
 		};
 		static_assert( sizeof( built_in ) / sizeof( built_in[ 0 ] ) == Hud::element_count, "one view per element" );
-		static_assert( connection_element + 1 == Hud::element_count, "the readouts, the performance overlay, the movement stats, then the coop connection come last" );
+		static_assert(
+		    connection_element + 1 == Hud::element_count,
+		    "the readouts, the performance overlay, the movement stats, then the coop connection come last" );
 
 		// the inputs element's keys: their names in the "hud" model and the
 		// game's buttons they show.
-		constexpr const char*   key_names[]{ "key_forward", "key_left", "key_back", "key_right", "key_jump", "key_duck", "key_primary", "key_secondary" };
-		constexpr std::uint32_t key_buttons[]{ button_forward, button_move_left, button_back, button_move_right, button_jump, button_duck, button_attack, button_attack2 };
-		static_assert( sizeof( key_names ) / sizeof( key_names[ 0 ] ) == Hud::key_count && sizeof( key_buttons ) / sizeof( key_buttons[ 0 ] ) == Hud::key_count,
+		constexpr const char*   key_names[]{ "key_forward", "key_left", "key_back",    "key_right",
+		                                     "key_jump",    "key_duck", "key_primary", "key_secondary" };
+		constexpr std::uint32_t key_buttons[]{ button_forward, button_move_left, button_back,   button_move_right,
+		                                       button_jump,    button_duck,      button_attack, button_attack2 };
+		static_assert( sizeof( key_names ) / sizeof( key_names[ 0 ] ) == Hud::key_count &&
+		                   sizeof( key_buttons ) / sizeof( key_buttons[ 0 ] ) == Hud::key_count,
 		               "one name and one button per key" );
 		static_assert( key_buttons[ Hud::key_jump ] == button_jump, "key_jump is the jump key" );
 
@@ -310,7 +373,8 @@ namespace p2sr::hud {
 			while( index > 0 ) {
 				player_split_t player{ };
 				const char*    hit = timer.splits( )[ --index ].m_split.m_name;
-				if( std::strcmp( hit, name ) == 0 || ( player_split( hit, player ) && std::strcmp( player.m_checkpoint, name ) == 0 ) )
+				if( std::strcmp( hit, name ) == 0 ||
+				    ( player_split( hit, player ) && std::strcmp( player.m_checkpoint, name ) == 0 ) )
 					return index;
 			}
 
@@ -321,10 +385,13 @@ namespace p2sr::hud {
 		// run's time there against the partner's PB time at it, worked out
 		// and formatted as this player's own is, so both subtract the times
 		// as shown. hidden without a linked partner or a PB time there.
-		void partner_values( const coop::Link* link, const timer::Timer& timer, std::size_t index, char* text, std::size_t size, bool& shown, bool& ahead, bool& behind ) noexcept {
+		void partner_values( const coop::Link* link, const timer::Timer& timer, std::size_t index, char* text,
+		                     std::size_t size, bool& shown, bool& ahead, bool& behind ) noexcept {
 			std::int64_t centiseconds{ };
 			shown = link && index < timer.split_count( ) &&
-			        timer::delta_centiseconds( timer.splits( )[ index ].m_split.m_ticks, link->partner_pb_split( index ), centiseconds, timer.interval_per_tick( ) );
+			        timer::delta_centiseconds( timer.splits( )[ index ].m_split.m_ticks,
+			                                   link->partner_pb_split( index ), centiseconds,
+			                                   timer.interval_per_tick( ) );
 			ahead = behind = false;
 			text[ 0 ]      = '\0';
 			if( !shown )
@@ -384,7 +451,8 @@ namespace p2sr::hud {
 	}
 
 	bool HudRegistry::add( const hud_element_t& element, const layout_t* old_default ) {
-		if( !m_ui || !valid_identifier( element.m_id, 1, 32 ) || element.m_document.empty( ) || !valid_options( element.m_options, element.m_option_count ) )
+		if( !m_ui || !valid_identifier( element.m_id, 1, 32 ) || element.m_document.empty( ) ||
+		    !valid_options( element.m_options, element.m_option_count ) )
 			return false;
 		for( const entry_t& entry : m_elements ) {
 			if( entry.m_element.m_id == element.m_id )
@@ -401,7 +469,8 @@ namespace p2sr::hud {
 			const stored_layout_t& stored = m_stored[ index ];
 			for( std::size_t at = 0; at < stored.m_ids.size( ); ++at ) {
 				if( stored.m_ids[ at ] == element.m_id )
-					read_fields( stored.m_fields[ at ], table( entry ), entry.m_places[ index ], entry.m_values[ index ] );
+					read_fields( stored.m_fields[ at ], table( entry ), entry.m_places[ index ],
+					             entry.m_values[ index ] );
 			}
 		}
 		const bool moved = m_migrating && migrate( entry, old_default );
@@ -413,15 +482,18 @@ namespace p2sr::hud {
 	}
 
 	// each layout's hud.<layout>.<id>, the per-mode values before
-	// hud_layouts.json (#1330); an element without them may still have the
+	// hud_layouts.json; an element without them may still have the
 	// single layout's.
 	bool HudRegistry::migrate( entry_t& entry, const layout_t* old_default ) {
 		const hud_element_t& element = entry.m_element;
 		bool                 moved{ };
 		for( std::size_t index = 0; index < layout_count; ++index ) {
-			const std::string  name    = std::string{ "hud." } + layout_name( static_cast< layout_id_t >( index ) ) + "." + element.m_id;
-			const setting_id_t setting = old_setting( *m_config, { keep_text( name ), "client", "HUD", keep_text( name ), "An element's place in one layout, before hud_layouts.json.",
-			                                                       setting_type_t::text, 0.0, 0.0, 0.0, "" } );
+			const std::string name = std::string{ "hud." } + layout_name( static_cast< layout_id_t >( index ) ) + "." +
+			                         element.m_id;
+			const setting_id_t setting = old_setting( *m_config,
+			                                          { keep_text( name ), "client", "HUD", keep_text( name ),
+			                                            "An element's place in one layout, before hud_layouts.json.",
+			                                            setting_type_t::text, 0.0, 0.0, 0.0, "" } );
 			if( setting == invalid_setting || !m_config->text( setting )[ 0 ] )
 				continue;
 
@@ -435,12 +507,22 @@ namespace p2sr::hud {
 		return migrate_single( entry, old_default ) || moved;
 	}
 
-	// the single layout's settings (#336), from before the layouts.
+	// the single layout's settings, from before the layouts.
 	bool HudRegistry::migrate_single( entry_t& entry, const layout_t* old_default ) {
 		const hud_element_t& element = entry.m_element;
-		const auto           setting = [ & ]( const char* suffix, setting_type_t type, double value, double minimum, double maximum, const char* text ) {
+		const auto           setting = [ & ]( const char* suffix, setting_type_t type, double value, double minimum,
+                                    double maximum, const char* text ) {
             const std::string name = "hud_" + element.m_id + suffix;
-            setting_info_t    info{ keep_text( name ), "client", "HUD", keep_text( element.m_label + suffix ), "Where this element was before the HUD had a layout per mode.", type, value, minimum, maximum, text };
+            setting_info_t    info{ keep_text( name ),
+                                 "client",
+                                 "HUD",
+                                 keep_text( element.m_label + suffix ),
+                                 "Where this element was before the HUD had a layout per mode.",
+                                 type,
+                                 value,
+                                 minimum,
+                                 maximum,
+                                 text };
             if( type == setting_type_t::choice ) {
                 info.m_choices      = anchor_choices( );
                 info.m_choice_count = anchor_count;
@@ -458,18 +540,22 @@ namespace p2sr::hud {
 				return false;
 		}
 
-		placement_t single{ { anchor_t::top_left, m_config->decimal( single_settings[ 2 ] ), m_config->decimal( single_settings[ 3 ] ) }, m_config->toggle( single_settings[ 0 ] ) };
+		placement_t single{ { anchor_t::top_left, m_config->decimal( single_settings[ 2 ] ),
+		                      m_config->decimal( single_settings[ 3 ] ) },
+		                    m_config->toggle( single_settings[ 0 ] ) };
 		anchor_named( m_config->text( single_settings[ 1 ] ), single.m_layout.m_anchor );
 
 		// an older default place (before anchors, #261) is no placement of the player's.
 		const bool moved = !same_placement( { single.m_layout, true }, { default_layout( element ), true } ) &&
-		                   !( old_default && single.m_layout.m_anchor != element.m_anchor && same_placement( { single.m_layout, true }, { *old_default, true } ) );
+		                   !( old_default && single.m_layout.m_anchor != element.m_anchor &&
+		                      same_placement( { single.m_layout, true }, { *old_default, true } ) );
 		if( !moved && single.m_visible == element.m_visible )
 			return false;
 
 		for( std::size_t index = 0; index < layout_count; ++index ) {
 			const auto  layout = static_cast< layout_id_t >( index );
-			placement_t placement{ moved ? single.m_layout : default_layout( element ), single.m_visible && ( element.m_hidden_in & layout_bit( layout ) ) == 0 };
+			placement_t placement{ moved ? single.m_layout : default_layout( element ),
+			                       single.m_visible && ( element.m_hidden_in & layout_bit( layout ) ) == 0 };
 			save( entry, layout, placement, entry.m_values[ index ] );
 		}
 		for( const setting_id_t id : single_settings )
@@ -481,9 +567,11 @@ namespace p2sr::hud {
 	// each layout's hud_name.<layout>, its name before hud_layouts.json.
 	void HudRegistry::migrate_names( ) {
 		for( std::size_t index = 0; index < layout_count; ++index ) {
-			const std::string  name    = std::string{ "hud_name." } + layout_name( static_cast< layout_id_t >( index ) );
-			const setting_id_t setting = old_setting( *m_config, { keep_text( name ), "client", "HUD", keep_text( name ), "A HUD layout's name, before hud_layouts.json.", setting_type_t::text,
-			                                                       0.0, 0.0, 0.0, "" } );
+			const std::string  name = std::string{ "hud_name." } + layout_name( static_cast< layout_id_t >( index ) );
+			const setting_id_t setting = old_setting( *m_config,
+			                                          { keep_text( name ), "client", "HUD", keep_text( name ),
+			                                            "A HUD layout's name, before hud_layouts.json.",
+			                                            setting_type_t::text, 0.0, 0.0, 0.0, "" } );
 			if( setting == invalid_setting || !m_config->text( setting )[ 0 ] )
 				continue;
 
@@ -494,7 +582,8 @@ namespace p2sr::hud {
 
 	const std::string& HudRegistry::name( layout_id_t layout ) const noexcept {
 		static const std::string none;
-		return static_cast< std::size_t >( layout ) < layout_count ? m_names[ static_cast< std::size_t >( layout ) ] : none;
+		return static_cast< std::size_t >( layout ) < layout_count ? m_names[ static_cast< std::size_t >( layout ) ]
+		                                                           : none;
 	}
 
 	void HudRegistry::set_name( layout_id_t layout, const std::string& name ) {
@@ -522,9 +611,10 @@ namespace p2sr::hud {
 	void HudRegistry::store( const entry_t& entry ) {
 		for( std::size_t index = 0; index < layout_count; ++index ) {
 			stored_layout_t&    stored = m_stored[ index ];
-			const json::value_t fields = element_fields( entry.m_places[ index ], default_placement( entry.m_element, static_cast< layout_id_t >( index ) ), table( entry ),
-			                                             entry.m_values[ index ] );
-			std::size_t         at     = 0;
+			const json::value_t fields = element_fields(
+			    entry.m_places[ index ], default_placement( entry.m_element, static_cast< layout_id_t >( index ) ),
+			    table( entry ), entry.m_values[ index ] );
+			std::size_t at = 0;
 			while( at < stored.m_ids.size( ) && stored.m_ids[ at ] != entry.m_element.m_id )
 				++at;
 			if( at == stored.m_ids.size( ) ) {
@@ -545,8 +635,9 @@ namespace p2sr::hud {
 			stored_layout_t& layout = layouts[ index ];
 			layout.m_name           = m_names[ index ];
 			for( const entry_t& entry : m_elements ) {
-				json::value_t fields = element_fields( entry.m_places[ index ], default_placement( entry.m_element, static_cast< layout_id_t >( index ) ), table( entry ),
-				                                       entry.m_values[ index ] );
+				json::value_t fields = element_fields(
+				    entry.m_places[ index ], default_placement( entry.m_element, static_cast< layout_id_t >( index ) ),
+				    table( entry ), entry.m_values[ index ] );
 				if( fields.m_items.empty( ) )
 					continue;
 				layout.m_ids.push_back( entry.m_element.m_id );
@@ -597,7 +688,8 @@ namespace p2sr::hud {
 	}
 
 	bool HudRegistry::shown( const entry_t& entry, layout_id_t layout ) const noexcept {
-		return !m_away && !entry.m_held && allowed( entry, layout ) && entry.m_places[ static_cast< std::size_t >( layout ) ].m_visible;
+		return !m_away && !entry.m_held && allowed( entry, layout ) &&
+		       entry.m_places[ static_cast< std::size_t >( layout ) ].m_visible;
 	}
 
 	void HudRegistry::show( std::size_t index, const layout_t& layout, bool visible ) {
@@ -611,20 +703,22 @@ namespace p2sr::hud {
 		const float y  = anchor_y( layout.m_anchor );
 		const float up = y == 1.0f ? playback_lift * m_lift_share : 0.0f;
 		m_ui->set_hud_element_anchor( id, x, y );
-		m_ui->set_hud_element_position( id, std::clamp( x + layout.m_x, 0.0f, 1.0f ), std::clamp( y + layout.m_y - up, 0.0f, 1.0f ) );
+		m_ui->set_hud_element_position( id, std::clamp( x + layout.m_x, 0.0f, 1.0f ),
+		                                std::clamp( y + layout.m_y - up, 0.0f, 1.0f ) );
 		m_ui->set_hud_element_visible( id, visible );
 		style( m_elements[ index ] );
 	}
 
 	// the element's options in the layout shown, handed over only when they
-	// changed: the common ones to the UI, which styles any element's document
-	// (#512), and all of them to the element's own m_apply.
+	// changed: the common ones to the UI, which styles any element's document,
+	// and all of them to the element's own m_apply.
 	void HudRegistry::style( entry_t& entry ) {
 		const option_values_t& values = entry.m_values[ static_cast< std::size_t >( m_layout ) ];
 		if( entry.m_styled && entry.m_applied == values )
 			return;
 
-		const bool common = !entry.m_styled || !std::equal( values.begin( ), values.begin( ) + common_option_count, entry.m_applied.begin( ) );
+		const bool common = !entry.m_styled || !std::equal( values.begin( ), values.begin( ) + common_option_count,
+		                                                    entry.m_applied.begin( ) );
 		entry.m_styled    = true;
 		entry.m_applied   = values;
 		const char* id    = entry.m_element.m_id.c_str( );
@@ -664,8 +758,9 @@ namespace p2sr::hud {
 			const placement_t& after_place  = entry.m_places[ static_cast< std::size_t >( layout ) ];
 			const bool         before       = shown( entry, from );
 			const bool         after        = shown( entry, layout );
-			const bool         moved        = !same_placement( { before_place.m_layout, true }, { after_place.m_layout, true } ) ||
-			                   entry.m_values[ static_cast< std::size_t >( from ) ] != entry.m_values[ static_cast< std::size_t >( layout ) ];
+			const bool moved = !same_placement( { before_place.m_layout, true }, { after_place.m_layout, true } ) ||
+			                   entry.m_values[ static_cast< std::size_t >( from ) ] !=
+			                       entry.m_values[ static_cast< std::size_t >( layout ) ];
 			if( before && ( !after || moved ) )
 				m_ui->set_hud_element_visible( entry.m_element.m_id.c_str( ), false );
 			waiting = waiting || ( after && ( !before || moved ) );
@@ -729,20 +824,23 @@ namespace p2sr::hud {
 	}
 
 	// kept here for save_file( ), and shown when it is the layout shown.
-	bool HudRegistry::save( entry_t& entry, layout_id_t layout, const placement_t& placement, const option_values_t& values ) {
-		const auto index        = static_cast< std::size_t >( layout );
-		m_dirty                 = m_dirty || !same_placement( entry.m_places[ index ], placement ) || entry.m_values[ index ] != values;
+	bool HudRegistry::save( entry_t& entry, layout_id_t layout, const placement_t& placement,
+	                        const option_values_t& values ) {
+		const auto index = static_cast< std::size_t >( layout );
+		m_dirty = m_dirty || !same_placement( entry.m_places[ index ], placement ) || entry.m_values[ index ] != values;
 		entry.m_places[ index ] = placement;
 		entry.m_values[ index ] = values;
-		const bool listed       = !m_elements.empty( ) && &entry >= m_elements.data( ) && &entry < m_elements.data( ) + m_elements.size( );
+		const bool listed       = !m_elements.empty( ) && &entry >= m_elements.data( ) &&
+		                    &entry < m_elements.data( ) + m_elements.size( );
 		if( listed && layout == m_layout && !m_switching )
 			apply( entry );
 		return true;
 	}
 
 	bool HudRegistry::set_placement( std::size_t index, layout_id_t layout, const placement_t& placement ) {
-		if( index >= m_elements.size( ) || static_cast< std::size_t >( layout ) >= layout_count || !anchor_name( placement.m_layout.m_anchor ) ||
-		    std::fabs( placement.m_layout.m_x ) > 1.0f || std::fabs( placement.m_layout.m_y ) > 1.0f )
+		if( index >= m_elements.size( ) || static_cast< std::size_t >( layout ) >= layout_count ||
+		    !anchor_name( placement.m_layout.m_anchor ) || std::fabs( placement.m_layout.m_x ) > 1.0f ||
+		    std::fabs( placement.m_layout.m_y ) > 1.0f )
 			return false;
 
 		entry_t& entry = m_elements[ index ];
@@ -849,8 +947,10 @@ namespace p2sr::hud {
 		return static_cast< std::int32_t >( part > 100.0 ? 100 : std::lround( part ) );
 	}
 
-	void speed_values( const vector_t& velocity, std::int32_t& total, std::int32_t& horizontal, std::int32_t& vertical, std::int32_t& fill, float full ) noexcept {
-		const double flat = std::sqrt( static_cast< double >( velocity.m_x ) * velocity.m_x + static_cast< double >( velocity.m_y ) * velocity.m_y );
+	void speed_values( const vector_t& velocity, std::int32_t& total, std::int32_t& horizontal, std::int32_t& vertical,
+	                   std::int32_t& fill, float full ) noexcept {
+		const double flat = std::sqrt( static_cast< double >( velocity.m_x ) * velocity.m_x +
+		                               static_cast< double >( velocity.m_y ) * velocity.m_y );
 		const double all  = std::sqrt( flat * flat + static_cast< double >( velocity.m_z ) * velocity.m_z );
 		total             = static_cast< std::int32_t >( std::lround( all ) );
 		horizontal        = static_cast< std::int32_t >( std::lround( flat ) );
@@ -883,7 +983,8 @@ namespace p2sr::hud {
 		return std::min( end - shown, count - shown );
 	}
 
-	std::size_t reset_rows( const attempts::attempt_counts_t& counts, const split_t* splits, std::size_t split_count, reset_row_t* rows, std::size_t capacity ) noexcept {
+	std::size_t reset_rows( const attempts::attempt_counts_t& counts, const split_t* splits, std::size_t split_count,
+	                        reset_row_t* rows, std::size_t capacity ) noexcept {
 		if( !rows || ( !splits && split_count ) )
 			return 0;
 
@@ -921,8 +1022,9 @@ namespace p2sr::hud {
 		}
 
 		// "·" is U+00B7.
-		const int written = std::snprintf( buffer, size, "%u / %u \xC2\xB7 %u%%", static_cast< unsigned >( counts.m_finished ), static_cast< unsigned >( counts.m_attempts ),
-		                                   static_cast< unsigned >( attempts::finish_rate( counts ) ) );
+		const int written = std::snprintf(
+		    buffer, size, "%u / %u \xC2\xB7 %u%%", static_cast< unsigned >( counts.m_finished ),
+		    static_cast< unsigned >( counts.m_attempts ), static_cast< unsigned >( attempts::finish_rate( counts ) ) );
 		if( written < 0 || static_cast< std::size_t >( written ) >= size ) {
 			buffer[ 0 ] = '\0';
 			return 0;
@@ -970,7 +1072,8 @@ namespace p2sr::hud {
 		    { "ahead", ui_value_t::toggle, offsetof( split_row_t, m_ahead ), 0 },
 		    { "behind", ui_value_t::toggle, offsetof( split_row_t, m_behind ), 0 },
 		    { "gold", ui_value_t::toggle, offsetof( split_row_t, m_gold ), 0 },
-		    { "partner_delta", ui_value_t::text, offsetof( split_row_t, m_partner_delta ), sizeof( split_row_t::m_partner_delta ) },
+		    { "partner_delta", ui_value_t::text, offsetof( split_row_t, m_partner_delta ),
+		      sizeof( split_row_t::m_partner_delta ) },
 		    { "partner", ui_value_t::toggle, offsetof( split_row_t, m_partner ), 0 },
 		    { "partner_ahead", ui_value_t::toggle, offsetof( split_row_t, m_partner_ahead ), 0 },
 		    { "partner_behind", ui_value_t::toggle, offsetof( split_row_t, m_partner_behind ), 0 },
@@ -981,22 +1084,36 @@ namespace p2sr::hud {
 		    { "name", ui_value_t::text, offsetof( reset_row_t, m_name ), sizeof( reset_row_t::m_name ) },
 		    { "count", ui_value_t::integer, offsetof( reset_row_t, m_count ), 0 },
 		};
-		bool bound = ui.bind_text( m_model, "chamber", m_chamber, sizeof( m_chamber ) ) && ui.bind_toggle( m_model, "challenge_mode", &m_challenge_mode ) &&
-		             ui.bind_text( m_model, "time", m_time, sizeof( m_time ) ) && ui.bind_text( m_model, "delta", m_delta, sizeof( m_delta ) ) &&
-		             ui.bind_toggle( m_model, "delta_ahead", &m_delta_ahead ) && ui.bind_toggle( m_model, "delta_behind", &m_delta_behind ) &&
-		             ui.bind_text( m_model, "partner_delta", m_partner_delta, sizeof( m_partner_delta ) ) && ui.bind_toggle( m_model, "partner", &m_partner ) &&
-		             ui.bind_toggle( m_model, "partner_ahead", &m_partner_ahead ) && ui.bind_toggle( m_model, "partner_behind", &m_partner_behind ) &&
-		             ui.bind_text( m_model, "comparison", m_comparison, sizeof( m_comparison ) ) && ui.bind_text( m_model, "sum_of_best", m_sum_of_best, sizeof( m_sum_of_best ) ) &&
-		             ui.bind_list( m_model, "splits", split_fields, sizeof( split_fields ) / sizeof( split_fields[ 0 ] ), m_splits.data( ), sizeof( split_row_t ), &m_split_count ) &&
-		             ui.bind_toggle( m_model, "player_known", &m_reading_known ) && ui.bind_integer( m_model, "speed", &m_speed ) && ui.bind_integer( m_model, "horizontal", &m_horizontal ) && ui.bind_integer( m_model, "vertical", &m_vertical ) &&
-		             ui.bind_integer( m_model, "fill", &m_fill ) && ui.bind_integer( m_model, "attempt", &m_attempt ) &&
-		             ui.bind_text( m_model, "session_best", m_session_best, sizeof( m_session_best ) ) && ui.bind_text( m_model, "finished", m_finished, sizeof( m_finished ) ) &&
-		             ui.bind_integer( m_model, "resets", &m_resets ) &&
-		             ui.bind_list( m_model, "reset_rows", reset_fields, sizeof( reset_fields ) / sizeof( reset_fields[ 0 ] ), m_reset_rows.data( ), sizeof( reset_row_t ), &m_reset_row_count ) &&
-		             ui.bind_text( m_model, "status", m_status, sizeof( m_status ) ) &&
-		             ui.bind_text( m_model, "status_level", m_status_level, sizeof( m_status_level ) ) && ui.bind_toggle( m_model, "recording", &m_recording ) &&
-		             ui.bind_toggle( m_model, "partner_column", &m_partner_column ) && ui.bind_toggle( m_model, "partner_orange", &m_partner_orange ) &&
-		             ui.bind_toggle( m_model, "connection_sample", &m_connection_sample );
+		bool bound =
+		    ui.bind_text( m_model, "chamber", m_chamber, sizeof( m_chamber ) ) &&
+		    ui.bind_toggle( m_model, "challenge_mode", &m_challenge_mode ) &&
+		    ui.bind_text( m_model, "time", m_time, sizeof( m_time ) ) &&
+		    ui.bind_text( m_model, "delta", m_delta, sizeof( m_delta ) ) &&
+		    ui.bind_toggle( m_model, "delta_ahead", &m_delta_ahead ) &&
+		    ui.bind_toggle( m_model, "delta_behind", &m_delta_behind ) &&
+		    ui.bind_text( m_model, "partner_delta", m_partner_delta, sizeof( m_partner_delta ) ) &&
+		    ui.bind_toggle( m_model, "partner", &m_partner ) &&
+		    ui.bind_toggle( m_model, "partner_ahead", &m_partner_ahead ) &&
+		    ui.bind_toggle( m_model, "partner_behind", &m_partner_behind ) &&
+		    ui.bind_text( m_model, "comparison", m_comparison, sizeof( m_comparison ) ) &&
+		    ui.bind_text( m_model, "sum_of_best", m_sum_of_best, sizeof( m_sum_of_best ) ) &&
+		    ui.bind_list( m_model, "splits", split_fields, sizeof( split_fields ) / sizeof( split_fields[ 0 ] ),
+		                  m_splits.data( ), sizeof( split_row_t ), &m_split_count ) &&
+		    ui.bind_toggle( m_model, "player_known", &m_reading_known ) &&
+		    ui.bind_integer( m_model, "speed", &m_speed ) && ui.bind_integer( m_model, "horizontal", &m_horizontal ) &&
+		    ui.bind_integer( m_model, "vertical", &m_vertical ) && ui.bind_integer( m_model, "fill", &m_fill ) &&
+		    ui.bind_integer( m_model, "attempt", &m_attempt ) &&
+		    ui.bind_text( m_model, "session_best", m_session_best, sizeof( m_session_best ) ) &&
+		    ui.bind_text( m_model, "finished", m_finished, sizeof( m_finished ) ) &&
+		    ui.bind_integer( m_model, "resets", &m_resets ) &&
+		    ui.bind_list( m_model, "reset_rows", reset_fields, sizeof( reset_fields ) / sizeof( reset_fields[ 0 ] ),
+		                  m_reset_rows.data( ), sizeof( reset_row_t ), &m_reset_row_count ) &&
+		    ui.bind_text( m_model, "status", m_status, sizeof( m_status ) ) &&
+		    ui.bind_text( m_model, "status_level", m_status_level, sizeof( m_status_level ) ) &&
+		    ui.bind_toggle( m_model, "recording", &m_recording ) &&
+		    ui.bind_toggle( m_model, "partner_column", &m_partner_column ) &&
+		    ui.bind_toggle( m_model, "partner_orange", &m_partner_orange ) &&
+		    ui.bind_toggle( m_model, "connection_sample", &m_connection_sample );
 		for( std::size_t index = 0; index < m_keys.size( ); ++index ) {
 			bool* key = &m_keys[ index ];
 			bound     = bound && ui.bind_toggle( m_model, key_names[ index ], key );
@@ -1005,7 +1122,7 @@ namespace p2sr::hud {
 		// each element's own options, bound before the registry hands them
 		// over: one row, <id>_view, with them by their ids, so a document
 		// reads them as view.splits. the common ones (size, opacity,
-		// background) are the registry's to apply through the UI (#512).
+		// background) are the registry's to apply through the UI.
 		for( std::size_t element = 0; element < element_count; ++element ) {
 			const hud_element_t& info = built_in[ element ].m_element;
 			m_views[ element ]        = default_values( { info.m_options, info.m_option_count } );
@@ -1013,8 +1130,11 @@ namespace p2sr::hud {
 
 			std::array< ui_field_t, max_element_options > fields{ };
 			for( std::size_t option = 0; option < info.m_option_count; ++option )
-				fields[ option ] = { info.m_options[ option ].m_id, ui_value_t::integer, ( common_option_count + option ) * sizeof( std::int32_t ), 0 };
-			bound = bound && ui.bind_list( m_model, m_view_names[ element ].c_str( ), fields.data( ), info.m_option_count, &m_views[ element ], sizeof( option_values_t ), &m_view_rows );
+				fields[ option ] = { info.m_options[ option ].m_id, ui_value_t::integer,
+				                     ( common_option_count + option ) * sizeof( std::int32_t ), 0 };
+			bound = bound &&
+			        ui.bind_list( m_model, m_view_names[ element ].c_str( ), fields.data( ), info.m_option_count,
+			                      &m_views[ element ], sizeof( option_values_t ), &m_view_rows );
 		}
 
 		// the readouts' axes, formatted when they first show.
@@ -1023,36 +1143,52 @@ namespace p2sr::hud {
 		for( std::size_t readout = 0; readout < readout_count; ++readout ) {
 			for( std::size_t axis = 0; axis < readout_axes; ++axis ) {
 				readout_axis_t& shown = m_readouts[ readout ][ axis ];
-				bound                 = bound && ui.bind_text( m_model, readout_names[ readout ][ axis ], shown.m_text, sizeof( shown.m_text ) );
+				bound                 = bound &&
+				        ui.bind_text( m_model, readout_names[ readout ][ axis ], shown.m_text, sizeof( shown.m_text ) );
 			}
 			ui_field_t widths[ readout_axes ]{ };
 			for( std::size_t axis = 0; axis < readout_axes; ++axis )
-				widths[ axis ] = { readout_axis_ids[ readout ][ axis ], ui_value_t::integer, width_offset( axis, sizeof( readout_axis_t ), offsetof( readout_axis_t, m_fit ) ), 0 };
-			bound = bound && ui.bind_list( m_model, readout_width_lists[ readout ], widths, readout_axes, &m_readouts[ readout ], sizeof( readout_t ), &m_view_rows );
+				widths[ axis ] = { readout_axis_ids[ readout ][ axis ], ui_value_t::integer,
+				                   width_offset( axis, sizeof( readout_axis_t ), offsetof( readout_axis_t, m_fit ) ),
+				                   0 };
+			bound = bound && ui.bind_list( m_model, readout_width_lists[ readout ], widths, readout_axes,
+			                               &m_readouts[ readout ], sizeof( readout_t ), &m_view_rows );
 		}
 
 		// the performance overlay's numbers and graphs, worked out while it shows.
 		m_performance.clear( );
 		m_performance_live = false;
 		for( std::size_t graph = 0; graph < perf_graph_count; ++graph )
-			bound = bound && ui.bind_text( m_model, performance_graph_names[ graph ], m_performance.graph( static_cast< perf_value_t >( perf_number_count + graph ) ), max_graph_columns + 1 );
+			bound = bound &&
+			        ui.bind_text( m_model, performance_graph_names[ graph ],
+			                      m_performance.graph( static_cast< perf_value_t >( perf_number_count + graph ) ),
+			                      max_graph_columns + 1 );
 		std::array< ui_field_t, 2 * perf_number_count + 2 > performance_fields{ };
 		std::size_t                                         performance_field_count{ };
 		for( std::size_t value = 0; value < perf_number_count; ++value ) {
-			const std::size_t number                        = offsetof( perf_row_t, m_numbers ) + value * sizeof( readout_axis_t );
-			performance_fields[ performance_field_count++ ] = { performance_ids[ value ], ui_value_t::text, number + offsetof( readout_axis_t, m_text ), sizeof( readout_axis_t::m_text ) };
+			const std::size_t number = offsetof( perf_row_t, m_numbers ) + value * sizeof( readout_axis_t );
+			performance_fields[ performance_field_count++ ] = { performance_ids[ value ], ui_value_t::text,
+			                                                    number + offsetof( readout_axis_t, m_text ),
+			                                                    sizeof( readout_axis_t::m_text ) };
 			if( performance_width_ids[ value ] )
-				performance_fields[ performance_field_count++ ] = { performance_width_ids[ value ], ui_value_t::integer, number + offsetof( readout_axis_t, m_fit ) + offsetof( fit_t, m_width ), 0 };
+				performance_fields[ performance_field_count++ ] = {
+				    performance_width_ids[ value ], ui_value_t::integer,
+				    number + offsetof( readout_axis_t, m_fit ) + offsetof( fit_t, m_width ), 0 };
 		}
-		performance_fields[ performance_field_count++ ] = { "to_screen", ui_value_t::toggle, offsetof( perf_row_t, m_to_screen ), 0 };
-		performance_fields[ performance_field_count++ ] = { "render_known", ui_value_t::toggle, offsetof( perf_row_t, m_render_known ), 0 };
-		bound                                           = bound && ui.bind_list( m_model, "perf", performance_fields.data( ), performance_field_count, &m_performance.row( ), sizeof( perf_row_t ), &m_view_rows );
-		m_speed_fits                                    = { };
-		m_narrow_at                                     = 0.0;
+		performance_fields[ performance_field_count++ ] = { "to_screen", ui_value_t::toggle,
+		                                                    offsetof( perf_row_t, m_to_screen ), 0 };
+		performance_fields[ performance_field_count++ ] = { "render_known", ui_value_t::toggle,
+		                                                    offsetof( perf_row_t, m_render_known ), 0 };
+		bound        = bound && ui.bind_list( m_model, "perf", performance_fields.data( ), performance_field_count,
+		                                      &m_performance.row( ), sizeof( perf_row_t ), &m_view_rows );
+		m_speed_fits = { };
+		m_narrow_at  = 0.0;
 		ui_field_t speed_widths[ 3 ]{ };
 		for( std::size_t value = 0; value < 3; ++value )
-			speed_widths[ value ] = { speed_width_ids[ value ], ui_value_t::integer, width_offset( value, sizeof( fit_t ), 0 ), 0 };
-		bound = bound && ui.bind_list( m_model, "speed_widths", speed_widths, 3, m_speed_fits.data( ), sizeof( m_speed_fits ), &m_view_rows );
+			speed_widths[ value ] = { speed_width_ids[ value ], ui_value_t::integer,
+			                          width_offset( value, sizeof( fit_t ), 0 ), 0 };
+		bound = bound && ui.bind_list( m_model, "speed_widths", speed_widths, 3, m_speed_fits.data( ),
+		                               sizeof( m_speed_fits ), &m_view_rows );
 
 		// the movement stats, followed while they show: one row, so both
 		// elements take one of the model's values.
@@ -1060,10 +1196,12 @@ namespace p2sr::hud {
 		m_movement      = { };
 		m_movement_live = false;
 		const auto text = [ & ]( const char* name, std::size_t offset ) {
-			return ui_field_t{ name, ui_value_t::text, offset + offsetof( readout_axis_t, m_text ), sizeof( readout_axis_t::m_text ) };
+			return ui_field_t{ name, ui_value_t::text, offset + offsetof( readout_axis_t, m_text ),
+			                   sizeof( readout_axis_t::m_text ) };
 		};
 		const auto width = [ & ]( const char* name, std::size_t offset ) {
-			return ui_field_t{ name, ui_value_t::integer, offset + offsetof( readout_axis_t, m_fit ) + offsetof( fit_t, m_width ), 0 };
+			return ui_field_t{ name, ui_value_t::integer,
+			                   offset + offsetof( readout_axis_t, m_fit ) + offsetof( fit_t, m_width ), 0 };
 		};
 		const std::size_t jump = offsetof( movement_view_t, m_jump );
 		const ui_field_t  movement_fields[]{
@@ -1082,13 +1220,16 @@ namespace p2sr::hud {
             { "jumped", ui_value_t::toggle, offsetof( movement_view_t, m_jumped ), 0 },
         };
 		static_assert( jump_value_count == 4, "a field per jump value" );
-		bound = bound && ui.bind_list( m_model, "movement", movement_fields, sizeof( movement_fields ) / sizeof( movement_fields[ 0 ] ), &m_movement, sizeof( movement_view_t ), &m_movement_rows );
+		bound = bound && ui.bind_list( m_model, "movement", movement_fields,
+		                               sizeof( movement_fields ) / sizeof( movement_fields[ 0 ] ), &m_movement,
+		                               sizeof( movement_view_t ), &m_movement_rows );
 
 		// the coop connection, read while it shows in coop: one row as well.
 		m_connection.clear( );
 		m_connection_live = false;
 		const ui_field_t connection_fields[]{
-		    { "status", ui_value_t::text, offsetof( connection_view_t, m_status ), sizeof( connection_view_t::m_status ) },
+		    { "status", ui_value_t::text, offsetof( connection_view_t, m_status ),
+		      sizeof( connection_view_t::m_status ) },
 		    text( "ping", offsetof( connection_view_t, m_ping ) ),
 		    text( "loss", offsetof( connection_view_t, m_loss ) ),
 		    text( "choke", offsetof( connection_view_t, m_choke ) ),
@@ -1100,8 +1241,9 @@ namespace p2sr::hud {
 		    { "loss_high", ui_value_t::toggle, offsetof( connection_view_t, m_loss_high ), 0 },
 		    { "choke_high", ui_value_t::toggle, offsetof( connection_view_t, m_choke_high ), 0 },
 		};
-		bound = bound && ui.bind_list( m_model, "connection", connection_fields, sizeof( connection_fields ) / sizeof( connection_fields[ 0 ] ), &m_connection.view( ), sizeof( connection_view_t ),
-		                               &m_connection_rows );
+		bound = bound && ui.bind_list( m_model, "connection", connection_fields,
+		                               sizeof( connection_fields ) / sizeof( connection_fields[ 0 ] ),
+		                               &m_connection.view( ), sizeof( connection_view_t ), &m_connection_rows );
 
 		// the built-in elements' older values move in with one write.
 		m_registry.install( ui, sources.m_config, sources.m_user_data );
@@ -1146,7 +1288,7 @@ namespace p2sr::hud {
 		m_registry.select( m_layout, m_clock, false );
 		hold_chamber( );
 
-		// the inputs element's shortest press is its own option now (#787);
+		// the inputs element's shortest press is its own option now;
 		// while the older values move in, a value from the old setting moves
 		// into every layout that has the option's default.
 		m_holds = { };
@@ -1180,9 +1322,12 @@ namespace p2sr::hud {
 	}
 
 	void Hud::move_inputs_hold( Config& config ) {
-		const setting_id_t old = old_setting( config, { "hud_inputs_hold", "client", "HUD", "Inputs: shortest press shown", "Moved to the Inputs element's options in the HUD editor.",
-		                                                setting_type_t::integer, static_cast< double >( default_input_hold_ms ), 0.0, 1000.0, nullptr } );
-		if( old == invalid_setting || config.integer( old ) == default_input_hold_ms || m_inputs_index >= m_registry.count( ) )
+		const setting_id_t old =
+		    old_setting( config, { "hud_inputs_hold", "client", "HUD", "Inputs: shortest press shown",
+		                           "Moved to the Inputs element's options in the HUD editor.", setting_type_t::integer,
+		                           static_cast< double >( default_input_hold_ms ), 0.0, 1000.0, nullptr } );
+		if( old == invalid_setting || config.integer( old ) == default_input_hold_ms ||
+		    m_inputs_index >= m_registry.count( ) )
 			return;
 
 		const option_table_t table = m_registry.options( m_inputs_index );
@@ -1223,10 +1368,12 @@ namespace p2sr::hud {
 		const attempts::chamber_session_t  none{ };
 		const attempts::chamber_session_t* found   = session ? session->chamber( map, m_practice_mode ) : nullptr;
 		const attempts::chamber_session_t& chamber = found ? *found : none;
-		display::format_time( chamber.m_best_ticks, m_session_best, sizeof( m_session_best ), m_sources.m_timer->interval_per_tick( ) );
+		display::format_time( chamber.m_best_ticks, m_session_best, sizeof( m_session_best ),
+		                      m_sources.m_timer->interval_per_tick( ) );
 		format_finished( chamber.m_counts, m_finished, sizeof( m_finished ) );
 		m_resets          = static_cast< std::int32_t >( chamber.m_counts.m_attempts - chamber.m_counts.m_finished );
-		m_reset_row_count = hud::reset_rows( chamber.m_counts, splits.data( ), split_count, m_reset_rows.data( ), m_reset_rows.size( ) );
+		m_reset_row_count = hud::reset_rows( chamber.m_counts, splits.data( ), split_count, m_reset_rows.data( ),
+		                                     m_reset_rows.size( ) );
 		if( m_model != invalid_model ) {
 			push( "attempt" );
 			push( "session_best" );
@@ -1270,10 +1417,11 @@ namespace p2sr::hud {
 		const std::size_t live_count = m_hits_stale ? 0 : timer.checkpoint_count( );
 
 		const char*       rules[ max_splits ];
-		const std::size_t rule_count = m_sources.m_triggers ? m_sources.m_triggers->split_names( rules, max_splits ) : 0;
+		const std::size_t rule_count = m_sources.m_triggers ? m_sources.m_triggers->split_names( rules, max_splits )
+		                                                    : 0;
 
 		// a coop checkpoint's players, each against the same player in the
-		// comparison (#1101); a row of one player's only is named without
+		// comparison; a row of one player's only is named without
 		// its colour, which its pill shows.
 		const auto players = [ & ]( const char* name, split_row_t& out ) {
 			timer::row_players_t row{ };
@@ -1290,17 +1438,17 @@ namespace p2sr::hud {
 		};
 
 		// a comparison known by its final time only (a WR) has no split times.
-		const bool compare_timed = std::any_of( compare, compare + compare_count, []( const split_t& split ) {
-			return split.m_ticks != no_time;
-		} );
+		const bool compare_timed = std::any_of( compare, compare + compare_count,
+		                                        []( const split_t& split ) { return split.m_ticks != no_time; } );
 
 		// one row: a split this attempt reached (live) or one ahead, against
 		// the comparison's split of the same name (reference). a row the
 		// comparison never reached, for either player, shows only once this
-		// attempt reaches it (#1127).
+		// attempt reaches it.
 		std::size_t count   = 0;
 		bool        current = false;
-		const auto  row     = [ & ]( const char* name, const timer::live_split_t* live, std::size_t live_index, const split_t* reference ) {
+		const auto  row     = [ & ]( const char* name, const timer::live_split_t* live, std::size_t live_index,
+                                const split_t* reference ) {
             if( count == max_splits )
                 return;
             split_row_t& out = m_rows[ count ];
@@ -1316,11 +1464,12 @@ namespace p2sr::hud {
             ++count;
             if( !live ) {
                 // the comparison's time is the target, in the time column; the
-                // delta waits for the split (#1127).
+                // delta waits for the split.
                 out.m_current = running && !current;
                 current       = current || out.m_current;
                 out.m_target  = timed;
-                display::format_time( timed ? reference->m_ticks : no_time, out.m_time, sizeof( out.m_time ), interval );
+                display::format_time( timed ? reference->m_ticks : no_time, out.m_time, sizeof( out.m_time ),
+                                      interval );
                 return;
             }
 
@@ -1329,13 +1478,17 @@ namespace p2sr::hud {
             out.m_gold  = live->m_new_gold;
             out.m_flash = m_flashing && live_index == m_flash_split;
             std::int64_t centiseconds{ };
-            if( reference && timer::delta_centiseconds( live->m_split.m_ticks, reference->m_ticks, centiseconds, interval ) ) {
+            if( reference &&
+                timer::delta_centiseconds( live->m_split.m_ticks, reference->m_ticks, centiseconds, interval ) ) {
                 timer::format_delta_centiseconds( centiseconds, out.m_delta, sizeof( out.m_delta ) );
                 out.m_ahead  = centiseconds < 0;
                 out.m_behind = centiseconds > 0;
             } else
                 copy_text( out.m_delta, display::missing_text );
-            partner_values( m_sources.m_link, timer, checkpoint_hit( timer, name ), out.m_partner_delta, sizeof( out.m_partner_delta ), out.m_partner, out.m_partner_ahead, out.m_partner_behind );
+
+            const std::size_t delta_size = sizeof( out.m_partner_delta );
+            partner_values( m_sources.m_link, timer, checkpoint_hit( timer, name ), out.m_partner_delta, delta_size,
+			                     out.m_partner, out.m_partner_ahead, out.m_partner_behind );
 		};
 		const auto live_index = [ & ]( const char* name ) {
 			std::size_t index = 0;
@@ -1354,12 +1507,14 @@ namespace p2sr::hud {
 		for( std::size_t index = 0; index < route_count; ++index ) {
 			const char*       name = route[ index ].m_name;
 			const std::size_t live = live_index( name );
-			row( name, live < live_count ? &timer.checkpoints( )[ live ] : nullptr, live, timer::find_split( compare, compare_count, name ) );
+			row( name, live < live_count ? &timer.checkpoints( )[ live ] : nullptr, live,
+			     timer::find_split( compare, compare_count, name ) );
 		}
 		for( std::size_t index = 0; index < live_count; ++index ) {
 			const timer::live_split_t& live = timer.checkpoints( )[ index ];
 			if( !timer::find_split( route.data( ), route_count, live.m_split.m_name ) )
-				row( live.m_split.m_name, &live, index, timer::find_split( compare, compare_count, live.m_split.m_name ) );
+				row( live.m_split.m_name, &live, index,
+				     timer::find_split( compare, compare_count, live.m_split.m_name ) );
 		}
 
 		// without a set: the comparison's splits past this attempt's.
@@ -1391,7 +1546,8 @@ namespace p2sr::hud {
 				++focus;
 		}
 
-		const std::size_t shown = std::min( m_row_count, static_cast< std::size_t >( m_views[ timer_element ][ timer_splits ] ) );
+		const std::size_t shown = std::min( m_row_count,
+		                                    static_cast< std::size_t >( m_views[ timer_element ][ timer_splits ] ) );
 		const std::size_t first = split_window( m_row_count, focus, shown );
 		const std::size_t keep  = decimals( );
 		for( std::size_t index = 0; index < shown; ++index ) {
@@ -1408,7 +1564,7 @@ namespace p2sr::hud {
 
 		// the partner's column shows while any split has their delta, unless
 		// the players' pills show: they hold the partner's delta already, and
-		// the panel keeps its solo width (#1127).
+		// the panel keeps its solo width.
 		bool partner = false;
 		bool pills   = false;
 		for( std::size_t index = 0; index < m_row_count; ++index ) {
@@ -1445,9 +1601,9 @@ namespace p2sr::hud {
 	}
 
 	void Hud::on_options( void* context, const char* id, const option_values_t& values ) {
-		auto*                  hud     = static_cast< Hud* >( context );
-		const option_values_t* found   = hud->view( id );
-		const std::size_t      element = found ? static_cast< std::size_t >( found - hud->m_views.data( ) ) : element_count;
+		auto*                  hud   = static_cast< Hud* >( context );
+		const option_values_t* found = hud->view( id );
+		const std::size_t element = found ? static_cast< std::size_t >( found - hud->m_views.data( ) ) : element_count;
 		if( element == element_count || hud->m_model == invalid_model )
 			return;
 
@@ -1465,7 +1621,8 @@ namespace p2sr::hud {
 		// what the HUD itself works out from them: the timer's decimals and
 		// splits shown (the next frame works the comparison out again), the
 		// speed meter's fill.
-		if( element == timer_element && ( before[ timer_splits ] != view[ timer_splits ] || before[ timer_decimals ] != view[ timer_decimals ] ) ) {
+		if( element == timer_element &&
+		    ( before[ timer_splits ] != view[ timer_splits ] || before[ timer_decimals ] != view[ timer_decimals ] ) ) {
 			hud->show_timer( );
 			hud->m_last_split_count = static_cast< std::size_t >( -1 );
 		}
@@ -1486,7 +1643,8 @@ namespace p2sr::hud {
 		if( element >= first_readout && element < performance_element ) {
 			const std::size_t readout = element - first_readout;
 			// the position's point too, its eye read at once.
-			const bool point = readout == position_readout && before[ position_point_option ] != view[ position_point_option ];
+			const bool point = readout == position_readout &&
+			                   before[ position_point_option ] != view[ position_point_option ];
 			if( before[ readout_decimals_option ] != view[ readout_decimals_option ] || point ) {
 				for( readout_axis_t& axis : hud->m_readouts[ readout ] )
 					axis.m_steps = stale_reading;
@@ -1568,7 +1726,7 @@ namespace p2sr::hud {
 	}
 
 	void Hud::measure_latency( bool delay, bool render ) {
-		// nothing at all while no latency shows (#1207): the source is told
+		// nothing at all while no latency shows: the source is told
 		// once that it stops, and times nothing after.
 		const bool on = delay || render;
 		if( !m_sources.m_latency || ( !on && !m_latency_on ) )
@@ -1576,16 +1734,17 @@ namespace p2sr::hud {
 
 		m_latency_on = on;
 		latency_reading_t readings[ max_latency_readings ];
-		const std::size_t count = m_sources.m_latency( m_sources.m_latency_context, delay, render, readings, max_latency_readings );
+		const std::size_t count = m_sources.m_latency( m_sources.m_latency_context, delay, render, readings,
+		                                               max_latency_readings );
 		for( std::size_t index = 0; index < count; ++index )
 			m_performance.add_latency( readings[ index ] );
 	}
 
 	void Hud::push_movement( bool force, bool sample ) {
 		const bool    landed = m_jumps.landed( );
-		const jump_t* jump   = landed ? &m_jumps.last( ) : sample ? &sample_jump
-		                                                          : nullptr;
-		if( show_movement( m_movement, jump, landed || !sample ? sync_percent( m_jumps.sync( ) ) : sample_sync, force, m_clock ) ) {
+		const jump_t* jump   = landed ? &m_jumps.last( ) : sample ? &sample_jump : nullptr;
+		if( show_movement( m_movement, jump, landed || !sample ? sync_percent( m_jumps.sync( ) ) : sample_sync, force,
+		                   m_clock ) ) {
 			push( "movement" );
 			m_widths_moved = true;
 		}
@@ -1594,7 +1753,8 @@ namespace p2sr::hud {
 	void Hud::update_movement( const player_state_t& player, std::int32_t tick ) {
 		// nothing at all unless an element shows (in Practice: the practice
 		// layout alone shows them); they start afresh each time they come on.
-		const bool shown = m_practice_mode && ( m_registry.visible( m_jump_index ) || m_registry.visible( m_sync_index ) );
+		const bool shown = m_practice_mode &&
+		                   ( m_registry.visible( m_jump_index ) || m_registry.visible( m_sync_index ) );
 		if( !shown ) {
 			m_movement_live = false;
 			return;
@@ -1633,7 +1793,7 @@ namespace p2sr::hud {
 		if( !start && !m_connection.due( m_clock ) )
 			return;
 
-		// split screen has no channel to the partner to report (#1133): held
+		// split screen has no channel to the partner to report: held
 		// hidden there, and shown again once a reading has one.
 		const coop_connection_t connection = m_sources.m_connection( m_sources.m_connection_context );
 		hold( connection.m_link == coop_link_t::local );
@@ -1645,7 +1805,8 @@ namespace p2sr::hud {
 
 	void Hud::show_readout( std::size_t readout, bool force ) {
 		const option_values_t& view     = m_views[ first_readout + readout ];
-		const std::size_t      decimals = shown_decimals( static_cast< std::size_t >( view[ readout_decimals_option ] ), m_practice_mode ? run_mode_t::practice : run_mode_t::run );
+		const std::size_t      decimals = shown_decimals( static_cast< std::size_t >( view[ readout_decimals_option ] ),
+                                                     m_practice_mode ? run_mode_t::practice : run_mode_t::run );
 		vector_t               value    = m_readings[ readout ];
 		bool                   known    = m_reading_known;
 		// the position's eye: its origin plus the view offset, when known.
@@ -1670,7 +1831,8 @@ namespace p2sr::hud {
 	}
 
 	void Hud::read_eye( ) {
-		m_eye_known = m_sources.m_view_offset && m_sources.m_view_offset( m_sources.m_view_offset_context, m_view_offset );
+		m_eye_known = m_sources.m_view_offset &&
+		              m_sources.m_view_offset( m_sources.m_view_offset_context, m_view_offset );
 	}
 
 	void Hud::format_splits( char* line, std::size_t size ) const noexcept {
@@ -1682,7 +1844,8 @@ namespace p2sr::hud {
 		for( std::size_t index = 0; index < m_split_count && used < size; ++index ) {
 			const split_row_t& row     = m_splits[ index ];
 			const bool         reached = row.m_delta[ 0 ] != '\0';
-			const int          written = std::snprintf( line + used, size - used, "%s%s %s%s", index ? ", " : "", row.m_name, reached ? "x" : "-", row.m_current ? "*" : "" );
+			const int written = std::snprintf( line + used, size - used, "%s%s %s%s", index ? ", " : "", row.m_name,
+			                                   reached ? "x" : "-", row.m_current ? "*" : "" );
 			if( written < 0 )
 				break;
 			used += static_cast< std::size_t >( written );
@@ -1706,13 +1869,15 @@ namespace p2sr::hud {
 			m_flashing         = false;
 			m_last_split_count = static_cast< std::size_t >( -1 );
 		}
-		if( timer.split_count( ) != m_last_split_count || timer_state != m_last_timer_state || partner_pb != m_last_partner_pb || timer.revision( ) != m_last_timer_revision ||
+		if( timer.split_count( ) != m_last_split_count || timer_state != m_last_timer_state ||
+		    partner_pb != m_last_partner_pb || timer.revision( ) != m_last_timer_revision ||
 		    route_revision != m_last_route_revision ) {
-			// a split just reached that set a gold lights its row up (#613);
+			// a split just reached that set a gold lights its row up;
 			// a restart takes the lit one away.
 			const std::size_t reached = m_last_checkpoint_count;
-			const bool        flash   = m_last_split_count != static_cast< std::size_t >( -1 ) && !m_hits_stale && m_views[ timer_element ][ timer_gold_flash ] != 0;
-			m_flashing                = m_flashing && m_flash_split < timer.checkpoint_count( );
+			const bool        flash   = m_last_split_count != static_cast< std::size_t >( -1 ) && !m_hits_stale &&
+			                   m_views[ timer_element ][ timer_gold_flash ] != 0;
+			m_flashing = m_flashing && m_flash_split < timer.checkpoint_count( );
 			for( std::size_t index = reached; flash && index < timer.checkpoint_count( ); ++index ) {
 				if( !timer.checkpoints( )[ index ].m_new_gold )
 					continue;
@@ -1730,20 +1895,28 @@ namespace p2sr::hud {
 			update_splits( );
 
 			// the sum of best with this attempt's golds.
-			display::format_time( timer.chamber_sum_of_best( ), m_sum_of_best_full, sizeof( m_sum_of_best_full ), timer.interval_per_tick( ) );
+			display::format_time( timer.chamber_sum_of_best( ), m_sum_of_best_full, sizeof( m_sum_of_best_full ),
+			                      timer.interval_per_tick( ) );
 			trim_into( m_sum_of_best, sizeof( m_sum_of_best ), m_sum_of_best_full );
 			push( "sum_of_best" );
 
 			// the pace: a finished attempt's time against the comparison's
 			// final time, else the last split's delta against the comparison.
 			const bool                 finished = timer.state( ) == timer::timer_state_t::finished;
-			const timer::live_split_t* last     = timer.checkpoint_count( ) && !m_hits_stale ? &timer.checkpoints( )[ timer.checkpoint_count( ) - 1 ] : nullptr;
-			const split_t*             compare  = last ? timer::find_split( timer.compare_splits( ), timer.compare_split_count( ), last->m_split.m_name ) : nullptr;
-			std::int64_t               centiseconds{ };
+			const timer::live_split_t* last     = timer.checkpoint_count( ) && !m_hits_stale
+			                                          ? &timer.checkpoints( )[ timer.checkpoint_count( ) - 1 ]
+			                                          : nullptr;
+			const split_t* compare = last ? timer::find_split( timer.compare_splits( ), timer.compare_split_count( ),
+			                                                   last->m_split.m_name )
+			                              : nullptr;
+			std::int64_t   centiseconds{ };
 			m_delta_full[ 0 ] = '\0';
 			m_delta_ahead = m_delta_behind = false;
-			const bool known               = finished ? timer::delta_centiseconds( timer.ticks( ), timer.compare_ticks( ), centiseconds, timer.interval_per_tick( ) )
-			                                          : last && compare && timer::delta_centiseconds( last->m_split.m_ticks, compare->m_ticks, centiseconds, timer.interval_per_tick( ) );
+			const bool known = finished ? timer::delta_centiseconds( timer.ticks( ), timer.compare_ticks( ),
+			                                                         centiseconds, timer.interval_per_tick( ) )
+			                            : last && compare &&
+			                                  timer::delta_centiseconds( last->m_split.m_ticks, compare->m_ticks,
+			                                                             centiseconds, timer.interval_per_tick( ) );
 			if( known ) {
 				timer::format_delta_centiseconds( centiseconds, m_delta_full, sizeof( m_delta_full ) );
 				m_delta_ahead  = centiseconds < 0;
@@ -1768,8 +1941,9 @@ namespace p2sr::hud {
 			// the partner's pace under it, at the same split; pushed only while
 			// shown or just hidden, so without a partner it costs nothing.
 			const bool shown = m_partner;
-			partner_values( last ? m_sources.m_link : nullptr, timer, last ? checkpoint_hit( timer, last->m_split.m_name ) : 0, m_partner_delta_full, sizeof( m_partner_delta_full ), m_partner, m_partner_ahead,
-			                m_partner_behind );
+			partner_values( last ? m_sources.m_link : nullptr, timer,
+			                last ? checkpoint_hit( timer, last->m_split.m_name ) : 0, m_partner_delta_full,
+			                sizeof( m_partner_delta_full ), m_partner, m_partner_ahead, m_partner_behind );
 			trim_into( m_partner_delta, sizeof( m_partner_delta ), m_partner_delta_full );
 			if( m_partner || shown ) {
 				push( "partner_delta" );
@@ -1781,7 +1955,7 @@ namespace p2sr::hud {
 		}
 
 		// against a board run without splits, the pace stands in for the
-		// split delta while running (#356): formatted only when it moves.
+		// split delta while running: formatted only when it moves.
 		const std::int32_t pace = timer.state( ) == timer::timer_state_t::running ? timer.pace( ) : no_time;
 		if( pace != no_time && pace != m_last_pace ) {
 			m_last_pace = pace;
@@ -1805,7 +1979,8 @@ namespace p2sr::hud {
 	}
 
 	void Hud::pick_layout( ) {
-		const layout_id_t layout = choose_layout( m_practice_mode ? run_mode_t::practice : run_mode_t::run, m_challenge_mode );
+		const layout_id_t layout = choose_layout( m_practice_mode ? run_mode_t::practice : run_mode_t::run,
+		                                          m_challenge_mode );
 		if( layout != m_layout ) {
 			m_layout = layout;
 			if( !m_preview )
@@ -1834,9 +2009,10 @@ namespace p2sr::hud {
 			if( m_preview_chamber )
 				copy_text( m_chamber, "Chamber" );
 			if( m_row_count == 0 ) {
-				const split_row_t samples[]{ { "Entry", "1.96", "-0.04", false, false, true, false, true, "", false, false, false, false },
-				                             { "Button", "5.12", "+0.11", false, false, false, true, false, "", false, false, false, false },
-				                             { "Exit", "9.41", "", true, true, false, false, false, "", false, false, false, false } };
+				const split_row_t samples[]{
+				    { "Entry", "1.96", "-0.04", false, false, true, false, true, "", false, false, false, false },
+				    { "Button", "5.12", "+0.11", false, false, false, true, false, "", false, false, false, false },
+				    { "Exit", "9.41", "", true, true, false, false, false, "", false, false, false, false } };
 				for( const split_row_t& sample : samples )
 					m_rows[ m_row_count++ ] = sample;
 				show_splits( );
@@ -1860,7 +2036,7 @@ namespace p2sr::hud {
 			push_movement( true, true );
 			// the coop connection's sample where it shows none of its own.
 			// outside coop it shows too, dimmed and saying it is for coop
-			// only, so its frame in the editor isn't empty (#875).
+			// only, so its frame in the editor isn't empty.
 			if( !m_connection_live ) {
 				m_connection.show( sample_connection, m_clock, true );
 				m_connection_sample = m_connection_held;
@@ -1922,10 +2098,10 @@ namespace p2sr::hud {
 		m_clock += frame_time > 0.0f ? frame_time : 0.0f;
 		if( m_registry.switching( ) || m_registry.lifting( ) )
 			m_registry.tick( m_clock );
-		// a watched challenge mode demo (#530) shows the challenge mode HUD
+		// a watched challenge mode demo shows the challenge mode HUD
 		// as the live run did. during playback only the watched run says so:
 		// the game's challenge mode flag is the player's own session's, and a
-		// fullgame run's demo isn't one (#1475).
+		// fullgame run's demo isn't one.
 		const bool watched        = m_sources.m_timer && m_sources.m_timer->watching( );
 		const bool challenge_mode = state.m_demo_playback ? watched : state.m_challenge_mode;
 		if( challenge_mode != m_challenge_mode ) {
@@ -1941,7 +2117,8 @@ namespace p2sr::hud {
 		}
 
 		// hidden in menus, while loading and while switched off.
-		const bool visible = m_enabled.load( std::memory_order_relaxed ) && state.m_map[ 0 ] != '\0' && !state.m_loading;
+		const bool visible = m_enabled.load( std::memory_order_relaxed ) && state.m_map[ 0 ] != '\0' &&
+		                     !state.m_loading;
 		if( visible != m_visible || m_first ) {
 			m_visible = visible;
 			m_sources.m_ui->set_hud_visible( visible );
@@ -1971,20 +2148,22 @@ namespace p2sr::hud {
 			refresh_attempts( );
 
 		// a demo's values are its recording player's, never someone's here.
-		const player_state_t player = !state.m_demo_playback    ? state.m_player
-		                              : m_sources.m_demo_player ? m_sources.m_demo_player( m_sources.m_demo_player_context )
-		                                                        : player_state_t{ };
+		const player_state_t player = !state.m_demo_playback ? state.m_player
+		                              : m_sources.m_demo_player
+		                                  ? m_sources.m_demo_player( m_sources.m_demo_player_context )
+		                                  : player_state_t{ };
 
 		// speed: worked out every frame (p2sr_hud reads it), pushed only
-		// while its element shows, and all of it on the frame it comes on
-		// (#763): a push to a hidden document makes it lay out again.
+		// while its element shows, and all of it on the frame it comes on:
+		// a push to a hidden document makes it lay out again.
 		const bool known_changed = player.m_known != m_reading_known;
 		if( known_changed || m_first ) {
 			m_reading_known = player.m_known;
 			push( "player_known" );
 		}
 		std::int32_t total{ }, horizontal{ }, vertical{ }, fill{ };
-		speed_values( player.m_velocity, total, horizontal, vertical, fill, static_cast< float >( m_views[ speed_element ][ speed_meter_full ] ) );
+		speed_values( player.m_velocity, total, horizontal, vertical, fill,
+		              static_cast< float >( m_views[ speed_element ][ speed_meter_full ] ) );
 		const bool speed_shown = m_registry.visible( m_speed_index );
 		const bool speed_all   = speed_shown && ( !m_speed_live || m_first );
 		m_speed_live           = speed_shown;
@@ -1999,19 +2178,22 @@ namespace p2sr::hud {
 
 			// the numbers' widths (not the meter's fill), from what they show.
 			if( value < m_speed_fits.size( ) && ( moved || speed_all || known_changed ) ) {
-				if( fit_length( m_speed_fits[ value ], m_reading_known ? digit_count( values[ value ] ) : 1, m_clock, speed_all ) && speed_shown )
+				if( fit_length( m_speed_fits[ value ], m_reading_known ? digit_count( values[ value ] ) : 1, m_clock,
+				                speed_all ) &&
+				    speed_shown )
 					push( "speed_widths" );
 				m_widths_moved = true;
 			}
 		}
 
 		// readouts: only those shown, and only an axis that reads differently.
-		// the position's eye is read only while it shows it (#1405).
+		// the position's eye is read only while it shows it.
 		m_readings = { player.m_position, player.m_angles, player.m_velocity };
 		for( std::size_t readout = 0; readout < readout_count; ++readout ) {
 			if( !m_registry.visible( m_readout_index[ readout ] ) )
 				continue;
-			if( readout == position_readout && m_views[ first_readout + readout ][ position_point_option ] == point_eye )
+			if( readout == position_readout &&
+			    m_views[ first_readout + readout ][ position_point_option ] == point_eye )
 				read_eye( );
 			show_readout( readout, false );
 		}
@@ -2021,7 +2203,7 @@ namespace p2sr::hud {
 
 		// inputs: every command's buttons since the last frame, each press
 		// lit for the setting's time at least. m_buttons too, for a state
-		// that doesn't fill m_buttons_seen. pushed as the speed is (#763).
+		// that doesn't fill m_buttons_seen. pushed as the speed is.
 		const std::uint32_t buttons      = player.m_buttons | player.m_buttons_seen;
 		const double        hold         = m_views[ inputs_element ][ inputs_hold ] / 1000.0;
 		const bool          inputs_shown = m_registry.visible( m_inputs_index );
@@ -2054,7 +2236,7 @@ namespace p2sr::hud {
 			push( "recording" );
 		}
 
-		// the widths (#1206): when a value's text changed, the next narrowing
+		// the widths: when a value's text changed, the next narrowing
 		// due; once it is due, the widths held for a shorter text narrow.
 		if( m_widths_moved ) {
 			m_widths_moved = false;
@@ -2077,7 +2259,8 @@ namespace p2sr::hud {
 		// a restart or a new map: none of this level's splits is reached
 		// until an attempt runs, and the splits are worked out again. a
 		// watched demo's map loading again (a seek back) keeps its run.
-		if( hud->m_sources.m_timer && hud->m_sources.m_timer->state( ) != timer::timer_state_t::running && !hud->m_sources.m_timer->watching( ) ) {
+		if( hud->m_sources.m_timer && hud->m_sources.m_timer->state( ) != timer::timer_state_t::running &&
+		    !hud->m_sources.m_timer->watching( ) ) {
 			hud->m_hits_stale       = true;
 			hud->m_last_split_count = static_cast< std::size_t >( -1 );
 		}

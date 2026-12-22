@@ -115,7 +115,8 @@ namespace p2sr::boot {
 		// puts each entry's old item back and the new one back into
 		// staged/, newest first. an entry the swap hadn't reached is left
 		// as it is. false when an item couldn't be moved back.
-		bool roll_back( const std::string& client_folder, const std::vector< entry_t >& entries, std::string& problem ) {
+		bool roll_back( const std::string& client_folder, const std::vector< entry_t >& entries,
+		                std::string& problem ) {
 			const std::string staged = staged_folder( client_folder );
 			const std::string backup = backup_folder( client_folder );
 			bool              whole  = true;
@@ -130,7 +131,8 @@ namespace p2sr::boot {
 						whole = false;
 					else if( !move( old, current, reason ) )
 						whole = false;
-				} else if( !it->m_had_old && fs::exists( current, error ) && !fs::exists( fresh, error ) && !move( current, fresh, reason ) ) {
+				} else if( !it->m_had_old && fs::exists( current, error ) && !fs::exists( fresh, error ) &&
+				           !move( current, fresh, reason ) ) {
 					whole = false;
 				}
 				if( !reason.empty( ) && problem.find( reason ) == std::string::npos )
@@ -140,8 +142,10 @@ namespace p2sr::boot {
 			return whole;
 		}
 
-		void write_result( const std::string& client_folder, const std::string& version, bool applied, const std::string& problem ) {
-			write_file( update_folder( client_folder ) + "/result.txt", version + "\n" + ( applied ? "applied" : "failed" ) + "\n" + problem + "\n" );
+		void write_result( const std::string& client_folder, const std::string& version, bool applied,
+		                   const std::string& problem ) {
+			write_file( update_folder( client_folder ) + "/result.txt",
+			            version + "\n" + ( applied ? "applied" : "failed" ) + "\n" + problem + "\n" );
 		}
 
 		// the first line of a small text file, trimmed.
@@ -193,7 +197,8 @@ namespace p2sr::boot {
 		fs::remove_all( fs::u8path( staging_folder( client_folder ) ), error );
 	}
 
-	apply_t apply_update( const std::string& client_folder, const char* own_version, const char* boot, const char* core, std::string& version, std::string& problem ) {
+	apply_t apply_update( const std::string& client_folder, const char* own_version, const char* boot, const char* core,
+	                      std::string& version, std::string& problem ) {
 		version.clear( );
 		problem.clear( );
 		std::error_code error;
@@ -205,7 +210,8 @@ namespace p2sr::boot {
 			std::string reason{ "the last update was interrupted" };
 			if( !roll_back( client_folder, interrupted, reason ) ) {
 				// keep the journal: the next start tries again.
-				write_result( client_folder, first_line( update_folder( client_folder ) + "/staged.txt" ), false, reason );
+				write_result( client_folder, first_line( update_folder( client_folder ) + "/staged.txt" ), false,
+				              reason );
 				problem = reason;
 				return apply_t::failed;
 			}
@@ -220,7 +226,7 @@ namespace p2sr::boot {
 			return apply_t::nothing;
 		}
 		// a development build installs only the release the player chose
-		// for it in Settings (#1054), even though it compares as older; it
+		// for it in Settings, even though it compares as older; it
 		// never installs an update of its own. elsewhere an update that
 		// isn't newer (the player installed one by hand since) is dropped.
 		const bool dev = update_check::is_dev_build( own_version );
@@ -232,7 +238,8 @@ namespace p2sr::boot {
 		}
 
 		const std::string staged = staged_folder( client_folder );
-		if( !fs::is_regular_file( path_of( staged, boot ), error ) || !fs::is_regular_file( path_of( staged, core ), error ) ) {
+		if( !fs::is_regular_file( path_of( staged, boot ), error ) ||
+		    !fs::is_regular_file( path_of( staged, core ), error ) ) {
 			problem = std::string{ "the downloaded update has no " } + boot + " or " + core;
 			discard_staged( client_folder );
 			write_result( client_folder, version, false, problem );
@@ -249,7 +256,8 @@ namespace p2sr::boot {
 		const std::string backup = backup_folder( client_folder );
 		for( const entry_t& entry : entries ) {
 			const fs::path current = path_of( client_folder, entry.m_path );
-			if( ( entry.m_had_old && !move( current, path_of( backup, entry.m_path ), problem ) ) || !move( path_of( staged, entry.m_path ), current, problem ) ) {
+			if( ( entry.m_had_old && !move( current, path_of( backup, entry.m_path ), problem ) ) ||
+			    !move( path_of( staged, entry.m_path ), current, problem ) ) {
 				if( roll_back( client_folder, entries, problem ) )
 					fs::remove( fs::u8path( journal_path( client_folder ) ), error );
 				write_result( client_folder, version, false, problem );
@@ -278,8 +286,8 @@ namespace p2sr::boot {
 		std::string lines[ 3 ];
 		for( std::string& line : lines ) {
 			const std::size_t end = text.find( '\n', start );
-			line                  = trim( text.substr( start, end == std::string::npos ? std::string::npos : end - start ) );
-			start                 = end == std::string::npos ? text.size( ) : end + 1;
+			line  = trim( text.substr( start, end == std::string::npos ? std::string::npos : end - start ) );
+			start = end == std::string::npos ? text.size( ) : end + 1;
 		}
 		result.m_version = lines[ 0 ];
 		result.m_applied = lines[ 1 ] == "applied";

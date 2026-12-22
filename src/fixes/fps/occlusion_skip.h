@@ -46,7 +46,8 @@ namespace p2sr {
 	private:
 		using extract_fn_t = int( P2SR_THISCALL* )( void* leaf_system, int count, void* renderables, void* infos );
 
-		static int P2SR_THISCALL_HOOK ExtractOccluded( void* leaf_system P2SR_EDX, int count, void* renderables, void* infos );
+		static int P2SR_THISCALL_HOOK ExtractOccluded( void* leaf_system P2SR_EDX, int count, void* renderables,
+		                                               void* infos );
 
 		static OcclusionSkip* m_instance;
 

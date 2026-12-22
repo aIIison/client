@@ -16,7 +16,8 @@ namespace p2sr::os {
 	namespace {
 		// what counts as a change: made, written, renamed, deleted. opening and
 		// reading don't, so reading a modpack never counts.
-		constexpr std::uint32_t change_mask = IN_CREATE | IN_DELETE | IN_MODIFY | IN_CLOSE_WRITE | IN_MOVED_FROM | IN_MOVED_TO | IN_DELETE_SELF | IN_MOVE_SELF;
+		constexpr std::uint32_t change_mask = IN_CREATE | IN_DELETE | IN_MODIFY | IN_CLOSE_WRITE | IN_MOVED_FROM |
+		                                      IN_MOVED_TO | IN_DELETE_SELF | IN_MOVE_SELF;
 
 		// inotify watches one folder, not what is under it: the watch adds
 		// one per folder below, and stops adding past this many.
@@ -44,8 +45,10 @@ namespace p2sr::os {
 				return false;
 
 			std::error_code error;
-			for( std::filesystem::recursive_directory_iterator it{ root, std::filesystem::directory_options::skip_permission_denied, error }, end; !error && it != end;
-			     it.increment( error ) ) {
+			for( std::filesystem::recursive_directory_iterator
+			         it{ root, std::filesystem::directory_options::skip_permission_denied, error },
+			     end;
+			     !error && it != end; it.increment( error ) ) {
 				if( it->is_directory( error ) && !it->is_symlink( error ) )
 					add_one( it->path( ).generic_string( ) );
 			}
@@ -92,7 +95,8 @@ namespace p2sr::os {
 					m_changes.fetch_add( 1, std::memory_order_relaxed );
 					// a folder made or moved in is watched with all it holds.
 					const auto folder = m_paths.find( event.wd );
-					if( ( event.mask & IN_ISDIR ) && ( event.mask & ( IN_CREATE | IN_MOVED_TO ) ) && event.len > 0 && folder != m_paths.end( ) )
+					if( ( event.mask & IN_ISDIR ) && ( event.mask & ( IN_CREATE | IN_MOVED_TO ) ) && event.len > 0 &&
+					    folder != m_paths.end( ) )
 						add( folder->second + "/" + event.name );
 				}
 			}
@@ -125,9 +129,7 @@ namespace p2sr::os {
 			return false;
 
 		impl_t* running = impl.get( );
-		impl->m_thread  = std::thread{ [ running ] {
-            running->run( );
-        } };
+		impl->m_thread  = std::thread{ [ running ] { running->run( ); } };
 		m_impl          = std::move( impl );
 		return true;
 	}

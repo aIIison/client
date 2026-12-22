@@ -93,9 +93,12 @@ namespace p2sr::coop_lobby {
 		view.m_has_partner   = state.m_partner;
 		view.m_partner_ready = state.m_partner && state.m_partner_ready;
 		view.m_you_ready     = view.m_in_session && state.m_phase != lobby_phase_t::joining;
-		view.m_can_pick      = !view.m_campaign && state.m_role != lobby_role_t::guest && state.m_phase != lobby_phase_t::joining && state.m_phase != lobby_phase_t::game;
-		view.m_can_start     = state.m_role == lobby_role_t::host && state.m_phase == lobby_phase_t::lobby && view.m_partner_ready;
-		view.m_can_invite    = state.m_role == lobby_role_t::host && state.m_phase == lobby_phase_t::lobby && state.m_lobby != 0;
+		view.m_can_pick      = !view.m_campaign && state.m_role != lobby_role_t::guest &&
+		                  state.m_phase != lobby_phase_t::joining && state.m_phase != lobby_phase_t::game;
+		view.m_can_start = state.m_role == lobby_role_t::host && state.m_phase == lobby_phase_t::lobby &&
+		                   view.m_partner_ready;
+		view.m_can_invite = state.m_role == lobby_role_t::host && state.m_phase == lobby_phase_t::lobby &&
+		                    state.m_lobby != 0;
 		copy_text( view.m_partner, state.m_partner ? state.m_partner_name : "" );
 		if( state.m_map[ 0 ] )
 			copy_text( view.m_map, demos::map_display_name( state.m_map ) );
@@ -115,34 +118,41 @@ namespace p2sr::coop_lobby {
 			break;
 		case lobby_phase_t::lobby:
 			if( state.m_role == lobby_role_t::guest )
-				std::snprintf( view.m_status, sizeof( view.m_status ), view.m_campaign ? "Waiting for %s to start the run" : "Waiting for %s to start", partner );
+				std::snprintf( view.m_status, sizeof( view.m_status ),
+				               view.m_campaign ? "Waiting for %s to start the run" : "Waiting for %s to start",
+				               partner );
 			else if( !state.m_partner )
-				std::snprintf( view.m_status, sizeof( view.m_status ), "Invite a friend: the %s starts once they're in and ready", what );
+				std::snprintf( view.m_status, sizeof( view.m_status ),
+				               "Invite a friend: the %s starts once they're in and ready", what );
 			else if( !view.m_partner_ready )
 				std::snprintf( view.m_status, sizeof( view.m_status ), "%s joined: getting ready", partner );
 			else
 				copy_text( view.m_status, "Both ready: start when you are" );
 			break;
 		default:
-			copy_text( view.m_status, view.m_campaign ? "Create the lobby for the run, then invite a friend" : "Pick a chamber and create the lobby, or accept a friend's invite" );
+			copy_text( view.m_status, view.m_campaign
+			                              ? "Create the lobby for the run, then invite a friend"
+			                              : "Pick a chamber and create the lobby, or accept a friend's invite" );
 			break;
 		}
 	}
 
-	void order_friends( const lobby_friend_t* friends, const bool* starred, std::size_t count, std::int32_t* places ) noexcept {
+	void order_friends( const lobby_friend_t* friends, const bool* starred, std::size_t count,
+	                    std::int32_t* places ) noexcept {
 		std::array< std::size_t, CoopLobbyScreen::friend_capacity > rows{ };
 		count = std::min( count, rows.size( ) );
 		for( std::size_t row = 0; row < count; ++row )
 			rows[ row ] = row;
-		std::stable_sort( rows.begin( ), rows.begin( ) + static_cast< std::ptrdiff_t >( count ), [ & ]( std::size_t left, std::size_t right ) {
-			if( starred[ left ] != starred[ right ] )
-				return starred[ left ];
-			if( !starred[ left ] )
-				return false;  // the others keep Steam's order
-			if( friends[ left ].m_in_game != friends[ right ].m_in_game )
-				return friends[ left ].m_in_game;
-			return compare_without_case( friends[ left ].m_name, friends[ right ].m_name ) < 0;
-		} );
+		std::stable_sort( rows.begin( ), rows.begin( ) + static_cast< std::ptrdiff_t >( count ),
+		                  [ & ]( std::size_t left, std::size_t right ) {
+			                  if( starred[ left ] != starred[ right ] )
+				                  return starred[ left ];
+			                  if( !starred[ left ] )
+				                  return false;  // the others keep Steam's order
+			                  if( friends[ left ].m_in_game != friends[ right ].m_in_game )
+				                  return friends[ left ].m_in_game;
+			                  return compare_without_case( friends[ left ].m_name, friends[ right ].m_name ) < 0;
+		                  } );
 		for( std::size_t place = 0; place < count; ++place )
 			places[ rows[ place ] ] = static_cast< std::int32_t >( place );
 	}
@@ -173,11 +183,13 @@ namespace p2sr::coop_lobby {
 		build_chambers( );
 		m_avatars.set_source( sources.m_actions.m_avatar, sources.m_actions.m_context );
 		const coop_lobby_actions_t& actions = sources.m_actions;
-		m_reset.set_actions( { actions.m_command, actions.m_leave_map, actions.m_set_global, actions.m_send_reset, actions.m_reset_confirmed, actions.m_context, actions.m_progress } );
+		m_reset.set_actions( { actions.m_command, actions.m_leave_map, actions.m_set_global, actions.m_send_reset,
+		                       actions.m_reset_confirmed, actions.m_context, actions.m_progress } );
 
 		// a map loading outside a reset pass starts play: progress moves on.
 		if( Events* events = m_sources.m_events ) {
-			if( !events->add_listener< mode_changed_event_t >( &on_mode_changed, this ) || !events->add_listener< map_loaded_event_t >( &on_map_loaded, this ) )
+			if( !events->add_listener< mode_changed_event_t >( &on_mode_changed, this ) ||
+			    !events->add_listener< map_loaded_event_t >( &on_map_loaded, this ) )
 				return false;
 		}
 
@@ -189,25 +201,34 @@ namespace p2sr::coop_lobby {
 		const auto text = [ & ]( const char* name, char* buffer, std::size_t size ) {
 			return ui.bind_text( m_model, name, buffer, size );
 		};
-		const auto toggle = [ & ]( const char* name, bool* value ) {
-			return ui.bind_toggle( m_model, name, value );
-		};
-		lobby_view_t& view  = m_view;
-		bool          bound = ui.bind_integer( m_model, "role", &view.m_role ) && ui.bind_integer( m_model, "phase", &view.m_phase ) &&
-		             text( "status", view.m_status, sizeof( view.m_status ) ) && text( "partner", view.m_partner, sizeof( view.m_partner ) ) &&
-		             text( "lobby_map", view.m_map, sizeof( view.m_map ) ) && toggle( "has_partner", &view.m_has_partner ) && toggle( "partner_ready", &view.m_partner_ready ) &&
-		             toggle( "you_ready", &view.m_you_ready ) && toggle( "in_session", &view.m_in_session ) && toggle( "can_pick", &view.m_can_pick ) &&
-		             toggle( "can_start", &view.m_can_start ) && toggle( "can_invite", &view.m_can_invite ) && toggle( "steam", &m_steam ) &&
-		             toggle( "campaign", &view.m_campaign ) && text( "campaign_label", m_campaign_label, sizeof( m_campaign_label ) ) &&
-		             text( "reset_status", m_reset_status, sizeof( m_reset_status ) ) && toggle( "can_reset", &m_can_reset ) && toggle( "confirm_reset", &m_confirm_reset ) && toggle( "resetting", &m_resetting ) &&
-		             toggle( "you_reset", &m_you_reset ) && ui.bind_integer( m_model, "partner_reset", &m_partner_reset ) &&
-		             ui.bind_integer( m_model, "course", &m_course ) && text( "course_name", m_course_name, sizeof( m_course_name ) ) && ui.bind_integer( m_model, "selected", &m_selected ) && ui.bind_integer( m_model, "mode", &m_mode ) &&
-		             m_backdrop.bind( ui, m_model ) &&
-		             ui.bind_list( m_model, "courses", course_fields, field_count( course_fields ), m_courses.data( ), sizeof( course_row_t ), &m_course_count ) &&
-		             ui.bind_list( m_model, "chambers", chamber_fields, field_count( chamber_fields ), m_chambers.data( ), sizeof( chamber_row_t ), &m_chamber_count ) &&
-		             ui.bind_integer( m_model, "friend_focus", &m_friend_focus ) &&
-		             ui.bind_list( m_model, "friends", friend_fields, field_count( friend_fields ), m_friends.data( ), sizeof( friend_row_t ), &m_friend_count ) &&
-		             ui.bind_list( m_model, "invites", invite_fields, field_count( invite_fields ), m_invites.data( ), sizeof( invite_row_t ), &m_invite_count );
+		const auto toggle  = [ & ]( const char* name, bool* value ) { return ui.bind_toggle( m_model, name, value ); };
+		lobby_view_t& view = m_view;
+		bool          bound =
+		    ui.bind_integer( m_model, "role", &view.m_role ) && ui.bind_integer( m_model, "phase", &view.m_phase ) &&
+		    text( "status", view.m_status, sizeof( view.m_status ) ) &&
+		    text( "partner", view.m_partner, sizeof( view.m_partner ) ) &&
+		    text( "lobby_map", view.m_map, sizeof( view.m_map ) ) && toggle( "has_partner", &view.m_has_partner ) &&
+		    toggle( "partner_ready", &view.m_partner_ready ) && toggle( "you_ready", &view.m_you_ready ) &&
+		    toggle( "in_session", &view.m_in_session ) && toggle( "can_pick", &view.m_can_pick ) &&
+		    toggle( "can_start", &view.m_can_start ) && toggle( "can_invite", &view.m_can_invite ) &&
+		    toggle( "steam", &m_steam ) && toggle( "campaign", &view.m_campaign ) &&
+		    text( "campaign_label", m_campaign_label, sizeof( m_campaign_label ) ) &&
+		    text( "reset_status", m_reset_status, sizeof( m_reset_status ) ) && toggle( "can_reset", &m_can_reset ) &&
+		    toggle( "confirm_reset", &m_confirm_reset ) && toggle( "resetting", &m_resetting ) &&
+		    toggle( "you_reset", &m_you_reset ) && ui.bind_integer( m_model, "partner_reset", &m_partner_reset ) &&
+		    ui.bind_integer( m_model, "course", &m_course ) &&
+		    text( "course_name", m_course_name, sizeof( m_course_name ) ) &&
+		    ui.bind_integer( m_model, "selected", &m_selected ) && ui.bind_integer( m_model, "mode", &m_mode ) &&
+		    m_backdrop.bind( ui, m_model ) &&
+		    ui.bind_list( m_model, "courses", course_fields, field_count( course_fields ), m_courses.data( ),
+		                  sizeof( course_row_t ), &m_course_count ) &&
+		    ui.bind_list( m_model, "chambers", chamber_fields, field_count( chamber_fields ), m_chambers.data( ),
+		                  sizeof( chamber_row_t ), &m_chamber_count ) &&
+		    ui.bind_integer( m_model, "friend_focus", &m_friend_focus ) &&
+		    ui.bind_list( m_model, "friends", friend_fields, field_count( friend_fields ), m_friends.data( ),
+		                  sizeof( friend_row_t ), &m_friend_count ) &&
+		    ui.bind_list( m_model, "invites", invite_fields, field_count( invite_fields ), m_invites.data( ),
+		                  sizeof( invite_row_t ), &m_invite_count );
 
 		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
 			bound = bound && ui.bind_event( m_model, name, callback, this );
@@ -317,7 +338,8 @@ namespace p2sr::coop_lobby {
 				return false;
 			const bool run = campaign || map_index( map ) < 0;
 			if( lobby->m_role != lobby_role_t::guest ) {
-				if( !actions.m_host || !actions.m_host( actions.m_context, map, run ? lobby_mode_t::campaign : lobby_mode_t::challenge ) )
+				if( !actions.m_host ||
+				    !actions.m_host( actions.m_context, map, run ? lobby_mode_t::campaign : lobby_mode_t::challenge ) )
 					return false;
 				m_campaign = run;
 				copy_text( m_campaign_map, run ? map : "" );
@@ -330,7 +352,7 @@ namespace p2sr::coop_lobby {
 			m_campaign = false;
 		} else if( lobby->m_role == lobby_role_t::host ) {
 			// a session this game may have created without the screen (the
-			// host swap, #431): the view follows its mode and chamber.
+			// host swap): the view follows its mode and chamber.
 			if( m_campaign != campaign_session( *lobby ) ) {
 				m_campaign = !m_campaign;
 				copy_text( m_campaign_map, "" );
@@ -380,19 +402,22 @@ namespace p2sr::coop_lobby {
 
 		const std::size_t invites_before = m_last_invites;
 		refresh( );
-		// the invite card on the main menu and the pause menu (#816) follows
+		// the invite card on the main menu and the pause menu follows
 		// the invites too; in a map the toast says where it is.
 		const game_state_t* playing = m_sources.m_state;
 		const bool          in_map  = playing && playing->m_map[ 0 ] != '\0';
 		m_card.refresh( );
 		if( m_enabled.load( std::memory_order_relaxed ) && m_invite_count > invites_before ) {
 			char text[ 112 ];
-			std::snprintf( text, sizeof( text ), in_map ? "%s invited you to coop: accept it in the pause menu" : "%s invited you to coop", m_invites[ 0 ].m_name );
+			std::snprintf( text, sizeof( text ),
+			               in_map ? "%s invited you to coop: accept it in the pause menu" : "%s invited you to coop",
+			               m_invites[ 0 ].m_name );
 			notice( text );
 		}
 		if( now.m_role == lobby_role_t::host && now.m_partner && !m_last_partner ) {
 			char text[ 96 ];
-			std::snprintf( text, sizeof( text ), "%s joined the lobby", now.m_partner_name[ 0 ] ? now.m_partner_name : "Your partner" );
+			std::snprintf( text, sizeof( text ), "%s joined the lobby",
+			               now.m_partner_name[ 0 ] ? now.m_partner_name : "Your partner" );
 			notice( text );
 		}
 
@@ -417,8 +442,9 @@ namespace p2sr::coop_lobby {
 		m_campaign_label[ 0 ] = '\0';
 		if( m_view.m_campaign ) {
 			const bool  guest = lobby && lobby->m_role == lobby_role_t::guest;
-			const char* name  = guest ? m_view.m_map : m_campaign_name[ 0 ] ? m_campaign_name
-			                                                                : demos::map_display_name( m_campaign_map );
+			const char* name  = guest                  ? m_view.m_map
+			                    : m_campaign_name[ 0 ] ? m_campaign_name
+			                                           : demos::map_display_name( m_campaign_map );
 			if( name[ 0 ] )
 				std::snprintf( m_campaign_label, sizeof( m_campaign_label ), "Campaign run: %s", name );
 			else
@@ -431,7 +457,8 @@ namespace p2sr::coop_lobby {
 			select_map( lobby->m_map );
 
 		const coop_lobby_actions_t& actions = m_sources.m_actions;
-		m_invite_count                      = actions.m_invites ? actions.m_invites( actions.m_context, m_invite_ids.data( ), invite_capacity ) : 0;
+		m_invite_count =
+		    actions.m_invites ? actions.m_invites( actions.m_context, m_invite_ids.data( ), invite_capacity ) : 0;
 		// newest first.
 		std::uint32_t scripts = missing_font_scripts( m_view.m_partner );
 		for( std::size_t row = 0; row < m_invite_count; ++row ) {
@@ -447,8 +474,9 @@ namespace p2sr::coop_lobby {
 
 	void CoopLobbyScreen::refresh_friends( ) {
 		const coop_lobby_actions_t& actions = m_sources.m_actions;
-		m_friend_count                      = actions.m_friends ? actions.m_friends( actions.m_context, m_friend_ids.data( ), friend_capacity ) : 0;
-		std::uint32_t scripts               = 0;
+		m_friend_count =
+		    actions.m_friends ? actions.m_friends( actions.m_context, m_friend_ids.data( ), friend_capacity ) : 0;
+		std::uint32_t scripts = 0;
 		for( std::size_t row = 0; row < m_friend_count; ++row ) {
 			copy_text( m_friends[ row ].m_name, m_friend_ids[ row ].m_name );
 			copy_text( m_friends[ row ].m_detail, m_friend_ids[ row ].m_in_game ? "In Portal 2" : "Online" );
@@ -495,8 +523,10 @@ namespace p2sr::coop_lobby {
 			return;
 		m_star_setting = config->find( starred_setting );
 		if( m_star_setting == invalid_setting )
-			m_star_setting = config->add( { starred_setting, "client", "Menu", "Starred friends", "The Steam friends starred in the coop lobby's invite list; they're listed first.",
-			                                setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
+			m_star_setting =
+			    config->add( { starred_setting, "client", "Menu", "Starred friends",
+			                   "The Steam friends starred in the coop lobby's invite list; they're listed first.",
+			                   setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
 		const char* text = m_star_setting != invalid_setting ? config->text( m_star_setting ) : nullptr;
 		while( text && *text ) {
 			char*               end = nullptr;
@@ -601,16 +631,19 @@ namespace p2sr::coop_lobby {
 
 	// a chamber of the list: the host's session moves to it at once.
 	bool CoopLobbyScreen::pick( std::int32_t map_index_value ) {
-		if( map_index_value < 0 || static_cast< std::size_t >( map_index_value ) >= cm_map_count || cm_maps[ map_index_value ].m_mode != cm_mode_t::coop )
+		if( map_index_value < 0 || static_cast< std::size_t >( map_index_value ) >= cm_map_count ||
+		    cm_maps[ map_index_value ].m_mode != cm_mode_t::coop )
 			return false;
 		if( !m_view.m_can_pick ) {
-			notice( m_view.m_campaign ? "This lobby is for a campaign run: leave it to play a chamber" : "The host picks the chamber" );
+			notice( m_view.m_campaign ? "This lobby is for a campaign run: leave it to play a chamber"
+			                          : "The host picks the chamber" );
 			return false;
 		}
 
 		const coop_lobby_actions_t& actions = m_sources.m_actions;
 		const char*                 file    = cm_maps[ map_index_value ].m_file;
-		if( m_view.m_in_session && ( !actions.m_host || !actions.m_host( actions.m_context, file, lobby_mode_t::challenge ) ) ) {
+		if( m_view.m_in_session &&
+		    ( !actions.m_host || !actions.m_host( actions.m_context, file, lobby_mode_t::challenge ) ) ) {
 			notice( "The chamber couldn't change" );
 			return false;
 		}
@@ -628,7 +661,8 @@ namespace p2sr::coop_lobby {
 				return false;
 			}
 			const char* map = m_campaign ? m_campaign_map : cm_maps[ m_selected ].m_file;
-			if( !actions.m_host || !actions.m_host( actions.m_context, map, m_campaign ? lobby_mode_t::campaign : lobby_mode_t::challenge ) ) {
+			if( !actions.m_host || !actions.m_host( actions.m_context, map,
+			                                        m_campaign ? lobby_mode_t::campaign : lobby_mode_t::challenge ) ) {
 				notice( "The lobby couldn't be created" );
 				return false;
 			}
@@ -640,7 +674,8 @@ namespace p2sr::coop_lobby {
 			return false;
 		}
 		if( !m_view.m_can_start ) {
-			notice( m_view.m_has_partner ? "Your partner isn't ready yet" : "A partner is needed: invite a friend first" );
+			notice( m_view.m_has_partner ? "Your partner isn't ready yet"
+			                             : "A partner is needed: invite a friend first" );
 			return false;
 		}
 		if( !actions.m_start || !actions.m_start( actions.m_context ) ) {
@@ -656,7 +691,8 @@ namespace p2sr::coop_lobby {
 
 	bool CoopLobbyScreen::hosting_map( ) const {
 		const game_state_t* game = m_sources.m_state;
-		return game && game->m_map[ 0 ] && !game->m_loading && game->m_server_visible && game->m_coop_role == coop_role_t::host;
+		return game && game->m_map[ 0 ] && !game->m_loading && game->m_server_visible &&
+		       game->m_coop_role == coop_role_t::host;
 	}
 
 	bool CoopLobbyScreen::reset_progress( ) {
@@ -746,7 +782,9 @@ namespace p2sr::coop_lobby {
 			return;
 		}
 
-		notice( m_reset.dialogue_kept( ) ? "Coop progress reset, except GLaDOS's dialogue: the client can't clear it on this system yet" : reset_notice( m_reset.partner( ), m_reset_partner[ 0 ] != '\0' ) );
+		notice( m_reset.dialogue_kept( )
+		            ? "Coop progress reset, except GLaDOS's dialogue: the client can't clear it on this system yet"
+		            : reset_notice( m_reset.partner( ), m_reset_partner[ 0 ] != '\0' ) );
 
 		// back at the menu: the lobby hosts the run again, from the reset
 		// progress, and the partner is invited again.
@@ -778,7 +816,8 @@ namespace p2sr::coop_lobby {
 
 		const coop_lobby_actions_t& actions = m_sources.m_actions;
 		char                        text[ 112 ];
-		if( count == 1 && m_view.m_can_invite && actions.m_invite && actions.m_invite( actions.m_context, m_friend_ids[ found ].m_id ) )
+		if( count == 1 && m_view.m_can_invite && actions.m_invite &&
+		    actions.m_invite( actions.m_context, m_friend_ids[ found ].m_id ) )
 			std::snprintf( text, sizeof( text ), "Invited %s again", m_reset_partner );
 		else
 			std::snprintf( text, sizeof( text ), "Invite %s again: the reset ended the session", m_reset_partner );
@@ -791,7 +830,7 @@ namespace p2sr::coop_lobby {
 		m_resetting                         = m_reset.active( );
 		m_you_reset                         = m_reset.you( ) == reset_mark_t::reset;
 		m_partner_reset                     = static_cast< std::int32_t >( m_reset.partner( ) );
-		m_can_reset                         = m_view.m_campaign && !guest && !m_resetting && actions.m_command && actions.m_leave_map &&
+		m_can_reset = m_view.m_campaign && !guest && !m_resetting && actions.m_command && actions.m_leave_map &&
 		              m_view.m_phase != static_cast< std::int32_t >( lobby_phase_t::game );
 		copy_text( m_reset_status, reset_status_text( m_resetting, m_reset.you( ), m_reset.partner( ), guest ) );
 		// the question goes when the step can't act any more (a guest now, a pass running).
@@ -825,7 +864,8 @@ namespace p2sr::coop_lobby {
 		const coop_lobby_actions_t& actions = m_sources.m_actions;
 		if( row >= m_friend_count )
 			return false;
-		if( !m_view.m_can_invite || !actions.m_invite || !actions.m_invite( actions.m_context, m_friend_ids[ row ].m_id ) ) {
+		if( !m_view.m_can_invite || !actions.m_invite ||
+		    !actions.m_invite( actions.m_context, m_friend_ids[ row ].m_id ) ) {
 			notice( m_view.m_can_invite ? "The invite couldn't be sent" : "Create the lobby first" );
 			return false;
 		}
@@ -838,7 +878,7 @@ namespace p2sr::coop_lobby {
 
 	void CoopLobbyScreen::key( std::int32_t key ) {
 		const coop_lobby_actions_t& actions = m_sources.m_actions;
-		// the friends list has the keys (#1278): it shows only while inviting.
+		// the friends list has the keys: it shows only while inviting.
 		if( m_friend_focus >= 0 && ( !m_view.m_can_invite || m_friend_count == 0 ) )
 			m_friend_focus = -1;
 		if( m_friend_focus >= 0 ) {
@@ -907,7 +947,8 @@ namespace p2sr::coop_lobby {
 			break;
 		case ui_key::i:
 			if( !m_view.m_can_invite || !actions.m_invite_overlay || !actions.m_invite_overlay( actions.m_context ) )
-				notice( m_view.m_can_invite ? "The Steam overlay is off: invite from the friends list" : "Create the lobby first" );
+				notice( m_view.m_can_invite ? "The Steam overlay is off: invite from the friends list"
+				                            : "Create the lobby first" );
 			break;
 		case ui_key::r:
 			refresh_friends( );
@@ -920,7 +961,7 @@ namespace p2sr::coop_lobby {
 		}
 	}
 
-	// a guest plays in the host's mode (#844), so only the host or a player
+	// a guest plays in the host's mode, so only the host or a player
 	// without a lobby switches it.
 	bool CoopLobbyScreen::switch_mode( ) {
 		const coop_lobby_actions_t& actions = m_sources.m_actions;
@@ -937,8 +978,7 @@ namespace p2sr::coop_lobby {
 
 	void CoopLobbyScreen::publish( ) {
 		// every change publishes, so the picture follows the selection.
-		m_backdrop.select( m_view.m_campaign ? nullptr : m_selected >= 0 ? cm_maps[ m_selected ].m_file
-		                                                                 : nullptr );
+		m_backdrop.select( m_view.m_campaign ? nullptr : m_selected >= 0 ? cm_maps[ m_selected ].m_file : nullptr );
 		if( m_sources.m_ui && m_model != invalid_model )
 			m_sources.m_ui->dirty_all( m_model );
 	}
@@ -1023,7 +1063,8 @@ namespace p2sr::coop_lobby {
 		m_return.m_role     = before.m_role;
 		m_return.m_campaign = campaign_session( before );
 		// a campaign run this lobby hosted goes back to the run's first map.
-		copy_text( m_return.m_map, m_return.m_campaign && m_campaign && m_campaign_map[ 0 ] ? m_campaign_map : before.m_map );
+		copy_text( m_return.m_map,
+		           m_return.m_campaign && m_campaign && m_campaign_map[ 0 ] ? m_campaign_map : before.m_map );
 		copy_text( m_return.m_partner, before.m_partner_name );
 		if( !m_sources.m_events->add_listener< frame_event_t >( &on_return_frame, this ) ) {
 			copy_text( m_return_outcome, "the main menu: no room for a frame listener" );
@@ -1070,7 +1111,8 @@ namespace p2sr::coop_lobby {
 			return true;
 		}
 		const bool host = m_return.m_role == lobby_role_t::host;
-		if( lobby->m_role != lobby_role_t::none && !( host && lobby->m_role == lobby_role_t::host && lobby->m_phase == lobby_phase_t::lobby ) ) {
+		if( lobby->m_role != lobby_role_t::none &&
+		    !( host && lobby->m_role == lobby_role_t::host && lobby->m_phase == lobby_phase_t::lobby ) ) {
 			// the session of the map: left once, then the menu's own.
 			const coop_lobby_actions_t& actions = m_sources.m_actions;
 			if( !m_return.m_left && actions.m_leave )
@@ -1092,15 +1134,18 @@ namespace p2sr::coop_lobby {
 		}
 
 		char        text[ 112 ];
-		const char* partner = m_return.m_partner[ 0 ] ? m_return.m_partner : host ? "Your partner"
-		                                                                          : "the host";
+		const char* partner = m_return.m_partner[ 0 ] ? m_return.m_partner : host ? "Your partner" : "the host";
 		if( m_return.m_reason == disconnect_reason_t::partner_left )
 			std::snprintf( text, sizeof( text ), "%s left: invite someone to play again", partner );
 		else
-			std::snprintf( text, sizeof( text ), host ? "Lost the connection to %s: invite someone to play again" : "Lost the connection to %s", partner );
+			std::snprintf( text, sizeof( text ),
+			               host ? "Lost the connection to %s: invite someone to play again"
+			                    : "Lost the connection to %s",
+			               partner );
 		notice( text );
-		end_return( hosts ? "the coop lobby, hosting again" : host ? "the coop lobby, still hosting"
-		                                                           : "the coop lobby" );
+		end_return( hosts  ? "the coop lobby, hosting again"
+		            : host ? "the coop lobby, still hosting"
+		                   : "the coop lobby" );
 		return true;
 	}
 
@@ -1118,11 +1163,18 @@ namespace p2sr::coop_lobby {
 		char        line[ 224 ];
 		const char* last = m_return_outcome[ 0 ] ? m_return_outcome : "none yet";
 		if( !m_installed || !m_enabled.load( std::memory_order_relaxed ) )
-			std::snprintf( line, sizeof( line ), "[p2sr]   coop lobby return: off: the coop lobby is off, so a partner leaving goes to the main menu" );
+			std::snprintf(
+			    line, sizeof( line ),
+			    "[p2sr]   coop lobby return: off: the coop lobby is off, so a partner leaving goes to the main menu" );
 		else if( !state( ) )
-			std::snprintf( line, sizeof( line ), "[p2sr]   coop lobby return: off: the game's match events weren't reached, so a partner leaving goes to the main menu" );
+			std::snprintf( line, sizeof( line ),
+			               "[p2sr]   coop lobby return: off: the game's match events weren't reached, so a partner "
+			               "leaving goes to the main menu" );
 		else
-			std::snprintf( line, sizeof( line ), "[p2sr]   coop lobby return: on (a partner leaving or a lost connection opens the coop lobby)%s; last: %s", m_return.m_pending ? ", on the way back" : "", last );
+			std::snprintf( line, sizeof( line ),
+			               "[p2sr]   coop lobby return: on (a partner leaving or a lost connection opens the coop "
+			               "lobby)%s; last: %s",
+			               m_return.m_pending ? ", on the way back" : "", last );
 		print( context, line );
 	}
 

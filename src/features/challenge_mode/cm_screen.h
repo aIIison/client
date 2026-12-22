@@ -30,7 +30,7 @@ namespace p2sr::cm {
 		static constexpr const char* document  = "screens/challenge_mode/challenge_mode.rml";
 		// the config setting that remembers the chamber the browser showed
 		// last, so it opens there again; state, kept off the Settings screen
-		// by its '.' (#424). Continue's chamber is the one last played.
+		// by its '.'. Continue's chamber is the one last played.
 		static constexpr const char* browsed_setting = "cm.browsed_chamber";
 
 		struct sources_t {
@@ -80,7 +80,7 @@ namespace p2sr::cm {
 		void search( const char* text );
 
 		// the selected chamber's actions. Play switches to Run mode first
-		// (m_run_mode, #1485); Practice to practice mode.
+		// (m_run_mode); Practice to practice mode.
 		bool play( );
 		bool practice( );
 		bool watch( );
@@ -90,7 +90,7 @@ namespace p2sr::cm {
 			return m_panel;
 		}
 
-		// what it asks of the client; the pause menu's panel asks the same (#491).
+		// what it asks of the client; the pause menu's panel asks the same.
 		const cm_actions_t& actions( ) const noexcept {
 			return m_sources.m_actions;
 		}
@@ -116,7 +116,7 @@ namespace p2sr::cm {
 		}
 
 		// the chapter's times are still on their way: its rows show without
-		// them, then all at once (#643).
+		// them, then all at once.
 		bool waiting( ) const noexcept {
 			return m_waiting;
 		}

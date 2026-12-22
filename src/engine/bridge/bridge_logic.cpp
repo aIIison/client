@@ -15,7 +15,8 @@ namespace p2sr {
 		if( !( interval > 0.0f ) || !( seconds > 0.0f ) )
 			return 0;
 
-		return static_cast< std::int32_t >( std::lround( static_cast< double >( seconds ) / static_cast< double >( interval ) ) );
+		return static_cast< std::int32_t >(
+		    std::lround( static_cast< double >( seconds ) / static_cast< double >( interval ) ) );
 	}
 
 	void copy_map_name( const char* name, char* out, std::size_t size ) noexcept {
@@ -68,11 +69,12 @@ namespace p2sr {
 			break;
 		case sdk::field_type_t::vector_type:
 		case sdk::field_type_t::position_type:
-			std::snprintf( out, size, "%g %g %g", static_cast< double >( value.vecVal[ 0 ] ), static_cast< double >( value.vecVal[ 1 ] ),
-			               static_cast< double >( value.vecVal[ 2 ] ) );
+			std::snprintf( out, size, "%g %g %g", static_cast< double >( value.vecVal[ 0 ] ),
+			               static_cast< double >( value.vecVal[ 1 ] ), static_cast< double >( value.vecVal[ 2 ] ) );
 			break;
 		case sdk::field_type_t::color32_type:
-			std::snprintf( out, size, "%u %u %u %u", value.rgbaVal[ 0 ], value.rgbaVal[ 1 ], value.rgbaVal[ 2 ], value.rgbaVal[ 3 ] );
+			std::snprintf( out, size, "%u %u %u %u", value.rgbaVal[ 0 ], value.rgbaVal[ 1 ], value.rgbaVal[ 2 ],
+			               value.rgbaVal[ 3 ] );
 			break;
 		default:
 			// no value, or an entity handle: inputs that carry one have no
@@ -91,14 +93,15 @@ namespace p2sr {
 		return change;
 	}
 
-	cm_timer_change_t CmTimerTracker::sample( bool challenge_mode, float seconds, std::int32_t tick, float interval ) noexcept {
+	cm_timer_change_t CmTimerTracker::sample( bool challenge_mode, float seconds, std::int32_t tick,
+	                                          float interval ) noexcept {
 		cm_timer_change_t change{ };
 
 		// a value below the last one: the game reset the statistic. a
 		// player's reset always reloads the level (level_end stops the
 		// attempt there), so a drop within the level is the game counting
 		// the same attempt again from zero: in coop, at the players' full
-		// update once the level started (#1384). the attempt goes on from
+		// update once the level started. the attempt goes on from
 		// the new start, with no stop.
 		const bool reset = seconds < m_seconds;
 		if( m_running && !challenge_mode )
@@ -247,7 +250,8 @@ namespace p2sr {
 		return written > 0 && static_cast< std::size_t >( written ) < size;
 	}
 
-	std::uint32_t batch_buttons( const sdk::CUserCmd* commands, std::int32_t count, std::int32_t total, std::int32_t dropped, bool paused ) noexcept {
+	std::uint32_t batch_buttons( const sdk::CUserCmd* commands, std::int32_t count, std::int32_t total,
+	                             std::int32_t dropped, bool paused ) noexcept {
 		if( !commands || paused || count <= 0 || total <= 0 )
 			return 0;
 
@@ -260,7 +264,8 @@ namespace p2sr {
 		return buttons;
 	}
 
-	void replace_commands( sdk::CUserCmd* commands, std::int32_t total, command_source_fn_t source, void* context ) noexcept {
+	void replace_commands( sdk::CUserCmd* commands, std::int32_t total, command_source_fn_t source,
+	                       void* context ) noexcept {
 		if( !commands || !source )
 			return;
 
@@ -317,7 +322,8 @@ namespace p2sr {
 		m_menu_frames = 0;
 	}
 
-	bool video_mode_from_config( const sdk::MaterialSystemConfig& config, std::int32_t& width, std::int32_t& height, bool& windowed, bool& borderless ) noexcept {
+	bool video_mode_from_config( const sdk::MaterialSystemConfig& config, std::int32_t& width, std::int32_t& height,
+	                             bool& windowed, bool& borderless ) noexcept {
 		if( config.Width( ) <= 0 || config.Height( ) <= 0 )
 			return false;
 
@@ -329,7 +335,8 @@ namespace p2sr {
 		return true;
 	}
 
-	bool entity_field_cache_t::find( const sdk::datamap_t* map, const char* name, sdk::field_type_t& type, std::ptrdiff_t& offset ) noexcept {
+	bool entity_field_cache_t::find( const sdk::datamap_t* map, const char* name, sdk::field_type_t& type,
+	                                 std::ptrdiff_t& offset ) noexcept {
 		if( !map || !name )
 			return false;
 		const std::size_t length = std::strlen( name );
@@ -344,8 +351,9 @@ namespace p2sr {
 
 		// field_offset matches the name and the type together, so each type
 		// read is asked for in turn; a field has one, so at most one answers.
-		constexpr sdk::field_type_t readable[]{ sdk::field_type_t::integer_type, sdk::field_type_t::boolean_type, sdk::field_type_t::short_type,
-		                                        sdk::field_type_t::character_type, sdk::field_type_t::float_type, sdk::field_type_t::ehandle_type,
+		constexpr sdk::field_type_t readable[]{ sdk::field_type_t::integer_type, sdk::field_type_t::boolean_type,
+		                                        sdk::field_type_t::short_type,   sdk::field_type_t::character_type,
+		                                        sdk::field_type_t::float_type,   sdk::field_type_t::ehandle_type,
 		                                        sdk::field_type_t::tick_type };
 		type   = sdk::field_type_t::void_type;
 		offset = -1;
@@ -367,7 +375,8 @@ namespace p2sr {
 		return type != sdk::field_type_t::void_type;
 	}
 
-	bool entity_field_value( const void* entity, sdk::field_type_t type, std::ptrdiff_t offset, std::int64_t& value ) noexcept {
+	bool entity_field_value( const void* entity, sdk::field_type_t type, std::ptrdiff_t offset,
+	                         std::int64_t& value ) noexcept {
 		if( !entity || offset < 0 )
 			return false;
 		const std::uint8_t* at = static_cast< const std::uint8_t* >( entity ) + offset;
@@ -408,18 +417,19 @@ namespace p2sr {
 		}
 	}
 
-	sdk::Ray_t sweep_ray( const vector_t& from, const vector_t& to, const vector_t& mins, const vector_t& maxs ) noexcept {
-		const vector_t centre{ ( mins.m_x + maxs.m_x ) * 0.5f, ( mins.m_y + maxs.m_y ) * 0.5f, ( mins.m_z + maxs.m_z ) * 0.5f };
+	sdk::Ray_t sweep_ray( const vector_t& from, const vector_t& to, const vector_t& mins,
+	                      const vector_t& maxs ) noexcept {
+		const vector_t centre{ ( mins.m_x + maxs.m_x ) * 0.5f, ( mins.m_y + maxs.m_y ) * 0.5f,
+		                       ( mins.m_z + maxs.m_z ) * 0.5f };
 		sdk::Ray_t     ray{ };
 		ray.m_Start       = { from.m_x + centre.m_x, from.m_y + centre.m_y, from.m_z + centre.m_z };
 		ray.m_Delta       = { to.m_x - from.m_x, to.m_y - from.m_y, to.m_z - from.m_z };
 		ray.m_StartOffset = { -centre.m_x, -centre.m_y, -centre.m_z };
-		ray.m_Extents     = { ( maxs.m_x - mins.m_x ) * 0.5f, ( maxs.m_y - mins.m_y ) * 0.5f, ( maxs.m_z - mins.m_z ) * 0.5f };
-		const auto square = []( const vector_t& of ) {
-			return of.m_x * of.m_x + of.m_y * of.m_y + of.m_z * of.m_z;
-		};
-		ray.m_IsRay   = square( ray.m_Extents ) < 1e-6f;
-		ray.m_IsSwept = square( ray.m_Delta ) != 0.0f;
+		ray.m_Extents     = { ( maxs.m_x - mins.m_x ) * 0.5f, ( maxs.m_y - mins.m_y ) * 0.5f,
+		                      ( maxs.m_z - mins.m_z ) * 0.5f };
+		const auto square = []( const vector_t& of ) { return of.m_x * of.m_x + of.m_y * of.m_y + of.m_z * of.m_z; };
+		ray.m_IsRay       = square( ray.m_Extents ) < 1e-6f;
+		ray.m_IsSwept     = square( ray.m_Delta ) != 0.0f;
 		return ray;
 	}
 

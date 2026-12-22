@@ -62,7 +62,9 @@ namespace p2sr::os {
 			const bool           own   = line[ 4 ] == 'p';
 			// a module's zeroed data isn't told from other memory here, so
 			// every private run counts as a module's.
-			g_runs[ g_run_count++ ] = pages_t{ start, end - start, start, held ? page_state_t::committed : page_state_t::reserved, own, line[ 2 ] == 'w' };
+			g_runs[ g_run_count++ ] = pages_t{ start, end - start,
+			                                   start, held ? page_state_t::committed : page_state_t::reserved,
+			                                   own,   line[ 2 ] == 'w' };
 		}
 
 		bool read_runs( ) noexcept {
@@ -82,7 +84,9 @@ namespace p2sr::os {
 				const std::size_t length = kept + static_cast< std::size_t >( got );
 				buffer[ length ]         = '\0';
 				char* line               = buffer;
-				for( char* end; ( end = static_cast< char* >( std::memchr( line, '\n', length - static_cast< std::size_t >( line - buffer ) ) ) ) != nullptr; line = end + 1 )
+				for( char* end; ( end = static_cast< char* >( std::memchr(
+				                      line, '\n', length - static_cast< std::size_t >( line - buffer ) ) ) ) != nullptr;
+				     line = end + 1 )
 					add_run( line );
 				kept = length - static_cast< std::size_t >( line - buffer );
 				std::memmove( buffer, line, kept );
@@ -233,8 +237,10 @@ namespace p2sr::os {
 			const std::uintptr_t page = reinterpret_cast< std::uintptr_t >( code ) & ~( page_size - 1 );
 			if( mprotect( reinterpret_cast< void* >( page ), page_size * 2, PROT_READ | PROT_WRITE | PROT_EXEC ) != 0 )
 				return false;
-			const std::int32_t relative = static_cast< std::int32_t >( reinterpret_cast< std::uintptr_t >( &on_modules_changed ) - reinterpret_cast< std::uintptr_t >( code ) - 5 );
-			code[ 0 ]                   = 0xe9;
+			const std::int32_t relative =
+			    static_cast< std::int32_t >( reinterpret_cast< std::uintptr_t >( &on_modules_changed ) -
+			                                 reinterpret_cast< std::uintptr_t >( code ) - 5 );
+			code[ 0 ] = 0xe9;
 			std::memcpy( code + 1, &relative, sizeof( relative ) );
 			mprotect( reinterpret_cast< void* >( page ), page_size * 2, PROT_READ | PROT_EXEC );
 			return true;
@@ -339,7 +345,8 @@ namespace p2sr::os {
 		if( !store )
 			return nullptr;
 
-		void* const view = mmap64( nullptr, size, write ? PROT_READ | PROT_WRITE : PROT_READ, MAP_SHARED | MAP_POPULATE, store_file( store ), static_cast< off64_t >( offset ) );
+		void* const view = mmap64( nullptr, size, write ? PROT_READ | PROT_WRITE : PROT_READ, MAP_SHARED | MAP_POPULATE,
+		                           store_file( store ), static_cast< off64_t >( offset ) );
 		if( view == MAP_FAILED )
 			return nullptr;
 		for( view_t& entry : g_views ) {
@@ -443,8 +450,9 @@ namespace p2sr::os {
 			if( !g_debug )
 				return false;
 
-			for( const link_map* object = g_debug->r_map; object && g_seen_count < max_objects; object = object->l_next )
-				g_seen[ g_seen_count++ ] = object;
+			for( const link_map* object = g_debug->r_map; object && g_seen_count < max_objects;
+			     object                 = object->l_next )
+                g_seen[ g_seen_count++ ] = object;
 			if( !take_debugger_hook( ) ) {
 				g_seen_count = 0;
 				return false;

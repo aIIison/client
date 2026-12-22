@@ -2,7 +2,7 @@
 
 #include <cstring>
 
-// what the Practice screen shows of a recorded partner (#857), apart from
+// what the Practice screen shows of a recorded partner, apart from
 // the partner in play.
 namespace p2sr::recorded_partner {
 	// the setting stores the partner's robot, so the player's is the other.

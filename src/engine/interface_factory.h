@@ -13,8 +13,7 @@ namespace p2sr::sdk {
 	public:
 		InterfaceFactory( ) noexcept = default;
 
-		explicit InterfaceFactory( create_interface_fn_t factory ) noexcept
-		    : m_factory{ factory } {
+		explicit InterfaceFactory( create_interface_fn_t factory ) noexcept : m_factory{ factory } {
 		}
 
 		explicit InterfaceFactory( const Module& module ) noexcept

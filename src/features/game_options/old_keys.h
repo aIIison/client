@@ -6,7 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// the client's own key settings from before every key became a game bind (#424). Each
+// the client's own key settings from before every key became a game bind. Each
 // gameplay action is now a console command the game's own bind runs, so a
 // key a player picked (or a default they kept) becomes that bind once, then
 // the old setting goes for good. The key does what it did before:
@@ -14,7 +14,7 @@
 // game bind is replaced (R's swap_ss_input and F7's load quick in the stock
 // config). SettingsModel never lists them. Once moved, only a mark in
 // state.ini is kept: the old settings go back to their defaults, which the
-// files leave out, and later starts don't add them (#1331).
+// files leave out, and later starts don't add them.
 namespace p2sr::game_options {
 	struct old_key_t {
 		const char*  m_setting;  // its name in config.ini
@@ -48,7 +48,7 @@ namespace p2sr::game_options {
 	    // the Controls page's before #712: the game's own commands.
 	    { "save_quick", "save quick" },
 	    { "load_quick", "load quick" },
-	    // Slow walk's switch, before it became a held key (#1268).
+	    // Slow walk's switch, before it became a held key.
 	    { "p2sr_setting_toggle slow_walk", "+p2sr_setting_on slow_walk" },
 	};
 

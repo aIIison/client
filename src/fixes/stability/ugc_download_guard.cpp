@@ -54,17 +54,23 @@ namespace p2sr {
 		m_paused_logged = false;
 		m_instance      = this;
 
-		const Address update = game->ugc_workshop_update ? modules.m_client.find( game->ugc_workshop_update ) : Address{ };
-		if( update && m_update.install( update.as< void* >( ), game->ugc_workshop_update_prologue, reinterpret_cast< void* >( &Update ) ) ) {
-			m_update_original.store( reinterpret_cast< update_fn_t >( m_update.trampoline( ) ), std::memory_order_release );
+		const Address update = game->ugc_workshop_update ? modules.m_client.find( game->ugc_workshop_update )
+		                                                 : Address{ };
+		if( update && m_update.install( update.as< void* >( ), game->ugc_workshop_update_prologue,
+		                                reinterpret_cast< void* >( &Update ) ) ) {
+			m_update_original.store( reinterpret_cast< update_fn_t >( m_update.trampoline( ) ),
+			                         std::memory_order_release );
 			return true;
 		}
 
 		// fail closed: without the update, Steam still fetches each file, but
 		// the game never reads one.
-		const Address finished = game->ugc_download_finished ? modules.m_client.find( game->ugc_download_finished ) : Address{ };
-		if( finished && m_finished.install( finished.as< void* >( ), game->ugc_download_finished_prologue, reinterpret_cast< void* >( &Finished ) ) ) {
-			m_finished_original.store( reinterpret_cast< finished_fn_t >( m_finished.trampoline( ) ), std::memory_order_release );
+		const Address finished = game->ugc_download_finished ? modules.m_client.find( game->ugc_download_finished )
+		                                                     : Address{ };
+		if( finished && m_finished.install( finished.as< void* >( ), game->ugc_download_finished_prologue,
+		                                    reinterpret_cast< void* >( &Finished ) ) ) {
+			m_finished_original.store( reinterpret_cast< finished_fn_t >( m_finished.trampoline( ) ),
+			                           std::memory_order_release );
 			return true;
 		}
 
@@ -86,7 +92,8 @@ namespace p2sr {
 		UgcDownloadGuard* guard = m_instance;
 		if( guard && guard->m_enabled.load( std::memory_order_relaxed ) ) {
 			if( !guard->m_paused_logged ) {
-				console_detail( "[p2sr] ugc_download_guard: the game's workshop sync is paused; workshop maps don't download while the client runs\n" );
+				console_detail( "[p2sr] ugc_download_guard: the game's workshop sync is paused; workshop maps don't "
+				                "download while the client runs\n" );
 				guard->m_paused_logged = true;
 			}
 			return;
@@ -104,9 +111,11 @@ namespace p2sr {
 		// the handler's own failure path: it logs its download error, drops
 		// the request and reads nothing.
 		UgcDownloadGuard* guard = m_instance;
-		if( guard && ugc_drop_finished( guard->mode( ), guard->m_enabled.load( std::memory_order_relaxed ), io_failure ) ) {
+		if( guard &&
+		    ugc_drop_finished( guard->mode( ), guard->m_enabled.load( std::memory_order_relaxed ), io_failure ) ) {
 			guard->m_dropped.fetch_add( 1, std::memory_order_relaxed );
-			console_detail( "[p2sr] ugc_download_guard: dropped a finished workshop download unread; workshop maps are paused while the client runs\n" );
+			console_detail( "[p2sr] ugc_download_guard: dropped a finished workshop download unread; workshop maps are "
+			                "paused while the client runs\n" );
 			io_failure = true;
 		}
 

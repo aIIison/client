@@ -9,13 +9,13 @@
 #include <array>
 #include <string>
 
-// ui_sandbox --cm-finish [pb|wr|friends|splits|splits-best|splits-wr|splits-run|splits-pick|browse|slower|noboard|cheated|unguarded|guest|partner]: the
-// run-finished screen (#326, #1078) over a finished Portal Gun, with the
-// sample chambers' times and boards. pb (the default) is a new PB with two
-// new golds and the boards known. wr and friends set the opening view.
-// splits shows the run breakdown against the PB, the timer's Compare against;
-// splits-best, splits-wr and splits-run start it at that comparison instead
-// (the WR lacks one split; no board run is chosen), and splits-pick picks
+// ui_sandbox --cm-finish
+// [pb|wr|friends|splits|splits-best|splits-wr|splits-run|splits-pick|
+// browse|slower|noboard|cheated|unguarded|guest|partner]:
+// the run-finished screen (#326, #1078) over a finished Portal Gun, with the sample chambers' times and boards. pb (the
+// default) is a new PB with two new golds and the boards known. wr and friends set the opening view. splits shows the
+// run breakdown against the PB, the timer's Compare against; splits-best, splits-wr and splits-run start it at that
+// comparison instead (the WR lacks one split; no board run is chosen), and splits-pick picks
 // Best segments on the tab after it opened at the PB (#1211). browse selects Smooth Jazz while keeping
 // the Portal Gun result. slower finishes behind the PB.
 // noboard has no board data, and the board column
@@ -47,7 +47,8 @@ namespace p2sr::sandbox {
 			std::int32_t                            m_final{ no_time };
 		};
 
-		static std::size_t comparison( void* context, timer::comparison_t comparison, split_t* splits, std::size_t capacity, std::int32_t& final_ticks );
+		static std::size_t comparison( void* context, timer::comparison_t comparison, split_t* splits,
+		                               std::size_t capacity, std::int32_t& final_ticks );
 		void               build_comparisons( const cm::finish_input_t& input );
 
 		Config                                           m_config;

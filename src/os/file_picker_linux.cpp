@@ -86,15 +86,18 @@ namespace p2sr::os {
 			return run_t::picked;
 		}
 
-		void run_dialog( file_pick_t& pick, const std::string& title, const std::string& label, const std::string& extension, bool multiple ) {
+		void run_dialog( file_pick_t& pick, const std::string& title, const std::string& label,
+		                 const std::string& extension, bool multiple ) {
 			const std::string pattern = "*." + extension;
 			const char*       home    = std::getenv( "HOME" );
 			const std::string start   = home && home[ 0 ] ? std::string{ home } + "/" : std::string{ "." };
 
 			// zenity first (GNOME and most desktops), then kdialog (KDE).
 			// with several files, one path a line.
-			std::vector< std::string > zenity{ "zenity", "--file-selection", "--title=" + title, "--filename=" + start, "--file-filter=" + label + " (" + pattern + ") | " + pattern };
-			std::vector< std::string > kdialog{ "kdialog", "--title", title, "--getopenfilename", start, pattern + "|" + label };
+			std::vector< std::string > zenity{ "zenity", "--file-selection", "--title=" + title, "--filename=" + start,
+			                                   "--file-filter=" + label + " (" + pattern + ") | " + pattern };
+			std::vector< std::string > kdialog{ "kdialog",           "--title", title,
+			                                    "--getopenfilename", start,     pattern + "|" + label };
 			if( multiple ) {
 				zenity.insert( zenity.end( ), { "--multiple", "--separator=\n" } );
 				kdialog.insert( kdialog.begin( ) + 3, { "--multiple", "--separate-output" } );
@@ -120,18 +123,21 @@ namespace p2sr::os {
 				pick.m_path.clear( );
 				pick.m_problem = "no file picker was found: install zenity or kdialog";
 			}
-			pick.m_status.store( ran == run_t::picked ? pick_status_t::picked : ran == run_t::cancelled ? pick_status_t::cancelled
-			                                                                                            : pick_status_t::unavailable,
+			pick.m_status.store( ran == run_t::picked      ? pick_status_t::picked
+			                     : ran == run_t::cancelled ? pick_status_t::cancelled
+			                                               : pick_status_t::unavailable,
 			                     std::memory_order_release );
 		}
 	}
 
 	namespace {
-		std::shared_ptr< const file_pick_t > start_pick( const char* title, const char* filter_label, const char* extension, bool multiple ) {
+		std::shared_ptr< const file_pick_t > start_pick( const char* title, const char* filter_label,
+		                                                 const char* extension, bool multiple ) {
 			auto pick = std::make_shared< file_pick_t >( );
 			try {
-				std::thread{ [ pick, title = std::string{ title ? title : "" }, label = std::string{ filter_label ? filter_label : "" }, extension = std::string{ extension ? extension : "" },
-				               multiple ] {
+				std::thread{ [ pick, title = std::string{ title ? title : "" },
+				               label     = std::string{ filter_label ? filter_label : "" },
+				               extension = std::string{ extension ? extension : "" }, multiple ] {
 					run_dialog( *pick, title, label, extension, multiple );
 				} }.detach( );
 			} catch( ... ) {
@@ -143,11 +149,13 @@ namespace p2sr::os {
 		}
 	}
 
-	std::shared_ptr< const file_pick_t > pick_file( const char* title, const char* filter_label, const char* extension ) {
+	std::shared_ptr< const file_pick_t > pick_file( const char* title, const char* filter_label,
+	                                                const char* extension ) {
 		return start_pick( title, filter_label, extension, false );
 	}
 
-	std::shared_ptr< const file_pick_t > pick_files( const char* title, const char* filter_label, const char* extension ) {
+	std::shared_ptr< const file_pick_t > pick_files( const char* title, const char* filter_label,
+	                                                 const char* extension ) {
 		return start_pick( title, filter_label, extension, true );
 	}
 }

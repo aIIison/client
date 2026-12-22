@@ -51,8 +51,7 @@ namespace p2sr {
 
 		class IconButton final : public Rml::Element {
 		public:
-			explicit IconButton( const Rml::String& tag )
-			    : Rml::Element( tag ) {
+			explicit IconButton( const Rml::String& tag ) : Rml::Element( tag ) {
 			}
 
 			~IconButton( ) override {
@@ -68,8 +67,9 @@ namespace p2sr {
 				if( !tip || !document || !context )
 					return;
 
-				const float         dp   = context->GetDensityIndependentPixelRatio( );
-				const Rml::Vector2f at   = GetAbsoluteOffset( Rml::BoxArea::Padding ) - document->GetAbsoluteOffset( Rml::BoxArea::Padding );
+				const float         dp = context->GetDensityIndependentPixelRatio( );
+				const Rml::Vector2f at = GetAbsoluteOffset( Rml::BoxArea::Padding ) -
+				                         document->GetAbsoluteOffset( Rml::BoxArea::Padding );
 				const Rml::Vector2f size = GetBox( ).GetSize( Rml::BoxArea::Padding );
 				const float         gap  = IsClassSet( "ghost" ) ? ghost_gap_dp : gap_dp;
 				set_px( tip, Rml::PropertyId::Width, size.x + ( reach_dp - gap ) * dp );
@@ -139,7 +139,8 @@ namespace p2sr {
 				g_tip                   = tip->GetObserverPtr( );
 				const Rml::String text  = GetAttribute< Rml::String >( tip_attribute, "" );
 				Rml::Element*     label = tip->GetFirstChild( );
-				if( auto* node = label ? rmlui_dynamic_cast< Rml::ElementText* >( label->GetFirstChild( ) ) : nullptr; node && node->GetText( ) != text )
+				if( auto* node = label ? rmlui_dynamic_cast< Rml::ElementText* >( label->GetFirstChild( ) ) : nullptr;
+				    node && node->GetText( ) != text )
 					node->SetText( text );
 				tip->SetClass( "ghost", IsClassSet( "ghost" ) );
 				// the pointer's tip waits a moment; the keyboard's shows at once.

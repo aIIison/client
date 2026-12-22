@@ -15,15 +15,28 @@ namespace p2sr::game_options {
 			return found != invalid_setting ? found : config.add( info );
 		};
 
-		m_slow_walk   = add( { slow_walk_setting, "client", movement_section, "Slow walk", "Walks at Slow walk speed while its key is held.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
-		m_slow_speed  = add( { slow_speed_setting, "client", movement_section, "Slow walk speed", "How fast you move forward, back and sideways while the Slow walk key is held; 175 is the game's normal speed.", setting_type_t::integer, slow_walk_default, 0.0, slow_walk_normal, nullptr } );
-		m_fullbright  = add( { fullbright_setting, "client", fullbright_section, "Fullbright", "Lights every surface a little, so dark rooms are easier to see.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
-		m_brightness  = add( { brightness_setting, "client", fullbright_section, "Fullbright brightness", "How much light Fullbright adds to every surface.", setting_type_t::decimal, fullbright_default, 0.0, 1.0, nullptr } );
-		const bool ok = m_slow_walk != invalid_setting && m_slow_speed != invalid_setting && m_fullbright != invalid_setting && m_brightness != invalid_setting && config.add_listener( &on_change, this );
-		m_config      = &config;
-		m_sources     = sources;
-		m_installed   = ok;
-		// Slow walk was a switch before it became a held key (#1268): one
+		m_slow_walk  = add( { slow_walk_setting, "client", movement_section, "Slow walk",
+		                      "Walks at Slow walk speed while its key is held.", setting_type_t::toggle, 0.0, 0.0, 0.0,
+		                      nullptr } );
+		m_slow_speed = add( { slow_speed_setting, "client", movement_section, "Slow walk speed",
+		                      "How fast you move forward, back and sideways while the Slow walk key is held; 175 is "
+		                      "the game's normal speed.",
+		                      setting_type_t::integer, slow_walk_default, 0.0, slow_walk_normal, nullptr } );
+
+		m_fullbright  = add( { fullbright_setting, "client", fullbright_section, "Fullbright",
+		                       "Lights every surface a little, so dark rooms are easier "
+		                        "to see.",
+		                       setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
+		m_brightness  = add( { brightness_setting, "client", fullbright_section, "Fullbright brightness",
+		                       "How much light Fullbright adds to every surface.", setting_type_t::decimal,
+		                       fullbright_default, 0.0, 1.0, nullptr } );
+		const bool ok = m_slow_walk != invalid_setting && m_slow_speed != invalid_setting &&
+		                m_fullbright != invalid_setting && m_brightness != invalid_setting &&
+		                config.add_listener( &on_change, this );
+		m_config    = &config;
+		m_sources   = sources;
+		m_installed = ok;
+		// Slow walk was a switch before it became a held key: one
 		// left on would walk slowly for good with no row to turn it off.
 		if( ok && config.saved( m_slow_walk ) != 0.0 )
 			config.set_toggle( m_slow_walk, false );
@@ -73,7 +86,8 @@ namespace p2sr::game_options {
 
 	void CvarRows::on_change( void* context, setting_id_t setting ) {
 		auto& self = *static_cast< CvarRows* >( context );
-		if( setting == self.m_slow_walk || setting == self.m_slow_speed || setting == self.m_fullbright || setting == self.m_brightness )
+		if( setting == self.m_slow_walk || setting == self.m_slow_speed || setting == self.m_fullbright ||
+		    setting == self.m_brightness )
 			self.refresh( false );
 	}
 
@@ -85,7 +99,8 @@ namespace p2sr::game_options {
 			return;
 
 		const int speed = m_config->integer( m_slow_speed );
-		update( m_walk, m_config->toggle( m_slow_walk ) && speed < slow_walk_normal, static_cast< float >( speed ), again );
+		update( m_walk, m_config->toggle( m_slow_walk ) && speed < slow_walk_normal, static_cast< float >( speed ),
+		        again );
 		update( m_light, m_config->toggle( m_fullbright ), m_config->decimal( m_brightness ), again );
 		update( m_funnel, m_funnel_off, 0.0f, again );
 	}
@@ -95,7 +110,8 @@ namespace p2sr::game_options {
 			// the values the game has now are the player's own.
 			if( !group.m_applied ) {
 				for( std::size_t index = 0; index < group.m_count; ++index ) {
-					if( !m_sources.m_read || !m_sources.m_read( m_sources.m_context, group.m_cvars[ index ], group.m_saved[ index ] ) )
+					if( !m_sources.m_read ||
+					    !m_sources.m_read( m_sources.m_context, group.m_cvars[ index ], group.m_saved[ index ] ) )
 						group.m_saved[ index ] = group.m_stock;
 				}
 			} else if( !again && group.m_sent == value ) {

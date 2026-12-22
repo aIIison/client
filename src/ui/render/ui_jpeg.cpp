@@ -12,11 +12,10 @@
 namespace p2sr {
 	namespace {
 		// the order coefficients arrive in, as indexes into the 8x8 block.
-		constexpr std::uint8_t zigzag[ 64 ]{
-		    0, 1, 8, 16, 9, 2, 3, 10, 17, 24, 32, 25, 18, 11, 4, 5,
-		    12, 19, 26, 33, 40, 48, 41, 34, 27, 20, 13, 6, 7, 14, 21, 28,
-		    35, 42, 49, 56, 57, 50, 43, 36, 29, 22, 15, 23, 30, 37, 44, 51,
-		    58, 59, 52, 45, 38, 31, 39, 46, 53, 60, 61, 54, 47, 55, 62, 63 };
+		constexpr std::uint8_t zigzag[ 64 ]{ 0,  1,  8,  16, 9,  2,  3,  10, 17, 24, 32, 25, 18, 11, 4,  5,
+		                                     12, 19, 26, 33, 40, 48, 41, 34, 27, 20, 13, 6,  7,  14, 21, 28,
+		                                     35, 42, 49, 56, 57, 50, 43, 36, 29, 22, 15, 23, 30, 37, 44, 51,
+		                                     58, 59, 52, 45, 38, 31, 39, 46, 53, 60, 61, 54, 47, 55, 62, 63 };
 
 		constexpr std::size_t  max_components{ 3 };
 		constexpr std::int32_t lookup_bits{ 9 };
@@ -121,7 +120,8 @@ namespace p2sr {
 		}
 
 		// counts are the 16 code counts per length; values follow them.
-		bool build_huffman( const std::uint8_t* counts, const std::uint8_t* values, std::size_t value_count, huffman_t& table ) {
+		bool build_huffman( const std::uint8_t* counts, const std::uint8_t* values, std::size_t value_count,
+		                    huffman_t& table ) {
 			table = { };
 			std::memcpy( table.m_values.data( ), values, value_count );
 
@@ -140,8 +140,10 @@ namespace p2sr {
 					// every lookup_bits-long prefix that starts with this code.
 					const std::int32_t shift = lookup_bits - length;
 					for( std::int32_t fill = 0; fill < ( 1 << shift ); ++fill ) {
-						table.m_lookup_length[ static_cast< std::size_t >( ( code << shift ) | fill ) ] = static_cast< std::uint8_t >( length );
-						table.m_lookup_value[ static_cast< std::size_t >( ( code << shift ) | fill ) ]  = values[ index ];
+						table.m_lookup_length[ static_cast< std::size_t >( ( code << shift ) | fill ) ] =
+						    static_cast< std::uint8_t >( length );
+						table.m_lookup_value[ static_cast< std::size_t >( ( code << shift ) | fill ) ] =
+						    values[ index ];
 					}
 				}
 				table.m_max_code[ length ] = count > 0 ? code - 1 : -1;
@@ -178,7 +180,8 @@ namespace p2sr {
 			if( size == 0 )
 				return 0;
 
-			return value < ( 1u << ( size - 1 ) ) ? static_cast< std::int32_t >( value ) - ( 1 << size ) + 1 : static_cast< std::int32_t >( value );
+			return value < ( 1u << ( size - 1 ) ) ? static_cast< std::int32_t >( value ) - ( 1 << size ) + 1
+			                                      : static_cast< std::int32_t >( value );
 		}
 
 		// the IDCT's basis: cosines[ x ][ u ] = C( u ) / 2 * cos( ( 2x + 1 ) u pi / 16 ).
@@ -189,8 +192,9 @@ namespace p2sr {
 				const double pi = 3.14159265358979323846;
 				for( int x = 0; x < 8; ++x ) {
 					for( int u = 0; u < 8; ++u ) {
-						const double scale  = u == 0 ? 1.0 / std::sqrt( 2.0 ) : 1.0;
-						m_cosines[ x ][ u ] = static_cast< float >( scale / 2.0 * std::cos( ( 2.0 * x + 1.0 ) * u * pi / 16.0 ) );
+						const double scale = u == 0 ? 1.0 / std::sqrt( 2.0 ) : 1.0;
+						m_cosines[ x ][ u ] =
+						    static_cast< float >( scale / 2.0 * std::cos( ( 2.0 * x + 1.0 ) * u * pi / 16.0 ) );
 					}
 				}
 			}
@@ -214,16 +218,16 @@ namespace p2sr {
 					for( int v = 0; v < 8; ++v )
 						sum += table.m_cosines[ y ][ v ] * rows[ v * 8 + x ];
 					const float rounded      = std::floor( sum + 0.5f );
-					target[ y * stride + x ] = static_cast< std::uint8_t >( rounded < 0.0f ? 0.0f : rounded > 255.0f ? 255.0f
-					                                                                                                 : rounded );
+					target[ y * stride + x ] = static_cast< std::uint8_t >( rounded < 0.0f     ? 0.0f
+					                                                        : rounded > 255.0f ? 255.0f
+					                                                                           : rounded );
 				}
 			}
 		}
 
 		std::uint8_t clamp_byte( float value ) noexcept {
 			const float rounded = std::floor( value + 0.5f );
-			return static_cast< std::uint8_t >( rounded < 0.0f ? 0.0f : rounded > 255.0f ? 255.0f
-			                                                                             : rounded );
+			return static_cast< std::uint8_t >( rounded < 0.0f ? 0.0f : rounded > 255.0f ? 255.0f : rounded );
 		}
 
 		struct decoder_t {
@@ -252,7 +256,8 @@ namespace p2sr {
 					return false;
 
 				for( std::size_t index = 0; index < 64; ++index )
-					decoder.m_quant[ id ][ index ] = precision ? read16( segment + offset + 1 + index * 2 ) : segment[ offset + 1 + index ];
+					decoder.m_quant[ id ][ index ] = precision ? read16( segment + offset + 1 + index * 2 )
+					                                           : segment[ offset + 1 + index ];
 				decoder.m_quant_defined[ id ] = true;
 				offset += 1 + bytes;
 			}
@@ -290,9 +295,11 @@ namespace p2sr {
 			decoder.m_height          = read16( segment + 1 );
 			decoder.m_width           = read16( segment + 3 );
 			decoder.m_component_count = segment[ 5 ];
-			if( decoder.m_width == 0 || decoder.m_height == 0 || decoder.m_width > max_image_side || decoder.m_height > max_image_side )
+			if( decoder.m_width == 0 || decoder.m_height == 0 || decoder.m_width > max_image_side ||
+			    decoder.m_height > max_image_side )
 				return false;
-			if( ( decoder.m_component_count != 1 && decoder.m_component_count != 3 ) || length < 6 + decoder.m_component_count * 3 )
+			if( ( decoder.m_component_count != 1 && decoder.m_component_count != 3 ) ||
+			    length < 6 + decoder.m_component_count * 3 )
 				return false;
 
 			for( std::size_t index = 0; index < decoder.m_component_count; ++index ) {
@@ -302,7 +309,8 @@ namespace p2sr {
 				component.m_h                 = entry[ 1 ] >> 4;
 				component.m_v                 = entry[ 1 ] & 0x0F;
 				component.m_quant             = entry[ 2 ];
-				if( component.m_h < 1 || component.m_h > 2 || component.m_v < 1 || component.m_v > 2 || component.m_quant > 3 )
+				if( component.m_h < 1 || component.m_h > 2 || component.m_v < 1 || component.m_v > 2 ||
+				    component.m_quant > 3 )
 					return false;
 			}
 			// a single component is coded block by block whatever its factors say.
@@ -311,15 +319,20 @@ namespace p2sr {
 				decoder.m_components[ 0 ].m_v = 1;
 			}
 			for( std::size_t index = 0; index < decoder.m_component_count; ++index ) {
-				decoder.m_max_h = decoder.m_components[ index ].m_h > decoder.m_max_h ? decoder.m_components[ index ].m_h : decoder.m_max_h;
-				decoder.m_max_v = decoder.m_components[ index ].m_v > decoder.m_max_v ? decoder.m_components[ index ].m_v : decoder.m_max_v;
+				decoder.m_max_h = decoder.m_components[ index ].m_h > decoder.m_max_h
+				                      ? decoder.m_components[ index ].m_h
+				                      : decoder.m_max_h;
+				decoder.m_max_v = decoder.m_components[ index ].m_v > decoder.m_max_v
+				                      ? decoder.m_components[ index ].m_v
+				                      : decoder.m_max_v;
 			}
 			decoder.m_frame = true;
 
 			return true;
 		}
 
-		bool decode_block( BitReader& bits, decoder_t& decoder, component_t& component, std::uint8_t* target, std::size_t stride ) {
+		bool decode_block( BitReader& bits, decoder_t& decoder, component_t& component, std::uint8_t* target,
+		                   std::size_t stride ) {
 			const huffman_t& dc_table = decoder.m_dc[ static_cast< std::size_t >( component.m_dc_table ) ];
 			const huffman_t& ac_table = decoder.m_ac[ static_cast< std::size_t >( component.m_ac_table ) ];
 			const auto&      quant    = decoder.m_quant[ static_cast< std::size_t >( component.m_quant ) ];
@@ -351,7 +364,8 @@ namespace p2sr {
 				if( index > 63 || size > 10 )
 					return false;
 
-				coefficients[ zigzag[ index ] ] = static_cast< float >( extend( bits.take( size ), size ) * quant[ static_cast< std::size_t >( index ) ] );
+				coefficients[ zigzag[ index ] ] = static_cast< float >( extend( bits.take( size ), size ) *
+				                                                        quant[ static_cast< std::size_t >( index ) ] );
 				++index;
 			}
 			inverse_dct( coefficients, target, stride );
@@ -360,7 +374,8 @@ namespace p2sr {
 		}
 
 		// the scan header at segment, then its entropy-coded data from data_offset.
-		bool read_scan( decoder_t& decoder, const std::uint8_t* segment, std::size_t length, const std::uint8_t* data, std::size_t size, std::size_t data_offset ) {
+		bool read_scan( decoder_t& decoder, const std::uint8_t* segment, std::size_t length, const std::uint8_t* data,
+		                std::size_t size, std::size_t data_offset ) {
 			if( !decoder.m_frame || decoder.m_scanned || length < 1 )
 				return false;
 
@@ -385,8 +400,10 @@ namespace p2sr {
 
 				out->m_dc_table = segment[ 2 + index * 2 ] >> 4;
 				out->m_ac_table = segment[ 2 + index * 2 ] & 0x0F;
-				if( out->m_dc_table > 3 || out->m_ac_table > 3 || !decoder.m_dc[ static_cast< std::size_t >( out->m_dc_table ) ].m_defined ||
-				    !decoder.m_ac[ static_cast< std::size_t >( out->m_ac_table ) ].m_defined || !decoder.m_quant_defined[ static_cast< std::size_t >( out->m_quant ) ] )
+				if( out->m_dc_table > 3 || out->m_ac_table > 3 ||
+				    !decoder.m_dc[ static_cast< std::size_t >( out->m_dc_table ) ].m_defined ||
+				    !decoder.m_ac[ static_cast< std::size_t >( out->m_ac_table ) ].m_defined ||
+				    !decoder.m_quant_defined[ static_cast< std::size_t >( out->m_quant ) ] )
 					return false;
 			}
 
@@ -398,7 +415,9 @@ namespace p2sr {
 				component_t& component = decoder.m_components[ index ];
 				component.m_width      = mcus_across * component.m_h * 8;
 				component.m_height     = mcus_down * component.m_v * 8;
-				component.m_plane.assign( static_cast< std::size_t >( component.m_width ) * static_cast< std::size_t >( component.m_height ), 0 );
+				component.m_plane.assign( static_cast< std::size_t >( component.m_width ) *
+				                              static_cast< std::size_t >( component.m_height ),
+				                          0 );
 				component.m_dc = 0;
 			}
 
@@ -419,10 +438,11 @@ namespace p2sr {
 					component_t& component = decoder.m_components[ index ];
 					for( std::int32_t block_y = 0; block_y < component.m_v; ++block_y ) {
 						for( std::int32_t block_x = 0; block_x < component.m_h; ++block_x ) {
-							const std::size_t x      = static_cast< std::size_t >( ( mcu_x * component.m_h + block_x ) * 8 );
-							const std::size_t y      = static_cast< std::size_t >( ( mcu_y * component.m_v + block_y ) * 8 );
+							const std::size_t x = static_cast< std::size_t >( ( mcu_x * component.m_h + block_x ) * 8 );
+							const std::size_t y = static_cast< std::size_t >( ( mcu_y * component.m_v + block_y ) * 8 );
 							const std::size_t stride = static_cast< std::size_t >( component.m_width );
-							if( !decode_block( bits, decoder, component, &component.m_plane[ y * stride + x ], stride ) )
+							if( !decode_block( bits, decoder, component, &component.m_plane[ y * stride + x ],
+							                   stride ) )
 								return false;
 						}
 					}
@@ -438,18 +458,24 @@ namespace p2sr {
 		void convert( const decoder_t& decoder, image_t& out ) {
 			out.m_width  = decoder.m_width;
 			out.m_height = decoder.m_height;
-			out.m_pixels.resize( static_cast< std::size_t >( decoder.m_width ) * static_cast< std::size_t >( decoder.m_height ) * 4 );
+			out.m_pixels.resize( static_cast< std::size_t >( decoder.m_width ) *
+			                     static_cast< std::size_t >( decoder.m_height ) * 4 );
 
 			const auto sample = [ & ]( std::size_t which, std::int32_t x, std::int32_t y ) {
 				const component_t& component = decoder.m_components[ which ];
 				const std::int32_t source_x  = x * component.m_h / decoder.m_max_h;
 				const std::int32_t source_y  = y * component.m_v / decoder.m_max_v;
-				return static_cast< float >( component.m_plane[ static_cast< std::size_t >( source_y ) * static_cast< std::size_t >( component.m_width ) + static_cast< std::size_t >( source_x ) ] );
+				return static_cast< float >( component.m_plane[ static_cast< std::size_t >( source_y ) *
+				                                                    static_cast< std::size_t >( component.m_width ) +
+				                                                static_cast< std::size_t >( source_x ) ] );
 			};
 
 			for( std::int32_t y = 0; y < decoder.m_height; ++y ) {
 				for( std::int32_t x = 0; x < decoder.m_width; ++x ) {
-					std::uint8_t* pixel = &out.m_pixels[ ( static_cast< std::size_t >( y ) * static_cast< std::size_t >( decoder.m_width ) + static_cast< std::size_t >( x ) ) * 4 ];
+					std::uint8_t* pixel = &out.m_pixels[ ( static_cast< std::size_t >( y ) *
+					                                           static_cast< std::size_t >( decoder.m_width ) +
+					                                       static_cast< std::size_t >( x ) ) *
+					                                     4 ];
 					const float   luma  = sample( 0, x, y );
 					if( decoder.m_component_count == 1 ) {
 						pixel[ 0 ] = pixel[ 1 ] = pixel[ 2 ] = clamp_byte( luma );
@@ -457,8 +483,8 @@ namespace p2sr {
 						const float blue_difference = sample( 1, x, y ) - 128.0f;
 						const float red_difference  = sample( 2, x, y ) - 128.0f;
 						pixel[ 0 ]                  = clamp_byte( luma + 1.402f * red_difference );
-						pixel[ 1 ]                  = clamp_byte( luma - 0.344136f * blue_difference - 0.714136f * red_difference );
-						pixel[ 2 ]                  = clamp_byte( luma + 1.772f * blue_difference );
+						pixel[ 1 ] = clamp_byte( luma - 0.344136f * blue_difference - 0.714136f * red_difference );
+						pixel[ 2 ] = clamp_byte( luma + 1.772f * blue_difference );
 					}
 					pixel[ 3 ] = 255;
 				}

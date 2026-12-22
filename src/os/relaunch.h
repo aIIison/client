@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <string>
 
-// starting the game again from inside it (#1019): the boot binary with its
+// starting the game again from inside it: the boot binary with its
 // own command line, as a process of its own that waits for this one to
 // exit before it starts the game. the boot step remembers its path and
 // command line in the environment for the core (remember_boot), and waits

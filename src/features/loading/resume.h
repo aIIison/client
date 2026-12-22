@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <string>
 
-// the one-click restarts (#1019): instant savestates can only change at a
+// the one-click restarts: instant savestates can only change at a
 // start, so Restart for runs and Restart with instant savestates quit the
 // game and have the boot step start it again. Where the player was goes in
 // a resume file in the user data folder, which the next start reads once
@@ -46,8 +46,8 @@ namespace p2sr::game_restart {
 		run_mode_t   m_mode{ run_mode_t::run };  // the mode the next start lands in
 		std::string  m_map;                      // the map played; empty at the menu
 		bool         m_challenge{ };             // that map ran in challenge mode
-		std::string  m_screen;                   // at the menu: the client screen on top (its id), empty for the main menu
-		std::string  m_chamber;                  // that screen's selected chamber or map, if any
+		std::string  m_screen;   // at the menu: the client screen on top (its id), empty for the main menu
+		std::string  m_chamber;  // that screen's selected chamber or map, if any
 		coop_t       m_coop{ coop_t::none };
 		player_t     m_players[ max_players ]{ };
 		std::size_t  m_player_count{ };  // players in m_players: none at the menu

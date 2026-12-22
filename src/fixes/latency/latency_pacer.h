@@ -2,7 +2,7 @@
 
 namespace p2sr {
 
-	// Low latency's pacing on every GPU (#1168), in the spirit of LatencyFleX:
+	// Low latency's pacing on every GPU, in the spirit of LatencyFleX:
 	// when frames back up behind the GPU or the display, start each frame
 	// later instead, before the game reads its input, so the frame reaches
 	// DXVK just as there is room for it. the waiting moves from after the

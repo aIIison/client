@@ -18,7 +18,7 @@
 #include <string>
 #include <vector>
 
-// the client's demo data (#583, #1018): every demo the game records, the
+// the client's demo data: every demo the game records, the
 // client's or not, carries what a verifier needs, in the moderators'
 // Plugin Demo Data format (stamp_format.h). At the start of each demo file
 // (a recording that goes through level changes has one per level) the
@@ -80,7 +80,7 @@ namespace p2sr::demos {
 		run_mode::badge_t                            m_badge;  // the run badge now
 	};
 
-	// the single player start chosen now when it loads a save (#1344): the
+	// the single player start chosen now when it loads a save: the
 	// start's id, the time it gives a run and the save file's path.
 	struct stamp_run_save_t {
 		const char*  m_start{ };
@@ -100,7 +100,7 @@ namespace p2sr::demos {
 		std::string                m_version;         // the client's version
 		std::vector< std::string > m_binaries;        // the client's own files, for their checksum
 		std::string                m_client_library;  // the core library: the record lists it as client_name
-		JobQueue*                  m_files{ };        // where signatures are appended (Demos' worker); null: the stamps' own
+		JobQueue*                  m_files{ };  // where signatures are appended (Demos' worker); null: the stamps' own
 		// the Portal 2 folder, empty until the game's engine is loaded; the
 		// worker asks again until it knows. null: no game files are checked.
 		std::string ( *m_game_root )( ){ };
@@ -124,27 +124,27 @@ namespace p2sr::demos {
 		// badge's), with m_context. null: "off".
 		bool ( *m_test_mode )( void* context ){ };
 
-		// the client settings outside the console the demos record (#1020);
+		// the client settings outside the console the demos record;
 		// without a Config, none.
 		recorded_settings_t m_settings{ };
 
-		// the modpacks mounted now, first wins, with m_context (#1013). null:
+		// the modpacks mounted now, first wins, with m_context. null:
 		// none.
 		void ( *m_modpacks )( void* context, std::vector< stamp::modpack_t >& packs ){ };
 
-		// the Settings rows' values by place holding now, with m_context
-		// (#1339): written at each file's start. null: none.
+		// the Settings rows' values by place holding now, with m_context:
+		// written at each file's start. null: none.
 		void ( *m_places )( void* context, std::vector< stamp::place_t >& places ){ };
 
 		// the paused ticks the fullgame timer has counted in its running (or
-		// last) run, with m_context: a pause's record carries what it added
-		// (#1341). null: no pause is timed.
+		// last) run, with m_context: a pause's record carries what it added.
+		// null: no pause is timed.
 		std::int32_t ( *m_timed_pause_ticks )( void* context ){ };
 
 		// the save start chosen for fullgame runs, with m_context: true and
 		// save filled when the chosen start loads a save. a run that starts
 		// with it records the start, its ticks and the save's hash in every
-		// file (#1344). null: none.
+		// file. null: none.
 		bool ( *m_run_save )( void* context, stamp_run_save_t& save ){ };
 	};
 
@@ -224,17 +224,17 @@ namespace p2sr::demos {
 		}
 
 		// what is mounted of the modpacks may have changed: a recording
-		// writes the list again when it did (#1013). Called on the modpacks'
+		// writes the list again when it did. Called on the modpacks'
 		// changes, never per frame.
 		void modpacks_changed( );
 
 		// a key's press or release in Run mode that ran Action commands
-		// (#1342, stamp::input): at the recording's tick, only while a demo
+		// (stamp::input): at the recording's tick, only while a demo
 		// file takes data. Called on key events, never per frame.
 		void input( bool pressed, const char* key, const char* actions );
 
-		// the client started or stopped a row's value by place by itself
-		// (#1339): written at its tick, or at the next file's start. Called
+		// the client started or stopped a row's value by place by itself:
+		// written at its tick, or at the next file's start. Called
 		// at map loads, level starts and ends and mode changes, never per frame.
 		void place_changed( const stamp::place_t& change );
 
@@ -337,7 +337,7 @@ namespace p2sr::demos {
 
 		// the timer run going, for the result message.
 		bool                                  m_running{ };
-		stamp::MessageWriter                  m_run_save{ };  // the running run's save start (#1344)
+		stamp::MessageWriter                  m_run_save{ };  // the running run's save start
 		bool                                  m_has_run_save{ };
 		timer_kind_t                          m_timer{ };
 		std::array< segment_t, max_segments > m_segments{ };
@@ -351,7 +351,7 @@ namespace p2sr::demos {
 		// what waits for the demo to take data again.
 		std::array< stamp::MessageWriter, max_queued > m_queued{ };
 		std::size_t                                    m_queued_count{ };
-		// what the wait had no room for (#1345): how many, and the level
+		// what the wait had no room for: how many, and the level
 		// change it was across, written once the next file takes data.
 		std::uint32_t m_dropped{ };
 		char          m_dropped_from[ 64 ]{ };

@@ -15,8 +15,9 @@ namespace p2sr::game {
 		// fix not ported to Linux: it stays off, and the note says why.
 		fixes_signatures_t portal2_linux( ) noexcept {
 			fixes_signatures_t signatures{ };
+			// clang-format off: a byte pattern stays one line.
 
-			// frame limiter (#212): CEngine::Frame's clear of the accumulated
+			// frame limiter: CEngine::Frame's clear of the accumulated
 			// interval at the end of its run branch, mov dword [ebx+18h], 0,
 			// then its epilogue. CEngine is in ebx here; the target interval
 			// is the out-parameter local at [ebp-1Ch] the limiter check fills.
@@ -25,12 +26,12 @@ namespace p2sr::game {
 			signatures.frame_complete_length = 7;
 			signatures.frame_host_register   = offsetof( os::registers_t, m_ebx );
 			signatures.frame_target_local    = 0x1c;
-			// push dword [ebx+18h]; call <host frame> (#580, #594): the float
+			// push dword [ebx+18h]; call <host frame>: the float
 			// goes on the stack as one dword, a cdecl void (float) as on
 			// Windows.
 			signatures.frame_host_call      = "83 EC 0C FF 73 18 E8 ? ? ? ? 8B 53 08 83 C4 10 E9";
 			signatures.xref_frame_host_call = 6;
-			// the precise wait and Low latency's pacing (#1171): the call to
+			// the precise wait and Low latency's pacing: the call to
 			// the fps_max check, (CEngine*, float accumulated, float* target)
 			// on the stack. CEngine::Frame stores Plat_FloatTime's time at
 			// [ebx+10h] and at [ebx+1Ch]: GCC aligns the double to 4 bytes,
@@ -41,7 +42,7 @@ namespace p2sr::game {
 			signatures.frame_current_time    = 0x10;
 			signatures.float_time_export     = "Plat_FloatTime";
 
-			// flashlight buckets (#214): ClearAllFlashlightMaterialBuckets is
+			// flashlight buckets: ClearAllFlashlightMaterialBuckets is
 			// inlined at the end of two CShadowMgr functions (engine.so
 			// 0x5317c0 and 0x531660), with the shadow manager in ebx. The first
 			// signature (0x5317fb, after the 0x5317c0 function's own reset)
@@ -57,7 +58,7 @@ namespace p2sr::game {
 			signatures.flashlight_bucket_flush_second_epilogue = 0x5e;
 			signatures.flashlight_bucket_flush_push            = 0x53;  // push ebx
 
-			// shadow depth reuse (#215): CViewRender::Render (its prologue; the
+			// shadow depth reuse: CViewRender::Render (its prologue; the
 			// only vtable that holds it is CViewRender's), whose slots 5, 6 and
 			// 29 are Render, RenderView and UpdateShadowDepthTexture as on
 			// Windows; the per-view function that stores gpGlobals->framecount
@@ -70,7 +71,7 @@ namespace p2sr::game {
 			signatures.globals_frame           = "A1 ? ? ? ? 83 EC 0C 8B 40 04 83 E8 01 A3 ? ? ? ? A1 ? ? ? ? 8B 10 50 FF 52 38";
 			signatures.xref_globals_pointer    = 1;
 
-			// projected shadow cache (#213), client.so: a call that passes the
+			// projected shadow cache, client.so: a call that passes the
 			// CClientShadowMgr singleton (0x193b9c0), whose vtable (0x121b548)
 			// has GCC's destructor pair, so UpdateProjectedTexture is slot 25
 			// and DestroyShadow 18 (Windows 24 and 17); UpdateProjectedTexture's
@@ -116,7 +117,7 @@ namespace p2sr::game {
 			signatures.current_view_id_store  = "0F B6 05 ? ? ? ? C3 8D B4 26 00 00 00 00 90 A1 ? ? ? ? C3";
 			signatures.xref_current_view_id   = 17;
 
-			// queued frames (#216, materialsystem.so): GCC's EndFrame,
+			// queued frames (materialsystem.so): GCC's EndFrame,
 			// BeginFrame and ForceSingleThreaded; the render-data allocator,
 			// which reads the stack index ( mov esi, [index] ) and the stacks
 			// ( lea ecx, [eax + stacks] ); CMemoryStack's Init and Term. GCC
@@ -140,7 +141,7 @@ namespace p2sr::game {
 			signatures.event_wait_export  = "_ZN17CThreadSyncObject4WaitEj";
 			signatures.mem_alloc_export   = "g_pMemAlloc";
 
-			// hold_fov (#232, docs/re/fov.md): client.so keeps the layout
+			// hold_fov (docs/re/fov.md): client.so keeps the layout
 			// update as one function, so there is no second copy. three lazy
 			// ConVarRefs are built in it; the one named "cl_fov" is used. the
 			// SetValue is a cdecl call whose caller pops the arguments, so
@@ -156,7 +157,7 @@ namespace p2sr::game {
 			signatures.fov_write_call     = 14;
 			signatures.fov_write_skip     = "90 90 90";
 
-			// the cl_viewmodelfov write right after it (#248): built the same
+			// the cl_viewmodelfov write right after it: built the same
 			// way, a cdecl call too.
 			signatures.viewmodel_fov_cvar_ref       = signatures.fov_cvar_ref;
 			signatures.xref_viewmodel_fov_cvar_name = signatures.xref_fov_cvar_name;
@@ -166,7 +167,7 @@ namespace p2sr::game {
 			signatures.viewmodel_fov_write_call     = 13;
 			signatures.viewmodel_fov_write_skip     = "90 90 90";
 
-			// hide_coop_score (#347, docs/re/coop_hud.md): the copy of the
+			// hide_coop_score (docs/re/coop_hud.md): the copy of the
 			// panel's ShouldDraw in its CHudElement vtable (slot 12), whole,
 			// and the alignment and first bytes after it. GCC also emits the
 			// same body for the panel's own vtable right before it; only the
@@ -175,19 +176,19 @@ namespace p2sr::game {
 			    "A1 ? ? ? ? 85 C0 74 3F 83 EC 18 8B 10 50 FF 92 88 00 00 00 83 C4 10 84 C0 75 0C 31 C0 83 C4 0C C3 8D B6 00 00 00 00 A1 ? ? ? ? 83 EC 0C 8B 10 50 FF 92 "
 			    "10 01 00 00 83 C4 10 83 F0 01 83 C4 0C C3 8D 74 26 00 90 31 C0 C3 8D 74 26 00 90 53 83 EC 20";
 
-			// stock_cm_timer (#492, #514, docs/re/cm_hud.md): slot 12 of the
+			// stock_cm_timer (docs/re/cm_hud.md): slot 12 of the
 			// panel's primary vtable (CHudElement is its primary base, so GCC
 			// emits no second copy), whole, and the alignment and first bytes
 			// after it. Another panel's ShouldDraw has the same bytes; only
 			// the next function's start (mov eax, imm32) tells them apart.
 			signatures.cm_stats_should_draw = "53 83 EC 14 8B 5C 24 1C 53 E8 ? ? ? ? 83 C4 10 84 C0 75 0B 83 C4 08 31 C0 5B C3 8D 74 26 00 89 5C 24 10 83 C4 08 5B E9 ? ? ? ? 66 90 90 B8";
 
-			// hide_sar_chat (#347): MsgFunc_SayText2's prologue, up to its
+			// hide_sar_chat: MsgFunc_SayText2's prologue, up to its
 			// loads of the bf_read's next word and end (ebx is the bf_read,
 			// the second stack argument). the bf_read fields are Windows'.
 			signatures.chat_say_text2 = "55 57 56 53 81 EC 1C 1B 00 00 8B 9C 24 34 1B 00 00 8B 43 14 8B 53 10 83 F8 07 89 54 24 04 0F 8F ? ? ? ? 8B 73 1C 8B 4B 18";
 
-			// ugc_download_guard (#364, docs/re/steam_ugc.md): the workshop
+			// ugc_download_guard (docs/re/steam_ugc.md): the workshop
 			// manager's update, the same function as on Windows (the query queue
 			// sits at +0x74 there). the first 8 bytes (push ebx; sub esp, 8;
 			// mov ebx, [esp + 0x10]) move to the trampoline.
@@ -204,7 +205,7 @@ namespace p2sr::game {
 			    "18 51 FF B3 ? ? ? ? FF B3 ? ? ? ? 56 FF 50 68";
 			signatures.ugc_download_finished_prologue = 10;
 
-			// partner_view_fps (#541, docs/re/fixes.md): CViewRender keeps its
+			// partner_view_fps (docs/re/fixes.md): CViewRender keeps its
 			// CViewSetup per slot at +4, 0x104 apart (GetViewSetup, slot 12),
 			// and GetSplitScreenViewPlayer is the same test GCC's way: the
 			// local-slot mask's operand at +19, the remote players' at +28.
@@ -212,19 +213,19 @@ namespace p2sr::game {
 			signatures.xref_split_view_local_mask     = 19;
 			signatures.xref_split_view_remote_players = 28;
 
-			// no_focus_sleep (#563, #565): InputSystemVersion001's slot 33, as
+			// no_focus_sleep: InputSystemVersion001's slot 33, as
 			// on Windows; it hands the wait to the launcher's SDL manager,
 			// which waits for SDL events that long.
 			signatures.input_system_interface = "InputSystemVersion001";
 			signatures.sleep_until_input_slot = 33;
 
-			// help text in full (#1630, docs/re/console.md): "%-80s - %.80s\n",
+			// help text in full (docs/re/console.md): "%-80s - %.80s\n",
 			// Windows' text; not checked against the Linux binaries.
 			signatures.help_format      = "25 2D 38 30 73 20 2D 20 25 2E 38 30 73 0A 00";
 			signatures.help_format_text = 8;
 			signatures.help_format_full = "25 73 0A 00";
 
-			// no_weapon_sway (#546, #552, docs/re/viewmodel.md):
+			// no_weapon_sway (docs/re/viewmodel.md):
 			// CalcViewModelLag from its entry through AngleVectors, the
 			// gpGlobals->frametime test and the first m_vecLastFacing read
 			// (+0xda0). C_PredictedViewModel's override only jumps here, so
@@ -233,7 +234,7 @@ namespace p2sr::game {
 			                                   "F3 0F 10 40 10 0F 2E C1 7A ? 0F 2F C1 75 ? 83 C4 24 5B 5E C3 F3 0F 10 64 24 18 F3 0F 10 74 24 14 0F 28 D4 F3 0F 10 AE A0 0D 00 00";
 			signatures.view_model_lag_return = "C3";
 
-			// no_viewmodel_shadow (#546, #552): AddShadowToReceiver's frame
+			// no_viewmodel_shadow: AddShadowToReceiver's frame
 			// setup, its arguments and its shadow lookup (the handle times the
 			// 0x114 entry size, the shadow array at +0x2c); push ebp ... push
 			// ebx, 6 bytes, move to the trampoline. GetModel is the
@@ -241,7 +242,7 @@ namespace p2sr::game {
 			signatures.shadow_add_to_receiver          = "55 89 E5 57 56 53 83 EC 44 8B 45 0C 8B 5D 08 8B 55 14 8B 75 10 89 45 C8 0F B7 C0 8B 7B 2C 89 45 D4 69 C0 14 01 00 00";
 			signatures.shadow_add_to_receiver_prologue = 6;
 
-			// fix_viewmodel (#546, #552): CreateViewModel's check of the
+			// fix_viewmodel: CreateViewModel's check of the
 			// handle it already has; the entity list's address is the operand
 			// at 3, m_hViewModel's offset (0xe1c) the one at 19. GCC puts the
 			// entity creation in a helper it jumps to. m_hActiveWeapon is
@@ -252,7 +253,7 @@ namespace p2sr::game {
 			signatures.xref_player_view_models  = 19;
 			signatures.xref_server_entity_list  = 3;
 
-			// send_heavy_entities (#547, #556, docs/re/server_fixes.md): IsInPVS
+			// send_heavy_entities (docs/re/server_fixes.md): IsInPVS
 			// from its entry through its look at the PVS info's second area
 			// (+0x1a) and the transmit info's area count (+0x2010). the first
 			// 6 bytes (push ebp; push edi; push esi; push ebx; xor ebx, ebx)
@@ -260,13 +261,13 @@ namespace p2sr::game {
 			signatures.network_property_in_pvs          = "55 57 56 53 31 DB 83 EC 0C 8B 74 24 20 8B 7C 24 24 66 83 7E 1A 00 8B 87 10 20 00 00 89 C2 0F 85";
 			signatures.network_property_in_pvs_prologue = 6;
 
-			// prevent_ehm and custom_ehm (#547, #556): OnRemoveEntity, whole up
+			// prevent_ehm and custom_ehm: OnRemoveEntity, whole up
 			// to its counter updates (+0x3001c and +0x30018). the list's
 			// entries are laid out as on Windows; GCC passes the CBaseHandle
 			// argument through a pointer (entity_handle_t).
 			signatures.entity_list_on_remove = "53 83 EC 08 8B 44 24 14 8B 5C 24 10 8B 10 8B 52 18 81 FA ? ? ? ? 75 ? 8B 40 24 85 C0 74 ? 83 AB 1C 00 03 00 01 83 AB 18 00 03 00 01";
 
-			// keep_steam_logon (#547, #556): CSteam3Server's deny helper's frame
+			// keep_steam_logon: CSteam3Server's deny helper's frame
 			// setup and arguments up to its reason switch; the first 7 bytes
 			// (push ebp; push edi; push esi; push ebx; sub esp, 0x2c) move to
 			// the trampoline. and CSteam3Client's constructor storing the
@@ -280,7 +281,7 @@ namespace p2sr::game {
 			signatures.xref_steam_client_deny_vtable = 3;
 			signatures.steam_callback_run_slot       = 0;
 
-			// frametime_uncap (#579, #581, docs/re/frametime.md):
+			// frametime_uncap (docs/re/frametime.md):
 			// Host_AccumulateTime's 1x clamp, from the -tools branch's 2.0
 			// ceiling through the floor's comparison (comisd against the double
 			// 0.001, operand at 37) and the floor's load (movss of the float
@@ -293,7 +294,7 @@ namespace p2sr::game {
 			signatures.xref_frametime_floor = 37;
 			signatures.frametime_floor_skip = "EB 06";
 
-			// coop_spawn_fix (#624, #630, docs/re/coop_spawn.md): CPortal_Player's
+			// coop_spawn_fix (docs/re/coop_spawn.md): CPortal_Player's
 			// constructor where it stores its vtable (operand at 8) and the
 			// next three vtables of its bases; GCC inlines the base
 			// constructors, so the match is in the middle. the vtable's slots
@@ -312,7 +313,7 @@ namespace p2sr::game {
 			signatures.xref_client_state_last_command_ack = 18;
 			signatures.xref_client_state_server_tick      = 29;
 
-			// ss_fullscreen_active (#772, docs/re/splitscreen.md): the
+			// ss_fullscreen_active (docs/re/splitscreen.md): the
 			// split-screen layout from its start (push ebp; xor edx, edx;
 			// mov ebp, esp: 5 bytes moved) through its first store of the
 			// whole screen's rect, of x, with its address at +0x32.
@@ -320,7 +321,7 @@ namespace p2sr::game {
 			signatures.splitscreen_layout_prologue = 5;
 			signatures.xref_splitscreen_full_rect  = 0x32;
 
-			// crosshair_pixels (#773): CHUDQuickInfo::ApplySchemeSettings
+			// crosshair_pixels: CHUDQuickInfo::ApplySchemeSettings
 			// through its stores of the crosshair sizes (10, 6, 10, 1.0f).
 			signatures.crosshair_apply_scheme       = "53 83 EC 10 8B 5C 24 18 FF 74 24 1C 53 E8 ? ? ? ? 8B 03 C7 83 ? ? ? ? 0A 00 00 00 C7 83 ? ? ? ? 06 00 00 00 C7 83 ? ? ? ? 0A 00 00 00 C7 83 ? ? ? ? 00 00 80 3F";
 			signatures.xref_crosshair_dot_gap       = 0x16;
@@ -328,13 +329,13 @@ namespace p2sr::game {
 			signatures.xref_crosshair_bracket_y     = 0x2a;
 			signatures.xref_crosshair_bracket_scale = 0x34;
 
-			// custom_crosshair (#774): the dots' helper (this, colour,
+			// custom_crosshair: the dots' helper (this, colour,
 			// alpha) from push ebp; push edi; push esi; push ebx; sub esp,
 			// 1Ch (7 bytes moved) through its screen centre.
 			signatures.crosshair_dots          = "55 57 56 53 83 EC 1C F3 0F 10 44 24 38 8B 6C 24 30 8B 7C 24 34 F3 0F 11 44 24 0C E8 ? ? ? ? 89 C2 C1 EA 1F 8D 34 02 E8";
 			signatures.crosshair_dots_prologue = 7;
 
-			// the server plugin block (#933, #942): the vdf's "file" read
+			// the server plugin block: the vdf's "file" read
 			// (KeyValues::GetString( kv, "file", "" )) and the call it feeds,
 			// in CServerPlugin::LoadPlugins; the callee is LoadPlugin( this,
 			// file ), cdecl, from its start through its CPlugin's
@@ -343,7 +344,7 @@ namespace p2sr::game {
 			signatures.xref_server_plugin_load_call = 43;
 			signatures.server_plugin_load           = "57 56 53 83 EC 1C 8B 74 24 2C 68 90 00 00 00 E8 ? ? ? ? C7 80 84 00 00 00 00 00 00 00 89 C3 C7 80 8C 00 00 00 00 00 00 00 C6 80 80 00 00 00 00 C6 00 00";
 
-			// no_small_angle_decay (#1289, docs/re/angle_decay.md):
+			// no_small_angle_decay (docs/re/angle_decay.md):
 			// C_Paint_Input::ApplyMouse from push ebp; push edi; push esi;
 			// push ebx; sub esp, 0B8h (10 bytes moved) through
 			// GetLocalPlayer( -1 ) (+1Ah), the portal-local data's call (+30h)
@@ -364,6 +365,7 @@ namespace p2sr::game {
 			// not ported (docs/re/fixes.md, "Linux"): shadow_depth_reuse and
 			// shadow_depth_fps install only with shadow_cache; xinput_throttle
 			// doesn't apply (no XInput).
+			// clang-format on
 			return signatures;
 		}
 

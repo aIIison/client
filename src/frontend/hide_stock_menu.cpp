@@ -120,7 +120,7 @@ namespace p2sr {
 
 		// the client's loading screen draws over everything, so the panels
 		// stay as they are. hiding them at the start of a load in a map
-		// stalls the game in that load's first repaint (#172).
+		// stalls the game in that load's first repaint.
 		m_load_kept = client_screen;
 		if( !client_screen && m_hiding ) {
 			// frames don't run during the load, so this is the only chance

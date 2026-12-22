@@ -33,8 +33,7 @@ namespace p2sr {
 
 		class GraphElement final : public Rml::Element {
 		public:
-			explicit GraphElement( const Rml::String& tag )
-			    : Rml::Element( tag ) {
+			explicit GraphElement( const Rml::String& tag ) : Rml::Element( tag ) {
 			}
 
 		protected:
@@ -93,7 +92,9 @@ namespace p2sr {
 				add_quad( mesh, first, first + 1, first + 2, first + 3 );
 
 				const Rml::Variant* attribute = GetAttribute( "values" );
-				const Rml::String*  values    = attribute && attribute->GetType( ) == Rml::Variant::STRING ? &attribute->GetReference< Rml::String >( ) : nullptr;
+				const Rml::String*  values    = attribute && attribute->GetType( ) == Rml::Variant::STRING
+				                                    ? &attribute->GetReference< Rml::String >( )
+				                                    : nullptr;
 				if( values && values->size( ) >= 2 ) {
 					// the line stays inside the box at the top and the bottom.
 					const float half  = line_width * dp * 0.5f;
@@ -102,7 +103,8 @@ namespace p2sr {
 					const float step  = size.x / static_cast< float >( values->size( ) - 1 );
 					const auto  point = [ & ]( std::size_t index ) {
                         const float fraction = graph_fraction( ( *values )[ index ] );
-                        return Rml::Vector2f{ step * static_cast< float >( index ), inset + ( size.y - 2.0f * inset ) * ( 1.0f - fraction ) };
+                        return Rml::Vector2f{ step * static_cast< float >( index ),
+                                              inset + ( size.y - 2.0f * inset ) * ( 1.0f - fraction ) };
 					};
 
 					std::size_t start = 0;
@@ -126,13 +128,16 @@ namespace p2sr {
 			// the fill's strength goes with the height alone, the same in
 			// every column, so a spike leaves no streak in it.
 			template < typename point_fn_t >
-			static void add_run( Rml::Mesh& mesh, const point_fn_t& point, std::size_t start, std::size_t end, float bottom, float half, float edge, Rml::Colourb colour, float opacity ) {
+			static void add_run( Rml::Mesh& mesh, const point_fn_t& point, std::size_t start, std::size_t end,
+			                     float bottom, float half, float edge, Rml::Colourb colour, float opacity ) {
 				const Rml::ColourbPremultiplied line       = colour.ToPremultiplied( opacity );
 				const Rml::ColourbPremultiplied none       = colour.ToPremultiplied( 0.0f );
 				const int                       fill_first = static_cast< int >( mesh.vertices.size( ) );
 				for( std::size_t index = start; index < end; ++index ) {
 					const Rml::Vector2f at = point( index );
-					add_vertex( mesh, at, colour.ToPremultiplied( opacity * fill_alpha * std::clamp( 1.0f - at.y / bottom, 0.0f, 1.0f ) ) );
+					add_vertex( mesh, at,
+					            colour.ToPremultiplied( opacity * fill_alpha *
+					                                    std::clamp( 1.0f - at.y / bottom, 0.0f, 1.0f ) ) );
 					add_vertex( mesh, { at.x, bottom }, none );
 					if( index > start ) {
 						const int vertex = fill_first + static_cast< int >( ( index - start ) * 2 );
@@ -145,10 +150,12 @@ namespace p2sr {
 				const int line_first = static_cast< int >( mesh.vertices.size( ) );
 				for( std::size_t index = start; index < end; ++index ) {
 					const Rml::Vector2f at     = point( index );
-					const Rml::Vector2f before = index > start ? normalized( at - point( index - 1 ) ) : normalized( point( index + 1 ) - at );
+					const Rml::Vector2f before = index > start ? normalized( at - point( index - 1 ) )
+					                                           : normalized( point( index + 1 ) - at );
 					const Rml::Vector2f after  = index + 1 < end ? normalized( point( index + 1 ) - at ) : before;
 					const Rml::Vector2f across = normalized( { -( before.y + after.y ), before.x + after.x } );
-					const float         cosine = std::max( std::fabs( across.x * -before.y + across.y * before.x ), 1.0f / miter_limit );
+					const float         cosine = std::max( std::fabs( across.x * -before.y + across.y * before.x ),
+					                                       1.0f / miter_limit );
 					const float         inner  = half / cosine;
 					const float         outer  = ( half + edge ) / cosine;
 					add_vertex( mesh, at + across * outer, none );
@@ -158,7 +165,8 @@ namespace p2sr {
 					if( index > start ) {
 						const int vertex = line_first + static_cast< int >( ( index - start ) * 4 );
 						for( int strip = 0; strip < 3; ++strip )
-							add_quad( mesh, vertex - 4 + strip, vertex + strip, vertex - 3 + strip, vertex + 1 + strip );
+							add_quad( mesh, vertex - 4 + strip, vertex + strip, vertex - 3 + strip,
+							          vertex + 1 + strip );
 					}
 				}
 			}

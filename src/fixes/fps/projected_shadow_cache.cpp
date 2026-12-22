@@ -24,8 +24,8 @@ namespace p2sr {
 		remove( );
 	}
 
-	bool ProjectedShadowCache::install(
-	    const portal2_modules_t& modules, const Portal2Interfaces& interfaces, FrameMetrics* metrics ) {
+	bool ProjectedShadowCache::install( const portal2_modules_t& modules, const Portal2Interfaces& interfaces,
+	                                    FrameMetrics* metrics ) {
 		const game::fixes_signatures_t* game = game::fixes( );
 		if( m_instance || !modules.m_client || !modules.m_engine || !game || !game->shadow_manager )
 			return false;
@@ -55,10 +55,10 @@ namespace p2sr {
 		}
 
 		// this xref loads Portal 2's private CClientShadowMgr singleton.
-		const Address manager_xref          = modules.m_client.find( game->shadow_manager );
-		auto*         manager               = manager_xref.operand< void* >( game->xref_shadow_manager_object );
-		void**        update_projected_slot = vmt_slot( manager, static_cast< std::size_t >( game->vmt_update_projected ) );
-		void**        destroy_shadow_slot   = vmt_slot( manager, static_cast< std::size_t >( game->vmt_destroy_shadow ) );
+		const Address manager_xref   = modules.m_client.find( game->shadow_manager );
+		auto*         manager        = manager_xref.operand< void* >( game->xref_shadow_manager_object );
+		void** update_projected_slot = vmt_slot( manager, static_cast< std::size_t >( game->vmt_update_projected ) );
+		void** destroy_shadow_slot   = vmt_slot( manager, static_cast< std::size_t >( game->vmt_destroy_shadow ) );
 		if( !manager || !update_projected_slot || !destroy_shadow_slot ||
 		    !modules.m_client.contains( *destroy_shadow_slot ) )
 			return false;
@@ -66,12 +66,14 @@ namespace p2sr {
 		// method 24 is CClientShadowMgr::UpdateProjectedTexture. its second direct
 		// call removes the handle from both dirty trees and must never be skipped.
 		const Address update_projected{ *update_projected_slot };
-		m_remove_dirty = update_projected.add( game->shadow_remove_dirty_call ).call_target( ).as< remove_dirty_fn_t >( );
+		m_remove_dirty =
+		    update_projected.add( game->shadow_remove_dirty_call ).call_target( ).as< remove_dirty_fn_t >( );
 
 		// the private ConVar value controls model receiver projection even when
 		// the shadow entry is unchanged, so it remains part of the cache key.
-		const Address models_xref       = modules.m_client.find( game->flashlight_models );
-		m_flashlight_models_cvar_parent = models_xref.operand< con_var_t* const* >( game->xref_flashlight_models_global );
+		const Address models_xref = modules.m_client.find( game->flashlight_models );
+		m_flashlight_models_cvar_parent =
+		    models_xref.operand< con_var_t* const* >( game->xref_flashlight_models_global );
 
 		// hook only the verified call from ComputeShadowDepthTextures. calling the
 		// engine selector first preserves every stock visibility, split-screen,
@@ -83,7 +85,8 @@ namespace p2sr {
 			return false;
 
 		const Address shadow_manager_xref = modules.m_client.find( game->active_shadow_manager );
-		m_shadow_manager_parent           = shadow_manager_xref.operand< sdk::IShadowMgr** >( game->xref_active_shadow_manager_global );
+		m_shadow_manager_parent =
+		    shadow_manager_xref.operand< sdk::IShadowMgr** >( game->xref_active_shadow_manager_global );
 		if( !m_remove_dirty || !m_flashlight_models_cvar_parent || !*m_flashlight_models_cvar_parent ||
 		    !m_shadow_manager_parent || !*m_shadow_manager_parent )
 			return false;
@@ -92,7 +95,8 @@ namespace p2sr {
 		// mismatch only disables the stable depth order.
 		const Address capacity = modules.m_client.find( game->depth_slot_capacity );
 		m_depth_capacity_known = capacity && capacity.operand< std::int32_t >( game->xref_depth_slot_capacity ) ==
-		                                         static_cast< std::int32_t >( offsetof( sdk::CClientShadowMgr, m_DepthTextureCache.m_Size ) );
+		                                         static_cast< std::int32_t >(
+		                                             offsetof( sdk::CClientShadowMgr, m_DepthTextureCache.m_Size ) );
 
 		m_original_build_active_depth = expected_target.as< build_active_depth_fn_t >( );
 		std::vector< std::uint8_t > active_call_bytes( 5 );
@@ -102,7 +106,8 @@ namespace p2sr {
 		m_states.reserve( 16 );
 		m_instance = this;
 
-		if( !m_change_instance.install( model_render->ChangeInstanceSlot( ), reinterpret_cast< void* >( &ChangeInstance ) ) ) {
+		if( !m_change_instance.install( model_render->ChangeInstanceSlot( ),
+		                                reinterpret_cast< void* >( &ChangeInstance ) ) ) {
 			remove( );
 			return false;
 		}
@@ -116,11 +121,13 @@ namespace p2sr {
 			remove( );
 			return false;
 		}
-		if( !m_build_active_depth.install( active_call.as< void* >( ), active_call_bytes, reinterpret_cast< void* >( &BuildActiveDepthList ) ) ) {
+		if( !m_build_active_depth.install( active_call.as< void* >( ), active_call_bytes,
+		                                   reinterpret_cast< void* >( &BuildActiveDepthList ) ) ) {
 			remove( );
 			return false;
 		}
-		if( !m_frame_stage.install( base_client->FrameStageNotifySlot( ), reinterpret_cast< void* >( &FrameStageNotify ) ) ) {
+		if( !m_frame_stage.install( base_client->FrameStageNotifySlot( ),
+		                            reinterpret_cast< void* >( &FrameStageNotify ) ) ) {
 			remove( );
 			return false;
 		}
@@ -147,7 +154,8 @@ namespace p2sr {
 			m_instance = nullptr;
 	}
 
-	bool P2SR_THISCALL_HOOK ProjectedShadowCache::ChangeInstance( void* self P2SR_EDX, unsigned short handle, void* renderable ) {
+	bool P2SR_THISCALL_HOOK ProjectedShadowCache::ChangeInstance( void* self P2SR_EDX, unsigned short handle,
+	                                                              void* renderable ) {
 		ProjectedShadowCache* cache = m_instance;
 		if( !cache )
 			return false;
@@ -212,7 +220,9 @@ namespace p2sr {
 			cache->invalidate( );
 	}
 
-	int P2SR_THISCALL_HOOK ProjectedShadowCache::BuildActiveDepthList( sdk::CClientShadowMgr* self P2SR_EDX, const sdk::CViewSetup* view, int maximum, std::uint16_t* output, int* high_priority_count ) {
+	int P2SR_THISCALL_HOOK ProjectedShadowCache::BuildActiveDepthList(
+	    sdk::CClientShadowMgr* self P2SR_EDX, const sdk::CViewSetup* view, int maximum, std::uint16_t* output,
+	    int* high_priority_count ) {
 		ProjectedShadowCache* cache = m_instance;
 		if( !cache || !cache->m_original_build_active_depth )
 			return 0;
@@ -231,17 +241,16 @@ namespace p2sr {
 		// high-resolution range, a handle order is equivalent and gives each
 		// light the same slot in every view of the frame, so a later view can
 		// reuse the earlier depth map (see ShadowDepthReuse).
-		if( cache->m_stable_depth_order.load( std::memory_order_relaxed ) && selected > 1 && *high_priority_count == 0 &&
-		    cache->m_depth_capacity_known && selected <= self->m_DepthTextureCache.m_Size )
+		if( cache->m_stable_depth_order.load( std::memory_order_relaxed ) && selected > 1 &&
+		    *high_priority_count == 0 && cache->m_depth_capacity_known && selected <= self->m_DepthTextureCache.m_Size )
 			std::sort( output, output + selected );
 
 		return selected;
 	}
 
 	ProjectedShadowCache::state_iterator_t ProjectedShadowCache::find_state( std::uint16_t handle ) noexcept {
-		return std::find_if( m_states.begin( ), m_states.end( ), [ handle ]( const cached_state_t& state ) {
-			return state.m_handle == handle;
-		} );
+		return std::find_if( m_states.begin( ), m_states.end( ),
+		                     [ handle ]( const cached_state_t& state ) { return state.m_handle == handle; } );
 	}
 
 	void ProjectedShadowCache::invalidate( ) noexcept {
@@ -265,7 +274,8 @@ namespace p2sr {
 			invalidate_all( );
 	}
 
-	void P2SR_THISCALL_HOOK ProjectedShadowCache::UpdateProjected( sdk::CClientShadowMgr* self P2SR_EDX, unsigned int handle, bool force ) {
+	void P2SR_THISCALL_HOOK ProjectedShadowCache::UpdateProjected( sdk::CClientShadowMgr* self P2SR_EDX,
+	                                                               unsigned int handle, bool force ) {
 		// recover the chain target before inspecting any reversed object fields.
 		ProjectedShadowCache* cache = m_instance;
 		if( !cache )
@@ -314,7 +324,8 @@ namespace p2sr {
 
 			const bool known_state = prior != cache->m_states.end( );
 			const bool same_models = known_state && prior->m_flashlight_models_value == models_value;
-			const bool same_entry  = known_state && std::memcmp( &prior->m_entry, &self->m_Shadows[ index ], sizeof( prior->m_entry ) ) == 0;
+			const bool same_entry  = known_state && std::memcmp( &prior->m_entry, &self->m_Shadows[ index ],
+			                                                     sizeof( prior->m_entry ) ) == 0;
 
 			// a leaf-projected light hands its leaves to the client leaf system,
 			// which re-adds the light to every renderable whose bounds move into

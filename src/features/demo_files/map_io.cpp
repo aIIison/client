@@ -59,7 +59,7 @@ namespace p2sr::demos {
 			std::size_t from{ };
 			for( float& axis : axes ) {
 				const std::size_t at = text.find( ' ', from );
-				axis                 = decimal( text.substr( from, at == std::string::npos ? std::string::npos : at - from ) );
+				axis = decimal( text.substr( from, at == std::string::npos ? std::string::npos : at - from ) );
 				if( at == std::string::npos )
 					break;
 				from = at + 1;
@@ -74,11 +74,14 @@ namespace p2sr::demos {
 		// the world box of a brush model at origin, turned by the entity's
 		// angles (pitch, yaw, roll) as the game turns its collision: the
 		// model lump holds it unturned (docs/re/demo_entity_rules.md).
-		void place_model( const map_model_t& model, const vector_t& origin, const vector_t& angles, vector_t& mins, vector_t& maxs ) {
+		void place_model( const map_model_t& model, const vector_t& origin, const vector_t& angles, vector_t& mins,
+		                  vector_t& maxs ) {
 			const turn_t turn = turn_of( angles );
-			const float  middle[ 3 ]{ ( model.m_mins.m_x + model.m_maxs.m_x ) * 0.5f, ( model.m_mins.m_y + model.m_maxs.m_y ) * 0.5f,
+			const float  middle[ 3 ]{ ( model.m_mins.m_x + model.m_maxs.m_x ) * 0.5f,
+			                          ( model.m_mins.m_y + model.m_maxs.m_y ) * 0.5f,
 			                          ( model.m_mins.m_z + model.m_maxs.m_z ) * 0.5f };
-			const float  half[ 3 ]{ ( model.m_maxs.m_x - model.m_mins.m_x ) * 0.5f, ( model.m_maxs.m_y - model.m_mins.m_y ) * 0.5f,
+			const float  half[ 3 ]{ ( model.m_maxs.m_x - model.m_mins.m_x ) * 0.5f,
+			                        ( model.m_maxs.m_y - model.m_mins.m_y ) * 0.5f,
 			                        ( model.m_maxs.m_z - model.m_mins.m_z ) * 0.5f };
 			const float  at[ 3 ]{ origin.m_x, origin.m_y, origin.m_z };
 			float        low[ 3 ], high[ 3 ];
@@ -102,7 +105,9 @@ namespace p2sr::demos {
 		const float     sp = std::sin( angles.m_x * radians ), cp = std::cos( angles.m_x * radians );
 		const float     sy = std::sin( angles.m_y * radians ), cy = std::cos( angles.m_y * radians );
 		const float     sr = std::sin( angles.m_z * radians ), cr = std::cos( angles.m_z * radians );
-		return { { { cp * cy, sr * sp * cy - cr * sy, cr * sp * cy + sr * sy }, { cp * sy, sr * sp * sy + cr * cy, cr * sp * sy - sr * cy }, { -sp, sr * cp, cr * cp } } };
+		return { { { cp * cy, sr * sp * cy - cr * sy, cr * sp * cy + sr * sy },
+		           { cp * sy, sr * sp * sy + cr * cy, cr * sp * sy - sr * cy },
+		           { -sp, sr * cp, cr * cp } } };
 	}
 
 	bool parse_map_io( const char* text, std::size_t size, const std::vector< map_model_t >& models, map_io_t& map ) {
@@ -118,7 +123,9 @@ namespace p2sr::demos {
                 ++at;
 		};
 		const auto quoted = [ & ]( std::string& out ) {
-			const std::size_t end = at + 1 < size ? static_cast< std::size_t >( std::find( text + at + 1, text + size, '"' ) - text ) : size;
+			const std::size_t end =
+			    at + 1 < size ? static_cast< std::size_t >( std::find( text + at + 1, text + size, '"' ) - text )
+			                  : size;
 			if( end >= size )
 				return false;
 			out.assign( text + at + 1, end - at - 1 );
@@ -168,7 +175,8 @@ namespace p2sr::demos {
 					entity.m_start_disabled = std::atoi( value.c_str( ) ) != 0;
 				else if( same( key, "model" ) && value.size( ) > 1 && value[ 0 ] == '*' )
 					model = std::atoi( value.c_str( ) + 1 );
-				else if( key.size( ) > 2 && ( key[ 0 ] | 0x20 ) == 'o' && ( key[ 1 ] | 0x20 ) == 'n' && read_output( key, value, output ) )
+				else if( key.size( ) > 2 && ( key[ 0 ] | 0x20 ) == 'o' && ( key[ 1 ] | 0x20 ) == 'n' &&
+				         read_output( key, value, output ) )
 					map.m_outputs.push_back( std::move( output ) );
 				else
 					entity.m_values.emplace_back( key, value );
@@ -177,7 +185,8 @@ namespace p2sr::demos {
 			if( model >= 0 && static_cast< std::size_t >( model ) < models.size( ) ) {
 				const std::string* angles = map_value( entity, "angles" );
 				entity.m_box              = true;
-				place_model( models[ static_cast< std::size_t >( model ) ], entity.m_origin, angles ? read_vector( *angles ) : vector_t{ }, entity.m_mins, entity.m_maxs );
+				place_model( models[ static_cast< std::size_t >( model ) ], entity.m_origin,
+				             angles ? read_vector( *angles ) : vector_t{ }, entity.m_mins, entity.m_maxs );
 			}
 			entity.m_output_count = map.m_outputs.size( ) - entity.m_first_output;
 			map.m_entities.push_back( std::move( entity ) );
@@ -206,7 +215,8 @@ namespace p2sr::demos {
 			if( entry[ 1 ] > max_lump || entry[ 3 ] != 0 )
 				return false;
 			out.resize( entry[ 1 ] );
-			return entry[ 1 ] == 0 || ( file.seekg( entry[ 0 ] ) && file.read( out.data( ), static_cast< std::streamsize >( out.size( ) ) ) );
+			return entry[ 1 ] == 0 || ( file.seekg( entry[ 0 ] ) &&
+			                            file.read( out.data( ), static_cast< std::streamsize >( out.size( ) ) ) );
 		};
 		std::string entities;
 		std::string models;
@@ -216,7 +226,8 @@ namespace p2sr::demos {
 		std::vector< map_model_t > boxes( models.size( ) / model_size );
 		for( std::size_t index = 0; index < boxes.size( ); ++index ) {
 			std::memcpy( &boxes[ index ].m_mins, models.data( ) + index * model_size, sizeof( vector_t ) );
-			std::memcpy( &boxes[ index ].m_maxs, models.data( ) + index * model_size + sizeof( vector_t ), sizeof( vector_t ) );
+			std::memcpy( &boxes[ index ].m_maxs, models.data( ) + index * model_size + sizeof( vector_t ),
+			             sizeof( vector_t ) );
 		}
 
 		return parse_map_io( entities.data( ), entities.size( ), boxes, map );
@@ -228,8 +239,9 @@ namespace p2sr::demos {
 
 		// the DLC folders hold the maps the update added.
 		for( const char* folder : { "portal2", "portal2_dlc1", "portal2_dlc2" } ) {
-			const std::filesystem::path file = std::filesystem::u8path( game_root ) / folder / "maps" / ( std::string{ map } + ".bsp" );
-			std::error_code             error;
+			const std::filesystem::path file = std::filesystem::u8path( game_root ) / folder / "maps" /
+			                                   ( std::string{ map } + ".bsp" );
+			std::error_code error;
 			if( std::filesystem::is_regular_file( file, error ) )
 				return file.u8string( );
 		}
@@ -238,7 +250,8 @@ namespace p2sr::demos {
 	}
 
 	bool is_button( const std::string& class_name ) noexcept {
-		for( const char* button : { "prop_button", "prop_under_button", "prop_floor_button", "prop_floor_cube_button", "prop_floor_ball_button", "prop_under_floor_button" } ) {
+		for( const char* button : { "prop_button", "prop_under_button", "prop_floor_button", "prop_floor_cube_button",
+		                            "prop_floor_ball_button", "prop_under_floor_button" } ) {
 			if( equal_without_case( class_name, button ) )
 				return true;
 		}

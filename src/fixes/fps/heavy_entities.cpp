@@ -41,7 +41,8 @@ namespace p2sr {
 
 		m_sent.store( 0, std::memory_order_relaxed );
 		m_instance = this;
-		if( !m_in_pvs.install( function.as< void* >( ), game->network_property_in_pvs_prologue, reinterpret_cast< void* >( &IsInPVS ) ) ) {
+		if( !m_in_pvs.install( function.as< void* >( ), game->network_property_in_pvs_prologue,
+		                       reinterpret_cast< void* >( &IsInPVS ) ) ) {
 			m_instance = nullptr;
 			return false;
 		}

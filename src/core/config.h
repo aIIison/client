@@ -149,7 +149,7 @@ namespace p2sr {
 		bool add_listener( listener_fn_t listener, void* context ) noexcept;
 		void remove_listener( listener_fn_t listener, void* context ) noexcept;
 
-		// a value that stands in for the saved one (#620): while it is set the
+		// a value that stands in for the saved one: while it is set the
 		// typed getters return it, so the features that read the setting act
 		// on it; set_x, reset( ) and save( ) keep working on the saved value,
 		// which saved( ) reads. listeners are called when the value read

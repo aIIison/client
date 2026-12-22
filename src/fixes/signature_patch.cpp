@@ -4,7 +4,8 @@
 
 namespace p2sr {
 
-	bool signature_patch( const char* signature, std::size_t offset, const char* replacement, std::vector< std::uint8_t >& original, std::vector< std::uint8_t >& patched ) {
+	bool signature_patch( const char* signature, std::size_t offset, const char* replacement,
+	                      std::vector< std::uint8_t >& original, std::vector< std::uint8_t >& patched ) {
 		original.clear( );
 		patched.clear( );
 		if( !signature || !replacement )

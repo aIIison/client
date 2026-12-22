@@ -18,10 +18,12 @@ namespace p2sr {
 	// player stands upright (their up is the world's) or looks less than 45
 	// degrees up or down, and only past min_pitch (15 on Windows, as SAR has it;
 	// 0 elsewhere). Pure, for the tests.
-	inline void hold_unmoved_angles( const float ( &before )[ 3 ], float ( &after )[ 3 ], float mouse_x, float mouse_y, bool upright, float min_pitch ) noexcept {
+	inline void hold_unmoved_angles( const float ( &before )[ 3 ], float ( &after )[ 3 ], float mouse_x, float mouse_y,
+	                                 bool upright, float min_pitch ) noexcept {
 		if( mouse_x == 0.0f && after[ 1 ] != before[ 1 ] )
 			after[ 1 ] = before[ 1 ];
-		if( mouse_y == 0.0f && after[ 0 ] != before[ 0 ] && ( upright || std::fabs( after[ 0 ] ) < 45.0f ) && std::fabs( after[ 0 ] ) > min_pitch )
+		if( mouse_y == 0.0f && after[ 0 ] != before[ 0 ] && ( upright || std::fabs( after[ 0 ] ) < 45.0f ) &&
+		    std::fabs( after[ 0 ] ) > min_pitch )
 			after[ 0 ] = before[ 0 ];
 	}
 
@@ -33,8 +35,8 @@ namespace p2sr {
 	// in place of the game's x87 _CIacos. Called from a thunk.
 	float P2SR_CDECL precise_acos( float cosine ) noexcept;
 
-	// no_minor_angle_decay and no_small_angle_decay (#1285,
-	// docs/re/angle_decay.md). The client's C_Paint_Input::ApplyMouse
+	// no_minor_angle_decay and no_small_angle_decay
+	// (docs/re/angle_decay.md). The client's C_Paint_Input::ApplyMouse
 	// rebuilds the view every frame from the player's up vector: the pitch
 	// from an arc cosine, the yaw from a rotation about up. Each pass loses a
 	// little, so a view held still, at the pitch clamp above all, drifts.
@@ -43,7 +45,7 @@ namespace p2sr {
 	// - small: ApplyMouse is detoured; an axis the mouse didn't move keeps
 	//   its angle (hold_unmoved_angles, SAR's sar_patch_small_angle_decay).
 	// On Linux the game computes the arc cosine that way itself, so there is
-	// no minor fix there, only the small one (#1289).
+	// no minor fix there, only the small one.
 	// SAR's major patch (a rotation matrix fixed up while cheats are on) is
 	// banned and never built. Off, the game's bytes are back: nothing runs.
 	// Everything on the game thread.
@@ -91,13 +93,15 @@ namespace p2sr {
 
 	private:
 		// ApplyMouse( slot, view angles, user command, mouse x, mouse y ).
-		using apply_mouse_fn_t = void( P2SR_THISCALL* )( void* input, int slot, float* angles, void* command, float mouse_x, float mouse_y );
+		using apply_mouse_fn_t = void( P2SR_THISCALL* )( void* input, int slot, float* angles, void* command,
+		                                                 float mouse_x, float mouse_y );
 		// C_BasePlayer::GetLocalPlayer( split-screen slot, -1 the active one ).
 		using local_player_fn_t = void*(P2SR_CDECL*)( int slot );
 		// the player's portal-local data, which holds its up vector.
 		using portal_local_fn_t = std::uint8_t*(P2SR_THISCALL*)( void* player );
 
-		static void P2SR_THISCALL_HOOK ApplyMouse( void* input P2SR_EDX, int slot, float* angles, void* command, float mouse_x, float mouse_y );
+		static void P2SR_THISCALL_HOOK ApplyMouse( void* input P2SR_EDX, int slot, float* angles, void* command,
+		                                           float mouse_x, float mouse_y );
 
 		static AngleDecay* m_instance;
 		// a detour's trampoline outlives a remove( ) that another tool's

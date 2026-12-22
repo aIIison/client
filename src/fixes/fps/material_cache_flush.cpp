@@ -16,8 +16,8 @@ namespace p2sr {
 	bool MaterialCacheFlush::install( const portal2_modules_t& modules, const Portal2Interfaces& interfaces ) {
 		const game::fixes_signatures_t* game      = game::fixes( );
 		sdk::IMaterialSystem*           materials = interfaces.material_system( );
-		if( m_instance || m_cache_used.installed( ) || !game || !game->materials_cache_used_slot || !game->materials_force_single_threaded || !materials ||
-		    !modules.m_material_system )
+		if( m_instance || m_cache_used.installed( ) || !game || !game->materials_cache_used_slot ||
+		    !game->materials_force_single_threaded || !materials || !modules.m_material_system )
 			return false;
 
 		void**        slot         = vmt_slot( materials, game->materials_cache_used_slot );

@@ -32,11 +32,9 @@ namespace p2sr {
 	struct entity_handle_t {
 		std::uint32_t m_value{ };
 
-		explicit entity_handle_t( std::uint32_t value ) noexcept
-		    : m_value( value ) {
+		explicit entity_handle_t( std::uint32_t value ) noexcept : m_value( value ) {
 		}
-		entity_handle_t( const entity_handle_t& other ) noexcept
-		    : m_value( other.m_value ) {
+		entity_handle_t( const entity_handle_t& other ) noexcept : m_value( other.m_value ) {
 		}
 		entity_handle_t& operator=( const entity_handle_t& ) = delete;
 	};
@@ -49,13 +47,14 @@ namespace p2sr {
 	// is asked for, so the slot ends at custom_serial; else, with prevent,
 	// one more when the removal would reach ehm_serial, so the slot skips
 	// it; else the serial as it is. Pure, for the tests.
-	std::int32_t serial_before_removal( std::int32_t serial, bool prevent, bool custom, std::int32_t custom_serial ) noexcept;
+	std::int32_t serial_before_removal( std::int32_t serial, bool prevent, bool custom,
+	                                    std::int32_t custom_serial ) noexcept;
 
 	// a strict whole number in [minimum, maximum], for the command's
 	// arguments. Pure, for the tests.
 	bool parse_bounded( const char* text, std::int32_t minimum, std::int32_t maximum, std::int32_t& value ) noexcept;
 
-	// prevent_ehm and custom_ehm (#547, docs/re/server_fixes.md), both in the
+	// prevent_ehm and custom_ehm (docs/re/server_fixes.md), both in the
 	// server's entity list, whose OnRemoveEntity runs just before a removal
 	// adds one to the slot's serial number. the vtable slot is replaced:
 	// - prevent_ehm: a slot whose serial would reach 16384 skips to 16385,
@@ -111,14 +110,16 @@ namespace p2sr {
 
 	private:
 		// OnRemoveEntity( IHandleEntity*, CBaseHandle ).
-		using on_remove_fn_t = void( P2SR_THISCALL* )( sdk::CBaseEntityList* list, void* entity, entity_handle_t handle );
+		using on_remove_fn_t = void( P2SR_THISCALL* )( sdk::CBaseEntityList* list, void* entity,
+		                                               entity_handle_t handle );
 
 		struct request_t {
 			std::int32_t m_slot{ -1 };
 			std::int32_t m_serial{ };
 		};
 
-		static void P2SR_THISCALL_HOOK OnRemoveEntity( sdk::CBaseEntityList* list P2SR_EDX, void* entity, entity_handle_t handle );
+		static void P2SR_THISCALL_HOOK OnRemoveEntity( sdk::CBaseEntityList* list P2SR_EDX, void* entity,
+		                                               entity_handle_t handle );
 		static void P2SR_CDECL         SlotSerialCommand( const sdk::CCommand& command );
 
 		static EntitySerials* m_instance;

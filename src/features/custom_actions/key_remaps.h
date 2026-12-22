@@ -5,7 +5,7 @@
 #include <vector>
 
 // the keys a custom action's "Key does..." steps remap while the action is
-// on (#1072): a runtime remap in the key hook (KeyReleases' filter), never a
+// on: a runtime remap in the key hook (KeyReleases' filter), never a
 // change to the game's binds, so nothing is written to binds or config.cfg
 // and a crash or a quit can't leave a key remapped. A taken key's press runs
 // the action as a bind would, "+jump <code>", and its release "-jump <code>".

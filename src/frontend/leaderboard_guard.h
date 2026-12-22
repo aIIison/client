@@ -9,7 +9,7 @@
 namespace p2sr {
 
 	// the game's own challenge mode leaderboard upload, kept from running for
-	// a finish that doesn't count (#326). At the end of a chamber the server
+	// a finish that doesn't count. At the end of a chamber the server
 	// sends its client the KeyValues write_leaderboard with the time and the
 	// portals; matchmaking hands it to the player's
 	// PlayerLocal::UpdateLeaderboardData, which writes the Steam leaderboards

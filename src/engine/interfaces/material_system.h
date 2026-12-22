@@ -13,7 +13,7 @@
 // CMemoryStack layouts, internal vtable slots, and operand positions inside
 // CMaterialSystem::EndFrame. The Windows values were recovered by p2boost
 // from Portal 2 build 23973718 and carried over unchanged; the Linux ones
-// come from GCC's materialsystem.so (#216). docs/re/fixes.md has both.
+// come from GCC's materialsystem.so. docs/re/fixes.md has both.
 // Each OS's signature file points engine_signatures_t::materials_layout at
 // its layout; the classes at the end read their objects through it.
 namespace p2sr::material_system {
@@ -203,14 +203,8 @@ namespace p2sr::material_system {
 	// constructor: the reference count, JOB_STATUS_UNSERVICED, JP_NORMAL,
 	// and the thread-pool bookkeeping as it leaves it.
 	inline constexpr job_field_t gcc_job_fields[]{
-	    { 0x08, 1, 4 },
-	    { 0x0c, 4, 4 },
-	    { 0x10, 1, 4 },
-	    { 0x14, 0, 4 },
-	    { 0x18, 0, 4 },
-	    { 0x1c, 0xff00u, 2 },
-	    { 0x20, 0xffffffffu, 4 },
-	    { 0x24, 0, 4 },
+	    { 0x08, 1, 4 }, { 0x0c, 4, 4 },       { 0x10, 1, 4 },           { 0x14, 0, 4 },
+	    { 0x18, 0, 4 }, { 0x1c, 0xff00u, 2 }, { 0x20, 0xffffffffu, 4 }, { 0x24, 0, 4 },
 	};
 
 	constexpr layout_t make_gcc_layout( ) noexcept {
@@ -274,24 +268,47 @@ namespace p2sr::material_system {
 
 	// every EndFrame operand of a layout, in one list for install's check.
 	constexpr std::array< operand_t, 25 > operands( const layout_t& layout ) noexcept {
-		return { layout.op_in_main_thread, layout.op_vprof, layout.op_queue_mode, layout.op_shader_api, layout.op_thread_pool,
-		         layout.op_begin_queue, layout.op_end_queue, layout.op_context_shutdown, layout.op_allocate, layout.op_thread_execute,
-		         layout.op_tls, layout.op_tls_got, layout.op_tls_index, layout.op_job_finished, layout.op_job_wait,
-		         layout.op_job_construct, layout.op_end_marker, layout.op_begin_marker, layout.op_queue_functor, layout.op_priority,
-		         layout.op_context_init, layout.op_job_vtable, layout.op_job_vtable_secondary, layout.op_event_construct, layout.op_job_pool };
+		return { layout.op_in_main_thread,
+		         layout.op_vprof,
+		         layout.op_queue_mode,
+		         layout.op_shader_api,
+		         layout.op_thread_pool,
+		         layout.op_begin_queue,
+		         layout.op_end_queue,
+		         layout.op_context_shutdown,
+		         layout.op_allocate,
+		         layout.op_thread_execute,
+		         layout.op_tls,
+		         layout.op_tls_got,
+		         layout.op_tls_index,
+		         layout.op_job_finished,
+		         layout.op_job_wait,
+		         layout.op_job_construct,
+		         layout.op_end_marker,
+		         layout.op_begin_marker,
+		         layout.op_queue_functor,
+		         layout.op_priority,
+		         layout.op_context_init,
+		         layout.op_job_vtable,
+		         layout.op_job_vtable_secondary,
+		         layout.op_event_construct,
+		         layout.op_job_pool };
 	}
 
 	// a layout has everything its build's ring uses: the operands both
 	// builds read and its own, its job fields on GCC, and stacks that fit
 	// the copy BeginFrame keeps of one.
 	constexpr bool complete( const layout_t& layout ) noexcept {
-		const operand_t common[]{ layout.op_in_main_thread, layout.op_vprof, layout.op_queue_mode, layout.op_shader_api,
-		                          layout.op_thread_pool, layout.op_begin_queue, layout.op_end_queue, layout.op_context_shutdown,
-		                          layout.op_allocate, layout.op_thread_execute, layout.op_tls };
-		const operand_t msvc[]{ layout.op_job_finished, layout.op_job_wait, layout.op_job_construct, layout.op_end_marker,
-		                        layout.op_begin_marker, layout.op_queue_functor, layout.op_priority, layout.op_context_init };
-		const operand_t gcc[]{ layout.op_tls_got, layout.op_tls_index, layout.op_job_vtable,
-		                       layout.op_job_vtable_secondary, layout.op_event_construct, layout.op_job_pool };
+		const operand_t common[]{
+		    layout.op_in_main_thread, layout.op_vprof,          layout.op_queue_mode, layout.op_shader_api,
+		    layout.op_thread_pool,    layout.op_begin_queue,    layout.op_end_queue,  layout.op_context_shutdown,
+		    layout.op_allocate,       layout.op_thread_execute, layout.op_tls };
+		const operand_t msvc[]{ layout.op_job_finished, layout.op_job_wait,     layout.op_job_construct,
+		                        layout.op_end_marker,   layout.op_begin_marker, layout.op_queue_functor,
+		                        layout.op_priority,     layout.op_context_init };
+		const operand_t gcc[]{ layout.op_tls_got,         layout.op_tls_index,
+		                       layout.op_job_vtable,      layout.op_job_vtable_secondary,
+		                       layout.op_event_construct, layout.op_job_pool };
 		const bool      is_gcc = layout.build == build_t::gcc;
 		for( const operand_t& operand : common )
 			if( operand.m_offset == 0 )
@@ -302,10 +319,13 @@ namespace p2sr::material_system {
 		for( const operand_t& operand : gcc )
 			if( ( operand.m_offset != 0 ) != is_gcc )
 				return false;
-		if( is_gcc && ( !layout.job_fields || layout.job_field_count == 0 || layout.vmt_materials_create_context == 0 || layout.job_functor == 0 ) )
+		if( is_gcc && ( !layout.job_fields || layout.job_field_count == 0 || layout.vmt_materials_create_context == 0 ||
+		                layout.job_functor == 0 ) )
 			return false;
-		return layout.render_data_stack_size > 0 && static_cast< std::size_t >( layout.render_data_stack_size ) <= max_render_data_stack_size &&
-		       layout.third_render_data_stack == 2 * layout.render_data_stack_size && layout.render_data_buffer_size >= layout.render_data_stack_size;
+		return layout.render_data_stack_size > 0 &&
+		       static_cast< std::size_t >( layout.render_data_stack_size ) <= max_render_data_stack_size &&
+		       layout.third_render_data_stack == 2 * layout.render_data_stack_size &&
+		       layout.render_data_buffer_size >= layout.render_data_stack_size;
 	}
 
 	static_assert( complete( msvc_layout ) && complete( gcc_layout ) );
@@ -452,7 +472,8 @@ namespace p2sr::sdk {
 
 		// only where the layout has the slot.
 		CMatQueuedRenderContext* CreateRenderContext( ) {
-			return call_virtual< CMatQueuedRenderContext*, int >( this, materials_layout( ).vmt_materials_create_context, queued_context_type );
+			return call_virtual< CMatQueuedRenderContext*, int >(
+			    this, materials_layout( ).vmt_materials_create_context, queued_context_type );
 		}
 
 		void* hardware_context( ) noexcept {

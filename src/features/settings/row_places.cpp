@@ -120,7 +120,8 @@ namespace p2sr::settings {
 				double value{ };
 				if( *at == ':' ) {
 					++at;
-					if( parse_decimal( part( at, "|;" ), value ) && !exception.m_place.empty( ) && row.m_exceptions.size( ) < max_exceptions ) {
+					if( parse_decimal( part( at, "|;" ), value ) && !exception.m_place.empty( ) &&
+					    row.m_exceptions.size( ) < max_exceptions ) {
 						exception.m_value = value;
 						row.m_exceptions.push_back( std::move( exception ) );
 					}
@@ -136,7 +137,8 @@ namespace p2sr::settings {
 		return rows;
 	}
 
-	std::vector< row_places_t > with_places( const std::vector< row_places_t >& rows, const char* setting, const std::vector< exception_t >& exceptions ) {
+	std::vector< row_places_t > with_places( const std::vector< row_places_t >& rows, const char* setting,
+	                                         const std::vector< exception_t >& exceptions ) {
 		std::vector< row_places_t > result;
 		bool                        placed{ };
 		for( const row_places_t& row : rows ) {

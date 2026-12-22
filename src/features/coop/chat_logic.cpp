@@ -22,7 +22,8 @@ namespace p2sr::chat {
 
 		// splits [ begin, end ) of text around the selected [ from, to ) into
 		// before, marked and after.
-		void split( const char* text, std::size_t begin, std::size_t end, std::size_t from, std::size_t to, char* before, char* marked, char* after, std::size_t capacity ) noexcept {
+		void split( const char* text, std::size_t begin, std::size_t end, std::size_t from, std::size_t to,
+		            char* before, char* marked, char* after, std::size_t capacity ) noexcept {
 			const std::size_t start = from < begin ? begin : ( from > end ? end : from );
 			const std::size_t stop  = to < start ? start : ( to > end ? end : to );
 			part( before, capacity, text, begin, start );
@@ -91,7 +92,8 @@ namespace p2sr::chat {
 		return { name, message };
 	}
 
-	verdict_t judge_line( std::int32_t player, std::int32_t filter, const char* text, const line_context_t& context ) noexcept {
+	verdict_t judge_line( std::int32_t player, std::int32_t filter, const char* text,
+	                      const line_context_t& context ) noexcept {
 		if( player > 0 && filter == 0 ) {
 			const sender_t sender = split_sender( text );
 			return sar_chat_line( text + sender.m_message ) ? verdict_t::sar_sync : verdict_t::shown;
@@ -145,7 +147,7 @@ namespace p2sr::chat {
 		if( !name || !name[ 0 ] )
 			return;
 
-		// the name as the game took it (name2 drops these, #855).
+		// the name as the game took it (name2 drops these).
 		char        kept[ name_capacity * 4 ];
 		std::size_t length{ };
 		for( const char* at = name; *at && length + 1 < sizeof( kept ); ++at ) {
@@ -179,7 +181,8 @@ namespace p2sr::chat {
 
 		if( m_count > 0 ) {
 			const line_t& last = newest( );
-			if( last.m_source != source && last.m_player == player && now - last.m_time < duplicate_seconds && std::strcmp( last.m_text, text ) == 0 )
+			if( last.m_source != source && last.m_player == player && now - last.m_time < duplicate_seconds &&
+			    std::strcmp( last.m_text, text ) == 0 )
 				return false;
 		}
 
@@ -222,14 +225,16 @@ namespace p2sr::chat {
 			from = to = length;
 
 		const std::size_t name = line.m_name_length < length ? line.m_name_length : length;
-		split( line.m_text, 0, name, from, to, row.m_name_before, row.m_name_marked, row.m_name_after, sizeof( row.m_name_before ) );
+		split( line.m_text, 0, name, from, to, row.m_name_before, row.m_name_marked, row.m_name_after,
+		       sizeof( row.m_name_before ) );
 		split( line.m_text, name, length, from, to, row.m_before, row.m_marked, row.m_after, sizeof( row.m_before ) );
 		copy_text( row.m_text, line.m_text );
 		row.m_player = line.m_player;
 		row.m_line   = line.m_sequence;
 	}
 
-	std::string selection_text( const History& history, const console::OutputSelection& selection, std::size_t& lines ) {
+	std::string selection_text( const History& history, const console::OutputSelection& selection,
+	                            std::size_t& lines ) {
 		std::string text;
 		lines = 0;
 		for( std::size_t index = 0; index < history.size( ); ++index ) {

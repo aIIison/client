@@ -31,7 +31,7 @@ namespace p2sr {
 		using failed_fn_t = void ( * )( void* context, const char* why );
 
 		// a client screen paused the game through the GameUI itself, as the
-		// stock scoreboard does (the run-finished panel, #350): no menu
+		// stock scoreboard does (the run-finished panel): no menu
 		// opens over it, neither the client's nor the stock one.
 		using keep_closed_fn_t = bool ( * )( void* context );
 

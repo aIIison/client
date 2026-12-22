@@ -31,9 +31,12 @@ namespace p2sr {
 		layer_t& second = m_layers[ 1 ];
 
 		return ui.bind_text( model, "backdrop_a", first.m_decorator, sizeof( first.m_decorator ) ) &&
-		       ui.bind_text( model, "backdrop_b", second.m_decorator, sizeof( second.m_decorator ) ) && ui.bind_integer( model, "backdrop_front", &m_front ) &&
-		       ui.bind_text( model, "backdrop_name_a", first.m_name, sizeof( first.m_name ) ) && ui.bind_text( model, "backdrop_name_b", second.m_name, sizeof( second.m_name ) ) &&
-		       ui.bind_integer( model, "backdrop_motion_a", &first.m_motion ) && ui.bind_integer( model, "backdrop_motion_b", &second.m_motion ) &&
+		       ui.bind_text( model, "backdrop_b", second.m_decorator, sizeof( second.m_decorator ) ) &&
+		       ui.bind_integer( model, "backdrop_front", &m_front ) &&
+		       ui.bind_text( model, "backdrop_name_a", first.m_name, sizeof( first.m_name ) ) &&
+		       ui.bind_text( model, "backdrop_name_b", second.m_name, sizeof( second.m_name ) ) &&
+		       ui.bind_integer( model, "backdrop_motion_a", &first.m_motion ) &&
+		       ui.bind_integer( model, "backdrop_motion_b", &second.m_motion ) &&
 		       ui.bind_toggle( model, "backdrop_pictured", &m_pictured );
 	}
 
