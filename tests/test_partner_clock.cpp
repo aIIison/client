@@ -1,6 +1,7 @@
 #include "demos/demo_entities.h"
 #include "demos/demo_gates.h"
 #include "demos/demo_presses.h"
+#include "recorded_partner/press_ticks.h"
 #include "recorded_partner/replay.h"
 #include "files.h"
 #include "test_demo_files.h"
@@ -1014,28 +1015,6 @@ namespace p2sr::tests {
 			return played;
 		}
 
-		// a button let go of and pressed again within outcome_late goes on the
-		// run's ticks, the press once the release was done; one pressed and let
-		// go of in one packet (Vertical Flings' button1 at 653) waits, in order.
-		bool test_tapped( ) {
-			using namespace recorded_partner;
-			const auto outcome = []( std::int32_t tick, outcome_kind_t kind, std::int32_t entity ) {
-				partner_outcome_t made{ };
-				made.m_tick      = tick;
-				made.m_kind      = kind;
-				made.m_entity    = entity;
-				made.m_delivered = -1;
-				return made;
-			};
-			std::vector< partner_outcome_t > list{ outcome( 653, outcome_kind_t::press, 9 ), outcome( 653, outcome_kind_t::release, 9 ), outcome( 682, outcome_kind_t::press, 110 ),
-			                                       outcome( 685, outcome_kind_t::release, 110 ), outcome( 688, outcome_kind_t::press, 110 ), outcome( 691, outcome_kind_t::release, 110 ),
-			                                       outcome( 693, outcome_kind_t::press, 9 ), outcome( 698, outcome_kind_t::press, 110 ) };
-			const bool                       waits = !tapped( list, 0 ) && !tapped( list, 1 ) && !tapped( list, 2 ) && !tapped( list, 4 ) && !tapped( list, 5 ) && !tapped( list, 6 ) && !tapped( list, 7 );
-			const bool                       out   = tapped( list, 3 );
-			list[ 3 ].m_delivered                  = 500;
-			return waits && out && tapped( list, 4 ) && !tapped( list, 0 );
-		}
-
 		// #1007: a portal of the run's that the player's own shot landed within
 		// portal_reach of counts as landed; one that landed elsewhere or not
 		// at all is placed for it once outcome_late is past: its own portal
@@ -1468,7 +1447,7 @@ namespace p2sr::tests {
 			std::vector< demos::demo_usercmd_t > both;
 			for( const demos::demo_usercmd_t& command : commands ) {
 				demos::demo_usercmd_t older = command;
-				older.m_command.m_number -= 20;
+				older.m_command.m_number -= 1000;
 				older.m_command.m_buttons = 0;
 				both.push_back( older );
 				both.push_back( command );
@@ -1513,7 +1492,7 @@ namespace p2sr::tests {
 				                       demo.m_commands.end( ) );
 				if( twice )
 					double_ticks( demo.m_commands );
-				time_jumps( demo, track );
+				time_presses( demo, track );
 				std::vector< std::int32_t > down;
 				for( const demos::demo_usercmd_t& command : demo.m_commands ) {
 					if( ( command.m_command.m_buttons & button_jump ) != 0 && demos::usercmd_at( demo.m_commands, command.m_tick ) == &command )
@@ -1550,47 +1529,103 @@ namespace p2sr::tests {
 			return same;
 		}
 
-		// a guest's shot of 650 that its server had by 647 (Fling Crushers'
-		// orange 560 on 559): there, with its view, also where its client's clock
-		// skipped the tick. a portal only its own demo saw tells nothing.
-		bool test_shot_ticks( ) {
+		// a guest's presses go on the ticks its server ran them on: commands
+		// numbered as their ticks, with keys down from each first tick to its
+		// second, the packets and the portals (2, attack2) its host saw come up.
+		bool test_press_ticks( ) {
 			using namespace recorded_partner;
-			const auto shot = []( std::uint8_t seen, bool hole, bool twice = false ) {
+			using ticks_t = std::vector< std::int32_t >;
+			struct keys_t {
+				std::int32_t m_from;
+				std::int32_t m_to;
+			};
+			const auto run = []( std::initializer_list< keys_t > keys, std::vector< demos::server_tick_t > packets, std::initializer_list< std::int32_t > portals,
+			                     std::uint32_t button = button_attack2, std::uint8_t seen = demos::seen_by_blue ) {
 				replay_demo_t demo = walking_run( );
 				demo.m_robot       = robot_t::orange;
+				demo.m_packets     = std::move( packets );
 				for( demos::demo_usercmd_t& command : demo.m_commands ) {
 					command.m_command.m_number  = command.m_tick;
-					command.m_command.m_buttons = command.m_tick == 650 || command.m_tick == 651 ? button_attack2 : 0u;
+					command.m_command.m_buttons = std::any_of( keys.begin( ), keys.end( ), [ & ]( const keys_t& key ) { return command.m_tick >= key.m_from && command.m_tick <= key.m_to; } ) ? button : 0u;
 				}
-				demo.m_packets = { { 0, 645, 640 }, { 0, 649, 655 } };
-				demos::gate_t gate{ };
-				gate.m_kind   = demos::gate_kind_t::portal;
-				gate.m_owner  = portal_owner( robot_t::orange );
-				gate.m_portal = 2;
-				gate.m_open   = 648;
-				gate.m_seen   = seen;
-				demo.m_gates  = { gate };
-				if( hole )
-					demo.m_commands.erase( demo.m_commands.begin( ) + 46, demo.m_commands.begin( ) + 50 );
-				if( twice )
-					double_ticks( demo.m_commands );
-				time_shots( demo );
-				std::vector< std::int32_t > down;
+				for( const std::int32_t open : portals ) {
+					demos::gate_t gate{ };
+					gate.m_kind   = demos::gate_kind_t::portal;
+					gate.m_owner  = portal_owner( robot_t::orange );
+					gate.m_portal = 2;
+					gate.m_open   = open;
+					gate.m_seen   = seen;
+					demo.m_gates.push_back( gate );
+				}
+				return demo;
+			};
+			const auto timed = []( replay_demo_t demo ) {
+				time_presses( demo, { } );
+				ticks_t down;
 				for( const demos::demo_usercmd_t& command : demo.m_commands ) {
-					if( ( command.m_command.m_buttons & button_attack2 ) != 0 && demos::usercmd_at( demo.m_commands, command.m_tick ) == &command )
+					if( command.m_command.m_buttons != 0 )
 						down.push_back( command.m_tick );
 				}
-				const demos::demo_usercmd_t* first = demos::usercmd_at( demo.m_commands, down.front( ) );
-				if( first->m_command.m_angles.m_y != 50.0f )
-					down.clear( );
 				return down;
 			};
-			using ticks_t       = std::vector< std::int32_t >;
-			const ticks_t moved = shot( demos::seen_by_blue, false ), skipped = shot( demos::seen_by_blue, true ), untold = shot( demos::seen_by_orange, false ),
-			              twice = shot( demos::seen_by_blue, false, true );
-			const bool good     = twice == moved && moved == ticks_t{ 647, 648, 649, 650, 651 } && skipped == ticks_t{ 647, 650, 651 } && untold == ticks_t{ 650, 651 };
+			bool       good  = true;
+			const auto check = [ & ]( const char* what, const ticks_t& got, const ticks_t& wanted ) {
+				if( got == wanted )
+					return;
+				good = false;
+				std::printf( "    press ticks: %s:", what );
+				for( const std::int32_t tick : got )
+					std::printf( " %d", tick );
+				std::printf( "\n" );
+			};
+
+			// had by 647 (Fling Crushers' orange 560 on 559), with its view; also
+			// where its client's clock skipped the tick, or went back over it.
+			replay_demo_t early = run( { { 650, 651 } }, { { 0, 645, 640 }, { 0, 649, 655 } }, { 648 } );
+			check( "early", timed( early ), { 647 } );
+			replay_demo_t viewed = early;
+			time_presses( viewed, { } );
+			good                  = good && demos::usercmd_at( viewed.m_commands, 647 )->m_command.m_angles.m_y == 50.0f;
+			replay_demo_t skipped = early;
+			skipped.m_commands.erase( skipped.m_commands.begin( ) + 46, skipped.m_commands.begin( ) + 50 );
+			check( "skipped", timed( skipped ), { 647 } );
+			replay_demo_t twice = early;
+			double_ticks( twice.m_commands );
+			check( "twice", timed( twice ), { 647 } );
+			// a press on a command that no tick plays.
+			for( demos::demo_usercmd_t& command : early.m_commands )
+				command.m_command.m_number += 100;
+			demos::demo_usercmd_t older = early.m_commands[ 50 ];
+			older.m_command.m_number    = 650;
+			for( demos::demo_usercmd_t& command : early.m_commands )
+				command.m_command.m_buttons = 0;
+			early.m_commands.insert( early.m_commands.begin( ) + 50, older );
+			check( "unplayed", timed( early ), { 647 } );
+			// without its portal in the host's demo no later than its packet shows.
+			check( "untold", timed( run( { { 650, 651 } }, { { 0, 645, 640 }, { 0, 649, 655 } }, { 648 }, button_attack2, demos::seen_by_orange ) ), { 648 } );
+
+			// had late: on 652 by its portal (Vertical Flings' orange 748), else as
+			// far between its packets as its command.
+			const std::vector< demos::server_tick_t > late{ { 0, 648, 646 }, { 0, 656, 650 } };
+			check( "late", timed( run( { { 650, 650 } }, late, { 653 } ) ), { 652 } );
+			check( "late, no portal", timed( run( { { 650, 650 } }, late, { } ) ), { 655 } );
+			// quick taps stay taps (Paint Rat Maze's orange uses from 1066 on), and a
+			// portal is one's only.
+			const std::vector< demos::server_tick_t > steady{ { 0, 641, 640 }, { 0, 662, 660 } };
+			check( "taps", timed( run( { { 646, 646 }, { 648, 648 }, { 650, 650 } }, steady, { } ) ), { 647, 649, 651 } );
+			check( "two taps", timed( run( { { 646, 646 }, { 648, 649 } }, steady, { 647 } ) ), { 646, 647, 649, 650 } );
+			// held, the gun fires again for a second portal (Lasers' orange 670).
+			check( "held", timed( run( { { 645, 658 } }, { { 0, 641, 640 }, { 0, 648, 647 }, { 0, 662, 660 } }, { 656 } ) ), { 645, 655, 656, 657, 658, 659 } );
+
+			// what a late use is of is often only in the next command (Catapult
+			// Catch's orange at 565), and comes with it.
+			replay_demo_t use                     = run( { { 650, 650 } }, late, { }, button_use );
+			use.m_commands[ 51 ].m_command.m_used = 20;
+			time_presses( use, { } );
+			for( const demos::demo_usercmd_t& command : use.m_commands )
+				good = good && ( command.m_command.m_buttons == button_use ) == ( command.m_tick == 655 ) && ( command.m_command.m_used == 20 ) == ( command.m_tick == 655 );
 			if( !good )
-				std::printf( "    shot ticks: %zu, %zu and %zu, not 5, 3 and 2\n", moved.size( ), skipped.size( ), untold.size( ) );
+				std::printf( "    press ticks: failed\n" );
 			return good;
 		}
 
@@ -1685,67 +1720,11 @@ namespace p2sr::tests {
 			                    needed == std::vector< std::int32_t >{ 1051 } && at_once == std::vector< std::int32_t >{ 1050 } &&
 			                    on_run == std::vector< std::int32_t >{ 1050 } && marked;
 
-			// a guest's shot its server had late: at the tick it ran on there.
-			replay_demo_t late                       = shot_run( -1 );
-			late.m_commands[ 50 ].m_command.m_number = 1000;
-			late.m_packets                           = { { 0, 648, 996 }, { 0, 656, 1000 } };
-			hold_rig_t rig( late );
-			rig.m_replay.start( 1000 );
-			std::vector< std::int32_t > ran;
-			for( std::int32_t tick = 1045; tick <= 1060; ++tick ) {
-				const player_command_t made = rig.command( tick );
-				if( ( made.m_buttons & button_attack2 ) != 0 && made.m_angles.m_y == 50.0f )
-					ran.push_back( tick );
-			}
-
-			// the host's demo has its portal up from the run's 653: it ran on 652
-			// (Vertical Flings' orange at 748). one only the guest's own packets
-			// show came up sometime before, as did one outside of the two.
-			demos::gate_t up{ };
-			up.m_kind          = demos::gate_kind_t::portal;
-			up.m_owner         = 2;
-			up.m_portal        = 2;
-			up.m_open          = 653;
-			up.m_seen          = demos::seen_by_blue | demos::seen_by_orange;
-			late.m_robot       = robot_t::orange;
-			const auto made_on = [ & ]( const demos::gate_t& gate ) {
-				late.m_gates = { gate };
-				return made_tick( late, late.m_commands[ 50 ].m_command, button_attack2 );
-			};
-			demos::gate_t own = up, before = up, other = up;
-			own.m_seen      = demos::seen_by_orange;
-			before.m_open   = 648;
-			other.m_portal  = 1;
-			const bool told = made_on( up ) == 652 && made_on( own ) == 655 && made_on( before ) == 655 && made_on( other ) == 655;
-			if( !told )
-				std::printf( "    shot waits: a seen portal's shot ran on %d, else on %d %d %d\n", made_on( up ), made_on( own ), made_on( before ), made_on( other ) );
-			late.m_gates.clear( );
-
-			// a use its server had late, still of what the next command says it was
-			// made at; a shot made meanwhile goes on time.
-			late.m_commands[ 50 ].m_command.m_buttons |= button_use;
-			late.m_commands[ 50 ].m_command.m_buttons &= ~static_cast< std::uint32_t >( button_attack2 );
-			late.m_commands[ 52 ].m_command.m_buttons |= button_attack2;
-			late.m_commands[ 51 ].m_command.m_used = 20;
-			hold_rig_t use( late );
-			use.m_entities[ 20 ].m_class = "prop_button";
-			use.m_replay.start( 1000 );
-			std::int32_t used{ };
-			for( std::int32_t tick = 1045; tick <= 1060; ++tick ) {
-				const player_command_t made = use.command( tick );
-				if( ( made.m_buttons & ( button_use | button_attack2 ) ) != 0 )
-					ran.push_back( ( made.m_buttons & button_use ) != 0 ? -tick : tick );
-				if( made.m_used != 0 )
-					used = ( made.m_buttons & button_use ) != 0 ? made.m_used : -1;
-			}
-			const bool server = used == 20 && ran == std::vector< std::int32_t >{ 1055, 1052, -1055 };
-			if( !server )
-				std::printf( "    shot waits: a late one fired at %d (%zu), used %d\n", ran.empty( ) ? -1 : ran[ 0 ], ran.size( ), used );
 			if( !( judged && waited ) )
 				std::printf( "    shot waits: judged %d, fired at %d %d %d %d %d %d %d\n", judged, through.empty( ) ? -1 : through[ 0 ], capped.empty( ) ? -1 : capped[ 0 ],
 				             clear.empty( ) ? -1 : clear[ 0 ], unplaced.empty( ) ? -1 : unplaced[ 0 ], stays.empty( ) ? -1 : stays[ 0 ], lands.empty( ) ? -1 : lands[ 0 ],
 				             next.empty( ) ? -1 : next[ 0 ] );
-			return judged && waited && told && server;
+			return judged && waited;
 		}
 
 		// #1026: a catch in flight waits for the world's object. Bridge
@@ -3216,13 +3195,12 @@ namespace p2sr::tests {
 		    { "partner gates portal serves", test_portal_serves },
 		    { "partner gates shot waits", test_shot_waits },
 		    { "partner jump ticks", test_jump_ticks },
-		    { "partner shot ticks", test_shot_ticks },
+		    { "partner press ticks", test_press_ticks },
 		    { "partner gates ball flight", test_ball_flight },
 		    { "partner gates press together", test_press_together },
 		    { "partner gates pickup comes later", test_pickup_comes_later },
 		    { "partner gates held object presses", test_held_object_presses },
 		    { "partner gates uses ours", test_uses_ours },
-		    { "partner gates tapped", test_tapped },
 		};
 	}
 

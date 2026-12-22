@@ -456,7 +456,7 @@ The recorded partner crouched in jumps its run stood up in, and its shots left f
   Vertical Flings' orange (board demo 95164) presses at 632 with its feet 0.5 units over the floor and is
   off the ground at 635 in the host's demo (95163). Played at 632, ours went from 0 to 3 at 636 and was
   crouched from 661 to 763; pressed at 634 it goes to 1.
-- **Used by:** `demos::read_runner` (`runner_state_t::m_jumped`) and `recorded_partner::time_jumps`. The
+- **Used by:** `demos::read_runner` (`runner_state_t::m_jumped`) and `recorded_partner::time_presses`. The
   field is found by name in the demo's send tables, so there is no signature on either OS.
 - **How found:** the state, `m_bDucking` and `m_nDuckTimeMsecs` per packet in the record's demos and in one
   of our game, then REA (Ghidra) on Windows' `server.dll`: the string `m_bDuckedInAir` to its offset, the

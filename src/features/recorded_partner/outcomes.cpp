@@ -316,22 +316,6 @@ namespace p2sr::recorded_partner {
 		       apart( position, outcome.m_position ) <= portal_reach;
 	}
 
-	bool tapped( const std::vector< partner_outcome_t >& outcomes, std::size_t index ) noexcept {
-		const partner_outcome_t& one = outcomes[ index ];
-		if( one.m_kind == outcome_kind_t::release ) {
-			for( ++index; index < outcomes.size( ) && outcomes[ index ].m_tick - one.m_tick <= outcome_late; ++index ) {
-				if( outcomes[ index ].m_entity == one.m_entity && outcomes[ index ].m_kind == outcome_kind_t::press )
-					return true;
-			}
-		} else if( one.m_kind == outcome_kind_t::press ) {
-			while( index-- > 0 && one.m_tick - outcomes[ index ].m_tick <= outcome_late ) {
-				if( outcomes[ index ].m_entity == one.m_entity && outcomes[ index ].m_kind == outcome_kind_t::release )
-					return outcomes[ index ].m_delivered >= 0;
-			}
-		}
-		return false;
-	}
-
 	bool misplaced( const partner_outcome_t& outcome, std::int32_t portal, const vector_t& position, std::int32_t tick ) noexcept {
 		return outcome.m_kind == outcome_kind_t::portal && outcome.m_portal == portal + 1 && tick >= outcome.m_tick - outcome_early && tick <= outcome.m_tick + outcome_late &&
 		       apart( position, outcome.m_position ) > portal_reach;
@@ -340,6 +324,8 @@ namespace p2sr::recorded_partner {
 	std::int32_t due_tick( const partner_outcome_t& outcome ) noexcept {
 		if( outcome.m_misplaced )
 			return outcome.m_tick;
+		if( outcome.m_kind == outcome_kind_t::press || outcome.m_kind == outcome_kind_t::release )
+			return outcome.m_tick + 1;
 		std::int32_t due = outcome.m_tick + outcome_late;
 		if( outcome.m_shot >= 0 )
 			due = std::min( due, std::max( outcome.m_tick, outcome.m_shot + 1 ) );
@@ -717,7 +703,7 @@ namespace p2sr::recorded_partner {
 			if( settled( outcome ) )
 				continue;
 			arm( outcome );
-			const std::int32_t due = tapped( list, index ) ? outcome.m_tick : due_tick( outcome );
+			const std::int32_t due = due_tick( outcome );
 			if( tick < due )
 				continue;
 			if( tick - due > outcome_late ) {

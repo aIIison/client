@@ -521,10 +521,15 @@ namespace p2sr::tests {
 				return due_tick( shot );
 			};
 			const bool made = missed( 47 ) == 48 && missed( 45 ) == 48 && missed( 50 ) == 51 && missed( 60 ) == 48 + outcome_late;
-			if( !( rested && held && gone && in_time && its_tick && late && made ) )
+			// a floor button is pressed the tick after the run's.
+			partner_outcome_t press{ };
+			press.m_kind      = outcome_kind_t::press;
+			press.m_tick      = 48;
+			const bool button = due_tick( press ) == 49;
+			if( !( rested && held && gone && in_time && its_tick && late && made && button ) )
 				std::printf( "    rest: rested %d held %d gone %d in time %d its tick %d late %d made %d; %zu flights, needed %d\n", rested, held, gone, in_time, its_tick, late, made, flights.size( ),
 				             run.m_demo.m_outcomes[ 1 ].m_needed );
-			return rested && held && gone && in_time && its_tick && late && made;
+			return rested && held && gone && in_time && its_tick && late && made && button;
 		}
 
 		// ---- flights ----------------------------------------------------------------------

@@ -3,6 +3,7 @@
 #include "console.h"
 #include "demos/demos.h"
 #include "files.h"
+#include "press_ticks.h"
 #include "text.h"
 
 #include <algorithm>
@@ -754,8 +755,7 @@ namespace p2sr::recorded_partner {
 			if( m_load_ok )
 				strikes_on_held( m_load.m_strikes, m_load.m_held );
 			demos::take_grounds( m_load.m_lag > 0 ? partner : runner, m_load.m_lag > 0 ? hosts : seen );
-			time_jumps( m_load, partner );
-			time_shots( m_load );
+			time_presses( m_load, partner );
 			if( has_partner )
 				build_body( m_load, partner, has_runner ? &runner : nullptr );
 			if( m_load_ok )
@@ -1347,107 +1347,6 @@ namespace p2sr::recorded_partner {
 		return -1;
 	}
 
-	std::int32_t shot_tick( const replay_demo_t& demo, const demos::usercmd_t& command, std::uint32_t pressed ) noexcept {
-		const auto to = demos::packet_after( demo.m_packets, command.m_number );
-		if( to == demo.m_packets.end( ) )
-			return -1;
-		const robot_t host = demo.m_robot == robot_t::blue ? robot_t::orange : robot_t::blue;
-		for( const demos::gate_t& gate : demo.m_gates ) {
-			if( gate.m_kind == demos::gate_kind_t::portal && gate.m_owner == portal_owner( demo.m_robot ) && ( gate.m_seen & seen_by( host ) ) != 0 &&
-			    ( pressed & ( gate.m_portal == 1 ? button_attack : button_attack2 ) ) != 0 && gate.m_open > ( to - 1 )->m_server && gate.m_open <= to->m_server )
-				return gate.m_open - 1;
-		}
-		return -1;
-	}
-
-	std::int32_t made_tick( const replay_demo_t& demo, const demos::usercmd_t& command, std::uint32_t pressed ) noexcept {
-		const std::int32_t shot = shot_tick( demo, command, pressed );
-		return shot >= 0 ? shot : demos::ran_tick( demo.m_packets, command.m_number );
-	}
-
-	namespace {
-		// the place of the command a tick plays (demos::usercmd_at: the last of
-		// several, where the client's clock went back): one more of the command
-		// before it where the clock skipped the tick. none before it is the first.
-		std::size_t command_on( std::vector< demos::demo_usercmd_t >& commands, std::int32_t tick ) {
-			const demos::demo_usercmd_t* played = demos::usercmd_at( commands, tick );
-			if( !played )
-				return 0;
-			const std::size_t at = static_cast< std::size_t >( played - commands.data( ) );
-			if( played->m_tick == tick )
-				return at;
-			demos::demo_usercmd_t copy = *played;
-			copy.m_tick                = tick;
-			commands.insert( commands.begin( ) + static_cast< std::ptrdiff_t >( at ) + 1, copy );
-			return at + 1;
-		}
-	}
-
-	void time_shots( replay_demo_t& demo ) {
-		constexpr std::uint32_t               shot     = button_attack | button_attack2;
-		std::vector< demos::demo_usercmd_t >& commands = demo.m_commands;
-		for( std::size_t index = 1; index < commands.size( ); ++index ) {
-			const demos::demo_usercmd_t  press  = commands[ index ];
-			const demos::demo_usercmd_t* before = demos::usercmd_at( commands, press.m_tick - 1 );
-			if( !before || demos::usercmd_at( commands, press.m_tick ) != &commands[ index ] )
-				continue;
-			const std::uint32_t pressed = press.m_command.m_buttons & ~before->m_command.m_buttons & shot;
-			const std::int32_t  made    = pressed != 0 ? shot_tick( demo, press.m_command, pressed ) : -1;
-			if( made < 0 || made >= press.m_tick || made <= commands.front( ).m_tick )
-				continue;
-			const std::size_t count           = commands.size( );
-			std::size_t       at              = command_on( commands, made );
-			commands[ at ].m_command.m_angles = press.m_command.m_angles;
-			for( ; commands[ at ].m_tick < press.m_tick; ++at )
-				commands[ at ].m_command.m_buttons |= pressed;
-			index += commands.size( ) - count;
-		}
-	}
-
-	void time_jumps( replay_demo_t& demo, const demos::robot_track_t& partner ) {
-		// the game has a player on the ground who is no further over it and
-		// rises no faster (CategorizePosition, Source SDK 2013).
-		constexpr float                       ground_reach{ 2.0f }, ground_rise{ 140.0f };
-		std::vector< demos::demo_usercmd_t >& commands = demo.m_commands;
-		for( std::size_t index = 1; index < partner.m_grounds.size( ); ++index ) {
-			const demos::track_ground_t &stood = partner.m_grounds[ index - 1 ], &off = partner.m_grounds[ index ];
-			if( off.m_entity != -1 || stood.m_entity == -1 )
-				continue;
-			const auto to = std::find_if( demo.m_packets.begin( ), demo.m_packets.end( ), [ & ]( const demos::server_tick_t& packet ) { return packet.m_server >= off.m_tick; } );
-			if( to == demo.m_packets.begin( ) || to == demo.m_packets.end( ) )
-				continue;
-			const demos::runner_state_t* after = demos::runner_at( demo.m_runner_states, to->m_server );
-			if( !after || !after->m_jumped )
-				continue;
-			// the press that ran between the packets around it.
-			std::size_t press{ 1 };
-			while( press < commands.size( ) && ( commands[ press ].m_command.m_number <= ( to - 1 )->m_acknowledged ||
-			                                     ( commands[ press ].m_command.m_buttons & ~commands[ press - 1 ].m_command.m_buttons & button_jump ) == 0 ) )
-				++press;
-			if( press >= commands.size( ) || commands[ press ].m_command.m_number > to->m_acknowledged )
-				continue;
-			// its path between a guest's packets leaves the ground on a tick of its
-			// own. pressed sooner than that, the game lands it again and forgets
-			// the jump; later, there is no ground left to jump from.
-			std::int32_t made = ( to - 1 )->m_server - 1;
-			path_t       path{ };
-			float        floor{ std::numeric_limits< float >::max( ) };
-			for( std::int32_t tick = made; tick < off.m_tick && path_at( demo.m_moments, tick, path ); ++tick ) {
-				if( path.m_position.m_z <= floor ) {
-					floor = path.m_position.m_z;
-					made  = tick;
-				}
-			}
-			while( made < to->m_server && path_at( demo.m_moments, made, path ) && path.m_position.m_z <= floor + ground_reach && path.m_velocity.m_z <= ground_rise )
-				++made;
-			const std::int32_t from = std::min( commands[ press ].m_tick, made - 1 );
-			std::size_t        at   = command_on( commands, made );
-			commands[ at ].m_command.m_buttons |= button_jump;
-			while( at-- > 0 && commands[ at ].m_tick >= from )
-				commands[ at ].m_command.m_buttons &= ~static_cast< std::uint32_t >( button_jump );
-		}
-	}
-
 	void Replay::shot_made( std::uint32_t buttons, std::int32_t tick ) noexcept {
 		std::vector< partner_outcome_t >& list = m_demo.m_outcomes;
 		for( std::size_t index = m_next_outcome; index < list.size( ) && list[ index ].m_tick - outcome_early <= tick + 1; ++index ) {
@@ -1457,56 +1356,37 @@ namespace p2sr::recorded_partner {
 		}
 	}
 
-	// a new shot or use of a guest's that its server had late waits (off the
-	// command's buttons) until its player was where it was made; a shot with the
-	// other player going into its pair as shot_until has it. then it is made
-	// with its own view.
+	// a new shot with the other player going into its pair waits (off the
+	// command's buttons) as shot_until has it, then is made with its own view.
 	void Replay::wait_shot( const demos::usercmd_t& recorded, const demos::usercmd_t* before, std::int32_t tick, player_command_t& command ) {
 		constexpr std::uint32_t shot = button_attack | button_attack2;
+		if( m_shot_fire >= 0 && tick > m_shot_fire )
+			m_shot_from = m_shot_fire = -1;
 		if( tick > m_shot_decided ) {
 			m_shot_decided = tick;
 			if( m_shot_from < 0 ) {
-				const std::uint32_t pressed = recorded.m_buttons & ( shot | button_use ) & ~( before ? before->m_buttons : 0u );
-				const std::int32_t  until   = pressed != 0 ? shot_until( pressed, tick ) : -1;
-				m_shot_ran                  = pressed != 0 ? made_tick( m_demo, recorded, pressed ) : -1;
-				if( until > tick || m_shot_ran > tick ) {
-					m_shot_from = tick;
-					m_shot      = command;
-					// only what was pressed: a shot made while a use waits still goes.
+				const std::uint32_t pressed = recorded.m_buttons & shot & ~( before ? before->m_buttons : 0u );
+				const std::int32_t  until   = shot_until( pressed, tick );
+				if( until > tick ) {
+					m_shot_from      = tick;
+					m_shot           = command;
 					m_shot.m_buttons = pressed;
+					console_detail( "[p2sr] %s: the other player is going into its portals at run tick %d, so its shot waits (to %d at most)\n", m_name, tick, until );
 				} else
 					shot_made( pressed, tick );
-				if( until > tick )
-					console_detail( "[p2sr] %s: the other player is going into its portals at run tick %d, so its shot waits (to %d at most)\n", m_name, tick, until );
-			} else if( const std::int32_t until = shot_until( m_shot.m_buttons, m_shot_from ); m_shot_fire < 0 && tick >= m_shot_ran && ( until < 0 || tick >= until ) ) {
+			} else if( const std::int32_t until = shot_until( m_shot.m_buttons, m_shot_from ); m_shot_fire < 0 && ( until < 0 || tick >= until ) ) {
 				m_shot_fire = tick;
 				shot_made( m_shot.m_buttons, tick );
-				console_detail( "[p2sr] %s: its shot or use of run tick %d is made at %d\n", m_name, m_shot_from, tick );
+				console_detail( "[p2sr] %s: its shot of run tick %d is made at %d\n", m_name, m_shot_from, tick );
 			}
 		}
 		if( m_shot_from < 0 )
 			return;
-		if( m_shot_fire >= 0 && tick > m_shot_fire ) {
-			m_shot_from = m_shot_fire = -1;
-			return;
-		}
 		if( tick == m_shot_fire ) {
 			command.m_buttons |= m_shot.m_buttons;
 			command.m_angles = m_shot.m_angles;
-			if( command.m_used == 0 ) {
-				command.m_used         = m_shot.m_used;
-				command.m_used_through = m_shot.m_used_through;
-			}
-		} else if( tick >= m_shot_from ) {
-			command.m_buttons &= ~( m_shot.m_buttons | ( ( m_shot.m_buttons & shot ) != 0 ? shot : 0u ) );
-			// what it uses is often only in the command after the press (Catapult
-			// Catch's orange at 565): it waits with it.
-			if( ( m_shot.m_buttons & button_use ) != 0 && command.m_used != 0 ) {
-				m_shot.m_used         = command.m_used;
-				m_shot.m_used_through = command.m_used_through;
-				command.m_used = command.m_used_through = 0;
-			}
-		}
+		} else if( tick >= m_shot_from )
+			command.m_buttons &= ~shot;
 	}
 
 	// the command the player made for the run's tick the engine asks
