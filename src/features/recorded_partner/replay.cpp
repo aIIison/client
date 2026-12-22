@@ -3,6 +3,7 @@
 #include "console.h"
 #include "demos/demos.h"
 #include "files.h"
+#include "falls.h"
 #include "press_ticks.h"
 #include "text.h"
 
@@ -47,19 +48,17 @@ namespace p2sr::recorded_partner {
 			}
 		}
 
-		// the step from one moment to the next one: a step a path is drawn
-		// along (neither a portal nor a gap).
-		bool drawn_step( const demos::demo_moment_t& from, const demos::demo_moment_t& to ) noexcept {
-			const std::int32_t ticks = to.m_tick - from.m_tick;
-			return ticks > 0 && ticks <= max_moment_gap && !to.m_portal && apart( to.m_position, from.m_position ) * ticks_per_second < fastest * static_cast< float >( ticks );
-		}
-
 		// the velocity of the step between two moments.
 		vector_t step_velocity( const demos::demo_moment_t& from, const demos::demo_moment_t& to ) noexcept {
 			const float per_second = ticks_per_second / static_cast< float >( to.m_tick - from.m_tick );
 			return { ( to.m_position.m_x - from.m_position.m_x ) * per_second, ( to.m_position.m_y - from.m_position.m_y ) * per_second,
 			         ( to.m_position.m_z - from.m_position.m_z ) * per_second };
 		}
+	}
+
+	bool drawn_step( const demos::demo_moment_t& from, const demos::demo_moment_t& to ) noexcept {
+		const std::int32_t ticks = to.m_tick - from.m_tick;
+		return ticks > 0 && ticks <= max_moment_gap && !to.m_portal && apart( to.m_position, from.m_position ) * ticks_per_second < fastest * static_cast< float >( ticks );
 	}
 
 	std::int32_t run_start_tick( const std::vector< demos::server_tick_t >& ticks, std::int32_t final_ticks, bool guest ) noexcept {
@@ -580,18 +579,19 @@ namespace p2sr::recorded_partner {
 		demos::read_server_ticks( data, size, ticks );
 		demos::read_runner( data, size, demo.m_runner_states );
 		demo.m_lag = demos::command_lag( demo.m_commands, ticks );
-		if( demo.m_lag > 0 )
-			demos::take_server_ticks( demo.m_moments, ticks );
+		if( demo.m_lag > 0 ) {
+			demos::read_server_ticks( data, size, demo.m_packets, true );
+			demos::take_server_ticks( demo.m_moments, demo.m_packets );
+		}
 		to_run_clock( demo.m_commands, demo.m_moments, std::max( demo.m_lag, 0 ) );
-		if( demo.m_lag > 0 )
-			demo.m_packets = ticks;
 		demo.m_timer_start = demos::timer_start_tick( demo.m_runner_states, 1.0f / ticks_per_second );
 		demo.m_timer_seen  = demos::timer_last_tick( demo.m_runner_states );
 		demo.m_run_start   = demo.m_timer_start >= 0 ? demo.m_timer_start : run_start_tick( ticks, final_ticks, demo.m_lag > 0 );
 		demo.m_last_server = demos::last_server_tick( data, size );
 		load_signals( data, size, slot, demo.m_commands, demo.m_signals );
 		std::vector< demos::carried_t > carried;
-		demos::read_carried( data, size, carried, &demo.m_taken );
+		demos::read_carried( data, size, carried, &demo.m_taken, &demo.m_objects );
+		falls_from( demo.m_objects, { }, demo.m_falls );
 		for( demos::carried_t& one : carried )
 			guess_held_path( demo.m_moments, one );
 		drops_from( carried, demo.m_drops );
@@ -831,13 +831,13 @@ namespace p2sr::recorded_partner {
 		m_start_tick = level_tick;
 		m_last_tick  = -1;
 		m_shot_from = m_shot_fire = m_shot_decided = -1;
-		m_command_tick = m_given_tick = m_given_server = -1;
-		m_view_tick                                    = -1;
-		m_signal_tick                                  = -1;
-		m_next_signal                                  = 0;
-		m_drop_tick                                    = -1;
-		m_next_drop                                    = 0;
-		m_exact                                        = m_exact_next;
+		m_command_tick = m_given_tick = m_given_server = m_newest_server = -1;
+		m_view_tick                                                      = -1;
+		m_signal_tick                                                    = -1;
+		m_next_signal                                                    = 0;
+		m_drop_tick                                                      = -1;
+		m_next_drop                                                      = 0;
+		m_exact                                                          = m_exact_next;
 		sweep_t probe{ };
 		if( !m_exact && ( !m_sources.m_sweep || !m_sources.m_sweep( m_sources.m_context, { }, { }, { }, { 1.0f, 1.0f, 1.0f }, nullptr, 0, -1, probe ) ) ) {
 			m_exact = true;
@@ -873,6 +873,10 @@ namespace p2sr::recorded_partner {
 			drop.m_ours    = -2;
 			drop.m_checked = false;
 		}
+		for( partner_fall_t& fall : m_demo.m_falls )
+			fall.m_ours = -1;
+		m_seen_count  = 0;
+		m_seen_looked = -1;
 		for( press_pair_t& pair : m_pairs ) {
 			pair.m_own_mover    = { };
 			pair.m_other_mover  = { };
@@ -959,12 +963,12 @@ namespace p2sr::recorded_partner {
 	// kept counting from the old start, and after the move back skipped what
 	// they had passed or held syncs off (#1108).
 	void Replay::timer_started( std::int32_t tick ) {
-		if( !m_source_set || m_start_tick < 0 || tick == m_start_tick )
+		if( !m_source_set || m_start_tick < 0 )
 			return;
 
-		console_detail( "[p2sr] %s: our timer started at server tick %d, the run's at %d: the run plays from there (it played from %d)\n", m_name, tick,
-		                m_demo.m_run_start, m_start_tick );
-		start( tick );
+		console_detail( "[p2sr] %s: our timer started at server tick %d, the run's at %d\n", m_name, tick, m_demo.m_run_start );
+		if( tick != m_start_tick )
+			start( tick );
 	}
 
 	void Replay::report_off( ) {
@@ -1000,7 +1004,7 @@ namespace p2sr::recorded_partner {
 		report_outcomes( );
 		m_demo         = { };
 		m_last_command = 0;
-		m_last_tick = m_signal_tick = m_drop_tick = m_command_tick = m_given_tick = m_given_server = m_view_tick = -1;
+		m_last_tick = m_signal_tick = m_drop_tick = m_command_tick = m_given_tick = m_given_server = m_newest_server = m_view_tick = -1;
 		m_shot_from = m_shot_fire = m_shot_decided = -1;
 		m_next_signal = m_next_drop = m_next_outcome = 0;
 		m_outcome_tick                               = -1;
@@ -1035,8 +1039,16 @@ namespace p2sr::recorded_partner {
 	follow_t Replay::follow( std::int32_t server_tick, const player_state_t& player ) {
 		if( !ready( ) || m_start_tick < 0 || server_tick == m_last_tick )
 			return follow_t::none;
+		if( m_start_tick == starts_later && server_tick < m_demo.m_run_start )
+			m_start_tick = m_demo.m_run_start;
 		const std::int32_t ran = m_last_tick >= 0 ? std::max( server_tick - m_last_tick, 1 ) : 1;
 		m_last_tick            = server_tick;
+		if( server_tick < m_start_tick ) {
+			// what a map lets fall before the run already lies as in the run then.
+			if( m_start_tick != starts_later )
+				fall( server_tick, ran );
+			return follow_t::none;
+		}
 		if( !player.m_known )
 			return follow_t::none;
 		// nothing hurts it. a spawn sets it afresh.
@@ -1053,6 +1065,7 @@ namespace p2sr::recorded_partner {
 			m_looked_up = true;
 		}
 
+		fall( server_tick, ran );
 		advance( server_tick, player );
 		const std::int32_t tick = static_cast< std::int32_t >( std::floor( track( ) ) );
 		if( tick > m_last_command ) {
@@ -1069,7 +1082,6 @@ namespace p2sr::recorded_partner {
 		fly( tick );
 		press_together( tick, server_tick );
 		outcomes( tick, server_tick );
-		hold_objects( tick, player );
 
 		// the server can run fewer of the player's commands in a frame than
 		// it runs ticks, and more in the next: where the player is, the run
@@ -1093,7 +1105,11 @@ namespace p2sr::recorded_partner {
 		const aside_at_t aside = aside_at( at );
 		path.m_position        = offset_by( path.m_position, aside.m_off );
 		path.m_velocity        = offset_by( path.m_velocity, aside.m_move, ticks_per_second );
-		return place( player, path, ran, at ) ? follow_t::none : fail( );
+		if( !place( player, path, ran, at ) )
+			return fail( );
+		// after it, so what it holds comes through a portal on the same tick.
+		hold_objects( tick, path );
+		return follow_t::none;
 	}
 
 	// as p2-practice plays a partner: each tick it is put where its run
@@ -1426,6 +1442,7 @@ namespace p2sr::recorded_partner {
 		const std::vector< demos::demo_usercmd_t >& commands = replay.m_demo.m_commands;
 		if( commands.empty( ) || replay.m_start_tick < 0 )
 			return false;
+		replay.m_newest_server = std::max( replay.m_newest_server, tick );
 
 		// off its track it makes itself small (no new overlap in the air, no
 		// bounce on repulsion gel) and looks where it looked.

@@ -118,10 +118,10 @@ namespace p2sr::recorded_partner {
 	// thing now. a touch only counts once the partner's track is at the thing's making.
 	void follow_tie( const replay_demo_t& demo, const tie_t& tie, const player_state_t& runner, bool touching, tie_state_t& state ) noexcept;
 	// the tie doesn't let the partner go from a tick of its track, on the ground there.
-	bool tie_holds( const replay_demo_t& demo, const tie_t& tie, const player_state_t& runner, std::int32_t tick, const tie_state_t& state ) noexcept;
+	bool tie_holds( const replay_demo_t& demo, const tie_t& tie, const player_state_t& runner, std::int32_t tick, std::int32_t behind, const tie_state_t& state ) noexcept;
 	// the first tie (in m_ties) that holds the partner on a tick of its track; -1 for
 	// none, or in the air.
-	std::int32_t standing_tie( const replay_demo_t& demo, const player_state_t& runner, std::int32_t tick, const std::vector< tie_state_t >& states ) noexcept;
+	std::int32_t standing_tie( const replay_demo_t& demo, const player_state_t& runner, std::int32_t tick, std::int32_t behind, const std::vector< tie_state_t >& states ) noexcept;
 
 	// the thing's kind as a word: portals, bridge, funnel, gate, body, object.
 	const char* thing_kind_name( thing_kind_t kind ) noexcept;

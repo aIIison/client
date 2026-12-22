@@ -761,6 +761,10 @@ namespace p2sr::recorded_partner {
 				demo.m_acts.push_back( demo.m_commands[ index ].m_tick - 1 );
 		}
 
+		// outside a flight, trusted is what the runner made only as it got there.
+		for( body_item_t& item : items )
+			item.m_verdict = verdict_of( demo, item, item.m_tick - 1, runner );
+
 		for( flight_t& flight : demo.m_flights ) {
 			const auto from = [ & ]( std::int32_t tick ) {
 				return static_cast< std::size_t >( std::find_if( items.begin( ), items.end( ), [ & ]( const body_item_t& item ) {
@@ -815,7 +819,7 @@ namespace p2sr::recorded_partner {
 					const vector_t from = place_at( demo, tick - 1 ), to = place_at( demo, tick );
 					if( !meets( { true, bridge.m_mins, bridge.m_maxs, {} }, to ) || !can_sweep( demo, tick, world ) || !sweep_body( demo, tick, from, to, body_lift, world.m_bridges, world ).m_blocked )
 						continue;
-					if( bridge.m_until <= flight.m_takeoff || !in_time( demo.m_runner_moments, flight.m_takeoff, bridge.m_until, tick - bridge.m_until, world.m_runner ) )
+					if( bridge.m_until <= flight.m_takeoff || !in_time( demo.m_runner_moments, flight.m_takeoff - world.m_behind, bridge.m_until, tick - bridge.m_until, world.m_runner ) )
 						return true;
 					break;
 				}
@@ -837,7 +841,11 @@ namespace p2sr::recorded_partner {
 			const bool lands = item.m_kind == body_item_kind_t::floor && item.m_carrier < 0 && tick < item.m_tick + max_step && item.m_tick > 0 &&
 			                   !demo.m_on_ground[ static_cast< std::size_t >( item.m_tick ) - 1 ];
 			const body_reason_t reason = lands ? body_reason_t::none : missing( demo, item, tick, world );
-			if( reason != body_reason_t::none )
+			if( reason == body_reason_t::none )
+				continue;
+			// the runner had yet to make it: it is trusted for it as at the jump.
+			if( !world.m_trusts || item.m_kind == body_item_kind_t::trip || item.m_verdict != body_verdict_t::trusted || item.m_trusted_until <= tick - world.m_behind ||
+			    !in_time( demo.m_runner_moments, tick - 1 - world.m_behind, item.m_trusted_until, 1, world.m_runner ) )
 				return reason;
 		}
 		if( runner_blocks( demo, tick, world ) )
@@ -862,7 +870,7 @@ namespace p2sr::recorded_partner {
 			const body_item_t* before = moved_by( demo, flight, item.m_trusted_until );
 			if( before && before->m_verdict == body_verdict_t::trusted && missing( demo, *before, before->m_tick, world ) == body_reason_t::none )
 				continue;
-			if( !in_time( demo.m_runner_moments, flight.m_takeoff, item.m_trusted_until, item.m_tick - item.m_trusted_until, world.m_runner ) )
+			if( !in_time( demo.m_runner_moments, flight.m_takeoff - world.m_behind, item.m_trusted_until, item.m_tick - item.m_trusted_until, world.m_runner ) )
 				return body_reason_t::ready;
 		}
 		if( bridge_stays( demo, flight, world ) )

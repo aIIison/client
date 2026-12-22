@@ -74,6 +74,13 @@ it, as that is what the client had predicted up to. A guest's positions take the
   gives it (`share_timer`; the same run when the last packets are within a second, `same_run`). With
   neither, it is the last packet's tick less the 16 a board demo goes on after its run (`demo_tail`) and
   the run's time, or the first packet; the first packet too for a guest that recorded on for longer.
+- **Our run starts at the run's server tick.** A map's own timers and moving things (droppers, lasers,
+  panels) run from its load, not from the start: with ours at another tick each of them is that far off
+  the run's (Catapult Catch's cubes, 186 ticks). The game starts a coop run once both players are in, in
+  Solo Co-op 100 to 120 ticks after the load; the records' second player took 240 to 600. So the start
+  is held until the run's tick (`EngineBridge::set_run_start`, [re/coop.md](re/coop.md)), and the wait goes
+  by at ten times the speed. A run that started sooner than ours isn't waited for, nor a demo that is
+  still being downloaded.
 - **Our game's side:** our timer's start stands for the run's start (`timer_started`). From there each
   tick of the track is where the run's timer had counted as many ticks as ours (`timer_ticks`), less
   what P has waited.
@@ -231,6 +238,9 @@ For the track tick `T` P is on, after the ties and links:
 - **On the ground**, `T`'s floor goes away: released at once. One that hasn't been there since P came
   onto it (a lift the player's button starts) is waited for, `outcome_late` (6) ticks.
 - **At rest in a funnel**, the funnel goes away: released at once, unless step `T+1` is free.
+- **Step `T+1` needs what R made only at that very step** (a bridge P lands on as R shoots its portal,
+  Bridge Fling): our game doesn't have it yet. P goes on for as long as R in time couldn't have made it either,
+  if R is in time for it ("Ties"). Not through a portal, which has to be there, and not to take a jump up again.
 - **On the ground**, step `T+1` fails: stand, with that line as the reason. `T+1` is off the ground: the
   jump check. Else go.
 - **In the air**, step `T+1` fails: released. Else go.
@@ -276,7 +286,7 @@ released: it stands at its takeoff.
 - **It takes its jump up again** in the air (`takes_up`) once nothing is in the way any more: at the tick
   of the same flight whose place is nearest to where the game carried it, within `jump_reach` and never
   further on than it would be by now. Back on the ground it does so where it landed as the run's did (a
-  bridge that came a few ticks late). Two robots that bump lose a few ticks and fly on. Where the run's
+  bridge that came a few ticks late), also when it was released on that landing itself. Two robots that bump lose a few ticks and fly on. Where the run's
   robots touched in the air, R is in nobody's way.
 - **Otherwise it stays down** where it comes to rest, and it says in the chat what was missing. In challenge mode
   the player resets then anyway. A run start, a restart or a savestate load puts it back on its track.
@@ -342,6 +352,10 @@ neither robot doing anything after it, a bump off P isn't a tie: robots crowd at
   air and nearer to that flight than to the way before it: a hop before may come by the same places.
   Any rhythm of hops will do. The run's R's track is one tick later than P's (`runner_lag`), and a tie
   asks for its last packet up to P's tick (`known_at`): between two nobody knows how far they were.
+- **The tick R is measured at.** While P's clock asks for the step after its tick `T`, the newest command
+  the server has run for either robot is that of `T-1` (`body_world_t::m_behind`). R's live place is compared
+  with the run's at that tick, in the ties and the jump check. Compared with `T`, one who is exactly on
+  time looks a tick late, P waits a tick for nothing and the two are a tick apart from then on.
 - **In time** for something the run's R did by a tick `t`: our R is somewhere on their track from P's tick
   to `t`, or behind it by less than the slack, the ticks between that and P's need. One who is behind
   and stands still where the run's R moved isn't on their way. And R has to have **got to** that place
@@ -365,7 +379,7 @@ What P waits for that its body can't see, and what it opens for a moment only. `
 | `gate`, wait | a fizzler R switched off, before P goes through or shoots through it; a projector R switched on, before P uses its bridge or funnel | the gate has the values it had, for as long as the link's lag |
 | `gate`, ready | R near a timed gate, before P opens it for them | R is as near it as the run's was |
 | `press` | R's part of a press that needs every robot's ("Presses made together") | R's button went down, or R is as near it as the run's was |
-| `object` | an object R brought, or one the world drops on its own clock, before P takes it | ours is within 96 of its place, or R is as near it as the run's was |
+| `object` | an object R brought, or one the world drops on its own clock, before P takes it | ours is within 96 of its place, or as near it as the run's was at the block tick, or R is as near it as the run's was |
 | `gel` | gel under a move only gel makes: a bounce, a run faster than walking | the sprayer runs with R's pair in its stream, or the paint is there |
 
 - **Each has** the tick it was made (`m_made`), the tick it was used (`m_used`), and its **block tick**
@@ -423,10 +437,11 @@ done for P on that entity, so no chamber needs a rule of its own (`outcomes.cpp`
   our entity and our portal for the run's (`use_ours`, [re/input_hud.md](re/input_hud.md)).
 - **A guest's shots and uses** go on the ticks its server ran them on, with their own view, moved there at
   the load (`time_presses`; the demo's lag is one figure for the run): a shot on the tick before its portal
-  is in the host's demo, which has every tick; a use with the command that names what is used, or without
-  one its press, on the tick before the host's demo shows what it does: a button down, a lever moving, an
-  object picked up or let go (so with every use of the records' hosts, whose commands are on their own ticks); any other as far between its packets as its command (`demos::ran_tick`). Presses are taken in the order they were sent, as a client's clock can
-  go back over ticks. A key held until the gun fires again is pressed again for that portal.
+  is in the host's demo, which has every tick; a use on the tick before the host's demo shows what it does
+  (a button down, a lever moving, an object picked up or let go), by the nearest of the press and the
+  commands that name what is used, which can come before or after the use; any other as far between its
+  packets as its command (`demos::ran_tick`). Presses are taken in the order they were sent, as a client's
+  clock can go back over ticks. A key held until the gun fires again is pressed again for that portal.
 - **A guest's jump key** goes on the first tick its path is off the ground (`time_presses` too),
   where its own demo says it jumped (`m_InAirState`). On its command's own tick P was often still landing:
   the jump never counted, and without one the game doesn't leave the crouch key out in the air
@@ -434,8 +449,8 @@ done for P on that entity, so no chamber needs a rule of its own (`outcomes.cpp`
 - **The log** names each one, and at the run's end how many happened, were done for it and were missed.
 
 **What it holds.** The game's own hold carries our object. It is put back where the run's was once it was
-more than 128 units off (`held_reach`) for 4 ticks (`held_grace`), and at once after a teleport: through a
-portal of its own that missed, the object would stay behind the wall. It isn't moved while the hold has
+more than 128 units off (`held_reach`) for 4 ticks (`held_grace`), and on the tick P is teleported itself:
+the object would stay on the other side of the portal, a tick late for a fizzler or a laser there. It isn't moved while the hold has
 it, as a moved object turns with the view instead of with what it touches. Where the recording can't
 say where it was, it goes in front of P's eye, as far off as the run's (`held_in_front`). An object P
 hands over stays in its hands until R takes it, and P never takes one out of R's.
@@ -444,6 +459,18 @@ hands over stays in its hands until R takes it, and P never takes one out of R's
 (`drops_from`), as our physics carries it on differently. Ours is the entity of the run's index when it is
 carriable and near enough (96 units; 512 for a dropper's cube that comes later), else the nearest
 carriable one within 96 (`match_entity`). None: left alone, as is every object P never had in its hands.
+
+**What the map lets fall** (a dropper's cube or ball) lands a little differently each time in the game, and
+a route can need the way it went in the run: where it lands and how it rolls is chance. So one that starts
+to fall in our game goes the run's way, whoever set it off (`falls.cpp`): its falls are the cubes and balls
+either demo shows going down 64 units or more from where they lay or were made, to where they lay still, were
+taken or were lost from sight (`falls_from`). Ours is on one when it is within 48 units of it at the same
+height and as fast; of several the one nearest in the run's time. It is as long into its fall as the
+run's was that long after it left its place, as the doors that let it go push both about before; within
+15 ticks of the run's own tick it is on that tick. What it is off the way at first goes in 15 ticks. It is
+the game's again at the way's end, as fast as the run's was there (one that fell into a portal flies on), in
+a player's hands and where R stands in its way. What falls while the
+run's start is still held goes its way too (Laser Crusher's and Fling Crushers' cubes).
 
 **What it catches in flight** comes on a clock of the map's own that started at the load, not at the run's
 start. Where the run's object was when the demo first saw it fly, ours of that name is put with the run's

@@ -113,6 +113,8 @@ namespace p2sr::recorded_partner {
 		// the ticks our challenge mode timer has counted, -1 when it isn't
 		// running.
 		std::int32_t ( *m_timer_ticks )( void* context );
+		// the run of a level is still to start (EngineBridge::run_start_waits). optional.
+		bool ( *m_run_start_waits )( void* context );
 		// the recorded partner: the player it drives (-1 none), and its run's
 		// clock on a map (false while it plays none there).
 		std::int32_t ( *m_partner_slot )( void* context );

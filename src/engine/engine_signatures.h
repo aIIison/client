@@ -183,6 +183,11 @@ namespace p2sr::game {
 		const char* portal_placement{ };
 		std::size_t portal_placement_prologue{ };
 
+		// the coop game rules' start of a run, once both players are in
+		// (docs/re/coop.md "The run's start"); detoured too.
+		const char* coop_start{ };
+		std::size_t coop_start_prologue{ };
+
 		// the challenge mode end flags' touch handler; hooked through its one
 		// vtable slot. the byte at the operand at xref_cm_end_touch_sad_horn
 		// selects the joke ending, which completes nothing.

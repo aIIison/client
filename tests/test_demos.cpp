@@ -700,13 +700,18 @@ namespace p2sr::tests {
 			add_carry_packet( demo, { 1140, -1, false, -1, { 12.0f, 2.0f, 9.0f }, 100.0f, -1 } );
 			add_frame( demo, 7, 200 );
 
-			std::vector< demos::carried_t > carried;
-			const bool                      read = demos::read_carried( demo.data( ), demo.size( ), carried ) && carried.size( ) == 2;
-			const auto                      at   = [ & ]( std::size_t index, std::int32_t tick, float x, float y, float z, float yaw ) {
-                const std::vector< demos::demo_moment_t >& path = carried[ index ].m_path;
-                return std::any_of( path.begin( ), path.end( ), [ & ]( const demos::demo_moment_t& point ) {
-                    return point.m_tick == tick && point.m_position.m_x == x && point.m_position.m_y == y && point.m_position.m_z == z && point.m_angles.m_y == yaw;
-                } );
+			std::vector< demos::carried_t >      carried;
+			std::vector< demos::object_place_t > objects;
+			const bool                           read = demos::read_carried( demo.data( ), demo.size( ), carried, nullptr, &objects ) && carried.size( ) == 2;
+			// every place of it, and whose hands it was in when.
+			std::string went;
+			for( const demos::object_place_t& one : objects )
+				went += std::to_string( one.m_place.m_tick ) + "mhdg"[ static_cast< std::size_t >( one.m_event ) ] + ' ';
+			const auto at = [ & ]( std::size_t index, std::int32_t tick, float x, float y, float z, float yaw ) {
+				const std::vector< demos::demo_moment_t >& path = carried[ index ].m_path;
+				return std::any_of( path.begin( ), path.end( ), [ & ]( const demos::demo_moment_t& point ) {
+					return point.m_tick == tick && point.m_position.m_x == x && point.m_position.m_y == y && point.m_position.m_z == z && point.m_angles.m_y == yaw;
+				} );
 			};
 			const bool first = read && carried[ 0 ].m_entity == 5 && std::strcmp( carried[ 0 ].m_class, "CPropWeightedCube" ) == 0 && carried[ 0 ].m_picked == 1110 &&
 			                   carried[ 0 ].m_held == 1116 && carried[ 0 ].m_dropped == 1119 && carried[ 0 ].m_rest == 1122 && carried[ 0 ].m_path.size( ) == 5 &&
@@ -754,10 +759,13 @@ namespace p2sr::tests {
 			std::vector< std::uint8_t > single = demo_bytes( "sp_a1_intro1", 10 );
 			add_frame( single, 7, 10 );
 			const bool alone = !demos::read_carried( single.data( ), single.size( ), carried ) && carried.empty( );
+			const bool every = went == "1100m 1110h 1113m 1116m 1119d 1119m 1122m 1125m 1130h 1140m " && objects[ 2 ].m_place.m_position.m_x == 36.5f;
+			if( !every )
+				std::printf( "    partner carried: objects %s\n", went.c_str( ) );
 			if( !( first && second && cells && others && updated && returned && alone ) )
 				std::printf( "    partner carried: read %d (%zu) first %d second %d cells %d others %d updated %d returned %d alone %d\n", read, carried.size( ), first, second, cells,
 				             others, updated, returned, alone );
-			return first && second && cells && others && updated && returned && alone;
+			return first && second && cells && others && updated && returned && alone && every;
 		}
 
 		bool test_names( ) {

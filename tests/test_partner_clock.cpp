@@ -1,6 +1,7 @@
 #include "demos/demo_entities.h"
 #include "demos/demo_gates.h"
 #include "demos/demo_presses.h"
+#include "recorded_partner/falls.h"
 #include "recorded_partner/press_ticks.h"
 #include "recorded_partner/replay.h"
 #include "files.h"
@@ -670,6 +671,31 @@ namespace p2sr::tests {
 			}
 		};
 
+		// the run of a level still to start (held until the recorded one's tick): the
+		// player stands there with none of its commands, then plays from its first.
+		bool test_starts_later( ) {
+			using namespace recorded_partner;
+			hold_rig_t rig;
+			rig.m_replay.start( starts_later );
+			rig.follow( 900, 999 );
+			const player_command_t before = rig.command( 1000 );
+			const bool             stands = rig.m_placements == 0 && !rig.m_moved && rig.m_signals.empty( ) && before.m_forward == 0.0f && before.m_buttons == 0;
+			rig.m_replay.timer_started( 1000 );
+			rig.follow( 1000, 1010 );
+			const bool plays = rig.m_replay.track( ) == 610.0 && rig.m_placements > 0 && rig.command( 1011 ).m_forward != 0.0f;
+			// before the run's own tick it knows when that will be.
+			hold_rig_t held;
+			held.m_replay.start( starts_later );
+			held.follow( 500, 599 );
+			const bool waits = held.m_placements == 0 && held.m_signals.empty( ) && held.command( 600 ).m_forward != 0.0f;
+			held.m_replay.timer_started( 600 );
+			held.follow( 600, 610 );
+			const bool on = held.m_replay.track( ) == 610.0 && held.m_placements > 0;
+			if( !( stands && plays && waits && on ) )
+				std::printf( "    starts later: stands %d, plays %d from %.1f; waits %d, on %d\n", stands, plays, rig.m_replay.track( ), waits, on );
+			return stands && plays && waits && on;
+		}
+
 		// what the run's client used goes to our server as ours: a map's
 		// button by the run's index, a carried object as a pickup finds it,
 		// through our portal for the run's; none when ours isn't there.
@@ -1279,7 +1305,8 @@ namespace p2sr::tests {
 			};
 			sources.m_context         = &world;
 			const partner_held_t held = *ball;
-			Replay               replay;
+			demo.m_falls.clear( );  // only what the hold moves is counted
+			Replay replay;
 			replay.set_sources( sources, "test" );
 			replay.use( demo, 1 );
 			const std::vector< demos::demo_moment_t >& moments   = replay.demo( ).m_moments;
@@ -1653,7 +1680,12 @@ namespace p2sr::tests {
 			pressed.m_tick   = 651;
 			pressed.m_entity = 20;
 			use.m_outcomes   = { pressed };
-			uses( "use of a button", use, { 649, 650, 651, 652, 653 }, 650 );
+			// the press is nearer: the name can come after the use (Tbeam Drill's blue at 782).
+			uses( "use of a button", use, { 650, 651, 652 }, 652 );
+			replay_demo_t held              = use;
+			held.m_host_presses[ 0 ].m_tick = 654;
+			held.m_outcomes[ 0 ].m_tick     = 654;
+			uses( "use while held", held, { 651, 652, 653 }, 653 );
 			use.m_commands[ 50 ].m_command.m_used = 20;
 			use.m_commands[ 52 ].m_command.m_used = 0;
 			uses( "use on the press", use, { 650, 651, 652 }, 650 );
@@ -1703,9 +1735,171 @@ namespace p2sr::tests {
 			taken.m_dropped   = 660;
 			cube.m_host_taken = { taken };
 			uses( "cube", cube, { 647, 648, 659 }, -1 );
+			// picked up without a press just before the press that drops it (Industrial Fan's orange at 1469).
+			replay_demo_t drop                     = run( { { 656, 656 } }, steady, { }, button_use );
+			drop.m_commands[ 56 ].m_command.m_used = 20;
+			drop.m_host_taken                      = { taken };
+			drop.m_host_taken[ 0 ].m_tick          = 652;
+			drop.m_host_taken[ 0 ].m_dropped       = 658;
+			uses( "drop", drop, { 657 }, 657 );
+
+			// a guest's use on a tick of its own after the packet that already had it.
+			replay_demo_t ahead             = run( { { 650, 650 } }, { { 0, 645, 640 }, { 0, 649, 655 } }, { }, button_use );
+			ahead.m_presses                 = { button };
+			ahead.m_presses[ 0 ].m_tick     = 648;
+			ahead.m_presses[ 0 ].m_position = { 50.0f, 0.0f, eye_height };
+			ahead.m_run_start               = 600;
+			std::vector< partner_outcome_t > made;
+			outcomes_from( ahead, nullptr, made );
+			if( made.size( ) != 1 || made[ 0 ].m_tick != 648 ) {
+				good = false;
+				std::printf( "    press ticks: ahead: %zu outcomes\n", made.size( ) );
+			}
 			if( !good )
 				std::printf( "    press ticks: failed\n" );
 			return good;
+		}
+
+		// what a dropper lets fall: which of the run's objects fell by themselves,
+		// and ours on the same way from the tick it starts to fall.
+		bool test_falls( ) {
+			using namespace recorded_partner;
+			using places_t    = std::vector< demos::object_place_t >;
+			const auto placed = []( std::int32_t entity, std::int32_t tick, float x, float z ) {
+				return demos::object_place_t{ entity, demos::object_event_t::moved, { tick, { x, 0.0f, z }, { }, { 0.0f, 90.0f, 0.0f }, 0, 0, tick } };
+			};
+			const auto event = []( std::int32_t entity, std::int32_t tick, demos::object_event_t what ) {
+				return demos::object_place_t{ entity, what, { tick, { }, { }, { }, 0, 0, tick } };
+			};
+			// a cube seen where it lies, then falling from 650 on with its landing off
+			// to the side, and still from 680 on: each demo has every other place.
+			places_t   own{ placed( 20, 600, 0.0f, 500.0f ) }, others;
+			const auto height = []( std::int32_t into ) { return std::max( 500.0f - static_cast< float >( into * into ) / 6.0f, 350.0f ); };
+			for( std::int32_t into = 0; into <= 30; ++into )
+				( into % 2 == 0 ? own : others ).push_back( placed( 20, 650 + into, static_cast< float >( into ), height( into ) ) );
+			own.push_back( placed( 20, 681, 30.0f, height( 30 ) ) );
+			// thrown by a player from 700 on; and fallen in one's hands, and too little.
+			own.push_back( event( 20, 690, demos::object_event_t::held ) );
+			own.push_back( event( 20, 700, demos::object_event_t::dropped ) );
+			for( std::int32_t into = 1; into <= 30; ++into )
+				own.push_back( placed( 20, 700 + into, 0.0f, height( into ) ) );
+			own.push_back( placed( 21, 731, 0.0f, 500.0f ) );
+			own.push_back( placed( 21, 733, 0.0f, 450.0f ) );
+			std::vector< partner_fall_t > falls;
+			falls_from( own, others, falls );
+			const bool found = falls.size( ) == 1 && falls[ 0 ].m_entity == 20 && falls[ 0 ].m_lay && falls[ 0 ].m_path.size( ) == 30 && falls[ 0 ].m_path.front( ).m_tick == 651 &&
+			                   falls[ 0 ].m_path.back( ).m_tick == 680;
+			if( !found ) {
+				std::printf( "    falls: %zu, the first of %zu places\n", falls.size( ), falls.empty( ) ? 0 : falls[ 0 ].m_path.size( ) );
+				return false;
+			}
+
+			// one that went out of sight as it fell (into a portal) was as fast there.
+			own.resize( 13 );
+			others.resize( 11 );
+			std::vector< partner_fall_t > lost;
+			falls_from( own, others, lost );
+			if( lost.size( ) != 1 || falls[ 0 ].m_path.back( ).m_velocity.m_z != 0.0f || lost[ 0 ].m_path.back( ).m_velocity.m_z > -300.0f ) {
+				std::printf( "    falls: %zu lost, %.0f at its end\n", lost.size( ), lost.empty( ) ? 0.0 : static_cast< double >( lost[ 0 ].m_path.back( ).m_velocity.m_z ) );
+				return false;
+			}
+
+			// ours is on the way at its height, as fast, near it.
+			const vector_t at{ 10.0f, 5.0f, height( 12 ) };
+			const bool     matched = fall_tick( falls[ 0 ], at, 4.0f ) == 662 && fall_tick( falls[ 0 ], at, 0.5f ) == -1 && fall_tick( falls[ 0 ], { 70.0f, 0.0f, at.m_z }, 4.0f ) == -1 &&
+			                     fall_tick( falls[ 0 ], { 0.0f, 0.0f, 510.0f }, 1.0f ) == -1 && fall_tick( falls[ 0 ], { 0.0f, 0.0f, 100.0f }, 1.0f ) == -1;
+
+			// ours lies 9 units off and falls straight down 20 ticks later than the
+			// run's: it eases onto that one's way, as long after it left its place;
+			// 10 ticks later it is where the run's was by then. one made in the air
+			// goes on from its height; in a hand it stays there.
+			const auto played = [ & ]( std::int32_t first, std::int32_t taken, const player_state_t& runner, bool lay = true, std::int32_t start = 1000 ) {
+				replay_demo_t demo = walking_run( );
+				demo.m_falls       = falls;
+				if( start == starts_later )
+					demo.m_run_start = 1080;
+				for( partner_fall_t& fall : demo.m_falls ) {
+					for( demos::demo_moment_t& place : fall.m_path )
+						place.m_tick += start == starts_later ? 400 : 0;
+				}
+				hold_rig_t rig( demo, true );
+				rig.m_runner = runner;
+				const server_entity_t cube{ "prop_weighted_cube", { 9.0f, 0.0f, 500.0f }, { }, {} };
+				if( lay )
+					rig.m_entities[ 9 ] = cube;
+				rig.m_replay.start( start );
+				std::vector< vector_t > way;
+				for( std::int32_t tick = 1001; tick <= first + 25; ++tick ) {
+					if( tick == first && !lay )
+						rig.m_entities[ 9 ] = cube;
+					if( tick >= first && way.size( ) < ( lay ? 3U : 8U ) )
+						rig.m_entities[ 9 ].m_position.m_z = height( static_cast< std::int32_t >( way.size( ) ) );
+					if( tick == taken )
+						rig.set( 2, "m_hAttachedObject", 9 );
+					rig.follow( tick, tick );
+					if( tick >= first )
+						way.push_back( rig.m_entities[ 9 ].m_position );
+				}
+				return way;
+			};
+			// from a tick on it is that many further along the run's way, never having jumped.
+			const auto runs = [ & ]( const std::vector< vector_t >& way, std::int32_t further, std::size_t eased = 17 ) {
+				bool same{ true };
+				for( std::size_t into = 3; into < way.size( ); ++into ) {
+					const std::int32_t tick = std::min( static_cast< std::int32_t >( into ) + further, 30 );
+					same                    = same && way[ into ].m_x - way[ into - 1 ].m_x < 2.0f && way[ into - 1 ].m_z - way[ into ].m_z < 20.0f &&
+					       ( into < eased || tick == 30 || apart( way[ into ], { static_cast< float >( tick ), 0.0f, height( tick ) } ) < 0.1f );
+				}
+				return same;
+			};
+			const std::vector< vector_t > way = played( 1070, -1, { } ), held = played( 1070, 1085, { } );
+			const bool                    same = runs( way, 0 ) && runs( played( 1060, -1, { } ), 10 ) && runs( played( 1070, -1, { }, false ), 0, 22 ) &&
+			                  runs( played( 1050, -1, { }, true, starts_later ), 0 );  // over the run's start at 1080
+			player_state_t under{ };
+			under.m_known             = true;
+			under.m_position          = { 15.0f, 0.0f, 340.0f };
+			const vector_t met        = played( 1070, -1, under ).back( );
+			const bool     early      = played( 1020, -1, { }, true, starts_later ).back( ).m_x == 9.0f;  // before the start, and not at the run's time
+			const bool     left_alone = early && apart( held.back( ), held[ 15 ] ) == 0.0f && apart( held[ 14 ], way[ 14 ] ) == 0.0f && met.m_z > 340.0f + player_height;
+
+			// of two down one shaft the nearer in time, though it was first seen further
+			// down than the other and slower there; and a savestate from before the fall
+			// has ours where it lay.
+			replay_demo_t  shaft    = walking_run( );
+			partner_fall_t near_one = falls[ 0 ], far_one = falls[ 0 ];
+			near_one.m_lay = far_one.m_lay = false;
+			near_one.m_path.clear( );
+			for( std::int32_t into = 0; into <= 20; ++into )
+				near_one.m_path.push_back( placed( 20, 659 + into, 8.0f, 489.0f - static_cast< float >( into * into ) / 6.0f ).m_place );
+			far_one.m_path.erase( far_one.m_path.begin( ), far_one.m_path.begin( ) + 2 );
+			for( demos::demo_moment_t& place : far_one.m_path )
+				place.m_tick += 100;
+			shaft.m_falls = { near_one, far_one };
+			hold_rig_t rig( shaft, true );
+			rig.m_entities[ 9 ] = server_entity_t{ "prop_weighted_cube", { 0.0f, 0.0f, 500.0f }, { }, {} };
+			clock_save_t before{ };
+			rig.m_replay.start( 1000 );
+			rig.follow( 1000, 1050 );
+			rig.m_replay.save_clock( before );
+			const auto went = [ & ]( std::size_t which ) {
+				return rig.m_replay.demo( ).m_falls[ which ].m_ours == 9;
+			};
+			bool far_taken{ };
+			for( std::int32_t into = 0; into <= 15; ++into ) {
+				if( !went( 0 ) && !far_taken )
+					rig.m_entities[ 9 ].m_position.m_z = height( into );
+				rig.follow( 1050 + into, 1050 + into );
+				far_taken = far_taken || went( 1 );
+			}
+			const bool     nearer          = went( 0 ) && !far_taken;
+			const vector_t rest            = { 0.0f, 0.0f, 500.0f };
+			rig.m_entities[ 9 ].m_position = rest;
+			rig.m_replay.load_clock( before );
+			rig.follow( 1051, 1060 );
+			const bool loaded = !went( 0 ) && !went( 1 ) && apart( rig.m_entities[ 9 ].m_position, rest ) == 0.0f;
+			if( !( matched && same && left_alone && nearer && loaded ) )
+				std::printf( "    falls: matched %d same %d left alone %d nearer %d loaded %d\n", matched, same, left_alone, nearer, loaded );
+			return matched && same && left_alone && nearer && loaded;
 		}
 
 		// #1026: a shot of its own waits while the other player is going into
@@ -2391,6 +2585,56 @@ namespace p2sr::tests {
 				}
 			}
 			return ok;
+		}
+
+		// it lands where the runner's bridge should be by then, and it isn't: released
+		// there, it takes the end of its jump up again once the bridge came.
+		bool test_clock_landing( ) {
+			using namespace recorded_partner;
+			replay_demo_t demo = jumping_run( );
+			for( std::int32_t tick = 600; tick < 700; ++tick ) {
+				demos::track_moment_t moment{ };
+				moment.m_tick     = tick;
+				moment.m_position = { 1000.0f, 1000.0f, 1000.0f };
+				demo.m_runner_moments.push_back( moment );
+			}
+			body_item_t bridge{ };
+			bridge.m_kind       = body_item_kind_t::floor;
+			bridge.m_tick       = 680;
+			bridge.m_until      = 699;
+			bridge.m_gates[ 0 ] = bridge.m_gates[ 1 ] = bridge.m_state = -1;
+			bridge.m_carrier                                           = 0;
+			bridge.m_verdict                                           = body_verdict_t::trusted;
+			bridge.m_trusted_until                                     = 682;
+			demo.m_items.push_back( bridge );
+			// said once, though it goes over that tick again.
+			partner_signal_t ping{ };
+			ping.m_tick    = 680;
+			ping.m_command = "landed";
+			demo.m_signals.push_back( ping );
+			hold_rig_t rig( std::move( demo ) );
+			rig.m_runner.m_known    = true;
+			rig.m_runner.m_position = { 1000.0f, 1000.0f, 1000.0f };
+			rig.m_replay.start( 1000 );
+			rig.follow( 1000, 1078 );
+			rig.m_floor = false;
+			std::int32_t tick{ 1079 };
+			for( ; tick < 1200 && rig.m_replay.fell( ) == body_reason_t::none; ++tick )
+				rig.follow( tick, tick );
+			const double away      = rig.m_replay.track( );
+			const bool   released  = rig.m_replay.fell( ) == body_reason_t::floor && away >= 680.0 && away <= 682.0;
+			rig.m_loose.m_position = { 78.0f, 0.0f, -10.0f };
+			rig.follow( tick, tick + 5 );
+			const bool stays = rig.m_replay.fell( ) == body_reason_t::floor && rig.m_replay.track( ) == away;
+			rig.m_floor      = true;
+			rig.follow( tick + 6, tick + 6 );
+			const bool up = rig.m_replay.fell( ) == body_reason_t::none && rig.m_replay.track( ) < 681.0;
+			rig.follow( tick + 7, tick + 12 );
+			const auto said = std::count( rig.m_signals.begin( ), rig.m_signals.end( ), "landed" );
+			if( !( released && stays && up && said == 1 ) )
+				std::printf( "    clock landing: released %d at %.1f (%d), stays %d, up %d at %.1f, said %d\n", released, away, static_cast< int >( rig.m_replay.fell( ) ), stays, up,
+				             rig.m_replay.track( ), static_cast< int >( said ) );
+			return released && stays && up && said == 1;
 		}
 
 		// its way is shut as it leaves the ground: a body still on the ground stands
@@ -3313,6 +3557,7 @@ namespace p2sr::tests {
 		    { "partner clock aging link", test_clock_aging },
 		    { "partner clock falls", test_clock_falls },
 		    { "partner clock brush", test_clock_brush },
+		    { "partner clock landing", test_clock_landing },
 		    { "partner clock not off yet", test_clock_not_off_yet },
 		    { "partner clock floor goes", test_clock_floor_goes },
 		    { "partner clock fell savestate", test_clock_fell_savestate },
@@ -3354,6 +3599,8 @@ namespace p2sr::tests {
 		    { "partner gates shot waits", test_shot_waits },
 		    { "partner jump ticks", test_jump_ticks },
 		    { "partner press ticks", test_press_ticks },
+		    { "partner falls", test_falls },
+		    { "partner clock starts later", test_starts_later },
 		    { "partner gates ball flight", test_ball_flight },
 		    { "partner gates press together", test_press_together },
 		    { "partner gates pickup comes later", test_pickup_comes_later },

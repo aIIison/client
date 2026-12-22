@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <limits>
+#include <tuple>
 #include <utility>
 
 namespace p2sr::recorded_partner {
@@ -32,15 +33,6 @@ namespace p2sr::recorded_partner {
 
 		bool down( const demos::demo_usercmd_t& command, std::uint32_t key ) noexcept {
 			return ( command.m_command.m_buttons & key ) != 0;
-		}
-
-		// the run's tick a command ran on: none sooner than its own, but for one
-		// that a packet of then already had (it shows what ran before its tick).
-		std::int32_t ran_on( const replay_demo_t& demo, const demos::demo_usercmd_t& command ) noexcept {
-			const auto to = demos::packet_after( demo.m_packets, command.m_command.m_number );
-			if( to == demo.m_packets.end( ) )
-				return command.m_tick;
-			return std::min( std::max( command.m_tick, demos::ran_tick( demo.m_packets, command.m_command.m_number ) ), to->m_server - 1 );
 		}
 
 		// the place of a tick's command: one more of the command before it where
@@ -182,37 +174,53 @@ namespace p2sr::recorded_partner {
 				const std::int32_t number = sent[ index ].m_command.m_number;
 				return to != demo.m_packets.end( ) && number > ( to - 1 )->m_acknowledged && number <= to->m_acknowledged;
 			};
+			// each use has the command nearest the tick before it, the nearest pair
+			// first: one that names it, or a press. the game looks for what is used itself
+			// without a name (Race 2's cube), and a map can have the button and what is
+			// seen of it apart (Flings' race_button_2).
+			struct pair_t {
+				std::int32_t m_off;
+				bool         m_unnamed;
+				std::size_t  m_use;
+				std::size_t  m_of;  // in named, or in presses
+			};
 			std::vector< seen_t > seen = seen_uses( demo );
-			for( seen_t& use : seen ) {
-				const auto of = std::find_if( named.begin( ), named.end( ), [ & ]( const named_t& one ) {
-					return !one.m_known && sent[ one.m_sent ].m_command.m_used == use.m_entity && around( one.m_sent, use.m_tick );
-				} );
-				if( of == named.end( ) )
-					continue;
-				press_t& press = presses[ of->m_press ];
-				of->m_tick     = use.m_tick - 1;
-				of->m_known    = true;
-				use.m_own      = false;
-				if( of->m_sent == press.m_sent )
-					put( press, of->m_tick );
-				else {
-					press.m_tick  = std::min( press.m_tick, of->m_tick - 1 );
-					press.m_until = use.m_tick;
+			std::vector< pair_t > pairs;
+			for( std::size_t use = 0; use < seen.size( ); ++use ) {
+				const std::int32_t made = seen[ use ].m_tick - 1;
+				for( std::size_t of = 0; of < named.size( ); ++of ) {
+					if( sent[ named[ of ].m_sent ].m_command.m_used == seen[ use ].m_entity && around( named[ of ].m_sent, seen[ use ].m_tick ) )
+						pairs.push_back( { std::abs( named[ of ].m_tick - made ), false, use, of } );
+				}
+				for( std::size_t of = 0; seen[ use ].m_own && of < presses.size( ); ++of ) {
+					if( around( presses[ of ].m_sent, seen[ use ].m_tick ) )
+						pairs.push_back( { std::abs( presses[ of ].m_tick - made ), true, use, of } );
 				}
 			}
-			// with no command that names it, its press: the game looks for what is
-			// used itself (Race 2's cube), and a map can have the button and what is
-			// seen of it apart (Flings' race_button_2).
-			for( const seen_t& use : seen ) {
-				if( !use.m_own )
+			std::stable_sort( pairs.begin( ), pairs.end( ), []( const pair_t& left, const pair_t& right ) {
+				return std::tie( left.m_off, left.m_unnamed ) < std::tie( right.m_off, right.m_unnamed );
+			} );
+			std::vector< bool > done( seen.size( ) );
+			for( const pair_t& pair : pairs ) {
+				const std::int32_t made  = seen[ pair.m_use ].m_tick - 1;
+				press_t&           press = presses[ pair.m_unnamed ? pair.m_of : named[ pair.m_of ].m_press ];
+				if( done[ pair.m_use ] || ( pair.m_unnamed ? press.m_known : named[ pair.m_of ].m_known ) )
 					continue;
-				press_t* of = nullptr;
-				for( press_t& press : presses ) {
-					if( !press.m_known && around( press.m_sent, use.m_tick ) && ( !of || std::abs( press.m_tick - use.m_tick + 1 ) < std::abs( of->m_tick - use.m_tick + 1 ) ) )
-						of = &press;
+				if( !pair.m_unnamed ) {
+					named_t& one = named[ pair.m_of ];
+					if( one.m_sent == press.m_sent && press.m_known )
+						continue;
+					one.m_tick  = made;
+					one.m_known = true;
 				}
-				if( of )
-					put( *of, use.m_tick - 1 );
+				done[ pair.m_use ] = true;
+				if( pair.m_unnamed || named[ pair.m_of ].m_sent == press.m_sent )
+					put( press, made );
+				else {
+					if( !press.m_known )
+						press.m_tick = std::min( press.m_tick, made - 1 );
+					press.m_until = std::max( press.m_until, made + 1 );
+				}
 			}
 			in_turn( presses );
 			return named;
@@ -252,7 +260,7 @@ namespace p2sr::recorded_partner {
 					break;
 				const std::int32_t tick    = one.m_sent == press.m_sent ? press.m_tick : std::clamp( one.m_tick, press.m_tick, press.m_end - 1 );
 				demos::usercmd_t&  command = commands[ command_on( commands, tick ) ].m_command;
-				if( command.m_used != 0 )
+				if( command.m_used != 0 && !one.m_known )
 					continue;
 				command.m_used         = sent[ one.m_sent ].m_command.m_used;
 				command.m_used_through = sent[ one.m_sent ].m_command.m_used_through;
@@ -297,11 +305,20 @@ namespace p2sr::recorded_partner {
 				const std::int32_t from = std::max( std::min( sent[ press ].m_tick, made - 1 ), jumped + 1 );
 				std::size_t        at   = command_on( demo.m_commands, made );
 				demo.m_commands[ at ].m_command.m_buttons |= button_jump;
+				for( std::size_t held = at + 1; held < demo.m_commands.size( ) && demo.m_commands[ held ].m_tick <= sent[ press ].m_tick; ++held )
+					demo.m_commands[ held ].m_command.m_buttons |= button_jump;
 				while( at-- > 0 && demo.m_commands[ at ].m_tick >= from )
 					demo.m_commands[ at ].m_command.m_buttons &= ~static_cast< std::uint32_t >( button_jump );
 				jumped = made;
 			}
 		}
+	}
+
+	std::int32_t ran_on( const replay_demo_t& demo, const demos::demo_usercmd_t& command ) noexcept {
+		const auto to = demos::packet_after( demo.m_packets, command.m_command.m_number );
+		if( to == demo.m_packets.end( ) )
+			return command.m_tick;
+		return std::min( std::max( command.m_tick, demos::ran_tick( demo.m_packets, command.m_command.m_number ) ), to->m_server - 1 );
 	}
 
 	void time_presses( replay_demo_t& demo, const demos::robot_track_t& partner ) {

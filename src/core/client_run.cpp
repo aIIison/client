@@ -247,10 +247,12 @@ namespace p2sr {
 		partner_sources.m_problem = []( void* context, const char* why ) {
 			static_cast< Client* >( context )->m_errors.emplace_back( why );
 		};
-		partner_sources.m_context     = this;
-		partner_sources.m_timer_ticks = member_callback< &Client::m_engine, &EngineBridge::cm_timer_ticks >;
-		partner_sources.m_set_view    = member_callback< &Client::m_engine, &EngineBridge::set_view_angles >;
-		partner_sources.m_place       = member_callback< &Client::m_engine, &EngineBridge::place_player >;
+		partner_sources.m_context         = this;
+		partner_sources.m_timer_ticks     = member_callback< &Client::m_engine, &EngineBridge::cm_timer_ticks >;
+		partner_sources.m_set_run_start   = member_callback< &Client::m_engine, &EngineBridge::set_run_start >;
+		partner_sources.m_run_start_waits = member_callback< &Client::m_engine, &EngineBridge::run_start_waits >;
+		partner_sources.m_set_view        = member_callback< &Client::m_engine, &EngineBridge::set_view_angles >;
+		partner_sources.m_place           = member_callback< &Client::m_engine, &EngineBridge::place_player >;
 		if( m_test_mode ) {
 			partner_sources.m_client_view     = member_callback< &Client::m_engine, &EngineBridge::client_view >;
 			partner_sources.m_sent_eye_angles = member_callback< &Client::m_engine, &EngineBridge::sent_eye_angles >;
@@ -268,15 +270,16 @@ namespace p2sr {
 		// partner is, with the partner's engine side. test mode only.
 		if( m_test_mode ) {
 			recorded_partner::test_drive_sources_t drive_sources{ };
-			drive_sources.m_events        = &m_events;
-			drive_sources.m_replay        = recorded_partner::replay_sources( partner_sources );
-			drive_sources.m_player        = member_callback< &Client::m_engine, &EngineBridge::server_player >;
-			drive_sources.m_drawn         = member_callback< &Client::m_engine, &EngineBridge::drawn_view >;
-			drive_sources.m_user_data     = m_user_data.c_str( );
-			drive_sources.m_timer_ticks   = partner_sources.m_timer_ticks;
-			drive_sources.m_partner_slot  = member_callback< &Client::m_recorded_partner, &recorded_partner::RecordedPartner::slot >;
-			drive_sources.m_partner_clock = member_callback< &Client::m_recorded_partner, &recorded_partner::RecordedPartner::run_clock >;
-			drive_sources.m_game_root     = &Client::game_root;
+			drive_sources.m_events          = &m_events;
+			drive_sources.m_replay          = recorded_partner::replay_sources( partner_sources );
+			drive_sources.m_player          = member_callback< &Client::m_engine, &EngineBridge::server_player >;
+			drive_sources.m_drawn           = member_callback< &Client::m_engine, &EngineBridge::drawn_view >;
+			drive_sources.m_user_data       = m_user_data.c_str( );
+			drive_sources.m_timer_ticks     = partner_sources.m_timer_ticks;
+			drive_sources.m_run_start_waits = partner_sources.m_run_start_waits;
+			drive_sources.m_partner_slot    = member_callback< &Client::m_recorded_partner, &recorded_partner::RecordedPartner::slot >;
+			drive_sources.m_partner_clock   = member_callback< &Client::m_recorded_partner, &recorded_partner::RecordedPartner::run_clock >;
+			drive_sources.m_game_root       = &Client::game_root;
 
 			// the player can die.
 			drive_sources.m_replay.m_set_damage = nullptr;

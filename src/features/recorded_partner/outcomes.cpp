@@ -3,6 +3,7 @@
 #include "console.h"
 #include "demos/demo_lag.h"
 #include "demos/demos.h"
+#include "falls.h"
 #include "press_ticks.h"
 #include "text.h"
 
@@ -45,21 +46,24 @@ namespace p2sr::recorded_partner {
 			return outcome;
 		}
 
-		// the tick of the player's last use (a command pressing it that the
-		// one before didn't) from earliest to latest; -1 for none.
-		std::int32_t use_tick( const std::vector< demos::demo_usercmd_t >& commands, std::int32_t earliest, std::int32_t latest ) noexcept {
-			auto at = std::upper_bound( commands.begin( ), commands.end( ), latest, []( std::int32_t wanted, const demos::demo_usercmd_t& one ) {
-				return wanted < one.m_tick;
-			} );
-			while( at != commands.begin( ) ) {
-				--at;
-				if( at->m_tick < earliest )
-					break;
-				const std::uint32_t before = at == commands.begin( ) ? 0u : std::prev( at )->m_command.m_buttons;
-				if( ( at->m_command.m_buttons & ~before & button_use ) != 0 )
-					return at->m_tick;
+		// the tick of the player's use (a command pressing it that the one before
+		// didn't) that something changed after: the nearest to the tick before, up
+		// to use_lead earlier; -1 for none. a guest's must have run by the packet
+		// that shows the change, whatever its own tick.
+		std::int32_t use_tick( const replay_demo_t& demo, std::int32_t changed ) noexcept {
+			const auto    shown = demos::packet_showing( demo.m_packets, changed );
+			std::int32_t  found{ -1 };
+			std::uint32_t before{ };
+			for( const demos::demo_usercmd_t& one : demo.m_commands ) {
+				const bool pressed = ( one.m_command.m_buttons & ~before & button_use ) != 0;
+				before             = one.m_command.m_buttons;
+				if( !pressed || ( shown == demo.m_packets.end( ) ? one.m_tick > changed : one.m_command.m_number > shown->m_acknowledged ) )
+					continue;
+				const std::int32_t ran = ran_on( demo, one );
+				if( ran >= changed - use_lead && ( found < 0 || std::abs( ran - changed + 1 ) <= std::abs( found - changed + 1 ) ) )
+					found = ran;
 			}
-			return -1;
+			return found;
 		}
 
 		// a name or class the console line can hold: no quotes, and no
@@ -189,9 +193,7 @@ namespace p2sr::recorded_partner {
 			}
 			if( !change.m_down )
 				continue;
-			// a guest's own tick can be later than the one it ran on, but no later than its packet.
-			const auto         shown = demos::packet_showing( demo.m_packets, change.m_tick );
-			const std::int32_t use   = use_tick( demo.m_commands, change.m_tick - use_lead, shown == demo.m_packets.end( ) ? change.m_tick : shown->m_server );
+			const std::int32_t use = use_tick( demo, change.m_tick );
 			if( use < 0 || !path_at( moments, use, at ) )
 				continue;
 			const float away = use_distance( demo.m_gates, use, raised( at.m_position, eye_height ), change.m_position );
@@ -244,12 +246,16 @@ namespace p2sr::recorded_partner {
 		std::vector< demos::demo_usercmd_t > none;
 		demos::read_moments( other, size, moments );
 		to_run_clock( none, moments );
+		std::vector< demos::carried_t >      carried;
+		std::vector< demos::taken_t >        taken;
+		std::vector< demos::object_place_t > objects;
+		demos::read_carried( other, size, carried, &taken, &objects );
+		falls_from( demo.m_objects, objects, demo.m_falls );
 		if( !demo.m_packets.empty( ) ) {
 			std::vector< demos::press_change_t > seen;
 			demos::read_presses( other, size, seen );
 			take_presses( demo, std::move( seen ) );
-			std::vector< demos::carried_t > carried;
-			demos::read_carried( other, size, carried, &demo.m_host_taken );
+			demo.m_host_taken = std::move( taken );
 		}
 		outcomes_from( demo, &moments, demo.m_outcomes );
 		return true;
@@ -792,7 +798,7 @@ namespace p2sr::recorded_partner {
 	// a guess (made during the run), it is put along the player's view at the
 	// run's distance from the eye. from the pickup's turn to be done
 	// (outcome_late) to the run's drop, or held_grace past it for a guess.
-	void Replay::hold_objects( std::int32_t tick, const player_state_t& player ) {
+	void Replay::hold_objects( std::int32_t tick, const path_t& player ) {
 		const bool jumped = m_jumped;
 		m_jumped          = false;
 		if( !m_sources.m_entity || !m_sources.m_move )

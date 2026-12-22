@@ -21,10 +21,12 @@
 #include "robot.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <string>
 #include <thread>
 #include <vector>
@@ -74,6 +76,9 @@ namespace p2sr::recorded_partner {
 	// moments further apart than this, in ticks, weren't sent in between
 	// (a load): no path is made up between them.
 	inline constexpr std::int32_t max_moment_gap{ 30 };
+	// the step from one moment to the next is one a path is drawn along: neither
+	// a portal nor a gap.
+	bool drawn_step( const demos::demo_moment_t& from, const demos::demo_moment_t& to ) noexcept;
 	// where the run had the player at a tick, as p2-practice fills in a
 	// run's path (#1129): exact on a moment; between two (a guest's demo has
 	// one every 3 or 4 ticks) a curve through both with the velocity at each
@@ -230,6 +235,18 @@ namespace p2sr::recorded_partner {
 		std::vector< demos::demo_moment_t > m_path;
 		std::int32_t                        m_ours{ -2 };  // our index; -1 none, -2 not looked for yet
 		bool                                m_checked{ };  // its rest compared with the run's
+	};
+
+	// an object of the run that fell with nobody's hand in it (falls.h), from the
+	// tick it left its place or was made until it lay still.
+	struct partner_fall_t {
+		std::int32_t                        m_entity;  // the run's index
+		std::vector< demos::demo_moment_t > m_path;
+		bool                                m_lay{ };      // it lay before, not made in the air
+		std::int32_t                        m_ours{ -1 };  // our index while it is on the way
+		std::int32_t                        m_at{ };       // the tick of the way it is at
+		vector_t                            m_off{ };      // and how far from it, easing away
+		std::int32_t                        m_easing{ };
 	};
 
 	// how far our object may be from the run's to be taken for it, in units:
@@ -496,6 +513,8 @@ namespace p2sr::recorded_partner {
 		std::vector< demos::demo_moment_t >  m_moments;
 		std::vector< partner_signal_t >      m_signals;
 		std::vector< partner_drop_t >        m_drops;
+		std::vector< partner_fall_t >        m_falls;
+		std::vector< demos::object_place_t > m_objects;  // where every cube and ball went in the demo (falls_from)
 		std::vector< partner_held_t >        m_held;
 		std::vector< demos::press_change_t > m_presses;       // the buttons' changes it saw (#1004)
 		std::vector< demos::press_change_t > m_host_presses;  // a guest's: the host's demo's (take_presses)
@@ -826,6 +845,9 @@ namespace p2sr::recorded_partner {
 		failed,  // it can't be placed in this game: it stopped (fail closed)
 	};
 
+	// a start's tick while the run's isn't there yet: its timer's start sets it.
+	inline constexpr std::int32_t starts_later{ ( std::numeric_limits< std::int32_t >::max )( ) };
+
 	class Replay {
 	public:
 		Replay( ) = default;
@@ -1142,6 +1164,13 @@ namespace p2sr::recorded_partner {
 		void place_drops( std::int32_t tick );
 		void place( partner_drop_t& drop, std::int32_t tick );
 
+		// falls.cpp: what falls in our game goes on the way the run's did, ran
+		// server ticks further.
+		void fall( std::int32_t server_tick, std::int32_t ran );
+		// where a fall has ours now, false once the game has it again: at the
+		// way's end, in a player's hands or in the runner's way.
+		bool falling( const partner_fall_t& fall, path_t& path ) const;
+
 		// outcomes.cpp (#1004): follow's outcomes up to the run's tick, each
 		// set up outcome_arm ahead and done for the player outcome_late
 		// after it unless it happened in our game; and what the run holds,
@@ -1164,7 +1193,7 @@ namespace p2sr::recorded_partner {
 		// says it found. none of ours: the server looks for itself.
 		void use_ours( const demos::usercmd_t& recorded, std::int32_t tick, player_command_t& command );
 		// our object is near the player's eye: in its hands.
-		void hold_objects( std::int32_t tick, const player_state_t& player );
+		void hold_objects( std::int32_t tick, const path_t& player );
 		// ours of an object the run catches put on the run's flight on its
 		// tick (flight_start); passed over by a jump ahead.
 		void fly( std::int32_t tick );
@@ -1182,16 +1211,17 @@ namespace p2sr::recorded_partner {
 		std::int32_t  m_slot{ -1 };
 		replay_demo_t m_demo;
 		bool          m_source_set{ };
-		std::int32_t  m_start_tick{ -1 };    // the server's tick that stands for the run's start
-		std::int32_t  m_last_command{ };     // the run's server tick of its last command
-		std::int32_t  m_last_tick{ -1 };     // the server tick last followed
-		std::int32_t  m_command_tick{ -1 };  // the run's tick of the newest command the player was given
-		std::int32_t  m_given_tick{ -1 };    // the newest run tick whose recorded command it was given, once
-		std::int32_t  m_given_server{ -1 };  // and the server tick it was given for
-		std::int32_t  m_view_tick{ -1 };     // the server tick the view last moved on from
-		std::int32_t  m_view_step{ 1 };      // how many ticks it moved on by
-		float         m_view_since{ };       // seconds since
-		vector_t      m_player_at{ };        // where the player was at the last server tick
+		std::int32_t  m_start_tick{ -1 };     // the server's tick that stands for the run's start
+		std::int32_t  m_last_command{ };      // the run's server tick of its last command
+		std::int32_t  m_last_tick{ -1 };      // the server tick last followed
+		std::int32_t  m_command_tick{ -1 };   // the run's tick of the newest command the player was given
+		std::int32_t  m_given_tick{ -1 };     // the newest run tick whose recorded command it was given, once
+		std::int32_t  m_given_server{ -1 };   // and the server tick it was given for
+		std::int32_t  m_newest_server{ -1 };  // the server tick of the newest command it was asked for
+		std::int32_t  m_view_tick{ -1 };      // the server tick the view last moved on from
+		std::int32_t  m_view_step{ 1 };       // how many ticks it moved on by
+		float         m_view_since{ };        // seconds since
+		vector_t      m_player_at{ };         // where the player was at the last server tick
 		bool          m_ended{ };
 		std::uint32_t m_jumps{ };   // placements further than jump_reach
 		bool          m_jumped{ };  // the last placement was one, not yet seen by hold_objects
@@ -1265,16 +1295,28 @@ namespace p2sr::recorded_partner {
 		std::int32_t                   m_signal_tick{ -1 };  // the run's tick signals were played to
 		std::size_t                    m_next_drop{ };
 		std::int32_t                   m_drop_tick{ -1 };  // the run's tick drops were placed to
-		std::size_t                    m_next_outcome{ };
-		std::int32_t                   m_outcome_tick{ -1 };  // the run's tick outcomes were followed to
-		std::vector< std::int32_t >    m_relayed;             // the run's entities whose relay is set up since the level started
-		std::int32_t                   m_heard_tick{ -1 };    // the server tick and entity (2 x index + down) last heard from the relay
-		std::int32_t                   m_heard_key{ -1 };
-		std::uint32_t                  m_outcomes_landed{ };
-		std::uint32_t                  m_outcomes_delivered{ };
-		std::uint32_t                  m_outcomes_missed{ };
-		bool                           m_outcomes_reported{ };
-		own_portal_t                   m_own_portals[ 2 ]{ };  // where our game last placed the player's own, since the level started
+		// our cubes and balls (fall).
+		struct seen_object_t {
+			std::int32_t m_index;
+			vector_t     m_position;  // a tick ago
+			vector_t     m_rest;      // and where it has been since this server tick
+			std::int32_t m_since;
+			std::int32_t m_left{ -1 };  // the server tick it left the place it lay at
+			bool         m_touched{ };  // a player had it since it lay still
+		};
+		std::array< seen_object_t, 32 > m_seen_objects{ };
+		std::size_t                     m_seen_count{ };
+		std::int32_t                    m_seen_looked{ -1 };  // the server tick they were last looked for; -1 look now
+		std::size_t                     m_next_outcome{ };
+		std::int32_t                    m_outcome_tick{ -1 };  // the run's tick outcomes were followed to
+		std::vector< std::int32_t >     m_relayed;             // the run's entities whose relay is set up since the level started
+		std::int32_t                    m_heard_tick{ -1 };    // the server tick and entity (2 x index + down) last heard from the relay
+		std::int32_t                    m_heard_key{ -1 };
+		std::uint32_t                   m_outcomes_landed{ };
+		std::uint32_t                   m_outcomes_delivered{ };
+		std::uint32_t                   m_outcomes_missed{ };
+		bool                            m_outcomes_reported{ };
+		own_portal_t                    m_own_portals[ 2 ]{ };  // where our game last placed the player's own, since the level started
 		// a shot waiting for the other player to be through its pair (going_into):
 		// the run's tick of its command, the command, and the run's tick it is
 		// fired at (-1 still waiting); the run's tick last decided for, as a

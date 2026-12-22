@@ -39,8 +39,8 @@ namespace p2sr::demos {
 	// without a packet on both sides.
 	std::vector< server_tick_t >::const_iterator packet_after( const std::vector< server_tick_t >& ticks, std::int32_t number ) noexcept;
 
-	// the first packet that shows what a server tick did. the end without a
-	// packet on both sides.
+	// the first packet that has what a packet of that server tick has. the end
+	// without a packet on both sides.
 	std::vector< server_tick_t >::const_iterator packet_showing( const std::vector< server_tick_t >& ticks, std::int32_t server ) noexcept;
 
 	// the server tick by which the player was where they made a command, by its

@@ -384,7 +384,7 @@ namespace p2sr::recorded_partner {
 			}
 			return m_states[ index ].m_since >= 0;
 		case link_kind_t::object:
-			return link.m_reach >= 0.0f ? near( link.m_place, link.m_reach ) : coming( link.m_place, match_reach );
+			return link.m_reach >= 0.0f ? near( link.m_place, link.m_reach ) : coming( link.m_place, std::max( link.m_near, match_reach ) );
 		case link_kind_t::gel: {
 			// its source ran: the sprayer on with the runner's pair where the
 			// recording's was (none of the runner's: the sprayer alone). gel
@@ -628,11 +628,14 @@ namespace p2sr::recorded_partner {
 			if( held.m_from <= tick && tick <= held.m_to && held.m_ours >= 0 )
 				world.m_held_entity = held.m_ours;
 		}
-		world.m_runner          = m_watched;
-		world.m_runner_entity   = 2 - m_slot;
-		world.m_players_collide = robots_collide( );
-		world.m_bridges         = bridges( );
-		world.m_gate_entities   = m_gate_entities.data( );
+		const std::int32_t behind = m_newest_server < 0 ? 0 : m_last_tick - m_newest_server;
+		world.m_trusts            = m_fell == body_reason_t::none;
+		world.m_behind            = behind >= 0 && behind <= max_step ? behind : 0;
+		world.m_runner            = m_watched;
+		world.m_runner_entity     = 2 - m_slot;
+		world.m_players_collide   = robots_collide( );
+		world.m_bridges           = bridges( );
+		world.m_gate_entities     = m_gate_entities.data( );
 		return world;
 	}
 
@@ -800,15 +803,26 @@ namespace p2sr::recorded_partner {
 		if( m_floorless > ( m_floored ? 0 : outcome_late ) )
 			let_go( rests_at( m_demo, at ) ? body_reason_t::funnel : body_reason_t::floor, server_tick );
 		if( m_fell != body_reason_t::none ) {
-			const double       most = std::min( track + m_stood, start + ( stops ? stop : no_stop ) );
-			const std::int32_t up   = takes_up( m_demo, at, static_cast< std::int32_t >( std::floor( most ) ), player.m_position, player.m_grounded, world );
+			const double most = std::min( track + m_stood, start + ( stops ? stop : no_stop ) );
+			// on a landing whose floor came too late: from its last tick in the air on.
+			const auto lands = [ & ]( std::int32_t tick ) {
+				return static_cast< std::size_t >( tick ) < m_demo.m_on_ground.size( ) && m_demo.m_on_ground[ static_cast< std::size_t >( tick ) ] && !rests_at( m_demo, tick );
+			};
+			std::int32_t from{ at };
+			while( m_fell == body_reason_t::floor && from > std::max( at - max_step, 0 ) && lands( from ) && floor_there( m_demo, at, world ) )
+				--from;
+			const std::int32_t up = takes_up( m_demo, from >= 0 && lands( from ) ? at : from, static_cast< std::int32_t >( std::floor( most ) ), player.m_position, player.m_grounded, world );
 			if( up >= 0 ) {
 				console_detail( "[p2sr] %s: its body takes its jump up again at track tick %d (server tick %d)\n", m_name, up, server_tick );
-				m_into         = std::max( m_into, static_cast< double >( up ) - start );
+				m_into         = static_cast< double >( up ) - start;
 				track          = start + m_into;
 				m_command_tick = -1;
 				m_asked        = -1.0;
 				m_fell         = body_reason_t::none;
+				// back a tick or two, but no savestate: what it did stays done.
+				m_outcome_tick = std::min( m_outcome_tick, up );
+				m_signal_tick  = std::min( m_signal_tick, up );
+				m_drop_tick    = std::min( m_drop_tick, up );
 				clear_aside( );
 				set_stand( body_reason_t::none, server_tick );
 			}
@@ -841,7 +855,7 @@ namespace p2sr::recorded_partner {
                 if( into == m_asked )
                     return body_reason_t::none;
                 const auto here = static_cast< std::int32_t >( std::floor( start + into ) );
-                m_stand_tie     = standing_tie( m_demo, m_watched, here, m_tie_states );
+                m_stand_tie     = standing_tie( m_demo, m_watched, here, world.m_behind, m_tie_states );
                 if( m_stand_tie >= 0 )
                     return tie_reason( m_demo.m_ties[ static_cast< std::size_t >( m_stand_tie ) ].m_kind );
                 // through the player's portals where they are, then the step itself.
@@ -982,10 +996,15 @@ namespace p2sr::recorded_partner {
 		for( std::size_t index = 0; index < m_holds.size( ); ++index )
 			m_holds[ index ].m_state = save.m_holds[ index ];
 		m_tie_states = save.m_ties;
+		// the cubes are where the savestate has them.
+		for( partner_fall_t& fall : m_demo.m_falls )
+			fall.m_ours = -1;
+		m_seen_count  = 0;
+		m_seen_looked = -1;
 		std::fill( std::begin( m_ring_ticks ), std::end( m_ring_ticks ), -1 );
 		clear_aside( );
 		set_aside( save.m_off, false );
-		m_last_tick = m_given_tick = m_given_server = m_command_tick = -1;
+		m_last_tick = m_given_tick = m_given_server = m_newest_server = m_command_tick = -1;
 		m_shot_from = m_shot_fire = m_shot_decided = -1;
 		m_blocked_link                             = -1;
 		m_asked                                    = -1.0;

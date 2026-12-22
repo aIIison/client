@@ -485,6 +485,15 @@ namespace p2sr {
 			return m_cm_timer.ticks( );
 		}
 
+		// a level's run starts no earlier than this server tick from now on:
+		// later than any for until it is known, -1 for when the game says.
+		// nothing where the game's start isn't found. game thread only.
+		void set_run_start( std::int32_t tick ) noexcept;
+		// and it hasn't started yet, so there is no timer either.
+		bool run_start_waits( ) const noexcept {
+			return m_run_start.waits( );
+		}
+
 		// one player (0 blue, 1 orange) as the server had it at its last
 		// tick, whichever of them the keyboard plays (the game state names
 		// them from the controlled one's side): m_known is false when that
@@ -702,6 +711,7 @@ namespace p2sr {
 		using set_signon_state_fn_t      = void( P2SR_THISCALL* )( void* self, int state );
 		using accept_input_fn_t          = bool( P2SR_THISCALL* )( void* self, const char* input, void* activator, void* caller, sdk::variant_t value, int output );
 		using accept_input_pointer_fn_t  = bool( P2SR_THISCALL* )( void* self, const char* input, void* activator, void* caller, const sdk::variant_t* value, int output );
+		using coop_start_fn_t            = void( P2SR_THISCALL* )( void* self );
 		using portal_placement_fn_t      = void( P2SR_THISCALL* )( void* self );
 		using end_touch_fn_t             = void( P2SR_THISCALL* )( void* self, void* other );
 		using ui_game_data_fn_t          = void*(P2SR_CDECL*)( );
@@ -727,6 +737,7 @@ namespace p2sr {
 		static std::atomic< set_signon_state_fn_t >      m_original_set_signon_state;
 		static std::atomic< accept_input_fn_t >          m_original_accept_input;
 		static std::atomic< accept_input_pointer_fn_t >  m_original_accept_input_pointer;
+		static std::atomic< coop_start_fn_t >            m_original_coop_start;
 		static std::atomic< portal_placement_fn_t >      m_original_portal_placement;
 		static std::atomic< end_touch_fn_t >             m_original_end_touch;
 		static std::atomic< process_usercmds_fn_t >      m_original_process_usercmds;
@@ -748,6 +759,9 @@ namespace p2sr {
 		static bool P2SR_THISCALL_HOOK AcceptInputPointer( sdk::CBaseEntity* self P2SR_EDX, const char* input, void* activator, void* caller, const sdk::variant_t* value,
 		                                                   int output );
 		static void                    report_input( sdk::CBaseEntity* self, const char* input, const sdk::variant_t& value );
+		static void P2SR_THISCALL_HOOK CoopStart( void* self P2SR_EDX );
+		// the wait for a run's start goes by at ten times the speed.
+		void                           hurry( bool on ) noexcept;
 		static void P2SR_THISCALL_HOOK PortalPlacement( sdk::CProp_Portal* self P2SR_EDX );
 		static void P2SR_THISCALL_HOOK EndNodeTouch( void* self P2SR_EDX, void* other );
 		static void P2SR_THISCALL_HOOK ProcessUsercmds( void* self P2SR_EDX, sdk::CUserCmd* commands, int count, int total, int dropped, bool paused );
@@ -950,6 +964,7 @@ namespace p2sr {
 		sdk::server_globals_t*              m_server_globals{ };
 		sdk::client_globals_t**             m_client_globals{ };
 		con_var_t*                          m_bonus_challenge{ };
+		con_var_t*                          m_timescale{ };            // host_timescale: hurry( )
 		con_var_t*                          m_cheats{ };               // sv_cheats: p2sr_debug_teleport needs it, as setpos does
 		con_var_t*                          m_player_avoidance{ };     // portal_use_player_avoidance: on, the robots pass through each other (#1548)
 		con_var_t*                          m_cheats_flagged{ };       // sv_cheats_flagged: the session's cheat mark follows it (#849)
@@ -986,6 +1001,7 @@ namespace p2sr {
 		VmtHook m_set_signon_state;
 		VmtHook m_end_touch;
 		Detour  m_accept_input;
+		Detour  m_coop_start;
 		Detour  m_portal_placement;
 		Detour  m_process_usercmds;
 		VmtHook m_dispatch_user_message;
@@ -1012,10 +1028,14 @@ namespace p2sr {
 		// frame and level state.
 		LevelTracker   m_level;
 		CmTimerTracker m_cm_timer;
-		// instant savestates, and the two trackers as each one saw them.
+		RunStartHold   m_run_start;
+		float          m_unhurried_speed{ 1.0f };  // the game's speed before hurry( true )
+		bool           m_hurries{ };
+		// instant savestates, and the trackers as each one saw them.
 		struct savestate_trackers_t {
 			LevelTracker   m_level;
 			CmTimerTracker m_cm_timer;
+			RunStartHold   m_run_start;
 		};
 		SavestateService                      m_savestates;
 		HeldInput                             m_held_input;  // what a load keeps held (#1402)
