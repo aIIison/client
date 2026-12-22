@@ -875,7 +875,7 @@ namespace p2sr::recorded_partner {
 		m_start_tick = level_tick;
 		m_last_tick  = -1;
 		m_shot_from = m_shot_fire = m_shot_decided = m_spared_tick = -1;
-		m_spared_buttons = 0;
+		m_spared_buttons                                           = 0;
 		m_command_tick = m_given_tick = m_given_server = m_newest_server = -1;
 		m_view_tick                                                      = -1;
 		m_signal_tick                                                    = -1;
@@ -1051,7 +1051,7 @@ namespace p2sr::recorded_partner {
 		m_last_command = 0;
 		m_last_tick = m_signal_tick = m_drop_tick = m_command_tick = m_given_tick = m_given_server = m_newest_server = m_view_tick = -1;
 		m_shot_from = m_shot_fire = m_shot_decided = m_spared_tick = -1;
-		m_spared_buttons = 0;
+		m_spared_buttons                                           = 0;
 		m_next_signal = m_next_drop = m_next_outcome = 0;
 		m_outcome_tick                               = -1;
 		m_relayed.clear( );
