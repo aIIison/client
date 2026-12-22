@@ -81,6 +81,8 @@ namespace p2sr::recorded_partner {
 				return partner_sync::wait_t::funnel;
 			case body_reason_t::ready:
 				return partner_sync::wait_t::contact;
+			case body_reason_t::fell:
+				return partner_sync::wait_t::fell;
 			}
 			return partner_sync::wait_t::portal;
 		}
@@ -93,7 +95,7 @@ namespace p2sr::recorded_partner {
 
 	replay_sources_t replay_sources( const sources_t& sources ) noexcept {
 		return { sources.m_set_source, sources.m_teleport, sources.m_run, sources.m_entity, sources.m_move, sources.m_problem, sources.m_context,
-		         sources.m_set_view, sources.m_place, sources.m_fade, sources.m_field, sources.m_paint, sources.m_sweep, sources.m_players_collide };
+		         sources.m_set_view, sources.m_place, sources.m_fade, sources.m_field, sources.m_paint, sources.m_sweep, sources.m_players_collide, sources.m_set_damage };
 	}
 
 	RecordedPartner::~RecordedPartner( ) {
@@ -349,8 +351,9 @@ namespace p2sr::recorded_partner {
 			const auto ended = static_cast< std::size_t >( m_wait_link );
 			if( ended < links.size( ) && states[ ended ].m_free && sync_wait( links[ ended ], wait ) )
 				sync( { partner_sync::kind_t::waited, 0, nullptr, states[ ended ].m_blocked, ours, wait } );
-			m_wait_link  = -1;
-			m_stand_cued = body_reason_t::none;
+			// gone back (Rule 4), it may stand there again.
+			m_wait_link = m_cued = -1;
+			m_stand_cued         = body_reason_t::none;
 		}
 		// a committed link that wasn't there when the partner used it: said once.
 		if( m_told.size( ) != links.size( ) )
@@ -400,6 +403,8 @@ namespace p2sr::recorded_partner {
 			copy_text( text, size, "none" );
 		else if( m_replay.exact( ) )
 			copy_text( text, size, "exact" );
+		else if( m_replay.fell( ) != body_reason_t::none )
+			std::snprintf( text, size, "released (%s)", body_reason_name( m_replay.fell( ) ) );
 		else if( m_replay.stand( ) == body_reason_t::none )
 			copy_text( text, size, "on track" );
 		else

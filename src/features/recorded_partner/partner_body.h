@@ -43,8 +43,15 @@ namespace p2sr::recorded_partner {
 	inline constexpr float ready_reach{ 128.0f };
 	// a released partner has come to rest after this many server ticks.
 	inline constexpr std::int32_t rejoin_rest{ 30 };
+	// one that doesn't is brought back after this many: it sinks in goo that
+	// would have killed it, falls round and round through portals, is thrown
+	// from faith plate to faith plate.
+	inline constexpr std::int32_t fall_most{ 300 };
+	// the run's robots touched where their boxes were this near.
+	inline constexpr float robots_touch{ 8.0f };
 
-	// why the partner can't take a step or a jump; none when it can.
+	// why the partner can't take a step or a jump, or isn't on its track; none
+	// when it can and is.
 	enum class body_reason_t : std::uint8_t {
 		none,
 		portals,  // the pair it went through isn't there
@@ -54,6 +61,7 @@ namespace p2sr::recorded_partner {
 		floor,    // nothing to stand on
 		funnel,   // the funnel it rode isn't there
 		ready,    // the runner isn't in place for what the jump trusts them for
+		fell,     // it was released and isn't back yet (Rule 4)
 	};
 
 	const char* body_reason_name( body_reason_t reason ) noexcept;
@@ -159,7 +167,8 @@ namespace p2sr::recorded_partner {
 	// its place at tick now.
 	body_reason_t step_blocked( const replay_demo_t& demo, std::int32_t tick, const body_world_t& world ) noexcept;
 
-	// Rule 3: why the partner, at the flight's takeoff, doesn't jump now.
+	// Rule 3: why the partner, at the flight's takeoff, doesn't jump now: a
+	// need of the flight, or the runner standing still in its way.
 	body_reason_t flight_blocked( const replay_demo_t& demo, const flight_t& flight, const body_world_t& world ) noexcept;
 
 	enum class body_choice_t : std::uint8_t {
@@ -175,4 +184,16 @@ namespace p2sr::recorded_partner {
 	// Rule 2: what the partner on a tick of its track does about the next one.
 	// a track that ends there goes on.
 	body_step_t next_step( const replay_demo_t& demo, std::int32_t tick, const body_world_t& world ) noexcept;
+
+	// Rule 4. what the partner stands on at a tick of its track is there: the world
+	// always is. up to its takeoff, which step_blocked doesn't ask for (the
+	// recorded floor is late there): only of one that stands.
+	bool floor_there( const replay_demo_t& demo, std::int32_t tick, const body_world_t& world ) noexcept;
+	// where one released at a tick comes back to: the last tick up to it on the
+	// ground whose floor is there; the run's start when none is. the tick itself
+	// in a track that doesn't say where it is on the ground.
+	std::int32_t rejoin_tick( const replay_demo_t& demo, std::int32_t tick, const body_world_t& world ) noexcept;
+	// one released in the air at a tick because of the runner alone, now at a
+	// place, can take its next step from there.
+	bool takes_up( const replay_demo_t& demo, std::int32_t tick, const vector_t& at, const body_world_t& world ) noexcept;
 }

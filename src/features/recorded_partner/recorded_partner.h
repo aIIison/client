@@ -138,6 +138,9 @@ namespace p2sr::recorded_partner {
 		bool ( *m_sweep )( void* context, const vector_t& from, const vector_t& to, const vector_t& mins, const vector_t& maxs, const std::int32_t* only, std::size_t count,
 		                   std::int32_t skip, sweep_t& out );
 		bool ( *m_players_collide )( void* context );
+		// what may hurt a player (EngineBridge::set_player_damage), as in
+		// replay_sources_t. optional: without it the game can kill the partner.
+		bool ( *m_set_damage )( void* context, std::int32_t player, std::uint8_t mode );
 	};
 
 	// the replay's part of the partner's engine side, which the test mode's
@@ -212,7 +215,7 @@ namespace p2sr::recorded_partner {
 			return armed( ) ? m_replay.waited( ) : 0;
 		}
 
-		// the partner in play for p2sr_status: "on track", or "stands (<reason>)";
+		// the partner in play for p2sr_status: "on track", "stands (<reason>)" or "released (<reason>)";
 		// "exact" in Exact, "none" without one.
 		void body_status( char* text, std::size_t size ) const noexcept;
 

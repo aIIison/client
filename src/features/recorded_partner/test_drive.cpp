@@ -476,7 +476,7 @@ namespace p2sr::recorded_partner {
 				replay.timer_ticks( state.m_tick, test_drive.m_sources.m_timer_ticks( test_drive.m_sources.m_replay.m_context ) );
 			const player_state_t player = test_drive.m_sources.m_player( test_drive.m_sources.m_replay.m_context, replay.slot( ) );
 			drive.m_time += event.m_frame_time;
-			if( state.m_tick != drive.m_last_compared ) {
+			if( state.m_tick != drive.m_last_compared && replay.fell( ) == body_reason_t::none ) {
 				test_drive.check( drive, state.m_tick, player );
 				test_drive.compare( drive, state.m_tick, player );
 				drive.m_last_compared = state.m_tick;

@@ -512,6 +512,12 @@ namespace p2sr {
 		// only.
 		bool map_entities( map_entities_t& entities, const char*& reason ) const;
 
+		// what may hurt a robot of the server: its m_takedamage, 0 for nothing
+		// (docs/re/map_triggers.md, "Chapter setups"). a spawn sets it afresh.
+		// false when the server doesn't run here or the field isn't found.
+		// game thread only.
+		bool set_player_damage( std::int32_t player, std::uint8_t mode );
+
 		// a chapter run's setups on the server's local player (#402),
 		// as srconfigs gives them through SAR: betsrighter sets
 		// m_takedamage to 0 (no damage), the crouch fly sets m_flGravity to

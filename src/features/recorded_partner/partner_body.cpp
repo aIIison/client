@@ -173,8 +173,13 @@ namespace p2sr::recorded_partner {
 					return body_verdict_t::ignored;
 				return apart( before->m_position, under->m_position ) <= loiter_reach ? body_verdict_t::required : body_verdict_t::trusted;
 			}
-			case body_item_kind_t::gate:
-				return demo.m_gate_changes[ static_cast< std::size_t >( item.m_state ) ].m_tick <= takeoff ? body_verdict_t::required : body_verdict_t::ignored;
+			case body_item_kind_t::gate: {
+				const std::int32_t made = demo.m_gate_changes[ static_cast< std::size_t >( item.m_state ) ].m_tick;
+				const bool         own  = std::any_of( demo.m_outcomes.begin( ), demo.m_outcomes.end( ), [ & ]( const partner_outcome_t& outcome ) {
+                    return ( outcome.m_kind == outcome_kind_t::press || outcome.m_kind == outcome_kind_t::use ) && outcome.m_tick > takeoff && outcome.m_tick <= made;
+                } );
+				return verdict_of( { true, made, own }, takeoff, item );
+			}
 			}
 			return body_verdict_t::ignored;
 		}
@@ -356,6 +361,44 @@ namespace p2sr::recorded_partner {
 			return there ? body_reason_t::none : reason;
 		}
 
+		// the run's robots touched there, in the air: going on through the
+		// runner is what the recording did.
+		bool touched( const replay_demo_t& demo, std::int32_t tick ) noexcept {
+			const demos::track_moment_t* one = moment_at( demo.m_runner_moments, tick );
+			if( !one || demo.m_on_ground[ static_cast< std::size_t >( tick ) ] )
+				return false;
+			const demos::track_moment_t* two  = one + 1 < demo.m_runner_moments.data( ) + demo.m_runner_moments.size( ) ? one + 1 : one;
+			const float                  part = two->m_tick > one->m_tick && two->m_tick - one->m_tick <= max_step
+			                                        ? static_cast< float >( tick - one->m_tick ) / static_cast< float >( two->m_tick - one->m_tick )
+			                                        : 0.0f;
+			const vector_t               at   = place_at( demo, tick );
+			const auto                   near = [ & ]( float from, float to, float place, float size ) {
+                return std::fabs( from + ( to - from ) * part - place ) <= size + robots_touch;
+			};
+			return near( one->m_position.m_x, two->m_position.m_x, at.m_x, 2.0f * hull_half ) && near( one->m_position.m_y, two->m_position.m_y, at.m_y, 2.0f * hull_half ) &&
+			       near( one->m_position.m_z, two->m_position.m_z, at.m_z, hull_height );
+		}
+
+		// the runner is in the way of a step of the track. asked near a portal
+		// too: only what the portal is on can't be swept there. they have no step
+		// to climb, so down to its feet, unless the run's partner stood on them.
+		// out of a portal it is there at once; else an overlap ends by the
+		// partner going on.
+		bool runner_blocks( const replay_demo_t& demo, std::int32_t tick, const body_world_t& world ) noexcept {
+			if( !world.m_players_collide || touched( demo, tick ) )
+				return false;
+			bool trips{ }, on_runner{ };
+			for( const body_item_t& item : demo.m_items ) {
+				if( item.m_tick > tick )
+					break;
+				trips |= item.m_until >= tick && item.m_kind == body_item_kind_t::trip;
+				on_runner |= item.m_until >= tick && item.m_on_runner;
+			}
+			const vector_t to  = place_at( demo, tick );
+			const way_t    way = sweep_body( demo, tick, trips ? to : place_at( demo, tick - 1 ), to, on_runner ? body_lift : 0.0f, { &world.m_runner_entity, 1 }, world );
+			return way.m_blocked || ( trips && way.m_solid );
+		}
+
 		// a light bridge is in the way of the body from one place to another, or
 		// a door or moving part while the recording had it as the partner went
 		// past it (before that it may push against it). a door as far along as
@@ -394,6 +437,8 @@ namespace p2sr::recorded_partner {
 			return "funnel";
 		case body_reason_t::ready:
 			return "ready";
+		case body_reason_t::fell:
+			return "fell";
 		}
 		return "none";
 	}
@@ -462,11 +507,14 @@ namespace p2sr::recorded_partner {
 				floor = items.size( );
 				items.push_back( make( body_item_kind_t::floor, tick, tick ) );
 				std::copy( std::begin( pair ), std::end( pair ), std::begin( items.back( ).m_gates ) );
-				items.back( ).m_carrier   = carrier_at( demo, demos::carrier_kind_t::bridge, tick + 1 );
 				items.back( ).m_on_runner = ground == other_player( demo );
 			}
-			if( ground > 0 )
+			if( ground > 0 ) {
 				items[ floor ].m_until = std::max( items[ floor ].m_tick, tick - max_step );
+				// a guest's packets have it on the bridge some ticks after it landed there.
+				if( items[ floor ].m_carrier < 0 )
+					items[ floor ].m_carrier = carrier_at( demo, demos::carrier_kind_t::bridge, tick + 1 );
+			}
 			under   = ground;
 			through = pair[ 0 ];
 		}
@@ -511,7 +559,7 @@ namespace p2sr::recorded_partner {
 
 	body_reason_t step_blocked( const replay_demo_t& demo, std::int32_t tick, const body_world_t& world ) noexcept {
 		const vector_t from = place_at( demo, tick - 1 ), to = place_at( demo, tick );
-		bool           trips{ }, on_runner{ };
+		bool           trips{ };
 		for( const body_item_t& item : demo.m_items ) {
 			if( item.m_tick > tick )
 				break;
@@ -526,17 +574,9 @@ namespace p2sr::recorded_partner {
 			if( reason != body_reason_t::none )
 				return reason;
 			trips |= item.m_kind == body_item_kind_t::trip;
-			on_runner |= item.m_on_runner;
 		}
-		// the runner is asked about near a portal too: only what the portal is
-		// on can't be swept there. they have no step to climb, so down to its
-		// feet, unless the run's partner stood on them. out of a portal it is
-		// there at once; else an overlap ends by the partner going on.
-		if( world.m_players_collide ) {
-			const way_t way = sweep_body( demo, tick, trips ? to : from, to, on_runner ? body_lift : 0.0f, { &world.m_runner_entity, 1 }, world );
-			if( way.m_blocked || ( trips && way.m_solid ) )
-				return body_reason_t::runner;
-		}
+		if( runner_blocks( demo, tick, world ) )
+			return body_reason_t::runner;
 		return can_sweep( demo, tick, world ) ? in_way( demo, tick, from, to, world ) : body_reason_t::none;
 	}
 
@@ -552,6 +592,17 @@ namespace p2sr::recorded_partner {
 				return reason;
 			if( !world.m_runner.m_known || !was_near( demo.m_runner_moments, flight.m_takeoff, item.m_trusted_until, world.m_runner.m_position, ready_reach ) )
 				return body_reason_t::ready;
+		}
+		// one who moves will have moved on, and one who stood there in the run
+		// too was in nobody's way.
+		const player_state_t& runner = world.m_runner;
+		if( !world.m_players_collide || !runner.m_grounded || apart( runner.m_velocity, { } ) >= standing_speed ||
+		    was_near( demo.m_runner_moments, flight.m_takeoff, flight.m_takeoff, runner.m_position, loiter_reach ) )
+			return body_reason_t::none;
+		const std::int32_t last = flight.m_landing < 0 ? static_cast< std::int32_t >( demo.m_on_ground.size( ) ) - 1 : flight.m_landing;
+		for( std::int32_t tick = flight.m_takeoff + 1; tick <= last; ++tick ) {
+			if( apart( place_at( demo, tick ), runner.m_position ) <= ready_reach && runner_blocks( demo, tick, world ) )
+				return body_reason_t::runner;
 		}
 		return body_reason_t::none;
 	}
@@ -571,5 +622,30 @@ namespace p2sr::recorded_partner {
 		if( reason == body_reason_t::none )
 			return { body_choice_t::go, reason };
 		return { grounded ? body_choice_t::stand : body_choice_t::release, reason };
+	}
+
+	bool floor_there( const replay_demo_t& demo, std::int32_t tick, const body_world_t& world ) noexcept {
+		if( tick < 0 || static_cast< std::size_t >( tick ) >= demo.m_on_ground.size( ) || !demo.m_on_ground[ static_cast< std::size_t >( tick ) ] )
+			return true;
+		return std::none_of( demo.m_items.begin( ), demo.m_items.end( ), [ & ]( const body_item_t& item ) {
+			return item.m_kind == body_item_kind_t::floor && item.m_tick <= tick && item.m_until + max_step >= tick && missing( demo, item, tick, world ) != body_reason_t::none;
+		} );
+	}
+
+	std::int32_t rejoin_tick( const replay_demo_t& demo, std::int32_t tick, const body_world_t& world ) noexcept {
+		if( demo.m_on_ground.empty( ) )
+			return tick;
+		tick = std::min( tick, static_cast< std::int32_t >( demo.m_on_ground.size( ) ) - 1 );
+		while( tick > demo.m_run_start && !( demo.m_on_ground[ static_cast< std::size_t >( tick ) ] && floor_there( demo, tick, world ) ) )
+			--tick;
+		return std::max( tick, demo.m_run_start );
+	}
+
+	bool takes_up( const replay_demo_t& demo, std::int32_t tick, const vector_t& at, const body_world_t& world ) noexcept {
+		const vector_t to = place_at( demo, tick + 1 );
+		if( apart( at, to ) > jump_reach || next_step( demo, tick, world ).m_choice != body_choice_t::go )
+			return false;
+		const way_t way = sweep_body( demo, tick + 1, at, to, 0.0f, { &world.m_runner_entity, 1 }, world );
+		return !way.m_blocked && !way.m_solid;
 	}
 }

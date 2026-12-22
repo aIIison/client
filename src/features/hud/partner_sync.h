@@ -26,6 +26,7 @@ namespace p2sr::partner_sync {
 		way,      // the runner out of the partner's way
 		blocked,  // a bridge out of its way
 		floor,    // something to stand on
+		fell,     // nothing: it fell and comes back on its own
 	};
 
 	// the wait as the cue and the status line say it, after "Partner

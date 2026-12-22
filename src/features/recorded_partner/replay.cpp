@@ -731,6 +731,7 @@ namespace p2sr::recorded_partner {
 			}
 			if( has_partner )
 				mark_trips( m_load.m_moments, partner.m_trips );
+			m_load.m_deaths = partner.m_deaths;
 			if( m_load_ok )
 				strikes_on_held( m_load.m_strikes, m_load.m_held );
 			if( m_load_ok )
@@ -798,10 +799,11 @@ namespace p2sr::recorded_partner {
 		m_rate                = 1.0;
 		m_stop                = 0.0;
 		m_waited              = 0;
-		m_dead                = false;
-		m_lived               = false;
 		m_blocked_link        = -1;
 		m_stand               = body_reason_t::none;
+		m_fell                = body_reason_t::none;
+		m_asked               = -1.0;
+		m_in_way              = false;
 		m_looked_up           = false;
 		m_keep_rest           = false;
 		m_runner_before_known = false;
@@ -809,13 +811,12 @@ namespace p2sr::recorded_partner {
 		std::fill( m_states.begin( ), m_states.end( ), link_state_t{ } );
 		for( test_hold_t& hold : m_holds )
 			hold.m_state = { };
-		if( m_catch_at >= 0 && m_sources.m_fade )
-			m_sources.m_fade( m_sources.m_context, m_slot, true );
-		m_catch_from = m_catch_at = -1;
-		m_idling                  = false;
-		m_idle_easing             = 0;
-		m_placed_known            = false;
-		m_off_total               = 0.0;
+		end_fade( );
+		m_catch_from   = -1;
+		m_idling       = false;
+		m_idle_easing  = 0;
+		m_placed_known = false;
+		m_off_total    = 0.0;
 		m_off_ticks = m_off_trips = 0;
 		m_off_most                = 0.0f;
 		for( partner_drop_t& drop : m_demo.m_drops ) {
@@ -932,6 +933,9 @@ namespace p2sr::recorded_partner {
 			m_sources.m_set_source( m_sources.m_context, m_slot, nullptr, nullptr );
 		m_source_set = false;
 		m_start_tick = -1;
+		if( m_damage != 0 )
+			m_sources.m_set_damage( m_sources.m_context, m_slot, m_damage );
+		m_damage = 0;
 	}
 
 	void Replay::clear( ) {
@@ -970,11 +974,12 @@ namespace p2sr::recorded_partner {
 		m_track_tick   = -1;
 		m_rate         = 1.0;
 		m_waited       = 0;
-		m_dead         = false;
-		m_lived        = false;
 		m_blocked_link = -1;
 		m_stand        = body_reason_t::none;
-		m_catch_from = m_catch_at = -1;
+		m_fell         = body_reason_t::none;
+		m_asked        = -1.0;
+		m_in_way       = false;
+		m_catch_from = m_catch_at = m_back_at = -1;
 	}
 
 	follow_t Replay::follow( std::int32_t server_tick, const player_state_t& player, bool signals ) {
@@ -982,16 +987,24 @@ namespace p2sr::recorded_partner {
 			return follow_t::none;
 		const std::int32_t ran = m_last_tick >= 0 ? std::max( server_tick - m_last_tick, 1 ) : 1;
 		m_last_tick            = server_tick;
-		if( m_ended || !player.m_known )
+		if( !player.m_known )
 			return follow_t::none;
-		m_player_at = player.m_position;
+		// nothing hurts it. a spawn sets it afresh.
+		std::int64_t damage{ };
+		if( m_sources.m_set_damage && m_sources.m_field && m_sources.m_field( m_sources.m_context, m_slot + 1, "m_takedamage", damage ) && damage != 0 &&
+		    m_sources.m_set_damage( m_sources.m_context, m_slot, 0 ) )
+			m_damage = static_cast< std::uint8_t >( damage );
+		if( m_ended )
+			return follow_t::none;
+		const float moved = apart( player.m_position, m_player_at );
+		m_player_at       = player.m_position;
 		if( !m_looked_up && !m_exact ) {
 			look_up( m_keep_rest );
 			look_up_body( m_keep_rest );
 			m_looked_up = true;
 		}
 
-		advance( server_tick );
+		advance( server_tick, player );
 		const std::int32_t tick = static_cast< std::int32_t >( std::floor( track( ) ) );
 		if( tick > m_last_command ) {
 			m_ended = true;
@@ -999,8 +1012,11 @@ namespace p2sr::recorded_partner {
 			report_outcomes( );
 			return follow_t::ended;
 		}
-		if( catch_up( server_tick, tick ) )
+		if( m_fell == body_reason_t::none && catch_up( server_tick, tick ) )
 			return follow_t::caught_up;
+		// off its track the game moves it, and nothing of its run plays.
+		if( m_fell != body_reason_t::none )
+			return fall( player, moved, ran, server_tick ) ? follow_t::none : fail( );
 		signal( tick, signals );
 		place_drops( tick );
 		fly( tick );
@@ -1349,6 +1365,15 @@ namespace p2sr::recorded_partner {
 		const std::vector< demos::demo_usercmd_t >& commands = replay.m_demo.m_commands;
 		if( commands.empty( ) || replay.m_start_tick < 0 )
 			return false;
+
+		// off its track it makes itself small (no new overlap in the air, no
+		// bounce on repulsion gel) and looks where it looked.
+		if( replay.m_fell != body_reason_t::none ) {
+			command           = { };
+			command.m_angles  = replay.m_idle_now;
+			command.m_buttons = button_duck;
+			return true;
+		}
 
 		const std::int32_t run_tick = replay.run_tick( tick );
 		if( run_tick < replay.m_demo.m_run_start || run_tick > replay.m_last_command )

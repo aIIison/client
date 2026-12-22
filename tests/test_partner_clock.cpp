@@ -535,12 +535,16 @@ namespace p2sr::tests {
 			bool         m_floor{ true };
 			bool         m_trace{ true };  // the game has the sweep
 			std::int32_t m_under{ -1 };    // what a sweep of the runner's wider body hits
+			bool         m_can_fade{ true };
+			// off its track, where the game has the player and how fast.
+			player_state_t m_loose{ };
 
-			// holds: the partner keeps what it holds in its hands (m_move, a no-op).
+			// holds: the game moves its entities (m_move).
 			explicit hold_rig_t( recorded_partner::replay_demo_t demo = walking_run( ), bool holds = false ) {
 				recorded_partner::replay_sources_t sources{ };
 				if( holds )
-					sources.m_move = []( void*, std::int32_t, const vector_t*, const vector_t*, const vector_t* ) {
+					sources.m_move = []( void* context, std::int32_t index, const vector_t* position, const vector_t*, const vector_t* ) {
+						static_cast< hold_rig_t* >( context )->m_entities[ static_cast< std::size_t >( index ) ].m_position = *position;
 						return true;
 					};
 				sources.m_set_source = []( void* context, std::int32_t, command_source_fn_t source, void* source_context ) {
@@ -571,8 +575,9 @@ namespace p2sr::tests {
 					return true;
 				};
 				sources.m_fade = []( void* context, std::int32_t, bool shown ) {
-					static_cast< hold_rig_t* >( context )->m_fades.push_back( shown );
-					return true;
+					auto& rig = *static_cast< hold_rig_t* >( context );
+					rig.m_fades.push_back( shown );
+					return rig.m_can_fade;
 				};
 				sources.m_entity = []( void* context, std::int32_t index, server_entity_t& entity ) {
 					const auto& rig = *static_cast< hold_rig_t* >( context );
@@ -609,6 +614,10 @@ namespace p2sr::tests {
 					out.m_entity = out.m_hit && only ? rig.m_in_way : 0;
 					return true;
 				};
+				sources.m_set_damage = []( void* context, std::int32_t player, std::uint8_t mode ) {
+					static_cast< hold_rig_t* >( context )->m_value = mode;
+					return player == 0;
+				};
 				sources.m_context = this;
 				m_replay.set_sources( sources, "test" );
 				recorded_partner::partner_signal_t ping{ };
@@ -623,12 +632,14 @@ namespace p2sr::tests {
 				return made;
 			}
 			// the server's ticks from first to last followed, the player on
-			// its run.
+			// its run, or where the game has it.
 			void follow( std::int32_t first, std::int32_t last ) {
 				for( std::int32_t tick = first; tick <= last; ++tick ) {
 					player_state_t player{ };
-					player.m_known    = true;
 					player.m_position = { static_cast< float >( m_replay.player_tick( tick ) - 600 ), 0.0f, 0.0f };
+					if( m_replay.fell( ) != recorded_partner::body_reason_t::none )
+						player = m_loose;
+					player.m_known = true;
 					if( m_runner.m_known )
 						m_replay.watch( m_runner );
 					m_replay.follow( tick, player, true );
@@ -985,6 +996,7 @@ namespace p2sr::tests {
 			struct linked_world_t {
 				outcome_world_t m_outcomes;
 				bool            m_gun{ true };
+				bool            m_placed{ };
 			} linked_world;
 			const entity_fn_t linked_entities = []( void* context, std::int32_t index, server_entity_t& entity ) {
 				entity            = { };
@@ -999,6 +1011,7 @@ namespace p2sr::tests {
 					entity.m_class   = "prop_portal";
 					entity.m_linkage = index == 936 || index == 939 ? 1 : 2;
 					entity.m_second  = index == 939 || index == 947;
+					entity.m_placed  = index != 947 && world.m_placed;
 				} else
 					return false;
 				return true;
@@ -1094,12 +1107,26 @@ namespace p2sr::tests {
 			follow( pair, start, start + 60 );
 			const std::vector< std::string >& lines        = linked_world.m_outcomes.m_lines;
 			const bool                        found_linked = pair.outcomes_delivered( ) == 1 && pair.outcomes_missed( ) == 0 && lines.size( ) == 1 && lines[ 0 ].find( "prop_portal\"),947)" ) != std::string::npos;
-			const bool                        good         = decided && commanded && linked && linked_none && off && lost && played && missed && found_linked;
+
+			// the run's death took its portals down: the one of ours still up
+			// goes, once, and the other robot's stays.
+			replay_demo_t dying = walking_run( );
+			dying.m_outcomes    = { second };
+			dying.m_deaths      = { 610 };
+			linked_world.m_outcomes.m_lines.clear( );
+			linked_world.m_placed = true;
+			pair.use( dying, 1 );
+			pair.start( start );
+			follow( pair, start, start + 9 );
+			const bool kept = lines.empty( );
+			follow( pair, start + 10, start + 20 );
+			const bool closed = kept && lines.size( ) == 1 && lines[ 0 ] == close_portal_command( 124 ) && lines[ 0 ].find( "\"Fizzle\"" ) != std::string::npos;
+			const bool good   = decided && commanded && linked && linked_none && off && lost && played && missed && found_linked && closed;
 			if( !good )
 				std::printf( "    portal fallback: decided %d commanded %d (%s) linked %d (%s) none %d off %d lost %d played %d (landed %d delivered %d, %zu moves) missed %d linked "
-				             "played %d\n",
+				             "played %d closed %d\n",
 				             decided, commanded, line.c_str( ), linked, linked_line.c_str( ), linked_none, off, lost, played, one.m_landed, two.m_delivered, moves, missed,
-				             found_linked );
+				             found_linked, closed );
 			return good;
 		}
 
@@ -1937,35 +1964,414 @@ namespace p2sr::tests {
 			return on && carried;
 		}
 
-		// killed (Turret Walls' turrets): its clock stands from the death until
-		// the game respawns it, and it isn't counted as a wait.
-		bool test_clock_dead( ) {
-			using namespace recorded_partner;
-			hold_rig_t rig;
-			rig.m_entities[ 1 ].m_class = "player";
-			rig.m_field                 = "m_lifeState";
-			rig.m_runner.m_known        = true;
-			rig.m_replay.start( 1000 );
-			rig.follow( 1000, 1020 );
-			const double alive = rig.m_replay.track( );
-			rig.m_value        = 2;
-			rig.follow( 1021, 1060 );
-			const bool stood = rig.m_replay.track( ) == alive && rig.m_replay.waited( ) == 0;
-			rig.m_value      = 0;
-			rig.follow( 1061, 1061 );
-			const bool goes = stood && rig.m_replay.track( ) == alive + 1.0;
+		// a walk with a jump at 650, in the air to 679, its shot at 655.
+		recorded_partner::replay_demo_t jumping_run( ) {
+			recorded_partner::replay_demo_t demo = walking_run( );
+			demo.m_on_ground.assign( 700, true );
+			for( std::size_t tick = 651; tick < 680; ++tick )
+				demo.m_on_ground[ tick ] = false;
+			demo.m_flights.push_back( { 650, 680, 0, 0 } );
+			for( demos::demo_usercmd_t& command : demo.m_commands )
+				command.m_command.m_buttons = command.m_tick == 655 ? button_attack : 0u;
+			return demo;
+		}
 
-			// not yet spawned when our timer starts: it plays on as before.
-			hold_rig_t spawning;
-			spawning.m_entities[ 1 ].m_class = "player";
-			spawning.m_field                 = "m_lifeState";
-			spawning.m_value                 = 2;
-			spawning.m_runner.m_known        = true;
-			spawning.m_replay.start( 1000 );
-			const bool plays = on_time( spawning, 1000, 1020 );
-			if( !( goes && plays ) )
-				std::printf( "    clock dead: stood %d (%.2f against %.2f) goes %d plays %d\n", stood, rig.m_replay.track( ), alive, goes, plays );
-			return goes && plays;
+		// the jumping run in a game with a light bridge in its way in the air:
+		// followed to our 1060, released there at 660, before the step it can't take.
+		std::unique_ptr< hold_rig_t > released( recorded_partner::replay_demo_t demo = jumping_run( ), bool holds = false ) {
+			auto rig                     = std::make_unique< hold_rig_t >( std::move( demo ), holds );
+			rig->m_entities[ 9 ].m_class = "projected_wall_entity";
+			rig->m_runner.m_known        = true;
+			rig->m_runner.m_position     = { 1000.0f, 1000.0f, 1000.0f };
+			rig->m_replay.start( 1000 );
+			rig->follow( 1000, 1059 );
+			rig->m_in_way = 9;
+			rig->follow( 1060, 1060 );
+			rig->m_in_way = -1;
+			return rig;
+		}
+
+		// back at the takeoff, 650, on the tick it is put there.
+		bool is_back( const hold_rig_t& rig ) {
+			return rig.m_replay.fell( ) == recorded_partner::body_reason_t::none && rig.m_replay.stand( ) == recorded_partner::body_reason_t::none && rig.m_replay.track( ) == 650.0 &&
+			       rig.m_moved && rig.m_moved_to.m_x == 50.0f && rig.m_velocity.m_x == 0.0f;
+		}
+
+		// a step it can't take in the air: from that tick the game moves it, with
+		// the view it had, crouched. at rest for rejoin_rest ticks it fades out,
+		// comes back at its takeoff and plays on, its shot in the air with it.
+		bool test_clock_falls( ) {
+			using namespace recorded_partner;
+			const auto          rig    = released( );
+			Replay&             replay = rig->m_replay;
+			const std::uint32_t placed = rig->m_placements;
+			const auto          loose  = [ & ]( std::int32_t tick ) {
+                const player_command_t made = rig->command( tick );
+                return replay.fell( ) == body_reason_t::bridge && replay.stand( ) == body_reason_t::fell && replay.track( ) == 660.0 && rig->m_placements == placed &&
+                       made.m_forward == 0.0f && made.m_buttons == button_duck && made.m_angles.m_y == 60.0f;
+			};
+			bool falls = placed == 60 && loose( 1061 );
+			for( std::int32_t tick = 1061; tick <= 1100; ++tick ) {
+				rig->m_loose.m_position.m_z -= 5.0f;
+				rig->m_loose.m_velocity.m_z = -300.0f;
+				rig->follow( tick, tick );
+				falls = falls && loose( tick + 1 );
+			}
+			// the end of a funnel: slow, but not on the ground.
+			rig->m_loose.m_velocity = { };
+			rig->follow( 1101, 1100 + rejoin_rest - 1 );
+			const bool rests = falls && rig->m_fades.empty( );
+			rig->follow( 1100 + rejoin_rest, 1100 + rejoin_rest + catch_up_fade_ticks - 1 );
+			const bool fades = rests && rig->m_fades.size( ) == 1 && !rig->m_fades[ 0 ] && loose( 1150 );
+			const auto back  = 1100 + rejoin_rest + catch_up_fade_ticks;
+			rig->follow( back, back );
+			const bool stands = fades && is_back( *rig ) && rig->m_fades.size( ) == 2 && rig->m_fades[ 1 ] && rig->command( back + 1 ).m_buttons == 0;
+			bool       on     = stands, shot{ };
+			for( std::int32_t tick = back + 1; tick <= back + 20; ++tick ) {
+				rig->follow( tick, tick );
+				on   = on && replay.track( ) == 650.0 + tick - back;
+				shot = shot || ( rig->command( tick ).m_buttons & button_attack ) != 0;
+			}
+
+			// slower than that for a tick only, at the top of an arc; without a fade.
+			const auto pops  = released( );
+			pops->m_can_fade = false;
+			pops->follow( 1061, 1080 );
+			pops->m_loose.m_position.m_z = pops->m_loose.m_velocity.m_z = 100.0f;
+			pops->follow( 1081, 1081 );
+			pops->m_loose.m_velocity = { };
+			pops->follow( 1082, 1081 + rejoin_rest - 1 );
+			const bool waits = pops->m_fades.empty( ) && pops->m_replay.fell( ) != body_reason_t::none;
+			pops->follow( 1081 + rejoin_rest, 1081 + rejoin_rest );
+			const bool popped = waits && is_back( *pops );
+
+			// it never comes to rest, sinking in goo (Propulsion Retrieval): it is
+			// back all the same, and not into the runner.
+			const auto sinks = released( );
+			const auto sink  = [ & ]( std::int32_t from, std::int32_t to ) {
+                for( std::int32_t tick = from; tick <= to; ++tick ) {
+                    sinks->m_loose.m_velocity.m_z = -37.0f;
+                    sinks->m_loose.m_position.m_z -= 37.0f / 60.0f;
+                    sinks->follow( tick, tick );
+                }
+			};
+			const std::int32_t most = 1059 + fall_most;
+			sink( 1061, most - 1 );
+			const bool sinking         = sinks->m_fades.empty( ) && sinks->m_replay.fell( ) != body_reason_t::none;
+			sinks->m_runner.m_position = { 50.0f, 0.0f, 0.0f };
+			sink( most, most + 100 );
+			const bool held            = sinking && sinks->m_replay.stand( ) == body_reason_t::runner && sinks->m_replay.fell( ) != body_reason_t::none;
+			sinks->m_runner.m_position = { 1000.0f, 1000.0f, 1000.0f };
+			sink( most + 101, most + 101 + catch_up_fade_ticks );
+			const bool raised = held && is_back( *sinks );
+			if( !( on && shot && popped && raised ) )
+				std::printf( "    clock falls: falls %d rests %d fades %d stands %d on %d shot %d; without a fade waits %d back %d; sinking %d held %d back %d\n", falls, rests, fades,
+				             stands, on, shot, waits, popped, sinking, held, raised );
+			return on && shot && popped && raised;
+		}
+
+		// it comes back only where the runner isn't, seen before the fade and
+		// again after it.
+		bool test_clock_rejoin_runner( ) {
+			using namespace recorded_partner;
+			const auto rig           = released( );
+			rig->m_runner.m_position = { 60.0f, 0.0f, 0.0f };
+			rig->follow( 1061, 1200 );
+			const bool waits         = rig->m_fades.empty( ) && rig->m_replay.stand( ) == body_reason_t::runner && rig->m_replay.fell( ) == body_reason_t::bridge;
+			rig->m_runner.m_position = { 100.0f, 0.0f, 0.0f };
+			rig->follow( 1201, 1205 );
+			const bool fades         = waits && rig->m_fades.size( ) == 1;
+			rig->m_runner.m_position = { 40.0f, 0.0f, 0.0f };
+			rig->follow( 1206, 1300 );
+			const bool stepped_in    = fades && rig->m_fades.size( ) == 2 && rig->m_fades[ 1 ] && rig->m_replay.stand( ) == body_reason_t::runner && rig->m_replay.track( ) == 660.0;
+			rig->m_runner.m_position = { 100.0f, 0.0f, 0.0f };
+			rig->follow( 1301, 1301 + catch_up_fade_ticks );
+			const bool back = stepped_in && is_back( *rig ) && rig->m_fades.size( ) == 4;
+			if( !back )
+				std::printf( "    clock rejoin runner: waits %d fades %d stepped in %d (%zu fades, %s, %.2f)\n", waits, fades, stepped_in, rig->m_fades.size( ),
+				             body_reason_name( rig->m_replay.stand( ) ), rig->m_replay.track( ) );
+			return back;
+		}
+
+		// the runner alone in its way in the air: once they are out of it, it goes
+		// on from where the game carried it. landed, it comes back as from any fall.
+		bool test_clock_brush( ) {
+			using namespace recorded_partner;
+			bool ok = true;
+			for( const bool lands : { false, true } ) {
+				hold_rig_t rig( jumping_run( ) );
+				rig.m_runner.m_known    = true;
+				rig.m_runner.m_position = { 1000.0f, 1000.0f, 1000.0f };
+				rig.m_replay.start( 1000 );
+				rig.follow( 1000, 1059 );
+				rig.m_in_way           = 2;
+				rig.m_loose.m_grounded = lands;
+				rig.m_loose.m_position = { 70.0f, 5.0f, 0.0f };
+				rig.follow( 1060, 1064 );
+				const bool fell = rig.m_replay.fell( ) == body_reason_t::runner && rig.m_replay.track( ) == 660.0;
+				rig.m_in_way    = -1;
+				rig.follow( 1065, 1065 );
+				const bool went = rig.m_replay.fell( ) == body_reason_t::none && rig.m_replay.track( ) == 661.0 && !rig.m_moved && rig.m_moved_to.m_x == 61.0f;
+				if( !fell || went == lands || !rig.m_fades.empty( ) ) {
+					std::printf( "    clock brush: lands %d fell %d went %d\n", lands, fell, went );
+					ok = false;
+				}
+			}
+			return ok;
+		}
+
+		// what it stands on goes away, also while a link holds it there: it falls,
+		// and comes back to the last floor that is there.
+		bool test_clock_floor_goes( ) {
+			using namespace recorded_partner;
+			replay_demo_t demo = linked_run( { link_at( link_kind_t::gate, link_side_t::wait ) } );
+			demo.m_on_ground.assign( 700, true );
+			body_item_t bridge{ };
+			bridge.m_kind  = body_item_kind_t::floor;
+			bridge.m_tick  = 640;
+			bridge.m_until = 699;
+			demo.m_items.push_back( bridge );
+			hold_rig_t rig( demo );
+			door_world( rig, 0 );
+			rig.m_replay.start( 1000 );
+			rig.follow( 1000, 1100 );
+			const bool stood = rig.m_replay.track( ) == 650.0 && rig.m_replay.blocked_link( ) == 0;
+			rig.m_floor      = false;
+			rig.follow( 1101, 1100 + outcome_late );
+			// a late lift.
+			const bool waits = stood && rig.m_replay.fell( ) == body_reason_t::none;
+			rig.follow( 1101 + outcome_late, 1101 + outcome_late );
+			const bool fell = waits && rig.m_replay.fell( ) == body_reason_t::floor && rig.m_replay.blocked_link( ) < 0;
+			rig.follow( 1102 + outcome_late, 1101 + outcome_late + rejoin_rest + catch_up_fade_ticks );
+			const bool back = fell && rig.m_replay.fell( ) == body_reason_t::none && rig.m_replay.track( ) == 639.0 && rig.m_moved_to.m_x == 39.0f;
+			// the bridge is there again: on it to the same link, which holds it again.
+			rig.m_floor = true;
+			rig.follow( 1102 + outcome_late + rejoin_rest + catch_up_fade_ticks, 1250 );
+			const bool again = back && rig.m_replay.track( ) == 650.0 && rig.m_replay.blocked_link( ) == 0;
+			if( !again )
+				std::printf( "    clock floor goes: stood %d waits %d fell %d back %d (%.2f, %s)\n", stood, waits, fell, back, rig.m_replay.track( ), body_reason_name( rig.m_replay.fell( ) ) );
+			return again;
+		}
+
+		// back in time: what the run did after it is to come again, once; what it
+		// did before isn't. its own portal of then is put back.
+		bool test_clock_rejoin_outcomes( ) {
+			using namespace recorded_partner;
+			replay_demo_t demo = jumping_run( );
+			demo.m_robot       = robot_t::blue;
+			const auto add     = [ & ]( std::int32_t tick, outcome_kind_t kind, const char* name, float x ) {
+                partner_outcome_t outcome{ };
+                outcome.m_tick     = tick;
+                outcome.m_kind     = kind;
+                outcome.m_entity   = kind == outcome_kind_t::portal ? -1 : tick;
+                outcome.m_position = { x, 0.0f, 0.0f };
+                outcome.m_portal   = 1;
+                copy_text( outcome.m_name, sizeof( outcome.m_name ), name );
+                demo.m_outcomes.push_back( outcome );
+                if( kind == outcome_kind_t::portal ) {
+                    if( !demo.m_gates.empty( ) )
+                        demo.m_gates.back( ).m_close = tick;
+                    demo.m_gates.push_back( named( name, gate_kind_t::portal ) );
+                    demo.m_gates.back( ).m_open   = tick;
+                    demo.m_gates.back( ).m_owner  = portal_owner( robot_t::blue );
+                    demo.m_gates.back( ).m_portal = 1;
+                }
+			};
+			add( 620, outcome_kind_t::portal, "first", 1111.0f );
+			add( 630, outcome_kind_t::press, "before", 0.0f );
+			// its shot was at 655, a packet before.
+			add( 657, outcome_kind_t::portal, "second", 2222.0f );
+			add( 652, outcome_kind_t::press, "after", 0.0f );
+			std::stable_sort( demo.m_outcomes.begin( ), demo.m_outcomes.end( ), []( const partner_outcome_t& one, const partner_outcome_t& other ) { return one.m_tick < other.m_tick; } );
+			hold_rig_t rig( demo );
+			const auto count = [ & ]( const char* what, const char* where ) {
+				return std::count_if( rig.m_signals.begin( ), rig.m_signals.end( ), [ & ]( const std::string& line ) {
+					return line.find( what ) != std::string::npos && line.find( where ) != std::string::npos;
+				} );
+			};
+			rig.m_entities[ 9 ].m_class = "projected_wall_entity";
+			rig.m_runner.m_known        = true;
+			rig.m_runner.m_position     = { 1000.0f, 1000.0f, 1000.0f };
+			rig.m_replay.start( 1000 );
+			// its first portal lands on its own, the second where the run's did.
+			portal_placed_event_t placed{ };
+			placed.m_position = { 1111.0f, 0.0f, 0.0f };
+			placed.m_tick     = 1020;
+			rig.follow( 1000, 1020 );
+			rig.m_replay.portal( placed );
+			rig.follow( 1021, 1056 );
+			placed.m_position = { 2222.0f, 0.0f, 0.0f };
+			placed.m_tick     = 1056;
+			rig.m_replay.portal( placed );
+			rig.follow( 1057, 1064 );
+			const bool once = count( "PressIn", "before" ) == 1 && count( "PressIn", "after" ) == 1 && count( "NewLocation", "" ) == 0;
+			rig.m_in_way    = 9;
+			rig.follow( 1065, 1065 );
+			rig.m_in_way = -1;
+			// at rest from its release on.
+			rig.follow( 1066, 1064 + rejoin_rest + catch_up_fade_ticks );
+			const bool put = once && is_back( rig ) && count( "NewLocation", "1111.000" ) == 1 && count( "NewLocation", "" ) == 1 && count( "PressIn", "" ) == 2;
+			rig.follow( 1115, 1135 );
+			const bool again = put && count( "PressIn", "before" ) == 1 && count( "PressIn", "after" ) == 2 && count( "NewLocation", "2222.000" ) == 1 && count( "ping", "" ) == 1;
+			if( !again )
+				std::printf( "    clock rejoin outcomes: once %d put %d (%.2f, before %d after %d placed %d)\n", once, put, rig.m_replay.track( ), static_cast< int >( count( "PressIn", "before" ) ),
+				             static_cast< int >( count( "PressIn", "after" ) ), static_cast< int >( count( "NewLocation", "" ) ) );
+			return again;
+		}
+
+		// what it held at the takeoff and lost in the fall is back in its hands, or
+		// the one the game made for it; not what the runner has now, nor what it
+		// let go of before it was released.
+		bool test_clock_rejoin_object( ) {
+			using namespace recorded_partner;
+			struct case_t {
+				const char*  m_what;
+				std::int32_t m_let_go;  // the run's tick
+				std::int32_t m_lost;    // the game takes it: another of its name is entity 8
+				std::int64_t m_runner;  // the entity the runner holds
+				bool         m_put;
+			};
+			bool ok = true;
+			for( const case_t& one : { case_t{ "lost", 690, 0, -1, true }, case_t{ "made again", 690, 1, -1, true }, case_t{ "the runner's", 690, 0, 7, false },
+			                           case_t{ "let go of", 655, 0, -1, false } } ) {
+				replay_demo_t  demo = jumping_run( );
+				partner_held_t held{ };
+				held.m_entity = 7;
+				held.m_from   = 640;
+				held.m_to     = one.m_let_go;
+				copy_text( held.m_name, sizeof( held.m_name ), "box" );
+				for( std::int32_t tick = 640; tick < one.m_let_go; ++tick )
+					held.m_path.push_back( { tick, { static_cast< float >( tick - 600 ), 40.0f, 50.0f }, { }, { }, 0, 0, tick } );
+				demo.m_held.push_back( held );
+				partner_outcome_t pickup{ };
+				pickup.m_tick   = 640;
+				pickup.m_kind   = outcome_kind_t::pickup;
+				pickup.m_entity = 7;
+				demo.m_outcomes.push_back( pickup );
+				hold_rig_t rig( demo, true );
+				for( const std::size_t box : { 7u, 8u } ) {
+					rig.m_entities[ box ].m_class    = "prop_weighted_cube";
+					rig.m_entities[ box ].m_name     = "box";
+					rig.m_entities[ box ].m_position = { 50.0f, 40.0f, 50.0f };
+				}
+				rig.m_entities[ 8 ].m_position = { 5000.0f, 0.0f, 0.0f };
+				rig.m_entities[ 9 ].m_class    = "projected_wall_entity";
+				rig.m_entities[ 2 ].m_class    = "player";
+				rig.m_field                    = "m_hAttachedObject";
+				rig.m_value                    = -1;
+				rig.m_runner.m_known           = true;
+				rig.m_runner.m_position        = { 1000.0f, 1000.0f, 1000.0f };
+				rig.m_replay.start( 1000 );
+				rig.follow( 1000, 1059 );
+				rig.m_in_way = 9;
+				rig.follow( 1060, 1060 );
+				rig.m_in_way                   = -1;
+				rig.m_entities[ 7 ].m_position = { 900.0f, 0.0f, 0.0f };
+				rig.m_value                    = one.m_runner;
+				if( one.m_lost )
+					rig.m_entities[ 7 ] = { };
+				rig.m_signals.clear( );
+				rig.follow( 1061, 1060 + rejoin_rest + catch_up_fade_ticks );
+				const vector_t& at    = rig.m_entities[ one.m_lost ? 8 : 7 ].m_position;
+				const bool      put   = at.m_x == 50.0f && at.m_y == 40.0f;
+				const bool      taken = std::any_of( rig.m_signals.begin( ), rig.m_signals.end( ), []( const std::string& line ) { return line.find( R"("Use")" ) != std::string::npos; } );
+				rig.follow( 1110, 1130 );
+				const bool stays = one.m_put || rig.m_entities[ 7 ].m_position.m_x == 900.0f;
+				if( put != one.m_put || taken != one.m_put || !stays ) {
+					std::printf( "    clock rejoin object: %s: put %d taken %d stays %d (%.0f)\n", one.m_what, put, taken, stays, static_cast< double >( at.m_x ) );
+					ok = false;
+				}
+			}
+			return ok;
+		}
+
+		// back at its takeoff it asks for the world again (a door shut since), not
+		// for what the runner did (through its portals, once).
+		bool test_clock_rejoin_links( ) {
+			using namespace recorded_partner;
+			link_t through            = link_at( link_kind_t::contact, link_side_t::hold );
+			through.m_made            = 610;
+			replay_demo_t demo        = jumping_run( );
+			demo.m_links              = { link_at( link_kind_t::gate, link_side_t::wait ), through };
+			demo.m_links[ 0 ].m_block = demo.m_links[ 1 ].m_block = 650;
+			hold_rig_t rig( demo );
+			door_world( rig, 1 );
+			rig.m_entities[ 9 ].m_class = "projected_wall_entity";
+			// on the partner's head as it passes 630.
+			rig.m_runner.m_known    = true;
+			rig.m_runner.m_position = { 30.0f, 0.0f, hull_height };
+			rig.m_replay.start( 1000 );
+			rig.follow( 1000, 1035 );
+			rig.m_runner.m_position = { 1000.0f, 1000.0f, 1000.0f };
+			rig.follow( 1036, 1059 );
+			rig.m_in_way = 9;
+			rig.follow( 1060, 1060 );
+			const bool fell = rig.m_replay.fell( ) == body_reason_t::bridge && rig.m_replay.link_states( )[ 1 ].m_free;
+			rig.m_in_way    = -1;
+			rig.m_value     = 0;
+			rig.follow( 1061, 1200 );
+			const bool waits = fell && rig.m_replay.track( ) == 650.0 && rig.m_replay.blocked_link( ) == 0 && rig.m_replay.link_states( )[ 1 ].m_free;
+			rig.m_value      = 1;
+			rig.follow( 1201, 1215 );
+			const bool goes = waits && rig.m_replay.track( ) > 660.0;
+			if( !goes )
+				std::printf( "    clock rejoin links: fell %d waits %d (%.2f, link %d)\n", fell, waits, rig.m_replay.track( ), rig.m_replay.blocked_link( ) );
+			return goes;
+		}
+
+		// a savestate taken off its track loads off it, at rest anew; one taken on
+		// it, on it, faded in.
+		bool test_clock_fell_savestate( ) {
+			using namespace recorded_partner;
+			hold_rig_t on( jumping_run( ) );
+			on.m_replay.start( 1000 );
+			on.follow( 1000, 1040 );
+			clock_save_t before, fallen;
+			on.m_replay.save_clock( before );
+			const auto rig = released( );
+			rig->follow( 1061, 1080 );
+			rig->m_replay.save_clock( fallen );
+			rig->follow( 1081, 1095 );
+			rig->m_replay.load_clock( before );
+			const bool faded_in = rig->m_fades.size( ) == 2 && rig->m_fades[ 1 ];
+			rig->follow( 1041, 1045 );
+			const bool plays = faded_in && rig->m_replay.fell( ) == body_reason_t::none && rig->m_replay.stand( ) == body_reason_t::none && rig->m_replay.track( ) == 645.0;
+			rig->m_replay.load_clock( fallen );
+			const player_command_t made = rig->command( 1081 );
+			rig->follow( 1081, 1080 + rejoin_rest - 1 );
+			const bool loaded = plays && rig->m_replay.fell( ) == body_reason_t::bridge && rig->m_replay.stand( ) == body_reason_t::fell && rig->m_fades.size( ) == 2 &&
+			                    made.m_buttons == button_duck && made.m_angles.m_y == 60.0f;
+			rig->follow( 1080 + rejoin_rest, 1080 + rejoin_rest + catch_up_fade_ticks );
+			const bool back = loaded && is_back( *rig );
+			if( !back )
+				std::printf( "    clock fell savestate: faded in %d plays %d loaded %d\n", faded_in, plays, loaded );
+			return back;
+		}
+
+		// nothing hurts the partner while its run plays, also after a spawn set
+		// its damage afresh and at a track's end; a player it leaves can be hurt
+		// as before.
+		bool test_clock_no_damage( ) {
+			using namespace recorded_partner;
+			for( const bool exact : { false, true } ) {
+				hold_rig_t rig;
+				rig.m_entities[ 1 ].m_class = "player";
+				rig.m_field                 = "m_takedamage";
+				rig.m_value                 = 2;
+				rig.m_replay.set_exact( exact );
+				rig.m_replay.start( 1000 );
+				rig.follow( 1000, 1010 );
+				const bool taken = rig.m_value == 0;
+				rig.m_value      = 2;
+				rig.follow( 1011, 1011 );
+				const bool spawned = rig.m_value == 0 && rig.m_replay.track( ) == 611.0;
+				rig.m_replay.clear( );
+				if( !( taken && spawned && rig.m_value == 2 ) ) {
+					std::printf( "    clock no damage: exact %d taken %d spawned %d, then %d\n", exact, taken, spawned, static_cast< int >( rig.m_value ) );
+					return false;
+				}
+			}
+			return true;
 		}
 
 		// a free link is passed at rate 1; on time its loitering plays as
@@ -2288,11 +2694,16 @@ namespace p2sr::tests {
 			replay.watch( rig.m_runner );
 			replay.start( 1000 );
 			std::int32_t ticks{ };
-			const bool   early = replay.arriving( 1000, ticks ) == 0 && ticks == 50 + catch_up_ticks + catch_up_fade_ticks;
+			bool         early = replay.arriving( 1000, ticks ) == 0 && ticks == 50 + catch_up_ticks + catch_up_fade_ticks;
 			std::int32_t stood = -1;
 			for( std::int32_t tick = 1000; tick <= 1400 && rig.m_fades.empty( ); ++tick ) {
 				rig.follow( tick, tick );
 				stood = replay.blocked_link( ) == 0 && stood < 0 ? tick : stood;
+				// where it would be put: it waits until they step aside.
+				if( tick == 1200 ) {
+					early                       = early && replay.stand( ) == body_reason_t::runner;
+					rig.m_runner.m_position.m_x = 30.0f;
+				}
 			}
 			const std::int32_t faded = static_cast< std::int32_t >( rig.m_fades.size( ) );
 			rig.follow( 1401, 1400 + catch_up_fade_ticks + 100 );
@@ -2462,9 +2873,9 @@ namespace p2sr::tests {
 				rig->m_runner.m_known    = true;
 				rig->m_runner.m_position = { 1000.0f, 1000.0f, 1000.0f };
 				world( *rig );
-				bool ok = rig->m_replay.start( 1000 ) && on_time( *rig, 1000, 1050 );
+				bool ok = rig->m_replay.start( 1000 ) && on_time( *rig, 1000, 1049 );
 				block( *rig );
-				rig->follow( 1051, 1150 );
+				rig->follow( 1050, 1150 );
 				ok = ok && rig->m_replay.track( ) == 650.0 && rig->m_replay.stand( ) == reason && rig->m_replay.stood( ) > 90 && rig->command( 1151 ).m_forward == 0.0f;
 				free( *rig );
 				rig->follow( 1151, 1151 );
@@ -2530,9 +2941,10 @@ namespace p2sr::tests {
 			return runner && bridge && floor && leaf && jump && exact;
 		}
 
-		// a track tick's command is given once: when its step fails after our
-		// game ran it, or the second of two run in one frame, its shot isn't
-		// fired again as the partner goes on; a loaded clock fires it again.
+		// a track tick's command is given once: when the second step of two run in
+		// one frame fails after our game ran both, its shot isn't fired again as
+		// the partner goes on; a loaded clock fires it again. a step that was
+		// free as its command was given is taken.
 		bool test_clock_command_once( ) {
 			using namespace recorded_partner;
 			bool ok = true;
@@ -2564,7 +2976,7 @@ namespace p2sr::tests {
 				const bool first = play( );
 				rig.m_floor      = false;
 				rig.follow( 1054 + frame, 1054 + frame );
-				const bool stood = rig.m_replay.track( ) == shot - 1 && rig.m_replay.stand( ) == body_reason_t::floor;
+				const bool stood = rig.m_replay.track( ) == 655.0 && rig.m_replay.stand( ) == body_reason_t::floor;
 				rig.m_floor      = true;
 				bool again       = false;
 				for( std::int32_t tick = 1055 + frame; tick < 1070; ++tick ) {
@@ -2579,7 +2991,33 @@ namespace p2sr::tests {
 					std::printf( "    clock command once (%d a frame): first %d stood %d again %d went %d loaded %d\n", frame, first, stood, again, went, loaded );
 				ok = ok && first && stood && !again && went && loaded;
 			}
-			return ok;
+			// its own shot on that tick may move its pair before the step is played
+			// (Bridge Gels).
+			const vector_t entry{ 55.0f, 0.0f, 50.0f }, exit{ 500.0f, 0.0f, 50.0f };
+			replay_demo_t  demo = walking_run( );
+			demo.m_on_ground.assign( 700, true );
+			demo.m_gates                 = { named( "blue portal 1", gate_kind_t::portal ), named( "blue portal 2", gate_kind_t::portal ) };
+			demo.m_gates[ 0 ].m_position = entry;
+			demo.m_gates[ 1 ].m_position = exit;
+			body_item_t trip{ };
+			trip.m_kind = body_item_kind_t::trip;
+			trip.m_tick = trip.m_until = 655;
+			trip.m_gates[ 0 ]          = 0;
+			trip.m_gates[ 1 ]          = 1;
+			demo.m_items.push_back( trip );
+			const auto tick_655 = [ & ]( std::int32_t gone ) {
+				hold_rig_t rig( demo );
+				portal_world( rig, entry, exit, true );
+				rig.m_replay.start( 1000 );
+				rig.follow( 1000, gone );
+				rig.m_entities[ 20 ].m_placed = rig.m_entities[ 21 ].m_placed = false;
+				rig.follow( gone + 1, 1060 );
+				return rig.m_replay.track( );
+			};
+			const bool goes = tick_655( 1054 ) == 660.0 && tick_655( 1053 ) == 654.0;
+			if( !goes )
+				std::printf( "    clock command once: with its pair gone %.2f, before %.2f\n", tick_655( 1054 ), tick_655( 1053 ) );
+			return ok && goes;
 		}
 
 		// nothing on the per tick path allocates: 1000 ticks standing at a link.
@@ -2606,7 +3044,15 @@ namespace p2sr::tests {
 		    { "partner clock on time", test_clock_on_time },
 		    { "partner clock unfree link", test_clock_unfree },
 		    { "partner clock aging link", test_clock_aging },
-		    { "partner clock dead", test_clock_dead },
+		    { "partner clock falls", test_clock_falls },
+		    { "partner clock rejoin runner", test_clock_rejoin_runner },
+		    { "partner clock brush", test_clock_brush },
+		    { "partner clock floor goes", test_clock_floor_goes },
+		    { "partner clock rejoin outcomes", test_clock_rejoin_outcomes },
+		    { "partner clock rejoin object", test_clock_rejoin_object },
+		    { "partner clock rejoin links", test_clock_rejoin_links },
+		    { "partner clock fell savestate", test_clock_fell_savestate },
+		    { "partner clock no damage", test_clock_no_damage },
 		    { "partner clock free and committed links", test_clock_free_and_committed },
 		    { "partner clock portal wait", test_clock_portal_wait },
 		    { "partner clock portal hold", test_clock_portal_hold },

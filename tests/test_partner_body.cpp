@@ -520,6 +520,12 @@ namespace p2sr::tests {
 			if( !verdict_is( jump_onto( 70, 15 ), kind_t::floor, verdict_t::required ) || !verdict_is( jump_onto( 70, 25 ), kind_t::floor, verdict_t::trusted ) ||
 			    !verdict_is( jump_onto( -1, -1 ), kind_t::floor, verdict_t::required ) || !verdict_is( jump_onto( -1, 25 ), kind_t::floor, verdict_t::trusted ) )
 				return false;
+			// a guest's packets have it on the bridge some ticks later.
+			run_t late = jump_onto( 70, 15 );
+			late.m_demo.m_carriers[ 0 ].m_tick = 43;
+			late.build( );
+			if( !verdict_is( late, kind_t::floor, verdict_t::required ) )
+				return false;
 			if( !verdict_is( jump_onto_runner( 30.0f, 30 ), kind_t::floor, verdict_t::required ) || !verdict_is( jump_onto_runner( 200.0f, 30 ), kind_t::floor, verdict_t::trusted ) )
 				return false;
 
@@ -530,14 +536,23 @@ namespace p2sr::tests {
 			if( !verdict_is( lift, kind_t::floor, verdict_t::ignored ) )
 				return false;
 
-			// past a door (at 30) that opened before the takeoff, or after it.
+			// past a door (at 30) that opened before the takeoff, or after it: by
+			// the runner, or by the partner's own press in the air.
 			for( const std::int32_t open : { 15, 25 } ) {
-				run_t door;
-				door.jump( );
-				door.door( { 118.0f, 0.0f, 40.0f }, 1, open, 60 );
-				door.build( );
-				if( !verdict_is( door, kind_t::gate, open == 15 ? verdict_t::required : verdict_t::ignored ) )
-					return false;
+				for( const std::int32_t press : { 0, 18, 23 } ) {
+					run_t door;
+					door.jump( );
+					door.door( { 118.0f, 0.0f, 40.0f }, 1, open, 60 );
+					door.runner_at( 0, { 500.0f, 0.0f, 0.0f } );
+					partner_outcome_t outcome{ };
+					outcome.m_tick = press;
+					outcome.m_kind = outcome_kind_t::press;
+					door.m_demo.m_outcomes.push_back( outcome );
+					door.build( );
+					if( !verdict_is( door, kind_t::gate, open == 15 ? verdict_t::required : press == 23 ? verdict_t::ignored
+					                                                                                    : verdict_t::trusted ) )
+						return false;
+				}
 			}
 
 			// what the recording can't describe: no portals there, or no runner at the takeoff.
@@ -583,6 +598,87 @@ namespace p2sr::tests {
 			funnel.build( );
 			return takeoff( door, all ) == body_reason_t::none && takeoff( door, none ) == body_reason_t::door && takeoff( funnel, none ) == body_reason_t::funnel &&
 			       takeoff( jump_onto( 70, 15 ), none ) == body_reason_t::floor;
+		}
+
+		// before a jump into the runner: only one who stands still, where the
+		// run's runner didn't.
+		bool test_takeoff_runner( ) {
+			run_t run;
+			run.jump( );
+			run.runner_at( 0, { 500.0f, 0.0f, 0.0f } );
+			run.build( );
+			const vector_t on_path{ 130.0f, 0.0f, 0.0f };
+			const auto     jumps = [ & ]( const vector_t& at, float speed, bool grounded, bool collide = true ) {
+                game_t game;
+                game.m_in_way                   = runner_entity;
+                body_world_t world              = game.world( );
+                world.m_runner.m_position       = at;
+                world.m_runner.m_velocity.m_x   = speed;
+                world.m_runner.m_grounded       = grounded;
+                world.m_players_collide         = collide;
+                const body_reason_t from_ground = flight_blocked( run.m_demo, run.m_demo.m_flights[ 0 ], world );
+                return from_ground == body_reason_t::none;
+			};
+			if( jumps( on_path, 0.0f, true ) || !jumps( on_path, 100.0f, true ) || !jumps( on_path, 0.0f, false ) || !jumps( on_path, 0.0f, true, false ) ||
+			    !jumps( { 1000.0f, 0.0f, 0.0f }, 0.0f, true ) )
+				return false;
+			// the run's stood there too, and moved on in time.
+			run.m_runner.m_moments.clear( );
+			run.runner_at( 0, on_path );
+			run.build( );
+			return jumps( on_path, 0.0f, true );
+		}
+
+		// where the run's robots touched in the air, ours aren't in each other's way.
+		bool test_touch( ) {
+			run_t run;
+			run.jump( );
+			// the partner is 40 units before the runner at 30, a width and robots_touch.
+			run.runner_at( 0, { 160.0f, 0.0f, 0.0f } );
+			run.build( );
+			game_t game;
+			game.m_in_way = runner_entity;
+			return step( run, 29, game ) == body_reason_t::runner && step( run, 30, game ) == body_reason_t::none && step( run, 39, game ) == body_reason_t::none &&
+			       step( run, 40, game ) == body_reason_t::runner;
+		}
+
+		// ---- Rule 4 ----------------------------------------------------------------------
+
+		// back to the last tick on the ground whose floor is there: a bridge
+		// from 40 on, the world before the jump at 20.
+		bool test_rejoin( ) {
+			const run_t run = jump_onto( -1, -1 );
+			game_t      game;
+			const auto  back = [ & ]( std::int32_t tick ) {
+                return rejoin_tick( run.m_demo, tick, game.world( ) );
+			};
+			if( back( 30 ) != 20 || back( 45 ) != 45 || back( 1000 ) != 60 || !floor_there( run.m_demo, 45, game.world( ) ) )
+				return false;
+			game.m_floor = false;
+			if( back( 45 ) != 20 || back( 10 ) != 10 || floor_there( run.m_demo, 45, game.world( ) ) || !floor_there( run.m_demo, 10, game.world( ) ) )
+				return false;
+
+			// up to its takeoff, which the steps don't ask for: the bridge's last ticks.
+			run_t off = jump_onto( -1, -1 );
+			off.m_partner.m_grounds.push_back( { 50, -1 } );
+			off.build( );
+			const std::int32_t leaves = off.m_demo.m_flights.back( ).m_takeoff;
+			if( leaves < 45 || floor_there( off.m_demo, leaves, game.world( ) ) || !floor_there( off.m_demo, leaves + 1, game.world( ) ) )
+				return false;
+
+			// released by the runner, on again from near its next step (25: 100, 40
+			// up) with the way free.
+			const auto on = [ & ]( float away ) {
+				return takes_up( run.m_demo, 24, { 100.0f - away, 0.0f, 40.0f }, game.world( ) );
+			};
+			if( !on( 0.0f ) || !on( jump_reach ) || on( jump_reach + 1.0f ) )
+				return false;
+			game.m_in_way = runner_entity;
+			if( on( 0.0f ) )
+				return false;
+			game.m_in_way = -1;
+			game.m_inside = runner_entity;
+			return !on( 10.0f );
 		}
 
 		// before a jump past a door: ours as the run's was, or not in the way.
@@ -823,6 +919,9 @@ namespace p2sr::tests {
 		    { "partner body flights", test_flights },
 		    { "partner body verdicts", test_verdicts },
 		    { "partner body takeoff", test_takeoff },
+		    { "partner body takeoff runner", test_takeoff_runner },
+		    { "partner body touch", test_touch },
+		    { "partner body rejoin", test_rejoin },
 		    { "partner body takeoff door", test_takeoff_door },
 		    { "partner body next step", test_next_step },
 		    { "partner body world records", test_world_records },

@@ -534,8 +534,7 @@ used something the other one made ("Links", below). The plans are
     link (#1536).
     A runner who plays the recording's half on time sees the recording's partner tick for tick.
     A late runner makes the partner late by exactly its wait, and it takes that back wherever
-    its recording loitered for its old partner. A partner the game kills (a turret) stands from
-    its death until it respawns, then goes on from where it died (#1541).
+    its recording loitered for its old partner.
   - **Exact** (`strict`, the saved value): the partner plays its run on its own clock
     from the start and never looks at links, and has no body: it walks through shut doors, and
     is put beside a player in its way (`clear_of`). No wait pill, cue or Catch up shows. At the track's
@@ -551,7 +550,7 @@ used something the other one made ("Links", below). The plans are
   - while its body stands, why, as soon as it counts as a wait (0.10): "Partner waits for your
     portals", "You are in the partner's way", "Partner waits at a shut door", "A bridge is in the
     partner's way", "Partner has nothing to stand on", "Partner waits for the funnel", "Partner
-    waits for you to be in place";
+    waits for you to be in place"; while it is off its track, "Partner fell. It comes back.";
   - when the wait ends (0.10 or more), "Waited 0.40 for your portal" (a hold reads "to let you
     through");
   - once, for a committed link that wasn't there when the partner used it (a blind timed trick,
@@ -561,19 +560,20 @@ used something the other one made ("Links", below). The plans are
 
   The run-finished panel's Splits tab lists the partner's waits in order under the splits: what
   for (Portal, Door, Fizzler, Press, Object, Join, Position, Hold, Pass, Bridge, Funnel, Gel, In
-  the way, Floor), our run's time when it was over, and how long it was.
+  the way, Floor, Fall), our run's time when it was over, and how long it was.
 - **Catch up:** with the runner in the next meeting point for 1 s while the partner stands at a
   link, the partner fades out (`EngineBridge::set_player_fade`), is put at its arrival there,
   fades in and waits for the meeting ("Partner caught up"). No effect at its feet. Without the
   fade there is no catch up, and never in Exact.
-- **Savestates:** each slot keeps the clock and the link states and puts them back on load.
+- **Savestates:** each slot keeps the clock, the link states and whether the partner was off its
+  track, and puts them back on load.
 - **No automatic savestates** (since 2026-12-21): Retry from meeting point and Loop between
   meeting points (RP8, #1428) are gone; meeting points take no savestate of their own.
 
-## The partner's body (#1550, #1551)
+## The partner's body (#1550, #1551, #1552)
 
 Under Adaptive the partner takes a step only when our game lets a body take it. The rules, with
-their reasons and hulls, are in [partner-body-plan.md](partner-body-plan.md) (Rules 1 to 3); the
+their reasons and hulls, are in [partner-body-plan.md](partner-body-plan.md) (Rules 1 to 4); the
 code is `partner_body.{h,cpp}`: `build_body` reads what the path needs from the recording on the
 loader thread, `next_step` is Rule 2's choice for one tick, over a `body_world_t` that
 `Replay::body_world` fills from our game.
@@ -588,16 +588,28 @@ loader thread, `next_step` is Rule 2's choice for one tick, over a `body_world_t
   drive's trips keep the portal one.
 - **Against the runner** it stops at their side and is pushed off the last units of its width
   (`beside`), so on the ground the two are never in each other.
-- **In the air** it plays on as recorded, through whatever is in its way, until PB4 (#1552).
+- **Nothing kills it**, in Exact too: its `m_takedamage` is 0 while its run plays
+  (`EngineBridge::set_player_damage`, as the chapter runs' betsrighter), and as it was once the partner
+  is off. A turret's spread is random. A recording whose partner dies itself is played like any other:
+  ours is placed on through it and at the respawn.
+- **In the air** it can't stand: when a step fails there it is **released** (`Replay::let_go`), as it is
+  when what it stands on goes. The game moves it then, crouched and without its
+  recording's commands, and its clock stands. Released because of the runner alone, it takes its track
+  up again in the air once they are out of the way (`takes_up`). Otherwise, after half a second at
+  rest or five seconds at the latest (`fall_most`: it sinks in goo without end, or falls round and
+  round through portals), it fades out and is back at its takeoff (`rejoin_tick`), or earlier when the floor there
+  is gone, with its own portals and the object it held as the run had them there, and its shots and
+  presses come again (`step_back`). It isn't put into the runner: while they stand there it waits.
 - **Its reason** is in the HUD (above) and in `p2sr_status`: `partner body: on track`, `stands
-  (<reason>)`, `exact`, or `none` without a partner in play. The log's detail lines name each
-  stand: "its body stands at track tick 720 (server tick 1130): door", "its body goes on from
-  track tick 720 after 85 ticks (door)".
+  (<reason>)`, `released (<reason>)`, `exact`, or `none` without a partner in play. The log's detail
+  lines name each stand: "its body stands at track tick 720 (server tick 1130): door", "its body goes
+  on from track tick 720 after 85 ticks (door)", and each fall: "its body is released at track tick
+  736 (server tick 1146): portals", "goes back from track tick 736 to 702 (server tick 1210)".
 - **Without the hull trace** (`EngineBridge::sweep`; its signature not found) the timing is
   Exact, and `p2sr_status` says so.
 - **Game checks:** `tests/game/partner_off_recording.ps1` (a player away from the recording) and
-  the Body column of `tests/game/partner_full_runs.ps1` (none longer than 2 ticks on the
-  record's pace).
+  the Body and Fell columns of `tests/game/partner_full_runs.ps1` (no stand longer than 2 ticks and no
+  fall on the record's pace).
 
 ## Links (#1496, AT2)
 
@@ -919,6 +931,12 @@ portal 2 at run tick 751 didn't land in our game by run tick 757, so it is place
 -96.0 -2.0 (90.0 289.4 0.0), its prop_portal 947 (its portal gun's pair)"). Nothing runs when the partner
 is off; practice only, as the partner is.
 
+**A recorded death takes its portals down.** The game closes both portals of a robot that dies. A
+recording that dies on purpose (Bridge Repulsion's blue at 681, Propulsion Crushers' blue at 973:
+`demos::robot_track_t::m_deaths`, from `m_lifeState`) has them gone from then on, and the player's
+next shot may go where one stood. So on that tick those of ours still up are closed through
+`prop_portal`'s `Fizzle` input (`close_portal_command`), whether or not ours died.
+
 Unit tests (`tests/test_partner_gates.cpp`): `test_portal_fallback`: the decision (landed, place,
 unplaced, missed), the console lines, the sync's side at a portal crossing (Doors' 542), and
 played replays: a portal landing 60 units off is moved, one never placed is found beside its
@@ -978,7 +996,7 @@ never does, or it waits itself for a portal the partner's run never has there; t
 or **FAIL** (it stands for what every run or that run does, died
 three times, stands for nothing, or the game ended early). Only FAIL counts against the partner. The
 reason comes from its link in the log and from `p2sr_status`'s `partner body: stands (<reason>)`
-(#1551). The driven player is still placed on its run's path (#1552 gives it a body), so for now these
+(#1551). The driven player is still placed on its run's path (#1565 gives it a body), so for now these
 runs don't show the two in each other's way.
 
 **What was wrong, and the fix for each:**
