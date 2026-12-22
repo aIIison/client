@@ -1,5 +1,5 @@
-#include "chat/chat_logic.h"
-#include "cm/cm_finish.h"
+#include "coop/chat_logic.h"
+#include "challenge_mode/cm_finish.h"
 #include "recorded_partner/partner_sync.h"
 #include "tests.h"
 

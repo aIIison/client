@@ -4,10 +4,10 @@
 #include "sample_coop_lobby.h"
 #include "boards/board_import.h"
 #include "clock.h"
-#include "menu/menu_screen.h"
+#include "menus/menu_screen.h"
 #include "sandbox_common.h"
 #include "text.h"
-#include "timer/timer.h"
+#include "run/timer.h"
 
 #include <algorithm>
 #include <chrono>

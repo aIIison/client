@@ -4,7 +4,7 @@
 	(kind 1), or a setting (kind 2) with its controls, its menu (Key and
 	conditions, features/settings/row_menu.h, whose places open the place
 	editor, settings/place_editor.h) and its Reset, then the room its values
-	by place unfold into (place-slot, ui/place_slot.h). Inject it with an
+	by place unfold into (place-slot, ui/elements/place_slot.h). Inject it with an
 	inline template element whose src is p2sr-settings-row, inside a data-for
 	over rows named row, in an element bound to the settings model
 	(features/settings/settings_screen.h): the list's rows, and the client's

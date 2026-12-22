@@ -3,7 +3,7 @@
 Issue #579 removes the floor the engine puts under each frame's time, so game time follows real
 time above 1000 fps. SourceAutoRecord's `sar_frametime_uncap` was read as a reference only: it
 hooks the same engine function and overwrites the clamped frame time afterwards. The client
-instead skips the floor inside the function with a two-byte patch (`src/fixes/frametime_uncap.cpp`),
+instead skips the floor inside the function with a two-byte patch (`src/fixes/fps/frametime_uncap.cpp`),
 found and checked in REA. Format: [README](README.md).
 
 ## Binaries
@@ -45,7 +45,7 @@ floor under `host_frametime`; the fix leaves it alone.
   `fst [0x1068b598]` (the frame time) at `0x10195af5` and `fstp [0x1068b5a4]` (its unscaled copy).
   The `-tools` branch (ceiling 2.0) jumps straight to the floor at `0x10195ae3`, so both ceilings
   go through it.
-- **Used by:** `src/fixes/frametime_uncap.cpp: FrametimeUncap::install` and `frame`, #579.
+- **Used by:** `src/fixes/fps/frametime_uncap.cpp: FrametimeUncap::install` and `frame`, #579.
 - **Signature (Windows):** `F3 0F 11 05 ? ? ? ? DB F1 76 04 DD D8 EB 02 DD D9 DD 05 ? ? ? ? D9 C9
   DB F1 76 04 DD D9 EB 02 DD D8 D9 15 ? ? ? ? D9 1D ? ? ? ? E8`.
   `frametime_floor_load = 18`: the floor's `fld` (`DD 05`); `xref_frametime_floor = 20`: its

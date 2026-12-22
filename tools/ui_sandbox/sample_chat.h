@@ -1,6 +1,6 @@
 #pragma once
 
-#include "chat/chat.h"
+#include "coop/chat.h"
 #include "config.h"
 #include "events.h"
 #include "ui.h"

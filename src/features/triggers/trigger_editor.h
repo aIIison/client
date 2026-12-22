@@ -3,8 +3,8 @@
 #include "events.h"
 #include "game_state.h"
 #include "triggers.h"
-#include "world_draw.h"
-#include "world_view.h"
+#include "world/world_draw.h"
+#include "world/world_view.h"
 
 #include <cstddef>
 #include <cstdint>

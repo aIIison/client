@@ -773,7 +773,7 @@ in REA.
 
 ## The client's coop code (#103)
 
-What `src/engine/coop_bridge.cpp` and `coop_logic.cpp` use, one note per fact. The first three
+What `src/engine/bridge/coop_bridge.cpp` and `coop_logic.cpp` use, one note per fact. The first three
 `engine.dll` functions were read in REA (`procedure_assembly`, evidence ids below). REA was
 shared with other agents during this task: an earlier `read_bytes` on `engine.dll` timed out
 twice, and opening `client.dll` or `server.dll` would have switched another agent's active
@@ -1003,7 +1003,7 @@ Linux, 2 on Windows.
 - **Evidence:** script listing; the writer's REA record `ev_477716b813d3` (above).
 - **Confidence:** observed (static, script). **Status:** verified (static, Windows).
 - **Risks:** the client's timer turns ticks back into centiseconds with rounding
-  (`features/timer`, `ticks_to_centiseconds`), while the game truncates; for about a third of
+  (`features/run`, `ticks_to_centiseconds`), while the game truncates; for about a third of
   tick counts the shown time is then one centisecond above the game's. That is the timer's
   display, on host and guest alike, and has its own issue.
 
@@ -1087,7 +1087,7 @@ not run.
 ### Coop progress reset (#399)
 
 What rules.portal2.sr's reset before an online coop run does, for the coop lobby's Reset
-progress (`src/features/coop_lobby/progress_reset.*`). No signature, offset or slot is added:
+progress (`src/features/coop/progress_reset.*`). No signature, offset or slot is added:
 the client only runs the game's own two commands by name. The rules name them
 `mp_coop_mark_all_maps_incomplete` and `mp_coop_lock_all_taunts`; the game's real names have no
 `coop_`: **`mp_mark_all_maps_incomplete`** and **`mp_lock_all_taunts`**.
@@ -1413,7 +1413,7 @@ calls Steam's `InviteUserToLobby` for the former host, the former host's game ge
 `0x100103f0`). The invite goes only to the partner whose Steam ID came over the handshake.
 
 **What the client does** (`coop::HostSwap`):
-1. Both players run the client with coop protocol 2 (`engine/coop_logic.h`), the coop link and
+1. Both players run the client with coop protocol 2 (`engine/bridge/coop_logic.h`), the coop link and
    the coop lobby are on, and the session is the game's own online session in campaign or
    challenge mode. Otherwise the pause menu doesn't offer it.
 2. Both players press Swap host in the pause menu (or `p2sr_coop_swap_host`, #783): the first
@@ -1445,7 +1445,7 @@ calls Steam's `InviteUserToLobby` for the former host, the former host's game ge
 
 The two coop timing points the main game's rules use (#392): a level's time starts when the
 load video's fade ends and the players get their screens back, and stops when the level-end
-video starts. `src/engine/coop_bridge.cpp` (`install_coop_level_timing`) wraps two client
+video starts. `src/engine/bridge/coop_bridge.cpp` (`install_coop_level_timing`) wraps two client
 commands and watches one client cvar; `CoopLevelTracker` in `coop_logic.h` keeps each event to
 once per level. Both events fire only in a coop session out of challenge mode
 (`EngineBridge::coop_level_timed`).
@@ -1599,7 +1599,7 @@ The bink movies the stock game plays over a coop load: while the host waits for 
 a guest joins, and at a level's end while the next map loads. The client's loading screen covers
 the load, so `EngineBridge::TransitionVideoCommand` (the `playvideo_end_level_transition` wrap
 from [Coop level timing](#coop-level-timing-395)) returns without calling the game's callback when
-the video is one of the four in `coop_loading_videos` (`src/engine/coop_logic.h`) and logs
+the video is one of the four in `coop_loading_videos` (`src/engine/bridge/coop_logic.h`) and logs
 `[p2sr] coop: kept the loading video <name> off`. Any other video goes to the game as before.
 
 - **Signature:** none. The command is the one already found by name through
@@ -1641,7 +1641,7 @@ the video is one of the four in `coop_loading_videos` (`src/engine/coop_logic.h`
 ## The AMC intro (#1474)
 
 The cutscene (`media/coop_intro.bik`) that opens a coop campaign run on `mp_coop_start`. Runners
-skip it with `stopvideos`; `EngineBridge::IntroVideoCommand` (`src/engine/coop_bridge.cpp`) does
+skip it with `stopvideos`; `EngineBridge::IntroVideoCommand` (`src/engine/bridge/coop_bridge.cpp`) does
 the same the moment it opens, live and in demo playback, and logs
 `[p2sr] coop: stopped the intro video coop_intro`.
 
@@ -1734,7 +1734,7 @@ The HUD's **Coop connection** reads what the engine's own net channel measures. 
     `0x4002` and the help text `0x12c5394`.
   - On both, flags `0x4002` are `FCVAR_CHEAT | FCVAR_DEVELOPMENTONLY`.
 - **Used by:**
-  - `src/engine/engine_bridge.cpp` clears `FCVAR_DEVELOPMENTONLY`, so the console reaches the
+  - `src/engine/bridge/engine_bridge.cpp` clears `FCVAR_DEVELOPMENTONLY`, so the console reaches the
     ConVar; `remove( )` restores it.
   - `src/features/coop/robot_switch.cpp` runs `in_forceuser <0|1>` through the console.
   - `EngineBridge::controlled_slot` reads it: the active splitscreen slot stays 0 between frames,
@@ -1931,7 +1931,7 @@ three coop board demos, every packet read to its last bit.
 
 **The packets' net messages (demo protocol 4, network protocol 2001).** A 6-bit type, then the
 message. The client reads every type to skip the ones it doesn't use
-(`src/features/demos/demo_messages.cpp`); the layouts are the engine's `ReadFromBuffer`s:
+(`src/features/demo_files/demo_messages.cpp`); the layouts are the engine's `ReadFromBuffer`s:
 
 | Type | Message | Layout (bits) |
 |---|---|---|
@@ -1971,7 +1971,7 @@ array's element is the prop before it), then a stable sort by priority, each val
 `PacketEntities` then reads each entity: a variable index step, a leave bit (then a delete bit),
 an enter bit (then log2(classes)+1 class bits and a 10-bit serial), and its changed props by
 field index (a bit for the next one, else 3 bits, else 7 bits and more with the `0x60` mask; 4095
-ends). `src/features/demos/demo_entities.cpp`; on the four demos every packet ends exactly.
+ends). `src/features/demo_files/demo_entities.cpp`; on the four demos every packet ends exactly.
 
 **What the server does (`server.dll`).** `signify` sends the user message `AddLocator` and the
 `portal_player_ping` game event, which isn't networked to clients, so it isn't in a demo. With
@@ -2067,7 +2067,7 @@ say "(script)".
   scoreboard; only an orange partner is renamed. Renaming the first player otherwise would mean
   writing the server's userinfo string table, which the server rewrites on its own updates: not
   done.
-- **Used by:** `EngineBridge::name_second_player` (`src/engine/coop_bridge.cpp`), for the recorded
+- **Used by:** `EngineBridge::name_second_player` (`src/engine/bridge/coop_bridge.cpp`), for the recorded
   partner (`src/features/recorded_partner/`). It finds `name2` by name, clears `FCVAR_ARCHIVE`
   (`0x80`) while the partner is named, so no config the game writes holds a runner's name (a quit
   in the middle of a session writes no `name2` line, which reads back as the default), and runs
@@ -2090,7 +2090,7 @@ say "(script)".
 
 ### What a coop player carries, in its demo (#914)
 
-What `demos::read_carried` (`src/features/demos/demo_carried.cpp`) reads, so the recorded partner
+What `demos::read_carried` (`src/features/demo_files/demo_carried.cpp`) reads, so the recorded partner
 can put what it drops where the run's went. Nothing here is a signature or an offset in the game.
 
 - **Files:** the WR's orange board demo of Lasers (`mp_coop_laser_2`, a guest's demo), read with

@@ -8,8 +8,8 @@ two hidden copies on one computer ([testing-coop.md](../testing-coop.md)). Windo
 
 | Part | State |
 |---|---|
-| The connection and the single full update (#1624) | in the client: `src/engine/online_guest.{h,cpp}`, called from `EngineBridge::savestate_frame` |
-| The string tables (section 3, #1625) | in the client: `src/engine/string_table_copy.{h,cpp}`, called from `EngineBridge::savestate_frame` and `OnlineGuest::loaded` |
+| The connection and the single full update (#1624) | in the client: `src/engine/bridge/online_guest.{h,cpp}`, called from `EngineBridge::savestate_frame` |
+| The string tables (section 3, #1625) | in the client: `src/engine/bridge/string_table_copy.{h,cpp}`, called from `EngineBridge::savestate_frame` and `OnlineGuest::loaded` |
 | Players can use it (#1626) | not yet: only a scripted test's host gets past the refusal in `practice.cpp` |
 
 The guest needs no savestates of its own, no reconnect and no loading screen. Around a load the host

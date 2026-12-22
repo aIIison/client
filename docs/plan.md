@@ -201,10 +201,10 @@ src/
   ui/theme/    RCSS design system (tokens, components)
   ui/screens/  RML documents per screen
   data/        SQLite store (attempts, PBs, splits), config (`config.cpp`), CM map table
-  features/    attempts/  boards/  cm/  console/  coop/  coop_lobby/  demos/  demos_screen/  fullgame/
-               fullgame_screen/  game_options/  ghost/  hud/  loading/  menu/  modpacks/  pause/
-               practice/  practice_screen/  restart/  run_mode/  settings/  timer/  triggers/
-               (the engine side of coop lives in engine/coop_*)
+  features/    boards/  challenge_mode/  console/  coop/  custom_actions/  demo_files/  demos/
+               fullgame/  game_options/  hud/  import/  loading/  menus/  modpacks/  practice/
+               recorded_partner/  run/  settings/  triggers/  update_check/  viewsnaps/
+               (the engine side of coop lives in engine/bridge/coop_*)
   fixes/       performance fixes (ported from p2boost)
   frontend/    front-end trims: no intro, no background map, stock menu hidden
   mods/        mod loader, manifest parsing, the C API implementation, mod manager backend

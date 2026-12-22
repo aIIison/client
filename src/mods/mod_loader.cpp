@@ -8,7 +8,7 @@
 #include "os.h"
 #include "sha256.h"
 #include "text.h"
-#include "timer/timer.h"
+#include "run/timer.h"
 #include "version.h"
 
 #include <algorithm>

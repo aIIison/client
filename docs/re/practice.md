@@ -90,7 +90,7 @@ unavailable and there's no player-only fallback.
 
 A single player run may start from the Vault save or the Container Ride save; the client keeps
 them as `p2sr_vault` and `p2sr_containerride` (`vault_save_name`, `container_ride_save_name` in
-`save_redirect.h`). The engine bridge (`src/engine/save_redirect.cpp`, installed by
+`save_redirect.h`). The engine bridge (`src/engine/bridge/save_redirect.cpp`, installed by
 `EngineBridge::redirect_saves`) hooks six `IFileSystem` slots. Each hook rewrites a name only
 when it is a file in the game's save folder named exactly one of those, then an extension or
 nothing: `[//<path id>/]SAVE<sep>[<digits><sep>]p2sr_vault[.<ext>]`, either slash, any case
@@ -165,7 +165,7 @@ names, sizes and times) was the same before and after.
   - 79: `0x10011870` (RVA `0x11870`), asynchronous write of a buffer to a name. Its job
     constructor `0x100113f0` copies the name with `g_pMemAlloc`, so the hook's stack buffer
     may go once the call returns.
-- **Used by:** `SaveRedirect::install` (`src/engine/save_redirect.cpp`), through
+- **Used by:** `SaveRedirect::install` (`src/engine/bridge/save_redirect.cpp`), through
   `EngineBridge::redirect_saves`, for the run saves (#393). Built for the savestates on the
   game's saves (#208), which #1019 removed.
 - **Signature (Windows):** n/a, interface slots. `file_system_open_ex_slot = 71`,

@@ -1,6 +1,6 @@
 #include "modpacks.h"
 
-#include "asset_mounts.h"
+#include "assets/asset_mounts.h"
 #include "game_state.h"
 #include "level_reload.h"
 #include "text.h"

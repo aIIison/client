@@ -7,7 +7,7 @@
 	<link type="text/rcss" href="../../theme/browser.rcss"/>
 	<!--
 		The Practice screen (task 3.2), bound to the 'practice' data model from
-		features/practice_screen. chapter is the selected tab (single player
+		features/practice. chapter is the selected tab (single player
 		chapters, then coop courses); selected is the map's index in the game's
 		map list, which rows and the card share. The selected map's picture
 		sits behind it all (backdrop, #243). On a coop map with a recorded

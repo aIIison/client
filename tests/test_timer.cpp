@@ -1,11 +1,11 @@
-#include "bridge_logic.h"
+#include "bridge/bridge_logic.h"
 #include "checkpoints.h"
 #include "events.h"
 #include "store.h"
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
-#include "timer/timer.h"
+#include "run/timer.h"
 #include "triggers/triggers.h"
 
 #include <cmath>

@@ -1,6 +1,6 @@
 #include "custom_actions_page.h"
 
-#include "number_steps.h"
+#include "elements/number_steps.h"
 #include "screen_input.h"
 #include "settings/settings_keys.h"
 #include "text.h"

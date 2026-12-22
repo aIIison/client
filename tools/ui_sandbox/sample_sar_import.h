@@ -2,7 +2,7 @@
 
 #include "config.h"
 #include "sample_game_options.h"
-#include "sar_import/sar_import_screen.h"
+#include "import/sar_import_screen.h"
 #include "ui.h"
 
 #include <string>

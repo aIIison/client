@@ -77,7 +77,7 @@ namespace p2sr {
 	// frame. A frame reaches the screen one of two ways:
 	// - published: the newest one is drawn over everything when the UI
 	//   presents, and again at every present until a newer one comes;
-	// - shown (scene depth, engine/scene_depth.h): the render thread drew
+	// - shown (scene depth, engine/world/scene_depth.h): the render thread drew
 	//   it against the scene's depth where the 3D view ended, in order with
 	//   the rest of the frame, and the next present composites that. It is
 	//   shown at that one present only.
@@ -88,7 +88,7 @@ namespace p2sr {
 		static constexpr std::size_t triangle_capacity{ screen_frame_t::triangle_capacity };
 		static constexpr std::size_t label_capacity{ screen_frame_t::label_capacity };
 		// the game thread may run up to two frames ahead of the render
-		// thread (fixes/queued_frames.h), each with a frame per split-screen
+		// thread (fixes/fps/queued_frames.h), each with a frame per split-screen
 		// view queued to draw against the depth, one more frame being filled
 		// and one on the screen; two spare, so a slow frame never leaves the
 		// overlay out.

@@ -6,11 +6,11 @@
 #include "feature_table.h"
 #include "game_state.h"
 #include "map_triggers.h"
-#include "share/share_panel.h"
+#include "hud/share_panel.h"
 #include "trigger_editor.h"
 #include "ui.h"
-#include "world_draw.h"
-#include "world_view.h"
+#include "world/world_draw.h"
+#include "world/world_view.h"
 
 #include <atomic>
 #include <cstddef>
@@ -31,7 +31,7 @@
 //   page's Edit opens it too (Client::open_trigger_editor). Saving writes
 //   <user data>/triggers/user/<map>.triggers.json and has the matcher read
 //   it at once, so the next attempt uses it. p2sr_trigger does the same
-//   from the console. Share (#616, share/share_panel.h) exports the edited
+//   from the console. Share (#616, hud/share_panel.h) exports the edited
 //   set as a code or a file under a name, and imports one for the loaded
 //   map: its zones show in the world at once, and Import saves it as the
 //   player's own set, like Save and test. Importing is part of the editor,

@@ -1,7 +1,7 @@
 #include "demo_values.h"
 
-#include "demo_reader.h"
-#include "demo_usercmds.h"
+#include "demo_files/demo_reader.h"
+#include "demo_files/demo_usercmds.h"
 #include "demos.h"
 #include "files.h"
 

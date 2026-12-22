@@ -1,7 +1,7 @@
 #include "demo_start.h"
 
 #include "console.h"
-#include "demo_positions.h"
+#include "demo_files/demo_positions.h"
 #include "demos.h"
 
 #include <algorithm>

@@ -3,7 +3,7 @@
 The recorded partner's body and its ties ([recorded_partner.md](../recorded_partner.md)) need to
 know, tick by tick, which robot rode a light bridge or an excursion
 funnel, and whether that bridge or funnel came out of a portal and whose. Everything here is
-read from the demo's networked entity data (`src/features/demos/demo_carriers.*`, one walk of the
+read from the demo's networked entity data (`src/features/demo_files/demo_carriers.*`, one walk of the
 packets with `walk_entity_packets`). Nothing is hooked and no signature or offset is added, so
 there is nothing OS-specific and no port issue. The live checks read two of the same fields on
 the server by name (docs/re/entity_fields.md).

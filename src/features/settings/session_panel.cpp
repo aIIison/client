@@ -1,7 +1,7 @@
 #include "session_panel.h"
 
 #include "screen_input.h"
-#include "screen_shared.h"
+#include "menus/screen_shared.h"
 
 #include <array>
 #include <cstring>

@@ -5,7 +5,7 @@
 #include "feature_table.h"
 #include "job_queue.h"
 #include "plugin_data_host.h"
-#include "run_mode/run_mode.h"
+#include "run/run_mode.h"
 #include "setting_stamps.h"
 #include "stamp_format.h"
 

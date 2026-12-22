@@ -8,7 +8,7 @@
 // quotes group them, // starts a comment and ; or a line's end ends a
 // command outside quotes. a quote runs to the next quote or the line's end.
 // SAR's trigger sets (triggers_sar.cpp) and the SAR setup import
-// (sar_import/) read cfg text through it.
+// (import/) read cfg text through it.
 namespace p2sr {
 	// one command: its words and the line it started on (from 1).
 	struct cfg_command_t {

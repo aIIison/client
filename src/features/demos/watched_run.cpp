@@ -3,7 +3,7 @@
 #include "boards/board_runs.h"
 #include "cm_maps.h"
 #include "console.h"
-#include "demo_positions.h"
+#include "demo_files/demo_positions.h"
 #include "demos.h"
 #include "text.h"
 

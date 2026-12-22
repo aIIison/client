@@ -1,7 +1,7 @@
 #pragma once
 
 #include "callback.h"
-#include "coop_logic.h"
+#include "bridge/coop_logic.h"
 #include "match_lobby_state.h"
 
 #include <cstddef>

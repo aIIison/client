@@ -1,12 +1,12 @@
 #pragma once
 
 #include "callback.h"
-#include "coop_logic.h"
+#include "bridge/coop_logic.h"
 #include "events.h"
 #include "fullgame/fullgame.h"
 #include "game_state.h"
 #include "store.h"
-#include "timer/timer.h"
+#include "run/timer.h"
 
 #include <array>
 #include <atomic>
@@ -306,7 +306,7 @@ namespace p2sr::coop {
 			m_swap_context  = context;
 		}
 
-		// the coop spawn fix (#624, fixes/coop_spawn.h) rides on the link
+		// the coop spawn fix (#624, fixes/coop/coop_spawn.h) rides on the link
 		// too, whether or not the link's own row is on: the fix is always on.
 		// the host's half: a line "spawn <message>" to its P2SR guest. each
 		// side's spawn_setting says whether its fix follows schedules; the

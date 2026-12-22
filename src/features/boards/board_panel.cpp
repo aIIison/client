@@ -1,10 +1,10 @@
 #include "board_panel.h"
 
 #include "display_format.h"
-#include "row_window.h"
+#include "elements/row_window.h"
 #include "text.h"
 #include "ticks.h"
-#include "timer/timer.h"
+#include "run/timer.h"
 
 #include <algorithm>
 #include <cstdio>

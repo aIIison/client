@@ -30,7 +30,7 @@ namespace p2sr {
 	// - gives each vkQueuePresentKHR the present id of the game frame it shows
 	//   (DXVK's own ids are translated for its vkWaitForPresentKHR),
 	// and lets the client's frame limiter sleep through the driver and set the
-	// markers (Low latency, fixes/frame_limiter.h). anything missing (the
+	// markers (Low latency, fixes/latency/frame_limiter.h). anything missing (the
 	// layer, an extension, a driver call) leaves the client's pacing in charge
 	// and problem( ) says why.
 	//

@@ -430,7 +430,7 @@ moving.
   (`0x10168a60`), `toggle` (`0x10168f70`), `findflags` (`0x101686a0`) and the list of variables that differ
   from their default (`0x101684f0`); in vstdlib `find` (`0x100068d0`), its one caller. Both copies are
   needed.
-- **Used by:** `src/fixes/help_text.cpp` (`HelpText`), always on.
+- **Used by:** `src/fixes/visuals/help_text.cpp` (`HelpText`), always on.
 - **Signature (Windows):** `25 2D 38 30 73 20 2D 20 25 2E 38 30 73 0A 00`, the whole text with its end.
   `help_format_text = 8`: from there `help_format_full` (`25 73 0A 00`, `"%s\n"` and its end) replaces
   `%.80`. The new text is shorter, so it stays within the old one.

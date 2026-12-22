@@ -1,7 +1,7 @@
 #include "mouse_events.h"
 
 #include "screen_input.h"
-#include "text_hit.h"
+#include "elements/text_hit.h"
 
 #include <RmlUi/Core.h>
 

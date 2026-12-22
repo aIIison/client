@@ -1,7 +1,7 @@
 #pragma once
 
 #include "config.h"
-#include "coop_lobby/coop_lobby_screen.h"
+#include "coop/coop_lobby_screen.h"
 #include "events.h"
 #include "game_state.h"
 #include "match_lobby_state.h"

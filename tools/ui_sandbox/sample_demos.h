@@ -1,6 +1,6 @@
 #pragma once
 
-#include "demos_screen/demos_screen.h"
+#include "demos/demos_screen.h"
 #include "events.h"
 #include "game_state.h"
 #include "store.h"

@@ -1,6 +1,6 @@
 # World overlay: where the scene's depth is intact
 
-Task #408. The world overlay (`engine/world_draw.h`) is drawn against the scene's depth so
+Task #408. The world overlay (`engine/world/world_draw.h`) is drawn against the scene's depth so
 that a wall can hide part of it. This note says where in the frame that depth still holds the
 world. Format: [README](README.md).
 
@@ -55,7 +55,7 @@ to DrawViewModels, and that call is where the overlay is drawn.
   a `__thiscall` on the view renderer with the view setup and a bool (whether the view model
   is drawn, bit 0 of RenderView's flags). The call is at `0x101f2a90` (RVA `0x1f2a90`); its
   target is `0x101f2090` (RVA `0x1f2090`).
-- **Used by:** `src/engine/scene_depth.cpp: SceneDepth::install`, which patches the call to
+- **Used by:** `src/engine/world/scene_depth.cpp: SceneDepth::install`, which patches the call to
   run the overlay's projection and queue its draw first, then calls the original (#408).
 - **Signature (Windows):**
   `8B 82 90 00 00 00 8B CE FF D0 53 8B CE E8 ? ? ? ? 8A 4D 14 80 E1 01 0F B6 D1 52 53 8B CE E8 ? ? ? ? 8B CE E8 ? ? ? ? E8`
@@ -107,7 +107,7 @@ to DrawViewModels, and that call is where the overlay is drawn.
 ### What the overlay relies on at that call (runtime facts)
 
 - The material system's call queue (`IMatRenderContext::GetCallQueue`, the getter
-  `fixes/partner_view.cpp` uses, shape checked by `CallQueueKnown`) orders the draw on the
+  `fixes/fps/partner_view.cpp` uses, shape checked by `CallQueueKnown`) orders the draw on the
   render thread after the world and before the view model; with `mat_queue_mode 0` there is
   no queue and the draw runs at the call. Seen in game: drawn frames counted, none whole.
 - The view renderer's `WorldToScreenMatrix` at the call is the view's own: the overlay
@@ -187,7 +187,7 @@ No new signature: `IVEngineClient::GetActiveSplitScreenPlayerSlot` (slot 127, al
 
 - **What happens.** While RenderView draws a player's view, the engine's active split-screen slot
   is that view's own, so `SceneFrame` reads it to tell the views apart (`view_slot`,
-  `src/engine/coop_logic.h`). Counting the calls wouldn't do: a view not on the screen is skipped,
+  `src/engine/bridge/coop_logic.h`). Counting the calls wouldn't do: a view not on the screen is skipped,
   and with orange held full screen the only view drawn is slot 1's.
 - **What the client does with it.** `WorldDraw::set_slot` before the view is projected; a screen
   rect added for one slot (each robot's portal indicator) shows only in that slot's view. The

@@ -2,7 +2,7 @@
 
 #include "demo_stamps.h"
 #include "demos.h"
-#include "engine_bridge.h"
+#include "bridge/engine_bridge.h"
 
 #include <string>
 

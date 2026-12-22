@@ -3,7 +3,7 @@
 Issue #933: Valve removed the `plugin_load` command, so other server plugins (SourceAutoRecord
 and the like) load only from `addons/*.vdf` files, which the engine reads while it starts. The
 client keeps every such plugin from loading, at runtime and in memory, without touching the
-game folder (`src/fixes/plugin_block.cpp`). Format: [README](README.md).
+game folder (`src/fixes/stability/plugin_block.cpp`). Format: [README](README.md).
 
 ## Binaries
 
@@ -78,7 +78,7 @@ is mapped, before any of its code runs (`os::watch_library_loads`, below).
 - **Function:** inside CServerPlugin::LoadPlugins: the vdf's `file` read
   (`KeyValues::GetString( "file", "" )`) and the call to LoadPlugin it feeds, at `0x1013828f`
   (RVA `0x13828f`); the call itself is at `0x101382b6`.
-- **Used by:** `src/fixes/plugin_block.cpp: PluginBlock::place` (#933).
+- **Used by:** `src/fixes/stability/plugin_block.cpp: PluginBlock::place` (#933).
 - **Signature (Windows):** `6A 00 68 ? ? ? ? 8B CE E8 ? ? ? ? 85 C0 74 1A 68 ? ? ? ? 68 ? ? ? ? 8B CE E8 ? ? ? ? 8B 4D FC 50 E8`,
   `xref_server_plugin_load_call = 39`: the `E8 rel32` call to LoadPlugin. The pushes of the
   `file` key and the default string are wildcarded (relocated), as is every call displacement.

@@ -2,7 +2,7 @@
 
 #include "config.h"
 #include "events.h"
-#include "practice_screen/practice_screen.h"
+#include "practice/practice_screen.h"
 #include "ui.h"
 
 #include <string>

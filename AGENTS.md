@@ -12,7 +12,8 @@ human running it. Read it fully before touching anything. `CLAUDE.md` and
    decision still in force, by area. It overrides older wording anywhere else. When your issue
    touches an area, open the full entries its lines link to in
    [docs/decisions-archive.md](docs/decisions-archive.md); don't read the whole archive.
-5. The GitHub issue you're working on. It is your spec.
+5. [docs/map.md](docs/map.md): what lives where, what runs when, and where to add something.
+6. The GitHub issue you're working on. It is your spec.
 
 The plan and the decisions log set the direction; an issue narrows it to one task. If the
 approach you'd pick for an issue doesn't match the plan's direction (for example patching a

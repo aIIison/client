@@ -7,7 +7,7 @@
 #include "interfaces/match.h"
 #include "key_values.h"
 #include "match_lobby_state.h"
-#include "avatar_cache.h"
+#include "render/avatar_cache.h"
 
 #include <atomic>
 #include <cstddef>

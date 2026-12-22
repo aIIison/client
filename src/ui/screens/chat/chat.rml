@@ -5,7 +5,7 @@
 	<link type="text/rcss" href="chat.rcss"/>
 	<!--
 		The client's chat box (#989), in place of the game's, bound to the
-		'chat' data model from features/chat. It opens at the bottom left,
+		'chat' data model from features/coop. It opens at the bottom left,
 		where the feed is, over the game, which keeps running. lines are the
 		recent chat lines, oldest first, each split around the selected part
 		(name_before, name_marked, name_after for the sender's name; before,

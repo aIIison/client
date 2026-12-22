@@ -1,6 +1,6 @@
 #include "hud_options.h"
 
-#include "number_steps.h"
+#include "elements/number_steps.h"
 #include "text.h"
 
 #include <algorithm>

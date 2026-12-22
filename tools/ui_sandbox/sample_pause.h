@@ -3,8 +3,8 @@
 #include "coop/host_swap.h"
 #include "events.h"
 #include "game_state.h"
-#include "pause/pause_screen.h"
-#include "preflight/preflight_screen.h"
+#include "menus/pause_screen.h"
+#include "run/preflight_screen.h"
 #include "sample_cm.h"
 #include "ui.h"
 

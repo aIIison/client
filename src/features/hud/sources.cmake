@@ -1,0 +1,20 @@
+list(APPEND P2SR_LIBRARY_SOURCES
+  src/features/hud/crosshair.cpp
+  src/features/hud/crosshair_migration.cpp
+  src/features/hud/crosshair_shapes.cpp
+  src/features/hud/crosshair_pictures.cpp
+  src/features/hud/hud.cpp
+  src/features/hud/hud_connection.cpp
+  src/features/hud/hud_editor.cpp
+  src/features/hud/hud_layout.cpp
+  src/features/hud/hud_layouts_file.cpp
+  src/features/hud/hud_movement.cpp
+  src/features/hud/hud_options.cpp
+  src/features/hud/hud_picker.cpp
+  src/features/hud/hud_performance.cpp
+  src/features/hud/hud_readouts.cpp
+  src/features/hud/hud_share.cpp
+  src/features/hud/split_pills.cpp
+  src/features/hud/share_code.cpp
+  src/features/hud/share_panel.cpp
+)

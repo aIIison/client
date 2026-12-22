@@ -395,7 +395,7 @@ task needs the tasks it names merged into `recorded-partner`.
 **RP3. Coop campaign engine needs (E2, E4, E5)** · `needs-re` `needs-game` `os:windows` `area:engine` `area:coop`
 - **Goal:** the getter for a frozen or camera-held player, the exit's level change with a placed
   partner (and `restart_level` in the hub keeping it), and a fade of a player's model.
-- **Scope:** `src/engine/coop_campaign.*` (new), `src/engine/engine_bridge.*` (append getters),
+- **Scope:** `src/engine/coop_campaign.*` (new), `src/engine/bridge/engine_bridge.*` (append getters),
   `src/engine/engine_signatures.h` (append), `src/engine/signatures_windows.cpp`,
   `docs/re/coop_campaign.md` (new), `tests/game/coop_campaign_*` (new).
 - **Consumes / provides:** none / `EngineBridge::player_held`, `set_player_fade` (or a
@@ -441,7 +441,7 @@ task needs the tasks it names merged into `recorded-partner`.
   no placement while a player is held, lining up at the sequence's end; the Hub 5 skip; a course
   or level start ends at the course's last exit.
 - **Scope:** `src/features/partner_session/` (new), `tests/game/amc_session_*` (new); its install
-  appended in `src/core/client_engine.cpp`.
+  appended in `src/core/client/client_engine.cpp`.
 - **Consumes / provides:** RP3, RP4 / `PartnerSession::start(set, robot, start_point)`,
   `start_points(set)`.
 - **Acceptance:**
@@ -461,7 +461,7 @@ task needs the tasks it names merged into `recorded-partner`.
   leaves for it).
 - **Scope:** `src/features/partner_screen/` (new), `src/ui/screens/partner/` (new),
   `tools/ui_sandbox/sample_partner.*` (new), the wiki's Practice-mode and Fullgame pages; FB4's
-  actions provided by an append in `src/core/client_menu.cpp`.
+  actions provided by an append in `src/core/client/client_menu.cpp`.
 - **Consumes / provides:** RP4, RP6, FB4's actions / the screen.
 - **Acceptance:**
   - ui_sandbox captures of the screen, self-reviewed against the other screens, with fades and
@@ -478,7 +478,7 @@ task needs the tasks it names merged into `recorded-partner`.
   by id. One worker thread, one request a second at most, a `User-Agent` with the client's
   version, answers cached in `cache/speedrun/` in the user data folder for at least 5 minutes,
   stale answers shown offline with a note.
-- **Scope:** `src/features/speedrun/` (new), `tests/test_speedrun.cpp` (new, with recorded API
+- **Scope:** `src/features/fullgame/` (new), `tests/test_speedrun.cpp` (new, with recorded API
   answers).
 - **Consumes / provides:** `os/http.h`, `util/json.h`, `util/job_queue.h` / `speedrun::Boards`
   with `board(category)`, `run(id)`, `take_result()`.
@@ -493,7 +493,7 @@ task needs the tasks it names merged into `recorded-partner`.
   MediaFire); download them into `run_demos/<run id>/` in the user data folder; open `.zip`
   archives; keep only `.dem` files; sort them by map and order and by robot, read from the demos
   themselves; report what couldn't be fetched and why.
-- **Scope:** `src/features/run_demos/` (new); `src/util/zip.*` (new: the update check's zip
+- **Scope:** `src/features/fullgame/` (new); `src/util/zip.*` (new: the update check's zip
   reader, moved); `src/features/update_check/update_package.cpp` (uses it);
   `tests/test_run_demos.cpp` (new).
 - **Consumes / provides:** `os/http.h`, the demo readers / `run_demos::fetch(run)`, progress,
@@ -521,10 +521,10 @@ task needs the tasks it names merged into `recorded-partner`.
   "From speedrun.com" credit and a link to the run. Watch downloads the run's demos (FB2) and
   plays them in order (FB3). For coop categories, two actions for part 1: Practise with this run
   and Practise with a recorded partner, shown only when the client provides them.
-- **Scope:** `src/features/fullgame_screen/`, `src/ui/screens/fullgame/`,
+- **Scope:** `src/features/fullgame/`, `src/ui/screens/fullgame/`,
   `src/features/boards/board_panel.*`, `tools/ui_sandbox/sample_fullgame.*`,
   `tests/game/fullgame_board*` (new), the wiki's Fullgame page; its wiring appended in
-  `src/core/client_screens.cpp`.
+  `src/core/client/client_screens.cpp`.
 - **Consumes / provides:** FB1, FB2, FB3, the board panel / the tab, and the two optional actions
   in `fullgame_actions_t`.
 - **Acceptance:**

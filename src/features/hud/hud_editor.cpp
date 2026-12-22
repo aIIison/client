@@ -2,7 +2,7 @@
 
 #include "display_format.h"
 #include "hud_share.h"
-#include "number_steps.h"
+#include "elements/number_steps.h"
 #include "screen_input.h"
 #include "text.h"
 #include "ui_scale.h"

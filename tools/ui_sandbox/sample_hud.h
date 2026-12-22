@@ -1,6 +1,6 @@
 #pragma once
 
-#include "attempts/attempts.h"
+#include "run/attempts.h"
 #include "boards/playback.h"
 #include "config.h"
 #include "coop/coop_link.h"
@@ -10,7 +10,7 @@
 #include "hud/hud.h"
 #include "hud/hud_editor.h"
 #include "store.h"
-#include "timer/timer.h"
+#include "run/timer.h"
 #include "triggers/triggers.h"
 #include "ui.h"
 #include "viewsnaps/viewsnap_hud.h"

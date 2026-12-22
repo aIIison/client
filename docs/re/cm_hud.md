@@ -1,6 +1,6 @@
 # Challenge mode HUD: the game's own timer panel
 
-Issue #492: the `stock_cm_timer` row (`src/fixes/stock_cm_timer.cpp`). Format: [README](README.md).
+Issue #492: the `stock_cm_timer` row (`src/fixes/visuals/stock_cm_timer.cpp`). Format: [README](README.md).
 Read with REA (Ghidra provider) on a copy of the shipped `client.dll`
 (`research/rea/bin399/client.dll`, the same file as below); the RTTI walk and the byte count were
 done with a script (pefile) on a second copy (`research/rea/bin/cm-hud-492/client.dll`) and every
@@ -37,7 +37,7 @@ So the cleanest way to hide it is its draw test, as for the coop score panel (co
   slot at `+0xc0` through a dynamic cast), then compares the current map's name with the one the
   panel last saw (a copy at `+0x1d8`), refreshes its state when the map changed and returns a
   cached byte at `+0x258`. Calling it every frame is what the stock game does.
-- **Used by:** `src/fixes/stock_cm_timer.cpp: StockCmTimer::install` (#492). The row replaces the
+- **Used by:** `src/fixes/visuals/stock_cm_timer.cpp: StockCmTimer::install` (#492). The row replaces the
   function's one vtable slot (`Module::unique_slot`), calls the original and keeps its yes only
   while the row is on.
 - **Signature (Windows):** `56 8B F1 E8 ? ? ? ? 84 C0 74 08 8B CE 5E E9 ? ? ? ? 32 C0 5E C3`, the

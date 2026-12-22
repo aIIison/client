@@ -10,7 +10,7 @@
 	<link type="text/rcss" href="chamber_panel.rcss"/>
 	<!--
 		The challenge mode browser (task 3.1, docs/mockups/challengemode.png),
-		bound to the 'cm' data model from features/cm. chapter is the selected
+		bound to the 'cm' data model from features/challenge_mode. chapter is the selected
 		tab (single player chapters, then coop courses); selected is the
 		chamber's index in the map list, which rows and the panel share.
 		The panel is the shared chamber panel (chamber_panel.rml, #491),

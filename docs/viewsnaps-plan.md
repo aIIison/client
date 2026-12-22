@@ -122,7 +122,7 @@ a landed angle are the game's.
 
 The scripting rule holds by design: each bind (arm, next, prev, reset) sets only Functional values
 at once, with no delay and no Action command. The client never moves the view, never calls
-`setang` and never presses `+left`/`+right`. `run_mode/rules.h` already requires the mouse values
+`setang` and never presses `+left`/`+right`. `run/rules.h` already requires the mouse values
 to be finite; arming never makes them otherwise (tests check zero changes and 180-degree wraps).
 `docs/verification.md` gets an entry describing the divider for the verifiers.
 
@@ -193,7 +193,7 @@ struct snap_route_t {
     key after its prefix (`viewsnap_crazy_box=hard` for a srconfigs choice route). With no pick
     the first route in the file that holds arms. The old `viewsnap_crazy_box` and
     `viewsnap_secret_panel` settings are gone; a value they kept moves into the picks once.
-- The place filter reuses Load rules' place and category (`sar_import/load_rule.h` and
+- The place filter reuses Load rules' place and category (`import/load_rule.h` and
   `features/load_rules/`), so srconfigs' `cm_only`, `non_cm_only` and `cat_only` map one to one.
 - **SAR import:** `sar_dpi_scale` becomes the divider row; `viewsnap`, `viewsnap_delta`,
   `minisnap`, `sens_horiz_only(_snap)`, `set_sens` inside a bind become a "Viewsnap" bind with
@@ -296,7 +296,7 @@ one before merged.
   fix rows that stop it the way SAR's two Functional patches do (`allowed`, on by default since
   #1396). Never the
   major patch.
-- Scope: `src/fixes/angle_decay.*`, `src/fixes/signatures_*.cpp`, `src/fixes/fixes_signatures.h`,
+- Scope: `src/fixes/visuals/angle_decay.*`, `src/fixes/signatures_*.cpp`, `src/fixes/fixes_signatures.h`,
   `docs/re/angle_decay.md`, the feature table row (append).
 - Acceptance: a hidden run holding the clamp for 60 s logs no pitch drift with the row on and the
   stock drift with it off; Linux port issue linked.
@@ -321,7 +321,7 @@ one before merged.
 
 **V6. SAR import: viewsnaps** · `headless` `os:both` `area:features`
 - Goal: the mapping in "Data model", replacing the skips.
-- Scope: `src/features/sar_import/`, `tests/test_sar_import.cpp`.
+- Scope: `src/features/import/`, `tests/test_sar_import.cpp`.
 - Acceptance: srconfigs' own setup imports with routes, binds and rows, no viewsnap skips left;
   Undo removes them.
 - Depends on: V5.

@@ -7,7 +7,7 @@
 	<link type="text/template" href="../coop_lobby/invite_card.rml"/>
 	<link type="text/rcss" href="../coop_lobby/invite_card.rcss"/>
 	<!--
-		The main menu, bound to the 'menu' data model from features/menu.
+		The main menu, bound to the 'menu' data model from features/menus.
 		focus highlights a destination (0 to 4), Quit (5) or Continue (6).
 		confirm_quit asks for a second press (#877). The first start's import
 		offer (#1246) shows while offer_shown, offer('sar'), offer('livesplit')

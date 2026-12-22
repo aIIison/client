@@ -1,6 +1,6 @@
 #pragma once
 
-#include "attempts/attempts.h"
+#include "run/attempts.h"
 #include "config.h"
 #include "events.h"
 #include "game_state.h"
@@ -11,11 +11,11 @@
 #include "hud_options.h"
 #include "hud_performance.h"
 #include "hud_readouts.h"
-#include "run_mode/run_mode.h"
+#include "run/run_mode.h"
 #include "screen_fade.h"
 #include "split_pills.h"
 #include "store.h"
-#include "timer/timer.h"
+#include "run/timer.h"
 #include "triggers/triggers.h"
 #include "ui.h"
 

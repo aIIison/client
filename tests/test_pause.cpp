@@ -1,6 +1,6 @@
 #include "events.h"
 #include "game_state.h"
-#include "pause/pause_screen.h"
+#include "menus/pause_screen.h"
 #include "pause_takeover.h"
 #include "config.h"
 #include "settings/session_panel.h"

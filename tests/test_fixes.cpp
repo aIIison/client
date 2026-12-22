@@ -3,55 +3,55 @@
 
 #include "address.h"
 #include "config.h"
-#include "coop_spawn.h"
-#include "crosshair_scale.h"
+#include "coop/coop_spawn.h"
+#include "visuals/crosshair_scale.h"
 #include "detour.h"
-#include "dialogue_mute/dialogue_mute.h"
-#include "display_handover.h"
+#include "dialogue_mute.h"
+#include "latency/display_handover.h"
 #include "engine_signatures.h"
-#include "entity_serials.h"
+#include "stability/entity_serials.h"
 #include "feature_table.h"
 #include "fixes.h"
 #include "fixes_signatures.h"
-#include "flashlight_buckets.h"
-#include "frame_limiter.h"
-#include "frame_target.h"
-#include "frametime_uncap.h"
-#include "heavy_entities.h"
-#include "help_text.h"
-#include "hide_sar_chat.h"
-#include "hold_fov.h"
+#include "fps/flashlight_buckets.h"
+#include "latency/frame_limiter.h"
+#include "fps/frame_target.h"
+#include "fps/frametime_uncap.h"
+#include "fps/heavy_entities.h"
+#include "visuals/help_text.h"
+#include "coop/hide_sar_chat.h"
+#include "visuals/hold_fov.h"
 #include "json.h"
-#include "latency_pacer.h"
+#include "latency/latency_pacer.h"
 #include "latency_vendor.h"
 #include "vulkan_layer.h"
 #include "vulkan_layer_env.h"
 #include "x86.h"
-#include "load_screen_delays.h"
-#include "load_trace.h"
-#include "load_uncap.h"
-#include "no_focus_sleep.h"
+#include "loading/load_screen_delays.h"
+#include "loading/load_trace.h"
+#include "loading/load_uncap.h"
+#include "latency/no_focus_sleep.h"
 #include "material_buckets.h"
-#include "occlusion_skip.h"
+#include "fps/occlusion_skip.h"
 #include "pattern.h"
 #include "platform_signatures.h"
-#include "plugin_block.h"
+#include "stability/plugin_block.h"
 #include "precise_wait.h"
-#include "projected_frustum.h"
+#include "fps/projected_frustum.h"
 #include "qpc.h"
 #include "raw_mouse.h"
 #include "settings/feature_settings.h"
 #include "settings/settings_model.h"
-#include "shadow_depth_reuse.h"
+#include "fps/shadow_depth_reuse.h"
 #include "signature_patch.h"
-#include "splitscreen_fullscreen.h"
-#include "steam_logon.h"
-#include "stock_cm_timer.h"
-#include "ugc_download_guard.h"
-#include "viewmodel_restore.h"
-#include "viewmodel_shadow.h"
-#include "viewmodel_sway.h"
-#include "xinput_throttle.h"
+#include "visuals/splitscreen_fullscreen.h"
+#include "stability/steam_logon.h"
+#include "visuals/stock_cm_timer.h"
+#include "stability/ugc_download_guard.h"
+#include "visuals/viewmodel_restore.h"
+#include "visuals/viewmodel_shadow.h"
+#include "visuals/viewmodel_sway.h"
+#include "fps/xinput_throttle.h"
 
 #include <algorithm>
 #include <array>
@@ -1862,6 +1862,34 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		// a read the game drops (it takes the mouse after a load, or clears it
+		// while leaving a level) empties the sums and leaves the divider's
+		// carry alone; the same read, not dropped, moves it.
+		bool test_dropped_mouse_read( ) {
+			for( const bool dropped : { true, false } ) {
+				os::RawMouseDeltas pending;
+				RawMouseLatch      latch;
+				CountDivider       divider;
+				divider.set( 100, 60 );
+				pending.add( 30, -20 );
+				latch.latch( pending );
+				int x{ 10 };  // the game's own sums
+				int y{ -5 };
+				hand_out_mouse_read( latch, divider, x, y, dropped );
+				if( !latch.empty( ) || divider.carry_x( ) != ( dropped ? 0 : 40 ) || divider.carry_y( ) != ( dropped ? 0 : -25 ) )
+					return false;
+
+				// the next read that turns the view: 45 counts is within half a
+				// bin of the middle, and past it only after the 40 above.
+				x = 45;
+				y = 0;
+				hand_out_mouse_read( latch, divider, x, y, false );
+				if( x != ( dropped ? 0 : 1 ) || y != 0 )
+					return false;
+			}
+			return true;
+		}
+
 		// the count divider (viewsnaps, #1283, #1296, #1396): at 1 1 the sums
 		// pass untouched; at n it is a coarser sensor: bins n raw counts wide
 		// with the hand in the middle of one at set( ), so the game counts
@@ -3150,6 +3178,7 @@ namespace p2sr::tests {
 		    { "fixes_angle_decay", test_angle_decay },
 		    { "fixes_raw_mouse_equality", test_raw_mouse_equality },
 		    { "fixes_raw_mouse_capture", test_raw_mouse_capture },
+		    { "fixes_dropped_mouse_read", test_dropped_mouse_read },
 		    { "fixes_count_divider", test_count_divider },
 		    { "fixes_raw_mouse_row", test_raw_mouse_row },
 		    { "fixes_server_fix_signatures", test_server_fix_signatures },

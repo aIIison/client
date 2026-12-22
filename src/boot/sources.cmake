@@ -23,7 +23,7 @@ list(APPEND P2SR_BOOT_SOURCES
   src/os/relaunch_linux.cpp
   src/os/dialog_windows.cpp
   src/os/dialog_linux.cpp
-  src/features/game_restart/instant_launch.cpp
+  src/features/loading/instant_launch.cpp
 )
 
 # the boot step's portable logic (command line, Steam library files, a

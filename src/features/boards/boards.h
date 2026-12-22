@@ -3,13 +3,13 @@
 #include "board_import.h"
 #include "board_panel.h"
 #include "board_runs.h"
-#include "cm/cm_model.h"
+#include "challenge_mode/cm_model.h"
 #include "cm_maps.h"
 #include "config.h"
 #include "events.h"
 #include "leaderboard.h"
 #include "robot.h"
-#include "timer/timer.h"
+#include "run/timer.h"
 #include "ui.h"
 
 #include <array>

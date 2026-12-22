@@ -1,5 +1,5 @@
 #include "config.h"
-#include "crosshair/crosshair.h"
+#include "hud/crosshair.h"
 #include "demos/demo_stamps.h"
 #include "feature_table.h"
 #include "game_options/cvar_rows.h"
@@ -23,7 +23,7 @@
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
-#include "timer/timer.h"
+#include "run/timer.h"
 #include "ui.h"
 
 #include <algorithm>

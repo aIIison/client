@@ -1,9 +1,9 @@
-#include "cm/cm_screen.h"
-#include "avatar_cache.h"
+#include "challenge_mode/cm_screen.h"
+#include "render/avatar_cache.h"
 #include "config.h"
-#include "coop_lobby/coop_lobby_screen.h"
-#include "coop_lobby/invite_card.h"
-#include "coop_lobby/partner_return.h"
+#include "coop/coop_lobby_screen.h"
+#include "coop/invite_card.h"
+#include "coop/partner_return.h"
 #include "events.h"
 #include "fake_object.h"
 #include "game_state.h"
@@ -15,7 +15,7 @@
 #include "tests.h"
 #include "text.h"
 #include "ui.h"
-#include "ui_images.h"
+#include "render/ui_images.h"
 
 #include <algorithm>
 #include <cstdio>

@@ -18,7 +18,7 @@ client interface. Format: [README](README.md).
 - **Function:** puts a command line into the engine's command buffer without the
   `FCVAR_CLIENTCMD_CAN_EXECUTE` check, as if the player had typed it into the console. The
   command runs at the engine's own point in the frame.
-- **Used by:** `src/engine/engine_bridge.cpp: EngineBridge::run_command`
+- **Used by:** `src/engine/bridge/engine_bridge.cpp: EngineBridge::run_command`
   (`IVEngineClient::ClientCmd_Unrestricted`, `src/engine/interfaces/engine.h`). `TestMode`
   (#26) reaches it through `Client::run_command` (`src/core/core_start.cpp`), on both OSes.
 - **Signature (Windows):** n/a, vtable slot 108 (`+0x1b0`) of the interface returned for

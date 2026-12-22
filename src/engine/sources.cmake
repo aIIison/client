@@ -4,36 +4,36 @@
 # signature files.
 list(APPEND P2SR_LIBRARY_SOURCES
   src/engine/aliases.cpp
-  src/engine/asset_mounts.cpp
-  src/engine/bridge_logic.cpp
+  src/engine/assets/asset_mounts.cpp
+  src/engine/bridge/bridge_logic.cpp
   src/engine/console.cpp
   src/engine/console_capture.cpp
   src/engine/console_log.cpp
   src/engine/console_commands.cpp
-  src/engine/debug_commands.cpp
+  src/engine/bridge/debug_commands.cpp
   src/engine/demo_player.cpp
   src/engine/demo_recorder_data.cpp
-  src/engine/coop_bridge.cpp
-  src/engine/coop_logic.cpp
-  src/engine/engine_bridge.cpp
+  src/engine/bridge/coop_bridge.cpp
+  src/engine/bridge/coop_logic.cpp
+  src/engine/bridge/engine_bridge.cpp
   src/engine/game_profile.cpp
-  src/engine/held_input.cpp
-  src/engine/key_releases.cpp
+  src/engine/bridge/held_input.cpp
+  src/engine/bridge/key_releases.cpp
   src/engine/key_values.cpp
-  src/engine/map_entities.cpp
-  src/engine/mixgroup_mute.cpp
+  src/engine/world/map_entities.cpp
+  src/engine/assets/mixgroup_mute.cpp
   src/engine/mod_console.cpp
-  src/engine/model_reload.cpp
-  src/engine/online_guest.cpp
-  src/engine/string_table_copy.cpp
-  src/engine/player_model.cpp
-  src/engine/sound_reload.cpp
-  src/engine/world_draw.cpp
-  src/engine/world_view.cpp
+  src/engine/assets/model_reload.cpp
+  src/engine/bridge/online_guest.cpp
+  src/engine/bridge/string_table_copy.cpp
+  src/engine/world/player_model.cpp
+  src/engine/assets/sound_reload.cpp
+  src/engine/world/world_draw.cpp
+  src/engine/world/world_view.cpp
   src/engine/portal2_context.cpp
-  src/engine/save_redirect.cpp
-  src/engine/savestate_service.cpp
-  src/engine/scene_depth.cpp
+  src/engine/bridge/save_redirect.cpp
+  src/engine/bridge/savestate_service.cpp
+  src/engine/world/scene_depth.cpp
   src/engine/savestates/address_space_windows.cpp
   src/engine/savestates/address_space_linux.cpp
   src/engine/savestates/allocator_hook_windows.cpp

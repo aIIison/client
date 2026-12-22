@@ -20,7 +20,7 @@ install, no WSL distro with the game). Nothing below is checked on Linux; see ea
 
 ## Where a load's time goes
 
-Measured with `p2sr_loads` (`src/fixes/load_trace.*`) through `scripts/bench.ps1 -Preset loads`,
+Measured with `p2sr_loads` (`src/fixes/loading/load_trace.*`) through `scripts/bench.ps1 -Preset loads`,
 Windows, the client with every performance row off (`p2sr_performance 0`), `fps_max 0`. A load
 is timed from its command (`p2sr_loads mark; <command>` in one console line) to the first frame
 the player controls (the bridge's `level_start`). Three rounds, warm (each map loaded once
@@ -68,7 +68,7 @@ What the numbers and the binary say:
   last game frame, how long its transition runs, and the shortest time it stays up. The game
   marks them development-only (`help ui_loadingscreen_fadein_time` answers `"1.0" client`, but
   `cvarlist` doesn't list them and the console can't set them).
-- **Used by:** `src/fixes/load_screen_delays.cpp: LoadScreenDelays` (#146), found by name through
+- **Used by:** `src/fixes/loading/load_screen_delays.cpp: LoadScreenDelays` (#146), found by name through
   `ICvar::FindCommand`. The row takes the development-only and hidden flags off (restored when
   the fixes' console registry disconnects) and sets the three to 0 through the engine's client
   command path; off puts back the values read at install.
@@ -147,7 +147,7 @@ What the numbers and the binary say:
   config exists yet. So no config the game writes holds `fps_max`, the uncapped 0 included,
   whether the game quits in the middle of a load or not. `scripts/bench.ps1` relies on the
   same ("fps_max isn't saved to the game's config").
-- **Used by:** `src/fixes/load_uncap.cpp: LoadUncap` (#355), found by name through
+- **Used by:** `src/fixes/loading/load_uncap.cpp: LoadUncap` (#355), found by name through
   `ICvar::FindCommand`. On a frame where a load runs (the bridge's `loading`: the loading plaque
   is up, or the client is connected but not in the level, or the load hooks are between the
   plaque going up and down) it keeps the player's value as text and runs `fps_max 0` through the

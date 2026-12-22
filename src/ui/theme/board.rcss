@@ -6,7 +6,7 @@
    of ghost icon buttons) and the .list-time at the right. .you marks the
    player's place, .compared the run the splits race, .focused the
    keyboard's row. Every board's rows scroll through the whole board in a
-   row window (ui/row_window.h, #1097): a .board-rows box is as tall as
+   row window (ui/elements/row_window.h, #1097): a .board-rows box is as tall as
    every place, and each bound row sits in it at its own place, so a row
    the window binds again is laid out alone. */
 

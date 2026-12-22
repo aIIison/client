@@ -1,6 +1,6 @@
 #pragma once
 
-#include "number_steps.h"
+#include "elements/number_steps.h"
 
 // the step policy of each number row a player steps (#1172): a Settings row
 // by its setting's name, a game option by its cvar, in the units the row

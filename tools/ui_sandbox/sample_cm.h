@@ -1,12 +1,12 @@
 #pragma once
 
 #include "boards/boards.h"
-#include "cm/cm_screen.h"
+#include "challenge_mode/cm_screen.h"
 #include "config.h"
 #include "events.h"
-#include "preflight/preflight_screen.h"
+#include "run/preflight_screen.h"
 #include "store.h"
-#include "timer/timer.h"
+#include "run/timer.h"
 #include "ui.h"
 
 #include <string>

@@ -1,6 +1,6 @@
 #include "remote_view.h"
 
-#include "cm/cm_model.h"
+#include "challenge_mode/cm_model.h"
 
 #include <cstdio>
 

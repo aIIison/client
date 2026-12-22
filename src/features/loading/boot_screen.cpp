@@ -1,7 +1,7 @@
 #include "boot_screen.h"
 
 #include "loading_screen.h"
-#include "present_trace.h"
+#include "render/present_trace.h"
 
 #include <cstdio>
 #include <cstring>

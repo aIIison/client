@@ -3,7 +3,7 @@
 #include "config.h"
 #include "custom_actions.h"
 #include "game_options/game_options_model.h"
-#include "number_steps.h"
+#include "elements/number_steps.h"
 #include "settings/settings_model.h"
 
 #include <string>

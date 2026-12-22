@@ -1,6 +1,6 @@
 #include "game_options_model.h"
 
-#include "number_steps.h"
+#include "elements/number_steps.h"
 #include "settings/menu_sounds.h"
 #include "settings/row_steps.h"
 #include "settings/setting_binds.h"

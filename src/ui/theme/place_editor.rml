@@ -10,7 +10,7 @@
 	at once; Done closes it. It lies under its row: inject it once inside the
 	scrolling list, in an element bound to the settings model, with an inline
 	template element whose src is p2sr-place-editor; the row's place-slot
-	(settings_row.rml, ui/place_slot.h) makes room for it and puts it there.
+	(settings_row.rml, ui/elements/place_slot.h) makes room for it and puts it there.
 	Keep markup out of this comment: RmlUi finds the template's head and body
 	by searching for their tags.
 -->

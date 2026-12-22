@@ -5,7 +5,7 @@
 #include "hud/hud.h"
 #include "screen_input.h"
 #include "text.h"
-#include "timer/timer.h"
+#include "run/timer.h"
 
 #include <algorithm>
 #include <cstdio>

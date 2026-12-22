@@ -456,7 +456,7 @@ before, with the effects on top.
 **Means:** reverses the Fling Crushers part of the #1000 entry below: the per-map `input` and
 `window` gates and `mp_coop_fling_crushers.gates.json` are gone, as is the pull-back carry
 (`Replay::carry`), replaced by the held sync; `src/features/recorded_partner/outcomes.cpp`,
-`src/features/demos/demo_presses.h`; docs/recorded_partner.md, "The run's outcomes" (#1004).
+`src/features/demo_files/demo_presses.h`; docs/recorded_partner.md, "The run's outcomes" (#1004).
 
 ### 2026-12-10 · agent (#1000) · A partner's hold gives up after a minute; Fling Crushers waits for the player's button
 **Decision:** The issue asked for a safety net under the partner's waits. A wait whose gate never
@@ -472,8 +472,8 @@ per-map gate lists, used by `mp_coop_fling_crushers.gates.json`; docs/recorded_p
 own crosshair: not while an object is held, nor wherever the game's own check hides it. The
 portal indicator also follows the player's `hud_quickinfo`, which the client reads but never
 changes. "Hide the portal indicator" hides the game's brackets from the moment the game starts.
-**Means:** #1001: `features/crosshair` reads `hud_quickinfo` through a source, and
-`fixes/crosshair_scale` hands a saved setting to the HUD when the fixes install;
+**Means:** #1001: `features/hud` reads `hud_quickinfo` through a source, and
+`fixes/visuals/crosshair_scale` hands a saved setting to the HUD when the fixes install;
 docs/re/crosshair.md lists the game's rules.
 
 ### 2026-12-10 · maintainer · The chat box keeps the lines in place, without key hints
@@ -488,7 +488,7 @@ chat feed on the HUD and its own chat box, which select, copy and paste like the
 the client itself causes, such as the recorded partner taking the runner's name, and lines only
 mods read, such as SourceAutoRecord's sync messages, are kept out of it.
 **Means:** #989: `frontend/chat_takeover` hooks the game's chat HUD and hands its lines and the
-say binds to `features/chat`; the feature row `chat_takeover` (on, allowed) and the Settings rows
+say binds to `features/coop`; the feature row `chat_takeover` (on, allowed) and the Settings rows
 "Client chat" and "Seconds a chat line stays" (General, Chat) control it. The console's line
 editor gained word jumps and a paste separator for it. `docs/re/chat.md` holds the notes; Linux
 keeps the game's chat until its port issue lands.
@@ -510,7 +510,7 @@ about a second, or when a stock host can't reset a run. The wiki's Coop, Control
 limits that the client can see, `rate` and the other network rates included, rather than the
 subset #985 picked. A row the list marks "Banned" with a value next to it means the player may
 not change that setting, and the value shown is the one the game itself uses.
-**Means:** #992: `run_mode/rules.h` covers ranges, "Non-NaN" values, banned settings (`rate`,
+**Means:** #992: `run/rules.h` covers ranges, "Non-NaN" values, banned settings (`rate`,
 `cl_interp`, `cl_interp_ratio`, `cl_cmdrate`, `cl_updaterate`, `vm_debug`, `net_fake*`) and the
 tickrate. A banned setting is allowed at the list's value or, for `rate`, at the value the engine
 gave it from Steam's own setting as the game started (docs/re/rules.md). A setting outside the
@@ -561,7 +561,7 @@ locally, since test runs never reach the boards), and `RunMode::test_mode( )` le
 record it. Development commands that change something (`p2sr_debug_draw`, `_drive`, `_teleport`,
 `_client_player`, `p2sr_coop_spawn_test`) are refused in Run mode, and a refused one, or one still
 on when Run mode begins, makes the attempt not legal; the print-only ones keep working. The game
-settings the rules limit (`run_mode/rules.h`, from p2sr/rules `commands.csv` at `3cb8816`) are
+settings the rules limit (`run/rules.h`, from p2sr/rules `commands.csv` at `3cb8816`) are
 read when Run mode starts and when one changes, and one outside its limits is a reason with a
 one-click fix in the pre-run check. `docs/verification.md` (R-cmd) and the wiki's Run mode page
 say so.
@@ -693,7 +693,7 @@ its own, in coop maps (not during demo playback) and lets go with `-remote_view 
 loading at all, instead of only noticing them. Since Valve took out `plugin_load`, plugins load
 only from `addons/*.vdf` while the engine starts, so the block works there, at runtime and in
 memory: no vdf in the game folder is deleted or renamed.
-**Means:** #933: `fixes/plugin_block` rewrites the engine's call that loads a vdf's plugin
+**Means:** #933: `fixes/stability/plugin_block` rewrites the engine's call that loads a vdf's plugin
 when `engine.dll` is mapped, before it runs. What it kept out is listed in `p2sr_status`, printed
 to the console and shown in a toast. Without the hook (Linux until #942) the existing detection
 still marks such a run unverified. `docs/re/server_plugins.md` and the wiki's Legal runs page say
@@ -923,7 +923,7 @@ settings pages have since #898: each is one scrolling list of all its sections u
 headings, a section clicked in the navigation is scrolled to smoothly and highlighted, and the
 highlight follows the scroll. Page Up and Page Down walk the sections and go on to the pages
 around, as on the client pages.
-**Means:** #902 reuses the one scroll spy (`ui/scroll_spy.h`) through Settings' shared
+**Means:** #902 reuses the one scroll spy (`ui/elements/scroll_spy.h`) through Settings' shared
 navigation (`SettingsScreen::bind_navigation`, `set_subsection`, `turn_from`), so no page has its
 own copy. Up and Down on the game options pages move through the whole page. The Triggers page
 lists the player's own sets first, then the base sets, and gets Page Up and Page Down too. The
@@ -941,7 +941,7 @@ bottom of the screen; the bar that binds a number keeps its buttons inside its o
 number's key offers the same three modes as an on/off row's: toggle between the two values,
 the second value only while held, the first value only while held, worded and chosen the same
 way on Settings rows and on the game options' rows.
-**Means:** #903: `<keep-on-screen>` (`ui/keep_in_view.h`) opens the row menu and the theme's
+**Means:** #903: `<keep-on-screen>` (`ui/elements/keep_in_view.h`) opens the row menu and the theme's
 dropdown above their button when there is no room below, or as far up as fits, and keeps them
 unseen until placed so nothing jumps. The number bar grows down over the list with a segmented
 choice (Toggle · Second value while held · First value while held), the two fields and compact
@@ -958,7 +958,7 @@ scroll. A row's "Key & conditions…" and Reset buttons are small icon buttons w
 tips, on Settings and on the game options pages alike.
 **Means:** #898 puts the grouping in one table (`features/settings/settings_layout.cpp`):
 Timer & splits, Practice, HUD & crosshair, Demos & boards, Performance, General, then Mod
-settings. The list's scroll spy is `ui/scroll_spy.h`. The icons are `key` and `reset` in
+settings. The list's scroll spy is `ui/elements/scroll_spy.h`. The icons are `key` and `reset` in
 `ui/theme/icons` (`restart` keeps meaning restart). Shift+Enter and Delete still open the menu
 and reset, and the hints under the list still name them. "Reset section" in headings stays a
 text button. The labelled button of the keyboard entry (#872) becomes the key icon, its label
@@ -1122,7 +1122,7 @@ ticks (`ghost_clock`), so they move every frame. docs/re/ghost.md notes the brig
 **Decision:** the ghost should be the player model after all, but drawn without its textures in a
 see-through look close to the flat figure's. This replaces the 2026-12-06 "Ghosts are flat figures
 again" entry; the figure stays only as the fallback where the model can't be drawn.
-**Means:** #806 brings back `engine/player_model.*`, its signatures and docs/re/ghost.md notes,
+**Means:** #806 brings back `engine/world/player_model.*`, its signatures and docs/re/ghost.md notes,
 and draws the model in the game's untextured `debug/debugtranslucentsinglecolor` material through
 its own copy of the model's renderable vtable, tinted in the figure's accent at the same opacity;
 `p2sr_status` says whether the ghost is the model or the figure. docs/guide/timer-and-ghost.md is
@@ -1165,7 +1165,7 @@ the pause menu uses `theme/icons/swap.tga` for Swap host. docs/guide/coop.md is 
 figure with an outline, as the first ghosts were. This replaces the player-model part of the
 2026-12-03 ghost rule; in coop only the ghost of the robot being played still shows.
 **Means:** #806 draws every ghost as the client's figure (`ghost::draw_figure`, crouched when the
-run was) and removes the player-model code (`engine/player_model.*`, its signatures and
+run was) and removes the player-model code (`engine/world/player_model.*`, its signatures and
 docs/re/ghost.md notes); docs/guide/timer-and-ghost.md is updated.
 
 ### 2026-12-06 · PortalRex · Test runs keep the LiveSplit mod off
@@ -1502,7 +1502,7 @@ time and physics run faster than real time above 1000 fps, as SourceAutoRecord's
 uncap option does (a reference only). It is not a player choice: always on, no Settings row, and
 allowed in runs, the same treatment as the portal gun fix.
 **Means:** #579 adds the `frametime_uncap` row (`allowed`, on, unlisted) and
-`src/fixes/frametime_uncap.*`, which skips the floor in Host_AccumulateTime while a level runs
+`src/fixes/fps/frametime_uncap.*`, which skips the floor in Host_AccumulateTime while a level runs
 and keeps it during loads. The PR asks the maintainer to confirm `allowed`. Linux follows in
 #581. `docs/guide/legal-runs.md` and `docs/re/frametime.md` describe it.
 
@@ -1659,7 +1659,7 @@ default, showing the FPS (on), frame time, 1% low and min / max, and a frame tim
 FPS graph with their length (2 to 10 s) and tops as options, plus the title, labels and layout.
 `features/hud/hud_performance.h` keeps the frame times in fixed rings (no allocation per frame),
 works the numbers out four times a second and formats only those shown that read differently;
-the graphs come from a new `<graph>` element (`ui/graph_element.h`) in the theme's colours whose
+the graphs come from a new `<graph>` element (`ui/elements/graph_element.h`) in the theme's colours whose
 geometry is built again only when its points change, at most 30 times a second while shown. The
 player guide's HUD page lists it.
 
@@ -1838,7 +1838,7 @@ the entry is off and says why.
 challenge mode browser shows for the highlighted chamber: its numbers, attempts, PB history,
 board and toggles. Both screens use one shared implementation of that panel, never a copy.
 **Means:** [#491](https://github.com/aIIison/client/issues/491): the panel's model is
-`cm::ChamberPanel` (`features/cm/chamber_panel.h`) and its markup the `p2sr-chamber-panel`
+`cm::ChamberPanel` (`features/challenge_mode/chamber_panel.h`) and its markup the `p2sr-chamber-panel`
 template with its style sheet (`ui/screens/challenge_mode/chamber_panel.rml` and `.rcss`);
 `CmScreen` and `PauseScreen` each bind one into their own model and keep only their own buttons.
 
@@ -1916,7 +1916,7 @@ The hidden part is drawn dimmed with dashed edges; the depth must come from the 
 `-vulkan` (DXVK) D3D9 path, with no new renderer path, and the overlay keeps its old
 always-on-top look, with the reason in `p2sr_status`, wherever the depth can't be used.
 **Means:** [#408](https://github.com/aIIison/client/issues/408): the overlay is drawn against
-the scene's depth just before the view model (docs/re/world_overlay.md, `engine/scene_depth.h`);
+the scene's depth just before the view model (docs/re/world_overlay.md, `engine/world/scene_depth.h`);
 docs/style.md, World overlay, gives the look. Linux follows in #446.
 
 ### 2026-12-01 · maintainer · Coop runs reset progress from the lobby, the game's own way
@@ -1943,7 +1943,7 @@ split zones and also the map's own trigger entities that entity-input rules hang
 the entity's collision box. Showing all of a map's `trigger_*` entities is an extra that the
 player switches on. It uses the world overlay's look from #411.
 **Means:** [#429](https://github.com/aIIison/client/issues/429): the engine bridge reads the
-server's entities at level start (`engine/map_entities.h`, `docs/re/map_triggers.md`), the
+server's entities at level start (`engine/world/map_entities.h`, `docs/re/map_triggers.md`), the
 trigger view draws the tied ones in the accent blue with the rule's name, and *Settings →
 Triggers → Show every map trigger* adds the others in grey. `docs/triggers.md` and the World
 overlay colours in `docs/style.md` say so. Linux draws zones only until #442.
@@ -2135,9 +2135,9 @@ debug drawing) still looked unpolished next to the menus, and has to reach the s
 labels in the UI's own font, smooth edges with a steady pixel weight, soft fills under crisp
 outlines, theme colours, labels that never overlap, fades instead of pops, and the selected thing
 highlighted like UI focus.
-**Means:** [#388](https://github.com/aIIison/client/issues/388): `engine/world_draw` builds
+**Means:** [#388](https://github.com/aIIison/client/issues/388): `engine/world/world_draw` builds
 anti-aliased triangles (`core/overlay_shapes.h`) and labels; the UI draws the labels as pills in
-Inter (`ui/world_labels.h`). docs/style.md has a "World overlay" part under UI. Showing what a
+Inter (`ui/render/world_labels.h`). docs/style.md has a "World overlay" part under UI. Showing what a
 wall hides needs the scene's depth, which is gone by the time the UI draws; that is
 [#408](https://github.com/aIIison/client/issues/408).
 
@@ -2545,7 +2545,7 @@ button at full size.
 the card (the list scrolls instead), long names end in an ellipsis, and the status sits under the
 name. Pictures come from Steam through `frontend/match_lobby`, are asked for once per friend
 off the per-frame path, show a neutral square until they arrive and are freed when the lobby
-closes; `ui/ui_images.h` turns them into textures. Names in scripts the theme's fonts lack use a
+closes; `ui/render/ui_images.h` turns them into textures. Names in scripts the theme's fonts lack use a
 font the OS already has; no font file is added.
 
 ### 2026-12-01 · maintainer · The client's console is a top bar with selectable text
@@ -2738,7 +2738,7 @@ the practice map selector (the selected map), the demos screen (the selected dem
 fullgame screen (the selected chapter), with the same left-to-right fade so the lists stay
 readable. A selection without a picture keeps the plain background.
 **Means:** [#243](https://github.com/aIIison/client/issues/243): the three screens reuse
-`features/chamber_backdrop.*` and `theme/backdrop.rcss` (`.backdrop-fade-left.wide`) the way the
+`features/menus/chamber_backdrop.*` and `theme/backdrop.rcss` (`.backdrop-fade-left.wide`) the way the
 CM browser does.
 
 ### 2026-11-30 · maintainer · Hot-reloadable modpacks, later
@@ -2754,7 +2754,7 @@ go behind the CM browser and the other screens that are about one chamber, fadin
 theme's normal background so the content stays readable. The main menu slowly cycles through
 them.
 **Means:** [#228](https://github.com/aIIison/client/issues/228): a shared chamber backdrop
-(`features/chamber_backdrop.h`, `theme/backdrop.rcss`) fed by pictures that
+(`features/menus/chamber_backdrop.h`, `theme/backdrop.rcss`) fed by pictures that
 `scripts/chamber_images.py` blurs and shrinks; the originals aren't committed. The pictures
 are Valve's content, listed in their own row of `THIRD_PARTY_NOTICES.md`.
 
@@ -2819,7 +2819,7 @@ the store takes the player's board PBs, and a chamber's PB becomes the better of
 the board time, with both also given on their own. Splits, golds and PB history stay local.
 **Means:** `data/store.h` gains `board_pb_t`, `set_board_pbs` and two `chamber_stats_t` fields
 (append only); `features/boards` pushes the player's board times into the store, and
-`features/cm` reads them from there instead of merging on its own. The main menu's Continue
+`features/challenge_mode` reads them from there instead of merging on its own. The main menu's Continue
 card, the timer (and with it the ghost and auto-restart) compare against the board PB with no
 change in their folders. `docs/contracts.md` describes the new calls.
 
@@ -2898,7 +2898,7 @@ contract headers changes.
 `host_timescale` isn't 1, and that it is unverified while a server plugin is loaded (SAR
 included), on top of the feature table's pending fixes and the native-mod rule. Practice mode
 is never shown as legal. (Answer to the question on #96.)
-**Means:** `features/run_mode/` reads both cvars on a low-rate check and looks for server
+**Means:** `features/run/` reads both cvars on a low-rate check and looks for server
 plugins at map loads; `p2sr_status` lists every reason. The client also starts in Run mode on
 every start.
 
@@ -2906,7 +2906,7 @@ every start.
 **Decision:** the session attempt stats and where resets happen are shown in the HUD's attempt
 element and in the CM browser's chamber detail panel. A per-chamber PB history (progression)
 needs a new store read, so it goes through a `contract` issue; the rest of 3.2 doesn't wait for it.
-**Means:** #93 provides the numbers (`features/attempts/`); #92 draws them in the detail panel,
+**Means:** #93 provides the numbers (`features/run/`); #92 draws them in the detail panel,
 and the HUD's attempt element shows them in #110. The store read is the `contract` issue #109.
 
 ### 2026-11-28 · contributor (PortalRex) · Visible test windows for the front-end checks
