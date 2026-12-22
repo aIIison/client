@@ -21,10 +21,12 @@
 #include "robot.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -347,6 +349,8 @@ namespace p2sr::recorded_partner {
 		std::int32_t   m_armed{ -1 };      // the run's tick its relay was last looked for
 		bool           m_misplaced{ };     // a portal: our shot put it elsewhere in its turn (#1009)
 		std::int32_t   m_needed{ -1 };     // a portal: the track tick of the first step that goes through it; -1 none (build_body)
+		vector_t       m_beside{ };        // a portal: how far m_position is from the run's place, clear of a portal the partner still needs (#1606)
+		std::int32_t   m_held{ -1 };       // a portal: placed after this track tick, its last trip through the one in the way (#1606); -1 not held
 	};
 
 	// how far, in the run's ticks, an outcome in our game may come before the
@@ -377,6 +381,9 @@ namespace p2sr::recorded_partner {
 	// how long before its press can be seen a shot is fired, in ticks
 	// (press_act).
 	inline constexpr std::int32_t shot_span{ 4 };
+	// how far a shot's view may be off the line from its eye to where it lands, in degrees:
+	// further off it went through a portal.
+	inline constexpr float straight_shot{ 10.0f };
 	// the run's ticks before an outcome its entity is set up to say when it
 	// happens in our game (Replay's relay).
 	inline constexpr std::int32_t outcome_arm{ 30 };
@@ -632,6 +639,12 @@ namespace p2sr::recorded_partner {
 	// ceiling (#1605): level, 0 within its reach (serves). false on any other
 	// surface, and on a slanted one, where a level step leaves the plane.
 	bool portal_shift( const demos::gate_t& gate, const vector_t& position, vector_t& shift ) noexcept;
+	// a portal's middle, corners and the middles of its sides.
+	std::array< vector_t, 9 > portal_spots( const vector_t& place, const vector_t& angles ) noexcept;
+	// the place nearest to a portal's of the run's on its surface where it takes down
+	// none of the live ones: itself, or right beside, over or under one of them.
+	// usable says whether a portal can stand at a place. false when there is none.
+	bool place_clear( const demos::gate_t& gate, const std::vector< vector_t >& live, const std::function< bool( const vector_t& ) >& usable, vector_t& place );
 
 	// a robot going no faster than this, in units a second, stands.
 	inline constexpr float standing_speed{ 4.0f };
@@ -1169,7 +1182,7 @@ namespace p2sr::recorded_partner {
 		// ours of the mover named name, found once (its rest where first
 		// seen); moving: away from its rest.
 		void watch( watched_t& watched, const char* name, std::int32_t server_tick );
-		void reset_outcomes( std::size_t from );
+		void reset_outcomes( std::size_t from, std::int32_t tick = -1 );
 
 		replay_sources_t m_sources{ };
 		const char*      m_name{ "replay" };
@@ -1284,6 +1297,15 @@ namespace p2sr::recorded_partner {
 		std::int32_t     shot_until( std::uint32_t buttons, std::int32_t tick ) const noexcept;
 		bool             coming( const vector_t& place, float reach ) const;
 		void             wait_shot( const demos::usercmd_t& recorded, const demos::usercmd_t* before, std::int32_t tick, player_command_t& command );
+		// the shot that spares a portal it still goes through (#1606): the tick it was
+		// looked at for, how far its view is turned, and the buttons held back until
+		// the run lets go of them.
+		std::int32_t  m_spared_tick{ -1 };
+		vector_t      m_spared_turn{ };
+		std::uint32_t m_spared_buttons{ };
+		void          spare_portals( const demos::usercmd_t* before, std::int32_t tick, player_command_t& command );
+		bool          on_surface( const vector_t& place, const vector_t& angles ) const;
+		std::int32_t  last_trip( std::int32_t tick, const vector_t& place );
 
 		// the demo is read here, then taken on the game thread.
 		std::thread         m_loader;

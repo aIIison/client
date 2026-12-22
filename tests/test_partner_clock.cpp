@@ -2399,6 +2399,97 @@ namespace p2sr::tests {
 			put( 23, "prop_portal", 8, true, { 1000.0f, 500.0f, 0.0f } );
 		}
 
+		// where a portal of the run's goes when others are in its place.
+		bool test_place_clear( ) {
+			using namespace recorded_partner;
+			gate_t gate     = named( "blue portal 1", gate_kind_t::portal );
+			gate.m_position = { 896.0f, 516.3f, -208.7f };
+			gate.m_angles   = { 0.0f, 180.0f, 0.0f };
+			const auto put  = [ & ]( const std::vector< vector_t >& live, float usable_from, const vector_t& wanted ) {
+                vector_t   place{ };
+                const bool found = place_clear(
+                    gate, live, [ & ]( const vector_t& at ) { return at.m_y >= usable_from; }, place );
+                return found && apart( place, wanted ) < 0.1f;
+			};
+			constexpr vector_t theirs{ 896.0f, 494.8f, -232.9f };
+			vector_t           none{ };
+			// the run's own place: nothing there, or their portal where the run had it.
+			const bool stays = put( { }, -1e6f, gate.m_position ) && put( { { 896.0f, 419.2f, -264.0f } }, -1e6f, gate.m_position );
+			// Team Retrieval: beside theirs; on its other side, where a third is in the way.
+			const bool beside = put( { theirs }, -1e6f, { 896.0f, 559.8f, -208.7f } );
+			const bool other  = put( { theirs, { 896.0f, 590.0f, -208.7f } }, -1e6f, { 896.0f, 429.8f, -208.7f } );
+			const bool no_way = !place_clear( gate, { theirs }, []( const vector_t& ) { return false; }, none );
+			if( !( stays && beside && other && no_way ) )
+				std::printf( "    place clear: stays %d beside %d other %d no way %d\n", stays, beside, other, no_way );
+			return stays && beside && other && no_way;
+		}
+
+		// Team Retrieval's blue: its shot at 639 (650 here) lands beside the player's
+		// portal in the run and on it in our game, with a trip through that pair to come.
+		bool test_spares_portals( ) {
+			using namespace recorded_partner;
+			constexpr vector_t place{ 896.0f, 516.3f, -208.7f }, eye{ 50.0f, 0.0f, 64.0f };
+			struct made_t {
+				std::uint32_t m_buttons;
+				vector_t      m_angles;
+			};
+			const auto play = [ & ]( const vector_t& theirs, bool room, bool trips, std::vector< std::string >& ran ) {
+				replay_demo_t demo = walking_run( );
+				demo.m_gates.assign( 2, named( "orange portal 2", gate_kind_t::portal ) );
+				demo.m_gates[ 0 ].m_position = { 896.0f, 419.2f, -264.0f };
+				demo.m_gates[ 0 ].m_angles   = { 0.0f, 180.0f, 0.0f };
+				demo.m_gates[ 1 ].m_position = { 512.0f, 1058.0f, -375.1f };
+				if( trips ) {
+					body_item_t trip{ };
+					trip.m_kind       = body_item_kind_t::trip;
+					trip.m_tick       = 670;
+					trip.m_until      = 670;
+					trip.m_gates[ 0 ] = 0;
+					trip.m_gates[ 1 ] = 1;
+					demo.m_items.push_back( trip );
+				}
+				partner_outcome_t shot{ };
+				shot.m_kind     = outcome_kind_t::portal;
+				shot.m_tick     = 651;
+				shot.m_entity   = -1;
+				shot.m_portal   = 1;
+				shot.m_position = place;
+				shot.m_angles   = { 0.0f, 180.0f, 0.0f };
+				demo.m_outcomes.push_back( shot );
+				for( std::size_t index = 50; index < 53; ++index ) {
+					demo.m_commands[ index ].m_command.m_buttons |= button_attack;
+					demo.m_commands[ index ].m_command.m_angles = facing( eye, place );
+				}
+				hold_rig_t rig( std::move( demo ) );
+				portal_world( rig, { 512.0f, 963.4f, -377.5f }, theirs, true );
+				rig.m_floor = room;
+				rig.m_replay.start( 1000 );
+				made_t made{ };
+				for( std::int32_t tick = 1000; tick < 1090; ++tick ) {
+					rig.follow( tick, tick );
+					player_command_t command{ };
+					if( !rig.m_source( rig.m_source_context, tick, command ) || ( command.m_buttons & button_attack ) == 0 )
+						continue;
+					if( made.m_buttons == 0 )
+						made = { command.m_buttons, command.m_angles };
+				}
+				ran = rig.m_signals;
+				return made;
+			};
+			constexpr vector_t         on{ 896.0f, 494.8f, -232.9f }, off{ 896.0f, 419.2f, -264.0f };
+			std::vector< std::string > ran;
+			const auto                 aims = [ & ]( const made_t& made, const vector_t& at ) {
+                return made.m_buttons != 0 && view_apart( made.m_angles, facing( eye, at ) ) < 0.1f;
+			};
+			const bool beside = aims( play( on, true, true, ran ), { 896.0f, 559.8f, -208.7f } );
+			const bool as_run = aims( play( off, true, true, ran ), place ) && aims( play( on, true, false, ran ), place );
+			// no room: no shot, and its portal comes once it is through.
+			const bool held = play( on, false, true, ran ).m_buttons == 0;
+			if( !( beside && as_run && held ) )
+				std::printf( "    spares portals: beside %d as the run %d held %d\n", beside, as_run, held );
+			return beside && as_run && held;
+		}
+
 		// the runner through their pair where it stands beside the recording's: it
 		// is the tie's. one on another surface isn't.
 		bool test_clock_tie_portals_beside( ) {
@@ -3099,6 +3190,8 @@ namespace p2sr::tests {
 		    { "partner clock no damage", test_clock_no_damage },
 		    { "partner clock free links", test_clock_free },
 		    { "partner clock tie touches", test_clock_tie_touches },
+		    { "partner place clear", test_place_clear },
+		    { "partner spares portals", test_spares_portals },
 		    { "partner clock tie portals beside", test_clock_tie_portals_beside },
 		    { "partner clock tie keep", test_clock_tie_keep },
 		    { "partner clock tie loitering", test_clock_tie_loitering },
