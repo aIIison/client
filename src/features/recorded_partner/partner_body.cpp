@@ -150,6 +150,14 @@ namespace p2sr::recorded_partner {
 		}
 
 		body_verdict_t verdict_of( const replay_demo_t& demo, body_item_t& item, std::int32_t takeoff, const demos::robot_track_t* runner ) noexcept {
+			// what a door or moving part was set going by: its own press or use in the air is its own business.
+			const auto of_state = [ & ]( ) {
+				const std::int32_t made = demo.m_gate_changes[ static_cast< std::size_t >( item.m_state ) ].m_tick;
+				const bool         own  = std::any_of( demo.m_outcomes.begin( ), demo.m_outcomes.end( ), [ & ]( const partner_outcome_t& outcome ) {
+                    return ( outcome.m_kind == outcome_kind_t::press || outcome.m_kind == outcome_kind_t::use ) && outcome.m_tick > takeoff && outcome.m_tick <= made;
+                } );
+				return verdict_of( { true, made, own }, takeoff, item );
+			};
 			const bool of_pair = item.m_kind == body_item_kind_t::trip || ( item.m_kind == body_item_kind_t::floor && item.m_gates[ 0 ] >= 0 );
 			switch( of_pair ? body_item_kind_t::trip : item.m_kind ) {
 			case body_item_kind_t::trip: {
@@ -163,6 +171,8 @@ namespace p2sr::recorded_partner {
 			case body_item_kind_t::floor: {
 				if( item.m_carrier >= 0 )
 					return verdict_of( carrier_made( demo, demo.m_carriers[ static_cast< std::size_t >( item.m_carrier ) ] ), takeoff, item );
+				if( item.m_state >= 0 )
+					return of_state( );
 				// on the runner: required when they stood there already.
 				if( !item.m_on_runner || !runner )
 					return body_verdict_t::ignored;
@@ -173,15 +183,22 @@ namespace p2sr::recorded_partner {
 					return body_verdict_t::ignored;
 				return apart( before->m_position, under->m_position ) <= loiter_reach ? body_verdict_t::required : body_verdict_t::trusted;
 			}
-			case body_item_kind_t::gate: {
-				const std::int32_t made = demo.m_gate_changes[ static_cast< std::size_t >( item.m_state ) ].m_tick;
-				const bool         own  = std::any_of( demo.m_outcomes.begin( ), demo.m_outcomes.end( ), [ & ]( const partner_outcome_t& outcome ) {
-                    return ( outcome.m_kind == outcome_kind_t::press || outcome.m_kind == outcome_kind_t::use ) && outcome.m_tick > takeoff && outcome.m_tick <= made;
-                } );
-				return verdict_of( { true, made, own }, takeoff, item );
-			}
+			case body_item_kind_t::gate:
+				return of_state( );
 			}
 			return body_verdict_t::ignored;
+		}
+
+		// what set the moving part going that carried an entity to where it is at
+		// a tick: its last change to moving, in m_gate_changes; -1 for none.
+		std::int32_t moved_by( const replay_demo_t& demo, const demos::robot_track_t& partner, std::int32_t entity, std::int32_t tick ) noexcept {
+			std::int32_t last{ none };
+			for( std::size_t index = 0; index < demo.m_gate_changes.size( ) && demo.m_gate_changes[ index ].m_tick <= tick; ++index ) {
+				const demos::gate_change_t& change = demo.m_gate_changes[ index ];
+				if( change.m_kind == demos::gate_kind_t::mover && change.m_value != 0 && demos::hangs_on( partner, entity, change.m_entity ) )
+					last = static_cast< std::int32_t >( index );
+			}
+			return last;
 		}
 
 		// the state a door or moving part was in at the item's tick: the change
@@ -511,6 +528,7 @@ namespace p2sr::recorded_partner {
 				items.push_back( make( body_item_kind_t::floor, tick, tick ) );
 				std::copy( std::begin( pair ), std::end( pair ), std::begin( items.back( ).m_gates ) );
 				items.back( ).m_on_runner = ground == other_player( demo );
+				items.back( ).m_state     = moved_by( demo, partner, ground, tick );
 			}
 			if( ground > 0 ) {
 				items[ floor ].m_until = std::max( items[ floor ].m_tick, tick - max_step );
@@ -548,7 +566,7 @@ namespace p2sr::recorded_partner {
 			for( std::size_t index = flight.m_first_item; index < flight.m_first_item + flight.m_item_count; ++index ) {
 				body_item_t& item = items[ index ];
 				item.m_verdict    = verdict_of( demo, item, flight.m_takeoff, runner );
-				if( item.m_kind == body_item_kind_t::gate )
+				if( item.m_state >= 0 )
 					item.m_state_age = flight.m_takeoff + 1 - demo.m_gate_changes[ static_cast< std::size_t >( item.m_state ) ].m_tick;
 				if( item.m_kind == body_item_kind_t::gate && flight.m_landing >= 0 )
 					item.m_landing = stood_on( partner, flight.m_landing ) == demo.m_gate_changes[ static_cast< std::size_t >( item.m_state ) ].m_entity;
@@ -589,7 +607,10 @@ namespace p2sr::recorded_partner {
 			if( item.m_verdict == body_verdict_t::ignored )
 				continue;
 			const body_reason_t reason = missing( demo, item, item.m_tick, world );
-			if( reason == body_reason_t::none )
+			// a moving part on its way since as long as the run's will be there.
+			// shortcut: ours is "moving" once away from where it started, so a part's second move isn't checked; compare its places if a run falls there.
+			if( reason == body_reason_t::none ||
+			    ( item.m_kind == body_item_kind_t::floor && item.m_state >= 0 && as_in_run( demo.m_gate_changes[ static_cast< std::size_t >( item.m_state ) ], item.m_state_age, world ) ) )
 				continue;
 			if( item.m_verdict == body_verdict_t::required )
 				return reason;

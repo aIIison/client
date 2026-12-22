@@ -123,8 +123,8 @@ namespace p2sr::recorded_partner {
 		std::int32_t     m_until;                               // the last
 		std::int32_t     m_gates[ 2 ]{ -1, -1 };                // in m_gates: a trip's entry and exit, or the pair a floor is seen through, or the first of a door's name; -1 not known
 		std::int32_t     m_carrier{ -1 };                       // in m_carriers: a funnel's, or a floor's bridge; -1 not known, or no bridge
-		std::int32_t     m_state{ -1 };                         // in m_gate_changes: the one that left the door as it went past it
-		std::int32_t     m_state_age{ };                        // how long it had been so on its flight's first step
+		std::int32_t     m_state{ -1 };                         // in m_gate_changes: the one that left the door as it went past it, or that set the moving part of a floor going
+		std::int32_t     m_state_age{ };                        // how long it had been so on its flight's first step; 0 or under: it came then or later
 		std::int32_t     m_state_end{ -1 };                     // the tick of the door's next other state; -1 none
 		bool             m_on_runner{ };                        // a floor: the runner
 		bool             m_landing{ };                          // a moving part's: the flight lands on it

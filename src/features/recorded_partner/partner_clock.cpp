@@ -490,16 +490,18 @@ namespace p2sr::recorded_partner {
 		}
 		std::vector< std::size_t > first( m_demo.m_gates.size( ), 0 );
 		for( const body_item_t& item : m_demo.m_items ) {
-			if( item.m_kind != body_item_kind_t::gate )
+			if( item.m_state < 0 )
 				continue;
 			const auto                  state  = static_cast< std::size_t >( item.m_state );
-			const auto                  index  = static_cast< std::size_t >( item.m_gates[ 0 ] );
 			const demos::gate_change_t& change = m_demo.m_gate_changes[ state ];
-			const demos::gate_t&        gate   = m_demo.m_gates[ index ];
 			find_ours( m_change_live[ state ], change.m_entity, change.m_name, keep_rest );
 			// after a loaded savestate, what it is already in is old enough.
 			if( keep_rest && gate_open( change, 0 ) )
 				m_change_live[ state ].m_moved = std::numeric_limits< std::int32_t >::min( ) / 2;
+			if( item.m_kind != body_item_kind_t::gate )
+				continue;
+			const auto           index = static_cast< std::size_t >( item.m_gates[ 0 ] );
+			const demos::gate_t& gate  = m_demo.m_gates[ index ];
 			if( m_gate_entities[ index ].m_count > 0 )
 				continue;
 			first[ index ] = m_gate_indices.size( );
@@ -738,7 +740,7 @@ namespace p2sr::recorded_partner {
 		m_rate = stops && away <= 0.0 ? 0.0 : 1.0;
 		// since when a door is as the run's was: watched from the run's own change on.
 		for( const body_item_t& item : m_demo.m_items ) {
-			if( !m_exact && item.m_kind == body_item_kind_t::gate && track < static_cast< double >( item.m_tick ) &&
+			if( !m_exact && item.m_state >= 0 && track < static_cast< double >( item.m_tick ) &&
 			    track + ran >= static_cast< double >( m_demo.m_gate_changes[ static_cast< std::size_t >( item.m_state ) ].m_tick ) )
 				gate_open( m_demo.m_gate_changes[ static_cast< std::size_t >( item.m_state ) ], 0 );
 		}
