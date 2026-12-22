@@ -18,6 +18,7 @@
 #include "frame_target.h"
 #include "frametime_uncap.h"
 #include "heavy_entities.h"
+#include "help_text.h"
 #include "hide_sar_chat.h"
 #include "hold_fov.h"
 #include "json.h"
@@ -1662,6 +1663,37 @@ namespace p2sr::tests {
 			return text[ 0 ] == '\0';
 		}
 
+		// #1630: the help format's patch, on a copy of the game's text: a long
+		// description prints whole, a short one as before, and the bytes come back.
+		bool test_help_text( ) {
+			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
+			static constexpr char           stock[]{ "%-80s - %.80s\n" };
+			char                            format[ sizeof( stock ) ];
+			std::memcpy( format, stock, sizeof( stock ) );
+			std::vector< std::uint8_t > original, patched;
+			if( !matches_recorded( game.help_format, reinterpret_cast< const std::uint8_t* >( format ), sizeof( format ) ) ||
+			    !signature_patch( game.help_format, game.help_format_text, game.help_format_full, original, patched ) )
+				return false;
+
+			const std::string long_help( 200, 'x' );
+			char              before[ 400 ], after[ 400 ];
+			std::snprintf( before, sizeof( before ), format, "\"sv_cheats\" = \"0\"", "Allow cheats on server" );
+			BytePatch patch;
+			if( !patch.install( format + game.help_format_text, original, patched ) )
+				return false;
+
+			std::snprintf( after, sizeof( after ), format, "\"sv_cheats\" = \"0\"", "Allow cheats on server" );
+			if( std::strcmp( before, after ) != 0 )
+				return false;
+
+			std::snprintf( after, sizeof( after ), format, "name", long_help.c_str( ) );
+			if( std::string{ after } != "name" + std::string( 76, ' ' ) + " - " + long_help + "\n" )
+				return false;
+
+			HelpText fix;
+			return patch.remove( ) && std::memcmp( format, stock, sizeof( stock ) ) == 0 && !fix.install( portal2_modules_t{ } );
+		}
+
 		// #546, #552: the three signatures against client.dll and server.dll
 		// build 23973718 and the Linux client.so and server.so
 		// (docs/re/viewmodel.md).
@@ -3087,6 +3119,7 @@ namespace p2sr::tests {
 		    { "fixes_stock_cm_timer", test_stock_cm_timer },
 		    { "fixes_ugc_download_signatures", test_ugc_download_signatures },
 		    { "fixes_ugc_download_guard", test_ugc_download_guard },
+		    { "fixes_help_text", test_help_text },
 		    { "fixes_viewmodel_signatures", test_viewmodel_signatures },
 		    { "fixes_viewmodel_options", test_viewmodel_options },
 		    { "fixes_dialogue_mute_row", test_dialogue_mute_row },

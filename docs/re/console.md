@@ -415,3 +415,40 @@ moving.
 - **Confidence:** observed. **Status:** verified (Windows, static and in game; Linux, static and in game).
 - **Risks:** the walk reads only the head global and each entry's three fields; a name of 32
   bytes or more is never matched, as the game cuts names there.
+
+### Help text in full (`help_format`, `help_format_text`, `help_format_full`, #1630)
+
+- **Module:** `engine.dll` and `vstdlib.dll` (Windows); `engine.so` and `libvstdlib.so` (Linux). These
+  copies, in `research/rea/bin/help-text/`: `engine.dll`
+  `a9c3aa414a063df575a8bc049dfcaf4841a7351089339f7d2c98ed75ef3d713f`, `vstdlib.dll`
+  `3cc4e4e376c1fc6bf490225aac20abbf3d63cee64d35bb1946e67191d9c12eef`.
+- **Function:** the format `"%-80s - %.80s\n"`, at `0x103ea4e0` in the engine and `0x100249d8` in
+  vstdlib. In each module one function uses it (`0x10278e10`, `0x10010f80`): it prints a variable's name,
+  value, default and limits, or a command's name, then the description if there is one. `%.80s` is what
+  cuts the description; the function hands `ConMsg` the whole text.
+- **Who prints with it:** in the engine `help` (`0x10168810`), a variable typed without a value
+  (`0x10168a60`), `toggle` (`0x10168f70`), `findflags` (`0x101686a0`) and the list of variables that differ
+  from their default (`0x101684f0`); in vstdlib `find` (`0x100068d0`), its one caller. Both copies are
+  needed.
+- **Used by:** `src/fixes/help_text.cpp` (`HelpText`), always on.
+- **Signature (Windows):** `25 2D 38 30 73 20 2D 20 25 2E 38 30 73 0A 00`, the whole text with its end.
+  `help_format_text = 8`: from there `help_format_full` (`25 73 0A 00`, `"%s\n"` and its end) replaces
+  `%.80`. The new text is shorter, so it stays within the old one.
+- **Signature (Linux):** the same text, `unverified: needs the Linux binaries`. To check: the text is
+  there exactly once in `engine.so` and `libvstdlib.so`, and its references are in the matching functions.
+- **Matches:** 1 in each Windows module.
+- **How found:** a search for `%.80s` in the install's DLLs, then the references to the text and the
+  callers of the two functions.
+- **Evidence:** vstdlib: `27779f06a656` (search_bytes), `821b96324e6b` (xrefs), `b3f8a3c0fa7b`
+  (pseudocode), `bdd3207c2e11` (callers), `80969067ca00` (`find`). Engine: `83a618545271` (search_bytes),
+  `21a26cf2bcd5` (xrefs), `dcf48f6f6985` (the function), `51786023fbb0` (callers), `6d7ade176836` (their
+  pseudocode). Bundle: `research/rea/help-text-1630.evidence.json`.
+- **Confidence:** `observed`.
+- **Status:** `verified in game` (Windows): `tests/game/help_text.cfg` prints the 363 characters of
+  `m_customaccel`'s description whole from `help`, from the name alone and from `find`, where a build without
+  the fix stops after 80, and `sv_cheats`' short line is the same in both. Not run on Linux.
+- **Not covered:** `cvarlist` has a format of its own and copies each description into a 128 byte buffer
+  first (`0x10168080` for variables, `0x10168240` for commands, the copy in `0x10167fa0`; `4905ec6a15fa`,
+  `b08eb5d7ad3e`), so its lines, and the file `cvarlist log` writes, still stop after 127 characters.
+- **Risks:** a game update that changes the text: the signature misses, that module keeps the stock
+  format, and `p2sr_status` says so.
