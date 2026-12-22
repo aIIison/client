@@ -500,7 +500,7 @@ namespace p2sr::tests {
 
 			// it rests from when it is still to its crouch, and the rest is no flight.
 			const std::vector< flight_t >& flights = run.m_demo.m_flights;
-			const bool rested = !rests_at( run.m_demo, 25 ) && rests_at( run.m_demo, 40 ) && rests_at( run.m_demo, 44 ) && !rests_at( run.m_demo, 45 ) && flights.size( ) == 2 &&
+			const bool                     rested  = !rests_at( run.m_demo, 25 ) && rests_at( run.m_demo, 40 ) && rests_at( run.m_demo, 44 ) && !rests_at( run.m_demo, 45 ) && flights.size( ) == 2 &&
 			                    flights[ 0 ].m_takeoff == 20 && flights[ 1 ].m_takeoff == 44;
 			// without the funnel it has nothing to rest in.
 			game_t     game;
@@ -508,12 +508,12 @@ namespace p2sr::tests {
 			game.m_carrier  = false;
 			const bool gone = !floor_there( run.m_demo, 40, game.world( ) );
 			// its portal is there for the step through it, however its shot went.
-			partner_outcome_t shot     = run.m_demo.m_outcomes[ 1 ];
-			const bool        in_time  = shot.m_needed == 51 && due_tick( shot ) == 49;
-			shot.m_needed              = 49;
-			const bool        its_tick = due_tick( shot ) == 49;
-			shot.m_needed              = 100;
-			const bool        late     = due_tick( shot ) == 48 + outcome_late;
+			partner_outcome_t shot    = run.m_demo.m_outcomes[ 1 ];
+			const bool        in_time = shot.m_needed == 51 && due_tick( shot ) == 49;
+			shot.m_needed             = 49;
+			const bool its_tick       = due_tick( shot ) == 49;
+			shot.m_needed             = 100;
+			const bool late           = due_tick( shot ) == 48 + outcome_late;
 			if( !( rested && held && gone && in_time && its_tick && late ) )
 				std::printf( "    rest: rested %d held %d gone %d in time %d its tick %d late %d; %zu flights, needed %d\n", rested, held, gone, in_time, its_tick, late, flights.size( ),
 				             run.m_demo.m_outcomes[ 1 ].m_needed );
