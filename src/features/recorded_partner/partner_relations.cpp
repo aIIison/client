@@ -653,10 +653,6 @@ namespace p2sr::recorded_partner {
 		if( !runner.m_known )
 			return;
 		state.m_over = state.m_over || ( !touching && did_without( demo, tie, runner ) );
-		// back at the takeoff, or never off it.
-		if( tie.m_kind == tie_kind_t::sync && runner.m_grounded && state.m_along >= 0 &&
-		    away_at( demo.m_runner_moments, tie.m_takeoff, runner.m_position ) <= away_at( demo.m_runner_moments, state.m_along, runner.m_position ) )
-			state.m_along = none;
 		// on from where they were, not to another part of it that is as near.
 		const auto on = [ & ]( std::int32_t first, std::int32_t last ) {
 			const std::int32_t at = state.m_along;
@@ -666,6 +662,10 @@ namespace p2sr::recorded_partner {
 			on( tie.m_takeoff, touch.m_first );
 		else if( tie.m_kind == tie_kind_t::keep && touching )
 			on( touch.m_first, touch.m_last );
+		// back at the takeoff, or never off it.
+		if( tie.m_kind == tie_kind_t::sync && runner.m_grounded && state.m_along >= 0 &&
+		    away_at( demo.m_runner_moments, tie.m_takeoff, runner.m_position ) <= away_at( demo.m_runner_moments, state.m_along, runner.m_position ) )
+			state.m_along = none;
 	}
 
 	bool tie_holds( const replay_demo_t& demo, const tie_t& tie, const player_state_t& runner, std::int32_t tick, const tie_state_t& state ) noexcept {

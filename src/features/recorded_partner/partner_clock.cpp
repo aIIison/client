@@ -362,7 +362,8 @@ namespace p2sr::recorded_partner {
 		const float     half = hull_half + touch_live, top = ( m_watched.m_ducked ? ducked_height : player_height ) + touch_live;
 		// a portal trip isn't a way through what is between the two.
 		const bool walked = m_runner_before_known && apart( m_runner_before, at ) <= jump_reach * static_cast< float >( ran );
-		return meets_one( walked ? m_runner_before : at, at, { -half, -half, -touch_live }, { half, half, top } ) ||
+		// down as far as the body looks for its floor: our portals land some units off the run's, so do the bridges.
+		return meets_one( walked ? m_runner_before : at, at, { -half, -half, -floor_under }, { half, half, top } ) ||
 		       ( was && meets_one( at, { at.m_x, at.m_y, at.m_z - max_drop }, { -hull_half, -hull_half, 0.0f }, { hull_half, hull_half, 1.0f } ) );
 	}
 
@@ -432,7 +433,8 @@ namespace p2sr::recorded_partner {
 	}
 
 	void Replay::watch_ties( std::int32_t server_tick ) {
-		const auto tick = static_cast< std::int32_t >( std::floor( track( ) ) );
+		// the tick it is asked for a step from: a tie is followed before it is asked.
+		const std::int32_t tick = run_tick( server_tick );
 		for( std::size_t index = 0; index < m_demo.m_ties.size( ); ++index ) {
 			const tie_t& tie   = m_demo.m_ties[ index ];
 			tie_state_t& state = m_tie_states[ index ];
@@ -441,9 +443,9 @@ namespace p2sr::recorded_partner {
 				continue;
 			const bool touched = state.m_touched;
 			follow_tie( m_demo, tie, m_watched, tick >= from && touches( tie.m_touch, state.m_touching, std::max( server_tick - m_track_tick, 1 ) ), state );
-			if( state.m_touched != touched || state.m_over )
+			if( !touched && ( state.m_touched || state.m_over ) )
 				console_detail( "[p2sr] %s: at track tick %d (server tick %d) the runner %s its %s, theirs at run tick %d\n", m_name, tick, server_tick,
-				                state.m_over ? "did without" : "touches", thing_kind_name( tie.m_touch.m_kind ), tie.m_touch.m_first );
+				                state.m_touched ? "touches" : "did without", thing_kind_name( tie.m_touch.m_kind ), tie.m_touch.m_first );
 		}
 	}
 
@@ -786,7 +788,6 @@ namespace p2sr::recorded_partner {
 				m_states[ index ].m_free = true;
 		}
 
-		const body_world_t world = m_exact ? body_world_t{ } : body_world( );
 		if( !m_exact ) {
 			watch_ties( server_tick );
 			// 1, 2: watch the links near the track; free those whose check is

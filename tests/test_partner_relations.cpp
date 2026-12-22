@@ -892,7 +892,26 @@ namespace p2sr::tests {
 			// they made the touch before it got there.
 			play_t early( catch_run( ) );
 			early.holds( 20, elsewhere, true, true );
-			return ok && !early.holds( 31, elsewhere, true );
+			ok = ok && !early.holds( 31, elsewhere, true );
+
+			// a hop onto a bridge right above their takeoff: landed on it, they aren't back.
+			run_t up;
+			up.partner( 200, { 0.0f, 600.0f, 0.0f } );
+			up.runner( 44, { } );
+			up.runner( 45, { 5.0f, 0.0f, 30.0f } );
+			up.runner( 200, { 5.0f, 0.0f, 30.0f } );
+			up.flies( up.m_runner, 31, 45 );
+			up.pair( 40, -1 );
+			up.carried( demos::carrier_kind_t::bridge, 46, 60 );
+			play_t onto( up );
+			if( onto.m_states.empty( ) || onto.tie( ).m_kind != tie_kind_t::sync || onto.tie( ).m_end < 44 ) {
+				onto.m_run.print( "onto" );
+				return false;
+			}
+			bool stands = true;
+			for( std::int32_t runner = 31; runner <= 50; ++runner )
+				stands = onto.holds( 44, runner );
+			return ok && !stands;
 		}
 
 		bool test_play_ready( ) {

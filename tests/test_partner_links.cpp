@@ -704,7 +704,7 @@ namespace p2sr::tests {
 			const bool    through = wait && wait->m_made == 921 && wait->m_used == 928 && std::strcmp( wait->m_gates[ 0 ].m_name, "blue portal 2" ) == 0 &&
 			                     wait->m_gates[ 0 ].m_open == 893 && std::strcmp( wait->m_gates[ 1 ].m_name, "blue portal 1" ) == 0 && wait->m_gates[ 1 ].m_open == 921;
 			// both walking to the exit, side by side: no contact.
-			return keeps( demo, 619, 685, 703 ) && has_join( demo, "airlock_2" ) && through && !contact_near( demo, link_side_t::wait, 1085, 1108 );
+			return keeps( demo, 619, 684, 703 ) && has_join( demo, "airlock_2" ) && through && !contact_near( demo, link_side_t::wait, 1085, 1108 );
 		}
 
 		bool flings_other_way( const replay_demo_t& demo, const demos::robot_track_t&, const demos::robot_track_t& ) {
