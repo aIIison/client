@@ -303,7 +303,17 @@ namespace p2sr::tests {
 			demos::read_server_ticks( demo.data( ), demo.size( ), ticks );
 			const bool told = ticks.size( ) == 3 && demos::demo_tick_at( ticks, 113 ) == 3 && demos::demo_tick_at( ticks, 125 ) == 60 && demos::demo_tick_at( ticks, 1 ) == 0 &&
 			                  ticks[ 0 ].m_acknowledged == 2;
-			if( !silent || !told )
+			// the last packet's tick is read behind a text (16, "a") too (#1553).
+			add_packet( demo, 2, 63, { }, 12 );
+			bit_writer_t text;
+			text.put( 16, 6 );
+			text.put( 'a', 8 );
+			text.put( 0, 8 );
+			text.put( 4, 6 );
+			text.put( 133, 32 );
+			std::copy( text.m_bytes.begin( ), text.m_bytes.end( ), demo.end( ) - 12 );
+			const bool behind = demos::last_server_tick( demo.data( ), demo.size( ) ) == 133 && demos::last_server_tick( nullptr, 0 ) == -1;
+			if( !silent || !told || !behind )
 				return false;
 
 			const auto recorded = []( std::uint32_t slot, std::uint32_t players ) {
@@ -361,7 +371,22 @@ namespace p2sr::tests {
 			if( !lag )
 				std::printf( "    command lag: host %d guest %d none %d\n", demos::command_lag( commands, host ), demos::command_lag( commands, guest ),
 				             demos::command_lag( commands, none ) );
-			return lag;
+
+			// a guest's late packet: its client's clock ran off the server's,
+			// and what ran in between is spread over its commands.
+			const std::vector< demos::server_tick_t > spike{ { 1, 1010, 1002 }, { 2, 1013, 1006 } };
+			std::vector< demos::demo_moment_t >       moments( 2 );
+			moments[ 0 ].m_tick         = 1;
+			moments[ 0 ].m_command_tick = 1009;
+			moments[ 1 ].m_tick         = 2;
+			moments[ 1 ].m_command_tick = 1017;
+			demos::take_server_ticks( moments, spike );
+			const bool ran = moments[ 0 ].m_command_tick == 1009 && moments[ 1 ].m_command_tick == 1012 && demos::ran_tick( spike, 1004 ) == 1011 &&
+			                 demos::ran_tick( spike, 1006 ) == 1012 && demos::ran_tick( spike, 1002 ) == -1 && demos::ran_tick( spike, 1007 ) == -1 &&
+			                 demos::ran_tick( { }, 1004 ) == -1;
+			if( !ran )
+				std::printf( "    command lag: a late packet's moment at %d, its shot at %d\n", moments[ 1 ].m_command_tick, demos::ran_tick( spike, 1004 ) );
+			return lag && ran;
 		}
 
 		// #856: the recording player's pings, countdowns and taunts from a
@@ -716,13 +741,23 @@ namespace p2sr::tests {
 			const bool updated = demos::read_carried( later.data( ), later.size( ), carried ) && carried.size( ) == 1 && at( 0, 1110, 1.0f, 2.0f, 3.0f, 90.0f ) &&
 			                     at( 0, 1116, 8.0f, 2.0f, 3.0f, 100.0f );
 
+			// #1573: a moved cube comes back into view with no props of its
+			// own: it is where it was, not in its class baseline's cell.
+			std::vector< std::uint8_t > back = demo_bytes( "mp_coop_laser_2", 200 );
+			add_carry_start( back );
+			add_carry_packet( back, { 1100, -1, true, 513, { 4.5f, 2.0f, 3.0f }, 90.0f, -1 } );
+			add_carry_packet( back, { 1110, -1, true, -1, { -1.0f, 0.0f, 0.0f }, 0.0f, -1 } );
+			add_carry_packet( back, { 1120, cube, false, -1, { -1.0f, 0.0f, 0.0f }, 0.0f, -1 } );
+			add_frame( back, 7, 200 );
+			const bool returned = demos::read_carried( back.data( ), back.size( ), carried ) && carried.size( ) == 1 && at( 0, 1120, 36.5f, 2.0f, 3.0f, 90.0f );
+
 			std::vector< std::uint8_t > single = demo_bytes( "sp_a1_intro1", 10 );
 			add_frame( single, 7, 10 );
 			const bool alone = !demos::read_carried( single.data( ), single.size( ), carried ) && carried.empty( );
-			if( !( first && second && cells && others && updated && alone ) )
-				std::printf( "    partner carried: read %d (%zu) first %d second %d cells %d others %d updated %d alone %d\n", read, carried.size( ), first, second, cells,
-				             others, updated, alone );
-			return first && second && cells && others && updated && alone;
+			if( !( first && second && cells && others && updated && returned && alone ) )
+				std::printf( "    partner carried: read %d (%zu) first %d second %d cells %d others %d updated %d returned %d alone %d\n", read, carried.size( ), first, second, cells,
+				             others, updated, returned, alone );
+			return first && second && cells && others && updated && returned && alone;
 		}
 
 		bool test_names( ) {
@@ -3291,7 +3326,7 @@ namespace p2sr::tests {
 			const bool                        every = demos::decode_usercmd( full.data( ), full.size( ), command ) && command.m_number == 7 && command.m_tick == 99 && command.m_angles.m_x == 10.5f &&
 			                   command.m_angles.m_y == -90.0f && command.m_angles.m_z == 0.0f && command.m_forward == 175.0f && command.m_side == -175.0f && command.m_up == 0.0f &&
 			                   command.m_buttons == ( button_forward | button_jump ) && command.m_impulse == 201 && command.m_weapon == 5 && command.m_weapon_subtype == 3 &&
-			                   command.m_mouse_x == -12 && command.m_mouse_y == 34 && command.m_unknown_3e == 0 && command.m_unknown_40 == -300 && command.m_unknown_42 == 1 &&
+			                   command.m_mouse_x == -12 && command.m_mouse_y == 34 && command.m_used == 0 && command.m_used_through == -300 && command.m_unknown_42 == 1 &&
 			                   command.m_unknown_44 == 9;
 
 			// nothing there: every field 0. 17 bits, as the game writes it.

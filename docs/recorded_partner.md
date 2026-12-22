@@ -1,1390 +1,571 @@
 # Recorded partner: playing like with a real player
 
-The plan for practising a coop map with a partner played back from a board run's demo
-(#848). Today's feature (#797, `src/features/recorded_partner/`) starts Solo Co-op on one map. The
-other robot runs the demo's recorded inputs through the engine's command source (#796) for its
-view, shots and uses, and each server tick it is placed where its run was, with the game's own
-movement for it off, the way p2-practice plays a partner (#1108, #1129, below). Without the
-engine's placement it doesn't play at all, and `p2sr_status` says why. It follows the session's chamber
-changes (#854), and the player picks their robot (#855). What it drops lands where the
-run's did (#914). This document covers what each build-out step changes and
-why. The steps are separate issues, listed at the end. The game behaviour it relies on is in
-[docs/re/coop.md](re/coop.md#a-recorded-partners-timing-pings-and-taunts-848) and
-[docs/re/demo_playback.md](re/demo_playback.md).
+Practise a coop chamber alone, with the other robot played back from the demo of a board run. The
+code is `src/features/recorded_partner/`; the demo readers it uses are in `src/features/demos/`.
+Practice only, as Solo Co-op is.
+
+- **One player, one `Replay`** (`replay.h`): it reads a demo, puts it on the server's clock and feeds
+  it to one split-screen player through the engine's command source. `RecordedPartner` owns the
+  partner's Replay and keeps the session, the board's demo, the settings, the scoreboard name and
+  what the HUD shows. The test mode's drive ("Testing", below) has Replays of its own.
+- **Each tick the partner is placed where its run was,** and the game then runs the run's command from
+  there: its view, shots, uses, crouch and next step are the game's own.
+- **It has a body:** it takes the next step only if our game lets one. If not it stands there, and
+  goes on the moment it can. It keeps what the player still needs of it, and waits for the few things
+  it can't see for itself.
+
+What the game does with a second split-screen player, its pings and what a demo says of them is in
+[re/coop.md](re/coop.md#a-recorded-partners-timing-pings-and-taunts-848) and
+[re/demo_playback.md](re/demo_playback.md).
+
+## Words
+
+- **P**: the partner. **R**: the runner, our player. "The run's R" is the one in the recording.
+- **Track tick** `t`: a tick of P's recording, on the run's server clock. `p(t)`: where P is placed
+  for it (`path_at`).
+- **On the ground** at `t`: P has a ground entity in the packet of `t + 1`, which shows what ran up to
+  the tick before it. A guest's demo has a packet only every 3 or 4 ticks, so its ground comes from
+  the host's demo of the run (`demos::take_grounds`). A robot on stairs, a slope or a lift is on the
+  ground while it moves up and down.
+- **At rest in a funnel** (`rests_at`): P hangs still in a funnel that ends at a wall or a ceiling, and
+  its crouch key and its body agree (a crouch it has begun goes on by itself and can take it through a
+  portal there). It can wait here, so everything below takes it as on the ground, with the funnel for
+  its floor. Only where P's place says how far along R is, or what they touch, it isn't: they hang there
+  together.
+- **World ground**: ground entity 0. It can't be missing, so nothing checks it. Next to a portal a
+  robot stands on the portal's own copy of the world round it (`CPSCollisionEntity`), which the track
+  reads as 0 too.
+- **Step** `t`: the move from `p(t-1)` to `p(t)`.
+- **Flight**: a longest run of ticks not on the ground. Its **takeoff** `a` is the ground tick before
+  it, its **landing** `L` the one after (none when the track ends in the air). A funnel ride is part of
+  a flight, up to where P is at rest in it.
+- **Stands**: P stays placed at `p(t)` and gets no commands but its crouch and view.
+- **Released**: P isn't placed and gets no commands; the game's movement has it.
 
 ## What a recording holds
 
-Each runner of a coop board run uploads their own demo. The partner plays from the demo of the
-player who was its robot, as `Boards::partner_demo` picks it today. The measurements are from
-board demos copied out of the archive (docs/re/coop.md, "A recorded partner's timing").
+Each runner of a coop board run uploads their own demo. The partner plays the demo of the player who
+was its robot (`Boards::partner_demo`), and reads the other one's too when the board has it.
 
 | What | Where in the demo | Notes |
 |---|---|---|
-| Inputs, every tick | `dem_usercmd`: angles, moves, buttons, impulse, mouse (#795) | each carries its `tick_count`, the server's tick the client meant it for |
-| The server's tick | every packet starts with `NET_Tick` | the same ticks in both runners' demos |
-| Position and view | each packet's command info | the recording player's own view, as their client predicted it |
-| Key binds of the radial menus | `dem_consolecmd` `+mouse_menu`, `+mouse_menu_taunt` | the ping or taunt picked from them is **not** recorded |
-| The other robot, portals, cubes | the packets' entity updates | read for the runner's taunts (#856) and what they carried (#914) |
+| Inputs, every tick | `dem_usercmd`: angles, moves, buttons, impulse, mouse | each with its `tick_count`, the server tick the client meant it for |
+| The server's tick | `NET_Tick`, at the start of every packet | the same ticks in both runners' demos |
+| Position and view | each packet's command info | the recording player's own, as their client predicted it |
+| Pings and taunts | the packets' messages and entities | their menu key is recorded, the pick isn't |
+| The other robot, portals, doors, buttons, objects, bridges, funnels, lasers | the packets' entity updates | what the player's client was sent |
 
-The host's demo has a packet every tick, and its commands' `tick_count` equals the server's tick.
-The guest's demo has a packet every 3 or 4 ticks, starts 170 to 270 server ticks later than the
-host's (it joins after the load), and its commands run 0 to 5 ticks ahead of the last packet
-(median 1 to 2). The run's server ran a guest's commands later than their `tick_count`, a
-round trip after it (#912, below).
+The host's demo has a packet every tick, and its commands' `tick_count` is the server's tick. The
+guest's has one every 3 or 4 ticks, starts 170 to 270 ticks later (it joins after the load), and the
+server ran its commands a round trip after their `tick_count`.
 
 ## The timeline: the server's clock
 
-**Before #852:** the server's tick since the level started was lined up with the demo's own tick,
-counted back from the demo's end by the run's final time. A demo's own ticks don't follow the
-server's one for one: the difference changes while the game waits for the start
-(docs/re/demo_playback.md, "Switching sides"). Within a run it is nearly steady, but the demo's
-end sits 1 or 2 ticks off it, one run in 30 moved by 20 ticks, and a demo that starts less than
-its run's time before its end had its start clamped to its first tick (Catapults' WR: 9 ticks
-early).
+Everything is on the run's server clock: `to_run_clock` puts a command on the tick the run's server
+ran it (its `tick_count` plus the demo's lag) and a packet's position on the tick of the command before
+it, as that is what the client had predicted up to. A guest's positions take their packets' server ticks
+(`demos::take_server_ticks`): its client's clock runs a few ticks off the server's.
 
-**Since #852:** the partner's command for a server tick is the recorded command whose
-`tick_count` is the same distance into the run. The run's start is on the server's clock too: the
-last packet's `NET_Tick` less the run's final time, as `WatchedRun`
-(`src/features/demos/watched_run.cpp`) already counts a coop board run. In Solo Co-op the
-level's start is ours. Every recorded command then runs on the server tick it was made for, with
-no demo-tick conversion. Pull-backs use the same clock: a packet's position is keyed by the
-`tick_count` of the last command before it, as the position a client records is its own
-prediction up to that command (not the server's position at the packet's `NET_Tick`, which is
-behind it by the guest's lead).
+- **The lag** (`demos::command_lag`): every packet names the newest command the server had by then. The
+  fewest ticks late in each second of packets, and the median of those over the run. A host's demo and
+  a Solo Co-op recording have 0.
+- **The run's start** is where its own challenge mode timer started (`fNumSecondsTaken`). A guest's demo
+  can lack it, or have only one from before a restart: then the other robot's demo of the same run
+  gives it (`share_timer`; the same run when the last packets are within a second, `same_run`). With
+  neither, it is the last packet's tick less the 16 a board demo goes on after its run (`demo_tail`) and
+  the run's time, or the first packet; the first packet too for a guest that recorded on for longer.
+- **Our game's side:** our timer's start stands for the run's start (`timer_started`). From there each
+  tick of the track is where the run's timer had counted as many ticks as ours (`timer_ticks`), less
+  what P has waited.
+- **Between two packets** the path is a curve through both with the velocity at each (`path_at`,
+  `moment_velocity`), on no axis past either: one who stopped at a wall doesn't go into it. Across a portal each side goes on with its own velocity. Which steps are portal
+  trips comes from the robot's own trip count (`mark_trips`): around it, a step that is shorter through a
+  pair than straight, as a trip isn't always faster than a player. A gap of more than 30 ticks (a load) isn't filled in.
 
-In the game (Windows, the test's player standing still, so the partner gets stuck where the run
-needed the other robot) the pull-backs on Catapults' WR went from 108 to 95, the first 60 ticks
-into the run instead of 20. On Doors, whose demo's two clocks agree, nothing changed (65 and 68).
-Most pull-backs come from the world not being the run's, which steering (#853) is for: with it,
-Catapults went from 95 to 16 (below).
+## Loading a track
 
-**A guest's demo without the timer (#954).** The partner's run starts where the run's challenge
-mode timer did (#916, below). A guest's demo usually carries that timer (the host player's
-`fNumSecondsTaken`), but not always. On Laser Crusher's WR (9.41, Nate & Lathil), the guest's demo
-begins at server tick 412, after the timer started at 384, and has no timer value at all. Its run
-was then placed by the run's time before the demo's last packet, clamped to its first packet:
-412. That put the partner 28 ticks (0.47 s) ahead of the run. It landed at 1.80 s on our timer
-instead of with the other robot, and reached the flags 26 ticks early. With a player in the other
-robot, anything there that waits on the partner could finish early too.
+`Replay::load` reads it on a thread of its own, so nothing here runs in a frame: P's demo, then the
+other robot's (the timer, gates, carriers, laser strikes, outcomes, its robot's track and P's ground),
+then the map file from the game's own folder, read only. From these it finds, in this order:
 
-Since #954 the partner also gets the other robot's demo of the run (`Boards::partner_demo` keeps
-one download per robot). When its own demo has no timer, it takes the start of the other demo's
-timer (`share_timer`): both demos have the same server ticks, and the two are of the same run when
-their last packets are within a second (`same_run`). The WR's two demos show it: both robots touch
-the ground at server tick 522 to 523, 138 to 139 ticks into the run. Without the other demo, or
-with one of another run, the partner keeps the old placement.
+1. what P's path needs of the world: flights and their items (`build_body`);
+2. the links: what P waits for that its body can't see (`build_links`);
+3. the ties: what R uses of P's (`build_relations`).
 
-In the game (Windows, hidden run of `tests/game/test_drive_laser_crusher.cfg`: blue driven from
-Nate's demo, the recorded partner orange from Lathil's):
+R's track is their own demo's, carried on with what P's demo saw of them after it ended
+(`continue_track`). Without that demo it is P's view of them, which has gaps. Without the map file
+there are only the object links.
 
-| Laser Crusher | Before | After |
+## Placement
+
+- **Every server tick** `Replay::place` puts P at its place for that tick, with the run's velocity,
+  through `EngineBridge::place_player`. The game's movement stays on: the command it then runs makes the
+  next step, the crouch and the touches on the way, as the run's player had them. Turned off, a crouch
+  never finishes and P ends each tick one behind.
+- **A step longer than `jump_reach`** (64 units a tick: a portal, going back) is a teleport, drawn
+  without the motion in between.
+- **Leaving the ground** P gets the rise its run has over the next step (`give_rise`): the game puts a
+  player just over the floor who isn't rising fast back down.
+- **Fails closed:** without the engine's placement or command source there is no partner, and
+  `p2sr_status` says why. A placement the game refuses mid-run stops it with a notice.
+- **The view** is set each frame where the client draws P (`EngineBridge::set_view_angles`,
+  `drawn_tick`, `view_between`): both robots belong to one client, and P's model and gun aim with that
+  client's view of it. It is the packets' view, evenly from one to the next, at once across a portal.
+  `player_tick` is P's newest command's tick; the server sometimes runs one fewer than ticks.
+
+## Partner timing
+
+`recorded_partner_timing`, on the Practice screen and in Settings. A change while P plays takes effect at
+the next level start.
+
+- **Adaptive** (`adaptive`, the default, and any other saved value): everything below.
+- **Exact** (`strict`, the saved value): the run on its own clock. No links, ties or body: P walks
+  through shut doors, is put beside a player in its way (`clear_of`) and never waits, so no wait is
+  shown. After its recording's last command it stands where it is. Its outcomes, portals and objects are
+  the same, and nothing kills it either.
+
+Without the hull trace (`EngineBridge::sweep`; its signature not found) the timing is Exact, and
+`p2sr_status` says so.
+
+## The partner's clock
+
+`Replay::advance`, once per server tick. P's track runs at one tick per tick or not at all; there is no
+slowing down before a wait.
+
+1. **Ties** follow what R does (`watch_ties`), and **links** near P's place are watched until they pass
+   for as long as their lag says.
+2. **Lateness is taken back** where the recording loitered: with the next link free, P skips from where
+   its run stood waiting (within `loiter_reach`, 32) towards that link's block tick. Never past the
+   recording's own time and never past a tie.
+3. **The floor** under P gone: it is released, also while something else holds it there.
+4. **Each step** is asked for in turn: a tie, then a link, then the body. The first that says no stops P
+   there. The step a tick ended on is asked for on that tick, as its command goes out then, and not again
+   on the next: P's own shot in that command may have moved the pair it goes through.
+
+A player who does the run's half on time sees the run's partner tick for tick. A late one makes P late by
+exactly its waits.
+
+**The laser beat** (`off_phase`). A laser thinks every 3 ticks, and what it touches depends on which tick
+that is. When what P holds is about to turn a laser on something the run struck, P plays at 2/3 speed,
+at most `phase_lead` (60) ticks before, until our laser's think falls where the run's did. Only once P
+has our object in its hands.
+
+**Standing** (`idle`): no commands but crouch and view. It looks where its run looked, or at R within
+512 units, turning at most 1.5 degrees a tick; once it goes on, its view eases back over 15 ticks.
+
+## The partner's body
+
+`partner_body.{h,cpp}`: `build_body` finds what the path needs, `next_step` decides one step over a
+`body_world_t` that `Replay::body_world` fills from our game.
+
+### The step check
+
+P takes step `t` only if every line that applies passes, read from our game now.
+
+| What | Applies when | Passes when |
 |---|---|---|
-| Partner's run start | 412 (first packet) | 384 (the host's timer) |
-| Orange lands (eye below 100 units), ticks into our timer | 108 (1.80 s) | 136 (2.27 s) |
-| Blue lands | 133 | 133 |
-| Flags: orange, blue (server ticks) | 651, 677 | 676, 676 |
-| Run time | 564 ticks (9.40) | 564 ticks (9.40); the board's 9.41 |
-| Pull-backs | 9 | 5 |
+| **portals** | P's path jumps on the step | some robot's two live portals are both placed, one within reach of the recorded entry, the other of the recorded exit (`portals_serve`). No recorded portal there: not checked |
+| **runner** | the robots collide, also near portals | a hull moved from `p(t-1)` to `p(t)` doesn't hit R; on a portal step, a hull at `p(t)` isn't in R |
+| **bridge, door** | not a portal step, and no live linked portal within `portal_zone` of either end | the same hull hits none of our light bridges, and none of the doors and moving parts P goes past in the state they are in at `t` |
+| **floor** | P is on the ground at `t`, and not on the world | a slab moved down under `p(t)` hits anything but P |
+| **funnel** | P rides a funnel at `t` whose portal the recording has | the portals its stretch came out of serve, and its projector is on |
 
-In the WR orange lands a tick after blue (by its positions every 3 ticks); here 3 ticks after. The
-Lasers WR's guest demo has its own timer and is unchanged: start 321, 1096 ticks, the same portals.
+The bridges, the doors and R are all that blocks P, as only those can differ from the recording. The
+world can't, and the error of a track filled in between packets would hold P at a wall it only grazes.
+Loose objects don't block it. What P starts in never holds it, or it could not get out, and doesn't
+hide the others.
 
-## Behaving like a real player
+**Doors.** P goes past a door on the step its path passes the door's middle, within `gate_reach`. The
+door's state there is its last change before that step (its animation, its rate, whether it moves), not
+its open and close times: those take turns with the changes, and an open idle counts as a close. A door
+of ours that has been in that state as long as the run's had, give or take `max_step` (4) ticks, isn't
+in the way. A door whose model moves collides through the `phys_bone_follower` entities it owns, which
+have no name, so those are swept too.
 
-| What it does today | Why | Fix |
+**The hulls**, and why (the constants are in `partner_body.h`):
+- **The sweep** is 13 to each side (`body_half`: the player's 16 less 3 for the track's error), from 19
+  up (`body_lift`: one over the step height, so stairs and floors are never hit) to 71, or 35 crouched.
+  Blocked means it hits something it didn't start in.
+- **Against R** it starts at the feet, or P coming down on R would be in their head first; at
+  `body_lift` when P stood on R in the run. What is left of P's width is pushed off R sideways
+  (`beside`), never up or down. R is in the way when P's step hits them where they are and still does with
+  R's own move in the tick taken off its end: one who flies ahead as fast isn't, nor one who comes at P.
+- **The floor's slab** is as wide as the player and the track's error (19), moved from 18 above
+  (`floor_over`) to 18 under the lower end of the step: a plate that carries P up moves in the same tick,
+  and a hop that lands between two packets has none on the floor (Team Retrieval's 926 is 9 over it).
+  Starting in something says nothing (the door beside it): then the player's own width decides, then the
+  sweep's. A bridge is looked for only 8 deep (`floor_under`), as another one may lie 14 under a missing
+  one; one out of a portal is also there when that portal serves, as it lies as far off the run's as that.
+- **A floor P lands on** isn't checked on its first `max_step` steps unless it is a bridge: a moving part
+  comes a tick or two off the run's. Nor on its last `max_step`: P may already be on the next one.
+- **A floor beside a linked portal** (`portal_zone`, 72: a portal's half height, the hull's half width
+  and 2) may be at the other end, where no trace from here finds it: it is there too when that pair
+  serves.
+
+**The gel** under a move isn't checked: gel lands elsewhere each time, and P would wait for a drop that
+never comes. The gel link waits for what brings it.
+
+### Stand or go
+
+For the track tick `T` P is on, after the ties and links:
+
+- **On the ground**, `T`'s floor goes away: released at once. One that hasn't been there since P came
+  onto it (a lift the player's button starts) is waited for, `outcome_late` (6) ticks.
+- **At rest in a funnel**, the funnel goes away: released at once, unless step `T+1` is free.
+- **On the ground**, step `T+1` fails: stand, with that line as the reason. `T+1` is off the ground: the
+  jump check. Else go.
+- **In the air**, step `T+1` fails: released. Else go.
+
+### The jump check
+
+P can only stand on the ground, so it looks at the whole jump at its takeoff (`takeoff`). A flight's
+items are found at load: every portal trip and funnel in it, every door it goes past, and its landing
+when that isn't the world. Each has a verdict, from the recording alone:
+
+| Item | **required**: the run's P saw it before it jumped | **trusted**: R made it only after that |
 |---|---|---|
-| Starts off its run by a few ticks | the demo-tick timeline (above) | the server's clock (#852) |
-| Drifts, then jumps back | small differences add up; a pull-back is a teleport with the recorded velocity | steer instead of jump (#853, below) |
-| Misses buttons | drift at the moment of `+use`, or a press on the wrong tick | the server's clock; a hard sync on each `+use` (#853) |
-| Portals land elsewhere | a portal's trace starts at the eye: a few units or a tenth of a degree off moves the portal or fails it | a hard sync on each shot (#853) |
-| Drops a cube in the wrong place | our physics carries it on after the drop | the run's path from the drop to its rest (#914, below) |
+| a trip, a floor in a portal | both portals of the pair were there at `a` | else |
+| a funnel, a floor on a bridge | the portals it came out of were there at `a`, and its projector was on | else |
+| a floor on R | the run's R at `a` was within 32 of where it was at `L` | else |
+| a floor that is a moving part, or hangs on one (`moveparent`) | what set the part going came at or before `a` | else |
+| a door | its state there began at or before `a` | else |
 
-Steering, pull-backs and hard syncs below were removed by #1129: placement on its run every tick
-replaced them ("1:1 with p2-practice", near the end). They stay here as the record of why.
+**Ignored:** a pair of P's own that it finishes in the air, a door P's own press opens in the air, any
+other floor (the recording doesn't say when it came), and what the recording can't describe, which is
+logged once.
 
-**Steering (since #853):** within the pull-back distance, each tick sets the partner's velocity
-to the recorded one plus the distance left over 4 ticks (`steer_velocity`), through the engine's
-teleport with only a velocity. It gets there without a visible jump. Beyond the pull-back distance
-it still moves back at once, as before, and only that counts as a pull-back. Where the recorded
-path crosses a portal (a step faster than a player can move) it isn't steered: the portal moves
-it, and a portal it missed leaves it beyond the distance. The recorded path between a guest's
-packets (every 3 or 4 ticks) is filled in along a straight line (`path_at`), for both the steering
-and the pull-backs.
+P stands at the takeoff when
+- a required item isn't there now. A door is, when ours has the recorded state, or when the hull's
+  sweeps along the steps past it are free: one that is open already doesn't hold P. A moving part is, when
+  ours has been on its way as long as the run's;
+- a trusted item isn't there and R isn't **in time** ("Ties") to make it (reason `ready`). Not asked for
+  one that needs a portal R only places once P is through another they made for this jump: with that one
+  there, R is at it;
+- a light bridge is across the flight that the run's R had ended by then, and ours won't be gone in time;
+- R stands still in the way of a step of the flight, and not where the run's R stood at `a`. One who
+  moves will have moved on.
 
-**Hard syncs (since #853):** when the engine asks for a recorded command that presses `+attack`,
-`+attack2` or `+use` (held in it, not in the command before), the partner is first put on the
-recorded path where the command before left it, with the command's own view angles, and its
-velocity. Its command then runs, so the shot or use starts from the recorded eye. Each command
-syncs once, though a batch's older commands come again. A batch of several new commands is synced
-for its pressing command before any of them runs; in Solo Co-op a batch holds one.
+So what the run's partner could see, ours has to see. What it trusted its partner for, ours trusts them
+for once they are in place. A trusted jump can fail, as between two people.
 
-In the game (Windows, the WR's orange partner, the test's player standing still as in #852;
-`tests/game/recorded_partner_catapult_1.cfg` and `recorded_partner_laser_crusher.cfg`):
+### The fall
 
-| Run | Jumps back before | After | Partner's portals before | After |
-|---|---|---|---|---|
-| Catapults | 95 | 16 | blue at (-2912.0, 256.0, 127.6), run tick 508; blue at (-2816.0, 287.2, 127.4), 657 | 3 hard syncs; blue at (-2912.0, 256.0, 127.6), 508; orange at (-3149.2, 83.8, -2.1), 597; none from the press at 656 |
-| Laser Crusher | 98 | 10 | blue at (3040.0, -1254.2, -72.0), 627 | 3 hard syncs; blue at (3040.0, -1255.5, -72.0), 627 |
+**Released** (`let_go`), P keeps its speed and the game moves it, crouched and with the view it had. Its
+clock stands and its outcomes don't fire. A body still on the ground when its flight begins isn't
+released: it stands at its takeoff.
 
-The run's own portals aren't in what the client reads of a demo (above), so they can't be
-compared directly. The shots both runs fired land on the same spot (within 1.3 units). On
-Catapults the synced partner also placed the orange portal at 597 that the drifted one missed,
-and its press at 656 placed no portal where the drifted one re-placed its blue one; which of the
-two the run did needs the run's portals from the packets.
+- **It takes its jump up again** in the air (`takes_up`) once nothing is in the way any more: at the tick
+  of the same flight whose place is nearest to where the game carried it, within `jump_reach` and never
+  further on than it would be by now. Back on the ground it does so where it landed as the run's did (a
+  bridge that came a few ticks late). Two robots that bump lose a few ticks and fly on. Where the run's
+  robots touched in the air, R is in nobody's way.
+- **Otherwise it stays down** where it comes to rest, and it says in the chat what was missing. In challenge mode
+  the player resets then anyway. A run start, a restart or a savestate load puts it back on its track.
 
-**Where it looks (since #931):** each frame the partner's own view on the client is set to its
-run's view where the client draws it, as the test drive's is (`Replay::view`, below). The server
-already had the right view, from the replayed commands. But in Solo Co-op both robots are
-split-screen players of one client, and the partner's model and portal gun, as the other robot
-sees them, aim with that client's view of it, which nothing had set. It stayed where it was at
-the start, so the partner faced and aimed in one direction the whole run.
-`EngineBridge::set_view_angles` acts for the other split-screen player through
-`SetActiveSplitScreenPlayerSlot` ([engine_events.md](re/engine_events.md)).
+On the record's pace P never falls. A late player finds it standing at its takeoff: a fall there is a
+fault of the jump check.
 
-In test mode the partner checks its view once a tick against its run's view
-(`check_view`): on the server (its last command's), on the client, and the eye angles the server
-sent for it. For each it gives the mean and the most apart, the mean pitch and yaw offset, and
-which shift of up to 4 ticks comes closest (a lag). It prints them when the partner stops
-(`tests/game/test_drive_coop.cfg` turns it off at the end). Lasers, the WR's orange partner
-(hidden run, uncapped):
+### Nothing kills it
 
-| Partner's view, against its run's | Before | After |
+Its `m_takedamage` is 0 while its run plays (Exact too) and as the game had it once the partner is off
+(`EngineBridge::set_player_damage`). A turret's spread is random, and a run in which the partner dies is
+a run lost. A run whose partner dies itself is played like any other: P is placed on through it and at the respawn,
+and its portals close as the game closes a dead robot's (`demos::robot_track_t::m_deaths`,
+`close_portal_command`).
+
+## Ties
+
+What R uses of P's. `partner_relations.{h,cpp}`: `build_relations` finds R's touches of P's things at
+load, and says for each where P may stand so that our player can still make it. The same functions play
+them (`Replay::watch_ties`, `standing_tie`) and test them.
+
+**P's things**, each with the act that made it and the one that ended it:
+
+| Thing | Made by | Ended by |
 |---|---|---|
-| On the server | 0.42 degrees apart on average; no offset, closest with no shift | 0.40; the same |
-| On the client (what its model aims with) | 60.0 on average, 172 at most; it never moved | 0.00 |
-| Eye angles the server sent | 4.4 on average; closest one tick earlier (3.1) | the same |
+| P's portal pair | the shot that placed the later of the two | P's next shot of either |
+| R's own pair | R, so it has no sync | P's portal placed over one of its two; a pair P never ends isn't a thing |
+| a bridge or funnel out of either pair | as that pair | as that pair |
+| a gate P holds open | the press | the release |
+| P's body, where it stands | the first tick within 16 units of its place at the touch | moving further away |
+| an object P holds, or let go of and still moving | the pickup, or the drop | P moving more than 16 units from where R took it |
 
-The most apart on the server, 60 degrees, is likely a single tick at a portal crossing, where
-the run's view turns at once. The sent eye angles arrive a snapshot later and at 11 bits. The
-game's result (1097 ticks before, 1096 after) and every portal of both robots stayed the same.
+**R's touches.** One touch lasts from its first tick `k` to its last, with hops in between while the
+thing is straight below R. The recording and our game are asked the same:
 
-**What to send instead of inputs:** if a shot still lands elsewhere (the player's portals or a
-moving surface changed the world), placing the recorded portal outright needs the run's portal
-positions. Those are in the demo's entity updates, which the client doesn't read. The hard syncs
-come first. Reading portals from the packets is a later step, only if the hard syncs aren't
-enough in practice.
-
-## Ping
-
-A real partner's inputs reach the server late. On the host's screen this shows as:
-
-- the partner's actions take effect a few ticks after its client made them;
-- after a late packet, several of its commands run on one tick.
-
-What the game makes of it on the server side is already measured. The guest's clock runs 0 to 8
-ticks ahead of the server, and the coop spawn fix (#624, docs/re/coop_spawn.md) puts its respawn
-and drop on the server's clock.
-
-**Decision: the partner runs each command when the run's server did (#912).** #852 took a
-command's `tick_count` for the tick it reached the run's server. For the host it is; for a guest
-it isn't: the server ran a guest's commands a round trip later, 3 ticks on Buttons' and 4 to 6
-on Lasers' orange board runs (docs/re/coop.md, "A guest's commands run a round trip late"). Its
-recorded positions are already on the server's clock, so the partner pressed early against its
-own path: before the fix, a shot or a use was synced to the eye from 4 to 7 ticks before the
-run's and missed (Buttons' second room), and a cube was dropped from there. Every packet a demo
-got names the newest command the server had by then, so the demo says its own lag:
-`demos::command_lag` takes the fewest ticks late in each second of packets and their median over
-the run, and `to_run_clock` puts each command that much after its `tick_count`. A host's demo,
-and every Solo Co-op recording, measures 0. A demo whose packets name none of its commands runs
-as before. The player's own side still gets no latency: in Solo Co-op both robots are local
-split-screen players, and a delay of the player's own commands would only add input lag (Limits).
-
-In the game (Windows, the test's player standing still), with the orange board runs above: on
-Buttons (3 ticks late) every orange portal the partner can make lands where the run's did, the
-second room's floor portal 0.6 units off where it was about 10 before; the shot through blue's portals
-needs blue's. On Lasers (4 ticks late) all four orange portals land exactly, the first of them
-where it used to land 70 units off, and the reflection cube is picked up again and carried
-through the chamber, where before it stayed 2000 units away. Each sync moves the partner at most 8
-units. Left over: each cube the partner drops comes to rest 35 to 40 units further along its
-carrying direction than the run's, which stopped where it was let go. The run's server moved
-the guest's cube differently (it switched between its two carrying modes before each drop).
-#914 puts the dropped object on the run's recorded path (below).
-
-Approach informed by PortalRex/p2-practice (reference only, no code taken): its partner never
-replays commands; it places the robot, its portals and what it carries from the run's recorded
-server state, so a guest's latency never arises there. Ours keeps replaying the recorded inputs
-(#796, #852), so it lines them up with the server's clock instead.
-
-## What the partner drops
-
-**Before #914:** the partner carried and dropped objects with its inputs alone. Our server let
-the cube go on along the carry, where the run's server stopped it where it was let go (the guest's
-cube was switched to the other carrying mode before each drop, docs/re/coop.md, "What a coop
-player carries, in its demo"). On Lasers that left the reflection cube 36 and 42 units from the
-run's, off the laser's socket.
-
-**Since #914:** when the partner's demo loads, `demos::read_carried` reads what its runner carried
-from the demo's entities: the object, the last packet it was in hand, and its path (position and
-angles at each packet) from there until it slept, the other player took it or 10 seconds passed.
-`drops_from` makes each one a drop on the run's clock: from the tick after the last packet in hand
-to its rest. At a drop's first tick the partner finds our object (`match_entity`): the entity in
-the run's own index, when it is a carriable class within 96 units of where the run had it, else
-the nearest carriable one within that; none, and the drop is left alone. Each tick until its rest
-it is moved onto the run's path, with the run's angles and the path's velocity (the step between
-two packets, in between filled in along a straight line), and still at its end, through the
-engine's teleport (`EngineBridge::move_entity`, the slot the partner's own pull-backs use). It
-moves only what the run's partner carried, and only while the run's object settles. A restart or
-a savestate to an earlier tick looks for the objects again. Without the engine's teleport the drop
-goes where the inputs put it, and `p2sr_status` says so once.
-
-In the game (Windows, `tests/game/recorded_partner_drops.cfg`, the WR's orange partner on Lasers,
-the test's player standing still; where our cube rests just before the partner picks it up again,
-against where the run's slept):
-
-| Drop | Before | After |
+| Touch | In the recording | In our game |
 |---|---|---|
-| First, the run's at (-1792.2, -190.3, -557.5) | (-1814.3, -162.4, -557.5), 35.7 units off | (-1792.1, -190.3, -557.6), 0.1 units off |
-| Second, the run's at (213.9, -154.2, -557.5) | (253.3, -168.1, -557.5), 41.8 units off | (213.9, -154.2, -557.6), 0.1 units off |
+| through a pair | a trip of R's with that pair's portals near both ends | R went through it |
+| on or against a bridge | R's ground is the stretch, or a hit on its box | `m_hGroundEntity`, or a sweep of R's box, grown by 2, from its last place |
+| in a funnel | R's funnel is the stretch | `m_PortalLocal.m_hTractorBeam` |
+| through a gate | R meets the gate's place | the same |
+| on or against P | R's ground is P, or a hit on P | on top of P, or in the air within 2 units of it |
+| takes an object | R picks up what P's hands had | `m_hAttachedObject` |
 
-Our cube is the run's entity (104) both times, found 9.4 and 4.7 units from the run's at the
-drop. After the first drop the laser now reaches its socket (`lgrid_laser_socket_7_light` on and
-the socket counter up), until the partner picks the cube up again as the run did: in each of
-three runs with the fix, and in neither of two without it. The second drop powers nothing either
-way.
+**A hit** is a collision the recording doesn't name: R in the air, its box within `hit_reach` (8) of the
+thing's, coming toward it at `bump_loss` (100 units a second) or more, and that speed gone within
+`hit_gap` (4) ticks. Gravity takes 10 a tick, so only a collision does that. On the way out, with
+neither robot doing anything after it, a bump off P isn't a tie: robots crowd at the exit.
 
-Approach informed by PortalRex/p2-practice (reference only, no code taken), which places the
-objects a partner carries from the run's recorded state.
+**The ties.** A touch gives at most one of each:
 
-## Chamber changes
+| Tie | When | What P does |
+|---|---|---|
+| **keep**: "Keeping this for you" | P ended the thing after the touch began | stands on its last ground tick before that act, until R's touch is over, or as far along as the run's R was at that tick. A pair asks for as many trips as the run's R had made |
+| **sync**: "Waiting for your jump" | R touched it in a flight, and P made it during that flight | from the first ground tick after R's takeoff (none at rest in a funnel) to the touch, it is never further than R is along that flight |
+| **ready**: "Waiting for you to get in place" | P threw R an object; or it did the act of a keep or sync in the air, with no ground to stand on; or R goes through a pair once more after the keep | stands on its last ground tick before the act until R is in time for the touch |
 
-**Before #854:** the partner stopped on any map load that wasn't its map.
+- **The measure** is the record's pace: both push along a way they know and trust the other to be there. A
+  wait ends at once when what it waits for is there, and in doubt P goes. None is added for a player who
+  is behind.
+- **Along:** the nearest place on that stretch of the run's R's track within `ready_reach` (128), from
+  then on only forward and within the next half second of it. On a sync's flight only once R is in the
+  air and nearer to that flight than to the way before it: a hop before may come by the same places.
+  Any rhythm of hops will do. The run's R's track is one tick later than P's (`runner_lag`), and a tie
+  asks for its last packet up to P's tick (`known_at`): between two nobody knows how far they were.
+- **In time** for something the run's R did by a tick `t`: our R is somewhere on their track from P's tick
+  to `t`, or behind it by less than the slack, the ticks between that and P's need. One who is behind
+  and stands still where the run's R moved isn't on their way. And R has to have **got to** that place
+  (`got_to`): one who was nearer to it in the second before only came by it.
+- **A keep of a pair ends** when the pair was up and R's own shot took it down.
+- **A tie ends too** when R did without it: they stand near where the run's R came only after the touch,
+  and nowhere near where it was before.
+- **One try.** What P has ended it doesn't put back. In challenge mode the player resets.
+- **Not readable in our game** (a field or the sweep missing): its keeps hold nothing, and the log says so.
+- **Logged at load:** a touch that got no tie, with its tick and why. Mostly things made before R's flight
+  and not ended after the touch: there is nothing to wait for.
 
-**Since #854:** the partner belongs to the session, not to one map. A session starts with
-**With a recorded partner** on the Practice screen (Solo Co-op, practice mode, the feature on).
-While it is on, every coop map that loads arms the partner for that map, its run chosen as for
-the first: the Board tab's run for that map, else the WR. That covers:
+## Links
 
-- the game's own transition and a `changelevel`;
-- a chamber picked from the pause menu's chamber list (its `changelevel` keeps Solo Co-op);
-- a restart, the same map (unchanged);
-- **Next chamber** on the run-finished panel. It leaves the map for the menu first, which ends a
-  session, so the panel's Next starts the next chamber with a recorded partner again when the
-  session was ended by that menu and no map loaded since (`left_to_menu`). Without that, Next at
-  the menu would open the coop lobby, as Solo Co-op has no partner there.
+What P waits for that its body can't see, and what it opens for a moment only. `partner_links.{h,cpp}`:
+`build_links` reads them at load, `Replay::passes` asks each one in our game.
 
-The session ends when a single-player map or the menu loads, the mode goes to Run, the feature
-is turned off, or the Practice screen starts a map without a partner. The menu ends it only once
-a level of it has started, as the Practice screen's own start passes the menu before its load. A
-map without a demo of the partner's robot says so and plays without a partner. The session goes
-on, so the next chamber has one again.
+| Kind | P waits for | Goes on when |
+|---|---|---|
+| `portal` | one portal of R's, before a press of P's that starts a gel sprayer for a moment: the gel goes through it, no body does | the portal is there, or R is as near that place of their run as then |
+| `gate`, wait | a fizzler R switched off, before P goes through or shoots through it; a projector R switched on, before P uses its bridge or funnel | the gate has the values it had, for as long as the link's lag |
+| `gate`, ready | R near a timed gate, before P opens it for them | R is as near it as the run's was |
+| `press` | R's part of a press that needs every robot's ("Presses made together") | R's button went down, or R is as near it as the run's was |
+| `object` | an object R brought, or one the world drops on its own clock, before P takes it | ours is within 96 of its place, or R is as near it as the run's was |
+| `gel` | gel under a move only gel makes: a bounce, a run faster than walking | the sprayer runs with R's pair in its stream, or the paint is there |
 
-In the game (Windows, `tests/game/recorded_partner_chambers.cfg`): the WR's orange partner on
-Doors, the chamber finished and Next chamber to Buttons, then `changelevel` to Lasers. Each map
-read its own run's demo (419, 1081 and 1108 commands) and the partner moved through it.
+- **Each has** the tick it was made (`m_made`), the tick it was used (`m_used`), and its **block tick**
+  (`m_block`): P's last ground tick before that use, after P's last outcome and never before the run's
+  start. P stands there. In the air since its last act there is nowhere to wait: no link, whether to jump
+  is then the body's and the ties' to say.
+- **Made only after the block tick,** nobody could see it from there, and waiting for it would hold up
+  a player who is on time. How near R was then says the same: a press and an object go by that distance
+  (`as_near`). A gate has no such place, so it is no link; whether to jump is the body's and the ties' to say.
+- **Who made it** decides whether P waits: a gate whose last button or trigger was P's own is no link.
+  R's wins a tie within 6 ticks. Buttons and triggers are followed through the map's outputs
+  (`map_io.h`), up to 8 deep.
+- **The lag** (gates and gel, at most 60 ticks) is how long the thing had been so when P came. A door's
+  swing is why. A fizzler P only shoots through is off at once.
+- **Unreadable** in our game: not waited for, and logged.
 
-## Playing as orange
+Each time P stands at one the log says so ("stands at track tick 1069 ... for its press wait link"), and
+again when it goes on.
 
-The player picks their own robot (#855): Settings > Practice > Recorded partner, **You play** (Blue or
-Orange). The partner plays the other robot from the demo of the runner who was that robot. The
-setting key stays `recorded_partner_robot` and keeps its meaning, the partner's robot (`orange`,
-the default, is "You play Blue"), so a saved config keeps the same partner. Playing orange goes
-through `p2sr_switch_robot` (`in_forceuser`) at the level's start, so the player's robot is the
-second split-screen player. What follows from that:
+## The run's outcomes
 
-- **Spawn and team triggers:** the player is the orange robot's entity, with its spawn, the team
-  filters and the orange triggers and splits.
-- **View:** the full-screen view follows the controlled robot (#772).
-- **HUD and timer:** a coop run's time and splits belong to the run, not to one robot: the timer
-  compares against the run as a whole (the board's splits fold each player's half into one
-  checkpoint). The ghost is the one per-robot comparison: it follows the controlled robot, so
-  playing orange races the orange runner's demo.
-- **Scoreboard:** an orange partner is the second split-screen player, which joins as `split`.
-  Once the level has it, it is renamed after the runner (the name in the partner demo's header)
-  through the engine's `name2` setting, kept out of the game's config while renamed and given back
-  when the session ends ([docs/re/coop.md](re/coop.md#the-second-players-name-855)). A blue
-  partner is the first player, whose name is the player's own Steam name: it isn't renamed, as
-  changing `name` goes to Steam and the registry.
+What the run's P did to the world: buttons it pressed, objects it picked up and dropped, portals it
+placed. Its commands do most of it by themselves. What didn't happen in our game within a few ticks is
+done for P on that entity, so no chamber needs a rule of its own (`outcomes.cpp`).
 
-In the game (Windows, `tests/game/recorded_partner_orange.ps1`): playing orange with the WR's
-blue partner, on Doors and then Behind The Scenes in one session, the player was the second
-split-screen player (`in_forceuser 1`) at the orange spawn and stayed there while the blue partner
-played its run, the orange ground split fired, the ghost raced the orange runner's demo and the
-timer compared against the WR, and the player's arrival on the flags finished Doors. Playing blue,
-the WR's orange partner was listed under its runner on the scoreboard, and `name2` had its old
-value again after the session.
+**Reading them:**
+- **Buttons** (`demos::read_presses`): a floor or wall button (`CPropFloorButton`) or a used one
+  (`CBaseAnimating`, `CDynamicProp`) whose `m_nSequence` leaves its rest goes down, and comes up when it
+  returns. One tapped between two packets shows only in `m_nNewSequenceParity`, up by two.
+- **Whose:** a floor button is P's when the middle of P, or what it holds, was within 96 units
+  (`touch_reach`) and nearer than the other robot. A used one, when it went down up to 12 ticks (`use_lead`) after P's `+use`, the
+  nearest within 192 units of its eye (`use_reach`), also through portals. An unnamed button goes by its
+  entity and place.
+- **Objects** (`demos::read_carried`): the first packet in hand and the first out of it. One made during
+  the run (a dropper's cube) has no place in the demo, so while held it is taken to be 64 units in front
+  of the eye (`guess_held_path`).
+- **Portals:** the run's own portal gates with their place and facing.
+
+**Live** (`Replay::outcomes`):
+- **Listening.** 30 ticks before (`outcome_arm`) a VScript line adds outputs to our entity
+  (`OnPressed`, `OnUnPressed`, `OnPhysGunPickup`, `OnPhysGunDrop`) that fire `FireUser4` on an
+  `info_target` named `p2sr_outcome` with `p2sr <slot> <the run's entity> <1 or 0>`
+  (`relay_command`, `relay_heard`). The `entity_input` event carries it, so it needs no hook of its own.
+- **Landed:** heard from 6 ticks before the run's moment to 6 after (`outcome_early`, `outcome_late`).
+- **Done for it** otherwise, with P as the activator (`deliver_command`): `PressIn`, `PressOut`, `Use`, or
+  P's `ForceDropPhysObjects`. A floor button let go of and pressed again within 6 ticks is done on the run's
+  own ticks (`tapped`): between a guest's packets P's path stays on the button. A pickup or drop that is already so
+  (the game's own `m_hAttachedObject`, not what is near it) counts as landed.
+- **Missed:** passed over, or nothing of ours to do it on.
+- **A use names its thing:** the server uses what the command says its client found, so P's command names
+  our entity and our portal for the run's (`use_ours`, [re/input_hud.md](re/input_hud.md)).
+- **A shot or use the run's server had late** (a lag spike; the demo's lag is one figure for the run) waits
+  until P is where it was made (`demos::ran_tick`), then goes with its own view.
+- **The log** names each one, and at the run's end how many happened, were done for it and were missed.
+
+**What it holds.** The game's own hold carries our object. It is put back where the run's was once it was
+more than 128 units off (`held_reach`) for 4 ticks (`held_grace`), and at once after a teleport: through a
+portal of its own that missed, the object would stay behind the wall. It isn't moved while the hold has
+it, as a moved object turns with the view instead of with what it touches. Where the recording can't
+say where it was, it goes in front of P's eye, as far off as the run's (`held_in_front`). An object P
+hands over stays in its hands until R takes it, and P never takes one out of R's.
+
+**What it drops** is moved along the run's path, from the tick after the last packet in hand to its rest
+(`drops_from`), as our physics carries it on differently. Ours is the entity of the run's index when it is
+carriable and near enough (96 units; 512 for a dropper's cube that comes later), else the nearest
+carriable one within 96 (`match_entity`). None: left alone, as is every object P never had in its hands.
+
+**What it catches in flight** comes on a clock of the map's own that started at the load, not at the run's
+start. Where the run's object was when the demo first saw it fly, ours of that name is put with the run's
+speed (`fly`, `flight_start`), unless it is within 48 units already. A catch is one that flew 256 units or
+more and started far from P (`catch_hold`).
+
+## The run's portals
+
+Every portal of the run lands where the run's did: P's own shot when it comes within 48 units
+(`portal_reach`), the same one of the pair, else the run's is placed for it (`Replay::place_portal`).
+
+- **Placing it** is `prop_portal`'s `NewLocation` input with the run's place and facing, 6 ticks after the
+  run's moment: the last step of a shot's placement, without the shot
+  ([re/portal_placement.md](re/portal_placement.md)). At once when our shot went elsewhere
+  (`misplaced`). In time for P's own next step through that portal when that comes sooner (`m_needed`,
+  `due_tick`): P never falls for a shot of its own.
+- **Which portal:** the `prop_portal` of P's gun's linkage group with that number (`linked_portal`),
+  whether or not it was ever placed. When the game doesn't say, the one within 8 units of where our game
+  last placed it. With neither it is missed, and logged.
+- **A shot waits** up to 4 ticks while R is going into the pair it would move (`shot_until`,
+  `going_into`): a tick or two off the run's order, R would come out of the wrong portal. No longer than
+  P's own next step through that portal allows.
+
+## Presses made together
+
+Some doors open only when every robot presses: a group whose buttons all feed one thing, read from the
+map's outputs ([re/coop_presses.md](re/coop_presses.md)), and twin levers that hold only while they swing
+(`presses.cpp`).
+
+- **The other robot pressed first** in the run: P's press waits for theirs (a `press` link).
+- **Twins** are two movers whose moves are as long, within 4 ticks (`twin_slack`), opened within 30 of
+  each other, at least one by P's use. P's own that didn't move 4 ticks after its press, or whose twin
+  moved later than the run's lead and 10 ticks allow, is pressed again with `Open`: 3 times at most, 10
+  ticks apart (`Replay::press_together`).
 
 ## Pings, countdowns and taunts
 
-**What the game does:** the radial menus (`+mouse_menu`, `+mouse_menu_taunt`) send the choice to
-the server as a client command. A ping or countdown is
-`signify <name> <entity> <delay> <x> <y> <z> <nx> <ny> <nz>`, a taunt `taunt <name>`
-(`CRadialMenu_SendCommand`). The server's `CPortal_Player::ClientCommand` handles them: it fires
-`portal_player_ping`, starts the locator, and plays the taunt.
+A pick from the radial menus isn't recorded, but what the game sent about it is: `demos::read_signals`
+reads the runner's own out of the packets, and P sends each on its run tick as the second split-screen
+player's own command (docs/re/coop.md, "A partner's pings, countdowns and taunts in its demo").
 
-**What the recording holds:** the menu keys only. Across 300 coop board demos, 13 opened the
-ping menu and 8 the taunt menu, and none holds a `signify` or `taunt` command. A client command
-sent to the server isn't recorded. The choice does reach every client as the server's
-`portal_player_ping` event and as the robot's taunt animation, in the packets' game events and
-entity updates.
-
-**Played (#856):** when the partner's demo loads, `demos::read_signals` reads its runner's
-pings, countdowns and taunts out of the packets (docs/re/coop.md, "A partner's pings, countdowns
-and taunts in its demo"), and the partner sends each at the same run tick as the second
-split-screen player's own command:
-
-| In the demo | What the partner sends |
+| In the demo | What P sends |
 |---|---|
-| a countdown, or a ping with a delay: its `AddLocator` (user message 40) | `cmd<N> signify <name> -1 <delay> <position> <normal>` |
-| a plain ping: only its player's pointing condition, for a second | a `look` ping where the run's view points at that tick, found by a VScript trace from the partner's eye and sent back as the partner through a `point_clientcommand` |
+| a countdown, or a ping with a delay: its `AddLocator` message | `cmd<N> signify <name> -1 <delay> <position> <normal>` |
+| a plain ping: only its player's pointing condition | a `look` ping where the run's view points at that tick, found with a VScript trace from P's eye |
 | a taunt: the taunting condition and `m_szTauntForce` | `cmd<N> taunt <name>` |
 
-`<N>` is the partner's split-screen player (2 when the player is blue). A signal more than 3 ticks
-late (after a jump) is skipped; a restart or a pull-back to an earlier tick plays them again from
-there. A demo that isn't a two-player coop demo, or that can't be read to the end, gives none.
-The **Partner pings and taunts** row turns them off.
+One more than 3 ticks late is skipped.
 
-**Checking it:** `tests/game/recorded_partner_pings.cfg`. No board run with a partner who pinged
-turned up among the cached ones, so it was checked (Windows) with a demo recorded here: its
-recording player set to orange and saved as the board demo's cache file
-(`<data>/demo_cache/board_<id>.dem`, which the client takes as downloaded). A look ping at run
-tick 290, a plain ping at 353 and a `laugh` taunt at 657 each played as player 2; with the row
-off, none did.
+No board demo with a ping is at hand, so `tests/game/recorded_partner_pings.cfg` runs on a demo recorded
+here: a Solo Co-op run whose recording player is orange and pings and taunts, saved as the file the client
+takes for the board's download, `<data>/demo_cache/board_<id>.dem`.
 
-## Settings and UI
+## The session
 
-Settings > Practice > Recorded partner, as now, with:
+- **It starts** with **With a recorded partner** on the Practice screen (Solo Co-op, practice mode) or
+  **Practice with this partner** on a board row, and belongs to the player, not to one map: every coop
+  map that loads arms the partner for it, with the Board tab's run for that chamber, else the record.
+  A chamber without a demo of P's robot says so and plays without a partner.
+- **Next chamber** on the run-finished panel leaves the map for the menu first, which ends a session, so
+  it starts the next chamber with a partner again (`left_to_menu`).
+- **It ends** when a single-player map or the menu loads, the mode goes to Run or the feature is turned
+  off.
+- **You play** (Blue or Orange): P plays the other robot. The setting holds P's robot
+  (`recorded_partner_robot`; `orange`, the default, is You play Blue). Playing orange goes through
+  `p2sr_switch_robot` at the level's start: the spawn, the triggers, the view and the ghost are orange's,
+  the time and splits the run's. Changed while a session's chamber runs, it starts that chamber again
+  (`Client::start_partner`) with the robots swapped (`RecordedPartner::frame`).
+- **The scoreboard** shows an orange P under its runner's name, through the engine's `name2`, given back
+  when the session ends ([re/coop.md](re/coop.md#the-second-players-name-855)). A blue P is the first
+  player, whose name is the player's own Steam name: left alone.
+- **Savestates:** each slot keeps the clock, the state of the links and ties, and whether P was off its
+  track and why. Loading one puts them back.
 
-| Row | Kind | Default | Notes |
-|---|---|---|---|
-| You play | Blue / Orange | Blue | the partner plays the other robot; stored as the partner's robot (#855) |
-| Partner pings and taunts | toggle | on | the runner's pings, countdowns and taunts (#856) |
-| Partner timing | Meeting points / Strict | Strict | where it waits for the runner (#1425); also on the Practice screen |
+## What the player sees
 
-The pull-back distance and the pull-back notices went with the pull-backs (#1129).
+- **In the chat** P says why it waits or fell, as a line of its own (`RecordedPartner::chat`, words in
+  `partner_sync`). The line is local, never sent to a server, and carries the runner's name for either
+  robot, in P's robot's colour. Each line comes once a wait; a wait that goes on again for less than 0.10
+  is still the same one. Nothing is said when a wait ends, at a restart or in Exact:
+  - why its body stands, from 0.10 s on: "Waiting for your portals", "You're in my way", "Waiting for the
+    door", "A bridge is in my way", "I have nothing to stand on", "Waiting for the funnel", and the ties'
+    three. Once it fell, what was missing: "Fell, no portals", "Fell, you were in my way", "Fell, the
+    door was shut", "Fell, a bridge was in my way", "Fell, nothing to stand on" or "Fell, no funnel";
+  - after 10 s at a link (`cue_after`), what for: "Waiting for your portals", "for the fizzler", "for
+    your bridge", "for your press", "for the cube", "for you to pass", "for the gel".
 
-- **Practice screen (since #857):** on a coop map, a Recorded partner part of the card above
-  **With a recorded partner**: You play (Blue / Orange, the same setting as the Settings row) and
-  the run the partner plays (the Board tab's chosen run, else the WR): its runners and time, and
-  its demo's state (waiting for the board, downloading, ready, no demo of the partner's robot,
-  couldn't be downloaded). Showing it starts the demo's download, so the start is quicker.
-- **Board tab and finish screen board (since #857, per player since #1100):** while a recorded
-  partner is offered, each player of a coop run with a demo has **Practice with this partner**
-  (the target icon after their Watch and Video). It makes that run the chamber's chosen one (as
-  Compare does, so the timer compares against it too), sets You play to the other robot, and
-  starts the chamber with that player as the recorded partner. When the board doesn't say who was
-  which robot (older runs: no `p1_is_host`), the client first downloads that player's demo and
-  reads its sign-on (`Boards::demo_robot`, the same reading that fixes a run's roles once any of
-  its demos is downloaded); the chamber starts when it has, or a notice says it couldn't tell.
-  From the finish screen the chamber starts once the map is left, like its other actions.
+  With the client's chat off (its feature or the HUD), the line is only in the console: the client has no
+  way to print into the game's own chat.
+- **On the run-finished panel** the Splits tab lists P's waits in order: what for, our run's time when
+  it was over, how long.
+- **In `p2sr_status`:** `partner body: on track`, `stands (<reason>)` (a keep with its thing: `stands
+  (keep: funnel)`), `released (<reason>)`, `exact`, or `none`. The log's detail lines name each stand,
+  fall and jump taken up again with its track tick and server tick.
+- **Settings > Practice > Recorded partner:** You play, Partner timing. The
+  Session settings have the partner's switch (`tool_recorded_partner`).
+- **The Practice screen** has a Recorded partner part on a coop map: You play, Partner timing, the run it
+  plays with its runners and time, and its demo's state. Showing it starts the download.
+- **A board row** of a coop run (Board tab, finish screen) has **Practice with this partner** for each
+  player with a demo. It makes that run the chamber's chosen one, sets You play to the other robot and
+  starts. Where the board doesn't say who was which robot, that demo's sign-on does
+  (`Boards::demo_robot`).
 
-## Driving a player in test mode
+## Testing
 
-Since #915 one player's replay is its own unit, `Replay` (`src/features/recorded_partner/replay.h`).
-It covers everything above that concerns one player: the server's clock with the guest's lag,
-placement on its run, signals and drops. The partner plays through one Replay, and keeps
-for itself the session, the boards' demo, the settings, the scoreboard name and the notices.
-The engine bridge keeps a command source per player, so two Replays can drive both players at once.
+A player driven along the recording P comes from proves little: it is never late on its own, never
+elsewhere, never in the way.
 
-The test mode's `p2sr_test_drive` drives one player with a Replay of its own (`TestDrive`),
-for the showcase video and the game tests. It exists only under `-p2sr_test`:
+- **Unit tests** (`tests/test_partner_{body,clock,links,relations,sync}.cpp`): each rule on recordings
+  made in the test, with a fake game. With `P2SR_TEST_DEMOS` (a folder of `board_<id>.dem`) and
+  `P2SR_TEST_GAME` they also read the record demos; "partner relations record pairs" prints the ties of
+  every pair and side, and fails when a link or tie would stand P in the air.
+- **`tests/game/partner_full_runs.ps1`**: each chamber's record on both sides, one hidden game each. On
+  the record's pace a stand of more than 2 ticks, a fall or a finish more than 6 ticks behind fails.
+  - **The driven player has a body** (`-Drive body`, the default): it takes the next step of its run only
+    where our game lets it. `-Drive exact` places it on its run's clock, through whatever is there. It
+    knows of the other robot only what its own demo saw, plays its run and nothing else, walks through
+    the partner, and gets no cube that isn't where its run found it. It can die.
+  - **`-Late <ticks>`** makes it late for everything by as much.
+  - **`-Player`** drives it by someone else's slower run. Only the record's route has to work: the runs on
+    another one are listed in the script (`$otherRoute`, `$unsure`) and may end as **split**, the partner
+    standing for something that run never gives. **FAIL** and **fell** count against the partner.
+- **`tests/game/partner_off_recording.ps1`**: a player who does something else: absent, in the way, in
+  place but not shooting.
+- **`tests/game/partner_*.cfg`, `recorded_partner_*.cfg`**: one case each, what to expect at the top.
+- **A person playing it** is the only test of how it feels.
 
-```
-p2sr_test_drive <0|1> <demo file> [run ticks]   (a relative path is in the user data folder)
-p2sr_test_drive off
-```
+**Commands** for these tests; `p2sr_practice_partner <map>` starts a chamber with a partner as the
+Practice screen does, the others exist only with `-p2sr_test`:
 
-- It starts at the next level start of the demo's map and lets go on any other map.
-- It never takes the recorded partner's player.
-- A missing file, or a demo without inputs and positions, is refused with a console line.
-- **The run's clock (#916).** The run starts where its own challenge mode timer did:
-  `demos::read_runner` reads the first player's `fNumSecondsTaken` from the demo's packets
-  ([demo_playback.md](re/demo_playback.md#the-runs-own-timer-and-crouch-in-a-demo)).
-  - When our timer starts, that server tick stands for the run's start, so the run's elevator
-    and the time before its first move play too.
-  - Each tick after that, the run is where its timer had counted as many ticks as ours
-    (`Replay::timer_ticks`), so the two timers stay together.
-  - The recorded partner does the same with its demo.
-- Without the run's timer, the start comes from `run ticks` when given (as the partner's from
-  the board; the partner takes the other robot's demo's timer first, #954). Without them, a demo whose last command lies within a second of the partner's is of
-  the same coop run and shares the partner's clock, as both runners' demos have the same server
-  ticks. Otherwise the run starts at the demo's first packet.
-- **The view (#916, #919).** Each frame the client's view is set to the run's view where the
-  client draws its player (`Replay::view`, `EngineBridge::set_view_angles`,
-  `IVEngineClient::SetViewAngles`).
-  - That is the angles of the run's packets, which carry a portal's turn and the server's own
-    view changes. Between a guest's packets, its command's angles are used.
-  - The client draws its player between the last two positions it got, a server step (two ticks
-    in single player) behind the newest. The view goes with it: the run's view a step behind the
-    player's newest command, plus the time since that came, between the run's ticks
-    (`drawn_tick`, `view_between`). Where the run crossed a portal in that step, the view is the
-    newest, as the client shows the player past it at once.
-  - Before #919 the view was set only on frames where the server's tick moved, for the tick
-    after: it turned in 30 Hz steps and four ticks ahead of the player on the screen.
-  - Between two packets at most `max_step` apart, the view goes evenly from one packet's view to
-    the next's (#922); across a portal it is the next packet's at once. Single player's packets
-    come every two ticks, and the command between two of them holds the view of the packet
-    before: going through it, the view moved for one tick and stood still for the other (about
-    22 ms of each 33 ms step, then 11 ms still). Packets further apart are filled in with the
-    commands' angles.
-- **Steering and crouching (#916, #919).** Steering keeps the player's own vertical velocity and
-  pulls it toward the path. Before #916 it set the run's recorded velocity outright. Moments are 2
-  to 4 ticks apart, so that velocity held a jump's upward speed a tick before the jump. It lifted
-  the player off the ground without the jump, and a crouch held then finished in mid-air, which the
-  game doesn't allow from the ground.
-  - What a tick's steering added to the vertical velocity comes off it again the tick after
-    (`steer_velocity`'s `steered_up`). Before #919 each tick's pull piled onto the last: an
-    undamped spring that bobbed the player 4 to 8 units above and below the run in the air.
-- **The player's tick (#919).** The server sometimes runs one fewer command than ticks, so the
-  player's position is that of its newest command, a tick behind the server's
-  (`Replay::player_tick`). Steering, pull-backs and the view go by it. Before, at a fling's
-  1700 units a second that tick looked like 28 units of drift, and the player was pulled back
-  every ten ticks or so, each time standing still on the screen for two ticks.
-- **Hard syncs (#919)** put the player on the run only when it is more than a unit away
-  (`sync_reach`). A teleport isn't drawn in between, so the eye stood still for two ticks at
-  each one; a run that fires every few ticks synced every few ticks, each within a unit.
+| Command | Does |
+|---|---|
+| `p2sr_test_drive <0\|1> <demo> [run ticks] [other demo]`, `off` | drives a player from a demo from the next level start of its map (single player too), with the other robot's demo of the run read too as P's is. A relative path is in the user data folder. Without the run's timer the start comes from `run ticks`, else from P's clock when it is the same run |
+| `p2sr_test_drive_hold <0\|1> <ticks into the run> <ticks>` | makes the driven player wait there |
+| `p2sr_test_drive_adaptive <0\|1>` | the driven players have a body, as P has |
+| `p2sr_test_drive_swap_portals <0\|1>` | they shoot each portal with the other button |
+| `p2sr_test_partner_hold <ticks into the run> <ticks>` | makes P stand there |
+| `p2sr_partner_gates` | prints the run's gates |
 
-Every 5 seconds of the run it prints where its player is against the run. Each frame it compares
-the view the client drew with the run's where it was drawn, and its player's crouch with the run's
-player's (within 3 ticks). Each tick it measures how much its player's height against the run
-changed on the server (a steady drive keeps it). It prints a crouch the run's player didn't have,
-and the totals when the run ends or the drive stops. Then it compares the motion on the screen
-with the run's: every 1/60 s, how far the drawn eye moved up and across and how far the view
-turned, against the run over the same time (`compare_motion`; steps across a portal aren't
-counted). Frame to frame, it counts the times the drawn view stood still inside a turn: still
-frames between turning ones, while the run turned before and after (#922). It writes each frame
-to `logs/test_drive_<player>.csv` in the user data folder.
-The drawn eye and view come out of the world-to-screen matrix (`EngineBridge::drawn_view`).
-Solo Co-op draws the other player's view last, so in coop only the server's height is measured.
-
-In the game (Windows):
-
-- **Coop** (`tests/game/test_drive_coop.cfg`): the WR on Lasers (board 18.28), blue driven from
-  its runner's demo and the recorded partner playing orange.
-  - Both runs start at the run's timer start, server tick 321.
-  - The drive was 0.0 to 1.2 units off the run at each check. Both robots placed their portals,
-    the partner's cube lit the first laser socket, and both reached the end flags.
-  - The game's own result was 1096 ticks (18.26): the board's 1097 less one tick. Before #916 it
-    was 17.80. The run started 21 ticks late, at its last packet less its time.
-  - Crouch: none where the run's player had none.
-  - #919, uncapped: the game's result was 1096 ticks before and after. The player's height
-    against the run changed 0.92 units a tick on the server (root mean square), 1.52 before; 2
-    hard syncs teleported it instead of 9, and it was pulled back 4 times (2 before). Both
-    robots placed the same portals. The drawn view is orange's (see above), so it isn't compared.
-- **Single player** (`tests/game/test_drive_sp.cfg`): a board run of Triple Laser in challenge
-  mode (board 9.51).
-  - The run now starts at its timer's start, server tick 96, with the arrival elevator.
-    Before #916 it started at 250: packets before 150 open with `svc_Sounds`, not `NET_Tick`, so
-    their ticks weren't read, and the player was moved out of the elevator at the bottom.
-  - Our elevator is about 100 units behind the run's when the run's first command comes. The
-    drive pulls the player back 4 times on the way down, then it is 1.6 units off.
-  - It placed the run's portals and finished the chamber at 570 ticks (9.50): the board's 571
-    less one tick.
-  - Crouch: 4 frames, all where the run's player crouched too (the two portal crossings).
-  - #919, uncapped: 571 ticks (570 before). The drawn view was 0.16 degrees from the run's where
-    it was drawn on average and 2.1 at most (5.1 and 172 before). Every 1/60 s the drawn eye's
-    move was 1.44 units off the run's up and down (2.44 before) and 2.05 across (1.90), and its
-    turn 0.06 degrees (9.48). The largest are the elevator's ride down and the last portal.
-    1 hard sync teleported instead of 6.
-  - #922: the view stood still inside a turn 0 times (66 times, 1.09 s in all, with #921's view).
-    The drawn view was 0.10 degrees from the run's on average and 1.3 at most.
-- **Propulsion Flings** (`tests/game/test_drive_flings.cfg`, #919): FifthWit's board run (12.91,
-  774 ticks) in challenge mode.
-  - 775 ticks (774 before; repeated runs of one build differ by a tick). The same 12 portals.
-  - Pulled back once instead of 16 times, and 6 hard syncs instead of 37.
-  - Height against the run on the server: 0.24 units a tick, 3.3 at most (1.94 and 10.1
-    before: the bob).
-  - Drawn view: 0.67 degrees from the run's on average, 19 at most (3.0 and 69 before).
-  - Every 1/60 s: 0.83 units off up and down (1.52), 2.59 across (7.30), turning 0.84 degrees
-    (5.22); 32 steps more than 2 units off (125). What is left is the fling's start, where the
-    client snaps the player through the portal.
-  - #922: the view stood still inside a turn 0 times (118 times, 1.95 s in all, with #921's
-    view); turning 0.59 degrees off every 1/60 s. In both of its runs the player left the
-    ground for the last fling 8.3 units lower than the run for one tick, and the next shot's
-    hard sync put it back, so the height changed 0.64 units a tick on the server, 8.3 at most.
+A drive (`TestDrive`) prints every 5 s how far its player is from the run, compares the drawn view and the
+crouch each frame and the drawn motion every 1/60 s, and writes the frames to
+`logs/test_drive_<player>.csv`. The drawn view is read out of the world-to-screen matrix, which in Solo
+Co-op is the other player's, so there only the server's side is compared.
 
 ## Limits
 
-- **No real network.** Solo Co-op runs both robots as local split-screen players, so neither has
-  a latency or the prediction a guest has. A real one would mean a second game copy over a
-  loopback with a fake lag: a test setup, not something to ship.
-- **The partner reacts only at meeting points and dependencies.** It replays a run: if the player does something
-  else (another portal, standing where the run's robot didn't, a late button), the partner's
-  inputs no longer fit. Placement keeps it on its path. It waits only at meeting points and the
-  run's dependencies on the runner ("The partner's clock", below). An unnamed cube the player moves isn't
-  waited for.
-- **Cubes and other props** the partner carries follow the inputs while in hand, and one left
-  behind (by a teleport, or a pickup that didn't take) is put back in its hands (#1004); from
-  the drop to their rest they are put on the run's path (#914). An object the run's partner never
-  carried is never moved, nor one of ours more than 96 units from where the run's was (512 for
-  ours in the run's own index, a dropper's cube that comes later, #1009).
-- **Portals across a changed world:** placed on its run, it fires the recorded shot, but if the player's
-  portals or a moving surface changed what it hits, it lands where it lands. A portal of the
-  run's that doesn't land in our game is placed for it at the run's place (#1007, "The run's
-  portals", below); it stays missed only when the partner has no portal of that pair to move.
-- **A guest's recorded positions** come every 3 or 4 ticks; in between, the path is filled in.
-
-## The partner's clock (#1425)
-
-The partner waits only where a real partner would: at meeting points and at the run's known
-dependencies on the runner. Everything else plays on the recording's clock. The plan is
-[recorded-partner-plan.md](recorded-partner-plan.md) ("The partner's clock"); this pass covers
-challenge mode chambers. It replaced the guessed holds, Wait for me (#966), Skip ahead to me (#967)
-and the per-map `*.gates.json` lists.
-
-- **The track** (`partner_clock.cpp`, built on the loader thread): the map's meeting points
-  (RP1's `meetings/base/<map>.meetings.json`, shipped to `<core>/meetings/base`) give each
-  airlock, team door, hub door and exit with a met input. From both robots' paths in the partner's
-  demo (`read_robot_track`) each gets the partner's arrival, the run's meeting (both in their
-  boxes, plus the meeting's delay) and the runner's arrival. A track that ends before its exit
-  box stands in it from its last command, in either timing.
-- **Dependencies:** D1 the runner's portals it went through, each done once the runner's portal
-  of that pair is on the same surface over the run's (on its plane, the two openings
-  overlapping: less than 64 units across and 112 up and down apart), wherever on it the
-  runner's aim put it (#1464; before, only within 48 units of the run's exact spot, which a
-  player's own shot on Flings missed by 60); D2 a door, fizzler or mover on its
-  path opened through the map's I/O from a button the runner pressed (the map's BSP read from the
-  game install, read only); D3 twin levers the runner pressed first, and RP1's both-presses within
-  their window; D4 an object the runner carried last before the partner's pickup. Without the map
-  file or the runner's track, D2 and the meetings' runner times are left out (logged).
-- **The anchor:** `run tick = anchor_run + (server tick - anchor_server) - waited since`. A met
-  input re-anchors it: at the run's meeting, or, when the partner stood there first, at the
-  runner's arrival in the run, the partner standing on until its own (so the runner's later
-  steps line up and the partner doesn't wait for them again).
-- **Cues** (#1429): the **Recorded partner** HUD element (`hud/partner_sync_hud`, practice
-  layout, top centre) shows each meeting point the runner gets to with their delta to the
-  recording's runner there ("Airlock -0.40", from the runner tracks' arrivals), and while the
-  runner waits there first "Partner in 1.20", counting down; when a dependency before the meeting
-  holds the partner, the count runs to its catch up (none without the fade). After 10 s on a
-  dependency, "Partner waits for your portal" (or press, the way open, the object); when the wait
-  ends, "Waited for your portal 0.40" (0.10 or more). Meeting points, the wait that ended and
-  "Partner caught up" fade after 3 s. The run-finished panel's Splits tab lists the meeting
-  points against the recording, the partner's waits before each as pills.
-- **Catch up:** waiting on a dependency with the runner in the next meeting point for 1 s, the
-  partner fades out (`EngineBridge::set_player_fade`), is put at its arrival there, fades in
-  and waits for the meeting ("Partner caught up"). No effect at its feet. Without the fade there is
-  no catch up.
-- **Partner timing:** Strict (default) or Meeting points, on the Practice screen and in Settings.
-  Strict waits nowhere but the exit box above.
-- **Savestates:** each slot keeps the clock and the waits and puts them back on load.
-- **Retry from meeting point** (RP8, #1428): at the level's start and at each meeting point met
-  after it (not the exit; in Strict too), Practice takes an instant savestate of both robots into
-  a tenth slot (`practice::meeting_slot`, past the player's nine), with the partner's clock. The
-  Retry from meeting point bind and the pause menu's entry (Practice mode with a partner) load
-  it; without Instant savestates they say what they need. **Loop between meeting points** loads
-  it again each time the next meeting point is met, with the pass's time as a toast.
-
-Hidden game runs (Windows, 2026-12-19):
-
-| Test | What it showed |
-|---|---|
-| `partner_meet_late` (Lasers, blue held 300 at 470) | waited in airlock 1 from 679 to 937, stood 43 more for blue's run time; no portal wait after; finished 23.26 (WR 1097 + 300 ticks, within 2) |
-| `partner_meet_late_crusher` (blue held 300 at 60) | waited at the team door 594 to 912; finished 14.41 (564 + 300) |
-| `partner_meet_portals` (blue's portals 120 late) | waited 119 ticks before the crossing only; finished 20.26 (1097 + 120) |
-| `partner_flings_portals` (Flings, blue stops before its fling and fires both portals itself, the entry 60 units along the wall from the run's) | before #1464 it waited at 922 for good; now each portal opens its wait and it goes on after 122 ticks |
-| `partner_meet_catch_up` (blue undriven, put in airlock 1) | the portal cue, then caught up to airlock 1 with the fade and met there |
-| `partner_meet_early` (the partner held 30) | "Partner in 1.21", no wait at the meeting |
-| `partner_meet_strict` | no waits; at the exit on the recording's clock |
-| `partner_meet_savestate` | a load after the meeting put the partner back waiting in airlock 1 |
-| `meeting_retry` | waited in airlock 1 at 675; Retry loaded the level start's savestate (run tick 321 at server tick 96); waited in airlock 1 again at 675, then met at 933 and its savestate was taken |
-| `partner_flings` (Flings, #1458) | before: waited at the edge of airlock 2's unturned box (run tick 742), outside the game's trigger, for good; after: waited in airlock 2 at 748, met when blue came in at server tick 547, finished 12.96 (WR 12.98); on Strict 12.98, no waits |
-| `meeting_retry_loop` | from airlock 1 (met 933) to the team door (met 1440): two passes, 8.45 and 8.43 |
-
-## Inputs in any case, both robots' halves, a ball taken in, and holds that give up (#1000)
-
-Two holds the maintainer found waiting for good, a third found while checking the other maps,
-and the safety net under every hold.
-
-- **Wall Repulsion's first door** (`mp_coop_paint_walljumps`): the partner holds at run tick 865
-  for airlock 1's second door, two `func_door`s (`airlock_1-door2-door_lower` and `_upper`), and
-  at 1307 for the exit door. The airlock door opened in our game when both robots were inside,
-  but its input arrived as `open`, not `Open`. The game keeps one spelling of each string in a
-  pool that ignores case, the first one it saw. This map writes `open` in lower case first, as the
-  exit door's `SetAnimation` parameter, so every `Open` arrives as `open`. `opens()` compared
-  exactly, so the hold never opened. The exit door there is a `prop_dynamic` that opens with
-  `SetAnimation open`, which `opens()` didn't take either. Now names, inputs and the parameter
-  match in any case (`equal_without_case`, as the game's own input lookup does), and a door's entity
-  opens with `SetAnimation open` too. Scanned for other spellings of the opening inputs (open,
-  close, disable and the rest), 18 of the 55 coop maps' entities have one: all 8 of course 5,
-  Gel Maze, Crazier Box, Triple Axis, Bridge Testing, Turret Walls, Turret Assassin, Funnel Maze
-  and the hub maps. Seven of course 5 (all but Vault Entrance) open their exit door with
-  `SetAnimation`.
-- **Fling Crushers' first double button.** The start door opens when `counter_startdoor` reaches
-  2: each press of the two wall buttons (`button_fling_1`, `button_fling_2`) adds 1 and takes it
-  off again 2 s later, so two presses within 2 s open it, from either button. The WR's orange
-  made both, on `button_fling_1`, 6 ticks apart (pressed at 681 and 687; the door opened at 687).
-  A replay lands one of them (a guest's positions come every 3 or 4 ticks, and the slide down the
-  wall doesn't repeat), so the counter stays at 1. The player's half, `button_fling_2`, only
-  counts within 2 s of the partner's press, which comes at the run's moment with nothing waiting
-  for it. With Wait for me on, then, the partner waited at the door's hold (737) for good. #1000
-  had the partner wait for the player's half through an input gate in the map's gate list; #1004
-  removed it, as the partner's own double press now lands ("The run's outcomes", below), and the
-  player presses nothing. No other coop map has this counter (a scan of the 55 coop
-  maps' entities for buttons that take their press back after a delay). Four maps have buttons
-  both robots must hold at once (a `logic_coop_manager`): Doors, Vertical Flings
-  (`mp_coop_fling_1`), Flings (`mp_coop_fling_3`) and Infinifling. Their WR demos show no press of
-  the named ones (`race_button_*`, `button_fling_wall_timer_*`), and only the exit door holds on
-  Doors, whose pair are floor buttons that stay down while stood on.
-- **Bridge Testing's first door** (`mp_coop_wall_5`, `camera_door_7`) opens when the laser's
-  socket takes in the ball. The ball goes into a trigger by the socket, which puts a ball of its
-  own in the laser's way, and the unpowered catcher opens the door. The WR's orange carries the
-  ball through its own pair of portals, and the trigger takes it as it comes out: the ball's last
-  packet in hand is 1528, it is gone at 1531, and the door opened at 1535. In our game the first
-  portal of the pair (run tick 1341) can miss, because the conveyor's walls in the room move on
-  their own clock, not the run's. The partner is then pulled back across the wall at 1530 (673
-  units), still holding the ball. Our physics can't pull the ball through the wall, so it stayed
-  behind and never reached the socket. The door never opened, and the partner waited at 1553 for
-  good. #1000 had a pull-back take what the partner held along; since #1004 the held sync does it
-  for any object the run holds, pull-back or not ("The run's outcomes", below).
-- **The safety net** (gone since #1425: catch up at the next meeting point took its place). A
-  hold whose gate hasn't opened in our game let go 3600 ticks past the run's own lead there. The log names it: "gives up waiting for
-  door transition_exit_doorway_1 at run tick 737: it didn't open in 3640 ticks". The partner then
-  goes on with its run; past a door still closed, the pull-back moves it through.
-- **The other maps.** For the 10 coop maps with WR demos at hand (Doors, Buttons, Lasers, Laser
-  Crusher, Flings, Infinifling, Vertical Flings, Fling Crushers, Bridge Testing, Wall Repulsion),
-  every door, fizzler and mover hold's entity gets an input that `opens()` now takes from the
-  map's own outputs. So the live opening arrives whenever the gate opens in our game. The only
-  gate opened by something the partner carried and that vanished in its hands is Bridge Testing's
-  ball.
-
-Unit tests (`tests/test_partner_gates.cpp`): `test_hold_gives_up`, `opens()` in any case and
-with `SetAnimation open` in `test_hold_tick`, and, from the WR demos (`P2SR_TEST_DEMOS`, skipped
-without them), `test_wall_repulsion_doors` and `test_bridge_testing_ball` (since #1004 the held
-sync's). The Fling Crushers checks are #1004's.
-
-Hidden game runs (Windows, all with Wait for me on, blue replaying the WR's host half):
-- `tests/game/partner_wall_repulsion.cfg`: airlock 1's second door opened at server tick 666
-  (`open`), and the exit door at 1110 (`SetAnimation open`). The partner waited 0 ticks at both
-  and finished the run. Without the fix it stood in the airlock with the door open.
-- `tests/game/partner_fling_crushers.cfg` and `partner_bridge_testing.cfg`: since #1004, below.
-
-## The run's outcomes (#1004)
-
-The partner replays its run's inputs and positions; on top of them it now replays what the run
-did to the world. Its outcomes are every button it pressed (by touch or by use), every object it
-picked up or dropped and every portal it placed. When our game doesn't get the same effect
-within a few ticks of the run's moment, it is done for the partner on that entity directly, so
-every map plays out as in the run without per-map fixes.
-
-**Why Fling Crushers' second press missed, even with the hard sync.** `button_fling_1` is a
-`prop_floor_button` on the wall: it goes down while something touches its trigger, not on use, so
-the hard sync (newly pressed `+attack`, `+attack2` or `+use`) never puts the partner on its run
-there. The WR's orange slides down the wall past it, moving left and right (A from 680, D from
-683). Its demo shows the button down (sequence 3) at 682, up (1) at 685, down at 688 and up at
-691, with `button_timer_1` pressed at 682 and again at 688. A guest's demo has the player's
-position every 3 or 4 ticks; between them the replay draws a straight line, and steering spreads
-each correction over 4 ticks. That smooths the in, out and in again into one touch: in our game
-`button_fling_1` went down once (server tick 423) and up once (430), 7 ticks later, so
-`counter_startdoor` got one Add and stayed at 1. The touch that left and came back 3 ticks apart
-isn't in the inputs at all; it is in the positions the demo doesn't have.
-
-### Reading them
-
-- **Buttons** (`demos::read_presses`, `demo_presses.h`): each named `CPropFloorButton` (floor and
-  wall buttons, pressed by touch) and each named `CBaseAnimating` or `CDynamicProp` (pedestal
-  and wall buttons, pressed by use; doors excluded by name, `names_door`) whose `m_nSequence`
-  leaves its first value (its rest) goes down, and comes up when it returns. The run's own
-  entity walk is shared with the gate reader now (`walk_entity_packets` in `demo_entities.h`).
-- **Whose press** (`outcomes_from`, `outcomes.cpp`): a floor button is the partner's when the
-  middle of its robot was within 96 units of it (`touch_reach`) and nearer than the other robot,
-  whose positions come from the other demo (`share_outcomes`); its release is an outcome once its
-  press was. A use button is the partner's when it went down up to 12 ticks (`use_lead`) after the
-  partner's newly pressed `+use`, within 192 units of its eye (`use_reach`), the nearest one for
-  each use. Fling Crushers' orange: `button_fling_1` pressed at 682, let go at 685, pressed at
-  688, let go at 691, and `button_timer` used at 968; none of blue's `button_fling_2`.
-- **Pickups and drops**: the spans the run held something (`partner_held_t`, from
-  `demos::read_carried`), the first packet in hand and the first out of it. An object made during
-  the run (a dropper's cube) has no places in the demo: its class's baseline comes in a string
-  table update the reader skips. It is taken to be held 64 units in front of the eye
-  (`guess_held_path`); Buttons, Flings and Bridge Testing each have one such carry.
-- **Portals**: the run's own portal gates, its owner's (`portal_owner`), with the place and the
-  portal of the pair.
-
-### Live
-
-On the run's clock, like signals and drops, waiting with the holds (`Replay::outcomes`):
-
-- **Listening.** `outcome_arm` (30) ticks before an outcome its entity is set up to say when it
-  happens in our game, once a level. Through the console's `script` (a server command without
-  cheats, as for pings), a VScript line makes an `info_target` named `p2sr_outcome` and adds
-  outputs to our entity: a button's `OnPressed` and `OnUnPressed`, an object's `OnPhysGunPickup`
-  and `OnPhysGunDrop`, each firing `FireUser4` on the relay with "p2sr <slot> <the run's entity>
-  <1 or 0>" (`relay_command`). The `entity_input` event already carries every input
-  (`AcceptInput`), so the relay's arrive with no new hook (`relay_heard`). Our button is the one
-  named as in the run nearest its place (`FindByNameNearest`, 64 units); our object the one the
-  drops and the held sync use (`match_entity`), found by class near where we see it.
-- **Landing.** An outcome heard from `outcome_early` (6) ticks before the run's moment to
-  `outcome_late` (6) after it happened on its own. A portal of the partner's that lands within
-  `portal_reach` of the run's, the same one of the pair, is one too.
-- **Doing it.** Otherwise, `outcome_late` after the run's moment, it is done on that entity with
-  the partner as the activator (`deliver_command`, `EntFireByHandle`): `PressIn` for a floor
-  button's press, `PressOut` for its release, `Use` for a use button and for a pickup, the
-  partner's `ForceDropPhysObjects` for a drop. A pickup or drop already the case in our game (the
-  object near its hands, or not) counts as landed. Its echo through the relay is swallowed. A
-  portal is placed for it since #1007 ("The run's portals", below). One passed over by a skip or
-  a savestate jump is missed; going back in time, the outcomes come again.
-- **The held sync** replaces #1000's pull-back carry: while the run holds an object, ours is
-  where the run's was, as seen from the partner (`held_in_front`). Away more than 128 units
-  (`held_reach`) for 4 ticks in a row (`held_grace`: a guest's packets are 3 or 4 ticks apart, and
-  a portal moves the holder and the object at once), it is put back there, from the pickup's turn
-  to 4 ticks past the run's drop. Bridge Testing's ball, left behind a wall by a pull-back at
-  1530, is put back on the socket's side at 1535.
-- **The log** names each one ("its press of button_fling_1 (run tick 682) happened in our game at
-  run tick 684", "its press of button_fling_1 at run tick 688 didn't happen in our game by run
-  tick 694, so it is done for it") and, at the run's end, "of its run's N outcomes, A happened in
-  our game, D were done for it and M were missed". Test drives (`p2sr_test_drive`) sync their
-  outcomes too.
-
-It costs nothing when the partner is off: the `entity_input` listener returns at once, and the
-frame does nothing more. Practice only, as the partner is.
-
-The per-map `input` and `window` gates (#1000) and `mp_coop_fling_crushers.gates.json` are gone,
-and with them the cue "Partner waiting for your button" and `Replay::carry`.
-
-Unit tests (`tests/test_partner_gates.cpp`): `test_outcome_commands` (the console lines and the
-relay's parameter); from the WR demos (`P2SR_TEST_DEMOS`, skipped without them)
-`test_world_record_outcomes` (all ten maps' outcomes read and in order),
-`test_fling_crushers_outcomes` (the list names both presses, 682 and 688, and their releases; a
-replay hearing only the first does `PressOut` and `PressIn` for the rest) and
-`test_bridge_testing_ball` (the held sync puts the ball back past the wall).
-
-Hidden game runs (Windows, Wait for me on, blue replaying the WR's host half, no cheats, the
-player pressing nothing):
-- `tests/game/partner_fling_crushers.cfg`: the relay heard the partner's own first press of
-  `button_fling_1` (run tick 684, server 423: `button_timer_1` Press, `counter_startdoor` Add)
-  and its release (691). The second press didn't come, and at 694 it was done for it
-  (`PressIn`): `button_timer_1` Press, a second Add, and `transition_exit_doorway_1` opened at
-  server tick 434, 11 ticks after the first. The partner went on through the door. Later the
-  partner was pulled back 2456 units after a portal of its own went elsewhere, so its use of
-  `button_timer` (968) didn't happen; at 974 it was done for it (`Use`), the crushers stopped and
-  `transition_exit_doorway_2` opened.
-- `tests/game/partner_bridge_testing.cfg`: the partner's first portal of the pair (1343) missed
-  and was logged. Its pickup of the ball (1507) happened; pulled back across the wall at 1530,
-  the ball stayed behind, and at 1535 the held sync put it back in its hands (595 units), on the
-  socket's side. `camera_door_7` opened at server tick 1160, and the partner waited 114 ticks at
-  1553 and went on. The ball's drop (1531) found no object near the run's last place in hand,
-  behind the portal; a drop is now done without one (the held object is the one the held sync
-  keeps, else whatever the partner holds).
-- The ten maps in one game (a script since replaced by #1009's runner): Doors finished in 6.23 (the WR's
-  time). Of its five portals three landed, one landed 51 units from the run's (beyond
-  `portal_reach`, the same wall) and one (545) didn't come at all, after a put-on-run of 487
-  units. The next map's load came in the same frame as the command, before the test's
-  `map_loaded` wait was armed, so the run stopped there; the later maps now wait for
-  `level_start` alone. That game then wouldn't close (a process left with one thread), and the
-  test rig won't start a second game beside it, so the other eight maps weren't played. Their
-  outcome lists are checked from the demos (`test_world_record_outcomes`): Buttons a use of
-  `race_buttons`, a dropper cube's pickup and drop and 5 portals; Lasers two pickups and drops of
-  the cube and 4 portals; Laser Crusher 2 portals; Flings a press of `button_ball-button`, a
-  dropper cube's pickup and drop and 2 portals; Infinifling 3 portals; Vertical Flings 5 portals;
-  Fling Crushers its 2 presses and releases, a use of `button_timer` and 3 portals; Bridge Testing
-  two pickups and drops (the ball, then a dropper cube) and 8 portals; Wall Repulsion 2 portals.
-
-## The run's portals (#1007)
-
-Every portal of the partner's run lands where the run's did: its own shot when it lands within
-`portal_reach` (48 units) of the run's, the same one of the pair, else the run's portal is
-placed for it.
-
-**Why shots missed, even with the hard sync.**
-- **Doors, orange portal 1 at 545:** its `+attack` at 543 had the hard sync put the partner
-  where its run was at 542. The run crossed the floor portal there (a step faster than a player
-  moves), and the path at 542 is the near side, inside the floor portal (-9792.9 -981.0 -35.0).
-  Our partner was already through, at the ceiling's exit 487 units away, so the sync put it back
-  into the portal it had come out of, the shot hit nothing and the next frame pulled it back 474
-  units. The 564 shot then landed 51 units off: orange's first portal wasn't where the run's
-  was, so the second was fitted elsewhere on the same ceiling. A hard sync on a path that crosses
-  a portal now leaves the partner where it is when it is nearer the far side (`sync_side`), and
-  logs "through the portal its run crosses at run tick N already, so it is left there for the
-  shot or use".
-- **Vertical Flings, orange portal 2 at 751:** the hard sync at 748 put the partner 2.7 units
-  from its run, with the run's own angles (the run's portal faces yaw 289.42, the command's
-  -70.58), but the shot placed nothing. A trace along those angles from the partner's eye hits
-  the plane x = 64 at (64 28.7 -25.7), short of the run's ceiling spot (160 -96 -2). Nothing
-  but the unplaced portals is within 64 units of that point, and blue was 600 units away, so it
-  is the world; VScript's `TraceLine` may stop at what a portal shot passes, so this doesn't
-  show the shot stopped there. Unhindered, the line meets the ceiling about 49 units from the
-  run's portal, which sits on the ceiling's `info_placement_helper` (160 -96 -3): the run's shot
-  was drawn to the helper, ours placed nothing. Why isn't known; the placement below covers it.
-
-**Placing it** (`Replay::place_portal`, `outcomes.cpp`). `outcome_late` (6) ticks after the
-run's moment, a portal that didn't land is moved there through `prop_portal`'s `NewLocation`
-input, with the run's origin and facing (`m_vecOrigin` and `m_angRotation` from the demo's
-entity updates, `demos::gate_t::m_angles`). That input is the last step of a shot's placement
-without the shot: the portal opens and links to the other of its pair, but no `portal_placed`
-event, placement count or map output comes (`docs/re/portal_placement.md`). The line runs through
-the console's `script`, as the outcomes' other lines, with no hook (`place_portal_command`):
-- the partner's own portal of that pair is the `prop_portal` of its portal gun's linkage group
-  with that number (#1026, `linked_portal`): the player's active weapon, that
-  `weapon_portalgun`'s `m_iPortalLinkageGroupID`, and the first `prop_portal` with that
-  `m_iLinkageGroupID` and `m_bIsPortal2`, read through `EngineBridge::server_entity`
-  (`docs/re/portal_placement.md`). It is found whether or not our game placed it yet, and also
-  when it is one of the map's own (Bridge Testing's orange portal 1);
-- where the game doesn't say, it is the `prop_portal` where our game last placed it (the
-  `portal_placed` event's position, `Replay::portal`), found with `FindByClassnameNearest`
-  within 8 units (`portal_find_reach`);
-- with neither, it is missed and logged ("... didn't land in our game, and it has no portal of
-  that pair in our game to place").
-
-A placed portal counts as done for it in the outcome counts, and the log names it ("its orange
-portal 2 at run tick 751 didn't land in our game by run tick 757, so it is placed for it at 160.0
--96.0 -2.0 (90.0 289.4 0.0), its prop_portal 947 (its portal gun's pair)"). Nothing runs when the partner
-is off; practice only, as the partner is.
-
-Unit tests (`tests/test_partner_gates.cpp`): `test_portal_fallback`: the decision (landed, place,
-unplaced, missed), the console lines, the sync's side at a portal crossing (Doors' 542), and
-played replays: a portal landing 60 units off is moved, one never placed is found beside its
-pair, and one with no portal of the pair is missed with nothing run.
-
-Hidden game runs (Windows, Wait for me on, blue replaying the WR's host half, no cheats), one
-game per map. "Before" is the partner's portals whose own shot didn't land (each was missed
-before #1007); "after" is what is still missed:
-
-| Map | Partner portals reached | Own shot landed | Placed for it | Before | After |
-|---|---|---|---|---|---|
-| Doors | 5 | 4 (564 now lands, at 563) | 545, at 551 (687 units from where its shot went) | 2 (#1004: 545, and 564 51 units off) | 0 |
-| Buttons | 5 | 4 | 986, at 992 (2201 units from ours) | 1 | 0 |
-| Lasers | 4 | 4 | | 0 | 0 |
-| Laser Crusher | 2 | 2 | | 0 | 0 |
-| Flings | 2 | 1 | 545, its first portal 2 (unplaced, beside portal 1) | 1 | 0 |
-| Infinifling | 3 | 3 | | 0 | 0 |
-| Vertical Flings | 5 | 4 | 751, at 757, its first portal 2 (unplaced) | 1 | 0 |
-| Fling Crushers | 3 | 3 | | 0 | 0 |
-| Bridge Testing | 2 (to run tick 1606) | 1 | | 1 | 1: 1343, its first of the pair, the run's two not 3 apart |
-| Wall Repulsion | 2 | 2 | | 0 | 0 |
-
-- Vertical Flings (`tests/game/partner_vertical_flings.cfg`): `NewLocation` reached orange's
-  `prop_portal` with the run's place and facing; blue, whose run flings through that portal,
-  was pulled back twice instead of 15 times (482 units at 765 before), and both robots reached
-  the exit door. Its prop_portals at the end: orange's 944 at (160 -96 -174) and 947 at
-  (160 -96 -2), as the run's.
-- Doors: the partner, through the floor portal already at 542, stayed there (the log's "through
-  the portal its run crosses"), and the exit door opened for the run.
-- The ten maps in one game didn't get past Doors (the next map's `level_start` didn't reach the
-  test's wait, and ten maps don't fit the test mode's 300 seconds), so the runs above used one
-  script per map; #1009's `tests/game/partner_full_runs.ps1` plays one game per map and side.
-
-## Full runs on the ten maps (#1009)
-
-Each of the ten maps of the world record coop runs, played whole in a hidden game twice: the
-partner as orange (blue driven by the test drive from the host's demo) and the partner as blue
-(orange driven from the guest's demo, the robots switched), with Wait for me and Skip ahead on.
-`tests/game/partner_full_runs.ps1` plays them, one game per map and side, and writes the table
-below from each game's log (`-Maps` and `-Sides` pick rows; `-Debug` adds the map's events,
-the portals and portal guns at the start and the end, the drive's log and a picture).
-
-**What was wrong, and the fix for each:**
-1. **A portal placed for the driven player didn't open the partner's hold for it.** A portal
-   placed through `NewLocation` (#1007) raises no `portal_placed` event, so a hold for the other
-   robot's portal stayed shut. A `prop_portal`'s `NewLocation` within `portal_reach` of a portal
-   gate's place now opens it (`moved_to`).
-2. **A tick or two behind the run out of a portal, the partner was pulled back across it**
-   (Flings 931, Fling Crushers 960, Vertical Flings 765 and 836, Wall Repulsion 629, Bridge
-   Testing 1455 and 1530). Within `crossing_late` (3) ticks of the run's crossing, while ours is
-   still at the near side, there is no pull-back or steering: it goes through. The held sync's
-   window grows by as much.
-3. **No VScript line ran with the partner as blue.** With the controls on the second robot the
-   console's lines are player 2's, and the server's `script` did nothing for them: no outcome
-   relay, no fallback, no portal moved. Every line now runs as `cmd1 script`, player 1's,
-   whichever robot is controlled (docs/re/coop.md).
-4. **A portal its own shot put elsewhere was placed late.** Doors' orange shot at 542 from inside
-   the floor portal landed 687 units off; placed 8 ticks late, blue came out of it after orange's
-   next shot had moved the pair (a 620-unit pull-back at 567). A shot of its own that lands more
-   than `portal_reach` from the run's place in the outcome's turn now has the portal placed on
-   the run's tick (`partner_outcome_t::m_misplaced`).
-5. **A use through a pair of portals wasn't an outcome.** Buttons' two lower `race_buttons` are
-   used through the floor portals beside them, so neither robot's use of them was found and our
-   half never pressed one: `timer_1` was never set and the dropper's cube never dropped. A use
-   now reaches its target straight or through a pair of portals open then (`use_distance`).
-6. **Objects made during the run had no places.** A class whose first entity comes during the
-   run (a dropper's cube) gets its instance baseline in an `UpdateStringTable` message, which
-   the demo readers skipped: Buttons', Flings' and Vertical Flings' cubes had no held or drop
-   paths, their pickups were guessed and their drops weren't put on the run's path (Flings' cube
-   fell off `button_ball-button`, the exit doors shut and the chamber never finished).
-   `CreateStringTable` and `UpdateStringTable` are read now
-   (`demos::DemoEntities::take_string_table`, docs/re/coop.md).
-7. **A pickup of an object that comes later in our game.** Buttons' dropper cube drops some
-   ticks later than in the run and was still 225 units above where the run took it, so its
-   pickup missed and orange waited 54 ticks at the exit door. Our object in the run's own index
-   is taken within `own_reach` (512 units), and one far from the run's pickup is put there before
-   it is picked up for the partner.
-
-**The twenty runs** after the fixes (Windows, hidden games, one per row, 2026-12-11). Ticks are
-the run's; "driven" is the other robot, played by the test drive from its own demo. Waits are
-server ticks the partner waited at holds for the driven player.
-
-| Map | Partner | Finished | Time (WR) | Outcomes: landed / done for it / missed | Pull-backs (256+) | Hard syncs (256+) | Holds given up | Waited | Driven pull-backs (256+) | Clean? |
-|---|---|---|---|---|---|---|---|---|---|---|
-| Doors | orange | yes | 374 (374) | 4 / 1 / 0 | 4 | 2 | 0 | 0 | 2 (606@567) | no: 567, below |
-| Doors | blue | yes | 375 (374) | none in its run | 3 (618@567) | 0 | 0 | 1 | 3 | no: 567, below |
-| Buttons | orange | yes | 1054 (1054) | 7 / 2 / 0 | 3 | 10 | 0 | 2 | 0 | yes |
-| Buttons | blue | yes | 1060 (1054) | 8 / 0 / 0 | 0 | 3 | 0 | 7 | 3 | yes |
-| Lasers | orange | yes | 1096 (1097) | 6 / 2 / 0 | 3 | 6 | 0 | 0 | 4 | yes |
-| Lasers | blue | yes | 1098 (1097) | 7 / 1 / 0 | 7 | 3 | 0 | 3 | 3 | yes |
-| Laser Crusher | orange | yes | 564 (565) | 2 / 0 / 0 | 6 | 2 | 0 | 0 | 0 | yes |
-| Laser Crusher | blue | yes | 564 (565) | none in its run | 0 | 0 | 0 | 0 | 6 | yes |
-| Flings | orange | yes | 779 (779) | 4 / 1 / 0 | 8 | 6 | 0 | 0 | 0 | yes |
-| Flings | blue | yes | 787 (779) | 4 / 0 / 0 | 0 | 0 | 0 | 9 | 8 | yes |
-| Infinifling | orange | yes | 631 (631) | 3 / 0 / 0 | 9 | 4 | 0 | 0 | 3 (501@759) | no: 759, below |
-| Infinifling | blue | yes | 631 (631) | 2 / 1 / 0 | 3 (501@759) | 0 | 0 | 0 | 7 | no: 759, below |
-| Vertical Flings | orange | yes | 823 (823) | 4 / 1 / 0 | 0 | 2 | 0 | 0 | 1 | yes |
-| Vertical Flings | blue | yes | 823 (823) | 2 / 2 / 1 (pickup 1103) | 0 | 2 | 0 | 12 | 0 | no: 1103, below |
-| Fling Crushers | orange | yes | 826 (826) | 5 / 3 / 0 | 4 | 6 (2460@963) | 0 | 0 | 1 | no: 963, below |
-| Fling Crushers | blue | yes | 832 (826) | 7 / 0 / 0 | 0 | 1 | 0 | 8 | 4 | yes |
-| Bridge Testing | orange | no | (1988) | 3 / 0 / 1 (portal 1343), to 1553 | 65 (632@1459, 675@1534) | 2 | 0 | stuck at 1553 | 52 (6 of 256+) | no: 1343, below |
-| Bridge Testing | blue | no | (1988) | 0 / 0 / 0, to 1537 | 0 | 1 | 0 | stuck at 1537 | 95 (6 of 256+) | no: 1343, below |
-| Wall Repulsion | orange | yes | 1055 (1055) | 2 / 0 / 0 | 12 | 3 | 0 | 0 | 2 | yes |
-| Wall Repulsion | blue | yes | 1058 (1055) | 4 / 0 / 0 | 2 | 1 | 0 | 3 | 12 | yes |
-
-The waits of 1 to 12 ticks are the partner holding for a portal or press of the driven player
-that came a few ticks later in our game than in the run (Wait for me doing its job); the run
-times stay within 8 ticks of the WR. No hold gave up in any row.
-
-**What isn't clean, and why** (not fixed in #1009; #1026 below takes each up):
-- **Doors 567 and Infinifling 759: a one-tick race at a portal.** The other robot falls into a
-  portal of the partner's pair (Doors: orange's floor portal 2 at 562 to 563; Infinifling:
-  orange's floor portal 2 at 758 to 759), and the partner's next shot moves one end of that pair
-  a tick or two later in the run (564, 761). In our game the shot lands one tick earlier (563,
-  760), the pair is gone before the other robot goes through, and it is pulled back about 500 to
-  600 units. A guest's demo gets the server's state every few ticks, so the run's tick for the
-  portal can be up to two ticks late, and its commands' lag (3 ticks) is one figure for the whole
-  run. The same happens with either robot as the partner. A fix would hold the partner's shot
-  while the other player is going into its pair.
-- **Vertical Flings blue 1103: a skip ahead outran a falling cube.** The driven orange stands at
-  the exit door from about run tick 1008, as it did in the run, and Skip ahead (on in these
-  runs) moved the partner from 1008 to 1072. Its second race button press at 957 made the
-  dropper's cube; 64 ticks of the world's time were skipped, so at 1103 our cube was still
-  788 units up in the dropper and the pickup missed. Its drop (1173) and the ball button's press
-  (1175) were done for it, and the chamber finished on the WR's time. With Skip ahead off it
-  wouldn't skip.
-- **Fling Crushers orange 963: a hard sync across a portal.** The run jumps into blue's wall
-  portal between 958 and 960 while pressing use; our partner, hard synced to its run at 951, 954
-  and 958 for those presses (each 1 to 2 units), stays at the near side, and the sync for the
-  use at 963 puts it through: 2460 units. Its use of `button_timer` (968) was done for it, and
-  the chamber finished on the WR's time.
-- **Bridge Testing 1343: neither portal of orange's pair placed yet.** Orange's first shot
-  (1343) places nothing in our game. Most likely the walls there, which move on the map's own
-  clock (the conveyors' `func_tanktrain`s), aren't where they were in the run at that tick: our
-  game's challenge mode timer stops after 22 ticks and starts again (`cm_timer_stop` with 22
-  ticks), so the run's clock and the map's differ from the run's by some ticks; not confirmed.
-  With no portal of the pair placed yet there is nothing to move: the gun's
-  two `prop_portal`s are both at the origin, the run's two weren't 3 apart (124 and 1093), so
-  which is portal 1 isn't known. Without it the ball (1507) can't reach its socket, `camera_door_7`
-  never opens and the partner waits at 1553 (1537 as blue); its pull-backs at 1459 and 1534 are
-  most likely the run's crossings of that missing portal. The driven robot's later portals and
-  pickup then fail too, with pull-backs up to 10467 units. Placing the first portal of a pair
-  would need each `prop_portal`'s pair and number, which VScript doesn't give; that is an engine
-  getter (out of this issue's scope).
-
-Unit tests (`tests/test_partner_gates.cpp`, `tests/test_demos.cpp`, `tests/test_practice.cpp`):
-`test_portal_moved_opens` (1), the through-a-portal test's `just_crossed` and a player a tick
-behind (2), the `cmd1 script` prefix in the portal and taunt line tests (3),
-`test_portal_fallback`'s misplaced shot (4),
-`test_use_through_portals` with Buttons' demos (5), `test_partner_carried`'s baseline sent in an
-update (6), `test_pickup_comes_later` and `match_entity`'s own index farther away (7).
-
-## The last five full runs (#1026)
-
-The rows #1009 left unclean, taken up one by one; the runner and its table are #1009's.
-
-**What was wrong, and the fix for each:**
-1. **Vertical Flings blue 1103: Skip ahead outran a falling cube.** A skip moves the partner's
-   run ahead, but the world's clock doesn't skip: the dropper's cube the run picks up at 1103
-   was still falling until 1102 (the run took it as it landed), so after a skip from 1008 our
-   cube was still in the dropper. The demo now keeps, for each pickup, the last packet that moved
-   the object before it (`demos::carried_t::m_moved`), and a skip gains no more than the object
-   lay still before the run took it, less `skip_lead` (`skip_landing`): here none, so it
-   doesn't skip.
-2. **Bridge Testing 1343: no portal of orange's pair to place.** The portal is now found by its
-   portal gun's linkage group (`linked_portal`, "The run's portals" above), read through a new
-   engine getter: `EngineBridge::server_entity` gives a `prop_portal`'s `m_iLinkageGroupID`,
-   `m_bIsPortal2` and `m_bActivated`, a `weapon_portalgun`'s `m_iPortalLinkageGroupID` and a
-   player's active weapon, looked up by name in the classes' data maps on both OSes
-   (`docs/re/portal_placement.md`). Orange portal 1 is placed for it at 1343 (our prop_portal
-   1095), the ball reaches its socket and `camera_door_7` opens on the run's time.
-3. **Doors 567 and Infinifling 759: the shot race.** The other robot goes into the partner's
-   pair just as the partner's next shot moves one of its portals; ours came a tick or two off
-   the run's order. A shot of the player's own now waits while the other player is going into the
-   pair (`going_into`: their middle closing on a portal fast enough to be within half a portal's
-   height of it in `shot_wait_most`, 4, ticks), then fires with the run's view
-   (`Replay::wait_shot`, `shot_until`), still counted as the run's portal (within
-   `outcome_late`). Going into the portal the shot moves (Doors' blue falling into orange's floor
-   portal 2 at 562), it waits until they are through, 4 ticks at most. Going into the portal that
-   stays, they come out of the new one: it waits only so as not to land before the run's portal
-   (Infinifling's blue comes out of orange's new portal 1 at 761; landed at 760 it is a tick
-   early, 501 units off). On Lasers at 776 blue's portal 2 lands at 777, the tick after, so
-   nothing waits; waiting until orange was through there cost the Lasers orange row in a first
-   pass. The test drive watches the other player for it too.
-4. **Fling Crushers orange 963: a hard sync across a portal.** The run's packets have it come out
-   of blue's wall portal at 960 (in at 958); ours, a few ticks behind, is still at the near side
-   when its use at 963 syncs it to the far side. A sync whose run came out of a portal at most
-   `crossing_late` ticks before, with the player still within `portal_slack` of where the run
-   went in, now follows the path through the portal: the step is measured from where the run went
-   in (`sync_through`), and the log says so.
-5. **Bridge Testing 1724: a ball caught in flight on the world's clock (the timer theory).** With
-   the portal placed, orange's next pickup missed: the run catches a `ball_fake` (1109) that the
-   map flings across the room every 300 ticks (`ptemplate_ball_fake`), on the map's own clock.
-   Our run starts at our challenge mode timer's start (which stops after 22 ticks and starts
-   again), so the map's cycle and the run's clock are about 100 ticks out of step with the run's:
-   ours passes the catch's place at our 1137 and 1437 (run ticks 1621 and 1921), the run's at
-   1722. A demo now keeps an object's flight in the `catch_window` (90) ticks before a pickup
-   (`demos::carried_t::m_coming`); a pickup whose object flew `catch_travel` (256) units or more,
-   far from the player, is a catch, and the replay waits, standing, at the last moment on the ground
-   between 90 and 30 ticks before it until one of our objects is within `catch_reach` (48) of
-   where the run's was there (`catch_hold`, a hold of kind `catches` that Wait for me's toggle
-   doesn't clear; it gives up after `catch_give_up`, 600, ticks). Orange waits 177 ticks there
-   and catches the next ball. The first ball (`ball_training`, rolling off its conveyor at 1507)
-   is a catch too and is in step with ours: its wait ends at once.
-
-**The twenty runs** after the fixes (Windows, hidden games, one per row, 2026-12-11; the six
-maps with a shot wait again after its last change). Ticks are the run's; "driven" is the other
-robot, played by the test drive from its own demo. Waits are server ticks the partner waited.
-
-| Map | Partner | Finished | Time (WR) | Outcomes: landed / done for it / missed | Pull-backs (256+) | Hard syncs | Holds given up | Waited | Driven | Clean? |
-|---|---|---|---|---|---|---|---|---|---|---|
-| Doors | orange | yes | 374 (374) | 4 / 1 / 0 | 4 | 2 | 0 | 0 | 0 pull-backs, 0 syncs | yes |
-| Doors | blue | yes | 375 (374) | none in its run | 1 | 0 | 0 | 1 | 3 pull-backs, 2 syncs | yes |
-| Buttons | orange | yes | 1054 (1054) | 7 / 2 / 0 | 3 | 10 | 0 | 2 | 0 pull-backs, 3 syncs | yes |
-| Buttons | blue | yes | 1080 (1054) | 8 / 0 / 0 | 0 | 3 | 0 | 27 | 4 pull-backs, 9 syncs | yes |
-| Flings | orange | yes | 779 (779) | 4 / 1 / 0 | 8 | 6 | 0 | 0 | 0 pull-backs, 0 syncs | yes |
-| Flings | blue | yes | 787 (779) | 4 / 0 / 0 | 0 | 0 | 0 | 9 | 8 pull-backs, 6 syncs | yes |
-| Infinifling | orange | yes | 631 (631) | 3 / 0 / 0 | 9 | 4 | 0 | 0 | 0 pull-backs, 0 syncs | yes |
-| Infinifling | blue | yes | 631 (631) | 2 / 1 / 0 | 0 | 0 | 0 | 0 | 7 pull-backs, 4 syncs | yes |
-| Lasers | orange | yes | 1097 (1097) | 6 / 2 / 0 | 3 | 6 | 0 | 0 | 4 pull-backs, 2 syncs | yes |
-| Lasers | blue | yes | 1098 (1097) | 7 / 1 / 0 | 8 | 4 | 0 | 3 | 3 pull-backs, 6 syncs | yes |
-| Laser Crusher | orange | yes | 564 (565) | 2 / 0 / 0 | 6 | 2 | 0 | 0 | 0 pull-backs, 0 syncs | yes |
-| Laser Crusher | blue | yes | 564 (565) | none in its run | 0 | 0 | 0 | 0 | 6 pull-backs, 2 syncs | yes |
-| Vertical Flings | orange | yes | 823 (823) | 4 / 1 / 0 | 0 | 2 | 0 | 0 | 1 pull-backs, 2 syncs | yes |
-| Vertical Flings | blue | yes | 825 (823) | 4 / 1 / 0 | 0 | 2 | 0 | 5 | 0 pull-backs, 2 syncs | yes |
-| Bridge Testing | orange | no | - (1988) | 5 / 3 / 0 | 65 | 8 | 0 | 181 | 23 pull-backs (256+: 2429@2173, 865@2239, 861@2357, 518@2583), 1 syncs | no |
-| Bridge Testing | blue | yes | 2200 (1988) | 4 / 0 / 0 | 2 | 1 | 0 | 212 | 70 pull-backs, 13 syncs | yes |
-| Fling Crushers | orange | yes | 826 (826) | 5 / 3 / 0 | 4 | 6 | 0 | 0 | 1 pull-backs, 2 syncs | yes |
-| Fling Crushers | blue | yes | 832 (826) | 7 / 0 / 0 | 0 | 1 | 0 | 8 | 4 pull-backs, 5 syncs | yes |
-| Wall Repulsion | orange | yes | 1055 (1055) | 2 / 0 / 0 | 12 | 3 | 0 | 0 | 2 pull-backs, 1 syncs | yes |
-| Wall Repulsion | blue | yes | 1058 (1055) | 4 / 0 / 0 | 2 | 1 | 0 | 3 | 12 pull-backs, 3 syncs | yes |
-
-**What isn't clean, and why:**
-- **Bridge Testing orange: the two levers at the end.** Orange's catch wait (5) puts it about
-  180 ticks behind its run, but the test drive plays blue on its run's clock alone, so blue gets to
-  the end's two levers (`lever_2b` for blue, `lever_2a` for orange; in the run they moved 10 ticks
-  apart, 1993 and 2003) and presses about 180 ticks before orange does. In our game `lever_2b`'s
-  knob then moves (server tick 1723, after orange's press at about 1690), `lever_2a`'s never
-  does, and orange waits at 2005 for it to the end of the row; blue goes on alone and is pulled
-  back across the map. The levers want the two presses close together. That's the runner's
-  stand-in, not the partner: a player waits for a partner who waits, and the blue row (the partner
-  as blue, the driven orange waiting for its own catch) finishes clean. Having the driven robot wait
-  at its run's holds too was tried and taken back: it lagged the partner by the difference of
-  their waits (blue's 145 ticks against orange's 181) and both rows stopped at the levers. Left for
-  later: a press the run made together with the other player's could wait for it, and press again
-  if its gate doesn't move. Done in #1032, which also found that orange presses both levers.
-
-Unit tests (`tests/test_partner_gates.cpp`, `tests/test_practice.cpp`): `test_skip_keeps_world_time`
-with Vertical Flings' cube (1), `test_portal_fallback`'s linkage lookup and its line (2),
-`test_shot_waits` with Doors' blue at 562 and a player going into the portal that stays (3),
-`test_fling_crushers_outcomes`' `sync_through` at 963 (4), `test_catch_waits` with Bridge
-Testing's ball at 1724 and `test_bridge_testing_ball`'s rolling ball (5). The engine getter (2)
-is checked in the game only. Linux: the getter's fields are found by name, with no Linux offset
-to add. `server.so` has the same fields, and Bridge Testing's orange portal 1 at 1343 was placed on
-its linkage group's portal in the game on Linux too (#1029, docs/re/portal_placement.md).
-
-## Bridge Testing's ball clock and end levers, Buttons blue (#1032)
-
-**What was wrong, and the fix for each:**
-1. **Bridge Testing's ball clock.** The `ball_fake` orange catches at 1724 comes on a cycle of the
-   map's own: it is made (`ptemplate_ball_fake`), falls into the pit under the room, where a
-   trigger kills it and makes the next one, about every 300 ticks, from the map's load. The
-   demo never sees one made (the player first sees it in flight), so the cycle can't be lined up
-   from the demo; the flight can. The demo now keeps the carried object's `m_iName`
-   (`demos::carried_t::m_name`), and `EngineBridge::server_entity` gives an entity's name
-   (`server_entity_t::m_name`, the field already noted as `entity_target_name`,
-   `docs/re/engine_events.md`). On the tick the run's kept flight before a catch starts
-   (`catch_window`), ours of the same name, the nearest, is put where the run's was with the run's
-   speed over its first `flight_speed_ticks` (6) ticks (`flight_start`, `Replay::fly`); ours
-   already within `catch_reach` is left alone, so a dropper's cube that falls in step isn't
-   touched. The catch's wait (`catch_hold`, #1026) then ends at once: orange's wait there went
-   from about 180 ticks to none in the twenty runs below.
-2. **The end levers.** #1026 had them as one per robot. They aren't: in the WR orange presses
-   both, standing between them with use spammed, `lever_2b` at 1992 and `lever_2a` at 2002; blue
-   never presses use in the whole run. Each lever (`func_door_rotating`, opened by use) holds its
-   state on `coopman_turret_door1` only while it swings, so the two must swing about as close
-   together as in the run. In our game the second press usually doesn't move `lever_2a` (in four of
-   this issue's five Bridge Testing runs with the partner as orange or the driven orange; why
-   wasn't found). A use isn't an
-   input, and a lever's first input (`Close`, from its `cancel_close` relay) comes only when it is
-   fully open, about 30 ticks after the press, so the holds also saw the levers late. Now
-   (`press_pairs`, `Replay::press_together`, `recorded_partner/presses.cpp`):
-   - two movers of one make (*twins*: their moves as long, within `twin_slack`, 4, ticks) that
-     opened within `pair_window` (30) ticks of each other, at least one by this player's use, are
-     a pair. A use belongs to a mover when it came up to `use_lead` ticks before the mover opened,
-     the eye within `use_reach`, and no other mover that started then is nearer the eye
-     (`own_press`): orange's use at 1992 is within reach of both levers, and goes to `lever_2b`,
-     the nearer;
-   - from `pair_watch` (120) ticks before the press, both are watched in our game (found by
-     name, then their place and angles each tick): one `moved_least` (1) unit or degree from where
-     it was first seen has started moving, and the holds for it end from then (`gate_moved`);
-   - its own mover that hasn't moved `press_late` (4) ticks after the run's did, counted on the
-     server's clock (a hold for that mover stops the run's), or whose twin moved later than the
-     run's lead and `pair_slack` (10) allow, is pressed again with `Open`
-     (`cmd1 script {EntFire("<name>","Open","",0,null)}`), `press_most` (3) times at most,
-     `press_gap` (10) ticks apart;
-   - a press the run made after the other player's press of its twin waits for that one to move
-     (a step hold before the press, `run_holds`);
-   - every hold on a mover with a twin watches it the same way (`has_twin`,
-     `Replay::watch_movers`), for the robot that presses nothing too: blue's hold at 2049 for
-     `lever_2b` waited 15 ticks for its `Close`, and now none.
-   Watching is limited to twins: a platform that moves by itself would end a hold at once.
-3. **Buttons blue's 26 ticks.** Not the blue partner's own: it waits only for what the driven
-   orange (the test drive, standing in for the player) does late, and that varies from run to
-   run (1066 to 1082 in this issue's runs). In the debug run: orange portal 1 at 986 is a long
-   shot through blue's portals that a few units of drift make miss, so it is placed for it at 992
-   (`outcome_late`), and blue's shot at 1006, which waits as long after it as the run did, waits
-   7 ticks; then the driven orange's catch of the dropper's cube comes 6 ticks late (its button
-   presses came a few ticks late), and so does `@exit_door`, where blue waits 6 ticks more. With
-   a player in orange's place these are the player's ticks, as with any partner. Left as is.
-
-**The twenty runs** after the fixes (Windows, hidden games, one per row, 2026-12-11). Ticks are
-the run's; "driven" is the other robot, played by the test drive from its own demo. Waits are
-server ticks the partner waited.
-
-| Map | Partner | Finished | Time (WR) | Outcomes: landed / done for it / missed | Pull-backs | Hard syncs | Holds given up | Waited | Driven | Clean? |
-|---|---|---|---|---|---|---|---|---|---|---|
-| Doors | orange | yes | 374 (374) | 4 / 1 / 0 | 4 | 2 | 0 | 0 | 0 pull-backs, 0 syncs | yes |
-| Doors | blue | yes | 375 (374) | none in its run | 0 | 0 | 0 | 1 | 4 pull-backs, 3 syncs | yes |
-| Buttons | orange | yes | 1079 (1054) | 6 / 3 / 0 | 2 | 10 | 0 | 31 | 1 pull-backs, 4 syncs | yes |
-| Buttons | blue | yes | 1080 (1054) | 8 / 0 / 0 | 0 | 3 | 0 | 27 | 3 pull-backs, 9 syncs | yes |
-| Lasers | orange | yes | 1097 (1097) | 6 / 2 / 0 | 3 | 6 | 0 | 0 | 2 pull-backs, 2 syncs | yes |
-| Lasers | blue | yes | 1098 (1097) | 7 / 1 / 0 | 7 | 4 | 0 | 3 | 3 pull-backs, 6 syncs | yes |
-| Laser Crusher | orange | yes | 564 (565) | 2 / 0 / 0 | 5 | 2 | 0 | 0 | 0 pull-backs, 0 syncs | yes |
-| Laser Crusher | blue | yes | 564 (565) | none in its run | 0 | 0 | 0 | 0 | 5 pull-backs, 2 syncs | yes |
-| Flings | orange | yes | 779 (779) | 4 / 1 / 0 | 8 | 6 | 0 | 0 | 0 pull-backs, 0 syncs | yes |
-| Flings | blue | yes | 779 (779) | 4 / 0 / 0 | 0 | 2 | 0 | 1 | 8 pull-backs, 6 syncs | yes |
-| Infinifling | orange | yes | 631 (631) | 3 / 0 / 0 | 9 | 4 | 0 | 0 | 0 pull-backs, 0 syncs | yes |
-| Infinifling | blue | yes | 631 (631) | 2 / 1 / 0 | 0 | 0 | 0 | 0 | 9 pull-backs, 4 syncs | yes |
-| Vertical Flings | orange | yes | 823 (823) | 4 / 1 / 0 | 0 | 2 | 0 | 0 | 1 pull-backs, 2 syncs | yes |
-| Vertical Flings | blue | yes | 825 (823) | 4 / 1 / 0 | 0 | 2 | 0 | 5 | 0 pull-backs, 2 syncs | yes |
-| Fling Crushers | orange | yes | 826 (826) | 5 / 3 / 0 | 4 | 6 | 0 | 0 | 1 pull-backs, 2 syncs | yes |
-| Fling Crushers | blue | yes | 832 (826) | 7 / 0 / 0 | 0 | 1 | 0 | 8 | 5 pull-backs, 5 syncs | yes |
-| Bridge Testing | orange | yes | 1991 (1988) | 9 / 3 / 0 | 67 | 14 | 0 | 7 | 0 pull-backs, 1 syncs | yes |
-| Bridge Testing | blue | yes | 1992 (1988) | 4 / 0 / 0 | 0 | 1 | 0 | 4 | 66 pull-backs, 15 syncs | yes |
-| Wall Repulsion | orange | yes | 1055 (1055) | 2 / 0 / 0 | 5 | 3 | 0 | 0 | 0 pull-backs, 1 syncs | yes |
-| Wall Repulsion | blue | yes | 1058 (1055) | 4 / 0 / 0 | 2 | 1 | 0 | 3 | 6 pull-backs, 3 syncs | yes |
-
-**What changed against #1026's table, and why:**
-- **Bridge Testing:** orange finishes, at 1991; blue at 1992 (was 2200); both within 4 ticks of
-  the WR.
-- **Buttons orange: 1079 (1054 in #1026's table, 1053 in this issue's first run on `main`).** It
-  waits 29 ticks for its catch of the dropper's cube at 1213: the cube drops late because the
-  driven blue's button presses come late. Not this change: a build of `main` as it is gives the
-  same (1077, 29 ticks), and so does this branch with the new per-tick code off (1075); none of
-  it acts on Buttons (no flight, no pair, no twin). Like Buttons blue (3 above), the ticks are
-  the driven robot's, with a player in its place the player's.
-- **Flings blue:** 779 (787 in #1026), within the runs' usual spread.
-
-Unit tests (`tests/test_partner_gates.cpp`): `test_ball_flight` (1: the flight's start and speed,
-a played replay that puts ours on it once and leaves ours in step alone, and the WR's
-`ball_fake` at 1724 from P2SR_TEST_DEMOS), `test_press_together` (2: the pair and its line, the
-step hold, a played replay that presses again when its lever doesn't move, when the twin moves
-late and while held for its own lever, a hold on a twin ended by watching with no press of its
-own, and the WR demos: orange's two presses pair up, nothing else in the twenty does). The name
-read (1) and the `Open` input (2) are checked in the game only. Linux: nothing OS-specific was
-added; not run on Linux.
-
-## Placed on its run every tick (#1108)
-
-The default playback now works the way the p2-practice plugin plays a partner (the maintainer's
-choice, docs/decisions.md). The engine pieces came through their own issues: a player's own
-movement off and on (#1118) and a placement that keeps interpolation (#1120).
-
-### p2-practice against ours, point by point
-
-| What | p2-practice | Ours before #1108 | Ours now |
-|---|---|---|---|
-| Where the partner is | set every server tick to the run's position, angles and velocity (VScript `SetAbsOrigin`, `SetVelocity`) | its own movement ran the run's inputs; velocity steered back toward the run each tick, and a teleport past the pull-back distance (16 units) | set every server tick to where the run had it after its newest command (`place_player`: SetAbsOrigin, SetAbsVelocity) |
-| The game's movement for it | off while placed (`m_flLaggedMovementValue` 0) | on | off while placed (`set_player_moves`), back on at the run's end and on release |
-| Its inputs | none: no commands | the run's commands every tick | the run's commands every tick: with the movement scaled to 0 they still give its view, shots and uses (`CGameMovement::ProcessMovement` is the only reader of the value, and scales only the frame time) |
-| A step over a portal | `SetOrigin` past 64 units | a pull-back, or left to cross on its own within the portal slack | a teleport when the step is longer than any run goes in a tick (`fastest`), counted and logged |
-| Portals, pickups, buttons | placed or fired directly, 2 ticks early, retried | the run's outcomes (#1004, #1007): its own shots and uses, else done for it | unchanged |
-| Waiting for the player | never | Wait for me and Skip ahead to me, opt-in | unchanged, opt-in |
-| Our timer's start moving the run's start | n/a (it plays from its own clock) | only the start tick moved: the newest command's tick, the last sync and shot ticks, and the signal, drop and outcome cursors kept the old start's values | the timeline starts again from the timer's tick (`start`), every clock and cursor fresh |
-| Near the finish | placed at the host's snapshot positions | its run | its run |
-
-### Root causes of the old playback's drift and pull-backs
-
-1. **Two movers.** The game moved the partner from its inputs and the replay steered its velocity
-   toward the run on top. Any difference in the world (a slightly different start, a prop, the
-   other player) made it drift until the 16-unit pull-back moved it back with a teleport. Each
-   teleport stood it still on screen for about two ticks, which looked like rubber-banding.
-   Placement has one mover, so there is nothing to drift.
-2. **Stale clocks after our timer starts.** In coop our timer starts twice (when the level starts,
-   then when both players are in, as the run's did). Each start moved the run's start tick, but
-   the replay's other clocks still counted from the old one. Signals, drops and outcomes already
-   passed weren't played again, and the last sync tick kept shots from syncing until the run
-   caught up. `timer_started` now restarts the timeline.
-
-The other suspects from the investigation didn't show in these runs. The guest's command lag and
-the outcomes' schedule gave no misses, and no object was matched wrong. Catch holds only exist with
-Wait for me on.
-
-### Before and after (2026-12-12)
-
-Hidden game runs, partner orange, `partner_full_runs.ps1 -Seconds 120` on Windows. Each pair is
-one coop run's two demos from the archive (Doors 261285/261284, Lasers 246163/246164,
-Infinifling 341215/341216), the same for both builds. "Before" is `main` at #1120, "after" this
-change.
-
-| Chamber | Run's time | Finished before / after | Pull-backs before / after | Hard syncs before / after | Placement teleports after | Outcomes landed + done for it, both |
-|---|---|---|---|---|---|---|
-| Doors | 440 | 440 / 440 | 5 (17 to 87 units) / 0 | 3 / 2 | 2 (611, 368 units: portals) | 3 + 2 of 5 |
-| Lasers | 1097 | 1098 / 1098 | 2 / 0 | 4 / 1 | 3 (584, 583, 734: portals) | 6 + 2 of 8 |
-| Infinifling | 631 | 631 / 632 | 8 / 0 | 4 / 2 | 0 | 3 + 0 of 3 |
-
-Both builds finish all three within a tick of the run. The difference is the corrections: the old
-playback was moved back 15 times in three runs, the placed one never. At Lasers' 778 and 779 the
-same portal step was teleported twice: the position the replay reads was a tick old after the
-first one. It goes to the same place, so nothing shows.
-
-**Limits.** The runs used Wait for me and Skip ahead off, the defaults. Linux wasn't run in game.
-The near-finish host snapshots p2-practice uses aren't copied; no run here needed them.
-
-## 1:1 with p2-practice (#1129)
-
-#1108 placed the partner every tick, but it still differed from p2-practice in how it fills in the
-run between recorded positions, and it kept the old drive's steering, pull-backs, hard syncs and
-settings around it. #1129 matches the placement to p2-practice (read as a reference only, none of
-its code is used) and removes the rest. Without the engine's placement (#1118, #1120) the feature
-stays off and `p2sr_status` says why; a placement the game refuses mid-run stops it with a notice.
-
-### p2-practice against ours, point by point
-
-| What | p2-practice | Ours after #1108 | Ours now |
-|---|---|---|---|
-| The run between a guest's positions (every 3 or 4 ticks) | a curve through the positions with each one's velocity; the velocity in between goes evenly from one to the next | a straight line, the packet's own velocity | the same curve (`path_at`, cubic Hermite); each position's velocity from its neighbours (`moment_velocity`: central difference, one-sided next to a portal or a gap) |
-| A step through a portal | each side goes on with its own velocity, the near side to half the step, then the far side | stood at the near side until the far side's position | as p2-practice |
-| Positions further apart than 30 ticks | not filled in | a straight line however long | held at the earlier one (`max_moment_gap`) |
-| Leaving the ground | velocity's rise raised to the rise the run makes that tick (under 64 units a tick), as the game, finding it barely rising, puts it back on the floor | none: the game's ground check held it down for a tick or two | as p2-practice (`give_rise`) |
-| The other player where its run is | put just out of them the shortest way (32 wide, 72 tall or 36 crouched, 0.05 apart), every tick | only while waiting: walked back along its run to a clear spot | as p2-practice, every tick, its own crouch from the run's packets (`clear_of`); the test drive, a person's stand-in, doesn't give way, as p2-practice's driven robots give way only to people |
-| A long step | a teleport past 64 units | a teleport past the fastest step a run makes (about 100 units a tick) | a teleport past 64 units a tick (`jump_reach`) |
-| Before a shot or use | nothing: it is on its run | put on its run first (a hard sync), even when a unit off | nothing: it is on its run |
-| No placement in this game | n/a | steering and pull-backs, with two settings | off, the reason in `p2sr_status` |
-| Waiting for a ball in flight | never waits | always, even with Wait for me off | only with Wait for me on |
-| The test drive's player | n/a | steered (it got no placement) | placed as the partner is |
-| Wait for me, Skip ahead to me | never waits | opt-in | opt-in, unchanged (checked in game below) |
-
-### What stays different
-
-- **The game's movement and the crouch.** p2-practice turns the robot's movement off and sets its
-  eye height to the run's crouch each tick. Ours keeps the game's movement on (#1139, below), and
-  the game crouches it from the run's commands.
-- **Inputs.** p2-practice gives the robot no commands and fires its uses and portals itself, two
-  ticks early and retried. Ours runs the run's commands for the view, shots and uses, and the
-  run's outcomes (#1004, #1007) do what didn't happen (why it stays that way: #1139, below).
-- **Velocities.** p2-practice reads a guest's velocities from the demo's entity snapshots; the
-  client reads positions from the packets only, so velocities are worked out from them.
-- **Near the finish** p2-practice uses the host's view of the guest; not read here.
-- **Objects:** p2-practice drops what the robot carries 4 ticks before a portal trip and moves
-  every object along the run's path; ours carries and drops by the run's outcomes and moves only
-  what the partner dropped (#914) and held (#1004).
-- **God mode** for the robot isn't set.
-
-### Removed
-
-- Replay: `steer_velocity`, `steer_ticks`, `syncs`/`sync`, `sync_buttons`, `sync_reach`,
-  `sync_side`, `sync_through`, `path_t::m_through`, `crossing_late`, `just_crossed`,
-  `portal_slack`, `drifted`, `too_near`, `player_clearance`, `clear_back_reach`, `clear_speed`,
-  `clear_spot` and the walk aside while waiting, `follow_t::pulled_back`, `placing`,
-  `pull_backs`, `run_pull_backs`, `pulled_by`, `hard_syncs`, `follow`'s reach, and their state.
-- Recorded partner: the **Recorded partner pull-back** row (`recorded_partner_reach`,
-  `default_reach`), the **Show partner pull-backs** row (`recorded_partner_cue`, `cue_ticks`,
-  `big_pull_back`) and its notice, the pull-back count in the end notice, the fallback without
-  placement.
-- Test drive: the frames file's `pulled` column.
-
-### Before and after
-
-Hidden game runs, partner orange, `partner_full_runs.ps1 -Seconds 120` on Windows, from the
-world records' board demos (Doors 184545/184544, Lasers 67590/67591, Infinifling 160256/160257),
-the same for both builds. "Before" is `main` at bc2a8d7c, "after" this change. Wait for me and Skip
-ahead to me off, the defaults.
-
-| Chamber | WR | Finished before / after | Placement teleports before / after | Hard syncs before / after | Pull-backs before / after (partner, driven player) | Outcomes landed + done for it, before / after | Off where placed a tick before, after |
-|---|---|---|---|---|---|---|---|
-| Doors | 374 | 374 / 374 | 3 / 2 | 0 / none | 0, 0 / none | 4 + 1 / 4 + 1 of 5 | 5.03 units average, 48.2 at most; 2 portal trips |
-| Lasers | 1097 | not finished / 1097 | 1 / 1 | 3 / none | 0, 1 / none | 4 + 2 / 6 + 2 of 8 | 4.45 average, 27.6 at most; 1 portal trip |
-| Infinifling | 631 | 632 / 631 | 2 / 0 | 0 / none | 0, 0 / none | 3 + 0 / 3 + 0 of 3 | 5.00 average, 20.0 at most; 2 portal trips |
-
-All three now finish on the record's tick, Lasers too, which before stopped short of the finish
-within the two minutes. The driven player, steered before, is placed now: its hard syncs (0, 4
-and 2 before) are gone, and it was teleported once in all three runs. "Off" is how far the game
-had the partner from its last placement a tick later; it grows with its speed (the largest at
-flings), about one tick of its own velocity, and stays under 64 units, so it never teleports for
-it. A portal it was placed into takes it through by itself (the portal trips). #1139 found where
-that tick came from and replaced this measure (below).
-
-**Wait for me and Skip ahead to me** still work placed (one hidden run each, Windows). On Lasers
-with Wait for me on (`tests/game/partner_waits_lasers.cfg`, the driven blue held 300 ticks before
-its portals) the partner waited for blue's portals, 271 and 27 ticks, then for nothing else, and
-the chamber finished in 1397 ticks, the record's 1097 plus the 300. With Skip ahead to me on too
-(`partner_skip_ahead.cfg`) the partner, held 400 ticks at 716, skipped from 717 to 945 while blue
-waited at airlock door 2, and the door opened. Both test scripts now turn their rows on themselves
-(Wait for me is off by default since 2026-12-12, and Settings rows of practice tools can't be
-toggled outside Practice since #1102), and the skip's hold moved past the partner's pickup at
-713, which a skip may not pass (#1026).
-
-## The game's movement stays on (#1139)
-
-#1129 left two differences from p2-practice: the eye height while crouched, and about one tick of
-the partner's own speed between where it was placed and where the game had it a tick later.
-Both had one cause.
-
-**What happened.** The partner turned its player's movement off once (`m_flLaggedMovementValue`
-0, #1118) when it first placed it. A coop level's start spawns both players again, and the spawn
-sets the value back to 1. So the movement was off only until then and on for the rest of every
-run. Each tick the game ran the run's command from the placed state, which moved the partner one
-tick of its speed: the "off" above. That step is the run's own, since the partner is placed for
-the tick just run, before the next one runs. Measured in a hidden Doors run with a debug build,
-both players read 1 from the spawn on, and the step matched the speed over a tick to about 0.1
-units.
-
-**Movement really off is worse.** With the value asked for every tick, as p2-practice does, the
-same Doors run:
-
-- ended each tick about one tick behind its run (the driven player 9.1 units off at run tick 604,
-  against 0.1);
-- crouched wrong: the game never finishes a crouch or stands up again with no frame time (128
-  frames crouched, 112 of them where the run wasn't);
-- didn't finish: the timer never stopped at the end.
-
-Holding the eye height after each server tick put the eyes right, but not the rest.
-
-**So the movement stays on, and nothing turns it off any more.** The run's command, run by the
-game from where the partner is placed, gives its next step, its crouch (the eye height goes to 28
-and back with the game's own easing), and the triggers it touches on the way, as the run's
-player had them. The partner's commands are the run's own, so this follows the run. Gone:
-`EngineBridge::set_player_moves`, `m_lagged_movement`, `write_float_field` and its test, the
-replay's `m_set_moves` source and `give_moves_back`, and the RE note for the field.
-
-The end line's measure is now how far each server tick left the partner from its run's place
-for that tick ("off its run after each server tick"), counted only after a placement on its run's
-place (not one beside the other player).
-
-**Firing stays the run's commands plus the outcomes.** p2-practice fires portals and uses itself
-because its robots get no commands. Ours run the run's shots and uses from the run's place on the
-run's tick, so most land by themselves (Doors 4 of 5 in this change's run; Lasers 6 of 8 and Infinifling 3 of 3 in #1129's), and the
-outcomes place or press only the rest, within 6 ticks. Firing directly instead would lose the
-shot's animation, sound and the game's own portal rules. It would also need p2-practice's lead,
-retries and checks for a person's portal in the way. Run legality is the same either way (the
-partner is `practice_only`).
-
-| Doors, partner orange (hidden, Windows) | Finished | Outcomes landed + done for it | Partner off its run (average, most) | Driven player off its run | Driven player's crouch frames wrong |
-|---|---|---|---|---|---|
-| main (movement on after the spawn) | 374 | 4 + 1 of 5 | n/a (old measure: 5.03 from the placement) | 0.1 at run tick 604 | 0 of 15 |
-| movement off every tick (tried, not kept) | no | 2 + 3 | 0.35 from the placement (old measure) | 9.1 at run tick 604 | 112 of 128 |
-| this change | 374 | 4 + 1 | 1.33 average, 57.9 at most (a teleport step at 438) | 0.16 average | 0 of 15 |
-
-## Build-out steps
-
-Each is an issue that links back to #848:
-
-1. [#852](https://github.com/aIIison/client/issues/852) **The server's clock** for the
-   partner's commands and positions.
-2. [#853](https://github.com/aIIison/client/issues/853) **Steering and hard syncs** instead of
-   jumps.
-3. [#854](https://github.com/aIIison/client/issues/854) **Chamber changes:** the partner follows
-   the session.
-4. [#855](https://github.com/aIIison/client/issues/855) **Playing as orange:** You play, the HUD's
-   comparison, and the scoreboard name (RE).
-5. [#856](https://github.com/aIIison/client/issues/856) **Pings, countdowns and taunts** from the
-   demo (RE first).
-6. [#857](https://github.com/aIIison/client/issues/857) **Practice and Board UI** for the run, the
-   robot and the demo's state.
-
-They go in that order, one at a time: each touches `src/features/recorded_partner/`, and 2 uses
-1's timeline.
+- **No real network.** Both robots are split-screen players of one client: no latency, no prediction.
+- **P plays a run, it doesn't improvise.** With a player who takes another route it stands for something
+  they never do. The status and the HUD say for what.
+- **Not checked:** where a faith plate or a funnel sends P (it follows its track there), loose objects in
+  its way, a door that never changed in the recording, the gel under a move.
+- **Read wrong:** a hit slower than `bump_loss`, and one on a bridge that isn't square to the world (its
+  box is bigger than it). A chance bump before the way out can't be told from a block.
+- **Not kept:** a pair of R's own for the gel, laser or object that goes through it when P shoots it away.
+- **A moving part's second move** in a run isn't checked at the takeoff.
+- **Between a guest's packets** the path is filled in.

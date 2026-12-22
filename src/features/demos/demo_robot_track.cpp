@@ -10,8 +10,10 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <iterator>
 #include <limits>
 #include <memory>
+#include <unordered_map>
 
 namespace p2sr::demos {
 	namespace {
@@ -36,6 +38,12 @@ namespace p2sr::demos {
 			std::int64_t    m_flags{ };
 			bool            m_ducked{ };
 			bool            m_in_view{ };
+			std::int32_t    m_ground{ -1 };  // m_hGroundEntity's index; -1 for none
+			std::int32_t    m_funnel{ -1 };  // m_hTractorBeam's index; -1 for none
+			std::int64_t    m_portalled{ };  // m_iEntityPortalledNetworkMessageCount
+			bool            m_trip{ };       // it went up in this packet
+			bool            m_dead{ true };  // m_lifeState isn't alive; true until it first is
+			bool            m_died{ };       // since this packet
 		};
 
 		// a view's moment before the packet's tick is known.
@@ -50,6 +58,8 @@ namespace p2sr::demos {
 			player_t     m_players[ 2 ]{ };
 			std::int32_t m_server_tick{ -1 };  // this packet's
 			bool         m_failed{ };
+
+			std::unordered_map< std::int32_t, std::int32_t > m_parents;  // every entity's moveparent, as an index
 		};
 
 		player_t* player_of( reading_t& reading, std::int32_t entity ) noexcept {
@@ -59,6 +69,8 @@ namespace p2sr::demos {
 		void on_prop( void* context, std::int32_t entity, const send_prop_t& prop, const prop_value_t& value ) {
 			auto&     reading = *static_cast< reading_t* >( context );
 			player_t* player  = player_of( reading, entity );
+			if( prop.m_name == "moveparent" )
+				reading.m_parents[ entity ] = handle_index( value );
 			if( !player )
 				return;
 			const char* class_name = reading.m_entities.entity_class( entity );
@@ -89,6 +101,17 @@ namespace p2sr::demos {
 				player->m_flags = value.m_integer;
 			else if( std::strcmp( name, "m_bDucked" ) == 0 )
 				player->m_ducked = value.m_integer != 0;
+			else if( std::strcmp( name, "m_hGroundEntity" ) == 0 )
+				player->m_ground = handle_index( value );
+			else if( std::strcmp( name, "m_hTractorBeam" ) == 0 )
+				player->m_funnel = handle_index( value );
+			else if( std::strcmp( name, "m_iEntityPortalledNetworkMessageCount" ) == 0 ) {
+				player->m_trip      = player->m_trip || value.m_integer > player->m_portalled;
+				player->m_portalled = value.m_integer;
+			} else if( std::strcmp( name, "m_lifeState" ) == 0 ) {
+				player->m_died = player->m_died || ( value.m_integer != 0 && !player->m_dead );
+				player->m_dead = value.m_integer != 0;
+			}
 		}
 
 		void on_leave( void* context, std::int32_t entity, bool deleted ) {
@@ -130,6 +153,16 @@ namespace p2sr::demos {
 				return;
 			}
 			moments.push_back( moment );
+		}
+
+		// what an entity hangs on, up to the last, each once.
+		void add_parents( const std::unordered_map< std::int32_t, std::int32_t >& parents, std::int32_t entity, std::vector< track_parent_t >& out ) {
+			for( auto found = parents.find( entity ); entity > 0 && found != parents.end( ) && found->second > 0; found = parents.find( entity ) ) {
+				if( std::any_of( out.begin( ), out.end( ), [ entity ]( const track_parent_t& one ) { return one.m_entity == entity; } ) )
+					return;
+				out.push_back( { entity, found->second } );
+				entity = found->second;
+			}
 		}
 
 		// both robots' moments, gaps and commands from one walk of the demo.
@@ -206,6 +239,21 @@ namespace p2sr::demos {
                             gaps.back( ).m_to = tick;
                         const track_moment_t moment{ tick, position, { player.m_pitch, player.m_yaw, 0.0f }, player.m_ducked || ( player.m_flags & flag_ducking ) != 0 };
                         add_moment( both.m_tracks[ index ].m_moments, moment );
+                        std::vector< track_ground_t >& grounds = both.m_tracks[ index ].m_grounds;
+                        const char*                    under   = reading->m_entities.entity_class( player.m_ground );
+                        const std::int32_t             ground  = under && std::strcmp( under, "CPSCollisionEntity" ) == 0 ? 0 : player.m_ground;
+                        if( grounds.empty( ) || grounds.back( ).m_entity != ground )
+                            grounds.push_back( { tick, ground } );
+                        add_parents( reading->m_parents, ground, both.m_tracks[ index ].m_parents );
+                        std::vector< track_ground_t >& funnels = both.m_tracks[ index ].m_funnels;
+                        if( funnels.empty( ) ? player.m_funnel >= 0 : funnels.back( ).m_entity != player.m_funnel )
+                            funnels.push_back( { tick, player.m_funnel } );
+                        if( player.m_trip )
+                            both.m_tracks[ index ].m_trips.push_back( tick );
+                        player.m_trip = false;
+                        if( player.m_died )
+                            both.m_tracks[ index ].m_deaths.push_back( tick );
+                        player.m_died       = false;
                         seen[ index ]       = true;
                         seen_until[ index ] = tick;
                     }
@@ -293,6 +341,85 @@ namespace p2sr::demos {
 			}
 			position = std::prev( after )->m_position;
 			return true;
+		}
+	}
+
+	namespace {
+		std::int32_t entity_at( const std::vector< track_ground_t >& changes, std::int32_t tick ) noexcept {
+			const auto after = std::upper_bound( changes.begin( ), changes.end( ), tick, []( std::int32_t wanted, const track_ground_t& one ) {
+				return wanted < one.m_tick;
+			} );
+			return after == changes.begin( ) ? -1 : std::prev( after )->m_entity;
+		}
+	}
+
+	std::int32_t ground_at( const robot_track_t& track, std::int32_t tick ) noexcept {
+		return entity_at( track.m_grounds, tick );
+	}
+
+	bool hangs_on( const robot_track_t& track, std::int32_t entity, std::int32_t other ) noexcept {
+		// each entity has one parent in the list at most, and no parent is its own child.
+		for( std::size_t depth = 0; entity != other && depth <= track.m_parents.size( ); ++depth ) {
+			const auto found = std::find_if( track.m_parents.begin( ), track.m_parents.end( ), [ entity ]( const track_parent_t& one ) { return one.m_entity == entity; } );
+			if( found == track.m_parents.end( ) )
+				return false;
+			entity = found->m_parent;
+		}
+		return entity == other;
+	}
+
+	std::int32_t funnel_at( const robot_track_t& track, std::int32_t tick ) noexcept {
+		return entity_at( track.m_funnels, tick );
+	}
+
+	void take_grounds( robot_track_t& track, const robot_track_t& host ) {
+		if( host.m_grounds.empty( ) || host.m_moments.empty( ) )
+			return;
+		std::vector< track_ground_t > out;
+		std::vector< track_gap_t >    unseen = host.m_gaps;
+		if( unseen.empty( ) || unseen.back( ).m_to >= 0 )
+			unseen.push_back( { host.m_moments.back( ).m_tick, -1 } );
+		std::int32_t from = std::numeric_limits< std::int32_t >::min( );
+		const auto   add  = [ & ]( const robot_track_t& of, std::int32_t until ) {
+            if( const std::int32_t ground = entity_at( of.m_grounds, from ); from > of.m_grounds.front( ).m_tick )
+                out.push_back( { from, ground } );
+            std::copy_if( of.m_grounds.begin( ), of.m_grounds.end( ), std::back_inserter( out ), [ & ]( const track_ground_t& one ) {
+                return one.m_tick >= from && one.m_tick < until && ( out.empty( ) || one.m_tick > out.back( ).m_tick );
+            } );
+            from = until;
+		};
+		for( const track_gap_t& gap : unseen ) {
+			add( host, gap.m_from + 1 );
+			if( !track.m_grounds.empty( ) )
+				add( track, gap.m_to < 0 ? std::numeric_limits< std::int32_t >::max( ) : gap.m_to );
+			from = gap.m_to;
+		}
+		track.m_grounds = std::move( out );
+		track.m_parents.insert( track.m_parents.end( ), host.m_parents.begin( ), host.m_parents.end( ) );
+	}
+
+	void continue_track( robot_track_t& track, const robot_track_t& seen ) {
+		const std::int32_t end   = track.m_moments.empty( ) ? std::numeric_limits< std::int32_t >::min( ) : track.m_moments.back( ).m_tick;
+		const auto         after = [ end ]( const auto& one ) {
+            return one.m_tick > end;
+		};
+		const auto add = [ & ]( auto& to, const auto& from ) {
+			std::copy_if( from.begin( ), from.end( ), std::back_inserter( to ), after );
+		};
+		add( track.m_moments, seen.m_moments );
+		add( track.m_portals, seen.m_portals );
+		add( track.m_presses, seen.m_presses );
+		add( track.m_grounds, seen.m_grounds );
+		track.m_parents.insert( track.m_parents.end( ), seen.m_parents.begin( ), seen.m_parents.end( ) );
+		add( track.m_funnels, seen.m_funnels );
+		const auto later = [ end ]( std::int32_t tick ) {
+			return tick > end;
+		};
+		std::copy_if( seen.m_trips.begin( ), seen.m_trips.end( ), std::back_inserter( track.m_trips ), later );
+		std::copy_if( seen.m_deaths.begin( ), seen.m_deaths.end( ), std::back_inserter( track.m_deaths ), later );
+		for( const track_gap_t& gap : seen.m_gaps ) {
+			if( gap.m_to < 0 || gap.m_to > end )
+				track.m_gaps.push_back( { std::max( gap.m_from, end ), gap.m_to } );
 		}
 	}
 

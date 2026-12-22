@@ -100,7 +100,6 @@ namespace p2sr::game {
 			signatures.temp_models_spawn_slot             = 11;
 			signatures.temp_model_die                     = 0xdd0;
 			signatures.client_unknown_alpha_property_slot = 9;
-			signatures.weapon_clone                       = 0xe4c;
 			signatures.pose_entity                        = "8B CE E8 ? ? ? ? 8B 07 8B 50 08 8B CF FF D2 50 8B CE E8 ? ? ? ? 8D 86 ? ? ? ? 50 8B CE E8 ? ? ? ? 68 ? ? ? ? 8B CE E8 ? ? ? ? 83 F8 FF 75 02 33 C0 50 8B CE E8 ? ? ? ? 0F 57 C0 51 8B CE F3 0F 11 04 24 E8 ? ? ? ?";
 			signatures.xref_pose_entity_set_origin        = 2;
 			signatures.xref_pose_entity_set_angles        = 19;
@@ -129,6 +128,13 @@ namespace p2sr::game {
 			signatures.player_portals_placed  = 0x1644;
 			signatures.portal_is_secondary    = 0x504;
 			signatures.portal_placed_position = 0x530;
+
+			// the gel on a surface: docs/re/paint.md (#1503).
+			signatures.engine_server_sphere_trace_paint_surface_slot = 131;
+
+			// a box moved through the world: docs/re/traces.md (#1548).
+			signatures.engine_trace_trace_ray_slot        = 5;
+			signatures.handle_entity_get_ref_ehandle_slot = 2;
 
 			// the map triggers' entity fields: docs/re/map_triggers.md (#429).
 			signatures.base_entity_get_data_desc_map_slot = 11;

@@ -147,6 +147,17 @@ namespace p2sr::game {
 		// copyable). picks the matching hook.
 		bool accept_input_variant_by_pointer{ };
 
+		// IVEngineServer::SphereTracePaintSurface, the gel on the world's
+		// surfaces in a ball (docs/re/paint.md); 0 where it isn't known:
+		// EngineBridge::paint_at then reads nothing.
+		std::size_t engine_server_sphere_trace_paint_surface_slot{ };
+
+		// IEngineTrace::TraceRay and IHandleEntity::GetRefEHandle, a box moved
+		// through the server's world (docs/re/traces.md); 0 where they aren't
+		// known: EngineBridge::sweep then answers nothing.
+		std::size_t engine_trace_trace_ray_slot{ };
+		std::size_t handle_entity_get_ref_ehandle_slot{ };
+
 		// IServerUnknown::GetBaseEntity. GCC puts a destructor pair in front
 		// of it, so it is one slot later on Linux.
 		std::size_t server_unknown_get_base_entity_slot{ };
@@ -218,11 +229,6 @@ namespace p2sr::game {
 		// IClientUnknown::GetClientAlphaProperty.
 		std::ptrdiff_t temp_model_die{ };
 		std::size_t    client_unknown_alpha_property_slot{ };
-		// in a client weapon: its world model's clone, the client-only
-		// entity that draws the gun another player holds
-		// (docs/re/coop_campaign.md). 0: not known on this OS, and a faded
-		// player's gun stays drawn.
-		std::ptrdiff_t weapon_clone{ };
 		// its IClientRenderable: where in it that part's vtable pointer is,
 		// how many slots that vtable has and how many words of type data
 		// stand in front of it, the slot of DrawModel and that of

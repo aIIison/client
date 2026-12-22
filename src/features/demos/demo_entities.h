@@ -62,6 +62,8 @@ namespace p2sr::demos {
 	// bits and 10 serial bits).
 	inline constexpr std::uint32_t handle_index_mask{ 0x7ff };
 	inline constexpr std::uint32_t no_handle{ 0x1fffff };
+	// a handle prop's entity index; -1 for none.
+	std::int32_t handle_index( const prop_value_t& value ) noexcept;
 	// cell coordinates count from the world's corner, this far from its middle.
 	inline constexpr float cell_origin{ 16384.0f };
 
@@ -71,7 +73,8 @@ namespace p2sr::demos {
 	float cell_coordinate( std::int64_t cell, std::int64_t cell_bits, float offset ) noexcept;
 
 	// an entity's origin as the packets send it: whole, or cell-coded (its
-	// cell bits and three cells apart from the offset in the cell).
+	// cell bits and three cells apart from the offset in the cell). it is from
+	// the entity's parent when it has one: EntityPlaces has it in the world.
 	struct entity_origin_t {
 		std::int64_t m_cell_bits;
 		std::int64_t m_cells[ 3 ];
@@ -83,6 +86,33 @@ namespace p2sr::demos {
 		bool take( const send_prop_t& prop, const prop_value_t& value ) noexcept;
 		// where the entity is, once every part of its origin was sent.
 		bool position( vector_t& position ) const noexcept;
+	};
+
+	// where a demo's entities are in the world (#1573). one with a parent
+	// (moveparent) sends its origin and rotation from it, so every entity's
+	// props are taken, not only those of the entities asked for. a portal
+	// sends its place in the world too (m_ptOrigin, #1570).
+	class EntityPlaces {
+	public:
+		// a prop that is part of an entity's place; false for any other.
+		bool take( std::int32_t entity, const send_prop_t& prop, const prop_value_t& value );
+		// where the entity is in the world now. false while a part of it
+		// wasn't sent, and for one on a model's attachment (or whose parent
+		// is): where that is only the model's animation says, not the demo.
+		bool position( std::int32_t entity, vector_t& position ) const;
+		// the entity is gone, or another one took its index.
+		void forget( std::int32_t entity );
+
+	private:
+		struct place_t {
+			entity_origin_t m_origin{ };
+			vector_t        m_angles{ };
+			std::int32_t    m_parent{ -1 };
+			bool            m_attached{ };  // to an attachment of its parent's model
+			vector_t        m_world{ };     // a portal's m_ptOrigin
+			bool            m_in_world{ };  // and that was sent
+		};
+		std::unordered_map< std::int32_t, place_t > m_places;
 	};
 
 	using prop_visit_fn_t = void ( * )( void* context, std::int32_t entity, const send_prop_t& prop, const prop_value_t& value );

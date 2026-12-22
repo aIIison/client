@@ -51,11 +51,14 @@ int main( ) {
 	    sar_import_tests,
 	    livesplit_import_tests,
 	    viewsnaps_tests,
-	    meetings_tests,
+	    map_presses_tests,
 	    run_demos_tests,
 	    speedrun_tests,
 	    fullgame_board_tests,
 	    demo_robot_track_tests,
+	    partner_links_tests,
+	    partner_body_tests,
+	    partner_relations_tests,
 	};
 
 	bool passed = true;

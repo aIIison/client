@@ -6,7 +6,6 @@
 #include "callback.h"
 #include "console_capture.h"
 #include "console_commands.h"
-#include "coop_campaign.h"
 #include "coop_logic.h"
 #include "demo_player.h"
 #include "player_model.h"
@@ -295,16 +294,6 @@ namespace p2sr {
 			m_demo_recorder_data.set_file_listener( listener );
 		}
 
-		// fades a player's (0 blue, 1 orange) model and the gun it holds out
-		// on this client, or back in, over player_fade_seconds (#1419,
-		// coop_campaign.h): only how this client draws them changes, never
-		// what the game sends, what the server has or what a demo records.
-		// false when the player isn't 0 or 1 or the client's render fields
-		// weren't found (p2sr_status says so). game thread only.
-		bool set_player_fade( std::int32_t player, bool shown ) noexcept;
-		// how much of a player's model this client shows: 1 whole, 0 unseen.
-		float player_fade( std::int32_t player ) const noexcept;
-
 		// the ghost's player model (#665, player_model.h), as the player in
 		// control looks; with no pose it goes. false when it can't be drawn
 		// (p2sr_status says why). game thread only.
@@ -408,6 +397,45 @@ namespace p2sr {
 		// their data maps. game thread only.
 		bool server_entity( std::int32_t index, server_entity_t& entity ) const noexcept;
 
+		// the value of the field called field in the data map (base classes
+		// included) of the server entity at index (#1495,
+		// docs/re/entity_fields.md), dotted for one inside a structure
+		// (m_PortalLocal.m_hTractorBeam, #1548): an integer, boolean, short or
+		// character widened, a float rounded to a whole number, a handle its
+		// entity's index, -1 once that is gone. false for no
+		// entity, no such field, a field of another type, or a server that
+		// doesn't run in this process (a coop guest). no hook and no
+		// signature. game thread only; each class's field is looked up once and
+		// kept, so a call never allocates or searches.
+		bool server_entity_field( std::int32_t index, const char* field, std::int64_t& value ) const noexcept;
+
+		// the gel on the world's surface straight under place, within a
+		// hull's height (#1503, docs/re/paint.md): power is the engine's
+		// paint power with the most texels there (0 bounce, 2 speed, 3
+		// portal), 4 for bare. the engine's own query, as the player's
+		// movement asks it; no hook. false when it isn't known on this OS or
+		// the server doesn't run in this process (a coop guest). game thread
+		// only.
+		bool paint_at( const vector_t& place, std::int32_t& power ) const noexcept;
+
+		// the box mins to maxs moved from one place to another through the
+		// server's world, against what stops a player (#1548,
+		// docs/re/traces.md). with only, it meets just the count entities
+		// whose indices are listed (none for a count of 0), and neither the
+		// world nor static props; with only null it meets everything but the
+		// entity skip, or for a count over 0 every entity but skip and neither
+		// of those two. false, and out untouched, when the engine's trace
+		// isn't known on this OS or the server doesn't run in this process
+		// (a coop guest). no hook, never allocates. game thread only.
+		bool sweep( const vector_t& from, const vector_t& to, const vector_t& mins, const vector_t& maxs, const std::int32_t* only, std::size_t count, std::int32_t skip,
+		            sweep_t& out ) const noexcept;
+
+		// whether the game's movement lets one robot block the other
+		// (#1548, docs/re/traces.md): off only while the server's
+		// portal_use_player_avoidance is on, which no map changes. true
+		// when the variable isn't there.
+		bool players_collide( ) const noexcept;
+
 		// moves one of the server's entities as ent_teleport does
 		// (CBaseEntity::Teleport, which moves a physics object too): null
 		// arguments keep that part. false as teleport. it changes gameplay:
@@ -473,6 +501,12 @@ namespace p2sr {
 		// guest, the menu) or the fields aren't known on this OS. game thread
 		// only.
 		bool map_entities( map_entities_t& entities, const char*& reason ) const;
+
+		// what may hurt a robot of the server: its m_takedamage, 0 for nothing
+		// (docs/re/map_triggers.md, "Chapter setups"). a spawn sets it afresh.
+		// false when the server doesn't run here or the field isn't found.
+		// game thread only.
+		bool set_player_damage( std::int32_t player, std::uint8_t mode );
 
 		// a chapter run's setups on the server's local player (#402),
 		// as srconfigs gives them through SAR: betsrighter sets
@@ -741,13 +775,15 @@ namespace p2sr {
 		static void P2SR_CDECL DebugBindsCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugVideoModeCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugAliasCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL DebugEntityFieldCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL DebugPaintCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL DebugSweepCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL ChallengeModeCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL CoopHelloCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL CoopSyncCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL CoopAskCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugCoopCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugClientPlayerCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL DebugFadeCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL ButtonCommand( const sdk::CCommand& command );
 		// coop level timing (#395): the game's transition commands, wrapped,
 		// and every ConVar change (coop_bridge.cpp).
@@ -811,7 +847,7 @@ namespace p2sr {
 			sdk::entity_field_t< std::int32_t >  m_team;              // CPortal_Player m_iTeamNum
 			sdk::entity_field_t< std::uint8_t >  m_skin;              // CBaseAnimating m_nSkin
 			sdk::entity_field_t< std::int16_t >  m_model_index;       // CBaseAnimating m_nModelIndex
-			sdk::entity_field_t< vector_t >      m_portal_origin;     // CProp_Portal m_vecOrigin
+			sdk::entity_field_t< vector_t >      m_portal_origin;     // CProp_Portal m_ptOrigin, its place in the world: m_vecOrigin is from a panel it stands on (#1574)
 			sdk::entity_field_t< std::uint8_t >  m_portal_secondary;  // CProp_Portal m_bIsPortal2
 			sdk::entity_field_t< std::uint8_t >  m_portal_activated;  // CProp_Portal m_bActivated
 			sdk::entity_field_t< std::uint32_t > m_portal_fired_by;   // CProp_Portal m_hFiredByPlayer
@@ -854,15 +890,6 @@ namespace p2sr {
 		void  client_players( std::int32_t slot, player_state_t& player, player_state_t& partner );
 		void  on_scoreboard( std::int32_t portals, std::int32_t centiseconds );
 		void* client_entity( std::int32_t index ) const noexcept;
-		// the players' fades right after the game's own render start, the
-		// faded entities given back when the hooks go, and p2sr_debug_fade's
-		// line for a player.
-		float          coop_seconds( ) const noexcept;
-		void           fade_frame( ) noexcept;
-		void           reset_fades( ) noexcept;
-		player_drawn_t player_drawn( std::int32_t player ) const noexcept;
-		player_drawn_t weapon_drawn( std::int32_t index ) const noexcept;
-		void           print_fade( std::int32_t player ) noexcept;
 		// runs act with the engine acting for a split-screen player (0, 1),
 		// then for the one before again (engine_bridge.cpp).
 		bool         act_for( std::int32_t player, bool ( *act )( sdk::IVEngineClient& engine, void* context ), void* context ) noexcept;
@@ -924,6 +951,7 @@ namespace p2sr {
 		sdk::client_globals_t**             m_client_globals{ };
 		con_var_t*                          m_bonus_challenge{ };
 		con_var_t*                          m_cheats{ };               // sv_cheats: p2sr_debug_teleport needs it, as setpos does
+		con_var_t*                          m_player_avoidance{ };     // portal_use_player_avoidance: on, the robots pass through each other (#1548)
 		con_var_t*                          m_cheats_flagged{ };       // sv_cheats_flagged: the session's cheat mark follows it (#849)
 		ui_game_data_fn_t                   m_ui_game_data{ };         // CUIGameData::Get
 		start_single_player_fn_t            m_start_single_player{ };  // CUIGameData::InitiateSinglePlayerPlay
@@ -1023,11 +1051,15 @@ namespace p2sr {
 			bool                                m_looked{ };
 			sdk::entity_field_t< std::uint8_t > m_linkage;  // CWeaponPortalgun m_iPortalLinkageGroupID
 		};
-		void                    portal_fields( sdk::CBaseEntity* entity, server_entity_t& found ) const noexcept;
-		mutable portal_fields_t m_portal_fields;
-		mutable gun_fields_t    m_gun_fields;
-		bool                    m_flags_touched[ 2 ]{ };
-		std::uint32_t           m_buttons_seen[ 2 ]{ };  // every command's buttons since the last snapshot, per player
+		void                         portal_fields( sdk::CBaseEntity* entity, server_entity_t& found ) const noexcept;
+		mutable portal_fields_t      m_portal_fields;
+		mutable gun_fields_t         m_gun_fields;
+		mutable entity_field_cache_t m_entity_fields;  // server_entity_field's (#1495)
+		// paint_at's texels: the engine grows it, and it is kept so a query
+		// allocates only when an area has more texels than any before.
+		mutable utl_vector_t< std::uint8_t > m_paint_colors{ };
+		bool                                 m_flags_touched[ 2 ]{ };
+		std::uint32_t                        m_buttons_seen[ 2 ]{ };  // every command's buttons since the last snapshot, per player
 		struct command_source_t {
 			command_source_fn_t m_source;
 			void*               m_context;
@@ -1056,8 +1088,6 @@ namespace p2sr {
 		sdk::IClientEntityList*               m_entity_list{ };
 		sdk::IVModelInfoClient*               m_model_info{ };
 		client_fields_t                       m_client_fields;
-		PlayerFade                            m_player_fade;               // the players' models faded on this client (#1419)
-		bool                                  m_fade_trace{ };             // p2sr_debug_fade trace: one line per frame
 		std::uint32_t                         m_host_poll{ };              // server ticks until the guest's setting is read again
 		bool                                  m_guest_primed{ };           // the guest's portal count was read this level
 		std::int32_t                          m_guest_portals{ };          // the local player's portals placed, last seen

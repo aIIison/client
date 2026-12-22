@@ -72,8 +72,15 @@ namespace p2sr::demos {
 
 	// every packet's, in file order; empty for a demo that can't be read. the
 	// file version reads the whole file: never per frame.
+	// shortcut: packets that start with a text, a sound or an effect are left
+	// out (packet_server_tick); read them once command_lag no longer goes by the
+	// fewest ticks late, which more packets pull below the real lag.
 	void read_server_ticks( const std::uint8_t* bytes, std::size_t size, std::vector< server_tick_t >& ticks );
 	void read_server_ticks_file( const std::string& path, std::vector< server_tick_t >& ticks );
+
+	// the server's tick of the demo's last packet, also when a text or a sound
+	// comes before it; -1 without any.
+	std::int32_t last_server_tick( const std::uint8_t* bytes, std::size_t size );
 
 	// the demo's tick at the packet nearest to a server tick; -1 without any.
 	std::int32_t demo_tick_at( const std::vector< server_tick_t >& ticks, std::int32_t server_tick ) noexcept;

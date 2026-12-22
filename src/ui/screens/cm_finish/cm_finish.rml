@@ -83,6 +83,10 @@
 		.scroll { min-height: 0dp; overflow-y: auto; flex: 0 1 auto; }
 		.results { flex: 1 1 0dp; min-height: 0dp; }
 		.table, .table-head { margin: 0dp -10dp; }
+		/* a list's scrollbar takes no width and sits right of the rows, so they
+		   stay under their column heads when the list scrolls. */
+		.table.scroll { margin-right: -20dp; padding-right: 10dp; }
+		.table.scroll scrollbarvertical { margin-left: -10dp; }
 		.table-head { padding: 0dp 10dp; height: 38dp; }
 		.table-row {
 			height: 44dp;
@@ -126,7 +130,7 @@
 		.compare-choice .dropdown { width: 172dp; }
 		.split-info { flex-wrap: wrap; gap: 10dp 22dp; }
 		.finish-splits .note { margin-top: 16dp; }
-		/* the meeting points' head sits in the list, which already has the head's margins. */
+		/* the partner's waits' head sits in the list, which already has the head's margins. */
 		.finish-splits .partner-head { margin: 0dp; }
 		.finish-splits .partner-head.after-splits { margin-top: 12dp; }
 		.spark-bars { height: 32dp; gap: 6dp; align-items: flex-end; }
@@ -283,15 +287,14 @@
 							<span class="split-time target page-turn" data-class-turned="compare_turned" data-class-empty="!split.compared">{{ split.compare }}</span>
 							<span class="split-delta page-turn" data-class-turned="compare_turned" data-class-ahead="split.ahead" data-class-behind="split.behind" data-class-gold="split.gold">{{ split.delta }}</span>
 						</div>
-						<!-- with a recorded partner (#1429): the meeting points against the
-						     recording's runner, the partner's waits before each as pills in
-						     its robot's colour. -->
-						<div class="table-head partner-head swap" data-class-hidden="meetings.size == 0" data-class-after-splits="splits.size > 0"><span class="col-name">Meeting point</span><span class="column-head">Time</span><span class="column-head">Recording</span><span class="column-head">Delta</span></div>
-						<div class="table-row" data-for="meeting : meetings">
-							<span class="split-label"><span class="split-name">{{ meeting.name }}</span><span class="split-pills swap" data-class-hidden="!meeting.has_wait0"><span class="player-pill" data-class-orange="partner_orange">{{ meeting.wait0 }}</span><span class="player-pill swap" data-class-orange="partner_orange" data-class-hidden="!meeting.has_wait1">{{ meeting.wait1 }}</span><span class="player-pill swap" data-class-orange="partner_orange" data-class-hidden="!meeting.has_wait2">{{ meeting.wait2 }}</span></span></span>
-							<span class="split-time">{{ meeting.time }}</span>
-							<span class="split-time target" data-class-empty="!meeting.compared">{{ meeting.recording }}</span>
-							<span class="split-delta" data-class-ahead="meeting.ahead" data-class-behind="meeting.behind">{{ meeting.delta }}</span>
+						<!-- with a recorded partner (#1429): what it waited for, in
+						     order, when each wait was over and how long it was. -->
+						<div class="table-head partner-head swap" data-class-hidden="waits.size == 0" data-class-after-splits="splits.size > 0"><span class="col-name">Partner's wait</span><span class="column-head">Time</span><span class="column-head"/><span class="column-head">Waited</span></div>
+						<div class="table-row" data-for="wait : waits">
+							<span class="split-label"><span class="split-name">{{ wait.name }}</span></span>
+							<span class="split-time">{{ wait.time }}</span>
+							<span class="split-time"/>
+							<span class="split-time">{{ wait.waited }}</span>
 						</div>
 					</div>
 					<div class="row split-info note">

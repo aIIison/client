@@ -3,6 +3,7 @@
 #include "game_state.h"
 #include "interfaces/materials.h"
 #include "interfaces/server.h"
+#include "interfaces/trace.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -235,6 +236,8 @@ namespace p2sr {
 		std::uint8_t  m_impulse;
 		std::int16_t  m_mouse_x;
 		std::int16_t  m_mouse_y;
+		std::int16_t  m_used;          // the entity it uses, 0 for none: the server uses what the client found
+		std::int16_t  m_used_through;  // the prop_portal it is used through, 0 for none
 	};
 
 	// fills the command for the tick a player's client made it on; false
@@ -275,4 +278,71 @@ namespace p2sr {
 	// game runs windowed, and whether that window has no border (only ever
 	// true while windowed). false while the size isn't set.
 	bool video_mode_from_config( const sdk::MaterialSystemConfig& config, std::int32_t& width, std::int32_t& height, bool& windowed, bool& borderless ) noexcept;
+
+	// ---- a server entity's data map field by name (#1495) -----------------------
+
+	// where a named field of one class's data map sits and what type it is,
+	// looked up once and kept, so the recorded partner can read a gate's own
+	// state (docs/re/entity_fields.md). a field the map doesn't have is kept
+	// too, so it isn't looked for again. game thread only.
+	class entity_field_cache_t {
+	public:
+		// the field called name (dotted through embedded structures, as
+		// field_offset) in map or its base maps, when it has a type
+		// entity_field_value reads: from the cache, or looked up and kept.
+		// false for none. never allocates; once the cache is full, or for a
+		// name too long to keep, it looks the field up every time.
+		bool find( const sdk::datamap_t* map, const char* name, sdk::field_type_t& type, std::ptrdiff_t& offset ) noexcept;
+
+	private:
+		struct slot_t {
+			const sdk::datamap_t* m_map;
+			char                  m_name[ 64 ];
+			sdk::field_type_t     m_type;  // void_type when map has no such field
+			std::ptrdiff_t        m_offset;
+		};
+		static constexpr std::size_t capacity{ 64 };
+		slot_t                       m_slots[ capacity ]{ };
+		std::size_t                  m_used{ };
+	};
+
+	// the field of type at offset in entity as a whole number: an integer,
+	// boolean, short or character widened, a float rounded (as a demo gate's
+	// value), an entity handle as its entity's index (-1 for none, #1499).
+	// false for a null entity or any other type.
+	bool entity_field_value( const void* entity, sdk::field_type_t type, std::ptrdiff_t offset, std::int64_t& value ) noexcept;
+
+	// ---- a box moved through the world (#1548, docs/re/traces.md) ---------------
+
+	// what a sweep met first: how far along it (0 to 1), whether it began
+	// inside something, and the entity's index (0 the world and its static
+	// props, -1 none).
+	struct sweep_t {
+		bool         m_hit;
+		bool         m_start_solid;
+		float        m_fraction;
+		std::int32_t m_entity;
+	};
+
+	// the engine's ray for the box mins to maxs moved between two places.
+	sdk::Ray_t sweep_ray( const vector_t& from, const vector_t& to, const vector_t& mins, const vector_t& maxs ) noexcept;
+
+	// which entities a sweep meets: with only, the count listed ones and
+	// nothing else; without, everything but skip, or with a count only the
+	// entities but skip.
+	class SweepFilter final : public sdk::ITraceFilter {
+	public:
+		SweepFilter( const std::int32_t* only, std::size_t count, std::int32_t skip ) noexcept
+		    : m_only{ only }, m_count{ count }, m_skip{ skip } {
+		}
+
+		bool             hits( std::int32_t entity ) const noexcept;
+		bool             ShouldHitEntity( sdk::IHandleEntity* entity, int contents_mask ) override;
+		sdk::TraceType_t GetTraceType( ) const override;
+
+	private:
+		const std::int32_t* m_only;
+		std::size_t         m_count;
+		std::int32_t        m_skip;
+	};
 }

@@ -41,6 +41,7 @@ namespace p2sr {
 		m_model_info      = engine.get< sdk::IVModelInfoClient >( );
 		m_entity_list     = client.get< sdk::IClientEntityList >( );
 		m_engine_sound    = engine.get< sdk::IEngineSound >( );
+		m_engine_trace    = engine.get< sdk::IEngineTrace >( );
 
 		if( m_cvar )
 			return;
@@ -63,6 +64,7 @@ namespace p2sr {
 		m_model_info      = nullptr;
 		m_entity_list     = nullptr;
 		m_engine_sound    = nullptr;
+		m_engine_trace    = nullptr;
 	}
 
 	IDirect3DDevice9* find_dxvk_device( const portal2_modules_t& modules ) noexcept {

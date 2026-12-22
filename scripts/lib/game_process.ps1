@@ -91,16 +91,30 @@ function Get-ChildProcessId([int]$ProcessId) {
     }
 }
 
-# one game at a time: another Portal 2 (or our boot binary running it) is either
-# the user's (never run beside it or touch it) or another agent's test, which
-# ends on its own. Waits for it to go away, then gives up with an error so the
-# caller skips its run.
-function Wait-NoOtherGame([int]$TimeoutSeconds = 900) {
+# the games a fast run can go beside, by their profile's folder: other -Fast
+# runs of game_test.ps1 (one tick a frame, so what else runs can't change
+# their results) and coop_test.ps1's two copies, which check events, not times.
+# shortcut: Windows only, Linux runs one game at a time until someone measures it there.
+function Get-SharingTestGame {
+    if (-not $onWindows) { return @() }
+    $running = @(Get-RunningGame | ForEach-Object { $_.Id })
+    @(Get-CimInstance Win32_Process -Filter "Name='p2sr.exe'" | Where-Object { $running -contains $_.ProcessId -and $_.CommandLine -match 'p2sr-test[\\/](fast-test|coop-host|coop-guest)-' } | ForEach-Object { [int]$_.ProcessId })
+}
+
+# another Portal 2 (or our boot binary running it) is either the user's (never
+# run beside it or touch it) or another agent's test, which ends on its own.
+# Waits for it to go away, then gives up with an error so the caller skips its
+# run. A fast run (-Beside) goes beside fewer than that many of those.
+function Wait-NoOtherGame([int]$TimeoutSeconds = 900, [int]$Beside = 0) {
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     $told = $false
     while ($true) {
-        $other = Get-RunningGame
-        if (-not $other) { return }
+        $other = @(Get-RunningGame)
+        if ($Beside -gt 0 -and $other.Count -gt 0) {
+            $sharing = @(Get-SharingTestGame)
+            if ($sharing.Count -lt $Beside) { $other = @($other | Where-Object { $sharing -notcontains $_.Id }) }
+        }
+        if ($other.Count -eq 0) { return }
         if ((Get-Date) -ge $deadline) {
             throw "another Portal 2 is running (pid $($other[0].Id)); not starting a second one. Run again once it has closed."
         }
@@ -108,7 +122,7 @@ function Wait-NoOtherGame([int]$TimeoutSeconds = 900) {
             Write-Host "another Portal 2 is running (pid $($other[0].Id)); waiting up to $TimeoutSeconds s for it to close"
             $told = $true
         }
-        Start-Sleep -Seconds 5
+        Start-Sleep -Seconds $(if ($Beside -gt 0) { 1 } else { 5 })
     }
 }
 
@@ -179,6 +193,8 @@ function Start-BackgroundGame {
         [string]$Job = 'bench',
         # how long to wait for another game to close before giving up.
         [int]$WaitSeconds = 900,
+        # a fast run: how many other test games it may run beside (Wait-NoOtherGame).
+        [int]$Beside = 0,
         # Windows: run on the user's desktop, never shown and with its focus
         # calls blocked, instead of on a desktop of its own (the default).
         # Only for a check that needs it: a fullscreen swapchain, or a game
@@ -194,17 +210,24 @@ function Start-BackgroundGame {
         # first search path, before the game starts.
         [string]$ProfileFiles = ''
     )
-    Wait-NoOtherGame $WaitSeconds
-    Wait-SteamReady
+    # one start at a time, in turn: two that look at once don't both go, and a
+    # run that needs the computer alone isn't passed by fast ones for good.
+    $turn = New-Object Threading.Mutex($false, 'p2sr-test-game-start')
+    try { $mine = $turn.WaitOne($WaitSeconds * 1000) } catch [Threading.AbandonedMutexException] { $mine = $true }
+    if (-not $mine) { $turn.Dispose(); throw "other test games kept starting for $WaitSeconds s; run again once they are done." }
     $saved = @{}
-    foreach ($name in $Environment.Keys) {
-        $saved[$name] = [Environment]::GetEnvironmentVariable($name)
-        [Environment]::SetEnvironmentVariable($name, $Environment[$name])
-    }
     try {
+        Wait-NoOtherGame $WaitSeconds $Beside
+        Wait-SteamReady
+        foreach ($name in $Environment.Keys) {
+            $saved[$name] = [Environment]::GetEnvironmentVariable($name)
+            [Environment]::SetEnvironmentVariable($name, $Environment[$name])
+        }
         return Start-GameProcess -GameRoot $GameRoot -Boot $Boot -ArgumentList $ArgumentList -Job $Job -SameDesktop:$SameDesktop -ProfileFiles $ProfileFiles
     } finally {
         foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) }
+        $turn.ReleaseMutex()
+        $turn.Dispose()
     }
 }
 

@@ -10,4 +10,5 @@
 #include "interfaces/server.h"
 #include "interfaces/shadow.h"
 #include "interfaces/sound.h"
+#include "interfaces/trace.h"
 #include "interfaces/vgui.h"

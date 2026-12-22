@@ -17,8 +17,6 @@
 // "The run's outcomes").
 namespace p2sr::recorded_partner {
 	namespace {
-		// a player's middle is this far above its feet, standing.
-		constexpr float middle_height{ 36.0f };
 		constexpr float flight_ticks_per_second{ 60.0f };
 		// a flight's speed is taken over this many ticks of its packets.
 		constexpr std::int32_t flight_speed_ticks{ 6 };
@@ -26,8 +24,13 @@ namespace p2sr::recorded_partner {
 		// moves on before the console line runs.
 		constexpr float object_reach{ 32.0f };
 
-		vector_t raised( const vector_t& at, float height ) noexcept {
-			return { at.m_x, at.m_y, at.m_z + height };
+		// p2sr_o is the prop_portal of that index. the console splits a line at
+		// semicolons, so the walk is a function calling itself; Portal 2's
+		// VScript has no EntIndexToHScript.
+		std::string find_portal_script( std::int32_t index ) {
+			return R"({::p2sr_f<-function(p,i){return(!p||p.entindex()==i)?p:p2sr_f(Entities.FindByClassname(p,"prop_portal"),i)}} )"
+			       R"({::p2sr_o<-p2sr_f(Entities.FindByClassname(null,"prop_portal"),)" +
+			       std::to_string( index ) + ")} ";
 		}
 
 		partner_outcome_t make_outcome( std::int32_t tick, outcome_kind_t kind, std::int32_t entity, const char* name, const vector_t& position ) {
@@ -64,11 +67,11 @@ namespace p2sr::recorded_partner {
 		}
 
 		// the VScript expression for our entity of an outcome: the button
-		// named as in the run nearest its place, or the object of class
-		// nearest at.
+		// named as in the run nearest its place, or the object or unnamed
+		// button of class nearest at.
 		bool find_script( const partner_outcome_t& outcome, const char* class_name, const vector_t& at, char* text, std::size_t size ) {
 			int written{ };
-			if( outcome.m_kind == outcome_kind_t::pickup || outcome.m_kind == outcome_kind_t::drop ) {
+			if( outcome.m_kind == outcome_kind_t::pickup || outcome.m_kind == outcome_kind_t::drop || !outcome.m_name[ 0 ] ) {
 				if( !class_name || !plain( class_name ) )
 					return false;
 				written = std::snprintf( text, size, R"(Entities.FindByClassnameNearest("%s",Vector(%.2f,%.2f,%.2f),%.0f))", class_name, static_cast< double >( at.m_x ),
@@ -81,6 +84,13 @@ namespace p2sr::recorded_partner {
 				                         static_cast< double >( outcome.m_position.m_z ) );
 			}
 			return written > 0 && static_cast< std::size_t >( written ) < size;
+		}
+
+		// its name in the log: the entity's, else what it is.
+		const char* label( const partner_outcome_t& outcome ) noexcept {
+			if( outcome.m_name[ 0 ] )
+				return outcome.m_name;
+			return outcome.m_kind == outcome_kind_t::pickup || outcome.m_kind == outcome_kind_t::drop ? "an object" : "an unnamed button";
 		}
 
 		bool settled( const partner_outcome_t& outcome ) noexcept {
@@ -110,7 +120,8 @@ namespace p2sr::recorded_partner {
 		return kind != outcome_kind_t::release && kind != outcome_kind_t::drop;
 	}
 
-	float use_distance( const std::vector< demos::gate_t >& gates, std::int32_t tick, const vector_t& eye, const vector_t& target ) noexcept {
+	float use_distance( const std::vector< demos::gate_t >& gates, std::int32_t tick, const vector_t& eye, const vector_t& target, const demos::gate_t** entry,
+	                    const demos::gate_t** exit ) noexcept {
 		const auto open = [ tick ]( const demos::gate_t& gate ) {
 			return gate.m_kind == demos::gate_kind_t::portal && gate.m_open <= tick && ( gate.m_close < 0 || gate.m_close > tick );
 		};
@@ -119,8 +130,14 @@ namespace p2sr::recorded_partner {
 			if( !open( near ) )
 				continue;
 			for( const demos::gate_t& far : gates ) {
-				if( open( far ) && far.m_owner == near.m_owner && far.m_portal != near.m_portal )
-					best = std::min( best, apart( eye, near.m_position ) + apart( far.m_position, target ) );
+				const float away = apart( eye, near.m_position ) + apart( far.m_position, target );
+				if( !open( far ) || far.m_owner != near.m_owner || far.m_portal == near.m_portal || away >= best )
+					continue;
+				best = away;
+				if( entry )
+					*entry = &near;
+				if( exit )
+					*exit = &far;
 			}
 		}
 		return best;
@@ -153,8 +170,14 @@ namespace p2sr::recorded_partner {
 				}
 				if( down != pressed.end( ) || !path_at( moments, change.m_tick, at ) )
 					continue;
-				const float away = apart( raised( at.m_position, middle_height ), change.m_position );
-				path_t      theirs{ };
+				float  away = apart( raised( at.m_position, middle_height ), change.m_position );
+				path_t theirs{ };
+				// a held ball or cube presses one too (Separation's ball button).
+				for( const partner_held_t& held : demo.m_held ) {
+					path_t object{ };
+					if( held.m_from <= change.m_tick && change.m_tick <= held.m_to && path_at( held.m_path, change.m_tick, object ) )
+						away = std::min( away, apart( object.m_position, change.m_position ) );
+				}
 				if( away > touch_reach ||
 				    ( other && path_at( *other, change.m_tick, theirs ) && apart( raised( theirs.m_position, middle_height ), change.m_position ) < away ) )
 					continue;
@@ -209,9 +232,7 @@ namespace p2sr::recorded_partner {
 	}
 
 	bool share_outcomes( const std::uint8_t* other, std::size_t size, replay_demo_t& demo ) {
-		std::vector< demos::server_tick_t > ticks;
-		demos::read_server_ticks( other, size, ticks );
-		if( ticks.empty( ) || demo.m_last_server < 0 || !same_run( ticks.back( ).m_server, demo.m_last_server ) )
+		if( !same_run( demos::last_server_tick( other, size ), demo.m_last_server ) )
 			return false;
 
 		// its positions on the server's clock, as the demo's own (to_run_clock).
@@ -295,9 +316,32 @@ namespace p2sr::recorded_partner {
 		       apart( position, outcome.m_position ) <= portal_reach;
 	}
 
+	bool tapped( const std::vector< partner_outcome_t >& outcomes, std::size_t index ) noexcept {
+		const partner_outcome_t& one = outcomes[ index ];
+		if( one.m_kind == outcome_kind_t::release ) {
+			for( ++index; index < outcomes.size( ) && outcomes[ index ].m_tick - one.m_tick <= outcome_late; ++index ) {
+				if( outcomes[ index ].m_entity == one.m_entity && outcomes[ index ].m_kind == outcome_kind_t::press )
+					return true;
+			}
+		} else if( one.m_kind == outcome_kind_t::press ) {
+			while( index-- > 0 && one.m_tick - outcomes[ index ].m_tick <= outcome_late ) {
+				if( outcomes[ index ].m_entity == one.m_entity && outcomes[ index ].m_kind == outcome_kind_t::release )
+					return outcomes[ index ].m_delivered >= 0;
+			}
+		}
+		return false;
+	}
+
 	bool misplaced( const partner_outcome_t& outcome, std::int32_t portal, const vector_t& position, std::int32_t tick ) noexcept {
 		return outcome.m_kind == outcome_kind_t::portal && outcome.m_portal == portal + 1 && tick >= outcome.m_tick - outcome_early && tick <= outcome.m_tick + outcome_late &&
 		       apart( position, outcome.m_position ) > portal_reach;
+	}
+
+	std::int32_t due_tick( const partner_outcome_t& outcome ) noexcept {
+		if( outcome.m_misplaced )
+			return outcome.m_tick;
+		const std::int32_t due = outcome.m_tick + outcome_late;
+		return outcome.m_needed < 0 ? due : std::min( due, std::max( outcome.m_needed - step_lead, outcome.m_tick + 1 ) );
 	}
 
 	std::int32_t linked_portal( entity_fn_t entity, void* context, std::int32_t slot, std::int32_t portal ) {
@@ -323,6 +367,10 @@ namespace p2sr::recorded_partner {
 		return ours.m_known ? portal_fallback_t::place : portal_fallback_t::no_portal;
 	}
 
+	std::string close_portal_command( std::int32_t index ) {
+		return "cmd1 script " + find_portal_script( index ) + R"({if(p2sr_o)EntFireByHandle(p2sr_o,"Fizzle","",0,null,null)})";
+	}
+
 	bool place_portal_command( const partner_outcome_t& outcome, portal_fallback_t fallback, const own_portal_t& ours, std::int32_t linked, std::string& command ) {
 		command.clear( );
 		if( outcome.m_kind != outcome_kind_t::portal || ( outcome.m_portal != 1 && outcome.m_portal != 2 ) ||
@@ -332,15 +380,10 @@ namespace p2sr::recorded_partner {
 		const auto number = []( float value ) {
 			return static_cast< double >( value );
 		};
-		// the prop_portal of that index (the console splits a line at
-		// semicolons, so the walk is a function calling itself; Portal 2's
-		// VScript has no EntIndexToHScript), or the one at ours.
+		// the prop_portal of that index, or the one at ours.
 		char find[ 256 ]{ };
 		if( fallback == portal_fallback_t::linked )
-			std::snprintf( find, sizeof( find ),
-			               R"({::p2sr_f<-function(p,i){return(!p||p.entindex()==i)?p:p2sr_f(Entities.FindByClassname(p,"prop_portal"),i)}} )"
-			               R"({::p2sr_o<-p2sr_f(Entities.FindByClassname(null,"prop_portal"),%d)} )",
-			               linked );
+			copy_text( find, sizeof( find ), find_portal_script( linked ).c_str( ) );
 		else
 			std::snprintf( find, sizeof( find ), R"({::p2sr_o<-Entities.FindByClassnameNearest("prop_portal",Vector(%.2f,%.2f,%.2f),%.0f)} )", number( ours.m_position.m_x ),
 			               number( ours.m_position.m_y ), number( ours.m_position.m_z ), number( portal_find_reach ) );
@@ -380,10 +423,15 @@ namespace p2sr::recorded_partner {
 		return true;
 	}
 
+	bool Replay::holds( std::int32_t slot, std::int32_t index ) const {
+		std::int64_t held{ -1 };
+		return index >= 0 && m_sources.m_field && m_sources.m_field( m_sources.m_context, slot + 1, "m_hAttachedObject", held ) && held == index;
+	}
+
 	// on the tick its kept flight starts, ours of the run's object's name,
 	// the nearest to the run's, is put where the run's was with its speed,
 	// unless it is there already. back in time (a savestate) it comes
-	// again; one passed over by a jump ahead (a skip) is left.
+	// again; one passed over by a jump ahead is left.
 	void Replay::fly( std::int32_t tick ) {
 		if( !m_sources.m_entity || !m_sources.m_move )
 			return;
@@ -438,8 +486,39 @@ namespace p2sr::recorded_partner {
 		return index >= 0 && m_sources.m_entity( m_sources.m_context, index, found ) && found.m_class;
 	}
 
-	bool Replay::in_hands( const server_entity_t& object ) const noexcept {
-		return apart( object.m_position, raised( m_player_at, eye_height ) ) <= held_reach;
+	bool Replay::our_button( const partner_outcome_t& outcome, server_entity_t& found ) const {
+		// a named one is found by its name (find_script).
+		if( outcome.m_name[ 0 ] )
+			return true;
+		if( !m_sources.m_entity || !m_sources.m_entity( m_sources.m_context, outcome.m_entity, found ) || !found.m_class )
+			return false;
+		found.m_position = outcome.m_position;
+		return true;
+	}
+
+	void Replay::use_ours( const demos::usercmd_t& recorded, std::int32_t tick, player_command_t& command ) {
+		server_entity_t found{ };
+		if( recorded.m_used <= 0 || !m_sources.m_entity )
+			return;
+		std::int32_t through{ };
+		if( recorded.m_used_through > 0 ) {
+			const demos::gate_t* portal  = gate_of( m_demo.m_gates, demos::gate_kind_t::portal, recorded.m_used_through, tick );
+			const bool           swapped = portal && m_swap_portals && portal->m_owner - 1 == m_slot;
+			through                      = portal && portal->m_owner > 0 ? live_portal( portal->m_owner - 1, swapped ? 3 - portal->m_portal : portal->m_portal, m_last_tick ) : -1;
+			if( through < 0 )
+				return;
+		}
+		// an object may be made during the run: found as a pickup's. the map's
+		// have the run's index.
+		std::int32_t index = recorded.m_used;
+		const auto   held  = std::find_if( m_demo.m_held.begin( ), m_demo.m_held.end( ), [ & ]( const partner_held_t& one ) {
+            return one.m_entity == recorded.m_used && one.m_to >= tick && !one.m_path.empty( );
+        } );
+		if( held != m_demo.m_held.end( ) ? !ours( recorded.m_used, held->m_path.front( ).m_position, index, found )
+		                                 : !m_sources.m_entity( m_sources.m_context, index, found ) || carriable( found.m_class ) )
+			return;
+		command.m_used         = static_cast< std::int16_t >( index );
+		command.m_used_through = static_cast< std::int16_t >( through );
 	}
 
 	void Replay::report_outcomes( ) {
@@ -477,28 +556,28 @@ namespace p2sr::recorded_partner {
 		const bool      object = outcome.m_kind == outcome_kind_t::pickup || outcome.m_kind == outcome_kind_t::drop;
 		std::int32_t    index{ -1 };
 		server_entity_t found{ };
-		if( object && !ours( outcome.m_entity, outcome.m_position, index, found ) )
+		if( object ? !ours( outcome.m_entity, outcome.m_position, index, found ) : !our_button( outcome, found ) )
 			return;
 		std::string command;
 		if( !relay_command( outcome, m_slot, found.m_class, found.m_position, command ) )
 			return;
 		m_relayed.push_back( outcome.m_entity );
 		m_sources.m_run( m_sources.m_context, command.c_str( ) );
-		console_detail( "[p2sr] %s: listens for what %s (the run's entity %d) does in our game\n", m_name, object ? found.m_class : outcome.m_name, outcome.m_entity );
+		console_detail( "[p2sr] %s: listens for what %s (the run's entity %d) does in our game\n", m_name, object ? found.m_class : label( outcome ), outcome.m_entity );
 	}
 
 	void Replay::land( partner_outcome_t& outcome, std::int32_t server_tick, const char* how ) {
 		outcome.m_landed = server_tick;
 		++m_outcomes_landed;
 		console_detail( "[p2sr] %s: its %s of %s (run tick %d) happened in our game at run tick %d%s\n", m_name, outcome_kind_name( outcome.m_kind ),
-		                outcome.m_name[ 0 ] ? outcome.m_name : "an object", outcome.m_tick, run_tick( server_tick ), how );
+		                label( outcome ), outcome.m_tick, run_tick( server_tick ), how );
 	}
 
 	// it didn't happen in our game: done for the player as the run's player
 	// did it: a portal placed for it (place_portal), and an object in hand
 	// (or not) already is.
 	void Replay::deliver( partner_outcome_t& outcome, std::int32_t server_tick ) {
-		const char* name = outcome.m_name[ 0 ] ? outcome.m_name : "an object";
+		const char* name = label( outcome );
 		const auto  miss = [ & ]( const char* why ) {
             outcome.m_missed = true;
             ++m_outcomes_missed;
@@ -516,7 +595,7 @@ namespace p2sr::recorded_partner {
 		const bool      object = outcome.m_kind == outcome_kind_t::pickup || outcome.m_kind == outcome_kind_t::drop;
 		// a drop needs no object: the player lets go of what it holds.
 		if( object && ours( outcome.m_entity, outcome.m_position, index, found ) ) {
-			const bool held = in_hands( found );
+			const bool held = holds( m_slot, index );
 			if( held == ( outcome.m_kind == outcome_kind_t::pickup ) ) {
 				land( outcome, server_tick, held ? ", in its hands already" : ", out of its hands already" );
 				return;
@@ -532,6 +611,9 @@ namespace p2sr::recorded_partner {
 			else
 				copy_text( why, sizeof( why ), "nothing of ours is near the run's object" );
 			miss( why );
+			return;
+		} else if( !object && !our_button( outcome, found ) ) {
+			miss( "our game has no such button there" );
 			return;
 		}
 		// ours still on its way (a dropper's cube that comes later in our game
@@ -562,9 +644,10 @@ namespace p2sr::recorded_partner {
 	// (#1007, #1026). without one to find, or without a way to run the
 	// line, it is missed.
 	void Replay::place_portal( partner_outcome_t& outcome, std::int32_t server_tick ) {
-		const char*             name     = outcome.m_name[ 0 ] ? outcome.m_name : "a portal";
-		own_portal_t&           ours     = m_own_portals[ outcome.m_portal == 2 ? 1 : 0 ];
-		const std::int32_t      linked   = linked_portal( m_sources.m_entity, m_sources.m_context, m_slot, outcome.m_portal );
+		const char*   name = outcome.m_name[ 0 ] ? outcome.m_name : "a portal";
+		own_portal_t& ours = m_own_portals[ outcome.m_portal == 2 ? 1 : 0 ];
+		// with its portal buttons exchanged, the run's portal 1 is its 2.
+		const std::int32_t      linked   = linked_portal( m_sources.m_entity, m_sources.m_context, m_slot, m_swap_portals ? 3 - outcome.m_portal : outcome.m_portal );
 		const portal_fallback_t fallback = portal_fallback( outcome, ours, linked );
 		const bool              known    = fallback == portal_fallback_t::linked || fallback == portal_fallback_t::place;
 		std::string             command;
@@ -596,7 +679,7 @@ namespace p2sr::recorded_partner {
 	// the run's outcomes up to its tick: each set up outcome_arm ahead, and
 	// done for the player outcome_late after it unless it happened in our
 	// game. back in time (a savestate, a restart) they come again; one
-	// passed over by a jump ahead (a skip) is missed, not done.
+	// passed over by a jump ahead is missed, not done.
 	void Replay::outcomes( std::int32_t tick, std::int32_t server_tick ) {
 		std::vector< partner_outcome_t >& list = m_demo.m_outcomes;
 		if( list.empty( ) )
@@ -610,6 +693,19 @@ namespace p2sr::recorded_partner {
 				++m_next_outcome;
 			reset_outcomes( m_next_outcome );
 		}
+		// its death took its portals down in the run. ours doesn't die, and one
+		// still up is in the way of the runner's next (Propulsion Crushers).
+		const bool died = std::any_of( m_demo.m_deaths.begin( ), m_demo.m_deaths.end( ), [ & ]( std::int32_t death ) {
+			return death > m_outcome_tick && death <= tick;
+		} );
+		for( const std::int32_t portal : { 1, 2 } ) {
+			server_entity_t    ours{ };
+			const std::int32_t index = died ? live_portal( m_slot, portal, server_tick ) : -1;
+			if( index < 0 || !m_sources.m_run || !m_sources.m_entity( m_sources.m_context, index, ours ) || !ours.m_placed )
+				continue;
+			m_sources.m_run( m_sources.m_context, close_portal_command( index ).c_str( ) );
+			console_detail( "[p2sr] %s: its portal %d goes with its death at run tick %d\n", m_name, portal, tick );
+		}
 		m_outcome_tick = tick;
 
 		while( m_next_outcome < list.size( ) && settled( list[ m_next_outcome ] ) )
@@ -619,14 +715,14 @@ namespace p2sr::recorded_partner {
 			if( settled( outcome ) )
 				continue;
 			arm( outcome );
-			const std::int32_t due = outcome.m_tick + ( outcome.m_misplaced ? 0 : outcome_late );
+			const std::int32_t due = tapped( list, index ) ? outcome.m_tick : due_tick( outcome );
 			if( tick < due )
 				continue;
 			if( tick - due > outcome_late ) {
 				outcome.m_missed = true;
 				++m_outcomes_missed;
 				console_detail( "[p2sr] %s: its %s of %s at run tick %d is passed over (run tick %d)\n", m_name, outcome_kind_name( outcome.m_kind ),
-				                outcome.m_name[ 0 ] ? outcome.m_name : "an object", outcome.m_tick, tick );
+				                label( outcome ), outcome.m_tick, tick );
 				continue;
 			}
 			deliver( outcome, server_tick );
@@ -634,9 +730,26 @@ namespace p2sr::recorded_partner {
 	}
 
 	void Replay::heard( const char* target, const char* input, const char* parameter, std::int32_t server_tick ) {
+		if( !ready( ) || m_start_tick < 0 )
+			return;
+		// the events of press group links (#1497), kept until a press's undoing.
+		for( std::size_t index = 0; !m_exact && index < m_demo.m_links.size( ) && index < m_states.size( ); ++index ) {
+			const link_t& link  = m_demo.m_links[ index ];
+			link_state_t& state = m_states[ index ];
+			if( state.m_free )
+				continue;
+			if( link.m_kind == link_kind_t::press && link.m_reach < 0.0f && !link.m_gates[ 0 ].m_name[ 0 ] && link.m_target[ 0 ] &&
+			    equal_without_case( target, link.m_target ) ) {
+				// the runner's part, or its undoing: the partner's own comes after the link.
+				const bool undone = std::strstr( input, "Subtract" ) || std::strstr( input, "False" ) || ( equal_without_case( input, "SetValue" ) && std::strcmp( parameter, "0" ) == 0 );
+				state.m_since     = undone ? -1 : state.m_since < 0 ? server_tick
+				                                                    : state.m_since;
+			}
+		}
+
 		std::int32_t slot{ }, entity{ };
 		bool         down{ };
-		if( !ready( ) || m_start_tick < 0 || !relay_heard( target, input, parameter, slot, entity, down ) || slot != m_slot )
+		if( !relay_heard( target, input, parameter, slot, entity, down ) || slot != m_slot )
 			return;
 		const std::int32_t heard_key = entity * 2 + ( down ? 1 : 0 );
 		if( server_tick == m_heard_tick && heard_key == m_heard_key )
@@ -666,28 +779,44 @@ namespace p2sr::recorded_partner {
 		}
 	}
 
-	// while the run holds an object, ours is in the player's hands where
-	// the run's was, as seen from the player (held through a portal, far
-	// off). one away from there for held_grace ticks in a row was left
-	// behind, by a teleport through a portal or a pickup that didn't take:
-	// it is put there. from the pickup's turn to be done (outcome_late) to
-	// held_grace past the run's drop.
+	// while the run holds an object, the game's own hold carries ours as the
+	// run's carried it, and it is put back where the run's was once it was
+	// left behind: at once after a teleport (Bridge Testing's ball, #1515),
+	// else after held_grace ticks (a pickup that didn't take). it isn't moved
+	// while held: moved each tick, the hold turns it with the player's view,
+	// not as what it touches turns it, and Catapult Catch's cube came 55
+	// degrees off the run's and its bounds reached the fizzler beside it
+	// (#1524); left alone it stays within 9 units of the run's place, turned
+	// as the run's. where the recording can't say where it was, across a
+	// teleport (the player's or the object's step through a portal, or the
+	// placement before) and past its last packet in hand, or when its path is
+	// a guess (made during the run), it is put along the player's view at the
+	// run's distance from the eye. from the pickup's turn to be done
+	// (outcome_late) to the run's drop, or held_grace past it for a guess.
 	void Replay::hold_objects( std::int32_t tick, const player_state_t& player ) {
+		const bool jumped = m_jumped;
+		m_jumped          = false;
 		if( !m_sources.m_entity || !m_sources.m_move )
 			return;
 		for( partner_held_t& held : m_demo.m_held ) {
-			const std::int32_t last = held.m_to == ( std::numeric_limits< std::int32_t >::max )( ) ? held.m_path.back( ).m_tick : held.m_to + held_grace;
+			// with a known path, up to the run's drop: from there the drop
+			// plays its way (place_drops); a guessed one holds until ours drops.
+			const std::int32_t last = held.m_to == ( std::numeric_limits< std::int32_t >::max )( ) ? held.m_path.back( ).m_tick
+			                          : held.m_guessed                                             ? held.m_to + held_grace
+			                                                                                       : held.m_to;
 			if( tick <= held.m_from + outcome_late || tick > last || held.m_ours == -1 )
 				continue;
 			// the run's last packet in hand up to the tick.
 			const auto point = std::prev( std::upper_bound( held.m_path.begin( ), held.m_path.end( ), tick, []( std::int32_t wanted, const demos::demo_moment_t& one ) {
 				return wanted < one.m_tick;
 			} ) );
-			path_t     then{ }, now{ };
-			if( point->m_tick > tick || !path_at( m_demo.m_moments, point->m_tick, then ) || !path_at( m_demo.m_moments, tick, now ) )
+			path_t     then{ }, now{ }, object{ };
+			if( point->m_tick > tick || !path_at( m_demo.m_moments, point->m_tick, then ) || !path_at( m_demo.m_moments, tick, now ) ||
+			    !path_at( held.m_path, tick, object ) )
 				continue;
+			const bool known        = !held.m_guessed && !jumped && !now.m_portal && !object.m_portal && tick <= held.m_path.back( ).m_tick;
 			now.m_position          = player.m_position;
-			const vector_t expected = held_in_front( then, point->m_position, now );
+			const vector_t expected = known ? object.m_position : held_in_front( then, point->m_position, now );
 			if( held.m_ours == -2 ) {
 				held.m_ours = match_entity( held.m_entity, expected, m_sources.m_entity, m_sources.m_context );
 				if( held.m_ours < 0 )
@@ -698,6 +827,9 @@ namespace p2sr::recorded_partner {
 					continue;
 				}
 			}
+			// never out of the runner's hands.
+			if( !m_exact && holds( 1 - m_slot, held.m_ours ) )
+				continue;
 			server_entity_t ours{ };
 			if( !m_sources.m_entity( m_sources.m_context, held.m_ours, ours ) || !carriable( ours.m_class ) ) {
 				held.m_ours = -1;
@@ -708,10 +840,10 @@ namespace p2sr::recorded_partner {
 				held.m_off = 0;
 				continue;
 			}
-			if( ++held.m_off < held_grace )
+			if( !jumped && ++held.m_off < held_grace )
 				continue;
 			held.m_off = 0;
-			if( m_sources.m_move( m_sources.m_context, held.m_ours, &expected, nullptr, &player.m_velocity ) )
+			if( m_sources.m_move( m_sources.m_context, held.m_ours, &expected, known ? &object.m_angles : nullptr, known ? &object.m_velocity : &player.m_velocity ) )
 				console_detail( "[p2sr] %s: what it holds (ours %d, the run's %d) was %.0f units from its hands at run tick %d; it is put back there (%.1f %.1f %.1f)\n", m_name,
 				                held.m_ours, held.m_entity, static_cast< double >( away ), tick, static_cast< double >( expected.m_x ), static_cast< double >( expected.m_y ),
 				                static_cast< double >( expected.m_z ) );

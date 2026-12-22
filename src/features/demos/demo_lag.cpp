@@ -39,4 +39,23 @@ namespace p2sr::demos {
 		std::nth_element( fewest.begin( ), middle, fewest.end( ) );
 		return *middle;
 	}
+
+	void take_server_ticks( std::vector< demo_moment_t >& moments, const std::vector< server_tick_t >& ticks ) {
+		auto tick = ticks.begin( );
+		for( demo_moment_t& moment : moments ) {
+			tick = std::find_if( tick, ticks.end( ), [ & ]( const server_tick_t& one ) { return one.m_tick >= moment.m_tick; } );
+			if( tick != ticks.end( ) && tick->m_tick == moment.m_tick && moment.m_command_tick > 0 )
+				moment.m_command_tick = tick->m_server - 1;
+		}
+	}
+
+	std::int32_t ran_tick( const std::vector< server_tick_t >& ticks, std::int32_t number ) noexcept {
+		const auto to = std::lower_bound( ticks.begin( ), ticks.end( ), number, []( const server_tick_t& tick, std::int32_t wanted ) { return tick.m_acknowledged < wanted; } );
+		if( to == ticks.begin( ) || to == ticks.end( ) )
+			return -1;
+		const server_tick_t& from     = *( to - 1 );
+		const std::int32_t   commands = to->m_acknowledged - from.m_acknowledged;
+		// rounded up: packet S shows what ran up to S - 1.
+		return from.m_server - 1 + ( ( number - from.m_acknowledged ) * ( to->m_server - from.m_server ) + commands - 1 ) / commands;
+	}
 }

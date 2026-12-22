@@ -225,7 +225,10 @@ namespace p2sr {
 			static_cast< Client* >( context )->m_ui.toast( text, toast_t::info );
 		};
 		partner_sources.m_sync = []( void* context, const partner_sync::event_t& event ) {
-			static_cast< Client* >( context )->m_partner_sync_hud.show( event );
+			partner_sync::record( static_cast< Client* >( context )->m_partner_waits, event );
+		};
+		partner_sources.m_chat = []( void* context, std::int32_t player, const char* text ) {
+			static_cast< Client* >( context )->m_chat.receive( player, 0, text, nullptr );
 		};
 		// an orange partner's runner on the coop scoreboard (#855).
 		// the chat keeps the name-change lines this causes out of its feed (#989).
@@ -252,16 +255,13 @@ namespace p2sr {
 			partner_sources.m_client_view     = member_callback< &Client::m_engine, &EngineBridge::client_view >;
 			partner_sources.m_sent_eye_angles = member_callback< &Client::m_engine, &EngineBridge::sent_eye_angles >;
 		}
-		// the maps' meeting points ship beside the core (#1425); D2 reads the
-		// map's own file, read only.
-		const std::string meetings_folder = core_folder( ) + "/meetings/base";
-		const std::string root            = game_root( );
-		partner_sources.m_meetings_folder = meetings_folder.c_str( );
-		partner_sources.m_game_root       = root.c_str( );
-		partner_sources.m_fade            = member_callback< &Client::m_engine, &EngineBridge::set_player_fade >;
-		partner_sources.m_met             = []( void* context, bool exit, std::int32_t server_tick ) {
-            static_cast< Client* >( context )->m_practice_tools.meeting_met( exit, server_tick );
-		};
+		partner_sources.m_game_root       = &Client::game_root;
+		partner_sources.m_field           = member_callback< &Client::m_engine, &EngineBridge::server_entity_field >;
+		partner_sources.m_paint           = member_callback< &Client::m_engine, &EngineBridge::paint_at >;
+		partner_sources.m_sweep           = member_callback< &Client::m_engine, &EngineBridge::sweep >;
+		partner_sources.m_players_collide = member_callback< &Client::m_engine, &EngineBridge::players_collide >;
+		partner_sources.m_set_damage      = member_callback< &Client::m_engine, &EngineBridge::set_player_damage >;
+		partner_sources.m_start           = member_callback< &Client::start_partner >;
 		require( feature_t::recorded_partner, m_recorded_partner.install( partner_sources ), "recorded_partner couldn't start: its settings or listeners couldn't be added" );
 
 		// p2sr_test_drive (#915): a player driven from a demo the way the
@@ -276,6 +276,10 @@ namespace p2sr {
 			drive_sources.m_timer_ticks   = partner_sources.m_timer_ticks;
 			drive_sources.m_partner_slot  = member_callback< &Client::m_recorded_partner, &recorded_partner::RecordedPartner::slot >;
 			drive_sources.m_partner_clock = member_callback< &Client::m_recorded_partner, &recorded_partner::RecordedPartner::run_clock >;
+			drive_sources.m_game_root     = &Client::game_root;
+
+			// the player can die.
+			drive_sources.m_replay.m_set_damage = nullptr;
 			require( m_test_drive.install( drive_sources ), "p2sr_test_drive couldn't start: no room for its event listeners" );
 		}
 
@@ -837,9 +841,9 @@ namespace p2sr {
 		input.m_coop_guest  = m_timer.following( );
 		// the recorded partner's wait for the player (#974).
 		input.m_partner_waited = m_recorded_partner.waited( );
-		// its meeting points and waits against the recording (#1429).
+		// and each of its waits (#1429).
 		if( m_recorded_partner.armed( ) )
-			input.m_partner_sync = &m_partner_sync_hud.log( );
+			input.m_partner_sync = &m_partner_waits;
 
 		cm::finish_view_t view{ };
 		cm::build_finish( input, view );
@@ -915,6 +919,11 @@ namespace p2sr {
 	bool Client::start_solo_coop( const char* map, bool challenge ) {
 		if( !map || !cm::coop_map( map ) )
 			return false;
+
+		// a Solo Co-op session changes its level, as Select chamber does: seen
+		// in game, leaving one first loads the map and never joins it.
+		if( m_game_state.m_map[ 0 ] && m_game_state.m_splitscreen )
+			return resume_game( ) && start_map( map, challenge );
 
 		// a map command from a challenge mode session ends in a fatal error
 		// (see start_map); leaving the map first doesn't.

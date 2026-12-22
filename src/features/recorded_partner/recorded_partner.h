@@ -4,7 +4,7 @@
 #include "config.h"
 #include "events.h"
 #include "game_state.h"
-#include "hud/partner_sync.h"
+#include "partner_sync.h"
 #include "replay.h"
 #include "view_check.h"
 #include "robot.h"
@@ -12,7 +12,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
-#include <vector>
 
 // practising a coop map with a recorded partner (#775, #797): Solo Co-op on
 // the map, where the other robot replays a board run's partner from its
@@ -49,17 +48,17 @@
 // thread of its own.
 namespace p2sr::recorded_partner {
 	inline constexpr const char* robot_setting{ "recorded_partner_robot" };
-	inline constexpr const char* pings_setting{ "recorded_partner_pings" };
-	// Partner timing (#1425): "strict" (the default) or "meetings".
+	// Partner timing (#1497): "adaptive" (the default) or "strict"; anything
+	// else saved reads as "adaptive".
 	inline constexpr const char* timing_setting{ "recorded_partner_timing" };
 	// #1102: its Session settings row, which shows whether a partner plays
 	// and starts or stops one; only the row's place, never read.
 	inline constexpr const char* row_setting{ "tool_recorded_partner" };
 
-	// Partner timing (#1425), the Settings row and the Practice screen's:
-	// Meeting points, where the partner meets the player at the map's
-	// meeting points and waits only for what its run needed of them, or
-	// Strict, where it plays its run on its own time.
+	// Partner timing (#1497), the Settings row and the Practice screen's:
+	// Adaptive, where the partner waits where its run needed the
+	// player and keeps what they still need, or Exact, where it
+	// repeats its run tick for tick.
 	setting_info_t timing_setting_info( ) noexcept;
 
 	// the split-screen player a robot is: blue the first, orange the second.
@@ -114,22 +113,32 @@ namespace p2sr::recorded_partner {
 		// eye angles the server sent for it, checked against the run.
 		bool ( *m_client_view )( void* context, std::int32_t player, vector_t& angles );
 		bool ( *m_sent_eye_angles )( void* context, std::int32_t player, vector_t& angles );
-		// the folder of the maps' meeting points (meetings/base, #1425) and
-		// the game's root, whose maps are read for D2 (read only). optional:
-		// without them the partner plays on the level-start anchor alone.
-		const char* m_meetings_folder;
-		const char* m_game_root;
-		// fades a split-screen player's model on this client (Replay's
-		// catch up). optional: without it the partner never catches up.
-		bool ( *m_fade )( void* context, std::int32_t player, bool shown );
-		// the partner's sync with the runner for the HUD (#1429): meeting
-		// points, the countdown, waits and catch ups. optional.
+		// the game's root, whose maps are read for the links (read only),
+		// asked at each load: the client starts before the engine is loaded.
+		// optional: without it the track has no gate, press or gel links.
+		std::string ( *m_game_root )( );
+		// the partner's waits for the run-finished panel (#1429). optional.
 		void ( *m_sync )( void* context, const partner_sync::event_t& event );
-		// one of the partner's meeting points was met in our game at the
-		// server's tick (exit: the level's exit), the level's start
-		// included, in Strict too: Retry from meeting point's savestate
-		// (#1428). optional.
-		void ( *m_met )( void* context, bool exit, std::int32_t server_tick );
+		// a line of the partner in the local chat, "<runner>: <line>", as the
+		// robot's player (1 blue, 2 orange). optional.
+		void ( *m_chat )( void* context, std::int32_t player, const char* text );
+		// a server entity's data map field (EngineBridge::server_entity_field),
+		// for the gate links' live checks. optional.
+		bool ( *m_field )( void* context, std::int32_t index, const char* field, std::int64_t& value );
+		// the gel under a place (EngineBridge::paint_at), for the gel
+		// links' live checks. optional.
+		bool ( *m_paint )( void* context, const vector_t& place, std::int32_t& power );
+		// the partner's body (EngineBridge::sweep, players_collide), as in
+		// replay_sources_t. optional: without the sweep the timing is Exact.
+		bool ( *m_sweep )( void* context, const vector_t& from, const vector_t& to, const vector_t& mins, const vector_t& maxs, const std::int32_t* only, std::size_t count,
+		                   std::int32_t skip, sweep_t& out );
+		bool ( *m_players_collide )( void* context );
+		// what may hurt a player (EngineBridge::set_player_damage), as in
+		// replay_sources_t. optional: without it the game can kill the partner.
+		bool ( *m_set_damage )( void* context, std::int32_t player, std::uint8_t mode );
+		// starts a coop chamber with a partner (Client::start_partner, which
+		// arms it), for a role changed in a session.
+		bool ( *m_start )( void* context, const char* map );
 	};
 
 	// the replay's part of the partner's engine side, which the test mode's
@@ -188,29 +197,33 @@ namespace p2sr::recorded_partner {
 		}
 
 		// the partner on map, its demo taken: the run's server ticks of its
-		// start (its timer's, when the demo has it) and of its last command.
-		// false otherwise.
-		bool run_clock( const char* map, std::int32_t& run_start, std::int32_t& last_command ) const noexcept;
+		// start (its timer's, when the demo has it), of the last packet that had
+		// the timer (-1 for none) and of its last command. false otherwise.
+		bool run_clock( const char* map, std::int32_t& run_start, std::int32_t& timer_seen, std::int32_t& last_command ) const noexcept;
 
-		// test mode: the partner in play waits ticks server ticks at into
+		// test mode: the partner in play stands ticks server ticks at into
 		// ticks into its run, slower than its run, so the player gets ahead
-		// of it (tests/game/partner_meet_early.cfg). false, saying why,
+		// of it (tests/game/partner_links_flings_standing.cfg). false, saying why,
 		// without its demo.
 		bool test_hold( std::int32_t into, std::int32_t ticks );
 
-		// the server ticks the partner in play waited for the player this
+		// the server ticks the partner in play stood for the player this
 		// level (#974); 0 without one.
 		std::int32_t waited( ) const noexcept {
 			return armed( ) ? m_replay.waited( ) : 0;
 		}
+
+		// the partner in play for p2sr_status: "on track", "stands (<reason>)" or "released (<reason>)";
+		// "exact" in Exact, "none" without one.
+		void body_status( char* text, std::size_t size ) const noexcept;
 
 		// dropped objects put on the run's path since the partner started.
 		std::uint32_t placed_drops( ) const noexcept {
 			return m_replay.placed_drops( );
 		}
 
-		// the demo in play, as read: its run's start, gates (#962), meeting
-		// points and dependencies, for the test mode's p2sr_partner_gates.
+		// the demo in play, as read: its run's start, gates (#962) and
+		// links, for the test mode's p2sr_partner_gates.
 		const replay_demo_t& replay_demo( ) const noexcept {
 			return m_replay.demo( );
 		}
@@ -223,9 +236,8 @@ namespace p2sr::recorded_partner {
 		void         set_player_robot( robot_t robot );
 		demo_state_t demo( const char* map ) const;
 
-		// an instant savestate of slot (1 to 10, the last Retry from meeting
-		// point's) was saved or loaded: the
-		// partner's clock and waits are kept with it, and put back.
+		// an instant savestate of slot (1 to 9) was saved or loaded: the
+		// partner's clock and links' states are kept with it, and put back.
 		void savestate_done( bool load, std::size_t slot, bool ok );
 
 	private:
@@ -238,6 +250,7 @@ namespace p2sr::recorded_partner {
 		static void on_input( void* context, const entity_input_event_t& event );
 		static void on_timer_stop( void* context, const cm_timer_stop_event_t& event );
 
+		robot_t      partner_robot( ) const noexcept;  // as set, not as played (m_robot)
 		bool         arm_map( const char* map );
 		void         drop( );
 		void         frame( const game_state_t& state, float frame_time );
@@ -247,24 +260,22 @@ namespace p2sr::recorded_partner {
 		void         fetch_other( );
 		void         take_loaded( );
 		void         cue_wait( std::int32_t ours );
-		void         cue_arriving( std::int32_t server_tick );
-		void         cue_meeting( const game_state_t& state, std::int32_t ours );
+		void         cue_stand( std::int32_t ours );
 		void         sync( const partner_sync::event_t& event );
-		bool         is_strict( ) const noexcept;
+		void         chat( partner_sync::wait_t wait, bool fell );
+		bool         is_exact( ) const noexcept;
 		void         name_partner( );
 		void         unname( );
 		void         say( const char* text );
 		void         say_end( const char* first );
 		setting_id_t find_or_add( const setting_info_t& info );
 
-		sources_t     m_sources{ };
-		bool          m_installed{ };
-		bool          m_enabled{ };
-		setting_id_t  m_robot_setting{ invalid_setting };
-		setting_id_t  m_pings_setting{ invalid_setting };
-		setting_id_t  m_timing_setting{ invalid_setting };
-		setting_id_t  m_row_setting{ invalid_setting };
-		track_files_t m_track_files;
+		sources_t    m_sources{ };
+		bool         m_installed{ };
+		bool         m_enabled{ };
+		setting_id_t m_robot_setting{ invalid_setting };
+		setting_id_t m_timing_setting{ invalid_setting };
+		setting_id_t m_row_setting{ invalid_setting };
 
 		// the session: on from arm, a level of it started (the menu ends
 		// it only then), ended by the menu.
@@ -281,18 +292,18 @@ namespace p2sr::recorded_partner {
 		bool         m_named{ };       // the scoreboard names the partner after its runner
 		bool         m_end_said{ };    // the time it waited was said this level
 		Replay       m_replay;
-		std::int32_t m_cued{ -1 };       // the run tick of the wait that was said
-		std::int32_t m_countdown{ -1 };  // the meeting point whose countdown shows
+		std::int32_t m_cued{ -1 };  // the link whose wait was said
 		// the partner's sync (#1429): our server tick of the run's start, the
-		// dependency waited at (its run tick), the next meeting point the
-		// runner gets to, and a savestate load not yet said.
-		std::int32_t m_run_origin{ };
-		std::int32_t m_wait_tick{ -1 };
-		std::size_t  m_next_meeting{ };
-		bool         m_rewound{ };
+		// link it stands at, and a savestate load not yet said.
+		std::int32_t        m_run_origin{ };
+		std::int32_t        m_wait_link{ -1 };
+		body_reason_t       m_stand_cued{ body_reason_t::none };  // why its body stands, as said
+		bool                m_fell_cued{ };                       // and whether it was said as a fall
+		bool                m_rewound{ };
+		partner_sync::Lines m_lines;  // said in the wait it is in
 		// the clock as each savestate slot saw it, and its map.
-		clock_save_t m_saved[ 10 ]{ };
-		char         m_saved_map[ 10 ][ max_map_name ]{ };
+		clock_save_t m_saved[ 9 ]{ };
+		char         m_saved_map[ 9 ][ max_map_name ]{ };
 
 		// test mode (#931): the partner's view on the server, on the client
 		// and as the server sent it, against the run's, once a tick.

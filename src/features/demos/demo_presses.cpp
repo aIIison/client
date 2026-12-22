@@ -10,10 +10,6 @@
 namespace p2sr::demos {
 	namespace {
 		struct reading_t {
-			explicit reading_t( bool unnamed )
-			    : m_tracker( unnamed ) {
-			}
-
 			DemoEntities                   m_entities;
 			PressTracker                   m_tracker;
 			std::vector< press_change_t >* m_changes{ };
@@ -31,8 +27,8 @@ namespace p2sr::demos {
 		}
 	}
 
-	bool press_kind( const char* class_name, const char* name, press_kind_t& kind, bool unnamed ) noexcept {
-		if( !name || ( !name[ 0 ] && !unnamed ) || names_door( name ) )
+	bool press_kind( const char* class_name, const char* name, press_kind_t& kind ) noexcept {
+		if( !name || names_door( name ) )
 			return false;
 		if( std::strcmp( class_name, "CPropFloorButton" ) == 0 )
 			kind = press_kind_t::touch;
@@ -48,6 +44,7 @@ namespace p2sr::demos {
 		// another entity in the same index starts afresh.
 		if( std::strcmp( entity.m_class, class_name ) != 0 ) {
 			entity = { };
+			m_places.forget( index );
 			copy_text( entity.m_class, sizeof( entity.m_class ), class_name );
 		}
 		if( from_baseline && entity.m_seen )
@@ -56,46 +53,56 @@ namespace p2sr::demos {
 			entity.m_touched = true;
 			m_in_packet.push_back( index );
 		}
-		if( entity.m_origin.take( prop, value ) )
+		if( m_places.take( index, prop, value ) )
 			return;
 		if( prop.m_name == "m_iName" )
 			copy_text( entity.m_name, sizeof( entity.m_name ), value.m_text );
 		else if( prop.m_name == "m_nSequence" ) {
 			entity.m_pending = value.m_integer;
 			entity.m_sent    = true;
-		}
+		} else if( prop.m_name == "m_nNewSequenceParity" )
+			entity.m_started = value.m_integer;
 	}
 
 	void PressTracker::packet( std::int32_t tick, std::vector< press_change_t >& changes ) {
 		for( const std::int32_t index : m_in_packet ) {
 			entity_t&    entity = m_entities[ index ];
 			press_kind_t kind{ };
+			const auto   change = [ & ]( bool down ) {
+                if( !press_kind( entity.m_class, entity.m_name, kind ) )
+                    return;
+                press_change_t change{ };
+                change.m_tick   = tick;
+                change.m_entity = index;
+                change.m_kind   = kind;
+                change.m_down   = down;
+                copy_text( change.m_name, sizeof( change.m_name ), entity.m_name );
+                m_places.position( index, change.m_position );
+                changes.push_back( change );
+			};
 			if( entity.m_sent && !entity.m_known ) {
 				entity.m_rest  = entity.m_pending;
 				entity.m_known = true;
 			} else if( entity.m_sent && ( entity.m_pending != entity.m_rest ) != entity.m_down ) {
 				entity.m_down = !entity.m_down;
-				if( press_kind( entity.m_class, entity.m_name, kind, m_unnamed ) ) {
-					press_change_t change{ };
-					change.m_tick   = tick;
-					change.m_entity = index;
-					change.m_kind   = kind;
-					change.m_down   = entity.m_down;
-					copy_text( change.m_name, sizeof( change.m_name ), entity.m_name );
-					entity.m_origin.position( change.m_position );
-					changes.push_back( change );
-				}
+				change( entity.m_down );
+			} else if( std::strcmp( entity.m_class, "CPropFloorButton" ) == 0 && entity.m_started_before >= 0 && ( ( entity.m_started - entity.m_started_before ) & 7 ) == 2 ) {
+				// down and up again since the last packet (or up and down): its
+				// animation is the same, but was started twice.
+				change( !entity.m_down );
+				change( entity.m_down );
 			}
-			entity.m_sent    = false;
-			entity.m_touched = false;
-			entity.m_seen    = true;
+			entity.m_started_before = entity.m_started;
+			entity.m_sent           = false;
+			entity.m_touched        = false;
+			entity.m_seen           = true;
 		}
 		m_in_packet.clear( );
 	}
 
-	bool read_presses( const std::uint8_t* bytes, std::size_t size, std::vector< press_change_t >& changes, bool unnamed ) {
+	bool read_presses( const std::uint8_t* bytes, std::size_t size, std::vector< press_change_t >& changes ) {
 		changes.clear( );
-		auto reading       = std::make_unique< reading_t >( unnamed );
+		auto reading       = std::make_unique< reading_t >( );
 		reading->m_changes = &changes;
 		reading->m_entities.follow( every_entity, &on_prop, reading.get( ) );
 		const bool walked = walk_entity_packets( bytes, size, reading->m_entities, &on_packet, reading.get( ) );

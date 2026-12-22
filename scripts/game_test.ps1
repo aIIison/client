@@ -43,6 +43,14 @@ param(
     # check that needs it (exclusive fullscreen, an unfocused game); the
     # game is ended if a window of it ever shows there.
     [switch]$SameDesktop,
+    # from the script's level_start on, every frame is one server tick and
+    # the frame rate isn't capped, so a map plays as fast as this computer
+    # draws it, and p2sr_wait_seconds counts game time. never more than one
+    # tick a frame, unlike host_timescale: what the client does once a frame
+    # still happens on every tick. for a script that starts a map in
+    # practice mode (sv_cheats is on there) and waits for its level_start.
+    # up to six fast runs go beside each other; any other run goes alone.
+    [switch]$Fast,
     # the default: a desktop of its own that is never shown. Processes the
     # boot binary starts (an updated p2sr.exe, tests/game/auto_update.ps1)
     # stay on it too. Still accepted so older callers keep working.
@@ -92,6 +100,15 @@ if ($Installed) {
     $data = $runFolder
 }
 New-Item -ItemType Directory -Force -Path (Join-Path $data 'logs') | Out-Null
+if ($Fast) {
+    $text = [IO.File]::ReadAllText($scriptPath)
+    $levelStart = '(?m)^p2sr_wait_event level_start[^\r\n]*'
+    if ($text -notmatch $levelStart) { Write-Error "-Fast needs a script that waits for level_start: $Script"; exit 2 }
+    $text = [regex]::Replace($text, $levelStart, "`$0`nfps_max 0`nhost_framerate 0.01666667")
+    $text = [regex]::Replace($text, '(?m)^p2sr_wait_seconds ([\d.]+)', { param($wait) 'p2sr_wait ' + [math]::Ceiling(60 * [double]::Parse($wait.Groups[1].Value, [Globalization.CultureInfo]::InvariantCulture)) })
+    $scriptPath = Join-Path $runFolder 'fast_test.cfg'
+    [IO.File]::WriteAllText($scriptPath, $text)
+}
 # the scripts' waits are frames: 60 of them a second, unless the test's own
 # settings name a rate, so that a wait lasts as long on every computer.
 Initialize-TestConfig -UserData $data -FpsMax 60 -InstantSavestates:$InstantSavestates
@@ -105,13 +122,13 @@ Remove-Item -LiteralPath $log -Force -ErrorAction SilentlyContinue
 $gameArgs = if ($Installed) { @('-p2sr_test', $scriptPath) } else { @('-p2sr_data', $data, '-p2sr_test', $scriptPath) }
 $gameArgs += $ExtraArguments
 # a profile folder of its own, so two runs on one machine never delete each other's.
-$job = 'game-test-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
+$job = $(if ($Fast) { 'fast-test-' } else { 'game-test-' }) + [guid]::NewGuid().ToString('N').Substring(0, 8)
 
 $started = $null
 $result = $null
 try {
     try {
-        $started = Start-BackgroundGame -GameRoot $Game -Boot $boot -ArgumentList $gameArgs -Job $job -Environment $gameEnvironment -ProfileFiles $ProfileFiles -SameDesktop:$SameDesktop
+        $started = Start-BackgroundGame -GameRoot $Game -Boot $boot -ArgumentList $gameArgs -Job $job -Beside $(if ($Fast) { 6 } else { 0 }) -Environment $gameEnvironment -ProfileFiles $ProfileFiles -SameDesktop:$SameDesktop
     } catch {
         Write-Error $_.Exception.Message
         exit 2

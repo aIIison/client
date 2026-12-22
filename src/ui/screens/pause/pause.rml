@@ -13,9 +13,8 @@
 		The pause menu (task 3.14), over the paused game, bound to the 'pause'
 		data model from features/pause. focus is the highlighted entry: 0
 		Resume, 1 Restart (the chamber, or Restart run when restart_run: the
-		whole fullgame or chapter run, as the restart key does), 9 Retry
-		from meeting point (after Restart, only in Practice mode with a
-		recorded partner, #1428), 6 Select chamber (shown after Restart), 7 Swap host (shown after Select
+		whole fullgame or chapter run, as the restart key does), 6 Select
+		chamber (shown after Restart), 7 Swap host (shown after Select
 		chamber, only in coop with a P2SR partner, #431; both players press it, #783), 2 Settings, 5 HUD layout (shown after
 		Settings), 8 Session settings (after Settings: the in-play tools and the trigger editor, #1079), 3 Exit to menu, 4 Quit to desktop. confirm is the
 		entry that asks "Leave the run?" while a run's timer goes, -1 for none; confirm_switch is the
@@ -110,11 +109,6 @@
 			<div class="menu-text"><div class="menu-title">{{ restart_run ? 'Restart run' : 'Restart chamber' }}</div></div>
 			<span class="menu-tag swap" data-class-hidden="can_restart">Unavailable</span>
 			<span class="menu-tag ask swap" data-class-hidden="confirm != 1">Press again</span>
-			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
-		</div>
-		<div class="menu-item large swap" data-class-hidden="!retry_shown" data-class-selected="focus == 9" data-event-mouseover="focus(9)" data-event-click="select(9)">
-			<div class="menu-icon"><img src="../../theme/icons/reload.tga"/></div>
-			<div class="menu-text"><div class="menu-title">Retry from meeting point</div></div>
 			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 		</div>
 		<div class="menu-item large" data-class-selected="focus == 6" data-class-disabled="!can_select" data-event-mouseover="focus(6)" data-event-click="select(6)">

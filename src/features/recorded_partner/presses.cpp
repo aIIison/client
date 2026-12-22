@@ -71,12 +71,6 @@ namespace p2sr::recorded_partner {
 		return use;
 	}
 
-	bool has_twin( const replay_demo_t& demo, const demos::gate_t& gate ) noexcept {
-		return std::any_of( demo.m_gates.begin( ), demo.m_gates.end( ), [ & ]( const demos::gate_t& other ) {
-			return &other != &gate && std::strcmp( other.m_name, gate.m_name ) != 0 && twins( other, gate ) && std::abs( other.m_open - gate.m_open ) <= pair_window;
-		} );
-	}
-
 	void press_pairs( const replay_demo_t& demo, std::vector< press_pair_t >& pairs ) {
 		pairs.clear( );
 		for( const demos::gate_t& own : demo.m_gates ) {
@@ -114,17 +108,8 @@ namespace p2sr::recorded_partner {
 		return true;
 	}
 
-	void Replay::gate_moved( const char* name, std::int32_t server_tick ) {
-		for( replay_hold_t& hold : m_holds ) {
-			if( hold.m_open || hold.m_ticks >= 0 || hold.m_meeting >= 0 || hold.m_opened >= 0 || std::strcmp( hold.m_wait.m_gate.m_name, name ) != 0 )
-				continue;
-			hold.m_opened = server_tick;
-			console_detail( "[p2sr] %s: %s started moving at server tick %d; the run waits for it at run tick %d\n", m_name, name, server_tick, hold.m_wait.m_tick );
-		}
-	}
-
-	// ours of a watched mover, found by its name once; started moving: away
-	// from where it was first seen, back there when it stops.
+	// ours of a watched mover, found by its name once; moving: away from
+	// where it was first seen.
 	void Replay::watch( watched_t& watched, const char* name, std::int32_t server_tick ) {
 		if( watched.m_index == -1 || !m_sources.m_entity )
 			return;
@@ -140,25 +125,16 @@ namespace p2sr::recorded_partner {
 				}
 			}
 			if( watched.m_index < 0 ) {
-				console_detail( "[p2sr] %s: nothing of ours is named %s, a mover it presses together with the other player's\n", m_name, name );
+				console_detail( "[p2sr] %s: nothing of ours is named %s, which it watches\n", m_name, name );
 				return;
 			}
 		}
 		if( !m_sources.m_entity( m_sources.m_context, watched.m_index, found ) )
 			return;
 		const bool moving = apart( found.m_position, watched.m_rest ) > moved_least || turned( found.m_angles, watched.m_rest_angle ) > moved_least;
-		if( moving && !watched.m_moving ) {
+		if( moving && !watched.m_moving )
 			watched.m_moved = server_tick;
-			gate_moved( name, server_tick );
-		}
 		watched.m_moving = moving;
-	}
-
-	void Replay::watch_movers( std::int32_t tick, std::int32_t server_tick ) {
-		for( replay_hold_t& hold : m_holds ) {
-			if( hold.m_twin && !hold.m_open && hold.m_opened < 0 && tick >= hold.m_wait.m_gate.m_open - pair_watch )
-				watch( hold.m_mover, hold.m_wait.m_gate.m_name, server_tick );
-		}
 	}
 
 	// before its press, the other's mover is watched; after it, its own

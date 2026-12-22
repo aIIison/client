@@ -63,7 +63,7 @@ namespace p2sr {
 
 		// a line from x0, y0 to x1, y1, width pixels across with a pixel of
 		// feather either side, its ends squared off by half its width so
-		// lines meeting at a corner close it. false without room for
+		// two lines at a corner close it. false without room for
 		// line_triangles.
 		inline constexpr std::size_t line_triangles{ 6 };
 		bool                         add_line( triangle_sink_t& sink, float x0, float y0, float x1, float y1, float width, std::uint32_t colour, const line_depth_t* depth = nullptr ) noexcept;

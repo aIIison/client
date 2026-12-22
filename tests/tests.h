@@ -65,9 +65,12 @@ namespace p2sr::tests {
 	test_table_t sar_import_tests( ) noexcept;
 	test_table_t livesplit_import_tests( ) noexcept;
 	test_table_t viewsnaps_tests( ) noexcept;
-	test_table_t meetings_tests( ) noexcept;
+	test_table_t map_presses_tests( ) noexcept;
 	test_table_t run_demos_tests( ) noexcept;
 	test_table_t speedrun_tests( ) noexcept;
 	test_table_t fullgame_board_tests( ) noexcept;
 	test_table_t demo_robot_track_tests( ) noexcept;
+	test_table_t partner_links_tests( ) noexcept;
+	test_table_t partner_body_tests( ) noexcept;
+	test_table_t partner_relations_tests( ) noexcept;
 }

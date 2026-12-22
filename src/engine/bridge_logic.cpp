@@ -1,7 +1,10 @@
 #include "bridge_logic.h"
 
+#include "coop_logic.h"
+#include "map_entities.h"
 #include "text.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -267,14 +270,16 @@ namespace p2sr {
 			if( !source( context, command.tick_count, wanted ) )
 				continue;
 
-			command.viewangles  = { wanted.m_angles.m_x, wanted.m_angles.m_y, wanted.m_angles.m_z };
-			command.forwardmove = wanted.m_forward;
-			command.sidemove    = wanted.m_side;
-			command.upmove      = wanted.m_up;
-			command.buttons     = wanted.m_buttons;
-			command.impulse     = wanted.m_impulse;
-			command.mousedx     = wanted.m_mouse_x;
-			command.mousedy     = wanted.m_mouse_y;
+			command.viewangles     = { wanted.m_angles.m_x, wanted.m_angles.m_y, wanted.m_angles.m_z };
+			command.forwardmove    = wanted.m_forward;
+			command.sidemove       = wanted.m_side;
+			command.upmove         = wanted.m_up;
+			command.buttons        = wanted.m_buttons;
+			command.impulse        = wanted.m_impulse;
+			command.mousedx        = wanted.m_mouse_x;
+			command.mousedy        = wanted.m_mouse_y;
+			command.m_used         = wanted.m_used;
+			command.m_used_through = wanted.m_used_through;
 		}
 	}
 
@@ -322,5 +327,111 @@ namespace p2sr {
 		windowed                  = ( flags & sdk::MaterialSystemConfig::flag_windowed ) != 0;
 		borderless                = windowed && ( flags & sdk::MaterialSystemConfig::flag_no_window_border ) != 0;
 		return true;
+	}
+
+	bool entity_field_cache_t::find( const sdk::datamap_t* map, const char* name, sdk::field_type_t& type, std::ptrdiff_t& offset ) noexcept {
+		if( !map || !name )
+			return false;
+		const std::size_t length = std::strlen( name );
+		for( std::size_t index = 0; index < m_used; ++index ) {
+			const slot_t& slot = m_slots[ index ];
+			if( slot.m_map == map && std::strcmp( slot.m_name, name ) == 0 ) {
+				type   = slot.m_type;
+				offset = slot.m_offset;
+				return type != sdk::field_type_t::void_type;
+			}
+		}
+
+		// field_offset matches the name and the type together, so each type
+		// read is asked for in turn; a field has one, so at most one answers.
+		constexpr sdk::field_type_t readable[]{ sdk::field_type_t::integer_type, sdk::field_type_t::boolean_type, sdk::field_type_t::short_type,
+		                                        sdk::field_type_t::character_type, sdk::field_type_t::float_type, sdk::field_type_t::ehandle_type,
+		                                        sdk::field_type_t::tick_type };
+		type   = sdk::field_type_t::void_type;
+		offset = -1;
+		for( const sdk::field_type_t candidate : readable ) {
+			offset = field_offset( map, name, candidate );
+			if( offset >= 0 ) {
+				type = candidate;
+				break;
+			}
+		}
+
+		if( m_used < capacity && length < sizeof( slot_t::m_name ) ) {
+			slot_t& slot = m_slots[ m_used++ ];
+			slot.m_map   = map;
+			std::memcpy( slot.m_name, name, length + 1 );
+			slot.m_type   = type;
+			slot.m_offset = offset;
+		}
+		return type != sdk::field_type_t::void_type;
+	}
+
+	bool entity_field_value( const void* entity, sdk::field_type_t type, std::ptrdiff_t offset, std::int64_t& value ) noexcept {
+		if( !entity || offset < 0 )
+			return false;
+		const std::uint8_t* at = static_cast< const std::uint8_t* >( entity ) + offset;
+		switch( type ) {
+		case sdk::field_type_t::integer_type:
+		case sdk::field_type_t::tick_type: {
+			std::int32_t read;
+			std::memcpy( &read, at, sizeof( read ) );
+			value = read;
+			return true;
+		}
+		case sdk::field_type_t::short_type: {
+			std::int16_t read;
+			std::memcpy( &read, at, sizeof( read ) );
+			value = read;
+			return true;
+		}
+		case sdk::field_type_t::boolean_type:
+			value = *at != 0 ? 1 : 0;
+			return true;
+		case sdk::field_type_t::character_type:
+			value = *at;
+			return true;
+		case sdk::field_type_t::float_type: {
+			float read;
+			std::memcpy( &read, at, sizeof( read ) );
+			value = static_cast< std::int64_t >( std::llround( read ) );
+			return true;
+		}
+		case sdk::field_type_t::ehandle_type: {
+			std::uint32_t read;
+			std::memcpy( &read, at, sizeof( read ) );
+			value = read == 0xffffffffu ? -1 : handle_index( read );
+			return true;
+		}
+		default:
+			return false;
+		}
+	}
+
+	sdk::Ray_t sweep_ray( const vector_t& from, const vector_t& to, const vector_t& mins, const vector_t& maxs ) noexcept {
+		const vector_t centre{ ( mins.m_x + maxs.m_x ) * 0.5f, ( mins.m_y + maxs.m_y ) * 0.5f, ( mins.m_z + maxs.m_z ) * 0.5f };
+		sdk::Ray_t     ray{ };
+		ray.m_Start       = { from.m_x + centre.m_x, from.m_y + centre.m_y, from.m_z + centre.m_z };
+		ray.m_Delta       = { to.m_x - from.m_x, to.m_y - from.m_y, to.m_z - from.m_z };
+		ray.m_StartOffset = { -centre.m_x, -centre.m_y, -centre.m_z };
+		ray.m_Extents     = { ( maxs.m_x - mins.m_x ) * 0.5f, ( maxs.m_y - mins.m_y ) * 0.5f, ( maxs.m_z - mins.m_z ) * 0.5f };
+		const auto square = []( const vector_t& of ) {
+			return of.m_x * of.m_x + of.m_y * of.m_y + of.m_z * of.m_z;
+		};
+		ray.m_IsRay   = square( ray.m_Extents ) < 1e-6f;
+		ray.m_IsSwept = square( ray.m_Delta ) != 0.0f;
+		return ray;
+	}
+
+	bool SweepFilter::hits( std::int32_t entity ) const noexcept {
+		return m_only ? std::find( m_only, m_only + m_count, entity ) != m_only + m_count : entity != m_skip;
+	}
+
+	bool SweepFilter::ShouldHitEntity( sdk::IHandleEntity* entity, int ) {
+		return hits( handle_index( entity->GetRefEHandle( ) ) );
+	}
+
+	sdk::TraceType_t SweepFilter::GetTraceType( ) const {
+		return m_only || m_count > 0 ? sdk::TraceType_t::TRACE_ENTITIES_ONLY : sdk::TraceType_t::TRACE_EVERYTHING;
 	}
 }

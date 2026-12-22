@@ -11,7 +11,6 @@
 #include "aliases.h"
 #include "bridge_logic.h"
 #include "console_commands.h"
-#include "coop_campaign.h"
 #include "coop_logic.h"
 #include "ticks.h"
 #include "detour.h"
@@ -778,66 +777,6 @@ namespace p2sr::tests {
 			const bool              once = fly.sample( 1, none ) && !fly.sample( 1, none ) && !fly.sample( 2, none );
 			// back in a beam, or out of every beam, ends it; the next one counts again.
 			return calm && once && !fly.sample( 2, 0x1234 ) && fly.sample( 1, none ) && !fly.sample( 0, none ) && fly.sample( 1, none );
-		}
-
-		// a player's model fades out and back in over player_fade_seconds,
-		// eased, and a turn halfway goes back from where the fade is at the
-		// same speed (#1419).
-		bool test_fade_timing( ) {
-			const auto near = []( float value, float expected ) {
-				return std::fabs( value - expected ) < 0.0001f;
-			};
-
-			FadeTiming fade;
-			if( !near( fade.value( 0.0f ), 1.0f ) || !near( fade.target( ), 1.0f ) )
-				return false;
-
-			// out from 10 s: whole at its start, gone after 0.3 s and after.
-			fade.start( 0.0f, 10.0f );
-			if( !near( fade.value( 10.0f ), 1.0f ) || !near( fade.value( 10.0f + player_fade_seconds ), 0.0f ) || !near( fade.value( 20.0f ), 0.0f ) )
-				return false;
-			// quadratic out: half the time, three quarters of the way.
-			if( !near( fade.value( 10.0f + player_fade_seconds * 0.5f ), 0.25f ) )
-				return false;
-			// it only falls.
-			float last = 1.0f;
-			for( int step = 1; step <= 30; ++step ) {
-				const float value = fade.value( 10.0f + player_fade_seconds * static_cast< float >( step ) / 30.0f );
-				if( value > last )
-					return false;
-				last = value;
-			}
-
-			// in again, turned halfway: from 0.25, a quarter of the way back in
-			// three quarters of the time.
-			FadeTiming  back;
-			const float turned = 30.0f + player_fade_seconds * 0.5f;
-			back.start( 0.0f, 30.0f );
-			back.start( 1.0f, turned );
-			if( !near( back.value( turned ), 0.25f ) || !near( back.value( turned + player_fade_seconds * 0.75f ), 1.0f ) )
-				return false;
-			if( back.value( turned + player_fade_seconds * 0.375f ) <= 0.25f || back.value( turned + player_fade_seconds * 0.375f ) >= 1.0f )
-				return false;
-
-			// a target it is at takes no time; targets are kept from 0 to 1.
-			FadeTiming still;
-			still.start( 1.0f, 5.0f );
-			still.start( 3.0f, 6.0f );
-			if( !near( still.value( 6.0f ), 1.0f ) )
-				return false;
-			still.start( -1.0f, 7.0f );
-			return near( still.target( ), 0.0f ) && near( still.value( 7.0f + player_fade_seconds ), 0.0f );
-		}
-
-		// the alpha property a faded model gets: its own alpha scaled, and a
-		// render mode that draws alpha (the normal one doesn't).
-		bool test_faded_render( ) {
-			if( faded_alpha( 255, 1.0f ) != 255 || faded_alpha( 255, 0.0f ) != 0 || faded_alpha( 255, 0.5f ) != 128 || faded_alpha( 100, 0.5f ) != 50 )
-				return false;
-			if( faded_alpha( 255, 2.0f ) != 255 || faded_alpha( 255, -1.0f ) != 0 )
-				return false;
-
-			return faded_render_mode( 0 ) == 2 && faded_render_mode( 1 ) == 1 && faded_render_mode( 4 ) == 4 && faded_render_mode( 10 ) == 10;
 		}
 
 		// every level event fires exactly once, and restart only for the same
@@ -1757,6 +1696,7 @@ namespace p2sr::tests {
 				commands[ index ].forwardmove    = -1.0f;
 				commands[ index ].buttons        = button_duck;
 				commands[ index ].weaponselect   = 3;
+				commands[ index ].m_used         = 7;
 			}
 
 			struct asked_t {
@@ -1774,6 +1714,10 @@ namespace p2sr::tests {
 				command.m_buttons = button_jump;
 				command.m_impulse = 101;
 				command.m_mouse_x = -4;
+				if( tick == 50 ) {
+					command.m_used         = 1001;
+					command.m_used_through = 124;
+				}
 				return true;
 			};
 
@@ -1781,9 +1725,10 @@ namespace p2sr::tests {
 			const sdk::CUserCmd& newest   = commands[ 0 ];
 			const bool           replaced = newest.viewangles.x == 10.0f && newest.viewangles.y == 50.0f && newest.forwardmove == 175.0f && newest.sidemove == -175.0f &&
 			                      newest.upmove == 0.0f && newest.buttons == button_jump && newest.impulse == 101 && newest.mousedx == -4 && newest.mousedy == 0 &&
-			                      commands[ 2 ].viewangles.y == 48.0f && commands[ 2 ].forwardmove == 175.0f;
+			                      commands[ 2 ].viewangles.y == 48.0f && commands[ 2 ].forwardmove == 175.0f && newest.m_used == 1001 && newest.m_used_through == 124 &&
+			                      commands[ 2 ].m_used == 0;
 			const bool kept = newest.command_number == 100 && newest.tick_count == 50 && newest.random_seed == 7 && newest.weaponselect == 3 && commands[ 1 ].forwardmove == -1.0f &&
-			                  commands[ 1 ].buttons == button_duck;
+			                  commands[ 1 ].buttons == button_duck && commands[ 1 ].m_used == 7;
 			const bool asked_each = asked.m_count == 3 && asked.m_ticks[ 0 ] == 50 && asked.m_ticks[ 1 ] == 49 && asked.m_ticks[ 2 ] == 48;
 
 			// no commands or no source: nothing happens.
@@ -2020,19 +1965,100 @@ namespace p2sr::tests {
 			return found && typed && missing;
 		}
 
-		// #653: a field inside an embedded structure, from the entity's start.
-		bool test_embedded_field_offset( ) {
+		// #1495: a server entity's field by name, from a fake entity with a
+		// data map: an int, a bool, a rounded float and entity handles (#1499) from the class or its
+		// base; false for an unknown field, another type and a null entity.
+		bool test_entity_field( ) {
 			using sdk::field_type_t;
-			const sdk::typedescription_t inner_fields[]{ data_field( "m_hTractorBeam", field_type_t::ehandle_type, 0x188 ) };
-			const sdk::datamap_t         inner{ inner_fields, 1, "CPortalPlayerLocalData", nullptr };
-			const sdk::typedescription_t own_fields[]{ data_field( "m_PortalLocal", field_type_t::embedded_type, 0x13c4, &inner ) };
-			const sdk::datamap_t         own{ own_fields, 1, "CPortal_Player", nullptr };
+			const sdk::typedescription_t root_fields[]{ data_field( "m_bDisabled", field_type_t::boolean_type, 0x10 ),
+			                                            data_field( "m_vecOrigin", field_type_t::vector_type, 0x20 ),
+			                                            data_field( "m_nNextThinkTick", field_type_t::tick_type, 0x30 ) };
+			const sdk::datamap_t         root{ root_fields, 3, "CBaseEntity", nullptr };
+			const sdk::typedescription_t own_fields[]{ data_field( "m_nSequence", field_type_t::integer_type, 0x40 ),
+			                                           data_field( "m_flPlaybackRate", field_type_t::float_type, 0x44 ),
+			                                           data_field( "m_hGroundEntity", field_type_t::ehandle_type, 0x48 ),
+			                                           data_field( "m_hSourcePortal", field_type_t::ehandle_type, 0x4c ) };
+			const sdk::datamap_t         own{ own_fields, 4, "CBaseAnimating", &root };
+			std::uint8_t                 entity[ 0x60 ]{ };
+			put( entity, 0x10, std::uint8_t{ 1 } );
+			put( entity, 0x30, std::int32_t{ 647 } );
+			put( entity, 0x40, std::int32_t{ -7 } );
+			put( entity, 0x44, 2.6f );
+			put( entity, 0x48, std::uint32_t{ 0x0003012a } );  // serial 3, entity 298 (#1499)
+			put( entity, 0x4c, std::uint32_t{ 0xffffffff } );  // none
 
-			const auto offset = [ & ]( const char* outer, const char* name, field_type_t type ) {
-				return embedded_field_offset( &own, outer, name, type );
+			entity_field_cache_t cache;
+			auto                 read = [ & ]( const void* from, const char* name, std::int64_t& value ) {
+                field_type_t   type{ };
+                std::ptrdiff_t offset{ };
+                return cache.find( &own, name, type, offset ) && entity_field_value( from, type, offset, value );
 			};
-			return offset( "m_PortalLocal", "m_hTractorBeam", field_type_t::ehandle_type ) == 0x154c && offset( "m_PortalLocal", "m_hTractorBeam", field_type_t::float_type ) == -1 &&
-			       offset( "m_PortalLocal", "m_nope", field_type_t::ehandle_type ) == -1 && offset( "m_nope", "m_hTractorBeam", field_type_t::ehandle_type ) == -1;
+			std::int64_t sequence = 0, disabled = 0, rate = 0, again = 0, other = 0;
+			const bool   found = read( entity, "m_nSequence", sequence ) && sequence == -7 && read( entity, "m_bDisabled", disabled ) && disabled == 1 &&
+			                   read( entity, "m_flPlaybackRate", rate ) && rate == 3;
+			std::int64_t ground = 0, source = 0;
+			const bool   handles = read( entity, "m_hGroundEntity", ground ) && ground == 298 && read( entity, "m_hSourcePortal", source ) && source == -1;
+			std::int64_t think   = 0;
+			const bool   tick    = read( entity, "m_nNextThinkTick", think ) && think == 647;  // a tick (#1529)
+			const bool   kept    = read( entity, "m_nSequence", again ) && again == -7;        // from the cache
+			const bool   refused = !read( entity, "m_nope", other ) && !read( entity, "m_nope", other ) && !read( entity, "m_vecOrigin", other ) &&
+			                     !read( nullptr, "m_nSequence", other );
+			field_type_t   type{ };
+			std::ptrdiff_t offset{ };
+			const bool     empty = !cache.find( nullptr, "m_nSequence", type, offset ) && !cache.find( &own, nullptr, type, offset );
+			return found && handles && tick && kept && refused && empty;
+		}
+
+		// #653, #1548: a dotted name goes through embedded structures, their
+		// base maps included; the value is read from the entity's start.
+		bool test_embedded_field( ) {
+			using sdk::field_type_t;
+			const sdk::typedescription_t deep_fields[]{ data_field( "m_nCount", field_type_t::integer_type, 0x4 ) };
+			const sdk::datamap_t         deep{ deep_fields, 1, "deep", nullptr };
+			const sdk::typedescription_t inner_fields[]{ data_field( "m_hTractorBeam", field_type_t::ehandle_type, 0x18 ), data_field( "m_Deep", field_type_t::embedded_type, 0x20, &deep ) };
+			const sdk::datamap_t         inner{ inner_fields, 2, "CPortalPlayerLocalData", nullptr };
+			const sdk::typedescription_t root_fields[]{ data_field( "m_PortalLocal", field_type_t::embedded_type, 0x40, &inner ) };
+			const sdk::datamap_t         root{ root_fields, 1, "CPortal_Player", nullptr };
+			const sdk::typedescription_t own_fields[]{ data_field( "m_iHealth", field_type_t::integer_type, 0x8 ) };
+			const sdk::datamap_t         own{ own_fields, 1, "own", &root };
+
+			const auto offset = [ & ]( const char* name, field_type_t type ) {
+				return field_offset( &own, name, type );
+			};
+			const bool found   = offset( "m_PortalLocal.m_hTractorBeam", field_type_t::ehandle_type ) == 0x58 && offset( "m_PortalLocal.m_Deep.m_nCount", field_type_t::integer_type ) == 0x64;
+			const bool refused = offset( "m_PortalLocal.m_hTractorBeam", field_type_t::float_type ) == -1 && offset( "m_PortalLocal.m_nope", field_type_t::ehandle_type ) == -1 &&
+			                     offset( "m_nope.m_hTractorBeam", field_type_t::ehandle_type ) == -1 && offset( "m_iHealth.m_nCount", field_type_t::integer_type ) == -1 &&
+			                     offset( "m_PortalLocal.", field_type_t::ehandle_type ) == -1 && offset( "m_Portal.m_hTractorBeam", field_type_t::ehandle_type ) == -1;
+
+			std::uint8_t entity[ 0x80 ]{ };
+			put( entity, 0x58, std::uint32_t{ 0x0003012a } );
+			entity_field_cache_t cache;
+			field_type_t         type{ };
+			std::ptrdiff_t       at{ };
+			std::int64_t         beam = 0;
+			return found && refused && cache.find( &own, "m_PortalLocal.m_hTractorBeam", type, at ) && entity_field_value( entity, type, at, beam ) && beam == 298;
+		}
+
+		// #1548: a sweep meets only the entities listed, or everything but one.
+		bool test_sweep_filter( ) {
+			const std::int32_t only[]{ 2, 298 };
+			const SweepFilter  listed{ only, 2, 298 };
+			const SweepFilter  none{ only, 0, -1 };
+			const SweepFilter  all{ nullptr, 0, 2 };
+			const SweepFilter  entities{ nullptr, 1, 2 };
+			return listed.hits( 2 ) && listed.hits( 298 ) && !listed.hits( 0 ) && !listed.hits( 3 ) && listed.GetTraceType( ) == sdk::TraceType_t::TRACE_ENTITIES_ONLY &&
+			       !none.hits( 2 ) && !none.hits( 0 ) && none.GetTraceType( ) == sdk::TraceType_t::TRACE_ENTITIES_ONLY && all.hits( 0 ) && all.hits( 298 ) && !all.hits( 2 ) &&
+			       all.GetTraceType( ) == sdk::TraceType_t::TRACE_EVERYTHING && entities.hits( 298 ) && !entities.hits( 2 ) &&
+			       entities.GetTraceType( ) == sdk::TraceType_t::TRACE_ENTITIES_ONLY;
+		}
+
+		// #1548: the ray is the box's centre and half size, and leads back to
+		// the place it was asked for.
+		bool test_sweep_ray( ) {
+			const sdk::Ray_t box   = sweep_ray( { 10, 20, 30 }, { 14, 20, 30 }, { -16, -16, 0 }, { 16, 16, 72 } );
+			const sdk::Ray_t still = sweep_ray( { 10, 20, 30 }, { 10, 20, 30 }, { }, { } );
+			return box.m_Start.m_x == 10 && box.m_Start.m_y == 20 && box.m_Start.m_z == 66 && box.m_StartOffset.m_z == -36 && box.m_Delta.m_x == 4 && box.m_Delta.m_z == 0 &&
+			       box.m_Extents.m_x == 16 && box.m_Extents.m_y == 16 && box.m_Extents.m_z == 36 && box.m_IsSwept && !box.m_IsRay && !still.m_IsSwept && still.m_IsRay;
 		}
 
 		// #429: an entity's names, box and outputs, read through its data
@@ -2280,8 +2306,6 @@ namespace p2sr::tests {
 		    { "cm_timer_reset", test_cm_timer_reset },
 		    { "cm_timer_finish_ticks", test_cm_timer_finish_ticks },
 		    { "level_tracker", test_level_tracker },
-		    { "fade_timing", test_fade_timing },
-		    { "faded_render", test_faded_render },
 		    { "challenge_start", test_challenge_start },
 		    { "detour", test_detour },
 		    { "player_info_and_demos", test_player_info_and_demos },
@@ -2300,7 +2324,10 @@ namespace p2sr::tests {
 		    { "world_draw shapes", test_world_draw_shapes },
 		    { "map_entities", test_map_entities },
 		    { "field_offset", test_field_offset },
-		    { "embedded_field_offset", test_embedded_field_offset },
+		    { "entity_field", test_entity_field },
+		    { "embedded_field", test_embedded_field },
+		    { "sweep_filter", test_sweep_filter },
+		    { "sweep_ray", test_sweep_ray },
 		    { "crouch_fly_tracker", test_crouch_fly_tracker },
 		    { "batch_buttons", test_batch_buttons },
 		    { "replace_commands", test_replace_commands },

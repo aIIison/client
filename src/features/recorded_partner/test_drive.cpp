@@ -66,9 +66,18 @@ namespace p2sr::recorded_partner {
 			return false;
 
 		m_sources = sources;
+		// a person walks round the partner: its body never stands for it, or
+		// the two could stand for each other for good.
+		replay_sources_t replay_sources  = sources.m_replay;
+		replay_sources.m_players_collide = []( void* ) {
+			return false;
+		};
 		for( drive_t& drive : m_drives ) {
-			drive.m_replay.set_sources( sources.m_replay, "test_drive" );
+			drive.m_replay.set_sources( replay_sources, "test_drive" );
 			drive.m_replay.set_gives_way( false );
+			// it stands in for a person: it plays its run, never waiting
+			// (unless told to adapt( )).
+			drive.m_replay.set_exact( true );
 		}
 		Events& events = *sources.m_events;
 		m_installed    = events.add_listener< level_start_event_t >( &on_level_start, this ) && events.add_listener< frame_event_t >( &on_frame, this ) &&
@@ -89,7 +98,7 @@ namespace p2sr::recorded_partner {
 		m_sources   = { };
 	}
 
-	bool TestDrive::drive( std::int32_t slot, const std::string& path, std::int32_t run_ticks ) {
+	bool TestDrive::drive( std::int32_t slot, const std::string& path, std::int32_t run_ticks, const std::string& other ) {
 		std::error_code error;
 		if( !m_installed || ( slot != 0 && slot != 1 ) ) {
 			console_print( "[p2sr] test_drive: player %d can't be driven (0 or 1)\n", slot );
@@ -101,7 +110,7 @@ namespace p2sr::recorded_partner {
 		}
 
 		drive_t& drive = m_drives[ slot ];
-		drive.m_replay.load( path, slot, run_ticks );
+		drive.m_replay.load( path, slot, run_ticks, other, m_adapt && m_sources.m_game_root ? m_sources.m_game_root( ) : std::string{ } );
 		drive.m_run_ticks = run_ticks;
 		drive.m_shared    = false;
 		drive.m_checked   = -1;
@@ -121,6 +130,19 @@ namespace p2sr::recorded_partner {
 		if( drive.m_replay.ready( ) )
 			apply_hold( drive );
 		return true;
+	}
+
+	void TestDrive::adapt( bool adapt ) {
+		m_adapt = adapt;
+		for( drive_t& drive : m_drives )
+			drive.m_replay.set_exact( !adapt );
+		console_print( "[p2sr] test_drive: the driven players %s\n", adapt ? "have a body" : "are placed on their runs' own clocks" );
+	}
+
+	void TestDrive::swap_portals( bool swap ) {
+		for( drive_t& drive : m_drives )
+			drive.m_replay.set_swap_portals( swap );
+		console_print( "[p2sr] test_drive: the driven players shoot each portal with %s button\n", swap ? "the other" : "its own" );
 	}
 
 	void TestDrive::apply_hold( drive_t& drive ) {
@@ -200,19 +222,23 @@ namespace p2sr::recorded_partner {
 	}
 
 	// without the run's time, the recorded partner's clock when it plays the
-	// same run on the map.
+	// same run on the map and had the run's timer last (take_timer).
 	void TestDrive::share_clock( drive_t& drive, const char* map ) {
-		std::int32_t run_start{ }, last_command{ };
-		if( drive.m_shared || drive.m_run_ticks > 0 || drive.m_replay.demo( ).m_timer_start >= 0 || !m_sources.m_partner_clock || !m_sources.m_partner_clock( m_sources.m_replay.m_context, map, run_start, last_command ) )
+		std::int32_t run_start{ }, timer_seen{ }, last_command{ };
+		if( drive.m_shared || drive.m_run_ticks > 0 || !m_sources.m_partner_clock ||
+		    !m_sources.m_partner_clock( m_sources.m_replay.m_context, map, run_start, timer_seen, last_command ) )
 			return;
 
-		drive.m_shared = true;
+		drive.m_shared            = true;
+		const replay_demo_t& demo = drive.m_replay.demo( );
+		if( demo.m_timer_start >= 0 && ( timer_seen <= demo.m_timer_seen || run_start == demo.m_run_start ) )
+			return;
 		if( !same_run( drive.m_replay.last_command( ), last_command ) ) {
 			console_print( "[p2sr] test_drive: player %d's demo isn't of the recorded partner's run (last commands at %d and %d), so it keeps its own start\n",
 			               drive.m_replay.slot( ), drive.m_replay.last_command( ), last_command );
 			return;
 		}
-		console_print( "[p2sr] test_drive: player %d's run starts with the recorded partner's at server tick %d (its own first packet's %d)\n", drive.m_replay.slot( ),
+		console_print( "[p2sr] test_drive: player %d's run starts with the recorded partner's at server tick %d (its own was %d)\n", drive.m_replay.slot( ),
 		               run_start, drive.m_replay.demo( ).m_run_start );
 		drive.m_replay.set_run_start( run_start );
 	}
@@ -451,7 +477,7 @@ namespace p2sr::recorded_partner {
 				replay.timer_ticks( state.m_tick, test_drive.m_sources.m_timer_ticks( test_drive.m_sources.m_replay.m_context ) );
 			const player_state_t player = test_drive.m_sources.m_player( test_drive.m_sources.m_replay.m_context, replay.slot( ) );
 			drive.m_time += event.m_frame_time;
-			if( state.m_tick != drive.m_last_compared ) {
+			if( state.m_tick != drive.m_last_compared && replay.fell( ) == body_reason_t::none ) {
 				test_drive.check( drive, state.m_tick, player );
 				test_drive.compare( drive, state.m_tick, player );
 				drive.m_last_compared = state.m_tick;
@@ -459,7 +485,7 @@ namespace p2sr::recorded_partner {
 			// its shots wait for the other player going into their pair, as
 			// the partner's do (#1026).
 			replay.watch( test_drive.m_sources.m_player( test_drive.m_sources.m_replay.m_context, 1 - replay.slot( ) ) );
-			const follow_t followed = replay.follow( state.m_tick, player, true );
+			const follow_t followed = replay.follow( state.m_tick, player );
 			if( followed == follow_t::failed ) {
 				console_print( "[p2sr] test_drive: player %d can't be placed on its run in this game, so its drive stopped\n", replay.slot( ) );
 				continue;

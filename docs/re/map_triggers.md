@@ -175,6 +175,8 @@ written.
 - **Used by:** `EngineBridge::give_chapter_setup` (#402), through the fullgame timer when the
   player spawns on the chapter's first map. That is a tick after the level starts: the spawn
   sets `m_takedamage` afresh, so a write at the level start is undone (seen in game).
+  `EngineBridge::set_player_damage` writes `m_takedamage` for either robot: the recorded partner's is
+  0 while its run plays (#1552), checked every server tick.
 - **Signature (Windows):** n/a (found by name).
   - `CBaseEntity`'s data map is built by code at load (`0x100ef130`).
   - `m_takedamage`'s entry is at `0x10725444`: name `0x105bb608`, offset `0x22a`, type from `ecx`.
@@ -226,7 +228,7 @@ still go through `teleport` with no position, which is what VScript's `SetAngles
   signatures are unique (IDA's signature maker on each binary).
 - **Confidence:** `observed` (static). In game: checked by #1108's partner runs.
 - **Risks:** a build where either isn't found: `place_player` refuses, `p2sr_status` says so and
-  the partner is placed by teleports.
+  there is no partner.
 
 ## Crouch fly (#653)
 
@@ -246,7 +248,7 @@ reads two fields of both server players once per server tick and reports the ste
   - So a crouch fly is a beam counted once too often: the player left every beam, but the count
     isn't 0, and their gravity stays off.
 - **Used by:** `EngineBridge::sample_crouch_fly`. `m_PortalLocal` (`FIELD_EMBEDDED`, 10) and, in its
-  own data map, `m_hTractorBeam` (13) are found by name (`embedded_field_offset`).
+  own data map, `m_hTractorBeam` (13) are found by name (`field_offset`, `m_PortalLocal.m_hTractorBeam`).
 - **Signature (Windows):** n/a (found by name).
   - `m_PortalLocal` is at `0x13c4` (its entry is filled in at `0x10362a71`, its own map is
     `0x10796b1c`), the handle `0x188` into it: `0x154c`, and the count at `0x1550`.

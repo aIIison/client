@@ -24,10 +24,7 @@ category that covers several maps (`"maps"`) is written once per map, under each
 The client ships the community set from
 [p2sr/portal2-mtriggers](https://github.com/p2sr/portal2-mtriggers) (Unlicense), pinned to one
 upstream commit, in its own folder as `triggers/base/<map>.triggers.json` next to the core,
-with `upstream.json` naming that commit and its committer date (unix seconds). The recorded
-partner's per-map gate lists (`<map>.gates.json`, docs/recorded_partner.md) ship in the same
-folder. They aren't trigger sets: nothing here reads or installs them, and rebuilding the base set
-keeps them.
+with `upstream.json` naming that commit and its committer date (unix seconds).
 
 - **Making it.** `scripts/triggers_base.ps1` checks the upstream repository out at the pinned
   commit (in the ignored `.tools/portal2-mtriggers`), runs `tools/triggers_import` (built with the

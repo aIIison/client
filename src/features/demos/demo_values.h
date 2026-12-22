@@ -24,6 +24,9 @@ namespace p2sr::demos {
 		// tick its client had reached, so the position is on the server's
 		// clock (#852, docs/re/coop.md); 0 before any command.
 		std::int32_t m_command_tick;
+		// the step to this moment is a portal trip (the robot's own count of
+		// trips went up, demos::robot_track_t::m_trips), however short.
+		bool m_portal{ };
 	};
 
 	// a demo's moments, a packet each, in order. empty for a file that isn't

@@ -72,7 +72,7 @@ if [ "$source" != "$target" ]; then
 	# the package's folders replace the ones an older install left; in mods/
 	# triggers/ and viewsnaps/, which may be the player's too, only what the
 	# package has.
-	for name in ui meetings dxvk saves; do
+	for name in ui dxvk saves; do
 		rm -rf "${target:?}/$name"
 	done
 	for name in mods triggers viewsnaps; do

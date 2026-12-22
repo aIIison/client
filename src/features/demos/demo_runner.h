@@ -35,6 +35,8 @@ namespace p2sr::demos {
 	// seconds last went back, or the first that has them, less the ticks
 	// (of interval seconds) they had counted by then. -1 without any.
 	std::int32_t timer_start_tick( const std::vector< runner_state_t >& states, float interval ) noexcept;
+	// the server's tick of the last packet that has the timer; -1 without any.
+	std::int32_t timer_last_tick( const std::vector< runner_state_t >& states ) noexcept;
 
 	// the demo's tick its run started on (#923): the timer's start
 	// (timer_start_tick) on the demo's ticks, by the first packet (ticks,

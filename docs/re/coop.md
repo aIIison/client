@@ -883,7 +883,7 @@ Linux, 2 on Windows.
 - **Used by:** `install_coop` finds, through `find_client_class` and `recv_prop_offset`:
   `CPortal_Player` `m_StatsThisLevel.fNumSecondsTaken` (client `0x23c8 + 0xc`),
   `m_StatsThisLevel.iNumPortalsPlaced` (`0x23c8 + 4`) and `m_iTeamNum`; `CBaseAnimating`
-  `m_nSkin` and `m_nModelIndex`; `CProp_Portal` `m_vecOrigin`, `m_bIsPortal2` (`0x1050`),
+  `m_nSkin` and `m_nModelIndex`; `CProp_Portal` `m_ptOrigin` (`0x1014`), `m_bIsPortal2` (`0x1050`),
   `m_bActivated` (`0x34f0`) and `m_hFiredByPlayer` (`0x351c`). Offsets are read at run time, so
   nothing per OS is stored; a missing field turns off only the guest event that needs it, with
   the reason in `p2sr_status`.
@@ -1040,8 +1040,24 @@ speed read 0, its inputs stayed dark and zone and jump split rules never fired. 
 
 `entity_input` and `player_spawn` need the server; on a guest they stay unavailable and
 `p2sr_status` says so (`coop guest ... are off as a guest`). `portal_placed` on a guest is the
-local player's only, with `player 0` and the portal's networked position; the partner's are not
-visible.
+local player's only, with `player 0` and the portal's networked place in the world; the partner's
+are not visible.
+
+**A portal on a panel (#1574).** The place is `m_ptOrigin`. `m_vecOrigin` is from the portal's
+parent when it has one, the same as in demos (#1570, under "What a coop player carries, in its
+demo"). Found by name in the client's receive table at run time (`0x1014` on Windows). Seen by a
+real guest over loopback (`tests/game/coop_guest_panel_portal.ps1`), on Catapult Catch's
+panel `fling_panel_1`:
+
+| Portal | Server's event | Guest, `m_vecOrigin` | Guest, `m_ptOrigin` |
+|---|---|---|---|
+| on the panel | 1252.0 -64.2 -46.7 | -4.2 -0.0 1.7 | 1252.0 -64.2 -46.7 |
+| on a wall | 656.2 704.0 320.0 | the same | the same |
+
+The panel then moved 3 to 5 units with the portal on it: no event, and the next shot gave only
+its own. An event needs the player's portal count to go up, which only a placement does.
+**Confidence:** observed (in game, Windows). **Linux:** the same property name, read at run time;
+not run.
 
 ### Coop progress reset (#399)
 
@@ -1777,7 +1793,7 @@ opened as a copy in IDA; nothing was written to the game folder.
 ## A recorded partner's timing, pings and taunts (#848)
 
 What [docs/recorded_partner.md](../recorded_partner.md) relies on. Nothing here is a signature,
-offset or slot the client uses yet; the build-out steps add their own notes.
+offset or slot.
 
 ### A coop demo's commands are on the server's clock
 
@@ -1825,8 +1841,11 @@ offset or slot the client uses yet; the build-out steps add their own notes.
   by the portal's data description at `0x10390d40`) directly, so the portal opens on the tick the
   command runs: the delay is the command running late.
 - **Positions:** the guest's own recorded positions, keyed by the command before each packet, match
-  the server's positions of the guest in the host's demo on the same tick: they are already on
-  the run's clock. Only the commands are early against them.
+  the server's positions of the guest in the host's demo on the same tick, give or take the
+  guest's clock: it runs up to 4 ticks off the server's, 5 in a lag spike (84831 at 1012), so a
+  position is on the server tick of its packet, less one. Over the 48 record pairs the host's demo
+  has them 0.6 ticks around that, and 1.2 around the guest's own clock. So a guest moves in uneven
+  steps on the server (175095: 2 of its ticks, then 4, every 3).
 - **The shot's eye:** casting each orange shot of the Buttons run from the recorded position
   `tick_count` + 3 or 4 ticks later, with the press's own angles, lands on the portal the run
   opened (0 units off on the second room's floor); from the position at `tick_count` - 1, as the
@@ -2101,6 +2120,28 @@ can put what it drops where the run's went. Nothing here is a signature or an of
   baseline still counts, and the props sent after it win: Laser Crusher's unnamed fizzlers at 640
   come with the class baseline's name `crusher_1_fizzler` and then an empty one.
   **Confidence:** observed (both demos of both runs agree on every change once this is done).
+- **A portal on a panel (#1570):** an entity with a `moveparent` sends `m_vecOrigin`, its cells and
+  `m_angRotation` from its parent, so a portal placed on a moving part read as a few units from the
+  world's origin (Multifling's orange portal 1, entity 1200 at 1374: (-0.53, 0.02, 3.03)).
+  `CProp_Portal` also sends its place and facing in the world, `m_ptOrigin` (-1661.03, 384.02,
+  355.03) and `m_qAbsAngle`, on each placement; they don't follow the parent (2paints 1bridge's
+  portal 381 left its panel at 1403, 1.26 lower than `m_ptOrigin`). `EntityPlaces` and
+  `GateTracker` read those. In the 108 record demos `m_ptOrigin` is the cell-coded origin in every
+  packet of a portal without a parent, apart from that one. **Confidence:** observed.
+- **Other entities on a parent (#1573):** they send no world place, so `EntityPlaces`
+  (`demo_entities.h`) puts it together: the origin turned by the parent's `m_angRotation` (the
+  public SDK's `AngleMatrix`) plus the parent's origin, and so on up its own `moveparent`. It gives
+  the two panel portals without an attachment (Multifling, Catch Grind) within 0.01 units of their
+  `m_ptOrigin`. With `m_iParentAttachment` set the origin is from an attachment of the parent's
+  model, whose place only the model's animation says: put together without it, the other two
+  portals (2paints 1bridge, Crazy Box) are 24 and 82 units off and Fling Crushers' fizzlers about
+  365 from their place in the map, so an entity on an attachment has no place.
+  In the 108 record demos no door, mover, projector or sprayer that changes has a parent, and no
+  robot; 6 of the 32 fizzlers that switch do (one count per demo). Rat Maze's `crusher_fizzler`
+  (both demos) hangs on the mover `maze_movers` and is at (576, 832, 380) at 850, not (0, 192, -4);
+  Fling Crushers' `crusher_7-trigger_hurt` and `crusher_7-trigger_hurt_left` (both demos) hang on
+  attachments. Of the presses' entities, Infinifling Train's `claw_1` is the one that moved.
+  **Confidence:** observed.
 - **The gates in the world records (#962):** `demos::read_gate_changes` on both demos of each run,
   merged (`merge_changes`) and turned into gates (`gates_from`). Server ticks; every one is in
   both demos.
