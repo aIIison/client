@@ -373,8 +373,8 @@ namespace p2sr {
 		// it, saying what they need (savestates_need).
 		install_instant_savestates( );
 
-		// viewsnaps (docs/viewsnaps-plan.md): the count divider is the raw
-		// mouse read's, which only Windows hooks so far (#1165).
+		// viewsnaps (docs/viewsnaps-plan.md): the count divider is the game's
+		// mouse read's (platform/raw_mouse.h).
 		viewsnaps::sources_t snap_sources{ };
 		const std::string    user_routes = m_user_data + "/viewsnaps/user";
 		snap_sources.m_events            = &m_events;
@@ -422,7 +422,7 @@ namespace p2sr {
 				game[ read * 2 ]     = x;
 				game[ read * 2 + 1 ] = y;
 			}
-			return mouse.installed( );
+			return mouse.divider_installed( );
 		};
 		snap_sources.m_view = []( void* client, float& pitch, float& yaw ) {
 			const game_state_t& state = static_cast< const Client* >( client )->m_game_state;

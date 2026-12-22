@@ -11,6 +11,7 @@
 namespace p2sr {
 	namespace sdk {
 		class ICvar;
+		class IVEngineClient;
 		struct InputSystemMouse;
 	}
 	struct con_var_t;
@@ -162,6 +163,9 @@ namespace p2sr {
 	// and the thread posts the button and wheel ones itself; a menu, the
 	// cursor, focus loss or m_rawinput 0 brings Windows' own back. Windows
 	// only (docs/re/raw_mouse.md); Linux is #1165.
+	// the count divider acts on the same read on Windows. on Linux the client
+	// reads the mouse from the engine client (GetMouseDelta), whatever
+	// m_rawinput is, so the divider hooks that (#1289).
 	class RawMouse {
 	public:
 		RawMouse( ) = default;
@@ -173,6 +177,11 @@ namespace p2sr {
 		// matches the fields it reads; false, changing nothing, when this OS
 		// has no signatures or the code differs.
 		bool install( const portal2_modules_t& modules, sdk::ICvar* cvar );
+
+		// hooks the engine client's mouse read, for the count divider alone;
+		// false, changing nothing, when this OS's client doesn't read the mouse
+		// there or the code differs.
+		bool install_mouse_delta( const portal2_modules_t& modules, sdk::IVEngineClient* engine_client );
 		void remove( );
 
 		// starts or stops the thread. game thread.
@@ -180,6 +189,11 @@ namespace p2sr {
 
 		bool installed( ) const noexcept {
 			return m_poll.installed( ) && m_accumulators.installed( );
+		}
+
+		// the game's read of the mouse goes through the count divider.
+		bool divider_installed( ) const noexcept {
+			return installed( ) || m_mouse_delta.installed( );
 		}
 
 		bool running( ) const noexcept {
@@ -190,15 +204,15 @@ namespace p2sr {
 			return m_thread;
 		}
 
-		// the game's reads of the raw mouse sums since install.
+		// the game's reads of the mouse since install.
 		std::uint64_t reads( ) const noexcept {
 			return m_reads;
 		}
 
-		// the count divider on every read of the raw mouse sums, with or
-		// without the thread (CountDivider; 1 1 = off). it acts only while the
-		// game reads the mouse raw (m_rawinput 1) and installed( ). game
-		// thread.
+		// the count divider on every read of the mouse, with or without the
+		// thread (CountDivider; 1 1 = off). it acts only while
+		// divider_installed( ) and, on Windows, the game reads the mouse raw
+		// (m_rawinput 1). game thread.
 		void set_count_divider( std::uint32_t x, std::uint32_t y ) noexcept {
 			m_divider.set( x, y );
 			m_divider_read = m_reads;
@@ -216,9 +230,11 @@ namespace p2sr {
 	private:
 		using poll_fn_t         = void( P2SR_THISCALL* )( void* );
 		using accumulators_fn_t = void( P2SR_THISCALL* )( void*, int*, int* );
+		using mouse_delta_fn_t  = void( P2SR_THISCALL* )( void*, int*, int*, bool );
 
 		static void P2SR_THISCALL_HOOK PollInputState( void* self P2SR_EDX );
 		static void P2SR_THISCALL_HOOK GetRawMouseAccumulators( void* self P2SR_EDX, int* x, int* y );
+		static void P2SR_THISCALL_HOOK GetMouseDelta( void* self P2SR_EDX, int* x, int* y, bool ignore_next );
 
 		void start( );
 		void stop( );
@@ -227,6 +243,7 @@ namespace p2sr {
 
 		VmtHook                m_poll;
 		VmtHook                m_accumulators;
+		VmtHook                m_mouse_delta;
 		sdk::InputSystemMouse* m_input{ };
 		sdk::ICvar*            m_cvar{ };
 		const con_var_t*       m_raw_input{ };  // null until the client registers it

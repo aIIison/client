@@ -80,9 +80,9 @@ belongs there, after `RawMouseLatch::read`:
 - The pure arithmetic is a small class next to `RawMouseLatch` so its tests run on both OSes.
 - The feature reaches it through `Fixes` (an accessor, no contract change).
 
-**Linux.** The game reads the mouse through SDL there; slot 50 isn't hooked and
-`os/raw_input_linux.cpp` is a stub (#1165, open). A Linux divider needs REA on the Linux input
-path first. Until then the feature is unavailable on Linux and says so in `p2sr_status`.
+**Linux (#1289).** The game reads the mouse through SDL there, from the engine client
+(`GetMouseDelta`, slot 161) and whatever `m_rawinput` is, so the same divider hooks that read
+(docs/re/raw_mouse.md, "Linux"). The thread itself isn't ported (#1165) and isn't needed for it.
 
 ### Auto count divider
 

@@ -5,8 +5,7 @@
 # script then ends that game by force (Stop-BackgroundGame, only the process it
 # started), never a normal quit; tests/game/viewsnaps_restore.cfg then finds the player's values
 # back. Checks the console's lines after each "viewsnaps check" echo.
-# Windows only (the count divider is, #1165). Exit code 0 when every check
-# holds.
+# Windows and Linux (#1289). Exit code 0 when every check holds.
 #
 #   powershell -File tests/game/viewsnaps.ps1
 param(
@@ -26,8 +25,7 @@ if ($Game) { $common.Game = $Game }
 $console = Join-Path $data 'logs/console.log'
 $log = ''
 . (Join-Path $repo 'scripts/lib/game_process.ps1')
-$onWindows = $true
-if (-not $Build) { $Build = Join-Path $repo 'build/vs2022-x86/Release' }
+if (-not $Build) { $Build = Join-Path $repo $(if ($onWindows) { 'build/vs2022-x86/Release' } else { 'build/linux-x86/Release' }) }
 if (-not $Game) { $Game = Find-GameRoot }
 
 # start 1: runs viewsnaps.cfg until its last status line is in the game's console log,
@@ -43,7 +41,7 @@ $turn = '{ "kind": "turn", "lock": "both", "from_pitch": 0, "from_yaw": 0, "to_p
 [IO.File]::WriteAllText((Join-Path $routes 'sp_a3_jump_intro.viewsnaps.json'),
     "{ ""version"": 3, ""routes"": [ { ""name"": ""Repulsion Intro"", ""only_in"": ""fullgame"", ""maps"": [ ""sp_a3_jump_intro"" ], ""steps"": [ $seam, $locked, $turn ] } ] }")
 $job = 'viewsnaps-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
-$started = Start-BackgroundGame -GameRoot $Game -Boot (Join-Path $Build 'p2sr.exe') -Job $job -Environment @{ P2SR_INSTANT_ANSWER = 'without' } `
+$started = Start-BackgroundGame -GameRoot $Game -Boot (Join-Path $Build $(if ($onWindows) { 'p2sr.exe' } else { 'p2sr' })) -Job $job -Environment @{ P2SR_INSTANT_ANSWER = 'without' } `
     -ArgumentList @('-p2sr_data', $data, '-p2sr_test', (Join-Path $PSScriptRoot 'viewsnaps.cfg'))
 try {
     $deadline = (Get-Date).AddSeconds(300)
@@ -77,6 +75,7 @@ function Get-After([string]$Check, [string]$Pattern) {
     if ($match.Success) { $match.Value } else { $null }
 }
 
+# the compilers round differently: Linux may print 180 for -180 and a yaw of -5e-08 for 0.
 $checks = [ordered]@{
     'turning on leaves raw input'   = Get-After 'rawinput' '"m_rawinput" = "0"'
     'CM load arms Crazy Box'        = Get-After 'cm_armed' 'armed 1 of 1, needs 1 -1 counts, sensitivity [0-9.e+-]+ m_yaw [0-9.e+-]+, saved 2 0\.022 0 0, divider 500 500,'
@@ -84,7 +83,7 @@ $checks = [ordered]@{
     'no landing detection: stays armed' = Get-After 'stays_armed' 'armed 1 of 1, needs 1 -1 counts'
     '249 raw counts give none'      = Get-After 'cm_armed' 'divide raw 249 -250 game 0 0'
     '250 raw counts give one'       = Get-After 'cm_armed' 'divide raw 250 -251 game 1 -1'
-    'one up one right lands'        = Get-After 'cm_armed' 'view -58\.4480 -180\.0000 target -58\.4480 -180\.0000 lands'
+    'one up one right lands'        = Get-After 'cm_armed' 'view -58\.4480 -?180\.0000 target -58\.4480 -180\.0000 lands'
     'reset puts the exact text back'= Get-After 'reset' 'armed 0 of 1, needs 0 0 counts, sensitivity 2 m_yaw 0\.022, saved none'
     'reset puts raw input back'     = Get-After 'reset' '"m_rawinput" = "0"'
     'divider 1 passes counts'       = Get-After 'reset' 'divide raw 7 -3 game 7 -3'
@@ -95,7 +94,7 @@ $checks = [ordered]@{
     'locked: 45 left lands'         = Get-After 'locked_armed' 'divide raw -2025 0 game -45 0[\s\S]*?view -19\.9065 -95\.169[0-9] target -19\.9065 -95\.1690 lands'
     'locked: pitch barely moves'    = Get-After 'locked_armed' 'divide raw -2025 -40 game -45 -1[\s\S]*?view -19\.9065 -95\.169[0-9] target -19\.9065 -95\.1690 lands'
     'turn arms, pitch held'         = Get-After 'turn_armed' 'armed 3 of 3, .*sensitivity 0\.0001 m_yaw 20000, saved 2 0\.022 0 0, divider 45 45'
-    'turn: out and back gives none' = Get-After 'turn_armed' 'divide raw 60 10 -40 -20 game 0 0[\s\S]*?lands \(0 0\)'
+    'turn: out and back gives none' = Get-After 'turn_armed' 'divide raw 60 10 -40 -20 game 0 0[\s\S]*?lands \(0 (0|-?[0-9.]+e-0[7-9])\)'
     'turn: 180 is exactly 8 degrees'= Get-After 'turn_armed' 'divide raw 180 0 game 4 0[\s\S]*?lands \(0 -8\)'
     'turn: a wandering hand, 4'     = Get-After 'turn_armed' 'divide raw 100 10 30 -5 -40 3 game 2 0[\s\S]*?lands \(0 -4\)'
     'fullgame run load arms nothing'= Get-After 'fullgame_load' 'armed 0 of 1'

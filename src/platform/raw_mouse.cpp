@@ -4,6 +4,7 @@
 #include "console_commands.h"
 #include "interface_factory.h"
 #include "interfaces/cvar.h"
+#include "interfaces/engine.h"
 #include "interfaces/input_system.h"
 #include "pattern.h"
 #include "platform_signatures.h"
@@ -78,11 +79,29 @@ namespace p2sr {
 		return true;
 	}
 
+	bool RawMouse::install_mouse_delta( const portal2_modules_t& modules, sdk::IVEngineClient* engine_client ) {
+		const char* const code = game::portal2_platform_signatures( ).mouse_delta_code;
+		if( m_instance || divider_installed( ) || !modules.m_engine || !engine_client || !code )
+			return false;
+
+		void** vtable = *reinterpret_cast< void*** >( engine_client );
+		if( !vtable || !slot_code( vtable, sdk::IVEngineClient::get_mouse_delta_slot, code, modules.m_engine ) )
+			return false;
+
+		m_instance = this;
+		if( !m_mouse_delta.install( vtable + sdk::IVEngineClient::get_mouse_delta_slot, reinterpret_cast< void* >( &GetMouseDelta ) ) ) {
+			remove( );
+			return false;
+		}
+		return true;
+	}
+
 	void RawMouse::remove( ) {
 		stop( );
 		m_wanted = false;
 		m_poll.remove( );
 		m_accumulators.remove( );
+		m_mouse_delta.remove( );
 		m_input     = nullptr;
 		m_cvar      = nullptr;
 		m_raw_input = nullptr;
@@ -168,6 +187,23 @@ namespace p2sr {
 			mouse->m_thread.reclaim( );
 		}
 		mouse->m_latch.read( *x, *y );
+		mouse->m_divider.apply( *x, *y );
+	}
+
+	void P2SR_THISCALL_HOOK RawMouse::GetMouseDelta( void* self P2SR_EDX, int* x, int* y, bool ignore_next ) {
+		RawMouse*  mouse    = m_instance;
+		const auto original = mouse ? mouse->m_mouse_delta.previous< mouse_delta_fn_t >( ) : nullptr;
+		if( !original )
+			return;
+
+		original( self, x, y, ignore_next );
+		// ignore_next: the game takes the mouse and throws away what it did
+		// before that, so the view doesn't turn by it and it isn't the hand's
+		// movement either.
+		if( ignore_next )
+			return;
+
+		++mouse->m_reads;
 		mouse->m_divider.apply( *x, *y );
 	}
 

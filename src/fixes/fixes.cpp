@@ -180,6 +180,10 @@ namespace p2sr {
 		require( m_raw_mouse.install( m_modules, m_interfaces.cvar( ) ), game::portal2_platform_signatures( ).raw_mouse_accumulators_code
 		                                                                     ? "raw_mouse_thread: the input system's mouse code wasn't found on this build; the game reads the mouse itself"
 		                                                                     : "raw_mouse_thread: not ported to this OS yet; the game reads the mouse itself" );
+		// Linux: the viewsnaps' count divider has a read of its own (#1289);
+		// the client says so when it isn't there (fixes_installed).
+		if( !m_raw_mouse.installed( ) )
+			m_raw_mouse.install_mouse_delta( m_modules, m_interfaces.engine_client( ) );
 		// the view's drift while the mouse is still (#1285, Linux #1289).
 		require( m_angle_decay.install( m_modules, m_interfaces.entity_list( ) ), "no_small_angle_decay: the client's ApplyMouse wasn't found on this build; the view drifts as the game has it" );
 		require( m_angle_decay.minor_available( ), ported.apply_mouse_acos ? "no_minor_angle_decay: the client's ApplyMouse or its arc cosine call wasn't found on this build; the view drifts as the game has it"
