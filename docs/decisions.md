@@ -38,6 +38,15 @@ the other: #1624 (the guest stays connected through a load), #1625 (the string t
 players' side). Practice refuses them until the last part is in. That a real connection over Steam is
 untested doesn't hold up a merge.
 
+### 2026-12-22 · maintainer · A clean single player restart clears the game's cheat mark too
+**Decision:** in single player challenge mode, a level that starts in Run mode with `sv_cheats` off is a
+clean run for the game as well, so its result is sent after an earlier Practice in the same session.
+**Means:** #1643 extends what a coop host's client does since the maintainer's request in #849 (it came out
+of #843, [12-07](decisions-archive.md#2026-12-07--maintainer--a-coop-run-finishes-at-the-flags)) to single
+player challenge mode, under the same conditions. A level that starts with cheats on keeps the mark, and the
+client's own checks on what counts, is saved or may be submitted don't change. If the mark can't be cleared,
+the finish panel says the game doesn't submit the run. [re/coop.md](re/coop.md), "The session's cheat mark".
+
 ### 2026-12-22 · maintainer · The console prints help text in full
 **Decision:** the description that `help`, a variable typed without a value and `find` print is shown whole, not cut.
 **Means:** #1630: the game's own format stops after 80 characters; the client changes it in memory, always, with

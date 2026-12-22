@@ -382,8 +382,9 @@ namespace p2sr {
 		// client_run.cpp: a level started: the map start_map loaded gets its
 		// challenge mode switch.
 		void level_started( const char* map );
-		// client_run.cpp: a coop level this game hosts started in run mode
-		// with sv_cheats off: the match session's cheat mark goes (#849).
+		// client_run.cpp: a level started that this game runs the server for,
+		// coop (#849) or single player challenge mode (#1643), in run mode
+		// with sv_cheats off: the match session's cheat mark goes.
 		void clear_session_cheats( const char* map );
 		// client_run.cpp: this player's coop progress in the game's own
 		// keeping, for the reset's wait (#1376).

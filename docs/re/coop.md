@@ -402,9 +402,10 @@ being null decides: a null key sends the result (`0x103d6bc0`), any key, whateve
 `ChallengeModeCheatSession` (string `0x106730b0`, reference `0x103d6f60`). So setting the key to 0
 doesn't help; it has to go.
 
-**How the client clears it** (`Client::clear_session_cheats`, `client_run.cpp`): at a
-`level_start` in a coop map, when this game hosts (`coop_role_t::host`, the server is this game's),
-the client is in Run mode, the server's own `sv_cheats` reads 0 and the session is marked:
+**How the client clears it** (`Client::clear_session_cheats`, `client_run.cpp`; which levels:
+`cm::clears_cheat_mark`): at a `level_start` in a coop map this game hosts (`coop_role_t::host`), or
+in single player challenge mode (#1643), when the client is in Run mode, the server's own `sv_cheats`
+reads 0 and the session is marked:
 1. `EngineBridge::clear_cheats_flagged`: `sv_cheats_flagged 0` through `IVEngineClient` slot 104
    (`ExecuteClientCmd`, run at once, so the title can't mark the session again in between). The
    bridge clears the ConVar's development-only and hidden flags at start so the console takes it,
@@ -426,12 +427,27 @@ the client is in Run mode, the server's own `sv_cheats` reads 0 and the session 
      `update`.
    - The update is the same text on both OSes; the slot is the one #219 checked on Linux.
 
-The client prints `[p2sr] coop: sv_cheats is off at the level's start, so the session's cheat mark
+The client prints `[p2sr] sv_cheats is off at the level's start, so the session's cheat mark
 is cleared`. If `sv_cheats` goes on again in that level, the engine sets `sv_cheats_flagged` and the
 title marks the session again within a frame, so that level's end still sends
 `ChallengeModeCheatSession`. A level that starts with `sv_cheats` still on (Practice, a Solo Co-op
 run, or a host that typed it) keeps the mark. `p2sr_coop_lobby` and `p2sr_status` show `cheat mark
 yes|no` for the current session.
+
+**Single player (#1643):**
+- The session is the offline one (`CMatchSessionOfflineCustom`) and the level end is the same code. The
+  result is challenge mode's, so in any other single player level the client leaves the mark alone.
+- `restart_level` keeps the session and so the mark: the Restart key, the finish panel's Restart and the
+  game's own restart all come to a `level_start` that clears it. A chamber started from the browser or
+  with Next chamber leaves the map first, so it gets a new session without a mark (`disconnect` sets
+  `sv_cheats_flagged` to 0).
+- At a single player `level_start` the server hasn't run its first tick, so
+  `game_state_t::m_server_visible` is still false (seen in game). The condition is no coop role and no
+  demo playing instead.
+- **Stats:** while the key exists the stats gate above refuses the player's stat writes, in single player
+  too. Once it's cleared the game writes them again from that level on, as for a coop host.
+- If the mark is still there at a finish that counts, the finish panel says the game doesn't submit it
+  (`finish_input_t::m_cheat_session`).
 
 - **Signature (Windows / Linux):** none. A ConVar by name, `IVEngineClient` slot 104 and
   `IMatchSession` slot 2, all already in `src/engine/interfaces/`.
@@ -448,6 +464,14 @@ yes|no` for the current session.
     `ChallengeModeCheatSession`.
   - `sv_cheats 1` in Run, restart: no clear line, `cheat mark yes`, and at the flags both games
     got `ChallengeModeCheatSession` (`hide_cm_popup` kept the popup closed) and no new result.
+- **Seen in game, single player** (Windows, 2026-12-22, `tests/game/cm_cheat_mark.ps1` on
+  `sp_a1_intro3`; test mode never submits):
+  - Practice, then Run: `cheat mark yes`. After the restart the clear line and `cheat mark no`, and at
+    the finish the leaderboard guard kept one `write_leaderboard`, as in the attempt before Practice.
+  - `sv_cheats 1` at the restart: no clear line, `cheat mark yes`, and the finish got
+    `ChallengeModeCheatSession` and no result.
+  - `restart_level` typed: cleared. A chamber started from inside a marked one: a new session, no mark,
+    one result.
 - **Linux** (#863): the same in every point, so the client needs no Linux change. Read in IDA
   9 on copies of the current Linux build's files (Steam build 27196539, from a Linux install):
 
@@ -486,7 +510,8 @@ yes|no` for the current session.
     `0xdf8e4f`, its one reference) is null decides: a key sends `ChallengeModeCheatSession`
     (string `0xd1ec28`, reference `0xa0830d`); none sends the result (`0xa07e80`,
     `ScoreboardTempUpdate` `0xd1ec13`) and then `leaderboard_open %i`.
-  - Not run in game on Linux: `scripts/coop_test.ps1` starts Windows copies only.
+  - Not run in game on Linux: `scripts/coop_test.ps1` starts Windows copies only, and the single
+    player test was run on Windows only.
 - **Confidence:** observed (static, Windows and Linux; in game, Windows).
 - **Risks:** a game update that marks the session somewhere else as well, or reads another key,
   would make the level end keep sending `ChallengeModeCheatSession`; nothing is sent that the
