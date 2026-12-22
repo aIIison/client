@@ -1362,12 +1362,20 @@ namespace p2sr::recorded_partner {
 		if( tick == m_shot_fire ) {
 			command.m_buttons |= m_shot.m_buttons;
 			command.m_angles = m_shot.m_angles;
-			if( ( m_shot.m_buttons & button_use ) != 0 ) {
+			if( command.m_used == 0 ) {
 				command.m_used         = m_shot.m_used;
 				command.m_used_through = m_shot.m_used_through;
 			}
-		} else if( tick >= m_shot_from )
+		} else if( tick >= m_shot_from ) {
 			command.m_buttons &= ~( m_shot.m_buttons | ( ( m_shot.m_buttons & shot ) != 0 ? shot : 0u ) );
+			// what it uses is often only in the command after the press (Catapult
+			// Catch's orange at 565): it waits with it.
+			if( ( m_shot.m_buttons & button_use ) != 0 && command.m_used != 0 ) {
+				m_shot.m_used         = command.m_used;
+				m_shot.m_used_through = command.m_used_through;
+				command.m_used = command.m_used_through = 0;
+			}
+		}
 	}
 
 	// the command the player made for the run's tick the engine asks

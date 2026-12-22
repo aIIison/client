@@ -1497,12 +1497,12 @@ namespace p2sr::tests {
 					ran.push_back( tick );
 			}
 
-			// a use its server had late, still of what it was made at; a shot made
-			// meanwhile goes on time.
+			// a use its server had late, still of what the next command says it was
+			// made at; a shot made meanwhile goes on time.
 			late.m_commands[ 50 ].m_command.m_buttons |= button_use;
 			late.m_commands[ 50 ].m_command.m_buttons &= ~static_cast< std::uint32_t >( button_attack2 );
 			late.m_commands[ 52 ].m_command.m_buttons |= button_attack2;
-			late.m_commands[ 50 ].m_command.m_used = 20;
+			late.m_commands[ 51 ].m_command.m_used = 20;
 			hold_rig_t use( late );
 			use.m_entities[ 20 ].m_class = "prop_button";
 			use.m_replay.start( 1000 );
@@ -1511,8 +1511,8 @@ namespace p2sr::tests {
 				const player_command_t made = use.command( tick );
 				if( ( made.m_buttons & ( button_use | button_attack2 ) ) != 0 )
 					ran.push_back( ( made.m_buttons & button_use ) != 0 ? -tick : tick );
-				if( ( made.m_buttons & button_use ) != 0 )
-					used = made.m_used;
+				if( made.m_used != 0 )
+					used = ( made.m_buttons & button_use ) != 0 ? made.m_used : -1;
 			}
 			const bool server = used == 20 && ran == std::vector< std::int32_t >{ 1055, 1052, -1055 };
 			if( !server )
