@@ -1462,6 +1462,20 @@ namespace p2sr::tests {
 			return pickup_comes( 226.0f, false ) && pickup_comes( 20.0f, false ) && pickup_comes( 20.0f, true );
 		}
 
+		// a client's clock that went back: every tick has an older command with no
+		// key down, which isn't the one played.
+		void double_ticks( std::vector< demos::demo_usercmd_t >& commands ) {
+			std::vector< demos::demo_usercmd_t > both;
+			for( const demos::demo_usercmd_t& command : commands ) {
+				demos::demo_usercmd_t older = command;
+				older.m_command.m_number -= 20;
+				older.m_command.m_buttons = 0;
+				both.push_back( older );
+				both.push_back( command );
+			}
+			commands = both;
+		}
+
 		// a guest's jumps on the ticks its robot took off on: Vertical Flings'
 		// orange, on the floor in the run's packets up to 634 and 585, off it
 		// from 635 and 586.
@@ -1475,7 +1489,7 @@ namespace p2sr::tests {
 			// ground on, and the ticks its jump key was down on. its client's clock
 			// skipped the ticks after hole up to the first packet off the ground.
 			const auto jumps = []( std::int32_t off, std::initializer_list< place_t > places, std::initializer_list< std::int32_t > pressed, bool jumped, std::int32_t from,
-			                       std::int32_t to, std::int32_t hole = 700 ) {
+			                       std::int32_t to, std::int32_t hole = 700, bool twice = false ) {
 				replay_demo_t demo = walking_run( );
 				std::int32_t  tick = 0;
 				for( demos::demo_usercmd_t& command : demo.m_commands ) {
@@ -1497,10 +1511,12 @@ namespace p2sr::tests {
 					                       return command.m_tick > hole && command.m_tick <= off + 2;
 				                       } ),
 				                       demo.m_commands.end( ) );
+				if( twice )
+					double_ticks( demo.m_commands );
 				time_jumps( demo, track );
 				std::vector< std::int32_t > down;
 				for( const demos::demo_usercmd_t& command : demo.m_commands ) {
-					if( ( command.m_command.m_buttons & button_jump ) != 0 )
+					if( ( command.m_command.m_buttons & button_jump ) != 0 && demos::usercmd_at( demo.m_commands, command.m_tick ) == &command )
 						down.push_back( command.m_tick );
 				}
 				return down;
@@ -1519,11 +1535,12 @@ namespace p2sr::tests {
 			const ticks_t flat  = jumps( 646, { { 64.0f, 0.0f }, { 64.0f, 0.0f }, { 64.0f, 0.0f }, { 64.0f, 0.0f }, { 64.0f, 0.0f }, { 64.0f, 0.0f }, { 66.2f, 66.0f } }, { 643, 644 }, true, 641, 647 );
 			const ticks_t near  = jumps( 618, { { 0.0f, 13.0f }, { 0.0f, 25.0f }, { 0.0f, 38.0f }, { 0.7f, 83.0f }, { 1.7f, 128.0f }, { 3.8f, 173.0f } }, { 617, 618, 620 }, true, 616, 619 );
 			// no command of its own there (Separation's 449): one more is made.
-			const ticks_t hole = jumps( 635, landing, { 632, 633, 635 }, true, 631, 633, 633 );
-			const bool    same = hole == ticks_t{ 634 } && late == ticks_t{ 634, 635 } && fell == ticks_t{ 632, 633, 635 } && old == ticks_t{ 630 } && early == ticks_t{ 684, 686 } && flat == ticks_t{ 647 } &&
+			const ticks_t hole  = jumps( 635, landing, { 632, 633, 635 }, true, 631, 633, 633 );
+			const ticks_t twice = jumps( 635, landing, { 632, 633, 635 }, true, 631, 635, 700, true );
+			const bool    same  = hole == ticks_t{ 634 } && twice == ticks_t{ 634, 635 } && late == ticks_t{ 634, 635 } && fell == ticks_t{ 632, 633, 635 } && old == ticks_t{ 630 } && early == ticks_t{ 684, 686 } && flat == ticks_t{ 647 } &&
 			                  near == ticks_t{ 618, 620 };
 			if( !same ) {
-				for( const ticks_t& got : { late, fell, old, early, flat, near, hole } ) {
+				for( const ticks_t& got : { late, fell, old, early, flat, near, hole, twice } ) {
 					std::printf( "    jump ticks:" );
 					for( const std::int32_t tick : got )
 						std::printf( " %d", tick );
@@ -1538,7 +1555,7 @@ namespace p2sr::tests {
 		// skipped the tick. a portal only its own demo saw tells nothing.
 		bool test_shot_ticks( ) {
 			using namespace recorded_partner;
-			const auto shot = []( std::uint8_t seen, bool hole ) {
+			const auto shot = []( std::uint8_t seen, bool hole, bool twice = false ) {
 				replay_demo_t demo = walking_run( );
 				demo.m_robot       = robot_t::orange;
 				for( demos::demo_usercmd_t& command : demo.m_commands ) {
@@ -1555,10 +1572,12 @@ namespace p2sr::tests {
 				demo.m_gates  = { gate };
 				if( hole )
 					demo.m_commands.erase( demo.m_commands.begin( ) + 46, demo.m_commands.begin( ) + 50 );
+				if( twice )
+					double_ticks( demo.m_commands );
 				time_shots( demo );
 				std::vector< std::int32_t > down;
 				for( const demos::demo_usercmd_t& command : demo.m_commands ) {
-					if( ( command.m_command.m_buttons & button_attack2 ) != 0 )
+					if( ( command.m_command.m_buttons & button_attack2 ) != 0 && demos::usercmd_at( demo.m_commands, command.m_tick ) == &command )
 						down.push_back( command.m_tick );
 				}
 				const demos::demo_usercmd_t* first = demos::usercmd_at( demo.m_commands, down.front( ) );
@@ -1567,8 +1586,9 @@ namespace p2sr::tests {
 				return down;
 			};
 			using ticks_t       = std::vector< std::int32_t >;
-			const ticks_t moved = shot( demos::seen_by_blue, false ), skipped = shot( demos::seen_by_blue, true ), untold = shot( demos::seen_by_orange, false );
-			const bool    good = moved == ticks_t{ 647, 648, 649, 650, 651 } && skipped == ticks_t{ 647, 650, 651 } && untold == ticks_t{ 650, 651 };
+			const ticks_t moved = shot( demos::seen_by_blue, false ), skipped = shot( demos::seen_by_blue, true ), untold = shot( demos::seen_by_orange, false ),
+			              twice = shot( demos::seen_by_blue, false, true );
+			const bool good     = twice == moved && moved == ticks_t{ 647, 648, 649, 650, 651 } && skipped == ticks_t{ 647, 650, 651 } && untold == ticks_t{ 650, 651 };
 			if( !good )
 				std::printf( "    shot ticks: %zu, %zu and %zu, not 5, 3 and 2\n", moved.size( ), skipped.size( ), untold.size( ) );
 			return good;

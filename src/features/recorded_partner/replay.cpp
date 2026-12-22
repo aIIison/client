@@ -1366,16 +1366,20 @@ namespace p2sr::recorded_partner {
 	}
 
 	namespace {
-		// the place in the commands of a tick's own: one more of the command
-		// before it where the client's clock skipped the tick.
+		// the place of the command a tick plays (demos::usercmd_at: the last of
+		// several, where the client's clock went back): one more of the command
+		// before it where the clock skipped the tick. none before it is the first.
 		std::size_t command_on( std::vector< demos::demo_usercmd_t >& commands, std::int32_t tick ) {
-			auto at = std::lower_bound( commands.begin( ), commands.end( ), tick, []( const demos::demo_usercmd_t& command, std::int32_t wanted ) { return command.m_tick < wanted; } );
-			if( at != commands.begin( ) && ( at == commands.end( ) || at->m_tick != tick ) ) {
-				demos::demo_usercmd_t copy = *( at - 1 );
-				copy.m_tick                = tick;
-				at                         = commands.insert( at, copy );
-			}
-			return static_cast< std::size_t >( at - commands.begin( ) );
+			const demos::demo_usercmd_t* played = demos::usercmd_at( commands, tick );
+			if( !played )
+				return 0;
+			const std::size_t at = static_cast< std::size_t >( played - commands.data( ) );
+			if( played->m_tick == tick )
+				return at;
+			demos::demo_usercmd_t copy = *played;
+			copy.m_tick                = tick;
+			commands.insert( commands.begin( ) + static_cast< std::ptrdiff_t >( at ) + 1, copy );
+			return at + 1;
 		}
 	}
 
@@ -1383,16 +1387,20 @@ namespace p2sr::recorded_partner {
 		constexpr std::uint32_t               shot     = button_attack | button_attack2;
 		std::vector< demos::demo_usercmd_t >& commands = demo.m_commands;
 		for( std::size_t index = 1; index < commands.size( ); ++index ) {
-			const demos::demo_usercmd_t press   = commands[ index ];
-			const std::uint32_t         pressed = press.m_command.m_buttons & ~commands[ index - 1 ].m_command.m_buttons & shot;
-			const std::int32_t          made    = pressed != 0 ? shot_tick( demo, press.m_command, pressed ) : -1;
+			const demos::demo_usercmd_t  press  = commands[ index ];
+			const demos::demo_usercmd_t* before = demos::usercmd_at( commands, press.m_tick - 1 );
+			if( !before || demos::usercmd_at( commands, press.m_tick ) != &commands[ index ] )
+				continue;
+			const std::uint32_t pressed = press.m_command.m_buttons & ~before->m_command.m_buttons & shot;
+			const std::int32_t  made    = pressed != 0 ? shot_tick( demo, press.m_command, pressed ) : -1;
 			if( made < 0 || made >= press.m_tick || made <= commands.front( ).m_tick )
 				continue;
-			std::size_t at                    = command_on( commands, made );
+			const std::size_t count           = commands.size( );
+			std::size_t       at              = command_on( commands, made );
 			commands[ at ].m_command.m_angles = press.m_command.m_angles;
 			for( ; commands[ at ].m_tick < press.m_tick; ++at )
 				commands[ at ].m_command.m_buttons |= pressed;
-			index = at;
+			index += commands.size( ) - count;
 		}
 	}
 
