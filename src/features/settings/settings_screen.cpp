@@ -41,6 +41,7 @@ namespace p2sr::settings {
 		    { "mark", ui_value_t::text, offsetof( row_t, m_mark ), sizeof( row_t::m_mark ) },
 		    { "folded", ui_value_t::toggle, offsetof( row_t, m_folded ), 0 },
 		    { "slider", ui_value_t::toggle, offsetof( row_t, m_slider ), 0 },
+		    { "along", ui_value_t::decimal, offsetof( row_t, m_along ), 0 },
 		    { "place", ui_value_t::integer, offsetof( row_t, m_place ), 0 },
 		    { "tool", ui_value_t::toggle, offsetof( row_t, m_tool ), 0 },
 		    { "actions", ui_value_t::integer, offsetof( row_t, m_actions ), 0 },
@@ -553,8 +554,8 @@ namespace p2sr::settings {
 		publish( );
 	}
 
-	void SettingsScreen::on_slide( setting_id_t setting, double value ) {
-		if( m_model.slide( setting, value ) )
+	void SettingsScreen::on_slide( setting_id_t setting, double place ) {
+		if( m_model.slide( setting, place ) )
 			publish( );
 	}
 
