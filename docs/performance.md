@@ -976,7 +976,7 @@ save 1–2%.
 - `src/fixes/fixes.{h,cpp}`: the owner, `Fixes`: install on the game thread,
   the event mapping, `available( )` per row, `apply( )` from the feature
   values, cache invalidation and `p2sr_performance`. `p2sr_trace` is the engine
-  bridge's command; `Client::trace` writes the file. `display_handover.h`:
+  bridge's command; `GamePart::trace` writes the file. `display_handover.h`:
   when the display adjustments' hooks reach the fixes (#511).
 - `src/fixes/loading/load_trace.*`: the load trace behind `p2sr_loads`; `load_screen_delays.*`: the load
   row (#146); `load_uncap.*`: `load_uncap` (#355).
@@ -994,7 +994,7 @@ save 1–2%.
   helpers (`d3d9_util.h`) and `display_hooks.h` are in `src/platform/`, which
   shares them with the display adjustments (#497).
 - `src/core/client.cpp` and `client_status.cpp`: the rows and `p2sr_feature` (`Client::feature_command`).
-- `src/boot/bundled_dxvk.*`, `Client::install_bundled_dxvk` (`client_engine.cpp`) and
+- `src/boot/bundled_dxvk.*`, `GamePart::install_bundled_dxvk` (`game_display.cpp`) and
   `scripts/lib/dxvk.ps1`: `newer_dxvk`.
 - `tests/test_fixes.cpp`: p2boost's tests for the exact algorithms and the
   signature shapes.

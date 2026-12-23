@@ -388,7 +388,7 @@ moving.
   So `cmdalias_t` is `{ next; char name[32]; char* value; }` and the list is newest first.
 - **Used by:** `src/engine/aliases.cpp`: `Aliases::value` walks the list for a name (ignoring
   case); `expand_aliases` splits a value at `;` and newlines outside quotes, at most
-  `max_alias_depth` (8) aliases deep. `Client::stamp_key` counts a bind's commands through it.
+  `max_alias_depth` (8) aliases deep. `SettingsPart::stamp_key` counts a bind's commands through it.
 - **Signature (Windows):** `alias_command`
   `55 8B EC 81 EC 04 04 00 00 53 8B 5D 08 56 57 8B 3B 83 FF 01 75 ? 8B 3D ? ? ? ? 68 ? ? ? ? FF D7 8B 35`,
   one match (`0x101585f0`); `xref_alias_list` 37, the operand of `mov esi, [0x10674524]`.
