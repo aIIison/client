@@ -488,6 +488,7 @@ namespace p2sr::coop {
 		bool guest_take_swap( std::int32_t count, const char* const* arguments );
 		void take_reset( const sync_line_t& line );
 		bool guest_attempt_receive( const sync_line_t& line );
+		void guest_take_start( const sync_line_t& line );
 		void guest_take_split( const sync_line_t& line );
 
 		// the guest's restart request: the host reads it on its frames, the guest takes the answer line.
