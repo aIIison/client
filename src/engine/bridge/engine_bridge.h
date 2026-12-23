@@ -751,7 +751,6 @@ namespace p2sr {
 		// the wait for a run's start goes by at ten times the speed.
 		void         hurry( bool on ) noexcept;
 		std::int32_t hurried_frame_ticks( ) const noexcept;
-
 		std::int32_t current_tick( ) const noexcept;
 		bool         challenge_mode( ) const noexcept;
 
