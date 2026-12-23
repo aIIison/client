@@ -1,17 +1,25 @@
 #include "engine_demo_recorder.h"
 
+#include "callback.h"
+
 #include <filesystem>
 #include <system_error>
 
+// records demos with the engine's recorder, and says when it opens and closes a file.
 namespace p2sr::demos {
+	// -- Demos' recordings --
+
 	bool EngineDemoRecorder::start( const char* name ) {
 		if( !m_engine || !name || !name[ 0 ] )
 			return false;
 
+		// the folder has to be there first.
 		std::error_code error;
 		std::filesystem::create_directories( std::filesystem::u8path( m_folder ), error );
+
 		// one kind of separator, the OS's own.
 		const std::string path = ( std::filesystem::u8path( m_folder ) / name ).make_preferred( ).u8string( );
+
 		return m_engine->start_recording( path.c_str( ) );
 	}
 
@@ -26,13 +34,17 @@ namespace p2sr::demos {
 		listen( );
 	}
 
+	// -- the stamps' data --
+
 	bool EngineDemoRecorder::ready( ) {
 		const DemoRecorderData* recorder = data( );
+
 		return recorder && recorder->ready( );
 	}
 
 	bool EngineDemoRecorder::write( const void* bytes, std::size_t size ) {
 		DemoRecorderData* recorder = data( );
+
 		return recorder && recorder->write( bytes, size );
 	}
 
@@ -51,6 +63,21 @@ namespace p2sr::demos {
 		listen( );
 	}
 
+	// -- the engine's files --
+
+	void EngineDemoRecorder::file_ready( ) const {
+		if( m_stamps.m_ready )
+			m_stamps.m_ready( m_stamps.m_context );
+	}
+
+	void EngineDemoRecorder::file_closed( const char* path, bool continues ) const {
+		if( m_stamps.m_closed )
+			m_stamps.m_closed( m_stamps.m_context, path, continues );
+
+		if( m_closed )
+			m_closed( m_closed_context, path, continues );
+	}
+
 	// the bridge keeps it from before its recorder is hooked.
 	void EngineDemoRecorder::listen( ) {
 		if( !m_engine )
@@ -58,18 +85,8 @@ namespace p2sr::demos {
 
 		DemoRecorderData::file_listener_t listener{ };
 		listener.m_context = this;
-		listener.m_ready   = []( void* context ) {
-            const auto* recorder = static_cast< EngineDemoRecorder* >( context );
-            if( recorder->m_stamps.m_ready )
-                recorder->m_stamps.m_ready( recorder->m_stamps.m_context );
-		};
-		listener.m_closed = []( void* context, const char* path, bool continues ) {
-			const auto* recorder = static_cast< EngineDemoRecorder* >( context );
-			if( recorder->m_stamps.m_closed )
-				recorder->m_stamps.m_closed( recorder->m_stamps.m_context, path, continues );
-			if( recorder->m_closed )
-				recorder->m_closed( recorder->m_closed_context, path, continues );
-		};
+		listener.m_ready   = member_callback< &EngineDemoRecorder::file_ready >;
+		listener.m_closed  = member_callback< &EngineDemoRecorder::file_closed >;
 		m_engine->set_demo_file_listener( listener );
 	}
 }
