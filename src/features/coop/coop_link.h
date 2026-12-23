@@ -467,6 +467,7 @@ namespace p2sr::coop {
 		void on_level_start( const level_start_event_t& event );
 		void on_level_end( const level_end_event_t& event );
 		void on_coop_resume( const coop_level_resume_event_t& event );
+		void on_cm_timer_start( const cm_timer_start_event_t& event );
 		void on_timer_start( const timer_start_event_t& event );
 		void on_timer_split( const timer_split_event_t& event );
 		void on_timer_finish( const timer_finish_event_t& event );

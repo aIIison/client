@@ -270,6 +270,43 @@ namespace p2sr::tests {
 			return coop_run_first_attempt( pair ) && coop_run_second_attempt( pair );
 		}
 
+		// a coop start counts for a moment and then again from zero: the guest's time goes back with the
+		// host's, in the same attempt.
+		bool test_coop_link_start_again( ) {
+			pair_t    pair;
+			player_t& host  = pair.m_host;
+			player_t& guest = pair.m_guest;
+
+			if( !pair.install( ) )
+				return false;
+
+			// the first count, then the one that stays.
+			host.start( 156 );
+			guest.start( 158 );
+			pair.deliver_all( );
+			host.start( 218 );
+			guest.start( 220 );
+			pair.deliver_all( );
+
+			// both show the same time.
+			host.frame( 318 );
+			guest.frame( 318 );
+			const bool same  = host.m_timer.ticks( ) == 100 && guest.m_timer.ticks( ) == 100;
+			const bool sends = host.m_sent.size( ) == 2 && guest.m_link.dropped( ) == 0;
+
+			// one attempt each, with the host's time.
+			host.m_timer.split( "door", 418 );
+			host.stop( 518, 300, true );
+			guest.stop( 520, 300, true );
+			pair.deliver_all( );
+
+			chamber_stats_t stats{ };
+			const bool      stored = guest.flush( ) && guest.stats( stats ) && stats.m_attempts == 1 &&
+			                    stats.m_finished == 1 && stats.m_pb_ticks == 300;
+
+			return same && sends && stored && guest.m_timer.splits( )[ 0 ].m_split.m_ticks == 200;
+		}
+
 		// lines that come out of order still apply in order: a split waits
 		// for the start, the stop for every split; a start that comes while
 		// the guest still loads waits for its level.
@@ -579,6 +616,7 @@ namespace p2sr::tests {
 		    { "coop pb setting", test_coop_pb_setting },
 		    { "coop settings known", test_coop_settings_known },
 		    { "coop link run", test_coop_link_run },
+		    { "coop link start again", test_coop_link_start_again },
 		    { "coop link reorder", test_coop_link_reorder },
 		    { "coop link late", test_coop_link_late },
 		    { "coop link disconnect", test_coop_link_disconnect },

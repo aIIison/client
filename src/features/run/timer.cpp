@@ -442,6 +442,11 @@ namespace p2sr::timer {
 		return true;
 	}
 
+	void Timer::follow_new_start( std::int32_t tick ) noexcept {
+		if( m_state == timer_state_t::running && m_following )
+			m_start_tick = tick;
+	}
+
 	bool Timer::follow_split( const char* name, std::int32_t ticks ) {
 		return m_state == timer_state_t::running && m_following && add_split( name, ticks );
 	}

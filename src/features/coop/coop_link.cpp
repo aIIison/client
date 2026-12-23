@@ -45,6 +45,7 @@ namespace p2sr::coop {
 		       events.add_listener< level_start_event_t >( member_callback< &Link::on_level_start >, this ) &&
 		       events.add_listener< level_end_event_t >( member_callback< &Link::on_level_end >, this ) &&
 		       events.add_listener< coop_level_resume_event_t >( member_callback< &Link::on_coop_resume >, this ) &&
+		       events.add_listener< cm_timer_start_event_t >( member_callback< &Link::on_cm_timer_start >, this ) &&
 		       events.add_listener< timer_start_event_t >( member_callback< &Link::on_timer_start >, this ) &&
 		       events.add_listener< timer_split_event_t >( member_callback< &Link::on_timer_split >, this ) &&
 		       events.add_listener< timer_finish_event_t >( member_callback< &Link::on_timer_finish >, this ) &&
@@ -343,6 +344,10 @@ namespace p2sr::coop {
 		// note what the line says.
 		switch( line.m_kind ) {
 		case sync_kind_t::start:
+			// another start of the running attempt: the host's game counts it again from zero.
+			if( attempt.m_start_applied )
+				m_sources.m_timer->follow_new_start( line.m_tick );
+
 			attempt.m_start      = true;
 			attempt.m_start_tick = line.m_tick;
 			m_partner_pb         = line.m_pb_ticks;
@@ -496,6 +501,18 @@ namespace p2sr::coop {
 		// level stays.
 		if( m_guest.m_start_applied )
 			m_guest.m_closed = true;
+	}
+
+	void Link::on_cm_timer_start( const cm_timer_start_event_t& event ) {
+		// a new attempt comes with the timer's own start (on_timer_start); only a running one can move.
+		host_attempt_t& host = m_host;
+		if( m_role != coop_role_t::host || !host.m_running || event.m_tick == host.m_start_tick )
+			return;
+
+		// a coop start clears the game's count about a second after it began: the same attempt, from zero.
+		host.m_start_tick = event.m_tick;
+		host.m_start_sent = false;
+		host_flush( );
 	}
 
 	void Link::on_timer_start( const timer_start_event_t& event ) {
