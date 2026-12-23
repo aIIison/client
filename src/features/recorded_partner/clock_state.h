@@ -1,0 +1,94 @@
+#pragma once
+
+#include "game_state.h"
+#include "partner_body.h"
+#include "partner_relations.h"
+#include "presses.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
+// the numbers and states of a replay's clock (partner_clock.cpp) and of its waiting shots (shots.cpp).
+namespace p2sr::recorded_partner {
+	// -- the partner's clock --
+
+	// standing at a link, the partner looks at the player when they are this near, in units, turning at most
+	// idle_turn degrees a tick; once it goes on its view eases back to the run's over idle_ease ticks.
+	inline constexpr float        idle_watch_reach{ 512.0f };
+	inline constexpr float        idle_turn{ 1.5f };
+	inline constexpr std::int32_t idle_ease{ 15 };
+
+	// a laser thinks every portal_laser_normal_update, 0.05 s: 3 ticks (docs/re/lasers.md). on the run's strike
+	// its think saw what the run's tick before had done; ours sees the track's tick before its think.
+	inline constexpr std::int64_t laser_think_ticks{ 3 };
+
+	// so in the phase_lead ticks before a strike on what the run held, a track whose tick before the strike
+	// won't play just before our laser's think plays at phase_rate until it does: at most 6 ticks to come
+	// 2 ticks later.
+	inline constexpr std::int32_t phase_lead{ 60 };
+	inline constexpr double       phase_rate{ 2.0 / 3.0 };
+
+	// how many server ticks back the track's position is kept (command_for).
+	inline constexpr std::size_t track_history{ 16 };
+
+	// one link of the track in our game, per server tick.
+	struct link_state_t {
+		std::int32_t m_since{ -1 };  // when its live check first passed (an event's tick); -1 not passing
+		bool         m_free{ };      // kept once it is
+		std::int32_t m_blocked{ };   // the server ticks the partner stood at it
+	};
+
+	// what a link's live check found of our game (Replay::look_up).
+	struct link_live_t {
+		watched_t m_entity{ };      // the gate's entity, a mover's with its rest
+		bool      m_unreadable{ };  // an entity or field this game hasn't: it is never waited for
+	};
+
+	// a test's hold (Replay::hold): the track stands at m_tick until it has
+	// been blocked there m_ticks server ticks.
+	struct test_hold_t {
+		std::int32_t m_tick;
+		std::int32_t m_ticks;
+		link_state_t m_state;
+	};
+
+	// the clock, the links' and the ties' states as a savestate saw them, and
+	// why the partner was off its track (none: on it): a load puts them back.
+	struct clock_save_t {
+		bool                        m_kept{ };  // false: nothing saved
+		std::int32_t                m_start_tick{ -1 };
+		std::int32_t                m_track_tick{ -1 };
+		double                      m_into{ };
+		double                      m_rate{ 1.0 };
+		std::int32_t                m_waited{ };
+		bool                        m_ended{ };
+		body_reason_t               m_fell{ body_reason_t::none };
+		vector_t                    m_off{ };  // how far beside its path it was (partner_aside.h)
+		std::vector< link_state_t > m_links;
+		std::vector< link_state_t > m_holds;
+		std::vector< tie_state_t >  m_ties;
+	};
+
+	// -- a shot that waits for the other player --
+
+	// a shot of the player's own moves a portal of its pair; with the other player going into that pair it
+	// waits at most this many ticks (Replay::shot_until), within outcome_late, so it still counts as the run's.
+	// ours can come a tick or two off the run's order (Doors' orange portal 2 at 564).
+	inline constexpr std::int32_t shot_wait_most{ 4 };
+
+	// the other player is going into a portal when their middle closes on it from no further than
+	// shot_wait_reach, fast enough to be within portal_mouth (half a portal's height) in shot_wait_most ticks.
+	// moving away, they are coming out of it.
+	inline constexpr float shot_wait_reach{ 128.0f };
+	inline constexpr float portal_mouth{ 56.0f };
+	bool                   going_into( const player_state_t& other, const vector_t& portal ) noexcept;
+
+	// how long before its press can be seen a shot is fired, in ticks
+	// (press_act).
+	inline constexpr std::int32_t shot_span{ 4 };
+
+	// how far a shot's view may be off the line from its eye to where it lands, in degrees:
+	// further off it went through a portal.
+	inline constexpr float straight_shot{ 10.0f };
+}

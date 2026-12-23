@@ -9,13 +9,9 @@
 #include <string>
 #include <vector>
 
-// what a custom action's step can set: the Settings rows and game
-// options a player sets by hand, listed for the step picker, and the way a
-// step reads and sets them: the same calls the rows' own controls make
-// (SettingsModel, GameOptionsModel), so a number is kept in its range, a
-// locked row (practice_only in Run mode, a locked section) refuses, and the
-// row's own condition still says where its value counts. Portable and
-// UI-free; called when the page opens or a key is pressed, never per frame.
+// what a custom action's step can set: the Settings rows and game options a player sets by hand,
+// listed for the step picker, and the way a step reads and sets them: the calls the rows' own
+// controls make. portable; called as the page opens or a key is pressed, never per frame.
 namespace p2sr::custom_actions {
 	// the control a step's value gets.
 	enum class value_kind_t : std::int32_t {
@@ -47,11 +43,9 @@ namespace p2sr::custom_actions {
 		std::string                 m_value;  // the row's value now: a new step starts at it
 	};
 
-	// every row a step can set, in the pages' order: "Key does..." first (a
-	// row with no m_row, which the page turns into a key and a game action),
-	// then Settings' listed on/off,
-	// number and choice rows, then the game options' on/off and number rows
-	// (options refreshed first) and the game's actions on Controls (+duck).
+	// every row a step can set, in the pages' order: "Key does..." first (no m_row: the page asks for a
+	// key and a game action), Settings' listed switches, numbers and choices, the game options'
+	// switches and numbers, then the game's actions on Controls.
 	std::vector< step_row_t > step_rows( const Config& config, const game_options::GameOptionsModel& options );
 
 	// a step's row among them; null when it is gone (a mod's, unloaded).

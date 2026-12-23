@@ -23,26 +23,30 @@ namespace p2sr::demos {
 	// what a message holds that a reader needs; the rest is skipped.
 	struct net_message_t {
 		std::uint32_t m_type;
-		// tick: the server's.
+
+		// a tick's: the server's.
 		std::uint32_t m_tick;
-		// server info: the recording player's slot, the most players, the tick's length.
+
+		// a server info's: the recording player's slot, the most players, the tick's length.
 		std::uint32_t m_slot;
 		std::uint32_t m_players;
 		float         m_tick_interval;
-		// user message: its type (the order server.dll registers them).
+
+		// a user message's type (the order server.dll registers them).
 		std::uint32_t m_user_type;
-		// packet entities: the most entities, how many changed, and whether
-		// they change an earlier packet's.
+
+		// how many entities, or a string table's entries, there can be and
+		// how many changed; and whether entities change an earlier packet's.
 		std::uint32_t m_max_entries;
 		std::uint32_t m_updated;
 		bool          m_delta;
-		// a string table's: a created one's name, its most entries (in
-		// m_max_entries) and whether its entries' data has a fixed size; an
-		// update's table, by creation order, and its changed entries (in
-		// m_updated).
+
+		// a string table's: a created one's name, an updated one's place in the
+		// order they were created, and whether its entries' data has a fixed size.
 		char          m_table_name[ 32 ];
 		std::uint32_t m_table;
 		bool          m_fixed_size;
+
 		// a user message's, the changed entities' or a string table's entries' bits.
 		message_bits_t m_data;
 	};

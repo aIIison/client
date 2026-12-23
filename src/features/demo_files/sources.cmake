@@ -6,11 +6,15 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/demo_files/demo_gates.cpp
   src/features/demo_files/demo_lag.cpp
   src/features/demo_files/demo_messages.cpp
+  src/features/demo_files/demo_places.cpp
   src/features/demo_files/demo_positions.cpp
   src/features/demo_files/demo_presses.cpp
   src/features/demo_files/demo_robot_track.cpp
   src/features/demo_files/demo_runner.cpp
+  src/features/demo_files/demo_send_props.cpp
+  src/features/demo_files/demo_send_tables.cpp
   src/features/demo_files/demo_signals.cpp
+  src/features/demo_files/demo_track_tools.cpp
   src/features/demo_files/demo_usercmds.cpp
   src/features/demo_files/map_io.cpp
   src/features/demo_files/map_presses.cpp
