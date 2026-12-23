@@ -35,6 +35,13 @@ as the player's own. Options and keys stay as they are now through an instant sa
 (#1402). A settings line that doesn't fit is kept, and a file that can't be read is never written over.
 `docs/plan.md` ("The game's own writes in normal play"), `docs/re/loads.md`, `docs/re/savestates.md`.
 
+### 2026-12-23 · maintainer · The style rules a script can judge are checked by one
+**Decision:** the readable style stays without further clean-up passes, so whatever a script can judge without
+false alarms fails the check and CI. The rest is left to the author and the reviewer.
+**Means:** `scripts/format.ps1 -Check` also runs `scripts/check_style.py`; the intro of `docs/style.md` lists what it
+finds and the limits. The folders still being rewritten (issues 1670 and 1671) are its one list of exceptions, which
+goes when they land. `scripts/lint.py` shows clang's warnings on Windows.
+
 ### 2026-12-23 · maintainer · Instant restarts, takeover and the route line
 **Decision:** three features known from p2-practice are built, in a refined form, after the code clean-up. With instant
 savestates on, a restart loads a savestate of the level's very start, which the player can't overwrite; it is on by

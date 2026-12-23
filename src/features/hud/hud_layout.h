@@ -114,10 +114,8 @@ namespace p2sr::hud {
 	// -1 for none. boxes with a zero size are never hit.
 	std::int32_t hit_box( const box_t* boxes, std::size_t count, float x, float y ) noexcept;
 
-	// the safe margin from the screen edges and the snapping distance, as
-	// shares of the screen height (40 and 8 of 900 pixels), like the stored
-	// layouts' positions, so a layout lands in the same place at any
-	// Interface scale.
+	// the safe margin from the screen edges and the snapping distance, as shares of the screen height (40 and 8 of 900
+	// pixels), like the stored layouts' positions, so a layout lands in the same place at any Interface scale.
 	inline constexpr float safe_margin_share{ 40.0f / 900.0f };
 	inline constexpr float snap_distance_share{ 8.0f / 900.0f };
 
@@ -146,16 +144,14 @@ namespace p2sr::hud {
 	};
 
 	// snap a box being dragged: on each axis its nearest edge or centre line within distance pixels of a target line
-	// moves onto it. targets are the screen's edges and centre lines, the safe margin inside each edge (margin
-	// pixels), and the other boxes' edges and centres. the guides are the targets the snapped box lines up with.
-	// distance 0 snaps nothing (Alt while dragging) and shows none.
+	// moves onto it. targets are the screen's edges and centre lines, the safe margin inside each edge and the other
+	// boxes' edges and centres. the guides are the targets it lines up with; distance 0 snaps nothing.
 	snap_t snap_box( const box_t& box, const box_t* others, std::size_t other_count, float screen_width,
 	                 float screen_height, float margin, float distance ) noexcept;
 
-	// a box resized by a handle at its bottom-right corner held at x, y, its top-left corner staying put. it keeps its
-	// shape (the size option is one scale): the edge farther past the pointer follows it, or snaps to a target line as
-	// in snap_box, the other edge with it. the scale stays between least and most of the box's, and the box on the
-	// screen.
+	// a box resized by its bottom-right handle held at x, y, its top-left corner staying put. it keeps its shape: the
+	// edge farther past the pointer follows it, or snaps as in snap_box, the other edge with it. the scale stays
+	// between least and most of the box's, and the box on the screen.
 	snap_t snap_resize( const box_t& box, float x, float y, float least, float most, const box_t* others,
 	                    std::size_t other_count, float screen_width, float screen_height, float margin,
 	                    float distance ) noexcept;

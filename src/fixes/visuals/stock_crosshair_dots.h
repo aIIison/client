@@ -9,10 +9,9 @@
 
 namespace p2sr {
 
-	// hides the stock crosshair's dots while a custom one is drawn in their place (docs/re/crosshair.md).
-	// the quickinfo panel draws its four dots and the centre one through a helper of its own, which is
-	// detoured and returns at once while hidden. the portal brackets are CrosshairScale's
-	// (set_hide_brackets). game thread only.
+	// hides the stock crosshair's dots while a custom one is drawn in their place (docs/re/crosshair.md). the
+	// quickinfo panel draws its four dots and the centre one through a helper of its own, which is detoured and
+	// returns at once while hidden. the portal brackets are CrosshairScale's (set_hide_brackets). game thread only.
 	class StockCrosshairDots {
 	public:
 		StockCrosshairDots( ) = default;

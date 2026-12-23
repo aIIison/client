@@ -256,10 +256,8 @@ namespace p2sr::sandbox {
 
 		m_device->Clear( 0, nullptr, D3DCLEAR_TARGET, D3DCOLOR_XRGB( 42, 46, 51 ), 1.0f, 0 );
 
-		// --pause and --console: a stand-in for the game's frame, with hard
-		// edges, so the blurred backdrop behind the pause menu, the
-		// chamber behind the run-finished panel and the
-		// game below the console's bar can be seen.
+		// --pause and --console: a stand-in for the game's frame, with hard edges, so the blurred backdrop behind the
+		// pause menu, the chamber behind the run-finished panel and the game below the console's bar can be seen.
 		const bool panels = m_options.m_console || m_options.m_cm_finish || m_options.m_chat;
 
 		if( m_options.m_pause || panels )
@@ -387,10 +385,8 @@ namespace p2sr::sandbox {
 
 	// --mid, --switch and --screenshot; false once the picture is saved.
 	bool Sandbox::capture( double seconds ) {
-		// --mid: the change a few frames before the picture, so the picture catches its transition (0.12 s) on the way;
-		// an opened row menu once it has settled; a Session settings row once the smooth scroll to it has ended.
-		// Session settings' Switch to Practice: once its sections have faded in (a --record run with a probe shows the
-		// fade).
+		// --mid: the change a few frames before the picture, so the picture catches its transition (0.12 s) on the way.
+		// an opened row menu, a Session settings row and its Switch to Practice first settle, scroll or fade in.
 		double mid_lead = 0.05;
 
 		if( m_options.m_mid == "row" )

@@ -290,6 +290,7 @@ namespace p2sr::livesplit_import {
 		void        listen( );
 		void        poll( );
 		void        start_read( std::shared_ptr< read_job_t > job );
+		static void run_read( read_job_t& job );
 		void        take_read( read_job_t& job );
 		bool        busy( ) const noexcept;
 		bool        show( );

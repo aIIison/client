@@ -1,0 +1,83 @@
+#pragma once
+
+// the setup the run mode tests share.
+
+#include "console_commands.h"
+#include "events.h"
+#include "feature_table.h"
+#include "run/run_mode.h"
+
+#include <cstdio>
+#include <cstring>
+#include <string>
+
+namespace p2sr::tests {
+	using run_mode::badge_level_t;
+	using run_mode::badge_t;
+	using run_mode::RunMode;
+
+	inline void add_line( void* context, const char* line ) {
+		*static_cast< std::string* >( context ) += std::string{ line } + "\n";
+	}
+
+	inline bool shows( const badge_t& badge, badge_level_t level, const char* text ) {
+		return badge.m_level == level && badge.m_text && std::strcmp( badge.m_text, text ) == 0;
+	}
+
+	inline feature_flags_t all_available( ) {
+		feature_flags_t available{ };
+		available.fill( true );
+
+		return available;
+	}
+
+	// a fake engine cvar the badge reads like the game's.
+	inline ConVar variable( const char* name, const char* value, float number ) {
+		return { { name, "", 0 }, nullptr, nullptr, value, nullptr, 0, number, static_cast< int >( number ) };
+	}
+
+	inline bool shows_not_legal( const badge_t& badge ) {
+		return shows( badge, badge_level_t::not_legal, "Run \xC2\xB7 not legal" );
+	}
+
+	// stands in for the client: p2sr_mode's switch comes back through update( ), and every badge handed out is
+	// counted.
+	struct run_rig_t {
+		Events           m_events;
+		RunMode          m_run_mode;
+		feature_values_t m_values{ };
+		feature_flags_t  m_available{ all_available( ) };
+		std::size_t      m_badges{ };
+		game_state_t     m_state{ };
+		std::uint64_t    m_frame{ };
+
+		static void set_mode( void* context, run_mode_t mode ) {
+			auto& rig = *static_cast< run_rig_t* >( context );
+			rig.m_run_mode.update( mode, rig.m_values, rig.m_available );
+		}
+
+		static void count_badge( void* context, const badge_t& ) {
+			++static_cast< run_rig_t* >( context )->m_badges;
+		}
+
+		bool install( ) {
+			RunMode::sources_t sources{ };
+			sources.m_events   = &m_events;
+			sources.m_context  = this;
+			sources.m_set_mode = set_mode;
+			sources.m_badge    = count_badge;
+
+			if( !m_run_mode.install( sources ) )
+				return false;
+
+			m_run_mode.update( run_mode_t::run, m_values, m_available );
+
+			return true;
+		}
+
+		void frames( std::uint32_t count ) {
+			for( std::uint32_t index = 0; index < count; ++index )
+				m_events.dispatch( frame_event_t{ ++m_frame, 0.016f, &m_state } );
+		}
+	};
+}

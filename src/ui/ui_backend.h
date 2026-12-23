@@ -273,9 +273,8 @@ namespace p2sr {
 		void mark_dirty( ui_model_t model, const char* name ) noexcept;
 		void mark_all_dirty( ui_model_t model ) noexcept;
 
-		// --- bound events ---
-		// RmlUi raises a screen's events where it handles input, on the thread that presents; Ui promises
-		// them on the game thread. so raising one only queues it, and the game thread runs the queue once a
+		// --- bound events --- RmlUi raises a screen's events where it handles input, on the thread that presents; Ui
+		// promises them on the game thread. so raising one only queues it, and the game thread runs the queue once a
 		// frame, oldest first.
 
 		// the game thread: the generation a bind_event records for model.
@@ -316,10 +315,9 @@ namespace p2sr {
 		// the window thread's input, consumed when the UI wants it.
 		bool push_input( const os::input_event_t& event ) noexcept;
 
-		// keys that act over every screen and the game (the console key) go to one listener first, except
-		// while a key capture waits for a key. it gets RmlUi's key identifier and returns true to keep the
-		// key from the game and the screens. it runs on the window thread when no screen is open, on the
-		// presenting one otherwise, so it only sets flags. null removes it.
+		// keys that act over every screen and the game (the console key) go to one listener first, except while a key
+		// capture waits. it returns true to keep the key from the game and the screens. it runs on the window thread
+		// when no screen is open, on the presenting one otherwise, so it only sets flags. null removes it.
 		using key_listener_fn_t = bool ( * )( void* context, std::int32_t ui_key, bool down );
 		void set_shortcut_listener( key_listener_fn_t listener, void* context ) noexcept {
 			m_shortcut_listener_context.store( context, std::memory_order_relaxed );
@@ -376,11 +374,9 @@ namespace p2sr {
 			return m_window;
 		}
 
-		// the game tests' click check: the next frame reports the documents shown, top first, what a click at
-		// the centre of each clickable element (data-event-click) of the open screen lands on, and its text
-		// fields; probe_report( ) hands the report over once. click can name an action to click there the way
-		// the mouse does ("play()"), type into a text field ("type <n> <text>") or turn the mouse wheel over
-		// an element ("wheel <action> <notches>"); empty does none.
+		// the game tests' click check: the next frame reports the documents shown, what a click on each clickable
+		// element of the open screen lands on, and its text fields; probe_report( ) hands the report over once. click
+		// can click an action ("play()"), type ("type <n> <text>") or turn the wheel ("wheel <action> <notches>").
 		void request_probe( const char* screen, const char* click );
 		bool probe_report( std::string& report );
 
@@ -389,10 +385,9 @@ namespace p2sr {
 		// is passed over.
 		void preload( const char* screen );
 
-		// the centre, in back buffer pixels, of the open screen's nth (from 0) shown element whose click
-		// action is action; false when there is none. spaces don't count, a '*' at the end matches any
-		// ending, "change:<action>" finds a text field by its change action, and "<action>~<text>" only an
-		// element whose content has the text. the render thread, between frames.
+		// the centre, in back buffer pixels, of the open screen's nth (from 0) shown element with that click action;
+		// false when there is none. spaces don't count, a '*' at the end matches any ending, "change:<action>" finds a
+		// text field, "<action>~<text>" only an element with the text. the render thread, between frames.
 		bool clickable_centre( const std::string& screen, const std::string& action, std::size_t nth, float& x,
 		                       float& y );
 

@@ -23,11 +23,9 @@ namespace p2sr::sandbox {
 		SampleChambers( const SampleChambers& )            = delete;
 		SampleChambers& operator=( const SampleChambers& ) = delete;
 
-		// fills the store and the boards; the timer listens on events.
-		// imported: a player new to the client, whose store holds
-		// only what the first start's import brought from the boards: the
-		// chambers' board PBs and Portal Carousel's PB history, no attempts.
-		// long_times: every time is an hour or more longer.
+		// fills the store and the boards; the timer listens on events. imported: a player new to the client, whose
+		// store holds only what the first start's import brought from the boards: the chambers' board PBs and Portal
+		// Carousel's PB history, no attempts. long_times: every time is an hour or more longer.
 		bool start( Events& events, bool imported = false, bool long_times = false );
 
 		// the panel's actions; the browser adds Play, Practice and Watch.
@@ -128,11 +126,14 @@ namespace p2sr::sandbox {
 		SampleCm( const SampleCm& )            = delete;
 		SampleCm& operator=( const SampleCm& ) = delete;
 
-		// badge: the --badge state the tag shows; imported: the store holds only what the first start imported from the
-		// boards (--cm imported); stats: a map whose runs show (--cm stats [map]), its Board tab with board
-		// (--cm board [map]), or empty; long_times: hour-long times (--cm long); loading: the boards answer half a
-		// second later (--cm loading); press_play: Play is pressed at the start in Run mode, with cheats on and a
-		// modpack mounted, so the pre-run check comes up holding it (--cm play).
+		// clang-format off
+		// badge:      the --badge state the tag shows.
+		// imported:   the store holds only what the first start imported from the boards (--cm imported).
+		// stats:      a map whose runs show (--cm stats [map]), its Board tab with board (--cm board [map]), or empty.
+		// long_times: hour-long times (--cm long).
+		// loading:    the boards answer half a second later (--cm loading).
+		// press_play: Play is pressed at the start with cheats and a modpack, so the pre-run check comes up (--cm play).
+		// clang-format on
 		bool start( const std::string& badge, bool imported, const std::string& stats, bool long_times, bool loading,
 		            bool board, bool press_play = false );
 

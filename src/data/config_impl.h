@@ -14,10 +14,9 @@
 #include <thread>
 #include <vector>
 
-// what stands behind Config (config.h): the settings and their values (config.cpp), and the files they
-// are kept in (config_storage.cpp).
-// everything but the file writes runs on the game thread, so reads are an index into m_entries and never allocate or
-// lock.
+// what stands behind Config (config.h): the settings and their values (config.cpp), and the files they are kept in
+// (config_storage.cpp). everything but the file writes runs on the game thread, so reads are an index into m_entries
+// and never allocate or lock.
 
 namespace p2sr {
 	struct Config::impl_t {

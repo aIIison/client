@@ -7,10 +7,9 @@
 #include <unordered_map>
 #include <vector>
 
-// the buttons of a coop run going down and up, read from a demo's entity
-// updates: each button's animation (m_nSequence) leaving the one it rests in,
-// and coming back to it. call read_presses( ); recorded_partner decides which
-// of them the partner pressed. on a loader thread, never per frame.
+// the buttons of a coop run going down and up, read from a demo's entity updates: each button's animation
+// (m_nSequence) leaving the one it rests in, and coming back to it. call read_presses( ); recorded_partner decides
+// which of them the partner pressed. on a loader thread, never per frame.
 namespace p2sr::demos {
 	// how a button is pressed.
 	enum class press_kind_t : std::uint8_t {

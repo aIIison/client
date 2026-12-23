@@ -15,10 +15,9 @@
 #include <string>
 #include <vector>
 
-// viewsnaps (docs/viewsnaps-plan.md): per map, a route of steps that each turn a mouse count or a few
-// into an exact view change. Arming a step sets the player's sensitivity, m_yaw and count divider for
-// it, and Reset mouse puts their own back. The client never moves the view: the player's mouse does.
-// It doesn't notice a snap landing either, so nothing runs per frame.
+// viewsnaps: per map, a route of steps that each turn a mouse count or a few into an exact view change. arming a step
+// sets the player's sensitivity, m_yaw and count divider for it, and Reset mouse puts their own back. the client never
+// moves the view and doesn't notice a snap landing, so nothing runs per frame.
 namespace p2sr::viewsnaps {
 	inline constexpr const char* divider_setting{ "viewsnap_divider" };
 	inline constexpr const char* auto_divider_setting{ "viewsnap_auto_divider" };
@@ -203,10 +202,9 @@ namespace p2sr::viewsnaps {
 		// until the next change); empty at the menu.
 		std::vector< const snap_route_t* > map_set( ) const;
 
-		// the map's whole set replaced and saved as the player's own file
-		// (the base set is never written): false at the menu, for a route
-		// with no name or past max_steps, or past max_player_routes routes.
-		// each route's first map becomes the map's.
+		// the map's whole set replaced and saved as the player's own file (the base set is never written): false at
+		// the menu, for a route with no name or past max_steps, or past max_player_routes routes. each route's first
+		// map becomes the map's.
 		bool save_set( std::vector< snap_route_t > routes );
 
 		// deletes the player's file for the map: the base set is used again
@@ -225,10 +223,9 @@ namespace p2sr::viewsnaps {
 			return m_editing;
 		}
 
-		// Record snap from this view, in Run mode as in Practice (it only
-		// reads the view): the first press keeps the view as the snap's
-		// start, the second adds the step from it to the view now. false
-		// when it refused (the menu), saying why.
+		// Record snap from this view, in Run mode as in Practice (it only reads the view): the first press keeps the
+		// view as the snap's start, the second adds the step from it to the view now. false when it refused (the
+		// menu), saying why.
 		bool record( );
 		bool may_record( ) const noexcept {
 			return m_installed;

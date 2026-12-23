@@ -8,15 +8,13 @@
 #include <cstddef>
 #include <cstdint>
 
-// the run-finished panel: what it says once a challenge mode attempt is
-// finished, whether the attempt counts, and whether the game's own leaderboard
-// upload may run for it (frontend/leaderboard_guard). Built once per finish,
-// never per frame.
+// the run-finished panel: what it says once a challenge mode attempt is finished, whether the attempt counts, and
+// whether the game's own leaderboard upload may run for it (frontend/leaderboard_guard). Built once per finish, never
+// per frame.
 namespace p2sr::cm {
-	// why an attempt doesn't count, short, the way the panel says it after
-	// "Not saved · ": "cheats were on". practice is the timer's practice( ),
-	// not_legal its not_legal( ) (run mode's reason bits); the first reason
-	// in run mode's order is named. null when the attempt counts.
+	// why an attempt doesn't count, short, the way the panel says it after "Not saved · ": "cheats were on". practice
+	// is the timer's practice( ), not_legal its not_legal( ) (run mode's reason bits); the first reason in run mode's
+	// order is named. null when the attempt counts.
 	const char* not_counted_reason( bool practice, std::uint32_t not_legal ) noexcept;
 
 	// what the player does so the next attempt counts, for the same reason
@@ -148,10 +146,9 @@ namespace p2sr::cm {
 	// the Splits tab's waits of a recorded partner, from its log.
 	void partner_waits( const partner_sync::log_t& log, finish_view_t& view ) noexcept;
 
-	// the Splits tab against a comparison (Timer::comparison_splits): each
-	// split's time in it, matched by name, and the delta to it, and the footer's
-	// gap between the final times. what the comparison lacks is a dash, as on
-	// the HUD.
+	// the Splits tab against a comparison (Timer::comparison_splits): each split's time in it, matched by name, and
+	// the delta to it, and the footer's gap between the final times. what the comparison lacks is a dash, as on the
+	// HUD.
 	void compare_finish( timer::comparison_t comparison, const split_t* splits, std::size_t count,
 	                     std::int32_t final_ticks, finish_view_t& view ) noexcept;
 }

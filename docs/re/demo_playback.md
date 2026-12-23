@@ -140,7 +140,7 @@ Issue #667: a coop run's other demo plays on from the same moment.
   went on at 398, its nearest packet, and the timer from 1.31 to 1.30. A `demo_gototick` on the
   demo's first playing frame landed 3 to 6 ticks off, and one issued with `playdemo` was lost, so
   the seek waits for `switch_settle_ticks`.
-- **Used by:** `demos::demo_tick_at`, `Client::switch_demo`, `PlaybackControls::switch_demo`; the
+- **Used by:** `demos::demo_tick_at`, `DemosPart::switch_demo`, `PlaybackControls::switch_demo`; the
   timer counts a coop board run from the server's tick it started at (`watched_run.cpp`).
 
 ### Playing a demo over a challenge mode map
@@ -385,7 +385,7 @@ Unevenness is the sum of the changes of the camera's velocity over the sum of it
 The picture's change from frame to frame, over 120 captured frames of the second demo, went from 0.389
 to 0.328 on the same scale; the view turning is most of what is left.
 
-- **Used by:** `Client::play_demo` and `Client::switch_demo`. `playdemo` typed in the console plays the
+- **Used by:** `DemosPart::play_demo` and `DemosPart::switch_demo`. `playdemo` typed in the console plays the
   file as it is.
 - **Confidence:** observed in game for the effect. Why the joining player's view moves in steps isn't
   traced in the binaries.

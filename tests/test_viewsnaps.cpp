@@ -313,10 +313,9 @@ namespace p2sr::tests {
 			snap_values_t values;
 			snap_step_t   step;
 
-			// a mini-snap (Repulsion Intro's seamshot), as srconfigs works it
-			// out: ceil( 19.9065 / 2 ) = 10 pitch counts, round( 95.169 * 10 /
-			// 19.9065 ) = 48 yaw counts; the divider per axis puts the hand at
-			// the player's own speed, srconfigs' one round( sensitivity / own ) with Auto off.
+			// a mini-snap (Repulsion Intro's seamshot), as srconfigs works it out: ceil( 19.9065 / 2 ) = 10 pitch
+			// counts, round( 95.169 * 10 / 19.9065 ) = 48 yaw counts; the divider per axis puts the hand at the
+			// player's own speed, srconfigs' one round( sensitivity / own ) with Auto off.
 			step = step_of( 0.0f, -90.0f, -19.9065f, 174.831f, snap_kind_t::mini );
 			if( !( lands( step, 2.0f ) && snap_values( step, 2.0f, 500, values ) && values.m_counts_y == -10 &&
 			       values.m_counts_x == 48 && values.m_sensitivity * default_turn <= default_mini_size ) )
@@ -549,7 +548,7 @@ namespace p2sr::tests {
 				while( at != point ) {
 					std::int32_t step = point - at;
 					const auto   most = 1 + random.next( 60 );
-					step              = step > most ? most : step < -most ? -most : step;
+					step              = std::clamp( step, -most, most );
 
 					// now and then a read a little past where the hand was headed.
 					if( random.next( 8 ) == 0 && point - at - step != 0 )
@@ -563,12 +562,9 @@ namespace p2sr::tests {
 			return reads;
 		}
 
-		// Crazy Box's turn (srconfigs' cm route: 2 degrees a count, pitch held
-		// at sensitivity 0.0001): out past 98 degrees and back, however the
-		// reads split the hand, gives the counts of where the hand is (a
-		// sensor of 120 raw counts a count, the hand at -90 in the middle of
-		// one) and lands back on -90, pitch where it was. The game's
-		// float math, read by read.
+		// Crazy Box's turn (srconfigs' cm route: 2 degrees a count, pitch held): out past 98 degrees and back, however
+		// the reads split the hand, gives the counts of where the hand is and lands back on -90, pitch where it was. a
+		// count is 120 of the sensor's; the game's float math, read by read.
 		bool test_turn_round_trip( ) {
 			const std::vector< snap_route_t > routes = read_route_folder( base_folder( ), true );
 			const snap_route_t*               box    = find_route( routes, "sp_a3_crazy_box", "cm" );

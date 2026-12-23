@@ -806,8 +806,6 @@ namespace p2sr::tests {
 			expect( !remap.active( ) );
 		}
 
-		// several remaps in one action, beside the action's one game action;
-		// a key twice, Escape and an unknown key are refused; where it acts.
 		// an action still on as the game ends: its values go back, at once or at the next start, and the game's
 		// config gets the player's option.
 		bool test_held_values_go_back( ) {
@@ -868,6 +866,8 @@ namespace p2sr::tests {
 			       std::filesystem::is_directory( std::filesystem::u8path( file ) );
 		}
 
+		// several remaps in one action, beside the action's one game action;
+		// a key twice, Escape and an unknown key are refused; where it acts.
 		bool test_key_remap_steps( ) {
 			bool       ok    = false;
 			const auto bench = make_bench( ok );

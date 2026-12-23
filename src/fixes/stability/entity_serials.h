@@ -49,11 +49,9 @@ namespace p2sr {
 	// a whole number from 0 to maximum, for the command's arguments: digits only, and at most nine, which always fit.
 	bool parse_bounded( const char* text, std::int32_t maximum, std::int32_t& value ) noexcept;
 
-	// prevent_ehm and custom_ehm (docs/re/server_fixes.md). OnRemoveEntity of the server's entity list runs
-	// just before a removal adds one to the slot's serial, so its vtable slot is replaced. prevent_ehm
-	// makes the serial skip 16384, so EHM can't happen. custom_ehm, a practice tool, gives a slot the
-	// serial that p2sr_slot_serial asked for. only the host's server changes. off, the replacement only
-	// passes on. game thread only.
+	// prevent_ehm and custom_ehm (docs/re/server_fixes.md): the server's entity list calls OnRemoveEntity just before a
+	// removal adds one to the slot's serial, so its vtable slot is replaced. prevent_ehm skips 16384, so EHM can't
+	// happen; custom_ehm, a practice tool, sets the serial p2sr_slot_serial asked for. game thread only.
 	class EntitySerials {
 	public:
 		// how many requests can wait at once.

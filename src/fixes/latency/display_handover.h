@@ -4,11 +4,9 @@
 
 namespace p2sr {
 
-	// hands the display adjustments to the fixes, once, when both are there.
-	//
-	// the fixes install on the first frame, the display adjustments attach once the render hook draws, so either may
-	// come first. adjustments that never attach are handed over as null, so the fixes that need them say why they stay
-	// off.
+	// hands the display adjustments to the fixes, once, when both are there: the fixes install on the first frame, the
+	// adjustments attach once the render hook draws, and either may come first. adjustments that never attach are
+	// handed over as null, so the fixes that need them say why they stay off.
 	class DisplayHandover {
 	public:
 		// the fixes installed. true when the display came first: hand it over now.

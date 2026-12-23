@@ -63,10 +63,9 @@ namespace p2sr::tests {
 		return made;
 	}
 
-	// the board demos of the Lasers and Laser Crusher world records, from
-	// the client's board download (its demo cache, board_<id>.dem) in the
-	// folder P2SR_TEST_DEMOS names; skipped without it (CI has no board
-	// demos, and none are committed).
+	// the board demos of the Lasers and Laser Crusher world records, from the client's board download (its demo cache,
+	// board_<id>.dem) in the folder P2SR_TEST_DEMOS names; skipped without it (CI has no board demos, and none are
+	// committed).
 	inline bool read_board_demo( const std::string& folder, const char* id, std::string& bytes ) {
 		return read_file( folder + "/board_" + id + ".dem", bytes, 64u << 20 );
 	}

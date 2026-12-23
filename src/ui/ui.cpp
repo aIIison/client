@@ -9,10 +9,8 @@
 #include <vector>
 
 namespace p2sr {
-	// Ui is the game thread's handle on the one UiBackend: it queues work for
-	// the presenting thread and keeps what the game thread needs to answer at
-	// once (which screens it opened and HUD elements it added, whether the
-	// HUD is on).
+	// Ui is the game thread's handle on the one UiBackend: it queues work for the presenting thread and keeps what the
+	// game thread needs to answer at once (which screens it opened and HUD elements it added, whether the HUD is on).
 	struct Ui::impl_t {
 		std::vector< std::string > m_open;
 		std::vector< std::string > m_hud;

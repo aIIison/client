@@ -17,33 +17,33 @@ Problems, by how much they hurt a reader of the file:
    has a row for, about 40 are state the client remembers (`menu.last_chamber`,
    `cm.board_tab`, `coop.starred_friends`, `leaderboards.steam_id`, `livesplit_import.*`,
    `practice.*`, `viewsnaps.saved`) and about 70 are leftovers kept only to migrate older
-   values: `hud_<id>_visible/_anchor/_x/_y` for 13 elements (`hud/hud_layout.h:47-52`),
-   `hud_inputs_hold`, 13 `*_key` settings (`settings_model.cpp:79-82`), `settings.only_in`
-   (`feature_settings.h:88-91`). The rest is HUD layouts.
-2. **Order is registration order** (`config.cpp:259-266`), so related values are scattered:
+   values: `hud_<id>_visible/_anchor/_x/_y` for 13 elements (`hud/hud_layout.h`),
+   `hud_inputs_hold`, 13 `*_key` settings (`settings_model.cpp`), `settings.only_in`
+   (`feature_settings.h`). The rest is HUD layouts.
+2. **Order is registration order** (`config.cpp`), so related values are scattered:
    `feature_viewsnaps` is 60 lines from the `viewsnap_*` rows, `hud.cm.timer` sits between
    `fullgame_start` and `hud_timer_visible`. The Settings screen's pages and sections
-   (`settings_layout.cpp:16-47`) are not reflected at all.
-3. **Every value is written, defaults included** (`config.cpp:259`). The file is long, the
+   (`settings_layout.cpp`) are not reflected at all.
+3. **Every value is written, defaults included** (`config.cpp`). The file is long, the
    player can't see what they changed, and a better default in a later release never reaches
    a player who never touched the row: the old default is frozen in their file.
 4. **Structured data packed into strings.** `custom_actions.list` is a JSON array inside an
-   escaped string (`custom_actions.h:123`); `settings.by_place` is a private mini-language
-   (`row_places.h:62-68`, `"feature_no_weapon_sway=coop:1"`); `hud.<mode>.<element>` is a
+   escaped string (`custom_actions.h`); `settings.by_place` is a private mini-language
+   (`row_places.h`, `"feature_no_weapon_sway=coop:1"`); `hud.<mode>.<element>` is a
    positional string (`"1 bottom 0 -0.10416669 splits=0 sum_of_best=0 gold_flash=0"`,
-   `hud.cpp:368`); `viewsnaps.picks` (viewsnaps branch) carries `\n` inside a value.
+   `hud.cpp`); `viewsnaps.picks` (viewsnaps branch) carries `\n` inside a value.
 5. **"Hidden" is a naming convention.** A `.` in the name hides a value from the Settings list
-   (`settings_model.cpp:91`), plus a growing exclusion list in the same line. `game_options.*`
+   (`settings_model.cpp`), plus a growing exclusion list in the same line. `game_options.*`
    and `audio.*` have dots but are player choices; nothing marks state as state.
 6. **Unhelpful text.** Toggles are `0`/`1`, choices are quoted like free text, and nothing says
    what a line is although every setting carries a label and a description.
 7. **One bad line resets everything.** A malformed line makes the whole file "corrupt"
-   (`config_file.cpp:206-209`); `Config::load` moves it aside and starts from defaults
-   (`config.cpp:311-319`). For a file people are told they may edit, that is harsh.
+   (`config_file.cpp`); `Config::load` moves it aside and starts from defaults
+   (`config.cpp`). For a file people are told they may edit, that is harsh.
 8. **Saving is everyone's job.** `save()` is called from about 40 places in 27 files, each
    deciding when. It is coalesced on the worker, but nothing guarantees it's never on a hot
    path, and a feature that forgets to call it loses the change.
-9. **The write is not durable.** `write_file` (`util/files.cpp:79-99`) writes a `.tmp`,
+9. **The write is not durable.** `write_file` (`util/files.cpp`) writes a `.tmp`,
    flushes the stream (to the OS, not the disk) and renames. A power cut after the rename can
    leave an empty file on some file systems.
 10. **Loose files in the folder root.** `update_check.json` and `update_releases.json` are a
@@ -57,7 +57,7 @@ worker write, user data folder only.
 ## 2. Decisions
 
 - **Names don't change.** A setting's name is its id in demo stamps
-  (`demos/setting_stamps.cpp:75`), share codes, SAR import tables and `p2sr_*` commands.
+  (`demos/setting_stamps.cpp`), share codes, SAR import tables and `p2sr_*` commands.
   Sections in the file are headings for the reader; the reader looks names up globally, so a
   row moving to another page never breaks a file.
 - **Two INI files for flat values, JSON only for real structure.** INI is what a player
@@ -248,7 +248,7 @@ only the fields that differ; `hud_name.<mode>` becomes the mode's `"name"`.
   can't wipe a newer file.
 - A format change bumps the version and adds a step to the reader in the same PR; old steps
   are kept until a release notes them gone.
-- Retired settings stay in `retired_settings` (`config.cpp:31-34`): their lines are dropped on
+- Retired settings stay in `retired_settings` (`config.cpp`): their lines are dropped on
   read.
 
 ## 5. Migration (automatic, once, with a backup)

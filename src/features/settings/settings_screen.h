@@ -71,10 +71,9 @@ namespace p2sr::settings {
 		// that shows the rows (show_page_rows) does it as it closes.
 		void close_popups( );
 
-		// a page after the settings list's pages in the navigation: its
-		// screen (the page's owner adds it to the Ui) opens in place of the
-		// list. Pages keep the order they were added in; adding an id again
-		// updates it. false for a full table or empty text.
+		// a page after the settings list's pages in the navigation: its screen (the page's owner adds it to the Ui)
+		// opens in place of the list. Pages keep the order they were added in; adding an id again updates it. false
+		// for a full table or empty text.
 		bool add_page( const char* id, const char* label, const char* screen );
 
 		// a page's document shows the same navigation: binds the pages ("pages"), the page's highlighted
@@ -106,10 +105,9 @@ namespace p2sr::settings {
 		// open the list at one of its pages (SettingsModel::pages), at the top.
 		bool show_list_page( std::size_t page );
 
-		// highlights a page's sub-section and scrolls its list there
-		// smoothly, with a row (spy-row) kept in view under it when row
-		// isn't -1, as its "subsection( index )" event does; instant for a
-		// page that just opened. It ends a search.
+		// highlights a page's sub-section and scrolls its list there smoothly, with a row (spy-row) kept in view under
+		// it when row isn't -1, as its "subsection( index )" event does; instant for a page that just opened. It ends
+		// a search.
 		void set_subsection( ui_model_t model, std::int32_t subsection, std::int32_t row = -1, bool instant = false );
 
 		// the sub-section the page's list scrolled to ("spied( section )"):
@@ -149,10 +147,9 @@ namespace p2sr::settings {
 		// section; false when none has it.
 		bool select_section( const char* label );
 
-		// the search: the bar's field on every page searches every
-		// page's rows and lists the matches by page. a page offers its rows
-		// with a source (by its add_page id, after add_page); a page without
-		// one is found by its name. false for an unknown page.
+		// the search: the bar's field on every page searches every page's rows and lists the matches by page. a page
+		// offers its rows with a source (by its add_page id, after add_page); a page without one is found by its name.
+		// false for an unknown page.
 		bool add_search_source( const char* id, const search_source_t& source );
 
 		// runs a search (the field's text); an empty one shows the page again,
@@ -242,16 +239,13 @@ namespace p2sr::settings {
 		void focus_page_row( setting_id_t setting, bool shown );
 		void highlight_page_row( setting_id_t setting );
 
-		// a key on the focused page row, as on the list: Left and Right
-		// change it, Enter or Space switches it, opens its list or binds a
-		// key, Delete resets it, Shift+Enter opens its menu. false without
-		// a focused row.
+		// a key on the focused page row, as on the list: Left and Right change it, Enter or Space switches it, opens
+		// its list or binds a key, Delete resets it, Shift+Enter opens its menu. false without a focused row.
 		bool page_row_key( std::int32_t key, bool shift );
 
-		// the Session settings panel (session_panel.h) moves the focus over its
-		// rows (the page rows), which it shows with the keyboard's ring: the
-		// previous (< 0) or next row, or the first or last (edge). false at an
-		// end or without rows.
+		// the Session settings panel (session_panel.h) moves the focus over its rows (the page rows), which it shows
+		// with the keyboard's ring: the previous (< 0) or next row, or the first or last (edge). false at an end or
+		// without rows.
 		bool move_page_focus( std::int32_t direction );
 		bool page_focus_edge( std::int32_t direction );
 
@@ -365,10 +359,9 @@ namespace p2sr::settings {
 			return m_places;
 		}
 
-		// a setting no list shows whose values by place a game page's row
-		// edits (the FPS cap's), by name: its id, and its values by
-		// place as a row's tag sums them up ("Practice: 60"); invalid_setting
-		// when there is none or it doesn't change by place.
+		// a setting no list shows whose values by place a game page's row edits (the FPS cap's), by name: its id, and
+		// its values by place as a row's tag sums them up ("Practice: 60"); invalid_setting when there is none or it
+		// doesn't change by place.
 		setting_id_t place_tag( const char* name, char* tag, std::size_t size ) const;
 
 	private:

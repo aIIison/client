@@ -12,11 +12,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// the pre-run check screen: opens over the menus or the pause menu from any run badge and lists the lines of
-// preflight.h, each with its fix. It reads the setup when it opens, after every fix and whenever the badge
-// changes; a map starting or ending under it, or the game resuming, closes it. It also comes up by itself
-// before a start that could be submitted (start( )), holds it, and offers Play anyway and Cancel.
-// Everything on the game thread.
+// the pre-run check screen: opens from any run badge and lists the lines of preflight.h, each with its fix. it reads
+// the setup when it opens, after every fix and whenever the badge changes. it also comes up before a start that could
+// be submitted (start( )), holds it, and offers Play anyway and Cancel. game thread only.
 namespace p2sr::preflight {
 	// what the screen asks of the client. any may be null.
 	struct preflight_actions_t {

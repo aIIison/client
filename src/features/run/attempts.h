@@ -9,10 +9,9 @@
 #include <cstdint>
 #include <vector>
 
-// the numbers behind the attempt displays: the history graph of a chamber's last finished attempts, and
-// this session's attempts per chamber and altogether. No UI. Every algorithm is a free function, so the
-// tests check it directly. Everything runs on the game thread, nothing allocates after install and nothing
-// runs per frame.
+// the numbers behind the attempt displays: the history graph of a chamber's last finished attempts, and this session's
+// attempts per chamber and altogether. No UI. Every algorithm is a free function, so the tests check it directly.
+// Everything runs on the game thread, nothing allocates after install and nothing runs per frame.
 namespace p2sr::attempts {
 	// ---- the history graph ------------------------------------------------------
 
@@ -37,10 +36,9 @@ namespace p2sr::attempts {
 	// without times or with more than max_store_history.
 	std::int32_t median_ticks( const std::int32_t* ticks, std::size_t count ) noexcept;
 
-	// the graph of finished times, oldest first; the newest max_graph_bars
-	// are shown. heights run from the PB (or the fastest bar shown, when
-	// there is no PB or it is slower) to the slowest bar shown; when they are
-	// all the same every height is 0. false, with an empty graph, without times.
+	// the graph of finished times, oldest first; the newest max_graph_bars are shown. heights run from the PB (or the
+	// fastest bar shown, when there is no PB or it is slower) to the slowest bar shown; when they are all the same
+	// every height is 0. false, with an empty graph, without times.
 	bool build_graph( const std::int32_t* ticks, std::size_t count, std::int32_t pb_ticks,
 	                  history_graph_t& graph ) noexcept;
 

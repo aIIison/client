@@ -5,10 +5,9 @@
 #include <string>
 #include <vector>
 
-// sharing a HUD layout, a trigger set or viewsnap routes: a short code a player copies into a chat or saves as a file,
-// and back. A code is one line, p2sr.<kind>.<version>.<data>.<check>: the data is the payload in URL-safe base64
-// without padding, the check its CRC-32 in eight hex digits, so a code cut short or changed in a chat is refused
-// instead of read in part.
+// sharing a HUD layout, a trigger set or viewsnap routes as a short code, and back. a code is one line,
+// p2sr.<kind>.<version>.<data>.<check>: the payload in URL-safe base64 without padding and its CRC-32 in eight hex
+// digits, so a code cut short or changed in a chat is refused.
 namespace p2sr::share {
 	// what a code holds. its name is in the code, so one pasted into the
 	// other editor says where it belongs.

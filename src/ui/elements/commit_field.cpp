@@ -76,10 +76,9 @@ namespace p2sr {
 			return event.GetParameter< bool >( "linebreak", false ) ? field_event_t::enter : field_event_t::typed;
 		}
 
-		// one listener for every document, in the capture phase, that sees
-		// each field's changes and blurs and sends its commit when one ends
-		// an edit. RmlUi's change events can't be held back (they aren't
-		// interruptible), so commit fields bind commit instead of change.
+		// one listener for every document, in the capture phase, that sees each field's changes and blurs and sends
+		// its commit when one ends an edit. RmlUi's change events can't be held back (they aren't interruptible), so
+		// commit fields bind commit instead of change.
 		class CommitFields final : public Rml::EventListener {
 		public:
 			void ProcessEvent( Rml::Event& event ) override {

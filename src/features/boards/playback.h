@@ -71,10 +71,9 @@ namespace p2sr::boards {
 	inline constexpr std::size_t max_list_demos{ 256 };
 	inline constexpr std::size_t max_list_rows{ max_list_demos * 3 / 2 };
 
-	// the map selector's rows: one per map in the list's order (a run of its
-	// demos on one map), with the last split that ends in them; under a map
-	// with several demos, one row each, in order. current marks the playing
-	// demo. how many rows were written.
+	// the map selector's rows: one per map in the list's order (a run of its demos on one map), with the last split
+	// that ends in them; under a map with several demos, one row each, in order. current marks the playing demo. how
+	// many rows were written.
 	std::size_t list_rows( const list_demo_t* demos, std::size_t count, std::size_t current, list_row_t* rows,
 	                       std::size_t capacity ) noexcept;
 
@@ -257,11 +256,9 @@ namespace p2sr::boards {
 		// the whole demo UI hides the bar whatever this says.
 		bool set_bar_hidden( bool hidden );
 
-		// keyboard: Space pause, Left/Right seek, Up/Down speed, F frame
-		// step, R back to the start, H the demo UI, C the bar, P and N the
-		// list's previous and next demo, M its maps, Escape asks "Leave the
-		// demo?" (or closes the maps). while it asks, only Enter (leave) and
-		// Escape (keep watching) act.
+		// keyboard: Space pause, Left/Right seek, Up/Down speed, F frame step, R back to the start, H the demo UI, C
+		// the bar, P and N the list's previous and next demo, M its maps, Escape asks "Leave the demo?" (or closes the
+		// maps). while it asks, only Enter (leave) and Escape (keep watching) act.
 		void key( std::int32_t key );
 
 		// p2sr_playback <control>: the same controls from the console, for

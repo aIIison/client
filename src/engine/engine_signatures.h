@@ -32,11 +32,9 @@ namespace p2sr::game {
 		std::ptrdiff_t m_client_full_update_tick;
 	};
 
-	// everything engine/ scans for. the values for the running OS are in engine/signatures_windows.cpp and
-	// engine/signatures_linux.cpp, and every signature has a note in docs/re/.
-	//
-	// a null signature, or a slot of 0 where a member says so, means it isn't known on that OS, and whatever
-	// needs it stays off.
+	// everything engine/ scans for. the running OS's values are in signatures_windows.cpp or signatures_linux.cpp, and
+	// every signature has a note in docs/re/. a null signature, or a slot of 0 where a member says so, isn't known on
+	// that OS, and whatever needs it stays off.
 	struct engine_signatures_t {
 		// the file name of every module portal2_modules_t looks up. a null name leaves that module empty.
 		const char* engine_module{ };
@@ -115,9 +113,8 @@ namespace p2sr::game {
 		std::size_t demo_recorder_record_custom_data_slot{ };
 
 		// the demo player (docs/re/demo_playback.md, "Starting a demo aligned"). 0 or null: not known on this OS, and
-		// demos start as they are.
-		//
-		// CClientState::Disconnect stops it too, and the operand at this xref is the address of its pointer.
+		// demos start as they are. CClientState::Disconnect stops it too: the operand at this xref is the address of
+		// its pointer.
 		std::ptrdiff_t xref_client_state_disconnect_demo_player{ };
 		std::size_t    demo_player_is_skipping_slot{ };
 
@@ -228,10 +225,9 @@ namespace p2sr::game {
 		const char*    update_seconds_taken{ };
 		std::ptrdiff_t xref_update_seconds_taken_seconds{ };
 
-		// CBasePlayer::ProcessUsercmds( commands, count, total, dropped, paused ), which every player class
-		// shares. each batch of user commands a player sends reaches it before the server runs them, so it is
-		// detoured to see every command and not only the last one (docs/re/input_hud.md). null: the bridge sees
-		// one per tick.
+		// CBasePlayer::ProcessUsercmds( commands, count, total, dropped, paused ), which every player class shares.
+		// each batch of user commands a player sends reaches it before the server runs them, so it is detoured to see
+		// every command and not only the last one (docs/re/input_hud.md). null: the bridge sees one per tick.
 		const char* player_process_usercmds{ };
 		std::size_t player_process_usercmds_prologue{ };
 
@@ -350,11 +346,9 @@ namespace p2sr::game {
 		// VMaterialSystem080's ReloadFilesInList, which reloads the materials and textures whose file a list names.
 		std::size_t material_system_reload_files_slot{ };
 
-		// a texture reloaded in place gets new shader API handles when its size or format changed, and a material's
-		// shaders keep the old ones in the command buffers they built ("A texture's handles"). marking every material
-		// changed makes them build those again at the next draw: four of these walk VMaterialSystem080's materials, and
-		// IMaterialInternal's ReportVarChanged marks one. 0: not known on this OS, and a changed texture isn't reloaded
-		// in place.
+		// a texture reloaded in place gets new handles when its size or format changed. marking every material changed
+		// drops the old ones ("A texture's handles"): four slots walk VMaterialSystem080's materials, ReportVarChanged
+		// marks one. 0: not known on this OS, and a changed texture isn't reloaded.
 		std::size_t material_system_first_material_slot{ };
 		std::size_t material_system_next_material_slot{ };
 		std::size_t material_system_invalid_material_slot{ };
@@ -377,10 +371,9 @@ namespace p2sr::game {
 		std::ptrdiff_t xref_sound_stop_all_channels{ };
 		std::size_t    sound_max_channels{ };
 
-		// CResourcePreloadSound's purge at a map load; a changed sound file gets what it does to one sound, so the file
-		// is read again when it next plays. the operand is the table of every sound the engine knows: a CUtlMap by file
-		// name handle, with CSfxTable* values. null for it or one of the next three: not known on this OS, and a
-		// changed sound that was loaded keeps its old data until a restart.
+		// CResourcePreloadSound's purge at a map load, done to one sound so that its changed file is read again. the
+		// operand is the table of every sound: a CUtlMap by file name handle, with CSfxTable* values. null for it or
+		// one of the next three: not known on this OS, and a loaded sound keeps its old data until a restart.
 		const char*    sound_purge{ };
 		std::ptrdiff_t xref_sound_purge_sfx_table{ };
 
@@ -409,9 +402,8 @@ namespace p2sr::game {
 		std::size_t audio_source_delete_slot{ };
 
 		// IEngineSound's EmitAmbientSound, for the menus' sounds while the game is paused (docs/re/menu_sounds.md
-		// "Playing while paused"); the bridge checks that it is the interface's slot. the direct call at the xref is
-		// the engine's find-or-precache of a sound by name, which returns its CSfxTable. null: not known on this OS,
-		// and a menu sound asked for while paused plays when the game resumes.
+		// "Playing while paused"). the direct call at the xref finds or precaches a sound by name and returns its
+		// CSfxTable. null: not known on this OS, and such a sound plays when the game resumes.
 		const char*    emit_ambient_sound{ };
 		std::ptrdiff_t xref_emit_ambient_sound_find{ };
 
@@ -498,10 +490,9 @@ namespace p2sr::game {
 		std::ptrdiff_t engine_frame_timing{ };
 		std::size_t    engine_frame_timing_size{ };
 
-		// the player's held input, which a load leaves as it is (docs/re/savestates.md "Held keys"): code that reads
-		// CInputSystem's input states at exactly these offsets. there are input_state_count of them, input_state_stride
-		// apart, and each starts with input_state_button_bytes of held-button bits. null for it or key_states: not
-		// known on this OS, and a load lets go of every key.
+		// the player's held input, which a load leaves as it is ("Held keys"): code that reads CInputSystem's
+		// input_state_count states, input_state_stride apart, each starting with input_state_button_bytes of button
+		// bits. null for it or key_states: not known on this OS, and a load lets go of all keys.
 		const char*    input_state_check{ };
 		std::ptrdiff_t input_state_buttons{ };
 		std::size_t    input_state_stride{ };

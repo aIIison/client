@@ -36,10 +36,9 @@ namespace p2sr {
 		rgba,
 	};
 
-	// hex text as a colour: "#RGB", "#RGBA", "#RRGGBB" or "#RRGGBBAA", the '#'
-	// optional, either case, blanks around it ignored. Without alpha digits
-	// the alpha is 255. format says which kind it was (rgb for the short
-	// "#RGB" too). false, leaving out as it was, for anything else.
+	// hex text as a colour: "#RGB", "#RGBA", "#RRGGBB" or "#RRGGBBAA", the '#' optional, either case, blanks around it
+	// ignored. Without alpha digits the alpha is 255. format says which kind it was (rgb for the short "#RGB" too).
+	// false, leaving out as it was, for anything else.
 	bool parse_hex_colour( const char* text, rgba_t& out, colour_format_t* format = nullptr ) noexcept;
 
 	// the format a text is written in; none when it isn't a colour. A colour

@@ -72,10 +72,9 @@ namespace p2sr {
 	}
 
 	bool AngleDecay::build_thunk( ) {
-		// the game passes the argument in st0 and wants the result there, and precise_acos is a cdecl
-		// function. its float comes back in st0 already, so the code is: sub esp, 4; fstp dword [esp]; call
-		// precise_acos; add esp, 4; ret. nothing in ApplyMouse keeps a caller-saved register across the
-		// call (docs/re/angle_decay.md).
+		// the game passes the argument in st0 and wants the result there, and precise_acos is a cdecl function. its
+		// float comes back in st0 already, so the code is: sub esp, 4; fstp dword [esp]; call precise_acos; add esp,
+		// 4; ret. nothing in ApplyMouse keeps a caller-saved register across the call (docs/re/angle_decay.md).
 		const std::size_t size = os::page_size( );
 		auto* const thunk = static_cast< std::uint8_t* >( os::allocate_pages( size, os::protection_t::read_write ) );
 		if( !thunk )

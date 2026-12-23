@@ -71,10 +71,9 @@ namespace p2sr::recorded_partner {
 		gate,    // past the middle of a door or moving part
 	};
 
-	// what the partner does about a flight's need that our game hasn't at the
-	// takeoff. required: the run's partner saw it before it jumped, so it
-	// stands. trusted: the runner made it only after that, so it stands until
-	// the runner is in place. ignored: it jumps.
+	// what the partner does about a flight's need that our game hasn't at the takeoff. required: the run's partner saw
+	// it before it jumped, so it stands. trusted: the runner made it only after that, so it stands until the runner is
+	// in place. ignored: it jumps.
 	enum class body_verdict_t : std::uint8_t {
 		required,
 		trusted,
@@ -125,10 +124,9 @@ namespace p2sr::recorded_partner {
 	// runner's: nothing is trusted). allocates: the loader thread's.
 	void build_body( replay_demo_t& demo, const demos::robot_track_t& partner, const demos::robot_track_t* runner );
 
-	// whether a robot is on the ground on each tick from 0 to its last moment
-	// (its moments on the run's clock, portal trips marked, and its robot
-	// track): it stood on something, as the packet of the tick after says (one
-	// shows what ran up to the tick before it).
+	// whether a robot is on the ground on each tick from 0 to its last moment (its moments on the run's clock, portal
+	// trips marked, and its robot track): it stood on something, as the packet of the tick after says (one shows what
+	// ran up to the tick before it).
 	void on_ground_ticks( const std::vector< demos::demo_moment_t >& moments, const demos::robot_track_t& track,
 	                      std::vector< bool >& out );
 
@@ -237,17 +235,14 @@ namespace p2sr::recorded_partner {
 	body_reason_t flight_blocked( const replay_demo_t& demo, const flight_t& flight,
 	                              const body_world_t& world ) noexcept;
 
-	// what the partner stands on at a tick of its track is there, or the funnel
-	// it rests in, unless its way on is free: the world always is. up to its
-	// takeoff, which step_blocked doesn't ask for (the recorded floor is late
+	// what the partner stands on at a tick of its track is there, or the funnel it rests in, unless its way on is
+	// free: the world always is. up to its takeoff, which step_blocked doesn't ask for (the recorded floor is late
 	// there): only of one that stands.
 	bool floor_there( const replay_demo_t& demo, std::int32_t tick, const body_world_t& world ) noexcept;
 
-	// where one released in the air at a tick takes its jump up again: of the
-	// same flight, up to last, the tick whose place is the nearest to where it
-	// is now. -1 while that is farther than jump_reach, something is in the way
-	// to it, or the step after it isn't free.
-	// one that is on the ground again takes it up at the flight's landing only, as high as that.
+	// where one released in the air at a tick takes its jump up again: the tick of the same flight, up to last, nearest
+	// to where it is now. -1 while that is farther than jump_reach, something is in the way, or the step after it isn't
+	// free. one on the ground again takes it up at the flight's landing only.
 	std::int32_t takes_up( const replay_demo_t& demo, std::int32_t tick, std::int32_t last, const vector_t& at,
 	                       bool grounded, const body_world_t& world ) noexcept;
 

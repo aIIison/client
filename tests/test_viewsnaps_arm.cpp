@@ -251,10 +251,9 @@ namespace p2sr::tests {
 			return auto_arm_off_arms_nothing( );
 		}
 
-		// turning the feature on leaves m_rawinput alone; arming sets it to 1
-		// and Reset mouse puts the player's 0 back. like srconfigs, an armed
-		// snap never notices the mouse: nothing says it landed and the next
-		// snap arms only when the player asks.
+		// turning the feature on leaves m_rawinput alone; arming sets it to 1 and Reset mouse puts the player's 0
+		// back. like srconfigs, an armed snap never notices the mouse: nothing says it landed and the next snap arms
+		// only when the player asks.
 		struct flow_rig_t {
 			Events                     m_events;
 			Config                     m_config;
@@ -278,10 +277,16 @@ namespace p2sr::tests {
 
 		bool flow_cvar( void* context, const char* name, float& value ) {
 			const std::string cvar = name;
-			value                  = cvar == "m_rawinput"    ? static_cast< flow_rig_t* >( context )->m_rawinput
-			                         : cvar == "sensitivity" ? 3.0f
-			                         : cvar == "m_filter"    ? 0.0f
-			                                                 : 0.022f;
+			value                  = 0.022f;
+
+			if( cvar == "m_rawinput" )
+				value = static_cast< flow_rig_t* >( context )->m_rawinput;
+
+			if( cvar == "sensitivity" )
+				value = 3.0f;
+
+			if( cvar == "m_filter" )
+				value = 0.0f;
 
 			return true;
 		}
@@ -404,12 +409,9 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// a challenge mode load arms Crazy Box's first snap at its map load,
-		// before any frame of the map reads the mouse; the restart and
-		// the timer reset told at the level start that follows, and the start
-		// itself, leave it armed and set the divider no second time. a level
-		// end's timer reset puts the mouse back, and a fullgame load arms
-		// nothing at either event.
+		// a challenge mode load arms Crazy Box's first snap at its map load, before any frame reads the mouse; the
+		// restart and timer reset told at the level start, and the start itself, leave it armed and set the divider no
+		// second time. a level end's reset puts the mouse back, and a fullgame load arms nothing.
 		struct cm_rig_t : flow_rig_t {
 			bool         m_challenge{ true };
 			std::int32_t m_divider_sets{ };
@@ -443,10 +445,16 @@ namespace p2sr::tests {
 		bool cm_cvar( void* context, const char* name, float& value ) {
 			const auto&       self = *static_cast< const cm_rig_t* >( context );
 			const std::string cvar = name;
-			value                  = cvar == "sensitivity"  ? self.m_sensitivity
-			                         : cvar == "m_yaw"      ? self.m_yaw
-			                         : cvar == "m_rawinput" ? 1.0f
-			                                                : 0.022f;
+			value                  = 0.022f;
+
+			if( cvar == "sensitivity" )
+				value = self.m_sensitivity;
+
+			if( cvar == "m_yaw" )
+				value = self.m_yaw;
+
+			if( cvar == "m_rawinput" )
+				value = 1.0f;
 
 			return cvar != "m_filter" && cvar != "m_customaccel";
 		}

@@ -57,10 +57,9 @@ namespace p2sr::boards {
 	                  const std::vector< judgement_t >& judged, const demo_shows_t& shows,
 	                  std::vector< triggers::replay_event_t >& events );
 
-	// all of the above for one demo file's bytes, of map, with the map's file
-	// under game_root (demos::map_file; null or "": positions only judge):
-	// each rule's judgement and the judged rules' events, on the demo's
-	// positions (read_positions, or the run's part of them).
+	// all of the above for one demo file's bytes, of map, with the map's file under game_root (demos::map_file; null
+	// or "": positions only judge): each rule's judgement and the judged rules' events, on the demo's positions
+	// (read_positions, or the run's part of them).
 	void demo_rule_events( const std::uint8_t* bytes, std::size_t size,
 	                       const std::vector< demos::demo_position_t >& positions, const triggers::trigger_set_t& set,
 	                       const char* map, const char* game_root, std::vector< judgement_t >& judged,

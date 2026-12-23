@@ -10,10 +10,9 @@
 #include <string>
 #include <vector>
 
-// a speedrun.com run's demos (docs/recorded-partner-plan.md, FB2): found in the run's comment, downloaded into
-// <user data>/run_demos/<run id>/, unpacked from .zip archives and sorted by map, order and robot, read from
-// the demos themselves. only .dem files are kept: nothing else in a download is written, opened or run, and
-// nothing is written outside the run's folder.
+// a speedrun.com run's demos: found in the run's comment, downloaded into <user data>/run_demos/<run id>/, unpacked and
+// sorted by map, order and robot, read from the demos themselves. only .dem files are kept: nothing else in a download
+// is written, opened or run, and nothing outside the run's folder.
 namespace p2sr::run_demos {
 	// the biggest single download: a whole coop run zipped is about 35 MB; the archive is read in memory, in a
 	// 32-bit game.

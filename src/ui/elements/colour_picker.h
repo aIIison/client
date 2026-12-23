@@ -7,11 +7,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// a colour picker for rows: a swatch beside the row's hex field, and a popover it opens with a saturation and value
-// square, hue and alpha strips, hex and channel fields and presets, where each part follows the others live.
-// The markup is the p2sr-colour-picker template (theme/colour_picker.rml), used in a data-for over rows named row
-// that have an id, a value (the colour's text) and a swatch ("#RRGGBBAA"); this controller shares their data model.
-// Nothing runs while it is closed, and an open one changes only on input, without allocating. Game thread.
+// a colour picker for rows: a swatch beside the row's hex field, and a popover with the strips, fields and presets. its
+// markup is the p2sr-colour-picker template, in a data-for over rows named row with an id, a value and a swatch
+// ("#RRGGBBAA"). nothing runs while it is closed, and an open one allocates nothing. game thread only.
 namespace p2sr {
 	// one of the R, G, B and A fields as RML binds it.
 	struct colour_channel_t {

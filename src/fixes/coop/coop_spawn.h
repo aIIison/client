@@ -50,10 +50,12 @@ namespace p2sr {
 		std::int32_t m_start_tick;
 	};
 
+	// clang-format off
 	// the host's lines to orange, after the coop link's spawn_line_kind (features/coop/coop_link.h):
 	//   schedule <first command> <start tick>
 	//   stop
 	//   hold <1 or 0>
+	// clang-format on
 
 	// the schedule's line. false when it doesn't fit.
 	bool format_spawn_schedule( const spawn_schedule_t& schedule, char* buffer, std::size_t size ) noexcept;

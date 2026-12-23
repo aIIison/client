@@ -1,7 +1,6 @@
-// hud_value: an example native mod. It publishes one value for its HUD
-// element, the fastest horizontal speed of the current attempt, and starts
-// over when the level starts or restarts. MIT-licensed like the SDK, so copy
-// it as the start of your own mod.
+// hud_value: an example native mod. It publishes one value for its HUD element, the fastest horizontal speed of the
+// current attempt, and starts over when the level starts or restarts. MIT-licensed like the SDK, so copy it as the
+// start of your own mod.
 
 #include "p2sr_mod.h"
 

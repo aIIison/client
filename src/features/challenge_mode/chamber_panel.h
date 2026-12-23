@@ -217,11 +217,9 @@ namespace p2sr::cm {
 			return { m_sources.m_actions.m_board, m_sources.m_actions.m_context, m_sources.m_actions.m_board_history };
 		}
 
-		// the panel's keys; true when the key was the panel's. 1 and 2 open the
-		// tabs, B switches between them, G toggles the ghost, C switches between
-		// vs PB and vs WR, and Tab walks the focus through the panel. While the
-		// panel has the focus, the arrows, Enter, Space and Escape are its too;
-		// otherwise Escape stops a download.
+		// the panel's keys; true when the key was the panel's. 1 and 2 open the tabs, B switches between them, G
+		// toggles the ghost, C switches between vs PB and vs WR, and Tab walks the focus through the panel. While the
+		// panel has the focus, the arrows, Enter, Space and Escape are its too; otherwise Escape stops a download.
 		bool key( std::int32_t key, bool shift = false );
 
 		// closes the dropdown, as the screen closes.

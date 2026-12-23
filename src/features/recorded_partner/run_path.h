@@ -59,10 +59,9 @@ namespace p2sr::recorded_partner {
 	// or its newest command behind the server's tick. a longer one was a hitch, not the game's pace.
 	inline constexpr std::int32_t max_step{ 4 };
 
-	// the run's server tick where it starts when the demo doesn't have its timer: demo_tail and the run's
-	// final time before the last packet. -1 without any packet.
-	// the first packet's without a time, when the demo starts later than that, and for a guest that
-	// recorded on after its run (its demo starts with the run).
+	// the run's server tick where it starts when the demo doesn't have its timer: demo_tail and the run's final time
+	// before the last packet. -1 without any packet. the first packet's without a time, when the demo starts later
+	// than that, and for a guest that recorded on after its run (its demo starts with the run).
 	std::int32_t run_start_tick( const std::vector< demos::server_tick_t >& ticks, std::int32_t final_ticks,
 	                             bool guest ) noexcept;
 
@@ -70,11 +69,9 @@ namespace p2sr::recorded_partner {
 	// past start_tick, the tick of ours that stands for the run's start.
 	std::int32_t run_tick_for( std::int32_t server_tick, std::int32_t start_tick, std::int32_t run_start ) noexcept;
 
-	// puts a demo's commands and moments on the run's server clock, each sorted by it (the file's order
-	// among equal ones).
-	// a command's tick becomes the one the run's server ran it on: its tick_count and the lag
-	// (demos::command_lag: a guest's ran a round trip late). a moment's is that of the command before it.
-	// commands of another slot or without a tick_count, and moments before any command, are left out.
+	// puts a demo's commands and moments on the run's server clock, each sorted by it: a command on the tick the server
+	// ran it on (its tick_count and demos::command_lag), a moment on that of the command before it. commands of another
+	// slot or without a tick_count, and moments before any command, are left out.
 	void to_run_clock( std::vector< demos::demo_usercmd_t >& commands, std::vector< demos::demo_moment_t >& moments,
 	                   std::int32_t lag = 0 );
 
@@ -112,26 +109,23 @@ namespace p2sr::recorded_partner {
 	// from one tick's place to the next's. across a portal, the place of the tick before.
 	bool path_at( const std::vector< demos::demo_moment_t >& moments, double tick, path_t& path ) noexcept;
 
-	// marks a robot's portal trips (its track's m_trips) on its moments: within max_step of each, every step
-	// that is shorter through a pair of portals than straight, or longer than jump_reach a tick.
-	// speed alone can't tell: a guest's moments are 3 ticks apart or more, and a trip can be slower than a
-	// player can move (Turret Assassin's orange goes 135 units in 3 at 677).
+	// marks a robot's portal trips on its moments: within max_step of each, every step that is shorter through a pair
+	// of portals than straight, or longer than jump_reach a tick. speed alone can't tell: a guest's moments are 3 ticks
+	// apart or more, and a trip can be slower than a player can move.
 	void mark_trips( std::vector< demos::demo_moment_t >& moments, const std::vector< std::int32_t >& trips,
 	                 const std::vector< demos::gate_t >& gates ) noexcept;
 	void mark_trips( demos::robot_track_t& track, const std::vector< demos::gate_t >& gates ) noexcept;
 
-	// leaving the ground, the run's velocity barely rises for a tick or two, and the game puts a player it
-	// finds a little above the floor and not rising fast back down.
-	// so the rise it makes since before is taken when that is faster, unless it is a portal
-	// (jump_reach in a tick).
+	// leaving the ground, the run's velocity barely rises for a tick or two, and the game puts a player it finds a
+	// little above the floor and not rising fast back down. so the rise it makes since before is taken when that is
+	// faster, unless it is a portal (jump_reach in a tick).
 	void give_rise( path_t& path, const path_t& before ) noexcept;
 
 	// -- what the run saw --
 
-	// what the run's player saw at a tick of the run's clock: the view of the packet after its command there,
-	// which has a portal's turn and the server's own view changes. false before the first command.
-	// between a guest's packets, its command's angles (the last at or before the tick). moments_lag is
-	// how much later than its moments a demo's commands run (demos::command_lag).
+	// what the run's player saw at a tick of the run's clock: the view of the packet after its command there, or its
+	// command's angles between a guest's packets. false before the first command. moments_lag is how much later than
+	// its moments a demo's commands run (demos::command_lag).
 	bool view_at( const std::vector< demos::demo_usercmd_t >& commands,
 	              const std::vector< demos::demo_moment_t >& moments, std::int32_t moments_lag, std::int32_t tick,
 	              vector_t& angles ) noexcept;

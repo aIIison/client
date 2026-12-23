@@ -140,10 +140,9 @@ namespace p2sr::recorded_partner {
 		}
 	}
 
-	// each frame of the run: the eye and view this client drew last frame
-	// against the run's where the client drew it (drive.m_drawn), the
-	// player on the server and which of its commands it ran, for the
-	// comparison and the frame log.
+	// each frame of the run: the eye and view this client drew last frame against the run's where the client drew it
+	// (drive.m_drawn), the player on the server and which of its commands it ran, for the comparison and the frame
+	// log.
 	void TestDrive::sample( drive_t& drive, std::int32_t server_tick, const player_state_t& player ) {
 		const Replay&        replay = drive.m_replay;
 		const replay_demo_t& demo   = replay.demo( );
@@ -285,10 +284,8 @@ namespace p2sr::recorded_partner {
 			return time > 0.0f && view_apart( to.m_run_view, from.m_run_view ) / time > turning_speed;
 		}
 
-		// the run's view turned faster than turning_speed over the step of
-		// 1/motion_rate s before frames[ first ] and the one after
-		// frames[ last ]: a still view between them was in a turn, not at
-		// its end.
+		// the run's view turned faster than turning_speed over the step of 1/motion_rate s before frames[ first ] and
+		// the one after frames[ last ]: a still view between them was in a turn, not at its end.
 		bool run_turning( const frame_sample_t* frames, std::size_t count, std::size_t first,
 		                  std::size_t last ) noexcept {
 			// from one motion step before the stretch to one after it.

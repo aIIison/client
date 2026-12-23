@@ -39,10 +39,8 @@ namespace p2sr {
 		std::vector< member_t > m_members;
 	};
 
-	// the DataVariable's pointer is the list itself; rows are found from it.
-	//
-	// when the list gets shorter, RmlUi may read a row the producer just dropped: data-for removes those elements, but
-	// the views on them (data-attr, data-class) can update first. Those reads get a blank row, never one past the
+	// the DataVariable's pointer is the list itself. when the list gets shorter, the views on a dropped row (data-attr,
+	// data-class) can still read it before data-for removes it. those reads get a blank row, never one past the
 	// producer's end; only an index past every row RmlUi has been told about is out of range.
 	class UiListDefinition final : public Rml::VariableDefinition {
 	public:

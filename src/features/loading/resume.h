@@ -6,11 +6,9 @@
 #include <cstdint>
 #include <string>
 
-// the one-click restarts: what the game was doing goes in a resume file in the
-// user data folder, which the next start reads once and deletes. a map comes
-// back, split screen included; an online coop session can't be resumed by one
-// game alone, so it lands on the menu with a note. portable, no state: the
-// client does the rest.
+// the one-click restarts: what the game was doing goes in a resume file in the user data folder, which the next start
+// reads once and deletes. a map comes back, split screen included; an online coop session can't be resumed by one game
+// alone, so it lands on the menu with a note. portable, no state: the client does the rest.
 namespace p2sr::game_restart {
 	// in the user data folder.
 	inline constexpr const char* file_name{ "restart.json" };
