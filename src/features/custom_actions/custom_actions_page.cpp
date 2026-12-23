@@ -346,9 +346,8 @@ namespace p2sr::custom_actions {
 			++m_count;
 		}
 
+		// a question about a row that is gone goes too.
 		if( m_confirm >= static_cast< std::int32_t >( m_count ) )
-
-			// a question about a row that is gone goes too.
 			m_confirm = -1;
 
 		m_full = actions.size( ) >= CustomActions::max_actions;
