@@ -214,10 +214,12 @@ namespace p2sr {
 		static vk::VkResult P2SR_STDCALL WaitForPresentKHR( vk::VkDevice device, vk::VkSwapchainKHR swapchain,
 		                                                    std::uint64_t present_id, std::uint64_t timeout );
 
+		void            probe( ) noexcept;
 		void            apply_sleep_mode( layer_device_t& device, vk::VkSwapchainKHR swapchain ) noexcept;
 		void            read_timings( layer_device_t& device ) noexcept;
 		void            marker( layer_device_t& device, std::uint64_t frame, vk::VkLatencyMarkerNV which ) noexcept;
 		void            give_up( layer_device_t& device, const char* why ) noexcept;
+		void            anti_lag_present( layer_device_t& device, std::uint64_t frame ) noexcept;
 		void            wait_for_users( ) noexcept;
 		void            queue_display_wait( layer_device_t& device, vk::VkSwapchainKHR swapchain, std::uint64_t id,
 		                                    std::uint32_t traced ) noexcept;

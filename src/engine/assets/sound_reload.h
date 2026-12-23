@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace p2sr {
 
@@ -57,6 +58,17 @@ namespace p2sr {
 
 	private:
 		using mutex_fn_t = void( P2SR_THISCALL* )( void* mutex );
+
+		struct target_t {
+			sdk::CSfxTable* m_sfx;
+			int             m_type;
+			bool            m_playing;
+			bool            m_loaded;  // it had a source: the engine played or precached it
+		};
+
+		// false when the table isn't a tree as it should be: touch nothing.
+		bool find_changed( contains_fn_t contains, void* context, std::vector< target_t >& targets ) const;
+		void drop_sources( std::vector< target_t >& targets );
 
 		std::size_t                     m_max_channels{ };
 		void*                           m_mutex{ };

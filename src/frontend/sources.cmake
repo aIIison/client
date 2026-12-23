@@ -1,7 +1,6 @@
-# frontend/: front-end trims (task 2.6), the menu cursor (#177), the pause
-# takeover (task 3.14), the console takeover (#276), the chat takeover
-# (#989), the load hooks (#172),
-# the coop lobby's match session (#143) and the leaderboard guard (#326).
+# frontend/: front-end trims, the menu cursor, the pause, console and chat
+# takeovers, the load hooks, the coop lobby's match session and the
+# leaderboard guard.
 # list every file explicitly; *_windows.cpp / *_linux.cpp are picked per OS.
 list(APPEND P2SR_LIBRARY_SOURCES
   src/frontend/chat_takeover.cpp

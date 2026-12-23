@@ -21,13 +21,6 @@ namespace p2sr {
 		bool sound_character( char letter ) noexcept {
 			return letter != '\0' && std::strchr( "*?!#@(><^)}$", letter ) != nullptr;
 		}
-
-		struct target_t {
-			sdk::CSfxTable* m_sfx;
-			int             m_type;
-			bool            m_playing;
-			bool            m_loaded;  // it had a source: the engine played or precached it
-		};
 	}
 
 	std::string sound_file_path( const char* name ) {
@@ -119,22 +112,17 @@ namespace p2sr {
 		m_owner  = { };
 	}
 
-	SoundReload::result_t SoundReload::reload( contains_fn_t contains, void* context ) {
-		result_t result;
-		if( !installed( ) || !contains || !m_owner.mapped( ) || !*m_cache || !*m_wave_cache )
-			return result;
-
-		// every sound in the table whose file changed, in order.
-		std::vector< target_t > targets;
-		const auto*             nodes = m_sounds->m_memory;
-		std::uint16_t           stack[ max_depth ];
-		std::size_t             depth{ };
-		std::uint16_t           at = m_sounds->m_root;
-		char                    name[ max_name ];
+	// every sound in the table whose file changed, in order.
+	bool SoundReload::find_changed( contains_fn_t contains, void* context, std::vector< target_t >& targets ) const {
+		const auto*   nodes = m_sounds->m_memory;
+		std::uint16_t stack[ max_depth ];
+		std::size_t   depth{ };
+		std::uint16_t at = m_sounds->m_root;
+		char          name[ max_name ];
 		while( nodes && ( at != invalid_list_index || depth > 0 ) ) {
 			if( at != invalid_list_index ) {
 				if( depth == max_depth )
-					return result;  // not a tree as it should be: touch nothing
+					return false;  // not a tree as it should be: touch nothing
 				stack[ depth++ ] = at;
 				at               = nodes[ at ].m_left;
 				continue;
@@ -152,12 +140,14 @@ namespace p2sr {
 			if( !path.empty( ) && contains( context, path.c_str( ) ) )
 				targets.push_back( { sfx, sound_source_type( path ), false, false } );
 		}
-		if( targets.empty( ) )
-			return result;
 
-		// the mixer reads the channels on its own thread: under its lock, the
-		// changed sounds no channel plays lose their source, as the purge
-		// does it.
+		return true;
+	}
+
+	// the mixer reads the channels on its own thread: under its lock, the
+	// changed sounds no channel plays lose their source, as the purge
+	// does it.
+	void SoundReload::drop_sources( std::vector< target_t >& targets ) {
 		m_lock( m_mutex );
 		const int count = std::clamp( *m_active_count, 0, static_cast< int >( m_max_channels ) );
 		for( int index = 0; index < count; ++index ) {
@@ -169,10 +159,8 @@ namespace p2sr {
 				target.m_playing = target.m_playing || target.m_sfx == playing;
 		}
 		for( target_t& target : targets ) {
-			if( target.m_playing ) {
-				++result.m_playing;
+			if( target.m_playing )
 				continue;
-			}
 
 			sdk::CAudioSource*& source = target.m_sfx->pSource( );
 			target.m_loaded            = source != nullptr;
@@ -183,6 +171,18 @@ namespace p2sr {
 			}
 		}
 		m_unlock( m_mutex );
+	}
+
+	SoundReload::result_t SoundReload::reload( contains_fn_t contains, void* context ) {
+		result_t result;
+		if( !installed( ) || !contains || !m_owner.mapped( ) || !*m_cache || !*m_wave_cache )
+			return result;
+
+		std::vector< target_t > targets;
+		if( !find_changed( contains, context, targets ) || targets.empty( ) )
+			return result;
+
+		drop_sources( targets );
 
 		// as the purge ends: the wave data cache lets go of every unlocked
 		// entry, among them the data of the sources just deleted.
@@ -197,8 +197,11 @@ namespace p2sr {
 		// once. a sound never loaded has nothing stale: its first play reads
 		// the file, and its entry isn't touched (a rebuild adds one).
 		for( const target_t& target : targets ) {
+			if( target.m_playing )
+				++result.m_playing;
 			if( target.m_playing || !target.m_loaded )
 				continue;
+
 			if( target.m_type != 0 )
 				( *m_cache )->RebuildCacheEntry( target.m_type, false, target.m_sfx );
 			++result.m_reloaded;

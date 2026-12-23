@@ -14,7 +14,7 @@
 namespace p2sr {
 
 	// the coop spawn fix (docs/re/coop_spawn.md), after SourceAutoRecord's
-	// PR #393. when this game hosts online coop and the partner's client
+	// own. when this game hosts online coop and the partner's client
 	// follows the host's schedule, the partner (orange) respawns and drops
 	// on the same ticks every attempt:
 	// 1. orange's respawn think, which the game runs inside orange's own
