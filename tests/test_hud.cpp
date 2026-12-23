@@ -2504,10 +2504,9 @@ namespace p2sr::tests {
 			using hud::option_t;
 			using hud::option_type_t;
 
-			const hud::option_table_t table{ sample_options, 4 };
-			const option_t            same_id[]{ sample_options[ 0 ], sample_options[ 0 ] };
-			const option_t            common_id[]{
-                { "size", "Size", option_type_t::toggle, 1, 0, 1, 0, nullptr, 0, nullptr, nullptr } };
+			const option_t same_id[]{ sample_options[ 0 ], sample_options[ 0 ] };
+			const option_t common_id[]{
+			    { "size", "Size", option_type_t::toggle, 1, 0, 1, 0, nullptr, 0, nullptr, nullptr } };
 			const option_t bad_default[]{
 			    { "count", "Count", option_type_t::number, 3, 0, 8, 2, nullptr, 0, nullptr, nullptr } };
 			const option_t no_choices[]{
