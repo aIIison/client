@@ -103,6 +103,11 @@ namespace p2sr::tests {
 			ok = ok && view.m_can_restart && !view.m_restart_run &&
 			     text_is( view.m_restart_note, "A new attempt, like the restart key" );
 
+			// the restart key is instant, this entry isn't.
+			pause::apply_restart_plan( state, { reset_kind_t::chamber, "restart_level", nullptr }, view, true );
+			ok = ok && view.m_can_restart &&
+			     text_is( view.m_restart_note, "Loads the level again; the restart key is instant" );
+
 			state.m_demo_playback = true;
 			pause::build_view( state, view );
 			pause::apply_restart_plan( state, { reset_kind_t::chamber, "restart_level", nullptr }, view );

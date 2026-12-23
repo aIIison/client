@@ -252,7 +252,7 @@ Yes, as far as two normal starts agree with each other.
   start up to the door took 0.34 s at 60 frames a second and 0.29 s uncapped, instead of 3.1. The 8 coop starts, held 168
   to 494 ticks, took 0.6 to 1.4 s instead of 2.8 to 8.3.
 - **`sv_cheats` has to be on.** The engine heeds `host_timescale` only then. A map started for challenge mode begins
-  without it, so `hurry` does nothing there until the client turns it on. Solo Co-op has it on.
+  without it, so `hurry` sets the variable's value alone as well, which nobody is told, and puts it back with the speed.
 - **How found:** hidden runs with a script that printed the entities (`script_execute`) and `snd_dumpclientsounds`, with the
   inputs from `p2sr_debug_events 1`.
 - **Confidence:** observed on Windows.

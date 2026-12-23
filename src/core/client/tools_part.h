@@ -66,6 +66,7 @@ namespace p2sr {
 		bool        request_savestate( bool load, std::size_t slot );
 		void        drop_savestate( const char* why );
 		void        savestate_done( const savestate_done_t& result );
+		void        savestate_ran( bool loaded );
 		const char* instant_problem( ) const;
 
 		const char* host_problem( ) const;

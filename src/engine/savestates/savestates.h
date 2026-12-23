@@ -17,8 +17,11 @@ namespace p2sr::sdk {
 // adapted from ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see arena.h).
 namespace p2sr::savestates {
 
-	// the slots a savestate can be kept in.
-	inline constexpr std::size_t slot_limit{ 9 };
+	// the slots a savestate can be kept in: the player's, 1 to 9 in their commands, then the level's start for instant
+	// restarts (features/run/instant_restart.h).
+	inline constexpr std::size_t player_slots{ 9 };
+	inline constexpr std::size_t level_start_slot{ player_slots };
+	inline constexpr std::size_t slot_limit{ player_slots + 1 };
 
 	// the arena's address space, less when the process has no such range free.
 	inline constexpr std::size_t arena_reserve{ std::size_t{ 1024 } << 20 };
@@ -92,6 +95,9 @@ namespace p2sr::savestates {
 	bool saved( std::size_t slot, const char* map ) noexcept;
 	void drop( std::size_t slot );
 	void drop_all( );
+
+	// for the game tests: from now on a new savestate finds no memory for it.
+	void test_without_memory( ) noexcept;
 
 	// the level goes: the savestates stay only if the guards can keep what
 	// they refer to. map_loaded: the savestates of other maps go.

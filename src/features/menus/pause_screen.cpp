@@ -121,7 +121,8 @@ namespace p2sr::pause {
 		copy_text( view.m_select_note, select_note( view.m_select, state.m_challenge_mode ) );
 	}
 
-	void apply_restart_plan( const game_state_t& state, const restart::reset_plan_t& plan, pause_view_t& view ) {
+	void apply_restart_plan( const game_state_t& state, const restart::reset_plan_t& plan, pause_view_t& view,
+	                         bool instant ) {
 		using restart::reset_kind_t;
 
 		// does it start the whole run again?
@@ -148,6 +149,11 @@ namespace p2sr::pause {
 
 		if( view.m_restart_run ) {
 			copy_text( view.m_restart_note, "The whole run again from its start" );
+			return;
+		}
+
+		if( view.m_can_restart && instant ) {
+			copy_text( view.m_restart_note, "Loads the level again; the restart key is instant" );
 			return;
 		}
 
@@ -313,8 +319,9 @@ namespace p2sr::pause {
 		if( const game_state_t* state = m_sources.m_state ) {
 			build_view( *state, m_view );
 
+			const bool instant = actions.m_instant && actions.m_instant( actions.m_context );
 			if( actions.m_restart_plan )
-				apply_restart_plan( *state, actions.m_restart_plan( actions.m_context ), m_view );
+				apply_restart_plan( *state, actions.m_restart_plan( actions.m_context ), m_view, instant );
 		}
 
 		// without the store or the client's load there is nothing to pick from.

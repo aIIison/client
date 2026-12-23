@@ -85,6 +85,9 @@ namespace p2sr {
 		void dirty( ui_model_t model, const char* name );
 		void dirty_all( ui_model_t model );
 
+		// the game's picture, HUD included, fades in from the screens' dark background, after a cut to another moment.
+		void fade_in_picture( );
+
 		// a short message in the corner; the text is copied.
 		void toast( const char* text, toast_t kind = toast_t::info );
 

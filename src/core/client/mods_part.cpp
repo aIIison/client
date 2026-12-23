@@ -116,9 +116,9 @@ namespace p2sr {
 		sources.m_changed         = mods_callback< &ModsPart::modpacks_changed >;
 		sources.m_changed_context = m_client;
 
-		// a change applied in a map loads the level again: a chamber as the Restart key does, any
+		// a change applied in a map loads the level again: a chamber as the pause menu's Restart does, any
 		// other map with its restart command. never on its own while a run's timer goes.
-		sources.m_restart   = member_callback< &Client::run, &RunPart::m_restart, &restart::Restart::request >;
+		sources.m_restart   = member_callback< &Client::run, &RunPart::restart_for_modpacks >;
 		sources.m_run       = member_callback< &Client::run_command >;
 		sources.m_run_going = member_callback< &Client::run, &RunPart::timer_running >;
 

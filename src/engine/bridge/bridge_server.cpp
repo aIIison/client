@@ -42,10 +42,15 @@ namespace p2sr {
 		if( void* rules = m_run_start.due( tick ) )
 			m_original_coop_start.load( std::memory_order_acquire )( rules );
 
-		hurry( m_run_start.hurries( tick ) );
+		hurry( m_run_start.hurries( tick ) || m_start_hold.hurries( tick ) );
 		sample_players( tick );
 
-		if( hooked( event_t::cm_timer_start ) && !m_run_start.waits( ) )
+		if( !m_run_start.waits( ) && !m_start_hold.held( ) )
+			sample_timer( tick );
+	}
+
+	void EngineBridge::sample_timer( std::int32_t tick ) {
+		if( hooked( event_t::cm_timer_start ) )
 			apply_cm_timer(
 			    m_cm_timer.sample( challenge_mode( ), seconds_taken( ), tick, m_server_globals->interval_per_tick ) );
 	}
@@ -78,8 +83,8 @@ namespace p2sr {
 			// several ticks can run in one frame; each one's last command counts.
 			m_buttons_seen[ number ] |= player.m_buttons;
 
-			// a spawn is the step from not alive (or not there) to alive.
-			const bool alive = entity->m_lifeState( ) == 0;
+			// a spawn is the step from not alive (or not there) to alive; one of a start kept back is told after it.
+			const bool alive = entity->m_lifeState( ) == 0 && !m_start_hold.held( );
 			if( alive && !m_alive[ number ] )
 				m_events->dispatch( player_spawn_event_t{ number, tick } );
 
@@ -189,17 +194,23 @@ namespace p2sr {
 			m_run_start.want( tick );
 	}
 
-	// the value alone, as sv_bonus_challenge's in LevelInit: nothing is said about
-	// it, and it is back before the run. no effect without sv_cheats, which Solo Co-op has on.
+	// the values alone, as sv_bonus_challenge's in LevelInit: nothing is said about them, and they are back before
+	// the run. the engine heeds the speed only with sv_cheats, which a challenge mode start has off.
 	void EngineBridge::hurry( bool on ) noexcept {
-		if( on == m_hurries || !m_timescale )
+		if( on == m_hurries || !m_timescale || !m_cheats )
 			return;
 
 		constexpr float hurried_speed{ 10.0f };
-		ConVar*         value = m_timescale->m_pParent ? m_timescale->m_pParent : m_timescale;
+		ConVar*         value  = m_timescale->m_pParent ? m_timescale->m_pParent : m_timescale;
+		ConVar*         cheats = m_cheats->m_pParent ? m_cheats->m_pParent : m_cheats;
 
-		if( on )
-			m_unhurried_speed = value->m_fValue;
+		if( on ) {
+			m_unhurried_speed  = value->m_fValue;
+			m_unhurried_cheats = cheats->m_nValue;
+		}
+
+		cheats->m_nValue = on ? 1 : m_unhurried_cheats;
+		cheats->m_fValue = static_cast< float >( cheats->m_nValue );
 
 		// one set meanwhile stays.
 		if( on || value->m_fValue == hurried_speed ) {
