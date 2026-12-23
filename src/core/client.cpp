@@ -496,6 +496,11 @@ namespace p2sr {
 		m_mode                    = mode;
 
 		apply_enabled_state( );
+
+		// what a development command left on has marked the run by now, and goes no further.
+		if( mode == run_mode_t::run )
+			run( ).end_development( );
+
 		m_events.dispatch( mode_changed_event_t{ mode, previous } );
 	}
 

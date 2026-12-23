@@ -296,21 +296,6 @@ namespace p2sr {
 		return m_test_launch || allowed( command );
 	}
 
-	bool DebugCommands::follow_mode( ) noexcept {
-		return m_bridge.m_events->add_listener< mode_changed_event_t >(
-		    member_callback< &DebugCommands::on_mode_changed >, this );
-	}
-
-	// in a test launch too, where they can be turned on again.
-	void DebugCommands::on_mode_changed( const mode_changed_event_t& event ) {
-		if( event.m_mode != run_mode_t::run || ( !m_event_level && !m_pause_trace ) )
-			return;
-
-		set_events( 0 );
-		set_pause_trace( false );
-		console_print( "[p2sr] run mode: p2sr_debug_events and p2sr_debug_pause_trace are off\n" );
-	}
-
 	void P2SR_CDECL DebugCommands::TeleportCommand( const sdk::CCommand& command ) {
 		EngineBridge* bridge = EngineBridge::m_instance;
 		if( !bridge || !bridge->m_debug.allowed( "p2sr_debug_teleport" ) )
@@ -706,13 +691,31 @@ namespace p2sr {
 		              &ClientPlayerCommand );
 	}
 
-	void DebugCommands::stop( ) {
+	bool DebugCommands::on( ) const noexcept {
+		return m_draw || m_drive.m_player >= 0 || m_bridge.m_guest.view_slot( ) >= 0;
+	}
+
+	bool DebugCommands::stop( ) {
+		if( !on( ) && !m_event_level && !m_pause_trace )
+			return false;
+
+		// a driven player gets their own inputs back.
 		m_drive = { };
+
+		for( command_source_t& source : m_bridge.m_command_sources ) {
+			if( source.m_source == &DriveSource )
+				source = { };
+		}
+
+		if( m_draw )
+			m_bridge.m_world_draw.clear( draw_layer_t::debug );
+
+		m_draw = false;
+		m_bridge.m_guest.read_slot( -1 );
 		set_events( 0 );
 		set_pause_trace( false );
 
-		if( m_bridge.m_events )
-			m_bridge.m_events->remove_listeners( this );
+		return true;
 	}
 
 	void P2SR_CDECL DebugCommands::CoopCommand( const sdk::CCommand& ) {

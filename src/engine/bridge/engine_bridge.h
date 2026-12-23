@@ -186,14 +186,9 @@ namespace p2sr {
 		using variable_fn_t = void ( * )( void* context, const ConVar* variable );
 		void set_variable_listener( variable_fn_t listener, void* context );
 
-		// asked before a p2sr_debug_* command changes something or prints live gameplay (debug_commands.h).
-		void set_development_gate( development_gate_fn_t gate, void* context, bool test_launch ) noexcept {
-			m_debug.set_gate( gate, context, test_launch );
-		}
-
-		// a development command's effect is on: the debug drawing, a debug drive or the client player's view.
-		bool development_on( ) const noexcept {
-			return m_debug.on( ) || m_guest.view_slot( ) >= 0;
+		// the p2sr_debug_* commands: what they ask before they act, and what they left on.
+		DebugCommands& debug( ) noexcept {
+			return m_debug;
 		}
 
 		// puts the engine's sv_cheats_flagged back to 0, which only sv_cheats going on sets (and connect and

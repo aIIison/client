@@ -29,6 +29,15 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 the HUD's angles. Practice shows them in full, and the snap keeps the full angles in both (#1760).
 **Means:** `Viewsnaps::recorded_from_text` makes the text for the notification and the panel.
 
+### 2026-12-23 · maintainer · Nothing a development command left on outlives the switch to Run
+**Decision:** a moderator (betsruner) found that frame pacing forced in Practice went on under a legal badge, and the
+maintainer approved the fix: a switch to Run ends every development override, in one place.
+**Means:** issue 1764. `RunPart::end_development` ends the debug drawing, a debug drive, the client player's view, the
+debug logs, `p2sr_coop_spawn_test` and `p2sr_pacing_test`, for a guest that follows its host's switch too. The attempt
+going on at the switch is still marked not legal, and the forced pacing now counts there; the next one starts clean. A
+new override goes into that function and `RunPart::development_on`. `docs/testing.md` and `docs/verification.md` are
+updated.
+
 ### 2026-12-23 · maintainer · Debug commands show no live gameplay in Run mode
 **Decision:** a moderator (betsruner) asked for it and the maintainer approved it: in Run mode no debug command shows
 what the game or the player is doing, and the UI's test command can't act on a screen in a player's game.
