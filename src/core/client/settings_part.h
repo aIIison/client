@@ -42,6 +42,7 @@ namespace p2sr {
 		void install_about( );
 		void install_preload( );
 		void install_game_options( );
+		void read_keyboard( );
 		void install_custom_actions_page( );  // before the page's document loads, which binds its model
 		void follow_held_keys( );
 		void add_commands( );

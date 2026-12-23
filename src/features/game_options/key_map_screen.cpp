@@ -5,9 +5,12 @@
 #include "settings/settings_keys.h"
 #include "text.h"
 
+#include <algorithm>
+
 namespace p2sr::game_options {
 	namespace {
-		// room for the lists the UI reads: a bind's jobs, and a column of actions.
+		// room for the lists the UI reads: the picture's keys, a bind's jobs, and a column of actions.
+		constexpr std::size_t max_board_keys{ 128 };
 		constexpr std::size_t max_jobs{ 32 };
 		constexpr std::size_t max_column{ 240 };
 
@@ -107,18 +110,26 @@ namespace p2sr::game_options {
 		m_handle = invalid_model;
 	}
 
-	void KeyMapScreen::make_rows( ) {
-		// the keys on the player's layout.
-		m_board     = board_keys( );
-		m_key_count = m_board.size( );
+	void KeyMapScreen::make_board( std::int32_t chosen_code ) {
+		m_board = board_keys( );
+
+		// the list keeps its place in memory: a European keyboard has one key more than a US one.
+		m_board.resize( std::min( m_board.size( ), max_board_keys ) );
+		m_keys.reserve( max_board_keys );
 		m_keys.clear( );
 
 		for( std::size_t index = 0; index < m_board.size( ); ++index )
 			m_keys.push_back( place_key( m_board[ index ], index ) );
 
+		m_key_count = m_board.size( );
+
+		const std::size_t chosen_index = board_index( chosen_code );
+		m_chosen = chosen_index < m_board.size( ) ? static_cast< std::int32_t >( chosen_index ) : 0;
+	}
+
+	void KeyMapScreen::make_rows( ) {
 		// it starts on W.
-		const std::size_t first = board_index( settings::key_named( "w" ) );
-		m_chosen                = first < m_board.size( ) ? static_cast< std::int32_t >( first ) : 0;
+		make_board( settings::key_named( "w" ) );
 
 		for( std::size_t index = 0; index < map_place_count; ++index ) {
 			m_places[ index ].m_index = static_cast< std::int32_t >( index );
@@ -211,6 +222,8 @@ namespace p2sr::game_options {
 		m_open    = -1;
 		m_refused = false;
 
+		// the player's layout is known only once the game's window is there.
+		make_board( chosen_code( ) );
 		enter_board( );
 	}
 

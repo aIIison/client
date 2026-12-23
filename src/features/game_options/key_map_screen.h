@@ -147,6 +147,7 @@ namespace p2sr::game_options {
 		};
 
 		// binding: key_map_screen.cpp.
+		void make_board( std::int32_t chosen_code );
 		void make_rows( );
 		void bind_board( model_binder_t& bind );
 		void bind_panel( model_binder_t& bind );
