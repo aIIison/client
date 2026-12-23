@@ -54,26 +54,43 @@ namespace p2sr::recorded_partner {
 		return spots;
 	}
 
+	namespace {
+		// the portals up, and how near a surface's own axes one more may come to them.
+		struct portal_room_t {
+			const std::vector< vector_t >& m_live;
+			const view_basis_t&            m_axes;
+			float                          m_wide;
+			float                          m_high;
+
+			bool touches( const vector_t& one, const vector_t& at ) const noexcept {
+				const vector_t away = offset_by( one, at, -1.0f );
+				return std::fabs( dot( away, m_axes.m_forward ) ) <= portal_surface_reach &&
+				       std::fabs( dot( away, m_axes.m_left ) ) < m_wide &&
+				       std::fabs( dot( away, m_axes.m_up ) ) < m_high;
+			}
+
+			bool clear( const vector_t& at ) const noexcept {
+				return std::none_of( m_live.begin( ), m_live.end( ),
+				                     [ & ]( const vector_t& one ) { return touches( one, at ); } );
+			}
+		};
+	}
+
 	bool place_clear( const demos::gate_t& gate, const std::vector< vector_t >& live,
 	                  const std::function< bool( const vector_t& ) >& usable, vector_t& place ) {
 		// a unit apart, so that rounding makes none of them touch.
 		constexpr float    apart_by{ 1.0f };
 		const view_basis_t axes = view_basis( gate.m_angles );
 		// on a floor or a ceiling the other is turned any way.
-		const bool  flat   = std::fabs( axes.m_forward.m_z ) >= 0.99f;
-		const float turned = std::hypot( portal_width, portal_height ) * 0.5f;
-		const float wide   = flat ? portal_width * 0.5f + turned : portal_width;
-		const float high   = flat ? portal_height * 0.5f + turned : portal_height;
-		const auto  clear  = [ & ]( const vector_t& at ) {
-            return std::none_of( live.begin( ), live.end( ), [ & ]( const vector_t& one ) {
-                const vector_t away = offset_by( one, at, -1.0f );
-                return std::fabs( dot( away, axes.m_forward ) ) <= portal_surface_reach &&
-                       std::fabs( dot( away, axes.m_left ) ) < wide && std::fabs( dot( away, axes.m_up ) ) < high;
-            } );
-		};
+		const bool          flat   = std::fabs( axes.m_forward.m_z ) >= 0.99f;
+		const float         turned = std::hypot( portal_width, portal_height ) * 0.5f;
+		const float         wide   = flat ? portal_width * 0.5f + turned : portal_width;
+		const float         high   = flat ? portal_height * 0.5f + turned : portal_height;
+		const portal_room_t room{ live, axes, wide, high };
 		place = gate.m_position;
-		if( clear( place ) )
+		if( room.clear( place ) )
 			return true;
+
 		float best{ -1.0f };
 		for( const vector_t& one : live ) {
 			if( !serves( gate, one ) )
@@ -85,7 +102,7 @@ namespace p2sr::recorded_partner {
 					const vector_t& axis = across ? axes.m_left : axes.m_up;
 					const float     move = dot( away, axis ) + side * ( ( across ? wide : high ) + apart_by );
 					const vector_t  at   = offset_by( gate.m_position, axis, move );
-					if( ( best < 0.0f || std::fabs( move ) < best ) && clear( at ) && usable( at ) ) {
+					if( ( best < 0.0f || std::fabs( move ) < best ) && room.clear( at ) && usable( at ) ) {
 						best  = std::fabs( move );
 						place = at;
 					}

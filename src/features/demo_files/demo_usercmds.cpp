@@ -104,6 +104,19 @@ namespace p2sr::demos {
 		return true;
 	}
 
+	namespace {
+		// false when a command breaks off.
+		bool take_usercmd( const frame_t& frame, std::vector< demo_usercmd_t >& commands ) {
+			if( frame.m_command != command_user_command || frame.m_tick < 0 )
+				return true;
+			demo_usercmd_t command{ frame.m_tick, frame.m_slot, {} };
+			if( !decode_usercmd( frame.m_body, frame.m_body_size, command.m_command ) )
+				return false;
+			commands.push_back( command );
+			return true;
+		}
+	}
+
 	bool read_usercmds( const std::uint8_t* bytes, std::size_t size, std::vector< demo_usercmd_t >& commands ) {
 		commands.clear( );
 		demo_header_t header{ };
@@ -112,12 +125,7 @@ namespace p2sr::demos {
 
 		bool       whole  = true;
 		const bool walked = walk_frames( bytes, size, header_size, false, [ & ]( const frame_t& frame ) {
-			if( frame.m_command != command_user_command || frame.m_tick < 0 )
-				return true;
-			demo_usercmd_t command{ frame.m_tick, frame.m_slot, {} };
-			whole = decode_usercmd( frame.m_body, frame.m_body_size, command.m_command );
-			if( whole )
-				commands.push_back( command );
+			whole = take_usercmd( frame, commands );
 			return whole;
 		} );
 		return walked && whole;

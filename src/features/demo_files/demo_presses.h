@@ -62,6 +62,10 @@ namespace p2sr::demos {
 			std::int64_t m_started{ };
 			std::int64_t m_started_before{ -1 };
 		};
+
+		// a button went down or up on tick; one that isn't a press changes nothing.
+		void change( std::int32_t index, bool down, std::int32_t tick, std::vector< press_change_t >& changes );
+
 		std::unordered_map< std::int32_t, entity_t > m_entities;
 		EntityPlaces                                 m_places;
 		std::vector< std::int32_t >                  m_in_packet;

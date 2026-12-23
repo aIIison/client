@@ -229,6 +229,18 @@ namespace p2sr::demos {
 		return nullptr;
 	}
 
+	namespace {
+		// a compressed lump (its size before compression set) isn't read.
+		bool read_lump( std::ifstream& file, const std::uint32_t* header, std::size_t index, std::string& out ) {
+			const std::uint32_t* entry = header + 2 + index * 4;
+			if( entry[ 1 ] > max_lump || entry[ 3 ] != 0 )
+				return false;
+			out.resize( entry[ 1 ] );
+			return entry[ 1 ] == 0 || ( file.seekg( entry[ 0 ] ) &&
+			                            file.read( out.data( ), static_cast< std::streamsize >( out.size( ) ) ) );
+		}
+	}
+
 	bool read_map_io( const std::string& path, map_io_t& map ) {
 		map.m_entities.clear( );
 		map.m_outputs.clear( );
@@ -237,18 +249,9 @@ namespace p2sr::demos {
 		if( !file.read( reinterpret_cast< char* >( header ), sizeof( header ) ) || header[ 0 ] != bsp_ident )
 			return false;
 
-		// a compressed lump (its size before compression set) isn't read.
-		const auto lump = [ & ]( std::size_t index, std::string& out ) {
-			const std::uint32_t* entry = header + 2 + index * 4;
-			if( entry[ 1 ] > max_lump || entry[ 3 ] != 0 )
-				return false;
-			out.resize( entry[ 1 ] );
-			return entry[ 1 ] == 0 || ( file.seekg( entry[ 0 ] ) &&
-			                            file.read( out.data( ), static_cast< std::streamsize >( out.size( ) ) ) );
-		};
 		std::string entities;
 		std::string models;
-		if( !lump( lump_entities, entities ) || !lump( lump_models, models ) )
+		if( !read_lump( file, header, lump_entities, entities ) || !read_lump( file, header, lump_models, models ) )
 			return false;
 
 		std::vector< map_model_t > boxes( models.size( ) / model_size );

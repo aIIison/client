@@ -33,6 +33,28 @@ namespace p2sr::demos {
 			                   error ) )
 				fs::remove( fs::u8path( source ), error );
 		}
+
+		// a run's folder goes with its last demo.
+		void remove_demo( const std::string& path, bool in_run ) {
+			std::error_code error;
+			fs::remove( fs::u8path( path ), error );
+			if( in_run )
+				fs::remove( fs::u8path( path ).parent_path( ), error );
+		}
+
+		bool runs( const frame_t& frame, const char* command ) noexcept {
+			const std::size_t length = std::strlen( command );
+			return frame.m_command == command_console && frame.m_body_size >= length &&
+			       std::memcmp( frame.m_body, command, length ) == 0;
+		}
+
+		// the tick the demo is paused since, or -1.
+		void take_pause( const frame_t& frame, std::int32_t& paused_at ) noexcept {
+			if( runs( frame, "setpause" ) && paused_at < 0 )
+				paused_at = frame.m_tick;
+			else if( runs( frame, "unpause" ) )
+				paused_at = -1;
+		}
 	}
 
 	bool parse_header( const std::uint8_t* bytes, std::size_t size, demo_header_t& header ) noexcept {
@@ -70,17 +92,9 @@ namespace p2sr::demos {
 		std::int32_t      last      = std::max( header.m_ticks, 0 );
 		std::int32_t      paused_at = -1;
 		const std::size_t playback  = header_size + static_cast< std::size_t >( std::max( header.m_signon_length, 0 ) );
-		const auto        command   = []( const frame_t& frame, const char* name ) {
-            const std::size_t length = std::strlen( name );
-            return frame.m_command == command_console && frame.m_body_size >= length &&
-                   std::memcmp( frame.m_body, name, length ) == 0;
-		};
 		walk_frames( data, bytes.size( ), std::min( playback, bytes.size( ) ), false, [ & ]( const frame_t& frame ) {
 			last = std::max( last, frame.m_tick );
-			if( command( frame, "setpause" ) && paused_at < 0 )
-				paused_at = frame.m_tick;
-			else if( command( frame, "unpause" ) )
-				paused_at = -1;
+			take_pause( frame, paused_at );
 			return true;
 		} );
 		return paused_at >= 0 ? paused_at : last;
@@ -149,11 +163,7 @@ namespace p2sr::demos {
 		return length >= sizeof( suffix ) - 1 && std::strcmp( file + length - ( sizeof( suffix ) - 1 ), suffix ) == 0;
 	}
 
-	std::vector< std::string > to_prune( const demo_t* demos, std::size_t count, std::size_t keep ) {
-		std::vector< std::string > prune;
-		if( keep == 0 )
-			return prune;
-
+	namespace {
 		// each run folder's fate, decided where its newest demo comes.
 		struct folder_t {
 			std::string m_name;
@@ -161,20 +171,29 @@ namespace p2sr::demos {
 			bool        m_seen;
 			bool        m_kept;
 		};
-		std::vector< folder_t > folders;
-		const auto              folder_of = []( const char* file ) {
-            const char* slash = std::strrchr( file, '/' );
-            return slash ? std::string( file, static_cast< std::size_t >( slash - file ) ) : std::string{ };
-		};
-		const auto find = [ &folders ]( const std::string& name ) {
+
+		std::string folder_of( const char* file ) {
+			const char* slash = std::strrchr( file, '/' );
+			return slash ? std::string( file, static_cast< std::size_t >( slash - file ) ) : std::string{ };
+		}
+
+		std::vector< folder_t >::iterator find_folder( std::vector< folder_t >& folders, const std::string& name ) {
 			return std::find_if( folders.begin( ), folders.end( ),
-			                     [ &name ]( const folder_t& folder ) { return folder.m_name == name; } );
-		};
+			                     [ & ]( const folder_t& folder ) { return folder.m_name == name; } );
+		}
+	}
+
+	std::vector< std::string > to_prune( const demo_t* demos, std::size_t count, std::size_t keep ) {
+		std::vector< std::string > prune;
+		if( keep == 0 )
+			return prune;
+
+		std::vector< folder_t > folders;
 		for( std::size_t index = 0; index < count; ++index ) {
 			const std::string name = folder_of( demos[ index ].m_file );
 			if( name.empty( ) )
 				continue;
-			const auto found = find( name );
+			const auto found = find_folder( folders, name );
 			if( found == folders.end( ) )
 				folders.push_back( { name, demos[ index ].m_pb, false, false } );
 			else
@@ -196,7 +215,7 @@ namespace p2sr::demos {
 			}
 
 			// a folder counts once, at its newest demo; its other demos follow that.
-			folder_t& folder = *find( name );
+			folder_t& folder = *find_folder( folders, name );
 			if( folder.m_pb )
 				continue;
 			if( !folder.m_seen && kept < keep ) {
@@ -429,13 +448,7 @@ namespace p2sr::demos {
 			store->forget_demo( file.c_str( ) );
 			const std::string path   = m_sources.m_folder + "/" + file;
 			const bool        in_run = file.find( '/' ) != std::string::npos;
-			m_files.post( [ path, in_run ] {
-				std::error_code error;
-				fs::remove( fs::u8path( path ), error );
-				// a run's folder goes with its last demo.
-				if( in_run )
-					fs::remove( fs::u8path( path ).parent_path( ), error );
-			} );
+			m_files.post( [ path, in_run ] { remove_demo( path, in_run ); } );
 		}
 	}
 

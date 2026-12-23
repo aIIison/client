@@ -208,18 +208,19 @@ namespace p2sr::recorded_partner {
 			return made.m_own ? body_verdict_t::ignored : body_verdict_t::trusted;
 		}
 
+		// what a door or moving part was set going by: its own press or use in the air is its own business.
+		body_verdict_t state_verdict( const replay_demo_t& demo, std::int32_t takeoff, body_item_t& item ) noexcept {
+			const std::int32_t made = demo.m_gate_changes[ static_cast< std::size_t >( item.m_state ) ].m_tick;
+			const bool         own  = std::any_of(
+                demo.m_outcomes.begin( ), demo.m_outcomes.end( ), [ & ]( const partner_outcome_t& outcome ) {
+                    return ( outcome.m_kind == outcome_kind_t::press || outcome.m_kind == outcome_kind_t::use ) &&
+                           outcome.m_tick > takeoff && outcome.m_tick <= made;
+                } );
+			return verdict_of( { true, made, own }, takeoff, item );
+		}
+
 		body_verdict_t verdict_of( const replay_demo_t& demo, body_item_t& item, std::int32_t takeoff,
 		                           const demos::robot_track_t* runner ) noexcept {
-			// what a door or moving part was set going by: its own press or use in the air is its own business.
-			const auto of_state = [ & ]( ) {
-				const std::int32_t made = demo.m_gate_changes[ static_cast< std::size_t >( item.m_state ) ].m_tick;
-				const bool         own  = std::any_of(
-                    demo.m_outcomes.begin( ), demo.m_outcomes.end( ), [ & ]( const partner_outcome_t& outcome ) {
-                        return ( outcome.m_kind == outcome_kind_t::press || outcome.m_kind == outcome_kind_t::use ) &&
-                               outcome.m_tick > takeoff && outcome.m_tick <= made;
-                    } );
-				return verdict_of( { true, made, own }, takeoff, item );
-			};
 			const bool of_pair = item.m_kind == body_item_kind_t::trip ||
 			                     ( item.m_kind == body_item_kind_t::floor && item.m_gates[ 0 ] >= 0 );
 			switch( of_pair ? body_item_kind_t::trip : item.m_kind ) {
@@ -239,7 +240,7 @@ namespace p2sr::recorded_partner {
 					    carrier_made( demo, demo.m_carriers[ static_cast< std::size_t >( item.m_carrier ) ] ), takeoff,
 					    item );
 				if( item.m_state >= 0 )
-					return of_state( );
+					return state_verdict( demo, takeoff, item );
 				// on the runner: required when they stood there already.
 				if( !item.m_on_runner || !runner )
 					return body_verdict_t::ignored;
@@ -252,7 +253,7 @@ namespace p2sr::recorded_partner {
 				                                                                      : body_verdict_t::trusted;
 			}
 			case body_item_kind_t::gate:
-				return of_state( );
+				return state_verdict( demo, takeoff, item );
 			}
 			return body_verdict_t::ignored;
 		}
@@ -272,6 +273,15 @@ namespace p2sr::recorded_partner {
 			return last;
 		}
 
+		// the partner's middle was within a gate's on one of the axes its step passes it on.
+		bool inside( const replay_demo_t& demo, std::int32_t tick, const demos::gate_t& gate, bool across_x,
+		             bool across_y ) noexcept {
+			path_t path{ };
+			return path_at( demo.m_moments, tick, path ) &&
+			       ( ( across_x && std::fabs( path.m_position.m_x - gate.m_position.m_x ) <= hull_half ) ||
+			         ( across_y && std::fabs( path.m_position.m_y - gate.m_position.m_y ) <= hull_half ) );
+		}
+
 		// the state a door or moving part was in at the item's tick: the change
 		// that began it and the tick of the next other one. a door's animation
 		// says more than its rate, which only counts until it has one. a door
@@ -281,13 +291,7 @@ namespace p2sr::recorded_partner {
 		                 body_item_t& item ) {
 			const std::vector< demos::gate_change_t >& changes = demo.m_gate_changes;
 			std::vector< std::int32_t >                states;
-			const auto                                 inside = [ & ]( std::int32_t tick ) {
-                path_t path{ };
-                return path_at( demo.m_moments, tick, path ) &&
-                       ( ( across_x && std::fabs( path.m_position.m_x - gate.m_position.m_x ) <= hull_half ) ||
-                         ( across_y && std::fabs( path.m_position.m_y - gate.m_position.m_y ) <= hull_half ) );
-			};
-			bool animated{ };
+			bool                                       animated{ };
 			for( std::size_t index = 0; index < changes.size( ); ++index ) {
 				const demos::gate_change_t& change = changes[ index ];
 				if( change.m_kind != gate.m_kind || !names_part( gate, change.m_name ) ||
@@ -306,7 +310,8 @@ namespace p2sr::recorded_partner {
 				states.push_back( item.m_state );
 				animated = change.m_prop == demos::gate_prop_t::sequence;
 			}
-			while( states.size( ) > 1 && inside( changes[ static_cast< std::size_t >( states.back( ) ) ].m_tick ) )
+			while( states.size( ) > 1 && inside( demo, changes[ static_cast< std::size_t >( states.back( ) ) ].m_tick,
+			                                     gate, across_x, across_y ) )
 				states.pop_back( );
 			if( !states.empty( ) )
 				item.m_state = states.back( );
@@ -357,21 +362,35 @@ namespace p2sr::recorded_partner {
 			bool m_blocked;
 			bool m_solid;
 		};
+
+		struct body_sweep_t {
+			const body_world_t& m_world;
+			const vector_t&     m_from;
+			const vector_t&     m_to;
+			vector_t            m_mins;
+			vector_t            m_maxs;
+
+			way_t against( const std::int32_t* only, std::size_t count ) const noexcept {
+				sweep_t hit{ };
+				if( count == 0 ||
+				    !m_world.m_sweep( m_world.m_context, m_from, m_to, m_mins, m_maxs, only, count, none, hit ) )
+					return { };
+				return { hit.m_hit && !hit.m_start_solid, hit.m_start_solid };
+			}
+		};
+
 		way_t sweep_body( const replay_demo_t& demo, std::int32_t tick, const vector_t& from, const vector_t& to,
 		                  float lift, const body_entities_t& entities, const body_world_t& world ) noexcept {
 			const demos::runner_state_t* state = demos::runner_at( demo.m_runner_states, tick );
-			const vector_t               mins{ -body_half, -body_half, lift },
-			    maxs{ body_half, body_half, state && state->m_ducked ? body_top_ducked : body_top };
-			const auto meets = [ & ]( const std::int32_t* only, std::size_t count ) -> way_t {
-				sweep_t hit{ };
-				if( count == 0 || !world.m_sweep( world.m_context, from, to, mins, maxs, only, count, none, hit ) )
-					return { };
-				return { hit.m_hit && !hit.m_start_solid, hit.m_start_solid };
-			};
-			way_t way = meets( entities.m_indices, entities.m_count );
+			const body_sweep_t           sweep{ world,
+                                      from,
+                                      to,
+			                                    { -body_half, -body_half, lift },
+			                                    { body_half, body_half, state && state->m_ducked ? body_top_ducked : body_top } };
+			way_t                        way = sweep.against( entities.m_indices, entities.m_count );
 			for( std::size_t index = 0;
 			     way.m_solid && !way.m_blocked && entities.m_count > 1 && index < entities.m_count; ++index )
-				way.m_blocked = meets( entities.m_indices + index, 1 ).m_blocked;
+				way.m_blocked = sweep.against( entities.m_indices + index, 1 ).m_blocked;
 			return way;
 		}
 
@@ -679,16 +698,21 @@ namespace p2sr::recorded_partner {
 		return found;
 	}
 
-	bool got_to( const std::vector< demos::track_moment_t >& moments, std::int32_t from, std::int32_t last,
-	             const vector_t& place, float spare ) noexcept {
-		const auto nearest = [ & ]( std::int32_t first, std::int32_t end ) {
+	namespace {
+		// how near they came to a place, from the tick first up to end.
+		float nearest( const std::vector< demos::track_moment_t >& moments, std::int32_t first, std::int32_t end,
+		               const vector_t& place ) noexcept {
 			float away = std::numeric_limits< float >::max( );
 			for( std::int32_t tick = first; tick < end; ++tick )
 				away = std::min( away, away_at( moments, tick, place ) );
 			return away;
-		};
-		return nearest( from, last + 1 ) <=
-		       nearest( from - static_cast< std::int32_t >( ticks_per_second ), from ) + spare;
+		}
+	}
+
+	bool got_to( const std::vector< demos::track_moment_t >& moments, std::int32_t from, std::int32_t last,
+	             const vector_t& place, float spare ) noexcept {
+		return nearest( moments, from, last + 1, place ) <=
+		       nearest( moments, from - static_cast< std::int32_t >( ticks_per_second ), from, place ) + spare;
 	}
 
 	bool in_time( const std::vector< demos::track_moment_t >& moments, std::int32_t tick, std::int32_t last,
@@ -827,19 +851,22 @@ namespace p2sr::recorded_partner {
 			}
 		}
 
+		// the index of the first item on a tick or later.
+		std::size_t first_item( const std::vector< body_item_t >& items, std::int32_t tick ) noexcept {
+			return static_cast< std::size_t >(
+			    std::find_if( items.begin( ), items.end( ),
+			                  [ & ]( const body_item_t& item ) { return item.m_tick >= tick; } ) -
+			    items.begin( ) );
+		}
+
 		// what a jump needs is judged from its takeoff, where the runner may still have it to make.
 		void judge_flight( replay_demo_t& demo, flight_t& flight, const demos::robot_track_t& partner,
 		                   const demos::robot_track_t* runner, std::int32_t last ) {
-			std::vector< body_item_t >& items = demo.m_items;
-			const auto                  from  = [ & ]( std::int32_t tick ) {
-                return static_cast< std::size_t >(
-                    std::find_if( items.begin( ), items.end( ),
-				                                    [ & ]( const body_item_t& item ) { return item.m_tick >= tick; } ) -
-                    items.begin( ) );
-			};
+			std::vector< body_item_t >&  items = demo.m_items;
 			const demos::track_moment_t* there = runner ? moment_at( runner->m_moments, flight.m_takeoff ) : nullptr;
-			flight.m_first_item                = from( flight.m_takeoff + 1 );
-			flight.m_item_count = from( ( flight.m_landing < 0 ? last : flight.m_landing ) + 1 ) - flight.m_first_item;
+			flight.m_first_item                = first_item( items, flight.m_takeoff + 1 );
+			flight.m_item_count = first_item( items, ( flight.m_landing < 0 ? last : flight.m_landing ) + 1 ) -
+			                      flight.m_first_item;
 			for( std::size_t index = flight.m_first_item; index < flight.m_first_item + flight.m_item_count; ++index ) {
 				body_item_t& item = items[ index ];
 				item.m_verdict    = verdict_of( demo, item, flight.m_takeoff, runner );

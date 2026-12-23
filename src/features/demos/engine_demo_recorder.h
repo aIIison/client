@@ -37,6 +37,8 @@ namespace p2sr::demos {
 		// the bridge has one file listener: the stamps' and Demos' in turn,
 		// so a closed file's signature is queued before Demos moves it.
 		void listen( );
+		void file_ready( ) const;
+		void file_closed( const char* path, bool continues ) const;
 
 		EngineBridge*   m_engine{ };
 		std::string     m_folder;

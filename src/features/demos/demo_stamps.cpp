@@ -1,5 +1,6 @@
 #include "demo_stamps.h"
 
+#include "callback.h"
 #include "files.h"
 #include "os.h"
 #include "text.h"
@@ -189,32 +190,9 @@ namespace p2sr::demos {
 		                   events.add_listener< timer_reset_event_t >( &on_timer_reset, this ) &&
 		                   events.add_listener< timer_finish_event_t >( &on_timer_finish, this ) &&
 		                   events.add_listener< cm_timer_stop_event_t >( &on_cm_timer_stop, this ) &&
-		                   events.add_listener< restart_event_t >(
-		                       []( void* context, const restart_event_t& ) {
-			                       auto* stamps = static_cast< DemoStamps* >( context );
-			                       stamps->speedrun( false, stamps->m_tick - stamps->m_start_tick );
-		                       },
-		                       this ) &&
-		                   events.add_listener< client_shutdown_event_t >(
-		                       []( void* context, const client_shutdown_event_t& ) {
-			                       // the game quits: the engine stopped a recording
-			                       // still running just before, and its signature is
-			                       // appended now, before the process can end. the
-			                       // worker's hashing stops short; signatures don't.
-			                       auto* stamps   = static_cast< DemoStamps* >( context );
-			                       stamps->m_stop = true;
-			                       if( stamps->m_sources.m_files )
-				                       stamps->m_sources.m_files->flush( );
-			                       stamps->m_hashing.flush( );
-		                       },
-		                       this ) &&
-		                   events.add_listener< level_end_event_t >(
-		                       []( void* context, const level_end_event_t& ) {
-			                       auto* stamps = static_cast< DemoStamps* >( context );
-			                       stamps->speedrun( false, stamps->m_tick - stamps->m_start_tick );
-			                       stamps->m_pending_count = 0;
-		                       },
-		                       this );
+		                   events.add_listener< restart_event_t >( &on_restart, this ) &&
+		                   events.add_listener< client_shutdown_event_t >( &on_client_shutdown, this ) &&
+		                   events.add_listener< level_end_event_t >( &on_level_end, this );
 		Config* const config = m_sources.m_settings.m_config;
 		if( !added || ( config && !config->add_listener( &on_setting, this ) ) ) {
 			events.remove_listeners( this );
@@ -224,10 +202,8 @@ namespace p2sr::demos {
 
 		StampSink::file_listener_t listener{ };
 		listener.m_context = this;
-		listener.m_ready   = []( void* context ) { static_cast< DemoStamps* >( context )->file_ready( ); };
-		listener.m_closed  = []( void* context, const char* path, bool continues ) {
-            static_cast< DemoStamps* >( context )->file_closed( path, continues );
-		};
+		listener.m_ready   = member_callback< &DemoStamps::file_ready >;
+		listener.m_closed  = member_callback< &DemoStamps::file_closed >;
 		m_sources.m_sink->set_file_listener( listener );
 
 		m_stop      = false;
@@ -321,14 +297,27 @@ namespace p2sr::demos {
 		return nullptr;
 	}
 
-	std::vector< stamp::plugin_entry_t > DemoStamps::scan( ) {
-		struct context_t {
-			DemoStamps*                   m_stamps;
-			classify_t                    m_where;
+	namespace {
+		// the loaded libraries a record lists.
+		struct module_scan_t {
+			classify_t m_where;
+			bool ( *m_server_plugin )( std::uintptr_t base );
 			std::vector< stamp_module_t > m_modules;
 		};
-		context_t   context{ this, { }, {} };
-		classify_t& where      = context.m_where;
+
+		bool scan_module( const os::module_info_t& module, void* context ) {
+			auto&          scan          = *static_cast< module_scan_t* >( context );
+			const bool     server_plugin = scan.m_server_plugin && scan.m_server_plugin( module.m_base );
+			stamp_module_t found{ };
+			if( classify( scan.m_where, module.m_path, server_plugin, found ) )
+				scan.m_modules.push_back( std::move( found ) );
+			return true;
+		}
+	}
+
+	std::vector< stamp::plugin_entry_t > DemoStamps::scan( ) {
+		module_scan_t loaded{ { }, m_sources.m_server_plugin, {} };
+		classify_t&   where    = loaded.m_where;
 		where.m_client_library = fold_path( m_sources.m_client_library );
 		if( m_sources.m_game_root )
 			where.m_game_root = fold_path( m_sources.m_game_root( ) );
@@ -341,25 +330,15 @@ namespace p2sr::demos {
 		for( const auto& [ library, binding ] : m_bindings )
 			where.m_names[ library ] = binding.m_name;
 
-		os::for_each_module(
-		    []( const os::module_info_t& module, void* data ) {
-			    auto&      context       = *static_cast< context_t* >( data );
-			    const bool server_plugin = context.m_stamps->m_sources.m_server_plugin &&
-			                               context.m_stamps->m_sources.m_server_plugin( module.m_base );
-			    stamp_module_t found{ };
-			    if( classify( context.m_where, module.m_path, server_plugin, found ) )
-				    context.m_modules.push_back( std::move( found ) );
-			    return true;
-		    },
-		    &context );
+		os::for_each_module( &scan_module, &loaded );
 
 		// the client's own entry first: its messages come under its name.
-		std::stable_partition( context.m_modules.begin( ), context.m_modules.end( ),
+		std::stable_partition( loaded.m_modules.begin( ), loaded.m_modules.end( ),
 		                       []( const stamp_module_t& module ) { return module.m_name == stamp::client_name; } );
 		// one that can't be hashed stays listed, its hash zeros.
 		std::vector< stamp::plugin_entry_t > entries;
 		m_missing.clear( );
-		for( const stamp_module_t& module : context.m_modules ) {
+		for( const stamp_module_t& module : loaded.m_modules ) {
 			stamp::plugin_entry_t entry{ module.m_kind, module.m_name, module.m_file, {} };
 			if( const char* reason = hash( module.m_path, entry.m_hash ) )
 				m_missing.emplace_back( module.m_file, reason );
@@ -397,17 +376,19 @@ namespace p2sr::demos {
 		stamp_run_save_t save{ };
 		if( m_sources.m_run_save && m_sources.m_run_save( m_sources.m_context, save ) )
 			paths.push_back( std::move( save.m_path ) );
-		m_hashing.post( [ this, paths = std::move( paths ) ] {
-			// only the record's: the classification needs the game thread's
-			// state, so the worker takes what's under the game folder or the
-			// client's and leaves the rest for the scan.
-			for( const std::string& path : paths ) {
-				if( m_stop )
-					return;
-				blake3_digest_t digest{ };
-				hash( path, digest );
-			}
-		} );
+		m_hashing.post( [ this, paths = std::move( paths ) ] { hash_paths( paths ); } );
+	}
+
+	// only the record's: the classification needs the game thread's state, so the
+	// worker takes what's under the game folder or the client's and leaves the
+	// rest for the scan.
+	void DemoStamps::hash_paths( const std::vector< std::string >& paths ) {
+		for( const std::string& path : paths ) {
+			if( m_stop )
+				return;
+			blake3_digest_t digest{ };
+			hash( path, digest );
+		}
 	}
 
 	void DemoStamps::write( const stamp::MessageWriter& message ) {
@@ -691,6 +672,28 @@ namespace p2sr::demos {
 		auto* stamps = static_cast< DemoStamps* >( context );
 		if( event.m_finished && stamps->m_timer == timer_kind_t::challenge_mode )
 			stamps->speedrun( true, event.m_ticks );
+	}
+
+	void DemoStamps::on_restart( void* context, const restart_event_t& ) {
+		auto* stamps = static_cast< DemoStamps* >( context );
+		stamps->speedrun( false, stamps->m_tick - stamps->m_start_tick );
+	}
+
+	void DemoStamps::on_level_end( void* context, const level_end_event_t& ) {
+		auto* stamps = static_cast< DemoStamps* >( context );
+		stamps->speedrun( false, stamps->m_tick - stamps->m_start_tick );
+		stamps->m_pending_count = 0;
+	}
+
+	// the game quits: the engine stopped a recording still running just before,
+	// and its signature is appended now, before the process can end. the worker's
+	// hashing stops short; signatures don't.
+	void DemoStamps::on_client_shutdown( void* context, const client_shutdown_event_t& ) {
+		auto* stamps   = static_cast< DemoStamps* >( context );
+		stamps->m_stop = true;
+		if( stamps->m_sources.m_files )
+			stamps->m_sources.m_files->flush( );
+		stamps->m_hashing.flush( );
 	}
 
 	void DemoStamps::on_timer_finish( void* context, const timer_finish_event_t& event ) {

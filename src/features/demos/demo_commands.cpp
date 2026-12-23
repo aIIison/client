@@ -56,23 +56,27 @@ namespace p2sr::demos {
 		return name.size( ) > 1 && ( name.front( ) == '+' || name.front( ) == '-' );
 	}
 
+	namespace {
+		// the name read so far joins the list, once; input commands never do.
+		void add_name( std::string& entry, std::vector< std::string >& list ) {
+			if( !entry.empty( ) && entry.front( ) != '+' && entry.front( ) != '-' &&
+			    std::find( list.begin( ), list.end( ), entry ) == list.end( ) )
+				list.push_back( entry );
+			entry.clear( );
+		}
+	}
+
 	std::vector< std::string > parse_command_list( const char* text ) {
 		std::vector< std::string > list;
 		std::string                entry;
-		const auto                 add = [ & ] {
-            if( !entry.empty( ) && entry.front( ) != '+' && entry.front( ) != '-' &&
-                std::find( list.begin( ), list.end( ), entry ) == list.end( ) )
-                list.push_back( entry );
-            entry.clear( );
-		};
 		for( const char* at = text ? text : ""; *at; ++at ) {
 			if( *at == ',' || space( *at ) )
-				add( );
+				add_name( entry, list );
 			else
 				entry += lower( *at );
 		}
 
-		add( );
+		add_name( entry, list );
 		return list;
 	}
 
@@ -96,6 +100,39 @@ namespace p2sr::demos {
 		return false;
 	}
 
+	namespace {
+		// what is left of a line: its statements that aren't blocked.
+		struct kept_line_t {
+			command_block_t                   m_mode;
+			const std::vector< std::string >& m_list;
+			char*                             m_out;
+			std::size_t                       m_size;
+			std::size_t                       m_length{ };
+			std::size_t                       m_blocked{ };
+			bool                              m_fits{ true };
+
+			void add( std::string_view statement ) noexcept {
+				if( trimmed( statement ).empty( ) )
+					return;
+				if( command_blocked( m_mode, m_list, statement ) ) {
+					++m_blocked;
+					return;
+				}
+
+				const std::size_t needed = statement.size( ) + ( m_length ? 1 : 0 );
+				if( m_length + needed >= m_size ) {
+					m_fits = false;
+					return;
+				}
+				if( m_length )
+					m_out[ m_length++ ] = ';';
+				std::memcpy( m_out + m_length, statement.data( ), statement.size( ) );
+				m_length += statement.size( );
+				m_out[ m_length ] = '\0';
+			}
+		};
+	}
+
 	std::size_t filter_command_line( command_block_t mode, const std::vector< std::string >& list, const char* line,
 	                                 char* out, std::size_t size ) noexcept {
 		if( !out || size == 0 )
@@ -105,36 +142,14 @@ namespace p2sr::demos {
 		if( !line )
 			return 0;
 
-		std::size_t blocked{ };
-		std::size_t length{ };
-		bool        fits{ true };
-		const auto  statement = [ & ]( std::string_view text ) {
-            if( trimmed( text ).empty( ) )
-                return;
-            if( command_blocked( mode, list, text ) ) {
-                ++blocked;
-                return;
-            }
-
-            const std::size_t needed = text.size( ) + ( length ? 1 : 0 );
-            if( length + needed >= size ) {
-                fits = false;
-                return;
-            }
-            if( length )
-                out[ length++ ] = ';';
-            std::memcpy( out + length, text.data( ), text.size( ) );
-            length += text.size( );
-            out[ length ] = '\0';
-		};
-
+		kept_line_t kept{ mode, list, out, size };
 		const char* start  = line;
 		bool        quoted = false;
 		for( const char* at = line;; ++at ) {
 			if( *at == '"' )
 				quoted = !quoted;
 			if( *at == '\0' || ( !quoted && ( *at == ';' || *at == '\n' ) ) ) {
-				statement( std::string_view( start, static_cast< std::size_t >( at - start ) ) );
+				kept.add( std::string_view( start, static_cast< std::size_t >( at - start ) ) );
 				if( *at == '\0' )
 					break;
 				start = at + 1;
@@ -142,12 +157,12 @@ namespace p2sr::demos {
 		}
 
 		// a line that doesn't fit is blocked whole rather than run in part.
-		if( !fits ) {
+		if( !kept.m_fits ) {
 			out[ 0 ] = '\0';
-			return blocked + 1;
+			return kept.m_blocked + 1;
 		}
 
-		return blocked;
+		return kept.m_blocked;
 	}
 
 	CommandBlock::~CommandBlock( ) {
@@ -216,17 +231,23 @@ namespace p2sr::demos {
 		return static_cast< CommandBlock* >( context )->filter( line );
 	}
 
+	namespace {
+		void take_command( const frame_t& frame, std::vector< console_command_t >& commands ) {
+			if( frame.m_command != command_console || frame.m_body_size == 0 )
+				return;
+			const auto* text = reinterpret_cast< const char* >( frame.m_body );
+			commands.push_back(
+			    { frame.m_tick, std::string( text, std::find( text, text + frame.m_body_size, '\0' ) ) } );
+		}
+	}
+
 	bool read_console_commands( const std::uint8_t* bytes, std::size_t size,
 	                            std::vector< console_command_t >& commands ) {
 		commands.clear( );
 		demo_header_t header{ };
 		return parse_header( bytes, size, header ) &&
 		       walk_frames( bytes, size, header_size, false, [ & ]( const frame_t& frame ) {
-			       if( frame.m_command == command_console && frame.m_body_size > 0 ) {
-				       const auto* text = reinterpret_cast< const char* >( frame.m_body );
-				       commands.push_back(
-				           { frame.m_tick, std::string( text, std::find( text, text + frame.m_body_size, '\0' ) ) } );
-			       }
+			       take_command( frame, commands );
 			       return true;
 		       } );
 	}

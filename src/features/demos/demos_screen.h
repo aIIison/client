@@ -248,6 +248,16 @@ namespace p2sr::demos {
 
 		// the name field lost the focus: F2 can put it back.
 		void leave_rename( );
+		// says why the name can't be, and shows the old one again.
+		bool refuse_rename( const char* why );
+
+		// what the document's events and the map list call.
+		bool        fill_maps( std::int32_t, Dropdown& list ) const;
+		void        focus_search( std::int32_t focused );  // while it has the focus, letters are its own
+		void        sort_column( std::int32_t column );
+		void        show_pbs_only( std::int32_t on );
+		static void on_key( void* context, const char* const* arguments, std::size_t count );
+
 		void read_index( );
 		void build( );
 		void publish( );

@@ -1137,7 +1137,15 @@ namespace p2sr::recorded_partner {
 		void play_steps( std::int32_t server_tick, std::int32_t ran, const player_state_t& player,
 		                 body_world_t& world );
 		// whether the step from a position into the run can be taken now.
-		body_step_t step_from( double into, std::int32_t server_tick, body_world_t& world );
+		// where its clock and its way stood before a tick's steps.
+		struct step_start_t {
+			double        m_into;
+			aside_state_t m_aside;
+		};
+		// step_from, and a release carried out: why it stands, or none.
+		body_reason_t try_step( double into, const step_start_t& start, std::int32_t server_tick, bool grounded,
+		                        body_world_t& world );
+		body_step_t   step_from( double into, std::int32_t server_tick, body_world_t& world );
 		// the log's line about its way beside its path, just looked for.
 		void report_way( std::int32_t tick, std::int32_t server_tick, double milliseconds ) const;
 		// ran ticks stood at a link, or at a test's hold.
@@ -1271,6 +1279,8 @@ namespace p2sr::recorded_partner {
 		void outcomes( std::int32_t tick, std::int32_t server_tick );
 		void arm( partner_outcome_t& outcome );
 		void deliver( partner_outcome_t& outcome, std::int32_t server_tick );
+		// it can't even be done for the player.
+		void miss( partner_outcome_t& outcome, const char* why );
 		void land( partner_outcome_t& outcome, std::int32_t server_tick, const char* how );
 		// a portal of the run's its own shot didn't land: placed for it.
 		void place_portal( partner_outcome_t& outcome, std::int32_t server_tick );
@@ -1436,6 +1446,7 @@ namespace p2sr::recorded_partner {
 		void         spare_portals( std::int32_t tick, player_command_t& command );
 		void         move_beside( partner_outcome_t& outcome, std::int32_t tick );
 		bool         on_surface( const vector_t& place, const vector_t& angles ) const;
+		bool         surface_behind( const vector_t& at, const vector_t& out ) const;
 		std::int32_t last_trip( std::int32_t tick, const vector_t& place );
 		// the run's portals the shots made on its tick are for (due_tick).
 		void shot_made( std::uint32_t buttons, std::int32_t tick ) noexcept;

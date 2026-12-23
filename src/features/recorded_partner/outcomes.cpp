@@ -608,18 +608,20 @@ namespace p2sr::recorded_partner {
 		command.m_used_through = static_cast< std::int16_t >( through );
 	}
 
+	bool Replay::surface_behind( const vector_t& at, const vector_t& out ) const {
+		constexpr float depth{ 4.0f }, half{ 0.5f };
+		sweep_t         hit{ };
+		return m_sources.m_sweep( m_sources.m_context, offset_by( at, out, depth ), offset_by( at, out, -depth ),
+		                          { -half, -half, -half }, { half, half, half }, nullptr, 0, m_slot + 1, hit ) &&
+		       hit.m_hit && !hit.m_start_solid;
+	}
+
 	// a surface behind the whole of a portal there, and room in front of it.
 	bool Replay::on_surface( const vector_t& place, const vector_t& angles ) const {
-		constexpr float depth{ 4.0f }, half{ 0.5f };
-		const vector_t  out   = forward_of( angles );
-		const auto      spots = portal_spots( place, angles );
-		return m_sources.m_sweep && std::all_of( spots.begin( ), spots.end( ), [ & ]( const vector_t& at ) {
-			       sweep_t hit{ };
-			       return m_sources.m_sweep( m_sources.m_context, offset_by( at, out, depth ),
-			                                 offset_by( at, out, -depth ), { -half, -half, -half },
-			                                 { half, half, half }, nullptr, 0, m_slot + 1, hit ) &&
-			              hit.m_hit && !hit.m_start_solid;
-		       } );
+		const vector_t out   = forward_of( angles );
+		const auto     spots = portal_spots( place, angles );
+		return m_sources.m_sweep && std::all_of( spots.begin( ), spots.end( ),
+		                                         [ & ]( const vector_t& at ) { return surface_behind( at, out ); } );
 	}
 
 	// the last trip of its track after a tick through the pair the player had up then, when one
@@ -785,20 +787,21 @@ namespace p2sr::recorded_partner {
 		                how );
 	}
 
+	void Replay::miss( partner_outcome_t& outcome, const char* why ) {
+		outcome.m_missed = true;
+		++m_outcomes_missed;
+		console_detail( "[p2sr] %s: its %s of %s at run tick %d (%.0f %.0f %.0f) didn't happen in our game, and %s\n",
+		                m_name, outcome_kind_name( outcome.m_kind ), label( outcome ), outcome.m_tick,
+		                static_cast< double >( outcome.m_position.m_x ),
+		                static_cast< double >( outcome.m_position.m_y ),
+		                static_cast< double >( outcome.m_position.m_z ), why );
+	}
+
 	// it didn't happen in our game: done for the player as the run's player
 	// did it: a portal placed for it (place_portal), and an object in hand
 	// (or not) already is.
 	void Replay::deliver( partner_outcome_t& outcome, std::int32_t server_tick ) {
 		const char* name = label( outcome );
-		const auto  miss = [ & ]( const char* why ) {
-            outcome.m_missed = true;
-            ++m_outcomes_missed;
-            console_detail(
-                "[p2sr] %s: its %s of %s at run tick %d (%.0f %.0f %.0f) didn't happen in our game, and %s\n", m_name,
-                outcome_kind_name( outcome.m_kind ), name, outcome.m_tick,
-                static_cast< double >( outcome.m_position.m_x ), static_cast< double >( outcome.m_position.m_y ),
-                static_cast< double >( outcome.m_position.m_z ), why );
-		};
 		if( outcome.m_kind == outcome_kind_t::portal ) {
 			place_portal( outcome, server_tick );
 			return;
@@ -828,10 +831,10 @@ namespace p2sr::recorded_partner {
 				    static_cast< double >( found.m_position.m_z ) );
 			else
 				copy_text( why, sizeof( why ), "nothing of ours is near the run's object" );
-			miss( why );
+			miss( outcome, why );
 			return;
 		} else if( !object && !our_button( outcome, found ) ) {
-			miss( "our game has no such button there" );
+			miss( outcome, "our game has no such button there" );
 			return;
 		}
 		// ours still on its way (a dropper's cube that comes later in our game
@@ -850,7 +853,7 @@ namespace p2sr::recorded_partner {
 		}
 		std::string command;
 		if( !m_sources.m_run || !deliver_command( outcome, m_slot, found.m_class, at, command ) ) {
-			miss( "it can't be done for it" );
+			miss( outcome, "it can't be done for it" );
 			return;
 		}
 		m_sources.m_run( m_sources.m_context, command.c_str( ) );

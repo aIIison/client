@@ -376,6 +376,40 @@ namespace p2sr::demos {
 			    []( std::int32_t wanted, const track_ground_t& one ) { return wanted < one.m_tick; } );
 			return after == changes.begin( ) ? -1 : std::prev( after )->m_entity;
 		}
+
+		// what a track stood on from a tick until another, after what out has.
+		void add_grounds( const robot_track_t& of, std::int32_t from, std::int32_t until,
+		                  std::vector< track_ground_t >& out ) {
+			if( const std::int32_t ground = entity_at( of.m_grounds, from ); from > of.m_grounds.front( ).m_tick )
+				out.push_back( { from, ground } );
+			for( const track_ground_t& one : of.m_grounds ) {
+				if( one.m_tick >= from && one.m_tick < until && ( out.empty( ) || one.m_tick > out.back( ).m_tick ) )
+					out.push_back( one );
+			}
+		}
+
+		struct server_info_t {
+			std::uint32_t m_slot{ };
+			std::uint32_t m_players{ };
+		};
+
+		bool on_server_info( void* context, const net_message_t& message ) {
+			if( message.m_type == net_server_info ) {
+				auto& found     = *static_cast< server_info_t* >( context );
+				found.m_slot    = message.m_slot;
+				found.m_players = message.m_players;
+			}
+			return true;
+		}
+
+		// false once it is known to be a split-screen recording.
+		bool read_recording( const frame_t& frame, server_info_t& info, recording_t& recording ) {
+			if( frame.m_command == command_signon )
+				walk_messages( frame.m_body, frame.m_body_size, &on_server_info, &info );
+			else if( frame.m_command == command_user_command && frame.m_slot == 1 )
+				recording.m_split_screen = true;
+			return !recording.m_split_screen;
+		}
 	}
 
 	std::int32_t ground_at( const robot_track_t& track, std::int32_t tick ) noexcept {
@@ -407,20 +441,12 @@ namespace p2sr::demos {
 		if( unseen.empty( ) || unseen.back( ).m_to >= 0 )
 			unseen.push_back( { host.m_moments.back( ).m_tick, -1 } );
 		std::int32_t from = std::numeric_limits< std::int32_t >::min( );
-		const auto   add  = [ & ]( const robot_track_t& of, std::int32_t until ) {
-            if( const std::int32_t ground = entity_at( of.m_grounds, from ); from > of.m_grounds.front( ).m_tick )
-                out.push_back( { from, ground } );
-            std::copy_if( of.m_grounds.begin( ), of.m_grounds.end( ), std::back_inserter( out ),
-			                 [ & ]( const track_ground_t& one ) {
-                              return one.m_tick >= from && one.m_tick < until &&
-                                     ( out.empty( ) || one.m_tick > out.back( ).m_tick );
-                          } );
-            from = until;
-		};
 		for( const track_gap_t& gap : unseen ) {
-			add( host, gap.m_from + 1 );
+			const std::int32_t unseen_from = gap.m_from + 1;
+			add_grounds( host, from, unseen_from, out );
 			if( !track.m_grounds.empty( ) )
-				add( track, gap.m_to < 0 ? std::numeric_limits< std::int32_t >::max( ) : gap.m_to );
+				add_grounds( track, unseen_from, gap.m_to < 0 ? std::numeric_limits< std::int32_t >::max( ) : gap.m_to,
+				             out );
 			from = gap.m_to;
 		}
 		track.m_grounds = std::move( out );
@@ -450,30 +476,13 @@ namespace p2sr::demos {
 	}
 
 	recording_t recording_robot( const std::uint8_t* bytes, std::size_t size ) {
-		struct info_t {
-			std::uint32_t m_slot{ };
-			std::uint32_t m_players{ };
-		} info;
-		const auto on_info = []( void* context, const net_message_t& message ) {
-			if( message.m_type == net_server_info ) {
-				auto& found     = *static_cast< info_t* >( context );
-				found.m_slot    = message.m_slot;
-				found.m_players = message.m_players;
-			}
-			return true;
-		};
-
 		recording_t   recording{ };
 		demo_header_t header{ };
 		if( !parse_header( bytes, size, header ) )
 			return recording;
-		walk_frames( bytes, size, header_size, false, [ & ]( const frame_t& frame ) {
-			if( frame.m_command == command_signon )
-				walk_messages( frame.m_body, frame.m_body_size, on_info, &info );
-			else if( frame.m_command == command_user_command && frame.m_slot == 1 )
-				recording.m_split_screen = true;
-			return !recording.m_split_screen;
-		} );
+		server_info_t info;
+		walk_frames( bytes, size, header_size, false,
+		             [ & ]( const frame_t& frame ) { return read_recording( frame, info, recording ); } );
 		if( info.m_players == 2 && info.m_slot < 2 )
 			recording.m_robot = info.m_slot == 0 ? robot_t::blue : robot_t::orange;
 		else

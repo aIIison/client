@@ -134,22 +134,27 @@ namespace p2sr::demos {
 		return true;
 	}
 
+	namespace {
+		bool read_frame( reading_t& reading, const frame_t& frame ) {
+			if( frame.m_command == command_data_tables ) {
+				if( !reading.m_entities.read_tables( frame.m_body, frame.m_body_size ) )
+					reading.m_failed = true;
+			} else if( frame.m_command == command_signon || frame.m_command == command_packet ) {
+				if( !walk_messages( frame.m_body, frame.m_body_size, &on_message, &reading ) )
+					reading.m_failed = true;
+				take_conditions( reading );
+			}
+			return !reading.m_failed;
+		}
+	}
+
 	bool read_signals( const std::uint8_t* bytes, std::size_t size, std::vector< demo_signal_t >& signals ) {
 		signals.clear( );
 		auto          reading = std::make_unique< reading_t >( );
 		demo_header_t header{ };
 		const bool    walked = parse_header( bytes, size, header ) &&
-		                    walk_frames( bytes, size, header_size, false, [ & ]( const frame_t& frame ) {
-			                    if( frame.m_command == command_data_tables ) {
-				                    if( !reading->m_entities.read_tables( frame.m_body, frame.m_body_size ) )
-					                    reading->m_failed = true;
-			                    } else if( frame.m_command == command_signon || frame.m_command == command_packet ) {
-				                    if( !walk_messages( frame.m_body, frame.m_body_size, &on_message, reading.get( ) ) )
-					                    reading->m_failed = true;
-				                    take_conditions( *reading );
-			                    }
-			                    return !reading->m_failed;
-		                    } );
+		                    walk_frames( bytes, size, header_size, false,
+		                                 [ & ]( const frame_t& frame ) { return read_frame( *reading, frame ); } );
 		if( !walked || reading->m_failed || reading->m_player < 0 )
 			return false;
 

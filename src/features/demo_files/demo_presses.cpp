@@ -66,34 +66,35 @@ namespace p2sr::demos {
 			entity.m_started = value.m_integer;
 	}
 
+	void PressTracker::change( std::int32_t index, bool down, std::int32_t tick,
+	                           std::vector< press_change_t >& changes ) {
+		const entity_t& entity = m_entities[ index ];
+		press_change_t  change{ };
+		if( !press_kind( entity.m_class, entity.m_name, change.m_kind ) )
+			return;
+		change.m_tick   = tick;
+		change.m_entity = index;
+		change.m_down   = down;
+		copy_text( change.m_name, sizeof( change.m_name ), entity.m_name );
+		m_places.position( index, change.m_position );
+		changes.push_back( change );
+	}
+
 	void PressTracker::packet( std::int32_t tick, std::vector< press_change_t >& changes ) {
 		for( const std::int32_t index : m_in_packet ) {
-			entity_t&    entity = m_entities[ index ];
-			press_kind_t kind{ };
-			const auto   change = [ & ]( bool down ) {
-                if( !press_kind( entity.m_class, entity.m_name, kind ) )
-                    return;
-                press_change_t change{ };
-                change.m_tick   = tick;
-                change.m_entity = index;
-                change.m_kind   = kind;
-                change.m_down   = down;
-                copy_text( change.m_name, sizeof( change.m_name ), entity.m_name );
-                m_places.position( index, change.m_position );
-                changes.push_back( change );
-			};
+			entity_t& entity = m_entities[ index ];
 			if( entity.m_sent && !entity.m_known ) {
 				entity.m_rest  = entity.m_pending;
 				entity.m_known = true;
 			} else if( entity.m_sent && ( entity.m_pending != entity.m_rest ) != entity.m_down ) {
 				entity.m_down = !entity.m_down;
-				change( entity.m_down );
+				change( index, entity.m_down, tick, changes );
 			} else if( std::strcmp( entity.m_class, "CPropFloorButton" ) == 0 && entity.m_started_before >= 0 &&
 			           ( ( entity.m_started - entity.m_started_before ) & 7 ) == 2 ) {
 				// down and up again since the last packet (or up and down): its
 				// animation is the same, but was started twice.
-				change( !entity.m_down );
-				change( entity.m_down );
+				change( index, !entity.m_down, tick, changes );
+				change( index, entity.m_down, tick, changes );
 			}
 			entity.m_started_before = entity.m_started;
 			entity.m_sent           = false;

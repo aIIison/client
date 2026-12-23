@@ -27,6 +27,41 @@ namespace p2sr::demos {
 			                      ( to.m_position.m_z - from.m_position.m_z ) * part };
 			return std::hypot( moved.m_x, moved.m_y, moved.m_z ) < fastest ? moved : from.m_velocity;
 		}
+
+		struct buttons_t {
+			std::uint32_t m_held{ };
+			std::uint32_t m_seen{ };          // held on any command since the last moment
+			std::int32_t  m_command_tick{ };  // the newest command's
+		};
+
+		// a command's buttons, or a packet's moment with those since the one before.
+		void take_frame( const frame_t& frame, buttons_t& buttons, std::vector< demo_moment_t >& moments ) {
+			if( frame.m_command == command_user_command ) {
+				// a command cut short still has the buttons if they came first.
+				usercmd_t command{ };
+				decode_usercmd( frame.m_body, frame.m_body_size, command );
+				buttons.m_held = command.m_buttons;
+				buttons.m_seen |= buttons.m_held;
+				if( command.m_tick > 0 )
+					buttons.m_command_tick = command.m_tick;
+			}
+
+			if( frame.m_command != command_packet || frame.m_tick < 0 ||
+			    ( !moments.empty( ) && frame.m_tick <= moments.back( ).m_tick ) )
+				return;
+
+			demo_moment_t moment{ };
+			moment.m_tick = frame.m_tick;
+			std::memcpy( &moment.m_position, frame.m_info + 4, sizeof( moment.m_position ) );
+			std::memcpy( &moment.m_angles, frame.m_info + 16, sizeof( moment.m_angles ) );
+			if( !moments.empty( ) )
+				moment.m_velocity = velocity( moments.back( ), moment );
+			moment.m_buttons      = buttons.m_held;
+			moment.m_buttons_seen = buttons.m_held | buttons.m_seen;
+			moment.m_command_tick = buttons.m_command_tick;
+			buttons.m_seen        = 0;
+			moments.push_back( moment );
+		}
 	}
 
 	void read_moments( const std::uint8_t* bytes, std::size_t size, std::vector< demo_moment_t >& moments ) {
@@ -35,34 +70,9 @@ namespace p2sr::demos {
 		if( !parse_header( bytes, size, header ) )
 			return;
 
-		std::uint32_t held{ }, seen{ };
-		std::int32_t  command_tick{ };
+		buttons_t buttons;
 		walk_frames( bytes, size, header_size, false, [ & ]( const frame_t& frame ) {
-			if( frame.m_command == command_user_command ) {
-				// a command cut short still has the buttons if they came first.
-				usercmd_t command{ };
-				decode_usercmd( frame.m_body, frame.m_body_size, command );
-				held = command.m_buttons;
-				seen |= held;
-				if( command.m_tick > 0 )
-					command_tick = command.m_tick;
-			}
-
-			if( frame.m_command != command_packet || frame.m_tick < 0 ||
-			    ( !moments.empty( ) && frame.m_tick <= moments.back( ).m_tick ) )
-				return true;
-
-			demo_moment_t moment{ };
-			moment.m_tick = frame.m_tick;
-			std::memcpy( &moment.m_position, frame.m_info + 4, sizeof( moment.m_position ) );
-			std::memcpy( &moment.m_angles, frame.m_info + 16, sizeof( moment.m_angles ) );
-			if( !moments.empty( ) )
-				moment.m_velocity = velocity( moments.back( ), moment );
-			moment.m_buttons      = held;
-			moment.m_buttons_seen = held | seen;
-			moment.m_command_tick = command_tick;
-			seen                  = 0;
-			moments.push_back( moment );
+			take_frame( frame, buttons, moments );
 			return true;
 		} );
 	}

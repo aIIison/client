@@ -1,5 +1,7 @@
 #include "engine_demo_recorder.h"
 
+#include "callback.h"
+
 #include <filesystem>
 #include <system_error>
 
@@ -51,6 +53,18 @@ namespace p2sr::demos {
 		listen( );
 	}
 
+	void EngineDemoRecorder::file_ready( ) const {
+		if( m_stamps.m_ready )
+			m_stamps.m_ready( m_stamps.m_context );
+	}
+
+	void EngineDemoRecorder::file_closed( const char* path, bool continues ) const {
+		if( m_stamps.m_closed )
+			m_stamps.m_closed( m_stamps.m_context, path, continues );
+		if( m_closed )
+			m_closed( m_closed_context, path, continues );
+	}
+
 	// the bridge keeps it from before its recorder is hooked.
 	void EngineDemoRecorder::listen( ) {
 		if( !m_engine )
@@ -58,18 +72,8 @@ namespace p2sr::demos {
 
 		DemoRecorderData::file_listener_t listener{ };
 		listener.m_context = this;
-		listener.m_ready   = []( void* context ) {
-            const auto* recorder = static_cast< EngineDemoRecorder* >( context );
-            if( recorder->m_stamps.m_ready )
-                recorder->m_stamps.m_ready( recorder->m_stamps.m_context );
-		};
-		listener.m_closed = []( void* context, const char* path, bool continues ) {
-			const auto* recorder = static_cast< EngineDemoRecorder* >( context );
-			if( recorder->m_stamps.m_closed )
-				recorder->m_stamps.m_closed( recorder->m_stamps.m_context, path, continues );
-			if( recorder->m_closed )
-				recorder->m_closed( recorder->m_closed_context, path, continues );
-		};
+		listener.m_ready   = member_callback< &EngineDemoRecorder::file_ready >;
+		listener.m_closed  = member_callback< &EngineDemoRecorder::file_closed >;
 		m_engine->set_demo_file_listener( listener );
 	}
 }

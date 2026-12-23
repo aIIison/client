@@ -358,21 +358,8 @@ namespace p2sr::recorded_partner {
 
 	void Replay::play_steps( std::int32_t server_tick, std::int32_t ran, const player_state_t& player,
 	                         body_world_t& world ) {
-		const double        start      = static_cast< double >( m_demo.m_run_start );
-		const double        from       = m_into;
-		const aside_state_t from_aside = m_aside;
-		const auto          stands     = [ & ]( double into ) {
-            const body_step_t step = step_from( into, server_tick, world );
-            if( step.m_choice != body_choice_t::release )
-                return step.m_reason;
-            // our body isn't in the air yet: it doesn't take off.
-            if( player.m_grounded ) {
-                m_into  = from;
-                m_aside = from_aside;
-            } else
-                let_go( step.m_reason, server_tick );
-            return step.m_reason;
-		};
+		const double       start = static_cast< double >( m_demo.m_run_start );
+		const step_start_t before{ m_into, m_aside };
 
 		// while it stood, it was given no commands: it starts with the next one.
 		std::int32_t  played{ };
@@ -381,7 +368,7 @@ namespace p2sr::recorded_partner {
 			const double next  = std::min( m_into + m_rate, std::max( m_stop, m_into ) );
 			const bool   steps = std::floor( start + next ) > std::floor( start + m_into );
 			if( steps )
-				reason = stands( m_into );
+				reason = try_step( m_into, before, server_tick, player.m_grounded, world );
 			if( reason != body_reason_t::none )
 				break;
 			m_into = next;
@@ -399,7 +386,7 @@ namespace p2sr::recorded_partner {
 		// the commands of the next ticks are only given when it takes the next
 		// step. at a link the wait is the link's; the body says why too.
 		if( m_fell == body_reason_t::none && ( m_into < m_stop || m_rate <= 0.0 ) ) {
-			reason  = stands( m_into );
+			reason  = try_step( m_into, before, server_tick, player.m_grounded, world );
 			m_asked = reason == body_reason_t::none && m_rate > 0.0 ? m_into : -1.0;
 			set_stand( reason, server_tick );
 		}
@@ -411,6 +398,20 @@ namespace p2sr::recorded_partner {
 		if( m_rate <= 0.0 && m_fell == body_reason_t::none )
 			set_aside( m_stand == body_reason_t::aside ? m_aside.m_next : m_aside.m_off,
 			           m_stand == body_reason_t::aside );
+	}
+
+	body_reason_t Replay::try_step( double into, const step_start_t& start, std::int32_t server_tick, bool grounded,
+	                                body_world_t& world ) {
+		const body_step_t step = step_from( into, server_tick, world );
+		if( step.m_choice != body_choice_t::release )
+			return step.m_reason;
+		// our body isn't in the air yet: it doesn't take off.
+		if( grounded ) {
+			m_into  = start.m_into;
+			m_aside = start.m_aside;
+		} else
+			let_go( step.m_reason, server_tick );
+		return step.m_reason;
 	}
 
 	body_step_t Replay::step_from( double into, std::int32_t server_tick, body_world_t& world ) {

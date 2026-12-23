@@ -243,18 +243,25 @@ namespace p2sr::recorded_partner {
 		}
 	}
 
+	namespace {
+		// the strike ended at something held then, on a path that isn't a guess.
+		bool on_held( const std::vector< partner_held_t >& held, const demos::laser_strike_t& strike ) noexcept {
+			for( const partner_held_t& span : held ) {
+				path_t object{ };
+				if( !span.m_guessed && strike.m_tick >= span.m_from && strike.m_tick <= span.m_to &&
+				    path_at( span.m_path, strike.m_tick, object ) &&
+				    apart( object.m_position, strike.m_end ) <= laser_reach )
+					return true;
+			}
+			return false;
+		}
+	}
+
 	void strikes_on_held( std::vector< demos::laser_strike_t >& strikes, const std::vector< partner_held_t >& held ) {
-		strikes.erase( std::remove_if(
-		                   strikes.begin( ), strikes.end( ),
-		                   [ & ]( const demos::laser_strike_t& strike ) {
-			                   return std::none_of( held.begin( ), held.end( ), [ & ]( const partner_held_t& span ) {
-				                   path_t object{ };
-				                   return !span.m_guessed && strike.m_tick >= span.m_from &&
-				                          strike.m_tick <= span.m_to && path_at( span.m_path, strike.m_tick, object ) &&
-				                          apart( object.m_position, strike.m_end ) <= laser_reach;
-			                   } );
-		                   } ),
-		               strikes.end( ) );
+		strikes.erase(
+		    std::remove_if( strikes.begin( ), strikes.end( ),
+		                    [ & ]( const demos::laser_strike_t& strike ) { return !on_held( held, strike ); } ),
+		    strikes.end( ) );
 		std::stable_sort( strikes.begin( ), strikes.end( ),
 		                  []( const demos::laser_strike_t& left, const demos::laser_strike_t& right ) {
 			                  return left.m_tick < right.m_tick;

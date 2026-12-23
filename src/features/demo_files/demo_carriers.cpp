@@ -105,23 +105,28 @@ namespace p2sr::demos {
 				entity = { };
 		}
 
+		void use_stretch( const reading_t& reading, carrier_kind_t kind, std::int32_t projected,
+		                  carrier_use_t& use ) noexcept {
+			const entity_t& stretch = reading.m_states[ projected ];
+			use.m_kind              = kind;
+			use.m_projected         = projected;
+			use.m_projector         = stretch.m_owner;
+			use.m_source            = stretch.m_source;
+		}
+
 		// what a robot uses now: a bridge it stands on, else the funnel it
 		// rides; false for neither.
 		bool using_now( const reading_t& reading, const entity_t& player, carrier_use_t& use ) noexcept {
-			const auto take = [ & ]( carrier_kind_t kind, std::int32_t projected ) {
-				const entity_t& stretch = reading.m_states[ projected ];
-				use.m_kind              = kind;
-				use.m_projected         = projected;
-				use.m_projector         = stretch.m_owner;
-				use.m_source            = stretch.m_source;
+			if( player.m_ground >= 0 && reading.m_states[ player.m_ground ].m_class == class_t::wall ) {
+				use_stretch( reading, carrier_kind_t::bridge, player.m_ground, use );
 				return true;
-			};
-			if( player.m_ground >= 0 && reading.m_states[ player.m_ground ].m_class == class_t::wall )
-				return take( carrier_kind_t::bridge, player.m_ground );
+			}
 			for( std::size_t index = 0; player.m_funnel >= 0 && index < max_entities; ++index ) {
 				const entity_t& one = reading.m_states[ index ];
-				if( one.m_class == class_t::beam && one.m_trigger == player.m_funnel )
-					return take( carrier_kind_t::funnel, static_cast< std::int32_t >( index ) );
+				if( one.m_class == class_t::beam && one.m_trigger == player.m_funnel ) {
+					use_stretch( reading, carrier_kind_t::funnel, static_cast< std::int32_t >( index ), use );
+					return true;
+				}
 			}
 			return false;
 		}

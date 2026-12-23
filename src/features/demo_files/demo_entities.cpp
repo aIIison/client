@@ -635,24 +635,27 @@ namespace p2sr::demos {
 			}
 			return true;
 		}
+
+		bool walk_frame( walking_t& walking, const frame_t& frame, entity_packet_fn_t packet, void* context ) {
+			walking.m_failed = !walking.m_entities.read_table_frame( frame );
+			if( frame.m_command == command_signon || frame.m_command == command_packet ) {
+				if( !walk_messages( frame.m_body, frame.m_body_size, &on_walked_message, &walking ) )
+					walking.m_failed = true;
+				else
+					packet( context, walking.m_tick );
+			}
+			return !walking.m_failed;
+		}
 	}
 
 	bool walk_entity_packets( const std::uint8_t* bytes, std::size_t size, DemoEntities& entities,
 	                          entity_packet_fn_t packet, void* context ) {
 		walking_t     walking{ entities, -1, false };
 		demo_header_t header{ };
-		const bool    walked =
-		    parse_header( bytes, size, header ) &&
-		    walk_frames( bytes, size, header_size, false, [ & ]( const frame_t& frame ) {
-			    walking.m_failed = !entities.read_table_frame( frame );
-			    if( frame.m_command == command_signon || frame.m_command == command_packet ) {
-				    if( !walk_messages( frame.m_body, frame.m_body_size, &on_walked_message, &walking ) )
-					    walking.m_failed = true;
-				    else
-					    packet( context, walking.m_tick );
-			    }
-			    return !walking.m_failed;
-		    } );
+		const bool    walked = parse_header( bytes, size, header ) &&
+		                    walk_frames( bytes, size, header_size, false, [ & ]( const frame_t& frame ) {
+			                    return walk_frame( walking, frame, packet, context );
+		                    } );
 		return walked && !walking.m_failed;
 	}
 }

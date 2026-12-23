@@ -169,6 +169,13 @@ namespace p2sr::recorded_partner {
 			return seen;
 		}
 
+		// whether a command ran between the packets around a tick.
+		bool ran_around( const replay_demo_t& demo, const demos::demo_usercmd_t& command, std::int32_t tick ) {
+			const auto         to     = demos::packet_showing( demo.m_packets, tick );
+			const std::int32_t number = command.m_command.m_number;
+			return to != demo.m_packets.end( ) && number > ( to - 1 )->m_acknowledged && number <= to->m_acknowledged;
+		}
+
 		// the uses the host's demo saw do something: each the tick after its command.
 		std::vector< named_t > by_uses( const replay_demo_t& demo, const commands_t& sent,
 		                                std::vector< press_t >& presses ) {
@@ -179,13 +186,6 @@ namespace p2sr::recorded_partner {
 						named.push_back( { ran_on( demo, sent[ index ] ), index, press, false } );
 				}
 			}
-			// whether a command ran between the packets around a tick.
-			const auto around = [ & ]( std::size_t index, std::int32_t tick ) {
-				const auto         to     = demos::packet_showing( demo.m_packets, tick );
-				const std::int32_t number = sent[ index ].m_command.m_number;
-				return to != demo.m_packets.end( ) && number > ( to - 1 )->m_acknowledged &&
-				       number <= to->m_acknowledged;
-			};
 			// each use has the command nearest the tick before it, the nearest pair
 			// first: one that names it, or a press. the game looks for what is used itself
 			// without a name (Race 2's cube), and a map can have the button and what is
@@ -202,11 +202,11 @@ namespace p2sr::recorded_partner {
 				const std::int32_t made = seen[ use ].m_tick - 1;
 				for( std::size_t of = 0; of < named.size( ); ++of ) {
 					if( sent[ named[ of ].m_sent ].m_command.m_used == seen[ use ].m_entity &&
-					    around( named[ of ].m_sent, seen[ use ].m_tick ) )
+					    ran_around( demo, sent[ named[ of ].m_sent ], seen[ use ].m_tick ) )
 						pairs.push_back( { std::abs( named[ of ].m_tick - made ), false, use, of } );
 				}
 				for( std::size_t of = 0; seen[ use ].m_own && of < presses.size( ); ++of ) {
-					if( around( presses[ of ].m_sent, seen[ use ].m_tick ) )
+					if( ran_around( demo, sent[ presses[ of ].m_sent ], seen[ use ].m_tick ) )
 						pairs.push_back( { std::abs( presses[ of ].m_tick - made ), true, use, of } );
 				}
 			}

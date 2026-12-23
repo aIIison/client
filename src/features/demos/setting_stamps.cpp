@@ -84,10 +84,9 @@ namespace p2sr::demos {
 		each_setting( recorded, [ & ]( setting_id_t setting ) { setting_messages( recorded, setting, out ); } );
 	}
 
-	void print_settings( const recorded_settings_t& recorded, print_fn_t print, void* context ) {
-		if( !print )
-			return;
-		each_setting( recorded, [ & ]( setting_id_t setting ) {
+	namespace {
+		void print_setting( const recorded_settings_t& recorded, setting_id_t setting, print_fn_t print,
+		                    void* context ) {
 			std::vector< hashed_file_t > files;
 			const setting_info_t*        info = covered( recorded, setting, files );
 			if( !info )
@@ -100,6 +99,12 @@ namespace p2sr::demos {
 				print( context,
 				       ( std::string( "picture " ) + info->m_name + " = " + file.m_name + " " + hash ).c_str( ) );
 			}
-		} );
+		}
+	}
+
+	void print_settings( const recorded_settings_t& recorded, print_fn_t print, void* context ) {
+		if( !print )
+			return;
+		each_setting( recorded, [ & ]( setting_id_t setting ) { print_setting( recorded, setting, print, context ); } );
 	}
 }

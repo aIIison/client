@@ -362,6 +362,17 @@ namespace p2sr::demos::stamp {
 			report.m_signed = kind == signature::key_kind_t::release ? signed_t::release : signed_t::development;
 		}
 
+		// step 1: the custom data up to the stop, and every frame after it.
+		void sort_frame( const frame_t& frame, bool& stopped, std::vector< frame_t >& data,
+		                 std::vector< frame_t >& after ) {
+			if( stopped )
+				after.push_back( frame );
+			else if( frame.m_command == command_stop )
+				stopped = true;
+			else if( frame.m_command == command_custom_data )
+				data.push_back( frame );
+		}
+
 		// steps 2 and 3 of the check: exactly one PLUGIN_SIGNATURE after the
 		// stop, and its signature holds.
 		void check_end( const std::uint8_t* bytes, std::size_t size, const std::vector< frame_t >& after,
@@ -531,17 +542,11 @@ namespace p2sr::demos::stamp {
 		if( !parse_header( bytes, size, header ) )
 			return false;
 
-		// step 1: the frames up to the stop, and what comes after it.
 		bool                   stopped{ };
 		std::vector< frame_t > after;
 		std::vector< frame_t > data;
 		report.m_demo = walk_frames( bytes, size, header_size, true, [ & ]( const frame_t& frame ) {
-			if( stopped )
-				after.push_back( frame );
-			else if( frame.m_command == command_stop )
-				stopped = true;
-			else if( frame.m_command == command_custom_data )
-				data.push_back( frame );
+			sort_frame( frame, stopped, data, after );
 			return true;
 		} );
 		if( !report.m_demo || !stopped ) {
@@ -571,15 +576,11 @@ namespace p2sr::demos::stamp {
 		return read( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), report );
 	}
 
-	bool run_segments( const std::uint8_t* bytes, std::size_t size, std::vector< std::int32_t >& ticks ) {
-		ticks.clear( );
-		demo_header_t header{ };
-		bool          found{ };
-		if( !parse_header( bytes, size, header ) )
-			return false;
-		walk_frames( bytes, size, header_size, false, [ & ]( const frame_t& frame ) {
+	namespace {
+		// a run's end the client or SourceAutoRecord wrote; its segments replace ticks.
+		bool read_segments( const frame_t& frame, std::vector< std::int32_t >& ticks ) {
 			if( frame.m_command != command_custom_data || frame.m_number != 0 || frame.m_body_size <= cursor_bytes )
-				return true;
+				return false;
 			message_reader_t reader{ frame.m_body, frame.m_body_size, cursor_bytes };
 			std::uint8_t     id{ };
 			std::string      name;
@@ -590,13 +591,26 @@ namespace p2sr::demos::stamp {
 			const bool client = id == plugin_data_id && reader.short_text( name ) && name == client_name &&
 			                    reader.byte( version ) && version == format_version && reader.byte( type ) &&
 			                    type == message_speedrun;
+			if( !legacy && !client )
+				return false;
+
 			std::vector< std::int32_t > read;
-			if( ( legacy || client ) && speedrun_segments( reader, [ & ]( const std::string&, std::int32_t segment ) {
-				    read.push_back( segment );
-			    } ) ) {
-				ticks = std::move( read );
-				found = true;
-			}
+			if( !speedrun_segments( reader,
+			                        [ & ]( const std::string&, std::int32_t segment ) { read.push_back( segment ); } ) )
+				return false;
+			ticks = std::move( read );
+			return true;
+		}
+	}
+
+	bool run_segments( const std::uint8_t* bytes, std::size_t size, std::vector< std::int32_t >& ticks ) {
+		ticks.clear( );
+		demo_header_t header{ };
+		bool          found{ };
+		if( !parse_header( bytes, size, header ) )
+			return false;
+		walk_frames( bytes, size, header_size, false, [ & ]( const frame_t& frame ) {
+			found = read_segments( frame, ticks ) || found;
 			return true;
 		} );
 		return found;

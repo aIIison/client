@@ -43,16 +43,19 @@ namespace p2sr::demos::signature {
 		return release_key;
 	}
 
-	trusted_keys_t trusted_keys( ) noexcept {
-		// worked out once: deriving a public key costs a scalar multiplication.
-		static const trusted_keys_t keys = [] {
+	namespace {
+		trusted_keys_t read_trusted_keys( ) {
 			trusted_keys_t trusted{ };
 			trusted.m_has_release = parse_hex( release_public_key, sizeof( release_public_key ) - 1,
 			                                   trusted.m_release.data( ), trusted.m_release.size( ) );
 			trusted.m_development = public_key( development_seed( ) );
 			return trusted;
-		}( );
+		}
+	}
 
+	trusted_keys_t trusted_keys( ) noexcept {
+		// worked out once: deriving a public key costs a scalar multiplication.
+		static const trusted_keys_t keys = read_trusted_keys( );
 		return keys;
 	}
 

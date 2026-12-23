@@ -750,6 +750,17 @@ namespace p2sr::recorded_partner {
 		return none;
 	}
 
+	namespace {
+		// in the air since its last act there is nowhere to wait, and from its last ground nobody could see
+		// a gate that changed only after it (a packet shows the tick before it): whether to jump is the
+		// body's and the ties' to say.
+		bool nowhere_to_wait( const link_t& link ) noexcept {
+			const bool unseen = link.m_kind == link_kind_t::gate && link.m_side == link_side_t::wait &&
+			                    link.m_made - 1 > link.m_block;
+			return link.m_block < 0 || unseen;
+		}
+	}
+
 	void build_links( replay_demo_t& demo, const demos::map_io_t* io, const demos::robot_track_t* runner,
 	                  const demos::robot_track_t* partner ) {
 		std::vector< link_t >& out = demo.m_links;
@@ -762,17 +773,7 @@ namespace p2sr::recorded_partner {
 		object_links( demo, runner, out );
 		if( io && partner )
 			gel_links( demo, *io, *partner, runner, out );
-		// in the air since its last act there is nowhere to wait, and from its last ground nobody could see
-		// a gate that changed only after it (a packet shows the tick before it): whether to jump is the
-		// body's and the ties' to say.
-		out.erase( std::remove_if( out.begin( ), out.end( ),
-		                           []( const link_t& link ) {
-			                           const bool unseen = link.m_kind == link_kind_t::gate &&
-			                                               link.m_side == link_side_t::wait &&
-			                                               link.m_made - 1 > link.m_block;
-			                           return link.m_block < 0 || unseen;
-		                           } ),
-		           out.end( ) );
+		out.erase( std::remove_if( out.begin( ), out.end( ), &nowhere_to_wait ), out.end( ) );
 		std::stable_sort( out.begin( ), out.end( ),
 		                  []( const link_t& left, const link_t& right ) { return left.m_block < right.m_block; } );
 	}

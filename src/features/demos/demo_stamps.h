@@ -288,6 +288,8 @@ namespace p2sr::demos {
 		void timer_entry( const char* event, const char* fields );
 		void speedrun( bool finished, std::int32_t ticks );
 		void hash_files( );
+		// the libraries' (prefetch).
+		void hash_paths( const std::vector< std::string >& paths );
 		// the loaded libraries the record lists now, each hashed (from the
 		// cache, or now for one the worker hasn't seen; zeros and a reason in
 		// m_missing for one that can't be read); each also joins m_seen.
@@ -309,6 +311,9 @@ namespace p2sr::demos {
 		static void on_timer_reset( void* context, const timer_reset_event_t& event );
 		static void on_timer_finish( void* context, const timer_finish_event_t& event );
 		static void on_cm_timer_stop( void* context, const cm_timer_stop_event_t& event );
+		static void on_restart( void* context, const restart_event_t& event );
+		static void on_level_end( void* context, const level_end_event_t& event );
+		static void on_client_shutdown( void* context, const client_shutdown_event_t& event );
 		static void on_variable( void* context, const char* name, const char* value );
 		static void on_setting( void* context, setting_id_t setting );
 

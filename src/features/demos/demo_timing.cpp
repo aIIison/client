@@ -106,6 +106,21 @@ namespace p2sr::demos {
 			return ticks;
 		}
 
+		// the ticks from the packet before at to at, each shifted by one of view_shifts.
+		std::int32_t shifted_step( const ticks_t& ticks, std::size_t at, std::size_t before, std::size_t shift ) {
+			return ticks[ at ] + view_shifts[ shift ] - ticks[ at - 1 ] - view_shifts[ before ];
+		}
+
+		// the view's velocity from the packet before at to at, step ticks apart
+		// (on the same tick, as over half of one); false when the shifts put it first.
+		bool view_velocity( const std::vector< packet_t >& packets, std::size_t at, std::int32_t step, vector_t& out ) {
+			const vector_t& from = packets[ at - 1 ].m_view;
+			const vector_t& to   = packets[ at ].m_view;
+			const float     part = step > 0 ? 1.0f / static_cast< float >( step ) : 2.0f;
+			out = { ( to.m_x - from.m_x ) * part, ( to.m_y - from.m_y ) * part, ( to.m_z - from.m_z ) * part };
+			return step >= 0;
+		}
+
 		// the ticks the view was really at with each packet: of all the ways to
 		// shift each packet's own by one of view_shifts, the one with the
 		// smallest changes of the view's velocity. worked out packet by packet,
@@ -116,16 +131,6 @@ namespace p2sr::demos {
 			if( packets.size( ) < 3 )
 				return ticks;
 
-			// the velocity from the packet before at to at (on the same tick, as
-			// over half of one); false when the shifts put it first.
-			const auto velocity = [ & ]( std::size_t at, std::size_t before, std::size_t shift, vector_t& out ) {
-				const std::int32_t step = ticks[ at ] + view_shifts[ shift ] - ticks[ at - 1 ] - view_shifts[ before ];
-				const vector_t&    from = packets[ at - 1 ].m_view;
-				const vector_t&    to   = packets[ at ].m_view;
-				const float        part = step > 0 ? 1.0f / static_cast< float >( step ) : 2.0f;
-				out = { ( to.m_x - from.m_x ) * part, ( to.m_y - from.m_y ) * part, ( to.m_z - from.m_z ) * part };
-				return step >= 0;
-			};
 			const auto own_cost = []( std::size_t before, std::size_t shift ) {
 				return change_cost * static_cast< float >( std::abs( view_shifts[ shift ] - view_shifts[ before ] ) ) +
 				       shift_cost * static_cast< float >( std::abs( view_shifts[ shift ] ) );
@@ -135,8 +140,10 @@ namespace p2sr::demos {
 			vector_t moves[ shift_count ][ shift_count ]{ };
 			for( std::size_t before = 0; before < shift_count; ++before ) {
 				for( std::size_t shift = 0; shift < shift_count; ++shift )
-					costs[ before ][ shift ] =
-					    velocity( 1, before, shift, moves[ before ][ shift ] ) ? own_cost( before, shift ) : impossible;
+					costs[ before ][ shift ] = view_velocity( packets, 1, shifted_step( ticks, 1, before, shift ),
+					                                          moves[ before ][ shift ] )
+					                               ? own_cost( before, shift )
+					                               : impossible;
 			}
 
 			std::vector< from_t > came_from( packets.size( ) );
@@ -147,7 +154,7 @@ namespace p2sr::demos {
 					for( std::size_t shift = 0; shift < shift_count; ++shift ) {
 						vector_t& move          = next_moves[ before ][ shift ];
 						next[ before ][ shift ] = impossible;
-						if( !velocity( at, before, shift, move ) )
+						if( !view_velocity( packets, at, shifted_step( ticks, at, before, shift ), move ) )
 							continue;
 
 						for( std::size_t earlier = 0; earlier < shift_count; ++earlier ) {
@@ -237,6 +244,19 @@ namespace p2sr::demos {
 				apart += packets[ at ].m_tick - packets[ at - 1 ].m_tick > 1 ? 1 : 0;
 			return apart * 2 > packets.size( );
 		}
+
+		void take_frame( const frame_t& frame, const std::uint8_t* bytes, std::vector< timed_frame_t >& commands,
+		                 std::vector< packet_t >& packets ) {
+			timed_frame_t command{ frame.m_offset, frame.m_tick, -1 };
+			if( frame.m_command == command_packet ) {
+				command.m_packet = static_cast< std::int32_t >( packets.size( ) );
+				packet_t packet{ frame.m_tick, 0, false, static_cast< std::size_t >( frame.m_info + 4 - bytes ), {} };
+				packet.m_timed = packet_server_tick( frame, packet.m_server );
+				std::memcpy( &packet.m_view, frame.m_info + 4, sizeof( packet.m_view ) );
+				packets.push_back( packet );
+			}
+			commands.push_back( command );
+		}
 	}
 
 	bool even_playback( std::uint8_t* bytes, std::size_t size ) {
@@ -248,18 +268,8 @@ namespace p2sr::demos {
 		bool                         synced{ };
 		const bool whole = walk_frames( bytes, size, header_size, false, [ & ]( const frame_t& frame ) {
 			synced = synced || frame.m_command == command_sync_tick;
-			if( !synced || frame.m_tick <= 0 )
-				return true;
-
-			timed_frame_t command{ frame.m_offset, frame.m_tick, -1 };
-			if( frame.m_command == command_packet ) {
-				command.m_packet = static_cast< std::int32_t >( packets.size( ) );
-				packet_t packet{ frame.m_tick, 0, false, static_cast< std::size_t >( frame.m_info + 4 - bytes ), {} };
-				packet.m_timed = packet_server_tick( frame, packet.m_server );
-				std::memcpy( &packet.m_view, frame.m_info + 4, sizeof( packet.m_view ) );
-				packets.push_back( packet );
-			}
-			commands.push_back( command );
+			if( synced && frame.m_tick > 0 )
+				take_frame( frame, bytes, commands, packets );
 			return true;
 		} );
 		if( !whole || packets.empty( ) )

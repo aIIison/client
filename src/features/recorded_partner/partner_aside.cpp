@@ -160,6 +160,17 @@ namespace p2sr::recorded_partner {
 		return stops( "too long" );
 	}
 
+	namespace {
+		// where the body goes beside its path on the tick after this one.
+		void give_way( aside_state_t& state, body_world_t& world, std::int32_t tick, const vector_t& next ) noexcept {
+			state.m_next       = next;
+			world.m_aside_tick = tick;
+			world.m_aside[ 0 ] = state.m_off;
+			world.m_aside[ 1 ] = next;
+			world.m_way_free   = state.m_free || state.m_through;
+		}
+	}
+
 	body_step_t go_aside( const replay_demo_t& demo, std::int32_t tick, std::int32_t server_tick, aside_state_t& state,
 	                      body_world_t& world ) noexcept {
 		trip_t     trip  = next_trip( demo, tick, world );
@@ -181,14 +192,7 @@ namespace p2sr::recorded_partner {
 		}
 		state.m_through   = state.m_through && tick <= trip.m_until;
 		const bool stands = trip.m_item && tick == trip.m_item->m_stand;
-		const auto give   = [ & ]( const vector_t& next ) {
-            state.m_next       = next;
-            world.m_aside_tick = tick;
-            world.m_aside[ 0 ] = state.m_off;
-            world.m_aside[ 1 ] = next;
-            world.m_way_free   = state.m_free || state.m_through;
-		};
-		give( state.m_off );
+		give_way( state, world, tick, state.m_off );
 		if( moved && !state.m_free ) {
 			const bool wants = is_off( state.m_off ) || tick >= trip.m_item->m_stand ||
 			                   is_off( aside_step( demo, tick, state.m_off, trip ).m_off );
@@ -213,12 +217,12 @@ namespace p2sr::recorded_partner {
 			if( open + outcome_late <= tick )
 				return { body_choice_t::stand, body_reason_t::portals };
 		}
-		give( step.m_off );
+		give_way( state, world, tick, step.m_off );
 		if( ( is_off( state.m_off ) || is_off( step.m_off ) ) && !trips &&
 		    ( step.m_walks || !in_portals( trip, tick ) ) &&
 		    !step_free( demo, tick + 1, offset_by( place_at( demo, tick ), state.m_off ),
 		                offset_by( place_at( demo, step.m_walks ? tick : tick + 1 ), step.m_off ), world ) ) {
-			give( state.m_off );
+			give_way( state, world, tick, state.m_off );
 			if( !on_ground( demo, tick ) )
 				return { body_choice_t::release, body_reason_t::portals };
 			// something came into its way since: it looks for another moment.
