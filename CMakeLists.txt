@@ -215,6 +215,8 @@ add_executable(p2sr_tests
   tests/test_engine.cpp
   tests/test_bridge.cpp
   tests/test_coop_bridge.cpp
+  tests/test_game_config.cpp
+  tests/test_held_values.cpp
   tests/test_world_draw.cpp
   tests/test_entity_fields.cpp
   tests/test_core.cpp

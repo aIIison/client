@@ -36,9 +36,9 @@ namespace p2sr {
 		sources.m_user_folder = m_user_routes.c_str( );
 
 		// the game's console.
-		sources.m_run       = member_callback< &Client::run_command >;
-		sources.m_cvar      = member_callback< &Client::game, &GamePart::variable_value >;
-		sources.m_cvar_text = member_callback< &Client::game, &GamePart::variable_text >;
+		sources.m_run  = member_callback< &Client::run_command >;
+		sources.m_cvar = member_callback< &Client::game, &GamePart::variable_value >;
+		sources.m_held = &m_client->settings( ).m_held_values;
 
 		// the player.
 		sources.m_where  = tools_part_callback< &ToolsPart::where_player >;

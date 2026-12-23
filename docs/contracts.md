@@ -193,7 +193,8 @@ them without hand-written rows.
   and the Settings list shows only `settings` values.
 - `Config`: `load( folder )` (reads `settings.ini` and `state.ini`, or once an older `config.ini`,
   which the first save converts and moves to `backups/`; a bad line is skipped and the rest
-  load; a missing or unusable file keeps the defaults; values for settings not added yet are
+  load; a value that doesn't fit its setting is written back until the setting changes; a
+  missing or unusable file keeps the defaults; values for settings not added yet are
   applied when they are), `save( )` (writes only the values that differ from their defaults, only
   when something changed, on a worker; the Client's alone to call, never a feature's), `add( info )`,
   `find( name )`, `count( )`, `info( id )`, typed getters `toggle` / `integer` / `decimal` /

@@ -156,12 +156,20 @@ namespace p2sr {
 		return option.m_hold == feature_t::count || m_client->feature_active( option.m_hold );
 	}
 
+	bool SettingsPart::held( const game_options::RememberedCvar& option ) const {
+		return option.cvar( ) && m_held_values.holds( settings::held_kind_t::option, option.cvar( ) );
+	}
+
 	void SettingsPart::remember_options( ) {
 		for( std::size_t index = 0; index < game_options::kept_option_count; ++index ) {
 			game_options::RememberedCvar& option = m_remembered[ index ];
 
 			// only its row changes an option the client owns.
 			if( option.owned( ) || !keeps( game_options::kept_options[ index ] ) || !option.cvar( ) )
+				continue;
+
+			// a custom action's value isn't the player's.
+			if( held( option ) )
 				continue;
 
 			// a value out of its range, such as fps_max 0 while load_uncap lifts it, isn't kept.
@@ -173,6 +181,10 @@ namespace p2sr {
 	}
 
 	void SettingsPart::option_changed( const char* variable, float value ) {
+		// a custom action sets it for a while.
+		if( m_held_values.setting( ) )
+			return;
+
 		for( std::size_t index = 0; index < game_options::kept_option_count; ++index ) {
 			game_options::RememberedCvar& option = m_remembered[ index ];
 
@@ -192,7 +204,7 @@ namespace p2sr {
 			if( owned_only && !option.owned( ) )
 				continue;
 
-			if( !keeps( game_options::kept_options[ index ] ) )
+			if( !keeps( game_options::kept_options[ index ] ) || held( option ) )
 				continue;
 
 			// is there a value to set?

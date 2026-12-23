@@ -6,6 +6,7 @@
 #include "feature_table.h"
 #include "routes.h"
 #include "snap_math.h"
+#include "settings/held_values.h"
 #include "settings/row_places.h"
 #include "viewsnap_logic.h"
 
@@ -34,10 +35,7 @@ namespace p2sr::viewsnaps {
 	// pick key after the ':' (route_choice_id).
 	inline constexpr const char* route_row_prefix{ "viewsnap_route_" };
 
-	// kept, never listed (a '.' in the name): the saved values while armed.
-	inline constexpr const char* saved_setting{ "viewsnaps.saved" };
-
-	// where the player's routes were kept before their files (routes_text):
+	// kept, never listed (a '.' in the name). where the player's routes were before their files (routes_text):
 	// a value there moves into the files and the setting empties.
 	inline constexpr const char* routes_setting{ "viewsnaps.routes" };
 
@@ -52,7 +50,7 @@ namespace p2sr::viewsnaps {
 	// the feature's settings, in the Viewsnaps section, as install adds
 	// them (ui_sandbox shows the same).
 	inline constexpr const char* section{ "Viewsnaps" };
-	inline constexpr std::size_t row_count{ 7 };
+	inline constexpr std::size_t row_count{ 6 };
 	const setting_info_t*        rows( ) noexcept;
 
 	// what the HUD hint shows, a card of rows: the title, then one row per
@@ -91,10 +89,8 @@ namespace p2sr::viewsnaps {
 		bool ( *m_run )( void* context, const char* command ){ };
 		bool ( *m_cvar )( void* context, const char* name, float& value ){ };
 
-		// a cvar's text as the engine keeps it ("0.76"): what Arm next snap
-		// saves and Reset mouse sets back verbatim. null or false: the float's
-		// value, as the shortest text that gives it back.
-		bool ( *m_cvar_text )( void* context, const char* name, std::string& text ){ };
+		// keeps the player's own mouse values while a snap is armed; Reset mouse puts them back.
+		settings::HeldValues* m_held{ };
 		void ( *m_toast )( void* context, const char* text, bool warning ){ };
 
 		// where the player is: the place and srconfigs' category for it.
@@ -128,8 +124,7 @@ namespace p2sr::viewsnaps {
 		Viewsnaps& operator=( const Viewsnaps& ) = delete;
 
 		// reads the routes, adds the rows and listens to loads and the
-		// rows; the values saved before a crash come back at the first
-		// frame. false when a setting or listener couldn't be added.
+		// rows. false when a setting or listener couldn't be added.
 		bool install( const sources_t& sources );
 		void remove( );
 
@@ -142,9 +137,6 @@ namespace p2sr::viewsnaps {
 		// p2sr_viewsnap, for the game test: status, arm <step>, or divide <raw x> <raw y> [...], which
 		// says what the live divider makes of these raw reads and where the armed step's view ends up.
 		void command( int count, const char* const* arguments, print_fn_t print, void* context );
-
-		// puts every value back before the game closes.
-		void shutdown( );
 
 		// every map's routes in use: the player's set for a map that has
 		// one, else the base set's.
@@ -266,18 +258,19 @@ namespace p2sr::viewsnaps {
 		// the game's console, and our own setting writes.
 		bool          run( const std::string& command ) const;
 		float         cvar( const char* name, float fallback ) const;
-		std::string   cvar_text( const char* name, float fallback ) const;
 		void          toast( const char* text, bool warning ) const;
 		void          write_setting( setting_id_t setting, const std::string& text );
 		std::uint32_t row_divider( ) const;
 
 		// arming: the player's values are saved before the first step and put back by restore.
-		bool arm( std::size_t step, bool quiet );
-		void arm_next( );
-		void save_mouse( );
-		void restore( );
-		void disarm( );
-		bool load_arms( ) const;
+		bool        arm( std::size_t step, bool quiet );
+		void        arm_next( );
+		std::string own_text( const char* name, float fallback ) const;
+		own_mouse_t own_mouse( ) const;
+		void        hold( const char* name, const std::string& text );
+		void        restore( );
+		void        disarm( );
+		bool        load_arms( ) const;
 
 		// the hint.
 		const char* note( ) const;
@@ -353,11 +346,7 @@ namespace p2sr::viewsnaps {
 		bool            m_from_load{ };   // a map load armed it (p2sr_viewsnap status)
 		hint_view_t     m_view;
 
-		// the player's mouse values.
-		bool          m_saved_on{ };
-		saved_mouse_t m_saved{ };
-		saved_mouse_t m_put_back{ };     // the values the last restore queued
-		bool          m_put_back_on{ };  // no arm read the values since
+		own_mouse_t m_own;  // the mouse as it was before the snap
 
 		// the route editor's open route, and Record snap.
 		std::int32_t m_editing{ -1 };
@@ -372,7 +361,6 @@ namespace p2sr::viewsnaps {
 		setting_id_t m_divider{ invalid_setting };
 		setting_id_t m_auto_arm{ invalid_setting };
 		setting_id_t m_show_hint{ invalid_setting };
-		setting_id_t m_saved_setting{ invalid_setting };
 		setting_id_t m_routes_setting{ invalid_setting };
 		setting_id_t m_picks_setting{ invalid_setting };
 	};

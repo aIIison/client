@@ -2,6 +2,7 @@
 
 #include "config.h"
 #include "console.h"
+#include "custom_actions/step_rows.h"
 #include "demos/demos.h"
 #include "display_format.h"
 #include "events.h"
@@ -350,7 +351,7 @@ namespace p2sr {
 	}
 
 	bool ImportPart::store_step( const custom_actions::step_t& step, const char* value ) {
-		return sar_import::store_row( m_client->config( ), step, value );
+		return custom_actions::store_row( m_client->config( ), step, value );
 	}
 
 	bool ImportPart::placeable( const char* setting ) const {

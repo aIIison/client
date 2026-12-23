@@ -33,6 +33,7 @@
 namespace p2sr::tests {
 	namespace {
 		using custom_actions::step_kind_t;
+		using custom_actions::store_row;
 		using sar_import::action_plan_t;
 		using sar_import::applied_t;
 		using sar_import::apply_plan;
@@ -70,7 +71,6 @@ namespace p2sr::tests {
 		using sar_import::section_t;
 		using sar_import::setting_change_t;
 		using sar_import::skip_t;
-		using sar_import::store_row;
 		using sar_import::undo_import;
 		using sar_import::value_map_t;
 

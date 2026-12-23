@@ -20,6 +20,7 @@ namespace p2sr {
 		constexpr const char* retired_settings[]{
 		    "instant_savestates",      // instant savestates are for one game, never a setting
 		    "recorded_partner_pings",  // the partner always pings and taunts where its runner did
+		    "viewsnaps.saved",         // held_values has them
 		};
 
 		// legacy lines that no setting claims are written under this heading.
@@ -101,12 +102,15 @@ namespace p2sr {
 		std::error_code                    error;
 		bool                               usable = true;
 
-		if( fs::exists( impl.m_folder / settings_file_name, error ) ) {
-			usable = impl.read_ini( settings_file_name, settings_file_version, impl_t::origin_t::settings, lines );
-			usable = impl.read_ini( state_file_name, state_file_version, impl_t::origin_t::state, lines ) && usable;
+		const bool gone   = !fs::exists( impl.m_folder / settings_file_name, error ) && !error;
+		const bool legacy = fs::exists( impl.m_folder / config_file_name, error ) || error;
+
+		if( gone && legacy ) {
+			usable = impl.read_legacy( lines );
 		}
 		else {
-			usable = impl.read_legacy( lines );
+			usable = impl.read_ini( settings_file_name, settings_file_version, impl_t::origin_t::settings, lines );
+			usable = impl.read_ini( state_file_name, state_file_version, impl_t::origin_t::state, lines ) && usable;
 		}
 
 		// use what was read, also when a file had problems.
@@ -119,19 +123,16 @@ namespace p2sr {
 	// (then nothing is written), newer (read, never written) or not a settings file (moved aside).
 	bool Config::impl_t::read_ini( const char* name, std::uint32_t newest, origin_t origin,
 	                               std::vector< kept_line_t >& lines ) {
-		// a save that was cut off left its temporary file.
-		const fs::path  file = m_folder / name;
-		std::error_code error;
-		fs::remove( fs::u8path( file.u8string( ) + ".tmp" ), error );
+		const fs::path   file = m_folder / name;
+		std::string      text;
+		const own_file_t found = read_own_file( file.u8string( ), text );
 
 		// no file yet: everything is at its default.
-		if( !fs::exists( file, error ) && !error )
+		if( found == own_file_t::missing )
 			return true;
 
 		// a file that is there but can't be read must not be written over.
-		std::string text;
-
-		if( error || !read_file( file.u8string( ), text ) ) {
+		if( found == own_file_t::locked ) {
 			m_read_only = true;
 			return false;
 		}
@@ -171,16 +172,15 @@ namespace p2sr {
 	// reads the old config.ini, once, into lines the first save moves.
 	bool Config::impl_t::read_legacy( std::vector< kept_line_t >& lines ) {
 		// no old file: a first start.
-		const fs::path  file = m_folder / config_file_name;
-		std::error_code error;
+		const fs::path   file = m_folder / config_file_name;
+		std::string      text;
+		const own_file_t found = read_own_file( file.u8string( ), text );
 
-		if( !fs::exists( file, error ) && !error )
+		if( found == own_file_t::missing )
 			return true;
 
 		// a file that is there but can't be read must not be written over.
-		std::string text;
-
-		if( error || !read_file( file.u8string( ), text ) ) {
+		if( found == own_file_t::locked ) {
 			m_read_only = true;
 			return false;
 		}
@@ -259,7 +259,7 @@ namespace p2sr {
 	}
 
 	// puts the file's values for this entry in place: its own line, and its lines by place in file order. a
-	// value of the wrong type or out of range is dropped and the entry keeps what it had.
+	// value of the wrong type or out of range is set aside for the next save and the entry keeps what it had.
 	void Config::impl_t::apply_lines( entry_t& entry, const std::vector< kept_line_t >& lines ) {
 		for( const kept_line_t& kept : lines ) {
 			const ini_line_t& line = kept.m_line;
@@ -270,8 +270,10 @@ namespace p2sr {
 			double      value{ };
 			std::string text;
 
-			if( !read_value( entry.m_info, line, value, text ) )
+			if( !read_value( entry.m_info, line, value, text ) ) {
+				entry.m_unfit.push_back( line );
 				continue;
+			}
 
 			// a value for one place, or the setting's own?
 			if( !line.m_place.empty( ) )
@@ -468,7 +470,7 @@ namespace p2sr {
 
 	// whether the file has a line for the entry.
 	bool Config::impl_t::written( const entry_t& entry ) {
-		return !at_default( entry ) || !entry.m_variants.empty( );
+		return !at_default( entry ) || !entry.m_variants.empty( ) || !entry.m_unfit.empty( );
 	}
 
 	// the name = value lines of an entry; key is the name as written.
@@ -488,6 +490,10 @@ namespace p2sr {
 			append_value( out, entry.m_info, variant.m_value, variant.m_text );
 			out += '\n';
 		}
+
+		// the lines that don't fit it, as they were read.
+		for( const ini_line_t& line : entry.m_unfit )
+			append_kept( out, line, key );
 	}
 
 	// a value as the file writes it: toggles as on or off, choices bare.
@@ -525,6 +531,15 @@ namespace p2sr {
 	bool Config::save( ) {
 		// is there a folder we may write to, and something new to write?
 		impl_t& impl = *m_impl;
+
+		if( impl.m_failed.exchange( false ) ) {
+			impl.m_dirty = true;
+
+			// the failed save may have owed the move of config.ini.
+			std::error_code error;
+			impl.m_migrate = impl.m_migrate || fs::exists( impl.m_folder / config_file_name, error );
+		}
+
 		if( impl.m_folder.empty( ) || impl.m_read_only || !impl.m_dirty )
 			return false;
 
@@ -584,7 +599,8 @@ namespace p2sr {
 				m_writing     = true;
 			}
 
-			write( job );
+			if( !write( job ) )
+				m_failed = true;
 
 			// a load may be waiting for this.
 			{
@@ -596,21 +612,26 @@ namespace p2sr {
 		}
 	}
 
-	void Config::impl_t::write( const job_t& job ) {
+	bool Config::impl_t::write( const job_t& job ) {
 		const fs::path settings_file = job.m_folder / settings_file_name;
 		const fs::path state_file    = job.m_folder / state_file_name;
 
 		// one file failing doesn't keep the other from being written.
 		const bool settings = write_file_durable( settings_file.u8string( ), job.m_settings );
 		const bool state    = write_file_durable( state_file.u8string( ), job.m_state );
-		if( !job.m_migrate || !settings || !state )
-			return;
+		if( !settings || !state )
+			return false;
+
+		if( !job.m_migrate )
+			return true;
 
 		// both new files are on disk: the old one goes into backups/.
 		std::error_code error;
 		const fs::path  backup = backup_path( job.m_folder, job.m_legacy_version );
 		fs::create_directories( backup.parent_path( ), error );
 		fs::rename( job.m_folder / config_file_name, backup, error );
+
+		return true;
 	}
 
 	// waits for a save in flight, before the files are read and when the client stops.

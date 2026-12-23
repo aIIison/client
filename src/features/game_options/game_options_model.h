@@ -323,6 +323,9 @@ namespace p2sr::game_options {
 		// the other way: what find( ) knows an option by; null for none.
 		const char* name_of( std::size_t option ) const noexcept;
 
+		// whether the game keeps the option in its video config, which mat_savechanges writes.
+		static bool in_video_config( std::size_t option ) noexcept;
+
 		// key rows: capture waits for the next key. Escape cancels it (the game ignores binds on Escape); a
 		// key the engine can name is added to the action's keys, and whatever else the key does stays.
 		bool begin_capture( std::size_t option );
@@ -405,6 +408,9 @@ namespace p2sr::game_options {
 		// or 1, a choice its value. reads the game first. false for a key row, Resolution, Display mode, or an option
 		// the game doesn't have.
 		bool current_text( std::size_t option, std::string& text );
+
+		// the number the option's last change sent the game.
+		bool sent_text( std::size_t option, std::string& text ) const;
 
 		// a number bind's key going down or up, for a game option: the value
 		// settings::press_value gives, as typing it.

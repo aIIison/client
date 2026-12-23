@@ -2,6 +2,7 @@
 
 #include "config.h"
 #include "console.h"
+#include "custom_actions/step_rows.h"
 #include "demos_part.h"
 #include "events.h"
 #include "feature_table.h"
@@ -310,11 +311,22 @@ namespace p2sr {
 		targets.m_write   = settings_callback< &SettingsPart::write_step >;
 		targets.m_command = member_callback< &Client::run_command >;
 
+		// what goes back once a toggle or a hold ends.
+		targets.m_sent = settings_callback< &SettingsPart::sent_text >;
+		targets.m_held = &m_held_values;
+
 		// a key remap, and where the player is, for an action's condition.
 		targets.m_remapping = settings_callback< &SettingsPart::filter_keys >;
 		targets.m_possible  = rows_callback< &settings::FeatureSettings::context >;
 
 		m_custom_actions.set_targets( targets );
+
+		// their values from before, kept through a crash.
+		const settings::held_sources_t held{ m_client, settings_callback< &SettingsPart::read_held >,
+		                                     settings_callback< &SettingsPart::send_held > };
+
+		m_client->require( m_held_values.install( m_client->config( ), held ),
+		                   "held values: the config refused their setting" );
 
 		// load the player's actions.
 		const bool installed = m_custom_actions.install( m_client->config( ), m_client->user_data( ) );
@@ -334,6 +346,48 @@ namespace p2sr {
 	bool SettingsPart::write_step( const custom_actions::step_t& step, const char* value ) {
 		return custom_actions::write_step( m_client->config( ), m_settings.model( ), m_game_options.model( ), step,
 		                                   value );
+	}
+
+	bool SettingsPart::sent_text( const custom_actions::step_t& step, std::string& text ) {
+		return custom_actions::sent_text( m_client->config( ), m_game_options.model( ), step, text );
+	}
+
+	bool SettingsPart::read_held( settings::held_kind_t kind, const char* name, std::string& text ) {
+		if( kind == settings::held_kind_t::row )
+			return read_step( { custom_actions::step_kind_t::setting, name, "" }, text );
+
+		const GamePart& game = m_client->game( );
+
+		if( game.variable_text( name, text ) )
+			return true;
+
+		// a row with a command of the client's behind it.
+		float value{ };
+
+		if( !game.variable_value( name, value ) )
+			return false;
+
+		text = format_decimal( value );
+		return true;
+	}
+
+	bool SettingsPart::send_held( settings::held_kind_t kind, const char* name, const char* text, bool locks ) {
+		if( kind == settings::held_kind_t::row ) {
+			const custom_actions::step_t step{ custom_actions::step_kind_t::setting, name, "" };
+
+			return locks ? write_step( step, text ) : custom_actions::store_row( m_client->config( ), step, text );
+		}
+
+		if( !m_client->run_command( ( std::string{ name } + " \"" + text + "\"" ).c_str( ) ) )
+			return false;
+
+		// the video options are in a file of their own.
+		const game_options::GameOptionsModel& options = m_game_options.model( );
+
+		if( options.in_video_config( options.find( name ) ) )
+			m_client->run_command( "mat_savechanges" );
+
+		return true;
 	}
 
 	void SettingsPart::filter_keys( bool active ) {
@@ -366,8 +420,7 @@ namespace p2sr {
 		          events.add_listener< level_end_event_t >( settings_callback< &SettingsPart::level_ended >, m_client );
 
 		// the game's end, and the mode.
-		listens = listens && events.add_listener< client_shutdown_event_t >(
-		                         settings_callback< &SettingsPart::give_cvars_back >, m_client );
+		listens = listens && install_game_config( );
 
 		listens = listens && events.add_listener< mode_changed_event_t >(
 		                         settings_callback< &SettingsPart::mode_changed >, m_client );
@@ -436,6 +489,7 @@ namespace p2sr {
 	}
 
 	void SettingsPart::level_started( const level_start_event_t& event ) {
+		m_held_values.end_record( );
 		follow_play( event.m_map, true, std::string{ "level " } + event.m_map + " started" );
 		follow_funnel( );
 	}
@@ -450,6 +504,12 @@ namespace p2sr {
 
 		follow_play( "", false, "level ended" );
 		follow_crosshair_lock( false, true );
+
+		m_held_values.look( );
+
+		// the load that follows hides the write. a demo may set what it likes.
+		if( !m_client->game_state( ).m_demo_playback )
+			m_client->game( ).m_engine.game_config( ).write_changes( false );
 	}
 
 	void SettingsPart::mode_changed( const mode_changed_event_t& ) {
@@ -471,12 +531,6 @@ namespace p2sr {
 
 	void SettingsPart::run_finished( const timer_finish_event_t& ) {
 		follow_crosshair_lock( );
-	}
-
-	// the player's own cvar values go back while the game still writes its config.
-	void SettingsPart::give_cvars_back( const client_shutdown_event_t& ) {
-		m_cvar_rows.restore( );
-		m_client->tools( ).m_viewsnaps.shutdown( );
 	}
 
 	// SAR's sar_load_delay, in coop only. this runs inside the engine's end of the load, so the next

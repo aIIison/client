@@ -154,7 +154,7 @@ namespace p2sr {
 	}
 
 	// the client's old key settings become game binds. at the first frame it would be too
-	// early: the game's config runs a little later and starts with unbindall.
+	// early: the game's config runs a second time a little later and starts with unbindall.
 	void RunPart::move_old_keys_once( ) {
 		SettingsPart& settings = m_client->settings( );
 

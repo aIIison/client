@@ -55,8 +55,7 @@ own mouse moves the view:
 2. **Snap.** The player looks up or down to the clamp (or the known yaw), then moves the mouse
    until one count on each axis lands.
 3. **Next / reset.** Next arms the following step of the route; reset restores every saved value.
-   The saved values are kept in the config like Load rules keep theirs, so a crash while armed
-   restores them at the next start.
+   They are kept through a crash and shared with the custom actions (`settings/held_values.h`).
 
 ### Where the divider lives
 

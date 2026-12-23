@@ -272,6 +272,7 @@ namespace p2sr::hud {
 		std::vector< setting_id_t > m_moved;
 		bool                        m_dirty{ };
 		bool                        m_file{ };
+		bool                        m_locked{ };  // the file is there but couldn't be read: never written
 		bool                        m_migrating{ };
 		bool                        m_holding{ };
 

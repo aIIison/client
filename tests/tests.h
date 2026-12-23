@@ -26,6 +26,8 @@ namespace p2sr::tests {
 	test_table_t engine_tests( ) noexcept;
 	test_table_t bridge_tests( ) noexcept;
 	test_table_t coop_bridge_tests( ) noexcept;
+	test_table_t game_config_tests( ) noexcept;
+	test_table_t held_values_tests( ) noexcept;
 	test_table_t world_draw_tests( ) noexcept;
 	test_table_t entity_fields_tests( ) noexcept;
 	test_table_t core_tests( ) noexcept;

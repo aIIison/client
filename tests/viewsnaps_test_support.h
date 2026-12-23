@@ -1,8 +1,10 @@
 #pragma once
 
+#include "settings/held_values.h"
 #include "test_support.h"
 #include "viewsnaps/routes.h"
 #include "viewsnaps/srconfigs_routes.h"
+#include "viewsnaps/viewsnap_logic.h"
 
 #include <cmath>
 #include <string>
@@ -49,4 +51,22 @@ namespace p2sr::tests {
 	inline bool close( float left, float right, float within = 0.0001f ) {
 		return std::fabs( left - right ) <= within;
 	}
+
+	// the held values of a rig, read and set by the functions its snaps use.
+	template < auto run, auto cvar >
+	struct rig_values_t {
+		static bool read( void* rig, settings::held_kind_t, const char* name, std::string& text ) {
+			float value{ };
+
+			if( !cvar( rig, name, value ) )
+				return false;
+
+			text = value_text( value );
+			return true;
+		}
+
+		static bool send( void* rig, settings::held_kind_t, const char* name, const char* text, bool ) {
+			return run( rig, ( std::string{ name } + " " + text ).c_str( ) );
+		}
+	};
 }
