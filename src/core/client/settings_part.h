@@ -15,7 +15,10 @@
 #include "update_check/update_check.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <string>
+#include <vector>
 
 namespace p2sr {
 
@@ -25,7 +28,8 @@ namespace p2sr {
 		explicit SettingsPart( Client* client ) : m_client( client ) {
 		}
 
-		// the install steps, in the order Client runs them.
+		// -- the install steps, in the order Client runs them --
+
 		void install_options( );
 		void install_rows( );
 		void install_row_menu( );
@@ -34,57 +38,144 @@ namespace p2sr {
 		void install_screen( );
 		void add_import_button( );
 		void install_menu_sounds( );
+		void install_about_page( );  // after every other page; it shows the update check's answer
+		void install_preload( );
 		void install_game_options( );
 		void install_custom_actions_page( );
 		void follow_held_keys( );
-		// Settings > About, after every other page, and the update check that fills its line.
-		void install_about_page( );
-		void install_preload( );
 		void add_commands( );
 
-		// settings_options.cpp: keeps the live values of the options the game
-		// doesn't (game_options::kept_options) in the client's config, and sets
-		// them again once the fixes installed, and the ones the client owns at
-		// every level start too.
-		void remember_options( );
-		void restore_options( bool owned_only );
-		// a Video page row set variable: kept at once, not only at the next
-		// level start (load_uncap's 0 can still hold fps_max then).
-		void option_changed( const char* variable, float value );
-		bool keeps( const game_options::kept_option_t& option ) const;
+		// -- the feature rows (settings_part.cpp) --
 
-		// a kept option's value by place goes to its cvar as it starts or stops
-		// standing in for the player's, which comes back, once a load is over
-		// (placed_options_frame, listening only until then).
-		static void follow_placed_option( void* client, setting_id_t setting );
-		static void placed_options_frame( void* client, const frame_event_t& event );
+		settings::FeatureSettings::sources_t row_sources( ) const;
 
-		// a key that runs several commands lets go of all of them; in a Run mode
-		// demo each press and release that ran Action commands is recorded with
-		// them (stamp_key).
-		static void held_keys_frame( void* client, const frame_event_t& event );
-		void        stamp_key( std::int32_t code, bool pressed );
+		void        apply_row( feature_t which, int value, bool chosen );
+		const char* unavailable_reason( feature_t which ) const;
+		const char* row_need( feature_t which ) const;
+		const char* row_lock( const char* setting ) const;
+		bool        run_allowed( feature_t which ) const;
+		void        set_performance( bool on );
+		void        follow_coop_session( const frame_event_t& event );
 
-		// settings_pages.cpp: the Session settings rows of the tools that act when used.
-		bool add_tool_rows( );
-		bool add_switch_rows( );
-		bool add_slot_rows( );
-		// Run mode: Switch to Practice on each Settings section with
-		// practice-only rows; Practice takes them away.
-		void        practice_headings( );
-		static void preload_frame( void* client, const frame_event_t& event );
+		// -- each row's menu: its values by place and its binds (settings_part.cpp) --
+
+		bool list_place( setting_id_t setting, std::size_t index, char* label, std::size_t size );
+		void edit_place( setting_id_t setting, std::int32_t index );
+		void bind_row( setting_id_t setting, settings::bind_kind_t kind );
+		bool bound_keys( setting_id_t setting, settings::bind_kind_t kind, char* keys, std::size_t size );
+		bool unbind_row( setting_id_t setting, settings::bind_kind_t kind );
+
+		// -- the custom actions' steps, and the imports' (settings_part.cpp) --
+
+		bool read_step( const custom_actions::step_t& step, std::string& value );
+		bool write_step( const custom_actions::step_t& step, const char* value );
+		void filter_keys( bool active );  // a key remap takes keys only while one is on
+
+		// -- where the player is, which the values by place follow (settings_part.cpp) --
+
+		using place_changes_t = std::vector< settings::FeatureSettings::place_change_t >;
+
+		// map: "" at the menu. started: its level runs, so who plays which colour is known.
+		settings::play_t play_at( const char* map, bool started ) const noexcept;
+
+		// trigger is what made the values change, for the demo that records them.
+		void follow_play( const char* map, bool started, const std::string& trigger );
+		void stamp_places( const place_changes_t& changes, const std::string& trigger );
+
+		void map_loaded( const map_loaded_event_t& event );
+		void level_started( const level_start_event_t& event );
+		void level_ended( const level_end_event_t& );
+		void mode_changed( const mode_changed_event_t& );
+		void run_reset( const timer_reset_event_t& );
+		void run_finished( const timer_finish_event_t& );
+		void give_cvars_back( const client_shutdown_event_t& );
+
+		void wait_load_delay( const char* map );
 
 		// the player funnel follows its row, the mode and the map.
 		void follow_funnel( );
 
-		// the Crosshair section's lock: locked while a map is loaded, and for a
-		// whole Run mode attempt, whose rows keep the place they had
-		// (crosshair_attempt) across its maps until it ends. called at the map
-		// events (in_map, map_change: a map loaded or a level ended), the timer's
-		// reset and finish and mode changes (the state's).
+		// the Crosshair section is locked while a map is loaded, and for a whole Run mode attempt,
+		// whose rows keep the place they had across its maps (crosshair_attempt). map_change: a map
+		// loaded or a level ended.
 		bool crosshair_attempt( ) const noexcept;
 		void follow_crosshair_lock( bool in_map, bool map_change );
 		void follow_crosshair_lock( );
+
+		// -- the options the game forgets, which the client keeps (settings_options.cpp) --
+
+		// the live values go into the client's config, and come back once the fixes installed.
+		// owned_only: at a level start, only the ones the client owns.
+		void remember_options( );
+		void restore_options( bool owned_only );
+		bool keeps( const game_options::kept_option_t& option ) const;
+
+		// a Video page row set variable: kept at once, not only at the next level start.
+		void option_changed( const char* variable, float value );
+
+		// a kept option's value by place goes to its cvar as it starts or stops standing in for the
+		// player's, once a load is over (send_placed_options, listening only until then).
+		void place_option( setting_id_t setting );
+		void keep_players_value( std::size_t index );
+		void send_placed_options( const frame_event_t& event );
+
+		// -- the keys (settings_options.cpp) --
+
+		// a key that runs several commands lets go of all of them, and a Run mode demo records the
+		// Action commands it ran (stamp_key).
+		void release_keys( const frame_event_t& event );
+		void key_moved( std::int32_t code, bool pressed, bool stamps );
+		void stamp_key( std::int32_t code, bool pressed );
+
+		// -- the Session settings rows of the tools that act when used (settings_pages.cpp) --
+
+		bool add_tool_rows( );
+		bool add_switch_rows( );
+		bool add_slot_rows( );
+		bool add_tool_row( settings::row_tool_t tool );
+
+		// Run mode: Switch to Practice on each section with practice-only rows, and the restart that
+		// changes instant savestates in Practice mode.
+		void practice_headings( );
+		void savestate_heading( );
+		bool in_run_mode( ) const;
+		bool restart_savestates( );
+
+		bool restart_segment( );
+		void toggle_noclip( std::int32_t );
+		void toggle_timescale( std::int32_t );
+		void toggle_split_loop( std::int32_t );
+		void toggle_bookmark_loop( std::int32_t );
+		void savestate_action( std::int32_t action );
+		void bookmark_action( std::int32_t action );
+		void set_slot_serial( std::int32_t );
+		void toggle_partner( std::int32_t );
+		bool partner_plays( ) const;
+
+		// -- the pages (settings_pages.cpp) --
+
+		game_options::sources_t game_option_sources( ) const;
+
+		bool        video_mode( game_options::video_mode_t& mode ) const;
+		bool        setting_text( const char* setting, const char*& label, const char*& description ) const;
+		const char* setting_section( const char* setting ) const;
+
+		bool custom_action_at( std::size_t index, char* command, std::size_t command_size, char* name,
+		                       std::size_t name_size ) const;
+		bool key_remap_at( std::size_t index, game_options::key_remap_t& remap ) const;
+		bool move_key_remap( std::uint32_t action, std::size_t step, std::int32_t code );
+
+		std::vector< custom_actions::step_row_t > step_rows( );
+		std::string                               key_labels( const char* command );
+
+		void play_menu_sound( ui_sound_t sound, const char* file, float volume );
+		void preload_pages( );
+
+		// -- the listeners Client removes by name at shutdown --
+
+		static void follow_placed_option( void* client, setting_id_t setting );
+		static void held_keys_frame( void* client, const frame_event_t& event );
+		static void preload_frame( void* client, const frame_event_t& event );
 
 		Client* m_client{ };
 
@@ -105,9 +196,8 @@ namespace p2sr {
 		// game restarts, in game_options::kept_options' order.
 		std::array< game_options::RememberedCvar, game_options::kept_option_count > m_remembered;
 
-		// which of them a value by place holds now, and which still go to the
-		// game: a few frames after a load, once load_uncap gave the FPS cap back
-		// (its command runs after any queued before it).
+		// which of them a value by place holds now, and which still go to the game: a few frames after
+		// a load, once load_uncap gave the FPS cap back (its command runs after any queued before it).
 		std::array< bool, game_options::kept_option_count > m_placed_options{ };
 		std::array< bool, game_options::kept_option_count > m_placed_pending{ };
 		static constexpr std::uint32_t                      placed_settle_frames{ 4 };
@@ -124,5 +214,9 @@ namespace p2sr {
 		custom_actions::CustomActions     m_custom_actions;
 		custom_actions::CustomActionsPage m_custom_actions_page;
 	};
+
+	// a callback that calls the settings: settings_callback< &SettingsPart::read_step >.
+	template < auto... path >
+	inline constexpr auto settings_callback = member_callback< &Client::settings, path... >;
 
 }

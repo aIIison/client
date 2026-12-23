@@ -15,222 +15,324 @@
 #include <cstddef>
 #include <cstdint>
 
+// the HUD, its layout editor and the custom crosshair: what they read from the client.
 namespace p2sr {
 
 	namespace {
 		// the HUD's timer element; without it the HUD has nothing to show.
 		constexpr const char* hud_document{ "screens/hud/timer.rml" };
 
-		std::size_t take_latencies( void* context, bool delay, bool render, latency_reading_t* out, std::size_t max ) {
-			FrameMetrics* metrics = static_cast< Client* >( context )->game( ).m_frame_metrics.get( );
-			if( metrics )
-				metrics->set_live( delay );
-			vulkan_layer( ).set_live_timings( render );
-			const std::size_t count = metrics && delay ? metrics->take_latencies( out, max ) : 0;
-			return count + ( render ? vulkan_layer( ).take_render_times( out + count, max - count ) : 0 );
-		}
-
-		// what the HUD reads.
-		bool start_hud( Client& client ) {
-			hud::hud_sources_t sources{ };
-			sources.m_ui       = &client.ui( );
-			sources.m_config   = &client.config( );
-			sources.m_events   = &client.events( );
-			sources.m_store    = &client.store( );
-			sources.m_timer    = client.feature_available( feature_t::cm_timer ) ? &client.run( ).m_timer : nullptr;
-			sources.m_attempts = &client.run( ).m_attempts;
-			sources.m_link = client.feature_available( feature_t::coop_link ) ? &client.coop( ).m_coop_link : nullptr;
-			sources.m_triggers  = &client.tools( ).m_triggers;
-			sources.m_user_data = client.user_data( ).c_str( );
-
-			// the coop connection element reads the engine's net channel.
-			sources.m_connection =
-			    member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::coop_connection >;
-			sources.m_connection_context = &client;
-
-			// a demo's values come from its file, when the client started it.
-			sources.m_demo_player_context = &client;
-			sources.m_demo_player         = []( void* context ) {
-                auto& client = *static_cast< Client* >( context );
-                if( !client.demos( ).m_playback.own_demo( ) )
-                    return player_state_t{ };
-                return client.demos( ).m_demo_values.at( client.demos( ).m_demo_start_engine.playback_tick( ) );
-			};
-
-			// the position's eye: the view offset of the player it shows.
-			sources.m_view_offset =
-			    member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::player_view_offset >;
-			sources.m_view_offset_context = &client;
-
-			// the performance overlay's latencies: the frame trace's
-			// input delay and the Vulkan layer's render time, timed only
-			// while the overlay shows them.
-			sources.m_latency_context = &client;
-			sources.m_latency         = &take_latencies;
-			return client.hud( ).m_hud.install( sources );
-		}
-
-		// the portal gun this split-screen player holds.
-		bool held_portal_gun( void* context, std::int32_t slot, crosshair::quickhud_state_t& out ) {
-			EngineBridge::portal_gun_t gun{ };
-			if( !static_cast< Client* >( context )->game( ).m_engine.portal_gun( slot, gun ) )
-				return false;
-			out.m_held          = gun.m_held;
-			out.m_can_fire[ 0 ] = gun.m_can_fire[ 0 ];
-			out.m_can_fire[ 1 ] = gun.m_can_fire[ 1 ];
-			out.m_placed[ 0 ]   = gun.m_placed[ 0 ];
-			out.m_placed[ 1 ]   = gun.m_placed[ 1 ];
-			return true;
-		}
-
-		// the screens open_hud_editor closed come back.
-		void hud_editor_closed( void* context, bool ) {
-			auto& client = *static_cast< Client* >( context );
-
-			// the menu only while the game is still at it; the pause menu
-			// closes itself at its next frame if the game was resumed meanwhile.
-			if( ( client.hud( ).m_hud_editor_return & 1u ) && client.game_state( ).m_map[ 0 ] == '\0' )
-				client.ui( ).open( menu::MenuScreen::screen_id );
-			if( client.hud( ).m_hud_editor_return & 2u )
-				client.menus( ).m_pause.open( );
-			if( client.hud( ).m_hud_editor_return & 4u )
-				client.settings( ).m_settings.open( );
-			client.hud( ).m_hud_editor_return = 0;
-		}
+		// what the HUD and the crosshair ask the game's engine.
+		template < auto function >
+		constexpr auto engine_callback = member_callback< &Client::game, &GamePart::m_engine, function >;
 	}
 
-	// the custom crosshair and portal indicator: screen rects in the
-	// overlay, the held portal gun from the bridge (each split-screen
-	// robot's, and each view's centre), the window's height, and a live preview
-	// on the Crosshair section's heading.
-	void HudPart::update_stock_crosshair( ) {
-		m_client->game( ).m_fixes.stock_crosshair(
-		    m_crosshair.drawing_crosshair( ), m_crosshair.hiding_brackets( ),
-		    m_crosshair.resolution( ) ? static_cast< int >( crosshair::resolution_height ) : 0 );
-	}
-
-	void HudPart::install_crosshair( ) {
-		crosshair::crosshair_sources_t sources{ };
-		sources.m_events     = &m_client->events( );
-		sources.m_config     = &m_client->config( );
-		sources.m_draw       = m_client->game( ).m_screen_lines ? &m_client->game( ).m_engine.world_draw( ) : nullptr;
-		sources.m_portal_gun = &held_portal_gun;
-
-		// Scale with resolution scales with the window's height.
-		sources.m_window_height = []( void* context ) {
-			view_matrix_t matrix{ };
-			float         width{ }, height{ };
-			return static_cast< Client* >( context )->game( ).m_engine.view( matrix, width, height ) ? height : 0.0f;
-		};
-		sources.m_game_draws = []( void* context, std::int32_t slot ) {
-			bool shown = true;
-			static_cast< Client* >( context )->game( ).m_engine.crosshair_drawn( slot, shown );
-			return shown;
-		};
-
-		// the player's hud_quickinfo, only read; found once.
-		sources.m_quickinfo = []( void* context ) {
-			static const con_var_t* quickinfo{ };
-			if( !quickinfo )
-				quickinfo = static_cast< const Client* >( context )->game( ).m_engine.find_variable( "hud_quickinfo" );
-			return !quickinfo || quickinfo->value_integer( ) != 0;
-		};
-		sources.m_set_preview = []( void* context, const char* source ) {
-			static_cast< Client* >( context )->settings( ).m_settings.set_heading_image( crosshair::section, source );
-		};
-
-		// the pictures: PNGs from <user data>/crosshairs, drawn by a
-		// HUD document; the folder is listed again while Settings is open.
-		sources.m_settings_open = []( void* context ) {
-			return static_cast< Client* >( context )->ui( ).showing( settings::SettingsScreen::screen_id );
-		};
-
-		// hiding the portal indicator hides the stock brackets too, and
-		// Scale with resolution sizes the stock crosshair too.
-		sources.m_stock_changed = []( void* context ) {
-			static_cast< Client* >( context )->hud( ).update_stock_crosshair( );
-		};
-		sources.m_controlled_slot =
-		    member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::controlled_slot >;
-		sources.m_view_centre = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::split_view_centre >;
-		sources.m_ui          = m_client->game( ).m_render.installed( ) ? &m_client->ui( ) : nullptr;
-		sources.m_user_data   = m_client->user_data( ).c_str( );
-		sources.m_context     = m_client;
-		const bool  ready     = m_crosshair.install( sources );
-		const char* why       = m_client->game( ).m_screen_lines
-		                            ? "the custom crosshair couldn't start: its settings or listeners were refused"
-		                            : "the custom crosshair is unavailable: world drawing is";
-		m_client->require( feature_t::custom_crosshair, ready, why );
-
-		m_client->require( feature_t::custom_quickhud, ready, why );
-		if( ready && sources.m_ui && !m_crosshair.folder( ).empty( ) )
-			m_client->settings( ).m_settings.set_heading_button(
-			    crosshair::section, "Open folder",
-			    member_callback< &Client::hud, &HudPart::m_crosshair, &crosshair::Crosshair::open_folder >, m_client );
-
-		// the colours take two more digits for their opacity: the
-		// picker's alpha strip edits them.
-		for( const char* colour : { crosshair::colour_setting, crosshair::blue_setting, crosshair::orange_setting } )
-			m_client->settings( ).m_settings.set_colour_alpha( colour, nullptr );
-	}
+	// -- the HUD --
 
 	void HudPart::install_hud( ) {
-		// the HUD draws the timer, speed, inputs and run status over gameplay.
-		m_client->require_ui( feature_t::hud, hud_document, &start_hud );
+		// the timer, speed, inputs and run status over gameplay.
+		m_client->require_ui( feature_t::hud, hud_document,
+		                      []( Client& client ) { return client.hud( ).start_hud( ); } );
 
-		// the fullgame timer's own HUD element joins the HUD's registry.
-		if( m_client->feature_available( feature_t::hud ) && m_client->feature_available( feature_t::autosplitter ) )
-			m_client->require( m_fullgame_hud.install( m_client->ui( ), m_client->events( ), m_hud.registry( ),
-			                                           m_client->run( ).m_fullgame ),
+		// the elements below join the HUD, so they need it.
+		if( !m_client->feature_available( feature_t::hud ) )
+			return;
+
+		// the fullgame timer's own element.
+		if( m_client->feature_available( feature_t::autosplitter ) ) {
+			const bool installed = m_fullgame_hud.install( m_client->ui( ), m_client->events( ), m_hud.registry( ),
+			                                               m_client->run( ).m_fullgame );
+
+			m_client->require( installed,
 			                   "the fullgame HUD element couldn't start: the UI refused its document or data" );
+		}
 
-		// the viewsnap hint joins the HUD's registry.
-		if( m_client->feature_available( feature_t::hud ) )
-			m_client->require( m_viewsnap_hud.install( m_client->ui( ), m_hud.registry( ) ),
-			                   "the viewsnap hint couldn't start: the UI refused its document or data" );
+		// the viewsnap hint.
+		const bool hint_installed = m_viewsnap_hud.install( m_client->ui( ), m_hud.registry( ) );
+
+		m_client->require( hint_installed, "the viewsnap hint couldn't start: the UI refused its document or data" );
 	}
 
+	bool HudPart::start_hud( ) {
+		return m_hud.install( hud_sources( ) );
+	}
+
+	hud::hud_sources_t HudPart::hud_sources( ) {
+		hud::hud_sources_t sources{ };
+
+		// what the HUD works with.
+		sources.m_ui        = &m_client->ui( );
+		sources.m_config    = &m_client->config( );
+		sources.m_events    = &m_client->events( );
+		sources.m_store     = &m_client->store( );
+		sources.m_user_data = m_client->user_data( ).c_str( );
+
+		// the run and its split triggers.
+		sources.m_attempts = &m_client->run( ).m_attempts;
+		sources.m_triggers = &m_client->tools( ).m_triggers;
+
+		// the timer and the coop link, when they started.
+		if( m_client->feature_available( feature_t::cm_timer ) )
+			sources.m_timer = &m_client->run( ).m_timer;
+
+		if( m_client->feature_available( feature_t::coop_link ) )
+			sources.m_link = &m_client->coop( ).m_coop_link;
+
+		// the coop connection element.
+		sources.m_connection         = engine_callback< &EngineBridge::coop_connection >;
+		sources.m_connection_context = m_client;
+
+		// the player's values while a demo plays.
+		sources.m_demo_player         = hud_callback< &HudPart::demo_player >;
+		sources.m_demo_player_context = m_client;
+
+		// the position element's eye height.
+		sources.m_view_offset         = engine_callback< &EngineBridge::player_view_offset >;
+		sources.m_view_offset_context = m_client;
+
+		// the performance overlay's latencies.
+		sources.m_latency         = hud_callback< &HudPart::take_latencies >;
+		sources.m_latency_context = m_client;
+
+		return sources;
+	}
+
+	// a demo's values come from its file, when the client started it.
+	player_state_t HudPart::demo_player( ) const {
+		DemosPart& demos = m_client->demos( );
+
+		if( !demos.m_playback.own_demo( ) )
+			return player_state_t{ };
+
+		return demos.m_demo_values.at( demos.m_demo_start_engine.playback_tick( ) );
+	}
+
+	// the frame trace's input delay, then the Vulkan layer's render time.
+	std::size_t HudPart::take_latencies( bool delay, bool render, latency_reading_t* out, std::size_t max ) {
+		FrameMetrics* metrics = m_client->game( ).m_frame_metrics.get( );
+
+		// each is timed only while the overlay shows it.
+		if( metrics )
+			metrics->set_live( delay );
+
+		vulkan_layer( ).set_live_timings( render );
+
+		// take the readings since the last call.
+		std::size_t count{ };
+
+		if( metrics && delay )
+			count += metrics->take_latencies( out, max );
+
+		if( render )
+			count += vulkan_layer( ).take_render_times( out + count, max - count );
+
+		return count;
+	}
+
+	// -- the layout editor --
+
+	// it moves the HUD's elements, mods' included.
 	void HudPart::install_editor( ) {
-		// the HUD layout editor moves the HUD's elements, mods' included;
-		// Settings' HUD section, the pause menu and p2sr_hud_edit open it.
-		if( m_client->feature_available( feature_t::hud ) ) {
-			m_client->require( m_hud_editor.install( { &m_client->ui( ), &m_client->events( ), &m_hud,
-			                                           m_client->user_data( ).c_str( ) } ),
-			                   "the HUD layout editor couldn't start: the UI refused its document or data" );
-			m_client->settings( ).m_settings.set_heading_button(
-			    "HUD", "Edit layout", member_callback< &Client::hud, &HudPart::open_hud_editor >, m_client );
-		}
+		if( !m_client->feature_available( feature_t::hud ) )
+			return;
+
+		hud::HudEditor::sources_t sources{ };
+
+		// what the editor works with.
+		sources.m_ui        = &m_client->ui( );
+		sources.m_events    = &m_client->events( );
+		sources.m_hud       = &m_hud;
+		sources.m_user_data = m_client->user_data( ).c_str( );
+
+		const bool installed = m_hud_editor.install( sources );
+
+		m_client->require( installed, "the HUD layout editor couldn't start: the UI refused its document or data" );
+
+		// Settings' HUD section opens it.
+		m_client->settings( ).m_settings.set_heading_button( "HUD", "Edit layout",
+		                                                     hud_callback< &HudPart::open_hud_editor >, m_client );
 	}
 
 	bool HudPart::open_hud_editor( ) {
 		if( m_hud_editor.showing( ) )
 			return true;
+
 		if( !m_client->feature_available( feature_t::hud ) )
 			return false;
 
-		// the main menu stays open for itself (its frame check would open it
-		// again at once), so only its document closes; the pause menu and
-		// Settings close the usual way and open again the usual way.
-		m_hud_editor_return = 0;
-		if( m_client->ui( ).showing( menu::MenuScreen::screen_id ) ) {
-			m_hud_editor_return |= 1u;
-			m_client->ui( ).close( menu::MenuScreen::screen_id );
-		}
+		close_covering_screens( );
 
-		if( m_client->menus( ).m_pause.showing( ) ) {
-			m_hud_editor_return |= 2u;
-			m_client->menus( ).m_pause.close( );
-		}
-
-		if( m_client->ui( ).showing( settings::SettingsScreen::screen_id ) ) {
-			m_hud_editor_return |= 4u;
-			m_client->settings( ).m_settings.close( );
-		}
-
-		if( m_hud_editor.open( &hud_editor_closed, m_client ) )
+		if( m_hud_editor.open( hud_callback< &HudPart::hud_editor_closed >, m_client ) )
 			return true;
 
-		hud_editor_closed( m_client, false );
+		// it didn't open, so the screens come back at once.
+		hud_editor_closed( false );
 		return false;
+	}
+
+	void HudPart::close_covering_screens( ) {
+		Ui&                       ui       = m_client->ui( );
+		pause::PauseScreen&       pause    = m_client->menus( ).m_pause;
+		settings::SettingsScreen& settings = m_client->settings( ).m_settings;
+
+		// only the main menu's document: the menu stays open for itself, or its frame check would
+		// open it again at once.
+		m_reopen_menu = ui.showing( menu::MenuScreen::screen_id );
+
+		if( m_reopen_menu )
+			ui.close( menu::MenuScreen::screen_id );
+
+		// the pause menu.
+		m_reopen_pause = pause.showing( );
+
+		if( m_reopen_pause )
+			pause.close( );
+
+		// Settings.
+		m_reopen_settings = ui.showing( settings::SettingsScreen::screen_id );
+
+		if( m_reopen_settings )
+			settings.close( );
+	}
+
+	// the screens it closed come back.
+	void HudPart::hud_editor_closed( bool ) {
+		// the main menu, only while the game is still at it.
+		const bool at_menu = m_client->game_state( ).m_map[ 0 ] == '\0';
+
+		if( m_reopen_menu && at_menu )
+			m_client->ui( ).open( menu::MenuScreen::screen_id );
+
+		// the pause menu, which closes itself again if the game was resumed meanwhile.
+		if( m_reopen_pause )
+			m_client->menus( ).m_pause.open( );
+
+		// Settings.
+		if( m_reopen_settings )
+			m_client->settings( ).m_settings.open( );
+
+		m_reopen_menu     = false;
+		m_reopen_pause    = false;
+		m_reopen_settings = false;
+	}
+
+	// -- the custom crosshair --
+
+	void HudPart::install_crosshair( ) {
+		settings::SettingsScreen& settings = m_client->settings( ).m_settings;
+
+		const crosshair::crosshair_sources_t sources   = crosshair_sources( );
+		const bool                           installed = m_crosshair.install( sources );
+
+		// the crosshair and the portal indicator are one feature behind two rows.
+		const char* why = m_client->game( ).m_screen_lines
+		                      ? "the custom crosshair couldn't start: its settings or listeners were refused"
+		                      : "the custom crosshair is unavailable: world drawing is";
+
+		m_client->require( feature_t::custom_crosshair, installed, why );
+		m_client->require( feature_t::custom_quickhud, installed, why );
+
+		// a button on the section's heading opens the pictures' folder.
+		if( installed && sources.m_ui && !m_crosshair.folder( ).empty( ) )
+			settings.set_heading_button( crosshair::section, "Open folder",
+			                             hud_callback< &HudPart::m_crosshair, &crosshair::Crosshair::open_folder >,
+			                             m_client );
+
+		// the colours take two more digits for their opacity, which the picker's alpha strip edits.
+		for( const char* colour : { crosshair::colour_setting, crosshair::blue_setting, crosshair::orange_setting } )
+			settings.set_colour_alpha( colour, nullptr );
+	}
+
+	crosshair::crosshair_sources_t HudPart::crosshair_sources( ) const {
+		GamePart&                      game = m_client->game( );
+		crosshair::crosshair_sources_t sources{ };
+
+		// what the crosshair works with. it draws nothing without the screen lines, and no pictures
+		// without the UI.
+		sources.m_events    = &m_client->events( );
+		sources.m_config    = &m_client->config( );
+		sources.m_draw      = game.m_screen_lines ? &game.m_engine.world_draw( ) : nullptr;
+		sources.m_ui        = game.m_render.installed( ) ? &m_client->ui( ) : nullptr;
+		sources.m_user_data = m_client->user_data( ).c_str( );
+		sources.m_context   = m_client;
+
+		// the game: the portal gun held, and whether the stock crosshair would show.
+		sources.m_portal_gun = hud_callback< &HudPart::held_portal_gun >;
+		sources.m_game_draws = hud_callback< &HudPart::game_draws_crosshair >;
+		sources.m_quickinfo  = hud_callback< &HudPart::quickinfo_on >;
+
+		// the window, and each split-screen player's view in it.
+		sources.m_window_height   = hud_callback< &HudPart::window_height >;
+		sources.m_controlled_slot = engine_callback< &EngineBridge::controlled_slot >;
+		sources.m_view_centre     = engine_callback< &EngineBridge::split_view_centre >;
+
+		// Settings: the preview on the section's heading, and the pictures read again while it is open.
+		sources.m_set_preview   = hud_callback< &HudPart::set_crosshair_preview >;
+		sources.m_settings_open = hud_callback< &HudPart::settings_open >;
+
+		// the stock crosshair follows the custom one.
+		sources.m_stock_changed = hud_callback< &HudPart::update_stock_crosshair >;
+
+		return sources;
+	}
+
+	void HudPart::update_stock_crosshair( ) {
+		const int height = m_crosshair.resolution( ) ? static_cast< int >( crosshair::resolution_height ) : 0;
+
+		m_client->game( ).m_fixes.stock_crosshair( m_crosshair.drawing_crosshair( ), m_crosshair.hiding_brackets( ),
+		                                           height );
+	}
+
+	// the portal gun this split-screen player holds.
+	bool HudPart::held_portal_gun( std::int32_t slot, crosshair::quickhud_state_t& out ) const {
+		EngineBridge::portal_gun_t gun{ };
+
+		if( !m_client->game( ).m_engine.portal_gun( slot, gun ) )
+			return false;
+
+		out.m_held = gun.m_held;
+
+		// blue, then orange.
+		for( std::size_t side = 0; side < 2; ++side ) {
+			out.m_can_fire[ side ] = gun.m_can_fire[ side ];
+			out.m_placed[ side ]   = gun.m_placed[ side ];
+		}
+
+		return true;
+	}
+
+	float HudPart::window_height( ) const {
+		view_matrix_t matrix{ };
+		float         width{ };
+		float         height{ };
+
+		return m_client->game( ).m_engine.view( matrix, width, height ) ? height : 0.0f;
+	}
+
+	// yes while the game doesn't say.
+	bool HudPart::game_draws_crosshair( std::int32_t slot ) const {
+		bool shown = true;
+		m_client->game( ).m_engine.crosshair_drawn( slot, shown );
+
+		return shown;
+	}
+
+	// the player's hud_quickinfo, only read.
+	bool HudPart::quickinfo_on( ) const {
+		static const con_var_t* quickinfo{ };
+
+		// find it once.
+		if( !quickinfo )
+			quickinfo = m_client->game( ).m_engine.find_variable( "hud_quickinfo" );
+
+		return !quickinfo || quickinfo->value_integer( ) != 0;
+	}
+
+	void HudPart::set_crosshair_preview( const char* picture ) {
+		m_client->settings( ).m_settings.set_heading_image( crosshair::section, picture );
+	}
+
+	bool HudPart::settings_open( ) const {
+		return m_client->ui( ).showing( settings::SettingsScreen::screen_id );
 	}
 }
