@@ -28,7 +28,7 @@ namespace p2sr::mods {
 		bool         m_enabled;      // the switch
 		bool         m_pending;      // the switch changed since this start
 		bool         m_first_party;  // the build's own: shown as built in
-		bool         m_unverified;   // native and not on the build's list: shown as unverified
+		bool         m_unverified;   // nobody vouches for it (mod_loader.h, unverified)
 		bool         m_focused;      // the keyboard's row
 		bool         m_settings;     // it has settings rows: its settings button opens them
 		char         m_id[ 64 ];     // its folder's name, which owns its settings

@@ -89,6 +89,10 @@ namespace p2sr::demos::stamp {
 		message_run_save = 0x2c,
 		// u32 count, from map, to map: messages the wait across a level change had no room for.
 		message_dropped = 0x2d,
+		// u8 count, then content mods (id, u8 approved, BLAKE3 of its files, zeros: unreadable): every one loaded.
+		message_content_mods = 0x2e,
+		// u8 count, then content mods: more of the list just before.
+		message_content_mods_more = 0x2f,
 
 		// "press <key>" or "release <key>", its Action commands ("; " between them): a key's press or release
 		// that ran one.
@@ -96,6 +100,10 @@ namespace p2sr::demos::stamp {
 		// setting, value, place (empty: the row's own value is back), trigger: a value by place holding at the
 		// start, or set or taken back by the client.
 		message_place = 0x31,
+		// u8 count, then the content mods' HUD elements showing from here on (id, "<anchor> at <x> <y>").
+		message_content_hud = 0x32,
+		// u8 count, then elements: more of the list just before.
+		message_content_hud_more = 0x33,
 	};
 
 	// -- the loaded-plugin record --
@@ -233,6 +241,32 @@ namespace p2sr::demos::stamp {
 	// the mounted modpacks as messages: message_modpacks (a count of 0 for none), then as many
 	// message_modpacks_more as they need.
 	std::vector< MessageWriter > modpacks( const std::vector< modpack_t >& packs );
+
+	// a loaded content mod. on disk: the id with its terminator, u8 approved, 32 bytes.
+	struct content_mod_t {
+		std::string     m_id;
+		bool            m_approved{ };
+		blake3_digest_t m_hash{ };  // of all its files (mods/content_files.h); zeros when they couldn't be read
+
+		bool operator==( const content_mod_t& other ) const noexcept {
+			return m_id == other.m_id && m_approved == other.m_approved && m_hash == other.m_hash;
+		}
+	};
+
+	// a content mod's HUD element on the screen: its id, and where its anchor point is, as fractions of the screen
+	// ("top_left at 0.4200 0.0300").
+	struct content_element_t {
+		std::string m_id;
+		std::string m_place;
+
+		bool operator==( const content_element_t& other ) const noexcept {
+			return m_id == other.m_id && m_place == other.m_place;
+		}
+	};
+
+	// each list as messages, as the modpacks'.
+	std::vector< MessageWriter > content_mods( const std::vector< content_mod_t >& mods );
+	std::vector< MessageWriter > content_hud( const std::vector< content_element_t >& elements );
 
 	// a run's result: each segment a split of its own with one segment, as SAR writes a run without subsplits,
 	// and no category rules.

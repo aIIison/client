@@ -135,6 +135,25 @@ namespace p2sr::demos::stamp {
 			return pack.m_name.size( ) + 1 + pack.m_manifest.size( );
 		}
 
+		void put_content_mod( MessageWriter& message, const content_mod_t& mod ) noexcept {
+			message.text( mod.m_id.c_str( ) );
+			message.byte( mod.m_approved ? 1 : 0 );
+			message.bytes( mod.m_hash.data( ), mod.m_hash.size( ) );
+		}
+
+		std::size_t content_mod_size( const content_mod_t& mod ) noexcept {
+			return mod.m_id.size( ) + 1 + 1 + mod.m_hash.size( );
+		}
+
+		void put_element( MessageWriter& message, const content_element_t& element ) noexcept {
+			message.text( element.m_id.c_str( ) );
+			message.text( element.m_place.c_str( ) );
+		}
+
+		std::size_t element_size( const content_element_t& element ) noexcept {
+			return element.m_id.size( ) + 1 + element.m_place.size( ) + 1;
+		}
+
 		// items as a message of type first, then of type more, each with a count byte and as many items as fit.
 		template < typename item_t >
 		std::vector< MessageWriter > counted_messages( message_t first_type, message_t more_type,
@@ -181,6 +200,15 @@ namespace p2sr::demos::stamp {
 
 	std::vector< MessageWriter > modpacks( const std::vector< modpack_t >& packs ) {
 		return counted_messages( message_modpacks, message_modpacks_more, packs, &modpack_size, &put_modpack );
+	}
+
+	std::vector< MessageWriter > content_mods( const std::vector< content_mod_t >& mods ) {
+		return counted_messages( message_content_mods, message_content_mods_more, mods, &content_mod_size,
+		                         &put_content_mod );
+	}
+
+	std::vector< MessageWriter > content_hud( const std::vector< content_element_t >& elements ) {
+		return counted_messages( message_content_hud, message_content_hud_more, elements, &element_size, &put_element );
 	}
 
 	// -- the client's messages --

@@ -20,6 +20,7 @@ namespace p2sr::run_mode {
 		    "sv_cheats or host_timescale can't be read",
 		    "Unverified plugins loaded: a server plugin such as SAR runs in the game",
 		    "Unverified mods loaded",
+		    "Unverified content mod loaded: its files aren't on the approved list",
 		    "Unverified fixes on",
 		    "Unverified modpack loaded: it changes files outside the allowed textures and isn't approved",
 		    "Test mode: started with -p2sr_test, whose commands move and drive players",
@@ -46,6 +47,8 @@ namespace p2sr::run_mode {
 			case bit( reason_t::fixes ):
 				return "Run \xC2\xB7 fixes not verified";
 			case bit( reason_t::mods ):
+			case bit( reason_t::content_mods ):
+			case bit( reason_t::mods ) | bit( reason_t::content_mods ):
 				return "Run \xC2\xB7 unverified mods";
 			case bit( reason_t::plugins ):
 				return "Run \xC2\xB7 unverified plugins";
@@ -57,8 +60,8 @@ namespace p2sr::run_mode {
 		}
 
 		// what changes gameplay or can't be vouched for: the game's settings, on now or earlier in the run, a test
-		// run, development commands and settings outside the rules. a modpack Run mode doesn't allow only makes the
-		// run unverified.
+		// run, development commands and settings outside the rules. a content mod or modpack that isn't approved only
+		// makes the run unverified.
 		constexpr std::uint32_t not_legal_reasons =
 		    bit( reason_t::cheats ) | bit( reason_t::timescale ) | bit( reason_t::cheats_earlier ) |
 		    bit( reason_t::timescale_earlier ) | bit( reason_t::test_mode ) | bit( reason_t::development ) |
@@ -105,6 +108,7 @@ namespace p2sr::run_mode {
 		reasons |= bit_if( game.m_unknown, reason_t::game_unknown );
 		reasons |= bit_if( game.m_plugins, reason_t::plugins );
 		reasons |= bit_if( unverified_mods, reason_t::mods );
+		reasons |= bit_if( game.m_content_mods, reason_t::content_mods );
 		reasons |= bit_if( pending, reason_t::fixes );
 		reasons |= bit_if( unapproved_modpack, reason_t::modpacks );
 		reasons |= bit_if( game.m_test_mode, reason_t::test_mode );
@@ -491,9 +495,11 @@ namespace p2sr::run_mode {
 		refresh( );
 	}
 
-	void RunMode::set_mods_source( bool ( *unverified )( void* context ), void* context ) {
-		m_unverified_mods = unverified;
-		m_mods_context    = context;
+	void RunMode::set_mods_source( bool ( *native )( void* context ), bool ( *content )( void* context ),
+	                               void* context ) {
+		m_unverified_mods    = native;
+		m_unapproved_content = content;
+		m_mods_context       = context;
 		refresh( );
 	}
 
@@ -531,7 +537,9 @@ namespace p2sr::run_mode {
 	// the badge only goes out when it changed, so neither the HUD nor the
 	// menu formats or pushes anything for an unchanged setup.
 	void RunMode::refresh( ) {
-		const bool    mods  = m_unverified_mods && m_unverified_mods( m_mods_context );
+		const bool mods       = m_unverified_mods && m_unverified_mods( m_mods_context );
+		m_game.m_content_mods = m_unapproved_content && m_unapproved_content( m_mods_context );
+
 		const badge_t badge = make_badge( m_mode, m_values, m_available, mods, !m_modpack.empty( ), m_game );
 		if( same_badge( badge, m_badge ) )
 			return;

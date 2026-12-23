@@ -219,12 +219,30 @@ namespace p2sr::demos::stamp {
 				problem( report, tick, "a malformed loaded-plugin record" );
 		}
 
-		// more of the modpacks just listed: their entry goes on.
-		void add_modpacks( std::int32_t tick, const entry_t& more, report_t& report ) {
-			const bool after_list = !report.m_entries.empty( ) && report.m_entries.back( ).m_type == message_modpacks;
+		// a list that may take several messages, by the type of its further ones; message_record (no such list) for any
+		// other type.
+		message_t list_of( std::uint8_t more_type ) noexcept {
+			switch( more_type ) {
+			case message_modpacks_more:
+				return message_modpacks;
+
+			case message_content_mods_more:
+				return message_content_mods;
+
+			case message_content_hud_more:
+				return message_content_hud;
+
+			default:
+				return message_record;
+			}
+		}
+
+		// more of the list just before: its entry goes on.
+		void add_to_list( std::int32_t tick, message_t list, const entry_t& more, report_t& report ) {
+			const bool after_list = !report.m_entries.empty( ) && report.m_entries.back( ).m_type == list;
 
 			if( !after_list || report.m_entries.back( ).m_value == "none" ) {
-				problem( report, tick, "more modpacks without a list of them just before" );
+				problem( report, tick, "more " + more.m_name + " without a list of them just before" );
 				return;
 			}
 
@@ -257,8 +275,8 @@ namespace p2sr::demos::stamp {
 				return;
 			}
 
-			if( type == message_modpacks_more ) {
-				add_modpacks( tick, entry, report );
+			if( const message_t list = list_of( type ); list != message_record ) {
+				add_to_list( tick, list, entry, report );
 				return;
 			}
 

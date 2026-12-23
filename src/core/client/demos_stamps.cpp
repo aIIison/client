@@ -12,6 +12,7 @@
 #include "version.h"
 
 #include <cstddef>
+#include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <string>
@@ -117,6 +118,10 @@ namespace p2sr {
 		sources.m_native_mods = demos_callback< &DemosPart::stamp_native_mods >;
 		sources.m_modpacks    = demos_callback< &DemosPart::stamp_modpacks >;
 
+		// the content mods, and what they show on the HUD.
+		sources.m_content_mods = demos_callback< &DemosPart::stamp_content_mods >;
+		sources.m_content_hud  = demos_callback< &DemosPart::stamp_content_hud >;
+
 		// the fullgame run: the save it starts from, and the timer's paused ticks on Wakeup.
 		sources.m_run_save = demos_callback< &DemosPart::stamp_run_save >;
 		sources.m_timed_pause_ticks =
@@ -167,6 +172,28 @@ namespace p2sr {
 	// the mounted modpacks, each with its manifest's hash.
 	void DemosPart::stamp_modpacks( std::vector< demos::stamp::modpack_t >& packs ) const {
 		m_client->mods( ).m_modpacks.visit_mounted( &add_modpack, &packs );
+	}
+
+	// the loaded content mods, each with its files' hash.
+	void DemosPart::stamp_content_mods( std::vector< demos::stamp::content_mod_t >& content ) const {
+		for( const mods::content_mod_t& mod : m_client->mods( ).m_mods.content_mods( ) ) {
+			demos::stamp::content_mod_t stamp{ mod.m_id, mod.m_approved };
+			parse_hex( mod.m_hash.c_str( ), mod.m_hash.size( ), stamp.m_hash.data( ), stamp.m_hash.size( ) );
+			content.push_back( std::move( stamp ) );
+		}
+	}
+
+	// their HUD elements on the screen; none while the HUD is off.
+	void DemosPart::stamp_content_hud( std::vector< demos::stamp::content_element_t >& elements ) const {
+		if( !m_client->feature_active( feature_t::hud ) )
+			return;
+
+		for( const mods::content_element_t& element : m_client->mods( ).m_mods.content_elements( ) ) {
+			char place[ 64 ];
+			std::snprintf( place, sizeof( place ), "%s at %.4f %.4f", hud::anchor_name( element.m_anchor ),
+			               static_cast< double >( element.m_x ), static_cast< double >( element.m_y ) );
+			elements.push_back( { element.m_id, place } );
+		}
 	}
 
 	// the save a fullgame run starts from; false when it starts from none.

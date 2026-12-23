@@ -16,7 +16,7 @@ format is [`sdk/mod.schema.json`](../sdk/mod.schema.json).
 | What it is | A folder of RML, RCSS, fonts and images, plus `mod.json` | The same, plus a `.dll` (Windows) or `.so` (Linux) built against `sdk/p2sr_mod.h` |
 | Can do | Themes, HUD layouts, new HUD elements and screens bound to data the client already publishes | Everything a content mod can, plus its own logic: listen to game events, read the game state, add console commands, cvars and settings, keep data, publish values for its documents |
 | Risk to the player | None: it's data | It runs inside the game like any native plugin |
-| Run legality | Always fine | Shown as "Unverified mods loaded" unless verifiers approve it |
+| Run legality | The run shows as unverified unless its files are approved; times still count | Shown as "Unverified mods loaded" unless verifiers approve it |
 
 Start with a content mod if you can. Reach for a native mod only when you need logic the client
 doesn't have.
@@ -57,6 +57,15 @@ copy of a first-party one or a library dropped into the client's own `mods/` fol
 unverified: the Mods & modpacks page labels it **Unverified** and the Run-mode badge reads
 "Run · unverified mods". The loader also lists each loaded native mod's id and hash
 (`ModLoader::native_mods`) for the demo stamp.
+
+A content mod is checked the same way, wherever it sits (#1758). As it loads, the client reads
+every file in its folder once and hashes them: BLAKE3 of one line per file in path order,
+`<path> <the file's BLAKE3>\n`, `mod.json` included. Only an id and hash on the client's approved
+list (`src/mods/approved_content_mods.cpp`) leave a run verified. A changed file, one more file, or
+a file that can't be read makes it another mod. It still loads and looks the same, labelled
+**Unverified**. The UI then shows those same bytes, not the folder's, so a file changed while the
+game runs shows at the next start. A mod with more than 64 MB of files isn't hashed, so it can't be
+approved.
 
 Launch with `-p2sr_safe` to start with every mod disabled; their switches stay as they are.
 
@@ -433,7 +442,11 @@ The mod's own `version` is yours: bump it however you like.
 
 Runs have to be verifiable, so the client tells the player, and verifiers, what is loaded:
 
-- **Content mods are always fine.** They can't change gameplay.
+- **A content mod** can't change gameplay, but it can hide or restyle what the player and a verifier
+  see. Unless its files are on the approved list (see [Where mods live](#where-mods-live)), the badge
+  reads "Run · unverified mods" from the start and after a switch from Practice. It is never blocked
+  or unloaded, and times still count. The log's `loaded` line gives the hash an entry needs; every
+  release of your mod needs a new one.
 - **A native mod** turns the Run-mode badge to **"Unverified mods loaded"**, unless it is one
   of the client's first-party mods, checked by the hash of its library (see
   [Where mods live](#where-mods-live)), or on the list of mods verifiers have approved (to be

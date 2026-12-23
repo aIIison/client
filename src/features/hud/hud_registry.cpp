@@ -155,7 +155,15 @@ namespace p2sr::hud {
 		if( moved && !m_holding )
 			save_file( );
 
+		if( !element.m_source.empty( ) )
+			tell_mods( );
+
 		return true;
+	}
+
+	void HudRegistry::tell_mods( ) const {
+		if( m_mods_listener )
+			m_mods_listener( m_mods_context );
 	}
 
 	// each layout's hud.<layout>.<id>, the per-mode values before
@@ -376,9 +384,13 @@ namespace p2sr::hud {
 				continue;
 
 			// what the player set for it stays in the file.
+			const bool from_mod = !it->m_element.m_source.empty( );
 			store( *it );
 			m_ui->remove_hud_element( id );
 			m_elements.erase( it );
+
+			if( from_mod )
+				tell_mods( );
 
 			return true;
 		}
@@ -411,8 +423,7 @@ namespace p2sr::hud {
 		const float up = y == 1.0f ? playback_lift * m_lift_share : 0.0f;
 		m_ui->set_hud_element_anchor( id, x, y );
 
-		m_ui->set_hud_element_position( id, std::clamp( x + layout.m_x, 0.0f, 1.0f ),
-		                                std::clamp( y + layout.m_y - up, 0.0f, 1.0f ) );
+		m_ui->set_hud_element_position( id, screen_x( layout ), std::clamp( y + layout.m_y - up, 0.0f, 1.0f ) );
 		m_ui->set_hud_element_visible( id, visible );
 		style( m_elements[ index ] );
 	}
@@ -458,6 +469,9 @@ namespace p2sr::hud {
 
 		const layout_id_t from = m_layout;
 		m_layout               = layout;
+
+		if( from != layout )
+			tell_mods( );
 
 		if( !fade || m_away ) {
 			apply( );
@@ -564,6 +578,9 @@ namespace p2sr::hud {
 
 		if( listed && layout == m_layout && !m_switching )
 			apply( entry );
+
+		if( listed && layout == m_layout && !same && !entry.m_element.m_source.empty( ) )
+			tell_mods( );
 	}
 
 	bool HudRegistry::set_placement( std::size_t index, layout_id_t layout, const placement_t& placement ) {
@@ -656,6 +673,8 @@ namespace p2sr::hud {
 
 		if( m_ui )
 			apply( );
+
+		tell_mods( );
 	}
 
 	void HudRegistry::set_lifted( bool lifted ) {

@@ -338,8 +338,12 @@ zero-terminated UTF-8, numbers little-endian:
 | `0x2B` hash missing | file (as the record entry names it), reason | after a record that lists a library whose file the client couldn't hash (#1340) |
 | `0x2C` run save | start (`vault` or `container_ride`), u32 ticks it gives the run, the save's file name, its 32-byte BLAKE3 (zeros: unreadable) | when a fullgame run starts from a save, and at the start of each later file of that run (#1344) |
 | `0x2D` dropped | u32 count, the map before, the map after (empty: not known) | when a file takes data again after a level change whose wait had no room for that many of the client's messages (#1345) |
+| `0x2E` content mods | u8 count (0: none), then each loaded content mod: its id, u8 approved, the 32-byte BLAKE3 hash of its files (zeros: unreadable) | at the start; they load only with the game (#1758) |
+| `0x2F` content mods, continued | u8 count, then content mods: more of the list just before | when the list needs more than one message |
 | `0x30` input | `press <key>` or `release <key>` (the engine's key name), its Action commands (`; ` between them) | in Run mode, each key press or release whose bind ran an Action command (#1342) |
 | `0x31` by place | setting, value, place (as `settings.ini` writes it; empty: the row's own value is back), trigger | each value by place holding at the start (trigger `holding at the start`); each one the client starts or stops by itself, with what made it (#1339) |
+| `0x32` content HUD | u8 count (0: none), then each HUD element of a content mod that shows: its id, `<anchor> at <x> <y>` | at the start; each change (#1758) |
+| `0x33` content HUD, continued | u8 count, then elements: more of the list just before | when the list needs more than one message |
 
 A loaded-plugin entry is: u8 kind (0 server plugin, 1 a library registered through the client,
 2 a first-party game binary), u8 length and the registered name (empty for none), u8 length and
@@ -409,6 +413,15 @@ VPK's directory file and each of its archives are files of their own)
 `p2sr_modpacks` prints it for each mounted modpack. A modpack that is on the
 list or supplies nothing but textures on the rules' allowed list (#1338) leaves the badge alone; any other
 mounted in Run mode stays mounted and shows in the badge (`0x25`) as unverified (#1455), and the run still counts.
+
+*Content mods* (#1758). Every file lists the loaded content mods and the HUD elements of theirs that
+show, and the elements again at the tick they move, hide, show or another layout takes over. An
+element's place is where its anchor point is on the screen, as fractions of it (`top_left at 0.4200
+0.0300`). The hash covers every file in the mod's folder, read once as the mod loads, and the UI
+draws those bytes (`src/mods/content_files.h`); it is what the approved list goes by
+(`src/mods/approved_content_mods.cpp`). One that isn't approved shows in the badge (`0x25`) as
+unverified, and the run still counts. `none` means the client looked and there were none; a demo of
+an older client has no `0x2E` at all, and the report says `content mods: not recorded`.
 
 *Files.* A recording that goes through level changes is one file per level: the engine closes
 `<name>.dem` at the next level's sign-on and opens `<name>_2.dem` and so on at its full update

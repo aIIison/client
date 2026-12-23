@@ -406,8 +406,10 @@ namespace p2sr {
 
 	// what the badge judges a run by, besides the game's settings.
 	void RunPart::judge_runs( ) {
-		// native mods load only at start, so this is read once.
-		m_run_mode.set_mods_source( member_callback< &mods::ModLoader::unverified_loaded >, &m_client->mods( ).m_mods );
+		// mods load only at start.
+		m_run_mode.set_mods_source( member_callback< &mods::ModLoader::unverified_loaded >,
+		                            member_callback< &mods::ModLoader::unapproved_content_loaded >,
+		                            &m_client->mods( ).m_mods );
 
 		// a Solo Co-op run keeps sv_cheats on for the robot switch, and only there the rules allow it.
 		m_run_mode.set_cheats_source( member_callback< &Client::solo_coop_run >, m_client );

@@ -13,6 +13,7 @@
 #include "elements/scroll_spy.h"
 #include "callback.h"
 #include "files.h"
+#include "held_files.h"
 #include "mouse_events.h"
 #include "os.h"
 
@@ -24,6 +25,8 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <memory>
+#include <sstream>
 
 // starting and stopping RmlUi, and one frame of it: draw( ) and its steps.
 // the rest of the UiBackend is in ui_backend_*.cpp, by subject.
@@ -72,9 +75,9 @@ namespace p2sr {
 			}
 		}
 
-		// RmlUi's file interface. RmlUi sees paths relative to the UI folder ("test/test.rml"): its URL
-		// parser mistakes a Windows drive letter for a protocol, which would break every path relative to a
-		// stylesheet. this joins them to the folder and opens them with UTF-8 paths on both OSes.
+		// RmlUi's file interface. it gets paths relative to the UI folder ("test/test.rml"), as its URL parser mistakes
+		// a Windows drive letter for a protocol; this joins them to the folder and opens them with UTF-8 paths on both
+		// OSes. a content mod's files come from memory (held_files.h), as they were when they were hashed.
 		class FileInterface final : public Rml::FileInterface {
 		public:
 			void set_root( const std::string& root ) {
@@ -82,29 +85,34 @@ namespace p2sr {
 			}
 
 			Rml::FileHandle Open( const Rml::String& path ) override {
-				auto* file = new std::ifstream( std::filesystem::u8path( ui_file_path( m_root, path ) ),
-				                                std::ios::binary );
+				const std::string                    full = ui_file_path( m_root, path );
+				std::shared_ptr< const std::string > held;
+
+				if( held_ui_file( full, held ) )
+					return held ? handle_of( new std::istringstream( *held, std::ios::binary ) ) : 0;
+
+				auto* file = new std::ifstream( std::filesystem::u8path( full ), std::ios::binary );
 				if( !*file ) {
 					delete file;
 					return 0;
 				}
 
-				return reinterpret_cast< Rml::FileHandle >( file );
+				return handle_of( file );
 			}
 
 			void Close( Rml::FileHandle handle ) override {
-				delete reinterpret_cast< std::ifstream* >( handle );
+				delete stream_of( handle );
 			}
 
 			size_t Read( void* buffer, size_t size, Rml::FileHandle handle ) override {
-				auto* file = reinterpret_cast< std::ifstream* >( handle );
+				std::istream* file = stream_of( handle );
 				file->read( static_cast< char* >( buffer ), static_cast< std::streamsize >( size ) );
 
 				return static_cast< size_t >( file->gcount( ) );
 			}
 
 			bool Seek( Rml::FileHandle handle, long offset, int origin ) override {
-				auto* file = reinterpret_cast< std::ifstream* >( handle );
+				std::istream* file = stream_of( handle );
 				file->clear( );
 				file->seekg( offset, seek_direction( origin ) );
 
@@ -112,12 +120,21 @@ namespace p2sr {
 			}
 
 			size_t Tell( Rml::FileHandle handle ) override {
-				const auto position = reinterpret_cast< std::ifstream* >( handle )->tellg( );
+				const auto position = stream_of( handle )->tellg( );
 
 				return position < 0 ? 0 : static_cast< size_t >( position );
 			}
 
 		private:
+			// a handle is the stream, whichever kind it is.
+			static Rml::FileHandle handle_of( std::istream* stream ) noexcept {
+				return reinterpret_cast< Rml::FileHandle >( stream );
+			}
+
+			static std::istream* stream_of( Rml::FileHandle handle ) noexcept {
+				return reinterpret_cast< std::istream* >( handle );
+			}
+
 			std::string m_root;
 		};
 

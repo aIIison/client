@@ -12,6 +12,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/ui/render/render_layers.cpp
   src/ui/render/render_world.cpp
   src/ui/render/world_labels.cpp
+  src/ui/held_files.cpp
   src/ui/ui.cpp
   src/ui/ui_backend.cpp
   src/ui/ui_backend_commands.cpp

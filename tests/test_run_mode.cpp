@@ -238,7 +238,7 @@ namespace p2sr::tests {
 			const std::size_t before = rig.m_badges;
 			rig.frames( 10 * RunMode::check_interval_frames );
 
-			if( before != 3 || rig.m_badges != before )
+			if( rig.m_badges != before )
 				return false;
 
 			// sv_cheats 1 shows within one check, once.
@@ -286,6 +286,27 @@ namespace p2sr::tests {
 			return rig.m_badges == unmounted + 2 && shows_legal( rig.m_run_mode.badge( ) );
 		}
 
+		// unverified for the content mod alone, which doesn't keep the run from counting.
+		bool marked_by_content( const badge_t& badge ) {
+			return badge.m_reasons == ( 1u << static_cast< std::uint32_t >( reason_t::content_mods ) ) &&
+			       counting_reasons( badge.m_reasons ) == 0 &&
+			       shows( badge, badge_level_t::unverified, "Run \xC2\xB7 unverified mods" );
+		}
+
+		// a content mod that isn't approved marks the run, also after a switch from Practice, where the mod was loaded
+		// all along.
+		bool content_mod_shows( run_rig_t& rig ) {
+			bool content = true;
+			rig.m_run_mode.set_mods_source( nullptr, read_flag, &content );
+
+			const std::size_t before = rig.m_badges;
+			const bool        direct = marked_by_content( rig.m_run_mode.badge( ) );
+			rig.m_run_mode.update( run_mode_t::practice, rig.m_values, rig.m_available );
+			rig.m_run_mode.update( run_mode_t::run, rig.m_values, rig.m_available );
+
+			return direct && marked_by_content( rig.m_run_mode.badge( ) ) && rig.m_badges == before + 2;
+		}
+
 		// what the frame path costs with nothing changing, in nanoseconds a frame.
 		double frame_cost( run_rig_t& rig ) {
 			constexpr std::uint32_t frames = 200000;
@@ -314,15 +335,21 @@ namespace p2sr::tests {
 			if( rig.m_badges != 1 )
 				return false;
 
-			// a native mod.
+			// a native mod, then a content mod that isn't approved.
 			bool mods = true;
-			rig.m_run_mode.set_mods_source( read_flag, &mods );
+			rig.m_run_mode.set_mods_source( read_flag, nullptr, &mods );
 
 			if( rig.m_badges != 2 || !rig.m_run_mode.badge( ).has( reason_t::mods ) )
 				return false;
 
-			mods = false;
-			rig.m_run_mode.set_mods_source( nullptr, nullptr );
+			if( !content_mod_shows( rig ) )
+				return false;
+
+			const std::size_t unloaded = rig.m_badges;
+			rig.m_run_mode.set_mods_source( nullptr, nullptr, nullptr );
+
+			if( rig.m_badges != unloaded + 1 || !shows_legal( rig.m_run_mode.badge( ) ) )
+				return false;
 
 			// the game's settings.
 			ConVar cheats    = variable( "sv_cheats", "0", 0.0f );

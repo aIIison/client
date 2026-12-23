@@ -25,10 +25,9 @@ namespace p2sr::mods {
 				change = mod.m_enabled ? " (on from the next start)" : " (off from the next start)";
 
 			// what it is.
-			const bool  unverified = mod.m_native && !mod.m_first_party;
-			const char* version    = mod.m_version.empty( ) ? "-" : mod.m_version.c_str( );
-			const char* kind       = mod.m_native ? "native" : "content";
-			const char* warning    = unverified ? " (unverified)" : "";
+			const char* version = mod.m_version.empty( ) ? "-" : mod.m_version.c_str( );
+			const char* kind    = mod.m_native ? "native" : "content";
+			const char* warning = unverified( mod ) ? " (unverified)" : "";
 
 			char line[ 512 ];
 			std::snprintf( line, sizeof( line ), "[p2sr]     %-24s %-8s %-8s %s%s%s%s%s", mod.m_id.c_str( ), version,
@@ -57,15 +56,29 @@ namespace p2sr::mods {
 		return all;
 	}
 
-	bool ModLoader::unverified_loaded( ) const noexcept {
+	bool unverified( const mod_status_t& status ) noexcept {
+		if( status.m_native )
+			return !status.m_first_party;
+
+		return status.m_error.empty( ) && !status.m_approved;
+	}
+
+	bool ModLoader::any_unverified( bool native ) const noexcept {
 		for( const std::unique_ptr< instance_t >& instance : m_mods ) {
-			// a first-party mod's library is the one the build shipped.
 			const mod_status_t& status = instance->m_status;
-			if( status.m_loaded && instance->m_manifest.native( ) && !status.m_first_party )
+			if( status.m_loaded && status.m_native == native && unverified( status ) )
 				return true;
 		}
 
 		return false;
+	}
+
+	bool ModLoader::unverified_loaded( ) const noexcept {
+		return any_unverified( true );
+	}
+
+	bool ModLoader::unapproved_content_loaded( ) const noexcept {
+		return any_unverified( false );
 	}
 
 	std::vector< native_mod_t > ModLoader::native_mods( ) const {
@@ -77,6 +90,62 @@ namespace p2sr::mods {
 		}
 
 		return native;
+	}
+
+	std::vector< content_mod_t > ModLoader::content_mods( ) const {
+		std::vector< content_mod_t > content;
+		for( const std::unique_ptr< instance_t >& instance : m_mods ) {
+			const mod_status_t& status = instance->m_status;
+			if( status.m_loaded && !status.m_native )
+				content.push_back( { status.m_id, status.m_content_hash, status.m_approved } );
+		}
+
+		return content;
+	}
+
+	std::vector< content_element_t > ModLoader::content_elements( ) const {
+		std::vector< content_element_t > showing;
+		for( const std::unique_ptr< instance_t >& instance : m_mods ) {
+			if( !instance->m_status.m_loaded || instance->m_status.m_native )
+				continue;
+
+			for( const mod_document_t& element : instance->m_manifest.m_hud_elements ) {
+				content_element_t shown{ };
+				if( content_element( *instance, element, shown ) )
+					showing.push_back( shown );
+			}
+		}
+
+		return showing;
+	}
+
+	// one element of a content mod; false while it is hidden or was never added.
+	bool ModLoader::content_element( const instance_t& instance, const mod_document_t& element,
+	                                 content_element_t& shown ) const {
+		const std::vector< std::string >& added = instance.m_hud;
+		shown.m_id                              = instance.prefixed( element.m_id.c_str( ) );
+		if( std::find( added.begin( ), added.end( ), shown.m_id ) == added.end( ) )
+			return false;
+
+		// where the manifest puts it: the registry refuses an id too long for its settings, and that one stays there.
+		hud::layout_t place{ hud::anchor_t::top_left, element.m_x, element.m_y };
+
+		// where the player's layout has it.
+		const hud::HudRegistry* registry = m_services.m_hud;
+		for( std::size_t index = 0; registry && index < registry->count( ); ++index ) {
+			if( registry->element( index )->m_id != shown.m_id )
+				continue;
+
+			if( !registry->drawn( index ) )
+				return false;
+
+			place = registry->layout( index );
+		}
+
+		shown.m_anchor = place.m_anchor;
+		shown.m_x      = hud::screen_x( place );
+		shown.m_y      = hud::screen_y( place );
+		return true;
 	}
 
 	bool ModLoader::value_text( const char* mod, const char* name, std::string& text ) const {
@@ -127,7 +196,7 @@ namespace p2sr::mods {
 		std::snprintf( line, sizeof( line ), "[p2sr]   mods: %u found, %u loaded%s%s",
 		               static_cast< unsigned >( all.size( ) ), static_cast< unsigned >( loaded ),
 		               m_services.m_safe_mode ? ", safe mode" : "",
-		               unverified_loaded( ) ? ", unverified mods loaded" : "" );
+		               unverified_loaded( ) || unapproved_content_loaded( ) ? ", unverified mods loaded" : "" );
 		print( context, line );
 
 		for( const mod_status_t& mod : all )

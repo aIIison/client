@@ -184,6 +184,7 @@ namespace p2sr::demos {
 		m_seen.clear( );
 		m_missing.clear( );
 		m_modpacks.clear( );
+		m_content_hud.clear( );
 		m_files.clear( );
 		m_files_ready = false;
 
@@ -242,6 +243,8 @@ namespace p2sr::demos {
 		sink.visit_variables( member_callback< &DemoStamps::write_variable >, this );
 		write_settings( );
 		write_modpacks( true );
+		write_content_mods( );
+		write_content_hud( true );
 		write_places( );
 
 		// the game files once the worker has them: now, or on a later frame.
@@ -433,6 +436,38 @@ namespace p2sr::demos {
 	void DemoStamps::modpacks_changed( ) {
 		if( m_recording )
 			write_modpacks( false );
+	}
+
+	// mods load only at start, so each file says it once.
+	void DemoStamps::write_content_mods( ) {
+		std::vector< stamp::content_mod_t > mods;
+
+		if( m_sources.m_content_mods )
+			m_sources.m_content_mods( m_sources.m_context, mods );
+
+		for( const stamp::MessageWriter& message : stamp::content_mods( mods ) )
+			write( message );
+	}
+
+	// what the content mods show on the HUD, when it changed (or always).
+	void DemoStamps::write_content_hud( bool always ) {
+		std::vector< stamp::content_element_t > elements;
+
+		if( m_sources.m_content_hud )
+			m_sources.m_content_hud( m_sources.m_context, elements );
+
+		if( !always && elements == m_content_hud )
+			return;
+
+		m_content_hud = std::move( elements );
+
+		for( const stamp::MessageWriter& message : stamp::content_hud( m_content_hud ) )
+			write( message );
+	}
+
+	void DemoStamps::content_hud_changed( ) {
+		if( m_recording )
+			write_content_hud( false );
 	}
 
 	// the values by place holding as the file starts, set before it too.

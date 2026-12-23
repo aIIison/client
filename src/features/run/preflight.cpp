@@ -195,7 +195,7 @@ namespace p2sr::preflight {
 				    setup.m_run_goes_on );
 		}
 
-		// what the game loaded: its settings out of reach, plugins and mods.
+		// what the game loaded: its settings out of reach, and plugins.
 		void add_loaded( const setup_t& setup, writer_t& writer ) {
 			const run_mode::badge_t& badge = setup.m_badge;
 			if( badge.has( reason_t::game_unknown ) )
@@ -209,16 +209,21 @@ namespace p2sr::preflight {
 				      "A plugin such as SourceAutoRecord runs in the game, so no attempt counts. Start the game "
 				      "without it.",
 				      next_start );
+		}
 
-			// mods switch off for the next start; until then the line waits.
-			if( badge.has( reason_t::mods ) ) {
-				line_t* line = writer.add( fix_t::mods_off, true, "Unverified mods loaded",
-				                           "A native mod runs code verifiers haven't checked, so no attempt counts.",
-				                           "Turn them off" );
+		// mods switch off for the next start; until then the line waits. only a native one keeps a run from counting.
+		void add_mods( const setup_t& setup, writer_t& writer ) {
+			const bool native = setup.m_badge.has( reason_t::mods );
+			if( !native && !setup.m_badge.has( reason_t::content_mods ) )
+				return;
 
-				if( setup.m_mods_next_off )
-					wait( line, "Switched off: they stay loaded until the next start.", next_start );
-			}
+			const char* note = native ? "A native mod runs code verifiers haven't checked, so no attempt counts."
+			                          : "A content mod's files aren't on the approved list. The run shows as "
+			                            "unverified. Times still count.";
+			line_t*     line = writer.add( fix_t::mods_off, native, "Unverified mods loaded", note, "Turn them off" );
+
+			if( setup.m_mods_next_off )
+				wait( line, "Switched off: they stay loaded until the next start.", next_start );
 		}
 
 		// a modpack Run mode doesn't allow, mounted: the run is unverified but
@@ -299,6 +304,7 @@ namespace p2sr::preflight {
 		// what the player set, then what the game loaded.
 		add_game_settings( setup, writer );
 		add_loaded( setup, writer );
+		add_mods( setup, writer );
 
 		if( badge.has( reason_t::modpacks ) )
 			add_modpack( setup, writer );

@@ -3,6 +3,7 @@
 #include "../../sdk/p2sr_mod.h"
 #include "callback.h"
 #include "config.h"
+#include "content_files.h"
 #include "events.h"
 #include "feature_table.h"
 #include "first_party_mods.h"
@@ -88,6 +89,10 @@ namespace p2sr::mods {
 
 		// where the mods' demo data goes (1.2); null: register_demo_data and write_demo_data refuse.
 		demos::PluginDataHost* m_demo_data{ };
+
+		// the content mods that leave a run verified, ended by a null id. null: the client's own list
+		// (approved_content_mods), which the tests replace.
+		const approved_content_t* m_approved_content{ };
 	};
 
 	// one mod folder as the Mods screen lists it.
@@ -111,7 +116,15 @@ namespace p2sr::mods {
 		std::string m_sha256;  // a native mod's library hash, as hex; empty for content or an unreadable library
 
 		std::string m_status_text;  // the loaded mod's own line (set_status); empty when none
+
+		bool m_approved{ };  // content: its files' hash is on the approved list
+		std::string
+		    m_content_hash;  // a content mod's hash of all its files, as hex; empty for native or an unreadable one
 	};
+
+	// nobody vouches for it: a native mod that isn't first-party, or a content mod that isn't approved, whatever its
+	// manifest says and wherever it sits. one that failed to load has nothing to vouch for.
+	bool unverified( const mod_status_t& status ) noexcept;
 
 	// what the Mods screen and p2sr_status show for a mod.
 	enum class mod_state_t : std::uint8_t {
@@ -142,6 +155,21 @@ namespace p2sr::mods {
 		bool        m_first_party;  // the hash is on the build's list
 	};
 
+	// a loaded content mod as a demo stamp records it.
+	struct content_mod_t {
+		std::string m_id;
+		std::string m_hash;      // of all its files, as hex; empty when they couldn't be read
+		bool        m_approved;  // the hash is on the approved list
+	};
+
+	// a content mod's HUD element on the screen, as a demo stamp records it: its anchor point there, as fractions.
+	struct content_element_t {
+		std::string   m_id;
+		hud::anchor_t m_anchor;
+		float         m_x;
+		float         m_y;
+	};
+
 	class ModLoader {
 	public:
 		ModLoader( );
@@ -161,9 +189,17 @@ namespace p2sr::mods {
 		// any native mod but a first-party one is loaded: the run badge says "Unverified mods loaded".
 		bool unverified_loaded( ) const noexcept;
 
+		// a content mod that isn't approved is loaded: its HUD elements and styles stay in Run mode, and the run is
+		// unverified.
+		bool unapproved_content_loaded( ) const noexcept;
+
 		// every loaded native mod with its library's hash, in load order: the hashes taken once at start,
 		// so this reads no files.
 		std::vector< native_mod_t > native_mods( ) const;
+
+		// every loaded content mod with its hash, in load order, and their HUD elements showing in the layout now.
+		std::vector< content_mod_t >     content_mods( ) const;
+		std::vector< content_element_t > content_elements( ) const;
 
 		// a value a mod published (add_value), as text; false for an unknown mod or value. for tests and
 		// tools, never the frame path.
@@ -190,8 +226,11 @@ namespace p2sr::mods {
 		void                       load( const std::string& root, const std::string& folder_name, bool client_folder );
 		void                       refuse( mod_status_t status, const refusal_t& refusal );
 		std::optional< refusal_t > read_manifest( const std::string& root, const std::string& folder_name,
-		                                          bool client_folder, mod_manifest_t& manifest,
-		                                          mod_status_t& status ) const;
+		                                          bool client_folder, mod_manifest_t& manifest, mod_status_t& status,
+		                                          std::string& text ) const;
+
+		// a content mod's files, and whether they are approved. text: its mod.json.
+		content_files_t check_content( const std::string& folder, const std::string& text, mod_status_t& status ) const;
 
 		// the switch, the API version, the platform, the library's hash, and the files the manifest names.
 		std::optional< refusal_t > check_start( const mod_manifest_t& manifest, const std::string& folder,
@@ -224,6 +263,9 @@ namespace p2sr::mods {
 		void update_listeners( );
 		void deliver( p2sr_event_t event, const void* payload ) const;
 		bool allowed( const instance_t& instance ) const noexcept;
+		bool any_unverified( bool native ) const noexcept;
+		bool content_element( const instance_t& instance, const mod_document_t& element,
+		                      content_element_t& shown ) const;
 
 		mod_services_t                               m_services{ };
 		std::vector< std::unique_ptr< instance_t > > m_mods;
