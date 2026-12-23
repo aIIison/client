@@ -34,6 +34,12 @@ Challenge mode switch goes on, and Back returns to the browser at that chamber. 
 a failed download, the boards offline or off) Start plays alone, and with a partner online it starts for both.
 `docs/recorded_partner.md` is updated.
 
+### 2026-12-23 · maintainer · A slider's steps suit its setting
+**Decision:** every slider moves in steps chosen for what it changes, never in a general one.
+**Means:** #1744. The steps are in `settings/row_steps.cpp`, in the units the row shows; a unit test fails for a slider
+without any. A range whose useful part is small, such as the practice timescale, gets a list of values, which the slider
+shows evenly far apart. Any other value can still be typed.
+
 ### 2026-12-23 · maintainer · Settings are laid out by what a player does
 **Decision:** a row is on the page where a player looks for it, not where the code has it, and there is no page of
 essentials. Rarely needed rows are folded under Advanced at the end of their section. A slider is only for a value

@@ -303,31 +303,34 @@ namespace p2sr::settings {
 		return true;
 	}
 
-	// a slider's drag, on the steps its arrow keys take where those are even, else on the finest the row shows.
-	bool SettingsModel::slide( setting_id_t setting, double value ) {
+	bool SettingsModel::number_row( setting_id_t setting, value_row_t& row ) const {
+		if( game_row( setting ) )
+			return m_game_rows && m_game_rows->value_row( option_of( setting ), row );
+
 		const setting_info_t* info = m_config.info( setting );
-		value_row_t           number{ };
-		std::string           name;
-		bool                  whole{ };
-
-		if( info ) {
-			name  = info->m_name;
-			whole = info->m_type == setting_type_t::integer;
-		}
-		else if( game_row( setting ) && m_game_rows && m_game_rows->value_row( option_of( setting ), number ) ) {
-			name  = number.m_name;
-			whole = number.m_whole;
-		}
-		else {
+		if( !info || ( info->m_type != setting_type_t::integer && info->m_type != setting_type_t::decimal ) )
 			return false;
-		}
 
-		const double      finest = whole ? 1.0 : 0.05;
-		const std::string text   = settings::value_text( on_step( value, row_steps( name.c_str( ) ), finest ) );
+		row.m_name    = info->m_name;
+		row.m_minimum = info->m_minimum;
+		row.m_maximum = info->m_maximum;
+		row.m_value   = stored( setting );
+		row.m_whole   = info->m_type == setting_type_t::integer;
+
+		return true;
+	}
+
+	bool SettingsModel::slide( setting_id_t setting, double place ) {
+		value_row_t row{ };
+		if( !number_row( setting, row ) )
+			return false;
+
+		const double      finest = row.m_whole ? 1.0 : finest_decimal;
+		const double      value  = slider_value( place, row_steps( row.m_name ), row.m_minimum, row.m_maximum, finest );
+		const std::string text   = settings::value_text( value );
 
 		// the mouse moved within one step: nothing to save or to send to the game.
-		const double current = info ? stored( setting ) : number.m_value;
-		if( text == settings::value_text( current ) )
+		if( text == settings::value_text( row.m_value ) )
 			return false;
 
 		return set_value( setting, text.c_str( ) );

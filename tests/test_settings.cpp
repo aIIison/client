@@ -17,8 +17,10 @@
 #include "tests.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -515,8 +517,7 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// the crosshair size row's - and + move one pixel, and the
-		// crosshair thickness half a pixel; other number rows by their own
+		// the crosshair size row's - and + move one pixel, its thickness walks a list; other number rows by their own
 		// policy.
 		bool test_row_steps( ) {
 			fake_client_t   client;
@@ -529,12 +530,12 @@ namespace p2sr::tests {
 			const auto      value = [ & ]( setting_id_t setting ) { return config.saved( setting ); };
 			ok                    = ok && value( size ) == 21.0 && model.step( size, 1.0 ) && value( size ) == 22.0 &&
 			     model.step( size, -1.0 ) && model.step( size, -1.0 ) && value( size ) == 20.0;
-			ok = ok && row_steps( "crosshair_line_thickness" ).m_rule == step_rule_t::fixed &&
-			     row_steps( "crosshair_line_thickness" ).m_size == 0.5;
+			ok = ok && row_steps( "crosshair_line_thickness" ).m_values == crosshair_thicknesses;
 
 			// a slider's drag within one step sets nothing.
-			ok = ok && model.slide( size, 24.2 ) && value( size ) == 24.0 && !model.slide( size, 24.4 ) &&
-			     model.set_value( size, "20" );
+			const auto place = []( double pixels ) { return pixels / 256.0; };
+			ok               = ok && model.slide( size, place( 24.2 ) ) && value( size ) == 24.0 &&
+			     !model.slide( size, place( 24.4 ) ) && model.set_value( size, "20" );
 
 			// a rate row walks the frame rates, its range's ends
 			// included; a row not named steps automatically, by its value's size.
@@ -564,6 +565,56 @@ namespace p2sr::tests {
 			rows.remove( );
 
 			return ok;
+		}
+
+		// every row Settings shows as a slider has steps chosen for it.
+		bool test_sliders_have_steps( ) {
+			std::size_t                   count{ };
+			const layout_section_t* const sections = layout_sections( count );
+			bool                          ok       = count != 0;
+
+			for( std::size_t index = 0; index < count; ++index ) {
+				for( const layout_row_t& row : sections[ index ] ) {
+					const bool slider = row.m_shown_as == shown_as_t::slider ||
+					                    row.m_shown_as == shown_as_t::advanced_slider;
+					if( !slider || row_steps( row.m_name ).m_rule != step_rule_t::automatic )
+						continue;
+
+					std::printf( "\n  %s is a slider without steps\n", row.m_name );
+					ok = false;
+				}
+			}
+
+			return ok;
+		}
+
+		// the slider of the practice timescale: its values are evenly far apart, and the keys walk all of them.
+		bool test_timescale_slider( ) {
+			Config        config;
+			SettingsModel model( config );
+			const auto    timescale = config.add( { "practice_timescale", "client", "Test", "Timescale", "",
+			                                        setting_type_t::decimal, 0.5, 0.1, 10.0, nullptr } );
+			const auto shows = [ & ]( double value ) { return std::fabs( config.saved( timescale ) - value ) < 1e-4; };
+
+			const step_policy_t steps = row_steps( "practice_timescale" );
+			const double        last  = static_cast< double >( std::size( timescales ) - 1 );
+			bool                ok    = shows( 0.5 );
+
+			// normal speed is on the slider, and its ends are the range's.
+			ok = ok && model.slide( timescale, 9.0 / last ) && shows( 1.0 ) && model.slide( timescale, 1.0 ) &&
+			     shows( 10.0 ) && model.slide( timescale, 0.0 ) && shows( 0.1 ) && !model.slide( timescale, 0.01 );
+
+			for( std::size_t index = 0; index < std::size( timescales ); ++index ) {
+				const double place = slider_place( timescales[ index ], steps, 0.1, 10.0 );
+
+				ok = ok && shows( timescales[ index ] ) &&
+				     std::fabs( place * last - static_cast< double >( index ) ) < 1e-6;
+				model.step( timescale, 1.0 );
+			}
+
+			// a typed value between two of them stays, with the knob between theirs.
+			const double typed = slider_place( 0.25, steps, 0.1, 10.0 ) * last;
+			return ok && model.set_value( timescale, "0.25" ) && shows( 0.25 ) && typed > 1.4 && typed < 1.6;
 		}
 
 		// the one row with the focus ring; invalid_setting for none.
@@ -916,6 +967,8 @@ namespace p2sr::tests {
 		    { "settings row run mode precedence and stamp", test_run_mode_precedence },
 		    { "settings row hold binds", test_hold_binds },
 		    { "settings row steps", test_row_steps },
+		    { "settings sliders have steps", test_sliders_have_steps },
+		    { "settings timescale slider", test_timescale_slider },
 		    { "settings keyboard rows", test_keyboard_rows },
 		    { "settings file order", test_settings_file_order },
 		    { "settings listed rows", test_listed_rows },

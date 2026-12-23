@@ -1,6 +1,8 @@
 // one row of the settings list: a heading, a setting with its value, its state, its menu and its tool.
 #include "settings_model.h"
 
+#include "elements/number_steps.h"
+#include "row_steps.h"
 #include "settings_keys.h"
 #include "text.h"
 
@@ -114,6 +116,11 @@ namespace p2sr::settings {
 			add_game_row( row, listed.m_id );
 		else
 			add_setting( row, listed.m_id, *m_config.info( listed.m_id ) );
+
+		value_row_t number{ };
+		if( row.m_slider && number_row( listed.m_id, number ) )
+			row.m_along = static_cast< float >(
+			    slider_place( number.m_value, row_steps( number.m_name ), number.m_minimum, number.m_maximum ) );
 
 		if( row.m_changed )
 			mark_headings_changed( );

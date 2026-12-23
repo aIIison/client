@@ -1,6 +1,6 @@
 #pragma once
 
-// a number's slider: <number-slider minimum maximum value> around a track, a fill and a knob (theme/number_field.rml).
+// a number's slider: <number-slider place> around a track, a fill and a knob (theme/number_field.rml).
 // a press or a drag sends slide with the value under the mouse (ev.value), and the knob goes where the model then puts
 // the value: at once while dragged, else it glides.
 namespace p2sr {
