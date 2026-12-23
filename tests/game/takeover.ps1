@@ -96,6 +96,9 @@ foreach ($line in $log) {
 $frame = Get-FrameTicks $log
 Write-Host "a frame here runs up to $frame ticks"
 
+# our game goes its own way for one frame before the player is put on the run: twice as long, twice as far.
+$near = $Units * [math]::Max(1, $frame / 2)
+
 $failed = 0
 foreach ($map in $Maps) {
     foreach ($part in 'point', 'own', 'again') {
@@ -105,7 +108,7 @@ foreach ($map in $Maps) {
         # the second time at the player's own point is the same moment.
         $apart = [math]::Abs($handover.Tick - $handovers["$map own"].Tick)
         $moved = $part -eq 'again' -and $apart -gt $frame
-        if ($handover.Off -gt $Units -or $moved) { ++$failed }
+        if ($handover.Off -gt $near -or $moved) { ++$failed }
         Write-Host "$map ${part}: tick $($handover.Tick) ($($handover.Name)), $($handover.Off) units off"
     }
 
