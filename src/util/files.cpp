@@ -5,6 +5,7 @@
 
 #include <array>
 #include <chrono>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <system_error>
@@ -68,32 +69,35 @@ namespace p2sr {
 		return !file.bad( );
 	}
 
+	namespace {
+		// everything up to the end into out; false when it is more than max bytes, or a read fails.
+		bool read_all( std::FILE* file, std::string& out, std::size_t max ) {
+			char buffer[ 16 * 1024 ];
+
+			while( const std::size_t count = std::fread( buffer, 1, sizeof( buffer ), file ) ) {
+				if( count > max - out.size( ) )
+					return false;
+
+				out.append( buffer, count );
+			}
+
+			return std::ferror( file ) == 0;
+		}
+	}
+
 	bool read_file( const std::string& path, std::string& out, std::size_t max ) {
 		out.clear( );
-		std::ifstream file{ fs::u8path( path ), std::ios::binary };
+		std::FILE* file = os::open_shared( path );
 		if( !file )
 			return false;
 
-		// piece by piece; the last one isn't full.
-		char buffer[ 16 * 1024 ];
+		const bool whole = read_all( file, out, max );
+		std::fclose( file );
 
-		while( file.read( buffer, sizeof( buffer ) ) || file.gcount( ) > 0 ) {
-			// a file over the limit is no file to read.
-			const auto count = static_cast< std::size_t >( file.gcount( ) );
-			if( count > max - out.size( ) ) {
-				out.clear( );
-				return false;
-			}
-
-			out.append( buffer, count );
-		}
-
-		if( file.bad( ) ) {
+		if( !whole )
 			out.clear( );
-			return false;
-		}
 
-		return true;
+		return whole;
 	}
 
 	own_file_t read_own_file( const std::string& path, std::string& out ) {

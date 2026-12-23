@@ -184,6 +184,79 @@ Hidden runs of `tests/game/cm_savestates.ps1`, Release build, sp_a1_intro3 in ch
 | Loading screen | shown | none |
 | Memory for each savestate | a file | 325 to 375 MB |
 
+**Made at the level's start** (`tests/game/savestate_loop.ps1 -LevelStart`, Windows, build 27196539): in challenge
+mode, saved on the first frames after `level_start` and loaded 50 times in a row. That is 3 s before the elevator's door
+on the first two maps and 6.6 s before the lift's on the third. No load failed and nothing crashed.
+
+| Map | Save | Size | First load | Later loads (median, longest) |
+|---|---|---|---|---|
+| sp_a1_intro3 | 61 ms | 351 MB | 21 ms | 17 ms, 18 ms |
+| sp_a2_laser_intro | 62 ms | 375 MB | 22 ms | 18 ms, 20 ms |
+| sp_a3_jump_intro | 62 ms | 375 MB | 21 ms | 17 ms, 21 ms |
+
+These are the operation's own time (`savestate_done_t::m_ms`). The four frames the engine's threads take to go idle
+before it (`drain_frames`) come on top. A build that also printed the save's time gave the save column.
+
+---
+
+### When the player can go
+
+A restart that skips the wait has to know the moment the player can go. The entities say it. No table
+of maps, new signature or hook is needed: the events in `src/core/events.h` have it.
+
+The moment is the **spawn** (`player_spawn_event_t`), unless something holds the spawned player. Then it is the first
+of these inputs (`entity_input_event_t`) before the player is 48 units from the spawn. No elevator allows as much:
+the arrival elevator lets the player walk 20 units, the old one 38.
+
+| What holds the player | Input that ends it | Chambers | Ticks into the timer |
+|---|---|---|---|
+| Arrival elevator | `Trigger` on `*arrival_elevator-open` (`logic_relay`) | 37 | 186, in chapter 8 and sp_a4_finale1 172 (once 174) |
+| Old Aperture's lift | `Open` on `*entrance_lift_door*_movelinear` | 7 | 252; 216 in sp_a3_portal_intro, 402 in sp_a3_jump_intro |
+| A view that freezes the player | `Disable` on a `point_viewcontrol` | sp_a3_01 | 772 |
+| Nothing, single player | the spawn | 15 | 3 |
+| Nothing, coop | the spawn: both robots drop | 48 | 72, after the run's start |
+
+- **Arrival elevator:** `arrival_elevator-elevator_1` (`func_tracktrain`) triggers the relay 0.5 s after it arrives, and the
+  relay opens the door. The player gets out 20 ticks later.
+- **Coop:** `player_spawn` comes 72 ticks after the rules start the run (`coop_start`, [coop.md](coop.md)). The droppers'
+  `relay_tube_open` isn't the moment: a robot waiting in its tube already triggers it before `level_start`.
+- **Not every map lets the player far at once:** sp_a1_wakeup and sp_a2_laser_relays have a closed door a few steps ahead,
+  and in sp_a1_intro1 and sp_a2_intro a view plays while the player already moves. They count from the spawn.
+- **The same after each restart,** to the tick: in single player the timer starts at server tick 66 and the door opens
+  at 252. After a map load the timer started up to 8 ticks later, and on some starts the door up to 6 more. The
+  moment is known only once it comes, so a map's first start has to tell it to the restarts after it.
+- **What it means for a lead-in:** an elevator's door opens 3.1 s after the timer starts, in chapter 8 2.9 s, and
+  `level_start` comes 2 ticks after the timer. A lead-in of 3 s is therefore nearly the whole start there. A coop
+  start without a recorded partner is only 1.2 s long.
+- **How found:** the entity lumps of all 108 maps read from the `.bsp` files, then hidden runs over every one with
+  `+forward` held (`tests/game/level_starts.ps1`): on no map did a held player get away before the input in the table.
+- **Confidence:** observed on Windows. The maps are the same on Linux.
+
+### The wait at ten times the speed
+
+Does a start that ran at ten times the speed (`host_timescale`, `EngineBridge::hurry`) end like one at normal speed?
+Yes, as far as two normal starts agree with each other.
+
+- **Checked:** 34 single player chambers, each restarted at both speeds without input, and the 8 coop chambers whose
+  start waits for something the recorded partner's run needs, held until the run's tick (`RunStartHold`). Compared:
+  every entity input with its tick, the place and angles of every solid or moving entity 200, 240 and (on all but 3) 480 ticks
+  after the load, and in single player the sounds playing.
+- **The same:** the timer's start, the door's tick, panels, moving platforms, turrets and the droppers.
+- **Not the same,** as two starts at one speed also differ:
+  - unnamed loose `prop_physics` (debris) on 6 of the 34, up to 5 units off;
+  - random timers (sp_a2_intro's portal gun, ambient sounds) and the script polling in sp_a1_wakeup;
+  - in coop, a dropper's cube may fall a tick earlier or later (3 of the 8, also between two hurried starts), so it lies
+    elsewhere afterwards.
+- **Dialogue** plays the same lines at either speed, up to about 1.5 s further or less far.
+- **How long it takes:** a frame simulates at most a sixth of a second, 10 ticks at 60 frames a second. sp_a1_intro3's
+  start up to the door took 0.34 s at 60 frames a second and 0.29 s uncapped, instead of 3.1. The 8 coop starts, held 168
+  to 494 ticks, took 0.6 to 1.4 s instead of 2.8 to 8.3.
+- **`sv_cheats` has to be on.** The engine heeds `host_timescale` only then. A map started for challenge mode begins
+  without it, so `hurry` does nothing there until the client turns it on. Solo Co-op has it on.
+- **How found:** hidden runs with a script that printed the entities (`script_execute`) and `snd_dumpclientsounds`, with the
+  inputs from `p2sr_debug_events 1`.
+- **Confidence:** observed on Windows.
+
 ---
 
 ### Slots and types

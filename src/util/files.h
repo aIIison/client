@@ -12,8 +12,8 @@ namespace p2sr {
 	// manifests, Steam's library files.
 	inline constexpr std::size_t max_read_size{ 16 * 1024 * 1024 };
 
-	// the whole file into out; false, with out empty, when it can't be opened
-	// or read, or holds more than max bytes.
+	// the whole file into out; false, with out empty, when it can't be opened or read, or holds more than max bytes.
+	// the file can be renamed or deleted meanwhile, so a worker that reads one is never in another's way.
 	bool read_file( const std::string& path, std::string& out, std::size_t max = max_read_size );
 
 	// one of the client's own files as it starts. an antivirus, or a game still closing after a restart, may hold it
