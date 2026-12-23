@@ -13,6 +13,7 @@ namespace p2sr::settings {
 	inline constexpr std::int32_t key_none{ 0 };
 
 	// the engine's codes for the keys the editor treats specially.
+	inline constexpr std::int32_t key_backquote{ 57 };
 	inline constexpr std::int32_t key_escape{ 70 };
 	inline constexpr std::int32_t key_mouse_1{ 107 };
 	inline constexpr std::int32_t key_mouse_5{ 111 };

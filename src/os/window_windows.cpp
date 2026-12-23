@@ -420,16 +420,17 @@ namespace p2sr::os {
 		return true;
 	}
 
-	bool post_letter_key( void* window, char letter, key_post_t post ) noexcept {
-		if( !window || letter < 'a' || letter > 'z' )
+	bool post_test_key( void* window, char character, key_post_t post ) noexcept {
+		if( !window || !postable_key( character ) )
 			return false;
 
 		// the virtual key of a letter is its capital; lParam holds a repeat
 		// count of 1 and the scan code, and a release sets bits 30 and 31.
-		const WPARAM key  = static_cast< WPARAM >( letter - 'a' + 'A' );
-		const UINT   scan = MapVirtualKeyW( static_cast< UINT >( key ), MAPVK_VK_TO_VSC );
-		const LPARAM down = 1 | static_cast< LPARAM >( scan << 16 );
-		const LPARAM up   = down | static_cast< LPARAM >( 0xC0000000u );
+		const bool   letter = character >= 'a';
+		const WPARAM key    = static_cast< WPARAM >( letter ? character - 'a' + 'A' : character );
+		const UINT   scan   = MapVirtualKeyW( static_cast< UINT >( key ), MAPVK_VK_TO_VSC );
+		const LPARAM down   = 1 | static_cast< LPARAM >( scan << 16 );
+		const LPARAM up     = down | static_cast< LPARAM >( 0xC0000000u );
 
 		const HWND handle = static_cast< HWND >( window );
 		if( post != key_post_t::release && !PostMessageW( handle, WM_KEYDOWN, key, down ) )

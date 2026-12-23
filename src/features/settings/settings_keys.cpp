@@ -171,6 +171,13 @@ namespace p2sr::settings {
 		    { 111, "Mouse 5" },    { 112, "Wheel Up" },   { 113, "Wheel Down" },
 		};
 
+		// the digits and letters come first. the first byte of a Latin letter's UTF-8 is below 0xCC.
+		constexpr std::int32_t last_letter{ 36 };
+
+		bool latin( const char* label ) noexcept {
+			return static_cast< unsigned char >( label[ 0 ] ) < 0xCC;
+		}
+
 		// the keys that type a sign, which the layouts have in other places: [ to =.
 		constexpr std::int32_t first_sign{ 53 };
 		constexpr std::int32_t last_sign{ 63 };
@@ -213,13 +220,15 @@ namespace p2sr::settings {
 			return "Not bound";
 		if( code < key_none || code > key_last )
 			return nullptr;
-		if( code >= 1 && code <= 36 )
-			return upper_names[ code - 1 ];
 
-		// a sign, as the player's keyboard says it.
-		const char* const typed = code >= first_sign && code <= last_sign ? keyboard_label( code ) : nullptr;
-		if( typed )
+		// as the player's keyboard says it. one with another alphabet says the Latin letters too.
+		const bool        letter = code <= last_letter;
+		const char* const typed  = letter || ( code >= first_sign && code <= last_sign ) ? keyboard_label( code )
+		                                                                                 : nullptr;
+		if( typed && ( !letter || latin( typed ) ) )
 			return typed;
+		if( letter )
+			return upper_names[ code - 1 ];
 
 		// the ones with a name of their own.
 		for( const display_t& display : display_names ) {

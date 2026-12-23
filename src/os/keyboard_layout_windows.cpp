@@ -33,6 +33,8 @@ namespace p2sr::os {
 		};
 		// clang-format on
 
+		constexpr std::uint8_t backquote_place{ 0x29 };
+
 		using places_t = std::array< std::uint8_t, 0x80 >;
 
 		// for each place, the US place the game takes it for, as the game works it out.
@@ -85,7 +87,10 @@ namespace p2sr::os {
 			key              = { };
 			key.m_place      = place;
 			key.m_game_place = game[ place ];
-			key.m_backquote  = MapVirtualKeyExW( place, MAPVK_VSC_TO_VK, layout ) == VK_OEM_3;
+
+			// the UI goes by the virtual keys as the game does, which has no place for this one.
+			const bool backquote = MapVirtualKeyExW( place, MAPVK_VSC_TO_VK, layout ) == VK_OEM_3;
+			key.m_ui_place       = backquote ? backquote_place : key.m_game_place;
 			std::snprintf( key.m_label, sizeof( key.m_label ), "%s", label_of( place, layout ).c_str( ) );
 		}
 

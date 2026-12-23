@@ -3,6 +3,7 @@
 #include "callback.h"
 #include "hud/share_code.h"
 #include "screen_input.h"
+#include "settings/keyboard.h"
 #include "settings/settings_keys.h"
 #include "text.h"
 
@@ -277,7 +278,7 @@ namespace p2sr::triggers {
 			return;
 
 		// what is the key bound to in the game?
-		const std::int32_t code    = settings::key_from_ui( key );
+		const std::int32_t code    = settings::typed_key( settings::key_from_ui( key ) );
 		const char*        binding = nullptr;
 		if( m_sources.m_binding && code != settings::key_none )
 			binding = m_sources.m_binding( m_sources.m_context, code );

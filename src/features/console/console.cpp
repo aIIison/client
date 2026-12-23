@@ -332,9 +332,10 @@ namespace p2sr::console {
 
 		// a layout without a ` key as the game counts them opens it with the one the UI calls so, or with what the
 		// game takes that for.
-		const std::int32_t code = settings::key_from_ui( ui_key );
+		const std::int32_t named     = settings::key_from_ui( ui_key );
+		const bool         backquote = named == settings::key_backquote && console.console_key( named );
 
-		return console.shortcut( console.console_key( code ) ? code : settings::typed_key( code ), down );
+		return console.shortcut( backquote ? named : settings::typed_key( named ), down );
 	}
 
 	// the window thread. true keeps the key from the game.

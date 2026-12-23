@@ -3,11 +3,13 @@
 #include "game_options/key_map.h"
 #include "game_options_test_support.h"
 #include "game_state.h"
+#include "keyboard_layout_sdl.h"
 #include "settings/keyboard.h"
 #include "settings/settings_keys.h"
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
+#include "ui_backend.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -614,26 +616,30 @@ namespace p2sr::tests {
 				os::layout_key_t key{ };
 				key.m_place      = os::typing_places[ index ];
 				key.m_game_place = key.m_place;
+				key.m_ui_place   = key.m_place;
 				copy_text( key.m_label, us[ index ].m_label );
 
 				if( key.m_place == 0x15 || key.m_place == 0x2C ) {
 					key.m_game_place = key.m_place == 0x15 ? 0x2C : 0x15;
+					key.m_ui_place   = key.m_game_place;
 					copy_text( key.m_label, key.m_place == 0x15 ? "Z" : "Y" );
 				}
 
 				// ^ is the game's backslash, and nothing is its backquote; the UI calls the key with \u00D6 so.
 				if( key.m_place == 0x29 ) {
 					key.m_game_place = 0x2B;
+					key.m_ui_place   = 0x2B;
 					copy_text( key.m_label, "^" );
 				}
 				if( key.m_place == 0x27 ) {
-					key.m_backquote = true;
+					key.m_ui_place = 0x29;
 					copy_text( key.m_label, "\xC3\x96" );
 				}
 				if( key.m_place == 0x2B )
 					copy_text( key.m_label, "#" );
 				if( key.m_place == 0x56 ) {
 					key.m_game_place = 0;
+					key.m_ui_place   = 0;
 					copy_text( key.m_label, "<" );
 				}
 
@@ -675,6 +681,111 @@ namespace p2sr::tests {
 
 			settings::set_keyboard( nullptr, 0 );
 			expect( settings::typed_key( key( "`" ) ) == key( "`" ), "US again" );
+
+			return expect.m_passed;
+		}
+
+		// what each scancode types on a French keyboard and a German one, as SDL2 says it; a German one's ^ and its
+		// accent wait for the next key, which SDL gives as the scancode with bit 30 set.
+		struct typed_t {
+			std::int32_t m_scancode;
+			std::int32_t m_keycode;
+		};
+
+		// clang-format off
+		constexpr typed_t french_keys[]{
+		    { 53, 0xB2 }, { 30, '&' }, { 31, 0xE9 }, { 32, '"' }, { 33, '\'' }, { 34, '(' }, { 35, '-' }, { 36, 0xE8 },
+		    { 37, '_' }, { 38, 0xE7 }, { 39, 0xE0 }, { 45, ')' }, { 20, 'a' }, { 26, 'z' }, { 47, '^' }, { 48, '$' },
+		    { 49, '*' }, { 4, 'q' }, { 51, 'm' }, { 52, 0xF9 }, { 100, '<' }, { 29, 'w' }, { 16, ',' }, { 54, ';' },
+		    { 55, ':' }, { 56, '!' },
+		};
+		constexpr typed_t german_keys[]{
+		    { 53, 53 | 1 << 30 }, { 45, 0xDF }, { 46, 46 | 1 << 30 }, { 28, 'z' }, { 47, 0xFC }, { 48, '+' }, { 49, '#' },
+		    { 51, 0xF6 }, { 52, 0xE4 }, { 100, '<' }, { 29, 'y' }, { 56, '-' },
+		};
+		// clang-format on
+
+		// a US keyboard's, but for a layout's own.
+		template < std::size_t size >
+		std::int32_t typed_on( const typed_t ( &keys )[ size ], std::int32_t scancode ) {
+			for( const typed_t& key : keys ) {
+				if( key.m_scancode == scancode )
+					return key.m_keycode;
+			}
+
+			if( scancode >= 4 && scancode <= 29 )
+				return 'a' + scancode - 4;
+			if( scancode >= 30 && scancode <= 39 )
+				return "1234567890"[ scancode - 30 ];
+
+			return scancode >= 45 && scancode <= 56 ? "-=[]\\\\;'`,./"[ scancode - 45 ] : 0;
+		}
+
+		std::int32_t french( std::int32_t scancode ) {
+			return typed_on( french_keys, scancode );
+		}
+
+		std::int32_t german( std::int32_t scancode ) {
+			return typed_on( german_keys, scancode );
+		}
+
+		// as a layout: what it types then says which scancode a place has.
+		std::int32_t scancode_itself( std::int32_t scancode ) {
+			return scancode;
+		}
+
+		// the settings' keyboard as the client has it on Linux.
+		os::sdl_layout_t use_sdl_layout( os::key_from_scancode_fn_t typed ) {
+			const os::sdl_layout_t layout = os::read_sdl_layout( typed );
+			os::layout_key_t       keys[ os::typing_place_count ];
+
+			settings::set_keyboard( keys, os::layout_keys( layout, keys, os::typing_place_count ) );
+
+			return layout;
+		}
+
+		// the code a press ends up as when the player sets a key with it.
+		std::int32_t captured( const os::sdl_layout_t& layout, std::int32_t scancode,
+		                       os::key_from_scancode_fn_t typed ) {
+			const os::key_t pressed = os::key_from_press( layout, scancode, typed( scancode ) );
+
+			return settings::typed_key( settings::key_from_ui( rml_key( pressed ) ) );
+		}
+
+		// on Linux the game goes by a key's place, and the names by what it types there.
+		bool test_sdl_layout( ) {
+			named_checks_t         expect;
+			const os::sdl_layout_t places = os::read_sdl_layout( &scancode_itself );
+
+			// each key sets the one in its place, whichever keyboard it is.
+			for( const os::key_from_scancode_fn_t typed : { &french, &german } ) {
+				const os::sdl_layout_t layout = use_sdl_layout( typed );
+
+				for( std::size_t index = 0; index < os::typing_place_count; ++index ) {
+					const std::int32_t code     = settings::keyboard( )[ index ].m_code;
+					const std::int32_t scancode = places.m_typed[ index ];
+					const std::string  name     = "scancode " + std::to_string( scancode );
+
+					expect( code == settings::key_none || captured( layout, scancode, typed ) == code, name.c_str( ) );
+				}
+			}
+
+			// a German one: Z is the game's Y, and the accents have their US names.
+			const std::string sharp_s = settings::key_display_name( key( "-" ) );
+			const std::string accent  = settings::key_display_name( key( "=" ) );
+			expect( std::string{ settings::key_display_name( key( "y" ) ) } == "Z", "Z" );
+			expect( sharp_s == "\xC3\x9F" && accent == "=", "sharp s and the accent" );
+
+			// a French one: A is the game's Q, and the digits are digits.
+			const os::sdl_layout_t layout = use_sdl_layout( &french );
+			expect( std::string{ settings::key_display_name( key( "q" ) ) } == "A", "A" );
+			expect( std::string{ settings::key_display_name( key( "4" ) ) } == "4", "4" );
+			expect( std::string{ settings::key_display_name( key( "m" ) ) } == ",", "the comma" );
+
+			// after a switch to a US keyboard its letters are what they type, for the shortcuts.
+			expect( os::key_from_press( layout, 20, 'q' ) == os::key_t::q, "another layout" );
+
+			settings::set_keyboard( nullptr, 0 );
 
 			return expect.m_passed;
 		}
@@ -751,6 +862,7 @@ namespace p2sr::tests {
 		    { "key map a full list", test_full_list },
 		    { "key map kept in the file", test_kept },
 		    { "key map a German layout", test_layout },
+		    { "key map a French and a German layout on Linux", test_sdl_layout },
 		    { "key map the picture", test_board },
 		};
 	}
