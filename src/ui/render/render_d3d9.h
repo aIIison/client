@@ -34,6 +34,7 @@ namespace p2sr {
 		const auto          channel = [ alpha ]( std::uint32_t value ) {
             return static_cast< std::uint8_t >( ( value & 0xFFu ) * alpha / 255u );
 		};
+
 		return to_d3d_colour( channel( colour >> 16 ), channel( colour >> 8 ), channel( colour ),
 		                      static_cast< std::uint8_t >( alpha ) );
 	}
@@ -165,6 +166,7 @@ namespace p2sr {
 		void               ReleaseTexture( Rml::TextureHandle texture ) override;
 		void               EnableScissorRegion( bool enable ) override;
 		void               SetScissorRegion( Rml::Rectanglei region ) override;
+
 		// transformed elements (the menu backgrounds' slow pan and zoom).
 		// clip masks aren't drawn, so a transformed element isn't clipped
 		// by an ancestor's overflow.
@@ -197,6 +199,7 @@ namespace p2sr {
 		void             set_target( Rml::LayerHandle layer );
 		Rml::LayerHandle top_layer( ) const noexcept;
 		void             release_layers( ) noexcept;
+
 		// the back buffer's rect, the overlap of two rects (empty when they
 		// don't overlap), a view's rect and area added to what a layer was
 		// drawn on.
@@ -204,17 +207,22 @@ namespace p2sr {
 		static RECT intersect( const RECT& a, const RECT& b ) noexcept;
 		static RECT view_rect( const screen_view_t& view ) noexcept;
 		void        mark_drawn( Rml::LayerHandle layer, const RECT& area ) noexcept;
+
 		// the UI's shaders, made once per device; false if the device refuses.
 		bool create_shaders( );
+
 		// the states every UI draw starts from: the UI's shaders, blending
 		// premultiplied colour, no depth, culling, stencil, fog or clip planes.
 		void set_ui_state( );
+
 		// the world overlay's triangles as they are, in as many draws as
 		// m_vertices takes.
 		void draw_triangles( const shape_vertex_t* vertices, std::size_t triangles );
+
 		// texture over the whole back buffer, one texel per pixel, modulated
 		// by colour, with the blending set now.
 		void draw_texture_quad( IDirect3DTexture9* texture, D3DCOLOR colour );
+
 		// the world overlay's own picture for a width x height back buffer
 		// whose depth has samples; false if it can't be made.
 		bool scene_target( UINT width, UINT height, D3DMULTISAMPLE_TYPE samples, DWORD quality );
@@ -223,6 +231,7 @@ namespace p2sr {
 		bool shrink_back_buffer( IDirect3DSurface9* target );
 		void clear_scene( const RECT* inset );
 		void draw_scene_triangles( const screen_frame_t& frame, bool tested );
+
 		// the world overlay's vertices in the device's format, into
 		// m_vertices (made on first use): how many triangles fit.
 		std::size_t world_vertices( const shape_vertex_t* vertices, std::size_t triangles );

@@ -35,6 +35,7 @@ namespace p2sr {
 		// the view's rect on the screen, from its view setup (one player's
 		// part of the screen in split screen).
 		using project_fn_t = screen_frame_t* (*)( void* context, const screen_view_t& area );
+
 		// the render thread: frame drawn against the scene's depth; false
 		// when it couldn't be, and the UI draws it whole.
 		using draw_fn_t = bool ( * )( void* context, const screen_frame_t& frame );
@@ -73,6 +74,7 @@ namespace p2sr {
 		std::uint32_t drawn( ) const noexcept {
 			return m_drawn.load( std::memory_order_relaxed );
 		}
+
 		std::uint32_t whole( ) const noexcept {
 			return m_whole.load( std::memory_order_relaxed );
 		}
@@ -86,6 +88,7 @@ namespace p2sr {
 		public:
 			void arm( SceneDepth* owner, screen_frame_t* frame ) noexcept;
 			void Run( ) override;
+
 			// the queue is done with it: a frame it never drew goes back.
 			void Released( );
 

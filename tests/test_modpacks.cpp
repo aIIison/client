@@ -38,6 +38,7 @@ namespace p2sr::tests {
 		bool write_in( const TempFolder& folder, const char* name, const std::string& text ) {
 			std::error_code error;
 			fs::create_directories( fs::u8path( folder.file( name ) ).parent_path( ), error );
+
 			return write_file( folder.file( name ), text );
 		}
 
@@ -49,6 +50,7 @@ namespace p2sr::tests {
 			mount.m_stamp = stamp;
 			mount.m_built = true;
 			mount.m_files = std::move( files );
+
 			return mount;
 		}
 
@@ -64,12 +66,14 @@ namespace p2sr::tests {
 			                   sound_file_path( nullptr ).empty( );
 			const bool types = sound_source_type( "sound/a.wav" ) == 1 && sound_source_type( "sound/a.mp3" ) == 2 &&
 			                   sound_source_type( "sound/a.ogg" ) == 0;
+
 			return paths && types;
 		}
 
 		bool test_crc( ) {
 			const char* text = "123456789";
 			const auto  half = crc32( text, 4 );
+
 			return crc32( text, 9 ) == 0xCBF43926u && crc32( text + 4, 5, half ) == 0xCBF43926u &&
 			       crc32( text, 0 ) == 0;
 		}
@@ -83,15 +87,19 @@ namespace p2sr::tests {
 			    { "materials/d.vtf", 0x33333333u, 5, 340 },
 			    { "readme", 0x44444444u, 1, 345 },
 			};
+
 			const std::string bytes = write_vpk_directory( files );
 
 			std::vector< vpk_file_t > read;
 			bool                      ok = read_vpk_directory( bytes, read ) && read.size( ) == files.size( );
+
 			for( const vpk_file_t& file : files ) {
 				bool found = false;
+
 				for( const vpk_file_t& other : read )
 					found = found || ( other.m_path == file.m_path && other.m_crc == file.m_crc &&
 					                   other.m_size == file.m_size && other.m_offset == file.m_offset );
+
 				ok = ok && found;
 			}
 
@@ -100,6 +108,7 @@ namespace p2sr::tests {
 			                     !read_vpk_directory( "not a vpk at all", ignored ) &&
 			                     write_vpk_directory( { { "", 0, 0, 0 } } ).empty( ) &&
 			                     write_vpk_directory( { { "materials/", 0, 0, 0 } } ).empty( );
+
 			return ok && refused;
 		}
 
@@ -110,6 +119,7 @@ namespace p2sr::tests {
 			const bool paths = normalize_path( "./Materials\\Foo//Bar.VTF" ) == "materials/foo/bar.vtf" &&
 			                   normalize_path( "/materials/x.vmt" ) == "materials/x.vmt" &&
 			                   normalize_path( nullptr ).empty( );
+
 			return names && paths;
 		}
 
@@ -146,6 +156,7 @@ namespace p2sr::tests {
 			    sorted.m_models == 3 && sorted.m_sounds == std::vector< std::string >{ "sound/a.mp3", "sound/b.wav" } &&
 			    sorted.m_later == 1;
 			const changes_t none = sort_changes( { } );
+
 			return kinds && packed && split && none.m_materials.empty( ) && none.m_models == 0 &&
 			       none.m_sounds.empty( ) && none.m_later == 0;
 		}
@@ -172,18 +183,22 @@ namespace p2sr::tests {
 			// a material edit in front of a streaming VPK that stays.
 			const bool edit = apply_wait( { materials, sounds }, { edited, sounds }, some, false, true, false ) ==
 			                  wait_t::none;
+
 			// the edited sounds: their VPK comes out.
 			const bool sound = apply_wait( { materials, sounds }, { materials, new_sound }, some, false, true,
 			                               false ) == wait_t::streaming &&
 			                   apply_wait( { materials, sounds }, { materials, new_sound }, some, false, false,
 			                               false ) == wait_t::none;
+
 			// a modpack's own VPK switched on in front: only added; off: out.
 			const bool added =
 			    apply_wait( { materials }, { own, materials }, some, false, true, false ) == wait_t::none &&
 			    apply_wait( { own, materials }, { materials }, some, false, true, false ) == wait_t::streaming;
+
 			// a streaming VPK behind a changed one that must come out first.
 			const bool behind = apply_wait( { sounds, materials }, { sounds, edited }, some, false, true, false ) ==
 			                    wait_t::streaming;
+
 			// models: in a map with the reload only as the level shuts down
 			// (#606), at once without a map; a streaming VPK that comes out
 			// still waits for no map.
@@ -193,11 +208,13 @@ namespace p2sr::tests {
 			    apply_wait( { materials }, { edited }, model, false, false, false ) == wait_t::none &&
 			    apply_wait( { materials }, { edited }, model, false, false, true ) == wait_t::none &&
 			    apply_wait( { own, materials }, { edited }, model, false, true, true ) == wait_t::streaming;
+
 			// #488: nothing changes while a load runs, in a map or not, even
 			// what would apply at once otherwise; it waits for the load.
 			const bool loading = apply_wait( { materials }, { }, some, true, false, true ) == wait_t::loading &&
 			                     apply_wait( { own, materials }, { }, some, true, true, true ) == wait_t::loading &&
 			                     apply_wait( { materials }, { }, some, false, false, true ) == wait_t::none;
+
 			return edit && sound && added && behind && models && loading;
 		}
 
@@ -212,6 +229,7 @@ namespace p2sr::tests {
 			const std::vector< pack_order_t > merged = merge_order( order, { "a", "c", "d" } );
 			const bool kept = merged.size( ) == 3 && merged[ 0 ].m_name == "a" && merged[ 1 ].m_name == "d" &&
 			                  merged[ 1 ].m_enabled && merged[ 2 ].m_name == "c" && !merged[ 2 ].m_enabled;
+
 			return parsed && kept;
 		}
 
@@ -227,8 +245,10 @@ namespace p2sr::tests {
 
 			// one switched on in front of two: a.vtf comes from one now, b.vmt is new.
 			const auto on = changed_paths( { second }, { first, second } );
+
 			// one's b.vmt edited: only it.
 			const auto edit = changed_paths( { first, second }, { edited, second } );
+
 			// everything out.
 			const auto off = changed_paths( { first, second }, { } );
 
@@ -242,6 +262,7 @@ namespace p2sr::tests {
 			                   kept_tail( { first, second }, { edited, second } ) == 1 &&
 			                   kept_tail( { }, { first } ) == 0 && same_mount( first, first ) &&
 			                   !same_mount( first, edited );
+
 			return paths && tails;
 		}
 
@@ -294,6 +315,7 @@ namespace p2sr::tests {
 			ok = read_file( built.m_base + "_dir.vpk", directory ) && read_file( built.m_base + "_000.vpk", archive ) &&
 			     read_vpk_directory( directory, files ) && files.size( ) == 3 &&
 			     archive.size( ) == 1000 + std::strlen( "\"LightmappedGeneric\" {}" ) + std::strlen( "model" );
+
 			for( const vpk_file_t& file : files )
 				ok = ok &&
 				     ( file.m_path == "materials/x/y.vmt" || file.m_path == "materials/x/z.vtf" ||
@@ -340,6 +362,7 @@ namespace p2sr::tests {
 			// a list-only read builds and mounts nothing.
 			job.m_list_only            = true;
 			const scan_result_t listed = scan( job );
+
 			return ok && listed.m_mounts.empty( ) && listed.m_packs.size( ) == 2 && listed.m_packs[ 0 ].m_vpks == 1;
 		}
 
@@ -351,6 +374,7 @@ namespace p2sr::tests {
 			bytes.append( version_1, 8, 4 );
 			bytes.append( 16, '\0' );
 			bytes.append( version_1, 12, std::string::npos );
+
 			return bytes;
 		}
 
@@ -384,11 +408,13 @@ namespace p2sr::tests {
                 return *std::find_if( result.m_packs.begin( ), result.m_packs.end( ),
 				                                [ name ]( const pack_info_t& pack ) { return pack.m_name == name; } );
 			};
+
 			const std::string cache = fs::u8path( folder.file( "cache" ) ).generic_u8string( );
 			std::error_code   error;
 			const auto        exists = [ &error ]( const std::string& path ) {
                 return fs::exists( fs::u8path( path ), error );
 			};
+
 			// single: Keel.VPK alone (the nested VPK isn't one of its own);
 			// set: pak01 with both archives, and stray_000.vpk alone.
 			ok = ok && first.m_packs.size( ) == 4 && find( first, "single" ).m_vpks == 1 &&
@@ -401,6 +427,7 @@ namespace p2sr::tests {
 			     first.m_mounts[ 2 ].m_base == cache + "/set_3.vpk" && exists( cache + "/single_1.vpk" ) &&
 			     exists( cache + "/set_2_dir.vpk" ) && exists( cache + "/set_2_000.vpk" ) &&
 			     exists( cache + "/set_2_001.vpk" ) && exists( cache + "/set_3.vpk" );
+
 			// the game reads version 1 only: version 2 doesn't mount, and says
 			// why; what it holds still names the first file that isn't an
 			// allowed texture.
@@ -428,6 +455,7 @@ namespace p2sr::tests {
 			job.m_mounted             = third.m_mounts;
 			job.m_generation          = third.m_generation;
 			const scan_result_t after = scan( job );
+
 			return ok && after.m_mounts.size( ) == 3 && !exists( cache + "/set_2_dir.vpk" ) &&
 			       !exists( cache + "/set_2_000.vpk" ) && exists( cache + "/set_4_dir.vpk" ) &&
 			       exists( cache + "/set_4_000.vpk" ) && exists( cache + "/single_1.vpk" );
@@ -465,11 +493,13 @@ namespace p2sr::tests {
                 return *std::find_if( result.m_packs.begin( ), result.m_packs.end( ),
 				                                [ name ]( const pack_info_t& pack ) { return pack.m_name == name; } );
 			};
+
 			const std::string cache = fs::u8path( folder.file( "cache" ) ).generic_u8string( );
 			std::error_code   error;
 			const auto        exists = [ &error ]( const std::string& path ) {
                 return fs::exists( fs::u8path( path ), error );
 			};
+
 			// in their order: Hats.VPK, then pack with both archives, then
 			// bad (more than allowed textures, which Practice mode loads),
 			// then the folder's loose file; lost is off.
@@ -491,6 +521,7 @@ namespace p2sr::tests {
 			job.m_mounted              = first.m_mounts;
 			job.m_generation           = first.m_generation;
 			const scan_result_t second = scan( job );
+
 			return second.m_mounts.size( ) == 4 && same_mount( second.m_mounts[ 0 ], first.m_mounts[ 0 ] ) &&
 			       same_mount( second.m_mounts[ 1 ], first.m_mounts[ 1 ] ) && second.m_generation == first.m_generation;
 		}
@@ -551,18 +582,22 @@ namespace p2sr::tests {
                 return *std::find_if( result.m_packs.begin( ), result.m_packs.end( ),
 				                         [ name ]( const pack_info_t& pack ) { return pack.m_name == name; } );
 			};
+
 			const auto packs = []( const std::vector< mount_t >& mounts ) {
 				std::string names;
+
 				for( const mount_t& mount : mounts ) {
 					if( names.find( mount.m_pack + ( mount.m_run_allowed ? "+" : "" ) + "," ) == std::string::npos )
 						names += mount.m_pack + ( mount.m_run_allowed ? "+" : "" ) + ",";
 				}
+
 				return names;
 			};
 
 			// all that hold something mount; only textures and packed are
 			// allowed (stray and broken mount nothing).
 			const scan_result_t first = scan( job );
+
 			ok = ok && first.m_packs.size( ) == 7 && find( first, "textures" ).m_unlisted.empty( ) &&
 			     run_allowed( find( first, "textures" ) ) &&
 			     find( first, "vmt" ).m_unlisted == "materials/models/props/metal_box.vmt" &&
@@ -578,8 +613,10 @@ namespace p2sr::tests {
 
 			// an approved pack is allowed as well.
 			std::vector< approved_file_t > files;
+
 			for( const manifest_file_t& file : find( first, "unlisted" ).m_manifest )
 				files.push_back( { file.m_path.c_str( ), file.m_hash.c_str( ) } );
+
 			const approved_pack_t list[]{ { "unlisted", files.data( ), files.size( ) }, { nullptr, nullptr, 0 } };
 			job.m_approved_list         = list;
 			const scan_result_t approve = scan( job );
@@ -598,6 +635,7 @@ namespace p2sr::tests {
 			// a list-only read finds it too.
 			job.m_list_only            = true;
 			const scan_result_t listed = scan( job );
+
 			return ok && find( listed, "textures" ).m_unlisted == "materials/models/props/metal_box.vmt" &&
 			       listed.m_mounts.empty( );
 		}
@@ -616,6 +654,7 @@ namespace p2sr::tests {
 			const bool    yes = call_virtual< bool, const char* >( &list, 0, "materials/a.vtf" );
 			const bool    no  = call_virtual< bool, const char* >( &list, 0, "materials/b.vtf" );
 			call_virtual< void >( &list, 1 );
+
 			return yes && !no && asked.m_name == "materials/b.vtf";
 		}
 
@@ -640,33 +679,41 @@ namespace p2sr::tests {
 				++marked[ static_cast< material_t* >( self )->m_index ];
 				log += 'm';
 			}
+
 			static inline void*      material_vmt[ 88 ]{ };
 			static inline material_t materials[ 3 ]{ { material_vmt, 0 }, { material_vmt, 1 }, { material_vmt, 2 } };
 
 			static void P2SR_THISCALL_HOOK ReloadFiles( void* P2SR_EDX, void* list ) {
 				log += 'r';
+
 				for( const char* name :
 				     { "materials/wall.vmt", "materials/p2sr_test/solid.vtf", "materials/other.vtf" } ) {
 					if( call_virtual< bool, const char* >( list, 0, name ) )
 						listed.emplace_back( name );
 				}
 			}
+
 			static void P2SR_THISCALL_HOOK ReloadTextures( void* P2SR_EDX ) {
 				log += 't';
 			}
+
 			static void P2SR_THISCALL_HOOK ReloadMaterials( void* P2SR_EDX, const char* ) {
 				log += 'a';
 			}
+
 			static std::uint16_t P2SR_THISCALL_HOOK First( void* P2SR_EDX ) {
 				log += 'w';
 				return 0;
 			}
+
 			static std::uint16_t P2SR_THISCALL_HOOK Next( void* P2SR_EDX, std::uint16_t handle ) {
 				return static_cast< std::uint16_t >( handle + 1 );
 			}
+
 			static std::uint16_t P2SR_THISCALL_HOOK Invalid( void* P2SR_EDX ) {
 				return 3;
 			}
+
 			static void* P2SR_THISCALL_HOOK Get( void* P2SR_EDX, std::uint16_t handle ) {
 				return &materials[ handle ];
 			}
@@ -674,8 +721,10 @@ namespace p2sr::tests {
 			static void reset( ) {
 				log.clear( );
 				listed.clear( );
+
 				for( int& count : marked )
 					count = 0;
+
 				material_vmt[ 87 ] = reinterpret_cast< void* >( &ReportVarChanged );
 			}
 		};
@@ -723,6 +772,7 @@ namespace p2sr::tests {
 				fake_materials_t::reset( );
 				ok = ok && mounts.install( file_system, materials, nullptr, Module{ }, marking ) &&
 				     mounts.textures_reload( );
+
 				// reloads both, then marks every material once, after.
 				const std::vector< std::string > both{ "materials/wall.vmt", "materials/p2sr_test/solid.vtf" };
 				ok = ok && mounts.reload_files( contains, &changed ) == 0 && fake_materials_t::log == "rwmmm" &&
@@ -740,11 +790,13 @@ namespace p2sr::tests {
 				ok = ok && fake_materials_t::log == "atwmmm";
 				mounts.remove( );
 			}
+
 			{
 				AssetMounts mounts;
 				fake_materials_t::reset( );
 				ok = ok && mounts.install( file_system, materials, nullptr, Module{ }, signatures ) &&
 				     !mounts.textures_reload( );
+
 				// the material reloads; the loaded texture stays, counted.
 				ok = ok && mounts.reload_files( contains, &changed ) == 1 && fake_materials_t::log == "r" &&
 				     fake_materials_t::listed.size( ) == 1 && fake_materials_t::listed[ 0 ] == "materials/wall.vmt";
@@ -755,6 +807,7 @@ namespace p2sr::tests {
 				ok = ok && fake_materials_t::log == "a";
 				mounts.remove( );
 			}
+
 			return ok;
 		}
 
@@ -765,6 +818,7 @@ namespace p2sr::tests {
 			const watch_clock_t::time_point start{ };
 			WatchDebounce                   debounce;
 			debounce.reset( 7 );
+
 			if( debounce.active( 7 ) || debounce.update( 7, start + milliseconds{ 5000 } ) )
 				return false;
 
@@ -774,6 +828,7 @@ namespace p2sr::tests {
 			const bool early = !debounce.update( 11, start + milliseconds{ 899 } );
 			const bool once  = debounce.update( 11, start + milliseconds{ 900 } ) &&
 			                  !debounce.update( 11, start + milliseconds{ 2000 } );
+
 			return burst && early && once && !debounce.active( 11 ) && debounce.active( 12 );
 		}
 
@@ -805,6 +860,7 @@ namespace p2sr::tests {
 			state.m_coop_role = coop_role_t::guest;
 			const bool guest  = level_reload( state ) == level_reload_t::guest &&
 			                   !level_reload_command( level_reload_t::guest );
+
 			return menu && level && loading && demo && chamber && coop_chamber && coop && guest;
 		}
 
@@ -833,13 +889,16 @@ namespace p2sr::tests {
 					++static_cast< reload_rig_t* >( context )->m_restarts;
 					return true;
 				};
+
 				sources.m_run = []( void* context, const char* command ) {
 					static_cast< reload_rig_t* >( context )->m_commands.emplace_back( command );
 					return true;
 				};
+
 				sources.m_run_going = []( void* context ) {
 					return static_cast< reload_rig_t* >( context )->m_run_going;
 				};
+
 				return m_config.load( folder ) && m_modpacks.install( sources );
 			}
 
@@ -847,10 +906,13 @@ namespace p2sr::tests {
 			bool settle( ) {
 				for( int frame = 0; frame < 5000; ++frame ) {
 					m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &m_state } );
+
 					if( !m_modpacks.busy( ) )
 						return true;
+
 					std::this_thread::sleep_for( std::chrono::milliseconds{ 1 } );
 				}
+
 				return false;
 			}
 
@@ -862,10 +924,13 @@ namespace p2sr::tests {
 			bool until_state( const char* text ) {
 				for( int frame = 0; frame < 5000; ++frame ) {
 					m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &m_state } );
+
 					if( m_modpacks.state_text( ).find( text ) != std::string::npos )
 						return true;
+
 					std::this_thread::sleep_for( std::chrono::milliseconds{ 1 } );
 				}
+
 				return false;
 			}
 		};
@@ -899,15 +964,19 @@ namespace p2sr::tests {
                 return *std::find_if( result.m_packs.begin( ), result.m_packs.end( ),
 				                         [ name ]( const pack_info_t& pack ) { return pack.m_name == name; } );
 			};
+
 			const auto lines = []( const pack_info_t& pack ) {
 				std::string out;
+
 				for( const manifest_file_t& file : pack.m_manifest )
 					out += file.m_path + " " + file.m_hash + "\n";
+
 				return out;
 			};
 
 			const scan_result_t first = scan( job );
-			ok                        = ok && first.m_packs.size( ) == 3 && first.m_hashes.size( ) == 6 &&
+
+			ok = ok && first.m_packs.size( ) == 3 && first.m_hashes.size( ) == 6 &&
 			     lines( find( first, "loose" ) ) ==
 			         std::string{ "materials/a.vmt " } + unlit_vmt_blake3 + "\nreadme.txt " + hello_blake3 + "\n" &&
 			     find( first, "loose" ).m_manifest_hash ==
@@ -935,12 +1004,14 @@ namespace p2sr::tests {
                     return find( result, pack.m_name.c_str( ) ).m_manifest_hash == pack.m_manifest_hash;
                 } );
 			};
+
 			ok = ok && same_as( cached ) && same_as( fresh );
 
 			// an edit: a new manifest for that modpack only.
 			ok                         = ok && write_in( folder, "modpacks/loose/readme.txt", "hello again" );
 			job.m_hashes               = first.m_hashes;
 			const scan_result_t edited = scan( job );
+
 			return ok &&
 			       find( edited, "loose" ).m_manifest_hash ==
 			           "76817995612fc9faec96d9a94276fb9103ad85a8b6d19e0923c8ae570cccf412" &&
@@ -984,9 +1055,11 @@ namespace p2sr::tests {
 			const bool pasted = entry.size( ) == 7 && entry[ 1 ] == "constexpr approved_file_t pack_my_pack_files[]{" &&
 			                    entry[ 2 ] == "    { \"materials/a.vmt\", \"11\" }," &&
 			                    entry[ 6 ] == "{ \"My pack\", pack_my_pack_files, std::size( pack_my_pack_files ) },";
+
 			// the client's own list is a valid, ended list.
 			const bool shipped = approved_modpacks( ) != nullptr &&
 			                     !approved( approved_modpacks( ), "textures", manifest, why );
+
 			return same && unknown && edited && more && missing && unreadable && hashed && pasted && shipped;
 		}
 
@@ -1006,6 +1079,7 @@ namespace p2sr::tests {
 			const bool out = leaving( all, { one, four } ) == std::vector< std::size_t >{ 1, 2 } &&
 			                 leaving( all, all ).empty( ) &&
 			                 leaving( { one, two }, { four, two } ) == std::vector< std::size_t >{ 0 };
+
 			// a middle mount comes out alone: the one in front stays.
 			const changes_t some{ };
 			const bool middle = apply_wait( all, { one, three, four }, some, false, true, false ) == wait_t::none &&
@@ -1013,6 +1087,7 @@ namespace p2sr::tests {
 			const std::vector< mount_t > now = removal_now( all, { one, four } );
 			const bool partial = now.size( ) == 3 && same_mount( now[ 0 ], one ) && same_mount( now[ 1 ], three ) &&
 			                     same_mount( now[ 2 ], four ) && removal_now( { one }, { two } ).size( ) == 1;
+
 			return only && out && middle && partial;
 		}
 
@@ -1051,6 +1126,7 @@ namespace p2sr::tests {
 			ok                         = ok && write_in( folder, "modpacks/alpha/readme.txt", "hello again" );
 			job.m_hashes               = switched.m_hashes;
 			const scan_result_t edited = scan( job );
+
 			return ok && !edited.m_packs[ 0 ].m_approved &&
 			       edited.m_packs[ 0 ].m_approval == "readme.txt differs from the approved version" &&
 			       !edited.m_mounts[ 0 ].m_run_allowed;
@@ -1072,7 +1148,8 @@ namespace p2sr::tests {
 			const approved_pack_t list[]{ { "alpha", files, 1 }, { nullptr, nullptr, 0 } };
 			reload_rig_t          rig;
 			rig.m_approved_list = list;
-			ok                  = ok && rig.install( folder.path( ) );
+
+			ok = ok && rig.install( folder.path( ) );
 			if( !ok )
 				return false;
 
@@ -1087,19 +1164,25 @@ namespace p2sr::tests {
 
 			// Run mode: nothing is taken out or reloaded; beta is noted.
 			rig.m_modpacks.set_approved_only( true );
+
 			for( int frame = 0; frame < 10; ++frame )
 				rig.m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &rig.m_state } );
+
 			const bool kept = ok && rig.reloads( ) == first_reloads && !rig.m_modpacks.busy( ) &&
 			                  rig.m_modpacks.mounted( ) && rig.m_modpacks.unapproved_mounted( ) == "beta";
+
 			// beta is warned in Run mode and in Practice alike; alpha (approved) and gamma
 			// (allowed textures) never.
 			const auto warned = [ &rig ]( ) {
 				std::string names;
+
 				for( const pack_info_t& pack : rig.m_modpacks.packs( ) )
 					if( run_warned( pack ) )
 						names += pack.m_name + ",";
+
 				return names;
 			};
+
 			const bool note = warned( ) == "beta,";
 
 			// a reload in Run mode keeps beta mounted.
@@ -1113,6 +1196,7 @@ namespace p2sr::tests {
 				std::printf( "    modpacks run mode: reloads %d kept %d note %d again %d, unapproved %s, %d reloads\n",
 				             static_cast< int >( first_reloads ), kept, note, again,
 				             rig.m_modpacks.unapproved_mounted( ).c_str( ), static_cast< int >( rig.reloads( ) ) );
+
 			rig.m_modpacks.remove( );
 			return ok;
 		}
@@ -1129,7 +1213,8 @@ namespace p2sr::tests {
 			const approved_pack_t list[]{ { "alpha", files, 1 }, { nullptr, nullptr, 0 } };
 			reload_rig_t          rig;
 			rig.m_approved_list = list;
-			ok                  = ok && rig.install( folder.path( ) );
+
+			ok = ok && rig.install( folder.path( ) );
 			if( !ok )
 				return false;
 
@@ -1138,12 +1223,15 @@ namespace p2sr::tests {
 				names.clear( );
 				rig.m_modpacks.visit_mounted(
 				    []( void*, const std::string& name, const std::string& ) { names += name + ","; }, nullptr );
+
 				return names;
 			};
+
 			const auto refusal = [ &rig ]( ) {
 				for( const pack_info_t& pack : rig.m_modpacks.packs( ) )
 					if( pack.m_name == "delta" )
 						return pack.m_run_refusal;
+
 				return std::string{ "missing" };
 			};
 
@@ -1161,10 +1249,12 @@ namespace p2sr::tests {
 			// a reload in Run mode keeps it out; Practice mounts it again.
 			ok = ok && rig.m_modpacks.reload( ) && rig.settle( ) && mounted( ) == "alpha,";
 			rig.m_modpacks.set_approved_only( false );
+
 			ok = ok && rig.settle( ) && mounted( ) == "alpha,delta," && refusal( ).empty( );
 			if( !ok )
 				std::printf( "    modpacks physics: mounted %s refusal %s\n", mounted( ).c_str( ),
 				             refusal( ).c_str( ) );
+
 			rig.m_modpacks.remove( );
 			return ok;
 		}
@@ -1176,6 +1266,7 @@ namespace p2sr::tests {
 			bool             ok = write_in( folder, "modpacks/alpha/materials/a.vmt", "\"UnlitGeneric\" {}" ) &&
 			          write_in( folder, "modpacks/alpha/materials/a.vtf", std::string( 100, 'a' ) );
 			reload_rig_t rig;
+
 			ok = ok && rig.install( folder.path( ) );
 			if( !ok )
 				return false;
@@ -1212,6 +1303,7 @@ namespace p2sr::tests {
 			     rig.m_modpacks.reload( ) && rig.settle( ) && rig.m_modpacks.set_pack_enabled( "alpha", false ) &&
 			     rig.settle( ) && !rig.m_modpacks.mounted( ) && rig.reloads( ) == 2;
 			rig.m_modpacks.remove( );
+
 			return ok;
 		}
 
@@ -1224,6 +1316,7 @@ namespace p2sr::tests {
 			bool             ok = write_in( folder, "modpacks/alpha/materials/a.vmt", "\"UnlitGeneric\" {}" ) &&
 			          write_in( folder, "modpacks/alpha/materials/a.vtf", std::string( 100, 'a' ) );
 			reload_rig_t rig;
+
 			ok = ok && rig.install( folder.path( ) );
 			if( !ok )
 				return false;
@@ -1243,6 +1336,7 @@ namespace p2sr::tests {
 			// still waiting a while later, the run still going.
 			for( int frame = 0; frame < 30; ++frame )
 				rig.m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &rig.m_state } );
+
 			const bool waits = held && rig.m_modpacks.busy( ) && rig.reloads( ) == 1;
 
 			// the next map loads: the change applies once it is in, without a restart.
@@ -1264,6 +1358,7 @@ namespace p2sr::tests {
 			rig.m_modpacks.reload_changed( );
 			ok = ok && rig.settle( ) && rig.reloads( ) == 3;
 			rig.m_modpacks.remove( );
+
 			return ok;
 		}
 

@@ -25,8 +25,10 @@ namespace p2sr::fullgame {
 			return;
 
 		m_board_shown = shown;
+
 		if( shown )
 			m_board_category.clear( );
+
 		refresh( );
 	}
 
@@ -50,6 +52,7 @@ namespace p2sr::fullgame {
 		if( !m_speedrun.installed( ) ) {
 			if( m_board_transport )
 				m_speedrun.set_transport( m_board_transport, m_board_transport_context );
+
 			m_speedrun.install( m_user_data.c_str( ) );
 		}
 
@@ -57,8 +60,10 @@ namespace p2sr::fullgame {
 		m_board_category = category.m_id;
 		m_runs.clear( );
 		m_pages = { };
+
 		for( board_row_t& row : m_board.m_rows )
 			row.m_run = -1;
+
 		m_board.m_count     = 0;
 		m_board.m_head[ 0 ] = '\0';
 		m_window.m_first    = 0;
@@ -83,6 +88,7 @@ namespace p2sr::fullgame {
 		const bool more = !m_runs.empty( ) && ( m_pages.m_asking || m_pages.m_failed );
 		if( more && !m_board.m_more )
 			m_board.m_more_row = static_cast< std::int32_t >( m_runs.size( ) );
+
 		m_board.m_more        = more;
 		m_board.m_more_failed = m_pages.m_failed;
 		m_window.m_total      = static_cast< std::int32_t >( m_runs.size( ) ) + ( more ? 1 : 0 );
@@ -95,9 +101,11 @@ namespace p2sr::fullgame {
 
 		m_window.m_first = std::clamp( first, 0, std::max( 0, total - m_window.m_capacity ) );
 		m_board.m_count = fill_board_window( m_runs, m_window.m_first, m_board.m_rows.data( ), m_board.m_rows.size( ) );
+
 		if( const std::int32_t top = next_page( m_pages, m_runs.size( ),
 		                                        m_window.m_first + static_cast< std::int32_t >( m_board.m_count ) ) )
 			ask_page( top );
+
 		show_more( );
 		publish_rows( );
 	}
@@ -115,6 +123,7 @@ namespace p2sr::fullgame {
 	void FullgameScreen::retry_board( ) {
 		if( const std::int32_t top = retry_page( m_pages ) )
 			ask_page( top );
+
 		show_more( );
 		publish_rows( );
 	}
@@ -152,24 +161,28 @@ namespace p2sr::fullgame {
 			                                     m_board.m_rows.size( ) );
 			format_board_head( m_runs.size( ), m_board.m_head, sizeof( m_board.m_head ) );
 			show_more( );
+
 			if( !first )
 				continue;
 
 			if( loaded ) {
 				m_board.m_note[ 0 ] = '\0';
+
 				if( result.m_status == speedrun::status_t::stale ) {
 					char ago[ 32 ]{ };
 					display::format_ago( static_cast< std::int64_t >( std::time( nullptr ) ) - result.m_fetched_at, ago,
 					                     sizeof( ago ) );
 					std::snprintf( m_board.m_note, sizeof( m_board.m_note ), "Offline \xC2\xB7 last loaded %s", ago );
 				}
-			} else {
+			}
+			else {
 				m_board.m_head[ 0 ] = '\0';
 				copy_text( m_board.m_note, result.m_status == speedrun::status_t::offline
 				                               ? "speedrun.com couldn't be reached"
 				                               : "speedrun.com's answer couldn't be read" );
 			}
 		}
+
 		return changed;
 	}
 
@@ -184,6 +197,7 @@ namespace p2sr::fullgame {
 			notice( "Demos can't play here" );
 			return false;
 		}
+
 		return start_fetch( row, after_fetch_t::watch );
 	}
 
@@ -218,6 +232,7 @@ namespace p2sr::fullgame {
 		const speedrun::run_t* run = row_run( row );
 		if( !run )
 			return false;
+
 		if( m_fetching ) {
 			notice( "A run's demos are downloading already" );
 			return false;
@@ -259,10 +274,13 @@ namespace p2sr::fullgame {
                 auto* screen = static_cast< FullgameScreen* >( context );
                 screen->m_fetch_bytes.store( received, std::memory_order_relaxed );
                 screen->m_fetch_total.store( total, std::memory_order_relaxed );
+
                 return !screen->m_fetch_cancel.load( std::memory_order_relaxed );
 			};
+
 			options.m_progress_context = this;
 			run_demos::fetch( m_fetch_run, options, m_fetch_result );
+
 			// what Watch plays, and where the run starts and ends in it.
 			if( m_after == after_fetch_t::watch && !m_fetch_cancel.load( std::memory_order_relaxed ) ) {
 				// the board's time, in ticks, ends the run where the board does.
@@ -273,9 +291,11 @@ namespace p2sr::fullgame {
 				    *m_fetch_category, m_fetch_paths, m_fetch_root,
 				    m_fetch_run.m_time_ms > 0 ? static_cast< std::int32_t >( std::llround( board_ticks ) ) : no_time );
 			}
+
 			m_fetch_done.store( true, std::memory_order_release );
 		} );
 		publish( );
+
 		return true;
 	}
 
@@ -284,6 +304,7 @@ namespace p2sr::fullgame {
 	bool FullgameScreen::poll_fetch( ) {
 		if( !m_fetching )
 			return false;
+
 		if( m_fetch_done.load( std::memory_order_acquire ) ) {
 			finish_fetch( );
 			return true;
@@ -298,15 +319,18 @@ namespace p2sr::fullgame {
 
 		m_shown_percent            = percent;
 		m_board.m_download_percent = percent;
+
 		if( total > 0 )
 			std::snprintf( m_board.m_download, sizeof( m_board.m_download ),
 			               "Downloading the run's demos \xC2\xB7 %d%%", static_cast< int >( percent ) );
+
 		return true;
 	}
 
 	void FullgameScreen::finish_fetch( ) {
 		if( m_fetch.joinable( ) )
 			m_fetch.join( );
+
 		m_fetching              = false;
 		m_board.m_downloading   = false;
 		m_board.m_download[ 0 ] = '\0';
@@ -314,37 +338,46 @@ namespace p2sr::fullgame {
 		const run_demos::result_t& result = m_fetch_result;
 		if( m_fetch_cancel.load( std::memory_order_relaxed ) || result.m_status == run_demos::status_t::cancelled )
 			return;
+
 		if( result.m_demos.empty( ) ) {
 			const char* reason = result.m_problems.empty( ) ? "the links held no demos"
 			                                                : result.m_problems.front( ).m_reason.c_str( );
 			std::snprintf( m_board.m_download, sizeof( m_board.m_download ),
 			               "The run's demos couldn't be downloaded: %s", reason );
 			notice( m_board.m_download );
+
 			return;
 		}
+
 		if( result.m_status == run_demos::status_t::partial )
 			std::snprintf( m_board.m_download, sizeof( m_board.m_download ),
 			               "%u demos; some of the run's links couldn't be fetched",
 			               static_cast< unsigned >( result.m_demos.size( ) ) );
 
 		const fullgame_actions_t& actions = m_sources.m_actions;
+
 		if( m_after == after_fetch_t::practise ) {
 			// the partner set takes every demo: both robots where the run has them.
 			std::vector< std::string > paths;
+
 			for( const run_demos::demo_t& demo : result.m_demos )
 				paths.push_back( demo.m_path );
+
 			if( !actions.m_practise_run ||
 			    !actions.m_practise_run( actions.m_context, m_fetch_run.m_id.c_str( ), paths ) )
 				notice( "The recorded partner couldn't start with this run" );
+
 			return;
 		}
 
 		// the row of the run, for its title; the board may have reloaded.
 		std::string title = m_fetch_run.m_id;
+
 		for( std::size_t row = 0; row < m_runs.size( ); ++row ) {
 			if( m_runs[ row ].m_id == m_fetch_run.m_id )
 				title = run_title( board_row( m_runs[ row ], static_cast< std::int32_t >( row ) ) );
 		}
+
 		if( !watch_list( m_fetch_paths, title.c_str( ), m_fetch_bounds ) )
 			notice( "The run's demos couldn't play" );
 	}
@@ -353,8 +386,10 @@ namespace p2sr::fullgame {
 	                                 const watch_bounds_t& bounds ) {
 		if( !m_watch.play_list( paths, title ) )
 			return false;
+
 		if( m_sources.m_timer )
 			m_sources.m_timer->watch( &watched_run, this, bounds );
+
 		return true;
 	}
 
@@ -370,8 +405,10 @@ namespace p2sr::fullgame {
 	// waits for the download's thread: only when the screen goes away.
 	void FullgameScreen::stop_fetch( ) {
 		m_fetch_cancel.store( true, std::memory_order_relaxed );
+
 		if( m_fetch.joinable( ) )
 			m_fetch.join( );
+
 		m_fetching            = false;
 		m_board.m_downloading = false;
 	}
@@ -394,6 +431,7 @@ namespace p2sr::fullgame {
 	bool FullgameScreen::watched_run( void* context, watched_t& run ) {
 		const boards::DemoWatch& watch = static_cast< FullgameScreen* >( context )->m_watch;
 		run                            = { watch.list_index( ), watched_tick( context ) };
+
 		return watch.waiting( ) && watch.list_size( ) > 0;
 	}
 

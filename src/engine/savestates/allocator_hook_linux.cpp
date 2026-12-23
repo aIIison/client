@@ -24,6 +24,7 @@ namespace p2sr::savestates::allocator_hook {
 		void* allocate( std::size_t size ) {
 			if( void* const block = arena::allocate( size ) )
 				return block;
+
 			g_overflow.store( true, std::memory_order_relaxed );
 			return std::malloc( size );
 		}
@@ -38,9 +39,11 @@ namespace p2sr::savestates::allocator_hook {
 		void* allocate_cleared( std::size_t count, std::size_t size ) {
 			if( size && count > static_cast< std::size_t >( -1 ) / size )
 				return nullptr;
+
 			void* const block = allocate( count * size );
 			if( block )
 				std::memset( block, 0, count * size );
+
 			return block;
 		}
 
@@ -51,10 +54,12 @@ namespace p2sr::savestates::allocator_hook {
 		void* reallocate( void* pointer, std::size_t size ) {
 			if( !pointer )
 				return allocate( size );
+
 			if( !size ) {
 				free( pointer );
 				return nullptr;
 			}
+
 			if( arena::contains( pointer ) )
 				if( void* const moved = arena::reallocate( pointer, size ) )
 					return moved;
@@ -65,12 +70,14 @@ namespace p2sr::savestates::allocator_hook {
 				std::memcpy( moved, pointer, old < size ? old : size );
 				free( pointer );
 			}
+
 			return moved;
 		}
 
 		char* duplicate( const char* text ) {
 			const std::size_t size  = std::strlen( text ) + 1;
 			void* const       block = allocate( size );
+
 			return static_cast< char* >( block ? std::memcpy( block, text, size ) : nullptr );
 		}
 
@@ -84,14 +91,19 @@ namespace p2sr::savestates::allocator_hook {
 		std::size_t reserve = arena_reserve;
 		while( reserve >= ( 256u << 20 ) && !arena::initialize( reserve ) )
 			reserve -= 128u << 20;
+
 		if( reserve < ( 256u << 20 ) ) {
 			std::snprintf( error, size, "the arena's address space couldn't be reserved" );
 			return false;
 		}
 
-		g_installed = replace_import( "malloc", reinterpret_cast< void* >( &allocate ) ) && replace_import( "calloc", reinterpret_cast< void* >( &allocate_cleared ) ) &&
-		              replace_import( "realloc", reinterpret_cast< void* >( &reallocate ) ) && replace_import( "free", reinterpret_cast< void* >( &free ) ) &&
-		              replace_import( "strdup", reinterpret_cast< void* >( &duplicate ) ) && replace_import( "malloc_usable_size", reinterpret_cast< void* >( &usable_size ) );
+		g_installed = replace_import( "malloc", reinterpret_cast< void* >( &allocate ) ) &&
+		              replace_import( "calloc", reinterpret_cast< void* >( &allocate_cleared ) ) &&
+		              replace_import( "realloc", reinterpret_cast< void* >( &reallocate ) ) &&
+		              replace_import( "free", reinterpret_cast< void* >( &free ) ) &&
+		              replace_import( "strdup", reinterpret_cast< void* >( &duplicate ) ) &&
+		              replace_import( "malloc_usable_size", reinterpret_cast< void* >( &usable_size ) );
+
 		return g_installed;
 	}
 

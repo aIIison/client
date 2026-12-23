@@ -19,7 +19,9 @@ namespace p2sr::savestates {
 			const game::engine_signatures_t& signatures = game::portal2_engine_signatures( );
 			char                             padded[ 80 ];
 			std::snprintf( padded, sizeof( padded ), " %s ", name );
-			return std::strcmp( name, signatures.tier0_module ) == 0 || std::strstr( signatures.game_modules, padded ) != nullptr;
+
+			return std::strcmp( name, signatures.tier0_module ) == 0 ||
+			       std::strstr( signatures.game_modules, padded ) != nullptr;
 		}
 
 	}
@@ -27,6 +29,7 @@ namespace p2sr::savestates {
 	bool replace_import( const char* name, void* replacement ) {
 		if( g_import_count == max_imports )
 			return false;
+
 		g_imports[ g_import_count++ ] = os::import_t{ name, replacement };
 		return true;
 	}

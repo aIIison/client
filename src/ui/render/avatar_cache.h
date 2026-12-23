@@ -41,6 +41,7 @@ namespace p2sr {
 		// the users kept at most: a board's bound rows (two runners each)
 		// and as many again of rows scrolled past.
 		static constexpr std::size_t capacity{ 128 };
+
 		// the pictures one tick asks Steam for at most: each copies the
 		// picture's RGBA, adds a UI image and has the renderer upload its
 		// texture on the next draw. measured in ui_sandbox, four
@@ -48,6 +49,7 @@ namespace p2sr {
 		// (64 runners) loads in 16 frames.
 		static constexpr std::size_t loads_per_tick{ 4 };
 		static constexpr float       settle_seconds{ 0.1f };
+
 		// a picture Steam is fetching is asked for again after retry_delay( tries
 		// so far ) seconds: quickly at first, then every few seconds (a cold
 		// fetch of many strangers' pictures takes Steam a while), and given up
@@ -60,6 +62,7 @@ namespace p2sr {
 			float delay = first_retry_seconds;
 			for( std::int32_t step = 1; step < tries && delay < longest_retry_seconds; ++step )
 				delay *= 2.0f;
+
 			return delay < longest_retry_seconds ? delay : longest_retry_seconds;
 		}
 
@@ -161,6 +164,7 @@ namespace p2sr {
 	void request_row_avatars( AvatarCache& cache, const row_t* rows, std::size_t count, std::uint64_t extra = 0 ) {
 		std::array< std::uint64_t, AvatarCache::capacity > ids{ };
 		std::size_t                                        listed = 0;
+
 		for( std::size_t row = 0; row < count; ++row ) {
 			for( std::size_t runner = 0; runner < 2 && listed < ids.size( ); ++runner )
 				ids[ listed++ ] = rows[ row ].m_ids[ runner ];

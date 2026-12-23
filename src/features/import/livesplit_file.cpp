@@ -26,6 +26,7 @@ namespace p2sr::livesplit_import {
 					if( node.m_name == name )
 						return &node;
 				}
+
 				return nullptr;
 			}
 
@@ -34,6 +35,7 @@ namespace p2sr::livesplit_import {
 					if( key == name )
 						return &value;
 				}
+
 				return nullptr;
 			}
 		};
@@ -47,11 +49,13 @@ namespace p2sr::livesplit_import {
 			else if( code_point < 0x800 ) {
 				out += static_cast< char >( 0xC0 | ( code_point >> 6 ) );
 				out += static_cast< char >( 0x80 | ( code_point & 0x3F ) );
-			} else if( code_point < 0x10000 ) {
+			}
+			else if( code_point < 0x10000 ) {
 				out += static_cast< char >( 0xE0 | ( code_point >> 12 ) );
 				out += static_cast< char >( 0x80 | ( ( code_point >> 6 ) & 0x3F ) );
 				out += static_cast< char >( 0x80 | ( code_point & 0x3F ) );
-			} else if( code_point < 0x110000 ) {
+			}
+			else if( code_point < 0x110000 ) {
 				out += static_cast< char >( 0xF0 | ( code_point >> 18 ) );
 				out += static_cast< char >( 0x80 | ( ( code_point >> 12 ) & 0x3F ) );
 				out += static_cast< char >( 0x80 | ( ( code_point >> 6 ) & 0x3F ) );
@@ -69,6 +73,7 @@ namespace p2sr::livesplit_import {
 				// a UTF-8 byte order mark.
 				if( m_text.substr( 0, 3 ) == "\xEF\xBB\xBF" )
 					m_at = 3;
+
 				if( !skip_misc( ) || !element( out, 0 ) )
 					return false;
 
@@ -100,16 +105,20 @@ namespace p2sr::livesplit_import {
 			bool skip_misc( ) noexcept {
 				for( ;; ) {
 					skip_space( );
+
 					if( starts( "<?" ) ) {
 						if( !skip_past( "?>" ) )
 							return false;
-					} else if( starts( "<!--" ) ) {
+					}
+					else if( starts( "<!--" ) ) {
 						if( !skip_past( "-->" ) )
 							return false;
-					} else if( starts( "<!DOCTYPE" ) ) {
+					}
+					else if( starts( "<!DOCTYPE" ) ) {
 						if( !skip_past( ">" ) )
 							return false;
-					} else
+					}
+					else
 						return true;
 				}
 			}
@@ -124,6 +133,7 @@ namespace p2sr::livesplit_import {
 				const std::size_t from = m_at;
 				while( m_at < m_text.size( ) && name_character( m_text[ m_at ] ) )
 					++m_at;
+
 				out.assign( m_text.substr( from, m_at - from ) );
 				return !out.empty( );
 			}
@@ -132,8 +142,10 @@ namespace p2sr::livesplit_import {
 			bool decoded( char stop, std::string& out ) {
 				while( m_at < m_text.size( ) && m_text[ m_at ] != stop ) {
 					const char character = m_text[ m_at ];
+
 					if( stop == '<' && starts( "<![CDATA[" ) )
 						break;
+
 					if( character != '&' ) {
 						out += character;
 						++m_at;
@@ -143,8 +155,10 @@ namespace p2sr::livesplit_import {
 					const std::size_t end = m_text.find( ';', m_at );
 					if( end == std::string_view::npos || end - m_at > 12 )
 						return false;
+
 					const std::string_view entity = m_text.substr( m_at + 1, end - m_at - 1 );
 					m_at                          = end + 1;
+
 					if( entity == "lt" )
 						out += '<';
 					else if( entity == "gt" )
@@ -158,21 +172,27 @@ namespace p2sr::livesplit_import {
 					else if( entity.size( ) > 1 && entity[ 0 ] == '#' ) {
 						const bool    hex  = entity[ 1 ] == 'x' || entity[ 1 ] == 'X';
 						std::uint32_t code = 0;
+
 						for( std::size_t index = hex ? 2 : 1; index < entity.size( ); ++index ) {
 							const char digit = entity[ index ];
 							int        value = -1;
+
 							if( digit >= '0' && digit <= '9' )
 								value = digit - '0';
 							else if( hex && digit >= 'a' && digit <= 'f' )
 								value = digit - 'a' + 10;
 							else if( hex && digit >= 'A' && digit <= 'F' )
 								value = digit - 'A' + 10;
+
 							if( value < 0 || code > 0x10FFFF )
 								return false;
+
 							code = code * ( hex ? 16 : 10 ) + static_cast< std::uint32_t >( value );
 						}
+
 						append_utf8( out, code );
-					} else
+					}
+					else
 						return false;
 				}
 
@@ -184,33 +204,43 @@ namespace p2sr::livesplit_import {
 					return false;
 
 				++m_at;
+
 				if( !name( out.m_name ) )
 					return false;
 
 				for( ;; ) {
 					skip_space( );
+
 					if( starts( "/>" ) ) {
 						m_at += 2;
 						return true;
 					}
+
 					if( starts( ">" ) ) {
 						++m_at;
 						break;
 					}
 
 					std::pair< std::string, std::string > attribute;
+
 					if( !name( attribute.first ) )
 						return false;
+
 					skip_space( );
+
 					if( !starts( "=" ) )
 						return false;
+
 					++m_at;
 					skip_space( );
+
 					if( m_at >= m_text.size( ) || ( m_text[ m_at ] != '"' && m_text[ m_at ] != '\'' ) )
 						return false;
+
 					const char quote = m_text[ m_at++ ];
 					if( !decoded( quote, attribute.second ) )
 						return false;
+
 					++m_at;
 					out.m_attributes.push_back( std::move( attribute ) );
 				}
@@ -219,30 +249,40 @@ namespace p2sr::livesplit_import {
 				for( ;; ) {
 					if( !decoded( '<', out.m_text ) )
 						return false;
+
 					if( starts( "<![CDATA[" ) ) {
 						m_at += 9;
 						const std::size_t end = m_text.find( "]]>", m_at );
 						if( end == std::string_view::npos )
 							return false;
+
 						out.m_text.append( m_text.substr( m_at, end - m_at ) );
 						m_at = end + 3;
-					} else if( starts( "<!--" ) ) {
+					}
+					else if( starts( "<!--" ) ) {
 						if( !skip_past( "-->" ) )
 							return false;
-					} else if( starts( "<?" ) ) {
+					}
+					else if( starts( "<?" ) ) {
 						if( !skip_past( "?>" ) )
 							return false;
-					} else if( starts( "</" ) ) {
+					}
+					else if( starts( "</" ) ) {
 						m_at += 2;
 						std::string closing;
+
 						if( !name( closing ) || closing != out.m_name )
 							return false;
+
 						skip_space( );
+
 						if( !starts( ">" ) )
 							return false;
+
 						++m_at;
 						return true;
-					} else {
+					}
+					else {
 						node_t& child = out.m_children.emplace_back( );
 						if( !element( child, depth + 1 ) )
 							return false;
@@ -259,6 +299,7 @@ namespace p2sr::livesplit_import {
 				text.remove_prefix( 1 );
 			while( !text.empty( ) && static_cast< unsigned char >( text.back( ) ) <= ' ' )
 				text.remove_suffix( 1 );
+
 			return text;
 		}
 
@@ -299,11 +340,14 @@ namespace p2sr::livesplit_import {
 				return false;
 
 			value = 0;
+
 			for( const char digit : text ) {
 				if( digit < '0' || digit > '9' )
 					return false;
+
 				value = value * 10 + ( digit - '0' );
 			}
+
 			return true;
 		}
 
@@ -313,6 +357,7 @@ namespace p2sr::livesplit_import {
 			const bool negative = !text.empty( ) && text.front( ) == '-';
 			if( negative )
 				text.remove_prefix( 1 );
+
 			if( !whole( text, value ) )
 				return false;
 
@@ -330,18 +375,23 @@ namespace p2sr::livesplit_import {
 		// the fraction after the seconds, to 7 digits (LiveSplit's 100 ns).
 		std::int64_t      fraction = 0;
 		const std::size_t colon    = text.rfind( ':' );
-		const std::size_t dot      = text.rfind( '.' );
+
+		const std::size_t dot = text.rfind( '.' );
 		if( dot != std::string_view::npos && ( colon == std::string_view::npos || dot > colon ) ) {
 			const std::string_view digits = text.substr( dot + 1 );
 			if( digits.empty( ) )
 				return false;
+
 			std::int64_t scale = 1000000;
+
 			for( const char digit : digits ) {
 				if( digit < '0' || digit > '9' )
 					return false;
+
 				fraction += ( digit - '0' ) * scale;
 				scale /= 10;
 			}
+
 			text = text.substr( 0, dot );
 		}
 
@@ -351,25 +401,33 @@ namespace p2sr::livesplit_import {
 		if( day_dot != std::string_view::npos ) {
 			if( !whole( text.substr( 0, day_dot ), days ) )
 				return false;
+
 			text = text.substr( day_dot + 1 );
 		}
 
 		std::int64_t parts[ 3 ]{ };
 		std::size_t  count = 0;
+
 		for( ;; ) {
 			const std::size_t end = text.find( ':' );
 			if( count == 3 || !whole( text.substr( 0, end ), parts[ count ] ) )
 				return false;
+
 			++count;
+
 			if( end == std::string_view::npos )
 				break;
+
 			text = text.substr( end + 1 );
 		}
 
 		std::int64_t seconds = 0;
+
 		for( std::size_t index = 0; index < count; ++index )
 			seconds = seconds * 60 + parts[ index ];
+
 		seconds += days * 86400;
+
 		if( seconds > 24 * 86400 )
 			return false;
 
@@ -377,6 +435,7 @@ namespace p2sr::livesplit_import {
 		const std::int64_t units   = seconds * 10000000 + fraction;
 		const std::int64_t rounded = ( units * store_ticks_per_second + 5000000 ) / 10000000;
 		ticks                      = static_cast< std::int32_t >( negative ? -rounded : rounded );
+
 		return true;
 	}
 
@@ -390,6 +449,7 @@ namespace p2sr::livesplit_import {
 		std::snprintf( iso, sizeof( iso ), "%.4s-%.2s-%.2s %.8s", text.data( ) + 6, text.data( ), text.data( ) + 3,
 		               text.data( ) + 11 );
 		seconds = leaderboard::timestamp_seconds( iso );
+
 		return seconds > 0;
 	}
 
@@ -404,10 +464,12 @@ namespace p2sr::livesplit_import {
 			const node_t* times = segment.child( "SegmentHistory" );
 			if( times )
 				out.m_history.reserve( times->m_children.size( ) );
+
 			for( std::size_t index = 0; times && index < times->m_children.size( ); ++index ) {
 				const node_t&      time    = times->m_children[ index ];
 				const std::string* text_id = time.attribute( "id" );
-				std::int64_t       id{ };
+
+				std::int64_t id{ };
 				if( time.m_name == "Time" && text_id && signed_whole( *text_id, id ) )
 					out.m_history.push_back( { static_cast< std::int32_t >( id ), time_of( &time, run.m_game_time ) } );
 			}
@@ -424,8 +486,9 @@ namespace p2sr::livesplit_import {
 		}
 
 		void read_metadata( const node_t& metadata, lss_run_t& run ) {
-			run.m_platform          = std::string{ child_text( &metadata, "Platform" ) };
-			run.m_region            = std::string{ child_text( &metadata, "Region" ) };
+			run.m_platform = std::string{ child_text( &metadata, "Platform" ) };
+			run.m_region   = std::string{ child_text( &metadata, "Region" ) };
+
 			const node_t* variables = metadata.child( "Variables" );
 			for( std::size_t index = 0; variables && index < variables->m_children.size( ); ++index ) {
 				const node_t&      variable = variables->m_children[ index ];
@@ -440,13 +503,16 @@ namespace p2sr::livesplit_import {
 			std::int64_t  id{ };
 			if( const std::string* text_id = attempt.attribute( "id" ); text_id && signed_whole( *text_id, id ) )
 				out.m_id = static_cast< std::int32_t >( id );
+
 			std::int64_t when{ };
 			if( const std::string* started = attempt.attribute( "started" ); started && parse_date( *started, when ) )
 				out.m_started_at = when;
+
 			if( const std::string* ended = attempt.attribute( "ended" ); ended && parse_date( *ended, when ) )
 				out.m_ended_at = when;
 			else
 				out.m_ended_at = out.m_started_at;
+
 			run.m_attempts.push_back( out );
 		}
 	}
@@ -454,10 +520,12 @@ namespace p2sr::livesplit_import {
 	bool parse_lss( std::string_view text, lss_run_t& run, std::string& problem ) {
 		run = { };
 		node_t root;
+
 		if( !Reader{ text }.root( root ) ) {
 			problem = "it isn't a readable XML file";
 			return false;
 		}
+
 		const node_t* segments = root.child( "Segments" );
 		if( root.m_name != "Run" || !segments ) {
 			problem = "it isn't a LiveSplit splits file";
@@ -466,18 +534,22 @@ namespace p2sr::livesplit_import {
 
 		run.m_game     = std::string{ child_text( &root, "GameName" ) };
 		run.m_category = std::string{ child_text( &root, "CategoryName" ) };
+
 		std::int32_t offset{ };
 		if( parse_time( child_text( &root, "Offset" ), offset ) )
 			run.m_offset_ticks = offset;
+
 		std::int64_t count{ };
 		if( whole( child_text( &root, "AttemptCount" ), count ) )
 			run.m_attempt_count = static_cast< std::uint32_t >( std::min< std::int64_t >( count, UINT32_MAX ) );
 
 		// Game Time when any PB split, best segment or attempt has one.
 		const node_t* history = root.child( "AttemptHistory" );
+
 		for( const node_t& segment : segments->m_children )
 			run.m_game_time = run.m_game_time || has_game_time( personal_best( segment ) ) ||
 			                  has_game_time( segment.child( "BestSegmentTime" ) );
+
 		for( std::size_t index = 0; history && index < history->m_children.size( ); ++index )
 			run.m_game_time = run.m_game_time || has_game_time( &history->m_children[ index ] );
 
@@ -506,8 +578,10 @@ namespace p2sr::livesplit_import {
 	bool parse_recent_splits( std::string_view text, std::vector< recent_splits_t >& recent ) {
 		recent.clear( );
 		node_t root;
+
 		if( !Reader{ text }.root( root ) )
 			return false;
+
 		const node_t* list = root.child( "RecentSplits" );
 		if( !list )
 			return false;
@@ -523,6 +597,7 @@ namespace p2sr::livesplit_import {
 			recent.push_back(
 			    { std::string{ path }, game ? *game : std::string{ }, category ? *category : std::string{} } );
 		}
+
 		return true;
 	}
 
@@ -530,6 +605,7 @@ namespace p2sr::livesplit_import {
 		// a long history per map runs to tens of megabytes.
 		constexpr std::size_t max_lss_size{ 256 * 1024 * 1024 };
 		std::string           text;
+
 		if( !read_file( path, text, max_lss_size ) ) {
 			problem = "it couldn't be read";
 			return false;

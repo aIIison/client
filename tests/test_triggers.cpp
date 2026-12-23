@@ -38,10 +38,12 @@ namespace p2sr::tests {
 			const std::string            text = read_text( fixture( name ) );
 			std::vector< trigger_set_t > sets;
 			std::string                  error;
+
 			if( text.empty( ) || !import_sar( text.data( ), text.size( ), sets, error ) || sets.size( ) != 1 ) {
 				std::printf( "  %s: %s\n", name, error.c_str( ) );
 				return false;
 			}
+
 			set = sets[ 0 ];
 			return true;
 		}
@@ -61,11 +63,13 @@ namespace p2sr::tests {
 				std::vector< std::string > tokens, options;
 				std::string                token;
 				bool                       quoted = false;
+
 				for( const char value : line + ' ' ) {
 					if( value == '"' ) {
 						quoted = !quoted;
 						continue;
 					}
+
 					if( !quoted && ( value == ' ' || value == '\t' || value == '\r' ) ) {
 						if( !token.empty( ) ) {
 							const std::size_t equals = token.find( '=' );
@@ -78,30 +82,40 @@ namespace p2sr::tests {
 									numbers += ( numbers.empty( ) ? "" : "," ) +
 									           format_decimal( std::strtof(
 									               token.substr( start, comma - start ).c_str( ), nullptr ) );
+
 									if( comma == std::string::npos )
 										break;
+
 									start = comma + 1;
 								}
+
 								token = key + "=" + numbers;
 							}
+
 							( equals != std::string::npos && !tokens.empty( ) && tokens[ 0 ] != "sar_on_load" ? options
 							                                                                                  : tokens )
 							    .push_back( token );
 						}
+
 						token.clear( );
 						continue;
 					}
+
 					token += value;
 				}
+
 				if( tokens.empty( ) )
 					continue;
 
 				std::sort( options.begin( ), options.end( ) );
 				std::string joined;
+
 				for( const std::string& part : tokens )
 					joined += part + "|";
+
 				for( const std::string& part : options )
 					joined += part + "|";
+
 				lines.push_back( joined );
 			}
 
@@ -112,24 +126,29 @@ namespace p2sr::tests {
 		bool round_trips( const std::string& original, const char* label ) {
 			std::vector< trigger_set_t > sets, again;
 			std::string                  error;
+
 			if( !import_sar( original.data( ), original.size( ), sets, error ) || sets.empty( ) ) {
 				std::printf( "  %s: import failed: %s\n", label, error.c_str( ) );
 				return false;
 			}
 
 			std::string exported;
+
 			for( const trigger_set_t& set : sets )
 				exported += export_sar( set );
+
 			if( !import_sar( exported.data( ), exported.size( ), again, error ) || again.size( ) != sets.size( ) ) {
 				std::printf( "  %s: re-import failed: %s\n", label, error.c_str( ) );
 				return false;
 			}
+
 			for( std::size_t index = 0; index < sets.size( ); ++index ) {
 				if( write_set( sets[ index ] ) != write_set( again[ index ] ) ) {
 					std::printf( "  %s: the set changed on the way through\n", label );
 					return false;
 				}
 			}
+
 			if( normalized( original ) != normalized( exported ) ) {
 				std::printf( "  %s: the exported commands differ from the original\n", label );
 				return false;
@@ -139,6 +158,7 @@ namespace p2sr::tests {
 			for( const trigger_set_t& set : sets ) {
 				const std::string json = write_set( set );
 				trigger_set_t     read;
+
 				if( !read_set( json.data( ), json.size( ), read, error ) || write_set( read ) != json ) {
 					std::printf( "  %s: JSON round trip failed: %s\n", label, error.c_str( ) );
 					return false;
@@ -183,12 +203,14 @@ namespace p2sr::tests {
 
 		bool test_fixtures( ) {
 			trigger_set_t doors, tram, factory, hop;
+
 			if( !import_fixture( "doors.cfg", doors ) || !import_fixture( "tramride.cfg", tram ) ||
 			    !import_fixture( "factory.cfg", factory ) || !import_fixture( "funnel-hop.cfg", hop ) )
 				return false;
 
 			const rule_t& portal = doors.m_rules[ 3 ];
-			const bool    parsed =
+
+			const bool parsed =
 			    doors.m_name == "Doors" && doors.m_maps == std::vector< std::string >{ "mp_coop_doors" } &&
 			    doors.m_default_action == action_t::split && doors.m_rules.size( ) == 10 &&
 			    doors.m_rules[ 0 ].m_kind == rule_kind_t::load &&
@@ -263,19 +285,24 @@ namespace p2sr::tests {
 				out.m_start   = []( void* context, std::int32_t tick ) {
                     static_cast< recorder_t* >( context )->m_log += "start@" + std::to_string( tick ) + " ";
 				};
+
 				out.m_split = []( void* context, const char* name, std::int32_t tick ) {
 					static_cast< recorder_t* >( context )->m_log += std::string( name ) + "@" + std::to_string( tick ) +
 					                                                " ";
 				};
+
 				out.m_stop = []( void* context, std::int32_t tick ) {
 					static_cast< recorder_t* >( context )->m_log += "stop@" + std::to_string( tick ) + " ";
 				};
+
 				out.m_pause = []( void* context, std::int32_t tick ) {
 					static_cast< recorder_t* >( context )->m_log += "pause@" + std::to_string( tick ) + " ";
 				};
+
 				out.m_resume = []( void* context, std::int32_t tick ) {
 					static_cast< recorder_t* >( context )->m_log += "resume@" + std::to_string( tick ) + " ";
 				};
+
 				return out;
 			}
 		};
@@ -287,18 +314,21 @@ namespace p2sr::tests {
 			state.m_player.m_known     = true;
 			state.m_partner.m_position = orange;
 			state.m_partner.m_known    = orange_known;
+
 			return state;
 		}
 
 		// the Doors set driven through Events, the way the engine bridge will.
 		bool test_matcher_doors( ) {
 			trigger_set_t doors;
+
 			if( !import_fixture( "doors.cfg", doors ) )
 				return false;
 
 			Events     events;
 			recorder_t recorder;
 			Matcher    matcher;
+
 			// entity inputs are listened to only while an active set has an
 			// input rule (#761).
 			if( !matcher.install( events, recorder.listener( ) ) ||
@@ -312,6 +342,7 @@ namespace p2sr::tests {
 			events.dispatch( level_start_event_t{ "mp_coop_doors", 100 } );
 			events.dispatch( frame_event_t{ 1, 0.0f, &flying } );
 			events.dispatch( frame_event_t{ 2, 0.0f, &landed } );
+
 			// the wrong input, then a portal outside the zone and one inside.
 			events.dispatch(
 			    entity_input_event_t{ "team_door-team_proxy", "logic_coop_manager", "OnProxyRelay2", "", 170 } );
@@ -352,9 +383,11 @@ namespace p2sr::tests {
 			timer::Timer timer;
 			Matcher      to_timer;
 			doors.m_conditions.m_coop = -1;
+
 			if( !timer.install( { &timed, nullptr, nullptr } ) || !to_timer.install( timed, timer_listener( timer ) ) ||
 			    !to_timer.set( doors, true, "cm" ) )
 				return false;
+
 			timed.dispatch( level_start_event_t{ "mp_coop_doors", 100 } );
 			timed.dispatch( cm_timer_start_event_t{ 100 } );
 			timed.dispatch(
@@ -370,12 +403,14 @@ namespace p2sr::tests {
 		// set that changed since is refused.
 		bool test_matcher_progress( ) {
 			trigger_set_t doors;
+
 			if( !import_fixture( "doors.cfg", doors ) )
 				return false;
 
 			Events     events;
 			recorder_t recorder;
 			Matcher    matcher;
+
 			if( !matcher.install( events, recorder.listener( ) ) || !matcher.set( doors, true, "cm" ) )
 				return false;
 
@@ -395,6 +430,7 @@ namespace p2sr::tests {
 				std::printf( "  got: %s\n", recorder.m_log.c_str( ) );
 				return false;
 			}
+
 			return matcher.set( doors, true, "cm" ) && !matcher.restore_progress( saved );
 		}
 
@@ -428,6 +464,7 @@ namespace p2sr::tests {
 			// the player stands in second's box first (too early: it waits for
 			// First), then walks along x through first's box and second's.
 			std::vector< replay_point_t > points;
+
 			for( std::int32_t tick = 50; tick <= 300; ++tick ) {
 				const float x = tick < 80 ? 200.0f : static_cast< float >( tick - 80 );
 				points.push_back( { tick, { x, 0.0f, 0.0f } } );
@@ -465,6 +502,7 @@ namespace p2sr::tests {
 			if( !( timed && capped && refused ) )
 				std::printf( "  count=%zu first=%d second=%d capped=%d refused=%d\n", count, splits[ 0 ].m_ticks,
 				             splits[ 1 ].m_ticks, capped, refused );
+
 			return timed && capped && refused;
 		}
 
@@ -483,8 +521,10 @@ namespace p2sr::tests {
 				added.m_kind   = kind;
 				added.m_action = action;
 				set.m_rules.push_back( added );
+
 				return set.m_rules.back( );
 			};
+
 			rule( "Begin", rule_kind_t::entity, action_t::start ).m_class_name = "logic_auto";
 			set.m_rules.back( ).m_input_name                                   = "OnMapSpawn";
 			rule_t& door                                                       = rule( "Door", rule_kind_t::entity );
@@ -507,6 +547,7 @@ namespace p2sr::tests {
 			recorder_t recorder;
 			Events     events;
 			Matcher    matcher;
+
 			if( !matcher.install( events, recorder.listener( ) ) || !matcher.set( set, false, "cm" ) )
 				return false;
 
@@ -549,6 +590,7 @@ namespace p2sr::tests {
 				extra.m_name = "extra " + std::to_string( big.m_rules.size( ) );
 				big.m_rules.push_back( extra );
 			}
+
 			return !matcher.set( big, false, "cm" ) && !matcher.active( );
 		}
 
@@ -607,6 +649,7 @@ namespace p2sr::tests {
 
 			ok = ok && matcher.load_map( folder.c_str( ), nullptr, true, "cm" ) && !matcher.active( ) &&
 			     matcher.status( )[ 0 ] == '\0';
+
 			return ok;
 		}
 
@@ -617,8 +660,10 @@ namespace p2sr::tests {
 			const setting_id_t setting = config.find( "triggers_base_updates" );
 			ok                         = ok && setting != invalid_setting && config.set_toggle( setting, false ) &&
 			     !base_updates_enabled( config );
+
 			return ok && config.set_toggle( setting, true ) && base_updates_enabled( config );
 		}
+
 		// the base set the client ships (scripts/triggers_base.ps1 writes it).
 		fs::path shipped_folder( ) {
 			return fs::path{ __FILE__ }.parent_path( ).parent_path( ) / "src" / "features" / "triggers" / "base";
@@ -630,18 +675,23 @@ namespace p2sr::tests {
 			std::string       commit;
 			std::error_code   error_code;
 			upstream_commit_t manifest;
+
 			if( !read_upstream( shipped_folder( ).u8string( ), manifest ) ) {
 				std::printf( "  %s is missing or damaged\n", upstream_file );
 				return false;
 			}
+
 			for( const fs::directory_entry& entry : fs::directory_iterator( shipped_folder( ), error_code ) ) {
 				const std::string name = entry.path( ).filename( ).u8string( );
 				const std::string map  = name.substr( 0, name.find( '.' ) );
+
 				if( name == upstream_file )
 					continue;
+
 				const std::string text = read_text( entry.path( ).u8string( ) );
 				trigger_set_t     set;
 				std::string       error;
+
 				if( !read_set( text.data( ), text.size( ), set, error ) || name != map + ".triggers.json" ||
 				    std::find( set.m_maps.begin( ), set.m_maps.end( ), map ) == set.m_maps.end( ) ||
 				    set.m_source.m_upstream != base_upstream || set.m_source.m_commit.size( ) != 40 ||
@@ -650,6 +700,7 @@ namespace p2sr::tests {
 					std::printf( "  %s: %s\n", name.c_str( ), error.empty( ) ? "wrong map or source" : error.c_str( ) );
 					return false;
 				}
+
 				commit = set.m_source.m_commit;
 				++files;
 			}
@@ -670,6 +721,7 @@ namespace p2sr::tests {
 			sets[ 1 ].m_source = { base_upstream, commit, "tramride.cfg" };
 			std::string error;
 			write_base( sets, { commit, committed_at }, root.file( "shipped" ), error );
+
 			if( !committed_at )
 				fs::remove( fs::u8path( root.file( "shipped" ) ) / upstream_file, error_code );
 		}
@@ -768,29 +820,37 @@ namespace p2sr::tests {
 		bool test_full_set( ) {
 			const fs::path folder = fs::path{ __FILE__ }.parent_path( ).parent_path( ) / ".tools" / "portal2-mtriggers";
 			std::error_code error_code;
+
 			if( !fs::is_directory( folder, error_code ) )
 				return true;
 
 			std::size_t files = 0, failed = 0;
+
 			for( const fs::directory_entry& entry : fs::recursive_directory_iterator( folder, error_code ) ) {
 				if( entry.path( ).extension( ) != ".cfg" || entry.path( ).filename( ) == "mtriggers.cfg" )
 					continue;
+
 				++files;
+
 				if( !round_trips( read_text( entry.path( ).u8string( ) ),
 				                  entry.path( ).filename( ).u8string( ).c_str( ) ) )
 					++failed;
 			}
+
 			std::printf( "  full set: %zu files, %zu failed\n", files, failed );
 
 			// a detached checkout's .git/HEAD is its commit.
 			std::vector< trigger_set_t > sets;
 			std::string                  error, head = read_text( ( folder / ".git" / "HEAD" ).u8string( ) );
 			head.erase( head.find_last_not_of( "\r\n" ) + 1 );
+
 			if( !import_upstream( folder.u8string( ).c_str( ), head.c_str( ), sets, error ) || sets.size( ) != files ) {
 				std::printf( "  import_upstream: %s\n", error.c_str( ) );
 				return false;
 			}
+
 			std::size_t stale = 0;
+
 			if( read_text( ( shipped_folder( ) / ( sets[ 0 ].m_maps[ 0 ] + ".triggers.json" ) ).u8string( ) )
 			        .find( "\"commit\": \"" + head + "\"" ) != std::string::npos ) {
 				for( const trigger_set_t& set : sets ) {
@@ -800,6 +860,7 @@ namespace p2sr::tests {
 							++stale;
 					}
 				}
+
 				std::printf( "  shipped set: %zu files differ from the importer's\n", stale );
 			}
 
@@ -824,6 +885,7 @@ namespace p2sr::tests {
 			github.m_commit = commit;
 			github.m_date   = date;
 			github.m_files  = std::move( files );
+
 			return github;
 		}
 
@@ -834,6 +896,7 @@ namespace p2sr::tests {
 			github->m_agents.emplace_back( request.m_user_agent ? request.m_user_agent : "" );
 
 			std::string body;
+
 			if( url == "https://api.github.com/repos/p2sr/portal2-mtriggers/commits/HEAD" )
 				body = R"({ "sha": ")" + github->m_commit +
 				       R"(", "commit": { "author": { "date": "2020-01-01T00:00:00Z" }, "committer": { "date": ")" +
@@ -844,12 +907,16 @@ namespace p2sr::tests {
 				    R"({ "sha": ")" + github->m_commit +
 				    R"(", "truncated": false, "tree": [ { "path": "README.md", "type": "blob" }, { "path": "portal2", "type": "tree" },)"
 				    R"( { "path": "portal2/mtriggers.cfg", "type": "blob" })";
+
 				for( const auto& file : github->m_files )
 					body += R"(, { "path": ")" + file.first + R"(", "type": "blob" })";
+
 				if( !github->m_extra_path.empty( ) )
 					body += R"(, { "path": ")" + github->m_extra_path + R"(", "type": "blob" })";
+
 				body += " ] }";
-			} else {
+			}
+			else {
 				for( const auto& file : github->m_files ) {
 					if( url == "https://raw.githubusercontent.com/p2sr/portal2-mtriggers/" + github->m_commit + "/" +
 					               file.first &&
@@ -857,10 +924,12 @@ namespace p2sr::tests {
 						body = file.second;
 				}
 			}
+
 			if( body.empty( ) ) {
 				os::http_response_t missing;
 				missing.m_status = os::http_status_t::http_error;
 				missing.m_code   = 404;
+
 				return missing;
 			}
 
@@ -868,6 +937,7 @@ namespace p2sr::tests {
 			os::http_response_t response;
 			response.m_status = os::http_status_t::ok;
 			response.m_code   = 200;
+
 			return response;
 		}
 
@@ -878,11 +948,14 @@ namespace p2sr::tests {
 		bool same_folder_files( const std::string& folder, const std::vector< std::string >& names ) {
 			std::vector< std::string > found;
 			std::error_code            error_code;
+
 			for( const fs::directory_entry& entry : fs::directory_iterator( fs::u8path( folder ), error_code ) )
 				found.push_back( entry.path( ).filename( ).u8string( ) );
+
 			std::sort( found.begin( ), found.end( ) );
 			std::vector< std::string > wanted = names;
 			std::sort( wanted.begin( ), wanted.end( ) );
+
 			return found == wanted;
 		}
 
@@ -981,6 +1054,7 @@ namespace p2sr::tests {
 				       read_text( base_path( user_data.c_str( ), "mp_coop_doors" ) ) == doors &&
 				       same_folder_files( user_data + "/triggers", { "base", "update.json" } );
 			};
+
 			std::int64_t  now = 100000;
 			base_update_t result;
 
@@ -988,6 +1062,7 @@ namespace p2sr::tests {
 			github.m_missing = "portal2/sp/tramride.cfg";
 			ok = ok && !update_base( user_data.c_str( ), fake_options( github, now ), result ) && result.m_checked &&
 			     unchanged( result, "404" );
+
 			// the failed check still counts: nothing is asked again today.
 			const std::size_t asked = github.m_requests;
 			ok = ok && update_base( user_data.c_str( ), fake_options( github, now + 60 ), result ) &&
@@ -1019,13 +1094,16 @@ namespace p2sr::tests {
 			offline.m_fetch               = []( void*, const os::http_request_t& ) {
                 os::http_response_t response;
                 response.m_status = os::http_status_t::network_error;
+
                 return response;
 			};
+
 			ok = ok && !update_base( user_data.c_str( ), offline, result ) && unchanged( result, "network error" );
 
 			// with all fixed, it goes through.
 			now += base_update_interval;
 			github.m_date = "1970-01-01T00:33:20Z";
+
 			return ok && update_base( user_data.c_str( ), fake_options( github, now ), result ) && result.m_updated &&
 			       read_text( base_path( user_data.c_str( ), "sp_a1_tramride" ) ).size( ) > 0;
 		}
@@ -1047,6 +1125,7 @@ namespace p2sr::tests {
 			const base_update_options_t options = fake_options( github, 1000000 );
 			ok = ok && on.start( root.file( "shipped" ).c_str( ), user_data.c_str( ), &options );
 			on.stop( );
+
 			return ok && on.done( ) && on.update_asked( ) && on.update_result( ).m_checked &&
 			       !on.update_result( ).m_updated && on.update_result( ).m_problem.empty( ) && github.m_requests == 1;
 		}
@@ -1056,6 +1135,7 @@ namespace p2sr::tests {
 		// a base set marked as older than any commit makes the update due.
 		bool test_base_update_live( ) {
 			std::error_code error_code;
+
 			if( !fs::exists( "p2sr_live_tests", error_code ) )
 				return true;
 
@@ -1073,8 +1153,10 @@ namespace p2sr::tests {
 			upstream_commit_t           manifest;
 			read_upstream( base, manifest );
 			std::size_t maps = 0;
+
 			for( const fs::directory_entry& entry : fs::directory_iterator( fs::u8path( base ), error_code ) )
 				maps += entry.path( ).filename( ).u8string( ) != upstream_file;
+
 			std::printf( "  live update: %s, %s at %lld, %zu map files%s%s\n", ok ? "ok" : "failed",
 			             manifest.m_commit.c_str( ), static_cast< long long >( manifest.m_committed_at ), maps,
 			             result.m_problem.empty( ) ? "" : ": ", result.m_problem.c_str( ) );
@@ -1099,6 +1181,7 @@ namespace p2sr::tests {
 			const float near_plane = 4.0f, far_plane = 4096.0f;
 			const float a = far_plane / ( far_plane - near_plane ),
 			            b = -near_plane * far_plane / ( far_plane - near_plane );
+
 			return { { { 0, -1, 0, 20 }, { 0, 0, 1, -30 }, { a, 0, 0, -10 * a + b }, { 1, 0, 0, -10 } } };
 		}
 
@@ -1121,12 +1204,15 @@ namespace p2sr::tests {
 			ok          = ok && drag_handle( zone, handle_t::right, { 30.0f, 80.0f, 100.0f }, { 0.0f, 0.0f, -1.0f } ) &&
 			     near( zone.m_size.m_x, 130.0f ) && near( zone.m_center, { 0.0f, 15.0f, 0.0f } ) &&
 			     near( handle_point( zone, handle_t::left ), { 0.0f, -50.0f, 0.0f } );
+
 			// past the opposite face the zone keeps min_zone_size.
 			ok = ok && drag_handle( zone, handle_t::right, { 0.0f, -500.0f, 100.0f }, { 0.0f, 0.0f, -1.0f } ) &&
 			     near( zone.m_size.m_x, min_zone_size ) &&
 			     near( handle_point( zone, handle_t::left ), { 0.0f, -50.0f, 0.0f } );
+
 			// a ray along the axis can't say where the face goes.
 			ok = ok && !drag_handle( zone, handle_t::top, { 0.0f, 0.0f, 100.0f }, { 0.0f, 0.0f, -1.0f } );
+
 			// the top face goes up; the centre slides across the floor plane.
 			zone = turned;
 			ok   = ok && drag_handle( zone, handle_t::top, { 50.0f, 0.0f, 40.0f }, { -1.0f, 0.0f, 0.0f } ) &&
@@ -1173,6 +1259,7 @@ namespace p2sr::tests {
 			copy_text( logged.m_class_name, class_name );
 			copy_text( logged.m_input_name, input );
 			copy_text( logged.m_parameter, parameter );
+
 			return logged;
 		}
 
@@ -1185,10 +1272,12 @@ namespace p2sr::tests {
 			log.add( { "door", "prop_door", "Open", "", 3 } );
 			bool ok = log.count( ) == 2 && std::strcmp( log.newest( 0 ).m_target_name, "door" ) == 0 &&
 			          log.newest( 0 ).m_tick == 3 && std::strcmp( log.newest( 1 ).m_class_name, "logic_auto" ) == 0;
+
 			for( std::int32_t tick = 0; tick < 40; ++tick ) {
 				const std::string name = "relay_" + std::to_string( tick );
 				log.add( { name.c_str( ), "logic_relay", "Trigger", "", tick } );
 			}
+
 			ok = ok && log.count( ) == InputLog::capacity &&
 			     std::strcmp( log.newest( 0 ).m_target_name, "relay_39" ) == 0 &&
 			     std::strcmp( log.newest( InputLog::capacity - 1 ).m_target_name, "relay_8" ) == 0;
@@ -1245,8 +1334,10 @@ namespace p2sr::tests {
 			// a full set takes no more.
 			Editor full;
 			full.begin( "sp_test", nullptr, set_origin_t::none );
+
 			for( std::size_t index = 0; index < Matcher::max_rules; ++index )
 				full.add_zone( { 0.0f, 0.0f, 0.0f } );
+
 			ok = ok && full.set( ).m_rules.size( ) == Matcher::max_rules && !full.add_zone( { } ) &&
 			     !full.add_crouch_fly( ) && !full.add_input( input_of( "a", "b", "c" ) );
 
@@ -1314,6 +1405,7 @@ namespace p2sr::tests {
 			     matcher.install( events, recorder.listener( ) ) && matcher.set( saved, false, "cm" );
 			matcher.on_level_start( 1 );
 			matcher.on_state( state_at( 2, { 500.0f, 0.0f, 10.0f }, { }, false ) );
+
 			if( recorder.m_log != "start@1 Split 1@2 " )
 				std::printf( "  matcher: %s\n", recorder.m_log.c_str( ) );
 
@@ -1343,10 +1435,12 @@ namespace p2sr::tests {
 
 			// one drag is one step until sealed; the next drag is its own.
 			zone_t zone = editor.set( ).m_rules[ 1 ].m_zone;
+
 			for( int move = 1; move <= 3; ++move ) {
 				zone.m_center.m_x += 10.0f;
 				ok = ok && editor.set_zone( 1, zone );
 			}
+
 			editor.seal( );
 			zone.m_center.m_x += 10.0f;
 			ok = ok && editor.set_zone( 1, zone ) && editor.undo( ) &&
@@ -1369,9 +1463,11 @@ namespace p2sr::tests {
 				ok = ok && editor.rotate_zone( 0, rotate_step );
 				editor.seal( );
 			}
+
 			std::size_t steps = 0;
 			while( editor.undo( ) )
 				++steps;
+
 			ok = ok && steps == Editor::undo_depth;
 			editor.add_zone( { 0.0f, 0.0f, 0.0f } );
 			editor.begin( "sp_test", nullptr, set_origin_t::none );
@@ -1411,6 +1507,7 @@ namespace p2sr::tests {
 			     !std::strstr( row.m_detail, "a3c5992a" );
 			page_row( sets[ 1 ], "a3c5992aaaa", "mp_coop_doors", row );
 			ok = ok && !row.m_user && !row.m_current && std::strcmp( row.m_state, "Base set" ) == 0;
+
 			// revert reads Delete where there is no base set to go back to.
 			ok = ok && std::strcmp( row.m_revert, "Revert to base" ) == 0;
 			page_row( sets[ 2 ], "a3c5992aaaa", "mp_coop_doors", row );
@@ -1451,6 +1548,7 @@ namespace p2sr::tests {
                 ++*static_cast< int* >( context );
                 return true;
 			};
+
 			sources.m_context = &edits;
 			ok = ok && page.install( sources ) && page.row_count( ) == 3 && page.rows( )[ 0 ].m_current &&
 			     page.rows( )[ 0 ].m_user && !page.revert( 1 ) && page.export_set( 0 );
@@ -1487,6 +1585,7 @@ namespace p2sr::tests {
 			int          m_reloads{ };
 			int          m_view_requests{ };
 			std::string  m_printed;
+
 			// the map's entities the bridge would read, or why it can't.
 			map_entities_t m_entities;
 			const char*    m_entities_reason{ };
@@ -1503,13 +1602,16 @@ namespace p2sr::tests {
                     ++static_cast< tools_fixture_t* >( context )->m_view_requests;
                     return true;
 				};
+
 				out.m_reload       = []( void* context ) { ++static_cast< tools_fixture_t* >( context )->m_reloads; };
 				out.m_map_entities = []( void* context, map_entities_t& entities, const char*& reason ) {
 					const auto& fixture = *static_cast< tools_fixture_t* >( context );
 					entities            = fixture.m_entities;
 					reason              = fixture.m_entities_reason;
+
 					return !reason;
 				};
+
 				out.m_context = this;
 				return out;
 			}
@@ -1529,6 +1631,7 @@ namespace p2sr::tests {
 		bool test_trigger_tools( ) {
 			TempFolder        root{ "trigger_tools" };
 			const std::string folder = root.path( );
+
 			// a WorldDraw is too big for a test's stack.
 			auto         fixture = std::make_unique< tools_fixture_t >( );
 			TriggerTools tools;
@@ -1623,6 +1726,7 @@ namespace p2sr::tests {
 				fixture->m_events.dispatch( level_start_event_t{ "sp_test", 1 } );
 				ok = ok && !tools.drawing( ) && fixture->m_draw.count( ) == 0;
 			}
+
 			if( !ok )
 				std::printf( "%s  message: %s\n", fixture->m_printed.c_str( ), tools.message( ) );
 
@@ -1640,12 +1744,14 @@ namespace p2sr::tests {
 			entity.m_center       = { static_cast< float >( entities.m_entities.size( ) ) * 100.0f, 0.0f, 64.0f };
 			entity.m_size         = { 64.0f, 64.0f, 128.0f };
 			entity.m_first_output = static_cast< std::uint32_t >( entities.m_outputs.size( ) );
+
 			for( const auto& [ target, input ] : outputs ) {
 				map_output_t output{ };
 				std::snprintf( output.m_target, sizeof( output.m_target ), "%s", target );
 				std::snprintf( output.m_input, sizeof( output.m_input ), "%s", input );
 				entities.m_outputs.push_back( output );
 			}
+
 			entity.m_output_count = static_cast< std::uint32_t >( outputs.size( ) );
 			entities.m_entities.push_back( entity );
 		}
@@ -1657,6 +1763,7 @@ namespace p2sr::tests {
 			rule.m_target_name = target;
 			rule.m_class_name  = class_name;
 			rule.m_input_name  = input;
+
 			return rule;
 		}
 
@@ -1678,6 +1785,7 @@ namespace p2sr::tests {
 			add_entity( entities, "trigger_once", "lift_on", true, { { "lift_tp", "Enable" } } );  // 9
 			add_entity( entities, "trigger_hurt", "pit", true );                                   // 10
 			add_entity( entities, "trigger_once", "no_box", false );                               // 11
+
 			return entities;
 		}
 
@@ -1704,10 +1812,12 @@ namespace p2sr::tests {
 				for( std::size_t index = 0; same && index < expected.size( ); ++index )
 					same = picks[ index ].m_entity == expected[ index ].first &&
 					       picks[ index ].m_rule == expected[ index ].second;
+
 				if( !same ) {
 					for( const map_pick_t& pick : picks )
 						std::printf( "  pick %zu for %d\n", pick.m_entity, pick.m_rule );
 				}
+
 				return same;
 			};
 
@@ -1800,6 +1910,7 @@ namespace p2sr::tests {
 			ok                                = ok && tools.map_picks( ).empty( );
 			fixture->m_state.m_server_visible = true;
 			fixture->m_events.dispatch( frame_event_t{ 2, 0.01f, &fixture->m_state } );
+
 			ok = ok && tools.map_picks( ).size( ) == 4 && fixture->m_events.listener_count( event_t::frame ) == 0;
 			if( !ok )
 				std::printf( "%s", fixture->m_printed.c_str( ) );
@@ -1818,6 +1929,7 @@ namespace p2sr::tests {
 			ok = ok && fixture->m_printed.find( "Door (entity, Split), not in this level" ) != std::string::npos;
 			fixture->m_entities = test_map( );
 			tools.edit( );
+
 			ok = ok && tools.map_picks( ).size( ) == 4 && tools.remove_selected( ) && tools.map_picks( ).empty( ) &&
 			     tools.editor( ).selected( ) == -1 && fixture->m_draw.count( ) == 0;
 			if( !ok )
@@ -1825,6 +1937,7 @@ namespace p2sr::tests {
 
 			tools.set_editor_enabled( false );
 			tools.remove( );
+
 			return ok && !tools.installed( );
 		}
 
@@ -1839,8 +1952,10 @@ namespace p2sr::tests {
                 matrix = camera( );
                 width  = 1000.0f;
                 height = 1000.0f;
+
                 return true;
 			};
+
 			std::error_code error_code;
 			fs::create_directories( fs::u8path( root.file( "triggers/user" ) ), error_code );
 			trigger_set_t set;
@@ -1853,6 +1968,7 @@ namespace p2sr::tests {
 				rule.m_zone = zone;
 				set.m_rules.push_back( rule );
 			};
+
 			// the camera is at 10, 20, 30 and looks along +x.
 			add_zone( "Room", { { 10.0f, 20.0f, 30.0f }, { 900.0f, 900.0f, 900.0f }, 0.0f } );
 			add_zone( "Far", { { 310.0f, 20.0f, 30.0f }, { 40.0f, 120.0f, 120.0f }, 0.0f } );
@@ -1877,6 +1993,7 @@ namespace p2sr::tests {
 				world_to_screen( camera( ), at, 1000.0f, 1000.0f, x, y );
 				tools.press( x, y + down );
 				tools.release( );
+
 				return tools.editor( ).selected( );
 			};
 
@@ -1884,12 +2001,15 @@ namespace p2sr::tests {
 			// body past the near one, and the door's trigger.
 			const vector_t near_body{ 190.0f, 35.0f, 15.0f }, far_body{ 290.0f, 70.0f, 5.0f };
 			ok = ok && click( near_body ) == 2 && click( far_body ) == 1 && click( { 210.0f, 100.0f, 30.0f } ) == 3;
+
 			// a map trigger without a rule selects nothing and says what it is.
 			ok = ok && click( { 210.0f, -60.0f, 30.0f } ) == -1 &&
 			     std::strstr( tools.selected_detail( ), "trigger_multiple" ) &&
 			     std::strstr( tools.selected_detail( ), "song PlaySound" );
+
 			// a label over the boxes behind it.
 			ok = ok && click( { 210.0f, 20.0f, 60.0f }, -19.0f ) == 2;
+
 			// the selected zone's handle drags it, though another box is in front of it.
 			click( far_body );
 			float x{ }, y{ };
@@ -1905,6 +2025,7 @@ namespace p2sr::tests {
 			tools.press( 1.0f, 1.0f );
 			ok = ok && tools.editor( ).selected( ) == -1 && !tools.remove_selected( );
 			tools.remove( );
+
 			return ok;
 		}
 
@@ -1924,6 +2045,7 @@ namespace p2sr::tests {
                 added.m_zone   = { { 0.0f, 0.0f, 0.0f }, { 10.0f, 10.0f, 10.0f }, 0.0f };
                 set.m_rules.push_back( added );
 			};
+
 			rule( "Begin", action_t::start );
 			rule( "Entry", action_t::inherit );
 			rule( "Button", action_t::split );
@@ -1941,6 +2063,7 @@ namespace p2sr::tests {
 			set.m_conditions.m_coop    = 1;
 			const bool skipped         = matcher.set( set, false, "cm" ) && !matcher.active( ) &&
 			                     matcher.split_names( names, 8 ) == 0 && matcher.revision( ) != loaded;
+
 			return none && route && skipped;
 		}
 
@@ -1974,8 +2097,10 @@ namespace p2sr::tests {
 				made.m_name   = name;
 				made.m_kind   = kind;
 				made.m_action = action;
+
 				return made;
 			};
+
 			rule_t start         = rule( "Start", rule_kind_t::load, action_t::force_start );
 			rule_t ledge         = rule( "Ledge \"top\"", rule_kind_t::zone );
 			ledge.m_zone         = { { 10.5f, -20.25f, 64.0f }, { 64.0f, 32.0f, 80.0f }, 15.0f };
@@ -1993,6 +2118,7 @@ namespace p2sr::tests {
 			door.m_has_parameter = true;
 			rule_t end           = rule( "End", rule_kind_t::end, action_t::stop );
 			set.m_rules          = { start, ledge, portal, door, end };
+
 			return set;
 		}
 
@@ -2018,7 +2144,8 @@ namespace p2sr::tests {
 			std::string newer_payload = write_set( set );
 			newer_payload.replace( newer_payload.find( "\"version\": 1" ), 12, "\"version\": 2" );
 			const std::string inner = share::encode( share::kind_t::trigger_set, format_version, newer_payload );
-			const bool        newer =
+
+			const bool newer =
 			    share::decode( share::encode( share::kind_t::trigger_set, format_version + 1, write_set( set ) ),
 			                   share::kind_t::trigger_set, format_version, payload, kind,
 			                   version ) == share::decode_t::newer &&
@@ -2143,10 +2270,12 @@ namespace p2sr::tests {
 			panel.act( "import" );
 			ok                = ok && !panel.act( "paste" ) && !panel.ready( ) && !tools.editor( ).editing( );
 			const bool run_ok = ok;
+
 			if( !ok )
 				std::printf( "exported=%d refused=%d preview=%d kept=%d match=%d run=%d note=%s message=%s\n",
 				             exported_ok, refused_ok, preview_ok, kept_ok, match_ok, run_ok, panel.note( ),
 				             tools.message( ) );
+
 			g_clipboard.clear( );
 			tools.remove( );
 

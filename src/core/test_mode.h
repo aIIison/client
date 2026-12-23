@@ -99,6 +99,7 @@ namespace p2sr {
 		std::int32_t                          m_frames_left{ };
 		std::chrono::steady_clock::time_point m_started{ };
 		std::chrono::steady_clock::time_point m_step_started{ };
+
 		// how often each event fired, and how many of those the script has
 		// used up: a wait takes one firing since the last command ran, even
 		// one that came in the same frame as the step before it finished.

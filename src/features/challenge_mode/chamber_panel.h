@@ -48,49 +48,63 @@ namespace p2sr::cm {
 	struct cm_actions_t {
 		// start the chamber in challenge mode, as the menu's Continue does.
 		bool ( *m_play )( void* context, const char* map );
+
 		// switch to practice mode, then start it the same way.
 		bool ( *m_practice )( void* context, const char* map );
+
 		// a coop session with a partner runs (coop_partner_ready); null never.
 		// without one, Play and Practice on a coop chamber open the coop
 		// lobby instead (m_coop_lobby), never single player.
 		bool ( *m_partner )( void* context );
+
 		// play the chamber's PB demo; null hides the button.
 		bool ( *m_watch )( void* context, const char* map );
+
 		// WR and rank from the boards; null shows "—".
 		bool ( *m_board )( void* context, const char* map, board_entry_t& entry );
+
 		// a feature row's value and whether it installed; null shows the
 		// toggles off.
 		int ( *m_feature )( void* context, feature_t which, bool& available );
+
 		// set a row (Client::set_feature); false when it can't be.
 		bool ( *m_set_feature )( void* context, feature_t which, int value );
+
 		// the chamber's board panel (boards::Boards::panel): its places from
 		// panel.m_first on, which it keeps (clamped); null hides the Board tab.
 		void ( *m_board_panel )( void* context, const char* map, boards::board_panel_t& panel );
+
 		// Watch and Watch video on a place of that board (a row's m_entry),
 		// and stopping a download; false when it can't.
 		bool ( *m_watch_run )( void* context, const char* map, std::int32_t row, std::int32_t runner );
 		bool ( *m_watch_video )( void* context, const char* map, std::int32_t row, std::int32_t runner );
 		void ( *m_cancel_download )( void* context );
+
 		// Compare against this run on a place of that board: the
 		// timer's splits compare against that run from now on; false when
 		// it can't. null hides the button.
 		bool ( *m_compare_run )( void* context, const char* map, std::int32_t row );
+
 		// bumped when the boards' answers changed, so the table and panel
 		// are built again; null never rebuilds for the boards.
 		std::uint32_t ( *m_board_revision )( void* context );
+
 		// the player's board PBs of a chamber, newest first, for the PB
 		// history (boards::Boards::history); null lists the local ones only.
 		std::size_t ( *m_board_history )( void* context, const char* map, pb_record_t* records, std::size_t capacity );
+
 		// a coop chamber without a partner: open the coop lobby on it
 		// to invite one, after switching to practice mode for practice.
 		// false or null: the browser only says a partner is needed.
 		bool ( *m_coop_lobby )( void* context, const char* map, bool practice );
+
 		// a chamber's first board answer is still out (Boards::pending), and
 		// keeping later ones back while the browser lists times
 		// (Boards::hold); null never waits.
 		bool ( *m_board_pending )( void* context, const char* map, bool changes );
 		void ( *m_board_hold )( void* context, bool hold );
 		void* m_context;
+
 		// Practice with this partner on a coop place of the board, for
 		// the player whose demo it is: m_partner_ready says whether
 		// the client knows which robot they played (asking may start a
@@ -102,12 +116,15 @@ namespace p2sr::cm {
 		partner_ready_t ( *m_partner_ready )( void* context, const char* map, std::int64_t demo ){ };
 		bool ( *m_practice_partner )( void* context, const char* map, std::int64_t demo ){ };
 		bool ( *m_partner_offered )( void* context ){ };
+
 		// the player's Steam friends (MatchLobby::friend_ids), for a badge on
 		// their pictures in the board's rows; null shows no badges.
 		bool ( *m_friend_ids )( void* context, std::vector< std::uint64_t >& ids ){ };
+
 		// a runner's Steam picture (MatchLobby::avatar), for the board's
 		// rows; null leaves the neutral squares.
 		avatar_status_t ( *m_avatar )( void* context, std::uint64_t id, avatar_t& out ){ };
+
 		// Play switches to Run mode first, whatever the mode was,
 		// through the client's mode switch; null keeps the mode.
 		void ( *m_run_mode )( void* context ){ };
@@ -186,14 +203,17 @@ namespace p2sr::cm {
 		// binds the panel's values and events into the screen's model; false
 		// when the UI refused any of it. The model must outlive the binding.
 		bool bind( const sources_t& sources, ui_model_t model );
+
 		// forgets the sources and the chamber, as the screen's remove does.
 		void unbind( );
 
 		// shows the chamber (into cm_maps; -1 for none): its numbers, the
 		// open tab's rows. the screen publishes.
 		void select( std::int32_t index );
+
 		// reads the toggles and the comparison again, as on opening.
 		void read_settings( );
+
 		// which session the attempts line shows; select( ) builds it again.
 		void set_practice( bool practice ) noexcept {
 			m_practice = practice;
@@ -201,6 +221,7 @@ namespace p2sr::cm {
 
 		// builds the panel again when the boards answered since; true when it did.
 		bool update( );
+
 		// seconds since the last frame, while the panel shows: asks Steam
 		// for the board's pictures, a few a frame (AvatarCache), and shows
 		// the ones that arrived, marking only the board's rows changed.
@@ -223,6 +244,7 @@ namespace p2sr::cm {
 		// setting or pick a row's button, Enter and Space act and Escape
 		// gives the focus back. Otherwise Escape stops a download.
 		bool key( std::int32_t key, bool shift = false );
+
 		// closes the dropdown, as the screen closes.
 		void close( );
 
@@ -231,10 +253,12 @@ namespace p2sr::cm {
 		// the tabs: the chamber's own runs (its last attempts, stats and PB
 		// history on one page) or its board; false is the runs.
 		void show_board( bool board );
+
 		// a row's buttons, on a place of the board (a row's m_entry).
 		bool watch_run( std::int32_t row, std::int32_t runner );
 		bool watch_video( std::int32_t row, std::int32_t runner );
 		bool compare_run( std::int32_t row );
+
 		// starts practice with that runner as the recorded partner, at once
 		// when the client knows which robot they played, else once a
 		// download of their demo says (practice_waiting).
@@ -249,12 +273,14 @@ namespace p2sr::cm {
 		// My PB and WR: the board's list scrolls to the player's
 		// place or the top.
 		void jump_board( bool wr );
+
 		// the list scrolled: the row window binds the places from first on.
 		void show_window( std::int32_t first );
 
 		// picks the comparison's entry (in the setting's order), as the
 		// dropdown does; false without the setting or for a bad index.
 		bool choose_comparison( std::size_t index );
+
 		// C: vs WR from vs PB, else vs PB.
 		bool flip_comparison( );
 
@@ -320,18 +346,23 @@ namespace p2sr::cm {
 		void fill_board( std::int32_t first );
 		void show_window_values( ) noexcept;
 		void jump_to( std::int32_t place, bool nearest );
+
 		// the bound row of a place on the board; null outside the window.
 		const boards::board_row_t* bound_row( std::int32_t place ) const noexcept;
 		const boards::board_row_t* focused_row( );
+
 		// the run settings that can change, the focus's stops after the
 		// board's places. returns how many.
 		std::size_t setting_stops( std::array< std::int32_t, 4 >& stops ) const;
+
 		// steps the focus along its stops; past either end it leaves the
 		// panel when leave, else stays.
 		void move_focus( std::int32_t step, bool leave );
+
 		// Left and Right on the focus; Enter and Space on it.
 		void change_focus( std::int32_t direction );
 		void act_on_focus( );
+
 		// whether a board row has a button, and its next one in the row's
 		// order from button (-1 before the first) by step; -1 when none.
 		bool         has_button( const boards::board_row_t& row, board_button_t button ) const noexcept;

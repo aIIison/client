@@ -19,14 +19,17 @@ namespace p2sr {
 		const float line = scroll_top + ( end ? view_height - 1.0f : view_height / 3.0f );
 
 		std::int32_t shown = 0;
+
 		for( std::size_t index = 1; index < count && tops[ index ] <= line; ++index )
 			shown = static_cast< std::int32_t >( index );
+
 		return shown;
 	}
 
 	float jump_top( float heading_top, bool row, float row_top, float row_bottom, float view_height,
 	                float content_height ) noexcept {
 		float top = heading_top;
+
 		// a row below the view's bottom from there: as far as shows it,
 		// keeping its own top in view.
 		if( row && row_bottom > top + view_height )
@@ -45,15 +48,18 @@ namespace p2sr {
 		if( m_jumping ) {
 			m_still = scroll_top == m_top ? m_still + 1 : 0;
 			m_top   = scroll_top;
+
 			if( std::fabs( scroll_top - m_target ) >= 0.5f && m_still < settle_updates )
 				return -1;
 
 			m_jumping  = false;
 			m_reported = section;
+
 			return -1;
 		}
 
 		m_top = scroll_top;
+
 		if( section < 0 || section == m_reported )
 			return -1;
 
@@ -65,8 +71,10 @@ namespace p2sr {
 		// a row made in this update has its place only in the next one, and
 		// a row's <keep-in-view> (2 updates) goes first, so a jump wins.
 		constexpr int updates_to_layout{ 3 };
+
 		// updates a jump waits for its list to show and hold its heading.
 		constexpr int max_tries{ 120 };
+
 		// more sections than a page has.
 		constexpr std::size_t max_sections{ 64 };
 
@@ -81,6 +89,7 @@ namespace p2sr {
 		protected:
 			void OnAttributeChange( const Rml::ElementAttributes& changed ) override {
 				Rml::Element::OnAttributeChange( changed );
+
 				if( changed.count( "serial" ) != 0 ) {
 					m_wait  = updates_to_layout;
 					m_tries = 0;
@@ -96,6 +105,7 @@ namespace p2sr {
 				if( m_wait > 0 ) {
 					if( --m_wait == 0 )
 						start_jump( *list );
+
 					return;
 				}
 
@@ -121,7 +131,8 @@ namespace p2sr {
 			std::int32_t spied( Rml::Element& list ) {
 				std::array< float, max_sections >        tops{ };
 				std::array< std::int32_t, max_sections > sections{ };
-				std::size_t                              count = 0;
+
+				std::size_t count = 0;
 				for( int index = 0; index < list.GetNumChildren( ) && count < max_sections; ++index ) {
 					Rml::Element* row     = list.GetChild( index );
 					const int     section = row->GetAttribute< int >( section_attribute, -1 );
@@ -134,6 +145,7 @@ namespace p2sr {
 
 				const std::int32_t shown = spied_section( tops.data( ), count, list.GetScrollTop( ),
 				                                          list.GetClientHeight( ), list.GetScrollHeight( ) );
+
 				return shown < 0 ? -1 : sections[ static_cast< std::size_t >( shown ) ];
 			}
 
@@ -142,22 +154,27 @@ namespace p2sr {
 				const int     wanted  = GetAttribute< int >( "row", -1 );
 				Rml::Element* heading{ };
 				Rml::Element* row{ };
+
 				// rows that don't show (another page's, in a document that
 				// holds several) are passed over.
 				for( int index = 0; index < list.GetNumChildren( ); ++index ) {
 					Rml::Element* child = list.GetChild( index );
 					if( !child->IsVisible( ) )
 						continue;
+
 					if( section >= 0 && child->GetAttribute< int >( section_attribute, -1 ) == section )
 						heading = child;
+
 					if( wanted >= 0 && child->GetAttribute< int >( row_attribute, -1 ) == wanted )
 						row = child;
 				}
+
 				// a page that is still opening has no layout yet: the
 				// jump waits for it, a little while at most.
 				if( !heading || !list.IsVisible( true ) || heading->GetOffsetHeight( ) <= 0.0f ) {
 					if( ++m_tries < max_tries )
 						m_wait = 1;
+
 					return;
 				}
 

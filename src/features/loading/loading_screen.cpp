@@ -36,6 +36,7 @@ namespace p2sr::loading {
 		template < std::size_t count >
 		std::int32_t find_next( const stage_step_t ( &steps )[ count ], std::int32_t percent ) noexcept {
 			std::int32_t next = 100;
+
 			for( const stage_step_t& step : steps ) {
 				if( step.m_percent > percent && step.m_percent < next )
 					next = step.m_percent;
@@ -72,17 +73,21 @@ namespace p2sr::loading {
 			return false;
 
 		file[ 0 ] = '\0';
+
 		if( !level || !level[ 0 ] )
 			return false;
 
 		const char* start = level;
+
 		for( const char* at = level; *at; ++at ) {
 			if( *at == '/' || *at == '\\' )
 				start = at + 1;
 		}
+
 		std::size_t length = std::strlen( start );
 		if( length > 4 && std::strcmp( start + length - 4, ".bsp" ) == 0 )
 			length -= 4;
+
 		copy_text( file, size, start, length );
 
 		return file[ 0 ] != '\0';
@@ -90,18 +95,21 @@ namespace p2sr::loading {
 
 	void describe_map( const char* file, map_text_t& text ) noexcept {
 		text = { };
+
 		if( !file || !file[ 0 ] ) {
 			copy_text( text.m_name, "Loading" );
 			return;
 		}
 
 		const cm_map_t* maps = game_maps( );
+
 		for( std::size_t index = 0; index < game_map_count; ++index ) {
 			const cm_map_t& map = maps[ index ];
 			if( std::strcmp( map.m_file, file ) != 0 )
 				continue;
 
 			copy_text( text.m_name, map.m_name );
+
 			// the coop hubs and the calibration course belong to no course.
 			const transition_map_t* transition = find_transition_map( file );
 			const cm_chapter_t*     chapter =
@@ -110,6 +118,7 @@ namespace p2sr::loading {
 				std::snprintf( text.m_where, sizeof( text.m_where ), "%s %u \xC2\xB7 %s",
 				               map.m_mode == cm_mode_t::coop ? "Course" : "Chapter",
 				               static_cast< unsigned >( chapter->m_number ), chapter->m_name );
+
 			return;
 		}
 
@@ -120,6 +129,7 @@ namespace p2sr::loading {
 		std::int32_t percent = previous;
 		const bool   listed  = local_server ? find_percent( local_steps, stage, percent )
 		                                    : find_percent( remote_steps, stage, percent );
+
 		return listed && percent > previous ? percent : previous;
 	}
 
@@ -153,13 +163,15 @@ namespace p2sr::loading {
 		remove( );
 		m_sources = sources;
 		Ui& ui    = *m_sources.m_ui;
-		m_model   = ui.create_model( model_name );
+
+		m_model = ui.create_model( model_name );
 		if( m_model == invalid_model )
 			return false;
 
 		const auto text = [ & ]( const char* name, char* buffer, std::size_t size ) {
 			return ui.bind_text( m_model, name, buffer, size );
 		};
+
 		m_installed = text( "name", m_text.m_name, sizeof( m_text.m_name ) ) &&
 		              text( "where", m_text.m_where, sizeof( m_text.m_where ) ) &&
 		              text( "file", m_file, sizeof( m_file ) ) &&
@@ -173,11 +185,14 @@ namespace p2sr::loading {
 	void LoadingScreen::remove( ) {
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
+
 		m_listening = false;
+
 		if( m_sources.m_ui && m_model != invalid_model ) {
 			m_sources.m_ui->close( screen_id );
 			m_sources.m_ui->destroy_model( m_model );
 		}
+
 		m_model         = invalid_model;
 		m_open          = false;
 		m_settle_frames = 0;
@@ -193,8 +208,10 @@ namespace p2sr::loading {
 		describe_map( m_file, m_text );
 		m_backdrop.show( m_file );
 		m_run_time[ 0 ] = '\0';
+
 		if( m_sources.m_run_time && !m_sources.m_run_time( m_sources.m_context, m_run_time, sizeof( m_run_time ) ) )
 			m_run_time[ 0 ] = '\0';
+
 		// a load that starts while the screen is up (one load chained to
 		// another) carries on the bar from where it is.
 		m_base           = m_open && !m_finished ? m_bar : 0.0f;
@@ -208,21 +225,26 @@ namespace p2sr::loading {
 		m_last_update_us = m_start_us;
 		m_thread         = os::current_thread_id( );
 		m_timing         = { 0, 0, -1, -1 };
+
 		if( m_base == 0.0f ) {
 			m_motion.start( 0.0f, m_start_us );
 			m_bar   = 0.0f;
 			m_shown = 0;
-		} else {
+		}
+		else {
 			m_motion.carry_on( m_start_us );
 		}
+
 		m_motion.reach( m_base,
 		                static_cast< float >( continued_percent( m_base, next_stage_percent( 0, local_server ) ) ),
 		                m_start_us );
 		m_sources.m_ui->dirty_all( m_model );
+
 		if( m_open )
 			return true;
 
 		m_open = m_sources.m_ui->open( screen_id ) || m_sources.m_ui->showing( screen_id );
+
 		// frames don't run while the engine loads; the first ones after it
 		// close the screen, so it listens only while open, settling or
 		// filling the bar.
@@ -231,6 +253,7 @@ namespace p2sr::loading {
 			m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
 			m_sources.m_events->add_listener< level_start_event_t >( &on_level_start, this );
 		}
+
 		if( m_open )
 			m_settle_frames = 0;
 
@@ -246,6 +269,7 @@ namespace p2sr::loading {
 		const std::int64_t now = steady_us( );
 		if( now - m_last_update_us > m_timing.m_max_update_gap_us )
 			m_timing.m_max_update_gap_us = now - m_last_update_us;
+
 		m_last_update_us = now;
 		++m_timing.m_updates;
 
@@ -258,10 +282,12 @@ namespace p2sr::loading {
 			    static_cast< float >( continued_percent( m_base, next_stage_percent( m_engine, m_local_server ) ) ),
 			    now );
 		}
+
 		m_stage = stage;
 		advance( now, m_motion.due( now ) && m_sources.m_presents_seen
 		                  ? m_sources.m_presents_seen( m_sources.m_context )
 		                  : uncounted_presents );
+
 		if( m_sources.m_present )
 			m_sources.m_present( m_sources.m_context );
 	}
@@ -275,6 +301,7 @@ namespace p2sr::loading {
 		m_motion.sample( now_us, m_stage );
 		m_bar = m_motion.value( );
 		m_sources.m_ui->dirty( m_model, "bar" );
+
 		const auto shown = static_cast< std::int32_t >( m_bar );
 		if( shown != m_shown ) {
 			m_shown = shown;
@@ -285,6 +312,7 @@ namespace p2sr::loading {
 	void LoadingScreen::stop_listening( ) {
 		m_sources.m_events->remove_listeners( this );
 		m_listening = false;
+
 		if( m_sources.m_settled )
 			m_sources.m_settled( m_sources.m_context );
 	}
@@ -315,6 +343,7 @@ namespace p2sr::loading {
 		m_open               = false;
 		m_settle_frames      = settle_frames;
 		m_timing.m_closed_us = steady_us( ) - m_start_us;
+
 		if( m_sources.m_closed )
 			m_sources.m_closed( m_sources.m_context );
 	}
@@ -323,11 +352,14 @@ namespace p2sr::loading {
 	void LoadingScreen::on_frame( void* context, const frame_event_t& event ) {
 		auto* screen = static_cast< LoadingScreen* >( context );
 		screen->advance( steady_us( ), uncounted_presents );
+
 		if( !screen->m_open ) {
 			if( screen->m_settle_frames > 0 )
 				--screen->m_settle_frames;
+
 			if( screen->m_settle_frames == 0 && screen->m_motion.full( ) )
 				screen->stop_listening( );
+
 			return;
 		}
 

@@ -84,6 +84,7 @@ namespace p2sr::os {
 		region.m_base       = reinterpret_cast< std::uintptr_t >( information.BaseAddress );
 		region.m_size       = information.RegionSize;
 		region.m_protection = information.State == MEM_COMMIT ? from_native( information.Protect ) : protection_t::none;
+
 		return true;
 	}
 
@@ -108,6 +109,7 @@ namespace p2sr::os {
 	std::size_t page_size( ) noexcept {
 		SYSTEM_INFO information{ };
 		GetSystemInfo( &information );
+
 		return information.dwPageSize;
 	}
 
@@ -129,6 +131,7 @@ namespace p2sr::os {
 
 		// the list can grow between the two calls; ask until it fits.
 		std::vector< HMODULE > modules( 256 );
+
 		for( ;; ) {
 			DWORD       needed{ };
 			const DWORD capacity = static_cast< DWORD >( modules.size( ) * sizeof( HMODULE ) );
@@ -139,11 +142,13 @@ namespace p2sr::os {
 				modules.resize( needed / sizeof( HMODULE ) );
 				break;
 			}
+
 			modules.resize( needed / sizeof( HMODULE ) + 16 );
 		}
 
 		for( HMODULE module : modules ) {
-			const std::string   path = file_name( module );
+			const std::string path = file_name( module );
+
 			const module_info_t information{ reinterpret_cast< std::uintptr_t >( module ), image_size( module ),
 			                                 path.c_str( ) };
 			if( !callback( information, context ) )
@@ -161,6 +166,7 @@ namespace p2sr::os {
 
 	std::uintptr_t module_containing( const void* address ) noexcept {
 		HMODULE module{ };
+
 		if( !address ||
 		    !GetModuleHandleExW( GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
 		                         static_cast< const wchar_t* >( address ), &module ) )
@@ -217,6 +223,7 @@ namespace p2sr::os {
 
 		// console lines fit the stack buffer; anything longer goes out as is.
 		wchar_t buffer[ 4096 ];
+
 		if( MultiByteToWideChar( CP_UTF8, 0, text, -1, buffer, static_cast< int >( std::size( buffer ) ) ) > 0 )
 			OutputDebugStringW( buffer );
 		else

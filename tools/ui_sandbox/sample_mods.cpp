@@ -12,6 +12,7 @@ namespace p2sr::sandbox {
 			mod.m_description      = description;
 			mod.m_native           = native;
 			mod.m_enabled_at_start = true;
+
 			return mod;
 		}
 	}
@@ -27,6 +28,7 @@ namespace p2sr::sandbox {
 			if( mod.m_switch != invalid_setting )
 				mod.m_enabled = mods->m_config.toggle( mod.m_switch );
 		}
+
 		return all;
 	}
 
@@ -53,10 +55,12 @@ namespace p2sr::sandbox {
 		m_mods.back( ).m_error = "made for mod API 1.4; this client offers 1.0";
 		m_mods.push_back( sample( "broken", "", "", "", "", false ) );
 		m_mods.back( ).m_error = "mod.json: expected '}' at line 7";
+
 		for( mods::mod_status_t& mod : m_mods ) {
 			if( !mod.m_name.empty( ) )
 				mod.m_switch = mods::add_switch( m_config, mod.m_id, mod.m_name );
 		}
+
 		// two of them have settings, as the loader adds them (#1150): LiveSplit
 		// its own, in one section, and Jump counter two sections with a bind.
 		// The others have none, so they offer no settings button.
@@ -85,6 +89,7 @@ namespace p2sr::sandbox {
 		                         "Starts the total count from zero.", setting_type_t::key, 0.0, 0.0, 0.0, nullptr },
 		     } )
 			m_config.add( setting );
+
 		// switched back on since the start: the page says it loads at the next one.
 		m_config.set_toggle( m_mods[ 4 ].m_switch, true );
 
@@ -96,19 +101,23 @@ namespace p2sr::sandbox {
 		sources.m_folder   = "<user data>/mods";
 		sources.m_status   = &status;
 		sources.m_context  = this;
+
 		// "Quit to apply" only says what the game would do.
 		sources.m_quit = []( void* context ) {
 			static_cast< SampleMods* >( context )->m_ui.toast( "The game would quit now", toast_t::info );
 			return true;
 		};
+
 		sources.m_quit_context = this;
 
 		if( !m_screen.install( sources ) || !m_screen.open( ) )
 			return false;
+
 		for( std::size_t index = 0; !view.empty( ) && index < m_screen.row_count( ); ++index ) {
 			if( view == m_screen.rows( )[ index ].m_id )
 				return m_screen.open_settings( static_cast< std::int32_t >( index ) );
 		}
+
 		return view.empty( );
 	}
 }

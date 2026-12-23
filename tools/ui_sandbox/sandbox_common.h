@@ -74,6 +74,7 @@ namespace p2sr::sandbox {
 		std::string  m_unknown;  // the first flag the sandbox doesn't know (or that lacks its value)
 		bool         m_hud{ };
 		bool         m_invite{ };  // --invite: --menu and --pause show a friend's coop invite (#816)
+
 		// --import-offer [nosar]: --menu shows the first start's import offer (#1246); 1 with a SAR setup, 2 without
 		int         m_import_offer{ };
 		bool        m_pause_chambers{ };  // --pause chambers: the pause menu's Select chamber list (#1113)
@@ -88,9 +89,11 @@ namespace p2sr::sandbox {
 		// option "visible" (1 or 0) shows or hides the element.
 		std::vector< std::string > m_hud_options;
 		bool                       m_settings{ };
+
 		// --settings [section]: that section of the list (e.g. Performance), or a page (video, mods...)
 		std::string  m_settings_section;
 		std::int32_t m_settings_subsection{ 1 };  // --settings <page> [n]: the page's nth sub-section
+
 		// --scaling smooth|point: --settings runs the real Crosshair feature with that Scaling, so its preview shows
 		// (#1490)
 		std::string m_scaling;
@@ -105,6 +108,7 @@ namespace p2sr::sandbox {
 		bool                                                 m_mods{ };
 		std::string                                          m_mods_view;  // --mods <id>: that mod's settings
 		bool                                                 m_modpacks{ };
+
 		// --sar-import [empty | expanded | off | search <text>]: Settings > General > Import with the import's review
 		// (#1243, #1254)
 		bool        m_sar_import{ };
@@ -126,15 +130,18 @@ namespace p2sr::sandbox {
 		bool m_fullgame_menu{ };
 		std::string m_stats;  // --cm stats|board [map] or --fullgame-menu stats [many]: the attempt stats (#614)
 		bool        m_practice{ };
+
 		// --practice partner [state]: Doors with a recorded partner's demo in that state (#857)
 		std::string m_practice_partner;
 		bool        m_demos{ };
 		bool        m_game_options{ };
 		std::string m_options_page;  // --options [video|audio|controls]
+
 		// --gpu nvidia|amd [off|on|boost]: the GPU the Video page's latency rows pretend the game has (#1180); none
 		// without
 		std::string m_gpu;
 		std::string m_gpu_value;  // and the shown row's value
+
 		// --available: every feature row installed, none shown as Unavailable (pictures for the player guide)
 		bool m_all_available{ };
 		bool m_triggers{ };
@@ -147,6 +154,7 @@ namespace p2sr::sandbox {
 		std::string
 		     m_session_place;  // --session [practice] [cm|partner|story|host|fullgame]: where the player is (#1212)
 		bool m_hud_editor{ };
+
 		// --hud-editor
 		// [drag|top|hidden|nobar|options|options-end|picker|search|picker-edit|picker-edit-right|share|import|resize]
 		std::string m_hud_editor_state;
@@ -163,6 +171,7 @@ namespace p2sr::sandbox {
 		bool        m_chat{ };
 		std::string m_chat_state;  // --chat [feed|box|select|fade|partner]
 		bool        m_cm_finish{ };
+
 		// --cm-finish
 		// [pb|wr|friends|splits|splits-best|splits-wr|splits-run|splits-pick|
 		// browse|slower|noboard|cheated|unguarded|guest|partner|practice|coop]
@@ -253,9 +262,11 @@ namespace p2sr::sandbox {
 		// --settings <name> [n]: a page with its nth sub-section, or a section
 		// of the list; false when there is none by that name.
 		bool show_settings( const std::string& name, std::int32_t subsection );
+
 		// the rows' menus as the client gives them (#609), their values by
 		// place edited in the place editor (#1269).
 		void use_row_menu( );
+
 		// --by-place: a few rows with values by place, and the state asked for.
 		void show_by_place( );
 
@@ -304,6 +315,7 @@ namespace p2sr::sandbox {
 		crosshair::Crosshair      m_crosshair;
 		settings::SessionPanel    m_session;
 		bool                      m_session_switched{ };  // Switch to Practice was pressed (#1219)
+
 		// the menu sounds' settings (#584): the sandbox logs each sound
 		// the UI plays instead of playing it.
 		settings::MenuSounds m_menu_sounds;
@@ -313,39 +325,54 @@ namespace p2sr::sandbox {
 
 		// --mods: the Mods page in Settings over made-up mods.
 		SampleMods m_mods;
+
 		// --modpacks: the Modpacks page in Settings over made-up modpacks.
 		SampleModpacks m_modpacks;
+
 		// --fullgame: the fullgame HUD element over a sample run instead of a document.
 		Config         m_fullgame_config;
 		SampleFullgame m_fullgame;
+
 		// --cm: the challenge mode browser over the mockup's chapter 1.
 		SampleCm m_cm;
+
 		// --fullgame-menu: the Fullgame screen over a few sample runs.
 		SampleFullgameMenu m_fullgame_menu;
+
 		// --practice: the Practice screen at a remembered map.
 		SamplePractice m_practice;
+
 		// --demos: the Demos screen over a dozen sample demos.
 		SampleDemos m_demos;
+
 		// --options: the game options pages in Settings over a made-up game.
 		SampleGameOptions   m_game_options;
 		SampleCustomActions m_custom_actions;
 		SampleViewsnaps     m_viewsnaps;
 		SampleSarImport     m_sar_import;
+
 		// --triggers: the Triggers page in Settings, or the trigger editor over a made-up chamber.
 		SampleTriggers m_triggers;
+
 		// --settings: the About page, so the navigation lists every page as the client's does.
 		settings::AboutPage         m_about;
 		update_check::dev_install_t m_offer_step{ update_check::dev_install_t::idle };
+
 		// --pause: the pause menu over a challenge mode chamber.
 		SamplePause m_pause;
+
 		// --loading: the loading screen over a load that moves on by itself.
 		SampleLoading m_loading;
+
 		// --coop-lobby: the coop lobby over a made-up Steam session.
 		SampleCoopLobby m_coop_lobby;
+
 		// --console: the client's console over made-up game output.
 		SampleConsole m_console;
+
 		// --chat: the client's chat feed and box (#989).
 		SampleChat m_chat;
+
 		// --cm-finish: the run-finished panel over a finished chamber.
 		SampleCmFinish m_cm_finish;
 

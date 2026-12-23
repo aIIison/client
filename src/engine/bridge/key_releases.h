@@ -51,6 +51,7 @@ namespace p2sr {
 		void take( const function_t& key ) {
 			for( std::size_t index = 0; index < m_count; ++index )
 				key( m_keys[ index ].m_code, m_keys[ index ].m_pressed );
+
 			m_count = 0;
 		}
 

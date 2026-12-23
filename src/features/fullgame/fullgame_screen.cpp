@@ -77,11 +77,13 @@ namespace p2sr::fullgame {
 		const char* category_picture_map( const category_t& category ) noexcept {
 			const cm_map_t* maps = game_maps( );
 			char            picture[ 48 ];
+
 			for( std::size_t chapter = 0; chapter < cm::chapter_count; ++chapter ) {
 				bool holds = false;
 				for( std::size_t index = 0; index < game_map_count && !holds; ++index )
 					holds = cm::in_chapter( maps[ index ], chapter ) &&
 					        std::strcmp( maps[ index ].m_file, category.m_first_map ) == 0;
+
 				if( !holds )
 					continue;
 
@@ -90,6 +92,7 @@ namespace p2sr::fullgame {
 					    chamber_picture( maps[ index ].m_file, picture, sizeof( picture ) ) )
 						return maps[ index ].m_file;
 				}
+
 				return nullptr;
 			}
 
@@ -99,12 +102,14 @@ namespace p2sr::fullgame {
 
 	save_t newest_save( const char* folder ) {
 		save_t save{ };
+
 		if( !folder || !folder[ 0 ] )
 			return save;
 
 		namespace fs = std::filesystem;
-		std::error_code             error;
-		fs::file_time_type          newest{ };
+		std::error_code    error;
+		fs::file_time_type newest{ };
+
 		const fs::directory_options options = fs::directory_options::skip_permission_denied;
 		for( fs::recursive_directory_iterator it{ fs::u8path( folder ), options, error }, end; !error && it != end;
 		     it.increment( error ) ) {
@@ -112,6 +117,7 @@ namespace p2sr::fullgame {
 				it.disable_recursion_pending( );
 				continue;
 			}
+
 			if( !it->is_regular_file( error ) || it->path( ).extension( ) != ".sav" )
 				continue;
 
@@ -123,6 +129,7 @@ namespace p2sr::fullgame {
 			newest       = written;
 			copy_text( save.m_name, it->path( ).stem( ).u8string( ) );
 		}
+
 		if( save.m_found ) {
 			const auto age     = fs::file_time_type::clock::now( ) - newest;
 			save.m_age_seconds = std::chrono::duration_cast< std::chrono::seconds >( age ).count( );
@@ -134,6 +141,7 @@ namespace p2sr::fullgame {
 	const char* save_label( const char* name ) noexcept {
 		if( std::strcmp( name, "quick" ) == 0 )
 			return "Quicksave";
+
 		if( std::strcmp( name, "autosave" ) == 0 || std::strcmp( name, "autosavedangerous" ) == 0 )
 			return "Autosave";
 
@@ -146,14 +154,17 @@ namespace p2sr::fullgame {
 
 		const bool to_the_end = category.m_end_count > 0 &&
 		                        std::strcmp( category.m_ends[ category.m_end_count - 1 ].m_map, sp_end.m_map ) == 0;
+
 		return category.m_start_choice && to_the_end ? group_t::full_game : group_t::chapters;
 	}
 
 	saves_found_t find_run_saves( const char* run_saves ) {
 		saves_found_t found{ };
+
 		for( std::size_t index = 0; index < start_choice_count; ++index ) {
 			const char* save = start_choices[ index ].m_save;
 			found[ index ]   = !save;
+
 			if( !save || !run_saves || !run_saves[ 0 ] )
 				continue;
 
@@ -182,6 +193,7 @@ namespace p2sr::fullgame {
 			store.chamber( category.m_first_map, key, stats );
 			char pb[ 16 ]{ };
 			display::format_time( stats.m_pb_ticks, pb, sizeof( pb ) );
+
 			if( stats.m_pb_ticks == no_time )
 				copy_text( row.m_pb, "No PB yet" );
 			else
@@ -212,12 +224,14 @@ namespace p2sr::fullgame {
 		view.m_start_choice = current.m_start_choice;
 		view.m_start        = static_cast< std::int32_t >( &start - start_choices );
 		std::size_t used    = 0;
+
 		for( std::size_t index = 0; index < start_choice_count; ++index ) {
 			const start_choice_t& choice = start_choices[ index ];
 			start_row_t&          row    = view.m_starts[ view.m_start_count++ ];
 			row.m_index                  = static_cast< std::int32_t >( index );
 			row.m_available              = found[ index ];
 			copy_text( row.m_name, choice.m_name );
+
 			if( found[ index ] || used >= sizeof( view.m_start_note ) )
 				continue;
 
@@ -227,16 +241,19 @@ namespace p2sr::fullgame {
 			                                   used ? " " : "", choice.m_name );
 			used += written > 0 ? static_cast< std::size_t >( written ) : 0;
 		}
+
 		view.m_has_start_note = view.m_start_choice && used > 0;
 
 		// Continue: the newest save, and how old it is.
 		view.m_has_continue = save.m_found;
+
 		if( save.m_found ) {
 			char ago[ 32 ]{ };
 			display::format_ago( save.m_age_seconds, ago, sizeof( ago ) );
 			std::snprintf( view.m_continue, sizeof( view.m_continue ), "%s \xC2\xB7 %s", save_label( save.m_name ),
 			               ago );
-		} else {
+		}
+		else {
 			copy_text( view.m_continue, "No save yet" );
 		}
 	}
@@ -293,6 +310,7 @@ namespace p2sr::fullgame {
 
 		bind_board( bind );
 		bind_events( bind );
+
 		return bind.m_bound;
 	}
 
@@ -322,6 +340,7 @@ namespace p2sr::fullgame {
 		bind.event< &FullgameScreen::practice >( "practice" );
 		bind.event< &FullgameScreen::resume >( "resume" );
 		bind.event< &FullgameScreen::close >( "back" );
+
 		// the card's tabs: board(0) the category's runs, board(1) its board.
 		bind.event( "board", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t shown{ };
@@ -342,8 +361,10 @@ namespace p2sr::fullgame {
 	void FullgameScreen::remove( ) {
 		stop_fetch( );
 		m_watch.remove( );
+
 		if( m_sources.m_timer )
 			m_sources.m_timer->stop_watching( );
+
 		m_speedrun.remove( );
 		m_board_request = speedrun::invalid_request;
 		m_board_category.clear( );
@@ -352,12 +373,15 @@ namespace p2sr::fullgame {
 		m_window      = { };
 		m_board       = { };
 		m_board_shown = false;
+
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
+
 		if( m_sources.m_ui && m_model != invalid_model ) {
 			m_sources.m_ui->close( screen_id );
 			m_sources.m_ui->destroy_model( m_model );
 		}
+
 		m_model     = invalid_model;
 		m_open      = false;
 		m_installed = false;
@@ -379,12 +403,14 @@ namespace p2sr::fullgame {
 		const setting_id_t    setting = config ? config->find( start_setting ) : invalid_setting;
 		const start_choice_t* choice  = setting != invalid_setting ? find_start_choice( config->text( setting ) )
 		                                                           : nullptr;
+
 		return choice ? *choice : start_choices[ 0 ];
 	}
 
 	bool FullgameScreen::experimental( ) const noexcept {
 		const Config*      config  = m_sources.m_config;
 		const setting_id_t setting = config ? config->find( experimental_setting ) : invalid_setting;
+
 		return setting != invalid_setting && config->toggle( setting );
 	}
 
@@ -396,6 +422,7 @@ namespace p2sr::fullgame {
 		m_save  = newest_save( m_saves.c_str( ) );
 		m_found = find_run_saves( m_run_saves.c_str( ) );
 		refresh( );
+
 		if( m_open )
 			return true;
 
@@ -411,6 +438,7 @@ namespace p2sr::fullgame {
 	void FullgameScreen::close( ) {
 		hide_screen( m_installed && m_open ? m_sources.m_ui : nullptr, m_sources.m_events, screen_id, &on_frame, this );
 		m_open = false;
+
 		if( m_fetching )
 			m_fetch_cancel.store( true, std::memory_order_relaxed );
 	}
@@ -422,6 +450,7 @@ namespace p2sr::fullgame {
 
 	void FullgameScreen::refresh( ) {
 		const category_t& category = current( );
+
 		if( m_sources.m_store ) {
 			// a chapter's PB is the one of the setups it starts with.
 			const Config* config = m_sources.m_config;
@@ -429,6 +458,7 @@ namespace p2sr::fullgame {
                 const setting_id_t setting = config ? config->find( name ) : invalid_setting;
                 return setting == invalid_setting || config->toggle( setting );
 			};
+
 			build_menu_view( *m_sources.m_store, category, experimental( ), start( ), m_found, m_save, m_view,
 			                 on( betsrighter_setting ), on( fly_setting ) );
 
@@ -441,6 +471,7 @@ namespace p2sr::fullgame {
 				m_stats.show( category.m_first_map, key );
 			}
 		}
+
 		m_backdrop.select( category_picture_map( category ) );
 
 		// the Board tab: offered for a category speedrun.com has a fullgame
@@ -449,10 +480,13 @@ namespace p2sr::fullgame {
 		m_board.m_offered                 = !m_user_data.empty( ) && speedrun::board_key( category.m_id );
 		m_board.m_can_practise_run        = category.m_coop && actions.m_practise_run;
 		m_board.m_can_practise_partner    = category.m_coop && actions.m_practise_partner;
+
 		if( !m_board.m_offered )
 			m_board_shown = false;
+
 		if( m_board_shown )
 			request_board( );
+
 		publish( );
 	}
 
@@ -495,6 +529,7 @@ namespace p2sr::fullgame {
 		const setting_id_t setting = config ? config->find( start_setting ) : invalid_setting;
 		if( index < 0 || static_cast< std::size_t >( index ) >= start_choice_count || setting == invalid_setting )
 			return false;
+
 		if( !m_found[ static_cast< std::size_t >( index ) ] ) {
 			notice( m_view.m_start_note );
 			return false;
@@ -508,6 +543,7 @@ namespace p2sr::fullgame {
 
 	bool FullgameScreen::next_start( ) {
 		const std::size_t selected = static_cast< std::size_t >( &start( ) - start_choices );
+
 		for( std::size_t step = 1; step < start_choice_count; ++step ) {
 			const std::size_t index = ( selected + step ) % start_choice_count;
 			if( m_found[ index ] )
@@ -525,6 +561,7 @@ namespace p2sr::fullgame {
 		const fullgame_actions_t& actions  = m_sources.m_actions;
 		const category_t&         category = current( );
 		const start_choice_t&     choice   = start( );
+
 		if( category.m_session == session_t::splitscreen ) {
 			if( actions.m_splitscreen &&
 			    actions.m_splitscreen( actions.m_context, start_plan( category, choice ).m_map, practice ) )
@@ -533,11 +570,13 @@ namespace p2sr::fullgame {
 			notice( "The splitscreen game couldn't start" );
 			return false;
 		}
+
 		if( category.m_start_choice && choice.m_save ) {
 			// the save may have come or gone since the screen opened, or it
 			// never did (the tests' console command).
 			m_found = find_run_saves( m_run_saves.c_str( ) );
 			refresh( );
+
 			if( !m_found[ static_cast< std::size_t >( &choice - start_choices ) ] ) {
 				notice( m_view.m_start_note );
 				return false;
@@ -559,6 +598,7 @@ namespace p2sr::fullgame {
 			notice( "The save couldn't load" );
 			return false;
 		}
+
 		if( plan.m_session == session_t::coop ) {
 			if( actions.m_coop_lobby &&
 			    actions.m_coop_lobby( actions.m_context, plan.m_map, category.m_name, practice ) )
@@ -567,6 +607,7 @@ namespace p2sr::fullgame {
 			notice( cm::lobby_unavailable_text );
 			return false;
 		}
+
 		if( !actions.m_start || !actions.m_start( actions.m_context, plan.m_map, practice ) ) {
 			notice( "The run couldn't start" );
 			return false;
@@ -589,10 +630,12 @@ namespace p2sr::fullgame {
 
 	bool FullgameScreen::resume( ) {
 		const fullgame_actions_t& actions = m_sources.m_actions;
+
 		if( !m_save.m_found ) {
 			notice( "No save to continue yet" );
 			return false;
 		}
+
 		if( !actions.m_load || !actions.m_load( actions.m_context, m_save.m_name, false ) ) {
 			notice( "The save couldn't load" );
 			return false;
@@ -612,10 +655,12 @@ namespace p2sr::fullgame {
 		case ui_key::up:
 			if( row > 0 && row < m_view.m_category_count )
 				select_category( m_view.m_categories[ row - 1 ].m_index );
+
 			break;
 		case ui_key::down:
 			if( row + 1 < m_view.m_category_count )
 				select_category( m_view.m_categories[ row + 1 ].m_index );
+
 			break;
 		case ui_key::left:
 			select_group( m_view.m_group - 1 );
@@ -635,6 +680,7 @@ namespace p2sr::fullgame {
 		case ui_key::tab:
 			if( m_view.m_start_choice )
 				next_start( );
+
 			break;
 		case ui_key::escape:
 			// a download first, then the board, then the screen.
@@ -644,10 +690,12 @@ namespace p2sr::fullgame {
 				show_board( false );
 			else
 				close( );
+
 			break;
 		default:
 			if( ui_key::character( key ) == 'b' )
 				show_board( !m_board_shown );
+
 			break;
 		}
 	}
@@ -663,7 +711,8 @@ namespace p2sr::fullgame {
 
 		bool changed = screen->m_backdrop.tick( event.m_frame_time );
 		changed      = screen->poll_board( ) || changed;
-		changed      = screen->poll_fetch( ) || changed;
+
+		changed = screen->poll_fetch( ) || changed;
 		if( changed )
 			screen->publish( );
 	}

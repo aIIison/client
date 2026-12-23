@@ -43,29 +43,36 @@ namespace p2sr::viewsnaps {
 	inline constexpr const char* divider_setting{ "viewsnap_divider" };
 	inline constexpr const char* auto_divider_setting{ "viewsnap_auto_divider" };
 	inline constexpr const char* hint_setting{ "viewsnap_hint" };
+
 	// a challenge mode load arms the route's first snap (on by default).
 	inline constexpr const char* auto_arm_setting{ "viewsnap_auto_arm" };
+
 	// the settings that kept srconfigs' route choices before the picks
 	// (their svars, viewsnap_crazy_box=hard): kept, never listed
 	// (settings::hidden_row), only so install moves a value there into the
 	// picks once and empties it. A route's choice and variant come from
 	// its file; the SAR import sets the picks through the route rows.
 	inline constexpr const char* retired_choice_settings[]{ "viewsnap_crazy_box", "viewsnap_secret_panel" };
+
 	// the route choice for each map that has more than one: a choice row
 	// "viewsnap_route_<map>" (route_row_prefix) in Settings and, for the map
 	// loaded, Session settings. Each reads and writes picks_setting; a
 	// choice's id is its route's pick key after the ':' (route_choice_id),
 	// e.g. "viewsnap_crazy_box=hard" or the route's name.
 	inline constexpr const char* route_row_prefix{ "viewsnap_route_" };
+
 	// kept, never listed (a '.' in the name): the saved values while armed.
 	inline constexpr const char* saved_setting{ "viewsnaps.saved" };
+
 	// where the player's routes were kept before their files (routes_text):
 	// a value there moves into the files and the setting empties.
 	inline constexpr const char* routes_setting{ "viewsnaps.routes" };
+
 	// the route picked for each map (picks_text), through the map's route row.
 	inline constexpr const char* picks_setting{ "viewsnaps.picks" };
 
 	inline constexpr std::uint32_t default_divider{ 500 };
+
 	// p2sr_viewsnap divide's most reads (pairs of raw counts) in one command.
 	inline constexpr std::size_t most_divide_reads{ 16 };
 
@@ -95,6 +102,7 @@ namespace p2sr::viewsnaps {
 		Events* m_events{ };
 		Config* m_config{ };
 		void*   m_context{ };
+
 		// the shipped base set (<core folder>/viewsnaps/base) and the
 		// player's own files (<user data>/viewsnaps/user), as routes.h reads
 		// them; null or missing: none.
@@ -103,24 +111,31 @@ namespace p2sr::viewsnaps {
 
 		bool ( *m_run )( void* context, const char* command ){ };
 		bool ( *m_cvar )( void* context, const char* name, float& value ){ };
+
 		// a cvar's text as the engine keeps it ("0.76"): what Arm next snap
 		// saves and Reset mouse sets back verbatim. null or false: the float's
 		// value, as the shortest text that gives it back.
 		bool ( *m_cvar_text )( void* context, const char* name, std::string& text ){ };
 		void ( *m_toast )( void* context, const char* text, bool warning ){ };
+
 		// where the player is: the place and srconfigs' category for it.
 		void ( *m_where )( void* context, settings::here_t& here, bool& challenge_mode, std::string& category ){ };
+
 		// the player holds zoom (+zoom).
 		bool ( *m_zoomed )( void* context ){ };
+
 		// the raw mouse read's count divider on each axis, the carry
 		// dropped. null: no divider here.
 		void ( *m_set_divider )( void* context, std::uint32_t x, std::uint32_t y ){ };
+
 		// reads of raw counts (x and y each) through one copy of the live
 		// divider, carry and all, in order: the game counts it would hand out
 		// at each. null: none (p2sr_viewsnap divide).
 		bool ( *m_divide )( void* context, const std::int32_t* raw, std::size_t reads, std::int32_t* game ){ };
+
 		// the hint changed; may be null.
 		void ( *m_hint )( void* context, const hint_view_t& view ){ };
+
 		// the player's view, pitch and yaw in degrees: false at the menu.
 		// null: Record snap from this view can't record.
 		bool ( *m_view )( void* context, float& pitch, float& yaw ){ };
@@ -163,12 +178,15 @@ namespace p2sr::viewsnaps {
 		const std::vector< snap_route_t >& routes( ) const noexcept {
 			return m_routes;
 		}
+
 		// the route that arms where the player is; null for none.
 		const snap_route_t* route( ) const noexcept {
 			return m_route;
 		}
+
 		// where the player is, and srconfigs' category there when asked.
 		settings::here_t here( std::string* category = nullptr ) const;
+
 		// a route holds where the player is (its choice aside).
 		bool holds_here( const snap_route_t& route ) const;
 
@@ -197,17 +215,22 @@ namespace p2sr::viewsnaps {
 			base,  // the base set; an edit makes it the player's own
 			user,  // the player's own file
 		};
+
 		set_origin_t origin( ) const;
+
 		// the map has a base set to reset to.
 		bool has_base( ) const;
+
 		// the map's routes in the set's order (pointers into routes( ), valid
 		// until the next change); empty at the menu.
 		std::vector< const snap_route_t* > map_set( ) const;
+
 		// the map's whole set replaced and saved as the player's own file
 		// (the base set is never written): false at the menu, for a route
 		// with no name or past max_steps, or past max_player_routes routes.
 		// each route's first map becomes the map's.
 		bool save_set( std::vector< snap_route_t > routes );
+
 		// deletes the player's file for the map: the base set is used again
 		// (or none, without one). false when there was none or it stayed.
 		bool reset_to_base( );
@@ -219,6 +242,7 @@ namespace p2sr::viewsnaps {
 		void set_editing( std::int32_t index ) noexcept {
 			m_editing = index;
 		}
+
 		std::int32_t editing( ) const noexcept {
 			return m_editing;
 		}
@@ -231,13 +255,16 @@ namespace p2sr::viewsnaps {
 		bool may_record( ) const noexcept {
 			return m_installed;
 		}
+
 		// a start is kept, waiting for the second press.
 		bool recording( ) const noexcept {
 			return m_from_on;
 		}
+
 		const view_t& recorded_from( ) const noexcept {
 			return m_from;
 		}
+
 		// the step the last Record snap added to the route being edited
 		// (editing( )); -1 once any other edit came after it.
 		std::int32_t recorded_index( ) const noexcept {
@@ -250,9 +277,11 @@ namespace p2sr::viewsnaps {
 			m_changed         = changed;
 			m_changed_context = context;
 		}
+
 		bool armed( ) const noexcept {
 			return m_armed >= 0;
 		}
+
 		const hint_view_t& hint( ) const noexcept {
 			return m_view;
 		}
@@ -317,6 +346,7 @@ namespace p2sr::viewsnaps {
 			std::string                m_map;
 			std::vector< std::string > m_keys;  // each choice's pick key (pick_key)
 		};
+
 		std::vector< route_row_t > m_route_rows;
 		bool                       m_from_on{ };
 		view_t                     m_from{ };

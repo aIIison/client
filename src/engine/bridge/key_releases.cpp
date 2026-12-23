@@ -29,10 +29,12 @@ namespace p2sr {
 
 		m_count    = 0;
 		m_instance = this;
+
 		if( !m_poll.install( slot, reinterpret_cast< void* >( &PollInputState ) ) ) {
 			m_instance = nullptr;
 			return false;
 		}
+
 		return true;
 	}
 
@@ -40,6 +42,7 @@ namespace p2sr {
 		m_poll.remove( );
 		m_filter = nullptr;
 		m_count  = 0;
+
 		if( m_instance == this )
 			m_instance = nullptr;
 	}
@@ -51,22 +54,27 @@ namespace p2sr {
 			return;
 
 		original( self );
+
 		// the moment the input this read brought is in: the frame trace's input time.
 		if( releases->m_metrics )
 			releases->m_metrics->record_input( );
-		auto*            input  = static_cast< sdk::IInputSystem* >( self );
-		const int        count  = input->GetEventCount( );
+
+		auto*     input = static_cast< sdk::IInputSystem* >( self );
+		const int count = input->GetEventCount( );
+
 		sdk::InputEvent* events = count > 0 ? const_cast< sdk::InputEvent* >( input->GetEventData( ) ) : nullptr;
 		for( int index = 0; events && index < count; ++index ) {
 			// a taken key's press and release become those of no key, before
 			// anything else (the game, the releases below) reads them.
 			const int type = events[ index ].m_nType;
+
 			if( releases->m_filter &&
 			    ( type == sdk::InputEvent::button_pressed || type == sdk::InputEvent::button_double_clicked ||
 			      type == sdk::InputEvent::button_released ) &&
 			    releases->m_filter( releases->m_filter_context, events[ index ].m_nData,
 			                        type != sdk::InputEvent::button_released ) )
 				events[ index ].m_nData = 0;
+
 			const bool key = type == sdk::InputEvent::button_pressed ||
 			                 type == sdk::InputEvent::button_double_clicked || type == sdk::InputEvent::button_released;
 			if( key && releases->m_count < releases->m_keys.size( ) )

@@ -16,6 +16,7 @@ namespace p2sr {
 		// way the MSVC runtime builds argv.
 		boot::launch_options_t launch_options( ) {
 			std::vector< std::string > arguments;
+
 			for( const boot::argument_t& argument : boot::split_command_line( os::to_utf8( GetCommandLineW( ) ) ) )
 				arguments.push_back( argument.m_value );
 
@@ -49,10 +50,13 @@ extern "C" p2sr::vk::VkResult __stdcall vkNegotiateLoaderLayerInterfaceVersion(
 
 BOOL WINAPI DllMain( HINSTANCE instance, DWORD reason, LPVOID reserved ) {
 	static_cast< void >( reserved );
+
 	if( reason == DLL_PROCESS_ATTACH ) {
 		DisableThreadLibraryCalls( instance );
+
 		// a test run's log stays in its own -p2sr_data folder.
 		p2sr::use_user_data( p2sr::launch_options( ) );
+
 		// p2sr.exe loads the core before launcher.dll; if engine.dll is
 		// already here, something else loaded us and the log says so.
 		p2sr::early_log( p2sr::os::find_module( "engine.dll" ) ? "[p2sr] loaded after engine"

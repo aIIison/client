@@ -25,6 +25,7 @@ namespace p2sr {
 	                      float& y, float& depth ) noexcept {
 		float clip[ 4 ];
 		transform( matrix, point.m_x, point.m_y, point.m_z, 1.0f, clip );
+
 		if( clip[ 3 ] < 0.001f )
 			return false;
 
@@ -32,6 +33,7 @@ namespace p2sr {
 		x     = ( 0.5f + 0.5f * clip[ 0 ] / clip[ 3 ] ) * width;
 		y     = ( 0.5f - 0.5f * clip[ 1 ] / clip[ 3 ] ) * height;
 		depth = clip[ 3 ];
+
 		return true;
 	}
 
@@ -43,6 +45,7 @@ namespace p2sr {
 			                  matrix.m[ row ][ 1 ] * matrix.m[ row ][ 1 ] +
 			                  matrix.m[ row ][ 2 ] * matrix.m[ row ][ 2 ] );
 		};
+
 		return 0.25f * ( length( 0 ) * width + length( 1 ) * height );
 	}
 
@@ -57,6 +60,7 @@ namespace p2sr {
 		// and b where w is near.
 		void cut( const clip_t& a, const clip_t& b, float near, clip_t& out ) noexcept {
 			const float t = ( near - a[ 3 ] ) / ( b[ 3 ] - a[ 3 ] );
+
 			for( int index = 0; index < 4; ++index )
 				out[ index ] = a[ index ] + ( b[ index ] - a[ index ] ) * t;
 		}
@@ -67,19 +71,24 @@ namespace p2sr {
 		clip_t start, end;
 		transform( matrix, from.m_x, from.m_y, from.m_z, 1.0f, start );
 		transform( matrix, to.m_x, to.m_y, to.m_z, 1.0f, end );
+
 		if( start[ 3 ] < near && end[ 3 ] < near )
 			return false;
 
 		clip_t cut_point;
+
 		if( start[ 3 ] < near ) {
 			cut( start, end, near, cut_point );
 			a = to_screen( cut_point, width, height );
-		} else
+		}
+		else
 			a = to_screen( start, width, height );
+
 		if( end[ 3 ] < near ) {
 			cut( end, start, near, cut_point );
 			b = to_screen( cut_point, width, height );
-		} else
+		}
+		else
 			b = to_screen( end, width, height );
 
 		return true;
@@ -91,6 +100,7 @@ namespace p2sr {
 			return 0;
 
 		clip_t clips[ max_polygon ];
+
 		for( std::size_t index = 0; index < count; ++index )
 			transform( matrix, points[ index ].m_x, points[ index ].m_y, points[ index ].m_z, 1.0f, clips[ index ] );
 
@@ -98,12 +108,15 @@ namespace p2sr {
 		// point wherever an edge crosses the near depth. a convex polygon
 		// crosses it at most twice, so one point more at most.
 		std::size_t kept = 0;
+
 		for( std::size_t index = 0; index < count; ++index ) {
-			const clip_t& point  = clips[ index ];
-			const clip_t& next   = clips[ ( index + 1 ) % count ];
-			const bool    inside = point[ 3 ] >= near;
+			const clip_t& point = clips[ index ];
+			const clip_t& next  = clips[ ( index + 1 ) % count ];
+
+			const bool inside = point[ 3 ] >= near;
 			if( inside && kept <= max_polygon )
 				out[ kept++ ] = to_screen( point, width, height );
+
 			if( inside != ( next[ 3 ] >= near ) && kept <= max_polygon ) {
 				clip_t cut_point;
 				cut( point, next, near, cut_point );
@@ -117,9 +130,10 @@ namespace p2sr {
 	depth_map_t depth_mapping( const view_matrix_t& matrix ) noexcept {
 		// the depth row is a times the w row, plus b in the constant: a from
 		// how their direction parts compare.
-		const float* depth    = matrix.m[ 2 ];
-		const float* w        = matrix.m[ 3 ];
-		const float  w_length = w[ 0 ] * w[ 0 ] + w[ 1 ] * w[ 1 ] + w[ 2 ] * w[ 2 ];
+		const float* depth = matrix.m[ 2 ];
+		const float* w     = matrix.m[ 3 ];
+
+		const float w_length = w[ 0 ] * w[ 0 ] + w[ 1 ] * w[ 1 ] + w[ 2 ] * w[ 2 ];
 		if( w_length < 1e-12f )
 			return { 0.0f, 0.0f };
 
@@ -139,11 +153,13 @@ namespace p2sr {
 		// the camera is where x, y and w are all 0: the inverse takes the
 		// clip point ( 0, 0, 1, 0 ) back to it, up to scale.
 		view_matrix_t inverse;
+
 		if( !invert( matrix, inverse ) )
 			return false;
 
 		float point[ 4 ];
 		transform( inverse, 0.0f, 0.0f, 1.0f, 0.0f, point );
+
 		if( std::fabs( point[ 3 ] ) < 1e-12f )
 			return false;
 
@@ -160,26 +176,32 @@ namespace p2sr {
 
 		constexpr float degrees = 57.29577951308232f;
 		angles                  = { -std::asin( z / length ) * degrees, std::atan2( y, x ) * degrees, 0.0f };
+
 		return true;
 	}
 
 	bool invert( const view_matrix_t& matrix, view_matrix_t& out ) noexcept {
 		// Gauss-Jordan with partial pivoting on [ matrix | identity ].
 		double work[ 4 ][ 8 ];
+
 		for( int row = 0; row < 4; ++row ) {
 			for( int column = 0; column < 4; ++column ) {
 				work[ row ][ column ]     = matrix.m[ row ][ column ];
 				work[ row ][ column + 4 ] = row == column ? 1.0 : 0.0;
 			}
 		}
+
 		for( int column = 0; column < 4; ++column ) {
 			int pivot = column;
+
 			for( int row = column + 1; row < 4; ++row ) {
 				if( std::fabs( work[ row ][ column ] ) > std::fabs( work[ pivot ][ column ] ) )
 					pivot = row;
 			}
+
 			if( std::fabs( work[ pivot ][ column ] ) < 1e-12 )
 				return false;
+
 			if( pivot != column ) {
 				for( int index = 0; index < 8; ++index ) {
 					const double swap       = work[ column ][ index ];
@@ -187,27 +209,35 @@ namespace p2sr {
 					work[ pivot ][ index ]  = swap;
 				}
 			}
+
 			const double scale = work[ column ][ column ];
+
 			for( int index = 0; index < 8; ++index )
 				work[ column ][ index ] /= scale;
+
 			for( int row = 0; row < 4; ++row ) {
 				if( row == column )
 					continue;
+
 				const double factor = work[ row ][ column ];
+
 				for( int index = 0; index < 8; ++index )
 					work[ row ][ index ] -= factor * work[ column ][ index ];
 			}
 		}
+
 		for( int row = 0; row < 4; ++row ) {
 			for( int column = 0; column < 4; ++column )
 				out.m[ row ][ column ] = static_cast< float >( work[ row ][ column + 4 ] );
 		}
+
 		return true;
 	}
 
 	bool screen_ray( const view_matrix_t& matrix, float x, float y, float width, float height, vector_t& origin,
 	                 vector_t& direction ) noexcept {
 		view_matrix_t inverse;
+
 		if( width <= 0.0f || height <= 0.0f || !invert( matrix, inverse ) )
 			return false;
 
@@ -217,6 +247,7 @@ namespace p2sr {
 		float       near_point[ 4 ], far_point[ 4 ];
 		transform( inverse, ndc_x, ndc_y, 0.0f, 1.0f, near_point );
 		transform( inverse, ndc_x, ndc_y, 1.0f, 1.0f, far_point );
+
 		if( std::fabs( near_point[ 3 ] ) < 1e-9f || std::fabs( far_point[ 3 ] ) < 1e-9f )
 			return false;
 
@@ -225,10 +256,12 @@ namespace p2sr {
 		const vector_t far_world{ far_point[ 0 ] / far_point[ 3 ], far_point[ 1 ] / far_point[ 3 ],
 		                          far_point[ 2 ] / far_point[ 3 ] };
 		direction = { far_world.m_x - origin.m_x, far_world.m_y - origin.m_y, far_world.m_z - origin.m_z };
+
 		const float length =
 		    std::sqrt( direction.m_x * direction.m_x + direction.m_y * direction.m_y + direction.m_z * direction.m_z );
 		if( length < 1e-9f )
 			return false;
+
 		direction = { direction.m_x / length, direction.m_y / length, direction.m_z / length };
 		return true;
 	}

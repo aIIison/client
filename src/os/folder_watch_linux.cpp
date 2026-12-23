@@ -34,6 +34,7 @@ namespace p2sr::os {
 		~impl_t( ) {
 			if( m_inotify >= 0 )
 				close( m_inotify );
+
 			if( m_stop >= 0 )
 				close( m_stop );
 		}
@@ -45,6 +46,7 @@ namespace p2sr::os {
 				return false;
 
 			std::error_code error;
+
 			for( std::filesystem::recursive_directory_iterator
 			         it{ root, std::filesystem::directory_options::skip_permission_denied, error },
 			     end;
@@ -52,6 +54,7 @@ namespace p2sr::os {
 				if( it->is_directory( error ) && !it->is_symlink( error ) )
 					add_one( it->path( ).generic_string( ) );
 			}
+
 			return true;
 		}
 
@@ -69,13 +72,17 @@ namespace p2sr::os {
 
 		void run( ) {
 			pollfd waits[ 2 ]{ { m_inotify, POLLIN, 0 }, { m_stop, POLLIN, 0 } };
+
 			// inotify_event's records are aligned for its fields.
 			alignas( inotify_event ) char buffer[ 16 * 1024 ];
+
 			for( ;; ) {
 				if( poll( waits, 2, -1 ) < 0 )
 					continue;
+
 				if( waits[ 1 ].revents != 0 )
 					return;
+
 				if( ( waits[ 0 ].revents & POLLIN ) == 0 )
 					return;
 
@@ -86,6 +93,7 @@ namespace p2sr::os {
 				for( ssize_t at = 0; at + static_cast< ssize_t >( sizeof( inotify_event ) ) <= size; ) {
 					const auto& event = *reinterpret_cast< const inotify_event* >( buffer + at );
 					at += static_cast< ssize_t >( sizeof( inotify_event ) + event.len );
+
 					if( event.mask & IN_IGNORED ) {
 						m_paths.erase( event.wd );
 						continue;
@@ -93,8 +101,10 @@ namespace p2sr::os {
 
 					// a full queue drops events: still a change.
 					m_changes.fetch_add( 1, std::memory_order_relaxed );
+
 					// a folder made or moved in is watched with all it holds.
 					const auto folder = m_paths.find( event.wd );
+
 					if( ( event.mask & IN_ISDIR ) && ( event.mask & ( IN_CREATE | IN_MOVED_TO ) ) && event.len > 0 &&
 					    folder != m_paths.end( ) )
 						add( folder->second + "/" + event.name );
@@ -114,23 +124,28 @@ namespace p2sr::os {
 
 		auto impl       = std::make_unique< impl_t >( );
 		impl->m_inotify = inotify_init1( IN_NONBLOCK | IN_CLOEXEC );
-		impl->m_stop    = eventfd( 0, EFD_NONBLOCK | EFD_CLOEXEC );
+
+		impl->m_stop = eventfd( 0, EFD_NONBLOCK | EFD_CLOEXEC );
 		if( impl->m_inotify < 0 || impl->m_stop < 0 )
 			return false;
 
 		std::size_t roots{ };
+
 		for( const std::string& path : folders ) {
 			if( roots >= max_folders )
 				break;
+
 			if( impl->add( path ) )
 				++roots;
 		}
+
 		if( roots == 0 )
 			return false;
 
 		impl_t* running = impl.get( );
 		impl->m_thread  = std::thread{ [ running ] { running->run( ); } };
 		m_impl          = std::move( impl );
+
 		return true;
 	}
 
@@ -140,8 +155,10 @@ namespace p2sr::os {
 
 		const std::uint64_t            one     = 1;
 		[[maybe_unused]] const ssize_t written = write( m_impl->m_stop, &one, sizeof( one ) );
+
 		if( m_impl->m_thread.joinable( ) )
 			m_impl->m_thread.join( );
+
 		m_impl.reset( );
 	}
 

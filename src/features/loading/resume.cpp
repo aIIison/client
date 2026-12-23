@@ -30,6 +30,7 @@ namespace p2sr::game_restart {
 		// position, angles and velocity: nine numbers.
 		std::string player_json( const player_t& player ) {
 			std::string text = "[";
+
 			for( const vector_t* vector : { &player.m_position, &player.m_angles, &player.m_velocity } ) {
 				for( const float value : { vector->m_x, vector->m_y, vector->m_z } ) {
 					char number[ 32 ];
@@ -37,29 +38,37 @@ namespace p2sr::game_restart {
 					text += ( text.size( ) > 1 ? "," : "" ) + std::string{ number };
 				}
 			}
+
 			return text + "]";
 		}
 
 		bool read_player( const json::value_t& value, player_t& out ) {
 			if( value.m_type != json::type_t::array || value.m_items.size( ) != 9 )
 				return false;
+
 			float numbers[ 9 ];
+
 			for( std::size_t index = 0; index < 9; ++index ) {
 				if( value.m_items[ index ].m_type != json::type_t::number )
 					return false;
+
 				numbers[ index ] = static_cast< float >( value.m_items[ index ].m_number );
 			}
+
 			out = { { numbers[ 0 ], numbers[ 1 ], numbers[ 2 ] },
 			        { numbers[ 3 ], numbers[ 4 ], numbers[ 5 ] },
 			        { numbers[ 6 ], numbers[ 7 ], numbers[ 8 ] } };
+
 			return true;
 		}
 	}
 
 	std::string to_json( const resume_t& resume ) {
 		std::string players = "[";
+
 		for( std::size_t index = 0; index < resume.m_player_count && index < max_players; ++index )
 			players += ( index ? "," : "" ) + player_json( resume.m_players[ index ] );
+
 		players += "]";
 
 		return std::string{ "{\"instant\":" } + ( resume.m_instant ? "true" : "false" ) +
@@ -74,6 +83,7 @@ namespace p2sr::game_restart {
 
 	bool parse( const std::string& text, resume_t& out ) {
 		json::value_t root;
+
 		if( !json::parse( text.data( ), text.size( ), root ) || root.m_type != json::type_t::object ||
 		    !json::member( root, "written" ) )
 			return false;
@@ -87,18 +97,22 @@ namespace p2sr::game_restart {
 		resume.m_chamber     = json::text( root, "chamber" );
 		const std::string co = json::text( root, "coop" );
 		resume.m_coop = co == "online" ? coop_t::online : co == "splitscreen" ? coop_t::splitscreen : coop_t::none;
+
 		if( const json::value_t* players = json::member( root, "players" );
 		    players && players->m_type == json::type_t::array ) {
 			for( const json::value_t& player : players->m_items ) {
 				if( resume.m_player_count == max_players ||
 				    !read_player( player, resume.m_players[ resume.m_player_count ] ) )
 					break;
+
 				++resume.m_player_count;
 			}
 		}
+
 		resume.m_test_script = json::text( root, "test_script" );
 		resume.m_written     = json::integer( root, "written" );
 		out                  = resume;
+
 		return true;
 	}
 
@@ -109,12 +123,14 @@ namespace p2sr::game_restart {
 	bool take( const std::string& folder, std::int64_t now, resume_t& out ) {
 		const std::string path = path_in( folder );
 		std::string       text;
+
 		if( !read_file( path, text, 64 * 1024 ) )
 			return false;
 
 		std::error_code error;
 		std::filesystem::remove( std::filesystem::u8path( path ), error );
 		resume_t resume;
+
 		if( !parse( text, resume ) || resume.m_written > now || now - resume.m_written > max_age_seconds )
 			return false;
 
@@ -137,13 +153,16 @@ namespace p2sr::game_restart {
 		if( resume.m_coop == coop_t::online )
 			return { action_t::main_menu, false,
 			         "Coop doesn't carry over a restart: start the session with your partner again." };
+
 		if( resume.m_coop == coop_t::splitscreen && resume.m_map.empty( ) )
 			return { action_t::main_menu, false,
 			         "Split screen doesn't carry over a restart: start it again with the second player." };
+
 		// a switch into Practice comes back to the very spot; runs start
 		// the map from its start.
 		if( !resume.m_map.empty( ) )
 			return { action_t::start_map, resume.m_mode == run_mode_t::practice && resume.m_player_count > 0, nullptr };
+
 		if( resumable_screen( resume.m_screen ) )
 			return { action_t::open_screen, false, nullptr };
 

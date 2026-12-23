@@ -25,13 +25,16 @@ namespace p2sr {
 
 		if( !text )
 			length = 0;
+
 		if( length >= capacity ) {
 			length = capacity - 1;
 			while( length > 0 && ( static_cast< unsigned char >( text[ length ] ) & 0xC0 ) == 0x80 )
 				--length;
 		}
+
 		if( length > 0 )
 			std::memcpy( out, text, length );
+
 		out[ length ] = '\0';
 	}
 
@@ -63,23 +66,30 @@ namespace p2sr {
 		++at;
 		int           trail{ };
 		std::uint32_t value{ };
+
 		if( lead < 0x80 )
 			return lead;
+
 		if( ( lead & 0xE0 ) == 0xC0 ) {
 			trail = 1;
 			value = lead & 0x1F;
-		} else if( ( lead & 0xF0 ) == 0xE0 ) {
+		}
+		else if( ( lead & 0xF0 ) == 0xE0 ) {
 			trail = 2;
 			value = lead & 0x0F;
-		} else if( ( lead & 0xF8 ) == 0xF0 ) {
+		}
+		else if( ( lead & 0xF8 ) == 0xF0 ) {
 			trail = 3;
 			value = lead & 0x07;
-		} else {
+		}
+		else {
 			return 0xFFFD;
 		}
+
 		for( ; trail > 0; --trail ) {
 			if( ( *at & 0xC0 ) != 0x80 )
 				return 0xFFFD;
+
 			value = ( value << 6 ) | ( *at++ & 0x3F );
 		}
 
@@ -125,6 +135,7 @@ namespace p2sr {
 	inline std::string lowercase( std::string text ) {
 		for( char& value : text )
 			value = lowercase( value );
+
 		return text;
 	}
 
@@ -144,6 +155,7 @@ namespace p2sr {
 	inline int compare_without_case( const char* left, const char* right ) noexcept {
 		for( ; *left && lowercase( *left ) == lowercase( *right ); ++left, ++right ) {
 		}
+
 		return static_cast< unsigned char >( lowercase( *left ) ) - static_cast< unsigned char >( lowercase( *right ) );
 	}
 
@@ -157,13 +169,16 @@ namespace p2sr {
 			return false;
 
 		const std::size_t query_length = std::strlen( query );
+
 		for( const char* start = text;; ++start ) {
 			std::size_t matched = 0;
 			while( matched < query_length && start[ matched ] &&
 			       lowercase( start[ matched ] ) == lowercase( query[ matched ] ) )
 				++matched;
+
 			if( matched == query_length )
 				return true;
+
 			if( !*start )
 				return false;
 		}
@@ -245,6 +260,7 @@ namespace p2sr {
 
 		std::snprintf( out, size, "%.*f", decimals, value );
 		const char point = locale_decimal_point( );
+
 		for( char* character = out; *character; ++character ) {
 			if( *character == point )
 				*character = '.';
@@ -256,8 +272,10 @@ namespace p2sr {
 	// locale. a value no plain decimal holds keeps its exponent.
 	inline std::string format_decimal( float value ) {
 		char text[ 64 ]{ };
+
 		for( int digits = 1; digits <= 9; ++digits ) {
 			std::snprintf( text, sizeof( text ), "%.*g", digits, static_cast< double >( value ) );
+
 			if( std::strtof( text, nullptr ) == value )
 				break;
 		}
@@ -265,8 +283,10 @@ namespace p2sr {
 		// %g may pick an exponent ("1e+10").
 		if( std::strchr( text, 'e' ) ) {
 			char plain[ 64 ]{ };
+
 			for( int decimals = 0; decimals <= 9; ++decimals ) {
 				std::snprintf( plain, sizeof( plain ), "%.*f", decimals, static_cast< double >( value ) );
+
 				if( std::strtof( plain, nullptr ) == value ) {
 					std::memcpy( text, plain, sizeof( text ) );
 					break;
@@ -275,6 +295,7 @@ namespace p2sr {
 		}
 
 		const char point = locale_decimal_point( );
+
 		for( char& character : text ) {
 			if( character == point )
 				character = '.';
@@ -290,13 +311,15 @@ namespace p2sr {
 			return false;
 
 		const char point = locale_decimal_point( );
+
 		for( char& character : text ) {
 			if( character == '.' )
 				character = point;
 		}
 
 		errno = 0;
-		char*        end{ };
+		char* end{ };
+
 		const double parsed = std::strtod( text.c_str( ), &end );
 		if( end != text.c_str( ) + text.size( ) || errno == ERANGE || !std::isfinite( parsed ) )
 			return false;
@@ -316,10 +339,12 @@ namespace p2sr {
 		const bool negative = *text == '-';
 		if( negative )
 			++text;
+
 		if( *text < '0' || *text > '9' )
 			return false;
 
 		std::int64_t parsed{ };
+
 		for( ; *text >= '0' && *text <= '9'; ++text ) {
 			parsed = parsed * 10 + ( *text - '0' );
 			if( parsed > 2147483648 )
@@ -330,11 +355,13 @@ namespace p2sr {
 			for( ++text; *text >= '0' && *text <= '9'; ++text ) {
 			}
 		}
+
 		if( *text != '\0' )
 			return false;
 
 		if( negative )
 			parsed = -parsed;
+
 		if( parsed > 2147483647 )
 			return false;
 
@@ -347,6 +374,7 @@ namespace p2sr {
 		static constexpr char digits[]{ "0123456789abcdef" };
 		const auto*           bytes = static_cast< const unsigned char* >( data );
 		std::string           text( size * 2, '0' );
+
 		for( std::size_t index = 0; index < size; ++index ) {
 			text[ index * 2 ]     = digits[ bytes[ index ] >> 4 ];
 			text[ index * 2 + 1 ] = digits[ bytes[ index ] & 15 ];
@@ -365,15 +393,19 @@ namespace p2sr {
 		const auto digit = []( char character ) noexcept -> int {
 			if( character >= '0' && character <= '9' )
 				return character - '0';
+
 			if( character >= 'a' && character <= 'f' )
 				return character - 'a' + 10;
+
 			return character >= 'A' && character <= 'F' ? character - 'A' + 10 : -1;
 		};
+
 		for( std::size_t index = 0; index < size; ++index ) {
 			const int high = digit( text[ index * 2 ] );
 			const int low  = digit( text[ index * 2 + 1 ] );
 			if( high < 0 || low < 0 )
 				return false;
+
 			bytes[ index ] = static_cast< unsigned char >( high << 4 | low );
 		}
 

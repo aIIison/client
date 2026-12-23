@@ -38,6 +38,7 @@ namespace p2sr {
 		void hide_tip( ) {
 			if( Rml::Element* tip = g_tip.get( ) )
 				tip->SetClass( "shown", false );
+
 			g_owner = nullptr;
 		}
 
@@ -63,7 +64,8 @@ namespace p2sr {
 			void place( ) {
 				Rml::Element* const tip      = g_tip.get( );
 				Rml::Element* const document = GetOwnerDocument( );
-				Rml::Context* const context  = GetContext( );
+
+				Rml::Context* const context = GetContext( );
 				if( !tip || !document || !context )
 					return;
 
@@ -81,16 +83,19 @@ namespace p2sr {
 		protected:
 			void OnAttributeChange( const Rml::ElementAttributes& changed ) override {
 				Rml::Element::OnAttributeChange( changed );
+
 				if( changed.count( "class" ) != 0 && IsClassSet( "is-hover" ) != m_keyboard ) {
 					m_keyboard = !m_keyboard;
 					update( );
-				} else if( changed.count( tip_attribute ) != 0 && g_owner == this ) {
+				}
+				else if( changed.count( tip_attribute ) != 0 && g_owner == this ) {
 					show( );
 				}
 			}
 
 			void OnPseudoClassChange( const Rml::String& pseudo_class, bool activate ) override {
 				Rml::Element::OnPseudoClassChange( pseudo_class, activate );
+
 				if( pseudo_class != "hover" || activate == m_pointer )
 					return;
 
@@ -111,6 +116,7 @@ namespace p2sr {
 				Rml::ElementDocument* const document = GetOwnerDocument( );
 				if( !document )
 					return nullptr;
+
 				for( int child = 0; child < document->GetNumChildren( ); ++child ) {
 					if( Rml::Element* tip = document->GetChild( child ); tip->GetId( ) == tip_id )
 						return tip;
@@ -119,12 +125,14 @@ namespace p2sr {
 				Rml::ElementPtr tip = document->CreateElement( "div" );
 				tip->SetId( tip_id );
 				tip->SetClass( "icon-tip", true );
+
 				// its label's changes lay out only the tip.
 				tip->SetAttribute( "p2sr-layout-boundary", 1 );
 				Rml::ElementPtr label = document->CreateElement( "span" );
 				label->AppendChild( document->CreateTextNode( "" ) );
 				tip->AppendChild( std::move( label ) );
 				document->AddEventListener( Rml::EventId::Scroll, &g_scroll );
+
 				return document->AppendChild( std::move( tip ) );
 			}
 
@@ -132,17 +140,21 @@ namespace p2sr {
 				Rml::Element* const tip = document_tip( );
 				if( !tip )
 					return;
+
 				if( g_tip.get( ) && g_tip.get( ) != tip )
 					g_tip->SetClass( "shown", false );
 
-				g_owner                 = this;
-				g_tip                   = tip->GetObserverPtr( );
-				const Rml::String text  = GetAttribute< Rml::String >( tip_attribute, "" );
-				Rml::Element*     label = tip->GetFirstChild( );
+				g_owner                = this;
+				g_tip                  = tip->GetObserverPtr( );
+				const Rml::String text = GetAttribute< Rml::String >( tip_attribute, "" );
+
+				Rml::Element* label = tip->GetFirstChild( );
 				if( auto* node = label ? rmlui_dynamic_cast< Rml::ElementText* >( label->GetFirstChild( ) ) : nullptr;
 				    node && node->GetText( ) != text )
 					node->SetText( text );
+
 				tip->SetClass( "ghost", IsClassSet( "ghost" ) );
+
 				// the pointer's tip waits a moment; the keyboard's shows at once.
 				tip->SetClass( "at-once", m_keyboard );
 				place( );

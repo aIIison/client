@@ -14,6 +14,7 @@ namespace p2sr {
 	bool ModelReload::install( sdk::ICvar* cvar, const game::engine_signatures_t& signatures ) {
 		if( installed( ) )
 			return true;
+
 		if( !cvar || !supported( signatures ) )
 			return false;
 
@@ -28,6 +29,7 @@ namespace p2sr {
 		if( ( command->m_callback_flags & ( con_command_t::new_callback | callback_interface ) ) ||
 		    !command->m_callback )
 			return false;
+
 		os::region_t region{ };
 		if( !os::query( reinterpret_cast< const void* >( command->m_callback ), region ) ||
 		    !os::executable( region.m_protection ) )
@@ -35,6 +37,7 @@ namespace p2sr {
 
 		m_reload = reinterpret_cast< reload_fn_t >( command->m_callback );
 		m_owner  = ModuleWatch{ reinterpret_cast< const void* >( m_reload ) };
+
 		return true;
 	}
 

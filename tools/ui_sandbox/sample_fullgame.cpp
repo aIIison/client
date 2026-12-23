@@ -14,6 +14,7 @@ namespace p2sr::sandbox {
 		m_registry.remove( );
 		m_timer.remove( );
 		m_store.close( );
+
 		if( !m_folder.empty( ) ) {
 			std::error_code error;
 			std::filesystem::remove_all( std::filesystem::u8path( m_folder ), error );
@@ -26,6 +27,7 @@ namespace p2sr::sandbox {
 		                  ( "p2sr_ui_sandbox_fullgame_" +
 		                    std::to_string( std::chrono::steady_clock::now( ).time_since_epoch( ).count( ) ) );
 		std::filesystem::create_directories( path, error );
+
 		m_folder = path.u8string( );
 		if( !m_store.open( m_folder.c_str( ) ) )
 			return false;
@@ -41,6 +43,7 @@ namespace p2sr::sandbox {
 		const split_t splits[]{ { "Container Ride", 21090 }, { "Portal Carousel", 22668 } };
 		m_store.record_attempt( pb, splits, 2 );
 		m_store.close( );
+
 		if( !m_store.open( m_folder.c_str( ) ) )
 			return false;
 
@@ -48,6 +51,7 @@ namespace p2sr::sandbox {
 		m_ui.set_hud_visible( true );
 		m_registry.install( m_ui, &m_config );
 		m_registry.select( hud::layout_id_t::fullgame, 0.0, false );
+
 		if( !m_timer.install( { &m_events, &m_store, &m_config, nullptr } ) ||
 		    !m_hud.install( m_ui, m_events, m_registry, m_timer ) )
 			return false;
@@ -60,6 +64,7 @@ namespace p2sr::sandbox {
 		m_events.dispatch( map_loaded_event_t{ m_state.m_map } );
 		m_events.dispatch( level_start_event_t{ m_state.m_map, 0 } );
 		m_state.m_tick = 0;
+
 		return true;
 	}
 
@@ -67,9 +72,11 @@ namespace p2sr::sandbox {
 		std::snprintf( m_state.m_map, sizeof( m_state.m_map ), "%s", map );
 		m_events.dispatch( map_loaded_event_t{ map } );
 		m_events.dispatch( level_start_event_t{ map, from } );
+
 		if( from > 0 )
 			m_events.dispatch(
 			    entity_input_event_t{ "camera_intro", "point_viewcontrol", "TeleportToView", "", from } );
+
 		m_state.m_tick = to;
 		m_events.dispatch( frame_event_t{ ++m_frame, 1.0f / 60.0f, &m_state } );
 		m_events.dispatch( level_end_event_t{ map, to } );

@@ -39,11 +39,14 @@ namespace p2sr {
 
 		m_current_view_id = view.as< const int* >( );
 		m_instance        = this;
+
 		if( !m_draw_model.install( slot, reinterpret_cast< void* >( &DrawModel ) ) ) {
 			m_instance        = nullptr;
 			m_current_view_id = nullptr;
+
 			return false;
 		}
+
 		return true;
 	}
 

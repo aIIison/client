@@ -25,13 +25,16 @@ namespace p2sr {
 	bool DemoPlayer::install( const portal2_modules_t& modules, const game::engine_signatures_t& signatures,
 	                          sdk::IVEngineClient* engine_client, const char*& problem ) {
 		problem = nullptr;
+
 		if( m_installed || m_instance )
 			return false;
+
 		if( !engine_client || !signatures.client_state_disconnect ||
 		    !signatures.xref_client_state_disconnect_demo_player || !signatures.demo_player_is_skipping_slot ||
 		    !signatures.demo_console_command ) {
 			problem = "demo start: the demo player isn't known on this OS; single-player demos start as they are, not "
 			          "aligned to their tick pairs, and demo commands aren't blocked";
+
 			return false;
 		}
 
@@ -44,19 +47,23 @@ namespace p2sr {
 		const bool    loads      = operand && ( operand.operand< std::uint16_t >( -2 ) == 0x0d8b ||
                                         operand.operand< std::uint8_t >( -1 ) == 0xa1 );
 		auto*         player     = loads ? operand.to< Address >( ).to< sdk::CDemoPlayer* >( ) : nullptr;
-		void**        methods    = vmt_of( player );
+
+		void** methods = vmt_of( player );
 		if( !methods || !modules.m_engine.contains( Address{ methods[ -1 ] } ) ) {
 			problem = "demo start: the demo player wasn't found; single-player demos start as they are, not aligned to "
 			          "their tick pairs, and demo commands aren't blocked";
+
 			return false;
 		}
 
-		const Address site   = modules.m_engine.find( signatures.demo_console_command );
-		const Address call   = site ? site.add( signatures.xref_demo_console_command ) : Address{ };
+		const Address site = modules.m_engine.find( signatures.demo_console_command );
+		const Address call = site ? site.add( signatures.xref_demo_console_command ) : Address{ };
+
 		const Address target = call ? call.call_target( ) : Address{ };
 		if( !site || !modules.m_engine.contains( target ) ) {
 			problem = "demo start: the demo player's console command read wasn't found; single-player demos start as "
 			          "they are, not aligned to their tick pairs, and demo commands aren't blocked";
+
 			return false;
 		}
 
@@ -65,11 +72,13 @@ namespace p2sr {
 		m_original.store( target.as< read_command_fn_t >( ), std::memory_order_release );
 		m_blocked.store( false, std::memory_order_relaxed );
 		m_instance = this;
+
 		if( !m_read_command.install( call.as< void* >( ), expected,
 		                             reinterpret_cast< void* >( &ReadConsoleCommand ) ) ) {
 			m_instance = nullptr;
 			problem    = "demo start: the demo player's console command read couldn't be patched; single-player demos "
 			             "start as they are, not aligned to their tick pairs, and demo commands aren't blocked";
+
 			return false;
 		}
 
@@ -79,8 +88,9 @@ namespace p2sr {
 
 		// a demo's own end: the call in the dem_stop case. the rest
 		// works without it; a run's demo list then ends after its first demo.
-		const Address stop_site   = signatures.demo_stop ? modules.m_engine.find( signatures.demo_stop ) : Address{ };
-		const Address stop_call   = stop_site ? stop_site.add( signatures.xref_demo_stop ) : Address{ };
+		const Address stop_site = signatures.demo_stop ? modules.m_engine.find( signatures.demo_stop ) : Address{ };
+		const Address stop_call = stop_site ? stop_site.add( signatures.xref_demo_stop ) : Address{ };
+
 		const Address stop_target = stop_call ? stop_call.call_target( ) : Address{ };
 		if( stop_site && modules.m_engine.contains( stop_target ) ) {
 			const std::uint8_t* stop_bytes = stop_call.as< const std::uint8_t* >( );
@@ -88,9 +98,11 @@ namespace p2sr {
 			m_stop.install( stop_call.as< void* >( ), { stop_bytes, stop_bytes + 5 },
 			                reinterpret_cast< void* >( &ReachedStop ) );
 		}
+
 		if( !m_stop.installed( ) )
 			problem =
 			    "demo player: a demo's own end isn't known on this OS; a run's demo list stops after its first demo";
+
 		return true;
 	}
 
@@ -98,8 +110,10 @@ namespace p2sr {
 		m_stop.remove( );
 		m_read_command.remove( );
 		m_blocked.store( false, std::memory_order_relaxed );
+
 		if( m_instance == this )
 			m_instance = nullptr;
+
 		m_engine_client = nullptr;
 		m_player        = nullptr;
 		m_installed     = false;
@@ -123,8 +137,10 @@ namespace p2sr {
 		const char* command = m_original.load( std::memory_order_acquire )( self );
 		if( !m_instance || !command )
 			return command;
+
 		if( m_blocked.load( std::memory_order_relaxed ) )
 			return "";
+
 		return m_filter ? m_filter( m_filter_context, command ) : command;
 	}
 

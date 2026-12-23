@@ -21,12 +21,14 @@ namespace p2sr::os {
 	std::vector< std::string > desktop_environment( ) {
 		const char*                system_path = std::getenv( "SYSTEM_LD_LIBRARY_PATH" );
 		std::vector< std::string > out;
+
 		for( char** entry = environ; entry && *entry; ++entry ) {
 			if( std::strncmp( *entry, "LD_PRELOAD=", 11 ) == 0 || std::strncmp( *entry, "LD_LIBRARY_PATH=", 16 ) == 0 )
 				continue;
 
 			out.emplace_back( *entry );
 		}
+
 		if( system_path && system_path[ 0 ] )
 			out.emplace_back( std::string{ "LD_LIBRARY_PATH=" } + system_path );
 
@@ -40,8 +42,10 @@ namespace p2sr::os {
 		bool xdg_open( const std::string& target ) {
 			std::vector< std::string > environment = desktop_environment( );
 			std::vector< char* >       envp;
+
 			for( std::string& entry : environment )
 				envp.push_back( entry.data( ) );
+
 			envp.push_back( nullptr );
 
 			std::string program{ "xdg-open" };
@@ -49,8 +53,10 @@ namespace p2sr::os {
 			char*       argv[]{ program.data( ), argument.data( ), nullptr };
 
 			posix_spawnattr_t attributes;
+
 			if( posix_spawnattr_init( &attributes ) != 0 )
 				return false;
+
 			// its own session, where the C library offers it (glibc 2.26 on).
 #ifdef POSIX_SPAWN_SETSID
 			posix_spawnattr_setflags( &attributes, POSIX_SPAWN_SETSID );
@@ -59,6 +65,7 @@ namespace p2sr::os {
 			pid_t     child{ };
 			const int spawned = posix_spawnp( &child, program.c_str( ), nullptr, &attributes, argv, envp.data( ) );
 			posix_spawnattr_destroy( &attributes );
+
 			if( spawned != 0 )
 				return false;
 
@@ -90,6 +97,7 @@ namespace p2sr::os {
 			return false;
 
 		std::error_code error;
+
 		if( !std::filesystem::is_directory( std::filesystem::u8path( path ), error ) )
 			return false;
 
@@ -115,12 +123,14 @@ namespace p2sr::os {
 		static const free_fn_t sdl_free = reinterpret_cast< free_fn_t >( sdl_function( "SDL_free" ) );
 
 		out.clear( );
+
 		if( !get_clipboard || !sdl_free )
 			return false;
 
 		char* text = get_clipboard( );
 		if( !text )
 			return false;
+
 		out = text;
 		sdl_free( text );
 

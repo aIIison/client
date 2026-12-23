@@ -37,6 +37,7 @@ namespace p2sr {
 		// a frame asks. false when the signature isn't on this OS or doesn't
 		// match.
 		bool install( const portal2_modules_t& modules );
+
 		// puts the engine's floor back.
 		void remove( );
 

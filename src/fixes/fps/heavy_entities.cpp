@@ -41,6 +41,7 @@ namespace p2sr {
 
 		m_sent.store( 0, std::memory_order_relaxed );
 		m_instance = this;
+
 		if( !m_in_pvs.install( function.as< void* >( ), game->network_property_in_pvs_prologue,
 		                       reinterpret_cast< void* >( &IsInPVS ) ) ) {
 			m_instance = nullptr;
@@ -54,6 +55,7 @@ namespace p2sr {
 	void HeavyEntities::remove( ) {
 		if( m_in_pvs.remove( ) )
 			m_original.store( nullptr, std::memory_order_release );
+
 		if( m_instance == this )
 			m_instance = nullptr;
 	}
@@ -76,6 +78,7 @@ namespace p2sr {
 			// game tests read it.
 			if( self->m_sent.fetch_add( 1, std::memory_order_relaxed ) == 0 )
 				console_detail( "[p2sr] send_heavy_entities: a heavy entity was sent without a PVS test\n" );
+
 			return true;
 		}
 

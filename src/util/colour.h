@@ -18,6 +18,7 @@ namespace p2sr {
 		bool operator==( const rgba_t& other ) const noexcept {
 			return m_r == other.m_r && m_g == other.m_g && m_b == other.m_b && m_a == other.m_a;
 		}
+
 		bool operator!=( const rgba_t& other ) const noexcept {
 			return !( *this == other );
 		}

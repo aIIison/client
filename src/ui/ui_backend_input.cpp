@@ -27,10 +27,13 @@ namespace p2sr {
 	int rml_key( os::key_t key ) noexcept {
 		using os::key_t;
 		const int value = static_cast< int >( key );
+
 		if( key >= key_t::a && key <= key_t::z )
 			return Rml::Input::KI_A + ( value - static_cast< int >( key_t::a ) );
+
 		if( key >= key_t::digit_0 && key <= key_t::digit_9 )
 			return Rml::Input::KI_0 + ( value - static_cast< int >( key_t::digit_0 ) );
+
 		if( key >= key_t::f1 && key <= key_t::f12 )
 			return Rml::Input::KI_F1 + ( value - static_cast< int >( key_t::f1 ) );
 
@@ -80,16 +83,20 @@ namespace p2sr {
 
 	bool capture_input( const os::input_event_t& event, ui_capture_t& capture ) noexcept {
 		capture = { 0, -1, 0 };
+
 		switch( event.m_kind ) {
 		case os::input_kind_t::key_down:
 			capture.m_key_identifier = rml_key( event.m_key );
+
 			return capture.m_key_identifier != Rml::Input::KI_UNKNOWN;
 		case os::input_kind_t::mouse_down:
 			capture.m_button = event.m_button;
+
 			return event.m_button >= 0 && event.m_button <= 4;
 		case os::input_kind_t::mouse_wheel:
 			// m_wheel is positive away from the user: up.
 			capture.m_wheel = event.m_wheel > 0.0f ? -1 : event.m_wheel < 0.0f ? 1 : 0;
+
 			return capture.m_wheel != 0;
 		default:
 			return false;
@@ -105,6 +112,7 @@ namespace p2sr {
 		Rml::Element* shown_element( Rml::Element* element, const char* id ) {
 			if( !element || !element->IsVisible( ) || element->IsClassSet( ui_capture::hidden_class ) )
 				return nullptr;
+
 			if( element->GetId( ) == id )
 				return element;
 
@@ -130,6 +138,7 @@ namespace p2sr {
 	input_route_t route_input( os::input_kind_t kind, bool wanted ) noexcept {
 		if( wanted )
 			return input_route_t::queue;
+
 		if( kind == os::input_kind_t::mouse_move )
 			return input_route_t::park;
 
@@ -153,24 +162,30 @@ namespace p2sr {
 		// a screen opening or closing right after a press sounds.
 		if( event.m_kind == os::input_kind_t::key_down || event.m_kind == os::input_kind_t::mouse_down )
 			m_sounds.note_press( ui_clock( ) );
+
 		const bool wanted = wants_input( );
+
 		// a key held since before the open screens showed acts on none of
 		// them; it was the UI's to swallow anyway, so the game loses
 		// nothing.
 		if( m_stale_keys.drop( event ) && wanted )
 			return true;
+
 		// with a screen open the shortcut waits for the frame, after any key capture.
 		if( !wanted && deliver_shortcut( event ) )
 			return true;
+
 		switch( route_input( event.m_kind, wanted ) ) {
 		case input_route_t::game:
 			return false;
 		case input_route_t::park:
 			m_parked_pointer.park( event.m_x, event.m_y );
+
 			return false;
 		case input_route_t::queue:
 			break;
 		}
+
 		// the pointer left: a screen that opens later doesn't hover where it was.
 		if( event.m_kind == os::input_kind_t::focus_lost )
 			m_parked_pointer.clear( );
@@ -178,9 +193,11 @@ namespace p2sr {
 		// single producer (the window thread), single consumer (the frame).
 		if( os::input_event_t* scaled = m_input.reserve( ) ) {
 			*scaled = event;
+
 			if( event.m_kind == os::input_kind_t::mouse_move || event.m_kind == os::input_kind_t::mouse_down ||
 			    event.m_kind == os::input_kind_t::mouse_up )
 				to_back_buffer( scaled->m_x, scaled->m_y );
+
 			m_input.publish( );
 		}
 
@@ -211,6 +228,7 @@ namespace p2sr {
 			const bool    typed = focus && focus->GetTagName( ) == "input" && within( focus, element );
 			if( typed && capture.m_key_identifier != 0 )
 				return false;
+
 			if( typed && capture.m_button >= 0 )
 				focus->Blur( );
 
@@ -219,6 +237,7 @@ namespace p2sr {
 			parameters[ "button" ]         = capture.m_button;
 			parameters[ "wheel" ]          = capture.m_wheel;
 			element->DispatchEvent( ui_capture::event, parameters );
+
 			return true;
 		}
 
@@ -232,6 +251,7 @@ namespace p2sr {
 			return;
 
 		const int modifiers = static_cast< int >( event.m_modifiers );
+
 		switch( event.m_kind ) {
 		case os::input_kind_t::mouse_move:
 			m_context->ProcessMouseMove( event.m_x, event.m_y, modifiers );
@@ -263,6 +283,7 @@ namespace p2sr {
 	void UiBackend::press_button( std::int32_t button, int modifiers ) {
 		screen_t* top = top_screen( );
 		m_context->ProcessMouseButtonDown( button, modifiers );
+
 		// a click on nothing (beside a screen that doesn't fill the
 		// window) takes the focus off every document; the top screen
 		// keeps it, so its keys (Escape) still work. So does a press on
@@ -270,6 +291,7 @@ namespace p2sr {
 		// on to its element, whose click acts, and the drawer stays in
 		// front until its owner closes it.
 		const Rml::Element* focus = m_context->GetFocusElement( );
+
 		if( top &&
 		    ( !focus || !focus->GetOwnerDocument( ) ||
 		      ( focus->GetOwnerDocument( ) != top->m_document && top->m_document->HasAttribute( "pass-under" ) ) ) )

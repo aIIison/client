@@ -60,6 +60,7 @@ namespace p2sr::cm {
 		std::size_t first_reason( bool practice, std::uint32_t not_legal ) noexcept {
 			if( practice )
 				return static_cast< std::size_t >( run_mode::reason_t::practice );
+
 			for( std::size_t reason = 0; reason < no_reason; ++reason ) {
 				if( not_legal >> reason & 1u )
 					return reason;
@@ -93,10 +94,12 @@ namespace p2sr::cm {
 			why = test_phrase;
 			return false;
 		}
+
 		if( !check.m_timed ) {
 			why = untimed_phrase;
 			return false;
 		}
+
 		if( const char* reason = not_counted_reason( check.m_practice, check.m_not_legal ) ) {
 			why = reason;
 			return false;
@@ -108,6 +111,7 @@ namespace p2sr::cm {
 	std::int32_t next_chamber( std::int32_t index ) noexcept {
 		if( index < 0 || static_cast< std::size_t >( index ) >= cm_map_count )
 			return -1;
+
 		for( std::size_t next = static_cast< std::size_t >( index ) + 1; next < cm_map_count; ++next ) {
 			if( cm_maps[ next ].m_mode == cm_maps[ index ].m_mode )
 				return static_cast< std::int32_t >( next );
@@ -132,13 +136,16 @@ namespace p2sr::cm {
 			if( view.m_index >= 0 ) {
 				format_eyebrow( view.m_index, view.m_eyebrow, sizeof( view.m_eyebrow ) );
 				copy_text( view.m_name, cm_maps[ view.m_index ].m_name );
-			} else {
+			}
+			else {
 				copy_text( view.m_name, map ? map : "" );
 			}
+
 			if( view.m_next >= 0 ) {
 				copy_text( view.m_next_name, cm_maps[ view.m_next ].m_name );
 				std::snprintf( view.m_next_label, sizeof( view.m_next_label ), "Next: %s", view.m_next_name );
-			} else {
+			}
+			else {
 				copy_text( view.m_next_label, "Next chamber" );
 			}
 		}
@@ -153,6 +160,7 @@ namespace p2sr::cm {
 			view.m_has_delta = display::format_gap( input.m_ticks, input.m_previous_pb, view.m_delta,
 			                                        sizeof( view.m_delta ), view.m_behind );
 			view.m_new_pb = view.m_saved && ( input.m_previous_pb == no_time || input.m_ticks < input.m_previous_pb );
+
 			// the PB that still stands is just "PB"; a new one makes it the previous.
 			copy_text( view.m_pb_label, view.m_new_pb ? "Previous PB" : "PB" );
 		}
@@ -163,9 +171,12 @@ namespace p2sr::cm {
 		void count_golds( const finish_input_t& input, finish_view_t& view ) {
 			view.m_golds_shown = !input.m_check.m_practice;
 			std::size_t golds{ };
+
 			for( std::size_t index = 0; input.m_splits && index < input.m_split_count; ++index )
 				golds += input.m_splits[ index ].m_new_gold ? 1u : 0u;
+
 			const char* plural = input.m_split_count == 1 ? "" : "s";
+
 			if( input.m_split_count == 0 )
 				copy_text( view.m_golds, "No splits" );
 			else if( !view.m_golds_shown )
@@ -179,6 +190,7 @@ namespace p2sr::cm {
 			else
 				std::snprintf( view.m_golds, sizeof( view.m_golds ), "%zu new gold%s \xC2\xB7 %zu split%s", golds,
 				               golds == 1 ? "" : "s", input.m_split_count, plural );
+
 			display::format_time( view.m_golds_shown ? input.m_sum_of_best : no_time, view.m_sum_of_best,
 			                      sizeof( view.m_sum_of_best ) );
 		}
@@ -197,6 +209,7 @@ namespace p2sr::cm {
 				timer::format_time( live.m_split.m_ticks, row.m_time, sizeof( row.m_time ) );
 				const bool gold = view.m_golds_shown && live.m_new_gold;
 				row.m_gold      = gold && view.m_saved;
+
 				if( !input.m_players )
 					continue;
 
@@ -213,12 +226,14 @@ namespace p2sr::cm {
 		// saved, and what happens with the boards.
 		void tell_status( const finish_input_t& input, finish_view_t& view ) {
 			const char* reason = not_counted_reason( input.m_check.m_practice, input.m_check.m_not_legal );
+
 			if( view.m_saved )
 				copy_text( view.m_status, "Saved" );
 			else if( reason ) {
 				std::snprintf( view.m_status, sizeof( view.m_status ), "Not saved \xC2\xB7 %s", reason );
 				copy_text( view.m_fix, not_counted_fix( input.m_check.m_practice, input.m_check.m_not_legal ) );
-			} else {
+			}
+			else {
 				copy_text( view.m_status, "Not saved" );
 			}
 
@@ -228,7 +243,8 @@ namespace p2sr::cm {
 			else if( !input.m_guarded ) {
 				copy_text( view.m_boards, unblocked_text );
 				view.m_boards_problem = true;
-			} else if( input.m_check.m_test_mode )
+			}
+			else if( input.m_check.m_test_mode )
 				copy_text( view.m_boards, test_kept_text );
 			else
 				copy_text( view.m_boards, kept_back_text );
@@ -248,6 +264,7 @@ namespace p2sr::cm {
 		view.m_partner_waited = input.m_partner_waited > 0;
 		if( view.m_partner_waited )
 			display::format_time( input.m_partner_waited, view.m_partner_wait, sizeof( view.m_partner_wait ) );
+
 		if( input.m_partner_sync )
 			partner_waits( *input.m_partner_sync, view );
 
@@ -260,6 +277,7 @@ namespace p2sr::cm {
 		view.m_board_known        = input.m_board_known;
 		display::format_time( board.m_world_record_ticks, view.m_world_record, sizeof( view.m_world_record ) );
 		display::format_rank( board.m_rank, view.m_rank, sizeof( view.m_rank ) );
+
 		// the Splits tab's comparison comes later (compare_finish): dashes until then.
 		compare_finish( timer::comparison_t::personal_best, nullptr, 0, no_time, view );
 
@@ -275,10 +293,12 @@ namespace p2sr::cm {
 			std::int64_t       centiseconds{ };
 			row.m_compared = ticks != no_time;
 			display::format_time( ticks, row.m_compare, sizeof( row.m_compare ) );
+
 			if( timer::delta_centiseconds( row.m_ticks, ticks, centiseconds ) )
 				timer::format_delta_centiseconds( centiseconds, row.m_delta, sizeof( row.m_delta ) );
 			else
 				copy_text( row.m_delta, display::missing_text );
+
 			row.m_ahead  = row.m_compared && centiseconds < 0;
 			row.m_behind = row.m_compared && centiseconds > 0;
 		}

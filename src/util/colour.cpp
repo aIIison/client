@@ -13,10 +13,13 @@ namespace p2sr {
 		int hex_digit( char character ) noexcept {
 			if( character >= '0' && character <= '9' )
 				return character - '0';
+
 			if( character >= 'a' && character <= 'f' )
 				return character - 'a' + 10;
+
 			if( character >= 'A' && character <= 'F' )
 				return character - 'A' + 10;
+
 			return -1;
 		}
 
@@ -31,18 +34,22 @@ namespace p2sr {
 
 		while( blank( *text ) )
 			++text;
+
 		if( *text == '#' )
 			++text;
 
 		int         digits[ 8 ]{ };
 		std::size_t count = 0;
+
 		for( ; hex_digit( *text ) >= 0; ++text ) {
 			if( count == 8 )
 				return false;
+
 			digits[ count++ ] = hex_digit( *text );
 		}
 		while( blank( *text ) )
 			++text;
+
 		if( *text != '\0' || ( count != 3 && count != 4 && count != 6 && count != 8 ) )
 			return false;
 
@@ -52,16 +59,20 @@ namespace p2sr {
             return static_cast< std::uint8_t >( short_form ? digits[ index ] * 17
 			                                                  : digits[ index * 2 ] * 16 + digits[ index * 2 + 1 ] );
 		};
+
 		const bool alpha = count == 4 || count == 8;
 		out              = { channel( 0 ), channel( 1 ), channel( 2 ), alpha ? channel( 3 ) : std::uint8_t{ 255 } };
+
 		if( format )
 			*format = alpha ? colour_format_t::rgba : colour_format_t::rgb;
+
 		return true;
 	}
 
 	colour_format_t hex_format( const char* text ) noexcept {
 		rgba_t          colour{ };
 		colour_format_t format{ colour_format_t::none };
+
 		return parse_hex_colour( text, colour, &format ) ? format : colour_format_t::none;
 	}
 
@@ -83,15 +94,19 @@ namespace p2sr {
 
 		while( blank( *text ) )
 			++text;
+
 		int         value  = 0;
 		std::size_t digits = 0;
+
 		for( ; *text >= '0' && *text <= '9'; ++text ) {
 			value = value * 10 + ( *text - '0' );
+
 			if( ++digits > 3 )
 				return false;
 		}
 		while( blank( *text ) )
 			++text;
+
 		if( digits == 0 || *text != '\0' || value > 255 )
 			return false;
 
@@ -107,6 +122,7 @@ namespace p2sr {
 		const float delta   = maximum - std::min( { r, g, b } );
 
 		hsv_t hsv{ 0.0f, maximum > 0.0f ? delta / maximum : 0.0f, maximum };
+
 		if( delta <= 0.0f )
 			return hsv;
 
@@ -116,8 +132,10 @@ namespace p2sr {
 			hsv.m_h = 60.0f * ( ( b - r ) / delta + 2.0f );
 		else
 			hsv.m_h = 60.0f * ( ( r - g ) / delta + 4.0f );
+
 		if( hsv.m_h < 0.0f )
 			hsv.m_h += 360.0f;
+
 		return hsv;
 	}
 
@@ -125,6 +143,7 @@ namespace p2sr {
 		float hue = std::fmod( hsv.m_h, 360.0f );
 		if( hue < 0.0f || !std::isfinite( hue ) )
 			hue = std::isfinite( hue ) ? hue + 360.0f : 0.0f;
+
 		const float saturation = std::clamp( hsv.m_s, 0.0f, 1.0f );
 		const float value      = std::clamp( hsv.m_v, 0.0f, 1.0f );
 
@@ -135,6 +154,7 @@ namespace p2sr {
 		const float lift   = value - chroma;
 
 		float r{ }, g{ }, b{ };
+
 		switch( static_cast< int >( sixth ) % 6 ) {
 		case 0:
 			r = chroma, g = second;

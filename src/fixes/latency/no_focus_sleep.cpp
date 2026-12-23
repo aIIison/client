@@ -31,16 +31,19 @@ namespace p2sr {
 
 		m_skipped.store( 0, std::memory_order_relaxed );
 		m_instance = this;
+
 		if( !m_sleep.install( slot, reinterpret_cast< void* >( &SleepUntilInput ) ) ) {
 			m_instance = nullptr;
 			return false;
 		}
+
 		return true;
 	}
 
 	void NoFocusSleep::remove( ) {
 		m_sleep.remove( );
 		m_enabled.store( false, std::memory_order_relaxed );
+
 		if( m_instance == this )
 			m_instance = nullptr;
 	}
@@ -55,6 +58,7 @@ namespace p2sr {
 		const bool enabled = fix->m_enabled.load( std::memory_order_relaxed );
 		if( enabled && max_sleep_ms != 0 )
 			fix->m_skipped.fetch_add( 1, std::memory_order_relaxed );
+
 		original( self, no_focus_sleep_time( enabled, max_sleep_ms ) );
 	}
 

@@ -28,12 +28,14 @@ namespace p2sr::crosshair {
 		// no value there.
 		value_t value_at( const Config& config, setting_id_t setting, const char* place ) {
 			const setting_info_t& info = *config.info( setting );
+
 			for( std::size_t index = 0; place && index < config.variant_count( setting ); ++index ) {
 				setting_variant_t variant{ };
 				if( config.variant( setting, index, variant ) && std::strcmp( variant.m_place, place ) == 0 )
 					return stores_text( info ) ? value_t{ 0.0, variant.m_text ? variant.m_text : "" }
 					                           : value_t{ variant.m_value, {} };
 			}
+
 			return stores_text( info ) ? value_t{ 0.0, config.text( setting ) }
 			                           : value_t{ config.saved( setting ), {} };
 		}
@@ -42,10 +44,12 @@ namespace p2sr::crosshair {
 		bool takes( const setting_info_t& info, const std::string& text ) noexcept {
 			if( info.m_type != setting_type_t::choice )
 				return true;
+
 			for( std::size_t index = 0; index < info.m_choice_count && info.m_choices[ index ].m_id; ++index ) {
 				if( text == info.m_choices[ index ].m_id )
 					return true;
 			}
+
 			return false;
 		}
 
@@ -76,15 +80,19 @@ namespace p2sr::crosshair {
 		void fold( Config& config, const char* target, const char* const* sources, std::size_t count,
 		           combine_fn combine, const picture_widths_t& widths ) {
 			std::vector< setting_id_t > ids{ config.find( target ) };
+
 			for( std::size_t index = 0; index < count; ++index )
 				ids.push_back( config.find( sources[ index ] ) );
+
 			if( std::find( ids.begin( ), ids.end( ), invalid_setting ) != ids.end( ) )
 				return;
+
 			const setting_info_t& info    = *config.info( ids[ 0 ] );
 			const bool            is_text = stores_text( info );
 
 			// every place any of them has a value at, once.
 			std::vector< std::string > places;
+
 			for( const setting_id_t id : ids ) {
 				for( std::size_t index = 0; index < config.variant_count( id ); ++index ) {
 					setting_variant_t variant{ };
@@ -93,10 +101,13 @@ namespace p2sr::crosshair {
 						places.emplace_back( variant.m_place );
 				}
 			}
+
 			const auto combined = [ & ]( const char* place ) {
 				std::vector< value_t > values;
+
 				for( const setting_id_t id : ids )
 					values.push_back( value_at( config, id, place ) );
+
 				return combine( values.data( ), widths );
 			};
 
@@ -104,14 +115,18 @@ namespace p2sr::crosshair {
 			std::vector< value_t >            values;
 			std::vector< const std::string* > kept;
 			values.reserve( places.size( ) );
+
 			for( const std::string& place : places ) {
 				values.push_back( combined( place.c_str( ) ) );
+
 				if( !is_text || takes( info, values.back( ).m_text ) )
 					kept.push_back( &place );
 				else
 					values.pop_back( );
 			}
+
 			std::vector< setting_variant_t > list;
+
 			for( std::size_t index = 0; index < kept.size( ); ++index )
 				list.push_back(
 				    { kept[ index ]->c_str( ), values[ index ].m_number, values[ index ].m_text.c_str( ) } );
@@ -120,6 +135,7 @@ namespace p2sr::crosshair {
 				config.set_text( ids[ 0 ], own.m_text.c_str( ) );
 			else if( !is_text && own.m_number != config.saved( ids[ 0 ] ) )
 				set_number_value( config, ids[ 0 ], info.m_type, own.m_number );
+
 			config.set_variants( ids[ 0 ], list.data( ), list.size( ) );
 		}
 
@@ -141,8 +157,10 @@ namespace p2sr::crosshair {
 			const std::string& picture = values[ 2 ].m_text;
 			if( !picture.empty( ) && !is( picture, shapes_choice ) )
 				return text_value( picture_prefix + picture );
+
 			if( values[ 1 ].m_number != 0.0 && ( is( style, "classic" ) || is( style, "t" ) ) )
 				return text_value( style + "_dot" );
+
 			return text_value( style );
 		}
 
@@ -151,21 +169,26 @@ namespace p2sr::crosshair {
 			const double alpha = std::clamp( values[ 1 ].m_number, 0.0, 255.0 );
 			if( alpha >= 255.0 )
 				return values[ 0 ];
+
 			std::uint32_t colour{ 0xFFFFFFFFu };
 			parse_colour( values[ 0 ].m_text.c_str( ), colour );
 			char out[ 16 ]{ };
 			std::snprintf( out, sizeof( out ), "#%06X%02X", static_cast< unsigned >( colour & 0xFFFFFFu ),
 			               static_cast< unsigned >( alpha + 0.5 ) );
+
 			return text_value( out );
 		}
 
 		// the style, hidden, the picture set.
 		value_t quickhud_style( const value_t* values, const picture_widths_t& ) {
 			const std::string& set = values[ 2 ].m_text;
+
 			if( values[ 1 ].m_number != 0.0 )
 				return text_value( hidden_choice );
+
 			if( !set.empty( ) && !is( set, shapes_choice ) )
 				return text_value( set_prefix + set );
+
 			return values[ 0 ];
 		}
 
@@ -204,6 +227,7 @@ namespace p2sr::crosshair {
 			const std::int32_t width =
 			    !picture.empty( ) && widths.m_width ? widths.m_width( widths.m_context, picture.c_str( ) ) : 0;
 			double across = 0.0;
+
 			if( width > 0 )
 				across = scaled( values[ 2 ], values[ 1 ] )
 				             ? width * resolution_height / ( height > 0.0 ? height : resolution_height )
@@ -212,6 +236,7 @@ namespace p2sr::crosshair {
 				across = row.m_default * resolution_height / height;
 			else
 				return values[ 0 ];
+
 			return number_value( std::clamp( std::round( across ), 1.0, static_cast< double >( row.m_maximum ) ) );
 		}
 	}
@@ -239,6 +264,7 @@ namespace p2sr::crosshair {
 		// the old ones reset, so they leave the files.
 		const char* old[]{ centre_dot_setting,       picture_setting,       alpha_setting,     hidden_setting,
 		                   quickhud_picture_setting, old_thickness_setting, size_mode_setting, scale_row };
+
 		for( const char* name : old ) {
 			const setting_id_t setting = config.find( name );
 			if( setting != invalid_setting ) {
@@ -246,6 +272,7 @@ namespace p2sr::crosshair {
 				config.reset( setting );
 			}
 		}
+
 		config.set_integer( version, settings_version );
 		return true;
 	}

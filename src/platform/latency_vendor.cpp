@@ -17,6 +17,7 @@ namespace p2sr {
 	latency_choice_t choose_latency_path( const latency_device_t& device ) noexcept {
 		if( device.m_low_latency2 && device.m_present_id && device.m_timeline )
 			return { latency_path_t::reflex, "" };
+
 		if( device.m_anti_lag )
 			return { latency_path_t::anti_lag, "" };
 
@@ -24,6 +25,7 @@ namespace p2sr {
 		case vendor_nvidia:
 			if( !device.m_low_latency2 )
 				return { latency_path_t::client, "the NVIDIA driver has no VK_NV_low_latency2; update it for Reflex" };
+
 			return { latency_path_t::client, device.m_present_id
 			                                     ? "the renderer has no timeline semaphores for Reflex"
 			                                     : "the NVIDIA driver has no VK_KHR_present_id for Reflex" };
@@ -48,6 +50,7 @@ namespace p2sr {
 	std::uint64_t LatencyFrames::begin( ) noexcept {
 		m_running           = ++m_last;
 		m_running_presented = false;
+
 		return m_running;
 	}
 
@@ -56,6 +59,7 @@ namespace p2sr {
 		// the rest. a full ring means no Present takes them: drop this one.
 		if( m_running && !m_running_presented )
 			m_ended.push( { m_running, now } );
+
 		m_running = 0;
 	}
 
@@ -72,6 +76,7 @@ namespace p2sr {
 		while( const ended_t* ended = m_ended.front( ) ) {
 			const ended_t frame = *ended;
 			m_ended.pop( );
+
 			if( now - frame.m_ended <= stale_ns )
 				return frame.m_frame;
 		}
@@ -82,6 +87,7 @@ namespace p2sr {
 	std::uint64_t PresentHandoff::hand( handed_frames_t frames ) noexcept {
 		const std::uint64_t sequence = m_handed.load( std::memory_order_relaxed ) + 1;
 		m_handed.store( sequence, std::memory_order_relaxed );
+
 		// nobody takes them (a full ring): start over from this one.
 		if( !m_ring.push( { sequence, frames } ) )
 			resync( sequence + 1 );
@@ -98,6 +104,7 @@ namespace p2sr {
 		while( const handed_t* handed = m_ring.front( ) ) {
 			const handed_t present = *handed;
 			m_ring.pop( );
+
 			if( present.m_sequence >= first_valid )
 				return present.m_frames;
 		}

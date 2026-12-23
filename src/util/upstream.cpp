@@ -26,13 +26,17 @@ namespace p2sr::upstream {
 			// the digits at [ at, at + count ) as a number; -1 when any isn't a digit.
 			const auto number = [ &text ]( std::size_t at, std::size_t count ) {
 				int value = 0;
+
 				for( std::size_t index = at; index < at + count; ++index ) {
 					if( text[ index ] < '0' || text[ index ] > '9' )
 						return -1;
+
 					value = value * 10 + ( text[ index ] - '0' );
 				}
+
 				return value;
 			};
+
 			if( text.size( ) != 20 || text[ 4 ] != '-' || text[ 7 ] != '-' || text[ 10 ] != 'T' || text[ 13 ] != ':' ||
 			    text[ 16 ] != ':' || text[ 19 ] != 'Z' )
 				return 0;
@@ -57,6 +61,7 @@ namespace p2sr::upstream {
 		std::int64_t last_check( const fs::path& state ) {
 			std::string   text;
 			json::value_t root;
+
 			if( !read_file( state.u8string( ), text ) || !json::parse( text.data( ), text.size( ), root ) )
 				return 0;
 
@@ -79,6 +84,7 @@ namespace p2sr::upstream {
 		out = { };
 		std::string   text;
 		json::value_t root;
+
 		if( !read_file( ( fs::u8path( folder ) / manifest_file ).u8string( ), text ) ||
 		    !json::parse( text.data( ), text.size( ), root ) || json::text( root, "upstream" ) != ( repo ? repo : "" ) )
 			return false;
@@ -114,13 +120,16 @@ namespace p2sr::upstream {
 
 		const os::http_response_t response = options.m_fetch ? options.m_fetch( options.m_fetch_context, request )
 		                                                     : os::http_get( request );
+
 		if( received.m_too_big ) {
 			problem = url + ": the answer is too large";
 			return false;
 		}
+
 		if( response.m_status != os::http_status_t::ok ) {
 			problem = url + ": " + os::http_status_name( response.m_status ) +
 			          ( response.m_code ? " " + std::to_string( response.m_code ) : std::string{ } );
+
 			return false;
 		}
 
@@ -139,6 +148,7 @@ namespace p2sr::upstream {
 	bool safe_path( const std::string& path ) {
 		if( path.empty( ) || path.front( ) == '/' || path.find( ".." ) != std::string::npos )
 			return false;
+
 		for( const char character : path ) {
 			const bool plain = ( character >= 'a' && character <= 'z' ) || ( character >= 'A' && character <= 'Z' ) ||
 			                   ( character >= '0' && character <= '9' ) || character == '_' || character == '-' ||
@@ -156,22 +166,29 @@ namespace p2sr::upstream {
 		               old_path = fs::u8path( old );
 		std::error_code error_code;
 		remove_folder( old_path );
+
 		const bool had_target = fs::exists( target_path, error_code );
 		if( had_target ) {
 			fs::rename( target_path, old_path, error_code );
+
 			if( error_code ) {
 				problem = "can't move " + target + " aside: " + error_code.message( );
 				return false;
 			}
 		}
+
 		fs::rename( fresh_path, target_path, error_code );
+
 		if( error_code ) {
 			problem = "can't move the new set into " + target + ": " + error_code.message( );
 			std::error_code restore_error;
+
 			if( had_target )
 				fs::rename( old_path, target_path, restore_error );
+
 			return false;
 		}
+
 		remove_folder( old_path );
 
 		return true;
@@ -197,24 +214,30 @@ namespace p2sr::upstream {
 		// network that's down isn't asked again at every start.
 		std::error_code error_code;
 		fs::create_directories( root, error_code );
+
 		if( !write_file( state.u8string( ), "{ \"checked_at\": " + std::to_string( options.m_now ) + " }\n" ) ) {
 			result.m_problem = "can't write " + state.u8string( );
 			return false;
 		}
+
 		result.m_checked = true;
 
 		std::string   text;
 		json::value_t commit;
+
 		if( !fetch( options, api_url( repo, "commits/HEAD" ), text, result.m_problem ) )
 			return false;
+
 		const json::value_t* details =
 		    json::parse( text.data( ), text.size( ), commit ) ? json::member( commit, "commit" ) : nullptr;
 		const json::value_t* committer = details ? json::member( *details, "committer" ) : nullptr;
+
 		commit_t latest{ json::text( commit, "sha" ), committer ? parse_utc( json::text( *committer, "date" ) ) : 0 };
 		if( !is_commit( latest.m_commit ) || latest.m_committed_at <= 0 ) {
 			result.m_problem = "GitHub's answer about the latest upstream commit is unreadable";
 			return false;
 		}
+
 		if( latest.m_commit == installed.m_commit || latest.m_committed_at <= installed.m_committed_at )
 			return true;
 
@@ -229,11 +252,13 @@ namespace p2sr::upstream {
 		                                result.m_problem );
 		remove_folder( staging );
 		remove_folder( fresh );
+
 		if( !ok )
 			return false;
 
 		result.m_updated = true;
 		result.m_commit  = latest.m_commit;
+
 		return true;
 	}
 
@@ -251,24 +276,29 @@ namespace p2sr::upstream {
 		m_shipped       = shipped ? shipped : "";
 		m_user_data     = user_data ? user_data : "";
 		m_update_result = { };
-		m_update_asked  = update != nullptr && update_fn != nullptr;
+
+		m_update_asked = update != nullptr && update_fn != nullptr;
 		if( m_update_asked ) {
 			m_update              = *update;
 			m_user_agent          = update->m_user_agent ? update->m_user_agent : "";
 			m_update.m_user_agent = m_user_agent.c_str( );
 			m_update.m_cancel     = &m_cancel;
 		}
+
 		try {
 			m_thread = std::thread( [ this, install, update_fn ] {
 				install( m_shipped.c_str( ), m_user_data.c_str( ), m_result );
+
 				if( m_update_asked )
 					update_fn( m_user_data.c_str( ), m_update, m_update_result );
+
 				m_done.store( true, std::memory_order_release );
 			} );
 		} catch( const std::system_error& ) {
 			m_result           = { };
 			m_result.m_problem = "the base set couldn't be installed: no worker thread";
 			m_done.store( true, std::memory_order_release );
+
 			return false;
 		}
 
@@ -277,6 +307,7 @@ namespace p2sr::upstream {
 
 	void Installer::stop( ) {
 		m_cancel.store( true, std::memory_order_relaxed );
+
 		if( m_thread.joinable( ) )
 			m_thread.join( );
 	}

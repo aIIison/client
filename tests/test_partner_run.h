@@ -35,6 +35,7 @@ namespace p2sr::tests {
 		one.m_entity   = entity;
 		one.m_position = at;
 		copy_text( one.m_name, sizeof( one.m_name ), name );
+
 		return one;
 	}
 
@@ -48,6 +49,7 @@ namespace p2sr::tests {
 		one.m_position = at;
 		one.m_owner    = owner;
 		one.m_angles   = { 0.0f, 90.0f, 0.0f };
+
 		return one;
 	}
 
@@ -65,6 +67,7 @@ namespace p2sr::tests {
 		entity.m_target_name  = name;
 		entity.m_origin       = origin;
 		entity.m_first_output = io.m_outputs.size( );
+
 		for( const output_t& output : outputs ) {
 			demos::map_io_output_t one;
 			one.m_output    = output.m_output;
@@ -73,6 +76,7 @@ namespace p2sr::tests {
 			one.m_parameter = output.m_parameter;
 			io.m_outputs.push_back( one );
 		}
+
 		entity.m_output_count = outputs.size( );
 		io.m_entities.push_back( entity );
 	}
@@ -83,6 +87,7 @@ namespace p2sr::tests {
 		one.m_entity = entity;
 		one.m_down   = down;
 		copy_text( one.m_name, sizeof( one.m_name ), name );
+
 		return one;
 	}
 
@@ -100,28 +105,36 @@ namespace p2sr::tests {
 		const std::string    game   = os::environment_variable( "P2SR_TEST_GAME" );
 		std::string          bytes, other_bytes;
 		demos::robot_track_t seen, hosts;
+
 		if( folder.empty( ) || game.empty( ) || !read_file( folder + "/board_" + id + ".dem", bytes, 64u << 20 ) )
 			return false;
+
 		const robot_t robot  = demos::recorded_robot( bytes_of( bytes ), bytes.size( ) );
 		const robot_t theirs = robot == robot_t::blue ? robot_t::orange : robot_t::blue;
+
 		if( !recorded_partner::read_replay( bytes_of( bytes ), bytes.size( ), robot == robot_t::orange ? 1 : 0, 0,
 		                                    demo ) ||
 		    !demos::read_robot_track( bytes_of( bytes ), bytes.size( ), robot, partner ) ||
 		    !demos::read_robot_track( bytes_of( bytes ), bytes.size( ), theirs, runner ) )
 			return false;
+
 		if( other[ 0 ] && read_file( folder + "/board_" + other + ".dem", other_bytes, 64u << 20 ) ) {
 			demos::robot_track_t own;
 			recorded_partner::share_timer( bytes_of( other_bytes ), other_bytes.size( ), demo );
+
 			if( recorded_partner::share_gates( bytes_of( other_bytes ), other_bytes.size( ), demo ) &&
 			    demos::read_robot_track( bytes_of( other_bytes ), other_bytes.size( ), theirs, own ) ) {
 				demos::continue_track( own, runner );
 				seen   = std::move( runner );
 				runner = std::move( own );
 			}
+
 			if( demo.m_lag > 0 )
 				demos::read_robot_track( bytes_of( other_bytes ), other_bytes.size( ), robot, hosts );
+
 			recorded_partner::share_outcomes( bytes_of( other_bytes ), other_bytes.size( ), demo );
 		}
+
 		const bool has_io = demos::read_map_io( demos::map_file( game, demo.m_map ), io );
 		demos::take_grounds( demo.m_lag > 0 ? partner : runner, demo.m_lag > 0 ? hosts : seen );
 		recorded_partner::time_presses( demo, partner );
@@ -129,6 +142,7 @@ namespace p2sr::tests {
 		recorded_partner::mark_trips( runner, demo.m_gates );
 		recorded_partner::build_body( demo, partner, &runner );
 		recorded_partner::build_links( demo, has_io ? &io : nullptr, &runner, &partner );
+
 		return has_io;
 	}
 }

@@ -29,6 +29,7 @@ namespace p2sr::hud {
 				quotient /= 10;
 				++count;
 			}
+
 			return count;
 		}
 	}
@@ -61,9 +62,11 @@ namespace p2sr::hud {
 	void Hud::bind_speed_widths( model_binder_t& bind ) {
 		m_speed_fits = { };
 		ui_field_t widths[ std::size( speed_width_ids ) ]{ };
+
 		for( std::size_t value = 0; value < std::size( widths ); ++value )
 			widths[ value ] = { speed_width_ids[ value ], ui_value_t::integer,
 			                    value * sizeof( fit_t ) + offsetof( fit_t, m_width ), 0 };
+
 		bind.list( "speed_widths", widths, &m_speed_fits, m_view_rows );
 	}
 
@@ -88,9 +91,11 @@ namespace p2sr::hud {
 		const std::int32_t    values[]{ total, horizontal, vertical, fill };
 		std::int32_t* const   shown[]{ &m_speed, &m_horizontal, &m_vertical, &m_fill };
 		constexpr const char* names[]{ "speed", "horizontal", "vertical", "fill" };
+
 		for( std::size_t value = 0; value < 4; ++value ) {
 			const bool moved = *shown[ value ] != values[ value ];
 			*shown[ value ]  = values[ value ];
+
 			if( speed_shown && ( moved || speed_all ) )
 				push( names[ value ] );
 
@@ -100,6 +105,7 @@ namespace p2sr::hud {
 				                speed_all ) &&
 				    speed_shown )
 					push( "speed_widths" );
+
 				m_widths_moved = true;
 			}
 		}

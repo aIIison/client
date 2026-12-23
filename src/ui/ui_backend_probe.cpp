@@ -25,8 +25,10 @@ namespace p2sr {
 
 	void UiBackend::queue_test_pointer( std::vector< test_pointer_step_t > steps ) {
 		const std::lock_guard lock{ m_command_mutex };
+
 		for( test_pointer_step_t& step : steps )
 			m_pointer_steps.push_back( std::move( step ) );
+
 		m_pointer_pending.store( true, std::memory_order_release );
 	}
 
@@ -43,11 +45,13 @@ namespace p2sr {
 
 	bool UiBackend::probe_report( std::string& report ) {
 		const std::lock_guard lock{ m_command_mutex };
+
 		if( m_probe_report.empty( ) )
 			return false;
 
 		report.swap( m_probe_report );
 		m_probe_report.clear( );
+
 		return true;
 	}
 
@@ -59,6 +63,7 @@ namespace p2sr {
 
 			if( element->HasAttribute( attribute ) && element->GetBox( ).GetSize( Rml::BoxArea::Border ).x > 0.0f )
 				found.push_back( element );
+
 			for( int index = 0; index < element->GetNumChildren( ); ++index )
 				clickable_elements( element->GetChild( index ), found, attribute );
 		}
@@ -70,6 +75,7 @@ namespace p2sr {
 		Rml::Vector2f screen_centre( Rml::Element* element ) {
 			const Rml::Vector2f centre = element->GetAbsoluteOffset( Rml::BoxArea::Border ) +
 			                             element->GetBox( ).GetSize( Rml::BoxArea::Border ) * 0.5f;
+
 			Rml::Vector2f origin{ 0.0f, 0.0f }, right{ 1.0f, 0.0f }, down{ 0.0f, 1.0f };
 			if( !element->Project( origin ) || !element->Project( right ) || !element->Project( down ) )
 				return centre;
@@ -98,11 +104,13 @@ namespace p2sr {
 		wanted_t wanted_element( const char* action ) {
 			// spaces don't count: "step(row.id,1)" is "step(row.id, 1)".
 			wanted_t wanted{ "data-event-click", without_spaces( action ), { }, false };
+
 			// "change:<action>": a text field by its change action instead.
 			if( wanted.m_action.rfind( "change:", 0 ) == 0 ) {
 				wanted.m_attribute = "data-event-change";
 				wanted.m_action.erase( 0, 7 );
 			}
+
 			// "<action>~<text>": only elements whose content has that text (spaces
 			// and case don't count), for list rows that share their action.
 			const std::size_t tilde = wanted.m_action.find( '~' );
@@ -110,6 +118,7 @@ namespace p2sr {
 				wanted.m_text = lowercase( wanted.m_action.substr( tilde + 1 ) );
 				wanted.m_action.erase( tilde );
 			}
+
 			wanted.m_prefix = !wanted.m_action.empty( ) && wanted.m_action.back( ) == '*';
 			if( wanted.m_prefix )
 				wanted.m_action.pop_back( );
@@ -137,9 +146,11 @@ namespace p2sr {
 		const wanted_t               wanted = wanted_element( action );
 		std::vector< Rml::Element* > clickable;
 		clickable_elements( open->m_document, clickable, wanted.m_attribute );
+
 		for( Rml::Element* element : clickable ) {
 			if( !matches( element, wanted ) )
 				continue;
+
 			if( nth > 0 ) {
 				--nth;
 				continue;
@@ -148,6 +159,7 @@ namespace p2sr {
 			const Rml::Vector2f centre = screen_centre( element );
 			x                          = centre.x;
 			y                          = centre.y;
+
 			return true;
 		}
 
@@ -159,6 +171,7 @@ namespace p2sr {
 			if( screen.m_document == document )
 				return screen.m_id + ( screen.m_open ? "" : " (closed)" );
 		}
+
 		for( const hud_t& element : m_hud ) {
 			if( element.m_document == document )
 				return "hud " + element.m_id + ( element.m_visible ? "" : " (hidden)" );
@@ -178,6 +191,7 @@ namespace p2sr {
 		                                                   : std::string( "none" ) ) +
 		                     "\n";
 		m_context->Update( );
+
 		for( int index = m_context->GetNumDocuments( ) - 1; index >= 0; --index ) {
 			const Rml::ElementDocument* document = m_context->GetDocument( index );
 			if( document->IsVisible( ) )
@@ -208,11 +222,13 @@ namespace p2sr {
 		// element instead of clicking it: a list scrolls.
 		std::string action_wanted = click;
 		float       notches{ };
+
 		if( click.rfind( "wheel ", 0 ) == 0 ) {
 			const std::size_t last = click.find_last_of( ' ' );
 			action_wanted          = click.substr( 6, last > 6 ? last - 6 : 0 );
 			notches                = static_cast< float >( std::atof( click.c_str( ) + last + 1 ) );
 		}
+
 		for( Rml::Element* element : clickable ) {
 			const Rml::Vector2f centre = screen_centre( element );
 			Rml::Element*       hit    = m_context->GetElementAtPoint( centre );
@@ -224,6 +240,7 @@ namespace p2sr {
 			                   : ": blocked by " + document_name( hit ? hit->GetOwnerDocument( ) : nullptr ) + " " +
 			                         ( hit ? hit->GetAddress( ) : "" ) ) +
 			          "\n";
+
 			// the first copy of the action the mouse reaches (a list's
 			// rows sit in page order, not on screen), else the first.
 			if( !target_reached && !action_wanted.empty( ) && action == action_wanted &&
@@ -232,6 +249,7 @@ namespace p2sr {
 				target_reached = inside;
 			}
 		}
+
 		report += "[p2sr] ui probe   " + std::to_string( reached ) + " of " + std::to_string( clickable.size( ) ) +
 		          " clickable elements reached\n";
 		report += probe_text_fields( screen.m_document, click );
@@ -241,7 +259,8 @@ namespace p2sr {
 			report += "[p2sr] ui probe   turned the wheel over " + action_wanted + "\n";
 			m_context->ProcessMouseMove( static_cast< int >( target.x ), static_cast< int >( target.y ), 0 );
 			m_context->ProcessMouseWheel( notches, 0 );
-		} else if( target.x >= 0.0f ) {
+		}
+		else if( target.x >= 0.0f ) {
 			report += "[p2sr] ui probe   clicked " + click + "\n";
 			m_context->ProcessMouseMove( static_cast< int >( target.x ), static_cast< int >( target.y ), 0 );
 			m_context->ProcessMouseButtonDown( 0, 0 );

@@ -13,6 +13,7 @@ namespace p2sr {
 				// a map without a chapter sits in the chapter before it.
 				if( chapter == 0 )
 					chapter = m_count > 0 && m_maps[ m_count - 1 ].m_mode == mode ? m_maps[ m_count - 1 ].m_chapter : 1;
+
 				if( m_count < m_maps.size( ) )
 					m_maps[ m_count++ ] = { file, name, mode, chapter };
 			}
@@ -34,6 +35,7 @@ namespace p2sr {
 			game_map_list_t( ) noexcept {
 				for( const cm_mode_t mode : { cm_mode_t::single_player, cm_mode_t::coop } ) {
 					add_following( nullptr, mode );
+
 					for( const cm_map_t& chamber : cm_maps ) {
 						if( chamber.m_mode != mode )
 							continue;
@@ -53,6 +55,7 @@ namespace p2sr {
 		for( const transition_map_t& map : transition_maps )
 			if( std::strcmp( map.m_file, file ) == 0 )
 				return &map;
+
 		return nullptr;
 	}
 

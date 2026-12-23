@@ -66,7 +66,8 @@ namespace p2sr::savestates::arena {
 			bool push( const value_t& value ) {
 				if( m_count == m_capacity ) {
 					const std::size_t capacity = m_capacity ? m_capacity * 2 : 4096;
-					auto*             data     = static_cast< value_t* >( os::allocate_pages( capacity * sizeof( value_t ), os::protection_t::read_write ) );
+					auto*             data     = static_cast< value_t* >(
+                        os::allocate_pages( capacity * sizeof( value_t ), os::protection_t::read_write ) );
 					if( !data ) {
 						g_out_of_memory = true;
 						return false;
@@ -76,6 +77,7 @@ namespace p2sr::savestates::arena {
 						std::memcpy( data, m_data, m_count * sizeof( value_t ) );
 						os::free_pages( m_data, m_capacity * sizeof( value_t ) );
 					}
+
 					m_data     = data;
 					m_capacity = capacity;
 				}
@@ -133,6 +135,7 @@ namespace p2sr::savestates::arena {
 				value >>= 1;
 				++bit;
 			}
+
 			return bit;
 		}
 
@@ -145,6 +148,7 @@ namespace p2sr::savestates::arena {
 				value >>= 1;
 				++bit;
 			}
+
 			return bit;
 		}
 
@@ -152,6 +156,7 @@ namespace p2sr::savestates::arena {
 			if( size < small_size ) {
 				first  = 0;
 				second = size >> 4;
+
 				return;
 			}
 
@@ -167,6 +172,7 @@ namespace p2sr::savestates::arena {
 			header_t* head             = g_control->m_heads[ first ][ second ];
 			links( block )->m_next     = head;
 			links( block )->m_previous = nullptr;
+
 			if( head )
 				links( head )->m_previous = block;
 
@@ -179,16 +185,19 @@ namespace p2sr::savestates::arena {
 			std::uint32_t first{ };
 			std::uint32_t second{ };
 			mapping( block_size( block ), first, second );
+
 			links_t* link = links( block );
 			if( link->m_previous )
 				links( link->m_previous )->m_next = link->m_next;
 			else
 				g_control->m_heads[ first ][ second ] = link->m_next;
+
 			if( link->m_next )
 				links( link->m_next )->m_previous = link->m_previous;
 
 			if( !g_control->m_heads[ first ][ second ] ) {
 				g_control->m_second_bitmap[ first ] &= ~( 1u << second );
+
 				if( !g_control->m_second_bitmap[ first ] )
 					g_control->m_first_bitmap &= ~( 1u << first );
 			}
@@ -197,21 +206,25 @@ namespace p2sr::savestates::arena {
 		header_t* find_free( std::uint32_t need ) noexcept {
 			std::uint32_t size = need;
 			if( size >= small_size ) {
-				const std::uint32_t round = ( 1u << ( highest_bit( size ) - static_cast< int >( second_level_log ) ) ) - 1;
+				const std::uint32_t round = ( 1u << ( highest_bit( size ) - static_cast< int >( second_level_log ) ) ) -
+				                            1;
 				if( size > 0xffffffffu - round )
 					return nullptr;
+
 				size += round;
 			}
 
 			std::uint32_t first{ };
 			std::uint32_t second{ };
 			mapping( size, first, second );
+
 			if( first >= first_level_count )
 				return nullptr;
 
 			std::uint32_t second_map = g_control->m_second_bitmap[ first ] & ( ~0u << second );
 			if( !second_map ) {
-				const std::uint32_t first_map = first + 1 < 32 ? g_control->m_first_bitmap & ( ~0u << ( first + 1 ) ) : 0;
+				const std::uint32_t first_map = first + 1 < 32 ? g_control->m_first_bitmap & ( ~0u << ( first + 1 ) )
+				                                               : 0;
 				if( !first_map )
 					return nullptr;
 
@@ -230,6 +243,7 @@ namespace p2sr::savestates::arena {
 			std::uintptr_t want = ( end + commit_step - 1 ) & ~static_cast< std::uintptr_t >( commit_step - 1 );
 			if( want > g_reserve_end )
 				want = g_reserve_end;
+
 			if( want < end || !os::commit_pages( reinterpret_cast< void* >( g_commit_end ), want - g_commit_end ) )
 				return false;
 
@@ -240,12 +254,15 @@ namespace p2sr::savestates::arena {
 		// extend the heap by at least need bytes at the top. lock held.
 		bool grow( std::uint32_t need ) noexcept {
 			const std::uintptr_t old_top = g_control->m_top;
-			std::uintptr_t       delta   = ( static_cast< std::uintptr_t >( need ) + grow_min + 0xffff ) & ~static_cast< std::uintptr_t >( 0xffff );
-			std::uintptr_t       new_top = old_top + delta;
+			std::uintptr_t       delta   = ( static_cast< std::uintptr_t >( need ) + grow_min + 0xffff ) &
+			                       ~static_cast< std::uintptr_t >( 0xffff );
+
+			std::uintptr_t new_top = old_top + delta;
 			if( new_top + header_size > g_reserve_end ) {
 				delta = ( g_reserve_end - header_size - old_top ) & ~static_cast< std::uintptr_t >( alignment - 1 );
 				if( delta < need )
 					return false;
+
 				new_top = old_top + delta;
 			}
 
@@ -253,17 +270,20 @@ namespace p2sr::savestates::arena {
 				return false;
 
 			// the old sentinel becomes a free block.
-			header_t* block           = at( old_top );
-			block->m_size_flags       = static_cast< std::uint32_t >( delta ) | flag_free | ( block->m_size_flags & flag_previous_free );
+			header_t* block     = at( old_top );
+			block->m_size_flags = static_cast< std::uint32_t >( delta ) | flag_free |
+			                      ( block->m_size_flags & flag_previous_free );
 			header_t* sentinel        = at( new_top );
 			sentinel->m_size_flags    = flag_previous_free;
 			sentinel->m_previous_size = static_cast< std::uint32_t >( delta );
 			g_control->m_top          = static_cast< std::uint32_t >( new_top );
 			g_high                    = new_top;
+
 			if( block->m_size_flags & flag_previous_free ) {
 				header_t* previous = previous_block( block );
 				remove_free( previous );
-				previous->m_size_flags    = ( block_size( previous ) + static_cast< std::uint32_t >( delta ) ) | flag_free | ( previous->m_size_flags & flag_previous_free );
+				previous->m_size_flags = ( block_size( previous ) + static_cast< std::uint32_t >( delta ) ) |
+				                         flag_free | ( previous->m_size_flags & flag_previous_free );
 				sentinel->m_previous_size = block_size( previous );
 				block                     = previous;
 			}
@@ -277,6 +297,7 @@ namespace p2sr::savestates::arena {
 			const std::uint32_t size      = block_size( block );
 			const std::uint32_t remainder = size - need;
 			const std::uint32_t keep      = block->m_size_flags & flag_previous_free;
+
 			if( remainder >= min_block ) {
 				block->m_size_flags    = need | keep;
 				header_t* rest         = at( reinterpret_cast< std::uintptr_t >( block ) + need );
@@ -285,7 +306,8 @@ namespace p2sr::savestates::arena {
 				after->m_previous_size = remainder;
 				after->m_size_flags |= flag_previous_free;
 				insert_free( rest );
-			} else {
+			}
+			else {
 				block->m_size_flags = size | keep;
 				next_block( block )->m_size_flags &= ~flag_previous_free;
 			}
@@ -295,6 +317,7 @@ namespace p2sr::savestates::arena {
 		void release( header_t* block ) noexcept {
 			std::uint32_t size = block_size( block );
 			header_t*     next = at( reinterpret_cast< std::uintptr_t >( block ) + size );
+
 			if( block->m_size_flags & flag_previous_free ) {
 				header_t* previous = previous_block( block );
 				remove_free( previous );
@@ -315,7 +338,9 @@ namespace p2sr::savestates::arena {
 		}
 
 		std::uint32_t need_for( std::size_t size ) noexcept {
-			const auto need = static_cast< std::uint32_t >( ( size + header_size + alignment - 1 ) & ~static_cast< std::size_t >( alignment - 1 ) );
+			const auto need = static_cast< std::uint32_t >( ( size + header_size + alignment - 1 ) &
+			                                                ~static_cast< std::size_t >( alignment - 1 ) );
+
 			return need < min_block ? min_block : need;
 		}
 
@@ -328,6 +353,7 @@ namespace p2sr::savestates::arena {
 			if( !block ) {
 				if( !grow( need ) )
 					return nullptr;
+
 				block = find_free( need );
 				if( !block )
 					return nullptr;
@@ -335,6 +361,7 @@ namespace p2sr::savestates::arena {
 
 			remove_free( block );
 			take( block, need );
+
 			return block + 1;
 		}
 
@@ -354,8 +381,10 @@ namespace p2sr::savestates::arena {
 		// g_usable: the ranges free at the snapshot, plus the heap's growth since.
 		void build_usable_ranges( std::uintptr_t current_top ) {
 			g_usable.clear( );
+
 			for( std::size_t index = 0; index < g_snapshot_free.m_count; ++index )
 				g_usable.push( g_snapshot_free.m_data[ index ] );
+
 			if( current_top > g_snapshot_top ) {
 				if( g_usable.m_count && g_usable.m_data[ g_usable.m_count - 1 ].m_end == g_snapshot_top )
 					g_usable.m_data[ g_usable.m_count - 1 ].m_end = current_top;
@@ -367,6 +396,7 @@ namespace p2sr::savestates::arena {
 		void apply_deferred_locked( ) noexcept {
 			for( std::size_t index = 0; index < g_deferred.m_count; ++index )
 				release( g_deferred.m_data[ index ] );
+
 			g_deferred.clear( );
 		}
 
@@ -384,13 +414,16 @@ namespace p2sr::savestates::arena {
 		g_base        = reinterpret_cast< std::uintptr_t >( range );
 		g_reserve_end = g_base + reserve;
 		g_commit_end  = g_base;
+
 		if( !ensure_commit( g_base + 0x10000 ) )
 			return false;
 
 		g_control = reinterpret_cast< control_t* >( g_base );
 		std::memset( g_control, 0, sizeof( control_t ) );
+
 		// the first payload on a 16-byte boundary.
 		g_heap_start = ( ( g_base + sizeof( control_t ) + 63 ) & ~static_cast< std::uintptr_t >( 63 ) ) + header_size;
+
 		// only the sentinel; the first allocation grows the heap.
 		header_t* sentinel        = at( g_heap_start );
 		sentinel->m_previous_size = 0;
@@ -398,6 +431,7 @@ namespace p2sr::savestates::arena {
 		g_control->m_top          = static_cast< std::uint32_t >( g_heap_start );
 		g_low                     = g_heap_start;
 		g_high                    = g_heap_start;
+
 		return true;
 	}
 
@@ -438,11 +472,13 @@ namespace p2sr::savestates::arena {
 		const std::uint32_t current = block_size( block ) - header_size;
 		if( size <= current )
 			return pointer;
+
 		if( size > 0x7fff0000u )
 			return nullptr;
 
 		const std::uint32_t           need = need_for( size );
 		std::lock_guard< std::mutex > guard{ g_lock };
+
 		// grow in place into a free neighbour, unless a snapshot froze it.
 		if( !( block->m_size_flags & flag_frozen ) ) {
 			header_t* next = next_block( block );
@@ -451,6 +487,7 @@ namespace p2sr::savestates::arena {
 				const std::uint32_t keep      = block->m_size_flags & flag_previous_free;
 				const std::uint32_t remainder = total - need;
 				remove_free( next );
+
 				if( remainder >= min_block ) {
 					block->m_size_flags    = need | keep;
 					header_t* rest         = at( reinterpret_cast< std::uintptr_t >( block ) + need );
@@ -459,10 +496,12 @@ namespace p2sr::savestates::arena {
 					after->m_previous_size = remainder;
 					after->m_size_flags |= flag_previous_free;
 					insert_free( rest );
-				} else {
+				}
+				else {
 					block->m_size_flags = total | keep;
 					at( reinterpret_cast< std::uintptr_t >( block ) + total )->m_size_flags &= ~flag_previous_free;
 				}
+
 				return pointer;
 			}
 		}
@@ -472,6 +511,7 @@ namespace p2sr::savestates::arena {
 			std::memcpy( moved, pointer, current );
 			free_locked( pointer );
 		}
+
 		return moved;
 	}
 
@@ -490,6 +530,7 @@ namespace p2sr::savestates::arena {
 	stats_t stats( ) {
 		stats_t                       out{ };
 		std::lock_guard< std::mutex > guard{ g_lock };
+
 		if( !g_control )
 			return out;
 
@@ -498,22 +539,27 @@ namespace p2sr::savestates::arena {
 		while( block < top && block_size( block ) ) {
 			if( block->m_size_flags & flag_free ) {
 				++out.m_free_blocks;
-			} else {
+			}
+			else {
 				++out.m_used_blocks;
 				out.m_used_bytes += block_size( block );
+
 				if( block->m_size_flags & flag_frozen )
 					++out.m_frozen_blocks;
 			}
+
 			block = next_block( block );
 		}
 
 		out.m_heap_bytes = g_control->m_top - g_heap_start;
 		out.m_committed  = g_commit_end - g_base;
+
 		return out;
 	}
 
 	bool check( char* error, std::size_t size ) {
 		std::lock_guard< std::mutex > guard{ g_lock };
+
 		if( !g_control ) {
 			std::snprintf( error, size, "no arena" );
 			return false;
@@ -526,15 +572,20 @@ namespace p2sr::savestates::arena {
 		std::size_t     free_walked   = 0;
 		while( block < top ) {
 			const std::uint32_t length = block_size( block );
-			if( length < min_block || reinterpret_cast< std::uintptr_t >( block ) + length > reinterpret_cast< std::uintptr_t >( top ) ) {
+			if( length < min_block ||
+			    reinterpret_cast< std::uintptr_t >( block ) + length > reinterpret_cast< std::uintptr_t >( top ) ) {
 				std::snprintf( error, size, "bad block size %u at %p", length, static_cast< void* >( block ) );
 				return false;
 			}
-			if( ( length & ( alignment - 1 ) ) || ( ( reinterpret_cast< std::uintptr_t >( block ) + header_size ) & ( alignment - 1 ) ) ) {
+
+			if( ( length & ( alignment - 1 ) ) ||
+			    ( ( reinterpret_cast< std::uintptr_t >( block ) + header_size ) & ( alignment - 1 ) ) ) {
 				std::snprintf( error, size, "misaligned block at %p", static_cast< void* >( block ) );
 				return false;
 			}
-			if( ( ( block->m_size_flags & flag_previous_free ) != 0 ) != previous_free || ( previous_free && block->m_previous_size != previous_size ) ) {
+
+			if( ( ( block->m_size_flags & flag_previous_free ) != 0 ) != previous_free ||
+			    ( previous_free && block->m_previous_size != previous_size ) ) {
 				std::snprintf( error, size, "previous block mismatch at %p", static_cast< void* >( block ) );
 				return false;
 			}
@@ -557,6 +608,7 @@ namespace p2sr::savestates::arena {
 		}
 
 		std::size_t free_listed = 0;
+
 		for( std::uint32_t first = 0; first < first_level_count; ++first ) {
 			for( std::uint32_t second = 0; second < second_level_count; ++second ) {
 				header_t*  entry = g_control->m_heads[ first ][ second ];
@@ -570,8 +622,9 @@ namespace p2sr::savestates::arena {
 					std::uint32_t entry_first{ };
 					std::uint32_t entry_second{ };
 					mapping( block_size( entry ), entry_first, entry_second );
-					if( !( entry->m_size_flags & flag_free ) || entry_first != first || entry_second != second || links( entry )->m_previous != previous ||
-					    ++free_listed > free_walked ) {
+
+					if( !( entry->m_size_flags & flag_free ) || entry_first != first || entry_second != second ||
+					    links( entry )->m_previous != previous || ++free_listed > free_walked ) {
 						std::snprintf( error, size, "bad free list entry %p", static_cast< void* >( entry ) );
 						return false;
 					}
@@ -580,12 +633,15 @@ namespace p2sr::savestates::arena {
 		}
 
 		if( free_listed != free_walked ) {
-			std::snprintf( error, size, "%u free blocks, %u listed", static_cast< unsigned >( free_walked ), static_cast< unsigned >( free_listed ) );
+			std::snprintf( error, size, "%u free blocks, %u listed", static_cast< unsigned >( free_walked ),
+			               static_cast< unsigned >( free_listed ) );
+
 			return false;
 		}
 
 		if( size )
 			error[ 0 ] = '\0';
+
 		return true;
 	}
 
@@ -600,9 +656,11 @@ namespace p2sr::savestates::arena {
 				block->m_size_flags &= ~flag_frozen;
 				const auto start = reinterpret_cast< std::uintptr_t >( block );
 				g_snapshot_free.push( range_t{ start, start + block_size( block ) } );
-			} else {
+			}
+			else {
 				block->m_size_flags |= flag_frozen;
 			}
+
 			block = next_block( block );
 		}
 
@@ -614,12 +672,14 @@ namespace p2sr::savestates::arena {
 
 		g_snapshot_top = g_control->m_top;
 		g_snapshot     = true;
+
 		return g_snapshot_top + header_size;
 	}
 
 	const range_t* snapshot_free_ranges( std::size_t& count, std::uintptr_t& top ) noexcept {
 		count = g_snapshot_free.m_count;
 		top   = g_snapshot_top;
+
 		return g_snapshot_free.m_data;
 	}
 
@@ -638,25 +698,31 @@ namespace p2sr::savestates::arena {
 		const std::uintptr_t current_top = g_control->m_top;
 		g_out_of_memory                  = false;
 		g_snapshot_free.clear( );
+
 		for( std::size_t index = 0; index < count; ++index )
 			g_snapshot_free.push( free_ranges[ index ] );
+
 		g_snapshot_top = top;
 		g_snapshot     = true;
+
 		// the frees of the timeline being replaced.
 		g_deferred.clear( );
 		build_usable_ranges( current_top > top ? current_top : top );
+
 		return !g_out_of_memory;
 	}
 
 	bool collect_zombies( ) {
 		g_out_of_memory = false;
 		build_usable_ranges( g_control->m_top );
+
 		// every usable range must still be a run of whole blocks.
 		for( std::size_t index = 0; index < g_usable.m_count; ++index ) {
 			header_t*       block = at( g_usable.m_data[ index ].m_start );
 			header_t* const end   = at( g_usable.m_data[ index ].m_end );
 			while( block < end && block_size( block ) )
 				block = next_block( block );
+
 			if( block != end )
 				return false;
 		}
@@ -664,10 +730,13 @@ namespace p2sr::savestates::arena {
 		return !g_out_of_memory;
 	}
 
-	std::size_t written_pages( std::uintptr_t start, std::uintptr_t end, std::uintptr_t* out, std::size_t max, bool& overflow ) {
+	std::size_t written_pages( std::uintptr_t start, std::uintptr_t end, std::uintptr_t* out, std::size_t max,
+	                           bool& overflow ) {
 		overflow = false;
+
 		if( end > g_commit_end )
 			end = g_commit_end;
+
 		if( end <= start )
 			return 0;
 
@@ -685,6 +754,7 @@ namespace p2sr::savestates::arena {
 		std::memset( g_control->m_heads, 0, sizeof( g_control->m_heads ) );
 		g_control->m_first_bitmap = 0;
 		g_control->m_top          = static_cast< std::uint32_t >( current_top );
+
 		for( std::size_t index = 0; index < g_usable.m_count; ++index ) {
 			const range_t range = g_usable.m_data[ index ];
 			header_t*     block = at( range.m_start );
@@ -694,8 +764,10 @@ namespace p2sr::savestates::arena {
 			// the block after the range: the sentinel at the top, else a frozen
 			// block of the image.
 			header_t* after = at( range.m_end );
+
 			if( range.m_end == current_top )
 				after->m_size_flags = 0;
+
 			after->m_size_flags |= flag_previous_free;
 			after->m_previous_size = static_cast< std::uint32_t >( range.m_end - range.m_start );
 		}
@@ -707,8 +779,10 @@ namespace p2sr::savestates::arena {
 		g_high = current_top;
 		g_deferred.clear( );
 		os::reset_written( reinterpret_cast< void* >( g_base ), g_commit_end - g_base );
+
 		if( size )
 			error[ 0 ] = '\0';
+
 		return true;
 	}
 

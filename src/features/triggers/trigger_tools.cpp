@@ -31,6 +31,7 @@ namespace p2sr::triggers {
 
 			const float dp   = height / 900.0f;
 			const float half = ( 34.0f + 7.0f * static_cast< float >( std::strlen( text ) ) ) * dp / 2.0f;
+
 			return x >= label_x - half && x <= label_x + half && y >= label_y - 32.0f * dp && y <= label_y - 6.0f * dp;
 		}
 
@@ -47,6 +48,7 @@ namespace p2sr::triggers {
 
 	bool TriggerTools::install( const tools_sources_t& sources ) {
 		remove( );
+
 		if( !sources.m_events || !sources.m_state || !sources.m_user_data )
 			return false;
 
@@ -54,6 +56,7 @@ namespace p2sr::triggers {
 		bool ok   = sources.m_events->add_listener< map_loaded_event_t >( &on_map_loaded, this ) &&
 		          sources.m_events->add_listener< level_start_event_t >( &on_level_start, this ) &&
 		          sources.m_events->add_listener< level_end_event_t >( &on_level_end, this );
+
 		if( Config* config = sources.m_config ) {
 			setting_info_t info{ };
 			info.m_name        = every_trigger_setting;
@@ -68,10 +71,12 @@ namespace p2sr::triggers {
 			m_listening        = config->add_listener( &on_setting, this );
 			ok                 = ok && m_every_setting != invalid_setting && m_listening;
 		}
+
 		if( sources.m_ui )
 			ok = ok && bind_panel( );
 
 		m_installed = true;
+
 		if( !ok )
 			remove( );
 
@@ -84,20 +89,27 @@ namespace p2sr::triggers {
 
 		if( m_logging )
 			m_sources.m_events->remove_listener< entity_input_event_t >( &on_entity_input, this );
+
 		m_sources.m_events->remove_listener< map_loaded_event_t >( &on_map_loaded, this );
 		m_sources.m_events->remove_listener< level_start_event_t >( &on_level_start, this );
 		m_sources.m_events->remove_listener< level_end_event_t >( &on_level_end, this );
+
 		if( m_listening && m_sources.m_config )
 			m_sources.m_config->remove_listener( &on_setting, this );
+
 		if( m_drawn && m_sources.m_draw )
 			m_sources.m_draw->clear( draw_layer_t::triggers );
+
 		if( m_sources.m_draw )
 			m_sources.m_draw->set_label_shade( shade_side_t::none, 0.0f );
+
 		m_share.unbind( );
+
 		if( m_model != invalid_model ) {
 			m_sources.m_ui->close( screen_id );
 			m_sources.m_ui->destroy_model( m_model );
 		}
+
 		m_editor.end( );
 		m_inputs.clear( );
 		forget_entities( );
@@ -116,11 +128,13 @@ namespace p2sr::triggers {
 
 	void TriggerTools::set_editor_enabled( bool enabled ) {
 		m_editor_enabled.store( enabled, std::memory_order_relaxed );
+
 		if( enabled || !m_editor.editing( ) )
 			return;
 
 		const bool dirty = m_editor.dirty( );
 		stop( );
+
 		if( dirty )
 			say( "The trigger editor was switched off: unsaved trigger edits were dropped." );
 	}
@@ -139,6 +153,7 @@ namespace p2sr::triggers {
 	bool TriggerTools::allowed( ) {
 		if( !m_installed )
 			return false;
+
 		if( m_editor_enabled.load( std::memory_order_relaxed ) )
 			return true;
 
@@ -154,8 +169,10 @@ namespace p2sr::triggers {
 	bool TriggerTools::begin( ) {
 		if( m_editor.editing( ) )
 			return true;
+
 		if( !allowed( ) )
 			return false;
+
 		if( !m_map[ 0 ] ) {
 			say( "Load a map to edit its split triggers." );
 			return false;
@@ -165,16 +182,19 @@ namespace p2sr::triggers {
 		trigger_set_t   set;
 		std::string     error;
 		std::error_code exists_error;
+
 		if( load_for_map( m_sources.m_user_data, m_map, set, error ) ) {
 			const bool user = std::filesystem::is_regular_file(
 			    std::filesystem::u8path( user_path( m_sources.m_user_data, m_map ) ), exists_error );
 			m_editor.begin( m_map, &set, user ? set_origin_t::user : set_origin_t::base );
-		} else if( error.empty( ) )
+		}
+		else if( error.empty( ) )
 			m_editor.begin( m_map, nullptr, set_origin_t::none );
 		else {
 			// a broken file is shown rather than replaced by an empty set.
 			say( ( "Your set for this map can't be read; fix it or revert it on the Triggers page: " + error )
 			         .c_str( ) );
+
 			return false;
 		}
 
@@ -185,16 +205,20 @@ namespace p2sr::triggers {
 		// the inputs that fire from now on can become splits.
 		if( !m_logging )
 			m_logging = m_sources.m_events->add_listener< entity_input_event_t >( &on_entity_input, this );
+
 		m_message[ 0 ] = '\0';
 		redraw( );
 		publish( );
+
 		return true;
 	}
 
 	bool TriggerTools::edit( ) {
 		const bool editing = m_editor.editing( );
+
 		if( !begin( ) )
 			return false;
+
 		if( editing ) {
 			load_entities( );
 			redraw( );
@@ -206,8 +230,10 @@ namespace p2sr::triggers {
 	void TriggerTools::stop( ) {
 		m_stop_prompt = false;
 		m_share.close( );
+
 		if( m_logging )
 			m_sources.m_events->remove_listener< entity_input_event_t >( &on_entity_input, this );
+
 		m_logging = false;
 		m_drag    = handle_t::count;
 		m_editor.end( );
@@ -225,8 +251,10 @@ namespace p2sr::triggers {
 		// the prompt takes the place of the panel's buttons.
 		m_share.close( );
 		m_stop_prompt = true;
+
 		if( m_model != invalid_model )
 			m_sources.m_ui->dirty( m_model, "stop_prompt" );
+
 		return false;
 	}
 
@@ -235,14 +263,18 @@ namespace p2sr::triggers {
 			return;
 
 		m_stop_prompt = false;
+
 		if( m_model != invalid_model )
 			m_sources.m_ui->dirty( m_model, "stop_prompt" );
+
 		// a save that fails says why and keeps the edit.
 		if( answer == stop_answer_t::save && save( ) ) {
 			stop( );
+
 			if( m_model != invalid_model )
 				m_sources.m_ui->toast( "Trigger set saved; the next attempt uses it.", toast_t::info );
-		} else if( answer == stop_answer_t::discard )
+		}
+		else if( answer == stop_answer_t::discard )
 			stop( );
 	}
 
@@ -254,18 +286,21 @@ namespace p2sr::triggers {
 		std::string label = m_editor.undo_label( );
 		if( !label.empty( ) && label[ 0 ] >= 'A' && label[ 0 ] <= 'Z' )
 			label[ 0 ] = static_cast< char >( label[ 0 ] - 'A' + 'a' );
+
 		m_editor.undo( );
 		m_drag    = handle_t::count;
 		m_clicked = -1;
 		say( ( "Undone: " + label + "." ).c_str( ) );
 		redraw( );
 		publish( );
+
 		return true;
 	}
 
 	bool TriggerTools::drop_zone( ) {
 		if( !begin( ) )
 			return false;
+
 		if( !m_editor.add_zone( m_sources.m_state->m_player.m_position ) ) {
 			say( "The set is full; remove a rule first." );
 			return false;
@@ -278,6 +313,7 @@ namespace p2sr::triggers {
 	bool TriggerTools::add_crouch_fly( ) {
 		if( !begin( ) )
 			return false;
+
 		if( !m_editor.add_crouch_fly( ) ) {
 			say( "The set is full; remove a rule first." );
 			return false;
@@ -304,6 +340,7 @@ namespace p2sr::triggers {
 		// the name field keeps what is typed; the list and the label follow.
 		redraw( );
 		publish( );
+
 		return true;
 	}
 
@@ -323,6 +360,7 @@ namespace p2sr::triggers {
 
 		redraw( );
 		publish_selection( );
+
 		return true;
 	}
 
@@ -333,6 +371,7 @@ namespace p2sr::triggers {
 
 		redraw( );
 		publish( );
+
 		return true;
 	}
 
@@ -342,17 +381,20 @@ namespace p2sr::triggers {
 			return false;
 
 		const std::string name = m_editor.set( ).m_rules[ static_cast< std::size_t >( selected ) ].m_name;
+
 		if( !m_editor.remove( static_cast< std::size_t >( selected ) ) )
 			return false;
 
 		say( ( "Removed " + name + ". Undo or Ctrl+Z puts it back." ).c_str( ) );
 		redraw( );
 		publish( );
+
 		return true;
 	}
 
 	bool TriggerTools::inputs_available( const char*& reason ) const noexcept {
 		reason = "";
+
 		if( m_sources.m_events && m_sources.m_events->available( event_t::entity_input ) )
 			return true;
 
@@ -372,6 +414,7 @@ namespace p2sr::triggers {
 			say( reason );
 			return false;
 		}
+
 		if( !m_editor.editing( ) || index >= m_inputs.count( ) || !m_editor.add_input( m_inputs.newest( index ) ) ) {
 			say( "That input can't become a split (the set may be full)." );
 			return false;
@@ -383,6 +426,7 @@ namespace p2sr::triggers {
 
 	bool TriggerTools::save( ) {
 		std::string error;
+
 		if( !m_editor.editing( ) || !m_editor.save( m_sources.m_user_data, error ) ) {
 			say( error.empty( ) ? "Nothing is being edited." : ( "Not saved: " + error ).c_str( ) );
 			return false;
@@ -391,9 +435,11 @@ namespace p2sr::triggers {
 		// test at once: the matcher and the view read the saved file again.
 		if( m_sources.m_reload )
 			m_sources.m_reload( m_sources.m_context );
+
 		load_view( );
 		say( "Saved to your own set; the next attempt uses it." );
 		publish( );
+
 		return true;
 	}
 
@@ -401,29 +447,34 @@ namespace p2sr::triggers {
 
 	void TriggerTools::press( float x, float y ) {
 		m_drag = handle_t::count;
+
 		// the zones hold still while the Share panel shows.
 		if( m_share.showing( ) )
 			return;
 
 		view_matrix_t view{ };
 		float         width{ };
-		float         height{ };
+
+		float height{ };
 		if( !m_editor.editing( ) || !m_sources.m_view || !m_sources.m_view( m_sources.m_context, view, width, height ) )
 			return;
 
 		// a handle of the selected zone first, else what is there is selected.
 		if( const zone_t* zone = m_editor.selected_zone( ) )
 			m_drag = pick_handle( *zone, view, width, height, x, y, handle_pick_radius );
+
 		if( m_drag != handle_t::count )
 			return;
 
 		m_editor.seal( );
 		quiet( );
 		select_at( view, width, height, x, y );
+
 		// on the zone's centre, the same press moves it.
 		const zone_t* zone = m_editor.selected_zone( );
 		if( zone && pick_handle( *zone, view, width, height, x, y, handle_pick_radius ) == handle_t::centre )
 			m_drag = handle_t::centre;
+
 		redraw( );
 		publish( );
 	}
@@ -436,14 +487,17 @@ namespace p2sr::triggers {
 		std::int32_t clicked{ -1 };
 		float        nearest{ 1e9f };
 		bool         on_label{ };
+
 		// labels are drawn over the boxes, so one there wins; then the nearer.
 		const auto consider = [ & ]( const zone_t& box, const char* label, std::int32_t its_rule,
 		                             std::int32_t entity ) {
 			const vector_t top{ box.m_center.m_x, box.m_center.m_y, box.m_center.m_z + box.m_size.m_z / 2.0f };
 			float          distance{ -1.0f };
-			const bool     labelled = label && label_covers( top, label, view, width, height, x, y, distance );
+
+			const bool labelled = label && label_covers( top, label, view, width, height, x, y, distance );
 			if( !labelled )
 				distance = ray ? zone_distance( box, origin, direction ) : -1.0f;
+
 			if( distance < 0.0f || ( on_label && !labelled ) || ( on_label == labelled && distance >= nearest ) )
 				return;
 
@@ -459,8 +513,10 @@ namespace p2sr::triggers {
 			if( has_zone( candidate.m_kind ) )
 				consider( candidate.m_zone, candidate.m_name.c_str( ), static_cast< std::int32_t >( index ), -1 );
 		}
+
 		for( const map_pick_t& pick : m_picks ) {
 			const bool tied = pick.m_rule >= 0 && static_cast< std::size_t >( pick.m_rule ) < set.m_rules.size( );
+
 			if( pick.m_entity < m_entities.m_entities.size( ) )
 				consider( entity_zone( m_entities.m_entities[ pick.m_entity ] ),
 				          tied ? set.m_rules[ static_cast< std::size_t >( pick.m_rule ) ].m_name.c_str( ) : nullptr,
@@ -476,6 +532,7 @@ namespace p2sr::triggers {
 		view_matrix_t view{ };
 		float         width{ };
 		float         height{ };
+
 		if( m_drag == handle_t::count || !current || !m_sources.m_view ||
 		    !m_sources.m_view( m_sources.m_context, view, width, height ) )
 			return;
@@ -483,6 +540,7 @@ namespace p2sr::triggers {
 		vector_t origin{ };
 		vector_t direction{ };
 		zone_t   zone = *current;
+
 		if( !screen_ray( view, x, y, width, height, origin, direction ) ||
 		    !drag_handle( zone, m_drag, origin, direction ) )
 			return;
@@ -504,7 +562,8 @@ namespace p2sr::triggers {
 		const zone_t* zone = m_editor.selected_zone( );
 		view_matrix_t view{ };
 		float         width{ };
-		float         height{ };
+
+		float height{ };
 		if( !zone || !name || !m_sources.m_view || !m_sources.m_view( m_sources.m_context, view, width, height ) )
 			return false;
 
@@ -527,6 +586,7 @@ namespace p2sr::triggers {
 	void TriggerTools::load_view( ) {
 		m_view_set    = { };
 		m_view_loaded = false;
+
 		if( !m_view_enabled.load( std::memory_order_relaxed ) || !m_map[ 0 ] )
 			return;
 
@@ -553,6 +613,7 @@ namespace p2sr::triggers {
 	void TriggerTools::stop_waiting( ) {
 		if( m_waiting )
 			m_sources.m_events->remove_listener< frame_event_t >( &on_frame, this );
+
 		m_waiting = false;
 	}
 
@@ -575,10 +636,12 @@ namespace p2sr::triggers {
 		const bool editing = m_editor.editing( );
 		const bool viewing = m_view_enabled.load( std::memory_order_relaxed ) &&
 		                     ( m_view_loaded || ( m_every && m_entities_read ) );
+
 		// off: the overlay is cleared once and then left alone.
 		if( !editing && !viewing ) {
 			if( m_drawn )
 				draw->clear( draw_layer_t::triggers );
+
 			m_drawn = false;
 			return;
 		}
@@ -590,10 +653,12 @@ namespace p2sr::triggers {
 		const std::int32_t   selected = editing ? m_editor.selected( ) : -1;
 		draw_set( *draw, set, selected, editing );
 		m_picks.clear( );
+
 		if( m_entities_read ) {
 			pick_map_triggers( set, m_entities, m_every, m_picks );
 			draw_map_triggers( *draw, set, m_entities, m_picks, selected );
 		}
+
 		m_drawn = true;
 	}
 
@@ -609,11 +674,14 @@ namespace p2sr::triggers {
 		if( tools.m_editor.editing( ) && !same ) {
 			const bool dirty = tools.m_editor.dirty( );
 			tools.stop( );
+
 			if( dirty )
 				tools.say( "The map changed: unsaved trigger edits were dropped." );
 		}
+
 		if( !same )
 			tools.m_inputs.clear( );
+
 		// the entities are read again once the level starts.
 		tools.forget_entities( );
 		tools.load_view( );
@@ -626,6 +694,7 @@ namespace p2sr::triggers {
 		// editor are off.
 		auto& tools           = *static_cast< TriggerTools* >( context );
 		tools.m_level_running = true;
+
 		if( !tools.m_view_enabled.load( std::memory_order_relaxed ) && !tools.m_editor.editing( ) )
 			return;
 
@@ -636,6 +705,7 @@ namespace p2sr::triggers {
 	void TriggerTools::on_frame( void* context, const frame_event_t& event ) {
 		// only while a read waits for the server's first frame of the level.
 		auto& tools = *static_cast< TriggerTools* >( context );
+
 		if( !event.m_state->m_server_visible )
 			return;
 
@@ -650,8 +720,10 @@ namespace p2sr::triggers {
 			return;
 
 		tools.m_every = tools.m_sources.m_config->toggle( setting );
+
 		if( !tools.m_entities_read )
 			tools.load_entities( );
+
 		tools.redraw( );
 	}
 
@@ -661,6 +733,7 @@ namespace p2sr::triggers {
 		auto& tools = *static_cast< TriggerTools* >( context );
 		if( tools.m_drawn && tools.m_sources.m_draw )
 			tools.m_sources.m_draw->clear( draw_layer_t::triggers );
+
 		tools.m_drawn         = false;
 		tools.m_level_running = false;
 		tools.forget_entities( );
@@ -669,12 +742,14 @@ namespace p2sr::triggers {
 	void TriggerTools::on_entity_input( void* context, const entity_input_event_t& event ) {
 		auto& tools = *static_cast< TriggerTools* >( context );
 		tools.m_inputs.add( event );
+
 		// the panel follows only while it shows, and the rows with theirs.
 		if( tools.m_model == invalid_model || !tools.m_sources.m_ui->showing( screen_id ) )
 			return;
 
 		tools.publish_inputs( );
 		tools.m_sources.m_ui->dirty( tools.m_model, "input_total" );
+
 		if( tools.m_inputs_open )
 			tools.m_sources.m_ui->dirty( tools.m_model, "inputs" );
 	}

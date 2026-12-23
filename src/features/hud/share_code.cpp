@@ -40,10 +40,13 @@ namespace p2sr::share {
 		int sextet( char character ) noexcept {
 			if( character >= 'A' && character <= 'Z' )
 				return character - 'A';
+
 			if( character >= 'a' && character <= 'z' )
 				return character - 'a' + 26;
+
 			if( character >= '0' && character <= '9' )
 				return character - '0' + 52;
+
 			if( character == '-' )
 				return 62;
 
@@ -53,6 +56,7 @@ namespace p2sr::share {
 		// the code's parts between the dots.
 		std::vector< std::string > split( const std::string& text ) {
 			std::vector< std::string > parts( 1 );
+
 			for( const char character : text ) {
 				if( character == '.' )
 					parts.emplace_back( );
@@ -76,6 +80,7 @@ namespace p2sr::share {
 			char text[ 16 ];
 			std::snprintf( text, sizeof( text ), "%08x",
 			               static_cast< unsigned >( crc32( payload.data( ), payload.size( ) ) ) );
+
 			return text;
 		}
 
@@ -102,6 +107,7 @@ namespace p2sr::share {
 		std::uint32_t bits{ };
 		int           count{ };
 		out.reserve( ( bytes.size( ) * 4 + 2 ) / 3 );
+
 		for( const char byte : bytes ) {
 			bits = ( bits << 8 ) | static_cast< unsigned char >( byte );
 			count += 8;
@@ -110,6 +116,7 @@ namespace p2sr::share {
 				out += alphabet[ ( bits >> count ) & 0x3F ];
 			}
 		}
+
 		if( count > 0 )
 			out += alphabet[ ( bits << ( 6 - count ) ) & 0x3F ];
 
@@ -118,20 +125,24 @@ namespace p2sr::share {
 
 	bool base64_decode( const std::string& text, std::string& bytes ) {
 		bytes.clear( );
+
 		// a last group of one character holds no whole byte.
 		if( text.size( ) % 4 == 1 )
 			return false;
 
 		std::uint32_t bits{ };
 		int           count{ };
+
 		for( const char character : text ) {
 			const int value = sextet( character );
 			if( value < 0 ) {
 				bytes.clear( );
 				return false;
 			}
+
 			bits = ( bits << 6 ) | static_cast< std::uint32_t >( value );
 			count += 6;
+
 			if( count >= 8 ) {
 				count -= 8;
 				bytes += static_cast< char >( ( bits >> count ) & 0xFF );
@@ -157,10 +168,12 @@ namespace p2sr::share {
 		found_version = 0;
 
 		std::string code;
+
 		for( const char character : text ) {
 			if( character != ' ' && character != '\t' && character != '\r' && character != '\n' && character != '`' )
 				code += character;
 		}
+
 		if( code.empty( ) )
 			return decode_t::empty;
 
@@ -172,8 +185,10 @@ namespace p2sr::share {
 			if( parts[ 1 ] == kinds[ index ].m_name )
 				found_kind = static_cast< kind_t >( index );
 		}
+
 		if( found_kind == kind_t::count )
 			return decode_t::not_code;
+
 		if( found_kind != kind )
 			return decode_t::wrong_kind;
 
@@ -181,8 +196,10 @@ namespace p2sr::share {
 		// the version is judged before the rest.
 		if( !read_version( parts[ 2 ], found_version ) )
 			return decode_t::damaged;
+
 		if( found_version > version )
 			return decode_t::newer;
+
 		if( parts.size( ) != 5 || !base64_decode( parts[ 3 ], payload ) || check_text( payload ) != parts[ 4 ] ) {
 			payload.clear( );
 			return decode_t::damaged;
@@ -195,6 +212,7 @@ namespace p2sr::share {
 		const kind_info_t* wanted = info( kind );
 		const kind_info_t* found  = info( found_kind );
 		const std::string  label  = wanted ? wanted->m_label : "share";
+
 		switch( result ) {
 		case decode_t::ok:
 			return { };
@@ -206,6 +224,7 @@ namespace p2sr::share {
 			if( found )
 				return "That's a " + std::string{ found->m_label } + ", not a " + label + ". Import it in " +
 				       found->m_editor + ".";
+
 			return "That isn't a " + label + " code. Copy the whole code and try again.";
 		case decode_t::newer:
 			return upper_first( "this " + label ) +
@@ -229,6 +248,7 @@ namespace p2sr::share {
 	std::string file_stem( const std::string& name ) {
 		constexpr std::size_t max_stem{ 48 };
 		std::string           stem;
+
 		for( const char character : name ) {
 			if( stem.size( ) >= max_stem )
 				break;
@@ -259,11 +279,13 @@ namespace p2sr::share {
 		fs::create_directories( fs::u8path( shared ), error );
 
 		const std::string stem = file_stem( name );
+
 		for( int number = 1; number < 1000; ++number ) {
 			const std::string candidate = shared + "/" + stem + ( number > 1 ? " " + std::to_string( number ) : "" ) +
 			                              suffix;
 			if( fs::exists( fs::u8path( candidate ), error ) )
 				continue;
+
 			if( !write_file( candidate, code + "\n" ) )
 				return false;
 
@@ -283,6 +305,7 @@ namespace p2sr::share {
 		std::error_code              error;
 		const std::string            ending{ suffix };
 		const fs::directory_iterator end;
+
 		for( fs::directory_iterator entry{ fs::u8path( folder( user_data ) ), error }; !error && entry != end;
 		     entry.increment( error ) ) {
 			if( !entry->is_regular_file( error ) )
@@ -300,6 +323,7 @@ namespace p2sr::share {
 		std::sort( files.begin( ), files.end( ), []( const file_t& a, const file_t& b ) {
 			return a.m_time != b.m_time ? a.m_time > b.m_time : a.m_name < b.m_name;
 		} );
+
 		if( files.size( ) > max )
 			files.resize( max );
 

@@ -20,9 +20,12 @@ namespace p2sr {
 	float crosshair_scale_for( int pixels, int stock_pixels, int reference_height, int screen_height ) noexcept {
 		if( pixels <= 0 || stock_pixels <= 0 )
 			return 1.0f;
+
 		const float scale = static_cast< float >( pixels ) / static_cast< float >( stock_pixels );
+
 		if( reference_height <= 0 || screen_height <= 0 )
 			return scale;
+
 		return scale * static_cast< float >( screen_height ) / static_cast< float >( reference_height );
 	}
 
@@ -30,6 +33,7 @@ namespace p2sr {
 		const auto pixels = [ scale ]( std::int32_t value ) {
 			return static_cast< std::int32_t >( std::lround( static_cast< float >( value ) * scale ) );
 		};
+
 		return { pixels( stock.m_dot_gap ), pixels( stock.m_bracket_x ), pixels( stock.m_bracket_y ),
 		         stock.m_bracket_scale * scale };
 	}
@@ -53,8 +57,10 @@ namespace p2sr {
 
 		const std::ptrdiff_t xrefs[]{ game->xref_crosshair_dot_gap, game->xref_crosshair_bracket_x,
 		                              game->xref_crosshair_bracket_y, game->xref_crosshair_bracket_scale };
+
 		for( std::size_t index = 0; index < m_fields.size( ); ++index ) {
 			m_fields[ index ] = apply_scheme.operand< std::int32_t >( xrefs[ index ] );
+
 			// a field of a panel, not past a few kilobytes into it.
 			if( m_fields[ index ] <= 0 || m_fields[ index ] > 0x1000 )
 				return false;
@@ -64,10 +70,12 @@ namespace p2sr {
 		m_panels     = { };
 		m_reported   = -1.0f;
 		m_instance   = this;
+
 		if( !m_apply_scheme.install( slot, reinterpret_cast< void* >( &ApplySchemeSettings ) ) ) {
 			remove( );
 			return false;
 		}
+
 		// a row or hidden brackets set before the fixes installed (a saved
 		// setting at start-up) reach the panels built before then.
 		refresh( );
@@ -80,6 +88,7 @@ namespace p2sr {
 		m_apply_scheme.remove( );
 		m_panels     = { };
 		m_interfaces = nullptr;
+
 		if( m_instance == this )
 			m_instance = nullptr;
 	}
@@ -92,6 +101,7 @@ namespace p2sr {
 	void CrosshairScale::set_reference_height( int height ) {
 		if( m_reference == height )
 			return;
+
 		m_reference = height;
 		refresh( );
 	}
@@ -99,6 +109,7 @@ namespace p2sr {
 	void CrosshairScale::set_hide_brackets( bool hide ) {
 		if( m_hide_brackets == hide )
 			return;
+
 		m_hide_brackets = hide;
 		refresh( );
 	}
@@ -106,13 +117,16 @@ namespace p2sr {
 	void CrosshairScale::refresh( ) {
 		if( !installed( ) )
 			return;
+
 		bool written = false;
+
 		for( const panel_t& panel : m_panels ) {
 			if( panel.m_panel ) {
 				write( panel );
 				written = true;
 			}
 		}
+
 		// the HUD was built before the slot was replaced: the game applies
 		// its scheme again, and the panels come through ApplySchemeSettings.
 		if( !written && ( resized( ) || m_hide_brackets ) && m_interfaces ) {
@@ -132,6 +146,7 @@ namespace p2sr {
 				return &entry;
 			}
 		}
+
 		return nullptr;
 	}
 
@@ -150,19 +165,23 @@ namespace p2sr {
 		std::memcpy( &sizes.m_bracket_x, base + m_fields[ 1 ], sizeof( sizes.m_bracket_x ) );
 		std::memcpy( &sizes.m_bracket_y, base + m_fields[ 2 ], sizeof( sizes.m_bracket_y ) );
 		std::memcpy( &sizes.m_bracket_scale, base + m_fields[ 3 ], sizeof( sizes.m_bracket_scale ) );
+
 		return sizes;
 	}
 
 	// the panel's sizes for the row as it is now, from the game's own.
 	void CrosshairScale::write( const panel_t& panel ) {
 		int width{ }, height{ };
+
 		if( sdk::IVEngineClient* engine_client = m_interfaces ? m_interfaces->engine_client( ) : nullptr )
 			engine_client->GetScreenSize( width, height );
 
 		const float       scale = crosshair_scale_for( pixels( ), stock_extent, m_reference, height );
 		crosshair_sizes_t sizes = scaled_crosshair( panel.m_stock, scale );
+
 		if( m_hide_brackets )
 			sizes.m_bracket_scale = 0.0f;
+
 		store( panel.m_panel, sizes );
 
 		// one line when the drawn scale changes; the game tests read it.
@@ -181,11 +200,14 @@ namespace p2sr {
 			return;
 
 		original( self, scheme );
+
 		// the game has just set its sizes: keep them as the stock ones.
 		panel_t* panel = crosshair->remember( self );
 		if( !panel )
 			return;
+
 		panel->m_stock = crosshair->load( self );
+
 		if( crosshair->resized( ) || crosshair->m_hide_brackets )
 			crosshair->write( *panel );
 	}

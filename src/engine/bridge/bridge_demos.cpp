@@ -15,6 +15,7 @@ namespace p2sr {
 	namespace {
 		// the search path id of the folder demos are recorded into.
 		constexpr const char* demo_path_id{ "P2SR_DEMOS" };
+
 		// and of the folder run saves are kept in.
 		constexpr const char* run_save_path_id{ "P2SR_SAVES" };
 	}
@@ -26,6 +27,7 @@ namespace p2sr {
 	// still belongs to the engine.
 	void EngineBridge::install_demo_recorder( ) {
 		const Address disconnect = m_modules.m_engine.find( m_signatures->client_state_disconnect );
+
 		// `mov ecx, [imm32]` (8B 0D) on Windows, `mov eax, [imm32]` (A1) on
 		// Linux; either way the operand is the recorder pointer's address.
 		const Address operand  = disconnect ? disconnect.add( m_signatures->xref_client_state_disconnect_demo_recorder )
@@ -33,7 +35,8 @@ namespace p2sr {
 		const bool    loads    = operand && ( operand.operand< std::uint16_t >( -2 ) == 0x0d8b ||
                                         operand.operand< std::uint8_t >( -1 ) == 0xa1 );
 		auto*         recorder = loads ? operand.to< Address >( ).to< sdk::CDemoRecorder* >( ) : nullptr;
-		void**        methods  = vmt_of( recorder );
+
+		void** methods = vmt_of( recorder );
 		if( !methods || !m_modules.m_engine.contains( Address{ methods[ -1 ] } ) ) {
 			add_problem( "engine bridge: the demo recorder wasn't found; demo_start and demo_stop are off" );
 			return;
@@ -48,6 +51,7 @@ namespace p2sr {
 		                                 std::memory_order_release );
 		m_original_set_signon_state.store( reinterpret_cast< set_signon_state_fn_t >( *state_slot ),
 		                                   std::memory_order_release );
+
 		if( !m_start_recording.install( start_slot, reinterpret_cast< void* >( &StartRecording ) ) ||
 		    !m_stop_recording.install( stop_slot, reinterpret_cast< void* >( &StopRecording ) ) ||
 		    !m_set_signon_state.install( state_slot, reinterpret_cast< void* >( &SetSignonState ) ) ) {
@@ -55,6 +59,7 @@ namespace p2sr {
 			m_stop_recording.remove( );
 			m_set_signon_state.remove( );
 			add_problem( "engine bridge: the demo recorder couldn't be hooked; demo_start and demo_stop are off" );
+
 			return;
 		}
 
@@ -68,6 +73,7 @@ namespace p2sr {
 		                                   m_interfaces.cvar( ) ) )
 			add_problem( "engine bridge: the demo recorder's custom data isn't known on this OS or couldn't be hooked; "
 			             "demos aren't stamped" );
+
 		// a relative demo name is recorded into the game folder.
 		else if( m_engine_client )
 			m_demo_recorder_data.set_game_directory( m_engine_client->GetGameDirectory( ) );
@@ -90,6 +96,7 @@ namespace p2sr {
 			return false;
 
 		char refusal[ 260 ]{ };
+
 		if( !base_client->CanRecordDemo( refusal, sizeof( refusal ) ) ) {
 			console_print( "[p2sr] demos: %s\n", refusal );
 			return false;
@@ -97,20 +104,24 @@ namespace p2sr {
 
 		base_client->OnDemoRecordStart( path );
 		m_demo_recorder->StartRecording( path, false );
+
 		return m_demo_recorder->IsRecording( );
 	}
 
 	bool EngineBridge::allow_writes_to( const char* folder ) {
 		if( std::strcmp( folder, m_demo_folder ) == 0 )
 			return true;
+
 		if( !file_system( ) )
 			return false;
 
 		// one folder at a time: the previous one goes.
 		if( m_demo_folder[ 0 ] )
 			m_file_system->RemoveSearchPath( m_demo_folder, demo_path_id );
+
 		m_file_system->AddSearchPath( folder, demo_path_id, true );
 		copy_text( m_demo_folder, folder );
+
 		return true;
 	}
 
@@ -142,6 +153,7 @@ namespace p2sr {
 	bool EngineBridge::redirect_saves( const char* run_saves ) {
 		if( m_save_redirect.installed( ) )
 			return true;
+
 		if( !run_saves || !run_saves[ 0 ] || std::strlen( run_saves ) >= sizeof( m_run_save_folder ) ||
 		    !file_system( ) ) {
 			add_problem( "engine bridge: the file system wasn't found; run saves are off" );
@@ -151,10 +163,12 @@ namespace p2sr {
 		// the file system writes only under a search path (docs/re/engine_events.md).
 		m_file_system->AddSearchPath( run_saves, run_save_path_id, true );
 		copy_text( m_run_save_folder, run_saves );
+
 		if( !m_save_redirect.install( m_file_system, *m_signatures, run_saves ) ) {
 			remove_save_search_paths( );
 			add_problem( "engine bridge: the file system's open, size, exists, rename, remove or write couldn't be "
 			             "hooked; run saves are off" );
+
 			return false;
 		}
 
@@ -164,12 +178,14 @@ namespace p2sr {
 	void EngineBridge::remove_demo_search_path( ) {
 		if( m_file_system && m_demo_folder[ 0 ] )
 			m_file_system->RemoveSearchPath( m_demo_folder, demo_path_id );
+
 		m_demo_folder[ 0 ] = '\0';
 	}
 
 	void EngineBridge::remove_save_search_paths( ) {
 		if( m_file_system && m_run_save_folder[ 0 ] )
 			m_file_system->RemoveSearchPath( m_run_save_folder, run_save_path_id );
+
 		m_run_save_folder[ 0 ] = '\0';
 	}
 
@@ -183,10 +199,13 @@ namespace p2sr {
 
 	bool EngineBridge::play_demo( const char* path ) {
 		char command[ 600 ];
+
 		if( !m_demo_recorder || m_hooks_removed || !play_demo_command( path, command, sizeof( command ) ) )
 			return false;
+
 		if( m_demo_recorder->IsRecording( ) )
 			return false;
+
 		return run_command( command );
 	}
 
@@ -216,6 +235,7 @@ namespace p2sr {
 		EngineBridge* bridge = m_instance;
 		if( bridge && !bridge->m_hooks_removed && self == bridge->m_demo_recorder )
 			bridge->m_demo_recorder_data.signon_state( state, self->IsRecording( ) );
+
 		if( bridge && !bridge->m_hooks_removed && self == bridge->m_demo_recorder && state == sdk::signon_state_full &&
 		    bridge->m_demo_waiting && self->IsRecording( ) ) {
 			bridge->m_demo_waiting = false;
@@ -227,6 +247,7 @@ namespace p2sr {
 		EngineBridge* bridge = m_instance;
 		bool          was_recording{ };
 		int           ticks{ };
+
 		if( bridge && !bridge->m_hooks_removed && self == bridge->m_demo_recorder ) {
 			// the engine calls this on every disconnect, recording or not.
 			was_recording = self->IsRecording( );
@@ -236,11 +257,13 @@ namespace p2sr {
 			// a recording stopped before its first tick still had a start.
 			if( was_recording && bridge->m_demo_waiting )
 				bridge->m_events->dispatch( demo_start_event_t{ bridge->m_demo_name, bridge->current_tick( ) } );
+
 			bridge->m_demo_waiting = false;
 		}
 
 		// the file is closed now: nothing more goes into it.
 		m_original_stop_recording.load( std::memory_order_acquire )( self );
+
 		if( bridge && self == bridge->m_demo_recorder )
 			bridge->m_demo_recorder_data.stopped( );
 
@@ -254,6 +277,7 @@ namespace p2sr {
 	std::int32_t EngineBridge::recording_first_tick( ) const noexcept {
 		const std::int32_t client = m_client_globals && *m_client_globals ? ( *m_client_globals )->tickcount
 		                                                                  : current_tick( );
+
 		return client - m_demo_recorder->GetRecordingTick( );
 	}
 }

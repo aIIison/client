@@ -34,8 +34,10 @@ namespace {
 // no-allocation test.
 void* operator new( std::size_t size ) {
 	++g_allocations;
+
 	if( void* memory = std::malloc( size ? size : 1 ) )
 		return memory;
+
 	throw std::bad_alloc( );
 }
 
@@ -74,6 +76,7 @@ namespace p2sr::tests {
 				value.m_float   = number;
 				m_tracker.prop( entity, class_name, prop, value, baseline );
 			}
+
 			void text( std::int32_t entity, const char* class_name, const char* name, const char* text,
 			           bool baseline = false ) {
 				demos::send_prop_t prop{ };
@@ -83,6 +86,7 @@ namespace p2sr::tests {
 				copy_text( value.m_text, text );
 				m_tracker.prop( entity, class_name, prop, value, baseline );
 			}
+
 			void origin( std::int32_t entity, const char* class_name, const vector_t& at,
 			             const char* name = "m_vecOrigin" ) {
 				demos::send_prop_t prop{ };
@@ -92,6 +96,7 @@ namespace p2sr::tests {
 				value.m_vector = at;
 				m_tracker.prop( entity, class_name, prop, value, false );
 			}
+
 			void packet( std::int32_t tick ) {
 				m_tracker.packet( tick, m_seen, m_changes );
 			}
@@ -102,13 +107,16 @@ namespace p2sr::tests {
 				if( std::strcmp( gate.m_name, name ) == 0 && nth-- == 0 )
 					return &gate;
 			}
+
 			return nullptr;
 		}
 
 		std::size_t count_gates( const std::vector< gate_t >& gates, const char* name ) {
 			std::size_t count{ };
+
 			for( const gate_t& gate : gates )
 				count += std::strcmp( gate.m_name, name ) == 0 ? 1 : 0;
+
 			return count;
 		}
 
@@ -153,10 +161,12 @@ namespace p2sr::tests {
 			feed.text( 30, "CBaseAnimating", "m_iName", "team_door-door" );
 			feed.prop( 30, "CBaseAnimating", "m_nSequence", demos::prop_int, 4 );
 			feed.packet( 180 );
+
 			const bool fresh = feed.m_changes.size( ) == 2;
 			if( !( first && changed && fresh ) )
 				std::printf( "    door changes: first %d changed %d (%zu) fresh %d\n", first, changed,
 				             feed.m_changes.size( ), fresh );
+
 			return first && changed && fresh;
 		}
 
@@ -187,13 +197,15 @@ namespace p2sr::tests {
 			const std::vector< gate_t > gates  = demos::gates_from( feed.m_changes );
 			const gate_t*               fizz   = find_gate( gates, "fizzler_2" );
 			const gate_t*               stairs = find_gate( gates, "move_stairs1" );
-			const bool                  ok     = feed.m_changes.size( ) == 4 && gates.size( ) == 2 && fizz &&
+
+			const bool ok = feed.m_changes.size( ) == 4 && gates.size( ) == 2 && fizz &&
 			                fizz->m_kind == gate_kind_t::fizzler && fizz->m_open == 210 && fizz->m_close == 220 &&
 			                stairs && stairs->m_kind == gate_kind_t::mover && stairs->m_open == 220 &&
 			                stairs->m_close == 250 && !find_gate( gates, "crusher_1_fizzler" ) &&
 			                !find_gate( gates, "" );
 			if( !ok )
 				std::printf( "    fizzler and mover: %zu changes, %zu gates\n", feed.m_changes.size( ), gates.size( ) );
+
 			return ok;
 		}
 
@@ -222,12 +234,14 @@ namespace p2sr::tests {
 			const std::vector< gate_t > gates  = demos::gates_from( feed.m_changes );
 			const gate_t*               first  = find_gate( gates, "orange portal 2" );
 			const gate_t*               second = find_gate( gates, "orange portal 2", 1 );
+
 			const bool ok = feed.m_changes.size( ) == 3 && gates.size( ) == 2 && first && first->m_open == 310 &&
 			                first->m_close == 330 && first->m_owner == 2 && first->m_position.m_x == 10.0f && second &&
 			                second->m_open == 330 && second->m_close == 340 && second->m_position.m_x == 400.0f &&
 			                second->m_kind == gate_kind_t::portal;
 			if( !ok )
 				std::printf( "    portals: %zu changes, %zu gates\n", feed.m_changes.size( ), gates.size( ) );
+
 			return ok;
 		}
 
@@ -250,11 +264,13 @@ namespace p2sr::tests {
 			feed.packet( 320 );
 
 			const std::vector< gate_t > gates = demos::gates_from( feed.m_changes );
-			const bool                  ok    = gates.size( ) == 1 && gates[ 0 ].m_position.m_x == place.m_x &&
+
+			const bool ok = gates.size( ) == 1 && gates[ 0 ].m_position.m_x == place.m_x &&
 			                gates[ 0 ].m_position.m_y == place.m_y && gates[ 0 ].m_position.m_z == place.m_z &&
 			                gates[ 0 ].m_angles.m_y == -90.0f;
 			if( !ok )
 				std::printf( "    portal on a panel: %zu gates\n", gates.size( ) );
+
 			return ok;
 		}
 
@@ -273,14 +289,19 @@ namespace p2sr::tests {
                 feed.prop( entity, fizzler, "moveparent", demos::prop_int, parent );
                 feed.prop( entity, fizzler, "m_iParentAttachment", demos::prop_int, attachment );
 			};
+
 			const auto turn_off = [ & ]( std::int32_t tick ) {
 				for( const std::int32_t entity : { 9, 10, 11 } )
 					feed.prop( entity, fizzler, "m_bDisabled", demos::prop_int, 0 );
+
 				feed.packet( tick - 5 );
+
 				for( const std::int32_t entity : { 9, 10, 11 } )
 					feed.prop( entity, fizzler, "m_bDisabled", demos::prop_int, 1 );
+
 				feed.packet( tick );
 			};
+
 			// the children come before their parents, turned 90 to the left.
 			add( 9, "on_mover", 98, 0 );
 			add( 10, "on_both", 99, 0 );
@@ -299,7 +320,8 @@ namespace p2sr::tests {
 			const std::vector< gate_t > gates = demos::gates_from( feed.m_changes );
 			const auto                  at    = [ & ]( const char* name, std::size_t nth, const vector_t& place ) {
                 const gate_t* gate = find_gate( gates, name, nth );
-                const bool    same = gate && std::fabs( gate->m_position.m_x - place.m_x ) < 0.01f &&
+
+                const bool same = gate && std::fabs( gate->m_position.m_x - place.m_x ) < 0.01f &&
                                   std::fabs( gate->m_position.m_y - place.m_y ) < 0.01f &&
                                   std::fabs( gate->m_position.m_z - place.m_z ) < 0.01f;
                 if( !same )
@@ -307,12 +329,15 @@ namespace p2sr::tests {
                                  gate ? static_cast< double >( gate->m_position.m_x ) : 0.0,
                                  gate ? static_cast< double >( gate->m_position.m_y ) : 0.0,
                                  gate ? static_cast< double >( gate->m_position.m_z ) : 0.0 );
+
                 return same;
 			};
+
 			bool ok = at( "on_mover", 0, { 576.0f, 832.0f, 380.0f } );
 			ok      = at( "on_mover", 1, { 576.0f, 832.0f, 310.0f } ) && ok;
 			ok      = at( "on_both", 0, { 374.0f, 640.0f, 380.0f } ) && ok;
 			ok      = at( "on_both", 1, { 374.0f, 640.0f, 310.0f } ) && ok;
+
 			return at( "on_arm", 0, { } ) && ok;
 		}
 
@@ -330,6 +355,7 @@ namespace p2sr::tests {
 				value.m_vector  = vector;
 				tracker.prop( entity, class_name, prop, value, false );
 			};
+
 			send( 9, "CDynamicProp", "m_vecOrigin", 0, { 0.0f, -2.0f, -4.0f } );
 			send( 9, "CDynamicProp", "moveparent", 98 );
 			send( 9, "CDynamicProp", "m_nSequence", 1 );
@@ -338,6 +364,7 @@ namespace p2sr::tests {
 			send( 98, "CFuncMoveLinear", "m_vecOrigin", 0, { 1088.0f, -1218.0f, 680.0f } );
 			send( 9, "CDynamicProp", "m_nSequence", 2 );
 			tracker.packet( 110, changes );
+
 			return changes.size( ) == 1 && changes[ 0 ].m_down && changes[ 0 ].m_position.m_x == 1088.0f &&
 			       changes[ 0 ].m_position.m_y == -1220.0f && changes[ 0 ].m_position.m_z == 676.0f;
 		}
@@ -356,13 +383,16 @@ namespace p2sr::tests {
 					value.m_integer = integer;
 					tracker.prop( 64, "CPropFloorButton", prop, value, false );
 				}
+
 				tracker.packet( tick, changes );
 			};
+
 			packet( 100, 1, 7 );
 			packet( 110, 1, 1 );
 			const bool tapped = changes.size( ) == 2 && changes[ 0 ].m_down && !changes[ 1 ].m_down &&
 			                    changes[ 0 ].m_tick == 110 && changes[ 1 ].m_tick == 110;
 			packet( 120, 2, 2 );
+
 			return tapped && changes.size( ) == 3 && changes[ 2 ].m_down;
 		}
 
@@ -377,6 +407,7 @@ namespace p2sr::tests {
 			copy_text( made.m_name, name );
 			made.m_position = at;
 			made.m_seen     = seen;
+
 			return made;
 		}
 
@@ -393,11 +424,13 @@ namespace p2sr::tests {
 			    change( 913, 265, "airlock_1-door1-upper_panel_1", sequence, 2, blue ),
 			    change( 919, 271, "airlock_1-door1-lower_panel_1", sequence, 2, blue ),
 			};
+
 			const std::vector< gate_change_t > other{
 			    change( 698, 265, "airlock_1-door1-upper_panel_1", sequence, 1, orange, { -704.0f, 32.0f, -448.0f } ),
 			    change( 885, 120, "@exit_door", gate_prop_t::playback_rate, 1, orange, { 1664.0f, -1216.0f, 0.0f } ),
 			    change( 1000, 265, "airlock_1-door1-upper_panel_1", sequence, 1, orange ),
 			};
+
 			demos::merge_changes( changes, other );
 			const bool merged = changes.size( ) == 6 && changes[ 0 ].m_tick == 696 &&
 			                    changes[ 0 ].m_seen == ( blue | orange ) && changes[ 2 ].m_tick == 885 &&
@@ -407,6 +440,7 @@ namespace p2sr::tests {
 			const gate_t*               door  = find_gate( gates, "airlock_1-door1" );
 			const gate_t*               again = find_gate( gates, "airlock_1-door1", 1 );
 			const gate_t*               exit  = find_gate( gates, "@exit_door" );
+
 			const bool doors = gates.size( ) == 3 && door && door->m_open == 696 && door->m_close == 913 &&
 			                   door->m_position.m_x == -704.0f && door->m_position.m_y == 0.0f &&
 			                   door->m_position.m_z == -512.0f && door->m_seen == ( blue | orange ) && again &&
@@ -416,6 +450,7 @@ namespace p2sr::tests {
 			if( !( merged && doors ) )
 				std::printf( "    merge and doors: merged %d (%zu) doors %d (%zu)\n", merged, changes.size( ), doors,
 				             gates.size( ) );
+
 			return merged && doors;
 		}
 
@@ -441,8 +476,10 @@ namespace p2sr::tests {
 			add_int( broken, 1000 );  // a packet longer than the file
 			const bool refused = !demos::read_gate_changes( broken.data( ), broken.size( ), demos::seen_by_blue,
 			                                                changes );
+
 			if( !( read && refused ) )
 				std::printf( "    built demo: read %d refused %d\n", read, refused );
+
 			return read && refused;
 		}
 
@@ -457,21 +494,27 @@ namespace p2sr::tests {
 		bool replay_of( const std::string& folder, const char* id, const char* other, std::int32_t slot,
 		                recorded_partner::replay_demo_t& demo ) {
 			std::string bytes, other_bytes;
+
 			if( !read_board_demo( folder, id, bytes ) || !read_board_demo( folder, other, other_bytes ) ||
 			    !recorded_partner::read_replay( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ),
 			                                    slot, 0, demo ) )
 				return false;
+
 			const auto* other_data = reinterpret_cast< const std::uint8_t* >( other_bytes.data( ) );
 			recorded_partner::share_timer( other_data, other_bytes.size( ), demo );
+
 			if( !recorded_partner::share_gates( other_data, other_bytes.size( ), demo ) ||
 			    !recorded_partner::share_outcomes( other_data, other_bytes.size( ), demo ) )
 				return false;
+
 			demos::robot_track_t partner, hosts;
+
 			if( demo.m_lag > 0 &&
 			    demos::read_robot_track( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ),
 			                             demo.m_robot, partner ) &&
 			    demos::read_robot_track( other_data, other_bytes.size( ), demo.m_robot, hosts ) )
 				demos::take_grounds( partner, hosts );
+
 			recorded_partner::time_presses( demo, partner );
 			return true;
 		}
@@ -479,6 +522,7 @@ namespace p2sr::tests {
 		bool test_world_record_demos( ) {
 			const std::string folder = os::environment_variable( "P2SR_TEST_DEMOS" );
 			std::string       probe;
+
 			if( folder.empty( ) || !read_board_demo( folder, "67591", probe ) ) {
 				std::printf( "    world record gates: skipped (P2SR_TEST_DEMOS has no board demos)\n" );
 				return true;
@@ -506,12 +550,14 @@ namespace p2sr::tests {
 			                       near_tick( blue2->m_open, 604 ) && orange1 && near_tick( orange1->m_open, 520 ) &&
 			                       orange1->m_owner == 2 && count_gates( gates, "airlock_1-door1" ) == 1 &&
 			                       count_gates( gates, "@exit_door" ) == 1;
+
 			// Laser Crusher: Nate (host, blue, 156180) and Lathil (guest,
 			// orange, 156179, without the timer); the partner plays orange.
 			recorded_partner::replay_demo_t crusher;
 			const bool                      crusher_read = replay_of( folder, "156179", "156180", 1, crusher );
 			const gate_t*                   crusher_exit = find_gate( crusher.m_gates, "@exit_door" );
-			const bool                      crusher_ok   = crusher_read && crusher.m_run_start == 384 && crusher_exit &&
+
+			const bool crusher_ok = crusher_read && crusher.m_run_start == 384 && crusher_exit &&
 			                        crusher_exit->m_open == 885 && crusher_exit->m_open - crusher.m_run_start == 501 &&
 			                        crusher_exit->m_seen == both && count_gates( crusher.m_gates, "@exit_door" ) == 1 &&
 			                        find_gate( crusher.m_gates, "orange portal 1" ) &&
@@ -519,6 +565,7 @@ namespace p2sr::tests {
 			if( !( lasers_ok && crusher_ok ) ) {
 				for( const recorded_partner::replay_demo_t* demo : { &lasers, &crusher } ) {
 					std::printf( "    %s gates (run start %d):\n", demo->m_map, demo->m_run_start );
+
 					for( const gate_t& gate : demo->m_gates )
 						std::printf( "      %s %s open %d close %d at %.0f %.0f %.0f owner %d seen %d\n",
 						             demos::gate_kind_name( gate.m_kind ), gate.m_name, gate.m_open, gate.m_close,
@@ -527,6 +574,7 @@ namespace p2sr::tests {
 						             static_cast< double >( gate.m_position.m_z ), gate.m_owner, gate.m_seen );
 				}
 			}
+
 			return lasers_ok && crusher_ok;
 		}
 
@@ -536,6 +584,7 @@ namespace p2sr::tests {
 			copy_text( gate.m_name, name );
 			gate.m_kind  = kind;
 			gate.m_close = -1;
+
 			return gate;
 		}
 
@@ -543,6 +592,7 @@ namespace p2sr::tests {
 		// along x, its view's yaw the ticks into the run, crouched from 615.
 		recorded_partner::replay_demo_t walking_run( ) {
 			recorded_partner::replay_demo_t demo{ };
+
 			for( std::int32_t tick = 600; tick < 700; ++tick ) {
 				const float      into = static_cast< float >( tick - 600 );
 				demos::usercmd_t command{ };
@@ -553,8 +603,10 @@ namespace p2sr::tests {
 				demo.m_moments.push_back(
 				    { tick, { into, 0.0f, 0.0f }, { 60.0f, 0.0f, 0.0f }, command.m_angles, 0, 0, tick } );
 			}
+
 			demo.m_run_start = 600;
 			demo.m_lag       = 0;
+
 			return demo;
 		}
 
@@ -564,6 +616,7 @@ namespace p2sr::tests {
 				const char*  m_name;
 				std::int64_t m_value;
 			};
+
 			recorded_partner::Replay   m_replay;
 			command_source_fn_t        m_source{ };
 			void*                      m_source_context{ };
@@ -572,6 +625,7 @@ namespace p2sr::tests {
 			vector_t                   m_moved_to{ };  // where the last move (a teleport or a placement) put it
 			vector_t                   m_velocity{ };  // and with what velocity
 			std::uint32_t              m_placements{ };
+
 			// the game's entities by index (no class: none), the data map fields
 			// some have, one field's value for any of them (m_field null: none),
 			// and the runner, watched each tick when known.
@@ -580,6 +634,7 @@ namespace p2sr::tests {
 			std::int64_t                   m_value{ };
 			std::vector< field_t >         m_fields;
 			player_state_t                 m_runner{ };
+
 			// what a sweep of the partner's body hits (-1: nothing), and
 			// whether there is a floor under it.
 			std::int32_t m_in_way{ -1 };
@@ -587,6 +642,7 @@ namespace p2sr::tests {
 			float        m_floor_from{ -1e6f };  // nothing under this height
 			bool         m_trace{ true };        // the game has the sweep
 			std::int32_t m_under{ -1 };          // what a sweep of the runner's wider body hits
+
 			// off its track, where the game has the player and how fast.
 			player_state_t m_loose{ };
 			bool           m_grounded{ };  // on its run: our body is on the ground
@@ -594,31 +650,40 @@ namespace p2sr::tests {
 			// holds: the game moves its entities (m_move).
 			explicit hold_rig_t( recorded_partner::replay_demo_t demo = walking_run( ), bool holds = false ) {
 				recorded_partner::replay_sources_t sources{ };
+
 				if( holds )
 					sources.m_move = []( void* context, std::int32_t index, const vector_t* position, const vector_t*,
 					                     const vector_t* ) {
 						static_cast< hold_rig_t* >( context )
 						    ->m_entities[ static_cast< std::size_t >( index ) ]
 						    .m_position = *position;
+
 						return true;
 					};
+
 				sources.m_set_source = []( void* context, std::int32_t, command_source_fn_t source,
 				                           void* source_context ) {
 					auto& rig            = *static_cast< hold_rig_t* >( context );
 					rig.m_source         = source;
 					rig.m_source_context = source_context;
+
 					return true;
 				};
+
 				sources.m_teleport = []( void* context, std::int32_t, const vector_t* position, const vector_t*,
 				                         const vector_t* velocity ) {
 					auto& rig   = *static_cast< hold_rig_t* >( context );
 					rig.m_moved = position != nullptr;
+
 					if( position )
 						rig.m_moved_to = *position;
+
 					if( velocity )
 						rig.m_velocity = *velocity;
+
 					return true;
 				};
+
 				sources.m_place = []( void* context, std::int32_t, const vector_t& position,
 				                      const vector_t& velocity ) {
 					auto& rig      = *static_cast< hold_rig_t* >( context );
@@ -626,20 +691,25 @@ namespace p2sr::tests {
 					rig.m_moved_to = position;
 					rig.m_velocity = velocity;
 					++rig.m_placements;
+
 					return true;
 				};
+
 				sources.m_run = []( void* context, const char* command ) {
 					static_cast< hold_rig_t* >( context )->m_signals.emplace_back( command );
 					return true;
 				};
+
 				sources.m_entity = []( void* context, std::int32_t index, server_entity_t& entity ) {
 					const auto& rig = *static_cast< hold_rig_t* >( context );
 					if( index < 0 || static_cast< std::size_t >( index ) >= rig.m_entities.size( ) ||
 					    !rig.m_entities[ index ].m_class )
 						return false;
+
 					entity = rig.m_entities[ index ];
 					return true;
 				};
+
 				sources.m_field = []( void* context, std::int32_t index, const char* field, std::int64_t& value ) {
 					const auto& rig = *static_cast< hold_rig_t* >( context );
 					for( const field_t& field_of : rig.m_fields ) {
@@ -648,29 +718,35 @@ namespace p2sr::tests {
 							return true;
 						}
 					}
+
 					// the door's part.
 					if( index == 6 && std::strcmp( field, "m_hOwnerEntity" ) == 0 ) {
 						value = 5;
 						return true;
 					}
+
 					// the runner is on nothing the game names.
 					if( index == 2 && std::strcmp( field, "m_hGroundEntity" ) == 0 ) {
 						value = -1;
 						return true;
 					}
+
 					if( !rig.m_field || std::strcmp( field, rig.m_field ) != 0 || index < 0 ||
 					    static_cast< std::size_t >( index ) >= rig.m_entities.size( ) ||
 					    !rig.m_entities[ index ].m_class )
 						return false;
+
 					value = rig.m_value;
 					return true;
 				};
+
 				sources.m_sweep = []( void* context, const vector_t& from, const vector_t&, const vector_t&,
 				                      const vector_t& maxs, const std::int32_t* only, std::size_t count, std::int32_t,
 				                      sweep_t& out ) {
 					const auto& rig = *static_cast< hold_rig_t* >( context );
 					if( !rig.m_trace )
 						return false;
+
 					out = { };
 
 					const auto sought = maxs.m_x > recorded_partner::body_half ? rig.m_under : rig.m_in_way;
@@ -678,12 +754,15 @@ namespace p2sr::tests {
 					                         : rig.m_floor && from.m_z >= rig.m_floor_from &&
                                            maxs.m_z <= 1.0f;  // nothing but a floor is in the world
 					out.m_entity      = out.m_hit && only ? rig.m_in_way : 0;
+
 					return true;
 				};
+
 				sources.m_set_damage = []( void* context, std::int32_t player, std::uint8_t mode ) {
 					static_cast< hold_rig_t* >( context )->m_value = mode;
 					return player == 0;
 				};
+
 				sources.m_context = this;
 				m_replay.set_sources( sources, "test" );
 				recorded_partner::partner_signal_t ping{ };
@@ -692,6 +771,7 @@ namespace p2sr::tests {
 				demo.m_signals.push_back( ping );
 				m_replay.use( demo, 0 );
 			}
+
 			void set( std::int32_t entity, const char* name, std::int64_t value ) {
 				for( field_t& field_of : m_fields ) {
 					if( field_of.m_entity == entity && std::strcmp( field_of.m_name, name ) == 0 ) {
@@ -699,13 +779,17 @@ namespace p2sr::tests {
 						return;
 					}
 				}
+
 				m_fields.push_back( { entity, name, value } );
 			}
+
 			player_command_t command( std::int32_t tick ) {
 				player_command_t made{ };
 				m_source( m_source_context, tick, made );
+
 				return made;
 			}
+
 			// the server's ticks from first to last followed, the player on
 			// its run, or where the game has it.
 			void follow( std::int32_t first, std::int32_t last ) {
@@ -713,11 +797,14 @@ namespace p2sr::tests {
 					player_state_t player{ };
 					player.m_position = { static_cast< float >( m_replay.player_tick( tick ) - 600 ), 0.0f, 0.0f };
 					player.m_grounded = m_grounded;
+
 					if( m_replay.fell( ) != recorded_partner::body_reason_t::none )
 						player = m_loose;
+
 					player.m_known = true;
 					if( m_runner.m_known )
 						m_replay.watch( m_runner );
+
 					m_replay.follow( tick, player );
 				}
 			}
@@ -737,6 +824,7 @@ namespace p2sr::tests {
 			rig.follow( 1000, 1010 );
 			const bool plays = rig.m_replay.track( ) == 610.0 && rig.m_placements > 0 &&
 			                   rig.command( 1011 ).m_forward != 0.0f;
+
 			// before the run's own tick it knows when that will be.
 			hold_rig_t held;
 			held.m_replay.start( starts_later );
@@ -745,10 +833,12 @@ namespace p2sr::tests {
 			                   held.command( 600 ).m_forward != 0.0f;
 			held.m_replay.timer_started( 600 );
 			held.follow( 600, 610 );
+
 			const bool on = held.m_replay.track( ) == 610.0 && held.m_placements > 0;
 			if( !( stands && plays && waits && on ) )
 				std::printf( "    starts later: stands %d, plays %d from %.1f; waits %d, on %d\n", stands, plays,
 				             rig.m_replay.track( ), waits, on );
+
 			return stands && plays && waits && on;
 		}
 
@@ -778,6 +868,7 @@ namespace p2sr::tests {
 				demo.m_held.push_back( cube );
 				hold_rig_t rig( std::move( demo ) );
 				rig.m_replay.set_swap_portals( swap );
+
 				if( ours ) {
 					rig.m_entities[ 20 ].m_class    = "prop_button";
 					rig.m_entities[ 33 ].m_class    = "prop_weighted_cube";
@@ -786,19 +877,23 @@ namespace p2sr::tests {
 					rig.m_entities[ 1 ].m_weapon    = 10;
 					rig.m_entities[ 10 ].m_class    = "weapon_portalgun";
 					rig.m_entities[ 10 ].m_linkage  = 1;
+
 					for( const std::int32_t index : { 11, 12 } ) {
 						rig.m_entities[ index ].m_class   = "prop_portal";
 						rig.m_entities[ index ].m_linkage = 1;
 						rig.m_entities[ index ].m_second  = index == 12;
 					}
 				}
+
 				rig.m_replay.start( 1000 );
 				return rig.command( 1050 );
 			};
+
 			const auto is = []( const player_command_t& command, std::int32_t used, std::int32_t through ) {
 				return ( command.m_buttons & button_use ) != 0 && command.m_used == used &&
 				       command.m_used_through == through;
 			};
+
 			const bool good = is( played( 20, 0, true, false ), 20, 0 ) && is( played( 32, 0, true, false ), 33, 0 ) &&
 			                  is( played( 20, 124, true, false ), 20, 11 ) &&
 			                  is( played( 20, 124, true, true ), 20, 12 ) &&
@@ -811,6 +906,7 @@ namespace p2sr::tests {
 				    played( 32, 0, true, false ).m_used, played( 20, 124, true, false ).m_used_through,
 				    played( 20, 124, true, true ).m_used_through, played( 20, 125, true, false ).m_used,
 				    played( 20, 0, false, false ).m_used );
+
 			return good;
 		}
 
@@ -823,6 +919,7 @@ namespace p2sr::tests {
 				if( moment.m_tick > 650 )
 					moment.m_position.m_x += 950.0f;
 			}
+
 			hold_rig_t rig( demo );
 			Replay&    replay  = rig.m_replay;
 			const bool started = replay.start( 1000 );
@@ -830,19 +927,25 @@ namespace p2sr::tests {
                 player_state_t player{ };
                 player.m_known    = true;
                 player.m_position = { x, 0.0f, 0.0f };
+
                 return replay.follow( tick, player );
 			};
+
 			bool walked = true;
+
 			for( std::int32_t tick = 1000; tick <= 1050; ++tick )
 				walked = walked && follow( tick, static_cast< float >( tick - 1000 ) ) == follow_t::none &&
 				         !rig.m_moved;
+
 			const bool through = follow( 1051, 50.0f ) == follow_t::none && rig.m_moved &&
 			                     std::fabs( rig.m_moved_to.m_x - 1001.0f ) < 0.001f && replay.jumps( ) == 1;
+
 			const bool on = follow( 1052, 1001.0f ) == follow_t::none && !rig.m_moved &&
 			                std::fabs( rig.m_moved_to.m_x - 1002.0f ) < 0.001f && replay.jumps( ) == 1;
 			if( !( started && walked && through && on ) )
 				std::printf( "    through a portal: started %d walked %d through %d (%.1f) on %d\n", started, walked,
 				             through, static_cast< double >( rig.m_moved_to.m_x ), on );
+
 			return started && walked && through && on;
 		}
 
@@ -883,6 +986,7 @@ namespace p2sr::tests {
 			copy_text( bad.m_name, sizeof( bad.m_name ), "a\"b" );
 			const bool refused = !relay_command( bad, 1, nullptr, at, quoted ) &&
 			                     !deliver_command( bad, 1, nullptr, at, quoted );
+
 			// an unnamed button (#1521): the one of its class where the run's stood.
 			partner_outcome_t unnamed = press;
 			unnamed.m_name[ 0 ]       = '\0';
@@ -895,9 +999,11 @@ namespace p2sr::tests {
 			const auto delivers = [ & ]( outcome_kind_t kind, const char* part ) {
 				partner_outcome_t one = kind == outcome_kind_t::pickup || kind == outcome_kind_t::drop ? pickup : press;
 				one.m_kind            = kind;
+
 				return deliver_command( one, 1, "prop_weighted_cube", at, line ) && has( line, part ) &&
 				       has( line, player_script( 1 ) );
 			};
+
 			const bool delivered = delivers( outcome_kind_t::press, R"("PressIn","",0,)" ) &&
 			                       delivers( outcome_kind_t::release, R"("PressOut","",0,)" ) &&
 			                       delivers( outcome_kind_t::use, R"("Use","",0,)" ) &&
@@ -907,7 +1013,8 @@ namespace p2sr::tests {
 
 			std::int32_t slot{ -1 }, entity{ -1 };
 			bool         down{ };
-			const bool   heard = relay_heard( "p2sr_outcome", "FireUser4", "p2sr 1 110 1", slot, entity, down ) &&
+
+			const bool heard = relay_heard( "p2sr_outcome", "FireUser4", "p2sr 1 110 1", slot, entity, down ) &&
 			                   slot == 1 && entity == 110 && down &&
 			                   relay_heard( "P2SR_OUTCOME", "fireuser4", "p2sr 0 49 0", slot, entity, down ) &&
 			                   slot == 0 && entity == 49 && !down &&
@@ -921,6 +1028,7 @@ namespace p2sr::tests {
 				std::printf(
 				    "    outcome commands: relays %d (%s) refused %d placed %d (%s) delivered %d (%s) heard %d\n",
 				    relays, relay.c_str( ), refused, placed, by_class.c_str( ), delivered, line.c_str( ), heard );
+
 			return relays && refused && placed && delivered && heard;
 		}
 
@@ -932,15 +1040,18 @@ namespace p2sr::tests {
 			using namespace recorded_partner;
 			const std::string folder = os::environment_variable( "P2SR_TEST_DEMOS" );
 			std::string       probe;
+
 			if( folder.empty( ) || !read_board_demo( folder, "184544", probe ) ) {
 				std::printf( "    world record outcomes: skipped (P2SR_TEST_DEMOS has no board demos)\n" );
 				return true;
 			}
+
 			struct pair_t {
 				const char* m_map;
 				const char* m_partner;  // orange's
 				const char* m_other;
 			};
+
 			constexpr pair_t pairs[]{
 			    { "Doors", "184544", "184545" },          { "Buttons", "111780", "111781" },
 			    { "Lasers", "67591", "67590" },           { "Laser Crusher", "156179", "156180" },
@@ -948,30 +1059,36 @@ namespace p2sr::tests {
 			    { "Vertical Flings", "95164", "95163" },  { "Fling Crushers", "124194", "124195" },
 			    { "Bridge Testing", "129453", "129454" }, { "Wall Repulsion", "85067", "85066" } };
 			bool all = true;
+
 			for( const pair_t& pair : pairs ) {
 				replay_demo_t               demo;
 				const bool                  read    = replay_of( folder, pair.m_partner, pair.m_other, 1, demo );
 				bool                        ordered = read && !demo.m_outcomes.empty( );
 				std::int32_t                last{ demo.m_run_start };
 				std::vector< std::int32_t > down;
+
 				for( const partner_outcome_t& outcome : demo.m_outcomes ) {
 					ordered = ordered && outcome.m_tick > demo.m_run_start && outcome.m_tick >= last;
 					last    = outcome.m_tick;
+
 					if( outcome.m_kind == outcome_kind_t::press )
 						down.push_back( outcome.m_entity );
 					else if( outcome.m_kind == outcome_kind_t::release ) {
 						const auto pressed = std::find( down.begin( ), down.end( ), outcome.m_entity );
 						ordered            = ordered && pressed != down.end( );
+
 						if( pressed != down.end( ) )
 							down.erase( pressed );
 					}
 				}
+
 				if( !ordered ) {
 					std::printf( "    world record outcomes: %s read %d, %zu outcomes\n", pair.m_map, read,
 					             demo.m_outcomes.size( ) );
 					all = false;
 				}
 			}
+
 			return all;
 		}
 
@@ -985,14 +1102,17 @@ namespace p2sr::tests {
 				gate.m_portal   = number;
 				gate.m_position = { x, 0.0f, 0.0f };
 				gate.m_open     = open;
+
 				return gate;
 			};
+
 			const std::vector< gate_t > gates{ portal( 1, 1, 0.0f, 10 ), portal( 1, 2, 1000.0f, 10 ),
 			                                   portal( 2, 1, 2000.0f, 10 ) };
 			const vector_t              eye{ 30.0f, 0.0f, 0.0f };
 			const auto near = []( float value, float wanted ) { return std::fabs( value - wanted ) < 0.01f; };
-			bool       good = near( use_distance( gates, 20, eye, { 1060.0f, 0.0f, 0.0f } ),
-			                        90.0f ) &&  // through blue's pair
+
+			bool good = near( use_distance( gates, 20, eye, { 1060.0f, 0.0f, 0.0f } ),
+			                  90.0f ) &&  // through blue's pair
 			            near( use_distance( gates, 5, eye, { 1060.0f, 0.0f, 0.0f } ), 1030.0f ) &&  // not placed yet
 			            near( use_distance( gates, 20, eye, { 2050.0f, 0.0f, 0.0f } ),
 			                  1080.0f ) &&  // blue's 1 and orange's 1 aren't a pair
@@ -1002,10 +1122,12 @@ namespace p2sr::tests {
 
 			const std::string folder = os::environment_variable( "P2SR_TEST_DEMOS" );
 			std::string       probe;
+
 			if( folder.empty( ) || !read_board_demo( folder, "111780", probe ) ) {
 				std::printf( "    use through portals: Buttons skipped (P2SR_TEST_DEMOS has no board demos)\n" );
 				return good;
 			}
+
 			// the WR's orange uses race_buttons 44 (64 -544 -56) through its
 			// floor portal at 1040 and 43 at 1118; blue 50 (64 -224 -56) at
 			// 1024 and 59 at 1104.
@@ -1015,8 +1137,10 @@ namespace p2sr::tests {
 					                    return outcome.m_kind == outcome_kind_t::use && outcome.m_entity == entity;
 				                    } );
 			};
+
 			replay_demo_t orange, blue;
-			const bool    read = replay_of( folder, "111780", "111781", 1, orange ) &&
+
+			const bool read = replay_of( folder, "111780", "111781", 1, orange ) &&
 			                  replay_of( folder, "111781", "111780", 0, blue );
 			if( !read || !used( orange, 44 ) || !used( orange, 43 ) || used( orange, 50 ) || !used( blue, 50 ) ||
 			    !used( blue, 59 ) || used( blue, 44 ) ) {
@@ -1024,6 +1148,7 @@ namespace p2sr::tests {
 				             used( orange, 44 ), used( orange, 43 ), used( blue, 50 ), used( blue, 59 ) );
 				good = false;
 			}
+
 			return good;
 		}
 
@@ -1038,11 +1163,13 @@ namespace p2sr::tests {
 			sources.m_teleport   = []( void*, std::int32_t, const vector_t*, const vector_t*, const vector_t* ) {
                 return true;
 			};
+
 			sources.m_place = []( void*, std::int32_t, const vector_t&, const vector_t& ) { return true; };
 			sources.m_run   = []( void* context, const char* line ) {
                 static_cast< outcome_world_t* >( context )->m_lines.emplace_back( line );
                 return true;
 			};
+
 			sources.m_context = &world;
 			return sources;
 		}
@@ -1063,33 +1190,41 @@ namespace p2sr::tests {
 			using namespace recorded_partner;
 			const std::string folder = os::environment_variable( "P2SR_TEST_DEMOS" );
 			std::string       probe;
+
 			if( folder.empty( ) || !read_board_demo( folder, "124194", probe ) ) {
 				std::printf( "    fling crushers outcomes: skipped (P2SR_TEST_DEMOS has no board demos)\n" );
 				return true;
 			}
+
 			// hero (orange, 124194) and Rex (blue, host, 124195); the partner plays orange.
 			replay_demo_t                           demo;
 			const bool                              read = replay_of( folder, "124194", "124195", 1, demo );
 			const gate_t*                           door = find_gate( demo.m_gates, "transition_exit_doorway_1" );
 			std::vector< const partner_outcome_t* > presses;
 			bool                                    blue{ };
+
 			for( const partner_outcome_t& outcome : demo.m_outcomes ) {
 				if( std::strcmp( outcome.m_name, "button_fling_1" ) == 0 && outcome.m_tick < 700 )
 					presses.push_back( &outcome );
+
 				blue = blue || std::strcmp( outcome.m_name, "button_fling_2" ) == 0;
 			}
+
 			const auto is = [ & ]( std::size_t index, outcome_kind_t kind, std::int32_t tick ) {
 				return index < presses.size( ) && presses[ index ]->m_kind == kind && presses[ index ]->m_tick == tick;
 			};
+
 			const bool listed = read && door && door->m_open == 687 && presses.size( ) == 4 &&
 			                    is( 0, outcome_kind_t::press, 681 ) && is( 1, outcome_kind_t::release, 683 ) &&
 			                    is( 2, outcome_kind_t::press, 687 ) && is( 3, outcome_kind_t::release, 691 ) && !blue;
 			if( !listed ) {
 				std::printf( "    fling crushers outcomes: read %d door %d, %zu of button_fling_1, blue's %d:\n", read,
 				             door ? door->m_open : -1, presses.size( ), blue );
+
 				for( const partner_outcome_t& outcome : demo.m_outcomes )
 					std::printf( "      %d %s %s %d\n", outcome.m_tick, outcome_kind_name( outcome.m_kind ),
 					             outcome.m_name, outcome.m_entity );
+
 				return false;
 			}
 
@@ -1104,9 +1239,11 @@ namespace p2sr::tests {
 			replay.start( start );
 			char first[ 48 ];
 			std::snprintf( first, sizeof( first ), "p2sr 1 %d 1", presses[ 0 ]->m_entity );
+
 			for( std::int32_t tick = start; tick <= server( 700 ); ++tick ) {
 				if( tick == server( 681 ) )
 					replay.heard( "p2sr_outcome", "FireUser4", first, tick );
+
 				player_state_t partner{ };
 				partner.m_known = true;
 				path_t at{ };
@@ -1114,11 +1251,14 @@ namespace p2sr::tests {
 				partner.m_position = at.m_position;
 				replay.follow( tick, partner );
 			}
+
 			std::vector< std::string > done;
 			bool                       armed{ };
+
 			for( const std::string& line : world.m_lines ) {
 				if( line.find( "button_fling_1" ) == std::string::npos )
 					continue;
+
 				if( line.find( "AddOutput" ) != std::string::npos )
 					armed = true;
 				else if( line.find( "PressIn" ) != std::string::npos )
@@ -1126,6 +1266,7 @@ namespace p2sr::tests {
 				else if( line.find( "PressOut" ) != std::string::npos )
 					done.emplace_back( "out" );
 			}
+
 			const bool played = armed && presses[ 0 ]->m_landed == server( 681 ) && done.size( ) == 3 &&
 			                    done[ 0 ] == "out" && done[ 1 ] == "in" && done[ 2 ] == "out" &&
 			                    presses[ 1 ]->m_delivered == server( 684 ) &&
@@ -1137,6 +1278,7 @@ namespace p2sr::tests {
 				             armed, presses[ 0 ]->m_landed, done.size( ), presses[ 1 ]->m_delivered,
 				             presses[ 2 ]->m_delivered, replay.outcomes_landed( ), replay.outcomes_delivered( ),
 				             replay.outcomes_missed( ) );
+
 			return played;
 		}
 
@@ -1182,6 +1324,7 @@ namespace p2sr::tests {
 			std::string       line, refused;
 			partner_outcome_t press = first;
 			press.m_kind            = outcome_kind_t::press;
+
 			// as player 1, whichever robot has the controls (#1009).
 			const bool commanded =
 			    place_portal_command( second, portal_fallback_t::place, known, -1, line ) &&
@@ -1208,21 +1351,27 @@ namespace p2sr::tests {
 			const entity_fn_t linked_entities = []( void* context, std::int32_t index, server_entity_t& entity ) {
 				entity            = { };
 				const auto& world = *static_cast< linked_world_t* >( context );
+
 				if( index == 2 ) {
 					entity.m_class  = "player";
 					entity.m_weapon = world.m_gun ? 60 : -1;
-				} else if( index == 60 || index == 61 ) {
+				}
+				else if( index == 60 || index == 61 ) {
 					entity.m_class   = "weapon_portalgun";
 					entity.m_linkage = index == 60 ? 2 : 1;
-				} else if( index == 124 || index == 936 || index == 939 || index == 947 ) {
+				}
+				else if( index == 124 || index == 936 || index == 939 || index == 947 ) {
 					entity.m_class   = "prop_portal";
 					entity.m_linkage = index == 936 || index == 939 ? 1 : 2;
 					entity.m_second  = index == 939 || index == 947;
 					entity.m_placed  = index != 947 && world.m_placed;
-				} else
+				}
+				else
 					return false;
+
 				return true;
 			};
+
 			std::string linked_line;
 			const bool  linked =
 			    linked_portal( linked_entities, &linked_world, 1, 1 ) == 124 &&
@@ -1267,10 +1416,12 @@ namespace p2sr::tests {
 					played.follow( tick, partner );
 				}
 			};
+
 			follow( replay, start, start + 20 );
 			replay.portal( { 1, 0, { 101.0f, 0.0f, 0.0f }, start + 20 } );
 			follow( replay, start + 21, start + 41 );
 			replay.portal( { 1, 1, { 260.0f, 0.0f, 64.0f }, start + 41 } );
+
 			// the other player's portal is never taken for its own.
 			replay.portal( { 0, 1, { 300.0f, 0.0f, 64.0f }, start + 42 } );
 			follow( replay, start + 42, start + 60 );
@@ -1278,12 +1429,15 @@ namespace p2sr::tests {
 			const partner_outcome_t& two   = replay.demo( ).m_outcomes[ 1 ];
 			std::size_t              moves = 0;
 			std::string              moved;
+
 			for( const std::string& made : world.m_lines ) {
 				if( made.find( "NewLocation" ) == std::string::npos )
 					continue;
+
 				++moves;
 				moved = made;
 			}
+
 			const bool played = one.m_landed == start + 20 && two.m_landed < 0 && two.m_misplaced &&
 			                    two.m_delivered == start + 42 && moves == 1 &&
 			                    moved.find( "Vector(260.00,0.00,64.00)" ) != std::string::npos &&
@@ -1314,6 +1468,7 @@ namespace p2sr::tests {
                 static_cast< linked_world_t* >( context )->m_outcomes.m_lines.emplace_back( made );
                 return true;
 			};
+
 			pair.set_sources( linked_sources, "test" );
 			pair.use( second_only, 1 );
 			pair.start( start );
@@ -1337,6 +1492,7 @@ namespace p2sr::tests {
 			follow( pair, start + 10, start + 20 );
 			const bool closed = kept && lines.size( ) == 1 && lines[ 0 ] == close_portal_command( 124 ) &&
 			                    lines[ 0 ].find( "\"Fizzle\"" ) != std::string::npos;
+
 			const bool good = decided && commanded && linked && linked_none && off && played && missed &&
 			                  found_linked && closed;
 			if( !good )
@@ -1345,6 +1501,7 @@ namespace p2sr::tests {
 				             "played %d closed %d\n",
 				             decided, commanded, line.c_str( ), linked, linked_line.c_str( ), linked_none, off, played,
 				             one.m_landed, two.m_delivered, moves, missed, found_linked, closed );
+
 			return good;
 		}
 
@@ -1365,10 +1522,12 @@ namespace p2sr::tests {
 			using namespace recorded_partner;
 			const std::string folder = os::environment_variable( "P2SR_TEST_DEMOS" );
 			std::string       probe;
+
 			if( folder.empty( ) || !read_board_demo( folder, "129453", probe ) ) {
 				std::printf( "    bridge testing ball: skipped (P2SR_TEST_DEMOS has no board demos)\n" );
 				return true;
 			}
+
 			// RealCreative (orange, 129453) and Bexc (blue, host, 129454).
 			replay_demo_t demo;
 			const bool    read = replay_of( folder, "129453", "129454", 1, demo );
@@ -1376,12 +1535,14 @@ namespace p2sr::tests {
 			const auto ball = std::find_if( demo.m_held.begin( ), demo.m_held.end( ), []( const partner_held_t& one ) {
 				return one.m_from >= 1500 && one.m_from <= 1510;
 			} );
+
 			const bool run = read && door && door->m_open == 1535 && ball != demo.m_held.end( ) && ball->m_to == 1531 &&
 			                 !ball->m_path.empty( ) && ball->m_path.back( ).m_tick == 1528 &&
 			                 door->m_open - ball->m_to <= 4;
 			if( !run ) {
 				std::printf( "    bridge testing ball: run %d (%d, %d)\n", run, door ? door->m_open : -1,
 				             ball != demo.m_held.end( ) ? ball->m_to : -1 );
+
 				return false;
 			}
 
@@ -1398,30 +1559,40 @@ namespace p2sr::tests {
 			sources.m_teleport   = []( void* context, std::int32_t, const vector_t* position, const vector_t*,
                                      const vector_t* ) {
                 auto& game = *static_cast< world_t* >( context );
+
                 if( position ) {
                     game.m_partner = *position;
                     ++game.m_teleports;
                 }
+
                 return true;
 			};
+
 			sources.m_place  = []( void*, std::int32_t, const vector_t&, const vector_t& ) { return true; };
 			sources.m_entity = []( void* context, std::int32_t index, server_entity_t& entity ) {
 				if( index != 32 )
 					return false;
+
 				entity            = { };
 				entity.m_class    = "prop_weighted_cube";
 				entity.m_position = static_cast< world_t* >( context )->m_ball;
+
 				return true;
 			};
+
 			sources.m_move = []( void* context, std::int32_t index, const vector_t* position, const vector_t*,
 			                     const vector_t* ) {
 				auto& game = *static_cast< world_t* >( context );
+
 				if( index != 32 || !position )
 					return false;
+
 				game.m_ball = *position;
 				++game.m_moves;
+
 				return true;
 			};
+
 			sources.m_context         = &world;
 			const partner_held_t held = *ball;
 			demo.m_falls.clear( );  // only what the hold moves is counted
@@ -1440,17 +1611,21 @@ namespace p2sr::tests {
 			const auto distance = []( const vector_t& one, const vector_t& other ) {
 				return std::hypot( one.m_x - other.m_x, one.m_y - other.m_y, one.m_z - other.m_z );
 			};
+
 			const auto   ticks = [ & ]( std::int32_t tick ) { return start + tick - run_start; };
 			float        before{ -1.0f };
 			bool         door_open{ };
 			std::int32_t went_on{ -1 };
+
 			for( std::int32_t tick = ticks( 1500 ); tick <= ticks( 1700 ); ++tick ) {
 				path_t at{ };
 				path_at( moments, replay.player_tick( tick ), at );
+
 				if( world.m_teleports > 0 )
 					world.m_partner = at.m_position;
 				else if( replay.player_tick( tick ) <= 1528 ) {
 					world.m_partner = at.m_position;
+
 					// rolling to the partner as in the run, then in its hands.
 					for( const std::vector< demos::demo_moment_t >* points : { &held.m_coming, &held.m_path } ) {
 						for( const demos::demo_moment_t& point : *points ) {
@@ -1458,21 +1633,26 @@ namespace p2sr::tests {
 								world.m_ball = point.m_position;
 						}
 					}
+
 					before = distance( world.m_ball, socket );
 				}
+
 				player_state_t partner{ };
 				partner.m_known    = true;
 				partner.m_position = world.m_partner;
 				replay.follow( tick, partner );
+
 				// the run's ball was in the socket by 1531 and the door opened
 				// at 1535, a tick before the runner was at it: ours is put
 				// back at the socket at once after the teleport, in front of
 				// the partner along its view (#1515).
 				if( distance( world.m_ball, socket ) < 48.0f && replay.player_tick( tick ) <= 1531 )
 					door_open = true;
+
 				if( went_on < 0 && replay.player_tick( tick ) > 1565 )
 					went_on = tick;
 			}
+
 			// left to the game's hold while it held it (#1524), and put back once,
 			// at once after the teleport left it behind.
 			const bool carried = before > 500.0f && world.m_teleports == 1 && world.m_moves == 1 && door_open &&
@@ -1482,6 +1662,7 @@ namespace p2sr::tests {
 				             "socket, door %d, went on %d\n",
 				             static_cast< double >( before ), world.m_teleports, world.m_moves,
 				             static_cast< double >( distance( world.m_ball, socket ) ), door_open, went_on );
+
 			return carried;
 		}
 
@@ -1511,11 +1692,13 @@ namespace p2sr::tests {
 				    { let_go, { 90.0f + static_cast< float >( let_go - 620 ), 0.0f, 40.0f }, { }, { }, 0, 0, let_go } );
 				demo.m_held.push_back( held );
 				outcomes_from( demo, nullptr, outcomes );
+
 				return std::count_if( outcomes.begin( ), outcomes.end( ), []( const partner_outcome_t& outcome ) {
 					return ( outcome.m_kind == outcome_kind_t::press && outcome.m_tick == 640 ) ||
 					       ( outcome.m_kind == outcome_kind_t::release && outcome.m_tick == 650 );
 				} );
 			};
+
 			return presses( 660 ) == 2 && presses( 630 ) == 0;
 		}
 
@@ -1550,25 +1733,33 @@ namespace p2sr::tests {
                 entity            = { };
                 entity.m_class    = "prop_weighted_cube";
                 entity.m_position = static_cast< world_t* >( context )->m_cube;
+
                 return true;
 			};
+
 			sources.m_field = []( void* context, std::int32_t index, const char* name, std::int64_t& value ) {
 				value = static_cast< world_t* >( context )->m_held ? 32 : -1;
 				return index == 2 && std::strcmp( name, "m_hAttachedObject" ) == 0;
 			};
+
 			sources.m_move = []( void* context, std::int32_t index, const vector_t* position, const vector_t*,
 			                     const vector_t* ) {
 				auto& game = *static_cast< world_t* >( context );
+
 				if( index != 32 || !position )
 					return false;
+
 				game.m_cube = *position;
 				++game.m_moves;
+
 				return true;
 			};
+
 			sources.m_run = []( void* context, const char* line ) {
 				static_cast< world_t* >( context )->m_outcomes.m_lines.emplace_back( line );
 				return true;
 			};
+
 			sources.m_context  = &world;
 			replay_demo_t demo = walking_run( );
 			demo.m_outcomes    = { pickup };
@@ -1577,12 +1768,14 @@ namespace p2sr::tests {
 			replay.use( demo, 1 );
 			constexpr std::int32_t start = 1000;
 			replay.start( start );
+
 			for( std::int32_t tick = start; tick <= start + 50; ++tick ) {
 				player_state_t partner{ };
 				partner.m_known    = true;
 				partner.m_position = { static_cast< float >( replay.player_tick( tick ) - 600 ), 0.0f, 0.0f };
 				replay.follow( tick, partner );
 			}
+
 			const auto used = std::any_of( world.m_outcomes.m_lines.begin( ), world.m_outcomes.m_lines.end( ),
 			                               [ above ]( const std::string& line ) {
 				                               return line.find( R"("Use","",0,)" ) != std::string::npos &&
@@ -1591,11 +1784,13 @@ namespace p2sr::tests {
 				                                          std::string::npos;
 			                               } );
 			const partner_outcome_t& done = replay.demo( ).m_outcomes[ 0 ];
+
 			const bool good = ( world.m_moves >= 1 ) == ( above > match_reach ) && ( done.m_delivered >= 0 ) == !held &&
 			                  ( done.m_landed >= 0 ) == held && !done.m_missed && used == !held;
 			if( !good )
 				std::printf( "    pickup comes later: %d moves, delivered %d, missed %d, used %d, %zu lines\n",
 				             world.m_moves, done.m_delivered, done.m_missed, used, world.m_outcomes.m_lines.size( ) );
+
 			return good;
 		}
 
@@ -1607,6 +1802,7 @@ namespace p2sr::tests {
 		// key down, which isn't the one played.
 		void double_ticks( std::vector< demos::demo_usercmd_t >& commands ) {
 			std::vector< demos::demo_usercmd_t > both;
+
 			for( const demos::demo_usercmd_t& command : commands ) {
 				demos::demo_usercmd_t older = command;
 				older.m_command.m_number -= 1000;
@@ -1614,6 +1810,7 @@ namespace p2sr::tests {
 				both.push_back( older );
 				both.push_back( command );
 			}
+
 			commands = both;
 		}
 
@@ -1626,6 +1823,7 @@ namespace p2sr::tests {
 				float m_z;
 				float m_rise;
 			};
+
 			// the path's places from the tick five before the first packet off the
 			// ground on, and the ticks its jump key was down on. its client's clock
 			// skipped the ticks after hole up to the first packet off the ground.
@@ -1634,18 +1832,21 @@ namespace p2sr::tests {
 			                       std::int32_t to, std::int32_t hole = 700, bool twice = false ) {
 				replay_demo_t demo = walking_run( );
 				std::int32_t  tick = 0;
+
 				for( demos::demo_usercmd_t& command : demo.m_commands ) {
 					command.m_command.m_number = command.m_tick;
 					command.m_command.m_buttons =
 					    std::find( pressed.begin( ), pressed.end( ), command.m_tick ) != pressed.end( ) ? button_jump
 					                                                                                    : 0u;
 				}
+
 				for( const place_t& place : places ) {
 					demos::demo_moment_t& moment =
 					    demo.m_moments[ static_cast< std::size_t >( off - 5 + tick++ - 600 ) ];
 					moment.m_position.m_z = place.m_z;
 					moment.m_velocity.m_z = place.m_rise;
 				}
+
 				// the server had the commands up to from by the first packet, up to
 				// to by the second.
 				demo.m_packets       = { { 0, off - 3, from }, { 0, off + 2, to } };
@@ -1657,26 +1858,34 @@ namespace p2sr::tests {
 					                                       return command.m_tick > hole && command.m_tick <= off + 2;
 				                                       } ),
 				                       demo.m_commands.end( ) );
+
 				if( twice )
 					double_ticks( demo.m_commands );
+
 				time_presses( demo, track );
 				std::vector< std::int32_t > down;
+
 				for( const demos::demo_usercmd_t& command : demo.m_commands ) {
 					if( ( command.m_command.m_buttons & button_jump ) != 0 &&
 					    demos::usercmd_at( demo.m_commands, command.m_tick ) == &command )
 						down.push_back( command.m_tick );
 				}
+
 				return down;
 			};
+
 			using ticks_t = std::vector< std::int32_t >;
+
 			// pressed at 632 while its path still lands: on 634, where it took off.
 			const std::initializer_list< place_t > landing{ { -186.4f, -91.0f }, { -188.9f, -32.0f },
 			                                                { -191.5f, 27.0f },  { -192.0f, 86.0f },
 			                                                { -188.5f, 131.0f }, { -182.8f, 175.0f } };
 			const ticks_t                          late = jumps( 635, landing, { 632, 633, 635 }, true, 631, 635 );
 			const ticks_t                          fell = jumps( 635, landing, { 632, 633, 635 }, false, 631, 635 );
+
 			// a press the server had before the first packet didn't make it.
 			const ticks_t old = jumps( 635, landing, { 630 }, true, 631, 635 );
+
 			// its path rises before the robot did (586), or after it (Multifling's
 			// 1146): the first tick off the floor. two units over it are still on
 			// it (Laser Crusher's 818).
@@ -1704,20 +1913,25 @@ namespace p2sr::tests {
 			                               { 1.7f, 128.0f },
 			                               { 3.8f, 173.0f } },
 			                             { 617, 618, 620 }, true, 616, 619 );
+
 			// no command of its own there (Separation's 449): one more is made.
 			const ticks_t hole  = jumps( 635, landing, { 632, 633, 635 }, true, 631, 633, 633 );
 			const ticks_t twice = jumps( 635, landing, { 632, 633, 635 }, true, 631, 635, 700, true );
+
 			const bool same = hole == ticks_t{ 634 } && twice == ticks_t{ 634, 635 } && late == ticks_t{ 634, 635 } &&
 			                  fell == ticks_t{ 632, 633, 635 } && old == ticks_t{ 630 } &&
 			                  early == ticks_t{ 684, 686 } && flat == ticks_t{ 647 } && near == ticks_t{ 618, 620 };
 			if( !same ) {
 				for( const ticks_t& got : { late, fell, old, early, flat, near, hole, twice } ) {
 					std::printf( "    jump ticks:" );
+
 					for( const std::int32_t tick : got )
 						std::printf( " %d", tick );
+
 					std::printf( "\n" );
 				}
 			}
+
 			return same;
 		}
 
@@ -1731,12 +1945,14 @@ namespace p2sr::tests {
 				std::int32_t m_from;
 				std::int32_t m_to;
 			};
+
 			const auto run = []( std::initializer_list< keys_t > keys, std::vector< demos::server_tick_t > packets,
 			                     std::initializer_list< std::int32_t > portals, std::uint32_t button = button_attack2,
 			                     std::uint8_t seen = demos::seen_by_blue ) {
 				replay_demo_t demo = walking_run( );
 				demo.m_robot       = robot_t::orange;
 				demo.m_packets     = std::move( packets );
+
 				for( demos::demo_usercmd_t& command : demo.m_commands ) {
 					command.m_command.m_number  = command.m_tick;
 					command.m_command.m_buttons = std::any_of( keys.begin( ), keys.end( ),
@@ -1747,6 +1963,7 @@ namespace p2sr::tests {
 					                                  ? button
 					                                  : 0u;
 				}
+
 				for( const std::int32_t open : portals ) {
 					demos::gate_t gate{ };
 					gate.m_kind   = demos::gate_kind_t::portal;
@@ -1756,25 +1973,33 @@ namespace p2sr::tests {
 					gate.m_seen   = seen;
 					demo.m_gates.push_back( gate );
 				}
+
 				return demo;
 			};
+
 			const auto timed = []( replay_demo_t demo ) {
 				time_presses( demo, { } );
 				ticks_t down;
+
 				for( const demos::demo_usercmd_t& command : demo.m_commands ) {
 					if( command.m_command.m_buttons != 0 )
 						down.push_back( command.m_tick );
 				}
+
 				return down;
 			};
+
 			bool       good  = true;
 			const auto check = [ & ]( const char* what, const ticks_t& got, const ticks_t& wanted ) {
 				if( got == wanted )
 					return;
+
 				good = false;
 				std::printf( "    press ticks: %s:", what );
+
 				for( const std::int32_t tick : got )
 					std::printf( " %d", tick );
+
 				std::printf( "\n" );
 			};
 
@@ -1791,15 +2016,20 @@ namespace p2sr::tests {
 			replay_demo_t twice = early;
 			double_ticks( twice.m_commands );
 			check( "twice", timed( twice ), { 647 } );
+
 			// a press on a command that no tick plays.
 			for( demos::demo_usercmd_t& command : early.m_commands )
 				command.m_command.m_number += 100;
+
 			demos::demo_usercmd_t older = early.m_commands[ 50 ];
 			older.m_command.m_number    = 650;
+
 			for( demos::demo_usercmd_t& command : early.m_commands )
 				command.m_command.m_buttons = 0;
+
 			early.m_commands.insert( early.m_commands.begin( ) + 50, older );
 			check( "unplayed", timed( early ), { 647 } );
+
 			// without its portal in the host's demo no later than its packet shows.
 			check( "untold",
 			       timed( run( { { 650, 651 } }, { { 0, 645, 640 }, { 0, 649, 655 } }, { 648 }, button_attack2,
@@ -1811,12 +2041,14 @@ namespace p2sr::tests {
 			const std::vector< demos::server_tick_t > late{ { 0, 648, 646 }, { 0, 656, 650 } };
 			check( "late", timed( run( { { 650, 650 } }, late, { 653 } ) ), { 652 } );
 			check( "late, no portal", timed( run( { { 650, 650 } }, late, { } ) ), { 655 } );
+
 			// quick taps stay taps (Paint Rat Maze's orange uses from 1066 on), and a
 			// portal is one's only.
 			const std::vector< demos::server_tick_t > steady{ { 0, 641, 640 }, { 0, 662, 660 } };
 			check( "taps", timed( run( { { 646, 646 }, { 648, 648 }, { 650, 650 } }, steady, { } ) ),
 			       { 647, 649, 651 } );
 			check( "two taps", timed( run( { { 646, 646 }, { 648, 649 } }, steady, { 647 } ) ), { 646, 649, 650 } );
+
 			// held, the gun fires again for a second portal (Lasers' orange 670).
 			check( "held",
 			       timed( run( { { 645, 658 } }, { { 0, 641, 640 }, { 0, 648, 647 }, { 0, 662, 660 } }, { 656 } ) ),
@@ -1826,6 +2058,7 @@ namespace p2sr::tests {
 			check( "stall",
 			       timed( run( { { 645, 645 }, { 668, 668 } }, { { 0, 640, 640 }, { 0, 690, 684 } }, { 662, 686 } ) ),
 			       { 661, 685 } );
+
 			// a key down in the first command isn't a press to move.
 			check( "down before", timed( run( { { 600, 604 } }, { { 0, 599, 590 }, { 0, 640, 620 } }, { } ) ),
 			       { 600, 601, 602, 603, 604 } );
@@ -1838,9 +2071,11 @@ namespace p2sr::tests {
 			const auto uses = [ & ]( const char* what, replay_demo_t demo, const ticks_t& wanted, std::int32_t named ) {
 				check( what, timed( demo ), wanted );
 				time_presses( demo, { } );
+
 				for( const demos::demo_usercmd_t& command : demo.m_commands )
 					good = good && ( command.m_command.m_used == 20 ) == ( command.m_tick == named );
 			};
+
 			use.m_packets = steady;
 			uses( "use", use, { 651, 652, 653 }, 653 );
 			demos::press_change_t button{ };
@@ -1854,6 +2089,7 @@ namespace p2sr::tests {
 			pressed.m_tick   = 651;
 			pressed.m_entity = 20;
 			use.m_outcomes   = { pressed };
+
 			// the press is nearer: the name can come after the use (Tbeam Drill's blue at 782).
 			uses( "use of a button", use, { 650, 651, 652 }, 652 );
 			replay_demo_t held              = use;
@@ -1878,6 +2114,7 @@ namespace p2sr::tests {
 			again.m_host_presses[ 0 ].m_tick = pressed.m_tick = 655;
 			again.m_outcomes                                  = { pressed };
 			uses( "use, then a press", again, { 651, 652, 653, 654, 656 }, 654 );
+
 			// a button that no command names, in the packets of one that is named.
 			replay_demo_t other                     = run( { { 649, 649 }, { 652, 652 } }, steady, { }, button_use );
 			other.m_commands[ 49 ].m_command.m_used = 20;
@@ -1891,6 +2128,7 @@ namespace p2sr::tests {
 			apart.m_entity          = 45;
 			other.m_outcomes        = { pressed, apart };
 			uses( "use of two", other, { 650, 654 }, 650 );
+
 			// a lever.
 			replay_demo_t lever                     = run( { { 650, 650 } }, steady, { }, button_use );
 			lever.m_commands[ 50 ].m_command.m_used = 20;
@@ -1901,6 +2139,7 @@ namespace p2sr::tests {
 			moved.m_seen   = demos::seen_by_blue;
 			lever.m_gates  = { moved };
 			uses( "lever", lever, { 653 }, 653 );
+
 			// a cube picked up and dropped, which no command names.
 			replay_demo_t  cube = run( { { 648, 649 }, { 656, 656 } }, steady, { }, button_use );
 			demos::taken_t taken{ };
@@ -1909,6 +2148,7 @@ namespace p2sr::tests {
 			taken.m_dropped   = 660;
 			cube.m_host_taken = { taken };
 			uses( "cube", cube, { 647, 648, 659 }, -1 );
+
 			// picked up without a press just before the press that drops it (Industrial Fan's orange at 1469).
 			replay_demo_t drop                     = run( { { 656, 656 } }, steady, { }, button_use );
 			drop.m_commands[ 56 ].m_command.m_used = 20;
@@ -1925,12 +2165,15 @@ namespace p2sr::tests {
 			ahead.m_run_start               = 600;
 			std::vector< partner_outcome_t > made;
 			outcomes_from( ahead, nullptr, made );
+
 			if( made.size( ) != 1 || made[ 0 ].m_tick != 648 ) {
 				good = false;
 				std::printf( "    press ticks: ahead: %zu outcomes\n", made.size( ) );
 			}
+
 			if( !good )
 				std::printf( "    press ticks: failed\n" );
+
 			return good;
 		}
 
@@ -1944,34 +2187,43 @@ namespace p2sr::tests {
 				                              demos::object_event_t::moved,
 				                              { tick, { x, 0.0f, z }, { }, { 0.0f, 90.0f, 0.0f }, 0, 0, tick } };
 			};
+
 			const auto event = []( std::int32_t entity, std::int32_t tick, demos::object_event_t what ) {
 				return demos::object_place_t{ entity, what, { tick, { }, { }, { }, 0, 0, tick } };
 			};
+
 			// a cube seen where it lies, then falling from 650 on with its landing off
 			// to the side, and still from 680 on: each demo has every other place.
 			places_t   own{ placed( 20, 600, 0.0f, 500.0f ) }, others;
 			const auto height = []( std::int32_t into ) {
 				return std::max( 500.0f - static_cast< float >( into * into ) / 6.0f, 350.0f );
 			};
+
 			for( std::int32_t into = 0; into <= 30; ++into )
 				( into % 2 == 0 ? own : others )
 				    .push_back( placed( 20, 650 + into, static_cast< float >( into ), height( into ) ) );
+
 			own.push_back( placed( 20, 681, 30.0f, height( 30 ) ) );
+
 			// thrown by a player from 700 on; and fallen in one's hands, and too little.
 			own.push_back( event( 20, 690, demos::object_event_t::held ) );
 			own.push_back( event( 20, 700, demos::object_event_t::dropped ) );
+
 			for( std::int32_t into = 1; into <= 30; ++into )
 				own.push_back( placed( 20, 700 + into, 0.0f, height( into ) ) );
+
 			own.push_back( placed( 21, 731, 0.0f, 500.0f ) );
 			own.push_back( placed( 21, 733, 0.0f, 450.0f ) );
 			std::vector< partner_fall_t > falls;
 			falls_from( own, others, falls );
+
 			const bool found = falls.size( ) == 1 && falls[ 0 ].m_entity == 20 && falls[ 0 ].m_lay &&
 			                   falls[ 0 ].m_path.size( ) == 30 && falls[ 0 ].m_path.front( ).m_tick == 651 &&
 			                   falls[ 0 ].m_path.back( ).m_tick == 680;
 			if( !found ) {
 				std::printf( "    falls: %zu, the first of %zu places\n", falls.size( ),
 				             falls.empty( ) ? 0 : falls[ 0 ].m_path.size( ) );
+
 				return false;
 			}
 
@@ -1980,10 +2232,12 @@ namespace p2sr::tests {
 			others.resize( 11 );
 			std::vector< partner_fall_t > lost;
 			falls_from( own, others, lost );
+
 			if( lost.size( ) != 1 || falls[ 0 ].m_path.back( ).m_velocity.m_z != 0.0f ||
 			    lost[ 0 ].m_path.back( ).m_velocity.m_z > -300.0f ) {
 				std::printf( "    falls: %zu lost, %.0f at its end\n", lost.size( ),
 				             lost.empty( ) ? 0.0 : static_cast< double >( lost[ 0 ].m_path.back( ).m_velocity.m_z ) );
+
 				return false;
 			}
 
@@ -2002,36 +2256,49 @@ namespace p2sr::tests {
 			                           bool lay = true, std::int32_t start = 1000 ) {
 				replay_demo_t demo = walking_run( );
 				demo.m_falls       = falls;
+
 				if( start == starts_later )
 					demo.m_run_start = 1080;
+
 				for( partner_fall_t& fall : demo.m_falls ) {
 					for( demos::demo_moment_t& place : fall.m_path )
 						place.m_tick += start == starts_later ? 400 : 0;
 				}
+
 				hold_rig_t rig( demo, true );
 				rig.m_runner = runner;
 				const server_entity_t cube{ "prop_weighted_cube", { 9.0f, 0.0f, 500.0f }, { }, {} };
+
 				if( lay )
 					rig.m_entities[ 9 ] = cube;
+
 				rig.m_replay.start( start );
 				std::vector< vector_t > way;
+
 				for( std::int32_t tick = 1001; tick <= first + 25; ++tick ) {
 					if( tick == first && !lay )
 						rig.m_entities[ 9 ] = cube;
+
 					if( tick >= first && way.size( ) < ( lay ? 3U : 8U ) )
 						rig.m_entities[ 9 ].m_position.m_z = height( static_cast< std::int32_t >( way.size( ) ) );
+
 					if( tick == taken )
 						rig.set( 2, "m_hAttachedObject", 9 );
+
 					rig.follow( tick, tick );
+
 					if( tick >= first )
 						way.push_back( rig.m_entities[ 9 ].m_position );
 				}
+
 				return way;
 			};
+
 			// from a tick on it is that many further along the run's way, never having jumped.
 			const auto runs = [ & ]( const std::vector< vector_t >& way, std::int32_t further,
 			                         std::size_t eased = 17 ) {
 				bool same{ true };
+
 				for( std::size_t into = 3; into < way.size( ); ++into ) {
 					const std::int32_t tick = std::min( static_cast< std::int32_t >( into ) + further, 30 );
 					same                    = same && way[ into ].m_x - way[ into - 1 ].m_x < 2.0f &&
@@ -2039,8 +2306,10 @@ namespace p2sr::tests {
 					       ( into < eased || tick == 30 ||
 					         apart( way[ into ], { static_cast< float >( tick ), 0.0f, height( tick ) } ) < 0.1f );
 				}
+
 				return same;
 			};
+
 			const std::vector< vector_t > way = played( 1070, -1, { } ), held = played( 1070, 1085, { } );
 			const bool                    same = runs( way, 0 ) && runs( played( 1060, -1, { } ), 10 ) &&
 			                  runs( played( 1070, -1, { }, false ), 0, 22 ) &&
@@ -2061,12 +2330,16 @@ namespace p2sr::tests {
 			partner_fall_t near_one = falls[ 0 ], far_one = falls[ 0 ];
 			near_one.m_lay = far_one.m_lay = false;
 			near_one.m_path.clear( );
+
 			for( std::int32_t into = 0; into <= 20; ++into )
 				near_one.m_path.push_back(
 				    placed( 20, 659 + into, 8.0f, 489.0f - static_cast< float >( into * into ) / 6.0f ).m_place );
+
 			far_one.m_path.erase( far_one.m_path.begin( ), far_one.m_path.begin( ) + 2 );
+
 			for( demos::demo_moment_t& place : far_one.m_path )
 				place.m_tick += 100;
+
 			shaft.m_falls = { near_one, far_one };
 			hold_rig_t rig( shaft, true );
 			rig.m_entities[ 9 ] = server_entity_t{ "prop_weighted_cube", { 0.0f, 0.0f, 500.0f }, { }, {} };
@@ -2076,21 +2349,26 @@ namespace p2sr::tests {
 			rig.m_replay.save_clock( before );
 			const auto went = [ & ]( std::size_t which ) { return rig.m_replay.demo( ).m_falls[ which ].m_ours == 9; };
 			bool       far_taken{ };
+
 			for( std::int32_t into = 0; into <= 15; ++into ) {
 				if( !went( 0 ) && !far_taken )
 					rig.m_entities[ 9 ].m_position.m_z = height( into );
+
 				rig.follow( 1050 + into, 1050 + into );
 				far_taken = far_taken || went( 1 );
 			}
+
 			const bool     nearer          = went( 0 ) && !far_taken;
 			const vector_t rest            = { 0.0f, 0.0f, 500.0f };
 			rig.m_entities[ 9 ].m_position = rest;
 			rig.m_replay.load_clock( before );
 			rig.follow( 1051, 1060 );
+
 			const bool loaded = !went( 0 ) && !went( 1 ) && apart( rig.m_entities[ 9 ].m_position, rest ) == 0.0f;
 			if( !( matched && same && left_alone && nearer && loaded ) )
 				std::printf( "    falls: matched %d same %d left alone %d nearer %d loaded %d\n", matched, same,
 				             left_alone, nearer, loaded );
+
 			return matched && same && left_alone && nearer && loaded;
 		}
 
@@ -2111,6 +2389,7 @@ namespace p2sr::tests {
 			rising.m_velocity     = { 0.0f, 0.0f, 600.0f };
 			player_state_t far    = falling;
 			far.m_position        = { 0.0f, 0.0f, 200.0f };
+
 			// Doors' blue at 562, its feet in orange's floor portal 2.
 			player_state_t doors{ };
 			doors.m_known    = true;
@@ -2127,6 +2406,7 @@ namespace p2sr::tests {
 			const auto shot_run = []( std::int32_t landing, std::int32_t needed = -1 ) {
 				replay_demo_t demo = walking_run( );
 				demo.m_commands[ 50 ].m_command.m_buttons |= button_attack2;
+
 				if( landing >= 0 ) {
 					partner_outcome_t portal{ };
 					portal.m_tick   = landing;
@@ -2136,8 +2416,10 @@ namespace p2sr::tests {
 					portal.m_needed = needed;
 					demo.m_outcomes.push_back( portal );
 				}
+
 				return demo;
 			};
+
 			// the run's portal knows the tick its shot was made on.
 			bool       marked = true;
 			const auto played = [ & ]( const player_state_t& other, bool placed, std::int32_t through,
@@ -2146,25 +2428,32 @@ namespace p2sr::tests {
 				hold_rig_t rig( shot_run( landing, needed ) );
 				rig.m_replay.set_exact( exact );
 				rig.m_replay.start( 1000 );
+
 				if( placed )
 					rig.m_replay.portal( { 0, 0, { 500.0f, 0.0f, 0.0f }, 1001 } );
+
 				rig.m_replay.portal( { 0, 1, floor, 1001 } );
+
 				// through: out of the other portal, away from it.
 				player_state_t gone = other;
 				gone.m_position     = { 500.0f, 0.0f, 0.0f };
 				gone.m_velocity     = { 0.0f, 0.0f, 600.0f };
+
 				for( std::int32_t tick = 1045; tick <= 1060; ++tick ) {
 					rig.m_replay.watch( tick < through ? other : gone );
 					const player_command_t made = rig.command( tick );
+
 					// a batch's older command again
 					const player_command_t again = rig.command( tick );
 					if( ( made.m_buttons & button_attack2 ) != 0 && ( again.m_buttons & button_attack2 ) != 0 &&
 					    made.m_angles.m_y == 50.0f )
 						fired.push_back( tick );
 				}
+
 				marked = marked && ( landing < 0 || ( !fired.empty( ) && rig.m_replay.demo( ).m_outcomes[ 0 ].m_shot ==
 				                                                             rig.m_replay.run_tick( fired[ 0 ] ) ) );
 			};
+
 			// going into the portal that stays (portal 1): out of the new one,
 			// which lands no earlier than the run's (Infinifling's 761), and
 			// fires at once when the run's lands on the next tick (Lasers').
@@ -2178,9 +2467,11 @@ namespace p2sr::tests {
 			played( staying, true, 1100, stays );
 			played( staying, true, 1100, lands, 653 );
 			played( staying, true, 1100, next, 651 );
+
 			// its own step through the portal ends the wait (Funnel Catch's 713).
 			played( falling, true, 1100, needed, 651, 654 );
 			played( falling, true, 1100, at_once, 651, 653 );
+
 			// Exact waits for nobody.
 			played( falling, true, 1100, on_run, 651, -1, true );
 			const bool waited =
@@ -2198,6 +2489,7 @@ namespace p2sr::tests {
 				             clear.empty( ) ? -1 : clear[ 0 ], unplaced.empty( ) ? -1 : unplaced[ 0 ],
 				             stays.empty( ) ? -1 : stays[ 0 ], lands.empty( ) ? -1 : lands[ 0 ],
 				             next.empty( ) ? -1 : next[ 0 ] );
+
 			return judged && waited;
 		}
 
@@ -2214,6 +2506,7 @@ namespace p2sr::tests {
 		// flight starts; nothing is moved when ours is there already.
 		bool test_ball_flight( ) {
 			using namespace recorded_partner;
+
 			// the ball it catches at 690 flies from 630, 10 units a tick
 			// (600 a second) along -y, a packet every 3 ticks.
 			partner_held_t ball{ };
@@ -2221,12 +2514,14 @@ namespace p2sr::tests {
 			ball.m_from   = 690;
 			ball.m_to     = 695;
 			ball.m_moved  = 688;
+
 			for( std::int32_t tick = 630; tick <= 688; tick += 3 ) {
 				demos::demo_moment_t place{ };
 				place.m_tick     = tick;
 				place.m_position = { 95.0f, 600.0f - static_cast< float >( tick - 630 ) * 10.0f, 40.0f };
 				ball.m_coming.push_back( place );
 			}
+
 			demos::demo_moment_t in_hand{ };
 			in_hand.m_tick     = 690;
 			in_hand.m_position = { 95.0f, 0.0f, 40.0f };
@@ -2252,6 +2547,7 @@ namespace p2sr::tests {
 				std::int32_t m_moved_at{ -1 };
 				vector_t     m_velocity{ };
 			};
+
 			const auto play = [ & ]( const vector_t& ours, flight_world_t& world ) {
 				world.m_ball = ours;
 				replay_sources_t sources{ };
@@ -2260,30 +2556,39 @@ namespace p2sr::tests {
 				sources.m_teleport   = []( void*, std::int32_t, const vector_t*, const vector_t*, const vector_t* ) {
                     return true;
 				};
+
 				sources.m_place  = []( void*, std::int32_t, const vector_t&, const vector_t& ) { return true; };
 				sources.m_entity = []( void* context, std::int32_t index, server_entity_t& entity ) {
 					if( index != 50 )
 						return false;
+
 					entity            = { };
 					entity.m_class    = "prop_weighted_cube";
 					entity.m_name     = "Ball_Fake";
 					entity.m_position = static_cast< flight_world_t* >( context )->m_ball;
+
 					return true;
 				};
+
 				sources.m_move = []( void* context, std::int32_t index, const vector_t* position, const vector_t*,
 				                     const vector_t* moved ) {
 					auto& game = *static_cast< flight_world_t* >( context );
+
 					if( index != 50 || !position || !moved )
 						return false;
+
 					game.m_ball     = *position;
 					game.m_velocity = *moved;
 					++game.m_moves;
+
 					return true;
 				};
+
 				Replay replay;
 				replay.set_sources( sources, "test" );
 				replay.use( demo, 0 );
 				replay.start( 1000 );
+
 				for( std::int32_t at = 1000; at <= 1000 + 120; ++at ) {
 					player_state_t partner{ };
 					partner.m_known    = true;
@@ -2291,10 +2596,12 @@ namespace p2sr::tests {
 
 					const std::int32_t moves = world.m_moves;
 					replay.follow( at, partner );
+
 					if( world.m_moves != moves && world.m_moved_at < 0 )
 						world.m_moved_at = replay.player_tick( at );
 				}
 			};
+
 			flight_world_t waiting;
 			play( { -768.0f, -181.0f, 37.0f }, waiting );
 			const bool flown = waiting.m_moves == 1 && waiting.m_moved_at == 630 &&
@@ -2309,6 +2616,7 @@ namespace p2sr::tests {
 			bool              runs   = true;
 			const std::string folder = os::environment_variable( "P2SR_TEST_DEMOS" );
 			std::string       probe;
+
 			if( !folder.empty( ) && read_board_demo( folder, "129453", probe ) ) {
 				replay_demo_t run;
 				runs = replay_of( folder, "129453", "129454", 1, run );
@@ -2324,13 +2632,15 @@ namespace p2sr::tests {
 					             caught->m_from, start.m_tick, static_cast< double >( start.m_position.m_x ),
 					             static_cast< double >( start.m_position.m_y ),
 					             static_cast< double >( start.m_position.m_z ) );
-			} else
+			}
+			else
 				std::printf( "    ball flight: the WR run skipped (P2SR_TEST_DEMOS has no board demos)\n" );
 
 			const bool all = started && needs_name && flown && left_alone && runs;
 			if( !all )
 				std::printf( "    ball flight: started %d named %d flown %d (%d moves at %d) left alone %d runs %d\n",
 				             started, needs_name, flown, waiting.m_moves, waiting.m_moved_at, left_alone, runs );
+
 			return all;
 		}
 
@@ -2346,6 +2656,7 @@ namespace p2sr::tests {
 				if( command.m_tick == 640 )
 					command.m_command.m_buttons |= button_use;
 			}
+
 			demos::gate_t own{ };
 			copy_text( own.m_name, sizeof( own.m_name ), "lever_a-knob" );
 			own.m_kind     = demos::gate_kind_t::mover;
@@ -2373,6 +2684,7 @@ namespace p2sr::tests {
 			const bool  line = press_command( "lever_a-knob", command ) &&
 			                  command == R"(cmd1 script {EntFire("lever_a-knob","Open","",0,null)})" &&
 			                  !press_command( "a\"b", command );
+
 			// the game: our levers 70 and 71; a press (Open) swings ours.
 			struct lever_world_t {
 				// the levers' pitches, the run tick the other's swings at, the run
@@ -2384,6 +2696,7 @@ namespace p2sr::tests {
 				std::vector< std::int32_t > m_presses;
 				std::int32_t                m_last{ };
 			};
+
 			const auto play = [ & ]( std::int32_t other_at, bool own_moves, lever_world_t& world, bool held = false,
 			                         const replay_demo_t* run = nullptr ) {
 				world.m_other_at = other_at;
@@ -2393,42 +2706,56 @@ namespace p2sr::tests {
 				sources.m_teleport   = []( void*, std::int32_t, const vector_t*, const vector_t*, const vector_t* ) {
                     return true;
 				};
+
 				sources.m_place  = []( void*, std::int32_t, const vector_t&, const vector_t& ) { return true; };
 				sources.m_entity = []( void* context, std::int32_t index, server_entity_t& entity ) {
 					auto& game = *static_cast< lever_world_t* >( context );
+
 					if( index != 70 && index != 71 )
 						return false;
+
 					entity          = { };
 					entity.m_class  = "func_door_rotating";
 					entity.m_name   = index == 70 ? "lever_a-knob" : "LEVER_B-knob";
 					entity.m_angles = { index == 70 ? game.m_own : game.m_other, 180.0f, 0.0f };
+
 					return true;
 				};
+
 				sources.m_run = []( void* context, const char* text ) {
 					auto& game = *static_cast< lever_world_t* >( context );
+
 					if( std::strstr( text, "\"lever_a-knob\",\"Open\"" ) ) {
 						game.m_presses.push_back( game.m_now );
 						game.m_own = 20.0f;
 					}
+
 					return true;
 				};
+
 				replay_demo_t played = run ? *run : demo;
 
 				Replay replay;
 				replay.set_sources( sources, "test" );
 				replay.use( played, 0 );
+
 				if( held )
 					replay.hold( 645, 10 );
+
 				replay.start( 1000 );
+
 				for( std::int32_t at = 1000; at <= 1000 + 99; ++at ) {
 					world.m_now = replay.player_tick( at );
 					if( own_moves && world.m_now == 643 )
 						world.m_own = 20.0f;
+
 					if( world.m_now == world.m_other_at )
 						world.m_other = 20.0f;
+
 					// both swing back 30 ticks after.
 					if( world.m_now == 676 && world.m_presses.empty( ) )
 						world.m_own = 0.0f;
+
 					player_state_t partner{ };
 					partner.m_known    = true;
 					partner.m_position = { static_cast< float >( world.m_now - 600 ), 0.0f, 0.0f };
@@ -2436,20 +2763,24 @@ namespace p2sr::tests {
 					world.m_last = std::max( world.m_last, world.m_now );
 				}
 			};
+
 			lever_world_t in_step;
 			play( 650, true, in_step );
 			lever_world_t stuck;
 			play( 650, false, stuck );
 			lever_world_t late;
 			play( 680, true, late );
+
 			// standing at 645, the track stops; it is pressed again all the
 			// same, its track stopped there.
 			lever_world_t waiting;
 			play( 650, false, waiting, true );
+
 			// with no press of its own (the other robot's levers), none.
 			replay_demo_t unpressed = demo;
 			for( demos::demo_usercmd_t& recorded : unpressed.m_commands )
 				recorded.m_command.m_buttons &= ~button_use;
+
 			lever_world_t watched;
 			play( 650, true, watched, true, &unpressed );
 			const bool played = in_step.m_presses.empty( ) && stuck.m_presses.size( ) == 1 &&
@@ -2463,12 +2794,14 @@ namespace p2sr::tests {
 			bool              runs   = true;
 			const std::string folder = os::environment_variable( "P2SR_TEST_DEMOS" );
 			std::string       probe;
+
 			if( !folder.empty( ) && read_board_demo( folder, "129453", probe ) ) {
 				struct run_t {
 					const char*  m_one;
 					const char*  m_other;
 					std::int32_t m_slot;
 				};
+
 				constexpr run_t runs_of[]{
 				    { "184544", "184545", 1 }, { "184545", "184544", 0 }, { "111780", "111781", 1 },
 				    { "111781", "111780", 0 }, { "67591", "67590", 1 },   { "67590", "67591", 0 },
@@ -2477,18 +2810,23 @@ namespace p2sr::tests {
 				    { "95164", "95163", 1 },   { "95163", "95164", 0 },   { "124194", "124195", 1 },
 				    { "124195", "124194", 0 }, { "129453", "129454", 1 }, { "129454", "129453", 0 },
 				    { "85067", "85066", 1 },   { "85066", "85067", 0 } };
+
 				for( const run_t& one : runs_of ) {
 					replay_demo_t run;
+
 					if( !replay_of( folder, one.m_one, one.m_other, one.m_slot, run ) ) {
 						std::printf( "    press together: %s not read\n", one.m_one );
 						runs = false;
 						continue;
 					}
+
 					press_pairs( run, pairs );
+
 					// orange presses both levers, 2b at 1992 and 2a at 2002;
 					// blue never uses anything.
 					const bool orange = std::strcmp( one.m_one, "129453" ) == 0;
 					bool       right  = pairs.empty( );
+
 					if( orange )
 						right = pairs.size( ) == 2 &&
 						        std::strcmp( pairs[ 0 ].m_own.m_name, "lever_2b-push_button_knob" ) == 0 &&
@@ -2496,17 +2834,20 @@ namespace p2sr::tests {
 						        pairs[ 0 ].m_use == 1992 && !pairs[ 0 ].m_theirs &&
 						        std::strcmp( pairs[ 1 ].m_own.m_name, "lever_2a-push_button_knob" ) == 0 &&
 						        pairs[ 1 ].m_use == 2002 && !pairs[ 1 ].m_theirs;
+
 					for( const press_pair_t& pair : pairs )
 						std::printf(
 						    "    press together: %s presses %s at %d (open %d to %d) with %s (open %d to %d)\n",
 						    one.m_one, pair.m_own.m_name, pair.m_use, pair.m_own.m_open, pair.m_own.m_close,
 						    pair.m_other.m_name, pair.m_other.m_open, pair.m_other.m_close );
+
 					if( !right ) {
 						std::printf( "    press together: %s has %zu pairs\n", one.m_one, pairs.size( ) );
 						runs = false;
 					}
 				}
-			} else
+			}
+			else
 				std::printf( "    press together: the WR runs skipped (P2SR_TEST_DEMOS has no board demos)\n" );
 
 			const bool all = paired && line && played && runs;
@@ -2515,9 +2856,11 @@ namespace p2sr::tests {
 				             paired, line, played, in_step.m_presses.size( ), stuck.m_presses.size( ),
 				             stuck.m_presses.empty( ) ? -1 : stuck.m_presses[ 0 ], late.m_presses.size( ),
 				             late.m_presses.empty( ) ? -1 : late.m_presses[ 0 ], runs );
+
 			if( !all )
 				std::printf( "    press together: waiting %zu at %d, watched to %d\n", waiting.m_presses.size( ),
 				             waiting.m_presses.empty( ) ? -1 : waiting.m_presses[ 0 ], watched.m_last );
+
 			return all;
 		}
 
@@ -2525,6 +2868,7 @@ namespace p2sr::tests {
 		// its surface and over it, wherever the player's aim put it there.
 		bool test_portal_serves( ) {
 			using namespace recorded_partner;
+
 			// Flings: the wall the partner walks into (blue portal 2, facing
 			// +x), and a player's shot 60 units along it (#1464's report).
 			gate_t wall       = named( "blue portal 2", gate_kind_t::portal );
@@ -2535,6 +2879,7 @@ namespace p2sr::tests {
 			                    !serves( wall, { -20.0f, -155.1f, 184.0f } );
 			const bool above = serves( wall, { -64.0f, -155.1f, 290.0f } ) &&
 			                   !serves( wall, { -64.0f, -155.1f, 296.1f } );
+
 			// Lasers: blue's first portal 2 (603), 108 units along the wall
 			// from the one the partner goes through (777), isn't it (#965).
 			gate_t lasers     = wall;
@@ -2542,16 +2887,19 @@ namespace p2sr::tests {
 			lasers.m_angles   = { 0.0f, 90.0f, 0.0f };
 			const bool first  = !serves( lasers, { -1029.0f, -256.0f, -520.0f } ) &&
 			                   serves( lasers, { -960.0f, -256.0f, -520.0f } );
+
 			// a floor portal (Flings' orange portal 1): on the floor over it,
 			// not on the wall beside it.
 			gate_t floor     = wall;
 			floor.m_position = { 704.0f, 1056.0f, 18.0f };
 			floor.m_angles   = { 270.0f, 97.9f, 0.0f };
-			const bool flat  = serves( floor, { 650.0f, 1100.0f, 18.5f } ) &&
+
+			const bool flat = serves( floor, { 650.0f, 1100.0f, 18.5f } ) &&
 			                  !serves( floor, { 704.0f, 1056.0f, 74.0f } );
 			if( !( along && beside && above && first && flat ) )
 				std::printf( "    portal serves: along %d beside %d above %d first %d flat %d\n", along, beside, above,
 				             first, flat );
+
 			return along && beside && above && first && flat;
 		}
 
@@ -2577,12 +2925,14 @@ namespace p2sr::tests {
 			door.m_values[ 0 ] = 1;
 			door.m_value_count = 1;
 			link.m_gates[ 1 ]  = named( "", gate_kind_t::door );
+
 			return link;
 		}
 
 		recorded_partner::replay_demo_t linked_run( std::vector< recorded_partner::link_t > links ) {
 			recorded_partner::replay_demo_t demo = walking_run( );
 			demo.m_links                         = std::move( links );
+
 			return demo;
 		}
 
@@ -2601,10 +2951,12 @@ namespace p2sr::tests {
 		// the track on the recording's time from our 1000 up to last.
 		bool on_time( hold_rig_t& rig, std::int32_t first, std::int32_t last ) {
 			bool on = true;
+
 			for( std::int32_t tick = first; tick <= last; ++tick ) {
 				rig.follow( tick, tick );
 				on = on && rig.m_replay.track( ) == 600.0 + ( tick - 1000 );
 			}
+
 			return on;
 		}
 
@@ -2619,10 +2971,12 @@ namespace p2sr::tests {
 			hold_rig_t rig( linked_run( { door } ) );
 			door_world( rig, 1 );
 			const bool started = rig.m_replay.start( 1000 );
-			const bool on      = on_time( rig, 1000, 1090 ) && rig.m_replay.waited( ) == 0 &&
+
+			const bool on = on_time( rig, 1000, 1090 ) && rig.m_replay.waited( ) == 0 &&
 			                rig.m_replay.link_states( )[ 0 ].m_free;
 			if( !( started && on ) )
 				std::printf( "    clock on time: started %d on %d (%.2f)\n", started, on, rig.m_replay.track( ) );
+
 			return started && on;
 		}
 
@@ -2637,12 +2991,14 @@ namespace p2sr::tests {
 			door_world( rig, 0 );
 			rig.m_replay.start( 1000 );
 			bool full = true, still = true;
+
 			for( std::int32_t tick = 1000; tick <= 1150; ++tick ) {
 				rig.follow( tick, tick );
 				const double now = rig.m_replay.track( );
 				full             = full && ( tick > 1050 || now == 600.0 + ( tick - 1000 ) );
 				still            = still && ( tick < 1050 || now == 650.0 );
 			}
+
 			const bool stands = full && still && rig.m_replay.track( ) == 650.0 && rig.m_replay.blocked_link( ) == 0 &&
 			                    rig.m_replay.waited( ) > 0;
 			rig.m_value = 1;
@@ -2665,11 +3021,13 @@ namespace p2sr::tests {
 			again.follow( 1155, 1159 );
 			const bool over = reset && again.m_replay.track( ) == 650.0;
 			again.follow( 1160, 1160 );
+
 			const bool after = over && again.m_replay.track( ) == 651.0;
 			if( !( stands && lagging && goes && after ) )
 				std::printf(
 				    "    clock unfree: stands %d (full %d still %d %.2f) lagging %d goes %d after %d (%d %.2f)\n",
 				    stands, full, still, rig.m_replay.track( ), lagging, goes, after, reset, again.m_replay.track( ) );
+
 			return stands && lagging && goes && after;
 		}
 
@@ -2691,6 +3049,7 @@ namespace p2sr::tests {
 			if( !on )
 				std::printf( "    clock aging: %.2f since %d\n", rig.m_replay.track( ),
 				             rig.m_replay.link_states( )[ 0 ].m_since );
+
 			return on;
 		}
 
@@ -2716,9 +3075,11 @@ namespace p2sr::tests {
 			tie.m_touch.m_volume     = { true, { 290.0f, -10.0f, 0.0f }, { 310.0f, 10.0f, 100.0f }, tie_gate };
 			tie.m_touch.m_gates[ 0 ] = named( "orange portal 1", gate_kind_t::portal );
 			tie.m_touch.m_gates[ 1 ] = named( "orange portal 2", gate_kind_t::portal );
+
 			// the partner's pair where portal_world has it.
 			tie.m_touch.m_gates[ 0 ].m_position = { 0.0f, 500.0f, 0.0f };
 			tie.m_touch.m_gates[ 1 ].m_position = { 1000.0f, 500.0f, 0.0f };
+
 			return tie;
 		}
 
@@ -2727,6 +3088,7 @@ namespace p2sr::tests {
 			recorded_partner::replay_demo_t demo = walking_run( );
 			demo.m_on_ground.assign( 700, true );
 			demo.m_ties = std::move( ties );
+
 			return demo;
 		}
 
@@ -2734,11 +3096,15 @@ namespace p2sr::tests {
 		recorded_partner::replay_demo_t jumping_run( ) {
 			recorded_partner::replay_demo_t demo = walking_run( );
 			demo.m_on_ground.assign( 700, true );
+
 			for( std::size_t tick = 651; tick < 680; ++tick )
 				demo.m_on_ground[ tick ] = false;
+
 			demo.m_flights.push_back( { 650, 680, 0, 0 } );
+
 			for( demos::demo_usercmd_t& command : demo.m_commands )
 				command.m_command.m_buttons = command.m_tick == 655 ? button_attack : 0u;
+
 			return demo;
 		}
 
@@ -2754,6 +3120,7 @@ namespace p2sr::tests {
 			rig->m_in_way = 9;
 			rig->follow( 1060, 1060 );
 			rig->m_in_way = -1;
+
 			return rig;
 		}
 
@@ -2766,19 +3133,23 @@ namespace p2sr::tests {
 			const std::uint32_t placed = rig->m_placements;
 			bool                falls  = placed == 60;
 			rig->m_loose.m_position    = { 60.0f, 0.0f, 0.0f };
+
 			for( std::int32_t tick = 1061; tick <= 1500; ++tick ) {
 				rig->m_loose.m_grounded = tick > 1100;
 				if( !rig->m_loose.m_grounded )
 					rig->m_loose.m_position.m_z -= 70.0f;
+
 				rig->follow( tick, tick );
 				const player_command_t made = rig->command( tick + 1 );
 				falls = falls && replay.fell( ) == body_reason_t::bridge && replay.stand( ) == body_reason_t::bridge &&
 				        replay.track( ) == 660.0 && rig->m_placements == placed && made.m_forward == 0.0f &&
 				        made.m_buttons == button_duck && made.m_angles.m_y == 60.0f;
 			}
+
 			if( !falls )
 				std::printf( "    clock falls: %s, track %.2f, %u placements\n", body_reason_name( replay.fell( ) ),
 				             replay.track( ), rig->m_placements );
+
 			return falls;
 		}
 
@@ -2793,7 +3164,9 @@ namespace p2sr::tests {
 				bool         m_lands;
 				double       m_track;
 			};
+
 			bool ok = true;
+
 			for( const case_t& one :
 			     { case_t{ 2, 62.0f, false, 663.0 }, case_t{ 9, 62.0f, false, 663.0 }, case_t{ 2, 70.0f, false, 665.0 },
 			       case_t{ 2, 62.0f, true, 660.0 }, case_t{ 2, 130.0f, false, 660.0 } } ) {
@@ -2812,6 +3185,7 @@ namespace p2sr::tests {
 				                  rig.m_replay.track( ) == 660.0;
 				rig.m_in_way = -1;
 				rig.follow( 1065, 1065 );
+
 				const bool up =
 				    rig.m_replay.track( ) == one.m_track &&
 				    ( rig.m_replay.fell( ) == body_reason_t::none ) == ( one.m_track > 660.0 ) &&
@@ -2823,6 +3197,7 @@ namespace p2sr::tests {
 					ok = false;
 				}
 			}
+
 			return ok;
 		}
 
@@ -2831,12 +3206,14 @@ namespace p2sr::tests {
 		bool test_clock_landing( ) {
 			using namespace recorded_partner;
 			replay_demo_t demo = jumping_run( );
+
 			for( std::int32_t tick = 600; tick < 700; ++tick ) {
 				demos::track_moment_t moment{ };
 				moment.m_tick     = tick;
 				moment.m_position = { 1000.0f, 1000.0f, 1000.0f };
 				demo.m_runner_moments.push_back( moment );
 			}
+
 			body_item_t bridge{ };
 			bridge.m_kind       = body_item_kind_t::floor;
 			bridge.m_tick       = 680;
@@ -2846,6 +3223,7 @@ namespace p2sr::tests {
 			bridge.m_verdict                                           = body_verdict_t::trusted;
 			bridge.m_trusted_until                                     = 682;
 			demo.m_items.push_back( bridge );
+
 			// said once, though it goes over that tick again.
 			partner_signal_t ping{ };
 			ping.m_tick    = 680;
@@ -2857,9 +3235,11 @@ namespace p2sr::tests {
 			rig.m_replay.start( 1000 );
 			rig.follow( 1000, 1078 );
 			rig.m_floor = false;
+
 			std::int32_t tick{ 1079 };
 			for( ; tick < 1200 && rig.m_replay.fell( ) == body_reason_t::none; ++tick )
 				rig.follow( tick, tick );
+
 			const double away      = rig.m_replay.track( );
 			const bool   released  = rig.m_replay.fell( ) == body_reason_t::floor && away >= 680.0 && away <= 682.0;
 			rig.m_loose.m_position = { 78.0f, 0.0f, -10.0f };
@@ -2869,11 +3249,13 @@ namespace p2sr::tests {
 			rig.follow( tick + 6, tick + 6 );
 			const bool up = rig.m_replay.fell( ) == body_reason_t::none && rig.m_replay.track( ) < 681.0;
 			rig.follow( tick + 7, tick + 12 );
+
 			const auto said = std::count( rig.m_signals.begin( ), rig.m_signals.end( ), "landed" );
 			if( !( released && stays && up && said == 1 ) )
 				std::printf( "    clock landing: released %d at %.1f (%d), stays %d, up %d at %.1f, said %d\n",
 				             released, away, static_cast< int >( rig.m_replay.fell( ) ), stays, up,
 				             rig.m_replay.track( ), static_cast< int >( said ) );
+
 			return released && stays && up && said == 1;
 		}
 
@@ -2894,8 +3276,10 @@ namespace p2sr::tests {
 			                    rig.m_moved_to.m_x == 50.0f;
 			rig.m_in_way = -1;
 			rig.follow( 1061, 1063 );
+
 			if( !stands || rig.m_replay.track( ) != 652.0 )
 				std::printf( "    clock not off yet: stands %d, track %.2f\n", stands, rig.m_replay.track( ) );
+
 			return stands && rig.m_replay.track( ) == 652.0;
 		}
 
@@ -2920,6 +3304,7 @@ namespace p2sr::tests {
 			const bool fell = stood && rig.m_replay.fell( ) == body_reason_t::floor && rig.m_replay.blocked_link( ) < 0;
 			rig.m_floor     = true;
 			rig.follow( 1102, 1250 );
+
 			const bool stays = fell && rig.m_replay.fell( ) == body_reason_t::floor && rig.m_replay.track( ) == 650.0;
 			if( !stays )
 				std::printf( "    clock floor goes: stood %d fell %d (%.2f, %s)\n", stood, fell, rig.m_replay.track( ),
@@ -2939,13 +3324,16 @@ namespace p2sr::tests {
 				                   lift.m_replay.stand( ) == body_reason_t::floor && lift.m_replay.track( ) == 683.0;
 				lift.m_floor = comes;
 				lift.follow( 1084 + outcome_late, 1085 + outcome_late );
+
 				if( !waits || lift.m_replay.fell( ) != ( comes ? body_reason_t::none : body_reason_t::floor ) ||
 				    ( comes && lift.m_replay.track( ) <= 683.0 ) ) {
 					std::printf( "    clock floor goes: late, comes %d waits %d (%.2f, %s)\n", comes, waits,
 					             lift.m_replay.track( ), body_reason_name( lift.m_replay.fell( ) ) );
+
 					return false;
 				}
 			}
+
 			return stays;
 		}
 
@@ -2968,11 +3356,13 @@ namespace p2sr::tests {
 			rig->m_replay.load_clock( fallen );
 			const player_command_t made = rig->command( 1081 );
 			rig->follow( 1081, 1090 );
+
 			const bool loaded = rig->m_replay.fell( ) == body_reason_t::bridge &&
 			                    rig->m_replay.stand( ) == body_reason_t::bridge && made.m_buttons == button_duck &&
 			                    made.m_angles.m_y == 60.0f;
 			if( !( plays && loaded ) )
 				std::printf( "    clock fell savestate: plays %d loaded %d\n", plays, loaded );
+
 			return plays && loaded;
 		}
 
@@ -2996,11 +3386,14 @@ namespace p2sr::tests {
 				demo.m_gates.assign( 2, named( "blue portal 1", gate_kind_t::portal ) );
 				demo.m_gates[ 0 ].m_position = { 0.0f, 0.0f, 0.0f };
 				demo.m_gates[ 1 ].m_position = { 1000.0f, 0.0f, 0.0f };
+
 				return demo;
 			};
+
 			const auto world = []( hold_rig_t& rig ) {
 				portal_world( rig, { 0.0f, 100.0f, 0.0f }, { 1000.0f, 0.0f, 0.0f }, true );
 			};
+
 			hold_rig_t rig( run( ) );
 			world( rig );
 			rig.m_replay.start( 1000 );
@@ -3022,15 +3415,18 @@ namespace p2sr::tests {
 			exact.m_replay.set_exact( true );
 			exact.m_replay.start( 1000 );
 			bool never = true;
+
 			for( std::int32_t tick = 1000; tick < 1090; ++tick ) {
 				exact.follow( tick, tick );
 				never = never && exact.m_moved_to.m_y == 0.0f;
 			}
+
 			const bool ok = off > 0.0f && further > off && loaded > off && loaded < further && started == 0.0f && never;
 			if( !ok )
 				std::printf( "    clock aside: %.2f, on %.2f, loaded %.2f, started %.2f, exact %d\n",
 				             static_cast< double >( off ), static_cast< double >( further ),
 				             static_cast< double >( loaded ), static_cast< double >( started ), never );
+
 			return ok;
 		}
 
@@ -3039,6 +3435,7 @@ namespace p2sr::tests {
 		// as before.
 		bool test_clock_no_damage( ) {
 			using namespace recorded_partner;
+
 			for( const bool exact : { false, true } ) {
 				hold_rig_t rig;
 				rig.m_entities[ 1 ].m_class = "player";
@@ -3052,12 +3449,15 @@ namespace p2sr::tests {
 				rig.follow( 1011, 1011 );
 				const bool spawned = rig.m_value == 0 && rig.m_replay.track( ) == 611.0;
 				rig.m_replay.clear( );
+
 				if( !( taken && spawned && rig.m_value == 2 ) ) {
 					std::printf( "    clock no damage: exact %d taken %d spawned %d, then %d\n", exact, taken, spawned,
 					             static_cast< int >( rig.m_value ) );
+
 					return false;
 				}
 			}
+
 			return true;
 		}
 
@@ -3087,6 +3487,7 @@ namespace p2sr::tests {
 			if( !kept_late )
 				std::printf( "    clock free: on time %d behind %d skipped %d kept late %d (%.1f)\n", rate, behind,
 				             skipped, kept_late, late.m_replay.track( ) );
+
 			return kept_late;
 		}
 
@@ -3105,6 +3506,7 @@ namespace p2sr::tests {
 				entity.m_position       = at;
 				entity.m_weapon         = -1;
 			};
+
 			put( 1, "player", -1, false, { } );
 			put( 2, "player", -1, false, { } );
 			rig.m_entities[ 1 ].m_weapon = 11;
@@ -3127,19 +3529,25 @@ namespace p2sr::tests {
                 vector_t   place{ };
                 const bool found =
                     place_clear( gate, live, [ & ]( const vector_t& at ) { return at.m_y >= usable_from; }, place );
+
                 return found && apart( place, wanted ) < 0.1f;
 			};
+
 			constexpr vector_t theirs{ 896.0f, 494.8f, -232.9f };
 			vector_t           none{ };
+
 			// the run's own place: nothing there, or their portal where the run had it.
 			const bool stays = put( { }, -1e6f, gate.m_position ) &&
 			                   put( { { 896.0f, 419.2f, -264.0f } }, -1e6f, gate.m_position );
+
 			// Team Retrieval: beside theirs; on its other side, where a third is in the way.
 			const bool beside = put( { theirs }, -1e6f, { 896.0f, 559.8f, -208.7f } );
 			const bool other  = put( { theirs, { 896.0f, 590.0f, -208.7f } }, -1e6f, { 896.0f, 429.8f, -208.7f } );
+
 			const bool no_way = !place_clear( gate, { theirs }, []( const vector_t& ) { return false; }, none );
 			if( !( stays && beside && other && no_way ) )
 				std::printf( "    place clear: stays %d beside %d other %d no way %d\n", stays, beside, other, no_way );
+
 			return stays && beside && other && no_way;
 		}
 
@@ -3152,6 +3560,7 @@ namespace p2sr::tests {
 				std::uint32_t m_buttons;
 				vector_t      m_angles;
 			};
+
 			enum class run_t {
 				as_is,
 				took,
@@ -3162,6 +3571,7 @@ namespace p2sr::tests {
 				ducked,
 				driven
 			};
+
 			const auto play = [ & ]( const vector_t& theirs, bool room, bool trips, std::vector< std::string >& ran,
 			                         run_t run = run_t::as_is ) {
 				replay_demo_t demo = walking_run( );
@@ -3169,12 +3579,14 @@ namespace p2sr::tests {
 				demo.m_gates[ 0 ].m_position = { 896.0f, 419.2f, -264.0f };
 				demo.m_gates[ 0 ].m_angles   = { 0.0f, 180.0f, 0.0f };
 				demo.m_gates[ 1 ].m_position = { 512.0f, 1058.0f, -375.1f };
+
 				for( gate_t& gate : demo.m_gates ) {
 					gate.m_owner = run == run_t::own_pair ? portal_owner( demo.m_robot )
 					                                      : 3 - portal_owner( demo.m_robot );
 					gate.m_open  = 610;
 					gate.m_close = -1;
 				}
+
 				if( run == run_t::took || run == run_t::moved ) {
 					demo.m_gates.push_back( demo.m_gates[ 0 ] );
 					demo.m_gates.back( ).m_owner    = 3 - portal_owner( demo.m_robot );
@@ -3182,6 +3594,7 @@ namespace p2sr::tests {
 					demo.m_gates.back( ).m_close    = run == run_t::took ? 651 : 640;
 					demo.m_gates.back( ).m_position = theirs;
 				}
+
 				if( trips ) {
 					body_item_t trip{ };
 					trip.m_kind       = body_item_kind_t::trip;
@@ -3191,6 +3604,7 @@ namespace p2sr::tests {
 					trip.m_gates[ 1 ] = 1;
 					demo.m_items.push_back( trip );
 				}
+
 				partner_outcome_t shot{ };
 				shot.m_kind     = outcome_kind_t::portal;
 				shot.m_tick     = 651;
@@ -3200,62 +3614,79 @@ namespace p2sr::tests {
 				shot.m_angles   = { 0.0f, 180.0f, 0.0f };
 				shot.m_needed   = run == run_t::over_needed ? 680 : -1;
 				demo.m_outcomes.push_back( shot );
+
 				if( run == run_t::ducked )
 					demo.m_runner_states = { { 600, -1.0f, true, true } };
+
 				for( std::size_t index = 50; index < 53; ++index ) {
 					demo.m_commands[ index ].m_command.m_buttons |= button_attack;
 					demo.m_commands[ index ].m_command.m_angles = facing( run == run_t::ducked ? low : eye, place );
 				}
+
 				hold_rig_t rig( std::move( demo ) );
 				rig.m_replay.set_gives_way( run != run_t::driven );
 				portal_world( rig, { 512.0f, 963.4f, -377.5f }, theirs, true );
 				rig.m_floor = room;
+
 				if( run == run_t::over || run == run_t::over_needed )
 					rig.m_floor_from = -200.0f;
+
 				rig.m_replay.start( 1000 );
 				made_t made{ };
+
 				for( std::int32_t tick = 1000; tick < 1090; ++tick ) {
 					rig.follow( tick, tick );
 					player_command_t command{ };
 					if( !rig.m_source( rig.m_source_context, tick, command ) ||
 					    ( command.m_buttons & button_attack ) == 0 )
 						continue;
+
 					if( made.m_buttons == 0 )
 						made = { command.m_buttons, command.m_angles };
 				}
+
 				ran = rig.m_signals;
 				return made;
 			};
+
 			constexpr vector_t         on{ 896.0f, 494.8f, -232.9f }, off{ 896.0f, 419.2f, -264.0f };
 			std::vector< std::string > ran;
 			const auto                 aims = [ & ]( const made_t& made, const vector_t& at ) {
                 return made.m_buttons != 0 && view_apart( made.m_angles, facing( eye, at ) ) < 0.1f;
 			};
+
 			const bool beside = aims( play( on, true, true, ran ), { 896.0f, 559.8f, -208.7f } );
 			const bool as_run = aims( play( off, true, true, ran ), place ) &&
 			                    aims( play( on, true, false, ran ), place );
+
 			// no room: as in the run.
 			const bool no_room = aims( play( on, false, true, ran ), place );
+
 			// the run's own shot took theirs down there (Funnel Maze's 758); the trip is
 			// through its own pair (Maintenance's 1455).
 			const bool took = aims( play( on, true, true, ran, run_t::took ), place ) &&
 			                  aims( play( on, true, true, ran, run_t::own_pair ), place );
+
 			// it stood there in the run and a late player hasn't moved it yet; the player the
 			// test drives shoots as in the run.
 			const bool left = aims( play( on, true, true, ran, run_t::moved ), place ) &&
 			                  aims( play( on, true, true, ran, run_t::driven ), place );
+
 			// only over theirs is room, too far up for its own way through there later.
 			constexpr vector_t high{ 896.0f, 494.8f, -190.0f };
 			const bool         over = aims( play( high, true, true, ran, run_t::over ), { 896.0f, 516.3f, -77.0f } ) &&
 			                  aims( play( high, true, true, ran, run_t::over_needed ), place );
+
 			// crouched, from the crouched eye.
 			const bool crouched = view_apart( play( on, true, true, ran, run_t::ducked ).m_angles,
 			                                  facing( low, { 896.0f, 559.8f, -208.7f } ) ) < 0.02f;
 			if( !( left && over && crouched ) )
 				std::printf( "    spares portals: left alone %d over %d crouched %d\n", left, over, crouched );
+
 			if( !( beside && as_run && no_room && took ) )
 				std::printf( "    spares portals: beside %d as the run %d no room %d left alone %d\n", beside, as_run,
 				             no_room, took );
+
 			return beside && as_run && no_room && took && left && over && crouched;
 		}
 
@@ -3270,12 +3701,16 @@ namespace p2sr::tests {
 				rig.m_replay.start( 1000 );
 				rig.m_runner.m_position = at;
 				rig.follow( 1000, 1055 );
+
 				if( rig.m_replay.track( ) != 650.0 )
 					return false;
+
 				rig.m_runner.m_position = { 1000.0f, 500.0f, 0.0f };
 				rig.follow( 1056, 1060 );
+
 				return rig.m_replay.track( ) > 650.0;
 			};
+
 			return passes( { 0.0f, 315.4f, 0.0f } ) && !passes( { 40.0f, 315.4f, 0.0f } );
 		}
 
@@ -3291,6 +3726,7 @@ namespace p2sr::tests {
 				void ( *m_wrong )( hold_rig_t& rig );
 				void ( *m_right )( hold_rig_t& rig );
 			};
+
 			static constexpr case_t cases[]{
 			    { "portals", thing_kind_t::portals,
 			      []( hold_rig_t& rig ) { rig.m_runner.m_position = { 0.0f, 500.0f, 0.0f }; },
@@ -3326,10 +3762,13 @@ namespace p2sr::tests {
 			    { "object", thing_kind_t::object, []( hold_rig_t& rig ) { rig.set( 2, "m_hAttachedObject", 8 ); },
 			      []( hold_rig_t& rig ) { rig.set( 2, "m_hAttachedObject", 7 ); } },
 			};
+
 			bool ok = true;
+
 			for( const case_t& one : cases ) {
 				hold_rig_t rig( tied_run( { tie_at( one.m_kind, 650, 610 ) } ) );
 				portal_world( rig, { }, { }, true );
+
 				// a bridge and a funnel out of the partner's portals, and one of
 				// each out of nothing of theirs.
 				rig.m_entities[ 30 ].m_class = rig.m_entities[ 31 ].m_class = "projected_wall_entity";
@@ -3348,10 +3787,12 @@ namespace p2sr::tests {
 					rig.set( 2, "m_PortalLocal.m_hTractorBeam", -1 );
 					rig.set( 2, "m_hAttachedObject", -1 );
 				};
+
 				const auto stands = [ & ] {
 					return rig.m_replay.track( ) == 650.0 && rig.m_replay.stand( ) == body_reason_t::keep &&
 					       rig.m_replay.stand_tie( ) == 0;
 				};
+
 				off( );
 				rig.m_replay.start( 1000 );
 				rig.follow( 1000, 1100 );
@@ -3359,17 +3800,21 @@ namespace p2sr::tests {
 				one.m_wrong( rig );
 				rig.follow( 1101, 1110 );
 				const bool not_theirs = rig.m_replay.track( ) == 650.0;
+
 				if( one.m_kind != thing_kind_t::portals )
 					off( );
+
 				rig.follow( 1111, 1112 );
 				const bool still = stands( );
 				one.m_right( rig );
 				rig.follow( 1113, 1120 );
+
 				// a trip and a taken object are done at once; the rest until they are off it.
 				const bool at_once = one.m_kind == thing_kind_t::portals || one.m_kind == thing_kind_t::object;
 				const bool on      = at_once ? rig.m_replay.track( ) > 650.0 : stands( );
 				off( );
 				rig.follow( 1121, 1125 );
+
 				const bool goes = rig.m_replay.track( ) > 650.0 && rig.m_replay.stand( ) == body_reason_t::none;
 				if( !( waits && not_theirs && still && on && goes ) ) {
 					std::printf(
@@ -3379,6 +3824,7 @@ namespace p2sr::tests {
 					ok = false;
 				}
 			}
+
 			return ok;
 		}
 
@@ -3450,13 +3896,16 @@ namespace p2sr::tests {
 				const bool stood = taken.m_replay.track( ) == 650.0 && taken.m_replay.stand( ) == body_reason_t::keep;
 				taken.m_entities[ 23 ].m_placed = false;
 				taken.follow( 1081, 1090 );
+
 				return stood && ( taken.m_replay.track( ) > 655.0 ) == was_up;
 			};
+
 			const bool gone = without( true ) && without( false );
 			if( !( tied && freed && loaded && again && linked && nothing && gone ) )
 				std::printf(
 				    "    clock tie keep: tied %d freed %d loaded %d again %d linked %d unread %d (%.2f) gone %d\n",
 				    tied, freed, loaded, again, linked, nothing, unread.m_replay.track( ), gone );
+
 			return tied && freed && loaded && again && linked && nothing && gone;
 		}
 
@@ -3481,10 +3930,12 @@ namespace p2sr::tests {
 			rig.follow( 1101, 1135 );
 			const bool skipped = rig.m_replay.track( ) == 660.0 && rig.m_replay.stand( ) == body_reason_t::keep;
 			rig.follow( 1136, 1200 );
+
 			const bool stays = rig.m_replay.track( ) == 660.0;
 			if( !( stood && skipped && stays ) )
 				std::printf( "    clock tie loitering: stood %d skipped %d stays %d (%.2f)\n", stood, skipped, stays,
 				             rig.m_replay.track( ) );
+
 			return stood && skipped && stays;
 		}
 
@@ -3493,18 +3944,23 @@ namespace p2sr::tests {
 		bool test_clock_tie_hands_over( ) {
 			using namespace recorded_partner;
 			bool ok = true;
+
 			for( const bool tied : { true, false } ) {
 				replay_demo_t demo = tied_run( { } );
+
 				if( tied )
 					demo.m_ties = { tie_at( thing_kind_t::object, 650, 640 ) };
+
 				partner_drop_t drop{ };
 				drop.m_entity = 7;
 				drop.m_from   = 645;
 				drop.m_to     = 670;
 				drop.m_check  = 695;
+
 				for( std::int32_t tick = 645; tick <= 670; ++tick )
 					drop.m_path.push_back(
 					    { tick, { static_cast< float >( tick - 600 ), 40.0f, 0.0f }, { }, { }, 0, 0, tick } );
+
 				demo.m_drops.push_back( drop );
 				hold_rig_t rig( demo, true );
 				door_world( rig, 0 );
@@ -3517,12 +3973,14 @@ namespace p2sr::tests {
 				const bool stays = rig.m_entities[ 7 ].m_position.m_y == 0.0f && rig.m_replay.track( ) == 650.0;
 				rig.set( 2, "m_hAttachedObject", 7 );
 				rig.follow( 1101, 1115 );
+
 				const bool theirs = rig.m_entities[ 7 ].m_position.m_y == 0.0f && rig.m_replay.track( ) > 660.0;
 				if( ( stays && theirs ) != tied ) {
 					std::printf( "    clock tie hands over: tied %d stays %d theirs %d\n", tied, stays, theirs );
 					ok = false;
 				}
 			}
+
 			return ok;
 		}
 
@@ -3535,9 +3993,11 @@ namespace p2sr::tests {
 			const bool stands = rig.m_replay.track( ) == 650.0 && rig.m_replay.blocked_link( ) == 0;
 			free( );
 			rig.follow( 1151, 1152 );
+
 			const bool goes = rig.m_replay.track( ) > 650.0 && rig.m_replay.link_states( )[ 0 ].m_free;
 			if( !( stands && goes ) )
 				std::printf( "    %s: stands %d goes %d (%.2f)\n", what, stands, goes, rig.m_replay.track( ) );
+
 			return stands && goes;
 		}
 
@@ -3561,9 +4021,11 @@ namespace p2sr::tests {
 			door_world( unreadable, 0 );
 			unreadable.m_field = "m_bSomethingElse";
 			unreadable.m_replay.start( 1000 );
+
 			const bool never = on_time( unreadable, 1000, 1080 ) && unreadable.m_replay.waited( ) == 0;
 			if( !never )
 				std::printf( "    gate wait unreadable: %.2f\n", unreadable.m_replay.track( ) );
+
 			return by_value && by_disabled && never;
 		}
 
@@ -3575,11 +4037,14 @@ namespace p2sr::tests {
 			const auto     rig_for = [ & ]( link_t link ) {
                 auto rig = std::make_unique< hold_rig_t >( linked_run( { link } ) );
                 door_world( *rig, 0 );
+
                 return rig;
 			};
+
 			const auto runner_to = []( hold_rig_t& rig, const vector_t& at ) {
 				return [ &rig, at ] { rig.m_runner.m_position = at; };
 			};
+
 			bool all = true;
 
 			link_t group       = link_at( link_kind_t::press, link_side_t::wait );
@@ -3627,6 +4092,7 @@ namespace p2sr::tests {
 			ready.m_reach = 10.0f;
 			auto readied  = rig_for( ready );
 			all = stands_then_goes( *readied, runner_to( *readied, { 305.0f, 0.0f, 0.0f } ), "gate ready" ) && all;
+
 			return all;
 		}
 
@@ -3648,10 +4114,12 @@ namespace p2sr::tests {
 			                    !saved.m_replay.link_states( )[ 0 ].m_free &&
 			                    saved.m_replay.link_states( )[ 0 ].m_blocked == blocked && blocked > 0;
 			saved.m_replay.start( 2000 );
+
 			const bool cleared = saved.m_replay.track( ) == 600.0 &&
 			                     saved.m_replay.link_states( )[ 0 ].m_blocked == 0 && saved.m_replay.waited( ) == 0;
 			if( !( loaded && cleared ) )
 				std::printf( "    clock savestates: loaded %d cleared %d\n", loaded, cleared );
+
 			return loaded && cleared;
 		}
 
@@ -3672,10 +4140,12 @@ namespace p2sr::tests {
 			replay.start( 1000 );
 			const bool exact  = next && replay.exact( );
 			bool       pinged = true;
+
 			for( std::int32_t tick = 1000; tick <= 1099; ++tick ) {
 				rig.follow( tick, tick );
 				pinged = pinged && rig.m_signals.size( ) == ( tick >= 1030 ? 1u : 0u );
 			}
+
 			const link_state_t& state = replay.link_states( )[ 0 ];
 			const bool played = pinged && replay.track( ) == 699.0 && replay.waited( ) == 0 && state.m_since < 0 &&
 			                    !state.m_free && state.m_blocked == 0;
@@ -3684,11 +4154,13 @@ namespace p2sr::tests {
 			player.m_known  = true;
 			const bool ends = replay.follow( 1100, player ) == follow_t::ended;
 			replay.set_exact( false );
+
 			const bool kept = replay.exact( );
 			if( !( exact && played && last && ends && kept ) )
 				std::printf( "    clock exact: exact %d played %d (%d %.1f %d) last %d (%.1f) ends %d kept %d\n", exact,
 				             played, pinged, replay.track( ), replay.waited( ), last,
 				             static_cast< double >( rig.m_moved_to.m_x ), ends, kept );
+
 			return exact && played && last && ends && kept;
 		}
 
@@ -3700,10 +4172,12 @@ namespace p2sr::tests {
 		bool test_world_record_laser_strikes( ) {
 			const std::string folder = os::environment_variable( "P2SR_TEST_DEMOS" );
 			std::string       probe;
+
 			if( folder.empty( ) || !read_board_demo( folder, "97172", probe ) ) {
 				std::printf( "    world record laser strikes: skipped (P2SR_TEST_DEMOS has no board demos)\n" );
 				return true;
 			}
+
 			recorded_partner::replay_demo_t orange;
 			const bool                      read = replay_of( folder, "97172", "97171", 1, orange );
 			recorded_partner::strikes_on_held( orange.m_strikes, orange.m_held );
@@ -3713,14 +4187,17 @@ namespace p2sr::tests {
 			                std::all_of( strikes.begin( ), strikes.end( ), []( const demos::laser_strike_t& strike ) {
 				                return std::strcmp( strike.m_name, "turretLaser_laser_2" ) == 0;
 			                } );
+
 			if( !ok ) {
 				std::printf( "    world record laser strikes: read %d, %zu on what orange held\n", read ? 1 : 0,
 				             strikes.size( ) );
+
 				for( const demos::laser_strike_t& strike : strikes )
 					std::printf( "      %d %s %.1f %.1f %.1f\n", strike.m_tick, strike.m_name,
 					             static_cast< double >( strike.m_end.m_x ), static_cast< double >( strike.m_end.m_y ),
 					             static_cast< double >( strike.m_end.m_z ) );
 			}
+
 			return ok;
 		}
 
@@ -3732,11 +4209,13 @@ namespace p2sr::tests {
 		bool test_clock_laser_phase( ) {
 			using namespace recorded_partner;
 			bool ok = true;
+
 			for( std::int32_t phase = 0; phase < static_cast< std::int32_t >( laser_think_ticks ); ++phase ) {
 				replay_demo_t         demo = walking_run( );
 				demos::laser_strike_t strike{ 680, 9, { }, {} };
 				copy_text( strike.m_name, "laser" );
 				demo.m_strikes.push_back( strike );
+
 				// held from 640, ours in its hands from 660: none of it slows
 				// before (a catch in flight).
 				demos::demo_moment_t picked{ }, dropped{ };
@@ -3754,6 +4233,7 @@ namespace p2sr::tests {
 				rig.m_field                  = "m_nNextThinkTick";
 				rig.m_replay.start( 1000 );
 				bool on_think = false;
+
 				for( std::int32_t tick = 1000; tick <= 1090; ++tick ) {
 					// the think after this tick's, on the laser's phase.
 					rig.m_value   = tick + 1 + ( ( phase - ( tick + 1 ) ) % 3 + 3 ) % 3;
@@ -3761,11 +4241,14 @@ namespace p2sr::tests {
 					rig.m_entities[ 50 ].m_position = { tick < 1060 ? x + 500.0f : x, 0.0f, eye_height };
 					rig.set( 1, "m_hAttachedObject", tick < 1060 ? -1 : 50 );
 					rig.follow( tick, tick );
+
 					if( ( tick + 1 ) % 3 == phase && std::floor( rig.m_replay.track( ) ) == 679.0 )
 						on_think = true;
+
 					if( tick == 1060 && rig.m_replay.track( ) != 660.0 )
 						on_think = false;
 				}
+
 				// 90 ticks played from 600, less what it slowed.
 				const double late = 690.0 - rig.m_replay.track( );
 				if( !on_think || late < 0.0 || late > 2.0 + 1e-9 ) {
@@ -3774,6 +4257,7 @@ namespace p2sr::tests {
 					ok = false;
 				}
 			}
+
 			return ok;
 		}
 
@@ -3791,8 +4275,10 @@ namespace p2sr::tests {
 				item.m_tick    = from;
 				item.m_until   = to;
 				demo.m_items.push_back( item );
+
 				return demo;
 			};
+
 			// the game is as world makes it from the start, and as block does from 650.
 			const auto stands = [ & ]( replay_demo_t demo, body_reason_t reason, auto world, auto block, auto free ) {
 				auto rig                 = std::make_unique< hold_rig_t >( std::move( demo ) );
@@ -3808,13 +4294,17 @@ namespace p2sr::tests {
 				rig->follow( 1151, 1151 );
 				ok = ok && rig->m_replay.stand( ) == body_reason_t::none && rig->command( 1152 ).m_forward == 1.0f;
 				rig->follow( 1152, 1152 );
+
 				ok = ok && rig->m_replay.track( ) > 650.0;
 				if( !ok )
 					std::printf( "    clock body: %s fails (%s, track %.2f)\n", body_reason_name( reason ),
 					             body_reason_name( rig->m_replay.stand( ) ), rig->m_replay.track( ) );
+
 				return ok;
 			};
+
 			const auto nothing = []( hold_rig_t& ) {};
+
 			// nothing its path needs before its end.
 			const replay_demo_t walk = run( body_item_kind_t::floor, 699, 699 );
 
@@ -3853,13 +4343,17 @@ namespace p2sr::tests {
                 rig.m_entities[ 6 ].m_class = "phys_bone_follower";
                 rig.m_in_way                = 6;
 			};
+
 			const auto open = []( hold_rig_t& rig ) {
 				rig.m_value  = 1;
 				rig.m_in_way = -1;
 			};
+
 			const bool leaf = stands( door, body_reason_t::door, shut, nothing, open );
+
 			for( std::size_t tick = 651; tick < 690; ++tick )
 				door.m_on_ground[ tick ] = false;
+
 			door.m_flights.push_back( { 650, 690, 0, 1 } );
 			const bool jump = stands( door, body_reason_t::door, shut, nothing, open );
 
@@ -3868,6 +4362,7 @@ namespace p2sr::tests {
 			without.m_trace  = false;
 			const bool exact = without.m_replay.start( 1000 ) && without.m_replay.exact( ) &&
 			                   on_time( without, 1000, 1080 );
+
 			return runner && bridge && floor && leaf && jump && exact;
 		}
 
@@ -3878,12 +4373,15 @@ namespace p2sr::tests {
 		bool test_clock_command_once( ) {
 			using namespace recorded_partner;
 			bool ok = true;
+
 			for( const std::int32_t frame : { 1, 2 } ) {
 				replay_demo_t demo = walking_run( );
 				demo.m_on_ground.assign( 700, true );
 				const std::int32_t shot = 654 + frame;  // the last step of the frame
+
 				for( demos::demo_usercmd_t& command : demo.m_commands )
 					command.m_command.m_buttons = command.m_tick == shot ? button_attack : 0u;
+
 				body_item_t floor{ };
 				floor.m_kind  = body_item_kind_t::floor;
 				floor.m_tick  = shot;
@@ -3897,31 +4395,40 @@ namespace p2sr::tests {
 				const auto fires = [ & ]( std::int32_t tick ) {
 					return ( rig.command( tick ).m_buttons & button_attack ) != 0;
 				};
+
 				const auto play = [ & ] {
 					bool fired = false;
+
 					for( std::int32_t tick = 1055; tick <= 1054 + frame; ++tick )
 						fired = fires( tick );
+
 					return fired && fires( 1054 + frame );  // the engine asks twice for one tick
 				};
+
 				const bool first = play( );
 				rig.m_floor      = false;
 				rig.follow( 1054 + frame, 1054 + frame );
 				const bool stood = rig.m_replay.track( ) == 655.0 && rig.m_replay.stand( ) == body_reason_t::floor;
 				rig.m_floor      = true;
 				bool again       = false;
+
 				for( std::int32_t tick = 1055 + frame; tick < 1070; ++tick ) {
 					again = again || fires( tick );
 					rig.follow( tick, tick );
 				}
+
 				const bool went = rig.m_replay.track( ) > 660.0 && rig.command( 1070 ).m_forward == 1.0f;
 				rig.m_replay.load_clock( save );
 				rig.follow( 1054, 1054 );
+
 				const bool loaded = play( );
 				if( !( first && stood && !again && went && loaded ) )
 					std::printf( "    clock command once (%d a frame): first %d stood %d again %d went %d loaded %d\n",
 					             frame, first, stood, again, went, loaded );
+
 				ok = ok && first && stood && !again && went && loaded;
 			}
+
 			// its own shot on that tick may move its pair before the step is played
 			// (Bridge Gels).
 			const vector_t entry{ 55.0f, 0.0f, 50.0f }, exit{ 500.0f, 0.0f, 50.0f };
@@ -3944,12 +4451,15 @@ namespace p2sr::tests {
 				rig.follow( 1000, gone );
 				rig.m_entities[ 20 ].m_placed = rig.m_entities[ 21 ].m_placed = false;
 				rig.follow( gone + 1, 1060 );
+
 				return rig.m_replay.track( );
 			};
+
 			const bool goes = tick_655( 1054 ) == 660.0 && tick_655( 1053 ) == 654.0;
 			if( !goes )
 				std::printf( "    clock command once: with its pair gone %.2f, before %.2f\n", tick_655( 1054 ),
 				             tick_655( 1053 ) );
+
 			return ok && goes;
 		}
 
@@ -3969,13 +4479,16 @@ namespace p2sr::tests {
 			rig.follow( 1000, 1150 );
 			player_command_t  command{ };
 			const std::size_t before = allocations( );
+
 			for( std::int32_t tick = 1151; tick <= 2150; ++tick ) {
 				rig.follow( tick, tick );
 				rig.m_source( rig.m_source_context, tick + 1, command );
 			}
+
 			const std::size_t made = allocations( ) - before;
 			if( made != 0 || rig.m_replay.track( ) != 650.0 )
 				std::printf( "    clock no allocation: %zu allocations, track %.2f\n", made, rig.m_replay.track( ) );
+
 			return made == 0 && rig.m_replay.track( ) == 650.0;
 		}
 

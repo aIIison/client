@@ -6,7 +6,8 @@ namespace p2sr {
 
 		// a thread caught halfway through one of its lock-free structures
 		// would leave a savestate inconsistent.
-		constexpr const char* thread_variables[]{ "mat_queue_mode", "host_thread_mode", "snd_mix_async", "net_queued_packet_thread" };
+		constexpr const char* thread_variables[]{ "mat_queue_mode", "host_thread_mode", "snd_mix_async",
+		                                          "net_queued_packet_thread" };
 
 		con_var_t* value_of( con_var_t* variable ) noexcept {
 			return variable && variable->m_parent ? variable->m_parent : variable;
@@ -17,6 +18,7 @@ namespace p2sr {
 	bool SavestateService::connect( const ConsoleCommandRegistry& commands, const savestates::engine_t& engine ) {
 		for( std::size_t index = 0; index < thread_variable_count; ++index )
 			m_variables[ index ] = value_of( commands.find_variable( thread_variables[ index ] ) );
+
 		char error[ 160 ];
 		return savestates::attach( engine, error, sizeof( error ) );
 	}
@@ -26,18 +28,22 @@ namespace p2sr {
 			con_var_t* const variable = m_variables[ index ];
 			if( !variable )
 				continue;
+
 			if( off ) {
 				if( !m_forced ) {
 					m_saved_integer[ index ] = variable->m_integer;
 					m_saved_float[ index ]   = variable->m_float;
 				}
+
 				variable->m_integer = 0;
 				variable->m_float   = 0.0f;
-			} else {
+			}
+			else {
 				variable->m_integer = m_saved_integer[ index ];
 				variable->m_float   = m_saved_float[ index ];
 			}
 		}
+
 		m_forced = off;
 	}
 
@@ -52,6 +58,7 @@ namespace p2sr {
 		m_context = context;
 		m_pending = true;
 		force_threading( true );
+
 		return true;
 	}
 
@@ -61,19 +68,26 @@ namespace p2sr {
 
 		// a menu or a load: the request goes.
 		if( !frame.m_in_map || frame.m_refusal ) {
-			result    = savestate_done_t{ m_op, m_slot, false, 0.0, 0, frame.m_in_map ? frame.m_refusal : "it only works in a map" };
+			result    = savestate_done_t{ m_op, m_slot, false,
+                                       0.0,  0,      frame.m_in_map ? frame.m_refusal : "it only works in a map" };
 			m_pending = false;
 			force_threading( false );
+
 			return true;
 		}
+
 		force_threading( true );
+
 		if( ( m_wait && --m_wait ) || frame.m_hold )
 			return false;
 
 		m_pending     = false;
-		const bool ok = m_op == savestate_op_t::save ? savestates::save( m_slot, frame.m_map, m_outcome ) : savestates::restore( m_slot, frame.m_map, frame.m_kept, m_outcome );
+		const bool ok = m_op == savestate_op_t::save
+		                    ? savestates::save( m_slot, frame.m_map, m_outcome )
+		                    : savestates::restore( m_slot, frame.m_map, frame.m_kept, m_outcome );
 		force_threading( false );
 		result = savestate_done_t{ m_op, m_slot, ok, m_outcome.m_ms, m_outcome.m_bytes, m_outcome.m_error };
+
 		return true;
 	}
 
@@ -81,6 +95,7 @@ namespace p2sr {
 		const savestate_done_fn_t done    = m_done;
 		void* const               context = m_context;
 		m_done                            = nullptr;
+
 		if( done )
 			done( context, result );
 	}
@@ -96,6 +111,7 @@ namespace p2sr {
 			force_threading( false );
 			finish( savestate_done_t{ m_op, m_slot, false, 0.0, 0, "the level changed" } );
 		}
+
 		if( available( ) )
 			savestates::level_shutdown( );
 	}

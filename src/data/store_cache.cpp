@@ -24,6 +24,7 @@ namespace p2sr {
 			split_t split{ };
 			copy_text( split.m_name, sizeof( split.m_name ), row.text( name ) );
 			split.m_ticks = static_cast< std::int32_t >( row.integer( ticks ) );
+
 			return split;
 		}
 
@@ -36,6 +37,7 @@ namespace p2sr {
 			pb.m_previous_ticks = static_cast< std::int32_t >( row.integer( 3 ) );
 			pb.m_set_at         = row.integer( 4 );
 			pb.m_board          = row.integer( 5 ) == 1;
+
 			return pb;
 		}
 	}
@@ -46,6 +48,7 @@ namespace p2sr {
 		cache_t cache{ };
 		cache.m_session    = { };
 		cache.m_in_session = false;
+
 		for( const auto load :
 		     { &impl_t::load_attempt_counts, &impl_t::load_pbs, &impl_t::load_times, &impl_t::load_resets,
 		       &impl_t::load_golds, &impl_t::load_recent_pbs, &impl_t::load_chamber_pbs, &impl_t::load_board_pbs,
@@ -61,6 +64,7 @@ namespace p2sr {
 		// a reload in the middle of a session keeps the session's numbers.
 		if( result == SQLITE_OK && m_session_id )
 			result = load_session( cache );
+
 		if( result != SQLITE_OK )
 			return result;
 
@@ -68,6 +72,7 @@ namespace p2sr {
 			const std::lock_guard lock{ m_cache_mutex };
 			m_cache = std::move( cache );
 		}
+
 		{
 			const std::lock_guard lock{ m_mod_mutex };
 			m_mod_values = std::move( mod_values );
@@ -92,9 +97,11 @@ namespace p2sr {
 		Statement pbs{ m_database, "select p.map, p.category, p.ticks, s.name, s.ticks from pbs p left join "
 		                           "attempt_splits s on s.attempt_id = p.attempt_id "
 		                           "order by p.map, p.category, s.position" };
+
 		return each_row( pbs, [ & ]( const Statement& row ) {
 			chamber_t& chamber         = add_chamber( cache, row.text( 0 ), row.text( 1 ) );
 			chamber.m_stats.m_pb_ticks = static_cast< std::int32_t >( row.integer( 2 ) );
+
 			if( row.null( 3 ) || chamber.m_pb_splits.size( ) >= max_store_splits )
 				return;
 
@@ -110,6 +117,7 @@ namespace p2sr {
 		                               "recent from attempts where result = 0 and practice = 0 ) "
 		                               "where recent <= ? order by map, category, started_at, id" };
 		history.bind( 1, static_cast< std::int64_t >( max_store_history ) );
+
 		return each_row( history, [ & ]( const Statement& row ) {
 			add_chamber( cache, row.text( 0 ), row.text( 1 ) )
 			    .m_history.push_back( static_cast< std::int32_t >( row.integer( 2 ) ) );
@@ -122,6 +130,7 @@ namespace p2sr {
 		                              "where s.attempt_id = a.id ) as reached from attempts a where a.result = "
 		                              "? ) group by map, category, reached" };
 		resets.bind( 1, static_cast< std::int64_t >( attempt_result_t::reset ) );
+
 		return each_row( resets, [ & ]( const Statement& row ) {
 			count_reset( add_chamber( cache, row.text( 0 ), row.text( 1 ) ),
 			             static_cast< std::size_t >( row.integer( 2 ) ),
@@ -147,6 +156,7 @@ namespace p2sr {
 		                        pb_rows + " ) order by set_at desc, id desc limit ?";
 		Statement recent{ m_database, sql.c_str( ) };
 		recent.bind( 1, static_cast< std::int64_t >( max_store_history ) );
+
 		return each_row( recent, [ & ]( const Statement& row ) { cache.m_recent_pbs.push_back( read_pb( row ) ); } );
 	}
 
@@ -158,6 +168,7 @@ namespace p2sr {
 		    pb_rows + " ) ) where recent <= ? order by map, category, set_at desc, id desc";
 		Statement chamber_pbs{ m_database, sql.c_str( ) };
 		chamber_pbs.bind( 1, static_cast< std::int64_t >( max_store_history ) );
+
 		return each_row( chamber_pbs, [ & ]( const Statement& row ) {
 			add_chamber( cache, row.text( 0 ), row.text( 1 ) ).m_pbs.push_back( read_pb( row ) );
 		} );
@@ -181,6 +192,7 @@ namespace p2sr {
             chamber_t& chamber = add_chamber( cache, row.text( 0 ), row.text( 1 ) );
             chamber.m_import_attempts += static_cast< std::uint32_t >( row.integer( 4 ) );
             chamber.m_import_finished += static_cast< std::uint32_t >( row.integer( 5 ) );
+
             const auto ticks = static_cast< std::int32_t >( row.integer( 3 ) );
             if( ticks != no_time && ( chamber.m_import_pb_ticks == no_time || ticks < chamber.m_import_pb_ticks ) ) {
                 chamber.m_import_pb_ticks = ticks;
@@ -192,12 +204,15 @@ namespace p2sr {
 
 		Statement rows{ m_database, "select map, category, source, kind, name, ticks from split_import_rows where "
 		                            "kind < 2 order by map, category, source, kind, position" };
+
 		return each_row( rows, [ & ]( const Statement& row ) {
 			chamber_t&    chamber = add_chamber( cache, row.text( 0 ), row.text( 1 ) );
 			const split_t split   = read_split( row, 4, 5 );
+
 			if( row.integer( 3 ) == 0 ) {
 				if( row.text( 2 ) == chamber.m_import_source && chamber.m_import_pb_splits.size( ) < max_store_splits )
 					chamber.m_import_pb_splits.push_back( split );
+
 				return;
 			}
 
@@ -214,6 +229,7 @@ namespace p2sr {
 	int Store::impl_t::load_demos( cache_t& cache ) {
 		Statement demos{ m_database,
 		                 "select file, map, ticks, recorded_at, pb from demos order by recorded_at desc, rowid desc" };
+
 		return each_row( demos, [ & ]( const Statement& row ) {
 			demo_t demo{ };
 			copy_text( demo.m_file, sizeof( demo.m_file ), row.text( 0 ) );
@@ -272,6 +288,7 @@ namespace p2sr {
 		const std::size_t segment = std::min( reached, max_store_splits );
 		if( chamber.m_resets.size( ) <= segment )
 			chamber.m_resets.resize( segment + 1 );
+
 		chamber.m_resets[ segment ] += count;
 	}
 }

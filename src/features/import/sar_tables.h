@@ -441,6 +441,7 @@ namespace p2sr::sar_import {
 		bool        m_number;  // a number, kept in the row's range; else a switch (0 or 1) or a choice
 		bool        m_choice;
 	};
+
 	inline constexpr viewsnap_svar_t viewsnap_svars[]{
 	    { "viewsnap_dpi_scale", "viewsnap_divider", true, false },
 	    // a null row: nothing to set; the plan says why (a challenge mode load always arms the first snap).

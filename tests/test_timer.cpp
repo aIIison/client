@@ -30,6 +30,7 @@ namespace p2sr::tests {
 		bool formats_delta( std::int32_t current, std::int32_t reference, const char* expected ) {
 			std::int64_t centiseconds{ };
 			char         text[ 32 ]{ };
+
 			return timer::delta_centiseconds( current, reference, centiseconds ) &&
 			       timer::format_delta_centiseconds( centiseconds, text, sizeof( text ) ) == std::strlen( expected ) &&
 			       std::strcmp( text, expected ) == 0;
@@ -61,6 +62,7 @@ namespace p2sr::tests {
 			// the interval as the engine hands it over, a float worked out at run time.
 			volatile float ticks_per_second = 60.0f;
 			const float    interval         = 1.0f / ticks_per_second;
+
 			for( std::int64_t ticks = 0; ticks <= 1000000; ++ticks ) {
 				const std::int64_t expected = ticks * 100 / 60;
 				if( ticks_to_centiseconds( ticks, interval ) != expected ||
@@ -95,6 +97,7 @@ namespace p2sr::tests {
 			const split_t golds[]{ { "a", 280 }, { "b", 290 }, { "c", 310 }, { "old name", 5 } };
 			bool          partial = timer::sum_of_best( route, 0, golds, 4 ) == no_time &&
 			               timer::sum_of_best( nullptr, 0, golds, 4 ) == no_time;
+
 			for( std::size_t known = 0; known < 3; ++known )
 				partial = partial && timer::sum_of_best( route, 3, golds, known ) == no_time;
 
@@ -158,6 +161,7 @@ namespace p2sr::tests {
 				timer::timer_sources_t sources{ &m_events, &m_store, &fixed_clock };
 				sources.m_not_legal = []( void* context ) { return static_cast< rig_t* >( context )->m_not_legal; };
 				sources.m_context   = this;
+
 				return m_store.open( folder ) && m_timer.install( sources );
 			}
 
@@ -197,8 +201,10 @@ namespace p2sr::tests {
 		bool test_timer_run( ) {
 			TempFolder folder{ "timer" };
 			rig_t      rig;
+
 			if( !rig.install( folder.path( ) ) )
 				return false;
+
 			rig.load( "sp_a2_column_blocker" );
 
 			// first attempt: two splits, then the chamber is finished.
@@ -211,6 +217,7 @@ namespace p2sr::tests {
 			                          rig.m_timer.splits( )[ 0 ].m_new_gold &&
 			                          rig.m_timer.splits( )[ 0 ].m_pb_delta == no_time;
 			rig.stop( 1900, 900, true );
+
 			const bool finished = rig.m_timer.state( ) == timer::timer_state_t::finished &&
 			                      rig.m_timer.ticks( ) == 900 && !rig.m_timer.split( "late", 2000 );
 			if( !running || !first_splits || !finished || !rig.flush( folder.path( ) ) )
@@ -229,6 +236,7 @@ namespace p2sr::tests {
 			// a restart ends it as a reset.
 			rig.frame( 3700 );
 			rig.m_events.dispatch( restart_event_t{ "sp_a2_column_blocker", 3700 } );
+
 			const bool reset = rig.m_timer.state( ) == timer::timer_state_t::idle && rig.m_timer.ticks( ) == 0;
 			if( !compared || !reset || !rig.flush( folder.path( ) ) )
 				return false;
@@ -238,6 +246,7 @@ namespace p2sr::tests {
 			split_t           golds[ max_store_splits ]{ };
 			const std::size_t gold_count = rig.m_store.gold_splits( "sp_a2_column_blocker", timer::cm_category, golds,
 			                                                        max_store_splits );
+
 			return rig.m_store.chamber( "sp_a2_column_blocker", timer::cm_category, stats ) && stats.m_attempts == 2 &&
 			       stats.m_finished == 1 && stats.m_pb_ticks == 900 && gold_count == 3 &&
 			       timer::find_split( golds, gold_count, "a" )->m_ticks == 250 &&
@@ -250,8 +259,10 @@ namespace p2sr::tests {
 		bool test_timer_sum_of_best( ) {
 			TempFolder folder{ "timer" };
 			rig_t      rig;
+
 			if( !rig.install( folder.path( ) ) )
 				return false;
+
 			rig.load( "sp_a1_intro3" );
 
 			// no history: no sum of best until the finish, whose splits are it.
@@ -263,6 +274,7 @@ namespace p2sr::tests {
 			const bool first = rig.m_timer.chamber_sum_of_best( ) == no_time && splits[ 1 ].m_new_gold &&
 			                   splits[ 1 ].m_gold == no_time;
 			rig.stop( 1900, 900, true );
+
 			const bool ended = rig.m_timer.chamber_sum_of_best( ) == 900;
 			if( !ended || !rig.flush( folder.path( ) ) )
 				return false;
@@ -275,6 +287,7 @@ namespace p2sr::tests {
 			                     rig.m_timer.chamber_sum_of_best( ) == 900;
 			rig.stop( 3900, 900, true );
 			rig.m_not_legal = 0;
+
 			if( !rig.flush( folder.path( ) ) )
 				return false;
 
@@ -289,13 +302,15 @@ namespace p2sr::tests {
 			                    !splits[ 1 ].m_new_gold && splits[ 1 ].m_segment == 400 && splits[ 1 ].m_gold == 350 &&
 			                    rig.m_timer.chamber_sum_of_best( ) == 850 && b_gold && b_gold->m_ticks == 350;
 			rig.stop( 5900, 900, true );
+
 			if( !rig.flush( folder.path( ) ) )
 				return false;
 
 			split_t           golds[ max_store_splits ]{ };
 			const std::size_t gold_count = rig.m_store.gold_splits( "sp_a1_intro3", timer::cm_category, golds,
 			                                                        max_store_splits );
-			const bool        stored     = gold_count == 3 && golds[ 0 ].m_ticks == 250 && golds[ 1 ].m_ticks == 350 &&
+
+			const bool stored = gold_count == 3 && golds[ 0 ].m_ticks == 250 && golds[ 1 ].m_ticks == 350 &&
 			                    std::strcmp( golds[ 2 ].m_name, "Finish" ) == 0 && golds[ 2 ].m_ticks == 250;
 			if( !( empty && first && cheated && second && stored ) )
 				std::printf( "  empty=%d first=%d cheated=%d second=%d stored=%d\n", empty, first, cheated, second,
@@ -310,8 +325,10 @@ namespace p2sr::tests {
 		bool test_timer_endings( ) {
 			TempFolder folder{ "timer" };
 			rig_t      rig;
+
 			if( !rig.install( folder.path( ) ) )
 				return false;
+
 			rig.load( "sp_a1_intro3" );
 
 			rig.start( 100 );
@@ -339,6 +356,7 @@ namespace p2sr::tests {
 			// the next run starts clean in run mode and sets the PB.
 			rig.start( 2000 );
 			rig.stop( 2400, 400, true );
+
 			const bool counted = rig.m_timer.counts( ) && rig.m_timer.saved( );
 			if( !unfinished || !restarted || !rebased || !left || !practiced || !counted ||
 			    !rig.flush( folder.path( ) ) )
@@ -367,6 +385,7 @@ namespace p2sr::tests {
 			count              = timer::fold_golds( gaps, 4, golds, count, 4 );
 			const bool partial = count == 4 && golds[ 1 ].m_ticks == 290 && golds[ 2 ].m_ticks == 350 &&
 			                     golds[ 3 ].m_ticks == 100;
+
 			// a new PB's faster segment replaces the old one's.
 			count              = timer::fold_golds( faster, 3, golds, count, 4 );
 			const bool renewed = count == 4 && golds[ 0 ].m_ticks == 190 && golds[ 1 ].m_ticks == 290;
@@ -391,6 +410,7 @@ namespace p2sr::tests {
 			if( !( none && full && partial && renewed && spans && routed && to_end ) )
 				std::printf( "  none=%d full=%d partial=%d renewed=%d spans=%d routed=%d to_end=%d\n", none, full,
 				             partial, renewed, spans, routed, to_end );
+
 			return none && full && partial && renewed && spans && routed && to_end;
 		}
 
@@ -408,6 +428,7 @@ namespace p2sr::tests {
 			const std::string       text =
 			    read_text( fixture_path( "../src/features/triggers/base/mp_coop_laser_2.triggers.json" ) );
 			triggers::Matcher matcher;
+
 			if( !triggers::read_set( text.data( ), text.size( ), set, error ) ||
 			    !matcher.set( set, true, timer::cm_category ) )
 				return false;
@@ -417,14 +438,17 @@ namespace p2sr::tests {
 			const split_t               segments[]{ { "Ground", 135 },     { "Mid Room", 418 }, { "Stairs", 400 },
 			                                        { "End Trigger", 54 }, { "Flags", 70 },     { "End", 1 } };
 			std::vector< board_gold_t > golds;
+
 			for( const split_t& segment : segments ) {
 				board_gold_t gold{ };
 				copy_text( gold.m_map, "mp_coop_laser_2" );
 				gold.m_segment = segment;
 				golds.push_back( gold );
 			}
+
 			if( !store.open( folder.path( ) ) )
 				return false;
+
 			store.import_board( timer::cm_category, nullptr, 0, nullptr, 0, golds.data( ), golds.size( ) );
 			store.close( );
 
@@ -432,6 +456,7 @@ namespace p2sr::tests {
 			struct own_run_t {
 				split_t m_splits[ 5 ];
 			};
+
 			own_run_t              own{ { { "Mid Room Blue", 518 },
 			                              { "Mid Room Orange", 562 },
 			                              { "Stairs", 970 },
@@ -442,17 +467,22 @@ namespace p2sr::tests {
 			sources.m_board_run = []( void* context, const char*, timer::comparison_t comparison,
 			                          timer::board_run_t& run ) {
 				const auto* board = static_cast< own_run_t* >( context );
+
 				if( comparison != timer::comparison_t::personal_best )
 					return false;
+
 				run.m_ticks       = 1097;
 				run.m_split_count = run.m_split_capacity < 5 ? run.m_split_capacity : 5;
 				for( std::size_t index = 0; index < run.m_split_count; ++index )
 					run.m_splits[ index ] = board->m_splits[ index ];
+
 				return true;
 			};
+
 			sources.m_triggers = &matcher;
 			sources.m_context  = &own;
 			timer::Timer timer;
+
 			if( !store.open( folder.path( ) ) || !timer.install( sources ) )
 				return false;
 
@@ -464,6 +494,7 @@ namespace p2sr::tests {
 			                    std::strcmp( route[ 4 ].m_name, "Flags" ) == 0 && route[ 4 ].m_ticks == no_time;
 			const bool     summed = timer.chamber_sum_of_best( ) == 1078;
 			const split_t* mid    = timer::find_split( timer.golds( ), timer.gold_count( ), "Mid Room" );
+
 			// Mid Room has no segment of its own (Ground has no time); Stairs is
 			// 8 ticks slower than its gold.
 			const split_t* stairs      = timer::find_split( route, timer.route_count( ), "Stairs" );
@@ -482,6 +513,7 @@ namespace p2sr::tests {
 			if( !( listed && summed && kept && best ) )
 				std::printf( "  listed=%d summed=%d (%d) kept=%d best=%d\n", listed, summed,
 				             timer.chamber_sum_of_best( ), kept, best );
+
 			return listed && summed && kept && best;
 		}
 
@@ -490,8 +522,10 @@ namespace p2sr::tests {
 		bool test_timer_practice_golds( ) {
 			TempFolder folder{ "timer" };
 			rig_t      rig;
+
 			if( !rig.install( folder.path( ) ) )
 				return false;
+
 			rig.load( "sp_a1_intro3" );
 
 			const auto attempt = [ & ]( std::int32_t start, std::int32_t length, bool finished ) {
@@ -499,11 +533,14 @@ namespace p2sr::tests {
 				rig.m_timer.split( "a", start + length / 3 );
 				rig.m_timer.split( "b", start + length / 2 );
 				rig.stop( start + length, length, finished );
+
 				return rig.flush( folder.path( ) );
 			};
+
 			const auto stored = [ & ]( std::int32_t pb, std::uint32_t attempts, std::int32_t a, std::int32_t b ) {
 				chamber_stats_t stats{ };
 				split_t         golds[ max_store_splits ]{ };
+
 				return rig.m_store.chamber( "sp_a1_intro3", timer::cm_category, stats ) && stats.m_pb_ticks == pb &&
 				       stats.m_attempts == attempts &&
 				       rig.m_store.gold_splits( "sp_a1_intro3", timer::cm_category, golds, max_store_splits ) == 3 &&
@@ -515,6 +552,7 @@ namespace p2sr::tests {
 			const bool practiced = attempt( 2000, 300, true ) && attempt( 3000, 300, false ) &&
 			                       stored( 600, 1, 200, 100 );
 			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
+
 			const bool counted = attempt( 4000, 300, true ) && stored( 300, 2, 100, 50 );
 			if( !( first && practiced && counted ) )
 				std::printf( "  first=%d practiced=%d counted=%d\n", first, practiced, counted );
@@ -529,8 +567,10 @@ namespace p2sr::tests {
 		bool test_timer_practice_shows_no_golds( ) {
 			TempFolder folder{ "timer" };
 			rig_t      rig;
+
 			if( !rig.install( folder.path( ) ) )
 				return false;
+
 			rig.load( "sp_a1_intro3" );
 
 			const auto attempt = [ & ]( std::int32_t start ) {
@@ -538,16 +578,19 @@ namespace p2sr::tests {
 				rig.m_timer.split( "a", start + 100 );
 				rig.m_timer.split( "b", start + 150 );
 			};
+
 			const auto shown = [ & ]( ) {
 				const timer::live_split_t& a = rig.m_timer.splits( )[ 0 ];
 				return rig.m_timer.shows_golds( ) && a.m_gold != no_time &&
 				       rig.m_timer.chamber_sum_of_best( ) != no_time;
 			};
+
 			const auto hidden = [ & ]( ) {
 				const timer::live_split_t& a = rig.m_timer.splits( )[ 0 ];
 				return !rig.m_timer.shows_golds( ) && !a.m_new_gold && a.m_gold == no_time &&
 				       rig.m_timer.chamber_sum_of_best( ) == no_time;
 			};
+
 			const auto to_mode = [ & ]( run_mode_t mode ) {
 				rig.m_events.dispatch(
 				    mode_changed_event_t{ mode, mode == run_mode_t::run ? run_mode_t::practice : run_mode_t::run } );
@@ -605,6 +648,7 @@ namespace p2sr::tests {
 				std::printf( "  ok=%d idle=%d,%d practice=%d,%d,%d run=%d to_practice=%d to_run=%d next=%d\n", ok,
 				             idle_practice, idle_run, practice, practice_end, finished_practice, run, to_practice,
 				             to_run, next );
+
 			return ok && idle_practice && idle_run && practice && practice_end && finished_practice && run &&
 			       to_practice && to_run && next;
 		}
@@ -615,8 +659,10 @@ namespace p2sr::tests {
 		bool test_timer_legality( ) {
 			TempFolder folder{ "timer" };
 			rig_t      rig;
+
 			if( !rig.install( folder.path( ) ) )
 				return false;
+
 			rig.load( "sp_a1_intro3" );
 
 			// cheats on for one frame in the middle, off again before the end.
@@ -651,6 +697,7 @@ namespace p2sr::tests {
 			rig.start( 1000 );
 			rig.frame( 1100 );
 			rig.stop( 1400, 400, true );
+
 			const bool legal = rig.m_timer.counts( ) && rig.m_timer.saved( ) && rig.m_timer.not_legal( ) == 0;
 			if( !cheated || !from_start || !at_the_end || !legal || !rig.flush( folder.path( ) ) )
 				return false;
@@ -660,6 +707,7 @@ namespace p2sr::tests {
 			split_t           golds[ max_store_splits ]{ };
 			const std::size_t gold_count = rig.m_store.gold_splits( "sp_a1_intro3", timer::cm_category, golds,
 			                                                        max_store_splits );
+
 			return rig.m_store.chamber( "sp_a1_intro3", timer::cm_category, stats ) && stats.m_attempts == 1 &&
 			       stats.m_finished == 1 && stats.m_pb_ticks == 400 && gold_count == 0;
 		}
@@ -670,8 +718,10 @@ namespace p2sr::tests {
 		bool test_timer_history( ) {
 			TempFolder folder{ "timer" };
 			rig_t      rig;
+
 			if( !rig.install( folder.path( ) ) )
 				return false;
+
 			rig.m_store.begin_session( rig_t::fixed_clock( ) );
 			rig.load( "sp_a1_intro3" );
 			rig.start( 100 );
@@ -724,6 +774,7 @@ namespace p2sr::tests {
 		bool test_timer_lifecycle( ) {
 			Events       events;
 			timer::Timer timer;
+
 			if( timer.install( { nullptr, nullptr, nullptr } ) || !timer.install( { &events, nullptr, nullptr } ) ||
 			    events.listener_count( event_t::frame ) != 1 )
 				return false;
@@ -792,8 +843,10 @@ namespace p2sr::tests {
 			timer::Timer   timer;
 			timer_events_t seen;
 			game_state_t   state{ };
+
 			if( !timer.install( { &events, nullptr, nullptr } ) )
 				return false;
+
 			seen.listen( events );
 
 			events.dispatch( map_loaded_event_t{ "sp_a2_laser_intro" } );
@@ -811,6 +864,7 @@ namespace p2sr::tests {
 				std::printf( "  saw %s\n", seen.m_seen.c_str( ) );
 				return false;
 			}
+
 			return true;
 		}
 
@@ -819,13 +873,16 @@ namespace p2sr::tests {
 		bool test_timer_board_pb( ) {
 			TempFolder folder{ "timer" };
 			rig_t      rig;
+
 			if( !rig.install( folder.path( ) ) )
 				return false;
+
 			rig.load( "sp_a2_column_blocker" );
 
 			rig.start( 1000 );
 			rig.m_timer.split( "a", 1300 );
 			rig.stop( 1900, 900, true );
+
 			if( !rig.flush( folder.path( ) ) )
 				return false;
 
@@ -866,6 +923,7 @@ namespace p2sr::tests {
 				split_t       m_splits[ 2 ];
 				std::uint32_t m_revision;
 			};
+
 			own_run_t              own{ no_time, { { "a", 280 }, { "b", 560 } }, 1 };
 			timer::timer_sources_t sources{ &events, &store, nullptr };
 			sources.m_board_run = []( void* context, const char*, timer::comparison_t comparison,
@@ -873,15 +931,19 @@ namespace p2sr::tests {
 				const auto* board = static_cast< own_run_t* >( context );
 				if( comparison != timer::comparison_t::personal_best || board->m_ticks == no_time )
 					return false;
+
 				run.m_ticks       = board->m_ticks;
 				run.m_split_count = run.m_split_capacity < 2 ? run.m_split_capacity : 2;
 				for( std::size_t index = 0; index < run.m_split_count; ++index )
 					run.m_splits[ index ] = board->m_splits[ index ];
+
 				return true;
 			};
+
 			sources.m_board_revision = []( void* context ) { return static_cast< own_run_t* >( context )->m_revision; };
 			sources.m_context        = &own;
 			timer::Timer timer;
+
 			if( !store.open( folder.path( ) ) || !timer.install( sources ) )
 				return false;
 
@@ -892,6 +954,7 @@ namespace p2sr::tests {
 			timer.split( "b", 600 );
 			events.dispatch( cm_timer_stop_event_t{ 900, 900, true } );
 			store.close( );
+
 			if( !store.open( folder.path( ) ) )
 				return false;
 
@@ -901,6 +964,7 @@ namespace p2sr::tests {
                 state.m_tick = tick;
                 events.dispatch( frame_event_t{ static_cast< std::uint32_t >( tick ), 0.0f, &state } );
 			};
+
 			events.dispatch( cm_timer_start_event_t{ 1000 } );
 			timer.split( "a", 1310 );
 			const bool local = timer.pb_ticks( ) == 900 && !timer.pb_from_board( ) && timer.compare_ticks( ) == 900 &&
@@ -918,6 +982,7 @@ namespace p2sr::tests {
 			                   timer.revision( ) != before;
 			char line[ 300 ];
 			timer::format_comparison( timer, line, sizeof( line ) );
+
 			const bool listed =
 			    std::strstr( line, "your PB 14.16 from your board run with 2 splits, the client's 15.00" ) != nullptr;
 			if( !listed )
@@ -932,6 +997,7 @@ namespace p2sr::tests {
 			const bool tie = !timer::board_pb_wins( 900, 900 ) && timer::board_pb_wins( no_time, 900 ) &&
 			                 !timer::board_pb_wins( 900, no_time );
 			timer.remove( );
+
 			return local && board && listed && slower && tie;
 		}
 
@@ -940,14 +1006,17 @@ namespace p2sr::tests {
 		bool test_timer_map_change( ) {
 			TempFolder folder{ "timer" };
 			rig_t      rig;
+
 			if( !rig.install( folder.path( ) ) )
 				return false;
+
 			rig.load( "sp_a2_column_blocker" );
 
 			rig.start( 1000 );
 			rig.m_timer.split( "a", 1300 );
 			rig.m_timer.split( "b", 1600 );
 			rig.stop( 1900, 900, true );
+
 			if( !rig.flush( folder.path( ) ) )
 				return false;
 
@@ -982,11 +1051,13 @@ namespace p2sr::tests {
 			rig.frame( 7200 );
 			rig.m_events.dispatch( map_loaded_event_t{ "sp_a2_column_blocker" } );
 			const bool ended = rig.m_timer.state( ) == timer::timer_state_t::idle && rig.m_timer.split_count( ) == 0;
+
 			if( !rig.flush( folder.path( ) ) )
 				return false;
 
 			chamber_stats_t stats{ };
-			const bool      recorded = rig.m_store.chamber( "sp_a2_laser_intro", timer::cm_category, stats ) &&
+
+			const bool recorded = rig.m_store.chamber( "sp_a2_laser_intro", timer::cm_category, stats ) &&
 			                      stats.m_attempts == 1 && stats.m_finished == 0;
 			if( !( kept && finished && cleared && ended && recorded ) )
 				std::printf( "  kept=%d finished=%d cleared=%d ended=%d recorded=%d\n", kept, finished, cleared, ended,
@@ -1080,6 +1151,7 @@ namespace p2sr::tests {
 			Events     events;
 			Store      store;
 			Config     config;
+
 			if( !store.open( folder.path( ) ) )
 				return false;
 
@@ -1090,39 +1162,51 @@ namespace p2sr::tests {
 				std::int32_t m_run;
 				split_t      m_run_splits[ 2 ];
 			};
+
 			board_runs_t board{ 800, 850, { { "a", 280 }, { "b", 610 } } };
 			const auto   board_run = []( void* context, const char*, timer::comparison_t comparison,
                                        timer::board_run_t& run ) {
                 const auto* runs = static_cast< board_runs_t* >( context );
+
                 if( comparison == timer::comparison_t::personal_best )
                     return false;
+
                 if( comparison == timer::comparison_t::world_record ) {
                     run.m_ticks = runs->m_world_record;
                     copy_text( run.m_label, "Kendal (WR)" );
+
                     return true;
                 }
+
                 run.m_ticks       = runs->m_run;
                 run.m_split_count = run.m_split_capacity < 2 ? run.m_split_capacity : 2;
                 for( std::size_t index = 0; index < run.m_split_count; ++index )
                     run.m_splits[ index ] = runs->m_run_splits[ index ];
+
                 return true;
 			};
+
 			timer::timer_sources_t sources{ &events, &store, nullptr };
 			sources.m_config    = &config;
 			sources.m_board_run = board_run;
 			sources.m_context   = &board;
+
 			// the view's own board downloads (#1211): the same WR, and a board
 			// run the timer never gets.
 			sources.m_view_board_run = []( void* context, const char*, timer::comparison_t comparison,
 			                               timer::board_run_t& run ) {
 				if( comparison == timer::comparison_t::personal_best )
 					return false;
+
 				run.m_ticks = comparison == timer::comparison_t::world_record
 				                  ? static_cast< board_runs_t* >( context )->m_world_record
 				                  : 777;
+
 				return true;
 			};
+
 			timer::Timer timer;
+
 			if( !timer.install( sources ) )
 				return false;
 
@@ -1141,6 +1225,7 @@ namespace p2sr::tests {
 			timer.split( "b", 600 );
 			events.dispatch( cm_timer_stop_event_t{ 900, 900, true } );
 			store.close( );
+
 			if( !store.open( folder.path( ) ) )
 				return false;
 
@@ -1165,6 +1250,7 @@ namespace p2sr::tests {
 			                   timer.comparison( ) == timer::comparison_t::world_record &&
 			                   timer.compare_ticks( ) == 800 && timer.compare_split_count( ) == 2 &&
 			                   timer.compare_splits( )[ 0 ].m_ticks == no_time && timer.pb_split_count( ) == 2;
+
 			const bool status =
 			    timer::format_comparison( timer, line, sizeof( line ) ) > 0 &&
 			    std::strcmp(
@@ -1194,16 +1280,19 @@ namespace p2sr::tests {
 			                      other_ticks == 900 && other[ 1 ].m_ticks == 600 &&
 			                      timer.comparison( ) == timer::comparison_t::board_run &&
 			                      timer.compare_ticks( ) == 850 && std::strcmp( config.text( setting ), "run" ) == 0;
+
 			// best segments: at each split the golds up to it added up (300 + 300),
 			// so its delta is against the gold pace; a board run from the
 			// view's downloads, never the timer's.
 			const std::size_t gold_count = timer.comparison_splits( timer::comparison_t::best_segments, other,
 			                                                        max_store_splits, other_ticks );
-			const bool        golds      = gold_count == 2 && other[ 0 ].m_ticks == 300 && other[ 1 ].m_ticks == 600 &&
+
+			const bool golds = gold_count == 2 && other[ 0 ].m_ticks == 300 && other[ 1 ].m_ticks == 600 &&
 			                   other_ticks == 900;
 			if( !golds )
 				std::printf( "  golds: %zu %d %d %d\n", gold_count, other[ 0 ].m_ticks, other[ 1 ].m_ticks,
 				             other_ticks );
+
 			const bool viewed = timer.comparison_splits( timer::comparison_t::board_run, other, max_store_splits,
 			                                             other_ticks ) == 2 &&
 			                    other_ticks == 777 && other[ 0 ].m_ticks == no_time && timer.compare_ticks( ) == 850;
@@ -1232,10 +1321,12 @@ namespace p2sr::tests {
 		// 10 units apart: point i is at tick 2i.
 		std::vector< timer::path_point_t > out_and_back( ) {
 			std::vector< timer::path_point_t > path;
+
 			for( std::int32_t index = 0; index <= 60; ++index )
 				path.push_back(
 				    { index * 2,
 				      { static_cast< float >( index <= 30 ? index * 10 : ( 60 - index ) * 10 ), 0.0f, 0.0f } } );
+
 			return path;
 		}
 
@@ -1267,28 +1358,37 @@ namespace p2sr::tests {
 				std::vector< timer::path_point_t > m_path;
 				std::uint32_t                      m_revision;
 			};
+
 			path_run_t             board{ out_and_back( ), 1 };
 			timer::timer_sources_t sources{ &events, nullptr, nullptr };
 			sources.m_board_run = []( void* context, const char*, timer::comparison_t comparison,
 			                          timer::board_run_t& run ) {
 				const auto* board = static_cast< path_run_t* >( context );
+
 				if( comparison == timer::comparison_t::personal_best )
 					return false;
+
 				run.m_ticks = 120;
 				copy_text( run.m_label, "Rex (#2)" );
+
 				if( board->m_revision < 2 )
 					return true;
+
 				run.m_path_count = board->m_path.size( ) < run.m_path_capacity ? board->m_path.size( )
 				                                                               : run.m_path_capacity;
 				for( std::size_t index = 0; index < run.m_path_count; ++index )
 					run.m_path[ index ] = board->m_path[ index ];
+
 				return true;
 			};
+
 			sources.m_board_revision = []( void* context ) {
 				return static_cast< path_run_t* >( context )->m_revision;
 			};
+
 			sources.m_context = &board;
 			timer::Timer timer;
+
 			if( !timer.install( sources ) )
 				return false;
 
@@ -1316,13 +1416,16 @@ namespace p2sr::tests {
 			// at x 100, the run was there at tick 20: 40 ticks in, 20 behind.
 			frame( 1040, 100.0f );
 			const bool behind = timer.pace( ) == 20;
+
 			// standing still there falls further behind.
 			frame( 1046, 100.0f );
 			const bool still = timer.pace( ) == 26;
+
 			// on the way back at x 200 (the run: tick 80) at 70 ticks in: 10 ahead.
 			frame( 1050, 300.0f );
 			frame( 1070, 200.0f );
 			const bool ahead = timer.pace( ) == -10;
+
 			// off the route: the pace holds.
 			state.m_player.m_position.m_y = 900.0f;
 			frame( 1080, 200.0f );
@@ -1338,10 +1441,12 @@ namespace p2sr::tests {
 
 			char line[ 300 ];
 			timer::format_comparison( timer, line, sizeof( line ) );
+
 			const bool listed = std::strstr( line, "run (Rex (#2))" ) &&
 			                    std::strstr( line, "path 61 points, pace -0.16" );
 			if( !listed )
 				std::printf( "  %s\n", line );
+
 			timer.remove( );
 			return none && loaded && behind && still && ahead && held && again && restarted && listed;
 		}
@@ -1357,8 +1462,10 @@ namespace p2sr::tests {
 		bool test_timer_snapshot( ) {
 			TempFolder folder{ "timer" };
 			rig_t      rig;
+
 			if( !rig.install( folder.path( ) ) )
 				return false;
+
 			rig.load( "sp_a2_column_blocker" );
 
 			rig.start( 1000 );
@@ -1371,6 +1478,7 @@ namespace p2sr::tests {
 			// played on past a split to the end: a stored finish.
 			const bool played = rig.m_timer.split( "b", 1600 );
 			rig.stop( 1900, 900, true );
+
 			const bool finished = rig.m_timer.state( ) == timer::timer_state_t::finished && rig.m_timer.counts( );
 			if( !split_a || !played || !finished || !rig.flush( folder.path( ) ) )
 				return false;
@@ -1385,6 +1493,7 @@ namespace p2sr::tests {
 			                     rig.m_timer.split_count( ) == 2 && rig.m_timer.splits( )[ 1 ].m_split.m_ticks == 700 &&
 			                     rig.m_timer.splits( )[ 1 ].m_segment == 400;
 			rig.stop( 1950, 950, true );
+
 			if( !restored || !runs_on || !rig.flush( folder.path( ) ) )
 				return false;
 
@@ -1399,14 +1508,17 @@ namespace p2sr::tests {
 			                       rig.m_timer.state( ) == timer::timer_state_t::idle &&
 			                       rig.m_timer.split_count( ) == 0;
 			const timer::timer_snapshot_t never{ };
+
 			return stored && other_map && !rig.m_timer.restore_state( never );
 		}
 
 		bool test_timer_watch( ) {
 			TempFolder folder{ "timer" };
 			rig_t      rig;
+
 			if( !rig.install( folder.path( ) ) )
 				return false;
+
 			rig.load( "sp_a1_intro3" );
 
 			// the PB: a at 300, b at 600, finished at 900.
@@ -1414,6 +1526,7 @@ namespace p2sr::tests {
 			rig.m_timer.split( "a", 400 );
 			rig.m_timer.split( "b", 700 );
 			rig.stop( 1000, 900, true );
+
 			if( !rig.flush( folder.path( ) ) )
 				return false;
 
@@ -1451,8 +1564,10 @@ namespace p2sr::tests {
 			// resumes at an earlier tick of its own.
 			rig.m_state.m_demo_playback = false;
 			rig.m_events.dispatch( level_end_event_t{ "sp_a1_intro3", 5400 } );
+
 			for( std::int32_t frame = 0; frame < 20; ++frame )
 				rig.frame( 5400 );
+
 			rig.m_state.m_loading = true;
 			rig.frame( 5400 );
 			rig.load( "sp_a1_intro3" );
@@ -1468,6 +1583,7 @@ namespace p2sr::tests {
 				tick += 2;
 				rig.frame( tick );
 			}
+
 			const bool doubled = rig.m_timer.ticks( ) == 595 && rig.m_timer.split_count( ) == 2 &&
 			                     rig.m_timer.splits( )[ 0 ].m_split.m_ticks == 290 &&
 			                     rig.m_timer.splits( )[ 1 ].m_split.m_ticks == 590 &&
@@ -1499,8 +1615,10 @@ namespace p2sr::tests {
 			// the demo ends: the game is at its menu, and the watch ends.
 			rig.m_state.m_demo_playback = false;
 			rig.m_state.m_map[ 0 ]      = '\0';
+
 			for( std::int32_t frame = 0; frame <= timer::watch_gap_frames; ++frame )
 				rig.frame( 5200 );
+
 			const bool ended = !rig.m_timer.watching( ) && rig.m_timer.state( ) == timer::timer_state_t::idle &&
 			                   rig.m_timer.split_count( ) == 0;
 
@@ -1547,6 +1665,7 @@ namespace p2sr::tests {
                 TempFolder     folder{ "timer" };
                 rig_t          rig;
                 CmTimerTracker game;
+
                 if( !rig.install( folder.path( ) ) )
                     return false;
                 rig.load( "mp_coop_doors" );
@@ -1556,30 +1675,37 @@ namespace p2sr::tests {
                 const auto   tick = [ & ]( std::int32_t at ) {
                     const cm_timer_change_t change = game.sample( true, static_cast< float >( at - base ) * interval,
 					                                                      at, interval );
+
                     rig.frame( at );
+
                     if( change.m_stopped ) {
                         rig.m_events.dispatch(
                             cm_timer_stop_event_t{ change.m_stop_tick, change.m_ticks, change.m_finished } );
                         ++resets;
                     }
+
                     if( change.m_started )
                         rig.m_events.dispatch( cm_timer_start_event_t{ change.m_start_tick } );
                 };
 
                 for( std::int32_t at = 1000; at <= 1100; ++at )
                     tick( at );
+
                 // the hold: frames go on, the server's tick doesn't.
                 for( int frame = 0; frame < 300; ++frame )
                     rig.frame( 1100 );
+
                 // the game counted from zero again during the pause.
                 if( reset )
                     base = 1100;
+
                 for( std::int32_t at = 1101; at <= 1160; ++at )
                     tick( at );
 
                 ticks      = rig.m_timer.ticks( );
                 game_ticks = ticks_from_seconds( static_cast< float >( 1160 - base ) * interval, interval );
                 running    = rig.m_timer.state( ) == timer::timer_state_t::running;
+
                 return true;
 			};
 
@@ -1590,6 +1716,7 @@ namespace p2sr::tests {
 			resets               = 0;
 			const bool restarted = attempt( true, ticks, game_ticks, running, resets ) && running && ticks == 60 &&
 			                       game_ticks == 60 && resets == 0;
+
 			return carried_on && restarted;
 		}
 
@@ -1610,6 +1737,7 @@ namespace p2sr::tests {
 			const split_t pb_hits[]{ { "Ground Blue", 141 },   { "Ground Orange", 149 }, { "Portal", 241 },
 			                         { "Button Orange", 290 }, { "Flags Orange", 371 },  { "Flags Blue", 374 } };
 			const split_t pb[]{ { "Ground", 149 }, { "Portal", 241 }, { "Button Orange", 290 }, { "Flags", 374 } };
+
 			// the board run lacks Blue's flags split, as one read with an older category.
 			const split_t board_hits[]{ { "Ground Orange", 130 },
 			                            { "Ground Blue", 136 },
@@ -1634,6 +1762,7 @@ namespace p2sr::tests {
                 const split_t* found = timer::find_split( players, count, name );
                 return found ? found->m_ticks : -2;
 			};
+
 			const auto build = [ & ]( timer::comparison_t comparison ) {
 				const std::size_t count = timer::build_comparison( comparison, source, compare, 8, final_ticks );
 				return timer::build_player_comparison( comparison, source, compare, count, players, 16 );
@@ -1648,6 +1777,7 @@ namespace p2sr::tests {
 			                   find( count, "Ground Blue" ) == 136 && find( count, "Flags Blue" ) == -2;
 			count          = build( timer::comparison_t::board_run );
 			const bool run = count == 4 && find( count, "Flags Orange" ) == 360;
+
 			// best: the checkpoint before plus the player's gold; the button,
 			// Orange's own checkpoint, as the comparison has it.
 			count           = build( timer::comparison_t::best_segments );
@@ -1662,6 +1792,7 @@ namespace p2sr::tests {
 			                                  { { "Flags Blue", 370 }, 75, no_time, 75, false } };
 			timer::row_players_t      flags{ };
 			timer::row_players( "Flags", doors_rules, 6, hits, 3, players, count, flags );
+
 			const bool lacking = pill_is( flags.m_players[ 0 ], "Flags Blue", 370, no_time, false ) &&
 			                     pill_is( flags.m_players[ 1 ], "Flags Orange", no_time, 360, false );
 			if( !( personal && world && run && best && lacking ) )
@@ -1701,6 +1832,7 @@ namespace p2sr::tests {
 			const char*               solo_rules[]{ "Blue Gel", "Exit" };
 			const timer::live_split_t solo_hits[]{ { { "Blue Gel", 300 }, 300, no_time, 290, false } };
 			timer::row_players( "Blue Gel", solo_rules, 2, solo_hits, 1, nullptr, 0, row );
+
 			const bool solo = std::strcmp( row.m_name, "Blue Gel" ) == 0 && !row.m_players[ 0 ].m_split[ 0 ] &&
 			                  !row.m_players[ 1 ].m_split[ 0 ];
 			if( !( reached_one && reached_both && single && shared && solo ) )
@@ -1730,12 +1862,15 @@ namespace p2sr::tests {
 			const std::size_t count   = run_segments( blue_first, 5, finish, segments, max_run_segments );
 			const auto        segment = [ & ]( const char* name ) {
                 std::int32_t found = -2;
+
                 for( std::size_t index = 0; index < count; ++index ) {
                     if( std::strcmp( segments[ index ].m_name, name ) == 0 )
                         found = segments[ index ].m_ticks;
                 }
+
                 return found;
 			};
+
 			const bool per_player = count == 8 && segment( "Ground Blue" ) == 141 &&
 			                        segment( "Ground Orange" ) == 149 && segment( "Flags Orange" ) == 130 &&
 			                        segment( "Flags Blue" ) == 133;
@@ -1743,7 +1878,8 @@ namespace p2sr::tests {
 			// "Blue Gel" has no partner: a checkpoint of its own, once.
 			constexpr split_t solo[]{ { "Entry", 100 }, { "Blue Gel", 250 }, { "Exit", 400 } };
 			const std::size_t solo_count = run_segments( solo, 3, split_t{ "End", 420 }, segments, max_run_segments );
-			const bool        lone       = solo_count == 4 && std::strcmp( segments[ 1 ].m_name, "Blue Gel" ) == 0 &&
+
+			const bool lone = solo_count == 4 && std::strcmp( segments[ 1 ].m_name, "Blue Gel" ) == 0 &&
 			                  segments[ 1 ].m_ticks == 150 && player_segment_start( solo, 3, 2 ) == 250;
 			if( !( starts && per_player && lone ) )
 				std::printf( "  starts=%d per_player=%d (count %zu) lone=%d\n", starts, per_player, count, lone );
@@ -1763,8 +1899,10 @@ namespace p2sr::tests {
 
 			TempFolder folder{ "timer_checkpoints" };
 			rig_t      rig;
+
 			if( !rig.install( folder.path( ) ) )
 				return false;
+
 			rig.load( "mp_coop_doors" );
 
 			// Blue first at the ground, Orange first at the flags.
@@ -1774,14 +1912,17 @@ namespace p2sr::tests {
 			                          { "Flags Orange", 371 },
 			                          { "Flags Blue", 374 } };
 			rig.start( 1000 );
+
 			for( const split_t& hit : hits )
 				rig.m_timer.split( hit.m_name, 1000 + hit.m_ticks );
+
 			const bool merged = rig.m_timer.split_count( ) == 5 && rig.m_timer.checkpoint_count( ) == 3 &&
 			                    is( rig.m_timer.checkpoints( )[ 0 ], "Ground", 149, 149 ) &&
 			                    is( rig.m_timer.checkpoints( )[ 1 ], "Portal", 241, 92 ) &&
 			                    is( rig.m_timer.checkpoints( )[ 2 ], "Flags", 374, 133 );
 			rig.stop( 1374, 374, true );
 			const bool best = rig.m_timer.chamber_sum_of_best( ) == 374;
+
 			if( !rig.flush( folder.path( ) ) )
 				return false;
 
@@ -1795,10 +1936,12 @@ namespace p2sr::tests {
 			                   is( rig.m_timer.checkpoints( )[ 0 ], "Ground", 139, 139 ) &&
 			                   rig.m_timer.checkpoints( )[ 0 ].m_pb_delta == -10 &&
 			                   rig.m_timer.checkpoints( )[ 0 ].m_new_gold && rig.m_timer.chamber_sum_of_best( ) == 364;
+
 			// each player against the same player in the PB, with their own
 			// golds (#1101): each beats theirs at the ground, Orange arriving first.
 			timer::row_players_t ground{ };
 			rig.m_timer.players( "Ground", ground );
+
 			const bool players = pill_is( ground.m_players[ 0 ], "Ground Blue", 139, 141, true ) &&
 			                     pill_is( ground.m_players[ 1 ], "Ground Orange", 120, 149, true ) &&
 			                     rig.m_timer.compare_player_count( ) == 4;
@@ -1822,16 +1965,21 @@ namespace p2sr::tests {
 
 			TempFolder folder{ "timer_watched_coop" };
 			rig_t      rig;
+
 			if( !rig.install( folder.path( ) ) )
 				return false;
+
 			rig.load( "mp_coop_doors" );
 
 			// the PB: Blue first at the ground.
 			constexpr split_t pb[]{ { "Ground Blue", 141 }, { "Ground Orange", 149 }, { "Portal", 241 } };
 			rig.start( 1000 );
+
 			for( const split_t& hit : pb )
 				rig.m_timer.split( hit.m_name, 1000 + hit.m_ticks );
+
 			rig.stop( 1300, 300, true );
+
 			if( !rig.flush( folder.path( ) ) )
 				return false;
 
@@ -1858,6 +2006,7 @@ namespace p2sr::tests {
 			rig.frame( 5100 );
 			const bool back = rig.m_timer.split_count( ) == 0 && rig.m_timer.checkpoint_count( ) == 0;
 			rig.frame( 5300 );
+
 			const bool done = rig.m_timer.state( ) == timer::timer_state_t::finished && rig.m_timer.ticks( ) == 290 &&
 			                  rig.m_timer.checkpoint_count( ) == 2 && !rig.m_timer.counts( );
 			if( !( armed && half && both && back && done ) )

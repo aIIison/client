@@ -12,8 +12,10 @@ namespace p2sr {
 	void FrameMetrics::set_tracing( bool tracing_enabled ) {
 		if( tracing_enabled ) {
 			std::lock_guard< std::mutex > lock( m_samples_mutex );
+
 			if( m_samples.empty( ) )
 				m_samples.resize( capacity );
+
 			// a trace starts with its next full frame.
 			m_current.m_start_qpc = 0;
 			m_last_input          = 0;
@@ -35,9 +37,11 @@ namespace p2sr {
 				m_last_input          = 0;
 				m_trace_start.store( Qpc::now( ), std::memory_order_release );
 			}
+
 			m_live_frames = { };
 			m_live_count  = 0;
 		}
+
 		m_live.store( live, std::memory_order_relaxed );
 	}
 
@@ -45,6 +49,7 @@ namespace p2sr {
 		const std::size_t count = std::min< std::size_t >( m_live_count, max );
 		std::copy_n( m_live_readings.begin( ), count, out );
 		m_live_count = 0;
+
 		return count;
 	}
 
@@ -71,6 +76,7 @@ namespace p2sr {
 		}
 
 		const Qpc::tick_t now = Qpc::now( );
+
 		if( m_current.m_start_qpc ) {
 			// a live reader's frame waits for its present and display.
 			if( m_live.load( std::memory_order_relaxed ) )
@@ -78,7 +84,8 @@ namespace p2sr {
 
 			if( !tracing( ) ) {
 				attach_presents( false );
-			} else {
+			}
+			else {
 				sample_t sample         = m_current;
 				sample.m_qpc            = now;
 				sample.m_frame_ms       = Qpc::milliseconds( now - m_current.m_start_qpc );
@@ -127,6 +134,7 @@ namespace p2sr {
 			return;
 
 		m_current.m_render_end_qpc = Qpc::now( );
+
 		// full only while nothing presents; the frame then has no present.
 		m_handoffs.push( handoff_t{ m_current.m_frame, m_current.m_render_end_qpc } );
 	}
@@ -147,12 +155,14 @@ namespace p2sr {
 			m_handoffs.pop( );
 			handoff = m_handoffs.front( );
 		}
+
 		// a present no rendered frame asked for (a load's): it keeps no frame.
 		if( !handoff || handoff->m_render_end > called )
 			return 0;
 
 		const std::uint32_t frame = handoff->m_frame;
 		m_handoffs.pop( );
+
 		return frame;
 	}
 
@@ -192,6 +202,7 @@ namespace p2sr {
 	void FrameMetrics::attach( const present_t& present, bool tracing ) noexcept {
 		if( m_live.load( std::memory_order_relaxed ) )
 			attach_live( present );
+
 		if( !tracing )
 			return;
 
@@ -207,7 +218,8 @@ namespace p2sr {
 		if( present.m_called ) {
 			sample.m_present_qpc   = present.m_called;
 			sample.m_presented_qpc = present.m_returned;
-		} else {
+		}
+		else {
 			sample.m_displayed_qpc = present.m_returned;
 		}
 	}
@@ -219,6 +231,7 @@ namespace p2sr {
 		std::lock_guard< std::mutex > lock( m_pending_mutex );
 		m_pending_shadow_ms += milliseconds;
 		++m_pending_shadow_updates;
+
 		if( cache_hit )
 			++m_pending_shadow_hits;
 	}
@@ -230,12 +243,14 @@ namespace p2sr {
 			std::lock_guard< std::mutex > lock( m_samples_mutex );
 			samples.reserve( m_count );
 			const size_t start = m_count == capacity ? m_cursor : 0;
+
 			for( size_t index = 0; index < m_count; ++index )
 				samples.push_back( m_samples[ ( start + index ) % capacity ] );
 		}
 
 		// the path is UTF-8, like every path in the client.
 		std::ofstream output( std::filesystem::u8path( path ), std::ios::trunc );
+
 		if( !output )
 			return false;
 
@@ -243,6 +258,7 @@ namespace p2sr {
 		          "qpc,render_end_qpc,present_qpc,presented_qpc,input_to_present_ms,"
 		          "mouse_messages,displayed_qpc,input_to_display_ms\n"
 		       << std::fixed << std::setprecision( 6 );
+
 		for( const sample_t& sample : samples ) {
 			output << sample.m_qpc << ',' << sample.m_frame_ms << ',' << sample.m_shadow_ms << ','
 			       << sample.m_shadow_updates << ',' << sample.m_shadow_hits << ',' << ( sample.m_simulating ? 1 : 0 )
@@ -251,6 +267,7 @@ namespace p2sr {
 			       << sample.m_presented_qpc << ',' << sample.input_to_present_ms( ) << ',' << sample.m_mouse_messages
 			       << ',' << sample.m_displayed_qpc << ',' << sample.input_to_display_ms( ) << '\n';
 		}
+
 		return output.good( );
 	}
 
@@ -270,6 +287,7 @@ namespace p2sr {
 			latency_ms.reserve( m_count );
 			display_ms.reserve( m_count );
 			const size_t start = m_count == capacity ? m_cursor : 0;
+
 			for( size_t index = 0; index < m_count; ++index ) {
 				const sample_t& sample = m_samples[ ( start + index ) % capacity ];
 				if( sample.m_frame < m_trace_frame )
@@ -279,9 +297,11 @@ namespace p2sr {
 				const double latency = sample.input_to_present_ms( );
 				if( latency >= 0.0 )
 					latency_ms.push_back( latency );
+
 				const double display = sample.input_to_display_ms( );
 				if( display >= 0.0 )
 					display_ms.push_back( display );
+
 				if( sample.m_mouse_messages >= 0 )
 					mouse_messages.push_back( static_cast< unsigned >( sample.m_mouse_messages ) );
 			}

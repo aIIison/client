@@ -174,12 +174,14 @@ namespace p2sr::ghost {
 	// through the points it passed (feet, newest first),
 	void draw_trail( WorldDraw& draw, const vector_t& position, const vector_t* trail, std::size_t trail_count,
 	                 float opacity, race_t race = race_t::local_pb ) noexcept;
+
 	// the ghost where the player model can't be drawn: a flat,
 	// half-opaque figure with an outline,
 	// the size of the player standing or ducked: a body and a head, with a
 	// short beam along its view,
 	void draw_figure( WorldDraw& draw, const vector_t& position, const vector_t& angles, bool ducked, float opacity,
 	                  race_t race = race_t::local_pb ) noexcept;
+
 	// and its label over the head: the race's tag in a pill with a dot
 	// of its colour. keyed, so it fades out when it is no longer drawn (the
 	// ghost came too close) and in again.
@@ -208,11 +210,14 @@ namespace p2sr::ghost {
 		// one of the player who was that robot.
 		demo_state_t ( *m_run_demo )( void* context, const char* map, timer::comparison_t comparison, robot_t robot,
 		                              char* path, std::size_t size ){ };
+
 		// the robot the player controls; null: none, as in single player.
 		robot_t ( *m_robot )( void* context ){ };
+
 		// draws the player model in a pose, or takes it away with none.
 		// false when it can't: the figure is drawn. null: never.
 		bool ( *m_model )( void* context, const player_pose_t* pose ){ };
+
 		// moves when a board demo may have arrived; asked once per frame.
 		std::uint32_t ( *m_board_revision )( void* context ){ };
 		void* m_context{ };
@@ -248,18 +253,23 @@ namespace p2sr::ghost {
 		bool has_ghost( ) const noexcept {
 			return m_ghost_ready;
 		}
+
 		std::size_t ghost_samples( ) const noexcept {
 			return m_ghost.size( );
 		}
+
 		std::size_t recorded_samples( ) const noexcept {
 			return m_record.size( );
 		}
+
 		const ghost_header_t& ghost_header( ) const noexcept {
 			return m_ghost_header;
 		}
+
 		std::uint32_t drawn( ) const noexcept {
 			return m_drawn;
 		}
+
 		// where the ghost was last drawn.
 		const vector_t& shown_position( ) const noexcept {
 			return m_at.m_position;
@@ -294,14 +304,18 @@ namespace p2sr::ghost {
 		void post( job_t&& job );
 		void take_loaded( );
 		void load_file( );
+
 		// a board run's demo into job's samples, or why not.
 		static void read_demo( job_t& job );
+
 		// races the compared run: its demo, or the PB's file.
 		void pick_ghost( );
+
 		// the ghost goes until the newly picked run loads.
 		void drop( ) noexcept;
 		void frame( const game_state_t& state, float frame_time );
 		void hide( ) noexcept;
+
 		// the player became the other robot: its own ghost races.
 		void set_robot( robot_t robot );
 

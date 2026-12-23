@@ -79,15 +79,18 @@ namespace p2sr::os {
 		// loaded until the process exits.
 		void load( ) {
 			void* library{ };
+
 			for( const char* name : library_names ) {
 				library = dlopen( name, RTLD_NOW | RTLD_LOCAL );
 				if( library )
 					break;
 			}
+
 			if( !library )
 				return;
 
 			curl_api_t api{ };
+
 			const bool resolved = resolve( library, "curl_global_init", api.m_global_init ) &&
 			                      resolve( library, "curl_easy_init", api.m_easy_init ) &&
 			                      resolve( library, "curl_easy_setopt", api.m_easy_setopt ) &&
@@ -132,6 +135,7 @@ namespace p2sr::os {
 			// error page is read and dropped.
 			long code{ };
 			g_curl.m_easy_getinfo( transfer->m_handle, curlinfo_response_code, &code );
+
 			if( code < 200 || code >= 300 )
 				return bytes;
 
@@ -142,6 +146,7 @@ namespace p2sr::os {
 
 			// counted before the sink sees it, as on Windows.
 			transfer->m_response->m_received += bytes;
+
 			if( !transfer->m_request->m_sink( transfer->m_request->m_sink_context, data, bytes ) ) {
 				transfer->m_stopped = true;
 				return 0;
@@ -162,6 +167,7 @@ namespace p2sr::os {
 				++begin;
 			while( end > begin && ( line[ end - 1 ] == '\r' || line[ end - 1 ] == '\n' || line[ end - 1 ] == ' ' ) )
 				--end;
+
 			value.assign( line + begin, end - begin );
 
 			return true;
@@ -177,6 +183,7 @@ namespace p2sr::os {
 				transfer->m_response->m_etag.clear( );
 				transfer->m_response->m_last_modified.clear( );
 			}
+
 			header_value( data, length, "ETag", transfer->m_response->m_etag );
 			header_value( data, length, "Last-Modified", transfer->m_response->m_last_modified );
 
@@ -190,6 +197,7 @@ namespace p2sr::os {
 				transfer->m_stopped = true;
 				return 1;
 			}
+
 			if( request.m_progress && downloaded > 0 &&
 			    !request.m_progress( request.m_progress_context, static_cast< std::uint64_t >( downloaded ),
 			                         static_cast< std::uint64_t >( download_total ) ) ) {
@@ -207,13 +215,16 @@ namespace p2sr::os {
 
 	http_response_t http_get( const http_request_t& request ) {
 		http_response_t response{ };
+
 		if( !request.m_url || !request.m_sink ) {
 			response.m_error = "no url or sink";
 			return response;
 		}
+
 		if( !loaded( ) ) {
 			response.m_status = http_status_t::unavailable;
 			response.m_error  = "libcurl not found";
+
 			return response;
 		}
 
@@ -225,10 +236,12 @@ namespace p2sr::os {
 
 		curl_list_t* headers{ };
 		std::string  line;
+
 		if( request.m_if_none_match && request.m_if_none_match[ 0 ] ) {
 			line    = std::string{ "If-None-Match: " } + request.m_if_none_match;
 			headers = g_curl.m_slist_append( headers, line.c_str( ) );
 		}
+
 		if( request.m_if_modified_since && request.m_if_modified_since[ 0 ] ) {
 			line    = std::string{ "If-Modified-Since: " } + request.m_if_modified_since;
 			headers = g_curl.m_slist_append( headers, line.c_str( ) );
@@ -256,6 +269,7 @@ namespace p2sr::os {
 		g_curl.m_easy_setopt( handle, curlopt_noprogress, 0L );
 		g_curl.m_easy_setopt( handle, curlopt_xferinfofunction, static_cast< xferinfo_fn_t >( on_progress ) );
 		g_curl.m_easy_setopt( handle, curlopt_xferinfodata, &transfer );
+
 		if( headers )
 			g_curl.m_easy_setopt( handle, curlopt_httpheader, headers );
 
@@ -267,18 +281,23 @@ namespace p2sr::os {
 		if( transfer.m_stopped || result == curle_aborted_by_callback ||
 		    ( result == curle_write_error && transfer.m_stopped ) ) {
 			response.m_status = http_status_t::cancelled;
-		} else if( result == curle_operation_timedout ) {
+		}
+		else if( result == curle_operation_timedout ) {
 			response.m_status = http_status_t::timeout;
 			response.m_error  = g_curl.m_easy_strerror( result );
-		} else if( result != curle_ok ) {
+		}
+		else if( result != curle_ok ) {
 			response.m_status = http_status_t::network_error;
 			response.m_error  = g_curl.m_easy_strerror( result );
-		} else if( code == 304 ) {
+		}
+		else if( code == 304 ) {
 			response.m_status = http_status_t::not_modified;
-		} else if( code < 200 || code >= 300 ) {
+		}
+		else if( code < 200 || code >= 300 ) {
 			response.m_status = http_status_t::http_error;
 			response.m_error  = "http " + std::to_string( code );
-		} else {
+		}
+		else {
 			response.m_status = http_status_t::ok;
 		}
 

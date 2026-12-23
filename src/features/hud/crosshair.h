@@ -82,8 +82,10 @@ namespace p2sr::crosshair {
 
 	// Scale with resolution: the sizes are pixels of a window this high.
 	inline constexpr float resolution_height{ 1080.0f };
+
 	// thickness moves in these steps, from one up.
 	inline constexpr float thickness_step{ 0.5f };
+
 	// crosshair_pixels' row, as a setting: a crosshair picture is drawn this
 	// many pixels across, as the stock crosshair is.
 	inline constexpr const char* pixels_row{ "feature_crosshair_pixels" };
@@ -109,9 +111,11 @@ namespace p2sr::crosshair {
 
 	// the section the rows and options are listed in.
 	inline constexpr const char* section{ "Crosshair" };
+
 	// its rows' note while a map is loaded: they are locked then, in
 	// every mode, and change only from the main menu.
 	inline constexpr const char* map_lock_note{ "Locked while a map is loaded: change it from the main menu" };
+
 	// and for a whole Run mode attempt, its maps and the menu between them:
 	// what the first map had stays until the attempt ends.
 	inline constexpr const char* attempt_lock_note{
@@ -133,31 +137,39 @@ namespace p2sr::crosshair {
 		// slot: in split screen the robot of that slot (0, 1); otherwise
 		// the local player, whatever the slot.
 		bool ( *m_portal_gun )( void* context, std::int32_t slot, quickhud_state_t& out );
+
 		// in split screen the slot the keyboard and mouse play (0, 1), the one
 		// view while m_view_centre knows none; null: 0.
 		std::int32_t ( *m_controlled_slot )( void* context );
+
 		// in split screen whether slot's view is on the screen, and its centre
 		// in pixels from the screen's centre, where its pictures go.
 		// null, or no view known: the controlled slot's, at the centre.
 		bool ( *m_view_centre )( void* context, std::int32_t slot, std::int32_t& x, std::int32_t& y );
+
 		// the window's height in pixels now; 0 when it isn't known. Read only
 		// with Scale with resolution on.
 		float ( *m_window_height )( void* context );
+
 		// the preview picture's source on the section's heading, "" for none;
 		// null: no preview.
 		void ( *m_set_preview )( void* context, const char* source );
+
 		// whether the game draws its own crosshair now: both draw
 		// only then, as the stock one would. slot: in split screen that
 		// robot's HUD's answer; otherwise the one answer. null: they
 		// draw whenever a map is shown.
 		bool ( *m_game_draws )( void* context, std::int32_t slot );
+
 		// whether the game's hud_quickinfo is on: without it the
 		// game draws no portal brackets, and the portal indicator draws
 		// nothing either. Read, never set. null: on.
 		bool ( *m_quickinfo )( void* context );
+
 		// whether the settings screen is open; null: the lists are scanned
 		// only at install and by open_folder.
 		bool ( *m_settings_open )( void* context );
+
 		// hiding_brackets or resolution changed with a setting; null: nobody
 		// is told.
 		void ( *m_stock_changed )( void* context );
@@ -173,16 +185,20 @@ namespace p2sr::crosshair {
 	// the defaults. Pure, for the tests.
 	crosshair_options_t crosshair_options( const Config& config ) noexcept;
 	quickhud_options_t  quickhud_options( const Config& config ) noexcept;
+
 	// the picture and the picture set the styles choose, by name; "" for
 	// the shapes.
 	const char* chosen_picture( const Config& config ) noexcept;
 	const char* chosen_set( const Config& config ) noexcept;
+
 	// whether Scale with resolution is on.
 	bool resolution_mode( const Config& config ) noexcept;
+
 	// the scale the sizes are drawn at on a window height pixels high: 1
 	// with Scale with resolution off, else height over resolution_height
 	// (1 for a height that isn't known). Pure, for the tests.
 	float resolution_scale( bool resolution, float height ) noexcept;
+
 	// a thickness on thickness_step's grid, the nearest step, one step at
 	// least. Pure, for the tests.
 	float snapped_thickness( double thickness ) noexcept;
@@ -221,19 +237,23 @@ namespace p2sr::crosshair {
 		bool drawing_crosshair( ) const noexcept {
 			return m_installed && m_crosshair;
 		}
+
 		bool drawing_quickhud( ) const noexcept {
 			return m_installed && quickhud_drawn( );
 		}
+
 		// whether the stock brackets are hidden: the portal indicator draws in
 		// their place, or is hidden altogether. Only with the row on.
 		bool hiding_brackets( ) const noexcept {
 			return m_installed && m_quickhud;
 		}
+
 		// whether the portal indicator is hidden altogether: the Hidden style
 		// counts only while Custom portal indicator is on.
 		bool quickhud_hidden( ) const noexcept {
 			return m_quickhud && m_quickhud_options.m_hidden;
 		}
+
 		// whether Scale with resolution is on: the stock crosshair's size row
 		// is in 1080p pixels too.
 		bool resolution( ) const noexcept {
@@ -256,6 +276,7 @@ namespace p2sr::crosshair {
 		const picture_row_view_t* picture_rows( ) const noexcept {
 			return m_rows.data( );
 		}
+
 		std::size_t picture_row_count( ) const noexcept {
 			return m_row_count;
 		}
@@ -311,6 +332,7 @@ namespace p2sr::crosshair {
 		void        fill_lists( ) noexcept;
 		static void fill_choices( picture_choices_t& out, const setting_choice_t* shapes, std::size_t shape_count,
 		                          const picture_names_t& names, const char* prefix, const char* kind ) noexcept;
+
 		// loads the chosen pictures, the ones whose choice changed only;
 		// a picture that can't be used is toasted and the shapes stay.
 		void load_pictures( bool toast );
@@ -322,9 +344,11 @@ namespace p2sr::crosshair {
 		bool crosshair_picture( ) const noexcept {
 			return m_picture.m_source[ 0 ] != '\0';
 		}
+
 		bool quickhud_drawn( ) const noexcept {
 			return m_quickhud && !quickhud_hidden( );
 		}
+
 		bool quickhud_pictures( ) const noexcept {
 			return m_set[ 0 ][ 0 ].m_source[ 0 ] != '\0';
 		}

@@ -54,6 +54,7 @@ namespace p2sr {
 		park,
 		game,
 	};
+
 	input_route_t route_input( os::input_kind_t kind, bool wanted ) noexcept;
 
 	// the pointer's latest position while no screen takes input. A game that
@@ -79,6 +80,7 @@ namespace p2sr {
 
 			x = static_cast< std::int16_t >( packed & 0xffffu );
 			y = static_cast< std::int16_t >( packed >> 16 );
+
 			return true;
 		}
 
@@ -122,9 +124,11 @@ namespace p2sr {
 			if( entry.m_id == screen.m_id ) {
 				drop( entry );
 				entry = std::move( screen );
+
 				return;
 			}
 		}
+
 		screens.push_back( std::move( screen ) );
 	}
 
@@ -134,9 +138,11 @@ namespace p2sr {
 			if( it->m_id == id ) {
 				drop( *it );
 				screens.erase( it );
+
 				return true;
 			}
 		}
+
 		return false;
 	}
 
@@ -205,6 +211,7 @@ namespace p2sr {
 		static constexpr std::size_t max_models{ 64 };
 		static constexpr std::size_t max_variables{ 80 };
 		static constexpr std::size_t input_capacity{ 256 };
+
 		// bound events waiting for the game thread; past this many, new
 		// ones are dropped and counted in warnings( ).
 		static constexpr std::size_t event_capacity{ 128 };
@@ -666,6 +673,7 @@ namespace p2sr {
 		std::unique_ptr< D3d9RenderInterface > m_render;
 		WorldLabels                            m_world_labels;
 		Rml::Context*                          m_context{ };
+
 		// the HUD elements' own context, drawn under m_context at the HUD's
 		// fixed scale (ui_hud_dp_ratio); every data model is in both.
 		Rml::Context*               m_hud_context{ };

@@ -42,6 +42,7 @@ namespace p2sr::tests {
 
 		bool test_json_values( ) {
 			json::value_t value;
+
 			if( !parses( R"( { "a": [1, -2.5, 3e2, true, false, null], "b": "x", "big": 9007199254740993 } )",
 			             value ) ||
 			    value.m_type != json::type_t::object )
@@ -51,9 +52,11 @@ namespace p2sr::tests {
 			if( !array || array->m_items.size( ) != 6 || array->m_items[ 0 ].m_integer != 1 ||
 			    !array->m_items[ 0 ].m_integral )
 				return false;
+
 			if( array->m_items[ 1 ].m_number != -2.5 || array->m_items[ 1 ].m_integral ||
 			    array->m_items[ 2 ].m_number != 300.0 )
 				return false;
+
 			if( !array->m_items[ 3 ].m_boolean || array->m_items[ 4 ].m_boolean ||
 			    array->m_items[ 5 ].m_type != json::type_t::null )
 				return false;
@@ -65,6 +68,7 @@ namespace p2sr::tests {
 
 		bool test_json_strings( ) {
 			json::value_t value;
+
 			if( !parses( R"(["a\/b", "\"\\\b\f\n\r\t", "caf\u00e9", "\ud83d\ude00", "日本"])", value ) )
 				return false;
 
@@ -79,6 +83,7 @@ namespace p2sr::tests {
 			if( !rejects( "" ) || !rejects( "[1,]" ) || !rejects( "{\"a\":1,}" ) || !rejects( "01" ) ||
 			    !rejects( "[1] 2" ) || !rejects( "\"abc" ) )
 				return false;
+
 			if( !rejects( "\"\\ud83d\"" ) || !rejects( "\"\\x\"" ) || !rejects( "tru" ) || !rejects( "{1:2}" ) ||
 			    !rejects( "\"a\nb\"" ) || !rejects( "1." ) )
 				return false;
@@ -96,6 +101,7 @@ namespace p2sr::tests {
 
 		bool test_json_typed_reads( ) {
 			json::value_t value;
+
 			if( !parses( R"({"id":"76561198795823814","n":12,"s":"12x","flag":1,"f":2.5})", value ) )
 				return false;
 
@@ -109,6 +115,7 @@ namespace p2sr::tests {
 		bool test_parse_chapters( ) {
 			const std::string                     body = fixture( "chapters.json" );
 			std::vector< leaderboard::chapter_t > chapters;
+
 			if( !leaderboard::parse_chapters( body.data( ), body.size( ), chapters ) || chapters.size( ) != 42 )
 				return false;
 
@@ -120,6 +127,7 @@ namespace p2sr::tests {
 		bool test_parse_maps( ) {
 			const std::string                 body = fixture( "maps.json" );
 			std::vector< leaderboard::map_t > maps;
+
 			if( !leaderboard::parse_maps( body.data( ), body.size( ), maps ) || maps.size( ) != 108 )
 				return false;
 
@@ -133,18 +141,22 @@ namespace p2sr::tests {
 		bool test_parse_sp_board( ) {
 			const std::string                         body = fixture( "map_sp_47458.json" );
 			std::vector< leaderboard::board_entry_t > entries;
+
 			if( !leaderboard::parse_sp_board( body.data( ), body.size( ), entries ) || entries.size( ) != 8 )
 				return false;
 
 			const leaderboard::board_entry_t& wr     = entries[ 0 ];
 			const leaderboard::runner_t&      runner = wr.m_runners[ 0 ];
+
 			if( wr.m_score != 2243 || wr.m_rank != 1 || wr.m_points != 200.0f || wr.m_portals != 4 ||
 			    wr.m_runner_count != 1 )
 				return false;
+
 			if( std::strcmp( runner.m_profile, "76561198795823814" ) != 0 ||
 			    std::strcmp( runner.m_name, "i spider" ) != 0 || runner.m_demo_id != 166711 ||
 			    runner.m_changelog_id != 348449 )
 				return false;
+
 			if( std::strcmp( runner.m_youtube_id, "F_VBWvTGH2M?start=23" ) != 0 ||
 			    std::strcmp( runner.m_autorender_id, "IvKEnbOP9kM" ) != 0 ||
 			    std::strcmp( wr.m_timestamp, "2026-06-12T17:42:44" ) != 0 )
@@ -158,6 +170,7 @@ namespace p2sr::tests {
 		bool test_parse_coop_board( ) {
 			const std::string                         body = fixture( "map_coop_47825.json" );
 			std::vector< leaderboard::board_entry_t > entries;
+
 			if( !leaderboard::parse_coop_board( body.data( ), body.size( ), entries ) || entries.size( ) != 8 )
 				return false;
 
@@ -188,15 +201,18 @@ namespace p2sr::tests {
 		bool test_parse_scores( ) {
 			const std::string                   body = fixture( "profile_scores.json" );
 			std::vector< leaderboard::score_t > scores;
+
 			if( !leaderboard::parse_scores( body.data( ), body.size( ), scores ) || scores.size( ) != 108 )
 				return false;
 
 			bool turret{ };
 			bool coop{ };
+
 			for( const leaderboard::score_t& score : scores ) {
 				if( std::strcmp( score.m_map, "47756" ) == 0 )
 					turret = score.m_score == 1475 && score.m_rank == 1 && !score.m_coop &&
 					         std::strcmp( score.m_timestamp, "2026-10-24T14:48:15" ) == 0;
+
 				if( std::strcmp( score.m_map, "45467" ) == 0 )
 					coop = score.m_score == 945 && score.m_coop;
 			}
@@ -209,10 +225,12 @@ namespace p2sr::tests {
 		bool test_parse_changelog( ) {
 			const std::string                    body = fixture( "changelog_sp_47756.json" );
 			std::vector< leaderboard::change_t > changes;
+
 			if( !leaderboard::parse_changelog( body.data( ), body.size( ), changes ) || changes.size( ) != 19 )
 				return false;
 
 			std::size_t fifteen_25{ };
+
 			for( const leaderboard::change_t& change : changes )
 				fifteen_25 += change.m_score == 1525 ? 1 : 0;
 
@@ -249,6 +267,7 @@ namespace p2sr::tests {
 			    std::strcmp( segments[ 0 ].m_name, "Ricochet - Door Trigger" ) == 0 && segments[ 0 ].m_ticks == 372 &&
 			    std::strcmp( segments[ 4 ].m_name, "Ricochet - Flags" ) == 0 && segments[ 4 ].m_ticks == 71;
 			std::int32_t total{ };
+
 			for( const leaderboard::segment_t& segment : segments )
 				total += segment.m_ticks;
 
@@ -291,6 +310,7 @@ namespace p2sr::tests {
 		bool test_parse_old_chamber( ) {
 			const std::string                         body = fixture( "old_chamber_47458.json" );
 			std::vector< leaderboard::board_entry_t > entries;
+
 			if( !leaderboard::parse_old_chamber( body.data( ), body.size( ), entries ) || entries.size( ) != 8 )
 				return false;
 
@@ -325,18 +345,22 @@ namespace p2sr::tests {
 			if( leaderboard::sp_board_url( base, "47458" ) != "https://preview.portal2.sr/api/v1/map/sp/47458" ||
 			    leaderboard::coop_board_url( base, "47825" ) != "https://preview.portal2.sr/api/v1/map/coop/47825" )
 				return false;
+
 			if( leaderboard::demo_url( base, 166711 ) != "https://preview.portal2.sr/api/v1/demos/166711/file" )
 				return false;
+
 			if( leaderboard::scores_url( base, "76561198795823814" ) !=
 			        "https://preview.portal2.sr/api/v1/profile/scores/76561198795823814" ||
 			    leaderboard::changelog_url( base, "76561198795823814", "47756" ) !=
 			        "https://preview.portal2.sr/api/v1/"
 			        "changelog?profile_number=76561198795823814&chamber=47756&limit=64" )
 				return false;
+
 			if( !leaderboard::changelog_url( base, "7656&x=1", "47756" ).empty( ) ||
 			    !leaderboard::changelog_url( base, "76561198795823814", "" ).empty( ) ||
 			    !leaderboard::scores_url( base, nullptr ).empty( ) )
 				return false;
+
 			if( leaderboard::old_chamber_url( "https://board.portal2.sr", "47458" ) !=
 			        "https://board.portal2.sr/chamber/47458/json" ||
 			    leaderboard::old_demo_url( "https://board.portal2.sr", 348449 ) !=
@@ -389,6 +413,7 @@ namespace p2sr::tests {
 			network->m_last_etag  = request.m_if_none_match ? request.m_if_none_match : "";
 
 			os::http_response_t response{ };
+
 			if( !network->m_online ) {
 				response.m_status = os::http_status_t::network_error;
 				return response;
@@ -396,6 +421,7 @@ namespace p2sr::tests {
 
 			const std::string url{ request.m_url };
 			std::string       body;
+
 			if( url.find( "board.portal2.sr/chamber/" ) != std::string::npos )
 				body = fixture( "old_chamber_47458.json" );
 			else if( url.find( "/map/sp/" ) != std::string::npos )
@@ -409,6 +435,7 @@ namespace p2sr::tests {
 			if( body.empty( ) ) {
 				response.m_status = os::http_status_t::http_error;
 				response.m_code   = 404;
+
 				return response;
 			}
 
@@ -451,6 +478,7 @@ namespace p2sr::tests {
 			Store          store;
 			Config         config;
 			fake_network_t network;
+
 			if( !store.open( folder.path( ) ) )
 				return false;
 
@@ -458,15 +486,19 @@ namespace p2sr::tests {
 			Leaderboard board;
 			board.set_transport( fake_transport, &network );
 			board.set_clock( fake_clock, nullptr );
+
 			if( !board.install( config, store, folder.path( ) ) )
 				return false;
 
 			board_result_t result;
+
 			if( board.request_sp_board( "47458" ) == invalid_board_request || !wait_result( board, result ) )
 				return false;
+
 			if( result.m_status != board_status_t::ok || result.m_entries.size( ) != 8 ||
 			    result.m_source != leaderboard::source_t::new_boards || network.m_requests != 1 )
 				return false;
+
 			if( network.m_last_agent.rfind( "P2SR-Client/", 0 ) != 0 )
 				return false;
 
@@ -477,9 +509,11 @@ namespace p2sr::tests {
 
 			// past the TTL the board is asked again, with the ETag it sent.
 			g_now += Leaderboard::board_ttl + 1;
+
 			if( board.request_sp_board( "47458" ) == invalid_board_request || !wait_result( board, result ) ||
 			    result.m_status != board_status_t::ok || network.m_requests != 2 )
 				return false;
+
 			if( network.m_last_etag != "\"v1\"" )
 				return false;
 
@@ -487,8 +521,10 @@ namespace p2sr::tests {
 			// boards are offline too, so they can't replace it.
 			g_now += Leaderboard::board_ttl + 1;
 			network.m_online = false;
+
 			if( board.request_sp_board( "47458" ) == invalid_board_request || !wait_result( board, result ) )
 				return false;
+
 			if( result.m_status != board_status_t::stale || result.m_entries.size( ) != 8 || board.online( ) )
 				return false;
 
@@ -506,6 +542,7 @@ namespace p2sr::tests {
 				os::http_response_t response{ };
 				response.m_status = os::http_status_t::http_error;
 				response.m_code   = 502;
+
 				return response;
 			}
 
@@ -523,12 +560,15 @@ namespace p2sr::tests {
 			Leaderboard board;
 			board.set_transport( new_boards_down, &network );
 			board.set_clock( fake_clock, nullptr );
+
 			if( !board.install( config, store, folder.path( ) ) )
 				return false;
 
 			board_result_t result;
+
 			if( board.request_sp_board( "47458" ) == invalid_board_request || !wait_result( board, result ) )
 				return false;
+
 			if( result.m_status != board_status_t::ok || result.m_source != leaderboard::source_t::old_boards ||
 			    result.m_entries.size( ) != 8 )
 				return false;
@@ -554,10 +594,12 @@ namespace p2sr::tests {
 			Leaderboard board;
 			board.set_transport( fake_transport, &network );
 			board.set_clock( fake_clock, nullptr );
+
 			if( !board.install( config, store, folder.path( ) ) )
 				return false;
 
 			board_result_t result;
+
 			if( board.request_demo( 166711, leaderboard::source_t::new_boards ) == invalid_board_request ||
 			    !wait_result( board, result ) || result.m_status != board_status_t::ok )
 				return false;
@@ -575,13 +617,16 @@ namespace p2sr::tests {
 
 			// an HTML page instead of a demo is refused and leaves nothing behind.
 			network.m_bad_demo = true;
+
 			if( board.request_demo( 348449, leaderboard::source_t::old_boards ) == invalid_board_request ||
 			    !wait_result( board, result ) )
 				return false;
+
 			if( result.m_status != board_status_t::bad_response || !result.m_demo_path.empty( ) )
 				return false;
 
 			int files{ };
+
 			for( const auto& entry : fs::directory_iterator{ fs::u8path( board.demo_folder( ) ), error } ) {
 				(void)entry;
 				++files;
@@ -597,6 +642,7 @@ namespace p2sr::tests {
 			fake_network_t network;
 			Leaderboard    board;
 			board.set_transport( fake_transport, &network );
+
 			if( !board.install( config, store, folder.path( ) ) )
 				return false;
 
@@ -611,9 +657,11 @@ namespace p2sr::tests {
 			board_result_t result;
 			while( seen < 3 && wait_result( board, result ) ) {
 				++seen;
+
 				if( result.m_id == last )
 					cancelled = result.m_status == board_status_t::cancelled || result.m_status == board_status_t::ok;
 			}
+
 			board.remove( );
 
 			return seen == 3 && cancelled && !board.installed( ) &&
@@ -626,8 +674,10 @@ namespace p2sr::tests {
 		// free of compiler-specific code.
 		bool test_live_smoke( ) {
 			std::error_code error;
+
 			if( !fs::exists( "p2sr_live_tests", error ) )
 				return true;
+
 			if( !os::http_available( ) ) {
 				std::printf( "live: no http stack\n" );
 				return false;
@@ -643,6 +693,7 @@ namespace p2sr::tests {
                 static_cast< std::string* >( context )->append( static_cast< const char* >( data ), size );
                 return true;
 			};
+
 			request.m_sink_context = &body;
 
 			const os::http_response_t                 response = os::http_get( request );
@@ -663,6 +714,7 @@ namespace p2sr::tests {
                 static_cast< std::string* >( context )->append( static_cast< const char* >( data ), size );
                 return false;
 			};
+
 			const os::http_response_t demo_response = os::http_get( demo_request );
 			const bool                demo_valid    = leaderboard::demo_header_valid( head.data( ), head.size( ) );
 			std::printf( "live: demo %s %d, header %s\n", os::http_status_name( demo_response.m_status ),

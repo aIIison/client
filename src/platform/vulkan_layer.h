@@ -172,6 +172,7 @@ namespace p2sr {
 
 		void set_live_timings( bool on ) noexcept {
 			m_live_timings = on;
+
 			if( !on )
 				m_live_count = 0;
 		}
@@ -256,6 +257,7 @@ namespace p2sr {
 			std::uint32_t      m_traced;
 			std::uint32_t      m_generation;
 		};
+
 		SpscRing< display_wait_t, 128 > m_display_waits;
 		std::mutex                      m_display_mutex;
 		std::condition_variable         m_display_wake;
@@ -281,6 +283,7 @@ namespace p2sr {
 		struct timing_sample_t {
 			float m_stage[ timing_stages ];
 		};
+
 		timing_sample_t m_samples[ timing_capacity ]{ };
 		float           m_scratch[ timing_capacity ]{ };
 		std::size_t     m_sample_count{ };

@@ -19,6 +19,7 @@ namespace p2sr {
 			for( int shift = 24; shift >= 0; shift -= 8 )
 				out.push_back( static_cast< std::uint8_t >( value >> shift ) );
 		};
+
 		out.reserve( out.size( ) + 22 + static_cast< std::size_t >( width ) * height * 4 );
 		out.insert( out.end( ), { 'q', 'o', 'i', 'f' } );
 		put32( width );
@@ -32,24 +33,31 @@ namespace p2sr {
                 return m_r == other.m_r && m_g == other.m_g && m_b == other.m_b;
 			}
 		};
+
 		rgb_t        seen[ 64 ]{ };
 		bool         seen_set[ 64 ]{ };
 		rgb_t        previous{ 0, 0, 0 };
 		std::uint8_t run = 0;
+
 		for( std::uint32_t y = 0; y < height; ++y ) {
 			const auto* row = static_cast< const std::uint8_t* >( pixels ) +
 			                  static_cast< std::size_t >( y ) * static_cast< std::size_t >( pitch );
+
 			for( std::uint32_t x = 0; x < width; ++x ) {
 				const rgb_t pixel{ row[ x * 4 + 2 ], row[ x * 4 + 1 ], row[ x * 4 ] };
 				const bool  last = y + 1 == height && x + 1 == width;
+
 				if( pixel == previous ) {
 					++run;
+
 					if( run == 62 || last ) {
 						out.push_back( static_cast< std::uint8_t >( 0xc0 | ( run - 1 ) ) );
 						run = 0;
 					}
+
 					continue;
 				}
+
 				if( run > 0 ) {
 					out.push_back( static_cast< std::uint8_t >( 0xc0 | ( run - 1 ) ) );
 					run = 0;
@@ -67,23 +75,28 @@ namespace p2sr {
 					const auto blue   = static_cast< std::int8_t >( pixel.m_b - previous.m_b );
 					const int  red_g  = red - green;
 					const int  blue_g = blue - green;
+
 					if( red >= -2 && red <= 1 && green >= -2 && green <= 1 && blue >= -2 && blue <= 1 )
 						out.push_back( static_cast< std::uint8_t >( 0x40 | ( red + 2 ) << 4 | ( green + 2 ) << 2 |
 						                                            ( blue + 2 ) ) );
 					else if( green >= -32 && green <= 31 && red_g >= -8 && red_g <= 7 && blue_g >= -8 && blue_g <= 7 ) {
 						out.push_back( static_cast< std::uint8_t >( 0x80 | ( green + 32 ) ) );
 						out.push_back( static_cast< std::uint8_t >( ( red_g + 8 ) << 4 | ( blue_g + 8 ) ) );
-					} else
+					}
+					else
 						out.insert( out.end( ), { 0xfe, pixel.m_r, pixel.m_g, pixel.m_b } );
 				}
+
 				previous = pixel;
 			}
 		}
+
 		out.insert( out.end( ), { 0, 0, 0, 0, 0, 0, 0, 1 } );
 	}
 
 	bool FrameRecorder::start( const std::string& prefix, double fps, double seconds ) {
 		const std::lock_guard lock{ m_mutex };
+
 		if( m_active.load( std::memory_order_acquire ) || prefix.empty( ) || !( fps > 0.0 ) || seconds < 0.0 )
 			return false;
 
@@ -93,11 +106,13 @@ namespace p2sr {
 		m_stop         = false;
 		m_active.store( true, std::memory_order_release );
 		m_requested.store( true, std::memory_order_release );
+
 		return true;
 	}
 
 	void FrameRecorder::stop( ) noexcept {
 		const std::lock_guard lock{ m_mutex };
+
 		if( !m_active.load( std::memory_order_acquire ) )
 			return;
 
@@ -114,19 +129,23 @@ namespace p2sr {
 			return;
 
 		++m_frame;
+
 		if( m_requested.load( std::memory_order_acquire ) ) {
 			const std::unique_lock lock{ m_mutex, std::try_to_lock };
 			if( lock.owns_lock( ) ) {
 				m_requested.store( false, std::memory_order_relaxed );
+
 				if( !m_shared && !m_recording ) {
 					m_fps     = m_next_fps;
 					m_seconds = m_next_seconds;
 					begin( device );
 				}
+
 				if( m_stop && m_recording ) {
 					m_recording = false;
 					m_ended     = now_seconds( );
 				}
+
 				m_stop = false;
 			}
 		}
@@ -137,10 +156,13 @@ namespace p2sr {
 			if( m_seconds > 0.0 && elapsed >= m_seconds ) {
 				m_recording = false;
 				m_ended     = now;
-			} else {
+			}
+			else {
 				++m_frames_recorded;
+
 				if( m_frames_recorded > 1 && now - m_last_frame > m_longest )
 					m_longest = now - m_last_frame;
+
 				m_last_frame            = now;
 				const std::int64_t step = record_step( elapsed, m_fps );
 				if( step > m_last_step ) {
@@ -153,6 +175,7 @@ namespace p2sr {
 		}
 
 		service( );
+
 		if( !m_recording )
 			finish( );
 	}
@@ -160,6 +183,7 @@ namespace p2sr {
 	void FrameRecorder::release( ) noexcept {
 		if( m_resolve )
 			m_resolve->Release( );
+
 		m_resolve = nullptr;
 	}
 
@@ -168,6 +192,7 @@ namespace p2sr {
 		D3DSURFACE_DESC    description{ };
 		const bool         read = SUCCEEDED( device->GetBackBuffer( 0, 0, D3DBACKBUFFER_TYPE_MONO, &back_buffer ) ) &&
 		                  SUCCEEDED( back_buffer->GetDesc( &description ) );
+
 		if( back_buffer )
 			back_buffer->Release( );
 
@@ -176,10 +201,12 @@ namespace p2sr {
 		shared->m_width  = description.Width;
 		shared->m_height = description.Height;
 		bool ok          = read && ( description.Format == D3DFMT_X8R8G8B8 || description.Format == D3DFMT_A8R8G8B8 );
+
 		for( slot_t& slot : shared->m_slots )
 			ok = ok && SUCCEEDED( device->CreateOffscreenPlainSurface( description.Width, description.Height,
 			                                                           description.Format, D3DPOOL_SYSTEMMEM,
 			                                                           &slot.m_surface, nullptr ) );
+
 		if( ok && description.MultiSampleType != D3DMULTISAMPLE_NONE && !m_resolve )
 			ok = SUCCEEDED( device->CreateRenderTarget( description.Width, description.Height, description.Format,
 			                                            D3DMULTISAMPLE_NONE, 0, FALSE, &m_resolve, nullptr ) );
@@ -194,6 +221,7 @@ namespace p2sr {
 		m_started         = now_seconds( );
 		m_ended           = m_started;
 		m_recording       = ok;
+
 		if( !ok ) {
 			char summary[ 160 ];
 			std::snprintf( summary, sizeof( summary ),
@@ -201,12 +229,14 @@ namespace p2sr {
 			               description.Height, static_cast< int >( description.Format ) );
 			shared->m_summary = summary;
 		}
+
 		for( std::size_t writer = 0; writer < writer_count; ++writer )
 			std::thread( &FrameRecorder::write_frames, shared ).detach( );
 	}
 
 	void FrameRecorder::capture( IDirect3DDevice9* device, std::int64_t step ) {
 		slot_t* free_slot{ };
+
 		for( slot_t& slot : m_shared->m_slots ) {
 			if( slot.m_state.load( std::memory_order_acquire ) == slot_state_t::free ) {
 				free_slot = &slot;
@@ -217,14 +247,18 @@ namespace p2sr {
 		IDirect3DSurface9* back_buffer{ };
 		bool copied = free_slot && SUCCEEDED( device->GetBackBuffer( 0, 0, D3DBACKBUFFER_TYPE_MONO, &back_buffer ) );
 		IDirect3DSurface9* source = back_buffer;
+
 		if( copied && m_resolve ) {
 			copied = SUCCEEDED( device->StretchRect( back_buffer, nullptr, m_resolve, nullptr, D3DTEXF_NONE ) );
 			source = m_resolve;
 		}
+
 		// queued behind the frame's drawing; nothing waits for it here.
 		copied = copied && SUCCEEDED( device->GetRenderTargetData( source, free_slot->m_surface ) );
+
 		if( back_buffer )
 			back_buffer->Release( );
+
 		if( !copied ) {
 			++m_dropped;
 			return;
@@ -250,7 +284,8 @@ namespace p2sr {
 					slot.m_pitch = locked.Pitch;
 					slot.m_state.store( slot_state_t::ready, std::memory_order_release );
 				}
-			} else if( state == slot_state_t::written ) {
+			}
+			else if( state == slot_state_t::written ) {
 				slot.m_surface->UnlockRect( );
 				slot.m_state.store( slot_state_t::free, std::memory_order_release );
 			}
@@ -260,6 +295,7 @@ namespace p2sr {
 	void FrameRecorder::finish( ) {
 		if( !m_shared )
 			return;
+
 		for( const slot_t& slot : m_shared->m_slots ) {
 			if( slot.m_state.load( std::memory_order_acquire ) != slot_state_t::free )
 				return;
@@ -268,8 +304,10 @@ namespace p2sr {
 		for( slot_t& slot : m_shared->m_slots ) {
 			if( slot.m_surface )
 				slot.m_surface->Release( );
+
 			slot.m_surface = nullptr;
 		}
+
 		if( m_shared->m_summary.empty( ) ) {
 			const double seconds = m_ended - m_started;
 			char         summary[ 320 ];
@@ -283,6 +321,7 @@ namespace p2sr {
 			    seconds > 0.0 ? static_cast< double >( m_frames_recorded ) / seconds : 0.0, m_longest * 1000.0 );
 			m_shared->m_summary = summary;
 		}
+
 		m_shared->m_done.store( true, std::memory_order_release );
 		m_shared.reset( );
 		m_active.store( false, std::memory_order_release );
@@ -290,8 +329,10 @@ namespace p2sr {
 
 	void FrameRecorder::write_frames( std::shared_ptr< shared_t > shared ) {
 		std::vector< std::uint8_t > image;
+
 		for( ;; ) {
 			bool wrote = false;
+
 			for( slot_t& slot : shared->m_slots ) {
 				// one writer takes each frame.
 				slot_state_t ready = slot_state_t::ready;
@@ -318,8 +359,10 @@ namespace p2sr {
 					                       std::ios::binary | std::ios::trunc };
 					summary << shared->m_summary;
 				}
+
 				return;
 			}
+
 			if( !wrote )
 				std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
 		}

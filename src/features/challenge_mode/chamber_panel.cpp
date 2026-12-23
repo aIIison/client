@@ -46,6 +46,7 @@ namespace p2sr::cm {
 			std::size_t count{ };
 			while( info.m_choices && count < info.m_choice_count && info.m_choices[ count ].m_id )
 				++count;
+
 			return count;
 		}
 
@@ -57,6 +58,7 @@ namespace p2sr::cm {
 				if( value && std::strcmp( info.m_choices[ index ].m_id, value ) == 0 )
 					return index;
 			}
+
 			return count;
 		}
 	}
@@ -105,24 +107,29 @@ namespace p2sr::cm {
 
 	void ChamberPanel::select( std::int32_t index ) {
 		const std::int32_t chamber = index >= 0 && static_cast< std::size_t >( index ) < cm_map_count ? index : -1;
+
 		// another chamber's board has other rows: a row's focus goes back to
 		// the list, and the board opens anew.
 		if( chamber != m_index ) {
 			if( m_focus >= first_row )
 				m_focus = static_cast< std::int32_t >( panel_focus_t::none );
+
 			m_fresh         = true;
 			m_practice_demo = 0;
 		}
+
 		m_index = chamber;
 		build( );
 	}
 
 	void ChamberPanel::build( ) {
 		m_built_board_revision = board_revision( );
+
 		if( m_sources.m_store )
 			cm::build_detail( *m_sources.m_store, m_sources.m_attempts, m_practice, m_index, board( ), m_detail );
 		else
 			m_detail = { };
+
 		const cm_actions_t& actions = m_sources.m_actions;
 		const char*         map     = m_index >= 0 && actions.m_board_pending ? cm_maps[ m_index ].m_file : nullptr;
 		m_waiting                   = !map                                                       ? 0
@@ -143,8 +150,10 @@ namespace p2sr::cm {
 			m_fresh      = true;
 			show_window_values( );
 			m_avatars.release( );
+
 			if( m_focus >= first_row )
 				m_focus = static_cast< std::int32_t >( panel_focus_t::none );
+
 			return;
 		}
 
@@ -152,11 +161,14 @@ namespace p2sr::cm {
 		// top, once the boards know it.
 		if( m_fresh )
 			read_friends( );
+
 		fill_board( m_fresh ? 0 : m_panel.m_first );
+
 		if( m_fresh && m_panel.m_total > 0 ) {
 			m_fresh = false;
 			jump_to( m_panel.m_own >= 0 ? m_panel.m_own : 0, false );
 		}
+
 		m_can_practice = actions.m_practice_partner && actions.m_partner_ready && actions.m_partner_offered &&
 		                 actions.m_partner_offered( actions.m_context );
 		m_board_coop = m_panel.m_count > 0 && m_panel.m_rows[ 0 ].m_coop;
@@ -168,6 +180,7 @@ namespace p2sr::cm {
 				m_focus = static_cast< std::int32_t >( panel_focus_t::none );
 				return;
 			}
+
 			m_focus                        = std::min( m_focus, first_row + m_panel.m_total - 1 );
 			const boards::board_row_t* row = bound_row( m_focus - first_row );
 			if( row && !has_button( *row, static_cast< board_button_t >( m_board_button ) ) )
@@ -182,6 +195,7 @@ namespace p2sr::cm {
 		actions.m_board_panel( actions.m_context, cm_maps[ m_index ].m_file, m_panel );
 		show_window_values( );
 		mark_friends( );
+
 		// the pictures of the bound rows, which reach past the view on both
 		// sides, are asked for over the next frames; the rest are kept.
 		request_row_avatars( m_avatars, m_panel.m_rows.data( ), m_panel.m_count );
@@ -206,6 +220,7 @@ namespace p2sr::cm {
 		m_window.m_jump    = place;
 		m_window.m_nearest = nearest;
 		++m_window.m_serial;
+
 		if( nearest && bound_row( place ) )
 			return;
 
@@ -249,8 +264,10 @@ namespace p2sr::cm {
 			return false;
 
 		build( );
+
 		if( m_practice_demo > 0 )
 			start_practice( m_practice_demo );
+
 		return true;
 	}
 
@@ -258,6 +275,7 @@ namespace p2sr::cm {
 	void ChamberPanel::read_friends( ) {
 		const cm_actions_t& actions = m_sources.m_actions;
 		m_friends.clear( );
+
 		if( actions.m_friend_ids && actions.m_friend_ids( actions.m_context, m_friends ) )
 			std::sort( m_friends.begin( ), m_friends.end( ) );
 		else
@@ -279,6 +297,7 @@ namespace p2sr::cm {
 	// once it settles: one update of the rows, never one a frame.
 	void ChamberPanel::tick( float seconds ) {
 		m_avatars.tick( seconds );
+
 		if( !m_avatars.take_arrivals( ) )
 			return;
 
@@ -302,6 +321,7 @@ namespace p2sr::cm {
 
 	void ChamberPanel::read_toggles( ) {
 		const cm_actions_t& actions = m_sources.m_actions;
+
 		for( std::size_t index = 0; index < m_toggles.size( ); ++index ) {
 			bool available{ };
 			m_toggles[ index ] = actions.m_feature &&
@@ -322,6 +342,7 @@ namespace p2sr::cm {
 		setting_id_t          setting{ };
 		const setting_info_t* info = comparison_setting( setting );
 		m_compare_count            = info ? 1 : 0;
+
 		if( !info )
 			return;
 
@@ -342,29 +363,34 @@ namespace p2sr::cm {
 		read_comparison( );
 		build_board( );
 		publish( );
+
 		return true;
 	}
 
 	// Compare against: the timer's setting, picked from a dropdown as in Settings.
 	bool ChamberPanel::fill_comparisons( void* context, std::int32_t, Dropdown& list ) {
-		const auto*           panel = static_cast< ChamberPanel* >( context );
-		setting_id_t          setting{ };
+		const auto*  panel = static_cast< ChamberPanel* >( context );
+		setting_id_t setting{ };
+
 		const setting_info_t* info = panel->comparison_setting( setting );
 		if( !info )
 			return false;
 
 		const std::size_t count   = offered( *info );
 		const std::size_t current = current_entry( *panel->m_sources.m_config, setting, *info );
+
 		for( std::size_t index = 0; index < count; ++index )
 			list.add( info->m_choices[ index ].m_label, index == current );
+
 		return count > 0;
 	}
 
 	void ChamberPanel::step_comparison( void* context, std::int32_t, std::int32_t direction ) {
 		auto*                 panel = static_cast< ChamberPanel* >( context );
 		setting_id_t          setting{ };
-		const setting_info_t* info  = panel->comparison_setting( setting );
-		const std::size_t     count = info ? offered( *info ) : 0;
+		const setting_info_t* info = panel->comparison_setting( setting );
+
+		const std::size_t count = info ? offered( *info ) : 0;
 		if( count == 0 )
 			return;
 
@@ -398,6 +424,7 @@ namespace p2sr::cm {
 	bool ChamberPanel::flip_comparison( ) {
 		const auto personal_best = static_cast< std::int32_t >( timer::comparison_t::personal_best );
 		const auto world_record  = static_cast< std::int32_t >( timer::comparison_t::world_record );
+
 		return m_compare_count > 0 && choose_comparison( static_cast< std::size_t >(
 		                                  m_compare.m_entry == personal_best ? world_record : personal_best ) );
 	}
@@ -408,23 +435,29 @@ namespace p2sr::cm {
 			switch( key ) {
 			case ui_key::up:
 				move_focus( -1, false );
+
 				return true;
 			case ui_key::down:
 				move_focus( 1, false );
+
 				return true;
 			case ui_key::left:
 				change_focus( -1 );
+
 				return true;
 			case ui_key::right:
 				change_focus( 1 );
+
 				return true;
 			case ui_key::enter:
 			case ui_key::numpad_enter:
 			case ui_key::space:
 				act_on_focus( );
+
 				return true;
 			case ui_key::escape:
 				set_focus( static_cast< std::int32_t >( panel_focus_t::none ) );
+
 				return true;
 			default:
 				break;
@@ -434,15 +467,19 @@ namespace p2sr::cm {
 		switch( key ) {
 		case ui_key::tab:
 			move_focus( shift ? -1 : 1, true );
+
 			return true;
 		case ui_key::b:
 			show_board( !board_shown( ) );
+
 			return true;
 		case ui_key::g:
 			toggle( toggle_t::pb_ghost );
+
 			return true;
 		case ui_key::c:
 			flip_comparison( );
+
 			return true;
 		case ui_key::escape:
 			if( !m_panel.m_downloading || !m_sources.m_actions.m_cancel_download )
@@ -474,8 +511,10 @@ namespace p2sr::cm {
 
 	std::size_t ChamberPanel::setting_stops( std::array< std::int32_t, 4 >& stops ) const {
 		std::size_t count{ };
+
 		if( m_compare_count > 0 )
 			stops[ count++ ] = static_cast< std::int32_t >( panel_focus_t::compare );
+
 		for( std::size_t which = 0; which < m_toggles_available.size( ); ++which ) {
 			if( m_toggles_available[ which ] )
 				stops[ count++ ] = static_cast< std::int32_t >( panel_focus_t::ghost ) +
@@ -493,7 +532,8 @@ namespace p2sr::cm {
 		const auto                    setting_count = static_cast< std::int32_t >( setting_stops( settings ) );
 		const std::int32_t            places        = board_shown( ) ? m_panel.m_total : 0;
 		const std::int32_t            rows          = leave ? std::min( places, 1 ) : places;
-		const std::int32_t            count         = rows + setting_count;
+
+		const std::int32_t count = rows + setting_count;
 		if( count == 0 )
 			return;
 
@@ -503,21 +543,26 @@ namespace p2sr::cm {
 			if( settings[ static_cast< std::size_t >( stop ) ] == m_focus )
 				at = rows + stop;
 		}
+
 		std::int32_t next = at < 0 ? ( step > 0 ? 0 : count - 1 ) : at + step;
 		if( next < 0 || next >= count ) {
 			if( !leave )
 				return;
+
 			next = -1;
 		}
 
 		// the board entered from outside it: the place the list last
 		// scrolled to (the player's, the top, or the row focused last).
 		std::int32_t place = -1;
+
 		if( next >= 0 && next < rows )
 			place = leave || !on_row ? std::clamp( m_window.m_jump, 0, places - 1 ) : next;
+
 		const std::int32_t focus = next < 0     ? static_cast< std::int32_t >( panel_focus_t::none )
 		                           : place >= 0 ? first_row + place
 		                                        : settings[ static_cast< std::size_t >( next - rows ) ];
+
 		// on a row, the list scrolls it into view, and the button in the same
 		// place stays if the row has it, else its first.
 		if( place >= 0 ) {
@@ -526,6 +571,7 @@ namespace p2sr::cm {
 			if( row && ( !on_row || !has_button( *row, static_cast< board_button_t >( m_board_button ) ) ) )
 				m_board_button = std::max( 0, next_button( *row, -1, 1 ) );
 		}
+
 		m_focus = focus;
 		publish( );
 	}
@@ -535,6 +581,7 @@ namespace p2sr::cm {
 	const boards::board_row_t* ChamberPanel::focused_row( ) {
 		if( m_focus < first_row )
 			return nullptr;
+
 		if( !bound_row( m_focus - first_row ) )
 			jump_to( m_focus - first_row, true );
 
@@ -554,6 +601,7 @@ namespace p2sr::cm {
 			const auto which = static_cast< toggle_t >( m_focus - static_cast< std::int32_t >( panel_focus_t::ghost ) );
 			if( toggle_value( which ) != ( direction > 0 ) )
 				toggle( which );
+
 			break;
 		}
 		case panel_focus_t::board_row: {
@@ -563,6 +611,7 @@ namespace p2sr::cm {
 				m_board_button = button;
 				publish( );
 			}
+
 			break;
 		}
 		default:
@@ -585,6 +634,7 @@ namespace p2sr::cm {
 			const boards::board_row_t* row = focused_row( );
 			if( row && has_button( *row, static_cast< board_button_t >( m_board_button ) ) )
 				press( *row, static_cast< board_button_t >( m_board_button ) );
+
 			break;
 		}
 		default:
@@ -619,10 +669,12 @@ namespace p2sr::cm {
 		const auto            count = static_cast< std::int32_t >( row.m_coop ? std::size( coop_order )
 		                                                                      : std::size( single_order ) );
 		std::int32_t          at    = -1;
+
 		for( std::int32_t place = 0; place < count; ++place ) {
 			if( static_cast< std::int32_t >( order[ place ] ) == button )
 				at = place;
 		}
+
 		// from before the first (-1), forward starts at the first.
 		for( std::int32_t place = at < 0 && step < 0 ? count - 1 : at + step; place >= 0 && place < count;
 		     place += step ) {
@@ -636,6 +688,7 @@ namespace p2sr::cm {
 	// the row's place is read first, as the action rebuilds the board it came from.
 	void ChamberPanel::press( const boards::board_row_t& row, board_button_t button ) {
 		const std::int32_t place = row.m_entry;
+
 		switch( button ) {
 		case board_button_t::compare:
 			compare_run( place );
@@ -665,13 +718,16 @@ namespace p2sr::cm {
 
 	void ChamberPanel::close( ) {
 		m_dropdown.close( );
+
 		// the rows let go of the pictures before they are freed: the screen
 		// is still drawn while it fades out.
 		if( m_avatars.ready( ) > 0 ) {
 			for( std::size_t row = 0; row < m_panel.m_count; ++row )
 				m_panel.m_rows[ row ].m_avatars[ 0 ][ 0 ] = m_panel.m_rows[ row ].m_avatars[ 1 ][ 0 ] = '\0';
+
 			publish( );
 		}
+
 		m_avatars.release( );
 	}
 
@@ -682,8 +738,10 @@ namespace p2sr::cm {
 			return;
 
 		m_tab = value;
+
 		if( m_sources.m_config && m_tab_setting != invalid_setting )
 			m_sources.m_config->set_toggle( m_tab_setting, tab == panel_tab_t::board );
+
 		build_board( );
 		build_stats( );
 		publish( );
@@ -701,8 +759,10 @@ namespace p2sr::cm {
 		const bool started = actions.m_watch_run( actions.m_context, cm_maps[ m_index ].m_file, row, runner );
 		if( !started )
 			notice( m_panel.m_downloading ? "Another demo is still downloading" : "This run has no demo to watch" );
+
 		build_board( );
 		publish( );
+
 		return started;
 	}
 
@@ -716,9 +776,11 @@ namespace p2sr::cm {
 		const bool chosen = actions.m_compare_run( actions.m_context, cm_maps[ m_index ].m_file, row );
 		if( !chosen )
 			notice( "That run can't be compared against" );
+
 		read_comparison( );
 		build_board( );
 		publish( );
+
 		return chosen;
 	}
 
@@ -741,6 +803,7 @@ namespace p2sr::cm {
 		const cm_actions_t& actions = m_sources.m_actions;
 		const bool          waited  = m_practice_demo == demo;
 		m_practice_demo             = 0;
+
 		if( m_index < 0 || !m_can_practice || !actions.m_partner_ready || demo <= 0 )
 			return false;
 
@@ -750,20 +813,25 @@ namespace p2sr::cm {
 			break;
 		case partner_ready_t::waiting:
 			m_practice_demo = demo;
+
 			if( !waited )
 				notice( "Reading this player's demo to see which robot they were" );
+
 			return false;
 		default:
 			notice( "Couldn't tell which robot this player was" );
+
 			return false;
 		}
 
 		const bool started = actions.m_practice_partner( actions.m_context, map, demo );
 		if( !started )
 			notice( "The chamber couldn't start with this partner" );
+
 		read_comparison( );
 		build_board( );
 		publish( );
+
 		return started;
 	}
 
@@ -784,16 +852,19 @@ namespace p2sr::cm {
 	void ChamberPanel::toggle( toggle_t which ) {
 		const auto          index   = static_cast< std::size_t >( which );
 		const cm_actions_t& actions = m_sources.m_actions;
+
 		if( index >= m_toggles.size( ) )
 			return;
 
 		read_toggles( );
+
 		if( !actions.m_set_feature ||
 		    !actions.m_set_feature( actions.m_context, toggles[ index ].m_feature, m_toggles[ index ] ? 0 : 1 ) ) {
 			char text[ 64 ];
 			std::snprintf( text, sizeof( text ), "%s isn't available yet", toggles[ index ].m_name );
 			notice( text );
 		}
+
 		read_toggles( );
 		publish( );
 	}

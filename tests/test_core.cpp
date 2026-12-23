@@ -50,14 +50,17 @@ namespace p2sr::tests {
 				return false;
 
 			const char* cursor = value;
+
 			for( int part = 0; part < 3; ++part ) {
 				if( part > 0 && *cursor++ != '.' )
 					return false;
+
 				if( *cursor < '0' || *cursor > '9' )
 					return false;
 				while( *cursor >= '0' && *cursor <= '9' )
 					++cursor;
 			}
+
 			const bool shaped = *cursor == '\0' || ( cursor[ 0 ] == '-' && cursor[ 1 ] != '\0' );
 
 			return shaped && std::strcmp( user_agent( ), ( std::string{ "P2SR-Client/" } + value ).c_str( ) ) == 0;
@@ -70,6 +73,7 @@ namespace p2sr::tests {
 				std::size_t m_size;
 				const char* m_hash;
 			};
+
 			static constexpr vector_t vectors[]{
 			    { 0, "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262" },
 			    { 1, "2d3adedff11b61f14c886e35afa036736dcd87a74d27b5c1510225d0f592e213" },
@@ -84,11 +88,14 @@ namespace p2sr::tests {
 			    { 31744, "62b6960e1a44bcc1eb1a611a8d6235b6b4b78f32e7abc4fb4c6cdcce94895c47" },
 			    { 102400, "bc3e3d41a1146b069abffad3c0d44860cf664390afce4d9661f7902e7943e085" },
 			};
+
 			std::vector< std::uint8_t > input( 102400 );
+
 			for( std::size_t index = 0; index < input.size( ); ++index )
 				input[ index ] = static_cast< std::uint8_t >( index % 251 );
 
 			std::size_t passed{ };
+
 			for( const vector_t& vector : vectors ) {
 				Blake3 whole;
 				whole.update( input.data( ), vector.m_size );
@@ -112,6 +119,7 @@ namespace p2sr::tests {
 			if( passed != std::size( vectors ) || !file )
 				std::printf( "  passed=%u of %u file=%d\n", static_cast< unsigned >( passed ),
 				             static_cast< unsigned >( std::size( vectors ) ), file );
+
 			return passed == std::size( vectors ) && file;
 		}
 
@@ -122,9 +130,11 @@ namespace p2sr::tests {
 			std::vector< int > order;
 			const bool         refused = !queue.post( [ &order ] { order.push_back( -1 ); } );
 			queue.start( );
+
 			for( int job = 0; job < 50; ++job ) {
 				queue.post( [ &order, job ] { order.push_back( job ); } );
 			}
+
 			queue.flush( );
 			const bool flushed = order.size( ) == 50 && std::is_sorted( order.begin( ), order.end( ) );
 			queue.post( [ &order ] { order.push_back( 50 ); } );
@@ -134,6 +144,7 @@ namespace p2sr::tests {
 
 			if( !( refused && flushed && stopped ) )
 				std::printf( "  refused=%d flushed=%d stopped=%d\n", refused, flushed, stopped );
+
 			return refused && flushed && stopped;
 		}
 
@@ -158,6 +169,7 @@ namespace p2sr::tests {
 				pieces.update( million.data( ) + done, take );
 				done += take;
 			}
+
 			const bool streamed = sha256_hex( pieces.finish( ) ) == sha256_hex( million.data( ), million.size( ) );
 
 			const TempFolder  folder{ "sha256" };
@@ -172,19 +184,24 @@ namespace p2sr::tests {
 		// every row has a unique name, help text, and a default within range.
 		bool test_feature_table( ) {
 			static_assert( std::size( feature_table ) == feature_count );
+
 			for( std::size_t index = 0; index < feature_count; ++index ) {
 				const feature_info_t& info = feature_table[ index ];
 				if( !info.m_name || !info.m_name[ 0 ] || !info.m_help || !info.m_help[ 0 ] )
 					return false;
+
 				if( info.m_default < 0 || info.m_default > info.m_maximum || info.m_maximum < 1 )
 					return false;
+
 				for( std::size_t other = 0; other < index; ++other )
 					if( std::strcmp( feature_table[ other ].m_name, info.m_name ) == 0 )
 						return false;
+
 				// verifiers approved every performance fix after #580; the ones
 				// added since are allowed with the client's proof (#1169).
 				if( info.m_group == feature_group_t::performance && info.m_run_status != run_status_t::allowed )
 					return false;
+
 				if( info.m_group == feature_group_t::practice && info.m_run_status != run_status_t::practice_only )
 					return false;
 			}
@@ -199,36 +216,43 @@ namespace p2sr::tests {
 			feature_flags_t  available{ };
 			values.fill( 0 );
 			available.fill( true );
+
 			if( strictest_run_status( values, available, run_mode_t::run ) != run_status_t::allowed )
 				return false;
 
 			values[ static_cast< std::size_t >( feature_t::noclip ) ] = 1;
+
 			if( feature_active( feature_t::noclip, 1, true, run_mode_t::run ) ||
 			    !feature_active( feature_t::noclip, 1, true, run_mode_t::practice ) )
 				return false;
+
 			if( strictest_run_status( values, available, run_mode_t::run ) != run_status_t::allowed ||
 			    strictest_run_status( values, available, run_mode_t::practice ) != run_status_t::practice_only )
 				return false;
 
 			// the performance fixes are allowed (#580).
 			values[ static_cast< std::size_t >( feature_t::frame_limiter ) ] = 1;
+
 			if( strictest_run_status( values, available, run_mode_t::run ) != run_status_t::allowed )
 				return false;
 
 			// and so is Newer DXVK (#720).
 			values[ static_cast< std::size_t >( feature_t::newer_dxvk ) ] = 1;
+
 			if( feature_info( feature_t::newer_dxvk ).m_run_status != run_status_t::allowed ||
 			    strictest_run_status( values, available, run_mode_t::run ) != run_status_t::allowed )
 				return false;
 
 			// and no shadows on the portal gun (#769).
 			values[ static_cast< std::size_t >( feature_t::no_viewmodel_shadow ) ] = 1;
+
 			if( feature_info( feature_t::no_viewmodel_shadow ).m_run_status != run_status_t::allowed ||
 			    strictest_run_status( values, available, run_mode_t::run ) != run_status_t::allowed )
 				return false;
 
 			// modpacks load in runs too, and are approved (#1455).
 			values[ static_cast< std::size_t >( feature_t::modpacks ) ] = 1;
+
 			if( feature_info( feature_t::modpacks ).m_run_status != run_status_t::allowed ||
 			    !feature_active( feature_t::modpacks, 1, true, run_mode_t::run ) ||
 			    strictest_run_status( values, available, run_mode_t::run ) != run_status_t::allowed )
@@ -259,14 +283,17 @@ namespace p2sr::tests {
 			                     feature_active( feature_t::partner_view_fps, 30, true, run_mode_t::run ) &&
 			                     feature_active( feature_t::partner_view_fps, 1000, true, run_mode_t::run ) &&
 			                     feature_active( feature_t::partner_view_fps, 29, true, run_mode_t::practice );
+
 			// every other row keeps its whole range in Run mode.
 			bool others = true;
+
 			for( std::size_t index = 0; index < feature_count; ++index ) {
 				const auto which = static_cast< feature_t >( index );
 				if( which != feature_t::shadow_depth_fps && which != feature_t::partner_view_fps &&
 				    feature_table[ index ].m_run_minimum != 0 )
 					others = false;
 			}
+
 			return low_off && legal_on && partner && others &&
 			       feature_info( feature_t::shadow_depth_fps ).m_default >= 30 &&
 			       feature_info( feature_t::partner_view_fps ).m_default >= 30 &&
@@ -305,6 +332,7 @@ namespace p2sr::tests {
 			Events    events;
 			counter_t first;
 			counter_t second;
+
 			if( !events.add_listener< level_start_event_t >( &count_level_start, &first ) ||
 			    !events.add_listener< level_start_event_t >( &count_level_start, &second ) ||
 			    events.add_listener< level_start_event_t >( &count_level_start, &first ) )
@@ -316,24 +344,29 @@ namespace p2sr::tests {
 
 			events.dispatch( level_start_event_t{ "sp_a1_intro1", 42 } );
 			events.dispatch( level_start_event_t{ "sp_a1_intro1", 43 } );
+
 			if( first.m_calls != 2 || second.m_calls != 2 || second.m_last_tick != 43 || once.m_calls != 1 )
 				return false;
 
 			// other event types don't reach these listeners.
 			events.dispatch( level_end_event_t{ "sp_a1_intro1", 44 } );
+
 			if( first.m_calls != 2 || events.listener_count( event_t::level_start ) != 2 )
 				return false;
 
 			events.remove_listeners( &first );
 			events.dispatch( level_start_event_t{ "sp_a1_intro1", 45 } );
+
 			if( first.m_calls != 2 || second.m_calls != 3 )
 				return false;
 
 			// the table is fixed: it fills up instead of growing.
 			counter_t   many[ Events::max_listeners ];
 			std::size_t added = 0;
+
 			for( counter_t& counter : many )
 				added += events.add_listener< level_start_event_t >( &count_level_start, &counter );
+
 			if( added != Events::max_listeners - 1 )
 				return false;
 
@@ -392,6 +425,7 @@ namespace p2sr::tests {
 				skip_trigger_update( folder );
 				const bool ok = fresh->startup( { folder.c_str( ), false, false } ) &&
 				                clean_start( fresh->errors( ) ) && fs::is_directory( root / "data" );
+
 				// a started client has a store session; cached_response waits
 				// for the queued session write to land.
 				std::string     body;
@@ -401,8 +435,10 @@ namespace p2sr::tests {
 				const bool in_session = fresh->store( ).session( session ) && session.m_started_at > 0 &&
 				                        session.m_attempts == 0;
 				fresh->shutdown( );
+
 				if( !in_session )
 					return false;
+
 				if( !ok )
 					return false;
 			}
@@ -415,15 +451,19 @@ namespace p2sr::tests {
 			const std::string blocked = blocker.u8string( );
 
 			Client client;
+
 			if( client.startup( { nullptr, false, false } ) || client.started( ) )
 				return false;
+
 			if( !client.startup( { blocked.c_str( ), false, false } ) || !client.started( ) )
 				return false;
+
 			if( client.errors( ).empty( ) )
 				return false;
 
 			std::string status;
 			client.print_status( &collect_line, &status );
+
 			if( status.find( "run history unavailable" ) == std::string::npos ||
 			    status.find( "frame_limiter" ) == std::string::npos )
 				return false;
@@ -432,6 +472,7 @@ namespace p2sr::tests {
 			    !client.set_feature( feature_t::frame_limiter, 0 ) ||
 			    client.set_feature( feature_t::partner_view_fps, 1001 ) )
 				return false;
+
 			// the boards install without asking anything (#102), and their
 			// row is allowed in run mode. modpacks, on by default, await
 			// approval (#415) but count only while one is mounted (#464):
@@ -444,11 +485,13 @@ namespace p2sr::tests {
 			client.events( ).add_listener< mode_changed_event_t >( &count_mode_change, &modes );
 			client.set_mode( run_mode_t::practice );
 			client.set_mode( run_mode_t::practice );
+
 			if( modes.m_calls != 1 || modes.m_last_tick != static_cast< std::int32_t >( run_mode_t::practice ) )
 				return false;
 
 			client.shutdown( );
 			client.shutdown( );
+
 			return !client.started( );
 		}
 
@@ -458,24 +501,28 @@ namespace p2sr::tests {
 			const TempFolder  temp{ "client_feature" };
 			const std::string folder = temp.file( "data" );
 			Client            client;
+
 			if( !client.startup( { folder.c_str( ), false, false } ) ||
 			    !client.feature_available( feature_t::cm_timer ) )
 				return false;
 
 			std::string list;
 			client.feature_command( 1, "", "", &collect_line, &list );
+
 			if( list.find( "cm_timer" ) == std::string::npos || list.find( "frame_queue_depth" ) == std::string::npos ||
 			    list.find( "says what one does" ) == std::string::npos )
 				return false;
 
 			std::string one;
 			client.feature_command( 2, "cm_timer", "", &collect_line, &one );
+
 			if( one.find( feature_table[ static_cast< std::size_t >( feature_t::cm_timer ) ].m_help ) ==
 			    std::string::npos )
 				return false;
 
 			std::string set;
 			client.feature_command( 3, "cm_timer", "0", &collect_line, &set );
+
 			if( client.feature( feature_t::cm_timer ) != 0 || set.find( "cm_timer" ) == std::string::npos )
 				return false;
 
@@ -488,6 +535,7 @@ namespace p2sr::tests {
 			client.feature_command( 4, "cm_timer", "1", &collect_line, &refused );
 			client.feature_command( 3, "frame_limiter", "1", &collect_line, &refused );
 			client.feature_command( 3, "cm_timer", "1", nullptr, nullptr );
+
 			return client.feature( feature_t::cm_timer ) == 0 &&
 			       refused.find( "usage: p2sr_feature cm_timer <0..1>" ) != std::string::npos &&
 			       refused.find( "frame_limiter is unavailable" ) != std::string::npos;
@@ -502,6 +550,7 @@ namespace p2sr::tests {
 			write_file( temp.file( config_file_name ), "version = 2\nfeature_newer_dxvk = 1\n" );
 
 			std::string problem;
+
 			if( boot::load_bundled_dxvk( temp.path( ), problem ) ||
 			    problem.find( boot::bundled_dxvk_file ) == std::string::npos )
 				return false;
@@ -509,9 +558,11 @@ namespace p2sr::tests {
 			// the Client's end finishes the file write.
 			{
 				Client client;
+
 				if( !client.startup( { temp.path( ), false, false } ) ||
 				    !settings::FeatureSettings::listed( feature_t::newer_dxvk ) )
 					return false;
+
 				// modpacks count only while one is mounted (#464): only newer_dxvk counts here.
 				if( client.feature( feature_t::newer_dxvk ) != 0 ||
 				    !client.feature_available( feature_t::newer_dxvk ) ||
@@ -520,6 +571,7 @@ namespace p2sr::tests {
 
 				std::string status;
 				client.print_status( &collect_line, &status );
+
 				if( status.find( std::string{ "newer_dxvk: " } + boot::bundled_dxvk_file +
 				                 " is missing from the client folder" ) == std::string::npos ||
 				    status.find( "the game's own DXVK runs" ) == std::string::npos )
@@ -530,12 +582,14 @@ namespace p2sr::tests {
 				if( !client.set_feature( feature_t::newer_dxvk, 0 ) || client.config( ).toggle( setting ) ||
 				    client.feature( feature_t::newer_dxvk ) != 0 )
 					return false;
+
 				if( !client.config( ).set_toggle( setting, true ) || client.feature( feature_t::newer_dxvk ) != 0 ||
 				    client.run_status( ) != run_status_t::allowed || !client.config( ).save( ) )
 					return false;
 
 				client.shutdown( );
 			}
+
 			// on is the default, so the saved file leaves it out.
 			const std::string text = read_text( temp.file( settings_file_name ) );
 			return text.find( "version = 3\n" ) != std::string::npos &&
@@ -550,6 +604,7 @@ namespace p2sr::tests {
 			write_file( temp.file( config_file_name ), "version = 2\nfeature_chat_takeover = 0\n" );
 
 			Client client;
+
 			if( !client.startup( { temp.path( ), false, false } ) )
 				return false;
 
@@ -558,6 +613,7 @@ namespace p2sr::tests {
 			                client.feature( feature_t::chat_takeover ) == 1 &&
 			                client.feature_active( feature_t::chat_takeover );
 			client.shutdown( );
+
 			return ok;
 		}
 
@@ -572,6 +628,7 @@ namespace p2sr::tests {
 			                                           "0\nfeature_savestates = 0\nfeature_recorded_partner = 0\n" );
 
 			Client client;
+
 			if( !client.startup( { temp.path( ), false, false } ) )
 				return false;
 
@@ -583,6 +640,7 @@ namespace p2sr::tests {
 			    },
 			    &status );
 			bool ok = client.mode( ) == run_mode_t::run;
+
 			for( const feature_t which : { feature_t::savestates, feature_t::teleports, feature_t::noclip,
 			                               feature_t::timescale, feature_t::segment_loops, feature_t::custom_ehm,
 			                               feature_t::trigger_editor, feature_t::recorded_partner } ) {
@@ -593,12 +651,14 @@ namespace p2sr::tests {
 				     client.feature( which ) == feature_info( which ).m_default && !client.feature_active( which ) &&
 				     status.find( std::string( "   " ) + feature_info( which ).m_name + " " ) != std::string::npos;
 			}
+
 			// the switches that change something on their own stay.
 			ok = ok && settings::FeatureSettings::listed( feature_t::trigger_view ) &&
 			     settings::FeatureSettings::listed( feature_t::funnel_into_portals ) &&
 			     settings::FeatureSettings::listed( feature_t::prevent_ehm ) &&
 			     settings::FeatureSettings::listed( feature_t::pb_ghost );
 			client.shutdown( );
+
 			return ok;
 		}
 
@@ -610,9 +670,11 @@ namespace p2sr::tests {
 		bool test_client_settings_rows( ) {
 			const TempFolder temp{ "client_settings_rows" };
 			skip_trigger_update( temp.path( ) );
+
 			// a removed row's saved value (#1240) loads without a problem and
 			// is kept in the file, unread.
 			write_file( temp.file( config_file_name ), "version = 2\nfeature_load_progress_fps = 4\n" );
+
 			// on the heap, so the end of the Client lands its last write.
 			auto    client_owner = std::make_unique< Client >( );
 			Client& client       = *client_owner;
@@ -621,12 +683,15 @@ namespace p2sr::tests {
 
 			const Config& config = client.config( );
 			bool          rows   = true;
+
 			for( const char* removed : { "menu_last_chamber", "practice_last_map", "leaderboard_steam_id",
 			                             "leaderboard_base_url", "feature_load_progress_fps" } )
 				rows = rows && config.find( removed ) == invalid_setting;
+
 			std::string status;
 			client.print_status( &collect_line, &status );
 			rows = rows && status.find( "load_progress_fps" ) == std::string::npos;
+
 			for( const char* hidden :
 			     { menu::MenuScreen::last_chamber_setting, practice::PracticeScreen::last_map_setting,
 			       practice::PracticeScreen::challenge_setting, boards::Boards::steam_id_setting,
@@ -646,6 +711,7 @@ namespace p2sr::tests {
 			client_owner.reset( );
 			const bool kept = read_text( temp.file( settings_file_name ) ).find( "feature_load_progress_fps = 4" ) !=
 			                  std::string::npos;
+
 			return rows && on && kept;
 		}
 
@@ -658,6 +724,7 @@ namespace p2sr::tests {
 			bool ok{ };
 			{
 				Client client;
+
 				if( !client.startup( { temp.path( ), false, false } ) )
 					return false;
 
@@ -667,19 +734,23 @@ namespace p2sr::tests {
 				const auto frame = [ &client ]( float seconds ) {
 					client.events( ).dispatch( frame_event_t{ 1, seconds, &client.game_state( ) } );
 				};
+
 				// one frame: nothing written yet; the change is still to save.
 				ok = config.set_toggle( setting, true );
 				frame( 0.016f );
 				ok = ok && config.save( );
+
 				// a second of frames: the tick saved it, nothing is left.
 				ok = ok && config.set_toggle( setting, false ) && config.set_toggle( setting, true );
 				frame( 0.5f );
 				frame( 0.6f );
 				ok = ok && !config.save( );
+
 				// a change the tick hasn't reached goes with the shutdown.
 				ok = ok && config.set_integer( config.find( "console_height" ), 60 );
 				client.shutdown( );
 			}
+
 			const std::string text = read_text( temp.file( settings_file_name ) );
 			return ok && text.find( "console_details = on" ) != std::string::npos &&
 			       text.find( "console_height = 60" ) != std::string::npos;
@@ -692,6 +763,7 @@ namespace p2sr::tests {
 			skip_trigger_update( temp.path( ) );
 			write_file( temp.file( settings_file_name ), "version = 3\nnot a line\nconsole_details = on\n" );
 			Client client;
+
 			if( !client.startup( { temp.path( ), false, false } ) )
 				return false;
 
@@ -701,6 +773,7 @@ namespace p2sr::tests {
 			                status.find( "settings: skipped settings.ini line 2: no '='" ) != std::string::npos &&
 			                status.find( "kept as settings.ini.bad-" ) != std::string::npos;
 			client.shutdown( );
+
 			return ok;
 		}
 
@@ -710,6 +783,7 @@ namespace p2sr::tests {
 			const TempFolder temp{ "client_console_details" };
 			skip_trigger_update( temp.path( ) );
 			Client client;
+
 			if( !client.startup( { temp.path( ), false, false } ) )
 				return false;
 
@@ -732,21 +806,28 @@ namespace p2sr::tests {
 			const auto view_on = []( const char* file ) {
 				const TempFolder temp{ "client_trigger_view" };
 				skip_trigger_update( temp.path( ) );
+
 				if( file )
 					write_file( temp.file( config_file_name ), file );
+
 				Client client;
+
 				if( !client.startup( { temp.path( ), false, false } ) )
 					return -1;
+
 				const Config&         config = client.config( );
 				const setting_id_t    id     = config.find( "feature_trigger_view" );
 				const setting_info_t* info   = config.info( id );
 				const int             on     = info && info->m_default == 0.0 ? ( config.toggle( id ) ? 1 : 0 ) : -1;
 				client.shutdown( );
+
 				return on;
 			};
+
 			const bool fresh = default_features( )[ static_cast< std::size_t >( feature_t::trigger_view ) ] == 0 &&
 			                   view_on( nullptr ) == 0;
 			const bool kept = view_on( "version = 2\nfeature_trigger_view = 1\n" ) == 0;
+
 			return fresh && kept;
 		}
 
@@ -766,8 +847,10 @@ namespace p2sr::tests {
 			skip_trigger_update( temp.path( ) );
 
 			Client client;
+
 			if( !client.startup( { temp.path( ), false, false } ) || !clean_start( client.errors( ) ) )
 				return false;
+
 			for( const feature_t which : { feature_t::cm_timer, feature_t::triggers, feature_t::hud,
 			                               feature_t::main_menu, feature_t::settings_screen } ) {
 				if( !client.feature_active( which ) )
@@ -809,6 +892,7 @@ namespace p2sr::tests {
 			const TempFolder temp{ "client_load_delay" };
 			skip_trigger_update( temp.path( ) );
 			Client client;
+
 			if( !client.startup( { temp.path( ), false, false } ) ||
 			    !client.feature_available( feature_t::load_delay ) )
 				return false;
@@ -816,28 +900,35 @@ namespace p2sr::tests {
 			const auto load = [ &client ]( const char* map ) {
 				const auto start = std::chrono::steady_clock::now( );
 				client.events( ).dispatch( map_loaded_event_t{ map } );
+
 				return std::chrono::steady_clock::now( ) - start;
 			};
+
 			game_state_t state{ };
 			const auto   frame = [ &client, &state ]( coop_role_t role ) {
                 state.m_coop_role = role;
                 client.events( ).dispatch( frame_event_t{ 1, 1.0f / 60.0f, &state } );
 			};
+
 			constexpr std::chrono::milliseconds wait{ 400 };
+
 			// the bridge hears map loads: the first frame keeps the feature.
 			client.events( ).set_available( event_t::map_loaded, true );
 
 			bool ok = client.set_feature( feature_t::load_delay, 400 ) && load( "sp_a1_intro3" ) < wait;
+
 			// a coop session starts: the value from before it is gone.
 			frame( coop_role_t::host );
 			ok = ok && client.feature( feature_t::load_delay ) == 0 &&
 			     client.set_feature( feature_t::load_delay, 400 ) && load( "mp_coop_doors" ) >= wait;
 			frame( coop_role_t::host );
 			ok = ok && load( "mp_coop_doors" ) >= wait && client.feature( feature_t::load_delay ) == 400;
+
 			// the client leaves the session (disconnect, Exit to menu, the partner's return to the lobby).
 			frame( coop_role_t::none );
 			ok = ok && client.feature( feature_t::load_delay ) == 0 && load( "mp_coop_doors" ) < wait;
 			client.shutdown( );
+
 			return ok;
 		}
 
@@ -851,6 +942,7 @@ namespace p2sr::tests {
 			write_file( temp.file( settings_file_name ),
 			            "version = 3\nfeature_crosshair_pixels = 32\nfeature_crosshair_pixels @ sp_a1_wakeup = 48\n" );
 			Client client;
+
 			if( !client.startup( { temp.path( ), false, false } ) )
 				return false;
 
@@ -867,18 +959,22 @@ namespace p2sr::tests {
                 state.m_tick = tick;
                 events.dispatch( frame_event_t{ ++frame, 1.0f / 60.0f, &state } );
 			};
+
 			const auto load = [ & ]( const char* map, std::int32_t tick ) {
 				copy_text( state.m_map, map );
 				events.dispatch( map_loaded_event_t{ map } );
 				events.dispatch( level_start_event_t{ map, tick } );
 				at( tick );
 			};
+
 			const auto running = [ & ] {
 				std::string status;
 				client.print_status( &collect_line, &status );
+
 				return status.find( "fullgame: " ) != std::string::npos &&
 				       status.find( ", running, " ) != std::string::npos;
 			};
+
 			const auto end = [ & ]( std::int32_t tick ) {
 				at( tick );
 				events.dispatch( level_end_event_t{ state.m_map, tick } );
@@ -912,6 +1008,7 @@ namespace p2sr::tests {
 			end( 900 );
 			ok = ok && client.feature( feature_t::crosshair_pixels ) == 32;
 			client.shutdown( );
+
 			return ok;
 		}
 
@@ -1014,18 +1111,23 @@ namespace p2sr::tests {
 			if( boot::game_command_line( executable, "-game portal2" ) !=
 			    R"("D:\P 2\portal2.exe" -novid -nomenuvid -vulkan -game portal2)" )
 				return false;
+
 			if( boot::game_command_line( executable, "-VULKAN -w 640" ) !=
 			    R"("D:\P 2\portal2.exe" -novid -nomenuvid -VULKAN -w 640)" )
 				return false;
+
 			if( boot::game_command_line( executable, "-vulkan -NoVid -NOMENUVID" ) !=
 			    R"("D:\P 2\portal2.exe" -vulkan -NoVid -NOMENUVID)" )
 				return false;
+
 			if( boot::game_command_line( executable, "" ) != R"("D:\P 2\portal2.exe" -novid -nomenuvid -vulkan)" )
 				return false;
+
 			// a quoted value that merely contains a switch doesn't count.
 			if( boot::with_default_switches( R"(+echo "-vulkan x")" ) !=
 			    R"(-novid -nomenuvid -vulkan +echo "-vulkan x")" )
 				return false;
+
 			if( !boot::has_switch( "-w 640 -NOVID", "-novid" ) || boot::has_switch( "-novidx", "-novid" ) )
 				return false;
 
@@ -1041,6 +1143,7 @@ namespace p2sr::tests {
 			boot::launch_t launch = boot::parse_launch( R"("C:\Users\a\AppData\Local\Programs\P2SR Client\p2sr.exe")" );
 			if( !launch.m_game_executable.empty( ) || !launch.m_game_arguments.empty( ) )
 				return false;
+
 			if( boot::game_command_line( executable, launch.m_game_arguments ) !=
 			    R"("D:\P 2\portal2.exe" -novid -nomenuvid -vulkan)" )
 				return false;
@@ -1059,11 +1162,14 @@ namespace p2sr::tests {
 			std::vector< std::string > command{ };
 			if( boot::linux_game_index( command ) != 0 )
 				return false;
+
 			command = { "-p2sr_safe" };
 			if( boot::linux_game_index( command ) != 1 )
 				return false;
+
 			command.insert( command.begin( ), "/s/Portal 2/portal2.sh" );
 			boot::add_default_switches( command, 0 );
+
 			if( command != std::vector< std::string >{ "/s/Portal 2/portal2.sh", "-novid", "-nomenuvid", "-vulkan",
 			                                           "-p2sr_safe" } )
 				return false;
@@ -1071,7 +1177,9 @@ namespace p2sr::tests {
 			command = { "/steam/runtime/run", "--", "/s/Portal 2/portal2.sh", "-game", "portal2", "-VULKAN" };
 			if( boot::linux_game_index( command ) != 2 )
 				return false;
+
 			boot::add_default_switches( command, 2 );
+
 			if( command != std::vector< std::string >{ "/steam/runtime/run", "--", "/s/Portal 2/portal2.sh", "-novid",
 			                                           "-nomenuvid", "-game", "portal2", "-VULKAN" } )
 				return false;
@@ -1148,12 +1256,15 @@ namespace p2sr::tests {
 			char       buffer[ 8 ]{ };
 			bool       truncated{ };
 			const char path[] = "abcdef";
+
 			if( boot::copy_module_path( path, 6, buffer, 8, truncated ) != 6 || truncated ||
 			    std::strcmp( buffer, "abcdef" ) != 0 )
 				return false;
+
 			if( boot::copy_module_path( path, 6, buffer, 6, truncated ) != 6 || !truncated ||
 			    std::strcmp( buffer, "abcde" ) != 0 )
 				return false;
+
 			if( boot::copy_module_path( path, 6, buffer, 0, truncated ) != 0 || !truncated )
 				return false;
 
@@ -1187,6 +1298,7 @@ namespace p2sr::tests {
 			const auto refused = [ & ]( const char* text, const char* expected ) {
 				return !parse_test_script( text, steps, error ) && error.find( expected ) != std::string::npos;
 			};
+
 			return parsed && refused( "p2sr_wait_event no_such_event", "unknown event" ) &&
 			       refused( "p2sr_wait ten", "frames" ) && refused( "p2sr_waitt 10", "unknown test command" ) &&
 			       refused( "x\np2sr_expect_state health 100", "line 2" ) &&
@@ -1213,6 +1325,7 @@ namespace p2sr::tests {
 			Events       events;
 			TestMode     test;
 			game_state_t state{ };
+
 			if( !test.install_text(
 			        events,
 			        "map sp_a1_intro1\np2sr_wait_event level_start\np2sr_wait 2\np2sr_expect_state map sp_a1_intro1\n",
@@ -1227,6 +1340,7 @@ namespace p2sr::tests {
 			const bool waiting = !test.finished( ) && g_test_commands.size( ) == 2;
 			std::snprintf( state.m_map, sizeof( state.m_map ), "sp_a1_intro1" );
 			events.dispatch( level_start_event_t{ "sp_a1_intro1", 5 } );
+
 			for( int index = 0; index < 5; ++index )
 				events.dispatch( frame );
 
@@ -1235,6 +1349,7 @@ namespace p2sr::tests {
 			                        std::vector< std::string >{ "cl_mouseenable 0", "map sp_a1_intro1", "quit" } &&
 			                    !g_test_log.empty( ) && g_test_log.back( ) == "[p2sr] test PASS";
 			test.remove( );
+
 			return waiting && passed && events.listener_count( event_t::frame ) == 0;
 		}
 
@@ -1246,6 +1361,7 @@ namespace p2sr::tests {
 			Events       events;
 			TestMode     test;
 			game_state_t state{ };
+
 			if( !test.install_text( events,
 			                        "map sp_a1_intro1\np2sr_wait_event map_loaded\np2sr_wait_event "
 			                        "level_start\np2sr_wait_event level_start 0.05\n",
@@ -1266,6 +1382,7 @@ namespace p2sr::tests {
 			const bool consumed = test.finished( ) && !test.passed( ) &&
 			                      g_test_log.back( ).find( "didn't fire" ) != std::string::npos;
 			test.remove( );
+
 			return both && consumed;
 		}
 
@@ -1278,8 +1395,10 @@ namespace p2sr::tests {
 			g_test_log.clear( );
 			TestMode wrong_map;
 			wrong_map.install_text( events, "p2sr_expect_state map sp_a2_bts1\n", &record_log, &record_command );
+
 			for( int index = 0; index < 3; ++index )
 				events.dispatch( frame );
+
 			const bool mismatch = wrong_map.finished( ) && !wrong_map.passed( ) &&
 			                      g_test_log.back( ).find( "expected \"sp_a2_bts1\"" ) != std::string::npos;
 			wrong_map.remove( );
@@ -1288,8 +1407,10 @@ namespace p2sr::tests {
 			TestMode playback;
 			playback.install_text( events, "p2sr_expect_state demo_playback 0\np2sr_expect_state demo_playback 1\n",
 			                       &record_log, &record_command );
+
 			for( int index = 0; index < 3; ++index )
 				events.dispatch( frame );
+
 			const bool playback_checked = playback.finished( ) && !playback.passed( ) &&
 			                              g_test_log.back( ).find( "demo_playback is \"0\"" ) != std::string::npos;
 			playback.remove( );
@@ -1302,8 +1423,10 @@ namespace p2sr::tests {
 			coop.install_text(
 			    events, "p2sr_expect_state coop_role guest\np2sr_expect_state partner 0\np2sr_expect_state partner 1\n",
 			    &record_log, &record_command );
+
 			for( int index = 0; index < 4; ++index )
 				events.dispatch( guest_frame );
+
 			const bool coop_checked = coop.finished( ) && !coop.passed( ) &&
 			                          g_test_log.back( ).find( "partner is \"0\"" ) != std::string::npos;
 			coop.remove( );
@@ -1342,8 +1465,10 @@ namespace p2sr::tests {
 			// waiting for frames it never sees.
 			Events full;
 			int    contexts[ Events::max_listeners ]{ };
+
 			for( int& context : contexts )
 				full.add_listener< frame_event_t >( []( void*, const frame_event_t& ) {}, &context );
+
 			TestMode   crowded;
 			const bool no_room = !crowded.install_text( full, "p2sr_wait 1\n", &record_log, &record_command ) &&
 			                     g_test_log.back( ) == "[p2sr] test FAIL: no room for the test's event listeners" &&
@@ -1357,12 +1482,14 @@ namespace p2sr::tests {
 		bool test_text_copy( ) {
 			char cut[ 4 ];
 			copy_text( cut, sizeof( cut ), "abcdef" );
+
 			if( std::strcmp( cut, "abc" ) != 0 )
 				return false;
 
 			// "aÃ©" is 3 bytes; a 3-byte buffer holds "a" and the terminator.
 			char tight[ 3 ];
 			copy_text( tight, std::string{ "a\xC3\xA9" } );
+
 			if( std::strcmp( tight, "a" ) != 0 )
 				return false;
 
@@ -1412,11 +1539,13 @@ namespace p2sr::tests {
 			if( !parse_whole( "42", value ) || value != 42 || !parse_whole( "-5", value ) || value != -5 ||
 			    !parse_whole( "3.000000", value ) || value != 3 )
 				return false;
+
 			if( !parse_whole( "2147483647", value ) || value != 2147483647 || !parse_whole( "-2147483648", value ) ||
 			    value != -2147483647 - 1 )
 				return false;
 
 			value = 7;
+
 			for( const char* bad :
 			     { "", "-", "abc", "12x", " 1", "+1", "1e3", ".5", "2147483648", "99999999999999999999" } ) {
 				if( parse_whole( bad, value ) || value != 7 )
@@ -1433,6 +1562,7 @@ namespace p2sr::tests {
 			const char*       current = std::setlocale( LC_NUMERIC, nullptr );
 			const std::string previous{ current ? current : "C" };
 			bool              comma{ };
+
 			for( const char* name :
 			     { "de_DE.UTF-8", "de_DE.utf8", "de_DE", "German_Germany.1252", "de-DE", "fr_FR.UTF-8", "fr_FR" } ) {
 				if( std::setlocale( LC_NUMERIC, name ) && locale_decimal_point( ) == ',' ) {
@@ -1440,9 +1570,11 @@ namespace p2sr::tests {
 					break;
 				}
 			}
+
 			if( !comma ) {
 				std::setlocale( LC_NUMERIC, previous.c_str( ) );
 				std::printf( "  (no locale with a ',' decimal point here; checked in \"C\" only)\n" );
+
 				return true;
 			}
 
@@ -1500,6 +1632,7 @@ namespace p2sr::tests {
 			const std::string path = folder.file( "metrics.csv" );
 			if( !metrics->dump( path ) )
 				return false;
+
 			const std::string text = read_text( path );
 			return std::count( text.begin( ), text.end( ), '\n' ) == 3;
 		}
@@ -1511,6 +1644,7 @@ namespace p2sr::tests {
 			wait_a_millisecond( );
 			metrics->record_frame( );
 			metrics->record_shadow_update( 0.5, false );
+
 			return !metrics->collecting( ) && metrics->count( ) == 0;
 		}
 
@@ -1526,9 +1660,12 @@ namespace p2sr::tests {
 			frames.insert( frames.begin( ), 9, 10.0 );
 			frames.insert( frames.begin( ), 100.0 );
 			std::vector< double > latency;
+
 			for( int value = 100; value >= 1; --value )
 				latency.push_back( static_cast< double >( value ) );
+
 			const frame_summary_t summary = summarize_frames( frames, latency, latency, { 0, 2, 4 } );
+
 			// mean 1.18 ms; the squares' sum is 990 * 0.18^2 + 9 * 8.82^2 + 98.82^2.
 			const double sd = std::sqrt( ( 990.0 * 0.18 * 0.18 + 9.0 * 8.82 * 8.82 + 98.82 * 98.82 ) / 1000.0 );
 			bool         ok = summary.m_frames == 1000 && about( summary.m_average_fps, 1000.0 * 1000.0 / 1180.0 ) &&
@@ -1577,6 +1714,7 @@ namespace p2sr::tests {
 			const std::uint32_t shown  = metrics->present_frame( called );
 			wait_a_millisecond( );
 			metrics->record_present( shown, called, Qpc::now( ) );
+
 			// the driver shows it a millisecond later.
 			wait_a_millisecond( );
 			metrics->record_displayed( shown, Qpc::now( ) );
@@ -1609,6 +1747,7 @@ namespace p2sr::tests {
 			const TempFolder  folder{ "metrics_latency" };
 			const std::string path = folder.file( "metrics.csv" );
 			const std::string text = metrics->dump( path ) ? read_text( path ) : std::string{ };
+
 			return ok &&
 			       text.find( ",input_to_present_ms,mouse_messages,displayed_qpc,input_to_display_ms" ) !=
 			           std::string::npos &&
@@ -1639,8 +1778,10 @@ namespace p2sr::tests {
 				metrics->record_present( shown, called, returned );
 				wait_a_millisecond( );
 				metrics->record_displayed( shown, Qpc::now( ) );
+
 				return returned;
 			};
+
 			Qpc::tick_t       input{ };
 			const Qpc::tick_t returned = frame( input );
 			metrics->record_frame( );
@@ -1669,6 +1810,7 @@ namespace p2sr::tests {
 			metrics->set_live( false );
 			frame( input );
 			metrics->record_frame( );
+
 			return ok && !metrics->collecting( ) &&
 			       metrics->take_latencies( readings, FrameMetrics::live_readings ) == 0;
 		}
@@ -1711,7 +1853,8 @@ namespace p2sr::tests {
 			const drop_t     drop    = member_callback< &callback_outer_t::m_inner, &callback_inner_t::add >;
 			const total_t    total   = member_callback< &callback_outer_t::m_inner, &callback_inner_t::total >;
 			const total_t    through = member_callback< &callback_outer_t::inner, &callback_inner_t::total >;
-			const empty_t    empty   = member_callback< &callback_outer_t::empty >;
+
+			const empty_t empty = member_callback< &callback_outer_t::empty >;
 			if( !empty( &outer ) || add( &outer, 2 ) != 2 )
 				return false;
 
@@ -1723,24 +1866,30 @@ namespace p2sr::tests {
 		// one thread fills it and another empties it at the same time.
 		bool test_spsc_ring( ) {
 			SpscRing< int, 4 > ring;
+
 			if( !ring.empty( ) || ring.front( ) )
 				return false;
 
 			bool filled = true;
+
 			for( int value = 0; value < 4; ++value )
 				filled = filled && ring.push( value );
+
 			if( !filled || ring.push( 4 ) || ring.empty( ) || *ring.front( ) != 0 )
 				return false;
 
 			ring.pop( );
+
 			if( !ring.push( 4 ) )
 				return false;
 
 			for( int value = 1; value <= 4; ++value ) {
 				if( !ring.front( ) || *ring.front( ) != value )
 					return false;
+
 				ring.pop( );
 			}
+
 			if( !ring.empty( ) )
 				return false;
 
@@ -1762,10 +1911,12 @@ namespace p2sr::tests {
 					ordered = ordered && *value == expected;
 					shared.pop( );
 					++expected;
-				} else {
+				}
+				else {
 					std::this_thread::yield( );
 				}
 			}
+
 			producer.join( );
 
 			return ordered && shared.empty( );

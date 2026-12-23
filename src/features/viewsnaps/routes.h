@@ -52,6 +52,7 @@ namespace p2sr::viewsnaps {
 		settings::place_t m_places;    // the map, and CM, not CM, a colour...
 		std::string       m_category;  // a srconfigs category the route needs ("solocoop"); empty for any
 		bool              m_not_category{ };
+
 		// the srconfigs svar that picked the route ("viewsnap_crazy_box"), in its pick key; empty for none
 		std::string m_choice;
 		std::string m_variant;    // the svar's value for this route ("easy")
@@ -88,20 +89,24 @@ namespace p2sr::viewsnaps {
 	// base set's route it was made from.
 	std::string pick_key( const snap_route_t& route );
 	bool        pick_matches( const snap_route_t& route, const std::string& key );
+
 	// what follows a pick key's prefix: the id of its route's choice in the
 	// map's route row ("viewsnap_crazy_box=hard"), which the SAR import
 	// sets from srconfigs' svar and value.
 	std::string route_choice_id( const std::string& key );
+
 	// the picks as the config keeps them: one "map key" a line. parse
 	// returns the key for a map; empty for none.
 	std::string picks_set( const std::string& text, const std::string& map, const std::string& key );
 	std::string picks_get( const std::string& text, const std::string& map );
+
 	// the key in use for a map with these routes (its file's): the map's
 	// pick while a route answers to it, else the first route's, which is
 	// the route that arms there without a pick (the base sets put the one
 	// for anywhere first). Empty for no routes. Every route whose key
 	// matches it is in use, each in its own place (a colour, CM).
 	std::string used_pick( const std::vector< snap_route_t >& routes, const std::string& pick );
+
 	// a route's own name where it is listed under its map: its variant
 	// ("Pancake"; a short one like "cm" in capitals, "CM") when it has one,
 	// else its name; "Route" for neither. The base sets name a route
@@ -141,6 +146,7 @@ namespace p2sr::viewsnaps {
 
 	// the map a route's file is named after: its first map.
 	const std::string& file_map( const snap_route_t& route ) noexcept;
+
 	// a map's own file in folder, with routes (none is a set too: the
 	// player's empty set still replaces the base one); false when it
 	// couldn't be written. remove_route_file deletes it (true when gone).
@@ -188,6 +194,7 @@ namespace p2sr::viewsnaps {
 		const char* m_label;
 		bool        m_pickable;
 	};
+
 	inline constexpr kind_info_t kind_infos[]{
 	    { snap_kind_t::snap, "Snap", true },
 	    { snap_kind_t::turn, "Turn", false },
@@ -200,6 +207,7 @@ namespace p2sr::viewsnaps {
 		axis_lock_t m_lock;
 		const char* m_label;
 	};
+
 	inline constexpr lock_info_t lock_infos[]{
 	    { axis_lock_t::both, "Both axes" },
 	    { axis_lock_t::yaw_only, "Yaw only" },
@@ -208,8 +216,10 @@ namespace p2sr::viewsnaps {
 
 	// a kind's label: "Snap", "Mini-snap"...
 	const char* kind_label( snap_kind_t kind ) noexcept;
+
 	// whether the player may pick it for a snap (kind_infos).
 	bool kind_pickable( snap_kind_t kind ) noexcept;
+
 	// whether a kind takes an axis lock: snap and mini.
 	constexpr bool kind_locks( snap_kind_t kind ) noexcept {
 		return kind == snap_kind_t::snap || kind == snap_kind_t::mini;

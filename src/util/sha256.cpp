@@ -28,10 +28,12 @@ namespace p2sr {
 
 	void Sha256::block( const std::uint8_t* data ) noexcept {
 		std::uint32_t words[ 64 ];
+
 		for( int index = 0; index < 16; ++index )
 			words[ index ] = ( std::uint32_t{ data[ index * 4 ] } << 24 ) |
 			                 ( std::uint32_t{ data[ index * 4 + 1 ] } << 16 ) |
 			                 ( std::uint32_t{ data[ index * 4 + 2 ] } << 8 ) | std::uint32_t{ data[ index * 4 + 3 ] };
+
 		for( int index = 16; index < 64; ++index ) {
 			const std::uint32_t low = rotate( words[ index - 15 ], 7 ) ^ rotate( words[ index - 15 ], 18 ) ^
 			                          ( words[ index - 15 ] >> 3 );
@@ -42,6 +44,7 @@ namespace p2sr {
 
 		std::uint32_t a = m_state[ 0 ], b = m_state[ 1 ], c = m_state[ 2 ], d = m_state[ 3 ];
 		std::uint32_t e = m_state[ 4 ], f = m_state[ 5 ], g = m_state[ 6 ], h = m_state[ 7 ];
+
 		for( int index = 0; index < 64; ++index ) {
 			const std::uint32_t sum1   = rotate( e, 6 ) ^ rotate( e, 11 ) ^ rotate( e, 25 );
 			const std::uint32_t choice = ( e & f ) ^ ( ~e & g );
@@ -57,6 +60,7 @@ namespace p2sr {
 			b                          = a;
 			a                          = first + sum0 + major;
 		}
+
 		m_state[ 0 ] += a;
 		m_state[ 1 ] += b;
 		m_state[ 2 ] += c;
@@ -82,9 +86,11 @@ namespace p2sr {
 			const std::size_t take = size < m_buffer.size( ) - m_used ? size : m_buffer.size( ) - m_used;
 			for( std::size_t index = 0; index < take; ++index )
 				m_buffer[ m_used + index ] = bytes[ index ];
+
 			m_used += take;
 			bytes += take;
 			size -= take;
+
 			if( m_used == m_buffer.size( ) ) {
 				block( m_buffer.data( ) );
 				m_used = 0;
@@ -100,9 +106,12 @@ namespace p2sr {
 		update( &one, 1 );
 		while( m_used != 56 )
 			update( &zero, 1 );
+
 		std::uint8_t length[ 8 ];
+
 		for( int index = 0; index < 8; ++index )
 			length[ index ] = static_cast< std::uint8_t >( bits >> ( 56 - index * 8 ) );
+
 		update( length, sizeof( length ) );
 
 		sha256_digest_t digest{ };
@@ -116,6 +125,7 @@ namespace p2sr {
 		constexpr char digits[]{ "0123456789abcdef" };
 		std::string    hex;
 		hex.reserve( digest.size( ) * 2 );
+
 		for( const std::uint8_t byte : digest ) {
 			hex += digits[ byte >> 4 ];
 			hex += digits[ byte & 0xf ];
@@ -141,6 +151,7 @@ namespace p2sr {
 		char   buffer[ 64 * 1024 ];
 		while( file.read( buffer, sizeof( buffer ) ) || file.gcount( ) > 0 )
 			hash.update( buffer, static_cast< std::size_t >( file.gcount( ) ) );
+
 		if( file.bad( ) )
 			return false;
 

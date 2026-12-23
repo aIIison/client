@@ -38,6 +38,7 @@ namespace p2sr {
 
 		m_fps_max       = fps_max;
 		m_engine_client = engine_client;
+
 		return true;
 	}
 
@@ -81,12 +82,14 @@ namespace p2sr {
 	void LoadUncap::restore( ) noexcept {
 		if( !m_fps_max )
 			return;
+
 		if( const char* value = m_value.restore( m_fps_max->value_float( ) ) )
 			set_fps_max( value );
 	}
 
 	void LoadUncap::set_fps_max( const char* value ) noexcept {
 		char command[ 64 ];
+
 		if( format_cvar_command( "fps_max", value, command, sizeof( command ) ) )
 			m_engine_client->ExecuteClientCmd( command );
 	}

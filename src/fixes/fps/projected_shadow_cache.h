@@ -101,6 +101,7 @@ namespace p2sr {
 		static bool P2SR_THISCALL_HOOK ChangeInstance( void* self P2SR_EDX, unsigned short handle, void* renderable );
 		bool                           read_globals( const Module& client, const game::fixes_signatures_t& game );
 		state_iterator_t               find_state( std::uint16_t handle ) noexcept;
+
 		// whether the projection cached for this shadow is still its result; under m_state_mutex.
 		bool reusable( std::uint16_t index, const sdk::ClientShadow_t& entry, int models_value ) noexcept;
 

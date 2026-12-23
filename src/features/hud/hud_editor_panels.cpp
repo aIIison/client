@@ -28,6 +28,7 @@ namespace p2sr::hud {
 			else
 				editor->open_picker( );
 		} );
+
 		// picker_searching(focused): the picker's search took the focus (1) or lost it (0).
 		bind.event( "picker_searching", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t focused{ };
@@ -37,6 +38,7 @@ namespace p2sr::hud {
 		bind.event( "picker_search", []( void* context, const char* const* arguments, std::size_t count ) {
 			static_cast< HudEditor* >( context )->search( count > 0 ? arguments[ 0 ] : "" );
 		} );
+
 		// picker_toggle(element): an element row's switch, in the edited layout or, with Edit all layouts, in every
 		// one.
 		bind.event( "picker_toggle", []( void* context, const char* const* arguments, std::size_t count ) {
@@ -61,6 +63,7 @@ namespace p2sr::hud {
 	void HudEditor::sync_picker( ) {
 		for( std::size_t index = 0; index < registry( ).count( ); ++index )
 			m_picker.set_on( index, registry( ).visible( index ) );
+
 		describe_picker( );
 	}
 
@@ -69,6 +72,7 @@ namespace p2sr::hud {
 		const bool                    practice = elements.selected( ) == layout_id_t::practice;
 		std::vector< picker_entry_t > entries;
 		entries.reserve( elements.count( ) );
+
 		for( std::size_t index = 0; index < elements.count( ); ++index ) {
 			const hud_element_t* element = elements.element( index );
 			if( element->m_practice_only && !practice )
@@ -77,6 +81,7 @@ namespace p2sr::hud {
 			entries.push_back( { element->m_source.empty( ) ? client_source : element->m_source, element->m_label,
 			                     index, elements.visible( index ) } );
 		}
+
 		m_picker.set_entries( std::move( entries ) );
 	}
 
@@ -115,6 +120,7 @@ namespace p2sr::hud {
 	void HudEditor::scroll_picker( std::int32_t rows ) {
 		const std::size_t first = m_picker.first( );
 		m_picker.scroll( rows );
+
 		if( !m_picker_open || m_picker.first( ) == first )
 			return;
 
@@ -157,6 +163,7 @@ namespace p2sr::hud {
 		const auto         index    = static_cast< std::size_t >( m_selected );
 		const bool         any      = m_has_selection;
 		m_options_shown             = any && !m_dragging && !m_bar_hidden;
+
 		if( !any ) {
 			m_option_count = 0;
 			return;
@@ -164,7 +171,8 @@ namespace p2sr::hud {
 
 		const option_table_t  table  = elements.options( index );
 		const option_values_t values = elements.values( index );
-		m_option_count               = std::min( table.count( ), m_options.size( ) );
+
+		m_option_count = std::min( table.count( ), m_options.size( ) );
 		for( std::size_t option = 0; option < m_option_count; ++option ) {
 			const option_t&    info  = *table.at( option );
 			const std::int32_t value = values[ option ];
@@ -184,6 +192,7 @@ namespace p2sr::hud {
 			row.m_focused      = static_cast< std::int32_t >( option ) == m_focused_option;
 			char* const choices[]{ row.m_choice_0, row.m_choice_1, row.m_choice_2, row.m_choice_3 };
 			static_assert( sizeof( choices ) / sizeof( choices[ 0 ] ) == max_option_choices, "one label per choice" );
+
 			for( std::size_t choice = 0; choice < static_cast< std::size_t >( row.m_choice_count ); ++choice )
 				copy_text( choices[ choice ], sizeof( row.m_choice_0 ), info.m_choices[ choice ].m_label );
 		}
@@ -210,6 +219,7 @@ namespace p2sr::hud {
 	void HudEditor::type_option( std::size_t option, const char* text ) {
 		const option_t* info =
 		    m_selected >= 0 ? registry( ).options( static_cast< std::size_t >( m_selected ) ).at( option ) : nullptr;
+
 		std::int32_t value{ };
 		if( info && parse_number( *info, text, value ) )
 			set_option( option, value );
@@ -223,8 +233,10 @@ namespace p2sr::hud {
 
 		const auto  index = static_cast< std::size_t >( m_selected );
 		const float scale = scale_of( registry( ).values( index ) );
+
 		if( registry( ).set_value( index, option, value ) )
 			spread_option( index, option );
+
 		resize( index, scale );
 		refresh( );
 		describe( );
@@ -233,10 +245,12 @@ namespace p2sr::hud {
 
 	void HudEditor::pick_option( std::size_t option, std::int32_t choice ) {
 		const auto index = static_cast< std::size_t >( m_selected );
+
 		if( m_selected < 0 || m_dragging )
 			return;
 
 		const float scale = scale_of( registry( ).values( index ) );
+
 		if( !registry( ).set_value( index, option, choice ) )
 			return;
 
@@ -257,6 +271,7 @@ namespace p2sr::hud {
 	bool HudEditor::share_export( void* context, const std::string& name, std::string& payload, std::string& ) {
 		const auto* editor = static_cast< const HudEditor* >( context );
 		payload            = write_shared( share_layout( editor->registry( ), editor->layout( ), name ) );
+
 		return true;
 	}
 
@@ -264,6 +279,7 @@ namespace p2sr::hud {
 	                               std::string& error ) {
 		auto*           editor = static_cast< HudEditor* >( context );
 		shared_layout_t shared;
+
 		if( !read_shared( payload, shared, error ) ) {
 			error = "This HUD layout can't be read: " + error + ".";
 			return false;
@@ -273,6 +289,7 @@ namespace p2sr::hud {
 		HudRegistry&      elements = editor->registry( );
 		const layout_id_t layout   = editor->layout( );
 		editor->m_before.clear( );
+
 		for( std::size_t index = 0; index < elements.count( ); ++index )
 			editor->m_before.push_back( { elements.placement( index, layout ), elements.values( index, layout ) } );
 
@@ -283,9 +300,11 @@ namespace p2sr::hud {
 		char shown[ 24 ];
 		display::format_count( result.m_shown, result.m_placed, shown, sizeof( shown ) );
 		summary = std::string{ shown } + " of its elements show in the " + layout_label( layout ) + " layout.";
+
 		if( result.m_unknown > 0 )
 			summary += " " + std::to_string( result.m_unknown ) + ( result.m_unknown == 1 ? " element" : " elements" ) +
 			           " from mods you don't have are left out.";
+
 		if( result.m_held > 0 )
 			summary += " Practice-only elements stay hidden outside the Practice layout.";
 
@@ -309,11 +328,14 @@ namespace p2sr::hud {
 		auto*             editor   = static_cast< HudEditor* >( context );
 		HudRegistry&      elements = editor->registry( );
 		const layout_id_t layout   = editor->layout( );
+
 		for( std::size_t index = 0; index < editor->m_before.size( ) && index < elements.count( ); ++index ) {
 			elements.set_placement( index, layout, editor->m_before[ index ].m_place );
 			elements.set_values( index, layout, editor->m_before[ index ].m_values );
 		}
+
 		editor->m_before.clear( );
+
 		if( editor->m_open )
 			editor->show_all( );
 	}

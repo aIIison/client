@@ -19,6 +19,7 @@ namespace p2sr {
 		element.m_fade.settle( 1.0f, now );
 		element.m_scale.settle( 1.0f, now );
 		element.m_opacity.settle( 1.0f, now );
+
 		// a HUD element only shows things (the HUD editor finds the one
 		// under the pointer itself). its body fills the window, and a
 		// click it took would focus it and pull it in front of the
@@ -28,6 +29,7 @@ namespace p2sr {
 			                                 Rml::Property( Rml::Style::PointerEvents::None ) );
 			element.m_document->Show( Rml::ModalFlag::None, Rml::FocusFlag::None );
 		}
+
 		m_hud.push_back( std::move( element ) );
 	}
 
@@ -38,10 +40,13 @@ namespace p2sr {
 
 			if( it->m_document )
 				it->m_document->Close( );
+
 			if( it->m_fading )
 				--m_hud_fading;
+
 			m_hud.erase( it );
 			m_sizes_stale = true;
+
 			return;
 		}
 	}
@@ -79,14 +84,18 @@ namespace p2sr {
 
 		element.m_visible = visible;
 		m_fade_now        = ui_clock( );
+
 		if( visible )
 			element.m_document->Show( Rml::ModalFlag::None, Rml::FocusFlag::None );
+
 		if( !m_hud_visible.load( std::memory_order_relaxed ) ) {
 			element.m_fade.settle( visible ? 1.0f : 0.0f, m_fade_now );
+
 			if( element.m_fading )
 				end_fade( element );
 			else if( !visible )
 				element.m_document->Hide( );
+
 			return;
 		}
 
@@ -104,28 +113,36 @@ namespace p2sr {
 			element.m_panel = panel;
 			element.m_document->SetClass( "hud-bare", !panel );
 		}
+
 		if( scale == element.m_scale.m_to && opacity == element.m_opacity.m_to )
 			return;
 
 		// hud_size( ) reports the scaled size.
 		m_sizes_stale = m_sizes_stale || scale != element.m_scale.m_to;
 		m_fade_now    = ui_clock( );
+
 		if( !m_hud_visible.load( std::memory_order_relaxed ) || ( !element.m_visible && !element.m_fading ) ) {
 			element.m_scale.settle( scale, m_fade_now );
 			element.m_opacity.settle( opacity, m_fade_now );
+
 			if( element.m_fading )
 				end_fade( element );
+
 			scale_hud( element );
 			filter_hud( element, opacity < 1.0f );
+
 			return;
 		}
 
 		// the filter only while the opacity moves or stays below 1.
 		const bool filter = opacity != element.m_opacity.m_to || opacity < 1.0f;
+
 		if( scale != element.m_scale.m_to )
 			element.m_scale.tween( scale, m_fade_now );
+
 		if( opacity != element.m_opacity.m_to )
 			element.m_opacity.tween( opacity, m_fade_now );
+
 		start_fade( element, filter );
 	}
 
@@ -133,6 +150,7 @@ namespace p2sr {
 	void UiBackend::start_fade( hud_t& element, bool filter ) {
 		if( filter )
 			filter_hud( element, true );
+
 		if( element.m_fading )
 			return;
 
@@ -149,8 +167,10 @@ namespace p2sr {
 		element.m_opacity.settle( element.m_opacity.m_to, m_fade_now );
 		scale_hud( element );
 		filter_hud( element, element.m_opacity.m_to < 1.0f );
+
 		if( !element.m_visible )
 			element.m_document->Hide( );
+
 		element.m_fading = false;
 		--m_hud_fading;
 	}
@@ -160,6 +180,7 @@ namespace p2sr {
 			return;
 
 		element.m_filtered = filter;
+
 		if( filter )
 			element.m_document->SetProperty( Rml::PropertyId::Filter, fade_property( ) );
 		else
@@ -180,6 +201,7 @@ namespace p2sr {
 				element.m_document->RemoveProperty( Rml::PropertyId::TransformOriginY );
 				element.m_scaled = false;
 			}
+
 			return;
 		}
 
@@ -196,14 +218,17 @@ namespace p2sr {
 		element.m_document->SetProperty( "position", "absolute" );
 		element.m_placed_width  = m_width;
 		element.m_placed_height = m_height;
+
 		// a scaled element's anchor point moved with the anchor or the size.
 		if( element.m_scaled )
 			scale_hud( element );
+
 		// top-left anchored, as every element was before anchors: shares of
 		// the screen, which RmlUi keeps right through any resize itself.
 		if( element.m_anchor_x == 0.0f && element.m_anchor_y == 0.0f ) {
 			element.m_document->SetProperty( "left", Rml::ToString( element.m_x * 100.0f ) + "%" );
 			element.m_document->SetProperty( "top", Rml::ToString( element.m_y * 100.0f ) + "%" );
+
 			return;
 		}
 
@@ -216,6 +241,7 @@ namespace p2sr {
 	Rml::Vector2f content_size( Rml::ElementDocument* document ) {
 		const Rml::Vector2f origin = document->GetAbsoluteOffset( Rml::BoxArea::Border );
 		Rml::Vector2f       extent{ 0.0f, 0.0f };
+
 		for( int index = 0; index < document->GetNumChildren( ); ++index ) {
 			Rml::Element*       child  = document->GetChild( index );
 			const Rml::Vector2f offset = child->GetAbsoluteOffset( Rml::BoxArea::Border ) - origin;
@@ -234,6 +260,7 @@ namespace p2sr {
 	bool UiBackend::measure_hud( ) {
 		const bool publish = m_open_screens.load( std::memory_order_relaxed ) > 0;
 		bool       moved{ };
+
 		for( hud_t& element : m_hud ) {
 			const bool anchored = element.m_anchor_x != 0.0f || element.m_anchor_y != 0.0f;
 			if( !element.m_document || ( !anchored && !publish ) )
@@ -243,15 +270,18 @@ namespace p2sr {
 			const bool          resized = size.x != element.m_width || size.y != element.m_height;
 			element.m_width             = size.x;
 			element.m_height            = size.y;
+
 			// an anchored element that changed size while no screen was open
 			// is published once one opens: otherwise the editor would read the
 			// size from its last session.
 			m_sizes_stale = m_sizes_stale || resized;
+
 			if( anchored && ( resized || element.m_placed_width != m_width || element.m_placed_height != m_height ) ) {
 				place_hud( element );
 				moved = true;
 			}
 		}
+
 		if( publish && ( m_size_width != m_width || m_size_height != m_height ) )
 			m_sizes_stale = true;
 
@@ -261,9 +291,11 @@ namespace p2sr {
 			const std::unique_lock lock{ m_size_mutex, std::try_to_lock };
 			if( lock.owns_lock( ) ) {
 				m_sizes.clear( );
+
 				for( const hud_t& element : m_hud )
 					m_sizes.push_back( { element.m_id, element.m_width * element.m_scale.m_to,
 					                     element.m_height * element.m_scale.m_to } );
+
 				m_size_width  = m_width;
 				m_size_height = m_height;
 				m_sizes_stale = false;
@@ -276,12 +308,14 @@ namespace p2sr {
 	bool UiBackend::hud_size( const char* id, float& width, float& height, float& screen_width,
 	                          float& screen_height ) const {
 		const std::lock_guard lock{ m_size_mutex };
+
 		for( const hud_size_t& size : m_sizes ) {
 			if( size.m_id == id && size.m_width > 0.0f && size.m_height > 0.0f ) {
 				width         = size.m_width;
 				height        = size.m_height;
 				screen_width  = static_cast< float >( m_size_width );
 				screen_height = static_cast< float >( m_size_height );
+
 				return true;
 			}
 		}

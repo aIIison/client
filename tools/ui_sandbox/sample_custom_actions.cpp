@@ -11,6 +11,7 @@ namespace p2sr::sandbox {
 
 	bool SampleCustomActions::prepare( ) {
 		using namespace custom_actions;
+
 		if( !m_actions.install( m_config ) )
 			return false;
 
@@ -34,6 +35,7 @@ namespace p2sr::sandbox {
 		m_options.set_custom_actions( &m_actions );
 		m_options.add_bind( "MOUSE4", action_bind( zoom ).c_str( ) );
 		m_options.add_bind( "c", action_bind( crouch ).c_str( ) );
+
 		// a Settings row's key, for Your keys on Controls (#1270).
 		m_options.add_bind( "g", "p2sr_setting_toggle fullgame_chapter_splits" );
 		return added;
@@ -52,18 +54,23 @@ namespace p2sr::sandbox {
             auto&                           self  = *static_cast< SampleCustomActions* >( context );
             game_options::GameOptionsModel& model = self.m_options.screen( ).model( );
             model.refresh( );
+
             return step_rows( self.m_config, model );
 		};
+
 		sources.m_keys = []( void* context, const char* command ) {
 			return static_cast< SampleCustomActions* >( context )->m_options.screen( ).model( ).key_labels_of(
 			    command );
 		};
+
 		sources.m_capture = []( void* context, const char* command ) {
 			return static_cast< SampleCustomActions* >( context )->m_options.screen( ).capture_setting_bind( command );
 		};
+
 		sources.m_unbind = []( void* context, const char* command ) {
 			return static_cast< SampleCustomActions* >( context )->m_options.screen( ).clear_setting_bind( command );
 		};
+
 		if( !m_page.install( sources ) )
 			return false;
 
@@ -72,9 +79,11 @@ namespace p2sr::sandbox {
 		owners.m_setting = []( void* context, const char* name ) {
 			return static_cast< SampleCustomActions* >( context )->m_config.find( name );
 		};
+
 		owners.m_action = []( void* context, std::uint32_t id ) {
 			return static_cast< SampleCustomActions* >( context )->m_page.show_action( id );
 		};
+
 		owners.m_context = this;
 		options.set_owners( owners );
 
@@ -83,6 +92,7 @@ namespace p2sr::sandbox {
 		if( state == "controls" || state == "keys" || state == "keys_end" ) {
 			game_options::GameOptionsModel& model = options.model( );
 			model.refresh( );
+
 			if( !options.open( game_options::page_t::controls ) )
 				return false;
 
@@ -91,12 +101,14 @@ namespace p2sr::sandbox {
 			std::size_t        last    = game_options::GameOptionsModel::key_base;
 			while( model.bound_key( last + 1 ) )
 				++last;
+
 			return state == "keys_end"
 			           ? options.reveal( game_options::page_t::controls, section, static_cast< std::int32_t >( last ) )
 			           : options.select_section( section );
 		}
 
 		m_page.refresh( );
+
 		if( !m_page.open( ) )
 			return false;
 
@@ -106,6 +118,7 @@ namespace p2sr::sandbox {
 			m_page.edit( 0 );
 			m_page.open_picker( );
 			m_page.search( "a" );
+
 			for( std::size_t index = 0; index < m_page.pick_count( ); ++index ) {
 				if( m_page.picks( )[ index ].m_refused ) {
 					m_page.pick( static_cast< std::size_t >( m_page.picks( )[ index ].m_index ) );
@@ -120,19 +133,24 @@ namespace p2sr::sandbox {
 			// the other actions out of the way, so the editor fits the picture.
 			for( std::uint32_t id = 1; id <= 3; ++id )
 				m_actions.erase( id );
+
 			m_page.refresh( );
 			m_page.edit( 0 );
 			m_page.open_picker( );
 			m_page.search( "key" );
+
 			if( m_page.pick_count( ) == 0 ||
 			    !m_page.pick( static_cast< std::size_t >( m_page.picks( )[ 0 ].m_index ) ) )
 				return false;
+
 			if( state == "remap" ) {
 				if( !m_page.remap_captured( settings::key_named( "MWHEELUP" ) ) )
 					return false;
+
 				m_page.search( "ju" );
 			}
 		}
+
 		return true;
 	}
 }

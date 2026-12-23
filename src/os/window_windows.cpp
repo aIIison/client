@@ -18,10 +18,13 @@ namespace p2sr::os {
 
 		std::uint32_t modifiers( ) noexcept {
 			std::uint32_t bits{ };
+
 			if( GetKeyState( VK_CONTROL ) & 0x8000 )
 				bits |= modifier_control;
+
 			if( GetKeyState( VK_SHIFT ) & 0x8000 )
 				bits |= modifier_shift;
+
 			if( GetKeyState( VK_MENU ) & 0x8000 )
 				bits |= modifier_alt;
 
@@ -31,8 +34,10 @@ namespace p2sr::os {
 		key_t translate_key( WPARAM key ) noexcept {
 			if( key >= 'A' && key <= 'Z' )
 				return static_cast< key_t >( static_cast< int >( key_t::a ) + static_cast< int >( key - 'A' ) );
+
 			if( key >= '0' && key <= '9' )
 				return static_cast< key_t >( static_cast< int >( key_t::digit_0 ) + static_cast< int >( key - '0' ) );
+
 			if( key >= VK_F1 && key <= VK_F12 )
 				return static_cast< key_t >( static_cast< int >( key_t::f1 ) + static_cast< int >( key - VK_F1 ) );
 
@@ -84,11 +89,13 @@ namespace p2sr::os {
 		bool translate( UINT message, WPARAM wparam, LPARAM lparam, input_event_t& event ) noexcept {
 			event             = { };
 			event.m_modifiers = modifiers( );
+
 			switch( message ) {
 			case WM_MOUSEMOVE:
 				event.m_kind = input_kind_t::mouse_move;
 				event.m_x    = GET_X_LPARAM( lparam );
 				event.m_y    = GET_Y_LPARAM( lparam );
+
 				return true;
 			case WM_LBUTTONDOWN:
 			case WM_RBUTTONDOWN:
@@ -102,6 +109,7 @@ namespace p2sr::os {
 				                                                                                : 2;
 				event.m_x      = GET_X_LPARAM( lparam );
 				event.m_y      = GET_Y_LPARAM( lparam );
+
 				return true;
 			case WM_LBUTTONUP:
 			case WM_RBUTTONUP:
@@ -110,6 +118,7 @@ namespace p2sr::os {
 				event.m_button = message == WM_LBUTTONUP ? 0 : message == WM_RBUTTONUP ? 1 : 2;
 				event.m_x      = GET_X_LPARAM( lparam );
 				event.m_y      = GET_Y_LPARAM( lparam );
+
 				return true;
 			case WM_XBUTTONDOWN:
 			case WM_XBUTTONDBLCLK:
@@ -119,20 +128,24 @@ namespace p2sr::os {
 				event.m_button = GET_XBUTTON_WPARAM( wparam ) == XBUTTON2 ? 4 : 3;
 				event.m_x      = GET_X_LPARAM( lparam );
 				event.m_y      = GET_Y_LPARAM( lparam );
+
 				return true;
 			case WM_MOUSEWHEEL:
 				event.m_kind  = input_kind_t::mouse_wheel;
 				event.m_wheel = static_cast< float >( GET_WHEEL_DELTA_WPARAM( wparam ) ) / WHEEL_DELTA;
+
 				return true;
 			case WM_KEYDOWN:
 			case WM_SYSKEYDOWN:
 				event.m_kind = input_kind_t::key_down;
 				event.m_key  = translate_key( wparam );
+
 				return true;
 			case WM_KEYUP:
 			case WM_SYSKEYUP:
 				event.m_kind = input_kind_t::key_up;
 				event.m_key  = translate_key( wparam );
+
 				return true;
 			case WM_CHAR:
 				// control characters (backspace, enter, escape) arrive as keys.
@@ -141,6 +154,7 @@ namespace p2sr::os {
 
 				event.m_kind      = input_kind_t::text;
 				event.m_character = static_cast< std::uint32_t >( wparam );
+
 				return true;
 			case WM_KILLFOCUS:
 			case WM_ACTIVATEAPP:
@@ -157,6 +171,7 @@ namespace p2sr::os {
 		LRESULT CALLBACK window_procedure( HWND window, UINT message, WPARAM wparam, LPARAM lparam ) {
 			const input_fn_t listener = g_listener.load( std::memory_order_acquire );
 			input_event_t    event;
+
 			if( listener && translate( message, wparam, lparam, event ) &&
 			    listener( g_context.load( std::memory_order_relaxed ), event ) && !always_reaches_game( event.m_kind ) )
 				return 0;
@@ -176,6 +191,7 @@ namespace p2sr::os {
 			g_previous.store( reinterpret_cast< WNDPROC >( GetWindowLongPtrW( window, GWLP_WNDPROC ) ),
 			                  std::memory_order_release );
 			SetLastError( 0 );
+
 			const LONG_PTR previous = SetWindowLongPtrW( window, GWLP_WNDPROC,
 			                                             reinterpret_cast< LONG_PTR >( &window_procedure ) );
 			if( !previous && GetLastError( ) != 0 )
@@ -193,6 +209,7 @@ namespace p2sr::os {
 
 		g_context.store( context, std::memory_order_relaxed );
 		g_listener.store( listener, std::memory_order_release );
+
 		if( !install( handle ) ) {
 			g_listener.store( nullptr, std::memory_order_release );
 			return false;
@@ -215,6 +232,7 @@ namespace p2sr::os {
 		if( !g_suspended && first( g_window ) )
 			SetWindowLongPtrW( g_window, GWLP_WNDPROC,
 			                   reinterpret_cast< LONG_PTR >( g_previous.load( std::memory_order_acquire ) ) );
+
 		g_window    = nullptr;
 		g_suspended = false;
 	}
@@ -235,6 +253,7 @@ namespace p2sr::os {
 			return;
 
 		g_suspended = false;
+
 		// the window is gone or refused: the UI gets no input, the game all of it.
 		if( !IsWindow( g_window ) || !install( g_window ) ) {
 			g_listener.store( nullptr, std::memory_order_release );
@@ -266,17 +285,21 @@ namespace p2sr::os {
 			HBITMAP colour = CreateDIBSection( screen, reinterpret_cast< const BITMAPINFO* >( &header ), DIB_RGB_COLORS,
 			                                   &pixels, nullptr, 0 );
 			ReleaseDC( nullptr, screen );
+
 			HBITMAP mask = CreateBitmap( app_icon_size, app_icon_size, 1, 1, nullptr );
 			if( !colour || !pixels || !mask ) {
 				if( colour )
 					DeleteObject( colour );
+
 				if( mask )
 					DeleteObject( mask );
+
 				return HICON{ };
 			}
 
 			// RGBA to BGRA.
 			auto* out = static_cast< std::uint8_t* >( pixels );
+
 			for( int i = 0; i < app_icon_size * app_icon_size; ++i ) {
 				out[ i * 4 + 0 ] = app_icon_rgba[ i * 4 + 2 ];
 				out[ i * 4 + 1 ] = app_icon_rgba[ i * 4 + 1 ];
@@ -288,8 +311,10 @@ namespace p2sr::os {
 			const HICON made = CreateIconIndirect( &info );
 			DeleteObject( colour );
 			DeleteObject( mask );
+
 			return made;
 		}( );
+
 		if( !icon )
 			return false;
 
@@ -309,6 +334,7 @@ namespace p2sr::os {
 		const LPARAM down = 1 | static_cast< LPARAM >( MapVirtualKeyW( static_cast< UINT >( key ), MAPVK_VK_TO_VSC )
 		                                               << 16 );
 		const LPARAM up   = down | static_cast< LPARAM >( 0xC0000000u );
+
 		return ( post == key_post_t::release ||
 		         PostMessageW( static_cast< HWND >( window ), WM_KEYDOWN, key, down ) ) &&
 		       ( post == key_post_t::press || PostMessageW( static_cast< HWND >( window ), WM_KEYUP, key, up ) );

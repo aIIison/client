@@ -22,8 +22,10 @@ namespace p2sr::zip {
 
 	bool inflate_raw( const char* data, std::size_t length, std::string& out, std::uint32_t size ) {
 		out.assign( size, '\0' );
+
 		if( size == 0 )
 			return true;
+
 		if( length > INT_MAX || size > INT_MAX )
 			return false;
 
@@ -38,6 +40,7 @@ namespace p2sr::zip {
 		}
 		while( path.compare( 0, 2, "./" ) == 0 )
 			path.erase( 0, 2 );
+
 		if( path.empty( ) || path[ 0 ] == '/' || path.find( ':' ) != std::string::npos )
 			return false;
 
@@ -46,11 +49,14 @@ namespace p2sr::zip {
 			std::size_t end = path.find( '/', start );
 			if( end == std::string::npos )
 				end = path.size( );
+
 			const std::string part = path.substr( start, end - start );
 			if( part == "." || part == ".." || ( part.empty( ) && end != path.size( ) ) )
 				return false;
+
 			start = end + 1;
 		}
+
 		out = path;
 
 		return true;
@@ -68,33 +74,39 @@ namespace p2sr::zip {
 		// at most 64 KB.
 		constexpr std::uint32_t end_signature{ 0x06054b50 }, entry_signature{ 0x02014b50 },
 		    local_signature{ 0x04034b50 };
+
 		if( archive.size( ) < 22 ) {
 			problem = "it isn't a zip";
 			return false;
 		}
+
 		std::size_t end = archive.size( ) - 22;
 		while( u32_at( archive, end ) != end_signature ) {
 			if( end == 0 || archive.size( ) - end > 22 + 0xFFFF ) {
 				problem = "it isn't a zip";
 				return false;
 			}
+
 			--end;
 		}
 
-		const std::uint32_t count     = u16_at( archive, end + 10 );
-		std::size_t         at        = u32_at( archive, end + 16 );
-		const std::size_t   directory = at + u32_at( archive, end + 12 );
+		const std::uint32_t count = u16_at( archive, end + 10 );
+		std::size_t         at    = u32_at( archive, end + 16 );
+
+		const std::size_t directory = at + u32_at( archive, end + 12 );
 		if( directory > end ) {
 			problem = "the zip's directory is broken";
 			return false;
 		}
 
 		entry_t entry;
+
 		for( std::uint32_t index = 0; index < count; ++index ) {
 			if( at + 46 > directory || u32_at( archive, at ) != entry_signature ) {
 				problem = "the zip's directory is broken";
 				return false;
 			}
+
 			const std::uint32_t flags  = u16_at( archive, at + 8 );
 			const std::uint32_t method = u16_at( archive, at + 10 );
 			const std::uint32_t crc    = u32_at( archive, at + 16 );
@@ -105,10 +117,12 @@ namespace p2sr::zip {
 			const std::size_t   local  = u32_at( archive, at + 42 );
 			const std::string   path   = at + 46 + name <= directory ? archive.substr( at + 46, name ) : std::string{ };
 			at += 46 + skip;
+
 			if( path.empty( ) || at > directory ) {
 				problem = "the zip's directory is broken";
 				return false;
 			}
+
 			// a folder's own entry: its files make it.
 			if( path.back( ) == '/' || path.back( ) == '\\' )
 				continue;
@@ -117,16 +131,20 @@ namespace p2sr::zip {
 				problem = "the zip holds a path outside its folder: " + path;
 				return false;
 			}
+
 			if( want && !want( context, entry.m_path ) )
 				continue;
+
 			if( ( flags & 1 ) || ( method != 0 && method != 8 ) || size > max_entry ) {
 				problem = "the zip holds " + entry.m_path + " in a form the client can't read";
 				return false;
 			}
+
 			if( local + 30 > archive.size( ) || u32_at( archive, local ) != local_signature ) {
 				problem = "the zip's entries are broken";
 				return false;
 			}
+
 			const std::size_t data = local + 30 + u16_at( archive, local + 26 ) + u16_at( archive, local + 28 );
 			if( data + packed > archive.size( ) || ( method == 0 && packed != size ) ) {
 				problem = "the zip's entries are broken";
@@ -139,6 +157,7 @@ namespace p2sr::zip {
 				problem = "the zip's " + entry.m_path + " is damaged";
 				return false;
 			}
+
 			if( !visit( context, entry ) ) {
 				problem = "the zip's " + entry.m_path + " couldn't be unpacked";
 				return false;

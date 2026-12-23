@@ -106,12 +106,14 @@ namespace p2sr::boot {
 	std::uint32_t copy_module_path( const char_t* path, std::size_t length, char_t* buffer, std::uint32_t size,
 	                                bool& truncated ) noexcept {
 		truncated = length >= size;
+
 		if( size == 0 || !buffer )
 			return 0;
 
 		const std::size_t count = truncated ? size - 1 : length;
 		for( std::size_t index = 0; index < count; ++index )
 			buffer[ index ] = path[ index ];
+
 		buffer[ count ] = 0;
 
 		return truncated ? size : static_cast< std::uint32_t >( count );

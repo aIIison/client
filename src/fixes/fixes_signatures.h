@@ -25,12 +25,14 @@ namespace p2sr::game {
 		std::ptrdiff_t frame_complete_length{ };
 		std::ptrdiff_t frame_host_register{ };
 		std::ptrdiff_t frame_target_local{ };
+
 		// the direct call in CEngine::Frame that hands that accumulated
 		// interval to the host frame as its frame time; the call is
 		// xref_frame_host_call into the signature. the limiter needs it to
 		// take the carried overshoot back out of the frame time.
 		const char*    frame_host_call{ };
 		std::ptrdiff_t xref_frame_host_call{ };
+
 		// the precise wait and Low latency's pacing: the direct call
 		// in CEngine::Frame to its fps_max check (a thiscall taking the
 		// accumulated interval and the address of the target local, which it
@@ -152,6 +154,7 @@ namespace p2sr::game {
 		// drain the ring first. the prologue is the byte count the detour moves.
 		const char* materials_force_single_threaded{ };
 		std::size_t materials_force_single_threaded_prologue{ };
+
 		// IMaterialSystem::CacheUsedMaterials' vtable slot; the material cache
 		// flush runs ForceSingleThreaded before it. 0: not ported.
 		std::size_t materials_cache_used_slot{ };
@@ -318,6 +321,7 @@ namespace p2sr::game {
 		std::ptrdiff_t xref_portal_player_vtable{ };
 		std::size_t    player_physics_simulate_slot{ };
 		std::size_t    player_run_command_slot{ };
+
 		// the client's CPrediction (VClientPrediction001) slot
 		// PreEntityPacketReceived, and the engine's CL_PreprocessEntities
 		// call site: GetBaseLocalClient's call at its start, and the client
@@ -383,6 +387,7 @@ namespace p2sr::game {
 		const char*    apply_mouse_acos{ };
 		std::ptrdiff_t xref_apply_mouse_acos{ };
 		float          small_angle_decay_min_pitch{ };
+
 		// p2sr_angle_decay_test's input object (C_Paint_Input): the client's
 		// IInput* global, read by CHLClient's input forwarders, xref_client_input
 		// into client_input; ApplyMouse is its vtable's apply_mouse_slot.

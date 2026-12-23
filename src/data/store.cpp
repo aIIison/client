@@ -28,14 +28,17 @@ namespace p2sr {
 
 		{
 			const std::lock_guard lock{ m_queue_mutex };
+
 			if( !m_running || m_stop )
 				return;
 
 			job_t* job{ };
+
 			if( m_free.empty( ) ) {
 				m_jobs.push_back( std::make_unique< job_t >( ) );
 				job = m_jobs.back( ).get( );
-			} else {
+			}
+			else {
 				job = m_free.back( );
 				m_free.pop_back( );
 			}
@@ -45,6 +48,7 @@ namespace p2sr {
 			m_pending.push_back( job );
 			++m_queued;
 		}
+
 		m_wake.notify_one( );
 	}
 
@@ -64,6 +68,7 @@ namespace p2sr {
 
 	bool Store::open( const char* folder ) {
 		close( );
+
 		if( !folder || !folder[ 0 ] )
 			return false;
 
@@ -76,11 +81,13 @@ namespace p2sr {
 
 		impl_t& impl = *m_impl;
 		impl.m_path  = ( directory / store_file_name ).u8string( );
+
 		if( impl.m_jobs.empty( ) ) {
 			impl.m_jobs.reserve( job_pool_size );
 			impl.m_free.reserve( queue_capacity );
 			impl.m_pending.reserve( queue_capacity );
 			impl.m_batch.reserve( queue_capacity );
+
 			for( std::size_t index = 0; index < job_pool_size; ++index ) {
 				impl.m_jobs.push_back( std::make_unique< impl_t::job_t >( ) );
 				impl.m_free.push_back( impl.m_jobs.back( ).get( ) );
@@ -95,6 +102,7 @@ namespace p2sr {
 			impl.m_queued    = 0;
 			impl.m_completed = 0;
 		}
+
 		impl.m_session_id    = 0;
 		impl.m_session_ticks = 0;
 
@@ -110,6 +118,7 @@ namespace p2sr {
 			impl.m_done.wait( lock, [ &impl ] { return impl.m_started; } );
 			running = impl.m_running;
 		}
+
 		if( !running ) {
 			impl.m_worker.join( );
 			return false;
@@ -117,6 +126,7 @@ namespace p2sr {
 
 		impl.m_opened.store( true, std::memory_order_release );
 		impl.m_revision.fetch_add( 1, std::memory_order_release );
+
 		return true;
 	}
 
@@ -131,6 +141,7 @@ namespace p2sr {
 			const std::lock_guard lock{ impl.m_queue_mutex };
 			impl.m_stop = true;
 		}
+
 		impl.m_wake.notify_all( );
 		impl.m_worker.join( );
 
@@ -139,10 +150,12 @@ namespace p2sr {
 			impl.m_cache = { };
 			impl.m_board_pbs.clear( );
 		}
+
 		{
 			const std::lock_guard lock{ impl.m_mod_mutex };
 			impl.m_mod_values.clear( );
 		}
+
 		impl.m_revision.fetch_add( 1, std::memory_order_release );
 	}
 
@@ -167,6 +180,7 @@ namespace p2sr {
 		// a finished attempt's last split without a time of its own is the
 		// finish: no split, but the segment up to it has a gold.
 		split_t finish{ };
+
 		if( split_count > 1 && splits[ split_count - 1 ].m_ticks == no_time &&
 		    attempt.m_result == attempt_result_t::finished ) {
 			finish         = splits[ --split_count ];
@@ -201,6 +215,7 @@ namespace p2sr {
 
 	bool Store::chamber( const char* map, const char* category, chamber_stats_t& stats ) const {
 		stats = impl_t::empty_stats( );
+
 		if( !map || !category )
 			return false;
 
@@ -220,12 +235,14 @@ namespace p2sr {
 		                                              chamber ? chamber->m_board_pb_ticks : no_time );
 		stats.m_pb_ticks = impl_t::better_time( impl_t::better_time( stats.m_local_pb_ticks, stats.m_board_pb_ticks ),
 		                                        chamber ? chamber->m_import_pb_ticks : no_time );
+
 		return chamber || stats.m_board_pb_ticks != no_time;
 	}
 
 	bool Store::session( session_stats_t& stats ) const {
 		const std::lock_guard lock{ m_impl->m_cache_mutex };
 		stats = m_impl->m_cache.m_in_session ? m_impl->m_cache.m_session : session_stats_t{ };
+
 		return m_impl->m_cache.m_in_session;
 	}
 
@@ -243,6 +260,7 @@ namespace p2sr {
 		const std::size_t count = std::min( capacity, chamber->m_history.size( ) );
 		std::copy( chamber->m_history.end( ) - static_cast< std::ptrdiff_t >( count ), chamber->m_history.end( ),
 		           ticks );
+
 		return count;
 	}
 
@@ -260,8 +278,10 @@ namespace p2sr {
 		const std::vector< std::uint32_t >& resets = chamber->m_resets;
 		const std::size_t                   count  = std::min( capacity, resets.size( ) );
 		std::fill( counts, counts + count, 0u );
+
 		for( std::size_t segment = 0; segment < resets.size( ); ++segment )
 			counts[ std::min( segment, count - 1 ) ] += resets[ segment ];
+
 		return count;
 	}
 
@@ -281,6 +301,7 @@ namespace p2sr {
 		const std::vector< split_t >& pb    = imported ? chamber->m_import_pb_splits : chamber->m_pb_splits;
 		const std::size_t             count = std::min( capacity, pb.size( ) );
 		std::copy_n( pb.begin( ), count, splits );
+
 		return count;
 	}
 
@@ -299,8 +320,10 @@ namespace p2sr {
 		std::size_t count = std::min( capacity, chamber->m_golds.size( ) );
 		std::copy_n( chamber->m_golds.begin( ), count, splits );
 		const std::size_t local = count;
+
 		for( const split_t& gold : chamber->m_import_golds ) {
-			split_t* const end   = splits + local;
+			split_t* const end = splits + local;
+
 			split_t* const found = std::find_if(
 			    splits, end, [ & ]( const split_t& split ) { return std::strcmp( split.m_name, gold.m_name ) == 0; } );
 			if( found != end )
@@ -323,6 +346,7 @@ namespace p2sr {
 
 		const std::size_t count = std::min( capacity, chamber->m_pbs.size( ) );
 		std::copy_n( chamber->m_pbs.begin( ), count, pbs );
+
 		return count;
 	}
 
@@ -333,6 +357,7 @@ namespace p2sr {
 		const std::lock_guard lock{ m_impl->m_cache_mutex };
 		const std::size_t     count = std::min( capacity, m_impl->m_cache.m_recent_pbs.size( ) );
 		std::copy_n( m_impl->m_cache.m_recent_pbs.begin( ), count, pbs );
+
 		return count;
 	}
 
@@ -342,9 +367,11 @@ namespace p2sr {
 
 		const std::lock_guard lock{ m_impl->m_cache_mutex };
 		std::size_t           count{ };
+
 		for( const demo_t& demo : m_impl->m_cache.m_demos ) {
 			if( count == capacity )
 				break;
+
 			if( !map || std::strcmp( demo.m_map, map ) == 0 )
 				demos[ count++ ] = demo;
 		}
@@ -366,6 +393,7 @@ namespace p2sr {
 	bool Store::cached_response( const char* key, std::string& body, std::int64_t& fetched_at ) const {
 		body.clear( );
 		fetched_at = 0;
+
 		if( !key || !key[ 0 ] || !opened( ) )
 			return false;
 
@@ -373,16 +401,19 @@ namespace p2sr {
 		m_impl->wait_for_writes( );
 
 		const std::lock_guard lock{ m_impl->m_reader_mutex };
+
 		if( !m_impl->m_reader )
 			return false;
 
 		Statement select{ m_impl->m_reader, "select body, fetched_at from board_cache where key = ?" };
 		select.bind( 1, std::string{ key } );
+
 		if( select.step( ) != SQLITE_ROW )
 			return false;
 
 		body       = select.blob( 0 );
 		fetched_at = select.integer( 1 );
+
 		return true;
 	}
 
@@ -395,6 +426,7 @@ namespace p2sr {
 		{
 			const impl_t::mod_key_t name{ mod_id, key };
 			const std::lock_guard   lock{ m_impl->m_mod_mutex };
+
 			if( value )
 				m_impl->m_mod_values[ name ] = value;
 			else
@@ -412,12 +444,14 @@ namespace p2sr {
 
 	bool Store::mod_get( const char* mod_id, const char* key, std::string& value ) const {
 		value.clear( );
+
 		if( !mod_id || !key )
 			return false;
 
 		const impl_t::mod_key_t name{ mod_id, key };
 		const std::lock_guard   lock{ m_impl->m_mod_mutex };
-		const auto              found = m_impl->m_mod_values.find( name );
+
+		const auto found = m_impl->m_mod_values.find( name );
 		if( found == m_impl->m_mod_values.end( ) )
 			return false;
 
@@ -434,10 +468,12 @@ namespace p2sr {
 		std::vector< impl_t::board_time_t > times;
 		{
 			const std::lock_guard lock{ m_impl->m_cache_mutex };
+
 			for( const impl_t::board_time_t& time : m_impl->m_board_pbs )
 				if( time.m_category != category )
 					times.push_back( time );
 		}
+
 		for( std::size_t index = 0; index < count; ++index ) {
 			const board_pb_t& pb = pbs[ index ];
 			if( !pb.m_map[ 0 ] || pb.m_ticks < 0 )
@@ -447,11 +483,13 @@ namespace p2sr {
 			const auto known = std::find_if( times.begin( ), times.end( ), [ & ]( const impl_t::board_time_t& time ) {
 				return time.m_category == category && time.m_map == map;
 			} );
+
 			if( known == times.end( ) )
 				times.push_back( { category, map, pb.m_ticks } );
 			else
 				known->m_ticks = std::min( known->m_ticks, pb.m_ticks );
 		}
+
 		std::sort( times.begin( ), times.end( ),
 		           []( const impl_t::board_time_t& left, const impl_t::board_time_t& right ) {
 			           return left.m_category != right.m_category ? left.m_category < right.m_category
@@ -468,11 +506,13 @@ namespace p2sr {
 				                              return left.m_category == right.m_category && left.m_map == right.m_map &&
 				                                     left.m_ticks == right.m_ticks;
 			                              } );
+
 			if( same )
 				return;
 
 			m_impl->m_board_pbs = std::move( times );
 		}
+
 		m_impl->m_revision.fetch_add( 1, std::memory_order_release );
 	}
 
@@ -484,14 +524,17 @@ namespace p2sr {
 
 		// rows without a chamber, a time or a name are left out.
 		auto data = std::make_unique< impl_t::import_t >( );
+
 		for( std::size_t index = 0; index < pb_count; ++index ) {
 			if( pbs[ index ].m_map[ 0 ] && pbs[ index ].m_ticks >= 0 )
 				data->m_pbs.push_back( pbs[ index ] );
 		}
+
 		for( std::size_t index = 0; index < history_count; ++index ) {
 			if( history[ index ].m_map[ 0 ] && history[ index ].m_ticks >= 0 )
 				data->m_history.push_back( history[ index ] );
 		}
+
 		for( std::size_t index = 0; index < gold_count; ++index ) {
 			if( golds[ index ].m_map[ 0 ] && golds[ index ].m_segment.m_name[ 0 ] &&
 			    golds[ index ].m_segment.m_ticks >= 0 )
@@ -514,14 +557,17 @@ namespace p2sr {
 		// rows without a name or a time are left out, and splits past what a chamber keeps.
 		auto data      = std::make_unique< impl_t::splits_data_t >( );
 		data->m_import = import;
+
 		for( std::size_t index = 0; index < pb_count && data->m_pb_splits.size( ) < max_store_splits; ++index ) {
 			if( pb_splits[ index ].m_name[ 0 ] && pb_splits[ index ].m_ticks >= 0 )
 				data->m_pb_splits.push_back( pb_splits[ index ] );
 		}
+
 		for( std::size_t index = 0; index < gold_count && data->m_golds.size( ) < max_store_splits; ++index ) {
 			if( golds[ index ].m_name[ 0 ] && golds[ index ].m_ticks >= 0 )
 				data->m_golds.push_back( golds[ index ] );
 		}
+
 		for( std::size_t index = 0; index < history_count && data->m_history.size( ) < max_store_history; ++index ) {
 			if( history[ index ].m_ticks >= 0 )
 				data->m_history.push_back( history[ index ] );
@@ -542,6 +588,7 @@ namespace p2sr {
 		data->m_source = source;
 		data->m_attempts.reserve( attempt_count );
 		data->m_splits.reserve( split_count );
+
 		for( std::size_t index = 0; index < attempt_count; ++index ) {
 			imported_attempt_t attempt = attempts[ index ];
 			if( !attempt.m_attempt.m_map[ 0 ] || !attempt.m_attempt.m_category[ 0 ] || attempt.m_attempt.m_ticks < 0 ||

@@ -46,6 +46,7 @@ namespace p2sr::sdk {
 		// a name's case-insensitive symbol, and its case-sensitive one in
 		// case_sensitive; create adds a name that isn't there yet.
 		std::int32_t ( *m_symbol )( void* context, const char* name, bool create, std::int32_t& case_sensitive );
+
 		// the name a case-sensitive symbol stands for; null when unknown.
 		const char* ( *m_name )( void* context, std::int32_t case_sensitive );
 		void* m_context;

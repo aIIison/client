@@ -17,10 +17,12 @@ namespace p2sr::sdk {
 		static constexpr std::size_t unregister_command_slot{ 10 };
 		static constexpr std::size_t find_command_slot{ 13 };
 		static constexpr std::size_t find_var_slot{ 15 };
+
 		// every ConVar set reaches each installed global change callback
 		// (docs/re/coop.md "Coop level timing").
 		static constexpr std::size_t install_global_change_callback_slot{ 19 };
 		static constexpr std::size_t remove_global_change_callback_slot{ 20 };
+
 		// the console's display functions (docs/re/console.md): every
 		// line printed to the console reaches each installed one.
 		static constexpr std::size_t install_console_display_func_slot{ 22 };

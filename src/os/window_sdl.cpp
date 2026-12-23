@@ -28,10 +28,13 @@ namespace p2sr::os {
 
 		std::uint32_t modifiers_from_sdl( std::uint16_t modifiers ) noexcept {
 			std::uint32_t result{ };
+
 			if( modifiers & 0x0003 )
 				result |= modifier_shift;
+
 			if( modifiers & 0x00C0 )
 				result |= modifier_control;
+
 			if( modifiers & 0x0300 )
 				result |= modifier_alt;
 
@@ -49,8 +52,10 @@ namespace p2sr::os {
 	key_t key_from_sdl( std::int32_t keycode ) noexcept {
 		if( keycode >= 'a' && keycode <= 'z' )
 			return static_cast< key_t >( static_cast< int >( key_t::a ) + ( keycode - 'a' ) );
+
 		if( keycode >= '0' && keycode <= '9' )
 			return static_cast< key_t >( static_cast< int >( key_t::digit_0 ) + ( keycode - '0' ) );
+
 		if( keycode >= sdl_scancode_key( 58 ) && keycode <= sdl_scancode_key( 69 ) )
 			return static_cast< key_t >( static_cast< int >( key_t::f1 ) + ( keycode - sdl_scancode_key( 58 ) ) );
 
@@ -106,22 +111,25 @@ namespace p2sr::os {
 		int decode_text( const std::uint8_t* text, input_event_t* events, int capacity ) noexcept {
 			int count = 0;
 			for( std::size_t index = 0; index < 32 && text[ index ] && count < capacity; ) {
-				const std::uint8_t lead   = text[ index ];
-				const std::size_t  length = lead < 0x80             ? 1
-				                            : ( lead >> 5 ) == 0x6  ? 2
-				                            : ( lead >> 4 ) == 0xE  ? 3
-				                            : ( lead >> 3 ) == 0x1E ? 4
-				                                                    : 0;
+				const std::uint8_t lead = text[ index ];
+
+				const std::size_t length = lead < 0x80             ? 1
+				                           : ( lead >> 5 ) == 0x6  ? 2
+				                           : ( lead >> 4 ) == 0xE  ? 3
+				                           : ( lead >> 3 ) == 0x1E ? 4
+				                                                   : 0;
 				if( length == 0 || index + length > 32 )
 					break;
 
 				std::uint32_t code_point = length == 1 ? lead : lead & ( 0x7F >> length );
 				bool          valid      = true;
+
 				for( std::size_t next = 1; next < length; ++next ) {
 					const std::uint8_t part = text[ index + next ];
 					valid                   = valid && ( part & 0xC0 ) == 0x80;
 					code_point              = ( code_point << 6 ) | ( part & 0x3F );
 				}
+
 				if( !valid )
 					break;
 
@@ -130,6 +138,7 @@ namespace p2sr::os {
 				events[ count++ ]       = character;
 				index += length;
 			}
+
 			return count;
 		}
 	}
@@ -138,8 +147,9 @@ namespace p2sr::os {
 		if( !event || !events || capacity <= 0 )
 			return 0;
 
-		const auto*         bytes = static_cast< const std::uint8_t* >( event );
-		const Address       fields{ event };
+		const auto*   bytes = static_cast< const std::uint8_t* >( event );
+		const Address fields{ event };
+
 		const std::uint32_t type = fields.at< std::uint32_t >( 0 );
 		if( type != sdl_window_event && type != sdl_key_down && type != sdl_key_up && type != sdl_text_input &&
 		    type != sdl_mouse_motion && type != sdl_mouse_button_down && type != sdl_mouse_button_up &&
@@ -154,6 +164,7 @@ namespace p2sr::os {
 		case sdl_window_event:
 			if( bytes[ 12 ] != sdl_window_focus_lost )
 				return 0;
+
 			events[ 0 ] = blank( input_kind_t::focus_lost );
 			return 1;
 
@@ -164,6 +175,7 @@ namespace p2sr::os {
 			key.m_key         = key_from_sdl( fields.at< std::int32_t >( 20 ) );
 			key.m_modifiers   = modifiers_from_sdl( fields.at< std::uint16_t >( 24 ) );
 			events[ 0 ]       = key;
+
 			return 1;
 		}
 
@@ -177,6 +189,7 @@ namespace p2sr::os {
 			motion.m_x           = fields.at< std::int32_t >( 20 );
 			motion.m_y           = fields.at< std::int32_t >( 24 );
 			events[ 0 ]          = motion;
+
 			return 1;
 		}
 
@@ -195,6 +208,7 @@ namespace p2sr::os {
 			click.m_x                    = fields.at< std::int32_t >( 20 );
 			click.m_y                    = fields.at< std::int32_t >( 24 );
 			events[ 0 ]                  = click;
+
 			return 1;
 		}
 
@@ -209,6 +223,7 @@ namespace p2sr::os {
 			wheel.m_wheel = static_cast< float >( fields.at< std::uint32_t >( 24 ) == sdl_wheel_flipped ? -notches
 			                                                                                            : notches );
 			events[ 0 ]   = wheel;
+
 			return 1;
 		}
 

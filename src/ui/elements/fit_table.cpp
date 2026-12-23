@@ -25,6 +25,7 @@ namespace p2sr {
 		protected:
 			void OnAttributeChange( const Rml::ElementAttributes& changed ) override {
 				Rml::Element::OnAttributeChange( changed );
+
 				if( changed.count( "rows" ) )
 					fit( );
 			}
@@ -42,6 +43,7 @@ namespace p2sr {
 				const float         ratio   = context ? context->GetDensityIndependentPixelRatio( ) : 1.0f;
 				const std::int32_t  rows    = GetAttribute< int >( "rows", 0 );
 				const float height = GetBox( ).GetSize( Rml::BoxArea::Content ).y / ( ratio > 0.0f ? ratio : 1.0f );
+
 				// before its first layout the list has no height: wait for it.
 				if( height <= 0.0f || ( rows == m_rows && height == m_height ) )
 					return;
@@ -61,8 +63,10 @@ namespace p2sr {
 	table_density_t table_density( std::int32_t rows, float height_dp ) noexcept {
 		if( rows_fit( rows, roomy_row, height_dp ) )
 			return table_density_t::roomy;
+
 		if( rows_fit( rows, regular_row, height_dp ) )
 			return table_density_t::regular;
+
 		return table_density_t::dense;
 	}
 

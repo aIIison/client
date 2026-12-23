@@ -23,6 +23,7 @@ namespace p2sr::tests {
 		timer::live_split_t split( std::int32_t pb_delta ) {
 			timer::live_split_t live{ };
 			live.m_pb_delta = pb_delta;
+
 			return live;
 		}
 
@@ -31,6 +32,7 @@ namespace p2sr::tests {
 			const timer::live_split_t ahead[]{ split( -10 ), split( 20 ) };
 			const timer::live_split_t behind[]{ split( -10 ), split( 31 ) };
 			const timer::live_split_t unknown[]{ split( no_time ) };
+
 			return !behind_pace( 999999, no_time, behind, 2, 30 )  // never without a PB
 			       && !behind_pace( 630, 600, ahead, 2, 30 )       // exactly PB + margin is still in
 			       && behind_pace( 631, 600, nullptr, 0, 30 )      // past it
@@ -70,6 +72,7 @@ namespace p2sr::tests {
 				sources.m_toast = []( void* context, const char* text ) {
 					static_cast< rig_t* >( context )->m_toasts.emplace_back( text );
 				};
+
 				sources.m_toast_context = this;
 				return m_store.open( folder ) && m_config.load( folder ) &&
 				       m_timer.install( { &m_events, &m_store, nullptr } ) && m_restart.install( sources );
@@ -95,8 +98,10 @@ namespace p2sr::tests {
 		bool test_restart( ) {
 			const TempFolder folder{ "restart" };
 			rig_t            rig;
+
 			if( !rig.install( folder.path( ) ) )
 				return false;
+
 			rig.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro3" } );
 
 			// it restarts through restart_level.
@@ -104,22 +109,30 @@ namespace p2sr::tests {
 				return false;
 
 			rig.m_state.m_coop_role = coop_role_t::host;
+
 			if( !rig.m_restart.request( ) || rig.m_commands.back( ) != "mp_restart_level" )
 				return false;
+
 			// a guest (#993): the host's server takes the same command, and
 			// the guest waits for the level to end.
 			rig.m_state.m_coop_role = coop_role_t::guest;
+
 			if( !rig.m_restart.request( ) || rig.m_commands.size( ) != 3 ||
 			    rig.m_commands.back( ) != "mp_restart_level" || !rig.m_restart.waiting( ) )
 				return false;
+
 			rig.m_events.dispatch( level_end_event_t{ "sp_a1_intro3", 1 } );
+
 			if( rig.m_restart.waiting( ) || !rig.m_toasts.empty( ) )
 				return false;
+
 			rig.m_commands.pop_back( );
 			rig.m_state.m_coop_role      = coop_role_t::none;
 			rig.m_state.m_challenge_mode = false;
+
 			if( rig.m_restart.request( ) || rig.m_commands.size( ) != 2 )
 				return false;
+
 			rig.m_state.m_challenge_mode = true;
 
 			// auto-restart: off does nothing; without a PB it never fires.
@@ -130,9 +143,12 @@ namespace p2sr::tests {
 			rig.m_restart.set_auto( true );
 			rig.m_events.dispatch( cm_timer_start_event_t{ 2000 } );
 			rig.frames( 2000, 2630 );  // PB 600 + 30 ticks of margin: not yet
+
 			if( rig.m_restart.auto_restarts( ) != 0 || rig.m_commands.size( ) != 2 )
 				return false;
+
 			rig.frames( 2631, 2700 );  // past it: one restart, not one per frame
+
 			if( rig.m_restart.auto_restarts( ) != 1 || rig.m_commands.size( ) != 3 )
 				return false;
 
@@ -141,6 +157,7 @@ namespace p2sr::tests {
 			rig.m_restart.set_auto( false );
 			rig.m_events.dispatch( cm_timer_start_event_t{ 3000 } );
 			rig.frames( 3000, 3800 );
+
 			return rig.m_restart.auto_restarts( ) == 1 && rig.m_commands.size( ) == 3;
 		}
 
@@ -155,7 +172,8 @@ namespace p2sr::tests {
 			const auto* solo    = fullgame::find_category( "solo", true );
 			const auto* fresh   = fullgame::find_start_choice( "new_game" );
 			const auto* vault   = fullgame::find_start_choice( "vault" );
-			const auto* ride    = fullgame::find_start_choice( "container_ride" );
+
+			const auto* ride = fullgame::find_start_choice( "container_ride" );
 			if( !full || !chapter || !amc || !solo || !fresh || !vault || !ride )
 				return false;
 
@@ -163,6 +181,7 @@ namespace p2sr::tests {
 				return plan.m_kind == kind &&
 				       ( target ? plan.m_target && std::string{ plan.m_target } == target : !plan.m_target );
 			};
+
 			game_state_t chamber{ };
 			copy_text( chamber.m_map, "sp_a1_intro3" );
 			chamber.m_challenge_mode = true;
@@ -170,6 +189,7 @@ namespace p2sr::tests {
 			          is( plan_reset( chamber, nullptr, nullptr ), reset_kind_t::chamber, "restart_level" );
 			chamber.m_coop_role = coop_role_t::host;
 			ok = ok && is( plan_reset( chamber, full, fresh ), reset_kind_t::chamber, "mp_restart_level" );
+
 			// a guest asks the host's server (#993).
 			chamber.m_coop_role = coop_role_t::guest;
 			ok = ok && is( plan_reset( chamber, full, fresh ), reset_kind_t::host_level, "mp_restart_level" ) &&
@@ -182,8 +202,10 @@ namespace p2sr::tests {
 			               fullgame::start_plan( *full, *fresh ).m_map );
 			ok = ok && is( plan_reset( level, full, vault ), reset_kind_t::load_save, "p2sr_vault" );
 			ok = ok && is( plan_reset( level, full, ride ), reset_kind_t::load_save, "p2sr_containerride" );
+
 			// a chapter starts on its first map, whatever the start choice.
 			ok = ok && is( plan_reset( level, chapter, vault ), reset_kind_t::start_map, "sp_a2_laser_intro" );
+
 			// in the menu too: the category starts.
 			const game_state_t menu{ };
 			ok = ok && is( plan_reset( menu, chapter, fresh ), reset_kind_t::start_map, "sp_a2_laser_intro" );
@@ -213,6 +235,7 @@ namespace p2sr::tests {
 			ok = ok && is( plan_reset( coop, amc, fresh, true ), reset_kind_t::host_level, "mp_restart_level" );
 			coop.m_coop_role = coop_role_t::none;
 			ok = ok && is( plan_reset( coop, solo, fresh, true ), reset_kind_t::chamber, "restart_level" );
+
 			return ok && is( plan_reset( menu, chapter, fresh, true ), reset_kind_t::start_map, "sp_a2_laser_intro" );
 		}
 
@@ -234,6 +257,7 @@ namespace p2sr::tests {
 			bool                       m_p2sr_host{ };  // a guest's host runs the client (#993)
 			std::uint32_t              m_asked{ };
 			std::uint32_t              m_resets{ };
+
 			// this player's coop progress, as the game has it (#1376).
 			coop_lobby::coop_progress_t m_progress{ coop_lobby::coop_progress_t::kept };
 
@@ -262,6 +286,7 @@ namespace p2sr::tests {
                                        if( !rig.m_save_there )
                                            return false;
                                        rig.m_loaded.emplace_back( save );
+
                                        return true;
                                    },
 				                                []( void* context, const char* map ) {
@@ -276,6 +301,7 @@ namespace p2sr::tests {
 				                                  []( void* context, const char* name, std::int32_t counter ) {
                                           static_cast< reset_rig_t* >( context )->m_globals.emplace_back(
                                               std::string{ name } + "=" + std::to_string( counter ) );
+
                                           return true;
                                       },
 				                                  this } };
@@ -286,12 +312,15 @@ namespace p2sr::tests {
 				sources.m_ask_host        = []( void* context ) {
                     auto& rig = *static_cast< reset_rig_t* >( context );
                     rig.m_asked += rig.m_p2sr_host ? 1 : 0;
+
                     return rig.m_p2sr_host;
 				};
+
 				sources.m_ask_context = this;
 				sources.m_toast       = []( void* context, const char* text ) {
                     static_cast< reset_rig_t* >( context )->m_toasts.emplace_back( text );
 				};
+
 				sources.m_toast_context = this;
 				return m_store.open( folder ) && m_config.load( folder ) &&
 				       m_timer.install( { &m_events, &m_store, nullptr } ) &&
@@ -312,17 +341,22 @@ namespace p2sr::tests {
 		bool test_fullgame_reset( ) {
 			const TempFolder folder{ "restart_fullgame" };
 			reset_rig_t      rig;
+
 			if( !rig.install( folder.path( ) ) )
 				return false;
 
 			// a chapter 2 run going: the key ends it and starts its first map.
 			copy_text( rig.m_state.m_map, "sp_a2_laser_stairs" );
+
 			if( !rig.m_fullgame.set_category( "sp_ch2", false ) )
 				return false;
+
 			rig.m_fullgame.set_enabled( true );
 			rig.m_fullgame.start( 100 );
+
 			if( rig.m_fullgame.state( ) != timer::timer_state_t::running || !rig.m_restart.request( ) )
 				return false;
+
 			const bool chapter = rig.m_fullgame.state( ) == timer::timer_state_t::idle && rig.m_resets == 1 &&
 			                     rig.m_started == std::vector< std::string >{ "sp_a2_laser_intro" } &&
 			                     rig.m_commands.empty( );
@@ -342,15 +376,20 @@ namespace p2sr::tests {
 			rig.m_state.m_coop_role = coop_role_t::host;
 			rig.m_fullgame.set_category( "coop_c1", false );
 			std::vector< std::string > reset_commands;
+
 			for( const char* command : coop_lobby::reset_progress_commands )
 				reset_commands.emplace_back( command );
+
 			std::vector< std::string > cleared;
+
 			for( const char* name : coop_lobby::reset_progress_globals )
 				cleared.emplace_back( std::string{ name } + "=0" );
+
 			const std::size_t started = rig.m_started.size( );
 			const bool        sent    = rig.m_restart.request( ) && rig.m_restart.resetting( ) &&
 			                  rig.m_commands == reset_commands && rig.m_globals == cleared;
 			rig.frames( 20 );
+
 			// the key again meanwhile resets nothing twice.
 			const bool waits = rig.m_restart.request( ) && rig.m_commands == reset_commands &&
 			                   rig.m_started.size( ) == started;
@@ -359,6 +398,7 @@ namespace p2sr::tests {
 			const bool starts = !rig.m_restart.resetting( ) && rig.m_started.size( ) == started + 1 &&
 			                    rig.m_started.back( ) == "mp_coop_doors";
 			rig.frames( 90 );
+
 			// a level that ends meanwhile takes the start with it.
 			rig.m_progress = coop_lobby::coop_progress_t::kept;
 			rig.m_restart.request( );
@@ -383,13 +423,17 @@ namespace p2sr::tests {
 			                  rig.m_toasts[ 1 ].find( "menu" ) != std::string::npos;
 			rig.m_restart.host_answered( coop::restart_answer_t::refused );
 			const bool once = rig.m_toasts.size( ) == 2;
+
 			// no answer for about a second: told once.
 			rig.m_restart.request( );
+
 			for( std::int32_t frame = 0; frame < 120; ++frame )
 				rig.m_events.dispatch(
 				    frame_event_t{ static_cast< std::uint64_t >( frame ), 1.0f / 60.0f, &rig.m_state } );
+
 			const bool silent = !rig.m_restart.waiting( ) && rig.m_toasts.size( ) == 3 &&
 			                    rig.m_toasts[ 2 ].find( "didn't answer" ) != std::string::npos;
+
 			// done: nothing to say.
 			rig.m_restart.request( );
 			rig.m_restart.host_answered( coop::restart_answer_t::done );
@@ -398,6 +442,7 @@ namespace p2sr::tests {
 			                   rig.m_commands.size( ) == reset_commands.size( ) &&
 			                   rig.m_globals.size( ) == cleared.size( ) &&
 			                   rig.m_fullgame.state( ) == timer::timer_state_t::idle;
+
 			return chapter && vault && missing && host && guest;
 		}
 
@@ -430,6 +475,7 @@ namespace p2sr::tests {
 			const auto same_vector = []( const vector_t& a, const vector_t& b ) {
 				return a.m_x == b.m_x && a.m_y == b.m_y && a.m_z == b.m_z;
 			};
+
 			bool players = read.m_player_count == 2;
 			for( std::size_t index = 0; players && index < 2; ++index ) {
 				const game_restart::player_t& a = read.m_players[ index ];
@@ -437,16 +483,19 @@ namespace p2sr::tests {
 				players = same_vector( a.m_position, b.m_position ) && same_vector( a.m_angles, b.m_angles ) &&
 				          same_vector( a.m_velocity, b.m_velocity );
 			}
+
 			// used once: the file is gone.
 			const bool once = !std::filesystem::exists( std::filesystem::u8path( std::string{ temp.path( ) } + "/" +
 			                                                                     game_restart::file_name ) ) &&
 			                  !game_restart::take( temp.path( ), 1010, read );
+
 			// one from a restart that never started is ignored, and goes too.
 			const bool stale = game_restart::put( temp.path( ), written ) &&
 			                   !game_restart::take( temp.path( ), 1000 + game_restart::max_age_seconds + 1, read ) &&
 			                   !game_restart::take( temp.path( ), 1010, read );
 			game_restart::resume_t junk{ };
 			const bool refused = !game_restart::parse( "{}", junk ) && !game_restart::parse( "not json", junk );
+
 			return same && players && once && stale && refused;
 		}
 
@@ -464,6 +513,7 @@ namespace p2sr::tests {
 			at.m_map           = "sp_a1_intro3";
 			const bool map     = game_restart::plan( at ).m_action == game_restart::action_t::start_map &&
 			                 !game_restart::plan( at ).m_note && !game_restart::plan( at ).m_place;
+
 			// runs start the map from its start; Practice goes back to the spot.
 			at.m_player_count    = 1;
 			const bool run_start = !game_restart::plan( at ).m_place;
@@ -480,6 +530,7 @@ namespace p2sr::tests {
 			const bool split_no_map = game_restart::plan( at ).m_action == game_restart::action_t::main_menu &&
 			                          game_restart::plan( at ).m_note &&
 			                          std::strstr( game_restart::plan( at ).m_note, "Split screen" ) != nullptr;
+
 			return menu && screen && unknown && map && run_start && spot && online && split && split_no_map;
 		}
 
@@ -497,6 +548,7 @@ namespace p2sr::tests {
 				files = files && config.load( temp.path( ) ) &&
 				        config.find( "instant_savestates" ) == invalid_setting && config.save( );
 			}
+
 			std::string text;
 			files = files && read_file( folder + "/" + settings_file_name, text ) &&
 			        text.find( "instant_savestates" ) == std::string::npos &&
@@ -508,6 +560,7 @@ namespace p2sr::tests {
                 ++asked;
                 return answer;
 			};
+
 			const auto choose = [ & ]( bool test_mode, const char* test_answer, game_restart::answer_t given ) {
 				answer = given;
 				return game_restart::choose_at_boot( folder, test_mode, test_answer, ask );
@@ -547,6 +600,7 @@ namespace p2sr::tests {
 			const bool gone = game_restart::take( folder, 1010, into ) && game_restart::mark_instant( folder, false ) &&
 			                  !game_restart::ran_with_instant( folder ) &&
 			                  !choose( false, "", game_restart::answer_t::with ).m_asked && asked == 0;
+
 			return files && silent && marked && answers && tests && restart && gone;
 		}
 

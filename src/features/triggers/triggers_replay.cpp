@@ -50,10 +50,12 @@ namespace p2sr::triggers {
             collector->m_start_tick = tick;
             collector->m_started    = true;
 		};
+
 		listener.m_split = []( void* context, const char* name, std::int32_t tick ) {
 			auto* collector = static_cast< collector_t* >( context );
 			if( collector->m_count >= collector->m_capacity )
 				return;
+
 			split_t& split = collector->m_splits[ collector->m_count++ ];
 			copy_text( split.m_name, sizeof( split.m_name ), name );
 			split.m_ticks = tick - collector->m_start_tick;
@@ -61,6 +63,7 @@ namespace p2sr::triggers {
 
 		Matcher matcher;
 		matcher.listen( listener );
+
 		if( !matcher.set( set, false, category ) )
 			return 0;
 
@@ -68,6 +71,7 @@ namespace p2sr::triggers {
 		game_state_t state{ };
 		state.m_player.m_known = true;
 		std::size_t next{ };
+
 		for( std::size_t index = 0; index < count; ++index ) {
 			// the events up to this point's tick, the ones before the run's
 			// start passed over.
@@ -75,14 +79,17 @@ namespace p2sr::triggers {
 				const replay_event_t& event = events[ next ];
 				if( event.m_tick < points[ 0 ].m_tick )
 					continue;
+
 				if( event.m_rule ) {
 					const rule_t& rule = *event.m_rule;
 					matcher.on_entity_input( { rule.m_target_name.c_str( ), rule.m_class_name.c_str( ),
 					                           rule.m_input_name.c_str( ), rule.m_parameter.c_str( ), event.m_tick } );
-				} else {
+				}
+				else {
 					matcher.on_portal( event.m_player, event.m_portal, event.m_position, event.m_tick );
 				}
 			}
+
 			state.m_tick              = points[ index ].m_tick;
 			state.m_player.m_position = points[ index ].m_position;
 			matcher.on_state( state );

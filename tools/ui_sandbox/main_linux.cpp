@@ -75,14 +75,17 @@ int main( int count, char** arguments ) {
 	sandbox::options_t options = sandbox::parse( count, arguments );
 	if( int exit_code; sandbox::exit_for_usage( options, exit_code ) )
 		return exit_code;
+
 	if( options.m_game.empty( ) ) {
 		const char* game = std::getenv( "P2SR_GAME" );
 		const char* home = std::getenv( "HOME" );
+
 		if( game && game[ 0 ] )
 			options.m_game = game;
 		else if( home && home[ 0 ] )
 			options.m_game = std::string( home ) + "/.local/share/Steam/steamapps/common/Portal 2";
 	}
+
 	sandbox::Sandbox sandbox( options );
 
 	// SDL2 first: DXVK-native needs it (DT_NEEDED) and finds it by soname.
@@ -92,6 +95,7 @@ int main( int count, char** arguments ) {
 	void*             sdl_library = os::load_library( "libSDL2-2.0.so.0" );
 	if( !sdl_library )
 		sdl_library = os::load_library( ( bin + "libSDL2-2.0.so.0" ).c_str( ) );
+
 	if( !sdl_library )
 		return fail( "couldn't load SDL2 (run through the Steam runtime's run.sh): %s", dlerror( ) );
 
@@ -116,6 +120,7 @@ int main( int count, char** arguments ) {
 
 	const std::uint32_t flags = sdl_window_vulkan | sdl_window_resizable |
 	                            ( options.m_hidden ? sdl_window_hidden : sdl_window_shown );
+
 	void* window = sdl.m_create_window( "P2SR UI sandbox", sdl_position_centered, sdl_position_centered,
 	                                    options.m_width, options.m_height, flags );
 	if( !window )
@@ -135,6 +140,7 @@ int main( int count, char** arguments ) {
 	parameters.hDeviceWindow        = reinterpret_cast< HWND >( window );
 	parameters.PresentationInterval = D3DPRESENT_INTERVAL_ONE;
 	IDirect3DDevice9* device{ };
+
 	if( FAILED( direct3d->CreateDevice( D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, parameters.hDeviceWindow,
 	                                    D3DCREATE_HARDWARE_VERTEXPROCESSING | D3DCREATE_FPU_PRESERVE, &parameters,
 	                                    &device ) ) ) {
@@ -154,6 +160,7 @@ int main( int count, char** arguments ) {
 		while( sdl.m_poll_event( event ) ) {
 			std::uint32_t type{ };
 			std::memcpy( &type, event, sizeof( type ) );
+
 			if( type == sdl_quit )
 				quit = true;
 			else if( type == sdl_window_event && event[ 12 ] == sdl_window_resized )

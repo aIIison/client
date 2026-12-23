@@ -80,6 +80,7 @@ namespace p2sr {
 	};
 
 	const char* coop_partner_name( coop_partner_t partner ) noexcept;
+
 	// "host", "guest" or "none".
 	const char* coop_role_name( coop_role_t role ) noexcept;
 
@@ -205,6 +206,7 @@ namespace p2sr {
 	class CoopPartnerTracker {
 	public:
 		static constexpr float stock_after_seconds{ 10.0f };
+
 		// the host reads a guest's setting until this many reads in a row
 		// didn't say P2SR: each read of a setting a stock guest never sent
 		// prints, so after that the guest stays stock until it comes back.
@@ -266,6 +268,7 @@ namespace p2sr {
 		const char*   m_name;
 		std::uint32_t m_bit;
 	};
+
 	inline constexpr client_button_t client_buttons[ client_button_count ]{
 	    { "attack", button_attack },      { "jump", button_jump },
 	    { "duck", button_duck },          { "forward", button_forward },

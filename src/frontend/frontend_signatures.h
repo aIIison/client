@@ -33,12 +33,15 @@ namespace p2sr::game {
 		// interfaces' vtable slots are named in engine/interfaces/match.h. a
 		// null module leaves the lobby off, and the stock coop flow stays.
 		const char* matchmaking_module{ };
+
 		// vstdlib's KeyValues symbol table, through the export that returns
 		// it; its slots are in engine/interfaces/key_values_system.h.
 		const char* key_values_system_export{ };
+
 		// the game's Steam API library; the lobby uses its flat C exports for
 		// invites and the friends list. null: no invites from the lobby.
 		const char* steam_api_module{ };
+
 		// the slots of a Steam callback object (CCallbackBase), which the
 		// lobby builds to hear of invites: Run( data ), Run( data, io_failure,
 		// call ) and GetCallbackSizeBytes( ). their order is the compiler's.

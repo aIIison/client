@@ -41,8 +41,10 @@ namespace p2sr {
 		bool accepts( std::int32_t tick, std::int32_t full_tick, bool arrived ) noexcept {
 			if( !m_waiting || tick < 0 )
 				return true;
+
 			if( full_tick <= 0 || tick != full_tick || !arrived )
 				return false;
+
 			m_waiting = false;
 			return true;
 		}
@@ -94,8 +96,10 @@ namespace p2sr {
 
 		// slot was saved in this game, as refuses( ) has it.
 		void saved( bool online, sdk::INetChannelInfo* channel, std::size_t slot ) noexcept;
+
 		// the server's string tables, right before a load.
 		ServerStringTables string_tables( ) const;
+
 		// a savestate with this guest was loaded: it is sent the loaded world.
 		// tables: what string_tables( ) gave before it.
 		void loaded( sdk::INetChannelInfo* channel, const ServerStringTables& tables );
@@ -119,14 +123,15 @@ namespace p2sr {
 			const void* m_channel;  // null without a guest
 			double      m_since;    // the engine's time it connected at; -1 once its level is over
 		};
+
 		connection_t connection( bool online, sdk::INetChannelInfo* channel ) const noexcept;
 
 		static OnlineGuest* m_instance;
 
-		const game::engine_signatures_t*                   m_signatures{ };
-		const char*                                        m_unavailable{ "savestates can't be used with an online partner in this game" };
-		void*                                              m_acknowledged{ };  // the engine's CGameClient::UpdateAcknowledgedFramecount
-		VmtHook                                            m_acknowledged_hook;
+		const game::engine_signatures_t* m_signatures{ };
+		const char* m_unavailable{ "savestates can't be used with an online partner in this game" };
+		void*       m_acknowledged{ };  // the engine's CGameClient::UpdateAcknowledgedFramecount
+		VmtHook     m_acknowledged_hook;
 		sdk::INetworkStringTableContainer*                 m_tables{ };
 		const void*                                        m_loaded_client{ };
 		ConfirmedTicks                                     m_ticks;

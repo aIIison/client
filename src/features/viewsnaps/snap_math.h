@@ -72,11 +72,14 @@ namespace p2sr::viewsnaps {
 	// pitch down, yaw the shorter way round.
 	inline view_t step_turn( const snap_step_t& step ) noexcept {
 		view_t turn;
+
 		if( step.m_lock != axis_lock_t::yaw_only )
 			turn.m_pitch = static_cast< float >( static_cast< double >( clamp_pitch( step.m_to_pitch ) ) -
 			                                     clamp_pitch( step.m_from_pitch ) );
+
 		if( step.m_lock != axis_lock_t::pitch_only )
 			turn.m_yaw = static_cast< float >( yaw_change( step.m_from_yaw, step.m_to_yaw ) );
+
 		return turn;
 	}
 
@@ -92,7 +95,8 @@ namespace p2sr::viewsnaps {
 	// nothing to set, for a sensitivity or step that isn't finite and positive.
 	inline bool snap_values( const snap_step_t& step, float player_sensitivity, std::uint32_t row_divider,
 	                         snap_values_t& out ) noexcept {
-		out               = { };
+		out = { };
+
 		const bool finite = std::isfinite( step.m_from_pitch ) && std::isfinite( step.m_from_yaw ) &&
 		                    std::isfinite( step.m_to_pitch ) && std::isfinite( step.m_to_yaw ) &&
 		                    std::isfinite( step.m_turn );
@@ -105,9 +109,11 @@ namespace p2sr::viewsnaps {
 		case snap_kind_t::fixed:
 			if( step.m_to_pitch < 0.0f || step.m_to_yaw < 0.0f )
 				return false;
+
 			out.m_sensitivity = step.m_to_pitch;
 			out.m_yaw         = step.m_to_yaw;
 			out.m_divider     = divider;
+
 			return true;
 
 		case snap_kind_t::turn: {
@@ -119,6 +125,7 @@ namespace p2sr::viewsnaps {
 			out.m_sensitivity = held_sensitivity;
 			out.m_yaw         = static_cast< float >( turn / held_sensitivity );
 			out.m_divider     = divider;
+
 			return true;
 		}
 
@@ -139,16 +146,20 @@ namespace p2sr::viewsnaps {
 		const bool   pitch_held = step.m_lock == axis_lock_t::yaw_only;
 		const double size       = step.m_turn > 0.0f ? step.m_turn : default_mini_size;
 		const double steps_from = mini && pitch == 0.0 && !pitch_held ? yaw : pitch;
+
 		// srconfigs' angles are decimal text; ours are floats, whose last bit
 		// mustn't add a count: 90.0000076 / 2 is 45 counts, as 90 / 2 is.
 		const auto counts_for = [ size ]( double turn ) {
 			return std::fmax( 1.0, std::ceil( std::fabs( turn ) / size - 1e-4 ) );
 		};
+
 		double vertical   = 1.0;
 		double horizontal = 1.0;
+
 		if( mini && pitch_held ) {
 			horizontal = counts_for( yaw );
-		} else if( mini && steps_from != 0.0 ) {
+		}
+		else if( mini && steps_from != 0.0 ) {
 			vertical   = counts_for( steps_from );
 			horizontal = std::fmax( 1.0, std::round( std::fabs( yaw * vertical / steps_from ) ) );
 		}
@@ -178,6 +189,7 @@ namespace p2sr::viewsnaps {
 		const double own_y = std::fabs( static_cast< double >( own_sensitivity ) * default_turn );
 		const double x     = std::fabs( static_cast< double >( values.m_sensitivity ) * values.m_yaw );
 		const double y     = std::fabs( static_cast< double >( values.m_sensitivity ) * default_turn );
+
 		return { own_x > 0.0 && std::isfinite( x / own_x ) ? divider_for( x / own_x ) : 1u,
 		         own_y > 0.0 && std::isfinite( y / own_y ) ? divider_for( y / own_y ) : 1u };
 	}
@@ -196,14 +208,18 @@ namespace p2sr::viewsnaps {
 	inline axis_dividers_t snap_dividers( const snap_step_t& step, const snap_values_t& values, float own_sensitivity,
 	                                      float own_yaw, bool auto_divider ) noexcept {
 		const double own = static_cast< double >( own_sensitivity );
+
 		if( auto_divider ) {
 			axis_dividers_t dividers = auto_dividers( values, own_sensitivity, own_yaw );
+
 			if( step.m_kind != snap_kind_t::fixed && values.m_sensitivity <= held_sensitivity )
 				dividers.m_y = std::max( dividers.m_x, values.m_divider );
+
 			return dividers;
 		}
 
 		std::uint32_t divider = values.m_divider;
+
 		if( step.m_kind == snap_kind_t::turn && own > 0.0 )
 			divider = divider_for( static_cast< double >( values.m_sensitivity ) * values.m_yaw /
 			                       ( static_cast< double >( default_turn ) * own ) );
@@ -212,6 +228,7 @@ namespace p2sr::viewsnaps {
 			    auto_dividers( values, own_sensitivity, own_yaw ).m_x;  // pitch held: the yaw at the player's speed
 		else if( step.m_kind == snap_kind_t::mini && own > 0.0 )
 			divider = divider_for( values.m_sensitivity / own );
+
 		return { divider, divider };
 	}
 

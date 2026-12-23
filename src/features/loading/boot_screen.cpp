@@ -68,11 +68,13 @@ namespace p2sr::loading {
 		remove( );
 		m_sources = sources;
 		Ui& ui    = *m_sources.m_ui;
-		m_model   = ui.create_model( model_name );
+
+		m_model = ui.create_model( model_name );
 		if( m_model == invalid_model )
 			return false;
 
 		std::snprintf( m_caption, sizeof( m_caption ), "%s", caption ? caption : "" );
+
 		m_installed = ui.bind_decimal( m_model, "bar", &m_bar ) &&
 		              ui.bind_text( m_model, "caption", m_caption, sizeof( m_caption ) ) &&
 		              ui.add_screen( screen_id, document ) &&
@@ -84,6 +86,7 @@ namespace p2sr::loading {
 		m_start_us = steady_us( );
 		m_motion.start( 0.0f, m_start_us );
 		m_motion.reach( 0.0f, static_cast< float >( next_boot_percent( 0 ) ), m_start_us );
+
 		if( m_open && m_sources.m_presents )
 			m_sources.m_presents( m_sources.m_context, true );
 
@@ -92,12 +95,15 @@ namespace p2sr::loading {
 
 	void BootScreen::remove( ) {
 		close_cover( );
+
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
+
 		if( m_sources.m_ui && m_model != invalid_model ) {
 			m_sources.m_ui->close( screen_id );
 			m_sources.m_ui->destroy_model( m_model );
 		}
+
 		m_model         = invalid_model;
 		m_open          = false;
 		m_installed     = false;
@@ -131,6 +137,7 @@ namespace p2sr::loading {
 			return;
 
 		m_cover_open = false;
+
 		if( m_sources.m_close_cover )
 			m_sources.m_close_cover( m_sources.m_context );
 	}
@@ -147,6 +154,7 @@ namespace p2sr::loading {
 		advance( now, m_motion.due( now ) && m_sources.m_presents_seen
 		                  ? m_sources.m_presents_seen( m_sources.m_context )
 		                  : uncounted_presents );
+
 		// the cover goes after the second present: by then the first is
 		// on screen, whatever the swap chain still had queued.
 		if( m_sources.m_present && m_sources.m_present( m_sources.m_context ) && ++m_presents >= 2 )
@@ -184,6 +192,7 @@ namespace p2sr::loading {
 		m_sources.m_ui->close( screen_id );
 		m_open = false;
 		m_sources.m_events->remove_listener< frame_event_t >( &on_frame, this );
+
 		if( m_sources.m_closed )
 			m_sources.m_closed( m_sources.m_context, steady_us( ) - m_start_us );
 	}
@@ -202,24 +211,31 @@ namespace p2sr::loading {
 		// cover goes at the next.
 		if( screen->m_framed )
 			screen->close_cover( );
+
 		if( !screen->m_framed ) {
 			screen->take_cover( );
 			screen->m_framed = true;
+
 			if( screen->m_sources.m_presents )
 				screen->m_sources.m_presents( screen->m_sources.m_context, false );
+
 			screen->set_progress( first_frame_percent, now );
 			screen->advance( now, uncounted_presents );
+
 			return;
 		}
 
 		screen->m_frame_seconds += event.m_frame_time;
 		const bool ready       = !screen->m_sources.m_ready || screen->m_sources.m_ready( screen->m_sources.m_context );
 		screen->m_ready_frames = ready ? screen->m_ready_frames + 1 : 0;
+
 		if( ready ) {
 			screen->set_progress( ready_percent, now );
 			screen->m_motion.finish( now );
 		}
+
 		screen->advance( now, uncounted_presents );
+
 		if( ( screen->m_ready_frames >= ready_frames && screen->m_motion.full( ) ) ||
 		    screen->m_frame_seconds >= give_up_seconds )
 			screen->close( );
@@ -234,6 +250,7 @@ namespace p2sr::loading {
 		m_ui     = &ui;
 		m_events = &events;
 		m_model  = ui.create_model( model_name );
+
 		return m_model != invalid_model && ui.bind_decimal( m_model, "bar", &m_bar ) &&
 		       ui.bind_text( m_model, "caption", m_caption, sizeof( m_caption ) ) &&
 		       ui.add_screen( screen_id, document );
@@ -241,8 +258,10 @@ namespace p2sr::loading {
 
 	void SwitchingScreen::remove( ) {
 		close( );
+
 		if( m_ui && m_model != invalid_model )
 			m_ui->destroy_model( m_model );
+
 		m_model  = invalid_model;
 		m_ui     = nullptr;
 		m_events = nullptr;
@@ -255,9 +274,11 @@ namespace p2sr::loading {
 		std::snprintf( m_caption, sizeof( m_caption ), "%s", caption ? caption : "" );
 		m_seconds = 0.0f;
 		m_ui->dirty_all( m_model );
+
 		m_open = m_ui->open( screen_id ) && m_events->add_listener< frame_event_t >( &on_frame, this );
 		if( !m_open )
 			m_ui->close( screen_id );
+
 		return m_open;
 	}
 

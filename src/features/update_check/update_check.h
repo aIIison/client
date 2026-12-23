@@ -116,6 +116,7 @@ namespace p2sr::update_check {
 		std::string    m_latest;         // the latest release's version, without the v; empty when unknown
 		std::string    m_page;           // its release page (https), empty when unknown
 		std::string    m_problem;        // why the releases couldn't be read, for p2sr_status
+
 		// why m_latest isn't installing itself, in the player's words; empty when it is or may not
 		std::string m_install_problem;
 		std::string
@@ -234,6 +235,7 @@ namespace p2sr::update_check {
 		static constexpr const char* setting_name{ "update_check" };
 		static constexpr const char* prereleases_setting{ "update_prereleases" };
 		static constexpr const char* install_setting{ "update_install" };
+
 		// config.ini only, read in test mode (-p2sr_test): another releases
 		// address for a game test's local stub, and the public key (64 hex
 		// digits) its test package is signed with. the '.' keeps them off
@@ -247,6 +249,7 @@ namespace p2sr::update_check {
 			Config*              m_config;
 			Ui*                  m_ui;     // the toast; null in tests
 			settings::AboutPage* m_about;  // the About line; may be null
+
 			// the Updates heading's install button on a development build; null: none.
 			settings::SettingsScreen* m_settings;
 			const char*               m_user_data;
@@ -257,6 +260,7 @@ namespace p2sr::update_check {
 			fetch_fn_t                m_fetch;  // null: os::http_get
 			void*                     m_fetch_context;
 			std::int64_t              m_now;  // unix seconds
+
 			// one log line when the answer arrives (console_print_line's shape); may be null.
 			void ( *m_log )( void* context, const char* line );
 		};

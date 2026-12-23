@@ -40,6 +40,7 @@ namespace p2sr {
 		                                         const std::uint8_t* block, std::uint64_t counter, std::uint32_t length,
 		                                         std::uint32_t flags ) noexcept {
 			std::uint32_t message[ 16 ];
+
 			for( int index = 0; index < 16; ++index )
 				message[ index ] = std::uint32_t{ block[ index * 4 ] } | std::uint32_t{ block[ index * 4 + 1 ] } << 8 |
 				                   std::uint32_t{ block[ index * 4 + 2 ] } << 16 |
@@ -61,6 +62,7 @@ namespace p2sr {
 			                           static_cast< std::uint32_t >( counter >> 32 ),
 			                           length,
 			                           flags };
+
 			for( int round = 0; round < 7; ++round ) {
 				mix( state, 0, 4, 8, 12, message[ 0 ], message[ 1 ] );
 				mix( state, 1, 5, 9, 13, message[ 2 ], message[ 3 ] );
@@ -71,15 +73,19 @@ namespace p2sr {
 				mix( state, 2, 7, 8, 13, message[ 12 ], message[ 13 ] );
 				mix( state, 3, 4, 9, 14, message[ 14 ], message[ 15 ] );
 				std::uint32_t permuted[ 16 ];
+
 				for( int index = 0; index < 16; ++index )
 					permuted[ index ] = message[ permutation[ index ] ];
+
 				for( int index = 0; index < 16; ++index )
 					message[ index ] = permuted[ index ];
 			}
 
 			std::array< std::uint32_t, 8 > out{ };
+
 			for( std::size_t index = 0; index < 8; ++index )
 				out[ index ] = state[ index ] ^ state[ index + 8 ];
+
 			return out;
 		}
 
@@ -87,11 +93,14 @@ namespace p2sr {
 		std::array< std::uint8_t, block_size > parent_block( const std::array< std::uint32_t, 8 >& left,
 		                                                     const std::array< std::uint32_t, 8 >& right ) noexcept {
 			std::array< std::uint8_t, block_size > block{ };
+
 			for( std::size_t index = 0; index < 16; ++index ) {
 				const std::uint32_t word = index < 8 ? left[ index ] : right[ index - 8 ];
+
 				for( std::size_t byte = 0; byte < 4; ++byte )
 					block[ index * 4 + byte ] = static_cast< std::uint8_t >( word >> ( byte * 8 ) );
 			}
+
 			return block;
 		}
 	}
@@ -118,6 +127,7 @@ namespace p2sr {
 			node             = compress( iv, block.data( ), 0, block_size, parent );
 			chunks >>= 1;
 		}
+
 		m_stack[ m_stack_size++ ] = node;
 	}
 
@@ -132,6 +142,7 @@ namespace p2sr {
 				m_chaining    = iv;
 				m_blocks_done = 0;
 			}
+
 			// a full block with more to come isn't the chunk's last.
 			if( m_block_used == block_size )
 				compress_block( false );
@@ -139,6 +150,7 @@ namespace p2sr {
 			const std::size_t take = size < block_size - m_block_used ? size : block_size - m_block_used;
 			for( std::size_t index = 0; index < take; ++index )
 				m_block[ m_block_used + index ] = bytes[ index ];
+
 			m_block_used += take;
 			bytes += take;
 			size -= take;
@@ -150,22 +162,27 @@ namespace p2sr {
 		// the newest: whichever node is compressed last is the root.
 		const std::uint32_t chunk_flags = ( m_blocks_done == 0 ? chunk_start : 0u ) | chunk_end;
 		words_t             out{ };
+
 		if( m_stack_size == 0 ) {
 			out = compress( m_chaining, m_block.data( ), m_chunk, static_cast< std::uint32_t >( m_block_used ),
 			                chunk_flags | root );
-		} else {
+		}
+		else {
 			words_t node = compress( m_chaining, m_block.data( ), m_chunk, static_cast< std::uint32_t >( m_block_used ),
 			                         chunk_flags );
+
 			for( std::size_t index = m_stack_size; index-- > 0; ) {
 				const auto block = parent_block( m_stack[ index ], node );
 				node             = compress( iv, block.data( ), 0, block_size, parent | ( index == 0 ? root : 0u ) );
 			}
+
 			out = node;
 		}
 
 		blake3_digest_t digest{ };
 		for( std::size_t index = 0; index < digest.size( ); ++index )
 			digest[ index ] = static_cast< std::uint8_t >( out[ index / 4 ] >> ( ( index % 4 ) * 8 ) );
+
 		return digest;
 	}
 
@@ -173,6 +190,7 @@ namespace p2sr {
 		constexpr char digits[]{ "0123456789abcdef" };
 		std::string    hex;
 		hex.reserve( digest.size( ) * 2 );
+
 		for( const std::uint8_t byte : digest ) {
 			hex += digits[ byte >> 4 ];
 			hex += digits[ byte & 0xf ];
@@ -191,6 +209,7 @@ namespace p2sr {
 		char   buffer[ 64 * 1024 ];
 		while( file.read( buffer, sizeof( buffer ) ) || file.gcount( ) > 0 )
 			hash.update( buffer, static_cast< std::size_t >( file.gcount( ) ) );
+
 		if( file.bad( ) )
 			return false;
 

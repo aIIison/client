@@ -121,6 +121,7 @@ namespace p2sr::sdk {
 			call_virtual< void, unsigned long, wchar_t, wchar_t, wchar_t, float&, float&, float& >(
 			    this, get_kerned_char_width_slot, font, character, previous, next, result.advance, result.before,
 			    result.after );
+
 			return result;
 		}
 
@@ -129,6 +130,7 @@ namespace p2sr::sdk {
 			using function_t = int( P2SR_CDECL* )( void*, unsigned long, int, int, int, int, int, int, const char*,
 			                                       ... );
 			auto target      = DrawColoredTextAddress( ).as< function_t >( );
+
 			return target( this, font, x, y, red, green, blue, alpha, "%s", text );
 		}
 

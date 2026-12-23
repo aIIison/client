@@ -34,13 +34,16 @@ namespace p2sr::preflight {
 		feature_values_t  m_values;
 		feature_flags_t   m_available;
 		bool              m_mods_next_off;  // every unverified mod is switched off: gone from the next start
+
 		// the modpack Run mode doesn't allow is switched off and on its way out: gone when the map ends
 		bool m_modpacks_leaving;
 		char m_modpack[ 64 ]{ };  // the first mounted modpack Run mode doesn't allow
+
 		// the value of each run_mode::rules[] entry, for those the badge's
 		// m_rules names, and its value as the game started it (NaN: unknown).
 		std::array< float, run_mode::rule_count > m_rule_values;
 		std::array< float, run_mode::rule_count > m_rule_starts;
+
 		// what a start doesn't clear of the run so far: it goes on with
 		// that run, a development command's effect is still on, or the coop
 		// session keeps its own cheat mark.

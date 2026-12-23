@@ -13,12 +13,15 @@ namespace p2sr::triggers {
 			if( !value || value->m_type == json::type_t::null ) {
 				if( required )
 					error = std::string( "missing \"" ) + key + "\"";
+
 				return !required;
 			}
+
 			if( value->m_type != json::type_t::string ) {
 				error = std::string( "\"" ) + key + "\" must be text";
 				return false;
 			}
+
 			out = value->m_text;
 			return true;
 		}
@@ -29,14 +32,18 @@ namespace p2sr::triggers {
 				error = std::string( "\"" ) + key + "\" must be three numbers";
 				return false;
 			}
+
 			float* parts[]{ &out.m_x, &out.m_y, &out.m_z };
+
 			for( std::size_t index = 0; index < 3; ++index ) {
 				if( value->m_items[ index ].m_type != json::type_t::number ) {
 					error = std::string( "\"" ) + key + "\" must be three numbers";
 					return false;
 				}
+
 				*parts[ index ] = static_cast< float >( value->m_items[ index ].m_number );
 			}
+
 			return true;
 		}
 
@@ -44,10 +51,12 @@ namespace p2sr::triggers {
 			const json::value_t* value = json::member( object, key );
 			if( !value )
 				return true;
+
 			if( value->m_type != json::type_t::number || !value->m_integral ) {
 				error = std::string( "\"" ) + key + "\" must be a whole number";
 				return false;
 			}
+
 			out = static_cast< std::int32_t >( value->m_integer );
 			return true;
 		}
@@ -59,19 +68,23 @@ namespace p2sr::triggers {
 			}
 
 			std::string kind, action;
+
 			if( !read_string( object, "name", rule.m_name, true, error ) ||
 			    !read_string( object, "kind", kind, true, error ) ||
 			    !read_string( object, "action", action, false, error ) )
 				return false;
+
 			if( !parse_kind( kind.c_str( ), rule.m_kind ) ) {
 				error = "unknown kind \"" + kind + "\"";
 				return false;
 			}
+
 			if( !action.empty( ) &&
 			    ( !parse_action( action.c_str( ), rule.m_action ) || rule.m_action == action_t::inherit ) ) {
 				error = "unknown action \"" + action + "\"";
 				return false;
 			}
+
 			if( !read_integer( object, "player", rule.m_player, error ) ||
 			    !read_string( object, "after", rule.m_after, false, error ) )
 				return false;
@@ -82,6 +95,7 @@ namespace p2sr::triggers {
 					error = "\"cycle\" must be [start, every]";
 					return false;
 				}
+
 				rule.m_cycle_start = static_cast< std::int32_t >( cycle->m_items[ 0 ].m_integer );
 				rule.m_cycle_every = static_cast< std::int32_t >( cycle->m_items[ 1 ].m_integer );
 			}
@@ -93,6 +107,7 @@ namespace p2sr::triggers {
 				    !read_string( object, "input", rule.m_input_name, true, error ) ||
 				    !read_string( object, "parameter", rule.m_parameter, false, error ) )
 					return false;
+
 				rule.m_has_parameter = json::member( object, "parameter" ) != nullptr;
 				break;
 
@@ -102,23 +117,29 @@ namespace p2sr::triggers {
 				if( !read_vector( object, "center", rule.m_zone.m_center, error ) ||
 				    !read_vector( object, "size", rule.m_zone.m_size, error ) )
 					return false;
+
 				const json::value_t* angle = json::member( object, "angle" );
 				if( angle && angle->m_type != json::type_t::number ) {
 					error = "\"angle\" must be a number";
 					return false;
 				}
+
 				rule.m_zone.m_angle = angle ? static_cast< float >( angle->m_number ) : 0.0f;
 
 				std::string portal;
+
 				if( !read_string( object, "portal", portal, false, error ) )
 					return false;
+
 				if( !portal.empty( ) ) {
 					if( portal != "blue" && portal != "orange" ) {
 						error = "\"portal\" must be \"blue\" or \"orange\"";
 						return false;
 					}
+
 					rule.m_portal = portal == "blue" ? 0 : 1;
 				}
+
 				break;
 			}
 
@@ -146,10 +167,12 @@ namespace p2sr::triggers {
 		set = { };
 		json::value_t root;
 		std::string   parse_error;
+
 		if( !json::parse( text, size, root, &parse_error ) ) {
 			error = "not valid JSON: " + parse_error;
 			return false;
 		}
+
 		if( root.m_type != json::type_t::object ) {
 			error = "the file must hold one object";
 			return false;
@@ -159,6 +182,7 @@ namespace p2sr::triggers {
 		if( !read_integer( root, "version", set.m_version, error ) ||
 		    !read_string( root, "name", set.m_name, true, error ) )
 			return false;
+
 		if( set.m_version > format_version ) {
 			error = "made by a newer client (version " + std::to_string( set.m_version ) + ")";
 			return false;
@@ -169,17 +193,20 @@ namespace p2sr::triggers {
 			error = "\"maps\" must be a list of map names";
 			return false;
 		}
+
 		for( const json::value_t& map : maps->m_items ) {
 			if( map.m_type != json::type_t::string || map.m_text.empty( ) ) {
 				error = "\"maps\" must be a list of map names";
 				return false;
 			}
+
 			set.m_maps.push_back( map.m_text );
 		}
 
 		std::string action = "split";
 		if( !read_string( root, "default_action", action, false, error ) )
 			return false;
+
 		if( !parse_action( action.c_str( ), set.m_default_action ) ) {
 			error = "unknown default action \"" + action + "\"";
 			return false;
@@ -191,14 +218,17 @@ namespace p2sr::triggers {
 					error = "\"coop\" must be true or false";
 					return false;
 				}
+
 				set.m_conditions.m_coop = coop->m_boolean ? 1 : 0;
 			}
+
 			if( const json::value_t* categories = json::member( *conditions, "categories" ) ) {
 				for( const json::value_t& category : categories->m_items ) {
 					if( category.m_type != json::type_t::string ) {
 						error = "\"categories\" must be a list of names";
 						return false;
 					}
+
 					set.m_conditions.m_categories.push_back( category.m_text );
 				}
 			}
@@ -216,12 +246,15 @@ namespace p2sr::triggers {
 			error = "\"rules\" must be a list";
 			return false;
 		}
+
 		for( std::size_t index = 0; index < rules->m_items.size( ); ++index ) {
 			rule_t rule;
+
 			if( !read_rule( rules->m_items[ index ], rule, error ) ) {
 				error = "rule " + std::to_string( index + 1 ) + ": " + error;
 				return false;
 			}
+
 			set.m_rules.push_back( std::move( rule ) );
 		}
 
@@ -233,9 +266,11 @@ namespace p2sr::triggers {
 		out += "  \"version\": " + std::to_string( set.m_version ) + ",\n";
 		out += "  \"name\": " + json::quoted( set.m_name ) + ",\n";
 		out += "  \"maps\": [";
+
 		for( std::size_t index = 0; index < set.m_maps.size( ); ++index )
 			out += ( index ? ", " : " " ) + json::quoted( set.m_maps[ index ] ) +
 			       ( index + 1 == set.m_maps.size( ) ? " " : "" );
+
 		out += "],\n";
 		out += "  \"default_action\": " + json::quoted( action_name( set.m_default_action ) ) + ",\n";
 
@@ -243,17 +278,22 @@ namespace p2sr::triggers {
 		if( has_conditions ) {
 			out += "  \"conditions\": {";
 			bool first = true;
+
 			if( set.m_conditions.m_coop != -1 ) {
 				out += std::string( " \"coop\": " ) + ( set.m_conditions.m_coop ? "true" : "false" );
 				first = false;
 			}
+
 			if( !set.m_conditions.m_categories.empty( ) ) {
 				out += std::string( first ? " " : ", " ) + "\"categories\": [";
+
 				for( std::size_t index = 0; index < set.m_conditions.m_categories.size( ); ++index )
 					out += ( index ? ", " : " " ) + json::quoted( set.m_conditions.m_categories[ index ] ) +
 					       ( index + 1 == set.m_conditions.m_categories.size( ) ? " " : "" );
+
 				out += "]";
 			}
+
 			out += " },\n";
 		}
 
@@ -263,10 +303,12 @@ namespace p2sr::triggers {
 			       ", \"file\": " + json::quoted( set.m_source.m_file ) + " },\n";
 
 		out += "  \"rules\": [\n";
+
 		for( std::size_t index = 0; index < set.m_rules.size( ); ++index ) {
 			const rule_t& rule = set.m_rules[ index ];
 			out += "    { \"name\": " + json::quoted( rule.m_name ) +
 			       ", \"kind\": " + json::quoted( kind_name( rule.m_kind ) );
+
 			if( rule.m_action != action_t::inherit )
 				out += ", \"action\": " + json::quoted( action_name( rule.m_action ) );
 
@@ -274,11 +316,15 @@ namespace p2sr::triggers {
 			case rule_kind_t::entity:
 				if( !rule.m_target_name.empty( ) )
 					out += ", \"target_name\": " + json::quoted( rule.m_target_name );
+
 				if( !rule.m_class_name.empty( ) )
 					out += ", \"class_name\": " + json::quoted( rule.m_class_name );
+
 				out += ", \"input\": " + json::quoted( rule.m_input_name );
+
 				if( rule.m_has_parameter )
 					out += ", \"parameter\": " + json::quoted( rule.m_parameter );
+
 				break;
 			case rule_kind_t::zone:
 			case rule_kind_t::portal:
@@ -286,8 +332,10 @@ namespace p2sr::triggers {
 				out += ", \"center\": " + vector_text( rule.m_zone.m_center ) +
 				       ", \"size\": " + vector_text( rule.m_zone.m_size ) +
 				       ", \"angle\": " + format_decimal( rule.m_zone.m_angle );
+
 				if( rule.m_portal != -1 )
 					out += std::string( ", \"portal\": " ) + ( rule.m_portal == 0 ? "\"blue\"" : "\"orange\"" );
+
 				break;
 			default:
 				break;
@@ -295,13 +343,17 @@ namespace p2sr::triggers {
 
 			if( rule.m_player != -1 )
 				out += ", \"player\": " + std::to_string( rule.m_player );
+
 			if( !rule.m_after.empty( ) )
 				out += ", \"after\": " + json::quoted( rule.m_after );
+
 			if( rule.m_cycle_every != 0 )
 				out += ", \"cycle\": [ " + std::to_string( rule.m_cycle_start ) + ", " +
 				       std::to_string( rule.m_cycle_every ) + " ]";
+
 			out += index + 1 == set.m_rules.size( ) ? " }\n" : " },\n";
 		}
+
 		out += "  ]\n}\n";
 
 		return out;
@@ -317,12 +369,14 @@ namespace p2sr::triggers {
 
 	bool load_for_map( const char* user_data, const char* map, trigger_set_t& set, std::string& error ) {
 		error.clear( );
+
 		if( !user_data || !user_data[ 0 ] || !map || !map[ 0 ] )
 			return false;
 
 		// the player's own file wins over the base set for this map.
 		for( const std::string& path : { user_path( user_data, map ), base_path( user_data, map ) } ) {
 			std::string text;
+
 			if( !read_file( path, text ) )
 				continue;
 
@@ -330,6 +384,7 @@ namespace p2sr::triggers {
 				error = path + ": " + error;
 				return false;
 			}
+
 			return true;
 		}
 

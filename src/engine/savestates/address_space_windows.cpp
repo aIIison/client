@@ -18,12 +18,14 @@ namespace p2sr::savestates::address_space {
 		// ntdll's exports (docs/re/savestates.md "The engine's own
 		// reservations"): NTSTATUS NTAPI ( process, base*, zero bits, size*,
 		// type, protection ) and ( process, base*, size*, type ).
-		using allocate_fn_t = long( P2SR_STDCALL* )( void* process, void** base, std::uintptr_t zero_bits, std::size_t* size, unsigned long type, unsigned long protection );
-		using free_fn_t     = long( P2SR_STDCALL* )( void* process, void** base, std::size_t* size, unsigned long type );
+		using allocate_fn_t = long( P2SR_STDCALL* )( void* process, void** base, std::uintptr_t zero_bits,
+		                                             std::size_t* size, unsigned long type, unsigned long protection );
+		using free_fn_t = long( P2SR_STDCALL* )( void* process, void** base, std::size_t* size, unsigned long type );
 
 		constexpr unsigned long mem_reserve{ 0x2000 };
 		constexpr unsigned long mem_release{ 0x8000 };
 		void* const             current_process{ reinterpret_cast< void* >( -1 ) };
+
 		// reservations under the allocation granularity don't count.
 		constexpr std::size_t min_reservation{ 0x10000 };
 
@@ -52,6 +54,7 @@ namespace p2sr::savestates::address_space {
 			}
 
 			g_reservations[ count ] = reservation_t{ base, size };
+
 			// the entry is whole before readers see it.
 			g_count.store( count + 1 );
 		}
@@ -63,6 +66,7 @@ namespace p2sr::savestates::address_space {
 			const long count = g_count.load( );
 			for( long index = 0; index < count && !found; ++index )
 				found = g_reservations[ index ].m_base == base;
+
 			if( !found )
 				return;
 
@@ -77,17 +81,23 @@ namespace p2sr::savestates::address_space {
 			}
 		}
 
-		long P2SR_STDCALL allocate( void* process, void** base, std::uintptr_t zero_bits, std::size_t* size, unsigned long type, unsigned long protection ) {
-			const long status = reinterpret_cast< allocate_fn_t >( g_allocate.trampoline( ) )( process, base, zero_bits, size, type, protection );
+		long P2SR_STDCALL allocate( void* process, void** base, std::uintptr_t zero_bits, std::size_t* size,
+		                            unsigned long type, unsigned long protection ) {
+			const long status = reinterpret_cast< allocate_fn_t >( g_allocate.trampoline( ) )( process, base, zero_bits,
+			                                                                                   size, type, protection );
+
 			// any protection: the hunk reserves no-access and commits read-write later.
-			if( status >= 0 && ( type & mem_reserve ) && process == current_process && base && *base && size && *size >= min_reservation && call_site::game_caller( ) )
+			if( status >= 0 && ( type & mem_reserve ) && process == current_process && base && *base && size &&
+			    *size >= min_reservation && call_site::game_caller( ) )
 				add( reinterpret_cast< std::uintptr_t >( *base ), *size );
+
 			return status;
 		}
 
 		long P2SR_STDCALL release( void* process, void** base, std::size_t* size, unsigned long type ) {
 			if( ( type & mem_release ) && process == current_process && base && *base )
 				remove( reinterpret_cast< std::uintptr_t >( *base ) );
+
 			return reinterpret_cast< free_fn_t >( g_free.trampoline( ) )( process, base, size, type );
 		}
 
@@ -95,14 +105,17 @@ namespace p2sr::savestates::address_space {
 
 	bool install( const char* modules ) {
 		call_site::set_game_modules( modules );
+
 		if( g_installed )
 			return true;
 
-		const std::uintptr_t ntdll             = os::find_module( "ntdll.dll" );
-		void* const          allocate_function = ntdll ? os::module_export( ntdll, "NtAllocateVirtualMemory" ) : nullptr;
-		void* const          free_function     = ntdll ? os::module_export( ntdll, "NtFreeVirtualMemory" ) : nullptr;
-		g_installed                            = allocate_function && free_function && detour( g_allocate, allocate_function, reinterpret_cast< void* >( &allocate ) ) &&
+		const std::uintptr_t ntdll    = os::find_module( "ntdll.dll" );
+		void* const allocate_function = ntdll ? os::module_export( ntdll, "NtAllocateVirtualMemory" ) : nullptr;
+		void* const free_function     = ntdll ? os::module_export( ntdll, "NtFreeVirtualMemory" ) : nullptr;
+		g_installed                   = allocate_function && free_function &&
+		              detour( g_allocate, allocate_function, reinterpret_cast< void* >( &allocate ) ) &&
 		              detour( g_free, free_function, reinterpret_cast< void* >( &release ) );
+
 		return g_installed;
 	}
 
@@ -122,8 +135,10 @@ namespace p2sr::savestates::address_space {
 		const std::size_t take  = static_cast< std::size_t >( count ) < max ? static_cast< std::size_t >( count ) : max;
 		for( std::size_t index = 0; index < take; ++index )
 			out[ index ] = g_reservations[ index ];
+
 		if( locked )
 			g_writers.unlock( );
+
 		return take;
 	}
 

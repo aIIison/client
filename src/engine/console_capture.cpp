@@ -20,11 +20,13 @@ namespace p2sr {
 	bool ConsoleCapture::install( sdk::ICvar* cvar ) {
 		if( m_cvar )
 			return true;
+
 		if( !cvar || !cvar->valid( ) )
 			return false;
 
 		if( !m_log ) {
 			m_log.reset( new( std::nothrow ) ConsoleLog{ } );
+
 			if( !m_log )
 				return false;
 		}
@@ -37,15 +39,18 @@ namespace p2sr {
 		    reinterpret_cast< void* >( &DPrint ),
 		    reinterpret_cast< void* >( &GetConsoleText ),
 		};
+
 		m_display = { display_vmt, this };
 		m_cvar    = cvar;
 		m_cvar->InstallConsoleDisplayFunc( &m_display );
+
 		return true;
 	}
 
 	void ConsoleCapture::remove( ) {
 		if( m_cvar )
 			m_cvar->RemoveConsoleDisplayFunc( &m_display );
+
 		m_cvar = nullptr;
 	}
 
@@ -57,6 +62,7 @@ namespace p2sr {
 		const std::uint32_t rgb = color ? ( static_cast< std::uint32_t >( color[ 0 ] ) << 16 ) |
 		                                      ( static_cast< std::uint32_t >( color[ 1 ] ) << 8 ) | color[ 2 ]
 		                                : 0;
+
 		// a missing or fully transparent colour is the console's own.
 		const bool colored = color && color[ 3 ] != 0;
 		self->m_owner->m_log->append( colored ? console_kind_t::colored : console_kind_t::normal, rgb, text );
@@ -98,19 +104,23 @@ namespace p2sr {
 
 		while( *line == ' ' || *line == '\t' )
 			++line;
+
 		char        name[ 64 ];
 		std::size_t length{ };
 		while( line[ length ] && line[ length ] != ' ' && line[ length ] != '\t' && length + 1 < sizeof( name ) ) {
 			name[ length ] = line[ length ];
 			++length;
 		}
+
 		name[ length ] = '\0';
+
 		if( length == 0 || ( line[ length ] != ' ' && line[ length ] != '\t' ) )
 			return false;
 
 		// a variable has no completion; what's left is a ConCommand.
 		if( cvar->FindVar( name ) )
 			return false;
+
 		const auto* command = static_cast< const con_command_t* >( cvar->FindCommand( name ) );
 		if( !command || ( command->m_callback_flags & con_command_t::has_completion ) == 0 ||
 		    ( command->m_callback_flags & con_command_t::callback_interface ) != 0 || !command->m_completion_callback )
@@ -120,9 +130,11 @@ namespace p2sr {
 		const int count = command->m_completion_callback( line, lines );
 		for( int index = 0; index < count && index < con_command_t::completion_max_items; ++index ) {
 			lines[ index ][ con_command_t::completion_item_length - 1 ] = '\0';
+
 			if( lines[ index ][ 0 ] )
 				visit( context, lines[ index ] );
 		}
+
 		return true;
 	}
 

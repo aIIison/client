@@ -14,6 +14,7 @@ static int32_t           g_top;
 
 static void show( int32_t speed ) {
 	g_top = speed;
+
 	// cheap and never allocates: the UI redraws the value once per frame.
 	g_api->set_value_integer( g_mod, g_top_speed, speed );
 }

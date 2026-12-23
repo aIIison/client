@@ -22,11 +22,13 @@ namespace p2sr {
 
 		m_instance = this;
 		m_reported = false;
+
 		if( !m_dots.install( dots.as< void* >( ), game->crosshair_dots_prologue,
 		                     reinterpret_cast< void* >( &Dots ) ) ) {
 			m_instance = nullptr;
 			return false;
 		}
+
 		m_original = reinterpret_cast< dots_fn_t >( m_dots.trampoline( ) );
 		return true;
 	}
@@ -34,6 +36,7 @@ namespace p2sr {
 	void StockCrosshairDots::remove( ) {
 		m_dots.remove( );
 		m_original = nullptr;
+
 		if( m_instance == this )
 			m_instance = nullptr;
 	}
@@ -49,8 +52,10 @@ namespace p2sr {
 				dots->m_reported = true;
 				console_detail( "[p2sr] custom_crosshair: the stock crosshair's dots are hidden\n" );
 			}
+
 			return;
 		}
+
 		dots->m_original( self, colour, alpha );
 	}
 

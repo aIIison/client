@@ -42,14 +42,17 @@ namespace p2sr::viewsnaps {
 		                      const std::vector< route_file_t >& base_files ) {
 			if( !route.m_variant.empty( ) )
 				return route_label( route );
+
 			if( route.m_builtin )
 				return { };
+
 			for( const route_file_t& file : base_files ) {
 				if( file.m_map == map &&
 				    std::any_of( file.m_routes.begin( ), file.m_routes.end( ),
 				                 [ & ]( const snap_route_t& base ) { return base.m_name == route.m_name; } ) )
 					return { };
 			}
+
 			return route_label( route );
 		}
 
@@ -71,6 +74,7 @@ namespace p2sr::viewsnaps {
 				const bool        replaced = !yours && has_map( yours_files, file.m_map );
 				const bool        has_base = has_map( base_files, file.m_map );
 				const std::string title    = settings::map_label( file.m_map );
+
 				for( std::size_t at = 0; at < file.m_routes.size( ) && rows.size( ) < ViewsnapsPage::max_rows; ++at ) {
 					const snap_route_t& route = file.m_routes[ at ];
 					page_row_t          row{ };
@@ -81,6 +85,7 @@ namespace p2sr::viewsnaps {
 					row.m_current  = current_map && current_map[ 0 ] && file.m_map == current_map;
 					row.m_used     = !replaced && pick_matches( route, used );
 					row.m_can_use  = !replaced && !row.m_used;
+
 					// Loaded now: what In use marks, on the map loaded now.
 					row.m_loaded = row.m_current && row.m_used;
 					copy_text( row.m_map, file.m_map.c_str( ) );
@@ -91,6 +96,7 @@ namespace p2sr::viewsnaps {
 					copy_text( row.m_confirm, has_base
 					                              ? "Go back to the base routes? Your file for this map is deleted."
 					                              : "Delete your routes? This map has no base routes to go back to." );
+
 					// the place tells routes of one name apart ("Orange", "Challenge mode").
 					settings::place_t place = route.m_places;
 					place.m_maps.clear( );
@@ -112,10 +118,13 @@ namespace p2sr::viewsnaps {
 		add_rows( yours, true, yours, base, picks, current_map, rows );
 		const std::size_t own = rows.size( );
 		add_rows( base, false, yours, base, picks, current_map, rows );
+
 		for( std::size_t index = 0; index < rows.size( ); ++index )
 			rows[ index ].m_index = static_cast< std::int32_t >( index );
+
 		if( own < rows.size( ) )
 			rows[ own ].m_first_base = true;
+
 		return rows;
 	}
 
@@ -132,6 +141,7 @@ namespace p2sr::viewsnaps {
 	bool ViewsnapsPage::install( const page_sources_t& sources ) {
 		if( m_model != invalid_model )
 			return true;
+
 		if( !sources.m_ui || !sources.m_config || !sources.m_viewsnaps )
 			return false;
 
@@ -141,7 +151,8 @@ namespace p2sr::viewsnaps {
 		m_sources.m_base_folder = m_base_folder.c_str( );
 		m_sources.m_user_folder = m_user_folder.c_str( );
 		m_rows.assign( max_rows, page_row_t{ } );
-		Ui& ui  = *sources.m_ui;
+		Ui& ui = *sources.m_ui;
+
 		m_model = ui.create_model( model_name );
 		if( m_model == invalid_model )
 			return false;
@@ -158,6 +169,7 @@ namespace p2sr::viewsnaps {
 			if( argument_index( arguments, count, index ) )
 				static_cast< ViewsnapsPage* >( context )->use( index );
 		} );
+
 		// the first press asks, the confirm's button reverts.
 		bind.event( "revert", []( void* context, const char* const* arguments, std::size_t count ) {
 			auto&       page = *static_cast< ViewsnapsPage* >( context );
@@ -182,6 +194,7 @@ namespace p2sr::viewsnaps {
 			std::int32_t key{ };
 			std::int32_t shift{ };
 			argument_number( arguments, count, shift, 1 );
+
 			if( argument_number( arguments, count, key ) )
 				static_cast< ViewsnapsPage* >( context )->key( key, shift != 0 );
 		} );
@@ -189,6 +202,7 @@ namespace p2sr::viewsnaps {
 
 		if( sources.m_settings )
 			bind.also( add_to_settings( *sources.m_settings ) );
+
 		if( sources.m_events )
 			m_listening = sources.m_events->add_listener< map_loaded_event_t >( &on_map_loaded, this );
 
@@ -205,6 +219,7 @@ namespace p2sr::viewsnaps {
 		search.m_entries = &search_entries;
 		search.m_show    = &show_search_entry;
 		search.m_context = this;
+
 		return settings.add_search_source( page_id, search );
 	}
 
@@ -231,21 +246,26 @@ namespace p2sr::viewsnaps {
 			if( !page.m_sources.m_ui->showing( screen_id ) &&
 			    !page.m_sources.m_settings->show( static_cast< std::int32_t >( index ) ) )
 				return false;
+
 			page.m_sources.m_settings->highlight_page_row( static_cast< setting_id_t >( item ) );
 			return true;
 		}
+
 		return false;
 	}
 
 	void ViewsnapsPage::remove( ) {
 		if( m_listening )
 			m_sources.m_events->remove_listener< map_loaded_event_t >( &on_map_loaded, this );
+
 		if( m_model != invalid_model ) {
 			if( m_sources.m_settings )
 				m_sources.m_settings->unbind_navigation( m_model );
+
 			m_sources.m_ui->close( screen_id );
 			m_sources.m_ui->destroy_model( m_model );
 		}
+
 		m_listening = false;
 		m_model     = invalid_model;
 		m_count     = 0;
@@ -267,12 +287,15 @@ namespace p2sr::viewsnaps {
 		m_count                   = std::min( rows.size( ), m_rows.size( ) );
 		m_confirm                 = -1;
 		std::copy( rows.begin( ), rows.begin( ) + static_cast< std::ptrdiff_t >( m_count ), m_rows.begin( ) );
+
 		if( asking >= 0 && static_cast< std::size_t >( asking ) < m_count &&
 		    m_rows[ static_cast< std::size_t >( asking ) ].m_yours &&
 		    m_rows[ static_cast< std::size_t >( asking ) ].m_first )
 			m_confirm = asking;
+
 		m_yours = static_cast< std::int32_t >(
 		    std::count_if( rows.begin( ), rows.end( ), []( const page_row_t& row ) { return row.m_yours; } ) );
+
 		if( rows.empty( ) )
 			copy_text( m_status, "No routes yet" );
 		else
@@ -290,8 +313,9 @@ namespace p2sr::viewsnaps {
 		const page_row_t& row   = m_rows[ index ];
 		const std::string map   = row.m_map;
 		const auto        files = read_route_files( row.m_yours ? m_user_folder : m_base_folder, !row.m_yours );
-		const auto        file  = std::find_if( files.begin( ), files.end( ),
-		                                        [ & ]( const route_file_t& each ) { return each.m_map == map; } );
+
+		const auto file = std::find_if( files.begin( ), files.end( ),
+		                                [ & ]( const route_file_t& each ) { return each.m_map == map; } );
 		if( file == files.end( ) || row.m_route < 0 ||
 		    static_cast< std::size_t >( row.m_route ) >= file->m_routes.size( ) ||
 		    !m_sources.m_viewsnaps->pick_map( map, file->m_routes[ static_cast< std::size_t >( row.m_route ) ] ) )
@@ -301,6 +325,7 @@ namespace p2sr::viewsnaps {
 			std::snprintf( m_notice, sizeof( m_notice ), "%s arms %s now.", row.m_title, row.m_name );
 		else
 			std::snprintf( m_notice, sizeof( m_notice ), "%s arms this route now.", row.m_title );
+
 		refresh( );
 		return true;
 	}
@@ -311,11 +336,13 @@ namespace p2sr::viewsnaps {
 
 		m_confirm = static_cast< std::int32_t >( index );
 		m_sources.m_ui->dirty( m_model, "confirm" );
+
 		return true;
 	}
 
 	void ViewsnapsPage::cancel_revert( ) {
 		m_confirm = -1;
+
 		if( m_model != invalid_model )
 			m_sources.m_ui->dirty( m_model, "confirm" );
 	}
@@ -326,12 +353,14 @@ namespace p2sr::viewsnaps {
 
 		const page_row_t& row = m_rows[ index ];
 		m_confirm             = -1;
-		const bool reverted   = m_sources.m_viewsnaps->reset_to_base( row.m_map );
+
+		const bool reverted = m_sources.m_viewsnaps->reset_to_base( row.m_map );
 		if( reverted )
 			std::snprintf( m_notice, sizeof( m_notice ), "%s uses the base routes again; your file was deleted.",
 			               row.m_title );
 		else
 			std::snprintf( m_notice, sizeof( m_notice ), "Your routes for %s couldn't be deleted.", row.m_title );
+
 		refresh( );
 		return reverted;
 	}
@@ -345,6 +374,7 @@ namespace p2sr::viewsnaps {
 			               "The route editor works in the map you are playing: load %s, then press Edit.",
 			               m_rows[ index ].m_title );
 			m_sources.m_ui->dirty( m_model, "notice" );
+
 			return false;
 		}
 
@@ -358,12 +388,14 @@ namespace p2sr::viewsnaps {
 	void ViewsnapsPage::opened( ) {
 		m_notice[ 0 ] = '\0';
 		refresh( );
+
 		if( m_sources.m_settings )
 			m_sources.m_settings->show_page_rows( page_id, nullptr, 0 );
 	}
 
 	void ViewsnapsPage::key( std::int32_t key, bool shift ) {
 		settings::SettingsScreen* settings = m_sources.m_settings;
+
 		if( key == ui_key::escape ) {
 			if( m_confirm >= 0 )
 				cancel_revert( );
@@ -373,8 +405,10 @@ namespace p2sr::viewsnaps {
 				settings->places( ).close( );
 			else
 				close( );
+
 			return;
 		}
+
 		if( !settings || m_model == invalid_model )
 			return;
 
@@ -382,10 +416,12 @@ namespace p2sr::viewsnaps {
 		case ui_key::up:
 		case ui_key::down:
 			settings->move_page_focus( key == ui_key::up ? -1 : 1 );
+
 			return;
 		case ui_key::home:
 		case ui_key::end:
 			settings->page_focus_edge( key == ui_key::home ? -1 : 1 );
+
 			return;
 		case ui_key::page_up:
 		case ui_key::page_down: {
@@ -396,6 +432,7 @@ namespace p2sr::viewsnaps {
 				settings->set_subsection( m_model, next );
 			else
 				settings->turn_from( page_id, direction );
+
 			return;
 		}
 		default:
@@ -404,6 +441,7 @@ namespace p2sr::viewsnaps {
 			    ( key == ui_key::left || key == ui_key::right || key == ui_key::enter || key == ui_key::numpad_enter ||
 			      key == ui_key::space ) )
 				settings->page_focus_edge( -1 );
+
 			return;
 		}
 	}

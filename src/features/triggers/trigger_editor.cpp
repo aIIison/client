@@ -31,21 +31,26 @@ namespace p2sr::triggers {
 			const float radians = zone.m_angle * degrees_to_radians;
 			const float cosine  = std::cos( radians );
 			const float sine    = std::sin( radians );
+
 			switch( handle ) {
 			case handle_t::right:
 			case handle_t::left:
 				half = zone.m_size.m_x / 2.0f;
+
 				return handle == handle_t::right ? vector_t{ cosine, sine, 0.0f } : vector_t{ -cosine, -sine, 0.0f };
 			case handle_t::front:
 			case handle_t::back:
 				half = zone.m_size.m_y / 2.0f;
+
 				return handle == handle_t::front ? vector_t{ -sine, cosine, 0.0f } : vector_t{ sine, -cosine, 0.0f };
 			case handle_t::top:
 			case handle_t::bottom:
 				half = zone.m_size.m_z / 2.0f;
+
 				return { 0.0f, 0.0f, handle == handle_t::top ? 1.0f : -1.0f };
 			default:
 				half = 0.0f;
+
 				return { };
 			}
 		}
@@ -54,6 +59,7 @@ namespace p2sr::triggers {
 		float& face_size( zone_t& zone, handle_t handle ) noexcept {
 			if( handle == handle_t::right || handle == handle_t::left )
 				return zone.m_size.m_x;
+
 			if( handle == handle_t::front || handle == handle_t::back )
 				return zone.m_size.m_y;
 
@@ -84,10 +90,12 @@ namespace p2sr::triggers {
 	                      float radius ) noexcept {
 		handle_t found   = handle_t::count;
 		float    nearest = radius * radius;
+
 		for( std::size_t index = 0; index < static_cast< std::size_t >( handle_t::count ); ++index ) {
 			const auto handle = static_cast< handle_t >( index );
 			float      screen_x{ };
-			float      screen_y{ };
+
+			float screen_y{ };
 			if( !world_to_screen( view, handle_point( zone, handle ), width, height, screen_x, screen_y ) )
 				continue;
 
@@ -106,14 +114,17 @@ namespace p2sr::triggers {
 		                     ray_origin.m_z - zone.m_center.m_z };
 		float          enter = -1e9f;
 		float          leave = 1e9f;
+
 		for( const handle_t side : { handle_t::right, handle_t::front, handle_t::top } ) {
 			float          half{ };
 			const vector_t axis  = face_axis( zone, side, half );
 			const float    place = dot( from, axis );
-			const float    speed = dot( ray_direction, axis );
+
+			const float speed = dot( ray_direction, axis );
 			if( std::fabs( speed ) < 1e-6f ) {
 				if( std::fabs( place ) > half )
 					return -1.0f;
+
 				continue;
 			}
 
@@ -122,6 +133,7 @@ namespace p2sr::triggers {
 			enter             = std::fmax( enter, std::fmin( one, other ) );
 			leave             = std::fmin( leave, std::fmax( one, other ) );
 		}
+
 		if( enter > leave || leave < 0.0f )
 			return -1.0f;
 
@@ -141,8 +153,10 @@ namespace p2sr::triggers {
 
 			zone.m_center.m_x = ray_origin.m_x + ray_direction.m_x * distance;
 			zone.m_center.m_y = ray_origin.m_y + ray_direction.m_y * distance;
+
 			return true;
 		}
+
 		if( handle >= handle_t::count )
 			return false;
 
@@ -155,7 +169,8 @@ namespace p2sr::triggers {
 		const float    reach     = dot( ray_direction, ray_direction );
 		const float    axis_part = dot( axis, offset );
 		const float    ray_part  = dot( ray_direction, offset );
-		const float    divisor   = reach - along * along;
+
+		const float divisor = reach - along * along;
 		if( std::fabs( divisor ) < 1e-6f * reach )
 			return false;
 
@@ -163,8 +178,10 @@ namespace p2sr::triggers {
 		float t = ( along * ray_part - reach * axis_part ) / divisor;
 		if( t + half < min_zone_size )
 			t = min_zone_size - half;
+
 		face_size( zone, handle ) = t + half;
 		zone.m_center             = add( zone.m_center, scaled( axis, ( t - half ) / 2.0f ) );
+
 		return true;
 	}
 
@@ -180,6 +197,7 @@ namespace p2sr::triggers {
 
 		// the same input again moves to the front; otherwise the oldest goes.
 		std::size_t last = m_count < capacity ? m_count : capacity - 1;
+
 		for( std::size_t index = 0; index < m_count; ++index ) {
 			const logged_input_t& old = m_inputs[ index ];
 			if( std::strcmp( old.m_target_name, input.m_target_name ) == 0 &&
@@ -190,10 +208,13 @@ namespace p2sr::triggers {
 				break;
 			}
 		}
+
 		if( last == m_count )
 			++m_count;
+
 		for( std::size_t index = last; index > 0; --index )
 			m_inputs[ index ] = m_inputs[ index - 1 ];
+
 		m_inputs[ 0 ] = input;
 	}
 
@@ -201,15 +222,18 @@ namespace p2sr::triggers {
 
 	void Editor::begin( const char* map, const trigger_set_t* set, set_origin_t origin ) {
 		m_map = map ? map : "";
+
 		if( set ) {
 			m_set    = *set;
 			m_origin = origin;
-		} else {
+		}
+		else {
 			m_set        = { };
 			m_set.m_name = m_map;
 			m_set.m_maps = { m_map };
 			m_origin     = set_origin_t::none;
 		}
+
 		m_dirty    = false;
 		m_selected = m_set.m_rules.empty( ) ? -1 : 0;
 		m_undo.clear( );
@@ -232,6 +256,7 @@ namespace p2sr::triggers {
 			m_set.m_name = name;
 			m_dirty      = true;
 		}
+
 		return true;
 	}
 
@@ -270,6 +295,7 @@ namespace p2sr::triggers {
 		rule.m_kind = rule_kind_t::zone;
 		rule.m_zone = zone_at( feet );
 		append( std::move( rule ) );
+
 		return true;
 	}
 
@@ -283,6 +309,7 @@ namespace p2sr::triggers {
 		rule.m_action = action_t::split;
 		rule.m_player = 0;
 		append( std::move( rule ) );
+
 		return true;
 	}
 
@@ -293,16 +320,19 @@ namespace p2sr::triggers {
 
 		// a named entity is matched by its name, an unnamed one by its class.
 		rule_t rule;
-		rule.m_kind        = rule_kind_t::entity;
+		rule.m_kind = rule_kind_t::entity;
+
 		rule.m_target_name = input.m_target_name;
 		if( !input.m_target_name[ 0 ] )
 			rule.m_class_name = input.m_class_name;
+
 		rule.m_input_name    = input.m_input_name;
 		rule.m_parameter     = input.m_parameter;
 		rule.m_has_parameter = input.m_parameter[ 0 ] != '\0';
 		rule.m_name = unique_name( ( input.m_target_name[ 0 ] ? rule.m_target_name : rule.m_class_name ) + " " +
 		                           rule.m_input_name );
 		append( std::move( rule ) );
+
 		return true;
 	}
 
@@ -320,6 +350,7 @@ namespace p2sr::triggers {
 		const std::string name = m_set.m_rules[ index ].m_name;
 		remember( "Removed " + name );
 		m_set.m_rules.erase( m_set.m_rules.begin( ) + static_cast< std::ptrdiff_t >( index ) );
+
 		for( rule_t& rule : m_set.m_rules ) {
 			if( rule.m_after == name )
 				rule.m_after.clear( );
@@ -328,6 +359,7 @@ namespace p2sr::triggers {
 		const auto count = static_cast< std::int32_t >( m_set.m_rules.size( ) );
 		if( m_selected >= count )
 			m_selected = count - 1;
+
 		m_dirty = true;
 		return true;
 	}
@@ -344,6 +376,7 @@ namespace p2sr::triggers {
 		m_set.m_rules.insert( m_set.m_rules.begin( ) + static_cast< std::ptrdiff_t >( target ), std::move( rule ) );
 		m_selected = static_cast< std::int32_t >( target );
 		m_dirty    = true;
+
 		return true;
 	}
 
@@ -356,12 +389,15 @@ namespace p2sr::triggers {
 			return true;
 
 		remember( "Renamed " + current, merge_t::rename, index );
+
 		for( rule_t& rule : m_set.m_rules ) {
 			if( rule.m_after == current )
 				rule.m_after = name;
 		}
+
 		current = name;
 		m_dirty = true;
+
 		return true;
 	}
 
@@ -376,6 +412,7 @@ namespace p2sr::triggers {
 		remember( "Changed " + rule.m_name + "'s action" );
 		rule.m_action = action;
 		m_dirty       = true;
+
 		return true;
 	}
 
@@ -392,6 +429,7 @@ namespace p2sr::triggers {
 		rule->m_zone         = zone;
 		rule->m_zone.m_angle = wrap_degrees( zone.m_angle );
 		m_dirty              = true;
+
 		return true;
 	}
 
@@ -402,6 +440,7 @@ namespace p2sr::triggers {
 
 		zone_t zone   = rule->m_zone;
 		zone.m_center = add( zone.m_center, by );
+
 		return set_zone( index, zone );
 	}
 
@@ -412,15 +451,18 @@ namespace p2sr::triggers {
 
 		zone_t zone = rule->m_zone;
 		zone.m_angle += degrees;
+
 		return apply_zone( index, zone, merge_t::turn, "Turned " );
 	}
 
 	bool Editor::save( const char* user_data, std::string& error ) {
 		error.clear( );
+
 		if( !editing( ) || !user_data || !user_data[ 0 ] ) {
 			error = "nothing is being edited";
 			return false;
 		}
+
 		if( !validate( m_set, error ) )
 			return false;
 
@@ -428,6 +470,7 @@ namespace p2sr::triggers {
 		const std::string path = user_path( user_data, m_map.c_str( ) );
 		std::error_code   folder_error;
 		std::filesystem::create_directories( std::filesystem::u8path( path ).parent_path( ), folder_error );
+
 		if( !write_file( path, write_set( m_set ) ) ) {
 			error = path + " couldn't be written";
 			return false;
@@ -435,9 +478,11 @@ namespace p2sr::triggers {
 
 		m_origin = set_origin_t::user;
 		m_dirty  = false;
+
 		// the file holds this set now: any step back differs from it.
 		for( undo_step_t& step : m_undo )
 			step.m_dirty = true;
+
 		seal( );
 		return true;
 	}
@@ -457,6 +502,7 @@ namespace p2sr::triggers {
 		m_dirty           = step.m_dirty;
 		m_undo.pop_back( );
 		seal( );
+
 		return true;
 	}
 
@@ -466,6 +512,7 @@ namespace p2sr::triggers {
 
 		if( m_undo.size( ) >= undo_depth )
 			m_undo.erase( m_undo.begin( ) );
+
 		m_undo.push_back( { m_set, m_selected, m_dirty, std::move( label ) } );
 		m_merge       = merge;
 		m_merge_index = index;
@@ -518,6 +565,7 @@ namespace p2sr::triggers {
 			const zone_t&       zone   = rule.m_zone;
 			const std::uint32_t key    = text_key( rule.m_name.c_str( ) );
 			const vector_t label{ zone.m_center.m_x, zone.m_center.m_y, zone.m_center.m_z + zone.m_size.m_z / 2.0f };
+
 			if( !draw.add_box( draw_layer_t::triggers, zone.m_center, zone.m_size, zone.m_angle, colour, key,
 			                   chosen ) ||
 			    !draw.add_label( draw_layer_t::triggers, label, rule.m_name.c_str( ), colour, key, chosen ) )

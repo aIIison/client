@@ -94,6 +94,7 @@ namespace p2sr {
 		constexpr std::size_t shape_triangles( std::size_t points, bool border ) noexcept {
 			return points + ( border ? points * 2 : 0 ) + points * 2;
 		}
+
 		// depth: the depth buffer's value across the whole shape (a handle
 		// in the world faces the camera).
 		bool add_shape( triangle_sink_t& sink, const edge_point_t* points, std::size_t count, std::uint32_t fill,

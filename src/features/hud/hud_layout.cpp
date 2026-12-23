@@ -53,14 +53,17 @@ namespace p2sr::hud {
 			visit( 0.0f, guide_source_t::screen_edge );
 			visit( axis.m_screen, guide_source_t::screen_edge );
 			visit( axis.m_screen * 0.5f, guide_source_t::screen_center );
+
 			if( margin > 0.0f ) {
 				visit( margin, guide_source_t::safe_margin );
 				visit( axis.m_screen - margin, guide_source_t::safe_margin );
 			}
+
 			for( std::size_t index = 0; others && index < other_count; ++index ) {
-				const box_t& other  = others[ index ];
-				const float  start  = axis.m_vertical ? other.m_x : other.m_y;
-				const float  length = axis.m_vertical ? other.m_width : other.m_height;
+				const box_t& other = others[ index ];
+				const float  start = axis.m_vertical ? other.m_x : other.m_y;
+
+				const float length = axis.m_vertical ? other.m_width : other.m_height;
 				if( length <= 0.0f )
 					continue;
 
@@ -97,8 +100,10 @@ namespace p2sr::hud {
 			const float lines[]{ axis.m_start, axis.m_start + axis.m_length * 0.5f, axis.m_start + axis.m_length };
 			for_each_target( axis, others, other_count, margin, [ & ]( float target, guide_source_t source ) {
 				bool lined_up{ };
+
 				for( const float line : lines )
 					lined_up = lined_up || std::fabs( target - line ) <= aligned;
+
 				if( !lined_up || snap.m_guide_count >= max_guides )
 					return;
 
@@ -107,6 +112,7 @@ namespace p2sr::hud {
 					if( guide.m_vertical == axis.m_vertical && std::fabs( guide.m_position - target ) <= aligned )
 						return;
 				}
+
 				snap.m_guides[ snap.m_guide_count++ ] = { axis.m_vertical, target, source };
 			} );
 		}
@@ -210,19 +216,24 @@ namespace p2sr::hud {
 		// four words: the switch, the anchor and the two offsets.
 		std::string words[ 4 ];
 		std::size_t count{ };
+
 		for( const char* character = text; *character; ++character ) {
 			if( *character == ' ' ) {
 				if( !words[ count ].empty( ) && ++count == 4 )
 					return false;
+
 				continue;
 			}
+
 			words[ count ] += *character;
 		}
+
 		if( count != 3 || words[ 3 ].empty( ) || ( words[ 0 ] != "0" && words[ 0 ] != "1" ) )
 			return false;
 
 		placement_t parsed{ };
 		double      x{ }, y{ };
+
 		if( !anchor_named( words[ 1 ].c_str( ), parsed.m_layout.m_anchor ) || !parse_decimal( words[ 2 ], x ) ||
 		    !parse_decimal( words[ 3 ], y ) || std::fabs( x ) > 1.0 || std::fabs( y ) > 1.0 )
 			return false;
@@ -231,6 +242,7 @@ namespace p2sr::hud {
 		parsed.m_layout.m_x = static_cast< float >( x );
 		parsed.m_layout.m_y = static_cast< float >( y );
 		placement           = parsed;
+
 		return true;
 	}
 
@@ -238,6 +250,7 @@ namespace p2sr::hud {
 	                  float screen_height ) noexcept {
 		const float x = anchor_x( layout.m_anchor );
 		const float y = anchor_y( layout.m_anchor );
+
 		return { ( x + layout.m_x ) * screen_width - x * width, ( y + layout.m_y ) * screen_height - y * height, width,
 		         height };
 	}
@@ -245,6 +258,7 @@ namespace p2sr::hud {
 	layout_t box_layout( const box_t& box, anchor_t anchor, float screen_width, float screen_height ) noexcept {
 		if( !info( anchor ) )
 			anchor = anchor_t::top_left;
+
 		if( screen_width <= 0.0f || screen_height <= 0.0f )
 			return { anchor, 0.0f, 0.0f };
 
@@ -281,12 +295,14 @@ namespace p2sr::hud {
 	snap_t snap_box( const box_t& box, const box_t* others, std::size_t other_count, float screen_width,
 	                 float screen_height, float margin, float distance ) noexcept {
 		snap_t snap{ box };
+
 		if( distance > 0.0f ) {
 			snap.m_box.m_x = snap_axis( { box.m_x, box.m_width, screen_width, true }, others, other_count, margin,
 			                            distance );
 			snap.m_box.m_y = snap_axis( { box.m_y, box.m_height, screen_height, false }, others, other_count, margin,
 			                            distance );
 		}
+
 		snap.m_box = clamp_box( snap.m_box, screen_width, screen_height );
 
 		// the guides show what the final box lines up with, clamping included.
@@ -303,14 +319,17 @@ namespace p2sr::hud {
 	                    std::size_t other_count, float screen_width, float screen_height, float margin,
 	                    float distance ) noexcept {
 		snap_t snap{ box };
+
 		if( !( box.m_width > 0.0f ) || !( box.m_height > 0.0f ) )
 			return snap;
 
 		float scale = std::max( ( x - box.m_x ) / box.m_width, ( y - box.m_y ) / box.m_height );
+
 		if( distance > 0.0f ) {
 			// the nearest target to either moving edge, on its own side of the corner kept.
 			float best    = distance;
 			float snapped = scale;
+
 			for( const bool vertical : { true, false } ) {
 				const float start  = vertical ? box.m_x : box.m_y;
 				const float length = vertical ? box.m_width : box.m_height;
@@ -324,6 +343,7 @@ namespace p2sr::hud {
 					                 }
 				                 } );
 			}
+
 			scale = snapped;
 		}
 
@@ -332,6 +352,7 @@ namespace p2sr::hud {
 		                             ( screen_height - box.m_y ) / box.m_height );
 		scale            = std::max( least, std::min( { scale, most, room } ) );
 		snap.m_box       = { box.m_x, box.m_y, box.m_width * scale, box.m_height * scale };
+
 		if( distance > 0.0f ) {
 			add_guides( { snap.m_box.m_x, snap.m_box.m_width, screen_width, true }, others, other_count, margin, snap );
 			add_guides( { snap.m_box.m_y, snap.m_box.m_height, screen_height, false }, others, other_count, margin,

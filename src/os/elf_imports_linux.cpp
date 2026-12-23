@@ -31,14 +31,17 @@ namespace p2sr::os {
 			out.m_headers      = reinterpret_cast< const Elf32_Phdr* >( base + header->e_phoff );
 			out.m_header_count = header->e_phnum;
 			const Elf32_Dyn* dynamic{ };
+
 			for( std::size_t index = 0; index < out.m_header_count; ++index )
 				if( out.m_headers[ index ].p_type == PT_DYNAMIC )
 					dynamic = reinterpret_cast< const Elf32_Dyn* >( base + out.m_headers[ index ].p_vaddr );
+
 			if( !dynamic )
 				return false;
 
 			// older loaders add the module's base to these in place, newer ones don't.
 			const auto pointer = [ & ]( Elf32_Addr value ) { return value < base ? base + value : value; };
+
 			for( ; dynamic->d_tag != DT_NULL; ++dynamic ) {
 				switch( dynamic->d_tag ) {
 				case DT_SYMTAB:
@@ -63,6 +66,7 @@ namespace p2sr::os {
 					break;
 				}
 			}
+
 			return out.m_symbols && out.m_strings;
 		}
 
@@ -74,9 +78,11 @@ namespace p2sr::os {
 				if( header.p_type != PT_LOAD || address < start ||
 				    address >= module.m_base + header.p_vaddr + header.p_memsz )
 					continue;
+
 				return ( header.p_flags & PF_R ? PROT_READ : 0 ) | ( header.p_flags & PF_W ? PROT_WRITE : 0 ) |
 				       ( header.p_flags & PF_X ? PROT_EXEC : 0 );
 			}
+
 			return PROT_READ;
 		}
 
@@ -85,12 +91,16 @@ namespace p2sr::os {
 		bool write_pages( const dynamic_t& module, std::uintptr_t address, std::size_t size, write_t write ) noexcept {
 			void* const       page  = reinterpret_cast< void* >( address & ~page_mask );
 			const std::size_t bytes = ( address & page_mask ) + size;
-			const int         own   = own_protection( module, address );
+
+			const int own = own_protection( module, address );
 			if( !( own & PROT_WRITE ) && mprotect( page, bytes, own | PROT_READ | PROT_WRITE ) != 0 )
 				return false;
+
 			write( );
+
 			if( !( own & PROT_WRITE ) )
 				mprotect( page, bytes, own );
+
 			return true;
 		}
 
@@ -101,6 +111,7 @@ namespace p2sr::os {
 				if( ELF32_R_TYPE( module.m_relocations[ 0 ][ index ].r_info ) == R_386_RELATIVE )
 					return *reinterpret_cast< const std::uintptr_t* >(
 					           module.m_base + module.m_relocations[ 0 ][ index ].r_offset ) >= module.m_base;
+
 			return false;
 		}
 
@@ -108,6 +119,7 @@ namespace p2sr::os {
 			for( std::size_t index = 0; index < count; ++index )
 				if( std::strcmp( name, imports[ index ].m_name ) == 0 )
 					return &imports[ index ];
+
 			return nullptr;
 		}
 
@@ -115,11 +127,13 @@ namespace p2sr::os {
 
 	bool redirect_imports( std::uintptr_t base, const import_t* imports, std::size_t count ) noexcept {
 		dynamic_t module;
+
 		if( !read_dynamic( base, module ) )
 			return false;
 
 		const bool done = relocated( module );
 		bool       ok   = true;
+
 		for( std::size_t table = 0; table < 2; ++table ) {
 			for( std::size_t index = 0; index < module.m_relocation_count[ table ]; ++index ) {
 				const Elf32_Rel&  relocation = module.m_relocations[ table ][ index ];
@@ -130,11 +144,13 @@ namespace p2sr::os {
 				Elf32_Sym& symbol = module.m_symbols[ number ];
 				if( symbol.st_shndx != SHN_UNDEF )
 					continue;
+
 				const import_t* const import = wanted( module.m_strings + symbol.st_name, imports, count );
 				if( !import )
 					continue;
 
 				const std::uintptr_t target = reinterpret_cast< std::uintptr_t >( import->m_replacement );
+
 				if( !done ) {
 					// the symbol becomes the module's own, at the replacement:
 					// the loader takes it from here for every relocation.
@@ -153,6 +169,7 @@ namespace p2sr::os {
 				const int            type = ELF32_R_TYPE( relocation.r_info );
 				if( type != R_386_PC32 && type != R_386_32 && type != R_386_GLOB_DAT && type != R_386_JMP_SLOT )
 					continue;
+
 				ok = write_pages( module, site, sizeof( std::uintptr_t ),
 				                  [ & ] {
 					                  // a call's relocation counts from after its 4 bytes.
@@ -162,11 +179,13 @@ namespace p2sr::os {
 				     ok;
 			}
 		}
+
 		return ok;
 	}
 
 	void* elf_export( std::uintptr_t base, const char* name ) noexcept {
 		dynamic_t module;
+
 		if( !read_dynamic( base, module ) )
 			return nullptr;
 
@@ -175,6 +194,7 @@ namespace p2sr::os {
 		for( const Elf32_Sym* symbol = module.m_symbols; symbol + 1 <= end; ++symbol )
 			if( symbol->st_shndx != SHN_UNDEF && std::strcmp( module.m_strings + symbol->st_name, name ) == 0 )
 				return reinterpret_cast< void* >( base + symbol->st_value );
+
 		return nullptr;
 	}
 

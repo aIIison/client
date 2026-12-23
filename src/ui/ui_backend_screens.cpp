@@ -21,10 +21,12 @@ namespace p2sr {
 			return;
 
 		screen.m_document = m_context->LoadDocument( screen.m_path );
+
 		// its screen's id, so a document added as several screens (the game
 		// options pages) can style each one: body[p2sr-screen=...].
 		if( screen.m_document )
 			screen.m_document->SetAttribute( "p2sr-screen", screen.m_id );
+
 		screen.m_style = adopt( screen.m_document );
 		watch_commit_fields( screen.m_document );
 	}
@@ -35,12 +37,15 @@ namespace p2sr {
 				continue;
 
 			load( screen );
+
 			if( screen.m_document && !screen.m_open ) {
 				show_screen( screen );
 				return;
 			}
+
 			break;
 		}
+
 		// unknown or unloadable: undo the optimistic count.
 		m_open_screens.fetch_sub( 1, std::memory_order_relaxed );
 	}
@@ -106,6 +111,7 @@ namespace p2sr {
 		const double      now   = ui_clock( );
 		const Rml::String group = screen.m_document->GetAttribute< Rml::String >( "screen-group", "" );
 		const bool        whole = screen.m_fading && screen.m_fade.opacity( before ) >= 1.0f;
+
 		for( screen_t& other : m_screens ) {
 			if( group.empty( ) || &other == &screen || other.m_open || !other.m_fading || !other.m_document ||
 			    other.m_document->GetAttribute< Rml::String >( "screen-group", "" ) != group )
@@ -114,11 +120,14 @@ namespace p2sr {
 			if( whole ) {
 				other.m_document->PullToFront( );
 				other.m_fade.start( 0.0f, now );
-			} else {
+			}
+			else {
 				other.m_fade.hold( other.m_fade.opacity( before ), now );
 			}
 		}
+
 		route_pointer( );
+
 		// a document whose body says p2sr-open="instant" (the boot screen)
 		// is fully opaque on the frame it opens. one that says "still" (the
 		// loading screen) fades in over a still of the frame that was
@@ -130,6 +139,7 @@ namespace p2sr {
 			m_still_document = screen.m_document;
 			m_still_wanted   = true;
 		}
+
 		if( open != "instant" ) {
 			start_fade( screen, 1.0f );
 			return;
@@ -137,6 +147,7 @@ namespace p2sr {
 
 		m_fade_now = ui_clock( );
 		screen.m_fade.settle( 1.0f, m_fade_now );
+
 		if( screen.m_fading )
 			end_fade( screen );
 	}
@@ -146,8 +157,10 @@ namespace p2sr {
 		// front, over the screen that has yet to fade out.
 		const Rml::Element* focused = m_context->GetFocusElement( );
 		screen.m_document->Hide( );
+
 		if( m_context->GetFocusElement( ) != focused )
 			screen.m_document->PullToFront( );
+
 		screen.m_open = false;
 		m_sounds.request( ui_sound_t::close, ui_clock( ) );
 		screen.m_document->SetProperty( Rml::PropertyId::Visibility, Rml::Property( Rml::Style::Visibility::Visible ) );
@@ -160,10 +173,13 @@ namespace p2sr {
 	void UiBackend::drop_screen( screen_t& screen ) {
 		if( screen.m_open )
 			m_open_screens.fetch_sub( 1, std::memory_order_relaxed );
+
 		if( screen.m_fading )
 			--m_fading;
+
 		if( screen.m_document )
 			screen.m_document->Close( );
+
 		screen.m_document = nullptr;
 		screen.m_open     = false;
 		screen.m_fading   = false;
@@ -182,12 +198,14 @@ namespace p2sr {
 	void UiBackend::route_pointer( ) {
 		const screen_t* top   = top_screen( );
 		const screen_t* under = top && top->m_document->HasAttribute( "pass-under" ) ? top_screen( top ) : nullptr;
+
 		// pointer-events is inherited: setting it, even to the value it has,
 		// restyles every element of the document, and a hidden one updates
 		// in full on its next frame. Only a change is made.
 		for( screen_t& screen : m_screens ) {
 			if( !screen.m_document )
 				continue;
+
 			const bool takes   = &screen == top || &screen == under;
 			const bool blocked = screen.m_document->GetLocalProperty( Rml::PropertyId::PointerEvents ) != nullptr;
 			if( takes && blocked )
@@ -202,13 +220,17 @@ namespace p2sr {
 	// null with none open.
 	UiBackend::screen_t* UiBackend::top_screen( const screen_t* below ) {
 		bool passed = below == nullptr;
+
 		for( int index = m_context->GetNumDocuments( ) - 1; index >= 0; --index ) {
 			const Rml::ElementDocument* document = m_context->GetDocument( index );
+
 			for( screen_t& screen : m_screens ) {
 				if( !screen.m_open || screen.m_document != document )
 					continue;
+
 				if( passed )
 					return &screen;
+
 				passed = &screen == below;
 			}
 		}
@@ -219,6 +241,7 @@ namespace p2sr {
 	void UiBackend::start_fade( screen_t& screen, float target ) {
 		m_fade_now = ui_clock( );
 		screen.m_fade.start( target, m_fade_now );
+
 		if( screen.m_fading )
 			return;
 
@@ -230,11 +253,13 @@ namespace p2sr {
 	// the filter goes, and a closed screen is hidden.
 	void UiBackend::end_fade( screen_t& screen ) {
 		screen.m_document->RemoveProperty( Rml::PropertyId::Filter );
+
 		if( !screen.m_open ) {
 			screen.m_document->SetProperty( Rml::PropertyId::Visibility,
 			                                Rml::Property( Rml::Style::Visibility::Hidden ) );
 			screen.m_fade.settle( 0.0f, m_fade_now );
 		}
+
 		screen.m_fading = false;
 		--m_fading;
 	}
@@ -244,10 +269,12 @@ namespace p2sr {
 	void UiBackend::update_fades( ) {
 		m_fade_now         = ui_clock( );
 		const bool screens = m_fading > 0;
+
 		for( screen_t& screen : m_screens ) {
 			if( screen.m_fading && screen.m_fade.done( m_fade_now ) )
 				end_fade( screen );
 		}
+
 		for( hud_t& element : m_hud ) {
 			if( !element.m_fading )
 				continue;
@@ -272,6 +299,7 @@ namespace p2sr {
 			if( screen.m_document == document )
 				return screen.m_fade.opacity( m_fade_now );
 		}
+
 		for( const hud_t& element : m_hud ) {
 			if( element.m_document == document )
 				return element.m_fade.opacity( m_fade_now ) * element.m_opacity.opacity( m_fade_now );
@@ -285,8 +313,10 @@ namespace p2sr {
 			return nullptr;
 
 		auto own = std::make_shared< Rml::StyleSheetContainer >( );
+
 		if( const Rml::StyleSheetContainer* style = document->GetStyleSheetContainer( ) )
 			own->MergeStyleSheetContainer( *style );
+
 		if( !m_stylesheets.empty( ) )
 			restyle( document, own );
 
@@ -300,16 +330,20 @@ namespace p2sr {
 		// the added stylesheets come after the document's own, so they win
 		// over the theme at equal specificity.
 		style_t style = own;
+
 		for( const stylesheet_t& sheet : m_stylesheets )
 			style = style->CombineStyleSheetContainer( *sheet.m_sheet );
+
 		document->SetStyleSheetContainer( std::move( style ) );
 	}
 
 	void UiBackend::restyle_all( ) const {
 		for( const screen_t& screen : m_screens )
 			restyle( screen.m_document, screen.m_style );
+
 		for( const hud_t& element : m_hud )
 			restyle( element.m_document, element.m_style );
+
 		restyle( m_toast_document, m_toast_style );
 	}
 
@@ -326,6 +360,7 @@ namespace p2sr {
 			same->m_sheet = std::move( sheet );
 		else
 			m_stylesheets.push_back( { id, std::move( sheet ) } );
+
 		restyle_all( );
 	}
 

@@ -39,17 +39,22 @@ namespace p2sr::menu {
 		bool ( *m_open )( void* context, const char* screen );
 		void ( *m_set_mode )( void* context, run_mode_t mode );
 		void ( *m_quit )( void* context );
+
 		// the chamber's world record in ticks from the boards, which
 		// the Continue card compares the PB with; false shows "-".
 		bool ( *m_world_record )( void* context, const char* map, std::int32_t& ticks );
+
 		// bumped when the boards' answers changed, so the card is built again.
 		std::uint32_t ( *m_board_revision )( void* context );
+
 		// Continue's first board answer is still out: its times show together
 		// once it is in; null never waits.
 		bool ( *m_board_pending )( void* context, const char* map );
 		void* m_context;
+
 		// a Recent PBs row: the challenge mode browser at that chamber.
 		bool ( *m_open_chamber )( void* context, const char* map ){ };
+
 		// a status bar item: Settings at the row with that label.
 		bool ( *m_open_setting )( void* context, const char* label ){ };
 	};
@@ -80,9 +85,11 @@ namespace p2sr::menu {
 		// the config setting that remembers the chamber Continue offers. it is
 		// state, not a choice: the '.' keeps it off the Settings screen.
 		static constexpr const char* last_chamber_setting = "menu.last_chamber";
+
 		// the config setting that cycles the chamber pictures behind the
 		// menu; off shows one still picture.
 		static constexpr const char* cycle_pictures_setting = "menu_cycle_pictures";
+
 		// the config setting that remembers the import offer was shown;
 		// state, so the '.' keeps it off the Settings screen.
 		static constexpr const char* import_offered_setting = "menu.import_offered";
@@ -96,6 +103,7 @@ namespace p2sr::menu {
 			Events*        m_events;  // may be null: shown only when opened by hand
 			menu_actions_t m_actions;
 			std::int64_t ( *m_unix_time )( );  // null: the system clock
+
 			// a friend's coop invite, with Accept; null: none shows.
 			coop_lobby::InviteCard* m_invite_card{ };
 		};
@@ -134,6 +142,7 @@ namespace p2sr::menu {
 		// opens the pre-run check, F1 opens the settings, Escape drops Quit's
 		// question, else the import offer. key is RmlUi's key identifier.
 		void key( std::int32_t key );
+
 		// Quit asks first: its second press quits.
 		void activate( entry_t entry );
 

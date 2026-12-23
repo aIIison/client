@@ -77,6 +77,7 @@ namespace p2sr::sandbox {
 		// a target `@<screen> <name>` in pixels; false when it isn't there.
 		using resolve_fn_t = bool ( * )( void* context, const std::string& screen, const std::string& name, float& x,
 		                                 float& y );
+
 		// probe: UiBackend::request_probe.
 		using probe_fn_t = void ( * )( void* context, const std::string& screen, const std::string& action );
 

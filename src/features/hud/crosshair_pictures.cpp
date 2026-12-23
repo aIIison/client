@@ -17,13 +17,16 @@ namespace p2sr::crosshair {
 			const std::size_t length = sizeof( png_extension ) - 1;
 			if( name.size( ) <= length )
 				return false;
+
 			for( std::size_t index = 0; index < length; ++index ) {
 				char character = name[ name.size( ) - length + index ];
 				if( character >= 'A' && character <= 'Z' )
 					character = static_cast< char >( character - 'A' + 'a' );
+
 				if( character != png_extension[ index ] )
 					return false;
 			}
+
 			return true;
 		}
 
@@ -31,6 +34,7 @@ namespace p2sr::crosshair {
 		               const std::string& name ) {
 			if( count >= max_pictures || !picture_name( name.c_str( ) ) )
 				return;
+
 			std::memcpy( names[ count ].data( ), name.c_str( ), name.size( ) + 1 );
 			++count;
 		}
@@ -42,12 +46,14 @@ namespace p2sr::crosshair {
 
 		bool complete_set( const fs::path& folder ) {
 			std::error_code error;
+
 			for( const auto& side : set_files ) {
 				for( const char* file : side ) {
 					if( !fs::is_regular_file( folder / file, error ) )
 						return false;
 				}
 			}
+
 			return true;
 		}
 
@@ -60,10 +66,12 @@ namespace p2sr::crosshair {
 	bool picture_names_t::operator==( const picture_names_t& other ) const noexcept {
 		if( m_count != other.m_count )
 			return false;
+
 		for( std::size_t index = 0; index < m_count; ++index ) {
 			if( std::strcmp( m_names[ index ].data( ), other.m_names[ index ].data( ) ) != 0 )
 				return false;
 		}
+
 		return true;
 	}
 
@@ -71,15 +79,18 @@ namespace p2sr::crosshair {
 		if( !name || name[ 0 ] == '\0' || name[ 0 ] == '.' || name[ 0 ] == ' ' ||
 		    std::strcmp( name, shapes_choice ) == 0 )
 			return false;
+
 		std::size_t length = 0;
 		for( const char* at = name; *at; ++at, ++length ) {
 			const char character = *at;
+
 			const bool plain = ( character >= 'a' && character <= 'z' ) || ( character >= 'A' && character <= 'Z' ) ||
 			                   ( character >= '0' && character <= '9' ) || character == ' ' || character == '-' ||
 			                   character == '_' || character == '.';
 			if( !plain || length >= max_picture_name )
 				return false;
 		}
+
 		return true;
 	}
 
@@ -87,17 +98,20 @@ namespace p2sr::crosshair {
 		files.m_count = 0;
 		sets.m_count  = 0;
 		std::error_code error;
-		const fs::path  root = fs::u8path( folder );
+
+		const fs::path root = fs::u8path( folder );
 		for( fs::directory_iterator it{ root, fs::directory_options::skip_permission_denied, error }, end;
 		     !error && it != end; it.increment( error ) ) {
 			const std::string name = it->path( ).filename( ).u8string( );
 			std::error_code   kind;
+
 			if( it->is_regular_file( kind ) && ends_with_png( name ) )
 				add_name( files.m_names, files.m_count,
 				          name.substr( 0, name.size( ) - ( sizeof( png_extension ) - 1 ) ) );
 			else if( it->is_directory( kind ) && complete_set( it->path( ) ) )
 				add_name( sets.m_names, sets.m_count, name );
 		}
+
 		sort_names( files );
 		sort_names( sets );
 	}
@@ -113,17 +127,20 @@ namespace p2sr::crosshair {
 		case picture_error_t::too_large:
 			return "it is over 256 pixels a side";
 		}
+
 		return "";
 	}
 
 	picture_error_t load_picture( const std::string& path, image_t& out ) {
 		out = { };
 		std::string bytes;
+
 		if( !read_file( path, bytes, max_picture_bytes ) ) {
 			// read_file refuses a file over the limit the same way as a
 			// missing one; tell them apart for the toast.
 			std::error_code error;
 			const auto      size = fs::file_size( fs::u8path( path ), error );
+
 			return !error && size > max_picture_bytes ? picture_error_t::too_large : picture_error_t::unreadable;
 		}
 
@@ -133,16 +150,19 @@ namespace p2sr::crosshair {
 			out = { };
 			return picture_error_t::not_png;
 		}
+
 		if( out.m_width > max_picture_side || out.m_height > max_picture_side ) {
 			out = { };
 			return picture_error_t::too_large;
 		}
+
 		return picture_error_t::none;
 	}
 
 	picture_place_t centred_place( std::int32_t width, std::int32_t height, float scale ) noexcept {
 		const std::int32_t shown_width  = scaled( static_cast< float >( width ), scale );
 		const std::int32_t shown_height = scaled( static_cast< float >( height ), scale );
+
 		// the centre pixel (0 to 1) lies in the middle, or just right of and
 		// below it for an even size.
 		return { -( shown_width / 2 ), -( shown_height / 2 ), shown_width, shown_height };
@@ -153,6 +173,7 @@ namespace p2sr::crosshair {
 		const std::int32_t shown_width  = scaled( static_cast< float >( width ), scale );
 		const std::int32_t shown_height = scaled( static_cast< float >( height ), scale );
 		const std::int32_t left         = side == 0 ? -reach - shown_width : reach + 1;
+
 		return { left, -( shown_height / 2 ), shown_width, shown_height };
 	}
 
@@ -163,6 +184,7 @@ namespace p2sr::crosshair {
 		const picture_place_t place   = centred_place( width, height, ( scale > 0.0f ? scale : 1.0f ) * across );
 		const std::int32_t    outline = scaled_pixels( options.m_outline, scale > 0.0f ? scale : 1.0f );
 		std::size_t           count   = 0;
+
 		if( outline > 0 && ( options.m_colour >> 24 ) != 0 ) {
 			for( std::int32_t y = -1; y <= 1; ++y ) {
 				for( std::int32_t x = -1; x <= 1; ++x ) {
@@ -173,6 +195,7 @@ namespace p2sr::crosshair {
 				}
 			}
 		}
+
 		out[ count++ ] = { place, options.m_colour };
 		return count;
 	}
@@ -192,9 +215,11 @@ namespace p2sr::crosshair {
 		const std::int32_t left   = std::max( place.m_left + centre, 0 );
 		const std::int32_t top    = std::max( place.m_top + centre, 0 );
 		const std::int32_t right  = std::min( place.m_left + place.m_width + centre, side );
+
 		const std::int32_t bottom = std::min( place.m_top + place.m_height + centre, side );
 		for( std::int32_t y = top; y < bottom; ++y ) {
 			const std::int32_t source_y = ( y - place.m_top - centre ) * height / place.m_height;
+
 			for( std::int32_t x = left; x < right; ++x ) {
 				const std::int32_t  source_x = ( x - place.m_left - centre ) * width / place.m_width;
 				const std::uint8_t* from =
@@ -206,15 +231,18 @@ namespace p2sr::crosshair {
 				                              4;
 				const float alpha = static_cast< float >( from[ 3 ] ) / 255.0f * times[ 3 ];
 				const float below = static_cast< float >( to[ 3 ] ) / 255.0f;
+
 				const float shown = alpha + below * ( 1.0f - alpha );
 				if( shown <= 0.0f )
 					continue;
+
 				for( int channel = 0; channel < 3; ++channel ) {
 					const float value = ( static_cast< float >( from[ channel ] ) * times[ channel ] * alpha +
 					                      static_cast< float >( to[ channel ] ) * below * ( 1.0f - alpha ) ) /
 					                    shown;
 					to[ channel ] = static_cast< std::uint8_t >( std::clamp( value, 0.0f, 255.0f ) + 0.5f );
 				}
+
 				to[ 3 ] = static_cast< std::uint8_t >( shown * 255.0f + 0.5f );
 			}
 		}

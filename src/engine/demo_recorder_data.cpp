@@ -40,12 +40,14 @@ namespace p2sr {
 
 	bool DemoRecorderData::install( void* recorder, std::size_t record_custom_data_slot, sdk::ICvar* cvar ) {
 		remove( );
+
 		if( !recorder || record_custom_data_slot == 0 )
 			return false;
 
 		void** slot = vmt_slot( recorder, record_custom_data_slot );
 		m_original.store( reinterpret_cast< record_custom_data_fn_t >( *slot ), std::memory_order_release );
 		m_instance = this;
+
 		if( !m_hook.install( slot, reinterpret_cast< void* >( &RecordCustomData ) ) ) {
 			m_instance = nullptr;
 			return false;
@@ -55,14 +57,17 @@ namespace p2sr {
 		m_cvar        = cvar;
 		m_game_thread = os::current_thread_id( );
 		m_cursor.fill( 0 );
+
 		return true;
 	}
 
 	void DemoRecorderData::remove( ) {
 		set_variable_listener( nullptr, nullptr );
 		m_hook.remove( );
+
 		if( m_instance == this )
 			m_instance = nullptr;
+
 		m_recorder  = nullptr;
 		m_cvar      = nullptr;
 		m_ready     = false;
@@ -74,6 +79,7 @@ namespace p2sr {
 		copy_text( m_name, name ? name : "" );
 		m_file_number = 1;
 		m_file_open   = false;
+
 		// a new recording's messages lead with zeros until the radial menu
 		// writes a cursor of its own.
 		m_cursor.fill( 0 );
@@ -85,13 +91,16 @@ namespace p2sr {
 	void DemoRecorderData::signon_state( int state, bool recording ) {
 		if( state == signon_state_new ) {
 			m_ready = false;
+
 			if( m_file_open ) {
 				close_file( true );
 				++m_file_number;
 			}
-		} else if( state == signon_state_full ) {
+		}
+		else if( state == signon_state_full ) {
 			m_ready     = recording && m_recorder && m_name[ 0 ];
 			m_file_open = m_ready;
+
 			if( m_ready && m_file_listener.m_ready )
 				m_file_listener.m_ready( m_file_listener.m_context );
 		}
@@ -99,8 +108,10 @@ namespace p2sr {
 
 	void DemoRecorderData::stopped( ) {
 		m_ready = false;
+
 		if( m_file_open )
 			close_file( false );
+
 		m_name[ 0 ] = '\0';
 	}
 
@@ -118,8 +129,10 @@ namespace p2sr {
 		// the engine's own "%s.dem" and "%s_%i.dem"; a relative name is in
 		// the game folder.
 		std::string name = m_name;
+
 		if( m_file_number > 1 )
 			name += "_" + std::to_string( m_file_number );
+
 		name += ".dem";
 		const bool absolute = name[ 0 ] == '/' || name[ 0 ] == '\\' || ( name.size( ) > 1 && name[ 1 ] == ':' );
 		if( absolute || !m_game_directory || !m_game_directory[ 0 ] )
@@ -142,6 +155,7 @@ namespace p2sr {
 		std::memcpy( m_buffer.data( ), m_cursor.data( ), m_cursor.size( ) );
 		std::memcpy( m_buffer.data( ) + m_cursor.size( ), data, size );
 		original( m_recorder, 0, m_buffer.data( ), static_cast< unsigned long >( m_cursor.size( ) + size ) );
+
 		return true;
 	}
 
@@ -154,10 +168,12 @@ namespace p2sr {
 			variable_fn_t m_visit;
 			void*         m_context;
 		} walk{ m_cvar, visit, context };
+
 		return visit_console_commands(
 		    m_cvar,
 		    []( void* context, const char* name, const char*, int ) {
 			    const auto& walk = *static_cast< const walk_t* >( context );
+
 			    // a command isn't a variable: FindVar gives null for it.
 			    if( const con_var_t* variable =
 			            recorded_variable( static_cast< const con_var_t* >( walk.m_cvar->FindVar( name ) ) ) )
@@ -169,12 +185,15 @@ namespace p2sr {
 	void DemoRecorderData::set_variable_listener( variable_fn_t listener, void* context ) {
 		m_listener         = listener;
 		m_listener_context = context;
+
 		if( listener && !m_listening && m_cvar ) {
 			m_cvar->InstallGlobalChangeCallback( &VariableChanged );
 			m_listening = true;
-		} else if( !listener && m_listening ) {
+		}
+		else if( !listener && m_listening ) {
 			if( m_cvar )
 				m_cvar->RemoveGlobalChangeCallback( &VariableChanged );
+
 			m_listening = false;
 		}
 	}
@@ -186,6 +205,7 @@ namespace p2sr {
 		DemoRecorderData* recorder = m_instance;
 		if( recorder && self == recorder->m_recorder && callback == 0 && size == 8 && data )
 			std::memcpy( recorder->m_cursor.data( ), data, 8 );
+
 		m_original.load( std::memory_order_acquire )( self, callback, data, size );
 	}
 

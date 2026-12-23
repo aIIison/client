@@ -20,6 +20,7 @@ namespace p2sr::boot {
 		const std::string logs = folder + "/logs";
 		for( std::size_t slash = 1; slash != std::string::npos; slash = logs.find( '/', slash + 1 ) )
 			mkdir( logs.substr( 0, slash ).c_str( ), 0755 );
+
 		mkdir( logs.c_str( ), 0755 );
 
 		// keep the previous run for bug reports.

@@ -13,6 +13,7 @@ namespace p2sr::os {
 		const DWORD attributes = GetFileAttributesW( wide.c_str( ) );
 		if( attributes == INVALID_FILE_ATTRIBUTES )
 			return false;
+
 		if( attributes & FILE_ATTRIBUTE_DIRECTORY )
 			return true;
 
@@ -24,6 +25,7 @@ namespace p2sr::os {
 
 		const bool flushed = FlushFileBuffers( file ) != 0;
 		CloseHandle( file );
+
 		return flushed;
 	}
 }

@@ -100,14 +100,19 @@ namespace p2sr::triggers {
 		// the command the game binds to an engine key code, so the keys bound
 		// to p2sr_trigger edit and zone work in the open panel; null: Escape only.
 		const char* ( *m_binding )( void* context, std::int32_t code );
+
 		// the engine's view, for dragging with the mouse; null: no dragging.
 		bool ( *m_view )( void* context, view_matrix_t& matrix, float& width, float& height );
+
 		// the current mode, for the practice-only message.
 		run_mode_t ( *m_mode )( void* context );
+
 		// the trigger_view row switched from p2sr_trigger view; false when refused.
 		bool ( *m_set_view )( void* context, bool on );
+
 		// the matcher reads the map's set again: a saved edit applies to the next attempt.
 		void ( *m_reload )( void* context );
+
 		// the server's entities, for the map's own triggers; false with the
 		// reason when they can't be read. null: map triggers are never drawn.
 		bool ( *m_map_entities )( void* context, map_entities_t& entities, const char*& reason );
@@ -296,6 +301,7 @@ namespace p2sr::triggers {
 		void stop_waiting( );
 		void redraw( );
 		void select_at( const view_matrix_t& view, float width, float height, float x, float y );
+
 		// tells which rule was just added, and draws and lists it.
 		void show_added( const char* where );
 
@@ -307,9 +313,11 @@ namespace p2sr::triggers {
 		void publish_inputs( );
 		void publish_selection( );
 		void say( const char* text );
+
 		// the message from the last action goes: a new selection or an
 		// import makes it stale.
 		void quiet( );
+
 		// the world labels under the panel dim while it shows unfolded.
 		void update_shade( );
 

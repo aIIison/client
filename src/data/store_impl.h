@@ -206,6 +206,7 @@ namespace p2sr {
 		static std::int32_t better_time( std::int32_t left, std::int32_t right ) noexcept {
 			if( left == no_time )
 				return right;
+
 			if( right == no_time )
 				return left;
 
@@ -217,6 +218,7 @@ namespace p2sr {
 			for( const board_time_t& time : m_board_pbs )
 				if( time.m_map == map && time.m_category == category )
 					return time.m_ticks;
+
 			return no_time;
 		}
 
@@ -224,6 +226,7 @@ namespace p2sr {
 			for( chamber_t& chamber : cache.m_chambers )
 				if( chamber.m_map == map && chamber.m_category == category )
 					return &chamber;
+
 			return nullptr;
 		}
 
@@ -237,6 +240,7 @@ namespace p2sr {
 			chamber.m_map      = map;
 			chamber.m_category = category;
 			chamber.m_stats    = empty_stats( );
+
 			return chamber;
 		}
 

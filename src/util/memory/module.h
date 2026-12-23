@@ -55,6 +55,7 @@ namespace p2sr {
 		// own headers. empty when the headers list more than image::max_sections.
 		image::sections_t sections( ) const noexcept {
 			image::sections_t out{ };
+
 			if( *this )
 				image::sections( m_base, out );
 
@@ -77,6 +78,7 @@ namespace p2sr {
 
 			const std::uintptr_t first = address.as< std::uintptr_t >( );
 			const std::uintptr_t begin = m_base.as< std::uintptr_t >( );
+
 			return first >= begin && first - begin <= m_size - length;
 		}
 
@@ -90,11 +92,13 @@ namespace p2sr {
 			for( std::size_t index = 0; index < sections.m_count; ++index ) {
 				const image::section_t& section = sections.m_sections[ index ];
 				const std::uintptr_t    first   = address.as< std::uintptr_t >( );
-				const std::uintptr_t    begin   = section.m_base.as< std::uintptr_t >( );
+
+				const std::uintptr_t begin = section.m_base.as< std::uintptr_t >( );
 				if( os::writable( section.m_protection ) && first >= begin && length <= section.m_size &&
 				    first - begin <= section.m_size - length )
 					return true;
 			}
+
 			return false;
 		}
 
@@ -125,9 +129,11 @@ namespace p2sr {
 			const std::size_t     count    = m_size / sizeof( std::uintptr_t );
 			void**                found{ };
 			std::size_t           matches{ };
+
 			// one query covers a whole region of equal protection; on Linux a
 			// query reads /proc/self/maps, so it isn't repeated for every page.
 			std::uintptr_t readable_end{ };
+
 			for( std::size_t index = 0; index < count; ++index ) {
 				const auto address = reinterpret_cast< std::uintptr_t >( begin + index );
 				if( index % per_page == 0 && address >= readable_end ) {
@@ -136,13 +142,16 @@ namespace p2sr {
 						index += per_page - 1;
 						continue;
 					}
+
 					readable_end = region.m_base + region.m_size;
 				}
+
 				if( begin[ index ] == target ) {
 					found = reinterpret_cast< void** >( begin + index );
 					++matches;
 				}
 			}
+
 			return matches == 1 ? found : nullptr;
 		}
 
