@@ -9,6 +9,7 @@
 #include <system_error>
 #include <utility>
 
+// the trigger editor's logic: a zone's drag handles, the inputs that just fired, the edited set and its undo.
 namespace p2sr::triggers {
 	namespace {
 		constexpr float degrees_to_radians{ 3.14159265f / 180.0f };
@@ -21,6 +22,10 @@ namespace p2sr::triggers {
 			return { a.m_x * by, a.m_y * by, a.m_z * by };
 		}
 
+		vector_t difference( const vector_t& a, const vector_t& b ) noexcept {
+			return { a.m_x - b.m_x, a.m_y - b.m_y, a.m_z - b.m_z };
+		}
+
 		float dot( const vector_t& a, const vector_t& b ) noexcept {
 			return a.m_x * b.m_x + a.m_y * b.m_y + a.m_z * b.m_z;
 		}
@@ -28,29 +33,26 @@ namespace p2sr::triggers {
 		// a face handle's axis in the world (unit length, pointing out of
 		// the face) and the zone's half size along it.
 		vector_t face_axis( const zone_t& zone, handle_t handle, float& half ) noexcept {
-			const float radians = zone.m_angle * degrees_to_radians;
-			const float cosine  = std::cos( radians );
-			const float sine    = std::sin( radians );
+			const float    radians = zone.m_angle * degrees_to_radians;
+			const vector_t right{ std::cos( radians ), std::sin( radians ), 0.0f };
+			const vector_t front{ -right.m_y, right.m_x, 0.0f };
+			const vector_t top{ 0.0f, 0.0f, 1.0f };
 
 			switch( handle ) {
 			case handle_t::right:
 			case handle_t::left:
 				half = zone.m_size.m_x / 2.0f;
-
-				return handle == handle_t::right ? vector_t{ cosine, sine, 0.0f } : vector_t{ -cosine, -sine, 0.0f };
+				return handle == handle_t::right ? right : scaled( right, -1.0f );
 			case handle_t::front:
 			case handle_t::back:
 				half = zone.m_size.m_y / 2.0f;
-
-				return handle == handle_t::front ? vector_t{ -sine, cosine, 0.0f } : vector_t{ sine, -cosine, 0.0f };
+				return handle == handle_t::front ? front : scaled( front, -1.0f );
 			case handle_t::top:
 			case handle_t::bottom:
 				half = zone.m_size.m_z / 2.0f;
-
-				return { 0.0f, 0.0f, handle == handle_t::top ? 1.0f : -1.0f };
+				return handle == handle_t::top ? top : scaled( top, -1.0f );
 			default:
 				half = 0.0f;
-
 				return { };
 			}
 		}
@@ -93,12 +95,11 @@ namespace p2sr::triggers {
 
 		for( std::size_t index = 0; index < static_cast< std::size_t >( handle_t::count ); ++index ) {
 			const auto handle = static_cast< handle_t >( index );
-			float      screen_x{ };
-
-			float screen_y{ };
+			float      screen_x{ }, screen_y{ };
 			if( !world_to_screen( view, handle_point( zone, handle ), width, height, screen_x, screen_y ) )
 				continue;
 
+			// the nearest one so far?
 			const float distance = ( screen_x - x ) * ( screen_x - x ) + ( screen_y - y ) * ( screen_y - y );
 			if( distance <= nearest ) {
 				nearest = distance;
@@ -110,17 +111,19 @@ namespace p2sr::triggers {
 	}
 
 	float zone_distance( const zone_t& zone, const vector_t& ray_origin, const vector_t& ray_direction ) noexcept {
-		const vector_t from{ ray_origin.m_x - zone.m_center.m_x, ray_origin.m_y - zone.m_center.m_y,
-		                     ray_origin.m_z - zone.m_center.m_z };
+		const vector_t from  = difference( ray_origin, zone.m_center );
 		float          enter = -1e9f;
 		float          leave = 1e9f;
 
+		// cut the ray by the two faces of each axis; what stays between them all is in the box.
 		for( const handle_t side : { handle_t::right, handle_t::front, handle_t::top } ) {
 			float          half{ };
 			const vector_t axis  = face_axis( zone, side, half );
 			const float    place = dot( from, axis );
 
 			const float speed = dot( ray_direction, axis );
+
+			// along the faces: between them all the way, or never.
 			if( std::fabs( speed ) < 1e-6f ) {
 				if( std::fabs( place ) > half )
 					return -1.0f;
@@ -140,10 +143,9 @@ namespace p2sr::triggers {
 		return enter >= 0.0f ? enter : leave;
 	}
 
-	bool drag_handle( zone_t& zone, handle_t handle, const vector_t& ray_origin,
-	                  const vector_t& ray_direction ) noexcept {
-		if( handle == handle_t::centre ) {
-			// where the ray meets the horizontal plane through the centre.
+	namespace {
+		// moves the zone to where the ray meets the horizontal plane through its centre.
+		bool drag_centre( zone_t& zone, const vector_t& ray_origin, const vector_t& ray_direction ) noexcept {
 			if( std::fabs( ray_direction.m_z ) < 1e-4f )
 				return false;
 
@@ -157,14 +159,26 @@ namespace p2sr::triggers {
 			return true;
 		}
 
+		bool same_input( const logged_input_t& one, const logged_input_t& other ) noexcept {
+			return std::strcmp( one.m_target_name, other.m_target_name ) == 0 &&
+			       std::strcmp( one.m_class_name, other.m_class_name ) == 0 &&
+			       std::strcmp( one.m_input_name, other.m_input_name ) == 0 &&
+			       std::strcmp( one.m_parameter, other.m_parameter ) == 0;
+		}
+	}
+
+	bool drag_handle( zone_t& zone, handle_t handle, const vector_t& ray_origin,
+	                  const vector_t& ray_direction ) noexcept {
+		if( handle == handle_t::centre )
+			return drag_centre( zone, ray_origin, ray_direction );
+
 		if( handle >= handle_t::count )
 			return false;
 
 		// the point of the axis line (centre + t * axis) nearest the ray.
 		float          half{ };
 		const vector_t axis      = face_axis( zone, handle, half );
-		const vector_t offset    = { zone.m_center.m_x - ray_origin.m_x, zone.m_center.m_y - ray_origin.m_y,
-		                             zone.m_center.m_z - ray_origin.m_z };
+		const vector_t offset    = difference( zone.m_center, ray_origin );
 		const float    along     = dot( axis, ray_direction );
 		const float    reach     = dot( ray_direction, ray_direction );
 		const float    axis_part = dot( axis, offset );
@@ -199,11 +213,7 @@ namespace p2sr::triggers {
 		std::size_t last = m_count < capacity ? m_count : capacity - 1;
 
 		for( std::size_t index = 0; index < m_count; ++index ) {
-			const logged_input_t& old = m_inputs[ index ];
-			if( std::strcmp( old.m_target_name, input.m_target_name ) == 0 &&
-			    std::strcmp( old.m_class_name, input.m_class_name ) == 0 &&
-			    std::strcmp( old.m_input_name, input.m_input_name ) == 0 &&
-			    std::strcmp( old.m_parameter, input.m_parameter ) == 0 ) {
+			if( same_input( m_inputs[ index ], input ) ) {
 				last = index;
 				break;
 			}
@@ -212,6 +222,7 @@ namespace p2sr::triggers {
 		if( last == m_count )
 			++m_count;
 
+		// make room at the front.
 		for( std::size_t index = last; index > 0; --index )
 			m_inputs[ index ] = m_inputs[ index - 1 ];
 
@@ -223,6 +234,7 @@ namespace p2sr::triggers {
 	void Editor::begin( const char* map, const trigger_set_t* set, set_origin_t origin ) {
 		m_map = map ? map : "";
 
+		// the map's set, or a new one named after it.
 		if( set ) {
 			m_set    = *set;
 			m_origin = origin;
@@ -234,6 +246,7 @@ namespace p2sr::triggers {
 			m_origin     = set_origin_t::none;
 		}
 
+		// nothing changed yet.
 		m_dirty    = false;
 		m_selected = m_set.m_rules.empty( ) ? -1 : 0;
 		m_undo.clear( );
@@ -271,7 +284,7 @@ namespace p2sr::triggers {
 	}
 
 	bool Editor::select( std::int32_t index ) noexcept {
-		if( index < -1 || ( index >= 0 && static_cast< std::size_t >( index ) >= m_set.m_rules.size( ) ) )
+		if( index < -1 || index >= static_cast< std::int32_t >( m_set.m_rules.size( ) ) )
 			return false;
 
 		m_selected = index;
@@ -279,7 +292,7 @@ namespace p2sr::triggers {
 	}
 
 	const zone_t* Editor::selected_zone( ) const noexcept {
-		if( m_selected < 0 || static_cast< std::size_t >( m_selected ) >= m_set.m_rules.size( ) )
+		if( m_selected < 0 )
 			return nullptr;
 
 		const rule_t& rule = m_set.m_rules[ static_cast< std::size_t >( m_selected ) ];
@@ -314,23 +327,27 @@ namespace p2sr::triggers {
 	}
 
 	bool Editor::add_input( const logged_input_t& input ) {
-		if( m_set.m_rules.size( ) >= Matcher::max_rules || !input.m_input_name[ 0 ] ||
-		    ( !input.m_target_name[ 0 ] && !input.m_class_name[ 0 ] ) )
+		const bool names_entity = input.m_target_name[ 0 ] || input.m_class_name[ 0 ];
+		if( m_set.m_rules.size( ) >= Matcher::max_rules || !input.m_input_name[ 0 ] || !names_entity )
 			return false;
 
 		// a named entity is matched by its name, an unnamed one by its class.
+		const bool        named  = input.m_target_name[ 0 ] != '\0';
+		const std::string entity = named ? input.m_target_name : input.m_class_name;
+
 		rule_t rule;
 		rule.m_kind = rule_kind_t::entity;
 
-		rule.m_target_name = input.m_target_name;
-		if( !input.m_target_name[ 0 ] )
-			rule.m_class_name = input.m_class_name;
+		if( named )
+			rule.m_target_name = entity;
+		else
+			rule.m_class_name = entity;
 
+		// what it was told.
 		rule.m_input_name    = input.m_input_name;
 		rule.m_parameter     = input.m_parameter;
 		rule.m_has_parameter = input.m_parameter[ 0 ] != '\0';
-		rule.m_name = unique_name( ( input.m_target_name[ 0 ] ? rule.m_target_name : rule.m_class_name ) + " " +
-		                           rule.m_input_name );
+		rule.m_name          = unique_name( entity + " " + rule.m_input_name );
 		append( std::move( rule ) );
 
 		return true;
@@ -351,11 +368,13 @@ namespace p2sr::triggers {
 		remember( "Removed " + name );
 		m_set.m_rules.erase( m_set.m_rules.begin( ) + static_cast< std::ptrdiff_t >( index ) );
 
+		// nothing waits for it any more.
 		for( rule_t& rule : m_set.m_rules ) {
 			if( rule.m_after == name )
 				rule.m_after.clear( );
 		}
 
+		// the selection stays in the list.
 		const auto count = static_cast< std::int32_t >( m_set.m_rules.size( ) );
 		if( m_selected >= count )
 			m_selected = count - 1;
@@ -366,11 +385,13 @@ namespace p2sr::triggers {
 
 	bool Editor::reorder( std::size_t index, std::int32_t by ) {
 		const auto target = static_cast< std::int64_t >( index ) + by;
-		if( index >= m_set.m_rules.size( ) || target < 0 ||
-		    target >= static_cast< std::int64_t >( m_set.m_rules.size( ) ) )
+		const auto count  = static_cast< std::int64_t >( m_set.m_rules.size( ) );
+		if( index >= m_set.m_rules.size( ) || target < 0 || target >= count )
 			return false;
 
 		remember( "Moved " + m_set.m_rules[ index ].m_name + ( by < 0 ? " up" : " down" ) );
+
+		// take it out, and put it back at its new place.
 		rule_t rule = std::move( m_set.m_rules[ index ] );
 		m_set.m_rules.erase( m_set.m_rules.begin( ) + static_cast< std::ptrdiff_t >( index ) );
 		m_set.m_rules.insert( m_set.m_rules.begin( ) + static_cast< std::ptrdiff_t >( target ), std::move( rule ) );
@@ -390,6 +411,7 @@ namespace p2sr::triggers {
 
 		remember( "Renamed " + current, merge_t::rename, index );
 
+		// the rules that wait for it follow.
 		for( rule_t& rule : m_set.m_rules ) {
 			if( rule.m_after == current )
 				rule.m_after = name;
@@ -422,7 +444,7 @@ namespace p2sr::triggers {
 
 	bool Editor::apply_zone( std::size_t index, const zone_t& zone, merge_t merge, const char* verb ) {
 		rule_t* rule = zone_rule( index );
-		if( !rule || !( zone.m_size.m_x > 0.0f ) || !( zone.m_size.m_y > 0.0f ) || !( zone.m_size.m_z > 0.0f ) )
+		if( !rule || !has_size( zone ) )
 			return false;
 
 		remember( verb + rule->m_name + ( merge == merge_t::zone ? "'s zone" : "" ), merge, index );
@@ -431,17 +453,6 @@ namespace p2sr::triggers {
 		m_dirty              = true;
 
 		return true;
-	}
-
-	bool Editor::move_zone( std::size_t index, const vector_t& by ) {
-		const rule_t* rule = zone_rule( index );
-		if( !rule )
-			return false;
-
-		zone_t zone   = rule->m_zone;
-		zone.m_center = add( zone.m_center, by );
-
-		return set_zone( index, zone );
 	}
 
 	bool Editor::rotate_zone( std::size_t index, float degrees ) {
@@ -458,6 +469,7 @@ namespace p2sr::triggers {
 	bool Editor::save( const char* user_data, std::string& error ) {
 		error.clear( );
 
+		// is there something to save?
 		if( !editing( ) || !user_data || !user_data[ 0 ] ) {
 			error = "nothing is being edited";
 			return false;
@@ -507,9 +519,12 @@ namespace p2sr::triggers {
 	}
 
 	void Editor::remember( std::string label, merge_t merge, std::size_t index ) {
-		if( merge != merge_t::none && merge == m_merge && index == m_merge_index && !m_undo.empty( ) )
+		// the same change going on, such as the next letter of a name?
+		const bool goes_on = merge != merge_t::none && merge == m_merge && index == m_merge_index;
+		if( goes_on && !m_undo.empty( ) )
 			return;
 
+		// the oldest step goes when there are too many.
 		if( m_undo.size( ) >= undo_depth )
 			m_undo.erase( m_undo.begin( ) );
 
@@ -552,31 +567,41 @@ namespace p2sr::triggers {
 
 	// ---- the world overlay ------------------------------------------------------
 
+	namespace {
+		std::uint32_t colour_of( const rule_t& rule, bool chosen ) noexcept {
+			if( chosen )
+				return selected_colour;
+
+			return rule.m_kind == rule_kind_t::portal ? portal_colour : zone_colour;
+		}
+	}
+
 	void draw_set( WorldDraw& draw, const trigger_set_t& set, std::int32_t selected, bool handles ) noexcept {
 		for( std::size_t index = 0; index < set.m_rules.size( ); ++index ) {
 			const rule_t& rule = set.m_rules[ index ];
 			if( !has_zone( rule.m_kind ) )
 				continue;
 
-			const bool          chosen = static_cast< std::int32_t >( index ) == selected;
-			const std::uint32_t colour = chosen                               ? selected_colour
-			                             : rule.m_kind == rule_kind_t::portal ? portal_colour
-			                                                                  : zone_colour;
 			const zone_t&       zone   = rule.m_zone;
+			const bool          chosen = static_cast< std::int32_t >( index ) == selected;
+			const std::uint32_t colour = colour_of( rule, chosen );
 			const std::uint32_t key    = text_key( rule.m_name.c_str( ) );
-			const vector_t label{ zone.m_center.m_x, zone.m_center.m_y, zone.m_center.m_z + zone.m_size.m_z / 2.0f };
 
-			if( !draw.add_box( draw_layer_t::triggers, zone.m_center, zone.m_size, zone.m_angle, colour, key,
-			                   chosen ) ||
-			    !draw.add_label( draw_layer_t::triggers, label, rule.m_name.c_str( ), colour, key, chosen ) )
+			// the zone, with its name on top.
+			if( !draw.add_box( draw_layer_t::triggers, zone.m_center, zone.m_size, zone.m_angle, colour, key, chosen ) )
+				return;
+
+			const vector_t label = handle_point( zone, handle_t::top );
+			if( !draw.add_label( draw_layer_t::triggers, label, rule.m_name.c_str( ), colour, key, chosen ) )
 				return;
 
 			if( !chosen || !handles )
 				continue;
 
+			// the selected one's handles.
 			for( std::size_t handle = 0; handle < static_cast< std::size_t >( handle_t::count ); ++handle ) {
-				if( !draw.add_dot( draw_layer_t::triggers, handle_point( zone, static_cast< handle_t >( handle ) ),
-				                   handle_radius, overlay::text, selected_colour, key ) )
+				const vector_t point = handle_point( zone, static_cast< handle_t >( handle ) );
+				if( !draw.add_dot( draw_layer_t::triggers, point, handle_radius, overlay::text, selected_colour, key ) )
 					return;
 			}
 		}

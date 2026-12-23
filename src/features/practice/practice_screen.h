@@ -1,5 +1,6 @@
 #pragma once
 
+#include "callback.h"
 #include "menus/chamber_backdrop.h"
 #include "challenge_mode/cm_model.h"
 #include "config.h"
@@ -16,13 +17,11 @@
 #include <cstddef>
 #include <cstdint>
 
-// the Practice screen the main menu opens: every official single player
-// map and coop course map by chapter (data/game_maps.h), started in
-// practice mode, in challenge mode or not as its switch says. It
-// remembers the map last selected, the switch and the start choice. What it does to the
-// game goes through practice_actions_t, which the client provides. Built
-// when it opens or the chapter changes; while it is closed no frame reaches
-// it. Everything on the game thread.
+// the Practice screen the main menu opens: every official single player map
+// and coop course map by chapter (data/game_maps.h), started in practice mode,
+// in challenge mode or not as its switch says. It remembers the map last started,
+// the switch and the start choice. While it is closed no frame reaches it.
+// Everything on the game thread.
 namespace p2sr::practice {
 	// the longest chapter (single player chapter 8) has 11 maps.
 	inline constexpr std::size_t max_rows{ 16 };
@@ -213,24 +212,42 @@ namespace p2sr::practice {
 		bool bind_model( );
 		void bind_events( model_binder_t& bind );
 
+		// builds the rows and the card from the selection, and shows them.
 		void build( );
 		void build_partner( );
 		void publish( );
 		void remember_map( );
 
-		static void on_frame( void* context, const frame_event_t& event );
-		static void on_returning( void* context, const frame_event_t& event );
+		// the selected map; null while there is none.
+		const cm_map_t* selected_map( ) const noexcept;
 
+		// its row; m_row_count when it isn't in the chapter shown.
+		std::size_t selected_row( ) const noexcept;
+
+		void toast( const char* text );
+
+		// the document's buttons that need more than a public function.
+		void pick_chapter( std::int32_t chapter );
+		void pick_start( std::int32_t partner );
+		void pick_robot( std::int32_t orange );
+		void pick_timing( std::int32_t exact );
+		void toggle_challenge( );
+		void edit_triggers( );
+
+		void on_frame( const frame_event_t& event );
+		void on_returning( const frame_event_t& event );
+
+		sources_t        m_sources{ };
+		ui_model_t       m_model{ invalid_model };
 		std::atomic_bool m_enabled{ true };
+		bool             m_open{ };
+		bool             m_installed{ };
 
-		sources_t    m_sources{ };
-		ui_model_t   m_model{ invalid_model };
+		// what it remembers.
 		setting_id_t m_last_map{ invalid_setting };
 		setting_id_t m_challenge_setting{ invalid_setting };
 		setting_id_t m_with_partner_setting{ invalid_setting };
 		bool         m_prefer_partner{ };  // the start choice the player made, kept while the partner can't be chosen
-		bool         m_open{ };
-		bool         m_installed{ };
 
 		// open_after_leaving: waiting for the menu, then a frame more.
 		bool m_returning{ };
@@ -238,7 +255,7 @@ namespace p2sr::practice {
 		bool m_return_left{ };     // the map was left since
 		char m_return_map[ 48 ]{ };
 
-		// bound values.
+		// bound values: the chapter tabs and the chapter's maps.
 		std::array< map_row_t, max_rows >                  m_rows{ };
 		std::size_t                                        m_row_count{ };
 		std::array< cm::chapter_tab_t, cm::chapter_count > m_tabs{ };
@@ -247,25 +264,29 @@ namespace p2sr::practice {
 		std::size_t                                        m_chapter{ };
 		std::int32_t                                       m_chapter_value{ };
 		std::int32_t                                       m_selected{ -1 };  // into game_maps( )
-		std::int32_t    m_partner{ };  // 1: the selected map offers a recorded partner
-		partner_run_t   m_partner_run{ };
-		std::uint32_t   m_partner_revision{ };
-		bool            m_player_orange{ };  // You play
-		bool            m_partner_timed{ };
-		bool            m_partner_known{ };   // the run's runners are known
-		std::int32_t    m_partner_state{ };   // m_partner_run.m_demo, bound
-		std::int32_t    m_with_partner{ };    // the start choice: 1 with a recorded partner
-		bool            m_partner_usable{ };  // its demo isn't missing or failed
-		bool            m_timing_offered{ };  // the partner's Partner timing setting is there
-		bool            m_partner_exact{ };   // and Exact
-		char            m_partner_time[ 16 ]{ };
-		char            m_partner_demo[ 64 ]{ };
-		bool            m_challenge{ };  // the Challenge mode switch
-		char            m_subtitle[ 96 ]{ };
+		char                                               m_subtitle[ 96 ]{ };
+
+		// the selected map's card.
 		char            m_name[ 48 ]{ };
 		char            m_file[ 48 ]{ };
 		char            m_where[ 64 ]{ };  // "Chamber 03 · Chapter 1"
+		bool            m_challenge{ };    // the Challenge mode switch
 		screen_badge_t  m_badge;
-		ChamberBackdrop m_backdrop;  // the selected map's picture
+		ChamberBackdrop m_backdrop;  // its picture
+
+		// its recorded partner.
+		std::int32_t  m_partner{ };  // 1: the selected map offers one
+		partner_run_t m_partner_run{ };
+		std::uint32_t m_partner_revision{ };
+		bool          m_player_orange{ };  // You play
+		bool          m_partner_timed{ };
+		bool          m_partner_known{ };   // the run's runners are known
+		std::int32_t  m_partner_state{ };   // m_partner_run.m_demo, bound
+		std::int32_t  m_with_partner{ };    // the start choice: 1 with a recorded partner
+		bool          m_partner_usable{ };  // its demo isn't missing or failed
+		bool          m_timing_offered{ };  // the partner's Partner timing setting is there
+		bool          m_partner_exact{ };   // and Exact
+		char          m_partner_time[ 16 ]{ };
+		char          m_partner_demo[ 64 ]{ };
 	};
 }
