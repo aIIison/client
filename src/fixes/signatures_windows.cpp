@@ -150,10 +150,9 @@ namespace p2sr::game {
 			// the bf_read (in esi) has left.
 			signatures.chat_say_text2 = "55 8B EC 81 EC 04 0F 00 00 53 56 8B 75 08 89 4D FC 8B 4E 14 57 83 F9 08 7C 60";
 
-			// ugc_download_guard (docs/re/steam_ugc.md): the workshop manager's whole update. it tests its
-			// byte at +0x144, updates the file requests (+0x110) and jumps to the query queue's update
-			// (+0x70). the detour moves push esi; mov esi, ecx; cmp byte [esi + 0x144], 0: 10 bytes. the
-			// jnz after them still has the flags the cmp set.
+			// ugc_download_guard (docs/re/steam_ugc.md): the workshop manager's whole update: its byte at +0x144, the
+			// file requests (+0x110) and the query queue's update (+0x70). the detour moves push esi; mov esi, ecx; cmp
+			// byte [esi + 0x144], 0: 10 bytes, and the jnz after them still has the flags.
 			signatures.ugc_workshop_update          = "56 8B F1 80 BE 44 01 00 00 00 75 0B 8D 8E 10 01 00 00 E8 ? ? ? ? 8D 4E 70 5E E9";
 			signatures.ugc_workshop_update_prologue = 10;
 
@@ -190,10 +189,9 @@ namespace p2sr::game {
 			signatures.xref_player_view_models  = 13;
 			signatures.xref_server_entity_list  = 24;
 
-			// send_heavy_entities (docs/re/server_fixes.md): IsInPVS through its first look at the PVS
-			// info's second area (+0x1a) and its compare with the transmit info's area count (+0x2010). the
-			// property keeps its edict at +0xc, as the transmit check reads it. the detour moves push ebp;
-			// mov ebp, esp; push ecx; push ebx: 5 bytes.
+			// send_heavy_entities (docs/re/server_fixes.md): IsInPVS through its first look at the PVS info's second
+			// area (+0x1a) and its compare with the transmit info's area count (+0x2010). the property keeps its edict
+			// at +0xc. the detour moves push ebp; mov ebp, esp; push ecx; push ebx: 5 bytes.
 			signatures.network_property_in_pvs          = "55 8B EC 51 53 8B 5D 08 56 57 33 FF 89 4D FC 66 39 79 1A 75 ? 3B BB 10 20 00 00 0F 8D";
 			signatures.network_property_in_pvs_prologue = 5;
 
@@ -229,10 +227,8 @@ namespace p2sr::game {
 			signatures.player_physics_simulate_slot = 108;
 			signatures.player_run_command_slot      = 453;
 
-			// CL_PreprocessEntities from its first call of GetBaseLocalClient up to the call into the
-			// prediction: lea of command_ack, sub of last_command_ack, mov of m_nServerTick. the two bytes
-			// that only say which register holds the prediction are open: ecx in build 23973718, edx in
-			// 27196539.
+			// CL_PreprocessEntities from its first call of GetBaseLocalClient up to the call into the prediction. the
+			// two bytes that only say which register holds the prediction are open: they differ between builds.
 			// PreEntityPacketReceived's slot in the client's prediction.
 			signatures.prediction_packet_slot             = 4;
 			signatures.client_state_acks                  = "E8 ? ? ? ? 8D B0 ? ? ? ? E8 ? ? ? ? 8B 36 2B B0 ? ? ? ? E8 ? ? ? ? 8B B8 ? ? ? ? E8 ? ? ? ? 2B B8 ? ? ? ? 8B ? ? ? ? ? 8B ? 57 E8";

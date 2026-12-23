@@ -42,11 +42,9 @@ namespace p2sr {
 	// value once it no longer is. a player who has it at pipsplit_held already isn't held.
 	std::int32_t pipsplit_step( bool wanted, std::int32_t current, pipsplit_hold_t& hold ) noexcept;
 
-	// ss_fullscreen_active (docs/re/splitscreen.md): in split-screen coop the robot in_forceuser gives the
-	// keyboard and mouse to fills the screen, and the other's view isn't shown. the client's layout runs on
-	// every load, respawn and ss_force_primary_fullscreen change, and is detoured: once it has laid out two
-	// local players, the controlled slot gets the whole screen, and the HUD follows. a switch of robots
-	// needs a new layout (relayout_command). online coop's partner view (+remote_view) is left alone.
+	// ss_fullscreen_active (docs/re/splitscreen.md): in split-screen coop the robot in_forceuser controls fills the
+	// screen. the client's layout is detoured: once it has laid out two local players, the controlled slot gets the
+	// whole screen. a switch of robots needs a new layout (relayout_command). +remote_view is left alone.
 	class SplitscreenFullscreen {
 	public:
 		// makes the game lay the slots out again, which it does whenever this cvar changes: to 1 and back

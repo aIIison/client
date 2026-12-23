@@ -114,10 +114,9 @@ namespace p2sr {
 		// in place when the element's content or the screen changes size.
 		bool set_hud_element_anchor( const char* id, float x, float y );
 
-		// the HUD editor's common options for any element: its scale (0.25 to 4) about the anchor point, which
-		// stays put, and its opacity (0 to 1) on top of its show and hide fade. panel false strips its
-		// .hud-panel's (and .tag.hud's) background and border and gives the text a shadow instead. changes
-		// tween in 0.12 s. false for an id this Ui didn't add or a value out of range.
+		// the HUD editor's common options for any element: its scale (0.25 to 4) about the anchor point and its opacity
+		// (0 to 1). panel false strips its .hud-panel's (and .tag.hud's) background and border and gives the text a
+		// shadow instead. changes tween in 0.12 s. false for an id this Ui didn't add or a value out of range.
 		bool set_hud_element_style( const char* id, float scale, float opacity, bool panel );
 
 		// the element's content size (scaled by set_hud_element_style) and the screen's, in pixels, as of the

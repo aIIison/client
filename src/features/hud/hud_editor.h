@@ -16,10 +16,9 @@
 #include <string>
 #include <vector>
 
-// the HUD layout editor: the edited layout's elements, the client's and mods', dragged into place over the game or the
-// menu, with the selected element's options, the Add element picker (hud_picker.h) and the Share panel
-// (hud/share_panel.h). The document animates with RCSS transitions, and frames are listened to only while the editor
-// is open, so it costs nothing otherwise. Everything on the game thread.
+// the HUD layout editor: the edited layout's elements, dragged into place over the game or the menu, with the selected
+// one's options, the Add element picker (hud_picker.h) and the Share panel (share_panel.h). frames are listened to only
+// while it is open, so it costs nothing otherwise. game thread only.
 namespace p2sr::hud {
 	// one element's frame as the editor's document binds it ({{ item.label }}). an element gets a frame when it first
 	// shows while the editor is open and keeps it until the editor closes, so the frame fades out when the element is

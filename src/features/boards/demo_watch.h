@@ -7,11 +7,9 @@
 #include <string>
 #include <vector>
 
-// watching a demo from a screen and coming back to it: plays the demo, waits
-// while it plays, and calls the screen back a frame after the game reached its
-// menu again. A list of demos (a fullgame run's, one per level) plays as one
-// watch: each that plays to its own end starts the next. It listens to frames
-// only while it waits. Everything on the game thread.
+// plays a demo from a screen and calls the screen back a frame after the game reached its menu again. a list of demos
+// (a fullgame run's, one per level) plays as one watch: each that plays to its own end starts the next. it listens to
+// frames only while it waits. game thread only.
 namespace p2sr::boards {
 	class DemoWatch {
 	public:

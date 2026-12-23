@@ -26,11 +26,9 @@ namespace p2sr {
 		void* m_context;
 	};
 
-	// tells its listeners about every load, through the engine's loading screen methods on IEngineVGui,
-	// which it hooks: OnLevelLoadingStarted, OnLevelLoadingFinished and UpdateProgressBar
-	// (docs/re/frontend.md, "The load hooks"). everything in the client that follows loads shares these
-	// hooks. the engine calls the methods only for a load, so they cost nothing otherwise. when they can't
-	// go in, the stock loading screen works as ever and problem( ) says why.
+	// tells its listeners about every load, through hooks on IEngineVGui's OnLevelLoadingStarted,
+	// OnLevelLoadingFinished and UpdateProgressBar (docs/re/frontend.md, "The load hooks"), which run only for a load.
+	// when they can't go in, the stock loading screen works and problem( ) says why.
 	class LoadHooks {
 	public:
 		static constexpr std::size_t max_listeners{ 4 };

@@ -9,11 +9,9 @@
 
 namespace p2sr {
 
-	// chat_takeover: the client's chat takes the place of the game's (docs/re/chat.md). every line of the
-	// game's chat goes through CHudChat's ChatPrintf, where a hook hands it to the client's. the say and
-	// say_team binds call its StartMessageMode, where a hook opens the client's chat box. split screen's
-	// two chat HUDs share the one vtable, so both go this way. what the client's chat doesn't take goes on
-	// as in the stock game. game thread only.
+	// chat_takeover: the client's chat takes the place of the game's (docs/re/chat.md). hooks on CHudChat's ChatPrintf
+	// and StartMessageMode hand it every line and every say or say_team bind; split screen's two chat HUDs share the
+	// one vtable. what the client's chat doesn't take goes on as in the stock game. game thread only.
 	class ChatTakeover {
 	public:
 		// a formatted line of the chat HUD source. true when the client's chat took it, so the game's

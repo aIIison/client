@@ -8,11 +8,9 @@
 #include <cstdint>
 
 namespace p2sr {
-	// keys held when a screen opened: a screen's key actions act only on a press that began while it
-	// showed. the OS repeats a held key as presses, so W held through a chamber's end would reach the CM
-	// finish screen, whose W watches the demo. those repeats, and the text they type, are dropped until
-	// the key is let go. only for the UI: the game still gets everything it got before.
-	// lock-free: the window thread notes keys, any thread marks a screen opening.
+	// keys held when a screen opened: the OS repeats a held key as presses, so W held through a chamber's end would act
+	// in the CM finish screen. those repeats, and the text they type, are dropped until the key is let go. only for the
+	// UI: the game still gets everything. lock-free, from any thread.
 	class StaleKeys {
 	public:
 		// the window thread, every event, wherever it goes after: true for a

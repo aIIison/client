@@ -7,11 +7,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// the HUD's performance overlay: the frame rate and time, the input delay and
-// render time, and graphs of them. frames go into fixed rings, so a frame
-// allocates nothing; the numbers are worked out only perf_refresh_seconds apart,
-// and only those shown and reading differently are formatted. pure logic on
-// plain data, so the tests cover it without a UI or a game.
+// the HUD's performance overlay: the frame rate and time, the input delay and render time, and graphs of them. frames
+// go into fixed rings, so a frame allocates nothing; the numbers are worked out perf_refresh_seconds apart, and only
+// those that changed are formatted. pure logic, so the tests cover it without a game.
 namespace p2sr::hud {
 	// frames looked back over at most: the stats window at up to about 800 FPS.
 	inline constexpr std::size_t max_frames{ 4096 };

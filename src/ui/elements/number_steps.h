@@ -7,10 +7,9 @@
 
 #include "screen_input.h"
 
-// how every number control steps: its - and + buttons, and Up and Down in its field. A press follows the control's
-// step policy: by default a step that suits the value (0.1s below 1, 1s up to 10, 10s up to 100) but never more than
-// crosses the range in 30 presses, else a fixed step or a list of values (settings/row_steps.h names them).
-// Shift, and the page keys, go ten steps at once; Alt goes a tenth of one, never finer than the control's values.
+// how every number control steps: its - and + buttons, and Up and Down in its field. by default a step suits the value
+// (0.1s below 1, 1s up to 10, 10s up to 100) and crosses the range in 30 presses at most, else it is fixed or from a
+// list (settings/row_steps.h). Shift and the page keys go ten steps, Alt a tenth of one.
 namespace p2sr {
 	inline constexpr double large_steps{ 10.0 };
 	inline constexpr double fine_steps{ 0.1 };

@@ -77,11 +77,9 @@ namespace p2sr {
 		void draw_shapes( const shape_vertex_t* vertices, std::size_t triangles, Rml::TextureHandle texture,
 		                  const screen_view_t* clip = nullptr );
 
-		// the world overlay against the scene's depth, outside a frame, on the thread that renders, where the 3D view
-		// ended: into a picture of its own, tested against the depth stencil bound now. What the depth hides is drawn
-		// dimmed with dashed edges (overlay::hidden_fill). The game's state and targets are put back.
-		// false, with nothing drawn, when the depth or the viewport doesn't cover the one view. A split-screen view
-		// is kept to its rect, joins the picture of the frame's earlier view, and is then drawn without the depth.
+		// the world overlay against the scene's depth, where the 3D view ended, into a picture of its own; what the
+		// depth hides is dimmed with dashed edges. the game's state is put back. false, with nothing drawn, when the
+		// depth or the viewport doesn't cover the view. a split-screen view is drawn without the depth.
 		bool draw_scene_shapes( const screen_frame_t& frame );
 
 		// between begin_frame and end_frame: the last draw_scene_shapes'
@@ -104,18 +102,16 @@ namespace p2sr {
 		static constexpr const char* backdrop_source{ "/p2sr/backdrop" };
 
 		// right after begin_frame, before anything is drawn: copy the back buffer at a quarter of its size and blur it
-		// in a few passes, then go back to drawing on the back buffer. Once per call, never per frame. false when the
-		// device refused a step; the backdrop then shows nothing. A fading screen's layer (p2sr_fade) carries the
-		// backdrop with the rest of its document, so it fades with it.
+		// in a few passes. once per call, never per frame. false when the device refused a step; the backdrop then
+		// shows nothing. a fading screen's layer (p2sr_fade) carries the backdrop, so it fades with it.
 		bool capture_backdrop( );
 
 		// free the backdrop's textures.
 		void release_backdrop( ) noexcept;
 
-		// a still of what was on screen: between begin_frame and end_frame, the frame last presented, for a screen that
-		// fades in over it (a load's first frames under it are the engine's, not the game). about a millisecond at
-		// 720p; the texture is the back buffer's size and lives until release_still. false when the device refused a
-		// step.
+		// a still of what was on screen, between begin_frame and end_frame: the frame last presented, for a screen that
+		// fades in over it. about a millisecond at 720p; the texture is the back buffer's size and lives until
+		// release_still. false when the device refused a step.
 		bool capture_still( );
 
 		// between begin_frame and end_frame: the last capture_still over the

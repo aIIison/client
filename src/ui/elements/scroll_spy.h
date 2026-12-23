@@ -3,11 +3,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// a long list's sections, followed as it scrolls. Put <scroll-spy> in the scrolling element, and give its children
-// (the rows) spy-row="their index" and spy-section="the section's index" on a section's heading (-1 on other rows).
-// It sends a "spy" event (ev.section) when the section in view changes. A new serial attribute scrolls the list
-// instead: its section's heading to the top, its row (-1 for none) kept in view, smoothly unless it has instant.
-// Hidden rows don't count, and nothing runs while the list is still.
+// <scroll-spy> in a scrolling list, whose rows have spy-row="index" and spy-section="index" on a section's heading (-1
+// on others), sends a "spy" event (ev.section) when the section in view changes. a new serial attribute scrolls to its
+// section and keeps its row (-1: none) in view, smoothly unless it has instant.
 namespace p2sr {
 	// the section a scroll position shows, as an index into tops (each section's heading top in the list's content,
 	// top to bottom): the last one above a line a third down the view, or at the end of the list the last one that

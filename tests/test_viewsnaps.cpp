@@ -562,12 +562,9 @@ namespace p2sr::tests {
 			return reads;
 		}
 
-		// Crazy Box's turn (srconfigs' cm route: 2 degrees a count, pitch held
-		// at sensitivity 0.0001): out past 98 degrees and back, however the
-		// reads split the hand, gives the counts of where the hand is (a
-		// sensor of 120 raw counts a count, the hand at -90 in the middle of
-		// one) and lands back on -90, pitch where it was. The game's
-		// float math, read by read.
+		// Crazy Box's turn (srconfigs' cm route: 2 degrees a count, pitch held): out past 98 degrees and back, however
+		// the reads split the hand, gives the counts of where the hand is and lands back on -90, pitch where it was. a
+		// count is 120 of the sensor's; the game's float math, read by read.
 		bool test_turn_round_trip( ) {
 			const std::vector< snap_route_t > routes = read_route_folder( base_folder( ), true );
 			const snap_route_t*               box    = find_route( routes, "sp_a3_crazy_box", "cm" );

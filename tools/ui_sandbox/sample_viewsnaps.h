@@ -20,6 +20,7 @@ namespace p2sr::sandbox {
 		SampleViewsnaps( const SampleViewsnaps& )            = delete;
 		SampleViewsnaps& operator=( const SampleViewsnaps& ) = delete;
 
+		// clang-format off
 		// adds the panel and shows the state:
 		//   builtin: the map's base set, its first route open; edit: the set made the player's own by a recorded
 		//   snap; reset: Reset to base asking to confirm; share: the Share panel's export side; record: a snap's
@@ -27,6 +28,7 @@ namespace p2sr::sandbox {
 		//   page, page-revert: the Viewsnaps page in Settings, over the base routes and a file of the player's own
 		//   for the map (page-revert: asking before it is deleted).
 		//   menu: no map loaded; left, collapsed: the panel on the left, or folded; empty: a map with no route.
+		// clang-format on
 		bool start( const std::string& state );
 
 	private:

@@ -20,11 +20,9 @@
 #include <thread>
 #include <vector>
 
-// the ghost: a challenge mode attempt is recorded every tick, and the PB's recording becomes the chamber's
-// ghost file. Later attempts race the run the splits compare against: the PB, the WR or the run chosen on
-// the Board tab (the last two from their demos), as the player model or a flat figure, with a short trail.
-// Files live in <user data>/ghosts/ and are read and written on a worker; recording and replay run on the
-// game thread and never allocate.
+// the ghost: a challenge mode attempt is recorded every tick, and later attempts race the PB's recording, or the WR's
+// or a board run's demo, as the player model or a flat figure with a short trail. files live in <user data>/ghosts/ and
+// are read and written on a worker; the game thread never allocates for it.
 namespace p2sr::ghost {
 	// ---- the recording ----------------------------------------------------------
 
@@ -56,11 +54,13 @@ namespace p2sr::ghost {
 		std::int32_t   m_ticks{ };  // the attempt's final time
 	};
 
+	// clang-format off
 	// ---- the file format --------------------------------------------------------
 	// little endian: "P2SRGHST", u32 version, u32 source, map and category as
 	// fixed, zero-padded fields, f32 interval per tick, i32 final ticks, u32
 	// sample count, then the samples (i32 tick, 3 f32 position, 3 f32 angles, and
 	// since version 2 a u32: 1 ducked, 2 in the air).
+	// clang-format on
 
 	inline constexpr std::uint32_t format_version{ 2 };
 
@@ -87,11 +87,9 @@ namespace p2sr::ghost {
 
 	// ---- replay -----------------------------------------------------------------
 
-	// the ghost at tick (fractional ticks interpolate). samples are sorted by
-	// tick; cursor is the caller's hint from the previous call, so playing
-	// forward is constant time, and a tick that jumps back or skips ahead is
-	// still found. before the first sample the ghost stands at it, after the
-	// last it stays at the end. false when there are no samples.
+	// the ghost at tick, interpolated between samples, which are sorted by tick. cursor is the caller's hint from the
+	// previous call: playing forward is constant time, and a jump is still found. before the first sample the ghost
+	// stands at it, after the last it stays at the end. false when there are no samples.
 	bool sample_at( const sample_t* samples, std::size_t count, double tick, std::size_t& cursor, vector_t& position,
 	                vector_t& angles ) noexcept;
 

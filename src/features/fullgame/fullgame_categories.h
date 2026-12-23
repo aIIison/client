@@ -197,10 +197,9 @@ namespace p2sr::fullgame {
 		}
 	}
 
-	// SLA times menuing, and the client replaces the stock menu, so single player's SLA categories are experimental
-	// and off by default. the coop categories allow SLA too, but coop is timed per level, so the menu never counts.
-	// PBs are kept under the ids, and the screens list the categories in this order. the bool says SLA for single
-	// player and Solo Co-op for coop.
+	// in the order the screens list them; PBs are kept under the ids. SLA times menuing, and the client replaces the
+	// stock menu, so single player's SLA categories are experimental and off by default; coop is timed per level, so
+	// there the menu never counts. the bool: SLA for single player, Solo Co-op for coop.
 	// clang-format off
 	inline constexpr category_t categories[]{
 	    detail::sp_run( "sp", "Single Player: No SLA", false, sp_end ),

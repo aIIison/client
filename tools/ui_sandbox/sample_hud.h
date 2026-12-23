@@ -19,30 +19,20 @@
 #include <string>
 #include <vector>
 
-// ui_sandbox --hud: the in-run HUD over a throwaway store holding a PB with
-// three splits, a session of a few finished and reset attempts, a running
-// timer and a game state that moves, so every element shows something; the
-// jump key flashes for a one-command (scroll-wheel) jump every 1.5 s.
-// tick( ) advances it one frame. --hud coop plays it as a coop host whose
-// partner runs the client too, so each split shows the partner's delta.
-// --hud long starts the same and, 240 frames in, jumps the run past ten
-// minutes and starts a demo, so the timer's text and the status chips grow
-// mid-run and every element has to stay at its anchor. --hud cm (the
-// default), fullgame or practice runs in that mode, so the HUD shows that
-// mode's layout: fullgame plays a single player run in its third map
-// with the fullgame timer, practice switches to practice mode. --hud demo
-// watches the run as a demo, with the playback controls; nobar hides
-// only the bar half a second in, so the HUD goes back down; clean
-// hides the demo UI half a second in, with a notice up, so only the game is
-// left; leave asks "Leave the demo?" half a second in, and
-// leave-clean asks it over the hidden demo UI; maps plays a fullgame run's
-// demo with Previous, Next and the map selector open. --hud coop-long runs
-// a coop chamber whose trigger set has long split names and splits the PB
-// never reached. The performance overlay's latencies are sample
-// readings: an input delay to the screen and a render time every 16 frames,
-// as with Reflex; --hud present
-// gives an input delay to the present alone, as without the client's
-// Vulkan layer, and no render time.
+// ui_sandbox --hud: the in-run HUD over a throwaway store with a PB, a few attempts, a running timer and a game
+// state that moves, so every element shows something. its states:
+// clang-format off
+// cm (the default), fullgame, practice: a run in that mode, with its layout.
+// coop:        a coop host whose partner runs the client too, so each split shows the partner's delta.
+// coop-long:   a coop chamber with long split names, and splits the PB never reached.
+// long:        240 frames in, the run jumps past ten minutes and starts a demo, so the texts grow at their anchors.
+// demo:        the run watched as a demo, with the playback controls.
+// nobar:       only the bar is hidden half a second in, so the HUD goes back down.
+// clean:       the demo UI is hidden half a second in, with a notice up.
+// leave:       asks "Leave the demo?" half a second in; leave-clean: over the hidden demo UI.
+// maps:        a fullgame run's demo with Previous, Next and the map selector open.
+// present:     the input delay to the present alone, as without the client's Vulkan layer, and no render time.
+// clang-format on
 namespace p2sr::sandbox {
 	class SampleHud {
 	public:
@@ -57,16 +47,19 @@ namespace p2sr::sandbox {
 		            const std::string& layout );
 		void tick( );
 
-		// --hud-editor [drag|top|hidden|nobar|options|picker|search|picker-edit|picker-edit-right|resize]: the HUD
-		// layout editor over the sample run, a demo recording so the status element shows both its chips. drag
-		// holds the speed element mid-drag, snapped to the screen's centre line with its guide, the info bar faded out;
-		// top drops it at the top edge, selected, so the bar moves to the bottom; hidden hides the attempt element
-		// first, so it has no frame; nobar hides the info bar (H), leaving its hint. after start( ); it opens a few
-		// frames later. options selects the timer, or the element the last --hud-option set, so the options panel
-		// shows. picker adds 120 elements from six made-up mods (test/hud_element.rml), two of them shown, and opens
-		// the Add element picker; search also searches it for "speed"; picker-edit also selects the timer,
-		// picker-edit-right an element in the right half, so its options show beside the picker. resize holds
-		// the timer's resize handle, its bottom edge snapped to the middle line.
+		// --hud-editor's states: the HUD layout editor over the sample run, with a demo recording. after start( ).
+		// clang-format off
+		// drag:              the speed element mid-drag, snapped to the screen's centre line, the info bar faded out.
+		// top:               it is dropped at the top edge, so the bar moves to the bottom.
+		// hidden:            the attempt element is hidden, so it has no frame.
+		// nobar:             the info bar is hidden (H), leaving its hint.
+		// options:           the timer, or the element the last --hud-option set, with its options panel.
+		// picker:            120 elements from six made-up mods, two of them shown, and the Add element picker.
+		// search:            the picker, searched for "speed".
+		// picker-edit:       the picker with the timer selected.
+		// picker-edit-right: the picker with an element in the right half selected.
+		// resize:            the timer's resize handle held, its bottom edge snapped to the middle line.
+		// clang-format on
 		bool edit( const std::string& state );
 
 		// --hud-element with --hud: each document joins the HUD as a mod's element does (sandbox_element_<n>, placed

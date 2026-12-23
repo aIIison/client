@@ -61,11 +61,9 @@ namespace p2sr::recorded_partner {
 		// (a literal). the replay in play is cleared first.
 		void set_sources( const replay_sources_t& sources, const char* name );
 
-		// reads the demo at path for player slot (0, 1) on a thread of its own; done says when take has it.
-		// the demo in play goes; a level already started for the same slot keeps its start, and the new demo
-		// plays from it once taken.
-		// other, when not empty, is the other robot's demo of the run (share_timer, share_gates); game_root,
-		// when given, is where the map's own file is read (read only), for the links its entities give.
+		// reads the demo at path for player slot (0, 1) on a thread of its own; done says when take has it. the demo in
+		// play goes, but a level already started for the slot keeps its start. other, when not empty, is the other
+		// robot's demo of the run; game_root, when given, is where the map's own file is read.
 		void load( const std::string& path, std::int32_t slot, std::int32_t final_ticks, const std::string& other = { },
 		           const std::string& game_root = { } );
 

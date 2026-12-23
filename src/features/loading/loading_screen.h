@@ -10,11 +10,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// the client's loading screen: during every load it covers the screen with
-// the map's name and chapter, one progress bar, the run badge and a fullgame
-// run's time. it fades in over a still of the last frame, presents itself from
-// the engine's progress calls, and fades into the first playable frame.
-// frontend/'s load hooks tell it about the load; idle, it costs nothing.
+// the client's loading screen: the map's name and chapter, one progress bar, the run badge and a fullgame run's time.
+// it fades in over a still of the last frame, presents itself from the engine's progress calls, and fades into the
+// first playable frame. frontend/'s load hooks tell it about the load; idle, it costs nothing.
 namespace p2sr::loading {
 	// the map file the engine names a load by: the level without folders
 	// or ".bsp". false, with file empty, when level is null or empty.

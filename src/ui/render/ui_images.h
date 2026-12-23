@@ -6,9 +6,8 @@
 #include <cstdint>
 
 // pictures made at run time (a Steam friend's avatar) that documents show like image files: add the pixels under a
-// name, then point an img's src (or a decorator) at the name's source. The renderer turns them into a texture the
-// first time a document draws them. Take the source off every element before remove_ui_image, so no document asks
-// for a removed picture.
+// name, then point an img's src (or a decorator) at the name's source. take the source off every element before
+// remove_ui_image, so no document asks for a removed picture.
 namespace p2sr {
 	// a picture's largest side; larger ones are refused.
 	inline constexpr std::int32_t max_ui_image_side{ 256 };

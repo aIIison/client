@@ -10,10 +10,9 @@
 
 namespace p2sr {
 
-	// the game's console output, as the console itself gets it (docs/re/console.md). vstdlib's ICvar hands every
-	// printed line to each installed IConsoleDisplayFunc, the stock console panel among them. the capture installs one
-	// more through the public interface and copies each line into a ConsoleLog, so nothing is hooked, and the stock
-	// console, the net console and -condebug keep getting the same text.
+	// the game's console output, as the console itself gets it (docs/re/console.md): vstdlib's ICvar hands every
+	// printed line to each installed IConsoleDisplayFunc. the capture installs one more through the public interface
+	// and copies each line into a ConsoleLog, so nothing is hooked.
 	class ConsoleCapture {
 	public:
 		ConsoleCapture( ) = default;
@@ -64,11 +63,9 @@ namespace p2sr {
 	using console_command_visit_fn_t = void ( * )( void* context, const char* name, const char* help, int flags );
 	bool visit_console_commands( sdk::ICvar* cvar, console_command_visit_fn_t visit, void* context );
 
-	// visits the lines the game's own completion offers for a command's arguments, in the game's order
-	// (docs/re/console.md): for the typed line "map sp_a1" whole lines such as "map sp_a1_intro1". false when the first
-	// word isn't a command with a completion function.
-	//
-	// game thread only, and only when the typed line changes: the function may look through the game's files.
+	// visits the lines the game's own completion offers for a typed line, in the game's order (docs/re/console.md): for
+	// "map sp_a1" whole lines such as "map sp_a1_intro1". false when the first word has no completion function. game
+	// thread, and only when the line changes: it may look through the game's files.
 	using console_argument_visit_fn_t = void ( * )( void* context, const char* line );
 	bool visit_command_arguments( sdk::ICvar* cvar, const char* line, console_argument_visit_fn_t visit,
 	                              void* context );

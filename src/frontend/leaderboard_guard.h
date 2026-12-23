@@ -8,11 +8,9 @@
 
 namespace p2sr {
 
-	// keeps the game from uploading a challenge mode finish that doesn't count (docs/re/frontend.md, "The
-	// challenge mode leaderboard upload"). at the end of a chamber the server sends the time and the
-	// portals, and matchmaking's PlayerLocal::UpdateLeaderboardData writes them to Steam's leaderboards. a
-	// hook on its vtable slot asks the client each time. on a no, or no answer, nothing is uploaded. game
-	// thread only.
+	// keeps the game from uploading a challenge mode finish that doesn't count (docs/re/frontend.md, "The challenge
+	// mode leaderboard upload"): a hook on PlayerLocal::UpdateLeaderboardData's vtable slot asks the client each time.
+	// on a no, or no answer, nothing is uploaded. game thread only.
 	class LeaderboardGuard {
 	public:
 		// whether the game may upload this finish. when it may not, why is a short phrase ("cheats were

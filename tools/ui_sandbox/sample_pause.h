@@ -10,18 +10,14 @@
 
 #include <string>
 
-// ui_sandbox --pause: the pause menu over a challenge mode chamber (Portal
-// Carousel). Every entry says what the game would do; Resume and Exit to
-// menu open the menu again after a moment, so it stays on screen. Select
-// chamber lists the single player chambers, with the sample chambers'
-// panel (sample_cm.h) beside them, and says which would load. The run badge
-// opens the pre-run check over a made-up setup with something on
-// every line (--badge all, what --preflight starts with; another --badge
-// state turns on what that badge names), and its fixes clear them;
-// --preflight opens it at the start. --pause swap plays an online coop
-// chamber as the host of a partner on the client, with Swap host offered;
-// --pause swap-off the same before the partner is in the map, greyed.
-// Both drive the client's own HostSwap, so the entry says what the game's would.
+// ui_sandbox --pause: the pause menu over a challenge mode chamber. every entry says what the game would do;
+// Resume and Exit to menu open it again after a moment, so it stays on screen. its states:
+// clang-format off
+// --pause swap:     an online coop chamber as the host of a partner on the client, with Swap host offered.
+// --pause swap-off: the same before the partner is in the map, greyed.
+// --preflight:      the pre-run check opens at the start.
+// --badge <state>:  what the check lists; all, --preflight's default, has something on every line.
+// clang-format on
 namespace p2sr::sandbox {
 	class SamplePause {
 	public:

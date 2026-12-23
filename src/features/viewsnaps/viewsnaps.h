@@ -14,10 +14,9 @@
 #include <string>
 #include <vector>
 
-// viewsnaps (docs/viewsnaps-plan.md): per map, a route of steps that each turn a mouse count or a few
-// into an exact view change. Arming a step sets the player's sensitivity, m_yaw and count divider for
-// it, and Reset mouse puts their own back. The client never moves the view: the player's mouse does.
-// It doesn't notice a snap landing either, so nothing runs per frame.
+// viewsnaps: per map, a route of steps that each turn a mouse count or a few into an exact view change. arming a step
+// sets the player's sensitivity, m_yaw and count divider for it, and Reset mouse puts their own back. the client never
+// moves the view and doesn't notice a snap landing, so nothing runs per frame.
 namespace p2sr::viewsnaps {
 	inline constexpr const char* divider_setting{ "viewsnap_divider" };
 	inline constexpr const char* auto_divider_setting{ "viewsnap_auto_divider" };

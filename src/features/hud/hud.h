@@ -25,10 +25,9 @@
 #include <cstdint>
 #include <string>
 
-// the in-run HUD (docs/mockups/hud.png): the client's own elements, fed from the game state, the frame times, the
-// timer, the session's attempt stats and the engine's net channel. Where they sit and what shows is the registry's
-// (hud_registry.h). Everything is on the game thread; the frame path allocates nothing and pushes only values that
-// changed.
+// the in-run HUD: the client's own elements, fed from the game state, the frame times, the timer, the attempt stats and
+// the net channel. where they sit and what shows is the registry's (hud_registry.h). game thread only; the frame path
+// allocates nothing and pushes only values that changed.
 namespace p2sr::coop {
 	class Link;
 }

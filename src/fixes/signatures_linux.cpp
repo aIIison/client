@@ -8,10 +8,9 @@ namespace p2sr::game {
 
 	namespace {
 
-		// Portal 2 on Linux: bin/linux32/engine.so, portal2/bin/linux32/client.so and others, whose hashes
-		// are in docs/re/fixes.md. every value was found by matching the Windows function in the stripped
-		// Linux binary, and has a note there ("Linux") or in the file named below. a null field is a fix
-		// that isn't ported: it stays off, and the note says why.
+		// Portal 2 on Linux. every value was found by matching the Windows function in the stripped Linux binary, and
+		// has a note in docs/re/fixes.md ("Linux", with the files' hashes) or in the file named below. a null field is
+		// a fix that isn't ported: it stays off, and the note says why.
 		fixes_signatures_t portal2_linux( ) noexcept {
 			fixes_signatures_t signatures{ };
 
@@ -40,10 +39,9 @@ namespace p2sr::game {
 			signatures.frame_current_time    = 0x10;
 			signatures.float_time_export     = "Plat_FloatTime";
 
-			// the flashlight buckets: ClearAllFlashlightMaterialBuckets is inlined at the end of two
-			// CShadowMgr functions (engine.so 0x5317c0 and 0x531660), with the shadow manager in ebx. the
-			// first signature is at 0x5317fb, after that function's own reset, and holds the two RemoveAll
-			// calls. the offsets in CShadowMgr and FlashlightInfo_t are the same as on Windows.
+			// the flashlight buckets: ClearAllFlashlightMaterialBuckets is inlined at the end of two CShadowMgr
+			// functions (engine.so 0x5317c0 and 0x531660), with the shadow manager in ebx. the first signature starts
+			// at 0x5317fb and holds the two RemoveAll calls. the structs' offsets are the same as on Windows.
 			signatures.flashlight_bucket_flush                 = "75 58 0F B7 93 9C 41 01 00 66 83 FA FF 74 4B 8B 83 90 41 01 00 0F B7 D2 83 EC 0C 8D 34 52 C1 E6 08 01 F0 "
 			                                                     "83 80 8C 02 00 00 01 8D B8 40 02 00 00 05 70 02 00 00 50 E8 ? ? ? ? 89 3C 24 E8 ? ? ? ?";
 			signatures.xref_flashlight_elements_remove_all     = 55;
@@ -215,10 +213,9 @@ namespace p2sr::game {
 			signatures.shadow_add_to_receiver          = "55 89 E5 57 56 53 83 EC 44 8B 45 0C 8B 5D 08 8B 55 14 8B 75 10 89 45 C8 0F B7 C0 8B 7B 2C 89 45 D4 69 C0 14 01 00 00";
 			signatures.shadow_add_to_receiver_prologue = 6;
 
-			// fix_viewmodel (docs/re/viewmodel.md): CreateViewModel's check of the handle the player has.
-			// GCC creates the entity in a helper it jumps to. the operands are the entity list and
-			// m_hViewModel's offset (0xe1c). m_hActiveWeapon is 0x874 into the player, and SetViewModel is
-			// the weapons' slot 256, one past Windows for GCC's two destructor slots.
+			// fix_viewmodel (docs/re/viewmodel.md): CreateViewModel's check of the handle the player has. GCC creates
+			// the entity in a helper it jumps to. the operands are the entity list and m_hViewModel's offset.
+			// SetViewModel is the weapons' slot 256, one past Windows for GCC's two destructor slots.
 			signatures.player_create_view_model = "56 8B 35 ? ? ? ? 53 8B 4C 24 0C 8B 5C 24 10 8B 84 99 ? ? ? ? 83 F8 FF 74 ? 0F B7 D0 C1 E8 10 8D 14 52 8D 14 D6 39 42 08 75 ? "
 			                                      "8B 42 04 85 C0 74 ? 5B 5E C3";
 			signatures.xref_player_view_models  = 19;
@@ -247,9 +244,8 @@ namespace p2sr::game {
 			signatures.xref_steam_client_deny_vtable = 3;
 			signatures.steam_callback_run_slot       = 0;
 
-			// frametime_uncap (docs/re/frametime.md): Host_AccumulateTime at 1x timescale, from the 2.0
-			// ceiling of the -tools branch through the floor's comparison (comisd with the double 0.001)
-			// and its load (movss of the float 0.001) to the store of the frame time. both branches jump to
+			// frametime_uncap (docs/re/frametime.md): Host_AccumulateTime at 1x timescale, from the -tools branch's 2.0
+			// ceiling through the floor's comparison and its load to the store of the frame time. both branches jump to
 			// that one load, and jmp short over it lands on the store with the frame time still in xmm0.
 			signatures.frametime_floor      = "F3 0F 10 0D ? ? ? ? F3 0F 11 05 ? ? ? ? 0F 2F C8 0F 86 ? ? ? ? 66 0F EF C9 F3 0F 5A C8 66 0F 2F 0D ? ? ? ? 77 08 F3 0F 10 05 ? ? ? ? "
 			                                  "F3 0F 11 05 ? ? ? ? E9";
@@ -317,9 +313,8 @@ namespace p2sr::game {
 			signatures.xref_client_input = 1;
 			signatures.apply_mouse_slot  = 56;
 
-			// not ported (docs/re/fixes.md, "Linux"): shadow_depth_reuse and
-			// shadow_depth_fps install only with shadow_cache; xinput_throttle
-			// doesn't apply (no XInput).
+			// not ported (docs/re/fixes.md, "Linux"): shadow_depth_reuse and shadow_depth_fps install only with
+			// shadow_cache; xinput_throttle doesn't apply (no XInput).
 			// clang-format on
 			return signatures;
 		}

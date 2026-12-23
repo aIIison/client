@@ -144,16 +144,14 @@ namespace p2sr::hud {
 	};
 
 	// snap a box being dragged: on each axis its nearest edge or centre line within distance pixels of a target line
-	// moves onto it. targets are the screen's edges and centre lines, the safe margin inside each edge (margin
-	// pixels), and the other boxes' edges and centres. the guides are the targets the snapped box lines up with.
-	// distance 0 snaps nothing (Alt while dragging) and shows none.
+	// moves onto it. targets are the screen's edges and centre lines, the safe margin inside each edge and the other
+	// boxes' edges and centres. the guides are the targets it lines up with; distance 0 snaps nothing.
 	snap_t snap_box( const box_t& box, const box_t* others, std::size_t other_count, float screen_width,
 	                 float screen_height, float margin, float distance ) noexcept;
 
-	// a box resized by a handle at its bottom-right corner held at x, y, its top-left corner staying put. it keeps its
-	// shape (the size option is one scale): the edge farther past the pointer follows it, or snaps to a target line as
-	// in snap_box, the other edge with it. the scale stays between least and most of the box's, and the box on the
-	// screen.
+	// a box resized by its bottom-right handle held at x, y, its top-left corner staying put. it keeps its shape: the
+	// edge farther past the pointer follows it, or snaps as in snap_box, the other edge with it. the scale stays
+	// between least and most of the box's, and the box on the screen.
 	snap_t snap_resize( const box_t& box, float x, float y, float least, float most, const box_t* others,
 	                    std::size_t other_count, float screen_width, float screen_height, float margin,
 	                    float distance ) noexcept;

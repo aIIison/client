@@ -19,6 +19,7 @@ namespace p2sr::sandbox {
 		SampleCmFinish( const SampleCmFinish& )            = delete;
 		SampleCmFinish& operator=( const SampleCmFinish& ) = delete;
 
+		// clang-format off
 		// the states:
 		//   pb (the default): a new PB with two new golds, boards known. wr, friends: that opening view.
 		//   splits: the run breakdown against the PB. splits-best, splits-wr, splits-run: against that instead
@@ -28,6 +29,7 @@ namespace p2sr::sandbox {
 		//     the same where the game's upload couldn't be blocked. practice: the attempt in practice mode.
 		//   guest: a coop guest's Doors. partner: the host's Doors with a recorded partner that waited 12 s;
 		//     partner-splits: the same on the Splits tab. coop: each player's splits against the PB's.
+		// clang-format on
 		bool start( const std::string& state );
 
 		// once per frame: a closed panel opens again after about a second.

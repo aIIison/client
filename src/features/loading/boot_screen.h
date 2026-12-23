@@ -6,11 +6,9 @@
 
 #include <cstdint>
 
-// the client's boot screen: its mark and one progress bar, from the first
-// frame the UI can draw until the main menu (or what a restart goes back to)
-// is ready. it looks like the loading screen, and a restart's old game ends on
-// the same picture (SwitchingScreen), so a restart reads as one screen.
-// the engine's start-up and what it draws before the UI: docs/re/boot.md.
+// the client's boot screen: its mark and one progress bar, from the first frame the UI can draw until the main menu (or
+// what a restart goes back to) is ready. a restart's old game ends on the same picture (SwitchingScreen), so a restart
+// reads as one screen. the engine's start-up: docs/re/boot.md.
 namespace p2sr::loading {
 	// the bar's percentage for an engine start-up stage, named by the format string it passes to COM_TimestampedLog
 	// (docs/re/boot.md). an unlisted stage, or a lower percentage, keeps previous: the bar never runs backwards.

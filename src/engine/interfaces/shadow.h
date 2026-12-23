@@ -9,10 +9,9 @@
 
 namespace p2sr::sdk {
 
-	// the engine's shadows, by handle.
-	//
-	// the stock depth selector passes (handle, null, 0) to set_flashlight_depth_texture_slot for every light it
-	// culls, so a culled light never samples a depth slot reused this frame.
+	// the engine's shadows, by handle. the stock depth selector passes (handle, null, 0) to
+	// set_flashlight_depth_texture_slot for every light it culls, so a culled light never samples a depth slot reused
+	// this frame.
 	class IShadowMgr final : public Interface {
 	public:
 		static constexpr std::size_t set_flashlight_depth_texture_slot{ 19 };

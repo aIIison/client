@@ -6,10 +6,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// Steam profile pictures for the screens' lists: the coop lobby's invite list and the boards' rows.
-// A list says which users it shows (request); the frames then ask Steam for their pictures, a few per frame at most
-// (tick), so a list that fills with new runners never hitches. A picture becomes a UI image (ui_images.h), and the
-// row shows a neutral square until then. Every image is freed when the screen closes. Game thread.
+// Steam profile pictures for the screens' lists. a list says which users it shows (request); the frames then ask Steam
+// for them, a few at a time (tick), so a filling list never hitches. a picture becomes a UI image (ui_images.h), with a
+// neutral square until then, and is freed when the screen closes. game thread only.
 namespace p2sr {
 
 	// where a user's Steam picture is.

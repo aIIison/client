@@ -21,6 +21,7 @@ namespace p2sr::sandbox {
 		SampleFullgameMenu( const SampleFullgameMenu& )            = delete;
 		SampleFullgameMenu& operator=( const SampleFullgameMenu& ) = delete;
 
+		// clang-format off
 		// the stages:
 		//   livesplit: the LiveSplit import's review over two made-up splits files with histories; livesplit-one:
 		//     the first only; livesplit-start: before a file is in it; imported: the runs page after Import.
@@ -30,6 +31,7 @@ namespace p2sr::sandbox {
 		//     scrolled to its end with every page in, with the second page loading for 3 s, and with it failed.
 		// badge: the --badge state the tag shows; stats: "stats" gives the runs page its stats, "many" with 1000
 		// attempts; "livesplit", "livesplit-one", "livesplit-start" and "imported" the LiveSplit import; empty: none.
+		// clang-format on
 		bool start( const std::string& badge, const std::string& stats );
 
 		// the screen's frame, as the game sends it: the board's pages come in.

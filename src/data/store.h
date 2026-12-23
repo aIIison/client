@@ -187,10 +187,9 @@ namespace p2sr {
 		// recent_pbs( ); at most max_store_history.
 		std::size_t pb_history( const char* map, const char* category, pb_t* pbs, std::size_t capacity ) const;
 
-		// where a chamber's reset attempts ended: counts[ n ] is how many reached n splits, so 0 is the first
-		// segment, and what doesn't fit counts in the last. run and practice alike, like chamber( )'s
-		// m_attempts. returns the number of counts filled: the furthest segment with a reset, plus one, at most
-		// max_store_splits + 1; 0 without a reset.
+		// where a chamber's reset attempts ended, run and practice alike: counts[ n ] is how many reached n splits, so
+		// 0 is the first segment, and what doesn't fit counts in the last. returns how many counts are filled: the
+		// furthest segment with a reset, plus one; 0 without a reset.
 		std::size_t reset_segments( const char* map, const char* category, std::uint32_t* counts,
 		                            std::size_t capacity ) const;
 
@@ -218,10 +217,9 @@ namespace p2sr {
 		void import_board( const char* category, rows_t< board_pb_t > pbs, rows_t< pb_t > history,
 		                   rows_t< board_gold_t > golds );
 
-		// a chamber's run history from another timer. it never changes a row of the player's own: reads fold it
-		// in. chamber( ) adds its attempt counts and gives the faster PB, pb_splits( ) the faster PB's splits,
-		// gold_splits( ) the faster gold per name, and pb_history( ) and recent_pbs( ) its PB history too, with
-		// the import's map and category.
+		// a chamber's run history from another timer. the player's own rows never change; reads fold it in: chamber( )
+		// its attempt counts and a faster PB, pb_splits( ) and gold_splits( ) the faster splits, and pb_history( ) and
+		// recent_pbs( ) its PBs.
 		void import_splits( const splits_import_t& import, rows_t< split_t > pb_splits, rows_t< split_t > golds,
 		                    rows_t< pb_t > history );
 
@@ -229,10 +227,9 @@ namespace p2sr {
 		// one with a null category. the player's own rows stay as they are.
 		void remove_splits_import( const char* source, const char* category );
 
-		// another timer's attempts, for each map and category they name, in sessions of their own. chamber( )'s
-		// counts, history( ) and reset_segments( ) count them like the player's own, but they never set a PB, a
-		// gold or this session's numbers. one that starts within import_overlap_seconds of an attempt recorded
-		// here is that attempt and is left out. import_splits for a category drops its old ones too. any thread.
+		// another timer's attempts, in sessions of their own. they count like the player's own but never set a PB, a
+		// gold or this session's numbers. one that starts within import_overlap_seconds of an attempt recorded here is
+		// left out. import_splits for a category drops its old ones too. any thread.
 		void import_attempts( const char* source, const imported_attempt_t* attempts, std::size_t attempt_count,
 		                      const split_t* splits, std::size_t split_count );
 

@@ -14,11 +14,9 @@
 #include <limits>
 #include <string>
 
-// run and practice mode: the run badge that says how legal the setup is and why, the p2sr_mode command,
-// and the check every practice tool makes before it acts. What the game had during the attempt or run
-// going on is remembered, so one that had cheats stays not legal after they are set back.
-// Everything on the game thread; the frame path reads two cvars, and the rules' settings (rules.h) are
-// read only when one changes, a map comes in or the mode switches.
+// run and practice mode: the run badge, which says how legal the setup is and why, and the check every practice tool
+// makes first. what the attempt or run had is remembered, so one with cheats stays not legal after they are set back.
+// game thread only; a frame reads two cvars, the rules' settings only on a change.
 namespace p2sr {
 	class EngineBridge;
 }

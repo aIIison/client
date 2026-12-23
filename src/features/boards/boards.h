@@ -19,11 +19,9 @@
 #include <string>
 #include <vector>
 
-// the boards in the client (plan section 5): what the challenge mode browser
-// and the main menu show from the leaderboard, and Watch for a board run.
-// The leaderboard's worker does every request; this side queues them, picks
-// the answers up once per frame and keeps the last one per chamber. Nothing is
-// asked for before a screen wants it. Everything on the game thread.
+// the boards in the client: what the challenge mode browser and the main menu show from the leaderboard, and Watch for
+// a board run. the leaderboard's worker does every request; this side queues them, picks the answers up once per frame
+// and keeps the last one per chamber. game thread only.
 namespace p2sr::boards {
 	// what the boards ask of the client. any may be null.
 	struct boards_actions_t {
@@ -127,11 +125,9 @@ namespace p2sr::boards {
 		// is known, else the chamber's board from the cache (once).
 		bool peek( const char* map, cm::board_entry_t& entry );
 
-		// whether a chamber's first answer is still out: its board's,
-		// or the player's times; with changes, the player's changelog on it
-		// too. screens hold back the numbers it fills until it isn't. an older
-		// answer from the cache is one, and once the boards answer nothing for
-		// first_answer_limit nothing is waited for: the revision moves then.
+		// whether a chamber's first answer is still out: its board's, the player's times or, with changes, the
+		// changelog on it. screens hold back the numbers it fills until then. an older answer from the cache is one,
+		// and once the boards answer nothing for first_answer_limit nothing is waited for.
 		static constexpr std::int64_t first_answer_limit{ 2 };  // seconds
 		bool                          pending( const char* map, bool changes = false ) const;
 

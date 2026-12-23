@@ -8,10 +8,9 @@
 #include <cstdint>
 #include <string>
 
-// the Share panel of the HUD layout, trigger and viewsnap route editors, one implementation for all. Its markup is the
-// p2sr-share-panel template (ui/screens/share/share_panel.rml), bound into the editor's own data model. Export turns
-// what the editor shows into a code or a file in <user data>/shared; Import previews one at once and keeps it or puts
-// back what was there. Nothing here runs per frame. Everything on the game thread.
+// the Share panel of the HUD layout, trigger and viewsnap route editors, one for all: the p2sr-share-panel template,
+// bound into the editor's own data model. Export turns what the editor shows into a code or a file in <user
+// data>/shared; Import previews one, then keeps it or puts back what was there. game thread only.
 namespace p2sr::share {
 	// what the editor holding the panel does for it. every pointer is needed.
 	struct panel_actions_t {

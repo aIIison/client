@@ -13,11 +13,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// the practice tools (bookmarks, savestates, noclip, timescale and segment loops), each behind its practice_only
-// feature row. Switching to run mode puts back everything they changed; nothing runs per frame unless a segment loops.
-//
-// Everything on the game thread. In coop the server is the host's game: most tools are unavailable on a guest, whose
-// noclip goes to the host's server, and its bookmarks through its P2SR host.
+// the practice tools, each behind its practice_only feature row. switching to run mode puts back everything they
+// changed; nothing runs per frame unless a segment loops. in coop the server is the host's game: a guest's noclip goes
+// to it, their bookmarks through its P2SR host, and most other tools are unavailable. game thread only.
 namespace p2sr::practice {
 	// ---- settings -------------------------------------------------------------------
 

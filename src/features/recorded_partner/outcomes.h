@@ -164,10 +164,9 @@ namespace p2sr::recorded_partner {
 	// portal is looked for.
 	inline constexpr float portal_find_reach{ 8.0f };
 
-	// the prop_portal of the player slot's (0, 1) own pair, 1 or 2: the first whose linkage group is the
-	// player's portal gun's, with that number (m_bIsPortal2). -1 for none, or when the game doesn't say.
-	// a pair's portals exist from the level's start, at the world's origin until first placed, and one may
-	// be the map's own (Bridge Testing's orange portal 1). docs/re/portal_placement.md.
+	// the prop_portal of the player slot's (0, 1) own pair, 1 or 2: the first whose linkage group is the player's
+	// portal gun's, with that number (docs/re/portal_placement.md). -1 for none, or when the game doesn't say. a pair's
+	// portals exist from the level's start, at the world's origin until first placed.
 	std::int32_t linked_portal( entity_fn_t entity, void* context, std::int32_t slot, std::int32_t portal );
 
 	// what becomes of a portal of the run's once its turn is past.

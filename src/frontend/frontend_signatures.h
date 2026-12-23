@@ -13,10 +13,9 @@ namespace p2sr::game {
 		const char* base_mod_panel_on_game_ui_activated{ };
 		std::size_t base_mod_panel_on_game_ui_activated_prologue{ };
 
-		// only for GCC: there CBaseModPanel::RunFrame doesn't always go through that function. for a
-		// delayed activation it calls the function's body directly, with this in eax. the call is at
-		// xref_base_mod_panel_delayed_call, and has to go where the function's own jump ( E9, at
-		// base_mod_panel_body_jump ) goes.
+		// only for GCC: there CBaseModPanel::RunFrame calls that function's body directly for a delayed activation,
+		// with this in eax. the call is at xref_base_mod_panel_delayed_call, and has to go where the function's own
+		// jump ( E9, at base_mod_panel_body_jump ) goes.
 		const char*    base_mod_panel_delayed_activation{ };
 		std::ptrdiff_t xref_base_mod_panel_delayed_call{ };
 		std::ptrdiff_t base_mod_panel_body_jump{ };

@@ -385,10 +385,8 @@ namespace p2sr::sandbox {
 
 	// --mid, --switch and --screenshot; false once the picture is saved.
 	bool Sandbox::capture( double seconds ) {
-		// --mid: the change a few frames before the picture, so the picture catches its transition (0.12 s) on the way;
-		// an opened row menu once it has settled; a Session settings row once the smooth scroll to it has ended.
-		// Session settings' Switch to Practice: once its sections have faded in (a --record run with a probe shows the
-		// fade).
+		// --mid: the change a few frames before the picture, so the picture catches its transition (0.12 s) on the way.
+		// an opened row menu, a Session settings row and its Switch to Practice first settle, scroll or fade in.
 		double mid_lead = 0.05;
 
 		if( m_options.m_mid == "row" )

@@ -16,11 +16,9 @@
 
 namespace p2sr {
 
-	// the coop lobby's way into the game (docs/re/coop_lobby.md): the match session the stock coop lobby
-	// runs on, driven without its window. hosting, joining and starting are the calls the game itself
-	// makes, so a partner needs no client. invites go through Steam's overlay or its friends list. while
-	// this game hosts, ui_lobby_noautostart keeps the game from starting by itself once the guest is ready.
-	// with anything of the game's missing, the stock lobby stays. game thread only.
+	// the coop lobby's way into the game (docs/re/coop_lobby.md): the match session the stock lobby runs on, driven
+	// with the calls the game itself makes, so a partner needs no client. while this game hosts, ui_lobby_noautostart
+	// keeps it from starting by itself. with anything missing, the stock lobby stays. game thread only.
 	class MatchLobby {
 	public:
 		// the lobby's state or its invites changed.

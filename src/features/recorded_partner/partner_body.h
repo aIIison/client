@@ -240,11 +240,9 @@ namespace p2sr::recorded_partner {
 	// there): only of one that stands.
 	bool floor_there( const replay_demo_t& demo, std::int32_t tick, const body_world_t& world ) noexcept;
 
-	// where one released in the air at a tick takes its jump up again: of the
-	// same flight, up to last, the tick whose place is the nearest to where it
-	// is now. -1 while that is farther than jump_reach, something is in the way
-	// to it, or the step after it isn't free.
-	// one that is on the ground again takes it up at the flight's landing only, as high as that.
+	// where one released in the air at a tick takes its jump up again: the tick of the same flight, up to last, nearest
+	// to where it is now. -1 while that is farther than jump_reach, something is in the way, or the step after it isn't
+	// free. one on the ground again takes it up at the flight's landing only.
 	std::int32_t takes_up( const replay_demo_t& demo, std::int32_t tick, std::int32_t last, const vector_t& at,
 	                       bool grounded, const body_world_t& world ) noexcept;
 

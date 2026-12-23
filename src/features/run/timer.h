@@ -12,10 +12,9 @@
 #include <cstdint>
 #include <vector>
 
-// the challenge mode timer: time in game ticks from the engine's events, its splits and what they are
-// measured against. No UI; the HUD, the CM browser and the mod API read it. The maths are free functions
-// (splits.h, comparison.h); Timer wires them to the events and the store. Everything runs on the game
-// thread and nothing allocates after install.
+// the challenge mode timer: time in game ticks from the engine's events, its splits and what they are measured against.
+// no UI; the HUD, the CM browser and the mod API read it. the maths are free functions (splits.h, comparison.h). game
+// thread only, and nothing allocates after install.
 namespace p2sr::triggers {
 	class Matcher;
 }
@@ -192,10 +191,9 @@ namespace p2sr::timer {
 		// or the attempt follows a coop host's (its splits are the host's).
 		bool split( const char* name, std::int32_t tick );
 
-		// a coop guest whose host runs the client takes the host's times (features/coop): an attempt starts at
-		// the host's start tick, or a running local one moves there and drops its splits. from then on the
-		// guest's split triggers don't split it, and their own finish is held, shown but not recorded, until
-		// the host's stop or the level's end. false when the timer is off.
+		// a coop guest whose host runs the client takes the host's times: an attempt starts at the host's start tick,
+		// or a running local one moves there and drops its splits. the guest's own triggers don't split it then, and
+		// their finish is held, shown but not recorded, until the host's. false when the timer is off.
 		bool follow_start( std::int32_t tick );
 
 		// the host's split: its name and the run's time at it, in ticks.
@@ -401,11 +399,9 @@ namespace p2sr::timer {
 			return m_interval;
 		}
 
-		// a challenge mode demo of map is about to play: until it ends the timer shows its run as it shows a
-		// live attempt. the run follows the game's tick, which is the demo's own, so seeking, the speed and
-		// pausing keep it right. nothing of it is ever stored or sent as a timer event. a live attempt still
-		// running ends first. poll, when given, brings the splits once they are read. false while the timer
-		// is off.
+		// a challenge mode demo of map is about to play: until it ends the timer shows its run, which follows the
+		// game's tick, as it shows a live attempt. nothing of it is stored or sent. a live attempt still running ends
+		// first. poll, when given, brings the splits once they are read. false while the timer is off.
 		bool watch( const char* map, watched_poll_fn_t poll = nullptr, void* poll_context = nullptr );
 
 		// the watched run's times and splits, once its demo is read; false

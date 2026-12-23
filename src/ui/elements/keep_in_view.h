@@ -1,10 +1,8 @@
 #pragma once
 
-// two elements that keep something in sight when the on attribute appears; nothing runs otherwise.
-// <keep-in-view data-attrif-on="row.selected"/> in a list row scrolls the row into view, smoothly, until all of it
-// shows (the trigger editor's rule, clicked in the world); a row that already does stays where it is.
-// <keep-on-screen data-attrif-on="open"/> in a popup, whose parent is its button's positioned box, shows the popup
-// where it fits (popup_top) once it is laid out, unseen until then. It fades out in the same place.
+// two elements that keep something in sight when the on attribute appears. <keep-in-view
+// data-attrif-on="row.selected"/> in a list row scrolls the row into view, smoothly. <keep-on-screen
+// data-attrif-on="open"/> in a popup shows it where it fits beside its button (popup_top), unseen until it is laid out.
 namespace p2sr {
 	// updates until something made or changed in this update is laid out: it
 	// has its place only in the next one.

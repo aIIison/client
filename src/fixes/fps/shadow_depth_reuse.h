@@ -16,10 +16,8 @@
 namespace p2sr {
 
 	// shadow_depth_reuse: draws a flashlight's shadow-depth map once a frame, not once per split-screen view
-	// (docs/performance.md).
-	//
-	// a map is drawn from the light, not the camera, so rendering the same light into the same texture again changes
-	// nothing. with the stable depth order (ProjectedShadowCache) every view gives a light the same slot.
+	// (docs/performance.md). it is drawn from the light, not the camera, so a second time changes nothing. with the
+	// stable depth order (ProjectedShadowCache) every view gives a light the same slot.
 	class ShadowDepthReuse {
 	public:
 		~ShadowDepthReuse( );

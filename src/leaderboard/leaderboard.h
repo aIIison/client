@@ -56,10 +56,9 @@ namespace p2sr {
 		std::vector< leaderboard::segment_t >     m_segments;
 	};
 
-	// reads the challenge mode boards: the new boards first, the old boards as a fallback for single player
-	// boards and demos. every network and disk access runs on one worker thread; the game thread only queues
-	// requests and picks up results, and never waits. answers are cached in the store with a time-to-live, so
-	// asking again within it costs no request.
+	// reads the challenge mode boards: the new boards first, the old ones as a fallback for single player boards and
+	// demos. every network and disk access runs on one worker thread; the game thread only queues requests and picks up
+	// results. answers are cached in the store with a time-to-live.
 	class Leaderboard {
 	public:
 		// performs one request; tests replace it to answer from fixtures.

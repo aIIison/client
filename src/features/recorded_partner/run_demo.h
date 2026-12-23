@@ -41,10 +41,9 @@ namespace p2sr::recorded_partner {
 	// how far a ping without a place looks for one, in units.
 	inline constexpr float point_reach{ 8192.0f };
 
-	// the console line for one of the demo's signals, sent as the split-screen player slot (0, 1), as the
-	// game's own menus send them (docs/re/coop.md). false for a signal the game wouldn't take.
-	// a ping whose place the demo doesn't have looks along angles (the run's view at its tick) from the
-	// player's eye with a VScript trace, which then sends the ping.
+	// the console line for one of the demo's signals, sent as the split-screen player slot (0, 1), as the game's own
+	// menus send them (docs/re/coop.md). false for a signal the game wouldn't take. a ping whose place the demo doesn't
+	// have finds it along angles from the player's eye, with a VScript trace.
 	bool signal_command( const demos::demo_signal_t& signal, std::int32_t slot, const vector_t& angles,
 	                     std::string& command );
 
@@ -141,10 +140,9 @@ namespace p2sr::recorded_partner {
 	// one run.
 	bool same_run( std::int32_t last_command, std::int32_t other_last_command ) noexcept;
 
-	// the demo takes the other robot's timer start when that one had the timer later (other_seen) and is of
-	// the same run (other_last, its last packet). false, and the demo as it was, otherwise.
-	// a guest's demo has the run's timer seldom or never, so it can miss that the timer was stopped and
-	// started again; the demo that had it last knows its last start.
+	// a guest's demo can miss that the timer was stopped and started again, so it takes the other robot's timer start
+	// when that one had the timer later (other_seen) and is of the same run (other_last, its last packet). false, and
+	// the demo as it was, otherwise.
 	bool take_timer( std::int32_t other_start, std::int32_t other_seen, std::int32_t other_last,
 	                 replay_demo_t& demo ) noexcept;
 

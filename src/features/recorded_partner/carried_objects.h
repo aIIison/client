@@ -136,10 +136,9 @@ namespace p2sr::recorded_partner {
 
 	// -- what it caught in flight --
 
-	// an object the run caught in flight comes on the world's clock (Bridge Testing's ball_fake, flung across
-	// the room every 300 ticks), so ours is put on the run's flight and never waited for.
-	// a catch moved catch_travel units or more in its flight, and was catch_apart from the player at their
-	// last moment on the ground at least catch_lead ticks before it.
+	// an object the run caught in flight comes on the world's clock (Bridge Testing's ball_fake, flung every 300
+	// ticks), so ours is put on the run's flight and never waited for. a catch moved catch_travel units or more in its
+	// flight, and was catch_apart from the player when they last stood, at least catch_lead ticks before.
 	inline constexpr std::int32_t catch_lead{ 30 };
 	inline constexpr float        catch_travel{ 256.0f };
 	inline constexpr float        catch_apart{ 128.0f };
@@ -152,11 +151,9 @@ namespace p2sr::recorded_partner {
 	bool catch_hold( const replay_demo_t& demo, const partner_held_t& held, std::int32_t& tick,
 	                 vector_t& place ) noexcept;
 
-	// where the run's object was at the start of its kept flight, and its speed there: ours of the same name
-	// is put there and flies on as the run's did. false when held isn't a catch, has no name, or its
-	// flight is one place.
-	// the map's own cycle can't be lined up instead: it started at the map's load, not at the run's
-	// start, and the demo never sees the object made.
+	// where the run's object was at the start of its kept flight, and its speed there: ours of the same name is put
+	// there and flies on as the run's did (the map's own cycle started at its load, so it can't be lined up). false
+	// when held isn't a catch, has no name, or its flight is one place.
 	bool flight_start( const replay_demo_t& demo, const partner_held_t& held, demos::demo_moment_t& start,
 	                   vector_t& velocity ) noexcept;
 }

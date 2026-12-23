@@ -8,10 +8,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// the attempt stats view: one chamber's or fullgame category's attempts, finishes, median, best and reset
-// map, all from the store's history. Its markup is the p2sr-attempt-stats template
-// (ui/screens/attempt_stats/attempt_stats.rml), which StatsView binds into a screen's model. It is built
-// when a screen shows it or the store changes, never per frame. Everything on the game thread.
+// the attempt stats view: one chamber's or fullgame category's attempts, finishes, median, best and reset map, from the
+// store's history. its markup is the p2sr-attempt-stats template, which StatsView binds into a screen's model. built
+// when a screen shows it or the store changes, never per frame. game thread only.
 namespace p2sr::attempts {
 	// one row of the reset map: a segment, named by the split it heads for,
 	// and the reset attempts that ended in it.

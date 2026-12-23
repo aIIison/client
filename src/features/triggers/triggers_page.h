@@ -11,11 +11,9 @@
 #include <string>
 #include <vector>
 
-// the Triggers page in Settings: every map with a trigger set in user data, which set
-// is active (the user's own or the base set), and what can be done with it: revert,
-// export for SAR, edit. The player's own sets and the base sets are its two
-// sub-sections. It changes no gameplay, so it works in both modes. All calls on the
-// game thread, when the page opens or a button is pressed; never per frame.
+// the Triggers page in Settings: every map with a trigger set in user data, which set is active (the player's own or
+// the base set), and what can be done with it: revert, export for SAR, edit. it changes no gameplay, so it works in
+// both modes. game thread, never per frame.
 namespace p2sr::triggers {
 	// one map's sets in user data.
 	struct set_entry_t {

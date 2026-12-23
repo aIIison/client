@@ -13,11 +13,9 @@
 #include <string>
 #include <vector>
 
-// the custom crosshair and portal indicator ("quickhud"; rows custom_crosshair
-// and custom_quickhud): shapes in WorldDraw's crosshair layer, or the player's
-// own pictures (crosshair_pictures.h) in a HUD document. they are built only when
-// an option, the scale or the portals change. fixes/ hides the stock ones while
-// these draw. in split screen each view has its own set. game thread.
+// the custom crosshair and portal indicator ("quickhud"): shapes in WorldDraw's crosshair layer, or the player's own
+// pictures in a HUD document. they are built only when an option, the scale or the portals change. fixes/ hides the
+// stock ones meanwhile. in split screen each view has its own set. game thread only.
 namespace p2sr::crosshair {
 	// the options' settings (one compact set, in the layout's groups). The style is a shape's id (crosshair_styles) or
 	// picture_prefix and a picture's name; the portal indicator's style a shape's, hidden_choice, or set_prefix and a

@@ -1595,11 +1595,9 @@ namespace p2sr::tests {
 			return own && followed && counting && still;
 		}
 
-		// a recording that begins with a level holds its ticks from its first
-		// recorded tick, a few ticks after the level start, and the rules time
-		// a run by its demos. the ticks are a hidden game run's: the
-		// demos of sp_a1_intro1 and sp_a1_intro2 count from ticks 102 and 104,
-		// their levels start at 98 and 94, and they hold 472 and 388 ticks.
+		// a recording that begins with a level holds its ticks from its first recorded tick, a few ticks after the
+		// level start, and the rules time a run by its demos. a hidden game run's: sp_a1_intro1 and sp_a1_intro2 count
+		// from ticks 102 and 104, start at 98 and 94, and hold 472 and 388 ticks.
 		bool test_fullgame_demo_ticks( ) {
 			rig_t rig;
 

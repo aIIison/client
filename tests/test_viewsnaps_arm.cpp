@@ -403,12 +403,9 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// a challenge mode load arms Crazy Box's first snap at its map load,
-		// before any frame of the map reads the mouse; the restart and
-		// the timer reset told at the level start that follows, and the start
-		// itself, leave it armed and set the divider no second time. a level
-		// end's timer reset puts the mouse back, and a fullgame load arms
-		// nothing at either event.
+		// a challenge mode load arms Crazy Box's first snap at its map load, before any frame reads the mouse; the
+		// restart and timer reset told at the level start, and the start itself, leave it armed and set the divider no
+		// second time. a level end's reset puts the mouse back, and a fullgame load arms nothing.
 		struct cm_rig_t : flow_rig_t {
 			bool         m_challenge{ true };
 			std::int32_t m_divider_sets{ };

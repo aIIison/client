@@ -4,11 +4,9 @@
 
 namespace p2sr::sdk {
 
-	// InputStackSystemVersion001 (inputsystem): the stack of input contexts. the topmost enabled one sets the
-	// cursor's visibility and the mouse capture (docs/re/frontend.md, "The menu cursor").
-	//
-	// IAppSystem has no virtual destructor, so the slots are the same on Windows and Linux. slots 9, 12, 14 and
-	// 15 (pop, cursor icon, cursor position) aren't used yet.
+	// InputStackSystemVersion001 (inputsystem): the stack of input contexts. the topmost enabled one sets the cursor's
+	// visibility and the mouse capture (docs/re/frontend.md, "The menu cursor"). IAppSystem has no virtual destructor,
+	// so the slots are the same on Windows and Linux.
 	class IInputStackSystem final : public Interface {
 	public:
 		static constexpr const char* version{ "InputStackSystemVersion001" };

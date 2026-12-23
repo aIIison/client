@@ -14,11 +14,9 @@ namespace p2sr {
 		return enabled ? 0 : requested;
 	}
 
-	// no_focus_sleep: lets the game run at its focused rate while its window isn't focused.
-	//
-	// the engine then hands the input system a few milliseconds a frame to wait for input
-	// (CInputSystem::SleepUntilInput), which holds a background game well below its frame cap. the row makes that wait
-	// 0. game thread only.
+	// no_focus_sleep: lets the game run at its focused rate while its window isn't focused. the engine then hands the
+	// input system a few milliseconds a frame to wait for input (CInputSystem::SleepUntilInput), well below the frame
+	// cap; the row makes that wait 0. game thread only.
 	class NoFocusSleep {
 	public:
 		NoFocusSleep( ) = default;

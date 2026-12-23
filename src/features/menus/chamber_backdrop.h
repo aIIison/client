@@ -7,10 +7,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// the chamber pictures behind the menus. A chamber's blurred picture (scripts/chamber_images.py)
-// fills the screen behind a screen's content; two layers crossfade when the chamber changes, and on
-// the main menu they drift and cycle. A screen binds it to its model, puts theme/backdrop.rcss's
-// markup first in its body and calls tick from its frame listener while it is open.
+// the chamber pictures behind the menus: a chamber's blurred picture fills the screen, two layers crossfade when the
+// chamber changes, and on the main menu they drift and cycle. a screen binds it to its model, puts
+// theme/backdrop.rcss's markup first in its body and calls tick from its frame listener.
 namespace p2sr {
 	// where a chamber's picture is, as documents load it
 	// ("/p2sr/theme/chambers/47458.jpg"); false and empty for a map without one.
