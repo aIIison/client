@@ -16,6 +16,20 @@ namespace p2sr {
 			std::uint8_t  m_descriptor;
 		};
 
+		constexpr std::size_t header_size{ 18 };
+
+		std::uint16_t read16( const std::uint8_t* data ) noexcept {
+			return static_cast< std::uint16_t >( data[ 0 ] | ( data[ 1 ] << 8 ) );
+		}
+
+		// one BGR(A) pixel to RGBA.
+		void store( const std::uint8_t* source, std::size_t bytes, std::uint8_t* target ) noexcept {
+			target[ 0 ] = source[ 2 ];
+			target[ 1 ] = source[ 1 ];
+			target[ 2 ] = source[ 0 ];
+			target[ 3 ] = bytes == 4 ? source[ 3 ] : 255;
+		}
+
 		// what is left of a TGA's pixel data, and the RGBA pixels it fills, in file order.
 		struct tga_pixels_t {
 			const std::uint8_t*          m_data;
