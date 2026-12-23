@@ -1,5 +1,6 @@
 #include "config.h"
 #include "custom_actions/custom_actions.h"
+#include "custom_actions/custom_actions_page.h"
 #include "custom_actions/step_rows.h"
 #include "feature_table.h"
 #include "game_options/game_options_model.h"
@@ -9,6 +10,7 @@
 #include "settings/settings_model.h"
 #include "test_support.h"
 #include "tests.h"
+#include "ui.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -22,9 +24,11 @@ namespace p2sr::tests {
 		using custom_actions::action_bind;
 		using custom_actions::action_t;
 		using custom_actions::CustomActions;
+		using custom_actions::CustomActionsPage;
 		using custom_actions::find_row;
 		using custom_actions::game_action_count;
 		using custom_actions::mode_t;
+		using custom_actions::page_sources_t;
 		using custom_actions::parse_action_bind;
 		using custom_actions::parse_actions;
 		using custom_actions::pressed_t;
@@ -803,6 +807,41 @@ namespace p2sr::tests {
 			return expect.m_passed;
 		}
 
+		// the page's "Only in" menu ticks the action's saved condition, not Anywhere.
+		bool test_page_condition( ) {
+			bool       ok    = false;
+			const auto bench = make_bench( ok );
+			auto&      list  = bench->actions;
+
+			// an action that only works in coop.
+			const std::uint32_t id = list.add( "Zoom" );
+			if( !ok || !list.set_condition( id, settings::only_in::coop ) )
+				return false;
+
+			// its page, with the menu open.
+			Ui                ui;
+			CustomActionsPage page;
+			page_sources_t    sources{ };
+			sources.m_ui      = &ui;
+			sources.m_actions = &list;
+			sources.m_rows    = []( void* ) { return std::vector< step_row_t >{ }; };
+
+			if( !page.install( sources ) || !page.edit( 0 ) || !page.open_conditions( ) )
+				return false;
+
+			// the labels of the ticked entries.
+			std::string ticked;
+			for( std::size_t index = 0; index < page.menu( ).count( ); ++index ) {
+				const settings::row_menu_item_t& item = page.menu( ).items( )[ index ];
+				if( item.m_checked )
+					ticked += std::string{ item.m_label } + ";";
+			}
+
+			page.remove( );
+
+			return ticked == "Coop;";
+		}
+
 		constexpr test_t tests[]{
 		    { "custom actions bind command", &test_bind_command },
 		    { "custom actions storage", &test_storage },
@@ -814,6 +853,7 @@ namespace p2sr::tests {
 		    { "custom actions step values", &test_step_values },
 		    { "custom actions key remap", &test_key_remap },
 		    { "custom actions key remap steps", &test_key_remap_steps },
+		    { "custom actions page condition", &test_page_condition },
 		};
 	}
 

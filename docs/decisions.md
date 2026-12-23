@@ -24,6 +24,12 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-23 · maintainer · Everything in `src` may be rewritten, shared constants exist once
+**Decision:** all of `src`, code taken from p2boost and the contract headers included, may be rewritten in the
+readable style as long as it works the same. Constants such as pi are defined once and shared.
+**Means:** p2boost's code no longer stays close to its original (`AGENTS.md`). `util/maths.h` and `docs/style.md`,
+"Shared constants", are new. Contract changes are listed in issue 1674.
+
 ### 2026-12-23 · maintainer · Engine types keep Valve's names, generic maths types keep ours
 **Decision:** a type that is the engine's own (`ConVar`, `KeyValues`, `RecvProp`, `CUtlVector`) has the public
 Source SDK's name, with its method and field names. A generic type that isn't made for the engine, such as

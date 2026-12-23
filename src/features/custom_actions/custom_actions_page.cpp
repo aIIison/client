@@ -211,6 +211,7 @@ namespace p2sr::custom_actions {
 		settings::RowMenu::source_t menu{ };
 		menu.m_context       = this;
 		menu.m_offers        = member_callback< &CustomActionsPage::offers_of >;
+		menu.m_condition     = member_callback< &CustomActionsPage::condition_of >;
 		menu.m_set_condition = member_callback< &CustomActionsPage::set_condition >;
 		m_menu.set_source( menu );
 	}
@@ -345,9 +346,8 @@ namespace p2sr::custom_actions {
 			++m_count;
 		}
 
+		// a question about a row that is gone goes too.
 		if( m_confirm >= static_cast< std::int32_t >( m_count ) )
-
-			// a question about a row that is gone goes too.
 			m_confirm = -1;
 
 		m_full = actions.size( ) >= CustomActions::max_actions;
