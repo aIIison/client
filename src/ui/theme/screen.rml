@@ -12,7 +12,7 @@
 	<style>
 		/* a 16:9 or narrower window is at most 1920dp wide (ui_scale.h);
 		   a wider one (21:9, 32:9) keeps the screen at 2048dp in its
-		   middle, so no layout spreads across an ultrawide (#1087). The
+		   middle, so no layout spreads across an ultrawide. The
 		   backdrops are placed against the window, so they still fill it. */
 		#screen-content {
 			display: flex;

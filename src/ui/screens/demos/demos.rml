@@ -14,9 +14,9 @@
 		its one row). sort is the column the rows are sorted by (sort_t, the
 		heads' order) and descending its direction. confirm is the Delete
 		step: 0 none, 1 asking, 2 asking again for a personal best. The card's
-		name field renames the file (#878); rename_focus is F2 putting the
+		name field renames the file; rename_focus is F2 putting the
 		focus in it. The selected demo's map picture sits behind it all
-		(backdrop, #243).
+		(backdrop).
 	-->
 	<style>
 		.map-choice .dropdown {

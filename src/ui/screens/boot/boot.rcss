@@ -1,4 +1,4 @@
-/* The boot screen's look (#1226), shared by boot.rml (the start) and
+/* The boot screen's look, shared by boot.rml (the start) and
    switching.rml (a restart's last frames in the game it replaces), so both
    are one picture: the cover window p2sr.exe shows between the two games
    draws the last of them, and the next game's first continues it.
@@ -11,7 +11,7 @@ body {
 	z-index: 101;
 }
 
-/* what a restart switches to (#1226): above the mark, so the bar's row
+/* what a restart switches to: above the mark, so the bar's row
    stays the bar's alone. */
 .caption {
 	position: absolute;

@@ -10,13 +10,13 @@
 		features/practice. chapter is the selected tab (single player
 		chapters, then coop courses); selected is the map's index in the game's
 		map list, which rows and the card share. The selected map's picture
-		sits behind it all (backdrop, #243). On a coop map with a recorded
+		sits behind it all (backdrop). On a coop map with a recorded
 		partner offered (partner), the card shows the start choice
-		(with_partner: 0 alone, 1 with the partner, #881), You play and the
-		partner's run (#857): its runners, time and demo (partner_state is
+		(with_partner: 0 alone, 1 with the partner), You play and the
+		partner's run: its runners, time and demo (partner_state is
 		recorded_partner::demo_state_t: 2 ready, 3 no demo, 4 failed, when
 		Retry download shows; partner_usable is off for 3 and 4), and Partner
-		timing (partner_exact, #1497), shown while the partner has its
+		timing (partner_exact), shown while the partner has its
 		setting. With the Challenge mode switch off (challenge) the start is
 		alone and one line stands in for all of it but the choice.
 	-->

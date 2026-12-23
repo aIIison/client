@@ -1,5 +1,5 @@
 /* ---------------------------------------------------------------------
-   The chamber backdrop (#228): a chamber's picture behind a screen,
+   The chamber backdrop: a chamber's picture behind a screen,
    blurred when it was made (scripts/chamber_images.py), fading into the
    ground. features/menus/chamber_backdrop.h drives it through the model values
    backdrop_a / _b, backdrop_front, backdrop_name_a / _b and

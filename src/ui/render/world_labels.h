@@ -10,6 +10,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <vector>
+
+struct FT_FaceRec_;
 
 namespace p2sr {
 	// the world overlay's labels as the UI draws them over the game's
@@ -65,6 +68,9 @@ namespace p2sr {
 		// printable ASCII and Latin-1.
 		static constexpr std::size_t glyph_count{ 95 + 96 };
 
+		// every glyph onto the atlas's shelves, a pixel apart, and into m_glyphs;
+		// false when they don't fit.
+		bool           draw_glyphs( FT_FaceRec_* face, std::vector< unsigned char >& alpha, int atlas_height );
 		void           build( D3d9RenderInterface& render, int pixels );
 		const glyph_t* glyph( std::uint32_t character ) const noexcept;
 		float          text_width( const char* text ) const noexcept;

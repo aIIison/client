@@ -4,7 +4,7 @@
 	<link type="text/template" href="../../theme/screen.rml"/>
 	<link type="text/template" href="../../theme/dropdown.rml"/>
 	<!--
-		The LiveSplit import's review (#1244, #1255), over Settings, bound to
+		The LiveSplit import's review, over Settings, bound to
 		the 'livesplit_import' data model from features/import.
 		empty is true before a file is in it: then choose() opens the file
 		picker (several files at once) and find() reads LiveSplit's recent

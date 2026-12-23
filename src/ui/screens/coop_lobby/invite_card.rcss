@@ -1,4 +1,4 @@
-/* The invite card (invite_card.rml, #816): a friend's coop invite in the
+/* The invite card (invite_card.rml): a friend's coop invite in the
    top right corner of the main menu and the pause menu, under the run
    badge. It only places the theme's components. */
 

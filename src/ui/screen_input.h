@@ -108,7 +108,7 @@ namespace p2sr::ui_screen_size {
 }
 
 // where in an element the mouse is, for a drag that picks a value from it
-// (the colour picker's square and strips, #1416): mouse events (as for
+// (the colour picker's square and strips): mouse events (as for
 // text-hit) and drag events inside an element that carries the attribute
 // carry fraction_x and fraction_y, the mouse's place across and down its
 // box from 0 to 1, held at its edges while a drag goes past them. Give

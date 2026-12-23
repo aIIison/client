@@ -4,7 +4,7 @@
 	<link type="text/template" href="../../theme/screen.rml"/>
 	<link type="text/template" href="../../theme/run_badge.rml"/>
 	<!--
-		The pre-run check (#611), over the menus or the pause menu, bound to
+		The pre-run check, over the menus or the pause menu, bound to
 		the 'preflight' data model from features/run. counting holds
 		what keeps an attempt from counting, unverified what only shows as
 		not verified; each line has its title and note, a button that fixes
@@ -12,7 +12,7 @@
 		start"). focus is the line Enter fixes. clear is true when there is
 		nothing left: the setup is Run · legal. badge and badge_level are the
 		run badge (theme/run_badge.rml), as every screen shows it. gate is
-		true when it came up by itself before a start (#934): the start waits,
+		true when it came up by itself before a start: the start waits,
 		and Play anyway (play(); play_stop is its focus, play_focused whether it has it) and
 		Cancel (close()) take the place of Close.
 	-->

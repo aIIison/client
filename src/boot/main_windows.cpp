@@ -242,6 +242,109 @@ namespace p2sr::boot {
 			return static_cast< int >( code );
 		}
 
+		// a step of the start below gives what went wrong, for fail( ), or empty.
+
+		// the game folder: from the command line when it names portal2.exe,
+		// else (the shortcut, or a non-Steam game in Steam) from Steam's
+		// libraries.
+		std::string find_game( const launch_t& launch, std::string& root ) {
+			if( !launch.m_game_executable.empty( ) ) {
+				const std::string executable = full_path( launch.m_game_executable );
+				root                         = folder_of( executable );
+				if( !file_exists( executable ) )
+					return "P2SR Client was asked to start " + executable +
+					       ", but that file doesn't exist.\n\nCheck that Portal 2 is installed, then start it "
+					       "from Steam again.";
+				if( !game_root( root ) )
+					return root + " has no bin\\launcher.dll.\n\nVerify the integrity of the game files in "
+					              "Steam: Portal 2, Properties, Installed Files.";
+				write_log( "[p2sr] game folder from the command line: %s", root.c_str( ) );
+			} else {
+				root = find_game_in_steam( );
+				if( root.empty( ) )
+					return "Portal 2 wasn't found.\n\nInstall Portal 2 in Steam, then start P2SR Client again.";
+				write_log( "[p2sr] game folder from Steam's libraries: %s", root.c_str( ) );
+			}
+
+			return { };
+		}
+
+		// the process state portal2.exe would have. none of it touches the
+		// game folder: PATH and the DLL directory make <root>\bin and
+		// <root> (portal2.exe's own folder) searched for modules, the
+		// working directory is the one Steam gives the game, and the app
+		// id tells steam_api which game this is when Steam didn't start
+		// us, without a steam_appid.txt of ours in the game folder.
+		std::string prepare_process( const std::string& root ) {
+			if( !prepend_path( root ) )
+				return "P2SR Client couldn't set PATH: " + os::system_error_text( GetLastError( ) ) + ".";
+			if( !SetDllDirectoryW( os::to_wide( root ).c_str( ) ) )
+				return "P2SR Client couldn't add the game folder to the DLL search path: " +
+				       os::system_error_text( GetLastError( ) ) + ".";
+			if( !SetCurrentDirectoryW( os::to_wide( root ).c_str( ) ) )
+				return "P2SR Client couldn't switch to the game folder " + root + ": " +
+				       os::system_error_text( GetLastError( ) ) + ".";
+			os::set_environment_default( "SteamAppId", game_app_id );
+			os::set_environment_default( "SteamGameId", game_app_id );
+
+			return { };
+		}
+
+		// loads the core and lets it install the client.
+		std::string start_core( const std::string& client_folder, const std::string& core_path ) {
+			const HMODULE core = LoadLibraryExW( os::to_wide( core_path ).c_str( ), nullptr,
+			                                     LOAD_WITH_ALTERED_SEARCH_PATH );
+			if( !core )
+				return "p2sr_core.dll couldn't be loaded from " + client_folder + ": " +
+				       os::system_error_text( GetLastError( ) ) + ".\n\nReinstall P2SR Client.";
+
+			const auto core_version =
+			    reinterpret_cast< core_version_fn_t >( os::library_symbol( core, "p2sr_core_version" ) );
+			const char* version = core_version ? core_version( ) : nullptr;
+			if( !version )
+				return core_path + " isn't a P2SR Client core library.\n\nReinstall P2SR Client.";
+			if( std::strcmp( version, P2SR_VERSION ) != 0 )
+				return std::string{ "p2sr_core.dll is version " } + version + ", but p2sr.exe is version " +
+				       P2SR_VERSION + ".\n\nReinstall P2SR Client so both come from the same build.";
+			write_log( "[p2sr] core %s loaded", version );
+
+			// install the client's features now, before any game module. the
+			// core reads its own switches from the game's command line.
+			using core_start_fn_t = int( WINAPIV* )( );
+			const auto core_start =
+			    reinterpret_cast< core_start_fn_t >( os::library_symbol( core, "p2sr_core_start" ) );
+			if( !core_start || !core_start( ) )
+				write_log( "[p2sr] the client didn't start; the game runs without it" );
+
+			return { };
+		}
+
+		// runs the game: portal2.exe's last step. its exit code.
+		int run_launcher( HINSTANCE instance, int show, const std::string& root, const std::string& game_arguments ) {
+			const std::string launcher_path = root + "\\bin\\launcher.dll";
+			const HMODULE     launcher      = LoadLibraryExW( os::to_wide( launcher_path ).c_str( ), nullptr,
+			                                                  LOAD_WITH_ALTERED_SEARCH_PATH );
+			if( !launcher )
+				return fail(
+				    "The game's launcher.dll couldn't be loaded from " + root +
+				    "\\bin: " + os::system_error_text( GetLastError( ) ) +
+				    ".\n\nVerify the integrity of the game files in Steam: Portal 2, Properties, Installed Files." );
+
+			const auto launcher_main =
+			    reinterpret_cast< launcher_main_fn_t >( os::library_symbol( launcher, "LauncherMain" ) );
+			if( !launcher_main )
+				return fail( launcher_path + " has no LauncherMain. This version of Portal 2 isn't supported." );
+
+			// launcher.dll ignores this and reads GetCommandLineA, which now
+			// reports the same arguments.
+			std::string launcher_arguments = os::to_ansi( os::to_wide( game_arguments ) );
+			write_log( "[p2sr] starting the game" );
+			const int result = launcher_main( instance, nullptr, launcher_arguments.data( ), show );
+			write_log( "[p2sr] the game exited with %d", result );
+
+			return result;
+		}
+
 		int boot( HINSTANCE instance, int show ) {
 			// read before the hooks go in; afterwards these report the game.
 			const std::string own_command_line = os::to_utf8( GetCommandLineW( ) );
@@ -285,28 +388,11 @@ namespace p2sr::boot {
 				write_log( "[p2sr] update %s couldn't be installed, the old files are back: %s",
 				           update_version.c_str( ), update_problem.c_str( ) );
 
-			// the game folder: from the command line when it names portal2.exe,
-			// else (the shortcut, or a non-Steam game in Steam) from Steam's
-			// libraries.
-			const launch_t launch = parse_launch( own_command_line );
-			std::string    root;
-			if( !launch.m_game_executable.empty( ) ) {
-				const std::string executable = full_path( launch.m_game_executable );
-				root                         = folder_of( executable );
-				if( !file_exists( executable ) )
-					return fail( "P2SR Client was asked to start " + executable +
-					             ", but that file doesn't exist.\n\nCheck that Portal 2 is installed, then start it "
-					             "from Steam again." );
-				if( !game_root( root ) )
-					return fail( root + " has no bin\\launcher.dll.\n\nVerify the integrity of the game files in "
-					                    "Steam: Portal 2, Properties, Installed Files." );
-				write_log( "[p2sr] game folder from the command line: %s", root.c_str( ) );
-			} else {
-				root = find_game_in_steam( );
-				if( root.empty( ) )
-					return fail( "Portal 2 wasn't found.\n\nInstall Portal 2 in Steam, then start P2SR Client again." );
-				write_log( "[p2sr] game folder from Steam's libraries: %s", root.c_str( ) );
-			}
+			const launch_t    launch = parse_launch( own_command_line );
+			std::string       root;
+			const std::string missing = find_game( launch, root );
+			if( !missing.empty( ) )
+				return fail( missing );
 
 			const std::string core_path = client_folder + "\\p2sr_core.dll";
 			if( !file_exists( core_path ) )
@@ -323,22 +409,9 @@ namespace p2sr::boot {
 			if( !install_game_identity( game_executable, game_line, error ) )
 				return fail( "P2SR Client couldn't prepare the game process: " + error + "." );
 
-			// the process state portal2.exe would have. none of it touches the
-			// game folder: PATH and the DLL directory make <root>\bin and
-			// <root> (portal2.exe's own folder) searched for modules, the
-			// working directory is the one Steam gives the game, and the app
-			// id tells steam_api which game this is when Steam didn't start
-			// us, without a steam_appid.txt of ours in the game folder.
-			if( !prepend_path( root ) )
-				return fail( "P2SR Client couldn't set PATH: " + os::system_error_text( GetLastError( ) ) + "." );
-			if( !SetDllDirectoryW( os::to_wide( root ).c_str( ) ) )
-				return fail( "P2SR Client couldn't add the game folder to the DLL search path: " +
-				             os::system_error_text( GetLastError( ) ) + "." );
-			if( !SetCurrentDirectoryW( os::to_wide( root ).c_str( ) ) )
-				return fail( "P2SR Client couldn't switch to the game folder " + root + ": " +
-				             os::system_error_text( GetLastError( ) ) + "." );
-			os::set_environment_default( "SteamAppId", game_app_id );
-			os::set_environment_default( "SteamGameId", game_app_id );
+			const std::string unprepared = prepare_process( root );
+			if( !unprepared.empty( ) )
+				return fail( unprepared );
 
 			// after a game with instant savestates the player picks this
 			// start's, before anything of the game is loaded.
@@ -347,52 +420,11 @@ namespace p2sr::boot {
 			log_module_loads( );
 
 			// the core goes first, so it is in place before any game module.
-			const HMODULE core = LoadLibraryExW( os::to_wide( core_path ).c_str( ), nullptr,
-			                                     LOAD_WITH_ALTERED_SEARCH_PATH );
-			if( !core )
-				return fail( "p2sr_core.dll couldn't be loaded from " + client_folder + ": " +
-				             os::system_error_text( GetLastError( ) ) + ".\n\nReinstall P2SR Client." );
+			const std::string unloaded = start_core( client_folder, core_path );
+			if( !unloaded.empty( ) )
+				return fail( unloaded );
 
-			const auto core_version =
-			    reinterpret_cast< core_version_fn_t >( os::library_symbol( core, "p2sr_core_version" ) );
-			const char* version = core_version ? core_version( ) : nullptr;
-			if( !version )
-				return fail( core_path + " isn't a P2SR Client core library.\n\nReinstall P2SR Client." );
-			if( std::strcmp( version, P2SR_VERSION ) != 0 )
-				return fail( std::string{ "p2sr_core.dll is version " } + version + ", but p2sr.exe is version " +
-				             P2SR_VERSION + ".\n\nReinstall P2SR Client so both come from the same build." );
-			write_log( "[p2sr] core %s loaded", version );
-
-			// install the client's features now, before any game module. the
-			// core reads its own switches from the game's command line.
-			using core_start_fn_t = int( WINAPIV* )( );
-			const auto core_start =
-			    reinterpret_cast< core_start_fn_t >( os::library_symbol( core, "p2sr_core_start" ) );
-			if( !core_start || !core_start( ) )
-				write_log( "[p2sr] the client didn't start; the game runs without it" );
-
-			const std::string launcher_path = root + "\\bin\\launcher.dll";
-			const HMODULE     launcher      = LoadLibraryExW( os::to_wide( launcher_path ).c_str( ), nullptr,
-			                                                  LOAD_WITH_ALTERED_SEARCH_PATH );
-			if( !launcher )
-				return fail(
-				    "The game's launcher.dll couldn't be loaded from " + root +
-				    "\\bin: " + os::system_error_text( GetLastError( ) ) +
-				    ".\n\nVerify the integrity of the game files in Steam: Portal 2, Properties, Installed Files." );
-
-			const auto launcher_main =
-			    reinterpret_cast< launcher_main_fn_t >( os::library_symbol( launcher, "LauncherMain" ) );
-			if( !launcher_main )
-				return fail( launcher_path + " has no LauncherMain. This version of Portal 2 isn't supported." );
-
-			// launcher.dll ignores this and reads GetCommandLineA, which now
-			// reports the same arguments.
-			std::string launcher_arguments = os::to_ansi( os::to_wide( game_arguments ) );
-			write_log( "[p2sr] starting the game" );
-			const int result = launcher_main( instance, nullptr, launcher_arguments.data( ), show );
-			write_log( "[p2sr] the game exited with %d", result );
-
-			return result;
+			return run_launcher( instance, show, root, game_arguments );
 		}
 	}
 }

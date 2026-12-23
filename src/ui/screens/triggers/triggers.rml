@@ -16,7 +16,7 @@
 		under this page it lists two sub-sections, the player's own sets (0,
 		yours of them, listed first) and the base sets (1, from the row with
 		set.first_base). Both show one under the other in one scrolling list,
-		as on the settings list (#902): each heading's block carries
+		as on the settings list: each heading's block carries
 		spy-section, and the scroll-spy element scrolls to the one picked
 		(jump_*) and reports the one the scroll shows (spied), which the
 		highlight (subsection) follows.

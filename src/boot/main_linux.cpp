@@ -85,6 +85,14 @@ namespace p2sr::boot {
 			return 1;
 		}
 
+		// a command as one line, for the log.
+		std::string joined( const std::vector< std::string >& command ) {
+			std::string line;
+			for( const std::string& argument : command )
+				line += ( line.empty( ) ? "" : " " ) + argument;
+			return line;
+		}
+
 		int boot( int argc, char** argv ) {
 			// a test run's -p2sr_data, which the game gets too, else the player's folder.
 			const launch_options_t options = parse_launch_options( std::vector< std::string >( argv, argv + argc ) );
@@ -97,10 +105,7 @@ namespace p2sr::boot {
 				return fail( "couldn't find its own path (/proc/self/exe)." );
 
 			std::vector< std::string > command( argv + 1, argv + argc );
-			std::string                line;
-			for( const std::string& argument : command )
-				line += ( line.empty( ) ? "" : " " ) + argument;
-			write_log( "[p2sr] command: %s", line.c_str( ) );
+			write_log( "[p2sr] command: %s", joined( command ).c_str( ) );
 
 			// a restart from the game: the game it replaces still
 			// holds the core, the game's files and Steam's launch until it has
@@ -165,11 +170,8 @@ namespace p2sr::boot {
 			if( setenv( "LD_PRELOAD", preload.c_str( ), 1 ) != 0 )
 				return fail( std::string( "couldn't set LD_PRELOAD: " ) + std::strerror( errno ) );
 
-			line.clear( );
-			for( const std::string& argument : command )
-				line += ( line.empty( ) ? "" : " " ) + argument;
 			write_log( "[p2sr] LD_PRELOAD=%s", preload.c_str( ) );
-			write_log( "[p2sr] starting: %s", line.c_str( ) );
+			write_log( "[p2sr] starting: %s", joined( command ).c_str( ) );
 
 			std::vector< char* > arguments;
 			for( std::string& argument : command )

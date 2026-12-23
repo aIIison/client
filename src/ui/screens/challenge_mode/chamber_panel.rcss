@@ -1,8 +1,8 @@
-/* The chamber panel (chamber_panel.rml, #491): the card beside the challenge
+/* The chamber panel (chamber_panel.rml): the card beside the challenge
    mode browser's table and the pause menu's chamber list. A screen places the
    card (.detail) and puts its own buttons (.actions) under the panel. The
    panel's controls never take RmlUi's focus or its Enter: the screen's keys
-   act on the panel's own focus (#876), so nothing is pressed twice. */
+   act on the panel's own focus, so nothing is pressed twice. */
 
 .detail .segment,
 .detail .button,
@@ -33,7 +33,7 @@
 
 /* the PB and the board's numbers on the runs; the note
    on where the PB comes from has a line of its own, so the numbers sit the
-   same way for every chamber (#876). */
+   same way for every chamber. */
 .pb-summary {
 	display: flex;
 	flex-direction: column;
@@ -63,7 +63,7 @@
 }
 
 /* on the board the same numbers fold into one line with
-   short labels, so more of the tab fits (#876). */
+   short labels, so more of the tab fits. */
 .pb-compact {
 	display: flex;
 	flex-direction: row;
@@ -102,9 +102,9 @@
 	color: #868C96;
 }
 
-/* a value still on its way from the boards (#643): a muted dash or line
+/* a value still on its way from the boards: a muted dash or line
    holds its place while the value is unseen, and fades out as it fades
-   in (#876). */
+   in. */
 .pending {
 	position: relative;
 }
@@ -146,7 +146,7 @@
 	text-align: center;
 }
 
-/* the run settings (#876): always in view above the screen's buttons,
+/* the run settings: always in view above the screen's buttons,
    outside the scrolling body. Their rows take the shared focus ring when
    the keyboard is on them; the margin keeps their content in line with the
    body's. */
@@ -337,7 +337,7 @@
 	width: 100%;
 }
 
-/* the board fills the rest of the body, and its list scrolls in it (#1097):
+/* the board fills the rest of the body, and its list scrolls in it:
    its rows are 34dp apart (board.rcss), the pitch its row-window counts
    with in chamber_panel.rml. */
 .board {
@@ -418,7 +418,7 @@
 	background-color: #5B9DFF;
 }
 
-/* the attempt stats (#614), under their own heading. */
+/* the attempt stats, under their own heading. */
 .panel-stats {
 	gap: 10dp;
 }

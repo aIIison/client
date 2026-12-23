@@ -6,11 +6,11 @@
 	<link type="text/rcss" href="hud_element.rcss"/>
 	<link type="text/rcss" href="readout.rcss"/>
 	<link type="text/rcss" href="performance.rcss"/>
-	<!-- the performance overlay (#502): the frame rate, and as its options
-	     (#500) pick, the frame time, the 1% low, the slowest and fastest
+	<!-- the performance overlay: the frame rate, and as its options
+	     pick, the frame time, the 1% low, the slowest and fastest
 	     frames' rates, the input delay (to the display where the client's
 	     Vulkan layer times it, else to the present) with its 1% high and
-	     the render time where Reflex gives one (#1207), and graphs of the
+	     the render time where Reflex gives one, and graphs of the
 	     frame time, the frame rate and the input delay, with the graphs'
 	     length and tops, a title, labels and the layout. -->
 </head>

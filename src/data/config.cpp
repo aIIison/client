@@ -429,17 +429,17 @@ namespace p2sr {
 			return !at_default( entry ) || !entry.m_variants.empty( );
 		}
 
-		// settings.ini: the client's pages in the order's rank, then [general]
-		// for settings the order doesn't place, then each mod's [mod.<id>],
-		// then sections only kept lines name. a comment above every setting.
-		std::string format_settings( ) const {
-			struct item_t {
-				std::string    m_page;
-				const char*    m_section;
-				std::uint64_t  m_rank;
-				const entry_t* m_entry;
-			};
+		// one setting settings.ini lists, and where.
+		struct item_t {
+			std::string    m_page;
+			const char*    m_section;
+			std::uint64_t  m_rank;
+			const entry_t* m_entry;
+		};
 
+		// the settings to write, by rank: the client's placed ones, its
+		// unplaced ones, then the mods' in the order added.
+		std::vector< item_t > settings_items( ) const {
 			std::vector< item_t > items;
 			for( std::size_t index = 0; index < m_entries.size( ); ++index ) {
 				const entry_t& entry = m_entries[ index ];
@@ -458,33 +458,41 @@ namespace p2sr {
 					items.push_back( { std::string{ "mod." } + entry.m_info.m_owner, entry.m_info.m_section,
 					                   ( 2ull << 32 ) + index, &entry } );
 			}
-
-			// a page sits where its first setting does.
-			const auto page_rank = [ & ]( const std::string& page ) {
-				std::uint64_t rank = UINT64_MAX;
-				for( const item_t& item : items )
-					if( item.m_page == page )
-						rank = std::min( rank, item.m_rank );
-				return rank;
-			};
-			std::vector< std::pair< std::uint64_t, std::string > > pages;
-			for( const item_t& item : items )
-				if( std::none_of( pages.begin( ), pages.end( ),
-				                  [ & ]( const auto& page ) { return page.second == item.m_page; } ) )
-					pages.push_back( { page_rank( item.m_page ), item.m_page } );
-			for( const kept_line_t& kept : m_unknown ) {
-				const std::string section = kept.m_origin == origin_t::legacy || kept.m_line.m_section.empty( )
-				                                ? unsorted_section
-				                                : kept.m_line.m_section;
-				if( kept.m_origin != origin_t::state &&
-				    std::none_of( pages.begin( ), pages.end( ),
-				                  [ & ]( const auto& page ) { return page.second == section; } ) )
-					pages.push_back( { UINT64_MAX, section } );
-			}
-			std::stable_sort( pages.begin( ), pages.end( ),
-			                  []( const auto& left, const auto& right ) { return left.first < right.first; } );
 			std::stable_sort( items.begin( ), items.end( ),
 			                  []( const item_t& left, const item_t& right ) { return left.m_rank < right.m_rank; } );
+
+			return items;
+		}
+
+		// the section of settings.ini a line nobody claimed is kept in.
+		static std::string kept_section( const kept_line_t& kept ) {
+			return kept.m_origin == origin_t::legacy || kept.m_line.m_section.empty( ) ? unsorted_section
+			                                                                           : kept.m_line.m_section;
+		}
+
+		// the sections in file order: each where its first item is, then those
+		// only kept lines name.
+		std::vector< std::string > settings_pages( const std::vector< item_t >& items ) const {
+			std::vector< std::string > pages;
+			const auto                 add = [ &pages ]( const std::string& page ) {
+                if( std::find( pages.begin( ), pages.end( ), page ) == pages.end( ) )
+                    pages.push_back( page );
+			};
+			for( const item_t& item : items )
+				add( item.m_page );
+			for( const kept_line_t& kept : m_unknown ) {
+				if( kept.m_origin != origin_t::state )
+					add( kept_section( kept ) );
+			}
+
+			return pages;
+		}
+
+		// settings.ini: the client's pages in the order's rank, then [general]
+		// for settings the order doesn't place, then each mod's [mod.<id>],
+		// then sections only kept lines name. a comment above every setting.
+		std::string format_settings( ) const {
+			const std::vector< item_t > items = settings_items( );
 
 			std::string text;
 			text += "# P2SR Client settings, version " + std::to_string( settings_file_version ) + ".\n";
@@ -492,7 +500,7 @@ namespace p2sr {
 			text += "# Change them in the game's Settings menu. If you edit this file, close the\n";
 			text += "# game first: the client rewrites it, comments included.\n";
 			text += "version = " + std::to_string( settings_file_version ) + "\n";
-			for( const auto& [ rank, page ] : pages ) {
+			for( const std::string& page : settings_pages( items ) ) {
 				text += "\n[" + page + "]\n";
 				std::string section;
 				for( const item_t& item : items ) {
@@ -506,10 +514,7 @@ namespace p2sr {
 					append_lines( text, *item.m_entry, item.m_entry->m_info.m_name );
 				}
 				for( const kept_line_t& kept : m_unknown ) {
-					const std::string kept_section = kept.m_origin == origin_t::legacy || kept.m_line.m_section.empty( )
-					                                     ? unsorted_section
-					                                     : kept.m_line.m_section;
-					if( kept.m_origin != origin_t::state && kept_section == page )
+					if( kept.m_origin != origin_t::state && kept_section( kept ) == page )
 						append_kept( text, kept.m_line, kept.m_line.m_name );
 				}
 			}

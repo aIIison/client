@@ -3,9 +3,9 @@
 	<title>Console</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
 	<!--
-		The client's console (#276), in place of the game's console panel,
+		The client's console, in place of the game's console panel,
 		bound to the 'console' data model from features/console. It is a bar
-		that drops down from the top of the screen (#311): height is its share
+		that drops down from the top of the screen: height is its share
 		of the screen in percent, and the game shows below it; a press below
 		it closes it. rows are the shown lines of the game's console output,
 		newest first, each with its colour and its text split around the
@@ -20,7 +20,7 @@
 		elements marked text-hit), a right press on a line opens the menu at
 		menu_left and menu_top, and on the input line or the filter pastes.
 		Nothing here is a real text field.
-		The bar's bottom edge sizes it (#1228): a press there passes the
+		The bar's bottom edge sizes it: a press there passes the
 		mouse's y and the screen's size (the body's screen-size attribute)
 		to resize_press, the mouse moving anywhere to resize_move, and a
 		double click resets it. resizing is true while the edge is held: the

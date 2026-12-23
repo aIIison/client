@@ -8,5 +8,8 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/data/game_maps.cpp
   src/data/checkpoints.cpp
   src/data/store.cpp
+  src/data/store_cache.cpp
   src/data/store_database.cpp
+  src/data/store_imports.cpp
+  src/data/store_worker.cpp
 )

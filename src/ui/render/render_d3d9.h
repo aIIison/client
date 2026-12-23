@@ -219,6 +219,10 @@ namespace p2sr {
 		// whose depth has samples; false if it can't be made.
 		bool scene_target( UINT width, UINT height, D3DMULTISAMPLE_TYPE samples, DWORD quality );
 		void release_scene( ) noexcept;
+		bool backdrop_textures( );
+		bool shrink_back_buffer( IDirect3DSurface9* target );
+		void clear_scene( const RECT* inset );
+		void draw_scene_triangles( const screen_frame_t& frame, bool tested );
 		// the world overlay's vertices in the device's format, into
 		// m_vertices (made on first use): how many triangles fit.
 		std::size_t world_vertices( const shape_vertex_t* vertices, std::size_t triangles );

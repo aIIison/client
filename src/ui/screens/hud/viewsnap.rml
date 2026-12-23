@@ -4,7 +4,7 @@
 	<link type="text/rcss" href="../../theme/theme.rcss"/>
 	<link type="text/rcss" href="../../theme/components.rcss"/>
 	<link type="text/rcss" href="hud_element.rcss"/>
-	<!-- the armed viewsnap (docs/viewsnaps-plan.md, #1309, #1368), a card like
+	<!-- the armed viewsnap (docs/viewsnaps-plan.md), a card like
 	     the attempt element's: the snap's kind and which of how many on the
 	     title row, then a row per instruction (which way to move, a
 	     mini-snap's aim, the locked axis) and a short warning (mouse

@@ -123,19 +123,7 @@ namespace p2sr {
 		remove( );
 	}
 
-	bool Leaderboard::install( Config& config, Store& store, const char* user_data ) {
-		if( m_installed )
-			return true;
-		if( !user_data || !user_data[ 0 ] )
-			return false;
-
-		m_config = &config;
-		m_store  = &store;
-		if( !m_transport )
-			m_transport = system_transport;
-		if( !m_clock )
-			m_clock = []( void* ) { return unix_time( ); };
-
+	void Leaderboard::add_settings( Config& config ) {
 		setting_info_t base{ };
 		// where the boards live is no player's choice: the '.' keeps it off
 		// the Settings screen; config.ini can still point a test at
@@ -171,6 +159,22 @@ namespace p2sr {
 		limit.m_minimum       = 32;
 		limit.m_maximum       = 65536;
 		m_cache_limit_setting = config.add( limit );
+	}
+
+	bool Leaderboard::install( Config& config, Store& store, const char* user_data ) {
+		if( m_installed )
+			return true;
+		if( !user_data || !user_data[ 0 ] )
+			return false;
+
+		m_config = &config;
+		m_store  = &store;
+		if( !m_transport )
+			m_transport = system_transport;
+		if( !m_clock )
+			m_clock = []( void* ) { return unix_time( ); };
+
+		add_settings( config );
 
 		std::error_code error;
 		const fs::path  folder = utf8_path( user_data ) / "demo_cache";

@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <cstddef>
 
-// the toasts in the bottom-right corner (ui_backend.cpp shows them): how long
+// the toasts in the bottom-right corner (ui_backend_toasts.cpp shows them): how long
 // each kind stays, how many show at once, how tall each one's slot is and how
 // high the stack sits, so it clears the HUD's elements in that corner and a
 // screen's .footer, .hints and backdrop caption.

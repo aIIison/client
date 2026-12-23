@@ -2,7 +2,7 @@
 <head>
 	<title>Full game timer</title>
 	<link type="text/template" href="../../theme/hud.rml"/>
-	<!-- the full game run: category, time and the last split against the PB with a short gold highlight, and the sum of best (#613); the 'fullgame' data model is features/fullgame. -->
+	<!-- the full game run: category, time and the last split against the PB with a short gold highlight, and the sum of best; the 'fullgame' data model is features/fullgame. -->
 	<style>
 		#hud-content {
 			flex-direction: column;

@@ -5,20 +5,20 @@
 	<link type="text/template" href="../../theme/run_badge.rml"/>
 	<link type="text/rcss" href="../../theme/backdrop.rcss"/>
 	<!--
-		The client's loading screen (#172), bound to the 'loading' data model
+		The client's loading screen, bound to the 'loading' data model
 		from features/loading. It covers every load: name and where are the
 		map's name and chapter, file its file, bar the load's progress in
 		percent, eased between the engine's stages, and progress the same
 		rounded; run_time is a fullgame run's time, standing still under load
 		removal, empty without a run. Nothing on it moves by itself: it is
 		presented from the engine's progress calls during the load, up to 60
-		times a second (#312). p2sr-open="still" fades it in over a still of
-		the last frame before the load (#1226): the frames under it then hold
-		the stock loading screen (#312), so the still stands in for them
+		times a second. p2sr-open="still" fades it in over a still of
+		the last frame before the load: the frames under it then hold
+		the stock loading screen, so the still stands in for them
 		until it is fully in. z-index keeps it above any screen still open
 		when the load starts. A chamber's picture fills the background at
 		once, without a crossfade, since frames are few during a load
-		(backdrop, #228).
+		(backdrop).
 	-->
 	<style>
 		body {
