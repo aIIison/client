@@ -49,7 +49,7 @@ foreach ($check in $checks) {
     Write-Host "$(if ($check.Ok) { 'ok  ' } else { 'FAIL' }) $($check.Name)"
     if (-not $check.Ok) { $failures++ }
 }
-Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction Continue
 if ($failures) { exit 1 }
 Write-Host 'PASS'
 exit 0

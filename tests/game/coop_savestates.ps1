@@ -73,5 +73,5 @@ $lost = @($guestLines | Where-Object { $_ -match 'Disconnect|timed out|Connectio
 Test-Check 'the guest stayed connected' ($lost.Count -eq 0) ($lost -join '; ')
 
 if ($failed) { Write-Host "FAIL (user data kept in $($folders.host) and $($folders.guest))"; exit 1 }
-foreach ($folder in $folders.Values) { Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction SilentlyContinue }
+foreach ($folder in $folders.Values) { Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction Continue }
 Write-Host 'PASS'

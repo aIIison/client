@@ -64,6 +64,6 @@ foreach ($check in $checks) {
     if (-not $check.Ok) { $failures++ }
 }
 if ($failures) { Write-Host "logs in $folder"; exit 1 }
-Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction Continue
 Write-Host 'PASS'
 exit 0

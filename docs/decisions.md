@@ -24,6 +24,11 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-23 · maintainer · Tests, scripts and agents remove what they leave on the disk
+**Decision:** Test runs, scripts and agents clean up after themselves, so that the disk doesn't fill.
+**Means:** #1663: a passed game test leaves nothing without `-KeepData`, later runs remove what ended
+runs left, and `AGENTS.md`, "Testing in the game", says the same for agents' outputs.
+
 ### 2026-12-23 · maintainer · The clean-up's layout, line limit and changes to `client.h`
 **Decision:** the clean-up starts now and runs while no other work is open; the parked #943 and #1645 are
 the exceptions. The proposed folder layout is approved, and so is a line limit of 120 columns. `client.h` is

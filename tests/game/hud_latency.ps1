@@ -10,7 +10,9 @@
 #   pwsh tests/game/hud_latency.ps1
 param(
     [string]$Build = '',
-    [string]$Game = ''
+    [string]$Game = '',
+    # keep the run's user data folder (logs, captures) after a pass
+    [switch]$KeepData
 )
 
 $ErrorActionPreference = 'Stop'
@@ -35,5 +37,5 @@ if ($LASTEXITCODE -ne 0) {
 & (Join-Path $PSScriptRoot 'timescale.ps1') -Folder $data
 $passed = $LASTEXITCODE -eq 0
 Get-Content -LiteralPath (Join-Path $data 'logs/console.log') | Where-Object { $_ -match 'hud values|trace summary|latency timings|frames; from the frame' } | ForEach-Object { Write-Host $_ }
-Write-Host "user data kept in $folder"
+if ($passed -and -not $KeepData) { Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction Continue } else { Write-Host "user data kept in $folder" }
 exit $(if ($passed) { 0 } else { 1 })

@@ -256,6 +256,7 @@ function Start-GameProcess([string]$GameRoot, [string]$Boot, [string[]]$Argument
     # asks Steam to start it again. The child inherits it.
     $env:SteamAppId = '620'
     $env:SteamGameId = '620'
+    Remove-StaleTestFolders
     if ($onWindows) {
         # the launcher starts "<Boot>" "<game>\portal2.exe" <arguments>, which
         # for the stock game is portal2.exe with its own path as one extra,
@@ -300,6 +301,65 @@ function Start-GameProcess([string]$GameRoot, [string]$Boot, [string[]]$Argument
 # place game_launcher.cs uses on Windows.
 function Get-TestProfileRoot([string]$Job) {
     return Join-Path (Join-Path ([IO.Path]::GetTempPath()) 'p2sr-test') $Job
+}
+
+# the folders and files these scripts make in the temp folder.
+$staleTestNames = '^(p2sr(-test-[a-z-]+|-coop-(host|guest)|-viewsnaps(-first)?)-([0-9a-f]{8}|[0-9a-f]{32})|p2sr-partner-(runs|off-recording)-\d{8}-\d{6}|p2sr_install_test_[0-9a-f]{32}|p2sr-savestate-loop-[0-9a-f]{32}\.cfg|p2sr-saves-seen-[0-9a-f]{32}\.txt)~?$'
+
+# every file, folder and link in a folder; a link is listed, never followed.
+function Get-EntryNoFollow([IO.DirectoryInfo]$Folder) {
+    foreach ($entry in $Folder.GetFileSystemInfos()) {
+        $entry
+        if (($entry -is [IO.DirectoryInfo]) -and -not ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint)) { Get-EntryNoFollow $entry }
+    }
+}
+
+# removes what ended runs left behind: those folders and files, and the game
+# profiles in p2sr-test, once nothing in them changed for a day. never through
+# a link, and never one a process still has open.
+function Remove-StaleTestFolders([string]$Temp = [IO.Path]::GetTempPath()) {
+    $old = [DateTime]::UtcNow.AddDays(-1)
+    $items = @(Get-ChildItem -LiteralPath $Temp -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -cmatch $staleTestNames })
+    $profiles = Get-Item -LiteralPath (Join-Path $Temp 'p2sr-test') -Force -ErrorAction SilentlyContinue
+    if ($profiles -and -not ($profiles.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        $items += @(Get-ChildItem -LiteralPath $profiles.FullName -Directory -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -cmatch '^[a-z-]+-[0-9a-f]{8}(-asked)?~?$' })
+    }
+    foreach ($item in $items) {
+        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
+        # the newest write anywhere in it.
+        $newest = $item.LastWriteTimeUtc
+        try {
+            if ($item.PSIsContainer) {
+                foreach ($entry in Get-EntryNoFollow $item) { if ($entry.LastWriteTimeUtc -gt $newest) { $newest = $entry.LastWriteTimeUtc } }
+            }
+        } catch { continue }
+        if ($newest -ge $old) { continue }
+        # Windows renames a folder only while nothing in it is open, so this
+        # leaves one in use whole.
+        $path = $item.FullName.TrimEnd('~') + '~'
+        if ($item.FullName -ne $path) {
+            try { if ($item.PSIsContainer) { [IO.Directory]::Move($item.FullName, $path) } else { [IO.File]::Move($item.FullName, $path) } } catch { continue }
+        }
+        try {
+            if ($item.PSIsContainer) {
+                # a profile's read-only config.cfg (game_launcher.cs); only that
+                # one, as its workshop maps are hard links to the install's files.
+                $config = Join-Path $path 'portal2/cfg/config.cfg'
+                if (Test-Path -LiteralPath $config) { [IO.File]::SetAttributes($config, [IO.FileAttributes]::Normal) }
+                # the links first, each alone: .NET Framework's recursive delete
+                # fails on a junction.
+                foreach ($entry in Get-EntryNoFollow (New-Object IO.DirectoryInfo($path))) {
+                    if ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) { $entry.Delete() }
+                }
+                [IO.Directory]::Delete($path, $true)
+            } else {
+                [IO.File]::Delete($path)
+            }
+        } catch {
+            # another run's clean-up may have been faster.
+            if (Test-Path -LiteralPath $path) { Write-Warning "couldn't remove the old test folder $path`: $($_.Exception.Message)" }
+        }
+    }
 }
 
 # Linux: the game's own profile for one run (#868), as game_launcher.cs makes
@@ -368,7 +428,7 @@ function New-LinuxTestProfile([string]$GameRoot, [string]$Job, [string]$ProfileF
 # Linux: deletes a run's test profile, and the p2sr-test folder once empty.
 function Remove-TestProfile([string]$Job) {
     $root = Get-TestProfileRoot $Job
-    if (Test-Path -LiteralPath $root) { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
+    if (Test-Path -LiteralPath $root) { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction Continue }
     $parent = Split-Path -Parent $root
     if ((Test-Path -LiteralPath $parent) -and -not (Get-ChildItem -LiteralPath $parent -Force)) { Remove-Item -LiteralPath $parent -Force -ErrorAction SilentlyContinue }
 }
@@ -405,7 +465,7 @@ function Test-BackgroundGameRunning($Game) {
 # quitting makes the engine write its config and other files on the way out.
 function Stop-BackgroundGame($Game) {
     if ($onWindows) {
-        [GameLauncher]::Finish($Game.Root) | Out-Null
+        if (-not [GameLauncher]::Finish($Game.Root)) { Write-Warning "the test game (pid $($Game.Root)) didn't let go of its files; a later run removes what stays in $([IO.Path]::GetTempPath())" }
         return
     }
     $ids = @(Get-ChildProcessId $Game.Root) + $Game.Root

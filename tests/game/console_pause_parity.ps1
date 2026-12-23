@@ -12,6 +12,8 @@
 param(
     [string]$Build = '',
     [string]$Game = '',
+    # keep the run's user data folder (logs, captures) after a pass
+    [switch]$KeepData,
     # the script to run: tests/game/console_pause_wakeup.cfg runs Betsrighter's landing
     [string]$Script = '',
     # compare an existing run's console.log instead of starting the game
@@ -130,5 +132,9 @@ if ($null -ne $stockDeath -or $null -ne $clientDeath) {
 
 Write-Host ('{0}: the client console pauses as the stock one does' -f $(if ($same) { 'ok' } else { 'FAIL' }))
 Write-Host ('{0}: the game test passed' -f $(if ($passed) { 'ok' } else { 'FAIL' }))
-if ($same -and $passed) { exit 0 }
+if ($same -and $passed) {
+    if ($data -and -not $KeepData) { Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction Continue }
+    exit 0
+}
+if ($data) { Write-Host "user data kept in $data" }
 exit 1

@@ -146,16 +146,19 @@ public static class GameLauncher {
 		try { Audio.SetMute((uint)pid, false); } catch (Exception) { }
 		// a kill can be refused for a moment (the process is still being set up or torn
 		// down); try again rather than leave a hidden game running
+		bool ended = false;
 		for (int attempt = 0; attempt < 5; attempt++) {
 			try {
 				var proc = Process.GetProcessById(pid);
-				if (proc.HasExited) break;
-				proc.Kill();
-				if (proc.WaitForExit(15000)) break;
+				// HasExited turns true while an exiting game (the test's own quit) still
+				// holds its files; WaitForExit returns once they are closed
+				if (!proc.HasExited) proc.Kill();
+				if (ended = proc.WaitForExit(15000)) break;
 			} catch (ArgumentException) {
-				break; // already gone
-			} catch (InvalidOperationException) {
+				ended = true; // already gone
 				break;
+			} catch (InvalidOperationException) {
+				Thread.Sleep(1000);
 			} catch (Win32Exception) {
 				Thread.Sleep(1000);
 			}
@@ -163,14 +166,14 @@ public static class GameLauncher {
 		string job;
 		IntPtr desktop;
 		lock (Jobs) {
-			if (!Jobs.TryGetValue(pid, out job)) return true;
+			if (!Jobs.TryGetValue(pid, out job)) return ended;
 			Jobs.Remove(pid);
 			if (Desktops.TryGetValue(pid, out desktop)) { Desktops.Remove(pid); Child.CloseDesktop(desktop); }
 		}
 		bool removed = Delete(Path.Combine(Root, job));
 		try { if (!Directory.EnumerateFileSystemEntries(Root).GetEnumerator().MoveNext()) Directory.Delete(Root); }
 		catch (IOException) { } catch (UnauthorizedAccessException) { }
-		return removed;
+		return ended && removed;
 	}
 
 	static string Quote(string arg) { return arg.IndexOf(' ') >= 0 ? "\"" + arg + "\"" : arg; }

@@ -55,7 +55,7 @@ $output | ForEach-Object { Write-Host $_ }
 $console = Join-Path $data 'logs/console.log'
 $log = @()
 if (Test-Path -LiteralPath $console) { $log = @(Get-Content -LiteralPath $console -Encoding UTF8 | ForEach-Object { $_.Trim() }) }
-Remove-Item -Recurse -Force -LiteralPath $data -ErrorAction SilentlyContinue
+Remove-Item -Recurse -Force -LiteralPath $data -ErrorAction Continue
 
 # the lines between two markers.
 function Get-Between([string]$From, [string]$To) {

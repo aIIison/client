@@ -33,6 +33,8 @@
 param(
     [string]$Build = '',
     [string]$Game = '',
+    # keep the run's user data folder (logs, captures) after a pass
+    [switch]$KeepData,
     [switch]$Watch,
     [switch]$Players,
     [switch]$Vpk,
@@ -272,6 +274,11 @@ function Write-Checks($Checks) {
     return -not $failed
 }
 
+# a passed case leaves nothing on the disk.
+function Remove-RunData {
+    if (-not $KeepData) { Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction Continue; Write-Host 'captures removed; -KeepData keeps them' }
+}
+
 # -Players (#606): a modpack that replaces the player models (Chell by the
 # ball bot, the bots by each other: other bones, other sequences) goes on and
 # off in a running single player map, with a prop of the ball bot in view, and in the coop
@@ -380,7 +387,7 @@ p2sr_pass
     $checks['sp: the ball bot is the stock one again after the modpack went off'] = $offDifference -lt $onDifference / 2
     $checks['the game ran on to the end (no crash)'] = $run.Passed
     Write-Host "captures in $captures (players_stock, _on, _off, _hub_on, _hub_off .bmp)"
-    if (Write-Checks $checks) { exit 0 }
+    if (Write-Checks $checks) { Remove-RunData; exit 0 }
     exit 1
 }
 
@@ -603,7 +610,7 @@ p2sr_pass
     $checks['off: the stock wall is back'] = $share['off'].red -lt 0.001 -and $share['off'].green -lt 0.001 -and $share['off'].blue -lt 0.001
     $checks['the game ran on to the end (no crash)'] = $run.Passed
     Write-Host "captures in $captures (vpk_stock, _single, _set, _edited, _off .bmp)"
-    if (Write-Checks $checks) { exit 0 }
+    if (Write-Checks $checks) { Remove-RunData; exit 0 }
     exit 1
 }
 
@@ -868,4 +875,5 @@ foreach ($check in $checks.GetEnumerator()) {
 Write-Host "steps: on '$(Get-StepState 'on')'; edited '$(Get-StepState 'edited')'; model swapped '$(Get-StepState 'model swapped')'; sound on '$(Get-StepState 'sound on')'; sound waiting '$(Get-StepState 'sound waiting')'; sound applied '$(Get-StepState 'sound applied')'; off '$(Get-StepState 'off')'"
 Write-Host "captures in $data/logs (modpacks_stock, _on, _edited, _model_desk, _model_sign, _off .bmp)"
 if ($failed) { exit 1 }
+Remove-RunData
 exit 0
