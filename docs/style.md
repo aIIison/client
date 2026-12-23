@@ -202,6 +202,12 @@ bool MenusPart::practice_with_partner( const char* map, std::int64_t demo ) {
   `static_assert` that keeps the two in sync. Each row also records whether the feature is
   allowed in **Run mode**.
 
+### Shared constants
+- A constant that means the same in two places is defined once, in the lowest header both can use:
+  maths in `util/math.h` (`pi`, `radians_per_degree`), ticks in `util/ticks.h`, an engine value beside its
+  type in `src/engine/interfaces/`. Two constants that only happen to have the same value stay apart.
+- No bare number that needs explaining: give it a name, or a comment where it is used once.
+
 ### Shared helpers
 Use these instead of writing the steps out; `src/features/menus/menu_screen.cpp` shows both.
 - **Binding a screen's model:** `model_binder_t` (`ui_bind.h`), one line per value, list and event.
@@ -260,8 +266,8 @@ Use these instead of writing the steps out; `src/features/menus/menu_screen.cpp`
 - **Use:** `std::vector`, `std::array`, `std::string`, atomics, `std::mutex` with
   `const std::lock_guard lock{ m };`, `std::unique_ptr` (rarely), and
   `com_ptr< T >` (WRL `ComPtr`) for COM.
-- **Avoid:** `std::shared_ptr`, `std::function`, `std::optional`, `std::string_view`, iostreams,
-  RTTI, `NULL`, C-style casts.
+- **Avoid:** `std::shared_ptr`, `std::function`, `std::optional`, iostreams,
+  RTTI, `NULL`, C-style casts. `std::string_view` only to compare or cut text that outlives it, never as a member.
 - Callbacks are plain function pointers with a `void* context`: `member_callback` first
   (`util/callback.h`), never a lambda with logic in it.
 - Use brace initialization everywhere (`DWORD old_protection{ };`, `return { };`).

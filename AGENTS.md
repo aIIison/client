@@ -91,8 +91,8 @@ stock feature piece by piece where the plan replaces it), stop and ask on the is
 - **SAR is reference only.** SourceAutoRecord is GPL-3.0 like us, but don't copy code from it.
   Learn from it, then write our own in our style.
 - **p2boost may be copied.** It is the same author's GPL-3.0 project and the intended source for
-  `memory/`, `engine/` and the performance fixes. Keep its code as close to the original as
-  possible and adapt it for Linux through `os/`.
+  `memory/`, `engine/` and the performance fixes. Code taken from it is ours to rewrite: it follows
+  `docs/style.md` like everything else, does the same as before, and reaches Linux through `os/`.
 - **Features don't hook.** Signature scans and hooks live in `engine/`, `platform/`, `fixes/` and
   `frontend/` only, each with its own per-OS signature files. A feature that needs something from the game asks for an event or getter there, through an issue.
 - **The mod API is a public promise.** `sdk/p2sr_mod.h` is append-only within a major version.
