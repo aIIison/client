@@ -10,17 +10,17 @@
 
 namespace p2sr {
 
-	// return every surface element linked since the last flush to the free list.
-	// AddElement makes each new element the head of its sort id's chain and
-	// records the sort id on its first use, so the chains of the used sort ids
-	// are exactly the elements the stock multilist RemoveAll would release
-	// after scanning every slot ever allocated. call after incrementing the
-	// flush count; returns false when only the stock scan is exact.
+	// puts every surface element linked since the last flush back on the free list. call it after counting the
+	// flush. false when only the stock scan finds them all.
+	//
+	// AddElement makes each new element the head of its sort id's chain and records the sort id on its first use,
+	// so the chains of the used sort ids are exactly what the stock RemoveAll releases.
 	bool release_used_surface_elements( CMaterialsBuckets& buckets ) noexcept;
 
-	// replaces CShadowMgr::ClearAllFlashlightMaterialBuckets. the engine flushes
-	// every flashlight's buckets twice per world-list draw for every view, and
-	// the stock flush costs the bucket's allocation high-water mark each time.
+	// flashlight_flush: empties the flashlights' material buckets without scanning every slot they ever used.
+	//
+	// replaces CShadowMgr::ClearAllFlashlightMaterialBuckets. the engine flushes every flashlight's buckets twice
+	// per world-list draw in every view, and each stock flush walks the most elements the bucket ever held.
 	class FlashlightBuckets {
 	public:
 		~FlashlightBuckets( );
@@ -45,15 +45,22 @@ namespace p2sr {
 
 		static void P2SR_THISCALL_HOOK ClearAll( sdk::CShadowMgr* manager P2SR_EDX );
 
-		// rewrites one inlined copy of the clear; false when it can't.
+		// replaces the whole function at its entry (Windows).
+		bool patch_entry( Address clear );
+
+		// rewrites one inlined copy of the clear (Linux); false when it can't.
 		bool patch_inline( BytePatch& patch, Address site, std::ptrdiff_t epilogue, std::ptrdiff_t push );
 
 		static FlashlightBuckets* m_instance;
 
-		BytePatch        m_entry;        // the function's entry (Windows)
-		BytePatch        m_inline[ 2 ];  // the inlined copies (Linux)
-		remove_all_fn_t  m_remove_all_elements{ };
-		remove_all_fn_t  m_remove_all_sort_ids{ };
+		// the function's entry (Windows), or its two inlined copies (Linux).
+		BytePatch m_entry;
+		BytePatch m_inline[ 2 ];
+
+		// the stock RemoveAll of each list.
+		remove_all_fn_t m_remove_all_elements{ };
+		remove_all_fn_t m_remove_all_sort_ids{ };
+
 		std::atomic_bool m_enabled{ };
 	};
 

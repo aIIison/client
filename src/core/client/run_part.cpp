@@ -391,7 +391,7 @@ namespace p2sr {
 
 		// a game test and a development build are never legal.
 		m_run_mode.set_test_mode( m_client->test_mode( ) );
-		m_run_mode.set_development_build( update_check::is_dev_build( version( ) ) );
+		m_run_mode.set_development_build( update_check::dev_build( version( ) ) );
 
 		// nor is a session with instant savestates: the badge offers the restart that ends it.
 		LoadingPart& loading = m_client->loading( );
@@ -399,7 +399,8 @@ namespace p2sr {
 
 		// a restarted game goes back to where the player was.
 		const bool resumes = !loading.m_resumed ||
-		                     m_client->events( ).add_listener< frame_event_t >( &LoadingPart::resume_frame, m_client );
+		                     m_client->events( ).add_listener< frame_event_t >(
+		                         member_callback< &Client::loading, &LoadingPart::resume_frame >, m_client );
 
 		m_client->require( resumes, "the restart can't go back where you were: no room for its frame listener" );
 

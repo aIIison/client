@@ -97,6 +97,7 @@ function Get-CorePath([string]$Target) {
     Join-Path $clientFolders[$Target] $(if ($onWindows) { 'p2sr_core.dll' } else { 'p2sr_core.so' })
 }
 
+# where the results go: never inside the game.
 if (-not $OutputDirectory) {
     $OutputDirectory = Join-Path $repo ('artifacts/bench/' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
 }
@@ -114,7 +115,9 @@ New-Item -ItemType Directory -Force $output | Out-Null
 $userData = Join-Path $output 'user-data'
 Initialize-TestConfig -UserData $userData
 
+# read each "name@target=command;command" into a variant.
 $variants = @(foreach ($spec in $Variant) {
+    # cut it at the "=" and the "@".
     $separator = $spec.IndexOf('=')
     if ($separator -lt 1) {
         throw "Variant '$spec' must be name=command;command or name@target=command;command"
@@ -126,6 +129,8 @@ $variants = @(foreach ($spec in $Variant) {
         $target = $name.Substring($at + 1)
         $name = $name.Substring(0, $at)
     }
+
+    # check the target and the name.
     if ($target -notin 'client', 'baseline', 'stock') {
         throw "Variant '$spec' has target '$target'; use client, baseline or stock."
     }
@@ -135,12 +140,14 @@ $variants = @(foreach ($spec in $Variant) {
     if (-not $name) {
         throw "Variant '$spec' has no name."
     }
+
     [pscustomobject]@{
         Name     = $name
         Target   = $target
         Commands = @($spec.Substring($separator + 1).Split(';') | ForEach-Object { $_.Trim() } | Where-Object { $_ })
     }
 })
+
 if (@($variants.Name | Select-Object -Unique).Count -ne $variants.Count) {
     throw 'Variant names must be unique.'
 }
@@ -152,6 +159,7 @@ $relaunch = $targets.Count -gt 1
 
 # frame-time source.
 function Find-PresentMon {
+    # the given path, the environment, PATH, then .tools/.
     $candidates = @($PresentMon, $env:PRESENTMON)
     foreach ($name in 'PresentMon', 'PresentMon-x64', 'PresentMon64') {
         $command = Get-Command $name -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -160,6 +168,8 @@ function Find-PresentMon {
         }
     }
     $candidates += @(Join-Path $repo '.tools/PresentMon.exe')
+
+    # the first one that exists.
     foreach ($candidate in @($candidates | Where-Object { $_ })) {
         if (Test-Path -LiteralPath $candidate) {
             return [IO.Path]::GetFullPath($candidate)
@@ -175,15 +185,20 @@ if ($timeLoads) {
     }
     $Capture = 'client'
 }
+
+# pick the capture and refuse the pairs that can't work.
 if ($Capture -eq 'auto') {
     $Capture = if ($presentMonPath) { 'presentmon' } else { 'client' }
 }
 if ($Capture -eq 'presentmon' -and -not $presentMonPath) {
-    throw $(if ($onWindows) { 'PresentMon was not found; see docs/benchmarking.md or pass -PresentMon.' } else { 'PresentMon is Windows only; use -Capture client.' })
+    if ($onWindows) { throw 'PresentMon was not found; see docs/benchmarking.md or pass -PresentMon.' }
+    throw 'PresentMon is Windows only; use -Capture client.'
 }
 if ($Capture -eq 'client' -and 'stock' -in $targets) {
     throw 'The stock game has no client frame-time log; a stock variant needs an outside capture (-Capture presentmon on Windows). See docs/benchmarking.md.'
 }
+
+# every client that runs has to be built.
 foreach ($target in @($targets | Where-Object { $_ -ne 'stock' })) {
     foreach ($path in (Get-BootPath $target), (Get-CorePath $target)) {
         if (-not (Test-Path -LiteralPath $path)) {
@@ -228,9 +243,11 @@ function Measure-Frames([double[]]$Frames, [double[]]$Cpu, [double[]]$Gpu, [stri
 }
 
 function Measure-PresentMonCapture([string]$Path) {
+    # only the rows traced since the last capture.
     $rows = @(Import-Csv -LiteralPath $Path)
     # PresentMon cannot time the first present it observes on a swap chain.
-    $rows = @($rows | Group-Object SwapChainAddress | ForEach-Object { $_.Group | Select-Object -Skip 1 })
+    $rows = @($rows | Group-Object SwapChainAddress |
+        ForEach-Object { $_.Group | Select-Object -Skip 1 })
     # Tearing down the trace session stalls the game for up to ~120 ms about two
     # seconds before PresentMon exits, so the capture runs longer than measured
     # and only the first $Seconds of frames count.
@@ -253,6 +270,8 @@ function Measure-ClientCapture([string]$Path) {
     if ($rows.Count) {
         $script:traceQpc = [double]$rows[-1].qpc
     }
+
+    # keep the first $Seconds of frames.
     $frames = [Collections.Generic.List[double]]::new()
     $total = 0.0
     foreach ($row in $rows) {
@@ -318,7 +337,10 @@ function Start-Session([string]$Target) {
         $boot = Get-BootPath $Target
         $arguments += @('-p2sr_data', $userData)
     }
-    Write-BenchLog ("starting $Target`: $(if ($boot) { $boot } else { 'stock' }) $($arguments -join ' ')").Replace($password, '<password>')
+
+    # the log never holds the net console's password.
+    $binary = if ($boot) { $boot } else { 'stock' }
+    Write-BenchLog ("starting $Target`: $binary $($arguments -join ' ')").Replace($password, '<password>')
     $script:game = Start-BackgroundGame -GameRoot $GameRoot -Boot $boot -ArgumentList $arguments -WaitSeconds $WaitForGameSeconds -OwnDesktop
     $script:traceQpc = 0.0
     $script:gameTarget = $Target
@@ -433,6 +455,8 @@ function Invoke-Capture($Entry, [int]$Round) {
             throw "p2sr_trace didn't start: $started"
         }
         [Threading.Thread]::Sleep(($Seconds + 1) * 1000)
+
+        # stop, and copy the log the client says it wrote.
         $stopped = Invoke-Game @('p2sr_trace 0') 30
         $match = [regex]::Match($stopped, 'metrics written: ([^\r\n]+)')
         if (-not $match.Success) {
@@ -508,6 +532,7 @@ function Invoke-Load([string]$Scenario) {
         [Threading.Thread]::Sleep(1500)
         $last = Get-LastLoad
     }
+
     $record = $last.Record
     if (-not $record.Success) {
         throw "p2sr_loads printed no record after $($plan.Timed)."
@@ -567,6 +592,7 @@ function Invoke-WithRetry([scriptblock]$Body, [int]$Attempts = 3) {
             & $Body
             return
         } catch {
+            # only a game that exited is started again.
             $died = $script:game -and -not (Test-BackgroundGameRunning $script:game)
             if (-not $died -or $attempt -ge $Attempts) {
                 throw
@@ -583,6 +609,7 @@ function Invoke-WithRetry([scriptblock]$Body, [int]$Attempts = 3) {
 $script:clientStatus = ''
 $script:pluginsSeen = @{}
 try {
+    # one game for every capture: start and warm it now.
     if (-not $relaunch) {
         Invoke-WithRetry {
             Start-Session $targets[0]
@@ -598,6 +625,7 @@ try {
         # or background activity cannot favor one variant.
         $order = if ($round % 2) { $variants } else { $variants[($variants.Count - 1)..0] }
         foreach ($entry in $order) {
+            # a fresh game per capture, or the one that is running.
             if ($relaunch) {
                 Invoke-WithRetry {
                     Start-Session $entry.Target
@@ -635,11 +663,13 @@ try {
     }
 }
 
+# write the results and the summary.
 $baseline = $variants[0].Name
 $os = if ($onWindows) { 'Windows' } else { 'Linux' }
 if ($timeLoads) {
     $loadResults | Select-Object Variant, Round, Scenario, Map, TotalMs, LevelEndMs, MapLoadedMs, Frames, MapLoadedTick, LevelStartTick, CmStartTick, OldLevelTicks |
         Export-Csv -NoTypeInformation -LiteralPath (Join-Path $output 'loads.csv')
+
     $summary = [Text.StringBuilder]::new()
     [void]$summary.AppendLine("# Load benchmark $(Split-Path -Leaf $output)")
     [void]$summary.AppendLine()
@@ -647,6 +677,8 @@ if ($timeLoads) {
     [void]$summary.AppendLine()
     [void]$summary.AppendLine('| Load | Variant | Total ms (95% CI) | vs baseline (paired 95% CI) | to level_end ms | to map_loaded ms | Frames | old level ticks after the command | level_start tick | CM timer start, ticks after |')
     [void]$summary.AppendLine('|---|---|---:|---:|---:|---:|---:|---|---|---|')
+
+    # one table row per load and variant.
     foreach ($scenario in $LoadScenario) {
         $base = @($loadResults | Where-Object { $_.Variant -eq $baseline -and $_.Scenario -eq $scenario } | Sort-Object Round)
         foreach ($entry in $variants) {
@@ -654,16 +686,27 @@ if ($timeLoads) {
             if (-not $rows.Count) {
                 continue
             }
+
+            # the difference to the baseline is paired by round.
             $total = Get-Interval ([double[]]@($rows.TotalMs))
             $delta = '-'
+
             if ($entry.Name -ne $baseline) {
                 # pair each round with the baseline's load from the same round.
-                $change = Get-Interval ([double[]]@(for ($i = 0; $i -lt [Math]::Min($rows.Count, $base.Count); ++$i) { $rows[$i].TotalMs - $base[$i].TotalMs }))
+                $paired = [Math]::Min($rows.Count, $base.Count)
+                $differences = for ($i = 0; $i -lt $paired; ++$i) { $rows[$i].TotalMs - $base[$i].TotalMs }
+                $change = Get-Interval ([double[]]@($differences))
                 $delta = '{0:+0;-0} ms +/- {1:N0}' -f $change.Mean, $change.HalfWidth
             }
             $ticks = @($rows.LevelStartTick | Select-Object -Unique) -join ', '
             $old = @($rows.OldLevelTicks | Select-Object -Unique) -join ', '
-            $cm = @($rows | ForEach-Object { if ($_.CmStartTick -ge 0) { $_.CmStartTick - $_.LevelStartTick } else { '-' } } | Select-Object -Unique) -join ', '
+
+            # ticks from level_start to the CM timer starting, '-' when it never did.
+            $cmTicks = foreach ($row in $rows) {
+                if ($row.CmStartTick -ge 0) { $row.CmStartTick - $row.LevelStartTick } else { '-' }
+            }
+            $cm = @($cmTicks | Select-Object -Unique) -join ', '
+
             [void]$summary.AppendLine(('| {0} | {1} | {2:N0} +/- {3:N0} | {4} | {5:N0} | {6:N0} | {7:N0} | {8} | {9} | {10} |' -f
                 $scenario, $entry.Name, $total.Mean, $total.HalfWidth, $delta,
                 ($rows.LevelEndMs | Measure-Object -Average).Average, ($rows.MapLoadedMs | Measure-Object -Average).Average,
@@ -671,6 +714,7 @@ if ($timeLoads) {
         }
     }
     [void]$summary.AppendLine()
+
     [void]$summary.AppendLine('The fullgame timer counts the old level up to its shutdown (the ticks after the command) and the new one from its level_start tick; the CM timer column counts the ticks from level_start to the CM timer starting. A fix that changed any of them would change timing.')
     foreach ($entry in $variants) {
         [void]$summary.AppendLine("- ``$($entry.Name)`` ($($entry.Target)): ``$($entry.Commands -join '; ')``")
@@ -685,6 +729,7 @@ if ($timeLoads) {
 $results | Select-Object Variant, Round, Frames, AverageFps, MedianMs, P99Ms, Low1Fps, CpuBusyMs, GpuBusyMs |
     Export-Csv -NoTypeInformation -LiteralPath (Join-Path $output 'results.csv')
 
+# the frame time summary: heading, table, then notes.
 $summary = [Text.StringBuilder]::new()
 [void]$summary.AppendLine("# Benchmark $(Split-Path -Leaf $output)")
 [void]$summary.AppendLine()
@@ -692,6 +737,8 @@ $summary = [Text.StringBuilder]::new()
 [void]$summary.AppendLine()
 [void]$summary.AppendLine('| Variant | Avg FPS (95% CI) | vs baseline (paired 95% CI) | Median ms | 1% low FPS | CPU busy ms | GPU busy ms |')
 [void]$summary.AppendLine('|---|---:|---:|---:|---:|---:|---:|')
+
+# one table row per variant.
 foreach ($entry in $variants) {
     $rows = @($results | Where-Object Variant -eq $entry.Name | Sort-Object Round)
     $fps = Get-Interval ([double[]]@($rows.AverageFps))
@@ -699,7 +746,10 @@ foreach ($entry in $variants) {
     if ($entry.Name -ne $baseline) {
         $base = @($results | Where-Object Variant -eq $baseline | Sort-Object Round)
         # Pair each round with the baseline from the same round to cancel drift.
-        $ratios = [double[]]@(for ($i = 0; $i -lt $rows.Count; ++$i) { 100.0 * ($rows[$i].AverageFps / $base[$i].AverageFps - 1.0) })
+        $percentages = for ($i = 0; $i -lt $rows.Count; ++$i) {
+            100.0 * ($rows[$i].AverageFps / $base[$i].AverageFps - 1.0)
+        }
+        $ratios = [double[]]@($percentages)
         $change = Get-Interval $ratios
         $delta = '{0:+0.0;-0.0}% +/- {1:N1}' -f $change.Mean, $change.HalfWidth
     }
@@ -714,6 +764,7 @@ foreach ($entry in $variants) {
 foreach ($entry in $variants) {
     [void]$summary.AppendLine("- ``$($entry.Name)`` ($($entry.Target)): ``$($entry.Commands -join '; ')``")
 }
+
 foreach ($target in $targets) {
     $names = @($script:pluginsSeen[$target] | Where-Object { $_ })
     if ($names.Count) {
@@ -728,6 +779,7 @@ if ($script:foregroundTaken.Count) {
     [void]$summary.AppendLine()
     [void]$summary.AppendLine("Warning: the game was the foreground window at $($script:foregroundTaken -join ', ').")
 }
+
 $summary.ToString() | Set-Content -LiteralPath (Join-Path $output 'summary.md')
 Write-Host
 Write-Host $summary.ToString()

@@ -9,12 +9,10 @@
 
 namespace p2sr {
 
-	// the stock crosshair's dots hidden while a custom crosshair
-	// (docs/re/crosshair.md) is drawn in their place. The quickinfo panel
-	// draws its four dots and the centre one through a helper of its own;
-	// the helper is detoured and returns at once while hidden. The portal
-	// brackets, which the panel draws itself, go with CrosshairScale's
-	// set_hide_brackets. Everything on the game thread.
+	// hides the stock crosshair's dots while a custom one is drawn in their place (docs/re/crosshair.md).
+	// the quickinfo panel draws its four dots and the centre one through a helper of its own, which is
+	// detoured and returns at once while hidden. the portal brackets are CrosshairScale's
+	// (set_hide_brackets). game thread only.
 	class StockCrosshairDots {
 	public:
 		StockCrosshairDots( ) = default;
@@ -22,8 +20,7 @@ namespace p2sr {
 		StockCrosshairDots( const StockCrosshairDots& )            = delete;
 		StockCrosshairDots& operator=( const StockCrosshairDots& ) = delete;
 
-		// false, changing nothing, when the signature isn't on this OS or
-		// doesn't match.
+		// false, changing nothing, when the signature isn't on this OS or doesn't match.
 		bool install( const portal2_modules_t& modules );
 		void remove( );
 

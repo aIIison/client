@@ -65,6 +65,7 @@ namespace p2sr::sar_import {
 			return true;
 
 		case value_map_t::choice:
+			// the pair that is written like the value, or is the same number.
 			for( std::size_t index = 0; index < row.m_value_count; ++index ) {
 				const sar_value_t& pair = row.m_values[ index ];
 				double             listed{ };

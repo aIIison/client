@@ -9,35 +9,27 @@
 
 namespace p2sr::sdk {
 
-	// IShadowMgr exposes engine state for an active shadow handle.
+	// the engine's shadows, by handle.
+	//
+	// the stock depth selector passes (handle, null, 0) to set_flashlight_depth_texture_slot for every light it
+	// culls, so a culled light never samples a depth slot reused this frame.
 	class IShadowMgr final : public Interface {
 	public:
 		static constexpr std::size_t set_flashlight_depth_texture_slot{ 19 };
 		static constexpr std::size_t get_flashlight_state_slot{ 20 };
 
-		// the stock depth selector passes (handle, null, 0) for every light it
-		// culls, so a culled light never samples a depth slot reused this frame.
-		void SetFlashlightDepthTexture( unsigned short handle, void* texture, unsigned char stencil_bit ) {
-			call_virtual< void, unsigned short, void*, unsigned char >( this, set_flashlight_depth_texture_slot, handle,
-			                                                            texture, stencil_bit );
-		}
-
-		const void* GetFlashlightState( unsigned short handle ) {
-			return call_virtual< const void*, unsigned short >( this, get_flashlight_state_slot, handle );
-		}
-
-		// client BuildFlashlight tests this before any leaf enumeration and, when
-		// set (with a render-context condition), projects the light without
-		// receivers. a projection built in either mode is only valid in that mode.
 		static constexpr std::size_t leafless_flashlight_mode_slot{ 29 };
 
+		// the client's BuildFlashlight asks this before it enumerates any leaf. when it is set, and with a condition on
+		// the render context, it projects the light without receivers. a projection built in one mode is only valid in
+		// it.
 		bool LeaflessFlashlightMode( ) {
 			return call_virtual< bool >( this, leafless_flashlight_mode_slot );
 		}
 	};
 
-	// the engine's per-flashlight state, only its world surface buckets. the
-	// list holding the states steps its nodes by 0x300 bytes.
+	// the engine's state of one flashlight, only its world surface buckets. the list holding the states steps
+	// its nodes by 0x300 bytes.
 	struct alignas( 16 ) FlashlightInfo_t {
 		std::uint8_t      m_unknown_000[ 0x240 ];
 		CMaterialsBuckets m_MaterialBuckets;
@@ -67,9 +59,9 @@ namespace p2sr::sdk {
 		std::uint32_t m_hTargetEntity;
 		std::uint8_t  m_unknown_a4[ 0x70 ];
 
-		// BuildFlashlight walks this entity's live child hierarchy instead of
-		// the leaf system when it is set; 0xffffffff is the invalid EHANDLE.
-		bool has_target_entity( ) const noexcept {
+		// with a target, BuildFlashlight walks that entity's live child hierarchy instead of the leaf system.
+		bool targets_entity( ) const noexcept {
+			// no entity's handle.
 			return m_hTargetEntity != 0xffffffffu;
 		}
 	};
@@ -77,8 +69,7 @@ namespace p2sr::sdk {
 	static_assert( offsetof( ClientShadow_t, m_hTargetEntity ) == 0xa0, "ClientShadow_t ABI changed" );
 	static_assert( sizeof( ClientShadow_t ) == 0x114, "ClientShadow_t ABI changed" );
 
-	// the client's CClientShadowMgr: its shadows by handle, and the depth
-	// textures flashlights draw into.
+	// the client's CClientShadowMgr: its shadows by handle, and the depth textures flashlights draw into.
 	struct CClientShadowMgr {
 		void*               m_vmt;
 		std::uint8_t        m_unknown_004[ 0x28 ];

@@ -1,6 +1,6 @@
 #!/usr/bin/env pwsh
 # The Vault save keeps its files in the client's user data, never in a game
-# folder (#393). Runs tests/game/vault_save_redirect.cfg through
+# folder. Runs tests/game/vault_save_redirect.cfg through
 # scripts/game_test.ps1 with its own throwaway user data and checks:
 # - p2sr_vault.sav is in that user data's saves folder;
 # - none of its files appeared in the test profile's SAVE folder;
@@ -23,7 +23,12 @@ if (-not $Game) { $Game = Find-GameRoot }
 $installBefore = Get-InstallSaveListing $Game
 $watcher = Start-ProfileSaveWatcher
 try {
-    $arguments = @{ Script = (Join-Path $PSScriptRoot 'vault_save_redirect.cfg'); KeepData = $true; TimeoutSeconds = 420; Game = $Game }
+    $arguments = @{
+        Script = (Join-Path $PSScriptRoot 'vault_save_redirect.cfg')
+        KeepData = $true
+        TimeoutSeconds = 420
+        Game = $Game
+    }
     if ($Build) { $arguments.Build = $Build }
     $output = & (Join-Path $repo 'scripts/game_test.ps1') @arguments 6>&1 | ForEach-Object { "$_" }
     $testExit = $LASTEXITCODE
@@ -37,7 +42,10 @@ if ($testExit -ne 0) {
     exit 1
 }
 
-$kept = $output | ForEach-Object { [regex]::Match($_, 'user data kept in (.+)$') } | Where-Object Success | Select-Object -Last 1
+$kept = $output |
+    ForEach-Object { [regex]::Match($_, 'user data kept in (.+)$') } |
+    Where-Object Success |
+    Select-Object -Last 1
 $data = $kept.Groups[1].Value.Trim()
 $console = Join-Path $data 'logs/console.log'
 if (-not (Test-Path -LiteralPath $console)) {
@@ -58,10 +66,23 @@ Write-Host "files in the user data's saves folder: $($stored -join ', ')"
 Test-Check 'the Vault save is in the user data' ($stored -contains 'p2sr_vault.sav') ($stored -join ', ')
 $leaked = @($profileFiles | Where-Object { $_ -like 'p2sr_vault*' })
 Test-Check "no Vault save file in the test profile's SAVE folder" ($leaked.Count -eq 0) ($leaked -join ', ')
-Test-Check "the install's SAVE folder is unchanged" ($installBefore -eq (Get-InstallSaveListing $Game)) 'a file in it was added, removed or changed'
-Test-Check 'the run saves are available' (@($lines | Where-Object { $_ -match 'run saves .*unavailable' }).Count -eq 0) (($lines | Where-Object { $_ -match 'run saves .*unavailable' }) -join ' | ')
-Test-Check 'the game loaded the Vault save' (@($lines | Where-Object { $_ -match 'Loading game from .*p2sr_vault\.sav' }).Count -gt 0) 'no "Loading game from" line'
-$failures = @($lines | Where-Object { $_ -match 'Save failed|invalid file name|Error loading|(Unable to|Couldn''t) .*(p2sr_vault|\.sav|\.hl\d)' })
+Test-Check "the install's SAVE folder is unchanged" (
+    $installBefore -eq (Get-InstallSaveListing $Game)
+) 'a file in it was added, removed or changed'
+Test-Check 'the run saves are available' (
+    @($lines | Where-Object { $_ -match 'run saves .*unavailable' }).Count -eq 0
+) (
+    ($lines | Where-Object { $_ -match 'run saves .*unavailable' }) -join ' | '
+)
+Test-Check 'the game loaded the Vault save' (
+    @($lines | Where-Object { $_ -match 'Loading game from .*p2sr_vault\.sav' }).Count -gt 0
+) 'no "Loading game from" line'
+$failures = @(
+    $lines |
+        Where-Object {
+            $_ -match 'Save failed|invalid file name|Error loading|(Unable to|Couldn''t) .*(p2sr_vault|\.sav|\.hl\d)'
+        }
+)
 Test-Check 'no save or load errors' ($failures.Count -eq 0) ($failures -join ' | ')
 
 if ($failed) { exit 1 }

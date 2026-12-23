@@ -1,5 +1,6 @@
 #include "ui_backend.h"
 
+#include "callback.h"
 #include "elements/find_field.h"
 #include "os.h"
 #include "screen_input.h"
@@ -28,6 +29,7 @@ namespace p2sr {
 		using os::key_t;
 		const int value = static_cast< int >( key );
 
+		// letters, digits and f1 to f12 follow each other in both.
 		if( key >= key_t::a && key <= key_t::z )
 			return Rml::Input::KI_A + ( value - static_cast< int >( key_t::a ) );
 
@@ -37,6 +39,7 @@ namespace p2sr {
 		if( key >= key_t::f1 && key <= key_t::f12 )
 			return Rml::Input::KI_F1 + ( value - static_cast< int >( key_t::f1 ) );
 
+		// the others have a name of their own.
 		switch( key ) {
 		case key_t::up:
 			return Rml::Input::KI_UP;
@@ -82,7 +85,10 @@ namespace p2sr {
 	}
 
 	bool capture_input( const os::input_event_t& event, ui_capture_t& capture ) noexcept {
-		capture = { 0, -1, 0 };
+		// nothing yet.
+		capture.m_key_identifier = 0;
+		capture.m_button         = -1;
+		capture.m_wheel          = 0;
 
 		switch( event.m_kind ) {
 		case os::input_kind_t::key_down:
@@ -95,7 +101,10 @@ namespace p2sr {
 			return event.m_button >= 0 && event.m_button <= 4;
 		case os::input_kind_t::mouse_wheel:
 			// m_wheel is positive away from the user: up.
-			capture.m_wheel = event.m_wheel > 0.0f ? -1 : event.m_wheel < 0.0f ? 1 : 0;
+			if( event.m_wheel > 0.0f )
+				capture.m_wheel = -1;
+			else if( event.m_wheel < 0.0f )
+				capture.m_wheel = 1;
 
 			return capture.m_wheel != 0;
 		default:
@@ -104,11 +113,9 @@ namespace p2sr {
 	}
 
 	namespace {
-		// the first shown element with the id under element, skipping hidden
-		// subtrees: rows built by data-for repeat an id, and data-if hides all
-		// but one. an element fading out (the theme's .reveal.hidden) counts
-		// as hidden already. walks the tree like GetElementById does, without
-		// allocating.
+		// the first shown element with the id under element: rows built by data-for repeat an id, and data-if
+		// hides all but one. one fading out (the theme's .reveal.hidden) counts as hidden already. it walks
+		// the tree like GetElementById does, without allocating.
 		Rml::Element* shown_element( Rml::Element* element, const char* id ) {
 			if( !element || !element->IsVisible( ) || element->IsClassSet( ui_capture::hidden_class ) )
 				return nullptr;
@@ -128,11 +135,14 @@ namespace p2sr {
 
 	bool UiBackend::deliver_shortcut( const os::input_event_t& event ) const {
 		const key_listener_fn_t listener = m_shortcut_listener.load( std::memory_order_acquire );
-		if( !listener || ( event.m_kind != os::input_kind_t::key_down && event.m_kind != os::input_kind_t::key_up ) )
+		const bool              down     = event.m_kind == os::input_kind_t::key_down;
+		const bool              up       = event.m_kind == os::input_kind_t::key_up;
+		if( !listener || ( !down && !up ) )
 			return false;
 
-		return listener( m_shortcut_listener_context.load( std::memory_order_relaxed ), rml_key( event.m_key ),
-		                 event.m_kind == os::input_kind_t::key_down );
+		void* context = m_shortcut_listener_context.load( std::memory_order_relaxed );
+
+		return listener( context, rml_key( event.m_key ), down );
 	}
 
 	input_route_t route_input( os::input_kind_t kind, bool wanted ) noexcept {
@@ -150,8 +160,13 @@ namespace p2sr {
 	void UiBackend::to_back_buffer( std::int32_t& x, std::int32_t& y ) const noexcept {
 		std::int32_t client_width{ };
 		std::int32_t client_height{ };
-		if( !os::window_client_size( m_window, client_width, client_height ) || client_width <= 0 ||
-		    client_height <= 0 || m_width <= 0 || m_height <= 0 )
+		if( !os::window_client_size( m_window, client_width, client_height ) )
+			return;
+
+		// without a size there is nothing to scale between.
+		const bool no_client = client_width <= 0 || client_height <= 0;
+		const bool no_buffer = m_width <= 0 || m_height <= 0;
+		if( no_client || no_buffer )
 			return;
 
 		x = static_cast< std::int32_t >( static_cast< std::int64_t >( x ) * m_width / client_width );
@@ -165,9 +180,8 @@ namespace p2sr {
 
 		const bool wanted = wants_input( );
 
-		// a key held since before the open screens showed acts on none of
-		// them; it was the UI's to swallow anyway, so the game loses
-		// nothing.
+		// a key held since before the open screens showed acts on none of them. it was the UI's to swallow
+		// anyway, so the game loses nothing.
 		if( m_stale_keys.drop( event ) && wanted )
 			return true;
 
@@ -190,13 +204,15 @@ namespace p2sr {
 		if( event.m_kind == os::input_kind_t::focus_lost )
 			m_parked_pointer.clear( );
 
-		// single producer (the window thread), single consumer (the frame).
-		if( os::input_event_t* scaled = m_input.reserve( ) ) {
-			*scaled = event;
+		// to the next frame: this thread only puts events in, the frame only takes them out.
+		if( os::input_event_t* queued = m_input.reserve( ) ) {
+			*queued = event;
 
-			if( event.m_kind == os::input_kind_t::mouse_move || event.m_kind == os::input_kind_t::mouse_down ||
-			    event.m_kind == os::input_kind_t::mouse_up )
-				to_back_buffer( scaled->m_x, scaled->m_y );
+			const bool has_place = event.m_kind == os::input_kind_t::mouse_move ||
+			                       event.m_kind == os::input_kind_t::mouse_down ||
+			                       event.m_kind == os::input_kind_t::mouse_up;
+			if( has_place )
+				to_back_buffer( queued->m_x, queued->m_y );
 
 			m_input.publish( );
 		}
@@ -204,44 +220,94 @@ namespace p2sr {
 		return wanted;
 	}
 
-	bool UiBackend::deliver_capture( const os::input_event_t& event ) {
-		ui_capture_t capture{ };
-		if( !capture_input( event, capture ) )
-			return false;
+	void UiBackend::apply_input( ) {
+		// a screen just took input: the pointer is where it last moved before.
+		std::int32_t x{ };
+		std::int32_t y{ };
+		if( wants_input( ) && m_parked_pointer.take( x, y ) ) {
+			to_back_buffer( x, y );
+			m_context->ProcessMouseMove( x, y, 0 );
+		}
 
+		// the window's events, in order.
+		while( const os::input_event_t* next = m_input.front( ) ) {
+			const os::input_event_t event = *next;
+			m_input.pop( );
+			deliver_input( event );
+		}
+
+		// p2sr_test_pointer's steps, through the same path.
+		if( m_pointer_pending.load( std::memory_order_acquire ) )
+			take_test_steps( );
+
+		if( !m_test_pointer.idle( ) )
+			run_test_pointer( );
+	}
+
+	void UiBackend::take_test_steps( ) {
+		const std::unique_lock lock{ m_command_mutex, std::try_to_lock };
+		if( !lock.owns_lock( ) )
+			return;
+
+		for( test_pointer_step_t& step : m_pointer_steps )
+			m_test_pointer.add( std::move( step ) );
+
+		m_pointer_steps.clear( );
+		m_pointer_pending.store( false, std::memory_order_release );
+	}
+
+	void UiBackend::run_test_pointer( ) {
+		m_pointer_events.clear( );
+		m_test_pointer.advance( ui_clock( ), m_pointer_events, member_callback< &UiBackend::clickable_centre >, this );
+
+		for( const os::input_event_t& event : m_pointer_events )
+			deliver_input( event );
+	}
+
+	Rml::Element* UiBackend::key_capture( ) const {
 		for( const screen_t& screen : m_screens ) {
 			if( !screen.m_open || !screen.m_document )
 				continue;
 
-			Rml::Element* element = shown_element( screen.m_document, ui_capture::element_id );
-			if( !element )
-				continue;
-
-			// a click on the capture's own buttons acts on them.
-			if( capture.m_button >= 0 && within( m_context->GetHoverElement( ), element ) )
-				return false;
-
-			// a text field in the capture (the colour picker's) takes
-			// its own keys while it has the focus, and a press outside ends
-			// its edit before the capture hears of it.
-			Rml::Element* focus = m_context->GetFocusElement( );
-			const bool    typed = focus && focus->GetTagName( ) == "input" && within( focus, element );
-			if( typed && capture.m_key_identifier != 0 )
-				return false;
-
-			if( typed && capture.m_button >= 0 )
-				focus->Blur( );
-
-			Rml::Dictionary parameters;
-			parameters[ "key_identifier" ] = capture.m_key_identifier;
-			parameters[ "button" ]         = capture.m_button;
-			parameters[ "wheel" ]          = capture.m_wheel;
-			element->DispatchEvent( ui_capture::event, parameters );
-
-			return true;
+			if( Rml::Element* element = shown_element( screen.m_document, ui_capture::element_id ) )
+				return element;
 		}
 
-		return false;
+		return nullptr;
+	}
+
+	bool UiBackend::deliver_capture( const os::input_event_t& event ) {
+		// is it a press, and does an open screen capture those?
+		ui_capture_t capture{ };
+		if( !capture_input( event, capture ) )
+			return false;
+
+		Rml::Element* element = key_capture( );
+		if( !element )
+			return false;
+
+		// a click on the capture's own buttons acts on them.
+		if( capture.m_button >= 0 && within( m_context->GetHoverElement( ), element ) )
+			return false;
+
+		// a text field in the capture (the colour picker's) takes its own keys while it has the focus, and a
+		// press outside ends its edit before the capture hears of it.
+		Rml::Element* focus = m_context->GetFocusElement( );
+		const bool    typed = focus && focus->GetTagName( ) == "input" && within( focus, element );
+		if( typed && capture.m_key_identifier != 0 )
+			return false;
+
+		if( typed && capture.m_button >= 0 )
+			focus->Blur( );
+
+		// the capture gets it instead of RmlUi.
+		Rml::Dictionary parameters;
+		parameters[ "key_identifier" ] = capture.m_key_identifier;
+		parameters[ "button" ]         = capture.m_button;
+		parameters[ "wheel" ]          = capture.m_wheel;
+		element->DispatchEvent( ui_capture::event, parameters );
+
+		return true;
 	}
 
 	void UiBackend::deliver_input( const os::input_event_t& event ) {
@@ -250,7 +316,9 @@ namespace p2sr {
 		if( deliver_capture( event ) || deliver_shortcut( event ) || find_field::deliver( *m_context, event ) )
 			return;
 
-		const int modifiers = static_cast< int >( event.m_modifiers );
+		// the screens.
+		const int  modifiers = static_cast< int >( event.m_modifiers );
+		const auto key       = static_cast< Rml::Input::KeyIdentifier >( rml_key( event.m_key ) );
 
 		switch( event.m_kind ) {
 		case os::input_kind_t::mouse_move:
@@ -266,10 +334,10 @@ namespace p2sr {
 			m_context->ProcessMouseWheel( Rml::Vector2f{ 0.0f, -event.m_wheel }, modifiers );
 			break;
 		case os::input_kind_t::key_down:
-			m_context->ProcessKeyDown( static_cast< Rml::Input::KeyIdentifier >( rml_key( event.m_key ) ), modifiers );
+			m_context->ProcessKeyDown( key, modifiers );
 			break;
 		case os::input_kind_t::key_up:
-			m_context->ProcessKeyUp( static_cast< Rml::Input::KeyIdentifier >( rml_key( event.m_key ) ), modifiers );
+			m_context->ProcessKeyUp( key, modifiers );
 			break;
 		case os::input_kind_t::text:
 			m_context->ProcessTextInput( static_cast< Rml::Character >( event.m_character ) );
@@ -284,17 +352,21 @@ namespace p2sr {
 		screen_t* top = top_screen( );
 		m_context->ProcessMouseButtonDown( button, modifiers );
 
-		// a click on nothing (beside a screen that doesn't fill the
-		// window) takes the focus off every document; the top screen
-		// keeps it, so its keys (Escape) still work. So does a press on
-		// the screen under a drawer (pass-under): the press goes
-		// on to its element, whose click acts, and the drawer stays in
-		// front until its owner closes it.
-		const Rml::Element* focus = m_context->GetFocusElement( );
+		if( !top )
+			return;
 
-		if( top &&
-		    ( !focus || !focus->GetOwnerDocument( ) ||
-		      ( focus->GetOwnerDocument( ) != top->m_document && top->m_document->HasAttribute( "pass-under" ) ) ) )
+		const Rml::Element*         focus    = m_context->GetFocusElement( );
+		const Rml::ElementDocument* document = focus ? focus->GetOwnerDocument( ) : nullptr;
+
+		// a click on nothing (beside a screen that doesn't fill the window) takes the focus off every document.
+		const bool lost = !document;
+
+		// a press on the screen under a drawer (pass-under) moves it there: its element still acts, and the
+		// drawer stays in front until its owner closes it.
+		const bool under_drawer = document != top->m_document && top->m_document->HasAttribute( "pass-under" );
+
+		// the top screen keeps the focus, so its keys (Escape) still work.
+		if( lost || under_drawer )
 			top->m_document->Focus( );
 	}
 }

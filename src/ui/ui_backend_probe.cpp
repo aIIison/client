@@ -56,6 +56,7 @@ namespace p2sr {
 	}
 
 	namespace {
+		// the shown elements with the attribute that have a size, in document order.
 		void clickable_elements( Rml::Element* element, std::vector< Rml::Element* >& found,
 		                         const char* attribute = "data-event-click" ) {
 			if( !element->IsVisible( ) )
@@ -68,24 +69,30 @@ namespace p2sr {
 				clickable_elements( element->GetChild( index ), found, attribute );
 		}
 
-		// an element's centre on screen: the layout's centre moved by the
-		// element's transforms (a panel at translateY(-50%)). Project maps a
-		// screen point into the layout, which for a 2D transform is affine,
+		// an element's centre on screen: the layout's centre moved by the element's transforms (a panel at
+		// translateY(-50%)). Project maps a screen point into the layout, which for a 2D transform is affine,
 		// so three points give the map to invert.
 		Rml::Vector2f screen_centre( Rml::Element* element ) {
 			const Rml::Vector2f centre = element->GetAbsoluteOffset( Rml::BoxArea::Border ) +
 			                             element->GetBox( ).GetSize( Rml::BoxArea::Border ) * 0.5f;
 
-			Rml::Vector2f origin{ 0.0f, 0.0f }, right{ 1.0f, 0.0f }, down{ 0.0f, 1.0f };
+			// where the screen's corner, and a step right and down from it, land in the layout.
+			Rml::Vector2f origin{ 0.0f, 0.0f };
+			Rml::Vector2f right{ 1.0f, 0.0f };
+			Rml::Vector2f down{ 0.0f, 1.0f };
 			if( !element->Project( origin ) || !element->Project( right ) || !element->Project( down ) )
 				return centre;
 
-			const Rml::Vector2f a = right - origin, b = down - origin, d = centre - origin;
-			const float         determinant = a.x * b.y - b.x * a.y;
+			// how many of those steps reach the layout's centre?
+			const Rml::Vector2f step_x      = right - origin;
+			const Rml::Vector2f step_y      = down - origin;
+			const Rml::Vector2f away        = centre - origin;
+			const float         determinant = step_x.x * step_y.y - step_y.x * step_x.y;
 			if( determinant == 0.0f )
 				return centre;
 
-			return { ( d.x * b.y - b.x * d.y ) / determinant, ( a.x * d.y - d.x * a.y ) / determinant };
+			return { ( away.x * step_y.y - step_y.x * away.y ) / determinant,
+			         ( step_x.x * away.y - away.x * step_x.y ) / determinant };
 		}
 
 		std::string without_spaces( std::string text ) {
@@ -101,9 +108,11 @@ namespace p2sr {
 			bool        m_prefix;
 		};
 
-		wanted_t wanted_element( const char* action ) {
+		wanted_t wanted_element( const std::string& action ) {
 			// spaces don't count: "step(row.id,1)" is "step(row.id, 1)".
-			wanted_t wanted{ "data-event-click", without_spaces( action ), { }, false };
+			wanted_t wanted{ };
+			wanted.m_attribute = "data-event-click";
+			wanted.m_action    = without_spaces( action );
 
 			// "change:<action>": a text field by its change action instead.
 			if( wanted.m_action.rfind( "change:", 0 ) == 0 ) {
@@ -119,6 +128,7 @@ namespace p2sr {
 				wanted.m_action.erase( tilde );
 			}
 
+			// "<start>*": any action that starts so.
 			wanted.m_prefix = !wanted.m_action.empty( ) && wanted.m_action.back( ) == '*';
 			if( wanted.m_prefix )
 				wanted.m_action.pop_back( );
@@ -128,21 +138,49 @@ namespace p2sr {
 
 		bool matches( const Rml::Element* element, const wanted_t& wanted ) {
 			const std::string found = without_spaces( element->GetAttribute< Rml::String >( wanted.m_attribute, "" ) );
-			if( wanted.m_prefix ? found.rfind( wanted.m_action, 0 ) != 0 : found != wanted.m_action )
+			const bool same = wanted.m_prefix ? found.rfind( wanted.m_action, 0 ) == 0 : found == wanted.m_action;
+			if( !same )
 				return false;
 
-			return wanted.m_text.empty( ) ||
-			       lowercase( without_spaces( element->GetInnerRML( ) ) ).find( wanted.m_text ) != std::string::npos;
+			if( wanted.m_text.empty( ) )
+				return true;
+
+			const std::string content = lowercase( without_spaces( element->GetInnerRML( ) ) );
+
+			return content.find( wanted.m_text ) != std::string::npos;
+		}
+
+		// what a probe does after its look: the element with m_action, clicked, or with m_notches the mouse
+		// wheel turned over it.
+		struct probe_action_t {
+			std::string m_action;
+			float       m_notches;
+		};
+
+		// "wheel <action> <notches>" turns the wheel, so a list scrolls; anything else is an action to click.
+		probe_action_t probe_action( const std::string& click ) {
+			if( click.rfind( "wheel ", 0 ) != 0 )
+				return { click, 0.0f };
+
+			const std::size_t last = click.find_last_of( ' ' );
+
+			return { click.substr( 6, last > 6 ? last - 6 : 0 ),
+			         static_cast< float >( std::atof( click.c_str( ) + last + 1 ) ) };
 		}
 	}
 
-	bool UiBackend::clickable_centre( const char* screen, const char* action, std::size_t nth, float& x, float& y ) {
-		const auto open = std::find_if( m_screens.begin( ), m_screens.end( ),
-		                                [ & ]( const screen_t& entry ) { return entry.m_id == screen; } );
-		if( !m_context || !action || open == m_screens.end( ) || !open->m_open || !open->m_document )
+	bool UiBackend::clickable_centre( const std::string& screen, const std::string& action, std::size_t nth, float& x,
+	                                  float& y ) {
+		const screen_t* open = find_screen( screen );
+		if( !m_context || !open )
 			return false;
 
+		if( !open->m_open || !open->m_document )
+			return false;
+
+		// where everything is now, and the elements it could be.
 		m_context->Update( );
+
 		const wanted_t               wanted = wanted_element( action );
 		std::vector< Rml::Element* > clickable;
 		clickable_elements( open->m_document, clickable, wanted.m_attribute );
@@ -151,6 +189,7 @@ namespace p2sr {
 			if( !matches( element, wanted ) )
 				continue;
 
+			// not this one yet?
 			if( nth > 0 ) {
 				--nth;
 				continue;
@@ -177,30 +216,41 @@ namespace p2sr {
 				return "hud " + element.m_id + ( element.m_visible ? "" : " (hidden)" );
 		}
 
-		return document == m_toast_document ? "toasts" : document ? document->GetSourceURL( ) : "nothing";
+		if( document == m_toast_document )
+			return "toasts";
+
+		return document ? document->GetSourceURL( ) : "nothing";
 	}
 
-	// a test run's look at what clicks reach: the documents shown, top
-	// first, then each clickable element of the screen and what the point
-	// at its centre hits. render thread, test runs only.
+	// the document and the element under a point, for a report.
+	std::string UiBackend::hit_name( Rml::Element* hit ) const {
+		if( !hit )
+			return document_name( nullptr ) + " ";
+
+		return document_name( hit->GetOwnerDocument( ) ) + " " + hit->GetAddress( );
+	}
+
+	// a test run's look at what clicks reach. render thread, test runs only.
 	void UiBackend::probe( const std::string& id, const std::string& click ) {
-		std::string report = "[p2sr] ui probe " + id + ": input " + ( wants_input( ) ? "to the UI" : "to the game" ) +
-		                     ", " + std::to_string( m_open_screens.load( std::memory_order_relaxed ) ) +
-		                     " screens open, backdrop " +
-		                     ( m_render->backdrop_ready( ) ? "blurred in " + std::to_string( backdrop_us( ) ) + " us"
-		                                                   : std::string( "none" ) ) +
-		                     "\n";
+		const std::string input   = wants_input( ) ? "to the UI" : "to the game";
+		const std::string screens = std::to_string( m_open_screens.load( std::memory_order_relaxed ) );
+		const std::string backdrop =
+		    m_render->backdrop_ready( ) ? "blurred in " + std::to_string( backdrop_us( ) ) + " us" : "none";
+		std::string report = "[p2sr] ui probe " + id + ": input " + input + ", " + screens +
+		                     " screens open, backdrop " + backdrop + "\n";
+
 		m_context->Update( );
 
+		// the documents shown, top first.
 		for( int index = m_context->GetNumDocuments( ) - 1; index >= 0; --index ) {
 			const Rml::ElementDocument* document = m_context->GetDocument( index );
 			if( document->IsVisible( ) )
 				report += "[p2sr] ui probe   shown: " + document_name( document ) + "\n";
 		}
 
-		const auto screen = std::find_if( m_screens.begin( ), m_screens.end( ),
-		                                  [ & ]( const screen_t& entry ) { return entry.m_id == id; } );
-		if( screen == m_screens.end( ) || !screen->m_open || !screen->m_document )
+		// what the screen's clicks reach.
+		const screen_t* screen = find_screen( id );
+		if( !screen || !screen->m_open || !screen->m_document )
 			report += "[p2sr] ui probe   " + id + " isn't open\n";
 		else
 			probe_screen( *screen, click, report );
@@ -214,37 +264,28 @@ namespace p2sr {
 	void UiBackend::probe_screen( const screen_t& screen, const std::string& click, std::string& report ) {
 		std::vector< Rml::Element* > clickable;
 		clickable_elements( screen.m_document, clickable );
-		std::size_t   reached{ };
-		Rml::Vector2f target{ -1.0f, -1.0f };
-		bool          target_reached{ };
 
-		// "wheel <action> <notches>" turns the mouse wheel over that
-		// element instead of clicking it: a list scrolls.
-		std::string action_wanted = click;
-		float       notches{ };
-
-		if( click.rfind( "wheel ", 0 ) == 0 ) {
-			const std::size_t last = click.find_last_of( ' ' );
-			action_wanted          = click.substr( 6, last > 6 ? last - 6 : 0 );
-			notches                = static_cast< float >( std::atof( click.c_str( ) + last + 1 ) );
-		}
+		const probe_action_t wanted = probe_action( click );
+		std::size_t          reached{ };
+		Rml::Vector2f        target{ -1.0f, -1.0f };
+		bool                 target_reached{ };
 
 		for( Rml::Element* element : clickable ) {
+			// what is at its centre?
 			const Rml::Vector2f centre = screen_centre( element );
 			Rml::Element*       hit    = m_context->GetElementAtPoint( centre );
 			const bool          inside = within( hit, element );
 			reached += inside ? 1 : 0;
-			const Rml::String action = element->GetAttribute< Rml::String >( "data-event-click", "" );
-			report += "[p2sr] ui probe   " + action +
-			          ( inside ? ": reached"
-			                   : ": blocked by " + document_name( hit ? hit->GetOwnerDocument( ) : nullptr ) + " " +
-			                         ( hit ? hit->GetAddress( ) : "" ) ) +
-			          "\n";
 
-			// the first copy of the action the mouse reaches (a list's
-			// rows sit in page order, not on screen), else the first.
-			if( !target_reached && !action_wanted.empty( ) && action == action_wanted &&
-			    ( target.x < 0.0f || inside ) ) {
+			const Rml::String action = element->GetAttribute< Rml::String >( "data-event-click", "" );
+			const std::string result = inside ? "reached" : "blocked by " + hit_name( hit );
+			report += "[p2sr] ui probe   " + action + ": " + result + "\n";
+
+			// is it the one to act on? the first copy of the action the mouse reaches (a list's rows sit in
+			// page order, not on screen), else the first.
+			const bool asked  = !wanted.m_action.empty( ) && action == wanted.m_action;
+			const bool better = !target_reached && ( target.x < 0.0f || inside );
+			if( asked && better ) {
 				target         = centre;
 				target_reached = inside;
 			}
@@ -254,15 +295,21 @@ namespace p2sr {
 		          " clickable elements reached\n";
 		report += probe_text_fields( screen.m_document, click );
 
-		// the element with that action, clicked where the mouse would.
-		if( target.x >= 0.0f && notches != 0.0f ) {
-			report += "[p2sr] ui probe   turned the wheel over " + action_wanted + "\n";
-			m_context->ProcessMouseMove( static_cast< int >( target.x ), static_cast< int >( target.y ), 0 );
-			m_context->ProcessMouseWheel( notches, 0 );
+		if( target.x < 0.0f )
+			return;
+
+		// act on the element where the mouse would.
+		const int x = static_cast< int >( target.x );
+		const int y = static_cast< int >( target.y );
+
+		if( wanted.m_notches != 0.0f ) {
+			report += "[p2sr] ui probe   turned the wheel over " + wanted.m_action + "\n";
+			m_context->ProcessMouseMove( x, y, 0 );
+			m_context->ProcessMouseWheel( wanted.m_notches, 0 );
 		}
-		else if( target.x >= 0.0f ) {
+		else {
 			report += "[p2sr] ui probe   clicked " + click + "\n";
-			m_context->ProcessMouseMove( static_cast< int >( target.x ), static_cast< int >( target.y ), 0 );
+			m_context->ProcessMouseMove( x, y, 0 );
 			m_context->ProcessMouseButtonDown( 0, 0 );
 			m_context->ProcessMouseButtonUp( 0, 0 );
 		}

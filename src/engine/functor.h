@@ -4,16 +4,12 @@
 
 namespace p2sr::sdk {
 
-	// Source's CFunctor ABI as the material system's call queue and its frame
-	// jobs use it: AddRef (slot 0), Release (slot 1), then operator(), which
-	// is slot 3 on Windows (after one destructor) and slot 4 on Linux (after
-	// GCC's two; docs/re/world_overlay.md). Both run Run, and the slots before
-	// them are never called. The queue AddRefs a functor it takes and
-	// Releases the caller's reference before returning; the last Release
-	// calls derived_t::Released( ), which deletes it unless derived_t has its
-	// own (a functor kept and queued again, engine/world/scene_depth.h). derived_t
-	// implements Run(). There is deliberately no virtual destructor, which
-	// would add slots: Released deletes derived_t.
+	// Source's CFunctor as the material system's call queue and its frame jobs use it (docs/re/world_overlay.md): a VMT
+	// of AddRef, Release, the destructors and operator( ). derived_t implements Run( ), which is what the engine runs.
+	// there is no virtual destructor, because it would add slots.
+	//
+	// the queue takes a reference of its own and releases the caller's before it returns. the last Release calls
+	// Released( ), which deletes derived_t; a functor that is kept and queued again has a Released( ) of its own.
 	template < typename derived_t >
 	class Functor {
 	public:
@@ -21,10 +17,12 @@ namespace p2sr::sdk {
 		Functor( const Functor& )            = delete;
 		Functor& operator=( const Functor& ) = delete;
 
+		// slot 0.
 		virtual int AddRef( ) {
 			return m_references.fetch_add( 1, std::memory_order_acq_rel ) + 1;
 		}
 
+		// slot 1.
 		virtual int Release( ) {
 			const int remaining = m_references.fetch_sub( 1, std::memory_order_acq_rel ) - 1;
 			if( remaining == 0 )
@@ -33,14 +31,14 @@ namespace p2sr::sdk {
 			return remaining;
 		}
 
-		// keeps Run in slot 3; the engine never calls it.
+		// slot 2 is a destructor in the engine's own, which it never calls here; this keeps Run in slot 3.
 		virtual void Unused( ) {
 		}
 
-		// operator() on Windows (slot 3).
+		// slot 3: operator( ) on Windows, after its one destructor.
 		virtual void Run( ) = 0;
 
-		// operator() on Linux (slot 4).
+		// slot 4: operator( ) on Linux, after GCC's two destructors.
 		virtual void RunAfterDestructors( ) {
 			Run( );
 		}

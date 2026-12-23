@@ -12,27 +12,21 @@
 
 namespace p2sr {
 
-	// pause_takeover: Esc (or the controller's start button) in a level runs
-	// the engine's gameui_activate. That pauses the game the stock way
-	// (CGameUI::OnGameUIActivated sends setpause nomsg) and, as its last
-	// step, has CBaseModPanel open the stock in-game menu. A detour on that
-	// last step hands the request to the client's pause menu instead, so the
-	// pause itself stays the game's own, challenge mode included. When the
-	// client's menu doesn't open (the row is off, no map runs, the UI can't
-	// draw), the stock menu opens as before. Resume is the engine's
-	// gameui_hide, which unpauses the way the stock Resume and a second Esc
-	// do. Everything on the game thread (docs/re/frontend.md).
+	// pause_takeover: the client's pause menu opens in place of the stock one (docs/re/frontend.md). Esc
+	// runs the engine's gameui_activate, which pauses the game and, last of all, has CBaseModPanel open the
+	// stock menu. a detour of that last step asks the client's menu first, so the pause itself stays the
+	// game's. when that menu doesn't open, the stock one does. Resume is the engine's gameui_hide, as for
+	// the stock Resume. game thread only.
 	class PauseTakeover {
 	public:
-		// the client's pause menu: true when it opened, so the stock one doesn't.
+		// opens the client's pause menu. true when it did, so the stock one doesn't.
 		using open_fn_t = bool ( * )( void* context );
 
-		// the detour couldn't install on this game; why, as one sentence.
+		// why the detour couldn't go in, as one sentence.
 		using failed_fn_t = void ( * )( void* context, const char* why );
 
-		// a client screen paused the game through the GameUI itself, as the
-		// stock scoreboard does (the run-finished panel): no menu
-		// opens over it, neither the client's nor the stock one.
+		// whether a client screen paused the game through the GameUI itself, as the run-finished panel
+		// does. then no menu opens over it, neither the client's nor the stock one.
 		using keep_closed_fn_t = bool ( * )( void* context );
 
 		struct sources_t {
@@ -43,10 +37,7 @@ namespace p2sr {
 			void*            m_context;
 		};
 
-		// how many frames apart the client module is looked for until it's loaded.
-		static constexpr std::uint32_t find_interval_frames{ 60 };
-
-		// true when the running OS has the signature it needs.
+		// whether this OS has the signature it needs.
 		static bool supported( ) noexcept;
 
 		PauseTakeover( ) = default;
@@ -54,27 +45,25 @@ namespace p2sr {
 		PauseTakeover( const PauseTakeover& )            = delete;
 		PauseTakeover& operator=( const PauseTakeover& ) = delete;
 
-		// listens to frames until the client module is there, then hooks it
-		// once and stops listening. false on an unsupported OS.
+		// waits for the client module, then hooks it once. false on an unsupported OS.
 		bool install( const sources_t& sources );
 		void remove( );
 
-		// off: the stock pause menu opens again from the next Esc on.
+		// off, the stock pause menu opens again, from the next Esc on.
 		void set_enabled( bool enabled ) noexcept {
 			m_enabled.store( enabled, std::memory_order_relaxed );
 		}
 
-		// the detour is in place (and, on Linux, the delayed activation's call).
+		// whether the detour is in, and on Linux the delayed activation's call too.
 		bool hooked( ) const noexcept {
 			return m_detour.installed( );
 		}
 
-		// an activation, from the detour or from RunFrame's delayed call on
-		// Linux: the client's menu, or the stock one through the original.
+		// Esc's last step, from the detour or from RunFrame's delayed call on Linux: opens the client's
+		// menu, or lets the original open the stock one.
 		static void activate( void* self );
 
-		// IEngineVGui::IsGameUIVisible: the game's UI is up, so the game is
-		// paused for it. false before the engine is there.
+		// whether the game's UI is up, so the game is paused for it. false before the engine is there.
 		bool game_ui_visible( ) const noexcept;
 
 	private:
@@ -83,9 +72,10 @@ namespace p2sr {
 		static PauseTakeover*                m_instance;
 		static std::atomic< activated_fn_t > m_original;
 		static void P2SR_THISCALL_HOOK       OnGameUIActivated( void* self P2SR_EDX );
-		static void                          on_frame( void* context, const frame_event_t& event );
 
-		// hooks the client module; false (and m_failed told why) when it can't.
+		void on_frame( const frame_event_t& event );
+
+		// hooks the function, and on Linux the delayed call too. false, having told m_failed why, when it can't.
 		bool hook( );
 		bool hook_delayed( const Address& activated );
 		void fail( const char* why );

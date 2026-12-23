@@ -10,14 +10,8 @@
 #include <array>
 #include <string>
 
-// ui_sandbox --coop-lobby [host|guest|campaign|stars]: the coop lobby over a
-// made-up Steam session. host (the default) creates the lobby on Doors: a
-// friend joins after a moment and gets ready, then Start says what the game
-// would do. campaign does the same for a coop fullgame run, as the Fullgame
-// screen's New game opens it; its Reset progress runs a pretend pass. guest shows a friend's lobby joined from the
-// Steam overlay. A friend's
-// invite waits in the card either way; Leave starts over. Two friends are
-// starred (#1278); stars also gives the friends list the keys.
+// ui_sandbox --coop-lobby: the coop lobby over a made-up Steam session. a friend's invite waits in the card;
+// Leave starts over. two friends are starred.
 namespace p2sr::sandbox {
 	void draw_avatar( std::uint64_t id, avatar_t& out );
 
@@ -28,6 +22,9 @@ namespace p2sr::sandbox {
 		SampleCoopLobby( const SampleCoopLobby& )            = delete;
 		SampleCoopLobby& operator=( const SampleCoopLobby& ) = delete;
 
+		// host (the default): the lobby on Doors, a friend joins and gets ready, then Start says what the game would
+		// do. campaign: the same for a coop fullgame run, whose Reset progress runs a pretend pass. guest: a friend's
+		// lobby joined from the Steam overlay. stars: also gives the friends list the keys.
 		bool start( const std::string& screen );
 
 		// once per frame: the partner joins and gets ready on a timer, and a
@@ -35,8 +32,26 @@ namespace p2sr::sandbox {
 		void frame( );
 
 	private:
-		static void say( void* context, const char* text );
-		void        host( const char* map, lobby_mode_t mode );
+		// the steps of start.
+		coop_lobby::coop_lobby_actions_t make_actions( );
+		bool                             open_at( const std::string& screen );
+
+		// the screen's actions.
+		const lobby_state_t* lobby_state( ) const;
+		bool                 press_host( const char* map, lobby_mode_t mode );
+		bool                 press_start( );
+		bool                 press_leave( );
+		bool                 press_join( std::uint64_t lobby );
+		bool                 press_invite_overlay( );
+		avatar_status_t      friend_avatar( std::uint64_t id, avatar_t& out );
+		std::size_t          list_invites( lobby_invite_t* out, std::size_t capacity ) const;
+		void                 set_mode( run_mode_t mode );
+		bool                 run_command( const char* line );
+		bool                 leave_map( );
+		coop_partner_t       partner( ) const;
+
+		void say( const char* text );
+		void host( const char* map, lobby_mode_t mode );
 
 		Ui&                         m_ui;
 		Events                      m_events;

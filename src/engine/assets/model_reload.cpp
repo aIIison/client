@@ -3,7 +3,6 @@
 #include "console_commands.h"
 #include "engine_signatures.h"
 #include "interfaces/cvar.h"
-#include "os.h"
 
 namespace p2sr {
 
@@ -22,17 +21,8 @@ namespace p2sr {
 		if( !command )
 			return false;
 
-		// r_flushlod takes no arguments: its callback flags have neither the
-		// CCommand bit nor the callback interface bit, and the callback is in
-		// executable memory (a ConVar of that name would have its VMT there).
-		constexpr std::uint8_t callback_interface{ 0x04 };
-		if( ( command->m_callback_flags & ( ConCommand::new_callback | callback_interface ) ) ||
-		    !command->m_fnCommandCallback )
-			return false;
-
-		os::region_t region{ };
-		if( !os::query( reinterpret_cast< const void* >( command->m_fnCommandCallback ), region ) ||
-		    !os::executable( region.m_protection ) )
+		// r_flushlod takes no arguments, so its callback isn't one that gets a CCommand.
+		if( ( command->m_callback_flags & ConCommand::new_callback ) || !callback_is_code( *command ) )
 			return false;
 
 		m_reload = reinterpret_cast< reload_fn_t >( command->m_fnCommandCallback );

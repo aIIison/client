@@ -17,16 +17,9 @@
 #include <string>
 #include <vector>
 
-// the SAR setup import's review, from Settings > General > Import:
-// the cfg files found, in a tree as they run each other, each with a switch
-// and Add file for one the player picks; then every change before it
-// happens: each key's bind old and new, the settings, the new custom actions
-// and trigger sets, what becomes a load rule and what is skipped with why.
-// Nothing changes until Apply. A big setup stays quick to go through:
-// one search over every section, sections and file trees that
-// fold, where each line comes from (its cfg line on hover), a switch on
-// each line and the keyboard. Everything on the game thread; the picker runs
-// on its own and is polled on frames while the screen is up.
+// the SAR setup import's review: the cfg files found, then every change before it happens, each with a switch;
+// nothing changes until Apply. one search over every section, sections and file trees fold, and the keyboard
+// works. everything on the game thread; the file picker runs on its own and is polled on frames.
 namespace p2sr::sar_import {
 	// the review's sections, in the order they show.
 	enum class section_t : std::int32_t {
@@ -244,6 +237,13 @@ namespace p2sr::sar_import {
 		std::vector< place_t > places( ) const;
 		void                   move( std::int32_t step );
 		void                   act( std::int32_t key );
+
+		// the document's events that come with arguments.
+		static bool event_section( const char* const* arguments, std::size_t count, section_t& section );
+		static void toggle_line_event( void* context, const char* const* arguments, std::size_t count );
+		static void fold_event( void* context, const char* const* arguments, std::size_t count );
+		static void fold_line_event( void* context, const char* const* arguments, std::size_t count );
+		static void search_event( void* context, const char* const* arguments, std::size_t count );
 
 		static void on_frame( void* context, const frame_event_t& event );
 

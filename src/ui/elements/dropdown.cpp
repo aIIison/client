@@ -1,7 +1,9 @@
 #include "dropdown.h"
 
+#include "callback.h"
 #include "screen_input.h"
 #include "text.h"
+#include "ui_bind.h"
 
 namespace p2sr {
 	namespace {
@@ -12,74 +14,64 @@ namespace p2sr {
 		    { "label", ui_value_t::text, offsetof( dropdown_item_t, m_label ), sizeof( dropdown_item_t::m_label ) },
 		};
 
-		Dropdown& dropdown_of( void* context ) {
-			return *static_cast< Dropdown* >( context );
-		}
-
-		// an event's argument as an index; false for a missing or negative one.
-		bool argument_index( const char* const* arguments, std::size_t count, std::size_t& index,
-		                     std::size_t position = 0 ) noexcept {
-			std::int32_t value{ };
-			if( !argument_number( arguments, count, value, position ) || value < 0 )
-				return false;
-
-			index = static_cast< std::size_t >( value );
-			return true;
-		}
 	}
+
+	// -- binding --
 
 	bool Dropdown::bind( Ui& ui, ui_model_t model, const source_t& source ) {
 		m_ui     = &ui;
 		m_model  = model;
 		m_source = source;
 
-		bool bound = ui.bind_integer( model, "dropdown_owner", &m_owner ) &&
-		             ui.bind_list( model, "dropdown_items", item_fields,
-		                           sizeof( item_fields ) / sizeof( item_fields[ 0 ] ), m_items.data( ),
-		                           sizeof( dropdown_item_t ), &m_item_count ) &&
-		             ui.bind_toggle( model, "dropdown_scrolls", &m_scrolls ) &&
-		             ui.bind_decimal( model, "dropdown_thumb_top", &m_thumb_top ) &&
-		             ui.bind_decimal( model, "dropdown_thumb_size", &m_thumb_size );
-
-		const auto event = [ this, &ui, model, &bound ]( const char* name, ui_event_fn_t callback ) {
-			bound = bound && ui.bind_event( model, name, callback, this );
-		};
+		// the open row, its entries and the scrollbar.
+		model_binder_t bind{ ui, model, this };
+		bind.value( "dropdown_owner", m_owner );
+		bind.list( "dropdown_items", item_fields, m_items.data( ), m_item_count );
+		bind.value( "dropdown_scrolls", m_scrolls );
+		bind.value( "dropdown_thumb_top", m_thumb_top );
+		bind.value( "dropdown_thumb_size", m_thumb_size );
 
 		// a click on a row's button (or Enter and Space on it) opens its list;
 		// while it is open, a click on the button is outside the list and closes it.
-		event( "dropdown_open", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t owner{ };
-			if( argument_number( arguments, count, owner ) )
-				dropdown_of( context ).open( owner );
-		} );
-		event( "dropdown_key", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t owner{ };
-			std::int32_t key{ };
-			if( argument_number( arguments, count, owner ) && argument_number( arguments, count, key, 1 ) )
-				dropdown_of( context ).key( owner, key );
-		} );
-		event( "dropdown_captured", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t key{ };
-			std::int32_t button{ -1 };
-			std::int32_t wheel{ };
-			argument_number( arguments, count, key, 0 );
-			argument_number( arguments, count, button, 1 );
-			argument_number( arguments, count, wheel, 2 );
-			dropdown_of( context ).captured( key, button, wheel );
-		} );
-		event( "dropdown_hover", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::size_t index{ };
-			if( argument_index( arguments, count, index ) )
-				dropdown_of( context ).hover( index );
-		} );
-		event( "dropdown_pick", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::size_t index{ };
-			if( argument_index( arguments, count, index ) )
-				dropdown_of( context ).pick( index );
-		} );
+		bind.event< &Dropdown::open >( "dropdown_open" );
+		bind.event( "dropdown_key", member_callback< &Dropdown::key_event > );
 
-		return bound;
+		// what happens in the open list.
+		bind.event( "dropdown_captured", member_callback< &Dropdown::captured_event > );
+		bind.event< &Dropdown::hover_event >( "dropdown_hover" );
+		bind.event< &Dropdown::pick_event >( "dropdown_pick" );
+
+		return bind.m_bound;
 	}
+
+	void Dropdown::key_event( const char* const* arguments, std::size_t count ) {
+		std::int32_t owner{ };
+		std::int32_t pressed{ };
+		if( argument_number( arguments, count, owner ) && argument_number( arguments, count, pressed, 1 ) )
+			key( owner, pressed );
+	}
+
+	void Dropdown::captured_event( const char* const* arguments, std::size_t count ) {
+		std::int32_t key{ };
+		std::int32_t button{ -1 };
+		std::int32_t wheel{ };
+		argument_number( arguments, count, key, 0 );
+		argument_number( arguments, count, button, 1 );
+		argument_number( arguments, count, wheel, 2 );
+		captured( key, button, wheel );
+	}
+
+	void Dropdown::hover_event( std::int32_t index ) {
+		if( index >= 0 )
+			hover( static_cast< std::size_t >( index ) );
+	}
+
+	void Dropdown::pick_event( std::int32_t index ) {
+		if( index >= 0 )
+			pick( static_cast< std::size_t >( index ) );
+	}
+
+	// -- the list --
 
 	bool Dropdown::add( const char* label, bool current ) noexcept {
 		if( m_count >= max_items )
@@ -100,7 +92,9 @@ namespace p2sr {
 		m_count   = 0;
 		m_current = max_items;
 
-		if( owner < 0 || !m_source.m_fill || !m_source.m_fill( m_source.m_context, owner, *this ) || m_count == 0 ) {
+		// does the row have entries to list?
+		const bool filled = owner >= 0 && m_source.m_fill && m_source.m_fill( m_source.m_context, owner, *this );
+		if( !filled || m_count == 0 ) {
 			m_count = 0;
 			publish( );
 
@@ -125,8 +119,13 @@ namespace p2sr {
 		publish( );
 	}
 
+	// -- input --
+
 	void Dropdown::key( std::int32_t owner, std::int32_t key ) {
-		if( ( key != ui_key::left && key != ui_key::right ) || owner < 0 || !m_source.m_step )
+		if( key != ui_key::left && key != ui_key::right )
+			return;
+
+		if( owner < 0 || !m_source.m_step )
 			return;
 
 		close( );
@@ -143,14 +142,18 @@ namespace p2sr {
 			return;
 		}
 
+		// the wheel scrolls an entry at a time; the highlight stays.
 		if( wheel != 0 ) {
-			const std::size_t last = m_count > shown_items ? m_count - shown_items : 0;
-			scroll_to( wheel < 0 ? ( m_first > 0 ? m_first - 1 : 0 ) : ( m_first < last ? m_first + 1 : last ) );
-			publish( );
+			if( wheel > 0 )
+				scroll_to( m_first + 1 );
+			else if( m_first > 0 )
+				scroll_to( m_first - 1 );
 
+			publish( );
 			return;
 		}
 
+		// anything else is a key.
 		const std::size_t last = m_count - 1;
 
 		switch( key ) {
@@ -209,9 +212,12 @@ namespace p2sr {
 			m_source.m_pick( m_source.m_context, owner, index );
 	}
 
+	// -- moving and showing --
+
 	void Dropdown::move_to( std::size_t index ) {
 		m_highlighted = index;
 
+		// scroll just far enough to show it.
 		if( index < m_first )
 			scroll_to( index );
 		else if( index >= m_first + shown_items )
@@ -237,29 +243,45 @@ namespace p2sr {
 
 	void Dropdown::publish( ) {
 		// a closed list keeps the entries it showed while it fades out.
-		if( m_owner != no_owner ) {
-			m_item_count = 0;
-			for( std::size_t index = m_first; index < m_count && m_item_count < shown_items; ++index ) {
-				dropdown_item_t& item = m_items[ m_item_count++ ];
-				item.m_index          = static_cast< std::int32_t >( index );
-				item.m_current        = index == m_current;
-				item.m_highlighted    = index == m_highlighted;
-				copy_text( item.m_label, m_labels[ index ].data( ) );
-			}
-		}
+		if( m_owner != no_owner )
+			show_entries( );
 
-		// the scrollbar: where the shown entries sit in the whole list.
+		show_scrollbar( );
+
+		// the tests have no UI to tell.
+		if( !m_ui || m_model == invalid_model )
+			return;
+
+		m_ui->dirty( m_model, "dropdown_owner" );
+		m_ui->dirty( m_model, "dropdown_items" );
+		m_ui->dirty( m_model, "dropdown_scrolls" );
+		m_ui->dirty( m_model, "dropdown_thumb_top" );
+		m_ui->dirty( m_model, "dropdown_thumb_size" );
+	}
+
+	void Dropdown::show_entries( ) {
+		m_item_count = 0;
+
+		for( std::size_t index = m_first; index < m_count && m_item_count < shown_items; ++index ) {
+			dropdown_item_t& item = m_items[ m_item_count++ ];
+			item.m_index          = static_cast< std::int32_t >( index );
+			item.m_current        = index == m_current;
+			item.m_highlighted    = index == m_highlighted;
+			copy_text( item.m_label, m_labels[ index ].data( ) );
+		}
+	}
+
+	void Dropdown::show_scrollbar( ) {
 		m_scrolls    = m_count > shown_items;
-		m_thumb_size = m_scrolls ? 100.0f * static_cast< float >( shown_items ) / static_cast< float >( m_count )
-		                         : 100.0f;
-		m_thumb_top  = m_scrolls ? 100.0f * static_cast< float >( m_first ) / static_cast< float >( m_count ) : 0.0f;
+		m_thumb_size = 100.0f;
+		m_thumb_top  = 0.0f;
 
-		if( m_ui && m_model != invalid_model ) {
-			m_ui->dirty( m_model, "dropdown_owner" );
-			m_ui->dirty( m_model, "dropdown_items" );
-			m_ui->dirty( m_model, "dropdown_scrolls" );
-			m_ui->dirty( m_model, "dropdown_thumb_top" );
-			m_ui->dirty( m_model, "dropdown_thumb_size" );
-		}
+		if( !m_scrolls )
+			return;
+
+		// where the shown entries sit in the whole list.
+		const float count = static_cast< float >( m_count );
+		m_thumb_size      = 100.0f * static_cast< float >( shown_items ) / count;
+		m_thumb_top       = 100.0f * static_cast< float >( m_first ) / count;
 	}
 }

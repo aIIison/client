@@ -10,24 +10,11 @@
 #include <string>
 #include <vector>
 
-// p2sr_test_record (test mode only): a recording of the game as the player
-// sees it that doesn't slow the game down, for the showcase's footage of the
-// performance overlay. p2sr_test_capture saves every frame it's asked
-// for at once, stalling the frame on the read back and the disk, so an
-// uncapped game drops to the capture's pace. This instead copies the back
-// buffer only when the next 1/fps s of wall time is due, starts the copy into
-// system memory without waiting for it, maps it a few frames later when the
-// GPU is long done, and leaves the file to worker threads, which write it as a
-// QOI image (about a quarter of the bytes of a BMP of a game frame, at a speed
-// a disk keeps up with). The game runs at its own rate, and the frames play
-// back in real time at fps.
-//
-// Frame n of a recording is <prefix>_<n>.qoi (five digits), n counting 1/fps
-// s steps from the start. A step without a frame leaves a gap in the numbers:
-// dropped when no copy was free, skipped when no frame was presented in it
-// (the game was slower than fps). <prefix>.txt sums it up once the last frame
-// is written: the fps, the frames saved, dropped and skipped, how many frames
-// the game presented in how many seconds, and its longest frame.
+// p2sr_test_record (test mode only): records the game as the player sees it without slowing it down.
+// The back buffer is copied only when the next 1/fps s is due, mapped a few frames later when the GPU is long done,
+// and written by worker threads as a QOI image, about a quarter of the bytes of a BMP. p2sr_test_capture, which saves
+// every frame at once, stalls the game on the read back and the disk instead.
+// The files, <prefix>_<n>.qoi and <prefix>.txt, are described in docs/testing.md.
 namespace p2sr {
 	// rows of 32-bit BGRX pixels (a back buffer's X8R8G8B8, pitch bytes apart)
 	// as a QOI image (qoiformat.org, RGB, alpha ignored), appended to out.
@@ -87,22 +74,41 @@ namespace p2sr {
 			std::int32_t                m_pitch{ };
 		};
 
-		// what the writer thread shares with the recorder.
+		// what the writer threads share with the recorder.
 		struct shared_t {
 			std::array< slot_t, slot_count > m_slots;
 			std::string                      m_prefix;
 			std::uint32_t                    m_width{ };
 			std::uint32_t                    m_height{ };
-			std::string                      m_summary;                  // written last, then the writers end
-			std::atomic_bool                 m_done{ };                  // set with the summary
-			std::atomic< std::size_t >       m_writers{ writer_count };  // the last one out writes the summary
+
+			// the recorder's last word: the summary, then m_done, and the writers end.
+			// the last one out writes the summary to its file.
+			std::string                m_summary;
+			std::atomic_bool           m_done{ };
+			std::atomic< std::size_t > m_writers{ writer_count };
 		};
 
-		static void write_frames( std::shared_ptr< shared_t > shared );
-		void        begin( IDirect3DDevice9* device );
-		void        capture( IDirect3DDevice9* device, std::int64_t step );
-		void        service( );
+		// the start and stop requests that wait, unless another thread is making one now.
+		void take_requests( IDirect3DDevice9* device );
+		void begin( IDirect3DDevice9* device );
+		bool create_surfaces( IDirect3DDevice9* device, const D3DSURFACE_DESC& description, shared_t& shared );
+		void end( double now ) noexcept;
+
+		// counts this frame, and copies it when a new step is due.
+		void record( IDirect3DDevice9* device );
+		void capture( IDirect3DDevice9* device, std::int64_t step );
+		bool copy_back_buffer( IDirect3DDevice9* device, IDirect3DSurface9* target );
+
+		// maps the copies the GPU is done with, and frees the ones that are written.
+		void service( );
+
+		// once nothing records and every copy is written: the summary, and the writers end.
 		void        finish( );
+		std::string summary( ) const;
+
+		// a writer thread.
+		static void write_frames( std::shared_ptr< shared_t > shared );
+		static void write_frame( const shared_t& shared, const slot_t& slot, std::vector< std::uint8_t >& image );
 
 		// start/stop requests, guarded by m_mutex; m_requested says one waits.
 		mutable std::mutex m_mutex;
@@ -113,22 +119,26 @@ namespace p2sr {
 		double             m_next_seconds{ };
 		bool               m_stop{ };
 
-		// the presenting thread's. shared with the detached writer thread, which takes its own
-		// reference (write_frames), so whichever side lets go last frees the frames.
+		// everything below is the presenting thread's. the writer threads are detached and hold
+		// references of their own, so whichever side lets go last frees the frames.
 		std::shared_ptr< shared_t > m_shared;
 		IDirect3DSurface9*          m_resolve{ };  // a plain target for a multisampled back buffer
-		bool                        m_recording{ };
-		double                      m_fps{ };
-		double                      m_seconds{ };
-		double                      m_started{ };
-		std::int64_t                m_last_step{ -1 };
 		std::uint64_t               m_frame{ };
-		std::uint64_t               m_frames_recorded{ };
-		std::uint64_t               m_saved{ };
-		std::uint64_t               m_dropped{ };  // steps without a free copy
-		std::uint64_t               m_skipped{ };  // steps no frame came in (the game was slower than fps)
-		double                      m_longest{ };  // the longest gap between two frames, seconds
-		double                      m_last_frame{ };
-		double                      m_ended{ };
+
+		// the recording: what was asked for, and when it ran.
+		bool   m_recording{ };
+		double m_fps{ };
+		double m_seconds{ };
+		double m_started{ };
+		double m_ended{ };
+
+		// how it went, for the summary.
+		std::int64_t  m_last_step{ -1 };
+		std::uint64_t m_frames_recorded{ };
+		std::uint64_t m_saved{ };
+		std::uint64_t m_dropped{ };  // steps without a free copy
+		std::uint64_t m_skipped{ };  // steps no frame came in (the game was slower than fps)
+		double        m_longest{ };  // the longest gap between two frames, seconds
+		double        m_last_frame{ };
 	};
 }

@@ -31,14 +31,19 @@ namespace p2sr {
 	}
 
 	bool HeavyEntities::install( const portal2_modules_t& modules ) {
-		const game::fixes_signatures_t* game = game::fixes( );
-		if( m_instance || installed( ) || !modules.m_server || !game || !game->network_property_in_pvs )
+		if( m_instance || installed( ) )
 			return false;
 
+		const game::fixes_signatures_t* game = game::fixes( );
+		if( !modules.m_server || !game || !game->network_property_in_pvs )
+			return false;
+
+		// find the server's PVS test.
 		const Address function = modules.m_server.find( game->network_property_in_pvs );
 		if( !function )
 			return false;
 
+		// answer it ourselves from now on.
 		m_sent.store( 0, std::memory_order_relaxed );
 		m_instance = this;
 
@@ -48,6 +53,7 @@ namespace p2sr {
 			return false;
 		}
 
+		// and keep the game's own answer for everything else.
 		m_original.store( reinterpret_cast< in_pvs_fn_t >( m_in_pvs.trampoline( ) ), std::memory_order_release );
 		return true;
 	}
@@ -73,9 +79,10 @@ namespace p2sr {
 	bool P2SR_THISCALL_HOOK HeavyEntities::IsInPVS( sdk::CServerNetworkProperty* property P2SR_EDX, const void* info ) {
 		const in_pvs_fn_t original = m_original.load( std::memory_order_acquire );
 		HeavyEntities*    self     = m_instance;
+
+		// a heavy entity is always sent.
 		if( self && self->active( ) && self->heavy( *property ) ) {
-			// one line for the game's whole session, the first time; the
-			// game tests read it.
+			// one line for the game's whole session, the first time; the game tests read it.
 			if( self->m_sent.fetch_add( 1, std::memory_order_relaxed ) == 0 )
 				console_detail( "[p2sr] send_heavy_entities: a heavy entity was sent without a PVS test\n" );
 

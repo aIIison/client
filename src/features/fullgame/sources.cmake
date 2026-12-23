@@ -1,12 +1,19 @@
 list(APPEND P2SR_LIBRARY_SOURCES
   src/features/fullgame/ordered_pool.cpp
   src/features/fullgame/run_demos.cpp
+  src/features/fullgame/run_fetcher.cpp
   src/features/fullgame/run_links.cpp
   src/features/fullgame/speedrun_board.cpp
   src/features/fullgame/speedrun_boards.cpp
   src/features/fullgame/fullgame.cpp
+  src/features/fullgame/fullgame_categories.cpp
+  src/features/fullgame/fullgame_follow.cpp
+  src/features/fullgame/fullgame_settings.cpp
+  src/features/fullgame/fullgame_splits.cpp
+  src/features/fullgame/fullgame_watch.cpp
   src/features/fullgame/fullgame_hud.cpp
   src/features/fullgame/fullgame_board.cpp
+  src/features/fullgame/fullgame_menu_view.cpp
   src/features/fullgame/fullgame_screen.cpp
   src/features/fullgame/fullgame_screen_board.cpp
 )

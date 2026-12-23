@@ -3,7 +3,7 @@
 Issue #624 makes the coop partner's (orange's) respawn and drop take the same server ticks on
 every attempt. The design follows SourceAutoRecord's open PR p2sr/SourceAutoRecord#393. SAR was
 read as a reference only. The hooks below were found with REA, and the code
-(`src/fixes/coop/coop_spawn.cpp`) is our own. Format: [README](README.md).
+(`src/fixes/coop/coop_spawn.cpp`, and its rules in `coop_spawn_pacing.cpp`) is our own. Format: [README](README.md).
 
 ## Binaries
 

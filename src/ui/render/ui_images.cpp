@@ -13,15 +13,20 @@ namespace p2sr {
 		constexpr const char* source_prefix{ "?p2sr/image/" };
 		constexpr std::size_t max_name{ 32 };
 
+		bool name_character( char value ) noexcept {
+			const bool letter = ( value >= 'a' && value <= 'z' ) || ( value >= 'A' && value <= 'Z' );
+			const bool digit  = value >= '0' && value <= '9';
+
+			return letter || digit || value == '-' || value == '_';
+		}
+
 		bool valid_name( const char* name ) noexcept {
 			if( !name || !name[ 0 ] )
 				return false;
 
 			std::size_t length = 0;
 			for( ; name[ length ]; ++length ) {
-				const char value = name[ length ];
-				if( !( ( value >= 'a' && value <= 'z' ) || ( value >= 'A' && value <= 'Z' ) ||
-				       ( value >= '0' && value <= '9' ) || value == '-' || value == '_' ) )
+				if( !name_character( name[ length ] ) )
 					return false;
 			}
 
@@ -50,7 +55,10 @@ namespace p2sr {
 		if( buffer && size )
 			buffer[ 0 ] = '\0';
 
-		if( !buffer || !valid_name( name ) || std::strlen( source_prefix ) + std::strlen( name ) >= size )
+		if( !buffer || !valid_name( name ) )
+			return false;
+
+		if( std::strlen( source_prefix ) + std::strlen( name ) >= size )
 			return false;
 
 		std::strcpy( buffer, source_prefix );
@@ -61,13 +69,22 @@ namespace p2sr {
 
 	bool add_ui_image( const char* name, std::int32_t width, std::int32_t height, const std::uint8_t* rgba,
 	                   bool nearest ) {
-		char source[ 64 ];
-
-		if( !rgba || width <= 0 || height <= 0 || width > max_ui_image_side || height > max_ui_image_side ||
-		    !ui_image_source( name, source, sizeof( source ) ) )
+		if( !rgba || width <= 0 || height <= 0 )
 			return false;
 
-		image_t           image{ width, height, {} };
+		if( width > max_ui_image_side || height > max_ui_image_side )
+			return false;
+
+		// the name RmlUi will ask for.
+		char source[ 64 ];
+
+		if( !ui_image_source( name, source, sizeof( source ) ) )
+			return false;
+
+		// a premultiplied copy, as the renderer wants it.
+		image_t image;
+		image.m_width            = width;
+		image.m_height           = height;
 		const std::size_t pixels = static_cast< std::size_t >( width ) * static_cast< std::size_t >( height );
 		image.m_pixels.assign( rgba, rgba + pixels * 4 );
 		premultiply_alpha( image.m_pixels.data( ), pixels );
@@ -75,6 +92,7 @@ namespace p2sr {
 		store_t&              images = store( );
 		const std::lock_guard lock{ images.m_mutex };
 
+		// a picture of the same name gives way.
 		for( auto& [ kept, picture ] : images.m_images ) {
 			if( kept == source ) {
 				picture = { std::move( image ), nearest };
@@ -121,6 +139,7 @@ namespace p2sr {
 		if( !source || std::strncmp( source, source_prefix, std::strlen( source_prefix ) ) != 0 )
 			return false;
 
+		// a copy, made under the lock.
 		store_t&              images = store( );
 		const std::lock_guard lock{ images.m_mutex };
 

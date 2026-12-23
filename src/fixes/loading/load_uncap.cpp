@@ -1,7 +1,5 @@
 #include "load_uncap.h"
 
-#include "load_screen_delays.h"
-
 #include <cstdio>
 
 namespace p2sr {
@@ -10,8 +8,8 @@ namespace p2sr {
 		if( m_lifted || !text || value == 0.0f )
 			return false;
 
-		const int written = std::snprintf( m_saved, max_value, "%s", text );
-		if( written <= 0 || static_cast< std::size_t >( written ) >= max_value )
+		const int written = std::snprintf( m_saved, sizeof( m_saved ), "%s", text );
+		if( written <= 0 || static_cast< std::size_t >( written ) >= sizeof( m_saved ) )
 			return false;
 
 		m_lifted = true;
@@ -32,6 +30,7 @@ namespace p2sr {
 
 	bool LoadUncap::install( ConsoleCommandRegistry& commands, sdk::IVEngineClient* engine_client ) {
 		remove( );
+
 		ConVar* fps_max = commands.find_variable( "fps_max" );
 		if( !fps_max || !engine_client )
 			return false;
@@ -59,6 +58,7 @@ namespace p2sr {
 		if( !m_engine_client )
 			return;
 
+		// the rule decides, and this only does it.
 		switch( load_uncap_step( m_value.lifted( ), m_enabled, loading, demo_playback ) ) {
 		case load_uncap_action_t::lift:
 			lift( );

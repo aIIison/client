@@ -12,16 +12,7 @@
 
 namespace p2sr {
 	namespace {
-		// stbi_image_free on scope exit.
-		struct stb_pixels_t {
-			stbi_uc* m_pixels{ };
-
-			~stb_pixels_t( ) {
-				if( m_pixels )
-					stbi_image_free( m_pixels );
-			}
-		};
-
+		// -- deflate --
 		// deflate's bits, least significant first.
 		struct bit_writer_t {
 			std::string&  m_out;
@@ -76,7 +67,9 @@ namespace p2sr {
 		constexpr std::uint8_t  distance_extra[]{ 0, 0, 0, 0, 1, 1, 2, 2,  3,  3,  4,  4,  5,  5,  6,
 		                                          6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13 };
 
+		// an earlier place's bytes again: length of them, from distance back.
 		void put_match( bit_writer_t& bits, std::uint32_t length, std::uint32_t distance ) {
+			// the last code whose base isn't above the value, then the rest as extra bits.
 			std::uint32_t code = 28;
 			while( length_base[ code ] > length )
 				--code;
@@ -84,12 +77,19 @@ namespace p2sr {
 			put_symbol( bits, 257 + code );
 			bits.put( length - length_base[ code ], length_extra[ code ] );
 
+			// the distance the same way.
 			code = 29;
 			while( distance_base[ code ] > distance )
 				--code;
 
 			bits.code( code, 5 );
 			bits.put( distance - distance_base[ code ], distance_extra[ code ] );
+		}
+
+		// a number with its most significant byte first, as PNG and zlib write them.
+		void put_be32( std::string& out, std::uint32_t value ) {
+			for( int shift = 24; shift >= 0; shift -= 8 )
+				out.push_back( static_cast< char >( value >> shift & 0xFFu ) );
 		}
 
 		// the checksum that ends zlib data.
@@ -105,100 +105,128 @@ namespace p2sr {
 			return high << 16 | low;
 		}
 
-		// zlib data: one fixed-Huffman block, matches found through a hash of
-		// the next three bytes and a short chain of earlier places.
-		std::string deflate_fixed( const std::string& data ) {
-			constexpr std::size_t   window     = 32768;
-			constexpr std::size_t   max_length = 258;
-			constexpr int           chain      = 16;
-			constexpr std::uint32_t hash_bits  = 15;
+		// what came before, to find matches in: the places of every three
+		// bytes, by their hash, each with the earlier place of the same hash.
+		class MatchFinder {
+		public:
+			struct match_t {
+				std::size_t m_length{ };
+				std::size_t m_distance{ };
+			};
 
+			MatchFinder( const std::uint8_t* bytes, std::size_t size )
+			    : m_bytes( bytes ), m_size( size ), m_head( std::size_t{ 1 } << hash_bits, -1 ),
+			      m_previous( window, -1 ) {
+			}
+
+			// remembers the bytes at a place.
+			void insert( std::size_t at ) {
+				if( at + 2 >= m_size )
+					return;
+
+				const std::uint32_t key   = hash( at );
+				m_previous[ at % window ] = m_head[ key ];
+				m_head[ key ]             = static_cast< std::int32_t >( at );
+			}
+
+			// the longest earlier run that repeats at a place; the first ones tried are the nearest.
+			match_t longest( std::size_t at ) const {
+				match_t best;
+
+				if( at + 2 >= m_size )
+					return best;
+
+				// the latest places with the same hash, chain of them at most.
+				const std::size_t limit     = std::min( max_length, m_size - at );
+				std::int32_t      candidate = m_head[ hash( at ) ];
+
+				for( int step = 0; step < chain && candidate >= 0; ++step ) {
+					const std::size_t from = static_cast< std::size_t >( candidate );
+					if( at - from > window )
+						break;
+
+					std::size_t length = 0;
+					while( length < limit && m_bytes[ from + length ] == m_bytes[ at + length ] )
+						++length;
+
+					if( length > best.m_length )
+						best = { length, at - from };
+
+					if( length == limit )
+						break;
+
+					candidate = m_previous[ from % window ];
+				}
+
+				return best;
+			}
+
+		private:
+			static constexpr std::size_t   window{ 32768 };    // how far back deflate reaches
+			static constexpr std::size_t   max_length{ 258 };  // the longest match it can write
+			static constexpr int           chain{ 16 };        // earlier places tried
+			static constexpr std::uint32_t hash_bits{ 15 };
+
+			std::uint32_t hash( std::size_t at ) const noexcept {
+				const std::uint32_t first  = m_bytes[ at ];
+				const std::uint32_t second = m_bytes[ at + 1 ];
+				const std::uint32_t third  = m_bytes[ at + 2 ];
+
+				return ( first << 10 ^ second << 5 ^ third ) & ( ( 1u << hash_bits ) - 1 );
+			}
+
+			const std::uint8_t*         m_bytes;
+			std::size_t                 m_size;
+			std::vector< std::int32_t > m_head;
+			std::vector< std::int32_t > m_previous;
+		};
+
+		// zlib data: one block with deflate's fixed Huffman codes.
+		std::string deflate_fixed( const std::string& data ) {
 			std::string out{ '\x78', '\x01' };
 			out.reserve( data.size( ) / 4 + 64 );
+
 			bit_writer_t bits{ out };
 			bits.put( 1, 1 );  // the last block
 			bits.put( 1, 2 );  // fixed codes
 
-			const auto*                 bytes = reinterpret_cast< const std::uint8_t* >( data.data( ) );
-			const std::size_t           size  = data.size( );
-			std::vector< std::int32_t > head( std::size_t{ 1 } << hash_bits, -1 );
-			std::vector< std::int32_t > previous( window, -1 );
-			const auto                  hash = [ bytes ]( std::size_t at ) {
-                return ( ( static_cast< std::uint32_t >( bytes[ at ] ) << 10 ) ^
-                         ( static_cast< std::uint32_t >( bytes[ at + 1 ] ) << 5 ) ^ bytes[ at + 2 ] ) &
-                       ( ( 1u << hash_bits ) - 1 );
-			};
-
-			const auto insert = [ & ]( std::size_t at ) {
-				if( at + 2 >= size )
-					return;
-
-				const std::uint32_t key = hash( at );
-				previous[ at % window ] = head[ key ];
-				head[ key ]             = static_cast< std::int32_t >( at );
-			};
+			const auto*       bytes = reinterpret_cast< const std::uint8_t* >( data.data( ) );
+			const std::size_t size  = data.size( );
+			MatchFinder       finder{ bytes, size };
 
 			std::size_t at = 0;
 			while( at < size ) {
-				std::size_t best_length   = 0;
-				std::size_t best_distance = 0;
+				const MatchFinder::match_t match = finder.longest( at );
 
-				if( at + 2 < size ) {
-					std::int32_t      candidate = head[ hash( at ) ];
-					const std::size_t limit     = std::min( max_length, size - at );
-
-					for( int step = 0;
-					     step < chain && candidate >= 0 && at - static_cast< std::size_t >( candidate ) <= window;
-					     ++step ) {
-						const std::size_t from   = static_cast< std::size_t >( candidate );
-						std::size_t       length = 0;
-						while( length < limit && bytes[ from + length ] == bytes[ at + length ] )
-							++length;
-
-						if( length > best_length ) {
-							best_length   = length;
-							best_distance = at - from;
-
-							if( length == limit )
-								break;
-						}
-
-						candidate = previous[ from % window ];
-					}
-				}
-
-				if( best_length >= 3 ) {
-					put_match( bits, static_cast< std::uint32_t >( best_length ),
-					           static_cast< std::uint32_t >( best_distance ) );
-
-					for( std::size_t offset = 0; offset < best_length; ++offset )
-						insert( at + offset );
-
-					at += best_length;
-				}
-				else {
+				// under three bytes a match costs more than it saves.
+				if( match.m_length < 3 ) {
 					put_symbol( bits, bytes[ at ] );
-					insert( at );
+					finder.insert( at );
 					++at;
+					continue;
 				}
+
+				// a match, whose bytes can be repeated later as well.
+				put_match( bits, static_cast< std::uint32_t >( match.m_length ),
+				           static_cast< std::uint32_t >( match.m_distance ) );
+
+				for( std::size_t offset = 0; offset < match.m_length; ++offset )
+					finder.insert( at + offset );
+
+				at += match.m_length;
 			}
 
+			// the end of the block, and the checksum of what went in.
 			put_symbol( bits, 256 );
 			bits.flush( );
-
-			const std::uint32_t adler = adler32( bytes, size );
-
-			for( int shift = 24; shift >= 0; shift -= 8 )
-				out.push_back( static_cast< char >( adler >> shift & 0xFFu ) );
+			put_be32( out, adler32( bytes, size ) );
 
 			return out;
 		}
 
-		void put_be32( std::string& out, std::uint32_t value ) {
-			for( int shift = 24; shift >= 0; shift -= 8 )
-				out.push_back( static_cast< char >( value >> shift & 0xFFu ) );
-		}
+		// -- PNG --
 
+		// a chunk: its data's length, its type, the data, and the CRC of the last two.
 		void put_chunk( std::string& out, const char* type, const std::string& data ) {
 			put_be32( out, static_cast< std::uint32_t >( data.size( ) ) );
 			const std::size_t start = out.size( );
@@ -207,28 +235,79 @@ namespace p2sr {
 			put_be32( out, crc32( out.data( ) + start, out.size( ) - start ) );
 		}
 
-		std::uint8_t paeth( int left, int up, int up_left ) noexcept {
+		// PNG's own guess at a byte: whichever neighbour is closest to left + up - up_left.
+		int paeth( int left, int up, int up_left ) noexcept {
 			const int estimate = left + up - up_left;
 			const int to_left  = std::abs( estimate - left );
 			const int to_up    = std::abs( estimate - up );
 			const int to_both  = std::abs( estimate - up_left );
 
-			return static_cast< std::uint8_t >( to_left <= to_up && to_left <= to_both ? left
-			                                    : to_up <= to_both                     ? up
-			                                                                           : up_left );
+			if( to_left <= to_up && to_left <= to_both )
+				return left;
+
+			return to_up <= to_both ? up : up_left;
 		}
+
+		// PNG's five row filters: each stores a byte as its difference to what its neighbours predict.
+		constexpr std::size_t filter_count{ 5 };
+
+		int predicted( std::size_t filter, int left, int up, int up_left ) noexcept {
+			switch( filter ) {
+			case 1:
+				return left;
+			case 2:
+				return up;
+			case 3:
+				return ( left + up ) / 2;
+			case 4:
+				return paeth( left, up, up_left );
+			default:
+				return 0;
+			}
+		}
+
+		// a row through one filter, into out. the sum of the values, small
+		// differences either way counting little: PNG's usual guess at how well
+		// it deflates.
+		std::uint64_t filter_row( std::size_t filter, const std::vector< std::uint8_t >& row,
+		                          const std::vector< std::uint8_t >& above, std::vector< std::uint8_t >& out ) {
+			std::uint64_t cost = 0;
+
+			for( std::size_t index = 0; index < row.size( ); ++index ) {
+				// the neighbours it is predicted from, a pixel (3 bytes) back and a row up.
+				const int  left    = index >= 3 ? row[ index - 3 ] : 0;
+				const int  up      = above[ index ];
+				const int  up_left = index >= 3 ? above[ index - 3 ] : 0;
+				const auto value = static_cast< std::uint8_t >( row[ index ] - predicted( filter, left, up, up_left ) );
+
+				// a byte near 256 is a small negative one.
+				out[ index ] = value;
+				cost += value < 128 ? value : 256 - value;
+			}
+
+			return cost;
+		}
+
+		// stbi_image_free on scope exit.
+		struct stb_pixels_t {
+			stbi_uc* m_pixels{ };
+
+			~stb_pixels_t( ) {
+				if( m_pixels )
+					stbi_image_free( m_pixels );
+			}
+		};
 	}
 
 	std::string encode_png( const std::uint8_t* bgrx, std::int32_t width, std::int32_t height, std::size_t pitch ) {
 		if( !bgrx || width <= 0 || height <= 0 )
 			return { };
 
-		// the rows as RGB, then each one filtered the way that leaves the
-		// smallest values (PNG's usual guess at what deflates best).
-		const std::size_t                            row_bytes = static_cast< std::size_t >( width ) * 3;
-		std::vector< std::uint8_t >                  current( row_bytes );
-		std::vector< std::uint8_t >                  above( row_bytes, 0 );
-		std::array< std::vector< std::uint8_t >, 5 > filtered;
+		// a row as RGB, the one above it, and the row through each filter.
+		const std::size_t                                       row_bytes = static_cast< std::size_t >( width ) * 3;
+		std::vector< std::uint8_t >                             current( row_bytes );
+		std::vector< std::uint8_t >                             above( row_bytes, 0 );
+		std::array< std::vector< std::uint8_t >, filter_count > filtered;
 
 		for( auto& row : filtered )
 			row.resize( row_bytes );
@@ -240,47 +319,35 @@ namespace p2sr {
 			const std::uint8_t* source = bgrx + static_cast< std::size_t >( y ) * pitch;
 
 			for( std::int32_t x = 0; x < width; ++x ) {
+				// BGRX to RGB.
 				current[ x * 3 ]     = source[ x * 4 + 2 ];
 				current[ x * 3 + 1 ] = source[ x * 4 + 1 ];
 				current[ x * 3 + 2 ] = source[ x * 4 ];
 			}
 
+			// the filter that leaves the smallest values.
 			std::size_t   best      = 0;
-			std::uint64_t best_cost = std::numeric_limits< std::uint64_t >::max( );
+			std::uint64_t best_cost = ( std::numeric_limits< std::uint64_t >::max )( );
 
-			for( std::size_t filter = 0; filter < filtered.size( ); ++filter ) {
-				std::uint64_t cost = 0;
-
-				for( std::size_t index = 0; index < row_bytes; ++index ) {
-					const int  left             = index >= 3 ? current[ index - 3 ] : 0;
-					const int  up               = above[ index ];
-					const int  up_left          = index >= 3 ? above[ index - 3 ] : 0;
-					const int  predicted        = filter == 1   ? left
-					                              : filter == 2 ? up
-					                              : filter == 3 ? ( left + up ) / 2
-					                              : filter == 4 ? paeth( left, up, up_left )
-					                                            : 0;
-					const auto value            = static_cast< std::uint8_t >( current[ index ] - predicted );
-					filtered[ filter ][ index ] = value;
-					cost += value < 128 ? value : 256 - value;
-				}
-
+			for( std::size_t filter = 0; filter < filter_count; ++filter ) {
+				const std::uint64_t cost = filter_row( filter, current, above, filtered[ filter ] );
 				if( cost < best_cost ) {
 					best_cost = cost;
 					best      = filter;
 				}
 			}
 
+			// each row starts with its filter's number.
 			raw.push_back( static_cast< char >( best ) );
 			raw.append( reinterpret_cast< const char* >( filtered[ best ].data( ) ), row_bytes );
 			above.swap( current );
 		}
 
+		// 8-bit RGB, deflate, adaptive filters, not interlaced.
 		std::string header;
 		put_be32( header, static_cast< std::uint32_t >( width ) );
 		put_be32( header, static_cast< std::uint32_t >( height ) );
-		header += std::string{ '\x08', '\x02', '\x00', '\x00',
-		                       '\x00' };  // 8-bit RGB, deflate, adaptive filters, not interlaced
+		header += std::string{ '\x08', '\x02', '\x00', '\x00', '\x00' };
 
 		std::string png{ "\x89PNG\r\n\x1A\n", 8 };
 		put_chunk( png, "IHDR", header );
@@ -298,17 +365,22 @@ namespace p2sr {
 	bool decode_png( const std::uint8_t* data, std::size_t size, image_t& out, bool premultiplied ) {
 		out = { };
 
-		if( !png_file( data, size ) || size > static_cast< std::size_t >( std::numeric_limits< int >::max( ) ) )
+		if( !png_file( data, size ) || size > static_cast< std::size_t >( ( std::numeric_limits< int >::max )( ) ) )
 			return false;
 
+		// always as RGBA, whatever the file holds.
 		int width    = 0;
 		int height   = 0;
 		int channels = 0;
 
 		stb_pixels_t pixels{ stbi_load_from_memory( data, static_cast< int >( size ), &width, &height, &channels, 4 ) };
-		if( !pixels.m_pixels || width <= 0 || height <= 0 || width > max_image_side || height > max_image_side )
+		if( !pixels.m_pixels || width <= 0 || height <= 0 )
 			return false;
 
+		if( width > max_image_side || height > max_image_side )
+			return false;
+
+		// into the caller's own buffer.
 		const std::size_t count = static_cast< std::size_t >( width ) * static_cast< std::size_t >( height );
 		out.m_width             = width;
 		out.m_height            = height;

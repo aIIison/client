@@ -1,11 +1,11 @@
 #!/usr/bin/env pwsh
-# viewsnaps (#1286) in two hidden starts that share one user data folder:
+# viewsnaps in two hidden starts that share one user data folder:
 # tests/game/viewsnaps.cfg turns the feature on (raw input left alone), arms, divides, resets, checks the auto count
 # divider (aiming 1:1, an armed snap divided per axis), and ends with a snap armed; this
 # script then ends that game by force (Stop-BackgroundGame, only the process it
 # started), never a normal quit; tests/game/viewsnaps_restore.cfg then finds the player's values
 # back. Checks the console's lines after each "viewsnaps check" echo.
-# Windows and Linux (#1289). Exit code 0 when every check holds.
+# Windows and Linux. Exit code 0 when every check holds.
 #
 #   powershell -File tests/game/viewsnaps.ps1
 param(
@@ -25,14 +25,16 @@ if ($Game) { $common.Game = $Game }
 $console = Join-Path $data 'logs/console.log'
 $log = ''
 . (Join-Path $repo 'scripts/lib/game_process.ps1')
-if (-not $Build) { $Build = Join-Path $repo $(if ($onWindows) { 'build/vs2022-x86/Release' } else { 'build/linux-x86/Release' }) }
+if (-not $Build) {
+    $Build = Join-Path $repo $(if ($onWindows) { 'build/vs2022-x86/Release' } else { 'build/linux-x86/Release' })
+}
 if (-not $Game) { $Game = Find-GameRoot }
 
 # start 1: runs viewsnaps.cfg until its last status line is in the game's console log,
 # then ends the game by force with the snap still armed.
 New-Item -ItemType Directory -Force -Path (Join-Path $data 'logs') | Out-Null
 Initialize-TestConfig -UserData $data -FpsMax 60
-# the player's own Repulsion Intro set: the seamshot, then a mini-snap with pitch locked (#1326).
+# the player's own Repulsion Intro set: the seamshot, then a mini-snap with pitch locked.
 $routes = Join-Path $data 'viewsnaps/user'
 New-Item -ItemType Directory -Force -Path $routes | Out-Null
 $seam = '{ "kind": "mini", "lock": "both", "from_pitch": 0, "from_yaw": -90, "to_pitch": -19.9065, "to_yaw": 174.831, "turn": 0, "hint": "minisnap seamshot" }'
@@ -41,7 +43,11 @@ $turn = '{ "kind": "turn", "lock": "both", "from_pitch": 0, "from_yaw": 0, "to_p
 [IO.File]::WriteAllText((Join-Path $routes 'sp_a3_jump_intro.viewsnaps.json'),
     "{ ""version"": 3, ""routes"": [ { ""name"": ""Repulsion Intro"", ""only_in"": ""fullgame"", ""maps"": [ ""sp_a3_jump_intro"" ], ""steps"": [ $seam, $locked, $turn ] } ] }")
 $job = 'viewsnaps-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
-$started = Start-BackgroundGame -GameRoot $Game -Boot (Join-Path $Build $(if ($onWindows) { 'p2sr.exe' } else { 'p2sr' })) -Job $job -Environment @{ P2SR_INSTANT_ANSWER = 'without' } `
+$started = Start-BackgroundGame -GameRoot $Game -Boot (
+    Join-Path $Build $(if ($onWindows) { 'p2sr.exe' } else { 'p2sr' })
+) -Job $job -Environment @{
+    P2SR_INSTANT_ANSWER = 'without'
+} `
     -ArgumentList @('-p2sr_data', $data, '-p2sr_test', (Join-Path $PSScriptRoot 'viewsnaps.cfg'))
 try {
     $deadline = (Get-Date).AddSeconds(300)
@@ -50,10 +56,13 @@ try {
         $file = Join-Path $started.Profile 'console.log'
         if (Test-Path -LiteralPath $file) {
             $text = (Get-Content -LiteralPath $file -Raw -Encoding UTF8)
-            # the Client saves within a second (#1351): kill only once state.ini holds the saved values.
+            # the Client saves within a second: kill only once state.ini holds the saved values.
             $state = Join-Path $data 'state.ini'
             if ($text -match 'viewsnaps check armed_at_close[\s\S]*divider 500 500, auto off' -and
-                (Test-Path -LiteralPath $state) -and ((Get-Content -LiteralPath $state -Raw) -match '(?m)^saved = "?0\.76 0\.022 0 0')) { break }
+                (Test-Path -LiteralPath $state) -and
+                    ((Get-Content -LiteralPath $state -Raw) -match '(?m)^saved = "?0\.76 0\.022 0 0')) {
+                    break
+                }
         }
         if (-not (Test-BackgroundGameRunning $started)) { break }
         Start-Sleep -Milliseconds 500
@@ -112,7 +121,11 @@ $checks = [ordered]@{
 }
 $failed = 0
 foreach ($check in $checks.GetEnumerator()) {
-    if ($check.Value) { Write-Host "ok    $($check.Key): $($check.Value)" } else { Write-Host "FAIL  $($check.Key)"; $failed++ }
+    if ($check.Value) {
+        Write-Host "ok    $($check.Key): $($check.Value)"
+    } else {
+        Write-Host "FAIL  $($check.Key)"; $failed++
+    }
 }
 Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction Continue
 if ($failed) { Write-Host $log; exit 1 }

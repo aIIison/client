@@ -5,8 +5,8 @@
 
 namespace p2sr::sdk {
 
-	// the engine's demo recorder and player. their slots are per compiler
-	// (docs/re/engine_events.md, docs/re/demo_playback.md).
+	// the engine's demo recorder and player. each compiler gives them its own slots (docs/re/engine_events.md,
+	// docs/re/demo_playback.md).
 	class CDemoRecorder final : public Interface {
 	public:
 		int GetRecordingTick( ) {

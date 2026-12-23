@@ -10,6 +10,7 @@
 #include "tools_part.h"
 #include "ui_backend.h"
 
+#include <algorithm>
 #include <cctype>
 #include <cstddef>
 #include <cstdint>
@@ -20,28 +21,31 @@
 #include <utility>
 #include <vector>
 
+// the console commands of the game's part: development and game tests only.
 namespace p2sr {
 
 	namespace {
-		// p2sr_test_teleport <x> <y> <z> [player]: moves a player without
-		// sv_cheats, so a game test reaches a chamber's end the way a run
-		// does (tests/game/cm_finish.cfg); player 1 is a coop host's partner
-		// (tests/game/coop_cm_flags.cfg). only under -p2sr_test, which never
-		// reaches the boards.
+		// -- the game tests' commands, only under -p2sr_test, which never reaches the boards --
+
+		// p2sr_test_teleport <x> <y> <z> [player]: moves a player without sv_cheats, so a game test reaches a
+		// chamber's end the way a run does (tests/game/cm_finish.cfg). player 1 is a coop host's partner
+		// (tests/game/coop_cm_flags.cfg).
 		void P2SR_CDECL test_teleport_command( const sdk::CCommand& command ) {
 			const vector_t position{ std::strtof( command.Arg( 1 ), nullptr ), std::strtof( command.Arg( 2 ), nullptr ),
 			                         std::strtof( command.Arg( 3 ), nullptr ) };
+
 			const std::int32_t player = std::strcmp( command.Arg( 4 ), "1" ) == 0 ? 1 : 0;
-			console_print( g_client.game( ).m_engine.teleport( player, &position, nullptr, nullptr )
-			                   ? "[p2sr] test teleport: moved\n"
-			                   : "[p2sr] test teleport: the player couldn't be moved\n" );
+			const bool         moved  = g_client.game( ).m_engine.teleport( player, &position, nullptr, nullptr );
+
+			console_print( moved ? "[p2sr] test teleport: moved\n"
+			                     : "[p2sr] test teleport: the player couldn't be moved\n" );
 		}
 
-		// p2sr_test_restart <runs|instant> [script]: the badge's restart,
-		// with the script the next start runs in place of this
-		// one's (tests/game/game_restart.ps1). only under -p2sr_test.
+		// p2sr_test_restart <runs|instant> [script]: the badge's restart, with the script the next start runs in
+		// place of this one's (tests/game/game_restart.ps1).
 		void P2SR_CDECL test_restart_command( const sdk::CCommand& command ) {
 			const bool instant = std::strcmp( command.Arg( 1 ), "instant" ) == 0;
+
 			if( !instant && std::strcmp( command.Arg( 1 ), "runs" ) != 0 ) {
 				console_print( "[p2sr] usage: p2sr_test_restart <runs|instant> [next script]\n" );
 				return;
@@ -51,169 +55,237 @@ namespace p2sr {
 			g_client.loading( ).restart_game( instant );
 		}
 
-		// p2sr_test_capture <name>: the next frame as the player sees it, the
-		// client's drawing included, into <user data>/logs/<name>.bmp, so a
-		// game test can show a look without a screenshot of anyone's screen
-		// (tests/game/ghost_wr.cfg). letters, digits, - and _ only.
+		// can a file in the logs folder have this name? letters, digits, - and _ only.
+		bool valid_file_name( const char* name ) {
+			if( !name[ 0 ] || std::strlen( name ) >= 64 )
+				return false;
+
+			for( const char* at = name; *at; ++at ) {
+				if( !std::isalnum( static_cast< unsigned char >( *at ) ) && *at != '-' && *at != '_' )
+					return false;
+			}
+
+			return true;
+		}
+
+		// p2sr_test_capture <name>: the next frame as the player sees it, the client's drawing included, into
+		// <user data>/logs/<name>.bmp, so a game test can show a look without a screenshot of anyone's screen
+		// (tests/game/ghost_wr.cfg).
 		void P2SR_CDECL test_capture_command( const sdk::CCommand& command ) {
 			const char* name = command.Arg( 1 );
 
-			// a demo whose start is still being aligned hasn't
-			// started yet: its frames aren't the run's.
+			// a demo whose start is still being aligned hasn't started yet: its frames aren't the run's.
 			if( g_client.demos( ).m_demo_start.starting( ) ) {
 				console_print( "[p2sr] test capture: %s not saved, the demo's start is still being aligned\n", name );
 				return;
 			}
 
-			bool ok = name[ 0 ] != '\0' && std::strlen( name ) < 64;
-			for( const char* at = name; ok && *at; ++at )
-				ok = std::isalnum( static_cast< unsigned char >( *at ) ) || *at == '-' || *at == '_';
-			if( ok )
-				UiBackend::instance( ).request_capture( ( g_client.user_data( ) + "/logs/" + name + ".bmp" ).c_str( ),
-				                                        0 );
-			console_print( ok ? "[p2sr] test capture: logs/%s.bmp\n"
-			                  : "[p2sr] test capture: %s isn't a name of letters, digits, - and _\n",
-			               name );
-		}
-
-		// p2sr_test_pointer <step>: the UI's own scripted pointer (test_pointer.h),
-		// so a hidden game run drags in a screen without anyone's mouse;
-		// `glide handle <name> <dx> <dy> [ms]` aims at the trigger editor's
-		// handle of the selected zone, as it is on the screen now.
-		void P2SR_CDECL test_pointer_command( const sdk::CCommand& command ) {
-			std::vector< std::string > words;
-			for( int index = 1; index < command.ArgC( ); ++index )
-				words.emplace_back( command.Arg( index ) );
-			if( words.size( ) >= 5 && words[ 0 ] == "glide" && words[ 1 ] == "handle" ) {
-				float x{ };
-				float y{ };
-				if( !g_client.tools( ).m_trigger_tools.handle_on_screen( words[ 2 ].c_str( ), x, y ) ) {
-					console_print( "[p2sr] test pointer: no handle %s of a selected zone on the screen\n",
-					               words[ 2 ].c_str( ) );
-					return;
-				}
-
-				char position[ 2 ][ 32 ];
-				std::snprintf( position[ 0 ], sizeof( position[ 0 ] ), "%.1f",
-				               x + std::strtof( words[ 3 ].c_str( ), nullptr ) );
-				std::snprintf( position[ 1 ], sizeof( position[ 1 ] ), "%.1f",
-				               y + std::strtof( words[ 4 ].c_str( ), nullptr ) );
-				words.erase( words.begin( ) + 1, words.begin( ) + 5 );
-				words.insert( words.begin( ) + 1, { position[ 0 ], position[ 1 ] } );
+			if( !valid_file_name( name ) ) {
+				console_print( "[p2sr] test capture: %s isn't a name of letters, digits, - and _\n", name );
+				return;
 			}
 
+			// save the next frame.
+			const std::string path = g_client.user_data( ) + "/logs/" + name + ".bmp";
+
+			UiBackend::instance( ).request_capture( path.c_str( ), 0 );
+			console_print( "[p2sr] test capture: logs/%s.bmp\n", name );
+		}
+
+		// `glide handle <name> <dx> <dy> [ms]` becomes a glide to that point on the screen: the handle of the
+		// trigger editor's selected zone, where it is now, moved by dx and dy. false when it isn't on the screen.
+		bool aim_at_handle( std::vector< std::string >& words ) {
+			float x{ };
+			float y{ };
+
+			if( !g_client.tools( ).m_trigger_tools.handle_on_screen( words[ 2 ].c_str( ), x, y ) )
+				return false;
+
+			// where it is, moved by the distances asked for.
+			x += std::strtof( words[ 3 ].c_str( ), nullptr );
+			y += std::strtof( words[ 4 ].c_str( ), nullptr );
+
+			char x_text[ 32 ];
+			char y_text[ 32 ];
+
+			std::snprintf( x_text, sizeof( x_text ), "%.1f", x );
+			std::snprintf( y_text, sizeof( y_text ), "%.1f", y );
+
+			// the point takes the place of the handle's four words.
+			words.erase( words.begin( ) + 1, words.begin( ) + 5 );
+			words.insert( words.begin( ) + 1, { x_text, y_text } );
+
+			return true;
+		}
+
+		// p2sr_test_pointer <step>: the UI's own scripted pointer (test_pointer.h), so a hidden game run drags in
+		// a screen without anyone's mouse.
+		void P2SR_CDECL test_pointer_command( const sdk::CCommand& command ) {
+			std::vector< std::string > words;
+
+			for( int index = 1; index < command.ArgC( ); ++index )
+				words.emplace_back( command.Arg( index ) );
+
+			// does it aim at a handle of the trigger editor?
+			const bool to_handle = words.size( ) >= 5 && words[ 0 ] == "glide" && words[ 1 ] == "handle";
+
+			if( to_handle && !aim_at_handle( words ) ) {
+				console_print( "[p2sr] test pointer: no handle %s of a selected zone on the screen\n",
+				               words[ 2 ].c_str( ) );
+
+				return;
+			}
+
+			// read the steps.
 			std::vector< test_pointer_step_t > steps;
 			std::string                        error;
+
 			if( !parse_test_pointer( words, steps, error ) ) {
 				console_print( "[p2sr] test pointer: %s\n", error.c_str( ) );
 				return;
 			}
 
-			if( steps.front( ).m_kind == test_pointer_step_t::kind_t::glide && steps.front( ).m_screen.empty( ) )
-				console_print( "[p2sr] test pointer: glide to %.0f %.0f\n", steps.front( ).m_x, steps.front( ).m_y );
+			// a glide to a point says where, for the test's log.
+			const test_pointer_step_t& first = steps.front( );
+
+			if( first.m_kind == test_pointer_step_t::kind_t::glide && first.m_screen.empty( ) )
+				console_print( "[p2sr] test pointer: glide to %.0f %.0f\n", first.m_x, first.m_y );
+
 			UiBackend::instance( ).queue_test_pointer( std::move( steps ) );
 		}
 
-		// p2sr_test_record <name> [fps] [seconds] | stop: a recording that
-		// doesn't slow the game down (frame_recorder.h), into
-		// <user data>/logs/<name>_<n>.qoi (QOI images) and <name>.txt.
+		// p2sr_test_record <name> [fps] [seconds] | stop: a recording that doesn't slow the game down
+		// (frame_recorder.h), into <user data>/logs/<name>_<n>.qoi (QOI images) and <name>.txt.
 		void P2SR_CDECL test_record_command( const sdk::CCommand& command ) {
 			const char*    name     = command.Arg( 1 );
 			FrameRecorder& recorder = UiBackend::instance( ).recorder( );
+
 			if( std::strcmp( name, "stop" ) == 0 ) {
 				recorder.stop( );
 				console_print( "[p2sr] test record: stopping\n" );
 				return;
 			}
 
-			bool ok = name[ 0 ] != '\0' && std::strlen( name ) < 64;
-			for( const char* at = name; ok && *at; ++at )
-				ok = std::isalnum( static_cast< unsigned char >( *at ) ) || *at == '-' || *at == '_';
-			const double fps     = command.ArgC( ) > 2 ? std::strtod( command.Arg( 2 ), nullptr ) : 60.0;
-			const double seconds = command.ArgC( ) > 3 ? std::strtod( command.Arg( 3 ), nullptr ) : 0.0;
-			if( !ok ) {
+			// the name becomes a file name.
+			if( !valid_file_name( name ) ) {
 				console_print( "[p2sr] test record: %s isn't a name of letters, digits, - and _\n", name );
 				return;
 			}
 
-			const bool started = recorder.start( g_client.user_data( ) + "/logs/" + name, fps, seconds );
+			// 60 fps, until stop, unless asked for something else.
+			const double fps     = command.ArgC( ) > 2 ? std::strtod( command.Arg( 2 ), nullptr ) : 60.0;
+			const double seconds = command.ArgC( ) > 3 ? std::strtod( command.Arg( 3 ), nullptr ) : 0.0;
+			const bool   started = recorder.start( g_client.user_data( ) + "/logs/" + name, fps, seconds );
+
 			console_print( started ? "[p2sr] test record: logs/%s at %.0f fps\n"
 			                       : "[p2sr] test record: %s not started (a recording is still being written, "
 			                         "or the fps or seconds are wrong)\n",
 			               name, fps );
 		}
 
-		// p2sr_test_key <letter> [down|up]: a press and release of a letter
-		// key posted to the game's window, so a game test shows a game bind
-		// running (tests/game/binds.cfg) without anyone's keyboard or
-		// focus; down or up sends only that half: a key held, and its
-		// repeats (tests/game/held_keys_restart.cfg).
+		// down or up is only that half of a press; anything else is both.
+		os::key_post_t key_half( const char* half ) {
+			if( std::strcmp( half, "down" ) == 0 )
+				return os::key_post_t::press;
+
+			if( std::strcmp( half, "up" ) == 0 )
+				return os::key_post_t::release;
+
+			return os::key_post_t::tap;
+		}
+
+		// p2sr_test_key <letter> [down|up]: a press and release of a letter key posted to the game's window, so a
+		// game test shows a game bind running (tests/game/binds.cfg) without anyone's keyboard or focus. down or
+		// up sends only that half: a key held, and its repeats (tests/game/held_keys_restart.cfg).
 		void P2SR_CDECL test_key_command( const sdk::CCommand& command ) {
 			const char*          key  = command.Arg( 1 );
 			const char*          half = command.Arg( 2 );
-			const os::key_post_t post = std::strcmp( half, "down" ) == 0 ? os::key_post_t::press
-			                            : std::strcmp( half, "up" ) == 0 ? os::key_post_t::release
-			                                                             : os::key_post_t::tap;
-			const bool           ok   = key[ 0 ] && !key[ 1 ] && ( !half[ 0 ] || post != os::key_post_t::tap ) &&
-			                os::post_letter_key( UiBackend::instance( ).window( ), key[ 0 ], post );
-			console_print( ok ? "[p2sr] test key: %s %s\n"
-			                  : "[p2sr] test key: %s %s couldn't be sent (one letter, a to z; down, up or nothing)\n",
+			const os::key_post_t post = key_half( half );
+
+			// one letter, then down, up or nothing.
+			const bool one_letter = key[ 0 ] && !key[ 1 ];
+			const bool known_half = !half[ 0 ] || post != os::key_post_t::tap;
+
+			// send it to the game window.
+			const bool sent = one_letter && known_half &&
+			                  os::post_letter_key( UiBackend::instance( ).window( ), key[ 0 ], post );
+
+			console_print( sent ? "[p2sr] test key: %s %s\n"
+			                    : "[p2sr] test key: %s %s couldn't be sent (one letter, a to z; down, up or nothing)\n",
 			               key, half[ 0 ] ? half : "pressed" );
 		}
 
-		// p2sr_ui_probe <screen> [action]: what clicks on the screen's
-		// elements reach, and a click on the element with that action
-		// ("play()"), for the game tests (tests/game/demo_menu.cfg); the
-		// report comes with the next p2sr_ui_probe, after a frame ran it.
+		// -- development --
+
+		// p2sr_ui_probe <screen> [action]: what clicks on the screen's elements reach, and a click on the element
+		// with that action ("play()"), for the game tests (tests/game/demo_menu.cfg). the report comes with the
+		// next p2sr_ui_probe, after a frame ran it.
 		void P2SR_CDECL ui_probe_command( const sdk::CCommand& command ) {
+			// the last probe's report, line by line.
 			std::string report;
+
 			if( UiBackend::instance( ).probe_report( report ) ) {
-				for( std::size_t start = 0, end; start < report.size( ); start = end + 1 ) {
-					end = report.find( '\n', start );
+				std::size_t start = 0;
+
+				while( start < report.size( ) ) {
+					const std::size_t end = std::min( report.find( '\n', start ), report.size( ) );
+
 					console_print( "%s\n", report.substr( start, end - start ).c_str( ) );
-					if( end == std::string::npos )
-						break;
+					start = end + 1;
 				}
 			}
 
+			// the next probe.
 			if( command.ArgC( ) > 1 )
 				UiBackend::instance( ).request_probe( command.Arg( 1 ), command.Arg( 2 ) );
 		}
 
-		// comparisons: the Video page's NVIDIA Reflex and AMD
-		// Anti-Lag 2 rows without the settings screen. client is both Off.
+		// a row that isn't offered reads Off and takes nothing else.
+		bool choose_row( setting_id_t row, const char* id ) {
+			Config& config = g_client.config( );
+
+			return std::strcmp( config.text( row ), id ) == 0 || config.set_text( row, id );
+		}
+
+		// client is both rows Off. false for an unknown mode, or a row that isn't offered.
+		bool choose_latency_mode( const std::string& mode, setting_id_t reflex, setting_id_t anti_lag ) {
+			if( mode == "client" )
+				return choose_row( reflex, "off" ) && choose_row( anti_lag, "off" );
+
+			if( mode == "reflex" )
+				return choose_row( reflex, "on" ) && choose_row( anti_lag, "off" );
+
+			if( mode == "boost" )
+				return choose_row( reflex, "boost" ) && choose_row( anti_lag, "off" );
+
+			return mode == "anti_lag" && choose_row( reflex, "off" ) && choose_row( anti_lag, "on" );
+		}
+
+		// whether the row is on the Video page (its GPU has the path).
+		const char* row_shown( setting_id_t row ) {
+			const setting_info_t* info = g_client.config( ).info( row );
+
+			return info && settings::SettingsModel::listed( *info ) ? "shown" : "hidden";
+		}
+
+		// comparisons: the Video page's NVIDIA Reflex and AMD Anti-Lag 2 rows without the settings screen.
 		void P2SR_CDECL latency_mode_command( const sdk::CCommand& command ) {
 			Config&            config   = g_client.config( );
 			const setting_id_t reflex   = config.find( LatencyRows::reflex_setting );
 			const setting_id_t anti_lag = config.find( LatencyRows::anti_lag_setting );
-			if( command.ArgC( ) == 2 ) {
-				// a row that isn't offered reads Off and takes nothing else.
-				const auto put = []( setting_id_t row, const char* id ) {
-					Config& rows = g_client.config( );
-					return std::strcmp( rows.text( row ), id ) == 0 || rows.set_text( row, id );
-				};
-				const std::string mode  = command.Arg( 1 );
-				const bool        known = mode == "client" || mode == "reflex" || mode == "boost" || mode == "anti_lag";
-				const bool        set   = known &&
-				                 put( reflex, mode == "reflex"  ? "on"
-				                              : mode == "boost" ? "boost"
-				                                                : "off" ) &&
-				                 put( anti_lag, mode == "anti_lag" ? "on" : "off" );
-				if( !set )
-					console_print( "[p2sr] p2sr_latency_mode: %s isn't offered here\n", command.Arg( 1 ) );
-			}
 
-			// whether each row is on the Video page (its GPU has the path).
-			const auto shown = []( setting_id_t row ) {
-				const setting_info_t* info = g_client.config( ).info( row );
-				return info && settings::SettingsModel::listed( *info ) ? "shown" : "hidden";
-			};
+			// set them when a mode is given.
+			if( command.ArgC( ) == 2 && !choose_latency_mode( command.Arg( 1 ), reflex, anti_lag ) )
+				console_print( "[p2sr] p2sr_latency_mode: %s isn't offered here\n", command.Arg( 1 ) );
+
+			// what they are now.
 			console_print( "[p2sr] video_reflex %s (%s), video_anti_lag %s (%s)\n", config.text( reflex ),
-			               shown( reflex ), config.text( anti_lag ), shown( anti_lag ) );
+			               row_shown( reflex ), config.text( anti_lag ), row_shown( anti_lag ) );
 		}
 	}
 
 	void GamePart::add_commands( ) {
+		// development.
 		m_engine.add_command( "p2sr_ui_probe",
 		                      "Check what clicks on an open screen reach: p2sr_ui_probe <screen> [action to "
 		                      "click]; without a screen, print the last report.",
@@ -224,6 +296,7 @@ namespace p2sr {
 		                      "[client|reflex|boost|anti_lag].",
 		                      &latency_mode_command );
 
+		// the rest is for game tests.
 		if( !m_client->test_mode( ) )
 			return;
 

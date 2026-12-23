@@ -731,8 +731,9 @@ namespace p2sr::crosshair {
 
 		for( std::size_t index = 0; index < m_rects.m_count; ++index ) {
 			const rect_t& rect = m_rects.m_rects[ index ];
-			if( m_sources.m_draw->add_screen_rect( draw_layer_t::crosshair, rect.m_x, rect.m_y, rect.m_width,
-			                                       rect.m_height, rect.m_colour, rect.m_key, view ) )
+			if( m_sources.m_draw->add_screen_rect( draw_layer_t::crosshair,
+			                                       { rect.m_x, rect.m_y, rect.m_width, rect.m_height }, rect.m_colour,
+			                                       rect.m_key, view ) )
 				++built.m_shapes;
 		}
 	}

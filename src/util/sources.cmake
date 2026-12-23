@@ -1,4 +1,5 @@
-# util/: general helpers that don't know the client: colours, files, SHA-256, BLAKE3, Ed25519, JSON, zip, the job queue, upstream data set updates.
+# util/: general helpers that don't know the client: colours, files, SHA-256, BLAKE3, Ed25519, JSON, zip, the job queue,
+# upstream data set updates.
 # util depends only on os/ and the standard library; util/memory/ lists its own files.
 # list every file explicitly; *_windows.cpp / *_linux.cpp are picked per OS.
 list(APPEND P2SR_LIBRARY_SOURCES

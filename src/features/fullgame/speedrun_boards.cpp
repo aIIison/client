@@ -14,9 +14,6 @@ namespace p2sr::speedrun {
 	namespace {
 		namespace fs = std::filesystem;
 
-		// connecting, and the longest stall of a transfer.
-		constexpr std::uint32_t request_timeout_ms{ 15000 };
-
 		// the largest answer accepted; a board of 100 runs is about 300 KB.
 		constexpr std::size_t max_body{ 8 * 1024 * 1024 };
 
@@ -27,12 +24,18 @@ namespace p2sr::speedrun {
 			return os::http_get( request );
 		}
 
-		// a cache file is the unix time it was fetched on its first line,
-		// then the answer as it came.
+		std::int64_t system_clock( void* ) {
+			return unix_time( );
+		}
+
+		// the room for the first line of a cache file.
+		constexpr std::size_t max_first_line{ 32 };
+
+		// a cache file is the unix time it was fetched on its first line, then the answer as it came.
 		bool read_cache( const std::string& path, std::string& body, std::int64_t& fetched_at ) {
 			std::string text;
 
-			if( !read_file( path, text, max_body + 32 ) )
+			if( !read_file( path, text, max_body + max_first_line ) )
 				return false;
 
 			const std::size_t line = text.find( '\n' );
@@ -61,18 +64,21 @@ namespace p2sr::speedrun {
 		if( !user_data || !user_data[ 0 ] )
 			return false;
 
+		// the real network and clock, unless a test set its own.
 		if( !m_transport )
 			m_transport = system_transport;
 
 		if( !m_clock )
-			m_clock = []( void* ) { return unix_time( ); };
+			m_clock = system_clock;
 
+		// where the answers are kept; without the folder nothing is cached.
 		std::error_code error;
 		const fs::path  folder = fs::u8path( user_data ) / "cache" / "speedrun";
 		fs::create_directories( folder, error );
-		const auto text = folder.generic_u8string( );
-		m_cache_folder  = std::string{ text.begin( ), text.end( ) };
 
+		m_cache_folder = folder.generic_u8string( );
+
+		// the worker.
 		{
 			const std::lock_guard lock{ m_mutex };
 			m_stop = false;
@@ -81,12 +87,13 @@ namespace p2sr::speedrun {
 		m_cancel.store( false, std::memory_order_relaxed );
 
 		try {
-			m_worker = std::thread{ [ this ] { work( ); } };
+			m_worker = std::thread{ &Boards::work, this };
 		} catch( ... ) {
 			return false;
 		}
 
 		m_installed = true;
+
 		return true;
 	}
 
@@ -94,17 +101,17 @@ namespace p2sr::speedrun {
 		if( !m_installed )
 			return;
 
+		// no more jobs.
 		{
 			const std::lock_guard lock{ m_mutex };
 			m_stop = true;
 			m_jobs.clear( );
 		}
 
+		// the request going stops too.
 		m_cancel.store( true, std::memory_order_relaxed );
 		m_wake.notify_all( );
-
-		if( m_worker.joinable( ) )
-			m_worker.join( );
+		m_worker.join( );
 
 		m_results.clear( );
 		m_installed = false;
@@ -121,23 +128,34 @@ namespace p2sr::speedrun {
 	}
 
 	request_id_t Boards::board( const char* client_category, std::int32_t top ) {
-		return board_key( client_category ) && top > 0 ? queue( request_t::board, client_category, top )
-		                                               : invalid_request;
+		if( !board_key( client_category ) || top <= 0 )
+			return invalid_request;
+
+		return queue( request_t::board, client_category, top );
 	}
 
 	request_id_t Boards::run( const char* run_id ) {
-		return valid_id( run_id ) ? queue( request_t::run, run_id ) : invalid_request;
+		if( !valid_id( run_id ) )
+			return invalid_request;
+
+		return queue( request_t::run, run_id, 0 );
 	}
 
 	request_id_t Boards::queue( request_t request, const char* key, std::int32_t top ) {
 		if( !m_installed )
 			return invalid_request;
 
-		job_t job{ invalid_request, request, key, top };
+		// what is asked.
+		job_t job{ };
+		job.m_request = request;
+		job.m_key     = key;
+		job.m_top     = top;
+
 		{
 			const std::lock_guard lock{ m_mutex };
 			job.m_id = m_next_id++;
 
+			// the ids go round, past the one that means none.
 			if( m_next_id == invalid_request )
 				m_next_id = 1;
 
@@ -164,9 +182,13 @@ namespace p2sr::speedrun {
 		return m_clock( m_clock_context );
 	}
 
+	// -- the worker --
+
 	void Boards::work( ) {
 		for( ;; ) {
+			// the next request, once there is one.
 			job_t job;
+
 			{
 				std::unique_lock lock{ m_mutex };
 				m_wake.wait( lock, [ this ] { return m_stop || !m_jobs.empty( ); } );
@@ -180,6 +202,7 @@ namespace p2sr::speedrun {
 
 			result_t result = process( job );
 
+			// the game thread picks it up from here.
 			const std::lock_guard lock{ m_mutex };
 
 			if( m_stop )
@@ -189,9 +212,8 @@ namespace p2sr::speedrun {
 		}
 	}
 
-	// waits until a second has passed since the last request; false when the
-	// client is removed meanwhile.
 	bool Boards::wait_turn( ) {
+		// the first request needn't wait.
 		if( m_asked ) {
 			const auto       next = m_last_request + m_min_interval;
 			std::unique_lock lock{ m_mutex };
@@ -202,10 +224,23 @@ namespace p2sr::speedrun {
 				return false;
 		}
 
+		// its turn.
 		m_asked        = true;
 		m_last_request = std::chrono::steady_clock::now( );
 
 		return true;
+	}
+
+	std::string Boards::cache_path( const job_t& job ) const {
+		if( job.m_request == request_t::run )
+			return m_cache_folder + "/run_" + job.m_key + ".json";
+
+		// each depth is cached on its own; the first page keeps the name it always had.
+		std::string name = "/board_" + job.m_key;
+		if( job.m_top != board_top )
+			name += "_" + std::to_string( job.m_top );
+
+		return m_cache_folder + name + ".json";
 	}
 
 	result_t Boards::process( const job_t& job ) {
@@ -215,53 +250,45 @@ namespace p2sr::speedrun {
 		result.m_key     = job.m_key;
 		result.m_top     = job.m_top;
 
-		// the first page keeps the cache name it always had.
-		const bool        board = job.m_request == request_t::board;
-		const std::string depth = board && job.m_top != board_top ? "_" + std::to_string( job.m_top ) : std::string{ };
-		const std::string path  = m_cache_folder + ( board ? "/board_" : "/run_" ) + job.m_key + depth + ".json";
-		const std::string url   = board ? board_url( job.m_key.c_str( ), job.m_top ) : run_url( job.m_key.c_str( ) );
-
 		// a fresh cached answer means no request at all.
-		std::string  cached;
-		std::int64_t cached_at{ };
-		const bool   have_cache = read_cache( path, cached, cached_at );
+		cached_t cached;
+		cached.m_path  = cache_path( job );
+		cached.m_found = read_cache( cached.m_path, cached.m_body, cached.m_fetched_at );
 
-		std::int64_t current = now( );
-		if( have_cache && cached_at <= current && current - cached_at < ttl &&
-		    parse( job.m_request, cached, result ) ) {
+		const std::int64_t asked_at = now( );
+		const bool         fresh    = cached.m_fetched_at <= asked_at && asked_at - cached.m_fetched_at < ttl;
+		if( cached.m_found && fresh && parse( job.m_request, cached.m_body, result ) ) {
 			result.m_status     = status_t::ok;
-			result.m_fetched_at = cached_at;
+			result.m_fetched_at = cached.m_fetched_at;
 
 			return result;
 		}
-
-		// the cache, however old, when speedrun.com can't be asked.
-		const auto fall_back = [ & ]( status_t without ) {
-			if( have_cache && parse( job.m_request, cached, result ) ) {
-				result.m_status     = status_t::stale;
-				result.m_fetched_at = cached_at;
-			}
-			else {
-				result.m_status = without;
-			}
-		};
 
 		// told to slow down: nothing is asked until the quiet time ends.
-		if( current < m_quiet_until ) {
-			fall_back( status_t::offline );
+		if( asked_at < m_quiet_until ) {
+			fall_back( cached, status_t::offline, result );
 			return result;
 		}
 
-		if( !wait_turn( ) ) {
+		// ask, a second after the last request.
+		if( wait_turn( ) )
+			ask( job, cached, result );
+		else
 			result.m_status = status_t::cancelled;
-			return result;
-		}
 
+		return result;
+	}
+
+	void Boards::ask( const job_t& job, const cached_t& cached, result_t& result ) {
+		const char*       key = job.m_key.c_str( );
+		const std::string url = job.m_request == request_t::board ? board_url( key, job.m_top ) : run_url( key );
+
+		// the request.
 		http_body_t        received{ max_body };
 		os::http_request_t request{ };
 		request.m_url          = url.c_str( );
 		request.m_user_agent   = user_agent( );
-		request.m_timeout_ms   = request_timeout_ms;
+		request.m_timeout_ms   = http_timeout_ms;
 		request.m_sink         = http_body_sink;
 		request.m_sink_context = &received;
 		request.m_cancel       = &m_cancel;
@@ -269,30 +296,40 @@ namespace p2sr::speedrun {
 		const os::http_response_t response = m_transport( m_transport_context, request );
 		if( response.m_status == os::http_status_t::cancelled ) {
 			result.m_status = status_t::cancelled;
-			return result;
+			return;
 		}
 
-		const bool answered = response.m_status == os::http_status_t::ok ||
-		                      response.m_status == os::http_status_t::http_error;
+		// did speedrun.com answer at all?
+		const bool loaded   = response.m_status == os::http_status_t::ok;
+		const bool answered = loaded || response.m_status == os::http_status_t::http_error;
 		m_online.store( answered, std::memory_order_relaxed );
-		current = now( );
 
-		if( response.m_status == os::http_status_t::ok && parse( job.m_request, received.m_text, result ) ) {
-			write_cache( path, received.m_text, current );
+		// a good answer is kept for the next time.
+		const std::int64_t answered_at = now( );
+		if( loaded && parse( job.m_request, received.m_text, result ) ) {
+			write_cache( cached.m_path, received.m_text, answered_at );
 			result.m_status     = status_t::ok;
-			result.m_fetched_at = current;
+			result.m_fetched_at = answered_at;
 
-			return result;
+			return;
 		}
 
-		// a 404 for a run that is gone is an answer, not an outage; a 420 is
-		// speedrun.com not answering for now.
+		// a 404 for a run that is gone is an answer, not an outage; a 420 is speedrun.com not answering for now.
 		const bool slow_down = response.m_code == too_many_requests;
 		if( slow_down )
-			m_quiet_until = current + backoff;
+			m_quiet_until = answered_at + backoff;
 
-		fall_back( answered && !slow_down ? status_t::bad_response : status_t::offline );
-		return result;
+		fall_back( cached, answered && !slow_down ? status_t::bad_response : status_t::offline, result );
+	}
+
+	void Boards::fall_back( const cached_t& cached, status_t without, result_t& result ) const {
+		if( !cached.m_found || !parse( result.m_request, cached.m_body, result ) ) {
+			result.m_status = without;
+			return;
+		}
+
+		result.m_status     = status_t::stale;
+		result.m_fetched_at = cached.m_fetched_at;
 	}
 
 	bool Boards::parse( request_t request, const std::string& body, result_t& result ) const {

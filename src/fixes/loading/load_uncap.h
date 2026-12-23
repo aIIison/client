@@ -1,6 +1,7 @@
 #pragma once
 
 #include "console_commands.h"
+#include "load_screen_delays.h"
 #include "sdk.h"
 
 #include <cstddef>
@@ -14,9 +15,8 @@ namespace p2sr {
 		restore,  // the load is over, or the row went off: put it back
 	};
 
-	// the decision for one frame. lifted: the cap is lifted now; loading: a
-	// load runs (the loading plaque is up, or the client is connected but
-	// not in the level yet). a demo's load is left alone, as SAR does.
+	// the decision for one frame. a load runs while the loading screen is up, or the client is connected
+	// and not in the level yet. a demo's load is left alone, as SAR does.
 	inline load_uncap_action_t load_uncap_step( bool lifted, bool enabled, bool loading, bool demo_playback ) noexcept {
 		if( lifted )
 			return enabled && loading ? load_uncap_action_t::none : load_uncap_action_t::restore;
@@ -27,15 +27,11 @@ namespace p2sr {
 	// the player's fps_max while the cap is lifted, and whether it is.
 	class LoadUncapValue {
 	public:
-		static constexpr std::size_t max_value{ 32 };
-
-		// remember the player's value before lifting. false (nothing to lift)
-		// when fps_max is already uncapped (0) or the text doesn't fit.
+		// remembers the player's value. false when there is nothing to lift, as fps_max is 0, or the text doesn't fit.
 		bool lift( const char* text, float value ) noexcept;
 
-		// the value to put back, or null when there is nothing to write: the
-		// cap isn't lifted, or something set fps_max since (then that stays).
-		// either way the cap counts as restored afterwards.
+		// the value to put back. null when the cap isn't lifted, or something else set fps_max since, which
+		// then stays. either way the cap isn't lifted any more.
 		const char* restore( float value ) noexcept;
 
 		bool lifted( ) const noexcept {
@@ -43,28 +39,20 @@ namespace p2sr {
 		}
 
 	private:
-		char m_saved[ max_value ]{ };
+		char m_saved[ max_cvar_value ]{ };
 		bool m_lifted{ };
 	};
 
-	// load_uncap: fps_max is 0 (uncapped) while a level loads, so the
-	// frames the engine runs around the load call (before the old level shuts
-	// down, and until the player is in the new one) aren't held back by the
-	// frame cap. the player's own value comes back as soon as the load is
-	// over, whether it ends in a level or at the menu, when the row goes off
-	// and when the client shuts down. what SourceAutoRecord's
-	// sar_loads_uncap does (reference only).
-	//
-	// fps_max isn't archived in Portal 2, so no config the game writes ever
-	// holds it, the 0 included (docs/re/loads.md). both writes go through the
-	// engine's client command path from the frame event (and from apply and
-	// remove, like load_screen_delays), never from inside the load call.
+	// load_uncap: fps_max is 0 (no cap) while a level loads, so the frames around the load aren't held
+	// back. the player's value comes back when the load is over, the row goes off or the client shuts down,
+	// as SourceAutoRecord's sar_loads_uncap does. the engine's command path sets it, never from inside the
+	// load call. Portal 2 doesn't archive fps_max, so no config it writes ever holds the 0
+	// (docs/re/loads.md).
 	class LoadUncap {
 	public:
 		~LoadUncap( );
 
-		// false without fps_max or the engine client: the row stays
-		// unavailable and nothing changes.
+		// false, changing nothing, without fps_max or the engine client.
 		bool install( ConsoleCommandRegistry& commands, sdk::IVEngineClient* engine_client );
 
 		// puts the player's value back.
@@ -73,8 +61,7 @@ namespace p2sr {
 		// off puts the player's value back at once.
 		void set_enabled( bool enabled ) noexcept;
 
-		// once per frame on the game thread: lift when a load runs, restore
-		// when it's over. two branches while nothing changes.
+		// once per frame on the game thread. it costs two branches while nothing changes.
 		void frame( bool loading, bool demo_playback ) noexcept;
 
 		bool installed( ) const noexcept {

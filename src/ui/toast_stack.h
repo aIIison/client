@@ -5,23 +5,31 @@
 #include <algorithm>
 #include <cstddef>
 
-// the toasts in the bottom-right corner (ui_backend_toasts.cpp shows them): how long
-// each kind stays, how many show at once, how tall each one's slot is and how
-// high the stack sits, so it clears the HUD's elements in that corner and a
-// screen's .footer, .hints and backdrop caption.
+// the numbers of the toasts in the bottom-right corner (ui_backend_toasts.cpp shows them): how long
+// each stays, how many show at once, and how high the stack sits to clear what is in that corner.
 namespace p2sr::toast_stack {
 	constexpr std::size_t max_shown{ 3 };         // a fourth makes the oldest leave
 	constexpr float       margin_dp{ 40.0f };     // from the right and bottom edges
 	constexpr float       width_dp{ 420.0f };     // the column the stack fills
 	constexpr float       clearance_dp{ 16.0f };  // between the stack and what it clears
-	constexpr float       move_seconds{
-        0.2f };  // a toast growing in or folding away, the stack moving; the theme's medium motion
-	constexpr double fade_seconds{ 0.2 };  // a toast fading out: the theme's .toast transition
+
+	// a toast growing in or folding away, and the stack moving: the theme's medium motion.
+	constexpr float move_seconds{ 0.2f };
+
+	// a toast fading out: the theme's .toast transition.
+	constexpr double fade_seconds{ 0.2 };
 
 	// how long a toast stays before it fades: errors longest, so they can be
 	// read, warnings longer than news.
 	constexpr double seconds( toast_t kind ) noexcept {
-		return kind == toast_t::error ? 8.0 : kind == toast_t::warning ? 6.0 : 4.0;
+		switch( kind ) {
+		case toast_t::error:
+			return 8.0;
+		case toast_t::warning:
+			return 6.0;
+		default:
+			return 4.0;
+		}
 	}
 
 	// a slot's height follows its toast's, which changes when the text wraps
@@ -44,10 +52,17 @@ namespace p2sr::toast_stack {
 	// screen's bottom quarter. start from margin_dp * dp and fold in every box.
 	constexpr float clear( float bottom, const box_t& box, float screen_width, float screen_height,
 	                       float dp ) noexcept {
-		const float column  = screen_width - ( margin_dp + width_dp ) * dp;
-		const bool  reaches = box.m_width > 0.0f && box.m_height > 0.0f && box.m_x + box.m_width > column &&
-		                     box.m_y + box.m_height > screen_height * 0.75f;
+		// an empty box is in nobody's way.
+		if( box.m_width <= 0.0f || box.m_height <= 0.0f )
+			return bottom;
 
-		return reaches ? std::max( bottom, screen_height - box.m_y + clearance_dp * dp ) : bottom;
+		// does it reach into the stack's column, near the bottom?
+		const float column    = screen_width - ( margin_dp + width_dp ) * dp;
+		const bool  in_column = box.m_x + box.m_width > column;
+		const bool  low       = box.m_y + box.m_height > screen_height * 0.75f;
+		if( !in_column || !low )
+			return bottom;
+
+		return std::max( bottom, screen_height - box.m_y + clearance_dp * dp );
 	}
 }

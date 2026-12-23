@@ -1,27 +1,23 @@
 #pragma once
 
-// a list row that scrolls into view when it is chosen from elsewhere (the
-// trigger editor's rule, clicked in the world): put
-// <keep-in-view data-attrif-on="row.selected"/> in the row. When its on
-// attribute appears, the row around it scrolls smoothly until all of it
-// shows; a row that already does stays where it is. Nothing runs otherwise.
-//
-// a popup that opens under its button and has to stay on screen (a row's
-// menu, a dropdown list): put <keep-on-screen data-attrif-on="open"/>
-// in the popup, whose parent is the button's positioned box. When its on
-// attribute appears, the popup stays unseen until it is laid out, then
-// shows, fading in, above the button if it doesn't fit under it, or as far
-// up as keeps all of it on screen. It stays there while it fades out. Nothing
-// runs otherwise.
+// two elements that keep something in sight when the on attribute appears; nothing runs otherwise.
+// <keep-in-view data-attrif-on="row.selected"/> in a list row scrolls the row into view, smoothly, until all of it
+// shows (the trigger editor's rule, clicked in the world); a row that already does stays where it is.
+// <keep-on-screen data-attrif-on="open"/> in a popup, whose parent is its button's positioned box, shows the popup
+// where it fits (popup_top) once it is laid out, unseen until then. It fades out in the same place.
 namespace p2sr {
+	// updates until something made or changed in this update is laid out: it
+	// has its place only in the next one.
+	inline constexpr int updates_to_layout{ 2 };
+
 	// makes <keep-in-view> and <keep-on-screen> known to RmlUi: once, after
 	// Rml::Initialise (ui_backend.cpp).
 	void register_keep_in_view_element( );
 
 	// where a popup's top goes, on screen: below_top (its place under the
 	// button) while it fits above the view's bottom margin; else above the
-	// button, as far from it as below; else as low as fits, never above the
-	// top margin. anchor_top is the button's top.
+	// button, whose top is anchor_top, with the same gap as below; else as low
+	// as fits, never above the top margin.
 	float popup_top( float anchor_top, float below_top, float gap, float height, float view_height,
 	                 float margin ) noexcept;
 }

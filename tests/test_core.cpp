@@ -33,6 +33,7 @@
 #include <cstring>
 #include <cwchar>
 #include <filesystem>
+#include <functional>
 #include <system_error>
 #include <iterator>
 #include <string>
@@ -45,10 +46,12 @@ namespace p2sr::tests {
 		// then an optional suffix ("1.2.3", "1.2.3-rc.1", "0.0.0-dev"), and the
 		// User-Agent carries the same one.
 		bool test_version( ) {
+			// there is a version.
 			const char* value = version( );
 			if( !value )
 				return false;
 
+			// three numbers with dots between them.
 			const char* cursor = value;
 
 			for( int part = 0; part < 3; ++part ) {
@@ -61,14 +64,16 @@ namespace p2sr::tests {
 					++cursor;
 			}
 
+			// then nothing, or a suffix, and the User-Agent ends with the same text.
 			const bool shaped = *cursor == '\0' || ( cursor[ 0 ] == '-' && cursor[ 1 ] != '\0' );
 
 			return shaped && std::strcmp( user_agent( ), ( std::string{ "P2SR-Client/" } + value ).c_str( ) ) == 0;
 		}
 
-		// BLAKE3 (#1018) matches the official test vectors (input byte i is
+		// BLAKE3 matches the official test vectors (input byte i is
 		// i mod 251), fed in two uneven pieces across chunk edges, and for a file.
 		bool test_blake3( ) {
+			// the official vectors: an input size and its hash.
 			struct vector_t {
 				std::size_t m_size;
 				const char* m_hash;
@@ -89,11 +94,13 @@ namespace p2sr::tests {
 			    { 102400, "bc3e3d41a1146b069abffad3c0d44860cf664390afce4d9661f7902e7943e085" },
 			};
 
+			// the input they were made from.
 			std::vector< std::uint8_t > input( 102400 );
 
 			for( std::size_t index = 0; index < input.size( ); ++index )
 				input[ index ] = static_cast< std::uint8_t >( index % 251 );
 
+			// each size hashes the same whole and in two pieces.
 			std::size_t passed{ };
 
 			for( const vector_t& vector : vectors ) {
@@ -108,6 +115,7 @@ namespace p2sr::tests {
 				              : 0;
 			}
 
+			// a file hashes like the largest vector; a missing file fails.
 			const TempFolder  folder{ "blake3" };
 			const std::string path = std::string( folder.path( ) ) + "/input.bin";
 			blake3_digest_t   digest{ };
@@ -126,17 +134,21 @@ namespace p2sr::tests {
 		// the job queue runs jobs in the order they were posted, from any
 		// thread, and runs what's left when it stops.
 		bool test_job_queue( ) {
+			// a queue that isn't started refuses jobs.
 			JobQueue           queue;
 			std::vector< int > order;
 			const bool         refused = !queue.post( [ &order ] { order.push_back( -1 ); } );
 			queue.start( );
 
+			// jobs run in the order they were posted.
 			for( int job = 0; job < 50; ++job ) {
 				queue.post( [ &order, job ] { order.push_back( job ); } );
 			}
 
 			queue.flush( );
 			const bool flushed = order.size( ) == 50 && std::is_sorted( order.begin( ), order.end( ) );
+
+			// stopping runs what is left, and nothing is taken after it.
 			queue.post( [ &order ] { order.push_back( 50 ); } );
 			queue.stop( );
 			const bool stopped = order.size( ) == 51 && order.back( ) == 50 && !queue.running( ) &&
@@ -148,9 +160,10 @@ namespace p2sr::tests {
 			return refused && flushed && stopped;
 		}
 
-		// SHA-256 (#979) matches FIPS 180-4's examples, whole or fed in
+		// SHA-256 matches FIPS 180-4's examples, whole or fed in
 		// uneven pieces across block edges, and for a file.
 		bool test_sha256( ) {
+			// the published examples.
 			const std::string two_blocks = "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
 			const std::string million( 1000000, 'a' );
 			const bool        known =
@@ -161,6 +174,7 @@ namespace p2sr::tests {
 			    sha256_hex( million.data( ), million.size( ) ) ==
 			        "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0";
 
+			// the same bytes fed in growing pieces.
 			Sha256      pieces;
 			std::size_t done{ };
 			for( std::size_t size = 1; done < million.size( ); size = size * 3 + 1 ) {
@@ -172,6 +186,7 @@ namespace p2sr::tests {
 
 			const bool streamed = sha256_hex( pieces.finish( ) ) == sha256_hex( million.data( ), million.size( ) );
 
+			// a file, and a missing one.
 			const TempFolder  folder{ "sha256" };
 			const std::string path = std::string( folder.path( ) ) + "/abc.bin";
 			std::string       hex;
@@ -185,6 +200,7 @@ namespace p2sr::tests {
 		bool test_feature_table( ) {
 			static_assert( std::size( feature_table ) == feature_count );
 
+			// every row is named, described and in range.
 			for( std::size_t index = 0; index < feature_count; ++index ) {
 				const feature_info_t& info = feature_table[ index ];
 				if( !info.m_name || !info.m_name[ 0 ] || !info.m_help || !info.m_help[ 0 ] )
@@ -197,8 +213,8 @@ namespace p2sr::tests {
 					if( std::strcmp( feature_table[ other ].m_name, info.m_name ) == 0 )
 						return false;
 
-				// verifiers approved every performance fix after #580; the ones
-				// added since are allowed with the client's proof (#1169).
+				// verifiers approved the first performance fixes; the ones added since are allowed with the client's
+				// proof.
 				if( info.m_group == feature_group_t::performance && info.m_run_status != run_status_t::allowed )
 					return false;
 
@@ -212,6 +228,7 @@ namespace p2sr::tests {
 		// practice-only features never act in run mode, and the badge shows the
 		// strictest active status.
 		bool test_run_status( ) {
+			// every row off and available.
 			feature_values_t values{ };
 			feature_flags_t  available{ };
 			values.fill( 0 );
@@ -220,6 +237,7 @@ namespace p2sr::tests {
 			if( strictest_run_status( values, available, run_mode_t::run ) != run_status_t::allowed )
 				return false;
 
+			// noclip acts in Practice only.
 			values[ static_cast< std::size_t >( feature_t::noclip ) ] = 1;
 
 			if( feature_active( feature_t::noclip, 1, true, run_mode_t::run ) ||
@@ -230,27 +248,27 @@ namespace p2sr::tests {
 			    strictest_run_status( values, available, run_mode_t::practice ) != run_status_t::practice_only )
 				return false;
 
-			// the performance fixes are allowed (#580).
+			// the performance fixes are allowed.
 			values[ static_cast< std::size_t >( feature_t::frame_limiter ) ] = 1;
 
 			if( strictest_run_status( values, available, run_mode_t::run ) != run_status_t::allowed )
 				return false;
 
-			// and so is Newer DXVK (#720).
+			// and so is Newer DXVK.
 			values[ static_cast< std::size_t >( feature_t::newer_dxvk ) ] = 1;
 
 			if( feature_info( feature_t::newer_dxvk ).m_run_status != run_status_t::allowed ||
 			    strictest_run_status( values, available, run_mode_t::run ) != run_status_t::allowed )
 				return false;
 
-			// and no shadows on the portal gun (#769).
+			// and no shadows on the portal gun.
 			values[ static_cast< std::size_t >( feature_t::no_viewmodel_shadow ) ] = 1;
 
 			if( feature_info( feature_t::no_viewmodel_shadow ).m_run_status != run_status_t::allowed ||
 			    strictest_run_status( values, available, run_mode_t::run ) != run_status_t::allowed )
 				return false;
 
-			// modpacks load in runs too, and are approved (#1455).
+			// modpacks load in runs too, and are approved.
 			values[ static_cast< std::size_t >( feature_t::modpacks ) ] = 1;
 
 			if( feature_info( feature_t::modpacks ).m_run_status != run_status_t::allowed ||
@@ -263,21 +281,26 @@ namespace p2sr::tests {
 			return strictest_run_status( values, available, run_mode_t::run ) == run_status_t::allowed;
 		}
 
-		// a rate below a row's Run mode minimum is off in Run mode and works in
-		// Practice (#580: shadow_depth_fps is legal only at 0 or 30 and up;
-		// #1011: so is partner_view_fps).
+		// a rate below a row's Run mode minimum is off in Run mode and works in Practice (shadow_depth_fps is legal
+		// only at 0 or 30 and up, and so is partner_view_fps).
 		bool test_run_minimum( ) {
 			feature_values_t values{ };
 			feature_flags_t  available{ };
 			values.fill( 0 );
 			available.fill( true );
 			values[ static_cast< std::size_t >( feature_t::shadow_depth_fps ) ] = 1;
+
+			// shadow_depth_fps: off below 30 in Run mode.
 			const bool low_off = !feature_active( feature_t::shadow_depth_fps, 1, true, run_mode_t::run ) &&
 			                     !feature_active( feature_t::shadow_depth_fps, 29, true, run_mode_t::run ) &&
 			                     strictest_run_status( values, available, run_mode_t::run ) == run_status_t::allowed;
+
+			// on from 30, and at any rate in Practice.
 			const bool legal_on = feature_active( feature_t::shadow_depth_fps, 30, true, run_mode_t::run ) &&
 			                      feature_active( feature_t::shadow_depth_fps, 1000, true, run_mode_t::run ) &&
 			                      feature_active( feature_t::shadow_depth_fps, 1, true, run_mode_t::practice );
+
+			// partner_view_fps has the same minimum.
 			const bool partner = !feature_active( feature_t::partner_view_fps, 1, true, run_mode_t::run ) &&
 			                     !feature_active( feature_t::partner_view_fps, 29, true, run_mode_t::run ) &&
 			                     feature_active( feature_t::partner_view_fps, 30, true, run_mode_t::run ) &&
@@ -329,6 +352,7 @@ namespace p2sr::tests {
 			static_assert( std::is_trivially_copyable_v< frame_event_t > );
 			static_assert( std::size( event_names ) == event_count );
 
+			// two listeners; adding one twice is refused.
 			Events    events;
 			counter_t first;
 			counter_t second;
@@ -338,6 +362,7 @@ namespace p2sr::tests {
 			    events.add_listener< level_start_event_t >( &count_level_start, &first ) )
 				return false;
 
+			// a third that removes itself the first time it hears.
 			self_removing_t once{ &events, 0 };
 			if( !events.add_listener< level_start_event_t >( &remove_self, &once ) )
 				return false;
@@ -354,6 +379,7 @@ namespace p2sr::tests {
 			if( first.m_calls != 2 || events.listener_count( event_t::level_start ) != 2 )
 				return false;
 
+			// a removed listener hears nothing more.
 			events.remove_listeners( &first );
 			events.dispatch( level_start_event_t{ "sp_a1_intro1", 45 } );
 
@@ -370,6 +396,7 @@ namespace p2sr::tests {
 			if( added != Events::max_listeners - 1 )
 				return false;
 
+			// an event is unavailable until something says otherwise.
 			if( events.available( event_t::entity_input ) )
 				return false;
 
@@ -400,7 +427,7 @@ namespace p2sr::tests {
 		}
 
 		// whether a client started without install problems. Newer DXVK is on
-		// by default (#424), and next to the tests there is no bundled DXVK:
+		// by default, and next to the tests there is no bundled DXVK:
 		// that one problem is expected.
 		bool clean_start( const std::vector< std::string >& errors ) {
 			return std::all_of( errors.begin( ), errors.end( ), []( const std::string& error ) {
@@ -409,39 +436,43 @@ namespace p2sr::tests {
 			} );
 		}
 
+		// a client on a new folder creates it and starts a store session.
+		bool fresh_client_starts( const std::filesystem::path& root ) {
+			namespace fs = std::filesystem;
+
+			// on the heap: two clients don't fit the test's stack together.
+			const auto        fresh  = std::make_unique< Client >( );
+			const std::string folder = ( root / "data" ).u8string( );
+			skip_trigger_update( folder );
+			const bool ok = fresh->startup( { folder.c_str( ), false, false } ) && clean_start( fresh->errors( ) ) &&
+			                fs::is_directory( root / "data" );
+
+			// a started client has a store session; cached_response waits
+			// for the queued session write to land.
+			std::string     body;
+			std::int64_t    fetched_at{ };
+			session_stats_t session{ };
+			fresh->store( ).cached_response( "flush", body, fetched_at );
+			const bool in_session = fresh->store( ).session( session ) && session.m_started_at > 0 &&
+			                        session.m_attempts == 0;
+			fresh->shutdown( );
+
+			return in_session && ok;
+		}
+
 		// a client starts only with a user data folder, creates it, lists
 		// failed installs in p2sr_status, refuses to enable what didn't
 		// install, and fires mode_changed.
 		bool test_client_lifecycle( ) {
 			namespace fs = std::filesystem;
-			std::error_code  error;
+			std::error_code error;
+
+			// a folder to hold the user data.
 			const TempFolder temp{ "client" };
 			const fs::path   root = fs::u8path( temp.file( "client" ) );
 
-			{
-				// on the heap: two clients don't fit the test's stack together.
-				const auto        fresh  = std::make_unique< Client >( );
-				const std::string folder = ( root / "data" ).u8string( );
-				skip_trigger_update( folder );
-				const bool ok = fresh->startup( { folder.c_str( ), false, false } ) &&
-				                clean_start( fresh->errors( ) ) && fs::is_directory( root / "data" );
-
-				// a started client has a store session; cached_response waits
-				// for the queued session write to land.
-				std::string     body;
-				std::int64_t    fetched_at{ };
-				session_stats_t session{ };
-				fresh->store( ).cached_response( "flush", body, fetched_at );
-				const bool in_session = fresh->store( ).session( session ) && session.m_started_at > 0 &&
-				                        session.m_attempts == 0;
-				fresh->shutdown( );
-
-				if( !in_session )
-					return false;
-
-				if( !ok )
-					return false;
-			}
+			if( !fresh_client_starts( root ) )
+				return false;
 
 			// a user data path that is a file can't hold anything, so the
 			// failure must be listed.
@@ -450,6 +481,7 @@ namespace p2sr::tests {
 			write_file( blocker.u8string( ), std::string( 1, '\0' ) );
 			const std::string blocked = blocker.u8string( );
 
+			// no folder at all fails; a blocked one starts and lists errors.
 			Client client;
 
 			if( client.startup( { nullptr, false, false } ) || client.started( ) )
@@ -461,6 +493,7 @@ namespace p2sr::tests {
 			if( client.errors( ).empty( ) )
 				return false;
 
+			// the status names them.
 			std::string status;
 			client.print_status( &collect_line, &status );
 
@@ -468,19 +501,19 @@ namespace p2sr::tests {
 			    status.find( "frame_limiter" ) == std::string::npos )
 				return false;
 
+			// a row that didn't install takes 0 only; a value out of range is refused.
 			if( client.set_feature( feature_t::frame_limiter, 1 ) ||
 			    !client.set_feature( feature_t::frame_limiter, 0 ) ||
 			    client.set_feature( feature_t::partner_view_fps, 1001 ) )
 				return false;
 
-			// the boards install without asking anything (#102), and their
-			// row is allowed in run mode. modpacks, on by default, await
-			// approval (#415) but count only while one is mounted (#464):
-			// none is, so the run status stays allowed with their row on.
+			// the boards install without asking, allowed in run mode. modpacks, on by default, await approval but count
+			// only while one is mounted: none is, so the run status stays allowed.
 			if( !client.feature_active( feature_t::modpacks ) || !client.feature_active( feature_t::leaderboards ) ||
 			    client.run_status( ) != run_status_t::allowed )
 				return false;
 
+			// a change of mode fires once.
 			counter_t modes;
 			client.events( ).add_listener< mode_changed_event_t >( &count_mode_change, &modes );
 			client.set_mode( run_mode_t::practice );
@@ -489,6 +522,7 @@ namespace p2sr::tests {
 			if( modes.m_calls != 1 || modes.m_last_tick != static_cast< std::int32_t >( run_mode_t::practice ) )
 				return false;
 
+			// shutting down twice is harmless.
 			client.shutdown( );
 			client.shutdown( );
 
@@ -498,6 +532,7 @@ namespace p2sr::tests {
 		// p2sr_feature lists, describes and sets rows from the client, with
 		// or without the performance fixes.
 		bool test_client_feature_command( ) {
+			// a started client.
 			const TempFolder  temp{ "client_feature" };
 			const std::string folder = temp.file( "data" );
 			Client            client;
@@ -506,6 +541,7 @@ namespace p2sr::tests {
 			    !client.feature_available( feature_t::cm_timer ) )
 				return false;
 
+			// no name lists the rows.
 			std::string list;
 			client.feature_command( 1, "", "", &collect_line, &list );
 
@@ -513,6 +549,7 @@ namespace p2sr::tests {
 			    list.find( "says what one does" ) == std::string::npos )
 				return false;
 
+			// a name describes that row.
 			std::string one;
 			client.feature_command( 2, "cm_timer", "", &collect_line, &one );
 
@@ -520,6 +557,7 @@ namespace p2sr::tests {
 			    std::string::npos )
 				return false;
 
+			// a value sets it.
 			std::string set;
 			client.feature_command( 3, "cm_timer", "0", &collect_line, &set );
 
@@ -541,14 +579,14 @@ namespace p2sr::tests {
 			       refused.find( "frame_limiter is unavailable" ) != std::string::npos;
 		}
 
-		// newer_dxvk (#383): its saved setting loads the bundled DXVK at start.
-		// next to the tests there is none, so the game's own would run: the
-		// row stays off and switchable, p2sr_status says why, and the badge
-		// stays legal. switching it later only changes the next start.
+		// newer_dxvk: next to the tests there is no bundled DXVK, so the row stays off and switchable, p2sr_status says
+		// why, and the badge stays legal. switching it later only changes the next start.
 		bool test_client_newer_dxvk( ) {
+			// a saved config with the row on.
 			const TempFolder temp{ "client_dxvk" };
 			write_file( temp.file( config_file_name ), "version = 2\nfeature_newer_dxvk = 1\n" );
 
+			// loading the bundled DXVK fails and says which file.
 			std::string problem;
 
 			if( boot::load_bundled_dxvk( temp.path( ), problem ) ||
@@ -563,7 +601,7 @@ namespace p2sr::tests {
 				    !settings::FeatureSettings::listed( feature_t::newer_dxvk ) )
 					return false;
 
-				// modpacks count only while one is mounted (#464): only newer_dxvk counts here.
+				// modpacks count only while one is mounted: only newer_dxvk counts here.
 				if( client.feature( feature_t::newer_dxvk ) != 0 ||
 				    !client.feature_available( feature_t::newer_dxvk ) ||
 				    client.run_status( ) != run_status_t::allowed )
@@ -596,18 +634,20 @@ namespace p2sr::tests {
 			       text.find( "feature_newer_dxvk" ) == std::string::npos;
 		}
 
-		// #1068: the client's chat has no row; a saved file that still has the
-		// old switch off loads, and the chat is the client's all the same.
+		// the client's chat has no row; a saved file that still has the old switch off loads, and the chat is the
+		// client's all the same.
 		bool test_client_chat_always( ) {
 			const TempFolder temp{ "client_chat_always" };
 			skip_trigger_update( temp.path( ) );
 			write_file( temp.file( config_file_name ), "version = 2\nfeature_chat_takeover = 0\n" );
 
+			// the client starts.
 			Client client;
 
 			if( !client.startup( { temp.path( ), false, false } ) )
 				return false;
 
+			// no row and no setting, and the chat is on.
 			const bool ok = !settings::FeatureSettings::listed( feature_t::chat_takeover ) &&
 			                client.config( ).find( "feature_chat_takeover" ) == invalid_setting &&
 			                client.feature( feature_t::chat_takeover ) == 1 &&
@@ -617,10 +657,8 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// #1088: a tool that does nothing until the player uses it (a bind, a
-		// key or a button) has no on/off row. a saved file that still has an
-		// old switch off loads, the tool stays at its default, Run mode keeps
-		// the practice ones off, and p2sr_status still lists every one.
+		// a tool that does nothing until the player uses it has no on/off row: an old saved switch leaves it at its
+		// default, Run mode keeps the practice ones off, and p2sr_status lists every one.
 		bool test_client_invoked_tools_no_row( ) {
 			const TempFolder temp{ "client_invoked_tools" };
 			skip_trigger_update( temp.path( ) );
@@ -632,13 +670,9 @@ namespace p2sr::tests {
 			if( !client.startup( { temp.path( ), false, false } ) )
 				return false;
 
+			// the client starts in Run mode.
 			std::string status;
-			client.print_status(
-			    []( void* context, const char* line ) {
-				    *static_cast< std::string* >( context ) += line;
-				    *static_cast< std::string* >( context ) += '\n';
-			    },
-			    &status );
+			client.print_status( &collect_line, &status );
 			bool ok = client.mode( ) == run_mode_t::run;
 
 			for( const feature_t which : { feature_t::savestates, feature_t::teleports, feature_t::noclip,
@@ -646,32 +680,31 @@ namespace p2sr::tests {
 			                               feature_t::trigger_editor, feature_t::recorded_partner } ) {
 				char name[ 48 ];
 				std::snprintf( name, sizeof( name ), "feature_%s", feature_info( which ).m_name );
-				ok = ok && !settings::FeatureSettings::listed( which ) &&
-				     client.config( ).find( name ) == invalid_setting &&
-				     client.feature( which ) == feature_info( which ).m_default && !client.feature_active( which ) &&
-				     status.find( std::string( "   " ) + feature_info( which ).m_name + " " ) != std::string::npos;
+				if( !( !settings::FeatureSettings::listed( which ) &&
+				       client.config( ).find( name ) == invalid_setting &&
+				       client.feature( which ) == feature_info( which ).m_default && !client.feature_active( which ) &&
+				       status.find( std::string( "   " ) + feature_info( which ).m_name + " " ) != std::string::npos ) )
+					return false;
 			}
 
 			// the switches that change something on their own stay.
-			ok = ok && settings::FeatureSettings::listed( feature_t::trigger_view ) &&
-			     settings::FeatureSettings::listed( feature_t::funnel_into_portals ) &&
-			     settings::FeatureSettings::listed( feature_t::prevent_ehm ) &&
-			     settings::FeatureSettings::listed( feature_t::pb_ghost );
+			if( !( settings::FeatureSettings::listed( feature_t::trigger_view ) &&
+			       settings::FeatureSettings::listed( feature_t::funnel_into_portals ) &&
+			       settings::FeatureSettings::listed( feature_t::prevent_ehm ) &&
+			       settings::FeatureSettings::listed( feature_t::pb_ghost ) ) )
+				return false;
 			client.shutdown( );
 
 			return ok;
 		}
 
-		// #424: Settings lists player choices only. what the client keeps for
-		// itself (the menu's last chamber, the Practice screen's last map, the
-		// Steam ID the boards follow, the kept FPS cap) and the boards'
-		// address are off the list under their new names, nothing is left
-		// under the old ones, and Newer DXVK is on by default.
+		// Settings lists player choices only: what the client keeps for itself and the boards' address are off the list
+		// under their new names, and Newer DXVK is on by default.
 		bool test_client_settings_rows( ) {
 			const TempFolder temp{ "client_settings_rows" };
 			skip_trigger_update( temp.path( ) );
 
-			// a removed row's saved value (#1240) loads without a problem and
+			// a removed row's saved value loads without a problem and
 			// is kept in the file, unread.
 			write_file( temp.file( config_file_name ), "version = 2\nfeature_load_progress_fps = 4\n" );
 
@@ -715,7 +748,7 @@ namespace p2sr::tests {
 			return rows && on && kept;
 		}
 
-		// the Client saves the settings (#1351): a change is written at the
+		// the Client saves the settings: a change is written at the
 		// next once-a-second housekeeping tick, with no save of its own, never
 		// on a single frame, and what is still unsaved at shutdown lands.
 		bool test_client_saves_settings( ) {
@@ -723,6 +756,7 @@ namespace p2sr::tests {
 			skip_trigger_update( temp.path( ) );
 			bool ok{ };
 			{
+				// a started client, and a way to give it frames.
 				Client client;
 
 				if( !client.startup( { temp.path( ), false, false } ) )
@@ -738,19 +772,24 @@ namespace p2sr::tests {
 				// one frame: nothing written yet; the change is still to save.
 				ok = config.set_toggle( setting, true );
 				frame( 0.016f );
-				ok = ok && config.save( );
+				if( !( config.save( ) ) )
+					return false;
 
 				// a second of frames: the tick saved it, nothing is left.
-				ok = ok && config.set_toggle( setting, false ) && config.set_toggle( setting, true );
+				if( !( config.set_toggle( setting, false ) && config.set_toggle( setting, true ) ) )
+					return false;
 				frame( 0.5f );
 				frame( 0.6f );
-				ok = ok && !config.save( );
+				if( !( !config.save( ) ) )
+					return false;
 
 				// a change the tick hasn't reached goes with the shutdown.
-				ok = ok && config.set_integer( config.find( "console_height" ), 60 );
+				if( !( config.set_integer( config.find( "console_height" ), 60 ) ) )
+					return false;
 				client.shutdown( );
 			}
 
+			// the file has both changes.
 			const std::string text = read_text( temp.file( settings_file_name ) );
 			return ok && text.find( "console_details = on" ) != std::string::npos &&
 			       text.find( "console_height = 60" ) != std::string::npos;
@@ -759,6 +798,7 @@ namespace p2sr::tests {
 		// a line settings.ini can't read is skipped, the others load, and the
 		// log and p2sr_status name it, with the copy of the file kept.
 		bool test_client_skipped_setting_line( ) {
+			// a settings file with one bad line.
 			const TempFolder temp{ "client_skipped_line" };
 			skip_trigger_update( temp.path( ) );
 			write_file( temp.file( settings_file_name ), "version = 3\nnot a line\nconsole_details = on\n" );
@@ -767,6 +807,7 @@ namespace p2sr::tests {
 			if( !client.startup( { temp.path( ), false, false } ) )
 				return false;
 
+			// the good line loaded and the bad one is reported.
 			std::string status;
 			client.print_status( &collect_line, &status );
 			const bool ok = client.config( ).toggle( client.config( ).find( "console_details" ) ) &&
@@ -777,7 +818,7 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// Console > Show client details (#1036): a Console row, off in a fresh
+		// Console > Show client details: a Console row, off in a fresh
 		// config, and the console's detail gate follows it both ways.
 		bool test_client_console_details( ) {
 			const TempFolder temp{ "client_console_details" };
@@ -787,11 +828,14 @@ namespace p2sr::tests {
 			if( !client.startup( { temp.path( ), false, false } ) )
 				return false;
 
+			// the row and its setting.
 			Config&               config  = client.config( );
 			const setting_id_t    setting = config.find( "console_details" );
 			const setting_info_t* info    = config.info( setting );
 			const bool            row     = info && info->m_type == setting_type_t::toggle &&
 			                 std::strcmp( info->m_section, "Console" ) == 0 && settings::SettingsModel::listed( *info );
+
+			// the gate follows it off, on and off again.
 			const bool off  = !config.toggle( setting ) && !console_details( );
 			const bool on   = config.set_toggle( setting, true ) && console_details( );
 			const bool back = config.set_toggle( setting, false ) && !console_details( );
@@ -800,42 +844,43 @@ namespace p2sr::tests {
 			return row && off && on && back;
 		}
 
-		// the practice trigger view is off in a fresh config (#807), and a
-		// config that has it on starts it off again: it is a session row (#1079).
+		// the trigger view's switch with this config file: 1 or 0, and -1 when it can't be told.
+		int trigger_view_default( const char* file ) {
+			const TempFolder temp{ "client_trigger_view" };
+			skip_trigger_update( temp.path( ) );
+
+			if( file )
+				write_file( temp.file( config_file_name ), file );
+
+			Client client;
+
+			if( !client.startup( { temp.path( ), false, false } ) )
+				return -1;
+
+			const Config&         config = client.config( );
+			const setting_id_t    id     = config.find( "feature_trigger_view" );
+			const setting_info_t* info   = config.info( id );
+			const int             on     = info && info->m_default == 0.0 ? ( config.toggle( id ) ? 1 : 0 ) : -1;
+			client.shutdown( );
+
+			return on;
+		}
+
+		// the practice trigger view is off in a fresh config, and a
+		// config that has it on starts it off again: it is a session row.
 		bool test_client_trigger_view_default( ) {
-			const auto view_on = []( const char* file ) {
-				const TempFolder temp{ "client_trigger_view" };
-				skip_trigger_update( temp.path( ) );
-
-				if( file )
-					write_file( temp.file( config_file_name ), file );
-
-				Client client;
-
-				if( !client.startup( { temp.path( ), false, false } ) )
-					return -1;
-
-				const Config&         config = client.config( );
-				const setting_id_t    id     = config.find( "feature_trigger_view" );
-				const setting_info_t* info   = config.info( id );
-				const int             on     = info && info->m_default == 0.0 ? ( config.toggle( id ) ? 1 : 0 ) : -1;
-				client.shutdown( );
-
-				return on;
-			};
 
 			const bool fresh = default_features( )[ static_cast< std::size_t >( feature_t::trigger_view ) ] == 0 &&
-			                   view_on( nullptr ) == 0;
-			const bool kept = view_on( "version = 2\nfeature_trigger_view = 1\n" ) == 0;
+			                   trigger_view_default( nullptr ) == 0;
+			const bool kept = trigger_view_default( "version = 2\nfeature_trigger_view = 1\n" ) == 0;
 
 			return fresh && kept;
 		}
 
-		// the client wires the challenge mode run: the timer follows the
-		// bridge's cm_timer events, the map's trigger set loads with the map
-		// and splits that timer, a broken set is reported, and the HUD, menu
-		// and settings rows are up when the UI documents are there.
+		// the client wires the challenge mode run: the timer follows cm_timer events, the map's trigger set loads and
+		// splits it, a broken set is reported, and HUD, menu and settings rows come up with their documents.
 		bool test_client_challenge_run( ) {
+			// a user trigger set for one map and a broken one for another.
 			const TempFolder temp{ "client_run" };
 			std::error_code  error;
 			std::filesystem::create_directories( std::filesystem::u8path( temp.file( "triggers/user" ) ), error );
@@ -846,6 +891,7 @@ namespace p2sr::tests {
 			write_file( temp.file( "triggers/user/sp_a1_intro4.triggers.json" ), "{ not json" );
 			skip_trigger_update( temp.path( ) );
 
+			// the client starts with the run features active.
 			Client client;
 
 			if( !client.startup( { temp.path( ), false, false } ) || !clean_start( client.errors( ) ) )
@@ -857,6 +903,7 @@ namespace p2sr::tests {
 					return false;
 			}
 
+			// a challenge run on the good map: start, one split, stop.
 			Events&      events = client.events( );
 			game_state_t state{ };
 			state.m_interval_per_tick = 1.0f / 60.0f;
@@ -874,6 +921,7 @@ namespace p2sr::tests {
 			std::string finished;
 			client.print_status( &collect_line, &finished );
 
+			// then the map with the broken set.
 			events.dispatch( map_loaded_event_t{ "sp_a1_intro4" } );
 			std::string broken;
 			client.print_status( &collect_line, &broken );
@@ -885,62 +933,102 @@ namespace p2sr::tests {
 			       broken.find( "sp_a1_intro4.triggers.json: " ) != std::string::npos;
 		}
 
-		// the load delay waits only in coop and lasts one coop session (#1468):
+		// how long the client takes over a map's load.
+		std::chrono::steady_clock::duration time_map_load( Client& client, const char* map ) {
+			const auto start = std::chrono::steady_clock::now( );
+			client.events( ).dispatch( map_loaded_event_t{ map } );
+
+			return std::chrono::steady_clock::now( ) - start;
+		}
+
+		// one frame with the player in this coop role.
+		void coop_frame( Client& client, game_state_t& state, coop_role_t role ) {
+			state.m_coop_role = role;
+			client.events( ).dispatch( frame_event_t{ 1, 1.0f / 60.0f, &state } );
+		}
+
+		// the load delay waits only in coop and lasts one coop session:
 		// a single player load doesn't wait; a coop load waits, a level change
 		// or restart keeps it, and the session's end sets it back to 0.
 		bool test_client_load_delay_session( ) {
 			const TempFolder temp{ "client_load_delay" };
 			skip_trigger_update( temp.path( ) );
+
+			// a started client.
 			Client client;
 
 			if( !client.startup( { temp.path( ), false, false } ) ||
 			    !client.feature_available( feature_t::load_delay ) )
 				return false;
 
-			const auto load = [ &client ]( const char* map ) {
-				const auto start = std::chrono::steady_clock::now( );
-				client.events( ).dispatch( map_loaded_event_t{ map } );
-
-				return std::chrono::steady_clock::now( ) - start;
-			};
-
 			game_state_t state{ };
-			const auto   frame = [ &client, &state ]( coop_role_t role ) {
-                state.m_coop_role = role;
-                client.events( ).dispatch( frame_event_t{ 1, 1.0f / 60.0f, &state } );
-			};
 
 			constexpr std::chrono::milliseconds wait{ 400 };
 
 			// the bridge hears map loads: the first frame keeps the feature.
 			client.events( ).set_available( event_t::map_loaded, true );
 
-			bool ok = client.set_feature( feature_t::load_delay, 400 ) && load( "sp_a1_intro3" ) < wait;
+			bool ok = client.set_feature( feature_t::load_delay, 400 ) &&
+			          time_map_load( client, "sp_a1_intro3" ) < wait;
 
 			// a coop session starts: the value from before it is gone.
-			frame( coop_role_t::host );
-			ok = ok && client.feature( feature_t::load_delay ) == 0 &&
-			     client.set_feature( feature_t::load_delay, 400 ) && load( "mp_coop_doors" ) >= wait;
-			frame( coop_role_t::host );
-			ok = ok && load( "mp_coop_doors" ) >= wait && client.feature( feature_t::load_delay ) == 400;
+			coop_frame( client, state, coop_role_t::host );
+			if( !( client.feature( feature_t::load_delay ) == 0 && client.set_feature( feature_t::load_delay, 400 ) &&
+			       time_map_load( client, "mp_coop_doors" ) >= wait ) )
+				return false;
+			coop_frame( client, state, coop_role_t::host );
+			if( !( time_map_load( client, "mp_coop_doors" ) >= wait &&
+			       client.feature( feature_t::load_delay ) == 400 ) )
+				return false;
 
 			// the client leaves the session (disconnect, Exit to menu, the partner's return to the lobby).
-			frame( coop_role_t::none );
-			ok = ok && client.feature( feature_t::load_delay ) == 0 && load( "mp_coop_doors" ) < wait;
+			coop_frame( client, state, coop_role_t::none );
+			if( !( client.feature( feature_t::load_delay ) == 0 && time_map_load( client, "mp_coop_doors" ) < wait ) )
+				return false;
 			client.shutdown( );
 
 			return ok;
 		}
 
-		// a Run mode attempt keeps the Crosshair section across its maps
-		// (#1375): Wakeup's value by place doesn't come in and the rows stay
-		// locked at the menu between maps; the attempt's end at the menu
-		// frees them, and outside an attempt the next map's value comes.
+		// one frame at this tick.
+		void frame_at( Events& events, game_state_t& state, std::uint64_t& frame, std::int32_t tick ) {
+			state.m_tick = tick;
+			events.dispatch( frame_event_t{ ++frame, 1.0f / 60.0f, &state } );
+		}
+
+		// the map loads and its level starts at this tick.
+		void load_map( Events& events, game_state_t& state, std::uint64_t& frame, const char* map, std::int32_t tick ) {
+			copy_text( state.m_map, map );
+			events.dispatch( map_loaded_event_t{ map } );
+			events.dispatch( level_start_event_t{ map, tick } );
+			frame_at( events, state, frame, tick );
+		}
+
+		// the level ends at this tick and the map is gone.
+		void end_level( Events& events, game_state_t& state, std::uint64_t& frame, std::int32_t tick ) {
+			frame_at( events, state, frame, tick );
+			events.dispatch( level_end_event_t{ state.m_map, tick } );
+			state.m_map[ 0 ] = '\0';
+		}
+
+		// whether p2sr_status shows a full game attempt running.
+		bool attempt_running( const Client& client ) {
+			std::string status;
+			client.print_status( &collect_line, &status );
+
+			return status.find( "fullgame: " ) != std::string::npos &&
+			       status.find( ", running, " ) != std::string::npos;
+		}
+
+		// a Run mode attempt keeps the Crosshair section across its maps: per place values don't come in and the rows
+		// stay locked between maps; the attempt's end at the menu frees them.
 		bool test_client_crosshair_attempt( ) {
 			const TempFolder temp{ "client_crosshair_attempt" };
 			skip_trigger_update( temp.path( ) );
 			write_file( temp.file( settings_file_name ),
 			            "version = 3\nfeature_crosshair_pixels = 32\nfeature_crosshair_pixels @ sp_a1_wakeup = 48\n" );
+
+			// a size of 32, and 48 on Wakeup.
 			Client client;
 
 			if( !client.startup( { temp.path( ), false, false } ) )
@@ -955,58 +1043,41 @@ namespace p2sr::tests {
 			game_state_t state{ };
 			state.m_interval_per_tick = 1.0f / 60.0f;
 			std::uint64_t frame{ };
-			const auto    at = [ & ]( std::int32_t tick ) {
-                state.m_tick = tick;
-                events.dispatch( frame_event_t{ ++frame, 1.0f / 60.0f, &state } );
-			};
-
-			const auto load = [ & ]( const char* map, std::int32_t tick ) {
-				copy_text( state.m_map, map );
-				events.dispatch( map_loaded_event_t{ map } );
-				events.dispatch( level_start_event_t{ map, tick } );
-				at( tick );
-			};
-
-			const auto running = [ & ] {
-				std::string status;
-				client.print_status( &collect_line, &status );
-
-				return status.find( "fullgame: " ) != std::string::npos &&
-				       status.find( ", running, " ) != std::string::npos;
-			};
-
-			const auto end = [ & ]( std::int32_t tick ) {
-				at( tick );
-				events.dispatch( level_end_event_t{ state.m_map, tick } );
-				state.m_map[ 0 ] = '\0';
-			};
 
 			// the attempt starts on its first map and changes to Wakeup.
-			load( "sp_a1_intro1", 100 );
+			load_map( events, state, frame, "sp_a1_intro1", 100 );
 			events.dispatch( entity_input_event_t{ "camera_intro", "logic_relay", "TeleportToView", "", 200 } );
-			at( 260 );
-			ok = ok && running( ) && client.feature( feature_t::crosshair_pixels ) == 32;
-			end( 300 );
-			ok = ok && !client.set_feature( feature_t::crosshair_pixels, 0 );
-			load( "sp_a1_wakeup", 400 );
-			ok = ok && running( ) && client.feature( feature_t::crosshair_pixels ) == 32 &&
-			     !client.set_feature( feature_t::crosshair_pixels, 0 );
+			frame_at( events, state, frame, 260 );
+			if( !( attempt_running( client ) && client.feature( feature_t::crosshair_pixels ) == 32 ) )
+				return false;
+			end_level( events, state, frame, 300 );
+			if( !( !client.set_feature( feature_t::crosshair_pixels, 0 ) ) )
+				return false;
+			load_map( events, state, frame, "sp_a1_wakeup", 400 );
+			if( !( attempt_running( client ) && client.feature( feature_t::crosshair_pixels ) == 32 &&
+			       !client.set_feature( feature_t::crosshair_pixels, 0 ) ) )
+				return false;
 
 			// left to the menu, still in the attempt; coming back to its first
 			// map ends it as a reset, and the rows are free after that map.
-			end( 500 );
-			ok = ok && running( ) && client.feature( feature_t::crosshair_pixels ) == 32 &&
-			     !client.set_feature( feature_t::crosshair_pixels, 0 );
-			load( "sp_a1_intro1", 600 );
-			ok = ok && !running( );
-			end( 700 );
-			ok = ok && client.set_feature( feature_t::crosshair_pixels, 0 ) && config.set_integer( scale, 32 );
+			end_level( events, state, frame, 500 );
+			if( !( attempt_running( client ) && client.feature( feature_t::crosshair_pixels ) == 32 &&
+			       !client.set_feature( feature_t::crosshair_pixels, 0 ) ) )
+				return false;
+			load_map( events, state, frame, "sp_a1_intro1", 600 );
+			if( attempt_running( client ) )
+				return false;
+			end_level( events, state, frame, 700 );
+			if( !( client.set_feature( feature_t::crosshair_pixels, 0 ) && config.set_integer( scale, 32 ) ) )
+				return false;
 
 			// outside an attempt Wakeup's value comes in.
-			load( "sp_a1_wakeup", 800 );
-			ok = ok && client.feature( feature_t::crosshair_pixels ) == 48;
-			end( 900 );
-			ok = ok && client.feature( feature_t::crosshair_pixels ) == 32;
+			load_map( events, state, frame, "sp_a1_wakeup", 800 );
+			if( !( client.feature( feature_t::crosshair_pixels ) == 48 ) )
+				return false;
+			end_level( events, state, frame, 900 );
+			if( !( client.feature( feature_t::crosshair_pixels ) == 32 ) )
+				return false;
 			client.shutdown( );
 
 			return ok;
@@ -1027,6 +1098,7 @@ namespace p2sr::tests {
 		// the boot step splits its command line the way the MSVC runtime does,
 		// including the backslash and quote rules.
 		bool test_boot_split( ) {
+			// quoted paths and arguments.
 			if( !same_values(
 			        boot::split_command_line(
 			            R"("C:\Client Folder\p2sr.exe" "D:\Steam Library\steamapps\common\Portal 2\portal2.exe" -game portal2 +map "sp a")" ),
@@ -1044,6 +1116,7 @@ namespace p2sr::tests {
 			if( !same_values( boot::split_command_line( R"(  "C:\a\"   x)" ), { R"(C:\a\)", "x" } ) )
 				return false;
 
+			// each argument knows where it sits in the line.
 			const std::vector< boot::argument_t > arguments = boot::split_arguments( R"(-w  640 "-h")" );
 			return same_values( arguments, { "-w", "640", "-h" } ) && arguments[ 1 ].m_begin == 4 &&
 			       arguments[ 2 ].m_end == 12;
@@ -1052,6 +1125,7 @@ namespace p2sr::tests {
 		// the game comes from Steam's %command%; without it every argument is
 		// the game's and nothing else is dropped or reordered.
 		bool test_boot_parse_launch( ) {
+			// Steam's command line: the game, then its arguments.
 			boot::launch_t launch = boot::parse_launch(
 			    R"("C:\Client\p2sr.exe" "D:\Steam Library\steamapps\common\Portal 2\portal2.exe" -game portal2 -steam)" );
 			if( launch.m_game_executable != R"(D:\Steam Library\steamapps\common\Portal 2\portal2.exe)" ||
@@ -1067,6 +1141,7 @@ namespace p2sr::tests {
 			if( !launch.m_game_executable.empty( ) || launch.m_game_arguments != "-windowed  +map \"sp_a1 intro\"" )
 				return false;
 
+			// only portal2.exe counts as the game, and a line may have no arguments.
 			launch = boot::parse_launch( R"("C:\c\p2sr.exe" "C:\other\portal2.exe.bak" -x)" );
 			if( !launch.m_game_executable.empty( ) || launch.m_game_arguments != R"("C:\other\portal2.exe.bak" -x)" )
 				return false;
@@ -1087,6 +1162,7 @@ namespace p2sr::tests {
 		// the client's switches in the game's argv, in any case; a value is
 		// the next argument unless that is missing or another switch.
 		bool test_boot_launch_options( ) {
+			// every switch, some with a value.
 			boot::launch_options_t options = boot::parse_launch_options(
 			    { "portal2.exe", "-game", "portal2", "-p2sr_data", "D:/p2sr data", "-P2SR_Safe", "-p2sr_test",
 			      "C:/tests/smoke.cfg", "-p2sr_ui_test", "-P2SR_No_Focus_Sleep", "+map", "sp_a1_intro1" } );
@@ -1107,6 +1183,7 @@ namespace p2sr::tests {
 		// -novid, -nomenuvid and -vulkan are added once, in front of the user's arguments,
 		// unless already set in any case.
 		bool test_boot_game_command_line( ) {
+			// the switches go in front, unless they are there already.
 			const std::string executable = R"(D:\P 2\portal2.exe)";
 			if( boot::game_command_line( executable, "-game portal2" ) !=
 			    R"("D:\P 2\portal2.exe" -novid -nomenuvid -vulkan -game portal2)" )
@@ -1139,6 +1216,7 @@ namespace p2sr::tests {
 		// the shortcuts start p2sr.exe without portal2.exe (the safe mode one
 		// with -p2sr_safe): the game is found through Steam and still gets -vulkan.
 		bool test_boot_direct_start( ) {
+			// started with no arguments.
 			const std::string executable = R"(D:\P 2\portal2.exe)";
 			boot::launch_t launch = boot::parse_launch( R"("C:\Users\a\AppData\Local\Programs\P2SR Client\p2sr.exe")" );
 			if( !launch.m_game_executable.empty( ) || !launch.m_game_arguments.empty( ) )
@@ -1148,6 +1226,7 @@ namespace p2sr::tests {
 			    R"("D:\P 2\portal2.exe" -novid -nomenuvid -vulkan)" )
 				return false;
 
+			// started in safe mode.
 			launch = boot::parse_launch( R"("C:\P2SR Client\p2sr.exe" -p2sr_safe)" );
 			if( !launch.m_game_executable.empty( ) || launch.m_game_arguments != "-p2sr_safe" )
 				return false;
@@ -1159,6 +1238,7 @@ namespace p2sr::tests {
 		// Linux: the desktop entries run p2sr with no game, so the start script
 		// goes in front; %command% keeps its tools, and the switches follow the game.
 		bool test_boot_linux_command( ) {
+			// with no game, the script goes before the client's switches.
 			std::vector< std::string > command{ };
 			if( boot::linux_game_index( command ) != 0 )
 				return false;
@@ -1174,6 +1254,7 @@ namespace p2sr::tests {
 			                                           "-p2sr_safe" } )
 				return false;
 
+			// with Steam's runtime in front, the game is third.
 			command = { "/steam/runtime/run", "--", "/s/Portal 2/portal2.sh", "-game", "portal2", "-VULKAN" };
 			if( boot::linux_game_index( command ) != 2 )
 				return false;
@@ -1192,6 +1273,7 @@ namespace p2sr::tests {
 		// Steam's library list in the current format (path keys) and the old one
 		// (numbered keys), and the game's folder from its app manifest.
 		bool test_boot_steam_files( ) {
+			// the current format, with a repeated library.
 			const char*                      current = R"("libraryfolders"
 {
 	"0"
@@ -1223,6 +1305,7 @@ namespace p2sr::tests {
 			    folders[ 1 ] != R"(D:\SteamLibrary)" )
 				return false;
 
+			// the old numbered format.
 			const char*                      old         = R"("LibraryFolders"
 {
 	"TimeNextStatsReport"		"1234"
@@ -1235,6 +1318,7 @@ namespace p2sr::tests {
 			    !boot::steam_library_folders( "" ).empty( ) )
 				return false;
 
+			// the manifest: the folder name outside any inner block.
 			const char* manifest = R"("AppState"
 {
 	"appid"		"620"
@@ -1253,6 +1337,7 @@ namespace p2sr::tests {
 
 		// the GetModuleFileName replacement truncates and terminates like the API.
 		bool test_boot_module_path( ) {
+			// a path that fits.
 			char       buffer[ 8 ]{ };
 			bool       truncated{ };
 			const char path[] = "abcdef";
@@ -1261,6 +1346,7 @@ namespace p2sr::tests {
 			    std::strcmp( buffer, "abcdef" ) != 0 )
 				return false;
 
+			// one byte short, and no room at all.
 			if( boot::copy_module_path( path, 6, buffer, 6, truncated ) != 6 || !truncated ||
 			    std::strcmp( buffer, "abcde" ) != 0 )
 				return false;
@@ -1268,6 +1354,7 @@ namespace p2sr::tests {
 			if( boot::copy_module_path( path, 6, buffer, 0, truncated ) != 0 || !truncated )
 				return false;
 
+			// wide text behaves the same.
 			wchar_t wide[ 4 ]{ };
 			return boot::copy_module_path( L"wxyz", 4, wide, 4, truncated ) == 4 && truncated &&
 			       std::wcscmp( wide, L"wxy" ) == 0 && boot::copy_module_path( L"wx", 2, wide, 4, truncated ) == 2 &&
@@ -1275,6 +1362,7 @@ namespace p2sr::tests {
 		}
 
 		bool test_test_script( ) {
+			// a script with each kind of step and some comments.
 			std::vector< test_step_t > steps;
 			std::string                error;
 			const std::string          script = "// a comment\n"
@@ -1295,6 +1383,7 @@ namespace p2sr::tests {
 			                    steps[ 5 ].m_kind == test_step_kind_t::command &&
 			                    steps[ 6 ].m_kind == test_step_kind_t::pass;
 
+			// bad lines are refused with a reason.
 			const auto refused = [ & ]( const char* text, const char* expected ) {
 				return !parse_test_script( text, steps, error ) && error.find( expected ) != std::string::npos;
 			};
@@ -1322,6 +1411,8 @@ namespace p2sr::tests {
 		bool test_test_mode_run( ) {
 			g_test_commands.clear( );
 			g_test_log.clear( );
+
+			// a script that loads a map, waits and checks it.
 			Events       events;
 			TestMode     test;
 			game_state_t state{ };
@@ -1332,12 +1423,15 @@ namespace p2sr::tests {
 			        &record_log, &record_command ) )
 				return false;
 
+			// it stops at the wait.
 			const frame_event_t frame{ 1, 0.0f, &state };
 			events.dispatch( frame );  // cl_mouseenable 0
 			events.dispatch( frame );  // map
 			events.dispatch( frame );  // waits for level_start
 			events.dispatch( frame );
 			const bool waiting = !test.finished( ) && g_test_commands.size( ) == 2;
+
+			// the level starts, and the script runs to its end.
 			std::snprintf( state.m_map, sizeof( state.m_map ), "sp_a1_intro1" );
 			events.dispatch( level_start_event_t{ "sp_a1_intro1", 5 } );
 
@@ -1358,6 +1452,8 @@ namespace p2sr::tests {
 		bool test_test_mode_same_frame( ) {
 			g_test_commands.clear( );
 			g_test_log.clear( );
+
+			// two waits, then a third for an event already taken.
 			Events       events;
 			TestMode     test;
 			game_state_t state{ };
@@ -1368,6 +1464,7 @@ namespace p2sr::tests {
 			                        &record_log, &record_command ) )
 				return false;
 
+			// both events arrive before the next frame.
 			const frame_event_t frame{ 1, 0.0f, &state };
 			events.dispatch( frame );  // cl_mouseenable 0
 			events.dispatch( frame );  // map
@@ -1377,6 +1474,8 @@ namespace p2sr::tests {
 			const bool both = !test.finished( ) && g_test_log.size( ) >= 2 &&
 			                  g_test_log[ g_test_log.size( ) - 1 ] == "[p2sr] test: saw level_start" &&
 			                  g_test_log[ g_test_log.size( ) - 2 ] == "[p2sr] test: saw map_loaded";
+
+			// the third wait times out.
 			std::this_thread::sleep_for( std::chrono::milliseconds{ 80 } );
 			events.dispatch( frame );
 			const bool consumed = test.finished( ) && !test.passed( ) &&
@@ -1386,12 +1485,11 @@ namespace p2sr::tests {
 			return both && consumed;
 		}
 
-		bool test_test_mode_failures( ) {
-			Events              events;
+		// a state that doesn't match.
+		bool fails_wrong_map( Events& events ) {
 			game_state_t        state{ };
 			const frame_event_t frame{ 1, 0.0f, &state };
 
-			// a state that doesn't match.
 			g_test_log.clear( );
 			TestMode wrong_map;
 			wrong_map.install_text( events, "p2sr_expect_state map sp_a2_bts1\n", &record_log, &record_command );
@@ -1403,7 +1501,14 @@ namespace p2sr::tests {
 			                      g_test_log.back( ).find( "expected \"sp_a2_bts1\"" ) != std::string::npos;
 			wrong_map.remove( );
 
-			// demo playback, off in this state.
+			return mismatch;
+		}
+
+		// demo playback, off in this state.
+		bool fails_demo_playback( Events& events ) {
+			game_state_t        state{ };
+			const frame_event_t frame{ 1, 0.0f, &state };
+
 			TestMode playback;
 			playback.install_text( events, "p2sr_expect_state demo_playback 0\np2sr_expect_state demo_playback 1\n",
 			                       &record_log, &record_command );
@@ -1415,7 +1520,11 @@ namespace p2sr::tests {
 			                              g_test_log.back( ).find( "demo_playback is \"0\"" ) != std::string::npos;
 			playback.remove( );
 
-			// a coop guest whose partner isn't seen yet.
+			return playback_checked;
+		}
+
+		// a coop guest whose partner isn't seen yet.
+		bool fails_unseen_partner( Events& events ) {
 			game_state_t guest_state{ };
 			guest_state.m_coop_role = coop_role_t::guest;
 			const frame_event_t guest_frame{ 1, 0.0f, &guest_state };
@@ -1431,7 +1540,14 @@ namespace p2sr::tests {
 			                          g_test_log.back( ).find( "partner is \"0\"" ) != std::string::npos;
 			coop.remove( );
 
-			// an event that never comes, with a short limit.
+			return coop_checked;
+		}
+
+		// an event that never comes, with a short limit.
+		bool fails_on_timeout( Events& events ) {
+			game_state_t        state{ };
+			const frame_event_t frame{ 1, 0.0f, &state };
+
 			TestMode never;
 			never.install_text( events, "p2sr_wait_event cm_flags 0.05\n", &record_log, &record_command );
 			events.dispatch( frame );
@@ -1442,7 +1558,14 @@ namespace p2sr::tests {
 			                     g_test_log.back( ).find( "didn't fire" ) != std::string::npos;
 			never.remove( );
 
-			// an explicit failure, and an engine that can't run commands.
+			return timeout;
+		}
+
+		// a script's own failure.
+		bool fails_on_request( Events& events ) {
+			game_state_t        state{ };
+			const frame_event_t frame{ 1, 0.0f, &state };
+
 			TestMode failing;
 			failing.install_text( events, "p2sr_fail checked by hand\n", &record_log, &record_command );
 			events.dispatch( frame );
@@ -1451,18 +1574,34 @@ namespace p2sr::tests {
 			                           g_test_log.back( ).find( "checked by hand" ) != std::string::npos;
 			failing.remove( );
 
+			return explicit_fail;
+		}
+
+		// an engine that refuses commands.
+		bool fails_without_engine( Events& events ) {
+			game_state_t        state{ };
+			const frame_event_t frame{ 1, 0.0f, &state };
+
 			TestMode no_engine;
 			no_engine.install_text( events, "map x\n", &record_log, []( const char* ) { return false; } );
 			events.dispatch( frame );
 			const bool engine = no_engine.finished( ) && !no_engine.passed( );
 			no_engine.remove( );
 
+			return engine;
+		}
+
+		// a script that can't be read.
+		bool fails_missing_script( Events& events ) {
 			TestMode   bad;
 			const bool unreadable = !bad.install( events, "no/such/script.cfg", &record_log, &record_command ) &&
 			                        g_test_log.back( ).find( "can't read" ) != std::string::npos;
 
-			// a full frame listener table: the test fails at once instead of
-			// waiting for frames it never sees.
+			return unreadable;
+		}
+
+		// a full frame listener table: the test fails at once instead of waiting for frames it never sees.
+		bool fails_without_listener_room( ) {
 			Events full;
 			int    contexts[ Events::max_listeners ]{ };
 
@@ -1475,24 +1614,38 @@ namespace p2sr::tests {
 			                     full.listener_count( event_t::frame ) == Events::max_listeners &&
 			                     full.listener_count( event_t::map_loaded ) == 0;
 
-			return mismatch && playback_checked && coop_checked && timeout && explicit_fail && engine && unreadable &&
-			       no_room;
+			return no_room;
+		}
+
+		bool test_test_mode_failures( ) {
+			Events events;
+
+			// each way a script fails, one after the other on the same events.
+			if( !fails_wrong_map( events ) || !fails_demo_playback( events ) || !fails_unseen_partner( events ) )
+				return false;
+
+			if( !fails_on_timeout( events ) || !fails_on_request( events ) || !fails_without_engine( events ) )
+				return false;
+
+			return fails_missing_script( events ) && fails_without_listener_room( );
 		}
 
 		bool test_text_copy( ) {
+			// too long is cut.
 			char cut[ 4 ];
 			copy_text( cut, sizeof( cut ), "abcdef" );
 
 			if( std::strcmp( cut, "abc" ) != 0 )
 				return false;
 
-			// "aÃ©" is 3 bytes; a 3-byte buffer holds "a" and the terminator.
+			// "aé" is 3 bytes; a 3-byte buffer holds "a" and the terminator.
 			char tight[ 3 ];
 			copy_text( tight, std::string{ "a\xC3\xA9" } );
 
 			if( std::strcmp( tight, "a" ) != 0 )
 				return false;
 
+			// no text gives an empty one.
 			char empty[ 8 ]{ 'x' };
 			copy_text( empty, static_cast< const char* >( nullptr ) );
 
@@ -1519,6 +1672,7 @@ namespace p2sr::tests {
 		}
 
 		bool numbers_round_trip( ) {
+			// numbers format and parse with a dot.
 			double value{ };
 			char   fixed[ 16 ]{ };
 			format_fixed( fixed, sizeof( fixed ), 0.25, 2 );
@@ -1535,15 +1689,18 @@ namespace p2sr::tests {
 		// the numbers read and write '.' in any locale: the game may switch
 		// the C library to one with a ',' decimal point.
 		bool test_parse_whole( ) {
+			// whole numbers, also written with zero decimals.
 			std::int32_t value{ 7 };
 			if( !parse_whole( "42", value ) || value != 42 || !parse_whole( "-5", value ) || value != -5 ||
 			    !parse_whole( "3.000000", value ) || value != 3 )
 				return false;
 
+			// the ends of the range.
 			if( !parse_whole( "2147483647", value ) || value != 2147483647 || !parse_whole( "-2147483648", value ) ||
 			    value != -2147483647 - 1 )
 				return false;
 
+			// anything else fails and leaves the value alone.
 			value = 7;
 
 			for( const char* bad :
@@ -1559,6 +1716,7 @@ namespace p2sr::tests {
 			if( !numbers_round_trip( ) || !test_parse_whole( ) )
 				return false;
 
+			// find a locale with a comma.
 			const char*       current = std::setlocale( LC_NUMERIC, nullptr );
 			const std::string previous{ current ? current : "C" };
 			bool              comma{ };
@@ -1571,6 +1729,7 @@ namespace p2sr::tests {
 				}
 			}
 
+			// without one there is nothing more to check.
 			if( !comma ) {
 				std::setlocale( LC_NUMERIC, previous.c_str( ) );
 				std::printf( "  (no locale with a ',' decimal point here; checked in \"C\" only)\n" );
@@ -1578,6 +1737,7 @@ namespace p2sr::tests {
 				return true;
 			}
 
+			// the same numbers again under it.
 			const bool passed = numbers_round_trip( );
 			std::setlocale( LC_NUMERIC, previous.c_str( ) );
 
@@ -1589,25 +1749,32 @@ namespace p2sr::tests {
 		// fresh name each time.
 		bool test_files( ) {
 			namespace fs = std::filesystem;
+
+			// a folder with accented letters.
 			const TempFolder  folder{ "files" };
 			const std::string dir = folder.file( "\xc3\xa9t\xc3\xa9" );
 			std::error_code   error;
 			fs::create_directories( fs::u8path( dir ), error );
 
+			// write, read back and overwrite.
 			const std::string path = dir + "/a.txt";
 			std::string       text;
 			bool              ok = write_file( path, "hello" ) && read_file( path, text ) && text == "hello" &&
 			          write_file( path, "bye" ) && read_text( path ) == "bye" &&
 			          !fs::exists( fs::u8path( path + ".tmp" ), error );
-			ok = ok && !read_file( path, text, 2 ) && text.empty( ) && !read_file( dir + "/missing.txt", text ) &&
-			     move_aside( dir + "/missing.txt" ).empty( );
+			if( !( !read_file( path, text, 2 ) && text.empty( ) && !read_file( dir + "/missing.txt", text ) &&
+			       move_aside( dir + "/missing.txt" ).empty( ) ) )
+				return false;
 
+			// moved aside twice, under two names.
 			const std::string first = move_aside( path );
-			ok                      = ok && !first.empty( ) && first.find( ".corrupt-" ) != std::string::npos &&
-			     !fs::exists( fs::u8path( path ), error ) && read_text( first ) == "bye";
+			if( !( !first.empty( ) && first.find( ".corrupt-" ) != std::string::npos &&
+			       !fs::exists( fs::u8path( path ), error ) && read_text( first ) == "bye" ) )
+				return false;
 			const std::string second = write_file( path, "again" ) ? move_aside( path ) : std::string{ };
-			ok                       = ok && !second.empty( ) && second != first && read_text( second ) == "again" &&
-			     read_text( first ) == "bye";
+			if( !( !second.empty( ) && second != first && read_text( second ) == "again" &&
+			       read_text( first ) == "bye" ) )
+				return false;
 
 			return ok;
 		}
@@ -1617,6 +1784,7 @@ namespace p2sr::tests {
 		}
 
 		bool test_metrics( ) {
+			// three frames, one of them with a shadow update.
 			auto metrics = std::make_unique< FrameMetrics >( );
 			metrics->set_tracing( true );
 			metrics->set_simulating( true );
@@ -1628,6 +1796,7 @@ namespace p2sr::tests {
 			wait_a_millisecond( );
 			metrics->record_frame( );
 
+			// the dump has a header and two rows.
 			const TempFolder  folder{ "metrics" };
 			const std::string path = folder.file( "metrics.csv" );
 			if( !metrics->dump( path ) )
@@ -1648,7 +1817,7 @@ namespace p2sr::tests {
 			return !metrics->collecting( ) && metrics->count( ) == 0;
 		}
 
-		// the trace summary's maths (#1161): the rate, its lows and spread from
+		// the trace summary's maths: the rate, its lows and spread from
 		// frame times, nearest-rank percentiles, and empty inputs.
 		bool test_frame_summary( ) {
 			const auto about = []( double value, double expected ) {
@@ -1664,6 +1833,7 @@ namespace p2sr::tests {
 			for( int value = 100; value >= 1; --value )
 				latency.push_back( static_cast< double >( value ) );
 
+			// one long trace.
 			const frame_summary_t summary = summarize_frames( frames, latency, latency, { 0, 2, 4 } );
 
 			// mean 1.18 ms; the squares' sum is 990 * 0.18^2 + 9 * 8.82^2 + 98.82^2.
@@ -1671,21 +1841,26 @@ namespace p2sr::tests {
 			bool         ok = summary.m_frames == 1000 && about( summary.m_average_fps, 1000.0 * 1000.0 / 1180.0 ) &&
 			          about( summary.m_low_1_fps, 1000.0 * 10.0 / 190.0 ) && about( summary.m_low_01_fps, 10.0 ) &&
 			          about( summary.m_frame_sd_ms, sd );
-			ok = ok && summary.m_latency_frames == 100 && summary.m_latency_p50_ms == 50.0 &&
-			     summary.m_latency_p90_ms == 90.0 && summary.m_latency_p99_ms == 99.0 &&
-			     summary.m_latency_max_ms == 100.0;
-			ok = ok && summary.m_display_frames == 100 && summary.m_display_p50_ms == 50.0 &&
-			     summary.m_display_p99_ms == 99.0 && summary.m_display_max_ms == 100.0;
-			ok = ok && summary.m_mouse_frames == 3 && about( summary.m_mouse_average, 2.0 ) && summary.m_mouse_max == 4;
+			if( !( summary.m_latency_frames == 100 && summary.m_latency_p50_ms == 50.0 &&
+			       summary.m_latency_p90_ms == 90.0 && summary.m_latency_p99_ms == 99.0 &&
+			       summary.m_latency_max_ms == 100.0 ) )
+				return false;
+			if( !( summary.m_display_frames == 100 && summary.m_display_p50_ms == 50.0 &&
+			       summary.m_display_p99_ms == 99.0 && summary.m_display_max_ms == 100.0 ) )
+				return false;
+			if( !( summary.m_mouse_frames == 3 && about( summary.m_mouse_average, 2.0 ) && summary.m_mouse_max == 4 ) )
+				return false;
 
 			// a lone frame is its own lows; nothing gives zeros.
 			const frame_summary_t one = summarize_frames( { 4.0 }, { 2.5 }, { }, { } );
-			ok                        = ok && about( one.m_average_fps, 250.0 ) && about( one.m_low_1_fps, 250.0 ) &&
-			     about( one.m_low_01_fps, 250.0 ) && one.m_frame_sd_ms == 0.0 && one.m_latency_p99_ms == 2.5 &&
-			     one.m_display_frames == 0 && one.m_mouse_frames == 0;
+			if( !( about( one.m_average_fps, 250.0 ) && about( one.m_low_1_fps, 250.0 ) &&
+			       about( one.m_low_01_fps, 250.0 ) && one.m_frame_sd_ms == 0.0 && one.m_latency_p99_ms == 2.5 &&
+			       one.m_display_frames == 0 && one.m_mouse_frames == 0 ) )
+				return false;
 			const frame_summary_t none = summarize_frames( { }, { }, { }, { } );
-			ok = ok && none.m_frames == 0 && none.m_average_fps == 0.0 && none.m_low_1_fps == 0.0 &&
-			     none.m_latency_frames == 0 && none.m_latency_p50_ms == 0.0;
+			if( !( none.m_frames == 0 && none.m_average_fps == 0.0 && none.m_low_1_fps == 0.0 &&
+			       none.m_latency_frames == 0 && none.m_latency_p50_ms == 0.0 ) )
+				return false;
 
 			return ok && percentile( { }, 0.5 ) == 0.0 && percentile( { 1.0, 2.0, 3.0, 4.0 }, 0.5 ) == 2.0 &&
 			       percentile( { 1.0, 2.0, 3.0, 4.0 }, 0.0 ) == 1.0 &&
@@ -1705,6 +1880,8 @@ namespace p2sr::tests {
 			metrics->record_frame( );
 			const Qpc::tick_t early = Qpc::now( );
 			const bool        none  = metrics->present_frame( early ) == 0;
+
+			// a frame with input, two mouse messages, a render and a present.
 			metrics->record_input( );
 			metrics->record_render_start( );
 			metrics->record_mouse_message( );
@@ -1726,6 +1903,7 @@ namespace p2sr::tests {
 			metrics->record_render_end( );
 			metrics->record_frame( );
 
+			// only the first frame has a latency.
 			const frame_summary_t summary = metrics->summary( );
 			bool                  ok = none && shown != 0 && summary.m_frames == 2 && summary.m_latency_frames == 1 &&
 			          summary.m_latency_p50_ms >= 1.0 && summary.m_display_frames == 1 &&
@@ -1742,8 +1920,10 @@ namespace p2sr::tests {
 			metrics->record_present( metrics->present_frame( late ), late, Qpc::now( ) );
 			metrics->record_frame( );
 			const frame_summary_t next = metrics->summary( );
-			ok = ok && next.m_frames == 1 && next.m_latency_frames == 0 && next.m_mouse_frames == 0;
+			if( !( next.m_frames == 1 && next.m_latency_frames == 0 && next.m_mouse_frames == 0 ) )
+				return false;
 
+			// the dump has the latency columns.
 			const TempFolder  folder{ "metrics_latency" };
 			const std::string path = folder.file( "metrics.csv" );
 			const std::string text = metrics->dump( path ) ? read_text( path ) : std::string{ };
@@ -1754,36 +1934,34 @@ namespace p2sr::tests {
 			       std::count( text.begin( ), text.end( ), '\n' ) == 4;
 		}
 
-		// the live readers (the HUD's latency readouts, #1207): frames are
-		// timed without a trace or its buffer, each frame's input to present
-		// and input to display come out once, the same spans a trace
-		// measures, and nothing is timed once they stop.
+		// one frame a millisecond apart at each step; returns when its present did.
+		Qpc::tick_t timed_frame( FrameMetrics& metrics, Qpc::tick_t& input ) {
+			metrics.record_frame( );
+			metrics.record_input( );
+			input = Qpc::now( );
+			metrics.record_render_start( );
+			metrics.record_render_end( );
+			const Qpc::tick_t   called = Qpc::now( );
+			const std::uint32_t shown  = metrics.present_frame( called );
+			wait_a_millisecond( );
+			const Qpc::tick_t returned = Qpc::now( );
+			metrics.record_present( shown, called, returned );
+			wait_a_millisecond( );
+			metrics.record_displayed( shown, Qpc::now( ) );
+
+			return returned;
+		}
+
+		// the live latency readers: frames are timed without a trace or its buffer, each span comes out once, the same
+		// as a trace measures, and nothing is timed once they stop.
 		bool test_metrics_live( ) {
+			// live only: one timed frame gives both readings, once.
 			auto metrics = std::make_unique< FrameMetrics >( );
 			metrics->set_live( true );
 			const bool on = metrics->collecting( ) && !metrics->tracing( );
 
-			// one frame: its input, its render, its present a millisecond on,
-			// and the driver showing it a millisecond after that.
-			const auto frame = [ & ]( Qpc::tick_t& input ) {
-				metrics->record_frame( );
-				metrics->record_input( );
-				input = Qpc::now( );
-				metrics->record_render_start( );
-				metrics->record_render_end( );
-				const Qpc::tick_t   called = Qpc::now( );
-				const std::uint32_t shown  = metrics->present_frame( called );
-				wait_a_millisecond( );
-				const Qpc::tick_t returned = Qpc::now( );
-				metrics->record_present( shown, called, returned );
-				wait_a_millisecond( );
-				metrics->record_displayed( shown, Qpc::now( ) );
-
-				return returned;
-			};
-
 			Qpc::tick_t       input{ };
-			const Qpc::tick_t returned = frame( input );
+			const Qpc::tick_t returned = timed_frame( *metrics, input );
 			metrics->record_frame( );
 
 			latency_reading_t readings[ FrameMetrics::live_readings ]{ };
@@ -1797,18 +1975,19 @@ namespace p2sr::tests {
 
 			// a trace alongside reads the same frames as the live readers.
 			metrics->set_tracing( true );
-			frame( input );
+			timed_frame( *metrics, input );
 			metrics->record_frame( );
 			const std::size_t     traced  = metrics->take_latencies( readings, FrameMetrics::live_readings );
 			const frame_summary_t summary = metrics->summary( );
-			ok                            = ok && traced == 2 && summary.m_latency_frames == 1 &&
-			     std::fabs( summary.m_latency_p50_ms - readings[ 0 ].m_ms ) < 1e-3 && summary.m_display_frames == 1 &&
-			     std::fabs( summary.m_display_p50_ms - readings[ 1 ].m_ms ) < 1e-3;
+			if( !( traced == 2 && summary.m_latency_frames == 1 &&
+			       std::fabs( summary.m_latency_p50_ms - readings[ 0 ].m_ms ) < 1e-3 && summary.m_display_frames == 1 &&
+			       std::fabs( summary.m_display_p50_ms - readings[ 1 ].m_ms ) < 1e-3 ) )
+				return false;
 			metrics->set_tracing( false );
 
 			// stopped: dormant again, and a frame then gives nothing.
 			metrics->set_live( false );
-			frame( input );
+			timed_frame( *metrics, input );
 			metrics->record_frame( );
 
 			return ok && !metrics->collecting( ) &&
@@ -1848,12 +2027,14 @@ namespace p2sr::tests {
 			using total_t = int ( * )( void* );
 			using empty_t = bool ( * )( void* );
 
+			// callbacks to members of a member and behind an accessor.
 			callback_outer_t outer{ };
 			const add_t      add     = member_callback< &callback_outer_t::m_inner, &callback_inner_t::add >;
 			const drop_t     drop    = member_callback< &callback_outer_t::m_inner, &callback_inner_t::add >;
 			const total_t    total   = member_callback< &callback_outer_t::m_inner, &callback_inner_t::total >;
 			const total_t    through = member_callback< &callback_outer_t::inner, &callback_inner_t::total >;
 
+			// each call reaches the same object.
 			const empty_t empty = member_callback< &callback_outer_t::empty >;
 			if( !empty( &outer ) || add( &outer, 2 ) != 2 )
 				return false;
@@ -1862,14 +2043,26 @@ namespace p2sr::tests {
 			return total( &outer ) == 5 && through( &outer ) == 5 && !empty( &outer );
 		}
 
+		// pushes 0 to count - 1, waiting whenever the ring is full.
+		void produce( SpscRing< int, 8 >& ring, int count ) {
+			for( int value = 0; value < count; ) {
+				if( ring.push( value ) )
+					++value;
+				else
+					std::this_thread::yield( );
+			}
+		}
+
 		// the hand-over ring: full at its capacity, in order, and correct while
 		// one thread fills it and another empties it at the same time.
 		bool test_spsc_ring( ) {
+			// an empty ring.
 			SpscRing< int, 4 > ring;
 
 			if( !ring.empty( ) || ring.front( ) )
 				return false;
 
+			// it takes four and refuses a fifth.
 			bool filled = true;
 
 			for( int value = 0; value < 4; ++value )
@@ -1878,6 +2071,7 @@ namespace p2sr::tests {
 			if( !filled || ring.push( 4 ) || ring.empty( ) || *ring.front( ) != 0 )
 				return false;
 
+			// one out makes room, and the order holds.
 			ring.pop( );
 
 			if( !ring.push( 4 ) )
@@ -1896,14 +2090,7 @@ namespace p2sr::tests {
 			// a value at a time across threads: every one arrives, in order.
 			constexpr int      count = 20000;
 			SpscRing< int, 8 > shared;
-			std::thread        producer{ [ &shared ] {
-                for( int value = 0; value < count; ) {
-                    if( shared.push( value ) )
-                        ++value;
-                    else
-                        std::this_thread::yield( );
-                }
-            } };
+			std::thread        producer{ &produce, std::ref( shared ), count };
 			int                expected = 0;
 			bool               ordered  = true;
 			while( expected < count ) {
@@ -1924,6 +2111,7 @@ namespace p2sr::tests {
 
 		// bytes to hex and back (the demo signature's keys and values).
 		bool test_hex_text( ) {
+			// both directions, then bad lengths and digits.
 			std::uint8_t bytes[ 3 ]{ };
 			const bool   hex = hex_text( "\x01\xab\xff", 3 ) == "01abff" && parse_hex( "01ABff", 6, bytes, 3 ) &&
 			                 bytes[ 0 ] == 1 && bytes[ 1 ] == 0xab && bytes[ 2 ] == 0xff &&

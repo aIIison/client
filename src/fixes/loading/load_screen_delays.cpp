@@ -22,16 +22,17 @@ namespace p2sr {
 		if( !engine_client )
 			return false;
 
-		// every one of them, or none: a game without one of the waits would
-		// keep part of the screen's timing and the row would say nothing.
+		// all of them or none: with one missing, a part of the screen's waits would stay and the row
+		// wouldn't say so.
 		for( std::size_t index = 0; index < load_screen_delay_count; ++index ) {
 			const char* name = load_screen_delay_cvars[ index ];
 			ConVar*     cvar = commands.find_variable( name );
 			if( !cvar || !commands.remove_flags( name, cvar_flag_development_only | cvar_flag_hidden ) )
 				return false;
 
+			// keep what the game had.
 			const ConVar* value = cvar->m_pParent ? cvar->m_pParent : cvar;
-			std::snprintf( m_original[ index ], max_value, "%s", value->m_pszString ? value->m_pszString : "" );
+			std::snprintf( m_original[ index ], max_cvar_value, "%s", value->m_pszString ? value->m_pszString : "" );
 		}
 
 		m_engine_client = engine_client;
@@ -56,10 +57,10 @@ namespace p2sr {
 
 	void LoadScreenDelays::set_all( bool zero ) noexcept {
 		for( std::size_t index = 0; index < load_screen_delay_count; ++index ) {
-			char command[ 96 ];
+			const char* value = zero ? "0" : m_original[ index ];
+			char        command[ 96 ];
 
-			if( format_cvar_command( load_screen_delay_cvars[ index ], zero ? "0" : m_original[ index ], command,
-			                         sizeof( command ) ) )
+			if( format_cvar_command( load_screen_delay_cvars[ index ], value, command, sizeof( command ) ) )
 				m_engine_client->ExecuteClientCmd( command );
 		}
 	}

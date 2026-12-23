@@ -1,6 +1,7 @@
 #include "shadow_depth_reuse.h"
 
 #include "address.h"
+#include "callback.h"
 #include "fixes_signatures.h"
 #include "projected_frustum.h"
 #include "view_render.h"
@@ -13,41 +14,51 @@ namespace p2sr {
 	ShadowDepthReuse* ShadowDepthReuse::m_instance{ };
 
 	namespace {
-		// a player's body and held gun around the eye: the hull is 32 units
-		// wide and the eye 64 above the feet (28 crouched); generous on every
-		// side, since a miss only costs a re-render.
+		// a player's body and held gun around the eye: the hull is 32 units wide and the eye 64 above the feet (28
+		// crouched); generous on every side, since a miss only costs a re-render.
 		constexpr vec3_t body_below{ 48.0f, 48.0f, 80.0f };
 		constexpr vec3_t body_above{ 48.0f, 48.0f, 24.0f };
+
+		// writes a light's fields one after the other into its key.
+		struct key_writer_t {
+			std::uint8_t* m_cursor{ };
+
+			void append( const void* field, std::size_t length ) noexcept {
+				std::memcpy( m_cursor, field, length );
+				m_cursor += length;
+			}
+
+			void skip( std::size_t length ) noexcept {
+				m_cursor += length;
+			}
+		};
 	}
 
 	ShadowDepthReuse::key_t ShadowDepthReuse::make_key( const sdk::CViewSetup& view ) noexcept {
-		// the CViewSetup lives on ComputeShadowDepthTextures' stack without a
-		// constructor, so only the fields it writes are compared.
-		key_t       key{ };
-		std::size_t cursor = 0;
-		auto        append = [ & ]( const void* field, std::size_t length ) {
-            std::memcpy( key.data( ) + cursor, field, length );
-            cursor += length;
-		};
-
 		constexpr std::size_t ortho_size      = 4 * sizeof( float );
 		constexpr std::size_t projection_size = offsetof( sdk::CViewSetup, m_unknown_bc ) -
 		                                        offsetof( sdk::CViewSetup, fov );
-		append( &view.width, sizeof( view.width ) );
-		append( &view.height, sizeof( view.height ) );
-		append( &view.m_bOrtho, 1 );
 
+		// the CViewSetup lives on ComputeShadowDepthTextures' stack without a constructor, so only the fields it writes
+		// are compared.
+		key_t        key{ };
+		key_writer_t writer{ key.data( ) };
+
+		writer.append( &view.width, sizeof( view.width ) );
+		writer.append( &view.height, sizeof( view.height ) );
+		writer.append( &view.m_bOrtho, 1 );
+
+		// the ortho bounds are only written for an ortho light.
 		if( view.m_bOrtho )
-			append( &view.m_OrthoLeft, ortho_size );
+			writer.append( &view.m_OrthoLeft, ortho_size );
 		else
-			cursor += ortho_size;
+			writer.skip( ortho_size );
 
-		// m_bViewToProjectionOverride is a bool: the three bytes after it are
-		// leftover stack, equal between two views of one frame but not across
-		// frames.
-		append( &view.m_bViewToProjectionOverride, 1 );
-		append( &view.fov, projection_size );
-		append( &view.m_draw_flags, 1 );
+		// m_bViewToProjectionOverride is a bool: the three bytes after it are leftover stack, equal between two views
+		// of one frame but not across frames.
+		writer.append( &view.m_bViewToProjectionOverride, 1 );
+		writer.append( &view.fov, projection_size );
+		writer.append( &view.m_draw_flags, 1 );
 
 		return key;
 	}
@@ -57,20 +68,25 @@ namespace p2sr {
 	}
 
 	bool ShadowDepthReuse::install( const portal2_modules_t& modules, const Portal2Interfaces& interfaces ) {
-		const game::fixes_signatures_t* game = game::fixes( );
-		if( m_instance || m_update_depth.installed( ) || !modules.m_client || !game || !game->globals_frame )
+		if( m_instance || m_update_depth.installed( ) )
 			return false;
 
+		const game::fixes_signatures_t* game = game::fixes( );
+		if( !modules.m_client || !game || !game->globals_frame )
+			return false;
+
+		// where CViewRender draws one light's depth map.
 		void** const update_slot = view_render_slot( modules.m_client, game->vmt_update_shadow_depth );
 		if( !update_slot )
 			return false;
 
 		// gpGlobals separates frames: a map is only reused within one frame.
 		const Address frame   = modules.m_client.find( game->globals_frame );
-		const Address globals = frame ? frame.operand( game->xref_globals_pointer ) : Address{ };
+		const Address globals = frame.operand( game->xref_globals_pointer );
 		if( !modules.m_client.contains( globals, sizeof( void* ) ) )
 			return false;
 
+		// take UpdateShadowDepthTexture's slot.
 		m_globals   = globals.as< sdk::CGlobalVarsBase* const* >( );
 		m_materials = interfaces.material_system( );
 		m_entries   = { };
@@ -100,7 +116,7 @@ namespace p2sr {
 	}
 
 	void ShadowDepthReuse::attach_display( DisplayHooks& display ) noexcept {
-		if( !m_display && display.add_reset_listener( &ResetListener, this ) )
+		if( !m_display && display.add_reset_listener( member_callback< &ShadowDepthReuse::invalidate >, this ) )
 			m_display = &display;
 	}
 
@@ -111,32 +127,41 @@ namespace p2sr {
 		m_display = nullptr;
 	}
 
-	// runs inside the device Reset hook; the next depth render drops the maps.
-	void ShadowDepthReuse::ResetListener( void* context ) {
-		static_cast< ShadowDepthReuse* >( context )->invalidate( );
-	}
-
 	void ShadowDepthReuse::begin_view( const sdk::CViewSetup* view ) noexcept {
 		m_viewer     = view;
 		m_viewer_eye = view ? view->origin : vec3_t{ };
 	}
 
-	// a map rendered for another view holds the same pixels only when neither
-	// view's player could be drawn into it.
+	bool ShadowDepthReuse::fresh( const entry_t& entry, int frame, Qpc::tick_t now ) const noexcept {
+		// drawn this frame, or its refresh isn't due yet.
+		const int fps = m_max_fps.load( std::memory_order_relaxed );
+		return entry.m_frame == frame || ( fps > 0 && now - entry.m_time < Qpc::frequency( ) / fps );
+	}
+
+	// C_Portal_Player isn't drawn in its own view, depth maps included, so a map from one player's view lacks that
+	// player's body and has the other's. another view may take it only when neither body can be in the light.
 	bool ShadowDepthReuse::shareable( const sdk::CViewSetup& light, const entry_t& entry ) const noexcept {
+		// the view it was drawn for can always take it.
 		if( entry.m_viewer == m_viewer )
 			return true;
 
 		if( !entry.m_viewer || !m_viewer )
 			return false;
 
-		const frustum::camera_view_t camera{ light.origin, light.angles, light.zNear,
-		                                     light.zFar,   light.fov,    light.m_flAspectRatio };
+		// what the light shines on.
+		frustum::camera_view_t camera{ };
+		camera.origin       = light.origin;
+		camera.angles       = light.angles;
+		camera.near_z       = light.zNear;
+		camera.far_z        = light.zFar;
+		camera.fov          = light.fov;
+		camera.aspect_ratio = light.m_flAspectRatio;
 
 		frustum::frustum_t volume{ };
 		if( !frustum::camera_frustum( camera, volume ) )
 			return false;
 
+		// is either player's body in it?
 		for( const vec3_t& eye : { entry.m_viewer_eye, m_viewer_eye } )
 			if( frustum::frusta_intersect( volume, frustum::box( eye - body_below, eye + body_above ) ) )
 				return false;
@@ -144,9 +169,8 @@ namespace p2sr {
 		return true;
 	}
 
-	// CShadowDepthView::Draw sets ClearColor3ub( 255, 255, 255 ) and nothing
-	// else that outlives its Push3DView/PopView; the main view clears with
-	// that color when its camera is in solid space (out of bounds).
+	// CShadowDepthView::Draw sets ClearColor3ub( 255, 255, 255 ) and nothing else that outlives its Push3DView/PopView;
+	// the main view clears with that color when its camera is in solid space (out of bounds).
 	void ShadowDepthReuse::repeat_draw_state( ) const noexcept {
 		if( const sdk::RenderContextRef context{ m_materials } )
 			context->ClearColor3ub( 255, 255, 255 );
@@ -165,8 +189,8 @@ namespace p2sr {
 			return original( self, color, depth, view );
 		}
 
-		// runs on the main thread inside ComputeShadowDepthTextures; the
-		// queued render worker draws these in the same order.
+		// drop the maps invalidate( ) gave up. this is the main thread, inside ComputeShadowDepthTextures; the queued
+		// render worker draws these in the same order.
 		if( reuse->m_invalidate.exchange( false, std::memory_order_acq_rel ) )
 			reuse->m_entries = { };
 
@@ -174,27 +198,26 @@ namespace p2sr {
 		const int         frame = globals->framecount;
 		const key_t       key   = make_key( *view );
 
+		// what does this texture hold already?
 		auto entry = std::find_if( reuse->m_entries.begin( ), reuse->m_entries.end( ),
 		                           [ depth ]( const entry_t& candidate ) { return candidate.m_texture == depth; } );
 
-		// the same light in the same texture: always reusable later in the same
-		// frame, and across frames while its refresh interval has not elapsed.
-		if( entry != reuse->m_entries.end( ) && reuse->enabled( ) && entry->m_frame >= 0 && entry->m_key == key ) {
-			const int  fps   = reuse->m_max_fps.load( std::memory_order_relaxed );
-			const bool fresh = fps > 0 && now - entry->m_time < Qpc::frequency( ) / fps;
-			if( ( entry->m_frame == frame || fresh ) && reuse->shareable( *view, *entry ) ) {
-				reuse->repeat_draw_state( );
-				reuse->m_reused.fetch_add( 1, std::memory_order_relaxed );
+		// the same light, still fresh and the same for this view: leave the texture as it is.
+		const bool same_light = entry != reuse->m_entries.end( ) && entry->m_frame >= 0 && entry->m_key == key;
+		const bool reusable   = same_light && reuse->enabled( ) && reuse->fresh( *entry, frame, now );
 
-				return true;
-			}
+		if( reusable && reuse->shareable( *view, *entry ) ) {
+			reuse->repeat_draw_state( );
+			reuse->m_reused.fetch_add( 1, std::memory_order_relaxed );
+
+			return true;
 		}
 
 		const bool rendered = original( self, color, depth, view );
 		reuse->m_rendered.fetch_add( 1, std::memory_order_relaxed );
 
-		// track every render, even while disabled, so the texture's contents
-		// are known when reuse is switched on mid-frame.
+		// track every render, even while disabled, so the texture's contents are known when reuse is switched on
+		// mid-frame. a new texture takes the oldest entry.
 		if( entry == reuse->m_entries.end( ) ) {
 			entry = std::min_element(
 			    reuse->m_entries.begin( ), reuse->m_entries.end( ),
@@ -208,21 +231,7 @@ namespace p2sr {
 		entry->m_viewer     = reuse->m_viewer;
 		entry->m_viewer_eye = reuse->m_viewer_eye;
 
-		entry->m_view = { { view->origin.x, view->origin.y, view->origin.z },
-		                  { view->angles.x, view->angles.y, view->angles.z },
-		                  view->fov,
-		                  entry->m_frame };
-
 		return rendered;
-	}
-
-	std::array< ShadowDepthReuse::light_view_t, 32 > ShadowDepthReuse::views( ) const noexcept {
-		std::array< light_view_t, 32 > result{ };
-
-		for( std::size_t index = 0; index < m_entries.size( ); ++index )
-			result[ index ] = m_entries[ index ].m_texture ? m_entries[ index ].m_view : light_view_t{ };
-
-		return result;
 	}
 
 }

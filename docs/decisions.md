@@ -24,6 +24,16 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-23 · maintainer · Instant restarts, takeover and the route line
+**Decision:** three features known from p2-practice are built, in a refined form, after the code clean-up. With instant
+savestates on, a restart loads a savestate of the level's very start, which the player can't overwrite; it is on by
+default. A player can take over a run from an automatic point or any moment, after a countdown. A line in the world shows
+the run's path, without other marks. The line is practice only. Restart in the pause menu stays a real restart. During
+a takeover the restart key goes back to the takeover's point. An instant restart skips a part of the wait before the
+coop drop or the elevator door and keeps the rest, so it isn't abrupt and a door prewalk can be set up.
+**Means:** `docs/practice-takeover-plan.md` has the design and the eight issues. p2-practice stays a reference for
+behaviour only, as before.
+
 ### 2026-12-23 · maintainer · Everything in `src` may be rewritten, shared constants exist once
 **Decision:** all of `src`, code taken from p2boost and the contract headers included, may be rewritten in the
 readable style as long as it works the same. Constants such as pi are defined once and shared.
@@ -2360,7 +2370,7 @@ installs it at the next start only because of that mark (#1054). The wiki's Sett
 **Decision:** a development build signs its demos with the development key, which verifiers don't
 accept, so a run on one can't be legal. Its run badge never says legal; practice mode and release
 builds stay as they are.
-**Means:** #1055: `reason_t::development_build` (set once at start from `update_check::is_dev_build`
+**Means:** #1055: `reason_t::development_build` (set once at start from `update_check::dev_build`
 on the client's own version) makes the badge "Run · not legal". Like test mode it only shows: it
 doesn't stop attempts saving or hold a run start. The pre-run check lists it, and the wiki's
 What-counts-as-a-legal-run page names it.

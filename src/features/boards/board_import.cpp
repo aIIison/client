@@ -288,8 +288,8 @@ namespace p2sr::boards {
 
 		// every answer is in: write all of it at once.
 		if( m_phase == phase_t::write ) {
-			store.import_board( timer::cm_category, m_pbs.data( ), m_pbs.size( ), m_history.data( ), m_history.size( ),
-			                    m_golds.data( ), m_golds.size( ) );
+			store.import_board( timer::cm_category, { m_pbs.data( ), m_pbs.size( ) },
+			                    { m_history.data( ), m_history.size( ) }, { m_golds.data( ), m_golds.size( ) } );
 			m_state = import_state_t::done;
 			stop_loader( );
 

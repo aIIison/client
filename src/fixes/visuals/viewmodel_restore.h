@@ -11,22 +11,16 @@
 
 namespace p2sr {
 
-	// whether fix_viewmodel looks at the player when a level starts: the
-	// server has one client slot (single player, whose server always runs in
-	// this process) and no demo plays. The server's own frame hasn't run yet
-	// when level_start comes, so the game state can't say it runs.
+	// whether fix_viewmodel looks at the player when a level starts: in single player, where the server has
+	// one slot and always runs in this process, and not in a demo. the game state can't say yet that the
+	// server runs, as its first frame comes after level_start.
 	bool restores_view_model( bool enabled, std::int32_t max_clients, bool demo_playback ) noexcept;
 
-	// fix_viewmodel: the portal gun can go missing in single player:
-	// a level starts with the player's view model gone (often after a save
-	// was loaded), and nothing in the game makes it again. Each time a single
-	// player level starts, the server's own CreateViewModel runs for the
-	// player's first view model; it makes one only when the player has none,
-	// exactly as the player's spawn does. A new view model has no model: the
-	// held weapon's own SetViewModel gives it the weapon's, as the weapon's
-	// deploy would (the game crashes on a held weapon whose view model has
-	// none). Always on: it only brings back the stock state. Nothing runs
-	// per frame. Everything on the game thread.
+	// fix_viewmodel: a single player level can start without the player's view model, often after a loaded
+	// save, and then the portal gun is missing for good. at each start the server's own CreateViewModel
+	// runs for it, which makes one only when there is none, as a spawn does. the new one has no model until
+	// the held weapon's SetViewModel gives it the weapon's, and the game crashes on a held weapon without.
+	// always on, as it only brings back the stock state. nothing runs per frame. game thread only.
 	class ViewmodelRestore {
 	public:
 		ViewmodelRestore( ) = default;
@@ -34,8 +28,8 @@ namespace p2sr {
 		ViewmodelRestore( const ViewmodelRestore& )            = delete;
 		ViewmodelRestore& operator=( const ViewmodelRestore& ) = delete;
 
-		// finds CreateViewModel and the server's globals; false when a
-		// signature isn't on this OS or doesn't match.
+		// finds CreateViewModel and the server's globals. false when a signature isn't on this OS or
+		// doesn't match.
 		bool install( const portal2_modules_t& modules );
 		void remove( );
 
@@ -47,7 +41,7 @@ namespace p2sr {
 			return m_create != nullptr;
 		}
 
-		// a level started: make the view model if the player has none.
+		// a level started: makes the view model if the player has none.
 		void level_start( const game_state_t* state );
 
 	private:

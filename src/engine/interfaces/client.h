@@ -8,10 +8,10 @@
 
 namespace p2sr::sdk {
 
-	// the client's networked-variable tables, as the public SDK's dt_recv.h
-	// and client_class.h lay them out. Portal 2's RecvProp constructors and
-	// RecvTable constructor write these offsets (docs/re/coop.md, "Client
-	// entities"). plain data with no virtuals, so the same on both compilers.
+	// the client's networked-variable tables, as the public SDK's dt_recv.h and client_class.h lay them out.
+	// Portal 2's RecvProp and RecvTable constructors write these offsets (docs/re/coop.md, "Client entities").
+	//
+	// plain data with no virtuals, so the same on both compilers.
 	struct RecvTable;
 
 	struct RecvProp {
@@ -56,15 +56,14 @@ namespace p2sr::sdk {
 	static_assert( offsetof( RecvTable, m_pNetTableName ) == 0x0c, "Portal 2 RecvTable ABI changed" );
 	static_assert( offsetof( ClientClass, m_pNext ) == 0x10, "Portal 2 ClientClass ABI changed" );
 
-	// bf_read, under the public SDK's field names (bitbuf.h). the engine hands
-	// DispatchUserMessage one freshly started on the message's own bytes
-	// (docs/re/coop.md); the buffered word's unread bits are at its bottom.
+	// bf_read, under the public SDK's field names (bitbuf.h). the engine hands DispatchUserMessage one that has
+	// just started on the message's own bytes (docs/re/coop.md).
 	struct bf_read {
 		const char*          m_pDebugName;
 		bool                 m_bOverflow;
 		std::int32_t         m_nDataBits;
 		std::uint32_t        m_nDataBytes;
-		std::uint32_t        m_nInBufWord;
+		std::uint32_t        m_nInBufWord;  // the unread bits are at its bottom
 		std::int32_t         m_nBitsAvail;
 		const std::uint32_t* m_pDataIn;
 		const std::uint32_t* m_pBufferEnd;
@@ -87,8 +86,8 @@ namespace p2sr::sdk {
 		}
 	};
 
-	// VClientEntityList003: the client's entities by index. no destructor
-	// in the interface, so the slots are the same on both compilers.
+	// VClientEntityList003: the client's entities by index. the interface has no destructor, so the slots are
+	// the same on both compilers.
 	class IClientEntityList final : public Interface {
 	public:
 		static constexpr const char* version{ "VClientEntityList003" };
@@ -111,8 +110,7 @@ namespace p2sr::sdk {
 		}
 	};
 
-	// what the client draws an entity through. its slots are the same on both
-	// compilers (docs/re/viewmodel.md).
+	// what the client draws an entity through. its slots are the same on both compilers (docs/re/viewmodel.md).
 	class IClientRenderable final : public Interface {
 	public:
 		static constexpr std::size_t get_model_slot{ 8 };
@@ -123,13 +121,14 @@ namespace p2sr::sdk {
 		}
 	};
 
-	// VClient016 receives entity lifecycle stages on host and remote clients.
+	// VClient016: what the engine tells the client, on a host and on a guest: its entities' stages, its levels
+	// and the messages the server sends.
 	class IBaseClientDLL final : public Interface {
 	public:
 		static constexpr const char* version{ "VClient016" };
 
-		// Portal 2 has one slot more than the Alien Swarm SDK after Connect and
-		// another before FrameStageNotify (docs/re/engine_events.md).
+		// Portal 2 has one slot more than the Alien Swarm SDK after Connect, and another before
+		// FrameStageNotify (docs/re/engine_events.md).
 		static constexpr std::size_t shutdown_slot{ 4 };
 		static constexpr std::size_t level_init_post_entity_slot{ 6 };
 		static constexpr std::size_t level_shutdown_slot{ 7 };
@@ -137,12 +136,12 @@ namespace p2sr::sdk {
 		static constexpr std::size_t hud_update_slot{ 11 };
 		static constexpr std::size_t frame_stage_notify_slot{ 35 };
 
-		// DispatchUserMessage( type, bf_read& ): every user message the
-		// server sends reaches the client here (docs/re/coop.md).
+		// DispatchUserMessage( type, bf_read& ): every user message the server sends reaches the client here
+		// (docs/re/coop.md).
 		static constexpr std::size_t dispatch_user_message_slot{ 36 };
 
-		// what the engine's record command asks the client first
-		// (docs/re/engine_events.md, "Recording a demo to a path").
+		// what the engine's record command asks the client first (docs/re/engine_events.md, "Recording a demo
+		// to a path").
 		static constexpr std::size_t can_record_demo_slot{ 50 };
 		static constexpr std::size_t on_demo_record_start_slot{ 51 };
 

@@ -65,6 +65,12 @@ namespace p2sr {
 			return toggles.empty( ) ? nullptr : toggles.front( );
 		}
 
+		// the seconds from one of UiSounds' times to at; a very long time when it never was.
+		double seconds_since( const std::atomic< std::uint32_t >& last, std::uint32_t at ) noexcept {
+			const std::uint32_t then = last.load( std::memory_order_relaxed );
+			return then == 0 || then > at ? 1e9 : ( at - then ) / 1000.0;
+		}
+
 		// hovers and clicks anywhere in the context, heard as they bubble
 		// up to its root. a click's handlers only queue their events for
 		// the game thread, so a switch still shows the state from
@@ -79,29 +85,10 @@ namespace p2sr {
 					return;
 
 				Rml::Element* element = clickable( event.GetTargetElement( ) );
-
-				if( event.GetId( ) == Rml::EventId::Mousemove ) {
-					// only reaching a new clickable element sounds, not
-					// moving within it or across its children.
-					if( element == m_hovered )
-						return;
-
-					m_hovered = element;
-
-					if( element )
-						m_sounds.request( ui_sound_t::hover, ui_clock( ) );
-
-					return;
-				}
-
-				if( !element )
-					return;
-
-				const Rml::String   action = element->GetAttribute< Rml::String >( "data-event-click", "" );
-				const Rml::Element* toggle = toggle_of( element );
-				m_sounds.request(
-				    click_sound( action.c_str( ), toggle != nullptr, toggle && toggle->IsClassSet( "on" ) ),
-				    ui_clock( ) );
+				if( event.GetId( ) == Rml::EventId::Mousemove )
+					hover( element );
+				else if( element )
+					click( element );
 			}
 
 			void OnDetach( Rml::Element* ) override {
@@ -109,6 +96,25 @@ namespace p2sr {
 			}
 
 		private:
+			// only reaching a new clickable element sounds, not moving within it or across its children.
+			void hover( Rml::Element* element ) {
+				if( element == m_hovered )
+					return;
+
+				m_hovered = element;
+
+				if( element )
+					m_sounds.request( ui_sound_t::hover, ui_clock( ) );
+			}
+
+			// its sound depends on what it does, and for a switch on how it stands.
+			void click( Rml::Element* element ) {
+				const Rml::String   action = element->GetAttribute< Rml::String >( "data-event-click", "" );
+				const Rml::Element* toggle = toggle_of( element );
+				const bool          on     = toggle && toggle->IsClassSet( "on" );
+				m_sounds.request( click_sound( action.c_str( ), toggle != nullptr, on ), ui_clock( ) );
+			}
+
 			UiSounds&     m_sounds;
 			Rml::Element* m_hovered{ };
 		};
@@ -131,6 +137,7 @@ namespace p2sr {
 		if( !action )
 			return ui_sound_t::click;
 
+		// the action's name, up to its '('.
 		const char*       open   = std::strchr( action, '(' );
 		const std::size_t length = open ? static_cast< std::size_t >( open - action ) : std::strlen( action );
 
@@ -173,22 +180,21 @@ namespace p2sr {
 		if( !enabled( ) )
 			return;
 
-		const std::uint32_t at    = milliseconds( now );
-		const auto          since = [ at ]( const std::atomic< std::uint32_t >& last ) {
-            const std::uint32_t then = last.load( std::memory_order_relaxed );
-            return then == 0 || then > at ? 1e9 : ( at - then ) / 1000.0;
-		};
+		const std::uint32_t at = milliseconds( now );
 
 		switch( sound ) {
 		case ui_sound_t::hover:
-			if( since( m_last_hover ) < hover_interval )
+			// sweeping down a list doesn't rattle.
+			if( seconds_since( m_last_hover, at ) < hover_interval )
 				return;
 
 			m_last_hover.store( at, std::memory_order_relaxed );
 			break;
 		case ui_sound_t::open:
 		case ui_sound_t::close:
-			if( since( m_last_press ) > screen_input_window || since( m_last_action ) < screen_after_action )
+			// only for a player who just pressed something that made no sound of its own.
+			if( seconds_since( m_last_press, at ) > screen_input_window ||
+			    seconds_since( m_last_action, at ) < screen_after_action )
 				return;
 
 			break;
@@ -204,10 +210,13 @@ namespace p2sr {
 		if( m_pending.load( std::memory_order_relaxed ) == 0 )
 			return;
 
-		ui_sound_t      sound{ };
+		// what was asked for is gone from here on, played or not.
+		ui_sound_t sound{ };
+		if( !first_sound( m_pending.exchange( 0, std::memory_order_acquire ), sound ) )
+			return;
+
 		const play_fn_t player = m_player.load( std::memory_order_acquire );
-		if( !first_sound( m_pending.exchange( 0, std::memory_order_acquire ), sound ) || !player || !enabled( ) ||
-		    volume( ) <= 0.0f )
+		if( !player || !enabled( ) || volume( ) <= 0.0f )
 			return;
 
 		player( m_context.load( std::memory_order_relaxed ), sound, ui_sound_file( sound ), volume( ) );

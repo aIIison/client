@@ -2,17 +2,18 @@
 
 #include "address.h"
 #include "image.h"
+#include "text.h"
 
 #include <algorithm>
-#include <cctype>
-#include <cstdlib>
-#include <sstream>
+#include <cstddef>
+#include <cstdint>
 #include <string>
 #include <vector>
 
+// finding the game's code by signatures in IDA's style ("55 8B EC ? ? 83").
 namespace p2sr::pattern {
 
-	// stores one readable byte constraint from an IDA-style signature.
+	// one byte of a signature; a wildcard fits any.
 	struct pattern_byte_t {
 		std::uint8_t m_value{ };
 		bool         m_wildcard{ };
@@ -20,56 +21,62 @@ namespace p2sr::pattern {
 
 	using bytes_t = std::vector< pattern_byte_t >;
 
-	// convert a readable ida-style signature once before scanning.
+	// a signature's bytes; empty when it has anything but hex bytes and question marks.
 	inline bytes_t parse( const std::string& signature ) {
-		bytes_t           out;
-		std::stringstream stream{ signature };
-		std::string       token;
+		constexpr const char* blanks{ " \t\n\v\f\r" };
 
-		while( stream >> token ) {
-			// a question mark accepts any byte, including relocated operands.
+		bytes_t     out;
+		std::size_t start = signature.find_first_not_of( blanks );
+
+		while( start != std::string::npos ) {
+			const std::size_t end   = signature.find_first_of( blanks, start );
+			const std::string token = signature.substr( start, end - start );
+			start                   = signature.find_first_not_of( blanks, end );
+
+			// a question mark accepts any byte, for the operands the loader relocates.
 			if( token == "?" || token == "??" ) {
 				out.push_back( { 0, true } );
 				continue;
 			}
 
-			// every fixed token must contain two hexadecimal digits.
-			if( token.size( ) != 2 || !std::isxdigit( static_cast< unsigned char >( token[ 0 ] ) ) ||
-			    !std::isxdigit( static_cast< unsigned char >( token[ 1 ] ) ) )
+			// everything else is two hex digits.
+			std::uint8_t value{ };
+			if( !parse_hex( token.data( ), token.size( ), &value, sizeof( value ) ) )
 				return { };
 
-			out.push_back( { static_cast< std::uint8_t >( std::strtoul( token.c_str( ), nullptr, 16 ) ), false } );
+			out.push_back( { value, false } );
 		}
 
 		return out;
 	}
 
-	// return the mapped size recorded by a loaded pe or elf image.
+	// the mapped size of a loaded image, from its headers.
 	inline size_t image_size( Address module ) noexcept {
 		return image::size( module );
 	}
 
-	// find the first signature inside a validated memory range.
+	// the first place in a readable range the signature fits; null for none.
 	inline Address find( Address start, size_t length, const bytes_t& signature ) noexcept {
 		if( !start || !length || signature.empty( ) || signature.size( ) > length )
 			return { };
 
-		auto* begin = start.as< std::uint8_t* >( );
-		auto* end   = begin + length;
-		auto  found = std::search( begin, end, signature.begin( ), signature.end( ),
-		                           []( std::uint8_t value, const pattern_byte_t& expected ) {
-                                      return expected.m_wildcard || value == expected.m_value;
-                                  } );
+		// does this byte fit its place in the signature?
+		const auto fits = []( std::uint8_t value, const pattern_byte_t& expected ) {
+			return expected.m_wildcard || value == expected.m_value;
+		};
+
+		auto*       begin = start.as< std::uint8_t* >( );
+		auto*       end   = begin + length;
+		auto* const found = std::search( begin, end, signature.begin( ), signature.end( ), fits );
 
 		return found == end ? Address{ } : Address{ found };
 	}
 
-	// require exactly one match so a weak signature can never select a hook.
+	// the one place in an image the signature fits; null for none, and for more than one, so a weak signature can
+	// never select a hook.
 	inline Address find_unique( Address module, const std::string& text ) {
-		// scanning the mapped image accounts for loader relocations wildcarded above.
-		// a pe image is mapped whole; an elf image only where its segments are,
-		// and the gaps between them may be unmapped, so each segment is scanned
-		// on its own.
+		// a PE image is mapped whole; an ELF image only where its segments are, and the gaps between them may be
+		// unmapped, so each segment is scanned on its own.
 		image::sections_t ranges{ };
 
 		if( image::format( module ) == image::format_t::pe ) {
@@ -92,11 +99,10 @@ namespace p2sr::pattern {
 			if( !first )
 				continue;
 
-			// a second match makes the signature ambiguous and therefore unusable.
-			const Address next = first.add( 1 );
-
-			const size_t remaining =
-			    length - static_cast< size_t >( next.as< std::uintptr_t >( ) - start.as< std::uintptr_t >( ) );
+			// does it fit anywhere else, here or in a range before?
+			const Address next      = first.add( 1 );
+			const size_t  scanned   = next.as< std::uintptr_t >( ) - start.as< std::uintptr_t >( );
+			const size_t  remaining = length - scanned;
 			if( found || find( next, remaining, signature ) )
 				return { };
 
@@ -105,5 +111,4 @@ namespace p2sr::pattern {
 
 		return found;
 	}
-
 }

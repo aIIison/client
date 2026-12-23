@@ -10,43 +10,30 @@
 
 namespace p2sr {
 
-	// how the guard keeps workshop maps from downloading: it holds the
-	// game's workshop manager, so nothing queued is ever asked of Steam
-	// (paused), or, when that manager wasn't found, lets Steam fetch each
-	// file and drops it before the game reads it (dropped, the fail-closed
-	// fallback).
+	// how the guard keeps workshop maps from downloading. paused: the game's workshop manager doesn't run,
+	// so it asks Steam for nothing. dropped, for when that manager wasn't found: Steam fetches each file,
+	// but the game never reads it.
 	enum class ugc_guard_mode_t : std::uint8_t {
 		off,
 		paused,
 		dropped,
 	};
 
-	// the mode the hooks found give: the manager's update wins, the finished
-	// handler is the fallback. Pure, for the tests.
+	// the mode for the hooks that went in: the manager's update wins over the finished handler.
 	ugc_guard_mode_t ugc_guard_mode( bool update_hooked, bool finished_hooked ) noexcept;
 
-	// whether the finished handler hands the game a failed download: only in
-	// the fallback, with the row on, for a download Steam says it finished
-	// (one that failed already takes the game's own failure path). Pure, for
-	// the tests.
+	// whether to tell the game a finished download failed: only in the fallback, with the row on, and when
+	// Steam says it worked. one that failed already takes the game's own way.
 	bool ugc_drop_finished( ugc_guard_mode_t mode, bool enabled, bool io_failure ) noexcept;
 
-	// the row's p2sr_status detail: which mode is active, and in the
-	// fallback how many downloads were dropped.
+	// the row's text for p2sr_status: the mode, and how many downloads the fallback dropped.
 	void ugc_guard_status( ugc_guard_mode_t mode, std::uint32_t dropped, char* out, std::size_t size ) noexcept;
 
-	// ugc_download_guard (docs/re/steam_ugc.md): workshop maps
-	// don't download while the client runs. the stock game syncs the
-	// player's workshop maps in the background: BaseModPanel lists the
-	// subscribed, published and played files and queues a request for each,
-	// and the game's workshop manager, updated every frame, asks Steam for
-	// each file's details and then downloads the map and its thumbnail. a big
-	// map read whole into the 32-bit game's memory used to stop the game.
-	// while the row is on, the manager's update doesn't run: the
-	// requests stay queued and nothing is asked of Steam or downloaded. only
-	// when that update isn't found does the guard fall back to handing the
-	// game every finished download as failed, so nothing downloaded is read.
-	// everything on the game thread.
+	// ugc_download_guard (docs/re/steam_ugc.md): workshop maps don't download while the client runs. the
+	// stock game fetches every map the player subscribed to, published or played in the background, and
+	// reading a big one whole into its 32-bit memory used to stop it. while the row is on, the workshop
+	// manager's update doesn't run, so the requests stay queued. without that update, every finished
+	// download is handed over as failed instead. game thread only.
 	class UgcDownloadGuard {
 	public:
 		UgcDownloadGuard( ) = default;
@@ -54,9 +41,8 @@ namespace p2sr {
 		UgcDownloadGuard( const UgcDownloadGuard& )            = delete;
 		UgcDownloadGuard& operator=( const UgcDownloadGuard& ) = delete;
 
-		// detours the workshop manager's update, or the download-finished
-		// handler when the update isn't found; false, changing nothing, when
-		// neither is on this OS or build.
+		// detours the manager's update, or the finished handler when that isn't found. false, changing
+		// nothing, when neither is on this OS or build.
 		bool install( const portal2_modules_t& modules );
 		void remove( );
 
@@ -81,8 +67,8 @@ namespace p2sr {
 		// the workshop manager's per-frame update.
 		using update_fn_t = void( P2SR_THISCALL* )( void* manager );
 
-		// the file request's handler of a finished download: given Steam's
-		// call result and whether Steam's I/O failed.
+		// a file request's handler of a finished download, given Steam's result and whether Steam's I/O
+		// failed.
 		using finished_fn_t = void( P2SR_THISCALL* )( void* request, const void* result, bool io_failure );
 
 		static void P2SR_THISCALL_HOOK Update( void* manager P2SR_EDX );
@@ -90,8 +76,8 @@ namespace p2sr {
 
 		static UgcDownloadGuard* m_instance;
 
-		// a detour's trampoline outlives a remove( ) that another tool's
-		// later patch keeps in place, so each hook reaches it on its own.
+		// static: when another tool patched over ours, remove( ) leaves the detour in, and it still needs
+		// the original.
 		static std::atomic< update_fn_t >   m_update_original;
 		static std::atomic< finished_fn_t > m_finished_original;
 
@@ -100,7 +86,7 @@ namespace p2sr {
 		std::atomic_bool             m_enabled{ };
 		std::atomic< std::uint32_t > m_dropped{ };
 
-		// the first held update logs that the sync is paused, once.
+		// the pause was logged, once for the session.
 		bool m_paused_logged{ };
 	};
 

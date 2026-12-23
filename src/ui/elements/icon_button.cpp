@@ -69,6 +69,7 @@ namespace p2sr {
 				if( !tip || !document || !context )
 					return;
 
+				// the button in its document, in pixels.
 				const float         dp = context->GetDensityIndependentPixelRatio( );
 				const Rml::Vector2f at = GetAbsoluteOffset( Rml::BoxArea::Padding ) -
 				                         document->GetAbsoluteOffset( Rml::BoxArea::Padding );
@@ -84,10 +85,13 @@ namespace p2sr {
 			void OnAttributeChange( const Rml::ElementAttributes& changed ) override {
 				Rml::Element::OnAttributeChange( changed );
 
+				// the keyboard came to this button, or left it.
 				if( changed.count( "class" ) != 0 && IsClassSet( "is-hover" ) != m_keyboard ) {
 					m_keyboard = !m_keyboard;
 					update( );
 				}
+
+				// its tip changed while it shows.
 				else if( changed.count( tip_attribute ) != 0 && g_owner == this ) {
 					show( );
 				}
@@ -117,6 +121,7 @@ namespace p2sr {
 				if( !document )
 					return nullptr;
 
+				// has an earlier button made it?
 				for( int child = 0; child < document->GetNumChildren( ); ++child ) {
 					if( Rml::Element* tip = document->GetChild( child ); tip->GetId( ) == tip_id )
 						return tip;
@@ -128,9 +133,12 @@ namespace p2sr {
 
 				// its label's changes lay out only the tip.
 				tip->SetAttribute( "p2sr-layout-boundary", 1 );
+
 				Rml::ElementPtr label = document->CreateElement( "span" );
 				label->AppendChild( document->CreateTextNode( "" ) );
 				tip->AppendChild( std::move( label ) );
+
+				// it follows its button when a list under it scrolls.
 				document->AddEventListener( Rml::EventId::Scroll, &g_scroll );
 
 				return document->AppendChild( std::move( tip ) );
@@ -141,17 +149,21 @@ namespace p2sr {
 				if( !tip )
 					return;
 
+				// another document's tip gives way to this one.
 				if( g_tip.get( ) && g_tip.get( ) != tip )
 					g_tip->SetClass( "shown", false );
 
-				g_owner                = this;
-				g_tip                  = tip->GetObserverPtr( );
-				const Rml::String text = GetAttribute< Rml::String >( tip_attribute, "" );
+				g_owner = this;
+				g_tip   = tip->GetObserverPtr( );
 
-				Rml::Element* label = tip->GetFirstChild( );
-				if( auto* node = label ? rmlui_dynamic_cast< Rml::ElementText* >( label->GetFirstChild( ) ) : nullptr;
-				    node && node->GetText( ) != text )
-					node->SetText( text );
+				// this button's text, set only when it is another.
+				const Rml::String   text  = GetAttribute< Rml::String >( tip_attribute, "" );
+				Rml::Element* const label = tip->GetFirstChild( );
+
+				auto* const shown = rmlui_dynamic_cast< Rml::ElementText* >( label ? label->GetFirstChild( )
+				                                                                   : nullptr );
+				if( shown && shown->GetText( ) != text )
+					shown->SetText( text );
 
 				tip->SetClass( "ghost", IsClassSet( "ghost" ) );
 
@@ -161,6 +173,7 @@ namespace p2sr {
 				tip->SetClass( "shown", !text.empty( ) );
 			}
 
+			// whether the pointer and the keyboard are on this button.
 			bool m_pointer{ };
 			bool m_keyboard{ };
 		};

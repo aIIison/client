@@ -6,9 +6,8 @@
 namespace p2sr {
 
 	namespace {
-		// CSteamID's 64 bits, as the public Steamworks headers lay them out:
-		// the account id in the low 32, then 20 bits of instance, 4 of
-		// account type and 8 of universe.
+		// CSteamID's 64 bits, as the public Steamworks headers lay them out: the account id in the low 32, then
+		// 20 bits of instance, 4 of account type and 8 of universe.
 		constexpr unsigned      account_type_shift{ 52 };
 		constexpr unsigned      universe_shift{ 56 };
 		constexpr std::uint64_t account_type_individual{ 1 };
@@ -45,8 +44,7 @@ namespace p2sr {
 		if( m_known || !connected( ) )
 			return m_known;
 
-		// null until the game initialised Steam (SteamAPI_Init); asking
-		// again later is how the id shows up once it has.
+		// null until the game initialised Steam (SteamAPI_Init); asking again later is how the id shows up once it has.
 		void* const user = m_user( );
 		if( user )
 			m_known = individual_steam_id( m_steam_id( user ) );

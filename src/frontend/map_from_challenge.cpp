@@ -8,6 +8,20 @@ namespace p2sr {
 
 	MapFromChallenge* MapFromChallenge::m_instance{ };
 
+	namespace {
+		// adds text at length, without a zero byte after it. false when it and that byte don't fit.
+		bool append( char* out, std::size_t size, std::size_t& length, const char* text ) noexcept {
+			const std::size_t count = std::strlen( text );
+			if( length + count >= size )
+				return false;
+
+			std::memcpy( out + length, text, count );
+			length += count;
+
+			return true;
+		}
+	}
+
 	bool MapFromChallenge::needs_disconnect( const game_state_t& state ) noexcept {
 		return state.m_challenge_mode && state.m_map[ 0 ] && !state.m_loading;
 	}
@@ -16,23 +30,18 @@ namespace p2sr {
 		if( !out || size == 0 || command.ArgC( ) < 2 )
 			return false;
 
+		// leave the map first.
 		std::size_t length = 0;
-		const auto  append = [ & ]( const char* text ) {
-            const std::size_t count = std::strlen( text );
-            if( length + count >= size )
-                return false;
-            std::memcpy( out + length, text, count );
-            length += count;
-
-            return true;
-		};
-
-		if( !append( "disconnect; map" ) )
+		if( !append( out, size, length, "disconnect; map" ) )
 			return false;
 
+		// the same arguments, unless one could end the command early.
 		for( int index = 1; index < command.ArgC( ); ++index ) {
 			const char* argument = command.Arg( index );
-			if( std::strpbrk( argument, ";\"\r\n" ) || !append( " " ) || !append( argument ) )
+			if( std::strpbrk( argument, ";\"\r\n" ) )
+				return false;
+
+			if( !append( out, size, length, " " ) || !append( out, size, length, argument ) )
 				return false;
 		}
 
@@ -45,15 +54,20 @@ namespace p2sr {
 	}
 
 	bool MapFromChallenge::install( const sources_t& sources ) {
-		if( !sources.m_events || !sources.m_state || !sources.m_cvar || !sources.m_run )
+		if( !sources.m_events || !sources.m_state )
+			return false;
+
+		if( !sources.m_cvar || !sources.m_run )
 			return false;
 
 		remove( );
+
 		m_sources    = sources;
 		m_forwarding = false;
 		m_instance   = this;
 
-		return m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
+		return m_sources.m_events->add_listener< frame_event_t >( member_callback< &MapFromChallenge::on_frame >,
+		                                                          this );
 	}
 
 	void MapFromChallenge::remove( ) {
@@ -85,49 +99,46 @@ namespace p2sr {
 		return true;
 	}
 
-	// once the bridge reached the console: from the first frames on.
-	void MapFromChallenge::on_frame( void* context, const frame_event_t& ) {
-		auto&       self = *static_cast< MapFromChallenge* >( context );
-		sdk::ICvar* cvar = self.m_sources.m_cvar( self.m_sources.m_context );
+	void MapFromChallenge::on_frame( const frame_event_t& ) {
+		sdk::ICvar* cvar = m_sources.m_cvar( m_sources.m_context );
 		if( !cvar )
 			return;
 
-		self.m_sources.m_events->remove_listener< frame_event_t >( &on_frame, context );
-		self.hook( cvar );
+		// the console is there: wrap the command, and stop looking.
+		m_sources.m_events->remove_listener< frame_event_t >( member_callback< &MapFromChallenge::on_frame >, this );
+		hook( cvar );
 	}
 
 	void P2SR_CDECL MapFromChallenge::map( const sdk::CCommand& command ) {
 		MapFromChallenge* self = m_instance;
-		if( !self )
-			return;
-
-		// our own forwarded `map` runs after the disconnect, while the
-		// snapshot may still say challenge mode: it goes through.
-		if( self->m_forwarding || !needs_disconnect( *self->m_sources.m_state ) ) {
-			self->m_forwarding = false;
+		if( self && !self->forward( command ) )
 			self->m_map.call_original( command );
+	}
 
-			return;
+	bool MapFromChallenge::forward( const sdk::CCommand& command ) {
+		// our own `map` comes back here after the disconnect, when the game state may still say challenge mode. it
+		// goes to the game.
+		if( m_forwarding || !needs_disconnect( *m_sources.m_state ) ) {
+			m_forwarding = false;
+			return false;
 		}
 
 		char line[ 288 ];
+		if( !forward_line( command, line, sizeof( line ) ) )
+			return false;
 
-		if( !forward_line( command, line, sizeof( line ) ) ) {
-			self->m_map.call_original( command );
-			return;
+		// this has to be set before the line runs.
+		m_forwarding = true;
+
+		if( !m_sources.m_run( m_sources.m_context, line ) ) {
+			m_forwarding = false;
+			return false;
 		}
 
-		self->m_forwarding = true;
-
-		if( !self->m_sources.m_run( self->m_sources.m_context, line ) ) {
-			self->m_forwarding = false;
-			self->m_map.call_original( command );
-
-			return;
-		}
-
-		++self->m_forwarded;
+		++m_forwarded;
 		console_detail( "[p2sr] map from challenge mode: leaving the challenge mode map first\n" );
+
+		return true;
 	}
 
 }

@@ -2,16 +2,11 @@
 
 #include <cstddef>
 
-// a line graph any document can show (the HUD's performance overlay):
-// <graph data-attr-values="name"/>, sized by its RCSS like any block, the
-// line in its colour with a soft fill under it fading to nothing at the
-// bottom and a faint guide across its middle. The values attribute holds
-// one character per point, oldest (left) first, spread across the width:
-// graph_point( ) of a fraction of the height, or graph_no_point where there
-// is nothing (yet). The element builds its geometry again only when the
-// values, its size, colour or opacity change, so a still graph costs
-// nothing per frame. This header stays free of RmlUi, so a feature can fill
-// a graph's values without it.
+// a line graph any document can show (the HUD's performance overlay): <graph data-attr-values="name"/>, sized by its
+// RCSS like any block, a line in its colour with a soft fill under it and a faint guide across its middle.
+// The values attribute holds one character per point, oldest (left) first: graph_point( ), or graph_no_point.
+// Its geometry is built again only when the values, size, colour or opacity change, so a still graph costs nothing.
+// This header stays free of RmlUi, so a feature can fill a graph's values without it.
 namespace p2sr {
 	// a point with no value: the line breaks there.
 	inline constexpr char graph_no_point{ ' ' };

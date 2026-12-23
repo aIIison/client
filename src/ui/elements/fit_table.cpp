@@ -39,6 +39,7 @@ namespace p2sr {
 
 		private:
 			void fit( ) {
+				// how tall is the list, in dp?
 				Rml::Context* const context = GetContext( );
 				const float         ratio   = context ? context->GetDensityIndependentPixelRatio( ) : 1.0f;
 				const std::int32_t  rows    = GetAttribute< int >( "rows", 0 );
@@ -48,8 +49,10 @@ namespace p2sr {
 				if( height <= 0.0f || ( rows == m_rows && height == m_height ) )
 					return;
 
-				m_rows                        = rows;
-				m_height                      = height;
+				m_rows   = rows;
+				m_height = height;
+
+				// the theme's class for that density; regular rows have none.
 				const table_density_t density = table_density( rows, height );
 				SetClass( "roomy", density == table_density_t::roomy );
 				SetClass( "dense", density == table_density_t::dense );
@@ -71,6 +74,7 @@ namespace p2sr {
 	}
 
 	void register_fit_table_element( ) {
+		// never destroyed: the UI shuts down after this file's statics are gone.
 		static auto* const instancer = new Rml::ElementInstancerGeneric< FitTable >;
 		Rml::Factory::RegisterElementInstancer( "fit-table", instancer );
 	}

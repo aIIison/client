@@ -4,15 +4,22 @@
 #include "store.h"
 #include "store_schema.h"
 
+#include <cstdio>
 #include <filesystem>
+#include <iterator>
 #include <mutex>
 #include <system_error>
 
+// opening the store's database: its schema with every migration, and putting a corrupt file aside.
+
 namespace p2sr {
-	using namespace store_database;
+	using store_database::corrupt_code;
+	using store_database::exec;
+	using store_database::open_database;
+	using store_database::open_result_t;
+	using store_database::Statement;
 
 	namespace {
-
 		// forward migrations: entry n takes a store from version n to n + 1.
 		// a released migration never changes; a schema change appends one.
 		constexpr const char* migrations[]{
@@ -73,21 +80,24 @@ namespace p2sr {
 		    "alter table sessions add column source text not null default '';"
 		    "create index attempts_by_source on attempts( source, category ) where source <> '';",
 		};
-		static_assert( sizeof( migrations ) / sizeof( migrations[ 0 ] ) == store_schema_version,
-		               "one migration per schema version" );
+		static_assert( std::size( migrations ) == store_schema_version, "one migration per schema version" );
 
+		// where the last corrupt database went (last_store_recovery).
 		std::mutex  g_recovery_mutex;
 		std::string g_recovery;
 
 		int read_version( sqlite3* database, std::uint32_t& version ) {
 			version = 0;
 			Statement select{ database, "pragma user_version" };
-			const int result = each_row(
-			    select, [ & ]( const Statement& row ) { version = static_cast< std::uint32_t >( row.integer( 0 ) ); } );
 
-			return result;
+			while( select.next( ) )
+				version = static_cast< std::uint32_t >( select.integer( 0 ) );
+
+			return select.error( );
 		}
 
+		// runs the migrations between two versions. each is a transaction of its own, so a step that fails
+		// leaves the version before it.
 		int migrate( sqlite3* database, std::uint32_t from, std::uint32_t to ) {
 			for( std::uint32_t version = from; version < to; ++version ) {
 				char set_version[ 64 ]{ };
@@ -119,7 +129,6 @@ namespace p2sr {
 	}
 
 	namespace store_database {
-		// open the database at path in WAL mode and migrate it to version.
 		open_result_t open_database( const std::string& path, std::uint32_t version, sqlite3*& database ) {
 			database = nullptr;
 			sqlite3* handle{ };
@@ -132,8 +141,7 @@ namespace p2sr {
 
 			sqlite3_busy_timeout( handle, busy_timeout_ms );
 
-			// the version comes first: a newer client's file isn't touched,
-			// not even its journal mode.
+			// the version comes first: a newer client's file isn't touched, not even its journal mode.
 			std::uint32_t current{ };
 			result = read_version( handle, current );
 			if( result == SQLITE_OK && current > version ) {
@@ -141,15 +149,15 @@ namespace p2sr {
 				return open_result_t::newer;
 			}
 
-			// WAL keeps every committed transaction across a crash and never
-			// blocks the reader connection; normal sync is durable against
-			// the process dying, which is what a game crash is.
+			// WAL keeps every committed transaction across a crash and never blocks the reader connection;
+			// normal sync is durable against the process dying, which is what a game crash is.
 			if( result == SQLITE_OK )
 				result = exec( handle, "pragma journal_mode = wal" );
 
 			if( result == SQLITE_OK )
 				result = exec( handle, "pragma synchronous = normal; pragma foreign_keys = on" );
 
+			// bring an older file up to date.
 			if( result == SQLITE_OK )
 				result = migrate( handle, current, version );
 
@@ -162,9 +170,6 @@ namespace p2sr {
 			return open_result_t::opened;
 		}
 
-		// move a corrupt database and its WAL aside, so the old history stays
-		// on disk for recovery while a fresh store starts. the moved path, or
-		// empty when it couldn't be moved.
 		std::string move_database_aside( const std::string& path ) {
 			namespace fs = std::filesystem;
 
@@ -172,8 +177,8 @@ namespace p2sr {
 			if( moved.empty( ) )
 				return { };
 
-			// the WAL may hold the newest transactions, so it goes with the
-			// file; the shared-memory index is rebuilt from it.
+			// the WAL may hold the newest transactions, so it goes with the file; the shared-memory index is
+			// rebuilt from it.
 			std::error_code error;
 			const fs::path  wal = fs::u8path( path + "-wal" );
 			if( fs::exists( wal, error ) )
@@ -205,8 +210,8 @@ namespace p2sr {
 		if( !path || !path[ 0 ] )
 			return 0;
 
-		// read-write without create: a WAL database needs its index to be
-		// read, and a missing file must stay missing.
+		// read-write without create: a WAL database needs its index to be read, and a missing file must
+		// stay missing.
 		sqlite3* database{ };
 		if( sqlite3_open_v2( path, &database, SQLITE_OPEN_READWRITE, nullptr ) != SQLITE_OK ) {
 			sqlite3_close_v2( database );
@@ -227,5 +232,4 @@ namespace p2sr {
 
 		return !moved_to.empty( );
 	}
-
 }

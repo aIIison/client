@@ -13,27 +13,22 @@ namespace p2sr {
 		class IFileSystem;
 	}
 
-	// the game's startup picture (docs/re/boot.md): which of the
-	// client's two pictures stands in for a file the engine's
-	// SetupStartupGraphic or its material reads. the name may use either
-	// slash and any case.
+	// which of the client's two pictures stands in for a file that the engine reads for its startup
+	// picture.
 	enum class startup_picture_t : std::uint8_t {
 		none,
 		background,  // materials/console/portal2_product_*.vtf
 		title,       // materials/vgui/portal2logo.vtf
 	};
 
+	// the picture for a file name, with either slash and in any case.
 	startup_picture_t startup_picture_of( const char* name ) noexcept;
 
-	// shows the client's own startup picture in place of the game's: the
-	// boot screen's background and mark, so the frames the engine draws
-	// before the boot screen presents look like its first one. the engine
-	// reads the pictures through the file system's open (its own ReadFile
-	// and the material system's texture load both end there), so for the
-	// few milliseconds between the stage that starts SetupStartupGraphic
-	// and the one that ends DrawStartupGraphic that open is hooked and
-	// hands those two names the client's files. the game install is never
-	// touched. main thread drives it; the hook runs on any thread.
+	// shows the client's own startup picture in place of the game's (docs/re/boot.md): the boot screen's
+	// background and mark, so the frames before the boot screen look like its first one. the engine reads
+	// both files through the file system's open, which is hooked for the few milliseconds the picture
+	// takes, and gets the client's files under those two names. the game's own files are never touched. the
+	// main thread drives it, and the hook runs on any thread.
 	class StartupPicture {
 	public:
 		static constexpr std::size_t max_path{ 260 };
@@ -43,15 +38,15 @@ namespace p2sr {
 		StartupPicture( const StartupPicture& )            = delete;
 		StartupPicture& operator=( const StartupPicture& ) = delete;
 
-		// the two pictures' full paths (VTF files). false when a path is
-		// too long or the file system's open slot isn't known on this OS.
+		// background and title are the full paths of two VTF files. false when one is too long, or the file
+		// system's open slot isn't known on this OS.
 		bool install( const char* background, const char* title );
 		void remove( );
 
-		// an engine start-up stage (StartupStages), on the main thread.
+		// the engine reached a start-up stage (StartupStages), on the main thread.
 		void stage( const char* stage );
 
-		// files handed the client's pictures so far.
+		// how many times the engine got one of the client's pictures.
 		std::uint32_t redirected( ) const noexcept {
 			return m_redirected.load( std::memory_order_relaxed );
 		}
@@ -70,7 +65,7 @@ namespace p2sr {
 
 		void hook( );
 
-		// read by the hook on any thread: written before it goes in.
+		// any thread may read these, so they are written before the hook goes in.
 		static char                         m_background[ max_path ];
 		static char                         m_title[ max_path ];
 		static std::atomic< open_ex_fn_t >  m_original;
@@ -78,7 +73,7 @@ namespace p2sr {
 
 		VmtHook     m_open_ex;
 		bool        m_installed{ };
-		bool        m_done{ };
+		bool        m_done{ };  // the picture was drawn, or the hook failed
 		const char* m_problem{ };
 	};
 

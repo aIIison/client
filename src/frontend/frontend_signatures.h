@@ -4,84 +4,63 @@
 
 namespace p2sr::game {
 
-	// everything frontend/ scans for, apart from vgui's interface slots, which
-	// are in engine_signatures_t. the values for the running OS are in
-	// frontend/signatures_windows.cpp and frontend/signatures_linux.cpp; a
-	// null or zero value means unavailable on that OS, and whatever needs it
-	// stays off. every value has a note in docs/re/frontend.md.
+	// what frontend/ needs to know of the game, for the running OS. null or 0 means the OS has none, and
+	// what needs it stays off, or the game's own version stays, as p2sr_status says. signatures_windows.cpp
+	// and signatures_linux.cpp have the values, and docs/re/frontend.md a note on each. vgui's interface
+	// slots are in engine_signatures_t.
 	struct frontend_signatures_t {
-		// the pause menu (task 3.14). CBaseModPanel::OnGameUIActivated in the
-		// client module: the GameUI's last step on Esc, which opens the
-		// stock in-game menu once the game has paused. its first
-		// whole instructions are moved to the detour's trampoline.
+		// the pause menu: CBaseModPanel::OnGameUIActivated in the client. it is the last thing Esc does,
+		// once the game has paused, and opens the stock menu.
 		const char* base_mod_panel_on_game_ui_activated{ };
 		std::size_t base_mod_panel_on_game_ui_activated_prologue{ };
 
-		// GCC only: CBaseModPanel::RunFrame has the activation's delay
-		// check inlined and, for a delayed activation, calls the body (this
-		// in eax) directly instead of the detoured function. The call is at
-		// xref_base_mod_panel_delayed_call in base_mod_panel_delayed_activation;
-		// its target must be the body the detoured function jumps to (the E9
-		// at base_mod_panel_body_jump). null on Windows, where RunFrame calls
-		// the detoured function.
+		// only for GCC: there CBaseModPanel::RunFrame doesn't always go through that function. for a
+		// delayed activation it calls the function's body directly, with this in eax. the call is at
+		// xref_base_mod_panel_delayed_call, and has to go where the function's own jump ( E9, at
+		// base_mod_panel_body_jump ) goes.
 		const char*    base_mod_panel_delayed_activation{ };
 		std::ptrdiff_t xref_base_mod_panel_delayed_call{ };
 		std::ptrdiff_t base_mod_panel_body_jump{ };
 
-		// the coop lobby (docs/re/coop_lobby.md): the game's match
-		// framework comes from matchmaking's CreateInterface, and its
-		// interfaces' vtable slots are named in engine/interfaces/match.h. a
-		// null module leaves the lobby off, and the stock coop flow stays.
+		// the coop lobby (docs/re/coop_lobby.md): the module with the game's match framework, whose
+		// interfaces' slots are in engine/interfaces/match.h. without it the stock coop menu stays.
 		const char* matchmaking_module{ };
 
-		// vstdlib's KeyValues symbol table, through the export that returns
-		// it; its slots are in engine/interfaces/key_values_system.h.
+		// the vstdlib export that returns the KeyValues symbols, whose slots are in
+		// engine/interfaces/key_values_system.h.
 		const char* key_values_system_export{ };
 
-		// the game's Steam API library; the lobby uses its flat C exports for
-		// invites and the friends list. null: no invites from the lobby.
+		// the game's Steam library, whose C exports the lobby uses for invites and friends. null: no
+		// invites.
 		const char* steam_api_module{ };
 
-		// the slots of a Steam callback object (CCallbackBase), which the
-		// lobby builds to hear of invites: Run( data ), Run( data, io_failure,
-		// call ) and GetCallbackSizeBytes( ). their order is the compiler's.
+		// the slots of a Steam callback object (CCallbackBase), which the lobby builds to hear of invites:
+		// Run( data ), Run( data, io_failure, call ) and GetCallbackSizeBytes( ). the compiler decides
+		// their order.
 		std::size_t steam_callback_run_slot{ };
 		std::size_t steam_callback_run_result_slot{ };
 		std::size_t steam_callback_size_slot{ };
 
-		// the leaderboard guard (docs/re/frontend.md, "The challenge
-		// mode leaderboard upload"): matchmaking's
-		// PlayerLocal::UpdateLeaderboardData( KeyValues* ), where the
-		// server's write_leaderboard reaches the game's Steam leaderboard
-		// upload. hooked through its one vtable slot. null: an illegal
-		// finish can't be kept from the boards, and p2sr_status says so.
+		// the leaderboard guard: matchmaking's PlayerLocal::UpdateLeaderboardData( KeyValues* ), which
+		// uploads a finish to the game's Steam leaderboards, and is hooked through its one vtable slot.
+		// null: an illegal finish can't be kept from the boards.
 		const char* player_local_update_leaderboard{ };
 
-		// hide_cm_popup's cheated-run popup (docs/re/frontend.md,
-		// "The cheated-run popup"): the client's handler of the
-		// ChallengeModeCheatSession user message, a cdecl
-		// void( bf_read& ) that opens the stock "cheated" dialog, detoured
-		// past its first whole instructions. null: that popup stays, and
-		// p2sr_status says so.
+		// hide_cm_popup: the client's handler of the ChallengeModeCheatSession message, a cdecl void(
+		// bf_read& ), which opens the stock dialog about a run with cheats.
 		const char* challenge_mode_cheat_session{ };
 		std::size_t challenge_mode_cheat_session_prologue{ };
 
-		// the chat takeover (docs/re/chat.md): the client's CHudChat,
-		// found by its RTTI name, and two slots of its vtable:
-		// ChatPrintf( player, filter, format, ... ), a cdecl varargs method
-		// every chat line goes through, and StartMessageMode( mode ), which
-		// the say and say_team binds reach. null or 0: the game's own chat
-		// stays, and p2sr_status says so.
+		// the chat takeover (docs/re/chat.md): the RTTI name of the client's CHudChat, and two of its
+		// slots. ChatPrintf( player, filter, format, ... ), a cdecl method, prints every chat line.
+		// StartMessageMode( mode ) is what the say and say_team binds call.
 		const char* chat_type{ };
 		std::size_t chat_printf_slot{ };
 		std::size_t chat_start_message_mode_slot{ };
 
-		// the boot screen's stages (docs/re/boot.md): tier0's
-		// COM_TimestampedLog( format, ... ) export, a cdecl varargs function
-		// every module calls at each step of its start-up, detoured past its
-		// first whole instructions (no relative operand). checked against
-		// startup_stage_log before it is moved. null: the boot screen's bar
-		// moves only with the client's own milestones.
+		// the boot screen's stages (docs/re/boot.md): tier0's cdecl COM_TimestampedLog( format, ... ),
+		// which every module calls at each step of its start-up. the export has to match startup_stage_log.
+		// null: the bar moves only with the client's own steps.
 		const char* startup_stage_export{ };
 		const char* startup_stage_log{ };
 		std::size_t startup_stage_log_prologue{ };

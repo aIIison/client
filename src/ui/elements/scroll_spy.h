@@ -3,19 +3,11 @@
 #include <cstddef>
 #include <cstdint>
 
-// a long list's sections, followed as it scrolls: the Settings page
-// that shows all its sections one under the other. Put <scroll-spy> in the
-// scrolling element, and give each of that element's children (its rows)
-// spy-row="their index" and, on a section's heading, spy-section="the
-// section's index" (-1 on other rows); rows that don't show (display: none)
-// don't count. While the list scrolls, the element
-// sends a "spy" event (ev.section) when the section in view changes. When
-// its serial attribute changes, it scrolls the list itself: the heading of
-// its section attribute to the top, its row attribute's row (-1 for none)
-// kept in view under it, smoothly unless it has instant. Reports wait until
-// that scroll settles, so a section picked in the navigation stays
-// highlighted while the list passes others. Nothing runs while the list is
-// still. The logic is portable and tested; the element is in scroll_spy.cpp.
+// a long list's sections, followed as it scrolls. Put <scroll-spy> in the scrolling element, and give its children
+// (the rows) spy-row="their index" and spy-section="the section's index" on a section's heading (-1 on other rows).
+// It sends a "spy" event (ev.section) when the section in view changes. A new serial attribute scrolls the list
+// instead: its section's heading to the top, its row (-1 for none) kept in view, smoothly unless it has instant.
+// Hidden rows don't count, and nothing runs while the list is still.
 namespace p2sr {
 	// the section a scroll position shows, as an index into tops (each
 	// section's heading top in the list's content, top to bottom): the last
@@ -38,13 +30,13 @@ namespace p2sr {
 		// target (the player took over) counts as over.
 		static constexpr int settle_updates{ 3 };
 
-		// a scroll to this top starts: reports wait until it settles.
+		// a scroll to this top starts: reports wait until it settles, so the
+		// section picked stays highlighted while the list passes others.
 		void jump( float target ) noexcept;
 
 		// one update while the list moves or a jump runs: its scroll top and
 		// the section that shows (spied_section). the section to report, or
-		// -1 for none. a jump that settles reports nothing: the section
-		// picked stays highlighted until the list moves again.
+		// -1 for none. a jump that settles reports nothing.
 		std::int32_t update( float scroll_top, std::int32_t section ) noexcept;
 
 		bool jumping( ) const noexcept {
@@ -52,10 +44,12 @@ namespace p2sr {
 		}
 
 	private:
-		bool         m_jumping{ };
-		float        m_target{ };
+		// the jump that runs: where it goes, and its updates without a move.
+		bool  m_jumping{ };
+		float m_target{ };
+		int   m_still{ };
+
 		float        m_top{ -1.0f };
-		int          m_still{ };
 		std::int32_t m_reported{ -1 };
 	};
 

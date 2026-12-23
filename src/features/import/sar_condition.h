@@ -7,12 +7,9 @@
 #include <string>
 #include <vector>
 
-// the conditions of SAR's cond and conds, read for the SAR setup import:
-// words (orange, coop, cm, menu, same_map, workshop), tests
-// (map=, prev_map=, game=, steamid=, ?svar=, #cvar=, %text=, var: and
-// cvar: spellings), !, &, | and brackets. A test's value may name an svar
-// (?name) or a cvar (#name) too. Only the meaning is SAR's (its docs and
-// the configs runners use); the reading is our own. Portable and UI-free.
+// the conditions of SAR's cond and conds, read for the SAR setup import: place words, tests (map=, ?svar=,
+// #cvar= and the like), !, &, | and brackets. only the meaning is SAR's (its docs and runners' configs); the
+// reading is our own. portable and UI-free.
 namespace p2sr::sar_import {
 	// one node of a condition.
 	struct condition_node_t {

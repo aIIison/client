@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <string>
 
+// the store's file, its schema version and the ages of what it caches; for the store, tests and tools.
 namespace p2sr {
 
 	// the store's database file, inside the user data folder.

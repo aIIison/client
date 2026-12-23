@@ -17,14 +17,13 @@ namespace p2sr {
 	std::atomic< std::uint32_t >                StartupPicture::m_redirected{ };
 
 	namespace {
-		// the stages around the engine's startup picture (docs/re/boot.md):
-		// SetupStartupGraphic logs the first before it reads a file, and
-		// the second comes once the picture was drawn and freed.
+		// the stages around the picture (docs/re/boot.md): SetupStartupGraphic logs the first before it
+		// reads a file, and the second comes once the picture was drawn and freed.
 		constexpr const char* picture_start{ "CVideoMode_Common::Init  SetupStartupGraphic" };
 		constexpr const char* picture_end{ "DrawStartupGraphic - Finish" };
 
-		// name starts with expected (lowercase, '/'), either slash, any
-		// case: the rest of name, or null.
+		// what comes after expected in name, or null when name doesn't start with it. expected is lower
+		// case with '/', while name may have either slash and any case.
 		const char* after_path( const char* name, const char* expected ) noexcept {
 			for( ; *expected; ++name, ++expected ) {
 				const char character = *name == '\\' ? '/' : lowercase( *name );
@@ -40,14 +39,14 @@ namespace p2sr {
 		if( !name )
 			return startup_picture_t::none;
 
-		// the background: portal2_product_<number><variant>.vtf, one file
-		// in that folder.
+		// the background: portal2_product_<number><variant>.vtf, directly in that folder.
 		if( const char* rest = after_path( name, "materials/console/portal2_product_" ) ) {
 			const std::size_t length = std::strlen( rest );
 			if( length > 4 && equal_without_case( rest + length - 4, ".vtf" ) && !std::strpbrk( rest, "/\\" ) )
 				return startup_picture_t::background;
 		}
 
+		// the title is one file.
 		const char* rest = after_path( name, "materials/vgui/portal2logo.vtf" );
 		if( rest && !*rest )
 			return startup_picture_t::title;
@@ -62,17 +61,21 @@ namespace p2sr {
 	bool StartupPicture::install( const char* background, const char* title ) {
 		remove( );
 
-		if( !background || !title || std::strlen( background ) >= max_path || std::strlen( title ) >= max_path ) {
+		// both paths have to fit.
+		const auto fits = []( const char* path ) { return path && std::strlen( path ) < max_path; };
+		if( !fits( background ) || !fits( title ) ) {
 			m_problem = "the client's folder path is too long";
 			return false;
 		}
 
-		if( !game::portal2_engine_signatures( ).file_system_module ||
-		    !game::portal2_engine_signatures( ).file_system_open_ex_slot ) {
+		// does this OS have the slot?
+		const game::engine_signatures_t& names = game::portal2_engine_signatures( );
+		if( !names.file_system_module || !names.file_system_open_ex_slot ) {
 			m_problem = "the file system's open isn't known on this OS yet";
 			return false;
 		}
 
+		// from here on stage( ) hooks it.
 		copy_text( m_background, background );
 		copy_text( m_title, title );
 		m_problem   = nullptr;
@@ -99,9 +102,10 @@ namespace p2sr {
 		}
 	}
 
-	// the open slot must still be the file system's own: anything else
-	// (another tool's hook) is left alone and the game's picture shows.
+	// the slot has to be the file system's own still. with another tool's hook in it, the game's picture
+	// shows.
 	void StartupPicture::hook( ) {
+		// the slot of the file system's open.
 		const game::engine_signatures_t& signatures = game::portal2_engine_signatures( );
 		const Module                     module{ signatures.file_system_module };
 		sdk::IFileSystem* const file_system = module ? sdk::InterfaceFactory{ module }.get< sdk::IFileSystem >( )
@@ -115,6 +119,7 @@ namespace p2sr {
 			return;
 		}
 
+		// the original comes first, so a hooked call always finds it.
 		m_original.store( reinterpret_cast< open_ex_fn_t >( *slot ), std::memory_order_release );
 
 		if( !m_open_ex.install( slot, reinterpret_cast< void* >( &OpenEx ) ) ) {
@@ -125,6 +130,7 @@ namespace p2sr {
 
 	void* P2SR_THISCALL_HOOK StartupPicture::OpenEx( void* self P2SR_EDX, const char* name, const char* options,
 	                                                 unsigned flags, const char* path_id, char** resolved ) {
+		// the client's files have full paths, so they need no path_id.
 		const startup_picture_t picture = startup_picture_of( name );
 		if( picture != startup_picture_t::none ) {
 			m_redirected.fetch_add( 1, std::memory_order_relaxed );

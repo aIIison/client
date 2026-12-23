@@ -5,6 +5,8 @@
 #include <memory>
 #include <string>
 
+// the run history: attempts, PBs, splits, sessions, the demo index, the leaderboard cache and each mod's
+// key/value store.
 namespace p2sr {
 
 	// fixed buffer sizes, so records copy to the worker without allocating.
@@ -46,9 +48,8 @@ namespace p2sr {
 		char             m_demo[ max_store_path ];  // demo file relative to <user data>/demos/; empty when none
 	};
 
-	// per chamber (map and category): what the CM browser table and detail
-	// panel, the main menu and the HUD show. WR and board rank come from the
-	// leaderboard cache, not from here.
+	// per chamber (map and category): what the CM browser, the main menu and the HUD show. WR and board rank
+	// come from the leaderboard cache, not from here.
 	struct chamber_stats_t {
 		std::int32_t  m_pb_ticks;         // the better of m_local_pb_ticks and m_board_pb_ticks; no_time without either
 		std::uint32_t m_attempts;         // every attempt, finished or reset
@@ -95,19 +96,17 @@ namespace p2sr {
 		std::int64_t m_set_at;
 	};
 
-	// one best segment the player's board runs give a chamber: the
-	// split's name and the segment's ticks, as golds keep them.
+	// one best segment the player's board runs give a chamber: the split's name and the segment's ticks, as
+	// golds keep them.
 	struct board_gold_t {
 		char    m_map[ max_store_map ];
 		split_t m_segment;
 	};
 
-	// one chamber's run history imported from another timer: the
-	// PB's final time and how many attempts that timer counted; the PB's
-	// splits, the golds and the PB history come beside it. m_source names
-	// the timer ("livesplit").
+	// one chamber's run history imported from another timer: the PB's final time and how many attempts that
+	// timer counted; the PB's splits, the golds and the PB history come beside it.
 	struct splits_import_t {
-		char          m_source[ 16 ];
+		char          m_source[ 16 ];          // the timer's name ("livesplit")
 		char          m_map[ max_store_map ];  // the chamber, as attempts name it; for fullgame, the run's first map
 		char          m_category[ max_store_category ];
 		std::int32_t  m_pb_ticks;  // no_time without a PB
@@ -115,24 +114,37 @@ namespace p2sr {
 		std::uint32_t m_finished;  // finished attempts
 	};
 
-	// one attempt another timer recorded, for import_attempts: the
-	// attempt as record_attempt takes it (map, category, result, ticks,
-	// started_at; never practice, no demo), the session it belongs to and
-	// where its splits are in the import's splits: the cumulative time at
-	// each split it reached, in route order (no_time for one it skipped).
+	// one attempt another timer recorded, for import_attempts. its splits are a range of the import's splits:
+	// the cumulative time at each split it reached, in route order (no_time for one it skipped).
 	struct imported_attempt_t {
-		attempt_t     m_attempt;
+		attempt_t     m_attempt;      // as record_attempt takes it; never practice, no demo
 		std::uint32_t m_session;      // attempts of one import with the same number share a session
 		std::uint32_t m_first_split;  // its first split in the splits array
 		std::uint32_t m_split_count;  // the splits it reached
 	};
 
-	// the run history: attempts, PBs, splits, sessions, the demo index, the
-	// leaderboard cache and each mod's key/value store. the database is hidden
-	// behind this class and every disk access runs on the store's worker
-	// thread: writes are queued, and reads come from an in-memory cache the
-	// worker keeps up to date, so the game thread never waits on disk. all
-	// functions may be called from the game thread unless they say otherwise.
+	// the rows of an import: an array and its length, or nothing.
+	template < typename row_t >
+	struct rows_t {
+		const row_t* m_data{ };
+		std::size_t  m_count{ };
+
+		bool valid( ) const noexcept {
+			return m_data || m_count == 0;
+		}
+
+		const row_t* begin( ) const noexcept {
+			return m_data;
+		}
+
+		const row_t* end( ) const noexcept {
+			return m_data + m_count;
+		}
+	};
+
+	// every disk access runs on the store's worker thread: writes are queued, and reads come from an in-memory
+	// cache the worker keeps up to date, so the game thread never waits on disk. all functions may be called
+	// from the game thread unless they say otherwise.
 	class Store {
 	public:
 		~Store( );
@@ -175,13 +187,10 @@ namespace p2sr {
 		// recent_pbs( ); at most max_store_history.
 		std::size_t pb_history( const char* map, const char* category, pb_t* pbs, std::size_t capacity ) const;
 
-		// where a chamber's reset attempts ended: counts[ n ] is the
-		// number of reset attempts that reached n splits, so 0 is the first
-		// segment; attempts that reached capacity - 1 or more count in the last.
-		// run and practice alike, like chamber( )'s m_attempts, so the counts
-		// add up to m_attempts - m_finished. from the cache; returns the number
-		// of counts filled (the furthest segment with a reset, plus one), 0
-		// without a reset. at most max_store_splits + 1 entries are kept.
+		// where a chamber's reset attempts ended: counts[ n ] is how many reached n splits, so 0 is the first
+		// segment, and what doesn't fit counts in the last. run and practice alike, like chamber( )'s
+		// m_attempts. returns the number of counts filled: the furthest segment with a reset, plus one, at most
+		// max_store_splits + 1; 0 without a reset.
 		std::size_t reset_segments( const char* map, const char* category, std::uint32_t* counts,
 		                            std::size_t capacity ) const;
 
@@ -194,54 +203,37 @@ namespace p2sr {
 		void mod_set( const char* mod_id, const char* key, const char* value );
 		bool mod_get( const char* mod_id, const char* key, std::string& value ) const;
 
-		// replace the player's board PBs for a category ("cm"); count 0 clears them
-		// (another Steam ID, the boards switched off). kept in memory only: the
-		// boards' own cache brings them back on the next start. game thread.
+		// replace the player's board PBs for a category ("cm"); count 0 clears them (another Steam ID, the
+		// boards switched off). kept in memory only: the boards' own cache brings them back on the next start.
+		// game thread.
 		void set_board_pbs( const char* category, const board_pb_t* pbs, std::size_t count );
 
-		// the player's own data from the boards, imported once: their
-		// PB per chamber, their PB history (the changelog, newest first per
-		// chamber) and the best segments of their board runs, all for one
-		// category. kept on disk, marked as from the boards. it replaces
-		// what an earlier import brought, so importing again never doubles a
-		// row; a local gold that is as good or better stays, and a later local
-		// run that beats an imported gold or PB wins as usual. history rows
-		// come back from pb_history( ) and recent_pbs( ) with m_board set,
-		// and gold_splits( ) holds the imported golds. the board PB
-		// counts like set_board_pbs' times in chamber( ). queued like every
-		// write, in one transaction.
-		void import_board( const char* category, const board_pb_t* pbs, std::size_t pb_count, const pb_t* history,
-		                   std::size_t history_count, const board_gold_t* golds, std::size_t gold_count );
+		// an import is kept on disk beside the player's own rows, marked with where it came from. it replaces
+		// what the same source brought before, so importing again never doubles a row. queued like every write,
+		// in one transaction.
 
-		// a chamber's run history imported from another timer, kept
-		// on disk beside the player's own and marked with its source. it
-		// replaces that source's earlier import for the same category, and
-		// never changes a row of the player's own: reads fold it in.
-		// chamber( ) adds its attempt counts and gives the faster PB in
-		// m_pb_ticks; pb_splits( ) gives its splits while its PB is faster
-		// than the local one; gold_splits( ) the faster gold per split name;
-		// pb_history( ) and recent_pbs( ) its PB history (pb_t's map and
-		// category are the import's). queued like every write, in one
-		// transaction.
-		void import_splits( const splits_import_t& import, const split_t* pb_splits, std::size_t pb_count,
-		                    const split_t* golds, std::size_t gold_count, const pb_t* history,
-		                    std::size_t history_count );
+		// the player's own data from the boards, for one category: their PB per chamber, their PB history (the
+		// changelog, newest first per chamber) and the best segments of their board runs. the PBs count like
+		// set_board_pbs' times, the history rows have m_board set, and a local gold that is as good or better
+		// stays.
+		void import_board( const char* category, rows_t< board_pb_t > pbs, rows_t< pb_t > history,
+		                   rows_t< board_gold_t > golds );
 
-		// removes what import_splits and import_attempts brought from
-		// source: one category's import, or every one with a null category.
-		// the player's own rows stay as they are.
+		// a chamber's run history from another timer. it never changes a row of the player's own: reads fold it
+		// in. chamber( ) adds its attempt counts and gives the faster PB, pb_splits( ) the faster PB's splits,
+		// gold_splits( ) the faster gold per name, and pb_history( ) and recent_pbs( ) its PB history too, with
+		// the import's map and category.
+		void import_splits( const splits_import_t& import, rows_t< split_t > pb_splits, rows_t< split_t > golds,
+		                    rows_t< pb_t > history );
+
+		// removes what import_splits and import_attempts brought from source: one category's import, or every
+		// one with a null category. the player's own rows stay as they are.
 		void remove_splits_import( const char* source, const char* category );
 
-		// another timer's attempts, kept as attempts marked with
-		// their source, in sessions of their own (one per session number,
-		// starting with its first attempt), so chamber( )'s counts,
-		// history( ) and reset_segments( ) count them like the player's own.
-		// they never set a PB, a gold or this session's numbers. they
-		// replace source's earlier attempts for each map and category they
-		// name, and import_splits for a category drops its old ones too. an
-		// attempt that starts within import_overlap_seconds of one the
-		// player recorded here for the same chamber is that attempt and is
-		// left out. queued like every write, in one transaction; any thread.
+		// another timer's attempts, for each map and category they name, in sessions of their own. chamber( )'s
+		// counts, history( ) and reset_segments( ) count them like the player's own, but they never set a PB, a
+		// gold or this session's numbers. one that starts within import_overlap_seconds of an attempt recorded
+		// here is that attempt and is left out. import_splits for a category drops its old ones too. any thread.
 		void import_attempts( const char* source, const imported_attempt_t* attempts, std::size_t attempt_count,
 		                      const split_t* splits, std::size_t split_count );
 
@@ -252,5 +244,4 @@ namespace p2sr {
 
 		std::unique_ptr< impl_t > m_impl;
 	};
-
 }

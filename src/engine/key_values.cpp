@@ -14,8 +14,18 @@ namespace p2sr::sdk {
 			bool        m_brace;  // { or }
 		};
 
+		bool blank( char character ) noexcept {
+			return character == ' ' || character == '\t' || character == '\r' || character == '\n';
+		}
+
+		// the character ends a bare word.
+		bool ends_word( char character ) noexcept {
+			return !character || blank( character ) || character == '{' || character == '}' || character == '"';
+		}
+
+		// the next token from cursor on, which moves past it. false at the end of the text.
 		bool next_token( const char*& cursor, token_t& token ) noexcept {
-			while( *cursor == ' ' || *cursor == '\t' || *cursor == '\r' || *cursor == '\n' )
+			while( blank( *cursor ) )
 				++cursor;
 
 			if( !*cursor )
@@ -26,6 +36,7 @@ namespace p2sr::sdk {
 				return true;
 			}
 
+			// a quoted string: up to the closing quote, or the text's end when there is none.
 			if( *cursor == '"' ) {
 				const char* start = ++cursor;
 				while( *cursor && *cursor != '"' )
@@ -39,9 +50,9 @@ namespace p2sr::sdk {
 				return true;
 			}
 
+			// a bare word.
 			const char* start = cursor;
-			while( *cursor && *cursor != ' ' && *cursor != '\t' && *cursor != '\r' && *cursor != '\n' &&
-			       *cursor != '{' && *cursor != '}' && *cursor != '"' )
+			while( !ends_word( *cursor ) )
 				++cursor;
 
 			token = { start, static_cast< std::size_t >( cursor - start ), false };
@@ -51,17 +62,17 @@ namespace p2sr::sdk {
 		// a path segment's case-insensitive symbol, without adding the name.
 		std::int32_t find_symbol( const key_symbols_t& symbols, const char* name, std::size_t length ) noexcept {
 			char segment[ 64 ];
-
 			if( !symbols.m_symbol || length == 0 || length >= sizeof( segment ) )
 				return key_symbols_t::invalid_symbol;
 
 			std::memcpy( segment, name, length );
 			segment[ length ] = '\0';
-			std::int32_t case_sensitive{ };
 
+			std::int32_t case_sensitive{ };
 			return symbols.m_symbol( symbols.m_context, segment, false, case_sensitive );
 		}
 
+		// makes child the last of parent's children.
 		void append( KeyValues* parent, KeyValues* child ) noexcept {
 			KeyValues** link = &parent->m_pSub;
 			while( *link )
@@ -69,15 +80,21 @@ namespace p2sr::sdk {
 
 			*link = child;
 		}
+
+		// whether node's name has this symbol, case aside.
+		bool named( const KeyValues* node, std::int32_t symbol ) noexcept {
+			return ( node->m_key & symbol_mask ) == ( static_cast< std::uint32_t >( symbol ) & symbol_mask );
+		}
 	}
 
 	const char* key_name( const key_symbols_t& symbols, const KeyValues* node ) noexcept {
 		if( !node || !symbols.m_name )
 			return "";
 
-		const std::int32_t case_sensitive = static_cast< std::int32_t >(
-		    ( node->m_key >> 24 ) | ( static_cast< std::uint32_t >( node->m_iKeyNameCaseSensitive2 ) << 8 ) );
-		const char* name = symbols.m_name( symbols.m_context, case_sensitive );
+		// the case-sensitive symbol's low byte is in the key, the rest in its own field.
+		const std::uint32_t low   = node->m_key >> 24;
+		const std::uint32_t upper = static_cast< std::uint32_t >( node->m_iKeyNameCaseSensitive2 ) << 8;
+		const char*         name  = symbols.m_name( symbols.m_context, static_cast< std::int32_t >( low | upper ) );
 
 		return name ? name : "";
 	}
@@ -87,6 +104,7 @@ namespace p2sr::sdk {
 			return nullptr;
 
 		while( node && *path ) {
+			// the path's next name.
 			const char* end = std::strchr( path, '/' );
 			if( !end )
 				end = path + std::strlen( path );
@@ -95,8 +113,9 @@ namespace p2sr::sdk {
 			if( symbol == key_symbols_t::invalid_symbol )
 				return nullptr;
 
+			// the child of that name is where the rest of the path goes on.
 			const KeyValues* child = node->m_pSub;
-			while( child && ( child->m_key & symbol_mask ) != ( static_cast< std::uint32_t >( symbol ) & symbol_mask ) )
+			while( child && !named( child, symbol ) )
 				child = child->m_pPeer;
 
 			node = child;
@@ -109,7 +128,10 @@ namespace p2sr::sdk {
 	const char* key_text( const key_symbols_t& symbols, const KeyValues* node, const char* path,
 	                      const char* fallback ) noexcept {
 		const KeyValues* key = find_key( symbols, node, path );
-		return key && key->m_iDataType == KeyValues::type_string && key->m_sValue ? key->m_sValue : fallback;
+		if( !key || key->m_iDataType != KeyValues::type_string )
+			return fallback;
+
+		return key->m_sValue ? key->m_sValue : fallback;
 	}
 
 	std::int32_t key_integer( const key_symbols_t& symbols, const KeyValues* node, const char* path,
@@ -121,6 +143,7 @@ namespace p2sr::sdk {
 		switch( key->m_iDataType ) {
 		case KeyValues::type_int:
 			return key->m_iValue;
+		// a float's bits are in the integer's place.
 		case KeyValues::type_float: {
 			float value{ };
 			std::memcpy( &value, &key->m_iValue, sizeof( value ) );
@@ -144,6 +167,7 @@ namespace p2sr::sdk {
 			return fallback;
 
 		switch( key->m_iDataType ) {
+		// eight bytes behind the string's pointer.
 		case KeyValues::type_uint64: {
 			if( !key->m_sValue )
 				return fallback;
@@ -185,11 +209,13 @@ namespace p2sr::sdk {
 		if( symbol == key_symbols_t::invalid_symbol || case_sensitive == key_symbols_t::invalid_symbol )
 			return nullptr;
 
-		KeyValues& created = m_nodes[ m_node_count++ ];
-		created            = { };
-		const auto upper   = static_cast< std::uint32_t >( case_sensitive );
-		created.m_key      = ( static_cast< std::uint32_t >( symbol ) & symbol_mask ) | ( ( upper & 0xff ) << 24 );
-		created.m_iKeyNameCaseSensitive2 = static_cast< std::uint16_t >( upper >> 8 );
+		const std::uint32_t any_case = static_cast< std::uint32_t >( symbol ) & symbol_mask;
+		const auto          cased    = static_cast< std::uint32_t >( case_sensitive );
+
+		KeyValues& created               = m_nodes[ m_node_count++ ];
+		created                          = { };
+		created.m_key                    = any_case | ( ( cased & 0xff ) << 24 );
+		created.m_iKeyNameCaseSensitive2 = static_cast< std::uint16_t >( cased >> 8 );
 
 		return &created;
 	}
@@ -210,6 +236,7 @@ namespace p2sr::sdk {
 		std::size_t depth  = 0;
 		const char* cursor = text;
 		token_t     token{ };
+
 		while( next_token( cursor, token ) ) {
 			if( token.m_brace ) {
 				// a block only closes; it opens after its name.
@@ -220,6 +247,7 @@ namespace p2sr::sdk {
 				continue;
 			}
 
+			// a name, then its value or the block it opens.
 			KeyValues* key = node( symbols, token.m_text, token.m_length );
 			token_t    value{ };
 			if( !key || !next_token( cursor, value ) )
@@ -235,13 +263,13 @@ namespace p2sr::sdk {
 				continue;
 			}
 
-			key->m_sValue    = keep( value.m_text, value.m_length );
 			key->m_iDataType = KeyValues::type_string;
-
+			key->m_sValue    = keep( value.m_text, value.m_length );
 			if( !key->m_sValue )
 				return nullptr;
 		}
 
+		// every block has to be closed again.
 		return depth == 0 ? tree : nullptr;
 	}
 

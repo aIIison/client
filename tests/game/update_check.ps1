@@ -1,5 +1,5 @@
 #!/usr/bin/env pwsh
-# update_check (#385): runs tests/game/update_check.cfg through scripts/game_test.ps1 with
+# update_check: runs tests/game/update_check.cfg through scripts/game_test.ps1 with
 # the releases address pointed at a stub on 127.0.0.1 that this script serves. The stub
 # announces v9.9.9, so the client must show the toast and log its line; the stub must get
 # exactly one request with only the generic User-Agent. Needs a release build of the
@@ -61,18 +61,26 @@ try {
     $passed = $LASTEXITCODE -eq 0
 
     $console = Join-Path $data 'logs/console.log'
-    $lines = if (Test-Path -LiteralPath $console) { @(Get-Content -LiteralPath $console | Where-Object { $_ -match '^\[p2sr\]\s+update check' }) } else { @('no console.log') }
+    $lines = if (Test-Path -LiteralPath $console) {
+        @(Get-Content -LiteralPath $console | Where-Object { $_ -match '^\[p2sr\]\s+update check' })
+    } else {
+        @('no console.log')
+    }
     $heads = if (Test-Path -LiteralPath $requests) { Get-Content -LiteralPath $requests -Raw } else { '' }
     $count = ([regex]::Matches($heads, '(?m)^GET ')).Count
     $agent = [regex]::Match($heads, '(?mi)^User-Agent: (.*)$').Groups[1].Value
     $cache = Join-Path $data 'cache/update_check.json'
     Write-Host "update_check: game test $(if ($passed) { 'passed' } else { 'failed' }); $count request(s), User-Agent '$agent'"
     $lines | ForEach-Object { Write-Host "  $_" }
-    if (Test-Path -LiteralPath $cache) { Write-Host "  cache: $((Get-Content -LiteralPath $cache -Raw) -replace '\s+', ' ')" }
+    if (Test-Path -LiteralPath $cache) {
+        Write-Host "  cache: $((Get-Content -LiteralPath $cache -Raw) -replace '\s+', ' ')"
+    }
 
     if (-not $passed) { $failures++ }
     if ($count -ne 1) { Write-Host 'FAIL: expected exactly one request to the stub'; $failures++ }
-    if ($agent -notmatch '^P2SR-Client/[0-9]') { Write-Host 'FAIL: the User-Agent should be P2SR-Client/<version> only'; $failures++ }
+    if ($agent -notmatch '^P2SR-Client/[0-9]') {
+        Write-Host 'FAIL: the User-Agent should be P2SR-Client/<version> only'; $failures++
+    }
     if (-not ($lines -match 'toast: Version 9\.9\.9 is out\.')) { Write-Host 'FAIL: no toast line'; $failures++ }
 } finally {
     Stop-Job -Job $stub -ErrorAction SilentlyContinue

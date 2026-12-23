@@ -10,9 +10,8 @@
 
 namespace p2sr {
 
-	// describes one image that is already mapped into the current process:
-	// a PE image on Windows, an ELF executable or shared object on Linux.
-	// Module never loads or unloads a library; Portal 2 remains its sole owner.
+	// one image that is already mapped into this process: a PE image on Windows, an ELF executable or shared
+	// object on Linux. this never loads or unloads a library; that is up to the game.
 	class Module {
 	public:
 		Module( ) noexcept = default;
@@ -25,7 +24,7 @@ namespace p2sr {
 		explicit Module( Address base ) noexcept : m_base{ base }, m_size{ pattern::image_size( m_base ) } {
 		}
 
-		// find the image that owns one address without changing its reference count.
+		// the image an address is in, without changing its reference count.
 		static Module containing( const void* address ) noexcept {
 			const std::uintptr_t base = os::module_containing( address );
 			if( !base )
@@ -51,8 +50,8 @@ namespace p2sr {
 			return m_size;
 		}
 
-		// the mapped sections (PE) or loaded segments (ELF), from the image's
-		// own headers. empty when the headers list more than image::max_sections.
+		// the mapped sections (PE) or loaded segments (ELF), from the image's own headers. cut short, or empty,
+		// when the headers list more than image::max_sections.
 		image::sections_t sections( ) const noexcept {
 			image::sections_t out{ };
 
@@ -62,8 +61,7 @@ namespace p2sr {
 			return out;
 		}
 
-		// return the loader's canonical path (UTF-8, '/' separators) for
-		// fingerprint and identity checks.
+		// where the loader found it (UTF-8, '/' separators).
 		std::string path( ) const {
 			if( !( *this ) )
 				return { };
@@ -71,7 +69,7 @@ namespace p2sr {
 			return os::module_path( m_base.as< std::uintptr_t >( ) );
 		}
 
-		// prove that a complete byte range belongs to this mapped image.
+		// whether a whole range of bytes is in this image.
 		bool contains( Address address, std::size_t length = 1 ) const noexcept {
 			if( !( *this ) || !address || !length || length > m_size )
 				return false;
@@ -82,43 +80,48 @@ namespace p2sr {
 			return first >= begin && first - begin <= m_size - length;
 		}
 
-		// a complete byte range lies in one of this image's writable sections
-		// (its global data), by the image's own section flags.
+		// whether a whole range of bytes is in one of this image's writable sections (its global data), by the
+		// image's own section flags.
 		bool writable( Address address, std::size_t length ) const noexcept {
 			if( !contains( address, length ) )
 				return false;
 
+			// is one of them writable and around the whole range?
 			const image::sections_t sections = this->sections( );
+			const std::uintptr_t    first    = address.as< std::uintptr_t >( );
+
 			for( std::size_t index = 0; index < sections.m_count; ++index ) {
 				const image::section_t& section = sections.m_sections[ index ];
-				const std::uintptr_t    first   = address.as< std::uintptr_t >( );
+				if( !os::writable( section.m_protection ) || length > section.m_size )
+					continue;
 
 				const std::uintptr_t begin = section.m_base.as< std::uintptr_t >( );
-				if( os::writable( section.m_protection ) && first >= begin && length <= section.m_size &&
-				    first - begin <= section.m_size - length )
+				if( first >= begin && first - begin <= section.m_size - length )
 					return true;
 			}
 
 			return false;
 		}
 
-		// validate a recovered function at its exact address.
+		// whether the bytes at this very address fit a signature.
 		bool matches( Address address, const char* signature ) const {
 			if( !signature )
 				return false;
 
 			const pattern::bytes_t bytes = pattern::parse( signature );
-			return !bytes.empty( ) && contains( address, bytes.size( ) ) &&
-			       pattern::find( address, bytes.size( ), bytes ) == address;
+			if( bytes.empty( ) || !contains( address, bytes.size( ) ) )
+				return false;
+
+			return pattern::find( address, bytes.size( ), bytes ) == address;
 		}
 
-		// scan only this image and reject ambiguous signatures.
+		// the one place in this image a signature fits; null for none or several.
 		Address find( const char* signature ) const {
 			return signature && *this ? pattern::find_unique( m_base, signature ) : Address{ };
 		}
 
-		// find the single pointer-aligned slot in this image that holds one
-		// function address, such as its entry in a class vtable.
+		// the one pointer-aligned slot in this image that holds a function's address, such as its entry in a
+		// class vtable; null for none or several.
 		void** unique_slot( Address function ) const noexcept {
 			if( !( *this ) || !function )
 				return nullptr;
@@ -130,12 +133,14 @@ namespace p2sr {
 			void**                found{ };
 			std::size_t           matches{ };
 
-			// one query covers a whole region of equal protection; on Linux a
-			// query reads /proc/self/maps, so it isn't repeated for every page.
+			// one query covers a whole region of equal protection; on Linux a query reads /proc/self/maps, so it
+			// isn't repeated for every page.
 			std::uintptr_t readable_end{ };
 
 			for( std::size_t index = 0; index < count; ++index ) {
 				const auto address = reinterpret_cast< std::uintptr_t >( begin + index );
+
+				// a new page past what we know: skip it when it can't be read.
 				if( index % per_page == 0 && address >= readable_end ) {
 					os::region_t region{ };
 					if( !os::query( begin + index, region ) || !os::readable( region.m_protection ) ) {
@@ -155,7 +160,7 @@ namespace p2sr {
 			return matches == 1 ? found : nullptr;
 		}
 
-		// resolve one exported symbol without repeating OS casts at call sites.
+		// a function the image exports, by name; null when it doesn't.
 		template < typename function_t >
 		function_t export_function( const char* name ) const noexcept {
 			if( !( *this ) || !name )
@@ -169,11 +174,9 @@ namespace p2sr {
 		std::size_t m_size{ };
 	};
 
-	// the image that maps one patched address, remembered when the patch goes
-	// in. at process exit the game unloads its modules before the client's
-	// shutdown, so whatever undoes a patch asks mapped( ) first and never
-	// writes into an image that's gone. memory outside every image,
-	// such as the heap, stays mapped( ).
+	// the image that maps one patched address, remembered when the patch goes in. at process exit the game
+	// unloads its modules before the client's shutdown, so whatever undoes a patch asks mapped( ) first and never
+	// writes into an image that's gone. memory outside every image, such as the heap, stays mapped( ).
 	class ModuleWatch {
 	public:
 		ModuleWatch( ) noexcept = default;
@@ -190,5 +193,4 @@ namespace p2sr {
 		const void*    m_address{ };
 		std::uintptr_t m_base{ };
 	};
-
 }

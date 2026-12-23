@@ -8,12 +8,9 @@
 #include <cstdint>
 #include <vector>
 
-// how a LiveSplit file's segments become a fullgame category's splits:
-// the category's route as the fullgame timer names its splits (per
-// map or per chapter), a guess of the category from the file's category name
-// and segments, the segments matched to the route by name and order, and
-// what the store is given. Fullgame and chapter categories only; challenge
-// mode comes from the boards.
+// how a LiveSplit file's segments become a fullgame category's splits: the route, a guess of the category,
+// the segments matched by name and order, and what the store is given. Fullgame and chapter categories only;
+// challenge mode comes from the boards.
 namespace p2sr::livesplit_import {
 	// the import's source in the store.
 	inline constexpr const char* store_source{ "livesplit" };
@@ -28,10 +25,10 @@ namespace p2sr::livesplit_import {
 
 	// one split of a category's route.
 	struct route_split_t {
-		char m_name
-		    [ max_store_split_name ];  // as the fullgame timer names it ("Container Ride", "Hub (2)", "The Cold Boot")
-		const char*  m_map;            // the map it ends on; a chapter split: the chapter's first map
-		std::uint8_t m_chapter;        // the chapter (single player 1 to 9, coop courses 1 to 6); 0 outside one
+		// as the fullgame timer names it: "Container Ride", "Hub (2)", "The Cold Boot".
+		char         m_name[ max_store_split_name ];
+		const char*  m_map;      // the map it ends on; a chapter split: the chapter's first map
+		std::uint8_t m_chapter;  // the chapter (single player 1 to 9, coop courses 1 to 6); 0 outside one
 	};
 
 	struct route_t {
@@ -87,9 +84,9 @@ namespace p2sr::livesplit_import {
 	struct import_plan_t {
 		splits_import_t        m_import{ };
 		std::vector< split_t > m_pb_splits;  // the PB's time at each matched split
-		std::vector< split_t >
-		                    m_golds;  // best segments of the matched splits whose segment starts where the route's does
-		std::vector< pb_t > m_history;  // the PB history from the finished attempts, newest first
+		// best segments of the matched splits whose segment starts where the route's does.
+		std::vector< split_t > m_golds;
+		std::vector< pb_t >    m_history;  // the PB history from the finished attempts, newest first
 	};
 
 	// the import of the file into the category under the store key (a
@@ -123,13 +120,9 @@ namespace p2sr::livesplit_import {
 
 	history_summary_t summarize_history( const lss_run_t& run );
 
-	// the file's dated attempts as the client's, oldest first, appended to
-	// attempts and splits: each with its result, its final time (a reset's:
-	// the time it ran for, at least its last split's), its start and the
-	// cumulative time at each route split it reached by the match (no_time
-	// for one it skipped). a reset attempt reached the segments it has a
-	// time for, so where it ended counts in reset_segments. sessions are
-	// left for group_sessions.
+	// appends the file's dated attempts to attempts and splits, oldest first, with the cumulative time at each
+	// route split reached (no_time for one skipped). a reset attempt reached the segments it has a time for, so
+	// where it ended counts in reset_segments. sessions are left for group_sessions.
 	void build_attempts( const lss_run_t& run, const fullgame::category_t& category, const char* store_key,
 	                     const route_t& route, const std::vector< std::int32_t >& match,
 	                     std::vector< imported_attempt_t >& attempts, std::vector< split_t >& splits );

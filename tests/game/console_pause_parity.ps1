@@ -1,5 +1,5 @@
 #!/usr/bin/env pwsh
-# The console pause, stock against the client's (#1062): runs
+# The console pause, stock against the client's: runs
 # tests/game/console_pause_parity.cfg once through scripts/game_test.ps1 and
 # compares the two halves of its console.log. After each marker ([parity]
 # open, close, quick) it takes the pause trace's frames and reduces each to
@@ -70,7 +70,18 @@ function Get-Side([string]$Side) {
             }
             if (-not $trials.Contains($key)) {
                 $first = $all[0]
-                $trials[$key] = @($all | ForEach-Object { '{0} {1} {2} {3:0.000}' -f $_.Paused, ($_.Server - $first.Server), ($_.Client - $first.Client), ($_.Time - $first.Time) })
+                $trials[$key] = @(
+                    $all |
+                        ForEach-Object {
+                            '{0} {1} {2} {3:0.000}' -f $_.Paused, (
+                                $_.Server - $first.Server
+                            ), (
+                                $_.Client - $first.Client
+                            ), (
+                                $_.Time - $first.Time
+                            )
+                        }
+                )
             }
         }
     }
@@ -80,8 +91,14 @@ function Get-Side([string]$Side) {
             $kind = $Matches[1]; $rows = New-Object System.Collections.ArrayList; $previous = $last
             continue
         }
-        if ($line -notmatch '^\[p2sr\] pause_trace frame=\d+ paused=(\d) sv_tick=(-?\d+) sv_time=\S+ cl_tick=(-?\d+) cl_time=(\S+)') { continue }
-        $row = [pscustomobject]@{ Paused = [int]$Matches[1]; Server = [int]$Matches[2]; Client = [int]$Matches[3]; Time = [double]$Matches[4] }
+        if (
+            $line -notmatch '^\[p2sr\] pause_trace frame=\d+ paused=(\d) sv_tick=(-?\d+) sv_time=\S+ cl_tick=(-?\d+) cl_time=(\S+)'
+        ) {
+            continue
+        }
+        $row = [pscustomobject]@{
+            Paused = [int]$Matches[1]; Server = [int]$Matches[2]; Client = [int]$Matches[3]; Time = [double]$Matches[4]
+        }
         $last = $row
         if ($kind -and $rows.Count -lt $Frames) { [void]$rows.Add($row) }
     }
@@ -109,7 +126,9 @@ foreach ($key in $stock.Keys) {
         # the ticks have to match exactly.
         $match = (($left -split ' ')[0..2] -join ' ') -eq (($right -split ' ')[0..2] -join ' ')
         $same = $same -and $match
-        if ($Table) { Write-Host ('| {0} | {1} | {2} | {3} |' -f $index, $left, $right, $(if ($match) { '' } else { 'differs' })) }
+        if ($Table) {
+            Write-Host ('| {0} | {1} | {2} | {3} |' -f $index, $left, $right, $(if ($match) { '' } else { 'differs' }))
+        }
     }
 }
 foreach ($key in $client.Keys) { if (-not $stock.Contains($key)) { Write-Host "only the client's console has: $key" } }
@@ -126,7 +145,13 @@ function Get-Death([string]$Side) {
 $stockDeath = Get-Death 'stock'
 $clientDeath = Get-Death 'client'
 if ($null -ne $stockDeath -or $null -ne $clientDeath) {
-    Write-Host ('after the landing, the killing hit: stock {0}, client {1}' -f $(if ($stockDeath) { 'died' } else { 'lived (betsrighter)' }), $(if ($clientDeath) { 'died' } else { 'lived (betsrighter)' }))
+    Write-Host (
+        'after the landing, the killing hit: stock {0}, client {1}' -f $(
+            if ($stockDeath) { 'died' } else { 'lived (betsrighter)' }
+        ), $(
+            if ($clientDeath) { 'died' } else { 'lived (betsrighter)' }
+        )
+    )
     $same = $same -and $stockDeath -eq $clientDeath
 }
 

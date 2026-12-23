@@ -74,6 +74,7 @@ namespace p2sr::sar_import {
 			if( origin.m_line == 0 || origin.m_file.empty( ) )
 				return { };
 
+			// each file is read once.
 			auto found = m_texts.find( origin.m_file );
 			if( found == m_texts.end( ) )
 				found = m_texts.emplace( origin.m_file, read_lines( origin.m_file ) ).first;
@@ -82,6 +83,7 @@ namespace p2sr::sar_import {
 		}
 
 		std::vector< std::string > read_lines( const std::string& name ) const {
+			// the file as it is listed here, or where the player picked it.
 			namespace fs     = std::filesystem;
 			std::string path = ( fs::u8path( m_folder ) / fs::u8path( name ) ).u8string( );
 
@@ -96,6 +98,7 @@ namespace p2sr::sar_import {
 			if( !read_file( path, text ) )
 				return lines;
 
+			// every line, trimmed.
 			std::size_t start = 0;
 			while( start <= text.size( ) ) {
 				const std::size_t end = std::min< std::size_t >( text.find( '\n', start ), text.size( ) );
@@ -130,6 +133,7 @@ namespace p2sr::sar_import {
 		std::vector< entry_t >& files = entries( section_t::files );
 
 		for( const cfg_file_t& file : m_files ) {
+			// its parent is the file that runs it, or else the one it is listed under.
 			entry_t entry;
 			entry.m_title = file.m_name;
 			entry.m_main  = file.m_note;
@@ -145,6 +149,7 @@ namespace p2sr::sar_import {
 			files.push_back( std::move( entry ) );
 		}
 
+		// count each file into every file above it.
 		for( std::size_t index = 0; index < files.size( ); ++index ) {
 			for( std::int32_t above = files[ index ].m_parent; above >= 0;
 			     above              = files[ static_cast< std::size_t >( above ) ].m_parent )
