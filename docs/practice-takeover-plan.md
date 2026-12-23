@@ -139,9 +139,9 @@ nowhere**; issue 2 measures it, as it lengthens the first restart.
 - **A changed setting doesn't make the state old:** the player's options and binds are put back after every load
   (`put_options_back`), after an instant restart `sv_cheats` and `host_timescale` too, as a real one keeps them. Another
   time before the start or modpack does.
-- **Every load of a level drops the state,** also one of the same map: a state from before it can hang the game on maps
-  with paint (`docs/re/savestates.md`, "A load in between"). Its memory is free at once, as when the row goes off or
-  Run mode comes on.
+- **Every load of a level drops the state,** also one of the same map, and its memory is free at once, as when the row
+  goes off or Run mode comes on. It could be kept: a savestate works after its level ended (`docs/re/savestates.md`,
+  "The paint blobs' threads").
 - **Measured** (`tests/game/instant_restart.ps1`, Release, Windows, 20 restarts each): from the key to playing 54 to
   80 ms, 57 on average, instead of 511 to 578 with a load; right after a savestate of the player's own 111. The first
   restart, which keeps the start, takes 0.55 to 0.67 s, 1.7 where 2.5 s of a lift ride are skipped. The door opens the

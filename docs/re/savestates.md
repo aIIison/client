@@ -260,19 +260,38 @@ the arrival elevator lets the player walk 20 units, the old one 38.
   `+forward` held (`tests/game/level_starts.ps1`): on no map did a held player get away before the input in the table.
 - **Confidence:** observed on Windows. The maps are the same on Linux.
 
-### A load in between
+### The paint blobs' threads
 
-On sp_a3_crazy_box a savestate from before the level loaded again (`restart_level`, or left and started again) hangs the
-game as it loads, the player's own slots too. sp_a1_intro4 has no paint and loads it fine. Open: instant restarts drop
-their kept start at every level's end instead (`src/features/run/instant_restart.cpp`), and so does a takeover its
-lead-in (`src/features/takeover/takeover_retry.cpp`); the player's slots stay.
+A savestate loaded after its level had ended (`restart_level`, or left and started again) hung the game on a map with
+paint, sp_a3_crazy_box for one. The client draws paint blobs with a job pool of its own, "BlobulatorJobs" (three
+threads), which ends with the level: the load brought the pool back without its threads, and the main thread waited
+for its jobs forever.
 
-- **Where:** the main thread never leaves `client.dll` `0x10420ab0`, called from `CSectionBlobRenderer::EndTile`
-  (`0x10422dd0`), which draws the paint blobs. It waits for a tile's fragments to be drawn and calls `0x1041fd80`
-  ("Recycling fragments to draw to prevent deadlock") over and over.
-- **How found:** the hung thread's stack read twice in hidden runs, then REA on `client.dll` (`ev_82a958f27719`,
-  `ev_4794eb6dcc02`).
-- **Confidence:** the hang in 4 of 4 runs on Windows, the place in 2; why the fragments never come back isn't known.
+- **The pool:** the first `CSectionBlobRenderer` makes it with vstdlib's `CreateNewThreadPool` and starts it, the last
+  one stops and destroys it. Two globals keep it and the number of renderers. The renderers go when the material system
+  lets go of its render targets, at every level's end.
+- **The wait:** `CSectionBlobRenderer::EndTile` (Windows `0x10422dd0`) waits in `0x10420ab0` until each job's done flag
+  is set, and calls `0x1041fd80` ("Recycling fragments to draw to prevent deadlock") over and over.
+- **What we do** (`paint_pool.cpp`): before the first savestate the pool is made as the game makes it, unless it is
+  there, and counted as used by one more. So the game never destroys it, its threads live as long as the savestates can,
+  and they are stopped around a save and a load like `g_pThreadPool`'s. When the client goes, it takes its use back.
+
+| What | Windows, client.dll | Linux, client.so |
+|---|---|---|
+| the pool, the number of renderers | `0x10a2eac0`, `0x10a2eac4` | `0x1a0f064`, `0x1a0f060` |
+| the renderer's constructor, where it makes the pool (`paint_pool_made`) | `0x10422a50`, `0x10422c3e` | `0x1043d60`, `0x1044080` |
+| its destructor | `0x104240e0` | `0x1043690` |
+| `IThreadPool` slots: start with a name, stop | 3, 5 | 23, 5 |
+
+- **Binaries:** client.dll `643505815f0d6da5…` and client.so of the December 2026 build. `paint_pool_made` matches
+  once in each.
+- **How found:** the hung thread's stack read twice in hidden runs, REA on `client.dll` (`ev_82a958f27719`,
+  `ev_4794eb6dcc02`), then the "BlobulatorJobs" string's one use and the xrefs of both globals (IDA, both binaries).
+- **Other pools:** `client.so` has two more renderer classes with pools of their own (constructors `0x104a690` and
+  `0x104fc60`), which nothing makes. The particle manager's pool lives until the client goes.
+- **Status:** verified in game on Windows (`tests/game/savestate_loop.ps1 -LevelBetween`): before, the first load hung
+  in every run; now the player and the level are back after `restart_level` and after leaving to the menu.
+- **Risks:** a client without the match has no instant savestates, and `p2sr_status` says why.
 
 ### The wait at ten times the speed
 
@@ -314,7 +333,7 @@ Yes, as far as two normal starts agree with each other.
 | `mem_alloc_*_slot` | slots 0 to 8 | alloc, realloc, free and expand, each with a debug form, then get size: `0x1000a5a0`, `0x1000a270`, `0x1000a710`, `0x1000a3e0`, `0x1000a800`, `0x1000a4d0`, `0x10008280`, `0x100082b0`, `0x100096c0`. They pop 12, 4, 16, 8, 12, 4, 16, 8 and 4 bytes |
 | `mem_alloc_region_*_slot` | slots 37 and 38 | region alloc: `0x1000aa40` (pops 16) and `0x1000a8d0` (pops 8) |
 | `key_values_*_slot` | vstdlib, `KeyValuesSystem` export, vtable `0x100240d4` | slots 1 and 2 forward to `IMemAlloc` alloc and free |
-| `thread_pool_*_slot` | vstdlib, `g_pThreadPool` export, `CThreadPool` vtable `0x10023c14` | slots 7 and 8 read the thread and idle counts, 9 and 10 suspend and resume |
+| `thread_pool_*_slot` | vstdlib, `g_pThreadPool` export, `CThreadPool` vtable `0x10023c14` | slot 3 starts it with a name, slot 5 stops it, slots 7 and 8 read the thread and idle counts, 9 and 10 suspend and resume |
 | `file_system_async_*_slot` | filesystem_stdio, vtable `0x10047424` | slots 47 and 48 suspend and resume the async reads' pool |
 | `client_clear_input_slot` | client, `CHLClient` vtable `0x10768d74` | slot 18 (`0x100d17d0`) tail-calls the input object's slot 28 (`CInput` vtable `0x10779e2c`, `0x1015a470`), which only resets the mouse's accumulated movement while the mouse is active; it lets go of no button |
 | `IInputSystem::reset_input_state_slot` | inputsystem, `CInputSystem` vtable `0x10018394` | slot 28 (`0x10003420`) calls `0x100022f0( 0, 673 )`, which clears each held button's bit and posts its release event, then zeroes the analog state |
@@ -438,7 +457,7 @@ after that. Slots were matched to the Windows ones above by their bodies.
 
 | Field | Where | What is there |
 |---|---|---|
-| `thread_pool_*_slot` | libvstdlib, `g_pThreadPool` | slots 7 to 10, as on Windows |
+| `thread_pool_*_slot` | libvstdlib, `g_pThreadPool` | slots 7 to 10 and 5, as on Windows; the start with a name is slot 23 |
 | `file_system_async_*_slot` | filesystem_stdio | slots 47 and 48 |
 | `client_clear_input_slot` | client | slot 18 |
 | `IInputSystem::reset_input_state_slot` | inputsystem, `12CInputSystem` vtable `0x37630` | slot 28 (`0x11ed0`), the same release loop over 674 buttons as on Windows |

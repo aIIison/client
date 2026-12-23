@@ -473,12 +473,19 @@ namespace p2sr::game {
 		// what a savestate stops before it copies: vstdlib's job pool (g_pThreadPool) and the file system's
 		// async reads, which file_system_async_finish_all_slot above finishes first.
 		const char* thread_pool_export{ };
+		std::size_t thread_pool_start_slot{ };
 		std::size_t thread_pool_threads_slot{ };
 		std::size_t thread_pool_idle_threads_slot{ };
 		std::size_t thread_pool_suspend_slot{ };
 		std::size_t thread_pool_resume_slot{ };
 		std::size_t file_system_async_suspend_slot{ };
 		std::size_t file_system_async_resume_slot{ };
+
+		// the pool the client draws paint blobs with: where the first blob renderer makes it, and in that code the
+		// operands with the pool's address and that of the count of renderers using it.
+		const char*    paint_pool_made{ };
+		std::ptrdiff_t xref_paint_pool{ };
+		std::ptrdiff_t xref_paint_pool_users{ };
 
 		// IBaseClientDLL::IN_ClearStates, which lets go of held buttons after a restore, and
 		// IEngineSound::StopAllSounds( bool ), called before it.

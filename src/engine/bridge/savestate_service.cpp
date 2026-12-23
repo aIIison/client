@@ -137,7 +137,7 @@ namespace p2sr {
 
 	void SavestateService::shutdown( ) {
 		if( available( ) )
-			savestates::drop_all( );
+			savestates::shutdown( );
 	}
 
 	void SavestateService::map_loaded( const char* map ) {
