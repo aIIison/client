@@ -18,6 +18,7 @@
 #include "functor.h"
 #include "bridge/held_buttons.h"
 #include "bridge/held_input.h"
+#include "savestates/arena.h"
 #include "savestates/kept_memory.h"
 #include "world/map_entities.h"
 #include "assets/mixgroup_mute.h"
@@ -2260,6 +2261,25 @@ namespace p2sr::tests {
 			return held && restored && refused && truncated;
 		}
 
+		// the engine's block for a loaded map (48 MB on Linux) once missed the
+		// arena: it grew by less than its own search asks for.
+		bool test_arena_big_blocks( ) {
+			namespace arena = savestates::arena;
+			if( !arena::initialize( std::size_t{ 256 } << 20 ) )
+				return false;
+
+			for( const std::size_t megabytes : { 1u, 16u, 33u, 48u, 65u } ) {
+				void* const block = arena::allocate( ( megabytes << 20 ) + 19 );
+				if( !block || !arena::contains( block ) )
+					return false;
+
+				arena::free( block );
+			}
+
+			char error[ 128 ]{ };
+			return arena::check( error, sizeof( error ) );
+		}
+
 		// #1624: after a load the server hears no confirmed tick but the full
 		// update's own, once the guest has it, and any request for another one.
 		bool test_confirmed_ticks( ) {
@@ -3040,6 +3060,7 @@ namespace p2sr::tests {
 		    { "held_buttons", test_held_buttons },
 		    { "held_input_merge", test_held_input_merge },
 		    { "button_call", test_button_call },
+		    { "arena_big_blocks", test_arena_big_blocks },
 		    { "confirmed_ticks", test_confirmed_ticks },
 		    { "nothing_reliable_waits", test_nothing_reliable_waits },
 		    { "string_table_copy", test_string_table_copy },

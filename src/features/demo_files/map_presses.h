@@ -7,9 +7,8 @@
 #include <vector>
 
 // a coop map's presses that need every robot's (docs/re/coop_presses.md): the
-// buttons and levers whose logic goes on only once all of them are down, read
-// from the map's outputs. on a loader thread, never per frame; the reading
-// allocates.
+// buttons and levers whose logic goes on only once all of them are down. call
+// press_groups( ). on a loader thread, never per frame; the reading allocates.
 namespace p2sr::demos {
 	// one of a group's buttons or levers.
 	struct map_press_t {

@@ -32,8 +32,7 @@ $roots = 'src', 'sdk', 'tests', 'tools', 'examples' |
     ForEach-Object { Join-Path $repo $_ } |
     Where-Object { Test-Path -LiteralPath $_ }
 # left as they are while another branch works in them; delete the list once it is merged.
-$skip = 'src/core/client', 'src/features/demo_files/', 'src/features/demos/',
-    'src/features/recorded_partner/', 'src/fixes/fixes.cpp', 'src/fixes/fps/queued_frames.', 'src/os/snapshot_memory_linux.cpp'
+$skip = 'src/core/client', 'src/fixes/fixes.cpp', 'src/fixes/fps/queued_frames.', 'src/os/snapshot_memory_linux.cpp'
 $files = @(Get-ChildItem $roots -Recurse -File |
     Where-Object { $_.Extension -in '.c', '.cpp', '.hpp', '.h' } |
     Where-Object {

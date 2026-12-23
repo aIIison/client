@@ -2,29 +2,21 @@
 
 #include "demo_files/demo_gates.h"
 #include "demo_files/demo_robot_track.h"
-#include "demos/demo_values.h"
 #include "demo_files/map_io.h"
+#include "demos/demo_values.h"
+#include "run_lookup.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
 
-// a partner track's links (docs/recorded_partner.md, "Links"): the moments where, in the recording, the partner
-// used something the runner made that its body can't see (partner_body.h), or
-// made something that ends by itself. each has one block tick, the last safe
-// moment before that. found once, offline, from the recording of both robots,
-// on the loader thread; Replay plays them. nothing here runs per frame.
+// a partner track's links (docs/recorded_partner.md, "Links"): where the partner waits for what the
+// runner made and its body can't see. build_links finds them once, on the loader thread; Replay plays them.
 namespace p2sr::recorded_partner {
 	struct partner_outcome_t;
 	struct replay_demo_t;
 
-	// faster than the game lets a player move (sv_maxvelocity on each axis): a
-	// portal, not a speed.
-	inline constexpr float fastest{ 6100.0f };
-	// a standing player's half width and height around its feet.
-	inline constexpr float hull_half{ 16.0f };
-	inline constexpr float hull_height{ 72.0f };
 	// a link is looked at in our game from this many ticks before its block tick.
 	inline constexpr std::int32_t ramp_ticks{ 30 };
 	// a link's lag at most, in ticks: a door's swing.
@@ -33,14 +25,12 @@ namespace p2sr::recorded_partner {
 	// tick (a hull's width).
 	inline constexpr float loiter_reach{ 32.0f };
 	// a runner this near (plus hull_half) its recorded place has got that
-	// far on its path (the wait before a sprayer press, #1531).
+	// far on its path (the wait before a sprayer press).
 	inline constexpr float path_reach{ 64.0f };
 	// a link blocked this many server ticks (10 s) says what it waits for.
 	inline constexpr std::int32_t cue_after{ 600 };
-	// how far an input is followed back to its buttons and triggers.
-	inline constexpr int max_depth{ 8 };
-	// an unnamed button of the map is a press or an outcome this near.
-	inline constexpr float button_reach{ 32.0f };
+
+	// -- a link --
 
 	enum class link_kind_t : std::uint8_t {
 		portal,  // 1: one portal of the runner's, before the press that sends gel into it
@@ -58,26 +48,7 @@ namespace p2sr::recorded_partner {
 		ready,
 	};
 
-	// the place a gate is met in: its map box (m_box, m_mins and m_maxs in
-	// the world) when the map's entity of that name is a brush, else the
-	// ball of gate_reach around m_center.
-	struct volume_t {
-		bool     m_box;
-		vector_t m_mins;
-		vector_t m_maxs;
-		vector_t m_center;
-	};
-
-	// a standing hull at feet meets the volume.
-	bool meets( const volume_t& volume, const vector_t& feet ) noexcept;
-
-	// a step from one place at a tick to another at a later tick faster
-	// than fastest: a portal trip.
-	bool trip( std::int32_t from_tick, const vector_t& from, std::int32_t to_tick, const vector_t& to ) noexcept;
-	// a robot's step from one moment into the next one: that, or marked as one (mark_trips).
-	bool tripped( const demos::track_moment_t& from, const demos::track_moment_t& to ) noexcept;
-
-	// one link, on the track's ticks.
+	// one link, on the track's ticks: its block tick is the last safe moment before it.
 	struct link_t {
 		link_kind_t  m_kind;
 		link_side_t  m_side;
@@ -86,23 +57,46 @@ namespace p2sr::recorded_partner {
 		std::int32_t m_block;   // b
 		std::int32_t m_loiter;  // the first tick of the loitering before b; b when there is none
 		std::int32_t m_lag;     // server ticks the live event must be old before b may play
-		// what its check needs: a portal link's portal, a gate link's
-		// gate (in m_gates[ 0 ]), a press with the runner's mover (twin
-		// levers), an object's place; what hears a press group's press; the place the
-		// runner's distance is taken from (the gate of a ready, the runner's
-		// next button of a press, an object's place) and that distance in the
-		// recording (-1 when not used).
+
+		// a portal link's portal, a gate link's gate (in m_gates[ 0 ]), a press with
+		// the runner's mover (twin levers); and what hears a press group's press.
 		demos::gate_t m_gates[ 2 ];
 		char          m_target[ 96 ];
-		vector_t      m_place;
-		float         m_reach;
-		float         m_near;   // an object link's: as near as the run's was when the partner set out for it
-		std::int32_t  m_power;  // a gel link's: the gel its move needs (gel_move_t)
-		// a gel link's source: the sprayer that brought the gel (m_name empty:
-		// none found); m_gates then hold the runner's pair its stream went
-		// through (empty: none of the runner's).
+
+		// the place the runner's distance is taken from (the gate of a ready, the
+		// runner's next button of a press, an object's place), and that distance in
+		// the recording (-1 when not used).
+		vector_t m_place;
+		float    m_reach;
+		// an object link's: as near as the run's was when the partner set out for it.
+		float m_near;
+
+		// a gel link's: the gel its move needs (gel_move_t).
+		std::int32_t m_power;
+		// and the sprayer that brought it (m_name empty: none found); m_gates then hold
+		// the runner's pair its stream went through (empty: none of the runner's).
 		demos::gate_t m_source;
 	};
+
+	// the link's kind as a word: portal, gate, press, object, gel.
+	const char* link_kind_name( link_kind_t kind ) noexcept;
+	// its side as a word: wait, ready.
+	const char* link_side_name( link_side_t side ) noexcept;
+
+	// -- finding them --
+
+	// a track's links (m_links) by m_block, from its demo, after build_body. allocates: the loader thread's.
+	// without the map's entities (io) no kinds 1, 3, 5, 7 and 11; without the runner's robot track no kinds 5
+	// and 7, and kind 3 without the runner's presses; without the partner's own no gel.
+	void build_links( replay_demo_t& demo, const demos::map_io_t* io, const demos::robot_track_t* runner,
+	                  const demos::robot_track_t* partner = nullptr );
+
+	// the block tick before limit: the last grounded tick t of the partner's
+	// moments with lo <= t < limit, where lo is one past the partner's last
+	// outcome before limit, and at least the run's start. -1 for none.
+	std::int32_t block_tick( const replay_demo_t& demo, std::int32_t limit ) noexcept;
+
+	// -- gel under a move (gel_links.cpp) --
 
 	// the engine's paint powers (EngineBridge::paint_at): the gel a move needs.
 	inline constexpr std::int32_t bounce_gel{ 0 };
@@ -116,101 +110,8 @@ namespace p2sr::recorded_partner {
 		std::int32_t m_power;
 	};
 
-	// a robot's gel moves after from, read from the motion of its own
-	// demo's moments and its robot track (docs/recorded_partner.md,
-	// "Links"), whatever the map: the motion alone says it.
-	// - speed: six or more moments in a row standing (not on a robot, no
-	//   funnel) faster across than gel_speed and not slower than the
-	//   slowest of its last three;
-	// - bounce: a rise bounce_gain faster than the fastest of the last
-	//   gel_look ticks, then flying up; no jump key, portal trip, funnel,
-	//   trigger_catapult or trigger_push box, or robot under it. the
-	//   fastest before, not the last, because a robot standing up in the
-	//   air drops its feet 18 units for one moment; the flight after,
-	//   because a step up a ledge rises a moment on the ground.
-	// shortcut: a wall bounce (sideways) isn't found, no demo had one to measure; add a
-	// rule when a chamber's partner waits on one.
-	// allocates: the loader thread's.
+	// a robot's gel moves after from, whatever the map: the motion of its own demo's
+	// moments and its robot track alone says it. allocates: the loader thread's.
 	void gel_moves( const std::vector< demos::demo_moment_t >& moments, const demos::robot_track_t& track,
 	                const demos::map_io_t& io, std::int32_t from, std::vector< gel_move_t >& out );
-
-	// the link's kind as a word: portal, gate, press, object, gel.
-	const char* link_kind_name( link_kind_t kind ) noexcept;
-	// its side as a word: wait, ready.
-	const char* link_side_name( link_side_t side ) noexcept;
-
-	// the block tick before limit: the last grounded tick t of the partner's
-	// moments with lo <= t < limit, where lo is one past the partner's last
-	// outcome before limit, and at least the run's start. -1 for none: no
-	// link then.
-	std::int32_t block_tick( const replay_demo_t& demo, std::int32_t limit ) noexcept;
-
-	// a track's links (m_links), from its demo (moments, gates, carriers,
-	// outcomes, presses, held, taken and m_on_ground, so after build_body), the map's
-	// entities (null: no kinds 1, 3, 5, 7 and 11), the runner's robot track
-	// (null: no kinds 5 and 7; kind 3 without the runner's presses) and the
-	// partner's own (its ground entity for kind 11; null: no gel).
-	// gel links only in a map with an info_paint_sprayer. sorted by m_block.
-	// allocates: the loader thread's.
-	void build_links( replay_demo_t& demo, const demos::map_io_t* io, const demos::robot_track_t* runner,
-	                  const demos::robot_track_t* partner = nullptr );
-
-	// ---- shared with the partner's clock and its relations (partner_clock.cpp, partner_relations.cpp) ----
-
-	// owner's portal up at tick nearest to at, within gate_reach; null for none.
-	const demos::gate_t* portal_near( const std::vector< demos::gate_t >& gates, std::int32_t owner, std::int32_t tick,
-	                                  const vector_t& at ) noexcept;
-	// an entity's gate of a kind, open at a tick; null for none.
-	const demos::gate_t* gate_of( const std::vector< demos::gate_t >& gates, demos::gate_kind_t kind,
-	                              std::int32_t entity, std::int32_t tick ) noexcept;
-	// the other portal of a portal's owner, open at a tick; null for none.
-	const demos::gate_t* paired( const std::vector< demos::gate_t >& gates, const demos::gate_t& one,
-	                             std::int32_t tick ) noexcept;
-	// the robot's moment at or before tick, null before the first or in a gap
-	// of the track (max_moment_gap).
-	const demos::track_moment_t* moment_at( const std::vector< demos::track_moment_t >& moments,
-	                                        std::int32_t                                tick ) noexcept;
-	// the partner's press of a button that did what the demo has at tick: the
-	// command of the last one in [tick - outcome_early - shot_span, tick];
-	// tick - outcome_early without one.
-	std::int32_t press_act( const replay_demo_t& demo, std::uint32_t button, std::int32_t tick ) noexcept;
-	// its shot that placed or ended a portal at tick (AT7: a hold's limit is
-	// the act that ends what it holds, not the demo's tick a packet later).
-	std::int32_t shot_act( const replay_demo_t& demo, const demos::gate_t& portal, std::int32_t tick ) noexcept;
-	// the tick the partner let go of a floor button it pressed; -1 when it
-	// never did, or the button came up some other way.
-	std::int32_t held_until( const replay_demo_t& demo, const partner_outcome_t& press ) noexcept;
-	// the earlier close at or after k of a pair, the gate that closes then; null for none.
-	const demos::gate_t* closing( const demos::gate_t* entry, const demos::gate_t* exit, std::int32_t k ) noexcept;
-	// a gate a robot can wait at: a door, fizzler, mover or projector.
-	bool waited_gate( demos::gate_kind_t kind ) noexcept;
-	// a gate's volume: its map box when the map's entity of that name is a
-	// brush, else the ball of gate_reach around it.
-	volume_t volume_of( const demos::gate_t& gate, const demos::map_io_t* io ) noexcept;
-	// every entity of the map whose outputs lead to the gate, through any
-	// inputs (a visited list, max_depth): a source ends its way back.
-	std::vector< std::size_t > behind( const demos::map_io_t& io, const demos::gate_t& gate );
-	// a button (by name or place) is one of a gate's sources (behind).
-	bool leads_to( const demos::map_io_t& io, const std::vector< std::size_t >& sources, const char* name,
-	               const vector_t& position ) noexcept;
-	// the first tick from from on (to before until, -1: no end) that a
-	// track's hull meets the volume; -1 for none.
-	template < typename moment_t >
-	std::int32_t first_meet( const std::vector< moment_t >& moments, const volume_t& volume, std::int32_t from,
-	                         std::int32_t until ) noexcept {
-		for( const moment_t& moment : moments ) {
-			if( until >= 0 && moment.m_tick >= until )
-				break;
-			if( moment.m_tick >= from && meets( volume, moment.m_position ) )
-				return moment.m_tick;
-		}
-		return -1;
-	}
-	// the map's entity of a targetname (any case); null for none.
-	const demos::map_io_entity_t* named( const demos::map_io_t& io, const char* name ) noexcept;
-	// an output's target names the entity (a target may end in '*').
-	bool targets( const std::string& target, const std::string& name ) noexcept;
-	// a button change or outcome (its targetname and place) is the map's
-	// button: by name, or by place for an unnamed one.
-	bool same_button( const demos::map_io_entity_t& button, const char* name, const vector_t& position ) noexcept;
 }

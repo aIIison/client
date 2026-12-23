@@ -1,6 +1,7 @@
 #pragma once
 
 #include "demo_messages.h"
+#include "demo_reader.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -8,13 +9,13 @@
 #include <unordered_map>
 #include <vector>
 
-// the entities in a demo's packets: the server's send tables, from the
-// demo's data tables frame, and each packet's changed entities read with
-// them, so one entity's networked values, or every entity's, can be
-// followed through the demo.
-// docs/re/coop.md ("A coop demo's entities") has the layouts. for the files
-// in this folder only; never on the game thread's frame path.
+// the entities in a demo's packets: one entity's networked values, or every
+// entity's, followed through the demo. set up a DemoEntities with follow( ),
+// then call walk_entity_packets( ). docs/re/coop.md ("A coop demo's entities")
+// has the layouts. for the files in this folder only; never per frame.
 namespace p2sr::demos {
+	// -- the server's send tables --
+
 	enum send_prop_type_t : std::uint32_t {
 		prop_int        = 0,
 		prop_float      = 1,
@@ -27,22 +28,28 @@ namespace p2sr::demos {
 	};
 
 	struct send_prop_t {
-		std::uint32_t      m_type;
-		std::uint32_t      m_flags;
-		std::uint32_t      m_priority;
-		std::string        m_name;
-		std::string        m_table;  // a data table's, or an excluded prop's
-		float              m_low;
-		float              m_high;
-		std::uint32_t      m_bits;
-		std::uint32_t      m_elements;  // an array's
-		const send_prop_t* m_element;   // an array's: the prop before it in its table
+		std::uint32_t m_type;
+		std::uint32_t m_flags;
+		std::uint32_t m_priority;
+		std::string   m_name;
+		std::string   m_table;  // a data table's, or an excluded prop's
+
+		// a number's range, and the bits it is packed in.
+		float         m_low;
+		float         m_high;
+		std::uint32_t m_bits;
+
+		// an array's size, and what each value is read as: the prop before it in its table.
+		std::uint32_t      m_elements;
+		const send_prop_t* m_element;
 	};
 
 	struct send_table_t {
 		std::string                m_name;
 		std::vector< send_prop_t > m_props;
 	};
+
+	// -- the values --
 
 	// a changed value of a followed entity: whole numbers in m_integer, a
 	// float in m_float, a vector in m_vector (an xy one with z zero),
@@ -62,8 +69,12 @@ namespace p2sr::demos {
 	// bits and 10 serial bits).
 	inline constexpr std::uint32_t handle_index_mask{ 0x7ff };
 	inline constexpr std::uint32_t no_handle{ 0x1fffff };
+
 	// a handle prop's entity index; -1 for none.
 	std::int32_t handle_index( const prop_value_t& value ) noexcept;
+
+	// -- places --
+
 	// cell coordinates count from the world's corner, this far from its middle.
 	inline constexpr float cell_origin{ 16384.0f };
 
@@ -76,16 +87,22 @@ namespace p2sr::demos {
 	// cell bits and three cells apart from the offset in the cell). it is from
 	// the entity's parent when it has one: EntityPlaces has it in the world.
 	struct entity_origin_t {
-		std::int64_t m_cell_bits;
-		std::int64_t m_cells[ 3 ];
-		vector_t     m_origin;  // the offset in its cell when cell-coded
-		std::uint8_t m_known;   // which parts were sent
-		bool         m_cell_coded;
-
 		// a prop that is part of the origin; false for any other.
 		bool take( const send_prop_t& prop, const prop_value_t& value ) noexcept;
+
 		// where the entity is, once every part of its origin was sent.
 		bool position( vector_t& position ) const noexcept;
+
+		// the cell it is in: two to the bits wide, one number per axis.
+		std::int64_t m_cell_bits;
+		std::int64_t m_cells[ 3 ];
+
+		// the origin, or the offset in its cell when cell-coded.
+		vector_t m_origin;
+
+		// which parts were sent.
+		std::uint8_t m_known;
+		bool         m_cell_coded;
 	};
 
 	// where a demo's entities are in the world. one with a parent
@@ -96,27 +113,39 @@ namespace p2sr::demos {
 	public:
 		// a prop that is part of an entity's place; false for any other.
 		bool take( std::int32_t entity, const send_prop_t& prop, const prop_value_t& value );
+
 		// where the entity is in the world now. false while a part of it
 		// wasn't sent, and for one on a model's attachment (or whose parent
 		// is): where that is only the model's animation says, not the demo.
 		bool position( std::int32_t entity, vector_t& position ) const;
+
 		// the entity is gone, or another one took its index.
 		void forget( std::int32_t entity );
 
 	private:
 		struct place_t {
+			// from its parent, when it has one.
 			entity_origin_t m_origin{ };
 			vector_t        m_angles{ };
-			std::int32_t    m_parent{ -1 };
-			bool            m_attached{ };  // to an attachment of its parent's model
-			vector_t        m_world{ };     // a portal's m_ptOrigin
-			bool            m_in_world{ };  // and that was sent
+
+			// what it hangs on; attached when to a point of its parent's model.
+			std::int32_t m_parent{ -1 };
+			bool         m_attached{ };
+
+			// a portal's place in the world (m_ptOrigin), once it was sent.
+			vector_t m_world{ };
+			bool     m_in_world{ };
 		};
+
 		std::unordered_map< std::int32_t, place_t > m_places;
 	};
 
+	// -- following entities --
+
+	// one changed prop of a followed entity.
 	using prop_visit_fn_t = void ( * )( void* context, std::int32_t entity, const send_prop_t& prop,
 	                                    const prop_value_t& value );
+
 	// an entity left the client's view (deleted when gone for good).
 	using entity_leave_fn_t = void ( * )( void* context, std::int32_t entity, bool deleted );
 
@@ -125,12 +154,7 @@ namespace p2sr::demos {
 
 	class DemoEntities {
 	public:
-		// the tables in a data tables frame's body; false when they can't be read.
-		bool read_tables( const std::uint8_t* body, std::size_t size );
-
-		bool has_tables( ) const noexcept {
-			return !m_tables.empty( );
-		}
+		// -- setting up --
 
 		// each change of one entity's props (every_entity: any entity's) is
 		// handed to visit.
@@ -146,21 +170,35 @@ namespace p2sr::demos {
 			m_leave = leave;
 		}
 
-		// the instance baselines in a string tables frame's body (its
-		// instancebaseline table): what an entering entity of a class starts
-		// from, as the packets send only the props that differ from it.
-		// false when the frame can't be read.
+		// -- reading a demo's frames and messages --
+
+		// the tables, or the baselines, when that is what a frame holds; false
+		// when they can't be read.
+		bool read_table_frame( const frame_t& frame );
+
+		// the tables in a data tables frame's body; false when they can't be read.
+		bool read_tables( const std::uint8_t* body, std::size_t size );
+
+		// the instance baselines in a string tables frame's body: what an
+		// entering entity of a class starts from, as the packets send only the
+		// props that differ from it. false when the frame can't be read.
 		bool read_string_tables( const std::uint8_t* body, std::size_t size );
-		// a string table's creation or update in a packet or sign-on:
-		// a class whose first entity comes during the run (a dropper's cube)
-		// has its baseline added to the instancebaseline table then, after
-		// the string tables frame. other tables' are passed by.
+
+		// a string table's creation or update in a packet or sign-on: a class
+		// whose first entity comes during the run (a dropper's cube) has its
+		// baseline added then. other tables' are passed by.
 		void take_string_table( const net_message_t& message );
 
 		// a packet entities message; false when it can't be read (the
 		// entities after it then can't be either). an entering entity of a
 		// class with a baseline is handed the baseline's props first.
 		bool read_entities( const net_message_t& message );
+
+		// -- what was read --
+
+		bool has_tables( ) const noexcept {
+			return !m_tables.empty( );
+		}
 
 		// a class's props in the order the server sends them; null for an
 		// unknown class or tables that don't fit together.
@@ -178,27 +216,56 @@ namespace p2sr::demos {
 		}
 
 	private:
+		static constexpr std::size_t max_entities{ 2048 };
+
+		static bool valid( std::int32_t entity ) noexcept;
+
+		// the classes after the tables; how many there are.
+		std::uint32_t read_classes( message_bits_t& bits );
+
+		// one table's strings, whose data is kept when they are the baselines'.
+		void read_strings( message_bits_t& bits, bool baselines );
+		void keep_baseline( const char* key, std::string data );
+		void update_baselines( message_bits_t bits, std::uint32_t changes );
+
+		// one entity of a packet.
+		void read_leave( message_bits_t& bits, std::int32_t entity );
+		bool read_update( message_bits_t& bits, std::int32_t entity );
+		void visit_baseline( std::int32_t entity, std::uint32_t server_class );
 		bool read_props( message_bits_t& bits, std::int32_t entity, std::uint32_t server_class, bool followed );
 
-		std::vector< send_table_t >                      m_tables;
-		std::unordered_map< std::string, std::size_t >   m_table_index;
-		std::vector< std::size_t >                       m_class_tables;  // each class's table
+		// the tables, and where each is by its name.
+		std::vector< send_table_t >                    m_tables;
+		std::unordered_map< std::string, std::size_t > m_table_index;
+
+		// each class's table, name and props in order (put so when first asked for).
+		std::vector< std::size_t >                       m_class_tables;
 		std::vector< std::string >                       m_class_names;
 		std::uint32_t                                    m_class_bits{ };
 		std::vector< std::vector< const send_prop_t* > > m_flat;
 		std::vector< bool >                              m_flat_built;
-		std::vector< std::int32_t >                      m_entity_classes;
-		std::unordered_map< std::uint32_t, std::string > m_baselines;         // each class's baseline props
-		std::vector< std::string >                       m_baseline_keys;     // the instancebaseline table's, by entry
-		std::int32_t                                     m_string_tables{ };  // created so far
-		std::int32_t      m_baseline_table{ -1 };  // the instancebaseline table's place among them
-		std::uint32_t     m_baseline_entry_bits{ };
+
+		// the class of the entity in each index; -1 for none.
+		std::vector< std::int32_t > m_entity_classes;
+
+		// each class's baseline props, and the keys of their table by entry.
+		std::unordered_map< std::uint32_t, std::string > m_baselines;
+		std::vector< std::string >                       m_baseline_keys;
+
+		// the string tables created so far, and the baselines' place among them.
+		std::int32_t  m_string_tables{ };
+		std::int32_t  m_baseline_table{ -1 };
+		std::uint32_t m_baseline_entry_bits{ };
+
+		// who is followed, and by whom.
 		std::int32_t      m_followed{ -1 };
 		prop_visit_fn_t   m_visit{ };
 		entity_leave_fn_t m_leave{ };
 		void*             m_context{ };
 		bool              m_from_baseline{ };
 	};
+
+	// -- the walk --
 
 	// once a packet's entities are read, with the server's tick it holds.
 	using entity_packet_fn_t = void ( * )( void* context, std::int32_t tick );
