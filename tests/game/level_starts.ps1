@@ -17,7 +17,8 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 
 # every chamber the client knows.
-$chambers = [regex]::Matches((Get-Content -LiteralPath (Join-Path $repo 'src/data/cm_maps.h') -Raw), '\{ "((?:sp|mp)_\w+)"') |
+$mapTable = Get-Content -LiteralPath (Join-Path $repo 'src/data/cm_maps.h') -Raw
+$chambers = [regex]::Matches($mapTable, '\{ "((?:sp|mp)_\w+)"') |
     ForEach-Object { $_.Groups[1].Value } |
     Where-Object { $Maps.Count -eq 0 -or $Maps -contains $_ }
 if (-not $chambers) { Write-Error 'no such chamber'; exit 2 }
@@ -26,7 +27,8 @@ if (-not $chambers) { Write-Error 'no such chamber'; exit 2 }
 function Read-Starts([string[]]$List) {
     $lines = @('p2sr_wait 30', 'engine_no_focus_sleep 0', 'fps_max 0')
     foreach ($map in $List) {
-        $lines += "echo LEVEL $map", 'p2sr_debug_events 1', "p2sr_practice_start $map cm", 'p2sr_wait_event level_start 180'
+        $lines += "echo LEVEL $map", 'p2sr_debug_events 1'
+        $lines += "p2sr_practice_start $map cm", 'p2sr_wait_event level_start 180'
 
         # the first steps at normal speed, then 20 seconds of the game: the longest start takes about 13.
         $lines += '+forward', 'p2sr_debug_events 2', 'p2sr_wait_seconds 0.5'
@@ -65,13 +67,23 @@ function Get-Starts([string[]]$Log) {
     foreach ($line in $Log) {
         if ($line -match '^LEVEL (\w+)') {
             if ($start) { $start }
-            $start = [pscustomobject]@{ Map = $Matches[1]; Timer = $null; Signal = ''; Tick = $null; Moved = $false; Away = $null; Place = $null }
+            $start = [pscustomobject]@{
+                Map    = $Matches[1]
+                Timer  = $null
+                Signal = ''
+                Tick   = $null
+                Place  = $null
+                Moved  = $false
+                Away   = $null
+            }
             continue
         }
-        if (-not $start) { continue }
+
+        # nothing after the player got away is part of the start.
+        if (-not $start -or $null -ne $start.Away) { continue }
 
         # the timer starts again when a coop run does, before the robots drop.
-        if ($line -match 'event cm_timer_start .*tick=(\d+)' -and $null -eq $start.Away) { $start.Timer = [int]$Matches[1] }
+        if ($line -match 'event cm_timer_start .*tick=(\d+)') { $start.Timer = [int]$Matches[1] }
 
         elseif ($line -match 'event player_spawn player=0.* tick=(\d+)' -and -not $start.Signal) {
             $start.Signal = 'spawn'
@@ -79,7 +91,7 @@ function Get-Starts([string[]]$Log) {
         }
 
         # what held the player since the spawn.
-        elseif ($line -match 'event entity_input .*tick=(\d+)' -and $start.Signal -eq 'spawn' -and $null -eq $start.Away) {
+        elseif ($line -match 'event entity_input .*tick=(\d+)' -and $start.Signal -eq 'spawn') {
             $tick = [int]$Matches[1]
             $signal = $signals | Where-Object { $line -match $_.Input } | Select-Object -First 1
             if ($signal) {
@@ -89,7 +101,7 @@ function Get-Starts([string[]]$Log) {
         }
 
         # how far the player got; it reads 0 0 before its spawn.
-        elseif ($null -eq $start.Away -and $line -match 'event frame .*tick=(\d+) pos=(?!0\.0 0\.0 )(\S+) (\S+) ') {
+        elseif ($line -match 'event frame .*tick=(\d+) pos=(?!0\.0 0\.0 )(\S+) (\S+) ') {
             $tick = [int]$Matches[1]
             $x = [double]$Matches[2]
             $y = [double]$Matches[3]
@@ -115,8 +127,9 @@ foreach ($mode in 'sp_*', 'mp_*') {
         foreach ($start in $starts) {
             if (-not $start.Signal -or -not $start.Moved) { ++$failed }
 
-            $ticks = foreach ($tick in $start.Tick, $start.Away) { if ($null -ne $tick) { $tick - $start.Timer } else { 'never' } }
-            Write-Host ('{0,-32} {1,-6} {2,5} ticks into the timer, away at {3,5}' -f (@($start.Map, $start.Signal) + $ticks))
+            $signalled = if ($start.Signal) { $start.Tick - $start.Timer } else { 'never' }
+            $away = if ($null -ne $start.Away) { $start.Away - $start.Timer } else { 'never' }
+            Write-Host ('{0,-32} {1,-6} {2,5} ticks into the timer, away at {3,5}' -f $start.Map, $start.Signal, $signalled, $away)
         }
     }
 }

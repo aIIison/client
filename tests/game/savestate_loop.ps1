@@ -32,7 +32,7 @@ $afterLoad = 'p2sr_wait 10'
 $lines = @('p2sr_wait 30', 'p2sr_mode practice')
 foreach ($map in $Maps) {
     if ($LevelStart) {
-        $lines += "echo SAVESTATES $map", "p2sr_practice_start $map cm", 'p2sr_wait_event level_start 180', 'p2sr_savestate save 1', $afterSave
+        $lines += "p2sr_practice_start $map cm", 'p2sr_wait_event level_start 180', 'p2sr_savestate save 1', $afterSave
         for ($load = 0; $load -lt $Rounds; ++$load) { $lines += 'p2sr_wait 40', 'p2sr_savestate load 1', $afterLoad }
         continue
     }
