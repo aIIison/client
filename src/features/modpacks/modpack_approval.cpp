@@ -1,3 +1,4 @@
+// a modpack's manifest compared with the approved list.
 #include "modpack_approval.h"
 
 #include "blake3.h"
@@ -15,9 +16,10 @@ namespace p2sr::modpacks {
 			if( pack.m_count != manifest.size( ) )
 				return false;
 
-			for( std::size_t index = 0; index < pack.m_count; ++index )
+			for( std::size_t index = 0; index < pack.m_count; ++index ) {
 				if( !same_file( pack.m_files[ index ], manifest[ index ] ) )
 					return false;
+			}
 
 			return true;
 		}
@@ -35,9 +37,10 @@ namespace p2sr::modpacks {
 					return want + " is missing from the approved version";
 				if( file.m_path < want )
 					return file.m_path + " isn't in the approved version";
+
+				const char* why = file.m_hash.empty( ) ? " couldn't be read" : " differs from the approved version";
 				if( !same_file( pack.m_files[ approved ], file ) )
-					return file.m_path +
-					       ( file.m_hash.empty( ) ? " couldn't be read" : " differs from the approved version" );
+					return file.m_path + why;
 			}
 
 			if( approved < pack.m_count )
@@ -51,10 +54,10 @@ namespace p2sr::modpacks {
 		// a C++ name made of a modpack's name: letters and digits, the rest '_'.
 		std::string identifier( const std::string& name ) {
 			std::string out = "pack_";
-			for( const char letter : name )
-				out += std::isalnum( static_cast< unsigned char >( letter ) )
-				           ? static_cast< char >( std::tolower( static_cast< unsigned char >( letter ) ) )
-				           : '_';
+			for( const char letter : name ) {
+				const auto code = static_cast< unsigned char >( letter );
+				out += std::isalnum( code ) ? static_cast< char >( std::tolower( code ) ) : '_';
+			}
 
 			return out;
 		}

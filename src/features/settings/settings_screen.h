@@ -16,15 +16,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// the settings screen: binds SettingsModel to the UI as the "settings" data
-// model and screen (screens/settings/settings.rml). Whoever owns the Config
-// and Ui creates one and opens it (the main menu; ui_sandbox --settings).
-// The navigation lists the settings list's pages (Timer & splits, Practice,
-// ... settings_layout.h), the shown one with its sections under it, then the
-// other pages (Video, Mods, Triggers...), each its own screen. A list page
-// shows all its sections one under the other: a section picked in the
-// navigation scrolls into view, and the highlight follows the scroll
-// (<scroll-spy>, ui/elements/scroll_spy.h). All calls on the game thread.
+// the settings screen: SettingsModel's list as the "settings" data model and screen
+// (screens/settings/settings.rml), and the navigation every Settings page shows. a page shows all its sections one
+// under the other, and the highlight follows the scroll (<scroll-spy>). all calls on the game thread.
 namespace p2sr::settings {
 	// one page in the navigation, as RML binds it ({{ page.label }}).
 	struct page_t {
@@ -83,32 +77,20 @@ namespace p2sr::settings {
 		// updates it. false for a full table or empty text.
 		bool add_page( const char* id, const char* label, const char* screen );
 
-		// a page's document shows the same navigation: this binds the pages
-		// ("pages": the list's pages, then the added ones, so page.index is
-		// the navigation's), the page's highlighted sub-section
-		// ("subsection", listed under the page by its document as the list's
-		// sections are) and the events "settings( )", "page( index )" and
-		// "subsection( index )" into the page's own data model. A page shows
-		// all its sub-sections in one scrolling list, as the list does:
-		// its <scroll-spy> binds "jump_section", "jump_row",
-		// "jump_serial" and "jump_instant" and sends "spied( section )".
-		// false when the UI refused them.
+		// a page's document shows the same navigation: binds the pages ("pages"), the page's highlighted
+		// sub-section ("subsection") and where its <scroll-spy> goes ("jump_section" and so on) into the
+		// page's own data model, with their events. false when the UI refused them.
 		bool bind_navigation( ui_model_t model );
 
-		// the search's field and matches on that page too: binds "query",
-		// "searching", "results", "found", "truncated" and "by_place" and the
-		// events "search( text )", "search_key( key )", "result( index )" and
-		// "by_place( )" (Changed by place on or off), which the document shows
-		// as the list does. after bind_navigation.
+		// the search's field and matches on that page too, which its document shows as the list does:
+		// "query", "results" and so on, with their events. after bind_navigation.
 		bool bind_search( ui_model_t model );
 
 		// before the page destroys that model.
 		void unbind_navigation( ui_model_t model ) noexcept;
 
-		// open the list (-1, at the list page it shows) or an added page,
-		// closing whichever was showing. a page opens scrolled to that
-		// sub-section (its first by default; past its last, set_page_sections,
-		// its last).
+		// opens the list (-1, at the list page it shows) or an added page, closing whichever was showing,
+		// scrolled to that sub-section (past its last, set_page_sections, its last).
 		bool show( std::int32_t page, std::int32_t subsection = 0 );
 
 		// how many sub-sections an added page lists, so the page before it
@@ -116,10 +98,9 @@ namespace p2sr::settings {
 		// false for an unknown page.
 		bool set_page_sections( const char* id, std::int32_t count );
 
-		// Page Up and Page Down past an added page's ends, as on the list:
-		// the page before (-1) in the navigation at its last sub-section, or
-		// the one after (1) at its first, whether the list's or an added
-		// one. false when there is none that way.
+		// Page Up and Page Down past an added page's ends, as on the list: the page before (-1) in the
+		// navigation at its last sub-section, or the one after (1) at its first. false when there is none
+		// that way.
 		bool turn_from( const char* id, std::int32_t direction );
 
 		// open the list at one of its pages (SettingsModel::pages), at the top.
@@ -146,17 +127,15 @@ namespace p2sr::settings {
 		// the navigation.
 		page_jump_t page_jump( ui_model_t model ) noexcept;
 
-		// a button on the heading of the section with this label: "Edit
-		// layout" on HUD opens the HUD layout editor, "Import my
-		// times" on Leaderboards imports the player's data from the boards
-		// again. null open takes the button away. false for a full
-		// table.
+		// a button on the heading of the section with this label, such as Edit layout on HUD. null open
+		// takes the button away. false for a full table.
 		using open_fn_t = bool ( * )( void* context );
 		bool set_heading_button( const char* section, const char* label, open_fn_t open, void* context );
 
 		// a tool's row (SettingsModel::set_row_tool) on the list and
 		// the game pages' rows. false for a full table.
 		bool set_row_tool( const row_tool_t& tool );
+
 		// a tool's state changed without its row (its bind ran): the rows
 		// show it. Each frame while a page with tool rows shows.
 		void refresh_tools( );
@@ -197,22 +176,16 @@ namespace p2sr::settings {
 		// row the list doesn't show.
 		bool reveal_setting( setting_id_t setting );
 
-		// a key on the screen (ui_key): Escape cancels a key capture, else
-		// clears a search, else leaves. a capture or an open list takes
-		// their keys before they get here. The rows work by keyboard as the
-		// main menu does: Up and Down (Home, End) move between rows,
-		// Left and Right change a value (shift: ten steps), Enter or Space
-		// switches a toggle, opens a choice or a colour's picker or binds a
-		// key, Delete resets,
-		// Shift+Enter opens the row's menu (Key & conditions, as a
-		// right-click does), and Page Up and Page Down go through the sections, then
-		// the pages.
+		// a key on the screen (ui_key): Escape cancels a key capture, else clears a search, else leaves;
+		// the other keys work the rows as they do the main menu, Delete resets a row and Shift+Enter opens
+		// its menu. a capture or an open list takes its keys before they get here.
 		void key( std::int32_t key, bool shift = false );
 
 		// a key in a text field (the search, a text row): the screen's key( )
 		// gets it next, and leaves it to the field. Enter in the search
 		// opens the first match.
 		void search_key( std::int32_t key );
+
 		void field_key( std::int32_t key ) noexcept {
 			m_field_key = key;
 		}
@@ -237,6 +210,7 @@ namespace p2sr::settings {
 			m_model.set_row_state( row_state, context );
 			m_page_model.set_row_state( row_state, context );
 		}
+
 		void set_heading_state( SettingsModel::heading_state_fn_t heading_state, void* context ) noexcept {
 			m_model.set_heading_state( heading_state, context );
 			m_page_model.set_heading_state( heading_state, context );
@@ -252,29 +226,22 @@ namespace p2sr::settings {
 			m_menu.set_source( source );
 		}
 
-		// the client's rows on the game's own pages: the sections the
-		// layout puts on Video, Audio or Controls (layout_page_t::m_game),
-		// which that page's document shows after the game's options, and a
-		// mod's on Mods, in the list's own row markup
-		// (screens/settings/settings_row.rml), bound into this "settings"
-		// model as "page_rows". Every event of those
-		// rows is the list's own: their menu, binds, dropdown and value
-		// bar are the same. The page owns the keyboard's focus and the
-		// highlight and hands them over (focus_page_row, highlight_page_row,
-		// page_row_key); a press on a row goes to its page_press.
+		// the client's rows on the game's own pages (layout_page_t::m_game), and a mod's on Mods: bound
+		// into this "settings" model as "page_rows", with the list's own events. the page owns the
+		// keyboard's focus and the highlight and hands them over; a press on a row goes to its page_press.
 		//
-		// show_page_rows shows a page's rows, by its add_page id, as it
-		// opens; false when it has none. slots: where each client section
-		// shows (page_slot_t): after one of the page's own sections with the
-		// same name, under that section's heading, or after them all.
-		// page_entries lists them for the page's own search and focus order
-		// (SettingsModel::search_entries). On Mods, owner (a mod's id) shows
-		// that mod's rows only; has_rows says whether a mod has any.
+		// show_page_rows shows a page's rows as it opens, by its add_page id; false when it has none. slots
+		// say where each client section shows, and owner (a mod's id) shows that mod's rows only.
 		bool show_page_rows( const char* id, const page_slot_t* slots, std::size_t count, const char* owner = nullptr );
+
+		// whether a mod has rows.
 		bool has_rows( const char* owner ) const {
 			return m_page_model.has_rows( owner );
 		}
+
+		// a page's rows for its own search and focus order (SettingsModel::search_entries).
 		void page_entries( const char* id, search_add_fn_t add, void* sink ) const;
+
 		void focus_page_row( setting_id_t setting, bool shown );
 		void highlight_page_row( setting_id_t setting );
 
@@ -311,16 +278,13 @@ namespace p2sr::settings {
 			m_page_press_context = context;
 		}
 
-		// the game pages' rows as they show.
-		// the page rows from kept on wait unseen for the second
-		// settle_page_rows after it (once a frame: the first may come before
-		// the UI has drawn them hidden), then fade in (.swap; page_settling
-		// and page_kept): the Session settings panel's rows after Run when
-		// where the player is changes. A row the UI makes fades only
-		// once it existed hidden.
+		// the page rows from kept on wait unseen for the second settle_page_rows after it (once a frame),
+		// then fade in (.swap): the Session settings panel's rows when where the player is changes. a row
+		// the UI makes fades only once it existed hidden.
 		void hold_page_rows( std::int32_t kept );
 		void settle_page_rows( );
 
+		// the game pages' rows as they show.
 		const SettingsModel& page_model( ) const noexcept {
 			return m_page_model;
 		}
@@ -370,6 +334,7 @@ namespace p2sr::settings {
 		// them, starting at the bind kind picked in the row's menu,
 		// and what hands the bind on to the page that takes the key.
 		void edit_values( setting_id_t setting, bind_kind_t kind = bind_kind_t::values );
+
 		void set_value_capture( ValueBind::capture_fn_t capture, void* context ) noexcept {
 			m_values.set_capture( capture, context );
 		}
@@ -378,6 +343,7 @@ namespace p2sr::settings {
 		const ValueBind& values( ) const noexcept {
 			return m_values;
 		}
+
 		ValueBind& values( ) noexcept {
 			return m_values;
 		}
@@ -397,6 +363,7 @@ namespace p2sr::settings {
 		PlaceEditor& places( ) noexcept {
 			return m_places;
 		}
+
 		const PlaceEditor& places( ) const noexcept {
 			return m_places;
 		}
@@ -408,149 +375,14 @@ namespace p2sr::settings {
 		setting_id_t place_tag( const char* name, char* tag, std::size_t size ) const;
 
 	private:
-		// install's parts.
-		Dropdown::source_t     dropdown_source( );
-		ColourPicker::source_t colour_source( );
-		bool                   bind_model( );
-		void                   bind_row_events( model_binder_t& bind );
-		void                   bind_capture_events( model_binder_t& bind );
-		void                   bind_screen_events( model_binder_t& bind );
-
-		static void on_section( void* context, const char* const* arguments, std::size_t count );
-		static void on_spied( void* context, const char* const* arguments, std::size_t count );
-		void        on_toggle( setting_id_t setting );
-		void        on_tool_action( setting_id_t setting, std::int32_t action );
-		void        on_set( setting_id_t setting, const char* text );
-		void        on_step( setting_id_t setting, double steps );
-		void        on_reset( setting_id_t setting );
-		void        on_capture( setting_id_t setting );
-		void        on_clear( setting_id_t setting );
-		static void on_captured( void* context, const char* const* arguments, std::size_t count );
-		void        on_cancel( );
-		void        on_reset_section( std::size_t heading );
-		static void on_heading_button( void* context, const char* const* arguments, std::size_t count );
-
-		// the dropdown's and the colour picker's; owner is the row's setting.
-		bool fill_choices( std::int32_t owner, Dropdown& list );
-		void on_choose( std::int32_t owner, std::size_t index );
-		void on_direction( std::int32_t owner, std::int32_t direction );
-		bool read_colour( std::int32_t owner, rgba_t& colour, colour_format_t& format, bool& alpha );
-		void apply_colour( std::int32_t owner, const rgba_t& colour );
-
-		// the navigation's entry at a place: a list page or an added one.
-		void open_nav_page( std::int32_t place );
-
-		// pushes everything the document shows after the model changed.
-		void publish( );
-
-		// the search changed: only the model whose field was typed in
-		// shows it. Every other page's document stays as it is, so a
-		// key lays out one list, not one per document.
-		void publish_search( );
-
-		// every model the navigation is bound into needs these again.
-		void publish_navigation( );
-
-		static void on_config_changed( void* context, setting_id_t setting );
-
-		// the Interface scale row's value into the UI's scale.
-		void apply_interface_scale( ) const;
-
-		// the list again if a setting changed while Settings was closed.
-		void refresh( );
-
-		// the game page's rows again, while that page shows.
-		void publish_page_rows( );
-
-		// the list's model, or the game page's rows' while a game page shows.
-		SettingsModel& shown_model( ) noexcept;
-
-		// a page's own screen shows the page rows (show_page_rows).
-		bool page_shown( ) const;
-
-		Config&       m_config;
-		Ui&           m_ui;
-		SettingsModel m_model;
-		SettingsModel m_page_model;        // a game page's client rows (show_page_rows)
-		bool          m_page_settling{ };  // bound: hold_page_rows until settle_page_rows
-		std::int32_t  m_page_hold{ };      // settle_page_rows calls left until it ends
-		std::int32_t  m_page_kept{ };      // bound: the page rows before it, which never wait
-		Dropdown      m_dropdown;
-		ColourPicker  m_colours;
-		RowMenu       m_menu;
-		ValueBind     m_values;
-		PlaceEditor   m_places;
-		ui_model_t    m_handle{ invalid_model };
-		bool          m_listening{ };
-		bool          m_stale{ };  // a setting changed while Settings was closed
-		setting_id_t  m_interface_scale{ invalid_setting };
-
-		// bound scalars.
-		std::int32_t m_section{ };
-		std::int32_t m_list_page{ };
-		std::int32_t m_jump_section{ };
-		std::int32_t m_jump_row{ -1 };
-		std::int32_t m_jump_serial{ };
-		bool         m_jump_instant{ };
-		bool         m_capturing{ };
-		char         m_query[ SettingsSearch::max_query ]{ };
-		bool         m_truncated{ };
-		bool         m_found{ };  // the search has results (its list keeps rows when it hasn't)
-		bool         m_by_place{ };
-		std::int32_t m_highlight{ -1 };
-		std::int32_t m_field_key{ -1 };  // the key a text field had, on its way to key( )
-
-		// the screen that shows the page rows (a game page, or the Session
-		// settings panel; empty for none),
-		// and its press.
-		char            m_page_screen[ 48 ]{ };
-		page_press_fn_t m_page_press{ };
-		void*           m_page_press_context{ };
-
-		// the keyboard's section or page change (Page Up, Page Down).
-		void turn_section( std::int32_t direction );
-		// the list's page changes: its rows fade in again.
-		bool turn_list_page( std::size_t page );
-		// a list page, at its last section (Page Up from the page after it).
-		bool show_list_end( std::size_t page );
-		// the navigation's page at a place, reached going forward (1: at its
-		// first section) or back (-1: at its last). false past the ends.
-		bool turn_to( std::int32_t place, std::int32_t from );
-		// the navigation's place of a list page; -1 for none.
-		std::int32_t nav_place( std::int32_t list_page ) const noexcept;
-		// a key on the focused row; row_action is one that acts on it, on
-		// the list's or a game page's rows: true when it changed something
-		// the screen shows.
-		void row_key( std::int32_t key, bool shift );
-		bool row_action( SettingsModel& model, std::int32_t key, bool shift );
-
-		// the search, and each page's source by its place in m_pages.
-		SettingsSearch                           m_search;
-		std::array< search_source_t, max_pages > m_search_sources{ };
-
-		// the context of a list page's search source.
-		struct list_source_t {
-			SettingsScreen* m_screen;
-			std::size_t     m_page;
-
-			void add_entries( search_add_fn_t add, void* sink ) const {
-				m_screen->m_model.search_entries( m_page, add, sink );
-			}
+		// a page's place in the navigation, and what it opens.
+		struct nav_target_t {
+			bool        m_list;   // a page of the list, else an added one
+			std::size_t m_index;  // its place among those
 		};
-		std::array< list_source_t, layout_page_count > m_list_sources{ };
 
-		// what each heading's button runs, by the section's label.
-		struct heading_action_t {
-			char      m_section[ 48 ];
-			open_fn_t m_open;
-			void*     m_context;
-		};
-		std::array< heading_action_t, SettingsModel::max_heading_buttons > m_heading_actions{ };
-
-		// one model showing the navigation, with the sub-section it shows. a
-		// slot keeps its place while bound, since the UI holds pointers to its
-		// sub-section and to the slot itself (its event's context); a free
-		// one's model is invalid_model.
+		// one model showing the navigation. a slot keeps its place while bound, since the UI holds pointers
+		// into it; a free one's model is invalid_model.
 		struct navigation_t {
 			SettingsScreen* m_screen;
 			ui_model_t      m_model;
@@ -558,6 +390,7 @@ namespace p2sr::settings {
 			bool            m_turned;  // flips with each change, replaying .page-turn's fade
 			bool            m_search;  // it shows the search too
 			page_jump_t     m_jump;    // where its list scrolls
+
 			// its search: the rows its list keeps, and whether it shows them.
 			std::size_t m_results;
 			bool        m_searching;
@@ -568,27 +401,167 @@ namespace p2sr::settings {
 			void toggle_by_place( );
 		};
 
+		// the context of a list page's search source.
+		struct list_source_t {
+			SettingsScreen* m_screen;
+			std::size_t     m_page;
+
+			void add_entries( search_add_fn_t add, void* sink ) const {
+				m_screen->m_model.search_entries( m_page, add, sink );
+			}
+		};
+
+		// what each heading's button runs, by the section's label.
+		struct heading_action_t {
+			char      m_section[ 48 ];
+			open_fn_t m_open;
+			void*     m_context;
+		};
+
+		// install's parts.
+		Dropdown::source_t     dropdown_source( );
+		ColourPicker::source_t colour_source( );
+		bool                   bind_model( );
+		void                   bind_popups( model_binder_t& bind );
+		void                   bind_row_events( model_binder_t& bind );
+		void                   bind_capture_events( model_binder_t& bind );
+		void                   bind_screen_events( model_binder_t& bind );
+
+		// the document's events.
+		void on_section( std::size_t section );
+		void on_spied( std::size_t section );
+		void on_toggle( setting_id_t setting );
+		void on_tool_action( setting_id_t setting, std::int32_t action );
+		void on_set( setting_id_t setting, const char* text );
+		void on_step( setting_id_t setting, double steps );
+		void on_reset( setting_id_t setting );
+		void on_capture( setting_id_t setting );
+		void on_clear( setting_id_t setting );
+		void on_captured( const char* const* arguments, std::size_t count );
+		void on_cancel( );
+		void on_reset_section( std::size_t heading );
+		void on_heading_button( const char* section );
+
+		// the dropdown's and the colour picker's; owner is the row's setting.
+		bool fill_choices( std::int32_t owner, Dropdown& list );
+		void on_choose( std::int32_t owner, std::size_t index );
+		void on_direction( std::int32_t owner, std::int32_t direction );
+		bool read_colour( std::int32_t owner, rgba_t& colour, colour_format_t& format, bool& alpha );
+		void apply_colour( std::int32_t owner, const rgba_t& colour );
+
+		// a setting changed: the list again, at once while Settings shows, else when it is next read.
+		void on_config_changed( setting_id_t setting );
+		void apply_interface_scale( ) const;
+		void refresh( );
+
+		// pushes everything the document shows after the model changed, and only the game page's rows.
+		void publish( );
+		void publish_when_installed( );
+		void publish_page_rows( );
+		void dirty( const char* name );
+
+		// the search changed: only the model whose field was typed in shows it. Every other page's document
+		// stays as it is, so a key lays out one list, not one per document.
+		void          publish_search( );
+		void          show_matches( navigation_t& slot, bool searching );
+		search_page_t searched_page( std::size_t place );
+
+		// the list's model, or the game page's rows' while a game page shows, on its own screen.
+		SettingsModel& shown_model( ) noexcept;
+		bool           page_shown( ) const;
+
+		// a key on the focused row; row_action is one that acts on it, on the list's or a game page's rows:
+		// true when it changed something the screen shows.
+		void row_key( std::int32_t key, bool shift );
+		bool row_action( SettingsModel& model, std::int32_t key, bool shift );
+		void step_row( SettingsModel& model, setting_id_t setting, std::int32_t direction, bool shift );
+		bool enter_row( SettingsModel& model, setting_id_t setting );
+
+		// the keyboard's section or page change (Page Up, Page Down); turn_past is one past the page's ends:
+		// false when the list stays, or another screen opened.
+		void turn_section( std::int32_t direction );
+		bool turn_past( std::int32_t direction );
+
+		// the list's page changes: its rows fade in again. show_list_end opens one at its last section.
+		bool turn_list_page( std::size_t page );
+		bool show_list_end( std::size_t page );
+		bool select_on_page( const char* label, bool instant );
+
+		// the navigation: its pages again in every model it is bound into, and its page at a place, reached
+		// going forward (1: at its first section) or back (-1: at its last). false past the ends.
+		void         publish_navigation( );
+		void         show_list( );
+		void         open_nav_page( std::int32_t place );
+		bool         turn_to( std::int32_t place, std::int32_t direction );
+		std::int32_t nav_place( std::int32_t list_page ) const noexcept;  // a list page's; -1 for none
+		page_t*      added_page( const char* id ) noexcept;               // null for none
+
 		// a page's list scrolls to its sub-section (and row).
 		void jump( navigation_t& slot, std::int32_t subsection, std::int32_t row, bool instant );
 
-		// the slot a model's navigation is bound in; null for none.
+		// the slot a model's navigation is bound in, and a free one; null for none.
 		navigation_t* slot_of( ui_model_t model ) noexcept;
+		navigation_t* free_slot( ) noexcept;
 
-		// the added pages, the navigation's pages (the list's and those, in
-		// nav_order) with what each opens, and every model showing them: the
-		// list's, then each page's.
-		struct nav_target_t {
-			bool        m_list;   // a page of the list, else an added one
-			std::size_t m_index;  // its place among those
-		};
+		Config&       m_config;
+		Ui&           m_ui;
+		ui_model_t    m_handle{ invalid_model };
+		bool          m_listening{ };
+		bool          m_stale{ };  // a setting changed while Settings was closed
+		setting_id_t  m_interface_scale{ invalid_setting };
+		SettingsModel m_model;
+
+		// a game page's client rows, the screen that shows them (empty for none) and its press.
+		SettingsModel   m_page_model;
+		char            m_page_screen[ 48 ]{ };
+		page_press_fn_t m_page_press{ };
+		void*           m_page_press_context{ };
+
+		// what a row opens.
+		Dropdown     m_dropdown;
+		ColourPicker m_colours;
+		RowMenu      m_menu;
+		ValueBind    m_values;
+		PlaceEditor  m_places;
+
+		// bound: the page rows from m_page_kept on wait until settle_page_rows, m_page_hold calls away.
+		bool         m_page_settling{ };
+		std::int32_t m_page_hold{ };
+		std::int32_t m_page_kept{ };
+
+		// bound: where the list is.
+		std::int32_t m_section{ };
+		std::int32_t m_list_page{ };
+		std::int32_t m_jump_section{ };
+		std::int32_t m_jump_row{ -1 };
+		std::int32_t m_jump_serial{ };
+		bool         m_jump_instant{ };
+		bool         m_capturing{ };
+		std::int32_t m_highlight{ -1 };
+		std::int32_t m_field_key{ -1 };  // the key a text field had, on its way to key( )
+
+		// bound: the search.
+		char m_query[ SettingsSearch::max_query ]{ };
+		bool m_truncated{ };
+		bool m_found{ };  // it has results (its list keeps rows when it hasn't)
+		bool m_by_place{ };
+
+		// the search, each added page's source by its place in m_pages, and the model whose field was typed
+		// in last (the list's own when none was).
+		SettingsSearch                                 m_search;
+		std::array< search_source_t, max_pages >       m_search_sources{ };
+		std::array< list_source_t, layout_page_count > m_list_sources{ };
+		ui_model_t                                     m_searcher{ invalid_model };
+
+		std::array< heading_action_t, SettingsModel::max_heading_buttons > m_heading_actions{ };
+
+		// the added pages, then the navigation's (the list's and those, in nav_order) with what each opens,
+		// and every model showing them: the list's, then each page's.
 		std::array< page_t, max_pages >                           m_pages{ };
 		std::size_t                                               m_page_count{ };
 		std::array< page_t, layout_page_count + max_pages >       m_nav{ };
 		std::array< nav_target_t, layout_page_count + max_pages > m_nav_targets{ };
 		std::size_t                                               m_nav_count{ };
 		std::array< navigation_t, max_pages + 1 >                 m_navigation{ };
-		// the model whose search field was typed in last; the list's own
-		// when none was.
-		ui_model_t m_searcher{ invalid_model };
 	};
 }

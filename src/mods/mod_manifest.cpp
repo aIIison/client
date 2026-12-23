@@ -1,9 +1,13 @@
+// mod.json read and checked.
 #include "mod_manifest.h"
 
 #include "json.h"
 #include "text.h"
 
+#include <algorithm>
 #include <cstring>
+#include <initializer_list>
+#include <utility>
 
 namespace p2sr::mods {
 	const char* current_platform( ) noexcept {
@@ -11,6 +15,8 @@ namespace p2sr::mods {
 	}
 
 	namespace {
+		// -- the patterns --
+
 		// whole numbers without leading zeros, separated by dots.
 		bool numbers( const std::string& text, std::size_t count, std::size_t& consumed ) {
 			std::size_t position = 0;
@@ -34,6 +40,7 @@ namespace p2sr::mods {
 			return true;
 		}
 
+		// "1.2.3", with a pre-release tag or without.
 		bool valid_version( const std::string& version ) {
 			std::size_t consumed = 0;
 			if( !numbers( version, 3, consumed ) )
@@ -46,9 +53,10 @@ namespace p2sr::mods {
 				return false;
 
 			for( std::size_t index = consumed + 1; index < version.size( ); ++index ) {
-				const char value = version[ index ];
-				if( !( ( value >= '0' && value <= '9' ) || ( value >= 'a' && value <= 'z' ) ||
-				       ( value >= 'A' && value <= 'Z' ) || value == '.' || value == '-' ) )
+				const char value  = version[ index ];
+				const bool letter = ( value >= 'a' && value <= 'z' ) || ( value >= 'A' && value <= 'Z' );
+				const bool digit  = value >= '0' && value <= '9';
+				if( !letter && !digit && value != '.' && value != '-' )
 					return false;
 			}
 
@@ -57,16 +65,19 @@ namespace p2sr::mods {
 
 		// inside the mod folder: forward slashes, not absolute, no "..".
 		bool valid_relative_path( const std::string& path ) {
-			if( path.empty( ) || path.size( ) > 200 || path[ 0 ] == '/' || path.find( '\\' ) != std::string::npos )
+			if( path.empty( ) || path.size( ) > 200 )
+				return false;
+			if( path[ 0 ] == '/' || path.find( '\\' ) != std::string::npos )
 				return false;
 			if( path.size( ) >= 2 && path[ 1 ] == ':' )
 				return false;
 
 			std::size_t start = 0;
+
+			// no part of it goes up.
 			while( start <= path.size( ) ) {
 				const std::size_t slash = path.find( '/', start );
-				const std::string part  = path.substr( start,
-                                                      slash == std::string::npos ? std::string::npos : slash - start );
+				const std::string part  = path.substr( start, slash - start );
 				if( part == ".." )
 					return false;
 				if( slash == std::string::npos )
@@ -78,14 +89,13 @@ namespace p2sr::mods {
 			return true;
 		}
 
+		// -- the keys --
+
 		bool only_keys( const json::value_t& object, std::initializer_list< const char* > keys, const char* where,
 		                std::string& error ) {
 			for( const std::string& key : object.m_keys ) {
-				bool known = false;
-				for( const char* allowed : keys )
-					known = known || key == allowed;
-
-				if( !known ) {
+				const auto same = [ &key ]( const char* allowed ) { return key == allowed; };
+				if( std::none_of( keys.begin( ), keys.end( ), same ) ) {
 					error = std::string( "unknown key \"" ) + key + "\" in " + where;
 					return false;
 				}
@@ -94,67 +104,112 @@ namespace p2sr::mods {
 			return true;
 		}
 
-		bool text( const json::value_t& object, const char* key, std::string& out, bool required, std::size_t maximum,
-		           std::string& error ) {
-			const json::value_t* value = json::member( object, key );
-			if( !value ) {
-				if( required )
-					error = std::string( "\"" ) + key + "\" is missing";
+		// a text of an object, and where it goes.
+		struct text_key_t {
+			const char*  m_key;
+			std::string* m_out;
+			bool         m_required;
+			std::size_t  m_maximum;  // characters
+		};
 
-				return !required;
+		bool read_text( const json::value_t& object, const text_key_t& wanted, std::string& error ) {
+			const std::string    name  = std::string( "\"" ) + wanted.m_key + "\"";
+			const json::value_t* value = json::member( object, wanted.m_key );
+			if( !value ) {
+				if( wanted.m_required )
+					error = name + " is missing";
+
+				return !wanted.m_required;
 			}
 
-			if( value->m_type != json::type_t::string || ( required && value->m_text.empty( ) ) ||
-			    value->m_text.size( ) > maximum ) {
-				error = std::string( "\"" ) + key + "\" must be text of at most " + std::to_string( maximum ) +
-				        " characters";
+			const bool empty = wanted.m_required && value->m_text.empty( );
+			if( value->m_type != json::type_t::string || empty || value->m_text.size( ) > wanted.m_maximum ) {
+				error = name + " must be text of at most " + std::to_string( wanted.m_maximum ) + " characters";
 				return false;
 			}
 
-			out = value->m_text;
+			*wanted.m_out = value->m_text;
 			return true;
+		}
+
+		// each in turn; the first that is wrong ends it.
+		bool read_texts( const json::value_t& object, std::initializer_list< text_key_t > wanted, std::string& error ) {
+			for( const text_key_t& key : wanted ) {
+				if( !read_text( object, key, error ) )
+					return false;
+			}
+
+			return true;
+		}
+
+		// a list, which may be missing (list is null then).
+		bool read_list( const json::value_t& root, const char* key, const json::value_t*& list, std::string& error ) {
+			list = json::member( root, key );
+			if( !list || list->m_type == json::type_t::array )
+				return true;
+
+			error = std::string( "\"" ) + key + "\" must be a list";
+			return false;
+		}
+
+		// -- the lists --
+
+		// one screen, or one HUD element.
+		bool read_document( const json::value_t& item, const std::string& where, bool hud, mod_document_t& document,
+		                    std::string& error ) {
+			if( item.m_type != json::type_t::object ) {
+				error = where + " must be an object";
+				return false;
+			}
+
+			const bool known = hud ? only_keys( item, { "id", "document", "label", "x", "y" }, where.c_str( ), error )
+			                       : only_keys( item, { "id", "document", "title" }, where.c_str( ), error );
+			if( !known )
+				return false;
+
+			// clang-format off
+			const bool read = read_texts( item, {
+				{ "id",                    &document.m_id,       true, 32 },
+				{ "document",              &document.m_document, true, 200 },
+				{ hud ? "label" : "title", &document.m_title,    true, 64 },
+			}, error );
+			// clang-format on
+			if( !read )
+				return false;
+
+			const bool rml = valid_relative_path( document.m_document ) && ends_with( document.m_document, ".rml" );
+			if( !rml || !valid_identifier( document.m_id, 1, 32 ) ) {
+				error = where + " needs a snake_case id and a relative .rml path";
+				return false;
+			}
+
+			if( !hud )
+				return true;
+
+			// where the element starts.
+			document.m_x         = static_cast< float >( json::number( item, "x", 0.0 ) );
+			document.m_y         = static_cast< float >( json::number( item, "y", 0.0 ) );
+			const bool on_screen = document.m_x >= 0.0f && document.m_x <= 1.0f && document.m_y >= 0.0f &&
+			                       document.m_y <= 1.0f;
+			if( !on_screen )
+				error = where + ": x and y are fractions of the screen, 0 to 1";
+
+			return on_screen;
 		}
 
 		bool documents( const json::value_t& root, const char* key, bool hud, std::vector< mod_document_t >& out,
 		                std::string& error ) {
-			const json::value_t* list = json::member( root, key );
+			const json::value_t* list{ };
+			if( !read_list( root, key, list, error ) )
+				return false;
 			if( !list )
 				return true;
-			if( list->m_type != json::type_t::array ) {
-				error = std::string( "\"" ) + key + "\" must be a list";
-				return false;
-			}
 
+			const std::string where = std::string( "an entry of \"" ) + key + "\"";
 			for( const json::value_t& item : list->m_items ) {
-				const std::string where = std::string( "an entry of \"" ) + key + "\"";
-				if( item.m_type != json::type_t::object ) {
-					error = where + " must be an object";
-					return false;
-				}
-
-				if( !( hud ? only_keys( item, { "id", "document", "label", "x", "y" }, where.c_str( ), error )
-				           : only_keys( item, { "id", "document", "title" }, where.c_str( ), error ) ) )
-					return false;
-
 				mod_document_t document;
-				if( !text( item, "id", document.m_id, true, 32, error ) ||
-				    !text( item, "document", document.m_document, true, 200, error ) ||
-				    !text( item, hud ? "label" : "title", document.m_title, true, 64, error ) )
+				if( !read_document( item, where, hud, document, error ) )
 					return false;
-				if( !valid_identifier( document.m_id, 1, 32 ) || !valid_relative_path( document.m_document ) ||
-				    !ends_with( document.m_document, ".rml" ) ) {
-					error = where + " needs a snake_case id and a relative .rml path";
-					return false;
-				}
-
-				if( hud ) {
-					document.m_x = static_cast< float >( json::number( item, "x", 0.0 ) );
-					document.m_y = static_cast< float >( json::number( item, "y", 0.0 ) );
-					if( document.m_x < 0.0f || document.m_x > 1.0f || document.m_y < 0.0f || document.m_y > 1.0f ) {
-						error = where + ": x and y are fractions of the screen, 0 to 1";
-						return false;
-					}
-				}
 
 				out.push_back( std::move( document ) );
 			}
@@ -164,17 +219,15 @@ namespace p2sr::mods {
 
 		bool paths( const json::value_t& root, const char* key, const char* extension, std::vector< std::string >& out,
 		            std::string& error ) {
-			const json::value_t* list = json::member( root, key );
+			const json::value_t* list{ };
+			if( !read_list( root, key, list, error ) )
+				return false;
 			if( !list )
 				return true;
-			if( list->m_type != json::type_t::array ) {
-				error = std::string( "\"" ) + key + "\" must be a list";
-				return false;
-			}
 
 			for( const json::value_t& item : list->m_items ) {
-				if( item.m_type != json::type_t::string || !valid_relative_path( item.m_text ) ||
-				    !ends_with( item.m_text, extension ) ) {
+				const bool path = item.m_type == json::type_t::string && valid_relative_path( item.m_text );
+				if( !path || !ends_with( item.m_text, extension ) ) {
 					error = std::string( "\"" ) + key + "\" holds relative " + extension + " paths";
 					return false;
 				}
@@ -182,6 +235,33 @@ namespace p2sr::mods {
 				out.push_back( item.m_text );
 			}
 
+			return true;
+		}
+
+		// -- the version, the platforms and the libraries --
+
+		bool parse_api_version( const std::string& text, mod_manifest_t& manifest, std::string& error ) {
+			std::size_t consumed = 0;
+			if( !numbers( text, 2, consumed ) || consumed != text.size( ) ) {
+				error = "\"api_version\" must look like 1.0";
+				return false;
+			}
+
+			const std::size_t dot = text.find( '.' );
+			manifest.m_api_major  = static_cast< std::uint32_t >( std::stoul( text.substr( 0, dot ) ) );
+			manifest.m_api_minor  = static_cast< std::uint32_t >( std::stoul( text.substr( dot + 1 ) ) );
+
+			return true;
+		}
+
+		bool parse_run_status( const std::string& text, mod_manifest_t& manifest, std::string& error ) {
+			const bool practice_only = text == "practice_only";
+			if( !practice_only && text != "allowed" ) {
+				error = "\"run_status\" must be \"allowed\" or \"practice_only\"";
+				return false;
+			}
+
+			manifest.m_run_status = practice_only ? mod_run_status_t::practice_only : mod_run_status_t::allowed;
 			return true;
 		}
 
@@ -193,9 +273,10 @@ namespace p2sr::mods {
 			}
 
 			for( const json::value_t& platform : platforms->m_items ) {
-				bool& flag = platform.m_text == "windows" ? manifest.m_windows : manifest.m_linux;
-				if( platform.m_type != json::type_t::string ||
-				    ( platform.m_text != "windows" && platform.m_text != "linux" ) || flag ) {
+				const bool windows = platform.m_text == "windows";
+				const bool known = platform.m_type == json::type_t::string && ( windows || platform.m_text == "linux" );
+				bool&      flag  = windows ? manifest.m_windows : manifest.m_linux;
+				if( !known || flag ) {
 					error = "\"platforms\" must list \"windows\" and/or \"linux\", each once";
 					return false;
 				}
@@ -206,26 +287,37 @@ namespace p2sr::mods {
 			return true;
 		}
 
+		bool inside_or_empty( const std::string& path ) {
+			return path.empty( ) || valid_relative_path( path );
+		}
+
 		// after the platforms: each one needs its library.
 		bool parse_native( const json::value_t& root, mod_manifest_t& manifest, std::string& error ) {
 			const json::value_t* native = json::member( root, "native" );
 			if( !native )
 				return true;
 
-			if( native->m_type != json::type_t::object || native->m_keys.empty( ) ||
-			    !only_keys( *native, { "windows", "linux" }, "\"native\"", error ) )
-				return error.empty( ) ? ( error = "\"native\" must name a library per OS", false ) : false;
-			if( !text( *native, "windows", manifest.m_native_windows, false, 200, error ) ||
-			    !text( *native, "linux", manifest.m_native_linux, false, 200, error ) )
+			if( native->m_type != json::type_t::object || native->m_keys.empty( ) ) {
+				error = "\"native\" must name a library per OS";
 				return false;
-			if( ( !manifest.m_native_windows.empty( ) && !valid_relative_path( manifest.m_native_windows ) ) ||
-			    ( !manifest.m_native_linux.empty( ) && !valid_relative_path( manifest.m_native_linux ) ) ) {
+			}
+
+			if( !only_keys( *native, { "windows", "linux" }, "\"native\"", error ) )
+				return false;
+
+			std::string& windows_library = manifest.m_native_windows;
+			std::string& linux_library   = manifest.m_native_linux;
+			if( !read_texts( *native,
+			                 { { "windows", &windows_library, false, 200 }, { "linux", &linux_library, false, 200 } },
+			                 error ) )
+				return false;
+
+			if( !inside_or_empty( windows_library ) || !inside_or_empty( linux_library ) ) {
 				error = "\"native\" paths must stay inside the mod folder";
 				return false;
 			}
 
-			if( ( manifest.m_windows && manifest.m_native_windows.empty( ) ) ||
-			    ( manifest.m_linux && manifest.m_native_linux.empty( ) ) ) {
+			if( ( manifest.m_windows && windows_library.empty( ) ) || ( manifest.m_linux && linux_library.empty( ) ) ) {
 				error = "\"native\" needs a library for every OS in \"platforms\"";
 				return false;
 			}
@@ -249,24 +341,31 @@ namespace p2sr::mods {
 			return false;
 		}
 
-		if( !only_keys( root,
-		                { "$schema", "id", "name", "version", "author", "description", "license", "homepage",
-		                  "api_version", "platforms", "run_status", "native", "screens", "hud_elements", "stylesheets",
-		                  "fonts" },
-		                "mod.json", error ) )
+		const std::initializer_list< const char* > keys{
+		    "$schema",     "id",        "name",       "version", "author",  "description",  "license",     "homepage",
+		    "api_version", "platforms", "run_status", "native",  "screens", "hud_elements", "stylesheets", "fonts" };
+		if( !only_keys( root, keys, "mod.json", error ) )
 			return false;
 
-		std::string api_version, run_status, schema;
-		if( !text( root, "id", manifest.m_id, true, 32, error ) ||
-		    !text( root, "name", manifest.m_name, true, 64, error ) ||
-		    !text( root, "version", manifest.m_version, true, 64, error ) ||
-		    !text( root, "author", manifest.m_author, true, 64, error ) ||
-		    !text( root, "description", manifest.m_description, false, 200, error ) ||
-		    !text( root, "license", manifest.m_license, false, 64, error ) ||
-		    !text( root, "homepage", manifest.m_homepage, false, 512, error ) ||
-		    !text( root, "api_version", api_version, true, 16, error ) ||
-		    !text( root, "run_status", run_status, true, 32, error ) ||
-		    !text( root, "$schema", schema, false, 512, error ) )
+		std::string api_version;
+		std::string run_status;
+		std::string schema;
+
+		// clang-format off
+		const bool read = read_texts( root, {
+			{ "id",          &manifest.m_id,          true,  32 },
+			{ "name",        &manifest.m_name,        true,  64 },
+			{ "version",     &manifest.m_version,     true,  64 },
+			{ "author",      &manifest.m_author,      true,  64 },
+			{ "description", &manifest.m_description, false, 200 },
+			{ "license",     &manifest.m_license,     false, 64 },
+			{ "homepage",    &manifest.m_homepage,    false, 512 },
+			{ "api_version", &api_version,            true,  16 },
+			{ "run_status",  &run_status,             true,  32 },
+			{ "$schema",     &schema,                 false, 512 },
+		}, error );
+		// clang-format on
+		if( !read )
 			return false;
 
 		if( !valid_identifier( manifest.m_id, 2, 32 ) ) {
@@ -279,26 +378,8 @@ namespace p2sr::mods {
 			return false;
 		}
 
-		std::size_t consumed = 0;
-		if( !numbers( api_version, 2, consumed ) || consumed != api_version.size( ) ) {
-			error = "\"api_version\" must look like 1.0";
+		if( !parse_api_version( api_version, manifest, error ) || !parse_run_status( run_status, manifest, error ) )
 			return false;
-		}
-
-		manifest.m_api_major =
-		    static_cast< std::uint32_t >( std::stoul( api_version.substr( 0, api_version.find( '.' ) ) ) );
-		manifest.m_api_minor =
-		    static_cast< std::uint32_t >( std::stoul( api_version.substr( api_version.find( '.' ) + 1 ) ) );
-
-		if( run_status == "allowed" )
-			manifest.m_run_status = mod_run_status_t::allowed;
-		else if( run_status == "practice_only" )
-			manifest.m_run_status = mod_run_status_t::practice_only;
-		else {
-			error = "\"run_status\" must be \"allowed\" or \"practice_only\"";
-			return false;
-		}
-
 		if( !parse_platforms( root, manifest, error ) || !parse_native( root, manifest, error ) )
 			return false;
 

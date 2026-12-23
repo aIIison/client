@@ -181,7 +181,7 @@ namespace p2sr::settings {
 		void release_holds( );
 
 		// what a settings row's menu offers (row_offer bits in settings_model.h) and the row's tag ("CM: 60
-		// Â· +2": its first exception, and how many more); context is this (SettingsModel::set_row_menu).
+		// · +2": its first exception, and how many more); context is this (SettingsModel::set_row_menu).
 		static std::uint32_t row_menu( void* context, setting_id_t setting, char* tag, std::size_t size );
 		std::uint32_t        offers( setting_id_t setting ) const;
 

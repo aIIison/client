@@ -2,10 +2,9 @@
 
 #include <string>
 
-// the first-party mods a build ships: each one's id and the SHA-256 of
-// its library, taken by the build from its own outputs
-// (cmake/first_party_mods.cmake). Only a native mod whose library hashes to
-// its entry is first-party; any other is unverified wherever it sits.
+// the first-party mods a build ships: each one's id and the SHA-256 of its library, taken from the
+// build's own outputs (cmake/first_party_mods.cmake). only a native mod whose library hashes to its
+// entry is first-party.
 namespace p2sr::mods {
 	struct first_party_mod_t {
 		const char* m_id;      // null ends a list

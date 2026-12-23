@@ -13,7 +13,7 @@ namespace p2sr::settings {
 		// what an on/off row can be bound to.
 		constexpr std::uint32_t switch_binds{ row_offer::toggle_bind | row_offer::hold_binds };
 
-		// a row's tag: its first exception as "CM: 60", and how many more (" Â· +2").
+		// a row's tag: its first exception as "CM: 60", and how many more (" · +2").
 		std::string places_tag( const std::vector< exception_t >& exceptions, const setting_info_t& info ) {
 			const exception_t& first = exceptions.front( );
 

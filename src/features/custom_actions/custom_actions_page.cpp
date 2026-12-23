@@ -1,3 +1,4 @@
+// the Custom actions page: its list, its editor and its step search.
 #include "custom_actions_page.h"
 
 #include "callback.h"
@@ -15,8 +16,10 @@
 
 namespace p2sr::custom_actions {
 	namespace {
+		// the sub-section the search's results are in.
 		constexpr std::int32_t your_actions{ 0 };
 
+		// the tables as the screen reads them.
 		const ui_field_t action_fields[]{
 		    { "index", ui_value_t::integer, offsetof( action_row_t, m_index ), 0 },
 		    { "editing", ui_value_t::toggle, offsetof( action_row_t, m_editing ), 0 },
@@ -45,34 +48,44 @@ namespace p2sr::custom_actions {
 		    { "where", ui_value_t::text, offsetof( pick_row_t, m_where ), sizeof( pick_row_t::m_where ) },
 		};
 
-		CustomActionsPage& page_of( void* context ) noexcept {
-			return *static_cast< CustomActionsPage* >( context );
+		// "2 settings", "1 setting".
+		std::string counted( std::size_t count, const char* one, const char* more ) {
+			return std::to_string( count ) + ( count == 1 ? one : more );
+		}
+
+		// "2 settings, 1 key remap and a game action".
+		std::string steps_text( const action_t& action ) {
+			const std::size_t actions = game_action_count( action );
+			std::size_t       remaps{ };
+			for( const step_t& step : action.m_steps ) {
+				if( step.m_kind == step_kind_t::key_remap )
+					++remaps;
+			}
+
+			std::vector< std::string > parts;
+			const std::size_t          settings = action.m_steps.size( ) - actions - remaps;
+			if( settings > 0 )
+				parts.push_back( counted( settings, " setting", " settings" ) );
+			if( remaps > 0 )
+				parts.push_back( counted( remaps, " key remap", " key remaps" ) );
+			if( actions > 0 )
+				parts.push_back( "a game action" );
+			if( parts.empty( ) )
+				return "no steps yet";
+
+			// "and" before the last one, a comma before the others.
+			std::string text = parts[ 0 ];
+			for( std::size_t index = 1; index < parts.size( ); ++index ) {
+				text += index + 1 == parts.size( ) ? " and " : ", ";
+				text += parts[ index ];
+			}
+
+			return text;
 		}
 
 		// "While held · 2 settings and a game action · Only in Coop".
 		std::string summary_of( const action_t& action ) {
-			std::string summary = mode_label( action.m_mode );
-			const auto  remaps  = static_cast< std::size_t >(
-                std::count_if( action.m_steps.begin( ), action.m_steps.end( ),
-			                     []( const step_t& step ) { return step.m_kind == step_kind_t::key_remap; } ) );
-			const auto steps = action.m_steps.size( ) - game_action_count( action ) - remaps;
-			summary += " \xC2\xB7 ";
-			std::vector< std::string > parts;
-
-			if( steps > 0 )
-				parts.push_back( std::to_string( steps ) + ( steps == 1 ? " setting" : " settings" ) );
-			if( remaps > 0 )
-				parts.push_back( std::to_string( remaps ) + ( remaps == 1 ? " key remap" : " key remaps" ) );
-			if( game_action_count( action ) > 0 )
-				parts.push_back( "a game action" );
-			if( parts.empty( ) )
-				summary += "no steps yet";
-
-			for( std::size_t index = 0; index < parts.size( ); ++index )
-				summary += std::string{ index == 0                   ? ""
-				                        : index + 1 == parts.size( ) ? " and "
-				                                                     : ", " } +
-				           parts[ index ];
+			std::string summary = std::string{ mode_label( action.m_mode ) } + " \xC2\xB7 " + steps_text( action );
 
 			char tag[ 96 ]{ };
 			settings::condition_tag( action.m_condition, tag, sizeof( tag ) );
@@ -88,6 +101,8 @@ namespace p2sr::custom_actions {
 		}
 	}
 
+	// -- installing --
+
 	CustomActionsPage::~CustomActionsPage( ) {
 		remove( );
 	}
@@ -99,17 +114,23 @@ namespace p2sr::custom_actions {
 			return false;
 
 		m_sources = sources;
+
+		// the tables the UI points at, at their full size.
 		m_rows.assign( CustomActions::max_actions, action_row_t{ } );
 		m_steps.assign( CustomActions::max_steps, step_view_t{ } );
 		m_picks.assign( max_picks, pick_row_t{ } );
+
 		Ui& ui  = *sources.m_ui;
 		m_model = ui.create_model( model_name );
 
 		if( m_model == invalid_model )
 			return false;
 
-		const bool bound = bind_model( ) && ( !sources.m_settings || add_to_settings( *sources.m_settings ) ) &&
-		                   ui.add_screen( screen_id, document );
+		bool bound = bind_model( );
+		if( sources.m_settings )
+			bound = bound && add_to_settings( *sources.m_settings );
+
+		bound = bound && ui.add_screen( screen_id, document );
 		publish( );
 
 		return bound;
@@ -118,9 +139,13 @@ namespace p2sr::custom_actions {
 	bool CustomActionsPage::bind_model( ) {
 		Ui&            ui = *m_sources.m_ui;
 		model_binder_t bind{ ui, m_model, this };
+
+		// the lists.
 		bind.list( "actions", action_fields, m_rows.data( ), m_count );
 		bind.list( "steps", step_fields, m_steps.data( ), m_step_count );
 		bind.list( "picks", pick_fields, m_picks.data( ), m_pick_count );
+
+		// the page's own values.
 		bind.value( "edit_index", m_edit_index );
 		bind.value( "confirm", m_confirm );
 		bind.value( "mode", m_mode );
@@ -144,11 +169,14 @@ namespace p2sr::custom_actions {
 	}
 
 	void CustomActionsPage::bind_events( model_binder_t& bind ) {
+		// the list's buttons.
 		bind.event< &CustomActionsPage::add >( "add" );
 		bind.event< &CustomActionsPage::edit >( "edit" );
 		bind.event< &CustomActionsPage::duplicate >( "duplicate" );
 		bind.event< &CustomActionsPage::ask_delete >( "delete" );
 		bind.event< &CustomActionsPage::cancel_delete >( "cancel" );
+
+		// the editor's controls.
 		bind.event< &CustomActionsPage::rename >( "rename" );
 		bind.event< &CustomActionsPage::set_mode >( "mode" );
 		bind.event< &CustomActionsPage::open_conditions >( "conditions" );
@@ -157,33 +185,38 @@ namespace p2sr::custom_actions {
 		bind.event< &CustomActionsPage::step_step >( "step_step" );
 		bind.event< &CustomActionsPage::set_step >( "step_set" );
 		bind.event< &CustomActionsPage::remove_step >( "step_remove" );
+
+		// the step search.
 		bind.event< &CustomActionsPage::open_picker >( "pick_open" );
 		bind.event< &CustomActionsPage::close_picker >( "pick_close" );
 		bind.event< &CustomActionsPage::search >( "pick_search" );
 		bind.event< &CustomActionsPage::pick >( "pick" );
-		bind.event( "remap_captured", []( void* context, const char* const* arguments, std::size_t count ) {
-			page_of( context ).remap_captured( settings::key_from_capture( arguments, count ) );
-		} );
+		bind.event( "remap_captured", member_callback< &CustomActionsPage::captured > );
 
 		bind.event< &CustomActionsPage::key >( "key" );
 		bind.event< &CustomActionsPage::close >( "close" );
 
-		// the rows' values and the keys, as they are when the page shows
-		// (back from Controls with a new key, too).
+		// the rows' values and the keys, as they are when the page shows (back from Controls with a new
+		// key, too).
 		bind.event< &CustomActionsPage::refresh >( "opened" );
 	}
 
-	// where the action acts: the rows' own "Only in" picker.
+	void CustomActionsPage::captured( const char* const* arguments, std::size_t count ) {
+		remap_captured( settings::key_from_capture( arguments, count ) );
+	}
+
+	// -- where an action acts --
+
 	void CustomActionsPage::set_menu_source( ) {
 		settings::RowMenu::source_t menu{ };
-		menu.m_context = this;
-		menu.m_offers  = []( void* context, setting_id_t action ) -> std::uint32_t {
-            return page_of( context ).editing( ) == action && action != 0 ? settings::row_offer::conditions : 0;
-		};
-
-		menu.m_condition     = member_callback< &CustomActionsPage::condition_of >;
+		menu.m_context       = this;
+		menu.m_offers        = member_callback< &CustomActionsPage::offers_of >;
 		menu.m_set_condition = member_callback< &CustomActionsPage::set_condition >;
 		m_menu.set_source( menu );
+	}
+
+	std::uint32_t CustomActionsPage::offers_of( setting_id_t action ) const {
+		return m_editing == action && action != 0 ? settings::row_offer::conditions : 0;
 	}
 
 	settings::condition_t CustomActionsPage::condition_of( setting_id_t action ) const {
@@ -198,34 +231,52 @@ namespace p2sr::custom_actions {
 		return done;
 	}
 
-	// the page sits in Settings' navigation and search; the search finds
-	// New action and each action by its name.
+	// -- in Settings' navigation and search --
+
 	bool CustomActionsPage::add_to_settings( settings::SettingsScreen& settings ) {
-		const settings::search_source_t search{ &search_entries, &show_result, this };
-		return settings.bind_navigation( m_model ) && settings.bind_search( m_model ) &&
-		       settings.add_page( page_id, title, screen_id ) && settings.set_page_sections( page_id, section_count ) &&
-		       settings.add_search_source( page_id, search );
-	}
-
-	void CustomActionsPage::search_entries( void* context, settings::search_add_fn_t add, void* sink ) {
-		const CustomActionsPage& page = *static_cast< CustomActionsPage* >( context );
-		add( sink, { "New action",
-		             "Make your own action out of settings, game options and one game action, then bind it on "
-		             "Controls.",
-		             title, "custom actions bind", your_actions, -1 } );
-
-		for( std::size_t index = 0; index < page.m_count; ++index )
-			add( sink, { page.m_rows[ index ].m_name, page.m_rows[ index ].m_summary, title, nullptr, your_actions,
-			             static_cast< std::int32_t >( index ) } );
-	}
-
-	bool CustomActionsPage::show_result( void* context, std::int32_t section, std::int32_t item ) {
-		CustomActionsPage& page  = *static_cast< CustomActionsPage* >( context );
-		const std::int32_t index = page.page_index( );
-		if( index < 0 || !page.m_sources.m_settings->show( index, section ) )
+		if( !settings.bind_navigation( m_model ) || !settings.bind_search( m_model ) )
 			return false;
-		if( item >= 0 && page.m_edit_index != item )
-			page.edit( static_cast< std::size_t >( item ) );
+		if( !settings.add_page( page_id, title, screen_id ) || !settings.set_page_sections( page_id, section_count ) )
+			return false;
+
+		settings::search_source_t search{ };
+		search.m_entries = member_callback< &CustomActionsPage::search_entries >;
+		search.m_show    = member_callback< &CustomActionsPage::show_result >;
+		search.m_context = this;
+
+		return settings.add_search_source( page_id, search );
+	}
+
+	// the search finds New action and each action by its name.
+	void CustomActionsPage::search_entries( settings::search_add_fn_t add, void* sink ) const {
+		settings::search_entry_t making{ };
+		making.m_label = "New action";
+		making.m_description =
+		    "Make your own action out of settings, game options and one game action, then bind it on "
+		    "Controls.";
+		making.m_section       = title;
+		making.m_keywords      = "custom actions bind";
+		making.m_section_index = your_actions;
+		making.m_item          = -1;
+		add( sink, making );
+
+		for( std::size_t index = 0; index < m_count; ++index ) {
+			settings::search_entry_t entry{ };
+			entry.m_label         = m_rows[ index ].m_name;
+			entry.m_description   = m_rows[ index ].m_summary;
+			entry.m_section       = title;
+			entry.m_section_index = your_actions;
+			entry.m_item          = static_cast< std::int32_t >( index );
+			add( sink, entry );
+		}
+	}
+
+	bool CustomActionsPage::show_result( std::int32_t section, std::int32_t item ) {
+		const std::int32_t index = page_index( );
+		if( index < 0 || !m_sources.m_settings->show( index, section ) )
+			return false;
+		if( item >= 0 && m_edit_index != item )
+			edit( static_cast< std::size_t >( item ) );
 
 		return true;
 	}
@@ -251,6 +302,8 @@ namespace p2sr::custom_actions {
 		m_step_rows = m_sources.m_rows( m_sources.m_context );
 		publish( );
 	}
+
+	// -- showing the list and the editor --
 
 	const action_t* CustomActionsPage::edited( ) const noexcept {
 		return m_editing ? m_sources.m_actions->find( m_editing ) : nullptr;
@@ -278,13 +331,7 @@ namespace p2sr::custom_actions {
 			action_row_t& row = m_rows[ m_count ];
 			row               = { };
 			row.m_index       = static_cast< std::int32_t >( m_count );
-			row.m_editing     = action.m_id == m_editing;
-			copy_text( row.m_name, action.m_name );
-			copy_text( row.m_summary, summary_of( action ) );
-			const std::string keys = m_sources.m_keys
-			                             ? m_sources.m_keys( m_sources.m_context, action_bind( action.m_id ).c_str( ) )
-			                             : std::string{ };
-			copy_text( row.m_keys, keys.empty( ) ? "No key" : keys.c_str( ) );
+			show_row( action, row );
 
 			if( row.m_editing )
 				m_edit_index = row.m_index;
@@ -296,11 +343,24 @@ namespace p2sr::custom_actions {
 			m_confirm = -1;
 
 		m_full = actions.size( ) >= CustomActions::max_actions;
-		std::snprintf( m_status, sizeof( m_status ), actions.size( ) == 1 ? "%zu action" : "%zu actions",
-		               actions.size( ) );
+
+		const std::size_t count = actions.size( );
+		std::snprintf( m_status, sizeof( m_status ), count == 1 ? "%zu action" : "%zu actions", count );
 		m_serial = m_sources.m_actions->serial( );
 		publish_editor( );
 		m_sources.m_ui->dirty_all( m_model );
+	}
+
+	void CustomActionsPage::show_row( const action_t& action, action_row_t& row ) const {
+		row.m_editing = action.m_id == m_editing;
+		copy_text( row.m_name, action.m_name );
+		copy_text( row.m_summary, summary_of( action ) );
+
+		std::string keys;
+		if( m_sources.m_keys )
+			keys = m_sources.m_keys( m_sources.m_context, action_bind( action.m_id ).c_str( ) );
+
+		copy_text( row.m_keys, keys.empty( ) ? "No key" : keys.c_str( ) );
 	}
 
 	void CustomActionsPage::publish_editor( ) {
@@ -321,9 +381,9 @@ namespace p2sr::custom_actions {
 		if( !m_where[ 0 ] )
 			copy_text( m_where, "Anywhere" );
 
-		const std::size_t at = static_cast< std::size_t >( m_edit_index );
-		copy_text( m_keys, m_edit_index >= 0 ? m_rows[ at ].m_keys : "No key" );
+		copy_text( m_keys, m_edit_index >= 0 ? m_rows[ static_cast< std::size_t >( m_edit_index ) ].m_keys : "No key" );
 
+		// its steps, and the search when it is open.
 		for( const step_t& step : action->m_steps ) {
 			if( m_step_count >= m_steps.size( ) )
 				break;
@@ -338,25 +398,31 @@ namespace p2sr::custom_actions {
 			publish_picks( );
 	}
 
+	// "Mouse wheel up does Jump": the key as people name it, the action as Controls does.
+	void CustomActionsPage::show_remap( const step_t& step, step_view_t& view ) const {
+		const char*       key   = settings::key_display_name( settings::key_named( step.m_row.c_str( ) ) );
+		const step_row_t* shown = find_row( m_step_rows, step_kind_t::game_action, step.m_value );
+		const std::string name  = key ? key : step.m_row;
+		const std::string does  = shown ? shown->m_label : step.m_value;
+
+		view.m_kind    = static_cast< std::int32_t >( value_kind_t::key_remap );
+		view.m_missing = !key;
+		copy_text( view.m_label, name + " does " + does );
+		copy_text( view.m_where, "Key remap while the action is on" );
+	}
+
 	void CustomActionsPage::show_step( const step_t& step, step_view_t& view ) const {
 		if( step.m_kind == step_kind_t::key_remap ) {
-			// "Mouse wheel up does Jump": the key as people name it, the action as Controls does.
-			const char*       key   = settings::key_display_name( settings::key_named( step.m_row.c_str( ) ) );
-			const step_row_t* shown = find_row( m_step_rows, step_kind_t::game_action, step.m_value );
-			view.m_kind             = static_cast< std::int32_t >( value_kind_t::key_remap );
-			view.m_missing          = !key;
-			copy_text( view.m_label, std::string{ key ? key : step.m_row.c_str( ) } + " does " +
-			                             ( shown ? shown->m_label : step.m_value ) );
-			copy_text( view.m_where, "Key remap while the action is on" );
-
+			show_remap( step, view );
 			return;
 		}
 
+		// a row that is gone, a mod's that isn't loaded.
 		const step_row_t* row = row_of( step );
 		view.m_missing        = !row;
 		if( !row ) {
-			view.m_kind = static_cast< std::int32_t >(
-			    step.m_kind == step_kind_t::game_action ? value_kind_t::game_action : value_kind_t::number );
+			const bool action = step.m_kind == step_kind_t::game_action;
+			view.m_kind = static_cast< std::int32_t >( action ? value_kind_t::game_action : value_kind_t::number );
 			copy_text( view.m_label, step.m_row );
 			copy_text( view.m_where, "Not here now: this step does nothing" );
 			copy_text( view.m_value, step.m_value );
@@ -364,20 +430,32 @@ namespace p2sr::custom_actions {
 			return;
 		}
 
-		view.m_kind = static_cast< std::int32_t >( row->m_value_kind );
-		view.m_on   = step.m_value == "1";
+		const bool number = row->m_value_kind == value_kind_t::number;
+		view.m_kind       = static_cast< std::int32_t >( row->m_value_kind );
+		view.m_on         = step.m_value == "1";
 		copy_text( view.m_label, row->m_label );
 		copy_text( view.m_where, row->m_where );
-		copy_text( view.m_value,
-		           row->m_value_kind == value_kind_t::number ? step.m_value : value_label( *row, step.m_value ) );
+		copy_text( view.m_value, number ? step.m_value : value_label( *row, step.m_value ) );
+		if( !number )
+			return;
 
-		if( row->m_value_kind == value_kind_t::number ) {
-			double number{ };
-			parse_decimal( step.m_value, number );
-			view.m_at_minimum = number <= row->m_minimum;
-			view.m_at_maximum = number >= row->m_maximum;
-			copy_text( view.m_range, range_of( *row ) );
-		}
+		// where it is in its range, for the - and + buttons.
+		double value{ };
+		parse_decimal( step.m_value, value );
+		view.m_at_minimum = value <= row->m_minimum;
+		view.m_at_maximum = value >= row->m_maximum;
+		copy_text( view.m_range, range_of( *row ) );
+	}
+
+	// -- the step search's list --
+
+	// what the search lists: a "Key does..." step's second part only what the key can do.
+	bool CustomActionsPage::matches( const step_row_t& row ) const {
+		if( m_remap_key != 0 && row.m_kind != step_kind_t::game_action )
+			return false;
+
+		return contains_without_case( row.m_label.c_str( ), m_query ) ||
+		       contains_without_case( row.m_where.c_str( ), m_query );
 	}
 
 	void CustomActionsPage::publish_picks( ) {
@@ -388,15 +466,11 @@ namespace p2sr::custom_actions {
 		if( !action )
 			return;
 
-		const bool has_game_action = game_action_count( *action ) > 0;
+		// an action holds one game action; a key's remap may do any.
+		const bool full = m_remap_key == 0 && game_action_count( *action ) > 0;
 		for( std::size_t index = 0; index < m_step_rows.size( ); ++index ) {
 			const step_row_t& row = m_step_rows[ index ];
-
-			// a "Key does..." step's second part: only what the key can do.
-			if( m_remap_key != 0 && row.m_kind != step_kind_t::game_action )
-				continue;
-			if( !contains_without_case( row.m_label.c_str( ), m_query ) &&
-			    !contains_without_case( row.m_where.c_str( ), m_query ) )
+			if( !matches( row ) )
 				continue;
 			if( m_pick_count >= m_picks.size( ) ) {
 				m_more = true;
@@ -406,16 +480,15 @@ namespace p2sr::custom_actions {
 			pick_row_t& pick = m_picks[ m_pick_count++ ];
 			pick             = { };
 			pick.m_index     = static_cast< std::int32_t >( index );
-			pick.m_refused   = ( row.m_kind == step_kind_t::game_action && has_game_action && m_remap_key == 0 ) ||
-			                 std::any_of( action->m_steps.begin( ), action->m_steps.end( ),
-			                              [ &row ]( const step_t& step ) {
-				                              return step.m_kind == row.m_kind && step.m_row == row.m_row;
-			                              } );
+			pick.m_refused   = ( full && row.m_kind == step_kind_t::game_action ) ||
+			                 has_step( *action, row.m_kind, row.m_row );
 
 			copy_text( pick.m_label, row.m_label );
 			copy_text( pick.m_where, row.m_where );
 		}
 	}
+
+	// -- the list's buttons --
 
 	bool CustomActionsPage::add( ) {
 		CustomActions&      actions = *m_sources.m_actions;
@@ -492,6 +565,8 @@ namespace p2sr::custom_actions {
 			m_sources.m_ui->dirty( m_model, "confirm" );
 	}
 
+	// -- the editor's controls --
+
 	bool CustomActionsPage::rename( const char* name ) {
 		const bool done = m_editing && m_sources.m_actions->rename( m_editing, name );
 
@@ -523,8 +598,9 @@ namespace p2sr::custom_actions {
 
 		const step_t&     step = action->m_steps[ index ];
 		const step_row_t* row  = row_of( step );
+		const bool        off  = step.m_value == "1";
 		const bool        done = row && row->m_value_kind == value_kind_t::toggle &&
-		                  m_sources.m_actions->set_step_value( m_editing, index, step.m_value == "1" ? "0" : "1" );
+		                  m_sources.m_actions->set_step_value( m_editing, index, off ? "0" : "1" );
 		publish( );
 
 		return done;
@@ -537,9 +613,12 @@ namespace p2sr::custom_actions {
 
 		const step_t&     step = action->m_steps[ index ];
 		const step_row_t* row  = row_of( step );
-		const bool        done = row && row->m_value_kind != value_kind_t::game_action &&
-		                  m_sources.m_actions->set_step_value( m_editing, index,
-		                                                       stepped_value( *row, step.m_value, steps ).c_str( ) );
+		bool              done{ };
+		if( row && row->m_value_kind != value_kind_t::game_action ) {
+			const std::string value = stepped_value( *row, step.m_value, steps );
+			done                    = m_sources.m_actions->set_step_value( m_editing, index, value.c_str( ) );
+		}
+
 		publish( );
 
 		return done;
@@ -557,8 +636,10 @@ namespace p2sr::custom_actions {
 
 		if( row && row->m_value_kind == value_kind_t::number && parse_decimal( text ? text : "", number ) ) {
 			number = std::clamp( number, row->m_minimum, row->m_maximum );
-			done   = m_sources.m_actions->set_step_value(
-                m_editing, index, settings::value_text( row->m_whole ? std::round( number ) : number ).c_str( ) );
+			if( row->m_whole )
+				number = std::round( number );
+
+			done = m_sources.m_actions->set_step_value( m_editing, index, settings::value_text( number ).c_str( ) );
 		}
 
 		publish( );
@@ -572,6 +653,8 @@ namespace p2sr::custom_actions {
 
 		return done;
 	}
+
+	// -- the step search --
 
 	void CustomActionsPage::open_picker( ) {
 		if( !edited( ) )
@@ -604,24 +687,18 @@ namespace p2sr::custom_actions {
 		if( !edited( ) || index >= m_step_rows.size( ) )
 			return false;
 
-		const step_row_t& row = m_step_rows[ index ];
-		const char*       why = nullptr;
-
 		// "Key does...": wait for the key, then list what it can do.
+		const step_row_t& row = m_step_rows[ index ];
 		if( row.m_kind == step_kind_t::key_remap ) {
-			m_picking       = false;
-			m_remap_capture = true;
-			m_remap_key     = 0;
-			m_note[ 0 ]     = '\0';
-			copy_text( m_prompt, "Press the key, mouse button or wheel to remap. Esc cancels." );
-			m_sources.m_ui->dirty_all( m_model );
-
+			ask_remap_key( );
 			return true;
 		}
 
-		const step_t step = m_remap_key != 0
-		                        ? step_t{ step_kind_t::key_remap, settings::engine_key_name( m_remap_key ), row.m_row }
-		                        : step_t{ row.m_kind, row.m_row, row.m_value };
+		step_t step{ row.m_kind, row.m_row, row.m_value };
+		if( m_remap_key != 0 )
+			step = { step_kind_t::key_remap, settings::engine_key_name( m_remap_key ), row.m_row };
+
+		const char* why = nullptr;
 		if( !m_sources.m_actions->add_step( m_editing, step, &why ) ) {
 			copy_text( m_note, why ? why : "" );
 			m_sources.m_ui->dirty( m_model, "note" );
@@ -637,8 +714,17 @@ namespace p2sr::custom_actions {
 		return true;
 	}
 
-	// the key a "Key does..." step waited for: Esc ends it, a key the
-	// engine can't remap says so, any other opens the search for its action.
+	void CustomActionsPage::ask_remap_key( ) {
+		m_picking       = false;
+		m_remap_capture = true;
+		m_remap_key     = 0;
+		m_note[ 0 ]     = '\0';
+		copy_text( m_prompt, "Press the key, mouse button or wheel to remap. Esc cancels." );
+		m_sources.m_ui->dirty_all( m_model );
+	}
+
+	// the key a "Key does..." step waited for: Esc ends it, a key the engine can't remap says so, any
+	// other opens the search for its action.
 	bool CustomActionsPage::remap_captured( std::int32_t code ) {
 		if( !m_remap_capture )
 			return false;
@@ -653,6 +739,7 @@ namespace p2sr::custom_actions {
 		if( !name )
 			return false;
 
+		// the search again, for what the key does.
 		m_remap_capture = false;
 		m_remap_key     = code;
 		m_picking       = true;
@@ -670,6 +757,8 @@ namespace p2sr::custom_actions {
 		m_remap_key     = 0;
 		m_prompt[ 0 ]   = '\0';
 	}
+
+	// -- opening, closing and keys --
 
 	bool CustomActionsPage::open( ) {
 		if( m_model == invalid_model || !m_sources.m_settings )

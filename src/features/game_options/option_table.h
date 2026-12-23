@@ -10,8 +10,8 @@
 #include <cstring>
 #include <iterator>
 
-// the options the pages list, with their defaults: the table behind
-// GameOptionsModel, for its own files only.
+// the options the pages list, with their defaults: the table behind GameOptionsModel, for its own
+// files only.
 namespace p2sr::game_options {
 	// what an option does beyond setting its variable.
 	enum class special_t {
@@ -26,21 +26,25 @@ namespace p2sr::game_options {
 		float       m_value;
 	};
 
-	// one option: a cvar of the game (or, for a key row, the command its
-	// keys are bound to), with what the stock menu offers for it.
+	// one option: a cvar of the game (or, for a key row, the command its keys are bound to), with what
+	// the stock menu offers for it.
 	struct option_t {
-		page_t          m_page;
-		option_kind_t   m_kind;
-		special_t       m_special;
-		const char*     m_section;  // its sub-section on the page; the options of one sit together
-		const char*     m_label;
-		const char*     m_description;
-		const char*     m_variable;  // the cvar, or the bind command
-		float           m_minimum;
-		float           m_maximum;
-		bool            m_percent;       // shown as 0-100 %
-		int             m_decimals;      // shown with this many decimals
-		bool            m_video_config;  // the stock video dialog saves it with mat_savechanges
+		// where it shows.
+		page_t        m_page;
+		option_kind_t m_kind;
+		special_t     m_special;
+		const char*   m_section;  // its sub-section on the page; the options of one sit together
+		const char*   m_label;
+		const char*   m_description;
+
+		// what it sets, and how its value shows.
+		const char* m_variable;  // the cvar, or the bind command
+		float       m_minimum;
+		float       m_maximum;
+		bool        m_percent;       // shown as 0-100 %
+		int         m_decimals;      // shown with this many decimals
+		bool        m_video_config;  // the stock video dialog saves it with mat_savechanges
+
 		const choice_t* m_choices;
 		std::size_t     m_choice_count;
 	};
@@ -55,11 +59,9 @@ namespace p2sr::game_options {
 	inline constexpr choice_t display_choices[]{
 	    { "Exclusive fullscreen", 0.0f }, { "Windowed", 1.0f }, { "Borderless fullscreen", 2.0f } };
 
-	// the stock options menus' options a runner needs, in their order,
-	// grouped into the sub-sections the navigation lists under each page.
-	// the cvar names were read from the shipped engine.dll's strings
-	// (mat_setvideomode takes width, height, windowed and an optional
-	// no-border flag); one the game doesn't have is left out.
+	// the stock options menus' options a runner needs, in their order, grouped into the sub-sections
+	// the navigation lists under each page. the cvar names were read from the shipped engine.dll's
+	// strings; one the game doesn't have is left out.
 	inline const option_t options[]{
 	    // video
 	    { page_t::video, option_kind_t::choice, special_t::resolution, "Display", "Resolution",
@@ -68,8 +70,8 @@ namespace p2sr::game_options {
 	      "Exclusive fullscreen sets the display to the game's resolution; borderless keeps the desktop's and "
 	      "alt-tabs at once. Both run equally fast.",
 	      "", 0, 0, false, 0, true, display_choices, std::size( display_choices ) },
-	    // the client draws Render scale's upscale and, in a window, Brightness
-	    // and Intensity itself (platform/display_adjustments.h).
+	    // the client draws Render scale's upscale and, in a window, Brightness and Intensity itself
+	    // (platform/display_adjustments.h).
 	    { page_t::video, option_kind_t::number, special_t::none, "Display", "Render scale",
 	      "Draws the 3D view at this share of the resolution and stretches it to fill the screen: lower is faster "
 	      "and blurrier.",
@@ -125,9 +127,8 @@ namespace p2sr::game_options {
 	      "No sound while the game window isn't focused.", "snd_mute_losefocus", 0, 1, false, 0, false, nullptr, 0 },
 	    { page_t::audio, option_kind_t::number, special_t::none, "Voice", "Voice volume",
 	      "Your coop partner's voice chat.", "voice_scale", 0.0f, 1.0f, true, 0, false, nullptr, 0 },
-	    // the client's menu sounds: its own settings, which the
-	    // client serves under these names like the game's cvars
-	    // (settings/menu_sounds.h).
+	    // the client's menu sounds: its own settings, which the client serves under these names like the
+	    // game's cvars (settings/menu_sounds.h).
 	    { page_t::audio, option_kind_t::toggle, special_t::none, "Menus", "Menu sounds",
 	      "The client's menus play the game's own UI sounds when you point at, click and switch things.",
 	      "p2sr_menu_sounds", 0, 1, false, 0, false, nullptr, 0 },
@@ -156,8 +157,8 @@ namespace p2sr::game_options {
 	      nullptr, 0 },
 	    { page_t::controls, option_kind_t::key, special_t::none, "Movement", "Duck", "", "+duck", 0, 0, false, 0, false,
 	      nullptr, 0 },
-	    // the client's Slow walk: a hold of its row (cvar_rows.h)
-	    // through the Settings rows' bind, with the speed row after it.
+	    // the client's Slow walk: a hold of its row (cvar_rows.h) through the Settings rows' bind, with the
+	    // speed row after it.
 	    { page_t::controls, option_kind_t::key, special_t::none, "Movement", "Slow walk",
 	      "Hold it to walk at the Slow walk speed below: slower than the game's, never faster.",
 	      "+p2sr_setting_on slow_walk", 0, 0, false, 0, false, nullptr, 0 },
@@ -169,8 +170,8 @@ namespace p2sr::game_options {
 	      "+use", 0, 0, false, 0, false, nullptr, 0 },
 	    { page_t::controls, option_kind_t::key, special_t::none, "Interaction", "Zoom", "", "+zoom", 0, 0, false, 0,
 	      false, nullptr, 0 },
-	    // the client's own actions: console commands bound like any
-	    // other, so the game's input runs them and its config keeps them.
+	    // the client's own actions: console commands bound like any other, so the game's input runs them
+	    // and its config keeps them.
 	    { page_t::controls, option_kind_t::key, special_t::none, "Run", "Restart",
 	      "Restart the challenge mode chamber the way the game's own Restart does. Out of challenge mode, reset "
 	      "the fullgame or chapter run and start the category again.",
@@ -271,16 +272,16 @@ namespace p2sr::game_options {
 	inline constexpr std::size_t options_size = std::size( options );
 	static_assert( options_size <= GameOptionsModel::max_options, "raise max_options" );
 
-	// the values Reset and Restore defaults set: the game's own, as
-	// its console reports them, or the client's where it keeps another
-	// (remembered_cvar.h). an
-	// option missing here has none: the detail levels and the display,
-	// which the game picks for the hardware. Invert mouse's default is
-	// not inverted, whatever the sensitivity of its m_pitch.
+	// -- the defaults --
+
+	// the values Reset and Restore defaults set: the game's own, or the client's where it keeps another
+	// (remembered_cvar.h). an option missing here has none: the detail levels and the display. Invert
+	// mouse's default is not inverted, whatever the sensitivity of its m_pitch.
 	struct value_default_t {
 		const char* m_variable;
 		float       m_value;
 	};
+
 	inline constexpr value_default_t value_defaults[]{
 	    { "mat_viewportscale", 1.0f },
 	    { "mat_monitorgamma", 2.2f },
@@ -301,14 +302,14 @@ namespace p2sr::game_options {
 	    { "m_rawinput", 1.0f },
 	};
 
-	// the game's default keys for the Controls page's actions, from its
-	// cfg/config_default.cfg. an action missing here (the client's
-	// own, Team chat) is unbound by default and has no Reset: Clear
+	// the game's default keys for the Controls page's actions, from its cfg/config_default.cfg. an
+	// action missing here (the client's own, Team chat) is unbound by default and has no Reset: Clear
 	// does that.
 	struct default_bind_t {
 		const char* m_key;
 		const char* m_command;
 	};
+
 	inline constexpr default_bind_t default_binds[]{
 	    { "w", "+forward" },       { "s", "+back" },        { "a", "+moveleft" },    { "d", "+moveright" },
 	    { "SPACE", "+jump" },      { "CTRL", "+duck" },     { "MOUSE1", "+attack" }, { "MOUSE2", "+attack2" },
@@ -325,6 +326,8 @@ namespace p2sr::game_options {
 
 		return false;
 	}
+
+	// -- small questions --
 
 	inline bool same( float left, float right ) noexcept {
 		return std::fabs( left - right ) < 0.0005f;
@@ -344,6 +347,17 @@ namespace p2sr::game_options {
 	inline const char* key_label( std::int32_t code ) noexcept {
 		const char* name = settings::key_display_name( code );
 		return name ? name : "?";
+	}
+	// the key codes a bind can be on go from 1 to here.
+	inline constexpr std::int32_t key_end{ static_cast< std::int32_t >( bind_code_count ) };
+
+	inline bool bindable( std::int32_t code ) noexcept {
+		return code > settings::key_none && code < key_end;
+	}
+
+	// whether a switch is on at value: Invert mouse by its sign.
+	inline bool switched_on( const option_t& option, float value ) noexcept {
+		return option.m_special == special_t::invert ? value < 0.0f : !same( value, 0.0f );
 	}
 
 	inline bool valid( std::size_t option ) noexcept {

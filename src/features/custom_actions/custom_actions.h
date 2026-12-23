@@ -9,31 +9,15 @@
 #include <string>
 #include <vector>
 
-// custom actions: the player's own actions, made on the Custom
-// actions page in Settings out of the client's base actions and bound on the
-// Controls page like any other key. An action has a name and steps: a step
-// sets a Settings row or a game option to a value, or holds one game action
-// (+duck). How the key acts is the action's own:
-//   press   the steps once at each press; a game action follows the key
-//   toggle  the steps, then the values from before at the next press
-//   hold    the steps while the key is down, the values from before at release
-// so a toggle with a +duck step is a crouch toggle. Every step goes in
-// through its row's own way (targets_t, step_rows.h), so its range, Run
-// mode, practice_only and the row's own condition apply exactly as if the
-// player set it by hand; the action's condition decides whether a press does
-// anything. A "Key does..." step makes a key run a game action
-// instead of its own bind while the action is on, a remap in the key hook
-// (key_remaps.h) that never touches the binds; it presses nothing itself, so
-// it isn't the action's one game action, and in an Each press action it lasts
-// as long as the key is down, as that action's game action does. Actions run only on a key press, never at a load or on
-// their own.
-// Portable and UI-free; all calls on the game thread, never per frame.
+// the player's own actions, made on Settings' Custom actions page: steps that set rows, hold one game action or
+// remap keys, run by a bound key. every step goes in through its row's own way (targets_t), so ranges and Run mode
+// apply as by hand. only a key press runs one. portable; game thread only.
 namespace p2sr::custom_actions {
-	// how an action's key acts.
+	// how an action's key acts. a toggle with a +duck step is a crouch toggle.
 	enum class mode_t : std::int32_t {
-		press,
-		toggle,
-		hold,
+		press,   // the steps once at each press; a game action follows the key
+		toggle,  // the steps, then the values from before at the next press
+		hold,    // the steps while the key is down, the values from before at release
 	};
 
 	inline constexpr std::int32_t mode_count{ 3 };
@@ -62,8 +46,8 @@ namespace p2sr::custom_actions {
 		std::vector< step_t > m_steps;
 	};
 
-	// the bind: "+p2sr_action <id>". The engine runs "-p2sr_action <id>" when
-	// the key comes up, which only a hold, and a press's game action, use.
+	// the bind: "+p2sr_action <id>". the engine runs "-p2sr_action <id>" when the key comes up, which
+	// only a hold, and a press's game action, use.
 	inline constexpr const char* press_command{ "+p2sr_action" };
 	inline constexpr const char* release_command{ "-p2sr_action" };
 
@@ -72,10 +56,9 @@ namespace p2sr::custom_actions {
 	// one ';' part of a bind: whether it is an action's bind, and whose.
 	bool parse_action_bind( const char* part, std::uint32_t& id ) noexcept;
 
-	// the actions as custom_actions.json holds them ({ "version", "actions" }),
-	// and back. parse also reads the bare array custom_actions.list held; it
-	// skips an entry it can't read and is false only for text that is neither;
-	// empty text is no actions.
+	// the actions as custom_actions.json holds them ({ "version", "actions" }), and back. parse also
+	// reads the bare array the old setting held; it skips an entry it can't read and is false only for
+	// text that is neither. empty text is no actions.
 	std::string actions_text( const std::vector< action_t >& actions );
 	bool        parse_actions( const char* text, std::vector< action_t >& actions );
 
@@ -85,6 +68,9 @@ namespace p2sr::custom_actions {
 
 	// how many game actions an action holds; one at most is allowed.
 	std::size_t game_action_count( const action_t& action ) noexcept;
+
+	// whether an action sets this row, or remaps this key, already.
+	bool has_step( const action_t& action, step_kind_t kind, const std::string& row ) noexcept;
 
 	// where a step's row goes: the same calls its own controls make.
 	struct targets_t {
@@ -123,8 +109,8 @@ namespace p2sr::custom_actions {
 
 	class CustomActions {
 	public:
-		// every action, in <user data>/custom_actions.json. The hidden text
-		// setting held them before; install moves its list to the file once.
+		// every action, in <user data>/custom_actions.json. a hidden text setting held them before; install
+		// moves its list to the file once.
 		static constexpr const char*  file_name{ "custom_actions.json" };
 		static constexpr std::int64_t file_version{ 1 };
 		static constexpr const char*  list_setting{ "custom_actions.list" };
@@ -145,10 +131,9 @@ namespace p2sr::custom_actions {
 		CustomActions( const CustomActions& )            = delete;
 		CustomActions& operator=( const CustomActions& ) = delete;
 
-		// reads the actions from folder's file, or moves the old setting's
-		// list there when the file is missing; false when the config refused
-		// the old setting. Without a folder the list lives in memory only.
-		// A file from a newer client is read but never written.
+		// reads the actions from folder's file, or moves the old setting's list there; false when the
+		// config refused that setting. without a folder the list lives in memory only. a file from a newer
+		// client is read but never written.
 		bool install( Config& config, const std::string& folder = { } );
 		void remove( );
 
@@ -171,10 +156,9 @@ namespace p2sr::custom_actions {
 			return m_serial;
 		}
 
-		// edits; each writes the file. An edit to an action that is on
-		// (a toggle or hold) puts its values back first. add and duplicate
-		// give the new action's id, 0 when the list is full; an empty name
-		// is refused, a long one cut.
+		// edits; each writes the file. one to a toggle or hold that is on puts its values back first. add
+		// and duplicate give the new action's id, 0 when the list is full; an empty name is refused, a long
+		// one cut.
 		std::uint32_t add( const char* name );
 		std::uint32_t duplicate( std::uint32_t id );
 		bool          rename( std::uint32_t id, const char* name );
@@ -188,9 +172,8 @@ namespace p2sr::custom_actions {
 		bool set_step_value( std::uint32_t id, std::size_t index, const char* value );
 		bool remove_step( std::uint32_t id, std::size_t index );
 
-		// a "Key does..." step on another key, by its engine code (Your keys
-		// on Controls); false for another kind of step, a key that
-		// can't be remapped or one the action remaps already.
+		// a "Key does..." step on another key, by its engine code; false for another kind of step, a key
+		// that can't be remapped or one the action remaps already.
 		bool set_remap_key( std::uint32_t id, std::size_t index, std::int32_t code );
 
 		// a name for a new action: base, or base with the first free number.
@@ -203,22 +186,19 @@ namespace p2sr::custom_actions {
 		bool active( std::uint32_t id ) const noexcept;
 
 	private:
+		// an action that is on, with what ends it.
+		struct active_t {
+			std::uint32_t         m_id{ };
+			std::vector< step_t > m_saved;        // the rows it set, each with its value from before
+			std::string           m_game_action;  // "+duck" while it is held; empty for none
+			bool                  m_remapped{ };  // its key remaps are on
+		};
+
 		// what the remaps need of the game (targets_t).
 		void run_command( const char* command ) const;
 		void tell_remapping( bool active ) const;
+
 		bool name_taken( const std::string& name ) const;
-
-		// a step's row as it was before the action set it.
-		struct saved_t {
-			step_t m_step;  // the row, with its value from before
-		};
-
-		struct active_t {
-			std::uint32_t          m_id;
-			std::vector< saved_t > m_saved;
-			std::string            m_game_action;  // "+duck" while it is held; empty for none
-			bool                   m_remapped{ };  // its key remaps are on
-		};
 
 		action_t* action_of( std::uint32_t id ) noexcept;
 		active_t* find_active( std::uint32_t id ) noexcept;
@@ -226,6 +206,8 @@ namespace p2sr::custom_actions {
 		active_t  apply( const action_t& action, bool keep );
 		void      restore( std::uint32_t id );  // and forgets it
 		bool      changed( );                   // writes the file; always true
+
+		// the file, empty for in memory only.
 
 		std::string             m_path;  // the file; empty: in memory only
 		targets_t               m_targets{ };

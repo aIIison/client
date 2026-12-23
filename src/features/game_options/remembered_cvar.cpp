@@ -1,4 +1,7 @@
+// one game option the client keeps in a setting of its own.
 #include "remembered_cvar.h"
+
+#include "find_or_add.h"
 
 #include <cmath>
 #include <cstdio>
@@ -12,20 +15,18 @@ namespace p2sr::game_options {
 
 	bool RememberedCvar::install( Config& config, const remembered_cvar_t& option ) {
 		remove( );
-		setting_id_t setting = config.find( option.m_setting );
-		if( setting == invalid_setting ) {
-			setting_info_t info{ };
-			info.m_name        = option.m_setting;
-			info.m_owner       = "client";
-			info.m_section     = "Video";
-			info.m_label       = option.m_label;
-			info.m_description = "The value the client sets again when the game starts; 0 for none, or off.";
-			info.m_type        = setting_type_t::decimal;
-			info.m_default     = 0.0;
-			info.m_minimum     = 0.0;
-			info.m_maximum     = option.m_maximum;
-			setting            = config.add( info );
-		}
+
+		// a setting with a '.' in its name: no screen lists it.
+		setting_info_t info{ };
+		info.m_name        = option.m_setting;
+		info.m_owner       = "client";
+		info.m_section     = "Video";
+		info.m_label       = option.m_label;
+		info.m_description = "The value the client sets again when the game starts; 0 for none, or off.";
+		info.m_type        = setting_type_t::decimal;
+		info.m_maximum     = option.m_maximum;
+
+		const setting_id_t setting = find_or_add( config, info );
 
 		if( setting == invalid_setting )
 			return false;
@@ -53,7 +54,8 @@ namespace p2sr::game_options {
 
 	bool RememberedCvar::restore_command( char* line, std::size_t size ) const {
 		const float value = remembered( );
-		if( ( value == 0.0f && !owned( ) ) || !line || size == 0 )
+		const bool  none  = value == 0.0f && !owned( );
+		if( none || !line || size == 0 )
 			return false;
 
 		const int written = std::snprintf( line, size, "%s %g", m_option->m_cvar, value );
@@ -61,8 +63,9 @@ namespace p2sr::game_options {
 	}
 
 	bool RememberedCvar::remember( float value ) {
-		if( !m_config || m_config->overridden( m_setting ) || !in_range( *m_option, value ) ||
-		    std::fabs( value - remembered( ) ) < 0.001f )
+		if( !m_config || m_config->overridden( m_setting ) || !in_range( *m_option, value ) )
+			return false;
+		if( std::fabs( value - remembered( ) ) < 0.001f )
 			return false;
 
 		return m_config->set_decimal( m_setting, value );

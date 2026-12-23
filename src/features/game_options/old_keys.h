@@ -6,15 +6,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// the client's own key settings from before every key became a game bind. Each
-// gameplay action is now a console command the game's own bind runs, so a
-// key a player picked (or a default they kept) becomes that bind once, then
-// the old setting goes for good. The key does what it did before:
-// the client's listener took it in a map before the game saw it, so its
-// game bind is replaced (R's swap_ss_input and F7's load quick in the stock
-// config). SettingsModel never lists them. Once moved, only a mark in
-// state.ini is kept: the old settings go back to their defaults, which the
-// files leave out, and later starts don't add them.
+// the client's own key settings from before every key became a game bind: a key a player picked (or
+// a default they kept) becomes that bind once, in place of the game's own on that key, then the old
+// setting goes for good. once moved, only a mark in state.ini is kept.
 namespace p2sr::game_options {
 	struct old_key_t {
 		const char*  m_setting;  // its name in config.ini
@@ -48,6 +42,7 @@ namespace p2sr::game_options {
 	    // the Controls page's old ones: the game's own commands now.
 	    { "save_quick", "save quick" },
 	    { "load_quick", "load quick" },
+
 	    // Slow walk's switch, before it became a held key.
 	    { "p2sr_setting_toggle slow_walk", "+p2sr_setting_on slow_walk" },
 	};
@@ -59,11 +54,8 @@ namespace p2sr::game_options {
 	// the mark that the move is done, a state value.
 	inline constexpr const char* old_keys_moved_setting{ "game_options.old_keys_moved" };
 
-	// moves every old key setting that still holds a key (its default too:
-	// a first start binds R, F7 and F8) into a game bind through sources'
-	// m_binding and m_command, then sets the mark and saves the config. once
-	// the mark is set it adds nothing and does nothing. only once the game
-	// has run its config (which starts with unbindall): the client waits for
-	// the first level start. returns how many binds it made.
+	// moves every old key setting that still holds a key (its default too: a first start binds R, F7
+	// and F8) into a game bind, then sets the mark and saves the config. only once the game has run its
+	// config (which starts with unbindall). returns how many binds it made; none once the mark is set.
 	std::size_t move_old_keys( Config& config, const sources_t& sources );
 }

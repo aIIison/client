@@ -19,11 +19,9 @@
 #include <string>
 #include <vector>
 
-// the mod loader (plan section 4): finds mods/*/mod.json in the client's own
-// folder and in <user data>, checks it, loads native libraries for this OS, gives them the p2sr_api_t table
-// built on the client's own contracts, keeps practice-only mods off in Run
-// mode, and honours safe mode. A mod that fails to load is listed with the
-// reason and changes nothing else.
+// the mod loader (plan section 4): finds mods/*/mod.json in the client's own folder and in <user data>, loads
+// native libraries, gives them the p2sr_api_t table, keeps practice-only mods off in Run mode, and honours safe
+// mode. a mod that fails to load is listed with the reason and changes nothing else.
 namespace p2sr::timer {
 	class Timer;
 }
@@ -37,9 +35,8 @@ namespace p2sr::demos {
 }
 
 namespace p2sr::mods {
-	// console commands and cvars live in the engine; the engine bridge
-	// provides this (the tests use a fake). Names arrive with the mod id
-	// prefix already added.
+	// console commands and cvars live in the engine; the engine bridge provides this (the tests use a
+	// fake). names arrive with the mod id prefix already added.
 	class ModConsole {
 	public:
 		using command_fn_t = void ( * )( void* context, std::int32_t count, const char* const* arguments );
@@ -56,8 +53,8 @@ namespace p2sr::mods {
 		virtual bool        set_cvar_text( const char* name, const char* value ) = 0;
 	};
 
-	// what the loader uses; every pointer but m_events may be null, and the
-	// API calls that need a missing one fail as the header describes.
+	// what the loader uses; every pointer but m_events may be null, and the API calls that need a
+	// missing one fail as the header describes.
 	struct mod_services_t {
 		Events*             m_events;
 		Config*             m_config;
@@ -73,25 +70,23 @@ namespace p2sr::mods {
 		void ( *m_log )( void* context, const char* line );
 		void* m_log_context;
 
-		// the HUD's registry: mod HUD elements get the same visibility and
-		// position settings as the client's. null adds them to m_ui directly.
+		// the HUD's registry: mod HUD elements get the same visibility and position settings as the
+		// client's. null adds them to m_ui directly.
 		hud::HudRegistry* m_hud;
 
 		// what timer_ticks reads; null when that timer couldn't start (it reads 0).
 		const timer::Timer*    m_cm_timer;
 		const fullgame::Timer* m_fullgame_timer;
 
-		// the client's own folder: first-party mods ship in its mods/ folder
-		// and load before the user's. null loads only the user's.
+		// the client's own folder: first-party mods ship in its mods/ folder and load before the user's.
+		// null loads only the user's.
 		const char* m_client_folder;
 
-		// the native mods that count as first-party, by library hash, ended
-		// by a null id. null: the build's own list
-		// (build_first_party_mods), which the tests replace.
+		// the native mods that count as first-party, by library hash, ended by a null id. null: the build's
+		// own list (build_first_party_mods), which the tests replace.
 		const first_party_mod_t* m_first_party_mods;
 
-		// where the mods' demo data goes (1.2); null: register_demo_data
-		// and write_demo_data refuse.
+		// where the mods' demo data goes (1.2); null: register_demo_data and write_demo_data refuse.
 		demos::PluginDataHost* m_demo_data{ };
 	};
 
@@ -134,10 +129,9 @@ namespace p2sr::mods {
 	// the switch changed since this start read it: the change applies at the next start.
 	bool switch_pending( const mod_status_t& status ) noexcept;
 
-	// each mod's switch is the toggle "mods.<id>" in the config, on by default.
-	// The dotted name keeps it on the Mods page instead of the settings list
-	// (settings_model.h), and no mod setting can take it: those are "<id>_<name>".
-	// The existing one, or a new one labelled with the mod's name.
+	// each mod's switch, the toggle "mods.<id>", on by default: the existing one, or a new one labelled
+	// with the mod's name. the dotted name keeps it on the Mods page instead of the settings list, and
+	// no mod setting can take it.
 	setting_id_t add_switch( Config& config, const std::string& id, const std::string& name );
 
 	// a loaded native mod as a demo stamp records it.
@@ -164,16 +158,15 @@ namespace p2sr::mods {
 		// one entry per mod folder, sorted by folder name.
 		std::vector< mod_status_t > status( ) const;
 
-		// any native mod but a first-party one is loaded: the run badge says
-		// "Unverified mods loaded".
+		// any native mod but a first-party one is loaded: the run badge says "Unverified mods loaded".
 		bool unverified_loaded( ) const noexcept;
 
-		// every loaded native mod with its library's hash, in load order: the
-		// hashes taken once at start, so this reads no files.
+		// every loaded native mod with its library's hash, in load order: the hashes taken once at start,
+		// so this reads no files.
 		std::vector< native_mod_t > native_mods( ) const;
 
-		// a value a mod published (add_value), as text; false for an unknown
-		// mod or value. For tests and tools, never the frame path.
+		// a value a mod published (add_value), as text; false for an unknown mod or value. for tests and
+		// tools, never the frame path.
 		bool value_text( const char* mod, const char* name, std::string& text ) const;
 
 		// p2sr_status's mod lines: a summary, then one line per mod folder.
@@ -187,39 +180,50 @@ namespace p2sr::mods {
 
 		friend struct api_access_t;
 
-		std::unique_ptr< instance_t >& add_instance( );
-		void load( const std::string& root, const std::string& folder_name, bool client_folder );
-
-		// load's steps. why a mod doesn't load, an error or a reason it stays
-		// off; none when it does. either way the mod is listed.
+		// why a mod doesn't load: an error, or a reason it stays off.
 		struct refusal_t {
 			std::string m_reason;
 			bool        m_error{ true };
 		};
+
+		// load and its steps; a refused mod is listed too.
+		void                       load( const std::string& root, const std::string& folder_name, bool client_folder );
 		void                       refuse( mod_status_t status, const refusal_t& refusal );
 		std::optional< refusal_t > read_manifest( const std::string& root, const std::string& folder_name,
 		                                          bool client_folder, mod_manifest_t& manifest,
 		                                          mod_status_t& status ) const;
-		// the switch, the API version, the platform, the library's hash, and
-		// the files the manifest names.
+
+		// the switch, the API version, the platform, the library's hash, and the files the manifest names.
 		std::optional< refusal_t > check_start( const mod_manifest_t& manifest, const std::string& folder,
 		                                        const std::string& library, mod_status_t& status );
+		std::optional< refusal_t > check_files( const mod_manifest_t& manifest, const std::string& folder,
+		                                        const std::string& library ) const;
+		instance_t&                add_instance( const mod_manifest_t& manifest, const std::string& folder,
+		                                         const mod_status_t& status );
+
 		// the screens, stylesheets and fonts.
 		void add_declared( instance_t& instance );
+		void add_hud_elements( instance_t& instance );
+
 		// loads the library and runs its init; why it failed, empty when it didn't.
 		std::string start_library( instance_t& instance, const std::string& library_path );
-		void        add_hud_elements( instance_t& instance );
 
 		void unload( instance_t& instance );
-		void update_listeners( );
-		bool allowed( const instance_t& instance ) const noexcept;
-		void deliver( p2sr_event_t event, const void* payload ) const;
+		void drop_console( instance_t& instance );
+		void drop_ui( instance_t& instance );
+		void drop_hud_element( const std::string& id );
 
+		// the client's events, on to the mods.
 		template < typename event_payload_t >
-		static void on_event( void* context, const event_payload_t& event );
-		static void on_frame( void* context, const frame_event_t& event );
-		static void on_setting( void* context, setting_id_t setting );
-		static void on_demo_data_start( void* context );
+		void listen( );
+		template < typename event_payload_t >
+		void on_event( const event_payload_t& event );
+		void on_frame( const frame_event_t& event );
+		void on_setting( setting_id_t setting );
+		void on_demo_data_start( );
+		void update_listeners( );
+		void deliver( p2sr_event_t event, const void* payload ) const;
+		bool allowed( const instance_t& instance ) const noexcept;
 
 		mod_services_t                               m_services{ };
 		std::vector< std::unique_ptr< instance_t > > m_mods;

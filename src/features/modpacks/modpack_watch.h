@@ -3,9 +3,8 @@
 #include <chrono>
 #include <cstdint>
 
-// the folder watch's debounce: one reload once the watched folders
-// were quiet for a moment, however many saves came before. fed the
-// watcher's change count (os/folder_watch.h) on the game thread.
+// the folder watch's debounce: one reload once the watched folders were quiet for a moment, however
+// many saves came before. fed the watcher's change count (os/folder_watch.h) on the game thread.
 namespace p2sr::modpacks {
 	using watch_clock_t = std::chrono::steady_clock;
 

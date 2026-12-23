@@ -163,199 +163,200 @@ namespace p2sr::settings {
 
 		if( bound_count > 1 )
 			add( action_t::unbind_all, "Remove all binds" );
+	}
 
-		// -- opening and closing --
+	// -- opening and closing --
 
-		bool RowMenu::open( setting_id_t setting ) {
-			m_owner = static_cast< std::int32_t >( setting );
-			fill( );
-			if( m_count == 0 ) {
-				m_owner = no_owner;
-				publish( );
-
-				return false;
-			}
-
-			m_highlighted = step( 0, 1 );
-			publish( );
-
-			return true;
-		}
-
-		void RowMenu::close( ) {
-			if( m_owner == no_owner )
-				return;
-
+	bool RowMenu::open( setting_id_t setting ) {
+		m_owner = static_cast< std::int32_t >( setting );
+		fill( );
+		if( m_count == 0 ) {
 			m_owner = no_owner;
 			publish( );
+
+			return false;
 		}
 
-		void RowMenu::press( setting_id_t setting, std::int32_t button ) {
-			if( button == 1 )
-				open( setting );
-		}
+		m_highlighted = step( 0, 1 );
+		publish( );
 
-		// -- the keys --
+		return true;
+	}
 
-		std::size_t RowMenu::step( std::size_t index, std::int32_t direction ) const noexcept {
-			for( std::size_t at = index; at < m_count; at = direction < 0 ? at - 1 : at + 1 ) {
-				if( m_entries[ at ].m_action != action_t::heading )
-					return at;
-				if( direction < 0 && at == 0 )
-					break;
-			}
+	void RowMenu::close( ) {
+		if( m_owner == no_owner )
+			return;
 
-			return m_highlighted < m_count ? m_highlighted : index;
-		}
+		m_owner = no_owner;
+		publish( );
+	}
 
-		void RowMenu::captured( std::int32_t key, std::int32_t button, std::int32_t wheel ) {
-			if( m_owner == no_owner || wheel != 0 )
-				return;
+	void RowMenu::press( setting_id_t setting, std::int32_t button ) {
+		if( button == 1 )
+			open( setting );
+	}
 
-			// a press outside the menu closes it, and does nothing else.
-			if( button >= 0 ) {
-				close( );
-				return;
-			}
+	// -- the keys --
 
-			const std::size_t last = m_count - 1;
-			switch( key ) {
-			case ui_key::up:
-				m_highlighted = m_highlighted > 0 ? step( m_highlighted - 1, -1 ) : m_highlighted;
+	std::size_t RowMenu::step( std::size_t index, std::int32_t direction ) const noexcept {
+		for( std::size_t at = index; at < m_count; at = direction < 0 ? at - 1 : at + 1 ) {
+			if( m_entries[ at ].m_action != action_t::heading )
+				return at;
+			if( direction < 0 && at == 0 )
 				break;
-
-			case ui_key::down:
-				m_highlighted = m_highlighted < last ? step( m_highlighted + 1, 1 ) : m_highlighted;
-				break;
-
-			case ui_key::home:
-			case ui_key::page_up:
-				m_highlighted = step( 0, 1 );
-				break;
-
-			case ui_key::end:
-			case ui_key::page_down:
-				m_highlighted = step( last, -1 );
-				break;
-
-			case ui_key::enter:
-			case ui_key::numpad_enter:
-			case ui_key::space:
-				pick( m_highlighted );
-				return;
-
-			case ui_key::escape:
-			case ui_key::tab:
-			case ui_key::left:
-				close( );
-				return;
-
-			default:
-				return;
-			}
-
-			publish( );
 		}
 
-		// -- picking an entry --
+		return m_highlighted < m_count ? m_highlighted : index;
+	}
 
-		void RowMenu::hover( std::size_t index ) {
-			if( m_owner == no_owner || index >= m_count || index == m_highlighted )
-				return;
-			if( m_entries[ index ].m_action == action_t::heading )
-				return;
+	void RowMenu::captured( std::int32_t key, std::int32_t button, std::int32_t wheel ) {
+		if( m_owner == no_owner || wheel != 0 )
+			return;
 
-			m_highlighted = index;
-			publish( );
-		}
-
-		void RowMenu::pick( std::size_t index ) {
-			if( m_owner == no_owner || index >= m_count )
-				return;
-
-			const entry_t entry = m_entries[ index ];
-			switch( entry.m_action ) {
-			case action_t::heading:
-				return;
-
-			case action_t::anywhere:
-				set_condition( only_in::anywhere, index );
-				return;
-
-			case action_t::condition:
-				set_condition( condition( ) ^ entry.m_bit, index );
-				return;
-
-			case action_t::place:
-				edit_place( entry.m_place );
-				return;
-
-			case action_t::add_place:
-				edit_place( -1 );
-				return;
-
-			case action_t::bind:
-				bind_key( entry.m_kind );
-				return;
-
-			case action_t::unbind:
-				unbind( &entry.m_kind );
-				return;
-
-			case action_t::unbind_all:
-				unbind( nullptr );
-				return;
-			}
-		}
-
-		// a condition flips and the menu stays, ticked as the row is now.
-		void RowMenu::set_condition( condition_t condition, std::size_t index ) {
-			if( m_source.m_set_condition )
-				m_source.m_set_condition( m_source.m_context, static_cast< setting_id_t >( m_owner ), condition );
-
-			m_highlighted = index;
-			fill( );
-			publish( );
-		}
-
-		// closed first: the place editor opens over the page.
-		void RowMenu::edit_place( std::int32_t place ) {
-			const auto setting = static_cast< setting_id_t >( m_owner );
+		// a press outside the menu closes it, and does nothing else.
+		if( button >= 0 ) {
 			close( );
-
-			if( m_source.m_edit_place )
-				m_source.m_edit_place( m_source.m_context, setting, place );
+			return;
 		}
 
-		// closed first: the bind opens another page.
-		void RowMenu::bind_key( bind_kind_t kind ) {
-			const auto setting = static_cast< setting_id_t >( m_owner );
-			close( );
+		const std::size_t last = m_count - 1;
+		switch( key ) {
+		case ui_key::up:
+			m_highlighted = m_highlighted > 0 ? step( m_highlighted - 1, -1 ) : m_highlighted;
+			break;
 
-			if( m_source.m_bind )
-				m_source.m_bind( m_source.m_context, setting, kind );
-		}
+		case ui_key::down:
+			m_highlighted = m_highlighted < last ? step( m_highlighted + 1, 1 ) : m_highlighted;
+			break;
 
-		// removed in place (null: every kind): the menu shows the row's remaining binds.
-		void RowMenu::unbind( const bind_kind_t* kind ) {
-			const auto setting = static_cast< setting_id_t >( m_owner );
-			for( const bind_kind_t each : kinds ) {
-				if( m_source.m_unbind && ( !kind || each == *kind ) )
-					m_source.m_unbind( m_source.m_context, setting, each );
-			}
-
-			fill( );
+		case ui_key::home:
+		case ui_key::page_up:
 			m_highlighted = step( 0, 1 );
-			publish( );
+			break;
+
+		case ui_key::end:
+		case ui_key::page_down:
+			m_highlighted = step( last, -1 );
+			break;
+
+		case ui_key::enter:
+		case ui_key::numpad_enter:
+		case ui_key::space:
+			pick( m_highlighted );
+			return;
+
+		case ui_key::escape:
+		case ui_key::tab:
+		case ui_key::left:
+			close( );
+			return;
+
+		default:
+			return;
 		}
 
-		void RowMenu::publish( ) {
-			for( std::size_t index = 0; index < m_count; ++index )
-				m_items[ index ].m_highlighted = index == m_highlighted;
+		publish( );
+	}
 
-			if( m_ui && m_model != invalid_model ) {
-				m_ui->dirty( m_model, "menu_owner" );
-				m_ui->dirty( m_model, "menu_items" );
-			}
+	// -- picking an entry --
+
+	void RowMenu::hover( std::size_t index ) {
+		if( m_owner == no_owner || index >= m_count || index == m_highlighted )
+			return;
+		if( m_entries[ index ].m_action == action_t::heading )
+			return;
+
+		m_highlighted = index;
+		publish( );
+	}
+
+	void RowMenu::pick( std::size_t index ) {
+		if( m_owner == no_owner || index >= m_count )
+			return;
+
+		const entry_t entry = m_entries[ index ];
+		switch( entry.m_action ) {
+		case action_t::heading:
+			return;
+
+		case action_t::anywhere:
+			set_condition( only_in::anywhere, index );
+			return;
+
+		case action_t::condition:
+			set_condition( condition( ) ^ entry.m_bit, index );
+			return;
+
+		case action_t::place:
+			edit_place( entry.m_place );
+			return;
+
+		case action_t::add_place:
+			edit_place( -1 );
+			return;
+
+		case action_t::bind:
+			bind_key( entry.m_kind );
+			return;
+
+		case action_t::unbind:
+			unbind( &entry.m_kind );
+			return;
+
+		case action_t::unbind_all:
+			unbind( nullptr );
+			return;
 		}
 	}
+
+	// a condition flips and the menu stays, ticked as the row is now.
+	void RowMenu::set_condition( condition_t condition, std::size_t index ) {
+		if( m_source.m_set_condition )
+			m_source.m_set_condition( m_source.m_context, static_cast< setting_id_t >( m_owner ), condition );
+
+		m_highlighted = index;
+		fill( );
+		publish( );
+	}
+
+	// closed first: the place editor opens over the page.
+	void RowMenu::edit_place( std::int32_t place ) {
+		const auto setting = static_cast< setting_id_t >( m_owner );
+		close( );
+
+		if( m_source.m_edit_place )
+			m_source.m_edit_place( m_source.m_context, setting, place );
+	}
+
+	// closed first: the bind opens another page.
+	void RowMenu::bind_key( bind_kind_t kind ) {
+		const auto setting = static_cast< setting_id_t >( m_owner );
+		close( );
+
+		if( m_source.m_bind )
+			m_source.m_bind( m_source.m_context, setting, kind );
+	}
+
+	// removed in place (null: every kind): the menu shows the row's remaining binds.
+	void RowMenu::unbind( const bind_kind_t* kind ) {
+		const auto setting = static_cast< setting_id_t >( m_owner );
+		for( const bind_kind_t each : kinds ) {
+			if( m_source.m_unbind && ( !kind || each == *kind ) )
+				m_source.m_unbind( m_source.m_context, setting, each );
+		}
+
+		fill( );
+		m_highlighted = step( 0, 1 );
+		publish( );
+	}
+
+	void RowMenu::publish( ) {
+		for( std::size_t index = 0; index < m_count; ++index )
+			m_items[ index ].m_highlighted = index == m_highlighted;
+
+		if( m_ui && m_model != invalid_model ) {
+			m_ui->dirty( m_model, "menu_owner" );
+			m_ui->dirty( m_model, "menu_items" );
+		}
+	}
+}

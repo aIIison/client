@@ -12,18 +12,9 @@
 #include <string>
 #include <vector>
 
-// the Custom actions page in Settings: the player's actions, each
-// with Edit, Duplicate and Delete (a second press confirms), and New action.
-// Edit opens the action under its row: its name, how its key acts (Each
-// press, Toggle, While held), where it acts (the rows' "Only in" picker,
-// RowMenu), its keys (Set key opens Controls at its row) and its steps, each
-// with the value control its row's kind has. Add a step opens a search over
-// every row a step can set (step_rows.h); a second game action is greyed,
-// and picking it says why. "Key does..." asks for a key (a capture
-// bar: press a key, a mouse button or the wheel), then lists the game's
-// actions for what it does. The "custom_actions" data model and screen
-// (screens/settings/custom_actions.rml). All calls on the game thread, when
-// the page opens or the player does something there; never per frame.
+// the Custom actions page in Settings: the player's actions with Edit, Duplicate and Delete, and the open action's
+// editor under its row: its name, mode, place, keys and steps. steps come from a search over every row one can set
+// (step_rows.h). game thread, as the player acts; never per frame.
 namespace p2sr::custom_actions {
 	// one action as RML binds it.
 	struct action_row_t {
@@ -61,8 +52,7 @@ namespace p2sr::custom_actions {
 		settings::SettingsScreen* m_settings;  // the page joins its navigation and search
 		CustomActions*            m_actions;
 
-		// every row a step can set, read as the page opens (step_rows over
-		// the game options, read again).
+		// every row a step can set, read as the page opens (step_rows over the game options).
 		std::vector< step_row_t > ( *m_rows )( void* context );
 
 		// the keys bound to a command, as the engine names them ("F, Mouse
@@ -85,8 +75,10 @@ namespace p2sr::custom_actions {
 		static constexpr const char* model_name = "custom_actions";
 		static constexpr const char* document   = "screens/settings/custom_actions.rml";
 		static constexpr const char* title      = "Custom actions";
+
 		// the most matches the step search lists; typing narrows them.
 		static constexpr std::size_t max_picks{ 48 };
+
 		// the sub-sections: the actions (0), then how they work (1).
 		static constexpr std::int32_t section_count{ 2 };
 
@@ -120,9 +112,8 @@ namespace p2sr::custom_actions {
 		bool set_step( std::size_t index, const char* text );
 		bool remove_step( std::size_t index );
 
-		// the step search: opens under the steps, lists the rows matching
-		// the query, and adds the one picked; false with the note saying why
-		// for one the action can't take.
+		// the step search under the steps: opens it, lists the rows matching the query, and adds the one
+		// picked; false with the note saying why for one the action can't take.
 		void open_picker( );
 		void close_picker( );
 		void search( const char* query );
@@ -139,9 +130,8 @@ namespace p2sr::custom_actions {
 		// Controls. false for an unknown action.
 		bool show_action( std::uint32_t id );
 
-		// a key on the page (ui_key): Escape closes the search, then a
-		// confirm, then the editor, then the page; Page Up and Page Down go
-		// to the other sub-section, then the pages around.
+		// a key on the page (ui_key): Escape closes the search, then a confirm, the editor and the page;
+		// Page Up and Page Down go to the other sub-section, then the pages around.
 		void key( std::int32_t key );
 
 		// the action being edited; 0 for none.
@@ -182,27 +172,38 @@ namespace p2sr::custom_actions {
 		}
 
 	private:
-		bool                  bind_model( );
-		void                  bind_events( model_binder_t& bind );
+		bool bind_model( );
+		void bind_events( model_binder_t& bind );
+		void captured( const char* const* arguments, std::size_t count );
+
+		// where the action acts: the rows' own "Only in" picker.
 		void                  set_menu_source( );
+		std::uint32_t         offers_of( setting_id_t action ) const;
 		settings::condition_t condition_of( setting_id_t action ) const;
 		bool                  set_condition( setting_id_t action, settings::condition_t condition );
 
 		// the page in Settings' navigation and search.
-		bool        add_to_settings( settings::SettingsScreen& settings );
-		static void search_entries( void* context, settings::search_add_fn_t add, void* sink );
-		static bool show_result( void* context, std::int32_t section, std::int32_t item );
+		bool         add_to_settings( settings::SettingsScreen& settings );
+		void         search_entries( settings::search_add_fn_t add, void* sink ) const;
+		bool         show_result( std::int32_t section, std::int32_t item );
+		std::int32_t page_index( ) const noexcept;
+		void         turn( std::int32_t direction );
 
 		// the list and the editor from the actions, and the UI told.
-		void              publish( );
-		void              publish_editor( );
-		void              show_step( const step_t& step, step_view_t& view ) const;
-		void              publish_picks( );
-		void              end_remap( );
+		void publish( );
+		void show_row( const action_t& action, action_row_t& row ) const;
+		void publish_editor( );
+		void show_step( const step_t& step, step_view_t& view ) const;
+		void show_remap( const step_t& step, step_view_t& view ) const;
+
+		// the step search.
+		void publish_picks( );
+		bool matches( const step_row_t& row ) const;
+		void ask_remap_key( );
+		void end_remap( );
+
 		const action_t*   edited( ) const noexcept;
 		const step_row_t* row_of( const step_t& step ) const noexcept;
-		std::int32_t      page_index( ) const noexcept;
-		void              turn( std::int32_t direction );
 
 		page_sources_t            m_sources{ };
 		ui_model_t                m_model{ invalid_model };
@@ -211,8 +212,7 @@ namespace p2sr::custom_actions {
 		std::uint32_t             m_editing{ };
 		std::uint32_t             m_serial{ };  // the actions' serial the list shows
 
-		// fixed tables, made at install and never resized, so the UI's
-		// pointers to them stay valid.
+		// fixed tables, made at install and never resized, so the UI's pointers to them stay valid.
 		std::vector< action_row_t > m_rows;
 		std::size_t                 m_count{ };
 		std::vector< step_view_t >  m_steps;

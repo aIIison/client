@@ -1,3 +1,4 @@
+// the rows a custom action's step can set, and setting them.
 #include "step_rows.h"
 
 #include "elements/number_steps.h"
@@ -23,18 +24,16 @@ namespace p2sr::custom_actions {
 			return count;
 		}
 
-		// where a Settings row is: its page and section on the list, or for
-		// a mod's its name.
+		// a Settings row's place on the list, "HUD & crosshair · Crosshair"; a mod's is its name.
 		std::string setting_where( const setting_info_t& info ) {
-			if( std::strcmp( info.m_owner, "client" ) != 0 )
-				return std::string{ settings::layout_pages[ settings::mods_page ].m_label } + " \xC2\xB7 " +
-				       info.m_owner;
+			const bool        client  = std::strcmp( info.m_owner, "client" ) == 0;
+			const std::size_t page    = client ? settings::shown_page( info ) : settings::mods_page;
+			const char*       section = client ? settings::shown_section( info ) : info.m_owner;
 
-			const char* section = settings::shown_section( info );
-			return std::string{ settings::layout_pages[ settings::shown_page( info ) ].m_label } + " \xC2\xB7 " +
-			       section;
+			return std::string{ settings::layout_pages[ page ].m_label } + " \xC2\xB7 " + section;
 		}
 
+		// the row's saved value, as a step holds it.
 		std::string saved_text( const Config& config, setting_id_t setting, const setting_info_t& info ) {
 			switch( info.m_type ) {
 			case setting_type_t::toggle:
@@ -141,11 +140,17 @@ namespace p2sr::custom_actions {
 				break;
 			}
 		}
+
+		// the setting a step sets; invalid_setting for a step of another kind.
+		setting_id_t setting_of( const Config& config, const step_t& step ) noexcept {
+			return step.m_kind == step_kind_t::setting ? config.find( step.m_row.c_str( ) ) : invalid_setting;
+		}
 	}
 
 	std::vector< step_row_t > step_rows( const Config& config, const game_options::GameOptionsModel& options ) {
 		std::vector< step_row_t > rows;
 
+		// a key that does another action comes first.
 		step_row_t remap;
 		remap.m_kind       = step_kind_t::key_remap;
 		remap.m_value_kind = value_kind_t::key_remap;
@@ -154,10 +159,14 @@ namespace p2sr::custom_actions {
 		rows.push_back( remap );
 
 		// Settings' rows a player sets with a switch, a number or a list.
+		const std::size_t option_count = game_options::GameOptionsModel::option_count( );
 		for( setting_id_t setting = 0; setting < config.count( ); ++setting ) {
 			const setting_info_t* info = config.info( setting );
-			if( !info || !settings::SettingsModel::listed( *info ) ||
-			    options.find( info->m_name ) < game_options::GameOptionsModel::option_count( ) )
+			if( !info || !settings::SettingsModel::listed( *info ) )
+				continue;
+
+			// a game option's own setting shows as that option.
+			if( options.find( info->m_name ) < option_count )
 				continue;
 
 			if( step_row_t row; setting_row( config, setting, *info, row ) )
@@ -169,9 +178,11 @@ namespace p2sr::custom_actions {
 		for( std::size_t index = 0; index < *options.row_count( ); ++index ) {
 			const game_options::option_row_t& shown  = options.rows( )[ index ];
 			const auto                        option = static_cast< std::size_t >( shown.m_id );
-			const char* name = shown.m_heading || shown.m_id < 0 ? nullptr : options.name_of( option );
+			if( shown.m_heading || shown.m_id < 0 || option >= option_count )
+				continue;
 
-			if( !name || !name[ 0 ] || option >= game_options::GameOptionsModel::option_count( ) )
+			const char* name = options.name_of( option );
+			if( !name || !name[ 0 ] )
 				continue;
 
 			add_option_row( options, shown, name, rows, actions );
@@ -228,23 +239,26 @@ namespace p2sr::custom_actions {
 			if( !parse_decimal( value, number ) )
 				number = row.m_minimum;
 
-			const double next = step_number( number, steps, row.m_steps, row.m_minimum, row.m_maximum,
-			                                 row.m_whole ? 1.0 : finest_decimal );
+			const double finest = row.m_whole ? 1.0 : finest_decimal;
+			const double next   = step_number( number, steps, row.m_steps, row.m_minimum, row.m_maximum, finest );
 			return settings::value_text( row.m_whole ? std::round( next ) : next );
 		}
 
 		case value_kind_t::choice: {
 			const std::size_t count = row.m_choices.size( );
-			std::size_t       index = 0;
-
-			while( index < count && row.m_choices[ index ].m_id != value )
-				++index;
-
 			if( count == 0 )
 				return value;
 
-			index = index == count ? 0 : steps < 0.0 ? ( index + count - 1 ) % count : ( index + 1 ) % count;
-			return row.m_choices[ index ].m_id;
+			std::size_t index = 0;
+			while( index < count && row.m_choices[ index ].m_id != value )
+				++index;
+
+			// a value the list no longer has starts at the first choice.
+			if( index == count )
+				return row.m_choices[ 0 ].m_id;
+
+			const std::size_t move = steps < 0.0 ? count - 1 : 1;
+			return row.m_choices[ ( index + move ) % count ].m_id;
 		}
 
 		case value_kind_t::game_action:
@@ -260,8 +274,7 @@ namespace p2sr::custom_actions {
 		if( step.m_kind == step_kind_t::option )
 			return options.current_text( options.find( step.m_row.c_str( ) ), value );
 
-		const setting_id_t    setting = step.m_kind == step_kind_t::setting ? config.find( step.m_row.c_str( ) )
-		                                                                    : invalid_setting;
+		const setting_id_t    setting = setting_of( config, step );
 		const setting_info_t* info    = config.info( setting );
 		if( !info )
 			return false;
@@ -277,8 +290,7 @@ namespace p2sr::custom_actions {
 		if( step.m_kind == step_kind_t::option )
 			return options.set_value( options.find( step.m_row.c_str( ) ), value );
 
-		const setting_id_t    setting = step.m_kind == step_kind_t::setting ? config.find( step.m_row.c_str( ) )
-		                                                                    : invalid_setting;
+		const setting_id_t    setting = setting_of( config, step );
 		const setting_info_t* info    = config.info( setting );
 		if( !info )
 			return false;

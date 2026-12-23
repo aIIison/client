@@ -1,3 +1,4 @@
+// what a key's bind runs as it goes down and up, and the releases the game leaves out.
 #include "held_keys.h"
 
 #include <cstdio>
@@ -15,6 +16,15 @@ namespace p2sr::game_options {
 
 			return text;
 		}
+
+		// the next ';' part of what is left, which it is taken off.
+		std::string_view take_part( std::string_view& rest ) noexcept {
+			const std::size_t      end  = rest.find( ';' );
+			const std::string_view part = trimmed( rest.substr( 0, end ) );
+			rest                        = end == std::string_view::npos ? std::string_view{ } : rest.substr( end + 1 );
+
+			return part;
+		}
 	}
 
 	bool missing_releases( const char* bind, std::int32_t code, char* line, std::size_t size ) noexcept {
@@ -23,8 +33,8 @@ namespace p2sr::game_options {
 		if( !bind || !bind[ 0 ] )
 			return false;
 
-		// a bind that starts with a '+' is sent with the key's code after it,
-		// so its last command was pressed by that key and no other.
+		// a bind that starts with a '+' is sent with the key's code after it, so its last command was
+		// pressed by that key and no other.
 		const bool       coded = bind[ 0 ] == '+';
 		std::string_view rest{ bind };
 		std::size_t      length{ };
@@ -32,11 +42,9 @@ namespace p2sr::game_options {
 		bool             any{ };
 
 		while( !rest.empty( ) ) {
-			const std::size_t      end  = rest.find( ';' );
-			const std::string_view part = trimmed( rest.substr( 0, end ) );
-			rest                        = end == std::string_view::npos ? std::string_view{ } : rest.substr( end + 1 );
-			const bool by_game          = first && coded;
-			first                       = false;
+			const std::string_view part    = take_part( rest );
+			const bool             by_game = first && coded;
+			first                          = false;
 
 			if( by_game || part.size( ) < 2 || part.front( ) != '+' )
 				continue;
@@ -46,6 +54,7 @@ namespace p2sr::game_options {
 			if( coded && rest.empty( ) )
 				std::snprintf( number, sizeof( number ), " %d", code );
 
+			// its '-' after the ones before it, while there is room.
 			const int written = std::snprintf( line + length, size - length, "%s-%.*s%s", length ? ";" : "",
 			                                   static_cast< int >( part.size( ) - 1 ), part.data( ) + 1, number );
 			if( written < 0 || static_cast< std::size_t >( written ) >= size - length ) {
@@ -63,41 +72,40 @@ namespace p2sr::game_options {
 		if( !bind || !bind[ 0 ] )
 			return;
 
-		// the game runs nothing on the release of a bind that doesn't start
-		// with a '+'.
+		// the game runs nothing on the release of a bind that doesn't start with a '+'.
 		std::string_view rest{ pressed || bind[ 0 ] == '+' ? bind : "" };
 		bool             first{ true };
 
 		while( !rest.empty( ) ) {
-			const std::size_t      end  = rest.find( ';' );
-			const std::string_view part = trimmed( rest.substr( 0, end ) );
-			rest                        = end == std::string_view::npos ? std::string_view{ } : rest.substr( end + 1 );
-
+			const std::string_view part = take_part( rest );
 			if( part.empty( ) )
 				continue;
-			if( !pressed && first ) {
-				// the game's release: the first command with '-' for its '+'.
-				char release[ 64 ]{ };
-				std::snprintf( release, sizeof( release ), "-%.*s", static_cast< int >( part.size( ) - 1 ),
-				               part.data( ) + 1 );
-				visit( context, release );
-			} else
+
+			if( pressed || !first ) {
 				visit( context, part );
+				continue;
+			}
+
+			// the game's release: the first command with '-' for its '+'.
 			first = false;
+			char release[ 64 ]{ };
+			std::snprintf( release, sizeof( release ), "-%.*s", static_cast< int >( part.size( ) - 1 ),
+			               part.data( ) + 1 );
+			visit( context, release );
 		}
 
 		if( pressed )
 			return;
 
+		// what missing_releases sends, without the code.
 		char line[ max_bind_length + 32 ];
 		if( !missing_releases( bind, 0, line, sizeof( line ) ) )
 			return;
 
-		for( std::string_view sent{ line }; !sent.empty( ); ) {
-			const std::size_t      end     = sent.find( ';' );
-			const std::string_view command = trimmed( sent.substr( 0, end ) );
-			visit( context, command.substr( 0, command.find( ' ' ) ) );  // without the code
-			sent = end == std::string_view::npos ? std::string_view{ } : sent.substr( end + 1 );
+		std::string_view sent{ line };
+		while( !sent.empty( ) ) {
+			const std::string_view command = take_part( sent );
+			visit( context, command.substr( 0, command.find( ' ' ) ) );
 		}
 	}
 

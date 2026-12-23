@@ -106,13 +106,13 @@ namespace p2sr::settings {
 			}
 
 			return false;
+		}
 
-			bool names_map( const std::vector< std::string >& maps, const std::string& file ) noexcept {
-				const auto same_file = [ &file ]( const std::string& map ) {
-					return equal_without_case( map, file.c_str( ) );
-				};
-				return std::any_of( maps.begin( ), maps.end( ), same_file );
-			}
+		bool names_map( const std::vector< std::string >& maps, const std::string& file ) noexcept {
+			const auto same_file = [ &file ]( const std::string& map ) {
+				return equal_without_case( map, file.c_str( ) );
+			};
+			return std::any_of( maps.begin( ), maps.end( ), same_file );
 		}
 	}
 

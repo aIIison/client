@@ -4,15 +4,9 @@
 #include <string>
 #include <vector>
 
-// the keys a custom action's "Key does..." steps remap while the action is
-// on: a runtime remap in the key hook (KeyReleases' filter), never a
-// change to the game's binds, so nothing is written to binds or config.cfg
-// and a crash or a quit can't leave a key remapped. A taken key's press runs
-// the action as a bind would, "+jump <code>", and its release "-jump <code>".
-// A remap only takes a press it saw, so a key already down when the remap
-// starts still ends its own bind; ending a remap lets go of what it holds.
-// Portable and UI-free; game thread only; the lookup is one pass over the few
-// remaps, per key event, and only while one is on.
+// the keys a custom action's "Key does..." steps remap while the action is on: in the key hook,
+// never in the game's binds, so a crash can't leave a key remapped. a remap only takes a press it
+// saw, so a key already down still ends its own bind. portable; game thread only.
 namespace p2sr::custom_actions {
 	class KeyRemaps {
 	public:

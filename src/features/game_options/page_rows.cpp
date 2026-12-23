@@ -1,4 +1,8 @@
+// what the pages list: GameOptionsModel's rows and sub-sections, made from the values and binds it
+// read.
 #include "game_options_model.h"
+#include "callback.h"
+
 #include "option_table.h"
 #include "settings/setting_binds.h"
 #include "text.h"
@@ -9,14 +13,28 @@
 #include <string>
 #include <vector>
 
-// what the pages list: GameOptionsModel's rows and sub-sections, made from the
-// values and binds it read.
 namespace p2sr::game_options {
+	namespace {
+		// a plain choice's entry, or a value its list doesn't have.
+		void fill_choice( option_row_t& row, const option_t& option, float value ) {
+			const std::size_t choice = choice_of( option, value );
+			if( choice < option.m_choice_count ) {
+				copy_text( row.m_value, option.m_choices[ choice ].m_label );
+				return;
+			}
+
+			const std::string number = format_decimal( value );
+			std::snprintf( row.m_value, sizeof( row.m_value ), "Custom (%s)", number.c_str( ) );
+		}
+	}
+
+	// -- sections and rows --
+
 	std::int32_t GameOptionsModel::find_section( page_t page, const char* label ) const noexcept {
 		for( std::size_t index = 0; label && index < m_section_count; ++index ) {
-			if( m_sections[ index ].m_page == static_cast< std::int32_t >( page ) &&
-			    std::strcmp( m_sections[ index ].m_label, label ) == 0 )
-				return m_sections[ index ].m_index;
+			const option_section_t& section = m_sections[ index ];
+			if( section.m_page == static_cast< std::int32_t >( page ) && std::strcmp( section.m_label, label ) == 0 )
+				return section.m_index;
 		}
 
 		return -1;
@@ -54,13 +72,15 @@ namespace p2sr::game_options {
 	void GameOptionsModel::build( ) {
 		m_count         = 0;
 		m_section_count = 0;
+
 		std::int32_t page_sections[ page_count ]{ };
+
 		build_options( page_sections );
 		build_keys( page_sections[ static_cast< std::size_t >( page_t::controls ) ]++ );
 		build_client_rows( page_sections );
 	}
 
-	// ---- the game's options ---------------------------------------------------------
+	// -- the game's options --
 
 	void GameOptionsModel::build_options( std::int32_t ( &page_sections )[ page_count ] ) {
 		const option_t* section_start{ };  // the first shown option of the section being listed
@@ -89,6 +109,7 @@ namespace p2sr::game_options {
 	}
 
 	void GameOptionsModel::fill_option( option_row_t& row, std::size_t index ) {
+		// what every kind shows.
 		const option_t& option = options[ index ];
 		const value_t&  value  = m_values[ index ];
 
@@ -98,13 +119,17 @@ namespace p2sr::game_options {
 		row.m_maximum = option.m_maximum;
 		copy_text( row.m_label, option.m_label );
 		copy_text( row.m_description, option.m_description );
+
+		// whether it holds its default.
+
 		float default_number{ };
 		row.m_resettable = option.m_kind != option_kind_t::key && default_value( index, default_number );
 		row.m_at_default = !row.m_resettable || at_default( index );
 
+		// its value.
 		switch( option.m_kind ) {
 		case option_kind_t::toggle:
-			row.m_on = option.m_special == special_t::invert ? value.m_value < 0.0f : !same( value.m_value, 0.0f );
+			row.m_on = switched_on( option, value.m_value );
 			break;
 
 		case option_kind_t::number: {
@@ -119,7 +144,13 @@ namespace p2sr::game_options {
 		}
 
 		case option_kind_t::choice:
-			fill_choice( row, option, value.m_value );
+			if( option.m_special == special_t::resolution )
+				fill_resolution( row );
+			else if( option.m_special == special_t::display )
+				fill_display( row );
+			else
+				fill_choice( row, option, value.m_value );
+
 			break;
 
 		case option_kind_t::key:
@@ -131,39 +162,34 @@ namespace p2sr::game_options {
 		}
 	}
 
-	void GameOptionsModel::fill_choice( option_row_t& row, const option_t& option, float value ) const {
-		if( option.m_special == special_t::resolution ) {
-			resolution_label( row.m_value, sizeof( row.m_value ), m_video.m_width, m_video.m_height );
-			if( m_display == display_mode_t::unknown ) {
-				row.m_disabled = true;
-				copy_text( row.m_note, "Pick a display mode first: the game doesn't say which one it runs in." );
-			}
-		} else if( option.m_special == special_t::display ) {
-			if( m_display == display_mode_t::unknown ) {
-				copy_text( row.m_value, "Unknown" );
-				copy_text( row.m_note, "Pick one to apply it." );
-			} else {
-				copy_text( row.m_value, display_choices[ static_cast< std::size_t >( m_display ) ].m_label );
-			}
-		} else {
-			const std::size_t choice = choice_of( option, value );
-			if( choice < option.m_choice_count ) {
-				copy_text( row.m_value, option.m_choices[ choice ].m_label );
-			} else {
-				const std::string number = format_decimal( value );
-				std::snprintf( row.m_value, sizeof( row.m_value ), "Custom (%s)", number.c_str( ) );
-			}
-		}
+	void GameOptionsModel::fill_resolution( option_row_t& row ) const {
+		resolution_label( row.m_value, sizeof( row.m_value ), m_video.m_width, m_video.m_height );
+		if( m_display != display_mode_t::unknown )
+			return;
+
+		row.m_disabled = true;
+		copy_text( row.m_note, "Pick a display mode first: the game doesn't say which one it runs in." );
 	}
+
+	void GameOptionsModel::fill_display( option_row_t& row ) const {
+		if( m_display != display_mode_t::unknown ) {
+			copy_text( row.m_value, display_choices[ static_cast< std::size_t >( m_display ) ].m_label );
+			return;
+		}
+
+		copy_text( row.m_value, "Unknown" );
+		copy_text( row.m_note, "Pick one to apply it." );
+	}
+
+	// -- the key rows --
 
 	void GameOptionsModel::build_key_row( option_row_t& row, std::size_t option ) {
 		const char* command = key_command( option );
 		row.m_capturing     = m_capturing == option;
-		std::string keys;
 
-		for( std::int32_t code = 1; code < static_cast< std::int32_t >( bind_code_count ); ++code ) {
-			const char* current = m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( );
-			if( !settings::bind_has( current, command ) )
+		std::string keys;
+		for( std::int32_t code = 1; code < key_end; ++code ) {
+			if( !settings::bind_has( command_on( code ), command ) )
 				continue;
 
 			if( !keys.empty( ) )
@@ -187,9 +213,12 @@ namespace p2sr::game_options {
 			++row.m_other_count;
 		}
 
+		// its default keys, and what it shows for the ones it has.
 		row.m_resettable = valid( option ) && has_default_keys( command );
 		row.m_at_default = !row.m_resettable || at_default( option );
-		copy_text( row.m_value, row.m_capturing ? "Press a key" : keys.empty( ) ? "Not bound" : keys.c_str( ) );
+
+		const char* bound = keys.empty( ) ? "Not bound" : keys.c_str( );
+		copy_text( row.m_value, row.m_capturing ? "Press a key" : bound );
 		note_last_key( row, option );
 	}
 
@@ -206,8 +235,8 @@ namespace p2sr::game_options {
 		std::vector< other_command_t > others;
 		const char*                    command = key_command( option );
 
-		for( std::int32_t code = 1; command && code < static_cast< std::int32_t >( bind_code_count ); ++code ) {
-			const char* current = m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( );
+		for( std::int32_t code = 1; command && code < key_end; ++code ) {
+			const char* current = command_on( code );
 			if( !settings::bind_has( current, command ) )
 				continue;
 
@@ -231,16 +260,16 @@ namespace p2sr::game_options {
 		return command;
 	}
 
-	// ---- Your keys ------------------------------------------------------------------
+	// -- Your keys --
 
-	// every bound key's jobs, wherever they were set up: the
-	// game's binds, the Settings rows' and the custom actions',
-	// one list after the page's other keys.
+	// every bound key's jobs, wherever they were set up: the game's binds, the Settings rows' and the
+	// custom actions', one list after the page's other keys.
 	void GameOptionsModel::build_keys( std::int32_t section ) {
 		add_section( page_t::controls, section, keys_section );
 		if( m_count < max_rows )
 			add_heading( page_t::controls, section, keys_section );
 
+		// the ones that wait for a key, then every bound one.
 		const std::size_t waiting = build_waiting_keys( section );
 		if( m_bound_keys.empty( ) && waiting == 0 && m_count > 0 && m_rows[ m_count - 1 ].m_heading )
 			copy_text( m_rows[ m_count - 1 ].m_note, no_keys );
@@ -250,10 +279,12 @@ namespace p2sr::game_options {
 			const std::size_t  option = key_base + index;
 
 			option_row_t& row = add_row( static_cast< std::int32_t >( option ), page_t::controls, section );
-			row.m_kind        = static_cast< std::int32_t >( option_kind_t::bound );
-			row.m_capturing   = m_capturing == option;
-			row.m_owned       = std::any_of( key.m_jobs.begin( ), key.m_jobs.end( ), owned );
-			row.m_conflict    = !key.m_note.empty( );
+
+			row.m_kind      = static_cast< std::int32_t >( option_kind_t::bound );
+			row.m_capturing = m_capturing == option;
+			row.m_owned     = std::any_of( key.m_jobs.begin( ), key.m_jobs.end( ), owned );
+
+			row.m_conflict = !key.m_note.empty( );
 			copy_text( row.m_label, key_label( key.m_code ) );
 			copy_text( row.m_description, key.m_what );
 			copy_text( row.m_note, key.m_note );
@@ -261,27 +292,26 @@ namespace p2sr::game_options {
 		}
 	}
 
-	// a Settings row's bind waiting for its first key (add_setting_bind),
-	// or one or a custom action waiting for a key (capture_setting_bind),
-	// goes first. how many there are.
+	// a Settings row's bind waiting for its first key (add_setting_bind), or one or a custom action
+	// waiting for a key (capture_setting_bind), goes first. how many there are.
 	std::size_t GameOptionsModel::build_waiting_keys( std::int32_t section ) {
 		std::size_t pending{ };
 		for( std::size_t option = setting_bind_base; option < client_row_base && m_count < max_rows; ++option ) {
-			const bool setting = option < custom_action_base;
-			const bool kept    = setting && option - setting_bind_base < m_setting_bind_count &&
-			                  m_setting_binds[ option - setting_bind_base ].m_kept;
-			const bool unbound = key_option( option ) && keys_of( key_command( option ) ).empty( );
-
-			if( !key_option( option ) || ( m_capturing != option && !( kept && unbound ) ) )
+			if( !waiting( option ) )
 				continue;
+
+			const bool unbound = keys_of( key_command( option ) ).empty( );
 
 			option_row_t& row = add_row( static_cast< std::int32_t >( option ), page_t::controls, section );
 			row.m_kind        = static_cast< std::int32_t >( option_kind_t::bound );
 			row.m_capturing   = m_capturing == option;
 			copy_text( row.m_label, unbound ? "Not bound" : "Another key" );
-			const std::string where = setting ? setting_section( key_command( option ) ) : "Custom action";
+
+			const bool        setting = option < custom_action_base;
+			const std::string where   = setting ? setting_section( key_command( option ) ) : "Custom action";
 			std::snprintf( row.m_description, sizeof( row.m_description ), "%s \xC2\xB7 %s", key_label_of( option ),
 			               where.c_str( ) );
+
 			note_last_key( row, option );
 			++pending;
 		}
@@ -289,35 +319,49 @@ namespace p2sr::game_options {
 		return pending;
 	}
 
-	// ---- the client's rows ----------------------------------------------------------
+	bool GameOptionsModel::waiting( std::size_t option ) const {
+		if( !key_option( option ) )
+			return false;
+		if( m_capturing == option )
+			return true;
 
-	// what add_client_row fills: the model and the page being read.
-	namespace {
-		struct client_sink_t {
-			void*  m_model;
-			page_t m_page;
-		};
+		const std::size_t bind = option - setting_bind_base;
+		const bool        kept = bind < m_setting_bind_count && m_setting_binds[ bind ].m_kept;
+		return kept && keys_of( key_command( option ) ).empty( );
 	}
 
+	// -- the client's rows --
+
 	void GameOptionsModel::read_client_rows( ) {
+		// what a page's rows are added to.
+		struct sink_t {
+			GameOptionsModel* m_model;
+			page_t            m_page;
+
+			void add( const settings::search_entry_t& entry ) const {
+				m_model->add_client_row( m_page, entry );
+			}
+		};
+
 		m_client_row_count = 0;
 		for( std::size_t page = 0; m_client_rows_source && page < page_count; ++page ) {
-			client_sink_t sink{ this, static_cast< page_t >( page ) };
-			m_client_rows_source( m_client_rows_context, sink.m_page, &add_client_row, &sink );
+			sink_t sink{ this, static_cast< page_t >( page ) };
+			m_client_rows_source( m_client_rows_context, sink.m_page, member_callback< &sink_t::add >, &sink );
 		}
 	}
 
-	void GameOptionsModel::add_client_row( void* sink, const settings::search_entry_t& entry ) {
-		const auto&       to    = *static_cast< client_sink_t* >( sink );
-		GameOptionsModel& model = *static_cast< GameOptionsModel* >( to.m_model );
-		if( model.m_client_row_count >= max_client_rows || entry.m_item < 0 )
+	void GameOptionsModel::add_client_row( page_t page, const settings::search_entry_t& entry ) {
+		if( m_client_row_count >= max_client_rows || entry.m_item < 0 )
 			return;
 
-		client_row_t& row = model.m_client_rows[ model.m_client_row_count++ ];
+		// where it shows.
+		client_row_t& row = m_client_rows[ m_client_row_count++ ];
 		row               = { };
-		row.m_page        = to.m_page;
+		row.m_page        = page;
 		row.m_setting     = entry.m_item;
 		row.m_section     = entry.m_section_index;
+
+		// what it says.
 		copy_text( row.m_section_label, entry.m_section ? entry.m_section : "" );
 		copy_text( row.m_label, entry.m_label ? entry.m_label : "" );
 		copy_text( row.m_description, entry.m_description ? entry.m_description : "" );
@@ -326,9 +370,10 @@ namespace p2sr::game_options {
 
 	std::int32_t GameOptionsModel::client_setting( std::int32_t option ) const noexcept {
 		const auto index = static_cast< std::size_t >( option ) - client_row_base;
-		return option >= 0 && static_cast< std::size_t >( option ) >= client_row_base && index < m_client_row_count
-		           ? m_client_rows[ index ].m_setting
-		           : -1;
+		if( option < 0 || static_cast< std::size_t >( option ) < client_row_base || index >= m_client_row_count )
+			return -1;
+
+		return m_client_rows[ index ].m_setting;
 	}
 
 	std::int32_t GameOptionsModel::client_option( std::int32_t setting ) const noexcept {
@@ -355,52 +400,56 @@ namespace p2sr::game_options {
 	}
 
 	void GameOptionsModel::join_client_sections( client_joins_t& joins ) {
+		// none joins yet.
 		for( std::size_t page = 0; page < page_count; ++page ) {
 			joins.m_split[ page ] = -1;
 			for( std::int32_t& section : joins.m_own[ page ] )
 				section = -1;
 		}
 
+		// a section with the name of one of the page's own joins it.
 		for( std::size_t index = 0; index < m_client_row_count; ++index ) {
 			const client_row_t& client = m_client_rows[ index ];
 			const auto          page   = static_cast< std::size_t >( client.m_page );
-			const auto          k      = static_cast< std::size_t >( client.m_section );
-
-			if( k >= max_client_sections )
+			const auto          at     = static_cast< std::size_t >( client.m_section );
+			if( at >= max_client_sections )
 				continue;
 
-			m_slot_count[ page ] = std::max( m_slot_count[ page ], k + 1 );
-			for( std::size_t section = 0; section < m_section_count; ++section ) {
-				const option_section_t& own = m_sections[ section ];
-				if( own.m_page == static_cast< std::int32_t >( page ) &&
-				    std::strcmp( own.m_label, client.m_section_label ) == 0 )
-					joins.m_own[ page ][ k ] = own.m_index;
-			}
+			m_slot_count[ page ]    = std::max( m_slot_count[ page ], at + 1 );
+			const std::int32_t join = find_section( client.m_page, client.m_section_label );
+			if( join >= 0 )
+				joins.m_own[ page ][ at ] = join;
 		}
 	}
 
-	// a join to the page's last own sub-section is the end of the page;
-	// the first other one is where the page's rows split.
+	// a join to the page's last own sub-section is the end of the page; the first other one is where
+	// the page's rows split.
 	void GameOptionsModel::place_client_sections( client_joins_t& joins ) {
 		for( std::size_t page = 0; page < page_count; ++page ) {
-			std::int32_t unjoined{ };
-			for( std::size_t k = 0; k < m_slot_count[ page ]; ++k ) {
-				std::int32_t& at = joins.m_own[ page ][ k ];
-				if( at >= 0 && at < m_own_sections[ page ] - 1 && joins.m_split[ page ] < 0 )
-					joins.m_split[ page ] = at;
-				if( at >= 0 && at != joins.m_split[ page ] )
-					at = m_own_sections[ page ] - 1;
+			std::int32_t&      split = joins.m_split[ page ];
+			const std::int32_t last  = m_own_sections[ page ] - 1;
+			std::int32_t       unjoined{ };
+
+			for( std::size_t index = 0; index < m_slot_count[ page ]; ++index ) {
+				std::int32_t& at     = joins.m_own[ page ][ index ];
+				const bool    joined = at >= 0;
+				if( joined && at < last && split < 0 )
+					split = at;
+
+				const bool inside = joined && at == split;
+				if( joined && !inside )
+					at = last;
 
 				// seg: 0 before the split; the end of the page is seg 1 past one.
-				const std::int32_t end_seg = joins.m_split[ page ] >= 0 ? 1 : 0;
-				m_slots[ page ][ k ]       = { at == joins.m_split[ page ] && at >= 0 ? 0 : end_seg,
-                                         at >= 0 ? -1 : m_own_sections[ page ] + unjoined++ };
+				settings::page_slot_t& slot = m_slots[ page ][ index ];
+				slot.m_seg                  = !inside && split >= 0 ? 1 : 0;
+				slot.m_place                = joined ? -1 : m_own_sections[ page ] + unjoined++;
 			}
 		}
 	}
 
-	// each row under its section's heading; the page shows the rows,
-	// these keep their places (option_row_t::m_client).
+	// each row under its section's heading; the page shows the rows, these keep their places
+	// (option_row_t::m_client).
 	void GameOptionsModel::list_client_rows( const client_joins_t& joins,
 	                                         std::int32_t ( &page_sections )[ page_count ] ) {
 		std::int32_t last_section{ -1 };
@@ -409,53 +458,52 @@ namespace p2sr::game_options {
 		for( std::size_t index = 0; index < m_client_row_count && m_count < max_rows; ++index ) {
 			const client_row_t& client = m_client_rows[ index ];
 			const auto          page   = static_cast< std::size_t >( client.m_page );
-			const auto          k =
-			    static_cast< std::size_t >( std::min< std::int32_t >( client.m_section, max_client_sections - 1 ) );
-			const std::int32_t seg     = m_slots[ page ][ k ].m_seg;
-			const std::int32_t place   = m_slots[ page ][ k ].m_place;
-			const std::int32_t section = place >= 0 ? place : joins.m_own[ page ][ k ];
+			const auto          at     = std::min< std::int32_t >( client.m_section, max_client_sections - 1 );
 
-			// a new section, unless it is joined to one of the page's own
-			// (its section and heading are the page's).
-			const bool new_section = client.m_page != last_page || static_cast< std::int32_t >( k ) != last_section;
+			const settings::page_slot_t& slot    = m_slots[ page ][ static_cast< std::size_t >( at ) ];
+			const std::int32_t           own     = joins.m_own[ page ][ static_cast< std::size_t >( at ) ];
+			const std::int32_t           section = slot.m_place >= 0 ? slot.m_place : own;
+
+			// a new section, unless it is joined to one of the page's own (its section and heading are the
+			// page's).
+			const bool new_section = client.m_page != last_page || at != last_section;
 			last_page              = client.m_page;
-			last_section           = static_cast< std::int32_t >( k );
+			last_section           = at;
 
-			if( new_section && place >= 0 ) {
+			if( new_section && slot.m_place >= 0 ) {
 				page_sections[ page ]++;
 				add_section( client.m_page, section, client.m_section_label );
 				if( m_count >= max_rows - 1 )
 					break;
 
 				option_row_t& heading = add_heading( client.m_page, section, client.m_section_label );
-				heading.m_seg         = seg;
+				heading.m_seg         = slot.m_seg;
 				heading.m_client      = true;
 			}
 
-			option_row_t& row = add_row( static_cast< std::int32_t >( client_row_base + index ), client.m_page,
-			                             section );
-			row.m_seg         = seg;
-			row.m_client      = true;
+			const std::size_t option = client_row_base + index;
+			option_row_t&     row    = add_row( static_cast< std::int32_t >( option ), client.m_page, section );
+			row.m_seg                = slot.m_seg;
+			row.m_client             = true;
 			copy_text( row.m_label, client.m_label );
 			copy_text( row.m_description, client.m_description );
 		}
 	}
 
-	// the page's own rows after the split are the page's second part, and
-	// every page's rows go in order: its first part, the client's rows
-	// that join it, the second part, the rest of the client's.
+	// the page's own rows after the split are the page's second part, and every page's rows go in
+	// order: its first part, the client's rows that join it, the second part, the rest of the client's.
 	void GameOptionsModel::order_rows( const client_joins_t& joins ) {
 		for( std::size_t index = 0; index < m_count; ++index ) {
-			option_row_t& row = m_rows[ index ];
-			if( !row.m_client && joins.m_split[ row.m_page ] >= 0 && row.m_section > joins.m_split[ row.m_page ] )
+			option_row_t&      row   = m_rows[ index ];
+			const std::int32_t split = joins.m_split[ row.m_page ];
+			if( !row.m_client && split >= 0 && row.m_section > split )
 				row.m_seg = 1;
 		}
 
-		std::stable_sort( m_rows.begin( ), m_rows.begin( ) + static_cast< std::ptrdiff_t >( m_count ),
-		                  []( const option_row_t& left, const option_row_t& right ) {
-			                  return left.m_page != right.m_page ? left.m_page < right.m_page
-			                                                     : left.m_seg * 2 + ( left.m_client ? 1 : 0 ) <
-			                                                           right.m_seg * 2 + ( right.m_client ? 1 : 0 );
-		                  } );
+		const auto part_of  = []( const option_row_t& row ) { return row.m_seg * 2 + ( row.m_client ? 1 : 0 ); };
+		const auto in_order = [ part_of ]( const option_row_t& left, const option_row_t& right ) {
+			return left.m_page != right.m_page ? left.m_page < right.m_page : part_of( left ) < part_of( right );
+		};
+		std::stable_sort( m_rows.begin( ), m_rows.begin( ) + static_cast< std::ptrdiff_t >( m_count ), in_order );
 	}
 }
