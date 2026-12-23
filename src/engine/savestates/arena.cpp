@@ -482,8 +482,10 @@ namespace p2sr::savestates::arena {
 			std::uint32_t own_second{ };
 			mapping( block_size( entry ), own_first, own_second );
 
-			const bool is_free = ( entry->m_size_flags & flag_free ) != 0;
-			return is_free && own_first == first && own_second == second && links( entry )->m_previous == previous;
+			const bool is_free   = ( entry->m_size_flags & flag_free ) != 0;
+			const bool own_class = own_first == first && own_second == second;
+
+			return is_free && own_class && links( entry )->m_previous == previous;
 		}
 
 		// walk every free list, counting the entries. more of them than free

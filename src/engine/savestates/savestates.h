@@ -52,7 +52,8 @@ namespace p2sr::savestates {
 		sdk::IEngineSound*   m_engine_sound;  // every sound stopped before a load
 		sdk::IInputSystem*   m_input_system;  // its keys let go after a load without m_held_input
 
-		// the player's held input, which a load leaves as it is (engine/held_input.h); none: the keys go up after a load instead.
+		// the player's held input, which a load leaves as it is. none: the
+		// keys go up after a load instead.
 		const kept_span_t* m_held_input;
 		std::size_t        m_held_input_count;
 	};
