@@ -7,6 +7,7 @@
 #include "feature_table.h"
 #include "game_state.h"
 #include "practice_logic.h"
+#include "run/route_line.h"
 #include "run/timer.h"
 
 #include <array>
@@ -109,8 +110,9 @@ namespace p2sr::practice {
 
 		// what comes back with an instant savestate besides the game; null leaves
 		// that part as it is.
-		timer::Timer*      m_timer;
-		triggers::Matcher* m_triggers;
+		timer::Timer*          m_timer;
+		triggers::Matcher*     m_triggers;
+		route_line::RouteLine* m_route_line;
 
 		void* m_context;
 
@@ -284,11 +286,12 @@ namespace p2sr::practice {
 		// choices; read from disk, so only on a map load or an action.
 		void refresh_zones( const char* map );
 
-		// what is kept with each instant savestate: its map, timer and split triggers.
+		// what is kept with each instant savestate: its map, timer, split triggers and place on the route line.
 		struct instant_slot_t {
 			char                          m_map[ max_map_name ];
 			timer::timer_snapshot_t       m_timer;
 			triggers::Matcher::progress_t m_triggers;
+			route_line::place_t           m_route_place;
 		};
 
 		void keep_with_savestate( instant_slot_t& kept );

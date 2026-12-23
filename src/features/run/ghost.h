@@ -7,6 +7,7 @@
 #include "robot.h"
 #include "store.h"
 #include "ticks.h"
+#include "run/route.h"
 #include "run/timer.h"
 #include "world/world_draw.h"
 
@@ -233,17 +234,25 @@ namespace p2sr::ghost {
 		// why there is none.
 		void status( char* buffer, std::size_t size ) const noexcept;
 
+		// why there is no run to race.
+		void why_missing( char* buffer, std::size_t size ) const noexcept;
+
 		// the run the ghost races now.
 		race_t race( ) const noexcept {
 			return m_race;
 		}
 
-		// the run the ghost races, while ghost_ready( ).
-		const std::vector< sample_t >& samples( ) const noexcept {
-			return m_ghost;
+		// the robot the player controls, whose ghost races.
+		robot_t robot( ) const noexcept {
+			return m_robot;
 		}
 
-		// moves with each new run in samples( ).
+		// the way of the run the ghost races, for the route line; null while there is none.
+		const route_line::route_t* route( ) const noexcept {
+			return m_ghost_ready && !m_route.m_corners.empty( ) ? &m_route : nullptr;
+		}
+
+		// moves with each new route( ).
 		std::uint32_t run_revision( ) const noexcept {
 			return m_run_revision;
 		}
@@ -257,6 +266,9 @@ namespace p2sr::ghost {
 		std::size_t ghost_samples( ) const noexcept {
 			return m_ghost.size( );
 		}
+
+		// how long the attempt has run, in ticks: the timer's time, which the splits use too. 0 outside one.
+		std::int32_t attempt_ticks( const game_state_t& state ) const noexcept;
 
 		std::size_t recorded_samples( ) const noexcept {
 			return m_record.size( );
@@ -283,13 +295,15 @@ namespace p2sr::ghost {
 		struct job_t {
 			bool                    m_write{ };
 			bool                    m_demo{ };   // load: a board run's demo, not a ghost file
+			bool                    m_races{ };  // write: the run races now, so its route is needed too
 			race_t                  m_race{ };   // load: the run it is
 			robot_t                 m_robot{ };  // load: whose run of a coop demo races
 			std::string             m_path;
 			ghost_header_t          m_header;
 			std::vector< sample_t > m_samples;    // write: the samples; load: the result
-			std::string             m_error;      // load: why it failed; empty when it read
-			std::uint32_t           m_serial{ };  // load: taken only while it is still the newest
+			route_line::route_t     m_route;      // the result's way
+			std::string             m_error;      // why it failed; empty when it didn't
+			std::uint32_t           m_serial{ };  // the result is taken only while it is still the newest
 		};
 
 		void on_map_loaded( const map_loaded_event_t& event );
@@ -303,6 +317,7 @@ namespace p2sr::ghost {
 		void work( );
 		void post( job_t&& job );
 		void take_loaded( );
+		void take_route( ) noexcept;
 		void load_file( );
 
 		// the worker's jobs: a ghost file written or read, a board run's demo into job's samples. m_error
@@ -354,6 +369,7 @@ namespace p2sr::ghost {
 		std::vector< sample_t > m_ghost;
 		ghost_header_t          m_ghost_header{ };
 		bool                    m_ghost_ready{ };
+		route_line::route_t     m_route;
 		std::uint32_t           m_run_revision{ };
 		std::size_t             m_cursor{ };
 		std::uint32_t           m_drawn{ };

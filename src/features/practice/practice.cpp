@@ -314,7 +314,7 @@ namespace p2sr::practice {
 		say( m_instant_print, m_instant_print_context, line );
 	}
 
-	// the attempt and the split triggers as they are at the copy.
+	// the attempt, the split triggers and the place on the route line as they are at the copy.
 	void Practice::keep_with_savestate( instant_slot_t& kept ) {
 		copy_text( kept.m_map, m_sources.m_state->m_map );
 
@@ -325,6 +325,10 @@ namespace p2sr::practice {
 		kept.m_triggers = triggers::Matcher::progress_t{ };
 		if( m_sources.m_triggers )
 			m_sources.m_triggers->save_progress( kept.m_triggers );
+
+		kept.m_route_place = route_line::place_t{ };
+		if( m_sources.m_route_line )
+			kept.m_route_place = m_sources.m_route_line->save_place( );
 	}
 
 	void Practice::bring_back( const instant_slot_t& kept ) {
@@ -333,6 +337,9 @@ namespace p2sr::practice {
 
 		if( m_sources.m_triggers )
 			m_sources.m_triggers->restore_progress( kept.m_triggers );
+
+		if( m_sources.m_route_line )
+			m_sources.m_route_line->restore_place( kept.m_route_place );
 	}
 
 	bool Practice::request_instant( bool load, std::size_t slot, print_fn_t print, void* context ) {

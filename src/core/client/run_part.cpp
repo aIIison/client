@@ -257,8 +257,7 @@ namespace p2sr {
 		WorldDraw* draw      = game.m_screen_lines ? &game.m_engine.world_draw( ) : nullptr;
 		const bool installed = m_route_line.install( m_client->events( ), m_ghost, draw );
 
-		m_client->require( feature_t::route_line, installed,
-		                   "route_line couldn't start: no memory for its route or no room for its listeners" );
+		m_client->require( feature_t::route_line, installed, "route_line couldn't start: no room for its listeners" );
 	}
 
 	// the boards' answer about a run's demo, as the ghost knows it.

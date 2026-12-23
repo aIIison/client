@@ -20,6 +20,11 @@ namespace p2sr {
 		constexpr float       focus_fill{ 1.6f };      // the focused zone's faces, times as opaque
 		constexpr std::size_t dot_points{ 16 };        // a handle's outline
 
+		// a ribbon is gone this far in front of the camera, in units, and whole from there: one that runs through the
+		// player's eyes would cover the screen.
+		constexpr float ribbon_gone{ 24.0f };
+		constexpr float ribbon_whole{ 72.0f };
+
 		// how shapes fade with distance: a zone goes down to half its strength at 5000 units, a label is gone there (a
 		// chamber is a few thousand across).
 		float box_fade( float depth ) noexcept {
@@ -36,6 +41,12 @@ namespace p2sr {
 
 		shape_vertex_t flat_vertex( float x, float y, float depth, std::uint32_t colour ) noexcept {
 			return { x, y, depth, colour, 0.0f, 0.0f };
+		}
+
+		// a ribbon's colour at a distance in front of the camera.
+		std::uint32_t near_colour( std::uint32_t colour, float distance ) noexcept {
+			const float strength = ( distance - ribbon_gone ) / ( ribbon_whole - ribbon_gone );
+			return scale_alpha( colour, std::clamp( strength, 0.0f, 1.0f ) );
 		}
 
 		// how far a world point is in front of the camera: the view matrix's last row times the point.
@@ -223,8 +234,9 @@ namespace p2sr {
 	}
 
 	bool WorldDraw::add_ribbon( draw_layer_t layer, const vector_t& from, const vector_t& to, float from_width,
-	                            float to_width, std::uint32_t from_colour, std::uint32_t to_colour ) noexcept {
-		shape_t* shape = add( shape_kind_t::ribbon, layer, 0, from_colour, to_colour );
+	                            float to_width, std::uint32_t from_colour, std::uint32_t to_colour,
+	                            std::uint8_t slot ) noexcept {
+		shape_t* shape = add( shape_kind_t::ribbon, layer, 0, from_colour, to_colour, slot );
 		if( !shape )
 			return false;
 
@@ -604,7 +616,7 @@ namespace p2sr {
 		// its ends' depths, and how near the camera one may be: a little more than circle( ) needs.
 		const float from    = in_front( m_view, shape.m_a );
 		const float to      = in_front( m_view, shape.m_b );
-		const float nearest = std::fmax( m_near, std::fmax( from_half, to_half ) ) * 1.01f;
+		const float nearest = std::fmax( std::fmax( m_near, ribbon_gone ), std::fmax( from_half, to_half ) ) * 1.01f;
 		if( from < nearest && to < nearest )
 			return false;
 
@@ -634,11 +646,34 @@ namespace p2sr {
 		const bool    joins_previous = before && ribbon_part( *before, previous );
 		const bool    joins_next     = after && ribbon_part( *after, next );
 
-		// the colours where its shown part begins and ends.
-		const std::uint32_t from = mix_colour( start, end, part.m_first );
-		const std::uint32_t to   = mix_colour( start, end, part.m_last );
-		add_ribbon_triangles( m_sink, part, joins_previous ? &previous : nullptr, joins_next ? &next : nullptr, from,
-		                      to );
+		const ribbon_part_t* joins_from = joins_previous ? &previous : nullptr;
+		const ribbon_part_t* joins_to   = joins_next ? &next : nullptr;
+
+		// its colours at its shown part's ends.
+		const float         from_depth = in_front( m_view, shape.m_a );
+		const float         to_depth   = in_front( m_view, shape.m_b );
+		const std::uint32_t from       = near_colour( mix_colour( start, end, part.m_first ),
+		                                              from_depth + ( to_depth - from_depth ) * part.m_first );
+		const std::uint32_t to         = near_colour( mix_colour( start, end, part.m_last ),
+		                                              from_depth + ( to_depth - from_depth ) * part.m_last );
+
+		// where along it it gets whole, if it does.
+		const float whole = from_depth == to_depth ? 0.0f : ( ribbon_whole - from_depth ) / ( to_depth - from_depth );
+		screen_circle_t middle{ };
+		const float     half = ( shape.m_size_a + ( shape.m_size_b - shape.m_size_a ) * whole ) * 0.5f;
+		if( whole <= part.m_first || whole >= part.m_last ||
+		    !circle( between( shape.m_a, shape.m_b, whole ), half, middle ) ) {
+			add_ribbon_triangles( m_sink, part, joins_from, joins_to, from, to );
+			return;
+		}
+
+		// in two there, so that only the near one is weaker.
+		const std::uint32_t whole_colour = mix_colour( start, end, whole );
+		ribbon_part_t       rest         = part;
+		part.m_to                        = middle;
+		rest.m_from                      = middle;
+		add_ribbon_triangles( m_sink, part, joins_from, nullptr, from, whole_colour );
+		add_ribbon_triangles( m_sink, rest, nullptr, joins_to, whole_colour, to );
 	}
 
 	void WorldDraw::projection_t::move_to_area( ) noexcept {
@@ -697,7 +732,10 @@ namespace p2sr {
 	}
 
 	void WorldDraw::draw( projection_t& to, std::size_t index ) const noexcept {
+		// one kept to a slot shows in that slot's view only.
 		const shape_t& shape = m_shapes[ index ];
+		if( shape.m_slot != every_slot && shape.m_slot != m_slot )
+			return;
 
 		// its own fade within its layer's.
 		const float alpha = overlay::ease_out( shape.m_shown ) *
@@ -729,10 +767,7 @@ namespace p2sr {
 			to.add_capsule( shape, faded, faded_b );
 			break;
 		case shape_kind_t::screen_rect:
-			// one kept to a slot shows in that slot's view only.
-			if( shape.m_slot == every_slot || shape.m_slot == m_slot )
-				to.add_screen_rect( shape, colour, alpha );
-
+			to.add_screen_rect( shape, colour, alpha );
 			break;
 		case shape_kind_t::ribbon:
 			to.add_ribbon( shape, index > 0 && joined( index - 1 ) ? &m_shapes[ index - 1 ] : nullptr,

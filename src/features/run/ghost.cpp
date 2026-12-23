@@ -130,20 +130,25 @@ namespace p2sr::ghost {
 				m_busy = true;
 			}
 
-			if( job.m_write ) {
+			if( job.m_write )
 				save_ghost( job );
+			else if( job.m_demo )
+				read_demo( job );
+			else
+				load_ghost( job );
+
+			// a run that races has its way made here, never on the game thread.
+			const bool races = !job.m_write || job.m_races;
+			if( races )
+				build_route( job.m_samples.data( ), job.m_samples.size( ), job.m_route );
+
+			if( job.m_write && !job.m_error.empty( ) ) {
 				const std::lock_guard lock{ m_mutex };
-
-				if( !job.m_error.empty( ) )
-					copy_text( m_problem, job.m_error.c_str( ) );
+				copy_text( m_problem, job.m_error.c_str( ) );
 			}
-			else {
-				if( job.m_demo )
-					read_demo( job );
-				else
-					load_ghost( job );
 
-				// the game thread takes it from here (take_loaded).
+			// the game thread takes it from here (take_loaded).
+			if( races ) {
 				const std::lock_guard lock{ m_mutex };
 				m_loaded = std::move( job );
 				m_load_done.store( true, std::memory_order_release );
@@ -231,17 +236,25 @@ namespace p2sr::ghost {
 		if( m_loaded.m_path.empty( ) || m_loaded.m_serial != m_load_serial.load( std::memory_order_relaxed ) )
 			return;
 
-		if( !m_loaded.m_error.empty( ) )
+		// a new PB races already: only its way was missing.
+		if( m_loaded.m_write )
+			take_route( );
+		else if( !m_loaded.m_error.empty( ) )
 			copy_text( m_problem, m_loaded.m_error.c_str( ) );
 		else if( !m_loaded.m_samples.empty( ) && m_loaded.m_samples.size( ) <= m_ghost.capacity( ) ) {
 			m_ghost.assign( m_loaded.m_samples.begin( ), m_loaded.m_samples.end( ) );
 			m_ghost_header = m_loaded.m_header;
 			m_ghost_ready  = true;
 			m_cursor       = 0;
-			++m_run_revision;
+			take_route( );
 		}
 
 		m_loaded = { };
+	}
+
+	void Ghost::take_route( ) noexcept {
+		std::swap( m_route, m_loaded.m_route );
+		++m_run_revision;
 	}
 
 	void Ghost::flush( ) {
@@ -272,6 +285,7 @@ namespace p2sr::ghost {
 	// before; the problem was too.
 	void Ghost::drop( ) noexcept {
 		m_ghost_ready = false;
+		m_route.m_corners.clear( );
 		m_demo_path.clear( );
 		m_load_serial.fetch_add( 1, std::memory_order_relaxed );
 		const std::lock_guard lock{ m_mutex };
@@ -420,6 +434,7 @@ namespace p2sr::ghost {
 		// once per PB, not per frame: the write gets its own copy.
 		job_t job;
 		job.m_write  = true;
+		job.m_races  = races;
 		job.m_path   = ghost_path( m_user_data.c_str( ), m_map, timer::cm_category, m_robot );
 		job.m_header = header;
 
@@ -429,6 +444,10 @@ namespace p2sr::ghost {
 			const std::lock_guard lock{ m_mutex };
 			copy_text( m_problem, "the new PB's ghost couldn't be saved: out of memory" );
 		}
+
+		// a load still on its way is older than a PB that races.
+		if( races )
+			job.m_serial = m_load_serial.fetch_add( 1, std::memory_order_relaxed ) + 1;
 
 		if( !job.m_samples.empty( ) )
 			post( std::move( job ) );
@@ -446,10 +465,6 @@ namespace p2sr::ghost {
 		m_cursor       = 0;
 		m_race         = race_t::local_pb;
 		m_demo_path.clear( );
-		++m_run_revision;
-
-		// a load still on its way is older than this PB.
-		m_load_serial.fetch_add( 1, std::memory_order_relaxed );
 	}
 
 	void Ghost::on_restart( const restart_event_t& ) {
@@ -487,15 +502,16 @@ namespace p2sr::ghost {
 
 		// which run races: worked out again only when the timer's comparison or PB or a board demo moved. a ghost
 		// racing now keeps racing to the end of the attempt; one still missing (its demo was downloading) joins the
-		// attempt as soon as it is there.
+		// attempt as soon as it is there. with the route line on, in Practice, both change at once.
 		const std::uint32_t board_revision =
 		    m_sources.m_board_revision ? m_sources.m_board_revision( m_sources.m_context ) : 0;
 		const std::uint32_t timer_revision = m_sources.m_timer ? m_sources.m_timer->revision( ) : 0;
 
-		const bool racing = m_recording && m_ghost_ready;
-		const bool moved  = board_revision != m_board_revision || timer_revision != m_timer_revision;
+		const bool route_shows = m_needed.load( std::memory_order_relaxed ) && m_practice_mode;
+		const bool stays       = m_recording && m_ghost_ready && !route_shows;
+		const bool moved       = board_revision != m_board_revision || timer_revision != m_timer_revision;
 
-		if( !racing && moved ) {
+		if( !stays && moved ) {
 			m_board_revision = board_revision;
 			m_timer_revision = timer_revision;
 			pick_ghost( );
@@ -506,10 +522,16 @@ namespace p2sr::ghost {
 
 	// ---- each frame -------------------------------------------------------------------
 
+	std::int32_t Ghost::attempt_ticks( const game_state_t& state ) const noexcept {
+		// a coop guest's starts at the host's tick, a savestate takes it back, and a watched demo's run seeks.
+		const timer::Timer* timer = m_sources.m_timer;
+		if( timer && timer->state( ) == timer::timer_state_t::running )
+			return timer->ticks( );
+
+		return m_recording ? state.m_tick - m_start_tick : 0;
+	}
+
 	void Ghost::frame( const game_state_t& state, float frame_time ) {
-		// the timer's time, which the splits use too: a coop guest's starts at
-		// the host's tick, a savestate takes it back, and a watched demo's run
-		// seeks.
 		const timer::Timer* timer    = m_sources.m_timer;
 		const bool          counting = timer && timer->state( ) == timer::timer_state_t::running;
 		if( !m_recording && !( counting && timer->watching( ) ) ) {
@@ -517,7 +539,7 @@ namespace p2sr::ghost {
 			return;
 		}
 
-		const std::int32_t tick = counting ? timer->ticks( ) : state.m_tick - m_start_tick;
+		const std::int32_t tick = attempt_ticks( state );
 
 		if( m_recording )
 			record( state, tick );
@@ -647,20 +669,37 @@ namespace p2sr::ghost {
 		m_clock    = -1.0e9;
 	}
 
+	void Ghost::why_missing( char* buffer, std::size_t size ) const noexcept {
+		// the last load's problem; the worker writes it.
+		{
+			const std::lock_guard lock{ m_mutex };
+			if( m_problem[ 0 ] ) {
+				std::snprintf( buffer, size, "%s", m_problem );
+				return;
+			}
+		}
+
+		// "no orange ghost": coop has one of each.
+		const char* robot = robot_name( m_robot );
+		const char* space = robot[ 0 ] ? " " : "";
+		const char* map   = m_map[ 0 ] ? m_map : "this map";
+
+		if( m_race != race_t::world_record && m_race != race_t::board_run ) {
+			std::snprintf( buffer, size, "no %s%sghost for %s yet", robot, space, map );
+			return;
+		}
+
+		// the compared run's demo isn't there (yet).
+		static constexpr const char* reasons[]{ "the boards don't know the run yet", "its demo is downloading",
+		                                        "its demo is loading", "it has no demo on the board",
+		                                        "its demo couldn't be downloaded" };
+		std::snprintf( buffer, size, "no %s%s%s ghost for %s: %s", robot, space, race_label( m_race ), map,
+		               reasons[ static_cast< std::size_t >( m_demo_state ) ] );
+	}
+
 	void Ghost::status( char* buffer, std::size_t size ) const noexcept {
 		if( !buffer || size == 0 )
 			return;
-
-		// the worker writes the problem, so take a copy.
-		char problem[ sizeof( m_problem ) ]{ };
-		{
-			std::lock_guard lock{ m_mutex };
-			copy_text( problem, m_problem );
-		}
-
-		// "blue PB ghost", "no orange ghost": coop has one of each.
-		const char* robot = robot_name( m_robot );
-		const char* space = robot[ 0 ] ? " " : "";
 
 		// where it is, while it shows.
 		char drawing[ 160 ]{ };
@@ -680,29 +719,32 @@ namespace p2sr::ghost {
 			               apart, m_modelled ? ", as the player model" : ", as the figure" );
 		}
 
-		// what races, or why nothing does.
-		if( !m_enabled.load( std::memory_order_relaxed ) )
+		if( !m_enabled.load( std::memory_order_relaxed ) ) {
 			std::snprintf( buffer, size, "off" );
-		else if( problem[ 0 ] )
-			std::snprintf( buffer, size, "%s%s", problem, drawing );
-		else if( m_ghost_ready ) {
-			static constexpr const char* sources[]{ "", ", from your board run's demo", ", from the WR's demo",
-			                                        ", from the board run's demo" };
-			std::snprintf( buffer, size, "%s%s%s ghost for %s, %u samples, %d ticks%s%s", robot, space,
-			               race_label( m_race ), m_ghost_header.m_map, static_cast< unsigned >( m_ghost.size( ) ),
-			               static_cast< int >( m_ghost_header.m_ticks ),
-			               sources[ static_cast< std::size_t >( m_race ) ], drawing );
+			return;
 		}
-		else if( m_race == race_t::world_record || m_race == race_t::board_run ) {
-			// the compared run's demo isn't there (yet).
-			static constexpr const char* reasons[]{ "the boards don't know the run yet", "its demo is downloading",
-			                                        "its demo is loading", "it has no demo on the board",
-			                                        "its demo couldn't be downloaded" };
-			std::snprintf( buffer, size, "no %s%s%s ghost for %s: %s", robot, space, race_label( m_race ),
-			               m_map[ 0 ] ? m_map : "this map", reasons[ static_cast< std::size_t >( m_demo_state ) ] );
+
+		// why nothing races, or what went wrong with the last load or write.
+		bool problem{ };
+		{
+			const std::lock_guard lock{ m_mutex };
+			problem = m_problem[ 0 ] != '\0';
 		}
-		else
-			std::snprintf( buffer, size, "no %s%sghost for %s yet%s", robot, space, m_map[ 0 ] ? m_map : "this map",
-			               drawing );
+
+		if( problem || !m_ghost_ready ) {
+			char missing[ 200 ];
+			why_missing( missing, sizeof( missing ) );
+			std::snprintf( buffer, size, "%s%s", missing, drawing );
+			return;
+		}
+
+		// "blue PB ghost": coop has one of each.
+		static constexpr const char* sources[]{ "", ", from your board run's demo", ", from the WR's demo",
+		                                        ", from the board run's demo" };
+		const char*                  robot = robot_name( m_robot );
+		std::snprintf( buffer, size, "%s%s%s ghost for %s, %u samples, %d ticks%s%s", robot, robot[ 0 ] ? " " : "",
+		               race_label( m_race ), m_ghost_header.m_map, static_cast< unsigned >( m_ghost.size( ) ),
+		               static_cast< int >( m_ghost_header.m_ticks ), sources[ static_cast< std::size_t >( m_race ) ],
+		               drawing );
 	}
 }

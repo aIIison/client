@@ -256,10 +256,15 @@ namespace p2sr {
 			             default_model ? "; with the game's own model, the player's isn't known" : "" );
 
 			// the route line.
-			const route_line::RouteLine& route = client.run( ).m_route_line;
+			char       route[ 240 ]{ "0 shapes: off" };
+			const bool route_on = client.feature( feature_t::route_line ) != 0;
 
-			output.line( "[p2sr]   route line: %u shapes, from tick %.0f of the run",
-			             static_cast< unsigned >( route.shapes( ) ), static_cast< double >( route.tick( ) ) );
+			if( client.feature_active( feature_t::route_line ) )
+				client.run( ).m_route_line.status( route, sizeof( route ) );
+			else if( route_on )
+				copy_text( route, "0 shapes: off in Run mode" );
+
+			output.line( "[p2sr]   route line: %s", route );
 
 			// the menu cursor.
 			char cursor[ 160 ];

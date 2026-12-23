@@ -115,9 +115,9 @@ namespace p2sr {
 		Client* m_client{ };
 
 		timer::Timer           m_timer;
-		attempts::SessionStats m_attempts;  // this session's attempts, for the HUD and the CM browser
-		restart::Restart       m_restart;   // p2sr_restart and auto-restart
-		ghost::Ghost           m_ghost;     // the ghost of the compared run; reads the timer
+		attempts::SessionStats m_attempts;    // this session's attempts, for the HUD and the CM browser
+		restart::Restart       m_restart;     // p2sr_restart and auto-restart
+		ghost::Ghost           m_ghost;       // the ghost of the compared run; reads the timer
 		route_line::RouteLine  m_route_line;  // where the compared run goes next; reads the ghost
 
 		// the game's own leaderboard upload, kept from a finish that doesn't count.

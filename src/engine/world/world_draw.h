@@ -86,11 +86,11 @@ namespace p2sr {
 		bool add_capsule( draw_layer_t layer, const vector_t& a, const vector_t& b, float radius, std::uint32_t fill,
 		                  std::uint32_t rim ) noexcept;
 
-		// a soft ribbon from one point to another, facing the camera: brightest along its middle and fading out
-		// to its sides, from_width and to_width units across and coloured from_colour to to_colour along it. what is
-		// behind the camera isn't drawn. one added right after another, from where that one ends, joins it at the bend.
+		// a soft ribbon facing the camera, clear at its sides; its widths are in units. it fades out right in front of
+		// the camera. one added right after another, from where that one ends, joins it at the bend. slot is as for a
+		// screen rect.
 		bool add_ribbon( draw_layer_t layer, const vector_t& from, const vector_t& to, float from_width, float to_width,
-		                 std::uint32_t from_colour, std::uint32_t to_colour ) noexcept;
+		                 std::uint32_t from_colour, std::uint32_t to_colour, std::uint8_t slot = every_slot ) noexcept;
 
 		// a rect on the screen, filled with colour and never hidden by the scene. a pixel it covers in part gets that
 		// part of its colour (cover_spans). rects are drawn in the order added. slot keeps it to that split-screen
@@ -160,7 +160,7 @@ namespace p2sr {
 			float         m_size_a;    // capsule: the radius; ribbon: the width at from; dot: the radius
 			float         m_size_b;    // ribbon: the width at to
 			std::uint32_t m_key;
-			std::uint8_t  m_slot;   // screen rect: the slot whose view shows it, or every_slot
+			std::uint8_t  m_slot;   // screen rect, ribbon: the slot whose view shows it, or every_slot
 			float         m_shown;  // 0 to 1: how far it has faded in
 			float         m_tween;  // 0 to 1: how far from the from colours to its own
 			std::uint32_t m_from;
