@@ -92,7 +92,7 @@ namespace p2sr {
 	}
 
 	bool PlayerModel::install( const portal2_modules_t& modules, const game::engine_signatures_t& signatures,
-	                           const sdk::client_class_t* classes, sdk::IVModelInfoClient* model_info,
+	                           const sdk::ClientClass* classes, sdk::IVModelInfoClient* model_info,
 	                           sdk::IVModelRender* model_render, sdk::IMaterialSystem* material_system,
 	                           const char*& problem ) {
 		problem = nullptr;
@@ -125,10 +125,10 @@ namespace p2sr {
 			return false;
 		}
 
-		const sdk::client_class_t* animating = find_client_class( classes, "CBaseAnimating" );
-		const sdk::recv_table_t*   table     = animating ? animating->m_pRecvTable : nullptr;
-		m_model_index                        = recv_prop_offset( table, "m_nModelIndex" );
-		m_render_colour                      = recv_prop_offset( table, "m_clrRender" );
+		const sdk::ClientClass* animating = find_client_class( classes, "CBaseAnimating" );
+		const sdk::RecvTable*   table     = animating ? animating->m_pRecvTable : nullptr;
+		m_model_index                     = recv_prop_offset( table, "m_nModelIndex" );
+		m_render_colour                   = recv_prop_offset( table, "m_clrRender" );
 
 		m_pose_parameters = recv_prop_offset( table, "m_flPoseParameter" );
 		if( !m_model_index.known( ) || !m_render_colour.known( ) || !m_pose_parameters.known( ) ) {
@@ -231,10 +231,10 @@ namespace p2sr {
 		if( !m_entity || !models )
 			return false;
 
-		const utl_linked_list_t& list = models->m_TempEnts( );
-		const auto* nodes = reinterpret_cast< const utl_list_node_t< sdk::C_LocalTempEntity* >* >( list.m_memory );
-		for( std::uint16_t node = list.m_head; nodes && node != invalid_list_index; node = nodes[ node ].m_next ) {
-			if( nodes[ node ].m_element == m_entity )
+		const CUtlLinkedList& list = models->m_TempEnts( );
+		const auto* nodes = reinterpret_cast< const UtlLinkedListElem_t< sdk::C_LocalTempEntity* >* >( list.m_pMemory );
+		for( std::uint16_t node = list.m_Head; nodes && node != invalid_list_index; node = nodes[ node ].m_Next ) {
+			if( nodes[ node ].m_Element == m_entity )
 				return m_entity->die( ) == our_time;
 		}
 

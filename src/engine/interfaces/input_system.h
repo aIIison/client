@@ -8,7 +8,7 @@
 namespace p2sr::sdk {
 
 	// one thing the input system heard (InputEvent_t).
-	struct InputEvent {
+	struct InputEvent_t {
 		static constexpr int button_pressed{ 0 };
 		static constexpr int button_released{ 1 };
 		static constexpr int button_double_clicked{ 2 };
@@ -19,7 +19,7 @@ namespace p2sr::sdk {
 		int m_nData2;
 		int m_nData3;
 	};
-	static_assert( sizeof( InputEvent ) == 20 );
+	static_assert( sizeof( InputEvent_t ) == 20 );
 
 	// IInputSystem (InputSystemVersion001, inputsystem.dll). the slots are the
 	// same on Windows and Linux (docs/re/frontend.md, "Keys let go").
@@ -46,8 +46,8 @@ namespace p2sr::sdk {
 			return call_virtual< int >( this, event_count_slot );
 		}
 
-		const InputEvent* GetEventData( ) {
-			return call_virtual< const InputEvent* >( this, event_data_slot );
+		const InputEvent_t* GetEventData( ) {
+			return call_virtual< const InputEvent_t* >( this, event_data_slot );
 		}
 
 		// lets go of every button it holds down, each with a release event

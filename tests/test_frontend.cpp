@@ -125,7 +125,7 @@ namespace p2sr::tests {
 		}
 
 		// the client module's two commands as the engine's ICvar finds them
-		// (slot 13, FindCommand), with callbacks that count their calls.
+		// (slot 13, FindCommandBase), with callbacks that count their calls.
 		struct popup_cvar_t {
 			void**                     m_vmt;
 			static inline int          open_calls{ };
@@ -139,8 +139,8 @@ namespace p2sr::tests {
 				++show_calls;
 			}
 
-			static inline con_command_t open_command{ "leaderboard_open", "", &open };
-			static inline con_command_t show_command{ "+leaderboard", "", &show };
+			static inline ConCommand open_command{ "leaderboard_open", "", &open };
+			static inline ConCommand show_command{ "+leaderboard", "", &show };
 
 			static void* P2SR_THISCALL_HOOK Find( void* P2SR_EDX, const char* name ) {
 				if( std::strcmp( name, "leaderboard_open" ) == 0 )
@@ -205,22 +205,22 @@ namespace p2sr::tests {
 			    !popup.hooked( ) || !why.empty( ) )
 				return false;
 
-			con_command_t& open = popup_cvar_t::open_command;
-			con_command_t& show = popup_cvar_t::show_command;
-			open.m_callback( popup_command_t{ "leaderboard_open", "1", "0" }.command( ) );
-			show.m_callback( popup_command_t{ "+leaderboard", "4" }.command( ) );
+			ConCommand& open = popup_cvar_t::open_command;
+			ConCommand& show = popup_cvar_t::show_command;
+			open.m_fnCommandCallback( popup_command_t{ "leaderboard_open", "1", "0" }.command( ) );
+			show.m_fnCommandCallback( popup_command_t{ "+leaderboard", "4" }.command( ) );
 			const bool dropped = popup_cvar_t::open_calls == 0 && popup_cvar_t::show_calls == 0;
-			open.m_callback( popup_command_t{ "leaderboard_open", "0" }.command( ) );
-			show.m_callback( popup_command_t{ "-leaderboard" }.command( ) );
+			open.m_fnCommandCallback( popup_command_t{ "leaderboard_open", "0" }.command( ) );
+			show.m_fnCommandCallback( popup_command_t{ "-leaderboard" }.command( ) );
 			const bool closed = popup_cvar_t::open_calls == 1 && popup_cvar_t::show_calls == 1;
 			popup.set_enabled( false );
-			open.m_callback( popup_command_t{ "leaderboard_open", "1" }.command( ) );
-			show.m_callback( popup_command_t{ "+leaderboard", "4" }.command( ) );
+			open.m_fnCommandCallback( popup_command_t{ "leaderboard_open", "1" }.command( ) );
+			show.m_fnCommandCallback( popup_command_t{ "+leaderboard", "4" }.command( ) );
 			const bool off = popup_cvar_t::open_calls == 2 && popup_cvar_t::show_calls == 2;
 
 			popup.remove( );
-			const bool restored = open.m_callback == &popup_cvar_t::open && show.m_callback == &popup_cvar_t::show &&
-			                      !popup.hooked( );
+			const bool restored = open.m_fnCommandCallback == &popup_cvar_t::open &&
+			                      show.m_fnCommandCallback == &popup_cvar_t::show && !popup.hooked( );
 
 			return dropped && closed && off && restored;
 		}
@@ -233,9 +233,9 @@ namespace p2sr::tests {
 			popup_cvar_t cvar{ table };
 			auto*        engine_cvar = reinterpret_cast< sdk::ICvar* >( &cvar );
 
-			con_command_t& show = popup_cvar_t::show_command;
-			show.m_callback     = reinterpret_cast< con_command_t::callback_fn_t >(
-                reinterpret_cast< std::uintptr_t >( popup_cvar_t::not_code ) );
+			ConCommand& show         = popup_cvar_t::show_command;
+			show.m_fnCommandCallback = reinterpret_cast< ConCommand::FnCommandCallback_t >(
+			    reinterpret_cast< std::uintptr_t >( popup_cvar_t::not_code ) );
 			Events      events;
 			std::string why;
 			HideCmPopup popup;
@@ -246,10 +246,10 @@ namespace p2sr::tests {
 			const auto none    = []( void* ) -> sdk::ICvar* { return nullptr; };
 			const bool refused = popup.install( { &events, none, failed, nullptr, &why } ) &&
 			                     !popup.hook( engine_cvar ) && !popup.hooked( ) && !why.empty( ) &&
-			                     popup_cvar_t::open_command.m_callback == &popup_cvar_t::open;
+			                     popup_cvar_t::open_command.m_fnCommandCallback == &popup_cvar_t::open;
 			why.clear( );
-			const bool no_cvar = !popup.hook( nullptr ) && !why.empty( );
-			show.m_callback    = &popup_cvar_t::show;
+			const bool no_cvar       = !popup.hook( nullptr ) && !why.empty( );
+			show.m_fnCommandCallback = &popup_cvar_t::show;
 			popup.remove( );
 
 			return refused && no_cvar;
@@ -318,7 +318,7 @@ namespace p2sr::tests {
 				++calls;
 			}
 
-			static inline con_command_t command{ "map", "", &map };
+			static inline ConCommand command{ "map", "", &map };
 
 			static void* P2SR_THISCALL_HOOK Find( void* P2SR_EDX, const char* name ) {
 				return std::strcmp( name, "map" ) == 0 ? &command : nullptr;
@@ -382,22 +382,22 @@ namespace p2sr::tests {
 			if( !wrap.install( sources ) || !wrap.hook( reinterpret_cast< sdk::ICvar* >( &cvar ) ) )
 				return false;
 
-			con_command_t& map = map_cvar_t::command;
-			map.m_callback( popup_command_t{ "map", "sp_a1_intro4" }.command( ) );
+			ConCommand& map = map_cvar_t::command;
+			map.m_fnCommandCallback( popup_command_t{ "map", "sp_a1_intro4" }.command( ) );
 			const bool forwarded = map_cvar_t::calls == 0 && engine.m_commands.size( ) == 1 &&
 			                       engine.m_commands[ 0 ] == "disconnect; map sp_a1_intro4" && wrap.forwarded( ) == 1;
 
 			// the forwarded map, while the snapshot still says challenge mode.
-			map.m_callback( popup_command_t{ "map", "sp_a1_intro4" }.command( ) );
+			map.m_fnCommandCallback( popup_command_t{ "map", "sp_a1_intro4" }.command( ) );
 			const bool through = map_cvar_t::calls == 1 && engine.m_commands.size( ) == 1;
 
 			// outside challenge mode it runs as it was.
 			engine.m_state.m_challenge_mode = false;
-			map.m_callback( popup_command_t{ "map", "sp_a1_intro5" }.command( ) );
+			map.m_fnCommandCallback( popup_command_t{ "map", "sp_a1_intro5" }.command( ) );
 			const bool plain = map_cvar_t::calls == 2 && engine.m_commands.size( ) == 1;
 			wrap.remove( );
 
-			return forwarded && through && plain && map.m_callback == &map_cvar_t::map;
+			return forwarded && through && plain && map.m_fnCommandCallback == &map_cvar_t::map;
 		}
 
 		// the menu cursor's four input stack calls as the game's object gets them: each slot

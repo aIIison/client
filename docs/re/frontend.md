@@ -558,7 +558,7 @@ files on this host.
 
 The game's own challenge mode stats popups are opened by two console commands of the client
 module, which the server sends. `hide_cm_popup` wraps both commands' callbacks through
-`VEngineCvar007` (`FindCommand`, then swapping `ConCommand::m_fnCommandCallback`; layout in
+`VEngineCvar007` (`FindCommandBase`, then swapping `ConCommand::m_fnCommandCallback`; layout in
 `engine/console_commands.h`). There's no byte signature and no hook in code, and nothing
 OS-specific: the same names exist on both OSes.
 

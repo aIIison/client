@@ -84,7 +84,7 @@ and it hooks two VMT slots.
 - **Function:** `RegisterConCommand` (`0x10006480`): a new command base's `m_pNext` (`+4`)
   takes the old head at `this+0x30`, and the base becomes the head. So `CCvar+0x30` is the head
   of a singly linked list of every registered command and variable, linked through `+4`, the
-  `con_command_base_t` layout `src/engine/console_commands.h` already uses.
+  `ConCommandBase` layout `src/engine/console_commands.h` already uses.
 - **Used by:** `engine_signatures_t::cvar_command_list` (`0x30` on Windows),
   `src/engine/console_capture.cpp: visit_console_commands`, which walks it (at most 32768
   entries) when the console opens, for completion.
@@ -92,7 +92,7 @@ and it hooks two VMT slots.
 - **Signature (Linux):** offset `0x30` (#287). `libvstdlib.so`'s slot 9 (`0x136b0`) hands a
   new base to `0x133c0`, which stores the old head at `CCvar+0x30` (`a1[12]`) in the base's
   `+4` and makes the base the head. The base's `+8` (registered), `+0x10` (help) and `+0x14`
-  (flags) match `con_command_base_t`, so the walk reads the same fields.
+  (flags) match `ConCommandBase`, so the walk reads the same fields.
 - **How found:** slot 9 (`RegisterConCommand`) of the `CCvar` vtable.
 - **Evidence:** `procedure_pseudo_code` ev_c3996d7994de.
 - **Confidence:** observed (Windows).
@@ -106,22 +106,22 @@ and it hooks two VMT slots.
   module that registers commands.
 - **Function:** the `ConCommand` constructor `0x10278690` (a `thiscall`: name, command
   function, help, flags, completion function). It stores the completion function at `+0x1c`
-  (`m_completion_callback`) and sets the flags byte at `+0x20` (`m_callback_flags`) to
+  (`m_fnCompletionCallback`) and sets the flags byte at `+0x20` (`m_callback_flags`) to
   `old & 0xFA | 2 | (completion != 0)`: bit `0x01` is "has a completion function", bit `0x02`
   "the command function takes a `CCommand`", and this constructor clears bit `0x04`, which
   marks the callbacks as interfaces instead of functions.
 - **Seen:** `changelevel` (`0x103370f0`, completion `0x1019e4b0`) and `playdemo`
   (`0x1032e930`, completion `0x1007cf00`) register through it. `playdemo`'s completion is
-  `int __cdecl( const char* partial, char ( * )[ 64 ] )`, as `con_command_t` declares it: it
+  `int __cdecl( const char* partial, char ( * )[ 64 ] )`, as `ConCommand` declares it: it
   gets the whole typed line and writes whole suggested lines.
 - **Used by:** `src/engine/console_capture.cpp: visit_command_arguments`, for the console's
   argument completion. It finds the first word with `FindVar` (null: not a variable) and
-  `FindCommand` (slot 13), and calls the completion function only when bit `0x01` is set,
+  `FindCommandBase` (slot 13), and calls the completion function only when bit `0x01` is set,
   bit `0x04` is clear and the pointer isn't null. At most `completion_max_items` (64) lines of
   64 bytes; each is cut at its last byte.
-- **Signature (Windows):** the `con_command_t` layout (`static_assert` size 36) and
+- **Signature (Windows):** the `ConCommand` layout (`static_assert` size 36) and
   `callback_interface` (`0x04`); no new address.
-- **Signature (Linux):** the same `con_command_t` layout, which the client already uses to
+- **Signature (Linux):** the same `ConCommand` layout, which the client already uses to
   register its own commands on Linux. No Linux-only value is added.
 - **How found:** IDA on a copy of the installed `engine.dll`: xrefs to the `changelevel` and
   `playdemo` strings lead to their registrations, which call the constructor.
@@ -385,7 +385,7 @@ moving.
   (`+0x4`) and value (`+0x24`) and following `+0x0`. Defining an alias walks the same list to
   replace a value of the same name, else allocates `0x28` bytes, links the entry in at the head,
   copies at most 32 bytes of name and stores a copy of the value, which ends in a newline.
-  So `cmd_alias_t` is `{ next; char name[32]; char* value; }` and the list is newest first.
+  So `cmdalias_t` is `{ next; char name[32]; char* value; }` and the list is newest first.
 - **Used by:** `src/engine/aliases.cpp`: `Aliases::value` walks the list for a name (ignoring
   case); `expand_aliases` splits a value at `;` and newlines outside quotes, at most
   `max_alias_depth` (8) aliases deep. `Client::stamp_key` counts a bind's commands through it.

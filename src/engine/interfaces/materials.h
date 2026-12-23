@@ -212,7 +212,7 @@ namespace p2sr::sdk {
 	// mat_setvideomode sets the windowed and no-border flags, and OverrideConfig
 	// copies the whole config into the material system's own
 	// (docs/re/engine_events.md).
-	class MaterialSystemConfig final {
+	class MaterialSystem_Config_t final {
 	public:
 		static constexpr std::size_t width_offset{ 0x0 };
 		static constexpr std::size_t height_offset{ 0x4 };
@@ -246,7 +246,7 @@ namespace p2sr::sdk {
 	class FileList;
 
 	// MaterialHandle_t.
-	using material_handle_t = std::uint16_t;
+	using MaterialHandle_t = std::uint16_t;
 
 	// VMaterialSystem080 owns material reloads, render contexts and the
 	// video config.
@@ -266,8 +266,8 @@ namespace p2sr::sdk {
 		static constexpr std::size_t find_material_slot{ 82 };
 		static constexpr std::size_t create_named_render_target_slot{ 97 };
 
-		const MaterialSystemConfig* GetCurrentConfigForVideoCard( ) {
-			return call_virtual< const MaterialSystemConfig* >( this, get_current_config_slot );
+		const MaterialSystem_Config_t* GetCurrentConfigForVideoCard( ) {
+			return call_virtual< const MaterialSystem_Config_t* >( this, get_current_config_slot );
 		}
 
 		IMaterial* FindMaterial( const char* name, const char* group, bool complain, const char* filter ) {
@@ -297,23 +297,23 @@ namespace p2sr::sdk {
 		}
 
 		// every material: from FirstMaterial through NextMaterial to InvalidMaterial.
-		material_handle_t FirstMaterial( ) {
-			return call_virtual< material_handle_t >(
+		MaterialHandle_t FirstMaterial( ) {
+			return call_virtual< MaterialHandle_t >(
 			    this, game::portal2_engine_signatures( ).material_system_first_material_slot );
 		}
 
-		material_handle_t NextMaterial( material_handle_t handle ) {
-			return call_virtual< material_handle_t, material_handle_t >(
+		MaterialHandle_t NextMaterial( MaterialHandle_t handle ) {
+			return call_virtual< MaterialHandle_t, MaterialHandle_t >(
 			    this, game::portal2_engine_signatures( ).material_system_next_material_slot, handle );
 		}
 
-		material_handle_t InvalidMaterial( ) {
-			return call_virtual< material_handle_t >(
+		MaterialHandle_t InvalidMaterial( ) {
+			return call_virtual< MaterialHandle_t >(
 			    this, game::portal2_engine_signatures( ).material_system_invalid_material_slot );
 		}
 
-		IMaterial* GetMaterial( material_handle_t handle ) {
-			return call_virtual< IMaterial*, material_handle_t >(
+		IMaterial* GetMaterial( MaterialHandle_t handle ) {
+			return call_virtual< IMaterial*, MaterialHandle_t >(
 			    this, game::portal2_engine_signatures( ).material_system_get_material_slot, handle );
 		}
 

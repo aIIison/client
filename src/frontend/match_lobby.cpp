@@ -105,7 +105,7 @@ namespace p2sr {
 		bool call_with_tree( object_t* object, method_t method, const sdk::key_symbols_t& symbols, const char* root,
 		                     const char* text ) {
 			sdk::KeyValuesBuilder builder;
-			sdk::key_values_t*    tree = object ? builder.build( symbols, root, text ) : nullptr;
+			sdk::KeyValues*       tree = object ? builder.build( symbols, root, text ) : nullptr;
 			if( !tree )
 				return false;
 
@@ -283,7 +283,7 @@ namespace p2sr {
 			lobby.refresh( );
 	}
 
-	void P2SR_THISCALL_HOOK MatchLobby::OnEvent( void* self P2SR_EDX, sdk::key_values_t* event ) {
+	void P2SR_THISCALL_HOOK MatchLobby::OnEvent( void* self P2SR_EDX, sdk::KeyValues* event ) {
 		auto* sink = static_cast< sink_t* >( self );
 		if( sink && sink->m_lobby && event )
 			sink->m_lobby->on_event( event );
@@ -315,7 +315,7 @@ namespace p2sr {
 	// the events that change what the lobby shows. the event is the game's
 	// and gone after this returns, so only flags are kept; the session is
 	// read again on the next frame.
-	void MatchLobby::on_event( const sdk::key_values_t* event ) {
+	void MatchLobby::on_event( const sdk::KeyValues* event ) {
 		const char* name = sdk::key_name( m_symbols, event );
 		if( std::strcmp( name, "OnMatchSessionUpdate" ) == 0 ) {
 			const char* state = sdk::key_text( m_symbols, event, "state" );
@@ -450,8 +450,8 @@ namespace p2sr {
 		return m_framework ? m_framework->GetMatchSession( ) : nullptr;
 	}
 
-	void MatchLobby::read_session( const sdk::key_symbols_t& symbols, const sdk::key_values_t* system,
-	                               const sdk::key_values_t* settings, lobby_state_t& state ) {
+	void MatchLobby::read_session( const sdk::key_symbols_t& symbols, const sdk::KeyValues* system,
+	                               const sdk::KeyValues* settings, lobby_state_t& state ) {
 		state = { };
 
 		// the single-player sessions (challenge mode, the campaign) are
@@ -780,7 +780,7 @@ namespace p2sr {
 		return avatar_status_t::ready;
 	}
 
-	bool MatchLobby::cheat_marked( const sdk::key_symbols_t& symbols, const sdk::key_values_t* settings ) {
+	bool MatchLobby::cheat_marked( const sdk::key_symbols_t& symbols, const sdk::KeyValues* settings ) {
 		return settings && sdk::find_key( symbols, settings, "game/sv_cheats" );
 	}
 
@@ -796,7 +796,7 @@ namespace p2sr {
 
 		// a guest's settings follow its host's; an offline session has no
 		// system data.
-		const sdk::key_values_t* system = current->GetSessionSystemData( );
+		const sdk::KeyValues* system = current->GetSessionSystemData( );
 		if( std::strcmp( sdk::key_text( m_symbols, system, "type" ), "client" ) == 0 )
 			return false;
 
@@ -817,7 +817,8 @@ namespace p2sr {
 		                        : -1;
 	}
 
-	std::int32_t MatchLobby::maps_complete( const sdk::title_data_field_t* fields, sdk::IPlayerLocal* player ) {
+	std::int32_t MatchLobby::maps_complete( const sdk::TitleDataFieldsDescription_t* fields,
+	                                        sdk::IPlayerLocal*                       player ) {
 		static constexpr char prefix[]{ "MP.complete." };
 
 		if( !fields || !player )
@@ -826,19 +827,20 @@ namespace p2sr {
 		std::int32_t found{ };
 		std::int32_t complete{ };
 
-		for( const sdk::title_data_field_t* field = fields; field->m_name; ++field ) {
-			if( std::strncmp( field->m_name, prefix, sizeof( prefix ) - 1 ) != 0 )
+		for( const sdk::TitleDataFieldsDescription_t* field = fields; field->m_szFieldName; ++field ) {
+			if( std::strncmp( field->m_szFieldName, prefix, sizeof( prefix ) - 1 ) != 0 )
 				continue;
 
-			const std::uint8_t* block = field->m_size == sdk::title_data_field_t::single_bit && field->m_offset >= 0
-			                                ? player->GetPlayerTitleData( field->m_block )
+			const std::uint8_t* block = field->m_eDataType == sdk::TitleDataFieldsDescription_t::single_bit &&
+			                                    field->m_numBytesOffset >= 0
+			                                ? player->GetPlayerTitleData( field->m_iTitleDataBlock )
 			                                : nullptr;
 			if( !block )
 				return -1;
 
 			++found;
 
-			if( ( block[ field->m_offset / 8 ] & ( 1u << ( field->m_offset % 8 ) ) ) != 0 )
+			if( ( block[ field->m_numBytesOffset / 8 ] & ( 1u << ( field->m_numBytesOffset % 8 ) ) ) != 0 )
 				++complete;
 		}
 

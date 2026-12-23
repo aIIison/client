@@ -15,7 +15,7 @@ namespace p2sr {
 		struct InputSystemMouse;
 	}
 
-	struct con_var_t;
+	struct ConVar;
 
 	// whether the game holds the mouse for mouse look, from the input
 	// system's state: the mouse captured, the cursor hidden (a level with
@@ -273,7 +273,7 @@ namespace p2sr {
 		VmtHook                m_mouse_delta;
 		sdk::InputSystemMouse* m_input{ };
 		sdk::ICvar*            m_cvar{ };
-		const con_var_t*       m_raw_input{ };  // null until the client registers it
+		const ConVar*          m_raw_input{ };  // null until the client registers it
 		std::uint32_t          m_lookup_polls{ };
 		os::RawInputThread     m_thread;
 		os::RawMouseDeltas     m_pending;  // the thread adds, PollInputState takes

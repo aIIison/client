@@ -324,10 +324,10 @@ namespace p2sr {
 		bool             m_test{ };
 
 		// the game, from install.
-		sdk::server_globals_t* m_globals{ };
-		sdk::IVEngineServer*   m_engine_server{ };
-		sdk::IVEngineClient*   m_engine_client{ };
-		con_var_t*             m_paused_image{ };      // cl_showpausedimage
+		sdk::CGlobalVars*    m_globals{ };
+		sdk::IVEngineServer* m_engine_server{ };
+		sdk::IVEngineClient* m_engine_client{ };
+		ConVar*              m_paused_image{ };        // cl_showpausedimage
 		sdk::CClientState* ( *m_client_state )( ){ };  // the engine's GetBaseLocalClient
 
 		coop_spawn_link_t m_link{ };
