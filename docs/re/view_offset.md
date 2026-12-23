@@ -10,7 +10,8 @@ on both OSes and survives a layout change.
 |---|---|---|---|
 | Windows | `portal2/bin/server.dll` | `012cfbc85e21797237a585d5e89050bf63f45a2cfee499587d3ce678266c84ad` | the build the game run used |
 | Windows | `portal2/bin/client.dll` | `643505815f0d6da5cf560cf1e623c42b8f02023f040a232f7d300abcfa7d8a8f` | the same build |
-| Linux | `portal2/bin/linux32/server.so`, `client.so` | not checked | same lookups by name; not run on Linux |
+| Linux | `portal2/bin/linux32/server.so` | `ff9c09b4a49bbd6f…` | holds `m_vecViewOffset` and `m_vecViewOffset[0]` to `[2]`, once each |
+| Linux | `portal2/bin/linux32/client.so` | `4fac338d52f587c0…` | the same names, once each |
 
 ### `m_vecViewOffset` (server)
 
@@ -56,5 +57,4 @@ eye, practice mode, the player standing on the floor at origin z 960.03:
 - client path (`p2sr_debug_client_player 0`, the coop guest's way), standing: `1024.03` again.
 - `p2sr_status` listed no view offset problem: both fields were found.
 
-- **Confidence:** observed on Windows. **Status:** Windows done; Linux runs the same lookups, not
-  run there.
+- **Confidence:** observed. **Status:** Windows and Linux done: the same test passes on Linux.

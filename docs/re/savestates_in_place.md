@@ -36,7 +36,7 @@ installed at launch (#1019)? Static analysis only; no game was run. The current 
 | Windows | `bin/steam_api.dll` | `25a1975363e587f7` | imports only |
 | Windows | `bin/shaderapivk.dll` | `652fddc3aef50ce5` | imports only |
 | Windows | `bin/mss32.dll` | `3c4cd1fbea9190fc` | imports only |
-| Linux | `bin/linux32/libtier0.so` | n/a | Not in this install (Windows only). The Linux claims rest on savestates.md (#706) and are `unverified` here |
+| Linux | `bin/linux32/libtier0.so` | `071273d86d2e4c82` | read in IDA |
 
 REA (Ghidra 12.2) opened each file read only, through its own snapshot copy. Evidence bundle:
 `research/rea/1194-savestates-in-place.json` (gitignored). Evidence IDs below are the first 12
@@ -99,8 +99,9 @@ Per savestates.md (#706, `allocator_hook_linux.cpp`), tier0's `CStdMemAlloc` on 
 memory from the C library's `malloc`, and the game's modules call `malloc` themselves too. The
 C library's arenas and their free lists (in the C library's own data) are shared with every
 other library in the process. No range, tag or module boundary sets the game's blocks apart.
-**Status:** `unverified: needs the Linux binaries`. To confirm, open `libtier0.so` in REA and
-check that `CStdMemAlloc::Alloc` calls the `malloc` import.
+**Status:** verified (static): `CStdMemAlloc`'s first slot in `libtier0.so` (`0x157a0`, vtable
+`0x396c4`) hands the size to the `malloc` import and, when that fails, calls the failure handler
+and tries once more. Its other three allocating slots do the same.
 
 ## 2. What else shares that memory
 

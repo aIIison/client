@@ -4,7 +4,7 @@
 # coop_string_tables_guest.cfg as two hidden copies through scripts/coop_test.ps1,
 # then compares what both games print: every entry of the host's tables has the
 # same number on the guest, and both have the same entities. Exit code 0 when
-# every check passed. Windows only for now.
+# every check passed.
 #
 #   pwsh tests/game/coop_string_tables.ps1
 param(

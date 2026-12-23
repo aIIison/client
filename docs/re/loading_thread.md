@@ -11,8 +11,7 @@ Present hook), [frontend.md](frontend.md#the-load-hooks-engine_vgui_load_started
 | Windows | `bin/shaderapivk.dll` | `90dfb4c5427074aa1f3c4c097aa5711d65323c601c28ede9f4cb25bd4400b868` | opened in REA (Ghidra 12.1.2) |
 | Windows | `bin/engine.dll` | `49ac3268cf27b7e8c7c5f00dea7a45d8e2fa113c913012f5144ef81db754f6df` | |
 
-Copies in `research/rea/bin/` were opened; the game folder was only read. Linux: not checked (no
-Linux binaries on the machine); see each section.
+Copies in `research/rea/bin/` were opened; the game folder was only read. Linux: see each section.
 
 No new signature or slot: the loading screen's presents use the Present the render hook already
 holds (`renderer.md`) and the progress slot the load hooks already swap (`frontend.md`).
@@ -77,8 +76,9 @@ present already covered.
   `ev_96d26cb6ea6a`.
 - **Confidence:** `observed` (static) for the flags; `inferred` for DXVK's locking, from its
   public source, for both DXVK builds the game may run (the shipped one and p2boost's 3.0.2).
-- **Status:** `verified` (static, Windows). Linux: `unverified: needs shaderapivk.so's device
-  init` (`0x54f90`, renderer.md) read for the same flags.
+- **Status:** `verified` (static, Windows and Linux). `shaderapivk.so`'s device init (`0x54f90`,
+  `3c498c16…`) passes `0x42`, `0x52` or `0x22` to its create helper (`0x54e60`), the same three
+  sets as on Windows, and all three tries there pass them on unchanged: never `0x04` (read in IDA).
 
 ---
 

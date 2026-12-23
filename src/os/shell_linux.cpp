@@ -7,34 +7,13 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-#include <cstdlib>
-#include <cstring>
 #include <filesystem>
 #include <string>
 #include <system_error>
 #include <thread>
 #include <vector>
 
-extern char** environ;
-
 namespace p2sr::os {
-	std::vector< std::string > desktop_environment( ) {
-		const char*                system_path = std::getenv( "SYSTEM_LD_LIBRARY_PATH" );
-		std::vector< std::string > out;
-
-		for( char** entry = environ; entry && *entry; ++entry ) {
-			if( std::strncmp( *entry, "LD_PRELOAD=", 11 ) == 0 || std::strncmp( *entry, "LD_LIBRARY_PATH=", 16 ) == 0 )
-				continue;
-
-			out.emplace_back( *entry );
-		}
-
-		if( system_path && system_path[ 0 ] )
-			out.emplace_back( std::string{ "LD_LIBRARY_PATH=" } + system_path );
-
-		return out;
-	}
-
 	namespace {
 		// waits for a child to end, so no zombie stays behind.
 		void reap( pid_t child ) {

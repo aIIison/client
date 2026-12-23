@@ -47,6 +47,18 @@ namespace p2sr::tests {
 		registers->m_eax = 0x2a2a2a2a;
 	}
 
+	// a class the compiler lays out with the OS's member-call ABI: this in ecx on MSVC, this as the
+	// first stack argument on GCC and Clang. outside the unnamed namespace, where GCC would call add
+	// directly and miss the hook.
+	class adder_t {
+	public:
+		virtual int add( int value ) {
+			return m_base + value;
+		}
+
+		int m_base{ 10 };
+	};
+
 	namespace {
 
 		bool test_protection_flags( ) {
@@ -205,17 +217,6 @@ namespace p2sr::tests {
 
 			return id != 0 && id == os::current_thread_id( );
 		}
-
-		// a class the compiler lays out with the OS's member-call ABI: this in
-		// ecx on MSVC, this as the first stack argument on GCC and Clang.
-		class adder_t {
-		public:
-			virtual int add( int value ) {
-				return m_base + value;
-			}
-
-			int m_base{ 10 };
-		};
 
 		using add_fn_t = int( P2SR_THISCALL* )( void*, int );
 

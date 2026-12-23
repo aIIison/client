@@ -604,7 +604,7 @@ time plus it (`tests/game/demo_pause_records.ps1`).
 
 ## Linux
 
-Nothing above ran on Linux. The frame limiter's host call has had a Linux signature since #594;
+None of the measurements above was taken on Linux. The frame limiter's host call has had a Linux signature since #594;
 its hidden run (software rendering, `fps_max 10`) kept game time within 0.01% of wall time with
 the row off and on (docs/re/fixes.md, `frame_host_call`). The other rows' Linux state is
 unchanged by this pass.

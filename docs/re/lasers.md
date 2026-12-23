@@ -20,9 +20,9 @@ rule.
   (`0x1067f074`) and `portal_laser_high_precision_update` default `"0.03"` (`0x1067f0a0`). At
   60 ticks a second 0.05 s is 3 ticks: a laser's beam, and what it burns, moves only every third
   server tick, on a phase fixed by when the laser first thought.
-- **Linux:** not checked. The client reads only a data-map field and demo props, both by name,
-  so nothing here is OS-specific; if `server.so` differed in the update time, the phase rule
-  would still read the real next think from `m_nNextThinkTick`.
+- **Linux:** `server.so` registers both convars with the same defaults, `0.05f` and `0.03f` (in
+  `0x3caa70`, IDA). The client reads only a data-map field and demo props, both by name, and the
+  phase rule reads the real next think from `m_nNextThinkTick`.
 
 ## Seen in a demo and in our game
 

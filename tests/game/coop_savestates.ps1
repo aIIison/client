@@ -4,7 +4,8 @@
 # copies through scripts/coop_test.ps1, then checks both consoles: every load
 # worked, each sent the guest one full update, and the guest stayed connected
 # and kept walking, with 100 ms of lag and with jitter and loss on top.
-# Exit code 0 when every check passed. Windows only for now.
+# Exit code 0 when every check passed. On a software renderer (WSL) the guest is too slow for loads
+# this close together: some are refused, and the rest of the checks still count.
 #
 #   pwsh tests/game/coop_savestates.ps1
 param(

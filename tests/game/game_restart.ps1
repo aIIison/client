@@ -15,7 +15,7 @@ param(
 
 # The three starts, which share one user data folder:
 #   1. a default start, which the boot step doesn't ask about: no instant
-#      savestate hook, tier0's allocator table unpatched (p2sr_status), a
+#      savestate hook, tier0's allocator untouched (p2sr_status), a
 #      savestate only says what it needs; then Restart with instant
 #      savestates on sp_a1_intro3 in Practice mode;
 #   2. the start p2sr.exe makes once the first has closed, which doesn't ask
@@ -23,7 +23,7 @@ param(
 #      the badge not legal, a savestate saves and loads; then the game quits;
 #   3. a new launch, which asks: the test's answer (P2SR_INSTANT_ANSWER,
 #      without) stands in for the dialog, and the game starts without them,
-#      unpatched again.
+#      untouched again.
 # Starts 1 and 2 run the script the last one named (p2sr_test_restart).
 # Every restart is one screen: the switching screen, the cover window
 # p2sr.exe shows while the games swap, the boot screen that closes it, and in
@@ -236,7 +236,15 @@ function Test-Line([string]$pattern, [string]$what) {
 
 Write-Host "result: $result"
 if ($result -notmatch '\[p2sr\] test PASS') { $failures++ }
-Test-Line 'instant savestates: off this start \(not chosen\): none of their hooks is installed; tier0''s allocator table: (\d+) of \1 slots are tier0''s own \(unpatched\)' 'the default start has no hook and an unpatched allocator'
+
+# the status line of a start without them. Windows reads tier0's allocator table too; on Linux nothing patches it.
+$untouched = if ($onWindows) {
+    'tier0''s allocator table: (\d+) of \1 slots are tier0''s own \(unpatched\)'
+} else {
+    'tier0''s allocator isn''t hooked'
+}
+$offLine = 'instant savestates: off this start \(not chosen\): none of their hooks is installed; ' + $untouched
+Test-Line $offLine 'the default start has no hook and an untouched allocator'
 Test-Line 'savestates need instant savestates' 'a savestate in the default start says what it needs'
 Test-Line 'instant savestates: on this start, never legal' 'the second start has instant savestates'
 Test-Line '- Instant savestates: the game started' 'the second start is not legal'
@@ -255,12 +263,7 @@ if ($askedLog -match 'instant savestates: this start without them \(asked: the t
     Write-Host 'FAIL: the launch after the game with them did not ask'; $failures++
 }
 
-$off = @(
-    $lines |
-        Where-Object {
-            $_ -match 'instant savestates: off this start \(not chosen\): none of their hooks is installed; .*\(unpatched\)'
-        }
-).Count
+$off = @($lines | Where-Object { $_ -match $offLine }).Count
 if ($off -ge 2) {
     Write-Host 'ok: the third start is without them again'
 } else {

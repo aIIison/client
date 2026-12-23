@@ -98,14 +98,14 @@ Evidence bundle: `research/rea/display_adjustments-497.evidence.json`.
 - **Signature:** n/a, a vtable slot of a public interface. Windows: the game's own commit
   above calls it through `+0xbc` = 47 × 4. Linux: the slot order is the same as Present (17)
   and Reset (16), which [renderer.md](renderer.md) checked against DXVK-native's
-  `D3D9DeviceEx` vtable; SetViewport itself wasn't opened there (`unverified: needs the Linux
-  binaries`, read `libdxvk_d3d9.so`'s vtable at `0x34c1ec` + `0xbc`). The calling convention is
+  `D3D9DeviceEx` vtable: at `0x34c1ec` + `0xbc` of `libdxvk_d3d9.so` it holds `0x469d0`, which
+  compares its six-value argument with the viewport the device keeps and stores it when it
+  differs, or hands it to a state block that records (read in IDA). The calling convention is
   cdecl with `this` first, as for every D3D9 method there; `P2SR_STDCALL` covers both.
 - **Matches:** n/a.
 - **How found:** the commit function above.
 - **Evidence:** `procedure_assembly` `ev_bb52269d7cfb`.
-- **Confidence:** observed (Windows), inferred (Linux, from the shared header order and the
-  slots already checked). **Status:** verified (static, Windows).
+- **Confidence:** observed. **Status:** verified (static, Windows and Linux).
 - **Risks:** none from a game update; a second hook on the slot is chained ("a later owner
   wins"), and the original is kept past `remove( )` like the render hook's.
 
@@ -140,8 +140,9 @@ Evidence bundle: `research/rea/display_adjustments-497.evidence.json`.
   `ev_c38da88b8ae2`.
 - **Confidence:** observed (shaderapivk, Windows), inferred (DXVK binaries from DXVK's
   source of the same versions; the game runs below confirm the mode the client reads).
-  **Status:** verified (static, Windows); Linux shaderapivk `unverified: needs the Linux
-  binaries` (look for the `SetHardwareGammaRamp( %f )` string and the call through `+0x54`).
+  **Status:** verified (static, Windows and Linux). In `shaderapivk.so` (`3c498c16…`) it is
+  `0x52960`: the same ramp with the same exponent, the same `-nogammaramp` check, the same call
+  through `+0x54` (`0x52bb0`), and no windowed test (read in IDA).
 - **Risks:** a DXVK that applied the ramp in a window too would get Brightness twice in a
   window; one that dropped it in fullscreen would lose it there. `-nogammaramp` turns the
   game's own ramp off, and then exclusive fullscreen has no Brightness at all (as stock).

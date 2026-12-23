@@ -4,7 +4,8 @@
 |---|---|---|---|
 | Windows | `bin/engine.dll` | `49ac3268cf27b7e8c7c5f00dea7a45d8e2fa113c913012f5144ef81db754f6df` | |
 | Windows | `portal2/bin/client.dll` | `1b22a5008c10c91215f5c66061ff24dd84e3afb626d60b9d74c600974536f66d` | |
-| Linux | `bin/linux32/engine.so`, `portal2/bin/linux32/client.so` | not analysed | see Status |
+| Linux | `bin/linux32/engine.so` | `1825b391ab3ac1c9…` | IDA; each note says what was read |
+| Linux | `portal2/bin/linux32/client.so` | `4fac338d52f587c0…` | IDA; the button commands |
 
 ### Held buttons after a demo
 
@@ -45,9 +46,9 @@ Issue #334: after watching a demo and leaving it, the player sometimes kept stra
   inferred from the game test (the button is down after the demo, and not before it), not
   traced statically.
 - **Status:** verified in game on Windows (`tests/game/demo_held_keys.cfg`: before the fix
-  `buttons=0x200` in the next map, after it `buttons=0x0` for every way out). Linux:
-  `unverified: needs the Linux binaries`; it uses the same command list offset and console
-  commands, so the same test under the headless compositor confirms it.
+  `buttons=0x200` in the next map, after it `buttons=0x0` for every way out). Linux: the same test
+  passes with `buttons=0x0` for every way out; `engine.so` lists the message names at `0x416c60`, and
+  `client.so` registers `-moveleft` at `0x6eb700`.
 - **Risks:** a physically held key is let go too when a demo stops; pressing it again works.
   The release runs only for the active split-screen slot, as any `-` typed at the console does.
   A button bound in a demo that isn't on the list stays held; the list holds every key button
@@ -99,8 +100,8 @@ screen.
   rewind, the stock popup on) without a crash before the fix, and no crash dump from the
   maintainer's game shows a demo ending.
 - **Status:** Windows: `tests/game/demo_end.cfg` (to the end, stopped early, to the end at 2x)
-  passes with `let go of 31 buttons`; `tests/game/demo_held_keys.cfg` still covers #334. Linux:
-  `unverified: needs the Linux binaries`; the same names and the same tests apply.
+  passes with `let go of 31 buttons`; `tests/game/demo_held_keys.cfg` still covers #334. Linux: both
+  tests pass, with the same 31 buttons.
 - **Risks:** none known beyond the list above.
 
 ### Seeking back
@@ -123,8 +124,8 @@ from 0.
 - **How found:** hidden game runs (`tests/game/cm_finish_watch.cfg`) printing
   `p2sr_playback state` (shown, position, length, game tick, playback and loading) around
   `p2sr_playback seek -300` and `p2sr_playback restart`, read from the run's `console.log`.
-- **Confidence:** observed in game on Windows. Not traced statically.
-- **Status:** Linux `unverified: needs the Linux binaries`; the same game test checks it.
+- **Confidence:** observed in game on Windows and Linux. Not traced statically.
+- **Status:** `tests/game/cm_finish.ps1` checks it, and passes on both.
 - **Risks:** a demo that really ends within the window after a seek (a seek past its end) keeps
   the controls up for at most `seek_reload_frames` more frames.
 
@@ -156,14 +157,14 @@ Issue #426: Watch demo on the run-finished panel played nothing.
   session's close is what shuts the server down after `playdemo` is inferred from the order of
   the log lines, not traced.
 - **Used by:** `src/features/challenge_mode/cm_finish_screen.cpp`: Watch demo leaves the map first
-  (`leave_map`, as Next chamber and Back do) and plays the demo a frame after the game is at its
+  (`leave_map`, as Next chamber and Main menu do) and plays the demo a frame after the game is at its
   menu; `src/features/demos/demos.cpp` keeps the finished demo through the level's end for it.
 - **Signature (Windows / Linux):** none; nothing scanned.
 - **How found:** hidden game run of `tests/game/cm_finish_watch.cfg` before the fix: the
   finished demo's `playdemo` line followed at once by `Demo playback finished`, and
   `demo_playback` 0 a second later. After the fix the same run loads the demo's map and plays.
-- **Confidence:** observed in game on Windows.
-- **Status:** Linux `unverified: needs the Linux binaries`.
+- **Confidence:** observed in game on Windows and Linux.
+- **Status:** `tests/game/cm_finish.ps1` checks it, and passes on both.
 - **Risks:** none known; leaving the map is the stock buttons' own way out of a chamber.
 
 ### Starting a demo aligned
@@ -344,8 +345,9 @@ packet tick's parity, rounded in the jump's direction and kept inside the demo
   `DemoStart::jump`) and `src/features/boards/playback.cpp` (`PlaybackControls::jump`). Coop demos and a game with
   `sv_alternateticks 0` keep the relative skips and the one-tick frame step.
 - **Confidence:** static (REA) for the skip's stop; observed in game for the parity.
-- **Status:** Windows done. Linux `unverified: needs the Linux binaries` (the same tick logic is
-  expected; `tests/game/demo_seek_parity.ps1` checks it).
+- **Status:** `tests/game/demo_seek_parity.ps1` checks it: on Windows and Linux its eight seeks and the frame step
+  right after a pause land aligned. The Linux runs had `host_framerate 60`, as software rendering is too slow for two
+  ticks a frame; in one of two the step showed the pair after its target, aligned too.
 - **Risks:** a jump that never reaches its target lets the hold go after `start_hold_frames`
   frames; a paused jump stays held (one tick a frame) until the demo runs on.
 
@@ -582,9 +584,11 @@ demo itself.
 - **In the client** (`tests/game/takeover.ps1`, the WRs of six of those chambers): every handover came on the picked tick,
   0.00 units off, with the aim within 0.1 degrees of the runner's own mouse. The splits up to there were 0.00 off, one
   0.03 (the server runs 2 ticks a frame). A key held through the handover counts at once.
+  On Linux (WSL, 2026-12-23) the handovers of sp_a1_intro5 and sp_a2_trust_fling were 0.00 to 0.14 units off. With
+  about four ticks a frame there, one came a frame later the second time.
 - **Used by:** `recorded_partner::Replay` (`own_velocity`) in single player, for `takeover::Takeover`.
 - **How found:** hidden runs on Windows, logging place, view, velocity and portals beside the demo's on each tick.
-- **Confidence:** observed on Windows. The demo format is the same on Linux.
+- **Confidence:** observed on Windows, the handovers on Linux too.
 
 ### A driven player on the screen
 

@@ -84,7 +84,10 @@ unavailable and there's no player-only fallback.
   by file name"); #208 builds it.
 - **Evidence (REA, Ghidra 12.1.2):** the string `ev_bb8a4db47a63`, and the save directory
   function's pseudocode `ev_9fa4b186027b`.
-- **Confidence:** observed on Windows. Not checked on Linux.
+- **Linux:** the same in `engine.so` (IDA): the save directory is `0x48e540` (`SAVE/%llu/`, created
+  under `DEFAULT_WRITE_PATH`), and the save and load paths name their files through
+  `DEFAULT_WRITE_PATH` too.
+- **Confidence:** observed on Windows; static on Linux.
 
 ## The redirect (#208, #393)
 

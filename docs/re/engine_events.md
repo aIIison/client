@@ -216,8 +216,8 @@ minute each. "Verified in game" below means the run printed the event or state d
   client's tick less `GetRecordingTick`, at any time after the state change.
 - **Signature (Windows):** n/a, a vtable slot.
 - **Signature (Linux):** the same slot by the same interface order; `DemoRecord` uses slots 2
-  and 4 there like on Windows (see [Linux](#linux)). Unverified: needs a Linux game run (the
-  `demo_start` line must come with the engine's `Recording to` line, not at the `record`).
+  and 4 there like on Windows (see [Linux](#linux)). In the game the `demo_start` line comes right
+  after the engine's `Recording to` line, not at the `record`.
 - **Matches:** n/a.
 - **How found:** the slot order of the public SDK's `IDemoRecorder` (slots 1, 2, 4 and 7 are
   already confirmed above). The rest was seen in the game, no REA session needed: a hidden

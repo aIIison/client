@@ -179,8 +179,9 @@ inferred and say so below.
 
   Both functions read `fs_report_sync_opens` around the load, as the Windows ones do. The
   entries were read and decompiled in IDA (idalib) on a copy: REA's Ghidra provider on this
-  host reads only PE files. Not run in the game on Linux: `tests/game/loading.cfg` wasn't
-  run, because game launches are stopped on that machine (decisions log, 2026-11-30).
+  host reads only PE files. In the game (WSL, 2026-12-23) `tests/game/loading.cfg` passes:
+  no frame of its five loads with it was shown uncovered, and `sp_a1_intro3` started
+  on tick 68 and its timer on tick 66 with the screen on and off.
 - **How found:** the vtable read from the object above; its entries decompiled in a batch;
   the plaque functions found from the `SCR_BeginLoadingPlaque` and end-plaque strings and
   their references; the stage tables read as bytes and matched to slot 26's lookups.
@@ -199,7 +200,7 @@ inferred and say so below.
   `load hooks: hooked`, `waiting for the engine` or why they are unavailable.
 - **Status:** Windows verified in the game: a map from the menu logged `the stock front end
   was hidden` at its start (the cause of #172) and presented 16 times during a 4 s load.
-  Linux unverified (#187).
+  Linux: the slots read in `engine.so` (above), and `p2sr_status` shows `load hooks: hooked` in the game.
 - **Risks:** a game update that reorders `IEngineVGui`. If the interface or a slot is missing,
   nothing is swapped, the loading screen stays off and `hide_stock_menu` falls back to frames.
 
