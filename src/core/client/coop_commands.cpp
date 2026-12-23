@@ -1,5 +1,6 @@
 #include "coop_part.h"
 
+#include "command_arguments.h"
 #include "console.h"
 #include "feature_table.h"
 #include "game_part.h"
@@ -12,12 +13,20 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
-#include <filesystem>
 #include <string>
 
 namespace p2sr {
 
 	namespace {
+		// p2sr_switch_robot: what the Switch robot bind runs.
+		// the view follows the controls: the layout runs again after
+		// in_forceuser, both queued in that order.
+		void P2SR_CDECL switch_robot_command( const sdk::CCommand& ) {
+			if( g_client.coop( ).m_robot_switch.request( ) &&
+			    g_client.feature_active( feature_t::ss_fullscreen_active ) )
+				g_client.run_command( SplitscreenFullscreen::relayout_command );
+		}
+
 		// p2sr_partner_gates: the recorded partner's run's gates, as
 		// read from both of its demos, for development and the game tests.
 		void P2SR_CDECL partner_gates_command( const sdk::CCommand& ) {
@@ -58,13 +67,10 @@ namespace p2sr {
 				return;
 			}
 
-			// an absolute path stays as it is under /.
-			const auto in_data = []( const char* given ) {
-				return ( std::filesystem::u8path( g_client.user_data( ) ) / std::filesystem::u8path( given ) )
-				    .u8string( );
-			};
-			g_client.coop( ).m_test_drive.drive( slot, in_data( command.Arg( 2 ) ), ticks,
-			                                     command.ArgC( ) == 5 ? in_data( command.Arg( 4 ) ) : std::string{ } );
+			const std::string& folder = g_client.user_data( );
+			g_client.coop( ).m_test_drive.drive( slot, path_in( folder, command.Arg( 2 ) ), ticks,
+			                                     command.ArgC( ) == 5 ? path_in( folder, command.Arg( 4 ) )
+			                                                          : std::string{ } );
 		}
 
 		// p2sr_test_drive_hold <player> <ticks into the run> <ticks>: a driven
@@ -79,6 +85,19 @@ namespace p2sr {
 			}
 
 			g_client.coop( ).m_test_drive.hold( slot, into, ticks );
+		}
+
+		// p2sr_test_drive_swap_portals <0|1>: the driven players shoot each
+		// portal with the other button, so the recorded partner sees the
+		// other colour (tests/game/partner_links_flings.cfg).
+		void P2SR_CDECL test_drive_swap_portals_command( const sdk::CCommand& command ) {
+			g_client.coop( ).m_test_drive.swap_portals( std::strcmp( command.Arg( 1 ), "0" ) != 0 );
+		}
+
+		// p2sr_test_drive_adaptive <0|1>: the driven players play like a
+		// runner, waiting on their run's links (tests/game/partner_full_runs.ps1).
+		void P2SR_CDECL test_drive_adaptive_command( const sdk::CCommand& command ) {
+			g_client.coop( ).m_test_drive.adapt( std::strcmp( command.Arg( 1 ), "0" ) != 0 );
 		}
 
 		// p2sr_test_partner_hold <ticks into the run> <ticks>: the recorded
@@ -225,7 +244,7 @@ namespace p2sr {
 			               static_cast< unsigned >( lobby.friend_count( ) ), pictures );
 			console_print( "[p2sr] coop lobby screen: %s%s\n", lobby.showing( ) ? "open" : "closed",
 			               lobby.returning( ) ? ", on the way back" : "" );
-			lobby.print_status( []( void*, const char* line ) { console_print( "%s\n", line ); }, nullptr );
+			lobby.print_status( &console_print_line, nullptr );
 		}
 
 		// p2sr_coop_swap_host: the pause menu's Swap host entry as a bindable
@@ -253,16 +272,9 @@ namespace p2sr {
 	void CoopPart::add_commands( ) {
 		EngineBridge& engine = m_client->game( ).m_engine;
 
-		// p2sr_switch_robot: what the Switch robot bind runs.
-		// the view follows the controls: the layout runs again after
-		// in_forceuser, both queued in that order.
 		engine.add_command( coop::switch_command,
 		                    "Solo Co-op: hand the controls to the other robot of a splitscreen coop game.",
-		                    []( const sdk::CCommand& ) {
-			                    if( g_client.coop( ).m_robot_switch.request( ) &&
-			                        g_client.feature_active( feature_t::ss_fullscreen_active ) )
-				                    g_client.run_command( SplitscreenFullscreen::relayout_command );
-		                    } );
+		                    &switch_robot_command );
 
 		engine.add_command(
 		    "p2sr_chat",
@@ -297,23 +309,14 @@ namespace p2sr {
 		    "Make a driven player wait (test mode only): p2sr_test_drive_hold <0|1> <ticks into the run> <ticks>.",
 		    &test_drive_hold_command );
 
-		// p2sr_test_drive_swap_portals <0|1>: the driven players shoot each
-		// portal with the other button, so the recorded partner sees the
-		// other colour (tests/game/partner_links_flings.cfg).
 		engine.add_command(
 		    "p2sr_test_drive_swap_portals",
 		    "Exchange the driven players' portal buttons (test mode only): p2sr_test_drive_swap_portals <0|1>.",
-		    []( const sdk::CCommand& command ) {
-			    g_client.coop( ).m_test_drive.swap_portals( std::strcmp( command.Arg( 1 ), "0" ) != 0 );
-		    } );
+		    &test_drive_swap_portals_command );
 
-		// p2sr_test_drive_adaptive <0|1>: the driven players play like a
-		// runner, waiting on their run's links (tests/game/partner_full_runs.ps1).
 		engine.add_command( "p2sr_test_drive_adaptive",
 		                    "Drive the players on the adaptive clock (test mode only): p2sr_test_drive_adaptive <0|1>.",
-		                    []( const sdk::CCommand& command ) {
-			                    g_client.coop( ).m_test_drive.adapt( std::strcmp( command.Arg( 1 ), "0" ) != 0 );
-		                    } );
+		                    &test_drive_adaptive_command );
 
 		engine.add_command(
 		    "p2sr_test_partner_hold",

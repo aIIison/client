@@ -6,6 +6,7 @@
 #include "game_state.h"
 #include "menus_part.h"
 #include "mod_loader.h"
+#include "part_callbacks.h"
 #include "run_part.h"
 #include "text.h"
 #include "ui.h"
@@ -16,18 +17,21 @@
 namespace p2sr {
 
 	namespace {
-		// the lobby screen, the match session behind it and the host swap.
-		bool start_lobby( Client& client ) {
+		// the session as the lobby screen shows it; null without one.
+		const lobby_state_t* lobby_state( void* context ) {
+			const MatchLobby& match = static_cast< const Client* >( context )->coop( ).m_match_lobby;
+			return match.connected( ) ? &match.state( ) : nullptr;
+		}
+
+		// what the lobby screen does: it drives the match session.
+		coop_lobby::coop_lobby_actions_t lobby_actions( Client& client ) {
 			coop_lobby::coop_lobby_actions_t actions{ };
 			actions.m_context = &client;
-			actions.m_state   = []( void* context ) -> const lobby_state_t* {
-                const MatchLobby& match = static_cast< Client* >( context )->coop( ).m_match_lobby;
-                return match.connected( ) ? &match.state( ) : nullptr;
-			};
-			actions.m_host  = member_callback< &Client::coop, &CoopPart::m_match_lobby, &MatchLobby::host >;
-			actions.m_start = member_callback< &Client::coop, &CoopPart::m_match_lobby, &MatchLobby::start >;
-			actions.m_leave = member_callback< &Client::coop, &CoopPart::m_match_lobby, &MatchLobby::leave >;
-			actions.m_join  = member_callback< &Client::coop, &CoopPart::m_match_lobby, &MatchLobby::join >;
+			actions.m_state   = &lobby_state;
+			actions.m_host    = member_callback< &Client::coop, &CoopPart::m_match_lobby, &MatchLobby::host >;
+			actions.m_start   = member_callback< &Client::coop, &CoopPart::m_match_lobby, &MatchLobby::start >;
+			actions.m_leave   = member_callback< &Client::coop, &CoopPart::m_match_lobby, &MatchLobby::leave >;
+			actions.m_join    = member_callback< &Client::coop, &CoopPart::m_match_lobby, &MatchLobby::join >;
 			actions.m_invite_overlay =
 			    member_callback< &Client::coop, &CoopPart::m_match_lobby, &MatchLobby::invite_overlay >;
 			actions.m_invite   = member_callback< &Client::coop, &CoopPart::m_match_lobby, &MatchLobby::invite >;
@@ -49,16 +53,21 @@ namespace p2sr {
 				    member_callback< &Client::coop, &CoopPart::m_coop_link, &coop::Link::send_reset >;
 				actions.m_reset_confirmed =
 				    member_callback< &Client::coop, &CoopPart::m_coop_link, &coop::Link::reset_confirmed >;
-				client.coop( ).m_coop_link.set_reset_listener(
-				    member_callback< &Client::coop, &CoopPart::m_coop_lobby,
-				                     &coop_lobby::CoopLobbyScreen::reset_by_host >,
-				    &client );
 			}
 
-			if( !client.coop( ).m_coop_lobby.install(
-			        { &client.ui( ), &client.events( ), &client.game_state( ), actions, &client.config( ) } ) )
-				return false;
+			return actions;
+		}
 
+		// a partner gone takes the player back to the lobby; a
+		// host swap moves both players itself.
+		void partner_gone( void* context, disconnect_reason_t reason, const lobby_state_t& before ) {
+			auto& client = *static_cast< Client* >( context );
+			client.coop( ).m_coop_lobby.disconnected( reason, before,
+			                                          client.coop( ).m_host_swap.phase( ) != coop::swap_phase_t::idle );
+		}
+
+		// what the match session tells the lobby screen.
+		MatchLobby::sources_t match_sources( Client& client ) {
 			MatchLobby::sources_t sources{ };
 			sources.m_events  = &client.events( );
 			sources.m_context = &client;
@@ -66,61 +75,75 @@ namespace p2sr {
 			    member_callback< &Client::coop, &CoopPart::m_coop_lobby, &coop_lobby::CoopLobbyScreen::changed >;
 
 			// found out on the game thread: the row goes off, and p2sr_status says why.
-			sources.m_failed  = &Client::row_failed< feature_t::coop_lobby >;
-			sources.m_command = member_callback< &Client::run_command >;
+			sources.m_failed       = &Client::row_failed< feature_t::coop_lobby >;
+			sources.m_command      = member_callback< &Client::run_command >;
+			sources.m_disconnected = &partner_gone;
+			return sources;
+		}
 
-			// a partner gone takes the player back to the lobby; a
-			// host swap moves both players itself.
-			sources.m_disconnected = []( void* context, disconnect_reason_t reason, const lobby_state_t& before ) {
-				auto& client = *static_cast< Client* >( context );
-				client.coop( ).m_coop_lobby.disconnected(
-				    reason, before, client.coop( ).m_host_swap.phase( ) != coop::swap_phase_t::idle );
-			};
-			if( !client.coop( ).m_match_lobby.install( sources ) )
+		// the lobby screen, the match session behind it and the host swap.
+		bool start_lobby( Client& client ) {
+			if( client.feature_available( feature_t::coop_link ) )
+				client.coop( ).m_coop_link.set_reset_listener(
+				    member_callback< &Client::coop, &CoopPart::m_coop_lobby,
+				                     &coop_lobby::CoopLobbyScreen::reset_by_host >,
+				    &client );
+
+			if( !client.coop( ).m_coop_lobby.install( { &client.ui( ), &client.events( ), &client.game_state( ),
+			                                            lobby_actions( client ), &client.config( ) } ) )
+				return false;
+
+			if( !client.coop( ).m_match_lobby.install( match_sources( client ) ) )
 				return false;
 
 			client.coop( ).install_host_swap( );
 			return true;
 		}
 
+		// the player's cl_chatfilters; the game's default while it can't be read.
+		std::int32_t chat_filter_flags( void* context ) {
+			const char* value =
+			    static_cast< Client* >( context )->game( ).m_engine.console_variable( "cl_chatfilters" );
+			std::int32_t flags{ };
+			return value && parse_whole( value, flags ) ? flags : chat::default_filter_flags;
+		}
+
+		bool hud_on( void* context ) {
+			return static_cast< const Client* >( context )->feature_active( feature_t::hud );
+		}
+
 		// the chat and the takeover that feeds it.
 		bool start_chat( Client& client ) {
 			chat::chat_sources_t sources{ };
-			sources.m_ui      = &client.ui( );
-			sources.m_events  = &client.events( );
-			sources.m_config  = &client.config( );
-			sources.m_context = &client;
-			sources.m_run     = []( void* context, const char* line ) {
-                static_cast< Client* >( context )->run_command( line );
-			};
-			sources.m_filter_flags = []( void* context ) {
-				const char* value =
-				    static_cast< Client* >( context )->game( ).m_engine.console_variable( "cl_chatfilters" );
-				std::int32_t flags{ };
-				return value && parse_whole( value, flags ) ? flags : chat::default_filter_flags;
-			};
-			sources.m_hud = []( void* context ) {
-				return static_cast< Client* >( context )->feature_active( feature_t::hud );
-			};
+			sources.m_ui           = &client.ui( );
+			sources.m_events       = &client.events( );
+			sources.m_config       = &client.config( );
+			sources.m_context      = &client;
+			sources.m_run          = member_callback< &Client::run_command >;
+			sources.m_filter_flags = &chat_filter_flags;
+			sources.m_hud          = &hud_on;
 			if( !client.coop( ).m_chat.install( sources ) )
 				return false;
 
 			ChatTakeover::sources_t takeover{ };
 			takeover.m_events  = &client.events( );
 			takeover.m_context = &client;
-			takeover.m_line    = []( void* context, std::int32_t player, std::int32_t filter, const char* text,
-                                  const void* source ) {
-                auto& client = *static_cast< Client* >( context );
-                return client.coop( ).m_chat.receive( player, filter, text, source );
-			};
-			takeover.m_open = []( void* context, bool team ) {
-				auto& client = *static_cast< Client* >( context );
-				return client.coop( ).m_chat.open( team );
-			};
-			takeover.m_failed = []( void* context, const char* why ) {
-				static_cast< Client* >( context )->feature_failed( feature_t::chat_takeover, why );
-			};
+			takeover.m_line    = member_callback< &Client::coop, &CoopPart::m_chat, &chat::Chat::receive >;
+			takeover.m_open    = member_callback< &Client::coop, &CoopPart::m_chat, &chat::Chat::open >;
+			takeover.m_failed  = &Client::row_failed< feature_t::chat_takeover >;
 			return client.coop( ).m_chat_takeover.install( takeover );
+		}
+
+		// this player's Steam account, else the engine's own id of the local player.
+		std::uint64_t own_steam_id( void* context ) {
+			const EngineBridge& engine = static_cast< const Client* >( context )->game( ).m_engine;
+			const std::uint64_t id     = engine.steam_account_id( );
+			return id ? id : engine.local_steam_id( );
+		}
+
+		// the new session's lobby opens, where the new host starts the map.
+		void open_new_lobby( void* context ) {
+			static_cast< Client* >( context )->coop( ).m_coop_lobby.open( );
 		}
 	}
 
@@ -151,26 +174,18 @@ namespace p2sr {
 		actions.m_send     = member_callback< &Client::coop, &CoopPart::m_coop_link, &coop::Link::send_swap >;
 		actions.m_post     = member_callback< &Client::coop, &CoopPart::m_coop_link, &coop::Link::post_swap >;
 		actions.m_read     = member_callback< &Client::coop, &CoopPart::m_coop_link, &coop::Link::partner_swap >;
-		actions.m_steam_id = []( void* context ) {
-			const EngineBridge& engine = static_cast< Client* >( context )->game( ).m_engine;
-			const std::uint64_t id     = engine.steam_account_id( );
-			return id ? id : engine.local_steam_id( );
-		};
+		actions.m_steam_id = &own_steam_id;
 
 		// a host's fullgame run ends as a reset; a CM attempt ends with its level.
-		actions.m_end_run = []( void* context ) { static_cast< Client* >( context )->run( ).m_fullgame.reset_run( ); };
-		actions.m_leave   = member_callback< &Client::coop, &CoopPart::m_match_lobby, &MatchLobby::leave >;
+		actions.m_end_run    = member_callback< &Client::run, &RunPart::m_fullgame, &fullgame::Timer::reset_run >;
+		actions.m_leave      = member_callback< &Client::coop, &CoopPart::m_match_lobby, &MatchLobby::leave >;
 		actions.m_disconnect = member_callback< &Client::menus, &MenusPart::leave_map >;
 		actions.m_host       = member_callback< &Client::coop, &CoopPart::m_match_lobby, &MatchLobby::host >;
 		actions.m_invite     = member_callback< &Client::coop, &CoopPart::m_match_lobby, &MatchLobby::invite >;
 		actions.m_join       = member_callback< &Client::coop, &CoopPart::m_match_lobby, &MatchLobby::join >;
 		actions.m_invites    = member_callback< &Client::coop, &CoopPart::m_match_lobby, &MatchLobby::invites >;
-		actions.m_notice     = []( void* context, const char* text ) {
-            static_cast< Client* >( context )->ui( ).toast( text );
-		};
-
-		// the new session's lobby opens, where the new host starts the map.
-		actions.m_hosting = []( void* context ) { static_cast< Client* >( context )->coop( ).m_coop_lobby.open( ); };
+		actions.m_notice     = &show_toast< toast_t::info >;
+		actions.m_hosting    = &open_new_lobby;
 		m_host_swap.set_actions( actions );
 		m_coop_link.set_swap_listener(
 		    member_callback< &Client::coop, &CoopPart::m_host_swap, &coop::HostSwap::receive >, m_client );

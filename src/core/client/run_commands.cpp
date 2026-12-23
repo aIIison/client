@@ -13,6 +13,11 @@
 namespace p2sr {
 
 	namespace {
+		// p2sr_restart: what the Restart bind runs, answered by the restart feature.
+		void P2SR_CDECL restart_command( const sdk::CCommand& ) {
+			g_client.run( ).request_restart( );
+		}
+
 		// p2sr_test_you <board row> [map]: the runner of that row of the loaded
 		// chamber's board, or the map's, is "you" until the next level start, so
 		// a game test has a board run of its own (tests/game/pb_board.cfg).
@@ -66,9 +71,8 @@ namespace p2sr {
 	void RunPart::add_commands( ) {
 		EngineBridge& engine = m_client->game( ).m_engine;
 
-		// p2sr_restart: what the Restart bind runs, answered by the restart feature.
 		engine.add_command( "p2sr_restart", "Restart the challenge mode chamber the way the game's own Restart does.",
-		                    []( const sdk::CCommand& ) { g_client.run( ).request_restart( ); } );
+		                    &restart_command );
 
 		engine.add_command(
 		    "p2sr_compare",

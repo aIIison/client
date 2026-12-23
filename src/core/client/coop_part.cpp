@@ -15,6 +15,39 @@
 namespace p2sr {
 
 	namespace {
+		// Solo Co-op's Switch robot key asks: a splitscreen coop level runs.
+		bool in_splitscreen_level( void* context ) {
+			const auto& client = *static_cast< const Client* >( context );
+			return client.game_state( ).m_map[ 0 ] && cm::coop_map( client.game_state( ).m_map ) &&
+			       client.game( ).m_engine.coop_partner( ) == coop_partner_t::splitscreen;
+		}
+
+		bool solo_category_chosen( void* context ) {
+			return static_cast< const Client* >( context )->run( ).m_fullgame.category( ).m_session ==
+			       fullgame::session_t::splitscreen;
+		}
+
+		bool cheats_on( void* context ) {
+			const con_var_t* cheats =
+			    static_cast< const Client* >( context )->game( ).m_engine.find_variable( "sv_cheats" );
+			return cheats && cheats->value_integer( ) != 0;
+		}
+
+		// lets go of every held button. the partner view is held by one too, so it is held again.
+		void release_held_buttons( void* context ) {
+			auto& client = *static_cast< Client* >( context );
+			client.game( ).m_engine.release_buttons( );
+			client.coop( ).m_remote_view.reapply( );
+		}
+
+		bool demo_plays( void* context ) {
+			return static_cast< const Client* >( context )->game_state( ).m_demo_playback;
+		}
+
+		coop_role_t coop_role( void* context ) {
+			return static_cast< const Client* >( context )->game_state( ).m_coop_role;
+		}
+
 		// either player restarts: the host runs its own Restart for
 		// a guest's request, unless it is in a menu or loading; the guest
 		// hears the answer.
@@ -25,36 +58,28 @@ namespace p2sr {
 				return coop::restart_answer_t::busy;
 			return client.run( ).m_restart.request( ) ? coop::restart_answer_t::done : coop::restart_answer_t::refused;
 		}
+
+		// a guest's bookmark: the host's practice tools move the
+		// guest's player, or say why not; the guest hears the answer.
+		coop_teleport_answer_t load_guest_bookmark( void* context, const coop::teleport_request_t& request ) {
+			return static_cast< Client* >( context )->tools( ).m_practice_tools.guest_load(
+			    request.m_position, request.m_angles, request.m_velocity );
+		}
 	}
 
 	void CoopPart::install_robot_switch( ) {
 		// Solo Co-op's Switch robot key: the facts it asks about are
 		// the client's, the release is the engine bridge's.
 		coop::robot_switch_sources_t robot_sources{ };
-		robot_sources.m_events      = &m_client->events( );
-		robot_sources.m_run         = member_callback< &Client::run_command >;
-		robot_sources.m_context     = m_client;
-		robot_sources.m_splitscreen = []( void* context ) {
-			const auto& client = *static_cast< const Client* >( context );
-			return client.game_state( ).m_map[ 0 ] && cm::coop_map( client.game_state( ).m_map ) &&
-			       client.game( ).m_engine.coop_partner( ) == coop_partner_t::splitscreen;
-		};
-		robot_sources.m_solo_category = []( void* context ) {
-			return static_cast< const Client* >( context )->run( ).m_fullgame.category( ).m_session ==
-			       fullgame::session_t::splitscreen;
-		};
-		robot_sources.m_mode   = []( void* context ) { return static_cast< const Client* >( context )->mode( ); };
-		robot_sources.m_cheats = []( void* context ) {
-			const con_var_t* cheats =
-			    static_cast< const Client* >( context )->game( ).m_engine.find_variable( "sv_cheats" );
-			return cheats && cheats->value_integer( ) != 0;
-		};
-		robot_sources.m_release = []( void* context ) {
-			auto& client = *static_cast< Client* >( context );
-			client.game( ).m_engine.release_buttons( );
-			client.coop( ).m_remote_view.reapply( );
-		};
-		robot_sources.m_print = &console_print_line;
+		robot_sources.m_events        = &m_client->events( );
+		robot_sources.m_run           = member_callback< &Client::run_command >;
+		robot_sources.m_context       = m_client;
+		robot_sources.m_splitscreen   = &in_splitscreen_level;
+		robot_sources.m_solo_category = &solo_category_chosen;
+		robot_sources.m_mode          = member_callback< &Client::mode >;
+		robot_sources.m_cheats        = &cheats_on;
+		robot_sources.m_release       = &release_held_buttons;
+		robot_sources.m_print         = &console_print_line;
 
 		m_client->require( m_robot_switch.install( robot_sources ),
 		                   "the Switch robot key couldn't start: no room for its event listener" );
@@ -68,9 +93,7 @@ namespace p2sr {
 		view_sources.m_config  = &m_client->config( );
 		view_sources.m_run     = member_callback< &Client::run_command >;
 		view_sources.m_context = m_client;
-		view_sources.m_demo    = []( void* context ) {
-            return static_cast< const Client* >( context )->game_state( ).m_demo_playback;
-		};
+		view_sources.m_demo    = &demo_plays;
 
 		m_client->require(
 		    m_remote_view.install( view_sources ),
@@ -87,9 +110,7 @@ namespace p2sr {
 		link_sources.m_events  = &m_client->events( );
 		link_sources.m_timer   = &m_client->run( ).m_timer;
 		link_sources.m_context = m_client;
-		link_sources.m_role    = []( void* context ) {
-            return static_cast< Client* >( context )->game_state( ).m_coop_role;
-		};
+		link_sources.m_role    = &coop_role;
 		link_sources.m_partner = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::coop_partner >;
 		link_sources.m_send    = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::send_coop_sync >;
 		link_sources.m_set_setting =
@@ -135,14 +156,7 @@ namespace p2sr {
 		m_coop_link.set_restart_answer_listener(
 		    member_callback< &Client::run, &RunPart::m_restart, &restart::Restart::host_answered >, m_client );
 
-		// a guest's bookmark: the host's practice tools move the
-		// guest's player, or say why not; the guest hears the answer.
-		m_coop_link.set_teleport_listener(
-		    []( void* context, const coop::teleport_request_t& request ) {
-			    return static_cast< Client* >( context )->tools( ).m_practice_tools.guest_load(
-			        request.m_position, request.m_angles, request.m_velocity );
-		    },
-		    m_client );
+		m_coop_link.set_teleport_listener( &load_guest_bookmark, m_client );
 		m_coop_link.set_teleport_answer_listener(
 		    member_callback< &Client::tools, &ToolsPart::m_practice_tools, &practice::Practice::host_answered >,
 		    m_client );

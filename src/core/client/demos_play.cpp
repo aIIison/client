@@ -20,27 +20,56 @@
 
 namespace p2sr {
 
-	void DemosPart::install_watch( ) {
+	namespace {
 		// a session's chamber list: the Practice screen at its chamber
 		// for one started there, else the browser.
-		static constexpr auto open_chamber_list = []( void* context, cm::chamber_list_t list, const char* map ) {
-			auto& client = *static_cast< Client* >( context );
+		void open_chamber_list( Client& client, cm::chamber_list_t list, const char* map ) {
 			if( list == cm::chamber_list_t::practice && client.menus( ).m_practice.open_at( map ) )
-				return true;
+				return;
 
-			return client.menus( ).m_cm.open( );
-		};
+			client.menus( ).m_cm.open( );
+		}
 
 		// back from a demo: the browser, or the list of the session whose
 		// finish panel played it.
+		void back_from_demo( void* context ) {
+			auto&              client = *static_cast< Client* >( context );
+			const std::int32_t index  = client.menus( ).m_cm_finish.view( ).m_index;
+			open_chamber_list( client, client.menus( ).m_cm_finish.take_watch_list( ),
+			                   index >= 0 ? cm_maps[ index ].m_file : nullptr );
+		}
+
+		// a fullgame run's demos from the board: its maps, splits and jumps. 0
+		// when the demo that plays isn't one of them.
+		std::size_t fullgame_run_demos( void* context, boards::list_demo_t* demos, std::size_t capacity,
+		                                std::size_t& current ) {
+			const auto&                     client = *static_cast< const Client* >( context );
+			const boards::DemoWatch&        watch  = client.menus( ).m_fullgame_menu.watch( );
+			const fullgame::Timer&          timer  = client.run( ).m_fullgame;
+			const fullgame::watch_bounds_t& bounds = timer.watched_bounds( );
+			if( !watch.waiting( ) || !timer.watching( ) || watch.list_size( ) != bounds.m_times.size( ) )
+				return 0;
+
+			const std::size_t count = std::min( capacity, bounds.m_times.size( ) );
+			for( std::size_t demo = 0; demo < count; ++demo ) {
+				fullgame::map_split_name( bounds.m_times[ demo ].m_map.c_str( ), demos[ demo ].m_map,
+				                          sizeof( demos[ demo ].m_map ) );
+				demos[ demo ].m_ticks = bounds.m_times[ demo ].m_ticks;
+				demos[ demo ].m_split = timer.watched_split( demo );
+			}
+
+			current = watch.list_index( );
+			return count;
+		}
+
+		bool open_folder( void*, const char* folder ) {
+			return os::open_folder( folder );
+		}
+	}
+
+	void DemosPart::install_watch( ) {
 		m_cm_watch.install( { &m_client->events( ), member_callback< &Client::demos, &DemosPart::play_demo >,
-		                      []( void* context ) {
-			                      auto&              client = *static_cast< Client* >( context );
-			                      const std::int32_t index  = client.menus( ).m_cm_finish.view( ).m_index;
-			                      open_chamber_list( context, client.menus( ).m_cm_finish.take_watch_list( ),
-			                                         index >= 0 ? cm_maps[ index ].m_file : nullptr );
-		                      },
-		                      m_client,
+		                      &back_from_demo, m_client,
 		                      member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::demo_ends > } );
 	}
 
@@ -71,29 +100,9 @@ namespace p2sr {
 		    member_callback< &Client::menus, &MenusPart::m_boards, &boards::Boards::revision >;
 		playback_sources.m_demo_ends = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::demo_ends >;
 
-		// a fullgame run's demos from the board: its maps, splits and jumps.
-		playback_sources.m_list = []( void* context, boards::list_demo_t* demos, std::size_t capacity,
-		                              std::size_t& current ) -> std::size_t {
-			auto&                           client = *static_cast< Client* >( context );
-			const boards::DemoWatch&        watch  = client.menus( ).m_fullgame_menu.watch( );
-			const fullgame::Timer&          timer  = client.run( ).m_fullgame;
-			const fullgame::watch_bounds_t& bounds = timer.watched_bounds( );
-			if( !watch.waiting( ) || !timer.watching( ) || watch.list_size( ) != bounds.m_times.size( ) )
-				return 0;
-			const std::size_t count = std::min( capacity, bounds.m_times.size( ) );
-			for( std::size_t demo = 0; demo < count; ++demo ) {
-				fullgame::map_split_name( bounds.m_times[ demo ].m_map.c_str( ), demos[ demo ].m_map,
-				                          sizeof( demos[ demo ].m_map ) );
-				demos[ demo ].m_ticks = bounds.m_times[ demo ].m_ticks;
-				demos[ demo ].m_split = timer.watched_split( demo );
-			}
-
-			current = watch.list_index( );
-			return count;
-		};
-		playback_sources.m_list_play = []( void* context, std::size_t index ) {
-			return static_cast< Client* >( context )->menus( ).m_fullgame_menu.watch( ).jump( index );
-		};
+		playback_sources.m_list      = &fullgame_run_demos;
+		playback_sources.m_list_play = member_callback< &Client::menus, &MenusPart::m_fullgame_menu,
+		                                                &fullgame::FullgameScreen::watch, &boards::DemoWatch::jump >;
 
 		m_client->require( m_playback.install( playback_sources ),
 		                   "the playback controls couldn't start: the UI refused their document or data" );
@@ -112,7 +121,7 @@ namespace p2sr {
 		demos_sources.m_folder  = m_demo_folder.c_str( );
 		demos_sources.m_actions = { member_callback< &Client::demos, &DemosPart::play_demo >,
 		                            member_callback< &Client::demos, &DemosPart::m_demos, &demos::Demos::delete_demo >,
-		                            []( void*, const char* folder ) { return os::open_folder( folder ); }, m_client };
+		                            &open_folder, m_client };
 		m_client->require( m_demos_screen.install( demos_sources ),
 		                   "the Demos screen couldn't start: the UI refused its document or data" );
 	}

@@ -11,6 +11,7 @@
 #include "loading_part.h"
 #include "menus_part.h"
 #include "mods_part.h"
+#include "part_callbacks.h"
 #include "tools_part.h"
 #include "ui.h"
 #include "update_check/semver.h"
@@ -36,6 +37,34 @@ namespace p2sr {
 			                             : 1u << static_cast< std::uint32_t >( run_mode::reason_t::game_unknown );
 		}
 
+		// the leaderboard guard asks: whether the game may upload this finish.
+		bool may_upload( void* context, const char*& why ) {
+			return cm::may_upload( static_cast< const Client* >( context )->run( ).upload_check( ), why );
+		}
+
+		void guard_failed( void* context, const char* why ) {
+			static_cast< Client* >( context )->require( false,
+			                                            ( std::string{ "leaderboard guard: " } + why ).c_str( ) );
+		}
+
+		// a fullgame reset's start from a run save in the client folder's
+		// saves/; false when the save isn't there.
+		bool load_run_save( void* context, const char* save ) {
+			std::error_code error;
+			if( !std::filesystem::is_regular_file(
+			        std::filesystem::u8path( Client::run_saves_folder( ) ) / ( std::string{ save } + ".sav" ), error ) )
+				return false;
+
+			char command[ 96 ];
+			return fullgame::load_line( save, command, sizeof( command ) ) &&
+			       static_cast< Client* >( context )->run_command( command );
+		}
+
+		// a fullgame reset's start at a map: out of challenge mode, and a coop partner stays.
+		bool start_run_map( void* context, const char* map ) {
+			return static_cast< Client* >( context )->run( ).start_map( map, false );
+		}
+
 		// the boards' answer about a run's demo, as the ghost knows it.
 		ghost::demo_state_t ghost_demo( void* context, const char* map, timer::comparison_t comparison, robot_t robot,
 		                                char* path, std::size_t size ) {
@@ -52,6 +81,46 @@ namespace p2sr {
 			default:
 				return ghost::demo_state_t::failed;
 			}
+		}
+
+		void on_map_loaded( void* context, const map_loaded_event_t& event ) {
+			static_cast< Client* >( context )->run( ).map_loaded( event.m_map );
+		}
+
+		void on_level_start( void* context, const level_start_event_t& event ) {
+			static_cast< Client* >( context )->run( ).level_started( event.m_map );
+		}
+
+		// a chapter run's setups go to the server's player through the bridge.
+		bool give_chapter_setup( void* context, const fullgame::chapter_setup_t& setup, const char*& why ) {
+			return static_cast< Client* >( context )->game( ).m_engine.give_chapter_setup( setup.m_betsrighter,
+			                                                                               setup.m_fly, why );
+		}
+
+		// the badge changed: every place that shows it gets the new one.
+		void show_badge( void* context, const run_mode::badge_t& badge ) {
+			auto& client = *static_cast< Client* >( context );
+			client.hud( ).m_hud.set_badge( badge.m_text, badge.m_level );
+			client.menus( ).m_menu.set_badge( badge );
+			client.menus( ).m_cm.set_badge( badge );
+			client.menus( ).m_fullgame_menu.set_badge( badge );
+			client.menus( ).m_practice.set_badge( badge );
+			client.demos( ).m_demos_screen.set_badge( badge );
+			client.menus( ).m_pause.set_badge( badge );
+			client.loading( ).m_loading.set_badge( badge );
+			client.menus( ).m_preflight.refresh( );
+		}
+
+		// a development command left on from practice, which marks the run.
+		bool development_on( void* context ) {
+			const auto& client = *static_cast< const Client* >( context );
+			return client.game( ).m_engine.development_on( ) || client.game( ).m_fixes.coop_spawn( ).test( );
+		}
+
+		// Run mode refuses development commands and says so in the console.
+		bool allow_development( void* context, const char* command ) {
+			return static_cast< Client* >( context )->run( ).m_run_mode.allow_development( command, &console_print_line,
+			                                                                               nullptr );
 		}
 	}
 
@@ -91,13 +160,8 @@ namespace p2sr {
 		LeaderboardGuard::sources_t guard_sources{ };
 		guard_sources.m_events  = &m_client->events( );
 		guard_sources.m_context = m_client;
-		guard_sources.m_allowed = []( void* context, const char*& why ) {
-			return cm::may_upload( static_cast< const Client* >( context )->run( ).upload_check( ), why );
-		};
-		guard_sources.m_failed = []( void* context, const char* why ) {
-			static_cast< Client* >( context )->require( false,
-			                                            ( std::string{ "leaderboard guard: " } + why ).c_str( ) );
-		};
+		guard_sources.m_allowed = &may_upload;
+		guard_sources.m_failed  = &guard_failed;
 
 		// on an OS without its signature it stays off,
 		// which p2sr_status and the panel already say.
@@ -109,38 +173,26 @@ namespace p2sr {
 		// p2sr_restart always works (a game bind runs it); the row
 		// switches auto-restart.
 		// it listens after the timer, so the timer has loaded the PB at a start.
-		// out of challenge mode it resets the fullgame run and starts
-		// the category as the Fullgame screen's Play does, in the mode the
-		// player is in: a run save from the client folder's saves/,
-		// loaded out of challenge mode, or the first map (start_map, which keeps a coop partner).
-		restart::restart_sources_t restart_sources{
-		    &m_client->events( ),
-		    &m_client->config( ),
-		    &m_timer,
-		    &m_client->game_state( ),
+		restart::restart_sources_t restart_sources{ };
+		restart_sources.m_events      = &m_client->events( );
+		restart_sources.m_config      = &m_client->config( );
+		restart_sources.m_timer       = &m_timer;
+		restart_sources.m_state       = &m_client->game_state( );
+		restart_sources.m_run         = member_callback< &Client::run_command >;
+		restart_sources.m_run_context = m_client;
+		restart_sources.m_print       = &console_print_line;
+
+		// out of challenge mode it resets the fullgame run and starts the
+		// category as the Fullgame screen's Play does, in the mode the player is in.
+		restart_sources.m_fullgame        = &m_fullgame;
+		restart_sources.m_reset.m_load    = &load_run_save;
+		restart_sources.m_reset.m_start   = &start_run_map;
+		restart_sources.m_reset.m_context = m_client;
+
+		// a coop run's progress reset, as the coop lobby's.
+		restart_sources.m_reset.m_coop = {
 		    member_callback< &Client::run_command >,
-		    m_client,
-		    &console_print_line,
-		    nullptr,
-		    &m_fullgame,
-		    { []( void* context, const char* save ) {
-			     std::error_code error;
-			     if( !std::filesystem::is_regular_file( std::filesystem::u8path( Client::run_saves_folder( ) ) /
-			                                                ( std::string{ save } + ".sav" ),
-			                                            error ) )
-				     return false;
-			     char command[ 96 ];
-			     return fullgame::load_line( save, command, sizeof( command ) ) &&
-			            static_cast< Client* >( context )->run_command( command );
-		     },
-		      []( void* context, const char* map ) {
-			      return static_cast< Client* >( context )->run( ).start_map( map, false );
-		      },
-		      m_client,
-		      // a coop run's progress reset, as the coop lobby's.
-		      { member_callback< &Client::run_command >,
-		        member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::set_server_global >, m_client } },
-		};
+		    member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::set_server_global >, m_client };
 
 		// and what says that it arrived, before the course starts.
 		restart_sources.m_reset.m_coop_wait = {
@@ -155,10 +207,8 @@ namespace p2sr {
 		// a coop guest's run reset is asked of the host's client.
 		restart_sources.m_ask_host =
 		    member_callback< &Client::coop, &CoopPart::m_coop_link, &coop::Link::request_restart >;
-		restart_sources.m_ask_context = m_client;
-		restart_sources.m_toast       = []( void* context, const char* text ) {
-            static_cast< Client* >( context )->ui( ).toast( text, toast_t::info );
-		};
+		restart_sources.m_ask_context   = m_client;
+		restart_sources.m_toast         = &show_toast< toast_t::info >;
 		restart_sources.m_toast_context = m_client;
 
 		m_client->require( feature_t::auto_restart, m_restart.install( restart_sources ),
@@ -190,21 +240,13 @@ namespace p2sr {
 	}
 
 	void RunPart::follow_maps( ) {
-		m_client->require( m_client->events( ).add_listener< map_loaded_event_t >(
-		                       []( void* client, const map_loaded_event_t& event ) {
-			                       static_cast< Client* >( client )->run( ).map_loaded( event.m_map );
-		                       },
-		                       m_client ),
+		m_client->require( m_client->events( ).add_listener< map_loaded_event_t >( &on_map_loaded, m_client ),
 		                   "map loads go unheard: no trigger set loads" );
 	}
 
 	void RunPart::follow_levels( ) {
 		m_client->require(
-		    m_client->events( ).add_listener< level_start_event_t >(
-		        []( void* client, const level_start_event_t& event ) {
-			        static_cast< Client* >( client )->run( ).level_started( event.m_map );
-		        },
-		        m_client ),
+		    m_client->events( ).add_listener< level_start_event_t >( &on_level_start, m_client ),
 		    "level starts go unheard: the main menu's Continue loads its chamber outside challenge mode" );
 	}
 
@@ -212,13 +254,9 @@ namespace p2sr {
 		// the fullgame timer is the autosplitter row: its category's rules
 		// start and end a run across maps, and it splits on map changes.
 		// load_removal is how it counts the time between maps.
-		// a chapter run's setups go to the server's player through the bridge.
 		fullgame::fullgame_sources_t fullgame_sources{ &m_client->events( ), &m_client->store( ), &m_client->config( ),
 		                                               nullptr };
-		fullgame_sources.m_give_setup = []( void* context, const fullgame::chapter_setup_t& setup, const char*& why ) {
-			return static_cast< Client* >( context )->game( ).m_engine.give_chapter_setup( setup.m_betsrighter,
-			                                                                               setup.m_fly, why );
-		};
+		fullgame_sources.m_give_setup   = &give_chapter_setup;
 		fullgame_sources.m_give_context = m_client;
 
 		// a fullgame run counts the same way as a cm attempt.
@@ -241,18 +279,7 @@ namespace p2sr {
 		run_sources.m_engine   = &m_client->game( ).m_engine;
 		run_sources.m_context  = m_client;
 		run_sources.m_set_mode = member_callback< &Client::set_mode >;
-		run_sources.m_badge    = []( void* context, const run_mode::badge_t& badge ) {
-            auto& client = *static_cast< Client* >( context );
-            client.hud( ).m_hud.set_badge( badge.m_text, badge.m_level );
-            client.menus( ).m_menu.set_badge( badge );
-            client.menus( ).m_cm.set_badge( badge );
-            client.menus( ).m_fullgame_menu.set_badge( badge );
-            client.menus( ).m_practice.set_badge( badge );
-            client.demos( ).m_demos_screen.set_badge( badge );
-            client.menus( ).m_pause.set_badge( badge );
-            client.loading( ).m_loading.set_badge( badge );
-            client.menus( ).m_preflight.refresh( );
-		};
+		run_sources.m_badge    = &show_badge;
 
 		m_client->require(
 		    m_run_mode.install( run_sources ),
@@ -270,12 +297,7 @@ namespace p2sr {
 		// a Solo Co-op run keeps sv_cheats on for the robot switch, which
 		// the rules allow for that category only: in a splitscreen
 		// coop map, out of challenge mode, with a Solo Co-op category chosen.
-		m_run_mode.set_cheats_source(
-		    []( void* context ) {
-			    const auto& client = *static_cast< const Client* >( context );
-			    return client.solo_coop_run( );
-		    },
-		    m_client );
+		m_run_mode.set_cheats_source( member_callback< &Client::solo_coop_run >, m_client );
 
 		// a game test run is never legal; its demos say so too.
 		m_run_mode.set_test_mode( m_client->test_mode( ) );
@@ -293,18 +315,8 @@ namespace p2sr {
 
 		// development commands: refused in Run mode, and one left on
 		// from practice marks the run.
-		m_run_mode.set_development_source(
-		    []( void* context ) {
-			    auto& client = *static_cast< Client* >( context );
-			    return client.game( ).m_engine.development_on( ) || client.game( ).m_fixes.coop_spawn( ).test( );
-		    },
-		    m_client );
-		m_client->game( ).m_engine.set_development_gate(
-		    []( void* context, const char* command ) {
-			    return static_cast< Client* >( context )->run( ).m_run_mode.allow_development(
-			        command, &console_print_line, nullptr );
-		    },
-		    m_client );
+		m_run_mode.set_development_source( &development_on, m_client );
+		m_client->game( ).m_engine.set_development_gate( &allow_development, m_client );
 	}
 
 	cm::upload_check_t RunPart::upload_check( ) const noexcept {

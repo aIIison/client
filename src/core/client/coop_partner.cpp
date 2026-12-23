@@ -4,6 +4,7 @@
 #include "game_part.h"
 #include "game_state.h"
 #include "menus_part.h"
+#include "part_callbacks.h"
 #include "run/run_mode.h"
 #include "run/timer.h"
 #include "ui.h"
@@ -33,29 +34,38 @@ namespace p2sr {
 			}
 		}
 
+		void note_wait( void* context, const partner_sync::event_t& event ) {
+			partner_sync::record( static_cast< Client* >( context )->coop( ).m_partner_waits, event );
+		}
+
+		// what the run's chat said, in the client's own chat.
+		void show_partner_chat( void* context, std::int32_t player, const char* text ) {
+			static_cast< Client* >( context )->coop( ).m_chat.receive( player, 0, text, nullptr );
+		}
+
+		// an orange partner's runner on the coop scoreboard.
+		// the chat keeps the name-change lines this causes out of its feed.
+		bool name_partner( void* context, const char* name ) {
+			auto& client = *static_cast< Client* >( context );
+			client.coop( ).m_chat.client_renamed( name );
+			return client.game( ).m_engine.name_second_player( name );
+		}
+
+		void partner_problem( void* context, const char* why ) {
+			static_cast< Client* >( context )->require( false, why );
+		}
+
 		// what the partner needs of the engine: its commands in, the players and
 		// what they carry moved, and the run's start.
 		void add_engine_sources( recorded_partner::sources_t& sources, bool test_mode ) {
-			sources.m_set_source = []( void* context, std::int32_t player, command_source_fn_t source,
-			                           void* source_context ) {
-				return static_cast< Client* >( context )->game( ).m_engine.set_command_source( player, source,
-				                                                                               source_context );
-			};
-			sources.m_teleport = []( void* context, std::int32_t player, const vector_t* position,
-			                         const vector_t* angles, const vector_t* velocity ) {
-				return static_cast< Client* >( context )->game( ).m_engine.teleport( player, position, angles,
-				                                                                     velocity );
-			};
+			sources.m_set_source =
+			    member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::set_command_source >;
+			sources.m_teleport = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::teleport >;
 
 			// what the partner drops goes where the run's went.
-			sources.m_entity = []( void* context, std::int32_t index, server_entity_t& entity ) {
-				return static_cast< Client* >( context )->game( ).m_engine.server_entity( index, entity );
-			};
-			sources.m_move = []( void* context, std::int32_t index, const vector_t* position, const vector_t* angles,
-			                     const vector_t* velocity ) {
-				return static_cast< Client* >( context )->game( ).m_engine.move_entity( index, position, angles,
-				                                                                        velocity );
-			};
+			sources.m_entity = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::server_entity >;
+			sources.m_move   = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::move_entity >;
+
 			sources.m_timer_ticks =
 			    member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::cm_timer_ticks >;
 			sources.m_set_run_start =
@@ -85,32 +95,16 @@ namespace p2sr {
 		// a recorded partner for a coop map: the boards' demo of the
 		// partner's side, the engine's command source and teleport for it.
 		recorded_partner::sources_t partner_sources{ };
-		partner_sources.m_events = &m_client->events( );
-		partner_sources.m_config = &m_client->config( );
-		partner_sources.m_demo   = &partner_demo;
-		partner_sources.m_run    = member_callback< &Client::run_command >;
-		partner_sources.m_toast  = []( void* context, const char* text ) {
-            static_cast< Client* >( context )->ui( ).toast( text, toast_t::info );
-		};
-		partner_sources.m_sync = []( void* context, const partner_sync::event_t& event ) {
-			partner_sync::record( static_cast< Client* >( context )->coop( ).m_partner_waits, event );
-		};
-		partner_sources.m_chat = []( void* context, std::int32_t player, const char* text ) {
-			static_cast< Client* >( context )->coop( ).m_chat.receive( player, 0, text, nullptr );
-		};
-
-		// an orange partner's runner on the coop scoreboard.
-		// the chat keeps the name-change lines this causes out of its feed.
-		partner_sources.m_name = []( void* context, const char* name ) {
-			auto& client = *static_cast< Client* >( context );
-			client.coop( ).m_chat.client_renamed( name );
-			return client.game( ).m_engine.name_second_player( name );
-		};
-
-		partner_sources.m_problem = []( void* context, const char* why ) {
-			static_cast< Client* >( context )->require( false, why );
-		};
 		partner_sources.m_context   = m_client;
+		partner_sources.m_events    = &m_client->events( );
+		partner_sources.m_config    = &m_client->config( );
+		partner_sources.m_demo      = &partner_demo;
+		partner_sources.m_run       = member_callback< &Client::run_command >;
+		partner_sources.m_toast     = &show_toast< toast_t::info >;
+		partner_sources.m_sync      = &note_wait;
+		partner_sources.m_chat      = &show_partner_chat;
+		partner_sources.m_name      = &name_partner;
+		partner_sources.m_problem   = &partner_problem;
 		partner_sources.m_game_root = &Client::game_root;
 		partner_sources.m_start     = member_callback< &Client::coop, &CoopPart::start_partner >;
 
@@ -126,27 +120,24 @@ namespace p2sr {
 	void CoopPart::install_test_drive( const recorded_partner::sources_t& partner_sources ) {
 		// p2sr_test_drive: a player driven from a demo the way the
 		// partner is, with the partner's engine side. test mode only.
-		{
-			recorded_partner::test_drive_sources_t drive_sources{ };
-			drive_sources.m_events = &m_client->events( );
-			drive_sources.m_replay = recorded_partner::replay_sources( partner_sources );
-			drive_sources.m_player =
-			    member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::server_player >;
-			drive_sources.m_drawn = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::drawn_view >;
-			drive_sources.m_user_data       = m_client->user_data( ).c_str( );
-			drive_sources.m_timer_ticks     = partner_sources.m_timer_ticks;
-			drive_sources.m_run_start_waits = partner_sources.m_run_start_waits;
-			drive_sources.m_partner_slot    = member_callback< &Client::coop, &CoopPart::m_recorded_partner,
-			                                                   &recorded_partner::RecordedPartner::slot >;
-			drive_sources.m_partner_clock   = member_callback< &Client::coop, &CoopPart::m_recorded_partner,
-			                                                   &recorded_partner::RecordedPartner::run_clock >;
-			drive_sources.m_game_root       = &Client::game_root;
+		recorded_partner::test_drive_sources_t drive_sources{ };
+		drive_sources.m_events    = &m_client->events( );
+		drive_sources.m_replay    = recorded_partner::replay_sources( partner_sources );
+		drive_sources.m_player    = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::server_player >;
+		drive_sources.m_drawn     = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::drawn_view >;
+		drive_sources.m_user_data = m_client->user_data( ).c_str( );
+		drive_sources.m_timer_ticks     = partner_sources.m_timer_ticks;
+		drive_sources.m_run_start_waits = partner_sources.m_run_start_waits;
+		drive_sources.m_partner_slot =
+		    member_callback< &Client::coop, &CoopPart::m_recorded_partner, &recorded_partner::RecordedPartner::slot >;
+		drive_sources.m_partner_clock = member_callback< &Client::coop, &CoopPart::m_recorded_partner,
+		                                                 &recorded_partner::RecordedPartner::run_clock >;
+		drive_sources.m_game_root     = &Client::game_root;
 
-			// the player can die.
-			drive_sources.m_replay.m_set_damage = nullptr;
-			m_client->require( m_test_drive.install( drive_sources ),
-			                   "p2sr_test_drive couldn't start: no room for its event listeners" );
-		}
+		// the player can die.
+		drive_sources.m_replay.m_set_damage = nullptr;
+		m_client->require( m_test_drive.install( drive_sources ),
+		                   "p2sr_test_drive couldn't start: no room for its event listeners" );
 	}
 
 	// a coop map with a recorded partner: Solo Co-op even beside a

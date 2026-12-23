@@ -1,5 +1,6 @@
 #include "demos_part.h"
 
+#include "command_arguments.h"
 #include "console.h"
 #include "demos/stamp_summary.h"
 #include "game_part.h"
@@ -12,7 +13,6 @@
 #include <cstddef>
 #include <cstdlib>
 #include <cstring>
-#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -45,12 +45,7 @@ namespace p2sr {
 				file = newest.m_file;
 			}
 
-			const std::filesystem::path given = std::filesystem::u8path( file );
-
-			const std::string path =
-			    given.is_absolute( )
-			        ? given.u8string( )
-			        : ( std::filesystem::u8path( g_client.demos( ).m_demo_folder ) / given ).u8string( );
+			const std::string      path = path_in( g_client.demos( ).m_demo_folder, file );
 			demos::stamp::report_t report;
 			if( !demos::stamp::read_file( path, report ) ) {
 				console_print( "[p2sr] demo verify: %s couldn't be read as a demo\n", path.c_str( ) );
@@ -60,6 +55,14 @@ namespace p2sr {
 			console_print( "[p2sr] demo verify: %s\n", path.c_str( ) );
 			demos::print_report(
 			    report, []( void*, const char* line ) { console_print( "[p2sr]   %s\n", line ); }, nullptr );
+		}
+
+		// p2sr_demo_settings: the client settings outside the console a demo
+		// starting now records, with each picture's BLAKE3, for
+		// verifiers and the game tests; the Settings page shows them to players.
+		void P2SR_CDECL demo_settings_command( const sdk::CCommand& ) {
+			g_client.demos( ).m_demo_stamps.print_settings(
+			    []( void*, const char* line ) { console_print( "[p2sr] demo setting: %s\n", line ); }, nullptr );
 		}
 
 		// p2sr_playback <control> [value] and p2sr_cm_watch_latest: the
@@ -107,11 +110,7 @@ namespace p2sr {
 		// playback, as the Demos screen plays one (its run on the timer),
 		// for the game tests (tests/game/demo_entity_splits.cfg).
 		void P2SR_CDECL demo_watch_command( const sdk::CCommand& command ) {
-			const std::filesystem::path file = std::filesystem::u8path( command.Arg( 1 ) );
-
-			const std::string path = file.is_absolute( )
-			                             ? file.u8string( )
-			                             : ( std::filesystem::u8path( g_client.user_data( ) ) / file ).u8string( );
+			const std::string path = path_in( g_client.user_data( ), command.Arg( 1 ) );
 			console_print( command.Arg( 1 )[ 0 ] && g_client.demos( ).m_cm_watch.play( path.c_str( ), command.Arg( 1 ) )
 			                   ? "[p2sr] demo watch: playing %s\n"
 			                   : "[p2sr] demo watch: %s couldn't play\n",
@@ -132,12 +131,8 @@ namespace p2sr {
 				return paths;
 			}
 
-			for( int index = 1; index < command.ArgC( ); ++index ) {
-				const std::filesystem::path file = std::filesystem::u8path( command.Arg( index ) );
-				paths.push_back( file.is_absolute( )
-				                     ? file.u8string( )
-				                     : ( std::filesystem::u8path( g_client.user_data( ) ) / file ).u8string( ) );
-			}
+			for( int index = 1; index < command.ArgC( ); ++index )
+				paths.push_back( path_in( g_client.user_data( ), command.Arg( index ) ) );
 
 			return paths;
 		}
@@ -193,16 +188,10 @@ namespace p2sr {
 		    "the newest demo without one.",
 		    &demo_verify_command );
 
-		// p2sr_demo_settings: the client settings outside the console a demo
-		// starting now records, with each picture's BLAKE3, for
-		// verifiers and the game tests; the Settings page shows them to players.
 		engine.add_command(
 		    "p2sr_demo_settings",
 		    "Print the crosshair and portal indicator settings a demo records, with each picture's file and BLAKE3.",
-		    []( const sdk::CCommand& ) {
-			    g_client.demos( ).m_demo_stamps.print_settings(
-			        []( void*, const char* line ) { console_print( "[p2sr] demo setting: %s\n", line ); }, nullptr );
-		    } );
+		    &demo_settings_command );
 
 		engine.add_command(
 		    "p2sr_playback",

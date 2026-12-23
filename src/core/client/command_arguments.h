@@ -4,6 +4,8 @@
 
 #include <array>
 #include <cstddef>
+#include <filesystem>
+#include <string>
 
 namespace p2sr {
 
@@ -15,6 +17,11 @@ namespace p2sr {
 		for( std::size_t index = 0; index < count; ++index )
 			arguments[ index ] = command.Arg( static_cast< int >( index ) );
 		return arguments;
+	}
+
+	// a file argument's path: one that isn't absolute is in the folder.
+	inline std::string path_in( const std::string& folder, const char* given ) {
+		return ( std::filesystem::u8path( folder ) / std::filesystem::u8path( given ) ).u8string( );
 	}
 
 }

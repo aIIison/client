@@ -12,6 +12,10 @@
 namespace p2sr {
 
 	namespace {
+		bool set_trigger_view( void* context, bool on ) {
+			return static_cast< Client* >( context )->set_feature( feature_t::trigger_view, on ? 1 : 0 );
+		}
+
 		// a set was saved: the matcher reads it at once, for the next attempt.
 		void reload_triggers( void* context ) {
 			auto& client = *static_cast< Client* >( context );
@@ -47,8 +51,7 @@ namespace p2sr {
 
 	// the trigger editor and the trigger view: zones drawn in the world
 	// through the bridge, p2sr_trigger from the game's binds, and a save that the
-	// matcher reads at once (map_loaded again), so the next attempt uses
-	// it. the Triggers page joins Settings and works in both modes.
+	// matcher reads at once (map_loaded again), so the next attempt uses it.
 	void ToolsPart::install_trigger_tools( ) {
 		triggers::tools_sources_t trigger_sources{ };
 		trigger_sources.m_events    = &m_client->events( );
@@ -60,10 +63,8 @@ namespace p2sr {
 		trigger_sources.m_config   = &m_client->config( );
 		trigger_sources.m_view     = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::view >;
 		trigger_sources.m_mode     = member_callback< &Client::mode >;
-		trigger_sources.m_set_view = []( void* context, bool on ) {
-			return static_cast< Client* >( context )->set_feature( feature_t::trigger_view, on ? 1 : 0 );
-		};
-		trigger_sources.m_reload = &reload_triggers;
+		trigger_sources.m_set_view = &set_trigger_view;
+		trigger_sources.m_reload   = &reload_triggers;
 		trigger_sources.m_map_entities =
 		    member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::map_entities >;
 		trigger_sources.m_context = m_client;
@@ -74,29 +75,37 @@ namespace p2sr {
 
 		m_client->require( feature_t::trigger_view, tools_ready,
 		                   "trigger_view couldn't start: the trigger editor's tools were refused" );
-		if( m_client->feature_available( feature_t::settings_screen ) ) {
-			triggers::page_sources_t page_sources{ };
-			page_sources.m_ui        = &m_client->ui( );
-			page_sources.m_events    = &m_client->events( );
-			page_sources.m_settings  = &m_client->settings( ).m_settings;
-			page_sources.m_user_data = m_client->user_data( ).c_str( );
-			page_sources.m_state     = &m_client->game_state( );
-			page_sources.m_reload    = &reload_triggers;
-			page_sources.m_edit      = member_callback< &Client::tools, &ToolsPart::open_trigger_editor >;
-			page_sources.m_context   = m_client;
-			m_client->require( m_triggers_page.install( page_sources ),
-			                   "the Triggers page couldn't start: the UI refused its document or data" );
-		}
+		if( m_client->feature_available( feature_t::settings_screen ) )
+			install_triggers_page( );
+	}
+
+	// the Triggers page joins Settings and works in both modes.
+	void ToolsPart::install_triggers_page( ) {
+		triggers::page_sources_t page_sources{ };
+		page_sources.m_ui        = &m_client->ui( );
+		page_sources.m_events    = &m_client->events( );
+		page_sources.m_settings  = &m_client->settings( ).m_settings;
+		page_sources.m_user_data = m_client->user_data( ).c_str( );
+		page_sources.m_state     = &m_client->game_state( );
+		page_sources.m_reload    = &reload_triggers;
+		page_sources.m_edit      = member_callback< &Client::tools, &ToolsPart::open_trigger_editor >;
+		page_sources.m_context   = m_client;
+		m_client->require( m_triggers_page.install( page_sources ),
+		                   "the Triggers page couldn't start: the UI refused its document or data" );
+	}
+
+	void ToolsPart::close_pause_and_settings( ) {
+		if( m_client->menus( ).m_pause.showing( ) )
+			m_client->menus( ).m_pause.close( );
+		if( m_client->ui( ).showing( settings::SettingsScreen::screen_id ) )
+			m_client->settings( ).m_settings.close( );
 	}
 
 	bool ToolsPart::open_trigger_editor( ) {
 		if( !m_trigger_tools.edit( ) )
 			return false;
 
-		if( m_client->menus( ).m_pause.showing( ) )
-			m_client->menus( ).m_pause.close( );
-		if( m_client->ui( ).showing( settings::SettingsScreen::screen_id ) )
-			m_client->settings( ).m_settings.close( );
+		close_pause_and_settings( );
 		m_triggers_page.close( );
 		m_client->menus( ).resume_game( );
 		return true;

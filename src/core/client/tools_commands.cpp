@@ -10,9 +10,37 @@
 namespace p2sr {
 
 	namespace {
+		// the practice tools' commands; each says why when it can't act.
+		void P2SR_CDECL bookmark_command( const sdk::CCommand& command ) {
+			g_client.tools( ).m_practice_tools.bookmark( command.ArgC( ), arguments_of< 3 >( command ).data( ),
+			                                             &console_print_line, nullptr );
+		}
+
+		void P2SR_CDECL savestate_command( const sdk::CCommand& command ) {
+			g_client.tools( ).m_practice_tools.savestate( command.ArgC( ), arguments_of< 3 >( command ).data( ),
+			                                              &console_print_line, nullptr );
+		}
+
+		void P2SR_CDECL noclip_command( const sdk::CCommand& command ) {
+			g_client.tools( ).m_practice_tools.noclip( command.ArgC( ), arguments_of< 2 >( command ).data( ),
+			                                           &console_print_line, nullptr );
+		}
+
 		void P2SR_CDECL timescale_command( const sdk::CCommand& command ) {
 			g_client.tools( ).m_practice_tools.timescale( command.ArgC( ), arguments_of< 2 >( command ).data( ),
 			                                              &console_print_line, nullptr );
+		}
+
+		void P2SR_CDECL segment_command( const sdk::CCommand& command ) {
+			g_client.tools( ).m_practice_tools.segment( command.ArgC( ), arguments_of< 4 >( command ).data( ),
+			                                            &console_print_line, nullptr );
+		}
+
+		// p2sr_practice: the practice actions the Controls page binds to keys,
+		// each with its slot from Settings and a toast.
+		void P2SR_CDECL practice_command( const sdk::CCommand& command ) {
+			if( !g_client.tools( ).m_practice_tools.action( command.Arg( 1 ) ) )
+				console_print( "[p2sr] p2sr_practice: no action %s\n", command.Arg( 1 ) );
 		}
 
 		// p2sr_viewsnap: the viewsnap binds (next, prev, reset, record, edit), and for the
@@ -37,26 +65,13 @@ namespace p2sr {
 	void ToolsPart::add_commands( ) {
 		EngineBridge& engine = m_client->game( ).m_engine;
 
-		// the practice tools' commands; each says why when it can't act.
 		engine.add_command( "p2sr_bookmark", "Practice: save or load a bookmark: p2sr_bookmark save|load [1-9].",
-		                    []( const sdk::CCommand& command ) {
-			                    g_client.tools( ).m_practice_tools.bookmark( command.ArgC( ),
-			                                                                 arguments_of< 3 >( command ).data( ),
-			                                                                 &console_print_line, nullptr );
-		                    } );
+		                    &bookmark_command );
 
 		engine.add_command( "p2sr_savestate", "Practice: save or load a savestate: p2sr_savestate save|load [1-9].",
-		                    []( const sdk::CCommand& command ) {
-			                    g_client.tools( ).m_practice_tools.savestate( command.ArgC( ),
-			                                                                  arguments_of< 3 >( command ).data( ),
-			                                                                  &console_print_line, nullptr );
-		                    } );
+		                    &savestate_command );
 
-		engine.add_command(
-		    "p2sr_noclip", "Practice: noclip on or off: p2sr_noclip [0|1].", []( const sdk::CCommand& command ) {
-			    g_client.tools( ).m_practice_tools.noclip( command.ArgC( ), arguments_of< 2 >( command ).data( ),
-			                                               &console_print_line, nullptr );
-		    } );
+		engine.add_command( "p2sr_noclip", "Practice: noclip on or off: p2sr_noclip [0|1].", &noclip_command );
 
 		engine.add_command( "p2sr_timescale", "Practice: the game's speed: p2sr_timescale <0.1 to 10>.",
 		                    &timescale_command );
@@ -64,21 +79,13 @@ namespace p2sr {
 		engine.add_command(
 		    "p2sr_segment",
 		    "Practice: loop a segment: p2sr_segment bookmarks <a> <b> | splits <name> <name> | again | stop.",
-		    []( const sdk::CCommand& command ) {
-			    g_client.tools( ).m_practice_tools.segment( command.ArgC( ), arguments_of< 4 >( command ).data( ),
-			                                                &console_print_line, nullptr );
-		    } );
+		    &segment_command );
 
-		// p2sr_practice: the practice actions the Controls page binds to keys,
-		// each with its slot from Settings and a toast.
 		engine.add_command( "p2sr_practice",
 		                    "Practice: a bindable action: p2sr_practice "
 		                    "save_bookmark|load_bookmark|save_savestate|load_savestate|noclip|timescale|"
 		                    "restart_segment|loop_bookmarks|loop_splits|slot_serial.",
-		                    []( const sdk::CCommand& command ) {
-			                    if( !g_client.tools( ).m_practice_tools.action( command.Arg( 1 ) ) )
-				                    console_print( "[p2sr] p2sr_practice: no action %s\n", command.Arg( 1 ) );
-		                    } );
+		                    &practice_command );
 
 		engine.add_command(
 		    "p2sr_viewsnap",

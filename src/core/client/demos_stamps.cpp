@@ -61,16 +61,16 @@ namespace p2sr {
 			return true;
 		}
 
+		void add_modpack( void* packs, const std::string& name, const std::string& manifest_hash ) {
+			demos::stamp::modpack_t pack{ name, {} };
+			parse_hex( manifest_hash.c_str( ), manifest_hash.size( ), pack.m_manifest.data( ),
+			           pack.m_manifest.size( ) );
+			static_cast< std::vector< demos::stamp::modpack_t >* >( packs )->push_back( std::move( pack ) );
+		}
+
 		// the modpacks mounted, each with its manifest's hash.
 		void stamp_modpacks( void* context, std::vector< demos::stamp::modpack_t >& packs ) {
-			static_cast< const Client* >( context )->mods( ).m_modpacks.visit_mounted(
-			    []( void* out, const std::string& name, const std::string& manifest_hash ) {
-				    demos::stamp::modpack_t pack{ name, {} };
-				    parse_hex( manifest_hash.c_str( ), manifest_hash.size( ), pack.m_manifest.data( ),
-				               pack.m_manifest.size( ) );
-				    static_cast< std::vector< demos::stamp::modpack_t >* >( out )->push_back( std::move( pack ) );
-			    },
-			    &packs );
+			static_cast< const Client* >( context )->mods( ).m_modpacks.visit_mounted( &add_modpack, &packs );
 		}
 
 		// the Settings rows' values by place holding now.
@@ -83,30 +83,13 @@ namespace p2sr {
 			}
 		}
 
-		// the picture a style chooses (the styles name them).
-		void setting_files( void* context, const char* setting, std::vector< demos::setting_file_t >& files ) {
-			auto&             client = *static_cast< Client* >( context );
-			const bool        single = std::strcmp( setting, crosshair::style_setting ) == 0;
-			const std::string choice = single ? crosshair::chosen_picture( client.config( ) )
-			                           : std::strcmp( setting, crosshair::quickhud_style_setting ) == 0
-			                               ? crosshair::chosen_set( client.config( ) )
-			                               : "";
+		// a crosshair picture, "<choice>.png", the extension in any case. a
+		// missing picture is listed by that name all the same.
+		void add_picture( const std::filesystem::path& folder, const std::string& choice,
+		                  std::vector< demos::setting_file_t >& files ) {
 			if( choice.empty( ) )
 				return;
-			const std::filesystem::path folder = std::filesystem::u8path( client.user_data( ) ) /
-			                                     crosshair::pictures_folder;
-			if( !single ) {
-				// a picture set: a folder of one picture per side and state.
-				for( const auto& side : crosshair::set_files ) {
-					for( const char* file : side )
-						files.push_back( { choice + "/" + file,
-						                   ( folder / std::filesystem::u8path( choice ) / file ).u8string( ) } );
-				}
 
-				return;
-			}
-
-			// a picture: "<choice>.png", the extension in any case.
 			std::error_code error;
 			for( std::filesystem::directory_iterator entry{ folder, error }, end; !error && entry != end;
 			     entry.increment( error ) ) {
@@ -119,6 +102,30 @@ namespace p2sr {
 			}
 
 			files.push_back( { choice + ".png", ( folder / std::filesystem::u8path( choice + ".png" ) ).u8string( ) } );
+		}
+
+		// a portal indicator's picture set: a folder of one picture per side and state.
+		void add_picture_set( const std::filesystem::path& folder, const std::string& choice,
+		                      std::vector< demos::setting_file_t >& files ) {
+			if( choice.empty( ) )
+				return;
+
+			for( const auto& side : crosshair::set_files ) {
+				for( const char* file : side )
+					files.push_back(
+					    { choice + "/" + file, ( folder / std::filesystem::u8path( choice ) / file ).u8string( ) } );
+			}
+		}
+
+		// the pictures a style setting chooses; no other setting has files.
+		void setting_files( void* context, const char* setting, std::vector< demos::setting_file_t >& files ) {
+			auto&                       client = *static_cast< Client* >( context );
+			const std::filesystem::path folder = std::filesystem::u8path( client.user_data( ) ) /
+			                                     crosshair::pictures_folder;
+			if( std::strcmp( setting, crosshair::style_setting ) == 0 )
+				add_picture( folder, crosshair::chosen_picture( client.config( ) ), files );
+			else if( std::strcmp( setting, crosshair::quickhud_style_setting ) == 0 )
+				add_picture_set( folder, crosshair::chosen_set( client.config( ) ), files );
 		}
 	}
 
@@ -145,23 +152,16 @@ namespace p2sr {
 		stamp_sources.m_game_root     = &Client::game_root;
 		stamp_sources.m_context       = m_client;
 		stamp_sources.m_state         = &stamp_state;
-
-		stamp_sources.m_native_mods = &stamp_native_mods;
-
-		// whether this session is a game test run.
-		stamp_sources.m_test_mode = []( void* context ) {
-			return static_cast< const Client* >( context )->run( ).m_run_mode.test_mode( );
-		};
+		stamp_sources.m_native_mods   = &stamp_native_mods;
+		stamp_sources.m_run_save      = &stamp_run_save;
+		stamp_sources.m_modpacks      = &stamp_modpacks;
+		stamp_sources.m_places        = &stamp_places;
+		stamp_sources.m_test_mode =
+		    member_callback< &Client::run, &RunPart::m_run_mode, &run_mode::RunMode::test_mode >;
 
 		// the timer's paused ticks on Wakeup, for each pause's record.
-		stamp_sources.m_timed_pause_ticks = []( void* context ) {
-			return static_cast< const Client* >( context )->run( ).m_fullgame.wakeup_paused_ticks( );
-		};
-
-		stamp_sources.m_run_save = &stamp_run_save;
-		stamp_sources.m_modpacks = &stamp_modpacks;
-
-		stamp_sources.m_places = &stamp_places;
+		stamp_sources.m_timed_pause_ticks =
+		    member_callback< &Client::run, &RunPart::m_fullgame, &fullgame::Timer::wakeup_paused_ticks >;
 
 		// the crosshair's and the portal indicator's options, kept outside
 		// the console, and the pictures they draw.
@@ -171,9 +171,8 @@ namespace p2sr {
             crosshair::thickness_setting, crosshair::outline_setting, crosshair::resolution_setting,
             crosshair::scaling_setting,   crosshair::colour_setting,  crosshair::quickhud_style_setting,
             crosshair::blue_setting,      crosshair::orange_setting };
+		stamp_sources.m_settings.m_files   = &setting_files;
 		stamp_sources.m_settings.m_context = m_client;
-
-		stamp_sources.m_settings.m_files = &setting_files;
 
 		m_client->require( m_demo_stamps.install( stamp_sources ),
 		                   "demo stamps unavailable: no room for their event listeners" );

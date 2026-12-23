@@ -27,6 +27,7 @@ namespace p2sr {
 		void install_base_sets( );
 		void install_viewsnaps_pages( );
 		void install_trigger_tools( );
+		void install_triggers_page( );
 		void add_commands( );
 
 		// the trigger editor on the map loaded now, from the Triggers page's Edit
@@ -37,6 +38,8 @@ namespace p2sr {
 		bool open_trigger_editor( );
 		// the viewsnap route editor panel, over the running game, in Run mode as in Practice.
 		bool open_viewsnap_editor( );
+		// what both editors close before they show over the running game.
+		void close_pause_and_settings( );
 		// the viewsnap base routes read this start (viewsnaps::base_to_read),
 		// chosen once so the feature and its page agree.
 		const std::string& viewsnap_base( );

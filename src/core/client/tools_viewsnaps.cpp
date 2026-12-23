@@ -16,6 +16,10 @@
 namespace p2sr {
 
 	namespace {
+		void show_message( void* client, const char* text, bool warning ) {
+			static_cast< Client* >( client )->ui( ).toast( text, warning ? toast_t::warning : toast_t::info );
+		}
+
 		// where the player is, for the routes and rows by place.
 		void where_player( void* client, settings::here_t& here, bool& challenge, std::string& category ) {
 			const Client&       self  = *static_cast< const Client* >( client );
@@ -33,6 +37,15 @@ namespace p2sr {
 			category = viewsnaps::srconfigs_category( state.m_challenge_mode, play.m_coop, self.solo_coop_run( ) );
 		}
 
+		// +zoom (IN_ZOOM, 1 << 19 in the public SDK's in_buttons.h).
+		bool zoom_held( void* client ) {
+			return ( static_cast< const Client* >( client )->game_state( ).m_player.m_buttons & ( 1u << 19 ) ) != 0;
+		}
+
+		void set_count_divider( void* client, std::uint32_t x, std::uint32_t y ) {
+			static_cast< Client* >( client )->game( ).m_fixes.raw_mouse( ).set_count_divider( x, y );
+		}
+
 		// what the game would get of these raw reads.
 		bool divide_reads( void* client, const std::int32_t* raw, std::size_t reads, std::int32_t* game ) {
 			const RawMouse& mouse = static_cast< const Client* >( client )->game( ).m_fixes.raw_mouse( );
@@ -46,6 +59,14 @@ namespace p2sr {
 			}
 
 			return mouse.divider_installed( );
+		}
+
+		// where the player looks; false when no level runs or the player isn't known yet.
+		bool player_view( void* client, float& pitch, float& yaw ) {
+			const game_state_t& state = static_cast< const Client* >( client )->game_state( );
+			pitch                     = state.m_player.m_angles.m_x;
+			yaw                       = state.m_player.m_angles.m_y;
+			return state.m_map[ 0 ] != '\0' && state.m_player.m_known;
 		}
 	}
 
@@ -62,31 +83,18 @@ namespace p2sr {
 		snap_sources.m_run               = member_callback< &Client::run_command >;
 		snap_sources.m_cvar              = member_callback< &Client::game, &GamePart::variable_value >;
 		snap_sources.m_cvar_text         = member_callback< &Client::game, &GamePart::variable_text >;
-		snap_sources.m_toast             = []( void* client, const char* text, bool warning ) {
-            static_cast< Client* >( client )->ui( ).toast( text, warning ? toast_t::warning : toast_t::info );
-		};
-		snap_sources.m_where = &where_player;
+		snap_sources.m_toast             = &show_message;
+		snap_sources.m_where             = &where_player;
 
-		// +zoom (IN_ZOOM, 1 << 19 in the public SDK's in_buttons.h).
-		snap_sources.m_zoomed = []( void* client ) {
-			return ( static_cast< const Client* >( client )->game_state( ).m_player.m_buttons & ( 1u << 19 ) ) != 0;
-		};
+		snap_sources.m_zoomed = &zoom_held;
+		snap_sources.m_view   = &player_view;
+		snap_sources.m_hint = member_callback< &Client::hud, &HudPart::m_viewsnap_hud, &viewsnaps::ViewsnapHud::show >;
 
 		// the fixes install at the first frame (fixes_installed): until the
 		// read is hooked the row is unavailable, so these aren't called.
-		snap_sources.m_set_divider = []( void* client, std::uint32_t x, std::uint32_t y ) {
-			static_cast< Client* >( client )->game( ).m_fixes.raw_mouse( ).set_count_divider( x, y );
-		};
-		snap_sources.m_divide = &divide_reads;
-		snap_sources.m_view   = []( void* client, float& pitch, float& yaw ) {
-            const game_state_t& state = static_cast< const Client* >( client )->game_state( );
-            pitch                     = state.m_player.m_angles.m_x;
-            yaw                       = state.m_player.m_angles.m_y;
-            return state.m_map[ 0 ] != '\0' && state.m_player.m_known;
-		};
-		snap_sources.m_hint = []( void* client, const viewsnaps::hint_view_t& view ) {
-			static_cast< Client* >( client )->hud( ).m_viewsnap_hud.show( view );
-		};
+		snap_sources.m_set_divider = &set_count_divider;
+		snap_sources.m_divide      = &divide_reads;
+
 		m_viewsnaps_ready = m_viewsnaps.install( snap_sources );
 
 		m_client->require( m_viewsnaps_ready,
@@ -105,10 +113,7 @@ namespace p2sr {
 			return false;
 
 		m_client->menus( ).m_session_panel.close( );
-		if( m_client->menus( ).m_pause.showing( ) )
-			m_client->menus( ).m_pause.close( );
-		if( m_client->ui( ).showing( settings::SettingsScreen::screen_id ) )
-			m_client->settings( ).m_settings.close( );
+		close_pause_and_settings( );
 		m_client->menus( ).resume_game( );
 		return true;
 	}
