@@ -3,6 +3,7 @@
 
 #include "challenge_mode/cm_model.h"
 #include "game_options_model.h"
+#include "run/rules.h"
 #include "settings/settings_keys.h"
 
 #include <algorithm>
@@ -75,8 +76,8 @@ namespace p2sr::game_options {
 		    { "Drop a split zone", "Drop a split" },
 		    { "Voice chat", "Voice" },
 		    { "Gestures", "Gesture" },
-		    { "Screenshot", "Screen shot" },
-		    { "Timescale", "Time scale" },
+		    { "Screenshot", "Screen-\nshot" },
+		    { "Timescale", "Time-\nscale" },
 		};
 
 		std::string short_name( const std::string& label ) {
@@ -129,6 +130,25 @@ namespace p2sr::game_options {
 
 			return "Map";
 		}
+
+		// the conditions a tab is one of: the players with their colours, or the modes.
+		settings::condition_t group_of( map_place_t tab ) noexcept {
+			const bool players = tab == map_place_t::single_player || tab == map_place_t::coop;
+
+			return players ? settings::only_in::players | settings::only_in::colours : settings::only_in::modes;
+		}
+
+		// a place's maps for two players, or its others.
+		std::vector< std::string > maps_of( const settings::place_t& place, bool coop ) {
+			std::vector< std::string > maps;
+
+			for( const std::string& map : place.m_maps ) {
+				if( cm::coop_map( map.c_str( ) ) == coop )
+					maps.push_back( map );
+			}
+
+			return maps;
+		}
 	}
 
 	// -- the places --
@@ -152,12 +172,51 @@ namespace p2sr::game_options {
 			return ( place.m_where & places[ static_cast< std::size_t >( tab ) ].m_bits ) != 0;
 
 		// maps alone.
-		const auto  coop       = []( const std::string& map ) { return cm::coop_map( map.c_str( ) ); };
-		const auto& maps       = place.m_maps;
-		const bool  coop_maps  = std::any_of( maps.begin( ), maps.end( ), coop );
-		const bool  other_maps = !std::all_of( maps.begin( ), maps.end( ), coop );
+		const auto  coop = []( const std::string& map ) { return cm::coop_map( map.c_str( ) ); };
+		const auto& maps = place.m_maps;
 
-		return ( tab == map_place_t::coop && coop_maps ) || ( tab == map_place_t::single_player && other_maps );
+		if( tab == map_place_t::coop )
+			return std::any_of( maps.begin( ), maps.end( ), coop );
+
+		return tab == map_place_t::single_player && !std::all_of( maps.begin( ), maps.end( ), coop );
+	}
+
+	settings::place_t place_under( const settings::place_t& place, map_place_t tab ) {
+		if( tab == map_place_t::everywhere || !place_in( place, tab ) )
+			return place;
+
+		const place_row_t& row   = places[ static_cast< std::size_t >( tab ) ];
+		settings::place_t  under = place;
+
+		// the other groups' bits stay: they narrow the place wherever it is.
+		under.m_where &= ~group_of( tab ) | row.m_bits;
+
+		if( place.m_where == settings::only_in::anywhere )
+			under.m_maps = maps_of( place, tab == map_place_t::coop );
+
+		return under;
+	}
+
+	settings::place_t place_without( const settings::place_t& place, map_place_t tab ) {
+		if( tab == map_place_t::everywhere )
+			return { };
+		if( !place_in( place, tab ) )
+			return place;
+
+		settings::place_t left = place;
+
+		// maps alone.
+		if( place.m_where == settings::only_in::anywhere ) {
+			left.m_maps = maps_of( place, tab != map_place_t::coop );
+			return left;
+		}
+
+		// without another bit of the tab's group it would work in more places than before.
+		left.m_where &= ~places[ static_cast< std::size_t >( tab ) ].m_bits;
+		if( ( left.m_where & group_of( tab ) ) == 0 )
+			return { };
+
+		return left;
 	}
 
 	// -- the names --
@@ -239,30 +298,19 @@ namespace p2sr::game_options {
 	}
 
 	std::vector< std::size_t > KeyMap::running( const bound_key_t& key, map_place_t place ) const {
-		std::vector< std::size_t > jobs;
-		std::size_t                winner{ key.m_jobs.size( ) };
+		// the actions that have the key here, counted by their place in the entry.
+		std::vector< custom_actions::key_claim_t > claims;
 
-		// the actions that have the key here: the closest place takes it, those that run too join.
 		for( std::size_t index = 0; index < key.m_jobs.size( ); ++index ) {
 			const key_job_t& job = key.m_jobs[ index ];
-			if( !job.m_own_key || !place_in( job.m_place, place ) )
-				continue;
-
-			if( job.m_runs_too ) {
-				jobs.push_back( index );
-				continue;
-			}
-
-			const bool first = winner == key.m_jobs.size( );
-			if( first || custom_actions::place_rank( job.m_place ) >=
-			                 custom_actions::place_rank( key.m_jobs[ winner ].m_place ) )
-				winner = index;
+			if( job.m_own_key && place_in( job.m_place, place ) )
+				claims.push_back( { static_cast< std::uint32_t >( index ), &job.m_place, job.m_runs_too } );
 		}
 
-		if( winner < key.m_jobs.size( ) ) {
-			jobs.insert( jobs.begin( ), winner );
+		const custom_actions::key_ruling_t ruling = custom_actions::rule_claims( claims );
+		std::vector< std::size_t >         jobs{ ruling.m_actions.begin( ), ruling.m_actions.end( ) };
+		if( ruling.m_stays_off )
 			return jobs;
-		}
 
 		// nothing takes it: the bind's jobs, a bound action only in its own place.
 		for( std::size_t index = 0; index < key.m_jobs.size( ); ++index ) {
@@ -274,6 +322,45 @@ namespace p2sr::game_options {
 		}
 
 		return jobs;
+	}
+
+	std::size_t KeyMap::game_actions( const bound_key_t& key, map_place_t place ) const {
+		std::size_t count{ };
+
+		for( const std::size_t index : running( key, place ) ) {
+			const key_job_t&                      job    = key.m_jobs[ index ];
+			const custom_actions::action_t* const action = action_of( job );
+
+			if( !action ) {
+				count += run_mode::action_command( job.m_command ) ? 1 : 0;
+				continue;
+			}
+
+			// the game actions among its steps.
+			for( const custom_actions::step_t& step : action->m_steps ) {
+				const bool runs = step.m_kind == custom_actions::step_kind_t::game_action;
+				count += runs && run_mode::action_command( step.m_row ) ? 1 : 0;
+			}
+		}
+
+		return count;
+	}
+
+	bool KeyMap::several_actions( std::int32_t code, map_place_t place ) const {
+		const bound_key_t* const bound = key( code );
+		if( !bound )
+			return false;
+
+		for( std::size_t index = 0; index < map_place_count; ++index ) {
+			const auto tab   = static_cast< map_place_t >( index );
+			const bool shown = place == map_place_t::everywhere || tab == place;
+
+			// practice is no run.
+			if( shown && tab != map_place_t::practice && game_actions( *bound, tab ) > 1 )
+				return true;
+		}
+
+		return false;
 	}
 
 	key_face_t KeyMap::face( std::int32_t code, map_place_t place ) const {
@@ -374,13 +461,7 @@ namespace p2sr::game_options {
 			if( m_model.custom_actions( ) && custom_actions::parse_action_bind( row.m_command, id ) ) {
 				const custom_actions::action_t* const action = m_model.custom_actions( )->find( id );
 
-				key_job_t job;
-				job.m_source  = key_source_t::action;
-				job.m_action  = id;
-				job.m_command = row.m_command;
-				job.m_what    = row.m_label;
-
-				if( !action || does_nothing( *action ) || name_of( job ).m_kind != job_kind_t::own )
+				if( !action || does_nothing( *action ) || name_of( action_job( *action ) ).m_kind != job_kind_t::own )
 					continue;
 			}
 

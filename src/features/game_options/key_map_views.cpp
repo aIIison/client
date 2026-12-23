@@ -120,6 +120,20 @@ namespace p2sr::game_options {
 		return view;
 	}
 
+	namespace {
+		// a key as wide as one and a quarter has room for a long word.
+		constexpr float whole_word_width{ 70.0f };
+
+		// a long word breaks at its line end on a narrow key only.
+		std::string fitted( const std::string& job, const board_key_t& key ) {
+			const std::size_t split = job.find( "-\n" );
+			if( split == std::string::npos || key.m_width < whole_word_width )
+				return job;
+
+			return job.substr( 0, split ) + job.substr( split + 2 );
+		}
+	}
+
 	void show_face( const KeyMap& map, const board_key_t& key, map_place_t place, key_view_t& view ) {
 		key_face_t face = map.face( key.m_code, place );
 
@@ -129,6 +143,7 @@ namespace p2sr::game_options {
 			face.m_kind = job_kind_t::game;
 		}
 
+		face.m_job         = fitted( face.m_job, key );
 		const bool changed = face.m_job != view.m_job;
 		view.m_turned      = view.m_turned != changed;
 

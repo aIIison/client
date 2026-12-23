@@ -63,9 +63,7 @@ namespace p2sr::os {
 
 			return event;
 		}
-	}
 
-	namespace {
 		// the keys that type a sign, the number pad's and the locks.
 		key_t sign_from_sdl( std::int32_t keycode ) noexcept {
 			switch( keycode ) {
@@ -121,14 +119,18 @@ namespace p2sr::os {
 				return key_t::unknown;
 			}
 		}
-	}
 
-	namespace {
-		// the sign a US keyboard has at a place; scancodes 45 to 56 are its signs in a row.
-		key_t sign_at_place( std::int32_t scancode ) noexcept {
+		// the digit or sign a US keyboard has at a place: scancodes 30 to 39 are its digits, 45 to 56 its signs.
+		key_t key_at_place( std::int32_t scancode ) noexcept {
+			constexpr char digits[]{ "1234567890" };
 			constexpr char signs[]{ "-=[]\\\\;'`,./" };
 
-			return scancode >= 45 && scancode <= 56 ? key_from_sdl( signs[ scancode - 45 ] ) : key_t::unknown;
+			if( scancode >= 30 && scancode <= 39 )
+				return key_from_sdl( digits[ scancode - 30 ] );
+			if( scancode >= 45 && scancode <= 56 )
+				return key_from_sdl( signs[ scancode - 45 ] );
+
+			return key_t::unknown;
 		}
 	}
 
@@ -274,9 +276,9 @@ namespace p2sr::os {
 			key.m_key         = key_from_sdl( fields.at< std::int32_t >( 20 ) );
 			key.m_modifiers   = modifiers_from_sdl( fields.at< std::uint16_t >( 24 ) );
 
-			// a sign a US keyboard doesn't have counts as the one in its place.
+			// a sign a US keyboard doesn't have counts as the key in its place, as the digits' on a French one.
 			if( key.m_key == key_t::unknown )
-				key.m_key = sign_at_place( fields.at< std::int32_t >( 16 ) );
+				key.m_key = key_at_place( fields.at< std::int32_t >( 16 ) );
 
 			events[ 0 ] = key;
 

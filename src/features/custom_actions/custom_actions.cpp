@@ -103,11 +103,6 @@ namespace p2sr::custom_actions {
 			}
 		}
 
-		// whether an action can have the key for itself: one the engine names, but not Escape, which leaves menus.
-		bool ownable( std::int32_t code ) noexcept {
-			return code != settings::key_escape && settings::engine_key_name( code );
-		}
-
 		// an item's texts under a name; none when it has no such list.
 		std::vector< std::string > read_texts( const json::value_t& item, const char* name ) {
 			std::vector< std::string > texts;

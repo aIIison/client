@@ -1,11 +1,13 @@
 #include "settings_part.h"
 
 #include "config.h"
+#include "coop_part.h"
+#include "custom_actions/place_keys.h"
 #include "demos_part.h"
 #include "events.h"
 #include "feature_table.h"
 #include "game_part.h"
-#include "game_state.h"
+#include "menus_part.h"
 #include "run/rules.h"
 #include "settings/settings_keys.h"
 #include "triggers/triggers.h"
@@ -325,12 +327,14 @@ namespace p2sr {
 		m_key_runs.clear( );
 	}
 
-	// keys run their binds only while the game takes them, not a menu or the console: it isn't paused then.
+	// keys run their binds only while the game takes them, not a menu, the console or a chat box.
 	bool SettingsPart::playing( ) const {
-		const game_state_t& state  = m_client->game_state( );
-		const bool          in_map = state.m_map[ 0 ] != '\0' && !state.m_loading;
+		custom_actions::key_way_t way;
+		way.m_start_held = m_client->game( ).m_engine.start_hold( ).held( );
+		way.m_screen_up  = m_client->menus( ).screen_up( );
+		way.m_chat_open  = m_client->coop( ).m_chat_takeover.game_box_open( );
 
-		return in_map && !state.m_paused && !state.m_demo_playback;
+		return custom_actions::game_takes_keys( m_client->game_state( ), way );
 	}
 
 	// the custom actions see a key before the game does. true keeps it from the game.

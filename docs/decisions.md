@@ -24,6 +24,12 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-23 · maintainer · Two game actions on one press stay possible, and the key map says so
+**Decision:** a key may still be set up to run two of the game's actions, as a stock bind can. The key map warns in one
+plain line whenever one press would.
+**Means:** issue 1707. `KeyMap::several_actions` counts with the rules' own list (`run/rules.h`); Practice has no such
+line. The demo still records and flags such a press (`docs/verification.md`).
+
 ### 2026-12-23 · maintainer · Keys are changed on a picture of the keyboard and the mouse
 **Decision:** a player sees what every key and mouse button does on a picture, and changes it there, for everywhere or
 for one place (single player, coop, challenge mode, full game, practice), as many players' SAR configs do. In its

@@ -36,33 +36,52 @@ namespace p2sr::custom_actions {
 		return settings::place_holds( place, here );
 	}
 
-	key_ruling_t rule_key( const std::vector< action_t >& actions, std::int32_t code, const settings::here_t& here ) {
-		key_ruling_t    ruling;
-		const action_t* winner{ };
+	key_ruling_t rule_claims( const std::vector< key_claim_t >& claims ) {
+		key_ruling_t       ruling;
+		const key_claim_t* winner{ };
 
-		for( const action_t& action : actions ) {
-			if( !owns_key( action, code ) || !works_here( action.m_place, here ) )
-				continue;
-
+		for( const key_claim_t& claim : claims ) {
 			// one that runs too takes the key from nothing.
-			if( action.m_runs_too ) {
-				ruling.m_actions.push_back( action.m_id );
-				continue;
-			}
-
-			if( !winner || place_rank( action.m_place ) >= place_rank( winner->m_place ) )
-				winner = &action;
+			if( claim.m_runs_too )
+				ruling.m_actions.push_back( claim.m_id );
+			else if( !winner || place_rank( *claim.m_place ) >= place_rank( *winner->m_place ) )
+				winner = &claim;
 		}
 
 		if( winner ) {
-			ruling.m_actions.push_back( winner->m_id );
+			ruling.m_actions.insert( ruling.m_actions.begin( ), winner->m_id );
 			ruling.m_stays_off = true;
 		}
 
 		return ruling;
 	}
 
+	key_ruling_t rule_key( const std::vector< action_t >& actions, std::int32_t code, const settings::here_t& here ) {
+		std::vector< key_claim_t > claims;
+
+		for( const action_t& action : actions ) {
+			if( owns_key( action, code ) && works_here( action.m_place, here ) )
+				claims.push_back( { action.m_id, &action.m_place, action.m_runs_too } );
+		}
+
+		return rule_claims( claims );
+	}
+
 	// -- the keys --
+
+	bool ownable( std::int32_t code ) noexcept {
+		return code != settings::key_escape && settings::engine_key_name( code );
+	}
+
+	bool game_takes_keys( const game_state_t& state, const key_way_t& way ) noexcept {
+		// is a level running, not a demo?
+		const bool loading = state.m_loading && !way.m_start_held;
+		if( !state.m_map[ 0 ] || loading || state.m_demo_playback )
+			return false;
+
+		// coop doesn't pause for a menu, so one is asked for too.
+		return !state.m_paused && !way.m_screen_up && !way.m_chat_open;
+	}
 
 	bool CustomActions::key_event( std::int32_t code, bool pressed, std::vector< std::uint32_t >& ran ) {
 		// a release belongs to whoever has the press.

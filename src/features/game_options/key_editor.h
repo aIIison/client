@@ -20,9 +20,10 @@ namespace p2sr::game_options {
 		// there, or beside it.
 		bool give( std::int32_t code, const std::string& command, map_place_t place, bool beside );
 
-		// another thing instead of one of its jobs, by the job's place in the key's entry.
-		bool change( std::int32_t code, std::size_t job, const std::string& command, map_place_t place );
-		bool remove( std::int32_t code, std::size_t job );
+		// another thing instead of one of its jobs, by the job's place in the key's entry: where that job works. under
+		// a tab only that place's part of it changes or goes.
+		bool change( std::int32_t code, std::size_t job, const std::string& command, map_place_t tab );
+		bool remove( std::int32_t code, std::size_t job, map_place_t tab );
 
 		// everywhere: the key does nothing any more. in a place: what it does only there goes, and a key that has
 		// nothing of its own there does nothing there.
@@ -51,15 +52,20 @@ namespace p2sr::game_options {
 		bool finish( const GameOptionsModel::before_t& before, const std::string& text, bool done );
 
 		// the edits' parts, without Undo.
-		bool          add_job( std::int32_t code, const std::string& command, map_place_t place, bool runs_too );
-		bool          add_everywhere( std::int32_t code, const std::string& command );
+		bool add_job( std::int32_t code, const std::string& command, const settings::place_t& place, bool runs_too );
+		bool add_everywhere( std::int32_t code, const std::string& command );
 		std::uint32_t make_action( const std::string& command );
-		std::uint32_t action_for( const std::string& command, map_place_t place );
-		std::uint32_t action_there( std::uint32_t action, map_place_t place );
+		std::uint32_t copy_of( std::uint32_t action );
+		std::uint32_t action_for( const std::string& command, const settings::place_t& place );
+		std::uint32_t action_there( std::uint32_t action, const settings::place_t& place );
+		void          put_in( std::uint32_t action, const settings::place_t& place );
+		bool          take_key( std::int32_t code, const key_job_t& job );
 		bool          take_job( std::int32_t code, const key_job_t& job );
+		bool          take_there( std::int32_t code, const key_job_t& job, map_place_t tab );
 		bool          take_place_jobs( std::int32_t code, map_place_t place );
 		void          drop_unused( std::uint32_t action );
 
+		bool             own( const custom_actions::action_t& action ) const;
 		const key_job_t* job_of( std::int32_t code, std::size_t job ) const noexcept;
 		std::uint32_t    action_of( std::int32_t code, const key_job_t& job );
 		bool             set_action_mode( std::uint32_t action, custom_actions::mode_t mode );
@@ -72,14 +78,13 @@ namespace p2sr::game_options {
 
 		// what a key does in a place, taken off it to be given to another.
 		struct jobs_there_t {
-			std::vector< std::uint32_t > m_own;     // the actions it has only there
-			std::vector< std::string >   m_normal;  // the bind's commands, when they run there
+			std::vector< key_job_t >   m_own;     // the actions it has for places
+			std::vector< std::string > m_normal;  // the bind's commands, when they run there
 		};
 
 		jobs_there_t jobs_there( std::int32_t code, map_place_t place ) const;
+		bool         lift( std::int32_t code, jobs_there_t& jobs, map_place_t place );
 		bool         give_there( std::int32_t code, const jobs_there_t& jobs, map_place_t place );
-
-		std::string where( map_place_t place ) const;  // " in challenge mode"; empty for everywhere
 
 		GameOptionsModel& m_model;
 		KeyMap            m_map;

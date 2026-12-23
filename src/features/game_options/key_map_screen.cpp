@@ -167,6 +167,7 @@ namespace p2sr::game_options {
 		bind.value( "key_name", m_key_name );
 		bind.value( "title", m_title );
 		bind.value( "note", m_note );
+		bind.value( "warns", m_warns );
 		bind.list( "jobs", job_fields, m_jobs.data( ), m_job_count );
 		bind.list( "chips", chip_fields, m_chips.data( ), m_chip_count );
 		bind.value( "control", m_control );

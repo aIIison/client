@@ -906,6 +906,13 @@ namespace p2sr::tests {
 
 			// a second import keeps the first's values for Undo, and adds no place twice.
 			ok = apply_plan( plan, bench->targets( ), result, error ) && bench->rows.places( sway ).size( ) == 1;
+
+			// nor does a key run the actions of both.
+			std::size_t on_c{ };
+			for( const custom_actions::action_t& action : bench->actions.actions( ) )
+				on_c += action.m_keys == std::vector< std::int32_t >{ settings::key_named( "C" ) } ? 1 : 0;
+
+			ok = ok && on_c == 1;
 			ok = ok && undo_import( bench->targets( ), error ) && !can_undo( bench->user_data );
 
 			const bool same = bench->binds == binds_before && bench->variables == vars_before &&

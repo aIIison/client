@@ -46,6 +46,7 @@ namespace p2sr::game {
 			signatures.chat_type                    = "8CHudChat";
 			signatures.chat_printf_slot             = 25;
 			signatures.chat_start_message_mode_slot = 26;
+			signatures.chat_message_mode_offset     = 0x1F4;
 
 			// the boot screen's stages: libtier0.so. the detour moves push esi; push ebx; sub esp, 0x414.
 			signatures.startup_stage_export       = "COM_TimestampedLog";

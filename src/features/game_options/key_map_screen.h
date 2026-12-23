@@ -257,6 +257,7 @@ namespace p2sr::game_options {
 		char m_key_name[ 24 ]{ };
 		char m_title[ 48 ]{ };
 		char m_note[ 128 ]{ };
+		bool m_warns{ };  // one press would run several of the game's actions
 		char m_give_text[ 40 ]{ };
 		bool m_can_give{ };
 		bool m_adds{ };  // giving it something adds to what it does in the place

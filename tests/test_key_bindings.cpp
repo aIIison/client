@@ -714,9 +714,17 @@ namespace p2sr::tests {
 			model.clear_key( jump );
 			model.begin_capture( model.find( "+use" ) );
 			model.capture_key( settings::key_named( "SPACE" ) );
-			const bool kept = model.undo_serial( ) == serial + 1 && model.undo( ) &&
-			                  game.m_binds[ settings::key_named( "SPACE" ) ] == "+use" &&
+			const bool added = model.undo_serial( ) == serial + 2 && model.undo( ) &&
+			                   game.m_binds[ settings::key_named( "SPACE" ) ].empty( );
+			game.m_binds[ settings::key_named( "SPACE" ) ] = "+use";
+			model.refresh( );
+			const bool kept = added && model.undo( ) && game.m_binds[ settings::key_named( "SPACE" ) ] == "+use" &&
 			                  game.m_binds[ settings::key_named( "MWHEELDOWN" ) ] == "+jump";
+
+			// one key off its row goes back too.
+			const bool removed = model.remove_key( jump, settings::key_named( "MWHEELDOWN" ) ) &&
+			                     std::strcmp( model.undo_text( ), "Jump taken off Wheel Down" ) == 0 && model.undo( ) &&
+			                     game.m_binds[ settings::key_named( "MWHEELDOWN" ) ] == "+jump";
 
 			// Reset: the game's keys only, after what they do already.
 			game.m_binds[ settings::key_named( "SPACE" ) ] = "";
@@ -736,7 +744,7 @@ namespace p2sr::tests {
 			                  game.m_binds[ settings::key_named( "TAB" ) ].empty( );
 
 			// say which part failed.
-			if( !( cleared && undone && kept && reset && restored && back ) )
+			if( !( cleared && undone && kept && removed && reset && restored && back ) )
 				std::printf( "\n  cleared=%d undone=%d kept=%d reset=%d restored=%d back=%d\n", cleared, undone, kept,
 				             reset, restored, back );
 

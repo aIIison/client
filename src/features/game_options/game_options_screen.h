@@ -131,6 +131,9 @@ namespace p2sr::game_options {
 		// Down go through the sections and pages, Ctrl+Z undoes.
 		void key( std::int32_t key, bool shift, bool control );
 
+		// the page's button Restore defaults: the keys and Settings' own rows, as one edit for Undo.
+		void on_restore( );
+
 		// the mouse pressed a key row: the keyboard's focus moves there without its ring.
 		void press_row( std::int32_t option );
 
@@ -156,8 +159,8 @@ namespace p2sr::game_options {
 		void on_capture( std::size_t option );
 		void on_clear( std::size_t option );
 		void on_reset( std::size_t option );
-		void on_restore( );
 		void on_undo( );
+		bool undoes_rows_only( ) const noexcept;
 		void on_undo_over( );
 		void on_remove( std::size_t option, std::int32_t code );
 		void on_remove_other( std::size_t option, std::size_t index );
@@ -232,6 +235,7 @@ namespace p2sr::game_options {
 		std::uint32_t m_undo_serial{ };
 		bool          m_undo_shown{ };
 		bool          m_undo_flip{ };
+		bool          m_rows_only{ };  // the last Restore defaults changed no key
 		bool          m_undo_over{ };  // its time ran out: Ctrl+Z still takes key edits back
 		char          m_undo_text[ 96 ]{ };
 

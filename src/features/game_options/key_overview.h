@@ -40,6 +40,9 @@ namespace p2sr::game_options {
 		bool              m_runs_too{ };
 	};
 
+	// the job a custom action is to a key that runs it.
+	key_job_t action_job( const custom_actions::action_t& action );
+
 	// whether Go to has something to open for a job: a row or an action.
 	bool owned( const key_job_t& job ) noexcept;
 

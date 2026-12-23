@@ -53,12 +53,7 @@ namespace p2sr::game_options {
 
 		// an action that has the key for itself.
 		key_job_t own_job( const custom_actions::action_t& action ) {
-			key_job_t job;
-			job.m_source   = key_source_t::action;
-			job.m_command  = custom_actions::action_bind( action.m_id );
-			job.m_action   = action.m_id;
-			job.m_what     = action.m_name;
-			job.m_where    = "Custom action";
+			key_job_t job  = action_job( action );
 			job.m_own_key  = true;
 			job.m_place    = action.m_place;
 			job.m_runs_too = action.m_runs_too;
@@ -165,6 +160,17 @@ namespace p2sr::game_options {
 
 			return note;
 		}
+	}
+
+	key_job_t action_job( const custom_actions::action_t& action ) {
+		key_job_t job;
+		job.m_source  = key_source_t::action;
+		job.m_command = custom_actions::action_bind( action.m_id );
+		job.m_action  = action.m_id;
+		job.m_what    = action.m_name;
+		job.m_where   = "Custom action";
+
+		return job;
 	}
 
 	bool owned( const key_job_t& job ) noexcept {

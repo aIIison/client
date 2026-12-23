@@ -2,6 +2,7 @@
 #include "game_options/key_editor.h"
 #include "game_options/key_map.h"
 #include "game_options_test_support.h"
+#include "game_state.h"
 #include "settings/keyboard.h"
 #include "settings/settings_keys.h"
 #include "test_support.h"
@@ -243,7 +244,7 @@ namespace p2sr::tests {
 			// run too: with the winner, and alone without holding the key back.
 			bench.m_actions.set_runs_too( coop, true );
 			const auto both = winner( only_in::coop | only_in::blue, "mp_coop_race_2" );
-			expect( both.m_actions == ids_t{ coop, newer } && both.m_stays_off, "beside the winner" );
+			expect( both.m_actions == ids_t{ newer, coop } && both.m_stays_off, "beside the winner" );
 
 			bench.m_actions.erase( newer );
 			const auto alone = winner( only_in::coop | only_in::blue, "mp_coop_race_2" );
@@ -361,7 +362,8 @@ namespace p2sr::tests {
 			expect( bench.bound( "w" ) == "+duck; +use", "beside" );
 			expect( editor.change( key( "w" ), 0, "+jump", map_place_t::everywhere ), "changed" );
 			expect( bench.bound( "w" ) == "+use; +jump", "the other job stays" );
-			expect( editor.remove( key( "w" ), 0 ) && bench.bound( "w" ) == "+jump", "removed" );
+			expect( editor.remove( key( "w" ), 0, map_place_t::everywhere ) && bench.bound( "w" ) == "+jump",
+			        "removed" );
 
 			// two at once in a place: the second runs beside the first.
 			expect( editor.give( key( "f" ), "+duck", cm, false ) && editor.give( key( "f" ), "+use", cm, true ),
@@ -385,6 +387,144 @@ namespace p2sr::tests {
 			while( bench.m_model.can_undo( ) )
 				bench.m_model.undo( );
 			expect( everything( bench ) == start, "all undone" );
+
+			return expect.m_passed;
+		}
+
+		// a job for challenge mode and full game that is edited under one of them does the same as before in the other.
+		bool test_shared_places( ) {
+			bench_t        bench;
+			KeyEditor      editor{ bench.m_model };
+			named_checks_t expect;
+
+			const auto cm   = map_place_t::challenge_mode;
+			const auto full = map_place_t::fullgame;
+
+			const std::uint32_t both = add_action( bench, "Duck", "+duck",
+			                                       { only_in::challenge_mode | only_in::fullgame, {} }, "f" );
+			bench.m_model.relist( );
+			const std::string start = everything( bench );
+
+			const auto undone = [ & ]( const char* what ) {
+				expect( bench.m_model.undo( ) && everything( bench ) == start, what );
+			};
+
+			// given, changed, cleared and removed there.
+			expect( editor.give( key( "f" ), "+use", cm, false ), "given" );
+			expect( says( bench, "f", cm, "Use/*" ) && says( bench, "f", full, "Duck/*" ), "Duck in full game" );
+			undone( "give undone" );
+
+			expect( editor.change( key( "f" ), 1, "+use", cm ), "changed" );
+			expect( says( bench, "f", cm, "Use/*" ) && says( bench, "f", full, "Duck/*" ), "changed there only" );
+			undone( "change undone" );
+
+			expect( editor.clear( key( "f" ), cm ), "cleared" );
+			expect( says( bench, "f", cm, "Reset mouse/" ) && says( bench, "f", full, "Duck/*" ),
+			        "cleared there only" );
+			undone( "clear undone" );
+
+			expect( editor.remove( key( "f" ), 1, cm ), "removed" );
+			expect( says( bench, "f", cm, "Reset mouse/" ) && says( bench, "f", full, "Duck/*" ),
+			        "removed there only" );
+			undone( "remove undone" );
+
+			// moved to another key.
+			expect( editor.swap( key( "f" ), key( "k" ), cm ), "moved" );
+			expect( says( bench, "k", cm, "Duck/*" ) && says( bench, "f", full, "Duck/*" ), "a copy on K" );
+			expect( says( bench, "f", cm, "Nothing/*" ) && says( bench, "k", full, "/" ), "K only there" );
+			undone( "move undone" );
+
+			// with a second key the action stays as it is there.
+			bench.m_actions.add_key( both, key( "j" ) );
+			bench.m_model.relist( );
+			expect( editor.clear( key( "f" ), cm ), "cleared with J" );
+			expect( says( bench, "j", cm, "Duck/*" ) && says( bench, "f", full, "Duck/*" ), "J in both" );
+
+			return expect.m_passed;
+		}
+
+		// Change under Everywhere puts the new job where the old one was, whatever that place is.
+		bool test_change_everywhere( ) {
+			bench_t        bench;
+			KeyEditor      editor{ bench.m_model };
+			named_checks_t expect;
+
+			const auto everywhere = map_place_t::everywhere;
+			editor.give( key( "k" ), "+duck", everywhere, false );
+			editor.give( key( "k" ), "+use", map_place_t::challenge_mode, false );
+
+			expect( editor.change( key( "k" ), 1, "+jump", everywhere ), "changed" );
+			expect( bench.bound( "k" ) == "+duck", "the bind stays" );
+			expect( says( bench, "k", map_place_t::challenge_mode, "Jump/*" ), "jumps in challenge mode" );
+			expect( says( bench, "k", map_place_t::fullgame, "Duck/" ), "and only there" );
+
+			// on some maps for one colour.
+			const settings::place_t place{ only_in::orange, { "mp_coop_doors" } };
+			editor.set_place( key( "k" ), 1, place );
+			expect( editor.change( key( "k" ), 1, "+use", everywhere ), "changed on its map" );
+
+			const settings::place_t& kept = bench.m_actions.actions( ).back( ).m_place;
+			expect( kept.m_where == place.m_where && kept.m_maps == place.m_maps, "the same place" );
+
+			return expect.m_passed;
+		}
+
+		// a press that runs two of the game's actions in a run is pointed out; one with another command isn't.
+		bool test_several_actions( ) {
+			bench_t        bench;
+			KeyEditor      editor{ bench.m_model };
+			KeyMap         map{ bench.m_model };
+			named_checks_t expect;
+
+			const auto everywhere = map_place_t::everywhere;
+			const auto cm         = map_place_t::challenge_mode;
+
+			expect( map.several_actions( key( "q" ), everywhere ), "two in its bind" );
+			expect( !map.several_actions( key( "w" ), everywhere ), "one" );
+
+			editor.give( key( "w" ), "p2sr_restart", everywhere, true );
+			expect( !map.several_actions( key( "w" ), everywhere ), "a restart is none" );
+
+			// in one place, which Everywhere counts too.
+			editor.give( key( "f" ), "+duck", cm, false );
+			expect( !map.several_actions( key( "f" ), cm ), "one there" );
+			editor.give( key( "f" ), "+use", cm, true );
+			expect( map.several_actions( key( "f" ), cm ) && map.several_actions( key( "f" ), everywhere ),
+			        "two there" );
+			expect( !map.several_actions( key( "f" ), map_place_t::fullgame ), "none elsewhere" );
+
+			// practice has no such rule.
+			editor.give( key( "k" ), "+duck", map_place_t::practice, false );
+			editor.give( key( "k" ), "+use", map_place_t::practice, true );
+			expect( !map.several_actions( key( "k" ), map_place_t::practice ), "not in practice" );
+
+			return expect.m_passed;
+		}
+
+		// a key is the game's in a running level, also while its start is held, but not under a menu or a chat box.
+		bool test_game_takes_keys( ) {
+			using custom_actions::game_takes_keys;
+
+			named_checks_t expect;
+			game_state_t   state{ };
+			expect( !game_takes_keys( state, { } ), "no level" );
+
+			copy_text( state.m_map, "mp_coop_doors" );
+			expect( game_takes_keys( state, { } ), "a level" );
+			expect( !game_takes_keys( state, { false, true, false } ), "a menu that doesn't pause" );
+			expect( !game_takes_keys( state, { false, false, true } ), "the game's chat box" );
+
+			state.m_loading = true;
+			expect( !game_takes_keys( state, { } ), "loading" );
+			expect( game_takes_keys( state, { true, false, false } ), "a held start" );
+
+			state.m_loading = false;
+			state.m_paused  = true;
+			expect( !game_takes_keys( state, { } ), "paused" );
+
+			state.m_paused        = false;
+			state.m_demo_playback = true;
+			expect( !game_takes_keys( state, { } ), "a demo" );
 
 			return expect.m_passed;
 		}
@@ -438,6 +578,17 @@ namespace p2sr::tests {
 			const std::string before = everything( bench );
 			expect( !editor.swap( key( "w" ), key( "q" ), map_place_t::challenge_mode ), "refused" );
 			expect( everything( bench ) == before, "nothing changed" );
+
+			// one made here for another takes its place in the list, and Undo changes them back.
+			expect( editor.give( key( "f" ), "+use", map_place_t::challenge_mode, false ), "changed" );
+			expect( bench.m_model.undo( ) && everything( bench ) == before, "changed back" );
+
+			// with no room for the old one the edit stays, and Undo works once there is.
+			editor.clear( key( "f" ), map_place_t::challenge_mode );
+			const std::uint32_t late = bench.m_actions.add( "Late" );
+			expect( !bench.m_model.undo( ) && bench.m_model.can_undo( ), "no room" );
+			bench.m_actions.erase( late );
+			expect( bench.m_model.undo( ) && everything( bench ) == before, "room again" );
 
 			return expect.m_passed;
 		}
@@ -592,6 +743,10 @@ namespace p2sr::tests {
 		    { "key map what the keys say", test_faces },
 		    { "key map swaps", test_swap },
 		    { "key map edits", test_edits },
+		    { "key map a job for two places", test_shared_places },
+		    { "key map change under everywhere", test_change_everywhere },
+		    { "key map several game actions", test_several_actions },
+		    { "key map when the game takes keys", test_game_takes_keys },
 		    { "key map the player's own actions", test_own_actions },
 		    { "key map a full list", test_full_list },
 		    { "key map kept in the file", test_kept },

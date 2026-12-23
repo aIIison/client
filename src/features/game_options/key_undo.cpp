@@ -68,9 +68,15 @@ namespace p2sr::game_options {
 		if( !m_sources.m_actions )
 			return changes;
 
-		// the ones that changed or went.
 		const std::vector< custom_actions::action_t >& now = m_sources.m_actions->actions( );
 
+		// the new ones come first: undo takes them away before one that went comes back, as a full list has no room.
+		for( const custom_actions::action_t& action : now ) {
+			if( !find_action( before.m_actions, action.m_id ) )
+				changes.push_back( { 0, { }, action } );
+		}
+
+		// the ones that changed or went.
 		for( std::size_t index = 0; index < before.m_actions.size( ); ++index ) {
 			const custom_actions::action_t&       old   = before.m_actions[ index ];
 			const custom_actions::action_t* const after = find_action( now, old.m_id );
@@ -79,12 +85,6 @@ namespace p2sr::game_options {
 				changes.push_back( { index, old, {} } );
 			else if( !( *after == old ) )
 				changes.push_back( { index, old, *after } );
-		}
-
-		// the new ones.
-		for( const custom_actions::action_t& action : now ) {
-			if( !find_action( before.m_actions, action.m_id ) )
-				changes.push_back( { 0, { }, action } );
 		}
 
 		return changes;
@@ -96,8 +96,7 @@ namespace p2sr::game_options {
 		if( !can_undo( ) )
 			return false;
 
-		const edit_t edit = std::move( m_edits.back( ) );
-		m_edits.pop_back( );
+		const edit_t edit = m_edits.back( );
 
 		// each key back, unless something else changed it since.
 		bool done = true;
@@ -109,6 +108,10 @@ namespace p2sr::game_options {
 
 		for( const action_change_t& change : edit.m_actions )
 			done = undo_action( change ) && done;
+
+		// one that couldn't be taken back stays for another try, which leaves what is back already.
+		if( done )
+			m_edits.pop_back( );
 
 		relist( );
 

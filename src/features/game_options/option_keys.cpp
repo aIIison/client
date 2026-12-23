@@ -334,8 +334,11 @@ namespace p2sr::game_options {
 		if( index >= others.size( ) )
 			return false;
 
-		const other_command_t& other = others[ index ];
-		const bool             done  = take_off( other.m_code, other.m_command.c_str( ) );
+		const other_command_t& other  = others[ index ];
+		const std::string      text   = label_of_command( other.m_command ) + " taken off " + key_label( other.m_code );
+		const before_t         before = before_edit( );
+		const bool             done   = take_off( other.m_code, other.m_command.c_str( ) );
+		keep_undo( before, text.c_str( ) );
 		relist( );
 
 		return done;
@@ -416,7 +419,11 @@ namespace p2sr::game_options {
 		}
 
 		// added to what the key does already.
-		const bool done = give_key( code, command );
+		const std::string text   = std::string{ key_label( code ) } + " does " + key_label_of( index );
+		const before_t    before = before_edit( );
+		const bool        done   = give_key( code, command );
+		keep_undo( before, text.c_str( ) );
+
 		if( done )
 			drop_kept( command );
 		else
@@ -479,7 +486,10 @@ namespace p2sr::game_options {
 		if( m_last_option == index )
 			m_last_note[ 0 ] = '\0';
 
-		const bool done = take_key( code, command );
+		const std::string text   = std::string{ key_label_of( index ) } + " taken off " + key_label( code );
+		const before_t    before = before_edit( );
+		const bool        done   = take_key( code, command );
+		keep_undo( before, text.c_str( ) );
 		drop_kept( command );
 		relist( );
 

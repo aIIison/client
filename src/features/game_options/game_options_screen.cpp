@@ -153,13 +153,29 @@ namespace p2sr::game_options {
 	}
 
 	void GameOptionsScreen::on_restore( ) {
+		// which rows does it change?
+		const std::uint32_t edits = m_model.undo_serial( );
 		m_model.restore_keys( );
-		m_settings->restore_page_rows( );
+
+		const bool keys = m_model.undo_serial( ) != edits;
+		const bool rows = m_settings->restore_page_rows( );
+		if( keys && !rows )
+			m_settings->forget_page_undo( );
+		if( keys || rows )
+			m_rows_only = !keys;
+
 		publish( );
 	}
 
+	// whether what Undo takes back is a Restore defaults that changed none of the keys.
+	bool GameOptionsScreen::undoes_rows_only( ) const noexcept {
+		return m_rows_only && m_settings->page_model( ).can_undo( );
+	}
+
 	void GameOptionsScreen::on_undo( ) {
-		m_model.undo( );
+		if( !undoes_rows_only( ) )
+			m_model.undo( );
+
 		m_settings->undo_page_rows( );
 		refresh_actions( );
 		publish( );
@@ -269,11 +285,13 @@ namespace p2sr::game_options {
 	}
 
 	void GameOptionsScreen::on_remove( std::size_t option, std::int32_t code ) {
+		m_settings->forget_page_undo( );
 		m_model.remove_key( option, code );
 		publish( );
 	}
 
 	void GameOptionsScreen::on_remove_other( std::size_t option, std::size_t index ) {
+		m_settings->forget_page_undo( );
 		m_model.remove_other( option, index );
 		publish( );
 	}
@@ -290,8 +308,12 @@ namespace p2sr::game_options {
 			return;
 
 		// the picture goes to the key that got something to do.
+		const std::uint32_t edits = m_model.undo_serial( );
 		if( m_model.capture_key( code ) && map_shown( ) )
 			m_key_map.select_key( code );
+
+		if( m_model.undo_serial( ) != edits )
+			m_settings->forget_page_undo( );
 
 		publish( );
 	}
@@ -405,7 +427,7 @@ namespace p2sr::game_options {
 		m_settings->set_page_sections( page_id, action_section( ) + 1 );
 
 		// the bars. a key edit says what it was, Restore defaults the same for both kinds of rows.
-		const bool keys = m_model.can_undo( );
+		const bool keys = m_model.can_undo( ) && !undoes_rows_only( );
 		m_capturing     = m_model.capturing( ) || m_key_map.waiting( );
 		if( m_capturing )
 			copy_text( m_capture_text, m_key_map.waiting( ) ? m_key_map.wait_text( ) : capture_text );

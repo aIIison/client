@@ -55,6 +55,9 @@ namespace p2sr {
 			return m_chat_printf.installed( ) && m_start_message_mode.installed( );
 		}
 
+		// whether the game's own chat box is open, so the keys type into it.
+		bool game_box_open( ) const noexcept;
+
 		// how many lines went to the game's own chat since the hooks went in, for p2sr_chat.
 		std::uint64_t stock_lines( ) const noexcept {
 			return m_stock_lines.load( std::memory_order_relaxed );
@@ -84,6 +87,7 @@ namespace p2sr {
 		VmtHook                      m_start_message_mode;
 		std::uint32_t                m_frames{ };
 		std::atomic< std::uint64_t > m_stock_lines{ };
+		void*                        m_game_chat{ };  // the chat HUD that opened its box last; null for none
 	};
 
 }

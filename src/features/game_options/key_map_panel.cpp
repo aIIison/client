@@ -82,6 +82,7 @@ namespace p2sr::game_options {
 	void KeyMapScreen::publish_jobs( ) {
 		m_job_count  = 0;
 		m_chip_count = 0;
+		m_warns      = false;
 		m_note[ 0 ]  = '\0';
 
 		const bound_key_t* const key = chosen_key( );
@@ -94,6 +95,8 @@ namespace p2sr::game_options {
 
 			if( place( ) == map_place_t::everywhere )
 				copy_text( m_note, key->m_note );
+
+			m_warns = m_map.several_actions( key->m_code, place( ) );
 		}
 
 		if( m_refused )
@@ -335,7 +338,7 @@ namespace p2sr::game_options {
 			return;
 
 		case map_control::remove:
-			edited( m_editor.remove( chosen_code( ), job ) );
+			edited( m_editor.remove( chosen_code( ), job, place( ) ) );
 			return;
 
 		case map_control::go_to:

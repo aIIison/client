@@ -34,6 +34,11 @@ namespace p2sr::game_options {
 	// under the players those maps are for.
 	bool place_in( const settings::place_t& place, map_place_t tab ) noexcept;
 
+	// a job's place split at a tab: what of it is under the tab, and what is left without that. nothing is left of a
+	// place that is only there.
+	settings::place_t place_under( const settings::place_t& place, map_place_t tab );
+	settings::place_t place_without( const settings::place_t& place, map_place_t tab );
+
 	// what a key does, by kind: a colour each.
 	enum class job_kind_t : std::int32_t {
 		movement,
@@ -50,7 +55,7 @@ namespace p2sr::game_options {
 	// how the map names a job.
 	struct job_name_t {
 		std::string m_label;  // "Fire blue portal"
-		std::string m_short;  // on the key: "Blue portal"
+		std::string m_short;  // on the key: "Blue portal"; a line end where a long word breaks
 		job_kind_t  m_kind{ job_kind_t::own };
 	};
 
@@ -101,6 +106,10 @@ namespace p2sr::game_options {
 
 		key_face_t face( std::int32_t code, map_place_t place ) const;
 
+		// whether one press runs more than one of the game's actions (run/rules.h) in a place, or for Everywhere in any
+		// place a run can be in.
+		bool several_actions( std::int32_t code, map_place_t place ) const;
+
 		// how many keys differ in a place.
 		std::size_t differing( map_place_t place ) const;
 
@@ -110,6 +119,7 @@ namespace p2sr::game_options {
 	private:
 		const custom_actions::action_t* action_of( const key_job_t& job ) const noexcept;
 
+		std::size_t                 game_actions( const bound_key_t& key, map_place_t place ) const;
 		std::vector< std::int32_t > keys_doing( const std::string& command, map_place_t place ) const;
 
 		const GameOptionsModel& m_model;

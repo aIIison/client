@@ -40,6 +40,7 @@ namespace p2sr::game {
 			signatures.chat_type                    = ".?AVCHudChat@@";
 			signatures.chat_printf_slot             = 22;
 			signatures.chat_start_message_mode_slot = 23;
+			signatures.chat_message_mode_offset     = 0x208;
 
 			// the boot screen's stages: tier0.dll. the detour moves push ebp; mov ebp, esp; sub esp, 0x41c:
 			// 9 bytes, none relative.

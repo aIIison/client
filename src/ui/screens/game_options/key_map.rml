@@ -110,6 +110,7 @@
 			</div>
 
 			<div class="panel-note" data-class-none="note == ''">{{ note }}</div>
+			<div class="panel-note" data-class-none="!warns">In a run, one press may only do one game action.</div>
 			<div class="panel-buttons">
 				<keep-in-view data-attrif-on="control &gt; 0 &amp;&amp; control &lt; 100"/>
 				<div class="button small swap" data-class-primary="!adds" data-class-hidden="!can_give" data-class-focused="control == 1" data-event-click="act(1)">{{ give_text }}</div>

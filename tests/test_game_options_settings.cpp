@@ -308,6 +308,40 @@ namespace p2sr::tests {
 			return there && gone;
 		}
 
+		// Restore defaults that changes a value but no key is an edit of its own: Undo leaves the key edit before it.
+		bool test_restore_undo( ) {
+			game_pages_t       pages;
+			GameOptionsScreen& screen = pages.m_screen;
+			if( !pages.install( ) || !screen.open( ) )
+				return false;
+
+			// every row at its default, the keys by an edit.
+			GameOptionsModel& model = screen.model( );
+			model.bind( settings::key_named( "l" ), "+jump" );
+			screen.on_restore( );
+			const std::string edit = model.undo_text( );
+			const std::string jump = model.keys_of( "+jump" );
+
+			model.set_value( model.find( "sensitivity" ), "7" );
+			pages.m_settings.show_page_rows( "controls" );
+			screen.on_restore( );
+			const bool restored = pages.m_game.m_variables[ "sensitivity" ] != 7.0f;
+
+			// its Undo, then the keys' own.
+			screen.key( ui_key::z, false, true );
+			const bool value = pages.m_game.m_variables[ "sensitivity" ] == 7.0f;
+			const bool kept  = model.keys_of( "+jump" ) == jump && edit == model.undo_text( );
+
+			screen.key( ui_key::z, false, true );
+			const bool keys = model.keys_of( "+jump" ) != jump;
+			screen.remove( );
+
+			if( !( restored && value && kept && keys ) )
+				std::printf( "\n  restored=%d value=%d kept=%d keys=%d\n", restored, value, kept, keys );
+
+			return restored && value && kept && keys;
+		}
+
 		// a row menu's entry by its label; max_items for none.
 		std::size_t menu_item( const settings::RowMenu& menu, const char* label ) {
 			for( std::size_t index = 0; index < menu.count( ); ++index ) {
@@ -579,6 +613,7 @@ namespace p2sr::tests {
 		    { "game options keyboard", test_keyboard },
 		    { "game options keys page focus", test_keys_page_focus },
 		    { "game options deleted custom action", test_deleted_action },
+		    { "game options undo restored defaults", test_restore_undo },
 		    { "game options client rows on video", test_client_rows },
 		    { "game options in settings search", test_settings_search },
 		};

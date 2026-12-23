@@ -111,7 +111,7 @@
 	position: absolute;
 	top: 0.4em;
 	left: 0.35em;
-	right: 0em;
+	right: 0.8em;
 	line-height: 1.4em;
 	font-family: "JetBrains Mono";
 	font-weight: 500;
@@ -145,6 +145,7 @@
 	right: 0em;
 	bottom: 0.5em;
 	overflow: hidden;
+	white-space: pre-line;
 	line-height: 1.17em;
 	font-weight: 500;
 	color: #ECEDEF;

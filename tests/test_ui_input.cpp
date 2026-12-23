@@ -73,7 +73,14 @@ namespace p2sr::tests {
 			    os::decode_sdl_event( key.m_bytes, 0, events, 8 ) != 1 )
 				return false;
 
-			return true;
+			// a French keyboard's row of digits: "&" for 1, and "\xE0" for 0.
+			key.set< std::int32_t >( 16, 30 ).set< std::int32_t >( 20, '&' );
+			if( os::decode_sdl_event( key.m_bytes, 3, events, 8 ) != 1 || events[ 0 ].m_key != os::key_t::digit_1 )
+				return false;
+
+			key.set< std::int32_t >( 16, 39 ).set< std::int32_t >( 20, 0xE0 );
+
+			return os::decode_sdl_event( key.m_bytes, 3, events, 8 ) == 1 && events[ 0 ].m_key == os::key_t::digit_0;
 		}
 
 		bool sdl_buttons_decode( ) {

@@ -10,6 +10,7 @@
 
 #include <cstdarg>
 #include <cstdio>
+#include <cstring>
 
 namespace p2sr {
 
@@ -52,7 +53,8 @@ namespace p2sr {
 		if( m_instance == this )
 			m_instance = nullptr;
 
-		m_sources = { };
+		m_sources   = { };
+		m_game_chat = nullptr;
 	}
 
 	void ChatTakeover::fail( const char* why ) {
@@ -95,6 +97,17 @@ namespace p2sr {
 		return true;
 	}
 
+	bool ChatTakeover::game_box_open( ) const noexcept {
+		if( !m_game_chat )
+			return false;
+
+		const std::size_t offset = game::portal2_frontend_signatures( ).chat_message_mode_offset;
+		std::int32_t      mode{ };
+		std::memcpy( &mode, static_cast< const std::byte* >( m_game_chat ) + offset, sizeof( mode ) );
+
+		return mode != 0;
+	}
+
 	void ChatTakeover::on_frame( const frame_event_t& ) {
 		if( m_frames++ % frontend::find_interval_frames != 0 )
 			return;
@@ -135,10 +148,13 @@ namespace p2sr {
 	}
 
 	void P2SR_THISCALL_HOOK ChatTakeover::StartMessageMode( void* self P2SR_EDX, std::int32_t mode ) {
-		const ChatTakeover* takeover = m_instance;
+		ChatTakeover* takeover = m_instance;
 		if( takeover && takeover->m_sources.m_open &&
 		    takeover->m_sources.m_open( takeover->m_sources.m_context, mode == mode_say_team ) )
 			return;
+
+		if( takeover )
+			takeover->m_game_chat = self;
 
 		if( const start_message_mode_fn_t original = m_original_start_message_mode.load( std::memory_order_acquire ) )
 			original( self, mode );

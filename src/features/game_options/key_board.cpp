@@ -138,56 +138,50 @@ namespace p2sr::game_options {
 		constexpr std::size_t backslash_at{ 25 };
 		constexpr std::size_t extra_at{ 37 };
 
+		// the keys that type something, run by run: ` to =, Q to ], A to ', and Z to /.
+		struct typing_run_t {
+			std::size_t m_first;
+			std::size_t m_count;
+			float       m_row;
+			float       m_column;
+		};
+
+		constexpr typing_run_t typing_runs[]{
+		    { 0, 13, digit_row, 0.0f },
+		    { 13, 12, top_row, 1.5f },
+		    { 26, 11, home_row, 1.75f },
+		    { 38, 10, bottom_row, 2.25f },
+		};
+
 		bool european( const std::vector< settings::keyboard_key_t >& typed ) noexcept {
 			const bool us_sign = std::strcmp( typed[ backslash_at ].m_label, "\\" ) == 0;
 
 			return !us_sign && typed[ extra_at ].m_label[ 0 ] != '\0';
 		}
 
-		// the keys that type something: ` to =, Q to ], A to ', and Z to /.
+		board_key_t typing_key( std::size_t index, float row, float column ) {
+			const settings::keyboard_key_t& typed = settings::keyboard( )[ index ];
+			return made_key( typed.m_code, typed.m_label, row, column );
+		}
+
 		void add_typing_keys( std::vector< board_key_t >& keys ) {
-			const std::vector< settings::keyboard_key_t >& typed = settings::keyboard( );
+			const bool extra = european( settings::keyboard( ) );
 
-			const bool extra = european( typed );
-
-			for( std::size_t index = 0; index < typed.size( ); ++index ) {
-				const settings::keyboard_key_t& key   = typed[ index ];
-				const auto                      place = static_cast< float >( index );
-
-				if( index == extra_at && !extra )
-					continue;
-
-				float row{ digit_row };
-				float column{ place };
-
-				if( index > extra_at ) {
-					row    = bottom_row;
-					column = 2.25f + place - static_cast< float >( extra_at + 1 );
-				}
-				else if( index == extra_at ) {
-					row    = bottom_row;
-					column = 1.25f;
-				}
-				else if( index > backslash_at ) {
-					row    = home_row;
-					column = 1.75f + place - static_cast< float >( backslash_at + 1 );
-				}
-				else if( index == backslash_at ) {
-					row    = extra ? home_row : top_row;
-					column = extra ? 12.75f : 13.5f;
-				}
-				else if( index >= 13 ) {
-					row    = top_row;
-					column = 1.5f + place - 13.0f;
-				}
-
-				board_key_t made = made_key( key.m_code, key.m_label, row, column );
-
-				if( index == backslash_at && !extra )
-					made.m_width = 1.5f * key_pitch - key_gap;
-
-				keys.push_back( made );
+			for( const typing_run_t& run : typing_runs ) {
+				for( std::size_t index = 0; index < run.m_count; ++index )
+					keys.push_back(
+					    typing_key( run.m_first + index, run.m_row, run.m_column + static_cast< float >( index ) ) );
 			}
+
+			// the backslash: a wide key over Enter, or one of the others beside a European Enter.
+			board_key_t backslash = typing_key( backslash_at, extra ? home_row : top_row, extra ? 12.75f : 13.5f );
+			if( !extra )
+				backslash.m_width = 1.5f * key_pitch - key_gap;
+
+			keys.push_back( backslash );
+
+			if( extra )
+				keys.push_back( typing_key( extra_at, bottom_row, 1.25f ) );
 
 			// Enter and the left Shift, which are as wide as those leave them.
 			board_key_t shift = made_key( settings::key_named( "SHIFT" ), "Shift", bottom_row, 0.0f );
