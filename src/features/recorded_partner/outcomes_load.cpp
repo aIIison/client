@@ -170,7 +170,8 @@ namespace p2sr::recorded_partner {
 				if( same == used.end( ) ) {
 					used.push_back( { use, away } );
 					uses.push_back( outcome );
-				} else if( away < same->m_away ) {
+				}
+				else if( away < same->m_away ) {
 					same->m_away                                               = away;
 					uses[ static_cast< std::size_t >( same - used.begin( ) ) ] = outcome;
 				}

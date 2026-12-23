@@ -142,8 +142,8 @@ namespace p2sr::demos {
 			const auto missing  = static_cast< unsigned >( stamp::missing_hashes( report ).size( ) );
 
 			if( missing > 0 )
-				std::snprintf( summary.m_plugins, sizeof( summary.m_plugins ),
-				               "%u recorded \xC2\xB7 %u without a hash", recorded, missing );
+				std::snprintf( summary.m_plugins, sizeof( summary.m_plugins ), "%u recorded \xC2\xB7 %u without a hash",
+				               recorded, missing );
 			else
 				std::snprintf( summary.m_plugins, sizeof( summary.m_plugins ), "%u recorded", recorded );
 		}

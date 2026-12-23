@@ -2,7 +2,6 @@
 
 #include "demo_reader.h"
 #include "demos/demos.h"
-#include "files.h"
 
 #include <algorithm>
 #include <cstring>

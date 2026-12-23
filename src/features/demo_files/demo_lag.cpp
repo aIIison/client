@@ -52,7 +52,8 @@ namespace p2sr::demos {
 			if( in != window ) {
 				window = in;
 				fewest.push_back( late );
-			} else
+			}
+			else
 				fewest.back( ) = std::min( fewest.back( ), late );
 		}
 

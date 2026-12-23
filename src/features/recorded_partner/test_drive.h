@@ -213,7 +213,7 @@ namespace p2sr::recorded_partner {
 			vector_t     m_server_before{ };
 
 			// how it compared.
-			std::int32_t m_checked{ -1 };  // the last check_ticks step printed
+			std::int32_t m_checked{ -1 };        // the last check_ticks step printed
 			std::int32_t m_last_compared{ -1 };  // the server tick last compared
 			comparison_t m_compared{ };
 

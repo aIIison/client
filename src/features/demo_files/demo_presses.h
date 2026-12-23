@@ -67,8 +67,8 @@ namespace p2sr::demos {
 		};
 
 		// what a packet did to one button.
-		void take_animation( std::int32_t index, entity_t& entity, std::int32_t tick,
-		                     std::vector< press_change_t >& changes );
+		void        take_animation( std::int32_t index, entity_t& entity, std::int32_t tick,
+		                            std::vector< press_change_t >& changes );
 		static bool pressed_between( const entity_t& entity ) noexcept;
 
 		// a button went down or up on tick; one that isn't a press changes nothing.

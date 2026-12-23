@@ -111,7 +111,8 @@ namespace p2sr::recorded_partner {
 			if( away <= nearest ) {
 				nearest = away;
 				found   = tick;
-			} else if( away > ready_reach && found >= 0 ) {
+			}
+			else if( away > ready_reach && found >= 0 ) {
 				// the first stretch near it is over.
 				break;
 			}

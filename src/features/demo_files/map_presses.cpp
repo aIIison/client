@@ -321,9 +321,8 @@ namespace p2sr::demos {
 		                     std::vector< map_press_t >& presses ) {
 			std::vector< input_source_t > set = input_sources( inputs, branch, "SetValue" );
 
-			const auto clears =
-			    std::stable_partition( set.begin( ), set.end( ),
-			                           []( const input_source_t& source ) { return source.m_parameter == "1"; } );
+			const auto clears = std::stable_partition(
+			    set.begin( ), set.end( ), []( const input_source_t& source ) { return source.m_parameter == "1"; } );
 
 			const std::vector< input_source_t > cleared( clears, set.end( ) );
 			set.erase( clears, set.end( ) );

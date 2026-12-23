@@ -155,7 +155,8 @@ namespace p2sr::recorded_partner {
 			ours.m_index      = recorded;
 			ours.m_rest       = found.m_position;
 			ours.m_rest_angle = found.m_angles;
-		} else {
+		}
+		else {
 			watch( ours, name, m_last_tick );
 		}
 

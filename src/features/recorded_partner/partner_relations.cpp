@@ -211,7 +211,8 @@ namespace p2sr::recorded_partner {
 			if( touch.m_end > touch.m_first && !trips.m_since_stand ) {
 				if( stood < touch.m_first ) {
 					flown = touch.m_end;
-				} else if( !trips.m_any ) {
+				}
+				else if( !trips.m_any ) {
 					tie_t keep  = make_tie( tie_kind_t::keep, touch, stood, touch.m_end );
 					keep.m_uses = trips_until( scan, touch, stood );
 					add_tie( scan, keep, ties );

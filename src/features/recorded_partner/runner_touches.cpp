@@ -274,7 +274,8 @@ namespace p2sr::recorded_partner {
 				if( !entry || !exit || entry == exit )
 					continue;
 
-				const touch_t one = pair_touch( scan, thing_kind_t::portals, from.m_tick, from.m_tick, { entry, exit } );
+				const touch_t one = pair_touch( scan, thing_kind_t::portals, from.m_tick, from.m_tick,
+				                                { entry, exit } );
 
 				// each trip is one of its own.
 				if( from.m_tick > scan.m_demo.m_run_start && partners( scan, one ) )
@@ -394,7 +395,7 @@ namespace p2sr::recorded_partner {
 
 				const bool   bridge = use.m_kind == demos::carrier_kind_t::bridge;
 				std::int32_t first  = use.m_tick;
-				std::int32_t last = use.m_until < 0 ? std::max( scan.m_demo.m_last_server, use.m_tick ) : use.m_until;
+				std::int32_t last   = use.m_until < 0 ? std::max( scan.m_demo.m_last_server, use.m_tick ) : use.m_until;
 
 				if( bridge ) {
 					// its own demo has a packet every 3 or 4 ticks, the ground all of them (take_grounds).
@@ -627,7 +628,8 @@ namespace p2sr::recorded_partner {
 					if( first < 0 )
 						continue;
 
-					touch_t one = make_touch( scan, thing_kind_t::gate, first, last_met( scan.m_runner, volume, first ) );
+					touch_t one      = make_touch( scan, thing_kind_t::gate, first,
+					                               last_met( scan.m_runner, volume, first ) );
 					one.m_gates[ 0 ] = gate;
 					one.m_volume     = volume;
 					one.m_made       = outcome.m_tick;

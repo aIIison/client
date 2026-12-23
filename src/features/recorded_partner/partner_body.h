@@ -286,12 +286,12 @@ namespace p2sr::recorded_partner {
 		vector_t m_off{ };   // at the track's tick
 		vector_t m_next{ };  // at the next, or after a walking step
 
-		const body_item_t* m_item{ };      // the moved trip the answer is for; null: none
-		vector_t           m_in{ };        // that trip's shifts
+		const body_item_t* m_item{ };  // the moved trip the answer is for; null: none
+		vector_t           m_in{ };    // that trip's shifts
 		vector_t           m_out{ };
-		bool               m_free{ };      // its whole way is free
-		bool               m_through{ };   // it took a moved trip and isn't clear of its exit yet
-		std::int32_t       m_asked{ -1 };  // the server tick its way was asked for
+		bool               m_free{ };         // its whole way is free
+		bool               m_through{ };      // it took a moved trip and isn't clear of its exit yet
+		std::int32_t       m_asked{ -1 };     // the server tick its way was asked for
 		std::int32_t       m_asked_at{ -1 };  // and the track's
 		way_stop_t         m_stop{ };         // what was wrong, when it isn't free
 	};

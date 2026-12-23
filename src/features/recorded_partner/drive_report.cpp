@@ -78,7 +78,8 @@ namespace p2sr::recorded_partner {
 
 			compared.m_height_before = height;
 			compared.m_height_known  = true;
-		} else {
+		}
+		else {
 			compared.m_height_known = false;
 		}
 
@@ -244,8 +245,10 @@ namespace p2sr::recorded_partner {
 					continue;
 
 				// how far off was it?
-				const float run_across = length_of( frame.m_run.m_x - from.m_run.m_x, frame.m_run.m_y - from.m_run.m_y );
-				const float eye_across = length_of( frame.m_eye.m_x - from.m_eye.m_x, frame.m_eye.m_y - from.m_eye.m_y );
+				const float    run_across = length_of( frame.m_run.m_x - from.m_run.m_x,
+				                                       frame.m_run.m_y - from.m_run.m_y );
+				const float    eye_across = length_of( frame.m_eye.m_x - from.m_eye.m_x,
+				                                       frame.m_eye.m_y - from.m_eye.m_y );
 				const vector_t turned{ frame.m_view.m_x - from.m_view.m_x, frame.m_view.m_y - from.m_view.m_y, 0.0f };
 				const vector_t run_turned{ frame.m_run_view.m_x - from.m_run_view.m_x,
 				                           frame.m_run_view.m_y - from.m_run_view.m_y, 0.0f };

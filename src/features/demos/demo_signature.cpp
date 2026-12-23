@@ -75,7 +75,8 @@ namespace p2sr::demos::signature {
 			const trusted_keys_t keys = trusted_keys( );
 
 			return keys.m_has_release && public_key( release_seed( ) ) == keys.m_release;
-		} else {
+		}
+		else {
 			return true;
 		}
 	}

@@ -251,7 +251,8 @@ namespace p2sr::recorded_partner {
 
 	namespace {
 		// one of an entity's outputs goes to a name.
-		bool sends_to( const demos::map_io_t& io, const demos::map_io_entity_t& sender, const std::string& name ) noexcept {
+		bool sends_to( const demos::map_io_t& io, const demos::map_io_entity_t& sender,
+		               const std::string& name ) noexcept {
 			for( std::size_t at = 0; at < sender.m_output_count; ++at ) {
 				if( targets( io.m_outputs[ sender.m_first_output + at ].m_target, name ) )
 					return true;
@@ -281,7 +282,7 @@ namespace p2sr::recorded_partner {
 
 				for( std::size_t owner = 0; owner < io.m_entities.size( ); ++owner ) {
 					const demos::map_io_entity_t& sender = io.m_entities[ owner ];
-					const bool known = std::find( seen.begin( ), seen.end( ), owner ) != seen.end( );
+					const bool                    known = std::find( seen.begin( ), seen.end( ), owner ) != seen.end( );
 
 					if( known || !sends_to( io, sender, name ) )
 						continue;

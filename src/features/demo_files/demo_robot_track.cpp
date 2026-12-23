@@ -5,7 +5,6 @@
 #include "demo_messages.h"
 #include "demo_reader.h"
 #include "demos/demos.h"
-#include "files.h"
 
 #include <algorithm>
 #include <cmath>
@@ -131,7 +130,8 @@ namespace p2sr::demos {
 			else if( std::strcmp( name, "m_iEntityPortalledNetworkMessageCount" ) == 0 ) {
 				player.m_trip      = player.m_trip || value.m_integer > player.m_portalled;
 				player.m_portalled = value.m_integer;
-			} else if( std::strcmp( name, "m_lifeState" ) == 0 ) {
+			}
+			else if( std::strcmp( name, "m_lifeState" ) == 0 ) {
 				player.m_died = player.m_died || ( value.m_integer != 0 && !player.m_dead );
 				player.m_dead = value.m_integer != 0;
 			}

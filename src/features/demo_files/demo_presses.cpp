@@ -77,7 +77,8 @@ namespace p2sr::demos {
 		else if( prop.m_name == "m_nSequence" ) {
 			entity.m_pending = value.m_integer;
 			entity.m_sent    = true;
-		} else if( prop.m_name == "m_nNewSequenceParity" )
+		}
+		else if( prop.m_name == "m_nNewSequenceParity" )
 			entity.m_started = value.m_integer;
 	}
 

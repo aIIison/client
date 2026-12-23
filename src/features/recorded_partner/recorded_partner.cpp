@@ -33,12 +33,13 @@ namespace p2sr::recorded_partner {
 		// You play.
 		setting_info_t robot_setting_info( ) noexcept {
 			setting_info_t info{ };
-			info.m_name         = robot_setting;
-			info.m_owner        = "client";
-			info.m_section      = "Practice";
-			info.m_label        = "You play";
-			info.m_description  = "Your robot with a recorded partner; the partner plays the other one. Changing it while "
-			                      "a partner is on starts this coop chamber again as the other robot.";
+			info.m_name    = robot_setting;
+			info.m_owner   = "client";
+			info.m_section = "Practice";
+			info.m_label   = "You play";
+			info.m_description =
+			    "Your robot with a recorded partner; the partner plays the other one. Changing it while "
+			    "a partner is on starts this coop chamber again as the other robot.";
 			info.m_type         = setting_type_t::choice;
 			info.m_default_text = "orange";
 			info.m_choices      = robots;
@@ -65,13 +66,13 @@ namespace p2sr::recorded_partner {
 
 	setting_info_t timing_setting_info( ) noexcept {
 		setting_info_t info{ };
-		info.m_name         = timing_setting;
-		info.m_owner        = "client";
-		info.m_section      = "Practice";
-		info.m_label        = "Partner timing";
-		info.m_description  = "Adaptive: the partner has a body. It waits for what it needs from you, and you can block "
-		                      "it. Exact: its recording, tick for tick.";
-		info.m_type         = setting_type_t::choice;
+		info.m_name        = timing_setting;
+		info.m_owner       = "client";
+		info.m_section     = "Practice";
+		info.m_label       = "Partner timing";
+		info.m_description = "Adaptive: the partner has a body. It waits for what it needs from you, and you can block "
+		                     "it. Exact: its recording, tick for tick.";
+		info.m_type        = setting_type_t::choice;
 		info.m_default_text = "adaptive";
 		info.m_choices      = timings;
 		info.m_choice_count = std::size( timings );
@@ -348,10 +349,11 @@ namespace p2sr::recorded_partner {
 			for( const link_t& link : demo.m_links ) {
 				const char* what = link.m_gates[ 0 ].m_name[ 0 ] ? link.m_gates[ 0 ].m_name : link.m_target;
 
-				console_detail( "[p2sr] recorded_partner: %s %s link: made %d, used %d, blocks at %d (loiters from %d), "
-				                "lag %d (%s)\n",
-				                link_kind_name( link.m_kind ), link_side_name( link.m_side ), link.m_made, link.m_used,
-				                link.m_block, link.m_loiter, link.m_lag, what );
+				console_detail(
+				    "[p2sr] recorded_partner: %s %s link: made %d, used %d, blocks at %d (loiters from %d), "
+				    "lag %d (%s)\n",
+				    link_kind_name( link.m_kind ), link_side_name( link.m_side ), link.m_made, link.m_used,
+				    link.m_block, link.m_loiter, link.m_lag, what );
 			}
 		}
 
@@ -384,10 +386,10 @@ namespace p2sr::recorded_partner {
 		console_detail( "[p2sr] recorded_partner: %s plays %s from %s's demo of %zu commands, its run from server tick "
 		                "%d (%s) to %d, its first command at %d, "
 		                "its commands %d ticks late%s, %zu pings and taunts, %zu drops, its board time %d ticks\n",
-		                m_map, robot, runner, demo.m_commands.size( ), demo.m_run_start,
-		                start_source( demo ), m_replay.last_command( ), demo.m_commands.front( ).m_tick,
-		                std::max( demo.m_lag, 0 ), demo.m_lag < 0 ? " (no packet tells)" : "", demo.m_signals.size( ),
-		                demo.m_drops.size( ), m_demo_ticks );
+		                m_map, robot, runner, demo.m_commands.size( ), demo.m_run_start, start_source( demo ),
+		                m_replay.last_command( ), demo.m_commands.front( ).m_tick, std::max( demo.m_lag, 0 ),
+		                demo.m_lag < 0 ? " (no packet tells)" : "", demo.m_signals.size( ), demo.m_drops.size( ),
+		                m_demo_ticks );
 		log_links( demo );
 		log_ties( demo );
 
@@ -413,7 +415,8 @@ namespace p2sr::recorded_partner {
 		else if( m_replay.stand( ) == body_reason_t::keep ) {
 			const tie_t& tie = m_replay.demo( ).m_ties[ static_cast< std::size_t >( m_replay.stand_tie( ) ) ];
 			std::snprintf( text, size, "stands (keep: %s)", thing_kind_name( tie.m_touch.m_kind ) );
-		} else
+		}
+		else
 			std::snprintf( text, size, "stands (%s)", body_reason_name( m_replay.stand( ) ) );
 	}
 
@@ -430,7 +433,8 @@ namespace p2sr::recorded_partner {
 			if( playing ) {
 				m_replay.save_clock( kept );
 				copy_text( map, max_map_name, m_map );
-			} else {
+			}
+			else {
 				kept = { };
 			}
 

@@ -545,9 +545,9 @@ namespace p2sr::recorded_partner {
 				return body_reason_t::none;
 
 			// are they in time to make it?
-			const std::int32_t now    = flight.m_takeoff - world.m_behind;
-			const std::int32_t slack  = item.m_tick - item.m_trusted_until;
-			const bool         intime = in_time( demo.m_runner_moments, now, item.m_trusted_until, slack, world.m_runner );
+			const std::int32_t now   = flight.m_takeoff - world.m_behind;
+			const std::int32_t slack = item.m_tick - item.m_trusted_until;
+			const bool intime = in_time( demo.m_runner_moments, now, item.m_trusted_until, slack, world.m_runner );
 
 			return intime ? body_reason_t::none : body_reason_t::ready;
 		}
@@ -642,9 +642,9 @@ namespace p2sr::recorded_partner {
 
 		// does it jump there? then the whole flight has to be free.
 		if( reason == body_reason_t::none && grounded && !on_ground_at( demo, tick + 1 ) ) {
-			const auto flight = std::lower_bound(
-			    demo.m_flights.begin( ), demo.m_flights.end( ), tick,
-			    []( const flight_t& one, std::int32_t wanted ) { return one.m_takeoff < wanted; } );
+			const auto flight =
+			    std::lower_bound( demo.m_flights.begin( ), demo.m_flights.end( ), tick,
+			                      []( const flight_t& one, std::int32_t wanted ) { return one.m_takeoff < wanted; } );
 
 			if( flight != demo.m_flights.end( ) && flight->m_takeoff == tick )
 				reason = flight_blocked( demo, *flight, world );

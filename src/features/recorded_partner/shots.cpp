@@ -129,7 +129,8 @@ namespace p2sr::recorded_partner {
 		if( tick == m_shot_fire ) {
 			command.m_buttons |= m_shot.m_buttons;
 			command.m_angles = m_shot.m_angles;
-		} else if( tick >= m_shot_from )
+		}
+		else if( tick >= m_shot_from )
 			command.m_buttons &= ~shot_buttons;
 	}
 

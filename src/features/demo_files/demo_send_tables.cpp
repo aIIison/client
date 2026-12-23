@@ -29,7 +29,8 @@ namespace p2sr::demos {
 			if( prop.m_type == prop_data_table || ( prop.m_flags & flag_exclude ) ) {
 				bits.read_string( text, sizeof( text ) );
 				prop.m_table = text;
-			} else if( prop.m_type == prop_array )
+			}
+			else if( prop.m_type == prop_array )
 				prop.m_elements = bits.read( 10 );
 			else {
 				prop.m_low  = bits.read_float( );

@@ -33,9 +33,9 @@ namespace p2sr::demos {
 
 		// each entity has one parent in the list at most, and no parent is its own child.
 		for( std::size_t depth = 0; entity != other && depth <= parents.size( ); ++depth ) {
-			const auto found =
-			    std::find_if( parents.begin( ), parents.end( ),
-			                  [ entity ]( const track_parent_t& one ) { return one.m_entity == entity; } );
+			const auto found = std::find_if( parents.begin( ), parents.end( ), [ entity ]( const track_parent_t& one ) {
+				return one.m_entity == entity;
+			} );
 
 			if( found == parents.end( ) )
 				return false;

@@ -359,8 +359,8 @@ namespace p2sr::recorded_partner {
 				return;
 
 			// when did the partner first need it?
-			std::int32_t used = projector ? first_carried( demo, gate )
-			                              : first_meet( demo.m_moments, mapped.m_volume, gate.m_open, none );
+			std::int32_t       used = projector ? first_carried( demo, gate )
+			                                    : first_meet( demo.m_moments, mapped.m_volume, gate.m_open, none );
 			const std::int32_t shot = first_shot( demo, io, gate, used );
 
 			if( shot >= 0 )
@@ -514,9 +514,9 @@ namespace p2sr::recorded_partner {
 
 				if( press.m_tick <= pressed ) {
 					const std::int32_t off = released( runner.m_presses, index );
-					counts                 = off < 0 || off > pressed ||
-					         pressed - press.m_tick <= seconds_ticks( of_group->m_lasts );
-				} else if( !chosen ) {
+					counts = off < 0 || off > pressed || pressed - press.m_tick <= seconds_ticks( of_group->m_lasts );
+				}
+				else if( !chosen ) {
 					counts = lasts > 0 ? press.m_tick - pressed <= lasts : up < 0 || press.m_tick < up;
 				}
 
@@ -560,7 +560,7 @@ namespace p2sr::recorded_partner {
 				if( !pair.m_theirs )
 					continue;
 
-				link_t link = make_link( link_kind_t::press, link_side_t::wait, pair.m_other.m_open, pair.m_use );
+				link_t link       = make_link( link_kind_t::press, link_side_t::wait, pair.m_other.m_open, pair.m_use );
 				link.m_gates[ 0 ] = pair.m_other;
 				copy_text( link.m_target, sizeof( link.m_target ), pair.m_other.m_name );
 				finish_link( demo, link, pair.m_use );

@@ -227,8 +227,8 @@ namespace p2sr::demos {
 			return true;
 
 		// a map that starts closes it, so it watches frames only while open.
-		m_open = show_screen( *m_sources.m_ui, m_sources.m_events, screen_id,
-		                      member_callback< &DemosScreen::on_frame >, this );
+		m_open = show_screen( *m_sources.m_ui, m_sources.m_events, screen_id, member_callback< &DemosScreen::on_frame >,
+		                      this );
 
 		return m_open;
 	}
@@ -270,8 +270,7 @@ namespace p2sr::demos {
 	void DemosScreen::read_index( ) {
 		// the filter's map by name: its place in the list may change.
 		const bool        filtered = m_map_filter >= 0 && static_cast< std::size_t >( m_map_filter ) < m_maps.size( );
-		const std::string filter =
-		    filtered ? m_maps[ static_cast< std::size_t >( m_map_filter ) ] : std::string{ };
+		const std::string filter   = filtered ? m_maps[ static_cast< std::size_t >( m_map_filter ) ] : std::string{ };
 
 		m_index_count = m_sources.m_store ? m_sources.m_store->demos( nullptr, m_index.data( ), m_index.size( ) ) : 0;
 		read_sizes( );
@@ -326,8 +325,8 @@ namespace p2sr::demos {
 		filter.m_pbs_only = m_pbs_only;
 		filter.m_search   = m_search;
 
-		m_row_count =
-		    build_rows( m_index.data( ), m_sizes.data( ), m_index_count, filter, m_rows.data( ), m_rows.size( ) );
+		m_row_count = build_rows( m_index.data( ), m_sizes.data( ), m_index_count, filter, m_rows.data( ),
+		                          m_rows.size( ) );
 		sort_rows( m_rows.data( ), m_row_count, m_index.data( ), m_sizes.data( ), sort( ), m_descending );
 
 		// what stands above them.
@@ -499,7 +498,8 @@ namespace p2sr::demos {
 	void DemosScreen::sort_by( sort_t column ) {
 		if( column == sort( ) ) {
 			m_descending = !m_descending;
-		} else {
+		}
+		else {
 			m_sort       = static_cast< std::int32_t >( column );
 			m_descending = sorts_descending( column );
 		}

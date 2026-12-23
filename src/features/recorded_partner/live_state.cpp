@@ -249,9 +249,10 @@ namespace p2sr::recorded_partner {
 			if( touched || ( !state.m_touched && !state.m_over ) )
 				continue;
 
-			console_detail( "[p2sr] %s: at track tick %d (server tick %d) the runner %s its %s, theirs at run tick %d\n",
-			                m_name, tick, server_tick, state.m_touched ? "touches" : "did without",
-			                thing_kind_name( tie.m_touch.m_kind ), tie.m_touch.m_first );
+			console_detail(
+			    "[p2sr] %s: at track tick %d (server tick %d) the runner %s its %s, theirs at run tick %d\n", m_name,
+			    tick, server_tick, state.m_touched ? "touches" : "did without", thing_kind_name( tie.m_touch.m_kind ),
+			    tie.m_touch.m_first );
 		}
 	}
 
@@ -364,7 +365,8 @@ namespace p2sr::recorded_partner {
 
 		// the trigger doesn't know its portal, its stretch does: is it the one found last?
 		const bool known = trigger == m_funnel_ridden &&
-		                   ( m_funnel_stretch < 0 || handle_of( m_funnel_stretch, "m_hTractorBeamTrigger" ) == trigger );
+		                   ( m_funnel_stretch < 0 ||
+		                     handle_of( m_funnel_stretch, "m_hTractorBeamTrigger" ) == trigger );
 
 		if( known )
 			return from_pair( m_funnel_stretch, slot );
@@ -506,8 +508,8 @@ namespace p2sr::recorded_partner {
 		                    read_field( m_sources, sprayer.m_index, "m_bActive", active ) && active != 0;
 
 		// with the runner's pair where the recording's was, if its stream went through one.
-		if( sprays && ( !link.m_gates[ 0 ].m_name[ 0 ] ||
-		                portals_serve( 1 - m_slot, link.m_gates[ 0 ], link.m_gates[ 1 ] ) ) )
+		if( sprays &&
+		    ( !link.m_gates[ 0 ].m_name[ 0 ] || portals_serve( 1 - m_slot, link.m_gates[ 0 ], link.m_gates[ 1 ] ) ) )
 			return true;
 
 		// or the gel is there already.
@@ -570,7 +572,8 @@ namespace p2sr::recorded_partner {
 		// a moving part is watched, a door read. one that can't be is no reason to stand.
 		if( state.m_kind == demos::gate_kind_t::mover ) {
 			watch( ours, state.m_name, m_last_tick );
-		} else {
+		}
+		else {
 			std::int64_t value{ };
 
 			if( ours.m_index < 0 || !read_field( m_sources, ours.m_index, field_name( state.m_prop ), value ) )

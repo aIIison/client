@@ -17,19 +17,19 @@ namespace p2sr::recorded_partner {
 		constexpr std::int32_t none{ -1 };
 
 		// defined with their items below.
-		void find_rests( replay_demo_t& demo, const demos::robot_track_t& partner, std::int32_t last );
-		void needed_shots( replay_demo_t& demo, const body_item_t& trip );
-		void find_acts( replay_demo_t& demo );
-		void trip_items( const replay_demo_t& demo, std::vector< body_item_t >& out );
-		void clear_ticks( const replay_demo_t& demo, std::size_t index, body_item_t& trip ) noexcept;
-		void gate_items( const replay_demo_t& demo, std::int32_t last, std::vector< body_item_t >& out );
-		void floor_items( const replay_demo_t& demo, const demos::robot_track_t& partner, std::int32_t last,
-		                  std::vector< body_item_t >& items );
-		void funnel_items( const replay_demo_t& demo, std::int32_t last, std::vector< body_item_t >& items );
+		void           find_rests( replay_demo_t& demo, const demos::robot_track_t& partner, std::int32_t last );
+		void           needed_shots( replay_demo_t& demo, const body_item_t& trip );
+		void           find_acts( replay_demo_t& demo );
+		void           trip_items( const replay_demo_t& demo, std::vector< body_item_t >& out );
+		void           clear_ticks( const replay_demo_t& demo, std::size_t index, body_item_t& trip ) noexcept;
+		void           gate_items( const replay_demo_t& demo, std::int32_t last, std::vector< body_item_t >& out );
+		void           floor_items( const replay_demo_t& demo, const demos::robot_track_t& partner, std::int32_t last,
+		                            std::vector< body_item_t >& items );
+		void           funnel_items( const replay_demo_t& demo, std::int32_t last, std::vector< body_item_t >& items );
 		body_verdict_t item_verdict( const replay_demo_t& demo, body_item_t& item, std::int32_t takeoff,
 		                             const demos::robot_track_t* runner ) noexcept;
-		void judge_flight( replay_demo_t& demo, flight_t& flight, const demos::robot_track_t& partner,
-		                   const demos::robot_track_t* runner, std::int32_t last );
+		void           judge_flight( replay_demo_t& demo, flight_t& flight, const demos::robot_track_t& partner,
+		                             const demos::robot_track_t* runner, std::int32_t last );
 	}
 
 	void build_body( replay_demo_t& demo, const demos::robot_track_t& partner, const demos::robot_track_t* runner ) {
@@ -110,7 +110,8 @@ namespace p2sr::recorded_partner {
 				flight.m_takeoff = static_cast< std::int32_t >( tick ) - 1;
 				flight.m_landing = none;
 				out.push_back( flight );
-			} else if( !before && now && !out.empty( ) ) {
+			}
+			else if( !before && now && !out.empty( ) ) {
 				out.back( ).m_landing = static_cast< std::int32_t >( tick );
 			}
 		}
@@ -596,8 +597,7 @@ namespace p2sr::recorded_partner {
 			for( const demos::gate_t& gate : demo.m_gates ) {
 				const bool of_pair = source && gate.m_kind == demos::gate_kind_t::portal &&
 				                     gate.m_owner == source->m_owner;
-				const bool projector = gate.m_kind == demos::gate_kind_t::projector &&
-				                       gate.m_entity == use.m_projector;
+				const bool projector = gate.m_kind == demos::gate_kind_t::projector && gate.m_entity == use.m_projector;
 
 				if( !of_pair && !projector )
 					continue;

@@ -165,7 +165,8 @@ namespace p2sr::recorded_partner {
 
 			if( m_stand != body_reason_t::none )
 				m_stood += ran;
-		} else {
+		}
+		else {
 			play_steps( server_tick, ran, player, world );
 		}
 
@@ -521,7 +522,8 @@ namespace p2sr::recorded_partner {
 		if( grounded ) {
 			m_into  = start.m_into;
 			m_aside = start.m_aside;
-		} else {
+		}
+		else {
 			let_go( step.m_reason, server_tick );
 		}
 

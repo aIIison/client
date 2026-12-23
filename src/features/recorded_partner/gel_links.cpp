@@ -210,7 +210,8 @@ namespace p2sr::recorded_partner {
 					first = index;
 
 				++running;
-			} else {
+			}
+			else {
 				// a long enough row was speed gel.
 				if( running >= speed_moments )
 					out.push_back( { moments[ first ].m_tick, moments[ first ].m_position, speed_gel } );

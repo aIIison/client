@@ -405,7 +405,8 @@ namespace p2sr::demos {
 				open            = !open;
 				effect.m_opens  = open;
 				effect.m_closes = !open;
-			} else if( change.m_value != 0 && !open ) {
+			}
+			else if( change.m_value != 0 && !open ) {
 				open           = true;
 				effect.m_opens = true;
 			}

@@ -187,8 +187,8 @@ namespace p2sr::demos::stamp {
 			const unsigned month = time[ 2 ] + 1u;
 
 			char text[ 40 ]{ };
-			std::snprintf( text, sizeof( text ), "%04u-%02u-%02u %02u:%02u:%02u UTC", year, month, time[ 3 ],
-			               time[ 4 ], time[ 5 ], time[ 6 ] );
+			std::snprintf( text, sizeof( text ), "%04u-%02u-%02u %02u:%02u:%02u UTC", year, month, time[ 3 ], time[ 4 ],
+			               time[ 5 ], time[ 6 ] );
 
 			entry.m_name  = "timestamp";
 			entry.m_value = text;

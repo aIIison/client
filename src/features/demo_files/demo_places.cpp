@@ -106,7 +106,8 @@ namespace p2sr::demos {
 		else if( prop.m_name == "m_ptOrigin" ) {
 			place.m_world    = value.m_vector;
 			place.m_in_world = true;
-		} else
+		}
+		else
 			return false;
 
 		return true;

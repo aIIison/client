@@ -55,7 +55,8 @@ namespace p2sr::demos {
 		if( final_ticks != no_time && final_ticks > 0 ) {
 			run.m_ticks  = final_ticks;
 			run.m_offset = demo_ticks > 0 ? final_ticks - demo_ticks : 0;
-		} else if( demo_ticks > 0 ) {
+		}
+		else if( demo_ticks > 0 ) {
 			run.m_ticks = demo_ticks;
 		}
 
@@ -346,9 +347,9 @@ namespace p2sr::demos {
 		// else a board run's segments: the boards read them from the demo's SAR data as it was recorded, entity rules
 		// too.
 		if( !stamped && !m_segments.empty( ) ) {
-			const boards::run_status_t status =
-			    boards::board_splits( m_sources.m_user_data.c_str( ), m_map.c_str( ), m_segments.data( ),
-			                          m_segments.size( ), own.data( ), own.size( ), count );
+			const boards::run_status_t status = boards::board_splits( m_sources.m_user_data.c_str( ), m_map.c_str( ),
+			                                                          m_segments.data( ), m_segments.size( ),
+			                                                          own.data( ), own.size( ), count );
 
 			if( status != boards::run_status_t::ready )
 				count = 0;

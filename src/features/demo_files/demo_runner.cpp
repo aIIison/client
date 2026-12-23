@@ -164,9 +164,8 @@ namespace p2sr::demos {
 		if( !parse_header( bytes, size, header ) )
 			return false;
 
-		const bool walked = walk_frames( bytes, size, header_size, false, [ & ]( const frame_t& frame ) {
-			return read_frame( *reading, frame );
-		} );
+		const bool walked = walk_frames( bytes, size, header_size, false,
+		                                 [ & ]( const frame_t& frame ) { return read_frame( *reading, frame ); } );
 
 		std::stable_sort(
 		    states.begin( ), states.end( ),

@@ -112,7 +112,8 @@ namespace p2sr::recorded_partner {
 					press.m_sent   = index;
 					press.m_let_go = sent.size( );
 					presses.push_back( press );
-				} else if( was && !now ) {
+				}
+				else if( was && !now ) {
 					press_t& press = presses.back( );
 					press.m_end    = press.m_sent > 0 ? ran_on( demo, sent[ index ] ) : sent[ index ].m_tick;
 					press.m_let_go = index;

@@ -52,7 +52,7 @@ namespace p2sr::demos {
 
 	// a portal the robot fired going up or down.
 	struct track_portal_t {
-		std::int32_t m_tick;  // the server's
+		std::int32_t m_tick;      // the server's
 		std::int32_t m_portal;    // 1 or 2
 		bool         m_placed;    // false for gone
 		vector_t     m_position;  // zero when not sent

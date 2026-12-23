@@ -81,8 +81,8 @@ namespace p2sr::recorded_partner {
 		if( m_fell != body_reason_t::none )
 			return;
 
-		console_detail( "[p2sr] %s: its body is released at track tick %d (server tick %d): %s\n", m_name, whole_tick( ),
-		                server_tick, body_reason_name( reason ) );
+		console_detail( "[p2sr] %s: its body is released at track tick %d (server tick %d): %s\n", m_name,
+		                whole_tick( ), server_tick, body_reason_name( reason ) );
 
 		m_fell         = reason;
 		m_placed_known = false;

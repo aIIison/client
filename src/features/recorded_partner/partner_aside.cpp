@@ -331,7 +331,8 @@ namespace p2sr::recorded_partner {
 
 		if( moved ) {
 			keep_shifts( state, trip );
-		} else {
+		}
+		else {
 			state.m_item = nullptr;
 			state.m_free = false;
 		}
@@ -347,8 +348,8 @@ namespace p2sr::recorded_partner {
 				trip.m_in = trip.m_out = { };
 		}
 
-		const bool         gone  = !trip.m_there || ( moved && !state.m_free );
-		const aside_step_t step  = aside_step( demo, tick, state.m_off, trip );
+		const bool         gone = !trip.m_there || ( moved && !state.m_free );
+		const aside_step_t step = aside_step( demo, tick, state.m_off, trip );
 
 		// a pair that was there for a while in the run: it waits clear of the wall, not in it.
 		const body_item_t* item  = trip.m_item;
