@@ -25,6 +25,7 @@ namespace p2sr::demos {
 			const vector_t moved{ ( to.m_position.m_x - from.m_position.m_x ) * part,
 			                      ( to.m_position.m_y - from.m_position.m_y ) * part,
 			                      ( to.m_position.m_z - from.m_position.m_z ) * part };
+
 			return std::hypot( moved.m_x, moved.m_y, moved.m_z ) < fastest ? moved : from.m_velocity;
 		}
 
@@ -42,6 +43,7 @@ namespace p2sr::demos {
 				decode_usercmd( frame.m_body, frame.m_body_size, command );
 				buttons.m_held = command.m_buttons;
 				buttons.m_seen |= buttons.m_held;
+
 				if( command.m_tick > 0 )
 					buttons.m_command_tick = command.m_tick;
 			}
@@ -54,8 +56,10 @@ namespace p2sr::demos {
 			moment.m_tick = frame.m_tick;
 			std::memcpy( &moment.m_position, frame.m_info + 4, sizeof( moment.m_position ) );
 			std::memcpy( &moment.m_angles, frame.m_info + 16, sizeof( moment.m_angles ) );
+
 			if( !moments.empty( ) )
 				moment.m_velocity = velocity( moments.back( ), moment );
+
 			moment.m_buttons      = buttons.m_held;
 			moment.m_buttons_seen = buttons.m_held | buttons.m_seen;
 			moment.m_command_tick = buttons.m_command_tick;
@@ -66,7 +70,9 @@ namespace p2sr::demos {
 
 	void read_moments( const std::uint8_t* bytes, std::size_t size, std::vector< demo_moment_t >& moments ) {
 		moments.clear( );
+
 		demo_header_t header{ };
+
 		if( !parse_header( bytes, size, header ) )
 			return;
 
@@ -81,8 +87,10 @@ namespace p2sr::demos {
 		std::string bytes;
 		m_last = 0;
 		m_moments.clear( );
+
 		if( read_file( path, bytes ) )
 			read_moments( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), m_moments );
+
 		m_moments.shrink_to_fit( );
 	}
 
@@ -90,23 +98,28 @@ namespace p2sr::demos {
 		const auto after = std::upper_bound(
 		    m_moments.begin( ), m_moments.end( ), tick,
 		    []( std::int32_t wanted, const demo_moment_t& moment ) { return wanted < moment.m_tick; } );
+
 		if( after == m_moments.begin( ) )
 			return { };
 
 		const std::size_t    found  = static_cast< std::size_t >( after - m_moments.begin( ) ) - 1;
 		const demo_moment_t& moment = m_moments[ found ];
 		player_state_t       player{ };
+
 		player.m_position     = moment.m_position;
 		player.m_velocity     = moment.m_velocity;
 		player.m_angles       = moment.m_angles;
 		player.m_buttons      = moment.m_buttons;
 		player.m_buttons_seen = moment.m_buttons_seen;
 		player.m_known        = true;
+
 		if( found > m_last && found - m_last < frame_moments ) {
 			for( std::size_t passed = m_last + 1; passed < found; ++passed )
 				player.m_buttons_seen |= m_moments[ passed ].m_buttons_seen;
 		}
+
 		m_last = found;
+
 		return player;
 	}
 }

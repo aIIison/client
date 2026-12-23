@@ -36,10 +36,12 @@ namespace p2sr::demos {
 	                           std::int32_t total ) noexcept {
 		const std::int32_t last = total > 0 ? total : INT32_MAX - 1;
 		std::int32_t       tick = std::clamp( target, 0, last );
+
 		if( parity < 0 || odd( tick ) == ( parity != 0 ) )
 			return tick;
 
 		tick += direction > 0 ? 1 : -1;
+
 		if( tick < 0 )
 			return 1;
 
@@ -49,6 +51,7 @@ namespace p2sr::demos {
 	bool begin_jump( start_fix_t& fix, std::int32_t target ) noexcept {
 		const bool started = fix.m_phase == start_phase_t::playing || fix.m_phase == start_phase_t::jumping ||
 		                     ( fix.m_phase == start_phase_t::aligning && fix.m_again );
+
 		if( !started )
 			return false;
 
@@ -57,6 +60,7 @@ namespace p2sr::demos {
 		fix.m_target = target;
 		fix.m_frames = 0;
 		fix.m_tries  = 0;
+
 		return true;
 	}
 
@@ -75,16 +79,20 @@ namespace p2sr::demos {
 				fix.m_phase        = start_phase_t::off;
 				return started ? start_action_t::none : start_action_t::abandon;
 			}
+
 			fix.m_last_tick = -1;
 			fix.m_still     = 0;
 			fix.m_tries     = 0;
+
 			if( fix.m_phase == start_phase_t::aligning ) {
 				fix.m_phase = fix.m_again ? start_phase_t::playing : start_phase_t::settling;
 				return start_action_t::release;
 			}
+
 			// the skip back's reload, or someone's seek back that takes its place.
 			if( fix.m_phase == start_phase_t::skipping || ( fix.m_phase == start_phase_t::waiting && fix.m_seen ) )
 				fix.m_phase = start_phase_t::settling;
+
 			return start_action_t::none;
 		}
 
@@ -94,12 +102,14 @@ namespace p2sr::demos {
 				fix.m_phase = start_phase_t::settling;
 				return start_action_t::none;
 			}
+
 			// a couple of ticks in, or a demo paused before them.
 			if( frame.m_tick > fix.m_first_tick + start_skip_after || fix.m_still >= start_still_frames ) {
 				fix.m_phase  = start_phase_t::skipping;
 				fix.m_frames = 0;
 				return start_action_t::skip;
 			}
+
 			return start_action_t::none;
 		}
 
@@ -111,8 +121,10 @@ namespace p2sr::demos {
 				fix.m_tries = 0;
 				return start_action_t::none;
 			}
+
 			if( moved == 0 || odd( moved ) )
 				return start_action_t::none;
+
 			if( wrong && fix.m_tries < start_tries ) {
 				fix.m_phase  = start_phase_t::aligning;
 				fix.m_again  = true;
@@ -121,10 +133,12 @@ namespace p2sr::demos {
 				++fix.m_tries;
 				return start_action_t::hold;
 			}
+
 			if( !wrong && fix.m_again ) {
 				fix.m_again = false;
 				return start_action_t::realigned;
 			}
+
 			return start_action_t::none;
 		}
 
@@ -132,6 +146,7 @@ namespace p2sr::demos {
 		                              bool wrong ) noexcept {
 			if( frame.m_skipping )
 				return start_action_t::none;
+
 			// on the target (a reload starts there, a skip ahead stops there):
 			// let go on a held single tick onto the wrong parity. the command
 			// acts a frame late, so that frame still plays one tick, onto an
@@ -140,22 +155,26 @@ namespace p2sr::demos {
 			if( frame.m_tick >= fix.m_target && frame.m_tick <= fix.m_target + seek_jump ) {
 				if( moved != 1 || !wrong )
 					return start_action_t::none;
+
 				fix.m_phase = start_phase_t::playing;
 				fix.m_again = false;
 				return start_action_t::landed;
 			}
+
 			// never got there (the jump didn't run): let go after a while.
 			if( fix.m_still == 0 && ++fix.m_frames > start_hold_frames ) {
 				fix.m_phase = start_phase_t::playing;
 				fix.m_again = false;
 				return start_action_t::release;
 			}
+
 			return start_action_t::none;
 		}
 
 		start_action_t while_settling( start_fix_t& fix, bool skipping, bool wrong ) noexcept {
 			if( skipping )
 				return start_action_t::none;
+
 			// on the first packet's parity the pairs are the wrong way round:
 			// one tick on its own shifts them.
 			if( wrong ) {
@@ -164,38 +183,47 @@ namespace p2sr::demos {
 				fix.m_frames = 0;
 				return start_action_t::hold;
 			}
+
 			fix.m_phase = start_phase_t::playing;
+
 			return start_action_t::finish;
 		}
 
 		start_action_t while_aligning( start_fix_t& fix, bool skipping, bool wrong ) noexcept {
 			++fix.m_frames;
+
 			// after the start, whether it helped shows once the demo runs on.
 			if( fix.m_again ) {
 				const std::uint32_t let_go = release_after[ ( fix.m_tries - 1 ) % std::size( release_after ) ];
+
 				if( !skipping && fix.m_still < start_still_frames && fix.m_frames < start_hold_frames &&
 				    ( let_go ? fix.m_frames < let_go : wrong ) )
 					return start_action_t::none;
+
 				fix.m_phase = start_phase_t::playing;
 				return start_action_t::release;
 			}
+
 			// a seek while held: back to normal ticks, then check again.
 			if( skipping ) {
 				fix.m_phase = start_phase_t::settling;
 				return start_action_t::release;
 			}
+
 			// the parity flipped (aligned), or the demo is paused (checked
 			// again once it runs on).
 			if( !wrong || fix.m_still >= start_still_frames ) {
 				fix.m_phase = start_phase_t::playing;
 				return start_action_t::finish;
 			}
+
 			// frames too long for the held tick to show.
 			if( fix.m_frames >= start_hold_frames ) {
 				fix.m_phase = start_phase_t::playing;
 				fix.m_tries = start_tries;
 				return start_action_t::unaligned;
 			}
+
 			return start_action_t::none;
 		}
 	}
@@ -203,15 +231,17 @@ namespace p2sr::demos {
 	start_action_t start_fix_step( start_fix_t& fix, const start_frame_t& frame ) noexcept {
 		if( fix.m_phase == start_phase_t::off )
 			return start_action_t::none;
+
 		if( !frame.m_playing )
 			return while_not_playing( fix, frame.m_loading );
 
 		const std::int32_t moved = fix.m_last_tick < 0 ? 0 : frame.m_tick - fix.m_last_tick;
 		const bool         wrong = odd( frame.m_tick ) == odd( fix.m_first_tick );
-		fix.m_idle               = 0;
-		fix.m_seen               = true;
-		fix.m_still              = frame.m_tick == fix.m_last_tick ? fix.m_still + 1 : 0;
-		fix.m_last_tick          = frame.m_tick;
+
+		fix.m_idle      = 0;
+		fix.m_seen      = true;
+		fix.m_still     = frame.m_tick == fix.m_last_tick ? fix.m_still + 1 : 0;
+		fix.m_last_tick = frame.m_tick;
 
 		switch( fix.m_phase ) {
 		case start_phase_t::waiting:
@@ -221,7 +251,9 @@ namespace p2sr::demos {
 			// shows neither is done too.
 			if( frame.m_skipping || ++fix.m_frames > start_reload_frames )
 				fix.m_phase = start_phase_t::settling;
+
 			return start_action_t::none;
+
 		case start_phase_t::playing:
 			return while_playing( fix, frame.m_skipping, moved, wrong );
 		case start_phase_t::jumping:
@@ -241,30 +273,36 @@ namespace p2sr::demos {
 
 	bool DemoStart::install( const demo_start_sources_t& sources ) {
 		remove( );
+
 		// the game's shutdown takes the bridge's hooks out right after
 		// client_shutdown, so a fix still running ends there, while its
 		// console still runs the command that puts sv_alternateticks back.
 		if( !sources.m_events || !sources.m_events->add_listener< frame_event_t >( &on_frame, this ) )
 			return false;
+
 		if( !sources.m_events->add_listener< client_shutdown_event_t >( &on_shutdown, this ) ) {
 			sources.m_events->remove_listener< frame_event_t >( &on_frame, this );
 			return false;
 		}
 
 		m_sources = sources;
+
 		return true;
 	}
 
 	void DemoStart::remove( ) {
 		end( );
+
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
+
 		m_sources = { };
 	}
 
 	void DemoStart::play( const char* path ) {
 		// the demo before this one is gone.
 		end( );
+
 		if( !path || !m_sources.m_events )
 			return;
 
@@ -274,10 +312,12 @@ namespace p2sr::demos {
 		StartFixEngine*   engine     = m_sources.m_engine;
 		const std::string prior      = engine && engine->ready( ) ? engine->alternate_ticks( ) : std::string( );
 		const bool        pairs      = !prior.empty( ) && prior != "0";
+
 		if( !pairs || !read_header( path, header ) || coop_map( header.m_map ) ||
 		    !first_packet_tick_file( path, first_tick ) ) {
 			if( m_sources.m_started )
 				m_sources.m_started( m_sources.m_context, path, 0 );
+
 			return;
 		}
 
@@ -302,6 +342,7 @@ namespace p2sr::demos {
 			return;
 
 		m_blocked = held;
+
 		if( m_sources.m_engine )
 			m_sources.m_engine->block_commands( held );
 	}
@@ -309,6 +350,7 @@ namespace p2sr::demos {
 	void DemoStart::started( std::int32_t tick ) {
 		release( );
 		block( false );
+
 		if( m_sources.m_started )
 			m_sources.m_started( m_sources.m_context, m_path.c_str( ), tick );
 	}
@@ -325,6 +367,7 @@ namespace p2sr::demos {
 			return;
 
 		m_held = false;
+
 		if( m_sources.m_engine ) {
 			const std::string line = "sv_alternateticks " + m_prior;
 			m_sources.m_engine->run( line.c_str( ) );
@@ -333,6 +376,7 @@ namespace p2sr::demos {
 
 	void DemoStart::act( start_action_t action, std::int32_t tick ) {
 		StartFixEngine* engine = m_sources.m_engine;
+
 		switch( action ) {
 		case start_action_t::skip:
 			engine->run( "demo_resume; demo_gototick 1" );
@@ -342,19 +386,23 @@ namespace p2sr::demos {
 			block( true );
 			engine->run( "sv_alternateticks 0" );
 			break;
+
 		case start_action_t::release:
 			release( );
 			block( starting( ) );
 			break;
+
 		case start_action_t::finish:
 			console_detail( "[p2sr] demo: started aligned at tick %d\n", static_cast< int >( tick ) );
 			started( tick );
 			break;
+
 		case start_action_t::landed:
 			release( );
 			block( false );
 			console_detail( "[p2sr] demo: jumped to tick %d, aligned from the next\n", static_cast< int >( tick ) );
 			break;
+
 		case start_action_t::realigned:
 			console_detail( "[p2sr] demo: aligned again by tick %d\n", static_cast< int >( tick ) );
 			break;
@@ -363,10 +411,12 @@ namespace p2sr::demos {
 			                static_cast< int >( tick ), static_cast< unsigned >( start_hold_frames ) );
 			started( tick );
 			break;
+
 		case start_action_t::abandon:
 			end( );
 			console_detail( "[p2sr] demo: stopped before its start was aligned\n" );
 			break;
+
 		default:
 			break;
 		}
@@ -374,6 +424,7 @@ namespace p2sr::demos {
 
 	void DemoStart::on_frame( void* context, const frame_event_t& event ) {
 		auto* start = static_cast< DemoStart* >( context );
+
 		if( start->m_fix.m_phase == start_phase_t::off )
 			return;
 
@@ -386,8 +437,10 @@ namespace p2sr::demos {
 		if( playing && state.m_coop_role != coop_role_t::none ) {
 			const bool starting = start->starting( );
 			start->end( );
+
 			if( starting )
 				start->started( tick );
+
 			return;
 		}
 

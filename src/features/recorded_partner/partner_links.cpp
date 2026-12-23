@@ -24,7 +24,9 @@ namespace p2sr::recorded_partner {
 		bool is_gate_entity( const demos::gate_t& gate, const demos::map_io_entity_t& entity ) noexcept {
 			if( equal_without_case( entity.m_target_name, gate.m_name ) )
 				return true;
+
 			const std::size_t length = std::strlen( gate.m_name );
+
 			return gate.m_kind == demos::gate_kind_t::door && entity.m_target_name.size( ) > length &&
 			       starts_without_case( entity.m_target_name.c_str( ), gate.m_name, length ) &&
 			       entity.m_target_name[ length ] == '-';
@@ -63,24 +65,32 @@ namespace p2sr::recorded_partner {
 		                  std::vector< activation_t >& out ) {
 			static const std::vector< demos::press_change_t > no_presses;
 			out.clear( );
+
 			for( const std::size_t index : sources ) {
 				const demos::map_io_entity_t& source = io.m_entities[ index ];
+
 				if( !is_source( source ) )
 					continue;
+
 				if( !demos::is_button( source.m_class_name ) ) {
 					const std::int32_t theirs = runner ? first_in( runner->m_moments, source ) : none;
 					const std::int32_t ours   = first_in( demo.m_moments, source );
+
 					if( theirs >= 0 && theirs <= latest )
 						out.push_back( { theirs, true } );
+
 					if( ours >= 0 && ours <= latest )
 						out.push_back( { ours, false } );
+
 					continue;
 				}
+
 				for( const demos::press_change_t& press : runner ? runner->m_presses : no_presses ) {
 					if( press.m_down && press.m_tick <= latest &&
 					    same_button( source, press.m_name, press.m_position ) )
 						out.push_back( { press.m_tick, true } );
 				}
+
 				for( const partner_outcome_t& outcome : demo.m_outcomes ) {
 					if( partner_presses( outcome ) && outcome.m_tick <= latest &&
 					    same_button( source, outcome.m_name, outcome.m_position ) )
@@ -98,6 +108,7 @@ namespace p2sr::recorded_partner {
 			link.m_block  = none;
 			link.m_loiter = none;
 			link.m_reach  = -1.0f;
+
 			return link;
 		}
 
@@ -106,17 +117,24 @@ namespace p2sr::recorded_partner {
 		std::int32_t loiter_from( const replay_demo_t& demo, std::int32_t block, std::int32_t lo ) noexcept {
 			if( block < 0 )
 				return block;
+
 			path_t at{ };
+
 			if( !path_at( demo.m_moments, block, at ) )
 				return block;
+
 			std::int32_t from = block;
+
 			for( auto moment = demo.m_moments.rbegin( ); moment != demo.m_moments.rend( ); ++moment ) {
 				if( moment->m_tick > block )
 					continue;
+
 				if( moment->m_tick < lo || apart( moment->m_position, at.m_position ) > loiter_reach )
 					break;
+
 				from = moment->m_tick;
 			}
+
 			return from;
 		}
 
@@ -124,10 +142,12 @@ namespace p2sr::recorded_partner {
 		// start.
 		std::int32_t lowest( const replay_demo_t& demo, std::int32_t limit ) noexcept {
 			std::int32_t lo = demo.m_run_start;
+
 			for( const partner_outcome_t& outcome : demo.m_outcomes ) {
 				if( outcome.m_tick < limit )
 					lo = std::max( lo, outcome.m_tick + 1 );
 			}
+
 			return lo;
 		}
 
@@ -136,6 +156,7 @@ namespace p2sr::recorded_partner {
 		void finish( const replay_demo_t& demo, link_t& link, std::int32_t limit ) noexcept {
 			link.m_block  = block_tick( demo, limit );
 			link.m_loiter = loiter_from( demo, link.m_block, lowest( demo, limit ) );
+
 			if( link.m_side == link_side_t::wait &&
 			    ( link.m_kind == link_kind_t::gate || link.m_kind == link_kind_t::gel ) )
 				link.m_lag = std::min( std::max( link.m_block - link.m_made, 0 ), settle_cap );
@@ -150,8 +171,10 @@ namespace p2sr::recorded_partner {
 		              std::int32_t tick ) noexcept {
 			const std::int32_t           from  = link.m_block >= 0 ? link.m_block : tick;
 			const demos::track_moment_t* there = link.m_made > from ? moment_at( runner.m_moments, from ) : nullptr;
+
 			if( !there )
 				return;
+
 			link.m_place = place;
 			link.m_reach = apart( there->m_position, place );
 		}
@@ -162,11 +185,13 @@ namespace p2sr::recorded_partner {
 		// partner used what it projects, before it closed; -1 for none.
 		std::int32_t first_carried( const replay_demo_t& demo, const demos::gate_t& gate ) noexcept {
 			const std::int32_t own = portal_owner( demo.m_robot );
+
 			for( const demos::carrier_use_t& use : demo.m_carriers ) {
 				if( use.m_player == own && use.m_projector == gate.m_entity && use.m_tick >= gate.m_open &&
 				    ( gate.m_close < 0 || use.m_tick < gate.m_close ) )
 					return use.m_tick;
 			}
+
 			return none;
 		}
 
@@ -174,18 +199,23 @@ namespace p2sr::recorded_partner {
 		bool crosses( const demos::map_io_entity_t& entity, const vector_t& from, const vector_t& to ) noexcept {
 			float enter = 0.0f;
 			float leave = 1.0f;
+
 			for( float vector_t::* axis : { &vector_t::m_x, &vector_t::m_y, &vector_t::m_z } ) {
 				const float along = to.*axis - from.*axis;
 				const float low   = entity.m_mins.*axis - from.*axis;
 				const float high  = entity.m_maxs.*axis - from.*axis;
+
 				if( along == 0.0f ) {
 					if( low > 0.0f || high < 0.0f )
 						return false;
+
 					continue;
 				}
+
 				enter = std::max( enter, std::min( low / along, high / along ) );
 				leave = std::min( leave, std::max( low / along, high / along ) );
 			}
+
 			return entity.m_box && enter <= leave;
 		}
 
@@ -195,31 +225,38 @@ namespace p2sr::recorded_partner {
 		                         std::int32_t until ) noexcept {
 			if( gate.m_kind != demos::gate_kind_t::fizzler )
 				return none;
+
 			for( const partner_outcome_t& shot : demo.m_outcomes ) {
 				const std::int32_t act = shot.m_kind == outcome_kind_t::portal
 				                             ? press_act( demo, shot.m_portal == 2 ? button_attack2 : button_attack,
 				                                          shot.m_tick )
 				                             : none;
 				path_t             at{ };
+
 				if( act < gate.m_open || ( gate.m_close >= 0 && act >= gate.m_close ) ||
 				    ( until >= 0 && act >= until ) || !path_at( demo.m_moments, act, at ) )
 					continue;
+
 				const vector_t eye{ at.m_position.m_x, at.m_position.m_y, at.m_position.m_z + eye_height };
+
 				if( std::any_of( io.m_entities.begin( ), io.m_entities.end( ),
 				                 [ & ]( const demos::map_io_entity_t& entity ) {
 					                 return is_gate_entity( gate, entity ) && crosses( entity, eye, shot.m_position );
 				                 } ) )
 					return act;
 			}
+
 			return none;
 		}
 
 		void gate_links( replay_demo_t& demo, const demos::map_io_t& io, const demos::robot_track_t* runner,
 		                 std::vector< link_t >& out ) {
 			std::vector< activation_t > found;
+
 			for( const demos::gate_t& gate : demo.m_gates ) {
 				if( !waited_gate( gate.m_kind ) )
 					continue;
+
 				const std::vector< std::size_t > sources = behind( io, gate );
 				const volume_t                   volume  = volume_of( gate, &io );
 
@@ -233,49 +270,63 @@ namespace p2sr::recorded_partner {
 				                          : projector ? first_carried( demo, gate )
 				                                      : first_meet( demo.m_moments, volume, gate.m_open, -1 );
 				const std::int32_t shot = waits ? first_shot( demo, io, gate, c ) : none;
+
 				if( shot >= 0 )
 					c = shot;
+
 				if( c >= 0 ) {
 					// who opened it: the last activation of its sources, the
 					// runner's in a tie. not the partner's own.
 					activations( io, sources, demo, runner, gate.m_open + outcome_late, found );
+
 					std::int32_t last = none;
+
 					for( const activation_t& one : found )
 						last = std::max( last, one.m_tick );
+
 					const bool runners = std::any_of( found.begin( ), found.end( ), [ & ]( const activation_t& one ) {
 						return one.m_runner && one.m_tick >= last - outcome_late;
 					} );
+
 					if( found.empty( ) || runners ) {
 						link_t link       = make( link_kind_t::gate, link_side_t::wait, gate.m_open, c );
 						link.m_gates[ 0 ] = gate;
 						finish( demo, link, c );
+
 						// a fizzler is off at once, with no swing to wait out; not 0, so
 						// it is watched from its opening on and seen off counts, though
 						// it is on again by b (a quick step on Gel Maze's button).
 						if( shot >= 0 )
 							link.m_lag = std::min( link.m_lag, 1 );
+
 						out.push_back( link );
 					}
 				}
 
 				if( !runner || projector )
 					continue;
+
 				for( const partner_outcome_t& outcome : demo.m_outcomes ) {
 					const std::int32_t q = outcome.m_tick;
+
 					// 5: a timed gate the partner opens for the runner.
 					if( outcome.m_kind != outcome_kind_t::use ||
 					    !leads_to( io, sources, outcome.m_name, outcome.m_position ) )
 						continue;
+
 					if( gate.m_open < q || gate.m_open > q + settle_cap || gate.m_close < 0 )
 						continue;
+
 					const bool ended_by_partner = std::any_of(
 					    demo.m_outcomes.begin( ), demo.m_outcomes.end( ), [ & ]( const partner_outcome_t& one ) {
 						    return std::abs( one.m_tick - gate.m_close ) <= outcome_late;
 					    } );
 					const std::int32_t k =
 					    ended_by_partner ? none : first_meet( runner->m_moments, volume, gate.m_open, gate.m_close );
+
 					if( k < 0 || !moment_at( runner->m_moments, q ) )
 						continue;
+
 					link_t link       = make( link_kind_t::gate, link_side_t::ready, gate.m_open, k );
 					link.m_gates[ 0 ] = gate;
 					finish( demo, link, q );
@@ -293,12 +344,14 @@ namespace p2sr::recorded_partner {
 		const demos::map_press_t* press_of( const demos::press_group_t& group, const char* name,
 		                                    const vector_t& position ) noexcept {
 			const demos::map_press_t* nearest = nullptr;
+
 			for( const demos::map_press_t& press : group.m_presses ) {
 				if( ( name[ 0 ] ? equal_without_case( press.m_entity, name )
 				                : apart( press.m_position, position ) <= button_reach ) &&
 				    ( !nearest || apart( press.m_position, position ) < apart( nearest->m_position, position ) ) )
 					nearest = &press;
 			}
+
 			return nearest;
 		}
 
@@ -312,39 +365,49 @@ namespace p2sr::recorded_partner {
 			const std::int32_t q     = outcome.m_tick;
 			const std::int32_t lasts = seconds_ticks( ours.m_lasts );
 			std::int32_t       up    = std::numeric_limits< std::int32_t >::max( );  // the partner's button comes up
+
 			for( const demos::press_change_t& change : demo.m_presses ) {
 				if( !change.m_down && change.m_entity == outcome.m_entity && change.m_tick > q ) {
 					up = change.m_tick;
 					break;
 				}
 			}
+
 			const demos::press_change_t* chosen = nullptr;
 			const demos::map_press_t*    theirs = nullptr;
+
 			for( std::size_t index = 0; index < runner.m_presses.size( ); ++index ) {
 				const demos::press_change_t& press = runner.m_presses[ index ];
 				// by entity: a group's buttons can share one name.
 				const demos::map_press_t* of_group = press.m_down && press.m_entity != outcome.m_entity
 				                                         ? press_of( group, press.m_name, press.m_position )
 				                                         : nullptr;
+
 				if( !of_group )
 					continue;
+
 				std::int32_t released = std::numeric_limits< std::int32_t >::max( );
+
 				for( std::size_t later = index + 1; later < runner.m_presses.size( ); ++later ) {
 					if( !runner.m_presses[ later ].m_down && runner.m_presses[ later ].m_entity == press.m_entity ) {
 						released = runner.m_presses[ later ].m_tick;
 						break;
 					}
 				}
+
 				const bool down_at_q = press.m_tick <= q &&
 				                       ( released > q || q - press.m_tick <= seconds_ticks( of_group->m_lasts ) );
 				const bool after_q = press.m_tick > q && ( lasts > 0 ? press.m_tick - q <= lasts : press.m_tick < up );
+
 				if( down_at_q || ( after_q && !chosen ) ) {
 					chosen = &press;
 					theirs = of_group;
 				}
 			}
+
 			if( !chosen )
 				return;
+
 			link_t link = make( link_kind_t::press, link_side_t::wait, chosen->m_tick, q );
 			copy_text( link.m_target, sizeof( link.m_target ), theirs->m_hears.c_str( ) );
 			finish( demo, link, q );
@@ -358,16 +421,20 @@ namespace p2sr::recorded_partner {
 				for( const partner_outcome_t& outcome : demo.m_outcomes ) {
 					const demos::map_press_t* ours =
 					    partner_presses( outcome ) ? press_of( group, outcome.m_name, outcome.m_position ) : nullptr;
+
 					if( ours )
 						press_link( demo, runner, outcome, group, *ours, out );
 				}
 			}
+
 			// twin levers the runner pressed its half of (press_pairs).
 			std::vector< press_pair_t > pairs;
 			press_pairs( demo, pairs );
+
 			for( const press_pair_t& pair : pairs ) {
 				if( !pair.m_theirs )
 					continue;
+
 				link_t link       = make( link_kind_t::press, link_side_t::wait, pair.m_other.m_open, pair.m_use );
 				link.m_gates[ 0 ] = pair.m_other;
 				copy_text( link.m_target, sizeof( link.m_target ), pair.m_other.m_name );
@@ -383,17 +450,22 @@ namespace p2sr::recorded_partner {
 			for( const partner_held_t& held : demo.m_held ) {
 				if( held.m_from <= demo.m_run_start || held.m_path.empty( ) )
 					continue;
+
 				std::int32_t brought = none;
+
 				for( const demos::taken_t& taken : demo.m_taken ) {
 					if( taken.m_entity == held.m_entity && taken.m_tick < held.m_from )
 						brought = taken.m_tick;
 				}
+
 				const bool ours_since =
 				    std::any_of( demo.m_held.begin( ), demo.m_held.end( ), [ & ]( const partner_held_t& one ) {
 					    return one.m_entity == held.m_entity && one.m_from > brought && one.m_from < held.m_from;
 				    } );
+
 				if( ours_since )
 					continue;
+
 				// or the world brought it on its own clock (a dropper on a
 				// timer from the map's spawn, which our game runs off the run's
 				// start by its own load) and it lay where the partner took it
@@ -401,6 +473,7 @@ namespace p2sr::recorded_partner {
 				// 507 and in a test drive at 626.
 				std::int32_t tick{ };
 				vector_t     place{ };
+
 				if( brought < 0 && !catch_hold( demo, held, tick, place ) ) {
 					for( const demos::demo_moment_t& point : held.m_coming ) {
 						if( apart( point.m_position, held.m_path.front( ).m_position ) <= match_reach ) {
@@ -408,21 +481,28 @@ namespace p2sr::recorded_partner {
 							break;
 						}
 					}
+
 					if( brought > held.m_from - catch_lead )
 						brought = none;
 				}
+
 				if( brought < 0 )
 					continue;
+
 				link_t link  = make( link_kind_t::object, link_side_t::wait, brought, held.m_from );
 				link.m_place = held.m_path.front( ).m_position;
 				finish( demo, link, held.m_from );
+
 				// it can still be on its way then, in the runner's hands or thrown.
 				path_t was{ };
+
 				if( !held.m_coming.empty( ) && held.m_coming.front( ).m_tick <= link.m_block &&
 				    path_at( held.m_coming, link.m_block, was ) )
 					link.m_near = apart( was.m_position, link.m_place ) + hull_half;
+
 				if( runner )
 					as_near( link, *runner, link.m_place, held.m_from );
+
 				out.push_back( link );
 			}
 		}
@@ -456,6 +536,7 @@ namespace p2sr::recorded_partner {
 				    meets( { true, entity.m_mins, entity.m_maxs, {} }, feet ) )
 					return true;
 			}
+
 			return false;
 		}
 
@@ -475,6 +556,7 @@ namespace p2sr::recorded_partner {
 				    track.m_moments[ index ].m_ducked != track.m_moments[ index - 1 ].m_ducked )
 					return true;
 			}
+
 			return false;
 		}
 
@@ -485,35 +567,48 @@ namespace p2sr::recorded_partner {
 			const demos::demo_moment_t& now    = moments[ index ];
 			const float                 was    = moment_velocity( moments, index - 1 ).m_z;
 			const float                 rise   = moment_velocity( moments, index ).m_z;
+
 			if( was > standing_speed || rise <= bounce_gain )
 				return false;
+
 			float top = was;
+
 			for( std::size_t at = index - 1; at-- > 0 && moments[ at ].m_tick >= now.m_tick - gel_look; )
 				top = std::max( top, moment_velocity( moments, at ).m_z );
+
 			// a jump off bounce gel goes higher than a jump alone (222).
 			bool jump = false;
+
 			for( std::size_t at = index >= 3 ? index - 3 : 0; at <= index; ++at )
 				jump |= ( ( moments[ at ].m_buttons | moments[ at ].m_buttons_seen ) & button_jump ) != 0;
+
 			if( rise - top < bounce_gain || ( jump && rise < jump_cap ) ||
 			    tripped( track, before.m_tick - 3, now.m_tick + 1 ) ||
 			    robot_entity( demos::ground_at( track, before.m_tick ) ) )
 				return false;
+
 			if( crouched( track, moments[ index >= 2 ? index - 2 : 0 ].m_tick, now.m_tick + 1 ) )
 				return false;
+
 			if( demos::funnel_at( track, before.m_tick ) >= 0 || demos::funnel_at( track, now.m_tick ) >= 0 ||
 			    pushed( io, before.m_position ) || pushed( io, now.m_position ) )
 				return false;
+
 			// then flying up under gravity (10 a tick) for two moments or more.
 			int          flying = 0;
 			float        last   = rise;
 			std::int32_t tick   = now.m_tick;
+
 			for( std::size_t at = index + 1; at < moments.size( ) && moments[ at ].m_tick <= now.m_tick + flight_ticks;
 			     ++at ) {
 				const float        speed = moment_velocity( moments, at ).m_z;
 				const std::int32_t gap   = moments[ at ].m_tick - tick;
+
 				if( gap <= 0 )
 					continue;
+
 				const float fall = ( last - speed ) / static_cast< float >( gap );
+
 				// the moment after may still rise: velocities are from the
 				// moments around, so a bounce between two shows in both.
 				if( at == index + 1 && speed > last && demos::ground_at( track, moments[ at ].m_tick ) < 0 ) {
@@ -521,13 +616,16 @@ namespace p2sr::recorded_partner {
 					tick = moments[ at ].m_tick;
 					continue;
 				}
+
 				if( demos::ground_at( track, moments[ at ].m_tick ) >= 0 || speed <= 0.0f || fall < 5.0f ||
 				    fall > 15.0f )
 					return false;
+
 				++flying;
 				last = speed;
 				tick = moments[ at ].m_tick;
 			}
+
 			return flying >= 2;
 		}
 
@@ -563,6 +661,7 @@ namespace p2sr::recorded_partner {
 			const vector_t&    from  = sprayer.m_origin;
 			const float        ahead = ( place.m_x - from.m_x ) * aim.m_x + ( place.m_y - from.m_y ) * aim.m_y +
 			                    ( place.m_z - from.m_z ) * aim.m_z;
+
 			return ahead > 0.0f && apart( place, { from.m_x + aim.m_x * ahead, from.m_y + aim.m_y * ahead,
 			                                       from.m_z + aim.m_z * ahead } ) <= gate_reach;
 		}
@@ -574,34 +673,44 @@ namespace p2sr::recorded_partner {
 			const auto its_gel = [ & ]( const demos::map_io_entity_t& sprayer ) {
 				return sprayer_power( sprayer ) == move.m_power;
 			};
+
 			for( const demos::gate_t& gate : demo.m_gates ) {
 				if( gate.m_kind == demos::gate_kind_t::sprayer && gate.m_open < move.m_tick &&
 				    any_sprayer( io, gate.m_name, its_gel ) )
 					link.m_source = gate;
 			}
+
 			const demos::gate_t& source = link.m_source;
+
 			if( !source.m_name[ 0 ] )
 				return;
-			link.m_made              = source.m_open;
+
+			link.m_made = source.m_open;
+
 			const std::int32_t own   = portal_owner( demo.m_robot );
 			const std::int32_t other = own == 1 ? 2 : own == 2 ? 1 : 0;
 			const std::int32_t end = source.m_close < 0 || source.m_close > move.m_tick ? move.m_tick : source.m_close;
 			const demos::gate_t* entry = nullptr;
+
 			for( const demos::gate_t& gate : demo.m_gates ) {
 				const auto aims_at = [ & ]( const demos::map_io_entity_t& sprayer ) {
 					return in_stream( sprayer, gate.m_position );
 				};
+
 				if( gate.m_kind == demos::gate_kind_t::portal && other != 0 && gate.m_owner == other &&
 				    gate.m_open < end && ( gate.m_close < 0 || gate.m_close > source.m_open ) &&
 				    any_sprayer( io, source.m_name, aims_at ) )
 					entry = &gate;
 			}
+
 			const demos::gate_t* exit =
 			    entry ? paired( demo.m_gates, *entry,
 			                    ( entry->m_close < 0 || entry->m_close > end ? end : entry->m_close ) - 1 )
 			          : nullptr;
+
 			if( !exit )
 				return;
+
 			link.m_gates[ 0 ] = *entry;
 			link.m_gates[ 1 ] = *exit;
 			link.m_made       = std::max( { source.m_open, entry->m_open, exit->m_open } );
@@ -623,33 +732,43 @@ namespace p2sr::recorded_partner {
 		void pressed_source( const replay_demo_t& demo, const demos::map_io_t& io, const demos::robot_track_t* runner,
 		                     const link_t& gel, std::vector< link_t >& out ) {
 			const demos::gate_t& source = gel.m_source;
+
 			if( !gel.m_gates[ 1 ].m_name[ 0 ] || source.m_close < 0 )
 				return;
+
 			const demos::gate_t& first = gel.m_gates[ 0 ].m_open <= gel.m_gates[ 1 ].m_open ? gel.m_gates[ 0 ]
 			                                                                                : gel.m_gates[ 1 ];
 			const std::vector< std::size_t > sources = behind( io, source );
+
 			for( const partner_outcome_t& outcome : demo.m_outcomes ) {
 				const std::int32_t q = outcome.m_tick;
+
 				if( !partner_presses( outcome ) || q > source.m_open || q < source.m_open - settle_cap ||
 				    !leads_to( io, sources, outcome.m_name, outcome.m_position ) )
 					continue;
+
 				const bool known = std::any_of( out.begin( ), out.end( ), [ & ]( const link_t& one ) {
 					return one.m_kind == link_kind_t::portal && one.m_used == q &&
 					       one.m_gates[ 0 ].m_entity == first.m_entity && one.m_gates[ 0 ].m_open == first.m_open;
 				} );
+
 				if( known )
 					continue;
+
 				link_t link       = make( link_kind_t::portal, link_side_t::wait, first.m_open, q );
 				link.m_gates[ 0 ] = first;
 				finish( demo, link, q );
+
 				const std::int32_t           late  = ( source.m_close - gel.m_made ) / 2;
 				const demos::track_moment_t* there = runner && link.m_block >= 0 && first.m_open > link.m_block
 				                                         ? moment_at( runner->m_moments, link.m_block - late )
 				                                         : nullptr;
+
 				if( there && there->m_tick > demo.m_run_start ) {
 					link.m_place = there->m_position;
 					link.m_reach = path_reach;
 				}
+
 				out.push_back( link );
 			}
 		}
@@ -660,10 +779,13 @@ namespace p2sr::recorded_partner {
 			    std::any_of( io.m_entities.begin( ), io.m_entities.end( ), []( const demos::map_io_entity_t& entity ) {
 				    return equal_without_case( entity.m_class_name, "info_paint_sprayer" );
 			    } );
+
 			if( !sprayer )
 				return;
+
 			std::vector< gel_move_t > moves;
 			gel_moves( demo.m_moments, partner, io, demo.m_run_start, moves );
+
 			for( const gel_move_t& move : moves ) {
 				link_t link  = make( link_kind_t::gel, link_side_t::wait, move.m_tick, move.m_tick );
 				link.m_place = move.m_place;
@@ -679,33 +801,43 @@ namespace p2sr::recorded_partner {
 	void gel_moves( const std::vector< demos::demo_moment_t >& moments, const demos::robot_track_t& track,
 	                const demos::map_io_t& io, std::int32_t from, std::vector< gel_move_t >& out ) {
 		out.clear( );
+
 		int         running{ };
 		std::size_t first{ };
+
 		for( std::size_t index = 1; index <= moments.size( ); ++index ) {
 			const bool step = index < moments.size( ) && moments[ index ].m_tick > from &&
 			                  moments[ index ].m_tick - moments[ index - 1 ].m_tick <= gel_gap;
 			bool fast = false;
+
 			if( step ) {
 				const std::int32_t was = moments[ index - 1 ].m_tick, now = moments[ index ].m_tick;
 				const std::int32_t ground = demos::ground_at( track, now );
 				// a guest's server runs 2 of its commands, then 4: one step's speed says little.
 				float slowest = across( moment_velocity( moments, index - 1 ) );
+
 				for( std::size_t at = index - 1; running > 0 && at > first && at + 2 >= index; --at )
 					slowest = std::min( slowest, across( moment_velocity( moments, at - 1 ) ) );
+
 				fast = demos::ground_at( track, was ) >= 0 && ground >= 0 && !robot_entity( ground ) &&
 				       demos::funnel_at( track, now ) < 0 && across( moment_velocity( moments, index ) ) > gel_speed &&
 				       across( moment_velocity( moments, index ) ) + standing_speed >= slowest;
 			}
+
 			if( fast && running++ == 0 )
 				first = index;
+
 			if( !fast ) {
 				if( running >= speed_moments )
 					out.push_back( { moments[ first ].m_tick, moments[ first ].m_position, speed_gel } );
+
 				running = 0;
 			}
+
 			if( step && bounce( moments, track, io, index ) )
 				out.push_back( { moments[ index ].m_tick, moments[ index - 1 ].m_position, bounce_gel } );
 		}
+
 		std::sort( out.begin( ), out.end( ),
 		           []( const gel_move_t& left, const gel_move_t& right ) { return left.m_tick < right.m_tick; } );
 	}
@@ -723,6 +855,7 @@ namespace p2sr::recorded_partner {
 		case link_kind_t::gel:
 			return "gel";
 		}
+
 		return "?";
 	}
 
@@ -733,20 +866,26 @@ namespace p2sr::recorded_partner {
 		case link_side_t::ready:
 			return "ready";
 		}
+
 		return "?";
 	}
 
 	std::int32_t block_tick( const replay_demo_t& demo, std::int32_t limit ) noexcept {
 		const std::int32_t lo = lowest( demo, limit );
+
 		for( std::size_t index = demo.m_moments.size( ); index-- > 0; ) {
 			const std::int32_t tick = demo.m_moments[ index ].m_tick;
+
 			if( tick >= limit )
 				continue;
+
 			if( tick < lo )
 				break;
+
 			if( grounded( demo, index ) )
 				return tick;
 		}
+
 		return none;
 	}
 
@@ -765,14 +904,19 @@ namespace p2sr::recorded_partner {
 	                  const demos::robot_track_t* partner ) {
 		std::vector< link_t >& out = demo.m_links;
 		out.clear( );
+
 		if( io ) {
 			gate_links( demo, *io, runner, out );
+
 			if( runner )
 				press_links( demo, *io, *runner, out );
 		}
+
 		object_links( demo, runner, out );
+
 		if( io && partner )
 			gel_links( demo, *io, *partner, runner, out );
+
 		out.erase( std::remove_if( out.begin( ), out.end( ), &nowhere_to_wait ), out.end( ) );
 		std::stable_sort( out.begin( ), out.end( ),
 		                  []( const link_t& left, const link_t& right ) { return left.m_block < right.m_block; } );
@@ -784,52 +928,69 @@ namespace p2sr::recorded_partner {
 	                                  const vector_t& at ) noexcept {
 		const demos::gate_t* nearest = nullptr;
 		float                best    = gate_reach;
+
 		for( const demos::gate_t& gate : gates ) {
 			if( gate.m_kind != demos::gate_kind_t::portal || gate.m_owner != owner || gate.m_open > tick ||
 			    ( gate.m_close >= 0 && gate.m_close <= tick ) )
 				continue;
+
 			const float away = apart( gate.m_position, at );
+
 			if( away <= best ) {
 				best    = away;
 				nearest = &gate;
 			}
 		}
+
 		return nearest;
 	}
 
 	volume_t volume_of( const demos::gate_t& gate, const demos::map_io_t* io ) noexcept {
 		const demos::map_io_entity_t* entity = io ? named( *io, gate.m_name ) : nullptr;
+
 		if( entity && entity->m_box )
 			return { true, entity->m_mins, entity->m_maxs, gate.m_position };
+
 		return { false, { }, { }, gate.m_position };
 	}
 
 	std::vector< std::size_t > behind( const demos::map_io_t& io, const demos::gate_t& gate ) {
 		std::vector< std::size_t > seen, now, next;
+
 		for( std::size_t index = 0; index < io.m_entities.size( ); ++index ) {
 			if( is_gate_entity( gate, io.m_entities[ index ] ) )
 				now.push_back( index );
 		}
+
 		for( int depth = 0; depth <= max_depth && !now.empty( ); ++depth ) {
 			next.clear( );
+
 			for( const std::size_t reached : now ) {
 				const std::string& name = io.m_entities[ reached ].m_target_name;
+
 				for( std::size_t owner = 0; owner < io.m_entities.size( ); ++owner ) {
 					const demos::map_io_entity_t& sender = io.m_entities[ owner ];
+
 					if( std::find( seen.begin( ), seen.end( ), owner ) != seen.end( ) )
 						continue;
+
 					for( std::size_t at = 0; at < sender.m_output_count; ++at ) {
 						if( !targets( io.m_outputs[ sender.m_first_output + at ].m_target, name ) )
 							continue;
+
 						seen.push_back( owner );
+
 						if( !is_source( sender ) )
 							next.push_back( owner );
+
 						break;
 					}
 				}
 			}
+
 			now.swap( next );
 		}
+
 		return seen;
 	}
 
@@ -844,14 +1005,19 @@ namespace p2sr::recorded_partner {
 	std::int32_t press_act( const replay_demo_t& demo, std::uint32_t button, std::int32_t tick ) noexcept {
 		std::int32_t press = none;
 		bool         down  = false;
+
 		for( const demos::demo_usercmd_t& command : demo.m_commands ) {
 			if( command.m_tick > tick )
 				break;
+
 			const bool now = ( command.m_command.m_buttons & button ) != 0;
+
 			if( now && !down && command.m_tick >= tick - outcome_early - shot_span )
 				press = command.m_tick;
+
 			down = now;
 		}
+
 		return press >= 0 ? press : tick - outcome_early;
 	}
 
@@ -861,26 +1027,31 @@ namespace p2sr::recorded_partner {
 
 	std::int32_t held_until( const replay_demo_t& demo, const partner_outcome_t& press ) noexcept {
 		std::int32_t up = none;
+
 		for( const demos::press_change_t& change : demo.m_presses ) {
 			if( !change.m_down && change.m_entity == press.m_entity && change.m_tick > press.m_tick ) {
 				up = change.m_tick;
 				break;
 			}
 		}
+
 		for( const partner_outcome_t& off : demo.m_outcomes ) {
 			if( up >= 0 && ( off.m_kind == outcome_kind_t::release || off.m_kind == outcome_kind_t::pickup ) &&
 			    std::abs( off.m_tick - up ) <= outcome_late )
 				return off.m_tick;
 		}
+
 		return none;
 	}
 
 	const demos::gate_t* closing( const demos::gate_t* entry, const demos::gate_t* exit, std::int32_t k ) noexcept {
 		const demos::gate_t* first = nullptr;
+
 		for( const demos::gate_t* gate : { entry, exit } ) {
 			if( gate->m_close >= k && ( !first || gate->m_close < first->m_close ) )
 				first = gate;
 		}
+
 		return first;
 	}
 
@@ -896,6 +1067,7 @@ namespace p2sr::recorded_partner {
 			    ( gate.m_close < 0 || gate.m_close > tick ) )
 				return &gate;
 		}
+
 		return nullptr;
 	}
 
@@ -906,6 +1078,7 @@ namespace p2sr::recorded_partner {
 			    gate.m_portal != one.m_portal && gate.m_open <= tick && ( gate.m_close < 0 || gate.m_close > tick ) )
 				return &gate;
 		}
+
 		return nullptr;
 	}
 
@@ -914,9 +1087,12 @@ namespace p2sr::recorded_partner {
 		auto at = std::upper_bound(
 		    moments.begin( ), moments.end( ), tick,
 		    []( std::int32_t wanted, const demos::track_moment_t& one ) { return wanted < one.m_tick; } );
+
 		if( at == moments.begin( ) )
 			return nullptr;
+
 		--at;
+
 		return tick - at->m_tick <= max_moment_gap ? &*at : nullptr;
 	}
 
@@ -925,26 +1101,32 @@ namespace p2sr::recorded_partner {
 			if( equal_without_case( entity.m_target_name, name ) )
 				return &entity;
 		}
+
 		return nullptr;
 	}
 
 	bool targets( const std::string& target, const std::string& name ) noexcept {
 		if( target.empty( ) || name.empty( ) )
 			return false;
+
 		if( target.back( ) == '*' )
 			return starts_without_case( name.c_str( ), target.c_str( ), target.size( ) - 1 );
+
 		return equal_without_case( target, name.c_str( ) );
 	}
 
 	bool meets( const volume_t& volume, const vector_t& feet ) noexcept {
 		const vector_t low{ feet.m_x - hull_half, feet.m_y - hull_half, feet.m_z };
 		const vector_t high{ feet.m_x + hull_half, feet.m_y + hull_half, feet.m_z + hull_height };
+
 		if( volume.m_box )
 			return low.m_x <= volume.m_maxs.m_x && high.m_x >= volume.m_mins.m_x && low.m_y <= volume.m_maxs.m_y &&
 			       high.m_y >= volume.m_mins.m_y && low.m_z <= volume.m_maxs.m_z && high.m_z >= volume.m_mins.m_z;
+
 		const vector_t nearest{ std::clamp( volume.m_center.m_x, low.m_x, high.m_x ),
 		                        std::clamp( volume.m_center.m_y, low.m_y, high.m_y ),
 		                        std::clamp( volume.m_center.m_z, low.m_z, high.m_z ) };
+
 		return apart( nearest, volume.m_center ) <= gate_reach;
 	}
 

@@ -61,20 +61,26 @@ namespace p2sr::demos::stamp {
 		                                               void ( *put )( MessageWriter&, const item_t& ) noexcept ) {
 			std::vector< MessageWriter > messages;
 			std::size_t                  next = 0;
+
 			do {
 				MessageWriter     out   = message( messages.empty( ) ? first_type : more_type );
 				std::size_t       count = 0;
 				std::size_t       room  = max_message - out.size( ) - 1;
 				const std::size_t first = next;
+
 				while( next < items.size( ) && count < 255 && size_of( items[ next ] ) <= room ) {
 					room -= size_of( items[ next ] );
 					++next;
 					++count;
 				}
+
 				out.byte( static_cast< std::uint8_t >( count ) );
+
 				for( std::size_t index = first; index < next; ++index )
 					put( out, items[ index ] );
+
 				messages.push_back( out );
+
 				if( count == 0 && next < items.size( ) )
 					++next;
 			} while( next < items.size( ) );
@@ -89,6 +95,7 @@ namespace p2sr::demos::stamp {
 			m_full = true;
 			return;
 		}
+
 		m_bytes[ m_size++ ] = value;
 	}
 
@@ -104,6 +111,7 @@ namespace p2sr::demos::stamp {
 
 	void MessageWriter::bytes( const void* data, std::size_t size ) noexcept {
 		const auto* from = static_cast< const std::uint8_t* >( data );
+
 		for( std::size_t index = 0; index < size; ++index )
 			byte( from[ index ] );
 	}
@@ -111,6 +119,7 @@ namespace p2sr::demos::stamp {
 	void MessageWriter::text( const char* value ) noexcept {
 		for( const char* character = value ? value : ""; *character; ++character )
 			byte( static_cast< std::uint8_t >( *character ) );
+
 		byte( 0 );
 	}
 
@@ -123,22 +132,26 @@ namespace p2sr::demos::stamp {
 	MessageWriter plugin_data( const char* name, std::uint8_t version ) noexcept {
 		MessageWriter     message;
 		const std::size_t length = name ? std::strlen( name ) : 0;
+
 		message.byte( plugin_data_id );
 		message.byte( static_cast< std::uint8_t >( length ) );
 		message.bytes( name, length );
 		message.byte( version );
+
 		return message;
 	}
 
 	MessageWriter message( message_t type ) noexcept {
 		MessageWriter message = plugin_data( client_name, format_version );
 		message.byte( type );
+
 		return message;
 	}
 
 	MessageWriter text_message( message_t type, const char* value ) noexcept {
 		MessageWriter out = message( type );
 		out.text( value );
+
 		return out;
 	}
 
@@ -146,6 +159,7 @@ namespace p2sr::demos::stamp {
 		MessageWriter out = message( type );
 		out.text( first );
 		out.text( second );
+
 		return out;
 	}
 
@@ -156,6 +170,7 @@ namespace p2sr::demos::stamp {
 	MessageWriter input( bool pressed, const char* key, const char* actions ) noexcept {
 		char event[ 48 ]{ };
 		std::snprintf( event, sizeof( event ), "%s %s", pressed ? "press" : "release", key );
+
 		return pair_message( message_input, event, actions );
 	}
 
@@ -165,6 +180,7 @@ namespace p2sr::demos::stamp {
 		out.text( place.m_value.c_str( ) );
 		out.text( place.m_place.c_str( ) );
 		out.text( place.m_trigger.c_str( ) );
+
 		return out;
 	}
 
@@ -177,6 +193,7 @@ namespace p2sr::demos::stamp {
 		out.text( setting );
 		out.text( file );
 		out.bytes( digest.data( ), digest.size( ) );
+
 		return out;
 	}
 
@@ -185,6 +202,7 @@ namespace p2sr::demos::stamp {
 		out.u32( binaries_crc );
 		out.text( build );
 		out.text( version );
+
 		return out;
 	}
 
@@ -193,6 +211,7 @@ namespace p2sr::demos::stamp {
 		unsigned           month{ }, day{ };
 		const std::int64_t days    = ( unix_time >= 0 ? unix_time : unix_time - 86399 ) / 86400;
 		const std::int64_t seconds = unix_time - days * 86400;
+
 		civil_date( days, year, month, day );
 
 		// the month counts from 0, as C's struct tm does.
@@ -203,6 +222,7 @@ namespace p2sr::demos::stamp {
 		out.byte( static_cast< std::uint8_t >( seconds / 3600 ) );
 		out.byte( static_cast< std::uint8_t >( seconds / 60 % 60 ) );
 		out.byte( static_cast< std::uint8_t >( seconds % 60 ) );
+
 		return out;
 	}
 
@@ -210,6 +230,7 @@ namespace p2sr::demos::stamp {
 		MessageWriter out = message( message_file );
 		out.u32( crc );
 		out.text( path );
+
 		return out;
 	}
 
@@ -218,6 +239,7 @@ namespace p2sr::demos::stamp {
 		out.u32( ticks );
 		out.byte( counted > 0 ? 1 : 0 );
 		out.u32( counted );
+
 		return out;
 	}
 
@@ -225,6 +247,7 @@ namespace p2sr::demos::stamp {
 		MessageWriter out = message( message_hash_missing );
 		out.text( file );
 		out.text( reason );
+
 		return out;
 	}
 
@@ -233,6 +256,7 @@ namespace p2sr::demos::stamp {
 		out.u32( count );
 		out.text( from );
 		out.text( to );
+
 		return out;
 	}
 
@@ -243,21 +267,25 @@ namespace p2sr::demos::stamp {
 		out.u32( static_cast< std::uint32_t >( ticks ) );
 		out.text( file );
 		out.bytes( digest.data( ), digest.size( ) );
+
 		return out;
 	}
 
 	MessageWriter speedrun( bool finished, const segment_t* segments, std::size_t count ) noexcept {
 		MessageWriter out = message( finished ? message_speedrun : message_reset );
 		out.u32( static_cast< std::uint32_t >( count ) );
+
 		for( std::size_t index = 0; index < count; ++index ) {
 			out.text( segments[ index ].m_name );
 			out.u32( 1 );
 			out.text( segments[ index ].m_name );
 			out.u32( static_cast< std::uint32_t >( segments[ index ].m_ticks ) );
 		}
+
 		// the rules' version, then none.
 		out.u32( 1 );
 		out.u32( 0 );
+
 		return out;
 	}
 
@@ -280,6 +308,7 @@ namespace p2sr::demos::stamp {
 		const std::int64_t seconds   = unix_time - days * 86400;
 		int                year{ };
 		unsigned           month{ }, day{ };
+
 		civil_date( days, year, month, day );
 		std::snprintf( out, size, "%s %04d-%02u-%02u %02u:%02u:%02u.%03u UTC%s%s", event ? event : "", year, month, day,
 		               static_cast< unsigned >( seconds / 3600 ), static_cast< unsigned >( seconds / 60 % 60 ),
@@ -293,14 +322,17 @@ namespace p2sr::demos::stamp {
 	                                  std::uint32_t client_crc ) {
 		std::vector< std::uint8_t > body( block_head_size, 0xff );
 		const std::size_t           count = std::min( summary.size( ), max_summary );
-		body[ cursor_bytes ]              = plugin_signature_id;
-		body[ cursor_bytes + 1 ]          = spec_version;
-		body[ cursor_bytes + 2 ]          = static_cast< std::uint8_t >( count );
+
+		body[ cursor_bytes ]     = plugin_signature_id;
+		body[ cursor_bytes + 1 ] = spec_version;
+		body[ cursor_bytes + 2 ] = static_cast< std::uint8_t >( count );
+
 		for( std::size_t index = 0; index < count; ++index ) {
 			MessageWriter entry;
 			put_entry( entry, summary[ index ] );
 			body.insert( body.end( ), entry.data( ), entry.data( ) + entry.size( ) );
 		}
+
 		const std::size_t crc_at = body.size( );
 		body.resize( crc_at + block_tail_size );
 		put_u32( body.data( ) + crc_at, client_crc );
@@ -317,13 +349,16 @@ namespace p2sr::demos::stamp {
 		// signed: the demo, then the block up to the signature.
 		std::vector< std::uint8_t > message( bytes, bytes + size );
 		message.insert( message.end( ), tail.begin( ), tail.end( ) - signature_size );
+
 		const signature::signature_t signature = signature::sign( key.m_seed, message.data( ), message.size( ) );
 		std::copy( signature.begin( ), signature.end( ), tail.end( ) - signature_size );
+
 		return tail;
 	}
 
 	bool seal_file( const std::string& path, const std::vector< plugin_entry_t >& summary, std::uint32_t client_crc ) {
 		std::string bytes;
+
 		if( !p2sr::read_file( path, bytes, 512 * 1024 * 1024 ) )
 			return false;
 
@@ -336,13 +371,17 @@ namespace p2sr::demos::stamp {
 			                    stopped = stopped || frame.m_command == command_stop;
 			                    return true;
 		                    } );
+
 		if( !walked || !stopped || after )
 			return false;
 
 		signature::signing_key_t          key  = signature::build_key( );
 		const std::vector< std::uint8_t > tail = seal( data, bytes.size( ), summary, key, client_crc );
-		key.m_seed                             = { };
+
+		key.m_seed = { };
+
 		std::ofstream file{ std::filesystem::u8path( path ), std::ios::binary | std::ios::app };
+
 		return file && file.write( reinterpret_cast< const char* >( tail.data( ) ),
 		                           static_cast< std::streamsize >( tail.size( ) ) );
 	}

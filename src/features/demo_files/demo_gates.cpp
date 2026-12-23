@@ -30,6 +30,7 @@ namespace p2sr::demos {
 				prop = gate_prop_t::active;
 			else
 				return false;
+
 			return true;
 		}
 
@@ -52,6 +53,7 @@ namespace p2sr::demos {
 			case gate_kind_t::catches:
 				break;
 			}
+
 			return false;
 		}
 
@@ -65,6 +67,7 @@ namespace p2sr::demos {
 		void on_prop( void* context, std::int32_t entity, const send_prop_t& prop, const prop_value_t& value ) {
 			auto&       reading    = *static_cast< reading_t* >( context );
 			const char* class_name = reading.m_entities.entity_class( entity );
+
 			reading.m_tracker.prop( entity, class_name ? class_name : "", prop, value,
 			                        reading.m_entities.from_baseline( ) );
 		}
@@ -94,9 +97,12 @@ namespace p2sr::demos {
 				const char* whose = change.m_owner == 1 ? "blue " : change.m_owner == 2 ? "orange " : "";
 				return std::string{ whose } + "portal " + std::to_string( change.m_portal );
 			}
+
 			const char* dash = std::strrchr( change.m_name, '-' );
+
 			if( change.m_kind == gate_kind_t::door && dash && dash != change.m_name )
 				return std::string( change.m_name, static_cast< std::size_t >( dash - change.m_name ) );
+
 			return change.m_name;
 		}
 
@@ -104,9 +110,11 @@ namespace p2sr::demos {
 		void add_value( gate_t& gate, const gate_change_t& change ) noexcept {
 			const std::int64_t* begin = gate.m_values;
 			const std::int64_t* end   = begin + gate.m_value_count;
+
 			if( change.m_prop != gate.m_prop || gate.m_value_count >= 4 ||
 			    std::find( begin, end, change.m_value ) != end )
 				return;
+
 			gate.m_values[ gate.m_value_count++ ] = change.m_value;
 		}
 
@@ -127,6 +135,7 @@ namespace p2sr::demos {
 			    std::strncmp( at + 1, "oor", 3 ) == 0 )
 				return true;
 		}
+
 		return false;
 	}
 
@@ -149,6 +158,7 @@ namespace p2sr::demos {
 		case gate_kind_t::sprayer:
 			return "sprayer";
 		}
+
 		return "?";
 	}
 
@@ -157,8 +167,10 @@ namespace p2sr::demos {
 			kind = gate_kind_t::portal;
 			return true;
 		}
+
 		if( !name || !name[ 0 ] )
 			return false;
+
 		if( std::strcmp( class_name, "CTriggerPortalCleanser" ) == 0 )
 			kind = gate_kind_t::fizzler;
 		else if( std::strcmp( class_name, "CFuncMoveLinear" ) == 0 || std::strcmp( class_name, "CBaseDoor" ) == 0 )
@@ -174,20 +186,24 @@ namespace p2sr::demos {
 			kind = gate_kind_t::door;
 		else
 			return false;
+
 		return true;
 	}
 
 	void GateTracker::prop( std::int32_t index, const char* class_name, const send_prop_t& prop,
 	                        const prop_value_t& value, bool from_baseline ) {
 		entity_t& entity = m_entities[ index ];
+
 		// another entity in the same index starts afresh.
 		if( std::strcmp( entity.m_class, class_name ) != 0 ) {
 			entity = { };
 			m_places.forget( index );
 			copy_text( entity.m_class, sizeof( entity.m_class ), class_name );
 		}
+
 		if( from_baseline && entity.m_seen )
 			return;
+
 		if( !entity.m_touched ) {
 			entity.m_touched = true;
 			m_in_packet.push_back( index );
@@ -195,8 +211,10 @@ namespace p2sr::demos {
 
 		const char* name = prop.m_name.c_str( );
 		gate_prop_t which{ };
+
 		if( m_places.take( index, prop, value ) )
 			return;
+
 		if( std::strcmp( name, "m_iName" ) == 0 )
 			copy_text( entity.m_name, sizeof( entity.m_name ), value.m_text );
 		else if( std::strcmp( name, "m_hFiredByPlayer" ) == 0 )
@@ -219,14 +237,19 @@ namespace p2sr::demos {
 			entity_t&   entity = m_entities[ index ];
 			gate_kind_t kind{ };
 			const bool  gate = gate_kind( entity.m_class, entity.m_name, kind );
+
 			for( std::size_t at = 0; at < gate_prop_count; ++at ) {
 				const std::uint8_t bit = static_cast< std::uint8_t >( 1u << at );
+
 				if( ( entity.m_sent & bit ) == 0 )
 					continue;
+
 				const std::int64_t value = entity.m_pending[ at ];
 				const bool         moved = ( entity.m_known & bit ) != 0 && entity.m_values[ at ] != value;
-				entity.m_values[ at ]    = value;
-				entity.m_known           = static_cast< std::uint8_t >( entity.m_known | bit );
+
+				entity.m_values[ at ] = value;
+				entity.m_known        = static_cast< std::uint8_t >( entity.m_known | bit );
+
 				if( gate && moved && watched( kind, static_cast< gate_prop_t >( at ) ) )
 					add( index, entity, kind, static_cast< gate_prop_t >( at ), value, tick, seen, changes );
 			}
@@ -235,18 +258,21 @@ namespace p2sr::demos {
 			vector_t   position{ };
 			const bool placed = m_places.position( index, position );
 			const auto up     = static_cast< std::size_t >( gate_prop_t::activated );
+
 			if( gate && kind == gate_kind_t::portal && placed && entity.m_placed &&
 			    ( entity.m_sent & ( 1u << up ) ) == 0 && entity.m_values[ up ] == 1 &&
 			    ( std::fabs( position.m_x - entity.m_position.m_x ) > portal_moved ||
 			      std::fabs( position.m_y - entity.m_position.m_y ) > portal_moved ||
 			      std::fabs( position.m_z - entity.m_position.m_z ) > portal_moved ) )
 				add( index, entity, kind, gate_prop_t::activated, 1, tick, seen, changes );
+
 			entity.m_position = position;
 			entity.m_placed   = placed;
 			entity.m_sent     = 0;
 			entity.m_touched  = false;
 			entity.m_seen     = true;
 		}
+
 		m_in_packet.clear( );
 	}
 
@@ -271,35 +297,43 @@ namespace p2sr::demos {
 	bool read_gate_changes( const std::uint8_t* bytes, std::size_t size, std::uint8_t seen,
 	                        std::vector< gate_change_t >& changes ) {
 		changes.clear( );
+
 		auto reading       = std::make_unique< reading_t >( );
 		reading->m_seen    = seen;
 		reading->m_changes = &changes;
 		reading->m_entities.follow( every_entity, &on_prop, reading.get( ) );
+
 		const bool walked = walk_entity_packets( bytes, size, reading->m_entities, &on_packet, reading.get( ) );
 		std::stable_sort(
 		    changes.begin( ), changes.end( ),
 		    []( const gate_change_t& left, const gate_change_t& right ) { return left.m_tick < right.m_tick; } );
+
 		return walked;
 	}
 
 	void merge_changes( std::vector< gate_change_t >& changes, const std::vector< gate_change_t >& other ) {
 		const std::size_t own = changes.size( );
+
 		for( const gate_change_t& change : other ) {
 			const auto end  = changes.begin( ) + static_cast< std::ptrdiff_t >( own );
 			const auto same = std::find_if( changes.begin( ), end, [ & ]( const gate_change_t& known ) {
 				return same_change( known, change ) && ( known.m_seen & change.m_seen ) == 0;
 			} );
+
 			if( same == end ) {
 				changes.push_back( change );
 				continue;
 			}
+
 			same->m_seen = static_cast< std::uint8_t >( same->m_seen | change.m_seen );
+
 			if( change.m_tick < same->m_tick ) {
 				same->m_tick     = change.m_tick;
 				same->m_position = change.m_position;
 				same->m_angles   = change.m_angles;
 			}
 		}
+
 		std::stable_sort(
 		    changes.begin( ), changes.end( ),
 		    []( const gate_change_t& left, const gate_change_t& right ) { return left.m_tick < right.m_tick; } );
@@ -334,6 +368,7 @@ namespace p2sr::demos {
 		gate_t new_gate( const gate_change_t& change, const std::string& name ) {
 			const bool portal = change.m_kind == gate_kind_t::portal;
 			gate_t     gate{ };
+
 			copy_text( gate.m_name, sizeof( gate.m_name ), name );
 			gate.m_kind   = change.m_kind;
 			gate.m_open   = change.m_tick;
@@ -343,6 +378,7 @@ namespace p2sr::demos {
 			gate.m_angles = portal ? change.m_angles : vector_t{ };
 			gate.m_entity = change.m_entity;
 			gate.m_prop   = change.m_prop;
+
 			return gate;
 		}
 	}
@@ -351,6 +387,7 @@ namespace p2sr::demos {
 		std::vector< gate_t >                    gates;
 		std::vector< building_t >                building;
 		std::unordered_map< std::int32_t, bool > door_open;  // each door entity's
+
 		for( const gate_change_t& change : changes ) {
 			bool opens{ }, closes{ };
 			read_change( change, door_open[ change.m_entity ], opens, closes );
@@ -359,20 +396,25 @@ namespace p2sr::demos {
 			auto              in   = std::find_if( building.begin( ), building.end( ), [ & ]( const building_t& gate ) {
                 return gate.m_kind == change.m_kind && gate.m_name == name;
             } );
+
 			// a portal placed again elsewhere: the last place closes.
 			if( in != building.end( ) && in->m_open && ( closes || change.m_kind == gate_kind_t::portal ) ) {
 				gates[ in->m_gate ].m_close = change.m_tick;
 				in->m_open                  = false;
 			}
+
 			// another value it has while open.
 			if( in != building.end( ) && in->m_open && !opens )
 				add_value( gates[ in->m_gate ], change );
+
 			if( !opens )
 				continue;
+
 			if( in == building.end( ) ) {
 				building.push_back( { name, change.m_kind, 0, false, { }, 0 } );
 				in = building.end( ) - 1;
 			}
+
 			if( !in->m_open ) {
 				in->m_gate  = gates.size( );
 				in->m_open  = true;
@@ -380,17 +422,21 @@ namespace p2sr::demos {
 				in->m_count = 0;
 				gates.push_back( new_gate( change, name ) );
 			}
+
 			gate_t& gate = gates[ in->m_gate ];
 			gate.m_seen  = static_cast< std::uint8_t >( gate.m_seen | change.m_seen );
 			add_value( gate, change );
+
 			if( sent( change.m_position ) ) {
 				in->m_sum = { in->m_sum.m_x + change.m_position.m_x, in->m_sum.m_y + change.m_position.m_y,
 				              in->m_sum.m_z + change.m_position.m_z };
 				++in->m_count;
+
 				const float count = static_cast< float >( in->m_count );
 				gate.m_position   = { in->m_sum.m_x / count, in->m_sum.m_y / count, in->m_sum.m_z / count };
 			}
 		}
+
 		return gates;
 	}
 }

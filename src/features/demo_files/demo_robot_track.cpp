@@ -76,30 +76,41 @@ namespace p2sr::demos {
 		void on_prop( void* context, std::int32_t entity, const send_prop_t& prop, const prop_value_t& value ) {
 			auto&     reading = *static_cast< reading_t* >( context );
 			player_t* player  = player_of( reading, entity );
+
 			if( prop.m_name == "moveparent" )
 				reading.m_parents[ entity ] = handle_index( value );
+
 			if( !player )
 				return;
+
 			const char* class_name = reading.m_entities.entity_class( entity );
+
 			if( !class_name || std::strcmp( class_name, "CPortal_Player" ) != 0 )
 				return;
 
 			// back in view: the server sends what changed since the client
 			// last had it, so its class's baseline would be stale.
 			player->m_in_view = true;
+
 			vector_t known{ };
+
 			if( reading.m_entities.from_baseline( ) && player->m_origin.position( known ) )
 				return;
+
 			const char* name = prop.m_name.c_str( );
+
 			if( std::strcmp( name, "m_vecOrigin[2]" ) == 0 ) {
 				player->m_height = value.m_float;
 				return;
 			}
+
 			if( player->m_origin.take( prop, value ) ) {
 				if( std::strcmp( name, "m_vecOrigin" ) == 0 )
 					player->m_split_xy = prop.m_type == prop_vector_xy;
+
 				return;
 			}
+
 			if( std::strcmp( name, "m_angEyeAngles[0]" ) == 0 )
 				player->m_pitch = value.m_float;
 			else if( std::strcmp( name, "m_angEyeAngles[1]" ) == 0 )
@@ -123,8 +134,10 @@ namespace p2sr::demos {
 
 		void on_leave( void* context, std::int32_t entity, bool deleted ) {
 			auto& reading = *static_cast< reading_t* >( context );
+
 			if( player_t* player = player_of( reading, entity ) ) {
 				player->m_in_view = false;
+
 				if( deleted )
 					*player = { };
 			}
@@ -132,6 +145,7 @@ namespace p2sr::demos {
 
 		bool on_message( void* context, const net_message_t& message ) {
 			auto& reading = *static_cast< reading_t* >( context );
+
 			switch( message.m_type ) {
 			case net_tick:
 				reading.m_server_tick = static_cast< std::int32_t >( message.m_tick );
@@ -145,10 +159,13 @@ namespace p2sr::demos {
 					reading.m_failed = true;
 					return false;
 				}
+
 				break;
+
 			default:
 				break;
 			}
+
 			return true;
 		}
 
@@ -157,8 +174,10 @@ namespace p2sr::demos {
 			if( !moments.empty( ) && moment.m_tick <= moments.back( ).m_tick ) {
 				if( moment.m_tick == moments.back( ).m_tick )
 					moments.back( ) = moment;
+
 				return;
 			}
+
 			moments.push_back( moment );
 		}
 
@@ -170,6 +189,7 @@ namespace p2sr::demos {
 				if( std::any_of( out.begin( ), out.end( ),
 				                 [ entity ]( const track_parent_t& one ) { return one.m_entity == entity; } ) )
 					return;
+
 				out.push_back( { entity, found->second } );
 				entity = found->second;
 			}
@@ -184,8 +204,10 @@ namespace p2sr::demos {
 		void read_command( reading_t& reading, const frame_t& frame ) {
 			demo_usercmd_t command{ frame.m_tick, frame.m_slot, {} };
 			decode_usercmd( frame.m_body, frame.m_body_size, command.m_command );
+
 			if( frame.m_slot < 2 && command.m_command.m_tick > 0 )
 				reading.m_command_ticks[ frame.m_slot ] = command.m_command.m_tick;
+
 			if( frame.m_tick >= 0 )
 				reading.m_commands.push_back( command );
 		}
@@ -194,11 +216,13 @@ namespace p2sr::demos {
 			for( std::size_t slot = 0; slot < command_infos; ++slot ) {
 				const std::uint8_t* info = frame.m_info + slot * command_info_bytes;
 				view_t              view{ };
+
 				std::memcpy( &view.m_position, info + info_origin, sizeof( view.m_position ) );
 				std::memcpy( &view.m_angles, info + info_angles, sizeof( view.m_angles ) );
 				view.m_command_tick = reading.m_command_ticks[ slot ];
 				reading.m_views[ slot ].push_back( view );
 			}
+
 			reading.m_view_ticks.push_back( reading.m_server_tick );
 		}
 
@@ -207,13 +231,16 @@ namespace p2sr::demos {
 			const std::int32_t tick   = reading.m_server_tick;
 			player_t&          player = reading.m_players[ index ];
 			vector_t           position{ };
+
 			if( !player.m_in_view || !player.m_origin.position( position ) )
 				return;
+
 			if( player.m_split_xy )
 				position.m_z = player.m_height;
 
 			if( !track.m_gaps.empty( ) && track.m_gaps.back( ).m_to < 0 )
 				track.m_gaps.back( ).m_to = tick;
+
 			add_moment( track.m_moments, { tick,
 			                               position,
 			                               { player.m_pitch, player.m_yaw, 0.0f },
@@ -221,17 +248,23 @@ namespace p2sr::demos {
 
 			const char*        under  = reading.m_entities.entity_class( player.m_ground );
 			const std::int32_t ground = under && std::strcmp( under, "CPSCollisionEntity" ) == 0 ? 0 : player.m_ground;
+
 			if( track.m_grounds.empty( ) || track.m_grounds.back( ).m_entity != ground )
 				track.m_grounds.push_back( { tick, ground } );
+
 			add_parents( reading.m_parents, ground, track.m_parents );
+
 			if( track.m_funnels.empty( ) ? player.m_funnel >= 0 : track.m_funnels.back( ).m_entity != player.m_funnel )
 				track.m_funnels.push_back( { tick, player.m_funnel } );
 
 			if( player.m_trip )
 				track.m_trips.push_back( tick );
+
 			player.m_trip = false;
+
 			if( player.m_died )
 				track.m_deaths.push_back( tick );
+
 			player.m_died                 = false;
 			reading.m_seen[ index ]       = true;
 			reading.m_seen_until[ index ] = tick;
@@ -239,22 +272,27 @@ namespace p2sr::demos {
 
 		void read_packet( reading_t& reading, const frame_t& frame, both_t& both ) {
 			reading.m_server_tick = -1;
+
 			if( !walk_messages( frame.m_body, frame.m_body_size, &on_message, &reading ) ) {
 				reading.m_failed = true;
 				return;
 			}
+
 			if( frame.m_command != command_packet || frame.m_tick < 0 )
 				return;
 
 			read_views( reading, frame );
+
 			if( reading.m_server_tick < 0 )
 				return;
 
 			for( std::size_t index = 0; index < 2; ++index )
 				add_player( reading, index, both.m_tracks[ index ] );
+
 			// one that left the view since: a gap from its last tick.
 			for( std::size_t index = 0; index < 2; ++index ) {
 				robot_track_t& track = both.m_tracks[ index ];
+
 				if( reading.m_seen[ index ] && !reading.m_players[ index ].m_in_view &&
 				    ( track.m_gaps.empty( ) || track.m_gaps.back( ).m_to >= 0 ) )
 					track.m_gaps.push_back( { reading.m_seen_until[ index ], -1 } );
@@ -274,6 +312,7 @@ namespace p2sr::demos {
 				reading.m_failed = !reading.m_entities.read_table_frame( frame );
 				break;
 			}
+
 			return !reading.m_failed;
 		}
 
@@ -282,15 +321,19 @@ namespace p2sr::demos {
 			track.m_source = source;
 			track.m_moments.clear( );
 			track.m_gaps.clear( );
+
 			for( std::size_t at = 0; at < reading.m_views[ slot ].size( ); ++at ) {
 				const view_t& view = reading.m_views[ slot ][ at ];
 				// before its first command, the packet's server tick.
 				const std::int32_t tick = view.m_command_tick > 0 ? view.m_command_tick + 1
 				                                                  : reading.m_view_ticks[ at ];
+
 				if( tick < 0 )
 					continue;
+
 				add_moment( track.m_moments, { tick, view.m_position, view.m_angles, false } );
 			}
+
 			for( const demo_usercmd_t& command : reading.m_commands ) {
 				if( command.m_slot == slot )
 					track.m_commands.push_back( command );
@@ -303,6 +346,7 @@ namespace p2sr::demos {
 				const auto after = std::upper_bound(
 				    entity_moments.begin( ), entity_moments.end( ), moment.m_tick,
 				    []( std::int32_t wanted, const track_moment_t& one ) { return wanted < one.m_tick; } );
+
 				if( after != entity_moments.begin( ) )
 					moment.m_ducked = std::prev( after )->m_ducked;
 			}
@@ -310,23 +354,27 @@ namespace p2sr::demos {
 
 		bool read_both( const std::uint8_t* bytes, std::size_t size, both_t& both ) {
 			demo_header_t header{ };
+
 			if( !parse_header( bytes, size, header ) )
 				return false;
 
 			auto reading = std::make_unique< reading_t >( );
 			reading->m_entities.follow( every_entity, &on_prop, reading.get( ) );
 			reading->m_entities.on_leave( &on_leave );
+
 			const bool walked = walk_frames( bytes, size, header_size, false, [ & ]( const frame_t& frame ) {
 				return read_frame( *reading, frame, both );
 			} );
 
 			// who recorded it, and whether the second slot played too.
-			both.m_recording            = recording_robot( bytes, size );
+			both.m_recording = recording_robot( bytes, size );
+
 			const recording_t recording = both.m_recording;
 
 			// the entity moments of each robot, kept for the crouch of its view.
 			const std::vector< track_moment_t > entity_moments[ 2 ]{ both.m_tracks[ 0 ].m_moments,
 			                                                         both.m_tracks[ 1 ].m_moments };
+
 			both.m_tracks[ 0 ].m_robot = robot_t::blue;
 			both.m_tracks[ 1 ].m_robot = robot_t::orange;
 
@@ -335,16 +383,21 @@ namespace p2sr::demos {
 			if( recording.m_robot != robot_t::none ) {
 				const std::size_t own = recording.m_robot == robot_t::blue ? 0 : 1;
 				take_view( *reading, 0, track_source_t::own, both.m_tracks[ own ] );
+
 				if( recording.m_split_screen )
 					take_view( *reading, 1, track_source_t::split_screen, both.m_tracks[ 1 - own ] );
 			}
+
 			for( std::size_t index = 0; index < 2; ++index ) {
 				robot_track_t& track = both.m_tracks[ index ];
+
 				if( track.m_source == track_source_t::none && !track.m_moments.empty( ) )
 					track.m_source = track_source_t::entities;
+
 				if( track.m_source != track_source_t::entities && !entity_moments[ index ].empty( ) )
 					take_crouch( entity_moments[ index ], track );
 			}
+
 			return walked && !reading->m_failed;
 		}
 
@@ -358,13 +411,17 @@ namespace p2sr::demos {
 			const auto after = std::upper_bound(
 			    track.m_moments.begin( ), track.m_moments.end( ), tick,
 			    []( std::int32_t wanted, const track_moment_t& one ) { return wanted < one.m_tick; } );
+
 			if( after == track.m_moments.begin( ) )
 				return false;
+
 			for( const track_gap_t& gap : track.m_gaps ) {
 				if( gap.m_from < tick && ( gap.m_to < 0 || gap.m_to > tick ) )
 					return false;
 			}
+
 			position = std::prev( after )->m_position;
+
 			return true;
 		}
 	}
@@ -382,6 +439,7 @@ namespace p2sr::demos {
 		                  std::vector< track_ground_t >& out ) {
 			if( const std::int32_t ground = entity_at( of.m_grounds, from ); from > of.m_grounds.front( ).m_tick )
 				out.push_back( { from, ground } );
+
 			for( const track_ground_t& one : of.m_grounds ) {
 				if( one.m_tick >= from && one.m_tick < until && ( out.empty( ) || one.m_tick > out.back( ).m_tick ) )
 					out.push_back( one );
@@ -399,6 +457,7 @@ namespace p2sr::demos {
 				found.m_slot    = message.m_slot;
 				found.m_players = message.m_players;
 			}
+
 			return true;
 		}
 
@@ -408,6 +467,7 @@ namespace p2sr::demos {
 				walk_messages( frame.m_body, frame.m_body_size, &on_server_info, &info );
 			else if( frame.m_command == command_user_command && frame.m_slot == 1 )
 				recording.m_split_screen = true;
+
 			return !recording.m_split_screen;
 		}
 	}
@@ -422,10 +482,13 @@ namespace p2sr::demos {
 			const auto found =
 			    std::find_if( track.m_parents.begin( ), track.m_parents.end( ),
 			                  [ entity ]( const track_parent_t& one ) { return one.m_entity == entity; } );
+
 			if( found == track.m_parents.end( ) )
 				return false;
+
 			entity = found->m_parent;
 		}
+
 		return entity == other;
 	}
 
@@ -436,19 +499,26 @@ namespace p2sr::demos {
 	void take_grounds( robot_track_t& track, const robot_track_t& host ) {
 		if( host.m_grounds.empty( ) || host.m_moments.empty( ) )
 			return;
+
 		std::vector< track_ground_t > out;
 		std::vector< track_gap_t >    unseen = host.m_gaps;
+
 		if( unseen.empty( ) || unseen.back( ).m_to >= 0 )
 			unseen.push_back( { host.m_moments.back( ).m_tick, -1 } );
+
 		std::int32_t from = std::numeric_limits< std::int32_t >::min( );
+
 		for( const track_gap_t& gap : unseen ) {
 			const std::int32_t unseen_from = gap.m_from + 1;
 			add_grounds( host, from, unseen_from, out );
+
 			if( !track.m_grounds.empty( ) )
 				add_grounds( track, unseen_from, gap.m_to < 0 ? std::numeric_limits< std::int32_t >::max( ) : gap.m_to,
 				             out );
+
 			from = gap.m_to;
 		}
+
 		track.m_grounds = std::move( out );
 		track.m_parents.insert( track.m_parents.end( ), host.m_parents.begin( ), host.m_parents.end( ) );
 	}
@@ -460,15 +530,18 @@ namespace p2sr::demos {
 		const auto         add   = [ & ]( auto& to, const auto& from ) {
             std::copy_if( from.begin( ), from.end( ), std::back_inserter( to ), after );
 		};
+
 		add( track.m_moments, seen.m_moments );
 		add( track.m_portals, seen.m_portals );
 		add( track.m_presses, seen.m_presses );
 		add( track.m_grounds, seen.m_grounds );
 		track.m_parents.insert( track.m_parents.end( ), seen.m_parents.begin( ), seen.m_parents.end( ) );
 		add( track.m_funnels, seen.m_funnels );
+
 		const auto later = [ end ]( std::int32_t tick ) { return tick > end; };
 		std::copy_if( seen.m_trips.begin( ), seen.m_trips.end( ), std::back_inserter( track.m_trips ), later );
 		std::copy_if( seen.m_deaths.begin( ), seen.m_deaths.end( ), std::back_inserter( track.m_deaths ), later );
+
 		for( const track_gap_t& gap : seen.m_gaps ) {
 			if( gap.m_to < 0 || gap.m_to > end )
 				track.m_gaps.push_back( { std::max( gap.m_from, end ), gap.m_to } );
@@ -478,37 +551,46 @@ namespace p2sr::demos {
 	recording_t recording_robot( const std::uint8_t* bytes, std::size_t size ) {
 		recording_t   recording{ };
 		demo_header_t header{ };
+
 		if( !parse_header( bytes, size, header ) )
 			return recording;
+
 		server_info_t info;
 		walk_frames( bytes, size, header_size, false,
 		             [ & ]( const frame_t& frame ) { return read_recording( frame, info, recording ); } );
+
 		if( info.m_players == 2 && info.m_slot < 2 )
 			recording.m_robot = info.m_slot == 0 ? robot_t::blue : robot_t::orange;
 		else
 			recording.m_split_screen = false;
+
 		return recording;
 	}
 
 	bool read_robot_track( const std::uint8_t* bytes, std::size_t size, robot_t robot, robot_track_t& track ) {
 		track         = { };
 		track.m_robot = robot;
+
 		if( robot == robot_t::none )
 			return false;
 
 		auto       both = std::make_unique< both_t >( );
 		const bool read = read_both( bytes, size, *both );
+
 		if( both->m_recording.m_robot == robot_t::none )
 			return false;
 
-		const std::size_t index    = robot == robot_t::blue ? 0 : 1;
-		track                      = std::move( both->m_tracks[ index ] );
+		const std::size_t index = robot == robot_t::blue ? 0 : 1;
+		track                   = std::move( both->m_tracks[ index ] );
+
 		const robot_track_t& other = both->m_tracks[ 1 - index ];
 
 		// its portals: those it fired going up and down.
 		const std::int32_t           entity = robot_entity( robot );
 		std::vector< gate_change_t > changes;
+
 		read_gate_changes( bytes, size, 0, changes );
+
 		for( const gate_change_t& change : changes ) {
 			if( change.m_kind == gate_kind_t::portal && change.m_prop == gate_prop_t::activated &&
 			    change.m_owner == entity )
@@ -520,24 +602,31 @@ namespace p2sr::demos {
 		// and the same one coming back up.
 		std::vector< press_change_t > presses;
 		read_presses( bytes, size, presses );
+
 		std::vector< std::int32_t > held;  // the entities of those it pressed and that are still down
+
 		for( const press_change_t& press : presses ) {
 			const auto down_by_it = std::find( held.begin( ), held.end( ), press.m_entity );
+
 			if( !press.m_down ) {
 				if( down_by_it != held.end( ) ) {
 					held.erase( down_by_it );
 					track.m_presses.push_back( press );
 				}
+
 				continue;
 			}
+
 			vector_t   mine{ }, theirs{ };
 			const bool known_mine   = position_at( track, press.m_tick, mine );
 			const bool known_theirs = position_at( other, press.m_tick, theirs );
 			const bool by_it        = known_mine && ( !known_theirs ||
                                                apart( mine, press.m_position ) <= apart( theirs, press.m_position ) );
+
 			if( by_it ) {
 				if( down_by_it == held.end( ) )
 					held.push_back( press.m_entity );
+
 				track.m_presses.push_back( press );
 			}
 		}
@@ -547,10 +636,12 @@ namespace p2sr::demos {
 
 	bool read_robot_track_file( const std::string& path, robot_t robot, robot_track_t& track ) {
 		std::string bytes;
+
 		if( !read_file( path, bytes ) ) {
 			track = { };
 			return false;
 		}
+
 		return read_robot_track( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), robot,
 		                         track );
 	}

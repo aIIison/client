@@ -15,6 +15,7 @@ namespace p2sr::demos {
 		int status_rank( const std::string& status ) noexcept {
 			if( status == "practice_only" )
 				return 2;
+
 			return status == "pending_approval" ? 1 : 0;
 		}
 
@@ -26,13 +27,18 @@ namespace p2sr::demos {
 		// the n-th space separated field of a timer entry (0 is the event).
 		std::string timer_field( const std::string& value, int index ) {
 			std::size_t start = 0;
+
 			for( int field = 0; field < index; ++field ) {
 				start = value.find( ' ', start );
+
 				if( start == std::string::npos )
 					return { };
+
 				++start;
 			}
+
 			const std::size_t end = value.find( ' ', start );
+
 			return value.substr( start, end == std::string::npos ? std::string::npos : end - start );
 		}
 
@@ -68,8 +74,10 @@ namespace p2sr::demos {
 				           report.m_legacy > 0 ? "SourceAutoRecord's older data" : "No plugin data" );
 			} else if( stamp::valid( report ) ) {
 				summary.m_verdict = static_cast< std::int32_t >( stamp_verdict_t::valid );
+
 				// a library without its hash leaves the check to the verifier.
 				const std::size_t missing = stamp::missing_hashes( report ).size( );
+
 				if( missing > 0 )
 					std::snprintf(
 					    summary.m_plugins, sizeof( summary.m_plugins ), "%u recorded \xC2\xB7 %u without a hash",
@@ -98,6 +106,7 @@ namespace p2sr::demos {
 
 		entry_counts_t count_entries( const stamp::report_t& report ) {
 			entry_counts_t counts;
+
 			for( const stamp::entry_t& entry : report.m_entries ) {
 				switch( entry.m_type ) {
 				case stamp::message_file:
@@ -111,13 +120,17 @@ namespace p2sr::demos {
 						++counts.m_splits;
 					else if( starts_with( entry.m_value, "finish " ) || starts_with( entry.m_value, "reset " ) )
 						counts.m_end = &entry;
+
 					break;
+
 				case stamp::message_variable:
 					if( entry.m_change )
 						++counts.m_changes;
 					else
 						++counts.m_snapshot;
+
 					break;
+
 				// the client's own settings are all written at the start: only
 				// their changes count.
 				case stamp::message_setting:
@@ -130,20 +143,24 @@ namespace p2sr::demos {
 					counts.m_practice = counts.m_practice || entry.m_value == "practice";
 					counts.m_changes += entry.m_change ? 1 : 0;
 					break;
+
 				case stamp::message_run_status:
 					counts.m_status = std::max( counts.m_status, status_rank( entry.m_value ) );
 					counts.m_changes += entry.m_change ? 1 : 0;
 					break;
+
 				default:
 					break;
 				}
 			}
+
 			return counts;
 		}
 	}
 
 	void summarize( const stamp::report_t& report, stamp_summary_t& summary, float interval_per_tick ) {
 		summary = { };
+
 		if( !report.m_demo ) {
 			copy_text( summary.m_plugins, "Not a demo the client can read" );
 			copy_text( summary.m_signature, display::missing_text );
@@ -155,14 +172,17 @@ namespace p2sr::demos {
 		summarize_plugins( report, summary );
 
 		const entry_counts_t counts = count_entries( report );
+
 		if( const stamp::entry_t* client = stamp::find( report, stamp::message_client ) )
 			std::snprintf( summary.m_client, sizeof( summary.m_client ), "%s \xC2\xB7 %s \xC2\xB7 %s",
 			               client->m_value.substr( 0, client->m_value.find( " (" ) ).c_str( ),
 			               counts.m_practice ? "Practice mode" : "Run mode", status_label( counts.m_status ) );
 		else
 			copy_text( summary.m_client, display::missing_text );
+
 		std::snprintf( summary.m_settings, sizeof( summary.m_settings ), "%u at the start \xC2\xB7 %u changes",
 		               static_cast< unsigned >( counts.m_snapshot ), static_cast< unsigned >( counts.m_changes ) );
+
 		if( counts.m_files > 0 )
 			std::snprintf( summary.m_files, sizeof( summary.m_files ), "%u checked",
 			               static_cast< unsigned >( counts.m_files ) );
@@ -178,6 +198,7 @@ namespace p2sr::demos {
 		const std::string& end = counts.m_end->m_value;
 		char               time[ 24 ]{ };
 		const auto ticks = static_cast< std::int32_t >( std::strtol( timer_field( end, 5 ).c_str( ), nullptr, 10 ) );
+
 		display::format_time( ticks, time, sizeof( time ), interval_per_tick );
 		std::snprintf( summary.m_timer, sizeof( summary.m_timer ), "%s %s \xC2\xB7 %u splits \xC2\xB7 %u pauses",
 		               starts_with( end, "finish " ) ? "Finished" : "Reset", time,
@@ -191,12 +212,15 @@ namespace p2sr::demos {
 				            ( ( entry.m_name.empty( ) ? "" : entry.m_name + " " ) + entry.m_file + " " +
 				              ( stamp::hash_available( entry ) ? blake3_hex( entry.m_hash ) : "hash unavailable" ) )
 				                .c_str( ) );
+
 			// each library the client couldn't hash, and why: the signature
 			// still holds, the verifier decides.
 			const std::vector< stamp::missing_hash_t > missing = stamp::missing_hashes( report );
+
 			if( !report.m_summary.empty( ) )
 				print( context,
 				       missing.empty( ) ? "library verification: complete" : "library verification: INCOMPLETE" );
+
 			for( const stamp::missing_hash_t& item : missing )
 				print_line( print, context, "hash unavailable: %s %s", stamp::kind_name( item.m_entry.m_kind ),
 				            ( ( item.m_entry.m_name.empty( ) ? "" : item.m_entry.m_name + " " ) + item.m_entry.m_file +
@@ -211,6 +235,7 @@ namespace p2sr::demos {
 				print_line( print, context, "%s: modpacks %s", where.c_str( ), "none" );
 				return;
 			}
+
 			for( std::size_t start = 0; start < modpacks.size( ); ) {
 				const std::size_t end = std::min( modpacks.find( "; ", start ), modpacks.size( ) );
 				print_line( print, context, "%s: modpack %s", where.c_str( ),
@@ -222,7 +247,9 @@ namespace p2sr::demos {
 		void print_entry( const stamp::entry_t& entry, print_fn_t print, void* context ) {
 			char tick[ 16 ]{ };
 			std::snprintf( tick, sizeof( tick ), "%d", static_cast< int >( entry.m_tick ) );
+
 			const std::string where = std::string{ entry.m_change ? "change at tick " : "start, tick " } + tick;
+
 			switch( entry.m_type ) {
 			case stamp::message_variable:
 			case stamp::message_feature:
@@ -230,14 +257,17 @@ namespace p2sr::demos {
 				print_line( print, context, "%s: %s", where.c_str( ),
 				            ( entry.m_name + " = " + entry.m_value ).c_str( ) );
 				break;
+
 			case stamp::message_picture:
 				print_line( print, context, "%s: picture %s", where.c_str( ),
 				            ( entry.m_name + " = " + entry.m_value ).c_str( ) );
 				break;
+
 			case stamp::message_file:
 				print_line( print, context, "%s: file %s", where.c_str( ),
 				            ( entry.m_value + " " + entry.m_name ).c_str( ) );
 				break;
+
 			case stamp::message_input:
 				print_line( print, context, "tick %s: %s", tick, ( entry.m_name + " ran " + entry.m_value ).c_str( ) );
 				break;
@@ -248,6 +278,7 @@ namespace p2sr::demos {
 				              entry.m_value )
 				                .c_str( ) );
 				break;
+
 			case stamp::message_modpacks:
 				print_modpacks( where, entry.m_value, print, context );
 				break;
@@ -263,16 +294,21 @@ namespace p2sr::demos {
 		void print_pauses( const stamp::report_t& report, print_fn_t print, void* context ) {
 			std::size_t pauses{ }, timed{ };
 			long        counted{ };
+
 			for( const stamp::entry_t& entry : report.m_entries ) {
 				if( entry.m_type != stamp::message_pause )
 					continue;
+
 				++pauses;
+
 				const std::size_t at = entry.m_value.find( "timed: " );
+
 				if( at != std::string::npos ) {
 					++timed;
 					counted += std::strtol( entry.m_value.c_str( ) + at + 7, nullptr, 10 );
 				}
 			}
+
 			if( pauses == 0 )
 				return;
 
@@ -293,13 +329,17 @@ namespace p2sr::demos {
 		               static_cast< unsigned >( report.m_client_crc ) );
 		line[ 11 ] = lowercase( line[ 11 ] );
 		print( context, line );
+
 		if( !report.m_demo )
 			print( context, "the demo's frames couldn't be read to the end" );
+
 		print( context, report.m_problems.empty( ) ? "format: follows the Plugin Demo Data format" : "format: BROKEN" );
+
 		for( const std::string& problem : report.m_problems )
 			print_line( print, context, "problem: %s%s", problem.c_str( ), "" );
 
 		print_libraries( report, print, context );
+
 		for( const stamp::record_t& record : report.m_records ) {
 			std::snprintf( line, sizeof( line ), "record at tick %d: %u libraries", static_cast< int >( record.m_tick ),
 			               static_cast< unsigned >( record.m_entries.size( ) ) );
@@ -308,9 +348,12 @@ namespace p2sr::demos {
 
 		for( const stamp::entry_t& entry : report.m_entries )
 			print_entry( entry, print, context );
+
 		for( const std::string& flag : stamp::input_flags( report ) )
 			print_line( print, context, "flag: %s%s", flag.c_str( ), "" );
+
 		print_pauses( report, print, context );
+
 		for( const stamp::plugin_message_t& message : report.m_plugin_data ) {
 			std::snprintf( line, sizeof( line ), "tick %d: %s data, format %u, %u bytes",
 			               static_cast< int >( message.m_tick ), message.m_name.c_str( ),
@@ -342,39 +385,49 @@ namespace p2sr::demos {
 			if( path.empty( ) )
 				m_done = m_requested;
 		}
+
 		if( !path.empty( ) && !m_thread.joinable( ) )
 			m_thread = std::thread( [ this ] { worker( ); } );
+
 		m_wake.notify_one( );
 	}
 
 	bool StampReader::poll( stamp_summary_t& summary ) {
 		const std::lock_guard lock{ m_mutex };
+
 		if( !m_fresh )
 			return false;
 
 		summary = m_result;
 		m_fresh = false;
+
 		return true;
 	}
 
 	void StampReader::worker( ) {
 		std::unique_lock lock{ m_mutex };
+
 		while( true ) {
 			m_wake.wait( lock, [ this ] { return m_stop || m_done != m_requested; } );
+
 			if( m_stop )
 				return;
 
 			const std::string   path    = m_path;
 			const std::uint64_t request = m_requested;
+
 			lock.unlock( );
+
 			stamp::report_t report;
 			stamp::read_file( path, report );
+
 			stamp_summary_t summary{ };
 			summarize( report, summary, default_interval_per_tick );
 			lock.lock( );
 
 			// a newer request takes its place.
 			m_done = request;
+
 			if( request == m_requested ) {
 				m_result = summary;
 				m_fresh  = true;

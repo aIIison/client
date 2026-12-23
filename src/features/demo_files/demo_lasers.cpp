@@ -27,13 +27,18 @@ namespace p2sr::demos {
 
 		void on_prop( void* context, std::int32_t index, const send_prop_t& prop, const prop_value_t& value ) {
 			auto& reading = *static_cast< reading_t* >( context );
+
 			if( index < 0 || static_cast< std::size_t >( index ) >= max_entities )
 				return;
+
 			const char* name  = reading.m_entities.entity_class( index );
 			laser_t&    laser = reading.m_lasers[ index ];
-			laser.m_laser     = name && std::strcmp( name, "CPortalLaser" ) == 0;
+
+			laser.m_laser = name && std::strcmp( name, "CPortalLaser" ) == 0;
+
 			if( !laser.m_laser || ( laser.m_seen && reading.m_entities.from_baseline( ) ) )
 				return;
+
 			// a map's laser has its name in its baseline; the baseline's end
 			// isn't where its beam was.
 			if( prop.m_name == "m_iName" ) {
@@ -49,27 +54,34 @@ namespace p2sr::demos {
 
 		void on_packet( void* context, std::int32_t tick ) {
 			auto& reading = *static_cast< reading_t* >( context );
+
 			for( std::size_t index = 0; index < max_entities; ++index ) {
 				laser_t& laser = reading.m_lasers[ index ];
+
 				if( !laser.m_laser )
 					continue;
+
 				if( laser.m_moved && tick >= 0 && tick == reading.m_last + 1 ) {
 					laser_strike_t strike{ tick, static_cast< std::int32_t >( index ), laser.m_end, {} };
 					copy_text( strike.m_name, laser.m_name );
 					reading.m_out->push_back( strike );
 				}
+
 				laser.m_moved = false;
 				laser.m_seen  = true;
 			}
+
 			reading.m_last = tick;
 		}
 	}
 
 	bool read_laser_strikes( const std::uint8_t* bytes, std::size_t size, std::vector< laser_strike_t >& out ) {
 		out.clear( );
+
 		auto reading   = std::make_unique< reading_t >( );
 		reading->m_out = &out;
 		reading->m_entities.follow( every_entity, &on_prop, reading.get( ) );
+
 		return walk_entity_packets( bytes, size, reading->m_entities, &on_packet, reading.get( ) );
 	}
 }

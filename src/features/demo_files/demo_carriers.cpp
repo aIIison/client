@@ -55,27 +55,38 @@ namespace p2sr::demos {
 		class_t class_of( const char* name ) noexcept {
 			if( !name )
 				return class_t::other;
+
 			if( std::strcmp( name, "CPortal_Player" ) == 0 )
 				return class_t::player;
+
 			if( std::strcmp( name, "CProjectedWallEntity" ) == 0 )
 				return class_t::wall;
+
 			if( std::strcmp( name, "CProjectedTractorBeamEntity" ) == 0 )
 				return class_t::beam;
+
 			return class_t::other;
 		}
 
 		void on_prop( void* context, std::int32_t index, const send_prop_t& prop, const prop_value_t& value ) {
 			auto& reading = *static_cast< reading_t* >( context );
+
 			if( index < 0 || static_cast< std::size_t >( index ) >= max_entities )
 				return;
+
 			entity_t& entity = reading.m_states[ index ];
 			entity.m_class   = class_of( reading.m_entities.entity_class( index ) );
+
 			if( entity.m_class == class_t::other )
 				return;
+
 			entity.m_in_view = true;
+
 			if( entity.m_seen && reading.m_entities.from_baseline( ) )
 				return;
+
 			const char* name = prop.m_name.c_str( );
+
 			if( std::strcmp( name, "m_hOwnerEntity" ) == 0 )
 				entity.m_owner = handle_entity( value );
 			else if( std::strcmp( name, "m_hSourcePortal" ) == 0 )
@@ -94,13 +105,18 @@ namespace p2sr::demos {
 
 		void on_leave( void* context, std::int32_t index, bool deleted ) {
 			auto& reading = *static_cast< reading_t* >( context );
+
 			if( index < 0 || static_cast< std::size_t >( index ) >= max_entities )
 				return;
+
 			entity_t& entity = reading.m_states[ index ];
 			entity.m_in_view = false;
+
 			if( entity.m_box >= 0 )
 				reading.m_gone.push_back( static_cast< std::int32_t >( entity.m_box ) );
+
 			entity.m_box = -1;
+
 			if( deleted )
 				entity = { };
 		}
@@ -121,13 +137,16 @@ namespace p2sr::demos {
 				use_stretch( reading, carrier_kind_t::bridge, player.m_ground, use );
 				return true;
 			}
+
 			for( std::size_t index = 0; player.m_funnel >= 0 && index < max_entities; ++index ) {
 				const entity_t& one = reading.m_states[ index ];
+
 				if( one.m_class == class_t::beam && one.m_trigger == player.m_funnel ) {
 					use_stretch( reading, carrier_kind_t::funnel, static_cast< std::int32_t >( index ), use );
 					return true;
 				}
 			}
+
 			return false;
 		}
 
@@ -135,46 +154,61 @@ namespace p2sr::demos {
 		void take_box( reading_t& reading, std::int32_t index, std::int32_t tick ) {
 			entity_t&                    wall  = reading.m_states[ index ];
 			std::vector< bridge_box_t >& boxes = *reading.m_boxes;
+
 			if( wall.m_box >= 0 ) {
 				bridge_box_t& was = boxes[ static_cast< std::size_t >( wall.m_box ) ];
+
 				if( was.m_source == wall.m_source && same_place( was.m_mins, wall.m_mins ) &&
 				    same_place( was.m_maxs, wall.m_maxs ) )
 					return;
+
 				was.m_until = tick;
 			}
+
 			wall.m_box = static_cast< std::ptrdiff_t >( boxes.size( ) );
 			boxes.push_back( { tick, -1, index, wall.m_source, wall.m_mins, wall.m_maxs } );
 		}
 
 		void on_packet( void* context, std::int32_t tick ) {
 			auto& reading = *static_cast< reading_t* >( context );
+
 			for( std::size_t index = 0; index < max_entities; ++index ) {
 				if( reading.m_states[ index ].m_class != class_t::other )
 					reading.m_states[ index ].m_seen = true;
 			}
+
 			if( tick < 0 )
 				return;
+
 			for( const std::int32_t gone : reading.m_gone )
 				( *reading.m_boxes )[ static_cast< std::size_t >( gone ) ].m_until = tick;
+
 			reading.m_gone.clear( );
+
 			for( std::size_t index = 0; index < max_entities; ++index ) {
 				if( reading.m_states[ index ].m_class == class_t::wall && reading.m_states[ index ].m_in_view )
 					take_box( reading, static_cast< std::int32_t >( index ), tick );
 			}
+
 			std::vector< carrier_use_t >& out = *reading.m_out;
+
 			for( std::int32_t player = 1; player <= 2; ++player ) {
 				const entity_t& robot = reading.m_states[ player ];
 				std::ptrdiff_t& open  = reading.m_open[ player - 1 ];
 				carrier_use_t   now{ tick, -1, player, carrier_kind_t::bridge, -1, -1, -1 };
 				const bool      uses = robot.m_in_view && using_now( reading, robot, now );
+
 				if( open >= 0 ) {
 					const carrier_use_t& was = out[ static_cast< std::size_t >( open ) ];
+
 					if( uses && was.m_kind == now.m_kind && was.m_projected == now.m_projected &&
 					    was.m_source == now.m_source )
 						continue;
+
 					out[ static_cast< std::size_t >( open ) ].m_until = tick;
 					open                                              = -1;
 				}
+
 				if( uses ) {
 					open = static_cast< std::ptrdiff_t >( out.size( ) );
 					out.push_back( now );
@@ -187,11 +221,13 @@ namespace p2sr::demos {
 	                    std::vector< bridge_box_t >& boxes ) {
 		out.clear( );
 		boxes.clear( );
+
 		auto reading     = std::make_unique< reading_t >( );
 		reading->m_out   = &out;
 		reading->m_boxes = &boxes;
 		reading->m_entities.follow( every_entity, &on_prop, reading.get( ) );
 		reading->m_entities.on_leave( &on_leave );
+
 		return walk_entity_packets( bytes, size, reading->m_entities, &on_packet, reading.get( ) );
 	}
 

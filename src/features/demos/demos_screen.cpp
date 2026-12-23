@@ -45,6 +45,7 @@ namespace p2sr::demos {
 		std::size_t game_order( const char* map ) noexcept {
 			const cm_map_t* maps = game_maps( );
 			std::size_t     index{ };
+
 			while( index < game_map_count && std::strcmp( map, maps[ index ].m_file ) != 0 )
 				++index;
 
@@ -78,6 +79,7 @@ namespace p2sr::demos {
 	const char* map_display_name( const char* map ) noexcept {
 		if( const cm_map_t* chamber = find_cm_map( map ) )
 			return chamber->m_name;
+
 		if( const transition_map_t* transition = find_transition_map( map ) )
 			return transition->m_name;
 
@@ -86,6 +88,7 @@ namespace p2sr::demos {
 
 	const char* demo_category( const char* map ) noexcept {
 		const cm_map_t* chamber = find_cm_map( map );
+
 		if( !chamber )
 			return "Other";
 
@@ -101,14 +104,17 @@ namespace p2sr::demos {
 		const bool  by_map = filter.m_map && filter.m_map[ 0 ];
 		const char* search = filter.m_search && filter.m_search[ 0 ] ? filter.m_search : nullptr;
 		std::size_t built{ };
+
 		for( std::size_t entry = 0; entry < count && built < capacity; ++entry ) {
 			const demo_t& demo = index[ entry ];
+
 			if( ( by_map && std::strcmp( demo.m_map, filter.m_map ) != 0 ) || ( filter.m_pbs_only && !demo.m_pb ) )
 				continue;
 
 			// the file's name holds the map's file name.
 			const char* name     = map_display_name( demo.m_map );
 			const char* category = demo_category( demo.m_map );
+
 			if( search && !contains_without_case( name, search ) && !contains_without_case( category, search ) &&
 			    !contains_without_case( demo.m_file, search ) )
 				continue;
@@ -139,11 +145,13 @@ namespace p2sr::demos {
 			int compare( const demo_row_t& left, const demo_row_t& right ) const noexcept {
 				const demo_t& first  = m_index[ left.m_index ];
 				const demo_t& second = m_index[ right.m_index ];
+
 				switch( m_sort ) {
 				case sort_t::map:
 					return left.m_map_order != right.m_map_order
 					           ? three_way( left.m_map_order, right.m_map_order )
 					           : three_way( std::strcmp( first.m_map, second.m_map ), 0 );
+
 				case sort_t::category:
 					// "Challenge mode", "Coop", "Other".
 					return three_way( std::strcmp( left.m_category, right.m_category ), 0 );
@@ -163,10 +171,13 @@ namespace p2sr::demos {
 				if( m_sort == sort_t::time ) {
 					const bool left_reset  = reset_demo( m_index[ left.m_index ].m_file );
 					const bool right_reset = reset_demo( m_index[ right.m_index ].m_file );
+
 					if( left_reset != right_reset )
 						return right_reset;
 				}
+
 				const int order = compare( left, right );
+
 				if( order != 0 )
 					return m_descending ? order > 0 : order < 0;
 
@@ -188,14 +199,17 @@ namespace p2sr::demos {
 			return;
 
 		buffer[ 0 ] = '\0';
+
 		if( !file )
 			return;
 
 		const char* slash  = std::strrchr( file, '/' );
 		const char* name   = slash ? slash + 1 : file;
 		std::size_t length = std::strlen( name );
+
 		if( length > 4 && starts_without_case( name + length - 4, ".dem" ) )
 			length -= 4;
+
 		copy_text( buffer, size, name, length );
 	}
 
@@ -204,32 +218,42 @@ namespace p2sr::demos {
 			return false;
 
 		const char* start = name;
+
 		while( *start == ' ' )
 			++start;
+
 		std::size_t length = std::strlen( start );
+
 		while( length > 0 && start[ length - 1 ] == ' ' )
 			--length;
+
 		if( length > 4 && starts_without_case( start + length - 4, ".dem" ) )
 			length -= 4;
+
 		while( length > 0 && start[ length - 1 ] == ' ' )
 			--length;
+
 		// Windows drops a dot at a name's end.
 		if( length == 0 || length > max_demo_name || start[ 0 ] == '.' || start[ length - 1 ] == '.' )
 			return false;
+
 		for( std::size_t at = 0; at < length; ++at ) {
 			const auto character = static_cast< unsigned char >( start[ at ] );
+
 			if( character < 0x20 || character == 0x7F || std::strchr( "/\\:*?\"<>|", character ) )
 				return false;
 		}
 
 		const char*       slash  = std::strrchr( file, '/' );
 		const std::size_t folder = slash ? static_cast< std::size_t >( slash - file ) + 1 : 0;
+
 		if( folder + length + 5 > size )
 			return false;
 
 		std::memcpy( target, file, folder );
 		std::memcpy( target + folder, start, length );
 		std::memcpy( target + folder + length, ".dem", 5 );
+
 		return true;
 	}
 
@@ -275,6 +299,7 @@ namespace p2sr::demos {
 
 		Ui& ui  = *m_sources.m_ui;
 		m_model = ui.create_model( model_name );
+
 		if( m_model == invalid_model )
 			return false;
 
@@ -283,6 +308,7 @@ namespace p2sr::demos {
 		bind_map_list( bind );
 		bind_events( bind );
 		m_installed = bind.m_bound && ui.add_screen( screen_id, document );
+
 		return m_installed;
 	}
 
@@ -359,8 +385,10 @@ namespace p2sr::demos {
 
 	bool DemosScreen::fill_maps( std::int32_t, Dropdown& list ) const {
 		list.add( "All maps", m_map_filter < 0 );
+
 		for( std::size_t map = 0; map < m_maps.size( ); ++map )
 			list.add( map_display_name( m_maps[ map ].c_str( ) ), static_cast< std::int32_t >( map ) == m_map_filter );
+
 		return true;
 	}
 
@@ -380,7 +408,9 @@ namespace p2sr::demos {
 	void DemosScreen::on_key( void* context, const char* const* arguments, std::size_t count ) {
 		std::int32_t key{ };
 		std::int32_t shift{ };
+
 		argument_number( arguments, count, shift, 1 );
+
 		if( argument_number( arguments, count, key ) )
 			static_cast< DemosScreen* >( context )->key( key, shift != 0 );
 	}
@@ -388,18 +418,22 @@ namespace p2sr::demos {
 	void DemosScreen::leave_rename( ) {
 		if( !m_rename_focus )
 			return;
+
 		m_rename_focus = false;
 		publish( );
 	}
 
 	void DemosScreen::remove( ) {
 		m_watch.remove( );
+
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
+
 		if( m_sources.m_ui && m_model != invalid_model ) {
 			m_sources.m_ui->close( screen_id );
 			m_sources.m_ui->destroy_model( m_model );
 		}
+
 		m_model       = invalid_model;
 		m_open        = false;
 		m_installed   = false;
@@ -418,6 +452,7 @@ namespace p2sr::demos {
 		m_searching    = false;
 		m_rename_focus = false;
 		build( );
+
 		if( m_open )
 			return true;
 
@@ -445,18 +480,22 @@ namespace p2sr::demos {
 		                               ? m_maps[ static_cast< std::size_t >( m_map_filter ) ]
 		                               : std::string{ };
 		m_index_count = m_sources.m_store ? m_sources.m_store->demos( nullptr, m_index.data( ), m_index.size( ) ) : 0;
+
 		for( std::size_t entry = 0; entry < m_index_count; ++entry ) {
 			std::error_code      error;
 			const std::uintmax_t bytes = std::filesystem::file_size(
 			    std::filesystem::u8path( m_folder + "/" + m_index[ entry ].m_file ), error );
+
 			m_sizes[ entry ] = error ? missing_file : static_cast< std::int64_t >( bytes );
 		}
 
 		m_maps.clear( );
+
 		for( std::size_t entry = 0; entry < m_index_count; ++entry ) {
 			if( std::find( m_maps.begin( ), m_maps.end( ), m_index[ entry ].m_map ) == m_maps.end( ) )
 				m_maps.emplace_back( m_index[ entry ].m_map );
 		}
+
 		std::sort( m_maps.begin( ), m_maps.end( ), []( const std::string& left, const std::string& right ) {
 			const std::size_t left_order  = game_order( left.c_str( ) );
 			const std::size_t right_order = game_order( right.c_str( ) );
@@ -480,8 +519,10 @@ namespace p2sr::demos {
 		copy_text( m_map_row.m_value, map ? map_display_name( map ) : "All maps" );
 
 		std::size_t pbs{ };
+
 		for( std::size_t entry = 0; entry < m_index_count; ++entry )
 			pbs += m_index[ entry ].m_pb ? 1 : 0;
+
 		if( m_index_count == 0 )
 			copy_text( m_subtitle, "No demos recorded yet" );
 		else
@@ -489,16 +530,20 @@ namespace p2sr::demos {
 			               static_cast< unsigned >( m_index_count ), static_cast< unsigned >( pbs ) );
 
 		std::size_t row = 0;
+
 		while( row < m_row_count && m_rows[ row ].m_index != m_selected )
 			++row;
+
 		if( row == m_row_count )
 			m_selected = m_row_count > 0 ? m_rows[ 0 ].m_index : -1;
 
 		m_name[ 0 ] = m_file[ 0 ] = m_category[ 0 ] = m_time[ 0 ] = m_date[ 0 ] = m_size[ 0 ] = m_rename[ 0 ] = '\0';
 		m_pb = m_missing = false;
+
 		if( m_selected >= 0 ) {
 			const demo_t& demo = m_index[ static_cast< std::size_t >( m_selected ) ];
 			const auto    size = m_sizes[ static_cast< std::size_t >( m_selected ) ];
+
 			copy_text( m_name, map_display_name( demo.m_map ) );
 			copy_text( m_file, demo.m_file );
 			copy_text( m_category, demo_category( demo.m_map ) );
@@ -513,11 +558,13 @@ namespace p2sr::demos {
 		// the card's verification lines come from the file, on a worker;
 		// until then each says so.
 		const std::string stamp_path = m_selected >= 0 && !m_missing ? m_folder + "/" + m_file : std::string{ };
+
 		if( stamp_path != m_stamp_path ) {
 			m_stamp_path = stamp_path;
 			m_stamp_reader.request( stamp_path );
 			set_lines( m_stamp, stamp_path.empty( ) ? display::missing_text : checking_text );
 		}
+
 		m_backdrop.select( m_selected >= 0 ? m_index[ static_cast< std::size_t >( m_selected ) ].m_map : nullptr );
 		publish( );
 	}
@@ -570,13 +617,16 @@ namespace p2sr::demos {
 			m_sort       = static_cast< std::int32_t >( sort );
 			m_descending = sorts_descending( sort );
 		}
+
 		build( );
 	}
 
 	bool DemosScreen::refuse_rename( const char* why ) {
 		if( m_sources.m_ui )
 			m_sources.m_ui->toast( why, toast_t::warning );
+
 		publish( );
+
 		return false;
 	}
 
@@ -590,12 +640,15 @@ namespace p2sr::demos {
 		const auto selected = static_cast< std::size_t >( m_selected );
 		demo_t&    demo     = m_index[ selected ];
 		char       target[ max_store_path ];
+
 		if( !rename_target( demo.m_file, name, target, sizeof( target ) ) )
 			return refuse_rename( "A demo's name can't start with a dot or use / \\ : * ? \" < > |" );
+
 		if( std::strcmp( target, demo.m_file ) == 0 ) {
 			publish( );
 			return false;
 		}
+
 		if( m_sizes[ selected ] == missing_file )
 			return refuse_rename( "The demo's file is missing" );
 
@@ -606,12 +659,15 @@ namespace p2sr::demos {
 		const fs::path  from  = fs::u8path( m_folder + "/" + demo.m_file );
 		const fs::path  to    = fs::u8path( m_folder + "/" + target );
 		bool            taken = !equal_without_case( target, demo.m_file ) && fs::exists( to, error );
+
 		for( std::size_t entry = 0; entry < m_index_count && !taken; ++entry )
 			taken = entry != selected && equal_without_case( m_index[ entry ].m_file, target );
+
 		if( taken )
 			return refuse_rename( "Another demo already has that name" );
 
 		fs::rename( from, to, error );
+
 		if( error )
 			return refuse_rename( "The demo couldn't be renamed" );
 
@@ -622,10 +678,13 @@ namespace p2sr::demos {
 			m_sources.m_store->forget_demo( demo.m_file );
 			m_sources.m_store->record_demo( renamed );
 		}
+
 		copy_text( demo.m_file, target );
 		build( );
+
 		if( m_sources.m_ui )
 			m_sources.m_ui->toast( "Demo renamed", toast_t::success );
+
 		return true;
 	}
 
@@ -634,9 +693,11 @@ namespace p2sr::demos {
 			return false;
 
 		const auto selected = static_cast< std::size_t >( m_selected );
+
 		if( m_sizes[ selected ] == missing_file ) {
 			if( m_sources.m_ui )
 				m_sources.m_ui->toast( "The demo's file is missing", toast_t::warning );
+
 			return false;
 		}
 
@@ -644,17 +705,21 @@ namespace p2sr::demos {
 		const std::string path = m_folder + "/" + demo.m_file;
 		char              title[ 128 ];
 		char              time[ 24 ];
+
 		format_demo_time( demo, time, sizeof( time ) );
 		std::snprintf( title, sizeof( title ), demo.m_pb ? "%s \xC2\xB7 %s \xC2\xB7 personal best" : "%s \xC2\xB7 %s",
 		               map_display_name( demo.m_map ), time );
+
 		if( !m_watch.play( path.c_str( ), title ) ) {
 			if( m_sources.m_ui )
 				m_sources.m_ui->toast( "The demo couldn't play", toast_t::info );
+
 			return false;
 		}
 
 		// out of the way while it plays; the watch brings it back once it ended.
 		close( );
+
 		return true;
 	}
 
@@ -665,17 +730,21 @@ namespace p2sr::demos {
 		const auto    selected = static_cast< std::size_t >( m_selected );
 		const demo_t& demo     = m_index[ selected ];
 		const auto    step     = static_cast< confirm_t >( m_confirm );
+
 		if( step == confirm_t::none || ( step == confirm_t::ask && demo.m_pb ) ) {
 			m_confirm = static_cast< std::int32_t >( step == confirm_t::none ? confirm_t::ask : confirm_t::ask_pb );
 			publish( );
 			return;
 		}
 
-		m_confirm                      = static_cast< std::int32_t >( confirm_t::none );
+		m_confirm = static_cast< std::int32_t >( confirm_t::none );
+
 		const demos_actions_t& actions = m_sources.m_actions;
+
 		if( !actions.m_delete || !actions.m_delete( actions.m_context, demo.m_file ) ) {
 			if( m_sources.m_ui )
 				m_sources.m_ui->toast( "The demo couldn't be deleted", toast_t::warning );
+
 			publish( );
 			return;
 		}
@@ -683,8 +752,10 @@ namespace p2sr::demos {
 		// the store forgets it on its worker, so its index may still hold it
 		// for a moment: it leaves this list now, and the next row is selected.
 		std::size_t row = 0;
+
 		while( row < m_row_count && m_rows[ row ].m_index != m_selected )
 			++row;
+
 		// rows are in index order: the one after moves up a place, the one before stays.
 		const std::int32_t next = row + 1 < m_row_count ? m_rows[ row + 1 ].m_index - 1
 		                                                : ( row > 0 ? m_rows[ row - 1 ].m_index : -1 );
@@ -697,6 +768,7 @@ namespace p2sr::demos {
 		--m_index_count;
 		m_selected = next;
 		build( );
+
 		if( m_sources.m_ui )
 			m_sources.m_ui->toast( "Demo deleted", toast_t::success );
 	}
@@ -720,6 +792,7 @@ namespace p2sr::demos {
 			return false;
 
 		read_index( );
+
 		for( std::size_t entry = 0; entry < m_index_count; ++entry ) {
 			if( std::strcmp( m_index[ entry ].m_file, file ) == 0 ) {
 				m_map_filter = -1;
@@ -739,11 +812,14 @@ namespace p2sr::demos {
 			return;
 
 		std::size_t row = 0;
+
 		while( row < m_row_count && m_rows[ row ].m_index != m_selected )
 			++row;
+
 		const auto last   = static_cast< std::int64_t >( m_row_count ) - 1;
 		const auto from   = row < m_row_count ? static_cast< std::int64_t >( row ) : 0;
 		const auto target = std::clamp< std::int64_t >( from + step, 0, last );
+
 		select( m_rows[ static_cast< std::size_t >( target ) ].m_index );
 	}
 
@@ -785,6 +861,7 @@ namespace p2sr::demos {
 			sort_by( shift ? static_cast< sort_t >( m_sort )
 			               : static_cast< sort_t >( ( m_sort + 1 ) % static_cast< std::int32_t >( sort_t::count ) ) );
 			break;
+
 		case ui_key::p:
 			set_pbs_only( !m_pbs_only );
 			break;
@@ -793,7 +870,9 @@ namespace p2sr::demos {
 				m_rename_focus = true;
 				publish( );
 			}
+
 			break;
+
 		case ui_key::enter:
 			play( );
 			break;
@@ -808,7 +887,9 @@ namespace p2sr::demos {
 				cancel_delete( );
 			else
 				close( );
+
 			break;
+
 		default:
 			break;
 		}
@@ -818,15 +899,19 @@ namespace p2sr::demos {
 	// a quick run of selections shows its last map's picture once it settles.
 	void DemosScreen::on_frame( void* context, const frame_event_t& event ) {
 		auto* screen = static_cast< DemosScreen* >( context );
+
 		if( !screen->m_enabled.load( std::memory_order_relaxed ) || map_started( event ) ) {
 			screen->close( );
 			return;
 		}
+
 		// both run every frame: the backdrop's tween and the verification read.
 		const bool backdrop = screen->m_backdrop.tick( event.m_frame_time );
 		const bool stamp    = screen->m_stamp_reader.poll( screen->m_stamp );
+
 		if( stamp )
 			fill_missing_lines( screen->m_stamp );
+
 		if( backdrop || stamp )
 			screen->publish( );
 	}

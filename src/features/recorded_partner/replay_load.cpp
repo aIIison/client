@@ -35,15 +35,21 @@ namespace p2sr::recorded_partner {
 		                   std::vector< partner_signal_t >&            signals ) {
 			std::vector< demos::demo_signal_t > read;
 			demos::read_signals( data, size, read );
+
 			for( const demos::demo_signal_t& one : read ) {
 				vector_t angles{ };
+
 				if( one.m_kind == demos::signal_kind_t::point ) {
 					const demos::demo_usercmd_t* command = demos::usercmd_at( commands, one.m_tick );
+
 					if( !command )
 						continue;
+
 					angles = command->m_command.m_angles;
 				}
+
 				partner_signal_t signal{ one.m_tick, {} };
+
 				if( signal_command( one, slot, angles, signal.m_command ) )
 					signals.push_back( std::move( signal ) );
 			}
@@ -56,19 +62,24 @@ namespace p2sr::recorded_partner {
 			return -1;
 
 		const std::int32_t first = ticks.front( ).m_server;
+
 		if( final_ticks <= 0 )
 			return first;
+
 		const std::int32_t start = ticks.back( ).m_server - demo_tail - final_ticks;
+
 		return guest && start > first + same_run_ticks ? first : std::max( first, start );
 	}
 
 	void to_run_clock( std::vector< demos::demo_usercmd_t >& commands, std::vector< demos::demo_moment_t >& moments,
 	                   std::int32_t lag ) {
 		std::size_t kept{ };
+
 		for( const demos::demo_usercmd_t& command : commands ) {
 			if( command.m_slot == 0 && command.m_command.m_tick > 0 )
 				commands[ kept++ ] = { command.m_command.m_tick + lag, command.m_slot, command.m_command };
 		}
+
 		commands.resize( kept );
 		std::stable_sort( commands.begin( ), commands.end( ),
 		                  []( const demos::demo_usercmd_t& left, const demos::demo_usercmd_t& right ) {
@@ -76,12 +87,15 @@ namespace p2sr::recorded_partner {
 		                  } );
 
 		kept = 0;
+
 		for( demos::demo_moment_t moment : moments ) {
 			if( moment.m_command_tick <= 0 )
 				continue;
+
 			moment.m_tick     = moment.m_command_tick;
 			moments[ kept++ ] = moment;
 		}
+
 		moments.resize( kept );
 		std::stable_sort( moments.begin( ), moments.end( ),
 		                  []( const demos::demo_moment_t& left, const demos::demo_moment_t& right ) {
@@ -100,16 +114,20 @@ namespace p2sr::recorded_partner {
 				for( std::size_t index = 1; index < moments.size( ); ++index ) {
 					const moment_t& from = moments[ index - 1 ];
 					moment_t&       to   = moments[ index ];
+
 					if( to.m_tick < trip - max_step || from.m_tick > trip + max_step || to.m_tick <= from.m_tick )
 						continue;
+
 					const demos::gate_t* entry = nullptr;
 					const demos::gate_t* exit  = nullptr;
+
 					// placed between two packets, a portal is only up at the later.
 					for( const std::int32_t tick : { from.m_tick, to.m_tick } ) {
 						if( !entry )
 							use_distance( gates, tick, raised( from.m_position, middle_height ),
 							              raised( to.m_position, middle_height ), &entry, &exit );
 					}
+
 					if( entry || apart( to.m_position, from.m_position ) >
 					                 jump_reach * static_cast< float >( to.m_tick - from.m_tick ) )
 						mark( from, to, entry, exit );
@@ -138,16 +156,19 @@ namespace p2sr::recorded_partner {
 	bool signal_command( const demos::demo_signal_t& signal, std::int32_t slot, const vector_t& angles,
 	                     std::string& command ) {
 		command.clear( );
+
 		if( ( slot != 0 && slot != 1 ) || !demos::signal_name( signal.m_name ) )
 			return false;
 
 		const int player = slot + 1;
 		char      line[ 512 ];
+
 		switch( signal.m_kind ) {
 		case demos::signal_kind_t::taunt:
 			std::snprintf( line, sizeof( line ), "cmd%d taunt %s", player, signal.m_name );
 			command = line;
 			return true;
+
 		case demos::signal_kind_t::ping:
 			std::snprintf( line, sizeof( line ), "cmd%d signify %s -1 %.2f %.2f %.2f %.2f %.3f %.3f %.3f", player,
 			               signal.m_name, static_cast< double >( signal.m_delay ),
@@ -157,6 +178,7 @@ namespace p2sr::recorded_partner {
 			               static_cast< double >( signal.m_normal.m_y ), static_cast< double >( signal.m_normal.m_z ) );
 			command = line;
 			return true;
+
 		case demos::signal_kind_t::point:
 			break;
 		}
@@ -175,6 +197,7 @@ namespace p2sr::recorded_partner {
 		const double up[ 3 ]{ std::sin( pitch ) * std::cos( yaw ) * side, std::sin( pitch ) * std::sin( yaw ) * side,
 		                      std::cos( pitch ) * side };
 		const char*  partner = player_script( slot );
+
 		std::snprintf( line, sizeof( line ),
 		               "cmd1 script {::p2sr_e<-%s} {::p2sr_s<-p2sr_e.EyePosition()} {::p2sr_a<-Vector(%.2f,%.2f,%.2f)} "
 		               "{::p2sr_b<-Vector(%.2f,%.2f,%.2f)} "
@@ -197,27 +220,34 @@ namespace p2sr::recorded_partner {
 		    R"({EntFireByHandle(p2sr_q,"Kill","",0.1,null,null)})",
 		    signal.m_name );
 		command += line;
+
 		return true;
 	}
 
 	void drops_from( const std::vector< demos::carried_t >& carried, std::vector< partner_drop_t >& drops ) {
 		drops.clear( );
+
 		for( auto one = carried.begin( ); one != carried.end( ); ++one ) {
 			if( one->m_dropped < 0 || one->m_rest <= one->m_held )
 				continue;
+
 			// the path from the last packet in hand: the drop starts after it.
 			const auto from = std::lower_bound(
 			    one->m_path.begin( ), one->m_path.end( ), one->m_held,
 			    []( const demos::demo_moment_t& point, std::int32_t tick ) { return point.m_tick < tick; } );
+
 			if( from == one->m_path.end( ) || one->m_path.back( ).m_tick <= one->m_held )
 				continue;
+
 			// its rest is compared before the run's player takes it again.
 			std::int32_t check  = one->m_rest + rest_check_ticks;
 			const auto   picked = std::find_if( one + 1, carried.end( ), [ one ]( const demos::carried_t& next ) {
                 return next.m_entity == one->m_entity;
             } );
+
 			if( picked != carried.end( ) )
 				check = std::max( one->m_rest + 1, std::min( check, picked->m_picked - pickup_margin ) );
+
 			partner_drop_t drop{ one->m_entity, one->m_held + 1, one->m_rest, check, { from, one->m_path.end( ) } };
 			drops.push_back( std::move( drop ) );
 		}
@@ -225,6 +255,7 @@ namespace p2sr::recorded_partner {
 
 	void held_from( const std::vector< demos::carried_t >& carried, std::vector< partner_held_t >& held ) {
 		held.clear( );
+
 		for( const demos::carried_t& one : carried ) {
 			partner_held_t span{ one.m_entity,
 			                     one.m_picked,
@@ -234,10 +265,12 @@ namespace p2sr::recorded_partner {
 			span.m_coming  = one.m_coming;
 			span.m_guessed = one.m_guessed;
 			copy_text( span.m_name, sizeof( span.m_name ), one.m_name );
+
 			for( const demos::demo_moment_t& point : one.m_path ) {
 				if( point.m_tick <= one.m_held )
 					span.m_path.push_back( point );
 			}
+
 			if( !span.m_path.empty( ) )
 				held.push_back( std::move( span ) );
 		}
@@ -248,11 +281,13 @@ namespace p2sr::recorded_partner {
 		bool on_held( const std::vector< partner_held_t >& held, const demos::laser_strike_t& strike ) noexcept {
 			for( const partner_held_t& span : held ) {
 				path_t object{ };
+
 				if( !span.m_guessed && strike.m_tick >= span.m_from && strike.m_tick <= span.m_to &&
 				    path_at( span.m_path, strike.m_tick, object ) &&
 				    apart( object.m_position, strike.m_end ) <= laser_reach )
 					return true;
 			}
+
 			return false;
 		}
 	}
@@ -271,12 +306,16 @@ namespace p2sr::recorded_partner {
 	void guess_held_path( const std::vector< demos::demo_moment_t >& moments, demos::carried_t& carried ) {
 		if( !carried.m_path.empty( ) )
 			return;
+
 		carried.m_guessed = true;
+
 		for( const demos::demo_moment_t& moment : moments ) {
 			if( moment.m_tick < carried.m_picked || moment.m_tick > carried.m_held )
 				continue;
+
 			const vector_t       forward = forward_of( moment.m_angles );
 			demos::demo_moment_t point{ };
+
 			point.m_tick         = moment.m_tick;
 			point.m_command_tick = moment.m_tick;
 			point.m_position     = { moment.m_position.m_x + forward.m_x * held_distance,
@@ -290,10 +329,12 @@ namespace p2sr::recorded_partner {
 	bool read_replay( const std::uint8_t* data, std::size_t size, std::int32_t slot, std::int32_t final_ticks,
 	                  replay_demo_t& demo ) {
 		demos::demo_header_t header{ };
+
 		if( demos::parse_header( data, size, header ) ) {
 			copy_text( demo.m_runner, sizeof( demo.m_runner ), header.m_client );
 			copy_text( demo.m_map, sizeof( demo.m_map ), header.m_map );
 		}
+
 		demo.m_robot = demos::recorded_robot( data, size );
 
 		std::vector< demos::server_tick_t > ticks;
@@ -302,6 +343,7 @@ namespace p2sr::recorded_partner {
 		demos::read_server_ticks( data, size, ticks );
 		demos::read_runner( data, size, demo.m_runner_states );
 		demo.m_lag = demos::command_lag( demo.m_commands, ticks );
+
 		if( demo.m_lag > 0 ) {
 			demos::read_server_ticks( data, size, demo.m_packets, true );
 			demos::take_server_ticks( demo.m_moments, demo.m_packets );
@@ -318,8 +360,10 @@ namespace p2sr::recorded_partner {
 		std::vector< demos::carried_t > carried;
 		demos::read_carried( data, size, carried, &demo.m_taken, &demo.m_objects );
 		falls_from( demo.m_objects, { }, demo.m_falls );
+
 		for( demos::carried_t& one : carried )
 			guess_held_path( demo.m_moments, one );
+
 		drops_from( carried, demo.m_drops );
 		held_from( carried, demo.m_held );
 
@@ -329,6 +373,7 @@ namespace p2sr::recorded_partner {
 		demos::read_laser_strikes( data, size, demo.m_strikes );
 		demos::read_presses( data, size, demo.m_presses );
 		outcomes_from( demo, nullptr, demo.m_outcomes );
+
 		return !demo.m_commands.empty( ) && !demo.m_moments.empty( ) && demo.m_run_start >= 0;
 	}
 
@@ -347,6 +392,7 @@ namespace p2sr::recorded_partner {
 		demo.m_timer_seen   = other_seen;
 		demo.m_run_start    = other_start;
 		demo.m_shared_timer = true;
+
 		return true;
 	}
 
@@ -357,6 +403,7 @@ namespace p2sr::recorded_partner {
 
 		std::vector< demos::runner_state_t > states;
 		demos::read_runner( other, size, states );
+
 		return take_timer( demos::timer_start_tick( states, 1.0f / ticks_per_second ), demos::timer_last_tick( states ),
 		                   demos::last_server_tick( other, size ), demo );
 	}
@@ -364,22 +411,27 @@ namespace p2sr::recorded_partner {
 	bool share_gates( const std::uint8_t* other, std::size_t size, replay_demo_t& demo ) {
 		std::vector< demos::gate_change_t > changes;
 		const robot_t                       robot = demos::recorded_robot( other, size );
+
 		if( !same_run( demos::last_server_tick( other, size ), demo.m_last_server ) ||
 		    !demos::read_gate_changes( other, size, seen_by( robot ), changes ) )
 			return false;
 
 		demos::merge_changes( demo.m_gate_changes, changes );
 		demo.m_gates = demos::gates_from( demo.m_gate_changes );
+
 		// its own robot's bridges and funnels, which its demo always has in view.
 		std::vector< demos::carrier_use_t > carriers;
 		std::vector< demos::bridge_box_t >  bridges;
+
 		if( demos::read_carriers( other, size, carriers, bridges ) ) {
 			demos::take_carriers( demo.m_carriers, carriers, portal_owner( robot ) );
 			demo.m_bridges.insert( demo.m_bridges.end( ), bridges.begin( ), bridges.end( ) );
 		}
+
 		std::vector< demos::laser_strike_t > strikes;
 		demos::read_laser_strikes( other, size, strikes );
 		demo.m_strikes.insert( demo.m_strikes.end( ), strikes.begin( ), strikes.end( ) );
+
 		return true;
 	}
 
@@ -402,7 +454,9 @@ namespace p2sr::recorded_partner {
 		// its own track of the runner.
 		void take_other( const std::string& other, robot_t runner, replay_demo_t& demo, run_tracks_t& tracks ) {
 			share_timer( data_of( other ), other.size( ), demo );
+
 			demos::robot_track_t own;
+
 			if( share_gates( data_of( other ), other.size( ), demo ) &&
 			    demos::read_robot_track( data_of( other ), other.size( ), runner, own ) ) {
 				demos::continue_track( own, tracks.m_runner );
@@ -410,9 +464,11 @@ namespace p2sr::recorded_partner {
 				tracks.m_runner     = std::move( own );
 				tracks.m_has_runner = true;
 			}
+
 			// of the two, the guest is the one whose ground the host saw better.
 			if( demo.m_lag > 0 )
 				demos::read_robot_track( data_of( other ), other.size( ), demo.m_robot, tracks.m_host_view );
+
 			share_outcomes( data_of( other ), other.size( ), demo );
 		}
 
@@ -420,8 +476,10 @@ namespace p2sr::recorded_partner {
 		void take_tracks( replay_demo_t& demo, run_tracks_t& tracks ) {
 			if( tracks.m_has_partner )
 				mark_trips( demo.m_moments, tracks.m_partner.m_trips, demo.m_gates );
+
 			if( tracks.m_has_runner )
 				mark_trips( tracks.m_runner, demo.m_gates );
+
 			demo.m_deaths = tracks.m_partner.m_deaths;
 			strikes_on_held( demo.m_strikes, demo.m_held );
 			demos::take_grounds( demo.m_lag > 0 ? tracks.m_partner : tracks.m_runner,
@@ -444,47 +502,59 @@ namespace p2sr::recorded_partner {
 	bool Replay::read_run( const std::string& path, std::int32_t slot, std::int32_t final_ticks,
 	                       const std::string& other, const std::string& game_root ) {
 		std::string bytes;
+
 		if( !read_file( path, bytes, max_demo_bytes ) ||
 		    !read_replay( data_of( bytes ), bytes.size( ), slot, final_ticks, m_load ) )
 			return false;
 
 		const robot_t runner = m_load.m_robot == robot_t::blue ? robot_t::orange : robot_t::blue;
 		run_tracks_t  tracks;
+
 		tracks.m_has_partner = demos::read_robot_track( data_of( bytes ), bytes.size( ), m_load.m_robot,
 		                                                tracks.m_partner );
 		tracks.m_has_runner  = demos::read_robot_track( data_of( bytes ), bytes.size( ), runner, tracks.m_runner );
+
 		if( !other.empty( ) && read_file( other, bytes, max_demo_bytes ) )
 			take_other( bytes, runner, m_load, tracks );
 
 		demos::map_io_t        map_io;
 		const std::string      map = game_root.empty( ) ? std::string{ } : demos::map_file( game_root, m_load.m_map );
 		const demos::map_io_t* io  = !map.empty( ) && demos::read_map_io( map, map_io ) ? &map_io : nullptr;
+
 		take_tracks( m_load, tracks );
 
 		const demos::robot_track_t* runner_track = tracks.m_has_runner ? &tracks.m_runner : nullptr;
+
 		if( tracks.m_has_partner )
 			build_body( m_load, tracks.m_partner, runner_track );
+
 		build_links( m_load, io, runner_track, tracks.m_has_partner ? &tracks.m_partner : nullptr );
 
 		// what the runner uses of the partner's, and what it does about it (Rule 5).
 		std::vector< untied_t > untied;
+
 		if( tracks.m_has_partner && tracks.m_has_runner )
 			build_relations( m_load, io, tracks.m_runner, tracks.m_partner, &untied );
+
 		for( const untied_t& one : untied )
 			console_detail( "[p2sr] %s: no tie for the runner's touch of its %s at run tick %d: %s\n", m_name,
 			                thing_kind_name( one.m_touch.m_kind ), one.m_touch.m_first, one.m_why );
+
 		return true;
 	}
 
 	bool Replay::take( ) {
 		m_loader.join( );
 		m_loaded.store( false, std::memory_order_relaxed );
+
 		if( !m_load_ok ) {
 			m_load = { };
 			return false;
 		}
+
 		use( m_load, m_slot );
 		m_load = { };
+
 		return true;
 	}
 
@@ -505,6 +575,7 @@ namespace p2sr::recorded_partner {
 	void Replay::join_loader( ) {
 		if( m_loader.joinable( ) )
 			m_loader.join( );
+
 		m_loaded.store( false, std::memory_order_relaxed );
 		m_load = { };
 	}

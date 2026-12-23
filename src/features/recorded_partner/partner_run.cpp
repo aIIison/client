@@ -27,11 +27,13 @@ namespace p2sr::recorded_partner {
 	demo_state_t RecordedPartner::demo( const char* map ) const {
 		if( !m_installed || !map )
 			return demo_state_t::unknown;
+
 		if( m_fetching && std::strcmp( m_map, map ) != 0 )
 			return demo_state_t::unknown;
 
 		char         path[ 512 ];
 		std::int32_t ticks{ };
+
 		return m_sources.m_demo( m_sources.m_context, map, partner_robot( ), path, sizeof( path ), &ticks );
 	}
 }

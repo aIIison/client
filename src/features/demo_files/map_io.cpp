@@ -35,13 +35,17 @@ namespace p2sr::demos {
 			std::string parts[ 5 ];
 			std::size_t count{ };
 			std::size_t from{ };
+
 			while( count < 5 ) {
 				const std::size_t at = value.find( separator, from );
 				parts[ count++ ]     = value.substr( from, at == std::string::npos ? std::string::npos : at - from );
+
 				if( at == std::string::npos )
 					break;
+
 				from = at + 1;
 			}
+
 			if( count < 4 || parts[ 0 ].empty( ) || parts[ 1 ].empty( ) )
 				return false;
 
@@ -51,19 +55,24 @@ namespace p2sr::demos {
 			output.m_parameter = parts[ 2 ];
 			output.m_delay     = decimal( parts[ 3 ] );
 			output.m_times     = count == 5 ? std::atoi( parts[ 4 ].c_str( ) ) : -1;
+
 			return true;
 		}
 
 		vector_t read_vector( const std::string& text ) {
 			float       axes[ 3 ]{ };
 			std::size_t from{ };
+
 			for( float& axis : axes ) {
 				const std::size_t at = text.find( ' ', from );
 				axis = decimal( text.substr( from, at == std::string::npos ? std::string::npos : at - from ) );
+
 				if( at == std::string::npos )
 					break;
+
 				from = at + 1;
 			}
+
 			return { axes[ 0 ], axes[ 1 ], axes[ 2 ] };
 		}
 
@@ -85,16 +94,20 @@ namespace p2sr::demos {
 			                        ( model.m_maxs.m_z - model.m_mins.m_z ) * 0.5f };
 			const float  at[ 3 ]{ origin.m_x, origin.m_y, origin.m_z };
 			float        low[ 3 ], high[ 3 ];
+
 			for( int axis = 0; axis < 3; ++axis ) {
 				float center = at[ axis ], reach{ };
+
 				for( int from = 0; from < 3; ++from ) {
 					center += turn.m_rows[ axis ][ from ] * middle[ from ];
 					reach += std::fabs( turn.m_rows[ axis ][ from ] ) * half[ from ];
 				}
+
 				// a quarter turn's sine and cosine aren't exact: keep the map's whole units.
 				low[ axis ]  = std::round( ( center - reach ) * 100.0f ) / 100.0f;
 				high[ axis ] = std::round( ( center + reach ) * 100.0f ) / 100.0f;
 			}
+
 			mins = { low[ 0 ], low[ 1 ], low[ 2 ] };
 			maxs = { high[ 0 ], high[ 1 ], high[ 2 ] };
 		}
@@ -105,6 +118,7 @@ namespace p2sr::demos {
 		const float     sp = std::sin( angles.m_x * radians ), cp = std::cos( angles.m_x * radians );
 		const float     sy = std::sin( angles.m_y * radians ), cy = std::cos( angles.m_y * radians );
 		const float     sr = std::sin( angles.m_z * radians ), cr = std::cos( angles.m_z * radians );
+
 		return { { { cp * cy, sr * sp * cy - cr * sy, cr * sp * cy + sr * sy },
 		           { cp * sy, sr * sp * sy + cr * cy, cr * sp * sy - sr * cy },
 		           { -sp, sr * cp, cr * cp } } };
@@ -133,10 +147,13 @@ namespace p2sr::demos {
 				    m_at + 1 < m_size
 				        ? static_cast< std::size_t >( std::find( m_text + m_at + 1, m_text + m_size, '"' ) - m_text )
 				        : m_size;
+
 				if( end >= m_size )
 					return false;
+
 				out.assign( m_text + m_at + 1, end - m_at - 1 );
 				m_at = end + 1;
+
 				return true;
 			}
 		};
@@ -145,6 +162,7 @@ namespace p2sr::demos {
 		void take_key( const std::string& key, const std::string& value, map_io_entity_t& entity, std::int32_t& model,
 		               std::vector< map_io_output_t >& outputs ) {
 			map_io_output_t output;
+
 			if( same( key, "classname" ) )
 				entity.m_class_name = value;
 			else if( same( key, "targetname" ) )
@@ -171,19 +189,26 @@ namespace p2sr::demos {
 		                  std::vector< map_io_output_t >& outputs ) {
 			std::string key;
 			std::string value;
+
 			while( true ) {
 				reader.skip( );
+
 				if( reader.ended( ) )
 					return false;
+
 				if( reader.m_text[ reader.m_at ] == '}' ) {
 					++reader.m_at;
 					return true;
 				}
+
 				if( reader.m_text[ reader.m_at ] == '{' || !reader.quoted( key ) )
 					return false;
+
 				reader.skip( );
+
 				if( reader.m_at >= reader.m_size || reader.m_text[ reader.m_at ] != '"' || !reader.quoted( value ) )
 					return false;
+
 				take_key( key, value, entity, model, outputs );
 			}
 		}
@@ -192,21 +217,28 @@ namespace p2sr::demos {
 	bool parse_map_io( const char* text, std::size_t size, const std::vector< map_model_t >& models, map_io_t& map ) {
 		map.m_entities.clear( );
 		map.m_outputs.clear( );
+
 		if( !text )
 			return false;
 
 		lump_reader_t reader{ text, size, 0 };
+
 		while( true ) {
 			reader.skip( );
+
 			if( reader.ended( ) )
 				return true;
+
 			if( text[ reader.m_at ] != '{' )
 				return false;
+
 			++reader.m_at;
 
 			map_io_entity_t entity{ };
 			entity.m_first_output = map.m_outputs.size( );
-			std::int32_t model    = -1;
+
+			std::int32_t model = -1;
+
 			if( !read_entity( reader, entity, model, map.m_outputs ) )
 				return false;
 
@@ -216,6 +248,7 @@ namespace p2sr::demos {
 				place_model( models[ static_cast< std::size_t >( model ) ], entity.m_origin,
 				             angles ? read_vector( *angles ) : vector_t{ }, entity.m_mins, entity.m_maxs );
 			}
+
 			entity.m_output_count = map.m_outputs.size( ) - entity.m_first_output;
 			map.m_entities.push_back( std::move( entity ) );
 		}
@@ -226,6 +259,7 @@ namespace p2sr::demos {
 			if( same( name, key ) )
 				return &value;
 		}
+
 		return nullptr;
 	}
 
@@ -233,9 +267,12 @@ namespace p2sr::demos {
 		// a compressed lump (its size before compression set) isn't read.
 		bool read_lump( std::ifstream& file, const std::uint32_t* header, std::size_t index, std::string& out ) {
 			const std::uint32_t* entry = header + 2 + index * 4;
+
 			if( entry[ 1 ] > max_lump || entry[ 3 ] != 0 )
 				return false;
+
 			out.resize( entry[ 1 ] );
+
 			return entry[ 1 ] == 0 || ( file.seekg( entry[ 0 ] ) &&
 			                            file.read( out.data( ), static_cast< std::streamsize >( out.size( ) ) ) );
 		}
@@ -244,17 +281,21 @@ namespace p2sr::demos {
 	bool read_map_io( const std::string& path, map_io_t& map ) {
 		map.m_entities.clear( );
 		map.m_outputs.clear( );
+
 		std::ifstream file( std::filesystem::u8path( path ), std::ios::binary );
 		std::uint32_t header[ 2 + lump_count * 4 ]{ };
+
 		if( !file.read( reinterpret_cast< char* >( header ), sizeof( header ) ) || header[ 0 ] != bsp_ident )
 			return false;
 
 		std::string entities;
 		std::string models;
+
 		if( !read_lump( file, header, lump_entities, entities ) || !read_lump( file, header, lump_models, models ) )
 			return false;
 
 		std::vector< map_model_t > boxes( models.size( ) / model_size );
+
 		for( std::size_t index = 0; index < boxes.size( ); ++index ) {
 			std::memcpy( &boxes[ index ].m_mins, models.data( ) + index * model_size, sizeof( vector_t ) );
 			std::memcpy( &boxes[ index ].m_maxs, models.data( ) + index * model_size + sizeof( vector_t ),
@@ -273,6 +314,7 @@ namespace p2sr::demos {
 			const std::filesystem::path file = std::filesystem::u8path( game_root ) / folder / "maps" /
 			                                   ( std::string{ map } + ".bsp" );
 			std::error_code error;
+
 			if( std::filesystem::is_regular_file( file, error ) )
 				return file.u8string( );
 		}
@@ -286,6 +328,7 @@ namespace p2sr::demos {
 			if( equal_without_case( class_name, button ) )
 				return true;
 		}
+
 		return false;
 	}
 }

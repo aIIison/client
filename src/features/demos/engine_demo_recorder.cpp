@@ -12,8 +12,10 @@ namespace p2sr::demos {
 
 		std::error_code error;
 		std::filesystem::create_directories( std::filesystem::u8path( m_folder ), error );
+
 		// one kind of separator, the OS's own.
 		const std::string path = ( std::filesystem::u8path( m_folder ) / name ).make_preferred( ).u8string( );
+
 		return m_engine->start_recording( path.c_str( ) );
 	}
 
@@ -61,6 +63,7 @@ namespace p2sr::demos {
 	void EngineDemoRecorder::file_closed( const char* path, bool continues ) const {
 		if( m_stamps.m_closed )
 			m_stamps.m_closed( m_stamps.m_context, path, continues );
+
 		if( m_closed )
 			m_closed( m_closed_context, path, continues );
 	}

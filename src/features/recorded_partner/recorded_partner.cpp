@@ -30,6 +30,7 @@ namespace p2sr::recorded_partner {
 				wait = partner_sync::wait_t::pass;
 				return true;
 			}
+
 			switch( link.m_kind ) {
 			case link_kind_t::portal:
 				wait = partner_sync::wait_t::portal;
@@ -38,6 +39,7 @@ namespace p2sr::recorded_partner {
 				wait = link.m_gates[ 0 ].m_kind == demos::gate_kind_t::fizzler ? partner_sync::wait_t::fizzler
 				                                                               : partner_sync::wait_t::bridge;
 				return true;
+
 			case link_kind_t::press:
 				wait = partner_sync::wait_t::press;
 				return true;
@@ -48,6 +50,7 @@ namespace p2sr::recorded_partner {
 				wait = partner_sync::wait_t::gel;
 				return true;
 			}
+
 			return false;
 		}
 
@@ -75,6 +78,7 @@ namespace p2sr::recorded_partner {
 			case body_reason_t::sync:
 				return partner_sync::wait_t::jump;
 			}
+
 			return partner_sync::wait_t::portal;
 		}
 
@@ -110,23 +114,27 @@ namespace p2sr::recorded_partner {
 		                     "adaptive" };
 		info.m_choices      = timings;
 		info.m_choice_count = std::size( timings );
+
 		return info;
 	}
 
 	setting_id_t RecordedPartner::find_or_add( const setting_info_t& info ) {
 		Config&            config  = *m_sources.m_config;
 		const setting_id_t setting = config.find( info.m_name );
+
 		return setting != invalid_setting ? setting : config.add( info );
 	}
 
 	bool RecordedPartner::install( const sources_t& sources ) {
 		remove( );
+
 		if( !sources.m_events || !sources.m_config || !sources.m_demo || !sources.m_set_source || !sources.m_teleport ||
 		    !sources.m_run || !sources.m_place || !sources.m_start )
 			return false;
 
 		m_sources = sources;
 		m_replay.set_sources( replay_sources( sources ), "recorded_partner" );
+
 		setting_info_t robot{ robot_setting,
 		                      "client",
 		                      "Practice",
@@ -159,16 +167,21 @@ namespace p2sr::recorded_partner {
 		                events.add_listener< cm_timer_start_event_t >( &on_timer_start, this ) &&
 		                events.add_listener< entity_input_event_t >( &on_input, this ) &&
 		                events.add_listener< cm_timer_stop_event_t >( &on_timer_stop, this );
+
 		m_installed = ok;
+
 		if( !ok )
 			remove( );
+
 		return ok;
 	}
 
 	void RecordedPartner::remove( ) {
 		stop( );
+
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
+
 		m_installed = false;
 		m_sources   = { };
 		m_replay.set_sources( { }, "recorded_partner" );
@@ -176,6 +189,7 @@ namespace p2sr::recorded_partner {
 
 	void RecordedPartner::set_enabled( bool enabled ) {
 		m_enabled = enabled;
+
 		if( !enabled )
 			stop( );
 	}
@@ -186,6 +200,7 @@ namespace p2sr::recorded_partner {
 
 		stop( );
 		m_session = true;
+
 		return arm_map( map );
 	}
 
@@ -198,6 +213,7 @@ namespace p2sr::recorded_partner {
 		m_fetching = true;
 		m_replay.set_slot( robot_slot( m_robot ) );
 		fetch( );
+
 		return true;
 	}
 
@@ -232,6 +248,7 @@ namespace p2sr::recorded_partner {
 		run_start    = m_replay.demo( ).m_run_start;
 		timer_seen   = m_replay.demo( ).m_timer_seen;
 		last_command = m_replay.last_command( );
+
 		return true;
 	}
 
@@ -242,17 +259,21 @@ namespace p2sr::recorded_partner {
 	void RecordedPartner::name_partner( ) {
 		if( !m_sources.m_name || m_replay.start_tick( ) < 0 || !m_replay.ready( ) )
 			return;
+
 		const char* runner = m_replay.demo( ).m_runner;
+
 		if( m_robot != robot_t::orange || !runner[ 0 ] ) {
 			unname( );
 			return;
 		}
+
 		m_named = m_sources.m_name( m_sources.m_context, runner ) || m_named;
 	}
 
 	void RecordedPartner::unname( ) {
 		if( m_named && m_sources.m_name )
 			m_sources.m_name( m_sources.m_context, nullptr );
+
 		m_named = false;
 	}
 
@@ -265,15 +286,19 @@ namespace p2sr::recorded_partner {
 	// either robot: each line once a wait.
 	void RecordedPartner::chat( partner_sync::wait_t wait, bool fell ) {
 		char text[ 160 ];
+
 		if( !m_lines.say( m_replay.demo( ).m_runner, wait, fell, text, sizeof( text ) ) )
 			return;
+
 		console_print( "[p2sr] recorded_partner: says \"%s\"\n", text );
+
 		if( m_sources.m_chat )
 			m_sources.m_chat( m_sources.m_context, slot( ) + 1, text );
 	}
 
 	void RecordedPartner::say( const char* text ) {
 		console_print( "[p2sr] recorded_partner: %s\n", text );
+
 		if( m_sources.m_toast )
 			m_sources.m_toast( m_sources.m_context, text );
 	}
@@ -282,13 +307,16 @@ namespace p2sr::recorded_partner {
 	// it on a thread of its own.
 	void RecordedPartner::fetch( ) {
 		char path[ 512 ];
+
 		if( !m_demo_path.empty( ) ) {
 			fetch_other( );
 			return;
 		}
+
 		std::int32_t       ticks{ };
 		const demo_state_t state = m_sources.m_demo( m_sources.m_context, m_map, m_robot, path, sizeof( path ),
 		                                             &ticks );
+
 		switch( state ) {
 		case demo_state_t::unknown:
 		case demo_state_t::downloading:
@@ -298,11 +326,13 @@ namespace p2sr::recorded_partner {
 			m_fetching = false;
 			unname( );
 			return;
+
 		case demo_state_t::failed:
 			say( "The partner's demo couldn't be downloaded, so there is no recorded partner" );
 			m_fetching = false;
 			unname( );
 			return;
+
 		case demo_state_t::ready:
 			break;
 		}
@@ -320,6 +350,7 @@ namespace p2sr::recorded_partner {
 		char               path[ 512 ];
 		const robot_t      other = m_robot == robot_t::blue ? robot_t::orange : robot_t::blue;
 		const demo_state_t state = m_sources.m_demo( m_sources.m_context, m_map, other, path, sizeof( path ), nullptr );
+
 		if( state == demo_state_t::unknown || state == demo_state_t::downloading )
 			return;
 
@@ -354,16 +385,19 @@ namespace p2sr::recorded_partner {
 		                demo.m_lag < 0 ? " (no packet tells)" : "", demo.m_signals.size( ), demo.m_drops.size( ),
 		                m_demo_ticks );
 		console_detail( "[p2sr] recorded_partner: its track has %zu links\n", demo.m_links.size( ) );
+
 		for( const link_t& link : demo.m_links )
 			console_detail(
 			    "[p2sr] recorded_partner: %s %s link: made %d, used %d, blocks at %d (loiters from %d), lag %d (%s)\n",
 			    link_kind_name( link.m_kind ), link_side_name( link.m_side ), link.m_made, link.m_used, link.m_block,
 			    link.m_loiter, link.m_lag, link.m_gates[ 0 ].m_name[ 0 ] ? link.m_gates[ 0 ].m_name : link.m_target );
+
 		for( const tie_t& tie : demo.m_ties )
 			console_detail( "[p2sr] recorded_partner: %s tie on its %s: made %d, touched from %d to %d, ended %d, "
 			                "holds it from %d to %d\n",
 			                tie_kind_name( tie.m_kind ), thing_kind_name( tie.m_touch.m_kind ), tie.m_touch.m_made,
 			                tie.m_touch.m_first, tie.m_touch.m_last, tie.m_touch.m_end, tie.m_block, last_held( tie ) );
+
 		name_partner( );
 	}
 
@@ -380,20 +414,28 @@ namespace p2sr::recorded_partner {
 		const std::vector< link_state_t >& states  = m_replay.link_states( );
 		const std::int32_t                 blocked = m_replay.blocked_link( );
 		partner_sync::wait_t               wait{ };
+
 		if( m_wait_link >= 0 && m_wait_link != blocked ) {
 			const auto ended = static_cast< std::size_t >( m_wait_link );
+
 			if( ended < links.size( ) && states[ ended ].m_free && sync_wait( links[ ended ], wait ) )
 				sync( { partner_sync::kind_t::waited, states[ ended ].m_blocked, ours, wait } );
+
 			m_wait_link  = -1;
 			m_stand_cued = body_reason_t::none;
 		}
+
 		if( blocked < 0 )
 			return;
-		m_wait_link             = blocked;
+
+		m_wait_link = blocked;
+
 		const link_state_t& now = states[ static_cast< std::size_t >( blocked ) ];
+
 		if( m_stand_cued != body_reason_t::none || blocked == m_cued || now.m_blocked < cue_after ||
 		    !sync_wait( links[ static_cast< std::size_t >( blocked ) ], wait ) )
 			return;
+
 		m_cued = blocked;
 		chat( wait, false );
 	}
@@ -403,20 +445,25 @@ namespace p2sr::recorded_partner {
 	// it goes on (a link's wait is cue_wait's).
 	void RecordedPartner::cue_stand( std::int32_t ours ) {
 		const body_reason_t reason = m_replay.stand( );
+
 		// walking isn't waiting.
 		if( reason == body_reason_t::none || reason == body_reason_t::aside ) {
 			if( m_stand_cued != body_reason_t::none )
 				sync( { partner_sync::kind_t::waited, m_replay.stood( ), ours, stand_wait( m_stand_cued ) } );
+
 			m_stand_cued = body_reason_t::none;
 			return;
 		}
+
 		const bool         fell    = m_replay.fell( ) != body_reason_t::none;
 		const std::int32_t blocked = m_replay.blocked_link( );
 		const std::int32_t stood   = blocked >= 0
 		                                 ? m_replay.link_states( )[ static_cast< std::size_t >( blocked ) ].m_blocked
 		                                 : m_replay.stood( );
+
 		if( ( reason == m_stand_cued && fell == m_fell_cued ) || stood < partner_sync::min_wait_ticks )
 			return;
+
 		m_stand_cued = reason;
 		m_fell_cued  = fell;
 		chat( stand_wait( reason ), fell );
@@ -443,8 +490,10 @@ namespace p2sr::recorded_partner {
 	void RecordedPartner::savestate_done( bool load, std::size_t slot, bool ok ) {
 		if( !ok || slot < 1 || slot > std::size( m_saved ) )
 			return;
+
 		clock_save_t& kept = m_saved[ slot - 1 ];
 		char*         map  = m_saved_map[ slot - 1 ];
+
 		if( !load ) {
 			if( armed( ) && m_replay.ready( ) ) {
 				m_replay.save_clock( kept );
@@ -452,8 +501,10 @@ namespace p2sr::recorded_partner {
 			} else {
 				kept = { };
 			}
+
 			return;
 		}
+
 		if( armed( ) && m_replay.ready( ) && kept.m_kept && std::strcmp( map, m_map ) == 0 ) {
 			m_replay.load_clock( kept );
 			m_cued = m_wait_link = -1;
@@ -467,12 +518,15 @@ namespace p2sr::recorded_partner {
 	void RecordedPartner::on_map_loaded( void* context, const map_loaded_event_t& event ) {
 		auto& partner          = *static_cast< RecordedPartner* >( context );
 		partner.m_left_to_menu = false;
+
 		if( !partner.m_session )
 			return;
+
 		if( !partner_map( event.m_map ) ) {
 			partner.stop( );
 			return;
 		}
+
 		if( std::strcmp( event.m_map, partner.m_map ) == 0 )
 			return;
 
@@ -484,6 +538,7 @@ namespace p2sr::recorded_partner {
 	// player takes the other robot (a map load gives the first one back).
 	void RecordedPartner::on_level_start( void* context, const level_start_event_t& event ) {
 		auto& partner = *static_cast< RecordedPartner* >( context );
+
 		if( !partner.armed( ) || !event.m_map || std::strcmp( event.m_map, partner.m_map ) != 0 )
 			return;
 
@@ -495,9 +550,12 @@ namespace p2sr::recorded_partner {
 		partner.m_rewound                    = false;
 		partner.m_lines.clear( );
 		partner.sync( { partner_sync::kind_t::level } );
+
 		if( partner.m_robot == robot_t::blue )
 			partner.m_sources.m_run( partner.m_sources.m_context, "p2sr_switch_robot" );
+
 		partner.m_replay.set_exact( partner.is_exact( ) );
+
 		if( !partner.m_replay.start( partner.m_sources.m_run_start_waits &&
 		                                     partner.m_sources.m_run_start_waits( partner.m_sources.m_context )
 		                                 ? starts_later
@@ -506,26 +564,31 @@ namespace p2sr::recorded_partner {
 			partner.stop( );
 			return;
 		}
+
 		partner.name_partner( );
 	}
 
 	// the run's time is ours: it starts where our timer starts.
 	void RecordedPartner::on_timer_start( void* context, const cm_timer_start_event_t& event ) {
 		auto& partner = *static_cast< RecordedPartner* >( context );
+
 		if( !partner.armed( ) )
 			return;
+
 		partner.m_replay.timer_started( event.m_tick );
 		partner.m_run_origin = event.m_tick;
 	}
 
 	void RecordedPartner::on_mode( void* context, const mode_changed_event_t& event ) {
 		auto& partner = *static_cast< RecordedPartner* >( context );
+
 		if( event.m_mode != run_mode_t::practice )
 			partner.stop( );
 	}
 
 	void RecordedPartner::on_frame( void* context, const frame_event_t& event ) {
 		auto& partner = *static_cast< RecordedPartner* >( context );
+
 		if( partner.m_session && event.m_state )
 			partner.frame( *event.m_state, event.m_frame_time );
 	}
@@ -535,19 +598,24 @@ namespace p2sr::recorded_partner {
 	// goes on a little past the finish).
 	void RecordedPartner::on_timer_stop( void* context, const cm_timer_stop_event_t& event ) {
 		auto& partner = *static_cast< RecordedPartner* >( context );
+
 		if( partner.armed( ) && event.m_finished && !partner.m_end_said && partner.m_replay.waited( ) > 0 )
 			partner.say_end( "The run is done" );
 	}
 
 	void RecordedPartner::say_end( const char* first ) {
 		const std::int32_t waited = m_replay.waited( );
+
 		if( m_end_said || waited <= 0 ) {
 			say( first );
 			return;
 		}
+
 		m_end_said = true;
+
 		char time[ 32 ];
 		char text[ 160 ];
+
 		display::format_time( waited, time, sizeof( time ) );
 		std::snprintf( text, sizeof( text ), "%s. The recorded partner waited %s for you", first, time );
 		say( text );
@@ -560,18 +628,22 @@ namespace p2sr::recorded_partner {
 			    into );
 			return false;
 		}
+
 		const std::int32_t tick = m_replay.demo( ).m_run_start + into;
 		m_replay.hold( tick, ticks );
 		console_print( "[p2sr] recorded_partner: waits %d ticks at run tick %d (%d into the run), for a test\n", ticks,
 		               tick, into );
+
 		return true;
 	}
 
 	// one of its run's outcomes happened in our game.
 	void RecordedPartner::on_input( void* context, const entity_input_event_t& event ) {
 		auto& partner = *static_cast< RecordedPartner* >( context );
+
 		if( !partner.armed( ) || !event.m_target_name || !event.m_class_name || !event.m_input_name )
 			return;
+
 		const char* parameter = event.m_parameter ? event.m_parameter : "";
 		partner.m_replay.heard( event.m_target_name, event.m_input_name, parameter, event.m_tick );
 	}
@@ -580,6 +652,7 @@ namespace p2sr::recorded_partner {
 	// player's, for the links and ties on them.
 	void RecordedPartner::on_portal( void* context, const portal_placed_event_t& event ) {
 		auto& partner = *static_cast< RecordedPartner* >( context );
+
 		if( partner.armed( ) )
 			partner.m_replay.portal( event );
 	}
@@ -594,6 +667,7 @@ namespace p2sr::recorded_partner {
 			m_left_to_menu = true;
 			return;
 		}
+
 		// You play changed: this chamber starts again with the robots swapped.
 		// compared here, so a change taken back before this frame starts nothing.
 		if( m_robot != partner_robot( ) && !state.m_loading && partner_map( state.m_map ) &&
@@ -602,36 +676,48 @@ namespace p2sr::recorded_partner {
 			m_sources.m_start( m_sources.m_context, state.m_map );
 			return;
 		}
+
 		if( m_fetching )
 			fetch( );
+
 		if( m_replay.done( ) )
 			take_loaded( );
+
 		if( !armed( ) )
 			return;
 
 		if( m_sources.m_timer_ticks )
 			m_replay.timer_ticks( state.m_tick, m_sources.m_timer_ticks( m_sources.m_context ) );
+
 		// Partner timing, for the next level start.
 		m_replay.set_exact( is_exact( ) );
 		m_replay.watch( state.m_player );
+
 		const follow_t did = m_replay.follow( state.m_tick, state.m_partner );
+
 		if( did == follow_t::failed ) {
 			say( "The game refused to place the partner on its run, so there is no recorded partner" );
 			stop( );
 			return;
 		}
+
 		check_view( state, m_replay.view( state.m_tick, frame_time ) );
+
 		// our run's time, as the recording's counts from its start.
 		const std::int32_t ours = state.m_tick - m_run_origin;
+
 		if( m_rewound ) {
 			m_rewound = false;
 			m_lines.clear( );
 			sync( { partner_sync::kind_t::rewind, ours } );
 		}
+
 		if( m_replay.stand( ) != body_reason_t::none || m_replay.blocked_link( ) >= 0 )
 			m_lines.waits( state.m_tick );
+
 		cue_wait( ours );
 		cue_stand( ours );
+
 		if( did == follow_t::ended ) {
 			say_end( "The recorded partner's run has ended" );
 			report_view( );
@@ -645,15 +731,20 @@ namespace p2sr::recorded_partner {
 	void RecordedPartner::check_view( const game_state_t& state, double drawn ) {
 		if( !m_sources.m_client_view || drawn < 0.0 || state.m_tick == m_view_checked )
 			return;
-		m_view_checked                 = state.m_tick;
+
+		m_view_checked = state.m_tick;
+
 		const replay_demo_t& demo      = m_replay.demo( );
 		const std::int32_t   player    = slot( );
 		const double         player_at = static_cast< double >( m_replay.player_tick( state.m_tick ) );
 		vector_t             angles{ };
+
 		if( state.m_partner.m_known )
 			recorded_partner::check_view( m_views[ 0 ], demo, state.m_partner.m_angles, player_at );
+
 		if( m_sources.m_client_view( m_sources.m_context, player, angles ) )
 			recorded_partner::check_view( m_views[ 1 ], demo, angles, drawn );
+
 		if( m_sources.m_sent_eye_angles && m_sources.m_sent_eye_angles( m_sources.m_context, player, angles ) )
 			recorded_partner::check_view( m_views[ 2 ], demo, angles, player_at );
 	}
@@ -662,10 +753,12 @@ namespace p2sr::recorded_partner {
 	void RecordedPartner::report_view( ) {
 		if( m_view_checked < 0 )
 			return;
+
 		print_view_check( "recorded_partner", "its view on the server", m_views[ 0 ] );
 		print_view_check( "recorded_partner", "the client's view of it", m_views[ 1 ] );
 		print_view_check( "recorded_partner", "the eye angles the server sent for it", m_views[ 2 ] );
 		m_view_checked = -1;
+
 		for( view_check_t& check : m_views )
 			check = view_check_t{ };
 	}

@@ -19,6 +19,7 @@ namespace p2sr::demos::signature {
 		[[maybe_unused]] seed_t release_seed( ) noexcept {
 			seed_t                       seed{ };
 			const volatile std::uint8_t* mask = seed_mask.data( );
+
 			for( std::size_t index = 0; index < seed.size( ); ++index )
 				seed[ index ] = static_cast< std::uint8_t >( masked_seed[ index ] ^ mask[ index ] );
 
@@ -29,6 +30,7 @@ namespace p2sr::demos::signature {
 	seed_t development_seed( ) noexcept {
 		Sha256 hash;
 		hash.update( development_text, sizeof( development_text ) - 1 );
+
 		return hash.finish( );
 	}
 
@@ -49,6 +51,7 @@ namespace p2sr::demos::signature {
 			trusted.m_has_release = parse_hex( release_public_key, sizeof( release_public_key ) - 1,
 			                                   trusted.m_release.data( ), trusted.m_release.size( ) );
 			trusted.m_development = public_key( development_seed( ) );
+
 			return trusted;
 		}
 	}
@@ -82,6 +85,7 @@ namespace p2sr::demos::signature {
 			kind = key_kind_t::release;
 			return true;
 		}
+
 		if( ed25519::check( signature, keys.m_development, message, size ) ) {
 			kind = key_kind_t::development;
 			return true;

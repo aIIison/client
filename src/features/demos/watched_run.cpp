@@ -18,6 +18,7 @@
 namespace p2sr::demos {
 	std::string index_name( const char* path, const char* folder ) {
 		const std::size_t length = folder ? std::strlen( folder ) : 0;
+
 		if( !path || length == 0 || !starts_without_case( path, folder, length ) ||
 		    ( path[ length ] != '/' && path[ length ] != '\\' ) )
 			return { };
@@ -35,6 +36,7 @@ namespace p2sr::demos {
 
 	timer::watched_run_t run_times( std::int32_t final_ticks, std::int32_t demo_ticks, bool reset ) noexcept {
 		timer::watched_run_t run{ 0, no_time, nullptr, 0 };
+
 		if( reset )
 			return run;
 
@@ -56,14 +58,18 @@ namespace p2sr::demos {
 		// a start's fields begin with the timer, a split's are the timer, its
 		// index, the run's time, the segment and the name, which may hold spaces.
 		std::size_t count = 0;
+
 		for( const stamp::entry_t& entry : report.m_entries ) {
 			const std::size_t utc = entry.m_value.find( " UTC " );
+
 			if( entry.m_type != stamp::message_timer || utc == std::string::npos )
 				continue;
 
 			std::istringstream fields{ entry.m_value.substr( utc + 5 ) };
 			std::string        timer, name;
-			std::int32_t       index{ }, ticks{ }, segment{ };
+
+			std::int32_t index{ }, ticks{ }, segment{ };
+
 			if( !( fields >> timer ) || timer != "cm" )
 				continue;
 
@@ -87,20 +93,25 @@ namespace p2sr::demos {
 
 	bool WatchedRun::install( const watched_run_sources_t& sources ) {
 		remove( );
+
 		if( !sources.m_timer )
 			return false;
 
 		m_sources = sources;
+
 		return true;
 	}
 
 	void WatchedRun::remove( ) {
 		if( m_thread.joinable( ) )
 			m_thread.join( );
+
 		m_reading = false;
+
 		// the timer mustn't ask a reader that is gone.
 		if( m_sources.m_timer )
 			m_sources.m_timer->stop_watching( );
+
 		m_sources = { };
 	}
 
@@ -111,6 +122,7 @@ namespace p2sr::demos {
 		// a read still running was the last demo's.
 		if( m_thread.joinable( ) )
 			m_thread.join( );
+
 		m_reading = false;
 
 		demo_header_t     header{ };
@@ -119,9 +131,12 @@ namespace p2sr::demos {
 		// a demo from outside the demo folder: its time and segments if the
 		// boards have it.
 		std::int32_t final_ticks = no_time;
+
 		m_segments.clear( );
+
 		if( read && name.empty( ) && m_sources.m_board_run )
 			final_ticks = m_sources.m_board_run( m_sources.m_context, path, m_segments );
+
 		// another demo plays: whatever was watched ends.
 		if( !read || !challenge_mode_demo( header.m_map, name, final_ticks != no_time ) ) {
 			m_sources.m_timer->stop_watching( );
@@ -130,13 +145,16 @@ namespace p2sr::demos {
 
 		// one of the player's own demos: its attempt's time, from the index.
 		const bool reset = !name.empty( ) && reset_demo( name.c_str( ) );
+
 		if( !name.empty( ) && !reset && m_sources.m_store ) {
 			std::vector< demo_t > found( 64 );
 			std::size_t           count = m_sources.m_store->demos( header.m_map, found.data( ), found.size( ) );
+
 			while( count == found.size( ) ) {
 				found.resize( found.size( ) * 2 );
 				count = m_sources.m_store->demos( header.m_map, found.data( ), found.size( ) );
 			}
+
 			for( std::size_t index = 0; index < count && final_ticks == no_time; ++index ) {
 				if( name == found[ index ].m_file && found[ index ].m_ticks > 0 )
 					final_ticks = found[ index ].m_ticks;
@@ -152,8 +170,10 @@ namespace p2sr::demos {
 		m_shift = start_tick > 0 ? start_tick : 0;
 		m_run   = run_times( final_ticks, header.m_ticks, reset );
 		m_run.m_offset += m_shift;
+
 		if( !m_sources.m_timer->watch( header.m_map, &poll, this ) )
 			return false;
+
 		m_sources.m_timer->set_watched_run( m_run );
 
 		m_path = path;
@@ -177,6 +197,7 @@ namespace p2sr::demos {
 		std::size_t  count = 0;
 		std::int32_t start{ };
 		bool         placed{ };
+
 		try {
 			// the replay places the run in the demo: by its own timer in single
 			// player, else by its time.
@@ -231,6 +252,7 @@ namespace p2sr::demos {
 		// the time follows it from there.
 		if( !m_coop && placed )
 			m_run.m_offset = m_shift - start;
+
 		m_run.m_splits      = m_splits.data( );
 		m_run.m_split_count = count;
 		m_done.store( true, std::memory_order_release );
@@ -238,11 +260,13 @@ namespace p2sr::demos {
 
 	bool WatchedRun::poll( void* context, timer::watched_run_t& run ) {
 		auto* watched = static_cast< WatchedRun* >( context );
+
 		if( !watched->m_reading || !watched->m_done.load( std::memory_order_acquire ) )
 			return false;
 
 		if( watched->m_thread.joinable( ) )
 			watched->m_thread.join( );
+
 		watched->m_reading = false;
 		run                = watched->m_run;
 
@@ -267,6 +291,7 @@ namespace p2sr::demos {
 	void WatchedRun::status( char* line, std::size_t size ) const {
 		if( !line || size == 0 )
 			return;
+
 		if( m_reading && !m_done.load( std::memory_order_acquire ) )
 			copy_text( line, size, "reading the watched demo" );
 		else

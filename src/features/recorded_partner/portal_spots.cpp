@@ -17,6 +17,7 @@ namespace p2sr::recorded_partner {
 			constexpr float radians = 0.017453292519943295f;
 			const float     pitch = angles.m_x * radians, yaw = angles.m_y * radians;
 			const float     cp = std::cos( pitch ), sp = std::sin( pitch ), cy = std::cos( yaw ), sy = std::sin( yaw );
+
 			return { { cp * cy, cp * sy, -sp }, { -sy, cy, 0.0f }, { sp * cy, sp * sy, cp } };
 		}
 
@@ -33,6 +34,7 @@ namespace p2sr::recorded_partner {
 		const view_basis_t axes = view_basis( gate.m_angles );
 		const vector_t     away{ position.m_x - gate.m_position.m_x, position.m_y - gate.m_position.m_y,
                              position.m_z - gate.m_position.m_z };
+
 		return std::fabs( dot( away, axes.m_forward ) ) <= portal_surface_reach &&
 		       std::fabs( dot( away, axes.m_left ) ) < portal_width &&
 		       std::fabs( dot( away, axes.m_up ) ) < portal_height;
@@ -47,10 +49,12 @@ namespace p2sr::recorded_partner {
 		constexpr float           across{ portal_width * 0.5f - 1.0f }, up{ portal_height * 0.5f - 1.0f };
 		const view_basis_t        axes = view_basis( angles );
 		std::array< vector_t, 9 > spots{ };
+
 		for( std::size_t index = 0; index < spots.size( ); ++index )
 			spots[ index ] =
 			    offset_by( offset_by( place, axes.m_left, across * ( static_cast< float >( index % 3 ) - 1.0f ) ),
 			               axes.m_up, up * ( static_cast< float >( index / 3 ) - 1.0f ) );
+
 		return spots;
 	}
 
@@ -87,21 +91,27 @@ namespace p2sr::recorded_partner {
 		const float         wide   = flat ? portal_width * 0.5f + turned : portal_width;
 		const float         high   = flat ? portal_height * 0.5f + turned : portal_height;
 		const portal_room_t room{ live, axes, wide, high };
+
 		place = gate.m_position;
+
 		if( room.clear( place ) )
 			return true;
 
 		float best{ -1.0f };
+
 		for( const vector_t& one : live ) {
 			if( !serves( gate, one ) )
 				continue;
+
 			const vector_t away{ one.m_x - gate.m_position.m_x, one.m_y - gate.m_position.m_y,
 			                     one.m_z - gate.m_position.m_z };
+
 			for( const float side : { -1.0f, 1.0f } ) {
 				for( const bool across : { true, false } ) {
 					const vector_t& axis = across ? axes.m_left : axes.m_up;
 					const float     move = dot( away, axis ) + side * ( ( across ? wide : high ) + apart_by );
 					const vector_t  at   = offset_by( gate.m_position, axis, move );
+
 					if( ( best < 0.0f || std::fabs( move ) < best ) && room.clear( at ) && usable( at ) ) {
 						best  = std::fabs( move );
 						place = at;
@@ -109,27 +119,35 @@ namespace p2sr::recorded_partner {
 				}
 			}
 		}
+
 		return best >= 0.0f;
 	}
 
 	bool portal_shift( const demos::gate_t& gate, const vector_t& position, vector_t& shift ) noexcept {
 		shift = { };
+
 		if( serves( gate, position ) )
 			return true;
+
 		const view_basis_t axes = view_basis( gate.m_angles );
 		const vector_t     away{ position.m_x - gate.m_position.m_x, position.m_y - gate.m_position.m_y,
                              position.m_z - gate.m_position.m_z };
 		const float        slope = std::fabs( axes.m_forward.m_z );
+
 		if( std::fabs( dot( away, axes.m_forward ) ) > portal_surface_reach )
 			return false;
+
 		if( slope >= 0.99f ) {
 			shift = { away.m_x, away.m_y, 0.0f };
 			return true;
 		}
+
 		if( slope > 0.01f || std::fabs( dot( away, axes.m_up ) ) >= portal_height )
 			return false;
+
 		const float along = dot( away, axes.m_left );
 		shift             = { axes.m_left.m_x * along, axes.m_left.m_y * along, 0.0f };
+
 		return true;
 	}
 }

@@ -36,6 +36,7 @@ namespace p2sr::partner_sync {
 		case wait_t::jump:
 			return "Waiting for your jump";
 		}
+
 		return nullptr;
 	}
 
@@ -91,22 +92,27 @@ namespace p2sr::partner_sync {
 		case wait_t::jump:
 			return "Jump";
 		}
+
 		return "Wait";
 	}
 
 	void Lines::waits( std::int32_t tick ) noexcept {
 		if( tick - m_waited_at >= min_wait_ticks )
 			m_said = 0;
+
 		m_waited_at = tick;
 	}
 
 	bool Lines::say( const char* runner, wait_t wait, bool fell, char* text, std::size_t size ) noexcept {
 		const std::uint32_t bit  = 1u << ( static_cast< std::uint32_t >( wait ) + ( fell ? 16u : 0u ) );
 		const char*         line = fell ? fell_line( wait ) : waits_line( wait );
+
 		if( !line || ( m_said & bit ) != 0 )
 			return false;
+
 		m_said |= bit;
 		std::snprintf( text, size, "%s: %s", runner && runner[ 0 ] ? runner : "Partner", line );
+
 		return true;
 	}
 
@@ -118,13 +124,17 @@ namespace p2sr::partner_sync {
 		case kind_t::waited:
 			if( event.m_ticks >= min_wait_ticks && log.m_wait_count < max_waits )
 				log.m_waits[ log.m_wait_count++ ] = { event.m_wait, event.m_ticks, event.m_reference };
+
 			return;
+
 		case kind_t::rewind: {
 			std::size_t kept{ };
+
 			for( std::size_t index = 0; index < log.m_wait_count; ++index ) {
 				if( log.m_waits[ index ].m_at <= event.m_ticks )
 					log.m_waits[ kept++ ] = log.m_waits[ index ];
 			}
+
 			log.m_wait_count = kept;
 			return;
 		}

@@ -17,6 +17,7 @@ namespace p2sr::demos {
 
 	void EngineStartFix::block_commands( bool held ) {
 		DemoPlayer* player = m_engine ? m_engine->demo_player( ) : nullptr;
+
 		if( player )
 			player->set_commands_blocked( held );
 	}

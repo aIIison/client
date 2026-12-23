@@ -18,6 +18,7 @@ namespace p2sr::demos {
 		void on_prop( void* context, std::int32_t entity, const send_prop_t& prop, const prop_value_t& value ) {
 			auto&       reading    = *static_cast< reading_t* >( context );
 			const char* class_name = reading.m_entities.entity_class( entity );
+
 			reading.m_tracker.prop( entity, class_name ? class_name : "", prop, value,
 			                        reading.m_entities.from_baseline( ) );
 		}
@@ -31,32 +32,39 @@ namespace p2sr::demos {
 	bool press_kind( const char* class_name, const char* name, press_kind_t& kind ) noexcept {
 		if( !name || names_door( name ) )
 			return false;
+
 		if( std::strcmp( class_name, "CPropFloorButton" ) == 0 )
 			kind = press_kind_t::touch;
 		else if( std::strcmp( class_name, "CBaseAnimating" ) == 0 || std::strcmp( class_name, "CDynamicProp" ) == 0 )
 			kind = press_kind_t::use;
 		else
 			return false;
+
 		return true;
 	}
 
 	void PressTracker::prop( std::int32_t index, const char* class_name, const send_prop_t& prop,
 	                         const prop_value_t& value, bool from_baseline ) {
 		entity_t& entity = m_entities[ index ];
+
 		// another entity in the same index starts afresh.
 		if( std::strcmp( entity.m_class, class_name ) != 0 ) {
 			entity = { };
 			m_places.forget( index );
 			copy_text( entity.m_class, sizeof( entity.m_class ), class_name );
 		}
+
 		if( from_baseline && entity.m_seen )
 			return;
+
 		if( !entity.m_touched ) {
 			entity.m_touched = true;
 			m_in_packet.push_back( index );
 		}
+
 		if( m_places.take( index, prop, value ) )
 			return;
+
 		if( prop.m_name == "m_iName" )
 			copy_text( entity.m_name, sizeof( entity.m_name ), value.m_text );
 		else if( prop.m_name == "m_nSequence" ) {
@@ -70,8 +78,10 @@ namespace p2sr::demos {
 	                           std::vector< press_change_t >& changes ) {
 		const entity_t& entity = m_entities[ index ];
 		press_change_t  change{ };
+
 		if( !press_kind( entity.m_class, entity.m_name, change.m_kind ) )
 			return;
+
 		change.m_tick   = tick;
 		change.m_entity = index;
 		change.m_down   = down;
@@ -83,6 +93,7 @@ namespace p2sr::demos {
 	void PressTracker::packet( std::int32_t tick, std::vector< press_change_t >& changes ) {
 		for( const std::int32_t index : m_in_packet ) {
 			entity_t& entity = m_entities[ index ];
+
 			if( entity.m_sent && !entity.m_known ) {
 				entity.m_rest  = entity.m_pending;
 				entity.m_known = true;
@@ -101,18 +112,22 @@ namespace p2sr::demos {
 			entity.m_touched        = false;
 			entity.m_seen           = true;
 		}
+
 		m_in_packet.clear( );
 	}
 
 	bool read_presses( const std::uint8_t* bytes, std::size_t size, std::vector< press_change_t >& changes ) {
 		changes.clear( );
+
 		auto reading       = std::make_unique< reading_t >( );
 		reading->m_changes = &changes;
 		reading->m_entities.follow( every_entity, &on_prop, reading.get( ) );
+
 		const bool walked = walk_entity_packets( bytes, size, reading->m_entities, &on_packet, reading.get( ) );
 		std::stable_sort(
 		    changes.begin( ), changes.end( ),
 		    []( const press_change_t& left, const press_change_t& right ) { return left.m_tick < right.m_tick; } );
+
 		return walked;
 	}
 }
