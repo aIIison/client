@@ -1,6 +1,5 @@
 // Adapted from ChocolateLoading (https://github.com/Blenderiste09/ChocolateLoading).
-// Copyright (c) 2026 Blenderiste09. MIT License: see arena.h and
-// THIRD_PARTY_NOTICES.md for the full notice.
+// Copyright (c) 2026 Blenderiste09. MIT License: see THIRD_PARTY_NOTICES.md for the full notice.
 #include "file_hooks.h"
 
 #include "abi.h"
@@ -12,10 +11,8 @@ namespace p2sr::savestates::guards::files {
 
 	namespace {
 
-		// ntdll's exports, NTAPI: NtCreateFile( handle*, access, attributes,
-		// status block, allocation size, file attributes, share, disposition,
-		// options, ea, ea length ), NtOpenFile( handle*, access, attributes,
-		// status block, share, options ), NtClose( handle ).
+		// ntdll's exports, NTAPI: NtCreateFile (its last two are the extended attributes and their length), NtOpenFile
+		// and NtClose.
 		using create_fn_t = long( P2SR_STDCALL* )( void** file, unsigned long access, void* attributes, void* status,
 		                                           void* allocation, unsigned long file_attributes, unsigned long share,
 		                                           unsigned long disposition, unsigned long options, void* ea,

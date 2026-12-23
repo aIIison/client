@@ -1024,7 +1024,7 @@ Linux, 2 on Windows.
   lands within 0.3 ticks. The test `ticks_from_centiseconds` checks every tick count up to
   1,000,000 both ways. In coop (host, splitscreen and guest) the bridge finishes the timer with
   these ticks (`CmTimerTracker::finish_ticks`), so the client's final ticks are the official
-  result's. Single player still finishes in `EndNodeTouch` (engine_events.md).
+  result's. Single player finishes at the flags or the level's exit (engine_events.md, "A run's two ends").
 - **Signature:** none; the writer was found in #27 (above).
 - **Evidence:** script listing; the writer's REA record `ev_477716b813d3` (above).
 - **Confidence:** observed (static, script). **Status:** verified (static, Windows).
@@ -1049,10 +1049,10 @@ Linux, 2 on Windows.
 `game_state_t`'s players came only from the server's player entities (`sample_players`), so on
 a guest, whose process runs no server, `m_player` and `m_partner` stayed unknown: the HUD's
 speed read 0, its inputs stayed dark and zone and jump split rules never fired. On a guest
-(`coop_role_t::guest` with no server tick seen) `EngineBridge::client_players`
-(`coop_guest.cpp`) now fills them from the client:
+(`coop_role_t::guest` with no server tick seen) `CoopGuest::players`
+(`coop_guest.cpp`) fills them from the client:
 
-- **Fields** (`install_coop`, receive tables of `CPortal_Player` as in the note on slot 8
+- **Fields** (`CoopGuest::find_fields`, receive tables of `CPortal_Player` as in the note on slot 8
   below, found by name at run time, so nothing per OS is stored): `portallocaldata.m_vecOrigin`
   (the local player's position), `portalnonlocaldata.m_vecOrigin` (the other player's),
   `m_vecVelocity[0]` and `m_fFlags`. In `client.dll` the string `m_vecVelocity[0]`

@@ -1,6 +1,5 @@
 // Adapted from ChocolateLoading (https://github.com/Blenderiste09/ChocolateLoading).
-// Copyright (c) 2026 Blenderiste09. MIT License: see arena.h and
-// THIRD_PARTY_NOTICES.md for the full notice.
+// Copyright (c) 2026 Blenderiste09. MIT License: see THIRD_PARTY_NOTICES.md for the full notice.
 #include "savestates.h"
 
 #include "address_space.h"
@@ -22,11 +21,9 @@ namespace p2sr::savestates {
 		std::uintptr_t g_vstdlib{ };
 		bool           g_attempted{ };
 
-		// right after a module is mapped, before it runs, under the loader
-		// lock. tier0's allocator is taken over before tier0's own
-		// initialisation, so not one engine allocation lands on its heap;
-		// KeyValues once vstdlib has initialised its pool (a later load);
-		// the guards' modules before they make anything.
+		// right after a module is mapped, before it runs, under the loader lock. tier0's allocator is taken over before
+		// tier0 initialises, so no engine allocation lands on its heap; KeyValues once vstdlib has its pool (a later
+		// load); the guards' modules before they make anything.
 		void library_loaded( const char* name, std::uintptr_t base, std::size_t size, void* ) {
 			const game::engine_signatures_t& signatures = game::portal2_engine_signatures( );
 			if( signatures.tier0_module && std::strcmp( name, signatures.tier0_module ) == 0 ) {

@@ -4,27 +4,23 @@
 
 #include <cstdint>
 
-// the hooks instant savestates install. a vtable slot stays patched
-// for the rest of the process, never undone: the game allocates and frees
-// through tier0's slots until it exits, after the client's own globals are
-// gone, and an arena block can only ever go back to the arena.
+// the hooks instant savestates install. a vtable slot stays patched until the process ends: the game allocates and
+// frees through tier0's slots until it exits, after the client's own globals are gone, and an arena block can only ever
+// go back to the arena.
 namespace p2sr::savestates {
 
 	// point one vtable slot at replacement; original receives what it held.
 	// false, changing nothing, when the slot can't be written.
 	bool patch_slot( void** slot, void* replacement, void** original );
 
-	// an inline hook on an export, following jump thunks inside its module;
-	// the replacement calls the original through hook.trampoline( ), which
-	// is set before the hook goes live. false when the function's first
-	// bytes can't be moved, e.g. because another tool already hooked it.
+	// an inline hook on an export, following jump thunks inside its module; hook.trampoline( ) calls the original and
+	// is set before the hook goes live. false when the function's first bytes can't be moved, as when another tool
+	// already hooked it.
 	bool detour( Detour& hook, void* function, void* replacement );
 
-	// a function library exports, taken over: an inline hook on Windows. on
-	// Linux, where a function's first bytes can't be moved (GCC's
-	// position-independent code), the game's modules import the replacement
-	// instead, so only the game's own calls reach it. for a library that was
-	// just mapped, before the modules calling it.
+	// a function library exports, taken over right after the library was mapped: an inline hook on Windows. on Linux,
+	// where GCC's position-independent code can't be moved, the game's modules import the replacement instead, so only
+	// the game's own calls reach it.
 	class function_hook_t {
 	public:
 		bool install( std::uintptr_t library, const char* name, void* replacement );

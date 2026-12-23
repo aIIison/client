@@ -2,10 +2,9 @@
 
 #include <cstddef>
 
-// was a hooked OS function called by the game itself? the hooks see every call
-// of the process, and only the game's own concern a savestate. takes no lock,
-// so it is safe while the other threads are stopped.
-// adapted from ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see arena.h).
+// was a hooked OS function called by the game itself? the hooks see every call of the process, and only the game's own
+// concern a savestate. takes no lock, so it is safe while the other threads are stopped.
+// adapted from ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see THIRD_PARTY_NOTICES.md).
 namespace p2sr::savestates::call_site {
 
 	// the game's modules, space separated ("engine.dll client.dll ...").

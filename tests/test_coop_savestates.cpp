@@ -371,10 +371,25 @@ namespace p2sr::tests {
 			return one && pair.m_guest.reads( "savestate 3 saved" );
 		}
 
+		// a request whose link was lost blocks no later one.
+		bool asks_after_lost_link( savestate_pair_t& pair ) {
+			player_t& guest = pair.m_pair.m_guest;
+			pair.m_guest.use( "save", "4" );
+
+			guest.m_partner = coop_partner_t::unknown;
+			pair.m_guest.use( "save", "4" );
+			guest.m_partner = coop_partner_t::p2sr;
+
+			const std::size_t asks = guest.m_asks.size( );
+			pair.m_guest.use( "save", "4" );
+
+			return guest.m_asks.size( ) == asks + 1;
+		}
+
 		bool test_coop_savestates_waiting( ) {
 			savestate_pair_t pair;
 			return pair.install( ) && guest_gets_one( pair ) && dropped_with_practice( pair ) &&
-			       asks_one_at_a_time( pair );
+			       asks_one_at_a_time( pair ) && asks_after_lost_link( pair );
 		}
 
 		// neither side of a pair uses savestates while the other can't follow, and says why.

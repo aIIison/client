@@ -29,6 +29,10 @@ namespace p2sr {
 	// empty for no value or one that has no text form.
 	void format_variant( const sdk::variant_t& value, char* out, std::size_t size ) noexcept;
 
+	// whether this input is the one the level's exit gives the game's statistics: the game
+	// writes the challenge mode time with it, also in the chambers without end flags.
+	bool ends_level( const char* class_name, const char* input ) noexcept;
+
 	// what one call to CmTimerTracker changed; a stop and then a start can
 	// both happen in one call. a start without a stop while it runs is the
 	// same attempt counted again from zero.
@@ -51,7 +55,7 @@ namespace p2sr {
 		// same attempt again from zero: a start without a stop.
 		cm_timer_change_t sample( bool challenge_mode, float seconds, std::int32_t tick, float interval ) noexcept;
 
-		// the player reached the end flags with this value: the chamber is done.
+		// the player reached the end flags or the level's exit with this value: the chamber is done.
 		cm_timer_change_t finish( float seconds, std::int32_t tick, float interval ) noexcept;
 
 		// the chamber is done and the game counted this many ticks: a coop
@@ -91,7 +95,7 @@ namespace p2sr {
 		bool loaded( float seconds ) noexcept;
 
 		bool         m_running{ };
-		bool         m_finished{ };   // stopped at the flags; waits for a reset or a new level
+		bool         m_finished{ };   // the chamber is done; waits for a reset or a new level
 		float        m_load_wait{ };  // for how many more seconds a jump may be a load's
 		float        m_seconds{ };    // the last value seen
 		std::int32_t m_ticks{ };      // the last value seen, in ticks

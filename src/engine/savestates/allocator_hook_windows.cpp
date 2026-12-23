@@ -1,6 +1,5 @@
 // Adapted from ChocolateLoading (https://github.com/Blenderiste09/ChocolateLoading).
-// Copyright (c) 2026 Blenderiste09. MIT License: see arena.h and
-// THIRD_PARTY_NOTICES.md for the full notice.
+// Copyright (c) 2026 Blenderiste09. MIT License: see THIRD_PARTY_NOTICES.md for the full notice.
 #include "allocator_hook.h"
 
 #include "abi.h"
@@ -57,10 +56,8 @@ namespace p2sr::savestates::allocator_hook {
 		std::atomic_bool g_overflow{ };
 		std::atomic_bool g_routing{ };  // set before the patch: the very first call goes to the arena
 
-		// the CRTs' per-thread data stays on tier0's heap: only the thread's
-		// own slot refers to it, outside any savestate, so a restore would
-		// revert or free it under the CRT (docs/re/savestates.md, "The CRTs'
-		// per-thread data").
+		// the CRTs' per-thread data stays on tier0's heap: only the thread's own slot refers to it, outside any
+		// savestate, so a restore would revert or free it under the CRT (docs/re/savestates.md).
 		constexpr std::size_t   thread_data_size{ 0x214 };
 		constexpr std::uint32_t thread_data_push{ 0x214 };
 
@@ -268,10 +265,8 @@ namespace p2sr::savestates::allocator_hook {
 			return false;
 		}
 
-		// the functions that take arena blocks are patched before the ones
-		// that start handing them out. the debug and plain overloads differ
-		// by the bytes of arguments they pop, which catches a changed layout
-		// before anything is written.
+		// the functions that take arena blocks are patched before the ones that hand them out. the debug and plain
+		// overloads pop different numbers of bytes, which catches a changed layout before anything is written.
 		const slot_t slots[]{
 		    { signatures.mem_alloc_get_size_slot, 4, reinterpret_cast< void* >( &hooks_t::GetSize ),
 		      reinterpret_cast< void** >( &g_get_size ) },

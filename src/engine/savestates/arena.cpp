@@ -1,6 +1,5 @@
 // Adapted from ChocolateLoading (https://github.com/Blenderiste09/ChocolateLoading).
-// Copyright (c) 2026 Blenderiste09. MIT License: see arena.h and
-// THIRD_PARTY_NOTICES.md for the full notice.
+// Copyright (c) 2026 Blenderiste09. MIT License: see THIRD_PARTY_NOTICES.md for the full notice.
 #include "arena.h"
 
 #include "page_array.h"
@@ -15,12 +14,9 @@ namespace p2sr::savestates::arena {
 
 	namespace {
 
-		// a block: +0 the previous block's size (valid only when flag_previous_free
-		// is set), +4 its own size and flags, +8 the payload (a free block's list
-		// links). sizes are multiples of 16 and every header sits 8 bytes
-		// before a 16-byte boundary, so every payload is 16-byte aligned, as
-		// tier0's own heap returns it (the game's SSE code relies on it). the
-		// heap ends with a 0-sized sentinel header at the top.
+		// a block: +0 the previous block's size (only with flag_previous_free), +4 its own size and flags, +8 the
+		// payload, or a free block's list links. payloads are 16-byte aligned, as from tier0's own heap: the game's SSE
+		// code relies on it. a 0-sized sentinel header ends the heap.
 		constexpr std::uint32_t flag_free{ 1 };
 		constexpr std::uint32_t flag_previous_free{ 2 };
 		constexpr std::uint32_t flag_frozen{ 4 };

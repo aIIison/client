@@ -251,6 +251,8 @@ namespace p2sr::practice {
 			std::snprintf( line, sizeof( line ), "[p2sr] savestates are unavailable on a coop guest: %s", problem );
 			say( print, context, line );
 
+			// nor does an answer to an earlier one come any more.
+			m_asked = { };
 			return false;
 		}
 

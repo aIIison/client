@@ -3,10 +3,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// a few threads that share a savestate's large copies with the game thread.
-// they keep running while every other thread is stopped (thread_ids), so they
-// never allocate, log or lock anything the game holds.
-// adapted from ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see arena.h).
+// a few threads that share a savestate's large copies with the game thread. they run while every other thread is
+// stopped (thread_ids), so they never allocate, log or lock anything the game holds.
+// adapted from ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see THIRD_PARTY_NOTICES.md).
 namespace p2sr::savestates::copy_pool {
 
 	// start up to workers threads (0: everything runs on the caller).

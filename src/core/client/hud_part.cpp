@@ -282,7 +282,7 @@ namespace p2sr {
 
 	// the portal gun this split-screen player holds.
 	bool HudPart::held_portal_gun( std::int32_t slot, crosshair::quickhud_state_t& out ) const {
-		EngineBridge::portal_gun_t gun{ };
+		portal_gun_t gun{ };
 
 		if( !m_client->game( ).m_engine.portal_gun( slot, gun ) )
 			return false;

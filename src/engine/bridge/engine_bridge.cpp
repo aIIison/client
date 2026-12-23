@@ -14,23 +14,23 @@
 namespace p2sr {
 	EngineBridge* EngineBridge::m_instance{ };
 
-	std::atomic< EngineBridge::frame_stage_notify_fn_t >    EngineBridge::m_original_frame_stage_notify{ };
-	std::atomic< EngineBridge::client_void_fn_t >           EngineBridge::m_original_client_shutdown{ };
-	std::atomic< EngineBridge::client_void_fn_t >           EngineBridge::m_original_level_init_post_entity{ };
-	std::atomic< EngineBridge::client_void_fn_t >           EngineBridge::m_original_level_shutdown{ };
-	std::atomic< EngineBridge::game_frame_fn_t >            EngineBridge::m_original_game_frame{ };
-	std::atomic< EngineBridge::level_init_fn_t >            EngineBridge::m_original_level_init{ };
-	std::atomic< EngineBridge::start_recording_fn_t >       EngineBridge::m_original_start_recording{ };
-	std::atomic< EngineBridge::stop_recording_fn_t >        EngineBridge::m_original_stop_recording{ };
-	std::atomic< EngineBridge::set_signon_state_fn_t >      EngineBridge::m_original_set_signon_state{ };
-	std::atomic< EngineBridge::accept_input_fn_t >          EngineBridge::m_original_accept_input{ };
-	std::atomic< EngineBridge::accept_input_pointer_fn_t >  EngineBridge::m_original_accept_input_pointer{ };
-	std::atomic< EngineBridge::coop_start_fn_t >            EngineBridge::m_original_coop_start{ };
-	std::atomic< EngineBridge::portal_placement_fn_t >      EngineBridge::m_original_portal_placement{ };
-	std::atomic< EngineBridge::end_touch_fn_t >             EngineBridge::m_original_end_touch{ };
-	std::atomic< EngineBridge::process_usercmds_fn_t >      EngineBridge::m_original_process_usercmds{ };
-	std::atomic< EngineBridge::dispatch_user_message_fn_t > EngineBridge::m_original_dispatch_user_message{ };
-	std::atomic< EngineBridge::should_draw_fn_t >           EngineBridge::m_original_crosshair_should_draw{ };
+	std::atomic< frame_stage_notify_fn_t >    EngineBridge::m_original_frame_stage_notify{ };
+	std::atomic< client_void_fn_t >           EngineBridge::m_original_client_shutdown{ };
+	std::atomic< client_void_fn_t >           EngineBridge::m_original_level_init_post_entity{ };
+	std::atomic< client_void_fn_t >           EngineBridge::m_original_level_shutdown{ };
+	std::atomic< game_frame_fn_t >            EngineBridge::m_original_game_frame{ };
+	std::atomic< level_init_fn_t >            EngineBridge::m_original_level_init{ };
+	std::atomic< start_recording_fn_t >       EngineBridge::m_original_start_recording{ };
+	std::atomic< stop_recording_fn_t >        EngineBridge::m_original_stop_recording{ };
+	std::atomic< set_signon_state_fn_t >      EngineBridge::m_original_set_signon_state{ };
+	std::atomic< accept_input_fn_t >          EngineBridge::m_original_accept_input{ };
+	std::atomic< accept_input_pointer_fn_t >  EngineBridge::m_original_accept_input_pointer{ };
+	std::atomic< coop_start_fn_t >            EngineBridge::m_original_coop_start{ };
+	std::atomic< portal_placement_fn_t >      EngineBridge::m_original_portal_placement{ };
+	std::atomic< end_touch_fn_t >             EngineBridge::m_original_end_touch{ };
+	std::atomic< process_usercmds_fn_t >      EngineBridge::m_original_process_usercmds{ };
+	std::atomic< dispatch_user_message_fn_t > EngineBridge::m_original_dispatch_user_message{ };
+	std::atomic< should_draw_fn_t >           EngineBridge::m_original_crosshair_should_draw{ };
 
 	namespace {
 		// for os::for_each_module: found is a bool, and stops it once set.
@@ -84,8 +84,7 @@ namespace p2sr {
 
 		// no event is available until its hook is in; a mode change is the client's own.
 		for( std::size_t index = 0; index < event_count; ++index ) {
-			m_hooked[ index ]       = false;
-			m_guest_source[ index ] = false;
+			m_hooked[ index ] = false;
 
 			if( static_cast< event_t >( index ) != event_t::mode_changed )
 				events.set_available( static_cast< event_t >( index ), false );
@@ -551,8 +550,8 @@ namespace p2sr {
 		m_savestates.frame_end( );
 
 		// world drawing: one branch with nothing drawn.
-		if( m_debug_draw && m_game_state->m_map[ 0 ] )
-			debug_draw_frame( );
+		if( m_debug.drawing( ) && m_game_state->m_map[ 0 ] )
+			m_debug.draw_frame( );
 
 		if( m_world_draw.busy( ) && m_screen_lines )
 			draw_overlay_without_views( );
@@ -778,8 +777,8 @@ namespace p2sr {
 		game_state_t& state     = *m_game_state;
 		const bool    no_server = m_role == coop_role_t::guest && !m_server_active;
 
-		if( in_game && ( m_client_view_slot >= 0 || no_server ) ) {
-			client_players( m_client_view_slot, state.m_player, state.m_partner );
+		if( in_game && ( m_guest.view_slot( ) >= 0 || no_server ) ) {
+			m_guest.players( state.m_player, state.m_partner );
 			m_buttons_seen[ 0 ] = m_buttons_seen[ 1 ] = 0;
 
 			return;
@@ -855,7 +854,7 @@ namespace p2sr {
 		if( bridge->m_level.map_loaded( bridge->m_engine_client->GetLevelNameShort( ) ) ) {
 			bridge->m_alive[ 0 ] = bridge->m_alive[ 1 ] = false;
 			bridge->m_buttons_seen[ 0 ] = bridge->m_buttons_seen[ 1 ] = 0;
-			bridge->reset_guest( );
+			bridge->m_guest.level_loaded( );
 			bridge->m_flags_touched = { };
 			std::memcpy( bridge->m_game_state->m_map, bridge->m_level.map( ), sizeof( bridge->m_game_state->m_map ) );
 

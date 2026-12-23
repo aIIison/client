@@ -1,6 +1,5 @@
 // Adapted from ChocolateLoading (https://github.com/Blenderiste09/ChocolateLoading).
-// Copyright (c) 2026 Blenderiste09. MIT License: see arena.h and
-// THIRD_PARTY_NOTICES.md for the full notice.
+// Copyright (c) 2026 Blenderiste09. MIT License: see THIRD_PARTY_NOTICES.md for the full notice.
 #include "segments.h"
 
 #include "address_space.h"
@@ -105,7 +104,7 @@ namespace p2sr::savestates::segments {
 
 		// a module's section is several runs of pages: its copy-on-write ones
 		// turn read-write once written.
-		bool module_writable( const segment_t& segment ) {
+		bool section_writable( const segment_t& segment ) {
 			const std::uintptr_t end = segment.m_address + segment.m_size;
 			for( std::uintptr_t address = segment.m_address; address < end; ) {
 				os::pages_t pages{ };
@@ -113,33 +112,6 @@ namespace p2sr::savestates::segments {
 					return false;
 
 				address = pages.m_base + pages.m_size;
-			}
-
-			return true;
-		}
-
-		// a reservation's pages, committed again where they aren't.
-		bool commit_reserved( const segment_t& segment ) {
-			const std::uintptr_t end = segment.m_address + segment.m_size;
-			for( std::uintptr_t address = segment.m_address; address < end; ) {
-				// is it still the same reservation?
-				os::pages_t pages{ };
-				if( !query( address, pages ) || pages.m_allocation != segment.m_allocation )
-					return false;
-
-				if( pages.m_state == os::page_state_t::free )
-					return false;
-
-				// commit what its owner gave back since.
-				const std::uintptr_t run_end  = std::min( pages.m_base + pages.m_size, end );
-				const bool           reserved = pages.m_state == os::page_state_t::reserved;
-				if( reserved && !os::commit_pages( reinterpret_cast< void* >( address ), run_end - address ) )
-					return false;
-
-				if( !reserved && !pages.m_writable )
-					return false;
-
-				address = run_end;
 			}
 
 			return true;
@@ -207,9 +179,38 @@ namespace p2sr::savestates::segments {
 		return true;
 	}
 
-	bool make_restorable( const layout_t& layout, std::size_t index ) {
-		const segment_t& segment = layout.m_segments[ index ];
-		return index < layout.m_module_count ? module_writable( segment ) : commit_reserved( segment );
+	bool modules_writable( const layout_t& layout ) {
+		for( std::size_t index = 0; index < layout.m_module_count; ++index )
+			if( !section_writable( layout.m_segments[ index ] ) )
+				return false;
+
+		return true;
+	}
+
+	bool make_restorable( const segment_t& segment ) {
+		const std::uintptr_t end = segment.m_address + segment.m_size;
+		for( std::uintptr_t address = segment.m_address; address < end; ) {
+			// is it still the same reservation?
+			os::pages_t pages{ };
+			if( !query( address, pages ) || pages.m_allocation != segment.m_allocation )
+				return false;
+
+			if( pages.m_state == os::page_state_t::free )
+				return false;
+
+			// commit what its owner gave back since.
+			const std::uintptr_t run_end  = std::min( pages.m_base + pages.m_size, end );
+			const bool           reserved = pages.m_state == os::page_state_t::reserved;
+			if( reserved && !os::commit_pages( reinterpret_cast< void* >( address ), run_end - address ) )
+				return false;
+
+			if( !reserved && !pages.m_writable )
+				return false;
+
+			address = run_end;
+		}
+
+		return true;
 	}
 
 }
