@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+// reading and writing JSON.
 namespace p2sr::json {
 	enum class type_t : std::uint8_t {
 		null,
@@ -15,10 +16,9 @@ namespace p2sr::json {
 		object,
 	};
 
-	// one parsed JSON value. objects keep their members in order, with keys
-	// in m_keys parallel to m_items. documents are parsed off the per-frame
-	// path (the leaderboard worker, a map load, a mod load), so this owns its
-	// strings and children.
+	// one parsed JSON value. objects keep their members in order, with keys in m_keys parallel to m_items.
+	// documents are parsed off the per-frame path (the leaderboard worker, a map load, a mod load), so this owns
+	// its strings and children.
 	struct value_t {
 		type_t                     m_type{ type_t::null };
 		bool                       m_boolean{ };
@@ -58,11 +58,9 @@ namespace p2sr::json {
 	// characters as \u00XX; other UTF-8 as it is.
 	std::string quoted( const std::string& text );
 
-	// builds a pretty document, members in the order they are added: two
-	// spaces per level, each member or element on its own line, empty
-	// containers as {} and []. the caller keeps the calls balanced and gives
-	// every object member a key() first; str() is the text once the root
-	// value is closed.
+	// builds a pretty document, members in the order they are added: two spaces per level, each member or
+	// element on its own line, empty containers as {} and []. the caller keeps the calls balanced and gives every
+	// object member a key( ) first; str( ) is the text once the root value is closed.
 	class writer_t {
 	public:
 		void begin_object( );
@@ -90,6 +88,7 @@ namespace p2sr::json {
 		}
 
 	private:
+		// an object or array still open, and whether it holds anything yet.
 		struct level_t {
 			bool m_filled;
 		};

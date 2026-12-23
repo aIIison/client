@@ -24,8 +24,7 @@ namespace p2sr {
 	inline constexpr std::uint32_t button_move_right{ 1u << 10 };
 	inline constexpr std::uint32_t button_attack2{ 1u << 11 };
 
-	// one player as seen this tick. m_known is false when the client can't
-	// see this player, e.g. a partner whose position a stock host never sends.
+	// one player as seen this tick.
 	struct player_state_t {
 		vector_t      m_position;
 		vector_t      m_velocity;
@@ -35,9 +34,12 @@ namespace p2sr {
 		float         m_side_move;     // analog movement, -1 to 1
 		bool          m_grounded;
 		bool          m_ducked;
-		bool          m_known;
-		std::uint32_t
-		    m_buttons_seen;  // button_* bits held in any user command since the last snapshot, m_buttons included
+
+		// false when the client can't see this player, such as a partner whose position a stock host never sends.
+		bool m_known;
+
+		// button_* bits held in any user command since the last snapshot, m_buttons included.
+		std::uint32_t m_buttons_seen;
 	};
 
 	// our side of a coop session.
@@ -50,9 +52,8 @@ namespace p2sr {
 	// long enough for workshop paths such as "workshop/<id>/<name>".
 	inline constexpr std::size_t max_map_name{ 128 };
 
-	// the read-only snapshot the engine bridge fills once per tick on the game
-	// thread. plain data with fixed buffers: copying it never allocates, and
-	// the mod API exposes it as is.
+	// the snapshot the engine bridge fills once per tick on the game thread, and everyone else only reads.
+	// plain data with fixed buffers: copying it never allocates, and the mod API exposes it as is.
 	struct game_state_t {
 		char           m_map[ max_map_name ];  // map file name without extension; empty in the menu
 		std::int32_t   m_tick;                 // server tick, or the client's tick on a coop guest

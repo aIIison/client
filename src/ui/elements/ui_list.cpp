@@ -74,10 +74,12 @@ namespace p2sr {
 		if( address.index < 0 && address.name == "size" )
 			return Rml::MakeLiteralIntVariable( static_cast< int >( *m_row_count ) );
 
+		// a row the producer has. RmlUi takes no const pointer, but nothing writes through it.
 		const std::size_t index = static_cast< std::size_t >( address.index );
 		if( address.index >= 0 && index < *m_row_count )
 			return Rml::DataVariable( &m_row, const_cast< std::uint8_t* >( m_rows + index * m_row_size ) );
 
+		// one it just dropped.
 		if( address.index >= 0 && index < m_shown_count )
 			return Rml::DataVariable( &m_row, m_blank_row.data( ) );
 

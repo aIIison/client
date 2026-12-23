@@ -14,17 +14,8 @@
 #include <memory>
 #include <string>
 
-// ui_sandbox --triggers [page|revert|make|editor|...]: the Triggers page in
-// Settings over a made-up user data folder (base sets at a commit, two of the
-// player's own; revert: one asking before it goes; make: a chamber without a
-// set loaded), or the trigger editor's panel in practice mode on sp_a1_intro3
-// with a few entity inputs that just fired (removed: a rule taken out, with
-// Undo; stop: Stop editing's prompt; left, collapsed: the panel moved or
-// folded; inputs: the inputs' panel). The editor draws its zones through the
-// world overlay with a fixed camera, so dragging a handle with the mouse
-// works here as in game. ghosts draws a PB, a WR and a board run's ghost
-// instead, each in its tint with its label (#875). The folder is a temporary
-// one, removed at the end.
+// ui_sandbox --triggers: the Triggers page in Settings, or the trigger editor's panel, over a made-up user data
+// folder in a temporary folder, removed at the end.
 namespace p2sr::sandbox {
 	class SampleTriggers {
 	public:
@@ -35,6 +26,12 @@ namespace p2sr::sandbox {
 
 		// the settings screen is installed already; editor opens the panel,
 		// anything else the page.
+		//   revert: the player's own set asking before it goes; make: a chamber without a set loaded.
+		//   editor: practice mode on sp_a1_intro3 with a few entity inputs that just fired; removed: a rule taken
+		//   out, with Undo; stop: Stop editing's prompt; left, collapsed: the panel moved or folded; inputs: the
+		//   inputs' panel. the editor draws its zones through the world overlay with a fixed camera, so dragging a
+		//   handle with the mouse works here as in game.
+		//   ghosts: a PB, a WR and a board run's ghost instead, each in its tint with its label.
 		bool start( const std::string& screen );
 
 		// once a frame: the overlay's shapes into the UI's lines, its fades
@@ -42,6 +39,18 @@ namespace p2sr::sandbox {
 		void tick( std::int32_t width, std::int32_t height, double seconds );
 
 	private:
+		// start's steps.
+		void write_sample_sets( );
+		bool ask_sample_revert( );
+		void draw_ghosts( );
+		bool start_editor( );
+		void feed_inputs( );
+		void show_editor_state( const std::string& screen );
+		void show_share_panel( const std::string& screen );
+
+		// the editor's camera.
+		bool view( view_matrix_t& matrix, float& width, float& height ) const;
+
 		Ui&                            m_ui;
 		settings::SettingsScreen&      m_settings;
 		Events                         m_events;

@@ -1,5 +1,6 @@
 #include "sample_fullgame_menu.h"
 
+#include "callback.h"
 #include "display_format.h"
 #include "sandbox_common.h"
 #include "text.h"
@@ -41,7 +42,7 @@ namespace p2sr::sandbox {
 		constexpr std::size_t reached[]{ 0, 2, 0, 1, 2, 0, 3, 2, 0, 5, 1, 2, 0, 7, 2 };
 		constexpr std::size_t many_resets = 997;
 
-		// the made-up board the pages scroll through (#1510).
+		// the made-up board the pages scroll through.
 		constexpr std::int32_t long_board_runs = 250;
 
 		// speedrun.com's answer for a board's top places of the made-up
@@ -51,7 +52,9 @@ namespace p2sr::sandbox {
 			                                  "ember",   "lumen",   "orbit",      "sable",   "wren" };
 			std::string              runs;
 
+			// one run object per place, as speedrun.com answers.
 			for( std::int32_t place = 1; place <= std::min( top, long_board_runs ); ++place ) {
+				// enough for one run object.
 				char run[ 768 ];
 				std::snprintf( run, sizeof( run ),
 				               "%s{\"place\":%d,\"run\":{\"id\":\"sandbox%d\",\"weblink\":\"https://www.speedrun.com/"
@@ -65,6 +68,7 @@ namespace p2sr::sandbox {
 				runs += run;
 			}
 
+			// wrapped as the whole answer.
 			return "{\"data\":{\"runs\":[" + runs + "],\"players\":{\"data\":[]}}}";
 		}
 
@@ -110,11 +114,14 @@ namespace p2sr::sandbox {
 			constexpr std::size_t           reach[]{ 0, 0, 2, 1, 0, 2, 9, 4, 0, 10, 2, 13, 1, 0, 15, 5, 2, 11 };
 			std::vector< sample_attempt_t > out;
 
+			// spread the attempts over the sessions.
 			for( std::size_t index = 0; index < attempts; ++index ) {
+				// the session's evening, then the attempt's place in it.
 				const std::size_t  session = index * sessions / attempts;
 				const std::int64_t evening = 1709406000 + static_cast< std::int64_t >( session ) * 2264400;
 				const std::int64_t first   = static_cast< std::int64_t >( session * attempts / sessions );
-				const bool         done    = index == 97 || index == 203 || index == 318 || index == 409;
+				const bool         early   = index == 97 || index == 203;
+				const bool         done    = early || index == 318 || index == 409;
 				out.push_back( { evening + ( static_cast< std::int64_t >( index ) - first ) * 260,
 				                 done ? segments : reach[ index % std::size( reach ) ] % segments,
 				                 done ? 0.4 * static_cast< double >( 3 - out.size( ) % 4 )
@@ -124,14 +131,16 @@ namespace p2sr::sandbox {
 			return out;
 		}
 
-		// a made-up splits file (#1244, #1255): the segments given (each its
+		// a made-up splits file: the segments given (each its
 		// PB segment in seconds and a gold a little faster, except every
 		// fifth), the history above, Best Split Times and the run's
 		// speedrun.com variables.
 		std::string sample_file( const char* category, const char* variables,
 		                         const std::vector< std::pair< const char*, double > >& segments, const char* offset ) {
 			const std::vector< sample_attempt_t > history = sample_history( segments.size( ) );
-			std::string                           text =
+
+			// the header and the attempt count.
+			std::string text =
 			    "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Run version=\"1.7.0\"><GameName>Portal "
 			    "2</GameName><CategoryName>" +
 			    std::string{ category } +
@@ -140,9 +149,11 @@ namespace p2sr::sandbox {
 			    std::to_string( history.size( ) ) + "</AttemptCount><AttemptHistory>";
 			double pb_total{ };
 
+			// the PB's total is the sum of the segments.
 			for( const auto& segment : segments )
 				pb_total += segment.second;
 
+			// one attempt each, with a time when it finished.
 			for( std::size_t index = 0; index < history.size( ); ++index ) {
 				const sample_attempt_t& attempt  = history[ index ];
 				const bool              finished = attempt.m_reached == segments.size( );
@@ -162,9 +173,11 @@ namespace p2sr::sandbox {
 				    "</Attempt>";
 			}
 
+			// one segment each, with its history.
 			text += "</AttemptHistory><Segments>";
 			double total{ };
 
+			// the PB's split, the best and every attempt's time of the segment.
 			for( std::size_t segment = 0; segment < segments.size( ); ++segment ) {
 				total += segments[ segment ].second;
 				text += "<Segment><Name>" + std::string{ segments[ segment ].first } +
@@ -176,6 +189,7 @@ namespace p2sr::sandbox {
 				              : "<GameTime>" + lss_time( segments[ segment ].second - 1.7 ) + "</GameTime>" ) +
 				        "</BestSegmentTime><SegmentHistory>";
 
+				// only attempts that got that far.
 				for( std::size_t index = 0; index < history.size( ); ++index ) {
 					if( segment < history[ index ].m_reached )
 						text += "<Time id=\"" + std::to_string( index + 1 ) + "\"><GameTime>" +
@@ -200,6 +214,7 @@ namespace p2sr::sandbox {
 			                               "-Trust Fling",    "-Pit Flings",      "{The Cold Boot}Fizzler Intro" };
 			std::vector< std::pair< const char*, double > > segments;
 
+			// made-up segment times.
 			for( std::size_t index = 0; index < std::size( names ); ++index )
 				segments.emplace_back( names[ index ], 38.0 + static_cast< double >( ( index * 37 ) % 29 ) );
 
@@ -218,6 +233,65 @@ namespace p2sr::sandbox {
 
 			return sample_file( "Chapter 6", "<Variable name=\"Betsrighter\">Yes</Variable>", segments, "00:00:00" );
 		}
+
+		bool livesplit_stage( const std::string& stage ) {
+			const bool review = stage == "livesplit" || stage == "livesplit-one" || stage == "livesplit-start";
+
+			return review || stage == "imported";
+		}
+
+		void set_chapter_split( split_t& split, std::size_t chapter, double seconds ) {
+			std::snprintf( split.m_name, sizeof( split.m_name ), "Chapter %u", static_cast< unsigned >( chapter + 1 ) );
+			split.m_ticks = ticks( seconds );
+		}
+
+		bool play_demo( void*, const char* path, const char* title ) {
+			std::printf( "[ui_sandbox] would play %s (%s)\n", path, title );
+			return true;
+		}
+
+		bool open_url( void*, const char* url ) {
+			std::printf( "[ui_sandbox] would open %s\n", url );
+			return true;
+		}
+
+		// the board a category's address asks for, among the tests' recorded ones; null for none.
+		const char* fixture_name( const std::string& url ) {
+			if( url.find( "/category/l9kv40kg" ) != std::string::npos )
+				return "board_coop_amc.json";
+
+			if( url.find( "/category/jzd33ndn" ) != std::string::npos )
+				return "board_sp.json";
+
+			return nullptr;
+		}
+
+		std::string read_fixture( const char* name ) {
+			const auto file = std::filesystem::path{ __FILE__ }.parent_path( ).parent_path( ).parent_path( ) / "tests" /
+			                  "fixtures" / "speedrun" / name;
+			std::ifstream in{ file, std::ios::binary };
+
+			return { std::istreambuf_iterator< char >{ in }, std::istreambuf_iterator< char >{} };
+		}
+
+		// false once the download's listener stops it.
+		bool report_progress( const os::http_request_t& request, std::uint64_t received, std::uint64_t total ) {
+			return !request.m_progress || request.m_progress( request.m_progress_context, received, total );
+		}
+
+		// three seconds, as a slow page takes; false once the request is cancelled.
+		bool wait_unless_cancelled( const os::http_request_t& request ) {
+			const auto late = std::chrono::steady_clock::now( ) + std::chrono::seconds{ 3 };
+
+			while( std::chrono::steady_clock::now( ) < late ) {
+				if( request.m_cancel && request.m_cancel->load( ) )
+					return false;
+
+				std::this_thread::sleep_for( std::chrono::milliseconds{ 20 } );
+			}
+
+			return true;
+		}
 	}
 
 	SampleFullgameMenu::SampleFullgameMenu( Ui& ui ) : m_ui( ui ) {
@@ -234,7 +308,46 @@ namespace p2sr::sandbox {
 		}
 	}
 
+	// the save folders first: the screen looks in them.
 	bool SampleFullgameMenu::start( const std::string& badge, const std::string& stats ) {
+		make_folders( );
+
+		// a store with the made-up runs.
+		if( !m_store.open( m_folder.c_str( ) ) )
+			return false;
+
+		if( !add_runs( stats ) )
+			return false;
+
+		// the settings the screen reads.
+		add_settings( );
+
+		// the made-up downloads, then open at the state asked for.
+		m_stage = stats;
+		m_screen.set_board_transport( member_callback< &SampleFullgameMenu::board_answer >, this );
+		m_screen.set_demo_transport( &demo_answer, nullptr );
+
+		if( !install_screen( ) )
+			return false;
+
+		m_screen.set_badge( sample_badge( badge, sample_mode( badge ) ) );
+
+		if( !m_screen.open( ) )
+			return false;
+
+		if( livesplit_stage( stats ) )
+			return start_import( stats );
+
+		if( stats.rfind( "board", 0 ) == 0 )
+			return start_board( stats );
+
+		return true;
+	}
+
+	// a temp folder of its own, with a Container Ride save and no Vault save.
+	// the state may want more than the screen open.
+	void SampleFullgameMenu::make_folders( ) {
+		// a folder of this run's own, with one save in each place.
 		std::error_code error;
 		const auto      stamp = std::chrono::steady_clock::now( ).time_since_epoch( ).count( );
 		const auto      path  = std::filesystem::temp_directory_path( error ) /
@@ -246,66 +359,39 @@ namespace p2sr::sandbox {
 		m_run_saves = ( path / "saves" ).u8string( );
 		std::ofstream{ path / "save" / "12345" / "quick.sav" } << "sample";
 		std::ofstream{ path / "saves" / "p2sr_containerride.sav" } << "sample";
+	}
 
-		if( !m_store.open( m_folder.c_str( ) ) )
-			return false;
-
-		if( !add_runs( stats ) )
-			return false;
-
-		// the fullgame timer's settings, as the client has them.
+	// the fullgame timer's settings, as the client has them.
+	void SampleFullgameMenu::add_settings( ) {
 		m_config.add( { fullgame::category_setting, "client", "Fullgame", "Category", "", setting_type_t::text, 0.0,
 		                0.0, 0.0, fullgame::default_category } );
 		m_config.add( { fullgame::experimental_setting, "client", "Fullgame", "Experimental categories", "",
 		                setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
 		m_config.add( { fullgame::start_setting, "client", "Fullgame", "Single player start", "", setting_type_t::text,
 		                0.0, 0.0, 0.0, "container_ride" } );
+	}
 
-		// no coop lobby here: a coop category's Play says it isn't available.
+	// the screen over that store. no coop lobby here: a coop category's Play says it isn't available.
+	bool SampleFullgameMenu::install_screen( ) {
 		fullgame::FullgameScreen::sources_t sources{ };
-		sources.m_ui        = &m_ui;
-		sources.m_store     = &m_store;
-		sources.m_config    = &m_config;
-		sources.m_events    = &m_events;
-		sources.m_saves     = m_saves.c_str( );
-		sources.m_run_saves = m_run_saves.c_str( );
-		sources.m_actions   = { &start_map, &load, nullptr, this };
+		sources.m_ui                = &m_ui;
+		sources.m_store             = &m_store;
+		sources.m_config            = &m_config;
+		sources.m_events            = &m_events;
+		sources.m_saves             = m_saves.c_str( );
+		sources.m_run_saves         = m_run_saves.c_str( );
+		sources.m_actions.m_start   = member_callback< &SampleFullgameMenu::start_map >;
+		sources.m_actions.m_load    = member_callback< &SampleFullgameMenu::load >;
+		sources.m_actions.m_context = this;
 
 		// the Board tab: its cache in the throwaway folder; Watch says what
 		// the game would play.
 		sources.m_user_data           = m_folder.c_str( );
 		sources.m_user_agent          = "P2SR-Client/ui_sandbox";
-		sources.m_actions.m_play_demo = []( void*, const char* path, const char* title ) {
-			std::printf( "[ui_sandbox] would play %s (%s)\n", path, title );
-			return true;
-		};
+		sources.m_actions.m_play_demo = &play_demo;
+		sources.m_actions.m_open_url  = &open_url;
 
-		sources.m_actions.m_open_url = []( void*, const char* url ) {
-			std::printf( "[ui_sandbox] would open %s\n", url );
-			return true;
-		};
-
-		m_stage = stats;
-		m_screen.set_board_transport( &board_answer, this );
-		m_screen.set_demo_transport( &demo_answer, nullptr );
-
-		if( !m_screen.install( sources ) )
-			return false;
-
-		const run_mode_t        mode  = sample_mode( badge );
-		const run_mode::badge_t shown = sample_badge( badge, mode );
-		m_screen.set_badge( shown );
-
-		if( !m_screen.open( ) )
-			return false;
-
-		if( stats == "livesplit" || stats == "livesplit-one" || stats == "livesplit-start" || stats == "imported" )
-			return start_import( stats );
-
-		if( stats.rfind( "board", 0 ) == 0 )
-			return start_board( stats );
-
-		return true;
+		return m_screen.install( sources );
 	}
 
 	void SampleFullgameMenu::frame( ) {
@@ -315,91 +401,99 @@ namespace p2sr::sandbox {
 
 	bool SampleFullgameMenu::add_runs( const std::string& stats ) {
 		// the LiveSplit samples start without runs of the client's own.
-		if( stats == "livesplit" || stats == "livesplit-one" || stats == "livesplit-start" || stats == "imported" )
+		if( livesplit_stage( stats ) )
 			return true;
 
 		const fullgame::category_t& category = fullgame::categories[ 0 ];
 		char                        key[ max_store_category ]{ };
 		fullgame::store_category( category, key, sizeof( key ) );
 
+		// the resets, then the finished runs.
 		const std::size_t reset_count = stats == "many" ? many_resets : resets;
-		for( std::size_t reset = 0; reset < reset_count; ++reset ) {
-			// the chapters it finished, with their splits.
-			const std::size_t chapters = reached[ reset % ( sizeof( reached ) / sizeof( reached[ 0 ] ) ) ];
-			split_t           splits[ chapter_count ]{ };
-			double            total{ };
 
-			for( std::size_t chapter = 0; chapter < chapters; ++chapter ) {
-				total += chapter_seconds[ chapter ] + 6.0;
-				std::snprintf( splits[ chapter ].m_name, sizeof( splits[ chapter ].m_name ), "Chapter %u",
-				               static_cast< unsigned >( chapter + 1 ) );
-				splits[ chapter ].m_ticks = ticks( total );
-			}
+		for( std::size_t reset = 0; reset < reset_count; ++reset )
+			record_reset( category, key, reached[ reset % ( sizeof( reached ) / sizeof( reached[ 0 ] ) ) ] );
 
-			attempt_t attempt{ };
-			copy_text( attempt.m_map, category.m_first_map );
-			copy_text( attempt.m_category, key );
-			attempt.m_result = attempt_result_t::reset;
-			attempt.m_ticks  = ticks( total + 120.0 );
-			m_store.record_attempt( attempt, splits, chapters );
-		}
+		for( const auto& offsets : run_offsets )
+			record_run( category, key, offsets );
 
-		for( const auto& offsets : run_offsets ) {
-			split_t splits[ chapter_count ]{ };
-			double  total{ };
-
-			for( std::size_t chapter = 0; chapter < chapter_count; ++chapter ) {
-				total += chapter_seconds[ chapter ] + offsets[ chapter ];
-				std::snprintf( splits[ chapter ].m_name, sizeof( splits[ chapter ].m_name ), "Chapter %u",
-				               static_cast< unsigned >( chapter + 1 ) );
-				splits[ chapter ].m_ticks = ticks( total );
-			}
-
-			attempt_t attempt{ };
-			copy_text( attempt.m_map, category.m_first_map );
-			copy_text( attempt.m_category, key );
-			attempt.m_result = attempt_result_t::finished;
-			attempt.m_ticks  = splits[ chapter_count - 1 ].m_ticks;
-			m_store.record_attempt( attempt, splits, chapter_count );
-		}
-
-		// the writes land on the store's worker; its cache shows them once it
-		// caught up with the last run.
-		const auto      deadline = std::chrono::steady_clock::now( ) + std::chrono::seconds{ 20 };
-		chamber_stats_t chamber{ };
-		while( std::chrono::steady_clock::now( ) < deadline &&
-		       ( !m_store.chamber( category.m_first_map, key, chamber ) || chamber.m_attempts < reset_count + 3 ) )
-			std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
+		wait_for_attempts( category.m_first_map, key, static_cast< std::uint32_t >( reset_count + 3 ) );
 
 		return true;
 	}
 
-	os::http_response_t SampleFullgameMenu::board_answer( void* context, const os::http_request_t& request ) {
+	// a run that was reset after this many chapters, with their splits.
+	void SampleFullgameMenu::record_reset( const fullgame::category_t& category, const char* key,
+	                                       std::size_t chapters ) {
+		// the splits of the chapters reached, a little slower than usual.
+		split_t splits[ chapter_count ]{ };
+		double  total{ };
+
+		for( std::size_t chapter = 0; chapter < chapters; ++chapter ) {
+			total += chapter_seconds[ chapter ] + 6.0;
+			set_chapter_split( splits[ chapter ], chapter, total );
+		}
+
+		// recorded as a reset.
+		attempt_t attempt{ };
+		copy_text( attempt.m_map, category.m_first_map );
+		copy_text( attempt.m_category, key );
+		attempt.m_result = attempt_result_t::reset;
+		attempt.m_ticks  = ticks( total + 120.0 );
+		m_store.record_attempt( attempt, splits, chapters );
+	}
+
+	// a finished run, each chapter that far off PB pace.
+	void SampleFullgameMenu::record_run( const fullgame::category_t& category, const char* key,
+	                                     const double ( &offsets )[ chapter_count ] ) {
+		split_t splits[ chapter_count ]{ };
+		double  total{ };
+
+		for( std::size_t chapter = 0; chapter < chapter_count; ++chapter ) {
+			total += chapter_seconds[ chapter ] + offsets[ chapter ];
+			set_chapter_split( splits[ chapter ], chapter, total );
+		}
+
+		// recorded as finished.
+		attempt_t attempt{ };
+		copy_text( attempt.m_map, category.m_first_map );
+		copy_text( attempt.m_category, key );
+		attempt.m_result = attempt_result_t::finished;
+		attempt.m_ticks  = splits[ chapter_count - 1 ].m_ticks;
+		m_store.record_attempt( attempt, splits, chapter_count );
+
+		// each chapter's time, off by its offset.
+	}
+
+	// the writes land on the store's worker; its cache shows them once it caught up.
+	void SampleFullgameMenu::wait_for_attempts( const char* map, const char* category, std::uint32_t attempts ) {
+		const auto      deadline = std::chrono::steady_clock::now( ) + std::chrono::seconds{ 20 };
+		chamber_stats_t chamber{ };
+
+		while( std::chrono::steady_clock::now( ) < deadline &&
+		       ( !m_store.chamber( map, category, chamber ) || chamber.m_attempts < attempts ) )
+			std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
+	}
+
+	os::http_response_t SampleFullgameMenu::board_answer( const os::http_request_t& request ) {
+		// the address says which board and how many places.
 		const std::string   url  = request.m_url ? request.m_url : "";
-		const char*         name = url.find( "/category/l9kv40kg" ) != std::string::npos   ? "board_coop_amc.json"
-		                           : url.find( "/category/jzd33ndn" ) != std::string::npos ? "board_sp.json"
-		                                                                                   : nullptr;
+		const char*         name = fixture_name( url );
 		os::http_response_t response;
 		std::string         body;
 
 		// the made-up long board: its second page comes after three seconds
 		// (board-more), or fails (board-more-failed).
-		const std::string& stage  = static_cast< SampleFullgameMenu* >( context )->m_stage;
-		const std::size_t  top    = url.find( "top=" );
-		const std::int32_t places = top != std::string::npos ? std::atoi( url.c_str( ) + top + 4 ) : 0;
+		if( m_stage == "board-long" || m_stage.rfind( "board-more", 0 ) == 0 ) {
+			const std::size_t  top    = url.find( "top=" );
+			const std::int32_t places = top != std::string::npos ? std::atoi( url.c_str( ) + top + 4 ) : 0;
 
-		if( stage == "board-long" || stage.rfind( "board-more", 0 ) == 0 ) {
-			const auto late = std::chrono::steady_clock::now( ) + std::chrono::seconds{ 3 };
-			while( places > 100 && stage == "board-more" && std::chrono::steady_clock::now( ) < late ) {
-				if( request.m_cancel && request.m_cancel->load( ) ) {
-					response.m_status = os::http_status_t::cancelled;
-					return response;
-				}
-
-				std::this_thread::sleep_for( std::chrono::milliseconds{ 20 } );
+			if( places > 100 && m_stage == "board-more" && !wait_unless_cancelled( request ) ) {
+				response.m_status = os::http_status_t::cancelled;
+				return response;
 			}
 
-			if( places > 100 && stage == "board-more-failed" ) {
+			if( places > 100 && m_stage == "board-more-failed" ) {
 				response.m_status = os::http_status_t::http_error;
 				response.m_code   = 500;
 
@@ -410,12 +504,9 @@ namespace p2sr::sandbox {
 			name = nullptr;
 		}
 
-		if( name ) {
-			const auto file = std::filesystem::path{ __FILE__ }.parent_path( ).parent_path( ).parent_path( ) / "tests" /
-			                  "fixtures" / "speedrun" / name;
-			std::ifstream in{ file, std::ios::binary };
-			body.assign( std::istreambuf_iterator< char >{ in }, std::istreambuf_iterator< char >{ } );
-		}
+		// a recorded answer from the tests' fixtures.
+		if( name )
+			body = read_fixture( name );
 
 		if( body.empty( ) ) {
 			response.m_status = os::http_status_t::http_error;
@@ -435,20 +526,26 @@ namespace p2sr::sandbox {
 	os::http_response_t SampleFullgameMenu::demo_answer( void*, const os::http_request_t& request ) {
 		os::http_response_t response;
 		const std::uint64_t total = 36ull * 1024 * 1024;
+
+		// stays at 45% until it is cancelled.
 		while( !( request.m_cancel && request.m_cancel->load( ) ) &&
-		       ( !request.m_progress || request.m_progress( request.m_progress_context, total * 45 / 100, total ) ) )
+		       report_progress( request, total * 45 / 100, total ) )
 			std::this_thread::sleep_for( std::chrono::milliseconds{ 20 } );
 
 		response.m_status = os::http_status_t::cancelled;
+
 		return response;
 	}
 
 	// the Board tab on a coop or single player category, once its board
 	// is in: the screen picks up the answer on its frames.
 	bool SampleFullgameMenu::start_board( const std::string& stage ) {
-		const bool  long_board = stage == "board-long" || stage.rfind( "board-more", 0 ) == 0;
-		const char* category   = stage == "board-sp" || long_board ? "sp" : "coop_amc";
+		const bool long_board = stage == "board-long" || stage.rfind( "board-more", 0 ) == 0;
 
+		// a long board is Single Player's; the others are the coop one unless asked.
+		const char* category = stage == "board-sp" || long_board ? "sp" : "coop_amc";
+
+		// pick the category, show its board and wait for it.
 		for( std::size_t index = 0; index < fullgame::category_count; ++index ) {
 			if( std::strcmp( fullgame::categories[ index ].m_id, category ) == 0 )
 				m_screen.select_category( static_cast< std::int32_t >( index ) );
@@ -456,20 +553,36 @@ namespace p2sr::sandbox {
 
 		m_screen.show_board( true );
 		const auto deadline = std::chrono::steady_clock::now( ) + std::chrono::seconds{ 10 };
+
 		for( std::uint64_t frame = 1; m_screen.board( ).m_loading && std::chrono::steady_clock::now( ) < deadline;
-		     ++frame ) {
-			m_events.dispatch( frame_event_t{ frame, 1.0f / 60.0f, &m_state } );
-			std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
-		}
+		     ++frame )
+			board_frame( frame );
 
 		if( m_screen.board( ).m_loading || m_screen.board( ).m_count == 0 )
 			return false;
 
-		// scrolled to the last run, which asks the next page: until the board
-		// ends (board-long), or the second page is out (board-more) or failed.
-		const auto pages_deadline = std::chrono::steady_clock::now( ) + std::chrono::seconds{ 20 };
-		for( std::uint64_t frame = 2000; long_board && std::chrono::steady_clock::now( ) < pages_deadline; ++frame ) {
+		if( long_board )
+			page_through( stage );
+
+		return stage != "board-download" || start_download( );
+	}
+
+	// one frame of the screen, with a little time for its downloads.
+	void SampleFullgameMenu::board_frame( std::uint64_t frame ) {
+		m_events.dispatch( frame_event_t{ frame, 1.0f / 60.0f, &m_state } );
+		std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
+	}
+
+	// scrolled to the last run, which asks the next page: until the board
+	// ends (board-long), or the second page is out (board-more) or failed.
+	void SampleFullgameMenu::page_through( const std::string& stage ) {
+		const auto deadline = std::chrono::steady_clock::now( ) + std::chrono::seconds{ 20 };
+
+		// one jump to the end per page asked for.
+		for( std::uint64_t frame = 2000; std::chrono::steady_clock::now( ) < deadline; ++frame ) {
 			const fullgame::board_pages_t& pages = m_screen.board_pages( );
+
+			// nothing to ask while a page is on its way.
 			if( !pages.m_asking ) {
 				m_screen.jump_board( static_cast< std::int32_t >( m_screen.board_runs( ) ) - 1 );
 
@@ -477,24 +590,23 @@ namespace p2sr::sandbox {
 					break;
 			}
 
-			m_events.dispatch( frame_event_t{ frame, 1.0f / 60.0f, &m_state } );
-			std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
+			board_frame( frame );
 		}
+	}
 
-		if( stage == "board-download" ) {
-			if( !m_screen.watch_run( 0 ) )
-				return false;
+	// start a download and wait for its progress.
+	bool SampleFullgameMenu::start_download( ) {
+		if( !m_screen.watch_run( 0 ) )
+			return false;
 
-			for( std::uint64_t frame = 1000; frame < 1100 && m_screen.board( ).m_download_percent == 0; ++frame ) {
-				m_events.dispatch( frame_event_t{ frame, 1.0f / 60.0f, &m_state } );
-				std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
-			}
-		}
+		for( std::uint64_t frame = 1000; frame < 1100 && m_screen.board( ).m_download_percent == 0; ++frame )
+			board_frame( frame );
 
 		return true;
 	}
 
 	bool SampleFullgameMenu::start_import( const std::string& stage ) {
+		// the import's review over the same store.
 		livesplit_import::LivesplitImport::sources_t sources{ };
 		sources.m_ui     = &m_ui;
 		sources.m_events = &m_events;
@@ -508,18 +620,10 @@ namespace p2sr::sandbox {
 		if( stage == "livesplit-start" )
 			return m_import.open( );
 
-		livesplit_import::lss_run_t run, chapter;
-		std::string                 problem;
-
-		if( !livesplit_import::parse_lss( sample_lss( ), run, problem ) ||
-		    !livesplit_import::parse_lss( sample_chapter_lss( ), chapter, problem ) )
-			return false;
-
+		// which files are reviewed.
 		const bool both = stage == "livesplit";
 
-		if( !m_import.review( std::move( run ), "Portal 2 - Single Player.lss", "Portal 2 - Single Player.lss" ) ||
-		    ( both &&
-		      !m_import.review( std::move( chapter ), "Portal 2 - Chapter 6.lss", "Portal 2 - Chapter 6.lss" ) ) )
+		if( !review_files( both ) )
 			return false;
 
 		if( both )
@@ -528,40 +632,52 @@ namespace p2sr::sandbox {
 		if( stage == "livesplit-one" )
 			return true;
 
-		// Import, then the screen's runs page and its stats once the store's worker wrote it.
-		const fullgame::category_t& category = fullgame::categories[ 0 ];
+		// imported: apply it too.
+		return show_imported( );
+	}
 
+	// read the made-up files and put them into the review.
+	bool SampleFullgameMenu::review_files( bool both ) {
+		livesplit_import::lss_run_t run, chapter;
+		std::string                 problem;
+
+		if( !livesplit_import::parse_lss( sample_lss( ), run, problem ) ||
+		    !livesplit_import::parse_lss( sample_chapter_lss( ), chapter, problem ) )
+			return false;
+
+		if( !m_import.review( std::move( run ), "Portal 2 - Single Player.lss", "Portal 2 - Single Player.lss" ) )
+			return false;
+
+		return !both || m_import.review( std::move( chapter ), "Portal 2 - Chapter 6.lss", "Portal 2 - Chapter 6.lss" );
+	}
+
+	// Import, then the screen's runs page and its stats once the store's worker wrote it.
+	bool SampleFullgameMenu::show_imported( ) {
 		if( !m_import.apply( ) )
 			return false;
 
 		m_import.finish_apply( );
-		const auto      deadline = std::chrono::steady_clock::now( ) + std::chrono::seconds{ 20 };
-		chamber_stats_t chamber{ };
-		while( std::chrono::steady_clock::now( ) < deadline &&
-		       ( !m_store.chamber( category.m_first_map, "fullgame:sp", chamber ) || chamber.m_attempts == 0 ) )
-			std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
-
+		wait_for_attempts( fullgame::categories[ 0 ].m_first_map, "fullgame:sp", 1 );
 		m_screen.close( );
+
 		return m_screen.open( );
 	}
 
-	bool SampleFullgameMenu::start_map( void* context, const char* map, bool practice ) {
-		char text[ 160 ];
-		std::snprintf( text, sizeof( text ),
-		               practice ? "The game would switch to practice and start %s now"
-		                        : "The game would start a run at %s now",
-		               map );
-		static_cast< SampleFullgameMenu* >( context )->m_ui.toast( text, toast_t::success );
-
-		return true;
+	bool SampleFullgameMenu::start_map( const char* map, bool practice ) {
+		return say( practice ? "The game would switch to practice and start %s now"
+		                     : "The game would start a run at %s now",
+		            map );
 	}
 
-	bool SampleFullgameMenu::load( void* context, const char* save, bool practice ) {
+	bool SampleFullgameMenu::load( const char* save, bool practice ) {
+		return say( practice ? "The game would switch to practice and load %s now" : "The game would load %s now",
+		            save );
+	}
+
+	bool SampleFullgameMenu::say( const char* format, const char* name ) {
 		char text[ 160 ];
-		std::snprintf( text, sizeof( text ),
-		               practice ? "The game would switch to practice and load %s now" : "The game would load %s now",
-		               save );
-		static_cast< SampleFullgameMenu* >( context )->m_ui.toast( text, toast_t::success );
+		std::snprintf( text, sizeof( text ), format, name );
+		m_ui.toast( text, toast_t::success );
 
 		return true;
 	}

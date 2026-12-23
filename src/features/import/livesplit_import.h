@@ -18,21 +18,9 @@
 #include <thread>
 #include <vector>
 
-// the LiveSplit import: the Settings row's Import button
-// opens a review screen. Its files come from the system's file picker (one
-// or more .lss files) or from LiveSplit's own recent splits list (its
-// settings.cfg, in a folder the player shows once and the client then
-// remembers; only read). Files are read on a thread of their own, each one
-// a page of the review that shows how its segments go to its category's
-// splits, what its history brings (every attempt with its resets, in
-// sessions) and what can't come over; the player can change the category,
-// chapter splits and any segment. Import builds every page's attempts on a
-// thread of its own, with progress, and hands them to the store
-// (Store::import_splits and import_attempts, source "livesplit"). Importing
-// a category again replaces the earlier import; the row's Undo, shown while
-// there is an import, removes every LiveSplit import. The player's own runs
-// are never changed. The frame listener runs only while a pick, a read or an
-// import is pending.
+// the LiveSplit import: a review screen, a page per .lss file, then every attempt goes to the store (source
+// "livesplit"). importing a category again replaces its earlier import; Undo removes every LiveSplit import;
+// the player's own runs are never changed.
 namespace p2sr::livesplit_import {
 	// the Settings row (a row of buttons in Settings > General > Import,
 	// with the SAR setup's): Import, Undo.
@@ -292,6 +280,11 @@ namespace p2sr::livesplit_import {
 		static void pick_dropdown( void* context, std::int32_t owner, std::size_t index );
 		static void step_dropdown( void* context, std::int32_t owner, std::int32_t direction );
 
+		// the screen's events that take arguments or flip a value.
+		static void page_event( void* context, const char* const* arguments, std::size_t count );
+		static void toggle_chapters_event( void* context, const char* const* arguments, std::size_t count );
+
+		// the frames a pick, a read or an import is waited for on.
 		static void on_frame( void* context, const frame_event_t& event );
 		static void build( apply_job_t& job );
 		void        listen( );

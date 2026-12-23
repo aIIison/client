@@ -201,7 +201,8 @@ events that belong to an exact tick.
 7. **Restart** calls `RunPart::request_restart( )`, then `Restart::request( )`
    (`src/features/run/restart.cpp`). The level loads again. An attempt still running ends as a reset.
 
-A fullgame run has its own timer, `src/features/fullgame/fullgame.cpp`. It goes on across maps and
+A fullgame run has its own timer, `src/features/fullgame/fullgame.cpp`, and its categories are in
+`fullgame_categories.h` there. It goes on across maps and
 splits when the map changes, and sends the same `timer_*` events with `timer_kind_t::fullgame`.
 
 ## Adding something
@@ -269,7 +270,7 @@ Example: `xinput_throttle`, which stops the game from looking for missing contro
    found, here in `docs/re/fixes.md`.
 3. The row: append it to `src/core/feature_table.h`, with a label in
    `src/features/settings/feature_settings.cpp` if players may switch it.
-4. The owner: a member in `src/fixes/fixes.h`, then five functions in `src/fixes/fixes.cpp`:
+4. The owner: a member in `src/fixes/fixes.h`, then five functions in `src/fixes/fixes.cpp` and `fixes_install.cpp`:
    `install_fixes( )`, `remove_hooks( )`, `available( )`, `apply( )` and `describe( )`. A row outside
    the performance group also goes into `fixes_row( )` in `src/fixes/fixes.h`.
 5. Tests: `tests/test_fixes.cpp`. Whether it is fair in a run is recorded in `docs/verification.md`.

@@ -2,6 +2,9 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
+
+// the official challenge mode chambers and their chapters.
 
 namespace p2sr {
 	enum class cm_mode_t : std::uint8_t {
@@ -157,7 +160,7 @@ namespace p2sr {
 	    { "mp_coop_paint_crazy_box", "Crazier Box", cm_mode_t::coop, 6 },
 	};
 
-	inline constexpr std::size_t cm_map_count{ sizeof( cm_maps ) / sizeof( cm_maps[ 0 ] ) };
+	inline constexpr std::size_t cm_map_count{ std::size( cm_maps ) };
 	static_assert( cm_map_count == 60 + 48, "60 single player and 48 coop chambers" );
 
 	// the chamber for a map file name; null for a map without challenge mode.

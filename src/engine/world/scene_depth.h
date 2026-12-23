@@ -16,29 +16,29 @@ namespace p2sr {
 		struct engine_signatures_t;
 	}
 
-	// the world overlay against the scene's depth
-	// (docs/re/world_overlay.md). CViewRender::RenderView draws the world and
-	// its entities, then calls DrawViewModels, which clears the depth while
-	// the player holds something; post-processing and the HUD follow. That
-	// call is patched: on the game thread the world drawing projects its
-	// shapes there, with this view's own matrix, and a call queued in the
-	// material system's order has the render thread draw them against the
-	// depth the scene left, before the view model. The UI then shows that
-	// drawing when it presents (ScreenLines::show). In split screen the call
-	// comes once per player's view, each projected into its own rect.
-	// Without the call the overlay is drawn whole over the picture;
-	// p2sr_status says why.
+	// draws the world overlay against the scene's depth (docs/re/world_overlay.md). without the patched call it is
+	// drawn whole over the picture, and p2sr_status says why.
+	//
+	// CViewRender::RenderView draws the world and its entities, then calls DrawViewModels, which clears the depth while
+	// the player holds something. there the game thread projects the shapes with this view's own matrix, and a queued
+	// call has the render thread draw them against the depth the scene left. the UI shows that drawing when it presents
+	// (ScreenLines::show).
 	class SceneDepth {
 	public:
-		// the game thread, inside a 3D view: a frame of the world drawing
-		// (ScreenLines::begin) filled for this view, or null for none. area:
-		// the view's rect on the screen, from its view setup (one player's
-		// part of the screen in split screen).
+		// the game thread, inside a 3D view: a frame of the world drawing (ScreenLines::begin) filled for this view, or
+		// null for none. area is the view's rect on the screen, from its view setup.
 		using project_fn_t = screen_frame_t* (*)( void* context, const screen_view_t& area );
 
-		// the render thread: frame drawn against the scene's depth; false
-		// when it couldn't be, and the UI draws it whole.
+		// the render thread: draws frame against the scene's depth. false when it couldn't, and the UI draws it whole.
 		using draw_fn_t = bool ( * )( void* context, const screen_frame_t& frame );
+
+		// what draws where the view ends.
+		struct sources_t {
+			sdk::IMaterialSystem* m_materials{ };
+			ScreenLines*          m_lines{ };
+			project_fn_t          m_project{ };
+			void*                 m_project_context{ };
+		};
 
 		~SceneDepth( );
 		SceneDepth( )                              = default;
@@ -51,26 +51,24 @@ namespace p2sr {
 			m_draw_context = context;
 		}
 
-		// the call in client's RenderView, on the game thread. false (the
-		// overlay is drawn whole) without it, the material system's call
-		// queue or a drawer; problem says which.
+		// patches the call in client's RenderView, on the game thread. false, with problem set, without that call, the
+		// material system's call queue or a drawer: the overlay is drawn whole then.
 		bool install( const portal2_modules_t& modules, const game::engine_signatures_t& signatures,
-		              sdk::IMaterialSystem* materials, ScreenLines* lines, project_fn_t project, void* project_context,
-		              const char*& problem );
+		              const sources_t& sources, const char*& problem );
 		void remove( );
 
 		bool installed( ) const noexcept {
 			return m_call.installed( );
 		}
 
-		// the views the patched call saw; the bridge projects at the frame
-		// instead while they stop coming (a load, the menu).
+		// the views the patched call saw. while they stop coming (a load, the menu) the bridge projects at the frame
+		// instead.
 		std::uint32_t views( ) const noexcept {
 			return m_views.load( std::memory_order_relaxed );
 		}
 
-		// frames the render thread drew against the depth, and frames it
-		// drew whole (the view didn't cover the screen, the device refused).
+		// frames the render thread drew against the depth, and frames it left to be drawn whole (the view didn't cover
+		// the screen, the device refused).
 		std::uint32_t drawn( ) const noexcept {
 			return m_drawn.load( std::memory_order_relaxed );
 		}
@@ -82,8 +80,7 @@ namespace p2sr {
 	private:
 		using draw_view_models_fn_t = void( P2SR_THISCALL* )( void* self, const void* view, bool draw );
 
-		// one per frame of ScreenLines, queued again for every view that
-		// uses that frame; never deleted.
+		// one per frame of ScreenLines, queued again for every view that uses that frame; never deleted.
 		class FrameCall final : public sdk::Functor< FrameCall > {
 		public:
 			void arm( SceneDepth* owner, screen_frame_t* frame ) noexcept;

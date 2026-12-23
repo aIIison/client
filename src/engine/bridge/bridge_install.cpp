@@ -214,9 +214,13 @@ namespace p2sr {
 		if( sdk::IBaseClientDLL* base_client = m_interfaces.base_client( ) ) {
 			const char* problem{ };
 
-			if( !m_player_model.install( m_modules, *m_signatures, base_client->GetAllClasses( ), m_model_info,
-			                             m_interfaces.model_render( ), m_material_system, problem ) &&
-			    problem )
+			PlayerModel::sources_t sources{ };
+			sources.m_classes         = base_client->GetAllClasses( );
+			sources.m_model_info      = m_model_info;
+			sources.m_model_render    = m_interfaces.model_render( );
+			sources.m_material_system = m_material_system;
+
+			if( !m_player_model.install( m_modules, *m_signatures, sources, problem ) && problem )
 				add_problem( problem );
 		}
 
@@ -225,9 +229,13 @@ namespace p2sr {
 		if( m_screen_lines && m_signatures ) {
 			const char* problem{ };
 
-			if( !m_scene_depth.install( m_modules, *m_signatures, m_material_system, m_screen_lines, &SceneFrame, this,
-			                            problem ) &&
-			    problem )
+			SceneDepth::sources_t sources{ };
+			sources.m_materials       = m_material_system;
+			sources.m_lines           = m_screen_lines;
+			sources.m_project         = &SceneFrame;
+			sources.m_project_context = this;
+
+			if( !m_scene_depth.install( m_modules, *m_signatures, sources, problem ) && problem )
 				add_problem( problem );
 		}
 	}

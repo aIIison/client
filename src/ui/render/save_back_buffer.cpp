@@ -19,6 +19,7 @@ namespace p2sr {
 			    FAILED( back_buffer->GetDesc( &description ) ) )
 				return { };
 
+			// the encoders take these two.
 			if( description.Format != D3DFMT_X8R8G8B8 && description.Format != D3DFMT_A8R8G8B8 )
 				return { };
 
@@ -47,27 +48,34 @@ namespace p2sr {
 			return copy;
 		}
 
-		// a top-down 32-bit BMP: 14-byte file header, 40-byte info header.
+		constexpr std::size_t bmp_header_size{ 54 };
+
+		void put_le32( std::uint8_t* out, std::uint32_t value ) noexcept {
+			for( int byte = 0; byte < 4; ++byte )
+				out[ byte ] = static_cast< std::uint8_t >( value >> ( byte * 8 ) );
+		}
+
+		// a 32-bit BMP: 14-byte file header, 40-byte info header.
 		std::string encode_bmp( const D3DLOCKED_RECT& locked, std::uint32_t width, std::uint32_t height ) {
 			const std::uint32_t pixels = width * height * 4;
-			std::uint8_t        header[ 54 ]{ 'B', 'M' };
-			const auto          put = [ &header ]( std::size_t offset, std::uint32_t value ) {
-                for( int byte = 0; byte < 4; ++byte )
-                    header[ offset + byte ] = static_cast< std::uint8_t >( value >> ( byte * 8 ) );
-			};
 
-			put( 2, 54 + pixels );
-			put( 10, 54 );
-			put( 14, 40 );
-			put( 18, width );
-			put( 22, static_cast< std::uint32_t >( -static_cast< std::int32_t >( height ) ) );
-			header[ 26 ] = 1;
-			header[ 28 ] = 32;
-			put( 34, pixels );
+			// the file header: the file's size, and where the pixels start.
+			std::uint8_t header[ bmp_header_size ]{ 'B', 'M' };
+			put_le32( header + 2, bmp_header_size + pixels );
+			put_le32( header + 10, bmp_header_size );
+
+			// the info header. a negative height means the top row comes first.
+			put_le32( header + 14, 40 );
+			put_le32( header + 18, width );
+			put_le32( header + 22, static_cast< std::uint32_t >( -static_cast< std::int32_t >( height ) ) );
+			header[ 26 ] = 1;   // planes
+			header[ 28 ] = 32;  // bits per pixel
+			put_le32( header + 34, pixels );
 
 			std::string image( reinterpret_cast< const char* >( header ), sizeof( header ) );
 			image.reserve( sizeof( header ) + pixels );
 
+			// the surface's rows may be further apart than the file's.
 			for( std::uint32_t y = 0; y < height; ++y )
 				image.append( static_cast< const char* >( locked.pBits ) +
 				                  static_cast< std::size_t >( y ) * locked.Pitch,
@@ -81,6 +89,7 @@ namespace p2sr {
 		if( !device || !path )
 			return false;
 
+		// the frame, where the CPU can read it.
 		D3DSURFACE_DESC description{ };
 		D3DLOCKED_RECT  locked{ };
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env pwsh
-# A watched single player demo's jumps land only on ticks that play aligned
-# (#1130): runs tests/game/demo_seek_parity.cfg through scripts/game_test.ps1
+# A watched single player demo's jumps land only on ticks that play aligned:
+# runs tests/game/demo_seek_parity.cfg through scripts/game_test.ps1
 # with a user data folder of its own, then checks the run's console.log. The
 # demo's first packet tick says which parity its frames show once aligned;
 # every jump aims at the first packet tick's parity, plays a tick a frame from
@@ -46,9 +46,21 @@ function Test-Check([string]$name, [bool]$ok, [string]$detail) {
     if ($ok) { Write-Host "ok: $name ($detail)" } else { Write-Host "FAIL: $name ($detail)"; $script:failed = $true }
 }
 
-$first = $lines | ForEach-Object { [regex]::Match($_, '\[p2sr\] demo: aligning the start of sp_a1_intro3 \(first packet tick (\d+)\)') } | Where-Object Success | Select-Object -Last 1
-$started = $lines | ForEach-Object { [regex]::Match($_, '\[p2sr\] demo: started aligned at tick (\d+)') } | Where-Object Success | Select-Object -Last 1
-Test-Check 'the demo started aligned' ($null -ne $first -and $null -ne $started) $(if ($started) { "$($first.Value); $($started.Value)" } else { 'no line' })
+$first = $lines |
+    ForEach-Object {
+        [regex]::Match($_, '\[p2sr\] demo: aligning the start of sp_a1_intro3 \(first packet tick (\d+)\)')
+    } |
+    Where-Object Success |
+    Select-Object -Last 1
+$started = $lines |
+    ForEach-Object { [regex]::Match($_, '\[p2sr\] demo: started aligned at tick (\d+)') } |
+    Where-Object Success |
+    Select-Object -Last 1
+Test-Check 'the demo started aligned' (
+    $null -ne $first -and $null -ne $started
+) $(
+    if ($started) { "$($first.Value); $($started.Value)" } else { 'no line' }
+)
 if (-not $first -or -not $started) {
     Write-Host "user data kept in $data"
     exit 1
@@ -63,7 +75,13 @@ $current = $null
 foreach ($line in $lines) {
     $control = [regex]::Match($line, '\[p2sr\] playback: (seek_to -?\d+|seek -?\d+|restart|step) *, at (\d+)')
     if ($control.Success) {
-        $current = [pscustomobject]@{ Name = $control.Groups[1].Value; Target = [int]$control.Groups[2].Value; Frames = @(); Again = $false; Landed = $false }
+        $current = [pscustomobject]@{
+            Name = $control.Groups[1].Value
+            Target = [int]$control.Groups[2].Value
+            Frames = @()
+            Again = $false
+            Landed = $false
+        }
         $jumps += $current
         continue
     }
@@ -85,9 +103,13 @@ foreach ($jump in $jumps) {
         $framesOk = $frames.Count -ge 1 -and $frames[-1] -eq $jump.Target
     } else {
         $framesOk = $jump.Landed
-        $framesOk = $framesOk -and $frames.Count -ge 6 -and @($frames | Select-Object -Skip 4 | Where-Object { ($_ % 2) -ne $framesParity }).Count -eq 0
+        $framesOk = $framesOk -and
+            $frames.Count -ge 6 -and
+            @($frames | Select-Object -Skip 4 | Where-Object { ($_ % 2) -ne $framesParity }).Count -eq 0
     }
-    Test-Check "$($jump.Name) lands aligned" ($targetOk -and $framesOk -and -not $jump.Again) "to $($jump.Target), frames $($frames -join ' '), landed $($jump.Landed), held again $($jump.Again)"
+    Test-Check "$($jump.Name) lands aligned" (
+        $targetOk -and $framesOk -and -not $jump.Again
+    ) "to $($jump.Target), frames $($frames -join ' '), landed $($jump.Landed), held again $($jump.Again)"
 }
 
 if ($failed) {

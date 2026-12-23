@@ -7,6 +7,18 @@
 #include <cstdio>
 
 namespace p2sr::display {
+	namespace {
+		// in seconds.
+		constexpr std::int64_t minute{ 60 };
+		constexpr std::int64_t hour{ 60 * minute };
+		constexpr std::int64_t day{ 24 * hour };
+
+		// in bytes.
+		constexpr std::int64_t kilobyte{ 1024 };
+		constexpr std::int64_t megabyte{ 1024 * kilobyte };
+		constexpr std::int64_t gigabyte{ 1024 * megabyte };
+	}
+
 	void format_time( std::int32_t ticks, char* buffer, std::size_t size, float interval_per_tick ) noexcept {
 		if( ticks == no_time )
 			copy_text( buffer, size, missing_text );
@@ -65,13 +77,18 @@ namespace p2sr::display {
 		if( !buffer || size == 0 )
 			return;
 
-		int                year{ };
-		unsigned           month{ }, day{ };
-		const std::int64_t days    = ( unix_time >= 0 ? unix_time : unix_time - 86399 ) / 86400;
-		const std::int64_t seconds = unix_time - days * 86400;
-		civil_date( days, year, month, day );
-		std::snprintf( buffer, size, "%04d-%02u-%02u %02u:%02u", year, month, day,
-		               static_cast< unsigned >( seconds / 3600 ), static_cast< unsigned >( seconds / 60 % 60 ) );
+		// the day it is on, also before 1970.
+		const std::int64_t days    = ( unix_time >= 0 ? unix_time : unix_time - ( day - 1 ) ) / day;
+		const std::int64_t seconds = unix_time - days * day;
+
+		// that day as a date.
+		int      year{ };
+		unsigned month{ };
+		unsigned month_day{ };
+		civil_date( days, year, month, month_day );
+
+		std::snprintf( buffer, size, "%04d-%02u-%02u %02u:%02u", year, month, month_day,
+		               static_cast< unsigned >( seconds / hour ), static_cast< unsigned >( seconds / minute % 60 ) );
 	}
 
 	void format_local_date( std::int64_t unix_time, char* buffer, std::size_t size ) noexcept {
@@ -79,35 +96,39 @@ namespace p2sr::display {
 	}
 
 	void format_ago( std::int64_t seconds, char* buffer, std::size_t size ) noexcept {
+		// nowhere to write.
 		if( !buffer || size == 0 )
 			return;
 
-		if( seconds < 60 )
-			std::snprintf( buffer, size, "just now" );
-		else if( seconds < 3600 )
-			std::snprintf( buffer, size, "%lld min ago", static_cast< long long >( seconds / 60 ) );
-		else if( seconds < 86400 )
-			std::snprintf( buffer, size, "%lld h ago", static_cast< long long >( seconds / 3600 ) );
-		else if( seconds < 2 * 86400 )
-			std::snprintf( buffer, size, "yesterday" );
+		// the largest unit that fills one.
+		if( seconds < minute )
+			copy_text( buffer, size, "just now" );
+		else if( seconds < hour )
+			std::snprintf( buffer, size, "%lld min ago", static_cast< long long >( seconds / minute ) );
+		else if( seconds < day )
+			std::snprintf( buffer, size, "%lld h ago", static_cast< long long >( seconds / hour ) );
+		else if( seconds < 2 * day )
+			copy_text( buffer, size, "yesterday" );
 		else
-			std::snprintf( buffer, size, "%lld days ago", static_cast< long long >( seconds / 86400 ) );
+			std::snprintf( buffer, size, "%lld days ago", static_cast< long long >( seconds / day ) );
 	}
 
 	void format_duration( std::int64_t seconds, char* buffer, std::size_t size ) noexcept {
 		if( !buffer || size == 0 )
 			return;
 
+		// a clock that went back counts as nothing.
 		if( seconds < 0 )
 			seconds = 0;
 
-		if( seconds < 60 )
+		// hours show their minutes too.
+		if( seconds < minute )
 			std::snprintf( buffer, size, "%lld s", static_cast< long long >( seconds ) );
-		else if( seconds < 3600 )
-			std::snprintf( buffer, size, "%lld min", static_cast< long long >( seconds / 60 ) );
+		else if( seconds < hour )
+			std::snprintf( buffer, size, "%lld min", static_cast< long long >( seconds / minute ) );
 		else
-			std::snprintf( buffer, size, "%lld h %lld min", static_cast< long long >( seconds / 3600 ),
-			               static_cast< long long >( seconds / 60 % 60 ) );
+			std::snprintf( buffer, size, "%lld h %lld min", static_cast< long long >( seconds / hour ),
+			               static_cast< long long >( seconds / minute % 60 ) );
 	}
 
 	void format_size( std::int64_t bytes, char* buffer, std::size_t size ) noexcept {
@@ -119,16 +140,20 @@ namespace p2sr::display {
 			return;
 		}
 
-		if( bytes < 1024 * 1024 ) {
-			std::snprintf( buffer, size, "%lld KB", static_cast< long long >( ( bytes + 1023 ) / 1024 ) );
+		// whole kilobytes, rounded up.
+		if( bytes < megabyte ) {
+			const std::int64_t kilobytes = ( bytes + kilobyte - 1 ) / kilobyte;
+			std::snprintf( buffer, size, "%lld KB", static_cast< long long >( kilobytes ) );
+
 			return;
 		}
 
 		// one decimal, with a '.' whatever the locale.
-		const bool   gigabytes = bytes >= 1024LL * 1024 * 1024;
-		char         number[ 32 ]{ };
-		const double unit = gigabytes ? 1024.0 * 1024.0 * 1024.0 : 1024.0 * 1024.0;
+		const bool large = bytes >= gigabyte;
+		const auto unit  = static_cast< double >( large ? gigabyte : megabyte );
+		char       number[ 32 ]{ };
 		format_fixed( number, sizeof( number ), static_cast< double >( bytes ) / unit, 1 );
-		std::snprintf( buffer, size, gigabytes ? "%s GB" : "%s MB", number );
+
+		std::snprintf( buffer, size, large ? "%s GB" : "%s MB", number );
 	}
 }

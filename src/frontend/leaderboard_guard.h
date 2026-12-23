@@ -8,24 +8,18 @@
 
 namespace p2sr {
 
-	// the game's own challenge mode leaderboard upload, kept from running for
-	// a finish that doesn't count. At the end of a chamber the server
-	// sends its client the KeyValues write_leaderboard with the time and the
-	// portals; matchmaking hands it to the player's
-	// PlayerLocal::UpdateLeaderboardData, which writes the Steam leaderboards
-	// (docs/re/frontend.md, "The challenge mode leaderboard upload"). That one
-	// call is hooked through its vtable slot. Each time it runs, the client
-	// is asked whether the finish may go to the boards: yes, and the game's
-	// own upload runs as it always does; no (an illegal attempt, test mode, or
-	// no answer at all), and nothing is uploaded. The stock popups play no
-	// part in it. Everything on the game thread.
+	// keeps the game from uploading a challenge mode finish that doesn't count (docs/re/frontend.md, "The
+	// challenge mode leaderboard upload"). at the end of a chamber the server sends the time and the
+	// portals, and matchmaking's PlayerLocal::UpdateLeaderboardData writes them to Steam's leaderboards. a
+	// hook on its vtable slot asks the client each time. on a no, or no answer, nothing is uploaded. game
+	// thread only.
 	class LeaderboardGuard {
 	public:
-		// whether the game may upload the finish it is about to; why not as a
-		// short phrase ("cheats were on") when it may not.
+		// whether the game may upload this finish. when it may not, why is a short phrase ("cheats were
+		// on").
 		using allowed_fn_t = bool ( * )( void* context, const char*& why );
 
-		// the call couldn't be hooked; why, as one sentence.
+		// why the call couldn't be hooked, as one sentence.
 		using failed_fn_t = void ( * )( void* context, const char* why );
 
 		struct sources_t {
@@ -35,28 +29,24 @@ namespace p2sr {
 			void*        m_context;
 		};
 
-		// how many frames apart matchmaking is looked for until it's loaded.
-		static constexpr std::uint32_t find_interval_frames{ 60 };
-
 		LeaderboardGuard( ) = default;
 		~LeaderboardGuard( );
 		LeaderboardGuard( const LeaderboardGuard& )            = delete;
 		LeaderboardGuard& operator=( const LeaderboardGuard& ) = delete;
 
-		// this OS has the call's signature.
+		// whether this OS has the call's signature.
 		static bool supported( ) noexcept;
 
-		// listens to frames until matchmaking is loaded, then hooks the call
-		// once and stops listening.
+		// waits for matchmaking, then hooks the call once.
 		bool install( const sources_t& sources );
 		void remove( );
 
-		// the upload goes through the guard: an illegal finish can't reach the boards.
+		// the guard is in: an illegal finish can't reach the boards.
 		bool hooked( ) const noexcept {
 			return m_update.installed( );
 		}
 
-		// uploads kept from running and let through since install.
+		// how many uploads were kept back, and how many went through.
 		std::uint32_t kept( ) const noexcept {
 			return m_kept;
 		}
@@ -65,16 +55,15 @@ namespace p2sr {
 			return m_passed;
 		}
 
-		// hooks the call now; false (and m_failed told why) when it isn't
-		// found. install( ) calls it once matchmaking is loaded.
+		// hooks the call. false, having told m_failed why, when it isn't found.
 		bool hook( );
 
 	private:
 		static LeaderboardGuard* m_instance;
 
 		static void P2SR_THISCALL_HOOK UpdateLeaderboardData( void* self P2SR_EDX, void* key_values );
-		static void                    on_frame( void* context, const frame_event_t& event );
 
+		void on_frame( const frame_event_t& event );
 		void fail( const char* why );
 
 		sources_t     m_sources{ };

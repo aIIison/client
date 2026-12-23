@@ -22,23 +22,16 @@
 // the store behind Store (store.h): what store.cpp, store_worker.cpp,
 // store_imports.cpp and store_cache.cpp share.
 //
-// threading model. the game thread never touches the disk:
-// - a write copies its record into a pooled job and appends it to the pending
-//   queue. the queue lock is held only for that copy, and in steady state an
-//   enqueue doesn't allocate (records are fixed size, the pool and the queue
-//   are preallocated).
-// - each open store has one worker thread that owns the database connection.
-//   it takes the whole pending queue at once and writes it in one transaction,
-//   each job in its own savepoint, then bumps the revision.
-// - reads copy out of an in-memory cache. only the worker changes the cache
-//   (mod_set updates its own map directly), and it holds the cache lock only
-//   while it updates memory, never while SQLite runs, so a read waits at most
-//   for one in-memory update.
-// - cached_response is for the network worker: it waits until the queue has
-//   drained and reads through a second connection.
-// - durability: WAL with synchronous=normal. a committed batch survives the
-//   process dying; an abrupt exit loses only the jobs still queued, which the
-//   worker picks up within milliseconds.
+// the game thread never touches the disk. a write copies its record into a pooled job and appends it to the
+// queue; the lock is held only for that copy, and in steady state nothing allocates.
+//
+// one worker thread owns the database connection. it takes the whole queue at once and writes it in one
+// transaction, each job in its own savepoint, then bumps the revision. a committed batch survives the process
+// dying (WAL, synchronous=normal); an abrupt exit loses only the jobs still queued, a few milliseconds' worth.
+//
+// reads copy out of an in-memory cache. only the worker changes it (mod_set updates its own map directly), and
+// never holds its lock while SQLite runs. cached_response is the exception: it is for the network worker, waits
+// until the queue has drained and reads through a second connection.
 
 namespace p2sr {
 	struct Store::impl_t {
@@ -55,8 +48,8 @@ namespace p2sr {
 			attempts_import,
 		};
 
-		// what import_board hands the worker: large, so it is allocated per
-		// import and freed once written, never kept in the job pool.
+		// what import_board hands the worker: large, so it is allocated per import and freed once written,
+		// never kept in the job pool.
 		struct import_t {
 			std::vector< board_pb_t >   m_pbs;
 			std::vector< pb_t >         m_history;
@@ -78,41 +71,51 @@ namespace p2sr {
 			std::vector< split_t >            m_splits;
 		};
 
-		// one queued write. records are fixed size, so a pooled job is reused
-		// without allocating; only the leaderboard and mod jobs use strings.
+		// one queued write. records are fixed size, so a pooled job is reused without allocating; only the
+		// leaderboard, mod and import jobs use strings.
 		struct job_t {
-			job_kind_t                              m_kind;
-			std::int64_t                            m_time;  // session start, or when a response was fetched
+			job_kind_t   m_kind;
+			std::int64_t m_time;  // session start, or when a response was fetched
+
+			// an attempt with its splits.
 			attempt_t                               m_attempt;
 			std::array< split_t, max_store_splits > m_splits;
 			std::size_t                             m_split_count;
-			split_t     m_finish;  // the segment to the finish, its name empty without one (record_attempt)
-			demo_t      m_demo;    // forget_demo uses m_file only
-			std::string m_owner;   // board key, mod id, the imported category, or the removed import's source
-			std::string m_key;     // mod key, or the removed import's category (empty: every one)
-			std::string m_value;   // board body, or mod value
-			bool        m_erase;   // mod value removed
+			split_t m_finish;  // the segment to the finish, its name empty without one (record_attempt)
+
+			demo_t m_demo;  // forget_demo uses m_file only
+
+			// a board response, a mod's value, or the names of an import.
+			std::string m_owner;  // board key, mod id, the imported category, or the removed import's source
+			std::string m_key;    // mod key, or the removed import's category (empty: every one)
+			std::string m_value;  // board body, or mod value
+			bool        m_erase;  // mod value removed
+
+			// an import's rows.
 			std::unique_ptr< import_t >        m_import;           // board_import only
 			std::unique_ptr< splits_data_t >   m_splits_import;    // splits_import only
 			std::unique_ptr< attempts_data_t > m_attempts_import;  // attempts_import only
 		};
 
-		// m_stats.m_pb_ticks is the local PB here; chamber( ) folds the
-		// board's in and fills the two fields it came from.
+		// what is known about one chamber in one category.
 		struct chamber_t {
-			std::string                  m_map;
-			std::string                  m_category;
-			chamber_stats_t              m_stats;
+			std::string m_map;
+			std::string m_category;
+
+			// m_pb_ticks is the local PB here; Store::chamber( ) folds the others in.
+			chamber_stats_t m_stats;
+
+			// the player's own.
 			std::vector< std::int32_t >  m_history;  // finished run-mode times, oldest first
 			std::vector< split_t >       m_pb_splits;
 			std::vector< split_t >       m_golds;   // best segments, in split order
 			std::vector< pb_t >          m_pbs;     // this chamber's PBs, newest first
 			std::vector< std::uint32_t > m_resets;  // reset attempts by splits reached; at most max_store_splits + 1
-			std::int32_t                 m_board_pb_ticks{ no_time };  // the imported board PB
 
-			// another timer's import, kept apart so the local rows
-			// stay as they are: the fastest imported PB with its splits,
-			// the golds (the fastest per name) and the attempt counts.
+			std::int32_t m_board_pb_ticks{ no_time };  // the imported board PB
+
+			// another timer's import, kept apart so the local rows stay as they are: the fastest imported PB
+			// with its splits, the golds (the fastest per name) and the attempt counts.
 			std::int32_t           m_import_pb_ticks{ no_time };
 			std::vector< split_t > m_import_pb_splits;
 			std::string            m_import_source;  // whose PB m_import_pb_ticks is
@@ -134,8 +137,22 @@ namespace p2sr {
 			std::string  m_category;
 			std::string  m_map;
 			std::int32_t m_ticks;
+
+			// the order they are kept in.
+			static bool before( const board_time_t& left, const board_time_t& right ) noexcept {
+				if( left.m_category != right.m_category )
+					return left.m_category < right.m_category;
+
+				return left.m_map < right.m_map;
+			}
+
+			static bool same( const board_time_t& left, const board_time_t& right ) noexcept {
+				return left.m_category == right.m_category && left.m_map == right.m_map &&
+				       left.m_ticks == right.m_ticks;
+			}
 		};
 
+		// a mod's id and one of its keys.
 		using mod_key_t = std::pair< std::string, std::string >;
 
 		// what writing one attempt found out, for the cache.
@@ -176,16 +193,16 @@ namespace p2sr {
 		bool                                    m_started{ };
 		bool                                    m_running{ };
 
-		// the cache: the worker writes it under the lock and may read it
-		// without, since nobody else writes it; everyone else reads under it.
+		// the cache: the worker writes it under the lock and may read it without, since nobody else writes
+		// it; everyone else reads under it.
 		std::mutex m_cache_mutex;
 		cache_t    m_cache{ };
 
-		// the player's board PBs, sorted by category and map. the game thread
-		// sets them under the cache lock; they live outside m_cache, so a
-		// reload from disk keeps them.
+		// the player's board PBs, sorted by category and map. the game thread sets them under the cache
+		// lock; they live outside m_cache, so a reload from disk keeps them.
 		std::vector< board_time_t > m_board_pbs;
 
+		// the mods' values.
 		std::mutex                         m_mod_mutex;
 		std::map< mod_key_t, std::string > m_mod_values;
 
@@ -211,6 +228,11 @@ namespace p2sr {
 				return left;
 
 			return std::min( left, right );
+		}
+
+		// whether a time is faster than another, which may be no_time.
+		static bool beats( std::int32_t ticks, std::int32_t other ) noexcept {
+			return other == no_time || ticks < other;
 		}
 
 		// under the cache lock.
@@ -279,12 +301,18 @@ namespace p2sr {
 		bool write_mod_value( const job_t& job );
 
 		// store_imports.cpp: writing what comes from the boards or another timer.
-		bool write_import( const job_t& job );
-		bool write_splits_import( const job_t& job );
-		bool write_splits_remove( const job_t& job );
-		bool delete_splits_import( const std::string& source, const std::string& category );
-		bool write_attempts_import( const job_t& job );
-		bool replace_attempts( const attempts_data_t& data, own_starts_t& own );
+		bool        write_import( const job_t& job );
+		bool        write_splits_import( const job_t& job );
+		bool        write_splits_remove( const job_t& job );
+		bool        delete_splits_import( const std::string& source, const std::string& category );
+		bool        write_attempts_import( const job_t& job );
+		bool        replace_attempts( const attempts_data_t& data, own_starts_t& own );
+		bool        write_board_pbs( const std::string& category, const std::vector< board_pb_t >& pbs );
+		bool        write_board_history( const std::string& category, const std::vector< pb_t >& history );
+		bool        write_board_golds( const std::string& category, const std::vector< board_gold_t >& golds );
+		bool        insert_import( const splits_import_t& import );
+		bool        insert_import_rows( const splits_data_t& data );
+		static bool recorded_here( const std::vector< std::int64_t >& starts, std::int64_t started_at );
 
 		// store_cache.cpp: rebuilding the cache from disk. each load gives SQLite's result.
 		int         load_cache( );
@@ -300,6 +328,7 @@ namespace p2sr {
 		int         load_demos( cache_t& cache );
 		int         load_mod_values( std::map< mod_key_t, std::string >& values );
 		int         load_session( cache_t& cache );
+		static void add_import_gold( chamber_t& chamber, const split_t& gold );
 		static void count_reset( chamber_t& chamber, std::size_t reached, std::uint32_t count );
 	};
 }

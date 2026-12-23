@@ -1,5 +1,6 @@
 #pragma once
 
+#include "callback.h"
 #include "config.h"
 #include "hud/crosshair.h"
 #include "events.h"
@@ -59,7 +60,7 @@ namespace p2sr::sandbox {
 
 		// --hud-element: documents shown as HUD elements over whatever else
 		// runs, at any path (a mod's, say); with --hud they join the HUD as a
-		// mod's element does (#512), sandbox_element_<n>. --stylesheet: added to every
+		// mod's element does, sandbox_element_<n>. --stylesheet: added to every
 		// document; --unstyle takes it off again after a few frames, before
 		// --screenshot, to check the documents come back.
 		std::vector< std::string > m_hud_elements;
@@ -73,19 +74,19 @@ namespace p2sr::sandbox {
 		bool         m_help{ };  // --help, -h
 		std::string  m_unknown;  // the first flag the sandbox doesn't know (or that lacks its value)
 		bool         m_hud{ };
-		bool         m_invite{ };  // --invite: --menu and --pause show a friend's coop invite (#816)
+		bool         m_invite{ };  // --invite: --menu and --pause show a friend's coop invite
 
-		// --import-offer [nosar]: --menu shows the first start's import offer (#1246); 1 with a SAR setup, 2 without
+		// --import-offer [nosar]: --menu shows the first start's import offer; 1 with a SAR setup, 2 without
 		int         m_import_offer{ };
-		bool        m_pause_chambers{ };  // --pause chambers: the pause menu's Select chamber list (#1113)
-		std::string m_pause_swap;         // --pause swap|swap-off: in online coop, Swap host offered or greyed (#1379)
-		int         m_chapter{ };         // --chapter n: --cm and --pause chambers show chapter n, 1 the first (#1113)
+		bool        m_pause_chambers{ };  // --pause chambers: the pause menu's Select chamber list
+		std::string m_pause_swap;         // --pause swap|swap-off: in online coop, Swap host offered or greyed
+		int         m_chapter{ };         // --chapter n: --cm and --pause chambers show chapter n, 1 the first
 		bool        m_hud_coop{ };        // --hud coop: a linked coop partner's deltas too
 		bool        m_hud_long{ };        // --hud long: the run turns long and the recording chip appears mid-run
-		std::string m_hud_layout;  // --hud cm|fullgame|practice: a run in that mode, so the HUD shows its layout (#336)
+		std::string m_hud_layout;         // --hud cm|fullgame|practice: a run in that mode, so the HUD shows its layout
 
 		// --hud-option <element> <option> <value> (repeatable): the element's
-		// option set in the layout shown (#500), a choice by its id; the
+		// option set in the layout shown, a choice by its id; the
 		// option "visible" (1 or 0) shows or hides the element.
 		std::vector< std::string > m_hud_options;
 		bool                       m_settings{ };
@@ -95,11 +96,11 @@ namespace p2sr::sandbox {
 		std::int32_t m_settings_subsection{ 1 };  // --settings <page> [n]: the page's nth sub-section
 
 		// --scaling smooth|point: --settings runs the real Crosshair feature with that Scaling, so its preview shows
-		// (#1490)
-		std::string m_scaling;
-		bool        m_in_map{ };  // --in-map: --settings as while a map is loaded, the Crosshair section locked (#1012)
+		//
+		std::string  m_scaling;
+		bool         m_in_map{ };  // --in-map: --settings as while a map is loaded, the Crosshair section locked
 		std::int32_t m_switch_page{
-		    -2 };  // --switch <page>: --settings opens that page (-1 the list) right before --screenshot (#310)
+		    -2 };  // --switch <page>: --settings opens that page (-1 the list) right before --screenshot
 
 		// --probe <screen> <action>: the UI probe on a screen a few frames
 		// apart, one per option, each report printed (UiBackend::request_probe).
@@ -110,7 +111,7 @@ namespace p2sr::sandbox {
 		bool                                                 m_modpacks{ };
 
 		// --sar-import [empty | expanded | off | search <text>]: Settings > General > Import with the import's review
-		// (#1243, #1254)
+		//
 		bool        m_sar_import{ };
 		std::string m_sar_import_state;  // and how it shows (sample_sar_import.h)
 		std::string m_sar_import_query;
@@ -118,26 +119,25 @@ namespace p2sr::sandbox {
 		std::string m_custom_actions_state;  // --custom-actions [list|editor|remap_key|remap|controls]
 		bool        m_viewsnaps{ };
 		std::string m_viewsnaps_state;  // --viewsnaps [builtin|edit|record|run|menu|left|collapsed|empty]
-		std::string
-		     m_by_place;  // --by-place [tag|editor|maps|new|filter]: --settings Console with values by place (#1269)
-		bool m_fullgame{ };
-		bool m_cm{ };
-		bool m_cm_imported{ };  // --cm imported: the store holds only the first start's import (#523)
-		bool m_cm_long{ };      // --cm long: hour-long times (#652)
-		bool m_cm_loading{ };   // --cm loading: the times come late (#643)
-		bool m_cm_board{ };     // --cm board [map]: the chamber's Board tab (#714)
-		bool m_cm_play{ };      // --cm play: Play pressed in Run mode with problems; the pre-run check holds it (#934)
-		bool m_fullgame_menu{ };
-		std::string m_stats;  // --cm stats|board [map] or --fullgame-menu stats [many]: the attempt stats (#614)
+		std::string m_by_place;  // --by-place [tag|editor|maps|new|filter]: --settings Console with values by place
+		bool        m_fullgame{ };
+		bool        m_cm{ };
+		bool        m_cm_imported{ };  // --cm imported: the store holds only the first start's import
+		bool        m_cm_long{ };      // --cm long: hour-long times
+		bool        m_cm_loading{ };   // --cm loading: the times come late
+		bool        m_cm_board{ };     // --cm board [map]: the chamber's Board tab
+		bool        m_cm_play{ };      // --cm play: Play pressed in Run mode with problems; the pre-run check holds it
+		bool        m_fullgame_menu{ };
+		std::string m_stats;  // --cm stats|board [map] or --fullgame-menu stats [many]: the attempt stats
 		bool        m_practice{ };
 
-		// --practice partner [state]: Doors with a recorded partner's demo in that state (#857)
+		// --practice partner [state]: Doors with a recorded partner's demo in that state
 		std::string m_practice_partner;
 		bool        m_demos{ };
 		bool        m_game_options{ };
 		std::string m_options_page;  // --options [video|audio|controls]
 
-		// --gpu nvidia|amd [off|on|boost]: the GPU the Video page's latency rows pretend the game has (#1180); none
+		// --gpu nvidia|amd [off|on|boost]: the GPU the Video page's latency rows pretend the game has; none
 		// without
 		std::string m_gpu;
 		std::string m_gpu_value;  // and the shown row's value
@@ -148,12 +148,11 @@ namespace p2sr::sandbox {
 		std::string
 		     m_triggers_screen;  // --triggers [page|revert|make|editor|share|import|removed|stop|left|collapsed|inputs]
 		bool m_pause{ };
-		bool m_preflight{ };         // --preflight: the pause menu with the pre-run check over it (#611)
-		bool m_session{ };           // --session: the Session settings panel (#1079)
-		bool m_session_practice{ };  // --session practice: in Practice mode
-		std::string
-		     m_session_place;  // --session [practice] [cm|partner|story|host|fullgame]: where the player is (#1212)
-		bool m_hud_editor{ };
+		bool m_preflight{ };          // --preflight: the pause menu with the pre-run check over it
+		bool m_session{ };            // --session: the Session settings panel
+		bool m_session_practice{ };   // --session practice: in Practice mode
+		std::string m_session_place;  // --session [practice] [cm|partner|story|host|fullgame]: where the player is
+		bool        m_hud_editor{ };
 
 		// --hud-editor
 		// [drag|top|hidden|nobar|options|options-end|picker|search|picker-edit|picker-edit-right|share|import|resize]
@@ -259,19 +258,86 @@ namespace p2sr::sandbox {
 		// --dropdown: opens the first choice row's dropdown on the screen showing.
 		void open_dropdown( );
 
-		// --settings <name> [n]: a page with its nth sub-section, or a section
-		// of the list; false when there is none by that name.
-		bool show_settings( const std::string& name, std::int32_t subsection );
+		// -- sandbox_start.cpp --
 
-		// the rows' menus as the client gives them (#609), their values by
-		// place edited in the place editor (#1269).
+		// the steps of start.
+		bool attach_ui( IDirect3DDevice9* device, void* window );
+		void bind_sample_model( );
+		void start_screen( );
+
+		// one per screen the options can ask for.
+		void start_hud( );
+		void start_menu( );
+		void start_mods( );
+		void start_modpacks( );
+		void start_cm( );
+		void start_game_options( );
+		void start_custom_actions( );
+		void start_viewsnaps( );
+		void start_triggers( );
+		void start_session( );
+		void start_pause( );
+		void start_loading( );
+		void start_settings( );
+		void start_document( );
+
+		// the parts of --settings.
+		void add_heading_buttons( );
+		void add_import_rows( );
+		bool add_settings_pages( );
+		void install_settings_pages( );
+		void start_scaling_preview( );
+
+		// the feature rows' states and their menus.
+		void use_feature_rows( );
 		void use_row_menu( );
 
 		// --by-place: a few rows with values by place, and the state asked for.
 		void show_by_place( );
 
-		// the Updates heading's button of a development build (#1054).
-		static bool press_offer( void* context );
+		// the Session settings panel's callbacks.
+		bool open_trigger_editor( );
+		bool session_run_mode( ) const;
+		void switch_session_practice( );
+		void session_place( settings::session_where_t& where ) const;
+
+		// the headings' buttons and the imports' rows.
+		bool press_practice( );
+		bool press_edit_layout( );
+		bool press_import_times( );
+		bool press_open_folder( );
+		bool press_offer( );  // the Updates heading's button of a development build
+		void press_sar_import( std::int32_t action );
+		void press_livesplit_import( std::int32_t action );
+		void set_crosshair_preview( const char* source );
+
+		// the row menus' callbacks.
+		bool place_label( setting_id_t setting, std::size_t index, char* label, std::size_t size ) const;
+		void edit_place( setting_id_t setting, std::int32_t index );
+		void bind_row( setting_id_t setting, settings::bind_kind_t kind );
+
+		// -- sandbox_common.cpp --
+
+		// the rest of start.
+		void add_extras( );
+		void show_start_toasts( );
+
+		// the parts of a frame.
+		void apply_late_flags( );
+		void tick_screens( const D3DPRESENT_PARAMETERS& parameters, double seconds );
+		bool capture( double seconds );
+		void press_keys( );
+
+		// --record: the time of the frame being made, the UI's clock too.
+		static inline double m_record_seconds{ };
+
+		static double record_clock( ) noexcept {
+			return m_record_seconds;
+		}
+
+		// --settings <name> [n]: a page with its nth sub-section, or a section
+		// of the list; false when there is none by that name.
+		bool show_settings( const std::string& name, std::int32_t subsection );
 
 		// --mid: opens the dropdown, adds a toast, moves the mouse or presses keys, once.
 		void start_mid( );
@@ -308,15 +374,15 @@ namespace p2sr::sandbox {
 		// --settings: the settings screen over a fake config instead of a document.
 		Config                    m_config;
 		settings::FeatureSettings m_feature_settings;          // the feature rows, over made-up feature states
-		settings::SessionRows     m_session_rows{ m_config };  // the Session settings panel's values (#1079)
+		settings::SessionRows     m_session_rows{ m_config };  // the Session settings panel's values
 		settings::SettingsScreen  m_settings;
 		Events                    m_crosshair_events;  // --scaling: the Crosshair feature over the sample rows
 		WorldDraw                 m_crosshair_draw;
 		crosshair::Crosshair      m_crosshair;
 		settings::SessionPanel    m_session;
-		bool                      m_session_switched{ };  // Switch to Practice was pressed (#1219)
+		bool                      m_session_switched{ };  // Switch to Practice was pressed
 
-		// the menu sounds' settings (#584): the sandbox logs each sound
+		// the menu sounds' settings: the sandbox logs each sound
 		// the UI plays instead of playing it.
 		settings::MenuSounds m_menu_sounds;
 
@@ -370,7 +436,7 @@ namespace p2sr::sandbox {
 		// --console: the client's console over made-up game output.
 		SampleConsole m_console;
 
-		// --chat: the client's chat feed and box (#989).
+		// --chat: the client's chat feed and box.
 		SampleChat m_chat;
 
 		// --cm-finish: the run-finished panel over a finished chamber.
@@ -389,7 +455,7 @@ namespace p2sr::sandbox {
 		double                                m_last_frame{ };  // seconds since m_start
 	};
 
-	// a friend's coop invite on the card (#816): Ally invites, Accept says
+	// a friend's coop invite on the card: Ally invites, Accept says
 	// what the game would do.
 	void sample_invite( coop_lobby::InviteCard& card );
 

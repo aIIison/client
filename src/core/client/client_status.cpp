@@ -17,19 +17,41 @@
 #include "version.h"
 #include "vulkan_layer.h"
 
+#include <cstdarg>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <string>
 
+// what p2sr_status and p2sr_feature print.
 namespace p2sr {
 
 	namespace {
-		// a whole non-negative decimal number; anything else is rejected
-		// rather than coerced (docs/style.md).
+		// where the lines go.
+		struct output_t {
+			print_fn_t m_print;
+			void*      m_context;
+
+			// one line, printf-style.
+			void line( const char* format, ... ) const {
+				char         text[ 512 ];
+				std::va_list arguments;
+
+				va_start( arguments, format );
+				std::vsnprintf( text, sizeof( text ), format, arguments );
+				va_end( arguments );
+
+				m_print( m_context, text );
+			}
+		};
+
+		// -- one feature row --
+
+		// a whole non-negative decimal number; anything else is rejected rather than coerced.
 		bool parse_value( const char* text, int& value ) noexcept {
 			std::int32_t parsed{ };
+
 			if( !parse_whole( text, parsed ) || parsed < 0 )
 				return false;
 
@@ -43,329 +65,425 @@ namespace p2sr {
 				return feature_count;
 
 			std::size_t index = 0;
+
 			while( index < feature_count && std::strcmp( feature_table[ index ].m_name, name ) != 0 )
 				++index;
+
 			return index;
 		}
 
-		// one feature row, as p2sr_status and p2sr_feature list it.
-		void format_feature_row( const Client& client, std::size_t index, const char* detail, char* line,
-		                         std::size_t size ) {
-			const auto  which = static_cast< feature_t >( index );
-			const char* state = !client.feature_available( which ) ? "unavailable"
-			                    : client.feature_active( which )   ? "active"
-			                    : client.feature( which )          ? "off in run mode"
-			                                                       : "off";
-			std::snprintf( line, size, "[p2sr]   %-18s %4d  %-16s %s%s%s", feature_table[ index ].m_name,
-			               client.feature( which ), state, run_status_name( feature_table[ index ].m_run_status ),
-			               detail && detail[ 0 ] ? ", " : "", detail ? detail : "" );
+		const char* feature_state( const Client& client, feature_t which ) {
+			if( !client.feature_available( which ) )
+				return "unavailable";
+
+			if( client.feature_active( which ) )
+				return "active";
+
+			return client.feature( which ) ? "off in run mode" : "off";
 		}
 
-		void print_timer( const Client& client, const Store& store, print_fn_t print, void* context ) {
-			char line[ 512 ];
+		// one row, as p2sr_status and p2sr_feature list it. detail comes last; "" for none.
+		void print_feature_row( const Client& client, std::size_t index, const char* detail, const output_t& output ) {
+			const feature_info_t& row   = feature_table[ index ];
+			const auto            which = static_cast< feature_t >( index );
 
-			// what the challenge mode run is doing right now.
-			char              time[ 16 ];
-			const char* const timer_states[]{ "idle", "running", "finished" };
-			timer::format_time( client.run( ).m_timer.ticks( ), time, sizeof( time ),
-			                    client.run( ).m_timer.interval_per_tick( ) );
-			std::snprintf( line, sizeof( line ), "[p2sr]   timer: %s%s%s, %s, %u splits",
-			               timer_states[ static_cast< std::size_t >( client.run( ).m_timer.state( ) ) ],
-			               client.run( ).m_timer.map( )[ 0 ] ? " on " : "", client.run( ).m_timer.map( ), time,
-			               static_cast< unsigned >( client.run( ).m_timer.split_count( ) ) );
-			print( context, line );
-			timer::format_history( store, client.run( ).m_timer.map( ), line, sizeof( line ),
-			                       client.run( ).m_timer.interval_per_tick( ) );
-			print( context, line );
-
-			// this session's counts, as the attempt HUD and the CM browser show them.
-			const attempts::attempt_counts_t& run      = client.run( ).m_attempts.session( false );
-			const attempts::attempt_counts_t& practice = client.run( ).m_attempts.session( true );
-			std::snprintf(
-			    line, sizeof( line ),
-			    "[p2sr]   session attempts: run %u (%u finished, %u reset), practice %u (%u finished, %u reset)",
-			    static_cast< unsigned >( run.m_attempts ), static_cast< unsigned >( run.m_finished ),
-			    static_cast< unsigned >( run.m_attempts - run.m_finished ),
-			    static_cast< unsigned >( practice.m_attempts ), static_cast< unsigned >( practice.m_finished ),
-			    static_cast< unsigned >( practice.m_attempts - practice.m_finished ) );
-			print( context, line );
-			const char* why{ };
-			const bool  counts = cm::may_upload( client.run( ).upload_check( ), why );
-			std::snprintf( line, sizeof( line ),
-			               "[p2sr]   leaderboard guard: %s; this attempt: %s; %u kept from the boards, %u let through",
-			               client.run( ).m_leaderboard_guard.hooked( )
-			                   ? "hooked"
-			                   : "not hooked, the game's own upload can't be blocked",
-			               counts ? "may go to the boards" : why,
-			               static_cast< unsigned >( client.run( ).m_leaderboard_guard.kept( ) ),
-			               static_cast< unsigned >( client.run( ).m_leaderboard_guard.passed( ) ) );
-			print( context, line );
+			output.line( "[p2sr]   %-18s %4d  %-16s %s%s%s", row.m_name, client.feature( which ),
+			             feature_state( client, which ), run_status_name( row.m_run_status ), detail[ 0 ] ? ", " : "",
+			             detail );
 		}
 
-		void print_plugins_and_triggers( const Client& client, print_fn_t print, void* context ) {
-			char line[ 512 ];
+		// the row, with what a performance fix says about itself.
+		void print_described_row( const Client& client, std::size_t index, const output_t& output ) {
+			const auto which = static_cast< feature_t >( index );
+			char       detail[ 256 ]{ };
 
-			// the server plugins the engine was kept from loading.
-			char plugins[ 400 ];
-			plugin_block_status( client.game( ).m_plugin_block.blocked( ), client.game( ).m_plugin_block.hooked( ),
-			                     client.game( ).m_plugin_block.problem( ), plugins, sizeof( plugins ) );
-			std::snprintf( line, sizeof( line ), "[p2sr]   server plugins: %s", plugins );
-			print( context, line );
-			std::snprintf( line, sizeof( line ), "[p2sr]   triggers: %s",
-			               client.tools( ).m_triggers.status( )[ 0 ] ? client.tools( ).m_triggers.status( )
-			                                                         : "no map loaded" );
-			print( context, line );
-			char watched[ 256 ];
-			client.demos( ).m_watched_run.status( watched, sizeof( watched ) );
-			std::snprintf( line, sizeof( line ), "[p2sr]   watched demo's splits: %s",
-			               watched[ 0 ] ? watched : "no demo watched" );
-			print( context, line );
+			if( performance_row( index ) && client.feature_available( which ) )
+				client.game( ).m_fixes.describe( which, detail, sizeof( detail ) );
+
+			print_feature_row( client, index, detail, output );
 		}
 
-		void print_coop( const Client& client, print_fn_t print, void* context ) {
-			char line[ 512 ];
-			client.coop( ).m_coop_link.print_status( print, context );
-			client.coop( ).m_host_swap.print_status( print, context );
-			client.coop( ).m_coop_lobby.print_status( print, context );
-			char remote_view[ 120 ];
-			client.coop( ).m_remote_view.status( client.game_state( ).m_player.m_buttons,
-			                                     client.game_state( ).m_partner.m_buttons, remote_view,
-			                                     sizeof( remote_view ) );
-			std::snprintf( line, sizeof( line ), "[p2sr]   coop partner view: %s", remote_view );
-			print( context, line );
-			char body[ 40 ];
-			client.coop( ).m_recorded_partner.body_status( body, sizeof( body ) );
-			std::snprintf( line, sizeof( line ), "[p2sr]   partner body: %s", body );
-			print( context, line );
-		}
+		// sets the row to the value typed; false, with the reason printed, when it can't be.
+		bool set_row( Client& client, std::size_t index, const char* value, const output_t& output ) {
+			const feature_info_t& row   = feature_table[ index ];
+			const auto            which = static_cast< feature_t >( index );
 
-		void print_fullgame_and_screens( const Client& client, print_fn_t print, void* context ) {
-			char line[ 512 ];
-			client.run( ).m_fullgame.print_status( print, context );
-			char ghost[ 200 ];
-			client.run( ).m_ghost.status( ghost, sizeof( ghost ) );
-			std::snprintf( line, sizeof( line ), "[p2sr]   ghost: %s%s", ghost,
-			               client.game( ).m_engine.ghost_model_default( )
-			                   ? "; with the game's own model, the player's isn't known"
-			                   : "" );
-			print( context, line );
-			char cursor[ 160 ];
-			client.game( ).m_menu_cursor.status( cursor, sizeof( cursor ) );
-			std::snprintf( line, sizeof( line ), "[p2sr]   menu cursor: %s", cursor );
-			print( context, line );
+			// is it a number the row takes?
+			int number{ };
 
-			// the client's chat; a hook it couldn't find is among the problems below.
-			std::snprintf( line, sizeof( line ), "[p2sr]   chat: %s",
-			               client.coop( ).m_chat_takeover.hooked( ) ? "the client's feed and chat box"
-			               : !ChatTakeover::supported( )
-			                   ? "the game's own, the client's chat isn't known on this OS yet"
-			                   : "the game's own until the client's chat HUD is hooked" );
-			print( context, line );
+			if( !parse_value( value, number ) || number > row.m_maximum ) {
+				output.line( "[p2sr] usage: p2sr_feature %s <%d..%d>", row.m_name, settings::row_minimum( which ),
+				             row.m_maximum );
 
-			// the load hooks go in at the first frame.
-			if( client.loading( ).m_load_hooks.problem( ) )
-				std::snprintf( line, sizeof( line ), "[p2sr]   load hooks: unavailable, %s",
-				               client.loading( ).m_load_hooks.problem( ) );
-			else
-				std::snprintf( line, sizeof( line ), "[p2sr]   load hooks: %s",
-				               client.loading( ).m_load_hooks.hooked( ) ? "hooked"
-				               : LoadHooks::supported( )                ? "waiting for the engine"
-				                                                        : "unavailable on this OS" );
-			print( context, line );
-		}
-
-		void print_base_sets( const Client& client, print_fn_t print, void* context ) {
-			char line[ 512 ];
-
-			// the base sets: a folder that can't be written leaves the user/ sets working;
-			// a failed online update leaves them as they were.
-			const auto print_base = [ & ]( const char* name, const upstream::Installer& installer, const char* sets,
-			                               const char* own ) {
-				const upstream::install_t& base = installer.result( );
-				if( !installer.done( ) )
-					std::snprintf( line, sizeof( line ), "[p2sr]   %s base: %s", name,
-					               client.started( ) ? "installing" : "not installed" );
-				else if( !base.m_problem.empty( ) )
-					std::snprintf( line, sizeof( line ), "[p2sr]   %s base: %s; %s still load", name,
-					               base.m_problem.c_str( ), own );
-				else
-					std::snprintf( line, sizeof( line ), "[p2sr]   %s base: %u %s at %.7s%s, %u updated this start",
-					               name, static_cast< unsigned >( base.m_sets ), sets, base.m_commit.c_str( ),
-					               base.m_kept_newer ? " (downloaded)" : "",
-					               static_cast< unsigned >( base.m_updated ) );
-				print( context, line );
-				const upstream::result_t& update = installer.update_result( );
-				if( !installer.update_asked( ) )
-					std::snprintf( line, sizeof( line ), "[p2sr]   %s update: off", name );
-				else if( !installer.done( ) )
-					std::snprintf( line, sizeof( line ), "[p2sr]   %s update: checking", name );
-				else if( !update.m_problem.empty( ) )
-					std::snprintf( line, sizeof( line ), "[p2sr]   %s update: failed, the installed %s stay: %s", name,
-					               sets, update.m_problem.c_str( ) );
-				else if( update.m_updated )
-					std::snprintf( line, sizeof( line ), "[p2sr]   %s update: updated to %.7s", name,
-					               update.m_commit.c_str( ) );
-				else
-					std::snprintf( line, sizeof( line ), "[p2sr]   %s update: %s", name,
-					               update.m_checked ? "up to date" : "checked within the last day" );
-				print( context, line );
-			};
-			print_base( "triggers", client.tools( ).m_base_triggers, "sets", "your own sets in triggers/user" );
-			print_base( "viewsnaps", client.tools( ).m_base_viewsnaps, "route files",
-			            "your own routes in viewsnaps/user" );
-		}
-
-		void print_update_and_mods( const Client& client, print_fn_t print, void* context ) {
-			char line[ 512 ];
-
-			// whether a newer release is out; a release that can't be read is only noted.
-			const update_check::check_result_t& release = client.settings( ).m_update_check.result( );
-			std::snprintf(
-			    line, sizeof( line ), "[p2sr]   update check: %s%s%s%s",
-			    client.settings( ).m_update_check.enabled( ) && !client.settings( ).m_update_check.done( )
-			        ? "checking"
-			        : update_check::UpdateCheck::about_line( release, client.settings( ).m_update_check.enabled( ) )
-			              .c_str( ),
-			    release.m_problem.empty( ) ? "" : " (", release.m_problem.c_str( ),
-			    release.m_problem.empty( ) ? "" : ")" );
-			print( context, line );
-
-			if( const char* problem = client.tools( ).m_practice_tools.cheats_problem( ) ) {
-				std::snprintf( line, sizeof( line ), "[p2sr]   practice cheats: not turned on: %s", problem );
-				print( context, line );
+				return false;
 			}
 
-			client.mods( ).m_mods.print_status( print, context );
+			// a locked section says why its rows can't change.
+			if( const char* lock = client.settings( ).m_feature_settings.section_lock( which ) ) {
+				output.line( "[p2sr] %s: %s", row.m_name, lock );
+				return false;
+			}
+
+			if( !client.set_feature( which, number ) ) {
+				output.line( "[p2sr] %s is unavailable on this build", row.m_name );
+				return false;
+			}
+
+			// a performance row set by hand ends what p2sr_performance 0 remembered.
+			if( performance_row( index ) )
+				client.game( ).m_fixes.forget_saved_performance( );
+
+			return true;
 		}
 
-		void print_display( const Client& client, print_fn_t print, void* context ) {
-			char line[ 512 ];
+		// -- the run --
 
-			// the display adjustments' passes: the gamma pass counts every
-			// final-frame pass (Brightness in a window, or Intensity). the commit
-			// patch is on only while Render scale is below 100%.
-			if( client.game( ).m_display.available( ) )
-				std::snprintf(
-				    line, sizeof( line ),
-				    "[p2sr]   display: %s, gamma passes %llu, viewport passes %llu, viewport commit patch %s, "
-				    "r_intensity %g",
-				    client.game( ).m_display.windowed( ) ? "windowed" : "exclusive fullscreen",
-				    static_cast< unsigned long long >( client.game( ).m_display.gamma_passes( ) ),
-				    static_cast< unsigned long long >( client.game( ).m_display.viewport_passes( ) ),
-				    client.game( ).m_display.viewport_commit_installed( ) ? "on" : "off",
-				    client.game( ).m_display.intensity( ) );
+		void print_timer( const Client& client, const Store& store, const output_t& output ) {
+			const RunPart&      run   = client.run( );
+			const timer::Timer& timer = run.m_timer;
+
+			// what the challenge mode run is doing right now.
+			const char* const timer_states[]{ "idle", "running", "finished" };
+			char              time[ 16 ];
+
+			timer::format_time( timer.ticks( ), time, sizeof( time ), timer.interval_per_tick( ) );
+
+			output.line( "[p2sr]   timer: %s%s%s, %s, %u splits",
+			             timer_states[ static_cast< std::size_t >( timer.state( ) ) ], timer.map( )[ 0 ] ? " on " : "",
+			             timer.map( ), time, static_cast< unsigned >( timer.split_count( ) ) );
+
+			// the map's stored attempts.
+			char history[ 512 ];
+
+			timer::format_history( store, timer.map( ), history, sizeof( history ), timer.interval_per_tick( ) );
+			output.line( "%s", history );
+
+			// this session's counts, as the attempt HUD and the CM browser show them.
+			const attempts::attempt_counts_t& runs     = run.m_attempts.session( false );
+			const attempts::attempt_counts_t& practice = run.m_attempts.session( true );
+
+			output.line(
+			    "[p2sr]   session attempts: run %u (%u finished, %u reset), practice %u (%u finished, %u reset)",
+			    static_cast< unsigned >( runs.m_attempts ), static_cast< unsigned >( runs.m_finished ),
+			    static_cast< unsigned >( runs.m_attempts - runs.m_finished ),
+			    static_cast< unsigned >( practice.m_attempts ), static_cast< unsigned >( practice.m_finished ),
+			    static_cast< unsigned >( practice.m_attempts - practice.m_finished ) );
+
+			// whether this attempt may go to the boards.
+			const LeaderboardGuard& guard = run.m_leaderboard_guard;
+			const char*             why{ };
+			const bool              counts = cm::may_upload( run.upload_check( ), why );
+
+			output.line( "[p2sr]   leaderboard guard: %s; this attempt: %s; %u kept from the boards, %u let through",
+			             guard.hooked( ) ? "hooked" : "not hooked, the game's own upload can't be blocked",
+			             counts ? "may go to the boards" : why, static_cast< unsigned >( guard.kept( ) ),
+			             static_cast< unsigned >( guard.passed( ) ) );
+		}
+
+		void print_plugins_and_triggers( const Client& client, const output_t& output ) {
+			// the server plugins the engine was kept from loading.
+			const PluginBlock& block = client.game( ).m_plugin_block;
+			char               plugins[ 400 ];
+
+			plugin_block_status( block.blocked( ), block.hooked( ), block.problem( ), plugins, sizeof( plugins ) );
+			output.line( "[p2sr]   server plugins: %s", plugins );
+
+			// the map's split triggers.
+			const char* triggers = client.tools( ).m_triggers.status( );
+
+			output.line( "[p2sr]   triggers: %s", triggers[ 0 ] ? triggers : "no map loaded" );
+
+			// a watched demo's splits.
+			char watched[ 256 ];
+
+			client.demos( ).m_watched_run.status( watched, sizeof( watched ) );
+			output.line( "[p2sr]   watched demo's splits: %s", watched[ 0 ] ? watched : "no demo watched" );
+		}
+
+		void print_coop( const Client& client, const output_t& output ) {
+			const CoopPart& coop = client.coop( );
+
+			// the link to the partner, the host swap and the lobby.
+			coop.m_coop_link.print_status( output.m_print, output.m_context );
+			coop.m_host_swap.print_status( output.m_print, output.m_context );
+			coop.m_coop_lobby.print_status( output.m_print, output.m_context );
+
+			// the partner's view, kept open.
+			const game_state_t& state = client.game_state( );
+			char                remote_view[ 120 ];
+
+			coop.m_remote_view.status( state.m_player.m_buttons, state.m_partner.m_buttons, remote_view,
+			                           sizeof( remote_view ) );
+			output.line( "[p2sr]   coop partner view: %s", remote_view );
+
+			// the recorded partner's body.
+			char body[ 40 ];
+
+			coop.m_recorded_partner.body_status( body, sizeof( body ) );
+			output.line( "[p2sr]   partner body: %s", body );
+		}
+
+		// -- the screens over the game --
+
+		const char* chat_state( const Client& client ) {
+			if( client.coop( ).m_chat_takeover.hooked( ) )
+				return "the client's feed and chat box";
+
+			if( !ChatTakeover::supported( ) )
+				return "the game's own, the client's chat isn't known on this OS yet";
+
+			return "the game's own until the client's chat HUD is hooked";
+		}
+
+		// they go in at the first frame.
+		const char* load_hooks_state( const LoadHooks& hooks ) {
+			if( hooks.hooked( ) )
+				return "hooked";
+
+			return LoadHooks::supported( ) ? "waiting for the engine" : "unavailable on this OS";
+		}
+
+		void print_fullgame_and_screens( const Client& client, const output_t& output ) {
+			// the fullgame timer.
+			client.run( ).m_fullgame.print_status( output.m_print, output.m_context );
+
+			// the ghost.
+			const bool default_model = client.game( ).m_engine.ghost_model_default( );
+			char       ghost[ 200 ];
+
+			client.run( ).m_ghost.status( ghost, sizeof( ghost ) );
+			output.line( "[p2sr]   ghost: %s%s", ghost,
+			             default_model ? "; with the game's own model, the player's isn't known" : "" );
+
+			// the menu cursor.
+			char cursor[ 160 ];
+
+			client.game( ).m_menu_cursor.status( cursor, sizeof( cursor ) );
+			output.line( "[p2sr]   menu cursor: %s", cursor );
+
+			// the client's chat; a hook it couldn't find is among the problems below.
+			output.line( "[p2sr]   chat: %s", chat_state( client ) );
+
+			// the load hooks.
+			const LoadHooks& hooks = client.loading( ).m_load_hooks;
+
+			if( hooks.problem( ) )
+				output.line( "[p2sr]   load hooks: unavailable, %s", hooks.problem( ) );
 			else
-				std::snprintf( line, sizeof( line ), "[p2sr]   display: %s",
-				               client.game( ).m_display.installed( ) ? "waiting for the renderer" : "off" );
-			print( context, line );
+				output.line( "[p2sr]   load hooks: %s", load_hooks_state( hooks ) );
 		}
 
-		void print_present( const Client& client, print_fn_t print, void* context ) {
-			char line[ 512 ];
+		// -- the sets the client ships and updates --
 
-			// the present path the game asked DXVK for; flip or composed
-			// is the driver's call, which only PresentMon sees.
+		// a feature's base set: name is the feature, sets what its files are called, and own names the player's
+		// own sets.
+		struct base_set_t {
+			const char* m_name;
+			const char* m_sets;
+			const char* m_own;
+		};
+
+		// a folder that can't be written leaves the player's own sets working.
+		void print_installed_base( const Client& client, const upstream::Installer& installer, const base_set_t& set,
+		                           const output_t& output ) {
+			const upstream::install_t& base = installer.result( );
+
+			// still on its way, or it went wrong.
+			if( !installer.done( ) ) {
+				output.line( "[p2sr]   %s base: %s", set.m_name, client.started( ) ? "installing" : "not installed" );
+				return;
+			}
+
+			if( !base.m_problem.empty( ) ) {
+				output.line( "[p2sr]   %s base: %s; %s still load", set.m_name, base.m_problem.c_str( ), set.m_own );
+				return;
+			}
+
+			// what is installed.
+			output.line( "[p2sr]   %s base: %u %s at %.7s%s, %u updated this start", set.m_name,
+			             static_cast< unsigned >( base.m_sets ), set.m_sets, base.m_commit.c_str( ),
+			             base.m_kept_newer ? " (downloaded)" : "", static_cast< unsigned >( base.m_updated ) );
+		}
+
+		// a failed online update leaves the sets as they were.
+		void print_base_update( const upstream::Installer& installer, const base_set_t& set, const output_t& output ) {
+			const upstream::result_t& update = installer.update_result( );
+
+			if( !installer.update_asked( ) )
+				output.line( "[p2sr]   %s update: off", set.m_name );
+			else if( !installer.done( ) )
+				output.line( "[p2sr]   %s update: checking", set.m_name );
+			else if( !update.m_problem.empty( ) )
+				output.line( "[p2sr]   %s update: failed, the installed %s stay: %s", set.m_name, set.m_sets,
+				             update.m_problem.c_str( ) );
+			else if( update.m_updated )
+				output.line( "[p2sr]   %s update: updated to %.7s", set.m_name, update.m_commit.c_str( ) );
+			else
+				output.line( "[p2sr]   %s update: %s", set.m_name,
+				             update.m_checked ? "up to date" : "checked within the last day" );
+		}
+
+		void print_base_sets( const Client& client, const output_t& output ) {
+			const base_set_t triggers{ "triggers", "sets", "your own sets in triggers/user" };
+			const base_set_t viewsnaps{ "viewsnaps", "route files", "your own routes in viewsnaps/user" };
+
+			print_installed_base( client, client.tools( ).m_base_triggers, triggers, output );
+			print_base_update( client.tools( ).m_base_triggers, triggers, output );
+
+			print_installed_base( client, client.tools( ).m_base_viewsnaps, viewsnaps, output );
+			print_base_update( client.tools( ).m_base_viewsnaps, viewsnaps, output );
+		}
+
+		void print_update_and_mods( const Client& client, const output_t& output ) {
+			// whether a newer release is out; a release that can't be read is only noted.
+			const update_check::UpdateCheck&    check   = client.settings( ).m_update_check;
+			const update_check::check_result_t& release = check.result( );
+			const bool                          noted   = !release.m_problem.empty( );
+
+			const std::string state = check.enabled( ) && !check.done( )
+			                              ? "checking"
+			                              : update_check::UpdateCheck::about_line( release, check.enabled( ) );
+
+			output.line( "[p2sr]   update check: %s%s%s%s", state.c_str( ), noted ? " (" : "",
+			             release.m_problem.c_str( ), noted ? ")" : "" );
+
+			// practice's cheats, when they couldn't be turned on.
+			if( const char* problem = client.tools( ).m_practice_tools.cheats_problem( ) )
+				output.line( "[p2sr]   practice cheats: not turned on: %s", problem );
+
+			client.mods( ).m_mods.print_status( output.m_print, output.m_context );
+		}
+
+		// -- the picture, the mouse and the sound --
+
+		void print_display( const Client& client, const output_t& output ) {
+			const DisplayAdjustments& display = client.game( ).m_display;
+
+			if( !display.available( ) ) {
+				output.line( "[p2sr]   display: %s", display.installed( ) ? "waiting for the renderer" : "off" );
+				return;
+			}
+
+			// the gamma pass counts every final-frame pass (Brightness in a window, or Intensity). the commit
+			// patch is on only while Render scale is below 100%.
+			output.line( "[p2sr]   display: %s, gamma passes %llu, viewport passes %llu, viewport commit patch %s, "
+			             "r_intensity %g",
+			             display.windowed( ) ? "windowed" : "exclusive fullscreen",
+			             static_cast< unsigned long long >( display.gamma_passes( ) ),
+			             static_cast< unsigned long long >( display.viewport_passes( ) ),
+			             display.viewport_commit_installed( ) ? "on" : "off", display.intensity( ) );
+		}
+
+		void print_present( const Client& client, const output_t& output ) {
+			const GamePart& game = client.game( );
+
+			// is the game's window borderless?
 			std::int32_t width{ };
 			std::int32_t height{ };
 			bool         windowed{ };
 			bool         borderless{ };
-			char         path[ 160 ]{ };
-			char         presented[ 160 ]{ };
-			const auto   asked = client.game( ).m_render.present_path( );
-			describe_present_path(
-			    asked, client.game( ).m_engine.video_mode( width, height, windowed, borderless ) && borderless, path,
-			    sizeof( path ) );
+
+			const present_path_t asked    = game.m_render.present_path( );
+			const bool           has_mode = game.m_engine.video_mode( width, height, windowed, borderless );
+
+			// the present path the game asked DXVK for; flip or composed is the driver's call, which only
+			// PresentMon sees.
+			char path[ 160 ]{ };
+
+			describe_present_path( asked, has_mode && borderless, path, sizeof( path ) );
 
 			// what the Vulkan presents use, through the client's layer.
 			const VulkanLayer& layer        = vulkan_layer( );
-			const bool         window_vsync = asked.m_windowed && client.game( ).m_mat_vsync &&
-			                          client.game( ).m_mat_vsync->GetInt( ) != 0;
+			const bool         vsync        = game.m_mat_vsync && game.m_mat_vsync->GetInt( ) != 0;
+			const bool         window_vsync = asked.m_windowed && vsync;
+			char               presented[ 160 ]{ };
+
 			if( layer.display_problem( ) && !layer.loaded( ) )
 				std::snprintf( presented, sizeof( presented ), "%s", layer.problem( ) );
 			else
 				describe_presented_mode( layer.presented_mode( ), window_vsync, layer.window_vsync_possible( ),
 				                         presented, sizeof( presented ) );
-			std::snprintf( line, sizeof( line ), "[p2sr]   present: %s; %s", path, presented );
-			print( context, line );
+
+			output.line( "[p2sr]   present: %s; %s", path, presented );
 		}
 
-		void print_low_latency( const Client& client, print_fn_t print, void* context ) {
-			char line[ 512 ];
-
-			// what Low latency holds frames back with: a vendor's path
-			// through the client's Vulkan layer, or the client's pacing and why.
+		// what Low latency holds frames back with: a vendor's path through the client's Vulkan layer, or the
+		// client's pacing and why.
+		void print_low_latency( const Client& client, const output_t& output ) {
 			char detail[ 256 ]{ };
+
 			if( client.feature_available( feature_t::low_latency ) )
 				client.game( ).m_fixes.describe( feature_t::low_latency, detail, sizeof( detail ) );
-			std::snprintf( line, sizeof( line ), "[p2sr]   low latency: %s", detail[ 0 ] ? detail : "off" );
-			print( context, line );
+
+			output.line( "[p2sr]   low latency: %s", detail[ 0 ] ? detail : "off" );
 		}
 
-		void print_count_divider( const Client& client, print_fn_t print, void* context ) {
-			char line[ 512 ];
-
-			// the viewsnaps' count divider on the game's mouse read (docs/viewsnaps-plan.md).
+		// the viewsnaps' count divider on the game's mouse read (docs/viewsnaps-plan.md).
+		void print_count_divider( const Client& client, const output_t& output ) {
 			const RawMouse&     mouse   = client.game( ).m_fixes.raw_mouse( );
 			const CountDivider& divider = mouse.count_divider( );
+
+			if( !mouse.divider_installed( ) ) {
+				output.line( "[p2sr]   count divider: unavailable, the game's mouse read isn't hooked on this build" );
+				return;
+			}
 
 			// "set at read": the game's reads of the mouse before the divider was set.
 			const auto set_at = static_cast< unsigned long long >( mouse.divider_read( ) );
 			const auto reads  = static_cast< unsigned long long >( mouse.reads( ) );
-			if( !mouse.divider_installed( ) )
-				std::snprintf(
-				    line, sizeof( line ),
-				    "[p2sr]   count divider: unavailable, the game's mouse read isn't hooked on this build" );
-			else if( divider.divider_x( ) == 1 && divider.divider_y( ) == 1 )
-				std::snprintf( line, sizeof( line ), "[p2sr]   count divider: 1 (off), set at read %llu of %llu",
-				               set_at, reads );
-			else
-				std::snprintf(
-				    line, sizeof( line ),
-				    "[p2sr]   count divider: %u %u, carry %lld %lld, set at read %llu of %llu, map loaded at read %llu",
-				    static_cast< unsigned >( divider.divider_x( ) ), static_cast< unsigned >( divider.divider_y( ) ),
-				    static_cast< long long >( divider.carry_x( ) ), static_cast< long long >( divider.carry_y( ) ),
-				    set_at, reads, static_cast< unsigned long long >( mouse.map_read( ) ) );
-			print( context, line );
+
+			// at 1 and 1 it divides nothing.
+			if( divider.divider_x( ) == 1 && divider.divider_y( ) == 1 ) {
+				output.line( "[p2sr]   count divider: 1 (off), set at read %llu of %llu", set_at, reads );
+				return;
+			}
+
+			// the snap that is armed.
+			output.line(
+			    "[p2sr]   count divider: %u %u, carry %lld %lld, set at read %llu of %llu, map loaded at read %llu",
+			    static_cast< unsigned >( divider.divider_x( ) ), static_cast< unsigned >( divider.divider_y( ) ),
+			    static_cast< long long >( divider.carry_x( ) ), static_cast< long long >( divider.carry_y( ) ), set_at,
+			    reads, static_cast< unsigned long long >( mouse.map_read( ) ) );
 		}
 
-		void print_sounds_and_engine( const Client& client, print_fn_t print, void* context ) {
-			char line[ 512 ];
+		// the menus' sounds go through the engine's sound system once the bridge found it, in the pause menu too.
+		const char* menu_sounds_state( const UiSounds& sounds, const EngineBridge& engine ) {
+			if( !sounds.enabled( ) )
+				return "off";
 
-			// the menus' sounds: off, or on through the engine's sound
-			// system once the bridge found it, in the pause menu too.
-			const UiSounds& sounds = UiBackend::instance( ).sounds( );
-			const char*     state  = !sounds.enabled( ) ? "off"
-			                         : !client.game( ).m_engine.ui_sound_available( )
-			                             ? "on, but the engine's sound interface (IEngineSoundClient003) wasn't found"
-			                         : !client.game( ).m_engine.ui_sound_plays_paused( )
-			                             ? "on, but held while the game is paused"
-			                             : "on";
-			std::snprintf( line, sizeof( line ), "[p2sr]   menu sounds: %s, volume %.0f%%", state,
-			               sounds.volume( ) * 100.0f );
-			print( context, line );
+			if( !engine.ui_sound_available( ) )
+				return "on, but the engine's sound interface (IEngineSoundClient003) wasn't found";
 
-			client.game( ).m_engine.print_status( print, context );
+			return engine.ui_sound_plays_paused( ) ? "on" : "on, but held while the game is paused";
 		}
 
-		void print_issues( const Client& client, print_fn_t print, void* context ) {
-			char line[ 512 ];
+		void print_sounds_and_engine( const Client& client, const output_t& output ) {
+			const EngineBridge& engine = client.game( ).m_engine;
+			const UiSounds&     sounds = UiBackend::instance( ).sounds( );
 
-			// the render hook finds out late (after the engine loads) whether it
-			// can draw; its problem joins the install failures.
+			output.line( "[p2sr]   menu sounds: %s, volume %.0f%%", menu_sounds_state( sounds, engine ),
+			             sounds.volume( ) * 100.0f );
+
+			engine.print_status( output.m_print, output.m_context );
+		}
+
+		// -- what went wrong --
+
+		void print_issues( const Client& client, const output_t& output ) {
+			// the render hook finds out late (after the engine loads) whether it can draw; its problem joins the
+			// install failures.
 			const char* render_problem = client.game( ).m_render.problem( );
+
 			if( client.errors( ).empty( ) && !render_problem )
 				return;
 
-			print( context, "[p2sr]   issues:" );
-			for( const std::string& error : client.errors( ) ) {
-				std::snprintf( line, sizeof( line ), "[p2sr]     - %s", error.c_str( ) );
-				print( context, line );
-			}
+			output.line( "[p2sr]   issues:" );
 
-			if( render_problem ) {
-				std::snprintf( line, sizeof( line ), "[p2sr]     - %s", render_problem );
-				print( context, line );
-			}
+			for( const std::string& error : client.errors( ) )
+				output.line( "[p2sr]     - %s", error.c_str( ) );
+
+			if( render_problem )
+				output.line( "[p2sr]     - %s", render_problem );
 		}
 	}
 
@@ -375,100 +493,73 @@ namespace p2sr {
 		if( !print )
 			return;
 
-		char       line[ 512 ];
-		const auto print_row = [ & ]( std::size_t index, bool described ) {
-			const auto which = static_cast< feature_t >( index );
-			char       detail[ 256 ]{ };
-			if( performance_row( index ) && feature_available( which ) )
-				game( ).m_fixes.describe( which, detail, sizeof( detail ) );
-			format_feature_row( *this, index, detail, line, sizeof( line ) );
-			print( context, line );
-			if( !described )
-				return;
+		const output_t output{ print, context };
 
-			std::snprintf( line, sizeof( line ), "[p2sr]   %s (%d..%d, default %d)", feature_table[ index ].m_help,
-			               settings::row_minimum( which ), feature_table[ index ].m_maximum,
-			               feature_table[ index ].m_default );
-			print( context, line );
-		};
-
+		// no name: every row.
 		if( arguments <= 1 ) {
 			for( std::size_t index = 0; index < feature_count; ++index )
-				print_row( index, false );
-			print( context, "[p2sr]   p2sr_feature <name> says what one does" );
+				print_described_row( *this, index, output );
+
+			output.line( "[p2sr]   p2sr_feature <name> says what one does" );
 			return;
 		}
 
+		// which row is it?
 		const std::size_t index = find_feature( name );
+
 		if( index == feature_count || arguments > 3 ) {
-			print( context, "[p2sr] usage: p2sr_feature [name] [value]; run p2sr_feature for the list" );
+			output.line( "[p2sr] usage: p2sr_feature [name] [value]; run p2sr_feature for the list" );
 			return;
 		}
 
-		if( arguments == 3 ) {
-			int number{ };
-			if( !parse_value( value, number ) || number > feature_table[ index ].m_maximum ) {
-				std::snprintf(
-				    line, sizeof( line ), "[p2sr] usage: p2sr_feature %s <%d..%d>", feature_table[ index ].m_name,
-				    settings::row_minimum( static_cast< feature_t >( index ) ), feature_table[ index ].m_maximum );
-				print( context, line );
-				return;
-			}
+		// a value: set the row first.
+		if( arguments == 3 && !set_row( *this, index, value, output ) )
+			return;
 
-			const char* lock = settings( ).m_feature_settings.section_lock( static_cast< feature_t >( index ) );
-			if( lock ) {
-				std::snprintf( line, sizeof( line ), "[p2sr] %s: %s", feature_table[ index ].m_name, lock );
-				print( context, line );
-				return;
-			}
+		print_described_row( *this, index, output );
 
-			if( !set_feature( static_cast< feature_t >( index ), number ) ) {
-				std::snprintf( line, sizeof( line ), "[p2sr] %s is unavailable on this build",
-				               feature_table[ index ].m_name );
-				print( context, line );
-				return;
-			}
+		// only a name: what the row does.
+		if( arguments == 2 ) {
+			const feature_info_t& row = feature_table[ index ];
 
-			// a performance row set by hand ends what p2sr_performance 0 remembered.
-			if( performance_row( index ) )
-				game( ).m_fixes.forget_saved_performance( );
+			output.line( "[p2sr]   %s (%d..%d, default %d)", row.m_help,
+			             settings::row_minimum( static_cast< feature_t >( index ) ), row.m_maximum, row.m_default );
 		}
-
-		print_row( index, arguments == 2 );
 	}
 
 	void Client::print_status( print_fn_t print, void* context ) const {
 		if( !print )
 			return;
 
-		char line[ 512 ];
-		std::snprintf( line, sizeof( line ), "[p2sr] p2sr %s: %s, %s mode, run status %s%s", version( ),
-		               m_started ? "started" : "not started", run_mode_name( m_mode ), run_status_name( run_status( ) ),
-		               m_safe_mode ? ", safe mode" : "" );
-		print( context, line );
-		std::snprintf( line, sizeof( line ), "[p2sr]   user data  %s",
-		               m_user_data.empty( ) ? "(none)" : m_user_data.c_str( ) );
-		print( context, line );
+		const output_t output{ print, context };
+
+		// the client itself.
+		output.line( "[p2sr] p2sr %s: %s, %s mode, run status %s%s", version( ), m_started ? "started" : "not started",
+		             run_mode_name( m_mode ), run_status_name( run_status( ) ), m_safe_mode ? ", safe mode" : "" );
+
+		output.line( "[p2sr]   user data  %s", m_user_data.empty( ) ? "(none)" : m_user_data.c_str( ) );
+
 		run( ).m_run_mode.print_status( print, context );
 		loading( ).print_instant_status( print, context );
 
-		for( std::size_t index = 0; index < feature_count; ++index ) {
-			format_feature_row( *this, index, nullptr, line, sizeof( line ) );
-			print( context, line );
-		}
+		// every feature row.
+		for( std::size_t index = 0; index < feature_count; ++index )
+			print_feature_row( *this, index, "", output );
 
-		print_timer( *this, m_store, print, context );
-		print_plugins_and_triggers( *this, print, context );
-		print_coop( *this, print, context );
-		print_fullgame_and_screens( *this, print, context );
-		print_base_sets( *this, print, context );
-		print_update_and_mods( *this, print, context );
-		print_display( *this, print, context );
-		print_present( *this, print, context );
-		print_low_latency( *this, print, context );
-		print_count_divider( *this, print, context );
-		print_sounds_and_engine( *this, print, context );
-		print_issues( *this, print, context );
+		// what each area is doing.
+		print_timer( *this, m_store, output );
+		print_plugins_and_triggers( *this, output );
+		print_coop( *this, output );
+		print_fullgame_and_screens( *this, output );
+		print_base_sets( *this, output );
+		print_update_and_mods( *this, output );
+		print_display( *this, output );
+		print_present( *this, output );
+		print_low_latency( *this, output );
+		print_count_divider( *this, output );
+		print_sounds_and_engine( *this, output );
+
+		print_issues( *this, output );
 	}
 
 }

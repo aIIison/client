@@ -15,6 +15,7 @@ if(DEFINED ENV{P2SR_DEMO_SIGNING_KEY})
   string(STRIP "$ENV{P2SR_DEMO_SIGNING_KEY}" p2sr_demo_key)
 endif()
 
+# without a key the header holds zeros.
 set(p2sr_demo_key_release "false")
 set(p2sr_demo_key_masked "")
 set(p2sr_demo_key_mask "")
@@ -24,6 +25,8 @@ if(p2sr_demo_key STREQUAL "")
     string(APPEND p2sr_demo_key_mask "0x00, ")
   endforeach()
 else()
+
+  # with one: check it, then mask it byte by byte.
   string(LENGTH "${p2sr_demo_key}" p2sr_demo_key_length)
   if(NOT p2sr_demo_key_length EQUAL 64 OR NOT p2sr_demo_key MATCHES "^[0-9a-fA-F]+$")
     message(FATAL_ERROR "P2SR_DEMO_SIGNING_KEY must be the 32-byte Ed25519 seed as 64 hex digits (docs/releasing.md)")
@@ -55,6 +58,8 @@ namespace p2sr::demos::signature {
 	inline constexpr std::array< std::uint8_t, 32 > seed_mask{ ${p2sr_demo_key_mask}};
 }
 ")
+
+# write the header only when it changes, so nothing is rebuilt for nothing.
 set(p2sr_demo_key_old "")
 if(EXISTS "${P2SR_DEMO_KEY_HEADER}")
   file(READ "${P2SR_DEMO_KEY_HEADER}" p2sr_demo_key_old)
@@ -62,6 +67,8 @@ endif()
 if(NOT p2sr_demo_key_old STREQUAL p2sr_demo_key_text)
   file(WRITE "${P2SR_DEMO_KEY_HEADER}" "${p2sr_demo_key_text}")
 endif()
+
+# don't leave the key in variables.
 unset(p2sr_demo_key)
 unset(p2sr_demo_key_text)
 unset(p2sr_demo_key_old)

@@ -23,6 +23,7 @@ namespace p2sr {
 			return length > 0.0f ? Rml::Vector2f{ value.x / length, value.y / length } : Rml::Vector2f{ 0.0f, -1.0f };
 		}
 
+		// two triangles over four vertices given row by row.
 		void add_quad( Rml::Mesh& mesh, int a, int b, int c, int d ) {
 			mesh.indices.insert( mesh.indices.end( ), { a, b, c, c, b, d } );
 		}
@@ -31,7 +32,129 @@ namespace p2sr {
 			mesh.vertices.push_back( { position, colour, { 0.0f, 0.0f } } );
 		}
 
+		// one build of a graph: its values over its box, and how the line looks.
+		struct plot_t {
+			const Rml::String* m_values{ };  // null without any
+			Rml::Vector2f      m_size;
+			Rml::Colourb       m_colour;
+			float              m_opacity{ };
+			float              m_half{ };  // half the line's width, pixels
+			float              m_edge{ };  // its soft edge
+
+			std::size_t count( ) const noexcept {
+				return m_values ? m_values->size( ) : 0;
+			}
+
+			bool shows( std::size_t index ) const noexcept {
+				return graph_fraction( ( *m_values )[ index ] ) >= 0.0f;
+			}
+
+			// where a point is drawn: the line stays inside the box at the top and the bottom.
+			Rml::Vector2f point( std::size_t index ) const noexcept {
+				const float inset    = m_half + m_edge;
+				const float step     = m_size.x / static_cast< float >( count( ) - 1 );
+				const float fraction = graph_fraction( ( *m_values )[ index ] );
+
+				return { step * static_cast< float >( index ),
+				         inset + ( m_size.y - 2.0f * inset ) * ( 1.0f - fraction ) };
+			}
+		};
+
+		// the guide across the middle: one pixel, on a whole pixel.
+		void add_guide( Rml::Mesh& mesh, const plot_t& plot ) {
+			const float                     middle = std::floor( plot.m_size.y * 0.5f );
+			const Rml::ColourbPremultiplied guide  = plot.m_colour.ToPremultiplied( plot.m_opacity * guide_alpha );
+			const int                       first  = static_cast< int >( mesh.vertices.size( ) );
+			add_vertex( mesh, { 0.0f, middle }, guide );
+			add_vertex( mesh, { plot.m_size.x, middle }, guide );
+			add_vertex( mesh, { 0.0f, middle + 1.0f }, guide );
+			add_vertex( mesh, { plot.m_size.x, middle + 1.0f }, guide );
+			add_quad( mesh, first, first + 1, first + 2, first + 3 );
+		}
+
+		// the fill under a run of points, down to the bottom. its strength goes
+		// with the height alone, the same in every column, so a spike leaves no
+		// streak in it.
+		void add_fill( Rml::Mesh& mesh, const plot_t& plot, std::size_t start, std::size_t end ) {
+			const float                     bottom = plot.m_size.y;
+			const Rml::ColourbPremultiplied none   = plot.m_colour.ToPremultiplied( 0.0f );
+			const int                       first  = static_cast< int >( mesh.vertices.size( ) );
+
+			for( std::size_t index = start; index < end; ++index ) {
+				// a column: the line, stronger the higher it is, down to nothing at the bottom.
+				const Rml::Vector2f at       = plot.point( index );
+				const float         strength = std::clamp( 1.0f - at.y / bottom, 0.0f, 1.0f );
+				add_vertex( mesh, at, plot.m_colour.ToPremultiplied( plot.m_opacity * fill_alpha * strength ) );
+				add_vertex( mesh, { at.x, bottom }, none );
+
+				// joined to the column before it.
+				if( index > start ) {
+					const int vertex = first + static_cast< int >( ( index - start ) * 2 );
+					add_quad( mesh, vertex - 2, vertex, vertex - 1, vertex + 1 );
+				}
+			}
+		}
+
+		// the line through a run of points, its two soft edges fading out.
+		void add_line( Rml::Mesh& mesh, const plot_t& plot, std::size_t start, std::size_t end ) {
+			const Rml::ColourbPremultiplied line  = plot.m_colour.ToPremultiplied( plot.m_opacity );
+			const Rml::ColourbPremultiplied none  = plot.m_colour.ToPremultiplied( 0.0f );
+			const int                       first = static_cast< int >( mesh.vertices.size( ) );
+
+			for( std::size_t index = start; index < end; ++index ) {
+				// the directions into the point and out of it; a run's ends have only one.
+				const Rml::Vector2f at     = plot.point( index );
+				const Rml::Vector2f before = index > start ? normalized( at - plot.point( index - 1 ) )
+				                                           : normalized( plot.point( index + 1 ) - at );
+				const Rml::Vector2f after  = index + 1 < end ? normalized( plot.point( index + 1 ) - at ) : before;
+
+				// each point's offset across the line, mitred between its two
+				// segments so the width stays even through a bend.
+				const Rml::Vector2f across = normalized( { -( before.y + after.y ), before.x + after.x } );
+				const float         cosine = std::max( std::fabs( across.x * -before.y + across.y * before.x ),
+				                                       1.0f / miter_limit );
+				const float         inner  = plot.m_half / cosine;
+				const float         outer  = ( plot.m_half + plot.m_edge ) / cosine;
+				add_vertex( mesh, at + across * outer, none );
+				add_vertex( mesh, at + across * inner, line );
+				add_vertex( mesh, at - across * inner, line );
+				add_vertex( mesh, at - across * outer, none );
+
+				if( index == start )
+					continue;
+
+				// joined to the point before it: an edge, the line and an edge.
+				const int vertex = first + static_cast< int >( ( index - start ) * 4 );
+
+				for( int strip = 0; strip < 3; ++strip )
+					add_quad( mesh, vertex - 4 + strip, vertex + strip, vertex - 3 + strip, vertex + 1 + strip );
+			}
+		}
+
+		// the fill and the line of every run of points; a point alone draws nothing.
+		void add_runs( Rml::Mesh& mesh, const plot_t& plot ) {
+			std::size_t start = 0;
+			while( start < plot.count( ) ) {
+				// the next run, up to the first point that is missing.
+				while( start < plot.count( ) && !plot.shows( start ) )
+					++start;
+
+				std::size_t end = start;
+				while( end < plot.count( ) && plot.shows( end ) )
+					++end;
+
+				// a line needs two points.
+				if( end - start >= 2 ) {
+					add_fill( mesh, plot, start, end );
+					add_line( mesh, plot, start, end );
+				}
+
+				start = end;
+			}
+		}
+
 		class GraphElement final : public Rml::Element {
+
 		public:
 			explicit GraphElement( const Rml::String& tag ) : Rml::Element( tag ) {
 			}
@@ -67,121 +190,45 @@ namespace p2sr {
 			}
 
 		private:
-			// the guide, the fill and the line of every run of points, into
-			// the mesh the last build used (its storage is kept).
+			// the values as the document holds them; null when they are no text.
+			const Rml::String* values( ) {
+				const Rml::Variant* attribute = GetAttribute( "values" );
+				if( !attribute || attribute->GetType( ) != Rml::Variant::STRING )
+					return nullptr;
+
+				return &attribute->GetReference< Rml::String >( );
+			}
+
+			// the guide, the fill and the line, into the mesh the last build
+			// used (its storage is kept).
 			void build( ) {
-				m_dirty                    = false;
+				m_dirty = false;
+
 				Rml::RenderManager* render = GetRenderManager( );
 				if( !render )
 					return;
 
+				// the last mesh's storage is used again.
 				Rml::Mesh                  mesh     = m_geometry.Release( Rml::Geometry::ReleaseMode::ClearMesh );
 				const Rml::ComputedValues& computed = GetComputedValues( );
-				const Rml::Colourb         colour   = computed.color( );
-				const float                opacity  = computed.opacity( );
-				const Rml::Vector2f        size     = GetBox( ).GetSize( Rml::BoxArea::Content );
 				const float                dp       = Rml::ElementUtilities::GetDensityIndependentPixelRatio( this );
 
-				if( size.x <= 0.0f || size.y <= 0.0f )
+				// what to draw, in pixels.
+				plot_t plot;
+				plot.m_values  = values( );
+				plot.m_size    = GetBox( ).GetSize( Rml::BoxArea::Content );
+				plot.m_colour  = computed.color( );
+				plot.m_opacity = computed.opacity( );
+				plot.m_half    = line_width * dp * 0.5f;
+				plot.m_edge    = edge_width * dp;
+
+				if( plot.m_size.x <= 0.0f || plot.m_size.y <= 0.0f )
 					return;
 
-				// the guide across the middle: one pixel, on a whole pixel.
-				const float                     middle = std::floor( size.y * 0.5f );
-				const Rml::ColourbPremultiplied guide  = colour.ToPremultiplied( opacity * guide_alpha );
-				const int                       first  = static_cast< int >( mesh.vertices.size( ) );
-				add_vertex( mesh, { 0.0f, middle }, guide );
-				add_vertex( mesh, { size.x, middle }, guide );
-				add_vertex( mesh, { 0.0f, middle + 1.0f }, guide );
-				add_vertex( mesh, { size.x, middle + 1.0f }, guide );
-				add_quad( mesh, first, first + 1, first + 2, first + 3 );
-
-				const Rml::Variant* attribute = GetAttribute( "values" );
-
-				const Rml::String* values = attribute && attribute->GetType( ) == Rml::Variant::STRING
-				                                ? &attribute->GetReference< Rml::String >( )
-				                                : nullptr;
-				if( values && values->size( ) >= 2 ) {
-					// the line stays inside the box at the top and the bottom.
-					const float half  = line_width * dp * 0.5f;
-					const float edge  = edge_width * dp;
-					const float inset = half + edge;
-					const float step  = size.x / static_cast< float >( values->size( ) - 1 );
-					const auto  point = [ & ]( std::size_t index ) {
-                        const float fraction = graph_fraction( ( *values )[ index ] );
-                        return Rml::Vector2f{ step * static_cast< float >( index ),
-                                              inset + ( size.y - 2.0f * inset ) * ( 1.0f - fraction ) };
-					};
-
-					std::size_t start = 0;
-					while( start < values->size( ) ) {
-						while( start < values->size( ) && graph_fraction( ( *values )[ start ] ) < 0.0f )
-							++start;
-
-						std::size_t end = start;
-						while( end < values->size( ) && graph_fraction( ( *values )[ end ] ) >= 0.0f )
-							++end;
-
-						if( end - start >= 2 )
-							add_run( mesh, point, start, end, size.y, half, edge, colour, opacity );
-
-						start = end;
-					}
-				}
+				add_guide( mesh, plot );
+				add_runs( mesh, plot );
 
 				m_geometry = render->MakeGeometry( std::move( mesh ) );
-			}
-
-			// one run of points, start to end: the fill from the line down to
-			// the bottom, then the line over it, its two soft edges fading out.
-			// the fill's strength goes with the height alone, the same in
-			// every column, so a spike leaves no streak in it.
-			template < typename point_fn_t >
-			static void add_run( Rml::Mesh& mesh, const point_fn_t& point, std::size_t start, std::size_t end,
-			                     float bottom, float half, float edge, Rml::Colourb colour, float opacity ) {
-				const Rml::ColourbPremultiplied line       = colour.ToPremultiplied( opacity );
-				const Rml::ColourbPremultiplied none       = colour.ToPremultiplied( 0.0f );
-				const int                       fill_first = static_cast< int >( mesh.vertices.size( ) );
-
-				for( std::size_t index = start; index < end; ++index ) {
-					const Rml::Vector2f at = point( index );
-					add_vertex( mesh, at,
-					            colour.ToPremultiplied( opacity * fill_alpha *
-					                                    std::clamp( 1.0f - at.y / bottom, 0.0f, 1.0f ) ) );
-					add_vertex( mesh, { at.x, bottom }, none );
-
-					if( index > start ) {
-						const int vertex = fill_first + static_cast< int >( ( index - start ) * 2 );
-						add_quad( mesh, vertex - 2, vertex, vertex - 1, vertex + 1 );
-					}
-				}
-
-				// each point's offset across the line, mitred between its two
-				// segments so the width stays even through a bend.
-				const int line_first = static_cast< int >( mesh.vertices.size( ) );
-
-				for( std::size_t index = start; index < end; ++index ) {
-					const Rml::Vector2f at     = point( index );
-					const Rml::Vector2f before = index > start ? normalized( at - point( index - 1 ) )
-					                                           : normalized( point( index + 1 ) - at );
-					const Rml::Vector2f after  = index + 1 < end ? normalized( point( index + 1 ) - at ) : before;
-					const Rml::Vector2f across = normalized( { -( before.y + after.y ), before.x + after.x } );
-					const float         cosine = std::max( std::fabs( across.x * -before.y + across.y * before.x ),
-					                                       1.0f / miter_limit );
-					const float         inner  = half / cosine;
-					const float         outer  = ( half + edge ) / cosine;
-					add_vertex( mesh, at + across * outer, none );
-					add_vertex( mesh, at + across * inner, line );
-					add_vertex( mesh, at - across * inner, line );
-					add_vertex( mesh, at - across * outer, none );
-
-					if( index > start ) {
-						const int vertex = line_first + static_cast< int >( ( index - start ) * 4 );
-
-						for( int strip = 0; strip < 3; ++strip )
-							add_quad( mesh, vertex - 4 + strip, vertex + strip, vertex - 3 + strip,
-							          vertex + 1 + strip );
-					}
-				}
 			}
 
 			Rml::Geometry m_geometry;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "bridge/engine_bridge.h"
+#include "callback.h"
 #include "client.h"
 #include "display_adjustments.h"
 #include "fixes.h"
@@ -26,12 +27,16 @@ namespace p2sr {
 		explicit GamePart( Client* client ) : m_client( client ) {
 		}
 
-		// the install steps, in the order Client runs them.
+		// -- the install steps, in the order Client runs them --
+
 		void install_latency_rows( );
+
 		// the newer DXVK from the client folder, before the engine loads the game's own.
 		void install_bundled_dxvk( );
+
 		// the client's Vulkan layer, in the loader's environment before the renderer starts.
 		void install_vulkan_layer( );
+
 		void install_plugin_block( );
 		void install_display( );
 		void install_bridge( game_state_t& state );
@@ -39,68 +44,90 @@ namespace p2sr {
 		void install_stock_menu( );
 		void install_front_end( );
 
-		// the first frame, with the engine up: the engine bridge's save
-		// redirect for the run saves goes in.
+		// the first frame, with the engine up: the engine bridge's save redirect for the run saves goes in.
 		void install_save_redirect( );
 		void add_commands( );
 
-		// the display adjustments: their console part on the first frame, their
-		// device hooks once the render hook draws; out at the game's client
-		// shutdown, while its modules are loaded.
-		static void attach_display( void* client, const frame_event_t& event );
-		static void attach_input( void* client, const frame_event_t& event );
-		static void remove_display( void* client, const client_shutdown_event_t& event );
+		// -- the display --
+
+		// the UI takes the window's input from the first frame on.
+		void attach_input( const frame_event_t& event );
+
+		// the display adjustments: their console part on the first frame, their device hooks once the render hook
+		// draws; out at the game's client shutdown, while its modules are loaded.
+		void attach_display( const frame_event_t& event );
+		void stop_attaching_display( );
+		void display_failed( const char* why );
+		void remove_display( const client_shutdown_event_t& event );
 
 		// a window's vsync through the Vulkan layer, from mat_vsync every frame.
-		static void follow_window_vsync( void* client, const frame_event_t& event );
+		void follow_window_vsync( const frame_event_t& event );
 
-		// the Video page's NVIDIA Reflex and AMD Anti-Lag 2 rows, which show
-		// once the game's device says which path it has.
-		void        choose_latency_path( ) noexcept;
-		static void follow_latency_rows( void* client, setting_id_t setting );
-		static void offer_latency_rows( void* client, const frame_event_t& event );
+		// the Video page's NVIDIA Reflex and AMD Anti-Lag 2 rows, which show once the game's device says which
+		// path it has.
+		void choose_latency_path( ) noexcept;
+		void follow_latency_rows( setting_id_t setting );
+		void offer_latency_rows( const frame_event_t& event );
 
-		// the performance fixes installed on the game thread, and
-		// p2sr_performance's switch of their rows.
+		// -- the fixes and the front end --
+
+		// the performance fixes installed on the game thread, and p2sr_performance's switch of their rows.
 		void fixes_installed( );
 		void set_performance( const feature_values_t& values );
 
-		// p2sr_trace 0|1, served by the engine bridge: 1 records frame times, 0
-		// writes them to <user data>/logs/frame_metrics.csv.
+		// a hook reports what it couldn't do; p2sr_status lists it.
+		void popup_problem( const char* why );
+		void map_command_failed( const char* why );
+
+		// whether the OS cursor should show.
+		bool cursor_wanted( ) const;
+
+		// p2sr_trace 0|1, served by the engine bridge: 1 records frame times, 0 writes them to
+		// <user data>/logs/frame_metrics.csv.
 		void trace( bool enabled );
+		void print_trace_summary( ) const;
+
+		// -- what the other parts read --
 
 		// a game cvar's value; false when it isn't found.
 		bool variable_value( const char* name, float& value ) const;
+
 		// a cvar's text as the engine keeps it; false for none.
 		bool variable_text( const char* name, std::string& text ) const;
 
 		Client* m_client{ };
 
 		// Video > NVIDIA Reflex and AMD Anti-Lag 2. their lists are read live by the settings screen.
-		LatencyRows      m_latency_rows;
-		bool             m_latency_offered{ };
-		std::uint32_t    m_latency_frames{ };
+		LatencyRows   m_latency_rows;
+		bool          m_latency_offered{ };
+		std::uint32_t m_latency_frames{ };
 		const ConVar* m_mat_vsync{ };  // follow_window_vsync's, once the engine has it
 
-		RenderHook m_render;
-		// mat_monitorgamma, mat_viewportscale and r_intensity under Vulkan;
-		// its passes run from the render hook's Present.
+		// the display adjustments are mat_monitorgamma, mat_viewportscale and r_intensity under Vulkan; their
+		// passes run from the render hook's Present.
+		RenderHook                     m_render;
 		DisplayAdjustments             m_display;
 		EngineBridge                   m_engine;
 		std::unique_ptr< ScreenLines > m_screen_lines;  // world drawing's lines, engine to UI
 		Fixes                          m_fixes;
 
+		// p2sr_trace.
 		std::unique_ptr< FrameMetrics > m_frame_metrics;   // the frame trace
 		MouseMessageCount               m_mouse_messages;  // counts into the frame trace while it runs
 
-		HideStockMenu m_hide_stock_menu;
-		MenuCursor    m_menu_cursor;
-		HideCmPopup   m_hide_cm_popup;  // the game's own challenge mode stats popups
-		// a `map` typed or scripted in challenge mode leaves the map first.
-		MapFromChallenge m_map_from_challenge;
-		// other server plugins (addons/*.vdf), kept out from the engine's
-		// start; what it kept out is told once the game is up.
+		// the front-end trims.
+		HideStockMenu    m_hide_stock_menu;
+		MenuCursor       m_menu_cursor;
+		HideCmPopup      m_hide_cm_popup;       // the game's own challenge mode stats popups
+		MapFromChallenge m_map_from_challenge;  // a `map` typed or scripted in challenge mode leaves the map first
+
+		// other server plugins (addons/*.vdf), kept out from the engine's start; what it kept out is told once the
+		// game is up.
 		PluginBlock m_plugin_block;
 	};
+
+	// a callback that calls the game's part: game_callback< &GamePart::m_render, &RenderHook::set_load_presents >.
+	template < auto... path >
+	inline constexpr auto game_callback = member_callback< &Client::game, path... >;
 
 }

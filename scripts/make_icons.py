@@ -17,14 +17,18 @@ edge_color = (255, 255, 255, 36)     # a faint edge, so it reads on dark desktop
 scale = 4                            # drawn at 4x, then reduced, for smooth corners
 
 
-def tile(size):
+def draw_tile(size):
     big = size * scale
     image = Image.new('RGBA', (big, big), (0, 0, 0, 0))
     draw = ImageDraw.Draw(image)
+
+    # the tile, with a small margin around it.
     inset = round(big * 0.03)
     radius = round(big * 0.22)
     box = (inset, inset, big - 1 - inset, big - 1 - inset)
     draw.rounded_rectangle(box, radius, fill=tile_color, outline=edge_color, width=max(scale, round(big * 0.008)))
+
+    # the mark in the middle of it.
     content = round(big * 0.80)
     glyph = mark.resize((content, content), Image.LANCZOS)
     offset = (big - content) // 2
@@ -32,15 +36,23 @@ def tile(size):
     return image.resize((size, size), Image.LANCZOS)
 
 
-tile(256).save(root / 'res/p2sr.png')
+# the two files in res/.
+draw_tile(256).save(root / 'res/p2sr.png')
 sizes = [16, 24, 32, 48, 64, 128, 256]
-tile(256).save(root / 'res/p2sr.ico', sizes=[(s, s) for s in sizes], append_images=[tile(s) for s in sizes[:-1]])
 
-icon = tile(64)
+# the .ico holds each size drawn on its own, not scaled from the largest.
+dimensions = [(s, s) for s in sizes]
+smaller = [draw_tile(s) for s in sizes[:-1]]
+draw_tile(256).save(root / 'res/p2sr.ico', sizes=dimensions, append_images=smaller)
+
+# the window icon: the 64 px pixels as C++ bytes, 24 to a line.
+icon = draw_tile(64)
 pixels = icon.tobytes()
 lines = []
 for start in range(0, len(pixels), 24):
     lines.append('\t\t' + ' '.join(f'0x{b:02x},' for b in pixels[start:start + 24]))
+
+# swap the header's bytes and keep what is around them.
 header = (root / 'src/os/app_icon.h').read_text(encoding='utf-8')
 head = header[:header.index('\t\t0x')]
 tail = header[header.index('\t\t// clang-format on') if '\t\t// clang-format on' in header else header.index('\t};'):]

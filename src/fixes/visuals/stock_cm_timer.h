@@ -9,13 +9,9 @@
 
 namespace p2sr {
 
-	// stock_cm_timer: the game's own challenge mode timer, the
-	// Portals and Time panel (CHUDChallengeStats) a challenge mode chamber
-	// shows, draws only while the row is on. Its draw test is replaced: the
-	// game's own test still runs every frame, as it would, and its yes is
-	// turned into no while the row is off (the default). The HUD reads the
-	// test every frame, so a change shows from the next one. Only this
-	// client's HUD changes. Everything on the game thread.
+	// stock_cm_timer: the game's own Portals and Time panel (CHUDChallengeStats) in challenge mode draws
+	// only while the row is on, which it isn't by default. the game's own draw test still runs every frame,
+	// and its yes becomes a no while the row is off. only this client's HUD changes. game thread only.
 	class StockCmTimer {
 	public:
 		StockCmTimer( ) = default;
@@ -23,9 +19,8 @@ namespace p2sr {
 		StockCmTimer( const StockCmTimer& )            = delete;
 		StockCmTimer& operator=( const StockCmTimer& ) = delete;
 
-		// replaces the panel's ShouldDraw slot; false, changing nothing, when
-		// the signature isn't on this OS or doesn't match: the panel then
-		// draws as the game has it.
+		// replaces the panel's ShouldDraw slot. false, changing nothing, when the signature isn't on this
+		// OS or doesn't match, and then the panel draws as the game has it.
 		bool install( const portal2_modules_t& modules );
 		void remove( );
 
@@ -38,7 +33,7 @@ namespace p2sr {
 			return m_should_draw.installed( );
 		}
 
-		// the hooked test's answer: the game's own, kept only while the row is on.
+		// the hooked test's answer.
 		static bool draws( bool enabled, bool stock ) noexcept {
 			return enabled && stock;
 		}
@@ -55,6 +50,8 @@ namespace p2sr {
 
 		static bool P2SR_THISCALL_HOOK ShouldDraw( void* self P2SR_EDX );
 
+		// logs what happens to a panel the game wants drawn, once each time that changes. the game tests
+		// read it.
 		void report( seen_t seen );
 
 		static StockCmTimer* m_instance;

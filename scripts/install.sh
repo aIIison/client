@@ -57,6 +57,7 @@ if [ ! -f "$source/p2sr" ] || [ ! -f "$source/p2sr_core.so" ]; then
 	exit 1
 fi
 
+# refuse any folder inside the game.
 mkdir -p "$target"
 target="$(cd "$target" && pwd)"
 folder="$target"

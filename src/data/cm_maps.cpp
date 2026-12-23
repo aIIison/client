@@ -2,6 +2,8 @@
 
 #include <cstring>
 
+// looking up a challenge mode chamber or its chapter.
+
 namespace p2sr {
 
 	const cm_map_t* find_cm_map( const char* file ) noexcept {

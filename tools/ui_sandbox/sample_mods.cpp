@@ -1,5 +1,7 @@
 #include "sample_mods.h"
 
+#include "callback.h"
+
 namespace p2sr::sandbox {
 	namespace {
 		mods::mod_status_t sample( const char* id, const char* name, const char* version, const char* author,
@@ -15,25 +17,67 @@ namespace p2sr::sandbox {
 
 			return mod;
 		}
+
+		const setting_info_t sample_settings[]{
+		    { "livesplit_enabled", "livesplit", nullptr, "Send times to LiveSplit",
+		      "Starts, splits and stops LiveSplit with the client's challenge mode and fullgame times.",
+		      setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr },
+		    { "livesplit_one", "livesplit", nullptr, "Use LiveSplit One",
+		      "Waits for LiveSplit One's server connection instead of connecting to LiveSplit's TCP server.",
+		      setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr },
+		    { "livesplit_host", "livesplit", nullptr, "Host",
+		      "The computer LiveSplit runs on; for LiveSplit One, the address it connects to.", setting_type_t::text,
+		      0.0, 0.0, 0.0, "localhost" },
+		    { "livesplit_port", "livesplit", nullptr, "Port",
+		      "LiveSplit's server port (16834 unless you changed it); LiveSplit One connects to the same port.",
+		      setting_type_t::integer, 16834.0, 1.0, 65535.0, nullptr },
+		    { "jump_counter_shown", "jump_counter", "Display", "Show the count",
+		      "The jumps of this attempt and in total, under the timer.", setting_type_t::toggle, 1.0, 0.0, 0.0,
+		      nullptr },
+		    { "jump_counter_scale", "jump_counter", "Display", "Size", "How big the count is drawn.",
+		      setting_type_t::decimal, 1.0, 0.5, 2.0, nullptr },
+		    { "jump_counter_reset", "jump_counter", "Binds", "Reset the total", "Starts the total count from zero.",
+		      setting_type_t::key, 0.0, 0.0, 0.0, nullptr },
+		};
 	}
 
 	SampleMods::SampleMods( Ui& ui, Config& config, settings::SettingsScreen& settings )
 	    : m_ui( ui ), m_config( config ), m_settings( settings ) {
 	}
 
-	std::vector< mods::mod_status_t > SampleMods::status( void* context ) {
-		auto*                             mods = static_cast< SampleMods* >( context );
-		std::vector< mods::mod_status_t > all  = mods->m_mods;
+	std::vector< mods::mod_status_t > SampleMods::status( ) const {
+		std::vector< mods::mod_status_t > all = m_mods;
+
 		for( mods::mod_status_t& mod : all ) {
 			if( mod.m_switch != invalid_setting )
-				mod.m_enabled = mods->m_config.toggle( mod.m_switch );
+				mod.m_enabled = m_config.toggle( mod.m_switch );
 		}
 
 		return all;
 	}
 
 	bool SampleMods::start( const std::string& view ) {
-		// what the loader would report after a start in Run mode.
+		add_sample_mods( );
+		add_sample_mod_settings( );
+
+		// switched back on since the start: the page says it loads at the next one.
+		m_config.set_toggle( m_mods[ 4 ].m_switch, true );
+
+		if( !install_screen( ) )
+			return false;
+
+		// a mod's id as the view opens its settings.
+		for( std::size_t index = 0; !view.empty( ) && index < m_screen.row_count( ); ++index ) {
+			if( view == m_screen.rows( )[ index ].m_id )
+				return m_screen.open_settings( static_cast< std::int32_t >( index ) );
+		}
+
+		return view.empty( );
+	}
+
+	// what the loader would report after a start in Run mode.
+	void SampleMods::add_sample_mods( ) {
+		// one of each state the page shows: active, off, failed to load.
 		m_mods.push_back( sample( "livesplit", "LiveSplit", "1.0.0", "P2SR Client",
 		                          "Starts, splits and stops LiveSplit or LiveSplit One with the client's times.",
 		                          true ) );
@@ -56,68 +100,41 @@ namespace p2sr::sandbox {
 		m_mods.push_back( sample( "broken", "", "", "", "", false ) );
 		m_mods.back( ).m_error = "mod.json: expected '}' at line 7";
 
+		// each named mod gets its switch.
 		for( mods::mod_status_t& mod : m_mods ) {
+			// nameless ones are broken.
 			if( !mod.m_name.empty( ) )
 				mod.m_switch = mods::add_switch( m_config, mod.m_id, mod.m_name );
 		}
+	}
 
-		// two of them have settings, as the loader adds them (#1150): LiveSplit
-		// its own, in one section, and Jump counter two sections with a bind.
-		// The others have none, so they offer no settings button.
-		for( const setting_info_t& setting : {
-		         setting_info_t{
-		             "livesplit_enabled", "livesplit", nullptr, "Send times to LiveSplit",
-		             "Starts, splits and stops LiveSplit with the client's challenge mode and fullgame times.",
-		             setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr },
-		         setting_info_t{
-		             "livesplit_one", "livesplit", nullptr, "Use LiveSplit One",
-		             "Waits for LiveSplit One's server connection instead of connecting to LiveSplit's TCP server.",
-		             setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr },
-		         setting_info_t{ "livesplit_host", "livesplit", nullptr, "Host",
-		                         "The computer LiveSplit runs on; for LiveSplit One, the address it connects to.",
-		                         setting_type_t::text, 0.0, 0.0, 0.0, "localhost" },
-		         setting_info_t{
-		             "livesplit_port", "livesplit", nullptr, "Port",
-		             "LiveSplit's server port (16834 unless you changed it); LiveSplit One connects to the same port.",
-		             setting_type_t::integer, 16834.0, 1.0, 65535.0, nullptr },
-		         setting_info_t{ "jump_counter_shown", "jump_counter", "Display", "Show the count",
-		                         "The jumps of this attempt and in total, under the timer.", setting_type_t::toggle,
-		                         1.0, 0.0, 0.0, nullptr },
-		         setting_info_t{ "jump_counter_scale", "jump_counter", "Display", "Size", "How big the count is drawn.",
-		                         setting_type_t::decimal, 1.0, 0.5, 2.0, nullptr },
-		         setting_info_t{ "jump_counter_reset", "jump_counter", "Binds", "Reset the total",
-		                         "Starts the total count from zero.", setting_type_t::key, 0.0, 0.0, 0.0, nullptr },
-		     } )
+	// two of them have settings, as the loader adds them: LiveSplit its own, in one section, and Jump counter two
+	// sections with a bind. the others have none, so they offer no settings button.
+	void SampleMods::add_sample_mod_settings( ) {
+		for( const setting_info_t& setting : sample_settings )
 			m_config.add( setting );
+	}
 
-		// switched back on since the start: the page says it loads at the next one.
-		m_config.set_toggle( m_mods[ 4 ].m_switch, true );
-
+	bool SampleMods::install_screen( ) {
+		// the page's sources, then open it.
 		mods::mods_sources_t sources{ };
 		sources.m_ui       = &m_ui;
 		sources.m_config   = &m_config;
 		sources.m_events   = &m_events;
 		sources.m_settings = &m_settings;
 		sources.m_folder   = "<user data>/mods";
-		sources.m_status   = &status;
+		sources.m_status   = member_callback< &SampleMods::status >;
 		sources.m_context  = this;
 
 		// "Quit to apply" only says what the game would do.
-		sources.m_quit = []( void* context ) {
-			static_cast< SampleMods* >( context )->m_ui.toast( "The game would quit now", toast_t::info );
-			return true;
-		};
-
+		sources.m_quit         = member_callback< &SampleMods::quit >;
 		sources.m_quit_context = this;
 
-		if( !m_screen.install( sources ) || !m_screen.open( ) )
-			return false;
+		return m_screen.install( sources ) && m_screen.open( );
+	}
 
-		for( std::size_t index = 0; !view.empty( ) && index < m_screen.row_count( ); ++index ) {
-			if( view == m_screen.rows( )[ index ].m_id )
-				return m_screen.open_settings( static_cast< std::int32_t >( index ) );
-		}
-
-		return view.empty( );
+	bool SampleMods::quit( ) {
+		m_ui.toast( "The game would quit now", toast_t::info );
+		return true;
 	}
 }

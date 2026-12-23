@@ -250,7 +250,7 @@ namespace p2sr::run_mode {
 			return m_game.m_test_mode;
 		}
 
-		// the client is a development build (update_check::is_dev_build): not
+		// the client is a development build (update_check::dev_build): not
 		// legal for the whole session, since its demos can't be verified.
 		void set_development_build( bool development_build );
 

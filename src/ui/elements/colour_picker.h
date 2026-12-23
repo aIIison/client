@@ -7,26 +7,11 @@
 #include <cstddef>
 #include <cstdint>
 
-// a colour picker for colour rows: the row's colour as a swatch
-// beside its hex field, and a popover the swatch opens with a saturation
-// and value square, a hue strip, an alpha strip when the colour has alpha,
-// the hex field, R, G and B fields (and A) and a row of preset swatches.
-// Every part follows the others live: a drag on the square or a strip, a
-// valid hex or channel typed, a preset picked. A field's own text is never
-// rewritten while it is typed in; text that isn't a colour (or a channel)
-// changes nothing and marks the field, and the field shows the colour
-// again once the edit ends (Enter, leaving it, Escape). The markup is the
-// theme's p2sr-colour-picker template (theme/colour_picker.rml), injected
-// into a row of a data-for over rows named row that have an id, a value (the
-// colour's text, as stored) and a swatch ("#RRGGBBAA"):
-//   <link type="text/template" href="../../theme/colour_picker.rml"/>
-//   <div data-for="row : rows"> ... <template src="p2sr-colour-picker"/> ... </div>
-// and this controller, bound into the same data model, keeps the popover.
-// The open popover is a key capture (screen_input.h): Escape or Enter
-// closes it and a press outside closes it, while a field in it takes its own
-// keys (Up and Down step a channel). Nothing runs while it is closed, and the
-// open one changes only on input, without allocating. All calls on the game
-// thread.
+// a colour picker for rows: a swatch beside the row's hex field, and a popover it opens with a saturation and value
+// square, hue and alpha strips, hex and channel fields and presets, where each part follows the others live.
+// The markup is the p2sr-colour-picker template (theme/colour_picker.rml), used in a data-for over rows named row
+// that have an id, a value (the colour's text) and a swatch ("#RRGGBBAA"); this controller shares their data model.
+// Nothing runs while it is closed, and an open one changes only on input, without allocating. Game thread.
 namespace p2sr {
 	// one of the R, G, B and A fields as RML binds it.
 	struct colour_channel_t {
@@ -67,13 +52,9 @@ namespace p2sr {
 		ColourPicker( const ColourPicker& )            = delete;
 		ColourPicker& operator=( const ColourPicker& ) = delete;
 
-		// binds the popover into a screen's data model, next to its rows:
-		// colour_owner, colour_alpha, colour_hue, colour_now, colour_solid
-		// (without alpha), colour_alpha_fill, colour_x, colour_y,
-		// colour_hue_at, colour_alpha_at, colour_hex, colour_hex_bad,
-		// colour_channels, colour_presets and the events the template sends.
-		// false when the UI refused any of it. The model must outlive this
-		// binding.
+		// binds the popover's values and events (all named colour_...) into the
+		// data model of its rows, which must outlive this. false when the UI
+		// refused any of it.
 		bool bind( Ui& ui, ui_model_t model, const source_t& source );
 
 		// without a UI (the tests): the same picker, nothing shown.
@@ -98,9 +79,13 @@ namespace p2sr {
 		void drag_hue( float x );
 		void drag_alpha( float x );
 
-		// the hex field (field 0) or a channel's (1 + its index): text as
-		// typed, and the edit ending (empty text: Escape, nothing to apply).
+		// the hex field (field 0) or a channel's (1 + its index): its text as
+		// typed. the field keeps that text while it is edited; text that is no
+		// colour changes nothing and marks the field.
 		void typed( std::int32_t field, const char* text );
+
+		// the edit of a field ends, and it shows the colour again. empty text
+		// (Escape) applies nothing.
 		void done( std::int32_t field, const char* text );
 
 		// Up or Down in a channel's field (ten with Shift).
@@ -112,9 +97,10 @@ namespace p2sr {
 		// else shows the row's colour again. Works with the popover closed.
 		void set_text( std::int32_t owner, const char* text );
 
-		// the open popover's key capture: a key (ui_key), a mouse button
-		// pressed outside it, or wheel notches.
-		void captured( std::int32_t key, std::int32_t button, std::int32_t wheel );
+		// what the open popover captures: a key (ui_key) or a mouse button
+		// pressed outside it. Escape, Enter and any such press close it; the
+		// fields in it handle their own keys first.
+		void captured( std::int32_t key, std::int32_t button );
 
 		bool showing( ) const noexcept {
 			return m_owner != no_owner;
@@ -130,10 +116,6 @@ namespace p2sr {
 
 		const hsv_t& hsv( ) const noexcept {
 			return m_hsv;
-		}
-
-		bool has_alpha( ) const noexcept {
-			return m_alpha;
 		}
 
 		const char* hex( ) const noexcept {
@@ -157,39 +139,83 @@ namespace p2sr {
 		}
 
 	private:
+		// a row's colour as its page has it now.
+		struct row_colour_t {
+			rgba_t          m_colour{ };
+			colour_format_t m_format{ colour_format_t::rgb };
+			bool            m_alpha{ };
+		};
+
+		// asks the page for a row's colour; false when it has none to pick.
+		bool read( std::int32_t owner, row_colour_t& row ) const;
+
 		// a colour from typing or a preset: the hue (and saturation, for
 		// black) kept where the colour has none.
 		void take_colour( const rgba_t& colour );
 
+		// what was typed in a field, taken when it is a colour or a channel's value;
+		// false when it isn't.
+		bool take_hex( const char* text );
+		bool take_channel( std::size_t index, const char* text );
+
+		// no field is marked as wrong any more.
+		void clear_marks( ) noexcept;
+
 		// stores the colour and shows every part.
 		void apply( );
-		void publish( );
 
-		source_t        m_source{ };
-		Ui*             m_ui{ };
-		ui_model_t      m_model{ invalid_model };
+		// fills every bound value from the colour, and tells the UI.
+		void publish( );
+		void show_position( );
+		void show_fields( );
+		void show_presets( );
+
+		// the template's events (bind).
+		void area_event( const char* const* arguments, std::size_t count );
+		void hue_event( const char* const* arguments, std::size_t count );
+		void alpha_event( const char* const* arguments, std::size_t count );
+		void typed_event( const char* const* arguments, std::size_t count );
+		void done_event( const char* const* arguments, std::size_t count );
+		void step_event( const char* const* arguments, std::size_t count );
+		void preset_event( std::int32_t index );
+		void set_event( const char* const* arguments, std::size_t count );
+		void captured_event( const char* const* arguments, std::size_t count );
+
+		// the page behind the rows, and the UI this is bound to.
+		source_t   m_source{ };
+		Ui*        m_ui{ };
+		ui_model_t m_model{ invalid_model };
+
+		// the colour being picked.
 		rgba_t          m_colour{ };
 		hsv_t           m_hsv{ };
-		std::int32_t    m_typing{ -1 };        // the field typed in, whose text stays as typed; -1 for none
-		std::uint8_t    m_typed_alpha{ 255 };  // the alpha as the typing in it began
-		bool            m_applying{ };         // the source is storing its change: refresh( ) has nothing to show
 		colour_format_t m_format{ colour_format_t::rgb };
 
-		// bound: the open row and every part of the popover.
-		std::int32_t                      m_owner{ no_owner };
-		bool                              m_alpha{ };
-		char                              m_hue_css[ 12 ]{ };
-		char                              m_now_css[ 12 ]{ };
-		char                              m_solid_css[ 12 ]{ };
-		char                              m_alpha_fill[ 80 ]{ };
-		float                             m_x{ };
-		float                             m_y{ };
-		float                             m_hue_at{ };
-		float                             m_alpha_at{ };
-		char                              m_hex[ 12 ]{ };  // as typed while its field is edited (at most 9 characters)
-		bool                              m_hex_bad{ };
-		std::array< colour_channel_t, 4 > m_channels{ };
-		std::size_t                       m_channel_count{ };
+		// the field typed in, whose text stays as typed (-1 for none), and the alpha as the typing began.
+		std::int32_t m_typing{ -1 };
+		std::uint8_t m_typed_alpha{ 255 };
+
+		// the page is storing our own change: refresh( ) has nothing to show.
+		bool m_applying{ };
+
+		// bound: the open row, its swatches and where the handles stand (percent).
+		std::int32_t m_owner{ no_owner };
+		bool         m_alpha{ };
+		char         m_hue_css[ 12 ]{ };
+		char         m_now_css[ 12 ]{ };
+		char         m_solid_css[ 12 ]{ };  // the colour without its alpha
+		char         m_alpha_fill[ 80 ]{ };
+		float        m_x{ };
+		float        m_y{ };
+		float        m_hue_at{ };
+		float        m_alpha_at{ };
+
+		// bound: the fields and the presets.
+		char m_hex[ 12 ]{ };  // as typed while its field is edited (at most 9 characters)
+		bool m_hex_bad{ };
+
+		std::array< colour_channel_t, 4 >           m_channels{ };
+		std::size_t                                 m_channel_count{ };
 		std::array< colour_preset_t, preset_count > m_presets{ };
 		std::size_t                                 m_preset_count{ preset_count };
 	};

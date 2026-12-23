@@ -15,20 +15,16 @@
 
 namespace p2sr {
 
-	// a slot's serial number in the server's entity list counts its removals in
-	// 15 bits (docs/re/server_fixes.md).
+	// a slot of the server's entity list counts its removals in a 15-bit serial number
+	// (docs/re/server_fixes.md).
 	inline constexpr std::int32_t entity_serial_mask{ 0x7fff };
 
-	// the serial at which a handle to the slot's entity is misread: entity
-	// handle misinterpretation (EHM).
+	// at this serial a handle to the slot's entity is misread: entity handle misinterpretation (EHM).
 	inline constexpr std::int32_t ehm_serial{ 0x4000 };
 
-	// a CBaseHandle argument, shaped like the game's: one 32-bit value and a
-	// user-written copy constructor. that constructor decides how the class
-	// is passed, so each compiler passes this one as it passes the game's:
-	// MSVC in the argument's stack slot, as a plain 32-bit value; GCC (the
-	// Itanium C++ ABI, a class that isn't trivially copyable) as a hidden
-	// pointer to a copy the caller made (docs/re/server_fixes.md).
+	// a CBaseHandle argument, shaped like the game's: one 32-bit value and a copy constructor of its own.
+	// that constructor decides how the class is passed (docs/re/server_fixes.md): MSVC puts it in the
+	// argument's stack slot like a plain value, GCC passes a hidden pointer to a copy the caller made.
 	struct CBaseHandle {
 		std::uint32_t m_Index{ };
 
@@ -44,34 +40,23 @@ namespace p2sr {
 	static_assert( sizeof( CBaseHandle ) == 4 && !std::is_trivially_copy_constructible_v< CBaseHandle >,
 	               "CBaseHandle is passed as the game passes CBaseHandle" );
 
-	// the serial to store in a slot just before the game's removal adds one
-	// to it (and masks it): custom_serial's predecessor when a custom serial
-	// is asked for, so the slot ends at custom_serial; else, with prevent,
-	// one more when the removal would reach ehm_serial, so the slot skips
-	// it; else the serial as it is. Pure, for the tests.
+	// the serial to store in a slot just before the game's removal adds one to it. with a custom serial,
+	// the one before it, so the slot ends there. with prevent, one more when the removal would reach
+	// ehm_serial, so the slot skips it. else the serial as it is.
 	std::int32_t serial_before_removal( std::int32_t serial, bool prevent, bool custom,
 	                                    std::int32_t custom_serial ) noexcept;
 
-	// a strict whole number in [minimum, maximum], for the command's
-	// arguments. Pure, for the tests.
-	bool parse_bounded( const char* text, std::int32_t minimum, std::int32_t maximum, std::int32_t& value ) noexcept;
+	// a whole number from 0 to maximum, for the command's arguments: digits only, and at most nine, which always fit.
+	bool parse_bounded( const char* text, std::int32_t maximum, std::int32_t& value ) noexcept;
 
-	// prevent_ehm and custom_ehm (docs/re/server_fixes.md), both in the
-	// server's entity list, whose OnRemoveEntity runs just before a removal
-	// adds one to the slot's serial number. the vtable slot is replaced:
-	// - prevent_ehm: a slot whose serial would reach 16384 skips to 16385,
-	//   so EHM can't happen (SourceAutoRecord's sar_prevent_ehm);
-	// - custom_ehm, a practice tool: p2sr_slot_serial <slot> <serial> (the
-	//   Set slot serial key's command) asks that the slot's serial become
-	//   serial the next time its entity is removed, so the entity after it
-	//   has that serial and EHM can be set up on purpose (SAR's
-	//   sar_ent_slot_serial). switching the row off, as run mode does,
-	//   drops every request.
-	// off, the replacement only forwards. only the host's server changes.
-	// everything on the server's thread (the game thread).
+	// prevent_ehm and custom_ehm (docs/re/server_fixes.md). OnRemoveEntity of the server's entity list runs
+	// just before a removal adds one to the slot's serial, so its vtable slot is replaced. prevent_ehm
+	// makes the serial skip 16384, so EHM can't happen. custom_ehm, a practice tool, gives a slot the
+	// serial that p2sr_slot_serial asked for. only the host's server changes. off, the replacement only
+	// passes on. game thread only.
 	class EntitySerials {
 	public:
-		// requests waiting for their slot's removal at once.
+		// how many requests can wait at once.
 		static constexpr std::size_t max_requests{ 16 };
 
 		EntitySerials( ) = default;
@@ -79,9 +64,8 @@ namespace p2sr {
 		EntitySerials( const EntitySerials& )            = delete;
 		EntitySerials& operator=( const EntitySerials& ) = delete;
 
-		// replaces CGlobalEntityList::OnRemoveEntity in its vtable and adds
-		// p2sr_slot_serial; false, changing nothing, when the signature isn't
-		// on this OS or doesn't match.
+		// replaces the vtable slot and adds p2sr_slot_serial. false, changing nothing, when the signature
+		// isn't on this OS or doesn't match.
 		bool install( const portal2_modules_t& modules, ConsoleCommandRegistry& commands );
 		void remove( );
 
@@ -89,14 +73,14 @@ namespace p2sr {
 			m_prevent.store( enabled, std::memory_order_relaxed );
 		}
 
-		// off drops every request.
+		// off, as in run mode, drops every request.
 		void set_custom( bool enabled ) noexcept;
 
 		bool installed( ) const noexcept {
 			return m_on_remove.installed( );
 		}
 
-		// serials kept off 16384, and custom serials set, so far.
+		// how many serials were kept off 16384 so far, and how many custom ones were set.
 		std::uint32_t prevented_count( ) const noexcept {
 			return m_prevented;
 		}
@@ -105,9 +89,8 @@ namespace p2sr {
 			return m_customized;
 		}
 
-		// asks for slot's serial to become serial at its next removal, in
-		// place of an earlier request for the slot. false when custom_ehm is
-		// off or max_requests wait already.
+		// asks for the slot's serial after its next removal, in place of an earlier request for it. false
+		// when custom_ehm is off or max_requests wait already.
 		bool request( std::int32_t slot, std::int32_t serial ) noexcept;
 
 	private:
@@ -125,7 +108,7 @@ namespace p2sr {
 
 		static EntitySerials* m_instance;
 
-		// the slot's serial, before the game's removal adds one.
+		// sets the slot's serial, before the game's removal adds one.
 		void removing( sdk::CBaseEntityList& list, std::int32_t slot ) noexcept;
 		void slot_serial_command( const sdk::CCommand& command );
 

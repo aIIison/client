@@ -22,15 +22,17 @@ namespace p2sr::triggers {
 		// its text's width estimated. depth is the point's.
 		bool label_covers( const vector_t& point, const char* text, const game_view_t& view, float x, float y,
 		                   float& depth ) noexcept {
-			float label_x{ }, label_y{ };
-			if( !world_to_screen( view.m_matrix, point, view.m_width, view.m_height, label_x, label_y, depth ) )
+			screen_point_t at{ };
+			if( !world_to_screen( view.m_matrix, point, view.m_width, view.m_height, at ) )
 				return false;
+
+			depth = at.m_w;
 
 			const float dp    = view.m_height / 900.0f;
 			const float width = ( 34.0f + 7.0f * static_cast< float >( std::strlen( text ) ) ) * dp;
-			const bool  above = y >= label_y - 32.0f * dp && y <= label_y - 6.0f * dp;
+			const bool  above = y >= at.m_y - 32.0f * dp && y <= at.m_y - 6.0f * dp;
 
-			return above && std::fabs( x - label_x ) <= width / 2.0f;
+			return above && std::fabs( x - at.m_x ) <= width / 2.0f;
 		}
 
 		// finds what is under the pointer, a box at a time.

@@ -8,10 +8,13 @@
 #include <fstream>
 #include <system_error>
 
+// reading and replacing whole files, and their CRC-32.
+
 namespace p2sr {
 	namespace fs = std::filesystem;
 
 	namespace {
+		// the CRC-32 of every byte value, with the polynomial's bits in reverse order.
 		std::array< std::uint32_t, 256 > make_crc_table( ) noexcept {
 			std::array< std::uint32_t, 256 > table{ };
 
@@ -45,7 +48,9 @@ namespace p2sr {
 		if( !file )
 			return false;
 
+		// piece by piece, until size bytes or the end.
 		char buffer[ 64 * 1024 ];
+
 		while( size > 0 ) {
 			const auto wanted = static_cast< std::streamsize >( size < sizeof( buffer ) ? size : sizeof( buffer ) );
 			file.read( buffer, wanted );
@@ -67,8 +72,11 @@ namespace p2sr {
 		if( !file )
 			return false;
 
+		// piece by piece; the last one isn't full.
 		char buffer[ 16 * 1024 ];
+
 		while( file.read( buffer, sizeof( buffer ) ) || file.gcount( ) > 0 ) {
+			// a file over the limit is no file to read.
 			const auto count = static_cast< std::size_t >( file.gcount( ) );
 			if( count > max - out.size( ) ) {
 				out.clear( );
@@ -91,6 +99,8 @@ namespace p2sr {
 			const fs::path target    = fs::u8path( path );
 			fs::path       temporary = target;
 			temporary += ".tmp";
+
+			// write the text beside the file.
 			{
 				std::ofstream file{ temporary, std::ios::binary | std::ios::trunc };
 				if( !file )
@@ -103,6 +113,7 @@ namespace p2sr {
 					return false;
 			}
 
+			// for a durable write it has to be on the disk before it gets the file's name.
 			if( durable && !os::sync_file( temporary.u8string( ) ) ) {
 				std::error_code ignored;
 				fs::remove( temporary, ignored );
@@ -110,18 +121,22 @@ namespace p2sr {
 				return false;
 			}
 
+			// put it in the file's place.
 			std::error_code error;
 			fs::rename( temporary, target, error );
 
-			if( !error ) {
-				if( durable )
-					os::sync_file( target.parent_path( ).empty( ) ? "." : target.parent_path( ).u8string( ) );
-
-				return true;
+			if( error ) {
+				fs::remove( temporary, error );
+				return false;
 			}
 
-			fs::remove( temporary, error );
-			return false;
+			// the new name is in the folder, which has to reach the disk too.
+			if( durable ) {
+				const fs::path folder = target.parent_path( );
+				os::sync_file( folder.empty( ) ? "." : folder.u8string( ) );
+			}
+
+			return true;
 		}
 	}
 
@@ -136,13 +151,13 @@ namespace p2sr {
 	std::string move_aside( const std::string& path ) {
 		const fs::path file = fs::u8path( path );
 
-		for( int suffix = 0; suffix <= 100; ++suffix ) {
-			fs::path target = file;
-			target += ".corrupt-" + std::to_string( unix_time( ) ) +
-			          ( suffix ? "-" + std::to_string( suffix ) : std::string{ } );
+		// the first name that is free; two in one second get a number.
+		for( int number = 0; number <= 100; ++number ) {
+			const std::string suffix = number ? "-" + std::to_string( number ) : std::string{ };
+			fs::path          target = file;
+			target += ".corrupt-" + std::to_string( unix_time( ) ) + suffix;
 
 			std::error_code error;
-
 			if( fs::exists( target, error ) )
 				continue;
 

@@ -17,6 +17,7 @@
 #include "window.h"
 #include "render/world_labels.h"
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -25,12 +26,17 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace Rml {
 	class Context;
+	class DataModelConstructor;
+	class Element;
 	class ElementDocument;
+	class Event;
 	class StyleSheetContainer;
+	class Variant;
 }
 
 namespace p2sr {
@@ -57,11 +63,9 @@ namespace p2sr {
 
 	input_route_t route_input( os::input_kind_t kind, bool wanted ) noexcept;
 
-	// the pointer's latest position while no screen takes input. A game that
-	// owns the mouse re-centres the cursor every frame, so the window gets a
-	// move or two per frame; queueing them made RmlUi hit-test the HUD on
-	// every frame. They are kept here instead, one store each, and a
-	// screen that opens takes the last one once. Any thread; lock-free.
+	// the pointer's latest position while no screen takes input. a game that owns the mouse re-centres the
+	// cursor every frame, and queueing those moves made RmlUi hit-test the HUD on every one. they are kept
+	// here instead, and a screen that opens takes the last one once. any thread; lock-free.
 	class ParkedPointer {
 	public:
 		void park( std::int32_t x, std::int32_t y ) noexcept {
@@ -89,7 +93,7 @@ namespace p2sr {
 		static constexpr std::uint32_t none{ 0x80008000u };
 
 		static std::uint32_t pack( std::int32_t value ) noexcept {
-			const std::int32_t clamped = value < -32767 ? -32767 : value > 32767 ? 32767 : value;
+			const std::int32_t clamped = std::clamp( value, -32767, 32767 );
 			return static_cast< std::uint16_t >( static_cast< std::int16_t >( clamped ) );
 		}
 
@@ -105,19 +109,16 @@ namespace p2sr {
 	// folder from any document, a mod's included.
 	std::string ui_file_path( const std::string& ui_folder, const std::string& path );
 
-	// the clock the UI's animations, fades, toasts and world labels read, in
-	// seconds: the steady clock unless set_ui_clock gave another. ui_sandbox
-	// --record sets one that moves a fixed step per frame, so a recording
-	// plays the same however long each frame takes to save. Set it before
-	// UiBackend::attach; null goes back to the steady clock.
+	// the clock the UI's animations, fades, toasts and world labels read, in seconds: the steady clock
+	// unless set_ui_clock gave another (null goes back to it). ui_sandbox --record sets one that moves a
+	// fixed step per frame. set it before UiBackend::attach.
 	using ui_clock_fn_t = double ( * )( ) noexcept;
 	void   set_ui_clock( ui_clock_fn_t clock ) noexcept;
 	double ui_clock( ) noexcept;
 
-	// the screens by id: one entry for each. adding an id that is
-	// there replaces its entry, and removing one erases it; drop runs on the
-	// entry going away first (the backend closes its document). templates so
-	// the tests can run them without RmlUi.
+	// the screens by id, one entry for each: adding an id that is there replaces its entry. drop runs on
+	// the entry going away first (the backend closes its document). templates so the tests can run them
+	// without RmlUi.
 	template < typename screen_t, typename drop_fn_t >
 	void put_screen( std::vector< screen_t >& screens, screen_t screen, drop_fn_t drop ) {
 		for( screen_t& entry : screens ) {
@@ -201,11 +202,9 @@ namespace p2sr {
 		const std::size_t*     m_row_count{ };
 	};
 
-	// the one RmlUi host in the process. Ui (any instance) queues work here;
-	// the platform's present hook, or ui_sandbox, drives it from the thread
-	// that presents. nothing here blocks that thread: commands are taken with
-	// try_lock, input arrives through a lock-free ring, and the screens'
-	// bound events leave through another one for the game thread.
+	// the one RmlUi host in the process. Ui (any instance) queues work here; the platform's present hook,
+	// or ui_sandbox, drives it from the thread that presents. nothing here blocks that thread: commands are
+	// taken with try_lock, and input and the screens' events go through lock-free rings.
 	class UiBackend {
 	public:
 		static constexpr std::size_t max_models{ 64 };
@@ -228,11 +227,9 @@ namespace p2sr {
 
 		// --- the presenting thread ---
 
-		// start RmlUi on this device, loading documents relative to
-		// ui_folder; window gets input routing when the OS supports it.
-		// false when RmlUi can't start. calling again with the same device
-		// only adds the window's input when it had none (the boot screen
-		// draws before the engine's window handlers are in).
+		// start RmlUi on this device, loading documents relative to ui_folder; false when it can't start.
+		// calling again with the same device only adds the window's input when it had none: the boot screen
+		// draws before the engine's window handlers are in.
 		bool attach( IDirect3DDevice9* device, void* window, const char* ui_folder );
 
 		// stop routing input and shut RmlUi down. blocks until no frame is in
@@ -259,6 +256,10 @@ namespace p2sr {
 		// tests (nothing drains the queue without a device).
 		std::vector< std::pair< ui_command_t::kind_t, std::string > > queued_commands( );
 
+		static constexpr bool valid_model( ui_model_t model ) noexcept {
+			return model != invalid_model && model <= max_models;
+		}
+
 		// reserve a model slot; invalid_model when all are taken. the model
 		// itself is created when the queued create_model command runs.
 		ui_model_t allocate_model( ) noexcept;
@@ -273,21 +274,17 @@ namespace p2sr {
 		void mark_all_dirty( ui_model_t model ) noexcept;
 
 		// --- bound events ---
-		// RmlUi raises a screen's events where it handles input, on the
-		// thread that presents; Ui promises them on the game thread. so
-		// raising one only queues it with its arguments copied, and the game
-		// thread runs the queue once a frame, oldest first: one frame later.
+		// RmlUi raises a screen's events where it handles input, on the thread that presents; Ui promises
+		// them on the game thread. so raising one only queues it, and the game thread runs the queue once a
+		// frame, oldest first.
 
 		// the game thread: the generation a bind_event records for model.
 		// destroying the model moves it on.
 		std::uint32_t model_generation( ui_model_t model ) const noexcept;
 
-		// the thread that presents (or whichever runs frame( )): queue an
-		// event. holds: it came from a form control that keeps its own value
-		// (a text field), so the model's values aren't pushed to the
-		// documents until it ran; a value the handler hasn't caught up on
-		// yet would overwrite what was typed since. false, dropping it and
-		// counting a warning, when the queue is full.
+		// the presenting thread: queue an event. false, dropping it and counting a warning, when the queue is
+		// full. holds: it came from a form control that keeps its own value (a text field), so the model's
+		// values wait until it ran: one the handler hasn't caught up on would overwrite what was typed since.
 		bool raise_event( const ui_event_binding_t& binding, const char* const* arguments, std::size_t count,
 		                  bool holds ) noexcept;
 
@@ -305,40 +302,32 @@ namespace p2sr {
 			return m_open_screens.load( std::memory_order_relaxed ) > 0;
 		}
 
-		// the world drawing: its triangles and labels, drawn every
-		// frame under the documents.
-		// set once at startup; null draws none.
+		// the world drawing: its triangles and labels, drawn every frame under the documents. set once at
+		// startup; null draws none.
 		void set_screen_lines( ScreenLines* lines ) noexcept {
 			m_screen_lines = lines;
 		}
 
-		// the world drawing's frame against the scene's depth, on the
-		// thread that renders, where the 3D view ended (engine/world/scene_depth.h,
-		// whose draw_fn_t context is this object). The next present
-		// composites it; false when it couldn't be drawn there, and that
-		// present draws the frame over everything instead.
-		static bool DrawScene( void* context, const screen_frame_t& frame );
+		// the world drawing's frame against the scene's depth, on the thread that renders, where the 3D view
+		// ended (engine/world/scene_depth.h). the next present composites it; false when it couldn't be drawn
+		// there, and that present draws the frame over everything instead.
+		bool draw_scene( const screen_frame_t& frame );
 
 		// the window thread's input, consumed when the UI wants it.
 		bool push_input( const os::input_event_t& event ) noexcept;
 
-		// keys that act over every screen and over the game (the console
-		// key) go to one listener before anything else, except while a
-		// key capture waits for a key: ui_key is RmlUi's key identifier, down
-		// is false on release, and it returns true to keep the key from the
-		// game and the screens. called on the window thread when no screen
-		// is open, on the presenting thread otherwise, so it only sets flags.
-		// null removes it.
+		// keys that act over every screen and the game (the console key) go to one listener first, except
+		// while a key capture waits for a key. it gets RmlUi's key identifier and returns true to keep the
+		// key from the game and the screens. it runs on the window thread when no screen is open, on the
+		// presenting one otherwise, so it only sets flags. null removes it.
 		using key_listener_fn_t = bool ( * )( void* context, std::int32_t ui_key, bool down );
 		void set_shortcut_listener( key_listener_fn_t listener, void* context ) noexcept {
 			m_shortcut_listener_context.store( context, std::memory_order_relaxed );
 			m_shortcut_listener.store( listener, std::memory_order_release );
 		}
 
-		// a load's presents: from now on every frame records whether
-		// the screen with this id was drawn on it fully opaque, until
-		// trace_presents( nullptr ). game thread; the stats can be read at
-		// any time.
+		// a load's presents: until trace_presents( nullptr ), every frame records whether the screen with this
+		// id was drawn on it fully opaque. game thread; the stats can be read at any time.
 		void            trace_presents( const char* screen ) noexcept;
 		present_stats_t present_stats( ) const noexcept {
 			return m_present_trace.read( );
@@ -361,24 +350,19 @@ namespace p2sr {
 			return m_still_us.load( std::memory_order_relaxed );
 		}
 
-		// how long the last backdrop capture took on the presenting thread,
-		// in microseconds: the copy and the blur passes, sent to the
-		// GPU once per screen that opens. 0 before the first.
+		// how long the last backdrop capture (the copy and the blur passes) took on the presenting thread, in
+		// microseconds; 0 before the first.
 		std::uint32_t backdrop_us( ) const noexcept {
 			return m_backdrop_us.load( std::memory_order_relaxed );
 		}
 
-		// save the back buffer, UI included, as a 32-bit BMP once the UI has
-		// been drawing for delay_ms more milliseconds: the in-game check for
-		// -p2sr_ui_test and the background test runner. Requests run in
-		// order, each counting from the one before. Time, not frames: a
-		// hidden game's frame rate swings from thousands to a handful.
+		// save the back buffer, UI included, as a 32-bit BMP once the UI has been drawing for delay_ms more
+		// milliseconds; requests run in order, each counting from the one before. time, not frames: a hidden
+		// game's frame rate swings from thousands to a handful.
 		void request_capture( const char* path, std::uint32_t delay_ms );
 
-		// p2sr_test_pointer (test mode only): steps for the UI's own
-		// scripted pointer, run after the ones queued before, through the
-		// same input path as the window's events, with an arrow drawn where
-		// it is. any thread.
+		// p2sr_test_pointer (test mode only): steps for the UI's own scripted pointer, run after the ones
+		// queued before, with an arrow drawn where it is. any thread.
 		void queue_test_pointer( std::vector< test_pointer_step_t > steps );
 
 		// p2sr_test_record (test mode only): the presenting thread
@@ -392,36 +376,25 @@ namespace p2sr {
 			return m_window;
 		}
 
-		// the game tests' click check: the next frame writes a report of
-		// the documents shown, top first, and, for every clickable element
-		// (data-event-click) of the open screen, what a click at its centre
-		// lands on. click names an element by its action ("play()") to click
-		// there through RmlUi the way the mouse does; empty clicks none. the
-		// report also lists the screen's text fields, and click can instead
-		// type into one: "type <n> <text>" (probe_text_fields), or turn the
-		// mouse wheel over an element: "wheel <action> <notches>".
-		// probe_report( ) hands the report over once.
+		// the game tests' click check: the next frame reports the documents shown, top first, what a click at
+		// the centre of each clickable element (data-event-click) of the open screen lands on, and its text
+		// fields; probe_report( ) hands the report over once. click can name an action to click there the way
+		// the mouse does ("play()"), type into a text field ("type <n> <text>") or turn the mouse wheel over
+		// an element ("wheel <action> <notches>"); empty does none.
 		void request_probe( const char* screen, const char* click );
 		bool probe_report( std::string& report );
 
-		// loads a screen's document ahead, hidden, so the first time it opens
-		// doesn't wait for it. Queued screens load in the order given,
-		// one at a time while open screens sit still (preload_next); a
-		// document's lists make a few rows a frame while it stays hidden
-		// (third_party/rmlui/P2SR_PATCHES.md), and the next loads once
-		// they're all made. An unknown or loaded screen is passed over.
+		// loads a screen's document ahead, hidden, so the first time it opens doesn't wait for it. one at a
+		// time in the order given, while open screens sit still (preload_next). an unknown or loaded screen
+		// is passed over.
 		void preload( const char* screen );
 
-		// the centre, in back buffer pixels, of the open screen's nth (from
-		// 0) shown element whose click action (data-event-click) is action,
-		// or starts with it when action ends in '*' (spaces don't count;
-		// "change:<action>" finds a text field by its change action instead,
-		// and "<action>~<text>" only an element whose content has the text):
-		// where the probe would click it, transforms included. false when
-		// the screen isn't open or has no such element.
-		// the render thread, between frames: ui_sandbox --timeline aims its
-		// pointer with it.
-		bool clickable_centre( const char* screen, const char* action, std::size_t nth, float& x, float& y );
+		// the centre, in back buffer pixels, of the open screen's nth (from 0) shown element whose click
+		// action is action; false when there is none. spaces don't count, a '*' at the end matches any
+		// ending, "change:<action>" finds a text field by its change action, and "<action>~<text>" only an
+		// element whose content has the text. the render thread, between frames.
+		bool clickable_centre( const std::string& screen, const std::string& action, std::size_t nth, float& x,
+		                       float& y );
 
 		// the menus' sounds: what plays them, whether they are on and
 		// their volume. run_events plays the one asked for since.
@@ -433,9 +406,8 @@ namespace p2sr {
 		using log_fn_t = void ( * )( const char* line );
 		static void set_log_sink( log_fn_t sink ) noexcept;
 
-		// a HUD element's content size and the screen's, in pixels, as the
-		// last frame drawn with a screen open measured them (the HUD layout
-		// editor's). false for an unknown id or one not measured yet.
+		// a HUD element's content size and the screen's, in pixels, as the last frame drawn with a screen open
+		// measured them. false for an unknown id or one not measured yet.
 		bool hud_size( const char* id, float& width, float& height, float& screen_width, float& screen_height ) const;
 
 	private:
@@ -452,13 +424,18 @@ namespace p2sr {
 			std::atomic< std::size_t >              m_variable_count{ };
 			std::array< variable_t, max_variables > m_variables;
 			std::string                             m_name;
-			void*                                   m_handle{ };  // Rml::DataModelConstructor, render thread only
-			void* m_hud_handle{ };                                // the same model in the HUD's context (m_hud_context)
 
-			// what RmlUi reads bound lists through; kept until the model goes.
+			// the model in m_context and the same one in m_hud_context: both or, before it is built, neither.
 			// render thread only.
-			// type-erased so this header doesn't need ui_list.h; shared_ptr keeps each list's own deleter.
+			std::array< Rml::DataModelConstructor*, 2 > m_constructors{ };
+
+			// what RmlUi reads bound lists through (UiListDefinition); kept until the model goes.
+			// type-erased so this header doesn't need ui_list.h. render thread only.
 			std::vector< std::shared_ptr< void > > m_lists;
+
+			bool built( ) const noexcept {
+				return m_constructors[ 0 ] != nullptr;
+			}
 		};
 
 		// a document's own stylesheets, copied when it loads, so the added
@@ -488,9 +465,8 @@ namespace p2sr {
 			float                 m_y{ };
 			style_t               m_style;
 
-			// set_hud_element_anchor: the point of the content that sits at
-			// (m_x, m_y). anchored elements are placed in pixels from their
-			// measured content size, for the screen size they were placed at.
+			// set_hud_element_anchor: the point of the content that sits at (m_x, m_y). anchored elements are
+			// placed in pixels from their measured content size, for the screen size they were placed at.
 			float        m_anchor_x{ };
 			float        m_anchor_y{ };
 			float        m_width{ };
@@ -498,19 +474,14 @@ namespace p2sr {
 			std::int32_t m_placed_width{ };
 			std::int32_t m_placed_height{ };
 
-			// set_hud_element_visible fades it in and out, as a
-			// screen fades; a hidden one stays drawn until it has faded.
-			// m_fading (counted in m_hud_fading) also covers its style's
-			// scale and opacity tweening.
+			// set_hud_element_visible fades it as a screen fades; a hidden one stays drawn until it has faded.
+			// m_fading (counted in m_hud_fading) also covers its style's scale and opacity tweening.
 			screen_fade_t m_fade{ };
 			bool          m_fading{ };
 
-			// set_hud_element_style: the scale it is drawn at about its
-			// anchor point and its opacity, tweened from the last ones and
-			// settled at 1 when added, and whether its panel shows (the body
-			// has .hud-bare without). the fade filter stays on while the
-			// opacity is below 1 (m_filtered), and the transform while the
-			// scale isn't 1 (m_scaled); otherwise neither costs anything.
+			// set_hud_element_style: the scale about its anchor point and the opacity, tweened from the last
+			// ones, and whether its panel shows (the body has .hud-bare without). it carries the fade filter
+			// (m_filtered) only while the opacity is below 1, and the transform (m_scaled) while the scale isn't 1.
 			screen_fade_t m_scale{ };
 			screen_fade_t m_opacity{ };
 			bool          m_panel{ true };
@@ -531,12 +502,12 @@ namespace p2sr {
 			style_t     m_sheet;
 		};
 
-		struct toast_t {
-			void*  m_element{ };  // Rml::Element*: its .toast-slot, which grows in and folds away
-			void*  m_toast{ };    // Rml::Element*: the .toast in it
-			double m_expires{ };  // when it starts fading out, then when it goes
-			float  m_height{ };   // the slot's height it grows to, in pixels: the toast's
-			bool   m_leaving{ };  // fading out (.toast.leaving)
+		struct shown_toast_t {
+			Rml::Element* m_slot{ };     // its .toast-slot, which grows in and folds away
+			Rml::Element* m_toast{ };    // the .toast in it
+			double        m_expires{ };  // when it starts fading out, then when it goes
+			float         m_height{ };   // the slot's height it grows to, in pixels: the toast's
+			bool          m_leaving{ };  // fading out (.toast.leaving)
 		};
 
 		// the world drawing's part of a frame.
@@ -567,42 +538,53 @@ namespace p2sr {
 		bool          visible( ) const noexcept;
 		std::uint16_t draw( std::int32_t width, std::int32_t height, bool& still );
 		bool          follow_size( std::int32_t width, std::int32_t height );  // true when it changed
-		void          apply_commands( );
-		void          apply_input( );
-		void          preload_next( bool busy, double now );
-		bool          apply_dirty( );  // marks what the models changed dirty in RmlUi; true when anything was
 		world_frame_t world_frame( );
 		void          update_documents( bool toasts, double now );
 		bool          draw_layers( const world_frame_t& world, bool documents );
+		void          capture_backdrop( );
 		void          take_still( );
 		bool          still_frame( );
 		std::uint16_t traced_screen_opacity( ) const noexcept;
 		void          save_captures( std::chrono::steady_clock::time_point frame_started );
 
 		// ui_backend_commands.cpp; the drops with m_command_mutex held
+		void apply_commands( );
 		bool drop_unbuilt_model( ui_model_t model );
 		bool drop_unbuilt_hud( const std::string& id );
 		void apply( ui_command_t& command );
+		void close_screen( const std::string& id );
+		void close_screens( );
 
 		// ui_backend_models.cpp
+		bool        apply_dirty( );  // marks what the models changed dirty in RmlUi; true when anything was
+		static bool push_dirty( model_t& model );  // the same for one model
 		void        create_model( const ui_command_t& command );
 		void        destroy_model( ui_model_t id );
 		static void free_constructors( model_t& model );
 		void        bind_value( const ui_command_t& command );
 		void        bind_list( const ui_command_t& command );
 		void        bind_event( const ui_command_t& command );
+		void        forward_event( const ui_event_binding_t& binding, Rml::Event& event,
+		                           const std::vector< Rml::Variant >& arguments );
 
 		// ui_backend_input.cpp
-		void deliver_input( const os::input_event_t& event );
-		void press_button( std::int32_t button, int modifiers );
-		bool deliver_capture( const os::input_event_t& event );
-		bool deliver_shortcut( const os::input_event_t& event ) const;
-		void to_back_buffer( std::int32_t& x, std::int32_t& y ) const noexcept;
+		void          apply_input( );
+		void          take_test_steps( );
+		void          run_test_pointer( );
+		void          deliver_input( const os::input_event_t& event );
+		void          press_button( std::int32_t button, int modifiers );
+		bool          deliver_capture( const os::input_event_t& event );
+		Rml::Element* key_capture( ) const;  // the shown capture element; null for none
+		bool          deliver_shortcut( const os::input_event_t& event ) const;
+		void          to_back_buffer( std::int32_t& x, std::int32_t& y ) const noexcept;
 
 		// ui_backend_screens.cpp
+		screen_t* find_screen( const std::string& id ) noexcept;  // null for an unknown id
 		void      load( screen_t& screen );
+		void      preload_next( bool busy, double now );
 		void      open_screen( const std::string& id );
 		void      show_screen( screen_t& screen );
+		void      cross_over( const screen_t& screen, double before );
 		void      hide_screen( screen_t& screen );
 		void      drop_screen( screen_t& screen );
 		void      route_pointer( );
@@ -629,17 +611,21 @@ namespace p2sr {
 		void scale_hud( hud_t& element ) const;
 		void place_hud( hud_t& element ) const;
 		bool measure_hud( );
+		void publish_sizes( );
 
 		// ui_backend_toasts.cpp
 		void load_toasts( );
 		void show_toast( const std::string& text, std::int32_t kind );
-		void leave_toast( toast_t& toast, double now );
+		void leave_toast( shown_toast_t& toast, double now );
+		void make_room( double now );
 		void expire_toasts( );
+		void fit_slots( );
 		void place_toasts( bool jump );
 
 		// ui_backend_probe.cpp
 		std::string document_name( const Rml::ElementDocument* document ) const;
 		void        probe( const std::string& id, const std::string& click );
+		std::string hit_name( Rml::Element* hit ) const;
 		void        probe_screen( const screen_t& screen, const std::string& click, std::string& report );
 
 		std::mutex                  m_frame_mutex;    // held while a frame runs
@@ -681,29 +667,35 @@ namespace p2sr {
 		style_t                     m_toast_style;
 		std::vector< stylesheet_t > m_stylesheets;
 		std::vector< screen_t >     m_screens;
-		std::size_t                 m_fading{ };      // screens fading in or out
-		std::size_t                 m_hud_fading{ };  // HUD elements fading in or out
-		double                      m_fade_now{ };    // seconds, read by fade_opacity( )
-		double m_update_due{ };                // RmlUi seconds: when the context next needs an update with nothing new
-		std::vector< std::string > m_preload;  // screens to load ahead (preload), first first
-		double                     m_busy_at{ };  // RmlUi seconds: the last frame with a command, input or fade
-		std::vector< hud_t >       m_hud;
-		std::vector< toast_t >     m_toasts;
-		float                      m_toast_bottom{ };  // the stack's bottom offset, in pixels
-		std::string                m_folder;
-		void*                      m_window{ };
-		std::int32_t               m_width{ };
-		std::int32_t               m_height{ };
-		bool                       m_rml_started{ };
 
-		// a screen opened or the size changed while one is open: the next
-		// frame copies and blurs the game's frame for documents that show
-		// it (D3d9RenderInterface::backdrop_source). render thread only.
+		// how many screens and HUD elements fade in or out, and the seconds fade_opacity( ) reads them at.
+		std::size_t m_fading{ };
+		std::size_t m_hud_fading{ };
+		double      m_fade_now{ };
+
+		// in RmlUi seconds: when the context next needs an update with nothing new.
+		double m_update_due{ };
+
+		// the screens to load ahead (preload), first first, and the RmlUi seconds of the last frame with a
+		// command, input or fade.
+		std::vector< std::string > m_preload;
+		double                     m_busy_at{ };
+
+		std::vector< hud_t >         m_hud;
+		std::vector< shown_toast_t > m_toasts;
+		float                        m_toast_bottom{ };  // the stack's bottom offset, in pixels
+		std::string                  m_folder;
+		void*                        m_window{ };
+		std::int32_t                 m_width{ };
+		std::int32_t                 m_height{ };
+		bool                         m_rml_started{ };
+
+		// a screen opened or the size changed while one is open: the next frame copies and blurs the game's
+		// frame for documents that show it (D3d9RenderInterface::backdrop_source). render thread only.
 		bool m_backdrop_wanted{ };
 
-		// a screen that fades in over a still of the frame before it
-		// (p2sr-open="still"): its document while the still shows under it,
-		// and whether the next frame takes the still. render thread only.
+		// a screen that fades in over a still of the frame before it (p2sr-open="still"): its document while
+		// the still shows under it, and whether the next frame takes the still. render thread only.
 		const Rml::ElementDocument*  m_still_document{ };
 		bool                         m_still_wanted{ };
 		std::atomic< std::uint32_t > m_still_us{ };

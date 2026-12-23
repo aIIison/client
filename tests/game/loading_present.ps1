@@ -1,10 +1,10 @@
 #!/usr/bin/env pwsh
-# The loading screen covers every frame of a load (#312). Runs
+# The loading screen covers every frame of a load. Runs
 # tests/game/loading_present.cfg through scripts/game_test.ps1, then reads
 # each load's "[p2sr] loading: presents ..." line from the game's own log:
 # every present during a load must have had the loading screen on top,
 # fully opaque. Prints the presented-frame intervals of each load.
-# The bar (#1240): each load's "[p2sr] bar ..." line in the client's log
+# The bar: each load's "[p2sr] bar ..." line in the client's log
 # (p2sr.log) gives its largest step and the longest it stood still; no step
 # may be bigger than the bar's max_step (5 %), and it may stand still no
 # longer than the load's longest engine stall and one 60 Hz step.
@@ -29,7 +29,10 @@ if ($LASTEXITCODE -ne 0) {
     exit 1
 }
 
-$kept = $output | ForEach-Object { [regex]::Match($_, 'user data kept in (.+)$') } | Where-Object Success | Select-Object -Last 1
+$kept = $output |
+    ForEach-Object { [regex]::Match($_, 'user data kept in (.+)$') } |
+    Where-Object Success |
+    Select-Object -Last 1
 $console = Join-Path $kept.Groups[1].Value.Trim() 'logs/console.log'
 if (-not (Test-Path -LiteralPath $console)) {
     Write-Host "FAIL: no console.log at $console"
@@ -45,7 +48,10 @@ if ($loads.Count -lt 4) {
 }
 foreach ($load in $loads) {
     $uncovered = [int]$load.Groups[2].Value
-    Write-Host ("presents {0} ({1} own), {2} uncovered, interval avg {3} ms max {4} ms" -f $load.Groups[1].Value, $load.Groups[8].Value, $uncovered, $load.Groups[6].Value, $load.Groups[7].Value)
+    Write-Host (
+        "presents {0} ({1} own), {2} uncovered, interval avg {3} ms max {4} ms" -f $load.Groups[1].Value,
+            $load.Groups[8].Value, $uncovered, $load.Groups[6].Value, $load.Groups[7].Value
+    )
     if ($uncovered -ne 0) { $failed = $true }
 }
 
@@ -53,7 +59,11 @@ if ($failed) { Write-Host 'FAIL: a load presented a frame without the loading sc
 
 $log = Join-Path $kept.Groups[1].Value.Trim() 'logs/p2sr.log'
 $barPattern = 'bar (\S+): (\d+) steps, largest step ([\d.]+), longest still ([\d.]+) ms, longest engine gap ([\d.-]+) ms'
-$bars = @(Get-Content -LiteralPath $log | ForEach-Object { [regex]::Match($_, $barPattern) } | Where-Object { $_.Success -and $_.Groups[1].Value -ne 'boot' })
+$bars = @(
+    Get-Content -LiteralPath $log |
+        ForEach-Object { [regex]::Match($_, $barPattern) } |
+        Where-Object { $_.Success -and $_.Groups[1].Value -ne 'boot' }
+)
 if ($bars.Count -lt 4) {
     Write-Host "FAIL: expected 4 bar lines in p2sr.log, found $($bars.Count)"
     exit 1
@@ -62,7 +72,10 @@ foreach ($bar in $bars) {
     $step = [double]$bar.Groups[3].Value
     $still = [double]$bar.Groups[4].Value
     $gap = [double]$bar.Groups[5].Value
-    Write-Host ("bar {0}: {1} steps, largest {2} %, longest still {3} ms, longest engine stall {4} ms" -f $bar.Groups[1].Value, $bar.Groups[2].Value, $step, $still, $gap)
+    Write-Host (
+        "bar {0}: {1} steps, largest {2} %, longest still {3} ms, longest engine stall {4} ms" -f $bar.Groups[1].Value,
+            $bar.Groups[2].Value, $step, $still, $gap
+    )
     if ($step -gt 5.01 -or $still -gt $gap + 17.0) { $failed = $true }
 }
 

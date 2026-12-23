@@ -252,7 +252,7 @@ namespace p2sr::boot {
 		// for it in Settings, even though it compares as older; it
 		// never installs an update of its own. elsewhere an update that
 		// isn't newer (the player installed one by hand since) is dropped.
-		const bool dev = update_check::is_dev_build( own_version );
+		const bool dev = update_check::dev_build( own_version );
 		if( dev && !staged_chosen( client_folder ) )
 			return apply_t::nothing;
 

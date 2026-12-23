@@ -4,28 +4,27 @@
 #include <cstdint>
 #include <cstring>
 
-// what the coop lobby knows of the game's match session and of Steam, as
-// plain data (frontend/match_lobby.h fills it; the coop lobby screen shows
-// it). No game or Steam types, so a feature may include it.
+// what the coop lobby knows of the game's match session and of Steam, as plain data without game or Steam
+// types, so a feature may include it. match_lobby.h fills it, and the coop lobby screen shows it.
 namespace p2sr {
 
 	// this game's part in the session.
 	enum class lobby_role_t : std::uint8_t {
 		none,   // no online coop session
-		host,   // it created the session; it picks the map and starts
+		host,   // it created the session, picks the map and starts it
 		guest,  // it joined a friend's session
 	};
 
 	enum class lobby_phase_t : std::uint8_t {
 		none,     // no session
-		joining,  // asked to join; the session isn't there yet
+		joining,  // asked to join, but the session isn't there yet
 		lobby,    // in the lobby: the map isn't loaded yet
 		game,     // the map started (or is loading)
-		failed,   // creating or joining failed; m_error says why
+		failed,   // creating or joining failed, and m_error says why
 	};
 
-	// what a coop session plays (game/mode): a challenge mode chamber, or
-	// the campaign the coop fullgame categories run, out of challenge mode.
+	// what a coop session plays (game/mode): a challenge mode chamber, or the campaign, outside challenge
+	// mode, which the coop fullgame categories run.
 	enum class lobby_mode_t : std::uint8_t {
 		challenge,  // coop_challenge
 		campaign,   // coop
@@ -34,7 +33,7 @@ namespace p2sr {
 	struct lobby_state_t {
 		lobby_role_t  m_role;
 		lobby_phase_t m_phase;
-		std::uint64_t m_lobby;          // the Steam lobby (system data xuidReserve); 0 unknown
+		std::uint64_t m_lobby;          // the Steam lobby (system data xuidReserve), or 0
 		std::int32_t  m_machines;       // computers in the session, this one included
 		bool          m_partner;        // a second computer is in the session
 		bool          m_partner_ready;  // the host has the guest's ClientReadyToStart
@@ -44,13 +43,13 @@ namespace p2sr {
 		char          m_error[ 96 ];
 	};
 
-	// a session that plays the campaign (game/mode coop).
+	// whether the session plays the campaign.
 	inline bool campaign_session( const lobby_state_t& state ) noexcept {
 		return std::strcmp( state.m_mode, "coop" ) == 0;
 	}
 
-	// why the engine dropped this game from a map: the reason its
-	// OnEngineDisconnectReason event carries (docs/re/coop_lobby.md).
+	// why the engine dropped this game from a map, as its OnEngineDisconnectReason event says
+	// (docs/re/coop_lobby.md).
 	enum class disconnect_reason_t : std::uint8_t {
 		other,            // any other reason: a kick, a map that differs, ...
 		partner_left,     // the host's server: "Partner disconnected"
@@ -58,14 +57,14 @@ namespace p2sr {
 		server_shutdown,  // a guest's host closed its server: the host quit
 	};
 
-	// a Steam friend who could be invited: online, playing Portal 2 or not.
+	// a Steam friend who could be invited.
 	struct lobby_friend_t {
 		std::uint64_t m_id;
 		char          m_name[ 64 ];
 		bool          m_in_game;  // playing Portal 2 now
 	};
 
-	// a friend's lobby invite Steam told the game about.
+	// a friend's lobby invite.
 	struct lobby_invite_t {
 		std::uint64_t m_from;
 		std::uint64_t m_lobby;

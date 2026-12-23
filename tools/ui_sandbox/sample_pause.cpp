@@ -1,3 +1,4 @@
+#include "callback.h"
 #include "sample_pause.h"
 
 #include "sandbox_common.h"
@@ -35,13 +36,14 @@ namespace p2sr::sandbox {
 		m_screen.remove( );
 	}
 
-	void SamplePause::say( void* context, const char* text ) {
-		static_cast< SamplePause* >( context )->m_ui.toast( text, toast_t::success );
+	void SamplePause::say( const char* text ) {
+		m_ui.toast( text, toast_t::success );
 	}
 
 	// the host of a challenge mode session whose partner runs the client:
 	// the swap's own view, with every action there and nothing done.
 	void SamplePause::start_swap( bool partner_in_map ) {
+		// every action succeeds and does nothing.
 		coop::swap_actions_t actions{ };
 		actions.m_context  = this;
 		actions.m_send     = []( void*, const char* ) { return true; };
@@ -55,6 +57,7 @@ namespace p2sr::sandbox {
 		actions.m_invites  = []( void*, lobby_invite_t*, std::size_t ) { return std::size_t{ }; };
 		m_swap.set_actions( actions );
 
+		// this player hosting.
 		m_lobby           = { };
 		m_lobby.m_role    = lobby_role_t::host;
 		m_lobby.m_phase   = lobby_phase_t::game;
@@ -64,6 +67,7 @@ namespace p2sr::sandbox {
 		copy_text( m_lobby.m_map, m_state.m_map );
 		copy_text( m_lobby.m_mode, "coop_challenge" );
 
+		// what the swap would see this frame.
 		coop::swap_frame_t frame{ };
 		frame.m_role            = coop_role_t::host;
 		frame.m_partner         = coop_partner_t::p2sr;
@@ -79,17 +83,43 @@ namespace p2sr::sandbox {
 		if( !m_chambers.start( m_events ) )
 			return false;
 
+		// the map the menu is open over.
 		copy_text( m_state.m_map, swap.empty( ) ? "sp_a1_intro2" : "mp_coop_doors" );
 		m_state.m_challenge_mode = true;
 
+		// a swap needs its own frame of the lobby.
 		if( !swap.empty( ) )
 			m_state.m_coop_role = coop_role_t::host;
 
-		m_badge = badge.empty( ) && preflight ? "all" : badge;
-		m_mode  = sample_mode( m_badge );
+		read_badge_setup( badge, preflight );
 
-		// the --badge state is the setup the pre-run check reads and fixes:
-		// "all" has something on every line.
+		if( !swap.empty( ) )
+			start_swap( swap == "swap" );
+
+		if( invite )
+			sample_invite( m_invite );
+
+		if( !install_screen( !swap.empty( ) ) || !start_preflight( ) )
+			return false;
+
+		// the mode, then the badge the menu shows.
+		if( m_mode == run_mode_t::practice )
+			m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
+
+		show_badge( );
+
+		return m_screen.open( ) && ( !preflight || m_preflight.open( ) );
+	}
+
+	// the --badge state is the setup the pre-run check reads and fixes:
+	// "all" has something on every line.
+	void SamplePause::read_badge_setup( const std::string& badge, bool preflight ) {
+		m_badge = badge.empty( ) && preflight ? "all" : badge;
+
+		// which of the check's lines have something on them.
+		m_mode = sample_mode( m_badge );
+
+		// which parts of the setup are dirty.
 		const bool all      = m_badge == "all";
 		m_cheats            = all || m_badge == "cheats";
 		m_plugins           = all || m_badge == "plugins";
@@ -98,68 +128,30 @@ namespace p2sr::sandbox {
 		m_modpacks          = all || m_badge == "modpacks";
 		m_values[ static_cast< std::size_t >( feature_t::no_viewmodel_shadow ) ] =
 		    all || m_badge == "fixes" || m_badge == "both" ? 1 : 0;
+	}
 
+	// the menu, each of its actions saying what the game would do.
+	bool SamplePause::install_screen( bool swap ) {
+		// the menu's entries go to the members below.
 		pause::pause_actions_t actions{ };
-		actions.m_context = this;
-		actions.m_resume  = []( void* context ) {
-            say( context, "The game would unpause now (gameui_hide)" );
-            return true;
-		};
+		actions.m_context          = this;
+		actions.m_resume           = member_callback< &SamplePause::resume >;
+		actions.m_restart          = member_callback< &SamplePause::restart >;
+		actions.m_settings         = member_callback< &SamplePause::open_settings >;
+		actions.m_exit             = member_callback< &SamplePause::exit_map >;
+		actions.m_quit             = member_callback< &SamplePause::quit >;
+		actions.m_set_mode         = member_callback< &SamplePause::set_mode >;
+		actions.m_run_going        = member_callback< &SamplePause::run_going >;
+		actions.m_session_settings = member_callback< &SamplePause::session_settings >;
+		actions.m_load_chamber     = member_callback< &SamplePause::load_chamber >;
 
-		actions.m_restart = []( void* context ) {
-			say( context, "The game would unpause and restart the chamber now" );
-			return true;
-		};
-
-		actions.m_settings = []( void* context ) {
-			say( context, "The settings screen would open over the menu" );
-			return true;
-		};
-
-		actions.m_exit = []( void* context ) {
-			say( context, "The game would leave the map for the main menu now" );
-			return true;
-		};
-
-		actions.m_quit     = []( void* context ) { say( context, "The game would quit now" ); };
-		actions.m_set_mode = []( void* context, run_mode_t mode ) {
-			auto& sample  = *static_cast< SamplePause* >( context );
-			sample.m_mode = mode;
-			sample.m_events.dispatch(
-			    mode_changed_event_t{ mode, mode == run_mode_t::run ? run_mode_t::practice : run_mode_t::run } );
-			sample.show_badge( );
-		};
-
-		// a chamber attempt runs in Run mode, so leaving it asks first.
-		actions.m_run_going = []( void* context ) {
-			return static_cast< const SamplePause* >( context )->m_mode == run_mode_t::run;
-		};
-
-		actions.m_session_settings = []( void* context ) {
-			say( context, "The Session settings panel would open over the menu" );
-			return true;
-		};
-
-		actions.m_load_chamber = []( void* context, const char* map ) {
-			char text[ 96 ];
-			std::snprintf( text, sizeof( text ), "The game would load %s in this session now", map );
-			say( context, text );
-
-			return true;
-		};
-
-		if( !swap.empty( ) ) {
-			start_swap( swap == "swap" );
-			actions.m_swap_view = []( void* context, coop::swap_view_t& view ) {
-				static_cast< SamplePause* >( context )->m_swap.view( view );
-			};
-
-			actions.m_swap = []( void* context ) {
-				say( context, "Your partner would be asked to press Swap host too" );
-				return true;
-			};
+		if( swap ) {
+			// the swap entries only show when given.
+			actions.m_swap_view = member_callback< &SamplePause::swap_view >;
+			actions.m_swap      = member_callback< &SamplePause::swap_host >;
 		}
 
+		// the chambers' store and boards behind Select chamber.
 		pause::PauseScreen::sources_t sources{ };
 		sources.m_ui              = &m_ui;
 		sources.m_events          = &m_events;
@@ -170,18 +162,65 @@ namespace p2sr::sandbox {
 		sources.m_chamber_actions = m_chambers.actions( );
 		sources.m_invite_card     = &m_invite;
 
-		if( invite )
-			sample_invite( m_invite );
+		return m_screen.install( sources );
+	}
 
-		if( !m_screen.install( sources ) || !start_preflight( ) )
-			return false;
+	bool SamplePause::resume( ) {
+		say( "The game would unpause now (gameui_hide)" );
+		return true;
+	}
 
-		if( m_mode == run_mode_t::practice )
-			m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
+	bool SamplePause::restart( ) {
+		say( "The game would unpause and restart the chamber now" );
+		return true;
+	}
 
+	bool SamplePause::open_settings( ) {
+		say( "The settings screen would open over the menu" );
+		return true;
+	}
+
+	bool SamplePause::exit_map( ) {
+		say( "The game would leave the map for the main menu now" );
+		return true;
+	}
+
+	void SamplePause::quit( ) {
+		say( "The game would quit now" );
+	}
+
+	void SamplePause::set_mode( run_mode_t mode ) {
+		m_mode = mode;
+		m_events.dispatch(
+		    mode_changed_event_t{ mode, mode == run_mode_t::run ? run_mode_t::practice : run_mode_t::run } );
 		show_badge( );
+	}
 
-		return m_screen.open( ) && ( !preflight || m_preflight.open( ) );
+	// a chamber attempt runs in Run mode, so leaving it asks first.
+	bool SamplePause::run_going( ) const {
+		return m_mode == run_mode_t::run;
+	}
+
+	bool SamplePause::session_settings( ) {
+		say( "The Session settings panel would open over the menu" );
+		return true;
+	}
+
+	bool SamplePause::load_chamber( const char* map ) {
+		char text[ 96 ];
+		std::snprintf( text, sizeof( text ), "The game would load %s in this session now", map );
+		say( text );
+
+		return true;
+	}
+
+	void SamplePause::swap_view( coop::swap_view_t& view ) {
+		m_swap.view( view );
+	}
+
+	bool SamplePause::swap_host( ) {
+		say( "Your partner would be asked to press Swap host too" );
+		return true;
 	}
 
 	void SamplePause::show_badge( ) {
@@ -196,61 +235,72 @@ namespace p2sr::sandbox {
 	bool SamplePause::start_preflight( ) {
 		preflight::preflight_actions_t actions{ };
 		actions.m_context = this;
-		actions.m_read    = []( void* context, preflight::setup_t& setup ) {
-            const auto& sample = *static_cast< const SamplePause* >( context );
-            setup.m_badge      = setup_badge( sample.m_mode, sample.m_values, sample.m_mods, sample.m_modpacks,
-			                                     sample.m_cheats, sample.m_plugins, sample.m_development_build,
-			                                     sample.m_badge );
+		actions.m_read    = member_callback< &SamplePause::read_setup >;
+		actions.m_fix     = member_callback< &SamplePause::fix_setup >;
+		actions.m_paused  = member_callback< &SamplePause::paused >;
 
-            setup.m_mode   = sample.m_mode;
-            setup.m_values = sample.m_values;
-            setup.m_available.fill( true );
-            setup.m_mods_next_off = sample.m_mods_off;
-		};
-
-		actions.m_fix = []( void* context, preflight::fix_t fix, feature_t ) {
-			auto& sample = *static_cast< SamplePause* >( context );
-
-			switch( fix ) {
-			case preflight::fix_t::run_mode:
-				sample.m_mode = run_mode_t::run;
-				sample.m_events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
-				break;
-			case preflight::fix_t::restart:
-				say( context, "The game would restart without instant savestates now" );
-				break;
-			case preflight::fix_t::cheats:
-				sample.m_cheats = false;
-				say( context, "The game would run sv_cheats 0 now" );
-				break;
-			case preflight::fix_t::feature_off:
-				sample.m_values[ static_cast< std::size_t >( feature_t::no_viewmodel_shadow ) ] = 0;
-				say( context, "The portal gun would receive shadows again now" );
-				break;
-			case preflight::fix_t::mods_off:
-				sample.m_mods_off = true;
-				say( context, "The mods would stay off from the next start" );
-				break;
-			case preflight::fix_t::modpacks_off:
-				sample.m_modpacks = false;
-				say( context, "The modpacks would come out now" );
-				break;
-			default:
-				return false;
-			}
-
-			sample.show_badge( );
-			return true;
-		};
-
-		actions.m_paused = []( void* context ) {
-			return static_cast< const SamplePause* >( context )->m_screen.showing( );
-		};
-
-		g_badge_click = { []( void* context ) { return static_cast< SamplePause* >( context )->m_preflight.open( ); },
-		                  this };
+		g_badge_click = { member_callback< &SamplePause::open_preflight >, this };
 
 		return m_preflight.install( { &m_ui, &m_events, &m_state, actions } );
+	}
+
+	void SamplePause::read_setup( preflight::setup_t& setup ) const {
+		setup.m_badge  = setup_badge( m_mode, m_values, m_mods, m_modpacks, m_cheats, m_plugins, m_development_build,
+		                              m_badge );
+		setup.m_mode   = m_mode;
+		setup.m_values = m_values;
+		setup.m_available.fill( true );
+		setup.m_mods_next_off = m_mods_off;
+	}
+
+	bool SamplePause::fix_setup( preflight::fix_t fix, feature_t ) {
+		// change what the fix would change, then say so.
+		switch( fix ) {
+		case preflight::fix_t::run_mode:
+			m_mode = run_mode_t::run;
+			m_events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
+			break;
+
+		case preflight::fix_t::restart:
+			say( "The game would restart without instant savestates now" );
+			break;
+
+		case preflight::fix_t::cheats:
+			m_cheats = false;
+			say( "The game would run sv_cheats 0 now" );
+			break;
+
+		case preflight::fix_t::feature_off:
+			m_values[ static_cast< std::size_t >( feature_t::no_viewmodel_shadow ) ] = 0;
+			say( "The portal gun would receive shadows again now" );
+			break;
+
+		case preflight::fix_t::mods_off:
+			m_mods_off = true;
+			say( "The mods would stay off from the next start" );
+			break;
+
+		case preflight::fix_t::modpacks_off:
+			m_modpacks = false;
+			say( "The modpacks would come out now" );
+			break;
+
+		default:
+			return false;
+		}
+
+		// the badge and the check follow.
+		show_badge( );
+
+		return true;
+	}
+
+	bool SamplePause::paused( ) const {
+		return m_screen.showing( );
+	}
+
+	bool SamplePause::open_preflight( ) {
+		return m_preflight.open( );
 	}
 
 	void SamplePause::frame( ) {

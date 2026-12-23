@@ -6,12 +6,9 @@
 #include <string>
 #include <vector>
 
-// which of the player's cfg files the SAR setup import reads: the
-// game's autoexec.cfg and every file it execs, srconfigs (by its folder),
-// and the other .cfg files at the top of the cfg folder that use SAR's
-// words, which players exec by hand (an exec.cfg); plus a file the player
-// picks. Files are only ever read: the game folder is never written.
-// Portable; runs when the import screen opens, never per frame.
+// which of the player's cfg files the SAR setup import reads: autoexec.cfg and what it execs, srconfigs, the
+// other .cfg files that use SAR's words, and files the player picks. files are only ever read: the game folder
+// is never written. runs when the import screen opens, never per frame.
 namespace p2sr::sar_import {
 	struct cfg_file_t {
 		std::string m_name;  // as exec names it: "autoexec.cfg", "srconfigs/srconfigs.cfg"

@@ -6,22 +6,25 @@
 
 #include <cstring>
 
+// putting the client's hooks into the game's memory and taking them out again.
+
 namespace p2sr {
 	namespace {
-
 		enum class write_result_t {
 			written,
-			mismatch,
-			protection_failed
+			mismatch,           // someone else changed the bytes
+			protection_failed,  // the page's protection couldn't be changed
 		};
 
-		// write only while the caller still owns the expected bytes.
+		// writes the replacement only while the expected bytes are still there.
 		write_result_t write_bytes( void* address, const void* expected, const void* replacement, size_t size,
 		                            os::protection_t protection ) {
+			// make the page writable.
 			os::protection_t old_protection{ };
 			if( !os::protect( address, size, protection, &old_protection ) )
 				return write_result_t::protection_failed;
 
+			// are the bytes still the expected ones?
 			write_result_t result{ write_result_t::mismatch };
 
 			if( std::memcmp( address, expected, size ) == 0 ) {
@@ -30,28 +33,28 @@ namespace p2sr {
 				result = write_result_t::written;
 			}
 
+			// give the page its protection back.
 			os::protection_t ignored{ };
-			if( !os::protect( address, size, old_protection, &ignored ) ) {
-				// keep ownership transactional when the OS cannot restore the page.
-				// a completed write is rolled back while the temporary access still holds.
-				if( result == write_result_t::written ) {
-					std::memcpy( address, expected, size );
-					os::flush_instruction_cache( address, size );
-					os::protect( address, size, old_protection, &ignored );
-				}
+			if( os::protect( address, size, old_protection, &ignored ) )
+				return result;
 
-				return write_result_t::protection_failed;
+			// that failed: take a completed write back while the page is still writable, so it is all or nothing.
+			if( result == write_result_t::written ) {
+				std::memcpy( address, expected, size );
+				os::flush_instruction_cache( address, size );
+				os::protect( address, size, old_protection, &ignored );
 			}
 
-			return result;
+			return write_result_t::protection_failed;
 		}
 
-		// write one VMT entry with the same ownership rule.
+		// one entry of a virtual method table, by the same rule.
 		write_result_t write_method( void** method, void* expected, void* replacement ) {
 			return write_bytes( method, &expected, &replacement, sizeof( replacement ), os::protection_t::read_write );
 		}
-
 	}
+
+	// -- a virtual method --
 
 	VmtHook::~VmtHook( ) {
 		remove( );
@@ -61,7 +64,7 @@ namespace p2sr {
 		if( m_installed || !method || !replacement )
 			return false;
 
-		// preserve the current chain target before replacing the VMT entry.
+		// remember what the entry points at now: it may be another hook, and ours calls on to it.
 		m_method      = method;
 		m_previous    = *method;
 		m_owner       = ModuleWatch{ method };
@@ -81,10 +84,12 @@ namespace p2sr {
 		if( !m_installed )
 			return true;
 
-		// restore only while our replacement still owns the entry, and only
-		// while its image is mapped: an unloaded one has nothing to restore.
-		write_result_t result{ m_owner.mapped( ) ? write_method( m_method, m_replacement, m_previous )
-		                                         : write_result_t::written };
+		// an unloaded image has nothing to restore; a mapped one only while the entry is still ours.
+		write_result_t result{ write_result_t::written };
+		if( m_owner.mapped( ) )
+			result = write_method( m_method, m_replacement, m_previous );
+
+		// still in place, so still ours to remove.
 		if( result == write_result_t::protection_failed )
 			return false;
 
@@ -96,49 +101,20 @@ namespace p2sr {
 		return result == write_result_t::written;
 	}
 
-	CallSitePatch::~CallSitePatch( ) {
-		remove( );
-	}
+	// -- a call --
 
 	bool CallSitePatch::install( void* address, const std::vector< std::uint8_t >& expected, void* replacement ) {
-		if( m_installed || !address || !replacement || expected.size( ) < 5 )
+		if( installed( ) || !address || !replacement || expected.size( ) < x86::branch_size )
 			return false;
 
-		// replace the full verified instruction sequence with CALL and NOP padding.
-		m_address  = static_cast< std::uint8_t* >( address );
-		m_owner    = ModuleWatch{ address };
-		m_original = expected;
+		// the call, then nops over the rest of the instructions it replaces.
+		const std::vector< std::uint8_t > call = x86::relative_call( Address{ address }, Address{ replacement },
+		                                                             expected.size( ) );
 
-		m_patched = x86::relative_call( Address{ m_address }, Address{ replacement }, expected.size( ) );
-		if( m_patched.empty( ) )
-			return false;
-
-		m_installed = write_bytes( m_address, m_original.data( ), m_patched.data( ), m_patched.size( ),
-		                           os::protection_t::read_write_execute ) == write_result_t::written;
-		if( !m_installed )
-			m_address = nullptr;
-
-		return m_installed;
+		return m_patch.install( address, expected, call );
 	}
 
-	bool CallSitePatch::remove( ) {
-		if( !m_installed )
-			return true;
-
-		// a later owner wins; never overwrite bytes changed after installation,
-		// nor an image that's unloaded.
-		write_result_t result{ m_owner.mapped( )
-		                           ? write_bytes( m_address, m_patched.data( ), m_original.data( ), m_original.size( ),
-		                                          os::protection_t::read_write_execute )
-		                           : write_result_t::written };
-		if( result == write_result_t::protection_failed )
-			return false;
-
-		m_installed = false;
-		m_address   = nullptr;
-
-		return result == write_result_t::written;
-	}
+	// -- any bytes --
 
 	BytePatch::~BytePatch( ) {
 		remove( );
@@ -149,6 +125,7 @@ namespace p2sr {
 		if( m_installed || !address || expected.empty( ) || expected.size( ) != replacement.size( ) )
 			return false;
 
+		// remember what to put back.
 		m_address  = static_cast< std::uint8_t* >( address );
 		m_owner    = ModuleWatch{ address };
 		m_original = expected;
@@ -166,12 +143,14 @@ namespace p2sr {
 		if( !m_installed )
 			return true;
 
-		// a later owner wins; never overwrite bytes changed after installation,
-		// nor an image that's unloaded.
-		write_result_t result{ m_owner.mapped( )
-		                           ? write_bytes( m_address, m_patched.data( ), m_original.data( ), m_original.size( ),
-		                                          os::protection_t::read_write_execute )
-		                           : write_result_t::written };
+		// a later owner wins: never write over bytes that changed after we installed, nor into an image that's
+		// unloaded.
+		write_result_t result{ write_result_t::written };
+		if( m_owner.mapped( ) )
+			result = write_bytes( m_address, m_patched.data( ), m_original.data( ), m_original.size( ),
+			                      os::protection_t::read_write_execute );
+
+		// still in place, so still ours to remove.
 		if( result == write_result_t::protection_failed )
 			return false;
 
@@ -180,5 +159,4 @@ namespace p2sr {
 
 		return result == write_result_t::written;
 	}
-
 }

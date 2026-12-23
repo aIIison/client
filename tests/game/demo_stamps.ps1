@@ -1,7 +1,7 @@
 #!/usr/bin/env pwsh
 # A recorded challenge mode attempt carries its verification data, signed in
 # the moderators' Plugin Demo Data format, and still plays in the game's own
-# player (#583, #1018). Runs tests/game/demo_stamps.cfg
+# player. Runs tests/game/demo_stamps.cfg
 # through scripts/game_test.ps1 with its own throwaway user data, then checks
 # the run's console.log. Exit code 0 when every check passed.
 #
@@ -23,7 +23,10 @@ if ($LASTEXITCODE -ne 0) {
     Write-Host 'FAIL: the game test itself failed'
     exit 1
 }
-$kept = $output | ForEach-Object { [regex]::Match($_, 'user data kept in (.+)$') } | Where-Object Success | Select-Object -Last 1
+$kept = $output |
+    ForEach-Object { [regex]::Match($_, 'user data kept in (.+)$') } |
+    Where-Object Success |
+    Select-Object -Last 1
 $console = Join-Path $kept.Groups[1].Value.Trim() 'logs/console.log'
 if (-not (Test-Path -LiteralPath $console)) {
     Write-Host "FAIL: no console.log at $console"
@@ -39,22 +42,46 @@ function Find-Lines([string]$pattern) { @($lines | Where-Object { $_ -match $pat
 
 # p2sr_demo_verify on the attempt's demo.
 $detail = (Find-Lines '^\[p2sr\] (demo verify|  )' | Select-Object -First 12) -join ' | '
-Test-Check 'the verify command read the attempt''s demo' ((Find-Lines '^\[p2sr\] demo verify: .+\.dem$').Count -eq 1) $detail
-Test-Check 'the demo is signed and follows the format' ((Find-Lines '^\[p2sr\]   signature: development build, client binaries [0-9a-f]{8}$').Count -eq 1 -and (Find-Lines '^\[p2sr\]   format: follows the Plugin Demo Data format$').Count -eq 1) $detail
-Test-Check 'the loaded-plugin record lists the client and the game''s engine' ((Find-Lines '^\[p2sr\]   signed library: registered P2SR p2sr_core\.dll [0-9a-f]{64}$').Count -eq 1 -and (Find-Lines '^\[p2sr\]   signed library: first-party bin/engine\.dll [0-9a-f]{64}$').Count -eq 1) $detail
-Test-Check 'the client message is there' ((Find-Lines '^\[p2sr\]   start, tick -?\d+: client .+ \(development build\), binaries [0-9a-f]{8}$').Count -eq 1) $detail
-Test-Check 'the mode and run status are there' ((Find-Lines '^\[p2sr\]   start, tick -?\d+: mode ').Count -eq 1 -and (Find-Lines '^\[p2sr\]   start, tick -?\d+: run status ').Count -eq 1) $detail
-Test-Check 'the feature rows are there' ((Find-Lines '^\[p2sr\]   start, tick -?\d+: \w+ = -?\d+ (active|off|unavailable) ').Count -ge 10) $detail
-Test-Check 'the setting changes during the demo are there' ((Find-Lines '^\[p2sr\]   change at tick \d+: cl_showpos = 1').Count -eq 1 -and (Find-Lines '^\[p2sr\]   change at tick \d+: cl_showpos = 0').Count -eq 1) $detail
-Test-Check 'game file sums are there, relative to the game folder' ((Find-Lines '^\[p2sr\]   .*: file [0-9a-f]{8} portal2/pak01_dir\.vpk$').Count -eq 1) $detail
+Test-Check 'the verify command read the attempt''s demo' (
+    (Find-Lines '^\[p2sr\] demo verify: .+\.dem$').Count -eq 1
+) $detail
+Test-Check 'the demo is signed and follows the format' (
+    (Find-Lines '^\[p2sr\]   signature: development build, client binaries [0-9a-f]{8}$').Count -eq 1 -and
+        (Find-Lines '^\[p2sr\]   format: follows the Plugin Demo Data format$').Count -eq 1
+) $detail
+Test-Check 'the loaded-plugin record lists the client and the game''s engine' (
+    (Find-Lines '^\[p2sr\]   signed library: registered P2SR p2sr_core\.dll [0-9a-f]{64}$').Count -eq 1 -and
+        (Find-Lines '^\[p2sr\]   signed library: first-party bin/engine\.dll [0-9a-f]{64}$').Count -eq 1
+) $detail
+Test-Check 'the client message is there' (
+    (Find-Lines '^\[p2sr\]   start, tick -?\d+: client .+ \(development build\), binaries [0-9a-f]{8}$').Count -eq 1
+) $detail
+Test-Check 'the mode and run status are there' (
+    (Find-Lines '^\[p2sr\]   start, tick -?\d+: mode ').Count -eq 1 -and
+        (Find-Lines '^\[p2sr\]   start, tick -?\d+: run status ').Count -eq 1
+) $detail
+Test-Check 'the feature rows are there' (
+    (Find-Lines '^\[p2sr\]   start, tick -?\d+: \w+ = -?\d+ (active|off|unavailable) ').Count -ge 10
+) $detail
+Test-Check 'the setting changes during the demo are there' (
+    (Find-Lines '^\[p2sr\]   change at tick \d+: cl_showpos = 1').Count -eq 1 -and
+        (Find-Lines '^\[p2sr\]   change at tick \d+: cl_showpos = 0').Count -eq 1
+) $detail
+Test-Check 'game file sums are there, relative to the game folder' (
+    (Find-Lines '^\[p2sr\]   .*: file [0-9a-f]{8} portal2/pak01_dir\.vpk$').Count -eq 1
+) $detail
 Test-Check 'the timer''s finish is there' ((Find-Lines '^\[p2sr\]   .*: timer finish ').Count -eq 1) $detail
 Test-Check 'the frames read to the end' ((Find-Lines 'couldn''t be read to the end').Count -eq 0) $detail
 $changes = (Find-Lines '^\[p2sr\]   change at tick').Count
 Test-Check 'the game''s own setting changes stay few' ($changes -le 20) "$changes change lines"
 
 # the stamped demo in the game's own player (the cfg's expect_state checks the end).
-Test-Check 'the demo played in the game''s player' ((Find-Lines '^Playing demo from ').Count -ge 1) 'no "Playing demo from" line'
-Test-Check 'it played to its end' ((Find-Lines '^\[p2sr\] demo playback stopped').Count -ge 1) 'no "demo playback stopped" line'
+Test-Check 'the demo played in the game''s player' (
+    (Find-Lines '^Playing demo from ').Count -ge 1
+) 'no "Playing demo from" line'
+Test-Check 'it played to its end' (
+    (Find-Lines '^\[p2sr\] demo playback stopped').Count -ge 1
+) 'no "demo playback stopped" line'
 
 if ($failed) { exit 1 }
 Write-Host 'PASS'

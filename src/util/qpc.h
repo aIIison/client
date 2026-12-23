@@ -6,10 +6,8 @@
 
 namespace p2sr {
 
-	// the monotonic counter every fix and the frame trace time with. p2boost
-	// read QueryPerformanceCounter directly; std::chrono::steady_clock is that
-	// counter on Windows (MSVC) and CLOCK_MONOTONIC on Linux, so the name and
-	// interface stay p2boost's while fixes/ stays free of OS calls.
+	// the monotonic counter every fix and the frame trace time with. std::chrono::steady_clock is
+	// QueryPerformanceCounter on Windows (MSVC) and CLOCK_MONOTONIC on Linux, so this needs no OS call.
 	class Qpc {
 	public:
 		using tick_t = long long;
@@ -38,9 +36,6 @@ namespace p2sr {
 
 	// measure one already-selected code path.
 	class Stopwatch {
-	private:
-		Qpc::tick_t m_begin;
-
 	public:
 		P2SR_FORCEINLINE explicit Stopwatch( bool enabled = true ) noexcept : m_begin{ enabled ? Qpc::now( ) : 0 } {
 		}
@@ -54,6 +49,9 @@ namespace p2sr {
 		P2SR_FORCEINLINE double elapsed_ms( ) const noexcept {
 			return Qpc::milliseconds( elapsed( ) );
 		}
+
+	private:
+		Qpc::tick_t m_begin;  // 0 when not measuring
 	};
 
 }

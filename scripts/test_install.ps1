@@ -30,6 +30,7 @@ try {
     Set-Content -LiteralPath (Join-Path $client 'viewsnaps/base/stale.viewsnaps.json') -Value 'old'
     Set-Content -LiteralPath (Join-Path $client 'viewsnaps/user/mine.viewsnaps.json') -Value 'mine'
 
+    # update it, then look at what is there.
     & $installer -Destination $client -BuildDirectory $package -NoShortcuts -KeepPlayerFiles | Out-Null
 
     $failures = @()

@@ -14,16 +14,16 @@ namespace p2sr {
 		if( custom )
 			return ( custom_serial - 1 ) & entity_serial_mask;
 
-		if( prevent && ( ( serial + 1 ) & entity_serial_mask ) == ehm_serial )
-			return ( serial + 1 ) & entity_serial_mask;
-
-		return serial;
+		// would the removal reach the bad one? then start one further.
+		const std::int32_t next = ( serial + 1 ) & entity_serial_mask;
+		return prevent && next == ehm_serial ? next : serial;
 	}
 
-	bool parse_bounded( const char* text, std::int32_t minimum, std::int32_t maximum, std::int32_t& value ) noexcept {
+	bool parse_bounded( const char* text, std::int32_t maximum, std::int32_t& value ) noexcept {
 		if( !text || !text[ 0 ] || std::strlen( text ) > 9 )
 			return false;
 
+		// digit by digit.
 		std::int32_t parsed{ };
 
 		for( const char* digit = text; *digit; ++digit ) {
@@ -33,7 +33,8 @@ namespace p2sr {
 			parsed = parsed * 10 + ( *digit - '0' );
 		}
 
-		if( parsed < minimum || parsed > maximum )
+		// only a number in range counts, and value stays as it was otherwise.
+		if( parsed > maximum )
 			return false;
 
 		value = parsed;
@@ -45,12 +46,14 @@ namespace p2sr {
 	}
 
 	bool EntitySerials::install( const portal2_modules_t& modules, ConsoleCommandRegistry& commands ) {
-		const game::fixes_signatures_t* game = game::fixes( );
-		if( m_instance || installed( ) || !modules.m_server || !game || !game->entity_list_on_remove )
+		if( m_instance || installed( ) )
 			return false;
 
-		// OnRemoveEntity has exactly one vtable entry: CGlobalEntityList's
-		// (docs/re/server_fixes.md).
+		const game::fixes_signatures_t* game = game::fixes( );
+		if( !modules.m_server || !game || !game->entity_list_on_remove )
+			return false;
+
+		// OnRemoveEntity is in one vtable slot only, CGlobalEntityList's (docs/re/server_fixes.md).
 		void** slot = modules.m_server.unique_slot( modules.m_server.find( game->entity_list_on_remove ) );
 		if( !slot )
 			return false;
@@ -65,8 +68,8 @@ namespace p2sr {
 			return false;
 		}
 
-		// the Set slot serial key runs it (practice/practice.cpp); a missing
-		// command leaves the key with nothing to run, so it fails the row.
+		// the Set slot serial key runs this command (practice/practice.cpp), so without it the row can't
+		// work.
 		if( !commands.add( "p2sr_slot_serial",
 		                   "Practice: set an entity slot's serial the next time it is removed: p2sr_slot_serial <slot "
 		                   "0-8191> <serial 0-32767>.",
@@ -97,6 +100,7 @@ namespace p2sr {
 		if( !m_custom.load( std::memory_order_relaxed ) )
 			return false;
 
+		// the slot has a request already: change it.
 		for( std::size_t index = 0; index < m_request_count; ++index ) {
 			if( m_requests[ index ].m_slot == slot ) {
 				m_requests[ index ].m_serial = serial;
@@ -104,6 +108,7 @@ namespace p2sr {
 			}
 		}
 
+		// a new one, while there is room.
 		if( m_request_count >= max_requests )
 			return false;
 
@@ -112,7 +117,7 @@ namespace p2sr {
 	}
 
 	void EntitySerials::removing( sdk::CBaseEntityList& list, std::int32_t slot ) noexcept {
-		// the slot's own request, taken out of the queue.
+		// does a request wait for this slot? then take it, and put the last one in its place.
 		bool         custom{ };
 		std::int32_t custom_serial{ };
 
@@ -127,6 +132,7 @@ namespace p2sr {
 			break;
 		}
 
+		// set the slot's serial, when it has to change.
 		auto&              serial = list.m_EntPtrArray[ slot ].m_SerialNumber;
 		const std::int32_t before = serial;
 
@@ -137,7 +143,7 @@ namespace p2sr {
 
 		serial = stored;
 
-		// rare: one line each, for the player and the game tests.
+		// this is rare, so each one gets a line, for the player and the game tests.
 		if( custom ) {
 			++m_customized;
 			console_detail( "[p2sr] custom_ehm: entity slot %d's serial becomes %d instead of %d\n", slot,
@@ -157,25 +163,28 @@ namespace p2sr {
 		if( !original )
 			return;
 
-		// nothing to do costs one load each: no request waits and prevent is off.
-		const auto slot = static_cast< std::int32_t >( handle.m_Index & sdk::entity_handle_slot_mask );
+		// the common case, with no request and prevent off, costs one load for each.
+		const auto slot   = static_cast< std::int32_t >( handle.m_Index & sdk::entity_handle_slot_mask );
+		const bool wanted = self->m_request_count || self->m_prevent.load( std::memory_order_relaxed );
 
-		if( ( self->m_request_count || self->m_prevent.load( std::memory_order_relaxed ) ) &&
-		    slot < sdk::entity_slot_count )
+		if( wanted && slot < sdk::entity_slot_count )
 			self->removing( *list, slot );
 
 		original( list, entity, handle );
 	}
 
 	void EntitySerials::slot_serial_command( const sdk::CCommand& command ) {
-		std::int32_t slot{ }, serial{ };
+		std::int32_t slot{ };
+		std::int32_t serial{ };
 
-		if( command.ArgC( ) != 3 || !parse_bounded( command.Arg( 1 ), 0, sdk::entity_slot_count - 1, slot ) ||
-		    !parse_bounded( command.Arg( 2 ), 0, entity_serial_mask, serial ) ) {
+		// both numbers, and nothing else.
+		if( command.ArgC( ) != 3 || !parse_bounded( command.Arg( 1 ), sdk::entity_slot_count - 1, slot ) ||
+		    !parse_bounded( command.Arg( 2 ), entity_serial_mask, serial ) ) {
 			console_print( "[p2sr] usage: p2sr_slot_serial <slot 0-8191> <serial 0-32767>\n" );
 			return;
 		}
 
+		// does the row let it, and is there room?
 		if( !m_custom.load( std::memory_order_relaxed ) ) {
 			console_print( "[p2sr] custom_ehm is off: it works in Practice mode\n" );
 			return;

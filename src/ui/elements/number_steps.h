@@ -7,13 +7,10 @@
 
 #include "screen_input.h"
 
-// how every number control steps: its - and + buttons, and Up
-// and Down in its field. A press follows the control's step policy: by
-// default a step that suits the value (0.1s below 1, 1s up to 10, 10s up to
-// 100) but never more than crosses the range in 30 presses, else a fixed
-// step or a list of values (settings/row_steps.h names them). Shift, and the page keys, go
-// ten steps at once; Alt goes a tenth of one, never finer than the control's
-// values. Header-only, like screen_input.h.
+// how every number control steps: its - and + buttons, and Up and Down in its field. A press follows the control's
+// step policy: by default a step that suits the value (0.1s below 1, 1s up to 10, 10s up to 100) but never more than
+// crosses the range in 30 presses, else a fixed step or a list of values (settings/row_steps.h names them).
+// Shift, and the page keys, go ten steps at once; Alt goes a tenth of one, never finer than the control's values.
 namespace p2sr {
 	inline constexpr double large_steps{ 10.0 };
 	inline constexpr double fine_steps{ 0.1 };
@@ -62,7 +59,9 @@ namespace p2sr {
 	// a float's 0.1, a hair over or under, counts as 0.1.
 	inline double decade( double magnitude, bool below ) noexcept {
 		constexpr double slack{ 1e-4 };
-		double           power = std::pow( 10.0, std::floor( std::log10( magnitude ) ) );
+
+		// the logarithm can land one power off, so it is put right.
+		double power = std::pow( 10.0, std::floor( std::log10( magnitude ) ) );
 		if( power * 10.0 <= magnitude * ( 1.0 + slack ) )
 			power *= 10.0;
 		else if( power > magnitude * ( 1.0 + slack ) )
@@ -105,13 +104,17 @@ namespace p2sr {
 
 	// the policy a control with this range and finest value steps by: an
 	// automatic one made scaled, with range_step its most; a scaled one's
-	// least filled in. A scaled control's least is its finest value, or 0.1
-	// for a decimal one (less for a range under 1).
+	// least filled in: its finest value, or 0.1 for a decimal one (less for a
+	// range under 1).
 	inline step_policy_t resolved_steps( const step_policy_t& policy, double minimum, double maximum,
 	                                     double finest ) noexcept {
 		const double  range = maximum - minimum;
-		const double  least = range > 0.0 ? std::max( finest, std::min( 0.1, decade( range, false ) / 10.0 ) ) : finest;
+		double        least = finest;
 		step_policy_t steps = policy;
+
+		// a small range gets a smaller least step.
+		if( range > 0.0 )
+			least = std::max( finest, std::min( 0.1, decade( range, false ) / 10.0 ) );
 
 		switch( policy.m_rule ) {
 		case step_rule_t::automatic: {
@@ -146,20 +149,26 @@ namespace p2sr {
 		argument_number( arguments, count, shift, index + 1 );
 		argument_number( arguments, count, alt, index + 2 );
 
-		return direction * ( shift != 0 ? large_steps : alt != 0 ? fine_steps : 1.0 );
+		if( shift != 0 )
+			return direction * large_steps;
+
+		return alt != 0 ? direction * fine_steps : direction;
 	}
 
 	// value moved by steps of size, on the grid of steps from origin, so
 	// presses never leave 0.30000001 behind and a typed 0.42 goes to 0.45.
 	// finest is the smallest difference the control keeps.
 	inline double stepped( double value, double steps, double origin, double size, double finest ) noexcept {
-		const double count  = std::fabs( steps );
-		const double grid   = count < 1.0 ? std::max( size * count, std::min( size, finest ) ) : size;
+		// a part of a step makes the grid finer, not finer than the control's values.
+		const double count = std::fabs( steps );
+		const double grid  = count < 1.0 ? std::max( size * count, std::min( size, finest ) ) : size;
+
+		// the grid lines past the value, a hair of tolerance either side.
 		const double whole  = std::max( count, 1.0 );
 		const double offset = ( value - origin ) / grid;
+		const double line   = steps < 0.0 ? std::ceil( offset - 1e-3 ) - whole : std::floor( offset + 1e-3 ) + whole;
 
-		return origin +
-		       grid * ( steps < 0.0 ? std::ceil( offset - 1e-3 ) - whole : std::floor( offset + 1e-3 ) + whole );
+		return origin + grid * line;
 	}
 
 	// from value, the next of values (ascending) in the steps' direction,
@@ -169,6 +178,7 @@ namespace p2sr {
 		if( !values || count == 0 || steps == 0.0 )
 			return value;
 
+		// up: the first one above.
 		if( steps > 0.0 ) {
 			for( std::size_t index = 0; index < count; ++index ) {
 				if( values[ index ] > value )
@@ -178,6 +188,7 @@ namespace p2sr {
 			return value;
 		}
 
+		// down: the last one below.
 		for( std::size_t index = count; index > 0; --index ) {
 			if( values[ index - 1 ] < value )
 				return values[ index - 1 ];
@@ -195,6 +206,7 @@ namespace p2sr {
 		if( steps == 0.0 )
 			return value;
 
+		// the rule with its sizes worked out.
 		const step_policy_t rule = resolved_steps( policy, minimum, maximum, finest );
 		double              next = value;
 

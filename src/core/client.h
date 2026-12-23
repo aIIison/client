@@ -1,5 +1,6 @@
 #pragma once
 
+#include "callback.h"
 #include "config.h"
 #include "events.h"
 #include "feature_table.h"
@@ -30,10 +31,12 @@ namespace p2sr {
 	namespace demos::stamp {
 		struct place_t;
 	}
+
 	namespace settings {
 		class FeatureSettings;
 		struct exception_t;
 	}
+
 	namespace game_restart {
 		struct resume_t;
 	}
@@ -45,11 +48,10 @@ namespace p2sr {
 		bool        m_test_mode;  // -p2sr_test: a scripted check; nothing goes to the boards
 	};
 
-	// the client: owns the services every feature uses and the eleven parts
-	// that own the features. it installs them at startup, removes them at
-	// shutdown, keeps the feature rows and the mode, and serves p2sr_status. a
-	// feature that fails to install stays off and is listed; it never stops the others.
-	// the core library has exactly one, g_client; tests make their own.
+	// the client: owns the services every feature uses and the eleven parts that own the features. it installs them at
+	// startup, removes them at shutdown, keeps the feature rows and the mode, and serves p2sr_status. a feature that
+	// fails to install stays off and is listed; it never stops the others. the core library has exactly one, g_client;
+	// tests make their own.
 	class Client {
 	public:
 		Client( );
@@ -57,8 +59,8 @@ namespace p2sr {
 		Client( const Client& )            = delete;
 		Client& operator=( const Client& ) = delete;
 
-		// install every feature. false only when the client can't run at all
-		// (no user data folder); partial failures are collected instead.
+		// install every feature. false only when the client can't run at all (no user data folder); partial failures
+		// are collected instead.
 		bool startup( const startup_t& startup );
 
 		// remove every feature in an explicit order; safe to call twice.
@@ -129,13 +131,11 @@ namespace p2sr {
 			return *m_imports;
 		}
 
-		// a console command line through the engine bridge, as if typed into
-		// the console (EngineBridge::run_command). game thread only; false
+		// a console command line through the engine bridge, as if typed into the console. game thread only; false
 		// before the engine is up.
 		bool run_command( const char* command );
 
-		// a row's value by place as a demo records it:
-		// its value now, the place holding (null: none) and what made it.
+		// a row's value by place as a demo records it: its value now, the place holding (null: none) and what made it.
 		static demos::stamp::place_t place_stamp( const Config& config, const settings::FeatureSettings& rows,
 		                                          setting_id_t setting, const settings::exception_t* place,
 		                                          const std::string& trigger );
@@ -145,24 +145,26 @@ namespace p2sr {
 			return m_game_state;
 		}
 
-		// a Solo Co-op run is going on: a splitscreen coop map out of
-		// challenge mode, with a Solo Co-op category chosen.
+		// a Solo Co-op run is going on: a splitscreen coop map out of challenge mode, with a Solo Co-op category
+		// chosen.
 		bool solo_coop_run( ) const noexcept;
 
 		run_mode_t mode( ) const noexcept {
 			return m_mode;
 		}
 
-		// switch run and practice mode, reapply every feature, and fire
-		// mode_changed. a coop guest whose P2SR host leads the mode
-		// can't: a toast says the host picks it.
+		// switch run and practice mode, reapply every feature, and fire mode_changed. a coop guest whose P2SR host
+		// leads the mode can't: a toast says the host picks it.
 		void set_mode( run_mode_t mode );
+
+		// the switch itself. the host's mode is its guest's too, so the coop link calls it as well.
+		void apply_mode( run_mode_t mode );
 
 		// a feature's value, as set by p2sr_feature or the settings screen.
 		int feature( feature_t which ) const noexcept;
 
-		// false for a value out of the row's range, or a non-zero value for a
-		// feature that failed to install.
+		// false for a value out of the row's range, a non-zero value for a feature that failed to install, or a row
+		// whose section is locked.
 		bool set_feature( feature_t which, int value );
 
 		// the feature's install succeeded.
@@ -179,24 +181,20 @@ namespace p2sr {
 			return m_errors;
 		}
 
-		// p2sr_status: one call per line, without the trailing newline. the
-		// console prints them; tests read them.
-		using print_fn_t = void ( * )( void* context, const char* line );
+		// p2sr_status: one call per line, without the trailing newline. the console prints them; tests read them.
 		void print_status( print_fn_t print, void* context ) const;
 
-		// p2sr_feature [name] [value]: without a name every row; with one,
-		// that row and what it does; with a value, the row is set first.
-		// arguments counts the command itself, as the console's does. lines
-		// go out like print_status's.
+		// p2sr_feature [name] [value]: without a name every row; with one, that row and what it does; with a value, the
+		// row is set first. arguments counts the command itself, as the console's does. lines go out like
+		// print_status's.
 		void feature_command( int arguments, const char* name, const char* value, print_fn_t print, void* context );
 
-		// a restart's resume file, which the core reads before
-		// startup: once the menu is up the client goes back where the player
-		// was. call it before startup.
+		// a restart's resume file, which the core reads before startup: once the menu is up the client goes back where
+		// the player was. call it before startup.
 		void resume_after_restart( const game_restart::resume_t& resume );
 
-		// whether this start has instant savestates: the resume file's, else
-		// the boot step's answer. call it before startup.
+		// whether this start has instant savestates: the resume file's, else the boot step's answer. call it before
+		// startup.
 		void start_instant( bool instant ) noexcept;
 
 		// how this start was asked for, and where its files are.
@@ -217,10 +215,10 @@ namespace p2sr {
 			return m_ui_folder;
 		}
 
-		// the rest is for the parts.
+		// -- the rest is for the parts --
 
-		// the rows' values and what installed, by feature_t. after changing one
-		// of them while the client runs, call apply_enabled_state.
+		// the rows' values and what installed, by feature_t. after changing one of them while the client runs, call
+		// apply_enabled_state.
 		feature_values_t& features( ) noexcept {
 			return m_features;
 		}
@@ -236,39 +234,34 @@ namespace p2sr {
 		void require( bool installed, const char* error );
 		void require( feature_t which, bool installed, const char* error );
 
-		// a UI feature installs only when the UI can draw and its
-		// document is next to the core; otherwise its row says why it's off.
+		// a UI feature installs only when the UI can draw and its document is next to the core; otherwise its row says
+		// why it's off.
 		void require_ui( feature_t which, const char* document, bool ( *install )( Client& client ) );
 
-		// a feature found out on the game thread that it can't
-		// work: its row goes off and p2sr_status says why. row_failed< x > is
-		// the same as a failure callback of the void* context shape.
+		// a feature found out on the game thread that it can't work: its row goes off and p2sr_status says why.
 		void feature_failed( feature_t which, const char* why );
+
+		// the same as a failure callback of the void* context shape.
 		template < feature_t which >
 		static void row_failed( void* client, const char* why ) {
 			static_cast< Client* >( client )->feature_failed( which, why );
 		}
 
-		// the P2SR host's mode is its guest's too: the coop link's mode line.
-		static void follow_host_mode( void* client, run_mode_t mode );
-
-		// the folder the core library is in: ui/ (the documents
-		// and the theme), triggers/base/ and the first-party mods sit there.
+		// the folder the core library is in: ui/ (the documents and the theme), triggers/base/ and the first-party mods
+		// sit there.
 		static std::string core_folder( );
 
-		// the game's folder, which holds bin (the maps
-		// are under it); "" before the engine is loaded.
+		// the game's folder, which holds bin (the maps are under it); "" before the engine is loaded.
 		static std::string game_root( );
 
-		// the approved run saves the packages and install.ps1
-		// bundle in the client folder (scripts/lib/run_saves.ps1); only read.
+		// the approved run saves the packages and install.ps1 bundle in the client folder (scripts/lib/run_saves.ps1);
+		// only read.
 		static std::string run_saves_folder( ) {
 			return core_folder( ) + "/saves";
 		}
 
 	private:
-		// client.cpp: the install order. features need each other in it, and
-		// their listeners run in it.
+		// client.cpp: the install order. features need each other in it, and their listeners run in it.
 		void install_features( );
 		void install_config( );
 		void install_store( );
@@ -286,33 +279,37 @@ namespace p2sr {
 		void remove_run( );
 		void remove_services( );
 
-		// the first frame, when the engine bridge has reached the console: the
-		// client's own commands go into its registry.
-		static void connect_console( void* client, const frame_event_t& event );
-		void        tell_blocked_plugins( );
-
-		// the switch itself; the host's mode line comes in through follow_host_mode.
-		void apply_mode( run_mode_t mode );
+		// the first frame, when the engine bridge has reached the console: the client's own commands go into its
+		// registry.
+		void connect_console( const frame_event_t& event );
+		void tell_blocked_plugins( );
 
 		// Console > Show client details follows its row.
-		static void follow_console_details( void* client, setting_id_t setting );
+		void follow_console_details( setting_id_t setting );
 
-		// client.cpp: the settings files are the Client's to save (docs/settings-format-plan.md):
-		// once a second when something changed, at a map load and at shutdown.
-		static void            save_settings_frame( void* client, const frame_event_t& event );
+		// the settings files are the Client's to save (docs/settings-format-plan.md): once a second when something
+		// changed, at a map load and at shutdown.
+		void                   save_settings( const frame_event_t& event );
 		static constexpr float save_interval{ 1.0f };  // seconds
 
-		std::string  m_user_data;
-		bool         m_safe_mode{ };
-		bool         m_test_mode{ };
+		// the settings screens' row went off.
+		void close_settings_screens( );
+
+		// how this start was asked for.
+		std::string m_user_data;
+		bool        m_safe_mode{ };
+		bool        m_test_mode{ };
+
+		// the services every feature uses.
 		Events       m_events;
 		Config       m_config;
 		setting_id_t m_console_details{ invalid_setting };  // Console > Show client details
-		float        m_save_wait{ };
+		float        m_save_wait{ };                        // seconds since the settings were last saved
 		Store        m_store;
 		Ui           m_ui;
 		std::string  m_ui_folder;
 
+		// the feature rows, the mode, and what failed to install.
 		game_state_t               m_game_state{ };
 		feature_values_t           m_features{ default_features( ) };
 		feature_flags_t            m_available{ };
@@ -320,8 +317,8 @@ namespace p2sr {
 		bool                       m_started{ };
 		std::vector< std::string > m_errors;
 
-		// they go in the reverse of this order: the leaderboard (menus) before
-		// the update check (settings), which runs on its worker.
+		// the parts. they go in the reverse of this order: the leaderboard (menus) before the update check (settings),
+		// which runs on its worker.
 		std::unique_ptr< GamePart >     m_game;
 		std::unique_ptr< LoadingPart >  m_loading;
 		std::unique_ptr< SettingsPart > m_settings;

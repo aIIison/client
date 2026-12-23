@@ -1,5 +1,6 @@
 #include "sample_demos.h"
 
+#include "callback.h"
 #include "demos/demos.h"
 #include "files.h"
 #include "sandbox_common.h"
@@ -45,12 +46,14 @@ namespace p2sr::sandbox {
 		m_store.close( );
 
 		if( !m_folder.empty( ) ) {
+			// a store in a temp folder of its own.
 			std::error_code error;
 			std::filesystem::remove_all( std::filesystem::u8path( m_folder ), error );
 		}
 	}
 
 	bool SampleDemos::start( const std::string& badge ) {
+		// a store in a temp folder of its own.
 		std::error_code error;
 		const auto      stamp = std::chrono::steady_clock::now( ).time_since_epoch( ).count( );
 		const auto      path  = std::filesystem::temp_directory_path( error ) /
@@ -62,10 +65,24 @@ namespace p2sr::sandbox {
 		if( !m_store.open( m_folder.c_str( ) ) )
 			return false;
 
+		// the demos in it, then the screen.
+		record_samples( );
+
+		if( !install_screen( ) )
+			return false;
+
+		m_screen.set_badge( sample_badge( badge, sample_mode( badge ) ) );
+
+		return m_screen.open( );
+	}
+
+	// record each demo, with a file of its size unless it is gone.
+	void SampleDemos::record_samples( ) {
 		// a fixed "now", so the screenshot's dates never change.
 		const std::int64_t now = 1795960800;  // 2026-11-29 14:00 UTC
 
 		for( const sample_demo_t& sample : samples ) {
+			// the demo as the recorder writes it.
 			demo_t demo{ };
 			copy_text( demo.m_file, demos::file_name( sample.m_map, now - sample.m_age_seconds, sample.m_ticks ) );
 			copy_text( demo.m_map, sample.m_map );
@@ -74,6 +91,7 @@ namespace p2sr::sandbox {
 			demo.m_pb          = sample.m_pb;
 			m_store.record_demo( demo );
 
+			// zeros of the file's size.
 			if( sample.m_kilobytes > 0 )
 				write_file( m_demos_folder + "/" + demo.m_file,
 				            std::string( static_cast< std::size_t >( sample.m_kilobytes ) * 1024, '\0' ) );
@@ -83,55 +101,57 @@ namespace p2sr::sandbox {
 		// caught up with the last one.
 		const auto deadline = std::chrono::steady_clock::now( ) + std::chrono::seconds{ 20 };
 		demo_t     index[ sample_count ]{ };
+
 		while( std::chrono::steady_clock::now( ) < deadline &&
 		       m_store.demos( nullptr, index, sample_count ) < sample_count )
 			std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
 
 		std::printf( "sample store: %u demos\n", static_cast< unsigned >( sample_count ) );
+	}
 
+	// the screen over that store.
+	bool SampleDemos::install_screen( ) {
 		demos::DemosScreen::sources_t sources{ };
-		sources.m_ui      = &m_ui;
-		sources.m_store   = &m_store;
-		sources.m_events  = &m_events;
-		sources.m_folder  = m_demos_folder.c_str( );
-		sources.m_actions = { &play, &erase, &open_folder, this };
 
-		if( !m_screen.install( sources ) )
-			return false;
+		// the screen's presses go to the members below.
+		sources.m_ui                    = &m_ui;
+		sources.m_store                 = &m_store;
+		sources.m_events                = &m_events;
+		sources.m_folder                = m_demos_folder.c_str( );
+		sources.m_actions.m_play        = member_callback< &SampleDemos::play >;
+		sources.m_actions.m_delete      = member_callback< &SampleDemos::erase >;
+		sources.m_actions.m_open_folder = member_callback< &SampleDemos::open_folder >;
+		sources.m_actions.m_context     = this;
 
-		const run_mode_t        mode  = sample_mode( badge );
-		const run_mode::badge_t shown = sample_badge( badge, mode );
-		m_screen.set_badge( shown );
-
-		return m_screen.open( );
+		// nothing else is needed.
+		return m_screen.install( sources );
 	}
 
 	void SampleDemos::frame( ) {
 		m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &m_state } );
 	}
 
-	bool SampleDemos::play( void* context, const char* path, const char* ) {
+	bool SampleDemos::play( const char* path, const char* ) {
 		char text[ 400 ];
 		std::snprintf( text, sizeof( text ), "The game would play %s now",
 		               std::filesystem::u8path( path ).filename( ).u8string( ).c_str( ) );
-		static_cast< SampleDemos* >( context )->m_ui.toast( text, toast_t::success );
+		m_ui.toast( text, toast_t::success );
 
 		return true;
 	}
 
-	bool SampleDemos::erase( void* context, const char* file ) {
-		auto& sample = *static_cast< SampleDemos* >( context );
-		sample.m_store.forget_demo( file );
+	bool SampleDemos::erase( const char* file ) {
+		m_store.forget_demo( file );
 		std::error_code error;
-		std::filesystem::remove( std::filesystem::u8path( sample.m_demos_folder + "/" + file ), error );
+		std::filesystem::remove( std::filesystem::u8path( m_demos_folder + "/" + file ), error );
 
 		return true;
 	}
 
-	bool SampleDemos::open_folder( void* context, const char* folder ) {
+	bool SampleDemos::open_folder( const char* folder ) {
 		char text[ 400 ];
 		std::snprintf( text, sizeof( text ), "The file manager would open %s now", folder );
-		static_cast< SampleDemos* >( context )->m_ui.toast( text, toast_t::info );
+		m_ui.toast( text, toast_t::info );
 
 		return true;
 	}

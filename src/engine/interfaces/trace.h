@@ -7,9 +7,8 @@
 #include <cstddef>
 #include <cstdint>
 
-// the engine's traces, as the public Alien Swarm SDK lays them out (cmodel.h,
-// gametrace.h, trace.h, engine/IEngineTrace.h), checked against Portal 2
-// (docs/re/traces.md).
+// the engine's traces, as the public Alien Swarm SDK lays them out (cmodel.h, gametrace.h, trace.h,
+// engine/IEngineTrace.h), checked against Portal 2 (docs/re/traces.md).
 namespace p2sr::sdk {
 
 	// what a ray, or a box moved along it, starts at and covers.
@@ -77,8 +76,8 @@ namespace p2sr::sdk {
 		TRACE_ENTITIES_ONLY = 2,  // neither the world nor static props
 	};
 
-	// asked by the engine for each entity in the way. it has no virtual
-	// destructor, so both compilers give it the same two slots.
+	// what the engine asks for each entity in the way. it has no virtual destructor, so both compilers give it
+	// the same two slots.
 	class ITraceFilter {
 	public:
 		virtual bool        ShouldHitEntity( IHandleEntity* entity, int contents_mask ) = 0;

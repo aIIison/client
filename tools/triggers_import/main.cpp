@@ -13,6 +13,7 @@
 int main( int count, char** arguments ) {
 	using namespace p2sr;
 
+	// all four arguments, or the usage.
 	if( count != 5 ) {
 		std::fprintf( stderr,
 		              "usage: triggers_import <portal2-mtriggers checkout> <commit> <committed at> <out folder>\n" );
@@ -20,14 +21,17 @@ int main( int count, char** arguments ) {
 		return 2;
 	}
 
+	// the commit and its date name the shipped set.
 	const triggers::upstream_commit_t commit{ arguments[ 2 ], std::strtoll( arguments[ 3 ], nullptr, 10 ) };
-	if( !triggers::is_commit( commit.m_commit ) || commit.m_committed_at <= 0 ) {
+
+	if( !triggers::valid_commit( commit.m_commit ) || commit.m_committed_at <= 0 ) {
 		std::fprintf( stderr, "triggers_import: %s at %s is not a full commit and a unix time\n", arguments[ 2 ],
 		              arguments[ 3 ] );
 
 		return 2;
 	}
 
+	// convert the checkout and write the files.
 	std::vector< triggers::trigger_set_t > sets;
 	std::string                            error;
 
@@ -37,6 +41,7 @@ int main( int count, char** arguments ) {
 		return 1;
 	}
 
+	// count the maps the sets cover.
 	std::size_t maps = 0;
 
 	for( const triggers::trigger_set_t& set : sets )

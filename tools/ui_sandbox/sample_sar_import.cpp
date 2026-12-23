@@ -1,5 +1,6 @@
 #include "sample_sar_import.h"
 
+#include "callback.h"
 #include "custom_actions/step_rows.h"
 #include "settings/settings_keys.h"
 
@@ -7,6 +8,7 @@
 #include <filesystem>
 #include <fstream>
 #include <system_error>
+#include <utility>
 
 namespace p2sr::sandbox {
 	namespace {
@@ -38,12 +40,14 @@ namespace p2sr::sandbox {
 		// copied next to the hand-made files; false when the sandbox was
 		// built somewhere the checkout isn't.
 		bool copy_srconfigs( const std::string& folder ) {
+			// the tests' srconfigs, copied into the made-up game folder.
 			const fs::path from = fs::path{ __FILE__ }.parent_path( ).parent_path( ).parent_path( ) / "tests" /
 			                      "fixtures" / "sar_import" / "srconfigs";
 			std::error_code error;
 			fs::copy( from / "srconfigs", fs::u8path( folder ) / "srconfigs",
 			          fs::copy_options::recursive | fs::copy_options::overwrite_existing, error );
 
+			// the loose cfg beside them.
 			if( error )
 				return false;
 
@@ -51,6 +55,15 @@ namespace p2sr::sandbox {
 			               error );
 
 			return !error;
+		}
+
+		const char* bound_to( void*, std::int32_t code ) {
+			return code == settings::key_named( "E" ) ? "+use" : nullptr;
+		}
+
+		bool refuse_apply( void*, const sar_import::plan_t&, sar_import::applied_t&, std::string& error ) {
+			error = "The sandbox only shows the review; the game applies it.";
+			return false;
 		}
 
 		constexpr const char* autoexec{ "// my setup: srconfigs, then my own settings, binds and splits\n"
@@ -131,6 +144,24 @@ namespace p2sr::sandbox {
 		                              "sar_function saveload \"save $1; load $1\"\n"
 		                              "bind f5 \"saveload route\"\n"
 		                              "sv_cheats 1\n" };
+
+		bool write_sample_cfgs( const std::string& folder ) {
+			// one file per thing the import reads.
+			const std::pair< const char*, const char* > files[]{
+			    { "autoexec.cfg", autoexec },  { "hud.cfg", hud },
+			    { "binds.cfg", binds },        { "keys/movement.cfg", movement },
+			    { "keys/scroll.cfg", scroll }, { "splits.cfg", splits },
+			    { "practice.cfg", by_hand },   { "routes.cfg", routes },
+			};
+
+			for( const auto& [ name, text ] : files ) {
+				// each written under the game folder.
+				if( !write_cfg( folder, name, text ) )
+					return false;
+			}
+
+			return true;
+		}
 	}
 
 	SampleSarImport::SampleSarImport( Ui& ui, Config& config, SampleGameOptions& options )
@@ -138,77 +169,92 @@ namespace p2sr::sandbox {
 	}
 
 	bool SampleSarImport::start( const std::string& state, const std::string& query ) {
+		// a made-up game folder with its cfgs, empty for the empty state.
 		const bool empty = state == "empty";
 		m_folder         = sample_folder( empty );
 		std::error_code error;
 		fs::create_directories( fs::u8path( m_folder ), error );
 
-		if( !empty &&
-		    !( write_cfg( m_folder, "autoexec.cfg", autoexec ) && write_cfg( m_folder, "hud.cfg", hud ) &&
-		       write_cfg( m_folder, "binds.cfg", binds ) && write_cfg( m_folder, "keys/movement.cfg", movement ) &&
-		       write_cfg( m_folder, "keys/scroll.cfg", scroll ) && write_cfg( m_folder, "splits.cfg", splits ) &&
-		       write_cfg( m_folder, "practice.cfg", by_hand ) && write_cfg( m_folder, "routes.cfg", routes ) ) )
+		if( !empty && !write_sample_cfgs( m_folder ) )
 			return false;
 
+		// both kinds, unless the state is empty.
 		if( !empty && !copy_srconfigs( m_folder ) )
 			std::printf( "srconfigs isn't next to the sandbox's sources; the review shows the hand-made files only\n" );
 
+		if( !open_review( ) )
+			return false;
+
+		show_state( state, query );
+
+		return true;
+	}
+
+	bool SampleSarImport::open_review( ) {
 		sar_import::import_sources_t sources;
 		sources.m_ui      = &m_ui;
 		sources.m_context = this;
-		sources.m_folder  = []( void* context ) { return static_cast< SampleSarImport* >( context )->m_folder; };
-		sources.m_find    = []( void* context ) {
-            return sar_import::find_cfg_files( static_cast< SampleSarImport* >( context )->m_folder );
-		};
+		sources.m_folder  = member_callback< &SampleSarImport::folder >;
+		sources.m_find    = member_callback< &SampleSarImport::find_files >;
+		sources.m_plan    = member_callback< &SampleSarImport::plan >;
+		sources.m_apply   = &refuse_apply;
 
-		sources.m_plan = []( void* context, const std::vector< sar_import::cfg_file_t >& files ) {
-			auto&                                           self = *static_cast< SampleSarImport* >( context );
-			const std::vector< custom_actions::step_row_t > rows =
-			    custom_actions::step_rows( self.m_config, self.m_options.screen( ).model( ) );
-			sar_import::plan_sources_t plan;
-			plan.m_rows    = &rows;
-			plan.m_binding = []( void*, std::int32_t code ) -> const char* {
-				return code == settings::key_named( "E" ) ? "+use" : nullptr;
-			};
+		return m_screen.install( sources ) && m_screen.open( );
+	}
 
-			plan.m_placeable = []( void*, const char* ) { return true; };
-			return sar_import::plan_setup( self.m_folder, files, plan );
-		};
+	std::string SampleSarImport::folder( ) const {
+		return m_folder;
+	}
 
-		sources.m_apply = []( void*, const sar_import::plan_t&, sar_import::applied_t&, std::string& error ) {
-			error = "The sandbox only shows the review; the game applies it.";
-			return false;
-		};
+	std::vector< sar_import::cfg_file_t > SampleSarImport::find_files( ) const {
+		return sar_import::find_cfg_files( m_folder );
+	}
 
-		if( !m_screen.install( sources ) || !m_screen.open( ) )
-			return false;
+	sar_import::plan_t SampleSarImport::plan( const std::vector< sar_import::cfg_file_t >& files ) {
+		const std::vector< custom_actions::step_row_t > rows =
+		    custom_actions::step_rows( m_config, m_options.screen( ).model( ) );
 
+		sar_import::plan_sources_t plan;
+		plan.m_rows      = &rows;
+		plan.m_binding   = &bound_to;
+		plan.m_placeable = []( void*, const char* ) { return true; };
+
+		return sar_import::plan_setup( m_folder, files, plan );
+	}
+
+	void SampleSarImport::show_state( const std::string& state, const std::string& query ) {
+		if( state == "expanded" )
+			expand_all( );
+
+		else if( state == "off" )
+			switch_some_off( );
+
+		else if( state == "search" )
+			m_screen.search( query.c_str( ) );
+	}
+
+	// every file open, every section too.
+	void SampleSarImport::expand_all( ) {
 		using sar_import::section_t;
 
-		if( state == "expanded" ) {
-			// every file open, every section too.
-			for( std::size_t index = 0; index < m_screen.total( section_t::files ); ++index ) {
-				const sar_import::review_line_t* line = m_screen.line( section_t::files, index );
-				if( line && line->m_branch && !line->m_open )
-					m_screen.fold_line( section_t::files, static_cast< std::int32_t >( index ) );
-			}
+		for( std::size_t index = 0; index < m_screen.total( section_t::files ); ++index ) {
+			const sar_import::review_line_t* line = m_screen.line( section_t::files, index );
 
-			if( !m_screen.section( section_t::skipped ).m_open )
-				m_screen.fold_section( section_t::skipped );
-		}
-		else if( state == "off" ) {
-			// a key, two settings and a custom action (its key follows it),
-			// under the files folded away.
-			m_screen.fold_section( section_t::files );
-			m_screen.toggle_line( section_t::binds, 0 );
-			m_screen.toggle_line( section_t::settings, 1 );
-			m_screen.toggle_line( section_t::settings, 2 );
-			m_screen.toggle_line( section_t::actions, 0 );
-		}
-		else if( state == "search" ) {
-			m_screen.search( query.c_str( ) );
+			if( line && line->m_branch && !line->m_open )
+				m_screen.fold_line( section_t::files, static_cast< std::int32_t >( index ) );
 		}
 
-		return true;
+		if( !m_screen.section( section_t::skipped ).m_open )
+			m_screen.fold_section( section_t::skipped );
+	}
+
+	// a key, two settings and a custom action (its key follows it), under the files folded away.
+	void SampleSarImport::switch_some_off( ) {
+		using sar_import::section_t;
+		m_screen.fold_section( section_t::files );
+		m_screen.toggle_line( section_t::binds, 0 );
+		m_screen.toggle_line( section_t::settings, 1 );
+		m_screen.toggle_line( section_t::settings, 2 );
+		m_screen.toggle_line( section_t::actions, 0 );
 	}
 }

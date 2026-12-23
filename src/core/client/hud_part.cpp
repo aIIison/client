@@ -6,6 +6,7 @@
 #include "game_part.h"
 #include "game_state.h"
 #include "menus_part.h"
+#include "part_callbacks.h"
 #include "run_part.h"
 #include "settings_part.h"
 #include "tools_part.h"
@@ -21,10 +22,6 @@ namespace p2sr {
 	namespace {
 		// the HUD's timer element; without it the HUD has nothing to show.
 		constexpr const char* hud_document{ "screens/hud/timer.rml" };
-
-		// what the HUD and the crosshair ask the game's engine.
-		template < auto function >
-		constexpr auto engine_callback = member_callback< &Client::game, &GamePart::m_engine, function >;
 	}
 
 	// -- the HUD --

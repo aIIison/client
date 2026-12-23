@@ -1,13 +1,14 @@
 #include "partner_view.h"
 
 #include "address.h"
-#include "functor.h"
+#include "callback.h"
 #include "fixes_signatures.h"
+#include "functor.h"
 #include "view_render.h"
 
 #include <algorithm>
-#include <cstring>
 #include <chrono>
+#include <cstring>
 #include <new>
 #include <thread>
 
@@ -16,8 +17,10 @@ namespace p2sr {
 	PartnerView* PartnerView::m_instance{ };
 
 	namespace {
-		// a device call queued in render-thread order. pending counts the calls
-		// not yet destroyed, so remove() can wait for them before unloading.
+		using pixel_t = decltype( RECT::left );
+
+		// a device call queued in render-thread order. pending counts the calls not yet destroyed, so remove( ) can
+		// wait for them before unloading.
 		class device_call_t final : public sdk::Functor< device_call_t > {
 		public:
 			device_call_t( PartnerView* owner, bool save, const RECT& rect, std::atomic_int* pending ) noexcept
@@ -30,8 +33,7 @@ namespace p2sr {
 			}
 
 			void Run( ) override {
-				if( m_owner )
-					m_owner->run_device_call( m_save, m_rect );
+				m_owner->run_device_call( m_save, m_rect );
 			}
 
 		private:
@@ -40,6 +42,38 @@ namespace p2sr {
 			RECT             m_rect;
 			std::atomic_int* m_pending;
 		};
+
+		// where a slot's finished picture is: the unscaled rect, which with mat_viewportscale below 1 holds the
+		// expanded scene under the HUD.
+		RECT picture_rect( const sdk::CViewSetup& view ) noexcept {
+			const auto left = static_cast< pixel_t >( view.m_nUnscaledX );
+			const auto top  = static_cast< pixel_t >( view.m_nUnscaledY );
+
+			return { left, top, left + view.m_nUnscaledWidth, top + view.m_nUnscaledHeight };
+		}
+
+		// the part of a rect that lies on the surface.
+		RECT clip( const RECT& rect, const D3DSURFACE_DESC& surface ) noexcept {
+			RECT clipped{ };
+			clipped.left   = std::max< pixel_t >( rect.left, 0 );
+			clipped.top    = std::max< pixel_t >( rect.top, 0 );
+			clipped.right  = std::min< pixel_t >( rect.right, static_cast< pixel_t >( surface.Width ) );
+			clipped.bottom = std::min< pixel_t >( rect.bottom, static_cast< pixel_t >( surface.Height ) );
+
+			return clipped;
+		}
+
+		bool filled( const RECT& rect ) noexcept {
+			return rect.right > rect.left && rect.bottom > rect.top;
+		}
+
+		UINT width_of( const RECT& rect ) noexcept {
+			return static_cast< UINT >( rect.right - rect.left );
+		}
+
+		UINT height_of( const RECT& rect ) noexcept {
+			return static_cast< UINT >( rect.bottom - rect.top );
+		}
 	}
 
 	PartnerView::~PartnerView( ) {
@@ -49,18 +83,22 @@ namespace p2sr {
 	bool PartnerView::install( const portal2_modules_t& modules, const Portal2Interfaces& interfaces,
 	                           const ConsoleCommandRegistry& commands, IDirect3DDevice9* device,
 	                           DisplayHooks* display ) {
-		if( m_instance || !modules.m_client || !game::fixes( ) || !game::fixes( )->split_view_player )
+		if( m_instance || !modules.m_client )
 			return false;
 
-		void** const render_view_slot = view_render_slot( modules.m_client, game::fixes( )->vmt_render_view );
+		const game::fixes_signatures_t* game = game::fixes( );
+		if( !game || !game->split_view_player )
+			return false;
+
+		// where CViewRender draws one slot's view.
+		void** const render_view_slot = view_render_slot( modules.m_client, game->vmt_render_view );
 		if( !render_view_slot )
 			return false;
 
-		const Address split_player = modules.m_client.find( game::fixes( )->split_view_player );
-		const Address local_mask   = split_player ? split_player.operand( game::fixes( )->xref_split_view_local_mask )
-		                                          : Address{ };
-		const Address remote = split_player ? split_player.operand( game::fixes( )->xref_split_view_remote_players )
-		                                    : Address{ };
+		// find the client's split-screen state.
+		const Address split_player = modules.m_client.find( game->split_view_player );
+		const Address local_mask   = split_player.operand( game->xref_split_view_local_mask );
+		const Address remote       = split_player.operand( game->xref_split_view_remote_players );
 
 		if( !modules.m_client.contains( local_mask, sizeof( std::uint32_t ) ) ||
 		    !modules.m_client.contains( remote, 2 * sizeof( std::uint32_t ) ) )
@@ -70,18 +108,20 @@ namespace p2sr {
 		m_remote_players  = remote.as< const std::uint32_t* >( );
 		m_force_user      = commands.find_variable( "in_forceuser" );
 
-		// picture reuse records and redraws the remote rect on the device, in
-		// render-thread order, through the material system's call queue.
+		// picture reuse records and redraws the partner's rect on the device, in render-thread order, through the
+		// material system's call queue.
 		m_material_system = interfaces.material_system( );
+
 		if( m_material_system && device && display ) {
 			if( const sdk::RenderContextRef context{ m_material_system } )
 				m_reuse_supported = context->CallQueueKnown( modules.m_material_system );
 		}
 
+		// a device Reset takes the picture away.
 		if( m_reuse_supported ) {
 			m_device  = device;
 			m_display = display;
-			m_display->add_reset_listener( &ResetListener, this );
+			m_display->add_reset_listener( member_callback< &PartnerView::release_device_resources >, this );
 		}
 
 		m_instance = this;
@@ -98,8 +138,8 @@ namespace p2sr {
 		m_render_view.remove( );
 		m_max_fps.store( 0, std::memory_order_relaxed );
 
-		// queued calls execute on the render thread; let every pending one
-		// finish before its code and the device resources go away.
+		// queued calls execute on the render thread; let every pending one finish, for up to a second, before its code
+		// and the device resources go away.
 		for( int waited = 0; m_pending_calls.load( std::memory_order_acquire ) > 0 && waited < 1000; ++waited )
 			std::this_thread::sleep_for( std::chrono::milliseconds{ 1 } );
 
@@ -107,6 +147,8 @@ namespace p2sr {
 			m_display->remove_reset_listener( this );
 
 		release_device_resources( );
+
+		// forget the game's objects.
 		m_display            = nullptr;
 		m_device             = nullptr;
 		m_material_system    = nullptr;
@@ -126,7 +168,7 @@ namespace p2sr {
 	}
 
 	int PartnerView::view_slot( const sdk::CViewRender* self, const sdk::CViewSetup* view ) const noexcept {
-		if( !self || !view || !m_local_slot_mask || !m_remote_players )
+		if( !self || !view )
 			return -1;
 
 		for( int slot = 0; slot < 2; ++slot )
@@ -136,24 +178,23 @@ namespace p2sr {
 		return -1;
 	}
 
-	// a local split-screen player owns its slot outright; a remote slot is one
-	// the engine filled with a remote (+remote_view) player.
+	// a local split-screen player owns its slot outright; a remote slot is one the engine filled with a remote
+	// (+remote_view) player.
 	bool PartnerView::slot_is_remote( int slot ) const noexcept {
-		return slot >= 0 && slot <= 1 && m_local_slot_mask && m_remote_players &&
-		       ( m_local_slot_mask[ 0 ] & ( 1u << slot ) ) == 0 && m_remote_players[ slot ] != 0;
+		return ( m_local_slot_mask[ 0 ] & ( 1u << slot ) ) == 0 && m_remote_players[ slot ] != 0;
 	}
 
-	// the slot whose picture may be reused: with two local players, the one
-	// in_forceuser does not send input to; otherwise the remote-view slot.
 	int PartnerView::partner_slot( ) const noexcept {
 		if( !m_local_slot_mask || !m_remote_players )
 			return -1;
 
+		// two local players: the one in_forceuser doesn't send input to.
 		if( ( m_local_slot_mask[ 0 ] & 3u ) == 3u ) {
 			const int controlled = m_force_user && m_force_user->GetInt( ) == 1 ? 1 : 0;
 			return 1 - controlled;
 		}
 
+		// otherwise the remote view's slot.
 		for( int slot = 0; slot <= 1; ++slot )
 			if( slot_is_remote( slot ) )
 				return slot;
@@ -170,8 +211,8 @@ namespace p2sr {
 		if( !call )
 			return false;
 
-		// with mat_queue_mode 0 there is no queue and rendering is immediate,
-		// so the device call runs inline at exactly the same point.
+		// with mat_queue_mode 0 there is no queue and rendering is immediate, so the call runs right here, at exactly
+		// the same point.
 		if( sdk::ICallQueue* queue = context->GetCallQueue( ) ) {
 			queue->QueueFunctor( call );
 		}
@@ -198,28 +239,27 @@ namespace p2sr {
 			return;
 		}
 
-		// the device calls copy and redraw the slot's finished picture: the
-		// unscaled rect, which with mat_viewportscale below 1 holds the expanded
-		// scene under the HUD RenderView paints into it.
-		const auto left = static_cast< decltype( RECT::left ) >( view->m_nUnscaledX );
-		const auto top  = static_cast< decltype( RECT::top ) >( view->m_nUnscaledY );
-		const RECT rect{ left, top, left + view->m_nUnscaledWidth, top + view->m_nUnscaledHeight };
-		const bool reusable = instance->reuse_available( ) && rect.right > rect.left && rect.bottom > rect.top;
-
+		// is there a picture of this same place, and when is a new one due?
+		const RECT        rect      = picture_rect( *view );
+		const bool        reusable  = instance->reuse_available( ) && filled( rect );
 		const Qpc::tick_t now       = Qpc::now( );
 		const Qpc::tick_t interval  = reusable ? Qpc::frequency( ) / fps : 0;
 		const bool        same_rect = instance->m_picture_rect_valid &&
 		                       std::memcmp( &instance->m_picture_rect, &rect, sizeof( rect ) ) == 0;
 
-		if( reusable && same_rect && instance->m_picture_ready.load( std::memory_order_acquire ) &&
-		    now - instance->m_last_render < interval && instance->queue_device_call( false, rect ) ) {
+		const bool pictured = reusable && same_rect && instance->m_picture_ready.load( std::memory_order_acquire );
+
+		// not due yet: draw the last picture again.
+		if( pictured && now - instance->m_last_render < interval && instance->queue_device_call( false, rect ) ) {
 			instance->m_reused.fetch_add( 1, std::memory_order_relaxed );
 			return;
 		}
 
+		// render it for real.
 		original( self, view, hud_view, clear_flags, what_to_draw );
 		instance->m_rendered.fetch_add( 1, std::memory_order_relaxed );
 
+		// and keep the picture for the next frames.
 		if( reusable && instance->queue_device_call( true, rect ) ) {
 			instance->m_last_render        = now;
 			instance->m_picture_rect       = rect;
@@ -236,49 +276,53 @@ namespace p2sr {
 		D3DSURFACE_DESC description{ };
 		const bool      ready = back_buffer_is_target( device, description );
 
-		const RECT rect{ std::max< decltype( RECT::left ) >( requested.left, 0 ),
-		                 std::max< decltype( RECT::left ) >( requested.top, 0 ),
-		                 std::min< decltype( RECT::left ) >(
-		                     requested.right, static_cast< decltype( RECT::left ) >( description.Width ) ),
-		                 std::min< decltype( RECT::left ) >(
-		                     requested.bottom, static_cast< decltype( RECT::left ) >( description.Height ) ) };
-		const bool valid_rect = ready && rect.right > rect.left && rect.bottom > rect.top;
-		const UINT width      = valid_rect ? static_cast< UINT >( rect.right - rect.left ) : 0;
-		const UINT height     = valid_rect ? static_cast< UINT >( rect.bottom - rect.top ) : 0;
+		const RECT rect       = clip( requested, description );
+		const bool valid_rect = ready && filled( rect );
 
 		if( save ) {
-			bool                         saved = false;
-			com_ptr< IDirect3DSurface9 > surface;
-
-			// the HUD normally sets the slot's unscaled viewport, which expands a
-			// scaled scene; a slot that drew no HUD still has it pending here.
-			if( valid_rect && m_display )
-				m_display->finish_scaled_view( device, rect );
-
-			if( valid_rect && ensure_picture( device, width, height, description.Format ) &&
-			    SUCCEEDED( m_picture->GetSurfaceLevel( 0, surface.put( ) ) ) && surface ) {
-				// a multisampled back buffer resolves into the single-sample copy.
-				saved = SUCCEEDED(
-				    device->StretchRect( back_buffer( device ).get( ), &rect, surface.get( ), nullptr, D3DTEXF_NONE ) );
-			}
-
+			const bool saved = valid_rect && save_picture( device, rect, description.Format );
 			m_picture_ready.store( saved, std::memory_order_release );
+
+			return;
 		}
-		else if( valid_rect && m_picture && m_picture_ready.load( std::memory_order_acquire ) &&
-		         m_picture_width == width && m_picture_height == height ) {
-			// draw instead of StretchRect: copying into a multisampled back buffer
-			// is not portable D3D9.
+
+		// is there a picture to redraw, of this size?
+		if( !valid_rect || !m_picture || !m_picture_ready.load( std::memory_order_acquire ) )
+			return;
+
+		// drawn instead of copied with StretchRect: copying into a multisampled back buffer is not portable D3D9.
+		if( m_picture_width == width_of( rect ) && m_picture_height == height_of( rect ) )
 			draw_picture( device, rect );
-		}
+	}
+
+	bool PartnerView::save_picture( IDirect3DDevice9* device, const RECT& rect, D3DFORMAT format ) {
+		// the HUD normally sets the slot's unscaled viewport, which expands a scaled scene; a slot that drew no HUD
+		// still has it pending here.
+		if( m_display )
+			m_display->finish_scaled_view( device, rect );
+
+		if( !ensure_picture( device, width_of( rect ), height_of( rect ), format ) )
+			return false;
+
+		com_ptr< IDirect3DSurface9 > surface;
+		if( FAILED( m_picture->GetSurfaceLevel( 0, surface.put( ) ) ) || !surface )
+			return false;
+
+		// a multisampled back buffer resolves into the single-sample copy.
+		return SUCCEEDED(
+		    device->StretchRect( back_buffer( device ).get( ), &rect, surface.get( ), nullptr, D3DTEXF_NONE ) );
 	}
 
 	bool PartnerView::ensure_picture( IDirect3DDevice9* device, UINT width, UINT height, D3DFORMAT format ) {
-		if( m_picture && m_picture_width == width && m_picture_height == height && m_picture_format == format )
+		// does the one we have fit?
+		const bool same_size = m_picture_width == width && m_picture_height == height;
+		if( m_picture && same_size && m_picture_format == format )
 			return true;
 
 		m_picture.reset( );
 		m_picture_ready.store( false, std::memory_order_release );
 
+		// make one that does.
 		if( FAILED( device->CreateTexture( width, height, 1, D3DUSAGE_RENDERTARGET, format, D3DPOOL_DEFAULT,
 		                                   m_picture.put( ), nullptr ) ) ) {
 			m_picture.reset( );
@@ -292,24 +336,27 @@ namespace p2sr {
 		return true;
 	}
 
-	bool PartnerView::draw_picture( IDirect3DDevice9* device, const RECT& rect ) {
+	void PartnerView::draw_picture( IDirect3DDevice9* device, const RECT& rect ) {
+		// remember the device's state, to give it back after the draw.
 		if( !m_state_block && FAILED( device->CreateStateBlock( D3DSBT_ALL, m_state_block.put( ) ) ) ) {
 			m_state_block.reset( );
-			return false;
+			return;
 		}
 
 		if( FAILED( m_state_block->Capture( ) ) )
-			return false;
+			return;
 
 		D3DSURFACE_DESC description{ };
 		if( !back_buffer_description( device, description ) )
-			return false;
+			return;
 
+		// the whole back buffer, without shaders.
 		const D3DVIEWPORT9 viewport{ 0, 0, description.Width, description.Height, 0.0f, 1.0f };
-
 		device->SetViewport( &viewport );
 		device->SetVertexShader( nullptr );
 		device->SetPixelShader( nullptr );
+
+		// the picture's own colours, from the first texture stage alone.
 		device->SetTexture( 0, m_picture.get( ) );
 		device->SetTexture( 1, nullptr );
 		device->SetTextureStageState( 0, D3DTSS_COLOROP, D3DTOP_SELECTARG1 );
@@ -320,6 +367,8 @@ namespace p2sr {
 		device->SetTextureStageState( 0, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE );
 		device->SetTextureStageState( 1, D3DTSS_COLOROP, D3DTOP_DISABLE );
 		device->SetTextureStageState( 1, D3DTSS_ALPHAOP, D3DTOP_DISABLE );
+
+		// written over what is there: no depth, blending, tests, fog or gamma.
 		device->SetRenderState( D3DRS_ZENABLE, FALSE );
 		device->SetRenderState( D3DRS_ZWRITEENABLE, FALSE );
 		device->SetRenderState( D3DRS_ALPHABLENDENABLE, FALSE );
@@ -330,20 +379,24 @@ namespace p2sr {
 		device->SetRenderState( D3DRS_CULLMODE, D3DCULL_NONE );
 		device->SetRenderState( D3DRS_SRGBWRITEENABLE, FALSE );
 		device->SetRenderState( D3DRS_COLORWRITEENABLE, 0x0f );
+
+		// pixel for pixel.
 		device->SetSamplerState( 0, D3DSAMP_SRGBTEXTURE, 0 );
 		device->SetSamplerState( 0, D3DSAMP_MINFILTER, D3DTEXF_POINT );
 		device->SetSamplerState( 0, D3DSAMP_MAGFILTER, D3DTEXF_POINT );
 		device->SetSamplerState( 0, D3DSAMP_MIPFILTER, D3DTEXF_NONE );
 		device->SetSamplerState( 0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP );
 		device->SetSamplerState( 0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP );
-		const bool drawn = draw_screen_quad(
-		    device, screen_quad( static_cast< float >( rect.left ), static_cast< float >( rect.top ),
-		                         static_cast< float >( rect.right ), static_cast< float >( rect.bottom ) ) );
+
+		// one quad over the partner's rect.
+		const auto quad = screen_quad( static_cast< float >( rect.left ), static_cast< float >( rect.top ),
+		                               static_cast< float >( rect.right ), static_cast< float >( rect.bottom ) );
+		draw_screen_quad( device, quad );
 
 		m_state_block->Apply( );
-		return drawn;
 	}
 
+	// also runs inside the device Reset hook, on the thread that owns the device.
 	void PartnerView::release_device_resources( ) noexcept {
 		m_picture_ready.store( false, std::memory_order_release );
 		m_state_block.reset( );
@@ -351,12 +404,6 @@ namespace p2sr {
 		m_picture_width  = 0;
 		m_picture_height = 0;
 		m_picture_format = D3DFMT_UNKNOWN;
-	}
-
-	void PartnerView::ResetListener( void* context ) {
-		// runs inside the device Reset hook, on the thread that owns the device.
-		if( auto* instance = static_cast< PartnerView* >( context ) )
-			instance->release_device_resources( );
 	}
 
 }

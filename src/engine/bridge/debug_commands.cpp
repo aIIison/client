@@ -434,7 +434,7 @@ namespace p2sr {
                               centre.m_z };
 
 		m_world_draw.clear( draw_layer_t::debug );
-		m_world_draw.add_box( draw_layer_t::debug, centre, { 48.0f, 48.0f, 72.0f }, player.m_angles.m_y,
+		m_world_draw.add_box( draw_layer_t::debug, { centre, { 48.0f, 48.0f, 72.0f }, player.m_angles.m_y },
 		                      overlay::accent );
 		m_world_draw.add_line( draw_layer_t::debug, centre, ahead, overlay::text );
 		m_world_draw.add_label( draw_layer_t::debug, ahead, "P2SR 0123", overlay::mint );

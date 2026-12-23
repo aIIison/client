@@ -24,13 +24,18 @@ namespace p2sr::sandbox {
 		bool start( const std::string& badge );
 
 		// the screen's frame, as the game sends it at the menu: the backdrop
-		// fades and the card's verification lines are read (#878).
+		// fades and the card's verification lines are read.
 		void frame( );
 
 	private:
-		static bool play( void* context, const char* path, const char* title );
-		static bool erase( void* context, const char* file );
-		static bool open_folder( void* context, const char* folder );
+		// start's steps.
+		void record_samples( );
+		bool install_screen( );
+
+		// the screen's actions.
+		bool play( const char* path, const char* title );
+		bool erase( const char* file );
+		bool open_folder( const char* folder );
 
 		Ui&                m_ui;
 		Store              m_store;

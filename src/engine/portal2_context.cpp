@@ -20,6 +20,8 @@ namespace p2sr {
 		m_vulkan                               = Module{ names.vulkan_module };
 		m_vstdlib                              = Module{ names.vstdlib_module };
 		m_tier0                                = Module{ names.tier0_module };
+
+		// the client's own module.
 		m_core = Module::containing( reinterpret_cast< const void* >( &find_dxvk_device ) );
 	}
 
@@ -31,6 +33,7 @@ namespace p2sr {
 		const sdk::InterfaceFactory materials{ modules.m_material_system };
 		const sdk::InterfaceFactory surface{ modules.m_surface };
 
+		// one that isn't there stays null.
 		m_cvar            = engine.get< sdk::ICvar >( );
 		m_engine_client   = engine.get< sdk::IVEngineClient >( );
 		m_model_render    = engine.get< sdk::IVModelRender >( );
@@ -68,8 +71,8 @@ namespace p2sr {
 	}
 
 	IDirect3DDevice9* find_dxvk_device( const portal2_modules_t& modules ) noexcept {
-		// the device is there long before the client module that identifies
-		// the game: until then Portal 2's own values are the ones.
+		// the device is there long before the client module that identifies the game: until then Portal 2's own values
+		// are the ones.
 		const game::profile_t*           profile = game::active( );
 		const game::engine_signatures_t& engine  = profile ? *profile->engine : game::portal2_engine_signatures( );
 		if( !engine.dxvk_device )
@@ -79,8 +82,8 @@ namespace p2sr {
 		if( !device_xref )
 			return nullptr;
 
-		// the instruction operand stores the address of the device global, and
-		// that global holds the D3D9 device: two dereferences, never one.
+		// the instruction's operand is the address of the device global, and that global holds the device: two
+		// dereferences, never one.
 		const Address device_global = device_xref.operand( engine.xref_dxvk_device_global );
 		return device_global.to< IDirect3DDevice9* >( );
 	}

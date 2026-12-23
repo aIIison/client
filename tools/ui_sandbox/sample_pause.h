@@ -15,12 +15,12 @@
 // menu open the menu again after a moment, so it stays on screen. Select
 // chamber lists the single player chambers, with the sample chambers'
 // panel (sample_cm.h) beside them, and says which would load. The run badge
-// opens the pre-run check (#611) over a made-up setup with something on
+// opens the pre-run check over a made-up setup with something on
 // every line (--badge all, what --preflight starts with; another --badge
 // state turns on what that badge names), and its fixes clear them;
 // --preflight opens it at the start. --pause swap plays an online coop
 // chamber as the host of a partner on the client, with Swap host offered;
-// --pause swap-off the same before the partner is in the map, greyed (#1379).
+// --pause swap-off the same before the partner is in the map, greyed.
 // Both drive the client's own HostSwap, so the entry says what the game's would.
 namespace p2sr::sandbox {
 	class SamplePause {
@@ -39,17 +39,39 @@ namespace p2sr::sandbox {
 		void frame( );
 
 		// --pause chambers [--chapter n]: Select chamber, on chapter n (the
-		// first when 0; #1113).
+		// first when 0).
 		void show_chambers( std::int32_t chapter ) {
 			m_screen.activate( pause::entry_t::select_chamber );
 			m_screen.show_chapter( chapter );
 		}
 
 	private:
-		static void say( void* context, const char* text );
-		bool        start_preflight( );
-		void        start_swap( bool partner_in_map );
-		void        show_badge( );
+		// start's steps.
+		void read_badge_setup( const std::string& badge, bool preflight );
+		void start_swap( bool partner_in_map );
+		bool install_screen( bool swap );
+		bool start_preflight( );
+		void show_badge( );
+
+		// the menu's actions say what the game would do.
+		void say( const char* text );
+		bool resume( );
+		bool restart( );
+		bool open_settings( );
+		bool exit_map( );
+		void quit( );
+		void set_mode( run_mode_t mode );
+		bool run_going( ) const;
+		bool session_settings( );
+		bool load_chamber( const char* map );
+		void swap_view( coop::swap_view_t& view );
+		bool swap_host( );
+
+		// the pre-run check's actions.
+		void read_setup( preflight::setup_t& setup ) const;
+		bool fix_setup( preflight::fix_t fix, feature_t feature );
+		bool paused( ) const;
+		bool open_preflight( );
 
 		Ui&                    m_ui;
 		Events                 m_events;

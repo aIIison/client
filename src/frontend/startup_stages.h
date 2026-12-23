@@ -9,24 +9,18 @@
 
 namespace p2sr {
 
-	// the engine's start-up stages (docs/re/boot.md): every module of
-	// the game marks each step of its start-up (and of a map load) with
-	// tier0's COM_TimestampedLog( format, ... ), which writes nothing unless
-	// the game runs with -profile. tier0 loads with launcher.dll, after the
-	// client, so the watch catches it as it is mapped and detours the export
-	// before any of its code runs. the boot screen moves its bar and presents
-	// at each stage the game's main thread reaches; a stage on any other
-	// thread is passed on and nothing else. the detour stays for the
-	// session: it formats the message into a stack buffer and hands it to
-	// tier0 as "%s", so tier0 writes what it always did. without the export
-	// or its moved bytes nothing is hooked and problem( ) says why.
+	// tells the boot screen each step of the engine's start-up (docs/re/boot.md). every module of the game
+	// logs its steps with tier0's COM_TimestampedLog( format, ... ), which writes nothing without -profile.
+	// tier0 loads after the client, so the export is detoured as it is mapped, before any of its code runs,
+	// and stays so for the session. tier0 still gets every message. when it can't be hooked, problem( )
+	// says why.
 	class StartupStages {
 	public:
-		// a stage on the main thread: the format string the engine passed
-		// (its static text names the stage; borrowed for the call).
+		// the main thread reached a stage. stage is the format string the engine passed, only good for this
+		// call.
 		using stage_fn_t = void ( * )( void* context, const char* stage );
 
-		// the longest message passed on to tier0 whole.
+		// the longest message tier0 still gets whole.
 		static constexpr std::size_t max_message{ 512 };
 
 		StartupStages( ) = default;
@@ -34,20 +28,19 @@ namespace p2sr {
 		StartupStages( const StartupStages& )            = delete;
 		StartupStages& operator=( const StartupStages& ) = delete;
 
-		// before the engine loads, on the main thread: watches for tier0.
-		// false when the running OS has no values or module loads can't be
-		// watched.
+		// waits for tier0. call it on the main thread, before the engine loads. false when this OS has no
+		// values, or can't report module loads.
 		bool install( );
 		void remove( );
 
-		// null stops the calls. main thread.
+		// null stops the calls. main thread only.
 		void set_listener( stage_fn_t listener, void* context ) noexcept;
 
 		bool hooked( ) const noexcept {
 			return m_detour.installed( );
 		}
 
-		// stages the main thread reached so far.
+		// how many stages the main thread reached so far.
 		std::uint32_t stages( ) const noexcept {
 			return m_stages;
 		}
@@ -65,6 +58,7 @@ namespace p2sr {
 		static void P2SR_CDECL COM_TimestampedLog( const char* format, ... );
 		static void            library_loaded( const char* name, std::uintptr_t base, std::size_t size, void* context );
 
+		// detours the export of the mapped tier0, or sets the problem.
 		void hook( std::uintptr_t tier0 );
 
 		Detour                  m_detour;

@@ -277,7 +277,7 @@ namespace p2sr::tests {
 		}
 
 		// a list variable gains an item once, after what was there (the
-		// Vulkan layer's path and name, #1177).
+		// Vulkan layer's path and name).
 		bool test_environment_list( ) {
 			const char* const name = "P2SR_TEST_ENVIRONMENT_LIST";
 			os::add_environment_list( name, "one" );
@@ -318,7 +318,7 @@ namespace p2sr::tests {
 
 		// a screen keeps presses, clicks, text and the wheel from the game, but
 		// key releases and focus changes still reach it, so the engine lets go
-		// of keys it saw pressed (#288).
+		// of keys it saw pressed.
 		bool test_window_passes_releases( ) {
 			using os::input_kind_t;
 			return os::always_reaches_game( input_kind_t::key_up ) &&

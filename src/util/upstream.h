@@ -7,27 +7,23 @@
 #include <string>
 #include <thread>
 
-// a community data set kept in user data and updated from its GitHub
-// upstream (the trigger sets from portal2-mtriggers, the viewsnap routes
-// from srconfigs). <folder>/base/ holds the converted set and its
-// manifest_file; <folder>/update.json keeps the last check. Each feature
-// installs its shipped set and converts the upstream files its own way;
-// asking GitHub, the daily interval, the download and replacing base/ as a
-// whole live here.
+// a community data set kept in user data and updated from its GitHub upstream: the trigger sets from
+// portal2-mtriggers, the viewsnap routes from srconfigs. each feature installs its shipped set and converts the
+// upstream files its own way; everything else is here. <folder>/base/ holds the converted set and its
+// manifest_file, <folder>/update.json the last check.
 namespace p2sr::upstream {
-	// an upstream commit. commits are ordered by m_committed_at (the
-	// committer date, unix seconds), so an older shipped set never replaces
-	// a newer download.
+	// an upstream commit. commits are ordered by their date, so an older shipped set never replaces a newer
+	// download.
 	struct commit_t {
-		std::string  m_commit;  // 40 hex digits
-		std::int64_t m_committed_at{ };
+		std::string  m_commit;           // 40 hex digits
+		std::int64_t m_committed_at{ };  // the committer date, unix seconds
 	};
 
 	// the commit a base folder holds, kept next to its files.
 	inline constexpr const char* manifest_file{ "upstream.json" };
 
 	// 40 lowercase hex digits, as git names a commit.
-	bool is_commit( const std::string& text ) noexcept;
+	bool valid_commit( const std::string& text ) noexcept;
 
 	// <folder>/manifest_file for repo; false, with out empty, when it is
 	// missing, damaged or names another repo.
@@ -86,18 +82,14 @@ namespace p2sr::upstream {
 		std::string m_problem;     // why the check or the update failed; the installed set is then as it was
 	};
 
-	// a feature's half of update: latest's files fetched (staging is an
-	// empty folder for them) and converted into fresh, a folder that
-	// doesn't exist yet, manifest included. false with the reason.
+	// a feature's half of update: latest's files fetched (staging is an empty folder for them) and converted into
+	// fresh, a folder that doesn't exist yet, manifest included. false with the reason.
 	using convert_fn_t = bool ( * )( const options_t& options, const commit_t& latest, const std::string& staging,
 	                                 const std::string& fresh, std::string& problem );
 
-	// at most once per update_interval (<folder>/update.json keeps the last
-	// check, failed ones too), asks GitHub for repo's latest commit; when it
-	// is later than the one <folder>/base holds, convert makes the new set
-	// beside it and it replaces <folder>/base as a whole. any failure leaves
-	// the installed set as it was. nothing else in folder is read or
-	// written. blocking: call it on a worker.
+	// at most once per update_interval, failed checks included, asks GitHub for repo's latest commit. when it is
+	// later than the one <folder>/base holds, convert makes the new set beside it, and that replaces
+	// <folder>/base as a whole. any failure leaves the installed set as it was. blocking: call it on a worker.
 	bool update( const std::string& folder, const char* repo, convert_fn_t convert, const options_t& options,
 	             result_t& result );
 
@@ -140,6 +132,9 @@ namespace p2sr::upstream {
 		}
 
 	private:
+		// the worker: the install, then the update when one was asked for.
+		void run( install_fn_t install, update_fn_t update_fn );
+
 		std::thread      m_thread;
 		std::atomic_bool m_done{ };
 		std::atomic_bool m_cancel{ };
@@ -147,8 +142,10 @@ namespace p2sr::upstream {
 		result_t         m_update_result;
 		options_t        m_update{ };
 		bool             m_update_asked{ };
-		std::string      m_user_agent;
-		std::string      m_shipped;
-		std::string      m_user_data;
+
+		// what the worker reads, kept here because the caller's may be gone.
+		std::string m_user_agent;
+		std::string m_shipped;
+		std::string m_user_data;
 	};
 }

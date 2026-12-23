@@ -9,17 +9,8 @@
 
 #include <string>
 
-// ui_sandbox --console [output|complete|search|select|drag|tall|short|hover]: the client's console,
-// a bar at the top over a stand-in for the game's frame, showing made-up
-// game output, coloured and developer lines among it. complete types the
-// start of a variable so the completions show; search filters the output;
-// select selects part of the output across lines and part of a typed line;
-// drag does the same through the mouse, feeding a drag into the UI's own
-// input (never the desktop's), and prints what got selected; tall and short
-// drag the bottom edge past its limits the same way and print the height
-// left, and hover rests the mouse on that edge (#1228). Typed commands echo and answer as the game's console would, for
-// the few
-// variables the sample knows.
+// ui_sandbox --console: the client's console, a bar at the top over a stand-in for the game's frame, showing
+// made-up game output. typed commands echo and answer as the game's console would, for the few the sample knows.
 namespace p2sr::sandbox {
 	class SampleConsole {
 	public:
@@ -28,13 +19,20 @@ namespace p2sr::sandbox {
 		SampleConsole( const SampleConsole& )            = delete;
 		SampleConsole& operator=( const SampleConsole& ) = delete;
 
+		// the states: output; complete types the start of a variable so the completions show; search filters the
+		// output; select selects part of the output and of a typed line; drag does the same through the UI's own
+		// input (never the desktop's) and prints what got selected; tall and short drag the bottom edge past its limits
+		// and print the height left; hover rests the mouse on that edge.
 		bool start( const std::string& state );
 
 		// once per frame: the console's frame, and now and then a new line.
 		void frame( );
 
 	private:
-		static void run( void* context, const char* line );
+		bool        install_console( );
+		void        show_state( const std::string& state );
+		ConsoleLog* log( );
+		void        run( const char* line );
 		void        drag( );
 		void        edge( );
 

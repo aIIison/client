@@ -18,105 +18,147 @@
 #include <filesystem>
 #include <string>
 
+// what the game draws through: the UI's render hook, the display adjustments, the bundled DXVK, the client's
+// Vulkan layer and the latency rows.
 namespace p2sr {
 
+	namespace {
+		// what the game's screens said (clicks, keys, typing).
+		void run_ui_events( void*, const frame_event_t& ) {
+			UiBackend::instance( ).run_events( );
+		}
+
+		// the layer stays out of this start: p2sr_status says why, and the probe finds the vendor's latency path
+		// without it.
+		void leave_layer_out( const char* why ) {
+			vulkan_layer( ).set_boot_problem( why );
+			vulkan_layer( ).start_probe( );
+		}
+
+		// under the bundled DXVK, loaded just before, where the loader ignores its environment.
+		void place_layer_under_dxvk( ) {
+			const std::uintptr_t dxvk = os::find_module( os::dxvk_module_name );
+
+			if( !dxvk ) {
+				leave_layer_out( "in a game run as administrator the client's Vulkan layer needs Newer DXVK on" );
+				return;
+			}
+
+			if( !vulkan_layer( ).place_under( dxvk ) )
+				leave_layer_out(
+				    "the client's Vulkan layer couldn't be put under DXVK in a game run as administrator" );
+		}
+	}
+
+	// -- the UI and the display adjustments --
+
 	void GamePart::install_display( ) {
-		// the UI draws through the game's D3D9 device once it exists; the
-		// documents live next to the core in ui/. whether the renderer chain
-		// is right is only known later, so the hook reports that itself.
-		const std::string ui_log =
-		    ( std::filesystem::u8path( m_client->user_data( ) ) / "logs" / "ui.log" ).u8string( );
+		Events& events = m_client->events( );
+
+		// the UI draws through the game's D3D9 device once it exists; the documents live next to the core in ui/.
+		// whether the renderer chain is right is only known later, so the hook reports that itself.
+		const std::filesystem::path user_data = std::filesystem::u8path( m_client->user_data( ) );
+		const std::string           ui_log    = ( user_data / "logs" / "ui.log" ).u8string( );
 
 		m_client->require( m_render.install( m_client->ui_folder( ).c_str( ), ui_log.c_str( ) ),
 		                   "UI unavailable: the render hook couldn't start" );
 
-		// the screens' events (clicks, keys, typing) are raised where the UI
-		// takes input, on the thread that presents, and run here on the game
-		// thread: first of every frame, so the frame's other listeners
-		// already see what they did.
-		m_client->require( m_client->events( ).add_listener< frame_event_t >(
-		                       []( void*, const frame_event_t& ) { UiBackend::instance( ).run_events( ); }, m_client ),
+		// the screens' events (clicks, keys, typing) are raised where the UI takes input, on the thread that
+		// presents, and run here on the game thread: first of every frame, so the frame's other listeners already
+		// see what they did.
+		m_client->require( events.add_listener< frame_event_t >( &run_ui_events, m_client ),
 		                   "the screens don't answer: no room for the UI's frame listener" );
 
-		// the UI draws from the engine's start-up (the boot screen),
-		// but takes the window's input only once the engine runs frames: by
-		// then the engine's and the input system's window handlers are in,
-		// so the UI's goes over them as it always has.
-		m_client->require( m_client->events( ).add_listener< frame_event_t >( &attach_input, m_client ),
+		// the UI draws from the engine's start-up (the boot screen), but takes the window's input only once the
+		// engine runs frames: by then the engine's and the input system's window handlers are in, so the UI's
+		// goes over them as it always has.
+		m_client->require( events.add_listener< frame_event_t >( game_callback< &GamePart::attach_input >, m_client ),
 		                   "the screens take no input: no room for the UI's input listener" );
 
-		// the display adjustments join the render hook once it draws.
-		// the first frame comes before the fixes' (restore_options runs
-		// r_intensity, which this registers).
-		m_client->require( m_client->events( ).add_listener< frame_event_t >( &attach_display, m_client ) &&
-		                       m_client->events( ).add_listener< client_shutdown_event_t >( &remove_display, m_client ),
-		                   "display adjustments unavailable: no room for their listeners" );
+		// the display adjustments join the render hook once it draws. the first frame comes before the fixes'
+		// (restore_options runs r_intensity, which this registers).
+		const bool listens =
+		    events.add_listener< frame_event_t >( game_callback< &GamePart::attach_display >, m_client ) &&
+		    events.add_listener< client_shutdown_event_t >( game_callback< &GamePart::remove_display >, m_client );
+
+		m_client->require( listens, "display adjustments unavailable: no room for their listeners" );
 	}
 
 	// the first frame, once.
-	void GamePart::attach_input( void* context, const frame_event_t& ) {
-		GamePart& self = static_cast< Client* >( context )->game( );
-		self.m_client->events( ).remove_listener< frame_event_t >( &attach_input, context );
-		self.m_render.attach_input( );
+	void GamePart::attach_input( const frame_event_t& ) {
+		m_client->events( ).remove_listener< frame_event_t >( game_callback< &GamePart::attach_input >, m_client );
+		m_render.attach_input( );
 	}
 
-	void GamePart::attach_display( void* context, const frame_event_t& ) {
-		GamePart& self = static_cast< Client* >( context )->game( );
-		if( !self.m_display.installed( ) && !self.m_display.install( self.m_engine.cvar( ) ) ) {
-			self.m_client->events( ).remove_listener< frame_event_t >( &attach_display, context );
-			self.m_client->require( false, "display adjustments unavailable: the console or mat_monitorgamma and "
-			                               "mat_viewportscale weren't found; Brightness, Render scale and Intensity do "
-			                               "nothing under Vulkan" );
-			self.m_fixes.attach_display( nullptr );
+	void GamePart::attach_display( const frame_event_t& ) {
+		// their console part, on the first frame.
+		if( !m_display.installed( ) && !m_display.install( m_engine.cvar( ) ) ) {
+			stop_attaching_display( );
+			display_failed( "display adjustments unavailable: the console or mat_monitorgamma and mat_viewportscale "
+			                "weren't found; Brightness, Render scale and Intensity do nothing under Vulkan" );
 			return;
 		}
 
-		// the render hook finds the device on its own thread; until then, try
-		// again next frame.
-		const render_state_t state = self.m_render.state( );
+		// the render hook finds the device on its own thread; until then, try again next frame.
+		const render_state_t state = m_render.state( );
+
 		if( state == render_state_t::waiting_for_modules || state == render_state_t::waiting_for_device )
 			return;
 
-		self.m_client->events( ).remove_listener< frame_event_t >( &attach_display, context );
+		// their device hooks, tried once.
+		stop_attaching_display( );
+
 		portal2_modules_t modules;
 		modules.refresh( );
-		if( state != render_state_t::drawing || !self.m_display.attach( self.m_render.device( ), modules ) ) {
-			self.m_client->require( false, "display adjustments unavailable: the D3D9 device's SetViewport couldn't be "
-			                               "hooked; Brightness in a window, Render scale and Intensity do nothing" );
-			self.m_fixes.attach_display( nullptr );
+
+		if( state != render_state_t::drawing || !m_display.attach( m_render.device( ), modules ) ) {
+			display_failed( "display adjustments unavailable: the D3D9 device's SetViewport couldn't be hooked; "
+			                "Brightness in a window, Render scale and Intensity do nothing" );
 			return;
 		}
 
-		self.m_render.set_display( &self.m_display );
+		m_render.set_display( &m_display );
 
-		// the performance fixes get its hooks, as p2boost's Plugin hands them
-		// over.
-		self.m_fixes.attach_display( &self.m_display );
-		if( !self.m_display.viewport_commit_found( ) )
-			self.m_client->require(
-			    false,
-			    game::portal2_platform_signatures( ).viewport_commit_skip
-			        ? "display adjustments: shaderapivk's zero-size viewport skip didn't match; with Render scale "
-			          "below 100% a hidden split-screen view may show"
-			        : "display adjustments: shaderapivk's zero-size viewport skip isn't ported to this OS yet; with "
-			          "Render scale below 100% a hidden split-screen view may show" );
+		// the performance fixes get its hooks, as p2boost's Plugin hands them over.
+		m_fixes.attach_display( &m_display );
+
+		if( m_display.viewport_commit_found( ) )
+			return;
+
+		m_client->require(
+		    false, game::portal2_platform_signatures( ).viewport_commit_skip
+		               ? "display adjustments: shaderapivk's zero-size viewport skip didn't match; with Render scale "
+		                 "below 100% a hidden split-screen view may show"
+		               : "display adjustments: shaderapivk's zero-size viewport skip isn't ported to this OS yet; with "
+		                 "Render scale below 100% a hidden split-screen view may show" );
 	}
 
-	void GamePart::remove_display( void* context, const client_shutdown_event_t& ) {
-		GamePart& self = static_cast< Client* >( context )->game( );
-		self.m_fixes.release_display( );
-		self.m_render.set_display( nullptr );
-		self.m_display.remove( );
+	void GamePart::stop_attaching_display( ) {
+		m_client->events( ).remove_listener< frame_event_t >( game_callback< &GamePart::attach_display >, m_client );
 	}
 
-	// the bundled DXVK loads now or not at all: the engine, and the game's
-	// own DXVK with it, loads after the client starts. from here its row says
-	// whether this run renders through it, which the run badge reads; its
-	// setting says what the next start loads. the row stays switchable, and
-	// a failure leaves the game's own DXVK and says why in p2sr_status.
+	// they stay off, and the fixes go on without them.
+	void GamePart::display_failed( const char* why ) {
+		m_client->require( false, why );
+		m_fixes.attach_display( nullptr );
+	}
+
+	void GamePart::remove_display( const client_shutdown_event_t& ) {
+		m_fixes.release_display( );
+		m_render.set_display( nullptr );
+		m_display.remove( );
+	}
+
+	// -- the bundled DXVK --
+
+	// it loads now or not at all: the engine, and the game's own DXVK with it, loads after the client starts. the
+	// row stays switchable, and a failure leaves the game's own DXVK and says why in p2sr_status.
 	void GamePart::install_bundled_dxvk( ) {
 		int&        row = m_client->features( )[ static_cast< std::size_t >( feature_t::newer_dxvk ) ];
 		std::string problem;
+
+		// from here the row says whether this run renders through it, which the run badge reads; its setting says
+		// what the next start loads.
 		row = row && boot::load_bundled_dxvk( Client::core_folder( ), problem ) ? 1 : 0;
 
 		m_client->require( feature_t::newer_dxvk, true, "" );
@@ -124,102 +166,91 @@ namespace p2sr {
 		m_client->require( problem.empty( ), ( "newer_dxvk: " + problem + "; the game's own DXVK runs" ).c_str( ) );
 	}
 
-	// the layer goes into the loader's environment now or not at all: the
-	// renderer makes its Vulkan instance once, at the engine's start. it
-	// loads in every game: a window's vsync and the display times
-	// need it, and it measured free (docs/performance.md). the vendor's
-	// extensions go on the game's device wherever the GPU has them, so the
-	// Video page's NVIDIA Reflex and AMD Anti-Lag 2 rows switch live.
-	// P2SR_NO_VULKAN_LAYER=1 leaves it out (development:
-	// the cost measure, a driver that minds it). where the loader ignores
-	// its environment (a game run as administrator), the layer goes
-	// straight under the bundled DXVK, loaded just before, instead: only one
-	// of the two ways, so it never loads twice.
+	// -- the client's Vulkan layer --
+
+	// it goes in now or not at all: the renderer makes its Vulkan instance once, at the engine's start. it loads in
+	// every game, as a window's vsync and the display times need it, and it measured free (docs/performance.md).
 	void GamePart::install_vulkan_layer( ) {
+		// development: the cost measure, or a driver that minds it.
 		if( os::environment_variable( "P2SR_NO_VULKAN_LAYER" ) == "1" ) {
-			vulkan_layer( ).set_boot_problem(
-			    "the client's Vulkan layer is off for this start (P2SR_NO_VULKAN_LAYER)" );
-			vulkan_layer( ).start_probe( );
+			leave_layer_out( "the client's Vulkan layer is off for this start (P2SR_NO_VULKAN_LAYER)" );
 			return;
 		}
 
-		// P2SR_VULKAN_LAYER_UNDER_DXVK=1 takes that way in any game (tests).
+		// where the loader ignores its environment (a game run as administrator), it goes straight under DXVK
+		// instead: only one of the two ways, so it never loads twice. P2SR_VULKAN_LAYER_UNDER_DXVK=1 takes that
+		// way in any game (tests).
 		if( os::loader_ignores_environment( ) || os::environment_variable( "P2SR_VULKAN_LAYER_UNDER_DXVK" ) == "1" ) {
-			const std::uintptr_t dxvk = os::find_module( os::dxvk_module_name );
-			if( !dxvk ) {
-				vulkan_layer( ).set_boot_problem(
-				    "in a game run as administrator the client's Vulkan layer needs Newer DXVK on" );
-				vulkan_layer( ).start_probe( );
-			} else if( !vulkan_layer( ).place_under( dxvk ) ) {
-				vulkan_layer( ).set_boot_problem(
-				    "the client's Vulkan layer couldn't be put under DXVK in a game run as administrator" );
-				vulkan_layer( ).start_probe( );
-			}
-
+			place_layer_under_dxvk( );
 			return;
 		}
 
+		// the loader's environment: a manifest in the user data folder names the core library.
 		const std::uintptr_t core = os::module_containing( reinterpret_cast< const void* >( &VulkanLayer::negotiate ) );
 		const std::string    path = core ? os::module_path( core ) : std::string{ };
-		std::string          problem;
-		if( path.empty( ) ||
-		    !boot::install_vulkan_layer(
-		        path, ( std::filesystem::u8path( m_client->user_data( ) ) / "vulkan" ).u8string( ), problem ) ) {
-			vulkan_layer( ).set_boot_problem( "the client's Vulkan layer manifest couldn't be written" );
-			vulkan_layer( ).start_probe( );
-		}
+		const std::filesystem::path folder = std::filesystem::u8path( m_client->user_data( ) ) / "vulkan";
+		std::string                 problem;
+
+		if( path.empty( ) || !boot::install_vulkan_layer( path, folder.u8string( ), problem ) )
+			leave_layer_out( "the client's Vulkan layer manifest couldn't be written" );
 	}
 
-	// mat_vsync in a window: the game asks DXVK for immediate
-	// presents in every window and never resets the device for mat_vsync
-	// there, so the layer presents in FIFO while it is on.
-	void GamePart::follow_window_vsync( void* client, const frame_event_t& ) {
-		GamePart& self = static_cast< Client* >( client )->game( );
-		if( !self.m_mat_vsync )
-			self.m_mat_vsync = self.m_engine.find_variable( "mat_vsync" );
-		const present_path_t path = self.m_render.present_path( );
-		vulkan_layer( ).set_window_vsync( self.m_mat_vsync && path.m_known && path.m_windowed &&
-		                                  self.m_mat_vsync->GetInt( ) != 0 );
+	// mat_vsync in a window: the game asks DXVK for immediate presents in every window and never resets the device
+	// for mat_vsync there, so the layer presents in FIFO while it is on.
+	void GamePart::follow_window_vsync( const frame_event_t& ) {
+		if( !m_mat_vsync )
+			m_mat_vsync = m_engine.find_variable( "mat_vsync" );
+
+		const present_path_t path      = m_render.present_path( );
+		const bool           in_window = path.m_known && path.m_windowed;
+
+		vulkan_layer( ).set_window_vsync( m_mat_vsync && in_window && m_mat_vsync->GetInt( ) != 0 );
 	}
 
+	// -- NVIDIA Reflex and AMD Anti-Lag 2 --
+
+	// the vendor's extensions go on the game's device wherever the GPU has them, so the rows switch live.
 	void GamePart::install_latency_rows( ) {
+		Config& config = m_client->config( );
+
+		const bool added = m_latency_rows.add( config ) &&
+		                   config.add_listener( game_callback< &GamePart::follow_latency_rows >, m_client ) &&
+		                   m_client->events( ).add_listener< frame_event_t >(
+		                       game_callback< &GamePart::offer_latency_rows >, m_client );
+
 		m_client->require(
-		    m_latency_rows.add( m_client->config( ) ) &&
-		        m_client->config( ).add_listener( &follow_latency_rows, m_client ) &&
-		        m_client->events( ).add_listener< frame_event_t >( &offer_latency_rows, m_client ),
-		    "NVIDIA Reflex and AMD Anti-Lag 2 rows couldn't be added: Low latency keeps the client's pacing" );
+		    added, "NVIDIA Reflex and AMD Anti-Lag 2 rows couldn't be added: Low latency keeps the client's pacing" );
+
 		choose_latency_path( );
 	}
 
-	// the layer runs the vendor path the rows ask for, where the game's
-	// device has it; Low latency's pacing steps aside meanwhile
-	// (fixes/latency/frame_limiter.h).
+	// the layer runs the vendor path the rows ask for, where the game's device has it; Low latency's pacing steps
+	// aside meanwhile (fixes/latency/frame_limiter.h).
 	void GamePart::choose_latency_path( ) noexcept {
 		vulkan_layer( ).choose( m_latency_rows.chosen( m_client->config( ) ) );
 		vulkan_layer( ).set_boost( m_latency_rows.boost( m_client->config( ) ) );
 	}
 
-	void GamePart::follow_latency_rows( void* client, setting_id_t setting ) {
-		GamePart& self = static_cast< Client* >( client )->game( );
-		if( self.m_latency_rows.owns( setting ) )
-			self.choose_latency_path( );
+	void GamePart::follow_latency_rows( setting_id_t setting ) {
+		if( m_latency_rows.owns( setting ) )
+			choose_latency_path( );
 	}
 
-	// once the vendor path is known (the layer's device, which DXVK makes
-	// at the first Present, or the probe's answer without the layer), or
-	// 600 frames passed without either, only that vendor's row stays. it
-	// changes once, on the game thread, where the settings screen reads it.
-	void GamePart::offer_latency_rows( void* client, const frame_event_t& ) {
-		GamePart& self = static_cast< Client* >( client )->game( );
-		if( self.m_latency_offered )
+	// only the row of the GPU's vendor stays. it changes once, on the game thread, where the settings screen reads it.
+	void GamePart::offer_latency_rows( const frame_event_t& ) {
+		if( m_latency_offered )
 			return;
 
-		latency_path_t have = latency_path_t::client;
-		if( !vulkan_layer( ).offered( have ) && ++self.m_latency_frames < 600 )
+		// is the vendor path known? from the layer's device, which DXVK makes at the first Present, or from the
+		// probe without the layer. after a while the wait is over: neither row stays.
+		constexpr std::uint32_t wait_frames{ 600 };
+		latency_path_t          have = latency_path_t::client;
+
+		if( !vulkan_layer( ).offered( have ) && ++m_latency_frames < wait_frames )
 			return;
 
-		self.m_latency_offered = true;
-		self.m_latency_rows.offer( have );
-		self.choose_latency_path( );
+		m_latency_offered = true;
+		m_latency_rows.offer( have );
+		choose_latency_path( );
 	}
 }

@@ -5,15 +5,24 @@
 #include "store_schema.h"
 #include "text.h"
 
-// the store's worker thread: opening the database, taking the queue batch by
-// batch, and writing what the player's own play brings, on disk first and then
-// in the cache.
+// the store's worker thread: opening the database, taking the queue batch by batch, and writing what the
+// player's own play brings, on disk first and then in the cache.
 
 namespace p2sr {
-	using namespace store_database;
+	using store_database::busy_timeout_ms;
+	using store_database::corrupt_code;
+	using store_database::exec;
+	using store_database::field;
+	using store_database::move_database_aside;
+	using store_database::open_database;
+	using store_database::open_result_t;
+	using store_database::record_recovery;
+	using store_database::Statement;
 
 	void Store::impl_t::run( ) {
+		// open the database, and tell Store::open how that went.
 		const bool ready = start_database( );
+
 		{
 			const std::lock_guard lock{ m_queue_mutex };
 			m_started = true;
@@ -28,6 +37,7 @@ namespace p2sr {
 		}
 
 		for( ;; ) {
+			// take everything that is queued; when told to stop, only once nothing is left.
 			{
 				std::unique_lock lock{ m_queue_mutex };
 				m_wake.wait( lock, [ this ] { return m_stop || !m_pending.empty( ); } );
@@ -40,6 +50,7 @@ namespace p2sr {
 
 			write_batch( );
 
+			// the jobs go back to the pool, without the large data of an import.
 			{
 				const std::lock_guard lock{ m_queue_mutex };
 				m_completed += m_batch.size( );
@@ -57,6 +68,7 @@ namespace p2sr {
 			m_done.notify_all( );
 		}
 
+		// nobody has to wait for us any more.
 		{
 			const std::lock_guard lock{ m_queue_mutex };
 			m_running = false;
@@ -66,6 +78,7 @@ namespace p2sr {
 		close_database( );
 	}
 
+	// opens the database and fills the cache. a corrupt file is moved aside, and a fresh one tried once.
 	bool Store::impl_t::start_database( ) {
 		for( int attempt = 0; attempt < 2; ++attempt ) {
 			const open_result_t result = open_database( m_path, store_schema_version, m_database );
@@ -83,10 +96,12 @@ namespace p2sr {
 				close_database( );
 			}
 
-			const bool corrupt = result == open_result_t::corrupt ||
-			                     ( result == open_result_t::opened && corrupt_code( error ) );
+			// the damage may only show while reading.
+			const bool corrupt = result == open_result_t::corrupt || corrupt_code( error );
+			if( !corrupt || attempt > 0 )
+				return false;
 
-			const std::string moved_to = corrupt && attempt == 0 ? move_database_aside( m_path ) : std::string{ };
+			const std::string moved_to = move_database_aside( m_path );
 			if( moved_to.empty( ) )
 				return false;
 
@@ -96,6 +111,7 @@ namespace p2sr {
 		return false;
 	}
 
+	// the second connection, for cached_response. without it that only finds nothing.
 	void Store::impl_t::open_reader( ) {
 		sqlite3* reader{ };
 		if( sqlite3_open_v2( m_path.c_str( ), &reader, SQLITE_OPEN_READWRITE, nullptr ) != SQLITE_OK ) {
@@ -120,12 +136,16 @@ namespace p2sr {
 		m_database = nullptr;
 	}
 
+	// drops the board responses that are too old to be of use.
 	void Store::impl_t::prune_board_cache( ) {
 		Statement prune{ m_database, "delete from board_cache where fetched_at < ?" };
 		prune.bind( 1, unix_time( ) - board_cache_max_age );
 		prune.run( );
 	}
 
+	// -- taking the queue --
+
+	// writes the whole batch in one transaction.
 	void Store::impl_t::write_batch( ) {
 		const bool transaction = exec( m_database, "begin immediate" ) == SQLITE_OK;
 
@@ -139,6 +159,7 @@ namespace p2sr {
 				exec( m_database, "rollback to job; release job" );
 		}
 
+		// nothing landed: the cache goes back to what the disk has.
 		if( transaction && exec( m_database, "commit" ) != SQLITE_OK ) {
 			exec( m_database, "rollback" );
 			load_cache( );
@@ -174,6 +195,8 @@ namespace p2sr {
 		}
 	}
 
+	// -- sessions and attempts --
+
 	bool Store::impl_t::write_session( const job_t& job ) {
 		Statement insert{ m_database, "insert into sessions ( started_at ) values ( ? )" };
 		insert.bind( 1, job.m_time );
@@ -184,9 +207,11 @@ namespace p2sr {
 		m_session_id    = sqlite3_last_insert_rowid( m_database );
 		m_session_ticks = 0;
 
+		// in the cache every session number starts over.
 		const std::lock_guard lock{ m_cache_mutex };
-		m_cache.m_session    = { job.m_time, 0, 0, 0 };
-		m_cache.m_in_session = true;
+		m_cache.m_session              = { };
+		m_cache.m_session.m_started_at = job.m_time;
+		m_cache.m_in_session           = true;
 
 		for( chamber_t& chamber : m_cache.m_chambers ) {
 			chamber.m_stats.m_session_attempts   = 0;
@@ -197,10 +222,11 @@ namespace p2sr {
 	}
 
 	bool Store::impl_t::write_attempt( const job_t& job ) {
+		// the attempt, then its splits.
 		const attempt_t&  attempt = job.m_attempt;
 		written_attempt_t written{ };
-		written.m_map      = field( attempt.m_map, sizeof( attempt.m_map ) );
-		written.m_category = field( attempt.m_category, sizeof( attempt.m_category ) );
+		written.m_map      = field( attempt.m_map );
+		written.m_category = field( attempt.m_category );
 
 		if( !insert_attempt( job, written ) )
 			return false;
@@ -209,18 +235,18 @@ namespace p2sr {
 		if( !insert_splits( split, written.m_id, job.m_splits.data( ), job.m_split_count ) )
 			return false;
 
-		// practice mode allows anything (noclip, savestates), so its times
-		// never become a PB, a gold, a session best or a history bar.
-		const chamber_t*   chamber     = find_chamber( written.m_map.c_str( ), written.m_category.c_str( ) );
-		const std::int32_t previous_pb = chamber ? chamber->m_stats.m_pb_ticks : no_time;
-		written.m_previous_pb          = previous_pb;
-		written.m_set_at               = attempt.m_started_at + attempt.m_ticks / store_ticks_per_second;
+		// is it a PB? practice mode allows anything (noclip, savestates), so its times never become a PB, a
+		// gold, a session best or a history bar.
+		const chamber_t* chamber = find_chamber( written.m_map.c_str( ), written.m_category.c_str( ) );
+		written.m_previous_pb    = chamber ? chamber->m_stats.m_pb_ticks : no_time;
+		written.m_set_at         = attempt.m_started_at + attempt.m_ticks / store_ticks_per_second;
 
-		written.m_pb = attempt.m_result == attempt_result_t::finished && !attempt.m_practice &&
-		               ( previous_pb == no_time || attempt.m_ticks < previous_pb );
+		const bool counts = attempt.m_result == attempt_result_t::finished && !attempt.m_practice;
+		written.m_pb      = counts && beats( attempt.m_ticks, written.m_previous_pb );
 		if( written.m_pb && !write_pb( written, attempt.m_ticks ) )
 			return false;
 
+		// a reset attempt can have a gold too.
 		if( !attempt.m_practice ) {
 			if( chamber )
 				written.m_golds = chamber->m_golds;
@@ -229,6 +255,7 @@ namespace p2sr {
 				return false;
 		}
 
+		// it is on disk: now the cache.
 		if( m_session_id )
 			m_session_ticks += attempt.m_ticks;
 
@@ -244,6 +271,7 @@ namespace p2sr {
             "insert into attempts ( session_id, map, category, result, ticks, started_at, coop, practice, demo ) "
 		           "values ( ?, ?, ?, ?, ?, ?, ?, ?, ? )" };
 
+		// an attempt outside a session has none.
 		if( m_session_id )
 			insert.bind( 1, m_session_id );
 		else
@@ -252,11 +280,11 @@ namespace p2sr {
 		insert.bind( 2, written.m_map );
 		insert.bind( 3, written.m_category );
 		insert.bind( 4, static_cast< std::int64_t >( attempt.m_result ) );
-		insert.bind( 5, static_cast< std::int64_t >( attempt.m_ticks ) );
+		insert.bind( 5, attempt.m_ticks );
 		insert.bind( 6, attempt.m_started_at );
-		insert.bind( 7, static_cast< std::int64_t >( attempt.m_coop ) );
-		insert.bind( 8, static_cast< std::int64_t >( attempt.m_practice ) );
-		insert.bind( 9, field( attempt.m_demo, sizeof( attempt.m_demo ) ) );
+		insert.bind( 7, attempt.m_coop );
+		insert.bind( 8, attempt.m_practice );
+		insert.bind( 9, field( attempt.m_demo ) );
 
 		if( insert.run( ) != SQLITE_OK )
 			return false;
@@ -270,8 +298,8 @@ namespace p2sr {
 		for( std::size_t index = 0; index < count; ++index ) {
 			insert.bind( 1, attempt_id );
 			insert.bind( 2, static_cast< std::int64_t >( index ) );
-			insert.bind( 3, field( splits[ index ].m_name, sizeof( splits[ index ].m_name ) ) );
-			insert.bind( 4, static_cast< std::int64_t >( splits[ index ].m_ticks ) );
+			insert.bind( 3, field( splits[ index ].m_name ) );
+			insert.bind( 4, splits[ index ].m_ticks );
 
 			if( insert.run( ) != SQLITE_OK )
 				return false;
@@ -281,6 +309,7 @@ namespace p2sr {
 	}
 
 	bool Store::impl_t::write_pb( const written_attempt_t& written, std::int32_t ticks ) {
+		// the chamber's PB points at this attempt.
 		Statement pb{
 		    m_database,
 		    "insert into pbs ( map, category, attempt_id, ticks, set_at ) values ( ?, ?, ?, ?, ? ) on conflict ( "
@@ -289,18 +318,19 @@ namespace p2sr {
 		pb.bind( 1, written.m_map );
 		pb.bind( 2, written.m_category );
 		pb.bind( 3, written.m_id );
-		pb.bind( 4, static_cast< std::int64_t >( ticks ) );
+		pb.bind( 4, ticks );
 		pb.bind( 5, written.m_set_at );
 
 		if( pb.run( ) != SQLITE_OK )
 			return false;
 
+		// and the PB history gets a row.
 		Statement history{ m_database, "insert into pb_history ( map, category, ticks, previous_ticks, set_at, "
 		                               "session_id ) values ( ?, ?, ?, ?, ?, ? )" };
 		history.bind( 1, written.m_map );
 		history.bind( 2, written.m_category );
-		history.bind( 3, static_cast< std::int64_t >( ticks ) );
-		history.bind( 4, static_cast< std::int64_t >( written.m_previous_pb ) );
+		history.bind( 3, ticks );
+		history.bind( 4, written.m_previous_pb );
 		history.bind( 5, written.m_set_at );
 
 		if( m_session_id )
@@ -311,13 +341,12 @@ namespace p2sr {
 		return history.run( ) == SQLITE_OK;
 	}
 
-	// golds are the best segment per split name, from any run-mode
-	// attempt that reached the split, finished or not.
+	// golds are the best segment per split name, from any run-mode attempt that reached the split, finished or
+	// not.
 	bool Store::impl_t::update_golds( const job_t& job, written_attempt_t& written ) {
 		std::vector< split_t >& golds = written.m_golds;
 
-		// a gold this run beat is the player's own from now on, also one
-		// that came from the boards.
+		// a gold this run beat is the player's own from now on, also one that came from the boards.
 		Statement upsert{ m_database,
 		                  "insert into golds ( map, category, name, position, ticks ) values ( ?, ?, ?, ?, ? ) "
 		                  "on conflict ( map, category, name ) do update set ticks = excluded.ticks, source = 0" };
@@ -328,29 +357,32 @@ namespace p2sr {
 		                                        segments.size( ) );
 		for( std::size_t index = 0; index < count; ++index ) {
 			const std::int32_t segment = segments[ index ].m_ticks;
-			const std::string  name    = field( segments[ index ].m_name, sizeof( segments[ index ].m_name ) );
+			const std::string  name    = field( segments[ index ].m_name );
 
+			// is there a gold with this name, as fast or faster?
 			auto gold = std::find_if( golds.begin( ), golds.end( ),
 			                          [ & ]( const split_t& existing ) { return name == existing.m_name; } );
 			if( gold != golds.end( ) && gold->m_ticks <= segment )
 				continue;
 
+			// a new name goes at the end.
 			if( gold == golds.end( ) ) {
 				if( golds.size( ) >= max_store_splits )
 					continue;
 
 				split_t added{ };
-				copy_text( added.m_name, sizeof( added.m_name ), name );
+				copy_text( added.m_name, name );
 				golds.push_back( added );
 				gold = golds.end( ) - 1;
 			}
 
 			gold->m_ticks = segment;
+
 			upsert.bind( 1, written.m_map );
 			upsert.bind( 2, written.m_category );
 			upsert.bind( 3, name );
 			upsert.bind( 4, static_cast< std::int64_t >( gold - golds.begin( ) ) );
-			upsert.bind( 5, static_cast< std::int64_t >( segment ) );
+			upsert.bind( 5, segment );
 
 			if( upsert.run( ) != SQLITE_OK )
 				return false;
@@ -361,6 +393,7 @@ namespace p2sr {
 		return true;
 	}
 
+	// what a written attempt changes in the cache.
 	void Store::impl_t::cache_attempt( const job_t& job, written_attempt_t& written ) {
 		const attempt_t& attempt  = job.m_attempt;
 		const bool       finished = attempt.m_result == attempt_result_t::finished;
@@ -369,6 +402,8 @@ namespace p2sr {
 		const std::lock_guard lock{ m_cache_mutex };
 		chamber_t&            entry = add_chamber( m_cache, written.m_map, written.m_category );
 		chamber_stats_t&      stats = entry.m_stats;
+
+		// the chamber's counts.
 		++stats.m_attempts;
 
 		if( finished )
@@ -376,20 +411,21 @@ namespace p2sr {
 
 		stats.m_last_attempt_at = std::max( stats.m_last_attempt_at, attempt.m_started_at );
 
+		// this session's.
 		if( m_session_id ) {
 			++stats.m_session_attempts;
 			++m_cache.m_session.m_attempts;
 			m_cache.m_session.m_play_seconds = m_session_ticks / store_ticks_per_second;
 		}
 
+		// a time that counts goes into the history, and may be the session's best.
 		if( finished && timed ) {
 			entry.m_history.push_back( attempt.m_ticks );
 
 			if( entry.m_history.size( ) > max_store_history )
 				entry.m_history.erase( entry.m_history.begin( ) );
 
-			if( m_session_id &&
-			    ( stats.m_session_best_ticks == no_time || attempt.m_ticks < stats.m_session_best_ticks ) )
+			if( m_session_id && beats( attempt.m_ticks, stats.m_session_best_ticks ) )
 				stats.m_session_best_ticks = attempt.m_ticks;
 		}
 
@@ -409,9 +445,10 @@ namespace p2sr {
 		chamber.m_pb_splits.assign( job.m_splits.begin( ),
 		                            job.m_splits.begin( ) + static_cast< std::ptrdiff_t >( job.m_split_count ) );
 
+		// it leads both lists of PBs.
 		pb_t record{ };
-		copy_text( record.m_map, sizeof( record.m_map ), written.m_map );
-		copy_text( record.m_category, sizeof( record.m_category ), written.m_category );
+		copy_text( record.m_map, written.m_map );
+		copy_text( record.m_category, written.m_category );
 		record.m_ticks          = job.m_attempt.m_ticks;
 		record.m_previous_ticks = written.m_previous_pb;
 		record.m_set_at         = written.m_set_at;
@@ -427,9 +464,11 @@ namespace p2sr {
 			++m_cache.m_session.m_pbs;
 	}
 
+	// -- demos, board responses and mods --
+
 	bool Store::impl_t::write_demo( const job_t& job ) {
 		const demo_t&     demo = job.m_demo;
-		const std::string file = field( demo.m_file, sizeof( demo.m_file ) );
+		const std::string file = field( demo.m_file );
 		Statement         upsert{
             m_database,
             "insert into demos ( file, map, ticks, recorded_at, pb ) values ( ?, ?, ?, ?, ? ) on conflict ( file ) "
@@ -437,19 +476,21 @@ namespace p2sr {
 		            "pb = "
 		            "excluded.pb" };
 		upsert.bind( 1, file );
-		upsert.bind( 2, field( demo.m_map, sizeof( demo.m_map ) ) );
-		upsert.bind( 3, static_cast< std::int64_t >( demo.m_ticks ) );
+		upsert.bind( 2, field( demo.m_map ) );
+		upsert.bind( 3, demo.m_ticks );
 		upsert.bind( 4, demo.m_recorded_at );
-		upsert.bind( 5, static_cast< std::int64_t >( demo.m_pb ) );
+		upsert.bind( 5, demo.m_pb );
 
 		if( upsert.run( ) != SQLITE_OK )
 			return false;
 
 		const std::lock_guard lock{ m_cache_mutex };
 		erase_demo( file );
+
+		// the cache holds it once, in clean fields.
 		demo_t stored = demo;
-		copy_text( stored.m_file, sizeof( stored.m_file ), file );
-		copy_text( stored.m_map, sizeof( stored.m_map ), field( demo.m_map, sizeof( demo.m_map ) ) );
+		copy_text( stored.m_file, file );
+		copy_text( stored.m_map, field( demo.m_map ) );
 
 		// newest first; among equal times the latest recorded comes first.
 		const auto position =
@@ -461,7 +502,7 @@ namespace p2sr {
 	}
 
 	bool Store::impl_t::write_forget_demo( const job_t& job ) {
-		const std::string file = field( job.m_demo.m_file, sizeof( job.m_demo.m_file ) );
+		const std::string file = field( job.m_demo.m_file );
 		Statement         remove{ m_database, "delete from demos where file = ?" };
 		remove.bind( 1, file );
 
@@ -492,6 +533,7 @@ namespace p2sr {
 	}
 
 	bool Store::impl_t::write_mod_value( const job_t& job ) {
+		// no value: the key goes.
 		if( job.m_erase ) {
 			Statement remove{ m_database, "delete from mod_values where mod_id = ? and key = ?" };
 			remove.bind( 1, job.m_owner );

@@ -8,11 +8,9 @@
 
 namespace p2sr {
 
-	// hide_coop_score: the game's coop score panel
-	// (CHudMultiplayerBasicInfo, the portal and step counts in coop and in
-	// coop demos) never draws. Its draw test is answered with no while the
-	// row is on; off, the game's own test runs again from the next frame.
-	// Only this client's HUD changes. Everything on the game thread.
+	// hide_coop_score: the game's coop score panel (CHudMultiplayerBasicInfo, the portal and step counts in
+	// coop and its demos) never draws while the row is on, as its draw test says no. off, the game's own
+	// test decides again from the next frame. only this client's HUD changes. game thread only.
 	class HideCoopScore {
 	public:
 		HideCoopScore( ) = default;
@@ -20,8 +18,8 @@ namespace p2sr {
 		HideCoopScore( const HideCoopScore& )            = delete;
 		HideCoopScore& operator=( const HideCoopScore& ) = delete;
 
-		// replaces the panel's ShouldDraw slot; false, changing nothing, when
-		// the signature isn't on this OS or doesn't match.
+		// replaces the panel's ShouldDraw slot. false, changing nothing, when the signature isn't on this
+		// OS or doesn't match.
 		bool install( const portal2_modules_t& modules );
 		void remove( );
 

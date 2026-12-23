@@ -8,12 +8,8 @@
 #include <cstdint>
 #include <string>
 
-// ui_sandbox --loading: the client's loading screen over a load of Laser
-// Over Goo that moves through the engine's progress stages, two a second,
-// and starts again at the end; --loading fullgame with a fullgame run's
-// time on it. --boot: the boot screen (#1226) with its bar
-// at one start-up stage. --switching [instant]: a restart's switching
-// screen, the boot screen's look with what the restart switches to.
+// ui_sandbox --loading, --boot and --switching: the client's loading screens. --loading's load of Laser Over Goo
+// moves through the engine's progress stages, two a second, and starts again at the end.
 namespace p2sr::sandbox {
 	class SampleLoading {
 	public:

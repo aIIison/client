@@ -6,20 +6,16 @@ namespace p2sr {
 
 namespace p2sr::game {
 
-	// each hooking area declares its own signature struct in
-	// <area>/<area>_signatures.h and fills it per OS in
-	// <area>/signatures_windows.cpp and <area>/signatures_linux.cpp, so
-	// parallel tasks never edit the same signature file.
+	// each area that hooks has a signature struct of its own in <area>/<area>_signatures.h, filled per OS in
+	// <area>/signatures_windows.cpp and <area>/signatures_linux.cpp, so parallel tasks never edit the same file.
 	struct engine_signatures_t;
 	struct platform_signatures_t;
 	struct fixes_signatures_t;
 	struct frontend_signatures_t;
 
-	// everything the client knows about one supported game: its name and each
-	// area's signatures for the running OS. features read the active game
-	// through game::active( )->area->field, so they never know which game or
-	// OS is running. only Portal 2 ships; another game would be one more
-	// profile_t pointing at its own area structs.
+	// everything the client knows about one supported game: its name and each area's signatures for the running OS.
+	// features read the active one, game::active( )->area->field, so they never know which game or OS is running. only
+	// Portal 2 is there; another game would be one more profile_t with area structs of its own.
 	struct profile_t {
 		const char*                  name;
 		const engine_signatures_t*   engine;
@@ -28,19 +24,17 @@ namespace p2sr::game {
 		const frontend_signatures_t* frontend;
 	};
 
-	// public SDK ABI values that never differ between games.
+	// ClientFrameStage_t values of the public SDK, the same in every game.
 	inline constexpr int frame_stage_net_update_start{ 1 };
 	inline constexpr int frame_stage_net_update_end{ 4 };
-	inline constexpr int paint_mode_ui_panels{ 1 << 0 };
 
-	// identify the running game from the loaded client module and make it
-	// active. returns null when no profile matches.
+	// tells the running game from its loaded client module and makes it active; null when no profile matches.
 	const profile_t* detect( const portal2_modules_t& modules ) noexcept;
 
-	// the active game; null before detect succeeds.
+	// the active game; null until detect( ) finds one.
 	const profile_t* active( ) noexcept;
 
-	// the built-in profiles, for tests and install-time probing.
+	// Portal 2's profile, whether it is the active game or not.
 	const profile_t& portal2( ) noexcept;
 
 }

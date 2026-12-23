@@ -55,7 +55,7 @@ namespace p2sr::tests {
 			const Stack   stack( address );
 
 			return address.add( sizeof( std::uintptr_t ) ).to< std::uintptr_t >( ) == frame[ 1 ] &&
-			       stack.ReturnAddress( ).as< void* >( ) == reinterpret_cast< void* >( &original ) &&
+			       stack.return_address( ).as< void* >( ) == reinterpret_cast< void* >( &original ) &&
 			       stack.arg( 0 ).to< std::uintptr_t >( ) == frame[ 2 ] &&
 			       stack.next( ).as< std::uintptr_t >( ) == frame[ 0 ];
 		}
@@ -438,7 +438,7 @@ namespace p2sr::tests {
 		}
 
 		// a hook and a patch in a module the game unloaded before the client
-		// shuts down, as it does at process exit (#369): removing them writes
+		// shuts down, as it does at process exit: removing them writes
 		// nothing into the gone image and leaves them removed.
 		bool test_remove_after_unload( ) {
 			void* const library = os::load_library( P2SR_TEST_MOD_LIBRARY );

@@ -3,6 +3,8 @@
 #include "console.h"
 #include "text.h"
 
+#include <algorithm>
+
 namespace p2sr {
 
 	EngineModConsole* EngineModConsole::m_instance{ };
@@ -41,11 +43,18 @@ namespace p2sr {
 		return nullptr;
 	}
 
-	bool EngineModConsole::add_command( const char* name, const char* help, command_fn_t callback, void* context ) {
-		if( !name || !name[ 0 ] || !callback || m_registry.find_variable( name ) || find_command( name ) ||
-		    find_cvar( name ) )
+	bool EngineModConsole::available( const char* name ) noexcept {
+		if( !name || !name[ 0 ] )
 			return false;
 
+		return !m_registry.find_variable( name ) && !find_command( name ) && !find_cvar( name );
+	}
+
+	bool EngineModConsole::add_command( const char* name, const char* help, command_fn_t callback, void* context ) {
+		if( !callback || !available( name ) )
+			return false;
+
+		// the engine keeps the pointers to the name and help, which stay where they are while the mod has the command.
 		auto command        = std::make_unique< command_t >( );
 		command->m_name     = name;
 		command->m_help     = help ? help : "";
@@ -72,9 +81,10 @@ namespace p2sr {
 	}
 
 	bool EngineModConsole::add_cvar( const char* name, const char* help, const char* default_value ) {
-		if( !name || !name[ 0 ] || m_registry.find_variable( name ) || find_command( name ) || find_cvar( name ) )
+		if( !available( name ) )
 			return false;
 
+		// the engine keeps the pointers to the name and help, as for a command.
 		auto cvar     = std::make_unique< cvar_t >( );
 		cvar->m_name  = name;
 		cvar->m_help  = help ? help : "";
@@ -120,11 +130,9 @@ namespace p2sr {
 		if( !found )
 			return;
 
-		const char* arguments[ max_arguments ]{ };
+		const char*       arguments[ max_arguments ]{ };
+		const std::size_t count = std::min( static_cast< std::size_t >( command.ArgC( ) ), max_arguments );
 
-		const std::size_t count = static_cast< std::size_t >( command.ArgC( ) ) < max_arguments
-		                              ? static_cast< std::size_t >( command.ArgC( ) )
-		                              : max_arguments;
 		for( std::size_t index = 0; index < count; ++index )
 			arguments[ index ] = command.Arg( static_cast< int >( index ) );
 
@@ -138,9 +146,11 @@ namespace p2sr {
 		if( !cvar )
 			return;
 
+		// "name" = "value" - help.
 		if( command.ArgC( ) < 2 ) {
-			console_print( "\"%s\" = \"%s\"%s%s\n", cvar->m_name.c_str( ), cvar->m_value.c_str( ),
-			               cvar->m_help.empty( ) ? "" : " - ", cvar->m_help.c_str( ) );
+			const char* separator = cvar->m_help.empty( ) ? "" : " - ";
+			console_print( "\"%s\" = \"%s\"%s%s\n", cvar->m_name.c_str( ), cvar->m_value.c_str( ), separator,
+			               cvar->m_help.c_str( ) );
 
 			return;
 		}
