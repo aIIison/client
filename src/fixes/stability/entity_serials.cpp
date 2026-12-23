@@ -158,7 +158,7 @@ namespace p2sr {
 			return;
 
 		// nothing to do costs one load each: no request waits and prevent is off.
-		const auto slot = static_cast< std::int32_t >( handle.m_value & sdk::entity_handle_slot_mask );
+		const auto slot = static_cast< std::int32_t >( handle.m_Index & sdk::entity_handle_slot_mask );
 
 		if( ( self->m_request_count || self->m_prevent.load( std::memory_order_relaxed ) ) &&
 		    slot < sdk::entity_slot_count )

@@ -14,9 +14,9 @@ namespace p2sr {
 	// one alias of the console's list (cmd.cpp's cmdalias_t): the list is
 	// singly linked, newest first; the value ends in a newline.
 	struct cmdalias_t {
-		cmdalias_t* m_next;
-		char        m_name[ 32 ];
-		char*       m_value;
+		cmdalias_t* next;
+		char        name[ 32 ];
+		char*       value;
 	};
 
 	// the game's aliases (docs/re/console.md, "Aliases"), read where

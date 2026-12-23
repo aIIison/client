@@ -106,14 +106,14 @@ namespace p2sr::tests {
 
 			const sdk::KeyValues* system  = sdk::find_key( symbols, tree, "system" );
 			const sdk::KeyValues* network = sdk::find_key( symbols, tree, "SYSTEM/Network" );
-			const bool            shape   = system && system->m_type == sdk::KeyValues::type_none && network &&
-			                   network->m_type == sdk::KeyValues::type_string &&
+			const bool            shape   = system && system->m_iDataType == sdk::KeyValues::type_none && network &&
+			                   network->m_iDataType == sdk::KeyValues::type_string &&
 			                   text_is( sdk::key_name( symbols, tree ), "settings" ) &&
 			                   text_is( sdk::key_name( symbols, network ), "network" ) &&
-			                   sdk::find_key( symbols, system, "access" ) == network->m_peer &&
+			                   sdk::find_key( symbols, system, "access" ) == network->m_pPeer &&
 			                   !sdk::find_key( symbols, tree, "system/nothing" ) &&
-			                   sdk::find_key( symbols, tree, "" ) == tree && tree->m_chain == nullptr &&
-			                   network->m_wide_string == nullptr;
+			                   sdk::find_key( symbols, tree, "" ) == tree && tree->m_pChain == nullptr &&
+			                   network->m_wsValue == nullptr;
 			const bool values = text_is( sdk::key_text( symbols, tree, "game/map" ), "mp_coop_doors" ) &&
 			                    text_is( sdk::key_text( symbols, tree, "options/action" ), "create" ) &&
 			                    text_is( sdk::key_text( symbols, tree, "game", "none" ), "none" ) &&
@@ -123,9 +123,9 @@ namespace p2sr::tests {
 			// case-sensitive one split around it.
 			std::int32_t       case_sensitive{ };
 			const std::int32_t symbol = symbol_table_t::find( &table, "network", false, case_sensitive );
-			const bool         bits =
-			    ( network->m_key & 0xffffff ) == static_cast< std::uint32_t >( symbol ) &&
-			    ( ( network->m_key >> 24 ) | ( static_cast< std::uint32_t >( network->m_key_case_high ) << 8 ) ) >= 300;
+			const bool         bits   = ( network->m_key & 0xffffff ) == static_cast< std::uint32_t >( symbol ) &&
+			                  ( ( network->m_key >> 24 ) |
+			                    ( static_cast< std::uint32_t >( network->m_iKeyNameCaseSensitive2 ) << 8 ) ) >= 300;
 
 			sdk::KeyValuesBuilder bad;
 			const bool            refused =
@@ -151,21 +151,21 @@ namespace p2sr::tests {
 			sdk::KeyValues* count = const_cast< sdk::KeyValues* >( sdk::find_key( symbols, tree, "count" ) );
 			sdk::KeyValues* id    = const_cast< sdk::KeyValues* >( sdk::find_key( symbols, tree, "id" ) );
 			std::uint64_t   value = 0x0186000012345678ull;
-			char*           text  = count->m_string;
-			count->m_type         = sdk::KeyValues::type_int;
-			count->m_value        = 2;
-			count->m_string       = nullptr;
-			id->m_type            = sdk::KeyValues::type_uint64;
-			id->m_string          = reinterpret_cast< char* >( &value );
+			char*           text  = count->m_sValue;
+			count->m_iDataType    = sdk::KeyValues::type_int;
+			count->m_iValue       = 2;
+			count->m_sValue       = nullptr;
+			id->m_iDataType       = sdk::KeyValues::type_uint64;
+			id->m_sValue          = reinterpret_cast< char* >( &value );
 			const bool read       = sdk::key_integer( symbols, tree, "count" ) == 2 &&
 			                  sdk::key_uint64( symbols, tree, "id" ) == value &&
 			                  sdk::key_integer( symbols, tree, "text" ) == 12 &&
 			                  sdk::key_uint64( symbols, tree, "big" ) == 109775241234567890ull &&
 			                  text_is( sdk::key_text( symbols, tree, "count", "-" ), "-" ) &&
-			                  sdk::key_integer( symbols, tree, "missing", 7 ) == 7 && count->m_string == nullptr &&
-			                  count->m_type == sdk::KeyValues::type_int;
-			count->m_string = text;
-			id->m_string    = nullptr;
+			                  sdk::key_integer( symbols, tree, "missing", 7 ) == 7 && count->m_sValue == nullptr &&
+			                  count->m_iDataType == sdk::KeyValues::type_int;
+			count->m_sValue = text;
+			id->m_sValue    = nullptr;
 
 			return read;
 		}
@@ -287,8 +287,8 @@ namespace p2sr::tests {
 			const sdk::KeyValues* update = update_builder.build( symbols, "settings", MatchLobby::cheat_mark_delete );
 			const sdk::KeyValues* game   = update ? sdk::find_key( symbols, update, "delete/game" ) : nullptr;
 			const sdk::KeyValues* named  = game ? sdk::find_key( symbols, game, "sv_cheats" ) : nullptr;
-			const bool            shape  = named && named->m_type == sdk::KeyValues::type_string && !named->m_peer &&
-			                   !game->m_peer && !sdk::find_key( symbols, update, "update" );
+			const bool shape = named && named->m_iDataType == sdk::KeyValues::type_string && !named->m_pPeer &&
+			                   !game->m_pPeer && !sdk::find_key( symbols, update, "update" );
 
 			return found && found_0 && unmarked && shape;
 		}

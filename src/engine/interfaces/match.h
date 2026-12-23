@@ -59,10 +59,10 @@ namespace p2sr::sdk {
 	struct TitleDataFieldsDescription_t {
 		static constexpr std::int32_t single_bit{ 9 };
 
-		const char*  m_name;
-		std::int32_t m_block;
-		std::int32_t m_size;
-		std::int32_t m_offset;
+		const char*  m_szFieldName;
+		std::int32_t m_iTitleDataBlock;
+		std::int32_t m_eDataType;
+		std::int32_t m_numBytesOffset;
 	};
 
 	// IMatchTitle (matchmaking): what the game tells the match framework about itself.

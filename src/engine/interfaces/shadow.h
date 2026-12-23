@@ -47,7 +47,7 @@ namespace p2sr::sdk {
 	using flashlight_node_t = UtlLinkedListElem_t< FlashlightInfo_t >;
 
 	static_assert( offsetof( FlashlightInfo_t, m_MaterialBuckets ) == 0x240, "FlashlightInfo_t ABI changed" );
-	static_assert( offsetof( flashlight_node_t, m_next ) == 0x2f2, "FlashlightInfo_t ABI changed" );
+	static_assert( offsetof( flashlight_node_t, m_Next ) == 0x2f2, "FlashlightInfo_t ABI changed" );
 	static_assert( sizeof( flashlight_node_t ) == 0x300, "FlashlightInfo_t ABI changed" );
 
 	// the engine's CShadowMgr, the fields its flashlight bucket clear reads.

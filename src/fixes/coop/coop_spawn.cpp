@@ -669,7 +669,7 @@ namespace p2sr {
 
 		if( hidden ) {
 			const int written = std::snprintf( m_image_value, sizeof( m_image_value ), "%s",
-			                                   m_paused_image->value_text( ) );
+			                                   m_paused_image->GetString( ) );
 			if( written <= 0 || static_cast< std::size_t >( written ) >= sizeof( m_image_value ) ||
 			    !format_cvar_command( paused_image_cvar, "0", command, sizeof( command ) ) )
 				return;

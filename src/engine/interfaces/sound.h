@@ -110,7 +110,7 @@ namespace p2sr::sdk {
 		std::uint8_t m_flags;
 	};
 
-	static_assert( sizeof( *sound_header_cache_t::entries_t::m_memory ) == 0x18, "sound_header_entry_t ABI changed" );
+	static_assert( sizeof( *sound_header_cache_t::entries_t::m_pMemory ) == 0x18, "sound_header_entry_t ABI changed" );
 	static_assert( offsetof( sound_header_cache_t, m_version ) == 0x44, "sound_header_cache_t ABI changed" );
 	static_assert( offsetof( sound_header_cache_t, m_check ) == 0x50, "sound_header_cache_t ABI changed" );
 	static_assert( offsetof( sound_header_cache_t, m_flags ) == 0x54, "sound_header_cache_t ABI changed" );

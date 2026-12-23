@@ -16,7 +16,7 @@ namespace p2sr {
 	namespace {
 		// the r_flashlightmodels value UpdateProjectedTexture reads.
 		int flashlight_models_value( ConVar* const* parent ) noexcept {
-			return parent && *parent ? ( *parent )->m_integer : 0;
+			return parent && *parent ? ( *parent )->m_nValue : 0;
 		}
 	}
 

@@ -17,29 +17,29 @@ namespace p2sr {
 		if( buckets.m_flush_count == 0 )
 			return false;
 
-		CUtlLinkedList& used     = buckets.m_used_sort_ids;
+		CUtlLinkedList& used     = buckets.m_UsedSortIDs;
 		CUtlLinkedList& elements = buckets.m_elements;
-		auto*           sort_ids = reinterpret_cast< sort_id_node_t* >( used.m_memory );
-		auto*           surfaces = reinterpret_cast< surface_node_t* >( elements.m_memory );
+		auto*           sort_ids = reinterpret_cast< sort_id_node_t* >( used.m_pMemory );
+		auto*           surfaces = reinterpret_cast< surface_node_t* >( elements.m_pMemory );
 
-		for( std::uint16_t used_index = used.m_head; used_index != invalid_list_index;
-		     used_index               = sort_ids[ used_index ].m_next ) {
-			const std::uint16_t sort_id = sort_ids[ used_index ].m_element;
+		for( std::uint16_t used_index = used.m_Head; used_index != invalid_list_index;
+		     used_index               = sort_ids[ used_index ].m_Next ) {
+			const std::uint16_t sort_id = sort_ids[ used_index ].m_Element;
 			for( std::uint16_t element = buckets.m_sort_info[ sort_id ].m_head; element != invalid_list_index; ) {
 				// a free node points at itself and chains through m_next, exactly as
 				// the stock RemoveAll leaves every released multilist element.
 				surface_node_t&     node = surfaces[ element ];
-				const std::uint16_t next = node.m_next;
-				node.m_previous          = element;
-				node.m_next              = elements.m_first_free;
-				elements.m_first_free    = element;
+				const std::uint16_t next = node.m_Next;
+				node.m_Previous          = element;
+				node.m_Next              = elements.m_FirstFree;
+				elements.m_FirstFree     = element;
 				element                  = next;
 			}
 		}
 
-		elements.m_head          = invalid_list_index;
-		elements.m_tail          = invalid_list_index;
-		elements.m_element_count = 0;
+		elements.m_Head         = invalid_list_index;
+		elements.m_Tail         = invalid_list_index;
+		elements.m_ElementCount = 0;
 
 		return true;
 	}
@@ -149,11 +149,11 @@ namespace p2sr {
 			return;
 
 		const bool used_only = instance->enabled( );
-		auto*      states    = reinterpret_cast< sdk::flashlight_node_t* >( manager->m_FlashlightStates.m_memory );
+		auto*      states    = reinterpret_cast< sdk::flashlight_node_t* >( manager->m_FlashlightStates.m_pMemory );
 
-		for( std::uint16_t flashlight = manager->m_FlashlightStates.m_head; flashlight != invalid_list_index;
-		     flashlight               = states[ flashlight ].m_next ) {
-			CMaterialsBuckets& buckets = states[ flashlight ].m_element.m_MaterialBuckets;
+		for( std::uint16_t flashlight = manager->m_FlashlightStates.m_Head; flashlight != invalid_list_index;
+		     flashlight               = states[ flashlight ].m_Next ) {
+			CMaterialsBuckets& buckets = states[ flashlight ].m_Element.m_MaterialBuckets;
 
 			// CMaterialsBuckets::Flush.
 			++buckets.m_flush_count;
@@ -161,7 +161,7 @@ namespace p2sr {
 			if( !used_only || !release_used_surface_elements( buckets ) )
 				instance->m_remove_all_elements( &buckets.m_elements );
 
-			instance->m_remove_all_sort_ids( &buckets.m_used_sort_ids );
+			instance->m_remove_all_sort_ids( &buckets.m_UsedSortIDs );
 		}
 	}
 

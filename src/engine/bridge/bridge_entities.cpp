@@ -171,7 +171,7 @@ namespace p2sr {
 	}
 
 	bool EngineBridge::players_collide( ) const noexcept {
-		return !m_player_avoidance || m_player_avoidance->value_integer( ) == 0;
+		return !m_player_avoidance || m_player_avoidance->GetInt( ) == 0;
 	}
 
 	// a portal's pair and number, a portal gun's pair and a player's weapon

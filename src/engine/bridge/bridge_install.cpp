@@ -171,9 +171,9 @@ namespace p2sr {
 	// come out.
 	void EngineBridge::turn_cloud_config_off( ) {
 		ConVar* cloud = m_commands.find_variable( "cl_cloud_settings" );
-		if( cloud && cloud->m_parent ) {
-			cloud->m_parent->m_integer = 0;
-			cloud->m_parent->m_float   = 0.0f;
+		if( cloud && cloud->m_pParent ) {
+			cloud->m_pParent->m_nValue = 0;
+			cloud->m_pParent->m_fValue = 0.0f;
 		}
 		else {
 			add_problem( "engine bridge: cl_cloud_settings wasn't found; this test run's config may reach the "

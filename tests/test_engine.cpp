@@ -54,9 +54,9 @@ namespace p2sr::tests {
 			static_assert( sdk::ISurface::get_font_tall_slot == 72 );
 			static_assert( sdk::ISurface::get_kerned_char_width_slot == 147 );
 			static_assert( sdk::ISurface::draw_colored_text_slot == 160 );
-			static_assert( sdk::ICvar::register_command_slot == 9 );
-			static_assert( sdk::ICvar::unregister_command_slot == 10 );
-			static_assert( sdk::ICvar::find_command_slot == 13 );
+			static_assert( sdk::ICvar::register_con_command_slot == 9 );
+			static_assert( sdk::ICvar::unregister_con_command_slot == 10 );
+			static_assert( sdk::ICvar::find_command_base_slot == 13 );
 			static_assert( sdk::ICvar::install_global_change_callback_slot == 19 );
 			static_assert( sdk::ICvar::remove_global_change_callback_slot == 20 );
 			static_assert( sizeof( UtlLinkedListElem_t< int > ) == 8 );
@@ -1275,8 +1275,8 @@ namespace p2sr::tests {
 			return video_mode_from_config( view, width, height, windowed, borderless ) && !windowed && !borderless;
 		}
 
-		// a stand-in for the engine's ICvar: slots 9, 10 and 13 (RegisterCommand,
-		// UnregisterCommand, FindCommand) over a list, and listdemo, whose
+		// a stand-in for the engine's ICvar: slots 9, 10 and 13 (RegisterConCommand,
+		// UnregisterConCommand, FindCommandBase) over a list, and listdemo, whose
 		// command VMT the registry borrows.
 		struct fake_cvar_t {
 			void**                                       m_vmt;
@@ -1297,7 +1297,7 @@ namespace p2sr::tests {
 					return &listdemo;
 
 				for( ConCommandBase* command : registered ) {
-					if( std::strcmp( command->m_name, name ) == 0 )
+					if( std::strcmp( command->m_pszName, name ) == 0 )
 						return command;
 				}
 
@@ -1365,12 +1365,12 @@ namespace p2sr::tests {
 
 				// the engine calls the command's callback with its arguments.
 				const fake_command_t hello{ "mymod_hello", "world" };
-				static_cast< ConCommand* >( fake_cvar_t::registered[ 0 ] )->m_callback( hello.command( ) );
+				static_cast< ConCommand* >( fake_cvar_t::registered[ 0 ] )->m_fnCommandCallback( hello.command( ) );
 				ok = ok && calls.m_calls == 1 && calls.m_count == 2 && calls.m_second == "world";
 
 				// the cvar's command sets it; the API reads and sets it too.
 				const fake_command_t speed{ "mymod_speed", "5" };
-				static_cast< ConCommand* >( fake_cvar_t::registered[ 1 ] )->m_callback( speed.command( ) );
+				static_cast< ConCommand* >( fake_cvar_t::registered[ 1 ] )->m_fnCommandCallback( speed.command( ) );
 				ok = ok && console.cvar_text( "mymod_speed" ) &&
 				     std::strcmp( console.cvar_text( "mymod_speed" ), "5" ) == 0 &&
 				     console.set_cvar_text( "mymod_speed", "7" ) &&

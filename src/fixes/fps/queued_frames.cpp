@@ -385,7 +385,7 @@ namespace p2sr {
 		if( m_vprof_enabled && *m_vprof_enabled != 0 )
 			return false;
 
-		int desired = ( *m_queue_mode_cvar )->m_integer;
+		int desired = ( *m_queue_mode_cvar )->m_nValue;
 		if( desired < 0 )
 			desired = materials->default_thread_mode( );
 		sdk::CShaderAPI* shader_api = *m_shader_api;
@@ -487,7 +487,7 @@ namespace p2sr {
 			return nullptr;
 		if( layout.build == build_t::msvc ) {
 			sdk::CJob* job = m_job_construct( memory, functor, nullptr );
-			if( *m_priority_cvar && ( *m_priority_cvar )->m_integer != 0 )
+			if( *m_priority_cvar && ( *m_priority_cvar )->m_nValue != 0 )
 				job->m_flags( ) |= layout.job_flag_queue;
 			return job;
 		}

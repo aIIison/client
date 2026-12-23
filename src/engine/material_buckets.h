@@ -17,7 +17,7 @@ namespace p2sr {
 	// engine CMaterialsBuckets< SurfaceHandle_t >, the per-flashlight list of
 	// world surfaces grouped by material sort id (MaterialBuckets.h).
 	struct CMaterialsBuckets {
-		CUtlLinkedList      m_used_sort_ids;
+		CUtlLinkedList      m_UsedSortIDs;
 		MaterialSortInfo_t* m_sort_info;
 		int                 m_sort_info_allocation_count;
 		int                 m_sort_info_grow_size;
