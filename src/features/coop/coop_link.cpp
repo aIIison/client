@@ -45,6 +45,7 @@ namespace p2sr::coop {
 		       events.add_listener< level_start_event_t >( member_callback< &Link::on_level_start >, this ) &&
 		       events.add_listener< level_end_event_t >( member_callback< &Link::on_level_end >, this ) &&
 		       events.add_listener< coop_level_resume_event_t >( member_callback< &Link::on_coop_resume >, this ) &&
+		       events.add_listener< cm_timer_start_event_t >( member_callback< &Link::on_cm_timer_start >, this ) &&
 		       events.add_listener< timer_start_event_t >( member_callback< &Link::on_timer_start >, this ) &&
 		       events.add_listener< timer_split_event_t >( member_callback< &Link::on_timer_split >, this ) &&
 		       events.add_listener< timer_finish_event_t >( member_callback< &Link::on_timer_finish >, this ) &&
@@ -336,9 +337,7 @@ namespace p2sr::coop {
 		// note what the line says.
 		switch( line.m_kind ) {
 		case sync_kind_t::start:
-			attempt.m_start      = true;
-			attempt.m_start_tick = line.m_tick;
-			m_partner_pb         = line.m_pb_ticks;
+			guest_take_start( line );
 			break;
 
 		case sync_kind_t::split:
@@ -361,6 +360,22 @@ namespace p2sr::coop {
 		guest_advance( );
 
 		return true;
+	}
+
+	// the host's start of the attempt, with the host's PB; a later one moves it.
+	void Link::guest_take_start( const sync_line_t& line ) {
+		// the host's game counts an attempt again from zero only later in it: an earlier start came late.
+		guest_attempt_t& attempt = m_guest;
+		if( attempt.m_start && line.m_tick < attempt.m_start_tick )
+			return;
+
+		attempt.m_start      = true;
+		attempt.m_start_tick = line.m_tick;
+		m_partner_pb         = line.m_pb_ticks;
+
+		// the attempt runs already: its time goes on from there.
+		if( attempt.m_start_applied )
+			m_sources.m_timer->follow_new_start( line.m_tick );
 	}
 
 	// one split of the host's, with the host's PB there.
@@ -489,6 +504,18 @@ namespace p2sr::coop {
 		// level stays.
 		if( m_guest.m_start_applied )
 			m_guest.m_closed = true;
+	}
+
+	void Link::on_cm_timer_start( const cm_timer_start_event_t& event ) {
+		// a new attempt comes with the timer's own start (on_timer_start); only a running one can move.
+		host_attempt_t& host = m_host;
+		if( m_role != coop_role_t::host || !host.m_running || event.m_tick == host.m_start_tick )
+			return;
+
+		// a coop start clears the game's count about a second after it began: the same attempt, from zero.
+		host.m_start_tick = event.m_tick;
+		host.m_start_sent = false;
+		host_flush( );
 	}
 
 	void Link::on_timer_start( const timer_start_event_t& event ) {

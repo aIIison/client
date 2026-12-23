@@ -220,6 +220,10 @@ spaces and `{}()':`. Every line fits `max_coop_line`.
   its local splits; from then on the guest's own split triggers don't split, and its own finish
   (its `ScoreboardTempUpdate`, which comes before the host's stop on the same reliable stream)
   is shown but held until the host's stop or the level's end (`Timer::follow_*`).
+- **A second `start` with the same attempt number** moves the running attempt's start. The game's statistic
+  counts from the first player on and is cleared at the coop start ("The run's start"), so in a hidden Doors
+  run the host's timer started at tick 156 and again at 218. Without the second line the guest's running time
+  was about a second ahead until the finish. An older guest ignores it.
 - The host sends nothing for an attempt until its guest is known; a guest known only mid-attempt
   gets the start with the next line while the attempt still runs, and an attempt whose start
   never went out stays the guest's own.
