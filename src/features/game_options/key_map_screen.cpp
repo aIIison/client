@@ -255,22 +255,23 @@ namespace p2sr::game_options {
 		m_ui->dirty_all( m_handle );
 	}
 
+	// whether one of the listed actions is on the key: what the search found.
+	bool KeyMapScreen::listed_on( std::int32_t code ) const {
+		for( const map_action_t& action : m_actions ) {
+			if( std::find( action.m_keys.begin( ), action.m_keys.end( ), code ) != action.m_keys.end( ) )
+				return true;
+		}
+
+		return false;
+	}
+
 	void KeyMapScreen::publish_board( ) {
-		// what the search found.
-		const auto found = [ this ]( std::int32_t code ) {
-			const auto does = [ code ]( const map_action_t& action ) {
-				return std::find( action.m_keys.begin( ), action.m_keys.end( ), code ) != action.m_keys.end( );
-			};
-
-			return std::any_of( m_actions.begin( ), m_actions.end( ), does );
-		};
-
 		for( std::size_t index = 0; index < m_board.size( ); ++index ) {
 			key_view_t& key    = m_keys[ index ];
 			const bool  turned = key.m_turned;
 
 			show_face( m_map, m_board[ index ], place( ), key );
-			key.m_dimmed = m_action_query[ 0 ] && !found( m_board[ index ].m_code );
+			key.m_dimmed = m_action_query[ 0 ] && !listed_on( m_board[ index ].m_code );
 
 			// it does something else now, and not because another place shows.
 			if( key.m_turned != turned && m_shown_place == m_place )

@@ -453,14 +453,18 @@ namespace p2sr::game_options {
 	}
 
 	namespace {
+		// by its name, or by the whole name of a key it is on.
 		bool found_by( const map_action_t& action, const char* query ) {
-			const auto on_key = [ query ]( std::int32_t code ) {
-				const char* const name = settings::key_display_name( code );
-				return name && equal_without_case( name, query );
-			};
+			if( contains_without_case( action.m_name.m_label.c_str( ), query ) )
+				return true;
 
-			return contains_without_case( action.m_name.m_label.c_str( ), query ) ||
-			       std::any_of( action.m_keys.begin( ), action.m_keys.end( ), on_key );
+			for( const std::int32_t code : action.m_keys ) {
+				const char* const name = settings::key_display_name( code );
+				if( name && equal_without_case( name, query ) )
+					return true;
+			}
+
+			return false;
 		}
 	}
 

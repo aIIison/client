@@ -158,6 +158,7 @@ namespace p2sr::game_options {
 		void        choose( std::size_t index );
 		std::size_t board_index( std::int32_t code ) const noexcept;
 		void        publish_board( );
+		bool        listed_on( std::int32_t code ) const;
 
 		// whether an action can go on the chosen key: there is one, and the game doesn't keep it for its menu.
 		bool takes_action( ) const noexcept;
