@@ -1,5 +1,6 @@
 #pragma once
 
+#include "abi.h"
 #include "module.h"
 
 #include <cstdint>
@@ -38,8 +39,13 @@ namespace p2sr {
 	// to the debugger (os::debug_print).
 	void console_connect( const Module& tier0 ) noexcept;
 
-	// prints what other threads printed meanwhile. it waits until then because tier0's spew interleaves when two
-	// threads print. does nothing off the main thread.
+	// the same with the function that prints given, tier0's Msg or a test's; null leaves only the debugger.
+	using msg_fn_t = void( P2SR_CDECL* )( const char*, ... );
+	void console_connect( msg_fn_t msg ) noexcept;
+
+	// prints what other threads printed meanwhile; the bridge calls it at the start of every frame. it waits until then
+	// because tier0's spew interleaves when two threads print. one flag read while nothing waits, and nothing at all
+	// off the main thread.
 	void console_flush( );
 
 }
