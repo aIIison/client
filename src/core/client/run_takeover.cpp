@@ -1,14 +1,18 @@
 #include "run_part.h"
 
+#include "console.h"
 #include "coop_part.h"
 #include "feature_table.h"
 #include "game_part.h"
 #include "hud_part.h"
 #include "menus_part.h"
 #include "part_callbacks.h"
+#include "practice/practice.h"
+#include "savestates/savestates.h"
 #include "settings/session_rows.h"
 #include "settings_part.h"
 #include "tools_part.h"
+#include "ui.h"
 
 #include <array>
 #include <cstdint>
@@ -39,6 +43,18 @@ namespace p2sr {
 		sources.m_cheats_on = run_callback< &RunPart::cheats_for_takeover >;
 		sources.m_can_cover = run_callback< &RunPart::can_cover_takeover >;
 
+		// its lead-in, kept for the retries.
+		sources.m_can_keep = []( void* client ) {
+			return !static_cast< Client* >( client )->tools( ).instant_problem( );
+		};
+		sources.m_keep = []( void* client ) {
+			return static_cast< Client* >( client )->run( ).request_lead_in( false );
+		};
+		sources.m_load = []( void* client ) {
+			return static_cast< Client* >( client )->run( ).request_lead_in( true );
+		};
+		sources.m_drop = []( void* ) { savestates::drop( savestates::lead_in_slot ); };
+
 		// what it follows, and the run.
 		sources.m_events       = &m_client->events( );
 		sources.m_config       = &m_client->config( );
@@ -50,6 +66,7 @@ namespace p2sr {
 
 		// what it asks of the client.
 		sources.m_restart = run_callback< &RunPart::restart_for_takeover >;
+		sources.m_fade_in = member_callback< &Client::ui, &Ui::fade_in_picture >;
 		sources.m_show    = hud_callback< &HudPart::m_takeover_hud, &takeover::TakeoverHud::show >;
 		sources.m_changed = run_callback< &RunPart::show_takeover_state >;
 		sources.m_toast   = &show_toast< toast_t::info >;
@@ -119,6 +136,48 @@ namespace p2sr {
 	// the cover is part of the HUD, which the player may have switched off.
 	bool RunPart::can_cover_takeover( ) const {
 		return m_client->hud( ).m_takeover_hud.installed( ) && m_client->feature_active( feature_t::hud );
+	}
+
+	// at the start of a later frame, as the player's own savestates.
+	bool RunPart::request_lead_in( bool load ) {
+		GamePart&            game      = m_client->game( );
+		const savestate_op_t operation = load ? savestate_op_t::load : savestate_op_t::save;
+
+		if( !game.m_engine.request_savestate( operation, savestates::lead_in_slot,
+		                                      run_callback< &RunPart::lead_in_done >, m_client ) )
+			return false;
+
+		// the multicore fix leaves the render mode alone until it is done.
+		game.m_fixes.hold_render_threading( true );
+		return true;
+	}
+
+	void RunPart::lead_in_done( const savestate_done_t& result ) {
+		const bool load = result.m_op == savestate_op_t::load;
+
+		m_client->tools( ).savestate_ran( load && result.m_ok );
+
+		if( result.m_ok )
+			console_detail( "[p2sr] takeover: the lead-in %s in %.0f ms (%u MB)\n", load ? "loaded" : "was kept",
+			                result.m_ms, static_cast< unsigned >( result.m_bytes >> 20 ) );
+
+		// the takeover hears of the level's end itself.
+		if( result.m_level_gone )
+			return;
+
+		// the timer, the split triggers and the place on the route line go with it.
+		practice::Practice& practice = m_client->tools( ).m_practice_tools;
+
+		if( load && result.m_ok )
+			practice.bring_back( m_lead_in_attempt );
+		else if( result.m_ok )
+			practice.keep_with_savestate( m_lead_in_attempt );
+
+		// and the run follows.
+		if( load )
+			m_takeover.loaded( result.m_ok, result.m_error );
+		else
+			m_takeover.kept( result.m_ok, result.m_error );
 	}
 
 	// the section's button is Stop while it is on, and Run mode has none. setting it lays the rows out again, with the

@@ -65,7 +65,13 @@ namespace p2sr::tests {
 			bool         m_cheats{ true };
 			bool         m_hud{ true };
 			bool         m_can_restart{ true };
-			std::int64_t m_life{ };  // the player's m_lifeState: 0 is alive
+			bool         m_savestates{ };   // it has them
+			bool         m_memory{ true };  // one fits
+			bool         m_loads{ true };   // and loads again
+			std::int64_t m_life{ };         // the player's m_lifeState: 0 is alive
+			std::int64_t m_damage{ 2 };     // their m_takedamage: at 0 nothing hurts them
+
+			std::int32_t m_hurried_ticks{ 2 };  // the ticks of a frame at ten times the speed
 
 			// what it was asked for.
 			std::vector< std::string > m_commands;
@@ -75,6 +81,19 @@ namespace p2sr::tests {
 			vector_t                   m_player{ };
 			vector_t                   m_view{ };
 			takeover_view_t            m_shown{ };
+
+			// the savestate, and the frames until the one asked for is made or loaded.
+			struct kept_t {
+				bool         m_there{ };
+				std::int32_t m_tick{ };
+				vector_t     m_player{ };
+				std::int64_t m_damage{ };
+			};
+			kept_t       m_kept{ };
+			std::int32_t m_wait{ };
+			bool         m_loading{ };
+			std::int32_t m_made{ };
+			std::int32_t m_loaded{ };
 
 			Takeover m_takeover;
 
@@ -140,8 +159,15 @@ namespace p2sr::tests {
 			}
 
 			static bool field( void* context, std::int32_t, const char* name, std::int64_t& value ) {
-				value = of( context ).m_life;
-				return std::strcmp( name, "m_lifeState" ) == 0;
+				const bool damage = std::strcmp( name, "m_takedamage" ) == 0;
+				value             = damage ? of( context ).m_damage : of( context ).m_life;
+
+				return damage || std::strcmp( name, "m_lifeState" ) == 0;
+			}
+
+			static bool set_damage( void* context, std::int32_t, std::uint8_t damage ) {
+				of( context ).m_damage = damage;
+				return true;
 			}
 
 			static bool cheats_on( void* context ) {
@@ -157,6 +183,34 @@ namespace p2sr::tests {
 				return of( context ).m_can_restart;
 			}
 
+			bool ask_for_savestate( bool load ) {
+				if( m_wait > 0 )
+					return false;
+
+				m_wait    = 4;
+				m_loading = load;
+				return true;
+			}
+
+			void make_savestate( ) {
+				m_kept = { m_memory, m_state.m_tick, m_player, m_damage };
+				m_made += m_memory ? 1 : 0;
+				m_takeover.kept( m_memory, "no memory" );
+			}
+
+			void load_savestate( ) {
+				const bool worked = m_kept.m_there && m_loads;
+
+				if( worked ) {
+					m_state.m_tick = m_kept.m_tick;
+					m_player       = m_kept.m_player;
+					m_damage       = m_kept.m_damage;
+					++m_loaded;
+				}
+
+				m_takeover.loaded( worked, "it is gone" );
+			}
+
 			bool install( ) {
 				takeover::takeover_sources_t sources{ };
 				sources.m_events = &m_events;
@@ -170,6 +224,7 @@ namespace p2sr::tests {
 				sources.m_replay.m_set_view   = &set_view;
 				sources.m_replay.m_run        = &run;
 				sources.m_replay.m_field      = &field;
+				sources.m_replay.m_set_damage = &set_damage;
 
 				sources.m_player          = &player;
 				sources.m_timer_ticks     = []( void* ) { return -1; };
@@ -182,6 +237,12 @@ namespace p2sr::tests {
 				sources.m_run_revision = []( void* context ) { return of( context ).m_revision; };
 				sources.m_user_data    = m_folder.path( );
 				sources.m_game_root    = [] { return std::string{ }; };
+
+				sources.m_can_keep = []( void* context ) { return of( context ).m_savestates; };
+				sources.m_keep     = []( void* context ) { return of( context ).ask_for_savestate( false ); };
+				sources.m_load     = []( void* context ) { return of( context ).ask_for_savestate( true ); };
+				sources.m_drop     = []( void* context ) { of( context ).m_kept.m_there = false; };
+				sources.m_fade_in  = []( void* ) {};
 
 				sources.m_restart = &restart;
 				sources.m_show    = []( void* context, const takeover_view_t& view ) { of( context ).m_shown = view; };
@@ -201,9 +262,17 @@ namespace p2sr::tests {
 
 			// -- what the game does --
 
-			// two server ticks a frame, as in single player.
+			// two server ticks a frame, as in single player, or as many as a hurried one takes.
 			void frame( ) {
-				m_state.m_tick += 2;
+				// a savestate runs at the start of one.
+				if( m_wait > 0 && --m_wait == 0 ) {
+					if( m_loading )
+						load_savestate( );
+					else
+						make_savestate( );
+				}
+
+				m_state.m_tick += ran( "host_timescale 10" ) ? m_hurried_ticks : 2;
 				m_events.dispatch( frame_event_t{ 0, 2.0f / ticks_per_second, &m_state } );
 			}
 
@@ -224,6 +293,38 @@ namespace p2sr::tests {
 				}
 
 				return m_restarts != before;
+			}
+
+			void restart_level( ) {
+				m_events.dispatch( level_end_event_t{ chamber, m_state.m_tick } );
+				start_level( chamber );
+			}
+
+			// a takeover at the Exit split, played up to the handover, in a game with savestates.
+			bool take_over_with_savestates( ) {
+				m_savestates = true;
+
+				if( !install( ) )
+					return false;
+
+				m_takeover.start( );
+
+				if( !wait_for_restart( ) || !pick( "Exit" ) )
+					return false;
+
+				start_level( chamber );
+				return play_to_handover( );
+			}
+
+			// the Take over key again, and the frames until the lead-in is back.
+			bool retry( ) {
+				const std::int32_t before = m_loaded;
+				m_takeover.press( );
+
+				for( int frames = 0; frames < 6 && m_loaded == before; ++frames )
+					frame( );
+
+				return m_loaded == before + 1 && m_driven;
 			}
 
 			// the run plays until the player has the controls; false when they never get them.
@@ -297,7 +398,7 @@ namespace p2sr::tests {
 
 			const std::int32_t left = game.m_shown.m_ticks;
 
-			if( !game.ran( "host_timescale 0.5" ) || !game.m_shown.m_line || left < 60 || left > 80 ||
+			if( !game.ran( "host_timescale 0.5" ) || !game.m_shown.m_line || left < 80 || left > 100 ||
 			    std::strcmp( game.m_shown.m_name, "Exit" ) != 0 )
 				return false;
 
@@ -506,6 +607,176 @@ namespace p2sr::tests {
 			return game.wait_for_restart( ) && !game.m_takeover.on( ) && game.said( "couldn't restart" );
 		}
 
+		// a retry goes on from the lead-in, which is kept once, covered, and lands on the same tick and place.
+		bool test_retries( ) {
+			game_t game;
+
+			if( !game.take_over_with_savestates( ) || game.m_made != 1 || !game.m_kept.m_there )
+				return false;
+
+			const vector_t     place = game.m_player;
+			const std::int32_t tick  = game.m_state.m_tick;
+
+			for( std::int32_t tries = 1; tries <= 50; ++tries ) {
+				// the player goes somewhere else.
+				game.m_player = { };
+				game.frame( );
+
+				// nothing hurts them while the run plays.
+				if( !game.retry( ) || game.m_shown.m_covered || game.m_shown.m_tries != tries || game.m_damage != 0 )
+					return false;
+
+				if( !game.play_to_handover( ) || game.m_state.m_tick != tick || game.m_player.m_x != place.m_x )
+					return false;
+
+				if( game.m_damage != 2 )
+					return false;
+			}
+
+			// the chamber never loaded for one.
+			return game.m_restarts == 1 && game.m_made == 1;
+		}
+
+		// the savestate is made behind the cover.
+		bool test_kept_covered( ) {
+			game_t game;
+			game.m_savestates = true;
+
+			if( !game.install( ) )
+				return false;
+
+			game.m_takeover.start( );
+
+			if( !game.wait_for_restart( ) || !game.pick( "Exit" ) )
+				return false;
+
+			game.start_level( chamber );
+
+			while( game.m_driven && game.m_made == 0 ) {
+				if( !game.m_shown.m_covered )
+					return false;
+
+				game.frame( );
+			}
+
+			return game.m_shown.m_line && game.ran( "host_timescale 0.5" );
+		}
+
+		// on a slow computer, whose hurried frame would run past the point, the player still gets the lead-in.
+		bool test_slow_computer( ) {
+			game_t game;
+			game.m_hurried_ticks = 70;
+
+			if( !game.take_over_with_savestates( ) || !near( game.m_player, 200.0f ) )
+				return false;
+
+			return game.m_made == 1 && game.retry( ) && game.m_shown.m_ticks > 60;
+		}
+
+		// another point or lead-in, the level's end and Stop each let go of it: the next one is made anew.
+		bool test_new_savestates( ) {
+			game_t game;
+
+			if( !game.take_over_with_savestates( ) )
+				return false;
+
+			// another lead-in: the chamber loads, and that one is kept.
+			game.m_config.set_decimal( game.m_config.find( takeover::lead_in_setting ), 0.5 );
+			game.m_takeover.press( );
+			game.restart_level( );
+
+			if( game.m_restarts != 2 || !game.play_to_handover( ) || game.m_made != 2 || !game.retry( ) )
+				return false;
+
+			// another point, while the lead-in plays.
+			if( !game.pick( "Door" ) || game.m_takeover.retry( ) )
+				return false;
+
+			game.restart_level( );
+
+			if( !game.play_to_handover( ) || game.m_made != 3 )
+				return false;
+
+			// the level's end, and Stop.
+			game.m_events.dispatch( level_end_event_t{ chamber, game.m_state.m_tick } );
+
+			if( game.m_kept.m_there )
+				return false;
+
+			game.start_level( chamber );
+
+			if( !game.play_to_handover( ) || !game.m_kept.m_there )
+				return false;
+
+			game.m_takeover.stop( );
+			return !game.m_kept.m_there && !game.m_takeover.retry( );
+		}
+
+		// without memory it says so once, and a retry loads the chamber; so does one whose savestate doesn't load.
+		bool test_no_savestate( ) {
+			game_t game;
+			game.m_memory = false;
+
+			if( !game.take_over_with_savestates( ) || !game.said( "no memory" ) )
+				return false;
+
+			game.m_takeover.press( );
+			game.restart_level( );
+
+			if( game.m_restarts != 2 || !game.play_to_handover( ) || game.m_toasts.size( ) != 1 )
+				return false;
+
+			game_t broken;
+			broken.m_loads = false;
+
+			if( !broken.take_over_with_savestates( ) )
+				return false;
+
+			broken.m_takeover.press( );
+
+			for( int frames = 0; frames < 6; ++frames )
+				broken.frame( );
+
+			broken.restart_level( );
+			return broken.m_restarts == 2 && broken.play_to_handover( );
+		}
+
+		// stopped while its lead-in loads: nothing plays the player any more.
+		bool test_stopped_loading( ) {
+			game_t game;
+
+			if( !game.take_over_with_savestates( ) )
+				return false;
+
+			game.m_takeover.press( );
+			game.m_takeover.stop( );
+
+			for( int frames = 0; frames < 6; ++frames )
+				game.frame( );
+
+			return game.m_loaded == 0 && !game.m_driven && !game.m_takeover.on( );
+		}
+
+		// the best finish from the point, against the run's time.
+		bool test_best_gap( ) {
+			game_t game;
+
+			if( !game.take_over_with_savestates( ) )
+				return false;
+
+			for( const std::int32_t ticks : { run_ticks + 20, run_ticks - 5, run_ticks + 3 } ) {
+				timer_finish_event_t finish{ };
+				finish.m_timer = timer_kind_t::challenge_mode;
+				finish.m_ticks = ticks;
+				game.m_events.dispatch( finish );
+
+				if( !game.retry( ) || !game.play_to_handover( ) )
+					return false;
+			}
+
+			return game.retry( ) && game.m_shown.m_tries == 4 && game.m_shown.m_best_gap == -5;
+		}
+
 		// a run that can't be played says why, and nothing restarts.
 		bool refuses( const char* why, void ( *change )( game_t& game ) ) {
 			game_t game;
@@ -566,6 +837,13 @@ namespace p2sr::tests {
 		    { "takeover late challenge mode", test_late_challenge_mode },
 		    { "takeover uncovered", test_uncovered },
 		    { "takeover without a restart", test_no_restart },
+		    { "takeover retries", test_retries },
+		    { "takeover kept covered", test_kept_covered },
+		    { "takeover on a slow computer", test_slow_computer },
+		    { "takeover new savestates", test_new_savestates },
+		    { "takeover without a savestate", test_no_savestate },
+		    { "takeover stopped loading", test_stopped_loading },
+		    { "takeover best gap", test_best_gap },
 		    { "takeover problems", test_problems },
 		    { "takeover after a download", test_download },
 		};

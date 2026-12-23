@@ -19,8 +19,9 @@ namespace p2sr::takeover {
 		constexpr const char*  hurry_command{ "host_timescale 10" };
 		constexpr std::int32_t worth_hurrying{ static_cast< std::int32_t >( ticks_per_second ) };
 
-		// the cover starts to fade out this long before the lead-in, so all of that is in view.
-		constexpr std::int32_t uncover_ticks{ static_cast< std::int32_t >( ticks_per_second ) / 4 };
+		// the run is back at the game's own speed this long before the lead-in: a savestate is made meanwhile, and the
+		// cover fades, so all of the lead-in is in view.
+		constexpr std::int32_t settle_ticks{ static_cast< std::int32_t >( ticks_per_second ) / 2 };
 
 		// a map command may set challenge mode only once the level runs: by this far into the run it has.
 		constexpr std::int32_t challenge_ticks{ static_cast< std::int32_t >( ticks_per_second ) / 4 };
@@ -97,6 +98,7 @@ namespace p2sr::takeover {
 		       events.add_listener< level_start_event_t >( member_callback< &Takeover::on_level_start >, this ) &&
 		       events.add_listener< level_end_event_t >( member_callback< &Takeover::on_level_end >, this ) &&
 		       events.add_listener< cm_timer_start_event_t >( member_callback< &Takeover::on_timer_start >, this ) &&
+		       events.add_listener< timer_finish_event_t >( member_callback< &Takeover::on_timer_finish >, this ) &&
 		       events.add_listener< portal_placed_event_t >( member_callback< &Takeover::on_portal >, this ) &&
 		       events.add_listener< entity_input_event_t >( member_callback< &Takeover::on_input >, this );
 	}
@@ -130,6 +132,9 @@ namespace p2sr::takeover {
 			break;
 
 		case phase_t::playing:
+			if( m_covered )
+				break;
+
 			// this very moment, on the next frame.
 			m_picked = true;
 			m_target = m_tick;
@@ -161,9 +166,12 @@ namespace p2sr::takeover {
 		m_replay.release( );
 		end_hurry( );
 		hide( );
+		forget_lead_in( );
 
-		m_phase     = phase_t::off;
-		m_own_point = -1;
+		m_phase        = phase_t::off;
+		m_own_point    = -1;
+		m_tried_target = -1;
+		m_refused      = false;
 		m_sources.m_changed( m_sources.m_replay.m_context );
 	}
 
@@ -174,6 +182,11 @@ namespace p2sr::takeover {
 	}
 
 	void Takeover::play_again( ) {
+		if( !retry( ) )
+			restart_chamber( );
+	}
+
+	void Takeover::restart_chamber( ) {
 		m_phase = phase_t::restarting;
 
 		if( !m_sources.m_restart( m_sources.m_replay.m_context ) )
@@ -252,7 +265,8 @@ namespace p2sr::takeover {
 			return;
 
 		no_run( "The run's demo is being read." );
-		m_path = file.m_path;
+		m_path      = file.m_path;
+		m_run_ticks = file.m_ticks;
 
 		if( !m_loader.start( std::move( file ) ) )
 			no_run( "The run's demo can't be read." );
@@ -311,6 +325,9 @@ namespace p2sr::takeover {
 		end_hurry( );
 		hide( );
 		m_phase = phase_t::restarting;
+
+		// a savestate from before the level loads again can hang the game (docs/re/savestates.md).
+		forget_lead_in( );
 	}
 
 	// the run's time is ours: it starts where our timer starts.
@@ -377,7 +394,8 @@ namespace p2sr::takeover {
 			return;
 		}
 
-		m_phase = phase_t::hurrying;
+		m_phase   = phase_t::hurrying;
+		m_covered = true;
 
 		if( !m_sources.m_cvar( context, "host_timescale", m_timescale ) )
 			m_timescale = 1.0f;
@@ -397,6 +415,13 @@ namespace p2sr::takeover {
 	void Takeover::show_run( ) {
 		end_hurry( );
 		m_phase = phase_t::playing;
+	}
+
+	// it never begins before the run does, however early the point is.
+	bool Takeover::at_lead_in( ) const {
+		const std::int32_t first = std::max( m_lead_in - settle_ticks, m_replay.demo( ).m_run_start );
+
+		return m_target >= 0 && m_tick >= first;
 	}
 
 	// false when the run can't go on, which it says.
@@ -425,6 +450,25 @@ namespace p2sr::takeover {
 		return game.m_field && game.m_field( game.m_context, player_entity, "m_lifeState", life ) && life != 0;
 	}
 
+	// a frame ran that many of the run's ticks: does the hurry end, and the cover go?
+	void Takeover::come_into_view( std::int32_t ran ) {
+		const bool can_cover = m_sources.m_can_cover( m_sources.m_replay.m_context );
+
+		// on a slow computer a hurried frame runs many ticks: two more like it mustn't miss the lead-in.
+		const bool lead_in_near = at_lead_in( ) || m_tick + 2 * ran >= m_lead_in;
+
+		if( m_phase == phase_t::hurrying && ( lead_in_near || !can_cover ) )
+			show_run( );
+
+		// the lead-in is kept for the retries before it shows.
+		if( at_lead_in( ) )
+			keep_lead_in( );
+
+		// it shows from there on, or when the HUD goes off and the cover with it.
+		if( !can_cover || ( at_lead_in( ) && m_savestate != savestate_t::asked ) )
+			m_covered = false;
+	}
+
 	// one frame of the run in the player's hands.
 	void Takeover::play( const game_state_t& state, float frame_time ) {
 		if( !can_play( state ) )
@@ -449,12 +493,8 @@ namespace p2sr::takeover {
 			return;
 		}
 
-		m_tick = m_replay.player_tick( state.m_tick );
-
-		// it comes into view for the lead-in, or when the HUD goes off and the cover with it.
-		if( m_phase == phase_t::hurrying &&
-		    ( m_tick >= m_lead_in - uncover_ticks || !m_sources.m_can_cover( context ) ) )
-			show_run( );
+		const std::int32_t before = std::exchange( m_tick, m_replay.player_tick( state.m_tick ) );
+		come_into_view( m_tick - before );
 
 		// the game runs two ticks a frame, so the point may lie between this one and the next.
 		if( m_target >= 0 && m_tick + 1 >= m_target )
@@ -470,31 +510,44 @@ namespace p2sr::takeover {
 		m_phase = phase_t::yours;
 
 		// the moment they picked is the tick they got the controls on: a retry comes back to that one.
-		if( m_picked )
+		if( m_picked ) {
 			m_own_point = m_tick;
+			m_target    = takeover_tick( m_replay.demo( ), m_own_point );
+		}
+
+		count_try( );
 
 		// how near our game came to the run by itself on the last tick; the player was then put on it.
 		recorded_partner::path_t place{ };
 		path_at( m_replay.demo( ).m_moments, m_tick, place );
 
-		console_detail( "[p2sr] takeover: yours at run tick %d (%s, %d into the run), our game %.2f units off\n",
+		console_detail( "[p2sr] takeover: yours at run tick %d (%s, %d into the run), our game %.2f units off, at "
+		                "%.2f %.2f %.2f\n",
 		                m_tick, m_point_name, m_tick - m_replay.demo( ).m_run_start,
-		                static_cast< double >( apart( player.m_position, place.m_position ) ) );
+		                static_cast< double >( apart( player.m_position, place.m_position ) ),
+		                static_cast< double >( player.m_position.m_x ), static_cast< double >( player.m_position.m_y ),
+		                static_cast< double >( player.m_position.m_z ) );
 	}
 
 	// -- what the player sees --
 
 	void Takeover::show( ) {
 		takeover_view_t view{ };
-		view.m_covered = m_phase == phase_t::hurrying;
-		view.m_line    = m_phase == phase_t::playing;
+		view.m_covered = m_covered;
+		view.m_line    = !m_covered;
 		view.m_name    = m_target >= 0 ? m_point_name : pick_moment;
 		view.m_ticks   = m_target >= 0 ? std::max( m_target - m_tick, 0 ) : no_time;
+
+		// how it went so far, at the same point.
+		const bool again = m_target >= 0 && m_target == m_tried_target;
+		view.m_tries     = again ? m_tries : 0;
+		view.m_best_gap  = again ? m_best_gap : no_time;
 
 		m_sources.m_show( m_sources.m_replay.m_context, view );
 	}
 
 	void Takeover::hide( ) {
+		m_covered = false;
 		m_sources.m_show( m_sources.m_replay.m_context, { } );
 	}
 

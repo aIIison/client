@@ -64,6 +64,11 @@ namespace p2sr {
 		       !m_client->tools( ).instant_problem( );
 	}
 
+	// a takeover goes back to its lead-in, anything else to the level's start. false when the level has to load.
+	bool RunPart::restart_at_once( ) {
+		return m_takeover.on( ) ? m_takeover.retry( ) : m_instant_restart.restart( );
+	}
+
 	bool RunPart::start_kept( ) const {
 		return m_client->game( ).m_engine.savestate_saved( savestates::level_start_slot );
 	}

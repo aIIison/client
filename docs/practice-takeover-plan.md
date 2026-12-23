@@ -146,7 +146,8 @@ nowhere**; issue 2 measures it, as it lengthens the first restart.
   80 ms, 57 on average, instead of 511 to 578 with a load; right after a savestate of the player's own 111. The first
   restart, which keeps the start, takes 0.55 to 0.67 s, 1.7 where 2.5 s of a lift ride are skipped. The door opens the
   chosen time after the landing to the tick, and a held key counts from the first server tick.
-- **One hidden slot** so far; the recorded partner's clocks stay nine until Solo Co-op needs them (step 5).
+- **Two hidden slots** after the nine, one of them a takeover's lead-in. A takeover keeps no level start, so at most one
+  is in use. The recorded partner's clocks stay nine until Solo Co-op needs them (step 5).
 
 **New code:** two hidden slots after the nine (`slot_limit` in `savestates.h` to 11; `slot_mask_t` has 32 bits).
 `RecordedPartner`'s nine clocks (`m_saved`) grow too. The player's commands still take 1 to 9.
@@ -163,7 +164,8 @@ nowhere**; issue 2 measures it, as it lengthens the first restart.
 - **On screen:** the run plays in the player's own view. A HUD line in our style shows the point's name and counts down;
   at 0 the player has control. No sound in the first version.
 - **After it** the HUD's timer, splits and delta go on against the run. The gap is 0 at the handover, so the delta is
-  what the player won or lost from that point. The line shows the tries and the best gap for the point.
+  what the player won or lost from that point. From the second try on, the line shows the try and the best gap at the
+  finish for that point; it goes with the handover, so nothing stands under the crosshair while the player plays.
 - While a takeover is on, **Restart** retries from the point, and auto-restart waits: the attempt's time is the run's.
   It ends with the button, a map change, leaving Practice, a demo of the chamber, the chamber out of challenge mode, or
   when the player dies while the run plays.
@@ -187,6 +189,16 @@ nowhere**; issue 2 measures it, as it lengthens the first restart.
    before it.
 6. **A retry** loads that state (tens of ms) and plays only the lead-in. Without savestates it is steps 1 to 5 again:
    0.7 s plus a tenth of the time up to the point.
+
+**The lead-in's state, as built** (`src/features/takeover/takeover_retry.cpp`): the run slows down half a second before
+the lead-in and the state is made behind the cover. The Take over key and Restart both go back to it. It is for one
+point and one lead-in; another one loads the chamber and makes its own. It goes when the level ends or loads again (a
+death too), when the takeover ends and with Practice. Without memory a notice says so once, and retries play the run
+again. The state also keeps what the run changed on the player, so they can be hurt again after a retry's handover.
+
+**Measured** (`tests/game/takeover_retry.ps1`, Release, Windows): 50 of 50 retries on sp_a1_intro5 handed over on one
+tick and place, as did 6 on sp_a3_crazy_box, which has paint. The state takes about 60 ms to make and 340 to 370 MB,
+and loads in 17 to 24 ms, 4 frames after the key.
 
 ### The points
 

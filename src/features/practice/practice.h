@@ -156,6 +156,17 @@ namespace p2sr::practice {
 		bool install( const practice_sources_t& sources );
 		void remove( );
 
+		// what is kept with each instant savestate: its map, timer, split triggers and place on the route line.
+		struct instant_slot_t {
+			char                          m_map[ max_map_name ];
+			timer::timer_snapshot_t       m_timer;
+			triggers::Matcher::progress_t m_triggers;
+			route_line::place_t           m_route_place;
+		};
+
+		void keep_with_savestate( instant_slot_t& kept );
+		void bring_back( const instant_slot_t& kept );
+
 		// -- the console commands; arguments[ 0 ] is the command's name --
 
 		// p2sr_bookmark save|load [1-9]
@@ -327,17 +338,6 @@ namespace p2sr::practice {
 		// the map's split zones for the Loop start split and Loop end split
 		// choices; read from disk, so only on a map load or an action.
 		void refresh_zones( const char* map );
-
-		// what is kept with each instant savestate: its map, timer, split triggers and place on the route line.
-		struct instant_slot_t {
-			char                          m_map[ max_map_name ];
-			timer::timer_snapshot_t       m_timer;
-			triggers::Matcher::progress_t m_triggers;
-			route_line::place_t           m_route_place;
-		};
-
-		void keep_with_savestate( instant_slot_t& kept );
-		void bring_back( const instant_slot_t& kept );
 
 		practice_sources_t m_sources{ };
 		bool               m_installed{ };
