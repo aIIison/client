@@ -98,8 +98,8 @@ namespace p2sr::tests {
 			                                                 { "fps_max", 300.0f },
 			                                                 { "volume", 0.5f } };
 			std::map< std::int32_t, std::string > binds;
-			TempFolder                            folder{ "sar_import" };
-			std::string                           user_data{ folder.path( ) };
+			TempFolder                            data_folder{ "sar_import" };
+			std::string                           user_data{ data_folder.path( ) };
 
 			// installs the rows, the game's side and the actions; a fresh user data folder.
 			bool start( ) {
