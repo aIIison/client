@@ -12,13 +12,13 @@
 #include <cstddef>
 #include <cstdint>
 
-// the practice tools (task 3.6): bookmarks, savestates, noclip, timescale
+// the practice tools: bookmarks, savestates, noclip, timescale
 // and segment loops, each behind its practice_only row (teleports,
 // savestates, noclip, timescale, segment_loops). Every tool checks run mode
 // first (run_mode::require_practice) and is unavailable on a coop guest,
 // where the server isn't in this process, except noclip and bookmarks.
 // the game sends a guest's noclip to the host's server, which runs it while
-// the host has sv_cheats on, as it has in practice mode (#844; a P2SR host's
+// the host has sv_cheats on, as it has in practice mode (a P2SR host's
 // mode is its guest's). a guest keeps its bookmarks here and loads one
 // through its P2SR host, whose server moves the guest's player when the host
 // is in practice mode too and its Guest bookmarks row allows it. as
@@ -34,29 +34,29 @@
 // as they were. Nothing runs per frame unless a segment loops. Everything on
 // the game thread.
 namespace p2sr::practice {
-	// #269: the tools without the console. their keys are game binds of
+	// the tools without the console. their keys are game binds of
 	// p2sr_practice <action> on the Controls page.
 	inline constexpr const char* bookmark_slot_setting{ "bookmark_slot" };
 	inline constexpr const char* timescale_setting{ "practice_timescale" };
 	// the savestate slot the save and load savestate actions use.
 	inline constexpr const char* savestate_slot_setting{ "savestate_slot" };
-	// #309: a loop between two of the map's split zones, picked in Settings.
+	// a loop between two of the map's split zones, picked in Settings.
 	inline constexpr const char* split_loop_start_setting{ "split_loop_start" };
 	inline constexpr const char* split_loop_end_setting{ "split_loop_end" };
-	// #547: custom EHM, the entity slot and the serial Set slot serial asks for.
+	// custom EHM, the entity slot and the serial Set slot serial asks for.
 	inline constexpr const char* ehm_slot_setting{ "ehm_slot" };
 	inline constexpr const char* ehm_serial_setting{ "ehm_serial" };
-	// #1040: whether a coop guest may load its bookmarks on this host's game.
+	// whether a coop guest may load its bookmarks on this host's game.
 	inline constexpr const char* guest_bookmarks_setting{ "guest_bookmarks" };
-	// #1102: the Session settings rows of the tools that act when used. A
+	// the Session settings rows of the tools that act when used. A
 	// row shows its tool's state and does what its bind does; the setting
 	// is only the row's place and is never read.
 	inline constexpr const char* noclip_row_setting{ "tool_noclip" };
 	inline constexpr const char* timescale_row_setting{ "tool_timescale" };
 	inline constexpr const char* loop_row_setting{ "tool_segment_loop" };
-	inline constexpr const char* bookmark_loop_row_setting{ "tool_loop_bookmarks" };  // #1212
+	inline constexpr const char* bookmark_loop_row_setting{ "tool_loop_bookmarks" };
 
-	// #844: how long a coop host holds sv_cheats on after leaving practice,
+	// how long a coop host holds sv_cheats on after leaving practice,
 	// for its P2SR guest's noclip 0 to arrive (practice_sources_t::m_guest_follows).
 	inline constexpr float cheats_hold_seconds{ 2.0f };
 
@@ -156,7 +156,7 @@ namespace p2sr::practice {
 		// load the bookmark or savestate slot from Settings, noclip, switch
 		// to and from the practice timescale, restart the segment, or start
 		// and stop a loop between bookmarks 1 and 2 or the split zones from
-		// Settings, or (#547) ask for the entity slot's serial from Settings
+		// Settings, or ask for the entity slot's serial from Settings
 		// at its next removal (custom EHM, through p2sr_slot_serial). what it
 		// did is printed and toasted. false for an unknown action.
 		bool action( const char* name );
@@ -208,6 +208,12 @@ namespace p2sr::practice {
 		static void on_cheats_hold( void* context, const frame_event_t& event );
 
 	private:
+		// install( )'s settings; false when one couldn't be added.
+		bool add_settings( Config& config );
+		void add_tool_settings( Config& config );
+		void add_loop_settings( Config& config );
+		void add_server_settings( Config& config );
+
 		static void on_mode( void* context, const mode_changed_event_t& event );
 		static void on_map( void* context, const map_loaded_event_t& event );
 		static void on_frame( void* context, const frame_event_t& event );
@@ -247,10 +253,9 @@ namespace p2sr::practice {
 		bool start_split_segment( const char* start, const char* end, print_fn_t print, void* context );
 		// the map's split zones for the Loop start split and Loop end split
 		// choices; read from disk, so only on a map load or an action.
-		void         refresh_zones( const char* map );
-		bool         to_segment_start( );
-		void         stop_segment( );
-		setting_id_t find_or_add( const setting_info_t& info );
+		void refresh_zones( const char* map );
+		bool to_segment_start( );
+		void stop_segment( );
 		// the bookmark the save and load actions use, 1 to 9.
 		std::size_t bookmark_slot( ) const noexcept;
 		// the savestate the save and load savestate actions use, 1 to 9.
@@ -273,9 +278,9 @@ namespace p2sr::practice {
 		setting_id_t       m_loop_end_setting{ invalid_setting };
 		setting_id_t       m_ehm_slot_setting{ invalid_setting };
 		setting_id_t       m_ehm_serial_setting{ invalid_setting };
-		setting_id_t       m_guest_bookmarks_setting{ invalid_setting };  // #1040
+		setting_id_t       m_guest_bookmarks_setting{ invalid_setting };
 		setting_id_t       m_tool_settings[ 4 ]{ invalid_setting, invalid_setting, invalid_setting,
-		                                         invalid_setting };  // #1102, #1212: the tool rows
+		                                         invalid_setting };  // the tool rows
 		std::size_t        m_host_load_slot{ };  // the guest's load its host hasn't answered; 0: none
 
 		// each instant savestate's map, timer and split triggers.

@@ -11,6 +11,7 @@
 #include "game_state.h"
 #include "run/restart.h"
 #include "ui.h"
+#include "ui_bind.h"
 #include "screen_shared.h"
 
 #include <array>
@@ -18,13 +19,13 @@
 #include <cstddef>
 #include <cstdint>
 
-// the pause menu (task 3.14): Esc in a level opens it instead of the game's
+// the pause menu: Esc in a level opens it instead of the game's
 // own (frontend/pause_takeover.h), over the paused game. Resume, Restart
 // (the chamber, or out of challenge mode the whole fullgame or chapter run,
-// as the restart key does), Select chamber (#425; the CM browser's chamber panel sits beside
-// its list, #491; a session started from Practice goes back there, #988),
+// as the restart key does), Select chamber (the CM browser's chamber panel sits beside
+// its list; a session started from Practice goes back there),
 // the Run/Practice switch with the run badge, Swap host in coop (coop/host_swap.h), Settings, HUD layout,
-// Session settings (#1079; it holds the trigger editor), Exit to menu and Quit to desktop. While a run's timer
+// Session settings (it holds the trigger editor), Exit to menu and Quit to desktop. While a run's timer
 // goes, Restart, Exit, Quit and the switch to Practice ask for a second
 // press first; the switch only while Confirm mode switches is on,
 // the others always, since they end the run. The game pauses and unpauses the stock way: the
@@ -172,8 +173,8 @@ namespace p2sr::pause {
 		// pre-run check, F1 opens the settings. in the
 		// chamber list Up/Down pick a chamber, Left/Right the chapter, Enter
 		// loads it, the panel takes its keys as in the CM browser (1 and 2, B,
-		// G, C, Tab and, with the focus in it, the arrows, Enter and Escape;
-		// #893), and Escape otherwise goes back to the entries.
+		// G, C, Tab and, with the focus in it, the arrows, Enter and
+		// Escape), and Escape otherwise goes back to the entries.
 		void key( std::int32_t key, bool shift = false );
 		void activate( entry_t entry );
 		// a click anywhere on the menu, heard on its body after the clicked
@@ -254,6 +255,9 @@ namespace p2sr::pause {
 		void switch_mode( run_mode_t mode, bool ask = true );
 
 	private:
+		bool bind_model( );
+		void bind_events( model_binder_t& bind );
+
 		void publish( );
 		void set_focus( std::int32_t focus );
 		void move_focus( std::int32_t step );

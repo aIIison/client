@@ -302,8 +302,7 @@ namespace p2sr::fullgame {
 
 	inline constexpr std::size_t start_choice_count{ sizeof( start_choices ) / sizeof( start_choices[ 0 ] ) };
 
-	// a new game until the player picks a save: it needs nothing set up, and
-	// the client's saves come with #393.
+	// a new game until the player picks a save: it needs nothing set up.
 	inline constexpr const char* default_start{ "new_game" };
 
 	// the setups a single player chapter run starts with, as
@@ -687,6 +686,11 @@ namespace p2sr::fullgame {
 			std::size_t       m_end{ };
 		};
 
+		// install( )'s steps.
+		bool listen( );
+		void add_settings( Config& config );
+
+		static void  on_rule( void* context, std::int32_t tick );
 		static void  on_setting( void* context, setting_id_t setting );
 		void         read_settings( );
 		void         apply_rules( );

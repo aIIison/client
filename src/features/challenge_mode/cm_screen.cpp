@@ -1,6 +1,7 @@
 #include "cm_screen.h"
 
 #include "cm_bind.h"
+#include "find_or_add.h"
 #include "menus/menu_screen.h"
 #include "screen_input.h"
 #include "text.h"
@@ -24,13 +25,12 @@ namespace p2sr::cm {
 			m_single_player_count += chapter.m_mode == cm_mode_t::single_player ? 1 : 0;
 		m_coop_count = chapter_count - m_single_player_count;
 		m_can_watch  = m_sources.m_actions.m_watch != nullptr;
+
 		if( Config* config = m_sources.m_config ) {
-			m_browsed = config->find( browsed_setting );
-			if( m_browsed == invalid_setting )
-				m_browsed =
-				    config->add( { browsed_setting, "client", "Menu", "Last browsed chamber",
-				                   "The chamber the challenge mode browser showed last; it opens there.",
-				                   setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
+			m_browsed = find_or_add( *config,
+			                         { browsed_setting, "client", "Menu", "Last browsed chamber",
+			                           "The chamber the challenge mode browser showed last; it opens there.",
+			                           setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
 		}
 
 		// the mode picks which session the panel shows; the frame listener
@@ -45,23 +45,25 @@ namespace p2sr::cm {
 		if( m_model == invalid_model )
 			return false;
 
-		const auto text = [ & ]( const char* name, char* buffer, std::size_t size ) {
-			return ui.bind_text( m_model, name, buffer, size );
-		};
-		bool bound = m_badge.bind( ui, m_model ) && m_backdrop.bind( ui, m_model ) &&
-		             text( "subtitle", m_subtitle, sizeof( m_subtitle ) ) &&
-		             text( "search", m_search, sizeof( m_search ) ) &&
-		             ui.bind_integer( m_model, "chapter", &m_chapter_value ) &&
-		             ui.bind_toggle( m_model, "waiting", &m_waiting ) &&
-		             ui.bind_integer( m_model, "selected", &m_selected ) &&
-		             text( "sum", m_summary.m_sum, sizeof( m_summary.m_sum ) ) &&
-		             text( "completed", m_summary.m_completed, sizeof( m_summary.m_completed ) ) &&
-		             ui.bind_list( m_model, "rows", chamber_row_fields, field_count( chamber_row_fields ),
-		                           m_rows.data( ), sizeof( chamber_row_t ), &m_row_count ) &&
-		             ui.bind_list( m_model, "sp_chapters", chapter_tab_fields, field_count( chapter_tab_fields ),
-		                           m_tabs.data( ), sizeof( chapter_tab_t ), &m_single_player_count ) &&
-		             ui.bind_list( m_model, "coop_chapters", chapter_tab_fields, field_count( chapter_tab_fields ),
-		                           m_tabs.data( ) + m_single_player_count, sizeof( chapter_tab_t ), &m_coop_count );
+		m_installed = bind_model( ) && ui.add_screen( screen_id, document );
+		return m_installed;
+	}
+
+	bool CmScreen::bind_model( ) {
+		Ui&            ui = *m_sources.m_ui;
+		model_binder_t bind{ ui, m_model, this };
+		bind.also( m_badge.bind( ui, m_model ) );
+		bind.also( m_backdrop.bind( ui, m_model ) );
+		bind.value( "subtitle", m_subtitle );
+		bind.value( "search", m_search );
+		bind.value( "chapter", m_chapter_value );
+		bind.value( "waiting", m_waiting );
+		bind.value( "selected", m_selected );
+		bind.value( "sum", m_summary.m_sum );
+		bind.value( "completed", m_summary.m_completed );
+		bind.list( "rows", chamber_row_fields, m_rows.data( ), m_row_count );
+		bind.list( "sp_chapters", chapter_tab_fields, m_tabs.data( ), m_single_player_count );
+		bind.list( "coop_chapters", chapter_tab_fields, m_tabs.data( ) + m_single_player_count, m_coop_count );
 
 		// the selected chamber's panel, and what only the browser shows with it.
 		ChamberPanel::sources_t panel{ };
@@ -70,54 +72,40 @@ namespace p2sr::cm {
 		panel.m_config   = m_sources.m_config;
 		panel.m_attempts = m_sources.m_attempts;
 		panel.m_actions  = m_sources.m_actions;
-		bound            = bound && m_panel.bind( panel, m_model ) &&
-		        ui.bind_toggle( m_model, "needs_partner", &m_needs_partner ) &&
-		        ui.bind_toggle( m_model, "can_watch", &m_can_watch );
+		bind.also( m_panel.bind( panel, m_model ) );
+		bind.value( "needs_partner", m_needs_partner );
+		bind.value( "can_watch", m_can_watch );
 
-		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
-			bound = bound && ui.bind_event( m_model, name, callback, this );
-		};
-		event( "chapter", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind_events( bind );
+		return bind.m_bound;
+	}
+
+	void CmScreen::bind_events( model_binder_t& bind ) {
+		bind.event( "chapter", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t chapter{ };
 			if( argument_number( arguments, count, chapter ) && chapter >= 0 )
 				static_cast< CmScreen* >( context )->select_chapter( static_cast< std::size_t >( chapter ) );
 		} );
-		event( "pick", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t index{ };
-			if( argument_number( arguments, count, index ) )
-				static_cast< CmScreen* >( context )->select_chamber( index );
-		} );
-		event( "search", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event< &CmScreen::select_chamber >( "pick" );
+		bind.event( "search", []( void* context, const char* const* arguments, std::size_t count ) {
 			static_cast< CmScreen* >( context )->search( count > 0 ? arguments[ 0 ] : "" );
 		} );
-		event( "searching", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "searching", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t focused{ };
 			static_cast< CmScreen* >( context )->m_searching = argument_number( arguments, count, focused ) &&
 			                                                   focused != 0;
 		} );
-		event( "play",
-		       []( void* context, const char* const*, std::size_t ) { static_cast< CmScreen* >( context )->play( ); } );
-		event( "practice", []( void* context, const char* const*, std::size_t ) {
-			static_cast< CmScreen* >( context )->practice( );
-		} );
-		event( "watch", []( void* context, const char* const*, std::size_t ) {
-			static_cast< CmScreen* >( context )->watch( );
-		} );
-		event( "back", []( void* context, const char* const*, std::size_t ) {
-			static_cast< CmScreen* >( context )->close( );
-		} );
-		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event< &CmScreen::play >( "play" );
+		bind.event< &CmScreen::practice >( "practice" );
+		bind.event< &CmScreen::watch >( "watch" );
+		bind.event< &CmScreen::close >( "back" );
+		bind.event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t key{ };
 			std::int32_t shift{ };
 			argument_number( arguments, count, shift, 1 );
 			if( argument_number( arguments, count, key ) )
 				static_cast< CmScreen* >( context )->key( key, shift != 0 );
 		} );
-
-		bound       = bound && ui.add_screen( screen_id, document );
-		m_installed = bound;
-
-		return bound;
 	}
 
 	void CmScreen::remove( ) {

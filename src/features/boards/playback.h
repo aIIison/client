@@ -2,6 +2,7 @@
 
 #include "events.h"
 #include "ui.h"
+#include "ui_bind.h"
 
 #include <array>
 #include <atomic>
@@ -61,7 +62,7 @@ namespace p2sr::boards {
 	// total 0 is unknown and leaves only the lower bound.
 	std::int32_t playback_position( std::int32_t tick, std::int32_t base, std::int32_t total ) noexcept;
 
-	// a demo of the list the playing one is in (a fullgame run's, #1486),
+	// a demo of the list the playing one is in (a fullgame run's),
 	// for Previous, Next and the map selector.
 	struct list_demo_t {
 		char         m_map[ 64 ];  // its map as the player knows it
@@ -128,7 +129,7 @@ namespace p2sr::boards {
 			// demo_ends): one that did shows its whole length as it goes. null:
 			// the bar stays where the demo's last frame left it.
 			std::uint32_t ( *m_demo_ends )( void* context ){ };
-			// the list the demo plays in (a fullgame run's, #1486), asked for
+			// the list the demo plays in (a fullgame run's), asked for
 			// when a demo shows: up to capacity demos in order, current the one
 			// that plays; 0 for none, and Previous, Next and the maps don't show.
 			std::size_t ( *m_list )( void* context, list_demo_t* demos, std::size_t capacity, std::size_t& current ){ };
@@ -271,6 +272,9 @@ namespace p2sr::boards {
 		bool command( const char* control, const char* value );
 
 	private:
+		bool bind_model( );
+		void bind_events( model_binder_t& bind );
+
 		bool run( const char* command );
 		// demo_togglepause, question or not.
 		bool          flip_pause( );

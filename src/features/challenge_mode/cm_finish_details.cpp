@@ -61,17 +61,36 @@ namespace p2sr::cm {
 		m_board_coop = m_cursor >= 0 && coop_map( cm_maps[ m_cursor ].m_file );
 		copy_text( m_picked, m_picking ? cm_maps[ m_cursor ].m_name : "" );
 		if( board_tab( ) == finish_board_tab_t::splits ) {
-			m_avatars.release( );
-			m_spark_count = 0;
-			m_has_spark   = false;
-			if( m_current >= 0 )
-				build_spark( cm_maps[ m_current ] );
+			show_splits( );
 			return;
 		}
-		if( m_cursor < 0 || !m_sources.m_browser.m_board_panel || !m_sources.m_boards ) {
+
+		if( const auto* entries = board_entries( ) )
+			read_board( *entries );
+		if( !m_has_board ) {
 			m_avatars.release( );
-			copy_text( m_board_note, m_cursor < 0 ? "This chamber has no leaderboard." : "The boards are off." );
 			return;
+		}
+
+		if( keep ) {
+			m_board_cursor = std::min( cursor, m_total - 1 );
+			show_window( m_first );
+		} else
+			focus_place( m_start_wr || !m_has_pb ? 0 : m_list.m_own, false );
+	}
+
+	void CmFinishScreen::show_splits( ) {
+		m_avatars.release( );
+		m_spark_count = 0;
+		m_has_spark   = false;
+		if( m_current >= 0 )
+			build_spark( cm_maps[ m_current ] );
+	}
+
+	const std::vector< leaderboard::board_entry_t >* CmFinishScreen::board_entries( ) {
+		if( m_cursor < 0 || !m_sources.m_browser.m_board_panel || !m_sources.m_boards ) {
+			copy_text( m_board_note, m_cursor < 0 ? "This chamber has no leaderboard." : "The boards are off." );
+			return nullptr;
 		}
 
 		const char* map     = cm_maps[ m_cursor ].m_file;
@@ -80,13 +99,16 @@ namespace p2sr::cm {
 		browser.m_board_panel( browser.m_context, map, m_panel );
 		copy_text( m_board_note, m_panel.m_note );
 		const auto* entries = m_sources.m_boards->entries( map );
-		if( !entries || entries->empty( ) ) {
-			m_avatars.release( );
-			if( !m_board_note[ 0 ] )
-				copy_text( m_board_note, m_panel.m_loading ? "Loading the board" : "No times on this board yet." );
-			return;
-		}
+		if( entries && !entries->empty( ) )
+			return entries;
 
+		if( !m_board_note[ 0 ] )
+			copy_text( m_board_note, m_panel.m_loading ? "Loading the board" : "No times on this board yet." );
+		return nullptr;
+	}
+
+	void CmFinishScreen::read_board( const std::vector< leaderboard::board_entry_t >& entries ) {
+		const char*     map = cm_maps[ m_cursor ].m_file;
 		chamber_stats_t stats{ };
 		m_pb = m_sources.m_store && m_sources.m_store->chamber( map, timer::cm_category, stats ) ? stats.m_pb_ticks
 		                                                                                         : no_time;
@@ -94,14 +116,14 @@ namespace p2sr::cm {
 			const auto pb = m_view.m_new_pb ? m_view.m_ticks : m_view.m_previous_pb;
 			if( pb != no_time && ( m_pb == no_time || pb < m_pb ) )
 				m_pb = pb;
-			const auto first     = boards::entry_row( entries->front( ), 0 );
+			const auto first     = boards::entry_row( entries.front( ), 0 );
 			m_view.m_board_known = true;
 			copy_text( m_view.m_world_record, first.m_time );
 		}
 
 		m_can_wr         = true;
 		m_cache_revision = m_sources.m_boards->revision( );
-		build_finish_list( m_list, *entries, m_sources.m_boards->profile( ), m_friends, m_pb, m_friends_only );
+		build_finish_list( m_list, entries, m_sources.m_boards->profile( ), m_friends, m_pb, m_friends_only );
 		m_has_pb = m_list.m_own >= 0;
 		if( m_has_pb ) {
 			const auto& own = m_list.m_places[ static_cast< std::size_t >( m_list.m_own ) ];
@@ -115,15 +137,6 @@ namespace p2sr::cm {
 			copy_text( m_board_note, "No friends have a time on this board yet." );
 		m_total     = static_cast< std::int32_t >( m_list.m_places.size( ) );
 		m_has_board = m_total > 0;
-		if( !m_has_board ) {
-			m_avatars.release( );
-			return;
-		}
-		if( keep ) {
-			m_board_cursor = std::min( cursor, m_total - 1 );
-			show_window( m_first );
-		} else
-			focus_place( m_start_wr || !m_has_pb ? 0 : m_list.m_own, false );
 	}
 
 	void CmFinishScreen::show_window( std::int32_t first ) {

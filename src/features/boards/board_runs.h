@@ -21,7 +21,7 @@ namespace p2sr::triggers {
 // the split times of a run from a chamber's board. First the
 // boards' own: the segments they read from the run's demo when it carries
 // SAR's mtrigger data, matched to the chamber's split rules by name. Else
-// worked out from its demo the way #256 does it: where the player was on
+// worked out from its demo: where the player was on
 // each tick, replayed through the chamber's split triggers, which works for
 // zone rules only. Else, for the pace, the path the player took in the
 // demo. The timer compares against them when it compares against the WR or

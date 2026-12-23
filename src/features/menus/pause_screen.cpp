@@ -3,6 +3,7 @@
 #include "challenge_mode/cm_bind.h"
 #include "cm_maps.h"
 #include "demos/demos_screen.h"
+#include "find_or_add.h"
 #include "screen_input.h"
 #include "text.h"
 
@@ -130,15 +131,14 @@ namespace p2sr::pause {
 
 		remove( );
 		m_sources = sources;
-		// the setting lives on with the config; a second install finds it.
+
 		if( Config* config = m_sources.m_config ) {
-			m_confirm_setting = config->find( confirm_setting );
-			if( m_confirm_setting == invalid_setting )
-				m_confirm_setting = config->add( { confirm_setting, "client", "Interface", "Confirm mode switches",
-				                                   "Switching from Run to Practice while a run is going asks first. "
-				                                   "Off switches at once. Leaving a run "
-				                                   "(Restart, Exit, Quit) always asks.",
-				                                   setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
+			m_confirm_setting = find_or_add( *config,
+			                                 { confirm_setting, "client", "Interface", "Confirm mode switches",
+			                                   "Switching from Run to Practice while a run is going asks first. "
+			                                   "Off switches at once. Leaving a run "
+			                                   "(Restart, Exit, Quit) always asks.",
+			                                   setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
 		}
 		if( m_sources.m_events )
 			m_sources.m_events->add_listener< mode_changed_event_t >( &on_mode_changed, this );
@@ -148,30 +148,41 @@ namespace p2sr::pause {
 		if( m_model == invalid_model )
 			return false;
 
-		bool bound =
-		    ui.bind_integer( m_model, "focus", &m_focus ) && ui.bind_integer( m_model, "mode", &m_mode ) &&
-		    ui.bind_integer( m_model, "confirm", &m_confirm ) &&
-		    ui.bind_toggle( m_model, "confirm_switch", &m_confirm_switch ) && m_badge.bind( ui, m_model ) &&
-		    ( !m_sources.m_invite_card || m_sources.m_invite_card->bind( ui, m_model ) ) &&
-		    ui.bind_text( m_model, "map", m_view.m_map, sizeof( m_view.m_map ) ) &&
-		    ui.bind_text( m_model, "detail", m_view.m_detail, sizeof( m_view.m_detail ) ) &&
-		    ui.bind_toggle( m_model, "can_restart", &m_view.m_can_restart ) &&
-		    ui.bind_toggle( m_model, "restart_run", &m_view.m_restart_run ) &&
-		    ui.bind_text( m_model, "restart_note", m_view.m_restart_note, sizeof( m_view.m_restart_note ) ) &&
-		    ui.bind_toggle( m_model, "can_select", &m_view.m_can_select ) &&
-		    ui.bind_text( m_model, "select_note", m_view.m_select_note, sizeof( m_view.m_select_note ) ) &&
-		    ui.bind_toggle( m_model, "picking", &m_picking ) && ui.bind_integer( m_model, "chapter", &m_chapter ) &&
-		    ui.bind_integer( m_model, "picked", &m_picked ) &&
-		    ui.bind_text( m_model, "chapter_title", m_chapter_title, sizeof( m_chapter_title ) ) &&
-		    ui.bind_toggle( m_model, "swap_shown", &m_swap.m_shown ) &&
-		    ui.bind_toggle( m_model, "swap_can_act", &m_swap.m_can_act ) &&
-		    ui.bind_toggle( m_model, "swap_waiting", &m_swap.m_waiting ) &&
-		    ui.bind_text( m_model, "swap_title", m_swap.m_title, sizeof( m_swap.m_title ) ) &&
-		    ui.bind_text( m_model, "swap_note", m_swap.m_note, sizeof( m_swap.m_note ) ) &&
-		    ui.bind_list( m_model, "chapters", cm::chapter_tab_fields, cm::field_count( cm::chapter_tab_fields ),
-		                  m_tabs.data( ), sizeof( cm::chapter_tab_t ), &m_tab_count ) &&
-		    ui.bind_list( m_model, "chambers", cm::chamber_row_fields, cm::field_count( cm::chamber_row_fields ),
-		                  m_rows.data( ), sizeof( cm::chamber_row_t ), &m_row_count );
+		m_installed = bind_model( ) && ui.add_screen( screen_id, document );
+		return m_installed;
+	}
+
+	bool PauseScreen::bind_model( ) {
+		Ui&            ui = *m_sources.m_ui;
+		model_binder_t bind{ ui, m_model, this };
+		bind.value( "focus", m_focus );
+		bind.value( "mode", m_mode );
+		bind.value( "confirm", m_confirm );
+		bind.value( "confirm_switch", m_confirm_switch );
+		bind.also( m_badge.bind( ui, m_model ) );
+		bind.also( !m_sources.m_invite_card || m_sources.m_invite_card->bind( ui, m_model ) );
+
+		bind.value( "map", m_view.m_map );
+		bind.value( "detail", m_view.m_detail );
+		bind.value( "can_restart", m_view.m_can_restart );
+		bind.value( "restart_run", m_view.m_restart_run );
+		bind.value( "restart_note", m_view.m_restart_note );
+		bind.value( "can_select", m_view.m_can_select );
+		bind.value( "select_note", m_view.m_select_note );
+
+		bind.value( "picking", m_picking );
+		bind.value( "chapter", m_chapter );
+		bind.value( "picked", m_picked );
+		bind.value( "chapter_title", m_chapter_title );
+
+		bind.value( "swap_shown", m_swap.m_shown );
+		bind.value( "swap_can_act", m_swap.m_can_act );
+		bind.value( "swap_waiting", m_swap.m_waiting );
+		bind.value( "swap_title", m_swap.m_title );
+		bind.value( "swap_note", m_swap.m_note );
+
+		bind.list( "chapters", cm::chapter_tab_fields, m_tabs.data( ), m_tab_count );
+		bind.list( "chambers", cm::chamber_row_fields, m_rows.data( ), m_row_count );
 
 		// the picked chamber's panel, the CM browser's.
 		cm::ChamberPanel::sources_t panel{ };
@@ -180,60 +191,39 @@ namespace p2sr::pause {
 		panel.m_config   = m_sources.m_config;
 		panel.m_attempts = m_sources.m_attempts;
 		panel.m_actions  = m_sources.m_chamber_actions;
-		bound            = bound && m_panel.bind( panel, m_model );
+		bind.also( m_panel.bind( panel, m_model ) );
 
-		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
-			bound = bound && ui.bind_event( m_model, name, callback, this );
-		};
+		bind_events( bind );
+		return bind.m_bound;
+	}
+
+	void PauseScreen::bind_events( model_binder_t& bind ) {
 		// a click anywhere on the menu (its body's), after the element's own.
-		event( "clicked", []( void* context, const char* const*, std::size_t ) {
-			static_cast< PauseScreen* >( context )->clicked( );
-		} );
-		event( "chapter", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t chapter{ };
-			if( argument_number( arguments, count, chapter ) )
-				static_cast< PauseScreen* >( context )->show_chapter( chapter );
-		} );
-		event( "pick", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t index{ };
-			if( argument_number( arguments, count, index ) )
-				static_cast< PauseScreen* >( context )->pick_chamber( index );
-		} );
-		event( "load", []( void* context, const char* const*, std::size_t ) {
-			static_cast< PauseScreen* >( context )->load_chamber( );
-		} );
-		event( "back", []( void* context, const char* const*, std::size_t ) {
-			static_cast< PauseScreen* >( context )->close_picker( );
-		} );
-		event( "focus", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t entry{ };
-			if( argument_number( arguments, count, entry ) )
-				static_cast< PauseScreen* >( context )->set_focus( entry );
-		} );
-		event( "select", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event< &PauseScreen::clicked >( "clicked" );
+		bind.event< &PauseScreen::show_chapter >( "chapter" );
+		bind.event< &PauseScreen::pick_chamber >( "pick" );
+		bind.event< &PauseScreen::load_chamber >( "load" );
+		bind.event< &PauseScreen::close_picker >( "back" );
+		bind.event< &PauseScreen::set_focus >( "focus" );
+		bind.event( "select", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t entry{ };
 			if( argument_number( arguments, count, entry ) && entry >= 0 &&
 			    entry < static_cast< std::int32_t >( entry_t::count ) )
 				static_cast< PauseScreen* >( context )->activate( static_cast< entry_t >( entry ) );
 		} );
-		event( "mode", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "mode", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t mode{ };
 			if( argument_number( arguments, count, mode ) )
 				static_cast< PauseScreen* >( context )->switch_mode( mode == 0 ? run_mode_t::run
 				                                                               : run_mode_t::practice );
 		} );
-		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t key{ };
 			std::int32_t shift{ };
 			argument_number( arguments, count, shift, 1 );
 			if( argument_number( arguments, count, key ) )
 				static_cast< PauseScreen* >( context )->key( key, shift != 0 );
 		} );
-
-		bound       = bound && ui.add_screen( screen_id, document );
-		m_installed = bound;
-
-		return bound;
 	}
 
 	void PauseScreen::remove( ) {

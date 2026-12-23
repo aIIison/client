@@ -3,6 +3,7 @@
 #include "clock.h"
 #include "console.h"
 #include "cm_maps.h"
+#include "find_or_add.h"
 #include "game_maps.h"
 #include "text.h"
 
@@ -186,121 +187,131 @@ namespace p2sr::fullgame {
 		m_sources = sources;
 		if( !m_sources.m_unix_time )
 			m_sources.m_unix_time = &unix_time;
-
-		// a matched rule reaches the timer through the matcher's start call.
-		// a coop guest's rules don't run (as in SAR): its run is the host's.
-		const auto matched = []( void* context, std::int32_t tick ) {
-			auto& matcher = *static_cast< rule_matcher_t* >( context );
-			if( matcher.m_timer->m_guest )
-				return;
-			// a coop course's load rule fires at the level's resume instead (on_coop_resume).
-			if( matcher.m_start && matcher.m_timer->start_at_resume( ) )
-				return;
-			if( matcher.m_start )
-				matcher.m_timer->start( tick );
-			else
-				matcher.m_timer->end_rule( matcher.m_end, tick );
-		};
-		m_start_matcher.m_timer = m_end_matcher.m_timer = this;
-		m_start_matcher.m_start                         = true;
-		triggers::listener_t start_listener{ };
-		start_listener.m_start   = matched;
-		start_listener.m_context = &m_start_matcher;
-		triggers::listener_t end_listener{ };
-		end_listener.m_start   = matched;
-		end_listener.m_context = &m_end_matcher;
-
-		Events&    events = *m_sources.m_events;
-		const bool added  = events.add_listener< map_loaded_event_t >(
-                               []( void* context, const map_loaded_event_t& event ) {
-                                   static_cast< Timer* >( context )->on_map_loaded( event.m_map );
-                               },
-                               this ) &&
-		                   events.add_listener< level_start_event_t >(
-		                       []( void* context, const level_start_event_t& event ) {
-			                       static_cast< Timer* >( context )->on_level_start( event.m_tick );
-		                       },
-		                       this ) &&
-		                   events.add_listener< player_spawn_event_t >(
-		                       []( void* context, const player_spawn_event_t& event ) {
-			                       static_cast< Timer* >( context )->on_player_spawn( event.m_player );
-		                       },
-		                       this ) &&
-		                   events.add_listener< level_end_event_t >(
-		                       []( void* context, const level_end_event_t& event ) {
-			                       static_cast< Timer* >( context )->on_level_end( event.m_tick );
-		                       },
-		                       this ) &&
-		                   events.add_listener< demo_start_event_t >(
-		                       []( void* context, const demo_start_event_t& event ) {
-			                       static_cast< Timer* >( context )->on_demo_start( event.m_tick );
-		                       },
-		                       this ) &&
-		                   events.add_listener< coop_level_resume_event_t >(
-		                       []( void* context, const coop_level_resume_event_t& event ) {
-			                       static_cast< Timer* >( context )->on_coop_resume( event.m_tick );
-		                       },
-		                       this ) &&
-		                   events.add_listener< coop_level_transition_event_t >(
-		                       []( void* context, const coop_level_transition_event_t& event ) {
-			                       static_cast< Timer* >( context )->on_coop_transition( event.m_tick );
-		                       },
-		                       this ) &&
-		                   events.add_listener< mode_changed_event_t >(
-		                       []( void* context, const mode_changed_event_t& event ) {
-			                       static_cast< Timer* >( context )->on_mode( event.m_mode );
-		                       },
-		                       this ) &&
-		                   events.add_listener< frame_event_t >(
-		                       []( void* context, const frame_event_t& event ) {
-			                       static_cast< Timer* >( context )->on_frame( *event.m_state, event.m_frame_time );
-		                       },
-		                       this ) &&
-		                   m_start_matcher.m_matcher.install( events, start_listener ) &&
-		                   m_end_matcher.m_matcher.install( events, end_listener );
-		if( !added ) {
+		if( !listen( ) ) {
 			remove( );
 			return false;
 		}
 
-		if( Config* config = m_sources.m_config ) {
-			const auto setting = [ & ]( const setting_info_t& info ) {
-				const setting_id_t existing = config->find( info.m_name );
-				return existing != invalid_setting ? existing : config->add( info );
-			};
-			offer_categories( false );
-			m_category_setting =
-			    setting( { category_setting, "client", "Fullgame", "Category",
-			               "The category runs are timed and kept under.", setting_type_t::choice, 0.0, 0.0, 0.0,
-			               default_category, category_choices.data( ), category_choices.size( ) } );
-			m_chapters_setting = setting( { chapter_splits_setting, "client", "Fullgame", "Split per chapter",
-			                                "Splits once per chapter instead of on every map change.",
-			                                setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
-			m_experimental_setting =
-			    setting( { experimental_setting, "client", "Fullgame", "Experimental categories",
-			               "Adds Single Player SLA and its chapters to the categories. Menuing is timed there, and the "
-			               "client's own menu makes those times differ from the stock game's.",
-			               setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
-			m_start_setting = setting( { start_setting, "client", "Fullgame", "Single player start",
-			                             "How Single Player and chapter 1 runs start: a new game, or the Container "
-			                             "Ride or Vault save with the time the rules give it.",
-			                             setting_type_t::choice, 0.0, 0.0, 0.0, default_start,
-			                             start_choice_items.data( ), start_choice_items.size( ) } );
-			// on by default, as srconfigs has them.
-			m_betsrighter_setting =
-			    setting( { betsrighter_setting, "client", "Fullgame", "Chapter runs start with betsrighter",
-			               "Chapters 2 to 9 start as a full game run carries on: the player takes no damage. A board "
-			               "variable on speedrun.com.",
-			               setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
-			m_fly_setting = setting( { fly_setting, "client", "Fullgame", "Chapter 9 starts with crouch fly",
-			                           "Chapter 9 starts with the funnel crouch fly carried over from Repulsion "
-			                           "Polarity. A board variable on speedrun.com.",
-			                           setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
-			m_listening   = config->add_listener( &on_setting, this );
-		}
+		if( m_sources.m_config )
+			add_settings( *m_sources.m_config );
 		read_settings( );
-
 		return true;
+	}
+
+	// a matched rule reaches the timer through the matcher's start call.
+	// a coop guest's rules don't run (as in SAR): its run is the host's.
+	void Timer::on_rule( void* context, std::int32_t tick ) {
+		auto& matcher = *static_cast< rule_matcher_t* >( context );
+		if( matcher.m_timer->m_guest )
+			return;
+		// a coop course's load rule fires at the level's resume instead (on_coop_resume).
+		if( matcher.m_start && matcher.m_timer->start_at_resume( ) )
+			return;
+		if( matcher.m_start )
+			matcher.m_timer->start( tick );
+		else
+			matcher.m_timer->end_rule( matcher.m_end, tick );
+	}
+
+	bool Timer::listen( ) {
+		m_start_matcher.m_timer = m_end_matcher.m_timer = this;
+		m_start_matcher.m_start                         = true;
+		triggers::listener_t start_listener{ };
+		start_listener.m_start   = &on_rule;
+		start_listener.m_context = &m_start_matcher;
+		triggers::listener_t end_listener{ };
+		end_listener.m_start   = &on_rule;
+		end_listener.m_context = &m_end_matcher;
+
+		Events& events = *m_sources.m_events;
+		return events.add_listener< map_loaded_event_t >(
+		           []( void* context, const map_loaded_event_t& event ) {
+			           static_cast< Timer* >( context )->on_map_loaded( event.m_map );
+		           },
+		           this ) &&
+		       events.add_listener< level_start_event_t >(
+		           []( void* context, const level_start_event_t& event ) {
+			           static_cast< Timer* >( context )->on_level_start( event.m_tick );
+		           },
+		           this ) &&
+		       events.add_listener< player_spawn_event_t >(
+		           []( void* context, const player_spawn_event_t& event ) {
+			           static_cast< Timer* >( context )->on_player_spawn( event.m_player );
+		           },
+		           this ) &&
+		       events.add_listener< level_end_event_t >(
+		           []( void* context, const level_end_event_t& event ) {
+			           static_cast< Timer* >( context )->on_level_end( event.m_tick );
+		           },
+		           this ) &&
+		       events.add_listener< demo_start_event_t >(
+		           []( void* context, const demo_start_event_t& event ) {
+			           static_cast< Timer* >( context )->on_demo_start( event.m_tick );
+		           },
+		           this ) &&
+		       events.add_listener< coop_level_resume_event_t >(
+		           []( void* context, const coop_level_resume_event_t& event ) {
+			           static_cast< Timer* >( context )->on_coop_resume( event.m_tick );
+		           },
+		           this ) &&
+		       events.add_listener< coop_level_transition_event_t >(
+		           []( void* context, const coop_level_transition_event_t& event ) {
+			           static_cast< Timer* >( context )->on_coop_transition( event.m_tick );
+		           },
+		           this ) &&
+		       events.add_listener< mode_changed_event_t >(
+		           []( void* context, const mode_changed_event_t& event ) {
+			           static_cast< Timer* >( context )->on_mode( event.m_mode );
+		           },
+		           this ) &&
+		       events.add_listener< frame_event_t >(
+		           []( void* context, const frame_event_t& event ) {
+			           static_cast< Timer* >( context )->on_frame( *event.m_state, event.m_frame_time );
+		           },
+		           this ) &&
+		       m_start_matcher.m_matcher.install( events, start_listener ) &&
+		       m_end_matcher.m_matcher.install( events, end_listener );
+	}
+
+	void Timer::add_settings( Config& config ) {
+		offer_categories( false );
+
+		m_category_setting =
+		    find_or_add( config, { category_setting, "client", "Fullgame", "Category",
+		                           "The category runs are timed and kept under.", setting_type_t::choice, 0.0, 0.0, 0.0,
+		                           default_category, category_choices.data( ), category_choices.size( ) } );
+
+		m_chapters_setting = find_or_add( config, { chapter_splits_setting, "client", "Fullgame", "Split per chapter",
+		                                            "Splits once per chapter instead of on every map change.",
+		                                            setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
+
+		m_experimental_setting = find_or_add(
+		    config, { experimental_setting, "client", "Fullgame", "Experimental categories",
+		              "Adds Single Player SLA and its chapters to the categories. Menuing is timed there, and the "
+		              "client's own menu makes those times differ from the stock game's.",
+		              setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
+
+		m_start_setting = find_or_add( config,
+		                               { start_setting, "client", "Fullgame", "Single player start",
+		                                 "How Single Player and chapter 1 runs start: a new game, or the Container "
+		                                 "Ride or Vault save with the time the rules give it.",
+		                                 setting_type_t::choice, 0.0, 0.0, 0.0, default_start,
+		                                 start_choice_items.data( ), start_choice_items.size( ) } );
+
+		// on by default, as srconfigs has them.
+		m_betsrighter_setting = find_or_add(
+		    config, { betsrighter_setting, "client", "Fullgame", "Chapter runs start with betsrighter",
+		              "Chapters 2 to 9 start as a full game run carries on: the player takes no damage. A board "
+		              "variable on speedrun.com.",
+		              setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
+
+		m_fly_setting = find_or_add( config,
+		                             { fly_setting, "client", "Fullgame", "Chapter 9 starts with crouch fly",
+		                               "Chapter 9 starts with the funnel crouch fly carried over from Repulsion "
+		                               "Polarity. A board variable on speedrun.com.",
+		                               setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
+
+		m_listening = config.add_listener( &on_setting, this );
 	}
 
 	void Timer::remove( ) {

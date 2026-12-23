@@ -133,11 +133,7 @@ namespace p2sr::menu {
 	}
 
 	void MenuScreen::bind_events( model_binder_t& bind ) {
-		bind.event( "focus", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t entry{ };
-			if( argument_number( arguments, count, entry ) )
-				static_cast< MenuScreen* >( context )->set_focus( entry );
-		} );
+		bind.event< &MenuScreen::set_focus >( "focus" );
 		bind.event( "select", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t entry{ };
 			if( argument_number( arguments, count, entry ) && entry >= 0 &&
@@ -152,21 +148,9 @@ namespace p2sr::menu {
 				screen->m_sources.m_actions.m_set_mode( screen->m_sources.m_actions.m_context,
 				                                        mode == 0 ? run_mode_t::run : run_mode_t::practice );
 		} );
-		bind.event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t key{ };
-			if( argument_number( arguments, count, key ) )
-				static_cast< MenuScreen* >( context )->key( key );
-		} );
-		bind.event( "recent", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t index{ };
-			if( argument_number( arguments, count, index ) )
-				static_cast< MenuScreen* >( context )->open_recent( index );
-		} );
-		bind.event( "status", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t index{ };
-			if( argument_number( arguments, count, index ) )
-				static_cast< MenuScreen* >( context )->open_status( index );
-		} );
+		bind.event< &MenuScreen::key >( "key" );
+		bind.event< &MenuScreen::open_recent >( "recent" );
+		bind.event< &MenuScreen::open_status >( "status" );
 		// the import offer's buttons: offer('sar'), offer('livesplit') and
 		// offer('close'), which sounds as going back.
 		bind.event( "offer", []( void* context, const char* const* arguments, std::size_t count ) {

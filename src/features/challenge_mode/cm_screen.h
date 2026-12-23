@@ -8,6 +8,7 @@
 #include "events.h"
 #include "store.h"
 #include "ui.h"
+#include "ui_bind.h"
 #include "menus/screen_shared.h"
 
 #include <array>
@@ -141,6 +142,9 @@ namespace p2sr::cm {
 		}
 
 	private:
+		bool bind_model( );
+		void bind_events( model_binder_t& bind );
+
 		// start the selected chamber in the mode the player is in.
 		bool start_selected( );
 

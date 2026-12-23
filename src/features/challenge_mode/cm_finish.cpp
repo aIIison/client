@@ -127,94 +127,133 @@ namespace p2sr::cm {
 		}
 	}
 
+	namespace {
+		void name_chambers( const char* map, finish_view_t& view ) {
+			if( view.m_index >= 0 ) {
+				format_eyebrow( view.m_index, view.m_eyebrow, sizeof( view.m_eyebrow ) );
+				copy_text( view.m_name, cm_maps[ view.m_index ].m_name );
+			} else {
+				copy_text( view.m_name, map ? map : "" );
+			}
+			if( view.m_next >= 0 ) {
+				copy_text( view.m_next_name, cm_maps[ view.m_next ].m_name );
+				std::snprintf( view.m_next_label, sizeof( view.m_next_label ), "Next: %s", view.m_next_name );
+			} else {
+				copy_text( view.m_next_label, "Next chamber" );
+			}
+		}
+
+		// the time against the PB from before it. only an attempt that
+		// counts can be a new PB; one that doesn't still shows its delta.
+		void compare_pb( const finish_input_t& input, finish_view_t& view ) {
+			view.m_ticks       = input.m_ticks;
+			view.m_previous_pb = input.m_previous_pb;
+			timer::format_time( input.m_ticks, view.m_time, sizeof( view.m_time ) );
+			display::format_time( input.m_previous_pb, view.m_pb, sizeof( view.m_pb ) );
+			view.m_has_delta = display::format_gap( input.m_ticks, input.m_previous_pb, view.m_delta,
+			                                        sizeof( view.m_delta ), view.m_behind );
+			view.m_new_pb = view.m_saved && ( input.m_previous_pb == no_time || input.m_ticks < input.m_previous_pb );
+			// the PB that still stands is just "PB"; a new one makes it the previous.
+			copy_text( view.m_pb_label, view.m_new_pb ? "Previous PB" : "PB" );
+		}
+
+		// golds: set only by an attempt that counts. always the golds, then
+		// the splits. a practice attempt shows none, nor the gold and time
+		// save columns or the sum of best.
+		void count_golds( const finish_input_t& input, finish_view_t& view ) {
+			view.m_golds_shown = !input.m_check.m_practice;
+			std::size_t golds{ };
+			for( std::size_t index = 0; input.m_splits && index < input.m_split_count; ++index )
+				golds += input.m_splits[ index ].m_new_gold ? 1u : 0u;
+			const char* plural = input.m_split_count == 1 ? "" : "s";
+			if( input.m_split_count == 0 )
+				copy_text( view.m_golds, "No splits" );
+			else if( !view.m_golds_shown )
+				std::snprintf( view.m_golds, sizeof( view.m_golds ), "%zu split%s", input.m_split_count, plural );
+			else if( !view.m_saved )
+				std::snprintf( view.m_golds, sizeof( view.m_golds ), "No golds saved \xC2\xB7 %zu split%s",
+				               input.m_split_count, plural );
+			else if( golds == 0 )
+				std::snprintf( view.m_golds, sizeof( view.m_golds ), "No new golds \xC2\xB7 %zu split%s",
+				               input.m_split_count, plural );
+			else
+				std::snprintf( view.m_golds, sizeof( view.m_golds ), "%zu new gold%s \xC2\xB7 %zu split%s", golds,
+				               golds == 1 ? "" : "s", input.m_split_count, plural );
+			display::format_time( view.m_golds_shown ? input.m_sum_of_best : no_time, view.m_sum_of_best,
+			                      sizeof( view.m_sum_of_best ) );
+		}
+
+		// each split; a gold one only marked as such when the attempt counts,
+		// as only then is it kept. the golds themselves are the Best
+		// segments comparison.
+		void list_splits( const finish_input_t& input, finish_view_t& view ) {
+			view.m_split_count = input.m_splits ? std::min( input.m_split_count, max_finish_splits ) : 0;
+			for( std::size_t index = 0; index < view.m_split_count; ++index ) {
+				const timer::live_split_t& live = input.m_splits[ index ];
+				finish_split_t&            row  = view.m_splits[ index ];
+				copy_text( row.m_name, live.m_split.m_name );
+				copy_text( row.m_split, live.m_split.m_name );
+				row.m_ticks = live.m_split.m_ticks;
+				timer::format_time( live.m_split.m_ticks, row.m_time, sizeof( row.m_time ) );
+				const bool gold = view.m_golds_shown && live.m_new_gold;
+				row.m_gold      = gold && view.m_saved;
+				if( !input.m_players )
+					continue;
+
+				// the players' pills, named as the HUD names the row.
+				const timer::row_players_t& players = input.m_players[ index ];
+				copy_text( row.m_name, players.m_name );
+				pill_view( players.m_players[ 0 ], row.m_blue );
+				pill_view( players.m_players[ 1 ], row.m_orange );
+				row.m_blue.m_gold   = row.m_blue.m_gold && view.m_golds_shown && view.m_saved;
+				row.m_orange.m_gold = row.m_orange.m_gold && view.m_golds_shown && view.m_saved;
+			}
+		}
+
+		// saved, and what happens with the boards.
+		void tell_status( const finish_input_t& input, finish_view_t& view ) {
+			const char* reason = not_counted_reason( input.m_check.m_practice, input.m_check.m_not_legal );
+			if( view.m_saved )
+				copy_text( view.m_status, "Saved" );
+			else if( reason ) {
+				std::snprintf( view.m_status, sizeof( view.m_status ), "Not saved \xC2\xB7 %s", reason );
+				copy_text( view.m_fix, not_counted_fix( input.m_check.m_practice, input.m_check.m_not_legal ) );
+			} else {
+				copy_text( view.m_status, "Not saved" );
+			}
+
+			const char* why{ };
+			if( may_upload( input.m_check, why ) )
+				copy_text( view.m_boards, input.m_cheat_session ? marked_text : submitted_text );
+			else if( !input.m_guarded ) {
+				copy_text( view.m_boards, unblocked_text );
+				view.m_boards_problem = true;
+			} else if( input.m_check.m_test_mode )
+				copy_text( view.m_boards, test_kept_text );
+			else
+				copy_text( view.m_boards, kept_back_text );
+		}
+	}
+
 	void build_finish( const finish_input_t& input, finish_view_t& view ) {
 		view              = { };
 		view.m_index      = input.m_map ? map_index( input.m_map ) : -1;
 		view.m_next       = next_chamber( view.m_index );
 		view.m_coop       = input.m_coop;
 		view.m_coop_guest = input.m_coop_guest;
+		view.m_saved      = input.m_saved && !not_counted_reason( input.m_check.m_practice, input.m_check.m_not_legal );
+		name_chambers( input.m_map, view );
+
 		// a recorded partner that waited for the player.
 		view.m_partner_waited = input.m_partner_waited > 0;
 		if( view.m_partner_waited )
 			display::format_time( input.m_partner_waited, view.m_partner_wait, sizeof( view.m_partner_wait ) );
 		if( input.m_partner_sync )
 			partner_waits( *input.m_partner_sync, view );
-		if( view.m_index >= 0 ) {
-			format_eyebrow( view.m_index, view.m_eyebrow, sizeof( view.m_eyebrow ) );
-			copy_text( view.m_name, cm_maps[ view.m_index ].m_name );
-		} else {
-			copy_text( view.m_name, input.m_map ? input.m_map : "" );
-		}
-		if( view.m_next >= 0 ) {
-			copy_text( view.m_next_name, cm_maps[ view.m_next ].m_name );
-			std::snprintf( view.m_next_label, sizeof( view.m_next_label ), "Next: %s", view.m_next_name );
-		} else {
-			copy_text( view.m_next_label, "Next chamber" );
-		}
 
-		// the time against the PB from before it. only an attempt that
-		// counts can be a new PB; one that doesn't still shows its delta.
-		const char* reason = not_counted_reason( input.m_check.m_practice, input.m_check.m_not_legal );
-		const bool  counts = reason == nullptr;
-		view.m_ticks       = input.m_ticks;
-		view.m_previous_pb = input.m_previous_pb;
-		timer::format_time( input.m_ticks, view.m_time, sizeof( view.m_time ) );
-		display::format_time( input.m_previous_pb, view.m_pb, sizeof( view.m_pb ) );
-		view.m_has_delta = display::format_gap( input.m_ticks, input.m_previous_pb, view.m_delta,
-		                                        sizeof( view.m_delta ), view.m_behind );
-		view.m_new_pb    = counts && input.m_saved &&
-		                ( input.m_previous_pb == no_time || input.m_ticks < input.m_previous_pb );
-		// the PB that still stands is just "PB"; a new one makes it the previous.
-		copy_text( view.m_pb_label, view.m_new_pb ? "Previous PB" : "PB" );
-
-		// golds: set only by an attempt that counts. always the golds, then
-		// the splits. a practice attempt shows none, nor the gold and time
-		// save columns or the sum of best.
-		view.m_golds_shown = !input.m_check.m_practice;
-		std::size_t golds{ };
-		for( std::size_t index = 0; input.m_splits && index < input.m_split_count; ++index )
-			golds += input.m_splits[ index ].m_new_gold ? 1u : 0u;
-		const char* plural = input.m_split_count == 1 ? "" : "s";
-		if( input.m_split_count == 0 )
-			copy_text( view.m_golds, "No splits" );
-		else if( !view.m_golds_shown )
-			std::snprintf( view.m_golds, sizeof( view.m_golds ), "%zu split%s", input.m_split_count, plural );
-		else if( !counts || !input.m_saved )
-			std::snprintf( view.m_golds, sizeof( view.m_golds ), "No golds saved \xC2\xB7 %zu split%s",
-			               input.m_split_count, plural );
-		else if( golds == 0 )
-			std::snprintf( view.m_golds, sizeof( view.m_golds ), "No new golds \xC2\xB7 %zu split%s",
-			               input.m_split_count, plural );
-		else
-			std::snprintf( view.m_golds, sizeof( view.m_golds ), "%zu new gold%s \xC2\xB7 %zu split%s", golds,
-			               golds == 1 ? "" : "s", input.m_split_count, plural );
-		display::format_time( view.m_golds_shown ? input.m_sum_of_best : no_time, view.m_sum_of_best,
-		                      sizeof( view.m_sum_of_best ) );
-
-		// each split; a gold one only marked as such when the attempt counts,
-		// as only then is it kept. the golds themselves are the Best
-		// segments comparison.
-		view.m_split_count = input.m_splits ? std::min( input.m_split_count, max_finish_splits ) : 0;
-		for( std::size_t index = 0; index < view.m_split_count; ++index ) {
-			const timer::live_split_t& live = input.m_splits[ index ];
-			finish_split_t&            row  = view.m_splits[ index ];
-			copy_text( row.m_name, live.m_split.m_name );
-			copy_text( row.m_split, live.m_split.m_name );
-			row.m_ticks = live.m_split.m_ticks;
-			timer::format_time( live.m_split.m_ticks, row.m_time, sizeof( row.m_time ) );
-			const bool gold = view.m_golds_shown && live.m_new_gold;
-			row.m_gold      = gold && counts && input.m_saved;
-			if( !input.m_players )
-				continue;
-
-			// the players' pills, named as the HUD names the row.
-			const timer::row_players_t& players = input.m_players[ index ];
-			copy_text( row.m_name, players.m_name );
-			pill_view( players.m_players[ 0 ], row.m_blue );
-			pill_view( players.m_players[ 1 ], row.m_orange );
-			row.m_blue.m_gold   = row.m_blue.m_gold && view.m_golds_shown && counts && input.m_saved;
-			row.m_orange.m_gold = row.m_orange.m_gold && view.m_golds_shown && counts && input.m_saved;
-		}
+		compare_pb( input, view );
+		count_golds( input, view );
+		list_splits( input, view );
 
 		// what the boards know: their WR and the player's place before this run.
 		const board_entry_t board = input.m_board_known ? input.m_board : board_entry_t{ no_time, 0 };
@@ -224,27 +263,7 @@ namespace p2sr::cm {
 		// the Splits tab's comparison comes later (compare_finish): dashes until then.
 		compare_finish( timer::comparison_t::personal_best, nullptr, 0, no_time, view );
 
-		// saved, and what happens with the boards.
-		view.m_saved = counts && input.m_saved;
-		if( view.m_saved )
-			copy_text( view.m_status, "Saved" );
-		else if( reason ) {
-			std::snprintf( view.m_status, sizeof( view.m_status ), "Not saved \xC2\xB7 %s", reason );
-			copy_text( view.m_fix, not_counted_fix( input.m_check.m_practice, input.m_check.m_not_legal ) );
-		} else {
-			copy_text( view.m_status, "Not saved" );
-		}
-
-		const char* why{ };
-		if( may_upload( input.m_check, why ) )
-			copy_text( view.m_boards, input.m_cheat_session ? marked_text : submitted_text );
-		else if( !input.m_guarded ) {
-			copy_text( view.m_boards, unblocked_text );
-			view.m_boards_problem = true;
-		} else if( input.m_check.m_test_mode )
-			copy_text( view.m_boards, test_kept_text );
-		else
-			copy_text( view.m_boards, kept_back_text );
+		tell_status( input, view );
 	}
 
 	void compare_finish( timer::comparison_t comparison, const split_t* splits, std::size_t count,

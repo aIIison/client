@@ -2,6 +2,7 @@
 
 #include "board_maps.h"
 #include "clock.h"
+#include "find_or_add.h"
 #include "text.h"
 #include "ticks.h"
 #include "run/timer.h"
@@ -48,35 +49,17 @@ namespace p2sr::boards {
 			m_sources.m_clock = &unix_time;
 
 		if( Config* config = m_sources.m_config ) {
-			m_steam_id_setting = config->find( steam_id_setting );
-			if( m_steam_id_setting == invalid_setting ) {
-				setting_info_t info{ };
-				info.m_name         = steam_id_setting;
-				info.m_owner        = "client";
-				info.m_section      = "Leaderboards";
-				info.m_label        = "Your Steam ID";
-				info.m_description  = "The account whose rank and place the boards show; filled in when a map loads.";
-				info.m_type         = setting_type_t::text;
-				info.m_default_text = "";
-				info.m_store        = setting_store_t::state;
-				m_steam_id_setting  = config->add( info );
-			}
+			m_steam_id_setting =
+			    find_or_add( *config, { steam_id_setting, "client", "Leaderboards", "Your Steam ID",
+			                            "The account whose rank and place the boards show; filled in when a map loads.",
+			                            setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
 			if( m_steam_id_setting != invalid_setting && profile_text( config->text( m_steam_id_setting ) ) )
 				copy_text( m_profile, config->text( m_steam_id_setting ) );
 
-			m_imported_setting = config->find( imported_setting );
-			if( m_imported_setting == invalid_setting ) {
-				setting_info_t info{ };
-				info.m_name         = imported_setting;
-				info.m_owner        = "client";
-				info.m_section      = "Leaderboards";
-				info.m_label        = "Imported Steam ID";
-				info.m_description  = "The account whose times, golds and PB history were imported from the boards.";
-				info.m_type         = setting_type_t::text;
-				info.m_default_text = "";
-				info.m_store        = setting_store_t::state;
-				m_imported_setting  = config->add( info );
-			}
+			m_imported_setting =
+			    find_or_add( *config, { imported_setting, "client", "Leaderboards", "Imported Steam ID",
+			                            "The account whose times, golds and PB history were imported from the boards.",
+			                            setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
 		}
 
 		// board runs' demos are read on a worker that starts with the first.
@@ -883,14 +866,8 @@ namespace p2sr::boards {
 
 	void Boards::poll( ) {
 		Leaderboard* source = m_sources.m_leaderboard;
-		const bool   runs_out =
-		    m_compare_fetch.m_request != invalid_board_request || m_own_fetch.m_request != invalid_board_request ||
-		    m_view_fetch.m_request != invalid_board_request || m_ghost_demo.m_request != invalid_board_request ||
-		    m_partner_demo[ 0 ].m_request != invalid_board_request ||
-		    m_partner_demo[ 1 ].m_request != invalid_board_request || m_role_demo.m_request != invalid_board_request ||
-		    m_watched_fetch != invalid_board_request;
 		if( !source || ( m_pending == 0 && !downloading( ) && m_partner_download == invalid_board_request &&
-		                 !runs_out && m_reader.pending( ) == 0 && !m_import.running( ) ) )
+		                 !fetching_runs( ) && m_reader.pending( ) == 0 && !m_import.running( ) ) )
 			return;
 
 		// a board run's splits the worker worked out.
@@ -906,73 +883,104 @@ namespace p2sr::boards {
 
 		board_result_t result;
 		while( source->take_result( result ) ) {
-			if( m_import.owns( result.m_id ) ) {
-				m_import.take( result );
-				if( !m_import.running( ) )
-					finish_import( m_import.state( ) );
-				continue;
-			}
-			if( result.m_request == board_request_t::demo ) {
-				if( result.m_id == m_download )
-					finish_download( result );
-				else if( result.m_id == m_partner_download )
-					finish_partner( result );
-				else if( run_fetch_t* fetch = run_fetch( result.m_id ) )
-					finish_run_download( result, *fetch );
-				else if( result.m_id == m_ghost_demo.m_request )
-					finish_slot_demo( m_ghost_demo, result );
-				else if( result.m_id == m_partner_demo[ 0 ].m_request )
-					finish_slot_demo( m_partner_demo[ 0 ], result );
-				else if( result.m_id == m_partner_demo[ 1 ].m_request )
-					finish_slot_demo( m_partner_demo[ 1 ], result );
-				else if( result.m_id == m_role_demo.m_request ) {
-					finish_slot_demo( m_role_demo, result );
-					++m_revision;
-				}
-				continue;
-			}
-			if( result.m_request == board_request_t::segments ) {
-				if( run_fetch_t* fetch = run_fetch( result.m_id ) )
-					finish_run_segments( result, *fetch );
-				else if( result.m_id == m_watched_fetch ) {
-					m_watched_fetch = invalid_board_request;
-					if( result.m_status == board_status_t::ok || result.m_status == board_status_t::stale )
-						m_watched_segments.swap( result.m_segments );
-				}
-				continue;
-			}
-			if( result.m_request == board_request_t::scores ) {
-				if( result.m_id == m_scores_request )
-					take_scores( result );
-				continue;
-			}
-			if( result.m_request == board_request_t::changelog ) {
-				take_changes( result );
-				continue;
-			}
+			take_answer( result );
+		}
+
+		step_import( *source );
+		show_progress( *source );
+	}
+
+	bool Boards::fetching_runs( ) const noexcept {
+		return m_compare_fetch.m_request != invalid_board_request || m_own_fetch.m_request != invalid_board_request ||
+		       m_view_fetch.m_request != invalid_board_request || m_ghost_demo.m_request != invalid_board_request ||
+		       m_partner_demo[ 0 ].m_request != invalid_board_request ||
+		       m_partner_demo[ 1 ].m_request != invalid_board_request ||
+		       m_role_demo.m_request != invalid_board_request || m_watched_fetch != invalid_board_request;
+	}
+
+	// an answer goes to what asked for it.
+	void Boards::take_answer( board_result_t& result ) {
+		if( m_import.owns( result.m_id ) ) {
+			m_import.take( result );
+			if( !m_import.running( ) )
+				finish_import( m_import.state( ) );
+			return;
+		}
+
+		switch( result.m_request ) {
+		case board_request_t::demo:
+			take_demo( result );
+			break;
+		case board_request_t::segments:
+			take_segments( result );
+			break;
+		case board_request_t::scores:
+			if( result.m_id == m_scores_request )
+				take_scores( result );
+			break;
+		case board_request_t::changelog:
+			take_changes( result );
+			break;
+		default:
 			take( result );
+			break;
 		}
+	}
 
-		// the import's next request, once its interval passed; its end.
-		if( m_import.running( ) && m_sources.m_store ) {
-			const std::int64_t now_ms = std::chrono::duration_cast< std::chrono::milliseconds >(
-			                                std::chrono::steady_clock::now( ).time_since_epoch( ) )
-			                                .count( );
-			const import_state_t state = m_import.step( *source, *m_sources.m_store, now_ms );
-			if( state != import_state_t::running )
-				finish_import( state );
+	void Boards::take_demo( board_result_t& result ) {
+		if( result.m_id == m_download )
+			finish_download( result );
+		else if( result.m_id == m_partner_download )
+			finish_partner( result );
+		else if( run_fetch_t* fetch = run_fetch( result.m_id ) )
+			finish_run_download( result, *fetch );
+		else if( result.m_id == m_ghost_demo.m_request )
+			finish_slot_demo( m_ghost_demo, result );
+		else if( result.m_id == m_partner_demo[ 0 ].m_request )
+			finish_slot_demo( m_partner_demo[ 0 ], result );
+		else if( result.m_id == m_partner_demo[ 1 ].m_request )
+			finish_slot_demo( m_partner_demo[ 1 ], result );
+		else if( result.m_id == m_role_demo.m_request ) {
+			finish_slot_demo( m_role_demo, result );
+			++m_revision;
 		}
+	}
 
-		// the bar moves in whole percents.
-		if( downloading( ) ) {
-			std::uint64_t received{ };
-			std::uint64_t total{ };
-			source->download_progress( received, total );
-			const std::int32_t percent = total > 0 ? static_cast< std::int32_t >( received * 100 / total ) : 0;
-			if( percent != m_download_percent ) {
-				m_download_percent = percent > 100 ? 100 : percent;
-				++m_revision;
-			}
+	void Boards::take_segments( board_result_t& result ) {
+		if( run_fetch_t* fetch = run_fetch( result.m_id ) )
+			finish_run_segments( result, *fetch );
+		else if( result.m_id == m_watched_fetch ) {
+			m_watched_fetch = invalid_board_request;
+			if( result.m_status == board_status_t::ok || result.m_status == board_status_t::stale )
+				m_watched_segments.swap( result.m_segments );
+		}
+	}
+
+	// the import's next request, once its interval passed; its end.
+	void Boards::step_import( Leaderboard& source ) {
+		if( !m_import.running( ) || !m_sources.m_store )
+			return;
+
+		const std::int64_t now_ms = std::chrono::duration_cast< std::chrono::milliseconds >(
+		                                std::chrono::steady_clock::now( ).time_since_epoch( ) )
+		                                .count( );
+		const import_state_t state = m_import.step( source, *m_sources.m_store, now_ms );
+		if( state != import_state_t::running )
+			finish_import( state );
+	}
+
+	// the bar moves in whole percents.
+	void Boards::show_progress( Leaderboard& source ) {
+		if( !downloading( ) )
+			return;
+
+		std::uint64_t received{ };
+		std::uint64_t total{ };
+		source.download_progress( received, total );
+		const std::int32_t percent = total > 0 ? static_cast< std::int32_t >( received * 100 / total ) : 0;
+		if( percent != m_download_percent ) {
+			m_download_percent = percent > 100 ? 100 : percent;
+			++m_revision;
 		}
 	}
 
