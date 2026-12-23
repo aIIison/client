@@ -8,11 +8,22 @@
 // the server's entities for the features: reads, places, traces.
 
 namespace p2sr {
+	bool EngineBridge::server_here( ) const noexcept {
+		// a coop guest's partner owns the server.
+		return !m_hooks_removed && m_server_active && m_game_state->m_coop_role != coop_role_t::guest;
+	}
+
+	const sdk::CGlobalVars* EngineBridge::readable_server( ) const noexcept {
+		return server_here( ) ? m_server_globals : nullptr;
+	}
+
+	bool EngineBridge::entity_fields_known( ) const noexcept {
+		return m_signatures && m_signatures->base_entity_get_data_desc_map_slot != 0;
+	}
+
 	bool EngineBridge::teleport( std::int32_t player, const vector_t* position, const vector_t* angles,
 	                             const vector_t* velocity ) {
-		// the server has to run here; a coop guest's partner owns it.
-		if( m_hooks_removed || !m_server_active || m_game_state->m_coop_role == coop_role_t::guest ||
-		    !m_signatures->base_entity_teleport_slot )
+		if( !server_here( ) || !m_signatures->base_entity_teleport_slot )
 			return false;
 
 		sdk::CBasePlayer* entity = player_entity( player );
@@ -24,8 +35,7 @@ namespace p2sr {
 	}
 
 	bool EngineBridge::place_player( std::int32_t player, const vector_t& position, const vector_t& velocity ) {
-		if( m_hooks_removed || !m_server_active || m_game_state->m_coop_role == coop_role_t::guest ||
-		    !m_set_abs_origin || !m_set_abs_velocity )
+		if( !server_here( ) || !m_set_abs_origin || !m_set_abs_velocity )
 			return false;
 
 		void* entity = player_entity( player );
@@ -39,8 +49,7 @@ namespace p2sr {
 	}
 
 	bool EngineBridge::set_server_global( const char* name, std::int32_t counter ) {
-		if( m_hooks_removed || !m_server_active || m_game_state->m_coop_role == coop_role_t::guest || !m_global_index ||
-		    !m_global_counter )
+		if( !server_here( ) || !m_global_index || !m_global_counter )
 			return false;
 
 		const std::int32_t index = m_global_index( name );
@@ -52,8 +61,8 @@ namespace p2sr {
 	}
 
 	bool EngineBridge::server_entity( std::int32_t index, server_entity_t& entity ) const noexcept {
-		const sdk::CGlobalVars* globals = m_server_globals;
-		if( m_hooks_removed || !m_server_active || !globals || m_game_state->m_coop_role == coop_role_t::guest )
+		const sdk::CGlobalVars* globals = readable_server( );
+		if( !globals )
 			return false;
 
 		sdk::CBaseEntity* found = sdk::edict_entity( *globals, index );
@@ -76,9 +85,8 @@ namespace p2sr {
 
 	bool EngineBridge::server_entity_field( std::int32_t index, const char* field,
 	                                        std::int64_t& value ) const noexcept {
-		const sdk::CGlobalVars* globals = m_server_globals;
-		if( m_hooks_removed || !m_server_active || !globals || m_game_state->m_coop_role == coop_role_t::guest ||
-		    !field || !m_signatures || m_signatures->base_entity_get_data_desc_map_slot == 0 )
+		const sdk::CGlobalVars* globals = readable_server( );
+		if( !globals || !field || !entity_fields_known( ) )
 			return false;
 
 		sdk::CBaseEntity* entity = sdk::edict_entity( *globals, index );
@@ -92,22 +100,45 @@ namespace p2sr {
 			return false;
 
 		// a handle outlives its entity, and the entity's index may be another's by now.
-		if( type == sdk::fieldtype_t::ehandle_type && value >= 0 &&
-		    m_signatures->handle_entity_get_ref_ehandle_slot != 0 ) {
-			sdk::CBaseEntity* const named = sdk::edict_entity( *globals, static_cast< std::int32_t >( value ) );
-			if( !named || reinterpret_cast< sdk::IHandleEntity* >( named )->GetRefEHandle( ) !=
-			                  *reinterpret_cast< const std::uint32_t* >(
-			                      reinterpret_cast< const std::uint8_t* >( entity ) + offset ) )
+		const bool names_entity = type == sdk::fieldtype_t::ehandle_type && value >= 0;
+		if( names_entity && m_signatures->handle_entity_get_ref_ehandle_slot != 0 ) {
+			const auto* const   bytes  = reinterpret_cast< const std::uint8_t* >( entity );
+			const std::uint32_t handle = *reinterpret_cast< const std::uint32_t* >( bytes + offset );
+
+			auto* const named = reinterpret_cast< sdk::IHandleEntity* >(
+			    sdk::edict_entity( *globals, static_cast< std::int32_t >( value ) ) );
+
+			if( !named || named->GetRefEHandle( ) != handle )
 				value = -1;
 		}
 
 		return true;
 	}
 
+	std::int32_t EngineBridge::most_painted( ) const noexcept {
+		std::int32_t counts[ no_gel ]{ };
+
+		for( int at = 0; at < m_paint_colors.m_Size; ++at ) {
+			if( m_paint_colors.m_pMemory[ at ] < no_gel )
+				++counts[ m_paint_colors.m_pMemory[ at ] ];
+		}
+
+		std::int32_t most = 0, found = no_gel;
+
+		for( std::int32_t gel = 0; gel < no_gel; ++gel ) {
+			if( counts[ gel ] > most ) {
+				most  = counts[ gel ];
+				found = gel;
+			}
+		}
+
+		return found;
+	}
+
 	bool EngineBridge::paint_at( const vector_t& place, std::int32_t& power ) const noexcept {
-		if( m_hooks_removed || !m_server_active || m_game_state->m_coop_role == coop_role_t::guest ||
-		    !m_engine_server || !m_model_info || !m_signatures ||
-		    m_signatures->engine_server_sphere_trace_paint_surface_slot == 0 )
+		const bool traces = m_signatures && m_signatures->engine_server_sphere_trace_paint_surface_slot != 0;
+		const bool ready  = m_engine_server && m_model_info;
+		if( !server_here( ) || !traces || !ready )
 			return false;
 
 		// the world's model is the first the map precaches.
@@ -128,37 +159,21 @@ namespace p2sr {
 			if( m_paint_colors.m_Size <= 0 )
 				continue;
 
-			// the most texels of a gel, as the player's movement picks it.
-			std::int32_t counts[ 4 ]{ };
-
-			for( int at = 0; at < m_paint_colors.m_Size; ++at ) {
-				if( m_paint_colors.m_pMemory[ at ] < 4 )
-					++counts[ m_paint_colors.m_pMemory[ at ] ];
-			}
-
-			power = 4;
-
-			for( std::int32_t gel = 0, most = 0; gel < 4; ++gel ) {
-				if( counts[ gel ] > most ) {
-					most  = counts[ gel ];
-					power = gel;
-				}
-			}
-
+			power = most_painted( );
 			return true;
 		}
 
-		power = 4;
+		power = no_gel;
 		return true;
 	}
 
 	bool EngineBridge::sweep( const vector_t& from, const vector_t& to, const vector_t& mins, const vector_t& maxs,
 	                          const std::int32_t* only, std::size_t count, std::int32_t skip,
 	                          sweep_t& out ) const noexcept {
+		const bool known = m_signatures && m_signatures->engine_trace_trace_ray_slot != 0 &&
+		                   m_signatures->handle_entity_get_ref_ehandle_slot != 0;
 		sdk::IEngineTrace* trace = m_interfaces.engine_trace( );
-		if( m_hooks_removed || !m_server_active || m_game_state->m_coop_role == coop_role_t::guest || !trace ||
-		    !m_signatures || m_signatures->engine_trace_trace_ray_slot == 0 ||
-		    m_signatures->handle_entity_get_ref_ehandle_slot == 0 )
+		if( !server_here( ) || !known || !trace )
 			return false;
 
 		SweepFilter  filter{ only, count, skip };
@@ -174,60 +189,67 @@ namespace p2sr {
 		return !m_player_avoidance || m_player_avoidance->GetInt( ) == 0;
 	}
 
+	std::int32_t EngineBridge::weapon_of( sdk::CBasePlayer* player ) const noexcept {
+		const std::int32_t weapon = handle_index( player->m_hActiveWeapon( ) );
+		const bool         exists = m_server_globals && sdk::edict_entity( *m_server_globals, weapon );
+
+		return exists ? weapon : -1;
+	}
+
+	void EngineBridge::read_portal( sdk::CBaseEntity* entity, server_entity_t& found ) const noexcept {
+		portal_fields_t& fields = m_portal_fields;
+		if( !fields.m_looked ) {
+			fields.m_looked           = true;
+			const sdk::datamap_t* map = entity->GetDataDescMap( );
+			fields.m_linkage          = field_offset( map, "m_iLinkageGroupID", sdk::fieldtype_t::character_type );
+			fields.m_second           = field_offset( map, "m_bIsPortal2", sdk::fieldtype_t::boolean_type );
+			fields.m_placed           = field_offset( map, "m_bActivated", sdk::fieldtype_t::boolean_type );
+		}
+
+		if( !fields.m_linkage.known( ) || !fields.m_second.known( ) || !fields.m_placed.known( ) )
+			return;
+
+		found.m_linkage = fields.m_linkage.of( entity );
+		found.m_second  = fields.m_second.of( entity ) != 0;
+		found.m_placed  = fields.m_placed.of( entity ) != 0;
+	}
+
+	void EngineBridge::read_portal_gun( sdk::CBaseEntity* entity, server_entity_t& found ) const noexcept {
+		gun_fields_t& fields = m_gun_fields;
+		if( !fields.m_looked ) {
+			fields.m_looked  = true;
+			fields.m_linkage = field_offset( entity->GetDataDescMap( ), "m_iPortalLinkageGroupID",
+			                                 sdk::fieldtype_t::character_type );
+		}
+
+		if( fields.m_linkage.known( ) )
+			found.m_linkage = fields.m_linkage.of( entity );
+	}
+
 	// a portal's pair and number, a portal gun's pair and a player's weapon
 	// (docs/re/portal_placement.md): the fields are found by name in
 	// the class's data map, once, on both OSes.
 	void EngineBridge::portal_fields( sdk::CBaseEntity* entity, server_entity_t& found ) const noexcept {
-		const game::engine_signatures_t* names = m_signatures;
-		if( !names || names->base_entity_get_data_desc_map_slot == 0 )
+		if( !entity_fields_known( ) )
 			return;
-
-		const sdk::CGlobalVars* globals = m_server_globals;
 
 		for( std::int32_t number = 0; number < 2; ++number ) {
 			if( player_entity( number ) == entity ) {
-				const std::uint32_t weapon = static_cast< sdk::CBasePlayer* >( entity )->m_hActiveWeapon( );
-				if( globals && sdk::edict_entity( *globals, handle_index( weapon ) ) )
-					found.m_weapon = handle_index( weapon );
-
+				found.m_weapon = weapon_of( static_cast< sdk::CBasePlayer* >( entity ) );
 				return;
 			}
 		}
 
-		if( std::strcmp( found.m_class, "prop_portal" ) == 0 ) {
-			portal_fields_t& fields = m_portal_fields;
-			if( !fields.m_looked ) {
-				fields.m_looked           = true;
-				const sdk::datamap_t* map = entity->GetDataDescMap( );
-				fields.m_linkage          = field_offset( map, "m_iLinkageGroupID", sdk::fieldtype_t::character_type );
-				fields.m_second           = field_offset( map, "m_bIsPortal2", sdk::fieldtype_t::boolean_type );
-				fields.m_placed           = field_offset( map, "m_bActivated", sdk::fieldtype_t::boolean_type );
-			}
-
-			if( fields.m_linkage.known( ) && fields.m_second.known( ) && fields.m_placed.known( ) ) {
-				found.m_linkage = fields.m_linkage.of( entity );
-				found.m_second  = fields.m_second.of( entity ) != 0;
-				found.m_placed  = fields.m_placed.of( entity ) != 0;
-			}
-		}
-		else if( std::strcmp( found.m_class, "weapon_portalgun" ) == 0 ) {
-			gun_fields_t& fields = m_gun_fields;
-			if( !fields.m_looked ) {
-				fields.m_looked  = true;
-				fields.m_linkage = field_offset( entity->GetDataDescMap( ), "m_iPortalLinkageGroupID",
-				                                 sdk::fieldtype_t::character_type );
-			}
-
-			if( fields.m_linkage.known( ) )
-				found.m_linkage = fields.m_linkage.of( entity );
-		}
+		if( std::strcmp( found.m_class, "prop_portal" ) == 0 )
+			read_portal( entity, found );
+		else if( std::strcmp( found.m_class, "weapon_portalgun" ) == 0 )
+			read_portal_gun( entity, found );
 	}
 
 	bool EngineBridge::move_entity( std::int32_t index, const vector_t* position, const vector_t* angles,
 	                                const vector_t* velocity ) {
-		const sdk::CGlobalVars* globals = m_server_globals;
-		if( m_hooks_removed || !m_server_active || !globals || m_game_state->m_coop_role == coop_role_t::guest ||
-		    !m_signatures->base_entity_teleport_slot )
+		const sdk::CGlobalVars* globals = readable_server( );
+		if( !globals || !m_signatures->base_entity_teleport_slot )
 			return false;
 
 		sdk::CBaseEntity* entity = sdk::edict_entity( *globals, index );
@@ -243,14 +265,14 @@ namespace p2sr {
 		entities.m_outputs.clear( );
 		reason = "";
 
-		const game::engine_signatures_t* names = m_signatures;
-		if( !names || names->base_entity_get_data_desc_map_slot == 0 ) {
+		if( !entity_fields_known( ) ) {
 			reason = "the server's entity fields aren't known on this build";
 			return false;
 		}
 
 		const sdk::CGlobalVars* globals = m_server_globals;
-		if( !m_server_active || !globals || !globals->pEdicts || globals->maxEntities <= 0 ) {
+		const bool              edicts  = globals && globals->pEdicts && globals->maxEntities > 0;
+		if( !m_server_active || !edicts ) {
 			reason = m_role == coop_role_t::guest ? "a coop guest doesn't see the server's entities"
 			                                      : "no map runs on the server";
 
@@ -277,8 +299,7 @@ namespace p2sr {
 	}
 
 	bool EngineBridge::set_player_damage( std::int32_t player, std::uint8_t mode ) {
-		if( m_hooks_removed || !m_server_active || m_game_state->m_coop_role == coop_role_t::guest || !m_signatures ||
-		    m_signatures->base_entity_get_data_desc_map_slot == 0 )
+		if( !server_here( ) || !entity_fields_known( ) )
 			return false;
 
 		sdk::CBasePlayer* entity = player_entity( player );
@@ -296,8 +317,7 @@ namespace p2sr {
 	}
 
 	bool EngineBridge::give_chapter_setup( bool betsrighter, bool fly, const char*& why ) {
-		const game::engine_signatures_t* names = m_signatures;
-		if( !names || names->base_entity_get_data_desc_map_slot == 0 ) {
+		if( !entity_fields_known( ) ) {
 			why = "the server's entity fields aren't known on this build";
 			return false;
 		}
@@ -311,7 +331,8 @@ namespace p2sr {
 		const sdk::entity_field_t< float > gravity{
 		    field_offset( player->GetDataDescMap( ), "m_flGravity", sdk::fieldtype_t::float_type ) };
 
-		if( ( fly && !gravity.known( ) ) || ( betsrighter && !set_player_damage( 0, 0 ) ) ) {
+		const bool no_gravity = fly && !gravity.known( );
+		if( no_gravity || ( betsrighter && !set_player_damage( 0, 0 ) ) ) {
 			why = "the player's m_takedamage or m_flGravity wasn't found";
 			return false;
 		}

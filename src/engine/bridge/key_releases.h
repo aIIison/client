@@ -12,10 +12,9 @@ namespace p2sr {
 
 	class FrameMetrics;
 
-	// the keys that went down and up, for what the game leaves out of their
-	// binds and which key ran which game actions in a run. The game reads its input more often than it draws, and each
-	// read forgets the last one's events, so this listens to every read (docs/re/frontend.md, "Keys let go"). The frame
-	// trace times each read there too. Game thread only.
+	// the keys that went down and up: for what the game leaves out of their binds, and for
+	// which key ran which game actions in a run. each of the game's reads forgets the last
+	// one's events, so this listens to every read (docs/re/frontend.md). game thread only.
 	class KeyReleases {
 	public:
 		KeyReleases( ) = default;
@@ -27,10 +26,9 @@ namespace p2sr {
 		bool install( const portal2_modules_t& modules );
 		void remove( );
 
-		// a key the game must not see: called for each key press and
-		// release of a read, by its engine code; true takes the event, which
-		// the game then reads as a press or release of no key. null: every
-		// key goes to the game. set only while a custom action remaps one.
+		// a key the game must not see: called for each key press and release of a read, by its
+		// engine code; true takes the event, which the game then reads as a press or release of
+		// no key. null: every key goes to the game. set only while a custom action remaps one.
 		using filter_fn_t = bool ( * )( void* context, std::int32_t code, bool pressed );
 
 		void set_filter( filter_fn_t filter, void* context ) noexcept {

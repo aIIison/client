@@ -14,29 +14,23 @@ namespace p2sr {
 	// from the hooks so the tests can drive them without the game. nothing
 	// here allocates.
 
-	// the userinfo setting every P2SR client sets: a P2SR host reads it from
-	// its guest, a stock host stores it and never reads it. its value is the
-	// coop protocol: 1 the first, 2 adds the host swap, 3 sets every
-	// link setting at start (below), 4 adds the guest's requests (below),
-	// the first its bookmarks.
-	// any number from 1 up is a P2SR client, so an older partner still links.
+	// the userinfo setting every P2SR client sets: a P2SR host reads it from its guest, a stock host
+	// only stores it. its value is the coop protocol: 1 the first, 2 adds the host swap, 3 sets every
+	// link setting at start, 4 adds the guest's requests. any number from 1 up is a P2SR client.
 	inline constexpr const char*  coop_setting{ "p2sr_coop" };
 	inline constexpr std::int32_t coop_protocol{ 4 };
 
-	// the link's userinfo settings (features/coop names each). the engine
-	// prints "GetUserSetting: cvar '<name>' unknown." whenever a host reads
-	// one its guest never sent (docs/re/coop.md), so from protocol 3
-	// every client sets each to "0", none, before it connects, and a host
-	// reads them only from a guest of that protocol or later.
+	// the link's userinfo settings (features/coop names each). the engine prints "GetUserSetting: cvar '<name>'
+	// unknown." whenever a host reads one its guest never sent (docs/re/coop.md), so from protocol 3 every client sets
+	// each to "0", none, before it connects, and a host reads them only from a guest of that protocol or later.
 	inline constexpr std::int32_t                 coop_settings_protocol{ 3 };
 	inline constexpr const char*                  coop_setting_none{ "0" };
 	inline constexpr std::array< const char*, 5 > coop_link_settings{
 	    "p2sr_coop_pb", "p2sr_coop_reset", "p2sr_coop_spawn", "p2sr_coop_restart", "p2sr_coop_swap" };
 
-	// a coop guest's bookmarks: only the host's server can move a
-	// player, so a guest asks a host of protocol 4 or later to move its own,
-	// with a command the host's server runs (coop_ask_command). the host's
-	// answer.
+	// a coop guest's bookmarks: only the host's server can move a player, so a guest
+	// asks a host of protocol 4 or later to move its own, with a command the host's
+	// server runs (coop_ask_command). the host's answer.
 	inline constexpr std::int32_t coop_teleport_protocol{ 4 };
 	enum class coop_teleport_answer_t : std::uint8_t {
 		done,      // the guest's player is at the spot
@@ -52,11 +46,9 @@ namespace p2sr {
 	inline constexpr const char* coop_hello_command{ "p2sr_coop_hello" };
 	inline constexpr const char* coop_sync_command{ "p2sr_coop_sync" };
 
-	// the guest's requests to a P2SR host of protocol 4 or later: a
-	// command the guest sends with cmd, which the host's server runs itself
-	// (cvar_flag_game_dll). a reliable string command, so there is no cap per
-	// connection, only the server's limit of sv_quota_stringcmdspersecond
-	// (40) string commands a second.
+	// the guest's requests to a P2SR host of protocol 4 or later: a command the guest sends with cmd, which
+	// the host's server runs itself (cvar_flag_game_dll). a reliable string command, so there is no cap per
+	// connection, only the server's limit of sv_quota_stringcmdspersecond (40) string commands a second.
 	inline constexpr const char* coop_ask_command{ "p2sr_coop_ask" };
 
 	// the challenge mode end node's model; the node networks as a plain
@@ -104,13 +96,9 @@ namespace p2sr {
 		float       m_choke;    // the share of the server's updates it held back, 0 to 1
 	};
 
-	// the connection from the channel that holds it: a host's own to its
-	// guest on the server (VEngineServer GetPlayerNetInfo), a guest's or a
-	// split screen's own to the server (VEngineClient GetNetChannelInfo).
-	// the flows are those the game's own net_graph and scoreboard read: the
-	// ping on the way out, the loss on the way in, and the choke on the
-	// server's way out (the host's outgoing flow, the guest's incoming one).
-	// a number that isn't finite reads 0; the shares stay in 0 to 1.
+	// the connection from the channel that holds it: a host's to its guest on the
+	// server, else the client's own to the server. the same flows as the game's
+	// net_graph reads. a number that isn't finite reads 0; the shares stay in 0 to 1.
 	coop_connection_t read_coop_connection( coop_role_t role, bool splitscreen,
 	                                        sdk::INetChannelInfo* channel ) noexcept;
 
@@ -124,10 +112,9 @@ namespace p2sr {
 
 	bool cm_end_flags_from_skin( std::int32_t skin, cm_end_flags_t& flags ) noexcept;
 
-	// the offset of a networked field in a client class, from its receive
-	// table: a name, or "a.b" for a field of an embedded table. a table's
-	// own fields are searched before its nested ones, nested offsets add
-	// up. -1 when it isn't there.
+	// the offset of a networked field in a client class, from its receive table: a
+	// name, or "a.b" for a field of an embedded table. a table's own fields are
+	// searched before its nested ones, nested offsets add up. -1 when it isn't there.
 	std::int32_t recv_prop_offset( const sdk::RecvTable* table, const char* path ) noexcept;
 
 	// a networked class by its network name in GetAllClasses' list; null
@@ -156,26 +143,22 @@ namespace p2sr {
 	inline constexpr const char* coop_transition_fadeout_command{ "stop_transition_videos_fadeout" };
 	inline constexpr const char* coop_primary_fullscreen_variable{ "ss_force_primary_fullscreen" };
 
-	// the coop loading videos (docs/re/coop.md "The coop loading
-	// videos"): the movies the game plays over a coop level change through
-	// playvideo_end_level_transition. the client's loading screen covers the
-	// load instead, so these never start. any other video plays as before.
+	// the coop loading videos (docs/re/coop.md "The coop loading videos"): the movies the game
+	// plays over a coop level change through playvideo_end_level_transition. the client's loading
+	// screen covers the load instead, so these never start. any other video plays as before.
 	inline constexpr const char* coop_loading_videos[]{ "coop_bots_load", "coop_bots_load_wave", "coop_bluebot_load",
 	                                                    "coop_orangebot_load" };
 	bool                         coop_loading_video( const char* name ) noexcept;
 
-	// the AMC intro (docs/re/coop.md "The AMC intro"): mp_coop_start's
-	// logic_playmovie sends every player "playvideo_exitcommand_nointerrupt
-	// coop_intro end_movie <entity>" once both are in. the client runs
-	// stopvideos the moment it opens, as every runner does by hand.
+	// the AMC intro (docs/re/coop.md "The AMC intro"): mp_coop_start's logic_playmovie sends
+	// every player "playvideo_exitcommand_nointerrupt coop_intro end_movie <entity>" once both
+	// are in. the client runs stopvideos the moment it opens, as every runner does by hand.
 	inline constexpr const char* coop_intro_video_command{ "playvideo_exitcommand_nointerrupt" };
 	inline constexpr const char* coop_intro_video{ "coop_intro" };
 
-	// the order of those within a level: the level resumes the first time
-	// the variable is set to 0 after the fadeout, and its transition is the
-	// first transition video after the resume (one before it is the waiting
-	// or joining video of online coop). timed: a coop session out of
-	// challenge mode; otherwise nothing is reported. nothing here allocates.
+	// the order of those within a level: it resumes when the variable is first set to 0 after
+	// the fadeout, and its transition is the first transition video after that. timed: a coop
+	// session out of challenge mode; otherwise nothing is reported.
 	class CoopLevelTracker {
 	public:
 		// the level ended (map change, restart, disconnect): the next one
@@ -199,10 +182,9 @@ namespace p2sr {
 		bool m_transitioned{ };
 	};
 
-	// knows whether the partner runs P2SR. the host reads its guest's
-	// setting and says hello once it knows; the guest waits for the hello
-	// and takes the partner for stock when none came in stock_after_seconds
-	// of play. a role change starts over.
+	// knows whether the partner runs P2SR. the host reads its guest's setting and says
+	// hello once it knows; the guest waits for the hello and takes the partner for
+	// stock when none came in stock_after_seconds of play. a role change starts over.
 	class CoopPartnerTracker {
 	public:
 		static constexpr float stock_after_seconds{ 10.0f };
@@ -254,12 +236,9 @@ namespace p2sr {
 		std::uint32_t  m_setting_reads{ };
 	};
 
-	// a coop guest's own buttons: the server's user commands aren't
-	// in its process, so the bridge wraps the client's '+' and '-' button
-	// commands ("+jump", "-jump", ...) and keeps their state here, per
-	// splitscreen slot, the way the public SDK's kbutton_t does: up to two
-	// keys hold a button, a press typed at the console (no key) counts as
-	// one key, and a release typed at the console lets go of every key.
+	// a coop guest's own buttons: its user commands are read by a server in another process, so the bridge
+	// wraps the client's '+' and '-' commands and keeps their state here, per splitscreen slot. two keys
+	// may hold a button; one typed at the console counts as a key, and its release lets go of all.
 	inline constexpr std::size_t client_button_count{ 9 };
 	inline constexpr std::size_t client_button_slots{ 2 };
 
@@ -277,10 +256,9 @@ namespace p2sr {
 	    { "attack2", button_attack2 },
 	};
 
-	// split screen: the slot whose view the engine draws now, from
-	// its active slot, which it sets to each view's own while it draws it
-	// (docs/re/world_overlay.md); 0 outside split screen, or for a slot
-	// that isn't 1.
+	// split screen: the slot whose view the engine draws now, from its active slot,
+	// which it sets to each view's own while it draws it (docs/re/world_overlay.md); 0
+	// outside split screen, or for a slot that isn't 1.
 	std::uint8_t view_slot( bool splitscreen, std::int32_t active_slot ) noexcept;
 
 	// the entity index of a split-screen slot's player: in split screen the

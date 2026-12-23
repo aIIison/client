@@ -7,7 +7,7 @@ follows the rule's input back through the entities' outputs. Nothing is hooked: 
 bridge walks the server's edicts at level start ([engine_events.md](engine_events.md#edicts-and-getbaseentity-slot-5)
 for the edicts and `GetBaseEntity`, and for `entity_class_name`, `entity_target_name` and
 `entity_abs_origin`) and reads each entity through the fields below
-(`src/engine/bridge/engine_bridge.cpp: map_entities`, `src/engine/world/map_entities.cpp`).
+(`src/engine/bridge/bridge_entities.cpp: map_entities`, `src/engine/world/map_entities.cpp`).
 
 ## Binaries
 

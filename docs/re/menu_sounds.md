@@ -124,8 +124,8 @@ evidence is in `research/rea/menu_sounds_pause-600.evidence.json`.
 - **Function:** finds or adds a sound by name (`S_FindName`, `0x1001a800`, docs/re/modpacks.md
   "Sounds"), loads it (`0x10017e90`) and returns its `CSfxTable*`; null when the sound system is
   off. `cdecl`, one argument.
-- **Used by:** `src/engine/bridge/engine_bridge.cpp` (`EngineBridge::install_ui_sound`,
-  `play_ui_sound`): before each `EmitAmbientSound` the client finds the sound and sets the
+- **Used by:** `src/engine/bridge/engine_bridge.cpp: EngineBridge::play_ui_sound` (found by
+  `install_ui_sound`, `bridge_install.cpp`): before each `EmitAmbientSound` the client finds the sound and sets the
   mark, as the stock path does, then plays it at the menu sound volume. Only when a menu sound
   plays, never per frame. The sound stays local: no server, no demo.
 - **Signature (Windows):** `emit_ambient_sound` =
