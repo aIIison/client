@@ -109,6 +109,7 @@ namespace p2sr::game_options {
 		if( m_handle == invalid_model )
 			return false;
 
+		m_ui       = &ui;
 		m_settings = &settings;
 
 		// an option's values by place opened, closed or changed.
