@@ -11,8 +11,10 @@
 #include "vmt.h"
 #include "x86.h"
 
+#include <chrono>
 #include <cstdint>
 #include <cstring>
+#include <thread>
 #include <vector>
 
 namespace p2sr::tests {
@@ -360,6 +362,46 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// hooks and unhooks one method over and over for a moment; false once the entry isn't what it should be. by
+		// time, not rounds, as one is far slower on Linux.
+		bool hook_again( void** method ) {
+			const auto end = std::chrono::steady_clock::now( ) + std::chrono::milliseconds{ 300 };
+
+			while( std::chrono::steady_clock::now( ) < end ) {
+				VmtHook hook;
+				if( !hook.install( method, reinterpret_cast< void* >( &replacement ) ) || !hook.remove( ) )
+					return false;
+			}
+
+			return *method == reinterpret_cast< void* >( &original );
+		}
+
+		// two threads hook methods on the same read-only page: neither writes while the other protects it again.
+		bool test_hooks_on_one_page( ) {
+			const std::size_t page  = os::page_size( );
+			auto* const       table = static_cast< void** >( os::allocate_pages( page, os::protection_t::read_write ) );
+			if( !table )
+				return false;
+
+			table[ 0 ] = reinterpret_cast< void* >( &original );
+			table[ 1 ] = reinterpret_cast< void* >( &original );
+
+			os::protection_t ignored{ };
+			bool             ok = os::protect( table, page, os::protection_t::read, &ignored );
+			bool             other{ };
+
+			std::thread thread( [ & ] { other = hook_again( &table[ 1 ] ); } );
+			ok = hook_again( &table[ 0 ] ) && ok;
+			thread.join( );
+
+			// and the page is read-only again.
+			os::region_t region{ };
+			ok = ok && other && os::query( table, region ) && region.m_protection == os::protection_t::read;
+
+			os::free_pages( table, page );
+			return ok;
+		}
+
 		// two slots inside this image's data. unique_slot walks every readable
 		// page of the image, so this also covers the unmapped and read-only
 		// parts between an ELF image's segments.
@@ -463,6 +505,7 @@ namespace p2sr::tests {
 		    { "callsite", test_call_site_patch },
 		    { "callsite_chain", test_call_site_chain },
 		    { "byte_patch_protection", test_byte_patch_protection },
+		    { "hooks_on_one_page", test_hooks_on_one_page },
 		    { "unique_slot", test_unique_slot },
 		    { "call_virtual", test_call_virtual },
 		    { "remove_after_unload", test_remove_after_unload },

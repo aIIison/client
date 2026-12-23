@@ -5,6 +5,7 @@
 #include "x86.h"
 
 #include <cstring>
+#include <mutex>
 
 // putting the client's hooks into the game's memory and taking them out again.
 
@@ -16,9 +17,14 @@ namespace p2sr {
 			protection_failed,  // the page's protection couldn't be changed
 		};
 
+		// two threads may hook the same page: one would protect it again while the other still writes.
+		std::mutex g_writing;
+
 		// writes the replacement only while the expected bytes are still there.
 		write_result_t write_bytes( void* address, const void* expected, const void* replacement, size_t size,
 		                            os::protection_t protection ) {
+			const std::lock_guard lock{ g_writing };
+
 			// make the page writable.
 			os::protection_t old_protection{ };
 			if( !os::protect( address, size, protection, &old_protection ) )
