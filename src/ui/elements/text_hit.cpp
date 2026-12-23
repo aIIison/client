@@ -19,8 +19,7 @@ namespace p2sr {
 		};
 
 		float outside( float value, float low, float high ) noexcept {
-			return value < low ? low - value : value > high ? value - high
-			                                                : 0.0f;
+			return value < low ? low - value : value > high ? value - high : 0.0f;
 		}
 
 		// the character boundary in line nearest x, a distance from its start.
@@ -31,7 +30,8 @@ namespace p2sr {
 					boundaries.push_back( at );
 			}
 			const auto width = [ & ]( std::size_t index ) {
-				return static_cast< float >( Rml::ElementUtilities::GetStringWidth( &text, Rml::StringView( line.data( ), line.data( ) + boundaries[ index ] ) ) );
+				return static_cast< float >( Rml::ElementUtilities::GetStringWidth(
+				    &text, Rml::StringView( line.data( ), line.data( ) + boundaries[ index ] ) ) );
 			};
 
 			// the first boundary at or past x, then whichever of it and the one before is nearer.
@@ -60,11 +60,12 @@ namespace p2sr {
 					continue;
 				}
 
-				auto&                   text    = *static_cast< Rml::ElementText* >( child );
-				const Rml::String&      value   = text.GetText( );
-				const Rml::FontMetrics& metrics = Rml::GetFontEngineInterface( )->GetFontMetrics( text.GetFontFaceHandle( ) );
-				const Rml::Vector2f     origin  = text.GetAbsoluteOffset( );
-				std::size_t             cursor{ };
+				auto&                   text  = *static_cast< Rml::ElementText* >( child );
+				const Rml::String&      value = text.GetText( );
+				const Rml::FontMetrics& metrics =
+				    Rml::GetFontEngineInterface( )->GetFontMetrics( text.GetFontFaceHandle( ) );
+				const Rml::Vector2f origin = text.GetAbsoluteOffset( );
+				std::size_t         cursor{ };
 				for( const Rml::ElementText::Line& line : text.GetLines( ) ) {
 					// where the line's text starts in the element's: lines
 					// follow each other, give or take a dropped space.
@@ -72,12 +73,14 @@ namespace p2sr {
 					cursor                  = start == Rml::String::npos ? cursor : start;
 
 					const Rml::Vector2f baseline = origin + line.position;
-					const float         rows     = outside( point.y, baseline.y - metrics.ascent, baseline.y + metrics.descent );
-					const float         columns  = outside( point.x, baseline.x, baseline.x + static_cast< float >( line.width ) );
-					const float         distance = rows * 100000.0f + columns;
+					const float rows    = outside( point.y, baseline.y - metrics.ascent, baseline.y + metrics.descent );
+					const float columns = outside( point.x, baseline.x,
+					                               baseline.x + static_cast< float >( line.width ) );
+					const float distance = rows * 100000.0f + columns;
 					if( distance < best.m_distance ) {
 						best.m_distance = distance;
-						best.m_offset   = base + static_cast< int >( cursor + boundary_at( text, line.text, point.x - baseline.x ) );
+						best.m_offset =
+						    base + static_cast< int >( cursor + boundary_at( text, line.text, point.x - baseline.x ) );
 					}
 					cursor += line.text.size( );
 				}

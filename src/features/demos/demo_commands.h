@@ -8,13 +8,13 @@
 #include <string_view>
 #include <vector>
 
-// commands a demo carries are blocked as it plays (#548), as
+// commands a demo carries are blocked as it plays, as
 // SourceAutoRecord's demo blacklist does (studied, not copied). A demo keeps
 // the console commands its recording ran (dem_consolecmd) and runs them again
 // on playback, so a demo can exec a config, rebind keys or change the
 // player's sensitivity. The engine's demo player hands each one to filter( )
 // before it runs (docs/re/demo_playback.md, "Blocking a demo's commands").
-// Off, the commands on a list, or all of them (the default, #719). Two kinds always
+// Off, the commands on a list, or all of them (the default). Two kinds always
 // run: +/- input commands, and the few commands coop timing needs. Playback
 // only, so it is legal in run mode.
 namespace p2sr::demos {
@@ -28,12 +28,14 @@ namespace p2sr::demos {
 	// session. Command names, or the start of names ("m_" is every mouse
 	// setting). Never an input command, nor anything playback needs.
 	inline constexpr const char default_blocked_commands[]{
-	    "exec, bind, unbind, alias, host_writeconfig, p2sr_, sensitivity, m_, joy_, cl_fov, fov_desired, volume, snd_musicvolume, fps_max, connect, disconnect, quit, exit, "
+	    "exec, bind, unbind, alias, host_writeconfig, p2sr_, sensitivity, m_, joy_, cl_fov, fov_desired, volume, "
+	    "snd_musicvolume, fps_max, connect, disconnect, quit, exit, "
 	    "toggleconsole, showconsole, con_enable, sv_cheats" };
 
 	// the commands that run whatever is blocked, as SAR keeps them: coop
 	// timing needs them.
-	inline constexpr const char* kept_commands[]{ "playvideo_end_level_transition", "stop_transition_videos_fadeout", "ss_force_primary_fullscreen" };
+	inline constexpr const char* kept_commands[]{ "playvideo_end_level_transition", "stop_transition_videos_fadeout",
+	                                              "ss_force_primary_fullscreen" };
 
 	// a +/- command (+forward, -jump): a key's press or release.
 	bool input_command( std::string_view statement ) noexcept;
@@ -47,15 +49,17 @@ namespace p2sr::demos {
 	// match without case; an entry matches every name it starts. statement is
 	// a string_view because filter_command_line passes slices of the line: no
 	// copy (this runs for every demo command) and no terminating '\0'.
-	bool command_blocked( command_block_t mode, const std::vector< std::string >& list, std::string_view statement ) noexcept;
+	bool command_blocked( command_block_t mode, const std::vector< std::string >& list,
+	                      std::string_view statement ) noexcept;
 
 	// the command line with its blocked statements left out ("a; b" is two),
 	// into out; a ';' inside quotes doesn't split. returns how many were
 	// left out; out is the line as it is when none were (or it didn't fit).
-	std::size_t filter_command_line( command_block_t mode, const std::vector< std::string >& list, const char* line, char* out, std::size_t size ) noexcept;
+	std::size_t filter_command_line( command_block_t mode, const std::vector< std::string >& list, const char* line,
+	                                 char* out, std::size_t size ) noexcept;
 
 	// a command a demo carries and its tick: what the player typed and what
-	// the server had the player run (a movie's playvideo line, #1478).
+	// the server had the player run (a movie's playvideo line).
 	struct console_command_t {
 		std::int32_t m_tick;
 		std::string  m_text;
@@ -64,7 +68,8 @@ namespace p2sr::demos {
 	// a demo's commands in file order. false for a file that isn't a
 	// Portal 2 demo or ends inside a frame (commands then holds those read
 	// before). reads the whole demo: on a reader thread.
-	bool read_console_commands( const std::uint8_t* bytes, std::size_t size, std::vector< console_command_t >& commands );
+	bool read_console_commands( const std::uint8_t* bytes, std::size_t size,
+	                            std::vector< console_command_t >& commands );
 
 	// the feature: its two settings in the Demos section, and the filter the
 	// engine's demo player calls. game thread only.

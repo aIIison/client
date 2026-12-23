@@ -50,7 +50,7 @@ namespace p2sr {
 	// so ours is the topmost, and it pops only at shutdown.
 	bool MenuCursor::connect( ) noexcept {
 		const game::engine_signatures_t& engine = game::portal2_engine_signatures( );
-		m_input_stack                           = frontend::find_interface< sdk::IInputStackSystem >( engine.input_system_module );
+		m_input_stack = frontend::find_interface< sdk::IInputStackSystem >( engine.input_system_module );
 		if( !m_input_stack ) {
 			m_problem = "the input system's InputStackSystemVersion001 wasn't found";
 			return false;
@@ -71,7 +71,9 @@ namespace p2sr {
 
 		// the client's IN_ClearStates, for the mouse look (see enable); a
 		// game without it keeps the old handover.
-		m_client = engine.client_clear_input_slot ? frontend::find_interface< sdk::IBaseClientDLL >( engine.client_module ) : nullptr;
+		m_client = engine.client_clear_input_slot
+		               ? frontend::find_interface< sdk::IBaseClientDLL >( engine.client_module )
+		               : nullptr;
 		return true;
 	}
 
@@ -108,7 +110,8 @@ namespace p2sr {
 			return;
 
 		// the per-frame cost: one call and a compare of two bools.
-		const menu_cursor_step_t step = menu_cursor_step( cursor->m_wanted( cursor->m_wanted_context ), cursor->m_shown );
+		const menu_cursor_step_t step = menu_cursor_step( cursor->m_wanted( cursor->m_wanted_context ),
+		                                                  cursor->m_shown );
 		if( step == menu_cursor_step_t::keep )
 			return;
 

@@ -20,7 +20,7 @@ namespace p2sr {
 		m_vulkan                               = Module{ names.vulkan_module };
 		m_vstdlib                              = Module{ names.vstdlib_module };
 		m_tier0                                = Module{ names.tier0_module };
-		m_core                                 = Module::containing( reinterpret_cast< const void* >( &find_dxvk_device ) );
+		m_core = Module::containing( reinterpret_cast< const void* >( &find_dxvk_device ) );
 	}
 
 	void Portal2Interfaces::connect( const portal2_modules_t& modules ) noexcept {
@@ -69,7 +69,7 @@ namespace p2sr {
 
 	IDirect3DDevice9* find_dxvk_device( const portal2_modules_t& modules ) noexcept {
 		// the device is there long before the client module that identifies
-		// the game (#1226): until then Portal 2's own values are the ones.
+		// the game: until then Portal 2's own values are the ones.
 		const game::profile_t*           profile = game::active( );
 		const game::engine_signatures_t& engine  = profile ? *profile->engine : game::portal2_engine_signatures( );
 		if( !engine.dxvk_device )

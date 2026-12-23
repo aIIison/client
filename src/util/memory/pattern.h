@@ -56,9 +56,10 @@ namespace p2sr::pattern {
 
 		auto* begin = start.as< std::uint8_t* >( );
 		auto* end   = begin + length;
-		auto  found = std::search( begin, end, signature.begin( ), signature.end( ), []( std::uint8_t value, const pattern_byte_t& expected ) {
-            return expected.m_wildcard || value == expected.m_value;
-        } );
+		auto  found = std::search( begin, end, signature.begin( ), signature.end( ),
+		                           []( std::uint8_t value, const pattern_byte_t& expected ) {
+                                      return expected.m_wildcard || value == expected.m_value;
+                                  } );
 
 		return found == end ? Address{ } : Address{ found };
 	}
@@ -88,8 +89,9 @@ namespace p2sr::pattern {
 				continue;
 
 			// a second match makes the signature ambiguous and therefore unusable.
-			const Address next      = first.add( 1 );
-			const size_t  remaining = length - static_cast< size_t >( next.as< std::uintptr_t >( ) - start.as< std::uintptr_t >( ) );
+			const Address next = first.add( 1 );
+			const size_t  remaining =
+			    length - static_cast< size_t >( next.as< std::uintptr_t >( ) - start.as< std::uintptr_t >( ) );
 			if( found || find( next, remaining, signature ) )
 				return { };
 

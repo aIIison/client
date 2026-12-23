@@ -125,7 +125,8 @@ namespace p2sr {
 
 		using update_depth_fn_t = bool( P2SR_THISCALL* )( void*, void*, void*, const sdk::CViewSetup* );
 
-		static bool P2SR_THISCALL_HOOK UpdateShadowDepthTexture( void* self P2SR_EDX, void* color, void* depth, const sdk::CViewSetup* view );
+		static bool P2SR_THISCALL_HOOK UpdateShadowDepthTexture( void* self P2SR_EDX, void* color, void* depth,
+		                                                         const sdk::CViewSetup* view );
 		static void                    ResetListener( void* context );
 
 		static ShadowDepthReuse* m_instance;

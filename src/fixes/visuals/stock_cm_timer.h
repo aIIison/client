@@ -9,7 +9,7 @@
 
 namespace p2sr {
 
-	// stock_cm_timer (#492): the game's own challenge mode timer, the
+	// stock_cm_timer: the game's own challenge mode timer, the
 	// Portals and Time panel (CHUDChallengeStats) a challenge mode chamber
 	// shows, draws only while the row is on. Its draw test is replaced: the
 	// game's own test still runs every frame, as it would, and its yes is

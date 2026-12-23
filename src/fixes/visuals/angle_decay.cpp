@@ -68,13 +68,14 @@ namespace p2sr {
 		//   sub esp, 4 ; fstp dword [esp] ; call precise_acos ; add esp, 4 ; ret
 		// a cdecl float comes back in st0, and nothing in ApplyMouse keeps a
 		// caller-saved register across the call (docs/re/angle_decay.md).
-		const std::size_t size  = os::page_size( );
-		auto* const       thunk = static_cast< std::uint8_t* >( os::allocate_pages( size, os::protection_t::read_write ) );
+		const std::size_t size = os::page_size( );
+		auto* const thunk = static_cast< std::uint8_t* >( os::allocate_pages( size, os::protection_t::read_write ) );
 		if( !thunk )
 			return false;
 
 		std::vector< std::uint8_t > code{ 0x83, 0xec, 0x04, 0xd9, 0x1c, 0x24 };
-		const auto                  call = x86::relative_call( Address{ thunk + code.size( ) }, Address{ reinterpret_cast< void* >( &precise_acos ) } );
+		const auto                  call = x86::relative_call( Address{ thunk + code.size( ) },
+		                                                       Address{ reinterpret_cast< void* >( &precise_acos ) } );
 		code.insert( code.end( ), call.begin( ), call.end( ) );
 		code.insert( code.end( ), { 0x83, 0xc4, 0x04, 0xc3 } );
 		std::memcpy( thunk, code.data( ), code.size( ) );
@@ -115,7 +116,8 @@ namespace p2sr {
 		const std::vector< std::uint8_t > original( std::begin( m_acos_original ), std::end( m_acos_original ) );
 		if( !enabled && m_acos_patch.installed( ) && m_acos_patch.remove( ) )
 			console_detail( "[p2sr] no_minor_angle_decay: the view's arc cosine is the game's again\n" );
-		else if( enabled && !m_acos_patch.installed( ) && m_thunk && m_acos_patch.install( m_acos_call, original, m_thunk ) )
+		else if( enabled && !m_acos_patch.installed( ) && m_thunk &&
+		         m_acos_patch.install( m_acos_call, original, m_thunk ) )
 			console_detail( "[p2sr] no_minor_angle_decay: the view's arc cosine is computed in float\n" );
 	}
 
@@ -132,7 +134,8 @@ namespace p2sr {
 			return;
 
 		if( m_apply_mouse.install( m_function, m_prologue, reinterpret_cast< void* >( &ApplyMouse ) ) ) {
-			m_original.store( reinterpret_cast< apply_mouse_fn_t >( m_apply_mouse.trampoline( ) ), std::memory_order_release );
+			m_original.store( reinterpret_cast< apply_mouse_fn_t >( m_apply_mouse.trampoline( ) ),
+			                  std::memory_order_release );
 			console_detail( "[p2sr] no_small_angle_decay: an axis the mouse didn't move keeps its angle\n" );
 		}
 	}
@@ -155,7 +158,8 @@ namespace p2sr {
 		// the input object, the one whose vtable holds ApplyMouse, and a
 		// player for ApplyMouse to read (it returns at once without one).
 		void* const input = installed( ) && m_input ? *m_input : nullptr;
-		if( !input || ( *static_cast< void*** >( input ) )[ m_apply_mouse_slot ] != m_function || !m_local_player( -1 ) )
+		if( !input || ( *static_cast< void*** >( input ) )[ m_apply_mouse_slot ] != m_function ||
+		    !m_local_player( -1 ) )
 			return false;
 
 		// a user command ApplyMouse writes the mouse into; the game's is
@@ -166,7 +170,8 @@ namespace p2sr {
 			apply( input, 0, angles, command, 0.0f, mouse_y );
 		return true;
 	}
-	void P2SR_THISCALL_HOOK AngleDecay::ApplyMouse( void* input P2SR_EDX, int slot, float* angles, void* command, float mouse_x, float mouse_y ) {
+	void P2SR_THISCALL_HOOK AngleDecay::ApplyMouse( void* input P2SR_EDX, int slot, float* angles, void* command,
+	                                                float mouse_x, float mouse_y ) {
 		const apply_mouse_fn_t original = m_original.load( std::memory_order_acquire );
 		AngleDecay* const      self     = m_instance;
 		if( !original )

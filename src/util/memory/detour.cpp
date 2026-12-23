@@ -18,8 +18,8 @@ namespace p2sr {
 			return false;
 
 		// the trampoline: the moved bytes, then a jump to the first byte after them.
-		const std::size_t size       = os::page_size( );
-		auto*             trampoline = static_cast< std::uint8_t* >( os::allocate_pages( size, os::protection_t::read_write ) );
+		const std::size_t size = os::page_size( );
+		auto* trampoline = static_cast< std::uint8_t* >( os::allocate_pages( size, os::protection_t::read_write ) );
 		if( !trampoline )
 			return false;
 
@@ -41,7 +41,8 @@ namespace p2sr {
 		m_trampoline      = trampoline;
 		m_trampoline_size = size;
 		const std::vector< std::uint8_t > expected( code, code + prologue );
-		if( !m_patch.install( function, expected, x86::relative_jump( Address{ function }, Address{ replacement }, prologue ) ) ) {
+		if( !m_patch.install( function, expected,
+		                      x86::relative_jump( Address{ function }, Address{ replacement }, prologue ) ) ) {
 			m_trampoline      = nullptr;
 			m_trampoline_size = 0;
 			os::free_pages( trampoline, size );

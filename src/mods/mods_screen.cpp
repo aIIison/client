@@ -53,7 +53,8 @@ namespace p2sr::mods {
 		copy_text( row.m_author, status.m_author );
 		// the loader's name reads inside a sentence; the page shows it on its own.
 		copy_text( row.m_state_name, mod_state_name( state ) );
-		row.m_state_name[ 0 ] = static_cast< char >( std::toupper( static_cast< unsigned char >( row.m_state_name[ 0 ] ) ) );
+		row.m_state_name[ 0 ] =
+		    static_cast< char >( std::toupper( static_cast< unsigned char >( row.m_state_name[ 0 ] ) ) );
 
 		// what the player most needs to read: why it isn't running, else what it is.
 		switch( state ) {
@@ -97,12 +98,17 @@ namespace p2sr::mods {
 		if( m_model == invalid_model )
 			return false;
 
-		bool bound = ui.bind_list( m_model, "mods", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_rows.data( ), sizeof( mod_row_t ), &m_count ) &&
-		             ui.bind_text( m_model, "status", m_status, sizeof( m_status ) ) && ui.bind_text( m_model, "notice", m_notice, sizeof( m_notice ) ) &&
+		bool bound = ui.bind_list( m_model, "mods", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ),
+		                           m_rows.data( ), sizeof( mod_row_t ), &m_count ) &&
+		             ui.bind_text( m_model, "status", m_status, sizeof( m_status ) ) &&
+		             ui.bind_text( m_model, "notice", m_notice, sizeof( m_notice ) ) &&
 		             ui.bind_text( m_model, "folder", m_folder, sizeof( m_folder ) ) &&
-		             ui.bind_toggle( m_model, "focus_shown", &m_focus_shown ) && ui.bind_toggle( m_model, "pending", &m_pending ) &&
-		             ui.bind_toggle( m_model, "confirm", &m_confirm ) && ui.bind_toggle( m_model, "can_quit", &m_can_quit ) &&
-		             ui.bind_integer( m_model, "viewing", &m_viewing ) && ui.bind_text( m_model, "view_name", m_view_name, sizeof( m_view_name ) ) &&
+		             ui.bind_toggle( m_model, "focus_shown", &m_focus_shown ) &&
+		             ui.bind_toggle( m_model, "pending", &m_pending ) &&
+		             ui.bind_toggle( m_model, "confirm", &m_confirm ) &&
+		             ui.bind_toggle( m_model, "can_quit", &m_can_quit ) &&
+		             ui.bind_integer( m_model, "viewing", &m_viewing ) &&
+		             ui.bind_text( m_model, "view_name", m_view_name, sizeof( m_view_name ) ) &&
 		             ui.bind_text( m_model, "view_version", m_view_version, sizeof( m_view_version ) );
 
 		const auto event = [ this, &ui, &bound ]( const char* name, ui_event_fn_t callback ) {
@@ -171,7 +177,8 @@ namespace p2sr::mods {
 		// 0, by its row) and each mod's settings under its name (section 1,
 		// by the setting), which open on that mod's settings.
 		if( settings::SettingsScreen* settings = sources.m_settings ) {
-			bound = bound && settings->bind_navigation( m_model ) && settings->bind_search( m_model ) && settings->add_page( page_id, "Mods", screen_id );
+			bound = bound && settings->bind_navigation( m_model ) && settings->bind_search( m_model ) &&
+			        settings->add_page( page_id, "Mods", screen_id );
 
 			settings::search_source_t search{ };
 			search.m_entries = []( void* context, settings::search_add_fn_t add, void* sink ) {
@@ -210,10 +217,13 @@ namespace p2sr::mods {
 
 				// a mod's setting: that mod's settings, the row in view.
 				screen.refresh( );
-				const setting_info_t* info = screen.m_sources.m_config ? screen.m_sources.m_config->info( static_cast< setting_id_t >( item ) ) : nullptr;
+				const setting_info_t* info =
+				    screen.m_sources.m_config ? screen.m_sources.m_config->info( static_cast< setting_id_t >( item ) )
+				                              : nullptr;
 				for( std::size_t index = 0; info && info->m_owner && index < screen.m_count; ++index ) {
 					if( std::strcmp( screen.m_rows[ index ].m_id, info->m_owner ) == 0 )
-						return screen.open_settings( static_cast< std::int32_t >( index ), static_cast< setting_id_t >( item ) );
+						return screen.open_settings( static_cast< std::int32_t >( index ),
+						                             static_cast< setting_id_t >( item ) );
 				}
 				return false;
 			};
@@ -272,7 +282,8 @@ namespace p2sr::mods {
 		mark_focus( );
 		// the mod whose settings show is gone, or has none now: the list.
 		const auto viewed = static_cast< std::size_t >( m_viewing );
-		if( m_viewing >= 0 && ( viewed >= m_count || !m_rows[ viewed ].m_settings || std::strcmp( m_rows[ viewed ].m_id, m_view_id ) != 0 ) )
+		if( m_viewing >= 0 && ( viewed >= m_count || !m_rows[ viewed ].m_settings ||
+		                        std::strcmp( m_rows[ viewed ].m_id, m_view_id ) != 0 ) )
 			back( );
 
 		if( mods.empty( ) )
@@ -284,7 +295,9 @@ namespace p2sr::mods {
 
 		// mods load once per start, so the screen always says when a switch counts.
 		if( m_sources.m_safe_mode )
-			copy_text( m_notice, "Safe mode (-p2sr_safe): no mod was loaded this start. Switches still apply at the next start." );
+			copy_text(
+			    m_notice,
+			    "Safe mode (-p2sr_safe): no mod was loaded this start. Switches still apply at the next start." );
 		else if( pending )
 			copy_text( m_notice, "Your changes apply the next time the game starts." );
 		else
@@ -397,7 +410,8 @@ namespace p2sr::mods {
 				return;
 			}
 			const mod_row_t& row  = m_rows[ static_cast< std::size_t >( m_focus ) ];
-			const bool       flip = ( key != ui_key::left && key != ui_key::right ) || row.m_enabled != ( key == ui_key::right );
+			const bool       flip = ( key != ui_key::left && key != ui_key::right ) ||
+			                  row.m_enabled != ( key == ui_key::right );
 			if( flip )
 				toggle( static_cast< std::size_t >( m_focus ) );
 			return;
@@ -424,7 +438,9 @@ namespace p2sr::mods {
 			return;
 		default:
 			// a row's key with none focused yet takes the first row.
-			if( !settings.page_row_key( key, shift ) && ( key == ui_key::left || key == ui_key::right || key == ui_key::enter || key == ui_key::numpad_enter || key == ui_key::space ) )
+			if( !settings.page_row_key( key, shift ) &&
+			    ( key == ui_key::left || key == ui_key::right || key == ui_key::enter || key == ui_key::numpad_enter ||
+			      key == ui_key::space ) )
 				settings.page_focus_edge( -1 );
 			return;
 		}
@@ -457,7 +473,8 @@ namespace p2sr::mods {
 		std::int32_t                   shown{ -1 };
 		const settings::SettingsModel& rows = settings->page_model( );
 		for( std::size_t at = 0; highlight != invalid_setting && at < *rows.row_count( ); ++at ) {
-			if( rows.rows( )[ at ].m_kind == static_cast< std::int32_t >( settings::row_kind_t::setting ) && rows.rows( )[ at ].m_id == static_cast< std::int32_t >( highlight ) )
+			if( rows.rows( )[ at ].m_kind == static_cast< std::int32_t >( settings::row_kind_t::setting ) &&
+			    rows.rows( )[ at ].m_id == static_cast< std::int32_t >( highlight ) )
 				shown = rows.rows( )[ at ].m_index;
 		}
 		settings->highlight_page_row( highlight );

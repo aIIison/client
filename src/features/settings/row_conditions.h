@@ -4,8 +4,8 @@
 #include <cstdint>
 #include <string>
 
-// "only in…" (#609): where a Settings row acts. A row keeps one value, the
-// same in every game mode (#337); its condition only says where that value
+// "only in…": where a Settings row acts. A row keeps one value, the
+// same in every game mode; its condition only says where that value
 // counts. Where the condition doesn't hold the row acts as off, or at its
 // default for a number row, and Run mode still applies after that, so a
 // condition never turns on what Run mode keeps off. Portable and UI-free.
@@ -67,7 +67,7 @@ namespace p2sr::settings {
 	condition_t possible_conditions( const play_t& play ) noexcept;
 
 	// whether a condition may change a row that affects gameplay (slow walk,
-	// funnel into portals) as the player moves between maps (#1059): in
+	// funnel into portals) as the player moves between maps: in
 	// Practice mode, and in challenge mode, whose attempt starts after the
 	// map has loaded. The rules allow such automatic changes of functional
 	// commands only there; in a fullgame run they never happen on their own.

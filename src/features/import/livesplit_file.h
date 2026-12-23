@@ -5,7 +5,7 @@
 #include <string_view>
 #include <vector>
 
-// a LiveSplit splits file (.lss), read for the import (#1244, #1255): the
+// a LiveSplit splits file (.lss), read for the import: the
 // game and category names, the speedrun.com metadata, the start offset, every
 // attempt and each segment's PB split, best segment, other comparisons and
 // time in each attempt. Times are in ticks (1/60 s, rounded to the nearest,

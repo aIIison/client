@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// the recorded partner's sync with the runner (#1429, docs/recorded_partner.md,
+// the recorded partner's sync with the runner (docs/recorded_partner.md,
 // "What the player sees"): the lines the partner says in the chat about its
 // waits and falls, and a log that keeps the level's waits, from the events
 // RecordedPartner sends, for the run-finished panel (challenge_mode/cm_finish.h).

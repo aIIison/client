@@ -21,11 +21,14 @@
 // finite rule. Pure and header-only; worked out once per arm, never per
 // frame.
 namespace p2sr::viewsnaps {
-	inline constexpr float default_turn{ 0.022f };       // m_yaw's default and the game's pitch factor: degrees per count at sensitivity 1
-	inline constexpr float held_sensitivity{ 0.0001f };  // sensitivity's least in the game, and srconfigs' for pitch held
-	inline constexpr float most_sensitivity{ 1e7f };     // sensitivity's most in the game
-	inline constexpr float pitch_clamp{ 89.0f };         // cl_pitchup and cl_pitchdown
-	inline constexpr float default_mini_size{ 2.0f };    // srconfigs' minisnap_size: the most degrees of pitch a mini-snap count turns
+	inline constexpr float default_turn{
+	    0.022f };  // m_yaw's default and the game's pitch factor: degrees per count at sensitivity 1
+	inline constexpr float held_sensitivity{
+	    0.0001f };                                    // sensitivity's least in the game, and srconfigs' for pitch held
+	inline constexpr float most_sensitivity{ 1e7f };  // sensitivity's most in the game
+	inline constexpr float pitch_clamp{ 89.0f };      // cl_pitchup and cl_pitchdown
+	inline constexpr float default_mini_size{
+	    2.0f };  // srconfigs' minisnap_size: the most degrees of pitch a mini-snap count turns
 
 	struct snap_values_t {
 		float         m_sensitivity{ };
@@ -50,8 +53,7 @@ namespace p2sr::viewsnaps {
 	}
 
 	inline float clamp_pitch( float pitch ) noexcept {
-		return pitch < -pitch_clamp ? -pitch_clamp : pitch > pitch_clamp ? pitch_clamp
-		                                                                 : pitch;
+		return pitch < -pitch_clamp ? -pitch_clamp : pitch > pitch_clamp ? pitch_clamp : pitch;
 	}
 
 	// the yaw change the shorter way round, in [-180, 180).
@@ -62,7 +64,8 @@ namespace p2sr::viewsnaps {
 	// a count divider from a ratio of raw counts to game counts: rounded,
 	// at least 1, at most a billion.
 	inline std::uint32_t divider_for( double ratio ) noexcept {
-		return ratio < 1.5 ? std::uint32_t{ 1 } : static_cast< std::uint32_t >( ratio > 1e9 ? 1e9 : std::round( ratio ) );
+		return ratio < 1.5 ? std::uint32_t{ 1 }
+		                   : static_cast< std::uint32_t >( ratio > 1e9 ? 1e9 : std::round( ratio ) );
 	}
 
 	// the turn a snap or mini-snap takes on each axis, its lock's axis 0:
@@ -70,7 +73,8 @@ namespace p2sr::viewsnaps {
 	inline view_t step_turn( const snap_step_t& step ) noexcept {
 		view_t turn;
 		if( step.m_lock != axis_lock_t::yaw_only )
-			turn.m_pitch = static_cast< float >( static_cast< double >( clamp_pitch( step.m_to_pitch ) ) - clamp_pitch( step.m_from_pitch ) );
+			turn.m_pitch = static_cast< float >( static_cast< double >( clamp_pitch( step.m_to_pitch ) ) -
+			                                     clamp_pitch( step.m_from_pitch ) );
 		if( step.m_lock != axis_lock_t::pitch_only )
 			turn.m_yaw = static_cast< float >( yaw_change( step.m_from_yaw, step.m_to_yaw ) );
 		return turn;
@@ -78,16 +82,19 @@ namespace p2sr::viewsnaps {
 
 	// the sensitivity the game keeps for a value: clamped to its bounds, as a float.
 	inline float game_sensitivity( double value ) noexcept {
-		return static_cast< float >( value < held_sensitivity ? held_sensitivity : value > most_sensitivity ? most_sensitivity
-		                                                                                                    : value );
+		return static_cast< float >( value < held_sensitivity   ? held_sensitivity
+		                             : value > most_sensitivity ? most_sensitivity
+		                                                        : value );
 	}
 
 	// a step's settings for a player whose own sensitivity is
 	// player_sensitivity, with the Settings row's count divider. false, and
 	// nothing to set, for a sensitivity or step that isn't finite and positive.
-	inline bool snap_values( const snap_step_t& step, float player_sensitivity, std::uint32_t row_divider, snap_values_t& out ) noexcept {
+	inline bool snap_values( const snap_step_t& step, float player_sensitivity, std::uint32_t row_divider,
+	                         snap_values_t& out ) noexcept {
 		out               = { };
-		const bool finite = std::isfinite( step.m_from_pitch ) && std::isfinite( step.m_from_yaw ) && std::isfinite( step.m_to_pitch ) && std::isfinite( step.m_to_yaw ) &&
+		const bool finite = std::isfinite( step.m_from_pitch ) && std::isfinite( step.m_from_yaw ) &&
+		                    std::isfinite( step.m_to_pitch ) && std::isfinite( step.m_to_yaw ) &&
 		                    std::isfinite( step.m_turn );
 		if( !finite || !std::isfinite( player_sensitivity ) || player_sensitivity <= 0.0f )
 			return false;
@@ -134,9 +141,11 @@ namespace p2sr::viewsnaps {
 		const double steps_from = mini && pitch == 0.0 && !pitch_held ? yaw : pitch;
 		// srconfigs' angles are decimal text; ours are floats, whose last bit
 		// mustn't add a count: 90.0000076 / 2 is 45 counts, as 90 / 2 is.
-		const auto counts_for = [ size ]( double turn ) { return std::fmax( 1.0, std::ceil( std::fabs( turn ) / size - 1e-4 ) ); };
-		double     vertical   = 1.0;
-		double     horizontal = 1.0;
+		const auto counts_for = [ size ]( double turn ) {
+			return std::fmax( 1.0, std::ceil( std::fabs( turn ) / size - 1e-4 ) );
+		};
+		double vertical   = 1.0;
+		double horizontal = 1.0;
 		if( mini && pitch_held ) {
 			horizontal = counts_for( yaw );
 		} else if( mini && steps_from != 0.0 ) {
@@ -148,10 +157,8 @@ namespace p2sr::viewsnaps {
 		out.m_sensitivity = game_sensitivity( pitch_held ? 0.0 : std::fabs( steps_from ) / vertical / default_turn );
 		out.m_yaw         = static_cast< float >( std::fabs( yaw ) / horizontal / out.m_sensitivity );
 		out.m_divider     = divider;
-		out.m_counts_y    = static_cast< std::int32_t >( pitch > 0.0 ? vertical : pitch < 0.0 ? -vertical
-		                                                                                      : 0.0 );
-		out.m_counts_x    = static_cast< std::int32_t >( yaw > 0.0 ? -horizontal : yaw < 0.0 ? horizontal
-		                                                                                     : 0.0 );
+		out.m_counts_y    = static_cast< std::int32_t >( pitch > 0.0 ? vertical : pitch < 0.0 ? -vertical : 0.0 );
+		out.m_counts_x    = static_cast< std::int32_t >( yaw > 0.0 ? -horizontal : yaw < 0.0 ? horizontal : 0.0 );
 
 		return std::isfinite( out.m_sensitivity ) && std::isfinite( out.m_yaw );
 	}
@@ -171,7 +178,8 @@ namespace p2sr::viewsnaps {
 		const double own_y = std::fabs( static_cast< double >( own_sensitivity ) * default_turn );
 		const double x     = std::fabs( static_cast< double >( values.m_sensitivity ) * values.m_yaw );
 		const double y     = std::fabs( static_cast< double >( values.m_sensitivity ) * default_turn );
-		return { own_x > 0.0 && std::isfinite( x / own_x ) ? divider_for( x / own_x ) : 1u, own_y > 0.0 && std::isfinite( y / own_y ) ? divider_for( y / own_y ) : 1u };
+		return { own_x > 0.0 && std::isfinite( x / own_x ) ? divider_for( x / own_x ) : 1u,
+		         own_y > 0.0 && std::isfinite( y / own_y ) ? divider_for( y / own_y ) : 1u };
 	}
 
 	// the count divider an armed step sets, on each axis.
@@ -185,7 +193,8 @@ namespace p2sr::viewsnaps {
 	//   (with pitch held, which srconfigs never does, its yaw's own speed).
 	// every value is a whole number of raw counts a game count, on each axis
 	// on its own: what a mouse with X and Y DPI of its own does.
-	inline axis_dividers_t snap_dividers( const snap_step_t& step, const snap_values_t& values, float own_sensitivity, float own_yaw, bool auto_divider ) noexcept {
+	inline axis_dividers_t snap_dividers( const snap_step_t& step, const snap_values_t& values, float own_sensitivity,
+	                                      float own_yaw, bool auto_divider ) noexcept {
 		const double own = static_cast< double >( own_sensitivity );
 		if( auto_divider ) {
 			axis_dividers_t dividers = auto_dividers( values, own_sensitivity, own_yaw );
@@ -196,9 +205,11 @@ namespace p2sr::viewsnaps {
 
 		std::uint32_t divider = values.m_divider;
 		if( step.m_kind == snap_kind_t::turn && own > 0.0 )
-			divider = divider_for( static_cast< double >( values.m_sensitivity ) * values.m_yaw / ( static_cast< double >( default_turn ) * own ) );
+			divider = divider_for( static_cast< double >( values.m_sensitivity ) * values.m_yaw /
+			                       ( static_cast< double >( default_turn ) * own ) );
 		else if( step.m_kind == snap_kind_t::mini && values.m_sensitivity <= held_sensitivity )
-			divider = auto_dividers( values, own_sensitivity, own_yaw ).m_x;  // pitch held: the yaw at the player's speed
+			divider =
+			    auto_dividers( values, own_sensitivity, own_yaw ).m_x;  // pitch held: the yaw at the player's speed
 		else if( step.m_kind == snap_kind_t::mini && own > 0.0 )
 			divider = divider_for( values.m_sensitivity / own );
 		return { divider, divider };
@@ -207,7 +218,8 @@ namespace p2sr::viewsnaps {
 	// the view after the game takes counts with these settings, in float as
 	// the game does: pitch += 0.022 * sensitivity * down, yaw -= m_yaw *
 	// sensitivity * right, the pitch clamped.
-	inline view_t apply_counts( const view_t& from, const snap_values_t& values, std::int32_t right, std::int32_t down ) noexcept {
+	inline view_t apply_counts( const view_t& from, const snap_values_t& values, std::int32_t right,
+	                            std::int32_t down ) noexcept {
 		const float x = static_cast< float >( right ) * values.m_sensitivity;
 		const float y = static_cast< float >( down ) * values.m_sensitivity;
 

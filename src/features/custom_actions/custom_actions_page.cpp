@@ -60,10 +60,10 @@ namespace p2sr::custom_actions {
 		// "While held · 2 settings and a game action · Only in Coop".
 		std::string summary_of( const action_t& action ) {
 			std::string summary = mode_label( action.m_mode );
-			const auto  remaps  = static_cast< std::size_t >( std::count_if( action.m_steps.begin( ), action.m_steps.end( ), []( const step_t& step ) {
-                return step.m_kind == step_kind_t::key_remap;
-            } ) );
-			const auto  steps   = action.m_steps.size( ) - game_action_count( action ) - remaps;
+			const auto  remaps  = static_cast< std::size_t >(
+                std::count_if( action.m_steps.begin( ), action.m_steps.end( ),
+			                     []( const step_t& step ) { return step.m_kind == step_kind_t::key_remap; } ) );
+			const auto steps = action.m_steps.size( ) - game_action_count( action ) - remaps;
 			summary += " \xC2\xB7 ";
 			std::vector< std::string > parts;
 			if( steps > 0 )
@@ -75,8 +75,9 @@ namespace p2sr::custom_actions {
 			if( parts.empty( ) )
 				summary += "no steps yet";
 			for( std::size_t index = 0; index < parts.size( ); ++index )
-				summary += std::string{ index == 0 ? "" : index + 1 == parts.size( ) ? " and "
-				                                                                     : ", " } +
+				summary += std::string{ index == 0                   ? ""
+				                        : index + 1 == parts.size( ) ? " and "
+				                                                     : ", " } +
 				           parts[ index ];
 			char tag[ 96 ]{ };
 			settings::condition_tag( action.m_condition, tag, sizeof( tag ) );
@@ -111,21 +112,29 @@ namespace p2sr::custom_actions {
 		if( m_model == invalid_model )
 			return false;
 
-		bool bound = ui.bind_list( m_model, "actions", action_fields, std::size( action_fields ), m_rows.data( ), sizeof( action_row_t ), &m_count ) &&
-		             ui.bind_list( m_model, "steps", step_fields, std::size( step_fields ), m_steps.data( ), sizeof( step_view_t ), &m_step_count ) &&
-		             ui.bind_list( m_model, "picks", pick_fields, std::size( pick_fields ), m_picks.data( ), sizeof( pick_row_t ), &m_pick_count ) &&
-		             ui.bind_integer( m_model, "edit_index", &m_edit_index ) && ui.bind_integer( m_model, "confirm", &m_confirm ) && ui.bind_integer( m_model, "mode", &m_mode ) &&
-		             ui.bind_toggle( m_model, "picking", &m_picking ) && ui.bind_toggle( m_model, "remap_capture", &m_remap_capture ) && ui.bind_text( m_model, "prompt", m_prompt, sizeof( m_prompt ) ) && ui.bind_toggle( m_model, "more", &m_more ) && ui.bind_toggle( m_model, "full", &m_full ) &&
-		             ui.bind_text( m_model, "name", m_name, sizeof( m_name ) ) && ui.bind_text( m_model, "where", m_where, sizeof( m_where ) ) &&
-		             ui.bind_text( m_model, "keys", m_keys, sizeof( m_keys ) ) && ui.bind_text( m_model, "note", m_note, sizeof( m_note ) ) &&
-		             ui.bind_text( m_model, "pick_query", m_query, sizeof( m_query ) ) && ui.bind_text( m_model, "status", m_status, sizeof( m_status ) );
+		bool bound = ui.bind_list( m_model, "actions", action_fields, std::size( action_fields ), m_rows.data( ),
+		                           sizeof( action_row_t ), &m_count ) &&
+		             ui.bind_list( m_model, "steps", step_fields, std::size( step_fields ), m_steps.data( ),
+		                           sizeof( step_view_t ), &m_step_count ) &&
+		             ui.bind_list( m_model, "picks", pick_fields, std::size( pick_fields ), m_picks.data( ),
+		                           sizeof( pick_row_t ), &m_pick_count ) &&
+		             ui.bind_integer( m_model, "edit_index", &m_edit_index ) &&
+		             ui.bind_integer( m_model, "confirm", &m_confirm ) && ui.bind_integer( m_model, "mode", &m_mode ) &&
+		             ui.bind_toggle( m_model, "picking", &m_picking ) &&
+		             ui.bind_toggle( m_model, "remap_capture", &m_remap_capture ) &&
+		             ui.bind_text( m_model, "prompt", m_prompt, sizeof( m_prompt ) ) &&
+		             ui.bind_toggle( m_model, "more", &m_more ) && ui.bind_toggle( m_model, "full", &m_full ) &&
+		             ui.bind_text( m_model, "name", m_name, sizeof( m_name ) ) &&
+		             ui.bind_text( m_model, "where", m_where, sizeof( m_where ) ) &&
+		             ui.bind_text( m_model, "keys", m_keys, sizeof( m_keys ) ) &&
+		             ui.bind_text( m_model, "note", m_note, sizeof( m_note ) ) &&
+		             ui.bind_text( m_model, "pick_query", m_query, sizeof( m_query ) ) &&
+		             ui.bind_text( m_model, "status", m_status, sizeof( m_status ) );
 
 		const auto event = [ this, &ui, &bound ]( const char* name, ui_event_fn_t callback ) {
 			bound = bound && ui.bind_event( m_model, name, callback, this );
 		};
-		event( "add", []( void* context, const char* const*, std::size_t ) {
-			page_of( context ).add( );
-		} );
+		event( "add", []( void* context, const char* const*, std::size_t ) { page_of( context ).add( ); } );
 		event( "edit", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::size_t index{ };
 			if( row_event( arguments, count, index ) )
@@ -141,9 +150,8 @@ namespace p2sr::custom_actions {
 			if( row_event( arguments, count, index ) )
 				page_of( context ).ask_delete( index );
 		} );
-		event( "cancel", []( void* context, const char* const*, std::size_t ) {
-			page_of( context ).cancel_delete( );
-		} );
+		event( "cancel",
+		       []( void* context, const char* const*, std::size_t ) { page_of( context ).cancel_delete( ); } );
 		event( "rename", []( void* context, const char* const* arguments, std::size_t count ) {
 			page_of( context ).rename( text_argument( arguments, count ) );
 		} );
@@ -152,12 +160,9 @@ namespace p2sr::custom_actions {
 			if( argument_number( arguments, count, mode ) )
 				page_of( context ).set_mode( mode );
 		} );
-		event( "conditions", []( void* context, const char* const*, std::size_t ) {
-			page_of( context ).open_conditions( );
-		} );
-		event( "set_key", []( void* context, const char* const*, std::size_t ) {
-			page_of( context ).set_key( );
-		} );
+		event( "conditions",
+		       []( void* context, const char* const*, std::size_t ) { page_of( context ).open_conditions( ); } );
+		event( "set_key", []( void* context, const char* const*, std::size_t ) { page_of( context ).set_key( ); } );
 		event( "step_toggle", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::size_t index{ };
 			if( row_event( arguments, count, index ) )
@@ -178,12 +183,10 @@ namespace p2sr::custom_actions {
 			if( row_event( arguments, count, index ) )
 				page_of( context ).remove_step( index );
 		} );
-		event( "pick_open", []( void* context, const char* const*, std::size_t ) {
-			page_of( context ).open_picker( );
-		} );
-		event( "pick_close", []( void* context, const char* const*, std::size_t ) {
-			page_of( context ).close_picker( );
-		} );
+		event( "pick_open",
+		       []( void* context, const char* const*, std::size_t ) { page_of( context ).open_picker( ); } );
+		event( "pick_close",
+		       []( void* context, const char* const*, std::size_t ) { page_of( context ).close_picker( ); } );
 		event( "pick_search", []( void* context, const char* const* arguments, std::size_t count ) {
 			page_of( context ).search( text_argument( arguments, count ) );
 		} );
@@ -200,14 +203,10 @@ namespace p2sr::custom_actions {
 			if( argument_number( arguments, count, key ) )
 				page_of( context ).key( key );
 		} );
-		event( "close", []( void* context, const char* const*, std::size_t ) {
-			page_of( context ).close( );
-		} );
+		event( "close", []( void* context, const char* const*, std::size_t ) { page_of( context ).close( ); } );
 		// the rows' values and the keys, as they are when the page shows
 		// (back from Controls with a new key, too).
-		event( "opened", []( void* context, const char* const*, std::size_t ) {
-			page_of( context ).refresh( );
-		} );
+		event( "opened", []( void* context, const char* const*, std::size_t ) { page_of( context ).refresh( ); } );
 
 		// where the action acts: the rows' own "Only in" picker.
 		settings::RowMenu::source_t menu{ };
@@ -231,15 +230,20 @@ namespace p2sr::custom_actions {
 		// the page sits in Settings' navigation and search; the search finds
 		// New action and each action by its name.
 		if( settings::SettingsScreen* settings = sources.m_settings ) {
-			bound = bound && settings->bind_navigation( m_model ) && settings->bind_search( m_model ) && settings->add_page( page_id, title, screen_id ) &&
+			bound = bound && settings->bind_navigation( m_model ) && settings->bind_search( m_model ) &&
+			        settings->add_page( page_id, title, screen_id ) &&
 			        settings->set_page_sections( page_id, section_count );
 
 			settings::search_source_t search{ };
 			search.m_entries = []( void* context, settings::search_add_fn_t add, void* sink ) {
 				const CustomActionsPage& page = *static_cast< CustomActionsPage* >( context );
-				add( sink, { "New action", "Make your own action out of settings, game options and one game action, then bind it on Controls.", title, "custom actions bind", your_actions, -1 } );
+				add( sink, { "New action",
+				             "Make your own action out of settings, game options and one game action, then bind it on "
+				             "Controls.",
+				             title, "custom actions bind", your_actions, -1 } );
 				for( std::size_t index = 0; index < page.m_count; ++index )
-					add( sink, { page.m_rows[ index ].m_name, page.m_rows[ index ].m_summary, title, nullptr, your_actions, static_cast< std::int32_t >( index ) } );
+					add( sink, { page.m_rows[ index ].m_name, page.m_rows[ index ].m_summary, title, nullptr,
+					             your_actions, static_cast< std::int32_t >( index ) } );
 			};
 			search.m_show = []( void* context, std::int32_t section, std::int32_t item ) {
 				CustomActionsPage& page  = *static_cast< CustomActionsPage* >( context );
@@ -306,7 +310,9 @@ namespace p2sr::custom_actions {
 			row.m_editing     = action.m_id == m_editing;
 			copy_text( row.m_name, action.m_name );
 			copy_text( row.m_summary, summary_of( action ) );
-			const std::string keys = m_sources.m_keys ? m_sources.m_keys( m_sources.m_context, action_bind( action.m_id ).c_str( ) ) : std::string{ };
+			const std::string keys = m_sources.m_keys
+			                             ? m_sources.m_keys( m_sources.m_context, action_bind( action.m_id ).c_str( ) )
+			                             : std::string{ };
 			copy_text( row.m_keys, keys.empty( ) ? "No key" : keys.c_str( ) );
 			if( row.m_editing )
 				m_edit_index = row.m_index;
@@ -315,7 +321,8 @@ namespace p2sr::custom_actions {
 		if( m_confirm >= static_cast< std::int32_t >( m_count ) )
 			m_confirm = -1;
 		m_full = actions.size( ) >= CustomActions::max_actions;
-		std::snprintf( m_status, sizeof( m_status ), actions.size( ) == 1 ? "%zu action" : "%zu actions", actions.size( ) );
+		std::snprintf( m_status, sizeof( m_status ), actions.size( ) == 1 ? "%zu action" : "%zu actions",
+		               actions.size( ) );
 		m_serial = m_sources.m_actions->serial( );
 		publish_editor( );
 		m_sources.m_ui->dirty_all( m_model );
@@ -352,7 +359,8 @@ namespace p2sr::custom_actions {
 				const step_row_t* shown = find_row( m_step_rows, step_kind_t::game_action, step.m_value );
 				view.m_kind             = static_cast< std::int32_t >( value_kind_t::key_remap );
 				view.m_missing          = !key;
-				copy_text( view.m_label, std::string{ key ? key : step.m_row.c_str( ) } + " does " + ( shown ? shown->m_label : step.m_value ) );
+				copy_text( view.m_label, std::string{ key ? key : step.m_row.c_str( ) } + " does " +
+				                             ( shown ? shown->m_label : step.m_value ) );
 				copy_text( view.m_where, "Key remap while the action is on" );
 				++m_step_count;
 				continue;
@@ -360,7 +368,8 @@ namespace p2sr::custom_actions {
 			const step_row_t* row = row_of( step );
 			view.m_missing        = !row;
 			if( !row ) {
-				view.m_kind = static_cast< std::int32_t >( step.m_kind == step_kind_t::game_action ? value_kind_t::game_action : value_kind_t::number );
+				view.m_kind = static_cast< std::int32_t >(
+				    step.m_kind == step_kind_t::game_action ? value_kind_t::game_action : value_kind_t::number );
 				copy_text( view.m_label, step.m_row );
 				copy_text( view.m_where, "Not here now: this step does nothing" );
 				copy_text( view.m_value, step.m_value );
@@ -372,7 +381,8 @@ namespace p2sr::custom_actions {
 			view.m_on   = step.m_value == "1";
 			copy_text( view.m_label, row->m_label );
 			copy_text( view.m_where, row->m_where );
-			copy_text( view.m_value, row->m_value_kind == value_kind_t::number ? step.m_value : value_label( *row, step.m_value ) );
+			copy_text( view.m_value,
+			           row->m_value_kind == value_kind_t::number ? step.m_value : value_label( *row, step.m_value ) );
 			if( row->m_value_kind == value_kind_t::number ) {
 				double number{ };
 				parse_decimal( step.m_value, number );
@@ -399,7 +409,8 @@ namespace p2sr::custom_actions {
 			// a "Key does..." step's second part: only what the key can do.
 			if( m_remap_key != 0 && row.m_kind != step_kind_t::game_action )
 				continue;
-			if( !contains_without_case( row.m_label.c_str( ), m_query ) && !contains_without_case( row.m_where.c_str( ), m_query ) )
+			if( !contains_without_case( row.m_label.c_str( ), m_query ) &&
+			    !contains_without_case( row.m_where.c_str( ), m_query ) )
 				continue;
 			if( m_pick_count >= m_picks.size( ) ) {
 				m_more = true;
@@ -409,9 +420,11 @@ namespace p2sr::custom_actions {
 			pick_row_t& pick = m_picks[ m_pick_count++ ];
 			pick             = { };
 			pick.m_index     = static_cast< std::int32_t >( index );
-			pick.m_refused   = ( row.m_kind == step_kind_t::game_action && has_game_action && m_remap_key == 0 ) || std::any_of( action->m_steps.begin( ), action->m_steps.end( ), [ &row ]( const step_t& step ) {
-                                 return step.m_kind == row.m_kind && step.m_row == row.m_row;
-                             } );
+			pick.m_refused   = ( row.m_kind == step_kind_t::game_action && has_game_action && m_remap_key == 0 ) ||
+			                 std::any_of( action->m_steps.begin( ), action->m_steps.end( ),
+			                              [ &row ]( const step_t& step ) {
+				                              return step.m_kind == row.m_kind && step.m_row == row.m_row;
+			                              } );
 			copy_text( pick.m_label, row.m_label );
 			copy_text( pick.m_where, row.m_where );
 		}
@@ -503,7 +516,8 @@ namespace p2sr::custom_actions {
 	}
 
 	bool CustomActionsPage::set_key( ) {
-		return m_editing && m_sources.m_capture && m_sources.m_capture( m_sources.m_context, action_bind( m_editing ).c_str( ) );
+		return m_editing && m_sources.m_capture &&
+		       m_sources.m_capture( m_sources.m_context, action_bind( m_editing ).c_str( ) );
 	}
 
 	bool CustomActionsPage::toggle_step( std::size_t index ) {
@@ -513,7 +527,8 @@ namespace p2sr::custom_actions {
 
 		const step_t&     step = action->m_steps[ index ];
 		const step_row_t* row  = row_of( step );
-		const bool        done = row && row->m_value_kind == value_kind_t::toggle && m_sources.m_actions->set_step_value( m_editing, index, step.m_value == "1" ? "0" : "1" );
+		const bool        done = row && row->m_value_kind == value_kind_t::toggle &&
+		                  m_sources.m_actions->set_step_value( m_editing, index, step.m_value == "1" ? "0" : "1" );
 		publish( );
 		return done;
 	}
@@ -526,7 +541,8 @@ namespace p2sr::custom_actions {
 		const step_t&     step = action->m_steps[ index ];
 		const step_row_t* row  = row_of( step );
 		const bool        done = row && row->m_value_kind != value_kind_t::game_action &&
-		                  m_sources.m_actions->set_step_value( m_editing, index, stepped_value( *row, step.m_value, steps ).c_str( ) );
+		                  m_sources.m_actions->set_step_value( m_editing, index,
+		                                                       stepped_value( *row, step.m_value, steps ).c_str( ) );
 		publish( );
 		return done;
 	}
@@ -542,7 +558,8 @@ namespace p2sr::custom_actions {
 		bool              done{ };
 		if( row && row->m_value_kind == value_kind_t::number && parse_decimal( text ? text : "", number ) ) {
 			number = std::clamp( number, row->m_minimum, row->m_maximum );
-			done   = m_sources.m_actions->set_step_value( m_editing, index, settings::value_text( row->m_whole ? std::round( number ) : number ).c_str( ) );
+			done   = m_sources.m_actions->set_step_value(
+                m_editing, index, settings::value_text( row->m_whole ? std::round( number ) : number ).c_str( ) );
 		}
 		publish( );
 		return done;
@@ -598,7 +615,9 @@ namespace p2sr::custom_actions {
 			return true;
 		}
 
-		const step_t step = m_remap_key != 0 ? step_t{ step_kind_t::key_remap, settings::engine_key_name( m_remap_key ), row.m_row } : step_t{ row.m_kind, row.m_row, row.m_value };
+		const step_t step = m_remap_key != 0
+		                        ? step_t{ step_kind_t::key_remap, settings::engine_key_name( m_remap_key ), row.m_row }
+		                        : step_t{ row.m_kind, row.m_row, row.m_value };
 		if( !m_sources.m_actions->add_step( m_editing, step, &why ) ) {
 			copy_text( m_note, why ? why : "" );
 			m_sources.m_ui->dirty( m_model, "note" );

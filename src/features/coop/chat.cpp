@@ -26,7 +26,8 @@ namespace p2sr::chat {
 		constexpr std::size_t sent_kept{ 8 };
 
 		// a whole number event argument that can't be negative.
-		bool argument_size( const char* const* arguments, std::size_t count, std::size_t& value, std::size_t index ) noexcept {
+		bool argument_size( const char* const* arguments, std::size_t count, std::size_t& value,
+		                    std::size_t index ) noexcept {
 			std::int32_t number{ };
 			if( !argument_number( arguments, count, number, index ) || number < 0 )
 				return false;
@@ -50,9 +51,10 @@ namespace p2sr::chat {
 			Config& config = *m_sources.m_config;
 			m_line_setting = config.find( line_seconds_setting );
 			if( m_line_setting == invalid_setting )
-				m_line_setting = config.add( { line_seconds_setting, "client", "Chat", "Seconds a chat line stays",
-				                               "How long a chat line stays at the bottom left of the screen, in seconds, before it fades.", setting_type_t::integer,
-				                               default_line_seconds, 1.0, max_line_seconds, nullptr } );
+				m_line_setting = config.add(
+				    { line_seconds_setting, "client", "Chat", "Seconds a chat line stays",
+				      "How long a chat line stays at the bottom left of the screen, in seconds, before it fades.",
+				      setting_type_t::integer, default_line_seconds, 1.0, max_line_seconds, nullptr } );
 			m_listening_config = config.add_listener( &on_setting, this );
 		}
 
@@ -76,10 +78,14 @@ namespace p2sr::chat {
 		bool bound = ui.bind_text( m_model, "input_before", m_input_view.m_before, sizeof( m_input_view.m_before ) ) &&
 		             ui.bind_text( m_model, "input_marked", m_input_view.m_marked, sizeof( m_input_view.m_marked ) ) &&
 		             ui.bind_text( m_model, "input_after", m_input_view.m_after, sizeof( m_input_view.m_after ) ) &&
-		             ui.bind_toggle( m_model, "input_caret_first", &m_input_view.m_caret_first ) && ui.bind_toggle( m_model, "team", &m_team_view ) &&
-		             ui.bind_toggle( m_model, "focus_input", &m_focus_input ) && ui.bind_toggle( m_model, "scrolled", &m_scrolled ) &&
-		             ui.bind_list( m_model, "feed", row_fields, row_field_count, m_feed_rows, sizeof( row_t ), &m_feed_count ) &&
-		             ui.bind_list( m_model, "lines", row_fields, row_field_count, m_history_rows, sizeof( row_t ), &m_history_count );
+		             ui.bind_toggle( m_model, "input_caret_first", &m_input_view.m_caret_first ) &&
+		             ui.bind_toggle( m_model, "team", &m_team_view ) &&
+		             ui.bind_toggle( m_model, "focus_input", &m_focus_input ) &&
+		             ui.bind_toggle( m_model, "scrolled", &m_scrolled ) &&
+		             ui.bind_list( m_model, "feed", row_fields, row_field_count, m_feed_rows, sizeof( row_t ),
+		                           &m_feed_count ) &&
+		             ui.bind_list( m_model, "lines", row_fields, row_field_count, m_history_rows, sizeof( row_t ),
+		                           &m_history_count );
 
 		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
 			bound = bound && ui.bind_event( m_model, name, callback, this );
@@ -238,7 +244,8 @@ namespace p2sr::chat {
 		const double   time = now( );
 		const char*    names[ Renames::capacity ]{ };
 		line_context_t context{ };
-		context.m_filter_flags      = m_sources.m_filter_flags ? m_sources.m_filter_flags( m_sources.m_context ) : default_filter_flags;
+		context.m_filter_flags      = m_sources.m_filter_flags ? m_sources.m_filter_flags( m_sources.m_context )
+		                                                       : default_filter_flags;
 		context.m_client_names      = names;
 		context.m_client_name_count = m_renames.names( time, names );
 
@@ -460,7 +467,8 @@ namespace p2sr::chat {
 			m_input.erase_selection( );
 	}
 
-	void Chat::select_history( std::size_t from_row, std::size_t from_offset, std::size_t to_row, std::size_t to_offset ) {
+	void Chat::select_history( std::size_t from_row, std::size_t from_offset, std::size_t to_row,
+	                           std::size_t to_offset ) {
 		const std::lock_guard lock{ m_mutex };
 		std::uint64_t         line{ };
 		press_history( from_row, from_offset, false );
@@ -512,7 +520,8 @@ namespace p2sr::chat {
 		const bool        copied = os::copy_text( text.c_str( ) );
 		if( m_sources.m_ui ) {
 			char message[ 64 ];
-			std::snprintf( message, sizeof( message ), copied ? "Copied %zu chat lines" : "The clipboard couldn't be reached", lines );
+			std::snprintf( message, sizeof( message ),
+			               copied ? "Copied %zu chat lines" : "The clipboard couldn't be reached", lines );
 			m_sources.m_ui->toast( message, copied ? toast_t::success : toast_t::error );
 		}
 	}

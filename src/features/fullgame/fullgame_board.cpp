@@ -19,7 +19,8 @@ namespace p2sr::fullgame {
 	namespace {
 		// the first tick of the demo (bytes, of map) where an entity rule
 		// fires; -1 for none, or one the demo can't show.
-		std::int32_t fired_tick( const std::string& bytes, const char* map, const rule_t& rule, const std::string& game_root ) {
+		std::int32_t fired_tick( const std::string& bytes, const char* map, const rule_t& rule,
+		                         const std::string& game_root ) {
 			const auto*                           data = reinterpret_cast< const std::uint8_t* >( bytes.data( ) );
 			std::vector< demos::demo_position_t > positions;
 			if( !demos::read_positions( data, bytes.size( ), positions ) || positions.empty( ) )
@@ -45,11 +46,14 @@ namespace p2sr::fullgame {
 		// start's, the fixed cutscenes', coop's paused ticks left out. a
 		// demo's uncounted ticks are taken at its start, its length
 		// (lengths) as the playback plays it. false without one.
-		bool timer_times( const std::vector< std::string >& paths, const std::vector< std::int32_t >& lengths, std::int32_t board_ticks, watch_bounds_t& bounds ) {
+		bool timer_times( const std::vector< std::string >& paths, const std::vector< std::int32_t >& lengths,
+		                  std::int32_t board_ticks, watch_bounds_t& bounds ) {
 			std::string                 bytes;
 			std::vector< std::int32_t > segments;
 			if( paths.empty( ) || !read_file( paths.back( ), bytes ) ||
-			    !demos::stamp::run_segments( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), segments ) || segments.size( ) != paths.size( ) )
+			    !demos::stamp::run_segments( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ),
+			                                 segments ) ||
+			    segments.size( ) != paths.size( ) )
 				return false;
 
 			std::int32_t before{ };
@@ -69,7 +73,8 @@ namespace p2sr::fullgame {
 		}
 	}
 
-	watch_bounds_t watch_bounds( const category_t& category, const std::vector< std::string >& paths, const std::string& game_root, std::int32_t board_ticks ) {
+	watch_bounds_t watch_bounds( const category_t& category, const std::vector< std::string >& paths,
+	                             const std::string& game_root, std::int32_t board_ticks ) {
 		watch_bounds_t              bounds{ };
 		std::vector< std::int32_t > lengths;
 		std::vector< std::string >  maps( paths.size( ) );
@@ -180,16 +185,18 @@ namespace p2sr::fullgame {
 
 		// speedrun.com's times are in milliseconds: a "tick" of 1 ms gives
 		// the timer's own format.
-		const std::int32_t ms = run.m_time_ms > 0 && run.m_time_ms < INT32_MAX ? static_cast< std::int32_t >( run.m_time_ms ) : no_time;
+		const std::int32_t ms =
+		    run.m_time_ms > 0 && run.m_time_ms < INT32_MAX ? static_cast< std::int32_t >( run.m_time_ms ) : no_time;
 		display::format_time( ms, row.m_time, sizeof( row.m_time ), 0.001f );
 		copy_text( row.m_date, run.m_date );
 
-		row.m_demos     = static_cast< std::int32_t >( demo_links( run, row.m_demos_note, sizeof( row.m_demos_note ) ) );
+		row.m_demos = static_cast< std::int32_t >( demo_links( run, row.m_demos_note, sizeof( row.m_demos_note ) ) );
 		row.m_has_video = !run.m_videos.empty( );
 		return row;
 	}
 
-	std::size_t fill_board_window( const std::vector< speedrun::run_t >& runs, std::int32_t first, board_row_t* rows, std::size_t capacity ) {
+	std::size_t fill_board_window( const std::vector< speedrun::run_t >& runs, std::int32_t first, board_row_t* rows,
+	                               std::size_t capacity ) {
 		const auto        total = static_cast< std::int32_t >( runs.size( ) );
 		const std::size_t count = runs.size( ) < capacity ? runs.size( ) : capacity;
 		first                   = std::clamp( first, 0, total - static_cast< std::int32_t >( count ) );
@@ -202,12 +209,14 @@ namespace p2sr::fullgame {
 	}
 
 	std::int32_t next_page( const board_pages_t& pages, std::size_t held, std::int32_t window_end ) noexcept {
-		if( pages.m_asking || pages.m_failed || pages.m_ended || window_end + board_page_margin < static_cast< std::int32_t >( held ) )
+		if( pages.m_asking || pages.m_failed || pages.m_ended ||
+		    window_end + board_page_margin < static_cast< std::int32_t >( held ) )
 			return 0;
 		return pages.m_top + speedrun::board_top;
 	}
 
-	std::size_t take_page( board_pages_t& pages, std::vector< speedrun::run_t >* runs, std::vector< speedrun::run_t >& held ) {
+	std::size_t take_page( board_pages_t& pages, std::vector< speedrun::run_t >* runs,
+	                       std::vector< speedrun::run_t >& held ) {
 		pages.m_asking = false;
 		pages.m_failed = !runs;
 		if( !runs )

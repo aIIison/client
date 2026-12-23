@@ -136,7 +136,7 @@ namespace p2sr::os {
 	// DXVK hooks it on the way into exclusive fullscreen and, on the way
 	// out, unhooks it only if its handler is still first; with ours above
 	// it, DXVK's stays and hands every message to the default handler
-	// instead of the game's, so the keyboard and Alt+F4 go dead (#1220).
+	// instead of the game's, so the keyboard and Alt+F4 go dead.
 	// The listener stays subscribed; nothing reaches it in between. Safe to
 	// call when not subscribed; on Linux (SDL's event filter) nothing to do.
 	void suspend_window_input( ) noexcept;
@@ -161,7 +161,7 @@ namespace p2sr::os {
 	// for game tests only: a letter key's press and release (a to z) posted
 	// to the window the way the keyboard sends them, so a test shows a game
 	// bind running without the user's keyboard, cursor or focus (on Linux
-	// as SDL key events pushed into the game's SDL queue, #440). false for
+	// as SDL key events pushed into the game's SDL queue). false for
 	// an invalid window or another character.
 	bool post_letter_key( void* window, char letter, key_post_t post = key_post_t::tap ) noexcept;
 

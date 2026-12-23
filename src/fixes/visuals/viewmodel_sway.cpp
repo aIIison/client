@@ -37,7 +37,8 @@ namespace p2sr {
 		// one line each time the patch goes in or out; the game test reads it.
 		if( !enabled && m_patch.installed( ) && m_patch.remove( ) )
 			console_detail( "[p2sr] no_weapon_sway: the view model's lag runs again\n" );
-		else if( enabled && !m_patch.installed( ) && m_patch.install( m_function.as< void* >( ), m_original, m_return ) )
+		else if( enabled && !m_patch.installed( ) &&
+		         m_patch.install( m_function.as< void* >( ), m_original, m_return ) )
 			console_detail( "[p2sr] no_weapon_sway: the view model's lag returns at once\n" );
 	}
 

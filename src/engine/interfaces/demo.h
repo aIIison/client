@@ -10,11 +10,13 @@ namespace p2sr::sdk {
 	class CDemoRecorder final : public Interface {
 	public:
 		int GetRecordingTick( ) {
-			return call_virtual< int >( this, game::portal2_engine_signatures( ).demo_recorder_get_recording_tick_slot );
+			return call_virtual< int >( this,
+			                            game::portal2_engine_signatures( ).demo_recorder_get_recording_tick_slot );
 		}
 
 		void StartRecording( const char* name, bool continuously ) {
-			call_virtual< int, const char*, bool >( this, game::portal2_engine_signatures( ).demo_recorder_start_recording_slot, name, continuously );
+			call_virtual< int, const char*, bool >(
+			    this, game::portal2_engine_signatures( ).demo_recorder_start_recording_slot, name, continuously );
 		}
 
 		bool IsRecording( ) {

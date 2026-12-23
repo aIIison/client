@@ -17,7 +17,7 @@
 
 // the Practice screen the main menu opens: every official single player
 // map and coop course map by chapter (data/game_maps.h), started in
-// practice mode, in challenge mode or not as its switch says (#833). It
+// practice mode, in challenge mode or not as its switch says. It
 // remembers the map last selected, the switch and the start choice. What it does to the
 // game goes through practice_actions_t, which the client provides. Built
 // when it opens or the chapter changes; while it is closed no frame reaches
@@ -41,7 +41,7 @@ namespace p2sr::practice {
 	// false for a map that isn't official.
 	bool find_map( const char* map, std::size_t& chapter, std::int32_t& index ) noexcept;
 
-	// the run a recorded partner would play on a map (#857), as the card
+	// the run a recorded partner would play on a map, as the card
 	// shows it.
 	struct partner_run_t {
 		robot_t                        m_player;          // You play; the partner plays the other
@@ -59,21 +59,21 @@ namespace p2sr::practice {
 		// challenge mode when challenge is set.
 		bool ( *m_start )( void* context, const char* map, bool challenge );
 		void* m_context;
-		// the same for a coop map with a recorded partner (#797), always in
-		// challenge mode (#833); null, or m_partner_offered false: not offered.
+		// the same for a coop map with a recorded partner, always in
+		// challenge mode; null, or m_partner_offered false: not offered.
 		bool ( *m_start_partner )( void* context, const char* map ){ };
 		bool ( *m_partner_offered )( void* context ){ };
-		// the partner's run on a map and the player's robot (#857); null
+		// the partner's run on a map and the player's robot; null
 		// shows neither. asking may start its demo's download.
 		void ( *m_partner_run )( void* context, const char* map, partner_run_t& run ){ };
 		// You play on the card: the partner plays the other robot.
 		void ( *m_set_player_robot )( void* context, robot_t robot ){ };
 		// moves when the partner's run or demo may have changed; null never.
 		std::uint32_t ( *m_partner_revision )( void* context ){ };
-		// downloads the partner's demo again after a failed download (#881);
+		// downloads the partner's demo again after a failed download;
 		// null: no Retry download.
 		void ( *m_retry_partner )( void* context ){ };
-		// start the map as m_start does, then open its trigger editor (#877); null: no button.
+		// start the map as m_start does, then open its trigger editor; null: no button.
 		bool ( *m_edit_triggers )( void* context, const char* map, bool challenge ){ };
 	};
 
@@ -84,9 +84,9 @@ namespace p2sr::practice {
 		static constexpr const char* document   = "screens/practice/practice.rml";
 
 		// the config setting that remembers the last map started here. it is
-		// state, not a choice: the '.' keeps it off the Settings screen (#424).
+		// state, not a choice: the '.' keeps it off the Settings screen.
 		static constexpr const char* last_map_setting = "practice.last_map";
-		// the Challenge mode switch, kept the same way (#833).
+		// the Challenge mode switch, kept the same way.
 		static constexpr const char* challenge_setting = "practice.challenge_mode";
 		// the start choice: with a recorded partner while on.
 		static constexpr const char* with_partner_setting = "practice.with_partner";
@@ -114,10 +114,10 @@ namespace p2sr::practice {
 		// opens at the last map started here, when there is one.
 		bool open( );
 		// opens at the map, an official one, else as open( ) does: where a
-		// session started here comes back to its chamber list (#988).
+		// session started here comes back to its chamber list.
 		bool open_at( const char* map );
 		// open_at once the game is at its menu, a frame after the main menu
-		// opened there so it sits above it (#277), for a client that is
+		// opened there so it sits above it, for a client that is
 		// leaving the map; a map starting first drops it. false without events.
 		bool open_after_leaving( const char* map );
 		void close( );
@@ -140,11 +140,11 @@ namespace p2sr::practice {
 		bool start( );
 		// the selected map alone, in practice.
 		bool start_alone( );
-		// the selected coop map with a recorded partner (#797), in challenge
+		// the selected coop map with a recorded partner, in challenge
 		// mode: the switch goes on with it.
 		bool start_partner( );
 
-		// the start choice (#881): with a recorded partner or alone. the
+		// the start choice: with a recorded partner or alone. the
 		// partner can't be chosen while its demo is missing or failed or the
 		// Challenge mode switch is off; false then.
 		bool set_start_partner( bool partner );
@@ -156,7 +156,7 @@ namespace p2sr::practice {
 
 		// You play: the player's robot with a recorded partner.
 		void set_player_robot( robot_t robot );
-		// Partner timing (#1497): Exact, or Adaptive, while the
+		// Partner timing: Exact, or Adaptive, while the
 		// partner has the setting.
 		void set_partner_exact( bool exact );
 
@@ -173,7 +173,7 @@ namespace p2sr::practice {
 
 		// selects an official map and starts it, open or not (the game
 		// tests' console commands), with a recorded partner when partner is
-		// set (#797); false for any other map.
+		// set; false for any other map.
 		bool start_map( const char* map, bool partner = false );
 
 		std::size_t chapter( ) const noexcept {
@@ -227,25 +227,25 @@ namespace p2sr::practice {
 		std::size_t                                        m_chapter{ };
 		std::int32_t                                       m_chapter_value{ };
 		std::int32_t                                       m_selected{ -1 };  // into game_maps( )
-		std::int32_t                                       m_partner{ };      // 1: the selected map offers a recorded partner
-		partner_run_t                                      m_partner_run{ };
-		std::uint32_t                                      m_partner_revision{ };
-		bool                                               m_player_orange{ };  // You play
-		bool                                               m_partner_timed{ };
-		bool                                               m_partner_known{ };   // the run's runners are known
-		std::int32_t                                       m_partner_state{ };   // m_partner_run.m_demo, bound
-		std::int32_t                                       m_with_partner{ };    // the start choice: 1 with a recorded partner
-		bool                                               m_partner_usable{ };  // its demo isn't missing or failed
-		bool                                               m_timing_offered{ };  // the partner's Partner timing setting is there
-		bool                                               m_partner_exact{ };   // and Exact
-		char                                               m_partner_time[ 16 ]{ };
-		char                                               m_partner_demo[ 64 ]{ };
-		bool                                               m_challenge{ };  // the Challenge mode switch
-		char                                               m_subtitle[ 96 ]{ };
-		char                                               m_name[ 48 ]{ };
-		char                                               m_file[ 48 ]{ };
-		char                                               m_where[ 64 ]{ };  // "Chamber 03 · Chapter 1"
-		screen_badge_t                                     m_badge;
-		ChamberBackdrop                                    m_backdrop;  // the selected map's picture
+		std::int32_t    m_partner{ };  // 1: the selected map offers a recorded partner
+		partner_run_t   m_partner_run{ };
+		std::uint32_t   m_partner_revision{ };
+		bool            m_player_orange{ };  // You play
+		bool            m_partner_timed{ };
+		bool            m_partner_known{ };   // the run's runners are known
+		std::int32_t    m_partner_state{ };   // m_partner_run.m_demo, bound
+		std::int32_t    m_with_partner{ };    // the start choice: 1 with a recorded partner
+		bool            m_partner_usable{ };  // its demo isn't missing or failed
+		bool            m_timing_offered{ };  // the partner's Partner timing setting is there
+		bool            m_partner_exact{ };   // and Exact
+		char            m_partner_time[ 16 ]{ };
+		char            m_partner_demo[ 64 ]{ };
+		bool            m_challenge{ };  // the Challenge mode switch
+		char            m_subtitle[ 96 ]{ };
+		char            m_name[ 48 ]{ };
+		char            m_file[ 48 ]{ };
+		char            m_where[ 64 ]{ };  // "Chamber 03 · Chapter 1"
+		screen_badge_t  m_badge;
+		ChamberBackdrop m_backdrop;  // the selected map's picture
 	};
 }

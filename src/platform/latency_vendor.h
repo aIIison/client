@@ -6,7 +6,7 @@
 #include <cstdint>
 
 namespace p2sr {
-	// which way Low latency holds frames back on this GPU (#1177): a vendor's
+	// which way Low latency holds frames back on this GPU: a vendor's
 	// own path through the client's Vulkan layer (platform/vulkan_layer.h),
 	// or the client's pacing (fixes/latency/latency_pacer.h) on every other GPU.
 	enum class latency_path_t : std::uint8_t {
@@ -59,7 +59,7 @@ namespace p2sr {
 
 	std::uint64_t next_present_id( std::uint64_t last, std::uint64_t frame ) noexcept;
 
-	// which game frame each Present of the game's device shows (#1177), so the
+	// which game frame each Present of the game's device shows, so the
 	// Reflex markers of one frame and its Present carry one id.
 	// - the game thread starts a frame (begin) and ends it at CEngine::Frame's
 	//   tail (end);
@@ -105,7 +105,7 @@ namespace p2sr {
 		SpscRing< ended_t, 16 > m_ended;
 	};
 
-	// which game frame each vkQueuePresentKHR shows (#1177). DXVK presents a
+	// which game frame each vkQueuePresentKHR shows. DXVK presents a
 	// D3D9 Present on its own thread later, in order, at most once (none when
 	// it couldn't take a swapchain image, which always recreates the
 	// swapchain before the next one is shown). so each D3D9 Present hands its
@@ -113,7 +113,7 @@ namespace p2sr {
 	// swapchain created inside the D3D9 Present with sequence n drops the
 	// older ones (resync), as everything before it was shown or never will be.
 	// each hand-off carries two numbers: the vendor path's frame and the
-	// frame trace's (core/frame_metrics.h, #1176), 0 for none.
+	// frame trace's (core/frame_metrics.h), 0 for none.
 	// hand on the presenting thread, take on DXVK's.
 	struct handed_frames_t {
 		std::uint64_t m_frame{ };

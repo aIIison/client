@@ -16,7 +16,7 @@ namespace p2sr {
 	// Skipping them only in VIEW_SHADOW_DEPTH_TEXTURE views means a screen panel
 	// no longer occludes a projected light; the panels sit flush on walls.
 	// verifiers accept that for the co-op hub, where it was measured, but not
-	// for every map, so it acts only there (#580).
+	// for every map, so it acts only there.
 	bool vgui_shadow_skip_map( const char* map ) noexcept;
 
 	class VguiScreenShadowSkip {

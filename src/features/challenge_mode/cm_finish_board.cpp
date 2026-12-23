@@ -30,13 +30,27 @@ namespace p2sr::cm {
 	}
 
 	const setting_info_t& board_start_setting( ) noexcept {
-		static constexpr setting_choice_t choices[]{ { "pb", "Around my PB" }, { "wr", "World record" }, { "friends", "Friends only" } };
-		static constexpr setting_info_t   info{ "cm_finish_board_start", "client", "Leaderboards", "Leaderboard starting position",
-                                              "Where the leaderboard opens after a challenge mode run. Without a PB it starts at the top.", setting_type_t::choice, 0, 0, 0, "pb", choices, std::size( choices ) };
+		static constexpr setting_choice_t choices[]{
+		    { "pb", "Around my PB" }, { "wr", "World record" }, { "friends", "Friends only" } };
+		static constexpr setting_info_t info{
+		    "cm_finish_board_start",
+		    "client",
+		    "Leaderboards",
+		    "Leaderboard starting position",
+		    "Where the leaderboard opens after a challenge mode run. Without a PB it starts at the top.",
+		    setting_type_t::choice,
+		    0,
+		    0,
+		    0,
+		    "pb",
+		    choices,
+		    std::size( choices ) };
 		return info;
 	}
 
-	void build_finish_list( finish_list_t& list, const std::vector< leaderboard::board_entry_t >& entries, const char* profile, const std::vector< std::uint64_t >& sorted_ids, std::int32_t pb, bool friends_only ) {
+	void build_finish_list( finish_list_t& list, const std::vector< leaderboard::board_entry_t >& entries,
+	                        const char* profile, const std::vector< std::uint64_t >& sorted_ids, std::int32_t pb,
+	                        bool friends_only ) {
 		list.m_places.clear( );
 		list.m_places.reserve( ( friends_only ? sorted_ids.size( ) : entries.size( ) ) + 1 );
 		list.m_has_friends = false;
@@ -53,7 +67,9 @@ namespace p2sr::cm {
                 list.m_global_rank = place.m_rank;
             }
             if( friends_only ) {
-                place.m_rank = !list.m_places.empty( ) && list.m_places.back( ).m_ticks == place.m_ticks ? list.m_places.back( ).m_rank : static_cast< std::int32_t >( list.m_places.size( ) + 1 );
+                place.m_rank = !list.m_places.empty( ) && list.m_places.back( ).m_ticks == place.m_ticks
+				                     ? list.m_places.back( ).m_rank
+				                     : static_cast< std::int32_t >( list.m_places.size( ) + 1 );
             }
             list.m_places.push_back( place );
 		};
@@ -66,7 +82,8 @@ namespace p2sr::cm {
 				add( { -1, pb, entry.m_rank, steam_id( profile ), true, false, 0 } );
 			if( index == own ) {
 				if( !local )
-					add( { index, time, entry.m_rank, steam_id( profile ), true, false, std::strcmp( entry.m_runners[ 0 ].m_profile, profile ) == 0 ? 0 : 1 } );
+					add( { index, time, entry.m_rank, steam_id( profile ), true, false,
+					       std::strcmp( entry.m_runners[ 0 ].m_profile, profile ) == 0 ? 0 : 1 } );
 				continue;
 			}
 
@@ -89,7 +106,9 @@ namespace p2sr::cm {
 			add( { -1, pb, static_cast< std::int32_t >( entries.size( ) + 1 ), steam_id( profile ), true, false, 0 } );
 	}
 
-	finish_board_row_t finish_row( const finish_place_t& place, const std::vector< leaderboard::board_entry_t >& entries, std::int32_t pb ) noexcept {
+	finish_board_row_t finish_row( const finish_place_t&                            place,
+	                               const std::vector< leaderboard::board_entry_t >& entries,
+	                               std::int32_t                                     pb ) noexcept {
 		finish_board_row_t row{ };
 		row.m_you     = place.m_you;
 		row.m_friend  = place.m_friend;
@@ -107,12 +126,14 @@ namespace p2sr::cm {
 				row.m_runner_demo[ side ]     = runner.m_demo_id;
 				row.m_has_runner_demo[ side ] = runner.m_demo_id > 0;
 				char url[ 160 ];
-				row.m_has_runner_video[ side ] = boards::video_url( entry, static_cast< std::size_t >( side ), url, sizeof( url ) );
+				row.m_has_runner_video[ side ] = boards::video_url( entry, static_cast< std::size_t >( side ), url,
+				                                                    sizeof( url ) );
 			}
 			// a runner who is not a friend has a picture too: the row's is the first runner's.
 			if( !row.m_profile && !row.m_coop )
 				row.m_profile = row.m_ids[ 0 ];
-			row.m_demo     = row.m_has_runner_demo[ place.m_side ] ? row.m_runner_demo[ place.m_side ] : row.m_runner_demo[ 1 - place.m_side ];
+			row.m_demo     = row.m_has_runner_demo[ place.m_side ] ? row.m_runner_demo[ place.m_side ]
+			                                                       : row.m_runner_demo[ 1 - place.m_side ];
 			row.m_has_demo = row.m_demo > 0;
 			copy_text( row.m_name, row.m_runners[ 0 ] );
 		}
@@ -125,7 +146,8 @@ namespace p2sr::cm {
 		return row;
 	}
 
-	std::size_t build_pb_bars( const pb_record_t* records, std::size_t count, finish_bar_t* bars, std::size_t capacity ) noexcept {
+	std::size_t build_pb_bars( const pb_record_t* records, std::size_t count, finish_bar_t* bars,
+	                           std::size_t capacity ) noexcept {
 		const std::size_t shown = std::min( { count, capacity, max_pb_bars } );
 		if( !records || !bars || shown == 0 )
 			return 0;
@@ -140,9 +162,12 @@ namespace p2sr::cm {
 		// oldest first, so the history reads left to right.
 		for( std::size_t bar = 0; bar < shown; ++bar ) {
 			const std::int32_t ticks = records[ shown - 1 - bar ].m_ticks;
-			const double       share = slowest > fastest ? static_cast< double >( ticks - fastest ) / static_cast< double >( slowest - fastest ) : 1.0;
-			bars[ bar ].m_height     = bar_least + static_cast< std::int32_t >( std::lround( share * ( bar_most - bar_least ) ) );
-			bars[ bar ].m_pb         = bar + 1 == shown;
+			const double       share = slowest > fastest ? static_cast< double >( ticks - fastest ) /
+                                                         static_cast< double >( slowest - fastest )
+			                                             : 1.0;
+			bars[ bar ].m_height     = bar_least +
+			                       static_cast< std::int32_t >( std::lround( share * ( bar_most - bar_least ) ) );
+			bars[ bar ].m_pb = bar + 1 == shown;
 			timer::format_time( ticks, bars[ bar ].m_time, sizeof( bars[ bar ].m_time ) );
 		}
 

@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-// the demo links in a speedrun.com run's comment (#1421). speedrun.com has
+// the demo links in a speedrun.com run's comment. speedrun.com has
 // no attachments: runners link their demos, and the rules allow Google
 // Drive and MediaFire; Dropbox shows up too.
 namespace p2sr::run_demos {
@@ -34,7 +34,8 @@ namespace p2sr::run_demos {
 	std::string percent_decoded( const std::string& text );
 
 	// the URLs a link is fetched from.
-	std::string drive_file_url( const std::string& id );    // where drive.google.com/uc?export=download redirects to, without the redirect
+	std::string drive_file_url(
+	    const std::string& id );  // where drive.google.com/uc?export=download redirects to, without the redirect
 	std::string drive_folder_url( const std::string& id );  // the public folder view (not an API)
 	std::string dropbox_url( const std::string& url );      // dl=1: the file itself
 

@@ -77,8 +77,9 @@ namespace p2sr::settings {
 		if( std::strcmp( name, enabled_command ) == 0 )
 			changed = m_config->set_toggle( m_enabled, number != 0.0 );
 		else if( std::strcmp( name, volume_command ) == 0 )
-			changed = m_config->set_decimal( m_volume, static_cast< float >( number < 0.0 ? 0.0 : number > 1.0 ? 1.0
-			                                                                                                   : number ) );
+			changed = m_config->set_decimal( m_volume, static_cast< float >( number < 0.0   ? 0.0
+			                                                                 : number > 1.0 ? 1.0
+			                                                                                : number ) );
 		return changed;
 	}
 

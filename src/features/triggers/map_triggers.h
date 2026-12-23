@@ -8,7 +8,7 @@
 #include <cstdint>
 #include <vector>
 
-// the map's own triggers in the trigger view (#429): for each entity rule,
+// the map's own triggers in the trigger view: for each entity rule,
 // the entities that rule is tied to, drawn from their collision boxes. that
 // is the rule's entity itself when it has a box (a door, a trigger), and the
 // entities with a box whose outputs send the rule's input to it, followed
@@ -43,9 +43,10 @@ namespace p2sr::triggers {
 	// the entities to draw for set: those its entity rules are tied to, in
 	// rule order, each entity once; then, with every, each other trigger_*
 	// entity with a box. picks is replaced.
-	void pick_map_triggers( const trigger_set_t& set, const map_entities_t& entities, bool every, std::vector< map_pick_t >& picks );
+	void pick_map_triggers( const trigger_set_t& set, const map_entities_t& entities, bool every,
+	                        std::vector< map_pick_t >& picks );
 
-	// whether rule names an entity the level doesn't hold (#654): one that
+	// whether rule names an entity the level doesn't hold: one that
 	// removed itself, or a rule from another map. entities without an edict
 	// (most relays) are never listed, so a name some output sends to counts
 	// as there.
@@ -56,5 +57,6 @@ namespace p2sr::triggers {
 	// the rule is selected), the others quieter and without a label, so
 	// they never crowd the splits' names. each is keyed by its entity, so a
 	// redraw fades only what changed. stops quietly when draw is full.
-	void draw_map_triggers( WorldDraw& draw, const trigger_set_t& set, const map_entities_t& entities, const std::vector< map_pick_t >& picks, std::int32_t selected ) noexcept;
+	void draw_map_triggers( WorldDraw& draw, const trigger_set_t& set, const map_entities_t& entities,
+	                        const std::vector< map_pick_t >& picks, std::int32_t selected ) noexcept;
 }

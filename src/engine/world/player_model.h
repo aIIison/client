@@ -50,19 +50,20 @@ namespace p2sr {
 	// the game's own model of a player: Chell, or the coop robot's.
 	const char* default_player_model( robot_t robot ) noexcept;
 
-	// one player model only this client draws (#665): one of the game's
+	// one player model only this client draws: one of the game's
 	// temporary models, which it uses for shells and gibs. it is not a
 	// networked entity, so neither the server nor a partner knows of it, and
 	// it has no input, physics or collisions. the engine bridge owns it; game
 	// thread only. made when first shown and then moved, so showing it
 	// allocates nothing per frame. it is drawn untextured in one flat,
-	// see-through colour (#806): its own copy of the model's renderable
+	// see-through colour: its own copy of the model's renderable
 	// vtable draws it with the game's material forced over its own.
 	class PlayerModel {
 	public:
 		// false, with problem set, when a piece isn't known on this OS or
 		// isn't found.
-		bool install( const portal2_modules_t& modules, const game::engine_signatures_t& signatures, const sdk::client_class_t* classes, sdk::IVModelInfoClient* model_info,
+		bool install( const portal2_modules_t& modules, const game::engine_signatures_t& signatures,
+		              const sdk::client_class_t* classes, sdk::IVModelInfoClient* model_info,
 		              sdk::IVModelRender* model_render, sdk::IMaterialSystem* material_system, const char*& problem );
 		void remove( );
 

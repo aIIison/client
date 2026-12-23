@@ -12,8 +12,10 @@ namespace p2sr::sar_import {
 		// SAR's commands that only show something (HUD text, toasts, the
 		// console): nothing to carry over, nothing lost.
 		bool cosmetic( const std::string& name ) {
-			for( const char* prefix : { "sar_hud_set_text", "sar_hud_show_text", "sar_hud_hide_text", "sar_toast_", "sar_ihud_modify", "sar_echo", "sar_about", "sar_con_filter",
-			                            "sar_update", "sar_import_stats", "sar_export_stats", "sar_speedrun_result", "sar_speedrun_autoreset_", "sar_demo_overwrite_bak" } ) {
+			for( const char* prefix :
+			     { "sar_hud_set_text", "sar_hud_show_text", "sar_hud_hide_text", "sar_toast_", "sar_ihud_modify",
+			       "sar_echo", "sar_about", "sar_con_filter", "sar_update", "sar_import_stats", "sar_export_stats",
+			       "sar_speedrun_result", "sar_speedrun_autoreset_", "sar_demo_overwrite_bak" } ) {
 				if( starts_with( name, prefix ) )
 					return true;
 			}
@@ -23,7 +25,8 @@ namespace p2sr::sar_import {
 
 		// the game's own commands that change nothing a player set up.
 		bool harmless( const std::string& name ) {
-			for( const char* known : { "echo", "clear", "version", "plugin_load", "plugin_unload", "nop", "help", "sm_about", "stop", "record", "find", "cvarlist" } ) {
+			for( const char* known : { "echo", "clear", "version", "plugin_load", "plugin_unload", "nop", "help",
+			                           "sm_about", "stop", "record", "find", "cvarlist" } ) {
 				if( name == known )
 					return true;
 			}
@@ -37,7 +40,9 @@ namespace p2sr::sar_import {
 				return false;
 
 			const double sum = left + sign * right;
-			value            = std::floor( sum ) == sum && std::fabs( sum ) < 1e9 ? std::to_string( static_cast< long long >( sum ) ) : format_decimal( static_cast< float >( sum ) );
+			value            = std::floor( sum ) == sum && std::fabs( sum ) < 1e9
+			                       ? std::to_string( static_cast< long long >( sum ) )
+			                       : format_decimal( static_cast< float >( sum ) );
 			return true;
 		}
 
@@ -71,7 +76,8 @@ namespace p2sr::sar_import {
 		return out;
 	}
 
-	std::string expand_function( const std::string& body, const std::vector< std::string >& arguments, const std::map< std::string, std::string >& svars ) {
+	std::string expand_function( const std::string& body, const std::vector< std::string >& arguments,
+	                             const std::map< std::string, std::string >& svars ) {
 		std::string out;
 		const auto  count = arguments.size( );
 		for( std::size_t index = 0; index < body.size( ); ++index ) {
@@ -93,7 +99,8 @@ namespace p2sr::sar_import {
 			} else if( next == '#' ) {
 				out += std::to_string( count );
 				++index;
-			} else if( next == '+' && index + 2 < body.size( ) && body[ index + 2 ] >= '0' && body[ index + 2 ] <= '9' ) {
+			} else if( next == '+' && index + 2 < body.size( ) && body[ index + 2 ] >= '0' &&
+			           body[ index + 2 ] <= '9' ) {
 				std::size_t at     = index + 2;
 				std::size_t number = 0;
 				while( at < body.size( ) && body[ at ] >= '0' && body[ at ] <= '9' )
@@ -111,7 +118,8 @@ namespace p2sr::sar_import {
 				index = at - 1;
 			} else {
 				std::size_t at = index + 1;
-				while( at < body.size( ) && ( std::isalnum( static_cast< unsigned char >( body[ at ] ) ) || body[ at ] == '_' || body[ at ] == '-' ) )
+				while( at < body.size( ) && ( std::isalnum( static_cast< unsigned char >( body[ at ] ) ) ||
+				                              body[ at ] == '_' || body[ at ] == '-' ) )
 					++at;
 				if( at == index + 1 ) {
 					out += '$';
@@ -127,8 +135,7 @@ namespace p2sr::sar_import {
 		return out;
 	}
 
-	Interpreter::Interpreter( script_t& script, const reader_t& reader )
-	    : m_script( script ), m_reader( reader ) {
+	Interpreter::Interpreter( script_t& script, const reader_t& reader ) : m_script( script ), m_reader( reader ) {
 	}
 
 	// the community sets srconfigs runs from mtriggers/ ship with the
@@ -259,7 +266,8 @@ namespace p2sr::sar_import {
 		m_script.m_cvar_lines.push_back( { key, value, frame.m_origin, frame.m_sar, frame.m_srconfigs } );
 	}
 
-	void Interpreter::call( const definition_t& definition, const std::vector< std::string >& words, const frame_t& frame ) {
+	void Interpreter::call( const definition_t& definition, const std::vector< std::string >& words,
+	                        const frame_t& frame ) {
 		std::string body;
 		if( definition.m_function ) {
 			const std::vector< std::string > arguments( words.begin( ) + 1, words.end( ) );
@@ -284,7 +292,8 @@ namespace p2sr::sar_import {
 		const std::string name = lowercase( words[ 0 ] );
 		frame_t           sar  = frame;
 		sar.m_sar              = true;
-		if( frame.m_sar || starts_with( name, "sar_" ) || starts_with( name, "svar_" ) || name == "cond" || name == "conds" )
+		if( frame.m_sar || starts_with( name, "sar_" ) || starts_with( name, "svar_" ) || name == "cond" ||
+		    name == "conds" )
 			m_used_sar = true;
 
 		if( name == "exec" || name == "execifexists" ) {
@@ -297,7 +306,8 @@ namespace p2sr::sar_import {
 			if( words.size( ) < 3 )
 				return;
 			definition_t& definition = m_script.m_definitions[ lowercase( words[ 1 ] ) ];
-			definition               = { cfg_body( words, 2 ), name != "alias", name == "sar_function", frame.m_srconfigs, frame.m_origin };
+			definition = { cfg_body( words, 2 ), name != "alias", name == "sar_function", frame.m_srconfigs,
+			               frame.m_origin };
 			return;
 		}
 
@@ -366,7 +376,8 @@ namespace p2sr::sar_import {
 			if( words.size( ) < 2 )
 				return;
 			// a trigger set's hookup goes with its set.
-			if( words.size( ) == 5 && lowercase( words[ 1 ] ) == "cond" && lowercase( words[ 3 ] ) == "sar_speedrun_category" ) {
+			if( words.size( ) == 5 && lowercase( words[ 1 ] ) == "cond" &&
+			    lowercase( words[ 3 ] ) == "sar_speedrun_category" ) {
 				if( !shipped_triggers( frame ) )
 					m_script.m_triggers += "sar_on_load " + join_cfg_words( words, 1 ) + "\n";
 				return;
@@ -379,7 +390,8 @@ namespace p2sr::sar_import {
 			return;
 		}
 		if( name == "sar_on_exit" ) {
-			skip( cfg_body( words, 1 ), "Runs as the game quits; the client puts back what its own rows change by itself.", frame );
+			skip( cfg_body( words, 1 ),
+			      "Runs as the game quits; the client puts back what its own rows change by itself.", frame );
 			return;
 		}
 		if( starts_with( name, "sar_on_" ) ) {

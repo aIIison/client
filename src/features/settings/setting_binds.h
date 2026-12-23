@@ -3,10 +3,10 @@
 #include <cstdint>
 #include <string>
 
-// a Settings row's binds (#609): a key that toggles an on/off row, holds it on
-// or off while it is down, or gives a number two values (#662) that it
-// toggles between or holds one of while it is down (#903). Like every
-// gameplay key (#424) each is a game bind of a console command, so the Controls
+// a Settings row's binds: a key that toggles an on/off row, holds it on
+// or off while it is down, or gives a number two values that it
+// toggles between or holds one of while it is down. Like every
+// gameplay key each is a game bind of a console command, so the Controls
 // page lists, sets and clears them:
 //   p2sr_setting_toggle <setting>     the row's switch, as a click on it
 //   +p2sr_setting_on <setting>        on while the key is held

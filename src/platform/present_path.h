@@ -5,7 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// the present path the game asked DXVK for (#1167), for p2sr_status: the
+// the present path the game asked DXVK for, for p2sr_status: the
 // swap chain's mode, size, refresh rate and sync interval, from the present
 // parameters of the device's creation and of every Reset. what DXVK and the
 // driver make of it (independent flip or a composed copy) only PresentMon
@@ -38,10 +38,11 @@ namespace p2sr {
 	void describe_present_path( const present_path_t& path, bool borderless, char* text, std::size_t size ) noexcept;
 
 	// what the game's Vulkan presents use, as the client's Vulkan layer saw
-	// the last one (#1175): mode is its VkPresentModeKHR (-1 for none seen),
+	// the last one: mode is its VkPresentModeKHR (-1 for none seen),
 	// window_vsync whether mat_vsync asks for vsync in a window, and
 	// fifo_possible whether the swapchain may switch to FIFO. e.g.
 	// "presented in FIFO (mat_vsync in a window, through the client's
 	// Vulkan layer)".
-	void describe_presented_mode( std::int32_t mode, bool window_vsync, bool fifo_possible, char* text, std::size_t size ) noexcept;
+	void describe_presented_mode( std::int32_t mode, bool window_vsync, bool fifo_possible, char* text,
+	                              std::size_t size ) noexcept;
 }

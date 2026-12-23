@@ -13,9 +13,8 @@ namespace p2sr {
 		// the hit before this one that names the checkpoint's other half.
 		const split_t* find_hit( const split_t* hits, std::size_t count, const char* name ) noexcept {
 			const split_t* end = hits + count;
-			const split_t* hit = std::find_if( hits, end, [ name ]( const split_t& split ) {
-				return std::strcmp( split.m_name, name ) == 0;
-			} );
+			const split_t* hit = std::find_if(
+			    hits, end, [ name ]( const split_t& split ) { return std::strcmp( split.m_name, name ) == 0; } );
 			return hit == end ? nullptr : hit;
 		}
 	}
@@ -29,20 +28,24 @@ namespace p2sr {
 			const std::string_view own    = players[ index ];
 			const std::string_view other  = players[ 1 - index ];
 			const bool             longer = text.size( ) > own.size( ) + 1;
-			const bool             last   = longer && text.substr( text.size( ) - own.size( ) ) == own && text[ text.size( ) - own.size( ) - 1 ] == ' ';
-			const bool             first  = longer && text.substr( 0, own.size( ) ) == own && text[ own.size( ) ] == ' ';
+			const bool             last   = longer && text.substr( text.size( ) - own.size( ) ) == own &&
+			                  text[ text.size( ) - own.size( ) - 1 ] == ' ';
+			const bool first = longer && text.substr( 0, own.size( ) ) == own && text[ own.size( ) ] == ' ';
 			if( !last && !first )
 				continue;
 
-			const std::string_view checkpoint = last ? text.substr( 0, text.size( ) - own.size( ) - 1 ) : text.substr( own.size( ) + 1 );
+			const std::string_view checkpoint = last ? text.substr( 0, text.size( ) - own.size( ) - 1 )
+			                                         : text.substr( own.size( ) + 1 );
 			const std::string_view left       = last ? checkpoint : other;
 			const std::string_view right      = last ? other : checkpoint;
-			const int              partner    = std::snprintf( player.m_partner, sizeof( player.m_partner ), "%.*s %.*s", static_cast< int >( left.size( ) ), left.data( ),
-			                                                   static_cast< int >( right.size( ) ), right.data( ) );
+			const int              partner = std::snprintf( player.m_partner, sizeof( player.m_partner ), "%.*s %.*s",
+			                                                static_cast< int >( left.size( ) ), left.data( ),
+			                                                static_cast< int >( right.size( ) ), right.data( ) );
 			if( partner < 0 || static_cast< std::size_t >( partner ) >= sizeof( player.m_partner ) )
 				return false;
 
-			std::snprintf( player.m_checkpoint, sizeof( player.m_checkpoint ), "%.*s", static_cast< int >( checkpoint.size( ) ), checkpoint.data( ) );
+			std::snprintf( player.m_checkpoint, sizeof( player.m_checkpoint ), "%.*s",
+			               static_cast< int >( checkpoint.size( ) ), checkpoint.data( ) );
 			player.m_orange = index == 1;
 			return true;
 		}
@@ -50,7 +53,8 @@ namespace p2sr {
 		return false;
 	}
 
-	std::size_t fold_checkpoints( const split_t* hits, std::size_t count, split_t* checkpoints, std::size_t capacity ) noexcept {
+	std::size_t fold_checkpoints( const split_t* hits, std::size_t count, split_t* checkpoints,
+	                              std::size_t capacity ) noexcept {
 		std::size_t folded{ };
 		for( std::size_t index = 0; hits && checkpoints && index < count && folded < capacity; ++index ) {
 			player_split_t player{ };
@@ -72,17 +76,21 @@ namespace p2sr {
 		return folded;
 	}
 
-	bool paired_split( const player_split_t& player, const split_t* hits, std::size_t count, const char* const* names, std::size_t name_count ) noexcept {
-		return ( hits && find_hit( hits, count, player.m_partner ) ) || std::any_of( names, names + ( names ? name_count : 0 ), [ &player ]( const char* name ) {
+	bool paired_split( const player_split_t& player, const split_t* hits, std::size_t count, const char* const* names,
+	                   std::size_t name_count ) noexcept {
+		return ( hits && find_hit( hits, count, player.m_partner ) ) ||
+		       std::any_of( names, names + ( names ? name_count : 0 ), [ &player ]( const char* name ) {
 			       return name && std::strcmp( name, player.m_partner ) == 0;
 		       } );
 	}
 
-	std::int32_t player_segment_start( const split_t* hits, std::size_t count, std::size_t index, const char* const* names, std::size_t name_count ) noexcept {
+	std::int32_t player_segment_start( const split_t* hits, std::size_t count, std::size_t index,
+	                                   const char* const* names, std::size_t name_count ) noexcept {
 		std::int32_t start{ };
 		for( std::size_t at = 0; hits && at < index && at < count; ++at ) {
 			player_split_t player{ };
-			const bool     half  = player_split( hits[ at ].m_name, player ) && paired_split( player, hits, count, names, name_count );
+			const bool     half = player_split( hits[ at ].m_name, player ) &&
+			                  paired_split( player, hits, count, names, name_count );
 			const split_t* other = half ? find_hit( hits, index, player.m_partner ) : &hits[ at ];
 			if( other && hits[ at ].m_ticks != no_time && other->m_ticks != no_time )
 				start = std::max( { start, hits[ at ].m_ticks, other->m_ticks } );
@@ -91,7 +99,8 @@ namespace p2sr {
 		return start;
 	}
 
-	std::size_t run_segments( const split_t* hits, std::size_t count, const split_t& finish, split_t* segments, std::size_t capacity ) noexcept {
+	std::size_t run_segments( const split_t* hits, std::size_t count, const split_t& finish, split_t* segments,
+	                          std::size_t capacity ) noexcept {
 		std::size_t  written{ };
 		std::int32_t previous{ };
 		const auto   add = [ & ]( const split_t& split, bool kept ) {
@@ -105,7 +114,8 @@ namespace p2sr {
 		};
 
 		std::array< split_t, max_store_splits > checkpoints{ };
-		const std::size_t                       folded = fold_checkpoints( hits, std::min( count, max_store_splits ), checkpoints.data( ), checkpoints.size( ) );
+		const std::size_t folded = fold_checkpoints( hits, std::min( count, max_store_splits ), checkpoints.data( ),
+		                                             checkpoints.size( ) );
 		for( std::size_t index = 0; index < folded; ++index )
 			add( checkpoints[ index ], true );
 		add( finish, true );

@@ -121,7 +121,9 @@ namespace p2sr::hud {
 		// whole graph at most.
 		std::size_t added{ };
 		while( m_elapsed >= column_seconds && added < max_graph_columns ) {
-			const graph_column_t column = m_count ? graph_column_t{ m_slowest, static_cast< float >( m_sum / static_cast< double >( m_count ) ) } : graph_column_t{ seconds, seconds };
+			const graph_column_t column =
+			    m_count ? graph_column_t{ m_slowest, static_cast< float >( m_sum / static_cast< double >( m_count ) ) }
+			            : graph_column_t{ seconds, seconds };
 			m_columns.push( column );
 			m_elapsed -= column_seconds;
 			m_sum     = 0.0;
@@ -143,7 +145,8 @@ namespace p2sr::hud {
 		m_slowest = 0.0f;
 	}
 
-	void graph_points( const column_ring_t& columns, std::size_t shown, graph_kind_t kind, float top, char* out, std::size_t size ) noexcept {
+	void graph_points( const column_ring_t& columns, std::size_t shown, graph_kind_t kind, float top, char* out,
+	                   std::size_t size ) noexcept {
 		if( !out || size == 0 )
 			return;
 
@@ -156,7 +159,8 @@ namespace p2sr::hud {
 				continue;
 			}
 
-			const float value = kind == graph_kind_t::frame_time ? column->m_slowest * 1000.0f : rate( column->m_average );
+			const float value = kind == graph_kind_t::frame_time ? column->m_slowest * 1000.0f
+			                                                     : rate( column->m_average );
 			out[ index ]      = graph_point( value / top );
 		}
 		out[ shown ] = '\0';
@@ -240,14 +244,23 @@ namespace p2sr::hud {
 
 	void Performance::fit( std::uint32_t changed, bool at_once ) noexcept {
 		// the min / max pair fits as one text, "28 / 75", in min's fit.
-		constexpr perf_value_t fitted[]{ perf_value_t::fps, perf_value_t::frame_time, perf_value_t::low, perf_value_t::min, perf_value_t::delay, perf_value_t::delay_high, perf_value_t::render };
-		const std::size_t      pair = text_length( m_row.m_numbers[ static_cast< std::size_t >( perf_value_t::min ) ].m_text ) + 3 +
-		                         text_length( m_row.m_numbers[ static_cast< std::size_t >( perf_value_t::max ) ].m_text );
+		constexpr perf_value_t fitted[]{ perf_value_t::fps,   perf_value_t::frame_time, perf_value_t::low,
+		                                 perf_value_t::min,   perf_value_t::delay,      perf_value_t::delay_high,
+		                                 perf_value_t::render };
+		const std::size_t      pair =
+		    text_length( m_row.m_numbers[ static_cast< std::size_t >( perf_value_t::min ) ].m_text ) + 3 +
+		    text_length( m_row.m_numbers[ static_cast< std::size_t >( perf_value_t::max ) ].m_text );
 		m_narrow_at = 0.0;
 		for( const perf_value_t value : fitted ) {
 			readout_axis_t& number = m_row.m_numbers[ static_cast< std::size_t >( value ) ];
-			const bool      text   = value == perf_value_t::min ? ( changed & ( perf_bit( perf_value_t::min ) | perf_bit( perf_value_t::max ) ) ) != 0 : ( changed & perf_bit( value ) ) != 0;
-			const bool      moved  = text ? fit_length( number.m_fit, value == perf_value_t::min ? pair : text_length( number.m_text ), m_clock, at_once ) : settle_fit( number.m_fit, m_clock );
+
+			const auto extremes = perf_bit( perf_value_t::min ) | perf_bit( perf_value_t::max );
+			const bool text     = value == perf_value_t::min ? ( changed & extremes ) != 0
+			                                                 : ( changed & perf_bit( value ) ) != 0;
+			const bool moved    = text ? fit_length( number.m_fit,
+                                                  value == perf_value_t::min ? pair : text_length( number.m_text ),
+			                                         m_clock, at_once )
+			                           : settle_fit( number.m_fit, m_clock );
 			if( moved )
 				m_widths |= perf_bit( value );
 			m_narrow_at = next_narrowing( m_narrow_at, number.m_fit );
@@ -255,7 +268,8 @@ namespace p2sr::hud {
 	}
 
 	std::uint32_t Performance::numbers( const perf_view_t& view, bool all, bool at_once ) noexcept {
-		const bool shown[ number_count ]{ view.m_fps, view.m_frame_time, view.m_low, view.m_min_max, view.m_min_max, view.m_delay != 0, view.m_delay == 2, view.m_render };
+		const bool shown[ number_count ]{ view.m_fps,     view.m_frame_time, view.m_low,        view.m_min_max,
+		                                  view.m_min_max, view.m_delay != 0, view.m_delay == 2, view.m_render };
 		bool       any = all;
 		for( const bool part : shown )
 			any = any || part;
@@ -265,15 +279,21 @@ namespace p2sr::hud {
 		const frame_stats_t   stats      = frame_stats( m_frames );
 		const latency_stats_t delay      = latency_stats( m_delays, m_clock );
 		const latency_stats_t render     = latency_stats( m_renders, m_clock );
-		const auto            shown_rate = []( float fps ) {
-            return std::min< float >( fps, max_shown_fps );
-		};
-		const float   values[ number_count ]{ shown_rate( stats.m_fps ), stats.m_frame_ms, shown_rate( stats.m_low_fps ), shown_rate( stats.m_min_fps ),
-		                                      shown_rate( stats.m_max_fps ), delay.m_average_ms, delay.m_high_ms, render.m_average_ms };
-		const bool    known[ number_count ]{ stats.m_known, stats.m_known, stats.m_known, stats.m_known, stats.m_known, delay.m_known, delay.m_known, render.m_known };
-		std::uint32_t changed{ };
+		const auto            shown_rate = []( float fps ) { return std::min< float >( fps, max_shown_fps ); };
+		const float           values[ number_count ]{ shown_rate( stats.m_fps ),
+		                                              stats.m_frame_ms,
+		                                              shown_rate( stats.m_low_fps ),
+		                                              shown_rate( stats.m_min_fps ),
+		                                              shown_rate( stats.m_max_fps ),
+		                                              delay.m_average_ms,
+		                                              delay.m_high_ms,
+		                                              render.m_average_ms };
+		const bool            known[ number_count ]{ stats.m_known, stats.m_known, stats.m_known, stats.m_known,
+		                                             stats.m_known, delay.m_known, delay.m_known, render.m_known };
+		std::uint32_t         changed{ };
 		for( std::size_t number = 0; number < number_count; ++number ) {
-			if( ( all || shown[ number ] ) && read_axis( m_row.m_numbers[ number ], values[ number ], known[ number ], number_decimals[ number ], false ) ) {
+			if( ( all || shown[ number ] ) && read_axis( m_row.m_numbers[ number ], values[ number ], known[ number ],
+			                                             number_decimals[ number ], false ) ) {
 				++m_formats;
 				changed |= 1u << number;
 			}
@@ -284,15 +304,19 @@ namespace p2sr::hud {
 			changed |= perf_bit( perf_value_t::render );
 		}
 		if( changed || at_once )
-			fit( at_once ? ( perf_bit( perf_value_t::count ) - 1 ) & ~perf_bit( perf_value_t::max ) : changed, at_once );
+			fit( at_once ? ( perf_bit( perf_value_t::count ) - 1 ) & ~perf_bit( perf_value_t::max ) : changed,
+			     at_once );
 
 		return changed;
 	}
 
 	std::uint32_t Performance::graphs( const perf_view_t& view, bool all ) noexcept {
-		const std::size_t shown = static_cast< std::size_t >( std::clamp( view.m_graph_seconds, min_graph_seconds, max_graph_seconds ) ) * graph_columns_per_second;
-		std::uint32_t     changed{ };
-		const auto        write = [ & ]( const column_ring_t& columns, bool show, graph_kind_t kind, float top, perf_value_t value ) {
+		const std::size_t shown =
+		    static_cast< std::size_t >( std::clamp( view.m_graph_seconds, min_graph_seconds, max_graph_seconds ) ) *
+		    graph_columns_per_second;
+		std::uint32_t changed{ };
+		const auto    write = [ & ]( const column_ring_t& columns, bool show, graph_kind_t kind, float top,
+                                  perf_value_t value ) {
             if( !all && !show )
                 return;
             char  points[ max_graph_columns + 1 ];
@@ -303,9 +327,12 @@ namespace p2sr::hud {
             std::memcpy( graph, points, sizeof( points ) );
             changed |= perf_bit( value );
 		};
-		write( m_columns.columns( ), view.m_frame_graph, graph_kind_t::frame_time, static_cast< float >( view.m_graph_ms ), perf_value_t::frame_graph );
-		write( m_columns.columns( ), view.m_fps_graph, graph_kind_t::fps, static_cast< float >( view.m_graph_fps ), perf_value_t::fps_graph );
-		write( m_delay_columns, view.m_delay_graph, graph_kind_t::frame_time, static_cast< float >( view.m_graph_delay ), perf_value_t::delay_graph );
+		write( m_columns.columns( ), view.m_frame_graph, graph_kind_t::frame_time,
+		       static_cast< float >( view.m_graph_ms ), perf_value_t::frame_graph );
+		write( m_columns.columns( ), view.m_fps_graph, graph_kind_t::fps, static_cast< float >( view.m_graph_fps ),
+		       perf_value_t::fps_graph );
+		write( m_delay_columns, view.m_delay_graph, graph_kind_t::frame_time,
+		       static_cast< float >( view.m_graph_delay ), perf_value_t::delay_graph );
 		return changed;
 	}
 
@@ -318,6 +345,7 @@ namespace p2sr::hud {
 
 	char* Performance::graph( perf_value_t value ) noexcept {
 		const auto index = static_cast< std::size_t >( value );
-		return index >= number_count && index < number_count + perf_graph_count ? m_graphs[ index - number_count ] : nullptr;
+		return index >= number_count && index < number_count + perf_graph_count ? m_graphs[ index - number_count ]
+		                                                                        : nullptr;
 	}
 }

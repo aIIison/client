@@ -49,14 +49,17 @@ namespace p2sr::demos {
 
 			const std::uint32_t value = bits.read( prop.m_bits );
 			const double        steps = std::ldexp( 1.0, static_cast< int >( prop.m_bits ) ) - 1.0;
-			return prop.m_low + static_cast< float >( ( prop.m_high - prop.m_low ) * ( steps > 0.0 ? value / steps : 0.0 ) );
+			return prop.m_low +
+			       static_cast< float >( ( prop.m_high - prop.m_low ) * ( steps > 0.0 ? value / steps : 0.0 ) );
 		}
 
 		// reads one prop's value; value gets whole numbers and strings.
 		bool read_prop( message_bits_t& bits, const send_prop_t& prop, prop_value_t& value ) noexcept {
 			switch( prop.m_type ) {
 			case prop_int:
-				value.m_integer = ( prop.m_flags & flag_unsigned ) ? static_cast< std::int64_t >( bits.read( prop.m_bits ) ) : bits.read_signed( prop.m_bits );
+				value.m_integer = ( prop.m_flags & flag_unsigned )
+				                      ? static_cast< std::int64_t >( bits.read( prop.m_bits ) )
+				                      : bits.read_signed( prop.m_bits );
 				return true;
 			case prop_float:
 				value.m_float = read_float_prop( bits, prop );
@@ -66,8 +69,9 @@ namespace p2sr::demos {
 				value.m_vector.m_y = read_float_prop( bits, prop );
 				if( prop.m_flags & flag_normal ) {
 					const bool  negative = bits.bit( );
-					const float square   = value.m_vector.m_x * value.m_vector.m_x + value.m_vector.m_y * value.m_vector.m_y;
-					value.m_vector.m_z   = square < 1.0f ? std::sqrt( 1.0f - square ) : 0.0f;
+					const float square   = value.m_vector.m_x * value.m_vector.m_x +
+					                     value.m_vector.m_y * value.m_vector.m_y;
+					value.m_vector.m_z = square < 1.0f ? std::sqrt( 1.0f - square ) : 0.0f;
 					if( negative )
 						value.m_vector.m_z = -value.m_vector.m_z;
 				} else
@@ -102,7 +106,7 @@ namespace p2sr::demos {
 			case prop_int64: {
 				const std::uint32_t low  = bits.read( prop.m_bits < 32 ? prop.m_bits : 32 );
 				const std::uint32_t high = prop.m_bits > 32 ? bits.read( prop.m_bits - 32 ) : 0u;
-				value.m_integer          = static_cast< std::int64_t >( static_cast< std::uint64_t >( high ) << 32 | low );
+				value.m_integer = static_cast< std::int64_t >( static_cast< std::uint64_t >( high ) << 32 | low );
 				return true;
 			}
 			default:
@@ -210,7 +214,8 @@ namespace p2sr::demos {
 			for( const std::uint32_t priority : priorities ) {
 				for( std::size_t current = start; current < flat.size( ); ++current ) {
 					const send_prop_t& prop = *flat[ current ];
-					if( prop.m_priority == priority || ( priority == often_priority && ( prop.m_flags & flag_changes_often ) ) ) {
+					if( prop.m_priority == priority ||
+					    ( priority == often_priority && ( prop.m_flags & flag_changes_often ) ) ) {
 						std::swap( flat[ start ], flat[ current ] );
 						++start;
 					}
@@ -224,7 +229,9 @@ namespace p2sr::demos {
 	}
 
 	std::int32_t handle_index( const prop_value_t& value ) noexcept {
-		return static_cast< std::uint64_t >( value.m_integer ) == no_handle ? -1 : static_cast< std::int32_t >( value.m_integer & handle_index_mask );
+		return static_cast< std::uint64_t >( value.m_integer ) == no_handle
+		           ? -1
+		           : static_cast< std::int32_t >( value.m_integer & handle_index_mask );
 	}
 
 	float cell_coordinate( std::int64_t cell, std::int64_t cell_bits, float offset ) noexcept {
@@ -272,7 +279,8 @@ namespace p2sr::demos {
 		if( ( m_known & known_cell_origin ) != known_cell_origin )
 			return false;
 
-		position = { cell_coordinate( m_cells[ 0 ], m_cell_bits, m_origin.m_x ), cell_coordinate( m_cells[ 1 ], m_cell_bits, m_origin.m_y ),
+		position = { cell_coordinate( m_cells[ 0 ], m_cell_bits, m_origin.m_x ),
+		             cell_coordinate( m_cells[ 1 ], m_cell_bits, m_origin.m_y ),
 		             cell_coordinate( m_cells[ 2 ], m_cell_bits, m_origin.m_z ) };
 		return true;
 	}
@@ -310,9 +318,12 @@ namespace p2sr::demos {
 			if( !place.m_origin.position( origin ) )
 				return false;
 			const turn_t turn = turn_of( place.m_angles );
-			at                = { origin.m_x + turn.m_rows[ 0 ][ 0 ] * at.m_x + turn.m_rows[ 0 ][ 1 ] * at.m_y + turn.m_rows[ 0 ][ 2 ] * at.m_z,
-			                      origin.m_y + turn.m_rows[ 1 ][ 0 ] * at.m_x + turn.m_rows[ 1 ][ 1 ] * at.m_y + turn.m_rows[ 1 ][ 2 ] * at.m_z,
-			                      origin.m_z + turn.m_rows[ 2 ][ 0 ] * at.m_x + turn.m_rows[ 2 ][ 1 ] * at.m_y + turn.m_rows[ 2 ][ 2 ] * at.m_z };
+			at                = { origin.m_x + turn.m_rows[ 0 ][ 0 ] * at.m_x + turn.m_rows[ 0 ][ 1 ] * at.m_y +
+			                          turn.m_rows[ 0 ][ 2 ] * at.m_z,
+			                      origin.m_y + turn.m_rows[ 1 ][ 0 ] * at.m_x + turn.m_rows[ 1 ][ 1 ] * at.m_y +
+			                          turn.m_rows[ 1 ][ 2 ] * at.m_z,
+			                      origin.m_z + turn.m_rows[ 2 ][ 0 ] * at.m_x + turn.m_rows[ 2 ][ 1 ] * at.m_y +
+			                          turn.m_rows[ 2 ][ 2 ] * at.m_z };
 			if( place.m_parent < 0 ) {
 				position = at;
 				return true;
@@ -422,11 +433,13 @@ namespace p2sr::demos {
 			return nullptr;
 
 		const std::int32_t server_class = m_entity_classes[ static_cast< std::size_t >( entity ) ];
-		return server_class < 0 || static_cast< std::size_t >( server_class ) >= m_class_names.size( ) ? nullptr
-		                                                                                               : m_class_names[ static_cast< std::size_t >( server_class ) ].c_str( );
+		return server_class < 0 || static_cast< std::size_t >( server_class ) >= m_class_names.size( )
+		           ? nullptr
+		           : m_class_names[ static_cast< std::size_t >( server_class ) ].c_str( );
 	}
 
-	bool DemoEntities::read_props( message_bits_t& bits, std::int32_t entity, std::uint32_t server_class, bool followed ) {
+	bool DemoEntities::read_props( message_bits_t& bits, std::int32_t entity, std::uint32_t server_class,
+	                               bool followed ) {
 		const std::vector< const send_prop_t* >* flat = flat_props( server_class );
 		if( !flat )
 			return false;
@@ -501,7 +514,8 @@ namespace p2sr::demos {
 			++m_string_tables;
 			return;
 		}
-		if( message.m_type != net_update_string_table || static_cast< std::int32_t >( message.m_table ) != m_baseline_table )
+		if( message.m_type != net_update_string_table ||
+		    static_cast< std::int32_t >( message.m_table ) != m_baseline_table )
 			return;
 
 		// engine.dll's update reader (docs/re/coop.md, "A string table's
@@ -569,7 +583,8 @@ namespace p2sr::demos {
 			}
 			const bool entering = bits.bit( );
 			if( entering ) {  // its class and serial
-				m_entity_classes[ static_cast< std::size_t >( entity ) ] = static_cast< std::int32_t >( bits.read( m_class_bits ) );
+				m_entity_classes[ static_cast< std::size_t >( entity ) ] =
+				    static_cast< std::int32_t >( bits.read( m_class_bits ) );
 				bits.skip( 10 );
 			}
 			const std::int32_t server_class = m_entity_classes[ static_cast< std::size_t >( entity ) ];
@@ -577,13 +592,15 @@ namespace p2sr::demos {
 			if( entering && followed && server_class >= 0 ) {
 				const auto baseline = m_baselines.find( static_cast< std::uint32_t >( server_class ) );
 				if( baseline != m_baselines.end( ) ) {
-					message_bits_t from{ reinterpret_cast< const std::uint8_t* >( baseline->second.data( ) ), baseline->second.size( ) * 8, 0 };
+					message_bits_t from{ reinterpret_cast< const std::uint8_t* >( baseline->second.data( ) ),
+					                     baseline->second.size( ) * 8, 0 };
 					m_from_baseline = true;
 					read_props( from, entity, static_cast< std::uint32_t >( server_class ), true );
 					m_from_baseline = false;
 				}
 			}
-			if( server_class < 0 || !read_props( bits, entity, static_cast< std::uint32_t >( server_class ), followed ) )
+			if( server_class < 0 ||
+			    !read_props( bits, entity, static_cast< std::uint32_t >( server_class ), followed ) )
 				return false;
 		}
 
@@ -603,7 +620,8 @@ namespace p2sr::demos {
 				walking.m_tick = static_cast< std::int32_t >( message.m_tick );
 			else if( message.m_type == net_create_string_table || message.m_type == net_update_string_table )
 				walking.m_entities.take_string_table( message );
-			else if( message.m_type == net_packet_entities && walking.m_entities.has_tables( ) && !walking.m_entities.read_entities( message ) ) {
+			else if( message.m_type == net_packet_entities && walking.m_entities.has_tables( ) &&
+			         !walking.m_entities.read_entities( message ) ) {
 				walking.m_failed = true;
 				return false;
 			}
@@ -611,22 +629,25 @@ namespace p2sr::demos {
 		}
 	}
 
-	bool walk_entity_packets( const std::uint8_t* bytes, std::size_t size, DemoEntities& entities, entity_packet_fn_t packet, void* context ) {
+	bool walk_entity_packets( const std::uint8_t* bytes, std::size_t size, DemoEntities& entities,
+	                          entity_packet_fn_t packet, void* context ) {
 		walking_t     walking{ entities, -1, false };
 		demo_header_t header{ };
-		const bool    walked = parse_header( bytes, size, header ) && walk_frames( bytes, size, header_size, false, [ & ]( const frame_t& frame ) {
-                                if( frame.m_command == command_data_tables )
-                                    walking.m_failed = !entities.read_tables( frame.m_body, frame.m_body_size );
-                                else if( frame.m_command == command_string_table )
-                                    walking.m_failed = !entities.read_string_tables( frame.m_body, frame.m_body_size );
-                                else if( frame.m_command == command_signon || frame.m_command == command_packet ) {
-                                    if( !walk_messages( frame.m_body, frame.m_body_size, &on_walked_message, &walking ) )
-                                        walking.m_failed = true;
-                                    else
-                                        packet( context, walking.m_tick );
-                                }
-                                return !walking.m_failed;
-                            } );
+		const bool    walked =
+		    parse_header( bytes, size, header ) &&
+		    walk_frames( bytes, size, header_size, false, [ & ]( const frame_t& frame ) {
+			    if( frame.m_command == command_data_tables )
+				    walking.m_failed = !entities.read_tables( frame.m_body, frame.m_body_size );
+			    else if( frame.m_command == command_string_table )
+				    walking.m_failed = !entities.read_string_tables( frame.m_body, frame.m_body_size );
+			    else if( frame.m_command == command_signon || frame.m_command == command_packet ) {
+				    if( !walk_messages( frame.m_body, frame.m_body_size, &on_walked_message, &walking ) )
+					    walking.m_failed = true;
+				    else
+					    packet( context, walking.m_tick );
+			    }
+			    return !walking.m_failed;
+		    } );
 		return walked && !walking.m_failed;
 	}
 }

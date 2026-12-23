@@ -10,18 +10,18 @@
 #include <cstddef>
 #include <cstdint>
 
-// the client's loading screen (#172): during every load (a map change, a
+// the client's loading screen: during every load (a map change, a
 // restart, a save load, coop) it covers the screen with the map's name and
 // chapter (data/game_maps.h), the load's progress, the run badge and, in a
 // fullgame run, the run's time, so a load never looks like a frozen game.
 // the load's start, stages and finish come from the engine through
 // frontend/'s load hooks, which the client forwards here. one continuous
-// screen per load (#1226): it fades in over a still of the last frame
+// screen per load: it fades in over a still of the last frame
 // before the load (the UI's p2sr-open="still"), stays through the save,
 // the unload, the load and the spawn, and fades into the first playable
 // frame (level_start). besides the engine's own repaints it presents
 // itself from the engine's progress calls, up to 60 times a second, with
-// the bar moving on between the engine's stages (#312, #1240). a load that starts
+// the bar moving on between the engine's stages. a load that starts
 // while the screen is still up carries on the same bar. while no load runs it has no listener and
 // costs nothing. everything on the game thread.
 namespace p2sr::loading {
@@ -47,7 +47,7 @@ namespace p2sr::loading {
 	std::int32_t stage_percent( std::int32_t stage, bool local_server, std::int32_t previous ) noexcept;
 
 	// the percentage of the stage after the one at percent, in the same
-	// table: where the bar heads between them (#1240). 100 after the last.
+	// table: where the bar heads between them. 100 after the last.
 	std::int32_t next_stage_percent( std::int32_t percent, bool local_server ) noexcept;
 
 	// whether a frame ends the screen's load when no level started (the
@@ -68,7 +68,7 @@ namespace p2sr::loading {
 	// how often the screen presents during a load at most: 60 a second.
 	inline constexpr std::int64_t present_interval_us{ 16667 };
 
-	// how one load went, in microseconds from its start (#312): the engine's
+	// how one load went, in microseconds from its start: the engine's
 	// progress calls, the longest gap between two of them (the longest the
 	// game thread went without calling back), and when it finished.
 	struct load_timing_t {

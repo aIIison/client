@@ -7,7 +7,7 @@ namespace p2sr::loading {
 
 	// an uncompressed VTF 7.2 file (BGRA8888, one mip level, no low-res
 	// image, clamped): what the engine's startup picture reads in place of
-	// the game's (#1226, docs/re/boot.md). rgba holds width * height
+	// the game's (docs/re/boot.md). rgba holds width * height
 	// straight-alpha pixels, top row first. empty for no pixels.
 	std::string vtf_from_rgba( const std::uint8_t* rgba, std::int32_t width, std::int32_t height );
 

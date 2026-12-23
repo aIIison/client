@@ -41,9 +41,12 @@ namespace p2sr::tests {
 		// a touch in one line.
 		std::string describe( const touch_t& touch ) {
 			std::string out;
-			print( out, "%s%s k %d..%d made %d e %d", thing_kind_name( touch.m_kind ), touch.m_hit ? " hit" : "", touch.m_first, touch.m_last, touch.m_made, touch.m_end );
-			if( touch.m_kind == thing_kind_t::portals || touch.m_kind == thing_kind_t::bridge || touch.m_kind == thing_kind_t::funnel )
-				print( out, " (%s of %d, %s of %d)", touch.m_gates[ 0 ].m_name, touch.m_gates[ 0 ].m_open, touch.m_gates[ 1 ].m_name, touch.m_gates[ 1 ].m_open );
+			print( out, "%s%s k %d..%d made %d e %d", thing_kind_name( touch.m_kind ), touch.m_hit ? " hit" : "",
+			       touch.m_first, touch.m_last, touch.m_made, touch.m_end );
+			if( touch.m_kind == thing_kind_t::portals || touch.m_kind == thing_kind_t::bridge ||
+			    touch.m_kind == thing_kind_t::funnel )
+				print( out, " (%s of %d, %s of %d)", touch.m_gates[ 0 ].m_name, touch.m_gates[ 0 ].m_open,
+				       touch.m_gates[ 1 ].m_name, touch.m_gates[ 1 ].m_open );
 			else if( touch.m_kind == thing_kind_t::gate )
 				print( out, " (%s)", touch.m_gates[ 0 ].m_name );
 			else if( touch.m_kind == thing_kind_t::object )
@@ -156,7 +159,7 @@ namespace p2sr::tests {
 		// a bridge from its projector, then out of a portal, then the same again
 		// (no new stretch), then turned upright, then out of view.
 		bool test_bridge_boxes( ) {
-			const vector_t                      mins{ -32.0f, -500.0f, 172.0f }, maxs{ 32.0f, 500.0f, 172.0f }, up{ 32.0f, -480.0f, 672.0f };
+			const vector_t mins{ -32.0f, -500.0f, 172.0f }, maxs{ 32.0f, 500.0f, 172.0f }, up{ 32.0f, -480.0f, 672.0f };
 			constexpr std::uint32_t             source{ 3u << 11 | 62u };  // a serial number over the index
 			const std::vector< std::uint8_t >   demo = wall_demo( {
                 { 1010, true, false, no_source, mins, maxs },
@@ -168,16 +171,19 @@ namespace p2sr::tests {
 			std::vector< demos::carrier_use_t > uses;
 			std::vector< demos::bridge_box_t >  boxes;
 			const bool                          read = demos::read_carriers( demo.data( ), demo.size( ), uses, boxes );
-			const auto                          is   = [ & ]( std::size_t index, std::int32_t from, std::int32_t until, std::int32_t portal, const vector_t& high ) {
-                const demos::bridge_box_t& box = boxes[ index ];
-                return box.m_tick == from && box.m_until == until && box.m_projected == wall_entity && box.m_source == portal && apart( box.m_mins, mins ) == 0.0f &&
-                       apart( box.m_maxs, high ) == 0.0f;
+			const auto is = [ & ]( std::size_t index, std::int32_t from, std::int32_t until, std::int32_t portal,
+			                       const vector_t& high ) {
+				const demos::bridge_box_t& box = boxes[ index ];
+				return box.m_tick == from && box.m_until == until && box.m_projected == wall_entity &&
+				       box.m_source == portal && apart( box.m_mins, mins ) == 0.0f && apart( box.m_maxs, high ) == 0.0f;
 			};
-			const bool ok = read && uses.empty( ) && boxes.size( ) == 3 && is( 0, 1010, 1020, -1, maxs ) && is( 1, 1020, 1040, 62, maxs ) && is( 2, 1040, 1050, 62, up );
+			const bool ok = read && uses.empty( ) && boxes.size( ) == 3 && is( 0, 1010, 1020, -1, maxs ) &&
+			                is( 1, 1020, 1040, 62, maxs ) && is( 2, 1040, 1050, 62, up );
 			if( !ok ) {
 				std::printf( "    bridge boxes: read %d, %zu boxes\n", read, boxes.size( ) );
 				for( const demos::bridge_box_t& box : boxes )
-					std::printf( "      %d..%d entity %d source %d top %.0f\n", box.m_tick, box.m_until, box.m_projected, box.m_source, box.m_maxs.m_z );
+					std::printf( "      %d..%d entity %d source %d top %.0f\n", box.m_tick, box.m_until,
+					             box.m_projected, box.m_source, box.m_maxs.m_z );
 			}
 			return ok;
 		}
@@ -218,8 +224,15 @@ namespace p2sr::tests {
 				const std::int32_t first = track.m_moments.empty( ) ? 0 : track.m_moments.back( ).m_tick;
 				const vector_t     from  = track.m_moments.empty( ) ? to : track.m_moments.back( ).m_position;
 				for( std::int32_t tick = track.m_moments.empty( ) ? 0 : first + 1; tick <= last; ++tick ) {
-					const float part = last > first ? static_cast< float >( tick - first ) / static_cast< float >( last - first ) : 1.0f;
-					track.m_moments.push_back( { tick, { from.m_x + ( to.m_x - from.m_x ) * part, from.m_y + ( to.m_y - from.m_y ) * part, from.m_z + ( to.m_z - from.m_z ) * part }, { }, false } );
+					const float part = last > first
+					                       ? static_cast< float >( tick - first ) / static_cast< float >( last - first )
+					                       : 1.0f;
+					track.m_moments.push_back(
+					    { tick,
+					      { from.m_x + ( to.m_x - from.m_x ) * part, from.m_y + ( to.m_y - from.m_y ) * part,
+					        from.m_z + ( to.m_z - from.m_z ) * part },
+					      { },
+					      false } );
 				}
 			}
 			void runner( std::int32_t last, const vector_t& to ) {
@@ -241,15 +254,18 @@ namespace p2sr::tests {
 			// the partner's portals: the first up from tick 10, the second as
 			// given. the shots are outcome_early before what they changed.
 			void pair( std::int32_t open, std::int32_t close ) {
-				m_demo.m_gates.push_back( gate( "orange portal 1", gate_kind_t::portal, 10, -1, entry_place, partner_entity ) );
-				m_demo.m_gates.push_back( gate( "orange portal 2", gate_kind_t::portal, open, close, exit_place, partner_entity ) );
+				m_demo.m_gates.push_back(
+				    gate( "orange portal 1", gate_kind_t::portal, 10, -1, entry_place, partner_entity ) );
+				m_demo.m_gates.push_back(
+				    gate( "orange portal 2", gate_kind_t::portal, open, close, exit_place, partner_entity ) );
 				m_demo.m_gates.back( ).m_entity = exit_entity;
 				for( std::size_t index = 0; index < 2; ++index )
 					m_demo.m_gates[ index ].m_portal = static_cast< std::int32_t >( index ) + 1;
 			}
 			// the bridge out of its second portal: 1000 long, flat, at a height.
 			void bridge( std::int32_t from, std::int32_t until, float height ) {
-				m_demo.m_bridges.push_back( { from, until, 50, exit_entity, { -32.0f, -500.0f, height }, { 32.0f, 500.0f, height } } );
+				m_demo.m_bridges.push_back(
+				    { from, until, 50, exit_entity, { -32.0f, -500.0f, height }, { 32.0f, 500.0f, height } } );
 			}
 			void carried( demos::carrier_kind_t kind, std::int32_t from, std::int32_t until ) {
 				m_demo.m_carriers.push_back( { from, until, runner_entity, kind, 50, 30, exit_entity } );
@@ -290,8 +306,9 @@ namespace p2sr::tests {
 			}
 			// the one touch of the run, tied or not; null for none.
 			const touch_t* touched( ) const noexcept {
-				return !m_demo.m_ties.empty( ) ? &m_demo.m_ties.front( ).m_touch : !m_untied.empty( ) ? &m_untied.front( ).m_touch
-				                                                                                      : nullptr;
+				return !m_demo.m_ties.empty( ) ? &m_demo.m_ties.front( ).m_touch
+				       : !m_untied.empty( )    ? &m_untied.front( ).m_touch
+				                               : nullptr;
 			}
 			bool touched( thing_kind_t kind, bool hit, std::int32_t first, std::int32_t last ) const noexcept {
 				const touch_t* one = touched( );
@@ -300,7 +317,8 @@ namespace p2sr::tests {
 			void print( const char* what ) const {
 				std::printf( "    %s: %zu ties, %zu untied\n", what, m_demo.m_ties.size( ), m_untied.size( ) );
 				for( const tie_t& one : m_demo.m_ties )
-					std::printf( "      %s %s: b %d end %d a_R %d uses %d\n", tie_kind_name( one.m_kind ), describe( one.m_touch ).c_str( ), one.m_block, one.m_end, one.m_takeoff, one.m_uses );
+					std::printf( "      %s %s: b %d end %d a_R %d uses %d\n", tie_kind_name( one.m_kind ),
+					             describe( one.m_touch ).c_str( ), one.m_block, one.m_end, one.m_takeoff, one.m_uses );
 				for( const untied_t& one : m_untied )
 					std::printf( "      no tie %s: %s\n", describe( one.m_touch ).c_str( ), one.m_why );
 			}
@@ -325,8 +343,9 @@ namespace p2sr::tests {
 		bool test_hit_bridge( ) {
 			run_t rising = jump_run( { }, true );
 			rising.build( );
-			const touch_t* bump    = rising.touched( );
-			const bool     stopped = bump && bump->m_kind == thing_kind_t::bridge && bump->m_hit && bump->m_first >= 38 && bump->m_first <= 40;
+			const touch_t* bump = rising.touched( );
+			const bool stopped  = bump && bump->m_kind == thing_kind_t::bridge && bump->m_hit && bump->m_first >= 38 &&
+			                     bump->m_first <= 40;
 
 			// beside it, by 2 units.
 			run_t past = jump_run( { 50.0f, 0.0f, 0.0f }, false );
@@ -365,7 +384,8 @@ namespace p2sr::tests {
 			// the same with nothing left to do for either: a bump on the way out.
 			way_out.build( );
 			const touch_t* bump    = flying.touched( );
-			const bool     stopped = bump && bump->m_kind == thing_kind_t::body && bump->m_hit && bump->m_first >= 40 && bump->m_first <= 41;
+			const bool     stopped = bump && bump->m_kind == thing_kind_t::body && bump->m_hit && bump->m_first >= 40 &&
+			                     bump->m_first <= 41;
 
 			// the other way: it leaves the partner's side as fast, then slows.
 			run_t leaving;
@@ -420,8 +440,9 @@ namespace p2sr::tests {
 			others.build( );
 			run_t later = trip_run( 70, 106 );
 			later.build( );
-			const bool ok = run.touched( thing_kind_t::portals, false, 49, 49 ) && one->m_made == 24 && one->m_end == 100 && one->m_gates[ 1 ].m_entity == exit_entity &&
-			                !others.touched( ) && !later.touched( );
+			const bool ok = run.touched( thing_kind_t::portals, false, 49, 49 ) && one->m_made == 24 &&
+			                one->m_end == 100 && one->m_gates[ 1 ].m_entity == exit_entity && !others.touched( ) &&
+			                !later.touched( );
 			if( !ok ) {
 				run.print( "portals" );
 				others.print( "the runner's" );
@@ -435,7 +456,8 @@ namespace p2sr::tests {
 		void own_pair( run_t& run, std::int32_t taken, const vector_t& over ) {
 			for( demos::gate_t& portal : run.m_demo.m_gates )
 				portal.m_owner = runner_entity;
-			run.m_demo.m_gates.push_back( gate( "orange portal 1", gate_kind_t::portal, taken, -1, over, partner_entity ) );
+			run.m_demo.m_gates.push_back(
+			    gate( "orange portal 1", gate_kind_t::portal, taken, -1, over, partner_entity ) );
 			run.m_demo.m_gates.back( ).m_portal = 1;
 		}
 
@@ -444,8 +466,10 @@ namespace p2sr::tests {
 			own_pair( run, 106, exit_place );
 			run.build( );
 			const tie_t* keep = run.tie( tie_kind_t::keep );
-			const bool   kept = keep && run.m_demo.m_ties.size( ) == 1 && run.touched( thing_kind_t::portals, false, 49, 49 ) && keep->m_touch.m_made == -1 && keep->m_end == 100 &&
-			                  keep->m_block == 99 && keep->m_uses == 1 && keep->m_touch.m_gates[ 0 ].m_owner == runner_entity;
+			const bool   kept = keep && run.m_demo.m_ties.size( ) == 1 &&
+			                  run.touched( thing_kind_t::portals, false, 49, 49 ) && keep->m_touch.m_made == -1 &&
+			                  keep->m_end == 100 && keep->m_block == 99 && keep->m_uses == 1 &&
+			                  keep->m_touch.m_gates[ 0 ].m_owner == runner_entity;
 
 			// placed beside it as the runner moves its own, and where it was
 			// once it is gone.
@@ -498,7 +522,8 @@ namespace p2sr::tests {
 			run.build( );
 			projectors.build( );
 			const touch_t* one = run.touched( );
-			const bool     ok  = run.touched( thing, false, 40, 60 ) && one->m_made == 24 && one->m_end == 100 && !projectors.touched( );
+			const bool     ok  = run.touched( thing, false, 40, 60 ) && one->m_made == 24 && one->m_end == 100 &&
+			                !projectors.touched( );
 			if( !ok ) {
 				run.print( "carrier" );
 				projectors.print( "the projector's own" );
@@ -515,7 +540,8 @@ namespace p2sr::tests {
 			run.runner( 65, { 0.0f, 600.0f, 180.0f } );
 			run.runner( 90, { 0.0f, 0.0f, 180.0f } );
 			run.runner( 200, { 0.0f, 0.0f, 180.0f } );
-			run.m_runner.m_grounds = { { 0, 0 }, { 40, 50 }, { 42, -1 }, { 52, 50 }, { 54, -1 }, { 70, 0 }, { 90, 50 }, { 95, 0 } };
+			run.m_runner.m_grounds = { { 0, 0 },   { 40, 50 }, { 42, -1 }, { 52, 50 },
+			                           { 54, -1 }, { 70, 0 },  { 90, 50 }, { 95, 0 } };
 			run.partner( 200, { 0.0f, 600.0f, 0.0f } );
 			run.pair( 30, 106 );
 			run.bridge( 30, 106, 172.0f );
@@ -523,7 +549,8 @@ namespace p2sr::tests {
 				run.carried( demos::carrier_kind_t::bridge, from, from == 90 ? 95 : from + 2 );
 			run.build( );
 			const std::vector< tie_t >& ties = run.m_demo.m_ties;
-			const bool                  hops = ties.size( ) == 2 && ties[ 0 ].m_touch.m_first == 40 && ties[ 0 ].m_touch.m_last == 61 && ties[ 1 ].m_touch.m_first == 90 && ties[ 1 ].m_touch.m_last == 95 &&
+			const bool hops = ties.size( ) == 2 && ties[ 0 ].m_touch.m_first == 40 && ties[ 0 ].m_touch.m_last == 61 &&
+			                  ties[ 1 ].m_touch.m_first == 90 && ties[ 1 ].m_touch.m_last == 95 &&
 			                  ties[ 0 ].m_uses == 0;
 			if( !hops )
 				run.print( "hops" );
@@ -541,7 +568,8 @@ namespace p2sr::tests {
 			run.runner( 0, { } );
 			run.runner( 250, { 2000.0f, 0.0f, 0.0f } );
 			run.partner( 300, { 0.0f, 600.0f, 0.0f } );
-			add_entity( run.m_io, "prop_floor_button", "plate", { 0.0f, 600.0f, 0.0f }, { { "OnPressed", "door_a-*", "Open" } } );
+			add_entity( run.m_io, "prop_floor_button", "plate", { 0.0f, 600.0f, 0.0f },
+			            { { "OnPressed", "door_a-*", "Open" } } );
 			add_entity( run.m_io, "prop_dynamic", "door_a-door_lower", { 1000.0f, 0.0f, 0.0f } );
 			run.m_demo.m_gates.push_back( gate( "door_a", gate_kind_t::door, 110, 210, { 1000.0f, 0.0f, 0.0f } ) );
 			run.m_demo.m_outcomes.push_back( outcome( 100, outcome_kind_t::press, "plate", 9 ) );
@@ -550,8 +578,9 @@ namespace p2sr::tests {
 			run.m_demo.m_presses.push_back( press( 202, false, "plate" ) );
 			run.build( );
 			const touch_t* one = run.touched( );
-			const bool     ok  = one && one->m_kind == thing_kind_t::gate && one->m_first > 100 && one->m_first < 125 && one->m_last > 125 && one->m_last < 145 &&
-			                one->m_made == 100 && one->m_end > one->m_last && one->m_end <= 202;
+			const bool     ok  = one && one->m_kind == thing_kind_t::gate && one->m_first > 100 && one->m_first < 125 &&
+			                one->m_last > 125 && one->m_last < 145 && one->m_made == 100 && one->m_end > one->m_last &&
+			                one->m_end <= 202;
 			if( !ok )
 				run.print( "gate" );
 			return ok;
@@ -579,7 +608,8 @@ namespace p2sr::tests {
 			// nothing left to do for either.
 			way_out.build( );
 			const touch_t* one = run.touched( );
-			const bool     ok  = run.touched( thing_kind_t::body, false, 40, 60 ) && one->m_made > 30 && one->m_made <= 34 && one->m_end > 100 && one->m_end < 110 && !way_out.touched( );
+			const bool ok = run.touched( thing_kind_t::body, false, 40, 60 ) && one->m_made > 30 && one->m_made <= 34 &&
+			                one->m_end > 100 && one->m_end < 110 && !way_out.touched( );
 			if( !ok )
 				run.print( "body" );
 			return ok;
@@ -600,7 +630,8 @@ namespace p2sr::tests {
 			found.ball( 30, 100, 101, 100 );
 			found.m_demo.m_held.clear( );
 			found.build( );
-			const bool ok = run.touched( thing_kind_t::object, false, 100, 100 ) && one->m_entity == ball_entity && one->m_made == 30 - outcome_early && !found.touched( );
+			const bool ok = run.touched( thing_kind_t::object, false, 100, 100 ) && one->m_entity == ball_entity &&
+			                one->m_made == 30 - outcome_early && !found.touched( );
 			if( !ok ) {
 				run.print( "object" );
 				found.print( "not its" );
@@ -615,7 +646,8 @@ namespace p2sr::tests {
 			run_t run = trip_run( 30, 106 );
 			run.build( );
 			const tie_t* once = run.tie( tie_kind_t::keep );
-			const bool   kept = once && run.m_demo.m_ties.size( ) == 1 && once->m_touch.m_first == 49 && once->m_block == 99 && once->m_end == 100 && once->m_uses == 1;
+			const bool   kept = once && run.m_demo.m_ties.size( ) == 1 && once->m_touch.m_first == 49 &&
+			                  once->m_block == 99 && once->m_end == 100 && once->m_uses == 1;
 
 			// back through it at 80, and again at 150, when it isn't there: two uses.
 			run_t twice = trip_run( 30, 106 );
@@ -628,7 +660,8 @@ namespace p2sr::tests {
 			twice.runner( 200, { 2010.0f, 0.0f, 0.0f } );
 			twice.build( );
 			const tie_t* both = twice.tie( tie_kind_t::keep );
-			const bool   used = both && twice.m_demo.m_ties.size( ) == 1 && both->m_touch.m_first == 49 && both->m_block == 99 && both->m_uses == 2;
+			const bool   used = both && twice.m_demo.m_ties.size( ) == 1 && both->m_touch.m_first == 49 &&
+			                  both->m_block == 99 && both->m_uses == 2;
 			if( !( kept && used ) ) {
 				run.print( "keep" );
 				twice.print( "used twice" );
@@ -668,18 +701,21 @@ namespace p2sr::tests {
 			back.m_partner.m_grounds = { { 0, 0 } };
 			back.flies( back.m_partner, 61, 140 );
 			back.build( );
-			const std::vector< tie_t >& two   = back.m_demo.m_ties;
-			const bool                  again = two.size( ) == 2 && two[ 0 ].m_kind == tie_kind_t::keep && two[ 0 ].m_uses == 1 && two[ 1 ].m_kind == tie_kind_t::ready &&
-			                   two[ 0 ].m_block == two[ 1 ].m_block && two[ 1 ].m_touch.m_first == 80 && two[ 1 ].m_touch.m_last == 84;
+			const std::vector< tie_t >& two = back.m_demo.m_ties;
+			const bool again = two.size( ) == 2 && two[ 0 ].m_kind == tie_kind_t::keep && two[ 0 ].m_uses == 1 &&
+			                   two[ 1 ].m_kind == tie_kind_t::ready && two[ 0 ].m_block == two[ 1 ].m_block &&
+			                   two[ 1 ].m_touch.m_first == 80 && two[ 1 ].m_touch.m_last == 84;
 
 			run.build( );
 			const tie_t* ready = run.tie( tie_kind_t::ready );
-			const bool   jumps = ready && run.m_demo.m_ties.size( ) == 1 && ready->m_block >= 39 && ready->m_block <= 40 && ready->m_end == 100 && ready->m_touch.m_first == 49;
+			const bool   jumps = ready && run.m_demo.m_ties.size( ) == 1 && ready->m_block >= 39 &&
+			                   ready->m_block <= 40 && ready->m_end == 100 && ready->m_touch.m_first == 49;
 
 			// in the air from the start: nowhere to stand.
 			never.m_partner.m_grounds = { { 0, -1 }, { 140, 0 } };
 			never.build( );
-			const bool none = never.m_demo.m_ties.empty( ) && never.m_untied.size( ) == 1 && never.touched( thing_kind_t::portals, false, 49, 49 );
+			const bool none = never.m_demo.m_ties.empty( ) && never.m_untied.size( ) == 1 &&
+			                  never.touched( thing_kind_t::portals, false, 49, 49 );
 			if( !( jumps && again && none ) ) {
 				run.print( "no ground" );
 				back.print( "twice" );
@@ -711,7 +747,8 @@ namespace p2sr::tests {
 			run_t flown  = run;
 			run.build( );
 			const tie_t* sync = run.tie( tie_kind_t::sync );
-			const bool   tied = sync && run.m_demo.m_ties.size( ) == 1 && sync->m_takeoff == 30 && sync->m_block == 31 && sync->m_end == 69 && sync->m_landing == 90;
+			const bool tied = sync && run.m_demo.m_ties.size( ) == 1 && sync->m_takeoff == 30 && sync->m_block == 31 &&
+			                  sync->m_end == 69 && sync->m_landing == 90;
 
 			// placed before the runner took off, and never moved: nothing to wait for.
 			before.m_demo.m_gates.back( ).m_open = 25;
@@ -722,7 +759,8 @@ namespace p2sr::tests {
 			flown.flies( flown.m_partner, 20, 60 );
 			flown.build( );
 			const tie_t* ready = flown.tie( tie_kind_t::ready );
-			const bool   jumps = ready && flown.m_demo.m_ties.size( ) == 1 && ready->m_block == 19 && ready->m_end == 44 && ready->m_touch.m_first == 69;
+			const bool   jumps = ready && flown.m_demo.m_ties.size( ) == 1 && ready->m_block == 19 &&
+			                   ready->m_end == 44 && ready->m_touch.m_first == 69;
 			if( !( tied && untied && jumps ) ) {
 				run.print( "sync" );
 				flown.print( "flown" );
@@ -750,12 +788,14 @@ namespace p2sr::tests {
 		bool test_tie_ready( ) {
 			const run_t  standing = throw_run( 120, 200 );
 			const tie_t* ready    = standing.tie( tie_kind_t::ready );
-			const bool   thrown   = ready && standing.m_demo.m_ties.size( ) == 1 && ready->m_end == 94 && ready->m_block == 93 && ready->m_touch.m_first == 120;
+			const bool   thrown   = ready && standing.m_demo.m_ties.size( ) == 1 && ready->m_end == 94 &&
+			                    ready->m_block == 93 && ready->m_touch.m_first == 120;
 
 			// caught in the air, thrown during the jump: in step with it.
 			const run_t  flying = throw_run( 110, 85 );
 			const tie_t* sync   = flying.tie( tie_kind_t::sync );
-			const bool   caught = sync && flying.m_demo.m_ties.size( ) == 1 && sync->m_takeoff == 85 && sync->m_block == 86 && sync->m_end == 110;
+			const bool   caught = sync && flying.m_demo.m_ties.size( ) == 1 && sync->m_takeoff == 85 &&
+			                    sync->m_block == 86 && sync->m_end == 110;
 
 			// at rest for a while: anyone's.
 			const run_t resting = throw_run( 160, 200 );
@@ -777,8 +817,7 @@ namespace p2sr::tests {
 			float                      m_speed{ 100.0f };
 			std::int32_t               m_behind{ };  // ticks the newest command is behind the track
 
-			explicit play_t( const run_t& run )
-			    : m_run( run ) {
+			explicit play_t( const run_t& run ) : m_run( run ) {
 				m_run.build( );
 				m_states.resize( m_run.m_demo.m_ties.size( ) );
 			}
@@ -802,7 +841,8 @@ namespace p2sr::tests {
 			}
 			// the run's own runner, at a tick of the partner's track.
 			bool holds( std::int32_t track, std::int32_t runner ) {
-				return holds( track, moment_at( m_run.m_demo.m_runner_moments, runner + 1 )->m_position, demos::ground_at( m_run.m_runner, runner + 1 ) >= 0 );
+				return holds( track, moment_at( m_run.m_demo.m_runner_moments, runner + 1 )->m_position,
+				              demos::ground_at( m_run.m_runner, runner + 1 ) >= 0 );
 			}
 		};
 
@@ -820,8 +860,10 @@ namespace p2sr::tests {
 			if( play.m_states.size( ) != 1 || play.tie( ).m_block != 99 || play.tie( ).m_uses != 2 )
 				return false;
 			// only at its tick, until the second trip.
-			return !play.holds( 98, elsewhere, true ) && play.holds( 99, elsewhere, true ) && play.holds( 99, elsewhere, true, true ) && play.holds( 99, elsewhere, true ) &&
-			       !play.holds( 100, elsewhere, true ) && ( play.holds( 99, elsewhere, true, true ), true ) && !play.holds( 99, elsewhere, true );
+			return !play.holds( 98, elsewhere, true ) && play.holds( 99, elsewhere, true ) &&
+			       play.holds( 99, elsewhere, true, true ) && play.holds( 99, elsewhere, true ) &&
+			       !play.holds( 100, elsewhere, true ) && ( play.holds( 99, elsewhere, true, true ), true ) &&
+			       !play.holds( 99, elsewhere, true );
 		}
 
 		// on its bridge or in its funnel from 40 to until; shot away at 100.
@@ -864,7 +906,8 @@ namespace p2sr::tests {
 			ball.runner( 200, { 100.0f, 0.0f, 0.0f } );
 			ball.ball( 30, 100, 101, 100 );
 			play_t taken( ball );
-			ok = ok && taken.m_states.size( ) == 1 && taken.tie( ).m_kind == tie_kind_t::keep && taken.holds( taken.tie( ).m_block, elsewhere, true ) &&
+			ok = ok && taken.m_states.size( ) == 1 && taken.tie( ).m_kind == tie_kind_t::keep &&
+			     taken.holds( taken.tie( ).m_block, elsewhere, true ) &&
 			     !taken.holds( taken.tie( ).m_block, elsewhere, true, true );
 			if( !ok )
 				taken.m_run.print( "taken" );
@@ -874,7 +917,8 @@ namespace p2sr::tests {
 		bool test_play_sync( ) {
 			play_t late( catch_run( ) );
 			// b 31, the runner's flight from 30 to the trip at 69.
-			bool ok = late.tie( ).m_kind == tie_kind_t::sync && late.tie( ).m_block == 31 && !late.holds( 30, elsewhere, true );
+			bool ok = late.tie( ).m_kind == tie_kind_t::sync && late.tie( ).m_block == 31 &&
+			          !late.holds( 30, elsewhere, true );
 			// not on the ground at its takeoff, nor in the air somewhere else.
 			for( int tick = 0; tick < 100; ++tick )
 				ok = ok && late.holds( 31, 28 ) && late.holds( 31, elsewhere, false );
@@ -906,7 +950,8 @@ namespace p2sr::tests {
 			behind.holds( 31, 45 );
 			ok = ok && !behind.holds( 31, 46 ) && !behind.holds( 45, 46 ) && behind.holds( 60, 46 );
 			// a hop on the way counts, off the way doesn't: it stands again.
-			ok = ok && !behind.holds( 47, moment_at( behind.m_run.m_demo.m_runner_moments, 48 )->m_position, true ) && behind.holds( 48, elsewhere, false );
+			ok = ok && !behind.holds( 47, moment_at( behind.m_run.m_demo.m_runner_moments, 48 )->m_position, true ) &&
+			     behind.holds( 48, elsewhere, false );
 
 			// a hop before it that comes by there isn't that flight, wherever it began.
 			run_t hops;
@@ -941,7 +986,8 @@ namespace p2sr::tests {
 				leaves.flies( leaves.m_partner, 31, 90 );
 				play_t punctual( leaves ), tardy( leaves );
 				punctual.m_behind = tardy.m_behind = gap;
-				if( punctual.m_states.empty( ) || punctual.tie( ).m_kind != tie_kind_t::sync || punctual.tie( ).m_block != 30 ) {
+				if( punctual.m_states.empty( ) || punctual.tie( ).m_kind != tie_kind_t::sync ||
+				    punctual.tie( ).m_block != 30 ) {
 					punctual.m_run.print( "leaves" );
 					return false;
 				}
@@ -979,12 +1025,15 @@ namespace p2sr::tests {
 			run.runner( 200, { 400.0f, 0.0f, 0.0f } );
 			run.ball( 30, 100, 130, 120 );
 			play_t play( run );
-			if( play.tie( ).m_kind != tie_kind_t::ready || play.tie( ).m_block != 93 || !play.holds( 93, { -115.0f, 0.0f, 0.0f }, true ) || play.holds( 93, { -113.0f, 0.0f, 0.0f }, true ) ||
-			    play.holds( 93, { 400.0f, 127.0f, 0.0f }, true ) || !play.holds( 93, { 529.0f, 0.0f, 0.0f }, true ) || play.holds( 92, elsewhere, true ) )
+			if( play.tie( ).m_kind != tie_kind_t::ready || play.tie( ).m_block != 93 ||
+			    !play.holds( 93, { -115.0f, 0.0f, 0.0f }, true ) || play.holds( 93, { -113.0f, 0.0f, 0.0f }, true ) ||
+			    play.holds( 93, { 400.0f, 127.0f, 0.0f }, true ) || !play.holds( 93, { 529.0f, 0.0f, 0.0f }, true ) ||
+			    play.holds( 92, elsewhere, true ) )
 				return false;
 			// they stand where the run's was moving off, are in the air there, or wait for it where it was taken.
 			play.m_speed = 0.0f;
-			return play.holds( 93, { }, true ) && !play.holds( 93, { }, false ) && !play.holds( 93, { 400.0f, 0.0f, 0.0f }, true );
+			return play.holds( 93, { }, true ) && !play.holds( 93, { }, false ) &&
+			       !play.holds( 93, { 400.0f, 0.0f, 0.0f }, true );
 		}
 
 		bool test_play_did_without( ) {
@@ -994,7 +1043,8 @@ namespace p2sr::tests {
 			play.m_run.m_demo.m_ties.push_back( play.tie( ) );
 			play.m_run.m_demo.m_ties.back( ).m_touch.m_first = play.tie( ).m_landing + 1;
 			// where the run's went before it too, nowhere, or in the air: not yet.
-			return play.holds( 99, { 800.0f, 0.0f, 0.0f }, true ) && play.holds( 99, elsewhere, true ) && play.holds( 99, { 2100.0f, 0.0f, 0.0f }, false ) &&
+			return play.holds( 99, { 800.0f, 0.0f, 0.0f }, true ) && play.holds( 99, elsewhere, true ) &&
+			       play.holds( 99, { 2100.0f, 0.0f, 0.0f }, false ) &&
 			       !play.holds( 99, { 2100.0f, 0.0f, 0.0f }, true ) && !play.holds( 99, elsewhere, true );
 		}
 
@@ -1002,7 +1052,8 @@ namespace p2sr::tests {
 		bool test_play_in_the_air( ) {
 			play_t play( catch_run( ) );
 			play.m_run.m_demo.m_on_ground[ 35 ] = false;
-			return play.holds( 34, elsewhere, true ) && !play.holds( 35, elsewhere, true ) && play.holds( 36, elsewhere, true );
+			return play.holds( 34, elsewhere, true ) && !play.holds( 35, elsewhere, true ) &&
+			       play.holds( 36, elsewhere, true );
 		}
 
 		// ---- the report over the record pairs -------------------------------------------
@@ -1026,26 +1077,26 @@ namespace p2sr::tests {
 		// what the runner did in (from, to], by its own demo's outcomes and its track.
 		std::string acts( const side_t& side, const replay_demo_t& runner, std::int32_t from, std::int32_t to ) {
 			std::vector< std::pair< std::int32_t, std::string > > found;
-			const auto                                            in = [ & ]( std::int32_t tick ) {
-                return tick > from && tick <= to;
-			};
+			const auto in = [ & ]( std::int32_t tick ) { return tick > from && tick <= to; };
 			for( const partner_outcome_t& outcome : runner.m_outcomes ) {
 				if( in( outcome.m_tick ) )
 					found.push_back( { outcome.m_tick, outcome_kind_name( outcome.m_kind ) } );
 			}
 			const std::vector< demos::track_ground_t >& grounds = side.m_runner.m_grounds;
 			for( std::size_t index = 1; index < grounds.size( ); ++index ) {
-				if( in( grounds[ index ].m_tick ) && ( grounds[ index ].m_entity < 0 ) != ( grounds[ index - 1 ].m_entity < 0 ) )
-					found.push_back( { grounds[ index ].m_tick, grounds[ index ].m_entity < 0 ? "took off" : "landed" } );
+				if( in( grounds[ index ].m_tick ) &&
+				    ( grounds[ index ].m_entity < 0 ) != ( grounds[ index - 1 ].m_entity < 0 ) )
+					found.push_back(
+					    { grounds[ index ].m_tick, grounds[ index ].m_entity < 0 ? "took off" : "landed" } );
 			}
 			const std::vector< demos::track_moment_t >& moments = side.m_runner.m_moments;
 			for( std::size_t index = 1; index < moments.size( ); ++index ) {
-				if( in( moments[ index ].m_tick ) && trip( moments[ index - 1 ].m_tick, moments[ index - 1 ].m_position, moments[ index ].m_tick, moments[ index ].m_position ) )
+				if( in( moments[ index ].m_tick ) && trip( moments[ index - 1 ].m_tick, moments[ index - 1 ].m_position,
+				                                           moments[ index ].m_tick, moments[ index ].m_position ) )
 					found.push_back( { moments[ index ].m_tick, "trip" } );
 			}
-			std::stable_sort( found.begin( ), found.end( ), []( const auto& left, const auto& right ) {
-				return left.first < right.first;
-			} );
+			std::stable_sort( found.begin( ), found.end( ),
+			                  []( const auto& left, const auto& right ) { return left.first < right.first; } );
 			std::string out;
 			for( const auto& one : found )
 				print( out, "%s%s %d", out.empty( ) ? "" : ", ", one.second.c_str( ), one.first );
@@ -1062,7 +1113,8 @@ namespace p2sr::tests {
 					continue;
 				}
 				std::size_t until = from;
-				while( until + 1 < moments.size( ) && grounded( demo, until + 1 ) && apart( moments[ until + 1 ].m_position, moments[ from ].m_position ) <= loiter_reach )
+				while( until + 1 < moments.size( ) && grounded( demo, until + 1 ) &&
+				       apart( moments[ until + 1 ].m_position, moments[ from ].m_position ) <= loiter_reach )
 					++until;
 				const std::int32_t first = moments[ from ].m_tick, last = moments[ until ].m_tick;
 				if( last - first < wait_ticks ) {
@@ -1071,7 +1123,8 @@ namespace p2sr::tests {
 				}
 				from            = until + 1;
 				const bool tied = std::any_of( demo.m_ties.begin( ), demo.m_ties.end( ), [ & ]( const tie_t& tie ) {
-					return tie.m_kind == tie_kind_t::sync ? tie.m_block <= last && tie.m_end >= first : tie.m_block >= first && tie.m_block <= last;
+					return tie.m_kind == tie_kind_t::sync ? tie.m_block <= last && tie.m_end >= first
+					                                      : tie.m_block >= first && tie.m_block <= last;
 				} );
 				if( tied )
 					continue;
@@ -1079,22 +1132,30 @@ namespace p2sr::tests {
 				// runner made in the meantime.
 				std::string need;
 				for( const link_t& link : demo.m_links ) {
-					const bool here = link.m_block >= first && link.m_block <= last, made = link.m_side == link_side_t::wait && link.m_made > first && link.m_made <= last + outcome_late;
+					const bool here = link.m_block >= first && link.m_block <= last,
+					           made = link.m_side == link_side_t::wait && link.m_made > first &&
+					                  link.m_made <= last + outcome_late;
 					if( ( here || made ) && need.empty( ) )
 						need = link_kind_name( link.m_kind );
 				}
-				const std::string did = until + 1 == moments.size( ) ? "the run's end" : acts( side, runner, last - wait_ticks, last );
+				const std::string did = until + 1 == moments.size( ) ? "the run's end"
+				                                                     : acts( side, runner, last - wait_ticks, last );
 				++counts[ need.empty( ) ? "wait unexplained" : "wait for its own need, " + need ];
-				print( out, "      wait %d..%d, %s: the runner: %s\n", first, last, need.empty( ) ? "unexplained" : ( "its own need (" + need + ")" ).c_str( ), did.c_str( ) );
+				print( out, "      wait %d..%d, %s: the runner: %s\n", first, last,
+				       need.empty( ) ? "unexplained" : ( "its own need (" + need + ")" ).c_str( ), did.c_str( ) );
 			}
 		}
 
-		void report( const char* name, const side_t& side, const replay_demo_t& runner, std::string& out, counts_t& counts ) {
+		void report( const char* name, const side_t& side, const replay_demo_t& runner, std::string& out,
+		             counts_t& counts ) {
 			const replay_demo_t& demo = side.m_demo;
-			print( out, "    %s, partner %s (%s, run start %d)\n", name, demo.m_robot == robot_t::blue ? "blue" : "orange", demo.m_map, demo.m_run_start );
+			print( out, "    %s, partner %s (%s, run start %d)\n", name,
+			       demo.m_robot == robot_t::blue ? "blue" : "orange", demo.m_map, demo.m_run_start );
 			for( const tie_t& tie : demo.m_ties ) {
-				++counts[ std::string( "tie " ) + tie_kind_name( tie.m_kind ) + " " + thing_kind_name( tie.m_touch.m_kind ) + ( tie.m_touch.m_hit ? " hit" : "" ) ];
-				print( out, "      %s %s: b %d end %d", tie_kind_name( tie.m_kind ), describe( tie.m_touch ).c_str( ), tie.m_block, tie.m_end );
+				++counts[ std::string( "tie " ) + tie_kind_name( tie.m_kind ) + " " +
+				          thing_kind_name( tie.m_touch.m_kind ) + ( tie.m_touch.m_hit ? " hit" : "" ) ];
+				print( out, "      %s %s: b %d end %d", tie_kind_name( tie.m_kind ), describe( tie.m_touch ).c_str( ),
+				       tie.m_block, tie.m_end );
 				if( tie.m_kind == tie_kind_t::sync )
 					print( out, " a_R %d", tie.m_takeoff );
 				else if( tie.m_kind == tie_kind_t::keep )
@@ -1102,7 +1163,8 @@ namespace p2sr::tests {
 				out += '\n';
 			}
 			for( const untied_t& one : side.m_untied ) {
-				++counts[ std::string( "no tie " ) + thing_kind_name( one.m_touch.m_kind ) + ( one.m_touch.m_hit ? " hit" : "" ) + ": " + one.m_why ];
+				++counts[ std::string( "no tie " ) + thing_kind_name( one.m_touch.m_kind ) +
+				          ( one.m_touch.m_hit ? " hit" : "" ) + ": " + one.m_why ];
 				print( out, "      no tie: %s: %s\n", describe( one.m_touch ).c_str( ), one.m_why );
 			}
 			waits( side, runner, out, counts );
@@ -1114,7 +1176,8 @@ namespace p2sr::tests {
 			const auto look = [ & ]( std::int32_t block, const char* what ) {
 				if( block < 0 || demo.m_on_ground[ static_cast< std::size_t >( block ) ] )
 					return;
-				print( out, "    %s, partner %s: its %s stands it in the air at %d\n", name, demo.m_robot == robot_t::blue ? "blue" : "orange", what, block );
+				print( out, "    %s, partner %s: its %s stands it in the air at %d\n", name,
+				       demo.m_robot == robot_t::blue ? "blue" : "orange", what, block );
 				found = true;
 			};
 			for( const link_t& link : demo.m_links )
@@ -1184,7 +1247,8 @@ namespace p2sr::tests {
 			    { "Crazier Box", "145511", "145512" },
 			};
 			constexpr std::size_t count = std::size( pairs );
-			if( os::environment_variable( "P2SR_TEST_DEMOS" ).empty( ) || os::environment_variable( "P2SR_TEST_GAME" ).empty( ) ) {
+			if( os::environment_variable( "P2SR_TEST_DEMOS" ).empty( ) ||
+			    os::environment_variable( "P2SR_TEST_GAME" ).empty( ) ) {
 				std::printf( "    record pair relations: skipped (no P2SR_TEST_DEMOS demos or P2SR_TEST_GAME)\n" );
 				return true;
 			}
@@ -1199,13 +1263,17 @@ namespace p2sr::tests {
                     for( std::size_t side = 0; side < 2; ++side ) {
                         demos::map_io_t io;
                         side_t&         one = sides[ side ];
-                        one.m_read          = board_links( side == 0 ? pair.m_blue : pair.m_orange, side == 0 ? pair.m_orange : pair.m_blue, one.m_demo, one.m_runner, one.m_partner, io );
+                        one.m_read          = board_links( side == 0 ? pair.m_blue : pair.m_orange,
+                                                  side == 0 ? pair.m_orange : pair.m_blue, one.m_demo, one.m_runner,
+                                                  one.m_partner, io );
                         build_relations( one.m_demo, &io, one.m_runner, one.m_partner, &one.m_untied );
                     }
                     // both demos are of one run, so it starts once (#1553).
-                    good[ at ] = !sides[ 0 ].m_read || !sides[ 1 ].m_read || sides[ 0 ].m_demo.m_run_start == sides[ 1 ].m_demo.m_run_start;
+                    good[ at ] = !sides[ 0 ].m_read || !sides[ 1 ].m_read ||
+                                 sides[ 0 ].m_demo.m_run_start == sides[ 1 ].m_demo.m_run_start;
                     if( !good[ at ] )
-                        print( texts[ at ], "    %s: its two sides start at %d and %d\n", pair.m_name, sides[ 0 ].m_demo.m_run_start, sides[ 1 ].m_demo.m_run_start );
+                        print( texts[ at ], "    %s: its two sides start at %d and %d\n", pair.m_name,
+						                        sides[ 0 ].m_demo.m_run_start, sides[ 1 ].m_demo.m_run_start );
                     for( std::size_t side = 0; side < 2; ++side ) {
                         if( !sides[ side ].m_read ) {
                             print( texts[ at ], "    %s: a demo or the map is missing\n", pair.m_name );
@@ -1216,9 +1284,9 @@ namespace p2sr::tests {
                         if( stands_in_air( pair.m_name, sides[ side ].m_demo, texts[ at ] ) )
                             good[ at ] = false;
                         for( const tie_t& tie : sides[ side ].m_demo.m_ties ) {
-                            const bool right = tie.m_kind == tie_kind_t::keep ? tie.m_touch.m_first <= tie.m_block && tie.m_block < tie.m_end
-							                                                                   : tie.m_block <= tie.m_end;
-                            good[ at ]       = good[ at ] && right;
+                            const bool inside = tie.m_touch.m_first <= tie.m_block && tie.m_block < tie.m_end;
+                            const bool right = tie.m_kind == tie_kind_t::keep ? inside : tie.m_block <= tie.m_end;
+                            good[ at ] = good[ at ] && right;
                         }
                     }
                 }

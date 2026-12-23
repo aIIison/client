@@ -41,18 +41,17 @@ namespace p2sr::boards {
 	}
 
 	void format_seek_command( std::int32_t ticks, bool relative, bool pause, char* buffer, std::size_t size ) noexcept {
-		std::snprintf( buffer, size, "demo_gototick %d %d %d", static_cast< int >( ticks ), relative ? 1 : 0, pause ? 1 : 0 );
+		std::snprintf( buffer, size, "demo_gototick %d %d %d", static_cast< int >( ticks ), relative ? 1 : 0,
+		               pause ? 1 : 0 );
 	}
 
 	void format_speed_command( std::int32_t speed, char* buffer, std::size_t size ) noexcept {
-		const std::int32_t index = speed < 0 ? 0 : speed >= speed_count ? speed_count - 1
-		                                                                : speed;
+		const std::int32_t index = speed < 0 ? 0 : speed >= speed_count ? speed_count - 1 : speed;
 		std::snprintf( buffer, size, "demo_timescale %g", static_cast< double >( playback_speeds[ index ] ) );
 	}
 
 	void format_speed( std::int32_t speed, char* buffer, std::size_t size ) noexcept {
-		const std::int32_t index = speed < 0 ? 0 : speed >= speed_count ? speed_count - 1
-		                                                                : speed;
+		const std::int32_t index = speed < 0 ? 0 : speed >= speed_count ? speed_count - 1 : speed;
 		std::snprintf( buffer, size, "%g\xC3\x97", static_cast< double >( playback_speeds[ index ] ) );
 	}
 
@@ -64,7 +63,8 @@ namespace p2sr::boards {
 		return total > 0 && position > total ? total : position;
 	}
 
-	std::size_t list_rows( const list_demo_t* demos, std::size_t count, std::size_t current, list_row_t* rows, std::size_t capacity ) noexcept {
+	std::size_t list_rows( const list_demo_t* demos, std::size_t count, std::size_t current, list_row_t* rows,
+	                       std::size_t capacity ) noexcept {
 		std::size_t written = 0;
 		for( std::size_t first = 0; first < count && written < capacity; ) {
 			std::size_t  last  = first;
@@ -112,12 +112,21 @@ namespace p2sr::boards {
 		const auto text = [ & ]( const char* name, char* buffer, std::size_t size ) {
 			return ui.bind_text( m_model, name, buffer, size );
 		};
-		bool bound = text( "title", m_title, sizeof( m_title ) ) && text( "elapsed", m_elapsed, sizeof( m_elapsed ) ) && text( "length", m_length, sizeof( m_length ) ) &&
-		             text( "speed", m_speed_text, sizeof( m_speed_text ) ) && text( "side", m_side, sizeof( m_side ) ) && text( "side_note", m_side_note, sizeof( m_side_note ) ) && ui.bind_toggle( m_model, "paused", &m_paused ) && ui.bind_toggle( m_model, "clean", &m_clean ) && ui.bind_toggle( m_model, "bar_hidden", &m_bar_hidden ) && ui.bind_toggle( m_model, "asking", &m_asking ) && ui.bind_toggle( m_model, "has_length", &m_has_length ) &&
-		             ui.bind_list( m_model, "segments", segment_fields, sizeof( segment_fields ) / sizeof( segment_fields[ 0 ] ), m_segments.data( ), sizeof( segment_t ), &m_segment_count ) &&
-		             ui.bind_toggle( m_model, "has_list", &m_has_list ) && ui.bind_toggle( m_model, "has_previous", &m_has_previous ) && ui.bind_toggle( m_model, "has_next", &m_has_next ) &&
-		             ui.bind_toggle( m_model, "maps_shown", &m_maps_shown ) &&
-		             ui.bind_list( m_model, "rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_rows.data( ), sizeof( list_row_t ), &m_row_count );
+		bool bound =
+		    text( "title", m_title, sizeof( m_title ) ) && text( "elapsed", m_elapsed, sizeof( m_elapsed ) ) &&
+		    text( "length", m_length, sizeof( m_length ) ) && text( "speed", m_speed_text, sizeof( m_speed_text ) ) &&
+		    text( "side", m_side, sizeof( m_side ) ) && text( "side_note", m_side_note, sizeof( m_side_note ) ) &&
+		    ui.bind_toggle( m_model, "paused", &m_paused ) && ui.bind_toggle( m_model, "clean", &m_clean ) &&
+		    ui.bind_toggle( m_model, "bar_hidden", &m_bar_hidden ) && ui.bind_toggle( m_model, "asking", &m_asking ) &&
+		    ui.bind_toggle( m_model, "has_length", &m_has_length ) &&
+		    ui.bind_list( m_model, "segments", segment_fields, sizeof( segment_fields ) / sizeof( segment_fields[ 0 ] ),
+		                  m_segments.data( ), sizeof( segment_t ), &m_segment_count ) &&
+		    ui.bind_toggle( m_model, "has_list", &m_has_list ) &&
+		    ui.bind_toggle( m_model, "has_previous", &m_has_previous ) &&
+		    ui.bind_toggle( m_model, "has_next", &m_has_next ) &&
+		    ui.bind_toggle( m_model, "maps_shown", &m_maps_shown ) &&
+		    ui.bind_list( m_model, "rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_rows.data( ),
+		                  sizeof( list_row_t ), &m_row_count );
 
 		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
 			bound = bound && ui.bind_event( m_model, name, callback, this );
@@ -188,7 +197,8 @@ namespace p2sr::boards {
 
 		// the controls follow the game's own playback state, whoever started
 		// the demo: one comparison per frame while none plays.
-		bound       = bound && ui.add_screen( screen_id, document ) && m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
+		bound = bound && ui.add_screen( screen_id, document ) &&
+		        m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
 		m_installed = bound;
 
 		return bound;
@@ -221,7 +231,8 @@ namespace p2sr::boards {
 	}
 
 	bool PlaybackControls::switch_side( ) {
-		return !m_asking && m_side[ 0 ] && m_switch_tick < 0 && m_sources.m_switch_side && m_sources.m_switch_side( m_sources.m_context, m_path.c_str( ) );
+		return !m_asking && m_side[ 0 ] && m_switch_tick < 0 && m_sources.m_switch_side &&
+		       m_sources.m_switch_side( m_sources.m_context, m_path.c_str( ) );
 	}
 
 	bool PlaybackControls::set_clean( bool clean ) {
@@ -248,7 +259,7 @@ namespace p2sr::boards {
 		return true;
 	}
 
-	// the bar went or came back: nothing is left in its place (#948), and
+	// the bar went or came back: nothing is left in its place, and
 	// the HUD's bottom elements are lifted clear of it only while it shows.
 	void PlaybackControls::bar_changed( ) {
 		if( m_sources.m_hud )
@@ -261,7 +272,8 @@ namespace p2sr::boards {
 			return;
 
 		m_boards_revision = m_sources.m_boards_revision ? m_sources.m_boards_revision( m_sources.m_context ) : 0;
-		m_sources.m_other_side( m_sources.m_context, m_path.c_str( ), m_side, sizeof( m_side ), m_side_note, sizeof( m_side_note ) );
+		m_sources.m_other_side( m_sources.m_context, m_path.c_str( ), m_side, sizeof( m_side ), m_side_note,
+		                        sizeof( m_side_note ) );
 		publish( );
 	}
 
@@ -291,7 +303,7 @@ namespace p2sr::boards {
 			return false;
 
 		// a demo that plays its ticks in pairs lands only on its aligned
-		// ticks (#1130): the step goes to one, as an absolute seek.
+		// ticks: the step goes to one, as an absolute seek.
 		if( seek_parity( ) >= 0 )
 			return jump( m_position + ticks, ticks, m_paused );
 
@@ -325,7 +337,7 @@ namespace p2sr::boards {
 	}
 
 	// a seek back makes the game play the demo again from its start and
-	// skip to the tick (#426): playback stops and the map loads again. the
+	// skip to the tick: playback stops and the map loads again. the
 	// controls stay up through that, the same demo with its length, at the
 	// position the seek goes to.
 	void PlaybackControls::seeking( std::int32_t target ) {
@@ -337,12 +349,13 @@ namespace p2sr::boards {
 		if( m_total <= 0 || segment < 0 || segment >= static_cast< std::int32_t >( seek_segments ) )
 			return false;
 
-		return seek_to( static_cast< std::int32_t >( static_cast< std::int64_t >( m_total ) * segment / static_cast< std::int32_t >( seek_segments ) ) );
+		return seek_to( static_cast< std::int32_t >( static_cast< std::int64_t >( m_total ) * segment /
+		                                             static_cast< std::int32_t >( seek_segments ) ) );
 	}
 
 	bool PlaybackControls::step( ) {
 		// one tick on, paused: the engine's own frame step; in a demo that
-		// plays its ticks in pairs, on to the next aligned tick (#1130).
+		// plays its ticks in pairs, on to the next aligned tick.
 		if( m_asking )
 			return false;
 
@@ -397,7 +410,8 @@ namespace p2sr::boards {
 	// the list plays demo in place of this one (DemoWatch::jump): the demo
 	// picked loads, and no seek or side switch carries over to it.
 	bool PlaybackControls::play_demo( std::int32_t demo ) {
-		if( m_asking || !m_has_list || demo < 0 || static_cast< std::size_t >( demo ) >= m_list_count || !m_sources.m_list_play ||
+		if( m_asking || !m_has_list || demo < 0 || static_cast< std::size_t >( demo ) >= m_list_count ||
+		    !m_sources.m_list_play ||
 		    !m_sources.m_list_play( m_sources.m_context, static_cast< std::size_t >( demo ) ) )
 			return false;
 
@@ -568,21 +582,26 @@ namespace p2sr::boards {
 	// the next one in turn shows a new current.
 	void PlaybackControls::read_list( ) {
 		m_list_current = 0;
-		m_list_count   = m_sources.m_list ? std::min( m_sources.m_list( m_sources.m_context, m_list.data( ), m_list.size( ), m_list_current ), m_list.size( ) ) : 0;
+		m_list_count   = m_sources.m_list ? std::min( m_sources.m_list( m_sources.m_context, m_list.data( ),
+		                                                                m_list.size( ), m_list_current ),
+		                                              m_list.size( ) )
+		                                  : 0;
 		m_has_list     = m_list_count > 1 && m_list_current < m_list_count;
 		m_has_previous = m_has_list && m_list_current > 0;
 		m_has_next     = m_has_list && m_list_current + 1 < m_list_count;
-		m_row_count    = m_has_list ? list_rows( m_list.data( ), m_list_count, m_list_current, m_rows.data( ), m_rows.size( ) ) : 0;
-		m_maps_shown   = m_maps_shown && m_has_list;
+		m_row_count =
+		    m_has_list ? list_rows( m_list.data( ), m_list_count, m_list_current, m_rows.data( ), m_rows.size( ) ) : 0;
+		m_maps_shown = m_maps_shown && m_has_list;
 		publish( );
 	}
 
 	// a demo started playing: the controls open at normal speed.
 	void PlaybackControls::show( const game_state_t& state ) {
-		m_showing     = true;
-		m_paused      = false;
-		m_speed       = normal_speed;
-		m_base_tick   = state.m_tick - ( m_sources.m_demo_tick ? std::max( m_sources.m_demo_tick( m_sources.m_context ), 0 ) : 0 );
+		m_showing   = true;
+		m_paused    = false;
+		m_speed     = normal_speed;
+		m_base_tick = state.m_tick -
+		              ( m_sources.m_demo_tick ? std::max( m_sources.m_demo_tick( m_sources.m_context ), 0 ) : 0 );
 		m_last_tick   = state.m_tick;
 		m_seek_target = -1;
 		m_seek_frames = 0;
@@ -639,7 +658,10 @@ namespace p2sr::boards {
 		m_position = position;
 		timer::format_time( m_position, m_elapsed, sizeof( m_elapsed ) );
 
-		const std::size_t played = m_total > 0 ? static_cast< std::size_t >( static_cast< std::int64_t >( m_position ) * static_cast< std::int64_t >( seek_segments ) / m_total ) : 0;
+		const std::size_t played =
+		    m_total > 0 ? static_cast< std::size_t >( static_cast< std::int64_t >( m_position ) *
+		                                              static_cast< std::int64_t >( seek_segments ) / m_total )
+		                : 0;
 		for( std::size_t index = 0; index < m_segments.size( ); ++index )
 			m_segments[ index ].m_played = index < played;
 		publish( );
@@ -654,8 +676,9 @@ namespace p2sr::boards {
 		auto*               controls = static_cast< PlaybackControls* >( context );
 		const game_state_t& state    = *event.m_state;
 		const bool          enabled  = controls->m_enabled.load( std::memory_order_relaxed );
-		const bool          starting = controls->m_sources.m_starting && controls->m_sources.m_starting( controls->m_sources.m_context );
-		const bool          playing  = state.m_demo_playback && !state.m_loading && enabled && !starting;
+		const bool          starting = controls->m_sources.m_starting &&
+		                      controls->m_sources.m_starting( controls->m_sources.m_context );
+		const bool playing = state.m_demo_playback && !state.m_loading && enabled && !starting;
 		if( !playing && controls->m_switch_tick >= 0 )
 			controls->m_switch_loading = true;
 		// shortly after a seek, playback stopping and the map loading are
@@ -670,7 +693,9 @@ namespace p2sr::boards {
 		if( playing && controls->m_switch_tick >= 0 ) {
 			if( controls->m_asking )
 				return;
-			const bool settled = !controls->m_sources.m_demo_tick || controls->m_sources.m_demo_tick( controls->m_sources.m_context ) >= switch_settle_ticks;
+			const bool settled = !controls->m_sources.m_demo_tick ||
+			                     controls->m_sources.m_demo_tick( controls->m_sources.m_context ) >=
+			                         switch_settle_ticks;
 			if( ( controls->m_switch_loading && settled ) || controls->m_seek_frames == 0 )
 				controls->seek_to( std::exchange( controls->m_switch_tick, -1 ) );
 			return;
@@ -691,7 +716,8 @@ namespace p2sr::boards {
 		// the shown time changes only when the tick does.
 		if( playing && state.m_tick != controls->m_last_tick )
 			controls->update( state.m_tick );
-		if( playing && controls->m_sources.m_boards_revision && controls->m_sources.m_boards_revision( controls->m_sources.m_context ) != controls->m_boards_revision )
+		if( playing && controls->m_sources.m_boards_revision &&
+		    controls->m_sources.m_boards_revision( controls->m_sources.m_context ) != controls->m_boards_revision )
 			controls->read_side( );
 	}
 }

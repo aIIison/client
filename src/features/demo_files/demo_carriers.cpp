@@ -37,12 +37,15 @@ namespace p2sr::demos {
 			entity_t                      m_states[ max_entities ]{ };
 			std::vector< carrier_use_t >* m_out{ };
 			std::vector< bridge_box_t >*  m_boxes{ };
-			std::vector< std::int32_t >   m_gone;                 // boxes of walls that left the view in this packet, indices into m_boxes
-			std::ptrdiff_t                m_open[ 2 ]{ -1, -1 };  // each robot's use going on, an index into m_out
+			std::vector< std::int32_t >
+			               m_gone;  // boxes of walls that left the view in this packet, indices into m_boxes
+			std::ptrdiff_t m_open[ 2 ]{ -1, -1 };  // each robot's use going on, an index into m_out
 		};
 
 		std::int32_t handle_entity( const prop_value_t& value ) noexcept {
-			return static_cast< std::uint64_t >( value.m_integer ) == no_handle ? -1 : static_cast< std::int32_t >( value.m_integer & handle_index_mask );
+			return static_cast< std::uint64_t >( value.m_integer ) == no_handle
+			           ? -1
+			           : static_cast< std::int32_t >( value.m_integer & handle_index_mask );
 		}
 
 		bool same_place( const vector_t& one, const vector_t& other ) noexcept {
@@ -129,7 +132,8 @@ namespace p2sr::demos {
 			std::vector< bridge_box_t >& boxes = *reading.m_boxes;
 			if( wall.m_box >= 0 ) {
 				bridge_box_t& was = boxes[ static_cast< std::size_t >( wall.m_box ) ];
-				if( was.m_source == wall.m_source && same_place( was.m_mins, wall.m_mins ) && same_place( was.m_maxs, wall.m_maxs ) )
+				if( was.m_source == wall.m_source && same_place( was.m_mins, wall.m_mins ) &&
+				    same_place( was.m_maxs, wall.m_maxs ) )
 					return;
 				was.m_until = tick;
 			}
@@ -160,7 +164,8 @@ namespace p2sr::demos {
 				const bool      uses = robot.m_in_view && using_now( reading, robot, now );
 				if( open >= 0 ) {
 					const carrier_use_t& was = out[ static_cast< std::size_t >( open ) ];
-					if( uses && was.m_kind == now.m_kind && was.m_projected == now.m_projected && was.m_source == now.m_source )
+					if( uses && was.m_kind == now.m_kind && was.m_projected == now.m_projected &&
+					    was.m_source == now.m_source )
 						continue;
 					out[ static_cast< std::size_t >( open ) ].m_until = tick;
 					open                                              = -1;
@@ -173,7 +178,8 @@ namespace p2sr::demos {
 		}
 	}
 
-	bool read_carriers( const std::uint8_t* bytes, std::size_t size, std::vector< carrier_use_t >& out, std::vector< bridge_box_t >& boxes ) {
+	bool read_carriers( const std::uint8_t* bytes, std::size_t size, std::vector< carrier_use_t >& out,
+	                    std::vector< bridge_box_t >& boxes ) {
 		out.clear( );
 		boxes.clear( );
 		auto reading     = std::make_unique< reading_t >( );
@@ -184,15 +190,13 @@ namespace p2sr::demos {
 		return walk_entity_packets( bytes, size, reading->m_entities, &on_packet, reading.get( ) );
 	}
 
-	void take_carriers( std::vector< carrier_use_t >& uses, const std::vector< carrier_use_t >& other, std::int32_t player ) {
+	void take_carriers( std::vector< carrier_use_t >& uses, const std::vector< carrier_use_t >& other,
+	                    std::int32_t player ) {
 		uses.erase( std::remove_if( uses.begin( ), uses.end( ),
-		                            [ player ]( const carrier_use_t& use ) {
-			                            return use.m_player == player;
-		                            } ),
+		                            [ player ]( const carrier_use_t& use ) { return use.m_player == player; } ),
 		            uses.end( ) );
-		std::copy_if( other.begin( ), other.end( ), std::back_inserter( uses ), [ player ]( const carrier_use_t& use ) {
-			return use.m_player == player;
-		} );
+		std::copy_if( other.begin( ), other.end( ), std::back_inserter( uses ),
+		              [ player ]( const carrier_use_t& use ) { return use.m_player == player; } );
 		std::stable_sort( uses.begin( ), uses.end( ), []( const carrier_use_t& left, const carrier_use_t& right ) {
 			return left.m_tick < right.m_tick;
 		} );

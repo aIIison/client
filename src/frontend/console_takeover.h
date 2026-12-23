@@ -11,12 +11,12 @@
 namespace p2sr {
 
 	// console_takeover: the stock console panel never shows; the client's
-	// console opens in its place (#276, docs/re/console.md). showconsole and
+	// console opens in its place (docs/re/console.md). showconsole and
 	// toggleconsole (what the console key is bound to) run the engine's
 	// IEngineVGui::ShowConsole, which activates the GameUI (pausing a level)
 	// and then the panel; a hook on that slot hands the request to the
 	// client's console instead. The client's console pauses a level as the
-	// stock one does (#1016): opening it calls pause_game( ), the same
+	// stock one does: opening it calls pause_game( ), the same
 	// ActivateGameUI the stock ShowConsole calls first, from inside the hook
 	// when the console key's bind got there. A hook on the panel's own
 	// IGameConsole::Activate catches the other path to it, the engine's
@@ -24,8 +24,8 @@ namespace p2sr {
 	// panel already up when the hooks go in is hidden. When the client's
 	// console doesn't take a request (its row is off, the UI can't draw), the
 	// stock path runs unchanged. While the client's console holds a pause it
-	// made, IsConsoleVisible( ) answers true and HideConsole( ) closes it
-	// (#1062): toggleconsole then closes it exactly as it closes the stock
+	// made, IsConsoleVisible( ) answers true and HideConsole( ) closes it:
+	// toggleconsole then closes it exactly as it closes the stock
 	// panel, HideConsole( ) and HideGameUI( ) inside the command, and the
 	// console's own close (its key, Esc) runs HideGameUI( ) at once, as the
 	// stock panel's does. Everything on the game thread.

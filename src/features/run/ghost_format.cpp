@@ -78,14 +78,16 @@ namespace p2sr::ghost {
 		for( std::size_t index = 0; index < count; ++index ) {
 			const sample_t& sample = samples[ index ];
 			put_u32( out, static_cast< std::uint32_t >( sample.m_tick ) );
-			for( const float value : { sample.m_position.m_x, sample.m_position.m_y, sample.m_position.m_z, sample.m_angles.m_x, sample.m_angles.m_y, sample.m_angles.m_z } )
+			for( const float value : { sample.m_position.m_x, sample.m_position.m_y, sample.m_position.m_z,
+			                           sample.m_angles.m_x, sample.m_angles.m_y, sample.m_angles.m_z } )
 				put_f32( out, value );
 			put_u32( out, ( sample.m_ducked ? ducked_bit : 0 ) | ( sample.m_airborne ? airborne_bit : 0 ) );
 		}
 		return out;
 	}
 
-	bool read_ghost( const std::string& bytes, ghost_header_t& header, std::vector< sample_t >& samples, std::string& error ) {
+	bool read_ghost( const std::string& bytes, ghost_header_t& header, std::vector< sample_t >& samples,
+	                 std::string& error ) {
 		header = { };
 		samples.clear( );
 		if( bytes.size( ) < header_size || std::memcmp( bytes.data( ), magic, sizeof( magic ) ) != 0 ) {
@@ -107,7 +109,8 @@ namespace p2sr::ghost {
 			return false;
 		}
 		header.m_source = static_cast< ghost_source_t >( source );
-		if( !get_text( bytes, at, max_store_map, header.m_map ) || !get_text( bytes, at + max_store_map, max_store_category, header.m_category ) ) {
+		if( !get_text( bytes, at, max_store_map, header.m_map ) ||
+		    !get_text( bytes, at + max_store_map, max_store_category, header.m_category ) ) {
 			error = "a damaged map or category name";
 			return false;
 		}
@@ -129,10 +132,10 @@ namespace p2sr::ghost {
 
 		samples.resize( count );
 		for( std::uint32_t index = 0; index < count; ++index, at += step ) {
-			sample_t& sample          = samples[ index ];
-			sample.m_tick             = static_cast< std::int32_t >( get_u32( bytes, at ) );
-			sample.m_position         = { get_f32( bytes, at + 4 ), get_f32( bytes, at + 8 ), get_f32( bytes, at + 12 ) };
-			sample.m_angles           = { get_f32( bytes, at + 16 ), get_f32( bytes, at + 20 ), get_f32( bytes, at + 24 ) };
+			sample_t& sample  = samples[ index ];
+			sample.m_tick     = static_cast< std::int32_t >( get_u32( bytes, at ) );
+			sample.m_position = { get_f32( bytes, at + 4 ), get_f32( bytes, at + 8 ), get_f32( bytes, at + 12 ) };
+			sample.m_angles   = { get_f32( bytes, at + 16 ), get_f32( bytes, at + 20 ), get_f32( bytes, at + 24 ) };
 			const std::uint32_t flags = version > 1 ? get_u32( bytes, at + 28 ) : 0;
 			sample.m_ducked           = ( flags & ducked_bit ) != 0;
 			sample.m_airborne         = ( flags & airborne_bit ) != 0;
@@ -154,7 +157,8 @@ namespace p2sr::ghost {
 		}
 		if( robot != robot_t::none )
 			name = name + "." + robot_name( robot );
-		return ( std::filesystem::u8path( user_data ? user_data : "" ) / "ghosts" / std::filesystem::u8path( category ? category : "" ) / std::filesystem::u8path( name + ".ghost" ) )
+		return ( std::filesystem::u8path( user_data ? user_data : "" ) / "ghosts" /
+		         std::filesystem::u8path( category ? category : "" ) / std::filesystem::u8path( name + ".ghost" ) )
 		    .u8string( );
 	}
 
@@ -167,7 +171,8 @@ namespace p2sr::ghost {
 		return a + difference * fraction;
 	}
 
-	bool sample_at( const sample_t* samples, std::size_t count, double tick, std::size_t& cursor, vector_t& position, vector_t& angles ) noexcept {
+	bool sample_at( const sample_t* samples, std::size_t count, double tick, std::size_t& cursor, vector_t& position,
+	                vector_t& angles ) noexcept {
 		if( !samples || count == 0 )
 			return false;
 		if( cursor >= count )
@@ -187,16 +192,20 @@ namespace p2sr::ghost {
 			return true;
 		}
 
-		const sample_t& to       = samples[ cursor + 1 ];
-		const float     fraction = static_cast< float >( ( tick - from.m_tick ) / static_cast< double >( to.m_tick - from.m_tick ) );
-		position                 = { lerp( from.m_position.m_x, to.m_position.m_x, fraction ), lerp( from.m_position.m_y, to.m_position.m_y, fraction ),
-		                             lerp( from.m_position.m_z, to.m_position.m_z, fraction ) };
-		angles                   = { lerp_angle( from.m_angles.m_x, to.m_angles.m_x, fraction ), lerp_angle( from.m_angles.m_y, to.m_angles.m_y, fraction ),
-		                             lerp_angle( from.m_angles.m_z, to.m_angles.m_z, fraction ) };
+		const sample_t& to = samples[ cursor + 1 ];
+		const float     fraction =
+		    static_cast< float >( ( tick - from.m_tick ) / static_cast< double >( to.m_tick - from.m_tick ) );
+		position = { lerp( from.m_position.m_x, to.m_position.m_x, fraction ),
+		             lerp( from.m_position.m_y, to.m_position.m_y, fraction ),
+		             lerp( from.m_position.m_z, to.m_position.m_z, fraction ) };
+		angles   = { lerp_angle( from.m_angles.m_x, to.m_angles.m_x, fraction ),
+		             lerp_angle( from.m_angles.m_y, to.m_angles.m_y, fraction ),
+		             lerp_angle( from.m_angles.m_z, to.m_angles.m_z, fraction ) };
 		return true;
 	}
 
-	std::size_t demo_samples( const demos::demo_position_t* positions, std::size_t count, std::vector< sample_t >& samples ) {
+	std::size_t demo_samples( const demos::demo_position_t* positions, std::size_t count,
+	                          std::vector< sample_t >& samples ) {
 		samples.clear( );
 		if( !positions || count == 0 )
 			return 0;

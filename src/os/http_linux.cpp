@@ -44,7 +44,8 @@ namespace p2sr::os {
 		constexpr int  curle_aborted_by_callback{ 42 };
 
 		using write_fn_t    = std::size_t ( * )( char* data, std::size_t size, std::size_t count, void* context );
-		using xferinfo_fn_t = int ( * )( void* context, curl_off_t download_total, curl_off_t downloaded, curl_off_t upload_total, curl_off_t uploaded );
+		using xferinfo_fn_t = int ( * )( void* context, curl_off_t download_total, curl_off_t downloaded,
+		                                 curl_off_t upload_total, curl_off_t uploaded );
 
 		struct curl_api_t {
 			curl_code_t ( *m_global_init )( long flags );
@@ -87,10 +88,14 @@ namespace p2sr::os {
 				return;
 
 			curl_api_t api{ };
-			const bool resolved = resolve( library, "curl_global_init", api.m_global_init ) && resolve( library, "curl_easy_init", api.m_easy_init ) &&
-			                      resolve( library, "curl_easy_setopt", api.m_easy_setopt ) && resolve( library, "curl_easy_perform", api.m_easy_perform ) &&
-			                      resolve( library, "curl_easy_getinfo", api.m_easy_getinfo ) && resolve( library, "curl_easy_cleanup", api.m_easy_cleanup ) &&
-			                      resolve( library, "curl_easy_strerror", api.m_easy_strerror ) && resolve( library, "curl_slist_append", api.m_slist_append ) &&
+			const bool resolved = resolve( library, "curl_global_init", api.m_global_init ) &&
+			                      resolve( library, "curl_easy_init", api.m_easy_init ) &&
+			                      resolve( library, "curl_easy_setopt", api.m_easy_setopt ) &&
+			                      resolve( library, "curl_easy_perform", api.m_easy_perform ) &&
+			                      resolve( library, "curl_easy_getinfo", api.m_easy_getinfo ) &&
+			                      resolve( library, "curl_easy_cleanup", api.m_easy_cleanup ) &&
+			                      resolve( library, "curl_easy_strerror", api.m_easy_strerror ) &&
+			                      resolve( library, "curl_slist_append", api.m_slist_append ) &&
 			                      resolve( library, "curl_slist_free_all", api.m_slist_free_all );
 			if( !resolved || api.m_global_init( curl_global_default ) != curle_ok ) {
 				dlclose( library );
@@ -185,7 +190,9 @@ namespace p2sr::os {
 				transfer->m_stopped = true;
 				return 1;
 			}
-			if( request.m_progress && downloaded > 0 && !request.m_progress( request.m_progress_context, static_cast< std::uint64_t >( downloaded ), static_cast< std::uint64_t >( download_total ) ) ) {
+			if( request.m_progress && downloaded > 0 &&
+			    !request.m_progress( request.m_progress_context, static_cast< std::uint64_t >( downloaded ),
+			                         static_cast< std::uint64_t >( download_total ) ) ) {
 				transfer->m_stopped = true;
 				return 1;
 			}
@@ -257,7 +264,8 @@ namespace p2sr::os {
 		g_curl.m_easy_getinfo( handle, curlinfo_response_code, &code );
 		response.m_code = static_cast< std::int32_t >( code );
 
-		if( transfer.m_stopped || result == curle_aborted_by_callback || ( result == curle_write_error && transfer.m_stopped ) ) {
+		if( transfer.m_stopped || result == curle_aborted_by_callback ||
+		    ( result == curle_write_error && transfer.m_stopped ) ) {
 			response.m_status = http_status_t::cancelled;
 		} else if( result == curle_operation_timedout ) {
 			response.m_status = http_status_t::timeout;

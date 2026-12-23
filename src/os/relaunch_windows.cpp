@@ -60,9 +60,11 @@ namespace p2sr::os {
 		// out of a job that ends with this process (an updated p2sr.exe's
 		// parent holds one), where the job allows it.
 		PROCESS_INFORMATION process{ };
-		BOOL                started = CreateProcessW( path.c_str( ), command_line.data( ), nullptr, nullptr, FALSE, CREATE_BREAKAWAY_FROM_JOB, nullptr, nullptr, &startup, &process );
+		BOOL                started = CreateProcessW( path.c_str( ), command_line.data( ), nullptr, nullptr, FALSE,
+		                                              CREATE_BREAKAWAY_FROM_JOB, nullptr, nullptr, &startup, &process );
 		if( !started && GetLastError( ) == ERROR_ACCESS_DENIED )
-			started = CreateProcessW( path.c_str( ), command_line.data( ), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &startup, &process );
+			started = CreateProcessW( path.c_str( ), command_line.data( ), nullptr, nullptr, FALSE, 0, nullptr, nullptr,
+			                          &startup, &process );
 		const DWORD error = started ? ERROR_SUCCESS : GetLastError( );
 		SetEnvironmentVariableW( wait_variable, nullptr );
 		if( !started ) {

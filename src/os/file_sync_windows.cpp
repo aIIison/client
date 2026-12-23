@@ -16,7 +16,9 @@ namespace p2sr::os {
 		if( attributes & FILE_ATTRIBUTE_DIRECTORY )
 			return true;
 
-		const HANDLE file = CreateFileW( wide.c_str( ), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr );
+		const HANDLE file = CreateFileW( wide.c_str( ), GENERIC_WRITE,
+		                                 FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+		                                 FILE_ATTRIBUTE_NORMAL, nullptr );
 		if( file == INVALID_HANDLE_VALUE )
 			return false;
 

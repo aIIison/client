@@ -382,26 +382,35 @@ namespace p2sr::vk {
 	};
 
 	// the instance and device functions the layer calls down to.
-	using PFN_vkCreateInstance                     = VkResult( P2SR_STDCALL* )( const void* create_info, const void* allocator, VkInstance* instance );
-	using PFN_vkDestroyInstance                    = void( P2SR_STDCALL* )( VkInstance, const void* allocator );
-	using PFN_vkCreateDevice                       = VkResult( P2SR_STDCALL* )( VkPhysicalDevice, const VkDeviceCreateInfo*, const void* allocator, VkDevice* device );
-	using PFN_vkDestroyDevice                      = void( P2SR_STDCALL* )( VkDevice, const void* allocator );
-	using PFN_vkEnumerateDeviceExtensionProperties = VkResult( P2SR_STDCALL* )( VkPhysicalDevice, const char* layer, std::uint32_t* count, VkExtensionProperties* properties );
-	using PFN_vkGetPhysicalDeviceProperties        = void( P2SR_STDCALL* )( VkPhysicalDevice, void* properties );
-	using PFN_vkEnumeratePhysicalDevices           = VkResult( P2SR_STDCALL* )( VkInstance, std::uint32_t* count, VkPhysicalDevice* devices );
-	using PFN_vkGetPhysicalDeviceFeatures2         = void( P2SR_STDCALL* )( VkPhysicalDevice, void* features );
-	using PFN_vkCreateSwapchainKHR                 = VkResult( P2SR_STDCALL* )( VkDevice, const void* create_info, const void* allocator, VkSwapchainKHR* swapchain );
-	using PFN_vkDestroySwapchainKHR                = void( P2SR_STDCALL* )( VkDevice, VkSwapchainKHR, const void* allocator );
-	using PFN_vkQueuePresentKHR                    = VkResult( P2SR_STDCALL* )( VkQueue, const VkPresentInfoKHR* );
-	using PFN_vkWaitForPresentKHR                  = VkResult( P2SR_STDCALL* )( VkDevice, VkSwapchainKHR, std::uint64_t present_id, std::uint64_t timeout );
-	using PFN_vkCreateSemaphore                    = VkResult( P2SR_STDCALL* )( VkDevice, const VkSemaphoreCreateInfo*, const void* allocator, VkSemaphore* semaphore );
-	using PFN_vkDestroySemaphore                   = void( P2SR_STDCALL* )( VkDevice, VkSemaphore, const void* allocator );
-	using PFN_vkWaitSemaphores                     = VkResult( P2SR_STDCALL* )( VkDevice, const VkSemaphoreWaitInfo*, std::uint64_t timeout );
-	using PFN_vkSetLatencySleepModeNV              = VkResult( P2SR_STDCALL* )( VkDevice, VkSwapchainKHR, const VkLatencySleepModeInfoNV* );
-	using PFN_vkLatencySleepNV                     = VkResult( P2SR_STDCALL* )( VkDevice, VkSwapchainKHR, const VkLatencySleepInfoNV* );
-	using PFN_vkSetLatencyMarkerNV                 = void( P2SR_STDCALL* )( VkDevice, VkSwapchainKHR, const VkSetLatencyMarkerInfoNV* );
-	using PFN_vkGetLatencyTimingsNV                = void( P2SR_STDCALL* )( VkDevice, VkSwapchainKHR, VkGetLatencyMarkerInfoNV* );
-	using PFN_vkAntiLagUpdateAMD                   = void( P2SR_STDCALL* )( VkDevice, const VkAntiLagDataAMD* );
+	using PFN_vkCreateInstance  = VkResult( P2SR_STDCALL* )( const void* create_info, const void* allocator,
+                                                            VkInstance* instance );
+	using PFN_vkDestroyInstance = void( P2SR_STDCALL* )( VkInstance, const void* allocator );
+	using PFN_vkCreateDevice    = VkResult( P2SR_STDCALL* )( VkPhysicalDevice, const VkDeviceCreateInfo*,
+                                                          const void* allocator, VkDevice* device );
+	using PFN_vkDestroyDevice   = void( P2SR_STDCALL* )( VkDevice, const void* allocator );
+	using PFN_vkEnumerateDeviceExtensionProperties = VkResult( P2SR_STDCALL* )(
+	    VkPhysicalDevice, const char* layer, std::uint32_t* count, VkExtensionProperties* properties );
+	using PFN_vkGetPhysicalDeviceProperties = void( P2SR_STDCALL* )( VkPhysicalDevice, void* properties );
+	using PFN_vkEnumeratePhysicalDevices    = VkResult( P2SR_STDCALL* )( VkInstance, std::uint32_t* count,
+                                                                      VkPhysicalDevice* devices );
+	using PFN_vkGetPhysicalDeviceFeatures2  = void( P2SR_STDCALL* )( VkPhysicalDevice, void* features );
+	using PFN_vkCreateSwapchainKHR          = VkResult( P2SR_STDCALL* )( VkDevice, const void* create_info,
+                                                                const void* allocator, VkSwapchainKHR* swapchain );
+	using PFN_vkDestroySwapchainKHR         = void( P2SR_STDCALL* )( VkDevice, VkSwapchainKHR, const void* allocator );
+	using PFN_vkQueuePresentKHR             = VkResult( P2SR_STDCALL* )( VkQueue, const VkPresentInfoKHR* );
+	using PFN_vkWaitForPresentKHR     = VkResult( P2SR_STDCALL* )( VkDevice, VkSwapchainKHR, std::uint64_t present_id,
+                                                               std::uint64_t timeout );
+	using PFN_vkCreateSemaphore       = VkResult( P2SR_STDCALL* )( VkDevice, const VkSemaphoreCreateInfo*,
+                                                             const void* allocator, VkSemaphore* semaphore );
+	using PFN_vkDestroySemaphore      = void( P2SR_STDCALL* )( VkDevice, VkSemaphore, const void* allocator );
+	using PFN_vkWaitSemaphores        = VkResult( P2SR_STDCALL* )( VkDevice, const VkSemaphoreWaitInfo*,
+                                                            std::uint64_t timeout );
+	using PFN_vkSetLatencySleepModeNV = VkResult( P2SR_STDCALL* )( VkDevice, VkSwapchainKHR,
+	                                                               const VkLatencySleepModeInfoNV* );
+	using PFN_vkLatencySleepNV     = VkResult( P2SR_STDCALL* )( VkDevice, VkSwapchainKHR, const VkLatencySleepInfoNV* );
+	using PFN_vkSetLatencyMarkerNV = void( P2SR_STDCALL* )( VkDevice, VkSwapchainKHR, const VkSetLatencyMarkerInfoNV* );
+	using PFN_vkGetLatencyTimingsNV = void( P2SR_STDCALL* )( VkDevice, VkSwapchainKHR, VkGetLatencyMarkerInfoNV* );
+	using PFN_vkAntiLagUpdateAMD    = void( P2SR_STDCALL* )( VkDevice, const VkAntiLagDataAMD* );
 
 	// the extensions, as the specification names them.
 	constexpr const char* nv_low_latency2_name      = "VK_NV_low_latency2";

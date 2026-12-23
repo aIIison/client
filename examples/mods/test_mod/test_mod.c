@@ -45,11 +45,13 @@ static void P2SR_CALL on_event( void* context, p2sr_event_t event, const void* p
 		store_number( "mode", changed->m_mode );
 	} else if( event == P2SR_EVENT_TIMER_START ) {
 		const p2sr_timer_start_event_t* start = (const p2sr_timer_start_event_t*)payload;
-		snprintf( text, sizeof( text ), "%d %s %s %d", (int)start->m_timer, start->m_map, start->m_category, (int)start->m_tick );
+		snprintf( text, sizeof( text ), "%d %s %s %d", (int)start->m_timer, start->m_map, start->m_category,
+		          (int)start->m_tick );
 		g_api->store_set( g_mod, "timer_start", text );
 	} else if( event == P2SR_EVENT_TIMER_SPLIT ) {
 		const p2sr_timer_split_event_t* split = (const p2sr_timer_split_event_t*)payload;
-		snprintf( text, sizeof( text ), "%d %s %d %d %d %d", (int)split->m_timer, split->m_name, (int)split->m_index, (int)split->m_ticks, (int)split->m_segment, (int)split->m_trigger );
+		snprintf( text, sizeof( text ), "%d %s %d %d %d %d", (int)split->m_timer, split->m_name, (int)split->m_index,
+		          (int)split->m_ticks, (int)split->m_segment, (int)split->m_trigger );
 		g_api->store_set( g_mod, "timer_split", text );
 	} else if( event == P2SR_EVENT_TIMER_RESET ) {
 		const p2sr_timer_reset_event_t* reset = (const p2sr_timer_reset_event_t*)payload;

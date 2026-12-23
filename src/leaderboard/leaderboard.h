@@ -124,7 +124,7 @@ namespace p2sr {
 		// is the changelog id.
 		board_request_id_t request_demo( std::int64_t demo_id, leaderboard::source_t source );
 
-		// work of another feature that goes online (the update check, #385)
+		// work of another feature that goes online (the update check)
 		// runs on this worker too, between board requests, so the client has
 		// one network thread. task gets context and a flag that is set when
 		// the worker stops; it should give up soon after. it hands back no
@@ -176,14 +176,17 @@ namespace p2sr {
 		};
 
 		// leaderboard.cpp
-		board_request_id_t queue( board_request_t request, std::string key, leaderboard::source_t source, bool cache_only = false );
+		board_request_id_t queue( board_request_t request, std::string key, leaderboard::source_t source,
+		                          bool cache_only = false );
 		void               run( );
 		board_result_t     process( const job_t& job );
-		void               fetch( const job_t& job, const std::string& cache_key, const std::string& url, std::int64_t ttl, board_result_t& result, leaderboard::source_t source );
-		bool               parse( board_request_t request, leaderboard::source_t source, const std::string& body, board_result_t& result ) const;
-		void               download( const job_t& job, board_result_t& result );
-		std::int64_t       now( ) const;
-		validator_t*       validator( const std::string& key );
+		void         fetch( const job_t& job, const std::string& cache_key, const std::string& url, std::int64_t ttl,
+		                    board_result_t& result, leaderboard::source_t source );
+		bool         parse( board_request_t request, leaderboard::source_t source, const std::string& body,
+		                    board_result_t& result ) const;
+		void         download( const job_t& job, board_result_t& result );
+		std::int64_t now( ) const;
+		validator_t* validator( const std::string& key );
 
 		Config* m_config{ };
 		Store*  m_store{ };

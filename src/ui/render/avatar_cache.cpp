@@ -9,12 +9,9 @@ namespace p2sr {
 
 	AvatarCache::images_t AvatarCache::ui_images( ) noexcept {
 		images_t images{ };
-		images.m_add = []( void*, const char* name, std::int32_t width, std::int32_t height, const std::uint8_t* rgba ) {
-			return add_ui_image( name, width, height, rgba );
-		};
-		images.m_remove = []( void*, const char* name ) {
-			remove_ui_image( name );
-		};
+		images.m_add    = []( void*, const char* name, std::int32_t width, std::int32_t height,
+                           const std::uint8_t* rgba ) { return add_ui_image( name, width, height, rgba ); };
+		images.m_remove = []( void*, const char* name ) { remove_ui_image( name ); };
 		return images;
 	}
 
@@ -75,9 +72,10 @@ namespace p2sr {
 			else
 				rest[ rest_count++ ] = static_cast< std::uint16_t >( at );
 		}
-		std::sort( rest.begin( ), rest.begin( ) + static_cast< std::ptrdiff_t >( rest_count ), [ this ]( std::uint16_t left, std::uint16_t right ) {
-			return m_entries[ left ].m_listed > m_entries[ right ].m_listed;
-		} );
+		std::sort( rest.begin( ), rest.begin( ) + static_cast< std::ptrdiff_t >( rest_count ),
+		           [ this ]( std::uint16_t left, std::uint16_t right ) {
+			           return m_entries[ left ].m_listed > m_entries[ right ].m_listed;
+		           } );
 		for( std::size_t at = 0; at < rest_count; ++at ) {
 			entry_t& entry = m_entries[ rest[ at ] ];
 			if( kept_count < capacity )
@@ -182,7 +180,9 @@ namespace p2sr {
 			return false;
 
 		std::snprintf( entry.m_name, sizeof( entry.m_name ), "avatar-%u", static_cast< unsigned >( ++m_serial ) );
-		if( !m_images.m_add( m_images.m_context, entry.m_name, m_scratch.m_width, m_scratch.m_height, m_scratch.m_rgba ) || !ui_image_source( entry.m_name, entry.m_source, sizeof( entry.m_source ) ) ) {
+		if( !m_images.m_add( m_images.m_context, entry.m_name, m_scratch.m_width, m_scratch.m_height,
+		                     m_scratch.m_rgba ) ||
+		    !ui_image_source( entry.m_name, entry.m_source, sizeof( entry.m_source ) ) ) {
 			entry.m_name[ 0 ] = entry.m_source[ 0 ] = '\0';
 			return false;
 		}

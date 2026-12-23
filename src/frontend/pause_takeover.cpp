@@ -24,7 +24,8 @@ namespace p2sr {
 
 	bool PauseTakeover::supported( ) noexcept {
 		const game::frontend_signatures_t& names = game::portal2_frontend_signatures( );
-		return names.base_mod_panel_on_game_ui_activated && names.base_mod_panel_on_game_ui_activated_prologue && game::portal2_engine_signatures( ).engine_vgui_is_game_ui_visible_slot;
+		return names.base_mod_panel_on_game_ui_activated && names.base_mod_panel_on_game_ui_activated_prologue &&
+		       game::portal2_engine_signatures( ).engine_vgui_is_game_ui_visible_slot;
 	}
 
 	PauseTakeover::~PauseTakeover( ) {
@@ -67,7 +68,7 @@ namespace p2sr {
 	bool PauseTakeover::hook( ) {
 		const game::frontend_signatures_t& names  = game::portal2_frontend_signatures( );
 		const game::engine_signatures_t&   engine = game::portal2_engine_signatures( );
-		m_engine_vgui                             = frontend::find_interface< sdk::IEngineVGui >( engine.engine_module );
+		m_engine_vgui = frontend::find_interface< sdk::IEngineVGui >( engine.engine_module );
 		if( !m_engine_vgui ) {
 			fail( "the engine's VEngineVGui001 wasn't found; the stock pause menu stays" );
 			return false;
@@ -82,7 +83,8 @@ namespace p2sr {
 
 		// the game thread is the only one that runs the function, and it is
 		// this one, so the original is in place before the next call.
-		if( !m_detour.install( activated.as< void* >( ), names.base_mod_panel_on_game_ui_activated_prologue, reinterpret_cast< void* >( &OnGameUIActivated ) ) ) {
+		if( !m_detour.install( activated.as< void* >( ), names.base_mod_panel_on_game_ui_activated_prologue,
+		                       reinterpret_cast< void* >( &OnGameUIActivated ) ) ) {
 			fail( "CBaseModPanel::OnGameUIActivated couldn't be hooked; the stock pause menu stays" );
 			return false;
 		}
@@ -99,7 +101,7 @@ namespace p2sr {
 	}
 
 	// GCC: RunFrame calls the activation body for a delayed activation; that
-	// call goes through the same decision as the detoured function (#273).
+	// call goes through the same decision as the detoured function.
 	// nothing to do where the signature is null.
 	bool PauseTakeover::hook_delayed( const Address& activated ) {
 		const game::frontend_signatures_t& names = game::portal2_frontend_signatures( );
@@ -111,7 +113,8 @@ namespace p2sr {
 		const Address call = site ? site.add( names.xref_base_mod_panel_delayed_call ) : Address{ };
 		const Address body = activated.add( names.base_mod_panel_body_jump ).jump_target( );
 		if( !call || !body || call.call_target( ) != body ) {
-			fail( "CBaseModPanel::RunFrame's delayed activation wasn't found in the client module; the stock pause menu stays" );
+			fail( "CBaseModPanel::RunFrame's delayed activation wasn't found in the client module; the stock pause "
+			      "menu stays" );
 			return false;
 		}
 

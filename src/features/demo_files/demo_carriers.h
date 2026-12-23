@@ -7,8 +7,8 @@
 #include <string>
 #include <vector>
 
-// the light bridges and funnels a coop run's robots used (#1499,
-// docs/re/demo_carriers.md): a robot uses a bridge on a tick its
+// the light bridges and funnels a coop run's robots used
+// (docs/re/demo_carriers.md): a robot uses a bridge on a tick its
 // m_hGroundEntity is a CProjectedWallEntity, and a funnel on a tick its
 // m_hTractorBeam is the CTrigger_TractorBeam a CProjectedTractorBeamEntity
 // names in m_hTractorBeamTrigger. each projected stretch's m_hSourcePortal is
@@ -46,11 +46,13 @@ namespace p2sr::demos {
 	// a demo's uses, by tick: each robot's while the demo had it in view;
 	// and every bridge's boxes, by tick. false when the demo's entities can't
 	// be read to the end (out and boxes then hold those read before).
-	bool read_carriers( const std::uint8_t* bytes, std::size_t size, std::vector< carrier_use_t >& out, std::vector< bridge_box_t >& boxes );
+	bool read_carriers( const std::uint8_t* bytes, std::size_t size, std::vector< carrier_use_t >& out,
+	                    std::vector< bridge_box_t >& boxes );
 
 	// one robot's uses (player 1 or 2) from another demo of the same run
 	// replace that robot's in uses: its own demo always has it in view.
-	void take_carriers( std::vector< carrier_use_t >& uses, const std::vector< carrier_use_t >& other, std::int32_t player );
+	void take_carriers( std::vector< carrier_use_t >& uses, const std::vector< carrier_use_t >& other,
+	                    std::int32_t player );
 
 	// a carrier's kind as a word: bridge, funnel.
 	const char* carrier_kind_name( carrier_kind_t kind ) noexcept;

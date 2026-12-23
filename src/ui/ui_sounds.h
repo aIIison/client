@@ -10,7 +10,7 @@ namespace Rml {
 	class EventListener;
 }
 
-// the menus' sounds (#584): every screen sounds the same because the shared
+// the menus' sounds: every screen sounds the same because the shared
 // components make them, not the screens. a listener on the UI's RmlUi
 // context hears hovers and clicks on any element with a click action, the
 // UI backend adds screens opening and closing and toasts, and the game
@@ -92,9 +92,7 @@ namespace p2sr {
 		}
 
 		void set_volume( float volume ) noexcept {
-			m_volume.store( volume < 0.0f ? 0.0f : volume > 1.0f ? 1.0f
-			                                                     : volume,
-			                std::memory_order_relaxed );
+			m_volume.store( volume < 0.0f ? 0.0f : volume > 1.0f ? 1.0f : volume, std::memory_order_relaxed );
 		}
 
 		float volume( ) const noexcept {

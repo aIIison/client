@@ -40,7 +40,8 @@ namespace p2sr::viewsnaps {
 				++line;
 
 				std::string current = text.substr( start, end - start );
-				while( !current.empty( ) && ( current.back( ) == '\r' || current.back( ) == ' ' || current.back( ) == '\t' ) )
+				while( !current.empty( ) &&
+				       ( current.back( ) == '\r' || current.back( ) == ' ' || current.back( ) == '\t' ) )
 					current.pop_back( );
 				const std::size_t first = current.find_first_not_of( " \t" );
 				if( first != std::string::npos && current.compare( first, 2, "//" ) == 0 && blank ) {
@@ -64,14 +65,16 @@ namespace p2sr::viewsnaps {
 				const std::string                 word  = lowercase( words[ 0 ] );
 				if( word == "viewsnap" && words.size( ) >= 5 ) {
 					step.m_kind = snap_kind_t::snap;
-					if( !number( words[ 1 ], step.m_from_pitch ) || !number( words[ 2 ], step.m_from_yaw ) || !number( words[ 3 ], step.m_to_pitch ) || !number( words[ 4 ], step.m_to_yaw ) )
+					if( !number( words[ 1 ], step.m_from_pitch ) || !number( words[ 2 ], step.m_from_yaw ) ||
+					    !number( words[ 3 ], step.m_to_pitch ) || !number( words[ 4 ], step.m_to_yaw ) )
 						return false;
 					// viewsnap ... [minisnap=0] [minisnap_size=2]: a mini-snap, its
 					// size the most pitch a count turns.
 					float mini{ };
 					if( words.size( ) >= 6 && number( words[ 5 ], mini ) && mini == 1.0f )
 						step.m_kind = snap_kind_t::mini;
-					if( step.m_kind == snap_kind_t::mini && words.size( ) >= 7 && ( !number( words[ 6 ], step.m_turn ) || step.m_turn <= 0.0f ) )
+					if( step.m_kind == snap_kind_t::mini && words.size( ) >= 7 &&
+					    ( !number( words[ 6 ], step.m_turn ) || step.m_turn <= 0.0f ) )
 						return false;
 					// an axis the snap doesn't turn is locked, as srconfigs holds it
 					// (sensitivity 0, which the game makes 0.0001, or m_yaw 0). Its
@@ -96,17 +99,20 @@ namespace p2sr::viewsnaps {
 					// Settings rows', as for every snap.
 					float divider{ };
 					step.m_kind = snap_kind_t::fixed;
-					if( !number( words[ 1 ], step.m_to_pitch ) || !number( words[ 2 ], step.m_to_yaw ) || step.m_to_pitch < 0.0f || step.m_to_yaw < 0.0f )
+					if( !number( words[ 1 ], step.m_to_pitch ) || !number( words[ 2 ], step.m_to_yaw ) ||
+					    step.m_to_pitch < 0.0f || step.m_to_yaw < 0.0f )
 						return false;
 					if( words.size( ) >= 4 && ( !number( words[ 3 ], divider ) || divider < 1.0f || divider > 1e9f ) )
 						return false;
 					found = true;
-				} else if( word == "sar_expand" && words.size( ) >= 4 && equal_without_case( words[ 1 ], "set_sens" ) ) {
+				} else if( word == "sar_expand" && words.size( ) >= 4 &&
+				           equal_without_case( words[ 1 ], "set_sens" ) ) {
 					// sar_expand set_sens 0.0001 <m_yaw> $$__tmp, the divider worked
 					// out from the player's sensitivity: sens_horiz_only_snap by hand.
 					float sensitivity{ };
 					float yaw{ };
-					if( !number( words[ 2 ], sensitivity ) || !number( words[ 3 ], yaw ) || sensitivity != held_sensitivity || yaw <= 0.0f )
+					if( !number( words[ 2 ], sensitivity ) || !number( words[ 3 ], yaw ) ||
+					    sensitivity != held_sensitivity || yaw <= 0.0f )
 						return false;
 					step.m_kind = snap_kind_t::turn;
 					step.m_turn = sensitivity * yaw;
@@ -124,7 +130,8 @@ namespace p2sr::viewsnaps {
 			sar_import::condition_node_t node;
 			if( !sar_import::parse_condition( text, node ) )
 				return false;
-			if( node.m_kind == sar_import::condition_node_t::kind_t::test && node.m_name.size( ) > 1 && node.m_name[ 0 ] == '?' ) {
+			if( node.m_kind == sar_import::condition_node_t::kind_t::test && node.m_name.size( ) > 1 &&
+			    node.m_name[ 0 ] == '?' ) {
 				route.m_choice  = node.m_name.substr( 1 );
 				route.m_variant = node.m_value;
 				return true;
@@ -145,8 +152,9 @@ namespace p2sr::viewsnaps {
 		}
 
 		bool same_place( const snap_route_t& left, const snap_route_t& right ) {
-			return left.m_places.m_where == right.m_places.m_where && left.m_places.m_maps == right.m_places.m_maps && left.m_category == right.m_category &&
-			       left.m_not_category == right.m_not_category && left.m_choice == right.m_choice && left.m_variant == right.m_variant;
+			return left.m_places.m_where == right.m_places.m_where && left.m_places.m_maps == right.m_places.m_maps &&
+			       left.m_category == right.m_category && left.m_not_category == right.m_not_category &&
+			       left.m_choice == right.m_choice && left.m_variant == right.m_variant;
 		}
 	}
 
@@ -202,7 +210,8 @@ namespace p2sr::viewsnaps {
 			} else {
 				for( const cfg_command_t& inner : split_cfg( cfg_body( words, at ) ) ) {
 					const std::vector< std::string >& line = inner.m_words;
-					if( line.size( ) >= 3 && equal_without_case( line[ 0 ], "svar_set" ) && equal_without_case( line[ 1 ], "__viewsnap_on_load" ) && line[ 2 ] == "0" )
+					if( line.size( ) >= 3 && equal_without_case( line[ 0 ], "svar_set" ) &&
+					    equal_without_case( line[ 1 ], "__viewsnap_on_load" ) && line[ 2 ] == "0" )
 						manual = true;
 					else if( line.size( ) >= 2 && equal_without_case( line[ 0 ], "__viewsnap_toast" ) )
 						intro = joined( line, 1 );
@@ -248,7 +257,9 @@ namespace p2sr::viewsnaps {
 	}
 
 	std::string srconfigs_credit( const std::string& commit ) {
-		return "Converted from srconfigs' viewsnap.cfg (https://github.com/p2sr/srconfigs, commit " + commit.substr( 0, 7 ) +
-		       ") by tools/viewsnaps_import. srconfigs is released under the Unlicense; thanks to its authors and the runners who found these snaps.";
+		return "Converted from srconfigs' viewsnap.cfg (https://github.com/p2sr/srconfigs, commit " +
+		       commit.substr( 0, 7 ) +
+		       ") by tools/viewsnaps_import. srconfigs is released under the Unlicense; thanks to its authors and the "
+		       "runners who found these snaps.";
 	}
 }

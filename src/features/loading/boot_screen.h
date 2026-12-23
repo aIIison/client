@@ -6,7 +6,7 @@
 
 #include <cstdint>
 
-// the client's boot screen (#1226): from the first frame the UI can draw
+// the client's boot screen: from the first frame the UI can draw
 // until the main menu (or the screen or map a restart goes back to) is
 // ready, the client's mark and one progress bar, driven by the engine's
 // own start-up stages (frontend/startup_stages.h). before the engine runs
@@ -18,7 +18,7 @@
 // is up takes over from it. once closed it has no listener and costs
 // nothing. everything on the game thread.
 //
-// a restart (#1226) is one screen too: the game it replaces fades into the
+// a restart is one screen too: the game it replaces fades into the
 // switching screen (the same look with a caption, SwitchingScreen), whose
 // last frame p2sr.exe's cover window shows over the game's place while one
 // game closes and the next starts; this game's boot screen opens with the
@@ -33,7 +33,7 @@ namespace p2sr::loading {
 	std::int32_t boot_stage_percent( const char* stage, std::int32_t previous ) noexcept;
 
 	// the percentage after percent: the next listed stage's, then
-	// first_frame_percent, then ready_percent. where the bar heads (#1240).
+	// first_frame_percent, then ready_percent. where the bar heads.
 	std::int32_t next_boot_percent( std::int32_t percent ) noexcept;
 
 	// the bar at the engine's first frame, and once the menu is ready.
@@ -79,7 +79,7 @@ namespace p2sr::loading {
 			// the boot screen closed, with how long it showed. may be null.
 			void ( *m_closed )( void* context, std::int64_t shown_us );
 
-			// a restart's cover window (#1226): its bar in percent, which
+			// a restart's cover window: its bar in percent, which
 			// stops moving from then on, or negative when there is none;
 			// and closing it, once this screen's first frame is surely on
 			// screen (its second present).
@@ -120,7 +120,7 @@ namespace p2sr::loading {
 			return m_progress;
 		}
 
-		// the bar as shown: a restart's cover's (#1226) and on from there.
+		// the bar as shown: a restart's cover's and on from there.
 		float bar( ) const noexcept {
 			return m_bar;
 		}
@@ -163,7 +163,7 @@ namespace p2sr::loading {
 		bool         m_cover_open{ };
 	};
 
-	// a restart's last frames in the game it replaces (#1226): the boot
+	// a restart's last frames in the game it replaces: the boot
 	// screen's look with the caption and the bar at switching_percent,
 	// faded in over a still of the game. once that is all on screen, ready
 	// says so and the client takes the picture the cover window shows and

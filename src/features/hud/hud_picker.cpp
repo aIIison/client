@@ -91,7 +91,8 @@ namespace p2sr::hud {
 
 	void ElementPicker::scroll( std::int32_t rows ) {
 		if( rows < 0 )
-			scroll_to( m_first > static_cast< std::size_t >( -rows ) ? m_first - static_cast< std::size_t >( -rows ) : 0 );
+			scroll_to( m_first > static_cast< std::size_t >( -rows ) ? m_first - static_cast< std::size_t >( -rows )
+			                                                         : 0 );
 		else
 			scroll_to( m_first + static_cast< std::size_t >( rows ) );
 	}

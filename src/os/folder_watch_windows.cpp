@@ -11,7 +11,8 @@ namespace p2sr::os {
 	namespace {
 		// what counts as a change: names (made, renamed, deleted), writes and
 		// sizes. last access is left out, so reading a modpack never counts.
-		constexpr DWORD change_filter = FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_DIR_NAME | FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE_SIZE;
+		constexpr DWORD change_filter = FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_DIR_NAME |
+		                                FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE_SIZE;
 
 		// one folder: its handle, the read in flight and where it writes.
 		struct folder_t {
@@ -23,7 +24,8 @@ namespace p2sr::os {
 			DWORD m_buffer[ 1024 ];
 
 			bool read( ) noexcept {
-				m_pending = ReadDirectoryChangesW( m_handle, m_buffer, sizeof( m_buffer ), TRUE, change_filter, nullptr, &m_overlapped, nullptr ) != FALSE;
+				m_pending = ReadDirectoryChangesW( m_handle, m_buffer, sizeof( m_buffer ), TRUE, change_filter, nullptr,
+				                                   &m_overlapped, nullptr ) != FALSE;
 				return m_pending;
 			}
 		};
@@ -96,8 +98,9 @@ namespace p2sr::os {
 				break;
 
 			auto folder      = std::make_unique< folder_t >( );
-			folder->m_handle = CreateFileW( to_wide_path( path ).c_str( ), FILE_LIST_DIRECTORY, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
-			                                FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OVERLAPPED, nullptr );
+			folder->m_handle = CreateFileW( to_wide_path( path ).c_str( ), FILE_LIST_DIRECTORY,
+			                                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+			                                OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OVERLAPPED, nullptr );
 			if( folder->m_handle == INVALID_HANDLE_VALUE )
 				continue;
 
@@ -114,9 +117,7 @@ namespace p2sr::os {
 			return false;
 
 		impl_t* running = impl.get( );
-		impl->m_thread  = std::thread{ [ running ] {
-            running->run( );
-        } };
+		impl->m_thread  = std::thread{ [ running ] { running->run( ); } };
 		m_impl          = std::move( impl );
 		return true;
 	}

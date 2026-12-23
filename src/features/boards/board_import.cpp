@@ -23,9 +23,8 @@ namespace p2sr::boards {
 
 			const char*        map   = cm_maps[ static_cast< std::size_t >( index ) ].m_file;
 			const std::int32_t ticks = ticks_from_centiseconds( score.m_score, default_interval_per_tick );
-			const auto         known = std::find_if( out.begin( ), out.end( ), [ & ]( const board_pb_t& pb ) {
-                return std::strcmp( pb.m_map, map ) == 0;
-            } );
+			const auto         known = std::find_if(
+                out.begin( ), out.end( ), [ & ]( const board_pb_t& pb ) { return std::strcmp( pb.m_map, map ) == 0; } );
 			if( known != out.end( ) ) {
 				known->m_ticks = std::min( known->m_ticks, ticks );
 				continue;
@@ -39,7 +38,8 @@ namespace p2sr::boards {
 		}
 	}
 
-	void import_history( const char* map, const std::vector< leaderboard::change_t >& changes, std::vector< pb_t >& out ) {
+	void import_history( const char* map, const std::vector< leaderboard::change_t >& changes,
+	                     std::vector< pb_t >& out ) {
 		const char* id = map ? board_map_id( map ) : nullptr;
 		if( !id )
 			return;
@@ -57,21 +57,24 @@ namespace p2sr::boards {
 			copy_text( pb.m_map, map );
 			copy_text( pb.m_category, timer::cm_category );
 			pb.m_ticks          = ticks_from_centiseconds( runs[ index ]->m_score, default_interval_per_tick );
-			pb.m_previous_ticks = index + 1 < runs.size( ) ? ticks_from_centiseconds( runs[ index + 1 ]->m_score, default_interval_per_tick ) : no_time;
+			pb.m_previous_ticks = index + 1 < runs.size( )
+			                          ? ticks_from_centiseconds( runs[ index + 1 ]->m_score, default_interval_per_tick )
+			                          : no_time;
 			pb.m_set_at         = leaderboard::timestamp_seconds( runs[ index ]->m_timestamp );
 			pb.m_board          = true;
 			out.push_back( pb );
 		}
 	}
 
-	void import_golds( const triggers::trigger_set_t& set, const char* map, const leaderboard::segment_t* segments, std::size_t count, std::vector< board_gold_t >& golds ) {
+	void import_golds( const triggers::trigger_set_t& set, const char* map, const leaderboard::segment_t* segments,
+	                   std::size_t count, std::vector< board_gold_t >& golds ) {
 		if( !map || !segments || count == 0 )
 			return;
 
 		// a segment is the time from the split before, as the store's golds
 		// count it for a run played here.
 		std::array< split_t, max_store_splits > splits{ };
-		const std::size_t                       matched = match_segments( set, segments, count, splits.data( ), max_store_splits );
+		const std::size_t matched = match_segments( set, segments, count, splits.data( ), max_store_splits );
 		if( matched == 0 )
 			return;
 
@@ -84,7 +87,7 @@ namespace p2sr::boards {
 		finish.m_ticks = static_cast< std::int32_t >( total );
 
 		std::array< split_t, max_run_segments > bests{ };
-		const std::size_t                       best_count = run_segments( splits.data( ), matched, finish, bests.data( ), bests.size( ) );
+		const std::size_t best_count = run_segments( splits.data( ), matched, finish, bests.data( ), bests.size( ) );
 		for( std::size_t index = 0; index < best_count; ++index ) {
 			const split_t& split = bests[ index ];
 			const auto     gold  = std::find_if( golds.begin( ), golds.end( ), [ & ]( const board_gold_t& known ) {
@@ -102,12 +105,14 @@ namespace p2sr::boards {
 		}
 	}
 
-	void format_import_summary( std::size_t pbs, std::size_t golds, std::size_t history, char* buffer, std::size_t size ) noexcept {
+	void format_import_summary( std::size_t pbs, std::size_t golds, std::size_t history, char* buffer,
+	                            std::size_t size ) noexcept {
 		if( !buffer || size == 0 )
 			return;
 
-		std::snprintf( buffer, size, "Imported from the boards: %u %s, %u %s and %u %s", static_cast< unsigned >( pbs ), pbs == 1 ? "PB" : "PBs", static_cast< unsigned >( golds ),
-		               golds == 1 ? "gold" : "golds", static_cast< unsigned >( history ), history == 1 ? "PB history entry" : "PB history entries" );
+		std::snprintf( buffer, size, "Imported from the boards: %u %s, %u %s and %u %s", static_cast< unsigned >( pbs ),
+		               pbs == 1 ? "PB" : "PBs", static_cast< unsigned >( golds ), golds == 1 ? "gold" : "golds",
+		               static_cast< unsigned >( history ), history == 1 ? "PB history entry" : "PB history entries" );
 	}
 
 	BoardImport::~BoardImport( ) {
@@ -143,7 +148,8 @@ namespace p2sr::boards {
 			m_loader = std::thread{ [ this ] {
 				std::string error;
 				for( std::size_t index = 0; index < cm_map_count; ++index ) {
-					if( !triggers::load_for_map( m_user_data.c_str( ), cm_maps[ index ].m_file, m_sets[ index ], error ) )
+					if( !triggers::load_for_map( m_user_data.c_str( ), cm_maps[ index ].m_file, m_sets[ index ],
+					                             error ) )
 						m_sets[ index ] = { };
 				}
 				m_sets_ready.store( true, std::memory_order_release );
@@ -210,7 +216,8 @@ namespace p2sr::boards {
 			return;
 		case phase_t::segments: {
 			const std::size_t map = m_maps[ m_map_cursor ];
-			import_golds( m_sets[ map ], cm_maps[ map ].m_file, result.m_segments.data( ), result.m_segments.size( ), m_golds );
+			import_golds( m_sets[ map ], cm_maps[ map ].m_file, result.m_segments.data( ), result.m_segments.size( ),
+			              m_golds );
 			if( ++m_change_cursor >= m_changes.size( ) )
 				next_chamber( );
 			return;
@@ -236,7 +243,8 @@ namespace p2sr::boards {
 		}
 
 		if( m_phase == phase_t::write ) {
-			store.import_board( timer::cm_category, m_pbs.data( ), m_pbs.size( ), m_history.data( ), m_history.size( ), m_golds.data( ), m_golds.size( ) );
+			store.import_board( timer::cm_category, m_pbs.data( ), m_pbs.size( ), m_history.data( ), m_history.size( ),
+			                    m_golds.data( ), m_golds.size( ) );
 			m_state = import_state_t::done;
 			stop_loader( );
 			return m_state;
@@ -250,7 +258,8 @@ namespace p2sr::boards {
 			m_request = leaderboard.request_scores( m_profile.c_str( ) );
 			break;
 		case phase_t::changelog:
-			m_request = leaderboard.request_changelog( m_profile.c_str( ), board_map_id( cm_maps[ m_maps[ m_map_cursor ] ].m_file ) );
+			m_request = leaderboard.request_changelog( m_profile.c_str( ),
+			                                           board_map_id( cm_maps[ m_maps[ m_map_cursor ] ].m_file ) );
 			break;
 		default:
 			m_request = leaderboard.request_segments( m_changes[ m_change_cursor ].m_id );

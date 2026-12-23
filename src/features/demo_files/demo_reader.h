@@ -85,7 +85,8 @@ namespace p2sr::demos {
 	// checksum, and the client's, come after it. false for a file that ends
 	// inside a frame or holds an unknown command.
 	template < typename visit_t >
-	bool walk_frames( const std::uint8_t* bytes, std::size_t size, std::size_t offset, bool past_stop, visit_t&& visit ) {
+	bool walk_frames( const std::uint8_t* bytes, std::size_t size, std::size_t offset, bool past_stop,
+	                  visit_t&& visit ) {
 		reader_t reader{ bytes, size, offset };
 		while( reader.m_offset < reader.m_size ) {
 			frame_t frame{ };
@@ -97,8 +98,8 @@ namespace p2sr::demos {
 			case command_signon:
 			case command_packet:
 				frame.m_info = bytes + reader.m_offset;
-				if( !reader.skip( command_info_bytes * command_infos ) || !reader.skip( 4 ) || !reader.read( frame.m_acknowledged ) ||
-				    !reader.read_body( frame.m_body, frame.m_body_size ) )
+				if( !reader.skip( command_info_bytes * command_infos ) || !reader.skip( 4 ) ||
+				    !reader.read( frame.m_acknowledged ) || !reader.read_body( frame.m_body, frame.m_body_size ) )
 					return false;
 				break;
 			case command_sync_tick:

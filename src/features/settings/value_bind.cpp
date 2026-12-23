@@ -21,20 +21,34 @@ namespace p2sr::settings {
 		m_ui    = &ui;
 		m_model = model;
 
-		return ui.bind_toggle( model, "value_shown", &m_shown ) && ui.bind_text( model, "value_label", m_label, sizeof( m_label ) ) &&
-		       ui.bind_text( model, "value_first", m_values[ 0 ], sizeof( m_values[ 0 ] ) ) && ui.bind_text( model, "value_second", m_values[ 1 ], sizeof( m_values[ 1 ] ) ) &&
-		       ui.bind_text( model, "value_note", m_note, sizeof( m_note ) ) && ui.bind_integer( model, "value_kind", &m_kind_index ) &&
+		return ui.bind_toggle( model, "value_shown", &m_shown ) &&
+		       ui.bind_text( model, "value_label", m_label, sizeof( m_label ) ) &&
+		       ui.bind_text( model, "value_first", m_values[ 0 ], sizeof( m_values[ 0 ] ) ) &&
+		       ui.bind_text( model, "value_second", m_values[ 1 ], sizeof( m_values[ 1 ] ) ) &&
+		       ui.bind_text( model, "value_note", m_note, sizeof( m_note ) ) &&
+		       ui.bind_integer( model, "value_kind", &m_kind_index ) &&
 		       ui.bind_event(
-		           model, "value_set", []( void* context, const char* const* arguments, std::size_t count ) {
+		           model, "value_set",
+		           []( void* context, const char* const* arguments, std::size_t count ) {
 			           std::int32_t which{ };
 			           if( argument_number( arguments, count, which ) && count > 1 )
 				           bar_of( context ).set( which, arguments[ 1 ] );
 		           },
 		           this ) &&
-		       ui.bind_event( model, "value_pick", []( void* context, const char* const* arguments, std::size_t count ) {
+		       ui.bind_event(
+		           model, "value_pick",
+		           []( void* context, const char* const* arguments, std::size_t count ) {
 			           std::int32_t kind{ };
 			           if( argument_number( arguments, count, kind ) )
-				           bar_of( context ).pick( kind ); }, this ) && ui.bind_event( model, "value_key", []( void* context, const char* const*, std::size_t ) { bar_of( context ).choose_key( ); }, this ) && ui.bind_event( model, "value_close", []( void* context, const char* const*, std::size_t ) { bar_of( context ).close( ); }, this );
+				           bar_of( context ).pick( kind );
+		           },
+		           this ) &&
+		       ui.bind_event(
+		           model, "value_key",
+		           []( void* context, const char* const*, std::size_t ) { bar_of( context ).choose_key( ); }, this ) &&
+		       ui.bind_event(
+		           model, "value_close",
+		           []( void* context, const char* const*, std::size_t ) { bar_of( context ).close( ); }, this );
 	}
 
 	void ValueBind::open( const value_row_t& row, bind_kind_t kind ) {
@@ -50,7 +64,8 @@ namespace p2sr::settings {
 		copy_text( m_label, row.m_label );
 		copy_text( m_values[ 0 ], value_text( row.m_value ) );
 		m_values[ 1 ][ 0 ] = '\0';
-		std::snprintf( m_note, sizeof( m_note ), "%s to %s", value_text( m_minimum ).c_str( ), value_text( m_maximum ).c_str( ) );
+		std::snprintf( m_note, sizeof( m_note ), "%s to %s", value_text( m_minimum ).c_str( ),
+		               value_text( m_maximum ).c_str( ) );
 		publish( );
 	}
 
@@ -86,7 +101,8 @@ namespace p2sr::settings {
 		value_pair_t pair{ m_name, 0.0, 0.0 };
 		if( !m_shown )
 			return;
-		if( !parse_decimal( m_values[ 0 ], pair.m_first ) || !parse_decimal( m_values[ 1 ], pair.m_second ) || pair.m_first == pair.m_second ) {
+		if( !parse_decimal( m_values[ 0 ], pair.m_first ) || !parse_decimal( m_values[ 1 ], pair.m_second ) ||
+		    pair.m_first == pair.m_second ) {
 			copy_text( m_note, "Type two different values" );
 			publish( );
 			return;
@@ -102,7 +118,8 @@ namespace p2sr::settings {
 		if( !m_ui || m_model == invalid_model )
 			return;
 
-		for( const char* name : { "value_shown", "value_label", "value_first", "value_second", "value_note", "value_kind" } )
+		for( const char* name :
+		     { "value_shown", "value_label", "value_first", "value_second", "value_note", "value_kind" } )
 			m_ui->dirty( m_model, name );
 	}
 }

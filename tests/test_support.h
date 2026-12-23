@@ -31,7 +31,9 @@ namespace p2sr::tests {
 			static std::atomic_uint counter{ };
 			std::error_code         error;
 			const auto              stamp = std::chrono::steady_clock::now( ).time_since_epoch( ).count( );
-			m_path                        = std::filesystem::temp_directory_path( error ) / ( "p2sr_test_" + std::string{ name } + "_" + std::to_string( stamp ) + "_" + std::to_string( ++counter ) );
+			m_path                        = std::filesystem::temp_directory_path( error ) /
+			         ( "p2sr_test_" + std::string{ name } + "_" + std::to_string( stamp ) + "_" +
+			           std::to_string( ++counter ) );
 			std::filesystem::create_directories( m_path, error );
 			m_text = m_path.u8string( );
 		}
@@ -53,7 +55,8 @@ namespace p2sr::tests {
 		std::size_t count( const char* prefix ) const {
 			std::size_t     found{ };
 			std::error_code error;
-			for( const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator{ m_path, error } ) {
+			for( const std::filesystem::directory_entry& entry :
+			     std::filesystem::directory_iterator{ m_path, error } ) {
 				if( entry.path( ).filename( ).u8string( ).rfind( prefix, 0 ) == 0 )
 					++found;
 			}
@@ -85,7 +88,8 @@ namespace p2sr::tests {
 		sqlite3*      database{ };
 		sqlite3_stmt* statement{ };
 		std::int64_t  value = -1;
-		if( sqlite3_open_v2( path.c_str( ), &database, SQLITE_OPEN_READONLY, nullptr ) == SQLITE_OK && sqlite3_prepare_v2( database, sql, -1, &statement, nullptr ) == SQLITE_OK &&
+		if( sqlite3_open_v2( path.c_str( ), &database, SQLITE_OPEN_READONLY, nullptr ) == SQLITE_OK &&
+		    sqlite3_prepare_v2( database, sql, -1, &statement, nullptr ) == SQLITE_OK &&
 		    sqlite3_step( statement ) == SQLITE_ROW )
 			value = sqlite3_column_int64( statement, 0 );
 		sqlite3_finalize( statement );

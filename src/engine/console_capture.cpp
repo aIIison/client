@@ -49,11 +49,14 @@ namespace p2sr {
 		m_cvar = nullptr;
 	}
 
-	void P2SR_THISCALL_HOOK ConsoleCapture::ColorPrint( display_t* self P2SR_EDX, const std::uint8_t* color, const char* text ) {
+	void P2SR_THISCALL_HOOK ConsoleCapture::ColorPrint( display_t* self P2SR_EDX, const std::uint8_t* color,
+	                                                    const char* text ) {
 		if( !self || !self->m_owner->m_log )
 			return;
 
-		const std::uint32_t rgb = color ? ( static_cast< std::uint32_t >( color[ 0 ] ) << 16 ) | ( static_cast< std::uint32_t >( color[ 1 ] ) << 8 ) | color[ 2 ] : 0;
+		const std::uint32_t rgb = color ? ( static_cast< std::uint32_t >( color[ 0 ] ) << 16 ) |
+		                                      ( static_cast< std::uint32_t >( color[ 1 ] ) << 8 ) | color[ 2 ]
+		                                : 0;
 		// a missing or fully transparent colour is the console's own.
 		const bool colored = color && color[ 3 ] != 0;
 		self->m_owner->m_log->append( colored ? console_kind_t::colored : console_kind_t::normal, rgb, text );
@@ -79,7 +82,8 @@ namespace p2sr {
 			return false;
 
 		std::size_t count{ };
-		for( const con_command_base_t* command = cvar->m_pConCommandList( ); command && count < max_commands; command = command->m_next, ++count ) {
+		for( const con_command_base_t* command = cvar->m_pConCommandList( ); command && count < max_commands;
+		     command                           = command->m_next, ++count ) {
 			if( command->m_name && command->m_name[ 0 ] )
 				visit( context, command->m_name, command->m_help ? command->m_help : "", command->m_flags );
 		}
@@ -87,7 +91,8 @@ namespace p2sr {
 		return true;
 	}
 
-	bool visit_command_arguments( sdk::ICvar* cvar, const char* line, console_argument_visit_fn_t visit, void* context ) {
+	bool visit_command_arguments( sdk::ICvar* cvar, const char* line, console_argument_visit_fn_t visit,
+	                              void* context ) {
 		if( !cvar || !cvar->valid( ) || !line || !visit )
 			return false;
 
@@ -107,8 +112,8 @@ namespace p2sr {
 		if( cvar->FindVar( name ) )
 			return false;
 		const auto* command = static_cast< const con_command_t* >( cvar->FindCommand( name ) );
-		if( !command || ( command->m_callback_flags & con_command_t::has_completion ) == 0 || ( command->m_callback_flags & con_command_t::callback_interface ) != 0 ||
-		    !command->m_completion_callback )
+		if( !command || ( command->m_callback_flags & con_command_t::has_completion ) == 0 ||
+		    ( command->m_callback_flags & con_command_t::callback_interface ) != 0 || !command->m_completion_callback )
 			return false;
 
 		char      lines[ con_command_t::completion_max_items ][ con_command_t::completion_item_length ]{ };

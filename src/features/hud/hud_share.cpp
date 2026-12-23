@@ -40,10 +40,12 @@ namespace p2sr::hud {
 				continue;
 
 			const std::size_t space = line.find( ' ' );
-			shared_element_t  element{ line.substr( 0, space ), space == std::string::npos ? std::string{ } : line.substr( space + 1 ) };
+			shared_element_t  element{ line.substr( 0, space ),
+                                      space == std::string::npos ? std::string{ } : line.substr( space + 1 ) };
 			placement_t       placement{ };
 			option_values_t   values{ };
-			if( !valid_identifier( element.m_id, 1, 32 ) || !parse_setting( element.m_setting.c_str( ), { }, placement, values ) ) {
+			if( !valid_identifier( element.m_id, 1, 32 ) ||
+			    !parse_setting( element.m_setting.c_str( ), { }, placement, values ) ) {
 				error = "line " + std::to_string( line_number ) + " isn't an element's place";
 				return false;
 			}
@@ -72,7 +74,9 @@ namespace p2sr::hud {
 		shared_layout_t shared{ name, {} };
 		for( std::size_t index = 0; index < registry.count( ); ++index ) {
 			const hud_element_t* element = registry.element( index );
-			shared.m_elements.push_back( { element->m_id, format_setting( registry.placement( index, layout ), registry.options( index ), registry.values( index, layout ) ) } );
+			shared.m_elements.push_back(
+			    { element->m_id, format_setting( registry.placement( index, layout ), registry.options( index ),
+			                                     registry.values( index, layout ) ) } );
 		}
 
 		return shared;
@@ -97,7 +101,7 @@ namespace p2sr::hud {
 			option_values_t values    = registry.values( index, layout );
 			if( !parse_setting( element.m_setting.c_str( ), registry.options( index ), placement, values ) )
 				continue;
-			// Run mode never shows a practice-only element (#615).
+			// Run mode never shows a practice-only element.
 			if( placement.m_visible && registry.element( index )->m_practice_only && layout != layout_id_t::practice ) {
 				placement.m_visible = false;
 				++result.m_held;

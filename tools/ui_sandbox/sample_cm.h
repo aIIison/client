@@ -117,7 +117,8 @@ namespace p2sr::sandbox {
 		// half a second later (--cm loading); press_play: Play is pressed at the
 		// start in Run mode, with cheats on and a modpack mounted, so the
 		// pre-run check comes up holding it (--cm play, #934).
-		bool start( const std::string& badge, bool imported, const std::string& stats, bool long_times, bool loading, bool board, bool press_play = false );
+		bool start( const std::string& badge, bool imported, const std::string& stats, bool long_times, bool loading,
+		            bool board, bool press_play = false );
 
 		// the browser's frame, as the game sends it.
 		void frame( );

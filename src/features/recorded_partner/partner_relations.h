@@ -8,7 +8,7 @@
 #include <vector>
 
 // the runner's touches of the partner's things, and what each asks of the
-// partner's clock (#1562, docs/recorded_partner.md, "Ties"): found once, from
+// partner's clock (docs/recorded_partner.md, "Ties"): found once, from
 // the recording of both robots, on the loader thread. then how a tie is played
 // against our runner, a server tick at a time.
 namespace p2sr::recorded_partner {
@@ -40,8 +40,10 @@ namespace p2sr::recorded_partner {
 		bool         m_hit;    // against it, not on, in or through it
 		std::int32_t m_first;  // k
 		std::int32_t m_last;   // k_end
-		std::int32_t m_made;   // the partner's act that made it, for its body the tick it came there; -1 not known, or the runner made it (its own pair: the gates' owner)
-		std::int32_t m_end;    // the partner's act that ended it; -1 never
+		// the partner's act that made it, for its body the tick it came there; -1 not known, or the runner made it (its
+		// own pair: the gates' owner)
+		std::int32_t m_made;
+		std::int32_t m_end;  // the partner's act that ended it; -1 never
 		// what its live test needs: the pair's gates (a bridge's or funnel's
 		// source portal second), or the gate with its volume; the object's
 		// entity; and where the partner was at k.
@@ -65,9 +67,10 @@ namespace p2sr::recorded_partner {
 	struct tie_t {
 		tie_kind_t   m_kind;
 		touch_t      m_touch;
-		std::int32_t m_block;    // b: where the partner stands; a sync's first such tick
-		std::int32_t m_end;      // what it stands before: e of a keep, the touch of a sync, the act of a ready
-		std::int32_t m_takeoff;  // a sync's a_R: the run's runner's last tick on the ground before the touch; -1 for the rest
+		std::int32_t m_block;  // b: where the partner stands; a sync's first such tick
+		std::int32_t m_end;    // what it stands before: e of a keep, the touch of a sync, the act of a ready
+		std::int32_t
+		    m_takeoff;  // a sync's a_R: the run's runner's last tick on the ground before the touch; -1 for the rest
 		std::int32_t m_landing;  // the run's runner's first tick on the ground after the touch; -1 never
 		std::int32_t m_uses;     // a keep's of portals: the runner's trips through them up to b; 0 for the rest
 	};
@@ -84,10 +87,10 @@ namespace p2sr::recorded_partner {
 	// taken objects, the map's entities (null: no gates) and both robots'
 	// tracks. untied, when given, gets the touches without one and why.
 	// allocates: the loader thread's.
-	void build_relations( replay_demo_t& demo, const demos::map_io_t* io, const demos::robot_track_t& runner, const demos::robot_track_t& partner,
-	                      std::vector< untied_t >* untied = nullptr );
+	void build_relations( replay_demo_t& demo, const demos::map_io_t* io, const demos::robot_track_t& runner,
+	                      const demos::robot_track_t& partner, std::vector< untied_t >* untied = nullptr );
 
-	// ---- the ties, played (#1554, #1557, #1560) ---------------------------------------------
+	// ---- the ties, played ---------------------------------------------
 	// no game in here: the clock and the unit tests run the same code. nothing
 	// allocates.
 
@@ -97,12 +100,13 @@ namespace p2sr::recorded_partner {
 
 	// what our runner has done about a tie.
 	struct tie_state_t {
-		std::int32_t m_trips{ };     // through its portals
-		std::int32_t m_along{ -1 };  // u: the track's tick they are at on the run's way: a sync's flight, or a keep's thing; -1 not on it
-		bool         m_touching{ };  // its thing, now
-		bool         m_touched{ };   // and ever
-		bool         m_there{ };     // a keep's pair is up
-		bool         m_over{ };      // it holds nothing: they did without the thing, or the game doesn't tell their touch
+		std::int32_t m_trips{ };  // through its portals
+		std::int32_t m_along{
+		    -1 };  // u: the track's tick they are at on the run's way: a sync's flight, or a keep's thing; -1 not on it
+		bool m_touching{ };  // its thing, now
+		bool m_touched{ };   // and ever
+		bool m_there{ };     // a keep's pair is up
+		bool m_over{ };      // it holds nothing: they did without the thing, or the game doesn't tell their touch
 	};
 
 	// the runner's own pair of portals, which the partner's shot takes down, or
@@ -116,12 +120,15 @@ namespace p2sr::recorded_partner {
 	std::int32_t there_from( const replay_demo_t& demo, const touch_t& touch ) noexcept;
 	// each server tick, for each tie: where the runner is, and whether they touch its
 	// thing now. a touch only counts once the partner's track is at the thing's making.
-	void follow_tie( const replay_demo_t& demo, const tie_t& tie, const player_state_t& runner, bool touching, tie_state_t& state ) noexcept;
+	void follow_tie( const replay_demo_t& demo, const tie_t& tie, const player_state_t& runner, bool touching,
+	                 tie_state_t& state ) noexcept;
 	// the tie doesn't let the partner go from a tick of its track, on the ground there.
-	bool tie_holds( const replay_demo_t& demo, const tie_t& tie, const player_state_t& runner, std::int32_t tick, std::int32_t behind, const tie_state_t& state ) noexcept;
+	bool tie_holds( const replay_demo_t& demo, const tie_t& tie, const player_state_t& runner, std::int32_t tick,
+	                std::int32_t behind, const tie_state_t& state ) noexcept;
 	// the first tie (in m_ties) that holds the partner on a tick of its track; -1 for
 	// none, or in the air.
-	std::int32_t standing_tie( const replay_demo_t& demo, const player_state_t& runner, std::int32_t tick, std::int32_t behind, const std::vector< tie_state_t >& states ) noexcept;
+	std::int32_t standing_tie( const replay_demo_t& demo, const player_state_t& runner, std::int32_t tick,
+	                           std::int32_t behind, const std::vector< tie_state_t >& states ) noexcept;
 
 	// the thing's kind as a word: portals, bridge, funnel, gate, body, object.
 	const char* thing_kind_name( thing_kind_t kind ) noexcept;

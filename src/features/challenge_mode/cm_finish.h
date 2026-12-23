@@ -8,7 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// the run-finished panel (#326): what it shows once a challenge mode attempt
+// the run-finished panel: what it shows once a challenge mode attempt
 // is finished, and the legality gate's two answers, whether the attempt is
 // saved (the timer stores only one that counts) and whether the game's own
 // leaderboard upload may run for it (frontend/leaderboard_guard). Portable
@@ -44,35 +44,38 @@ namespace p2sr::cm {
 
 	// everything the panel is built from.
 	struct finish_input_t {
-		const char*                 m_map;
-		std::int32_t                m_ticks;        // the final time
-		std::int32_t                m_previous_pb;  // the PB before this attempt; no_time without one
-		const timer::live_split_t*  m_splits;       // this attempt's splits
-		std::size_t                 m_split_count;
-		const timer::row_players_t* m_players;      // each split's coop players (Timer::players), as many as m_splits; null for none
-		std::int32_t                m_sum_of_best;  // the chamber's, with this attempt's golds when it counts
-		upload_check_t              m_check;
-		bool                        m_cheat_session;  // this game's server has the session marked as cheated (MatchLobby::cheat_marked): it sends no result
-		bool                        m_saved;          // the timer stored the attempt
-		bool                        m_guarded;        // the game's upload goes through the guard
-		bool                        m_board_known;    // the boards know the chamber: m_board holds it
-		board_entry_t               m_board;
-		bool                        m_coop;            // finished in a coop session
-		bool                        m_coop_guest;      // a coop guest: the time is the host's, and the host starts the next chamber
-		std::int32_t                m_partner_waited;  // the ticks a recorded partner waited for the player in it (#974); 0 for none
-		const partner_sync::log_t*  m_partner_sync;    // its waits (#1429); null without a recorded partner
+		const char*                m_map;
+		std::int32_t               m_ticks;        // the final time
+		std::int32_t               m_previous_pb;  // the PB before this attempt; no_time without one
+		const timer::live_split_t* m_splits;       // this attempt's splits
+		std::size_t                m_split_count;
+		const timer::row_players_t*
+		               m_players;      // each split's coop players (Timer::players), as many as m_splits; null for none
+		std::int32_t   m_sum_of_best;  // the chamber's, with this attempt's golds when it counts
+		upload_check_t m_check;
+		// this game's server has the session marked as cheated (MatchLobby::cheat_marked): it sends no result
+		bool          m_cheat_session;
+		bool          m_saved;        // the timer stored the attempt
+		bool          m_guarded;      // the game's upload goes through the guard
+		bool          m_board_known;  // the boards know the chamber: m_board holds it
+		board_entry_t m_board;
+		bool          m_coop;            // finished in a coop session
+		bool          m_coop_guest;      // a coop guest: the time is the host's, and the host starts the next chamber
+		std::int32_t  m_partner_waited;  // the ticks a recorded partner waited for the player in it; 0 for none
+		const partner_sync::log_t* m_partner_sync;  // its waits; null without a recorded partner
 	};
 
-	// one of the attempt's splits on the panel (#613): its time and whether
+	// one of the attempt's splits on the panel: its time and whether
 	// it set a gold, which lights it up as the panel opens.
 	struct finish_split_t {
-		char         m_name[ max_store_split_name ];
-		char         m_split[ max_store_split_name ];  // the checkpoint's own name, which the comparison has ("Button Orange" for a row that reads "Button")
-		std::int32_t m_ticks;                          // this attempt's time at it
+		char m_name[ max_store_split_name ];
+		// the checkpoint's own name, which the comparison has ("Button Orange" for a row that reads "Button")
+		char         m_split[ max_store_split_name ];
+		std::int32_t m_ticks;  // this attempt's time at it
 		char         m_time[ 16 ];
 		bool         m_gold;
 
-		// against the comparison picked on the tab (compare_finish, #1211):
+		// against the comparison picked on the tab (compare_finish):
 		// its time here and the delta to it, both "—" without one.
 		char m_compare[ 16 ];
 		char m_delta[ 16 ];
@@ -81,12 +84,12 @@ namespace p2sr::cm {
 		bool m_behind;
 
 		// a coop checkpoint's players, each against the same player in the
-		// comparison (#1101); neither shown for a split of no player's.
+		// comparison; neither shown for a split of no player's.
 		pill_view_t m_blue;
 		pill_view_t m_orange;
 	};
 
-	// a wait of a recorded partner (#1429), as a row under the splits: what
+	// a wait of a recorded partner, as a row under the splits: what
 	// for ("Portal"), our run's time when it was over, and how long it was.
 	struct finish_wait_t {
 		char m_name[ 24 ];
@@ -113,7 +116,7 @@ namespace p2sr::cm {
 		char           m_pb[ 16 ];           // the PB before it, "—" without one
 		char           m_golds[ 48 ];        // "2 new golds · 3 splits", "No golds saved · 3 splits", "No splits"
 		char           m_sum_of_best[ 16 ];  // "—" when unknown, and in practice
-		bool           m_golds_shown;        // not a practice attempt: the gold count and the sum of best show (#1111)
+		bool           m_golds_shown;        // not a practice attempt: the gold count and the sum of best show
 		finish_split_t m_splits[ max_finish_splits ];
 		std::size_t    m_split_count;
 		char           m_rank[ 16 ];          // "#142", "—" while the boards don't know it
@@ -141,14 +144,15 @@ namespace p2sr::cm {
 
 	void build_finish( const finish_input_t& input, finish_view_t& view );
 
-	// the Splits tab's waits of a recorded partner (#1429), from its log.
+	// the Splits tab's waits of a recorded partner, from its log.
 	void partner_waits( const partner_sync::log_t& log, finish_view_t& view ) noexcept;
 
-	// the Splits tab against a comparison (#1211): each split's time in it,
+	// the Splits tab against a comparison: each split's time in it,
 	// matched by name, and the split's delta to it, coloured as the timer's
 	// are, and the footer's gap from the final time to the comparison's.
 	// splits and final_ticks are timer::build_comparison's
 	// (Timer::comparison_splits); a split it lacks or has no time for shows
 	// display::missing_text, as on the HUD.
-	void compare_finish( timer::comparison_t comparison, const split_t* splits, std::size_t count, std::int32_t final_ticks, finish_view_t& view ) noexcept;
+	void compare_finish( timer::comparison_t comparison, const split_t* splits, std::size_t count,
+	                     std::int32_t final_ticks, finish_view_t& view ) noexcept;
 }

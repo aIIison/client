@@ -7,7 +7,7 @@
 #include <cstdint>
 #include <vector>
 
-// how late the run's server ran the recording player's commands (#912). A
+// how late the run's server ran the recording player's commands. A
 // command's tick_count is the server tick its client made it for, but a coop
 // guest's server only has it a round trip later; the host's runs on its own
 // tick. docs/re/coop.md ("A guest's commands run a round trip late") has the
@@ -26,7 +26,8 @@ namespace p2sr::demos {
 	// commands (slot 0): 0 for a host's demo, -1 when no packet says which of
 	// them the server had. commands as read_usercmds gives them, ticks as
 	// read_server_ticks does.
-	std::int32_t command_lag( const std::vector< demo_usercmd_t >& commands, const std::vector< server_tick_t >& ticks );
+	std::int32_t command_lag( const std::vector< demo_usercmd_t >& commands,
+	                          const std::vector< server_tick_t >&  ticks );
 
 	// a guest's moments on the ticks their packets show (server tick S shows
 	// what ran up to S - 1), where its client's clock ran off the server's: a
@@ -37,11 +38,13 @@ namespace p2sr::demos {
 	// the first packet whose server had a command, by its number: the command ran
 	// from the tick of the packet before it on, and before its own. the end
 	// without a packet on both sides.
-	std::vector< server_tick_t >::const_iterator packet_after( const std::vector< server_tick_t >& ticks, std::int32_t number ) noexcept;
+	std::vector< server_tick_t >::const_iterator packet_after( const std::vector< server_tick_t >& ticks,
+	                                                           std::int32_t                        number ) noexcept;
 
 	// the first packet that has what a packet of that server tick has. the end
 	// without a packet on both sides.
-	std::vector< server_tick_t >::const_iterator packet_showing( const std::vector< server_tick_t >& ticks, std::int32_t server ) noexcept;
+	std::vector< server_tick_t >::const_iterator packet_showing( const std::vector< server_tick_t >& ticks,
+	                                                             std::int32_t                        server ) noexcept;
 
 	// the server tick by which the player was where they made a command, by its
 	// number: as far between the packets around it as the commands the server

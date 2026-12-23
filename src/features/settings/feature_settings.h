@@ -11,13 +11,13 @@
 #include <string>
 #include <vector>
 
-// the feature table's rows a player switches, as settings rows (#263): the
+// the feature table's rows a player switches, as settings rows: the
 // settings screen shows them like any other setting, the config saves them,
 // and a row that can't be used says why instead of hiding. The console's
 // p2sr_feature is for development only. A row may also have other values in
-// certain places (row_places.h, #1269) and be held on or off by a bind
-// (#609): the client gets the row's effective value, and Run mode applies
-// after that. Any other on/off or number row gets the same (#620), as the
+// certain places (row_places.h) and be held on or off by a bind:
+// the client gets the row's effective value, and Run mode applies
+// after that. Any other on/off or number row gets the same, as the
 // value the config returns in place of the saved one.
 namespace p2sr::settings {
 	// a hold bind on a row: none, or the row on or off while its key is down.
@@ -27,7 +27,7 @@ namespace p2sr::settings {
 		off,
 	};
 
-	// what a row gives the client (#609): held on (its maximum) or off by a
+	// what a row gives the client: held on (its maximum) or off by a
 	// bind; else the value of the exception that holds where the player is
 	// (row_places.h; null for none); else its value. Run mode applies after
 	// this (feature_active), so nothing here turns on what Run mode keeps off.
@@ -108,7 +108,7 @@ namespace p2sr::settings {
 		bool install( Config& config, const sources_t& sources );
 		void remove( );
 
-		// the Session settings panel's rows (#1079, session_rows.h): their edits
+		// the Session settings panel's rows (session_rows.h): their edits
 		// are kept there and never saved, so a hold or an exception that stands in
 		// for a row goes through here, and a row from an old file starts at its
 		// default. before install( ).
@@ -127,21 +127,22 @@ namespace p2sr::settings {
 		// ends, and mode changes; never per frame. gameplay_free
 		// (gameplay_conditions_free): the rows that affect gameplay
 		// (gameplay_row) follow it too; else they keep what the last free
-		// place gave them, so a load in a run changes none of them (#1059).
-		// Returns the rows whose value by place started or stopped holding
-		// (#1339): what a demo records as changed by the client itself.
+		// place gave them, so a load in a run changes none of them.
+		// Returns the rows whose value by place started or stopped holding:
+		// what a demo records as changed by the client itself.
 		struct place_change_t {
 			setting_id_t       m_setting;
 			const exception_t* m_place;  // the one holding now; null: none, the row's own value is back
 		};
-		std::vector< place_change_t > set_context( condition_t possible, const char* map = nullptr, bool gameplay_free = true );
+		std::vector< place_change_t > set_context( condition_t possible, const char* map = nullptr,
+		                                           bool gameplay_free = true );
 
-		// a row's value as it acts now (#1339): a feature row's effective
+		// a row's value as it acts now: a feature row's effective
 		// value, a plain row's own or what stands in for it. 0 for another.
 		double acting( setting_id_t setting ) const;
 
-		// the plain rows whose exceptions may not act on their own in a run
-		// (#1059): slow walk and its speed.
+		// the plain rows whose exceptions may not act on their own in a run:
+		// slow walk and its speed.
 		static bool gameplay_row( const char* setting ) noexcept;
 
 		// the features and mods added their settings: their rows' saved
@@ -228,7 +229,7 @@ namespace p2sr::settings {
 		// a locked section's note, once under its heading; its rows only fade.
 		static void heading_state( void* context, const char* section, char* note, std::size_t size );
 
-		// the feature a setting belongs to without being its row (#1102): a
+		// the feature a setting belongs to without being its row: a
 		// tool's row and its tuning; feature_t::count for none.
 		static feature_t owner_of( const char* setting ) noexcept;
 		// a practice_only feature's setting, in Run mode: locked.
@@ -245,18 +246,18 @@ namespace p2sr::settings {
 		// ones that switch off the client's own way into its menus.
 		static bool listed( feature_t which ) noexcept;
 
-		// a row that a group's row stands for on the Performance page
-		// (#1169): it keeps its setting, but the list shows only the
+		// a row that a group's row stands for on the Performance page:
+		// it keeps its setting, but the list shows only the
 		// group's row, which switches all its members at once.
 		static bool grouped( const char* setting ) noexcept;
 
 		// an on/off row the Controls page shows as a key row instead, its
-		// key holding the row on (#1268): Slow walk. It is listed nowhere as
+		// key holding the row on: Slow walk. It is listed nowhere as
 		// a row, but holds and is limited like one.
 		static bool held_row( const char* setting ) noexcept;
 
-		// a game option the client keeps in a hidden setting (#1269,
-		// game_options/remembered_cvar.h: the FPS cap, the fields of view):
+		// a game option the client keeps in a hidden setting
+		// (game_options/remembered_cvar.h: the FPS cap, the fields of view):
 		// listed nowhere as a row, it changes by place like one, on its game
 		// page's row; the client sets the option to the setting's value.
 		static bool kept_option( const char* setting ) noexcept;
@@ -270,27 +271,30 @@ namespace p2sr::settings {
 			hold_t       m_hold;
 		};
 
-		static void                   on_change( void* context, setting_id_t setting );
-		feature_t                     feature_of( setting_id_t setting ) const noexcept;
-		int                           value( std::size_t index ) const noexcept;
-		int                           effective( std::size_t index ) const noexcept;
-		void                          apply( std::size_t index, bool chosen );                         // the effective value to the client
-		void                          reapply( std::size_t index );                                    // the same, only when it changed
-		void                          read_places( setting_id_t setting );                             // one setting's values by place into m_places
-		void                          migrate_places( );                                               // an older file's text settings, for the rows there are now
-		bool                          plain_row( setting_id_t setting ) const;                         // a row that isn't a feature's and can have exceptions
-		const here_t&                 here_of( const char* setting ) const noexcept;                   // where a row's exceptions look: frozen for a gameplay row in a run
-		const exception_t*            holding_of( const char* setting ) const;                         // the exception of a row that holds now
-		std::vector< place_change_t > places_now( ) const;                                             // every row with exceptions and the one holding now
-		void                          changed_places( std::vector< place_change_t >& changes ) const;  // keeps the rows whose holding one changed since places_now
-		void                          reapply_rows( );                                                 // every row's value where it is now
-		hold_t                        plain_hold( setting_id_t setting ) const noexcept;
-		void                          apply_plain( setting_id_t setting );  // its stand-in value to the config, or none
-		void                          apply_plain_rows( );
-		void                          apply_session( setting_id_t setting );               // a session row's value changed
-		bool                          follow_performance( );                               // the switch for all of them follows the rows; true when it changed
-		bool                          follow_groups( );                                    // each group's row follows its members; true when one changed
-		std::size_t                   group_index( setting_id_t setting ) const noexcept;  // max_groups for a setting that isn't a group's row
+		static void   on_change( void* context, setting_id_t setting );
+		feature_t     feature_of( setting_id_t setting ) const noexcept;
+		int           value( std::size_t index ) const noexcept;
+		int           effective( std::size_t index ) const noexcept;
+		void          apply( std::size_t index, bool chosen );  // the effective value to the client
+		void          reapply( std::size_t index );             // the same, only when it changed
+		void          read_places( setting_id_t setting );      // one setting's values by place into m_places
+		void          migrate_places( );  // an older file's text settings, for the rows there are now
+		bool          plain_row( setting_id_t setting ) const;  // a row that isn't a feature's and can have exceptions
+		const here_t& here_of(
+		    const char* setting ) const noexcept;  // where a row's exceptions look: frozen for a gameplay row in a run
+		const exception_t*            holding_of( const char* setting ) const;  // the exception of a row that holds now
+		std::vector< place_change_t > places_now( ) const;  // every row with exceptions and the one holding now
+		void                          changed_places( std::vector< place_change_t >& changes )
+		    const;                    // keeps the rows whose holding one changed since places_now
+		void        reapply_rows( );  // every row's value where it is now
+		hold_t      plain_hold( setting_id_t setting ) const noexcept;
+		void        apply_plain( setting_id_t setting );  // its stand-in value to the config, or none
+		void        apply_plain_rows( );
+		void        apply_session( setting_id_t setting );  // a session row's value changed
+		bool        follow_performance( );  // the switch for all of them follows the rows; true when it changed
+		bool        follow_groups( );       // each group's row follows its members; true when one changed
+		std::size_t group_index(
+		    setting_id_t setting ) const noexcept;  // max_groups for a setting that isn't a group's row
 
 		Config*                                   m_config{ };
 		SessionRows*                              m_session{ };
@@ -299,24 +303,25 @@ namespace p2sr::settings {
 		std::array< hold_t, feature_count >       m_holds{ };
 		std::array< int, feature_count >          m_applied{ };  // what the client was given last
 		std::vector< plain_hold_t >               m_plain_holds;
-		std::vector< row_places_t >               m_places;         // every row's exceptions, as the Config's values by place have them
-		here_t                                    m_here;           // where the player is
-		here_t                                    m_gameplay_here;  // what the gameplay rows' exceptions see
-		here_t                                    m_section_here;   // what the locked section's rows see while held (#1375)
-		bool                                      m_section_held{ };
-		setting_id_t                              m_performance{ invalid_setting };
-		std::array< setting_id_t, max_groups >    m_groups{ };
-		setting_id_t                              m_old_places{ invalid_setting };      // an older file's exceptions left to move
-		setting_id_t                              m_old_conditions{ invalid_setting };  // an older file's "Only in"s left to move
-		bool                                      m_installed{ };
-		bool                                      m_writing{ };  // set( ) is writing; the listener stays out
-		const char*                               m_locked_section{ };
-		const char*                               m_locked_note{ };
+		std::vector< row_places_t > m_places;  // every row's exceptions, as the Config's values by place have them
+		here_t                      m_here;    // where the player is
+		here_t                      m_gameplay_here;  // what the gameplay rows' exceptions see
+		here_t                      m_section_here;   // what the locked section's rows see while held
+		bool                        m_section_held{ };
+		setting_id_t                m_performance{ invalid_setting };
+		std::array< setting_id_t, max_groups > m_groups{ };
+		setting_id_t m_old_places{ invalid_setting };      // an older file's exceptions left to move
+		setting_id_t m_old_conditions{ invalid_setting };  // an older file's "Only in"s left to move
+		bool         m_installed{ };
+		bool         m_writing{ };  // set( ) is writing; the listener stays out
+		const char*  m_locked_section{ };
+		const char*  m_locked_note{ };
 	};
 
 	// a row's exception at index as its menu lists it, its place and its
 	// value as the row shows it ("Challenge mode: 60"); false past the last.
-	bool place_item( const std::vector< exception_t >& exceptions, const setting_info_t& info, std::size_t index, char* label, std::size_t size );
+	bool place_item( const std::vector< exception_t >& exceptions, const setting_info_t& info, std::size_t index,
+	                 char* label, std::size_t size );
 
 	// a feature's problem among the client's errors, without the feature's
 	// name in front ("hold_fov: the reset wasn't found" gives "the reset

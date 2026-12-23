@@ -23,8 +23,9 @@ namespace p2sr::sandbox {
 		}
 
 		bool write_file( const char* path, const char* text ) {
-			const std::filesystem::path file = std::filesystem::u8path( user_data( ) ) / "modpacks" / std::filesystem::u8path( path );
-			std::error_code             error;
+			const std::filesystem::path file = std::filesystem::u8path( user_data( ) ) / "modpacks" /
+			                                   std::filesystem::u8path( path );
+			std::error_code error;
 			std::filesystem::create_directories( file.parent_path( ), error );
 			std::ofstream out( file, std::ios::binary );
 			out << text;
@@ -37,28 +38,34 @@ namespace p2sr::sandbox {
 	}
 
 	bool SampleModpacks::start( ) {
-		const bool written = write_file( "HD portal gun/materials/models/weapons/v_portalgun.vmt", "\"VertexLitGeneric\" {}" ) &&
+		const bool written = write_file( "HD portal gun/materials/models/weapons/v_portalgun.vmt",
+		                                 "\"VertexLitGeneric\" {}" ) &&
 		                     write_file( "HD portal gun/materials/models/weapons/v_portalgun.vtf", "texture" ) &&
-		                     write_file( "HD portal gun/models/weapons/v_portalgun.mdl", "model" ) && write_file( "Clean HUD/materials/vgui/hud/crosshair.vtf", "texture" ) &&
-		                     write_file( "Old textures/materials/metal/wall.vmt", "\"LightmappedGeneric\" {}" ) && write_file( "Old textures/models/props/box.phy", "collision" ) &&
+		                     write_file( "HD portal gun/models/weapons/v_portalgun.mdl", "model" ) &&
+		                     write_file( "Clean HUD/materials/vgui/hud/crosshair.vtf", "texture" ) &&
+		                     write_file( "Old textures/materials/metal/wall.vmt", "\"LightmappedGeneric\" {}" ) &&
+		                     write_file( "Old textures/models/props/box.phy", "collision" ) &&
 		                     write_file( "Quiet buttons/sound/buttons/button3.wav", "sound" );
 		if( !written )
 			return false;
 
 		// HD portal gun is approved for Run mode, as written above (#1013).
-		const char* const approved_files[ 3 ][ 2 ]{ { "materials/models/weapons/v_portalgun.vmt", "\"VertexLitGeneric\" {}" },
-		                                            { "materials/models/weapons/v_portalgun.vtf", "texture" },
-		                                            { "models/weapons/v_portalgun.mdl", "model" } };
+		const char* const approved_files[ 3 ][ 2 ]{
+		    { "materials/models/weapons/v_portalgun.vmt", "\"VertexLitGeneric\" {}" },
+		    { "materials/models/weapons/v_portalgun.vtf", "texture" },
+		    { "models/weapons/v_portalgun.mdl", "model" } };
 		for( std::size_t index = 0; index < 3; ++index ) {
 			Blake3 hash;
-			hash.update( approved_files[ index ][ 1 ], std::char_traits< char >::length( approved_files[ index ][ 1 ] ) );
+			hash.update( approved_files[ index ][ 1 ],
+			             std::char_traits< char >::length( approved_files[ index ][ 1 ] ) );
 			m_hashes[ index ]         = blake3_hex( hash.finish( ) );
 			m_approved_files[ index ] = { approved_files[ index ][ 0 ], m_hashes[ index ].c_str( ) };
 		}
 		m_approved[ 0 ] = { "HD portal gun", m_approved_files, 3 };
 
 		// the order Modpacks reads at install: three on, the last one off.
-		const setting_id_t order = m_config.add( { modpacks::Modpacks::order_setting, "client", "Modpacks", "Modpacks", "The modpacks in their order, first wins, and which are on.",
+		const setting_id_t order = m_config.add( { modpacks::Modpacks::order_setting, "client", "Modpacks", "Modpacks",
+		                                           "The modpacks in their order, first wins, and which are on.",
 		                                           setting_type_t::text, 0.0, 0.0, 0.0, "" } );
 		m_config.set_text( order, "HD portal gun:1,Clean HUD:1,Old textures:1,Quiet buttons:0" );
 
@@ -70,9 +77,7 @@ namespace p2sr::sandbox {
             return &static_cast< SampleModpacks* >( context )->m_mounts;
 		};
 		sources.m_context = this;
-		sources.m_changed = []( void* context ) {
-			static_cast< SampleModpacks* >( context )->m_page.refresh( );
-		};
+		sources.m_changed = []( void* context ) { static_cast< SampleModpacks* >( context )->m_page.refresh( ); };
 		sources.m_changed_context = this;
 		sources.m_approved_list   = m_approved;
 		if( !m_modpacks.install( sources ) )
@@ -84,9 +89,7 @@ namespace p2sr::sandbox {
 		page.m_ui         = &m_ui;
 		page.m_settings   = &m_settings;
 		page.m_modpacks   = &m_modpacks;
-		page.m_off_reason = []( void* ) -> const char* {
-			return nullptr;
-		};
+		page.m_off_reason = []( void* ) -> const char* { return nullptr; };
 		return m_page.install( page ) && m_settings.show( static_cast< std::int32_t >( m_settings.page_count( ) ) - 1 );
 	}
 

@@ -6,9 +6,9 @@
 
 #include <cstdint>
 
-// the Session settings panel (#1079), which the pause menu opens: everything a
+// the Session settings panel, which the pause menu opens: everything a
 // player changes while playing, in sections that show only where they apply
-// (#1212, session_rows.h): the run options always, the practice tools in
+// (session_rows.h): the run options always, the practice tools in
 // Practice mode, the recorded partner in a coop chamber, coop in coop. It is
 // Settings' own row model shown as a game page's client rows are: the
 // "session" page of the layout (settings_layout.h), whose rows keep their
@@ -36,7 +36,7 @@ namespace p2sr::settings {
 			// panel closes with it when the game resumes.
 			bool ( *m_active )( void* context ){ };
 			// the run mode, and the switch to Practice, which switches at once
-			// and never asks (#1219); null: Practice, no note on the panel. Run
+			// and never asks; null: Practice, no note on the panel. Run
 			// mode hides the practice sections and says where they are.
 			bool ( *m_run_mode )( void* context ){ };
 			void ( *m_practice )( void* context ){ };
@@ -60,7 +60,7 @@ namespace p2sr::settings {
 			return m_open;
 		}
 
-		// a click outside the panel, on the pause menu beside it (#1212),
+		// a click outside the panel, on the pause menu beside it,
 		// after that click acted there: the panel closes as Escape closes
 		// it. Not the click that opened it, which comes in the same frame.
 		void clicked_outside( ) {
@@ -68,7 +68,7 @@ namespace p2sr::settings {
 				close( );
 		}
 
-		// Switch to Practice, the button under Run in Run mode (#1219): the
+		// Switch to Practice, the button under Run in Run mode: the
 		// mode changes at once and the panel stays open, laid out again in
 		// place: the Run section stays and the practice sections fade in.
 		void switch_to_practice( );

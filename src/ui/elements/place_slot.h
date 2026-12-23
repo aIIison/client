@@ -1,7 +1,7 @@
 #pragma once
 
-// the room under a Settings row for its values by place (#1269,
-// settings/place_editor.h): put <place-slot data-attrif-on="..."/> under the
+// the room under a Settings row for its values by place
+// (settings/place_editor.h): put <place-slot data-attrif-on="..."/> under the
 // row, and the editor (id place-editor, theme/place_editor.rml) once in the
 // same scrolling list, absolutely placed. While its on attribute is there,
 // the slot grows to the editor's height in a short tween, pushing the rows

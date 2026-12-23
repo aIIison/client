@@ -43,10 +43,10 @@ namespace p2sr::triggers {
 				if( name.size( ) <= length || name.compare( name.size( ) - length, length, set_extension ) != 0 )
 					continue;
 
-				const std::string map   = name.substr( 0, name.size( ) - length );
-				auto              found = std::find_if( entries.begin( ), entries.end( ), [ &map ]( const set_entry_t& entry ) {
-                    return entry.m_map == map;
-                } );
+				const std::string map = name.substr( 0, name.size( ) - length );
+
+				auto found = std::find_if( entries.begin( ), entries.end( ),
+				                           [ &map ]( const set_entry_t& entry ) { return entry.m_map == map; } );
 				if( found == entries.end( ) ) {
 					entries.push_back( { map, false, false } );
 					found = entries.end( ) - 1;
@@ -74,9 +74,8 @@ namespace p2sr::triggers {
 		const std::string root = std::string{ user_data } + "/triggers/";
 		add_maps( root + "user", true, entries );
 		add_maps( root + "base", false, entries );
-		std::sort( entries.begin( ), entries.end( ), []( const set_entry_t& left, const set_entry_t& right ) {
-			return left.m_map < right.m_map;
-		} );
+		std::sort( entries.begin( ), entries.end( ),
+		           []( const set_entry_t& left, const set_entry_t& right ) { return left.m_map < right.m_map; } );
 
 		return entries;
 	}
@@ -134,15 +133,16 @@ namespace p2sr::triggers {
 
 		const cm_map_t*         chamber    = find_cm_map( row.m_map );
 		const transition_map_t* transition = chamber ? nullptr : find_transition_map( row.m_map );
-		copy_text( row.m_title, chamber ? chamber->m_name : transition ? transition->m_name
-		                                                               : row.m_map );
+		copy_text( row.m_title, chamber ? chamber->m_name : transition ? transition->m_name : row.m_map );
 		copy_text( row.m_state, entry.m_user ? "Your set" : "Base set" );
 		copy_text( row.m_revert, entry.m_base ? "Revert to base" : "Delete" );
-		copy_text( row.m_confirm, entry.m_base ? "Go back to the base set? Your file for this map is deleted." : "Delete your set? This map has no base set to go back to." );
+		copy_text( row.m_confirm, entry.m_base ? "Go back to the base set? Your file for this map is deleted."
+		                                       : "Delete your set? This map has no base set to go back to." );
 
 		const bool has_commit = commit && commit[ 0 ];
 		if( entry.m_user && entry.m_base )
-			std::snprintf( row.m_detail, sizeof( row.m_detail ), "Replaces the base set%s%.7s", has_commit ? " at " : "", has_commit ? commit : "" );
+			std::snprintf( row.m_detail, sizeof( row.m_detail ), "Replaces the base set%s%.7s",
+			               has_commit ? " at " : "", has_commit ? commit : "" );
 		else if( entry.m_user )
 			copy_text( row.m_detail, "No base set for this map" );
 		else if( has_commit )
@@ -177,10 +177,14 @@ namespace p2sr::triggers {
 		if( m_model == invalid_model )
 			return false;
 
-		bool bound = ui.bind_list( m_model, "sets", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_rows.data( ), sizeof( page_row_t ), &m_count ) &&
-		             ui.bind_text( m_model, "status", m_status, sizeof( m_status ) ) && ui.bind_text( m_model, "notice", m_notice, sizeof( m_notice ) ) &&
-		             ui.bind_text( m_model, "folder", m_folder, sizeof( m_folder ) ) && ui.bind_integer( m_model, "confirm", &m_confirm ) &&
-		             ui.bind_toggle( m_model, "can_make", &m_can_make ) && ui.bind_integer( m_model, "yours", &m_yours );
+		bool bound = ui.bind_list( m_model, "sets", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ),
+		                           m_rows.data( ), sizeof( page_row_t ), &m_count ) &&
+		             ui.bind_text( m_model, "status", m_status, sizeof( m_status ) ) &&
+		             ui.bind_text( m_model, "notice", m_notice, sizeof( m_notice ) ) &&
+		             ui.bind_text( m_model, "folder", m_folder, sizeof( m_folder ) ) &&
+		             ui.bind_integer( m_model, "confirm", &m_confirm ) &&
+		             ui.bind_toggle( m_model, "can_make", &m_can_make ) &&
+		             ui.bind_integer( m_model, "yours", &m_yours );
 
 		const auto event = [ this, &ui, &bound ]( const char* name, ui_event_fn_t callback ) {
 			bound = bound && ui.bind_event( m_model, name, callback, this );
@@ -224,7 +228,9 @@ namespace p2sr::triggers {
 
 		// the page sits in Settings' navigation, which its document shows too.
 		if( settings::SettingsScreen* settings = sources.m_settings )
-			bound = bound && settings->bind_navigation( m_model ) && settings->add_page( page_id, "Triggers", screen_id ) && settings->set_page_sections( page_id, section_count );
+			bound = bound && settings->bind_navigation( m_model ) &&
+			        settings->add_page( page_id, "Triggers", screen_id ) &&
+			        settings->set_page_sections( page_id, section_count );
 		if( sources.m_events )
 			m_listening = sources.m_events->add_listener< map_loaded_event_t >( &on_map_loaded, this );
 
@@ -310,7 +316,9 @@ namespace p2sr::triggers {
 			return false;
 
 		if( !m_rows[ index ].m_current ) {
-			std::snprintf( m_notice, sizeof( m_notice ), "The trigger editor works in the map you are playing: load %s, then press Edit.", m_rows[ index ].m_title );
+			std::snprintf( m_notice, sizeof( m_notice ),
+			               "The trigger editor works in the map you are playing: load %s, then press Edit.",
+			               m_rows[ index ].m_title );
 			m_sources.m_ui->dirty( m_model, "notice" );
 			return false;
 		}
@@ -330,9 +338,11 @@ namespace p2sr::triggers {
 		std::string       error;
 		const bool        reverted = revert_to_base( m_user_data.c_str( ), row.m_map, error );
 		if( reverted && row.m_base )
-			std::snprintf( m_notice, sizeof( m_notice ), "%s uses the base set again; your file was deleted.", row.m_title );
+			std::snprintf( m_notice, sizeof( m_notice ), "%s uses the base set again; your file was deleted.",
+			               row.m_title );
 		else if( reverted )
-			std::snprintf( m_notice, sizeof( m_notice ), "%s has no split triggers again; your file was deleted.", row.m_title );
+			std::snprintf( m_notice, sizeof( m_notice ), "%s has no split triggers again; your file was deleted.",
+			               row.m_title );
 		else
 			copy_text( m_notice, error );
 

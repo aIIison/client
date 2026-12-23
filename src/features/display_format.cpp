@@ -14,7 +14,8 @@ namespace p2sr::display {
 			timer::format_time( ticks, buffer, size, interval_per_tick );
 	}
 
-	bool format_gap( std::int32_t ticks, std::int32_t reference, char* buffer, std::size_t size, bool& behind ) noexcept {
+	bool format_gap( std::int32_t ticks, std::int32_t reference, char* buffer, std::size_t size,
+	                 bool& behind ) noexcept {
 		std::int64_t gap{ };
 		behind = false;
 		if( !timer::delta_centiseconds( ticks, reference, gap ) ) {
@@ -67,7 +68,8 @@ namespace p2sr::display {
 		const std::int64_t days    = ( unix_time >= 0 ? unix_time : unix_time - 86399 ) / 86400;
 		const std::int64_t seconds = unix_time - days * 86400;
 		civil_date( days, year, month, day );
-		std::snprintf( buffer, size, "%04d-%02u-%02u %02u:%02u", year, month, day, static_cast< unsigned >( seconds / 3600 ), static_cast< unsigned >( seconds / 60 % 60 ) );
+		std::snprintf( buffer, size, "%04d-%02u-%02u %02u:%02u", year, month, day,
+		               static_cast< unsigned >( seconds / 3600 ), static_cast< unsigned >( seconds / 60 % 60 ) );
 	}
 
 	void format_local_date( std::int64_t unix_time, char* buffer, std::size_t size ) noexcept {
@@ -101,7 +103,8 @@ namespace p2sr::display {
 		else if( seconds < 3600 )
 			std::snprintf( buffer, size, "%lld min", static_cast< long long >( seconds / 60 ) );
 		else
-			std::snprintf( buffer, size, "%lld h %lld min", static_cast< long long >( seconds / 3600 ), static_cast< long long >( seconds / 60 % 60 ) );
+			std::snprintf( buffer, size, "%lld h %lld min", static_cast< long long >( seconds / 3600 ),
+			               static_cast< long long >( seconds / 60 % 60 ) );
 	}
 
 	void format_size( std::int64_t bytes, char* buffer, std::size_t size ) noexcept {

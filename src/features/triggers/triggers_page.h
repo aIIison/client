@@ -13,10 +13,10 @@
 // the Triggers page in Settings (task 3.13): every map with a trigger set in
 // user data, which set is active (the user's own or the base set, with the
 // base set's commit), reverting a user set to base (deleting only the
-// user's file, after a second press to confirm, #874), exporting a user set
+// user's file, after a second press to confirm), exporting a user set
 // to SAR's cfg syntax, and Edit, which opens the trigger editor on the map
 // loaded now. Its two sub-sections, the player's own sets and the base
-// sets, show one under the other in one scrolling list (#902). The "triggers"
+// sets, show one under the other in one scrolling list. The "triggers"
 // data model and screen (screens/triggers/triggers.rml). It changes no
 // gameplay, so it works in both modes. All calls on the game thread, when
 // the page opens or a button is pressed; never per frame.

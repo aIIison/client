@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// colours as players type them and as a colour picker moves them (#1416):
+// colours as players type them and as a colour picker moves them:
 // hex text, 8-bit channels and hue, saturation and value. Portable,
 // allocation free and UI-free; the settings' colour rows, the picker and
 // the crosshair read colours through these.

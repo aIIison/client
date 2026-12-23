@@ -11,6 +11,7 @@ namespace p2sr {
 	// many as the replacement has, patched the replacement. false, leaving
 	// both empty, when the replacement is empty, runs past the signature's
 	// end or meets a wildcard on either side.
-	bool signature_patch( const char* signature, std::size_t offset, const char* replacement, std::vector< std::uint8_t >& original, std::vector< std::uint8_t >& patched );
+	bool signature_patch( const char* signature, std::size_t offset, const char* replacement,
+	                      std::vector< std::uint8_t >& original, std::vector< std::uint8_t >& patched );
 
 }

@@ -28,7 +28,8 @@ namespace p2sr {
 		m_passed   = 0;
 		m_instance = this;
 		if( !supported( ) ) {
-			fail( "this OS has no signature for the game's leaderboard upload; an illegal finish can't be kept from the boards" );
+			fail( "this OS has no signature for the game's leaderboard upload; an illegal finish can't be kept from "
+			      "the boards" );
 			return false;
 		}
 		return m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
@@ -54,10 +55,11 @@ namespace p2sr {
 	bool LeaderboardGuard::hook( ) {
 		const game::frontend_signatures_t& names = game::portal2_frontend_signatures( );
 		const Module                       matchmaking{ names.matchmaking_module };
-		const Address                      update = matchmaking ? matchmaking.find( names.player_local_update_leaderboard ) : Address{ };
-		void**                             slot   = update ? matchmaking.unique_slot( update ) : nullptr;
+		const Address update = matchmaking ? matchmaking.find( names.player_local_update_leaderboard ) : Address{ };
+		void**        slot   = update ? matchmaking.unique_slot( update ) : nullptr;
 		if( !slot || !m_update.install( slot, reinterpret_cast< void* >( &UpdateLeaderboardData ) ) ) {
-			fail( "PlayerLocal::UpdateLeaderboardData wasn't found in matchmaking; an illegal finish can't be kept from the boards" );
+			fail( "PlayerLocal::UpdateLeaderboardData wasn't found in matchmaking; an illegal finish can't be kept "
+			      "from the boards" );
 			return false;
 		}
 		return true;
@@ -86,10 +88,12 @@ namespace p2sr {
 			return;
 
 		const char* why     = "the client couldn't tell whether the run counts";
-		const bool  allowed = guard->m_sources.m_allowed && guard->m_sources.m_allowed( guard->m_sources.m_context, why );
+		const bool  allowed = guard->m_sources.m_allowed &&
+		                     guard->m_sources.m_allowed( guard->m_sources.m_context, why );
 		if( !allowed ) {
 			++guard->m_kept;
-			console_print( "[p2sr] leaderboard guard: kept the finish from the boards (%s)\n", why ? why : "not legal" );
+			console_print( "[p2sr] leaderboard guard: kept the finish from the boards (%s)\n",
+			               why ? why : "not legal" );
 			return;
 		}
 

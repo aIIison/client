@@ -6,8 +6,8 @@
 #include <cstdint>
 #include <vector>
 
-// the Session settings panel's rows (#1079): everything a player changes
-// while playing, in sections that show only where they apply (#1212). A row
+// the Session settings panel's rows: everything a player changes
+// while playing, in sections that show only where they apply. A row
 // that isn't kept is a stand-in value (Config::set_override) that lasts until
 // the game restarts: every feature that reads the setting follows it, and the
 // file keeps the default. A kept row is saved like any other. A shared row is
@@ -19,10 +19,11 @@ namespace p2sr::settings {
 	// means everywhere.
 	namespace session_when {
 		inline constexpr std::uint32_t always{ 0 };
-		inline constexpr std::uint32_t practice{ 1u << 0 };      // Practice mode
-		inline constexpr std::uint32_t coop{ 1u << 1 };          // a coop map or session
-		inline constexpr std::uint32_t coop_chamber{ 1u << 2 };  // a coop challenge mode chamber, where a recorded partner plays
-		inline constexpr std::uint32_t hosting{ 1u << 3 };       // hosting an online coop session
+		inline constexpr std::uint32_t practice{ 1u << 0 };  // Practice mode
+		inline constexpr std::uint32_t coop{ 1u << 1 };      // a coop map or session
+		inline constexpr std::uint32_t coop_chamber{
+		    1u << 2 };  // a coop challenge mode chamber, where a recorded partner plays
+		inline constexpr std::uint32_t hosting{ 1u << 3 };  // hosting an online coop session
 	}
 
 	// where the player is, as the panel sees it.
@@ -36,8 +37,10 @@ namespace p2sr::settings {
 
 	// whether every bit of when holds here.
 	constexpr bool session_shows( std::uint32_t when, const session_where_t& where ) noexcept {
-		return ( !( when & session_when::practice ) || where.m_practice ) && ( !( when & session_when::coop ) || where.m_coop ) &&
-		       ( !( when & session_when::coop_chamber ) || where.m_coop_chamber ) && ( !( when & session_when::hosting ) || where.m_hosting );
+		return ( !( when & session_when::practice ) || where.m_practice ) &&
+		       ( !( when & session_when::coop ) || where.m_coop ) &&
+		       ( !( when & session_when::coop_chamber ) || where.m_coop_chamber ) &&
+		       ( !( when & session_when::hosting ) || where.m_hosting );
 	}
 
 	// one section of the panel: where it shows, and the note under its
@@ -50,7 +53,7 @@ namespace p2sr::settings {
 
 	// the section at the panel's top: the run options, always there.
 	inline constexpr const char* run_section{ "Run" };
-	// the section whose heading has the instant savestates restart (#1218),
+	// the section whose heading has the instant savestates restart,
 	// the one whose heading has Restart segment, and the one whose heading
 	// has Edit triggers.
 	inline constexpr const char* savestate_section{ "Savestates & bookmarks" };
@@ -66,7 +69,8 @@ namespace p2sr::settings {
 	    { practice_tools_section, session_when::practice, "Noclip and Timescale reset when the game restarts." },
 	    { savestate_section, session_when::practice, "The slots reset when the game restarts." },
 	    { segment_section, session_when::practice, "A loop stops when the game restarts." },
-	    { "Recorded partner", session_when::practice | session_when::coop_chamber, "The partner stops when the game restarts." },
+	    { "Recorded partner", session_when::practice | session_when::coop_chamber,
+	      "The partner stops when the game restarts." },
 	    { "Coop", session_when::coop, "Load delay goes back to 0 when the coop session ends." },
 	    { trigger_section, session_when::practice, "These reset when the game restarts." },
 	    { "EHM", session_when::practice, "These reset when the game restarts." },
@@ -93,9 +97,10 @@ namespace p2sr::settings {
 	    { "timer_compare", run_section, true, true },  // timer::compare_setting
 	    { "feature_pb_ghost", run_section, true, true },
 	    { "feature_auto_restart", run_section, true, true },
-	    { "auto_restart_margin", run_section, true, true, session_when::always, "feature_auto_restart" },  // restart::margin_setting
+	    { "auto_restart_margin", run_section, true, true, session_when::always,
+	      "feature_auto_restart" },  // restart::margin_setting
 	    { "feature_auto_demos", run_section, true, true },
-	    // the viewsnap rows are in Settings too (#1314); the fixed divider shows only while Auto count divider is off.
+	    // the viewsnap rows are in Settings too; the fixed divider shows only while Auto count divider is off.
 	    { "feature_viewsnaps", run_section, true, true },
 	    { "viewsnap_auto_divider", run_section, true, true },
 	    { "viewsnap_divider", run_section, true, true, session_when::always, "viewsnap_auto_divider", true },
@@ -104,12 +109,12 @@ namespace p2sr::settings {
 	    // the route choice of each map that has several: a row "viewsnap_route_<map>"
 	    // (viewsnaps::route_row_prefix) each, only the map loaded in the panel.
 	    { route_rows_name, run_section, true, true },
-	    // a challenge mode run may switch it too (#1212).
-	    // Fullbright is in Settings too (#1493); its brightness shows only while it is on.
+	    // a challenge mode run may switch it too.
+	    // Fullbright is in Settings too; its brightness shows only while it is on.
 	    { "fullbright", run_section, true, true },
 	    { "fullbright_brightness", run_section, true, true, session_when::always, "fullbright" },
 	    { "feature_funnel_into_portals", run_section, false },
-	    // the tools that act when used (#1102): rows that do what their bind
+	    // the tools that act when used: rows that do what their bind
 	    // does, never saved (practice/practice.h, recorded_partner.h).
 	    { "tool_noclip", "Practice tools", false },
 	    { "tool_timescale", "Practice tools", false },
@@ -125,7 +130,7 @@ namespace p2sr::settings {
 	    { "recorded_partner_robot", "Recorded partner", true },
 	    { "recorded_partner_timing", "Recorded partner", true },
 	    { "coop_remote_view", "Coop", true, true },  // coop::RemoteView::setting
-	    // a coop session's own value, never saved (#1468); it waits only in coop.
+	    // a coop session's own value, never saved; it waits only in coop.
 	    { "feature_load_delay", "Coop", false },
 	    { "feature_trigger_view", "Trigger tools", false },
 	    { "trigger_view_every_trigger", "Trigger tools", false },
@@ -154,8 +159,7 @@ namespace p2sr::settings {
 	// the feature settings write and read through it.
 	class SessionRows {
 	public:
-		explicit SessionRows( Config& config ) noexcept
-		    : m_config( config ) {
+		explicit SessionRows( Config& config ) noexcept : m_config( config ) {
 		}
 
 		// a setting that is a row of the panel and isn't saved: its edits are
@@ -188,7 +192,7 @@ namespace p2sr::settings {
 		// whether the client is in a coop session (its coop role, which a
 		// level change or restart keeps). joining or leaving one (disconnect,
 		// Exit to menu, the partner's return to the lobby) sets the Coop
-		// section's session rows back to their defaults (#1468).
+		// section's session rows back to their defaults.
 		void coop( bool in_session );
 
 		// where a row's stand-in is applied from a place that also stands in

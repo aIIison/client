@@ -2,8 +2,7 @@
 
 namespace p2sr {
 
-	ConsoleLog::ConsoleLog( )
-	    : m_lines{ std::make_unique< console_line_t[] >( line_capacity ) } {
+	ConsoleLog::ConsoleLog( ) : m_lines{ std::make_unique< console_line_t[] >( line_capacity ) } {
 	}
 
 	console_line_t& ConsoleLog::start_line( console_kind_t kind, std::uint32_t color ) noexcept {
@@ -28,7 +27,8 @@ namespace p2sr {
 			return;
 
 		const std::lock_guard lock{ m_mutex };
-		console_line_t*       line = m_open ? &m_lines[ static_cast< std::size_t >( ( m_next - 1 ) % line_capacity ) ] : nullptr;
+		console_line_t*       line = m_open ? &m_lines[ static_cast< std::size_t >( ( m_next - 1 ) % line_capacity ) ]
+		                                    : nullptr;
 		for( const char* at = text; *at; ++at ) {
 			const char character = *at;
 			if( character == '\n' ) {
@@ -50,7 +50,8 @@ namespace p2sr {
 				console_line_t& full  = *line;
 				std::size_t     split = full.m_length;
 				if( ( static_cast< unsigned char >( character ) & 0xC0 ) == 0x80 ) {
-					while( split > 0 && full.m_length - split < 3 && ( static_cast< unsigned char >( full.m_text[ split - 1 ] ) & 0xC0 ) == 0x80 )
+					while( split > 0 && full.m_length - split < 3 &&
+					       ( static_cast< unsigned char >( full.m_text[ split - 1 ] ) & 0xC0 ) == 0x80 )
 						--split;
 					if( split > 0 && static_cast< unsigned char >( full.m_text[ split - 1 ] ) >= 0xC0 )
 						--split;

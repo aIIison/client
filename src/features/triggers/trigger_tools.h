@@ -20,18 +20,18 @@
 
 // the trigger editor and the trigger view (task 3.13), both practice only:
 // - the editor (row trigger_editor): p2sr_trigger zone, bound on the Controls
-//   page (#424), drops a split zone where the player stands, p2sr_trigger
+//   page, drops a split zone where the player stands, p2sr_trigger
 //   edit opens the editor panel (screens/triggers/
 //   editor.rml), where zone faces are dragged with the mouse in the world,
 //   entity inputs that just fired become splits, and rules are renamed,
 //   reordered and set to start, split or stop; Undo and Ctrl+Z take a
 //   change back, Stop editing with unsaved changes asks Save / Discard /
 //   Cancel, and the panel moves to either side or folds to its title bar,
-//   dimming the world labels under it while it shows (#874). The Triggers
+//   dimming the world labels under it while it shows. The Triggers
 //   page's Edit opens it too (Client::open_trigger_editor). Saving writes
 //   <user data>/triggers/user/<map>.triggers.json and has the matcher read
 //   it at once, so the next attempt uses it. p2sr_trigger does the same
-//   from the console. Share (#616, hud/share_panel.h) exports the edited
+//   from the console. Share (hud/share_panel.h) exports the edited
 //   set as a code or a file under a name, and imports one for the loaded
 //   map: its zones show in the world at once, and Import saves it as the
 //   player's own set, like Save and test. Importing is part of the editor,
@@ -213,7 +213,7 @@ namespace p2sr::triggers {
 
 		// where the selected zone's handle (right, left, front, back, top,
 		// bottom, centre) is on the screen now, in pixels: p2sr_test_pointer
-		// aims there (#574). false when nothing is edited or it is off screen.
+		// aims there. false when nothing is edited or it is off screen.
 		bool handle_on_screen( const char* name, float& x, float& y ) const;
 
 		// the panel, unfolded; edit( ) is the way in for the menus
@@ -278,7 +278,8 @@ namespace p2sr::triggers {
 		// the Share panel's actions (share::panel_actions_t).
 		static void share_name( void* context, std::string& name );
 		static bool share_export( void* context, const std::string& name, std::string& payload, std::string& error );
-		static bool share_preview( void* context, const std::string& payload, std::string& name, std::string& summary, std::string& error );
+		static bool share_preview( void* context, const std::string& payload, std::string& name, std::string& summary,
+		                           std::string& error );
 		static bool share_keep( void* context, const std::string& name, std::string& error );
 		static void share_drop( void* context );
 
@@ -331,10 +332,10 @@ namespace p2sr::triggers {
 		bool                      m_level_running{ };       // between level_start and level_end
 		bool                      m_waiting{ };             // the frame listener is in until the server runs the level
 		std::vector< map_pick_t > m_picks;
-		std::int32_t              m_clicked{ -1 };  // the entity of the map trigger clicked last, when no rule is tied to it
-		setting_id_t              m_every_setting{ invalid_setting };
-		bool                      m_every{ };
-		bool                      m_listening{ };  // the setting listener is in
+		std::int32_t m_clicked{ -1 };  // the entity of the map trigger clicked last, when no rule is tied to it
+		setting_id_t m_every_setting{ invalid_setting };
+		bool         m_every{ };
+		bool         m_listening{ };  // the setting listener is in
 
 		// the panel's data model; the rows are made at install and never
 		// resized, so the UI's pointers to them stay valid.
@@ -344,26 +345,26 @@ namespace p2sr::triggers {
 		std::vector< editor_input_row_t > m_input_rows;
 		std::size_t                       m_input_count{ };
 		std::int32_t                      m_input_total{ };  // how many are logged, on the Inputs button
-		bool                              m_inputs_open{ };  // the inputs' panel, for the session; its rows are filled only then
-		char                              m_title[ 160 ]{ };
-		char                              m_origin[ 96 ]{ };
-		char                              m_message[ 256 ]{ };
-		char                              m_inputs_reason[ 160 ]{ };
-		char                              m_selected_name[ 64 ]{ };
-		char                              m_selected_kind[ 32 ]{ };
-		char                              m_zone_text[ 128 ]{ };   // an input rule's input, or the map trigger clicked
-		char                              m_zone_centre[ 48 ]{ };  // the selected zone's readout, each part labelled in the panel
-		char                              m_zone_size[ 48 ]{ };
-		char                              m_zone_turn[ 16 ]{ };
-		std::int32_t                      m_selected_action{ };
-		bool                              m_dirty{ };
-		bool                              m_has_selection{ };
-		bool                              m_selected_zone{ };
-		bool                              m_can_pick{ };
-		bool                              m_can_undo{ };
-		bool                              m_stop_prompt{ };
-		bool                              m_panel_left{ };
-		bool                              m_collapsed{ };
-		bool                              m_open{ };  // the panel shows
+		bool         m_inputs_open{ };  // the inputs' panel, for the session; its rows are filled only then
+		char         m_title[ 160 ]{ };
+		char         m_origin[ 96 ]{ };
+		char         m_message[ 256 ]{ };
+		char         m_inputs_reason[ 160 ]{ };
+		char         m_selected_name[ 64 ]{ };
+		char         m_selected_kind[ 32 ]{ };
+		char         m_zone_text[ 128 ]{ };   // an input rule's input, or the map trigger clicked
+		char         m_zone_centre[ 48 ]{ };  // the selected zone's readout, each part labelled in the panel
+		char         m_zone_size[ 48 ]{ };
+		char         m_zone_turn[ 16 ]{ };
+		std::int32_t m_selected_action{ };
+		bool         m_dirty{ };
+		bool         m_has_selection{ };
+		bool         m_selected_zone{ };
+		bool         m_can_pick{ };
+		bool         m_can_undo{ };
+		bool         m_stop_prompt{ };
+		bool         m_panel_left{ };
+		bool         m_collapsed{ };
+		bool         m_open{ };  // the panel shows
 	};
 }

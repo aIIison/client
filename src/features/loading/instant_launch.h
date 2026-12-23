@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <string>
 
-// instant savestates for one game (#1218): they are no setting. Practice
+// instant savestates for one game: they are no setting. Practice
 // mode's Restart with instant savestates starts one game with them (the
 // resume file, resume.h); that game leaves a mark in the user data folder,
 // and the next start through the boot step asks before the game starts:
@@ -26,8 +26,10 @@ namespace p2sr::game_restart {
 	// the question the boot step asks. Start for runs is the default:
 	// Enter, Escape and closing the dialog all start a run-legal game.
 	inline constexpr const char* question_heading{ "Start with instant savestates?" };
-	inline constexpr const char* question_text{ "The last game ran with instant savestates for Practice mode. A game started with them can't count for runs." };
-	inline constexpr const char* question_with{ "Start with instant savestates\nFor Practice mode: savestates load in an instant. No run counts in this game." };
+	inline constexpr const char* question_text{
+	    "The last game ran with instant savestates for Practice mode. A game started with them can't count for runs." };
+	inline constexpr const char* question_with{ "Start with instant savestates\nFor Practice mode: savestates load in "
+	                                            "an instant. No run counts in this game." };
 	inline constexpr const char* question_without{ "Start for runs\nInstant savestates stay off, so runs count." };
 
 	enum class answer_t : std::uint8_t {
@@ -59,5 +61,6 @@ namespace p2sr::game_restart {
 	// test_mode with a test answer ("with" or "without") answers in place of
 	// ask, which shows the dialog.
 	using ask_fn_t = answer_t ( * )( );
-	launch_choice_t choose_at_boot( const std::string& folder, bool test_mode, const std::string& test_answer, ask_fn_t ask );
+	launch_choice_t choose_at_boot( const std::string& folder, bool test_mode, const std::string& test_answer,
+	                                ask_fn_t ask );
 }

@@ -124,7 +124,8 @@ namespace p2sr {
 		const fs::path file = fs::u8path( path );
 		for( int suffix = 0; suffix <= 100; ++suffix ) {
 			fs::path target = file;
-			target += ".corrupt-" + std::to_string( unix_time( ) ) + ( suffix ? "-" + std::to_string( suffix ) : std::string{ } );
+			target += ".corrupt-" + std::to_string( unix_time( ) ) +
+			          ( suffix ? "-" + std::to_string( suffix ) : std::string{ } );
 
 			std::error_code error;
 			if( fs::exists( target, error ) )

@@ -20,9 +20,9 @@
 // native mods and the game's own settings: sv_cheats, host_timescale and
 // server plugins such as SAR (the default chosen on #96). sv_cheats and
 // host_timescale are remembered for the attempt or run going on: one that
-// had them stays not legal after they are set back (#911). It also says when
+// had them stays not legal after they are set back. It also says when
 // the client runs as a game test, when a development command was used, and
-// when a console variable is outside the rules' command list (#978, rules.h).
+// when a console variable is outside the rules' command list (rules.h).
 // Everything on the game thread; the frame path reads two cvars every frame
 // and pushes nothing unless the badge changed. The rules' variables are read
 // only when one changes and when Run mode starts.
@@ -50,12 +50,12 @@ namespace p2sr::run_mode {
 		plugins,
 		mods,
 		fixes,
-		modpacks,            // a modpack Run mode doesn't allow is mounted: unverified, the run still counts (#464, #1013, #1455)
-		test_mode,           // started with -p2sr_test, whose commands move and drive players (#978)
-		development,         // a development command was refused in this run, or on when it began (#978)
-		rules,               // a setting is outside the rules, now or earlier in the run going on (#978, #992)
-		development_build,   // the client itself is a development build, whose demos carry the development key (#1055)
-		instant_savestates,  // the session started with instant savestates, which replace the game's allocator (#1019)
+		modpacks,            // a modpack Run mode doesn't allow is mounted: unverified, the run still counts
+		test_mode,           // started with -p2sr_test, whose commands move and drive players
+		development,         // a development command was refused in this run, or on when it began
+		rules,               // a setting is outside the rules, now or earlier in the run going on
+		development_build,   // the client itself is a development build, whose demos carry the development key
+		instant_savestates,  // the session started with instant savestates, which replace the game's allocator
 		count
 	};
 
@@ -71,23 +71,23 @@ namespace p2sr::run_mode {
 		bool m_cheats_seen{ };
 		bool m_timescale_seen{ };
 
-		bool          m_test_mode{ };           // -p2sr_test: for the whole session
-		bool          m_development_build{ };   // the client is a development build: for the whole session (#1055)
-		bool          m_instant_savestates{ };  // the session started with instant savestates' hooks: for the whole session (#1019)
-		bool          m_restart_possible{ };    // the client can restart the game by itself on this OS
-		bool          m_development{ };         // a development command was refused, or was on when Run mode began
-		std::uint32_t m_rules{ };               // one bit per entry of rules[] whose value is outside it
+		bool m_test_mode{ };           // -p2sr_test: for the whole session
+		bool m_development_build{ };   // the client is a development build: for the whole session
+		bool m_instant_savestates{ };  // the session started with instant savestates' hooks: for the whole session
+		bool m_restart_possible{ };    // the client can restart the game by itself on this OS
+		bool m_development{ };         // a development command was refused, or was on when Run mode began
+		std::uint32_t m_rules{ };      // one bit per entry of rules[] whose value is outside it
 		// one bit per entry of rules[] that was outside it at some point while
-		// a map was played in the attempt or run going on (#992).
+		// a map was played in the attempt or run going on.
 		std::uint32_t m_rules_seen{ };
 	};
 
-	// the one-click restart (#1019) a screen offers beside its Run/Practice
+	// the one-click restart a screen offers beside its Run/Practice
 	// switch: the session's instant savestates can only change at a start.
 	enum class restart_offer_t : std::uint8_t {
 		none,
 		for_runs,      // this session has instant savestates: start again without them
-		with_instant,  // it hasn't: start again with them, for that game only (#1218)
+		with_instant,  // it hasn't: start again with them, for that game only
 	};
 
 	// the badge: a level, the short text the HUD chip and the menu tag show,
@@ -116,34 +116,33 @@ namespace p2sr::run_mode {
 
 	// the reasons that keep an attempt from being saved or submitted. the
 	// unverified fixes only show on the badge: they are part of the client,
-	// whose approval is a separate matter (#415). test mode only shows too:
+	// whose approval is a separate matter. test mode only shows too:
 	// its attempts never reach the boards anyway (cm::may_upload), and the
 	// game tests keep saving theirs in their own user data. a development
-	// build only shows too: its attempts keep saving for whoever builds it
-	// (#1055). so does a modpack Run mode doesn't allow (#1455): the run
+	// build only shows too: its attempts keep saving for whoever builds it.
+	// so does a modpack Run mode doesn't allow: the run
 	// finishes and submits, unverified.
 	constexpr std::uint32_t counting_reasons( std::uint32_t reasons ) noexcept {
-		return reasons & ~( ( 1u << static_cast< std::uint32_t >( reason_t::fixes ) ) | ( 1u << static_cast< std::uint32_t >( reason_t::modpacks ) ) | ( 1u << static_cast< std::uint32_t >( reason_t::test_mode ) ) |
+		return reasons & ~( ( 1u << static_cast< std::uint32_t >( reason_t::fixes ) ) |
+		                    ( 1u << static_cast< std::uint32_t >( reason_t::modpacks ) ) |
+		                    ( 1u << static_cast< std::uint32_t >( reason_t::test_mode ) ) |
 		                    ( 1u << static_cast< std::uint32_t >( reason_t::development_build ) ) );
 	}
 
 	// the badge for this mode, these feature values and installs, whether a
 	// native mod is loaded, whether a modpack Run mode doesn't allow is
 	// mounted, and the game's settings. an active pending_approval feature
-	// makes it "Unverified fixes on". the modpacks row is allowed (#1455), but
-	// a pack counts only by what is mounted (#464): one Run mode doesn't allow
+	// makes it "Unverified fixes on". the modpacks row is allowed, but
+	// a pack counts only by what is mounted: one Run mode doesn't allow
 	// makes the run unverified, never not legal; allowed ones leave it legal.
-	badge_t make_badge( run_mode_t              mode,
-	                    const feature_values_t& values,
-	                    const feature_flags_t&  available,
-	                    bool                    unverified_mods,
-	                    bool                    unapproved_modpack,
-	                    const game_setup_t&     game ) noexcept;
+	badge_t make_badge( run_mode_t mode, const feature_values_t& values, const feature_flags_t& available,
+	                    bool unverified_mods, bool unapproved_modpack, const game_setup_t& game ) noexcept;
 
 	// the strictest run status of this setup, what Client::run_status( )
 	// gives: the strictest status in the feature table (modpacks count by
 	// what is mounted, on the badge: #464, #1338).
-	run_status_t setup_run_status( run_mode_t mode, const feature_values_t& values, const feature_flags_t& available ) noexcept;
+	run_status_t setup_run_status( run_mode_t mode, const feature_values_t& values,
+	                               const feature_flags_t& available ) noexcept;
 
 	// one sentence per reason, for p2sr_status and p2sr_mode.
 	const char* reason_text( reason_t reason ) noexcept;
@@ -195,14 +194,14 @@ namespace p2sr::run_mode {
 	public:
 		// sv_cheats and host_timescale are read this often: every frame, so
 		// a setting changed for a moment still marks the running attempt as
-		// not counting (#326). each check is two reads of a cvar's value.
+		// not counting. each check is two reads of a cvar's value.
 		// what an attempt or run had stays on the badge until it resets or
 		// starts again, a map loads outside a run, or the mode switches.
 		static constexpr std::uint32_t check_interval_frames{ 1 };
 
 		struct sources_t {
-			Events*       m_events;                                    // null: no game settings, no p2sr_mode
-			EngineBridge* m_engine;                                    // null: the same; the console and plugins come from it
+			Events*       m_events;  // null: no game settings, no p2sr_mode
+			EngineBridge* m_engine;  // null: the same; the console and plugins come from it
 			void ( *m_set_mode )( void* context, run_mode_t mode );    // p2sr_mode switches through the client
 			void ( *m_badge )( void* context, const badge_t& badge );  // the badge changed
 			void* m_context;
@@ -234,7 +233,7 @@ namespace p2sr::run_mode {
 
 		// whether the run's category allows sv_cheats right now: Solo
 		// Co-op's robot switch needs it, and the rules allow it for that
-		// category only (#401). asked only while sv_cheats is on. null: never.
+		// category only. asked only while sv_cheats is on. null: never.
 		void set_cheats_source( bool ( *allowed )( void* context ), void* context );
 
 		// the game's sv_cheats and host_timescale. the first frame finds
@@ -246,7 +245,7 @@ namespace p2sr::run_mode {
 		void set_plugins( bool loaded );
 
 		// the first modpack mounted right now that Run mode doesn't allow,
-		// empty for none (#1013, #1338); the client hands it in whenever the
+		// empty for none; the client hands it in whenever the
 		// modpacks change. p2sr_status names it.
 		void set_unapproved_modpack( const std::string& name );
 
@@ -265,11 +264,11 @@ namespace p2sr::run_mode {
 		}
 
 		// the client is a development build (update_check::is_dev_build): not
-		// legal for the whole session, since its demos can't be verified (#1055).
+		// legal for the whole session, since its demos can't be verified.
 		void set_development_build( bool development_build );
 
 		// whether this session started with instant savestates (not legal
-		// for the whole session, #1019) and whether the client can restart
+		// for the whole session) and whether the client can restart
 		// the game itself: together they pick the badge's restart offer.
 		void set_instant_savestates( bool session, bool restart_possible );
 
@@ -280,7 +279,7 @@ namespace p2sr::run_mode {
 		bool development_on( ) const;
 
 		// every development command that changes something asks this before
-		// it acts (#978): true in practice mode; in run mode it prints one
+		// it acts: true in practice mode; in run mode it prints one
 		// line saying the command is off, marks the badge not legal for the
 		// attempt or run going on, and returns false.
 		bool allow_development( const char* command, print_fn_t print, void* context );

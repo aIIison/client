@@ -13,7 +13,7 @@
 
 namespace p2sr {
 
-	// the coop spawn fix (#624, docs/re/coop_spawn.md), after SourceAutoRecord's
+	// the coop spawn fix (docs/re/coop_spawn.md), after SourceAutoRecord's
 	// PR #393. when this game hosts online coop and the partner's client
 	// follows the host's schedule, the partner (orange) respawns and drops
 	// on the same ticks every attempt:
@@ -186,7 +186,8 @@ namespace p2sr {
 	// the server is paused; holding: this fix paused it; noticed: frames
 	// since the notice went out, -1 for none; seconds: how long this hold
 	// lasts so far.
-	spawn_hold_step_t spawn_hold_step( bool waiting, float latency, bool paused, bool holding, std::int32_t noticed, float seconds ) noexcept;
+	spawn_hold_step_t spawn_hold_step( bool waiting, float latency, bool paused, bool holding, std::int32_t noticed,
+	                                   float seconds ) noexcept;
 
 	// ---- orange's client: pure, for the tests -----------------------------------
 
@@ -201,7 +202,8 @@ namespace p2sr {
 	// the client's acknowledged command (command_ack) lowered to the one
 	// the host really ran, never below last_ack (the previous snapshot's).
 	// false: nothing changes.
-	bool correct_acknowledged( const spawn_schedule_t& schedule, std::int32_t server_tick, std::int32_t last_ack, std::int32_t& ack ) noexcept;
+	bool correct_acknowledged( const spawn_schedule_t& schedule, std::int32_t server_tick, std::int32_t last_ack,
+	                           std::int32_t& ack ) noexcept;
 
 	// ---- the hooks ---------------------------------------------------------------
 
@@ -225,7 +227,8 @@ namespace p2sr {
 		// hooks the server's player class (PhysicsSimulate, PlayerRunCommand)
 		// and the client's prediction (PreEntityPacketReceived); false,
 		// changing nothing, when a signature or slot isn't on this OS.
-		bool install( const portal2_modules_t& modules, const Portal2Interfaces& interfaces, ConsoleCommandRegistry& commands );
+		bool install( const portal2_modules_t& modules, const Portal2Interfaces& interfaces,
+		              ConsoleCommandRegistry& commands );
 		void remove( );
 
 		bool installed( ) const noexcept {
@@ -271,12 +274,16 @@ namespace p2sr {
 
 	private:
 		using simulate_fn_t = void( P2SR_THISCALL* )( sdk::CBasePlayer* player );
-		using command_fn_t  = void( P2SR_THISCALL* )( sdk::CBasePlayer* player, sdk::CUserCmd* command, void* move_helper );
-		using packet_fn_t   = void( P2SR_THISCALL* )( void* prediction, int acknowledged, int world_update, int ticks_elapsed );
+		using command_fn_t  = void( P2SR_THISCALL* )( sdk::CBasePlayer* player, sdk::CUserCmd* command,
+                                                     void* move_helper );
+		using packet_fn_t   = void( P2SR_THISCALL* )( void* prediction, int acknowledged, int world_update,
+                                                    int ticks_elapsed );
 
 		static void P2SR_THISCALL_HOOK PhysicsSimulate( sdk::CBasePlayer* player P2SR_EDX );
-		static void P2SR_THISCALL_HOOK PlayerRunCommand( sdk::CBasePlayer* player P2SR_EDX, sdk::CUserCmd* command, void* move_helper );
-		static void P2SR_THISCALL_HOOK PreEntityPacketReceived( void* prediction P2SR_EDX, int acknowledged, int world_update, int ticks_elapsed );
+		static void P2SR_THISCALL_HOOK PlayerRunCommand( sdk::CBasePlayer* player P2SR_EDX, sdk::CUserCmd* command,
+		                                                 void* move_helper );
+		static void P2SR_THISCALL_HOOK PreEntityPacketReceived( void* prediction P2SR_EDX, int acknowledged,
+		                                                        int world_update, int ticks_elapsed );
 
 		static CoopSpawn*                   m_instance;
 		static std::atomic< simulate_fn_t > m_original_simulate;

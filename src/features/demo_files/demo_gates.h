@@ -7,14 +7,14 @@
 #include <unordered_map>
 #include <vector>
 
-// a coop run's gates (#962, docs/recorded_partner.md): the changes
+// a coop run's gates (docs/recorded_partner.md): the changes
 // of the entities a partner's run may have waited for, read from a demo's
 // entity updates (demo_entities.h). doors and airlock doors (an animated
 // entity named "...door...": its sequence or playback rate), fizzlers (a
 // named CTriggerPortalCleanser turned on or off), moving parts (a named
 // CFuncMoveLinear or CBaseDoor), portals (placed or gone, and who fired
 // them), and named bridge and funnel projectors and gel sprayers switched on
-// or off (#1496). a demo has only what its player's client had in view. an entity
+// or off. a demo has only what its player's client had in view. an entity
 // that comes back into view is handed its class's baseline first, which the
 // server's update doesn't override when the client kept the entity's own
 // state: those values are passed over for an entity seen before. a change is
@@ -26,8 +26,8 @@ namespace p2sr::demos {
 		fizzler,
 		mover,
 		portal,
-		pickup,     // an object the other robot picked up (#965), from demo_carried.h; never a change
-		catches,    // an object the player catches in flight (#1026), from demo_carried.h; never a change
+		pickup,     // an object the other robot picked up, from demo_carried.h; never a change
+		catches,    // an object the player catches in flight, from demo_carried.h; never a change
 		projector,  // a named CBaseProjector or CPropTractorBeamProjector (a bridge or a funnel) switched on or off
 		sprayer,    // a named CPaintSprayer (a gel sprayer) switched on or off
 	};
@@ -80,14 +80,15 @@ namespace p2sr::demos {
 		// a prop of an entity of a class, in the packet being read, maybe
 		// from its class's baseline; a later value of the same prop in it
 		// wins.
-		void prop( std::int32_t entity, const char* class_name, const send_prop_t& prop, const prop_value_t& value, bool from_baseline );
+		void prop( std::int32_t entity, const char* class_name, const send_prop_t& prop, const prop_value_t& value,
+		           bool from_baseline );
 		// the packet on a server tick is read: its changes go to changes.
 		void packet( std::int32_t tick, std::uint8_t seen, std::vector< gate_change_t >& changes );
 
 	private:
 		struct entity_t;
-		void add( std::int32_t index, const entity_t& entity, gate_kind_t kind, gate_prop_t prop, std::int64_t value, std::int32_t tick, std::uint8_t seen,
-		          std::vector< gate_change_t >& changes ) const;
+		void add( std::int32_t index, const entity_t& entity, gate_kind_t kind, gate_prop_t prop, std::int64_t value,
+		          std::int32_t tick, std::uint8_t seen, std::vector< gate_change_t >& changes ) const;
 
 		struct entity_t {
 			char         m_class[ 48 ]{ };
@@ -112,7 +113,8 @@ namespace p2sr::demos {
 	// a demo's gate changes in tick order, seen marked with seen (whose demo
 	// it is). false when the demo's entities can't be read to the end
 	// (changes then holds those read before).
-	bool read_gate_changes( const std::uint8_t* bytes, std::size_t size, std::uint8_t seen, std::vector< gate_change_t >& changes );
+	bool read_gate_changes( const std::uint8_t* bytes, std::size_t size, std::uint8_t seen,
+	                        std::vector< gate_change_t >& changes );
 
 	// the other demo's changes join changes: one of the same entity (index
 	// and name), prop and value within gate_merge_ticks is the same change,
@@ -124,18 +126,20 @@ namespace p2sr::demos {
 	// four panels, the exit door's two halves) are one gate: those whose
 	// names differ only after the last '-' (airlock_1-door1-...).
 	struct gate_t {
-		char         m_name[ 96 ];  // the door's (airlock_1-door1, @exit_door), the fizzler's, the moving part's; a portal's "blue portal 1"
-		gate_kind_t  m_kind;
-		std::int32_t m_open;      // the server's tick it opened: a door's first change, a fizzler off, a part moving, a portal placed
+		// the door's (airlock_1-door1, @exit_door), the fizzler's, the moving part's; a portal's "blue portal 1"
+		char        m_name[ 96 ];
+		gate_kind_t m_kind;
+		// the server's tick it opened: a door's first change, a fizzler off, a part moving, a portal placed
+		std::int32_t m_open;
 		std::int32_t m_close;     // and closed again; -1 when it stayed open
 		vector_t     m_position;  // its middle at the opening: its entities' origins'
-		vector_t     m_angles;    // a portal's facing at the opening (#1007); zero for the rest
+		vector_t     m_angles;    // a portal's facing at the opening; zero for the rest
 		std::int32_t m_owner;     // a portal's: who fired it, 1 (blue) or 2 (orange); 0 for the rest
 		std::int32_t m_portal;    // a portal's: 1 or 2 (m_bIsPortal2); 0 for the rest
 		std::uint8_t m_seen;      // seen_by_blue, seen_by_orange: whose demos had its opening
-		std::int32_t m_entity;    // the entity index in the run of its opening change (#1007, #1496)
+		std::int32_t m_entity;    // the entity index in the run of its opening change
 		// the prop of its opening change and the values that prop had while
-		// it was open (#1496), at most four: a door's m_nSequence, or its
+		// it was open, at most four: a door's m_nSequence, or its
 		// m_flPlaybackRate when that opened it; a fizzler's m_bDisabled 1, a
 		// mover's m_movementType, a portal's m_bActivated 1, a projector's
 		// m_bEnabled 1, a sprayer's m_bActive 1.

@@ -14,11 +14,11 @@
 #include <string>
 #include <vector>
 
-// the client's console (#276): its own screen in place of the game's console
+// the client's console: its own screen in place of the game's console
 // panel, which never shows (frontend/console_takeover.h). It drops down from
-// the top of the screen as a bar over the game (#311), as tall as the
+// the top of the screen as a bar over the game, as tall as the
 // console height setting says; a drag on its bottom edge sets that height
-// and a double click there puts the default back (#1228). It shows the game's console output live
+// and a double click there puts the default back. It shows the game's console output live
 // from the engine's capture (engine/console_capture.h), with the engine's
 // colours and a filter, and runs what is typed through the engine's command
 // buffer, exactly as the stock console does. A drag selects output across
@@ -32,8 +32,8 @@
 // Ctrl+V, Shift+Insert or a right click pastes into it.
 // The console key (whatever toggleconsole or showconsole is bound to, ` by
 // default; the Controls page sets it) opens and closes it, over the menus and
-// in a map alike. In a level it pauses the game as the stock console does
-// (#1016): where the game's own console key path can open it (m_key_to_game)
+// in a map alike. In a level it pauses the game as the stock console does:
+// where the game's own console key path can open it (m_key_to_game)
 // the key goes to the game, whose bind opens it through the takeover at the
 // stock timing; closing it resumes the game if opening it paused it.
 //
@@ -53,9 +53,10 @@ namespace p2sr::console {
 		ConsoleLog* ( *m_log )( void* context );
 		// every command and variable, for completion.
 		bool ( *m_commands )( void* context, console_command_visit_fn_t visit, void* visit_context );
-		// the game's own completion of a command's arguments (#847): each
+		// the game's own completion of a command's arguments: each
 		// whole line it offers for what's typed. null: names only.
-		bool ( *m_arguments )( void* context, const char* line, console_argument_visit_fn_t visit, void* visit_context );
+		bool ( *m_arguments )( void* context, const char* line, console_argument_visit_fn_t visit,
+		                       void* visit_context );
 		// a variable's value; null for a command.
 		const char* ( *m_value )( void* context, const char* name );
 		// what an engine key code is bound to; null for nothing.
@@ -66,7 +67,7 @@ namespace p2sr::console {
 		// echoing it. null: m_run.
 		void ( *m_apply )( void* context, const char* line );
 		// game thread, as it opens: pause the game the stock console's way;
-		// true when it did, and m_resume runs when it closes (#1016).
+		// true when it did, and m_resume runs when it closes.
 		bool ( *m_pause )( void* context ){ };
 		void ( *m_resume )( void* context ){ };
 		// game thread, each frame while it's closed: the console key would
@@ -88,7 +89,7 @@ namespace p2sr::console {
 		bool m_selected;
 	};
 
-	// Console > Show client details (#1036): the client's status lines and
+	// Console > Show client details: the client's status lines and
 	// traces in the console. The core adds it before any feature prints, as
 	// it gates engine/console.h's console_detail.
 	setting_info_t details_setting_info( ) noexcept;
@@ -103,7 +104,7 @@ namespace p2sr::console {
 		// edge's drag sets it, saved as a whole percent when it ends.
 		static constexpr const char*  height_setting = "console_height";
 		static constexpr std::int32_t default_height{ 40 };
-		// the game's console settings the Settings screen sets (#847, #897):
+		// the game's console settings the Settings screen sets:
 		// how many lines its notify area at the top left keeps and for how
 		// long (contimes, con_notifytime).
 		static constexpr const char*  notify_lines_setting = "console_notify_lines";
@@ -112,11 +113,11 @@ namespace p2sr::console {
 		static constexpr std::int32_t max_notify_lines{ 32 };
 		static constexpr std::int32_t default_notify_time{ 8 };
 		static constexpr std::int32_t max_notify_time{ 60 };
-		// run once at the start, with no Settings row (#897): the game's
+		// run once at the start, with no Settings row: the game's
 		// developer messages on, and no physics penetration error boxes.
 		// the console still changes either for the session.
 		static constexpr const char* start_lines[]{ "developer 1", "phys_penetration_error_time 0" };
-		// the filter box's text, kept between sessions (#897): the box starts
+		// the filter box's text, kept between sessions: the box starts
 		// with it, editing the box changes it, and the Settings row edits the
 		// same value. empty: no filter.
 		static constexpr const char* filter_setting = "console_filter";
@@ -147,7 +148,7 @@ namespace p2sr::console {
 		bool open( );
 		void close( );
 		// game thread: the game ended the pause itself (toggleconsole, as it
-		// does for the stock panel, #1062): closes without m_resume.
+		// does for the stock panel): closes without m_resume.
 		void close_for_game( );
 		bool showing( ) const noexcept {
 			return m_open;
@@ -182,7 +183,7 @@ namespace p2sr::console {
 		void select_output( std::size_t from_row, std::size_t from_offset, std::size_t to_row, std::size_t to_offset );
 		void select_input( std::size_t from, std::size_t to );
 
-		// the bottom edge's drag (#1228), as the screen's events make it, also
+		// the bottom edge's drag, as the screen's events make it, also
 		// for the sandbox and the tests: a press on the edge at the mouse's
 		// y, on a screen screen pixels high with dp pixels per dp; the mouse
 		// moving to y, which sizes the console from there at once (the edge
@@ -331,7 +332,7 @@ namespace p2sr::console {
 		std::string   m_cycle_prefix;    // what was typed before Tab
 		bool          m_cycling{ };
 		// the game's completion of a command's arguments, for m_arguments_for
-		// (the frame fills it, #847).
+		// (the frame fills it).
 		std::vector< command_entry_t > m_arguments;
 		std::string                    m_arguments_for;
 		bool                           m_arguments_known{ };

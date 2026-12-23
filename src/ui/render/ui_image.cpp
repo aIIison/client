@@ -52,7 +52,8 @@ namespace p2sr {
 			return false;
 		if( header.m_bits_per_pixel != 24 && header.m_bits_per_pixel != 32 )
 			return false;
-		if( header.m_width == 0 || header.m_height == 0 || header.m_width > max_image_side || header.m_height > max_image_side )
+		if( header.m_width == 0 || header.m_height == 0 || header.m_width > max_image_side ||
+		    header.m_height > max_image_side )
 			return false;
 
 		const std::size_t bytes  = header.m_bits_per_pixel / 8u;

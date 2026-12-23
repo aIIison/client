@@ -14,7 +14,16 @@ namespace p2sr::tests {
 		namespace fs = std::filesystem;
 
 		setting_info_t toggle_setting( const char* name, bool fallback ) {
-			return { name, "client", "HUD", "Show timer", "Shows the timer while a run is going.", setting_type_t::toggle, fallback ? 1.0 : 0.0, 0.0, 1.0, nullptr };
+			return { name,
+			         "client",
+			         "HUD",
+			         "Show timer",
+			         "Shows the timer while a run is going.",
+			         setting_type_t::toggle,
+			         fallback ? 1.0 : 0.0,
+			         0.0,
+			         1.0,
+			         nullptr };
 		}
 
 		// the settings test_config_files saves and reads back, one of every type.
@@ -31,10 +40,17 @@ namespace p2sr::tests {
 			file_settings_t settings{ };
 			settings.m_timer   = config.add( toggle_setting( "hud_timer", true ) );
 			settings.m_restart = config.add( toggle_setting( "auto_restart", false ) );
-			settings.m_limit   = config.add( { "demo_limit", "client", "Demos", "Demos kept", "How many non-PB demos to keep per chamber.", setting_type_t::integer, 50.0, 0.0, 1000.0, nullptr } );
-			settings.m_opacity = config.add( { "ghost.opacity", "client", "Ghost", "Opacity", "How solid the PB ghost looks.", setting_type_t::decimal, 0.5, 0.0, 1.0, nullptr } );
-			settings.m_url     = config.add( { "board_url", "client", "Leaderboards", "Board address", "Where the boards are read from.", setting_type_t::text, 0.0, 0.0, 0.0, "https://example.invalid/api/v1" } );
-			settings.m_key     = config.add( { "restart_key", "client", "Binds", "Restart", "Restarts the chamber.", setting_type_t::key, 19.0, 0.0, 0.0, nullptr } );
+			settings.m_limit   = config.add( { "demo_limit", "client", "Demos", "Demos kept",
+			                                   "How many non-PB demos to keep per chamber.", setting_type_t::integer,
+			                                   50.0, 0.0, 1000.0, nullptr } );
+			settings.m_opacity =
+			    config.add( { "ghost.opacity", "client", "Ghost", "Opacity", "How solid the PB ghost looks.",
+			                  setting_type_t::decimal, 0.5, 0.0, 1.0, nullptr } );
+			settings.m_url =
+			    config.add( { "board_url", "client", "Leaderboards", "Board address", "Where the boards are read from.",
+			                  setting_type_t::text, 0.0, 0.0, 0.0, "https://example.invalid/api/v1" } );
+			settings.m_key = config.add( { "restart_key", "client", "Binds", "Restart", "Restarts the chamber.",
+			                               setting_type_t::key, 19.0, 0.0, 0.0, nullptr } );
 			return settings;
 		}
 
@@ -43,35 +59,46 @@ namespace p2sr::tests {
 		// out-of-range defaults.
 		bool test_config_defaults( ) {
 			Config config;
-			if( !config.load( "p2sr_test_data_missing_folder" ) || config.count( ) != 0 || config.load( nullptr ) || config.load( "" ) )
+			if( !config.load( "p2sr_test_data_missing_folder" ) || config.count( ) != 0 || config.load( nullptr ) ||
+			    config.load( "" ) )
 				return false;
 
 			const setting_id_t timer = config.add( toggle_setting( "hud_timer", true ) );
-			const setting_id_t limit = config.add( { "demo_limit", "client", "Demos", "Demos kept", "How many non-PB demos to keep per chamber.", setting_type_t::integer, 50.0, 0.0, 1000.0, nullptr } );
-			const setting_id_t base  = config.add( { "board_url", "client", "Leaderboards", "Board address", "Where the boards are read from.", setting_type_t::text, 0.0, 0.0, 0.0, "https://example.invalid/api/v1" } );
+			const setting_id_t limit = config.add( { "demo_limit", "client", "Demos", "Demos kept",
+			                                         "How many non-PB demos to keep per chamber.",
+			                                         setting_type_t::integer, 50.0, 0.0, 1000.0, nullptr } );
+			const setting_id_t base =
+			    config.add( { "board_url", "client", "Leaderboards", "Board address", "Where the boards are read from.",
+			                  setting_type_t::text, 0.0, 0.0, 0.0, "https://example.invalid/api/v1" } );
 			if( timer == invalid_setting || limit == invalid_setting || base == invalid_setting )
 				return false;
 
 			if( config.add( toggle_setting( "hud_timer", false ) ) != invalid_setting ||
-			    config.add( { "bad_range", "client", "HUD", "Bad", "Default out of range.", setting_type_t::integer, 5.0, 0.0, 1.0, nullptr } ) != invalid_setting ||
-			    config.add( { "no_description", "client", "HUD", "Bad", nullptr, setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } ) != invalid_setting ||
-			    config.add( toggle_setting( "has space", false ) ) != invalid_setting || config.add( toggle_setting( "a=b", false ) ) != invalid_setting ||
+			    config.add( { "bad_range", "client", "HUD", "Bad", "Default out of range.", setting_type_t::integer,
+			                  5.0, 0.0, 1.0, nullptr } ) != invalid_setting ||
+			    config.add( { "no_description", "client", "HUD", "Bad", nullptr, setting_type_t::toggle, 0.0, 0.0, 1.0,
+			                  nullptr } ) != invalid_setting ||
+			    config.add( toggle_setting( "has space", false ) ) != invalid_setting ||
+			    config.add( toggle_setting( "a=b", false ) ) != invalid_setting ||
 			    config.add( toggle_setting( nullptr, false ) ) != invalid_setting )
 				return false;
 
-			if( !config.toggle( timer ) || config.integer( limit ) != 50 || std::strcmp( config.text( base ), "https://example.invalid/api/v1" ) != 0 )
+			if( !config.toggle( timer ) || config.integer( limit ) != 50 ||
+			    std::strcmp( config.text( base ), "https://example.invalid/api/v1" ) != 0 )
 				return false;
 
 			// a wrong type reads as zero and can't be written.
 			if( config.integer( timer ) != 0 || config.set_integer( timer, 1 ) || config.set_integer( limit, 1001 ) )
 				return false;
 
-			if( !config.set_integer( limit, 10 ) || config.integer( limit ) != 10 || !config.reset( limit ) || config.integer( limit ) != 50 )
+			if( !config.set_integer( limit, 10 ) || config.integer( limit ) != 10 || !config.reset( limit ) ||
+			    config.integer( limit ) != 50 )
 				return false;
 
 			const setting_info_t* info = config.info( timer );
 			return config.find( "demo_limit" ) == limit && config.find( "missing" ) == invalid_setting && info &&
-			       std::strcmp( info->m_description, "Shows the timer while a run is going." ) == 0 && !config.info( 99 );
+			       std::strcmp( info->m_description, "Shows the timer while a run is going." ) == 0 &&
+			       !config.info( 99 );
 		}
 
 		struct changes_t {
@@ -95,7 +122,8 @@ namespace p2sr::tests {
 			if( !config.add_listener( &count_change, &changes ) || config.add_listener( &count_change, &changes ) )
 				return false;
 
-			if( !config.set_toggle( restart, true ) || !config.set_toggle( restart, true ) || changes.m_calls != 1 || changes.m_last != restart )
+			if( !config.set_toggle( restart, true ) || !config.set_toggle( restart, true ) || changes.m_calls != 1 ||
+			    changes.m_last != restart )
 				return false;
 
 			if( !config.set_toggle( timer, false ) || changes.m_calls != 2 || changes.m_last != timer )
@@ -118,8 +146,9 @@ namespace p2sr::tests {
 					return false;
 
 				const file_settings_t settings = add_file_settings( config );
-				if( !config.set_toggle( settings.m_timer, false ) || !config.set_toggle( settings.m_restart, true ) || !config.set_integer( settings.m_limit, -0 ) ||
-				    !config.set_decimal( settings.m_opacity, 0.1f ) || !config.set_text( settings.m_url, url.c_str( ) ) || !config.set_key( settings.m_key, 42 ) ||
+				if( !config.set_toggle( settings.m_timer, false ) || !config.set_toggle( settings.m_restart, true ) ||
+				    !config.set_integer( settings.m_limit, -0 ) || !config.set_decimal( settings.m_opacity, 0.1f ) ||
+				    !config.set_text( settings.m_url, url.c_str( ) ) || !config.set_key( settings.m_key, 42 ) ||
 				    !config.save( ) )
 					return false;
 			}
@@ -127,10 +156,14 @@ namespace p2sr::tests {
 			// the destructor finished the write.
 			const std::string text = read_text( folder.file( settings_file_name ) );
 			if( text.find( "version = 3\n" ) == std::string::npos ||
-			    text.find( "\n[general]\n# --- HUD ---\n# Show timer. Shows the timer while a run is going. Default: on.\nhud_timer = off\n" ) == std::string::npos ||
-			    text.find( "Default: off.\nauto_restart = on\n" ) == std::string::npos || text.find( "Default: 0.5 (0 to 1).\nghost.opacity = 0.1\n" ) == std::string::npos ||
-			    text.find( "restart_key = 42\n" ) == std::string::npos || folder.count( "settings.ini.tmp" ) != 0 || folder.count( config_file_name ) != 0 ||
-			    read_text( folder.file( state_file_name ) ) != "# P2SR Client state: what the menus remember. Rewritten by the client.\nversion = 1\n" )
+			    text.find( "\n[general]\n# --- HUD ---\n# Show timer. Shows the timer while a run is going. Default: "
+			               "on.\nhud_timer = off\n" ) == std::string::npos ||
+			    text.find( "Default: off.\nauto_restart = on\n" ) == std::string::npos ||
+			    text.find( "Default: 0.5 (0 to 1).\nghost.opacity = 0.1\n" ) == std::string::npos ||
+			    text.find( "restart_key = 42\n" ) == std::string::npos || folder.count( "settings.ini.tmp" ) != 0 ||
+			    folder.count( config_file_name ) != 0 ||
+			    read_text( folder.file( state_file_name ) ) !=
+			        "# P2SR Client state: what the menus remember. Rewritten by the client.\nversion = 1\n" )
 				return false;
 
 			Config config;
@@ -138,15 +171,17 @@ namespace p2sr::tests {
 				return false;
 
 			const file_settings_t settings = add_file_settings( config );
-			if( config.toggle( settings.m_timer ) || !config.toggle( settings.m_restart ) || config.integer( settings.m_limit ) != 0 ||
-			    config.decimal( settings.m_opacity ) != 0.1f || config.text( settings.m_url ) != url || config.key( settings.m_key ) != 42 || config.save( ) )
+			if( config.toggle( settings.m_timer ) || !config.toggle( settings.m_restart ) ||
+			    config.integer( settings.m_limit ) != 0 || config.decimal( settings.m_opacity ) != 0.1f ||
+			    config.text( settings.m_url ) != url || config.key( settings.m_key ) != 42 || config.save( ) )
 				return false;
 
 			// a value back at its default leaves the file.
 			if( !config.reset( settings.m_restart ) || !config.save( ) )
 				return false;
 			config.load( folder.path( ) );
-			return read_text( folder.file( settings_file_name ) ).find( "auto_restart" ) == std::string::npos && !config.toggle( settings.m_timer );
+			return read_text( folder.file( settings_file_name ) ).find( "auto_restart" ) == std::string::npos &&
+			       !config.toggle( settings.m_timer );
 		}
 
 		// a file from before Settings was regrouped (#1058): the rows that
@@ -154,18 +189,25 @@ namespace p2sr::tests {
 		// now shows where the layout puts it.
 		bool test_config_before_regroup( ) {
 			TempFolder folder{ "config_before_regroup" };
-			write_file( folder.file( config_file_name ), "version = 2\nfeature_prevent_ehm = 1\nfeature_no_weapon_sway = 1\nfeature_cm_timer = 0\n" );
+			write_file( folder.file( config_file_name ),
+			            "version = 2\nfeature_prevent_ehm = 1\nfeature_no_weapon_sway = 1\nfeature_cm_timer = 0\n" );
 			Config config;
 			if( !config.load( folder.path( ) ) )
 				return false;
 
-			const setting_id_t ehm   = config.add( { "feature_prevent_ehm", "client", "Fixes", "Prevent EHM", "", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
-			const setting_id_t sway  = config.add( { "feature_no_weapon_sway", "client", "Portal gun", "No weapon sway", "", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
-			const setting_id_t timer = config.add( { "feature_cm_timer", "client", "Timer", "Challenge mode timer", "", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
+			const setting_id_t ehm   = config.add( { "feature_prevent_ehm", "client", "Fixes", "Prevent EHM", "",
+			                                         setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
+			const setting_id_t sway  = config.add( { "feature_no_weapon_sway", "client", "Portal gun", "No weapon sway",
+			                                         "", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
+			const setting_id_t timer = config.add( { "feature_cm_timer", "client", "Timer", "Challenge mode timer", "",
+			                                         setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
 			const bool         kept  = config.toggle( ehm ) && config.toggle( sway ) && !config.toggle( timer );
-			const bool         shown = std::strcmp( settings::shown_section( *config.info( ehm ) ), "EHM" ) == 0 && std::strcmp( settings::shown_section( *config.info( sway ) ), "Portal gun" ) == 0 &&
-			                   std::strcmp( settings::layout_pages[ settings::shown_page( *config.info( ehm ) ) ].m_id, "session" ) == 0 &&
-			                   std::strcmp( settings::layout_pages[ settings::section_page( "Timer" ) ].m_id, "timer" ) == 0;
+			const bool         shown =
+			    std::strcmp( settings::shown_section( *config.info( ehm ) ), "EHM" ) == 0 &&
+			    std::strcmp( settings::shown_section( *config.info( sway ) ), "Portal gun" ) == 0 &&
+			    std::strcmp( settings::layout_pages[ settings::shown_page( *config.info( ehm ) ) ].m_id, "session" ) ==
+			        0 &&
+			    std::strcmp( settings::layout_pages[ settings::section_page( "Timer" ) ].m_id, "timer" ) == 0;
 			return kept && shown;
 		}
 
@@ -174,24 +216,31 @@ namespace p2sr::tests {
 		// profiles and the profile line; the next save writes no sections.
 		bool test_config_old_profiles( ) {
 			TempFolder folder{ "config_old_profiles" };
-			write_file( folder.file( config_file_name ), "version = 1\nprofile = practice\n\n[shared]\nhud_timer = 0\ndemo_limit = 7\n\n"
-			                                             "[challenge_mode]\nauto_restart = 1\nghost.opacity = 0.25\ndemo_limit = 9\nmod.speedometer.label = \"km/h\"\n\n"
-			                                             "[fullgame]\nauto_restart = 0\nghost.opacity = 0.5\n\n[practice]\nauto_restart = 0\nghost.opacity = 0.75\nhud_timer = 1\n" );
+			write_file( folder.file( config_file_name ),
+			            "version = 1\nprofile = practice\n\n[shared]\nhud_timer = 0\ndemo_limit = 7\n\n"
+			            "[challenge_mode]\nauto_restart = 1\nghost.opacity = 0.25\ndemo_limit = "
+			            "9\nmod.speedometer.label = \"km/h\"\n\n"
+			            "[fullgame]\nauto_restart = 0\nghost.opacity = 0.5\n\n[practice]\nauto_restart = "
+			            "0\nghost.opacity = 0.75\nhud_timer = 1\n" );
 			{
 				Config config;
 				if( !config.load( folder.path( ) ) )
 					return false;
 
 				const file_settings_t settings = add_file_settings( config );
-				if( config.toggle( settings.m_timer ) || !config.toggle( settings.m_restart ) || config.decimal( settings.m_opacity ) != 0.25f ||
-				    config.integer( settings.m_limit ) != 9 || !config.save( ) )
+				if( config.toggle( settings.m_timer ) || !config.toggle( settings.m_restart ) ||
+				    config.decimal( settings.m_opacity ) != 0.25f || config.integer( settings.m_limit ) != 9 ||
+				    !config.save( ) )
 					return false;
 			}
 
 			const std::string text = read_text( folder.file( settings_file_name ) );
-			if( text.find( "version = 3\n" ) == std::string::npos || text.find( "profile" ) != std::string::npos || text.find( "[shared]" ) != std::string::npos ||
-			    text.find( "auto_restart = on\n" ) == std::string::npos || text.find( "ghost.opacity = 0.25\n" ) == std::string::npos ||
-			    text.find( "[other]\nmod.speedometer.label = \"km/h\"\n" ) == std::string::npos || !fs::exists( fs::u8path( folder.file( "backups/config-v1.ini" ) ) ) )
+			if( text.find( "version = 3\n" ) == std::string::npos || text.find( "profile" ) != std::string::npos ||
+			    text.find( "[shared]" ) != std::string::npos ||
+			    text.find( "auto_restart = on\n" ) == std::string::npos ||
+			    text.find( "ghost.opacity = 0.25\n" ) == std::string::npos ||
+			    text.find( "[other]\nmod.speedometer.label = \"km/h\"\n" ) == std::string::npos ||
+			    !fs::exists( fs::u8path( folder.file( "backups/config-v1.ini" ) ) ) )
 				return false;
 
 			Config config;
@@ -199,15 +248,16 @@ namespace p2sr::tests {
 				return false;
 
 			const file_settings_t settings = add_file_settings( config );
-			return !config.toggle( settings.m_timer ) && config.toggle( settings.m_restart ) && config.decimal( settings.m_opacity ) == 0.25f &&
-			       config.integer( settings.m_limit ) == 9;
+			return !config.toggle( settings.m_timer ) && config.toggle( settings.m_restart ) &&
+			       config.decimal( settings.m_opacity ) == 0.25f && config.integer( settings.m_limit ) == 9;
 		}
 
 		// a value for a setting nobody added (a mod that isn't loaded) is kept
 		// and written back, so it is there when the setting returns.
 		bool test_config_unknown_kept( ) {
 			TempFolder folder{ "config_unknown" };
-			write_file( folder.file( config_file_name ), "version = 2\nhud_timer = 0\nmod.speedometer.size = 3\nmod.speedometer.label = \"km/h\"\n" );
+			write_file( folder.file( config_file_name ),
+			            "version = 2\nhud_timer = 0\nmod.speedometer.size = 3\nmod.speedometer.label = \"km/h\"\n" );
 			{
 				Config config;
 				if( !config.load( folder.path( ) ) )
@@ -220,7 +270,8 @@ namespace p2sr::tests {
 
 			// hud_timer is back at its default, so it isn't written.
 			const std::string text = read_text( folder.file( settings_file_name ) );
-			if( text.find( "hud_timer" ) != std::string::npos || text.find( "mod.speedometer.size = 3" ) == std::string::npos ||
+			if( text.find( "hud_timer" ) != std::string::npos ||
+			    text.find( "mod.speedometer.size = 3" ) == std::string::npos ||
 			    text.find( "mod.speedometer.label = \"km/h\"" ) == std::string::npos )
 				return false;
 
@@ -228,8 +279,11 @@ namespace p2sr::tests {
 			if( !config.load( folder.path( ) ) )
 				return false;
 
-			const setting_id_t size  = config.add( { "mod.speedometer.size", "speedometer", "HUD", "Size", "How big the speedometer is.", setting_type_t::integer, 1.0, 1.0, 5.0, nullptr } );
-			const setting_id_t label = config.add( { "mod.speedometer.label", "speedometer", "HUD", "Label", "The unit shown.", setting_type_t::text, 0.0, 0.0, 0.0, "ups" } );
+			const setting_id_t size =
+			    config.add( { "mod.speedometer.size", "speedometer", "HUD", "Size", "How big the speedometer is.",
+			                  setting_type_t::integer, 1.0, 1.0, 5.0, nullptr } );
+			const setting_id_t label = config.add( { "mod.speedometer.label", "speedometer", "HUD", "Label",
+			                                         "The unit shown.", setting_type_t::text, 0.0, 0.0, 0.0, "ups" } );
 			return config.integer( size ) == 3 && std::strcmp( config.text( label ), "km/h" ) == 0;
 		}
 
@@ -242,7 +296,9 @@ namespace p2sr::tests {
 			{
 				Config             config;
 				const setting_id_t timer = config.add( toggle_setting( "hud_timer", true ) );
-				if( config.load( folder.path( ) ) || !config.toggle( timer ) || folder.count( "config.ini.corrupt-" ) != 1 || fs::exists( fs::u8path( folder.file( config_file_name ) ) ) )
+				if( config.load( folder.path( ) ) || !config.toggle( timer ) ||
+				    folder.count( "config.ini.corrupt-" ) != 1 ||
+				    fs::exists( fs::u8path( folder.file( config_file_name ) ) ) )
 					return false;
 
 				if( !config.set_toggle( timer, false ) || !config.save( ) )
@@ -263,24 +319,26 @@ namespace p2sr::tests {
 
 			Config             config;
 			const setting_id_t timer = config.add( toggle_setting( "hud_timer", true ) );
-			return !config.load( folder.path( ) ) && config.toggle( timer ) && !config.save( ) && read_text( folder.file( config_file_name ) ) == future &&
-			       folder.count( "config.ini.corrupt-" ) == 0;
+			return !config.load( folder.path( ) ) && config.toggle( timer ) && !config.save( ) &&
+			       read_text( folder.file( config_file_name ) ) == future && folder.count( "config.ini.corrupt-" ) == 0;
 		}
 
 		// in a well-formed file, a value of the wrong type or out of range is
 		// dropped and that setting keeps its default; the rest load.
 		bool test_config_invalid_values( ) {
 			TempFolder folder{ "config_values" };
-			write_file( folder.file( config_file_name ), "version = 2\nhud_timer = maybe\ndemo_limit = 5000\nboard_url = 12\nrestart_key = 7.5\n"
-			                                             "ghost.opacity = \"0.75\"\nauto_restart = true\n" );
+			write_file( folder.file( config_file_name ),
+			            "version = 2\nhud_timer = maybe\ndemo_limit = 5000\nboard_url = 12\nrestart_key = 7.5\n"
+			            "ghost.opacity = \"0.75\"\nauto_restart = true\n" );
 
 			Config config;
 			if( !config.load( folder.path( ) ) )
 				return false;
 
 			const file_settings_t settings = add_file_settings( config );
-			return config.toggle( settings.m_timer ) && config.integer( settings.m_limit ) == 50 && std::strcmp( config.text( settings.m_url ), "12" ) == 0 &&
-			       config.key( settings.m_key ) == 19 && config.decimal( settings.m_opacity ) == 0.5f && config.toggle( settings.m_restart );
+			return config.toggle( settings.m_timer ) && config.integer( settings.m_limit ) == 50 &&
+			       std::strcmp( config.text( settings.m_url ), "12" ) == 0 && config.key( settings.m_key ) == 19 &&
+			       config.decimal( settings.m_opacity ) == 0.5f && config.toggle( settings.m_restart );
 		}
 
 		// loading tells listeners about every value that changed.
@@ -293,7 +351,8 @@ namespace p2sr::tests {
 			config.add_listener( &count_change, &changes );
 
 			write_file( folder.file( config_file_name ), "version = 2\nhud_timer = 1\nauto_restart = 1\n" );
-			return config.load( folder.path( ) ) && changes.m_calls == 1 && changes.m_last == restart && config.toggle( restart ) && config.toggle( timer );
+			return config.load( folder.path( ) ) && changes.m_calls == 1 && changes.m_last == restart &&
+			       config.toggle( restart ) && config.toggle( timer );
 		}
 
 		// the file format itself: comments, a BOM and CRLF are fine; a later
@@ -301,9 +360,11 @@ namespace p2sr::tests {
 		// don't depend on the locale.
 		bool test_config_format( ) {
 			config_document_t document{ };
-			if( parse_config( "\xEF\xBB\xBF# comment\r\n; another\r\nversion = 2\r\n\r\nname = \"a \\\"b\\\" \\\\ \\n\"\r\nnumber = 4\r\nnumber = -3\r\n", document ) !=
-			        config_parse_t::parsed ||
-			    document.m_version != 2 || document.m_lines.size( ) != 2 || document.m_lines[ 0 ].m_value != "a \"b\" \\ \n" || !document.m_lines[ 0 ].m_quoted ||
+			if( parse_config( "\xEF\xBB\xBF# comment\r\n; another\r\nversion = 2\r\n\r\nname = \"a \\\"b\\\" \\\\ "
+			                  "\\n\"\r\nnumber = 4\r\nnumber = -3\r\n",
+			                  document ) != config_parse_t::parsed ||
+			    document.m_version != 2 || document.m_lines.size( ) != 2 ||
+			    document.m_lines[ 0 ].m_value != "a \"b\" \\ \n" || !document.m_lines[ 0 ].m_quoted ||
 			    document.m_lines[ 1 ].m_value != "-3" )
 				return false;
 
@@ -329,30 +390,45 @@ namespace p2sr::tests {
 			// the new files: sections, places, bare values, state names by
 			// section; a bad line is skipped and named, the rest read.
 			ini_document_t ini{ };
-			if( parse_ini( "\xEF\xBB\xBF# c\r\nversion = 3\r\n[hud]\r\nname = \"a \\\"b\\\" \\\\ \\n\"\r\nsway = off\r\nsway @ coop  blue = on\r\n"
+			if( parse_ini( "\xEF\xBB\xBF# c\r\nversion = 3\r\n[hud]\r\nname = \"a \\\"b\\\" \\\\ \\n\"\r\nsway = "
+			               "off\r\nsway @ coop  blue = on\r\n"
 			               "bad line\nsway @ coop! = on\nx = \"open\n[bad section\nlast = 1\n",
 			               3, false, ini ) != ini_parse_t::parsed ||
-			    ini.m_lines.size( ) != 4 || ini.m_lines[ 0 ].m_value != "a \"b\" \\ \n" || !ini.m_lines[ 0 ].m_quoted || ini.m_lines[ 0 ].m_section != "hud" ||
-			    ini.m_lines[ 2 ].m_place != "coop blue" || ini.m_lines[ 2 ].m_value != "on" || ini.m_lines[ 3 ].m_name != "last" || ini.m_lines[ 3 ].m_section != "" ||
-			    ini.m_skipped.size( ) != 4 || ini.m_skipped[ 0 ].m_line != 7 )
+			    ini.m_lines.size( ) != 4 || ini.m_lines[ 0 ].m_value != "a \"b\" \\ \n" || !ini.m_lines[ 0 ].m_quoted ||
+			    ini.m_lines[ 0 ].m_section != "hud" || ini.m_lines[ 2 ].m_place != "coop blue" ||
+			    ini.m_lines[ 2 ].m_value != "on" || ini.m_lines[ 3 ].m_name != "last" ||
+			    ini.m_lines[ 3 ].m_section != "" || ini.m_skipped.size( ) != 4 || ini.m_skipped[ 0 ].m_line != 7 )
 				return false;
-			if( parse_ini( "version = 1\n[cm]\nboard_tab = 1\n[client]\nplain = 2\n", 1, true, ini ) != ini_parse_t::parsed || ini.m_lines.size( ) != 2 ||
-			    ini.m_lines[ 0 ].m_name != "cm.board_tab" || ini.m_lines[ 1 ].m_name != "plain" )
+			if( parse_ini( "version = 1\n[cm]\nboard_tab = 1\n[client]\nplain = 2\n", 1, true, ini ) !=
+			        ini_parse_t::parsed ||
+			    ini.m_lines.size( ) != 2 || ini.m_lines[ 0 ].m_name != "cm.board_tab" ||
+			    ini.m_lines[ 1 ].m_name != "plain" )
 				return false;
-			if( parse_ini( "name = 1\n", 3, false, ini ) != ini_parse_t::unusable || parse_ini( std::string{ "version = 3\n\0", 13 }, 3, false, ini ) != ini_parse_t::unusable ||
-			    parse_ini( "version = 4\nname = 1\n", 3, false, ini ) != ini_parse_t::newer || ini.m_lines.size( ) != 1 )
+			if( parse_ini( "name = 1\n", 3, false, ini ) != ini_parse_t::unusable ||
+			    parse_ini( std::string{ "version = 3\n\0", 13 }, 3, false, ini ) != ini_parse_t::unusable ||
+			    parse_ini( "version = 4\nname = 1\n", 3, false, ini ) != ini_parse_t::newer ||
+			    ini.m_lines.size( ) != 1 )
 				return false;
 
 			double value{ };
-			return parse_config_number( setting_type_t::toggle, "on", value ) && value == 1.0 && parse_config_number( setting_type_t::toggle, "off", value ) && value == 0.0 &&
-			       format_config_number( setting_type_t::decimal, 0.1f ) == "0.1" && format_config_number( setting_type_t::decimal, 1.0 ) == "1" &&
-			       format_config_number( setting_type_t::integer, -5.0 ) == "-5" && format_config_number( setting_type_t::toggle, 1.0 ) == "1" &&
-			       parse_config_number( setting_type_t::decimal, "0.1", value ) && static_cast< float >( value ) == 0.1f &&
-			       parse_config_number( setting_type_t::decimal, "1e-7", value ) && !parse_config_number( setting_type_t::decimal, "1,5", value ) &&
-			       !parse_config_number( setting_type_t::decimal, "nan", value ) && !parse_config_number( setting_type_t::decimal, "1e999", value ) &&
-			       parse_config_number( setting_type_t::integer, "+5", value ) && value == 5.0 && !parse_config_number( setting_type_t::integer, "2147483648", value ) &&
-			       !parse_config_number( setting_type_t::integer, "1.5", value ) && parse_config_number( setting_type_t::toggle, "false", value ) && value == 0.0 &&
-			       !parse_config_number( setting_type_t::toggle, "2", value ) && config_name_valid( "mod.speedometer-v2_size" ) && !config_name_valid( "" ) &&
+			return parse_config_number( setting_type_t::toggle, "on", value ) && value == 1.0 &&
+			       parse_config_number( setting_type_t::toggle, "off", value ) && value == 0.0 &&
+			       format_config_number( setting_type_t::decimal, 0.1f ) == "0.1" &&
+			       format_config_number( setting_type_t::decimal, 1.0 ) == "1" &&
+			       format_config_number( setting_type_t::integer, -5.0 ) == "-5" &&
+			       format_config_number( setting_type_t::toggle, 1.0 ) == "1" &&
+			       parse_config_number( setting_type_t::decimal, "0.1", value ) &&
+			       static_cast< float >( value ) == 0.1f &&
+			       parse_config_number( setting_type_t::decimal, "1e-7", value ) &&
+			       !parse_config_number( setting_type_t::decimal, "1,5", value ) &&
+			       !parse_config_number( setting_type_t::decimal, "nan", value ) &&
+			       !parse_config_number( setting_type_t::decimal, "1e999", value ) &&
+			       parse_config_number( setting_type_t::integer, "+5", value ) && value == 5.0 &&
+			       !parse_config_number( setting_type_t::integer, "2147483648", value ) &&
+			       !parse_config_number( setting_type_t::integer, "1.5", value ) &&
+			       parse_config_number( setting_type_t::toggle, "false", value ) && value == 0.0 &&
+			       !parse_config_number( setting_type_t::toggle, "2", value ) &&
+			       config_name_valid( "mod.speedometer-v2_size" ) && !config_name_valid( "" ) &&
 			       !config_name_valid( "a b" );
 		}
 
@@ -360,50 +436,69 @@ namespace p2sr::tests {
 		// it doesn't offer. an id it doesn't offer (a removed choice, or one
 		// hidden for now) reads as the default and is kept in the file.
 		setting_info_t choice_setting( const char* fallback, const setting_choice_t* choices ) {
-			setting_info_t info{ "timer_compare", "client", "Timer", "Compare against", "What splits are measured against.", setting_type_t::choice, 0.0, 0.0, 0.0, fallback };
+			setting_info_t info{ "timer_compare",
+			                     "client",
+			                     "Timer",
+			                     "Compare against",
+			                     "What splits are measured against.",
+			                     setting_type_t::choice,
+			                     0.0,
+			                     0.0,
+			                     0.0,
+			                     fallback };
 			info.m_choices      = choices;
 			info.m_choice_count = choices ? 3 : 0;
 			return info;
 		}
 
 		bool test_config_choice( ) {
-			setting_choice_t choices[]{ { "pb", "Personal best" }, { "sum_of_best", "Sum of best" }, { "none", "Nothing" } };
+			setting_choice_t choices[]{
+			    { "pb", "Personal best" }, { "sum_of_best", "Sum of best" }, { "none", "Nothing" } };
 
 			// the list must exist and offer the default.
 			Config     refuses;
-			const bool added = refuses.add( choice_setting( "golds", choices ) ) == invalid_setting && refuses.add( choice_setting( nullptr, choices ) ) == invalid_setting &&
+			const bool added = refuses.add( choice_setting( "golds", choices ) ) == invalid_setting &&
+			                   refuses.add( choice_setting( nullptr, choices ) ) == invalid_setting &&
 			                   refuses.add( choice_setting( "pb", nullptr ) ) == invalid_setting;
 
 			TempFolder folder{ "config_choice" };
 			{
 				Config             config;
 				const setting_id_t compare = config.add( choice_setting( "pb", choices ) );
-				if( !added || !config.load( folder.path( ) ) || std::strcmp( config.text( compare ), "pb" ) != 0 || !config.set_text( compare, "sum_of_best" ) ||
-				    config.set_text( compare, "golds" ) || config.set_text( compare, nullptr ) || std::strcmp( config.text( compare ), "sum_of_best" ) != 0 ||
+				if( !added || !config.load( folder.path( ) ) || std::strcmp( config.text( compare ), "pb" ) != 0 ||
+				    !config.set_text( compare, "sum_of_best" ) || config.set_text( compare, "golds" ) ||
+				    config.set_text( compare, nullptr ) || std::strcmp( config.text( compare ), "sum_of_best" ) != 0 ||
 				    config.set_decimal( compare, 1.0f ) || !config.save( ) )
 					return false;
 			}
-			if( read_text( folder.file( settings_file_name ) ).find( "Default: pb (pb, sum_of_best, none).\ntimer_compare = sum_of_best\n" ) == std::string::npos )
+			if( read_text( folder.file( settings_file_name ) )
+			        .find( "Default: pb (pb, sum_of_best, none).\ntimer_compare = sum_of_best\n" ) ==
+			    std::string::npos )
 				return false;
 
 			// read back; then the owner hides "none" (a null id ends the list).
 			Config             config;
 			const setting_id_t compare = config.add( choice_setting( "pb", choices ) );
-			if( !config.load( folder.path( ) ) || std::strcmp( config.text( compare ), "sum_of_best" ) != 0 || !config.set_text( compare, "none" ) )
+			if( !config.load( folder.path( ) ) || std::strcmp( config.text( compare ), "sum_of_best" ) != 0 ||
+			    !config.set_text( compare, "none" ) )
 				return false;
 
 			choices[ 2 ]      = { };
 			const bool hidden = std::strcmp( config.text( compare ), "pb" ) == 0 && !config.set_text( compare, "none" );
 			choices[ 2 ]      = { "none", "Nothing" };
-			const bool shown  = std::strcmp( config.text( compare ), "none" ) == 0 && config.reset( compare ) && std::strcmp( config.text( compare ), "pb" ) == 0;
+			const bool shown  = std::strcmp( config.text( compare ), "none" ) == 0 && config.reset( compare ) &&
+			                   std::strcmp( config.text( compare ), "pb" ) == 0;
 
 			// a stored id the list doesn't have reads as the default and stays.
 			const setting_id_t timer = config.add( toggle_setting( "hud_timer", true ) );
 			write_file( folder.file( settings_file_name ), "version = 3\ntimer_compare = golds\n" );
-			const bool removed = config.load( folder.path( ) ) && std::strcmp( config.text( compare ), "pb" ) == 0 && config.set_toggle( timer, false ) && config.save( );
+			const bool removed = config.load( folder.path( ) ) && std::strcmp( config.text( compare ), "pb" ) == 0 &&
+			                     config.set_toggle( timer, false ) && config.save( );
 			config.load( folder.path( ) );
 
-			return hidden && shown && removed && read_text( folder.file( settings_file_name ) ).find( "timer_compare = golds\n" ) != std::string::npos;
+			return hidden && shown && removed &&
+			       read_text( folder.file( settings_file_name ) ).find( "timer_compare = golds\n" ) !=
+			           std::string::npos;
 		}
 
 		// an override is what the getters return, while the saved value keeps
@@ -418,32 +513,39 @@ namespace p2sr::tests {
 			changes_t             changes;
 			config.add_listener( &count_change, &changes );
 
-			if( !config.set_override( settings.m_timer, 0.0 ) || config.toggle( settings.m_timer ) || config.saved( settings.m_timer ) != 1.0 ||
-			    !config.overridden( settings.m_timer ) || changes.m_calls != 1 || changes.m_last != settings.m_timer )
+			if( !config.set_override( settings.m_timer, 0.0 ) || config.toggle( settings.m_timer ) ||
+			    config.saved( settings.m_timer ) != 1.0 || !config.overridden( settings.m_timer ) ||
+			    changes.m_calls != 1 || changes.m_last != settings.m_timer )
 				return false;
 
 			// the same value again, and one equal to the saved value, change nothing.
-			if( !config.set_override( settings.m_timer, 0.0 ) || !config.set_override( settings.m_limit, 50.0 ) || changes.m_calls != 1 )
+			if( !config.set_override( settings.m_timer, 0.0 ) || !config.set_override( settings.m_limit, 50.0 ) ||
+			    changes.m_calls != 1 )
 				return false;
 
 			// writes, resets and a load go to the saved value behind it.
-			if( !config.set_integer( settings.m_limit, 7 ) || config.integer( settings.m_limit ) != 50 || config.saved( settings.m_limit ) != 7.0 ||
-			    !config.reset( settings.m_timer ) || config.toggle( settings.m_timer ) || changes.m_calls != 1 )
+			if( !config.set_integer( settings.m_limit, 7 ) || config.integer( settings.m_limit ) != 50 ||
+			    config.saved( settings.m_limit ) != 7.0 || !config.reset( settings.m_timer ) ||
+			    config.toggle( settings.m_timer ) || changes.m_calls != 1 )
 				return false;
 
 			write_file( folder.file( config_file_name ), "version = 2\nhud_timer = 1\ndemo_limit = 9\n" );
-			if( !config.load( folder.path( ) ) || config.integer( settings.m_limit ) != 50 || config.saved( settings.m_limit ) != 9.0 || changes.m_calls != 1 )
+			if( !config.load( folder.path( ) ) || config.integer( settings.m_limit ) != 50 ||
+			    config.saved( settings.m_limit ) != 9.0 || changes.m_calls != 1 )
 				return false;
 
 			// cleared, the saved value is read again.
-			if( !config.clear_override( settings.m_limit ) || config.clear_override( settings.m_limit ) || config.overridden( settings.m_limit ) ||
-			    config.integer( settings.m_limit ) != 9 || changes.m_calls != 2 || changes.m_last != settings.m_limit )
+			if( !config.clear_override( settings.m_limit ) || config.clear_override( settings.m_limit ) ||
+			    config.overridden( settings.m_limit ) || config.integer( settings.m_limit ) != 9 ||
+			    changes.m_calls != 2 || changes.m_last != settings.m_limit )
 				return false;
 
-			return config.set_override( settings.m_opacity, 0.25 ) && config.decimal( settings.m_opacity ) == 0.25f && !config.set_override( settings.m_opacity, 1.5 ) &&
-			       !config.set_override( settings.m_timer, 2.0 ) && !config.set_override( settings.m_limit, 1.5 ) && !config.set_override( settings.m_key, 1.0 ) &&
-			       !config.set_override( settings.m_url, 0.0 ) && !config.set_override( invalid_setting, 0.0 ) && !config.clear_override( invalid_setting ) &&
-			       config.saved( settings.m_url ) == 0.0 && config.saved( invalid_setting ) == 0.0;
+			return config.set_override( settings.m_opacity, 0.25 ) && config.decimal( settings.m_opacity ) == 0.25f &&
+			       !config.set_override( settings.m_opacity, 1.5 ) && !config.set_override( settings.m_timer, 2.0 ) &&
+			       !config.set_override( settings.m_limit, 1.5 ) && !config.set_override( settings.m_key, 1.0 ) &&
+			       !config.set_override( settings.m_url, 0.0 ) && !config.set_override( invalid_setting, 0.0 ) &&
+			       !config.clear_override( invalid_setting ) && config.saved( settings.m_url ) == 0.0 &&
+			       config.saved( invalid_setting ) == 0.0;
 		}
 
 		// the file holds the saved value, not the override.
@@ -478,24 +580,68 @@ namespace p2sr::tests {
 		constexpr setting_choice_t reflex_choices[]{ { "off", "Off" }, { "on", "On" }, { "boost", "On + boost" } };
 
 		migrated_t add_migrated( Config& config ) {
-			setting_info_t reflex{ "video_reflex", "client", "Frame rate & latency", "NVIDIA Reflex", "Lowers input latency on NVIDIA cards.", setting_type_t::choice, 0.0, 0.0, 0.0, "off" };
+			setting_info_t reflex{ "video_reflex",
+			                       "client",
+			                       "Frame rate & latency",
+			                       "NVIDIA Reflex",
+			                       "Lowers input latency on NVIDIA cards.",
+			                       setting_type_t::choice,
+			                       0.0,
+			                       0.0,
+			                       0.0,
+			                       "off" };
 			reflex.m_choices      = reflex_choices;
 			reflex.m_choice_count = 3;
 
-			setting_info_t chamber{ "menu.last_chamber", "client", "Menu", "Last chamber", "The chamber the menu opened last.", setting_type_t::text, 0.0, 0.0, 0.0, "" };
-			setting_info_t tab{ "cm.board_tab", "client", "Challenge mode", "Board tab", "The board's tab.", setting_type_t::integer, 0.0, 0.0, 3.0, nullptr };
-			setting_info_t partner{ "practice.with_partner", "client", "Practice", "With partner", "Practice with a partner.", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr };
+			setting_info_t chamber{ "menu.last_chamber",
+			                        "client",
+			                        "Menu",
+			                        "Last chamber",
+			                        "The chamber the menu opened last.",
+			                        setting_type_t::text,
+			                        0.0,
+			                        0.0,
+			                        0.0,
+			                        "" };
+			setting_info_t tab{ "cm.board_tab",
+			                    "client",
+			                    "Challenge mode",
+			                    "Board tab",
+			                    "The board's tab.",
+			                    setting_type_t::integer,
+			                    0.0,
+			                    0.0,
+			                    3.0,
+			                    nullptr };
+			setting_info_t partner{ "practice.with_partner",
+			                        "client",
+			                        "Practice",
+			                        "With partner",
+			                        "Practice with a partner.",
+			                        setting_type_t::toggle,
+			                        0.0,
+			                        0.0,
+			                        1.0,
+			                        nullptr };
 			chamber.m_store = tab.m_store = partner.m_store = setting_store_t::state;
 
 			migrated_t settings{ };
-			settings.m_sway      = config.add( { "feature_no_weapon_sway", "client", "Rendering", "Remove weapon sway", "Keeps the portal gun still while you move.", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
-			settings.m_reflex    = config.add( reflex );
-			settings.m_fov       = config.add( { "game_options.fov", "client", "Display", "Field of view", "The game's field of view.", setting_type_t::integer, 90.0, 75.0, 120.0, nullptr } );
-			settings.m_colour    = config.add( { "crosshair_colour", "client", "Crosshair", "Colour", "The drawn crosshair's colour.", setting_type_t::text, 0.0, 0.0, 0.0, "#FFFFFF" } );
-			settings.m_chamber   = config.add( chamber );
-			settings.m_tab       = config.add( tab );
-			settings.m_partner   = config.add( partner );
-			settings.m_livesplit = config.add( { "livesplit_enabled", "livesplit", "LiveSplit", "Connect to LiveSplit", "Sends splits to LiveSplit.", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
+			settings.m_sway   = config.add( { "feature_no_weapon_sway", "client", "Rendering", "Remove weapon sway",
+			                                  "Keeps the portal gun still while you move.", setting_type_t::toggle, 1.0,
+			                                  0.0, 1.0, nullptr } );
+			settings.m_reflex = config.add( reflex );
+			settings.m_fov =
+			    config.add( { "game_options.fov", "client", "Display", "Field of view", "The game's field of view.",
+			                  setting_type_t::integer, 90.0, 75.0, 120.0, nullptr } );
+			settings.m_colour =
+			    config.add( { "crosshair_colour", "client", "Crosshair", "Colour", "The drawn crosshair's colour.",
+			                  setting_type_t::text, 0.0, 0.0, 0.0, "#FFFFFF" } );
+			settings.m_chamber = config.add( chamber );
+			settings.m_tab     = config.add( tab );
+			settings.m_partner = config.add( partner );
+			settings.m_livesplit =
+			    config.add( { "livesplit_enabled", "livesplit", "LiveSplit", "Connect to LiveSplit",
+			                  "Sends splits to LiveSplit.", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
 			return settings;
 		}
 
@@ -535,15 +681,19 @@ namespace p2sr::tests {
 				Config config;
 				config.set_file_order( &order_migrated, nullptr );
 				const migrated_t settings = add_migrated( config );
-				if( !config.load( folder.path( ) ) || config.toggle( settings.m_sway ) || std::strcmp( config.text( settings.m_reflex ), "boost" ) != 0 ||
-				    config.integer( settings.m_fov ) != 105 || std::strcmp( config.text( settings.m_chamber ), "sp_a3_crazy_box" ) != 0 || config.integer( settings.m_tab ) != 1 ||
-				    !config.toggle( settings.m_partner ) || !config.toggle( settings.m_livesplit ) || !config.save( ) )
+				if( !config.load( folder.path( ) ) || config.toggle( settings.m_sway ) ||
+				    std::strcmp( config.text( settings.m_reflex ), "boost" ) != 0 ||
+				    config.integer( settings.m_fov ) != 105 ||
+				    std::strcmp( config.text( settings.m_chamber ), "sp_a3_crazy_box" ) != 0 ||
+				    config.integer( settings.m_tab ) != 1 || !config.toggle( settings.m_partner ) ||
+				    !config.toggle( settings.m_livesplit ) || !config.save( ) )
 					return false;
 			}
 
 			const std::string settings_text = read_text( folder.file( settings_file_name ) );
 			const std::string state_text    = read_text( folder.file( state_file_name ) );
-			if( settings_text != read_text( fixture_path( "fixtures/config/settings-v3.ini" ) ) || state_text != read_text( fixture_path( "fixtures/config/state-v1.ini" ) ) ||
+			if( settings_text != read_text( fixture_path( "fixtures/config/settings-v3.ini" ) ) ||
+			    state_text != read_text( fixture_path( "fixtures/config/state-v1.ini" ) ) ||
 			    read_text( folder.file( "backups/config-v2.ini" ) ) != old || folder.count( config_file_name ) != 0 )
 				return false;
 
@@ -551,7 +701,8 @@ namespace p2sr::tests {
 			Config config;
 			config.set_file_order( &order_migrated, nullptr );
 			const migrated_t settings = add_migrated( config );
-			return config.load( folder.path( ) ) && !config.save( ) && config.integer( settings.m_fov ) == 105 && config.integer( settings.m_tab ) == 1 &&
+			return config.load( folder.path( ) ) && !config.save( ) && config.integer( settings.m_fov ) == 105 &&
+			       config.integer( settings.m_tab ) == 1 &&
 			       read_text( folder.file( settings_file_name ) ) == settings_text && folder.count( "backups" ) == 1;
 		}
 
@@ -571,38 +722,50 @@ namespace p2sr::tests {
 				const setting_variant_t bad_place[]{ { "co=op", 1.0, nullptr } };
 				const setting_variant_t reflex[]{ { "fullgame", 0.0, "on" } };
 				const setting_variant_t unknown_choice[]{ { "fullgame", 0.0, "max" } };
-				if( !config.set_variants( settings.m_sway, sway, 2 ) || config.set_variants( settings.m_sway, bad_value, 1 ) || config.set_variants( settings.m_sway, bad_place, 1 ) ||
-				    config.set_variants( settings.m_reflex, unknown_choice, 1 ) || !config.set_variants( settings.m_reflex, reflex, 1 ) || config.variant_count( settings.m_sway ) != 2 ||
+				if( !config.set_variants( settings.m_sway, sway, 2 ) ||
+				    config.set_variants( settings.m_sway, bad_value, 1 ) ||
+				    config.set_variants( settings.m_sway, bad_place, 1 ) ||
+				    config.set_variants( settings.m_reflex, unknown_choice, 1 ) ||
+				    !config.set_variants( settings.m_reflex, reflex, 1 ) ||
+				    config.variant_count( settings.m_sway ) != 2 ||
 				    config.set_variants( invalid_setting, nullptr, 0 ) || !config.save( ) )
 					return false;
 			}
 
 			const std::string text = read_text( folder.file( settings_file_name ) );
-			if( text.find( "[performance]\n# --- Rendering ---\n# Remove weapon sway. Keeps the portal gun still while you move. Default: on.\n"
-			               "feature_no_weapon_sway @ coop = off\nfeature_no_weapon_sway @ cm sp_a1_intro1 = on\n" ) == std::string::npos ||
-			    text.find( "video_reflex @ fullgame = on\n" ) == std::string::npos || text.find( "video_reflex = " ) != std::string::npos )
+			if( text.find( "[performance]\n# --- Rendering ---\n# Remove weapon sway. Keeps the portal gun still while "
+			               "you move. Default: on.\n"
+			               "feature_no_weapon_sway @ coop = off\nfeature_no_weapon_sway @ cm sp_a1_intro1 = on\n" ) ==
+			        std::string::npos ||
+			    text.find( "video_reflex @ fullgame = on\n" ) == std::string::npos ||
+			    text.find( "video_reflex = " ) != std::string::npos )
 				return false;
 
 			Config            config;
 			const migrated_t  settings = add_migrated( config );
 			setting_variant_t first{ };
 			setting_variant_t reflex{ };
-			return config.load( folder.path( ) ) && config.variant_count( settings.m_sway ) == 2 && config.variant( settings.m_sway, 0, first ) &&
-			       std::strcmp( first.m_place, "coop" ) == 0 && first.m_value == 0.0 && config.variant( settings.m_reflex, 0, reflex ) && std::strcmp( reflex.m_text, "on" ) == 0 &&
-			       !config.variant( settings.m_sway, 2, first ) && config.set_variants( settings.m_sway, nullptr, 0 ) && config.variant_count( settings.m_sway ) == 0;
+			return config.load( folder.path( ) ) && config.variant_count( settings.m_sway ) == 2 &&
+			       config.variant( settings.m_sway, 0, first ) && std::strcmp( first.m_place, "coop" ) == 0 &&
+			       first.m_value == 0.0 && config.variant( settings.m_reflex, 0, reflex ) &&
+			       std::strcmp( reflex.m_text, "on" ) == 0 && !config.variant( settings.m_sway, 2, first ) &&
+			       config.set_variants( settings.m_sway, nullptr, 0 ) && config.variant_count( settings.m_sway ) == 0;
 		}
 
 		// a line that doesn't read is skipped: the others load, a copy of the
 		// file is kept once, and the next save leaves the line out.
 		bool test_config_bad_line( ) {
 			TempFolder        folder{ "config_bad_line" };
-			const std::string text = "version = 3\n[general]\nhud_timer = off\nthis is not a setting\ndemo_limit = 7\nboard_url = \"open\n";
+			const std::string text =
+			    "version = 3\n[general]\nhud_timer = off\nthis is not a setting\ndemo_limit = 7\nboard_url = \"open\n";
 			write_file( folder.file( settings_file_name ), text );
 			for( int start = 0; start < 2; ++start ) {
 				Config                config;
 				const file_settings_t settings = add_file_settings( config );
-				if( !config.load( folder.path( ) ) || config.toggle( settings.m_timer ) || config.integer( settings.m_limit ) != 7 ||
-				    std::strcmp( config.text( settings.m_url ), "https://example.invalid/api/v1" ) != 0 || folder.count( "settings.ini.bad-" ) != 1 )
+				if( !config.load( folder.path( ) ) || config.toggle( settings.m_timer ) ||
+				    config.integer( settings.m_limit ) != 7 ||
+				    std::strcmp( config.text( settings.m_url ), "https://example.invalid/api/v1" ) != 0 ||
+				    folder.count( "settings.ini.bad-" ) != 1 )
 					return false;
 			}
 
@@ -612,7 +775,8 @@ namespace p2sr::tests {
 				return false;
 			config.load( folder.path( ) );
 			const std::string saved = read_text( folder.file( settings_file_name ) );
-			return saved.find( "this is not" ) == std::string::npos && saved.find( "demo_limit = 7\n" ) != std::string::npos && !config.toggle( settings.m_timer );
+			return saved.find( "this is not" ) == std::string::npos &&
+			       saved.find( "demo_limit = 7\n" ) != std::string::npos && !config.toggle( settings.m_timer );
 		}
 
 		// settings.ini from a newer client is read but never written; one
@@ -623,12 +787,13 @@ namespace p2sr::tests {
 			write_file( folder.file( settings_file_name ), future );
 			Config             config;
 			const setting_id_t timer = config.add( toggle_setting( "hud_timer", true ) );
-			if( config.load( folder.path( ) ) || config.toggle( timer ) || !config.set_toggle( timer, true ) || config.save( ) ||
-			    read_text( folder.file( settings_file_name ) ) != future )
+			if( config.load( folder.path( ) ) || config.toggle( timer ) || !config.set_toggle( timer, true ) ||
+			    config.save( ) || read_text( folder.file( settings_file_name ) ) != future )
 				return false;
 
 			write_file( folder.file( settings_file_name ), "hud_timer = off\n" );
-			return !config.load( folder.path( ) ) && config.toggle( timer ) && folder.count( "settings.ini.corrupt-" ) == 1;
+			return !config.load( folder.path( ) ) && config.toggle( timer ) &&
+			       folder.count( "settings.ini.corrupt-" ) == 1;
 		}
 
 		constexpr test_t tests[]{

@@ -31,9 +31,7 @@ namespace p2sr::tests {
 			bool install( const char* folder, Config* config = nullptr ) {
 				m_state.m_interval_per_tick = 1.0f / 60.0f;
 				fullgame::fullgame_sources_t sources{ &m_events, folder ? &m_store : nullptr, config, &fixed_clock };
-				sources.m_not_legal = []( void* context ) {
-					return static_cast< rig_t* >( context )->m_not_legal;
-				};
+				sources.m_not_legal = []( void* context ) { return static_cast< rig_t* >( context )->m_not_legal; };
 				sources.m_not_legal_context = this;
 				return ( !folder || m_store.open( folder ) ) && m_timer.install( sources );
 			}
@@ -75,7 +73,8 @@ namespace p2sr::tests {
 		};
 
 		bool split_is( const fullgame::Timer& timer, std::size_t index, const char* name, std::int32_t ticks ) {
-			return index < timer.split_count( ) && std::strcmp( timer.splits( )[ index ].m_split.m_name, name ) == 0 && timer.splits( )[ index ].m_split.m_ticks == ticks;
+			return index < timer.split_count( ) && std::strcmp( timer.splits( )[ index ].m_split.m_name, name ) == 0 &&
+			       timer.splits( )[ index ].m_split.m_ticks == ticks;
 		}
 
 		bool test_fullgame_names( ) {
@@ -111,10 +110,14 @@ namespace p2sr::tests {
 					valid = valid && triggers::validate( fullgame::rule_set( category.m_ends[ index ] ), error );
 			}
 
-			return std::strcmp( key, "fullgame:sp" ) == 0 && fullgame::find_category( "SP", false ) == &fullgame::categories[ 0 ] && !fullgame::find_category( "sp_sla", false ) &&
-			       fullgame::find_category( "sp_sla", true ) && !fullgame::find_category( "speedy", true ) && !fullgame::find_category( nullptr, true ) &&
-			       fullgame::map_chapter( "sp_a1_intro1" ) == 1 && fullgame::map_chapter( "sp_a3_00" ) == 6 && fullgame::map_chapter( "mp_coop_lobby_3" ) == 0 &&
-			       fullgame::map_chapter( "mp_coop_paint_crazy_box" ) == 6 && chamber && transition && unknown && chapter && no_chapter && third && fresh && valid;
+			return std::strcmp( key, "fullgame:sp" ) == 0 &&
+			       fullgame::find_category( "SP", false ) == &fullgame::categories[ 0 ] &&
+			       !fullgame::find_category( "sp_sla", false ) && fullgame::find_category( "sp_sla", true ) &&
+			       !fullgame::find_category( "speedy", true ) && !fullgame::find_category( nullptr, true ) &&
+			       fullgame::map_chapter( "sp_a1_intro1" ) == 1 && fullgame::map_chapter( "sp_a3_00" ) == 6 &&
+			       fullgame::map_chapter( "mp_coop_lobby_3" ) == 0 &&
+			       fullgame::map_chapter( "mp_coop_paint_crazy_box" ) == 6 && chamber && transition && unknown &&
+			       chapter && no_chapter && third && fresh && valid;
 		}
 
 		// a whole single player run in miniature: the start input, map
@@ -136,7 +139,8 @@ namespace p2sr::tests {
 			// the map change: 100 ticks in the first map, then the load adds nothing.
 			rig.level_end( 300 );
 			rig.load( "sp_a1_intro2", 1000 );
-			const bool split = rig.m_timer.ticks( ) == 100 && rig.m_timer.split_count( ) == 1 && split_is( rig.m_timer, 0, "Container Ride", 100 );
+			const bool split = rig.m_timer.ticks( ) == 100 && rig.m_timer.split_count( ) == 1 &&
+			                   split_is( rig.m_timer, 0, "Container Ride", 100 );
 
 			// paused: the tick stands still, so does the time.
 			rig.m_state.m_paused = true;
@@ -157,10 +161,14 @@ namespace p2sr::tests {
 			rig.input( "@glados", "RunScriptCode", "SomethingElse()", 50 );
 			const bool other_input = rig.m_timer.state( ) == timer::timer_state_t::running;
 			rig.input( "@glados", "RunScriptCode", "BBPortalPlaced()", 90 );
-			const bool finished = rig.m_timer.state( ) == timer::timer_state_t::finished && rig.m_timer.ticks( ) == 300 && rig.m_timer.split_count( ) == 3 &&
-			                      split_is( rig.m_timer, 1, "Portal Carousel", 210 ) && rig.m_timer.splits( )[ 1 ].m_segment == 110 && split_is( rig.m_timer, 2, "Finale 4", 300 ) &&
-			                      rig.m_timer.sum_of_best( ) == 300 && rig.m_timer.splits( )[ 1 ].m_gold == no_time;
-			if( !waiting || !running || !split || !paused || !death || !other_input || !finished || !rig.flush( folder.path( ) ) )
+			const bool finished = rig.m_timer.state( ) == timer::timer_state_t::finished &&
+			                      rig.m_timer.ticks( ) == 300 && rig.m_timer.split_count( ) == 3 &&
+			                      split_is( rig.m_timer, 1, "Portal Carousel", 210 ) &&
+			                      rig.m_timer.splits( )[ 1 ].m_segment == 110 &&
+			                      split_is( rig.m_timer, 2, "Finale 4", 300 ) && rig.m_timer.sum_of_best( ) == 300 &&
+			                      rig.m_timer.splits( )[ 1 ].m_gold == no_time;
+			if( !waiting || !running || !split || !paused || !death || !other_input || !finished ||
+			    !rig.flush( folder.path( ) ) )
 				return false;
 
 			// the next run compares with that PB; a new game resets it.
@@ -171,20 +179,25 @@ namespace p2sr::tests {
 			rig.load( "sp_a1_intro2", 0 );
 			// the first run's segments are the golds (#613): sum of best 3.00,
 			// and this run's 0.50 Container Ride takes 0.50 off it.
-			const bool ahead = split_is( rig.m_timer, 0, "Container Ride", 50 ) && rig.m_timer.splits( )[ 0 ].m_pb_delta == -50 && rig.m_timer.splits( )[ 0 ].m_new_gold &&
-			                   rig.m_timer.sum_of_best( ) == 250 && rig.m_timer.splits( )[ 0 ].m_segment == 50 && rig.m_timer.splits( )[ 0 ].m_gold != no_time && rig.m_timer.splits( )[ 0 ].m_gold > 50;
+			const bool ahead = split_is( rig.m_timer, 0, "Container Ride", 50 ) &&
+			                   rig.m_timer.splits( )[ 0 ].m_pb_delta == -50 && rig.m_timer.splits( )[ 0 ].m_new_gold &&
+			                   rig.m_timer.sum_of_best( ) == 250 && rig.m_timer.splits( )[ 0 ].m_segment == 50 &&
+			                   rig.m_timer.splits( )[ 0 ].m_gold != no_time && rig.m_timer.splits( )[ 0 ].m_gold > 50;
 			rig.level_end( 20 );
 			rig.load( "sp_a1_intro1", 0 );
 			rig.input( "camera_intro", "TeleportToView", "", 5 );
-			const bool restarted = rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_timer.split_count( ) == 0 && rig.m_timer.ticks( ) == 0;
+			const bool restarted = rig.m_timer.state( ) == timer::timer_state_t::running &&
+			                       rig.m_timer.split_count( ) == 0 && rig.m_timer.ticks( ) == 0;
 			if( !compared || !ahead || !restarted || !rig.flush( folder.path( ) ) )
 				return false;
 
 			chamber_stats_t   stats{ };
 			split_t           golds[ max_store_splits ]{ };
-			const std::size_t gold_count = rig.m_store.gold_splits( "sp_a1_intro1", "fullgame:sp", golds, max_store_splits );
-			return rig.m_store.chamber( "sp_a1_intro1", "fullgame:sp", stats ) && stats.m_attempts == 2 && stats.m_finished == 1 && stats.m_pb_ticks == 300 &&
-			       gold_count == 3 && timer::find_split( golds, gold_count, "Container Ride" )->m_ticks == 50;
+			const std::size_t gold_count = rig.m_store.gold_splits( "sp_a1_intro1", "fullgame:sp", golds,
+			                                                        max_store_splits );
+			return rig.m_store.chamber( "sp_a1_intro1", "fullgame:sp", stats ) && stats.m_attempts == 2 &&
+			       stats.m_finished == 1 && stats.m_pb_ticks == 300 && gold_count == 3 &&
+			       timer::find_split( golds, gold_count, "Container Ride" )->m_ticks == 50;
 		}
 
 		// a practice run (#656), however fast, leaves the category's golds and
@@ -207,9 +220,11 @@ namespace p2sr::tests {
 			const auto stored = [ & ]( std::int32_t pb, std::int32_t ride ) {
 				chamber_stats_t   stats{ };
 				split_t           golds[ max_store_splits ]{ };
-				const std::size_t count = rig.m_store.gold_splits( "sp_a1_intro1", "fullgame:sp", golds, max_store_splits );
+				const std::size_t count = rig.m_store.gold_splits( "sp_a1_intro1", "fullgame:sp", golds,
+				                                                   max_store_splits );
 				const split_t*    gold  = timer::find_split( golds, count, "Container Ride" );
-				return rig.m_store.chamber( "sp_a1_intro1", "fullgame:sp", stats ) && stats.m_pb_ticks == pb && gold && gold->m_ticks == ride;
+				return rig.m_store.chamber( "sp_a1_intro1", "fullgame:sp", stats ) && stats.m_pb_ticks == pb && gold &&
+				       gold->m_ticks == ride;
 			};
 
 			const bool first = run( 200 ) && stored( 290, 200 );
@@ -250,7 +265,8 @@ namespace p2sr::tests {
 				return stats;
 			};
 
-			const bool cheated = run( true ) && !rig.m_timer.counts( ) && rig.m_timer.not_legal( ) == cheats && rig.m_timer.sum_of_best( ) == no_time && stats( ).m_attempts == 0;
+			const bool cheated = run( true ) && !rig.m_timer.counts( ) && rig.m_timer.not_legal( ) == cheats &&
+			                     rig.m_timer.sum_of_best( ) == no_time && stats( ).m_attempts == 0;
 			const bool loading = [ & ]( ) {
 				rig.load( "sp_a1_intro1", 0 );
 				rig.input( "camera_intro", "TeleportToView", "", 10 );
@@ -290,10 +306,13 @@ namespace p2sr::tests {
 			const char* dash = "\xE2\x80\x94";
 			rig.load( "sp_a1_intro1", 100 );
 			rig.input( "camera_intro", "TeleportToView", "", 200 );
-			const bool empty = std::strcmp( element.sum_of_best_text( ), dash ) == 0 && element.split_text( )[ 0 ] == '\0';
+			const bool empty = std::strcmp( element.sum_of_best_text( ), dash ) == 0 &&
+			                   element.split_text( )[ 0 ] == '\0';
 			rig.level_end( 300 );
 			rig.load( "sp_a1_intro2", 1000 );
-			const bool first = std::strcmp( element.split_text( ), "Container Ride" ) == 0 && std::strcmp( element.sum_of_best_text( ), dash ) == 0 && element.gold( ) && element.flash( );
+			const bool first = std::strcmp( element.split_text( ), "Container Ride" ) == 0 &&
+			                   std::strcmp( element.sum_of_best_text( ), dash ) == 0 && element.gold( ) &&
+			                   element.flash( );
 
 			// the highlight goes after gold_flash_seconds of frames.
 			for( std::int32_t tick = 1001; tick < 1100; ++tick )
@@ -303,7 +322,8 @@ namespace p2sr::tests {
 			rig.load( "sp_a4_finale4", 0 );
 			rig.input( "@glados", "RunScriptCode", "BBPortalPlaced()", 90 );
 			rig.frame( 91 );
-			const bool finished = rig.m_timer.state( ) == timer::timer_state_t::finished && std::strcmp( element.sum_of_best_text( ), "5.00" ) == 0;
+			const bool finished = rig.m_timer.state( ) == timer::timer_state_t::finished &&
+			                      std::strcmp( element.sum_of_best_text( ), "5.00" ) == 0;
 			if( !rig.flush( folder.path( ) ) )
 				return false;
 
@@ -312,13 +332,15 @@ namespace p2sr::tests {
 			rig.input( "camera_intro", "TeleportToView", "", 10 );
 			rig.level_end( 60 );
 			rig.load( "sp_a1_intro2", 0 );
-			const bool second = element.gold( ) && element.flash( ) && std::strcmp( element.sum_of_best_text( ), "4.16" ) == 0;
+			const bool second = element.gold( ) && element.flash( ) &&
+			                    std::strcmp( element.sum_of_best_text( ), "4.16" ) == 0;
 
 			// Portal Carousel 0.50 slower than its gold: no light.
 			rig.level_end( 140 );
 			rig.load( "sp_a1_intro3", 0 );
 			rig.frame( 80 );
-			const bool slower = !element.gold( ) && !element.flash( ) && std::strcmp( element.split_text( ), "Portal Carousel" ) == 0;
+			const bool slower = !element.gold( ) && !element.flash( ) &&
+			                    std::strcmp( element.split_text( ), "Portal Carousel" ) == 0;
 
 			// each part has its option, on by default.
 			std::size_t index = 0;
@@ -332,13 +354,16 @@ namespace p2sr::tests {
 			// the time save went with its column (#1211): a layout saved with
 			// it off still loads, its word skipped and the highlight's kept.
 			const hud::option_values_t old = hud::parse_options( table, " time_save=0 gold_flash=0" );
-			options                        = options && table.find( "time_save" ) == table.count( ) && old[ table.find( "sum_of_best" ) ] == 1 && old[ table.find( "gold_flash" ) ] == 0;
+			options                        = options && table.find( "time_save" ) == table.count( ) &&
+			          old[ table.find( "sum_of_best" ) ] == 1 && old[ table.find( "gold_flash" ) ] == 0;
 
 			element.remove( );
 			registry.remove( );
 			if( !( empty && first && faded && finished && second && slower && options ) )
-				std::printf( "  empty=%d first=%d faded=%d finished=%d second=%d slower=%d options=%d split=%s sum=%s\n", empty, first, faded, finished, second, slower, options,
-				             element.split_text( ), element.sum_of_best_text( ) );
+				std::printf(
+				    "  empty=%d first=%d faded=%d finished=%d second=%d slower=%d options=%d split=%s sum=%s\n", empty,
+				    first, faded, finished, second, slower, options, element.split_text( ),
+				    element.sum_of_best_text( ) );
 
 			return empty && first && faded && finished && second && slower && options;
 		}
@@ -405,29 +430,33 @@ namespace p2sr::tests {
 			rig.m_events.add_listener< timer_start_event_t >(
 			    []( void* context, const timer_start_event_t& event ) {
 				    char line[ 128 ];
-				    std::snprintf( line, sizeof( line ), "start %d %s %s %d;", static_cast< int >( event.m_timer ), event.m_map, event.m_category, event.m_tick );
+				    std::snprintf( line, sizeof( line ), "start %d %s %s %d;", static_cast< int >( event.m_timer ),
+				                   event.m_map, event.m_category, event.m_tick );
 				    *static_cast< context_t* >( context )->m_seen += line;
 			    },
 			    &context );
 			rig.m_events.add_listener< timer_split_event_t >(
 			    []( void* context, const timer_split_event_t& event ) {
 				    char line[ 128 ];
-				    std::snprintf( line, sizeof( line ), "split %d %s %d %d %d %d;", static_cast< int >( event.m_timer ), event.m_name, event.m_index, event.m_ticks, event.m_segment,
-				                   event.m_trigger ? 1 : 0 );
+				    std::snprintf( line, sizeof( line ), "split %d %s %d %d %d %d;",
+				                   static_cast< int >( event.m_timer ), event.m_name, event.m_index, event.m_ticks,
+				                   event.m_segment, event.m_trigger ? 1 : 0 );
 				    *static_cast< context_t* >( context )->m_seen += line;
 			    },
 			    &context );
 			rig.m_events.add_listener< timer_reset_event_t >(
 			    []( void* context, const timer_reset_event_t& event ) {
 				    char line[ 64 ];
-				    std::snprintf( line, sizeof( line ), "reset %d %d;", static_cast< int >( event.m_timer ), event.m_ticks );
+				    std::snprintf( line, sizeof( line ), "reset %d %d;", static_cast< int >( event.m_timer ),
+				                   event.m_ticks );
 				    *static_cast< context_t* >( context )->m_seen += line;
 			    },
 			    &context );
 			rig.m_events.add_listener< timer_finish_event_t >(
 			    []( void* context, const timer_finish_event_t& event ) {
 				    char line[ 64 ];
-				    std::snprintf( line, sizeof( line ), "finish %d %d %.2f;", static_cast< int >( event.m_timer ), event.m_ticks, event.m_seconds );
+				    std::snprintf( line, sizeof( line ), "finish %d %d %.2f;", static_cast< int >( event.m_timer ),
+				                   event.m_ticks, event.m_seconds );
 				    *static_cast< context_t* >( context )->m_seen += line;
 			    },
 			    &context );
@@ -446,7 +475,8 @@ namespace p2sr::tests {
 			rig.frame( 70 );
 			rig.m_timer.set_category( "coop_amc", false );
 
-			const char* expected = "start 1 sp_a1_intro1 fullgame:sp 200;split 1 Container Ride 0 100 100 0;split 1 Portal Carousel 1 150 50 0;split 1 Finale 4 2 240 90 0;"
+			const char* expected = "start 1 sp_a1_intro1 fullgame:sp 200;split 1 Container Ride 0 100 100 0;split 1 "
+			                       "Portal Carousel 1 150 50 0;split 1 Finale 4 2 240 90 0;"
 			                       "finish 1 240 4.00;start 1 sp_a1_intro1 fullgame:sp 10;reset 1 60;";
 			if( seen != expected ) {
 				std::printf( "  saw %s\n", seen.c_str( ) );
@@ -488,9 +518,7 @@ namespace p2sr::tests {
 
 			std::int32_t sent = 0;
 			rig.m_events.add_listener< timer_split_event_t >(
-			    []( void* context, const timer_split_event_t& ) {
-				    ++*static_cast< std::int32_t* >( context );
-			    },
+			    []( void* context, const timer_split_event_t& ) { ++*static_cast< std::int32_t* >( context ); },
 			    &sent );
 
 			// a lone demo has no run to show.
@@ -517,7 +545,8 @@ namespace p2sr::tests {
 			rig.load( "sp_a1_intro1", 0 );
 			demos.m_ticks = 60;
 			rig.frame( 60 );
-			const bool first = rig.m_timer.ticks( ) == 60 && rig.m_timer.split_count( ) == 0 && registry.drawn( index ) && std::strcmp( element.time_text( ), "1.00" ) == 0;
+			const bool first = rig.m_timer.ticks( ) == 60 && rig.m_timer.split_count( ) == 0 &&
+			                   registry.drawn( index ) && std::strcmp( element.time_text( ), "1.00" ) == 0;
 			rig.input( "camera_intro", "TeleportToView", "", 70 );
 			const bool no_live = rig.m_timer.state( ) == timer::timer_state_t::idle && rig.m_timer.watching( );
 
@@ -526,8 +555,10 @@ namespace p2sr::tests {
 			demos.m_carried = 600;
 			demos.m_ticks   = 630;
 			rig.load( "sp_a1_intro2", 30 );
-			const bool second = rig.m_timer.ticks( ) == 630 && split_is( rig.m_timer, 0, "Container Ride", 600 ) && rig.m_timer.splits( )[ 0 ].m_pb_delta == 500 &&
-			                    std::strcmp( element.split_text( ), "Container Ride" ) == 0 && std::strcmp( element.time_text( ), "10.50" ) == 0;
+			const bool second = rig.m_timer.ticks( ) == 630 && split_is( rig.m_timer, 0, "Container Ride", 600 ) &&
+			                    rig.m_timer.splits( )[ 0 ].m_pb_delta == 500 &&
+			                    std::strcmp( element.split_text( ), "Container Ride" ) == 0 &&
+			                    std::strcmp( element.time_text( ), "10.50" ) == 0;
 
 			// the same map in the next demo (a save load, a hub visit): no split.
 			demos.m_demo    = 2;
@@ -541,9 +572,12 @@ namespace p2sr::tests {
 			rig.m_state.m_demo_playback = false;
 			rig.m_state.m_map[ 0 ]      = '\0';
 			rig.frame( 0 );
-			const bool      stopped = !rig.m_timer.watching( ) && rig.m_timer.ticks( ) == 0 && rig.m_timer.split_count( ) == 0;
+			const bool stopped = !rig.m_timer.watching( ) && rig.m_timer.ticks( ) == 0 &&
+			                     rig.m_timer.split_count( ) == 0;
 			chamber_stats_t stats{ };
-			const bool      stored = rig.flush( folder.path( ) ) && rig.m_store.chamber( "sp_a1_intro1", "fullgame:sp", stats ) && stats.m_attempts == 1 && sent == 0;
+			const bool      stored = rig.flush( folder.path( ) ) &&
+			                    rig.m_store.chamber( "sp_a1_intro1", "fullgame:sp", stats ) && stats.m_attempts == 1 &&
+			                    sent == 0;
 
 			// a run that starts at Long Fall's time and ends on its second
 			// demo's tick 400, as its end rule fires there: the final split
@@ -551,7 +585,9 @@ namespace p2sr::tests {
 			// splits no more.
 			demos                       = { };
 			rig.m_state.m_demo_playback = true;
-			if( !rig.m_timer.watch( poll, &demos, { fullgame::long_fall_ticks, 1, 400, { { 0, 0, 500 }, { 500, 0, 700 }, { 1200, 0, 1000 } } } ) )
+			if( !rig.m_timer.watch(
+			        poll, &demos,
+			        { fullgame::long_fall_ticks, 1, 400, { { 0, 0, 500 }, { 500, 0, 700 }, { 1200, 0, 1000 } } } ) )
 				return false;
 			rig.load( "sp_a1_intro1", 0 );
 			demos.m_ticks = 100;
@@ -562,14 +598,17 @@ namespace p2sr::tests {
 			demos.m_ticks = 899;
 			rig.frame( 399 );
 			const std::int32_t final_ticks = fullgame::long_fall_ticks + 900;
-			const bool         ended       = rig.m_timer.ticks( ) == final_ticks && split_is( rig.m_timer, 1, "Portal Carousel", final_ticks ) && rig.m_timer.split_count( ) == 2;
-			demos.m_ticks                  = 950;
+			const bool         ended       = rig.m_timer.ticks( ) == final_ticks &&
+			                   split_is( rig.m_timer, 1, "Portal Carousel", final_ticks ) &&
+			                   rig.m_timer.split_count( ) == 2;
+			demos.m_ticks = 950;
 			rig.frame( 450 );
 			const bool held = rig.m_timer.ticks( ) == final_ticks && rig.m_timer.split_count( ) == 2;
 			demos.m_ticks   = 850;
 			rig.frame( 350 );
-			const bool back = rig.m_timer.ticks( ) == fullgame::long_fall_ticks + 850 && rig.m_timer.split_count( ) == 1;
-			demos           = { 2, 1200, 1250, true };
+			const bool back = rig.m_timer.ticks( ) == fullgame::long_fall_ticks + 850 &&
+			                  rig.m_timer.split_count( ) == 1;
+			demos = { 2, 1200, 1250, true };
 			rig.load( "sp_a1_intro3", 50 );
 			const bool after = rig.m_timer.ticks( ) == final_ticks && rig.m_timer.split_count( ) == 2;
 			rig.m_timer.stop_watching( );
@@ -592,7 +631,9 @@ namespace p2sr::tests {
 			const bool second_demo = rig.m_timer.ticks( ) == 20141;
 			demos.m_ticks          = 1404 + 2267;
 			rig.frame( 2167 );
-			const bool saved = second_demo && rig.m_timer.ticks( ) == 22308 && split_is( rig.m_timer, 0, "Container Ride", 20041 ) && split_is( rig.m_timer, 1, "Portal Carousel", 22308 );
+			const bool saved = second_demo && rig.m_timer.ticks( ) == 22308 &&
+			                   split_is( rig.m_timer, 0, "Container Ride", 20041 ) &&
+			                   split_is( rig.m_timer, 1, "Portal Carousel", 22308 );
 			rig.m_timer.stop_watching( );
 
 			// #1486: a jump to any demo: the run's time there is its count up
@@ -600,33 +641,45 @@ namespace p2sr::tests {
 			// before had played; each demo's split is known from the start.
 			demos                       = { };
 			rig.m_state.m_demo_playback = true;
-			const fullgame::watch_bounds_t jumps{ 0, 3, 500, { { 0, 0, 600, "sp_a1_intro1" }, { 600, 0, 300, "sp_a1_intro2" }, { 900, 0, 200, "sp_a1_intro2" }, { 1100, 0, 1000, "sp_a1_intro3" } } };
+			const fullgame::watch_bounds_t jumps{ 0,
+			                                      3,
+			                                      500,
+			                                      { { 0, 0, 600, "sp_a1_intro1" },
+			                                        { 600, 0, 300, "sp_a1_intro2" },
+			                                        { 900, 0, 200, "sp_a1_intro2" },
+			                                        { 1100, 0, 1000, "sp_a1_intro3" } } };
 			if( !rig.m_timer.watch( poll, &demos, jumps ) )
 				return false;
-			const bool each = rig.m_timer.watched_split( 0 ) == 600 && rig.m_timer.watched_split( 1 ) == no_time && rig.m_timer.watched_split( 2 ) == 1100 &&
-			                  rig.m_timer.watched_split( 3 ) == 1600 && rig.m_timer.split_count( ) == 0;
+			const bool each = rig.m_timer.watched_split( 0 ) == 600 && rig.m_timer.watched_split( 1 ) == no_time &&
+			                  rig.m_timer.watched_split( 2 ) == 1100 && rig.m_timer.watched_split( 3 ) == 1600 &&
+			                  rig.m_timer.split_count( ) == 0;
 			rig.load( "sp_a1_intro1", 0 );
 			demos.m_ticks = 60;
 			rig.frame( 60 );
 			demos = { 3, 1100, 1130, true };
 			rig.load( "sp_a1_intro3", 30 );
-			const bool forward = rig.m_timer.ticks( ) == 1130 && rig.m_timer.split_count( ) == 2 && split_is( rig.m_timer, 0, "Container Ride", 600 ) &&
+			const bool forward = rig.m_timer.ticks( ) == 1130 && rig.m_timer.split_count( ) == 2 &&
+			                     split_is( rig.m_timer, 0, "Container Ride", 600 ) &&
 			                     split_is( rig.m_timer, 1, "Portal Carousel", 1100 );
 			demos.m_ticks = 1700;
 			rig.frame( 600 );
 			const bool finished = rig.m_timer.ticks( ) == 1600 && split_is( rig.m_timer, 2, "Portal Gun", 1600 );
 			demos               = { 1, 600, 610, true };
 			rig.load( "sp_a1_intro2", 10 );
-			const bool jumped_back = rig.m_timer.ticks( ) == 610 && rig.m_timer.split_count( ) == 1 && split_is( rig.m_timer, 0, "Container Ride", 600 );
+			const bool jumped_back = rig.m_timer.ticks( ) == 610 && rig.m_timer.split_count( ) == 1 &&
+			                         split_is( rig.m_timer, 0, "Container Ride", 600 );
 			rig.m_timer.stop_watching( );
 
 			element.remove( );
 			registry.remove( );
-			const bool ends = from_fall && ended && held && back && after && at_start && saved && each && forward && finished && jumped_back;
+			const bool ends = from_fall && ended && held && back && after && at_start && saved && each && forward &&
+			                  finished && jumped_back;
 			if( !( lone && first && no_live && second && same && stopped && stored && ends ) )
-				std::printf( "  lone=%d first=%d no_live=%d second=%d same=%d stopped=%d stored=%d fall=%d ended=%d held=%d back=%d after=%d vault=%d/%d jumps=%d%d%d%d ticks=%d time=%s\n", lone,
-				             first, no_live, second, same, stopped, stored, from_fall, ended, held, back, after, at_start, saved, each, forward, finished, jumped_back, static_cast< int >( rig.m_timer.ticks( ) ),
-				             element.time_text( ) );
+				std::printf( "  lone=%d first=%d no_live=%d second=%d same=%d stopped=%d stored=%d fall=%d ended=%d "
+				             "held=%d back=%d after=%d vault=%d/%d jumps=%d%d%d%d ticks=%d time=%s\n",
+				             lone, first, no_live, second, same, stopped, stored, from_fall, ended, held, back, after,
+				             at_start, saved, each, forward, finished, jumped_back,
+				             static_cast< int >( rig.m_timer.ticks( ) ), element.time_text( ) );
 			return lone && first && no_live && second && same && stopped && stored && ends;
 		}
 
@@ -650,13 +703,16 @@ namespace p2sr::tests {
 			// loading frames' 4 s and 2 s and the first frame's 1/60 s.
 			rig.m_timer.set_load_removal( false );
 			rig.load( "sp_a2_laser_intro", 0 );
-			const bool chapter = split_is( rig.m_timer, 0, "The Courtesy Call", 200 + 240 ) && rig.m_timer.ticks( ) == 200 + 361;
+			const bool chapter = split_is( rig.m_timer, 0, "The Courtesy Call", 200 + 240 ) &&
+			                     rig.m_timer.ticks( ) == 200 + 361;
 			rig.m_timer.set_load_removal( true );
 			rig.m_timer.set_chapter_splits( false );
 
 			// a category change ends the run as a reset; experimental ones need the switch.
-			const bool sla_locked = !rig.m_timer.set_category( "sp_sla", false ) && rig.m_timer.state( ) == timer::timer_state_t::running;
-			const bool sla        = rig.m_timer.set_category( "sp_sla", true ) && rig.m_timer.state( ) == timer::timer_state_t::idle;
+			const bool sla_locked = !rig.m_timer.set_category( "sp_sla", false ) &&
+			                        rig.m_timer.state( ) == timer::timer_state_t::running;
+			const bool sla = rig.m_timer.set_category( "sp_sla", true ) &&
+			                 rig.m_timer.state( ) == timer::timer_state_t::idle;
 
 			// SLA: the menu counts, loads still don't.
 			rig.load( "sp_a1_intro1", 0 );
@@ -676,14 +732,18 @@ namespace p2sr::tests {
 			rig.level_end( 110 );
 			rig.load( "mp_coop_paint_longjump_intro", 0 );
 			rig.input( "vault-movie_outro", "PlayMovieForAllPlayers", "", 100 );
-			const bool course_5 = rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_timer.split_count( ) == 1 && split_is( rig.m_timer, 0, "Calibration Course", 100 );
+			const bool course_5 = rig.m_timer.state( ) == timer::timer_state_t::running &&
+			                      rig.m_timer.split_count( ) == 1 &&
+			                      split_is( rig.m_timer, 0, "Calibration Course", 100 );
 			rig.level_end( 150 );
 			rig.load( "mp_coop_lobby_3", 0 );
 			rig.level_end( 10 );
 			rig.load( "mp_coop_paint_crazy_box", 0 );
 			rig.input( "movie_outro", "PlayMovieForAllPlayers", "", 40 );
-			const bool course_6 = rig.m_timer.state( ) == timer::timer_state_t::finished && rig.m_timer.ticks( ) == 300 && split_is( rig.m_timer, 1, "Vault Entrance", 250 ) &&
-			                      split_is( rig.m_timer, 2, "Hub", 260 ) && split_is( rig.m_timer, 3, "Crazier Box", 300 );
+			const bool course_6 = rig.m_timer.state( ) == timer::timer_state_t::finished &&
+			                      rig.m_timer.ticks( ) == 300 && split_is( rig.m_timer, 1, "Vault Entrance", 250 ) &&
+			                      split_is( rig.m_timer, 2, "Hub", 260 ) &&
+			                      split_is( rig.m_timer, 3, "Crazier Box", 300 );
 
 			// the autosplitter row off: the start rule starts nothing.
 			rig.m_timer.set_enabled( false );
@@ -721,20 +781,27 @@ namespace p2sr::tests {
 				no_sla = no_sla && !std::strstr( info->m_choices[ offered_count ].m_id, "sla" );
 				++offered_count;
 			}
-			const bool listed = std::strcmp( info->m_choices[ 0 ].m_label, "Single Player: No SLA" ) == 0 && std::strcmp( info->m_choices[ 3 ].m_id, "coop_all" ) == 0 &&
-			                    std::strcmp( info->m_choices[ 4 ].m_id, "solo" ) == 0 && offered_count == main_count && main_count + 10 == fullgame::category_count && no_sla &&
+			const bool listed = std::strcmp( info->m_choices[ 0 ].m_label, "Single Player: No SLA" ) == 0 &&
+			                    std::strcmp( info->m_choices[ 3 ].m_id, "coop_all" ) == 0 &&
+			                    std::strcmp( info->m_choices[ 4 ].m_id, "solo" ) == 0 && offered_count == main_count &&
+			                    main_count + 10 == fullgame::category_count && no_sla &&
 			                    std::strcmp( config.text( category ), "sp" ) == 0;
-			const bool locked = !config.set_text( category, "sp_sla" ) && !config.set_text( category, "sp_sla_ch3" ) && config.set_text( category, "coop_amc" ) &&
+			const bool locked = !config.set_text( category, "sp_sla" ) && !config.set_text( category, "sp_sla_ch3" ) &&
+			                    config.set_text( category, "coop_amc" ) &&
 			                    std::strcmp( rig.m_timer.category( ).m_id, "coop_amc" ) == 0;
 
 			// experimental on: SLA and its chapters are offered and picked.
-			const bool offered = config.set_toggle( experimental, true ) && info->m_choices[ main_count ].m_id && config.set_text( category, "sp_sla_ch3" ) &&
-			                     config.set_text( category, "sp_sla" ) && std::strcmp( rig.m_timer.category( ).m_id, "sp_sla" ) == 0;
+			const bool offered = config.set_toggle( experimental, true ) && info->m_choices[ main_count ].m_id &&
+			                     config.set_text( category, "sp_sla_ch3" ) && config.set_text( category, "sp_sla" ) &&
+			                     std::strcmp( rig.m_timer.category( ).m_id, "sp_sla" ) == 0;
 
 			// off again: the stored SLA reads as the default until it's back.
-			const bool hidden = config.set_toggle( experimental, false ) && info->m_choices[ main_count ].m_id == nullptr && std::strcmp( config.text( category ), "sp" ) == 0 &&
+			const bool hidden = config.set_toggle( experimental, false ) &&
+			                    info->m_choices[ main_count ].m_id == nullptr &&
+			                    std::strcmp( config.text( category ), "sp" ) == 0 &&
 			                    std::strcmp( rig.m_timer.category( ).m_id, "sp" ) == 0;
-			const bool restored = config.set_toggle( experimental, true ) && std::strcmp( rig.m_timer.category( ).m_id, "sp_sla" ) == 0;
+			const bool restored = config.set_toggle( experimental, true ) &&
+			                      std::strcmp( rig.m_timer.category( ).m_id, "sp_sla" ) == 0;
 			config.set_toggle( experimental, false );
 
 			return listed && locked && offered && hidden && restored;
@@ -753,11 +820,14 @@ namespace p2sr::tests {
 			rig.m_timer.set_load_removal( false );
 			const setting_id_t category = config.find( fullgame::category_setting );
 
-			const bool refused = !rig.m_timer.follow_start( "nope", 0 ) && !rig.m_timer.follow_level( 0, 0, "mp_coop_start" ) && !rig.m_timer.follow_split( "a", 1 ) &&
+			const bool refused = !rig.m_timer.follow_start( "nope", 0 ) &&
+			                     !rig.m_timer.follow_level( 0, 0, "mp_coop_start" ) &&
+			                     !rig.m_timer.follow_split( "a", 1 ) &&
 			                     rig.m_timer.state( ) == timer::timer_state_t::idle;
 
 			rig.load( "mp_coop_start", 50 );
-			const bool started = rig.m_timer.follow_start( "coop_amc", 100 ) && rig.m_timer.following( ) && std::strcmp( rig.m_timer.category( ).m_id, "coop_amc" ) == 0 &&
+			const bool started = rig.m_timer.follow_start( "coop_amc", 100 ) && rig.m_timer.following( ) &&
+			                     std::strcmp( rig.m_timer.category( ).m_id, "coop_amc" ) == 0 &&
 			                     rig.m_timer.problem( ) == nullptr;
 			rig.frame( 160 );
 			const bool counting = rig.m_timer.ticks( ) == 60;
@@ -767,14 +837,16 @@ namespace p2sr::tests {
 			rig.m_timer.end_rule( 0, 170 );
 			config.set_text( category, "coop_all" );
 			rig.frame( 170 );
-			const bool kept = rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_timer.ticks( ) == 70 && std::strcmp( rig.m_timer.category( ).m_id, "coop_amc" ) == 0;
+			const bool kept = rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_timer.ticks( ) == 70 &&
+			                  std::strcmp( rig.m_timer.category( ).m_id, "coop_amc" ) == 0;
 
 			// a map change: no split of its own, and its long load (6 s of
 			// frames that load removal off would count) adds nothing.
 			rig.level_end( 400 );
 			rig.load( "mp_coop_doors", 20 );
 			const bool own  = rig.m_timer.ticks( ) == 300 && rig.m_timer.split_count( ) == 0;
-			const bool host = rig.m_timer.follow_split( "Calibration", 300 ) && rig.m_timer.follow_level( 300, 5, "mp_coop_doors" );
+			const bool host = rig.m_timer.follow_split( "Calibration", 300 ) &&
+			                  rig.m_timer.follow_level( 300, 5, "mp_coop_doors" );
 			rig.frame( 80 );
 			const bool synced = rig.m_timer.ticks( ) == 375 && split_is( rig.m_timer, 0, "Calibration", 300 );
 
@@ -785,14 +857,20 @@ namespace p2sr::tests {
 			rig.load( "mp_coop_race_2", 30 );
 			const bool loaded = rig.m_timer.ticks( ) == 522;
 
-			const bool stopped = rig.m_timer.follow_stop( 600, true ) && rig.m_timer.state( ) == timer::timer_state_t::finished && rig.m_timer.ticks( ) == 600 &&
-			                     std::strcmp( rig.m_timer.category( ).m_id, "coop_all" ) == 0 && !rig.m_timer.follow_stop( 700, true );
+			const bool stopped = rig.m_timer.follow_stop( 600, true ) &&
+			                     rig.m_timer.state( ) == timer::timer_state_t::finished &&
+			                     rig.m_timer.ticks( ) == 600 &&
+			                     std::strcmp( rig.m_timer.category( ).m_id, "coop_all" ) == 0 &&
+			                     !rig.m_timer.follow_stop( 700, true );
 			chamber_stats_t stats{ };
-			const bool      stored = rig.flush( folder.path( ) ) && rig.m_store.chamber( "mp_coop_start", "fullgame:coop_amc", stats ) && stats.m_attempts == 1 && stats.m_finished == 1 &&
-			                    stats.m_pb_ticks == 600;
+			const bool      stored = rig.flush( folder.path( ) ) &&
+			                    rig.m_store.chamber( "mp_coop_start", "fullgame:coop_amc", stats ) &&
+			                    stats.m_attempts == 1 && stats.m_finished == 1 && stats.m_pb_ticks == 600;
 			if( !( refused && started && counting && kept && own && host && synced && loaded && stopped && stored ) )
-				std::printf( "  refused=%d started=%d counting=%d kept=%d own=%d host=%d synced=%d loaded=%d stopped=%d stored=%d ticks=%d\n", refused, started, counting, kept, own, host,
-				             synced, loaded, stopped, stored, rig.m_timer.ticks( ) );
+				std::printf( "  refused=%d started=%d counting=%d kept=%d own=%d host=%d synced=%d loaded=%d "
+				             "stopped=%d stored=%d ticks=%d\n",
+				             refused, started, counting, kept, own, host, synced, loaded, stopped, stored,
+				             rig.m_timer.ticks( ) );
 
 			return refused && started && counting && kept && own && host && synced && loaded && stopped && stored;
 		}
@@ -838,14 +916,16 @@ namespace p2sr::tests {
 				rig.load( category.m_first_map, 100 );
 				fire( rig, start, 100 );
 				rig.frame( 160 );
-				const bool started = rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_timer.ticks( ) == at + 60;
+				const bool started = rig.m_timer.state( ) == timer::timer_state_t::running &&
+				                     rig.m_timer.ticks( ) == at + 60;
 
 				// a death or save reload of the first map: the run goes on, no split.
 				rig.level_end( 200 );
 				rig.load( category.m_first_map, 50 );
 				fire( rig, start, 50 );
 				rig.frame( 80 );
-				const bool kept = rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_timer.ticks( ) == at + 130 && rig.m_timer.split_count( ) == 0;
+				const bool kept = rig.m_timer.state( ) == timer::timer_state_t::running &&
+				                  rig.m_timer.ticks( ) == at + 130 && rig.m_timer.split_count( ) == 0;
 
 				// the end rule on another map: an entity end's input on the
 				// first map, a map end rule's map change from the first map.
@@ -853,12 +933,14 @@ namespace p2sr::tests {
 					rig.input( end.m_target_name, end.m_input_name, end.m_parameter ? end.m_parameter : "", 90 );
 				rig.level_end( 100 );
 				rig.load( end.m_map, 0 );
-				const bool not_ended = rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_timer.ticks( ) == at + 150 && rig.m_timer.split_count( ) == 1;
+				const bool not_ended = rig.m_timer.state( ) == timer::timer_state_t::running &&
+				                       rig.m_timer.ticks( ) == at + 150 && rig.m_timer.split_count( ) == 1;
 
 				// a death on the end map isn't its end.
 				rig.level_end( 40 );
 				rig.load( end.m_map, 0 );
-				const bool death = rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_timer.ticks( ) == at + 190;
+				const bool death = rig.m_timer.state( ) == timer::timer_state_t::running &&
+				                   rig.m_timer.ticks( ) == at + 190;
 
 				// the end: the input, or the change to the next map; the
 				// time stops at the level's end, whatever the next load takes.
@@ -869,10 +951,12 @@ namespace p2sr::tests {
 					rig.load( away, 500 );
 				}
 				rig.frame( 900 );
-				const bool ended = rig.m_timer.state( ) == timer::timer_state_t::finished && rig.m_timer.ticks( ) == at + 210 && rig.m_timer.split_count( ) == 2;
+				const bool ended = rig.m_timer.state( ) == timer::timer_state_t::finished &&
+				                   rig.m_timer.ticks( ) == at + 210 && rig.m_timer.split_count( ) == 2;
 
 				if( !( not_elsewhere && started && kept && not_ended && death && ended ) ) {
-					std::printf( "  %s: elsewhere=%d started=%d kept=%d not_ended=%d death=%d ended=%d ticks=%d\n", category.m_id, not_elsewhere, started, kept, not_ended, death, ended,
+					std::printf( "  %s: elsewhere=%d started=%d kept=%d not_ended=%d death=%d ended=%d ticks=%d\n",
+					             category.m_id, not_elsewhere, started, kept, not_ended, death, ended,
 					             rig.m_timer.ticks( ) );
 					all = false;
 				}
@@ -897,28 +981,46 @@ namespace p2sr::tests {
 			using kind    = fullgame::rule_kind_t;
 			using session = fullgame::session_t;
 			constexpr row_t rows[]{
-			    { "sp", kind::entity, "sp_a1_intro1", 0, kind::entity, "sp_a4_finale4", "@glados", session::single_player },
-			    { "sp_ch1", kind::entity, "sp_a1_intro1", 0, kind::end, "sp_a2_intro", nullptr, session::single_player },
-			    { "sp_ch2", kind::load, "sp_a2_laser_intro", 0, kind::end, "sp_a2_fizzler_intro", nullptr, session::single_player },
-			    { "sp_ch3", kind::load, "sp_a2_sphere_peek", 0, kind::end, "sp_a2_pull_the_rug", nullptr, session::single_player },
-			    { "sp_ch4", kind::load, "sp_a2_column_blocker", 0, kind::end, "sp_a2_bts2", nullptr, session::single_player },
+			    { "sp", kind::entity, "sp_a1_intro1", 0, kind::entity, "sp_a4_finale4", "@glados",
+			      session::single_player },
+			    { "sp_ch1", kind::entity, "sp_a1_intro1", 0, kind::end, "sp_a2_intro", nullptr,
+			      session::single_player },
+			    { "sp_ch2", kind::load, "sp_a2_laser_intro", 0, kind::end, "sp_a2_fizzler_intro", nullptr,
+			      session::single_player },
+			    { "sp_ch3", kind::load, "sp_a2_sphere_peek", 0, kind::end, "sp_a2_pull_the_rug", nullptr,
+			      session::single_player },
+			    { "sp_ch4", kind::load, "sp_a2_column_blocker", 0, kind::end, "sp_a2_bts2", nullptr,
+			      session::single_player },
 			    { "sp_ch5", kind::load, "sp_a2_bts3", 0, kind::end, "sp_a2_core", nullptr, session::single_player },
-			    { "sp_ch6", kind::load, "sp_a3_01", 4666, kind::end, "sp_a3_transition01", nullptr, session::single_player },
-			    { "sp_ch7", kind::load, "sp_a3_speed_ramp", 0, kind::end, "sp_a3_end", nullptr, session::single_player },
-			    { "sp_ch8", kind::load, "sp_a4_intro", 0, kind::end, "sp_a4_jump_polarity", nullptr, session::single_player },
-			    { "sp_ch9", kind::load, "sp_a4_finale1", 0, kind::entity, "sp_a4_finale4", "@glados", session::single_player },
-			    { "coop_amc", kind::entity, "mp_coop_start", 0, kind::entity, "mp_coop_paint_longjump_intro", "vault-movie_outro", session::coop },
-			    { "coop_any", kind::entity, "mp_coop_start", 0, kind::entity, "mp_coop_paint_longjump_intro", "vault-movie_outro", session::coop },
-			    { "solo", kind::entity, "mp_coop_start", 0, kind::entity, "mp_coop_paint_longjump_intro", "vault-movie_outro", session::splitscreen },
+			    { "sp_ch6", kind::load, "sp_a3_01", 4666, kind::end, "sp_a3_transition01", nullptr,
+			      session::single_player },
+			    { "sp_ch7", kind::load, "sp_a3_speed_ramp", 0, kind::end, "sp_a3_end", nullptr,
+			      session::single_player },
+			    { "sp_ch8", kind::load, "sp_a4_intro", 0, kind::end, "sp_a4_jump_polarity", nullptr,
+			      session::single_player },
+			    { "sp_ch9", kind::load, "sp_a4_finale1", 0, kind::entity, "sp_a4_finale4", "@glados",
+			      session::single_player },
+			    { "coop_amc", kind::entity, "mp_coop_start", 0, kind::entity, "mp_coop_paint_longjump_intro",
+			      "vault-movie_outro", session::coop },
+			    { "coop_any", kind::entity, "mp_coop_start", 0, kind::entity, "mp_coop_paint_longjump_intro",
+			      "vault-movie_outro", session::coop },
+			    { "solo", kind::entity, "mp_coop_start", 0, kind::entity, "mp_coop_paint_longjump_intro",
+			      "vault-movie_outro", session::splitscreen },
 			    { "coop_c1", kind::load, "mp_coop_doors", 0, kind::end, "mp_coop_teambts", nullptr, session::coop },
 			    { "coop_c2", kind::load, "mp_coop_fling_3", 0, kind::end, "mp_coop_fan", nullptr, session::coop },
 			    { "coop_c3", kind::load, "mp_coop_wall_intro", 0, kind::end, "mp_coop_wall_5", nullptr, session::coop },
-			    { "coop_c4", kind::load, "mp_coop_tbeam_redirect", 0, kind::end, "mp_coop_tbeam_end", nullptr, session::coop },
-			    { "coop_c5", kind::load, "mp_coop_paint_come_along", 0, kind::entity, "mp_coop_paint_longjump_intro", "vault-movie_outro", session::coop },
-			    { "coop_c6", kind::load, "mp_coop_separation_1", 0, kind::entity, "mp_coop_paint_crazy_box", "movie_outro", session::coop },
-			    { "solo_c3", kind::load, "mp_coop_wall_intro", 0, kind::end, "mp_coop_wall_5", nullptr, session::splitscreen },
-			    { "solo_c5", kind::load, "mp_coop_paint_come_along", 0, kind::entity, "mp_coop_paint_longjump_intro", "vault-movie_outro", session::splitscreen },
-			    { "solo_c6", kind::load, "mp_coop_separation_1", 0, kind::entity, "mp_coop_paint_crazy_box", "movie_outro", session::splitscreen },
+			    { "coop_c4", kind::load, "mp_coop_tbeam_redirect", 0, kind::end, "mp_coop_tbeam_end", nullptr,
+			      session::coop },
+			    { "coop_c5", kind::load, "mp_coop_paint_come_along", 0, kind::entity, "mp_coop_paint_longjump_intro",
+			      "vault-movie_outro", session::coop },
+			    { "coop_c6", kind::load, "mp_coop_separation_1", 0, kind::entity, "mp_coop_paint_crazy_box",
+			      "movie_outro", session::coop },
+			    { "solo_c3", kind::load, "mp_coop_wall_intro", 0, kind::end, "mp_coop_wall_5", nullptr,
+			      session::splitscreen },
+			    { "solo_c5", kind::load, "mp_coop_paint_come_along", 0, kind::entity, "mp_coop_paint_longjump_intro",
+			      "vault-movie_outro", session::splitscreen },
+			    { "solo_c6", kind::load, "mp_coop_separation_1", 0, kind::entity, "mp_coop_paint_crazy_box",
+			      "movie_outro", session::splitscreen },
 			};
 
 			const fullgame::start_choice_t& new_game = *fullgame::find_start_choice( "new_game" );
@@ -930,10 +1032,14 @@ namespace p2sr::tests {
 				}
 				const fullgame::rule_t& start = fullgame::start_rule( *category, new_game );
 				const fullgame::rule_t& end   = category->m_ends[ 0 ];
-				const bool              ok    = start.m_kind == row.m_start && std::strcmp( start.m_map, row.m_first_map ) == 0 && std::strcmp( category->m_first_map, row.m_first_map ) == 0 &&
-				                fullgame::start_ticks( *category, new_game ) == row.m_ticks && category->m_end_count == 1 && end.m_kind == row.m_end &&
-				                std::strcmp( end.m_map, row.m_end_map ) == 0 && ( !row.m_end_target || std::strcmp( end.m_target_name, row.m_end_target ) == 0 ) &&
-				                category->m_session == row.m_session && category->m_coop == ( row.m_session != session::single_player );
+				const bool ok = start.m_kind == row.m_start && std::strcmp( start.m_map, row.m_first_map ) == 0 &&
+				                std::strcmp( category->m_first_map, row.m_first_map ) == 0 &&
+				                fullgame::start_ticks( *category, new_game ) == row.m_ticks &&
+				                category->m_end_count == 1 && end.m_kind == row.m_end &&
+				                std::strcmp( end.m_map, row.m_end_map ) == 0 &&
+				                ( !row.m_end_target || std::strcmp( end.m_target_name, row.m_end_target ) == 0 ) &&
+				                category->m_session == row.m_session &&
+				                category->m_coop == ( row.m_session != session::single_player );
 				if( !ok ) {
 					std::printf( "  %s doesn't match the table\n", row.m_id );
 					return false;
@@ -945,9 +1051,11 @@ namespace p2sr::tests {
 			const auto same = []( const char* one, const char* other ) {
 				const fullgame::category_t& a = *fullgame::find_category( one, false );
 				const fullgame::category_t& b = *fullgame::find_category( other, false );
-				return std::strcmp( a.m_first_map, b.m_first_map ) == 0 && a.m_start.m_kind == b.m_start.m_kind && std::strcmp( a.m_start.m_map, b.m_start.m_map ) == 0 &&
-				       a.m_end_count == b.m_end_count && std::strcmp( a.m_ends[ 0 ].m_map, b.m_ends[ 0 ].m_map ) == 0 && a.m_ends[ 0 ].m_kind == b.m_ends[ 0 ].m_kind &&
-				       a.m_start_ticks == b.m_start_ticks && std::strcmp( a.m_id, b.m_id ) != 0;
+				return std::strcmp( a.m_first_map, b.m_first_map ) == 0 && a.m_start.m_kind == b.m_start.m_kind &&
+				       std::strcmp( a.m_start.m_map, b.m_start.m_map ) == 0 && a.m_end_count == b.m_end_count &&
+				       std::strcmp( a.m_ends[ 0 ].m_map, b.m_ends[ 0 ].m_map ) == 0 &&
+				       a.m_ends[ 0 ].m_kind == b.m_ends[ 0 ].m_kind && a.m_start_ticks == b.m_start_ticks &&
+				       std::strcmp( a.m_id, b.m_id ) != 0;
 			};
 			bool solo = same( "solo", "coop_amc" );
 			for( int course = 1; course <= 6; ++course ) {
@@ -973,15 +1081,17 @@ namespace p2sr::tests {
 			keys = keys && std::strcmp( key, "fullgame:sp_ch3" ) == 0;
 
 			// SLA chapters only with the experimental switch on, menu timed.
-			const fullgame::category_t* sla    = fullgame::find_category( "sp_sla_ch3", true );
-			const bool                  sla_ok = !fullgame::find_category( "sp_sla_ch3", false ) && sla && sla->m_menu_timed && sla->m_experimental && fullgame::find_category( "sp_sla_ch9", true ) &&
+			const fullgame::category_t* sla = fullgame::find_category( "sp_sla_ch3", true );
+			const bool sla_ok = !fullgame::find_category( "sp_sla_ch3", false ) && sla && sla->m_menu_timed &&
+			                    sla->m_experimental && fullgame::find_category( "sp_sla_ch9", true ) &&
 			                    std::strcmp( sla->m_ends[ 0 ].m_map, "sp_a2_pull_the_rug" ) == 0;
 
 			// every rule is a set the triggers matcher accepts, and every id fits its store key.
 			bool        valid = true;
 			std::string error;
 			for( const fullgame::category_t& category : fullgame::categories ) {
-				valid = valid && triggers::validate( fullgame::rule_set( category.m_start ), error ) && std::strlen( category.m_id ) + 10 < max_store_category;
+				valid = valid && triggers::validate( fullgame::rule_set( category.m_start ), error ) &&
+				        std::strlen( category.m_id ) + 10 < max_store_category;
 				for( std::size_t index = 0; index < category.m_end_count; ++index )
 					valid = valid && triggers::validate( fullgame::rule_set( category.m_ends[ index ] ), error );
 			}
@@ -1004,7 +1114,9 @@ namespace p2sr::tests {
 
 			const setting_id_t    setting = config.find( fullgame::start_setting );
 			const setting_info_t* info    = config.info( setting );
-			if( !info || info->m_type != setting_type_t::choice || info->m_choice_count != fullgame::start_choice_count || std::strcmp( config.text( setting ), "new_game" ) != 0 )
+			if( !info || info->m_type != setting_type_t::choice ||
+			    info->m_choice_count != fullgame::start_choice_count ||
+			    std::strcmp( config.text( setting ), "new_game" ) != 0 )
 				return false;
 
 			struct expected_t {
@@ -1015,7 +1127,8 @@ namespace p2sr::tests {
 			bool                 all = true;
 			for( const char* category : { "sp", "sp_ch1" } ) {
 				for( const expected_t& choice : expected ) {
-					const bool picked = config.set_text( setting, choice.m_id ) && rig.m_timer.set_category( category, false ) &&
+					const bool picked = config.set_text( setting, choice.m_id ) &&
+					                    rig.m_timer.set_category( category, false ) &&
 					                    std::strcmp( rig.m_timer.start_choice( ).m_id, choice.m_id ) == 0;
 
 					// a new game from another map; every start input fires in
@@ -1032,9 +1145,11 @@ namespace p2sr::tests {
 					}
 					fire( rig, fullgame::find_start_choice( choice.m_id )->m_rule, 50 );
 					rig.frame( 110 );
-					const bool timed = rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_timer.ticks( ) == choice.m_ticks + 60;
+					const bool timed = rig.m_timer.state( ) == timer::timer_state_t::running &&
+					                   rig.m_timer.ticks( ) == choice.m_ticks + 60;
 					if( !( picked && only_own && timed ) ) {
-						std::printf( "  %s %s: picked=%d only_own=%d timed=%d ticks=%d\n", category, choice.m_id, picked, only_own, timed, rig.m_timer.ticks( ) );
+						std::printf( "  %s %s: picked=%d only_own=%d timed=%d ticks=%d\n", category, choice.m_id,
+						             picked, only_own, timed, rig.m_timer.ticks( ) );
 						all = false;
 					}
 					rig.m_timer.set_category( "coop_amc", false );
@@ -1046,21 +1161,31 @@ namespace p2sr::tests {
 			rig.load( "sp_a3_00", 0 );
 			rig.level_end( 10 );
 			rig.load( "sp_a3_01", 300 );
-			const bool chapter_6 = rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_timer.ticks( ) == 4666;
+			const bool chapter_6 = rig.m_timer.state( ) == timer::timer_state_t::running &&
+			                       rig.m_timer.ticks( ) == 4666;
 
 			// how runs begin: the save to load, else the map, and the session.
 			const fullgame::start_choice_t& vault    = *fullgame::find_start_choice( "vault" );
 			const fullgame::start_choice_t& new_game = *fullgame::find_start_choice( "New_Game" );
-			const fullgame::start_plan_t    saved    = fullgame::start_plan( *fullgame::find_category( "sp", false ), vault );
-			const fullgame::start_plan_t    fresh    = fullgame::start_plan( *fullgame::find_category( "sp_ch1", false ), new_game );
-			const fullgame::start_plan_t    chapter  = fullgame::start_plan( *fullgame::find_category( "sp_ch3", false ), vault );
-			const fullgame::start_plan_t    course   = fullgame::start_plan( *fullgame::find_category( "coop_c3", false ), vault );
-			const fullgame::start_plan_t    solo     = fullgame::start_plan( *fullgame::find_category( "solo_c3", false ), new_game );
-			const bool                      plans    = !saved.m_map && std::strcmp( saved.m_save, "p2sr_vault" ) == 0 && saved.m_session == fullgame::session_t::single_player && !fresh.m_save &&
-			                   std::strcmp( fresh.m_map, "sp_a1_intro1" ) == 0 && !chapter.m_save && std::strcmp( chapter.m_map, "sp_a2_sphere_peek" ) == 0 &&
-			                   std::strcmp( course.m_map, "mp_coop_wall_intro" ) == 0 && course.m_session == fullgame::session_t::coop &&
-			                   std::strcmp( solo.m_map, "mp_coop_wall_intro" ) == 0 && solo.m_session == fullgame::session_t::splitscreen &&
-			                   std::strcmp( fullgame::find_start_choice( "container_ride" )->m_save, "p2sr_containerride" ) == 0 && !fullgame::find_start_choice( "nope" );
+			const fullgame::start_plan_t saved = fullgame::start_plan( *fullgame::find_category( "sp", false ), vault );
+			const fullgame::start_plan_t fresh = fullgame::start_plan( *fullgame::find_category( "sp_ch1", false ),
+			                                                           new_game );
+			const fullgame::start_plan_t chapter = fullgame::start_plan( *fullgame::find_category( "sp_ch3", false ),
+			                                                             vault );
+			const fullgame::start_plan_t course  = fullgame::start_plan( *fullgame::find_category( "coop_c3", false ),
+			                                                             vault );
+			const fullgame::start_plan_t solo    = fullgame::start_plan( *fullgame::find_category( "solo_c3", false ),
+			                                                             new_game );
+			const bool                   plans =
+			    !saved.m_map && std::strcmp( saved.m_save, "p2sr_vault" ) == 0 &&
+			    saved.m_session == fullgame::session_t::single_player && !fresh.m_save &&
+			    std::strcmp( fresh.m_map, "sp_a1_intro1" ) == 0 && !chapter.m_save &&
+			    std::strcmp( chapter.m_map, "sp_a2_sphere_peek" ) == 0 &&
+			    std::strcmp( course.m_map, "mp_coop_wall_intro" ) == 0 &&
+			    course.m_session == fullgame::session_t::coop && std::strcmp( solo.m_map, "mp_coop_wall_intro" ) == 0 &&
+			    solo.m_session == fullgame::session_t::splitscreen &&
+			    std::strcmp( fullgame::find_start_choice( "container_ride" )->m_save, "p2sr_containerride" ) == 0 &&
+			    !fullgame::find_start_choice( "nope" );
 
 			if( !( chapter_6 && plans ) )
 				std::printf( "  chapter_6=%d plans=%d\n", chapter_6, plans );
@@ -1076,7 +1201,8 @@ namespace p2sr::tests {
 		bool test_fullgame_save_restarts( ) {
 			Config config;
 			rig_t  rig;
-			if( !rig.install( nullptr, &config ) || !config.set_text( config.find( fullgame::category_setting ), "sp" ) )
+			if( !rig.install( nullptr, &config ) ||
+			    !config.set_text( config.find( fullgame::category_setting ), "sp" ) )
 				return false;
 
 			bool all = true;
@@ -1089,23 +1215,30 @@ namespace p2sr::tests {
 				const bool waiting = rig.m_timer.state( ) == timer::timer_state_t::idle && rig.m_timer.ticks( ) == 0;
 				fire( rig, choice.m_rule, 19500 );
 				rig.frame( 21500 );
-				const bool first = rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_timer.ticks( ) == choice.m_ticks + 2000;
+				const bool first = rig.m_timer.state( ) == timer::timer_state_t::running &&
+				                   rig.m_timer.ticks( ) == choice.m_ticks + 2000;
 
-				const bool reset = rig.m_timer.reset_run( ) && rig.m_timer.state( ) == timer::timer_state_t::idle && rig.m_timer.ticks( ) == 0;
+				const bool reset = rig.m_timer.reset_run( ) && rig.m_timer.state( ) == timer::timer_state_t::idle &&
+				                   rig.m_timer.ticks( ) == 0;
 				rig.level_end( 19450 );
 				rig.load( "sp_a1_intro1", 19454 );
 				rig.frame( 19480 );
-				const bool cleared = rig.m_timer.state( ) == timer::timer_state_t::idle && rig.m_timer.ticks( ) == 0 && !rig.m_timer.reset_run( );
+				const bool cleared = rig.m_timer.state( ) == timer::timer_state_t::idle && rig.m_timer.ticks( ) == 0 &&
+				                     !rig.m_timer.reset_run( );
 
 				fire( rig, choice.m_rule, 19500 );
 				rig.frame( 19560 );
-				const bool again = rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_timer.ticks( ) == choice.m_ticks + 60 && rig.m_timer.split_count( ) == 0 &&
+				const bool again = rig.m_timer.state( ) == timer::timer_state_t::running &&
+				                   rig.m_timer.ticks( ) == choice.m_ticks + 60 && rig.m_timer.split_count( ) == 0 &&
 				                   std::strcmp( rig.m_timer.category( ).m_id, "sp" ) == 0;
 
 				char       line[ 64 ];
-				const bool loads = fullgame::load_line( choice.m_save, line, sizeof( line ) ) && std::strcmp( line, ( std::string( "sv_bonus_challenge 0; load " ) + choice.m_save ).c_str( ) ) == 0;
+				const bool loads =
+				    fullgame::load_line( choice.m_save, line, sizeof( line ) ) &&
+				    std::strcmp( line, ( std::string( "sv_bonus_challenge 0; load " ) + choice.m_save ).c_str( ) ) == 0;
 				if( !( waiting && first && reset && cleared && again && loads ) ) {
-					std::printf( "  %s: waiting=%d first=%d reset=%d cleared=%d again=%d loads=%d ticks=%d\n", id, waiting, first, reset, cleared, again, loads, rig.m_timer.ticks( ) );
+					std::printf( "  %s: waiting=%d first=%d reset=%d cleared=%d again=%d loads=%d ticks=%d\n", id,
+					             waiting, first, reset, cleared, again, loads, rig.m_timer.ticks( ) );
 					all = false;
 				}
 				rig.m_timer.reset_run( );
@@ -1114,8 +1247,10 @@ namespace p2sr::tests {
 
 			// a name that could end the command, or one too long, never loads.
 			char       small[ 16 ];
-			const bool refused = !fullgame::load_line( "a; map x", small, sizeof( small ) ) && !fullgame::load_line( "a\"b", small, sizeof( small ) ) &&
-			                     !fullgame::load_line( "p2sr_vault", small, sizeof( small ) ) && !fullgame::load_line( nullptr, small, sizeof( small ) ) &&
+			const bool refused = !fullgame::load_line( "a; map x", small, sizeof( small ) ) &&
+			                     !fullgame::load_line( "a\"b", small, sizeof( small ) ) &&
+			                     !fullgame::load_line( "p2sr_vault", small, sizeof( small ) ) &&
+			                     !fullgame::load_line( nullptr, small, sizeof( small ) ) &&
 			                     !fullgame::load_line( "", small, sizeof( small ) );
 			if( !refused )
 				std::printf( "  refused=%d\n", refused );
@@ -1134,7 +1269,8 @@ namespace p2sr::tests {
 			rig.load( "mp_coop_wall_intro", 100 );
 			const bool own = rig.m_timer.state( ) == timer::timer_state_t::idle && rig.m_timer.problem( ) != nullptr;
 
-			const bool followed = rig.m_timer.follow_start( "coop_c3", 100 ) && rig.m_timer.following( ) && std::strcmp( rig.m_timer.category( ).m_id, "coop_c3" ) == 0 &&
+			const bool followed = rig.m_timer.follow_start( "coop_c3", 100 ) && rig.m_timer.following( ) &&
+			                      std::strcmp( rig.m_timer.category( ).m_id, "coop_c3" ) == 0 &&
 			                      rig.m_timer.problem( ) == nullptr;
 			rig.frame( 160 );
 			const bool counting = rig.m_timer.ticks( ) == 60;
@@ -1190,14 +1326,16 @@ namespace p2sr::tests {
 			const bool split = split_is( rig.m_timer, 1, "Portal Carousel", 778 );
 			rig.m_events.dispatch( demo_start_event_t{ "finale4", 100 } );
 			rig.input( "@glados", "RunScriptCode", "BBPortalPlaced()", 400 );
-			const bool finished = rig.m_timer.state( ) == timer::timer_state_t::finished && rig.m_timer.ticks( ) == 778 + 300;
+			const bool finished = rig.m_timer.state( ) == timer::timer_state_t::finished &&
+			                      rig.m_timer.ticks( ) == 778 + 300;
 
 			// a demo that starts between levels changes nothing.
 			rig.m_events.dispatch( demo_start_event_t{ "menu", 500 } );
 			const bool idle = rig.m_timer.ticks( ) == 1078;
 
 			if( !( first && held && counting && second && split && finished && idle ) )
-				std::printf( "  first=%d held=%d counting=%d second=%d split=%d finished=%d idle=%d (%d ticks)\n", first, held, counting, second, split, finished, idle,
+				std::printf( "  first=%d held=%d counting=%d second=%d split=%d finished=%d idle=%d (%d ticks)\n",
+				             first, held, counting, second, split, finished, idle,
 				             static_cast< int >( rig.m_timer.ticks( ) ) );
 			return first && held && counting && second && split && finished && idle;
 		}
@@ -1265,7 +1403,8 @@ namespace p2sr::tests {
 			const bool shown = status.find( "45 paused ticks on Wakeup" ) != std::string::npos;
 
 			if( !( intro && live && wakeup && after && shown ) )
-				std::printf( "  intro=%d live=%d wakeup=%d after=%d shown=%d (%d ticks)\n", intro, live, wakeup, after, shown, static_cast< int >( rig.m_timer.ticks( ) ) );
+				std::printf( "  intro=%d live=%d wakeup=%d after=%d shown=%d (%d ticks)\n", intro, live, wakeup, after,
+				             shown, static_cast< int >( rig.m_timer.ticks( ) ) );
 			return intro && live && wakeup && after && shown;
 		}
 
@@ -1285,7 +1424,8 @@ namespace p2sr::tests {
 			resume( rig, 130 );
 			rig.input( "teleport_start", "Enable", "", 150 );
 			rig.frame( 210 );
-			const bool started = rig.m_timer.coop_rules( ) && rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_timer.ticks( ) == 60;
+			const bool started = rig.m_timer.coop_rules( ) && rig.m_timer.state( ) == timer::timer_state_t::running &&
+			                     rig.m_timer.ticks( ) == 60;
 
 			// the end video holds the time, through the level's end and the load.
 			transition( rig, 250 );
@@ -1321,15 +1461,18 @@ namespace p2sr::tests {
 			const bool loaded = rig.m_timer.ticks( ) == 220 && split_is( rig.m_timer, 1, "Doors", 220 );
 			resume( rig, 90 );
 			rig.input( "vault-movie_outro", "PlayMovieForAllPlayers", "", 190 );
-			const bool finished = rig.m_timer.state( ) == timer::timer_state_t::finished && rig.m_timer.ticks( ) == 320 && split_is( rig.m_timer, 2, "Vault Entrance", 320 );
+			const bool finished = rig.m_timer.state( ) == timer::timer_state_t::finished &&
+			                      rig.m_timer.ticks( ) == 320 && split_is( rig.m_timer, 2, "Vault Entrance", 320 );
 
 			std::string status;
 			rig.m_timer.print_status( &collect_status, &status );
 			const bool exact = status.find( "aren't exact" ) == std::string::npos;
 
 			if( !( started && held && split && resumed && restart && waiting && loaded && finished && exact ) )
-				std::printf( "  started=%d held=%d split=%d resumed=%d restart=%d waiting=%d loaded=%d finished=%d exact=%d (%d ticks)\n", started, held, split, resumed, restart,
-				             waiting, loaded, finished, exact, static_cast< int >( rig.m_timer.ticks( ) ) );
+				std::printf( "  started=%d held=%d split=%d resumed=%d restart=%d waiting=%d loaded=%d finished=%d "
+				             "exact=%d (%d ticks)\n",
+				             started, held, split, resumed, restart, waiting, loaded, finished, exact,
+				             static_cast< int >( rig.m_timer.ticks( ) ) );
 			return started && held && split && resumed && restart && waiting && loaded && finished && exact;
 		}
 
@@ -1357,7 +1500,8 @@ namespace p2sr::tests {
 			const bool started = rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_timer.ticks( ) == 60;
 
 			if( !( elsewhere && idle && started ) )
-				std::printf( "  elsewhere=%d idle=%d started=%d (%d ticks)\n", elsewhere, idle, started, static_cast< int >( rig.m_timer.ticks( ) ) );
+				std::printf( "  elsewhere=%d idle=%d started=%d (%d ticks)\n", elsewhere, idle, started,
+				             static_cast< int >( rig.m_timer.ticks( ) ) );
 			return elsewhere && idle && started;
 		}
 
@@ -1375,7 +1519,8 @@ namespace p2sr::tests {
 			rig.load( "mp_coop_doors", 100 );
 			resume( rig, 130 );
 			rig.frame( 160 );
-			const bool started = !rig.m_timer.coop_rules( ) && rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_timer.ticks( ) == 60;
+			const bool started = !rig.m_timer.coop_rules( ) && rig.m_timer.state( ) == timer::timer_state_t::running &&
+			                     rig.m_timer.ticks( ) == 60;
 			transition( rig, 200 );
 			rig.level_end( 300 );
 			const bool counted = rig.m_timer.ticks( ) == 200;
@@ -1391,7 +1536,8 @@ namespace p2sr::tests {
 			coop_events( guest, true );
 			guest.m_state.m_coop_role = coop_role_t::guest;
 			guest.load( "mp_coop_doors", 100 );
-			const bool followed = guest.m_timer.follow_start( "coop_c1", 100 ) && guest.m_timer.follow_level( 0, 110, "mp_coop_doors" );
+			const bool followed = guest.m_timer.follow_start( "coop_c1", 100 ) &&
+			                      guest.m_timer.follow_level( 0, 110, "mp_coop_doors" );
 			resume( guest, 110 );
 			transition( guest, 200 );
 			guest.frame( 260 );
@@ -1403,32 +1549,38 @@ namespace p2sr::tests {
 			const bool split = guest.m_timer.follow_split( "Doors", 95 ) && guest.m_timer.ticks( ) == 95;
 
 			if( !( started && counted && said && followed && held && still && split ) )
-				std::printf( "  started=%d counted=%d said=%d followed=%d held=%d still=%d split=%d\n", started, counted, said, followed, held, still, split );
+				std::printf( "  started=%d counted=%d said=%d followed=%d held=%d still=%d split=%d\n", started,
+				             counted, said, followed, held, still, split );
 			return started && counted && said && followed && held && still && split;
 		}
 
 		// #402: which chapters get which setups, and the store key of each
 		// variant.
 		bool test_chapter_setups( ) {
-			const auto find = []( const char* id ) {
-				return fullgame::find_category( id, true );
-			};
-			const auto is = []( const fullgame::chapter_setup_t& setup, bool bets, bool fly ) {
-				return setup.m_betsrighter == bets && setup.m_fly == fly;
+			const auto find = []( const char* id ) { return fullgame::find_category( id, true ); };
+			const auto is   = []( const fullgame::chapter_setup_t& setup, bool bets, bool fly ) {
+                return setup.m_betsrighter == bets && setup.m_fly == fly;
 			};
 			bool chapters = true;
-			for( const char* id : { "sp_ch2", "sp_ch3", "sp_ch4", "sp_ch5", "sp_ch6", "sp_ch7", "sp_ch8", "sp_sla_ch2" } )
-				chapters = chapters && find( id ) && is( fullgame::chapter_setup( *find( id ), true, true ), true, false );
-			const bool nine = is( fullgame::chapter_setup( *find( "sp_ch9" ), true, true ), true, true ) && is( fullgame::chapter_setup( *find( "sp_ch9" ), false, true ), false, true );
-			const bool none = is( fullgame::chapter_setup( *find( "sp" ), true, true ), false, false ) && is( fullgame::chapter_setup( *find( "sp_ch1" ), true, true ), false, false ) &&
-			                  is( fullgame::chapter_setup( *find( "coop_c1" ), true, true ), false, false ) && is( fullgame::chapter_setup( *find( "sp_ch3" ), false, false ), false, false );
+			for( const char* id :
+			     { "sp_ch2", "sp_ch3", "sp_ch4", "sp_ch5", "sp_ch6", "sp_ch7", "sp_ch8", "sp_sla_ch2" } )
+				chapters = chapters && find( id ) &&
+				           is( fullgame::chapter_setup( *find( id ), true, true ), true, false );
+			const bool nine = is( fullgame::chapter_setup( *find( "sp_ch9" ), true, true ), true, true ) &&
+			                  is( fullgame::chapter_setup( *find( "sp_ch9" ), false, true ), false, true );
+			const bool none = is( fullgame::chapter_setup( *find( "sp" ), true, true ), false, false ) &&
+			                  is( fullgame::chapter_setup( *find( "sp_ch1" ), true, true ), false, false ) &&
+			                  is( fullgame::chapter_setup( *find( "coop_c1" ), true, true ), false, false ) &&
+			                  is( fullgame::chapter_setup( *find( "sp_ch3" ), false, false ), false, false );
 			char plain[ max_store_category ]{ };
 			char bets[ max_store_category ]{ };
 			char both[ max_store_category ]{ };
 			fullgame::store_category( *find( "sp_ch3" ), plain, sizeof( plain ) );
 			fullgame::store_category( *find( "sp_ch3" ), bets, sizeof( bets ), { true, false } );
 			fullgame::store_category( *find( "sp_ch9" ), both, sizeof( both ), { true, true } );
-			const bool keys = std::strcmp( plain, "fullgame:sp_ch3" ) == 0 && std::strcmp( bets, "fullgame:sp_ch3_bets" ) == 0 && std::strcmp( both, "fullgame:sp_ch9_bets_fly" ) == 0;
+			const bool keys = std::strcmp( plain, "fullgame:sp_ch3" ) == 0 &&
+			                  std::strcmp( bets, "fullgame:sp_ch3_bets" ) == 0 &&
+			                  std::strcmp( both, "fullgame:sp_ch9_bets_fly" ) == 0;
 			return chapters && nine && none && keys;
 		}
 
@@ -1451,7 +1603,8 @@ namespace p2sr::tests {
 			};
 			sources.m_give_context          = &given;
 			rig.m_state.m_interval_per_tick = 1.0f / 60.0f;
-			if( !rig.m_timer.install( sources ) || !config.set_text( config.find( fullgame::category_setting ), "sp_ch3" ) )
+			if( !rig.m_timer.install( sources ) ||
+			    !config.set_text( config.find( fullgame::category_setting ), "sp_ch3" ) )
 				return false;
 			rig.m_timer.set_enabled( true );
 
@@ -1461,7 +1614,8 @@ namespace p2sr::tests {
 			const bool waits = given.m_setups.empty( );
 			rig.m_events.dispatch( player_spawn_event_t{ 0, 101 } );
 			rig.m_events.dispatch( player_spawn_event_t{ 0, 102 } );
-			const bool first = waits && given.m_setups.size( ) == 1 && given.m_setups[ 0 ].m_betsrighter && !given.m_setups[ 0 ].m_fly;
+			const bool first = waits && given.m_setups.size( ) == 1 && given.m_setups[ 0 ].m_betsrighter &&
+			                   !given.m_setups[ 0 ].m_fly;
 			rig.m_timer.start( 100 );
 			// a death in a running run reloads the map: nothing more.
 			rig.load( "sp_a2_sphere_peek", 400 );
@@ -1472,7 +1626,9 @@ namespace p2sr::tests {
 			// the stored attempt carries the variant.
 			rig.m_timer.reset_run( );
 			chamber_stats_t stats{ };
-			const bool      stored = rig.flush( folder.path( ) ) && rig.m_store.chamber( "sp_a2_sphere_peek", "fullgame:sp_ch3_bets", stats ) && stats.m_attempts == 1;
+			const bool      stored = rig.flush( folder.path( ) ) &&
+			                    rig.m_store.chamber( "sp_a2_sphere_peek", "fullgame:sp_ch3_bets", stats ) &&
+			                    stats.m_attempts == 1;
 
 			// switched off: nothing is given, and the next run is the plain one.
 			config.set_toggle( config.find( fullgame::betsrighter_setting ), false );

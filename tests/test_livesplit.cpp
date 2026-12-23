@@ -26,12 +26,16 @@ namespace p2sr::tests {
 
 		bool time_is( std::int32_t ticks, const char* expected ) {
 			char text[ 32 ]{ };
-			return livesplit_format_time( ticks, sixtieth, text, sizeof( text ) ) == std::strlen( expected ) && std::strcmp( text, expected ) == 0;
+			return livesplit_format_time( ticks, sixtieth, text, sizeof( text ) ) == std::strlen( expected ) &&
+			       std::strcmp( text, expected ) == 0;
 		}
 
-		bool message_is( livesplit_flavour_t flavour, livesplit_command_t command, std::int32_t ticks, const char* expected ) {
+		bool message_is( livesplit_flavour_t flavour, livesplit_command_t command, std::int32_t ticks,
+		                 const char* expected ) {
 			char text[ 128 ]{ };
-			return livesplit_message( flavour, command, ticks, sixtieth, text, sizeof( text ) ) == std::strlen( expected ) && std::strcmp( text, expected ) == 0;
+			return livesplit_message( flavour, command, ticks, sixtieth, text, sizeof( text ) ) ==
+			           std::strlen( expected ) &&
+			       std::strcmp( text, expected ) == 0;
 		}
 
 		// H:MM:SS.mmm, rounded to the millisecond, never negative; a whole
@@ -39,47 +43,61 @@ namespace p2sr::tests {
 		bool test_times( ) {
 			char small[ 8 ]{ };
 			char odd[ 32 ]{ };
-			return livesplit_format_time( 100, 0.015f, odd, sizeof( odd ) ) == 11 && std::strcmp( odd, "0:00:01.500" ) == 0 && time_is( 0, "0:00:00.000" ) && time_is( 60, "0:00:01.000" ) && time_is( 565, "0:00:09.417" ) && time_is( 3601, "0:01:00.017" ) &&
-			       time_is( 223410, "1:02:03.500" ) && time_is( 6480000, "30:00:00.000" ) && time_is( -5, "0:00:00.000" ) &&
-			       livesplit_format_time( 60, sixtieth, small, sizeof( small ) ) == 0 && small[ 0 ] == '\0';
+			return livesplit_format_time( 100, 0.015f, odd, sizeof( odd ) ) == 11 &&
+			       std::strcmp( odd, "0:00:01.500" ) == 0 && time_is( 0, "0:00:00.000" ) &&
+			       time_is( 60, "0:00:01.000" ) && time_is( 565, "0:00:09.417" ) && time_is( 3601, "0:01:00.017" ) &&
+			       time_is( 223410, "1:02:03.500" ) && time_is( 6480000, "30:00:00.000" ) &&
+			       time_is( -5, "0:00:00.000" ) && livesplit_format_time( 60, sixtieth, small, sizeof( small ) ) == 0 &&
+			       small[ 0 ] == '\0';
 		}
 
 		// LiveSplit Server's text lines and LiveSplit One's JSON commands.
 		bool test_messages( ) {
 			char small[ 6 ]{ };
-			return message_is( LIVESPLIT_SERVER, LIVESPLIT_START, 0, "starttimer\r\n" ) && message_is( LIVESPLIT_SERVER, LIVESPLIT_SPLIT, 0, "split\r\n" ) &&
-			       message_is( LIVESPLIT_SERVER, LIVESPLIT_RESET, 0, "reset\r\n" ) && message_is( LIVESPLIT_SERVER, LIVESPLIT_INIT_GAME_TIME, 0, "initgametime\r\n" ) &&
+			return message_is( LIVESPLIT_SERVER, LIVESPLIT_START, 0, "starttimer\r\n" ) &&
+			       message_is( LIVESPLIT_SERVER, LIVESPLIT_SPLIT, 0, "split\r\n" ) &&
+			       message_is( LIVESPLIT_SERVER, LIVESPLIT_RESET, 0, "reset\r\n" ) &&
+			       message_is( LIVESPLIT_SERVER, LIVESPLIT_INIT_GAME_TIME, 0, "initgametime\r\n" ) &&
 			       message_is( LIVESPLIT_SERVER, LIVESPLIT_PAUSE_GAME_TIME, 0, "pausegametime\r\n" ) &&
-			       message_is( LIVESPLIT_SERVER, LIVESPLIT_SET_GAME_TIME, 90, "setgametime 0:00:01.500\r\n" ) && message_is( LIVESPLIT_ONE, LIVESPLIT_START, 0, "{\"command\":\"start\"}" ) &&
-			       message_is( LIVESPLIT_ONE, LIVESPLIT_SPLIT, 0, "{\"command\":\"split\"}" ) && message_is( LIVESPLIT_ONE, LIVESPLIT_RESET, 0, "{\"command\":\"reset\"}" ) &&
+			       message_is( LIVESPLIT_SERVER, LIVESPLIT_SET_GAME_TIME, 90, "setgametime 0:00:01.500\r\n" ) &&
+			       message_is( LIVESPLIT_ONE, LIVESPLIT_START, 0, "{\"command\":\"start\"}" ) &&
+			       message_is( LIVESPLIT_ONE, LIVESPLIT_SPLIT, 0, "{\"command\":\"split\"}" ) &&
+			       message_is( LIVESPLIT_ONE, LIVESPLIT_RESET, 0, "{\"command\":\"reset\"}" ) &&
 			       message_is( LIVESPLIT_ONE, LIVESPLIT_INIT_GAME_TIME, 0, "{\"command\":\"initializeGameTime\"}" ) &&
 			       message_is( LIVESPLIT_ONE, LIVESPLIT_PAUSE_GAME_TIME, 0, "{\"command\":\"pauseGameTime\"}" ) &&
-			       message_is( LIVESPLIT_ONE, LIVESPLIT_SET_GAME_TIME, 90, "{\"command\":\"setGameTime\",\"time\":\"0:00:01.500\"}" ) &&
+			       message_is( LIVESPLIT_ONE, LIVESPLIT_SET_GAME_TIME, 90,
+			                   "{\"command\":\"setGameTime\",\"time\":\"0:00:01.500\"}" ) &&
 			       livesplit_message( LIVESPLIT_SERVER, LIVESPLIT_START, 0, sixtieth, small, sizeof( small ) ) == 0 &&
 			       livesplit_message( LIVESPLIT_SERVER, 42, 0, sixtieth, small, sizeof( small ) ) == 0;
 		}
 
 		// RFC 6455's own handshake and frame examples (sections 1.3 and 5.7).
 		bool test_websocket( ) {
-			const std::string request = "GET /chat HTTP/1.1\r\nHost: server.example.com\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
-			                            "sec-websocket-key:   dGhlIHNhbXBsZSBub25jZQ== \r\nSec-WebSocket-Version: 13\r\n\r\nextra";
-			const char*       key     = nullptr;
-			const std::size_t length  = livesplit_ws_request_key( request.data( ), request.size( ), &key );
+			const std::string request =
+			    "GET /chat HTTP/1.1\r\nHost: server.example.com\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+			    "sec-websocket-key:   dGhlIHNhbXBsZSBub25jZQ== \r\nSec-WebSocket-Version: 13\r\n\r\nextra";
+			const char*       key    = nullptr;
+			const std::size_t length = livesplit_ws_request_key( request.data( ), request.size( ), &key );
 			char              answer[ 256 ]{ };
 			const std::size_t written = length ? livesplit_ws_handshake( key, length, answer, sizeof( answer ) ) : 0;
 			const bool        handshake =
-			    livesplit_ws_request_length( request.data( ), request.size( ) ) == request.size( ) - 5 && livesplit_ws_request_length( request.data( ), 20 ) == 0 &&
+			    livesplit_ws_request_length( request.data( ), request.size( ) ) == request.size( ) - 5 &&
+			    livesplit_ws_request_length( request.data( ), 20 ) == 0 &&
 			    std::string( key, length ) == "dGhlIHNhbXBsZSBub25jZQ==" && written == std::strlen( answer ) &&
-			    std::string( answer ) == "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\n\r\n" &&
+			    std::string( answer ) == "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: "
+			                             "Upgrade\r\nSec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\n\r\n" &&
 			    livesplit_ws_request_key( "GET / HTTP/1.1\r\n\r\n", 18, &key ) == 0;
 
 			// the server's frames are unmasked: "Hello", and a 200-byte one with a 16-bit length.
 			std::uint8_t       frame[ 256 ]{ };
 			const std::uint8_t hello[]{ 0x81, 0x05, 'H', 'e', 'l', 'l', 'o' };
 			const std::string  long_text( 200, 'x' );
-			const bool         frames = livesplit_ws_frame( LIVESPLIT_WS_TEXT, "Hello", 5, frame, sizeof( frame ) ) == 7 && std::memcmp( frame, hello, 7 ) == 0 &&
-			                    livesplit_ws_frame( LIVESPLIT_WS_TEXT, long_text.data( ), 200, frame, sizeof( frame ) ) == 204 && frame[ 1 ] == 126 && frame[ 2 ] == 0 &&
-			                    frame[ 3 ] == 200 && livesplit_ws_frame( LIVESPLIT_WS_TEXT, long_text.data( ), 200, frame, 100 ) == 0;
+			const bool frames = livesplit_ws_frame( LIVESPLIT_WS_TEXT, "Hello", 5, frame, sizeof( frame ) ) == 7 &&
+			                    std::memcmp( frame, hello, 7 ) == 0 &&
+			                    livesplit_ws_frame( LIVESPLIT_WS_TEXT, long_text.data( ), 200, frame,
+			                                        sizeof( frame ) ) == 204 &&
+			                    frame[ 1 ] == 126 && frame[ 2 ] == 0 && frame[ 3 ] == 200 &&
+			                    livesplit_ws_frame( LIVESPLIT_WS_TEXT, long_text.data( ), 200, frame, 100 ) == 0;
 
 			// the client's are masked: RFC 6455's masked "Hello", in pieces and whole.
 			const std::uint8_t masked[]{ 0x81, 0x85, 0x37, 0xfa, 0x21, 0x3d, 0x7f, 0x9f, 0x4d, 0x51, 0x58 };
@@ -87,10 +105,15 @@ namespace p2sr::tests {
 			std::int32_t       opcode{ };
 			std::uint8_t       payload[ 16 ]{ };
 			std::size_t        payload_length{ };
-			const bool         partial = livesplit_ws_read_frame( masked, 6, &opcode, payload, sizeof( payload ), &payload_length ) == 0;
-			const bool         whole   = livesplit_ws_read_frame( masked, sizeof( masked ), &opcode, payload, sizeof( payload ), &payload_length ) == sizeof( masked ) &&
-			                   opcode == LIVESPLIT_WS_TEXT && payload_length == 5 && std::memcmp( payload, "Hello", 5 ) == 0;
-			const bool refused = livesplit_ws_read_frame( unmasked, sizeof( unmasked ), &opcode, payload, sizeof( payload ), &payload_length ) == static_cast< std::size_t >( -1 );
+			const bool         partial = livesplit_ws_read_frame( masked, 6, &opcode, payload, sizeof( payload ),
+			                                                      &payload_length ) == 0;
+			const bool whole = livesplit_ws_read_frame( masked, sizeof( masked ), &opcode, payload, sizeof( payload ),
+			                                            &payload_length ) == sizeof( masked ) &&
+			                   opcode == LIVESPLIT_WS_TEXT && payload_length == 5 &&
+			                   std::memcmp( payload, "Hello", 5 ) == 0;
+			const bool refused = livesplit_ws_read_frame( unmasked, sizeof( unmasked ), &opcode, payload,
+			                                              sizeof( payload ),
+			                                              &payload_length ) == static_cast< std::size_t >( -1 );
 
 			return handshake && frames && partial && whole && refused;
 		}
@@ -112,13 +135,16 @@ namespace p2sr::tests {
 				std::error_code error;
 				const fs::path  mods = fs::u8path( m_folder.path( ) ) / "mods";
 				fs::create_directories( mods, error );
-				fs::copy( fs::u8path( P2SR_LIVESPLIT_FOLDER ), mods / "livesplit", fs::copy_options::recursive | fs::copy_options::overwrite_existing, error );
+				fs::copy( fs::u8path( P2SR_LIVESPLIT_FOLDER ), mods / "livesplit",
+				          fs::copy_options::recursive | fs::copy_options::overwrite_existing, error );
 				if( error )
 					return false;
 
 				char ini[ 256 ];
-				std::snprintf( ini, sizeof( ini ), "version = 1\n[shared]\nlivesplit_enabled = 1\nlivesplit_one = %d\nlivesplit_host = \"127.0.0.1\"\nlivesplit_port = %d\n", one ? 1 : 0,
-				               static_cast< int >( port ) );
+				std::snprintf( ini, sizeof( ini ),
+				               "version = 1\n[shared]\nlivesplit_enabled = 1\nlivesplit_one = %d\nlivesplit_host = "
+				               "\"127.0.0.1\"\nlivesplit_port = %d\n",
+				               one ? 1 : 0, static_cast< int >( port ) );
 				write_file( ( fs::u8path( m_folder.path( ) ) / "config.ini" ).u8string( ), ini );
 				if( !m_config.load( m_folder.path( ) ) )
 					return false;
@@ -192,21 +218,23 @@ namespace p2sr::tests {
 			if( !livesplit_os_startup( ) )
 				return false;
 			const livesplit_socket_t listener = livesplit_os_listen( "127.0.0.1", 0 );
-			const std::int32_t       port     = listener == LIVESPLIT_NO_SOCKET ? 0 : livesplit_os_bound_port( listener );
+			const std::int32_t       port = listener == LIVESPLIT_NO_SOCKET ? 0 : livesplit_os_bound_port( listener );
 			rig_t                    rig;
 			bool                     ok = port != 0 && rig.start( false, port );
 
 			livesplit_socket_t connection = ok ? accept_within( listener ) : LIVESPLIT_NO_SOCKET;
-			ok                            = ok && connection != LIVESPLIT_NO_SOCKET && rig.wait_status( "LiveSplit connected" );
+			ok = ok && connection != LIVESPLIT_NO_SOCKET && rig.wait_status( "LiveSplit connected" );
 			if( ok ) {
 				// a chamber with one trigger split; the end is LiveSplit's last split.
-				rig.m_events.dispatch( timer_start_event_t{ timer_kind_t::challenge_mode, "sp_a2_laser_intro", "cm", 100 } );
+				rig.m_events.dispatch(
+				    timer_start_event_t{ timer_kind_t::challenge_mode, "sp_a2_laser_intro", "cm", 100 } );
 				rig.m_events.dispatch( timer_split_event_t{ timer_kind_t::challenge_mode, "door", 0, 300, 300, true } );
 				// another timer's events don't touch this run.
 				rig.m_events.dispatch( timer_reset_event_t{ timer_kind_t::fullgame, 5 } );
 				rig.m_events.dispatch( timer_finish_event_t{ timer_kind_t::challenge_mode, 600, sixtieth, 10.0 } );
 
-				const std::string expected = "reset\r\nstarttimer\r\ninitgametime\r\npausegametime\r\nsetgametime 0:00:00.000\r\nsetgametime 0:00:05.000\r\nsplit\r\n"
+				const std::string expected = "reset\r\nstarttimer\r\ninitgametime\r\npausegametime\r\nsetgametime "
+				                             "0:00:00.000\r\nsetgametime 0:00:05.000\r\nsplit\r\n"
 				                             "setgametime 0:00:10.000\r\nsplit\r\n";
 				const std::string sent     = read_bytes( connection, expected.size( ) );
 				if( sent != expected ) {
@@ -230,7 +258,8 @@ namespace p2sr::tests {
 			// switched off in the settings: it lets go.
 			if( ok ) {
 				const setting_id_t enabled = rig.m_config.find( "livesplit_enabled" );
-				ok                         = enabled != invalid_setting && rig.m_config.set_toggle( enabled, false ) && rig.wait_status( "LiveSplit off" );
+				ok                         = enabled != invalid_setting && rig.m_config.set_toggle( enabled, false ) &&
+				     rig.wait_status( "LiveSplit off" );
 			}
 
 			rig.m_loader.stop( );
@@ -260,7 +289,8 @@ namespace p2sr::tests {
 				const std::size_t length = static_cast< std::uint8_t >( bytes[ at + 1 ] );
 				if( length >= 126 || at + 2 + length > bytes.size( ) )
 					break;
-				texts += std::to_string( static_cast< std::uint8_t >( bytes[ at ] ) & 0x0F ) + ":" + bytes.substr( at + 2, length ) + ";";
+				texts += std::to_string( static_cast< std::uint8_t >( bytes[ at ] ) & 0x0F ) + ":" +
+				         bytes.substr( at + 2, length ) + ";";
 				at += 2 + length;
 			}
 			return texts;
@@ -276,8 +306,8 @@ namespace p2sr::tests {
 			const std::int32_t       port  = probe == LIVESPLIT_NO_SOCKET ? 0 : livesplit_os_bound_port( probe );
 			livesplit_os_close( probe );
 
-			rig_t              rig;
-			bool               ok         = port != 0 && rig.start( true, port ) && rig.wait_status( "Waiting for LiveSplit One" );
+			rig_t rig;
+			bool  ok = port != 0 && rig.start( true, port ) && rig.wait_status( "Waiting for LiveSplit One" );
 			livesplit_socket_t connection = LIVESPLIT_NO_SOCKET;
 			for( int step = 0; ok && step < 500 && connection == LIVESPLIT_NO_SOCKET; ++step ) {
 				connection = livesplit_os_connect( "127.0.0.1", port, 500 );
@@ -285,21 +315,29 @@ namespace p2sr::tests {
 					livesplit_os_sleep( 10 );
 			}
 
-			const std::string request = "GET / HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
+			const std::string request = "GET / HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: "
+			                            "Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
 			                            "Sec-WebSocket-Version: 13\r\n\r\n";
-			const std::string upgrade = "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\n\r\n";
-			ok                        = ok && connection != LIVESPLIT_NO_SOCKET && livesplit_os_send( connection, request.data( ), request.size( ), 500 ) &&
+			const std::string upgrade = "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: "
+			                            "Upgrade\r\nSec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\n\r\n";
+			ok                        = ok && connection != LIVESPLIT_NO_SOCKET &&
+			     livesplit_os_send( connection, request.data( ), request.size( ), 500 ) &&
 			     read_bytes( connection, upgrade.size( ) ) == upgrade && rig.wait_status( "LiveSplit One connected" );
 			if( ok ) {
 				// a fullgame run: its last split comes as a split, so the finish adds none.
-				rig.m_events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a1_intro1", "fullgame:sp", 200 } );
-				rig.m_events.dispatch( timer_split_event_t{ timer_kind_t::fullgame, "Container Ride", 0, 120, 120, false } );
+				rig.m_events.dispatch(
+				    timer_start_event_t{ timer_kind_t::fullgame, "sp_a1_intro1", "fullgame:sp", 200 } );
+				rig.m_events.dispatch(
+				    timer_split_event_t{ timer_kind_t::fullgame, "Container Ride", 0, 120, 120, false } );
 				rig.m_events.dispatch( timer_finish_event_t{ timer_kind_t::fullgame, 120, sixtieth, 2.0 } );
 
-				const std::string expected = "1:{\"command\":\"reset\"};1:{\"command\":\"start\"};1:{\"command\":\"initializeGameTime\"};1:{\"command\":\"pauseGameTime\"};"
-				                             "1:{\"command\":\"setGameTime\",\"time\":\"0:00:00.000\"};1:{\"command\":\"setGameTime\",\"time\":\"0:00:02.000\"};"
-				                             "1:{\"command\":\"split\"};1:{\"command\":\"setGameTime\",\"time\":\"0:00:02.000\"};";
-				std::string       bytes;
+				const std::string expected =
+				    "1:{\"command\":\"reset\"};1:{\"command\":\"start\"};1:{\"command\":\"initializeGameTime\"};1:{"
+				    "\"command\":\"pauseGameTime\"};"
+				    "1:{\"command\":\"setGameTime\",\"time\":\"0:00:00.000\"};1:{\"command\":\"setGameTime\",\"time\":"
+				    "\"0:00:02.000\"};"
+				    "1:{\"command\":\"split\"};1:{\"command\":\"setGameTime\",\"time\":\"0:00:02.000\"};";
+				std::string bytes;
 				for( int step = 0; step < 50 && frame_texts( bytes ) != expected; ++step )
 					bytes += read_bytes( connection, 1 );
 				if( frame_texts( bytes ) != expected ) {
@@ -309,9 +347,11 @@ namespace p2sr::tests {
 
 				// its answers are dropped, a ping gets a pong, a close gets a close.
 				const std::string pings = masked_frame( 0x1, "{\"success\":null}" ) + masked_frame( 0x9, "hi" );
-				ok                      = ok && livesplit_os_send( connection, pings.data( ), pings.size( ), 500 ) && frame_texts( read_bytes( connection, 4 ) ) == "10:hi;";
+				ok                      = ok && livesplit_os_send( connection, pings.data( ), pings.size( ), 500 ) &&
+				     frame_texts( read_bytes( connection, 4 ) ) == "10:hi;";
 				const std::string close = masked_frame( 0x8, "" );
-				ok                      = ok && livesplit_os_send( connection, close.data( ), close.size( ), 500 ) && frame_texts( read_bytes( connection, 2 ) ) == "8:;" &&
+				ok                      = ok && livesplit_os_send( connection, close.data( ), close.size( ), 500 ) &&
+				     frame_texts( read_bytes( connection, 2 ) ) == "8:;" &&
 				     rig.wait_status( "Waiting for LiveSplit One" );
 			}
 

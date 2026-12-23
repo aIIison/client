@@ -35,14 +35,14 @@ namespace p2sr {
 	// fallback how many downloads were dropped.
 	void ugc_guard_status( ugc_guard_mode_t mode, std::uint32_t dropped, char* out, std::size_t size ) noexcept;
 
-	// ugc_download_guard (#193, #382, docs/re/steam_ugc.md): workshop maps
+	// ugc_download_guard (docs/re/steam_ugc.md): workshop maps
 	// don't download while the client runs. the stock game syncs the
 	// player's workshop maps in the background: BaseModPanel lists the
 	// subscribed, published and played files and queues a request for each,
 	// and the game's workshop manager, updated every frame, asks Steam for
 	// each file's details and then downloads the map and its thumbnail. a big
-	// map read whole into the 32-bit game's memory used to stop the game
-	// (#193). while the row is on, the manager's update doesn't run: the
+	// map read whole into the 32-bit game's memory used to stop the game.
+	// while the row is on, the manager's update doesn't run: the
 	// requests stay queued and nothing is asked of Steam or downloaded. only
 	// when that update isn't found does the guard fall back to handing the
 	// game every finished download as failed, so nothing downloaded is read.

@@ -73,7 +73,9 @@ namespace p2sr::loading {
 			return false;
 
 		std::snprintf( m_caption, sizeof( m_caption ), "%s", caption ? caption : "" );
-		m_installed = ui.bind_decimal( m_model, "bar", &m_bar ) && ui.bind_text( m_model, "caption", m_caption, sizeof( m_caption ) ) && ui.add_screen( screen_id, document ) &&
+		m_installed = ui.bind_decimal( m_model, "bar", &m_bar ) &&
+		              ui.bind_text( m_model, "caption", m_caption, sizeof( m_caption ) ) &&
+		              ui.add_screen( screen_id, document ) &&
 		              m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
 		if( !m_installed )
 			return false;
@@ -119,7 +121,8 @@ namespace p2sr::loading {
 		m_base                 = percent > 100.0f ? 100.0f : percent;
 		m_bar                  = m_base;
 		m_motion.start( m_base, now );
-		m_motion.reach( static_cast< float >( continued_percent( m_base, m_progress ) ), static_cast< float >( continued_percent( m_base, next_boot_percent( m_progress ) ) ), now );
+		m_motion.reach( static_cast< float >( continued_percent( m_base, m_progress ) ),
+		                static_cast< float >( continued_percent( m_base, next_boot_percent( m_progress ) ) ), now );
 		m_sources.m_ui->dirty( m_model, "bar" );
 	}
 
@@ -141,7 +144,9 @@ namespace p2sr::loading {
 		take_cover( );
 		const std::int64_t now = steady_us( );
 		set_progress( boot_stage_percent( stage, m_progress ), now );
-		advance( now, m_motion.due( now ) && m_sources.m_presents_seen ? m_sources.m_presents_seen( m_sources.m_context ) : uncounted_presents );
+		advance( now, m_motion.due( now ) && m_sources.m_presents_seen
+		                  ? m_sources.m_presents_seen( m_sources.m_context )
+		                  : uncounted_presents );
 		// the cover goes after the second present: by then the first is
 		// on screen, whatever the swap chain still had queued.
 		if( m_sources.m_present && m_sources.m_present( m_sources.m_context ) && ++m_presents >= 2 )
@@ -152,7 +157,8 @@ namespace p2sr::loading {
 	void BootScreen::set_progress( std::int32_t percent, std::int64_t now_us ) {
 		if( percent > m_progress ) {
 			m_progress = percent;
-			m_motion.reach( static_cast< float >( continued_percent( m_base, m_progress ) ), static_cast< float >( continued_percent( m_base, next_boot_percent( m_progress ) ) ),
+			m_motion.reach( static_cast< float >( continued_percent( m_base, m_progress ) ),
+			                static_cast< float >( continued_percent( m_base, next_boot_percent( m_progress ) ) ),
 			                now_us );
 		}
 	}
@@ -214,7 +220,8 @@ namespace p2sr::loading {
 			screen->m_motion.finish( now );
 		}
 		screen->advance( now, uncounted_presents );
-		if( ( screen->m_ready_frames >= ready_frames && screen->m_motion.full( ) ) || screen->m_frame_seconds >= give_up_seconds )
+		if( ( screen->m_ready_frames >= ready_frames && screen->m_motion.full( ) ) ||
+		    screen->m_frame_seconds >= give_up_seconds )
 			screen->close( );
 	}
 
@@ -227,7 +234,8 @@ namespace p2sr::loading {
 		m_ui     = &ui;
 		m_events = &events;
 		m_model  = ui.create_model( model_name );
-		return m_model != invalid_model && ui.bind_decimal( m_model, "bar", &m_bar ) && ui.bind_text( m_model, "caption", m_caption, sizeof( m_caption ) ) &&
+		return m_model != invalid_model && ui.bind_decimal( m_model, "bar", &m_bar ) &&
+		       ui.bind_text( m_model, "caption", m_caption, sizeof( m_caption ) ) &&
 		       ui.add_screen( screen_id, document );
 	}
 

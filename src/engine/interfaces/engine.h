@@ -51,7 +51,7 @@ namespace p2sr::sdk {
 	static_assert( offsetof( CEngine, m_accumulated_time ) == 0x18, "CEngine ABI changed" );
 
 	// INetChannelInfo: what a net channel measures of its connection
-	// (docs/re/coop.md, "Connection quality", #612). the engine hands it
+	// (docs/re/coop.md, "Connection quality"). the engine hands it
 	// out, never through CreateInterface. no destructor in the interface, so
 	// the slots are the same with GCC. a flow is the public SDK's
 	// FLOW_OUTGOING (0) or FLOW_INCOMING (1); every average is the engine's
@@ -82,7 +82,8 @@ namespace p2sr::sdk {
 		// INetChannel's: who takes the channel's messages. on the server, the
 		// client the channel belongs to.
 		CBaseClient* GetMsgHandler( ) {
-			return call_virtual< CBaseClient* >( this, game::portal2_engine_signatures( ).net_channel_get_msg_handler_slot );
+			return call_virtual< CBaseClient* >( this,
+			                                     game::portal2_engine_signatures( ).net_channel_get_msg_handler_slot );
 		}
 	};
 
@@ -280,7 +281,8 @@ namespace p2sr::sdk {
 		static constexpr int panel_root{ 0 };
 
 		VPANEL GetPanel( int type ) {
-			return call_virtual< VPANEL, int >( this, game::portal2_engine_signatures( ).engine_vgui_get_panel_slot, type );
+			return call_virtual< VPANEL, int >( this, game::portal2_engine_signatures( ).engine_vgui_get_panel_slot,
+			                                    type );
 		}
 
 		// the GameUI is up (the game paused for it) until gameui_hide or Esc
@@ -291,7 +293,7 @@ namespace p2sr::sdk {
 
 		// the GameUI's activation, the first thing ShowConsole( ) does: it shows
 		// the GameUI and has the game's UI pause a level (setpause nomsg),
-		// then open its menu (docs/re/console.md, #1016).
+		// then open its menu (docs/re/console.md).
 		void ActivateGameUI( ) {
 			call_virtual< void >( this, game::portal2_engine_signatures( ).engine_vgui_activate_game_ui_slot );
 		}
@@ -310,7 +312,7 @@ namespace p2sr::sdk {
 		}
 
 		// toggleconsole asks IsConsoleVisible( ) first: true, it runs
-		// HideConsole( ) and HideGameUI( ) (docs/re/console.md, #1062).
+		// HideConsole( ) and HideGameUI( ) (docs/re/console.md).
 		void** HideConsoleSlot( ) noexcept {
 			return method_slot( game::portal2_engine_signatures( ).engine_vgui_hide_console_slot );
 		}
@@ -358,7 +360,7 @@ namespace p2sr::sdk {
 
 	// VEngineServer022: the server side of the engine. the calls the coop
 	// channel needs (docs/re/coop.md, "The detection channel") and the
-	// guest's connection (#612); no destructor in the interface, so the
+	// guest's connection; no destructor in the interface, so the
 	// slots are the same on both compilers.
 	class IVEngineServer final : public Interface {
 	public:
@@ -395,9 +397,11 @@ namespace p2sr::sdk {
 		// paint power per texel (0 bounce, 2 speed, 3 portal, 4 none) into
 		// colors, which it empties first and grows with the engine's
 		// allocator (docs/re/paint.md). nothing without a paint map.
-		void SphereTracePaintSurface( const void* model, const vector_t& position, const vector_t& normal, float radius, utl_vector_t< std::uint8_t >& colors ) {
+		void SphereTracePaintSurface( const void* model, const vector_t& position, const vector_t& normal, float radius,
+		                              utl_vector_t< std::uint8_t >& colors ) {
 			call_virtual< void, const void*, const vector_t&, const vector_t&, float, utl_vector_t< std::uint8_t >& >(
-			    this, game::portal2_engine_signatures( ).engine_server_sphere_trace_paint_surface_slot, model, position, normal, radius, colors );
+			    this, game::portal2_engine_signatures( ).engine_server_sphere_trace_paint_surface_slot, model, position,
+			    normal, radius, colors );
 		}
 
 		// sends the client a console command line through its reliable
@@ -419,17 +423,20 @@ namespace p2sr::sdk {
 
 		// the slot before GetModelIndex (docs/re/ghost.md).
 		const void* GetModel( int index ) {
-			return call_virtual< const void*, int >( this, game::portal2_engine_signatures( ).model_info_get_model_index_slot - 1, index );
+			return call_virtual< const void*, int >(
+			    this, game::portal2_engine_signatures( ).model_info_get_model_index_slot - 1, index );
 		}
 
 		// 0 or less for a model the map didn't precache.
 		int GetModelIndex( const char* name ) {
-			return call_virtual< int, const char* >( this, game::portal2_engine_signatures( ).model_info_get_model_index_slot, name );
+			return call_virtual< int, const char* >(
+			    this, game::portal2_engine_signatures( ).model_info_get_model_index_slot, name );
 		}
 
 		// the model's file name, models/... .mdl.
 		const char* GetModelName( const void* model ) {
-			return call_virtual< const char*, const void* >( this, game::portal2_engine_signatures( ).model_info_get_model_name_slot, model );
+			return call_virtual< const char*, const void* >(
+			    this, game::portal2_engine_signatures( ).model_info_get_model_name_slot, model );
 		}
 	};
 

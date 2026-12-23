@@ -1,6 +1,6 @@
 #pragma once
 
-// an icon button and its tip (#1097): <icon-button class="button small
+// an icon button and its tip: <icon-button class="button small
 // icon-button ghost" tip="Watch">…</icon-button>, or data-attr-tip for a
 // tip that changes. The label isn't in every button: each document has one
 // shared .icon-tip, shown left of the button under the pointer (after a

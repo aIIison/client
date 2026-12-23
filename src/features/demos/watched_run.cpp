@@ -18,7 +18,8 @@
 namespace p2sr::demos {
 	std::string index_name( const char* path, const char* folder ) {
 		const std::size_t length = folder ? std::strlen( folder ) : 0;
-		if( !path || length == 0 || !starts_without_case( path, folder, length ) || ( path[ length ] != '/' && path[ length ] != '\\' ) )
+		if( !path || length == 0 || !starts_without_case( path, folder, length ) ||
+		    ( path[ length ] != '/' && path[ length ] != '\\' ) )
 			return { };
 
 		std::string name{ path + length + 1 };
@@ -28,7 +29,8 @@ namespace p2sr::demos {
 	}
 
 	bool challenge_mode_demo( const char* map, const std::string& index_name, bool board_run ) noexcept {
-		return map && find_cm_map( map ) && ( index_name.empty( ) ? board_run : index_name.find( '/' ) == std::string::npos );
+		return map && find_cm_map( map ) &&
+		       ( index_name.empty( ) ? board_run : index_name.find( '/' ) == std::string::npos );
 	}
 
 	timer::watched_run_t run_times( std::int32_t final_ticks, std::int32_t demo_ticks, bool reset ) noexcept {
@@ -68,7 +70,8 @@ namespace p2sr::demos {
 			// a new run (a restart in the same demo) begins the splits again.
 			if( starts_with( entry.m_value, "start " ) )
 				count = 0;
-			else if( starts_with( entry.m_value, "split " ) && fields >> index >> ticks >> segment && std::getline( fields >> std::ws, name ) && !name.empty( ) && count < capacity ) {
+			else if( starts_with( entry.m_value, "split " ) && fields >> index >> ticks >> segment &&
+			         std::getline( fields >> std::ws, name ) && !name.empty( ) && count < capacity ) {
 				copy_text( splits[ count ].m_name, name );
 				splits[ count ].m_ticks = ticks;
 				++count;
@@ -142,7 +145,7 @@ namespace p2sr::demos {
 
 		const cm_map_t* chamber = find_cm_map( header.m_map );
 		m_game_root             = m_sources.m_game_root ? m_sources.m_game_root( ) : std::string{ };
-		m_coop                  = name.empty( ) && final_ticks != no_time && chamber && chamber->m_mode == cm_mode_t::coop;
+		m_coop = name.empty( ) && final_ticks != no_time && chamber && chamber->m_mode == cm_mode_t::coop;
 
 		// the time runs from the first frame the timer follows, start_tick
 		// into the demo; the splits follow once read.
@@ -176,32 +179,39 @@ namespace p2sr::demos {
 		bool         placed{ };
 		try {
 			// the replay places the run in the demo: by its own timer in single
-			// player, else by its time (#923).
+			// player, else by its time.
 			std::vector< timer::path_point_t > path;
 			std::string                        unjudged;
-			const boards::run_status_t         status = boards::replay_demo( m_path.c_str( ), m_sources.m_user_data.c_str( ), m_map.c_str( ), m_run.m_ticks, m_splits.data( ), m_splits.size( ), count,
-			                                                                 path, &start, m_game_root.empty( ) ? nullptr : m_game_root.c_str( ), &unjudged );
-			placed                                    = status != boards::run_status_t::unreadable;
+			const boards::run_status_t         status =
+			    boards::replay_demo( m_path.c_str( ), m_sources.m_user_data.c_str( ), m_map.c_str( ), m_run.m_ticks,
+			                         m_splits.data( ), m_splits.size( ), count, path, &start,
+			                         m_game_root.empty( ) ? nullptr : m_game_root.c_str( ), &unjudged );
+			placed = status != boards::run_status_t::unreadable;
 			if( status != boards::run_status_t::ready )
 				count = 0;
-			std::snprintf( m_status, sizeof( m_status ), "%s: %u split%s from the demo%s%s", m_map.c_str( ), static_cast< unsigned >( count ), count == 1 ? "" : "s",
+			std::snprintf( m_status, sizeof( m_status ), "%s: %u split%s from the demo%s%s", m_map.c_str( ),
+			               static_cast< unsigned >( count ), count == 1 ? "" : "s",
 			               unjudged.empty( ) ? "" : "; can't judge ", unjudged.c_str( ) );
 
 			// the splits the client recorded are the run's own, whatever the
 			// split set: they win over the replay's. a board run's segments
 			// come next: the boards read them from the demo's SAR data as it
-			// was recorded, entity rules too (#1146).
+			// was recorded, entity rules too.
 			std::array< split_t, max_store_splits > own{ };
 			stamp::report_t                         report;
-			std::size_t                             found   = stamp::read_file( m_path, report ) ? recorded_splits( report, own.data( ), own.size( ) ) : 0;
-			const bool                              stamped = found > 0;
+			std::size_t found = stamp::read_file( m_path, report ) ? recorded_splits( report, own.data( ), own.size( ) )
+			                                                       : 0;
+			const bool  stamped = found > 0;
 			if( !stamped && !m_segments.empty( ) &&
-			    boards::board_splits( m_sources.m_user_data.c_str( ), m_map.c_str( ), m_segments.data( ), m_segments.size( ), own.data( ), own.size( ), found ) != boards::run_status_t::ready )
+			    boards::board_splits( m_sources.m_user_data.c_str( ), m_map.c_str( ), m_segments.data( ),
+			                          m_segments.size( ), own.data( ), own.size( ),
+			                          found ) != boards::run_status_t::ready )
 				found = 0;
 			if( found > 0 ) {
 				std::copy_n( own.begin( ), found, m_splits.begin( ) );
 				count = found;
-				std::snprintf( m_status, sizeof( m_status ), "%s: %u split%s from the %s", m_map.c_str( ), static_cast< unsigned >( found ), found == 1 ? "" : "s",
+				std::snprintf( m_status, sizeof( m_status ), "%s: %u split%s from the %s", m_map.c_str( ),
+				               static_cast< unsigned >( found ), found == 1 ? "" : "s",
 				               stamped ? "client's stamps" : "board's segments" );
 			}
 
@@ -238,9 +248,12 @@ namespace p2sr::demos {
 
 		if( console_details( ) ) {
 			char final_time[ 16 ];
-			timer::format_time( run.m_ticks, final_time, sizeof( final_time ), watched->m_sources.m_timer->interval_per_tick( ) );
-			console_detail( "[p2sr] demo: %s shows its run: %u splits, final %s, the run %d ticks in at the demo's start (%s)\n", watched->m_map.c_str( ),
-			                static_cast< unsigned >( run.m_split_count ), final_time, static_cast< int >( run.m_offset ), watched->m_status );
+			timer::format_time( run.m_ticks, final_time, sizeof( final_time ),
+			                    watched->m_sources.m_timer->interval_per_tick( ) );
+			console_detail(
+			    "[p2sr] demo: %s shows its run: %u splits, final %s, the run %d ticks in at the demo's start (%s)\n",
+			    watched->m_map.c_str( ), static_cast< unsigned >( run.m_split_count ), final_time,
+			    static_cast< int >( run.m_offset ), watched->m_status );
 		}
 
 		return true;

@@ -12,17 +12,18 @@ namespace p2sr::game {
 		// over unchanged; docs/re/fixes.md has a note for each.
 		fixes_signatures_t portal2_windows( ) noexcept {
 			fixes_signatures_t signatures{ };
+			// clang-format off: a byte pattern stays one line.
 			signatures.frame_complete        = "84 DB 5B 74 0C 8B 0D ? ? ? ? FF 15 ? ? ? ? 0F 57 C0 F3 0F 11 46 18 5E 8B E5 5D C3";
 			signatures.xref_frame_complete   = 17;
 			signatures.frame_complete_length = 8;  // xorps xmm0, xmm0; movss [esi+18h], xmm0
 			signatures.frame_host_register   = offsetof( os::registers_t, m_esi );
 			signatures.frame_target_local    = 8;
-			// fld [esi+18h]; push ecx; fstp [esp]; call <host frame> (#580).
+			// fld [esi+18h]; push ecx; fstp [esp]; call <host frame>.
 			signatures.frame_host_call      = "8B 46 08 48 83 F8 02 77 0F D9 46 18 51 D9 1C 24 E8 ? ? ? ? 83 C4 04 8B 46 0C 3B 46 08";
 			signatures.xref_frame_host_call = 16;
 			// fld [ebp-8]; lea eax, [ebp-8]; push eax; push ecx; mov ecx, esi;
-			// fstp [esp]; call <fps_max check>; test al, al; jnz (#1168,
-			// docs/re/latency.md). CEngine::Frame keeps the time of the call
+			// fstp [esp]; call <fps_max check>; test al, al; jnz
+			// (docs/re/latency.md). CEngine::Frame keeps the time of the call
 			// in the double at [esi+20h] (fsub/fstp double [esi+20h]) and at
 			// [esi+10h] (fst double [esi+10h]).
 			signatures.frame_ready_call      = "D9 45 F8 8D 45 F8 50 51 8B CE D9 1C 24 E8 ? ? ? ? 84 C0 75 ? 8B 0D";
@@ -56,7 +57,7 @@ namespace p2sr::game {
 			signatures.xinput_get_state_call         = "8B 47 2C 03 C0 8D 4C C7 0C 51 53 FF 15 ? ? ? ? 85 C0 0F 84";
 			signatures.xref_xinput_get_state_pointer = 13;
 
-			// no_focus_sleep (#563): InputSystemVersion001's slot 33.
+			// no_focus_sleep: InputSystemVersion001's slot 33.
 			signatures.input_system_interface = "InputSystemVersion001";
 			signatures.sleep_until_input_slot = 33;
 
@@ -123,20 +124,20 @@ namespace p2sr::game {
 			signatures.viewmodel_fov_write_call     = 22;
 			signatures.viewmodel_fov_write_skip     = "58 90";
 
-			// hide_coop_score (#335): the whole function; it reads two
+			// hide_coop_score: the whole function; it reads two
 			// interface globals (wildcarded) and returns whether to draw.
 			signatures.coop_score_should_draw = "8B 0D ? ? ? ? 85 C9 74 28 8B 01 8B 90 84 00 00 00 FF D2 84 C0 74 1A 8B 0D ? ? ? ? 8B 01 8B 90 0C 01 00 00 FF D2 84 C0 75 06 B8 01 00 00 00 C3 33 C0 C3";
 
-			// stock_cm_timer (#492, docs/re/cm_hud.md): the whole function: the
+			// stock_cm_timer (docs/re/cm_hud.md): the whole function: the
 			// panel's own challenge mode test (a call), then a tail jump to
 			// CHudElement's ShouldDraw.
 			signatures.cm_stats_should_draw = "56 8B F1 E8 ? ? ? ? 84 C0 74 08 8B CE 5E E9 ? ? ? ? 32 C0 5E C3";
 
-			// hide_sar_chat (#335): MsgFunc_SayText2's prologue, up to its
+			// hide_sar_chat: MsgFunc_SayText2's prologue, up to its
 			// first look at the bf_read's bits left (esi is the bf_read).
 			signatures.chat_say_text2 = "55 8B EC 81 EC 04 0F 00 00 53 56 8B 75 08 89 4D FC 8B 4E 14 57 83 F9 08 7C 60";
 
-			// ugc_download_guard (#382): the workshop manager's update, whole:
+			// ugc_download_guard: the workshop manager's update, whole:
 			// the test of its byte at +0x144, the file request manager's
 			// update (+0x110) and the tail jump to the query queue's (+0x70).
 			// the first 10 bytes (push esi; mov esi, ecx; cmp byte [esi +
@@ -145,7 +146,7 @@ namespace p2sr::game {
 			signatures.ugc_workshop_update          = "56 8B F1 80 BE 44 01 00 00 00 75 0B 8D 8E 10 01 00 00 E8 ? ? ? ? 8D 4E 70 5E E9";
 			signatures.ugc_workshop_update_prologue = 10;
 
-			// ugc_download_guard (#193, the fallback): the finished handler's frame setup,
+			// ugc_download_guard (the fallback): the finished handler's frame setup,
 			// its checks of the I/O failure flag and the result code, and the
 			// GetUGCDetails call through ISteamRemoteStorage (slot 0x68).
 			// the first 9 bytes (push ebp; mov ebp, esp; sub esp, 0x220)
@@ -153,12 +154,12 @@ namespace p2sr::game {
 			signatures.ugc_download_finished          = "55 8B EC 81 EC 20 02 00 00 80 7D 0C 00 56 57 8B 7D 08 8B F1 0F 85 ? ? ? ? 83 3F 01 0F 85 ? ? ? ? A1 ? ? ? ? 53 33 DB C7 45 0C FF FF FF FF 89 5D EC 89 5D F0 3B C3 74 08 8B 48 28 89 4D FC EB 05 89 5D FC 8B CB 8B 01 8B 40 68";
 			signatures.ugc_download_finished_prologue = 9;
 
-			// help text in full (#1630, docs/re/console.md): "%-80s - %.80s\n".
+			// help text in full (docs/re/console.md): "%-80s - %.80s\n".
 			signatures.help_format      = "25 2D 38 30 73 20 2D 20 25 2E 38 30 73 0A 00";
 			signatures.help_format_text = 8;
 			signatures.help_format_full = "25 73 0A 00";
 
-			// no_weapon_sway (#546, docs/re/viewmodel.md): CalcViewModelLag
+			// no_weapon_sway (docs/re/viewmodel.md): CalcViewModelLag
 			// from its aligned-stack prologue through AngleVectors, the
 			// gpGlobals->frametime test and the first m_vecLastFacing read
 			// (+0xdbc). push ebx; mov ebx, esp becomes ret 0xc.
@@ -166,14 +167,14 @@ namespace p2sr::game {
 			                                   "F3 0F 10 42 10 83 C4 10 0F 2E 05 ? ? ? ? 9F F6 C4 44 0F 8B ? ? ? ? F3 0F 10 6D F8 F3 0F 10 75 FC F3 0F 5C AE BC 0D 00 00";
 			signatures.view_model_lag_return = "C2 0C 00";
 
-			// no_viewmodel_shadow (#546): AddShadowToReceiver's prologue and
+			// no_viewmodel_shadow: AddShadowToReceiver's prologue and
 			// its shadow lookup (the handle times the 0x114 entry size, plus
 			// the shadow array at +0x2c); push ebp ... push edi, 7 bytes, move
 			// to the trampoline. GetModel is the renderable's slot 8.
 			signatures.shadow_add_to_receiver          = "55 8B EC 51 53 56 57 0F B7 7D 08 69 FF 14 01 00 00 03 79 2C";
 			signatures.shadow_add_to_receiver_prologue = 7;
 
-			// fix_viewmodel (#546): CreateViewModel up to its "viewmodel"
+			// fix_viewmodel: CreateViewModel up to its "viewmodel"
 			// entity creation; m_hViewModel's offset (0xe04) is the operand at
 			// 13, the entity list's address the one at 24. m_hActiveWeapon is
 			// 0x85c into the player, SetViewModel the weapons' slot 255.
@@ -182,7 +183,7 @@ namespace p2sr::game {
 			signatures.xref_player_view_models  = 13;
 			signatures.xref_server_entity_list  = 24;
 
-			// send_heavy_entities (#547, docs/re/server_fixes.md): IsInPVS's
+			// send_heavy_entities (docs/re/server_fixes.md): IsInPVS's
 			// frame setup, its first look at the PVS info's second area
 			// (+0x1a) and its compare against the transmit info's area count
 			// (+0x2010). the first 5 bytes (push ebp; mov ebp, esp; push ecx;
@@ -191,7 +192,7 @@ namespace p2sr::game {
 			signatures.network_property_in_pvs          = "55 8B EC 51 53 8B 5D 08 56 57 33 FF 89 4D FC 66 39 79 1A 75 ? 3B BB 10 20 00 00 0F 8D";
 			signatures.network_property_in_pvs_prologue = 5;
 
-			// prevent_ehm and custom_ehm (#547): OnRemoveEntity up to its
+			// prevent_ehm and custom_ehm: OnRemoveEntity up to its
 			// counter updates (a call through the entity's vtable at +0x14, a
 			// test of +0x1c in what it returns, and the counts at +0x3001c and
 			// +0x30018 that go down by one). RemoveEntityAtSlot
@@ -200,7 +201,7 @@ namespace p2sr::game {
 			// at +4.
 			signatures.entity_list_on_remove = "55 8B EC 56 8B F1 8B 4D 08 8B 01 8B 50 14 FF D2 83 78 1C 00 74 ? 83 C8 FF 01 86 ? ? ? ? 01 86";
 
-			// keep_steam_logon (#547): CSteam3Server's deny helper's frame
+			// keep_steam_logon: CSteam3Server's deny helper's frame
 			// setup up to its "Steam deny %s" warning; the first 6 bytes (push
 			// ebp; mov ebp, esp; sub esp, 8) move to the trampoline. and the
 			// constructor's store of CSteam3Client's ClientGameServerDeny_t
@@ -212,7 +213,7 @@ namespace p2sr::game {
 			signatures.xref_steam_client_deny_vtable = 2;
 			signatures.steam_callback_run_slot       = 1;
 
-			// frametime_uncap (#579): Host_AccumulateTime's clamp at 1x
+			// frametime_uncap: Host_AccumulateTime's clamp at 1x
 			// timescale, from the store of the unclamped frame time: the
 			// ceiling (fld 0.1, fcomi, keep the smaller) then the floor (fld
 			// 0.001 at 18, operand at 20; fxch, fcomi, keep the larger), then
@@ -224,7 +225,7 @@ namespace p2sr::game {
 			signatures.xref_frametime_floor = 20;
 			signatures.frametime_floor_skip = "EB 10";
 
-			// coop_spawn_fix (#624): CPortal_Player's constructor from its
+			// coop_spawn_fix: CPortal_Player's constructor from its
 			// prologue to the store of its vtable (operand at +0x1a) and the
 			// next field store, and the vtable's slots.
 			signatures.portal_player_constructor    = "55 8B EC 51 53 56 57 8B F1 E8 ? ? ? ? C7 86 ? ? ? ? ? ? ? ? C7 06 ? ? ? ? C7 86";
@@ -236,14 +237,14 @@ namespace p2sr::game {
 			// sub of last_command_ack (+20), mov of m_nServerTick (+31), up to
 			// the call into the prediction. the two bytes that only say which
 			// register holds the prediction are open: ecx in build 23973718,
-			// edx in 27196539 (#1634).
+			// edx in 27196539.
 			signatures.prediction_packet_slot             = 4;
 			signatures.client_state_acks                  = "E8 ? ? ? ? 8D B0 ? ? ? ? E8 ? ? ? ? 8B 36 2B B0 ? ? ? ? E8 ? ? ? ? 8B B8 ? ? ? ? E8 ? ? ? ? 2B B8 ? ? ? ? 8B ? ? ? ? ? 8B ? 57 E8";
 			signatures.xref_client_state_command_ack      = 7;
 			signatures.xref_client_state_last_command_ack = 20;
 			signatures.xref_client_state_server_tick      = 31;
 
-			// ss_fullscreen_active (#772): the split-screen layout from its
+			// ss_fullscreen_active: the split-screen layout from its
 			// prologue (push ebp; mov ebp, esp; sub esp, 14h: 6 bytes moved)
 			// through its stores of the whole screen's rect, the first (of x)
 			// with its address at +0x12.
@@ -251,7 +252,7 @@ namespace p2sr::game {
 			signatures.splitscreen_layout_prologue = 6;
 			signatures.xref_splitscreen_full_rect  = 0x12;
 
-			// crosshair_pixels (#773): CHUDQuickInfo::ApplySchemeSettings
+			// crosshair_pixels: CHUDQuickInfo::ApplySchemeSettings
 			// through its stores of the crosshair sizes (10, 6, 10, 1.0f).
 			signatures.crosshair_apply_scheme       = "55 8B EC 8B 45 08 56 50 8B F1 E8 ? ? ? ? 8B 16 F3 0F 10 05 ? ? ? ? B8 0A 00 00 00 89 86 ? ? ? ? 89 86 ? ? ? ? 8B 82 ? ? ? ? 6A 00 8B CE C7 86 ? ? ? ? 06 00 00 00 F3 0F 11 86";
 			signatures.xref_crosshair_dot_gap       = 0x20;
@@ -259,13 +260,13 @@ namespace p2sr::game {
 			signatures.xref_crosshair_bracket_y     = 0x26;
 			signatures.xref_crosshair_bracket_scale = 0x42;
 
-			// custom_crosshair (#774): the dots' helper (this, colour,
+			// custom_crosshair: the dots' helper (this, colour,
 			// alpha) from push ebp; mov ebp, esp; sub esp, 8 (6 bytes moved)
 			// through its screen centre.
 			signatures.crosshair_dots          = "55 8B EC 83 EC 08 53 56 57 8B D9 E8 ? ? ? ? 99 2B C2 8B F0 D1 FE E8 ? ? ? ? 8B 0D ? ? ? ? F3 0F 10 45 0C";
 			signatures.crosshair_dots_prologue = 6;
 
-			// the server plugin block (#933): the vdf's "file" read
+			// the server plugin block: the vdf's "file" read
 			// (KeyValues::GetString) and the call it feeds, in
 			// CServerPlugin::LoadPlugins; the callee is LoadPlugin( file ),
 			// thiscall, from its start through its CPlugin's construction.
@@ -273,7 +274,7 @@ namespace p2sr::game {
 			signatures.xref_server_plugin_load_call = 39;
 			signatures.server_plugin_load           = "55 8B EC 53 56 57 68 90 00 00 00 8B F1 E8 ? ? ? ? 33 FF 83 C4 04 3B C7 74 1A 89 B8 84 00 00 00 89 B8 8C 00 00 00 C6 80 80 00 00 00 00 C6 00";
 
-			// the angle decay fixes (#1285): ApplyMouse (C_Paint_Input's
+			// the angle decay fixes: ApplyMouse (C_Paint_Input's
 			// vtable slot 56) from push ebp; mov ebp, esp; sub esp, 0x98
 			// (9 bytes moved) through GetLocalPlayer( -1 ) (cdecl, +0xf),
 			// the portal-local data's call (thiscall, +0x24) and its up
@@ -293,6 +294,7 @@ namespace p2sr::game {
 			signatures.client_input      = "8B 0D ? ? ? ? 8B 01 8B 50 68 FF E2 CC CC CC 8B 0D ? ? ? ? 8B 01 8B 50 6C FF E2 CC CC CC 8B 0D ? ? ? ? 8B 01 8B 50 70 FF E2";
 			signatures.xref_client_input = 2;
 			signatures.apply_mouse_slot  = 56;
+			// clang-format on
 			return signatures;
 		}
 

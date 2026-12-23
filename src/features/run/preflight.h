@@ -7,7 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// the pre-run check (#611): every reason on the run badge as a line that
+// the pre-run check: every reason on the run badge as a line that
 // says what it is and how to fix it. the badge's reasons are run mode's
 // (run/run_mode.h); this only reads them, and splits "Unverified fixes
 // on" into the rows behind it. what a fix does to
@@ -23,7 +23,7 @@ namespace p2sr::preflight {
 		mods_off,      // switch the unverified native mods off, from the next start
 		modpacks_off,  // switch every modpack off that Run mode doesn't allow
 		rule_value,    // set the line's console variable to its value: the nearest the rules allow, or the game's own
-		restart,       // start the game again without instant savestates, back where the player is (#1019)
+		restart,       // start the game again without instant savestates, back where the player is
 	};
 
 	// what the check reads: the badge, and what the badge's fixes and the
@@ -33,14 +33,15 @@ namespace p2sr::preflight {
 		run_mode_t        m_mode;
 		feature_values_t  m_values;
 		feature_flags_t   m_available;
-		bool              m_mods_next_off;     // every unverified mod is switched off: gone from the next start
-		bool              m_modpacks_leaving;  // the modpack Run mode doesn't allow is switched off and on its way out: gone when the map ends
-		char              m_modpack[ 64 ]{ };  // the first mounted modpack Run mode doesn't allow (#1013, #1338)
+		bool              m_mods_next_off;  // every unverified mod is switched off: gone from the next start
+		// the modpack Run mode doesn't allow is switched off and on its way out: gone when the map ends
+		bool m_modpacks_leaving;
+		char m_modpack[ 64 ]{ };  // the first mounted modpack Run mode doesn't allow
 		// the value of each run_mode::rules[] entry, for those the badge's
 		// m_rules names, and its value as the game started it (NaN: unknown).
 		std::array< float, run_mode::rule_count > m_rule_values;
 		std::array< float, run_mode::rule_count > m_rule_starts;
-		// what a start doesn't clear of the run so far (#1639): it goes on with
+		// what a start doesn't clear of the run so far: it goes on with
 		// that run, a development command's effect is still on, or the coop
 		// session keeps its own cheat mark.
 		bool m_run_goes_on{ };
@@ -61,7 +62,7 @@ namespace p2sr::preflight {
 		char         m_when[ 24 ];  // in place of the button: when it clears ("Next start"); empty with a button
 		bool         m_counts;      // keeps an attempt from counting; else it only shows as not verified
 		bool         m_can_fix;     // its button can act now
-		bool         m_holds;       // a start waits at the check for it (#934); not for test mode, nor for what the start itself clears (#1639)
+		bool m_holds;  // a start waits at the check for it; not for test mode, nor for what the start itself clears
 	};
 
 	// more than the badge can give: the counting reasons, the pending rows,
@@ -72,7 +73,7 @@ namespace p2sr::preflight {
 	// badge's reasons; how many were written. none: the setup is Run · legal.
 	std::size_t build_lines( const setup_t& setup, line_t* lines, std::size_t capacity ) noexcept;
 
-	// ---- the check before a start (#934) --------------------------------------
+	// ---- the check before a start --------------------------------------
 
 	// the set of problems these lines name, as one number: the same lines
 	// give the same key, none gives 0. lines that don't hold a start are

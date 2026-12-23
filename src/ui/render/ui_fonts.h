@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-// fallback faces for text the theme's fonts can't draw (#314): Inter and
+// fallback faces for text the theme's fonts can't draw: Inter and
 // JetBrains Mono cover Latin, Greek and Cyrillic, so a Steam friend's name
 // in Chinese, Japanese, Korean or another script shows boxes. A font the OS
 // already has is loaded as a fallback face the first time text needs it;

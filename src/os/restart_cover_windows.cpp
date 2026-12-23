@@ -49,7 +49,8 @@ namespace p2sr::os {
 				    DWORD process{ };
 				    GetWindowThreadProcessId( window, &process );
 				    wchar_t name[ 32 ]{ };
-				    if( process != found->m_process || !IsWindowVisible( window ) || !GetClassNameW( window, name, 32 ) || std::wcscmp( name, L"Valve001" ) != 0 )
+				    if( process != found->m_process || !IsWindowVisible( window ) ||
+				        !GetClassNameW( window, name, 32 ) || std::wcscmp( name, L"Valve001" ) != 0 )
 					    return TRUE;
 				    found->m_found = window;
 				    return FALSE;
@@ -70,7 +71,8 @@ namespace p2sr::os {
 				    DWORD process{ };
 				    GetWindowThreadProcessId( window, &process );
 				    wchar_t name[ 32 ]{ };
-				    if( process != found->m_process || !GetClassNameW( window, name, 32 ) || std::wcscmp( name, cover_class ) != 0 )
+				    if( process != found->m_process || !GetClassNameW( window, name, 32 ) ||
+				        std::wcscmp( name, cover_class ) != 0 )
 					    return TRUE;
 				    found->m_found = window;
 				    return FALSE;
@@ -118,7 +120,8 @@ namespace p2sr::os {
 		bool differs( std::uint32_t a, std::uint32_t b, std::int32_t threshold ) {
 			std::int32_t sum = 0;
 			for( int shift = 0; shift < 24; shift += 8 )
-				sum += std::abs( static_cast< std::int32_t >( ( a >> shift ) & 0xFF ) - static_cast< std::int32_t >( ( b >> shift ) & 0xFF ) );
+				sum += std::abs( static_cast< std::int32_t >( ( a >> shift ) & 0xFF ) -
+				                 static_cast< std::int32_t >( ( b >> shift ) & 0xFF ) );
 			return sum > threshold;
 		}
 
@@ -185,7 +188,8 @@ namespace p2sr::os {
 
 			const float        length = static_cast< float >( bar.m_right - bar.m_left );
 			const std::int32_t limit  = bar.m_right - bar.m_cap - ( bar.m_end + 2 * bar.m_cap );
-			const std::int32_t shift  = std::min< std::int32_t >( limit, static_cast< std::int32_t >( ( percent - cover.m_from ) / 100.0f * length + 0.5f ) );
+			const std::int32_t shift  = std::min< std::int32_t >(
+                limit, static_cast< std::int32_t >( ( percent - cover.m_from ) / 100.0f * length + 0.5f ) );
 			if( shift <= 0 )
 				return;
 
@@ -214,7 +218,8 @@ namespace p2sr::os {
 			info.bmiHeader.biBitCount    = 32;
 			info.bmiHeader.biCompression = BI_RGB;
 			SetStretchBltMode( context, HALFTONE );
-			StretchDIBits( context, 0, 0, client.right, client.bottom, 0, 0, cover.m_width, cover.m_height, cover.m_frame.data( ), &info, DIB_RGB_COLORS, SRCCOPY );
+			StretchDIBits( context, 0, 0, client.right, client.bottom, 0, 0, cover.m_width, cover.m_height,
+			               cover.m_frame.data( ), &info, DIB_RGB_COLORS, SRCCOPY );
 			EndPaint( window, &paint );
 		}
 
@@ -240,7 +245,8 @@ namespace p2sr::os {
 				// cover fills the monitor again.
 				if( cover && cover->m_fullscreen ) {
 					const RECT rect = monitor_rect( window );
-					SetWindowPos( window, nullptr, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top, SWP_NOZORDER | SWP_NOACTIVATE );
+					SetWindowPos( window, nullptr, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top,
+					              SWP_NOZORDER | SWP_NOACTIVATE );
 				}
 				return 0;
 			case WM_MOUSEACTIVATE:
@@ -275,7 +281,8 @@ namespace p2sr::os {
 
 			const RECT  rect   = cover->m_rect;
 			const DWORD styles = WS_EX_TOOLWINDOW | ( cover->m_foreground ? WS_EX_TOPMOST : 0 );
-			const HWND  window = CreateWindowExW( styles, cover_class, L"P2SR Client", WS_POPUP, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top, nullptr, nullptr,
+			const HWND  window = CreateWindowExW( styles, cover_class, L"P2SR Client", WS_POPUP, rect.left, rect.top,
+			                                      rect.right - rect.left, rect.bottom - rect.top, nullptr, nullptr,
 			                                      type.hInstance, nullptr );
 			if( !window ) {
 				SetEvent( cover->m_shown );
@@ -308,7 +315,8 @@ namespace p2sr::os {
 		// the picture the old game saved: a top-down 32-bit BMP.
 		bool read_picture( const std::string& path, cover_t& cover ) {
 			std::string bytes;
-			if( !read_file( path, bytes, 256 * 1024 * 1024 ) || bytes.size( ) < 54 || bytes[ 0 ] != 'B' || bytes[ 1 ] != 'M' )
+			if( !read_file( path, bytes, 256 * 1024 * 1024 ) || bytes.size( ) < 54 || bytes[ 0 ] != 'B' ||
+			    bytes[ 1 ] != 'M' )
 				return false;
 
 			std::int32_t  width{ }, height{ };
@@ -320,7 +328,8 @@ namespace p2sr::os {
 			std::memcpy( &bits, bytes.data( ) + 28, 2 );
 			height = -height;
 			if( bits != 32 || width <= 0 || height <= 0 || width > 16384 || height > 16384 ||
-			    bytes.size( ) < offset + static_cast< std::size_t >( width ) * static_cast< std::size_t >( height ) * 4 )
+			    bytes.size( ) <
+			        offset + static_cast< std::size_t >( width ) * static_cast< std::size_t >( height ) * 4 )
 				return false;
 
 			cover.m_width  = width;
@@ -340,12 +349,16 @@ namespace p2sr::os {
 		POINT corner{ 0, 0 };
 		ClientToScreen( window, &corner );
 		const RECT monitor    = monitor_rect( window );
-		const bool fullscreen = corner.x == monitor.left && corner.y == monitor.top && client.right == monitor.right - monitor.left && client.bottom == monitor.bottom - monitor.top;
+		const bool fullscreen = corner.x == monitor.left && corner.y == monitor.top &&
+		                        client.right == monitor.right - monitor.left &&
+		                        client.bottom == monitor.bottom - monitor.top;
 		const bool foreground = GetForegroundWindow( ) == window;
 
 		wchar_t value[ 64 ];
-		std::swprintf( value, sizeof( value ) / sizeof( value[ 0 ] ), L"%ld %ld %ld %ld %d %d %llu %.3f|", corner.x, corner.y, client.right, client.bottom, foreground ? 1 : 0,
-		               fullscreen ? 1 : 0, static_cast< unsigned long long >( reinterpret_cast< std::uintptr_t >( window ) ), static_cast< double >( percent ) );
+		std::swprintf( value, sizeof( value ) / sizeof( value[ 0 ] ), L"%ld %ld %ld %ld %d %d %llu %.3f|", corner.x,
+		               corner.y, client.right, client.bottom, foreground ? 1 : 0, fullscreen ? 1 : 0,
+		               static_cast< unsigned long long >( reinterpret_cast< std::uintptr_t >( window ) ),
+		               static_cast< double >( percent ) );
 		SetEnvironmentVariableW( cover_variable, ( value + to_wide( picture ) ).c_str( ) );
 	}
 
@@ -385,8 +398,9 @@ namespace p2sr::os {
             at    = end;
             return true;
 		};
-		const bool read = next( x ) && next( y ) && next( width ) && next( height ) && next( foreground ) && next( fullscreen ) && next( above ) && next( percent ) && width > 0 &&
-		                  height > 0 && read_picture( picture, *cover );
+		const bool read = next( x ) && next( y ) && next( width ) && next( height ) && next( foreground ) &&
+		                  next( fullscreen ) && next( above ) && next( percent ) && width > 0 && height > 0 &&
+		                  read_picture( picture, *cover );
 		std::error_code error;
 		std::filesystem::remove( std::filesystem::u8path( picture ), error );
 		if( !read ) {
@@ -417,7 +431,8 @@ namespace p2sr::os {
 	float restart_cover_percent( ) {
 		const HWND window = cover_window( GetCurrentProcessId( ) );
 		DWORD_PTR  result{ };
-		if( !window || !SendMessageTimeoutW( window, message_percent, 0, 0, SMTO_ABORTIFHUNG, 500, &result ) || static_cast< LRESULT >( result ) < 0 )
+		if( !window || !SendMessageTimeoutW( window, message_percent, 0, 0, SMTO_ABORTIFHUNG, 500, &result ) ||
+		    static_cast< LRESULT >( result ) < 0 )
 			return -1.0f;
 		return static_cast< float >( static_cast< LRESULT >( result ) ) / 1000.0f;
 	}

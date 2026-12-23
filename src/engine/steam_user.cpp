@@ -24,7 +24,8 @@ namespace p2sr {
 
 	bool SteamUser::connect( const char* module ) noexcept {
 		const Module steam_api{ module };
-		connect( steam_api.export_function< user_fn_t >( "SteamAPI_SteamUser_v021" ), steam_api.export_function< steam_id_fn_t >( "SteamAPI_ISteamUser_GetSteamID" ) );
+		connect( steam_api.export_function< user_fn_t >( "SteamAPI_SteamUser_v021" ),
+		         steam_api.export_function< steam_id_fn_t >( "SteamAPI_ISteamUser_GetSteamID" ) );
 		return connected( );
 	}
 

@@ -63,17 +63,27 @@ namespace p2sr::viewsnaps {
 
 	namespace {
 		std::string route_text( const snap_route_t& route ) {
-			std::string out = "{ \"name\": " + json::quoted( route.m_name ) + ", \"only_in\": " + json::quoted( settings::condition_words( route.m_places.m_where ) ) + ", \"maps\": [";
+			std::string out = "{ \"name\": " + json::quoted( route.m_name ) +
+			                  ", \"only_in\": " + json::quoted( settings::condition_words( route.m_places.m_where ) ) +
+			                  ", \"maps\": [";
 			for( std::size_t index = 0; index < route.m_places.m_maps.size( ); ++index )
 				out += ( index ? ", " : "" ) + json::quoted( route.m_places.m_maps[ index ] );
-			out += "], \"category\": " + json::quoted( route.m_category ) + ", \"not_category\": " + ( route.m_not_category ? "true" : "false" ) +
-			       ", \"choice\": " + json::quoted( route.m_choice ) + ", \"variant\": " + json::quoted( route.m_variant ) + ", \"intro\": " + json::quoted( route.m_intro ) +
+			out += "], \"category\": " + json::quoted( route.m_category ) +
+			       ", \"not_category\": " + ( route.m_not_category ? "true" : "false" ) +
+			       ", \"choice\": " + json::quoted( route.m_choice ) +
+			       ", \"variant\": " + json::quoted( route.m_variant ) +
+			       ", \"intro\": " + json::quoted( route.m_intro ) +
 			       ", \"auto_arm\": " + ( route.m_auto_arm ? "true" : "false" ) + ", \"steps\": [";
 			for( std::size_t index = 0; index < route.m_steps.size( ); ++index ) {
 				const snap_step_t& step = route.m_steps[ index ];
-				out += std::string{ index ? ", " : "" } + "{ \"kind\": " + json::quoted( kind_words[ static_cast< std::size_t >( step.m_kind ) ] ) +
-				       ", \"lock\": " + json::quoted( lock_words[ static_cast< std::size_t >( step.m_lock ) ] ) + ", \"from_pitch\": " + number_text( step.m_from_pitch ) + ", \"from_yaw\": " + number_text( step.m_from_yaw ) + ", \"to_pitch\": " + number_text( step.m_to_pitch ) +
-				       ", \"to_yaw\": " + number_text( step.m_to_yaw ) + ", \"turn\": " + number_text( step.m_turn ) + ", \"hint\": " + json::quoted( step.m_hint ) + " }";
+				out += std::string{ index ? ", " : "" } +
+				       "{ \"kind\": " + json::quoted( kind_words[ static_cast< std::size_t >( step.m_kind ) ] ) +
+				       ", \"lock\": " + json::quoted( lock_words[ static_cast< std::size_t >( step.m_lock ) ] ) +
+				       ", \"from_pitch\": " + number_text( step.m_from_pitch ) +
+				       ", \"from_yaw\": " + number_text( step.m_from_yaw ) +
+				       ", \"to_pitch\": " + number_text( step.m_to_pitch ) +
+				       ", \"to_yaw\": " + number_text( step.m_to_yaw ) + ", \"turn\": " + number_text( step.m_turn ) +
+				       ", \"hint\": " + json::quoted( step.m_hint ) + " }";
 			}
 			return out + "] }";
 		}
@@ -96,8 +106,10 @@ namespace p2sr::viewsnaps {
 				route.m_name              = json::text( item, "name" );
 				route.m_places.m_where    = settings::parse_condition( json::text( item, "only_in" ).c_str( ) );
 				const json::value_t* maps = json::member( item, "maps" );
-				for( std::size_t index = 0; maps && maps->m_type == json::type_t::array && index < maps->m_items.size( ); ++index ) {
-					if( maps->m_items[ index ].m_type == json::type_t::string && !maps->m_items[ index ].m_text.empty( ) )
+				for( std::size_t index = 0;
+				     maps && maps->m_type == json::type_t::array && index < maps->m_items.size( ); ++index ) {
+					if( maps->m_items[ index ].m_type == json::type_t::string &&
+					    !maps->m_items[ index ].m_text.empty( ) )
 						route.m_places.m_maps.push_back( maps->m_items[ index ].m_text );
 				}
 				route.m_category           = json::text( item, "category" );
@@ -107,7 +119,9 @@ namespace p2sr::viewsnaps {
 				route.m_intro              = json::text( item, "intro" );
 				route.m_auto_arm           = json::boolean( item, "auto_arm", true );
 				const json::value_t* steps = json::member( item, "steps" );
-				for( std::size_t index = 0; steps && steps->m_type == json::type_t::array && index < steps->m_items.size( ) && route.m_steps.size( ) < max_steps; ++index ) {
+				for( std::size_t index = 0; steps && steps->m_type == json::type_t::array &&
+				                            index < steps->m_items.size( ) && route.m_steps.size( ) < max_steps;
+				     ++index ) {
 					const json::value_t& each = steps->m_items[ index ];
 					snap_step_t          step;
 					if( !parse_kind( json::text( each, "kind" ), json::text( each, "lock" ), step ) )
@@ -133,19 +147,23 @@ namespace p2sr::viewsnaps {
 
 		// a map name that is a plain file name.
 		bool file_name_safe( const std::string& map ) noexcept {
-			return !map.empty( ) && map.size( ) <= 128 && map.find_first_of( "/\\:*?\"<>|" ) == std::string::npos && map != "." && map != "..";
+			return !map.empty( ) && map.size( ) <= 128 && map.find_first_of( "/\\:*?\"<>|" ) == std::string::npos &&
+			       map != "." && map != "..";
 		}
 
 		std::string map_of( const fs::path& path ) {
 			const std::string name   = path.filename( ).u8string( );
 			const std::size_t length = std::strlen( route_extension );
-			return name.size( ) > length && name.compare( name.size( ) - length, length, route_extension ) == 0 ? name.substr( 0, name.size( ) - length ) : std::string{ };
+			return name.size( ) > length && name.compare( name.size( ) - length, length, route_extension ) == 0
+			           ? name.substr( 0, name.size( ) - length )
+			           : std::string{ };
 		}
 
 		std::vector< fs::path > route_files( const fs::path& folder ) {
 			std::vector< fs::path > files;
 			std::error_code         error_code;
-			for( fs::directory_iterator it{ folder, error_code }, end; !error_code && it != end; it.increment( error_code ) ) {
+			for( fs::directory_iterator it{ folder, error_code }, end; !error_code && it != end;
+			     it.increment( error_code ) ) {
 				if( !map_of( it->path( ) ).empty( ) )
 					files.push_back( it->path( ) );
 			}
@@ -168,7 +186,8 @@ namespace p2sr::viewsnaps {
 	}
 
 	std::string route_file_text( const std::vector< snap_route_t >& routes, const std::string& credit ) {
-		return "{\n  \"version\": " + std::to_string( file_version ) + ",\n  \"credit\": " + json::quoted( credit ) + ",\n  \"routes\": " + route_lines( routes, "    " ) + "\n}\n";
+		return "{\n  \"version\": " + std::to_string( file_version ) + ",\n  \"credit\": " + json::quoted( credit ) +
+		       ",\n  \"routes\": " + route_lines( routes, "    " ) + "\n}\n";
 	}
 
 	namespace {
@@ -224,12 +243,14 @@ namespace p2sr::viewsnaps {
 		return route.m_places.m_maps.empty( ) ? none : route.m_places.m_maps.front( );
 	}
 
-	bool write_route_file( const std::string& folder, const std::string& map, const std::vector< snap_route_t >& routes ) {
+	bool write_route_file( const std::string& folder, const std::string& map,
+	                       const std::vector< snap_route_t >& routes ) {
 		if( !file_name_safe( map ) )
 			return false;
 		std::error_code error_code;
 		fs::create_directories( fs::u8path( folder ), error_code );
-		return write_file( ( fs::u8path( folder ) / fs::u8path( map + route_extension ) ).u8string( ), route_file_text( routes, { } ) );
+		return write_file( ( fs::u8path( folder ) / fs::u8path( map + route_extension ) ).u8string( ),
+		                   route_file_text( routes, { } ) );
 	}
 
 	bool remove_route_file( const std::string& folder, const std::string& map ) {
@@ -240,7 +261,8 @@ namespace p2sr::viewsnaps {
 		return !error_code;
 	}
 
-	bool write_route_folder( const std::string& folder, const std::vector< snap_route_t >& routes, const std::string& credit ) {
+	bool write_route_folder( const std::string& folder, const std::vector< snap_route_t >& routes,
+	                         const std::string& credit ) {
 		const fs::path  root = fs::u8path( folder );
 		std::error_code error_code;
 		fs::create_directories( root, error_code );
@@ -259,7 +281,9 @@ namespace p2sr::viewsnaps {
 				if( !each.m_places.m_maps.empty( ) && each.m_places.m_maps.front( ) == map )
 					on_map.push_back( each );
 			}
-			ok = write_file( ( root / fs::u8path( map + route_extension ) ).u8string( ), route_file_text( on_map, credit ) ) && ok;
+			ok = write_file( ( root / fs::u8path( map + route_extension ) ).u8string( ),
+			                 route_file_text( on_map, credit ) ) &&
+			     ok;
 		}
 
 		for( const fs::path& path : route_files( root ) ) {
@@ -283,7 +307,8 @@ namespace p2sr::viewsnaps {
 
 	std::string direction_hint( const snap_step_t& step ) {
 		snap_values_t values;
-		if( step.m_kind == snap_kind_t::turn || step.m_kind == snap_kind_t::fixed || !snap_values( step, 1.0f, 1, values ) )
+		if( step.m_kind == snap_kind_t::turn || step.m_kind == snap_kind_t::fixed ||
+		    !snap_values( step, 1.0f, 1, values ) )
 			return "Move the mouse";
 		// a mini-snap is aimed by eye, at the player's own speed.
 		if( step.m_kind == snap_kind_t::mini )
@@ -291,9 +316,12 @@ namespace p2sr::viewsnaps {
 
 		std::string hint;
 		if( values.m_counts_y != 0 )
-			hint = std::to_string( values.m_counts_y < 0 ? -values.m_counts_y : values.m_counts_y ) + ( values.m_counts_y < 0 ? " up" : " down" );
+			hint = std::to_string( values.m_counts_y < 0 ? -values.m_counts_y : values.m_counts_y ) +
+			       ( values.m_counts_y < 0 ? " up" : " down" );
 		if( values.m_counts_x != 0 )
-			hint += ( hint.empty( ) ? "" : " " ) + std::to_string( values.m_counts_x < 0 ? -values.m_counts_x : values.m_counts_x ) + ( values.m_counts_x < 0 ? " left" : " right" );
+			hint += ( hint.empty( ) ? "" : " " ) +
+			        std::to_string( values.m_counts_x < 0 ? -values.m_counts_x : values.m_counts_x ) +
+			        ( values.m_counts_x < 0 ? " left" : " right" );
 		return hint.empty( ) ? "Hold still" : hint;
 	}
 
@@ -346,7 +374,9 @@ namespace p2sr::viewsnaps {
 	std::string used_pick( const std::vector< snap_route_t >& routes, const std::string& pick ) {
 		if( routes.empty( ) )
 			return { };
-		const bool held = !pick.empty( ) && std::any_of( routes.begin( ), routes.end( ), [ & ]( const snap_route_t& route ) { return pick_matches( route, pick ); } );
+		const bool held = !pick.empty( ) &&
+		                  std::any_of( routes.begin( ), routes.end( ),
+		                               [ & ]( const snap_route_t& route ) { return pick_matches( route, pick ); } );
 		return held ? pick : pick_key( routes.front( ) );
 	}
 
@@ -380,7 +410,8 @@ namespace p2sr::viewsnaps {
 		if( std::lround( std::fabs( pitch ) ) > 0 )
 			aim = std::to_string( std::lround( std::fabs( pitch ) ) ) + "\xC2\xB0" + ( pitch < 0.0 ? " up" : " down" );
 		if( std::lround( std::fabs( yaw ) ) > 0 )
-			aim += ( aim.empty( ) ? "" : " " ) + std::to_string( std::lround( std::fabs( yaw ) ) ) + "\xC2\xB0" + ( yaw < 0.0 ? " right" : " left" );
+			aim += ( aim.empty( ) ? "" : " " ) + std::to_string( std::lround( std::fabs( yaw ) ) ) + "\xC2\xB0" +
+			       ( yaw < 0.0 ? " right" : " left" );
 		return ( aim.empty( ) ? std::string{ "aim by eye" } : "about " + aim ) + " \xC2\xB7 keep moving";
 	}
 

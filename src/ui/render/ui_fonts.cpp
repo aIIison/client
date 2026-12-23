@@ -46,11 +46,15 @@ namespace p2sr {
 
 		std::uint32_t script_of( std::uint32_t character ) noexcept {
 			// Latin, Greek, Cyrillic, punctuation and symbols: the theme's fonts.
-			if( character < 0x0530 || ( character >= 0x1D00 && character < 0x2C00 ) || ( character >= 0x2C60 && character < 0x2C80 ) || ( character >= 0xA640 && character < 0xA800 ) )
+			if( character < 0x0530 || ( character >= 0x1D00 && character < 0x2C00 ) ||
+			    ( character >= 0x2C60 && character < 0x2C80 ) || ( character >= 0xA640 && character < 0xA800 ) )
 				return 0;
-			if( ( character >= 0x1100 && character < 0x1200 ) || ( character >= 0x3130 && character < 0x3190 ) || ( character >= 0xA960 && character < 0xA980 ) || ( character >= 0xAC00 && character < 0xD800 ) )
+			if( ( character >= 0x1100 && character < 0x1200 ) || ( character >= 0x3130 && character < 0x3190 ) ||
+			    ( character >= 0xA960 && character < 0xA980 ) || ( character >= 0xAC00 && character < 0xD800 ) )
 				return font_script_hangul;
-			if( ( character >= 0x2E80 && character < 0xA000 ) || ( character >= 0xF900 && character < 0xFB00 ) || ( character >= 0xFE30 && character < 0xFE50 ) || ( character >= 0xFF00 && character < 0xFFF0 ) || ( character >= 0x20000 && character < 0x32000 ) )
+			if( ( character >= 0x2E80 && character < 0xA000 ) || ( character >= 0xF900 && character < 0xFB00 ) ||
+			    ( character >= 0xFE30 && character < 0xFE50 ) || ( character >= 0xFF00 && character < 0xFFF0 ) ||
+			    ( character >= 0x20000 && character < 0x32000 ) )
 				return font_script_cjk;
 			// surrogates, private use, specials, emoji and other pictographs.
 			if( ( character >= 0xD800 && character < 0xF900 ) || character >= 0xFFF0 )
@@ -93,7 +97,8 @@ namespace p2sr {
 		if( !text )
 			return scripts;
 
-		for( auto at = reinterpret_cast< const unsigned char* >( text ); const std::uint32_t character = next_character( at ); ) {
+		for( auto                at        = reinterpret_cast< const unsigned char* >( text );
+		     const std::uint32_t character = next_character( at ); ) {
 			if( character != 0xFFFD )
 				scripts |= script_of( character );
 		}

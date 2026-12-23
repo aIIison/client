@@ -8,7 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// the attempt stats view (#614): for one chamber or fullgame category, its
+// the attempt stats view: for one chamber or fullgame category, its
 // attempts, finishes and finish rate, the median and best of its finished
 // times, and the reset map, where its reset attempts ended by split. All
 // from the store's history. Its markup is the p2sr-attempt-stats template
@@ -29,17 +29,17 @@ namespace p2sr::attempts {
 
 	// the view as the template shows it; every value formatted.
 	struct stats_view_t {
-		char                                               m_attempts[ 16 ];  // "211"
-		char                                               m_finished[ 32 ];  // "16 / 211"; "—" without attempts
-		char                                               m_rate[ 8 ];       // "7%", "<1%"; "—" without attempts
-		bool                                               m_has_attempts;
-		char                                               m_median[ 16 ];  // "—" without a finished time
-		bool                                               m_has_median;
-		char                                               m_median_note[ 48 ];  // "Median of 16 finished runs"; empty without attempts
-		char                                               m_best[ 16 ];         // "—" without a finished time
-		bool                                               m_has_best;
-		bool                                               m_has_reset_map;  // where resets ended is known, on a route of more than one segment
-		std::int32_t                                       m_resets;         // reset attempts, every one in the map
+		char         m_attempts[ 16 ];  // "211"
+		char         m_finished[ 32 ];  // "16 / 211"; "—" without attempts
+		char         m_rate[ 8 ];       // "7%", "<1%"; "—" without attempts
+		bool         m_has_attempts;
+		char         m_median[ 16 ];  // "—" without a finished time
+		bool         m_has_median;
+		char         m_median_note[ 48 ];  // "Median of 16 finished runs"; empty without attempts
+		char         m_best[ 16 ];         // "—" without a finished time
+		bool         m_has_best;
+		bool         m_has_reset_map;  // where resets ended is known, on a route of more than one segment
+		std::int32_t m_resets;         // reset attempts, every one in the map
 		std::array< reset_map_row_t, reset_segment_count > m_reset_rows;
 		std::size_t                                        m_reset_row_count;
 		char                                               m_reset_note[ 96 ];  // "Most often before Chapter 3 · 34%"

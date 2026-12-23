@@ -26,7 +26,7 @@ namespace p2sr {
 	inline constexpr float engine_min_frame_time{ 0.001f };
 
 	// the real time a frame that carries time from the last one must still
-	// wait for (#1377): the engine's minimum, or the interval when that is
+	// wait for: the engine's minimum, or the interval when that is
 	// shorter (above 1000 fps). a carried frame that ran on less would be
 	// counted as 1 ms with the floor in, and game time would run ahead.
 	float min_fresh_time( float target ) noexcept;
@@ -36,10 +36,11 @@ namespace p2sr {
 	// is reached when precise (the target less what accumulated), no
 	// earlier than pace_interval after the last frame started when pacing
 	// (Low latency), and, while the last frame carried time into this one,
-	// until min_fresh_time of new time has passed since it (#1377), whatever
+	// until min_fresh_time of new time has passed since it, whatever
 	// the limiter's setting. 0 when nothing holds it: the engine's own check
 	// decides.
-	double frame_due( double now, float accumulated, float target, bool precise, double last_start, double pace_interval, float carried = 0.0f ) noexcept;
+	double frame_due( double now, float accumulated, float target, bool precise, double last_start,
+	                  double pace_interval, float carried = 0.0f ) noexcept;
 
 	// the time the game's outer loop takes between a "not yet" and the
 	// engine's next call (its messages and input), in seconds: the precise
@@ -71,7 +72,7 @@ namespace p2sr {
 
 	// the frame time the host simulates: the accumulated interval without the
 	// overshoot the last frame carried into it, which is time an earlier frame
-	// already simulated (#580). never below 0.
+	// already simulated. never below 0.
 	float host_frame_time( float accumulated, float carried ) noexcept;
 
 	// fps_max on a fixed schedule: each frame is due exactly one interval after
@@ -82,10 +83,10 @@ namespace p2sr {
 	// and the host's frame time, so the carried overshoot is taken back out of
 	// the frame time at the host call: game time stays exactly real time. a
 	// carried frame still waits for the engine's minimum of new time
-	// (min_fresh_time), so the floor never counts it longer than it was
-	// (#1377); where the wait isn't available, nothing is carried.
+	// (min_fresh_time), so the floor never counts it longer than it was;
+	// where the wait isn't available, nothing is carried.
 	//
-	// the wait itself (#1168): CEngine::Frame's fps_max check (frame_ready_call)
+	// the wait itself: CEngine::Frame's fps_max check (frame_ready_call)
 	// goes through the limiter. while the interval isn't reached yet, the
 	// limiter waits on a high-resolution timer and a short final spin
 	// (os/precise_wait.h) instead of the engine's 1 ms sleeps and spin over
@@ -167,7 +168,7 @@ namespace p2sr {
 		}
 
 		// what held frames back last: the client's pacing or a vendor's
-		// path through the client's Vulkan layer (#1177).
+		// path through the client's Vulkan layer.
 		latency_path_t latency_path( ) const noexcept {
 			return m_path.load( std::memory_order_relaxed );
 		}
@@ -210,7 +211,7 @@ namespace p2sr {
 		// by the next host call. engine thread only.
 		float m_carried{ };
 
-		// the wait (#1168). engine thread only, but for the counters.
+		// the wait. engine thread only, but for the counters.
 		CallSitePatch                m_ready_call;
 		frame_ready_fn_t             m_frame_ready{ };
 		std::ptrdiff_t               m_current_time{ };
@@ -231,7 +232,7 @@ namespace p2sr {
 		std::atomic< std::uint64_t > m_waits{ };
 		std::atomic< std::uint64_t > m_paced{ };
 		std::atomic< float >         m_pace_ms{ };
-		// the vendor's path (#1177): whether this frame's driver wait ran, and
+		// the vendor's path: whether this frame's driver wait ran, and
 		// whether the running frame is one the layer marks.
 		bool                          m_vendor_slept{ };
 		bool                          m_vendor_frame{ };

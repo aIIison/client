@@ -7,7 +7,7 @@
 #include <unordered_map>
 #include <vector>
 
-// the buttons of a coop run going down and up (#1004), read from a demo's
+// the buttons of a coop run going down and up, read from a demo's
 // entity updates (demo_entities.h): each button's animation
 // (m_nSequence) leaving the one it rests in, and coming back to it. a
 // floor button (CPropFloorButton, also on walls) is pressed by touch; a
@@ -42,7 +42,8 @@ namespace p2sr::demos {
 	// are fed by the reader (read_presses) and by the tests.
 	class PressTracker {
 	public:
-		void prop( std::int32_t entity, const char* class_name, const send_prop_t& prop, const prop_value_t& value, bool from_baseline );
+		void prop( std::int32_t entity, const char* class_name, const send_prop_t& prop, const prop_value_t& value,
+		           bool from_baseline );
 		// the packet on a server tick is read: its changes go to changes.
 		void packet( std::int32_t tick, std::vector< press_change_t >& changes );
 

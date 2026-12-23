@@ -10,8 +10,10 @@ namespace p2sr {
 		if( sorted_frame_ms.empty( ) )
 			return 0.0;
 
-		const std::size_t count = std::max< std::size_t >( 1, static_cast< std::size_t >( static_cast< double >( sorted_frame_ms.size( ) ) * share ) );
-		const double      total = std::accumulate( sorted_frame_ms.end( ) - static_cast< std::ptrdiff_t >( count ), sorted_frame_ms.end( ), 0.0 );
+		const std::size_t count = std::max< std::size_t >(
+		    1, static_cast< std::size_t >( static_cast< double >( sorted_frame_ms.size( ) ) * share ) );
+		const double total = std::accumulate( sorted_frame_ms.end( ) - static_cast< std::ptrdiff_t >( count ),
+		                                      sorted_frame_ms.end( ), 0.0 );
 		return total > 0.0 ? 1000.0 * static_cast< double >( count ) / total : 0.0;
 	}
 
@@ -19,8 +21,9 @@ namespace p2sr {
 		if( sorted.empty( ) )
 			return 0.0;
 
-		const double      rank  = std::ceil( fraction * static_cast< double >( sorted.size( ) ) );
-		const std::size_t index = rank < 1.0 ? 0 : std::min< std::size_t >( sorted.size( ) - 1, static_cast< std::size_t >( rank ) - 1 );
+		const double      rank = std::ceil( fraction * static_cast< double >( sorted.size( ) ) );
+		const std::size_t index =
+		    rank < 1.0 ? 0 : std::min< std::size_t >( sorted.size( ) - 1, static_cast< std::size_t >( rank ) - 1 );
 		return sorted[ index ];
 	}
 
@@ -38,7 +41,8 @@ namespace p2sr {
 		}
 	}
 
-	frame_summary_t summarize_frames( std::vector< double > frame_ms, std::vector< double > latency_ms, std::vector< double > display_ms,
+	frame_summary_t summarize_frames( std::vector< double > frame_ms, std::vector< double > latency_ms,
+	                                  std::vector< double >          display_ms,
 	                                  const std::vector< unsigned >& mouse_messages ) {
 		frame_summary_t summary;
 		summary.m_frames = frame_ms.size( );
@@ -57,9 +61,11 @@ namespace p2sr {
 		}
 
 		summary.m_latency_frames = latency_ms.size( );
-		spread( latency_ms, summary.m_latency_p50_ms, summary.m_latency_p90_ms, summary.m_latency_p99_ms, summary.m_latency_max_ms );
+		spread( latency_ms, summary.m_latency_p50_ms, summary.m_latency_p90_ms, summary.m_latency_p99_ms,
+		        summary.m_latency_max_ms );
 		summary.m_display_frames = display_ms.size( );
-		spread( display_ms, summary.m_display_p50_ms, summary.m_display_p90_ms, summary.m_display_p99_ms, summary.m_display_max_ms );
+		spread( display_ms, summary.m_display_p50_ms, summary.m_display_p90_ms, summary.m_display_p99_ms,
+		        summary.m_display_max_ms );
 
 		summary.m_mouse_frames = mouse_messages.size( );
 		if( !mouse_messages.empty( ) ) {

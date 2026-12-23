@@ -10,7 +10,8 @@
 namespace p2sr {
 	namespace {
 		bool mouse_event( Rml::EventId id ) noexcept {
-			return id == Rml::EventId::Mousedown || id == Rml::EventId::Mousemove || id == Rml::EventId::Mouseup || id == Rml::EventId::Click || id == Rml::EventId::Dblclick;
+			return id == Rml::EventId::Mousedown || id == Rml::EventId::Mousemove || id == Rml::EventId::Mouseup ||
+			       id == Rml::EventId::Click || id == Rml::EventId::Dblclick;
 		}
 
 		bool drag_event( Rml::EventId id ) noexcept {
@@ -26,7 +27,8 @@ namespace p2sr {
 		}
 	}
 
-	Rml::EventPtr MouseEvents::InstanceEvent( Rml::Element* target, Rml::EventId id, const Rml::String& type, const Rml::Dictionary& parameters, bool interruptible ) {
+	Rml::EventPtr MouseEvents::InstanceEvent( Rml::Element* target, Rml::EventId id, const Rml::String& type,
+	                                          const Rml::Dictionary& parameters, bool interruptible ) {
 		const bool    mouse = mouse_event( id );
 		Rml::Element* hit   = mouse ? carrying( target, ui_text_hit::attribute ) : nullptr;
 		Rml::Context* sized = mouse && carrying( target, ui_screen_size::attribute ) ? target->GetContext( ) : nullptr;

@@ -11,16 +11,16 @@
 #include <cstdint>
 #include <vector>
 
-// the Video, Audio and Controls pages in Settings (#142, #424): one document
+// the Video, Audio and Controls pages in Settings: one document
 // (screens/game_options/game_options.rml) added as a screen per page, all
 // bound to the "game_options" data model. Values are read when a page opens
 // and nothing runs while the pages are closed. A page lists the client's own
-// rows of its sections after the game's options (#1064): Settings shows them
+// rows of its sections after the game's options: Settings shows them
 // as on its list (SettingsScreen::show_page_rows), this page keeps their
 // places in its sub-sections, its keyboard's order and its search. All calls
 // on the game thread.
 namespace p2sr::game_options {
-	// where Your keys' Go to (#1270) finds what these pages don't show.
+	// where Your keys' Go to finds what these pages don't show.
 	struct owners_t {
 		// a Settings row's id by its setting's name; invalid_setting for none.
 		setting_id_t ( *m_setting )( void* context, const char* name );
@@ -37,7 +37,8 @@ namespace p2sr::game_options {
 
 		// per page: its id in Settings' navigation, its screen and its title.
 		static constexpr const char* page_ids[ page_count ]{ "video", "audio", "controls" };
-		static constexpr const char* screen_ids[ page_count ]{ "game_options_video", "game_options_audio", "game_options_controls" };
+		static constexpr const char* screen_ids[ page_count ]{ "game_options_video", "game_options_audio",
+		                                                       "game_options_controls" };
 		static constexpr const char* titles[ page_count ]{ "Video", "Audio", "Controls" };
 
 		GameOptionsScreen( ) = default;
@@ -51,7 +52,7 @@ namespace p2sr::game_options {
 		void remove( );
 
 		// reads the game's values and makes the rows before any page opened,
-		// so the pages' documents, loaded ahead, have them (#946). Opening a
+		// so the pages' documents, loaded ahead, have them. Opening a
 		// page reads the values again.
 		void fill( );
 
@@ -61,9 +62,9 @@ namespace p2sr::game_options {
 		// closes whichever page shows.
 		void close( );
 
-		// a Settings row's bind picked from its menu (#609), or a custom
-		// action's Set key (#1061): Controls opens, or stays, and scrolls
-		// smoothly to Your keys (#1270), where the bind's entry waits for a
+		// a Settings row's bind picked from its menu, or a custom
+		// action's Set key: Controls opens, or stays, and scrolls
+		// smoothly to Your keys, where the bind's entry waits for a
 		// key at the top. false for a command that is neither, or no page.
 		bool capture_setting_bind( const char* command );
 
@@ -71,7 +72,7 @@ namespace p2sr::game_options {
 			m_owners = owners;
 		}
 
-		// a Your keys entry's Go to (#1270): the row or custom action that
+		// a Your keys entry's Go to: the row or custom action that
 		// set up the key's first job that has one, as a search match opens
 		// it: a game bind's row on Controls, a setting bind's row on
 		// Settings' list or the page that shows it, a custom action on its
@@ -79,11 +80,11 @@ namespace p2sr::game_options {
 		bool go_to( std::size_t option );
 
 		// takes a Settings row's bind command off every key, for the row
-		// menu's Remove (#655); false when no key had it.
+		// menu's Remove; false when no key had it.
 		bool clear_setting_bind( const char* command );
 
-		// a number bind's key going down or up, for a game option (#662,
-		// #903); false for a name that is none of these pages' numbers.
+		// a number bind's key going down or up, for a game option;
+		// false for a name that is none of these pages' numbers.
 		bool press_value( settings::bind_kind_t kind, const settings::value_pair_t& pair, bool pressed );
 
 		// scrolls the page's list to one sub-section (its index on the
@@ -91,7 +92,7 @@ namespace p2sr::game_options {
 		// keyboard goes on, and ends a search.
 		bool select_section( std::int32_t section );
 
-		// a match of Settings' search (#610): opens a page scrolled to a
+		// a match of Settings' search: opens a page scrolled to a
 		// sub-section with an option's row in view and highlighted, until the
 		// page shows something else. false for no page.
 		bool reveal( page_t page, std::int32_t section, std::int32_t option );
@@ -130,14 +131,14 @@ namespace p2sr::game_options {
 			return m_dropdown;
 		}
 
-		// a key on a page (#873), as the page hands it over: Up and Down move
+		// a key on a page, as the page hands it over: Up and Down move
 		// the focus between the page's rows (Home and End to its ends), Left
 		// and Right change the focused row's value, Enter or Space toggles
 		// it, opens its list or waits for a key, Delete resets it (clears a
 		// key row), Shift+Enter opens a number's Key & conditions (a client
 		// row's menu, as on Settings' list), Page Up
 		// and Page Down scroll to the previous or next sub-section and on to
-		// the pages around (#902), Ctrl+Z undoes. Shift steps a number by ten. While a new
+		// the pages around, Ctrl+Z undoes. Shift steps a number by ten. While a new
 		// video mode is on trial Enter keeps it and Escape goes back; Escape
 		// otherwise leaves the page. Nothing moves while typing in a field.
 		void key( std::int32_t key, bool shift, bool control );
@@ -148,7 +149,7 @@ namespace p2sr::game_options {
 		// Other rows have none, and a right press on them does nothing more.
 		void press_row( std::int32_t option, std::int32_t button );
 
-		// an option the client keeps in a setting (the FPS cap, #1269): its
+		// an option the client keeps in a setting (the FPS cap): its
 		// tag opens its values by place under it, or closes them.
 		void open_places( std::int32_t option );
 
@@ -223,7 +224,7 @@ namespace p2sr::game_options {
 		ui_model_t                m_handle{ invalid_model };
 
 		// the page showing; each page's document shows its own (its body's
-		// p2sr-screen, #941), so it isn't bound.
+		// p2sr-screen), so it isn't bound.
 		std::int32_t m_page{ };
 
 		// bound scalars. the sub-section highlighted, and where the list

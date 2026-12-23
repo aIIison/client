@@ -124,31 +124,32 @@ namespace p2sr::cm {
 
 	// the selected chamber's panel.
 	struct detail_t {
-		std::int32_t                                   m_index;          // into cm_maps; -1 for none
-		char                                           m_eyebrow[ 48 ];  // "Chamber 02 · Chapter 1"
-		char                                           m_name[ 48 ];
-		char                                           m_pb[ 16 ];
-		char                                           m_world_record[ 16 ];
-		char                                           m_gap[ 16 ];
-		char                                           m_rank[ 16 ];  // "#142", "—"
-		bool                                           m_has_pb;
-		bool                                           m_has_gap;
-		bool                                           m_gap_behind;
-		char                                           m_median[ 64 ];  // "Median 10.58 · highlighted bar is your PB"; empty without history
-		std::array< bar_t, attempts::max_graph_bars >  m_bars;
-		std::size_t                                    m_bar_count;
-		char                                           m_session[ 64 ];  // "This session 7/12 · 58% · best 9.80"; empty for a chamber never finished
+		std::int32_t m_index;          // into cm_maps; -1 for none
+		char         m_eyebrow[ 48 ];  // "Chamber 02 · Chapter 1"
+		char         m_name[ 48 ];
+		char         m_pb[ 16 ];
+		char         m_world_record[ 16 ];
+		char         m_gap[ 16 ];
+		char         m_rank[ 16 ];  // "#142", "—"
+		bool         m_has_pb;
+		bool         m_has_gap;
+		bool         m_gap_behind;
+		char         m_median[ 64 ];  // "Median 10.58 · highlighted bar is your PB"; empty without history
+		std::array< bar_t, attempts::max_graph_bars > m_bars;
+		std::size_t                                   m_bar_count;
+		char m_session[ 64 ];  // "This session 7/12 · 58% · best 9.80"; empty for a chamber never finished
 		std::array< hud::reset_row_t, max_reset_rows > m_resets;
 		std::size_t                                    m_reset_count;
 		pb_source_t                                    m_pb_source;
-		char                                           m_pb_note[ 48 ];  // "From the boards", "Set with the client"; empty without a PB
-		std::array< history_row_t, max_history_rows >  m_history;
-		std::size_t                                    m_history_count;
+		char m_pb_note[ 48 ];  // "From the boards", "Set with the client"; empty without a PB
+		std::array< history_row_t, max_history_rows > m_history;
+		std::size_t                                   m_history_count;
 	};
 
 	// the chapter's title line: "Chapter 1 · The Courtesy Call",
 	// "Coop course 2 · Mass and Velocity"; for a search, how many matched.
-	void format_subtitle( std::size_t chapter, const char* search, std::size_t matches, char* buffer, std::size_t size ) noexcept;
+	void format_subtitle( std::size_t chapter, const char* search, std::size_t matches, char* buffer,
+	                      std::size_t size ) noexcept;
 
 	// the first chapter (into cm_chapters) the map is in; 0 for an unknown map.
 	std::size_t chapter_of( const char* map ) noexcept;
@@ -159,7 +160,8 @@ namespace p2sr::cm {
 	// the chapter's chambers in game order, or with a search, every chamber
 	// whose name holds it (ignoring case) across every chapter. returns the
 	// row count.
-	std::size_t build_rows( const Store& store, std::size_t chapter, const char* search, const board_source_t& board, chamber_row_t* rows, std::size_t capacity );
+	std::size_t build_rows( const Store& store, std::size_t chapter, const char* search, const board_source_t& board,
+	                        chamber_row_t* rows, std::size_t capacity );
 
 	// the pills: single player chapters, then the coop courses.
 	void build_tabs( std::array< chapter_tab_t, chapter_count >& tabs ) noexcept;
@@ -173,9 +175,10 @@ namespace p2sr::cm {
 	// (newest first) merged, newest first, each
 	// time once. a board run and a local PB of the same time are one run,
 	// dated when it was first seen. a local PB slower than a board time set
-	// before it never was the PB (#360) and is left out. returns the record
+	// before it never was the PB and is left out. returns the record
 	// count.
-	std::size_t merge_history( const pb_t* local, std::size_t local_count, const pb_record_t* board, std::size_t board_count, pb_record_t* out, std::size_t capacity ) noexcept;
+	std::size_t merge_history( const pb_t* local, std::size_t local_count, const pb_record_t* board,
+	                           std::size_t board_count, pb_record_t* out, std::size_t capacity ) noexcept;
 
 	// the sum of PBs (only when every chamber has one) and the completed
 	// count, with each chamber's PB as the store gives it.
@@ -185,9 +188,10 @@ namespace p2sr::cm {
 	// the boards' numbers, the merged PB history, the last finished
 	// attempts from the history graph (3.2) and this session's attempts in
 	// the current mode. session may be null.
-	void build_detail( const Store& store, const attempts::SessionStats* session, bool practice, std::int32_t index, const board_source_t& board, detail_t& detail );
+	void build_detail( const Store& store, const attempts::SessionStats* session, bool practice, std::int32_t index,
+	                   const board_source_t& board, detail_t& detail );
 
-	// a coop map (mp_coop_*): it never starts in single player (#168).
+	// a coop map (mp_coop_*): it never starts in single player.
 	bool coop_map( const char* map ) noexcept;
 
 	// a coop map starts only as the host of a coop session whose partner is
@@ -196,20 +200,22 @@ namespace p2sr::cm {
 	bool coop_partner_ready( coop_role_t role, coop_partner_t partner ) noexcept;
 
 	// a coop map from the Practice screen outside any coop session starts
-	// as Solo Co-op (#770): a splitscreen game of its own, like the
-	// Fullgame screen's (#401). in a session the host starts it with the
+	// as Solo Co-op: a splitscreen game of its own, like the
+	// Fullgame screen's. in a session the host starts it with the
 	// partner (coop_partner_ready), and a guest can't, as before.
 	bool practice_solo_coop( const char* map, coop_role_t role ) noexcept;
 
 	// whether a level start in map clears the match session's cheat mark
 	// (docs/re/coop.md): in run mode with the server's sv_cheats at 0, for a
-	// coop host (#849) and for single player challenge mode (#1643), the only
+	// coop host and for single player challenge mode, the only
 	// single player levels whose end sends a result. a guest and a demo don't
 	// run the server the mark counts for; m_server_visible can't tell yet, as
 	// the server's first tick comes after a single player level start.
-	bool clears_cheat_mark( run_mode_t mode, const game_state_t& state, const char* map, std::int32_t sv_cheats ) noexcept;
+	bool clears_cheat_mark( run_mode_t mode, const game_state_t& state, const char* map,
+	                        std::int32_t sv_cheats ) noexcept;
 
 	// what it says when the coop lobby can't open (its row is off, or it
 	// isn't connected to the game; p2sr_status says why).
-	inline constexpr const char* lobby_unavailable_text{ "A partner is needed, and the coop lobby isn't available: start coop from the game's own menu" };
+	inline constexpr const char* lobby_unavailable_text{
+	    "A partner is needed, and the coop lobby isn't available: start coop from the game's own menu" };
 }

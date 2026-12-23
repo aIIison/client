@@ -16,14 +16,16 @@ namespace p2sr::os {
 		if( !url )
 			return false;
 
-		const std::size_t scheme = std::strncmp( url, "https://", 8 ) == 0 ? 8 : std::strncmp( url, "http://", 7 ) == 0 ? 7
-		                                                                                                                : 0;
+		const std::size_t scheme = std::strncmp( url, "https://", 8 ) == 0  ? 8
+		                           : std::strncmp( url, "http://", 7 ) == 0 ? 7
+		                                                                    : 0;
 		if( scheme == 0 || url[ scheme ] == '\0' || url[ scheme ] == '/' )
 			return false;
 
 		for( const char* at = url; *at; ++at ) {
 			const auto character = static_cast< unsigned char >( *at );
-			if( character <= ' ' || character == 0x7F || character == '"' || character == '\'' || character == '\\' || character == '`' )
+			if( character <= ' ' || character == 0x7F || character == '"' || character == '\'' || character == '\\' ||
+			    character == '`' )
 				return false;
 		}
 

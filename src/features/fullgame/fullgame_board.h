@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-// the Full game screen's Board tab (#1426, docs/recorded-partner-plan.md,
+// the Full game screen's Board tab (docs/recorded-partner-plan.md,
 // FB4): a speedrun.com fullgame board as plain rows the screen binds, in the
 // challenge mode board's look. Portable and UI-free, so the tests check it
 // with the recorded answers.
@@ -18,7 +18,7 @@ namespace p2sr::fullgame {
 	// rows in view and spare rows on both sides.
 	inline constexpr std::size_t board_window_rows{ 24 };
 
-	// the board's pages (#1510): the list loads the next one as its window
+	// the board's pages: the list loads the next one as its window
 	// comes within this many rows of the end.
 	inline constexpr std::int32_t board_page_margin{ static_cast< std::int32_t >( board_window_rows ) };
 
@@ -65,7 +65,8 @@ namespace p2sr::fullgame {
 	// row_window_slot. a slot that holds its run already isn't formatted
 	// again; a new board starts with every slot's m_run at -1. returns the
 	// rows bound.
-	std::size_t fill_board_window( const std::vector< speedrun::run_t >& runs, std::int32_t first, board_row_t* rows, std::size_t capacity );
+	std::size_t fill_board_window( const std::vector< speedrun::run_t >& runs, std::int32_t first, board_row_t* rows,
+	                               std::size_t capacity );
 
 	// the top to ask the next page for, now that the list's window ends at
 	// window_end (one past its last row) of held rows; 0 for none: a page
@@ -77,7 +78,8 @@ namespace p2sr::fullgame {
 	// couldn't load. appends the runs past held's last place and returns how
 	// many; the board ends with a page shorter than its top or one that adds
 	// nothing.
-	std::size_t take_page( board_pages_t& pages, std::vector< speedrun::run_t >* runs, std::vector< speedrun::run_t >& held );
+	std::size_t take_page( board_pages_t& pages, std::vector< speedrun::run_t >* runs,
+	                       std::vector< speedrun::run_t >& held );
 
 	// Retry: the failed page's top, to ask again; 0 when none failed.
 	std::int32_t retry_page( board_pages_t& pages ) noexcept;
@@ -102,7 +104,8 @@ namespace p2sr::fullgame {
 	// map, a map end rule at its map's last demo's end; the last of them for
 	// a category that needs every one, else the first. reads whole demos and
 	// maps: on the download's thread.
-	watch_bounds_t watch_bounds( const category_t& category, const std::vector< std::string >& paths, const std::string& game_root, std::int32_t board_ticks = no_time );
+	watch_bounds_t watch_bounds( const category_t& category, const std::vector< std::string >& paths,
+	                             const std::string& game_root, std::int32_t board_ticks = no_time );
 
 	// the line above the rows: "100 runs from speedrun.com", "No runs on
 	// this board yet".

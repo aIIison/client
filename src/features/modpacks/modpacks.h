@@ -18,17 +18,17 @@ namespace p2sr {
 	class AssetMounts;
 }
 
-// modpacks (#230, docs/re/modpacks.md): folders in <user data>/modpacks/ with
+// modpacks (docs/re/modpacks.md): folders in <user data>/modpacks/ with
 // loose files in the game's layout or VPKs, mounted while the game runs in
 // the player's order, first wins, over the game's own files and its DLC.
 // a modpack's loose materials and models are built into a VPK in the
 // client's cache (the engine reads every VPK before any folder), its loose
-// sounds into another (#416), and its own VPKs are copied there (#606: the
+// sounds into another, and its own VPKs are copied there (#606: the
 // engine keeps a mounted VPK open, so the modpack's may change under it);
 // nothing is written into the game folder or the modpack. a change reloads
 // only the materials and textures whose file changed and every loaded model
-// when a model's file changed (#415); a changed sound plays from its new
-// file the first time the game plays it (#416).
+// when a model's file changed; a changed sound plays from its new
+// file the first time the game plays it.
 //
 // the folders are read and the VPKs built on a worker; the game thread
 // mounts between frames, never while a load runs. a modpack's own VPK and
@@ -37,7 +37,7 @@ namespace p2sr {
 // listens to frames only while a scan runs or a change waits, and costs
 // nothing otherwise.
 //
-// with "modpacks.watch" on (#417), the enabled modpacks' folders are watched
+// with "modpacks.watch" on, the enabled modpacks' folders are watched
 // (os/folder_watch.h) while modpacks are active, and a change reloads them
 // half a second after the last save, as the Reload button does. while it
 // watches, a frame listener compares the watcher's count with the last one
@@ -45,12 +45,12 @@ namespace p2sr {
 // only after a change.
 //
 // a change applied in a map, by any of these, loads the level again once,
-// so what the game reads only at a map's load shows too (#503,
-// level_reload.h); nothing reloads in the menu, and a change the watch
-// finds while a run's timer goes never restarts it (#880): it waits for the
+// so what the game reads only at a map's load shows too
+// (level_reload.h); nothing reloads in the menu, and a change the watch
+// finds while a run's timer goes never restarts it: it waits for the
 // next load and applies then. a change of a model's
 // files in a map asks for that reload first and applies as the level shuts
-// down (#606, docs/re/modpacks.md "Models change as the level shuts down"):
+// down (docs/re/modpacks.md "Models change as the level shuts down"):
 // an entity drawn with a model reloaded under it kept the old model's
 // sequences and bones, and crashed the next draw.
 namespace p2sr::modpacks {
@@ -66,7 +66,7 @@ namespace p2sr::modpacks {
 		void ( *m_changed )( void* context );
 		void* m_changed_context;
 		// a change applied in a map loads the level again, so every change
-		// shows (#503, level_reload.h): a challenge mode chamber through the
+		// shows (level_reload.h): a challenge mode chamber through the
 		// Restart key (m_restart), the rest through its console line
 		// (m_run). both take m_context; null reloads nothing.
 		bool ( *m_restart )( void* context );
@@ -75,7 +75,7 @@ namespace p2sr::modpacks {
 		// then never restarts the level, and applies at the next load. takes
 		// m_context; null for never.
 		bool ( *m_run_going )( void* context );
-		// the approved modpacks (#1013); null: the client's own list.
+		// the approved modpacks; null: the client's own list.
 		const approved_pack_t* m_approved_list{ };
 	};
 
@@ -104,10 +104,10 @@ namespace p2sr::modpacks {
 			return m_enabled;
 		}
 
-		// Run mode (#1013, #1338, #1455): every modpack stays mounted, but one
+		// Run mode: every modpack stays mounted, but one
 		// that isn't approved and supplies a file that isn't an allowed texture
 		// (run_allowed) makes the run unverified. one with a collision file
-		// (physics_file) is not mounted, approved or not (#1455): on, it comes
+		// (physics_file) is not mounted, approved or not: on, it comes
 		// out as any removal does; off, the mounts return.
 		void set_approved_only( bool on );
 
@@ -117,11 +117,11 @@ namespace p2sr::modpacks {
 
 		// the first modpack mounted right now that Run mode doesn't allow
 		// (run_allowed), or empty: what Run mode's badge checks, whatever the
-		// mode (#1013, #1455).
+		// mode.
 		std::string unapproved_mounted( ) const;
 
 		// each modpack mounted right now, once, first wins, with its
-		// manifest's hash (manifest_hash): what the demos record (#1013).
+		// manifest's hash (manifest_hash): what the demos record.
 		using mounted_fn_t = void ( * )( void* context, const std::string& name, const std::string& manifest_hash );
 		void visit_mounted( mounted_fn_t visit, void* context ) const;
 
@@ -132,7 +132,7 @@ namespace p2sr::modpacks {
 
 		// at least one modpack is in the game's file system right now, even
 		// while switched off and waiting to take it out; what the run badge
-		// follows (#464).
+		// follows.
 		bool mounted( ) const noexcept {
 			return !m_mounted.empty( );
 		}
@@ -165,7 +165,7 @@ namespace p2sr::modpacks {
 		}
 
 		// frames in a row with no map loaded before a played sound that
-		// changed is dropped (#459): never in the frame a map was left, when
+		// changed is dropped: never in the frame a map was left, when
 		// the level's shutdown may still hold it.
 		static constexpr std::uint32_t sound_drop_frames{ 30 };
 
@@ -195,7 +195,7 @@ namespace p2sr::modpacks {
 		bool try_apply( const game_state_t& state );
 		// true when it changed anything.
 		bool apply( AssetMounts& mounts );
-		// once per apply that changed something, in a map only (#503).
+		// once per apply that changed something, in a map only.
 		void reload_level( const game_state_t& state );
 		// asks the game to load the level again; true when it was asked.
 		bool restart_level( level_reload_t reload );
@@ -212,7 +212,7 @@ namespace p2sr::modpacks {
 		// what the engine should have next, and what that changes.
 		void set_plan( std::vector< mount_t > plan );
 		// in a loaded map, takes out now what of a removal can come out
-		// (removal_now) and leaves the rest planned (#1013).
+		// (removal_now) and leaves the rest planned.
 		void take_out_now( AssetMounts& mounts, const game_state_t& state );
 		// each switched-on modpack's m_run_refusal, from the mode and its files.
 		void mark_run_refusals( );
@@ -250,7 +250,7 @@ namespace p2sr::modpacks {
 		bool m_level_end_waiting{ };
 		bool m_restart_asked{ };
 
-		// the folder watch (#417).
+		// the folder watch.
 		setting_id_t               m_watch_setting{ invalid_setting };
 		os::FolderWatch            m_watch;
 		std::vector< std::string > m_watched;  // the folders it watches

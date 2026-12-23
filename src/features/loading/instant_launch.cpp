@@ -36,7 +36,8 @@ namespace p2sr::game_restart {
 		return answer_t::unavailable;
 	}
 
-	launch_choice_t choose_at_boot( const std::string& folder, bool test_mode, const std::string& test_answer, ask_fn_t ask ) {
+	launch_choice_t choose_at_boot( const std::string& folder, bool test_mode, const std::string& test_answer,
+	                                ask_fn_t ask ) {
 		// the restart's file says itself whether the game has them; one too
 		// old to use is the core's to throw away, and this start goes without.
 		if( exists( folder + "/" + file_name ) )

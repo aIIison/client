@@ -18,7 +18,8 @@ namespace p2sr::sdk {
 		// at_tail: searched after every game folder, so the game's own files
 		// always win.
 		void AddSearchPath( const char* path, const char* path_id, bool at_tail ) {
-			call_virtual< void, const char*, const char*, int >( this, add_search_path_slot, path, path_id, at_tail ? 1 : 0 );
+			call_virtual< void, const char*, const char*, int >( this, add_search_path_slot, path, path_id,
+			                                                     at_tail ? 1 : 0 );
 		}
 
 		bool RemoveSearchPath( const char* path, const char* path_id ) {
@@ -27,15 +28,18 @@ namespace p2sr::sdk {
 
 		// the VPK's path without "_dir.vpk" (docs/re/modpacks.md).
 		void AddVPKFile( const char* base, int add_type ) {
-			call_virtual< void, const char*, int >( this, game::portal2_engine_signatures( ).file_system_add_vpk_file_slot, base, add_type );
+			call_virtual< void, const char*, int >(
+			    this, game::portal2_engine_signatures( ).file_system_add_vpk_file_slot, base, add_type );
 		}
 
 		void RemoveVPKFile( const char* base ) {
-			call_virtual< void, const char* >( this, game::portal2_engine_signatures( ).file_system_remove_vpk_file_slot, base );
+			call_virtual< void, const char* >(
+			    this, game::portal2_engine_signatures( ).file_system_remove_vpk_file_slot, base );
 		}
 
 		void AsyncFinishAll( int priority ) {
-			call_virtual< void, int >( this, game::portal2_engine_signatures( ).file_system_async_finish_all_slot, priority );
+			call_virtual< void, int >( this, game::portal2_engine_signatures( ).file_system_async_finish_all_slot,
+			                           priority );
 		}
 
 		bool AsyncSuspend( ) {
@@ -57,8 +61,7 @@ namespace p2sr::sdk {
 	public:
 		using contains_fn_t = bool ( * )( void* context, const char* name );
 
-		FileList( contains_fn_t contains, void* context ) noexcept
-		    : m_contains{ contains }, m_context{ context } {
+		FileList( contains_fn_t contains, void* context ) noexcept : m_contains{ contains }, m_context{ context } {
 		}
 
 		FileList( const FileList& )            = delete;

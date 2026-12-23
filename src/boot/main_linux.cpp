@@ -40,7 +40,8 @@ namespace p2sr::boot {
 			if( !home || !home[ 0 ] )
 				return { };
 
-			const std::string roots[]{ std::string( home ) + "/.local/share/Steam", std::string( home ) + "/.steam/steam", std::string( home ) + "/.steam/root" };
+			const std::string roots[]{ std::string( home ) + "/.local/share/Steam",
+			                           std::string( home ) + "/.steam/steam", std::string( home ) + "/.steam/root" };
 			for( const std::string& root : roots ) {
 				// a missing file reads as empty: no libraries, no install folder.
 				std::string folders;
@@ -86,7 +87,7 @@ namespace p2sr::boot {
 
 		int boot( int argc, char** argv ) {
 			// a test run's -p2sr_data, which the game gets too, else the player's folder.
-			const launch_options_t options     = parse_launch_options( std::vector< std::string >( argv, argv + argc ) );
+			const launch_options_t options = parse_launch_options( std::vector< std::string >( argv, argv + argc ) );
 			const std::string      data_folder = os::user_data_folder( options.m_data );
 			open_log( data_folder );
 			write_log( "[p2sr] p2sr %s starting", P2SR_VERSION );
@@ -101,12 +102,13 @@ namespace p2sr::boot {
 				line += ( line.empty( ) ? "" : " " ) + argument;
 			write_log( "[p2sr] command: %s", line.c_str( ) );
 
-			// a restart from the game (#1200): the game it replaces still
+			// a restart from the game: the game it replaces still
 			// holds the core, the game's files and Steam's launch until it has
 			// exited.
 			std::string waited;
 			if( !os::wait_for_previous_game( 120000, waited ) )
-				return fail( "P2SR Client couldn't restart the game: " + waited + ". Close Portal 2, then start P2SR Client again." );
+				return fail( "P2SR Client couldn't restart the game: " + waited +
+				             ". Close Portal 2, then start P2SR Client again." );
 			// the core's restart starts this again with the same arguments,
 			// kept apart by a character no argument holds (relaunch_linux.cpp).
 			std::string own_arguments;
@@ -117,21 +119,25 @@ namespace p2sr::boot {
 			const std::string client_folder = folder_of( self );
 			const std::string core_path     = client_folder + "/" + core_name;
 
-			// a staged update (#1028) goes in before anything else; the new
+			// a staged update goes in before anything else; the new
 			// p2sr then starts over with the same arguments, so the new boot
 			// step runs with the new core.
 			std::string   update_version, update_problem;
-			const apply_t update = apply_update( client_folder, P2SR_VERSION, "p2sr", core_name, update_version, update_problem );
+			const apply_t update = apply_update( client_folder, P2SR_VERSION, "p2sr", core_name, update_version,
+			                                     update_problem );
 			if( update == apply_t::applied ) {
 				write_log( "[p2sr] update %s installed; starting it", update_version.c_str( ) );
 				const std::string updated = client_folder + "/p2sr";
 				execv( updated.c_str( ), argv );
-				return fail( "the update to " + update_version + " was installed, but its p2sr couldn't start: " + std::strerror( errno ) + ". Start P2SR Client again." );
+				return fail( "the update to " + update_version + " was installed, but its p2sr couldn't start: " +
+				             std::strerror( errno ) + ". Start P2SR Client again." );
 			}
 			if( update == apply_t::failed )
-				write_log( "[p2sr] update %s couldn't be installed, the old files are back: %s", update_version.c_str( ), update_problem.c_str( ) );
+				write_log( "[p2sr] update %s couldn't be installed, the old files are back: %s",
+				           update_version.c_str( ), update_problem.c_str( ) );
 			if( !file_exists( core_path ) )
-				return fail( std::string( core_name ) + " is missing from " + client_folder + ". Reinstall P2SR Client; p2sr and " + core_name + " belong in the same folder." );
+				return fail( std::string( core_name ) + " is missing from " + client_folder +
+				             ". Reinstall P2SR Client; p2sr and " + core_name + " belong in the same folder." );
 
 			// without %command% (the desktop entry, or a non-Steam game in
 			// Steam), the start script from Steam's libraries goes in front of
@@ -151,7 +157,7 @@ namespace p2sr::boot {
 			}
 			add_default_switches( command, game_index );
 
-			// after a game with instant savestates (#1218): os::ask_two has
+			// after a game with instant savestates: os::ask_two has
 			// no Linux dialog yet, so it starts without them and the log says why.
 			choose_instant_savestates( data_folder, !options.m_test_script.empty( ) );
 

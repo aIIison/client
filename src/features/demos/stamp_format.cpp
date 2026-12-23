@@ -37,7 +37,8 @@ namespace p2sr::demos::stamp {
 		}
 
 		std::size_t entry_size( const plugin_entry_t& entry ) noexcept {
-			return 1 + 1 + std::min< std::size_t >( entry.m_name.size( ), 255 ) + 1 + std::min< std::size_t >( entry.m_file.size( ), 255 ) + entry.m_hash.size( );
+			return 1 + 1 + std::min< std::size_t >( entry.m_name.size( ), 255 ) + 1 +
+			       std::min< std::size_t >( entry.m_file.size( ), 255 ) + entry.m_hash.size( );
 		}
 
 		void put_modpack( MessageWriter& message, const modpack_t& pack ) noexcept {
@@ -53,8 +54,10 @@ namespace p2sr::demos::stamp {
 		// count byte and as many items as fit; an item too big for any
 		// message is left out rather than loop.
 		template < typename item_t >
-		std::vector< MessageWriter > counted_messages( message_t first_type, message_t more_type, const std::vector< item_t >& items,
-		                                               std::size_t ( *size_of )( const item_t& ) noexcept, void ( *put )( MessageWriter&, const item_t& ) noexcept ) {
+		std::vector< MessageWriter > counted_messages( message_t first_type, message_t more_type,
+		                                               const std::vector< item_t >& items,
+		                                               std::size_t ( *size_of )( const item_t& ) noexcept,
+		                                               void ( *put )( MessageWriter&, const item_t& ) noexcept ) {
 			std::vector< MessageWriter > messages;
 			std::size_t                  next = 0;
 			do {
@@ -104,8 +107,10 @@ namespace p2sr::demos::stamp {
 			bool u32( std::uint32_t& value ) noexcept {
 				if( m_size - m_offset < 4 )
 					return false;
-				value = static_cast< std::uint32_t >( m_bytes[ m_offset ] ) | static_cast< std::uint32_t >( m_bytes[ m_offset + 1 ] ) << 8 |
-				        static_cast< std::uint32_t >( m_bytes[ m_offset + 2 ] ) << 16 | static_cast< std::uint32_t >( m_bytes[ m_offset + 3 ] ) << 24;
+				value = static_cast< std::uint32_t >( m_bytes[ m_offset ] ) |
+				        static_cast< std::uint32_t >( m_bytes[ m_offset + 1 ] ) << 8 |
+				        static_cast< std::uint32_t >( m_bytes[ m_offset + 2 ] ) << 16 |
+				        static_cast< std::uint32_t >( m_bytes[ m_offset + 3 ] ) << 24;
 				m_offset += 4;
 				return true;
 			}
@@ -140,7 +145,8 @@ namespace p2sr::demos::stamp {
 
 			bool entry( plugin_entry_t& entry ) {
 				std::uint8_t kind{ };
-				if( !byte( kind ) || kind > kind_first_party || !short_text( entry.m_name ) || !short_text( entry.m_file ) )
+				if( !byte( kind ) || kind > kind_first_party || !short_text( entry.m_name ) ||
+				    !short_text( entry.m_file ) )
 					return false;
 				entry.m_kind = static_cast< kind_t >( kind );
 				return bytes( entry.m_hash.data( ), entry.m_hash.size( ) );
@@ -162,9 +168,9 @@ namespace p2sr::demos::stamp {
 		};
 
 		bool printable( const std::string& name ) noexcept {
-			return !name.empty( ) && name.size( ) <= max_name && std::all_of( name.begin( ), name.end( ), []( char character ) {
-				return character > 0x20 && character < 0x7f;
-			} );
+			return !name.empty( ) && name.size( ) <= max_name &&
+			       std::all_of( name.begin( ), name.end( ),
+			                    []( char character ) { return character > 0x20 && character < 0x7f; } );
 		}
 
 		// a run's splits: each segment's name and ticks to segment( ).
@@ -214,17 +220,21 @@ namespace p2sr::demos::stamp {
 			case message_picture: {
 				std::string     file;
 				blake3_digest_t digest{ };
-				if( !reader.text( entry.m_name ) || !reader.text( file ) || !reader.bytes( digest.data( ), digest.size( ) ) )
+				if( !reader.text( entry.m_name ) || !reader.text( file ) ||
+				    !reader.bytes( digest.data( ), digest.size( ) ) )
 					return false;
-				entry.m_value = file + " " + ( digest == blake3_digest_t{ } ? std::string{ "unreadable" } : blake3_hex( digest ) );
+				entry.m_value = file + " " +
+				                ( digest == blake3_digest_t{ } ? std::string{ "unreadable" } : blake3_hex( digest ) );
 				return true;
 			}
 			case message_place: {
 				// "<value> (<place> holds; <trigger>)", or "(own value; ...)".
 				std::string value, place, trigger;
-				if( !reader.text( entry.m_name ) || !reader.text( value ) || !reader.text( place ) || !reader.text( trigger ) )
+				if( !reader.text( entry.m_name ) || !reader.text( value ) || !reader.text( place ) ||
+				    !reader.text( trigger ) )
 					return false;
-				entry.m_value = value + " (" + ( place.empty( ) ? std::string{ "own value" } : place + " holds" ) + "; " + trigger + ")";
+				entry.m_value = value + " (" + ( place.empty( ) ? std::string{ "own value" } : place + " holds" ) +
+				                "; " + trigger + ")";
 				return true;
 			}
 			case message_modpacks:
@@ -254,7 +264,9 @@ namespace p2sr::demos::stamp {
 				if( !reader.u32( count ) || !reader.text( from ) || !reader.text( to ) )
 					return false;
 				entry.m_name  = "dropped";
-				entry.m_value = std::to_string( count ) + " messages, " + ( from.empty( ) ? std::string{ "?" } : from ) + " to " + ( to.empty( ) ? std::string{ "?" } : to );
+				entry.m_value = std::to_string( count ) + " messages, " +
+				                ( from.empty( ) ? std::string{ "?" } : from ) + " to " +
+				                ( to.empty( ) ? std::string{ "?" } : to );
 				return true;
 			}
 			case message_run_save: {
@@ -262,10 +274,12 @@ namespace p2sr::demos::stamp {
 				std::string     start, file;
 				std::uint32_t   ticks{ };
 				blake3_digest_t digest{ };
-				if( !reader.text( start ) || !reader.u32( ticks ) || !reader.text( file ) || !reader.bytes( digest.data( ), digest.size( ) ) )
+				if( !reader.text( start ) || !reader.u32( ticks ) || !reader.text( file ) ||
+				    !reader.bytes( digest.data( ), digest.size( ) ) )
 					return false;
 				entry.m_name  = "run save";
-				entry.m_value = start + ", " + std::to_string( static_cast< std::int32_t >( ticks ) ) + " ticks, " + file + " " +
+				entry.m_value = start + ", " + std::to_string( static_cast< std::int32_t >( ticks ) ) + " ticks, " +
+				                file + " " +
 				                ( digest == blake3_digest_t{ } ? std::string{ "unreadable" } : blake3_hex( digest ) );
 				return true;
 			}
@@ -273,9 +287,10 @@ namespace p2sr::demos::stamp {
 			case message_run_status:
 			case message_timer:
 			case message_test_mode:
-				entry.m_name = type == message_mode ? "mode" : type == message_run_status ? "run status"
-				                                           : type == message_timer        ? "timer"
-				                                                                          : "test mode";
+				entry.m_name = type == message_mode         ? "mode"
+				               : type == message_run_status ? "run status"
+				               : type == message_timer      ? "timer"
+				                                            : "test mode";
 				return reader.text( entry.m_value );
 			case message_client: {
 				std::uint32_t crc{ };
@@ -291,8 +306,9 @@ namespace p2sr::demos::stamp {
 				if( !reader.bytes( time, sizeof( time ) ) )
 					return false;
 				char text[ 40 ]{ };
-				std::snprintf( text, sizeof( text ), "%04u-%02u-%02u %02u:%02u:%02u UTC", static_cast< unsigned >( time[ 0 ] | time[ 1 ] << 8 ), time[ 2 ] + 1u, time[ 3 ], time[ 4 ],
-				               time[ 5 ], time[ 6 ] );
+				std::snprintf( text, sizeof( text ), "%04u-%02u-%02u %02u:%02u:%02u UTC",
+				               static_cast< unsigned >( time[ 0 ] | time[ 1 ] << 8 ), time[ 2 ] + 1u, time[ 3 ],
+				               time[ 4 ], time[ 5 ], time[ 6 ] );
 				entry.m_name  = "timestamp";
 				entry.m_value = text;
 				return true;
@@ -312,7 +328,9 @@ namespace p2sr::demos::stamp {
 					return false;
 				entry.m_name = "pause";
 				if( reader.u32( counted ) )
-					entry.m_value = std::to_string( ticks ) + " ticks paused, " + ( timed ? "timed: " + std::to_string( counted ) + " ticks counted" : std::string{ "untimed" } );
+					entry.m_value = std::to_string( ticks ) + " ticks paused, " +
+					                ( timed ? "timed: " + std::to_string( counted ) + " ticks counted"
+					                        : std::string{ "untimed" } );
 				else
 					entry.m_value = std::to_string( ticks ) + " ticks" + ( timed ? ", timed" : "" );
 				return true;
@@ -328,42 +346,51 @@ namespace p2sr::demos::stamp {
 
 		// what a record's entry says, for a problem's text.
 		std::string describe( const plugin_entry_t& entry ) {
-			return std::string( kind_name( entry.m_kind ) ) + " " + ( entry.m_name.empty( ) ? "" : entry.m_name + " " ) + entry.m_file + " " +
+			return std::string( kind_name( entry.m_kind ) ) + " " +
+			       ( entry.m_name.empty( ) ? "" : entry.m_name + " " ) + entry.m_file + " " +
 			       blake3_hex( entry.m_hash ).substr( 0, 16 );
 		}
 
 		void problem( report_t& report, std::int32_t tick, const std::string& text ) {
 			// one line per kind of problem is enough to say what's wrong.
 			if( report.m_problems.size( ) < 64 )
-				report.m_problems.push_back( ( tick == INT32_MIN ? "" : "tick " + std::to_string( tick ) + ": " ) + text );
+				report.m_problems.push_back( ( tick == INT32_MIN ? "" : "tick " + std::to_string( tick ) + ": " ) +
+				                             text );
 		}
 
 		// the PLUGIN_SIGNATURE frame after the stop: its fields into report,
 		// and whether its signature holds.
-		void read_signature( const std::uint8_t* bytes, std::size_t size, const frame_t& frame, const signature::trusted_keys_t& keys, report_t& report ) {
+		void read_signature( const std::uint8_t* bytes, std::size_t size, const frame_t& frame,
+		                     const signature::trusted_keys_t& keys, report_t& report ) {
 			report.m_signed = signed_t::invalid;
-			if( frame.m_command != command_custom_data || frame.m_tick != -1 || frame.m_slot != 0 || frame.m_number != 0 ) {
-				problem( report, INT32_MIN, "the frame after the stop isn't a PLUGIN_SIGNATURE (custom data at tick -1, slot 0, callback 0)" );
+			if( frame.m_command != command_custom_data || frame.m_tick != -1 || frame.m_slot != 0 ||
+			    frame.m_number != 0 ) {
+				problem(
+				    report, INT32_MIN,
+				    "the frame after the stop isn't a PLUGIN_SIGNATURE (custom data at tick -1, slot 0, callback 0)" );
 				return;
 			}
 
 			message_reader_t reader{ frame.m_body, frame.m_body_size, 0 };
 			std::uint8_t     cursor[ cursor_bytes ]{ };
 			std::uint8_t     id{ }, version{ };
-			const bool       head = reader.bytes( cursor, sizeof( cursor ) ) && reader.byte( id ) && reader.byte( version );
-			if( !head || id != plugin_signature_id || std::any_of( std::begin( cursor ), std::end( cursor ), []( std::uint8_t byte ) {
-				    return byte != 0xff;
-			    } ) ) {
+			const bool head = reader.bytes( cursor, sizeof( cursor ) ) && reader.byte( id ) && reader.byte( version );
+			if( !head || id != plugin_signature_id ||
+			    std::any_of( std::begin( cursor ), std::end( cursor ),
+			                 []( std::uint8_t byte ) { return byte != 0xff; } ) ) {
 				problem( report, INT32_MIN, "the frame after the stop isn't a PLUGIN_SIGNATURE (0xFF cursor, 0x16)" );
 				return;
 			}
 			if( version != spec_version ) {
-				problem( report, INT32_MIN, "the signature block is of spec version " + std::to_string( version ) + ", not " + std::to_string( spec_version ) );
+				problem( report, INT32_MIN,
+				         "the signature block is of spec version " + std::to_string( version ) + ", not " +
+				             std::to_string( spec_version ) );
 				return;
 			}
 
 			signature::signature_t signature{ };
-			if( !reader.entries( report.m_summary ) || !reader.u32( report.m_client_crc ) || !reader.bytes( signature.data( ), signature.size( ) ) || !reader.done( ) ) {
+			if( !reader.entries( report.m_summary ) || !reader.u32( report.m_client_crc ) ||
+			    !reader.bytes( signature.data( ), signature.size( ) ) || !reader.done( ) ) {
 				problem( report, INT32_MIN, "the signature block is malformed" );
 				return;
 			}
@@ -547,7 +574,8 @@ namespace p2sr::demos::stamp {
 		return out;
 	}
 
-	MessageWriter run_save( const char* start, std::int32_t ticks, const char* file, const blake3_digest_t& digest ) noexcept {
+	MessageWriter run_save( const char* start, std::int32_t ticks, const char* file,
+	                        const blake3_digest_t& digest ) noexcept {
 		MessageWriter out = message( message_run_save );
 		out.text( start );
 		out.u32( static_cast< std::uint32_t >( ticks ) );
@@ -579,22 +607,27 @@ namespace p2sr::demos::stamp {
 		return counted_messages( message_modpacks, message_modpacks_more, packs, &modpack_size, &put_modpack );
 	}
 
-	void timer_text( char* out, std::size_t size, const char* event, std::int64_t unix_milliseconds, const char* fields ) noexcept {
+	void timer_text( char* out, std::size_t size, const char* event, std::int64_t unix_milliseconds,
+	                 const char* fields ) noexcept {
 		if( !out || size == 0 )
 			return;
 
-		const std::int64_t unix_time = unix_milliseconds >= 0 ? unix_milliseconds / 1000 : ( unix_milliseconds - 999 ) / 1000;
+		const std::int64_t unix_time = unix_milliseconds >= 0 ? unix_milliseconds / 1000
+		                                                      : ( unix_milliseconds - 999 ) / 1000;
 		const std::int64_t days      = ( unix_time >= 0 ? unix_time : unix_time - 86399 ) / 86400;
 		const std::int64_t seconds   = unix_time - days * 86400;
 		int                year{ };
 		unsigned           month{ }, day{ };
 		civil_date( days, year, month, day );
-		std::snprintf( out, size, "%s %04d-%02u-%02u %02u:%02u:%02u.%03u UTC%s%s", event ? event : "", year, month, day, static_cast< unsigned >( seconds / 3600 ),
-		               static_cast< unsigned >( seconds / 60 % 60 ), static_cast< unsigned >( seconds % 60 ), static_cast< unsigned >( unix_milliseconds - unix_time * 1000 ),
+		std::snprintf( out, size, "%s %04d-%02u-%02u %02u:%02u:%02u.%03u UTC%s%s", event ? event : "", year, month, day,
+		               static_cast< unsigned >( seconds / 3600 ), static_cast< unsigned >( seconds / 60 % 60 ),
+		               static_cast< unsigned >( seconds % 60 ),
+		               static_cast< unsigned >( unix_milliseconds - unix_time * 1000 ),
 		               fields && fields[ 0 ] ? " " : "", fields ? fields : "" );
 	}
 
-	std::vector< std::uint8_t > seal( const std::uint8_t* bytes, std::size_t size, const std::vector< plugin_entry_t >& summary, const signature::signing_key_t& key,
+	std::vector< std::uint8_t > seal( const std::uint8_t* bytes, std::size_t size,
+	                                  const std::vector< plugin_entry_t >& summary, const signature::signing_key_t& key,
 	                                  std::uint32_t client_crc ) {
 		std::vector< std::uint8_t > body( block_head_size, 0xff );
 		const std::size_t           count = std::min( summary.size( ), max_summary );
@@ -635,11 +668,12 @@ namespace p2sr::demos::stamp {
 		// the frames must end with the stop and nothing after it.
 		const auto* data = reinterpret_cast< const std::uint8_t* >( bytes.data( ) );
 		bool        stopped{ }, after{ };
-		const bool  walked = bytes.size( ) >= header_size && walk_frames( data, bytes.size( ), header_size, true, [ & ]( const frame_t& frame ) {
-                                after   = after || stopped;
-                                stopped = stopped || frame.m_command == command_stop;
-                                return true;
-                            } );
+		const bool  walked = bytes.size( ) >= header_size &&
+		                    walk_frames( data, bytes.size( ), header_size, true, [ & ]( const frame_t& frame ) {
+			                    after   = after || stopped;
+			                    stopped = stopped || frame.m_command == command_stop;
+			                    return true;
+		                    } );
 		if( !walked || !stopped || after )
 			return false;
 
@@ -647,11 +681,13 @@ namespace p2sr::demos::stamp {
 		const std::vector< std::uint8_t > tail = seal( data, bytes.size( ), summary, key, client_crc );
 		key.m_seed                             = { };
 		std::ofstream file{ std::filesystem::u8path( path ), std::ios::binary | std::ios::app };
-		return file && file.write( reinterpret_cast< const char* >( tail.data( ) ), static_cast< std::streamsize >( tail.size( ) ) );
+		return file && file.write( reinterpret_cast< const char* >( tail.data( ) ),
+		                           static_cast< std::streamsize >( tail.size( ) ) );
 	}
 
 	bool valid( const report_t& report ) noexcept {
-		return report.m_demo && report.m_problems.empty( ) && ( report.m_signed == signed_t::release || report.m_signed == signed_t::development );
+		return report.m_demo && report.m_problems.empty( ) &&
+		       ( report.m_signed == signed_t::release || report.m_signed == signed_t::development );
 	}
 
 	bool read( const std::uint8_t* bytes, std::size_t size, report_t& report, const signature::trusted_keys_t& keys ) {
@@ -687,7 +723,9 @@ namespace p2sr::demos::stamp {
 			problem( report, INT32_MIN, "no PLUGIN_SIGNATURE after the stop" );
 		else {
 			report.m_signed = signed_t::invalid;
-			problem( report, INT32_MIN, std::to_string( after.size( ) ) + " frames after the stop; the format allows one PLUGIN_SIGNATURE only" );
+			problem( report, INT32_MIN,
+			         std::to_string( after.size( ) ) +
+			             " frames after the stop; the format allows one PLUGIN_SIGNATURE only" );
 		}
 
 		// steps 5 and 6: every record's entries are in the summary, and every
@@ -699,7 +737,9 @@ namespace p2sr::demos::stamp {
 			if( frame.m_number == -1 )
 				continue;
 			if( frame.m_number != 0 ) {
-				problem( report, frame.m_tick, "custom data on callback " + std::to_string( frame.m_number ) + "; the format uses callback 0 only" );
+				problem( report, frame.m_tick,
+				         "custom data on callback " + std::to_string( frame.m_number ) +
+				             "; the format uses callback 0 only" );
 				continue;
 			}
 			// the radial menu's own cursor.
@@ -713,14 +753,17 @@ namespace p2sr::demos::stamp {
 				if( ( id >= 0x01 && id <= 0x14 ) || id == 0xfe || id == 0xff )
 					++report.m_legacy;
 				problem( report, frame.m_tick,
-				         id == plugin_signature_id ? "a PLUGIN_SIGNATURE before the stop" : "message id " + std::to_string( id ) + " isn't PLUGIN_DATA (legacy or unknown)" );
+				         id == plugin_signature_id
+				             ? "a PLUGIN_SIGNATURE before the stop"
+				             : "message id " + std::to_string( id ) + " isn't PLUGIN_DATA (legacy or unknown)" );
 				continue;
 			}
 			if( frame.m_tick < 0 )
 				problem( report, frame.m_tick, "PLUGIN_DATA while the demo tick is below 0" );
 
 			plugin_message_t plugin{ frame.m_tick, { }, 0, {} };
-			if( !reader.short_text( plugin.m_name ) || !printable( plugin.m_name ) || !reader.byte( plugin.m_version ) ) {
+			if( !reader.short_text( plugin.m_name ) || !printable( plugin.m_name ) ||
+			    !reader.byte( plugin.m_version ) ) {
 				problem( report, frame.m_tick, "a malformed PLUGIN_DATA envelope" );
 				continue;
 			}
@@ -728,13 +771,20 @@ namespace p2sr::demos::stamp {
 			// the record in effect lists the name as registered.
 			const bool   client_message = plugin.m_name == client_name;
 			std::uint8_t type{ };
-			const bool   is_record = client_message && reader.m_offset < reader.m_size && ( frame.m_body[ reader.m_offset ] == message_record || frame.m_body[ reader.m_offset ] == message_record_more );
+			const bool   is_record = client_message && reader.m_offset < reader.m_size &&
+			                       ( frame.m_body[ reader.m_offset ] == message_record ||
+			                         frame.m_body[ reader.m_offset ] == message_record_more );
 			if( !is_record ) {
-				const bool listed = !report.m_records.empty( ) && std::any_of( report.m_records.back( ).m_entries.begin( ), report.m_records.back( ).m_entries.end( ), [ & ]( const plugin_entry_t& entry ) {
-					return entry.m_kind == kind_registered && entry.m_name == plugin.m_name;
-				} );
+				const bool listed =
+				    !report.m_records.empty( ) &&
+				    std::any_of( report.m_records.back( ).m_entries.begin( ), report.m_records.back( ).m_entries.end( ),
+				                 [ & ]( const plugin_entry_t& entry ) {
+					                 return entry.m_kind == kind_registered && entry.m_name == plugin.m_name;
+				                 } );
 				if( !listed )
-					problem( report, frame.m_tick, "PLUGIN_DATA from \"" + plugin.m_name + "\", which the loaded-plugin record in effect doesn't list" );
+					problem( report, frame.m_tick,
+					         "PLUGIN_DATA from \"" + plugin.m_name +
+					             "\", which the loaded-plugin record in effect doesn't list" );
 			}
 			if( !client_message ) {
 				plugin.m_data.assign( frame.m_body + reader.m_offset, frame.m_body + frame.m_body_size );
@@ -743,7 +793,9 @@ namespace p2sr::demos::stamp {
 			}
 
 			if( plugin.m_version != format_version || !reader.byte( type ) ) {
-				problem( report, frame.m_tick, "a client message of format version " + std::to_string( plugin.m_version ) + " this reader doesn't know" );
+				problem( report, frame.m_tick,
+				         "a client message of format version " + std::to_string( plugin.m_version ) +
+				             " this reader doesn't know" );
 				continue;
 			}
 			if( type == message_record || type == message_record_more ) {
@@ -756,12 +808,15 @@ namespace p2sr::demos::stamp {
 
 			entry_t entry{ frame.m_tick, static_cast< message_t >( type ), { }, { }, false };
 			if( !client_entry( type, reader, entry ) ) {
-				problem( report, frame.m_tick, "a client message of type " + std::to_string( type ) + " that doesn't read" );
+				problem( report, frame.m_tick,
+				         "a client message of type " + std::to_string( type ) + " that doesn't read" );
 				continue;
 			}
 			// more of the modpacks just listed: their entry goes on.
 			if( type == message_modpacks_more ) {
-				entry_t* list = report.m_entries.empty( ) || report.m_entries.back( ).m_type != message_modpacks ? nullptr : &report.m_entries.back( );
+				entry_t* list = report.m_entries.empty( ) || report.m_entries.back( ).m_type != message_modpacks
+				                    ? nullptr
+				                    : &report.m_entries.back( );
 				if( !list || list->m_value == "none" )
 					problem( report, frame.m_tick, "more modpacks without a list of them just before" );
 				else if( entry.m_value != "none" )
@@ -780,8 +835,10 @@ namespace p2sr::demos::stamp {
 		if( report.m_signed == signed_t::development || report.m_signed == signed_t::release ) {
 			for( const record_t& record : report.m_records ) {
 				for( const plugin_entry_t& entry : record.m_entries ) {
-					if( std::find( report.m_summary.begin( ), report.m_summary.end( ), entry ) == report.m_summary.end( ) )
-						problem( report, record.m_tick, "the record lists " + describe( entry ) + ", which the signature's summary doesn't" );
+					if( std::find( report.m_summary.begin( ), report.m_summary.end( ), entry ) ==
+					    report.m_summary.end( ) )
+						problem( report, record.m_tick,
+						         "the record lists " + describe( entry ) + ", which the signature's summary doesn't" );
 				}
 			}
 		}
@@ -821,8 +878,9 @@ namespace p2sr::demos::stamp {
 			std::uint8_t     type{ };
 			reader.byte( id );
 			const bool legacy = id == message_speedrun;
-			const bool client = id == plugin_data_id && reader.short_text( name ) && name == client_name && reader.byte( version ) && version == format_version &&
-			                    reader.byte( type ) && type == message_speedrun;
+			const bool client = id == plugin_data_id && reader.short_text( name ) && name == client_name &&
+			                    reader.byte( version ) && version == format_version && reader.byte( type ) &&
+			                    type == message_speedrun;
 			std::vector< std::int32_t > read;
 			if( ( legacy || client ) && speedrun_segments( reader, [ & ]( const std::string&, std::int32_t segment ) {
 				    read.push_back( segment );
@@ -866,10 +924,12 @@ namespace p2sr::demos::stamp {
 			if( entry.m_type != message_input )
 				continue;
 			std::size_t actions = 1;
-			for( std::size_t at = entry.m_value.find( "; " ); at != std::string::npos; at = entry.m_value.find( "; ", at + 2 ) )
-				++actions;
+			for( std::size_t at = entry.m_value.find( "; " ); at != std::string::npos;
+			     at             = entry.m_value.find( "; ", at + 2 ) )
+                ++actions;
 			if( actions > 1 )
-				flags.push_back( "tick " + std::to_string( entry.m_tick ) + ": " + entry.m_name + " ran " + std::to_string( actions ) + " Action commands: " + entry.m_value );
+				flags.push_back( "tick " + std::to_string( entry.m_tick ) + ": " + entry.m_name + " ran " +
+				                 std::to_string( actions ) + " Action commands: " + entry.m_value );
 		}
 
 		return flags;

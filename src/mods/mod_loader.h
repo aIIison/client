@@ -19,7 +19,7 @@
 #include <vector>
 
 // the mod loader (plan section 4): finds mods/*/mod.json in the client's own
-// folder (#174) and in <user data>, checks it, loads native libraries for this OS, gives them the p2sr_api_t table
+// folder and in <user data>, checks it, loads native libraries for this OS, gives them the p2sr_api_t table
 // built on the client's own contracts, keeps practice-only mods off in Run
 // mode, and honours safe mode. A mod that fails to load is listed with the
 // reason and changes nothing else.
@@ -85,11 +85,11 @@ namespace p2sr::mods {
 		const char* m_client_folder;
 
 		// the native mods that count as first-party, by library hash, ended
-		// by a null id (#979). null: the build's own list
+		// by a null id. null: the build's own list
 		// (build_first_party_mods), which the tests replace.
 		const first_party_mod_t* m_first_party_mods;
 
-		// where the mods' demo data goes (1.2, #1018); null: register_demo_data
+		// where the mods' demo data goes (1.2); null: register_demo_data
 		// and write_demo_data refuse.
 		demos::PluginDataHost* m_demo_data{ };
 	};
@@ -111,8 +111,8 @@ namespace p2sr::mods {
 		bool         m_practice_only;              // off in Run mode
 		bool         m_enabled;                    // the switch now: what the next start does
 		bool         m_enabled_at_start;           // the switch when this start read it
-		bool         m_first_party;                // native: its library's hash is on the build's list; content: in the client's folder
-		std::string  m_sha256;                     // a native mod's library hash, as hex; empty for content or an unreadable library
+		bool m_first_party;    // native: its library's hash is on the build's list; content: in the client's folder
+		std::string m_sha256;  // a native mod's library hash, as hex; empty for content or an unreadable library
 
 		std::string m_status_text;  // the loaded mod's own line (set_status); empty when none
 	};
@@ -139,7 +139,7 @@ namespace p2sr::mods {
 	// The existing one, or a new one labelled with the mod's name.
 	setting_id_t add_switch( Config& config, const std::string& id, const std::string& name );
 
-	// a loaded native mod as a demo stamp records it (#979).
+	// a loaded native mod as a demo stamp records it.
 	struct native_mod_t {
 		std::string m_id;
 		std::string m_library;      // its library's path
@@ -187,11 +187,11 @@ namespace p2sr::mods {
 		friend struct api_access_t;
 
 		std::unique_ptr< instance_t >& add_instance( );
-		void                           load( const std::string& root, const std::string& folder_name, bool client_folder );
-		void                           unload( instance_t& instance );
-		void                           update_listeners( );
-		bool                           allowed( const instance_t& instance ) const noexcept;
-		void                           deliver( p2sr_event_t event, const void* payload ) const;
+		void load( const std::string& root, const std::string& folder_name, bool client_folder );
+		void unload( instance_t& instance );
+		void update_listeners( );
+		bool allowed( const instance_t& instance ) const noexcept;
+		void deliver( p2sr_event_t event, const void* payload ) const;
 
 		template < typename event_payload_t >
 		static void on_event( void* context, const event_payload_t& event );

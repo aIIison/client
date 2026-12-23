@@ -30,12 +30,14 @@ namespace p2sr::triggers {
 		return true;
 	}
 
-	std::size_t replay_splits( const trigger_set_t& set, const char* category, const replay_point_t* points, std::size_t count, split_t* splits, std::size_t capacity ) {
+	std::size_t replay_splits( const trigger_set_t& set, const char* category, const replay_point_t* points,
+	                           std::size_t count, split_t* splits, std::size_t capacity ) {
 		return replayable( set ) ? replay_splits( set, category, points, count, nullptr, 0, splits, capacity ) : 0;
 	}
 
-	std::size_t replay_splits( const trigger_set_t& set, const char* category, const replay_point_t* points, std::size_t count, const replay_event_t* events,
-	                           std::size_t events_count, split_t* splits, std::size_t capacity ) {
+	std::size_t replay_splits( const trigger_set_t& set, const char* category, const replay_point_t* points,
+	                           std::size_t count, const replay_event_t* events, std::size_t events_count,
+	                           split_t* splits, std::size_t capacity ) {
 		if( !points || count == 0 || !splits || capacity == 0 )
 			return 0;
 
@@ -75,7 +77,8 @@ namespace p2sr::triggers {
 					continue;
 				if( event.m_rule ) {
 					const rule_t& rule = *event.m_rule;
-					matcher.on_entity_input( { rule.m_target_name.c_str( ), rule.m_class_name.c_str( ), rule.m_input_name.c_str( ), rule.m_parameter.c_str( ), event.m_tick } );
+					matcher.on_entity_input( { rule.m_target_name.c_str( ), rule.m_class_name.c_str( ),
+					                           rule.m_input_name.c_str( ), rule.m_parameter.c_str( ), event.m_tick } );
 				} else {
 					matcher.on_portal( event.m_player, event.m_portal, event.m_position, event.m_tick );
 				}

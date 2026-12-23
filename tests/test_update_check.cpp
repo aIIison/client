@@ -46,7 +46,8 @@ namespace p2sr::tests {
 
 		// one release of GitHub's list, without assets.
 		std::string release_entry( const char* tag, bool prerelease = false, bool draft = false ) {
-			return std::string{ R"({ "tag_name": ")" } + tag + R"(", "draft": )" + ( draft ? "true" : "false" ) + R"(, "prerelease": )" + ( prerelease ? "true" : "false" ) +
+			return std::string{ R"({ "tag_name": ")" } + tag + R"(", "draft": )" + ( draft ? "true" : "false" ) +
+			       R"(, "prerelease": )" + ( prerelease ? "true" : "false" ) +
 			       R"(, "html_url": "https://github.com/aIIison/client/releases/tag/)" + tag + R"(", "assets": [ ] })";
 		}
 
@@ -77,7 +78,8 @@ namespace p2sr::tests {
 					body = &file.second;
 			}
 			// the list, asked with its current ETag: not modified, no body.
-			if( body == &releases.m_body && !releases.m_etag.empty( ) && request.m_if_none_match && releases.m_etag == request.m_if_none_match ) {
+			if( body == &releases.m_body && !releases.m_etag.empty( ) && request.m_if_none_match &&
+			    releases.m_etag == request.m_if_none_match ) {
 				++releases.m_not_modified;
 				response.m_status = os::http_status_t::not_modified;
 				response.m_code   = 304;
@@ -122,27 +124,37 @@ namespace p2sr::tests {
 
 		bool test_versions( ) {
 			version_t  parsed;
-			const bool parsing = parse_version( "v0.2.0-rc.1", parsed ) && parsed.m_major == 0 && parsed.m_minor == 2 && parsed.m_patch == 0 && parsed.m_pre == "rc.1" &&
-			                     parse_version( "1.2.3+build.5", parsed ) && parsed.m_patch == 3 && parsed.m_pre.empty( ) && !parse_version( "1.2", parsed ) &&
-			                     !parse_version( "1.2.3.4", parsed ) && !parse_version( "01.2.3", parsed ) && !parse_version( "1.2.3-", parsed ) &&
-			                     !parse_version( "1.2.3-rc..1", parsed ) && !parse_version( "", parsed ) && !parse_version( nullptr, parsed ) && !parse_version( "latest", parsed );
+			const bool parsing = parse_version( "v0.2.0-rc.1", parsed ) && parsed.m_major == 0 && parsed.m_minor == 2 &&
+			                     parsed.m_patch == 0 && parsed.m_pre == "rc.1" &&
+			                     parse_version( "1.2.3+build.5", parsed ) && parsed.m_patch == 3 &&
+			                     parsed.m_pre.empty( ) && !parse_version( "1.2", parsed ) &&
+			                     !parse_version( "1.2.3.4", parsed ) && !parse_version( "01.2.3", parsed ) &&
+			                     !parse_version( "1.2.3-", parsed ) && !parse_version( "1.2.3-rc..1", parsed ) &&
+			                     !parse_version( "", parsed ) && !parse_version( nullptr, parsed ) &&
+			                     !parse_version( "latest", parsed );
 
 			// semver's own precedence example, oldest first.
-			const char* ladder[]{ "1.0.0-alpha", "1.0.0-alpha.1", "1.0.0-alpha.beta", "1.0.0-beta", "1.0.0-beta.2", "1.0.0-beta.11", "1.0.0-rc.1", "1.0.0" };
+			const char* ladder[]{ "1.0.0-alpha",  "1.0.0-alpha.1", "1.0.0-alpha.beta", "1.0.0-beta",
+			                      "1.0.0-beta.2", "1.0.0-beta.11", "1.0.0-rc.1",       "1.0.0" };
 			bool        ordered = true;
 			for( std::size_t index = 0; index + 1 < sizeof( ladder ) / sizeof( ladder[ 0 ] ); ++index )
-				ordered = ordered && order( ladder[ index ], ladder[ index + 1 ] ) < 0 && order( ladder[ index + 1 ], ladder[ index ] ) > 0;
+				ordered = ordered && order( ladder[ index ], ladder[ index + 1 ] ) < 0 &&
+				          order( ladder[ index + 1 ], ladder[ index ] ) > 0;
 
-			const bool numbers = order( "0.10.0", "0.9.9" ) > 0 && order( "1.0.0", "0.99.99" ) > 0 && order( "0.2.0", "v0.2.0" ) == 0 && order( "0.2.0-rc.1", "0.1.9" ) > 0 &&
+			const bool numbers = order( "0.10.0", "0.9.9" ) > 0 && order( "1.0.0", "0.99.99" ) > 0 &&
+			                     order( "0.2.0", "v0.2.0" ) == 0 && order( "0.2.0-rc.1", "0.1.9" ) > 0 &&
 			                     order( "0.2.0-rc.1", "0.2.0" ) < 0 && order( "0.2.0-rc.2", "0.2.0-rc.10" ) < 0;
-			const bool dev = is_dev_build( "0.0.0-dev" ) && is_dev_build( "0.0.0" ) && is_dev_build( "" ) && is_dev_build( nullptr ) && !is_dev_build( "0.1.0" ) &&
-			                 !is_dev_build( "0.2.0-rc.1" );
+			const bool dev = is_dev_build( "0.0.0-dev" ) && is_dev_build( "0.0.0" ) && is_dev_build( "" ) &&
+			                 is_dev_build( nullptr ) && !is_dev_build( "0.1.0" ) && !is_dev_build( "0.2.0-rc.1" );
 			// a build's own version (#822): commits and hash, maybe dirty. it
 			// reads, stays a dev build, comes before the first release, and a
 			// later commit is newer.
-			const bool commit_builds = parse_version( "0.0.0-dev.912+1a2b3c4d.dirty", parsed ) && parsed.m_pre == "dev.912" && is_dev_build( "0.0.0-dev.912+1a2b3c4d" ) &&
-			                           is_dev_build( "0.0.0-dev.912+1a2b3c4d.dirty" ) && order( "0.0.0-dev.912+1a2b3c4d", "0.0.1" ) < 0 &&
-			                           order( "0.0.0-dev.913+ffff0000", "0.0.0-dev.912+1a2b3c4d" ) > 0 && order( "0.0.0-dev.912+1a2b3c4d", "0.0.0-dev" ) > 0;
+			const bool commit_builds = parse_version( "0.0.0-dev.912+1a2b3c4d.dirty", parsed ) &&
+			                           parsed.m_pre == "dev.912" && is_dev_build( "0.0.0-dev.912+1a2b3c4d" ) &&
+			                           is_dev_build( "0.0.0-dev.912+1a2b3c4d.dirty" ) &&
+			                           order( "0.0.0-dev.912+1a2b3c4d", "0.0.1" ) < 0 &&
+			                           order( "0.0.0-dev.913+ffff0000", "0.0.0-dev.912+1a2b3c4d" ) > 0 &&
+			                           order( "0.0.0-dev.912+1a2b3c4d", "0.0.0-dev" ) > 0;
 
 			return parsing && ordered && numbers && dev && commit_builds;
 		}
@@ -150,31 +162,47 @@ namespace p2sr::tests {
 		// the newest by semver among the releases that aren't drafts,
 		// pre-releases only when they count; the assets an update needs.
 		bool test_parse_releases( ) {
-			const std::string list = "[ " + release_entry( "v0.2.0-rc.1", true ) + ", " + release_entry( "v0.3.0", false, true ) + ", " + release_entry( "v0.1.0" ) + ", " +
+			const std::string list = "[ " + release_entry( "v0.2.0-rc.1", true ) + ", " +
+			                         release_entry( "v0.3.0", false, true ) + ", " + release_entry( "v0.1.0" ) + ", " +
 			                         release_entry( "v0.1.0-beta.1", true ) + ", " + release_entry( "nightly" ) + " ]";
 			release_t release;
-			bool      ok = parse_releases( list, true, nullptr, release ) && release.m_version == "0.2.0-rc.1" && release.m_prerelease &&
+			bool      ok = parse_releases( list, true, nullptr, release ) && release.m_version == "0.2.0-rc.1" &&
+			          release.m_prerelease &&
 			          release.m_page == "https://github.com/aIIison/client/releases/tag/v0.2.0-rc.1";
-			ok = ok && parse_releases( list, false, nullptr, release ) && release.m_version == "0.1.0" && !release.m_prerelease;
+			ok = ok && parse_releases( list, false, nullptr, release ) && release.m_version == "0.1.0" &&
+			     !release.m_prerelease;
 			// only pre-releases, with pre-releases off: none.
-			ok = ok && !parse_releases( "[ " + release_entry( "v0.1.0-beta.1", true ) + " ]", false, nullptr, release ) &&
-			     parse_releases( "[ " + release_entry( "v0.1.0-beta.1", true ) + " ]", true, nullptr, release ) && release.m_version == "0.1.0-beta.1";
+			ok = ok &&
+			     !parse_releases( "[ " + release_entry( "v0.1.0-beta.1", true ) + " ]", false, nullptr, release ) &&
+			     parse_releases( "[ " + release_entry( "v0.1.0-beta.1", true ) + " ]", true, nullptr, release ) &&
+			     release.m_version == "0.1.0-beta.1";
 			// a page that isn't https is no button; an object, not a list, or no versions is no release.
-			ok = ok && parse_releases( R"([ { "tag_name": "0.3.1", "html_url": "http://example.com/x" } ])", true, nullptr, release ) && release.m_version == "0.3.1" &&
-			     release.m_page.empty( ) && !parse_releases( release_entry( "v0.3.1" ), true, nullptr, release ) &&
-			     !parse_releases( R"({ "message": "Not Found" })", true, nullptr, release ) && !parse_releases( "not json", true, nullptr, release ) &&
+			ok = ok &&
+			     parse_releases( R"([ { "tag_name": "0.3.1", "html_url": "http://example.com/x" } ])", true, nullptr,
+			                     release ) &&
+			     release.m_version == "0.3.1" && release.m_page.empty( ) &&
+			     !parse_releases( release_entry( "v0.3.1" ), true, nullptr, release ) &&
+			     !parse_releases( R"({ "message": "Not Found" })", true, nullptr, release ) &&
+			     !parse_releases( "not json", true, nullptr, release ) &&
 			     !parse_releases( "[ ]", true, nullptr, release );
 
 			// this OS's package, the checksums and their signature.
-			const std::string base   = "https://github.com/aIIison/client/releases/download/v0.2.0/";
-			const std::string assets = R"([ { "tag_name": "v0.2.0", "html_url": "https://github.com/aIIison/client/releases/tag/v0.2.0", "assets": [ { "name": "p2sr-client-0.2.0-linux-x86.tar.gz", "browser_download_url": ")" +
-			                           base + R"(p2sr-client-0.2.0-linux-x86.tar.gz" }, { "name": "p2sr-client-0.2.0-win32.zip", "browser_download_url": ")" + base +
-			                           R"(p2sr-client-0.2.0-win32.zip" }, { "name": "SHA256SUMS.txt", "browser_download_url": ")" + base +
-			                           R"(SHA256SUMS.txt" }, { "name": "SHA256SUMS.txt.sig", "browser_download_url": ")" + base + R"(SHA256SUMS.txt.sig" } ] } ])";
-			ok = ok && parse_releases( assets, true, &windows_package, release ) && release.m_package_url == base + "p2sr-client-0.2.0-win32.zip" &&
-			     release.m_sums_url == base + "SHA256SUMS.txt" && release.m_signature_url == base + "SHA256SUMS.txt.sig";
-			ok = ok && parse_releases( assets, true, &linux_package, release ) && release.m_package_url == base + "p2sr-client-0.2.0-linux-x86.tar.gz";
-			ok = ok && &package_for( "C:/x/p2sr_core.dll" ) == &windows_package && &package_for( "/x/p2sr_core.so" ) == &linux_package &&
+			const std::string base = "https://github.com/aIIison/client/releases/download/v0.2.0/";
+			const std::string assets =
+			    R"([ { "tag_name": "v0.2.0", "html_url": "https://github.com/aIIison/client/releases/tag/v0.2.0", "assets": [ { "name": "p2sr-client-0.2.0-linux-x86.tar.gz", "browser_download_url": ")" +
+			    base +
+			    R"(p2sr-client-0.2.0-linux-x86.tar.gz" }, { "name": "p2sr-client-0.2.0-win32.zip", "browser_download_url": ")" +
+			    base + R"(p2sr-client-0.2.0-win32.zip" }, { "name": "SHA256SUMS.txt", "browser_download_url": ")" +
+			    base + R"(SHA256SUMS.txt" }, { "name": "SHA256SUMS.txt.sig", "browser_download_url": ")" + base +
+			    R"(SHA256SUMS.txt.sig" } ] } ])";
+			ok = ok && parse_releases( assets, true, &windows_package, release ) &&
+			     release.m_package_url == base + "p2sr-client-0.2.0-win32.zip" &&
+			     release.m_sums_url == base + "SHA256SUMS.txt" &&
+			     release.m_signature_url == base + "SHA256SUMS.txt.sig";
+			ok = ok && parse_releases( assets, true, &linux_package, release ) &&
+			     release.m_package_url == base + "p2sr-client-0.2.0-linux-x86.tar.gz";
+			ok = ok && &package_for( "C:/x/p2sr_core.dll" ) == &windows_package &&
+			     &package_for( "/x/p2sr_core.so" ) == &linux_package &&
 			     package_name( windows_package, "0.2.0" ) == "p2sr-client-0.2.0-win32.zip";
 
 			return ok;
@@ -268,7 +296,8 @@ namespace p2sr::tests {
 				header[ at + index ] = static_cast< char >( '0' + ( value & 7 ) );
 		}
 
-		void add_tar_entry( std::string& tar, const std::string& name, const std::string& data, char type, std::uint32_t mode ) {
+		void add_tar_entry( std::string& tar, const std::string& name, const std::string& data, char type,
+		                    std::uint32_t mode ) {
 			std::string header( 512, '\0' );
 			header.replace( 0, name.size( ) < 99 ? name.size( ) : 99, name, 0, 99 );
 			octal_field( header, 100, 8, mode );
@@ -315,33 +344,40 @@ namespace p2sr::tests {
 			};
 			std::vector< package_file_t > read;
 			std::string                   problem;
-			bool                          ok = read_zip( make_zip( files ), &collect, &read, problem ) && read.size( ) == 3 && read[ 0 ].m_path == "p2sr.exe" && read[ 0 ].m_data == files[ 0 ].m_data &&
-			          read[ 1 ].m_path == "ui/theme/theme.rcss" && read[ 1 ].m_data == "body { }" && read[ 2 ].m_data.empty( ) && !read[ 0 ].m_executable;
+			bool ok = read_zip( make_zip( files ), &collect, &read, problem ) && read.size( ) == 3 &&
+			          read[ 0 ].m_path == "p2sr.exe" && read[ 0 ].m_data == files[ 0 ].m_data &&
+			          read[ 1 ].m_path == "ui/theme/theme.rcss" && read[ 1 ].m_data == "body { }" &&
+			          read[ 2 ].m_data.empty( ) && !read[ 0 ].m_executable;
 			read.clear( );
-			ok = ok && read_zip( make_zip( files, false ), &collect, &read, problem ) && read.size( ) == 3 && read[ 0 ].m_data == files[ 0 ].m_data;
+			ok = ok && read_zip( make_zip( files, false ), &collect, &read, problem ) && read.size( ) == 3 &&
+			     read[ 0 ].m_data == files[ 0 ].m_data;
 
 			// Windows PowerShell's backslashes read as folders.
 			read.clear( );
-			ok = ok && read_zip( make_zip( { { "ui\\menu.rml", "<rml/>", false } } ), &collect, &read, problem ) && read.size( ) == 1 && read[ 0 ].m_path == "ui/menu.rml";
+			ok = ok && read_zip( make_zip( { { "ui\\menu.rml", "<rml/>", false } } ), &collect, &read, problem ) &&
+			     read.size( ) == 1 && read[ 0 ].m_path == "ui/menu.rml";
 
 			std::vector< packed_t > tar_files = files;
 			tar_files.push_back( { long_name, "long", false } );
 			read.clear( );
-			ok = ok && read_tar_gz( make_tar_gz( tar_files ), &collect, &read, problem ) && read.size( ) == 4 && read[ 0 ].m_path == "p2sr.exe" && read[ 0 ].m_executable &&
-			     read[ 0 ].m_data == files[ 0 ].m_data && !read[ 1 ].m_executable && read[ 3 ].m_path == long_name && read[ 3 ].m_data == "long";
+			ok = ok && read_tar_gz( make_tar_gz( tar_files ), &collect, &read, problem ) && read.size( ) == 4 &&
+			     read[ 0 ].m_path == "p2sr.exe" && read[ 0 ].m_executable && read[ 0 ].m_data == files[ 0 ].m_data &&
+			     !read[ 1 ].m_executable && read[ 3 ].m_path == long_name && read[ 3 ].m_data == "long";
 
 			// damage: a flipped byte fails the CRC-32; a cut archive, junk.
 			std::string damaged = make_zip( files, false );
 			damaged[ 40 ] ^= 1;
-			ok      = ok && !read_zip( damaged, &collect, &read, problem ) && problem.find( "damaged" ) != std::string::npos;
+			ok = ok && !read_zip( damaged, &collect, &read, problem ) && problem.find( "damaged" ) != std::string::npos;
 			damaged = make_tar_gz( tar_files );
 			damaged[ 600 ] ^= 1;
-			ok = ok && !read_tar_gz( damaged, &collect, &read, problem ) && !read_tar_gz( "junk", &collect, &read, problem ) && !read_zip( "junk", &collect, &read, problem ) &&
+			ok = ok && !read_tar_gz( damaged, &collect, &read, problem ) &&
+			     !read_tar_gz( "junk", &collect, &read, problem ) && !read_zip( "junk", &collect, &read, problem ) &&
 			     !read_zip( make_zip( files ).substr( 0, 100 ), &collect, &read, problem );
 
 			// a path out of the package, absolute, or with a drive.
 			for( const char* path : { "../evil.dll", "ui/../../evil.dll", "/etc/evil", "C:/evil.dll", "ui/./x" } ) {
-				ok = ok && !read_zip( make_zip( { { path, "x", false } } ), &collect, &read, problem ) && problem.find( "outside" ) != std::string::npos;
+				ok = ok && !read_zip( make_zip( { { path, "x", false } } ), &collect, &read, problem ) &&
+				     problem.find( "outside" ) != std::string::npos;
 				ok = ok && !read_tar_gz( make_tar_gz( { { path, "x", false } } ), &collect, &read, problem );
 			}
 
@@ -361,7 +397,8 @@ namespace p2sr::tests {
 		// digits over the prefix and the checksums' hash.
 		std::string sign_sums( const std::string& sums, const demos::signature::seed_t& seed ) {
 			const std::string message   = signature_prefix + sha256_hex( sums.data( ), sums.size( ) );
-			const auto        signature = demos::signature::sign( seed, reinterpret_cast< const std::uint8_t* >( message.data( ) ), message.size( ) );
+			const auto        signature = demos::signature::sign(
+                seed, reinterpret_cast< const std::uint8_t* >( message.data( ) ), message.size( ) );
 
 			return hex_text( signature.data( ), signature.size( ) ) + "\n";
 		}
@@ -369,48 +406,62 @@ namespace p2sr::tests {
 		bool test_signatures( ) {
 			const auto        seed = test_seed( 7 );
 			const auto        key  = demos::signature::public_key( seed );
-			const std::string sums = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef  p2sr-client-0.2.0-win32.zip\n";
+			const std::string sums =
+			    "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef  p2sr-client-0.2.0-win32.zip\n";
 			const std::string good = sign_sums( sums, seed );
 
 			bool ok = sums_signed( sums, good, key.data( ) );
 			// without the test key only the release key counts; the
 			// development key's seed is public, so its signature never does.
 			const std::string development = sign_sums( sums, demos::signature::development_seed( ) );
-			ok                            = ok && !sums_signed( sums, good, nullptr ) && !sums_signed( sums, development, nullptr ) && !sums_signed( sums, development, key.data( ) );
+			ok = ok && !sums_signed( sums, good, nullptr ) && !sums_signed( sums, development, nullptr ) &&
+			     !sums_signed( sums, development, key.data( ) );
 			// other checksums, a flipped bit, a missing or short signature.
 			std::string flipped = good;
 			flipped[ 0 ]        = flipped[ 0 ] == '0' ? '1' : '0';
-			ok                  = ok && !sums_signed( sums + " ", good, key.data( ) ) && !sums_signed( sums, flipped, key.data( ) ) && !sums_signed( sums, "", key.data( ) ) &&
-			     !sums_signed( sums, good.substr( 0, 64 ), key.data( ) );
+			ok = ok && !sums_signed( sums + " ", good, key.data( ) ) && !sums_signed( sums, flipped, key.data( ) ) &&
+			     !sums_signed( sums, "", key.data( ) ) && !sums_signed( sums, good.substr( 0, 64 ), key.data( ) );
 			// a signature over the same hash without the prefix (a demo's
 			// kind of message) isn't an update's.
 			const std::string bare = sha256_hex( sums.data( ), sums.size( ) );
-			const auto        demo = demos::signature::sign( seed, reinterpret_cast< const std::uint8_t* >( bare.data( ) ), bare.size( ) );
-			ok                     = ok && !sums_signed( sums, hex_text( demo.data( ), demo.size( ) ), key.data( ) );
+			const auto demo = demos::signature::sign( seed, reinterpret_cast< const std::uint8_t* >( bare.data( ) ),
+			                                          bare.size( ) );
+			ok              = ok && !sums_signed( sums, hex_text( demo.data( ), demo.size( ) ), key.data( ) );
 
 			// the release workflow's openssl signs the same bytes: its
 			// signature with the test seed 0x40..0x5f over these checksums
 			// (Ed25519 is deterministic, so the two must match).
 			const auto openssl_seed = test_seed( 0x40 );
-			ok                      = ok && sign_sums( sums, openssl_seed ) == "aab281826227088461788cde46b5969ae45ed8249fecc17a4431b733d58c030f03f22b00d977b66dd3b04287b5d7c0b420377486423a65dfac322e9ade24480e\n" &&
-			     sums_signed( sums, "aab281826227088461788cde46b5969ae45ed8249fecc17a4431b733d58c030f03f22b00d977b66dd3b04287b5d7c0b420377486423a65dfac322e9ade24480e\n",
+			ok                      = ok &&
+			     sign_sums( sums, openssl_seed ) ==
+			         "aab281826227088461788cde46b5969ae45ed8249fecc17a4431b733d58c030f03f22b00d977b66dd3b04287b5d7c0b42"
+			         "0377486423a65dfac322e9ade24480e\n" &&
+			     sums_signed( sums,
+			                  "aab281826227088461788cde46b5969ae45ed8249fecc17a4431b733d58c030f03f22b00d977b66dd3b04287"
+			                  "b5d7c0b420377486423a65dfac322e9ade24480e\n",
 			                  demos::signature::public_key( openssl_seed ).data( ) );
 
 			// checksums in sha256sum's text and binary forms.
 			std::string hex;
-			ok = ok && find_sum( sums, "p2sr-client-0.2.0-win32.zip", hex ) && hex == "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" &&
-			     find_sum( "ABCDEF0123456789abcdef0123456789abcdef0123456789abcdef0123456789 *b.zip\r\n", "b.zip", hex ) &&
-			     hex == "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789" && !find_sum( sums, "p2sr-client-0.2.0-win32.zip.sig", hex ) &&
-			     !find_sum( sums, "other.zip", hex );
+			ok = ok && find_sum( sums, "p2sr-client-0.2.0-win32.zip", hex ) &&
+			     hex == "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" &&
+			     find_sum( "ABCDEF0123456789abcdef0123456789abcdef0123456789abcdef0123456789 *b.zip\r\n", "b.zip",
+			               hex ) &&
+			     hex == "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789" &&
+			     !find_sum( sums, "p2sr-client-0.2.0-win32.zip.sig", hex ) && !find_sum( sums, "other.zip", hex );
 
 			// assets: the repo's release downloads, or a test's 127.0.0.1 origin.
 			ok = ok && asset_allowed( "https://github.com/aIIison/client/releases/download/v0.2.0/x.zip", nullptr ) &&
 			     !asset_allowed( "https://github.com/someone/client/releases/download/v0.2.0/x.zip", nullptr ) &&
 			     !asset_allowed( "https://example.com/aIIison/client/releases/download/x.zip", nullptr ) &&
-			     !asset_allowed( "http://github.com/aIIison/client/releases/download/v0.2.0/x.zip", nullptr ) && !asset_allowed( "http://127.0.0.1:8080/x.zip", nullptr ) &&
-			     asset_allowed( "http://127.0.0.1:8080/x.zip", "http://127.0.0.1:8080/" ) && !asset_allowed( "http://127.0.0.1:8081/x.zip", "http://127.0.0.1:8080/" );
-			ok = ok && test_origin( "http://127.0.0.1:8080/releases" ) == "http://127.0.0.1:8080/" && test_origin( "http://localhost:8080/releases" ).empty( ) &&
-			     test_origin( "https://api.github.com/repos/aIIison/client/releases" ).empty( ) && test_origin( "http://127.0.0.1:80a/" ).empty( );
+			     !asset_allowed( "http://github.com/aIIison/client/releases/download/v0.2.0/x.zip", nullptr ) &&
+			     !asset_allowed( "http://127.0.0.1:8080/x.zip", nullptr ) &&
+			     asset_allowed( "http://127.0.0.1:8080/x.zip", "http://127.0.0.1:8080/" ) &&
+			     !asset_allowed( "http://127.0.0.1:8081/x.zip", "http://127.0.0.1:8080/" );
+			ok = ok && test_origin( "http://127.0.0.1:8080/releases" ) == "http://127.0.0.1:8080/" &&
+			     test_origin( "http://localhost:8080/releases" ).empty( ) &&
+			     test_origin( "https://api.github.com/repos/aIIison/client/releases" ).empty( ) &&
+			     test_origin( "http://127.0.0.1:80a/" ).empty( );
 
 			return ok;
 		}
@@ -428,18 +479,23 @@ namespace p2sr::tests {
 			return std::string{ assets_prefix } + "v" + version + "/";
 		}
 
-		fake_release_t fake_release( const char* version, const std::vector< packed_t >& files, const demos::signature::seed_t& seed ) {
+		fake_release_t fake_release( const char* version, const std::vector< packed_t >& files,
+		                             const demos::signature::seed_t& seed ) {
 			const std::string base = asset_base( version );
 			const std::string name = package_name( windows_package, version );
 			fake_release_t    release;
 			release.m_package = make_zip( files );
-			release.m_sums    = sha256_hex( release.m_package.data( ), release.m_package.size( ) ) + "  " + name + "\n" +
-			                 "0000000000000000000000000000000000000000000000000000000000000000  p2sr-sdk-" + version + ".zip\n";
+			release.m_sums = sha256_hex( release.m_package.data( ), release.m_package.size( ) ) + "  " + name + "\n" +
+			                 "0000000000000000000000000000000000000000000000000000000000000000  p2sr-sdk-" + version +
+			                 ".zip\n";
 			release.m_signature = sign_sums( release.m_sums, seed );
-			release.m_list      = std::string{ R"([ { "tag_name": "v)" } + version + R"(", "draft": false, "prerelease": false, "html_url": "https://github.com/aIIison/client/releases/tag/v)" +
-			                 version + R"(", "assets": [ { "name": ")" + name + R"(", "browser_download_url": ")" + base + name +
-			                 R"(" }, { "name": "SHA256SUMS.txt", "browser_download_url": ")" + base + R"(SHA256SUMS.txt" }, { "name": "SHA256SUMS.txt.sig", "browser_download_url": ")" +
-			                 base + R"(SHA256SUMS.txt.sig" } ] } ])";
+			release.m_list =
+			    std::string{ R"([ { "tag_name": "v)" } + version +
+			    R"(", "draft": false, "prerelease": false, "html_url": "https://github.com/aIIison/client/releases/tag/v)" +
+			    version + R"(", "assets": [ { "name": ")" + name + R"(", "browser_download_url": ")" + base + name +
+			    R"(" }, { "name": "SHA256SUMS.txt", "browser_download_url": ")" + base +
+			    R"(SHA256SUMS.txt" }, { "name": "SHA256SUMS.txt.sig", "browser_download_url": ")" + base +
+			    R"(SHA256SUMS.txt.sig" } ] } ])";
 			return release;
 		}
 
@@ -502,8 +558,9 @@ namespace p2sr::tests {
                 day.m_now           = now;
                 now += 60;
                 check_result_t result;
-                return check( data.path( ), day, result ) && result.m_state == update_state_t::newer && !result.m_staged_now &&
-                       result.m_install_problem.find( expect ) != std::string::npos && !boot::staged_version( folder, version ) && !exists( boot::staging_folder( folder ) );
+                return check( data.path( ), day, result ) && result.m_state == update_state_t::newer &&
+                       !result.m_staged_now && result.m_install_problem.find( expect ) != std::string::npos &&
+                       !boot::staged_version( folder, version ) && !exists( boot::staging_folder( folder ) );
 			};
 
 			const fake_release_t good    = fake_release( "0.2.0", client_files( "0.2.0" ), seed );
@@ -512,14 +569,17 @@ namespace p2sr::tests {
 			fake_release_t bad_signature    = good;
 			bad_signature.m_signature       = sign_sums( good.m_sums, test_seed( 12 ) );
 			fake_release_t unsigned_release = good;
-			unsigned_release.m_list.replace( unsigned_release.m_list.find( R"(, { "name": "SHA256SUMS.txt.sig")" ), std::string::npos, " ] } ]" );
+			unsigned_release.m_list.replace( unsigned_release.m_list.find( R"(, { "name": "SHA256SUMS.txt.sig")" ),
+			                                 std::string::npos, " ] } ]" );
 			fake_release_t    elsewhere = good;
 			const std::string package   = asset_base( "0.2.0" ) + package_name( windows_package, "0.2.0" );
-			elsewhere.m_list.replace( elsewhere.m_list.find( package ), package.size( ), "https://example.com/" + package_name( windows_package, "0.2.0" ) );
+			elsewhere.m_list.replace( elsewhere.m_list.find( package ), package.size( ),
+			                          "https://example.com/" + package_name( windows_package, "0.2.0" ) );
 			const fake_release_t wrong_version = fake_release( "0.2.0", client_files( "0.1.9" ), seed );
 
-			bool ok = refused( bad_sum, "checksum" ) && refused( bad_signature, "signature" ) && refused( unsigned_release, "isn't signed" ) &&
-			          refused( elsewhere, "release page" ) && refused( wrong_version, "isn't version 0.2.0" );
+			bool ok = refused( bad_sum, "checksum" ) && refused( bad_signature, "signature" ) &&
+			          refused( unsigned_release, "isn't signed" ) && refused( elsewhere, "release page" ) &&
+			          refused( wrong_version, "isn't version 0.2.0" );
 
 			// the good one stages, once: the next start asks for the list again
 			// but finds it staged, without downloading it again.
@@ -527,23 +587,28 @@ namespace p2sr::tests {
 			check_options_t day = staged_options;
 			day.m_now           = now;
 			check_result_t result;
-			ok = ok && check( data.path( ), day, result ) && result.m_state == update_state_t::staged && result.m_staged_now && result.m_install_problem.empty( ) &&
-			     boot::staged_version( folder, version ) && version == "0.2.0" && text_of( boot::staged_folder( folder ) + "/p2sr_core.dll" ) == "core 0.2.0" &&
+			ok = ok && check( data.path( ), day, result ) && result.m_state == update_state_t::staged &&
+			     result.m_staged_now && result.m_install_problem.empty( ) && boot::staged_version( folder, version ) &&
+			     version == "0.2.0" && text_of( boot::staged_folder( folder ) + "/p2sr_core.dll" ) == "core 0.2.0" &&
 			     text_of( boot::staged_folder( folder ) + "/mods/livesplit/mod.json" ) == "livesplit 0.2.0";
 			const std::size_t asked = host.m_requests;
-			ok                      = ok && check( data.path( ), day, result ) && result.m_state == update_state_t::staged && !result.m_staged_now && !result.m_notify && host.m_requests == asked + 1 &&
-			     UpdateCheck::about_line( result, true ) == "Version 0.2.0 is downloaded: it installs the next time you start.";
+			ok = ok && check( data.path( ), day, result ) && result.m_state == update_state_t::staged &&
+			     !result.m_staged_now && !result.m_notify && host.m_requests == asked + 1 &&
+			     UpdateCheck::about_line( result, true ) ==
+			         "Version 0.2.0 is downloaded: it installs the next time you start.";
 
 			// with installing off it is only announced.
 			TempFolder      off_data{ "update_stage_off" };
 			check_options_t off = staged_options;
 			off.m_install       = false;
-			ok                  = ok && check( off_data.path( ), off, result ) && result.m_state == update_state_t::newer && result.m_notify && result.m_install_problem.empty( );
+			ok = ok && check( off_data.path( ), off, result ) && result.m_state == update_state_t::newer &&
+			     result.m_notify && result.m_install_problem.empty( );
 			// a staged update no newer than the client is dropped.
 			TempFolder      newer_data{ "update_stage_newer" };
 			check_options_t updated = staged_options;
 			updated.m_current       = "0.2.0";
-			ok                      = ok && check( newer_data.path( ), updated, result ) && result.m_state == update_state_t::current && !boot::staged_version( folder, version );
+			ok = ok && check( newer_data.path( ), updated, result ) && result.m_state == update_state_t::current &&
+			     !boot::staged_version( folder, version );
 
 			// the cancel flag mid-download: nothing staged, and the next
 			// start asks again.
@@ -565,11 +630,13 @@ namespace p2sr::tests {
 			};
 			stopped.m_fetch_context = &cancelling;
 			stopped.m_cancel        = &cancel;
-			ok                      = ok && check( cancel_data.path( ), stopped, result ) && result.m_state == update_state_t::newer && !boot::staged_version( folder, version );
+			ok = ok && check( cancel_data.path( ), stopped, result ) && result.m_state == update_state_t::newer &&
+			     !boot::staged_version( folder, version );
 			cancel.store( false );
 			stopped.m_fetch         = &fake_fetch;
 			stopped.m_fetch_context = &host;
-			ok                      = ok && check( cancel_data.path( ), stopped, result ) && result.m_checked && result.m_state == update_state_t::staged;
+			ok                      = ok && check( cancel_data.path( ), stopped, result ) && result.m_checked &&
+			     result.m_state == update_state_t::staged;
 
 			return ok;
 		}
@@ -597,22 +664,35 @@ namespace p2sr::tests {
 
 			std::string version, problem;
 			// nothing marked staged yet; a development build never installs.
-			bool ok = boot::apply_update( folder, "0.1.0", "p2sr.exe", "p2sr_core.dll", version, problem ) == boot::apply_t::nothing && boot::mark_staged( folder, "0.2.0" ) &&
-			          boot::apply_update( folder, "0.0.0-dev.5+abc", "p2sr.exe", "p2sr_core.dll", version, problem ) == boot::apply_t::nothing && boot::staged_version( folder, version );
+			bool ok = boot::apply_update( folder, "0.1.0", "p2sr.exe", "p2sr_core.dll", version, problem ) ==
+			              boot::apply_t::nothing &&
+			          boot::mark_staged( folder, "0.2.0" ) &&
+			          boot::apply_update( folder, "0.0.0-dev.5+abc", "p2sr.exe", "p2sr_core.dll", version, problem ) ==
+			              boot::apply_t::nothing &&
+			          boot::staged_version( folder, version );
 
-			ok = ok && boot::apply_update( folder, "0.1.0", "p2sr.exe", "p2sr_core.dll", version, problem ) == boot::apply_t::applied && version == "0.2.0" &&
-			     text_of( folder + "/p2sr.exe" ) == "boot 0.2.0" && text_of( folder + "/p2sr_core.dll" ) == "core 0.2.0" && text_of( folder + "/ui/menu.rml" ) == "menu 0.2.0" &&
-			     !exists( folder + "/ui/old.rml" ) && text_of( folder + "/mods/livesplit/mod.json" ) == "livesplit 0.2.0" && text_of( folder + "/mods/mine/mod.json" ) == "a player's mod" &&
-			     text_of( folder + "/Uninstall.cmd" ) == "uninstall" && !exists( folder + "/Install.cmd" ) && !boot::staged_version( folder, version ) &&
-			     !exists( boot::update_folder( folder ) + "/backup" ) && !exists( boot::update_folder( folder ) + "/applying.txt" );
+			ok = ok &&
+			     boot::apply_update( folder, "0.1.0", "p2sr.exe", "p2sr_core.dll", version, problem ) ==
+			         boot::apply_t::applied &&
+			     version == "0.2.0" && text_of( folder + "/p2sr.exe" ) == "boot 0.2.0" &&
+			     text_of( folder + "/p2sr_core.dll" ) == "core 0.2.0" &&
+			     text_of( folder + "/ui/menu.rml" ) == "menu 0.2.0" && !exists( folder + "/ui/old.rml" ) &&
+			     text_of( folder + "/mods/livesplit/mod.json" ) == "livesplit 0.2.0" &&
+			     text_of( folder + "/mods/mine/mod.json" ) == "a player's mod" &&
+			     text_of( folder + "/Uninstall.cmd" ) == "uninstall" && !exists( folder + "/Install.cmd" ) &&
+			     !boot::staged_version( folder, version ) && !exists( boot::update_folder( folder ) + "/backup" ) &&
+			     !exists( boot::update_folder( folder ) + "/applying.txt" );
 
 			boot::update_result_t last;
-			ok = ok && boot::take_update_result( folder, last ) && last.m_version == "0.2.0" && last.m_applied && !boot::take_update_result( folder, last );
+			ok = ok && boot::take_update_result( folder, last ) && last.m_version == "0.2.0" && last.m_applied &&
+			     !boot::take_update_result( folder, last );
 
 			// staged again, but not newer than the client that now runs: dropped.
 			for( const packed_t& file : client_files( "0.2.0" ) )
 				put_file( boot::staged_folder( folder ) + "/" + file.m_path, file.m_data );
-			ok = ok && boot::mark_staged( folder, "0.2.0" ) && boot::apply_update( folder, "0.2.0", "p2sr.exe", "p2sr_core.dll", version, problem ) == boot::apply_t::nothing &&
+			ok = ok && boot::mark_staged( folder, "0.2.0" ) &&
+			     boot::apply_update( folder, "0.2.0", "p2sr.exe", "p2sr_core.dll", version, problem ) ==
+			         boot::apply_t::nothing &&
 			     !boot::staged_version( folder, version );
 
 			// the core's side: the boot's outcome reaches the About line and the toast.
@@ -625,7 +705,8 @@ namespace p2sr::tests {
 			installing.m_package       = &windows_package;
 			write_file( boot::update_folder( folder ) + "/result.txt", "0.2.0\napplied\n\n" );
 			check_result_t result;
-			ok = ok && check( data.path( ), installing, result ) && result.m_updated && result.m_state == update_state_t::current &&
+			ok = ok && check( data.path( ), installing, result ) && result.m_updated &&
+			     result.m_state == update_state_t::current &&
 			     UpdateCheck::about_line( result, true ) == "Updated to this version. It is the latest.";
 
 			return ok;
@@ -647,14 +728,20 @@ namespace p2sr::tests {
 
 			std::string version, problem;
 			bool        ok = boot::mark_staged( folder, "0.2.0" ) &&
-			          boot::apply_update( folder, "0.1.0", "p2sr.exe", "p2sr_core.dll", version, problem ) == boot::apply_t::failed && !problem.empty( );
-			ok = ok && text_of( folder + "/p2sr.exe" ) == "boot 0.1.0" && text_of( folder + "/p2sr_core.dll" ) == "core 0.1.0" &&
-			     text_of( folder + "/mods/livesplit/mod.json" ) == "livesplit 0.1.0" && text_of( folder + "/ui/menu.rml" ) == "menu 0.1.0" &&
-			     text_of( folder + "/triggers" ) == "not a folder" && boot::staged_version( folder, version ) && version == "0.2.0" &&
-			     text_of( boot::staged_folder( folder ) + "/p2sr.exe" ) == "boot 0.2.0" && text_of( boot::staged_folder( folder ) + "/mods/livesplit/mod.json" ) == "livesplit 0.2.0" &&
+			          boot::apply_update( folder, "0.1.0", "p2sr.exe", "p2sr_core.dll", version, problem ) ==
+			              boot::apply_t::failed &&
+			          !problem.empty( );
+			ok = ok && text_of( folder + "/p2sr.exe" ) == "boot 0.1.0" &&
+			     text_of( folder + "/p2sr_core.dll" ) == "core 0.1.0" &&
+			     text_of( folder + "/mods/livesplit/mod.json" ) == "livesplit 0.1.0" &&
+			     text_of( folder + "/ui/menu.rml" ) == "menu 0.1.0" &&
+			     text_of( folder + "/triggers" ) == "not a folder" && boot::staged_version( folder, version ) &&
+			     version == "0.2.0" && text_of( boot::staged_folder( folder ) + "/p2sr.exe" ) == "boot 0.2.0" &&
+			     text_of( boot::staged_folder( folder ) + "/mods/livesplit/mod.json" ) == "livesplit 0.2.0" &&
 			     !exists( boot::update_folder( folder ) + "/applying.txt" );
 			boot::update_result_t last;
-			ok = ok && boot::take_update_result( folder, last ) && last.m_version == "0.2.0" && !last.m_applied && !last.m_problem.empty( );
+			ok = ok && boot::take_update_result( folder, last ) && last.m_version == "0.2.0" && !last.m_applied &&
+			     !last.m_problem.empty( );
 
 			// a swap cut off after ui went in: the next start puts the old
 			// ui back first. (this client is 0.2.0 by then, so the staged
@@ -662,12 +749,18 @@ namespace p2sr::tests {
 			std::error_code error;
 			std::filesystem::remove( std::filesystem::u8path( folder + "/triggers" ), error );
 			put_file( boot::update_folder( folder ) + "/applying.txt", "1 ui\n0 triggers/base\n" );
-			std::filesystem::create_directories( std::filesystem::u8path( boot::update_folder( folder ) + "/backup" ), error );
-			std::filesystem::rename( std::filesystem::u8path( folder + "/ui" ), std::filesystem::u8path( boot::update_folder( folder ) + "/backup/ui" ), error );
-			std::filesystem::rename( std::filesystem::u8path( boot::staged_folder( folder ) + "/ui" ), std::filesystem::u8path( folder + "/ui" ), error );
+			std::filesystem::create_directories( std::filesystem::u8path( boot::update_folder( folder ) + "/backup" ),
+			                                     error );
+			std::filesystem::rename( std::filesystem::u8path( folder + "/ui" ),
+			                         std::filesystem::u8path( boot::update_folder( folder ) + "/backup/ui" ), error );
+			std::filesystem::rename( std::filesystem::u8path( boot::staged_folder( folder ) + "/ui" ),
+			                         std::filesystem::u8path( folder + "/ui" ), error );
 			ok = ok && !error && text_of( folder + "/ui/menu.rml" ) == "menu 0.2.0" &&
-			     boot::apply_update( folder, "0.2.0", "p2sr.exe", "p2sr_core.dll", version, problem ) == boot::apply_t::nothing && text_of( folder + "/ui/menu.rml" ) == "menu 0.1.0" &&
-			     !exists( boot::update_folder( folder ) + "/applying.txt" ) && !exists( boot::update_folder( folder ) + "/backup" );
+			     boot::apply_update( folder, "0.2.0", "p2sr.exe", "p2sr_core.dll", version, problem ) ==
+			         boot::apply_t::nothing &&
+			     text_of( folder + "/ui/menu.rml" ) == "menu 0.1.0" &&
+			     !exists( boot::update_folder( folder ) + "/applying.txt" ) &&
+			     !exists( boot::update_folder( folder ) + "/backup" );
 
 			// the same cut-off swap at a start that does install: ui back,
 			// then the whole update in.
@@ -675,11 +768,18 @@ namespace p2sr::tests {
 				put_file( boot::staged_folder( folder ) + "/" + file.m_path, file.m_data );
 			ok = ok && boot::mark_staged( folder, "0.2.0" );
 			put_file( boot::update_folder( folder ) + "/applying.txt", "1 ui\n" );
-			std::filesystem::create_directories( std::filesystem::u8path( boot::update_folder( folder ) + "/backup" ), error );
-			std::filesystem::rename( std::filesystem::u8path( folder + "/ui" ), std::filesystem::u8path( boot::update_folder( folder ) + "/backup/ui" ), error );
-			std::filesystem::rename( std::filesystem::u8path( boot::staged_folder( folder ) + "/ui" ), std::filesystem::u8path( folder + "/ui" ), error );
-			ok = ok && !error && boot::apply_update( folder, "0.1.0", "p2sr.exe", "p2sr_core.dll", version, problem ) == boot::apply_t::applied &&
-			     text_of( folder + "/ui/menu.rml" ) == "menu 0.2.0" && text_of( folder + "/p2sr.exe" ) == "boot 0.2.0" && text_of( folder + "/triggers/base/sp.json" ) == "triggers 0.2.0" &&
+			std::filesystem::create_directories( std::filesystem::u8path( boot::update_folder( folder ) + "/backup" ),
+			                                     error );
+			std::filesystem::rename( std::filesystem::u8path( folder + "/ui" ),
+			                         std::filesystem::u8path( boot::update_folder( folder ) + "/backup/ui" ), error );
+			std::filesystem::rename( std::filesystem::u8path( boot::staged_folder( folder ) + "/ui" ),
+			                         std::filesystem::u8path( folder + "/ui" ), error );
+			ok = ok && !error &&
+			     boot::apply_update( folder, "0.1.0", "p2sr.exe", "p2sr_core.dll", version, problem ) ==
+			         boot::apply_t::applied &&
+			     text_of( folder + "/ui/menu.rml" ) == "menu 0.2.0" &&
+			     text_of( folder + "/p2sr.exe" ) == "boot 0.2.0" &&
+			     text_of( folder + "/triggers/base/sp.json" ) == "triggers 0.2.0" &&
 			     !exists( boot::update_folder( folder ) + "/applying.txt" );
 
 			return ok;
@@ -697,15 +797,21 @@ namespace p2sr::tests {
                 return std::filesystem::exists( std::filesystem::u8path( folder.file( name ) ), error );
 			};
 
-			bool ok = write_file( folder.file( "update_check.json" ), R"({ "checked_at": 10, "reached": true, "latest": "0.2.0", "notified": "0.2.0" })" ) &&
-			          write_file( folder.file( "update_releases.json" ), "[]" );
-			ok = ok && check( folder.path( ), options( releases, "0.1.0", 1000 ), result ) && result.m_state == update_state_t::newer && !result.m_notify &&
-			     !exists( "update_check.json" ) && !exists( "update_releases.json" ) && exists( "cache/update_check.json" ) && exists( "cache/update_releases.json" );
+			bool ok =
+			    write_file( folder.file( "update_check.json" ),
+			                R"({ "checked_at": 10, "reached": true, "latest": "0.2.0", "notified": "0.2.0" })" ) &&
+			    write_file( folder.file( "update_releases.json" ), "[]" );
+			ok = ok && check( folder.path( ), options( releases, "0.1.0", 1000 ), result ) &&
+			     result.m_state == update_state_t::newer && !result.m_notify && !exists( "update_check.json" ) &&
+			     !exists( "update_releases.json" ) && exists( "cache/update_check.json" ) &&
+			     exists( "cache/update_releases.json" );
 			// the next start finds nothing to move.
-			ok = ok && check( folder.path( ), options( releases, "0.1.0", 1001 ), result ) && !result.m_notify && !exists( "update_check.json" );
+			ok = ok && check( folder.path( ), options( releases, "0.1.0", 1001 ), result ) && !result.m_notify &&
+			     !exists( "update_check.json" );
 			// a copy an older client wrote beside the cache is dropped, the cache kept.
-			ok = ok && write_file( folder.file( "update_check.json" ), R"({ "notified": "" })" ) && check( folder.path( ), options( releases, "0.1.0", 1002 ), result ) &&
-			     !result.m_notify && !exists( "update_check.json" );
+			ok = ok && write_file( folder.file( "update_check.json" ), R"({ "notified": "" })" ) &&
+			     check( folder.path( ), options( releases, "0.1.0", 1002 ), result ) && !result.m_notify &&
+			     !exists( "update_check.json" );
 			return ok;
 		}
 
@@ -717,20 +823,26 @@ namespace p2sr::tests {
 			releases.m_body = release_body( "v0.2.0" );
 			check_result_t result;
 
-			bool ok = check( folder.path( ), options( releases, "0.1.0", 100000 ), result ) && result.m_checked && result.m_state == update_state_t::newer &&
-			          result.m_notify && result.m_latest == "0.2.0" && result.m_page == "https://github.com/aIIison/client/releases/tag/v0.2.0" && releases.m_requests == 1 &&
-			          releases.m_urls[ 0 ] == releases_url && releases.m_agents[ 0 ] == "P2SR-Client/test";
+			bool ok = check( folder.path( ), options( releases, "0.1.0", 100000 ), result ) && result.m_checked &&
+			          result.m_state == update_state_t::newer && result.m_notify && result.m_latest == "0.2.0" &&
+			          result.m_page == "https://github.com/aIIison/client/releases/tag/v0.2.0" &&
+			          releases.m_requests == 1 && releases.m_urls[ 0 ] == releases_url &&
+			          releases.m_agents[ 0 ] == "P2SR-Client/test";
 
 			// the next start, a second later: asks again, the same answer, and no second toast.
-			ok = ok && check( folder.path( ), options( releases, "0.1.0", 100001 ), result ) && result.m_checked && result.m_state == update_state_t::newer && !result.m_notify &&
-			     result.m_latest == "0.2.0" && releases.m_requests == 2;
+			ok = ok && check( folder.path( ), options( releases, "0.1.0", 100001 ), result ) && result.m_checked &&
+			     result.m_state == update_state_t::newer && !result.m_notify && result.m_latest == "0.2.0" &&
+			     releases.m_requests == 2;
 			// a still newer release toasts again.
 			releases.m_body = release_body( "v0.3.0-rc.1" );
-			ok              = ok && check( folder.path( ), options( releases, "0.1.0", 100002 ), result ) && result.m_checked && result.m_notify && result.m_latest == "0.3.0-rc.1" && releases.m_requests == 3;
+			ok = ok && check( folder.path( ), options( releases, "0.1.0", 100002 ), result ) && result.m_checked &&
+			     result.m_notify && result.m_latest == "0.3.0-rc.1" && releases.m_requests == 3;
 			// a clock set back asks too.
-			ok = ok && check( folder.path( ), options( releases, "0.1.0", 50 ), result ) && result.m_checked && !result.m_notify && releases.m_requests == 4;
+			ok = ok && check( folder.path( ), options( releases, "0.1.0", 50 ), result ) && result.m_checked &&
+			     !result.m_notify && releases.m_requests == 4;
 			// the client updated: the same release is now current.
-			ok = ok && check( folder.path( ), options( releases, "0.3.0-rc.1", 51 ), result ) && result.m_state == update_state_t::current && !result.m_notify && releases.m_requests == 5;
+			ok = ok && check( folder.path( ), options( releases, "0.3.0-rc.1", 51 ), result ) &&
+			     result.m_state == update_state_t::current && !result.m_notify && releases.m_requests == 5;
 
 			return ok;
 		}
@@ -746,23 +858,28 @@ namespace p2sr::tests {
 			releases.m_etag = "\"one\"";
 			check_result_t result;
 
-			bool ok = check( folder.path( ), options( releases, "0.1.0", 1000 ), result ) && result.m_state == update_state_t::newer && result.m_latest == "0.2.0" &&
+			bool ok = check( folder.path( ), options( releases, "0.1.0", 1000 ), result ) &&
+			          result.m_state == update_state_t::newer && result.m_latest == "0.2.0" &&
 			          releases.m_not_modified == 0;
-			ok = ok && check( folder.path( ), options( releases, "0.1.0", 1001 ), result ) && result.m_checked && result.m_state == update_state_t::newer && result.m_latest == "0.2.0" &&
-			     !result.m_notify && releases.m_not_modified == 1 && releases.m_requests == 2;
+			ok = ok && check( folder.path( ), options( releases, "0.1.0", 1001 ), result ) && result.m_checked &&
+			     result.m_state == update_state_t::newer && result.m_latest == "0.2.0" && !result.m_notify &&
+			     releases.m_not_modified == 1 && releases.m_requests == 2;
 
 			// a new release: a new ETag and the new answer.
 			releases.m_body = release_body( "v0.3.0" );
 			releases.m_etag = "\"two\"";
-			ok              = ok && check( folder.path( ), options( releases, "0.1.0", 1002 ), result ) && result.m_latest == "0.3.0" && result.m_notify && releases.m_not_modified == 1;
+			ok              = ok && check( folder.path( ), options( releases, "0.1.0", 1002 ), result ) &&
+			     result.m_latest == "0.3.0" && result.m_notify && releases.m_not_modified == 1;
 
 			// the kept answer gone: asked without the ETag.
 			std::filesystem::remove( std::filesystem::u8path( folder.file( "cache/update_releases.json" ) ) );
-			ok = ok && check( folder.path( ), options( releases, "0.1.0", 1003 ), result ) && result.m_latest == "0.3.0" && releases.m_not_modified == 1 && releases.m_requests == 4;
+			ok = ok && check( folder.path( ), options( releases, "0.1.0", 1003 ), result ) &&
+			     result.m_latest == "0.3.0" && releases.m_not_modified == 1 && releases.m_requests == 4;
 
 			// GitHub's request limit: the last answer stays, the reason says why.
 			releases.m_code = 403;
-			ok              = ok && check( folder.path( ), options( releases, "0.1.0", 1004 ), result ) && result.m_state == update_state_t::newer && result.m_latest == "0.3.0" &&
+			ok              = ok && check( folder.path( ), options( releases, "0.1.0", 1004 ), result ) &&
+			     result.m_state == update_state_t::newer && result.m_latest == "0.3.0" &&
 			     result.m_problem.find( "request limit" ) != std::string::npos;
 
 			return ok;
@@ -777,28 +894,33 @@ namespace p2sr::tests {
 
 			// never reached: unreachable, with the reason for p2sr_status only.
 			releases.m_code = 404;
-			bool ok         = check( folder.path( ), options( releases, "0.1.0", 1000 ), result ) && result.m_checked && result.m_state == update_state_t::unreachable &&
-			          !result.m_notify && result.m_latest.empty( ) && result.m_problem == "http error 404" && releases.m_requests == 1;
-			ok = ok && check( folder.path( ), options( releases, "0.1.0", 2000 ), result ) && result.m_checked && result.m_state == update_state_t::unreachable &&
-			     result.m_problem == "http error 404" && releases.m_requests == 2;
+			bool ok         = check( folder.path( ), options( releases, "0.1.0", 1000 ), result ) && result.m_checked &&
+			          result.m_state == update_state_t::unreachable && !result.m_notify && result.m_latest.empty( ) &&
+			          result.m_problem == "http error 404" && releases.m_requests == 1;
+			ok = ok && check( folder.path( ), options( releases, "0.1.0", 2000 ), result ) && result.m_checked &&
+			     result.m_state == update_state_t::unreachable && result.m_problem == "http error 404" &&
+			     releases.m_requests == 2;
 
 			// reached once, then offline: the cached newer release stays, its toast doesn't repeat.
-			releases.m_code    = 0;
-			releases.m_body    = release_body( "v0.2.0" );
-			ok                 = ok && check( folder.path( ), options( releases, "0.1.0", 3000 ), result ) && result.m_state == update_state_t::newer && result.m_notify;
+			releases.m_code = 0;
+			releases.m_body = release_body( "v0.2.0" );
+			ok              = ok && check( folder.path( ), options( releases, "0.1.0", 3000 ), result ) &&
+			     result.m_state == update_state_t::newer && result.m_notify;
 			releases.m_offline = true;
-			ok                 = ok && check( folder.path( ), options( releases, "0.1.0", 4000 ), result ) && result.m_checked && result.m_state == update_state_t::newer &&
-			     !result.m_notify && result.m_latest == "0.2.0" && !result.m_page.empty( ) && result.m_problem == "network error";
+			ok = ok && check( folder.path( ), options( releases, "0.1.0", 4000 ), result ) && result.m_checked &&
+			     result.m_state == update_state_t::newer && !result.m_notify && result.m_latest == "0.2.0" &&
+			     !result.m_page.empty( ) && result.m_problem == "network error";
 
 			// a development build never asks, whatever the cache says.
 			const std::size_t asked = releases.m_requests;
-			ok                      = ok && check( folder.path( ), options( releases, "0.0.0-dev", 5000 ), result ) && result.m_state == update_state_t::dev && !result.m_checked &&
-			     releases.m_requests == asked;
+			ok                      = ok && check( folder.path( ), options( releases, "0.0.0-dev", 5000 ), result ) &&
+			     result.m_state == update_state_t::dev && !result.m_checked && releases.m_requests == asked;
 
 			// a damaged cache is a first check.
 			write_file( folder.file( "cache/update_check.json" ), "{ broken" );
 			releases.m_offline = false;
-			ok                 = ok && check( folder.path( ), options( releases, "0.1.0", 6000 ), result ) && result.m_checked && result.m_notify;
+			ok = ok && check( folder.path( ), options( releases, "0.1.0", 6000 ), result ) && result.m_checked &&
+			     result.m_notify;
 
 			return ok;
 		}
@@ -818,7 +940,8 @@ namespace p2sr::tests {
 			fake_releases_t          releases;
 			releases.m_body = release_body( "v9.0.0" );
 			std::vector< std::string > lines;
-			if( !screen.install( ) || !about.install( ui, screen, "0.1.0", "" ) || !board.install( config, store, folder.path( ) ) )
+			if( !screen.install( ) || !about.install( ui, screen, "0.1.0", "" ) ||
+			    !board.install( config, store, folder.path( ) ) )
 				return false;
 
 			UpdateCheck::sources_t sources{ };
@@ -833,27 +956,29 @@ namespace p2sr::tests {
 			sources.m_now           = 100000;
 			static std::vector< std::string >* log_lines{ };
 			log_lines     = &lines;
-			sources.m_log = []( void*, const char* line ) {
-				log_lines->emplace_back( line );
-			};
+			sources.m_log = []( void*, const char* line ) { log_lines->emplace_back( line ); };
 
 			UpdateCheck check;
-			bool        ok = check.install( sources ) && check.enabled( ) && std::strcmp( about.update( ), "Checking for updates." ) == 0 &&
+			bool        ok = check.install( sources ) && check.enabled( ) &&
+			          std::strcmp( about.update( ), "Checking for updates." ) == 0 &&
 			          events.listener_count( event_t::frame ) == 1;
 			for( int frame = 0; ok && frame < 500 && !check.done( ); ++frame ) {
 				events.dispatch( frame_event_t{ } );
 				std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
 			}
-			ok = ok && check.done( ) && check.result( ).m_state == update_state_t::newer && std::strcmp( about.update( ), "Version 9.0.0 is out." ) == 0 &&
-			     std::strcmp( about.release_page( ), "https://github.com/aIIison/client/releases/tag/v9.0.0" ) == 0 && events.listener_count( event_t::frame ) == 0 &&
-			     lines.size( ) == 2 && lines[ 1 ] == "[p2sr] update check: toast: Version 9.0.0 is out. Settings > About links to it.";
+			ok = ok && check.done( ) && check.result( ).m_state == update_state_t::newer &&
+			     std::strcmp( about.update( ), "Version 9.0.0 is out." ) == 0 &&
+			     std::strcmp( about.release_page( ), "https://github.com/aIIison/client/releases/tag/v9.0.0" ) == 0 &&
+			     events.listener_count( event_t::frame ) == 0 && lines.size( ) == 2 &&
+			     lines[ 1 ] == "[p2sr] update check: toast: Version 9.0.0 is out. Settings > About links to it.";
 			check.remove( );
 
 			// the setting off: no request, the About line says so.
 			config.set_toggle( config.find( UpdateCheck::setting_name ), false );
 			const std::size_t asked = releases.m_requests;
 			UpdateCheck       off;
-			ok = ok && off.install( sources ) && off.done( ) && !off.enabled( ) && std::strcmp( about.update( ), "Update check is off." ) == 0 && about.release_page( )[ 0 ] == '\0';
+			ok = ok && off.install( sources ) && off.done( ) && !off.enabled( ) &&
+			     std::strcmp( about.update( ), "Update check is off." ) == 0 && about.release_page( )[ 0 ] == '\0';
 			off.remove( );
 
 			// a development build: no request, no listener.
@@ -880,7 +1005,8 @@ namespace p2sr::tests {
 			test_url.m_description = "A test's stub.";
 			test_url.m_type        = setting_type_t::text;
 			UpdateCheck stubbed;
-			ok = ok && releases.m_urls[ 0 ] == releases_url && config.set_text( config.add( test_url ), "http://127.0.0.1:1/releases" ) && stubbed.install( sources );
+			ok = ok && releases.m_urls[ 0 ] == releases_url &&
+			     config.set_text( config.add( test_url ), "http://127.0.0.1:1/releases" ) && stubbed.install( sources );
 			for( int frame = 0; ok && frame < 500 && !stubbed.done( ); ++frame ) {
 				events.dispatch( frame_event_t{ } );
 				std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
@@ -901,25 +1027,33 @@ namespace p2sr::tests {
 			const auto version = []( const release_t* release ) {
 				return release ? release->m_version : std::string{ "none" };
 			};
-			bool ok = parse_offers( "[ " + release_entry( "v0.5.0-beta.2", true ) + ", " + release_entry( "v0.6.0", false, true ) + ", " + release_entry( "v0.4.0" ) + ", " +
-			                            release_entry( "v0.4.0-beta.1", true ) + " ]",
+			bool ok = parse_offers( "[ " + release_entry( "v0.5.0-beta.2", true ) + ", " +
+			                            release_entry( "v0.6.0", false, true ) + ", " + release_entry( "v0.4.0" ) +
+			                            ", " + release_entry( "v0.4.0-beta.1", true ) + " ]",
 			                        &windows_package, offers ) &&
-			          version( offer( offers, false ) ) == "0.4.0" && version( offer( offers, true ) ) == "0.5.0-beta.2" && offer( offers, true )->m_prerelease;
+			          version( offer( offers, false ) ) == "0.4.0" &&
+			          version( offer( offers, true ) ) == "0.5.0-beta.2" && offer( offers, true )->m_prerelease;
 			// a release newer than every pre-release is the offer either way.
-			ok = ok && parse_offers( "[ " + release_entry( "v0.5.0" ) + ", " + release_entry( "v0.5.0-rc.1", true ) + " ]", &windows_package, offers ) &&
+			ok = ok &&
+			     parse_offers( "[ " + release_entry( "v0.5.0" ) + ", " + release_entry( "v0.5.0-rc.1", true ) + " ]",
+			                   &windows_package, offers ) &&
 			     version( offer( offers, false ) ) == "0.5.0" && version( offer( offers, true ) ) == "0.5.0";
 			// only pre-releases: nothing without them; nothing readable at all.
-			ok = ok && parse_offers( "[ " + release_entry( "v0.1.0-beta.1", true ) + " ]", &windows_package, offers ) && !offer( offers, false ) &&
-			     version( offer( offers, true ) ) == "0.1.0-beta.1" && !parse_offers( "[ ]", &windows_package, offers ) && !offer( offers, true );
+			ok = ok && parse_offers( "[ " + release_entry( "v0.1.0-beta.1", true ) + " ]", &windows_package, offers ) &&
+			     !offer( offers, false ) && version( offer( offers, true ) ) == "0.1.0-beta.1" &&
+			     !parse_offers( "[ ]", &windows_package, offers ) && !offer( offers, true );
 
 			// the button's steps, and the About line's.
 			ok = ok && UpdateCheck::install_label( dev_install_t::idle, "0.4.0" ) == "Install 0.4.0" &&
 			     UpdateCheck::install_label( dev_install_t::confirming, "0.4.0" ) == "Confirm install 0.4.0" &&
-			     UpdateCheck::install_label( dev_install_t::installing, "0.4.0" ) == "Downloading 0.4.0" && UpdateCheck::install_label( dev_install_t::idle, "" ).empty( );
+			     UpdateCheck::install_label( dev_install_t::installing, "0.4.0" ) == "Downloading 0.4.0" &&
+			     UpdateCheck::install_label( dev_install_t::idle, "" ).empty( );
 			ok = ok && UpdateCheck::dev_line( "", "", "" ) == "A development build doesn't check for updates." &&
-			     UpdateCheck::dev_line( "0.4.0", "", "" ) == "Version 0.4.0 is downloaded: it replaces this development build the next time you start." &&
+			     UpdateCheck::dev_line( "0.4.0", "", "" ) ==
+			         "Version 0.4.0 is downloaded: it replaces this development build the next time you start." &&
 			     UpdateCheck::dev_line( "0.4.0", "", "p2sr.exe couldn't be moved" ) ==
-			         "Version 0.4.0 couldn't be installed: p2sr.exe couldn't be moved. It tries again the next time you start.";
+			         "Version 0.4.0 couldn't be installed: p2sr.exe couldn't be moved. It tries again the next time "
+			         "you start.";
 
 			return ok;
 		}
@@ -934,18 +1068,24 @@ namespace p2sr::tests {
 
 			std::string version, problem;
 			bool        ok = boot::mark_staged( folder, "0.2.0" ) && !boot::staged_chosen( folder ) &&
-			          boot::apply_update( folder, "0.0.0-dev.7+abc", "p2sr.exe", "p2sr_core.dll", version, problem ) == boot::apply_t::nothing &&
+			          boot::apply_update( folder, "0.0.0-dev.7+abc", "p2sr.exe", "p2sr_core.dll", version, problem ) ==
+			              boot::apply_t::nothing &&
 			          boot::staged_version( folder, version ) && text_of( folder + "/p2sr_core.dll" ) == "core 0.1.0";
-			ok = ok && boot::mark_staged( folder, "0.2.0", true ) && boot::staged_chosen( folder ) && boot::staged_version( folder, version ) && version == "0.2.0" &&
-			     boot::apply_update( folder, "0.0.0-dev.7+abc", "p2sr.exe", "p2sr_core.dll", version, problem ) == boot::apply_t::applied && version == "0.2.0" &&
-			     text_of( folder + "/p2sr_core.dll" ) == "core 0.2.0" && text_of( folder + "/mods/mine/mod.json" ) == "a player's mod" && !boot::staged_version( folder, version );
+			ok = ok && boot::mark_staged( folder, "0.2.0", true ) && boot::staged_chosen( folder ) &&
+			     boot::staged_version( folder, version ) && version == "0.2.0" &&
+			     boot::apply_update( folder, "0.0.0-dev.7+abc", "p2sr.exe", "p2sr_core.dll", version, problem ) ==
+			         boot::apply_t::applied &&
+			     version == "0.2.0" && text_of( folder + "/p2sr_core.dll" ) == "core 0.2.0" &&
+			     text_of( folder + "/mods/mine/mod.json" ) == "a player's mod" &&
+			     !boot::staged_version( folder, version );
 
 			// a chosen mark on a release build: not newer, so dropped.
 			for( const packed_t& file : client_files( "0.1.0" ) )
 				put_file( boot::staged_folder( folder ) + "/" + file.m_path, file.m_data );
 			ok = ok && boot::mark_staged( folder, "0.1.0", true ) &&
-			     boot::apply_update( folder, "0.2.0", "p2sr.exe", "p2sr_core.dll", version, problem ) == boot::apply_t::nothing && !boot::staged_version( folder, version ) &&
-			     text_of( folder + "/p2sr_core.dll" ) == "core 0.2.0";
+			     boot::apply_update( folder, "0.2.0", "p2sr.exe", "p2sr_core.dll", version, problem ) ==
+			         boot::apply_t::nothing &&
+			     !boot::staged_version( folder, version ) && text_of( folder + "/p2sr_core.dll" ) == "core 0.2.0";
 
 			// staged the player's way: checked like an update, marked chosen;
 			// a bad signature or checksum stages nothing and says why.
@@ -968,12 +1108,15 @@ namespace p2sr::tests {
                 offers_t    offers;
                 std::string reason;
                 bool        cancelled = false;
-                return read_offers( chosen, offers, reason ) && offer( offers, false ) && stage_release( chosen, *offer( offers, false ), why, cancelled );
+                return read_offers( chosen, offers, reason ) && offer( offers, false ) &&
+                       stage_release( chosen, *offer( offers, false ), why, cancelled );
 			};
 			const std::string dev_folder{ dev_client.path( ) };
-			ok = ok && !staged_with( bad_sum, problem ) && problem.find( "checksum" ) != std::string::npos && !boot::staged_version( dev_folder, version ) &&
-			     !staged_with( bad_signature, problem ) && problem.find( "signature" ) != std::string::npos && !boot::staged_version( dev_folder, version );
-			ok = ok && staged_with( good, problem ) && boot::staged_version( dev_folder, version ) && version == "0.2.0" && boot::staged_chosen( dev_folder );
+			ok = ok && !staged_with( bad_sum, problem ) && problem.find( "checksum" ) != std::string::npos &&
+			     !boot::staged_version( dev_folder, version ) && !staged_with( bad_signature, problem ) &&
+			     problem.find( "signature" ) != std::string::npos && !boot::staged_version( dev_folder, version );
+			ok = ok && staged_with( good, problem ) && boot::staged_version( dev_folder, version ) &&
+			     version == "0.2.0" && boot::staged_chosen( dev_folder );
 
 			return ok;
 		}
@@ -1032,17 +1175,22 @@ namespace p2sr::tests {
 			};
 
 			UpdateCheck check;
-			bool        ok = check.install( sources ) && check.done( ) && settle( check ) && releases.m_requests == 1 && !exists( folder.path( ) + std::string{ "/update_check.json" } );
+			bool        ok = check.install( sources ) && check.done( ) && settle( check ) && releases.m_requests == 1 &&
+			          !exists( folder.path( ) + std::string{ "/update_check.json" } );
 			// pre-releases on (the default), then off: the offer follows, and
 			// a pending confirm doesn't carry over.
-			ok = ok && offer( *check.offers( ), true )->m_version == "0.3.0-beta.1" && check.press_install( ) && check.install_step( ) == dev_install_t::confirming;
-			ok = ok && config.set_toggle( config.find( UpdateCheck::prereleases_setting ), false ) && check.install_step( ) == dev_install_t::idle;
+			ok = ok && offer( *check.offers( ), true )->m_version == "0.3.0-beta.1" && check.press_install( ) &&
+			     check.install_step( ) == dev_install_t::confirming;
+			ok = ok && config.set_toggle( config.find( UpdateCheck::prereleases_setting ), false ) &&
+			     check.install_step( ) == dev_install_t::idle;
 			// two presses: asked, then downloaded, checked and staged as chosen.
 			std::string version;
-			ok = ok && check.press_install( ) && check.install_step( ) == dev_install_t::confirming && !boot::staged_version( client.path( ), version ) &&
-			     check.press_install( ) && check.install_step( ) == dev_install_t::installing;
+			ok = ok && check.press_install( ) && check.install_step( ) == dev_install_t::confirming &&
+			     !boot::staged_version( client.path( ), version ) && check.press_install( ) &&
+			     check.install_step( ) == dev_install_t::installing;
 			settle( check );
-			ok = ok && check.install_step( ) == dev_install_t::idle && check.staged( ) == "0.2.0" && boot::staged_version( client.path( ), version ) && version == "0.2.0" &&
+			ok = ok && check.install_step( ) == dev_install_t::idle && check.staged( ) == "0.2.0" &&
+			     boot::staged_version( client.path( ), version ) && version == "0.2.0" &&
 			     boot::staged_chosen( client.path( ) ) && !check.press_install( );
 			board.remove( );
 			check.remove( );

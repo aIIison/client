@@ -29,19 +29,22 @@ namespace p2sr {
 
 	present_path_t present_path_of( const D3DPRESENT_PARAMETERS& parameters ) noexcept {
 		present_path_t path{ };
-		path.m_known        = true;
-		path.m_windowed     = parameters.Windowed != FALSE;
-		path.m_width        = clamp16( parameters.BackBufferWidth );
-		path.m_height       = clamp16( parameters.BackBufferHeight );
-		path.m_refresh      = path.m_windowed ? 0 : clamp16( parameters.FullScreen_RefreshRateInHz );
-		path.m_sync         = sync_interval( parameters.PresentationInterval );
-		path.m_back_buffers = static_cast< std::uint8_t >( std::min< std::uint32_t >( parameters.BackBufferCount, 0xff ) );
+		path.m_known    = true;
+		path.m_windowed = parameters.Windowed != FALSE;
+		path.m_width    = clamp16( parameters.BackBufferWidth );
+		path.m_height   = clamp16( parameters.BackBufferHeight );
+		path.m_refresh  = path.m_windowed ? 0 : clamp16( parameters.FullScreen_RefreshRateInHz );
+		path.m_sync     = sync_interval( parameters.PresentationInterval );
+		path.m_back_buffers =
+		    static_cast< std::uint8_t >( std::min< std::uint32_t >( parameters.BackBufferCount, 0xff ) );
 		return path;
 	}
 
 	std::uint64_t pack_present_path( const present_path_t& path ) noexcept {
-		return ( path.m_known ? 1ull : 0ull ) | ( path.m_windowed ? 2ull : 0ull ) | static_cast< std::uint64_t >( path.m_sync & 0x3f ) << 2 |
-		       static_cast< std::uint64_t >( path.m_back_buffers ) << 8 | static_cast< std::uint64_t >( path.m_refresh ) << 16 |
+		return ( path.m_known ? 1ull : 0ull ) | ( path.m_windowed ? 2ull : 0ull ) |
+		       static_cast< std::uint64_t >( path.m_sync & 0x3f ) << 2 |
+		       static_cast< std::uint64_t >( path.m_back_buffers ) << 8 |
+		       static_cast< std::uint64_t >( path.m_refresh ) << 16 |
 		       static_cast< std::uint64_t >( path.m_width ) << 32 | static_cast< std::uint64_t >( path.m_height ) << 48;
 	}
 
@@ -74,13 +77,18 @@ namespace p2sr {
 		if( !path.m_windowed && path.m_refresh )
 			std::snprintf( refresh, sizeof( refresh ), " at %u Hz", static_cast< unsigned >( path.m_refresh ) );
 		// the game never asks DXVK for vsync in a window (#1158 section 2);
-		// mat_vsync acts there through the client's layer (#1175).
-		const char* sync = path.m_sync == 0 ? path.m_windowed ? "no vsync asked (a window never asks for it)" : "vsync off" : "vsync on";
-		std::snprintf( text, size, "%s %ux%u%s, %s, up to %u frames queued in DXVK", path.m_windowed ? borderless ? "borderless window" : "window" : "fullscreen",
-		               static_cast< unsigned >( path.m_width ), static_cast< unsigned >( path.m_height ), refresh, sync, static_cast< unsigned >( dxvk_frame_queue( path ) ) );
+		// mat_vsync acts there through the client's layer.
+		const char* sync = path.m_sync == 0
+		                       ? path.m_windowed ? "no vsync asked (a window never asks for it)" : "vsync off"
+		                       : "vsync on";
+		std::snprintf( text, size, "%s %ux%u%s, %s, up to %u frames queued in DXVK",
+		               path.m_windowed ? borderless ? "borderless window" : "window" : "fullscreen",
+		               static_cast< unsigned >( path.m_width ), static_cast< unsigned >( path.m_height ), refresh, sync,
+		               static_cast< unsigned >( dxvk_frame_queue( path ) ) );
 	}
 
-	void describe_presented_mode( std::int32_t mode, bool window_vsync, bool fifo_possible, char* text, std::size_t size ) noexcept {
+	void describe_presented_mode( std::int32_t mode, bool window_vsync, bool fifo_possible, char* text,
+	                              std::size_t size ) noexcept {
 		if( !text || !size )
 			return;
 		if( mode < 0 ) {
@@ -89,11 +97,14 @@ namespace p2sr {
 		}
 
 		constexpr const char* names[]{ "IMMEDIATE", "MAILBOX", "FIFO", "FIFO_RELAXED" };
-		const char*           name = mode < static_cast< std::int32_t >( std::size( names ) ) ? names[ mode ] : "another mode";
+		const char* name = mode < static_cast< std::int32_t >( std::size( names ) ) ? names[ mode ] : "another mode";
 		if( window_vsync && mode == 2 )
-			std::snprintf( text, size, "presented in %s (mat_vsync in a window, through the client's Vulkan layer)", name );
+			std::snprintf( text, size, "presented in %s (mat_vsync in a window, through the client's Vulkan layer)",
+			               name );
 		else if( window_vsync && !fifo_possible )
-			std::snprintf( text, size, "presented in %s (mat_vsync can't apply in this window: its swapchain can't switch to FIFO)", name );
+			std::snprintf( text, size,
+			               "presented in %s (mat_vsync can't apply in this window: its swapchain can't switch to FIFO)",
+			               name );
 		else
 			std::snprintf( text, size, "presented in %s", name );
 	}

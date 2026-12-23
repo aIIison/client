@@ -17,13 +17,13 @@
 #include <vector>
 
 // the chamber panel beside a chamber list: the challenge mode browser's
-// sidebar, which the pause menu's Select chamber shows too (#491). For the
+// sidebar, which the pause menu's Select chamber shows too. For the
 // chamber a screen highlights it shows its PB and where it comes from, the
 // boards' numbers, two tabs (the runs: the last finished attempts, the
-// attempt stats (#614) and the PB history on one page; and the chamber's board with Watch, Video and
+// attempt stats and the PB history on one page; and the chamber's board with Watch, Video and
 // Compare on its rows, and Practice with this partner for each player of a
-// coop run, #1100), and
-// under them the run settings, always in view (#876): Compare against (one
+// coop run), and
+// under them the run settings, always in view: Compare against (one
 // click for vs PB or vs WR, the dropdown for the rest) and three feature
 // toggles. The keyboard reaches all of it (key): Tab walks a focus through
 // the board's rows and the run settings. Its markup is the
@@ -33,7 +33,7 @@
 // screen picks a chamber or the boards answer. Everything on the game thread.
 namespace p2sr::cm {
 	// whether practice can start with a coop board run's player as the
-	// recorded partner (#1100): the client knows which robot they played,
+	// recorded partner: the client knows which robot they played,
 	// waits for a download of their demo to say, or can't tell.
 	enum class partner_ready_t : std::int32_t {
 		ready,
@@ -51,7 +51,7 @@ namespace p2sr::cm {
 		bool ( *m_practice )( void* context, const char* map );
 		// a coop session with a partner runs (coop_partner_ready); null never.
 		// without one, Play and Practice on a coop chamber open the coop
-		// lobby instead (m_coop_lobby), never single player (#168).
+		// lobby instead (m_coop_lobby), never single player.
 		bool ( *m_partner )( void* context );
 		// play the chamber's PB demo; null hides the button.
 		bool ( *m_watch )( void* context, const char* map );
@@ -70,7 +70,7 @@ namespace p2sr::cm {
 		bool ( *m_watch_run )( void* context, const char* map, std::int32_t row, std::int32_t runner );
 		bool ( *m_watch_video )( void* context, const char* map, std::int32_t row, std::int32_t runner );
 		void ( *m_cancel_download )( void* context );
-		// Compare against this run on a place of that board (#304): the
+		// Compare against this run on a place of that board: the
 		// timer's splits compare against that run from now on; false when
 		// it can't. null hides the button.
 		bool ( *m_compare_run )( void* context, const char* map, std::int32_t row );
@@ -80,18 +80,18 @@ namespace p2sr::cm {
 		// the player's board PBs of a chamber, newest first, for the PB
 		// history (boards::Boards::history); null lists the local ones only.
 		std::size_t ( *m_board_history )( void* context, const char* map, pb_record_t* records, std::size_t capacity );
-		// a coop chamber without a partner: open the coop lobby (#143) on it
+		// a coop chamber without a partner: open the coop lobby on it
 		// to invite one, after switching to practice mode for practice.
 		// false or null: the browser only says a partner is needed.
 		bool ( *m_coop_lobby )( void* context, const char* map, bool practice );
 		// a chamber's first board answer is still out (Boards::pending), and
 		// keeping later ones back while the browser lists times
-		// (Boards::hold, #643); null never waits.
+		// (Boards::hold); null never waits.
 		bool ( *m_board_pending )( void* context, const char* map, bool changes );
 		void ( *m_board_hold )( void* context, bool hold );
 		void* m_context;
-		// Practice with this partner on a coop place of the board (#857), for
-		// the player whose demo it is (#1100): m_partner_ready says whether
+		// Practice with this partner on a coop place of the board, for
+		// the player whose demo it is: m_partner_ready says whether
 		// the client knows which robot they played (asking may start a
 		// download of the demo, and the board's revision moves when it
 		// ends); once ready, m_practice_partner makes their run the
@@ -105,9 +105,9 @@ namespace p2sr::cm {
 		// their pictures in the board's rows; null shows no badges.
 		bool ( *m_friend_ids )( void* context, std::vector< std::uint64_t >& ids ){ };
 		// a runner's Steam picture (MatchLobby::avatar), for the board's
-		// rows (#1091); null leaves the neutral squares.
+		// rows; null leaves the neutral squares.
 		avatar_status_t ( *m_avatar )( void* context, std::uint64_t id, avatar_t& out ){ };
-		// Play switches to Run mode first, whatever the mode was (#1485),
+		// Play switches to Run mode first, whatever the mode was,
 		// through the client's mode switch; null keeps the mode.
 		void ( *m_run_mode )( void* context ){ };
 	};
@@ -126,7 +126,7 @@ namespace p2sr::cm {
 		board,
 	};
 
-	// where the panel's keyboard focus is (#876), bound as panel_focus: none
+	// where the panel's keyboard focus is, bound as panel_focus: none
 	// (the screen's list has the keys), the run settings, or a board row,
 	// board_row and up (board_row + the row's place on the board, which the
 	// list scrolls into view).
@@ -146,9 +146,9 @@ namespace p2sr::cm {
 		watch,             // the first runner's demo
 		watch_partner,     // a coop run's second runner's demo
 		video,             // the first runner's video
-		video_partner,     // a coop run's second runner's video (#1100)
-		practice,          // Practice with this partner: the first runner (#857)
-		practice_partner,  // the same with the second runner (#1100)
+		video_partner,     // a coop run's second runner's video
+		practice,          // Practice with this partner: the first runner
+		practice_partner,  // the same with the second runner
 		count
 	};
 
@@ -167,7 +167,7 @@ namespace p2sr::cm {
 	public:
 		// the config setting that remembers the open tab (on: the board), so
 		// the panel opens on it again. state, not a choice: the '.' keeps it
-		// off the Settings screen (#424).
+		// off the Settings screen.
 		static constexpr const char* board_tab_setting = "cm.board_tab";
 
 		struct sources_t {
@@ -208,12 +208,12 @@ namespace p2sr::cm {
 
 		// the boards' times as the chamber table reads them, so a screen
 		// beside the panel (the pause menu's chamber list) shows the same
-		// WR and gap columns as the CM browser (#1087).
+		// WR and gap columns as the CM browser.
 		board_source_t board( ) const noexcept {
 			return { m_sources.m_actions.m_board, m_sources.m_actions.m_context, m_sources.m_actions.m_board_history };
 		}
 
-		// the panel's keys (#876); true when the key was the panel's. 1 and 2
+		// the panel's keys; true when the key was the panel's. 1 and 2
 		// open the tabs, B switches between the runs and the board, G
 		// toggles the ghost, C switches between vs PB and vs WR, and Tab
 		// (Shift for back) walks the focus through the board's places and the
@@ -245,7 +245,7 @@ namespace p2sr::cm {
 			return m_practice_demo;
 		}
 
-		// My PB and WR (#1097): the board's list scrolls to the player's
+		// My PB and WR: the board's list scrolls to the player's
 		// place or the top.
 		void jump_board( bool wr );
 		// the list scrolled: the row window binds the places from first on.
@@ -325,7 +325,8 @@ namespace p2sr::cm {
 		// whether a board row has a button, and its next one in the row's
 		// order from button (-1 before the first) by step; -1 when none.
 		bool         has_button( const boards::board_row_t& row, board_button_t button ) const noexcept;
-		std::int32_t next_button( const boards::board_row_t& row, std::int32_t button, std::int32_t step ) const noexcept;
+		std::int32_t next_button( const boards::board_row_t& row, std::int32_t button,
+		                          std::int32_t step ) const noexcept;
 		void         press( const boards::board_row_t& row, board_button_t button );
 		bool         start_practice( std::int64_t demo );
 		void         build_stats( );
@@ -352,25 +353,25 @@ namespace p2sr::cm {
 		detail_t                                                          m_detail{ };
 		std::array< bool, static_cast< std::size_t >( toggle_t::count ) > m_toggles{ };
 		std::array< bool, static_cast< std::size_t >( toggle_t::count ) > m_toggles_available{ };
-		bool                                                              m_has_board{ };                    // the Board tab shows
-		bool                                                              m_can_compare{ };                  // its rows have Compare
-		bool                                                              m_can_practice{ };                 // its coop rows have Practice with this partner
-		std::int32_t                                                      m_tab{ };                          // a panel_tab_t
-		setting_id_t                                                      m_tab_setting{ invalid_setting };  // board_tab_setting
-		std::int32_t                                                      m_focus{ -1 };                     // a panel_focus_t
-		std::int32_t                                                      m_board_button{ };                 // a board_button_t, on a focused row
-		bool                                                              m_board_coop{ };                   // the board's runs are coop: its robots' key shows
-		std::int32_t                                                      m_waiting{ };                      // for the boards: 1 the PB history, 2 the numbers too
-		attempts::StatsView                                               m_stats;                           // built only while its tab shows
-		boards::board_panel_t                                             m_panel{ };
-		board_window_t                                                    m_window{ };
-		std::size_t                                                       m_window_count{ 1 };
-		bool                                                              m_fresh{ true };     // the board opens anew: around the player's place
-		std::int64_t                                                      m_practice_demo{ };  // practice_waiting
-		std::vector< std::uint64_t >                                      m_friends;           // sorted; read as the board opens
-		choice_row_t                                                      m_compare{ };
-		std::size_t                                                       m_compare_count{ };  // 1 while the setting exists
-		Dropdown                                                          m_dropdown;
-		AvatarCache                                                       m_avatars;  // the board's runners' pictures, while the board shows
+		bool                                                              m_has_board{ };    // the Board tab shows
+		bool                                                              m_can_compare{ };  // its rows have Compare
+		bool                         m_can_practice{ };                 // its coop rows have Practice with this partner
+		std::int32_t                 m_tab{ };                          // a panel_tab_t
+		setting_id_t                 m_tab_setting{ invalid_setting };  // board_tab_setting
+		std::int32_t                 m_focus{ -1 };                     // a panel_focus_t
+		std::int32_t                 m_board_button{ };                 // a board_button_t, on a focused row
+		bool                         m_board_coop{ };  // the board's runs are coop: its robots' key shows
+		std::int32_t                 m_waiting{ };     // for the boards: 1 the PB history, 2 the numbers too
+		attempts::StatsView          m_stats;          // built only while its tab shows
+		boards::board_panel_t        m_panel{ };
+		board_window_t               m_window{ };
+		std::size_t                  m_window_count{ 1 };
+		bool                         m_fresh{ true };     // the board opens anew: around the player's place
+		std::int64_t                 m_practice_demo{ };  // practice_waiting
+		std::vector< std::uint64_t > m_friends;           // sorted; read as the board opens
+		choice_row_t                 m_compare{ };
+		std::size_t                  m_compare_count{ };  // 1 while the setting exists
+		Dropdown                     m_dropdown;
+		AvatarCache                  m_avatars;  // the board's runners' pictures, while the board shows
 	};
 }

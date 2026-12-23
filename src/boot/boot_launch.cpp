@@ -149,7 +149,8 @@ namespace p2sr::boot {
 
 				std::string text;
 				if( value != '"' ) {
-					while( position < source.size( ) && !blank( source[ position ] ) && source[ position ] != '"' && source[ position ] != '{' && source[ position ] != '}' )
+					while( position < source.size( ) && !blank( source[ position ] ) && source[ position ] != '"' &&
+					       source[ position ] != '{' && source[ position ] != '}' )
 						text += source[ position++ ];
 					tokens.push_back( { token_kind_t::text, text } );
 					continue;
@@ -255,7 +256,8 @@ namespace p2sr::boot {
 		launch_options_t options{ };
 		for( std::size_t index = 0; index < arguments.size( ); ++index ) {
 			const std::string& argument = arguments[ index ];
-			const bool         value    = index + 1 < arguments.size( ) && !arguments[ index + 1 ].empty( ) && arguments[ index + 1 ][ 0 ] != '-' && arguments[ index + 1 ][ 0 ] != '+';
+			const bool         value    = index + 1 < arguments.size( ) && !arguments[ index + 1 ].empty( ) &&
+			                   arguments[ index + 1 ][ 0 ] != '-' && arguments[ index + 1 ][ 0 ] != '+';
 			if( equal_without_case( argument, "-p2sr_safe" ) )
 				options.m_safe = true;
 			else if( equal_without_case( argument, "-p2sr_ui_test" ) )
@@ -322,34 +324,43 @@ namespace p2sr::boot {
 				missing.emplace_back( name );
 		}
 
-		command.insert( command.begin( ) + static_cast< std::ptrdiff_t >( game_index + 1 ), missing.begin( ), missing.end( ) );
+		command.insert( command.begin( ) + static_cast< std::ptrdiff_t >( game_index + 1 ), missing.begin( ),
+		                missing.end( ) );
 	}
 
 	std::vector< std::string > steam_library_folders( const std::string& library_folders ) {
 		std::vector< std::string > folders;
-		walk_vdf( library_folders, []( void* context, int depth, const std::string& key, const std::string& value ) {
-			auto& found = *static_cast< std::vector< std::string >* >( context );
-			// current format: "libraryfolders" { "0" { "path" "..." } };
-			// old format: "LibraryFolders" { "1" "..." }.
-			const bool current = depth == 2 && equal_without_case( key, "path" );
-			const bool old     = depth == 1 && numeric( key );
-			if( ( !current && !old ) || value.empty( ) )
-				return;
+		walk_vdf(
+		    library_folders,
+		    []( void* context, int depth, const std::string& key, const std::string& value ) {
+			    auto& found = *static_cast< std::vector< std::string >* >( context );
+			    // current format: "libraryfolders" { "0" { "path" "..." } };
+			    // old format: "LibraryFolders" { "1" "..." }.
+			    const bool current = depth == 2 && equal_without_case( key, "path" );
+			    const bool old     = depth == 1 && numeric( key );
+			    if( ( !current && !old ) || value.empty( ) )
+				    return;
 
-			for( const std::string& folder : found )
-				if( folder == value )
-					return;
-			found.push_back( value ); }, &folders );
+			    for( const std::string& folder : found )
+				    if( folder == value )
+					    return;
+			    found.push_back( value );
+		    },
+		    &folders );
 
 		return folders;
 	}
 
 	std::string steam_install_dir( const std::string& manifest ) {
 		std::string install_dir;
-		walk_vdf( manifest, []( void* context, int depth, const std::string& key, const std::string& value ) {
-			auto& found = *static_cast< std::string* >( context );
-			if( depth == 1 && found.empty( ) && equal_without_case( key, "installdir" ) )
-				found = value; }, &install_dir );
+		walk_vdf(
+		    manifest,
+		    []( void* context, int depth, const std::string& key, const std::string& value ) {
+			    auto& found = *static_cast< std::string* >( context );
+			    if( depth == 1 && found.empty( ) && equal_without_case( key, "installdir" ) )
+				    found = value;
+		    },
+		    &install_dir );
 
 		return install_dir;
 	}

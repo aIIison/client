@@ -27,8 +27,7 @@ namespace p2sr {
 	}
 
 	const char* coop_role_name( coop_role_t role ) noexcept {
-		return role == coop_role_t::host ? "host" : role == coop_role_t::guest ? "guest"
-		                                                                       : "none";
+		return role == coop_role_t::host ? "host" : role == coop_role_t::guest ? "guest" : "none";
 	}
 
 	const char* coop_link_name( coop_link_t link ) noexcept {
@@ -52,7 +51,8 @@ namespace p2sr {
 		}
 	}
 
-	coop_connection_t read_coop_connection( coop_role_t role, bool splitscreen, sdk::INetChannelInfo* channel ) noexcept {
+	coop_connection_t read_coop_connection( coop_role_t role, bool splitscreen,
+	                                        sdk::INetChannelInfo* channel ) noexcept {
 		if( role == coop_role_t::none )
 			return { };
 
@@ -65,7 +65,8 @@ namespace p2sr {
 		const bool server   = role == coop_role_t::host && !splitscreen;
 		const int  updates  = server ? channel_t::flow_outgoing : channel_t::flow_incoming;
 		const auto infinity = ( std::numeric_limits< float >::max )( );
-		return { link, channel_value( channel->GetAvgLatency( channel_t::flow_outgoing ), infinity ), channel_value( channel->GetAvgLoss( channel_t::flow_incoming ), 1.0f ),
+		return { link, channel_value( channel->GetAvgLatency( channel_t::flow_outgoing ), infinity ),
+		         channel_value( channel->GetAvgLoss( channel_t::flow_incoming ), 1.0f ),
 		         channel_value( channel->GetAvgChoke( updates ), 1.0f ) };
 	}
 
@@ -87,7 +88,8 @@ namespace p2sr {
 
 		// a table's own fields first, then each nested table in order. the
 		// depth bound keeps a malformed table from recursing forever.
-		std::int32_t find_prop( const sdk::recv_table_t* table, const char* part, std::size_t length, std::int32_t depth, const sdk::recv_prop_t** found ) noexcept {
+		std::int32_t find_prop( const sdk::recv_table_t* table, const char* part, std::size_t length,
+		                        std::int32_t depth, const sdk::recv_prop_t** found ) noexcept {
 			if( !table || !table->m_pProps || table->m_nProps <= 0 || depth > 16 )
 				return -1;
 
@@ -215,7 +217,7 @@ namespace p2sr {
 
 	bool CoopLevelTracker::transition( bool timed ) noexcept {
 		// before the resume it's the waiting or joining video of an online
-		// player who spawned without the partner (#827), not the level's end.
+		// player who spawned without the partner, not the level's end.
 		if( !timed || !m_resumed || m_transitioned )
 			return false;
 
@@ -268,7 +270,7 @@ namespace p2sr {
 		if( !parse_coop_protocol( value, protocol ) ) {
 			// only reads that didn't say P2SR since the last that did count
 			// toward the cap: a P2SR guest's reads never run it out, so one
-			// that doesn't parse (cleared, or gone for a moment) is read again (#1379).
+			// that doesn't parse (cleared, or gone for a moment) is read again.
 			++m_setting_reads;
 			if( m_partner == coop_partner_t::p2sr )
 				m_partner = coop_partner_t::stock;

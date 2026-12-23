@@ -18,7 +18,8 @@ namespace p2sr::sdk {
 		// the stock depth selector passes (handle, null, 0) for every light it
 		// culls, so a culled light never samples a depth slot reused this frame.
 		void SetFlashlightDepthTexture( unsigned short handle, void* texture, unsigned char stencil_bit ) {
-			call_virtual< void, unsigned short, void*, unsigned char >( this, set_flashlight_depth_texture_slot, handle, texture, stencil_bit );
+			call_virtual< void, unsigned short, void*, unsigned char >( this, set_flashlight_depth_texture_slot, handle,
+			                                                            texture, stencil_bit );
 		}
 
 		const void* GetFlashlightState( unsigned short handle ) {

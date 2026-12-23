@@ -10,16 +10,19 @@ namespace p2sr {
 		// (x, y, z, w) of matrix times (point, 1).
 		void transform( const view_matrix_t& matrix, float x, float y, float z, float w, float out[ 4 ] ) noexcept {
 			for( int row = 0; row < 4; ++row )
-				out[ row ] = matrix.m[ row ][ 0 ] * x + matrix.m[ row ][ 1 ] * y + matrix.m[ row ][ 2 ] * z + matrix.m[ row ][ 3 ] * w;
+				out[ row ] = matrix.m[ row ][ 0 ] * x + matrix.m[ row ][ 1 ] * y + matrix.m[ row ][ 2 ] * z +
+				             matrix.m[ row ][ 3 ] * w;
 		}
 	}
 
-	bool world_to_screen( const view_matrix_t& matrix, const vector_t& point, float width, float height, float& x, float& y ) noexcept {
+	bool world_to_screen( const view_matrix_t& matrix, const vector_t& point, float width, float height, float& x,
+	                      float& y ) noexcept {
 		float depth;
 		return world_to_screen( matrix, point, width, height, x, y, depth );
 	}
 
-	bool world_to_screen( const view_matrix_t& matrix, const vector_t& point, float width, float height, float& x, float& y, float& depth ) noexcept {
+	bool world_to_screen( const view_matrix_t& matrix, const vector_t& point, float width, float height, float& x,
+	                      float& y, float& depth ) noexcept {
 		float clip[ 4 ];
 		transform( matrix, point.m_x, point.m_y, point.m_z, 1.0f, clip );
 		if( clip[ 3 ] < 0.001f )
@@ -36,7 +39,9 @@ namespace p2sr {
 		// the first two rows are the camera's right and up, scaled by the
 		// projection; their lengths are the focal scales across and up.
 		const auto length = [ & ]( int row ) {
-			return std::sqrt( matrix.m[ row ][ 0 ] * matrix.m[ row ][ 0 ] + matrix.m[ row ][ 1 ] * matrix.m[ row ][ 1 ] + matrix.m[ row ][ 2 ] * matrix.m[ row ][ 2 ] );
+			return std::sqrt( matrix.m[ row ][ 0 ] * matrix.m[ row ][ 0 ] +
+			                  matrix.m[ row ][ 1 ] * matrix.m[ row ][ 1 ] +
+			                  matrix.m[ row ][ 2 ] * matrix.m[ row ][ 2 ] );
 		};
 		return 0.25f * ( length( 0 ) * width + length( 1 ) * height );
 	}
@@ -44,7 +49,8 @@ namespace p2sr {
 	namespace {
 		// clip coordinates on the screen.
 		screen_point_t to_screen( const clip_t& clip, float width, float height ) noexcept {
-			return { ( 0.5f + 0.5f * clip[ 0 ] / clip[ 3 ] ) * width, ( 0.5f - 0.5f * clip[ 1 ] / clip[ 3 ] ) * height, clip[ 3 ] };
+			return { ( 0.5f + 0.5f * clip[ 0 ] / clip[ 3 ] ) * width, ( 0.5f - 0.5f * clip[ 1 ] / clip[ 3 ] ) * height,
+			         clip[ 3 ] };
 		}
 
 		// clip coordinates are linear along a segment: the point between a
@@ -56,8 +62,8 @@ namespace p2sr {
 		}
 	}
 
-	bool segment_to_screen( const view_matrix_t& matrix, const vector_t& from, const vector_t& to, float width, float height, float near, screen_point_t& a,
-	                        screen_point_t& b ) noexcept {
+	bool segment_to_screen( const view_matrix_t& matrix, const vector_t& from, const vector_t& to, float width,
+	                        float height, float near, screen_point_t& a, screen_point_t& b ) noexcept {
 		clip_t start, end;
 		transform( matrix, from.m_x, from.m_y, from.m_z, 1.0f, start );
 		transform( matrix, to.m_x, to.m_y, to.m_z, 1.0f, end );
@@ -79,8 +85,8 @@ namespace p2sr {
 		return true;
 	}
 
-	std::size_t polygon_to_screen( const view_matrix_t& matrix, const vector_t* points, std::size_t count, float width, float height, float near,
-	                               screen_point_t ( &out )[ max_polygon + 1 ] ) noexcept {
+	std::size_t polygon_to_screen( const view_matrix_t& matrix, const vector_t* points, std::size_t count, float width,
+	                               float height, float near, screen_point_t ( &out )[ max_polygon + 1 ] ) noexcept {
 		if( !points || count < 2 || count > max_polygon )
 			return 0;
 
@@ -199,7 +205,8 @@ namespace p2sr {
 		return true;
 	}
 
-	bool screen_ray( const view_matrix_t& matrix, float x, float y, float width, float height, vector_t& origin, vector_t& direction ) noexcept {
+	bool screen_ray( const view_matrix_t& matrix, float x, float y, float width, float height, vector_t& origin,
+	                 vector_t& direction ) noexcept {
 		view_matrix_t inverse;
 		if( width <= 0.0f || height <= 0.0f || !invert( matrix, inverse ) )
 			return false;
@@ -213,10 +220,13 @@ namespace p2sr {
 		if( std::fabs( near_point[ 3 ] ) < 1e-9f || std::fabs( far_point[ 3 ] ) < 1e-9f )
 			return false;
 
-		origin = { near_point[ 0 ] / near_point[ 3 ], near_point[ 1 ] / near_point[ 3 ], near_point[ 2 ] / near_point[ 3 ] };
-		const vector_t far_world{ far_point[ 0 ] / far_point[ 3 ], far_point[ 1 ] / far_point[ 3 ], far_point[ 2 ] / far_point[ 3 ] };
-		direction          = { far_world.m_x - origin.m_x, far_world.m_y - origin.m_y, far_world.m_z - origin.m_z };
-		const float length = std::sqrt( direction.m_x * direction.m_x + direction.m_y * direction.m_y + direction.m_z * direction.m_z );
+		origin = { near_point[ 0 ] / near_point[ 3 ], near_point[ 1 ] / near_point[ 3 ],
+		           near_point[ 2 ] / near_point[ 3 ] };
+		const vector_t far_world{ far_point[ 0 ] / far_point[ 3 ], far_point[ 1 ] / far_point[ 3 ],
+		                          far_point[ 2 ] / far_point[ 3 ] };
+		direction = { far_world.m_x - origin.m_x, far_world.m_y - origin.m_y, far_world.m_z - origin.m_z };
+		const float length =
+		    std::sqrt( direction.m_x * direction.m_x + direction.m_y * direction.m_y + direction.m_z * direction.m_z );
 		if( length < 1e-9f )
 			return false;
 		direction = { direction.m_x / length, direction.m_y / length, direction.m_z / length };

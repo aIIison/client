@@ -3,7 +3,9 @@
 // game's own DXVK-native (bin/linux32/libdxvk_d3d9.so, loaded from the game
 // folder, never copied) and the SDL2 the game uses, from the Steam runtime.
 //
-//   ui_sandbox [document.rml] [--hud [coop | coop-splits | coop-done | coop-long | long | cm | fullgame | practice | demo | nobar | clean | leave | leave-clean | maps | present] | --settings [section] | --menu] [--game <Portal 2 folder>] [--width W] [--height H]
+//   ui_sandbox [document.rml] [--hud [coop | coop-splits | coop-done | coop-long | long | cm | fullgame | practice |
+//   demo | nobar | clean | leave | leave-clean | maps | present] | --settings [section] | --menu] [--game <Portal 2
+//   folder>] [--width W] [--height H]
 //              [--hidden] [--screenshot out.png] [--wait seconds]
 //
 // Without --game, $P2SR_GAME or Steam's default library is used. Run it like
@@ -94,9 +96,11 @@ int main( int count, char** arguments ) {
 		return fail( "couldn't load SDL2 (run through the Steam runtime's run.sh): %s", dlerror( ) );
 
 	sdl_t sdl{ };
-	if( !bind( sdl_library, "SDL_Init", sdl.m_init ) || !bind( sdl_library, "SDL_CreateWindow", sdl.m_create_window ) || !bind( sdl_library, "SDL_DestroyWindow", sdl.m_destroy_window ) ||
-	    !bind( sdl_library, "SDL_PollEvent", sdl.m_poll_event ) || !bind( sdl_library, "SDL_GetWindowSize", sdl.m_get_window_size ) || !bind( sdl_library, "SDL_GetError", sdl.m_get_error ) ||
-	    !bind( sdl_library, "SDL_Quit", sdl.m_quit ) )
+	if( !bind( sdl_library, "SDL_Init", sdl.m_init ) || !bind( sdl_library, "SDL_CreateWindow", sdl.m_create_window ) ||
+	    !bind( sdl_library, "SDL_DestroyWindow", sdl.m_destroy_window ) ||
+	    !bind( sdl_library, "SDL_PollEvent", sdl.m_poll_event ) ||
+	    !bind( sdl_library, "SDL_GetWindowSize", sdl.m_get_window_size ) ||
+	    !bind( sdl_library, "SDL_GetError", sdl.m_get_error ) || !bind( sdl_library, "SDL_Quit", sdl.m_quit ) )
 		return fail( "this SDL2 lacks a function the sandbox needs%s", "" );
 
 	void* dxvk_library = os::load_library( ( bin + "libdxvk_d3d9.so" ).c_str( ) );
@@ -110,8 +114,10 @@ int main( int count, char** arguments ) {
 	if( sdl.m_init( sdl_init_video ) != 0 )
 		return fail( "SDL couldn't start video: %s", sdl.m_get_error( ) );
 
-	const std::uint32_t flags  = sdl_window_vulkan | sdl_window_resizable | ( options.m_hidden ? sdl_window_hidden : sdl_window_shown );
-	void*               window = sdl.m_create_window( "P2SR UI sandbox", sdl_position_centered, sdl_position_centered, options.m_width, options.m_height, flags );
+	const std::uint32_t flags = sdl_window_vulkan | sdl_window_resizable |
+	                            ( options.m_hidden ? sdl_window_hidden : sdl_window_shown );
+	void* window = sdl.m_create_window( "P2SR UI sandbox", sdl_position_centered, sdl_position_centered,
+	                                    options.m_width, options.m_height, flags );
 	if( !window )
 		return fail( "SDL couldn't create a Vulkan window: %s", sdl.m_get_error( ) );
 
@@ -129,7 +135,9 @@ int main( int count, char** arguments ) {
 	parameters.hDeviceWindow        = reinterpret_cast< HWND >( window );
 	parameters.PresentationInterval = D3DPRESENT_INTERVAL_ONE;
 	IDirect3DDevice9* device{ };
-	if( FAILED( direct3d->CreateDevice( D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, parameters.hDeviceWindow, D3DCREATE_HARDWARE_VERTEXPROCESSING | D3DCREATE_FPU_PRESERVE, &parameters, &device ) ) ) {
+	if( FAILED( direct3d->CreateDevice( D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, parameters.hDeviceWindow,
+	                                    D3DCREATE_HARDWARE_VERTEXPROCESSING | D3DCREATE_FPU_PRESERVE, &parameters,
+	                                    &device ) ) ) {
 		direct3d->Release( );
 		return fail( "couldn't create a D3D9 device on DXVK%s", "" );
 	}

@@ -16,5 +16,6 @@ namespace p2sr::ed25519 {
 	signature_t sign( const seed_t& seed, const std::uint8_t* message, std::size_t size ) noexcept;
 
 	// true when signature is key's signature of message.
-	bool check( const signature_t& signature, const public_key_t& key, const std::uint8_t* message, std::size_t size ) noexcept;
+	bool check( const signature_t& signature, const public_key_t& key, const std::uint8_t* message,
+	            std::size_t size ) noexcept;
 }

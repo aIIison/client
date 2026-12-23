@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <vector>
 
-// what the player who recorded a coop demo carried (#914): each object they
+// what the player who recorded a coop demo carried: each object they
 // picked up, when they let go of it and where it went from the pickup until
 // it came to rest, on the server's clock, from the entities in the demo's
 // packets (demo_entities.h). docs/re/coop.md ("What a coop player carries,
@@ -28,7 +28,7 @@ namespace p2sr::demos {
 		// the server's tick of the last packet that moved it before the
 		// pickup; -1 when none did. an object still moving on the world's
 		// clock until then (a dropper's cube falling) isn't where the run
-		// took it when the partner's clock runs ahead (#1026).
+		// took it when the partner's clock runs ahead.
 		std::int32_t m_moved;
 		// where it was in each packet that moved it, from the pickup to the
 		// end, as moments on the server's clock (m_tick): position and
@@ -37,16 +37,16 @@ namespace p2sr::demos {
 		// caught in flight: where it was in each packet that moved it in the
 		// catch_window ticks before the pickup, while it kept moving up to it
 		// (a ball flung across the room on the world's clock, Bridge
-		// Testing's at 1724, #1026). empty for one at rest.
+		// Testing's at 1724). empty for one at rest.
 		std::vector< demo_moment_t > m_coming{ };
-		// its m_iName; empty when it has none (#1032).
+		// its m_iName; empty when it has none.
 		char m_name[ 64 ]{ };
 		// m_path is a guess, not the demo's (recorded_partner::guess_held_path).
 		bool m_guessed{ };
 	};
 
-	// what the other player picked up, as the recording player's demo saw it
-	// (#965): the object, its server class and name (m_iName; empty when it
+	// what the other player picked up, as the recording player's demo saw it:
+	// the object, its server class and name (m_iName; empty when it
 	// has none), and the server's tick of the first packet it is held in and of
 	// the first it isn't; -1 when it never let go.
 	struct taken_t {
@@ -79,6 +79,6 @@ namespace p2sr::demos {
 	// what the other player picked up too, in order, and with objects, where
 	// every cube and ball went, by tick. false when the demo isn't a coop one that
 	// could be read to its end.
-	bool read_carried( const std::uint8_t* bytes, std::size_t size, std::vector< carried_t >& carried, std::vector< taken_t >* others = nullptr,
-	                   std::vector< object_place_t >* objects = nullptr );
+	bool read_carried( const std::uint8_t* bytes, std::size_t size, std::vector< carried_t >& carried,
+	                   std::vector< taken_t >* others = nullptr, std::vector< object_place_t >* objects = nullptr );
 }

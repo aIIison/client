@@ -27,8 +27,7 @@ namespace p2sr::sandbox {
 		int sent_marker{ };
 	}
 
-	SampleChat::SampleChat( Ui& ui )
-	    : m_ui( ui ) {
+	SampleChat::SampleChat( Ui& ui ) : m_ui( ui ) {
 	}
 
 	SampleChat::~SampleChat( ) {
@@ -65,8 +64,10 @@ namespace p2sr::sandbox {
 		m_ui.set_hud_visible( true );
 		if( state == "partner" ) {
 			using partner_sync::wait_t;
-			m_chat.receive( 2, 0, ( std::string{ "Ridley: " } + partner_sync::waits_line( wait_t::contact ) ).c_str( ), this );
-			m_chat.receive( 2, 0, ( std::string{ "Ridley: " } + partner_sync::fell_line( wait_t::blocked ) ).c_str( ), this );
+			m_chat.receive( 2, 0, ( std::string{ "Ridley: " } + partner_sync::waits_line( wait_t::contact ) ).c_str( ),
+			                this );
+			m_chat.receive( 2, 0, ( std::string{ "Ridley: " } + partner_sync::fell_line( wait_t::blocked ) ).c_str( ),
+			                this );
 			return true;
 		}
 		for( const sample_line_t& line : lines )

@@ -10,7 +10,8 @@ namespace p2sr {
 
 	bool LoadHooks::supported( ) noexcept {
 		const game::engine_signatures_t& names = game::portal2_engine_signatures( );
-		return names.engine_vgui_load_started_slot && names.engine_vgui_load_finished_slot && names.engine_vgui_update_progress_slot;
+		return names.engine_vgui_load_started_slot && names.engine_vgui_load_finished_slot &&
+		       names.engine_vgui_update_progress_slot;
 	}
 
 	LoadHooks::~LoadHooks( ) {
@@ -41,7 +42,8 @@ namespace p2sr {
 	}
 
 	bool LoadHooks::add_listener( const load_listener_t& listener ) noexcept {
-		if( m_listener_count >= max_listeners || ( !listener.m_started && !listener.m_progress && !listener.m_finished ) )
+		if( m_listener_count >= max_listeners ||
+		    ( !listener.m_started && !listener.m_progress && !listener.m_finished ) )
 			return false;
 
 		m_listeners[ m_listener_count++ ] = listener;
@@ -60,16 +62,20 @@ namespace p2sr {
 	// the engine's VEngineVGui001 is one object with one vtable, so each
 	// method has one slot to swap.
 	bool LoadHooks::hook( ) noexcept {
-		auto* engine_vgui = frontend::find_interface< sdk::IEngineVGui >( game::portal2_engine_signatures( ).engine_module );
+		auto* engine_vgui =
+		    frontend::find_interface< sdk::IEngineVGui >( game::portal2_engine_signatures( ).engine_module );
 		if( !engine_vgui ) {
 			m_problem = "the engine's VEngineVGui001 wasn't found";
 			return false;
 		}
 
 		m_instance = this;
-		if( !m_started.install( engine_vgui->OnLevelLoadingStartedSlot( ), reinterpret_cast< void* >( &OnLevelLoadingStarted ) ) ||
-		    !m_finished.install( engine_vgui->OnLevelLoadingFinishedSlot( ), reinterpret_cast< void* >( &OnLevelLoadingFinished ) ) ||
-		    !m_progress.install( engine_vgui->UpdateProgressBarSlot( ), reinterpret_cast< void* >( &UpdateProgressBar ) ) ) {
+		if( !m_started.install( engine_vgui->OnLevelLoadingStartedSlot( ),
+		                        reinterpret_cast< void* >( &OnLevelLoadingStarted ) ) ||
+		    !m_finished.install( engine_vgui->OnLevelLoadingFinishedSlot( ),
+		                         reinterpret_cast< void* >( &OnLevelLoadingFinished ) ) ||
+		    !m_progress.install( engine_vgui->UpdateProgressBarSlot( ),
+		                         reinterpret_cast< void* >( &UpdateProgressBar ) ) ) {
 			m_progress.remove( );
 			m_finished.remove( );
 			m_started.remove( );
@@ -90,7 +96,8 @@ namespace p2sr {
 
 	// the listeners see the start before the engine's GameUI opens its
 	// loading dialog for it.
-	void P2SR_THISCALL_HOOK LoadHooks::OnLevelLoadingStarted( void* self P2SR_EDX, const char* level, bool local_server ) {
+	void P2SR_THISCALL_HOOK LoadHooks::OnLevelLoadingStarted( void* self P2SR_EDX, const char* level,
+	                                                          bool local_server ) {
 		LoadHooks* hooks = m_instance;
 		if( hooks ) {
 			hooks->m_loading = true;

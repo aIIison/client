@@ -24,9 +24,13 @@ namespace p2sr {
 		case vendor_nvidia:
 			if( !device.m_low_latency2 )
 				return { latency_path_t::client, "the NVIDIA driver has no VK_NV_low_latency2; update it for Reflex" };
-			return { latency_path_t::client, device.m_present_id ? "the renderer has no timeline semaphores for Reflex" : "the NVIDIA driver has no VK_KHR_present_id for Reflex" };
+			return { latency_path_t::client, device.m_present_id
+			                                     ? "the renderer has no timeline semaphores for Reflex"
+			                                     : "the NVIDIA driver has no VK_KHR_present_id for Reflex" };
 		case vendor_amd:
-			return { latency_path_t::client, "the AMD driver has no VK_AMD_anti_lag; Anti-Lag 2 needs Adrenalin 24.9.1 or later, or Mesa 26.3" };
+			return {
+			    latency_path_t::client,
+			    "the AMD driver has no VK_AMD_anti_lag; Anti-Lag 2 needs Adrenalin 24.9.1 or later, or Mesa 26.3" };
 		case vendor_intel:
 			return { latency_path_t::client, "Intel GPUs have no Vulkan low-latency extension yet" };
 		default:

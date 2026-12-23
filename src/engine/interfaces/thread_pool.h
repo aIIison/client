@@ -33,7 +33,8 @@ namespace p2sr::sdk {
 		}
 
 		int YieldWait( CJob** jobs, int count, bool wait_all, std::uint32_t timeout ) {
-			return call_virtual< int, CJob**, int, bool, std::uint32_t >( this, yield_wait_slot, jobs, count, wait_all, timeout );
+			return call_virtual< int, CJob**, int, bool, std::uint32_t >( this, yield_wait_slot, jobs, count, wait_all,
+			                                                              timeout );
 		}
 
 		void AddJob( CJob* job ) {

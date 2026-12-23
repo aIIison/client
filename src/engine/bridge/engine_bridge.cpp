@@ -39,7 +39,7 @@ namespace p2sr {
 	namespace {
 		// the search path id of the folder demos are recorded into.
 		constexpr const char* demo_path_id{ "P2SR_DEMOS" };
-		// and of the folder run saves are kept in (#393).
+		// and of the folder run saves are kept in.
 		constexpr const char* run_save_path_id{ "P2SR_SAVES" };
 
 		// Portal 2's default cl_forwardspeed and cl_sidespeed, used when the
@@ -47,17 +47,17 @@ namespace p2sr {
 		constexpr float default_move_speed{ 175.0f };
 
 		// the events only the server sees: a coop guest of a stock host
-		// can't fire them (#103).
+		// can't fire them.
 		constexpr bool server_only( event_t event ) noexcept {
-			return event == event_t::player_spawn || event == event_t::cm_timer_start || event == event_t::cm_timer_stop ||
-			       event == event_t::entity_input || event == event_t::portal_placed || event == event_t::cm_flags || event == event_t::crouch_fly;
+			return event == event_t::player_spawn || event == event_t::cm_timer_start ||
+			       event == event_t::cm_timer_stop || event == event_t::entity_input ||
+			       event == event_t::portal_placed || event == event_t::cm_flags || event == event_t::crouch_fly;
 		}
 
 		float normalised_move( float move, const con_var_t* speed ) noexcept {
 			const float maximum = speed && speed->value_float( ) > 0.0f ? speed->value_float( ) : default_move_speed;
 			const float value   = move / maximum;
-			return value > 1.0f ? 1.0f : value < -1.0f ? -1.0f
-			                                           : value;
+			return value > 1.0f ? 1.0f : value < -1.0f ? -1.0f : value;
 		}
 	}
 
@@ -109,9 +109,7 @@ namespace p2sr {
 		m_stop.store( false, std::memory_order_relaxed );
 		set_state( bridge_state_t::waiting );
 		try {
-			m_watcher = std::thread{ [ this ] {
-				watch( );
-			} };
+			m_watcher = std::thread{ [ this ] { watch( ); } };
 		} catch( ... ) {
 			m_instance = nullptr;
 			set_state( bridge_state_t::off );
@@ -132,10 +130,11 @@ namespace p2sr {
 
 		// after the game's shutdown the hooks are already out; never touch a
 		// module that may be unloaded by now.
-		const bool client_loaded = m_signatures && m_signatures->client_module && os::find_module( m_signatures->client_module ) != 0;
+		const bool client_loaded = m_signatures && m_signatures->client_module &&
+		                           os::find_module( m_signatures->client_module ) != 0;
 		if( !m_hooks_removed && client_loaded ) {
 			// the client unloads while the game runs on: a recording ends
-			// here, so the demo stamps sign it before the hooks come out (#1018).
+			// here, so the demo stamps sign it before the hooks come out.
 			stop_recording( );
 			remove_hooks( );
 		}
@@ -169,23 +168,28 @@ namespace p2sr {
 		print( context, line );
 		print_coop_status( print, context );
 		if( m_scene_depth.installed( ) ) {
-			std::snprintf( line, sizeof( line ), "[p2sr]   world overlay  against the scene's depth (%u frames drawn so, %u whole)", m_scene_depth.drawn( ), m_scene_depth.whole( ) );
+			std::snprintf( line, sizeof( line ),
+			               "[p2sr]   world overlay  against the scene's depth (%u frames drawn so, %u whole)",
+			               m_scene_depth.drawn( ), m_scene_depth.whole( ) );
 			print( context, line );
 		}
 		if( const std::uint64_t steam_id = local_steam_id( ) ) {
-			std::snprintf( line, sizeof( line ), "[p2sr]   steam id       %llu", static_cast< unsigned long long >( steam_id ) );
+			std::snprintf( line, sizeof( line ), "[p2sr]   steam id       %llu",
+			               static_cast< unsigned long long >( steam_id ) );
 			print( context, line );
 		}
 
 		if( m_events && state( ) == bridge_state_t::running ) {
 			// one line listing every event that can't fire right now.
-			std::size_t used = static_cast< std::size_t >( std::snprintf( line, sizeof( line ), "[p2sr]   events off    " ) );
-			bool        any{ };
+			std::size_t used =
+			    static_cast< std::size_t >( std::snprintf( line, sizeof( line ), "[p2sr]   events off    " ) );
+			bool any{ };
 			for( std::size_t index = 0; index < event_count && used < sizeof( line ); ++index ) {
 				const auto event = static_cast< event_t >( index );
 				if( event == event_t::mode_changed || m_events->available( event ) )
 					continue;
-				used += static_cast< std::size_t >( std::snprintf( line + used, sizeof( line ) - used, "%s%s", any ? ", " : "", event_name( event ) ) );
+				used += static_cast< std::size_t >(
+				    std::snprintf( line + used, sizeof( line ) - used, "%s%s", any ? ", " : "", event_name( event ) ) );
 				any = true;
 			}
 			if( any )
@@ -227,9 +231,11 @@ namespace p2sr {
 			// the original is published before the slot changes, so the hook
 			// can never find it unset.
 			void** slot = base_client->FrameStageNotifySlot( );
-			m_original_frame_stage_notify.store( reinterpret_cast< frame_stage_notify_fn_t >( *slot ), std::memory_order_release );
+			m_original_frame_stage_notify.store( reinterpret_cast< frame_stage_notify_fn_t >( *slot ),
+			                                     std::memory_order_release );
 			if( !m_frame_stage_notify.install( slot, reinterpret_cast< void* >( &FrameStageNotify ) ) ) {
-				add_problem( "engine bridge: the client's FrameStageNotify couldn't be hooked; every game event is off" );
+				add_problem(
+				    "engine bridge: the client's FrameStageNotify couldn't be hooked; every game event is off" );
 				set_state( bridge_state_t::failed );
 				return;
 			}
@@ -253,33 +259,43 @@ namespace p2sr {
 		m_interfaces.connect( m_modules );
 		m_engine_client = m_interfaces.engine_client( );
 		if( !m_engine_client )
-			add_problem( "engine bridge: no engine client interface; level, frame and demo events and the key bindings are off" );
+			add_problem( "engine bridge: no engine client interface; level, frame and demo events and the key bindings "
+			             "are off" );
 		install_ui_sound( );
 
 		// the signed-in Steam account, for the boards from the main menu on.
 		if( !m_steam_user.connect( m_signatures ? m_signatures->steam_api_module : nullptr ) )
-			add_problem( "engine bridge: the Steam API's user exports weren't found; your Steam ID is known once a map loads" );
+			add_problem(
+			    "engine bridge: the Steam API's user exports weren't found; your Steam ID is known once a map loads" );
 
 		// the video config the game options read; a plain static in the
 		// material system, so finding it once is enough.
 		m_material_system = m_interfaces.material_system( );
 		if( !m_material_system || !m_material_system->GetCurrentConfigForVideoCard( ) )
-			add_problem( "engine bridge: the material system's video config wasn't found; the display mode stays unknown" );
+			add_problem(
+			    "engine bridge: the material system's video config wasn't found; the display mode stays unknown" );
 
 		if( m_commands.connect( m_interfaces.cvar( ) ) ) {
-			m_commands.add( "p2sr_status", "Print the client's state, its features and every problem.", &StatusCommand );
+			m_commands.add( "p2sr_status", "Print the client's state, its features and every problem.",
+			                &StatusCommand );
 			if( m_trace )
-				m_commands.add( "p2sr_trace", "Record frame times; p2sr_trace 0 writes logs/frame_metrics.csv in the user data folder.", &TraceCommand );
+				m_commands.add(
+				    "p2sr_trace",
+				    "Record frame times; p2sr_trace 0 writes logs/frame_metrics.csv in the user data folder.",
+				    &TraceCommand );
 			add_debug_commands( );
-			m_commands.add( "p2sr_challenge_mode", "Start a challenge mode run of a chamber the way the game's challenge mode menu does: p2sr_challenge_mode <map>.",
+			m_commands.add( "p2sr_challenge_mode",
+			                "Start a challenge mode run of a chamber the way the game's challenge mode menu does: "
+			                "p2sr_challenge_mode <map>.",
 			                &ChallengeModeCommand );
 			m_bonus_challenge  = m_commands.find_variable( "sv_bonus_challenge" );
 			m_cheats           = m_commands.find_variable( "sv_cheats" );
 			m_timescale        = m_commands.find_variable( "host_timescale" );
 			m_player_avoidance = m_commands.find_variable( "portal_use_player_avoidance" );
 			if( !m_player_avoidance )
-				add_problem( "engine bridge: portal_use_player_avoidance wasn't found; the robots are taken to block each other" );
-			// the match session's cheat mark follows it (#849, docs/re/coop.md);
+				add_problem( "engine bridge: portal_use_player_avoidance wasn't found; the robots are taken to block "
+				             "each other" );
+			// the match session's cheat mark follows it (docs/re/coop.md);
 			// development-only and hidden, so the console couldn't set it back.
 			m_commands.remove_flags( "sv_cheats_flagged", cvar_flag_development_only | cvar_flag_hidden );
 			m_cheats_flagged = m_commands.find_variable( "sv_cheats_flagged" );
@@ -292,10 +308,10 @@ namespace p2sr {
 			// the coop lobby holds the game's own auto start while it hosts
 			// (frontend/match_lobby.h); development-only, so the console couldn't.
 			m_commands.remove_flags( "ui_lobby_noautostart", cvar_flag_development_only );
-			// the Video page's Portal gun field of view (#248); development-only,
+			// the Video page's Portal gun field of view; development-only,
 			// so the console couldn't set it.
 			m_commands.remove_flags( "cl_viewmodelfov", cvar_flag_development_only );
-			// Solo Co-op's Switch robot key (#401, docs/re/coop.md); development-only,
+			// Solo Co-op's Switch robot key (docs/re/coop.md); development-only,
 			// so the console couldn't. it stays a cheat: sv_cheats still decides.
 			m_commands.remove_flags( "in_forceuser", cvar_flag_development_only );
 			// Slow walk's speeds (game_options/cvar_rows.h): cheats, so
@@ -308,8 +324,8 @@ namespace p2sr {
 			m_second_name   = m_commands.find_variable( "name2" );
 			m_forward_speed = m_commands.find_variable( "cl_forwardspeed" );
 			m_side_speed    = m_commands.find_variable( "cl_sidespeed" );
-			// a test run's config stays out of the player's Steam Cloud (#866,
-			// docs/re/cloud_config.md): the config writer copies each file it
+			// a test run's config stays out of the player's Steam Cloud
+			// (docs/re/cloud_config.md): the config writer copies each file it
 			// writes into remote storage only while cl_cloud_settings' value
 			// has bit 0 set. the value is set directly, as SetValue's change
 			// callback would write it into the player's registry. kept until
@@ -321,25 +337,29 @@ namespace p2sr {
 					cloud->m_parent->m_integer = 0;
 					cloud->m_parent->m_float   = 0.0f;
 				} else {
-					add_problem( "engine bridge: cl_cloud_settings wasn't found; this test run's config may reach the player's Steam Cloud" );
+					add_problem( "engine bridge: cl_cloud_settings wasn't found; this test run's config may reach the "
+					             "player's Steam Cloud" );
 				}
 			}
 		} else {
-			add_problem( "engine bridge: the console couldn't be reached; p2sr_status and p2sr_debug_events are missing" );
+			add_problem(
+			    "engine bridge: the console couldn't be reached; p2sr_status and p2sr_debug_events are missing" );
 		}
-		// the console's output for the client's own console (#276); without
+		// the console's output for the client's own console; without
 		// it that console stays off and the stock one stays.
 		if( !m_console_capture.install( m_interfaces.cvar( ) ) )
-			add_problem( "engine bridge: the console's output can't be captured; the client's console is off and the game's own stays" );
+			add_problem( "engine bridge: the console's output can't be captured; the client's console is off and the "
+			             "game's own stays" );
 
 		if( m_engine_client && m_interfaces.base_client( ) ) {
 			m_hooked[ static_cast< std::size_t >( event_t::frame ) ] = true;
 			install_client( );
 			install_demo_recorder( );
-			// the demo start fix's view of the demo player (#545).
+			// the demo start fix's view of the demo player.
 			const char* problem{ };
 			if( !m_key_releases.install( m_modules ) )
-				add_problem( "engine bridge: the game's input can't be followed; a key with several actions may keep some of them held" );
+				add_problem( "engine bridge: the game's input can't be followed; a key with several actions may keep "
+				             "some of them held" );
 			// installed, it may still name a piece it does without.
 			m_demo_player.install( m_modules, *m_signatures, m_engine_client, problem );
 			if( problem )
@@ -348,32 +368,46 @@ namespace p2sr {
 				add_problem( problem );
 		}
 		install_server( );
-		// what a savestate load keeps held (#1402), read from the client's
+		// what a savestate load keeps held, read from the client's
 		// button commands before install_coop wraps them.
-		auto* const input_system = m_modules.m_input_system ? static_cast< sdk::IInputSystem* >( sdk::InterfaceFactory{ m_modules.m_input_system }.get( sdk::IInputSystem::version ) ) : nullptr;
+		auto* const input_system =
+		    m_modules.m_input_system
+		        ? static_cast< sdk::IInputSystem* >(
+		              sdk::InterfaceFactory{ m_modules.m_input_system }.get( sdk::IInputSystem::version ) )
+		        : nullptr;
 		const char* held_problem{ };
 		m_held_input.find( m_modules, *m_signatures, cvar( ), input_system, held_problem );
 		install_coop( );
 		if( sdk::IBaseClientDLL* base_client = m_interfaces.base_client( ) ) {
 			const char* problem{ };
-			if( !m_player_model.install( m_modules, *m_signatures, base_client->GetAllClasses( ), m_model_info, m_interfaces.model_render( ), m_material_system, problem ) && problem )
+			if( !m_player_model.install( m_modules, *m_signatures, base_client->GetAllClasses( ), m_model_info,
+			                             m_interfaces.model_render( ), m_material_system, problem ) &&
+			    problem )
 				add_problem( problem );
 		}
-		// the world overlay against the scene's depth (#408); without it the
+		// the world overlay against the scene's depth; without it the
 		// UI draws the overlay whole over the picture.
 		if( m_screen_lines && m_signatures ) {
 			const char* problem{ };
-			if( !m_scene_depth.install( m_modules, *m_signatures, m_material_system, m_screen_lines, &SceneFrame, this, problem ) && problem )
+			if( !m_scene_depth.install( m_modules, *m_signatures, m_material_system, m_screen_lines, &SceneFrame, this,
+			                            problem ) &&
+			    problem )
 				add_problem( problem );
 		}
 
 		// instant savestates, when the client hooked the engine as it loaded.
-		if( m_savestates.connect( m_commands, savestates::engine_t{ file_system( ), m_interfaces.base_client( ), m_interfaces.engine_sound( ), input_system,
-		                                                            m_held_input.spans( ), m_held_input.span_count( ) } ) &&
+		if( m_savestates.connect( m_commands,
+		                          savestates::engine_t{ file_system( ), m_interfaces.base_client( ),
+		                                                m_interfaces.engine_sound( ), input_system,
+		                                                m_held_input.spans( ), m_held_input.span_count( ) } ) &&
 		    !savestates::keeps_held_input( ) )
-			add_problem( held_problem ? held_problem : "savestates: the held keys can't be kept through a load; a load lets go of every key" );
-		if( m_savestates.available( ) && !( m_signatures && m_modules.m_engine && m_online_guest.install( m_modules.m_engine, *m_signatures ) ) )
-			add_problem( "savestates: a guest's connection wasn't recognized in this engine; they stay off in online coop" );
+			add_problem( held_problem
+			                 ? held_problem
+			                 : "savestates: the held keys can't be kept through a load; a load lets go of every key" );
+		if( m_savestates.available( ) &&
+		    !( m_signatures && m_modules.m_engine && m_online_guest.install( m_modules.m_engine, *m_signatures ) ) )
+			add_problem(
+			    "savestates: a guest's connection wasn't recognized in this engine; they stay off in online coop" );
 
 		update_availability( );
 		set_state( bridge_state_t::running );
@@ -385,52 +419,70 @@ namespace p2sr {
 		// fires client_shutdown, then takes every hook out while the game's
 		// modules are still loaded.
 		sdk::IBaseClientDLL* base_client = m_interfaces.base_client( );
-		m_original_client_shutdown.store( reinterpret_cast< client_void_fn_t >( *base_client->ShutdownSlot( ) ), std::memory_order_release );
+		m_original_client_shutdown.store( reinterpret_cast< client_void_fn_t >( *base_client->ShutdownSlot( ) ),
+		                                  std::memory_order_release );
 		if( m_client_shutdown.install( base_client->ShutdownSlot( ), reinterpret_cast< void* >( &ClientShutdown ) ) )
 			m_hooked[ static_cast< std::size_t >( event_t::client_shutdown ) ] = true;
 		else
-			add_problem( "engine bridge: the client's Shutdown couldn't be hooked; hooks stay in at quit and client_shutdown is off" );
+			add_problem( "engine bridge: the client's Shutdown couldn't be hooked; hooks stay in at quit and "
+			             "client_shutdown is off" );
 
-		m_original_level_init_post_entity.store( reinterpret_cast< client_void_fn_t >( *base_client->LevelInitPostEntitySlot( ) ), std::memory_order_release );
-		m_original_level_shutdown.store( reinterpret_cast< client_void_fn_t >( *base_client->LevelShutdownSlot( ) ), std::memory_order_release );
-		const bool level_init = m_level_init_post_entity.install( base_client->LevelInitPostEntitySlot( ), reinterpret_cast< void* >( &LevelInitPostEntity ) );
-		const bool level_end  = m_level_shutdown.install( base_client->LevelShutdownSlot( ), reinterpret_cast< void* >( &LevelShutdown ) );
+		m_original_level_init_post_entity.store(
+		    reinterpret_cast< client_void_fn_t >( *base_client->LevelInitPostEntitySlot( ) ),
+		    std::memory_order_release );
+		m_original_level_shutdown.store( reinterpret_cast< client_void_fn_t >( *base_client->LevelShutdownSlot( ) ),
+		                                 std::memory_order_release );
+		const bool level_init = m_level_init_post_entity.install( base_client->LevelInitPostEntitySlot( ),
+		                                                          reinterpret_cast< void* >( &LevelInitPostEntity ) );
+		const bool level_end  = m_level_shutdown.install( base_client->LevelShutdownSlot( ),
+		                                                  reinterpret_cast< void* >( &LevelShutdown ) );
 		if( level_init && level_end ) {
-			for( const event_t event : { event_t::map_loaded, event_t::level_start, event_t::level_end, event_t::restart } )
+			for( const event_t event :
+			     { event_t::map_loaded, event_t::level_start, event_t::level_end, event_t::restart } )
 				m_hooked[ static_cast< std::size_t >( event ) ] = true;
 		} else {
 			m_level_init_post_entity.remove( );
 			m_level_shutdown.remove( );
-			add_problem( "engine bridge: the client's level hooks failed; map_loaded, level_start, level_end and restart are off" );
+			add_problem( "engine bridge: the client's level hooks failed; map_loaded, level_start, level_end and "
+			             "restart are off" );
 		}
 
 		// the client's own globals give the tick on a coop guest. the
 		// signature must be the HudUpdate the client's vtable points to.
 		const Address hud_update = m_modules.m_client.find( m_signatures->client_hud_update );
 		if( hud_update && hud_update == base_client->HudUpdateAddress( ) )
-			m_client_globals = hud_update.operand< sdk::client_globals_t** >( m_signatures->xref_client_hud_update_globals );
+			m_client_globals =
+			    hud_update.operand< sdk::client_globals_t** >( m_signatures->xref_client_hud_update_globals );
 		else
 			add_problem( "engine bridge: the client's globals weren't found; the tick on a coop guest stays 0" );
 
-		// the stock crosshair's ShouldDraw (#957): its answer, each time the
+		// the stock crosshair's ShouldDraw: its answer, each time the
 		// HUD asks, says whether the game draws its crosshair.
-		const Address should_draw = m_signatures->crosshair_should_draw ? m_modules.m_client.find( m_signatures->crosshair_should_draw ) : Address{ };
+		const Address should_draw = m_signatures->crosshair_should_draw
+		                                ? m_modules.m_client.find( m_signatures->crosshair_should_draw )
+		                                : Address{ };
 		void**        draw_slot   = should_draw ? m_modules.m_client.unique_slot( should_draw ) : nullptr;
 		if( draw_slot )
-			m_original_crosshair_should_draw.store( reinterpret_cast< should_draw_fn_t >( *draw_slot ), std::memory_order_release );
-		if( !draw_slot || !m_crosshair_should_draw.install( draw_slot, reinterpret_cast< void* >( &CrosshairShouldDraw ) ) )
-			add_problem( "engine bridge: the stock crosshair's draw check wasn't found; the custom crosshair draws whenever a map is shown" );
+			m_original_crosshair_should_draw.store( reinterpret_cast< should_draw_fn_t >( *draw_slot ),
+			                                        std::memory_order_release );
+		if( !draw_slot ||
+		    !m_crosshair_should_draw.install( draw_slot, reinterpret_cast< void* >( &CrosshairShouldDraw ) ) )
+			add_problem( "engine bridge: the stock crosshair's draw check wasn't found; the custom crosshair draws "
+			             "whenever a map is shown" );
 
 		// the front end's single-player start, which the challenge mode menu
 		// uses. both calls must land in the client module.
-		const Address start_site   = m_modules.m_client.find( m_signatures->start_single_player );
-		const Address ui_game_data = start_site ? start_site.add( m_signatures->xref_start_single_player_ui ).call_target( ) : Address{ };
-		const Address start_play   = start_site ? start_site.add( m_signatures->xref_start_single_player_play ).call_target( ) : Address{ };
+		const Address start_site = m_modules.m_client.find( m_signatures->start_single_player );
+		const Address ui_game_data =
+		    start_site ? start_site.add( m_signatures->xref_start_single_player_ui ).call_target( ) : Address{ };
+		const Address start_play =
+		    start_site ? start_site.add( m_signatures->xref_start_single_player_play ).call_target( ) : Address{ };
 		if( m_modules.m_client.contains( ui_game_data ) && m_modules.m_client.contains( start_play ) ) {
 			m_ui_game_data        = ui_game_data.as< ui_game_data_fn_t >( );
 			m_start_single_player = start_play.as< start_single_player_fn_t >( );
 		} else {
-			add_problem( "engine bridge: the game's single-player start wasn't found; Continue sets sv_bonus_challenge after the level starts instead" );
+			add_problem( "engine bridge: the game's single-player start wasn't found; Continue sets sv_bonus_challenge "
+			             "after the level starts instead" );
 		}
 	}
 
@@ -441,7 +493,7 @@ namespace p2sr {
 		// a session made while a map runs ends with that map: the server's
 		// `map` for it, or the disconnect a map from challenge mode adds,
 		// leaves the map, which ends every match session. the map is left
-		// first, and on_frame starts the chamber at the menu (#343).
+		// first, and on_frame starts the chamber at the menu.
 		if( m_engine_client && m_engine_client->IsConnected( ) ) {
 			if( !m_challenge_start.queue( map ) )
 				return false;
@@ -475,8 +527,10 @@ namespace p2sr {
 		const Address disconnect = m_modules.m_engine.find( m_signatures->client_state_disconnect );
 		// `mov ecx, [imm32]` (8B 0D) on Windows, `mov eax, [imm32]` (A1) on
 		// Linux; either way the operand is the recorder pointer's address.
-		const Address operand  = disconnect ? disconnect.add( m_signatures->xref_client_state_disconnect_demo_recorder ) : Address{ };
-		const bool    loads    = operand && ( operand.operand< std::uint16_t >( -2 ) == 0x0d8b || operand.operand< std::uint8_t >( -1 ) == 0xa1 );
+		const Address operand  = disconnect ? disconnect.add( m_signatures->xref_client_state_disconnect_demo_recorder )
+		                                    : Address{ };
+		const bool    loads    = operand && ( operand.operand< std::uint16_t >( -2 ) == 0x0d8b ||
+                                        operand.operand< std::uint8_t >( -1 ) == 0xa1 );
 		auto*         recorder = loads ? operand.to< Address >( ).to< sdk::CDemoRecorder* >( ) : nullptr;
 		void**        methods  = vmt_of( recorder );
 		if( !methods || !m_modules.m_engine.contains( Address{ methods[ -1 ] } ) ) {
@@ -487,9 +541,12 @@ namespace p2sr {
 		void** start_slot = recorder->StartRecordingSlot( );
 		void** stop_slot  = recorder->StopRecordingSlot( );
 		void** state_slot = recorder->SetSignonStateSlot( );
-		m_original_start_recording.store( reinterpret_cast< start_recording_fn_t >( *start_slot ), std::memory_order_release );
-		m_original_stop_recording.store( reinterpret_cast< stop_recording_fn_t >( *stop_slot ), std::memory_order_release );
-		m_original_set_signon_state.store( reinterpret_cast< set_signon_state_fn_t >( *state_slot ), std::memory_order_release );
+		m_original_start_recording.store( reinterpret_cast< start_recording_fn_t >( *start_slot ),
+		                                  std::memory_order_release );
+		m_original_stop_recording.store( reinterpret_cast< stop_recording_fn_t >( *stop_slot ),
+		                                 std::memory_order_release );
+		m_original_set_signon_state.store( reinterpret_cast< set_signon_state_fn_t >( *state_slot ),
+		                                   std::memory_order_release );
 		if( !m_start_recording.install( start_slot, reinterpret_cast< void* >( &StartRecording ) ) ||
 		    !m_stop_recording.install( stop_slot, reinterpret_cast< void* >( &StopRecording ) ) ||
 		    !m_set_signon_state.install( state_slot, reinterpret_cast< void* >( &SetSignonState ) ) ) {
@@ -504,11 +561,13 @@ namespace p2sr {
 		m_hooked[ static_cast< std::size_t >( event_t::demo_start ) ] = true;
 		m_hooked[ static_cast< std::size_t >( event_t::demo_stop ) ]  = true;
 
-		// custom data for the demo stamps (#583); without it demos are
+		// custom data for the demo stamps; without it demos are
 		// recorded unstamped.
-		if( !m_demo_recorder_data.install( recorder, m_signatures->demo_recorder_record_custom_data_slot, m_interfaces.cvar( ) ) )
-			add_problem( "engine bridge: the demo recorder's custom data isn't known on this OS or couldn't be hooked; demos aren't stamped" );
-		// a relative demo name is recorded into the game folder (#1018).
+		if( !m_demo_recorder_data.install( recorder, m_signatures->demo_recorder_record_custom_data_slot,
+		                                   m_interfaces.cvar( ) ) )
+			add_problem( "engine bridge: the demo recorder's custom data isn't known on this OS or couldn't be hooked; "
+			             "demos aren't stamped" );
+		// a relative demo name is recorded into the game folder.
 		else if( m_engine_client )
 			m_demo_recorder_data.set_game_directory( m_engine_client->GetGameDirectory( ) );
 	}
@@ -565,7 +624,8 @@ namespace p2sr {
 
 	AssetMounts* EngineBridge::asset_mounts( ) {
 		if( !m_asset_mounts.installed( ) && m_signatures && m_game_thread_ready && !m_hooks_removed )
-			m_asset_mounts.install( file_system( ), m_material_system, m_interfaces.cvar( ), m_modules.m_engine, *m_signatures );
+			m_asset_mounts.install( file_system( ), m_material_system, m_interfaces.cvar( ), m_modules.m_engine,
+			                        *m_signatures );
 
 		return m_asset_mounts.installed( ) ? &m_asset_mounts : nullptr;
 	}
@@ -581,7 +641,8 @@ namespace p2sr {
 	bool EngineBridge::redirect_saves( const char* run_saves ) {
 		if( m_save_redirect.installed( ) )
 			return true;
-		if( !run_saves || !run_saves[ 0 ] || std::strlen( run_saves ) >= sizeof( m_run_save_folder ) || !file_system( ) ) {
+		if( !run_saves || !run_saves[ 0 ] || std::strlen( run_saves ) >= sizeof( m_run_save_folder ) ||
+		    !file_system( ) ) {
 			add_problem( "engine bridge: the file system wasn't found; run saves are off" );
 			return false;
 		}
@@ -591,7 +652,8 @@ namespace p2sr {
 		copy_text( m_run_save_folder, run_saves );
 		if( !m_save_redirect.install( m_file_system, *m_signatures, run_saves ) ) {
 			remove_save_search_paths( );
-			add_problem( "engine bridge: the file system's open, size, exists, rename, remove or write couldn't be hooked; run saves are off" );
+			add_problem( "engine bridge: the file system's open, size, exists, rename, remove or write couldn't be "
+			             "hooked; run saves are off" );
 			return false;
 		}
 
@@ -642,9 +704,11 @@ namespace p2sr {
 		return run_command( command );
 	}
 
-	bool EngineBridge::teleport( std::int32_t player, const vector_t* position, const vector_t* angles, const vector_t* velocity ) {
+	bool EngineBridge::teleport( std::int32_t player, const vector_t* position, const vector_t* angles,
+	                             const vector_t* velocity ) {
 		// the server has to run here; a coop guest's partner owns it.
-		if( m_hooks_removed || !m_server_active || m_game_state->m_coop_role == coop_role_t::guest || !m_signatures->base_entity_teleport_slot )
+		if( m_hooks_removed || !m_server_active || m_game_state->m_coop_role == coop_role_t::guest ||
+		    !m_signatures->base_entity_teleport_slot )
 			return false;
 		sdk::CBasePlayer* entity = player_entity( player );
 		if( !entity )
@@ -655,7 +719,8 @@ namespace p2sr {
 	}
 
 	bool EngineBridge::place_player( std::int32_t player, const vector_t& position, const vector_t& velocity ) {
-		if( m_hooks_removed || !m_server_active || m_game_state->m_coop_role == coop_role_t::guest || !m_set_abs_origin || !m_set_abs_velocity )
+		if( m_hooks_removed || !m_server_active || m_game_state->m_coop_role == coop_role_t::guest ||
+		    !m_set_abs_origin || !m_set_abs_velocity )
 			return false;
 		void* entity = player_entity( player );
 		if( !entity )
@@ -666,7 +731,8 @@ namespace p2sr {
 	}
 
 	bool EngineBridge::set_server_global( const char* name, std::int32_t counter ) {
-		if( m_hooks_removed || !m_server_active || m_game_state->m_coop_role == coop_role_t::guest || !m_global_index || !m_global_counter )
+		if( m_hooks_removed || !m_server_active || m_game_state->m_coop_role == coop_role_t::guest || !m_global_index ||
+		    !m_global_counter )
 			return false;
 		const std::int32_t index = m_global_index( name );
 		if( index < 0 )
@@ -695,10 +761,11 @@ namespace p2sr {
 		return true;
 	}
 
-	bool EngineBridge::server_entity_field( std::int32_t index, const char* field, std::int64_t& value ) const noexcept {
+	bool EngineBridge::server_entity_field( std::int32_t index, const char* field,
+	                                        std::int64_t& value ) const noexcept {
 		const sdk::server_globals_t* globals = m_server_globals;
-		if( m_hooks_removed || !m_server_active || !globals || m_game_state->m_coop_role == coop_role_t::guest || !field || !m_signatures ||
-		    m_signatures->base_entity_get_data_desc_map_slot == 0 )
+		if( m_hooks_removed || !m_server_active || !globals || m_game_state->m_coop_role == coop_role_t::guest ||
+		    !field || !m_signatures || m_signatures->base_entity_get_data_desc_map_slot == 0 )
 			return false;
 		sdk::CBaseEntity* entity = sdk::edict_entity( *globals, index );
 		if( !entity )
@@ -706,19 +773,24 @@ namespace p2sr {
 
 		sdk::field_type_t type{ };
 		std::ptrdiff_t    offset{ };
-		if( !m_entity_fields.find( entity->GetDataDescMap( ), field, type, offset ) || !entity_field_value( entity, type, offset, value ) )
+		if( !m_entity_fields.find( entity->GetDataDescMap( ), field, type, offset ) ||
+		    !entity_field_value( entity, type, offset, value ) )
 			return false;
 		// a handle outlives its entity, and the entity's index may be another's by now.
-		if( type == sdk::field_type_t::ehandle_type && value >= 0 && m_signatures->handle_entity_get_ref_ehandle_slot != 0 ) {
+		if( type == sdk::field_type_t::ehandle_type && value >= 0 &&
+		    m_signatures->handle_entity_get_ref_ehandle_slot != 0 ) {
 			sdk::CBaseEntity* const named = sdk::edict_entity( *globals, static_cast< std::int32_t >( value ) );
-			if( !named || reinterpret_cast< sdk::IHandleEntity* >( named )->GetRefEHandle( ) != *reinterpret_cast< const std::uint32_t* >( reinterpret_cast< const std::uint8_t* >( entity ) + offset ) )
+			if( !named || reinterpret_cast< sdk::IHandleEntity* >( named )->GetRefEHandle( ) !=
+			                  *reinterpret_cast< const std::uint32_t* >(
+			                      reinterpret_cast< const std::uint8_t* >( entity ) + offset ) )
 				value = -1;
 		}
 		return true;
 	}
 
 	bool EngineBridge::paint_at( const vector_t& place, std::int32_t& power ) const noexcept {
-		if( m_hooks_removed || !m_server_active || m_game_state->m_coop_role == coop_role_t::guest || !m_engine_server || !m_model_info || !m_signatures ||
+		if( m_hooks_removed || !m_server_active || m_game_state->m_coop_role == coop_role_t::guest ||
+		    !m_engine_server || !m_model_info || !m_signatures ||
 		    m_signatures->engine_server_sphere_trace_paint_surface_slot == 0 )
 			return false;
 		// the world's model is the first the map precaches.
@@ -732,7 +804,8 @@ namespace p2sr {
 		constexpr vector_t up{ 0.0f, 0.0f, 1.0f };
 		for( float below = 0.0f; below <= 72.0f; below += step ) {
 			m_paint_colors.m_Size = 0;  // the engine empties it only where it has a paint map
-			m_engine_server->SphereTracePaintSurface( world, { place.m_x, place.m_y, place.m_z - below }, up, radius, m_paint_colors );
+			m_engine_server->SphereTracePaintSurface( world, { place.m_x, place.m_y, place.m_z - below }, up, radius,
+			                                          m_paint_colors );
 			if( m_paint_colors.m_Size <= 0 )
 				continue;
 			// the most texels of a gel, as the player's movement picks it.
@@ -754,17 +827,20 @@ namespace p2sr {
 		return true;
 	}
 
-	bool EngineBridge::sweep( const vector_t& from, const vector_t& to, const vector_t& mins, const vector_t& maxs, const std::int32_t* only, std::size_t count,
-	                          std::int32_t skip, sweep_t& out ) const noexcept {
+	bool EngineBridge::sweep( const vector_t& from, const vector_t& to, const vector_t& mins, const vector_t& maxs,
+	                          const std::int32_t* only, std::size_t count, std::int32_t skip,
+	                          sweep_t& out ) const noexcept {
 		sdk::IEngineTrace* trace = m_interfaces.engine_trace( );
-		if( m_hooks_removed || !m_server_active || m_game_state->m_coop_role == coop_role_t::guest || !trace || !m_signatures ||
-		    m_signatures->engine_trace_trace_ray_slot == 0 || m_signatures->handle_entity_get_ref_ehandle_slot == 0 )
+		if( m_hooks_removed || !m_server_active || m_game_state->m_coop_role == coop_role_t::guest || !trace ||
+		    !m_signatures || m_signatures->engine_trace_trace_ray_slot == 0 ||
+		    m_signatures->handle_entity_get_ref_ehandle_slot == 0 )
 			return false;
 
 		SweepFilter  filter{ only, count, skip };
 		sdk::trace_t met{ };
 		trace->TraceRay( sweep_ray( from, to, mins, maxs ), sdk::mask_player_solid, &filter, met );
-		out = { met.DidHit( ), met.startsolid, met.fraction, met.m_pEnt ? handle_index( met.m_pEnt->GetRefEHandle( ) ) : -1 };
+		out = { met.DidHit( ), met.startsolid, met.fraction,
+		        met.m_pEnt ? handle_index( met.m_pEnt->GetRefEHandle( ) ) : -1 };
 		return true;
 	}
 
@@ -773,7 +849,7 @@ namespace p2sr {
 	}
 
 	// a portal's pair and number, a portal gun's pair and a player's weapon
-	// (#1026, docs/re/portal_placement.md): the fields are found by name in
+	// (docs/re/portal_placement.md): the fields are found by name in
 	// the class's data map, once, on both OSes.
 	void EngineBridge::portal_fields( sdk::CBaseEntity* entity, server_entity_t& found ) const noexcept {
 		const game::engine_signatures_t* names = m_signatures;
@@ -806,16 +882,19 @@ namespace p2sr {
 			gun_fields_t& fields = m_gun_fields;
 			if( !fields.m_looked ) {
 				fields.m_looked  = true;
-				fields.m_linkage = field_offset( entity->GetDataDescMap( ), "m_iPortalLinkageGroupID", sdk::field_type_t::character_type );
+				fields.m_linkage = field_offset( entity->GetDataDescMap( ), "m_iPortalLinkageGroupID",
+				                                 sdk::field_type_t::character_type );
 			}
 			if( fields.m_linkage.known( ) )
 				found.m_linkage = fields.m_linkage.of( entity );
 		}
 	}
 
-	bool EngineBridge::move_entity( std::int32_t index, const vector_t* position, const vector_t* angles, const vector_t* velocity ) {
+	bool EngineBridge::move_entity( std::int32_t index, const vector_t* position, const vector_t* angles,
+	                                const vector_t* velocity ) {
 		const sdk::server_globals_t* globals = m_server_globals;
-		if( m_hooks_removed || !m_server_active || !globals || m_game_state->m_coop_role == coop_role_t::guest || !m_signatures->base_entity_teleport_slot )
+		if( m_hooks_removed || !m_server_active || !globals || m_game_state->m_coop_role == coop_role_t::guest ||
+		    !m_signatures->base_entity_teleport_slot )
 			return false;
 		sdk::CBaseEntity* entity = sdk::edict_entity( *globals, index );
 		if( !entity )
@@ -827,7 +906,7 @@ namespace p2sr {
 
 	screen_frame_t* EngineBridge::SceneFrame( void* context, const screen_view_t& area ) {
 		// one projection a frame, for its first 3D view; in split screen one
-		// per player's view, each into its own part of the screen (#1081).
+		// per player's view, each into its own part of the screen.
 		auto*      bridge       = static_cast< EngineBridge* >( context );
 		const bool split_screen = bridge->m_game_state->m_splitscreen;
 		// in split screen each slot's view centre, for what is drawn per
@@ -835,8 +914,10 @@ namespace p2sr {
 		if( split_screen && bridge->m_engine_client && !bridge->m_hooks_removed ) {
 			int screen_width = 0, screen_height = 0;
 			bridge->m_engine_client->GetScreenSize( screen_width, screen_height );
-			view_centre_t& centre = bridge->m_view_centres[ view_slot( true, bridge->m_engine_client->GetActiveSplitScreenPlayerSlot( ) ) ];
-			if( view_centre( area, static_cast< float >( screen_width ), static_cast< float >( screen_height ), centre.m_x, centre.m_y ) )
+			view_centre_t& centre =
+			    bridge->m_view_centres[ view_slot( true, bridge->m_engine_client->GetActiveSplitScreenPlayerSlot( ) ) ];
+			if( view_centre( area, static_cast< float >( screen_width ), static_cast< float >( screen_height ),
+			                 centre.m_x, centre.m_y ) )
 				centre.m_frame = bridge->m_frame;
 		}
 		if( !bridge->m_world_draw.busy( ) || !bridge->m_screen_lines )
@@ -864,14 +945,16 @@ namespace p2sr {
 			return nullptr;
 
 		// the slot whose view this is, so the screen rects kept to a slot
-		// (each robot's portal indicator, #1399) show in their own view.
+		// (each robot's portal indicator) show in their own view.
 		const std::uint8_t slot = view_slot( split_screen, bridge->m_engine_client->GetActiveSplitScreenPlayerSlot( ) );
 		bridge->m_world_draw.set_slot( slot );
 		if( split_screen && bridge->m_scene_view < 2 && bridge->m_logged_slots[ bridge->m_scene_view ] != slot ) {
 			// one line when a view's slot changes; the game tests read it.
 			bridge->m_logged_slots[ bridge->m_scene_view ] = slot;
-			console_detail( "[p2sr] world overlay: view %d draws split-screen slot %d at %.0f,%.0f %.0fx%.0f\n", static_cast< int >( bridge->m_scene_view ), static_cast< int >( slot ),
-			                static_cast< double >( area.m_x ), static_cast< double >( area.m_y ), static_cast< double >( area.m_width ), static_cast< double >( area.m_height ) );
+			console_detail( "[p2sr] world overlay: view %d draws split-screen slot %d at %.0f,%.0f %.0fx%.0f\n",
+			                static_cast< int >( bridge->m_scene_view ), static_cast< int >( slot ),
+			                static_cast< double >( area.m_x ), static_cast< double >( area.m_y ),
+			                static_cast< double >( area.m_width ), static_cast< double >( area.m_height ) );
 		}
 		if( split )
 			bridge->m_world_draw.frame_view( *frame, matrix, area, bridge->m_scene_view, width, height );
@@ -910,7 +993,7 @@ namespace p2sr {
 
 		// marked a UI sound, as the stock menus' sounds are, so the mixer
 		// plays it while the game is paused instead of holding it until
-		// the game resumes (#600). the mark stays on the engine's entry
+		// the game resumes. the mark stays on the engine's entry
 		// for the file.
 		if( m_find_sound ) {
 			if( auto* sfx = static_cast< std::uint8_t* >( m_find_sound( file ) ) )
@@ -928,18 +1011,22 @@ namespace p2sr {
 		// the signature must match the EmitAmbientSound the interface's
 		// vtable points to, and its call must land in the engine.
 		const Address ambient = sound->EmitAmbientSoundAddress( );
-		const Address find    = m_modules.m_engine.matches( ambient, m_signatures->emit_ambient_sound ) ? ambient.add( m_signatures->xref_emit_ambient_sound_find ).call_target( ) : Address{ };
+		const Address find    = m_modules.m_engine.matches( ambient, m_signatures->emit_ambient_sound )
+		                            ? ambient.add( m_signatures->xref_emit_ambient_sound_find ).call_target( )
+		                            : Address{ };
 		if( m_modules.m_engine.contains( find ) )
 			m_find_sound = find.as< find_sound_fn_t >( );
 		else
-			add_problem( "engine bridge: the engine's UI sound mark wasn't found; a menu sound in the pause menu plays when the game resumes" );
+			add_problem( "engine bridge: the engine's UI sound mark wasn't found; a menu sound in the pause menu plays "
+			             "when the game resumes" );
 	}
 
 	// a demo runs its recording's "+moveleft" and "-moveleft" again as it
-	// plays, so one left between the two holds the button (#334): "-name"
+	// plays, so one left between the two holds the button: "-name"
 	// for every key button lets go of them all (held_buttons.h).
 	void EngineBridge::release_held_buttons( ) {
-		console_detail( "[p2sr] demo playback stopped: let go of %u buttons\n", static_cast< unsigned >( release_buttons( ) ) );
+		console_detail( "[p2sr] demo playback stopped: let go of %u buttons\n",
+		                static_cast< unsigned >( release_buttons( ) ) );
 	}
 
 	std::size_t EngineBridge::release_buttons( ) {
@@ -958,7 +1045,8 @@ namespace p2sr {
 		return released;
 	}
 
-	bool EngineBridge::add_command( const char* name, const char* help, ConsoleCommandRegistry::callback_fn_t callback ) {
+	bool EngineBridge::add_command( const char* name, const char* help,
+	                                ConsoleCommandRegistry::callback_fn_t callback ) {
 		return !m_hooks_removed && m_commands.add( name, help, callback );
 	}
 
@@ -985,7 +1073,8 @@ namespace p2sr {
 	// compares a pointer or two.
 	void P2SR_CDECL EngineBridge::VariableChanged( void* variable, const char*, float ) {
 		EngineBridge* bridge = m_instance;
-		if( !bridge || bridge->m_hooks_removed || !bridge->m_variable_listener || !variable || os::current_thread_id( ) != bridge->m_variable_thread )
+		if( !bridge || bridge->m_hooks_removed || !bridge->m_variable_listener || !variable ||
+		    os::current_thread_id( ) != bridge->m_variable_thread )
 			return;
 
 		bridge->m_variable_listener( bridge->m_variable_context, con_var_t::of( variable ) );
@@ -1018,8 +1107,10 @@ namespace p2sr {
 
 		// a server plugin answers CreateInterface with one of these (Source
 		// SDK 2013, engine/iserverplugin.h); no game module does.
-		const sdk::InterfaceFactory factory{ reinterpret_cast< sdk::create_interface_fn_t >( os::module_export( base, "CreateInterface" ) ) };
-		for( const char* name : { "ISERVERPLUGINCALLBACKS003", "ISERVERPLUGINCALLBACKS002", "ISERVERPLUGINCALLBACKS001" } ) {
+		const sdk::InterfaceFactory factory{
+		    reinterpret_cast< sdk::create_interface_fn_t >( os::module_export( base, "CreateInterface" ) ) };
+		for( const char* name :
+		     { "ISERVERPLUGINCALLBACKS003", "ISERVERPLUGINCALLBACKS002", "ISERVERPLUGINCALLBACKS001" } ) {
 			if( factory.get( name ) )
 				return true;
 		}
@@ -1047,12 +1138,14 @@ namespace p2sr {
 		auto*                       player_info = factory ? factory.get< sdk::IPlayerInfoManager >( ) : nullptr;
 		m_server_globals                        = player_info ? player_info->GetGlobalVars( ) : nullptr;
 		if( !game_dll || !m_server_globals ) {
-			add_problem( "engine bridge: the server module or its interfaces weren't found; every server event is off" );
+			add_problem(
+			    "engine bridge: the server module or its interfaces weren't found; every server event is off" );
 			return;
 		}
 
 		// once per server tick: players, spawns and the challenge mode timer.
-		m_original_game_frame.store( reinterpret_cast< game_frame_fn_t >( *game_dll->GameFrameSlot( ) ), std::memory_order_release );
+		m_original_game_frame.store( reinterpret_cast< game_frame_fn_t >( *game_dll->GameFrameSlot( ) ),
+		                             std::memory_order_release );
 		if( !m_game_frame.install( game_dll->GameFrameSlot( ), reinterpret_cast< void* >( &GameFrame ) ) ) {
 			add_problem( "engine bridge: the server's GameFrame couldn't be hooked; every server event is off" );
 			return;
@@ -1060,48 +1153,69 @@ namespace p2sr {
 		m_hooked[ static_cast< std::size_t >( event_t::player_spawn ) ] = true;
 
 		// the level's start, before its entities spawn: challenge mode for
-		// a coop map's end flags (#841).
-		m_original_level_init.store( reinterpret_cast< level_init_fn_t >( *game_dll->LevelInitSlot( ) ), std::memory_order_release );
+		// a coop map's end flags.
+		m_original_level_init.store( reinterpret_cast< level_init_fn_t >( *game_dll->LevelInitSlot( ) ),
+		                             std::memory_order_release );
 		if( !m_level_init.install( game_dll->LevelInitSlot( ), reinterpret_cast< void* >( &LevelInit ) ) )
-			add_problem( "engine bridge: the server's LevelInit couldn't be hooked; a coop map started in challenge mode has no end flags" );
+			add_problem( "engine bridge: the server's LevelInit couldn't be hooked; a coop map started in challenge "
+			             "mode has no end flags" );
 
 		// entity inputs: AcceptInput is shared by every entity class. the
 		// detours install on the game thread, the only one that runs these
 		// functions, so their originals are set before any call reaches them.
 		const Address accept_input = server.find( m_signatures->accept_input );
 		const bool    by_pointer   = m_signatures->accept_input_variant_by_pointer;
-		void*         hook         = by_pointer ? reinterpret_cast< void* >( &AcceptInputPointer ) : reinterpret_cast< void* >( &AcceptInput );
-		if( accept_input && m_accept_input.install( accept_input.as< void* >( ), m_signatures->accept_input_prologue, hook ) ) {
+		void*         hook         = by_pointer ? reinterpret_cast< void* >( &AcceptInputPointer )
+		                                        : reinterpret_cast< void* >( &AcceptInput );
+		if( accept_input &&
+		    m_accept_input.install( accept_input.as< void* >( ), m_signatures->accept_input_prologue, hook ) ) {
 			if( by_pointer )
-				m_original_accept_input_pointer.store( reinterpret_cast< accept_input_pointer_fn_t >( m_accept_input.trampoline( ) ), std::memory_order_release );
+				m_original_accept_input_pointer.store(
+				    reinterpret_cast< accept_input_pointer_fn_t >( m_accept_input.trampoline( ) ),
+				    std::memory_order_release );
 			else
-				m_original_accept_input.store( reinterpret_cast< accept_input_fn_t >( m_accept_input.trampoline( ) ), std::memory_order_release );
+				m_original_accept_input.store( reinterpret_cast< accept_input_fn_t >( m_accept_input.trampoline( ) ),
+				                               std::memory_order_release );
 			m_hooked[ static_cast< std::size_t >( event_t::entity_input ) ] = true;
 		} else {
-			add_problem( "engine bridge: the server's AcceptInput wasn't found or couldn't be hooked; entity_input is off" );
+			add_problem(
+			    "engine bridge: the server's AcceptInput wasn't found or couldn't be hooked; entity_input is off" );
 		}
 
 		const Address placement = server.find( m_signatures->portal_placement );
-		if( placement && m_portal_placement.install( placement.as< void* >( ), m_signatures->portal_placement_prologue, reinterpret_cast< void* >( &PortalPlacement ) ) ) {
-			m_original_portal_placement.store( reinterpret_cast< portal_placement_fn_t >( m_portal_placement.trampoline( ) ), std::memory_order_release );
+		if( placement && m_portal_placement.install( placement.as< void* >( ), m_signatures->portal_placement_prologue,
+		                                             reinterpret_cast< void* >( &PortalPlacement ) ) ) {
+			m_original_portal_placement.store(
+			    reinterpret_cast< portal_placement_fn_t >( m_portal_placement.trampoline( ) ),
+			    std::memory_order_release );
 			m_hooked[ static_cast< std::size_t >( event_t::portal_placed ) ] = true;
 		} else {
-			add_problem( "engine bridge: the portal placement wasn't found or couldn't be hooked; portal_placed is off" );
+			add_problem(
+			    "engine bridge: the portal placement wasn't found or couldn't be hooked; portal_placed is off" );
 		}
 
 		const Address coop_start = m_signatures->coop_start ? server.find( m_signatures->coop_start ) : Address{ };
-		if( coop_start && m_coop_start.install( coop_start.as< void* >( ), m_signatures->coop_start_prologue, reinterpret_cast< void* >( &CoopStart ) ) )
-			m_original_coop_start.store( reinterpret_cast< coop_start_fn_t >( m_coop_start.trampoline( ) ), std::memory_order_release );
+		if( coop_start && m_coop_start.install( coop_start.as< void* >( ), m_signatures->coop_start_prologue,
+		                                        reinterpret_cast< void* >( &CoopStart ) ) )
+			m_original_coop_start.store( reinterpret_cast< coop_start_fn_t >( m_coop_start.trampoline( ) ),
+			                             std::memory_order_release );
 		else
-			add_problem( "engine bridge: the game's start of a coop run wasn't found; a map's own timers are behind the recorded partner's run" );
+			add_problem( "engine bridge: the game's start of a coop run wasn't found; a map's own timers are behind "
+			             "the recorded partner's run" );
 
 		// every user command a player sends: without it the input HUD sees
 		// only the last command of each tick.
-		const Address usercmds = m_signatures->player_process_usercmds ? server.find( m_signatures->player_process_usercmds ) : Address{ };
-		if( usercmds && m_process_usercmds.install( usercmds.as< void* >( ), m_signatures->player_process_usercmds_prologue, reinterpret_cast< void* >( &ProcessUsercmds ) ) )
-			m_original_process_usercmds.store( reinterpret_cast< process_usercmds_fn_t >( m_process_usercmds.trampoline( ) ), std::memory_order_release );
+		const Address usercmds =
+		    m_signatures->player_process_usercmds ? server.find( m_signatures->player_process_usercmds ) : Address{ };
+		if( usercmds &&
+		    m_process_usercmds.install( usercmds.as< void* >( ), m_signatures->player_process_usercmds_prologue,
+		                                reinterpret_cast< void* >( &ProcessUsercmds ) ) )
+			m_original_process_usercmds.store(
+			    reinterpret_cast< process_usercmds_fn_t >( m_process_usercmds.trampoline( ) ),
+			    std::memory_order_release );
 		else
-			add_problem( "engine bridge: the server's user command processing wasn't found; the input HUD sees one command per tick" );
+			add_problem( "engine bridge: the server's user command processing wasn't found; the input HUD sees one "
+			             "command per tick" );
 
 		// the end flags: one class overrides the touch handler, so it has
 		// exactly one vtable slot.
@@ -1114,49 +1228,64 @@ namespace p2sr {
 		if( end_slot && m_end_touch.install( end_slot, reinterpret_cast< void* >( &EndNodeTouch ) ) ) {
 			m_hooked[ static_cast< std::size_t >( event_t::cm_flags ) ] = true;
 		} else {
-			add_problem( "engine bridge: the challenge mode end flags weren't found; cm_flags and cm_timer_stop's finish are off" );
+			add_problem( "engine bridge: the challenge mode end flags weren't found; cm_flags and cm_timer_stop's "
+			             "finish are off" );
 		}
 
 		// the challenge mode timer reads the statistic UpdateSecondsTaken writes.
 		const Address seconds = server.find( m_signatures->update_seconds_taken );
-		m_seconds_taken       = seconds ? seconds.operand< std::int32_t >( m_signatures->xref_update_seconds_taken_seconds ) : 0;
+		m_seconds_taken = seconds ? seconds.operand< std::int32_t >( m_signatures->xref_update_seconds_taken_seconds )
+		                          : 0;
 		if( m_seconds_taken.known( ) && m_bonus_challenge && m_end_touch.installed( ) ) {
 			m_hooked[ static_cast< std::size_t >( event_t::cm_timer_start ) ] = true;
 			m_hooked[ static_cast< std::size_t >( event_t::cm_timer_stop ) ]  = true;
 		} else {
-			add_problem( "engine bridge: the challenge mode timer's statistic or sv_bonus_challenge wasn't found; cm_timer_start and cm_timer_stop are off" );
+			add_problem( "engine bridge: the challenge mode timer's statistic or sv_bonus_challenge wasn't found; "
+			             "cm_timer_start and cm_timer_stop are off" );
 		}
 
-		// placing a player every tick (#1120).
-		const Address set_origin   = m_signatures->base_entity_set_abs_origin ? server.find( m_signatures->base_entity_set_abs_origin ) : Address{ };
-		const Address set_velocity = m_signatures->base_entity_set_abs_velocity ? server.find( m_signatures->base_entity_set_abs_velocity ) : Address{ };
+		// placing a player every tick.
+		const Address set_origin   = m_signatures->base_entity_set_abs_origin
+		                                 ? server.find( m_signatures->base_entity_set_abs_origin )
+		                                 : Address{ };
+		const Address set_velocity = m_signatures->base_entity_set_abs_velocity
+		                                 ? server.find( m_signatures->base_entity_set_abs_velocity )
+		                                 : Address{ };
 		if( set_origin && set_velocity ) {
 			m_set_abs_origin   = set_origin.as< set_vector_fn_t >( );
 			m_set_abs_velocity = set_velocity.as< set_vector_fn_t >( );
 		} else {
-			add_problem( "engine bridge: the server's SetAbsOrigin or SetAbsVelocity wasn't found; the recorded partner is placed by teleports" );
+			add_problem( "engine bridge: the server's SetAbsOrigin or SetAbsVelocity wasn't found; the recorded "
+			             "partner is placed by teleports" );
 		}
 
-		// the coop progress reset's dialogue flags (#1343).
-		const Address global_index   = m_signatures->global_entity_get_index ? server.find( m_signatures->global_entity_get_index ) : Address{ };
-		const Address global_counter = m_signatures->global_entity_set_counter ? server.find( m_signatures->global_entity_set_counter ) : Address{ };
+		// the coop progress reset's dialogue flags.
+		const Address global_index =
+		    m_signatures->global_entity_get_index ? server.find( m_signatures->global_entity_get_index ) : Address{ };
+		const Address global_counter = m_signatures->global_entity_set_counter
+		                                   ? server.find( m_signatures->global_entity_set_counter )
+		                                   : Address{ };
 		if( global_index && global_counter ) {
 			m_global_index   = global_index.as< global_index_fn_t >( );
 			m_global_counter = global_counter.as< global_counter_fn_t >( );
 		} else {
-			add_problem( "engine bridge: the server's global states weren't found; the coop progress reset keeps the dialogue flags" );
+			add_problem( "engine bridge: the server's global states weren't found; the coop progress reset keeps the "
+			             "dialogue flags" );
 		}
 
 		// the trigger view's map triggers and the crouch fly read entity
 		// fields; none are scanned.
 		if( m_signatures->base_entity_get_data_desc_map_slot == 0 )
-			add_problem( "engine bridge: the server's entity fields aren't known on this build; the trigger view draws split zones but not the map's triggers, and crouch_fly is off" );
+			add_problem( "engine bridge: the server's entity fields aren't known on this build; the trigger view draws "
+			             "split zones but not the map's triggers, and crouch_fly is off" );
 		else
 			m_hooked[ static_cast< std::size_t >( event_t::crouch_fly ) ] = true;
 		if( m_signatures->engine_server_sphere_trace_paint_surface_slot == 0 )
-			add_problem( "engine bridge: the gel on a surface can't be read on this OS; the recorded partner doesn't wait for gel the runner brings" );
+			add_problem( "engine bridge: the gel on a surface can't be read on this OS; the recorded partner doesn't "
+			             "wait for gel the runner brings" );
 		if( !m_interfaces.engine_trace( ) || m_signatures->engine_trace_trace_ray_slot == 0 )
-			add_problem( "engine bridge: the engine's trace isn't known on this OS; what is in the recorded partner's way can't be checked" );
+			add_problem( "engine bridge: the engine's trace isn't known on this OS; what is in the recorded partner's "
+			             "way can't be checked" );
 	}
 
 	void EngineBridge::remove_hooks( ) {
@@ -1278,7 +1407,8 @@ namespace p2sr {
 
 		const sdk::server_globals_t* globals = m_server_globals;
 		if( !m_server_active || !globals || !globals->pEdicts || globals->maxEntities <= 0 ) {
-			reason = m_role == coop_role_t::guest ? "a coop guest doesn't see the server's entities" : "no map runs on the server";
+			reason = m_role == coop_role_t::guest ? "a coop guest doesn't see the server's entities"
+			                                      : "no map runs on the server";
 			return false;
 		}
 
@@ -1299,12 +1429,14 @@ namespace p2sr {
 	}
 
 	bool EngineBridge::set_player_damage( std::int32_t player, std::uint8_t mode ) {
-		if( m_hooks_removed || !m_server_active || m_game_state->m_coop_role == coop_role_t::guest || !m_signatures || m_signatures->base_entity_get_data_desc_map_slot == 0 )
+		if( m_hooks_removed || !m_server_active || m_game_state->m_coop_role == coop_role_t::guest || !m_signatures ||
+		    m_signatures->base_entity_get_data_desc_map_slot == 0 )
 			return false;
 		sdk::CBasePlayer* entity = player_entity( player );
 		if( !entity )
 			return false;
-		const sdk::entity_field_t< std::uint8_t > damage{ field_offset( entity->GetDataDescMap( ), "m_takedamage", sdk::field_type_t::character_type ) };
+		const sdk::entity_field_t< std::uint8_t > damage{
+		    field_offset( entity->GetDataDescMap( ), "m_takedamage", sdk::field_type_t::character_type ) };
 		if( !damage.known( ) )
 			return false;
 		damage.of( entity ) = mode;
@@ -1323,7 +1455,8 @@ namespace p2sr {
 			return false;
 		}
 
-		const sdk::entity_field_t< float > gravity{ field_offset( player->GetDataDescMap( ), "m_flGravity", sdk::field_type_t::float_type ) };
+		const sdk::entity_field_t< float > gravity{
+		    field_offset( player->GetDataDescMap( ), "m_flGravity", sdk::field_type_t::float_type ) };
 		if( ( fly && !gravity.known( ) ) || ( betsrighter && !set_player_damage( 0, 0 ) ) ) {
 			why = "the player's m_takedamage or m_flGravity wasn't found";
 			return false;
@@ -1367,22 +1500,26 @@ namespace p2sr {
 			// a chamber asked for while a map ran, once the game is at its menu.
 			if( m_challenge_start.pending( ) ) {
 				const challenge_step_t step = m_challenge_start.frame( !connected && !loading );
-				if( step == challenge_step_t::start && !( can_start_challenge_mode( ) && start_challenge_session( m_challenge_start.map( ) ) ) )
+				if( step == challenge_step_t::start &&
+				    !( can_start_challenge_mode( ) && start_challenge_session( m_challenge_start.map( ) ) ) )
 					console_print( "[p2sr] challenge mode: %s couldn't start at the menu\n", m_challenge_start.map( ) );
 				else if( step == challenge_step_t::expired )
-					console_print( "[p2sr] challenge mode: the game didn't reach its menu; %s doesn't start\n", m_challenge_start.map( ) );
+					console_print( "[p2sr] challenge mode: the game didn't reach its menu; %s doesn't start\n",
+					               m_challenge_start.map( ) );
 			}
 
 			// the frame trace: one relaxed load while it isn't recording.
 			if( m_metrics && m_metrics->collecting( ) ) {
-				m_metrics->set_simulating( m_game_state->m_map[ 0 ] && !m_game_state->m_loading && !m_game_state->m_paused );
+				m_metrics->set_simulating( m_game_state->m_map[ 0 ] && !m_game_state->m_loading &&
+				                           !m_game_state->m_paused );
 				m_metrics->set_coop( m_game_state->m_coop_role != coop_role_t::none );
 			}
 			if( m_metrics )
 				m_metrics->record_frame( );
 
 			bool restart{ };
-			if( m_hooked[ static_cast< std::size_t >( event_t::level_start ) ] && m_level.frame( connected, in_game, loading, restart ) ) {
+			if( m_hooked[ static_cast< std::size_t >( event_t::level_start ) ] &&
+			    m_level.frame( connected, in_game, loading, restart ) ) {
 				const std::int32_t tick = current_tick( );
 				if( restart )
 					m_events->dispatch( restart_event_t{ m_level.map( ), tick } );
@@ -1405,7 +1542,8 @@ namespace p2sr {
 			m_scene_views             = views;
 			view_matrix_t   matrix{ };
 			float           width = 0, height = 0;
-			screen_frame_t* frame = !m_scene_depth.installed( ) || m_scene_quiet >= 2 ? m_screen_lines->begin( ) : nullptr;
+			screen_frame_t* frame = !m_scene_depth.installed( ) || m_scene_quiet >= 2 ? m_screen_lines->begin( )
+			                                                                          : nullptr;
 			if( frame && view( matrix, width, height ) ) {
 				// outside the views, split screen's is the controlled robot's.
 				m_world_draw.set_slot( view_slot( m_game_state->m_splitscreen, controlled_slot( ) ) );
@@ -1418,7 +1556,7 @@ namespace p2sr {
 	}
 
 	// whether the waiting savestate may run in this frame with what is on its
-	// way to an online guest (#1624, docs/re/savestates_online.md).
+	// way to an online guest (docs/re/savestates_online.md).
 	void EngineBridge::wait_for_guest( bool online, sdk::INetChannelInfo* guest, SavestateService::frame_t& frame ) {
 		constexpr std::chrono::seconds wait_limit{ 2 };
 
@@ -1427,7 +1565,8 @@ namespace p2sr {
 		else if( guest && m_coop.partner( ) != coop_partner_t::p2sr )
 			frame.m_refusal = "your partner doesn't play with P2SR";
 		else
-			frame.m_refusal = m_online_guest.refuses( online, guest, m_savestates.op( ) == savestate_op_t::load, m_savestates.slot( ) );
+			frame.m_refusal = m_online_guest.refuses( online, guest, m_savestates.op( ) == savestate_op_t::load,
+			                                          m_savestates.slot( ) );
 		if( frame.m_refusal || !guest || m_online_guest.ready( guest ) )
 			return;
 
@@ -1457,7 +1596,9 @@ namespace p2sr {
 		const bool                online = in_map && m_role != coop_role_t::none && !m_game_state->m_splitscreen;
 		if( in_map ) {
 			if( online )
-				guest = m_role == coop_role_t::host && m_engine_server ? m_engine_server->GetPlayerNetInfo( guest_client ) : nullptr;
+				guest = m_role == coop_role_t::host && m_engine_server
+				            ? m_engine_server->GetPlayerNetInfo( guest_client )
+				            : nullptr;
 			wait_for_guest( online, guest, frame );
 			if( guest && !frame.m_refusal ) {
 				kept         = m_online_guest.kept( guest );
@@ -1485,8 +1626,8 @@ namespace p2sr {
 			m_level    = m_savestate_trackers[ done.m_slot ].m_level;
 			m_cm_timer = m_savestate_trackers[ done.m_slot ].m_cm_timer;
 			m_run_start.restore( m_savestate_trackers[ done.m_slot ].m_run_start );
-			// the load kept the held keys as they are (#1402); a button it
-			// couldn't keep is as it was at the save, so it goes up (#801).
+			// the load kept the held keys as they are; a button it
+			// couldn't keep is as it was at the save, so it goes up.
 			release_buttons( savestates::keeps_held_input( ) );
 			// the players as the last tick left them aren't there any more: a
 			// zone they stood in would fire again.
@@ -1506,7 +1647,8 @@ namespace p2sr {
 		// a host's server stops between levels, its connection doesn't: the
 		// role holds until the client disconnects.
 		const std::int32_t max_clients = connected ? m_engine_client->GetMaxClients( ) : 1;
-		const coop_role_t  role        = max_clients > 1 ? ( m_server_seen ? coop_role_t::host : coop_role_t::guest ) : coop_role_t::none;
+		const coop_role_t  role        = max_clients > 1 ? ( m_server_seen ? coop_role_t::host : coop_role_t::guest )
+		                                                 : coop_role_t::none;
 		if( role != m_role ) {
 			m_role = role;
 			update_availability( );
@@ -1538,8 +1680,8 @@ namespace p2sr {
 
 		// the players come from the server's last tick. a coop guest doesn't
 		// see the server: its players come from the client's entities and
-		// its button commands instead, as do its events (coop_bridge.cpp,
-		// #428). p2sr_debug_client_player reads a splitscreen slot that way.
+		// its button commands instead, as do its events (coop_bridge.cpp). p2sr_debug_client_player reads a splitscreen
+		// slot that way.
 		if( in_game && ( m_client_view_slot >= 0 || ( role == coop_role_t::guest && !m_server_active ) ) ) {
 			client_players( m_client_view_slot, state.m_player, state.m_partner );
 			m_buttons_seen[ 0 ] = m_buttons_seen[ 1 ] = 0;
@@ -1574,7 +1716,8 @@ namespace p2sr {
 		hurry( m_run_start.hurries( tick ) );
 		sample_players( tick );
 		if( m_hooked[ static_cast< std::size_t >( event_t::cm_timer_start ) ] && !m_run_start.waits( ) )
-			apply_cm_timer( m_cm_timer.sample( challenge_mode( ), seconds_taken( ), tick, m_server_globals->interval_per_tick ) );
+			apply_cm_timer(
+			    m_cm_timer.sample( challenge_mode( ), seconds_taken( ), tick, m_server_globals->interval_per_tick ) );
 	}
 
 	void EngineBridge::sample_players( std::int32_t tick ) {
@@ -1621,7 +1764,8 @@ namespace p2sr {
 
 		// every player is the same class: found once, with the first one.
 		if( !m_tractor_beam.known( ) ) {
-			m_tractor_beam = field_offset( player->GetDataDescMap( ), "m_PortalLocal.m_hTractorBeam", sdk::field_type_t::ehandle_type );
+			m_tractor_beam = field_offset( player->GetDataDescMap( ), "m_PortalLocal.m_hTractorBeam",
+			                               sdk::field_type_t::ehandle_type );
 			if( !m_tractor_beam.known( ) ) {
 				known = false;
 				m_events->set_available( event_t::crouch_fly, false );
@@ -1667,7 +1811,7 @@ namespace p2sr {
 		EngineBridge*          bridge   = m_instance;
 		if( bridge && !bridge->m_hooks_removed ) {
 			// a recording still running ends here, through the engine's own
-			// stop, so the demo stamps sign it while the hooks are in (#1018).
+			// stop, so the demo stamps sign it while the hooks are in.
 			bridge->stop_recording( );
 			bridge->m_events->dispatch( client_shutdown_event_t{ } );
 			bridge->m_savestates.shutdown( );
@@ -1746,10 +1890,12 @@ namespace p2sr {
 	// the console set at level start (Client::level_started) then sees a
 	// change if there is one, puts the text in step and sends the value to
 	// a guest.
-	bool P2SR_THISCALL_HOOK EngineBridge::LevelInit( void* self P2SR_EDX, const char* map, const char* entities, const char* old_level, const char* landmark, bool load_game,
+	bool P2SR_THISCALL_HOOK EngineBridge::LevelInit( void* self P2SR_EDX, const char* map, const char* entities,
+	                                                 const char* old_level, const char* landmark, bool load_game,
 	                                                 bool background ) {
 		EngineBridge* bridge = m_instance;
-		if( bridge && !bridge->m_hooks_removed && map && bridge->m_challenge_map[ 0 ] && std::strcmp( map, bridge->m_challenge_map ) == 0 ) {
+		if( bridge && !bridge->m_hooks_removed && map && bridge->m_challenge_map[ 0 ] &&
+		    std::strcmp( map, bridge->m_challenge_map ) == 0 ) {
 			con_var_t* variable = bridge->m_commands.find_variable( "sv_bonus_challenge" );
 			if( variable ) {
 				con_var_t* value = variable->m_parent ? variable->m_parent : variable;
@@ -1758,10 +1904,12 @@ namespace p2sr {
 			}
 		}
 
-		return m_original_level_init.load( std::memory_order_acquire )( self, map, entities, old_level, landmark, load_game, background );
+		return m_original_level_init.load( std::memory_order_acquire )( self, map, entities, old_level, landmark,
+		                                                                load_game, background );
 	}
 
-	int P2SR_THISCALL_HOOK EngineBridge::StartRecording( sdk::CDemoRecorder* self P2SR_EDX, const char* name, bool continuously ) {
+	int P2SR_THISCALL_HOOK EngineBridge::StartRecording( sdk::CDemoRecorder* self P2SR_EDX, const char* name,
+	                                                     bool continuously ) {
 		const int     result = m_original_start_recording.load( std::memory_order_acquire )( self, name, continuously );
 		EngineBridge* bridge = m_instance;
 		if( !bridge || bridge->m_hooks_removed || self != bridge->m_demo_recorder )
@@ -1786,8 +1934,8 @@ namespace p2sr {
 		EngineBridge* bridge = m_instance;
 		if( bridge && !bridge->m_hooks_removed && self == bridge->m_demo_recorder )
 			bridge->m_demo_recorder_data.signon_state( state, self->IsRecording( ) );
-		if( bridge && !bridge->m_hooks_removed && self == bridge->m_demo_recorder && state == sdk::signon_state_full && bridge->m_demo_waiting &&
-		    self->IsRecording( ) ) {
+		if( bridge && !bridge->m_hooks_removed && self == bridge->m_demo_recorder && state == sdk::signon_state_full &&
+		    bridge->m_demo_waiting && self->IsRecording( ) ) {
 			bridge->m_demo_waiting = false;
 			bridge->m_events->dispatch( demo_start_event_t{ bridge->m_demo_name, bridge->recording_first_tick( ) } );
 		}
@@ -1822,21 +1970,26 @@ namespace p2sr {
 	// counts the client's ticks from the full update it began with, so the
 	// client's tick less the recording's is that tick (docs/re/engine_events.md).
 	std::int32_t EngineBridge::recording_first_tick( ) const noexcept {
-		const std::int32_t client = m_client_globals && *m_client_globals ? ( *m_client_globals )->tickcount : current_tick( );
+		const std::int32_t client = m_client_globals && *m_client_globals ? ( *m_client_globals )->tickcount
+		                                                                  : current_tick( );
 		return client - m_demo_recorder->GetRecordingTick( );
 	}
 
-	bool P2SR_THISCALL_HOOK EngineBridge::AcceptInput( sdk::CBaseEntity* self P2SR_EDX, const char* input, void* activator, void* caller, sdk::variant_t value,
+	bool P2SR_THISCALL_HOOK EngineBridge::AcceptInput( sdk::CBaseEntity* self P2SR_EDX, const char* input,
+	                                                   void* activator, void* caller, sdk::variant_t value,
 	                                                   int output ) {
 		report_input( self, input, value );
-		return m_original_accept_input.load( std::memory_order_acquire )( self, input, activator, caller, value, output );
+		return m_original_accept_input.load( std::memory_order_acquire )( self, input, activator, caller, value,
+		                                                                  output );
 	}
 
-	bool P2SR_THISCALL_HOOK EngineBridge::AcceptInputPointer( sdk::CBaseEntity* self P2SR_EDX, const char* input, void* activator, void* caller,
+	bool P2SR_THISCALL_HOOK EngineBridge::AcceptInputPointer( sdk::CBaseEntity* self P2SR_EDX, const char* input,
+	                                                          void* activator, void* caller,
 	                                                          const sdk::variant_t* value, int output ) {
 		if( value )
 			report_input( self, input, *value );
-		return m_original_accept_input_pointer.load( std::memory_order_acquire )( self, input, activator, caller, value, output );
+		return m_original_accept_input_pointer.load( std::memory_order_acquire )( self, input, activator, caller, value,
+		                                                                          output );
 	}
 
 	void EngineBridge::report_input( sdk::CBaseEntity* self, const char* input, const sdk::variant_t& value ) {
@@ -1848,7 +2001,8 @@ namespace p2sr {
 			const char* class_name  = self->m_iClassname( );
 			char        parameter[ 256 ];
 			format_variant( value, parameter, sizeof( parameter ) );
-			bridge->m_events->dispatch( entity_input_event_t{ target_name ? target_name : "", class_name ? class_name : "", input ? input : "",
+			bridge->m_events->dispatch( entity_input_event_t{ target_name ? target_name : "",
+			                                                  class_name ? class_name : "", input ? input : "",
 			                                                  parameter, bridge->current_tick( ) } );
 		}
 	}
@@ -1887,8 +2041,9 @@ namespace p2sr {
 	// placement by that player.
 	void P2SR_THISCALL_HOOK EngineBridge::PortalPlacement( sdk::CProp_Portal* self P2SR_EDX ) {
 		EngineBridge* bridge = m_instance;
-		const bool    watch  = bridge && !bridge->m_hooks_removed && bridge->m_events->listener_count( event_t::portal_placed );
-		std::int32_t  before[ 2 ]{ };
+		const bool    watch  = bridge && !bridge->m_hooks_removed &&
+		                   bridge->m_events->listener_count( event_t::portal_placed );
+		std::int32_t before[ 2 ]{ };
 		if( watch ) {
 			for( std::int32_t number = 0; number < 2; ++number ) {
 				sdk::CBasePlayer* player = bridge->player_entity( number );
@@ -1907,7 +2062,8 @@ namespace p2sr {
 				continue;
 
 			const std::int32_t portal = self->m_bIsPortal2( ) ? 1 : 0;
-			bridge->m_events->dispatch( portal_placed_event_t{ number, portal, self->placed_position( ), bridge->current_tick( ) } );
+			bridge->m_events->dispatch(
+			    portal_placed_event_t{ number, portal, self->placed_position( ), bridge->current_tick( ) } );
 		}
 	}
 
@@ -1923,7 +2079,8 @@ namespace p2sr {
 	// another, it acts for that one and then for the one before again. the
 	// slot is clamped to the players there are, so outside split screen
 	// only player 0 is acted for.
-	bool EngineBridge::act_for( std::int32_t player, bool ( *act )( sdk::IVEngineClient& engine, void* context ), void* context ) noexcept {
+	bool EngineBridge::act_for( std::int32_t player, bool ( *act )( sdk::IVEngineClient& engine, void* context ),
+	                            void*        context ) noexcept {
 		if( m_hooks_removed || !m_engine_client || !m_engine_client->IsInGame( ) || player < 0 || player > 1 )
 			return false;
 		sdk::IVEngineClient& engine = *m_engine_client;
@@ -1972,7 +2129,8 @@ namespace p2sr {
 				    return false;
 			    // sent as 0 to 360; a view's pitch is -90 to 90.
 			    *own.m_angles = { std::remainder( own.m_bridge->m_client_fields.m_eye_pitch.of( entity ), 360.0f ),
-			                      std::remainder( own.m_bridge->m_client_fields.m_eye_yaw.of( entity ), 360.0f ), 0.0f };
+			                      std::remainder( own.m_bridge->m_client_fields.m_eye_yaw.of( entity ), 360.0f ),
+			                      0.0f };
 			    return true;
 		    },
 		    &ask );
@@ -1981,8 +2139,8 @@ namespace p2sr {
 	bool EngineBridge::drawn_view( std::int32_t player, vector_t& eye, vector_t& angles ) const noexcept {
 		view_matrix_t matrix{ };
 		float         width{ }, height{ };
-		if( m_hooks_removed || !m_engine_client || !m_engine_client->IsInGame( ) || m_engine_client->GetActiveSplitScreenPlayerSlot( ) != player ||
-		    !view( matrix, width, height ) )
+		if( m_hooks_removed || !m_engine_client || !m_engine_client->IsInGame( ) ||
+		    m_engine_client->GetActiveSplitScreenPlayerSlot( ) != player || !view( matrix, width, height ) )
 			return false;
 		return view_from_matrix( matrix, eye, angles );
 	}
@@ -1995,8 +2153,10 @@ namespace p2sr {
 		// client's entity where the server's isn't read, and a demo's
 		// recording player, the client's local one while it plays.
 		const game_state_t& state = *m_game_state;
-		if( state.m_demo_playback || m_client_view_slot >= 0 || ( state.m_coop_role == coop_role_t::guest && !m_server_active ) ) {
-			const std::int32_t local  = m_client_view_slot >= 0 ? m_client_view_slot + 1 : m_engine_client->GetLocalPlayer( );
+		if( state.m_demo_playback || m_client_view_slot >= 0 ||
+		    ( state.m_coop_role == coop_role_t::guest && !m_server_active ) ) {
+			const std::int32_t local  = m_client_view_slot >= 0 ? m_client_view_slot + 1
+			                                                    : m_engine_client->GetLocalPlayer( );
 			void*              entity = m_client_fields.m_view_offset.known( ) ? client_entity( local ) : nullptr;
 			if( !entity )
 				return false;
@@ -2004,7 +2164,8 @@ namespace p2sr {
 			return true;
 		}
 
-		sdk::CBasePlayer* entity = m_server_active ? player_entity( state.m_splitscreen ? controlled_slot( ) : 0 ) : nullptr;
+		sdk::CBasePlayer* entity = m_server_active ? player_entity( state.m_splitscreen ? controlled_slot( ) : 0 )
+		                                           : nullptr;
 		if( !entity )
 			return false;
 
@@ -2012,9 +2173,11 @@ namespace p2sr {
 		if( !m_view_offset_looked ) {
 			m_view_offset_looked = true;
 			if( game::portal2_engine_signatures( ).base_entity_get_data_desc_map_slot )
-				m_view_offset = field_offset( entity->GetDataDescMap( ), "m_vecViewOffset", sdk::field_type_t::vector_type );
+				m_view_offset = field_offset( entity->GetDataDescMap( ), "m_vecViewOffset",
+				                              sdk::field_type_t::vector_type );
 			if( !m_view_offset.known( ) )
-				add_problem( "engine bridge: the player's view offset field wasn't found; the HUD's position shows no eye" );
+				add_problem(
+				    "engine bridge: the player's view offset field wasn't found; the HUD's position shows no eye" );
 		}
 		if( !m_view_offset.known( ) )
 			return false;
@@ -2024,7 +2187,8 @@ namespace p2sr {
 
 	// a batch of user commands reaches a player before the server runs them
 	// (docs/re/input_hud.md); their buttons wait for the next snapshot.
-	void P2SR_THISCALL_HOOK EngineBridge::ProcessUsercmds( void* self P2SR_EDX, sdk::CUserCmd* commands, int count, int total, int dropped, bool paused ) {
+	void P2SR_THISCALL_HOOK EngineBridge::ProcessUsercmds( void* self P2SR_EDX, sdk::CUserCmd* commands, int count,
+	                                                       int total, int dropped, bool paused ) {
 		EngineBridge* bridge = m_instance;
 		if( bridge && !bridge->m_hooks_removed && bridge->m_level.loaded( ) ) {
 			const std::int32_t number = bridge->player_number( self );
@@ -2043,11 +2207,13 @@ namespace p2sr {
 	// first touch per player per level is the event. in single player the
 	// game submits its time from inside this call, so that is where the
 	// timer stops finished. in coop the run ends when both players' flags
-	// are in, inside the second one's call (#843): the game's own result
+	// are in, inside the second one's call: the game's own result
 	// message comes only in a match session without cheats, so the timer
 	// doesn't wait for it.
 	bool EngineBridge::crosshair_drawn( std::int32_t slot, bool& shown ) const noexcept {
-		const std::int8_t drawn = m_crosshair_drawn[ view_slot( m_game_state && m_game_state->m_splitscreen, slot ) ].load( std::memory_order_relaxed );
+		const std::int8_t drawn =
+		    m_crosshair_drawn[ view_slot( m_game_state && m_game_state->m_splitscreen, slot ) ].load(
+		        std::memory_order_relaxed );
 		if( drawn < 0 || !m_crosshair_should_draw.installed( ) )
 			return false;
 		shown = drawn != 0;
@@ -2069,13 +2235,14 @@ namespace p2sr {
 
 	// the HUD asks each element every frame whether to draw it; the stock
 	// crosshair's answer is kept as it is. In split screen each slot's HUD
-	// asks its own panel with that slot active (#1412).
+	// asks its own panel with that slot active.
 	bool P2SR_THISCALL_HOOK EngineBridge::CrosshairShouldDraw( void* self P2SR_EDX ) {
 		const bool    shown  = m_original_crosshair_should_draw.load( std::memory_order_acquire )( self );
 		EngineBridge* bridge = m_instance;
 		if( bridge && !bridge->m_hooks_removed ) {
 			const bool split = bridge->m_game_state->m_splitscreen && bridge->m_engine_client;
-			const auto slot  = split ? view_slot( true, bridge->m_engine_client->GetActiveSplitScreenPlayerSlot( ) ) : std::uint8_t{ 0 };
+			const auto slot  = split ? view_slot( true, bridge->m_engine_client->GetActiveSplitScreenPlayerSlot( ) )
+			                         : std::uint8_t{ 0 };
 			bridge->m_crosshair_drawn[ slot ].store( shown ? 1 : 0, std::memory_order_relaxed );
 		}
 		return shown;
@@ -2096,12 +2263,14 @@ namespace p2sr {
 
 		m_original_end_touch.load( std::memory_order_acquire )( self, other );
 
-		const bool coop_end = player >= 0 && bridge && bridge->m_role != coop_role_t::none && bridge->m_flags_touched[ 0 ] && bridge->m_flags_touched[ 1 ];
+		const bool coop_end = player >= 0 && bridge && bridge->m_role != coop_role_t::none &&
+		                      bridge->m_flags_touched[ 0 ] && bridge->m_flags_touched[ 1 ];
 		const bool solo_end = player == 0 && bridge && bridge->m_role == coop_role_t::none;
 		if( bridge && m_instance == bridge && ( solo_end || coop_end ) && !sad_horn && bridge->challenge_mode( ) &&
 		    bridge->m_hooked[ static_cast< std::size_t >( event_t::cm_timer_stop ) ] ) {
 			const std::int32_t tick = bridge->current_tick( );
-			bridge->apply_cm_timer( bridge->m_cm_timer.finish( bridge->seconds_taken( ), tick, bridge->m_server_globals->interval_per_tick ) );
+			bridge->apply_cm_timer( bridge->m_cm_timer.finish( bridge->seconds_taken( ), tick,
+			                                                   bridge->m_server_globals->interval_per_tick ) );
 		}
 	}
 
@@ -2136,7 +2305,8 @@ namespace p2sr {
 		return m_hooks_removed ? nullptr : m_aliases.value( name );
 	}
 
-	bool EngineBridge::video_mode( std::int32_t& width, std::int32_t& height, bool& windowed, bool& borderless ) const noexcept {
+	bool EngineBridge::video_mode( std::int32_t& width, std::int32_t& height, bool& windowed,
+	                               bool& borderless ) const noexcept {
 		if( !m_material_system || m_hooks_removed )
 			return false;
 		const sdk::MaterialSystemConfig* config = m_material_system->GetCurrentConfigForVideoCard( );

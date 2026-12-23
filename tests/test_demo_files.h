@@ -53,7 +53,8 @@ namespace p2sr::tests {
 
 	// a packet or sign-on frame: two command infos (the first's view
 	// origin at +4), two sequence numbers, then a body of body_size bytes.
-	inline void add_packet( std::vector< std::uint8_t >& bytes, std::uint8_t command, std::int32_t tick, const vector_t& origin, std::int32_t body_size ) {
+	inline void add_packet( std::vector< std::uint8_t >& bytes, std::uint8_t command, std::int32_t tick,
+	                        const vector_t& origin, std::int32_t body_size ) {
 		add_frame( bytes, command, tick );
 		std::uint8_t info[ 2 * 76 ]{ };
 		std::memcpy( info + 4, &origin, sizeof( origin ) );
@@ -70,8 +71,10 @@ namespace p2sr::tests {
 		std::vector< std::uint8_t > message( 64, 0 );
 		std::size_t                 at{ };
 		const auto                  put = [ & ]( std::uint32_t value, std::size_t count ) {
-            for( std::size_t bit = 0; bit < count; ++bit, ++at )
-                message[ at / 8 ] = static_cast< std::uint8_t >( message[ at / 8 ] | ( ( value >> bit ) & 1u ) << ( at % 8 ) );
+            for( std::size_t bit = 0; bit < count; ++bit, ++at ) {
+                const std::uint32_t one = ( value >> bit ) & 1u;
+                message[ at / 8 ] = static_cast< std::uint8_t >( message[ at / 8 ] | one << ( at % 8 ) );
+            }
 		};
 		put( 16, 6 );
 		put( 'H', 8 );
@@ -87,7 +90,8 @@ namespace p2sr::tests {
 	}
 
 	// a packet that starts with the server's tick.
-	inline void add_server_packet( std::vector< std::uint8_t >& bytes, std::int32_t tick, std::uint32_t server_tick, const vector_t& origin ) {
+	inline void add_server_packet( std::vector< std::uint8_t >& bytes, std::int32_t tick, std::uint32_t server_tick,
+	                               const vector_t& origin ) {
 		add_packet( bytes, 2, tick, origin, 8 );
 		const std::uint64_t message = 4u | static_cast< std::uint64_t >( server_tick ) << 6;
 		for( std::size_t index = 0; index < 8; ++index )
@@ -103,7 +107,8 @@ namespace p2sr::tests {
 			for( std::size_t bit = 0; bit < count; ++bit, ++m_bits ) {
 				if( m_bits / 8 >= m_bytes.size( ) )
 					m_bytes.push_back( 0 );
-				m_bytes[ m_bits / 8 ] = static_cast< std::uint8_t >( m_bytes[ m_bits / 8 ] | ( ( value >> bit ) & 1u ) << ( m_bits % 8 ) );
+				m_bytes[ m_bits / 8 ] = static_cast< std::uint8_t >( m_bytes[ m_bits / 8 ] | ( ( value >> bit ) & 1u )
+				                                                                                 << ( m_bits % 8 ) );
 			}
 		}
 
@@ -152,9 +157,11 @@ namespace p2sr::tests {
 	}
 
 	// a packet or sign-on frame holding a message body.
-	inline void add_message_frame( std::vector< std::uint8_t >& bytes, std::uint8_t command, std::int32_t tick, const vector_t& origin, const bit_writer_t& body ) {
+	inline void add_message_frame( std::vector< std::uint8_t >& bytes, std::uint8_t command, std::int32_t tick,
+	                               const vector_t& origin, const bit_writer_t& body ) {
 		add_packet( bytes, command, tick, origin, static_cast< std::int32_t >( body.m_bytes.size( ) ) );
-		std::copy( body.m_bytes.begin( ), body.m_bytes.end( ), bytes.end( ) - static_cast< std::ptrdiff_t >( body.m_bytes.size( ) ) );
+		std::copy( body.m_bytes.begin( ), body.m_bytes.end( ),
+		           bytes.end( ) - static_cast< std::ptrdiff_t >( body.m_bytes.size( ) ) );
 	}
 
 	// a coop demo's start (docs/re/coop.md): the server's info for two
@@ -336,10 +343,11 @@ namespace p2sr::tests {
 
 	// the player's own split set for a map: a load start, then zones at x 100 and 200.
 	inline bool write_walk_set( const char* user_data, const char* map ) {
-		const std::string text = std::string{ R"({ "version": 1, "name": "Walk", "maps": [ ")" } + map +
-		                         R"(" ], "rules": [ { "name": "Start", "kind": "load", "action": "force_start" },)"
-		                         R"( { "name": "Door", "kind": "zone", "center": [ 100, 0, 0 ], "size": [ 20, 200, 64 ], "angle": 0 },)"
-		                         R"( { "name": "Exit", "kind": "zone", "center": [ 200, 0, 0 ], "size": [ 20, 200, 64 ], "angle": 0 } ] })";
+		const std::string text =
+		    std::string{ R"({ "version": 1, "name": "Walk", "maps": [ ")" } + map +
+		    R"(" ], "rules": [ { "name": "Start", "kind": "load", "action": "force_start" },)"
+		    R"( { "name": "Door", "kind": "zone", "center": [ 100, 0, 0 ], "size": [ 20, 200, 64 ], "angle": 0 },)"
+		    R"( { "name": "Exit", "kind": "zone", "center": [ 200, 0, 0 ], "size": [ 20, 200, 64 ], "angle": 0 } ] })";
 		const std::string path = triggers::user_path( user_data, map );
 		std::error_code   error;
 		std::filesystem::create_directories( std::filesystem::u8path( path ).parent_path( ), error );
@@ -413,7 +421,8 @@ namespace p2sr::tests {
 	// a packet on a server tick with both split-screen slots' views
 	// (origins at +4 of each command info) and the players' changes, in
 	// entity order.
-	inline void add_robot_packet( std::vector< std::uint8_t >& bytes, std::int32_t tick, std::uint32_t server_tick, const vector_t& view, const vector_t& second_view,
+	inline void add_robot_packet( std::vector< std::uint8_t >& bytes, std::int32_t tick, std::uint32_t server_tick,
+	                              const vector_t& view, const vector_t& second_view,
 	                              const std::vector< robot_entity_t >& players ) {
 		bit_writer_t body;
 		body.put( 4, 6 );
@@ -472,7 +481,8 @@ namespace p2sr::tests {
 
 	// a user command of a split-screen slot with its number and tick_count
 	// only.
-	inline void add_slot_command( std::vector< std::uint8_t >& bytes, std::int32_t tick, std::uint8_t slot, std::int32_t command_tick ) {
+	inline void add_slot_command( std::vector< std::uint8_t >& bytes, std::int32_t tick, std::uint8_t slot,
+	                              std::int32_t command_tick ) {
 		const std::size_t frame = bytes.size( );
 		add_tick_command( bytes, tick, command_tick );
 		bytes[ frame + 1 + sizeof( tick ) ] = slot;  // after the command byte and the tick

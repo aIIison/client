@@ -25,15 +25,9 @@ namespace p2sr {
 		// common crosshair colours and the theme's own: white, black, red,
 		// Portal's orange, yellow, green, mint, cyan, Portal's blue, magenta.
 		constexpr rgba_t preset_colours[ ColourPicker::preset_count ]{
-		    { 0xFF, 0xFF, 0xFF, 0xFF },
-		    { 0x00, 0x00, 0x00, 0xFF },
-		    { 0xFF, 0x5C, 0x5C, 0xFF },
-		    { 0xFF, 0xA0, 0x20, 0xFF },
-		    { 0xF2, 0xC1, 0x4E, 0xFF },
-		    { 0x00, 0xFF, 0x00, 0xFF },
-		    { 0x7F, 0xD1, 0xB9, 0xFF },
-		    { 0x00, 0xFF, 0xFF, 0xFF },
-		    { 0x40, 0xA0, 0xFF, 0xFF },
+		    { 0xFF, 0xFF, 0xFF, 0xFF }, { 0x00, 0x00, 0x00, 0xFF }, { 0xFF, 0x5C, 0x5C, 0xFF },
+		    { 0xFF, 0xA0, 0x20, 0xFF }, { 0xF2, 0xC1, 0x4E, 0xFF }, { 0x00, 0xFF, 0x00, 0xFF },
+		    { 0x7F, 0xD1, 0xB9, 0xFF }, { 0x00, 0xFF, 0xFF, 0xFF }, { 0x40, 0xA0, 0xFF, 0xFF },
 		    { 0xFF, 0x00, 0xFF, 0xFF },
 		};
 
@@ -53,9 +47,7 @@ namespace p2sr {
 		}
 
 		std::uint8_t& channel( rgba_t& colour, std::int32_t index ) noexcept {
-			return index == 0 ? colour.m_r : index == 1 ? colour.m_g
-			                             : index == 2   ? colour.m_b
-			                                            : colour.m_a;
+			return index == 0 ? colour.m_r : index == 1 ? colour.m_g : index == 2 ? colour.m_b : colour.m_a;
 		}
 	}
 
@@ -65,15 +57,21 @@ namespace p2sr {
 		m_source = source;
 		publish( );
 
-		bool bound = ui.bind_integer( model, "colour_owner", &m_owner ) && ui.bind_toggle( model, "colour_alpha", &m_alpha ) &&
-		             ui.bind_text( model, "colour_hue", m_hue_css, sizeof( m_hue_css ) ) && ui.bind_text( model, "colour_now", m_now_css, sizeof( m_now_css ) ) &&
+		bool bound = ui.bind_integer( model, "colour_owner", &m_owner ) &&
+		             ui.bind_toggle( model, "colour_alpha", &m_alpha ) &&
+		             ui.bind_text( model, "colour_hue", m_hue_css, sizeof( m_hue_css ) ) &&
+		             ui.bind_text( model, "colour_now", m_now_css, sizeof( m_now_css ) ) &&
 		             ui.bind_text( model, "colour_solid", m_solid_css, sizeof( m_solid_css ) ) &&
-		             ui.bind_text( model, "colour_alpha_fill", m_alpha_fill, sizeof( m_alpha_fill ) ) && ui.bind_decimal( model, "colour_x", &m_x ) &&
-		             ui.bind_decimal( model, "colour_y", &m_y ) && ui.bind_decimal( model, "colour_hue_at", &m_hue_at ) &&
-		             ui.bind_decimal( model, "colour_alpha_at", &m_alpha_at ) && ui.bind_text( model, "colour_hex", m_hex, sizeof( m_hex ) ) &&
+		             ui.bind_text( model, "colour_alpha_fill", m_alpha_fill, sizeof( m_alpha_fill ) ) &&
+		             ui.bind_decimal( model, "colour_x", &m_x ) && ui.bind_decimal( model, "colour_y", &m_y ) &&
+		             ui.bind_decimal( model, "colour_hue_at", &m_hue_at ) &&
+		             ui.bind_decimal( model, "colour_alpha_at", &m_alpha_at ) &&
+		             ui.bind_text( model, "colour_hex", m_hex, sizeof( m_hex ) ) &&
 		             ui.bind_toggle( model, "colour_hex_bad", &m_hex_bad ) &&
-		             ui.bind_list( model, "colour_channels", channel_fields, std::size( channel_fields ), m_channels.data( ), sizeof( colour_channel_t ), &m_channel_count ) &&
-		             ui.bind_list( model, "colour_presets", preset_fields, std::size( preset_fields ), m_presets.data( ), sizeof( colour_preset_t ), &m_preset_count );
+		             ui.bind_list( model, "colour_channels", channel_fields, std::size( channel_fields ),
+		                           m_channels.data( ), sizeof( colour_channel_t ), &m_channel_count ) &&
+		             ui.bind_list( model, "colour_presets", preset_fields, std::size( preset_fields ),
+		                           m_presets.data( ), sizeof( colour_preset_t ), &m_preset_count );
 
 		const auto event = [ this, &ui, model, &bound ]( const char* name, ui_event_fn_t callback ) {
 			bound = bound && ui.bind_event( model, name, callback, this );
@@ -279,12 +277,14 @@ namespace p2sr {
 	}
 
 	void ColourPicker::step( std::int32_t index, std::int32_t direction, bool large ) {
-		if( m_owner == no_owner || index < 0 || index >= static_cast< std::int32_t >( m_channel_count ) || direction == 0 )
+		if( m_owner == no_owner || index < 0 || index >= static_cast< std::int32_t >( m_channel_count ) ||
+		    direction == 0 )
 			return;
 
-		rgba_t        colour                                    = m_colour;
-		std::uint8_t& value                                     = channel( colour, index );
-		value                                                   = static_cast< std::uint8_t >( std::clamp( value + ( direction > 0 ? 1 : -1 ) * ( large ? 10 : 1 ), 0, 255 ) );
+		rgba_t        colour = m_colour;
+		std::uint8_t& value  = channel( colour, index );
+		value                = static_cast< std::uint8_t >(
+            std::clamp( value + ( direction > 0 ? 1 : -1 ) * ( large ? 10 : 1 ), 0, 255 ) );
 		m_typing                                                = -1;
 		m_channels[ static_cast< std::size_t >( index ) ].m_bad = false;
 		take_colour( colour );
@@ -306,7 +306,8 @@ namespace p2sr {
 		rgba_t          colour{ };
 		colour_format_t format{ colour_format_t::rgb };
 		bool            alpha{ };
-		if( owner < 0 || !m_source.m_read || !m_source.m_apply || !m_source.m_read( m_source.m_context, owner, colour, format, alpha ) )
+		if( owner < 0 || !m_source.m_read || !m_source.m_apply ||
+		    !m_source.m_read( m_source.m_context, owner, colour, format, alpha ) )
 			return;
 
 		// a typed colour without alpha keeps the row's; anything else stores
@@ -362,8 +363,8 @@ namespace p2sr {
 		format_hex_colour( hue, colour_format_t::rgb, m_hue_css, sizeof( m_hue_css ) );
 		format_hex_colour( m_colour, colour_format_t::rgba, m_now_css, sizeof( m_now_css ) );
 		format_hex_colour( m_colour, colour_format_t::rgb, m_solid_css, sizeof( m_solid_css ) );
-		std::snprintf( m_alpha_fill, sizeof( m_alpha_fill ), "horizontal-gradient(#%02X%02X%02X00 #%02X%02X%02XFF)", m_colour.m_r, m_colour.m_g, m_colour.m_b, m_colour.m_r,
-		               m_colour.m_g, m_colour.m_b );
+		std::snprintf( m_alpha_fill, sizeof( m_alpha_fill ), "horizontal-gradient(#%02X%02X%02X00 #%02X%02X%02XFF)",
+		               m_colour.m_r, m_colour.m_g, m_colour.m_b, m_colour.m_r, m_colour.m_g, m_colour.m_b );
 		m_x        = m_hsv.m_s * 100.0f;
 		m_y        = ( 1.0f - m_hsv.m_v ) * 100.0f;
 		m_hue_at   = m_hsv.m_h / 360.0f * 100.0f;
@@ -373,26 +374,32 @@ namespace p2sr {
 		// alpha digits too where it has an alpha that isn't solid.
 		const bool digits = m_format == colour_format_t::rgba || ( m_alpha && m_colour.m_a != 255 );
 		if( m_typing != hex_field )
-			format_hex_colour( m_colour, digits ? colour_format_t::rgba : colour_format_t::rgb, m_hex, sizeof( m_hex ) );
+			format_hex_colour( m_colour, digits ? colour_format_t::rgba : colour_format_t::rgb, m_hex,
+			                   sizeof( m_hex ) );
 		m_channel_count = m_alpha ? 4 : 3;
 		for( std::size_t index = 0; index < m_channels.size( ); ++index ) {
 			colour_channel_t& entry = m_channels[ index ];
 			entry.m_index           = static_cast< std::int32_t >( index );
 			copy_text( entry.m_label, channel_labels[ index ] );
 			if( m_typing != static_cast< std::int32_t >( index ) + 1 )
-				std::snprintf( entry.m_text, sizeof( entry.m_text ), "%d", channel( m_colour, static_cast< std::int32_t >( index ) ) );
+				std::snprintf( entry.m_text, sizeof( entry.m_text ), "%d",
+				               channel( m_colour, static_cast< std::int32_t >( index ) ) );
 		}
 		for( std::size_t index = 0; index < preset_count; ++index ) {
 			colour_preset_t& entry = m_presets[ index ];
 			entry.m_index          = static_cast< std::int32_t >( index );
-			entry.m_current        = preset_colours[ index ].m_r == m_colour.m_r && preset_colours[ index ].m_g == m_colour.m_g && preset_colours[ index ].m_b == m_colour.m_b;
-			format_hex_colour( preset_colours[ index ], colour_format_t::rgb, entry.m_colour, sizeof( entry.m_colour ) );
+			entry.m_current        = preset_colours[ index ].m_r == m_colour.m_r &&
+			                  preset_colours[ index ].m_g == m_colour.m_g &&
+			                  preset_colours[ index ].m_b == m_colour.m_b;
+			format_hex_colour( preset_colours[ index ], colour_format_t::rgb, entry.m_colour,
+			                   sizeof( entry.m_colour ) );
 		}
 
 		if( !m_ui || m_model == invalid_model )
 			return;
-		for( const char* name : { "colour_owner", "colour_alpha", "colour_hue", "colour_now", "colour_solid", "colour_alpha_fill", "colour_x", "colour_y", "colour_hue_at", "colour_alpha_at", "colour_hex",
-		                          "colour_hex_bad", "colour_channels", "colour_presets" } )
+		for( const char* name : { "colour_owner", "colour_alpha", "colour_hue", "colour_now", "colour_solid",
+		                          "colour_alpha_fill", "colour_x", "colour_y", "colour_hue_at", "colour_alpha_at",
+		                          "colour_hex", "colour_hex_bad", "colour_channels", "colour_presets" } )
 			m_ui->dirty( m_model, name );
 	}
 }

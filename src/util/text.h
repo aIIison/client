@@ -159,7 +159,8 @@ namespace p2sr {
 		const std::size_t query_length = std::strlen( query );
 		for( const char* start = text;; ++start ) {
 			std::size_t matched = 0;
-			while( matched < query_length && start[ matched ] && lowercase( start[ matched ] ) == lowercase( query[ matched ] ) )
+			while( matched < query_length && start[ matched ] &&
+			       lowercase( start[ matched ] ) == lowercase( query[ matched ] ) )
 				++matched;
 			if( matched == query_length )
 				return true;

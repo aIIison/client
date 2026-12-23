@@ -22,7 +22,8 @@ namespace p2sr {
 		auto*              sort_ids = reinterpret_cast< sort_id_node_t* >( used.m_memory );
 		auto*              surfaces = reinterpret_cast< surface_node_t* >( elements.m_memory );
 
-		for( std::uint16_t used_index = used.m_head; used_index != invalid_list_index; used_index = sort_ids[ used_index ].m_next ) {
+		for( std::uint16_t used_index = used.m_head; used_index != invalid_list_index;
+		     used_index               = sort_ids[ used_index ].m_next ) {
 			const std::uint16_t sort_id = sort_ids[ used_index ].m_element;
 			for( std::uint16_t element = buckets.m_sort_info[ sort_id ].m_head; element != invalid_list_index; ) {
 				// a free node points at itself and chains through m_next, exactly as
@@ -66,8 +67,11 @@ namespace p2sr {
 		if( game->flashlight_bucket_flush_second ) {
 			const Address second = modules.m_engine.find( game->flashlight_bucket_flush_second );
 			m_instance           = this;
-			if( !second || !patch_inline( m_inline[ 0 ], clear, game->flashlight_bucket_flush_epilogue, game->flashlight_bucket_flush_push ) ||
-			    !patch_inline( m_inline[ 1 ], second, game->flashlight_bucket_flush_second_epilogue, game->flashlight_bucket_flush_push ) ) {
+			if( !second ||
+			    !patch_inline( m_inline[ 0 ], clear, game->flashlight_bucket_flush_epilogue,
+			                   game->flashlight_bucket_flush_push ) ||
+			    !patch_inline( m_inline[ 1 ], second, game->flashlight_bucket_flush_second_epilogue,
+			                   game->flashlight_bucket_flush_push ) ) {
 				m_inline[ 0 ].remove( );
 				m_inline[ 1 ].remove( );
 				m_instance = nullptr;
@@ -78,7 +82,8 @@ namespace p2sr {
 
 		// replace the function at its entry with a jump to ClearAll.
 		const std::vector< std::uint8_t > expected{ 0x53, 0x8b, 0xd9, 0x80, 0xbb };
-		const std::vector< std::uint8_t > replacement = x86::relative_jump( clear, Address{ reinterpret_cast< void* >( &ClearAll ) } );
+		const std::vector< std::uint8_t > replacement =
+		    x86::relative_jump( clear, Address{ reinterpret_cast< void* >( &ClearAll ) } );
 		if( replacement.size( ) != expected.size( ) )
 			return false;
 
@@ -91,7 +96,8 @@ namespace p2sr {
 		return true;
 	}
 
-	bool FlashlightBuckets::patch_inline( BytePatch& patch, Address site, std::ptrdiff_t epilogue, std::ptrdiff_t push ) {
+	bool FlashlightBuckets::patch_inline( BytePatch& patch, Address site, std::ptrdiff_t epilogue,
+	                                      std::ptrdiff_t push ) {
 		// push <register>; call ClearAll; add esp, 4; jmp <epilogue>: the
 		// clear's own check of the single-pass flag and its loop are replaced
 		// by the fix's, and the function returns as it did after its loop.
@@ -100,7 +106,8 @@ namespace p2sr {
 			return false;
 
 		std::vector< std::uint8_t >       replacement{ static_cast< std::uint8_t >( push ) };
-		const std::vector< std::uint8_t > call = x86::relative_call( site.add( 1 ), Address{ reinterpret_cast< void* >( &ClearAll ) } );
+		const std::vector< std::uint8_t > call =
+		    x86::relative_call( site.add( 1 ), Address{ reinterpret_cast< void* >( &ClearAll ) } );
 		const std::vector< std::uint8_t > jump = x86::relative_jump( site.add( 9 ), site.add( epilogue ) );
 		if( call.size( ) != 5 || jump.size( ) != 5 )
 			return false;
@@ -134,7 +141,8 @@ namespace p2sr {
 
 		const bool used_only = instance->enabled( );
 		auto*      states    = reinterpret_cast< sdk::flashlight_node_t* >( manager->m_FlashlightStates.m_memory );
-		for( std::uint16_t flashlight = manager->m_FlashlightStates.m_head; flashlight != invalid_list_index; flashlight = states[ flashlight ].m_next ) {
+		for( std::uint16_t flashlight = manager->m_FlashlightStates.m_head; flashlight != invalid_list_index;
+		     flashlight               = states[ flashlight ].m_next ) {
 			material_buckets_t& buckets = states[ flashlight ].m_element.m_MaterialBuckets;
 
 			// CMaterialsBuckets::Flush.

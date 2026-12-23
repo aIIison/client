@@ -5,8 +5,9 @@
 
 namespace p2sr {
 	namespace {
-		constexpr std::array< std::uint32_t, 8 > iv{ 0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19 };
-		constexpr std::uint8_t                   permutation[ 16 ]{ 2, 6, 3, 10, 7, 0, 4, 13, 1, 11, 12, 5, 9, 14, 15, 8 };
+		constexpr std::array< std::uint32_t, 8 > iv{ 0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+		                                             0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19 };
+		constexpr std::uint8_t permutation[ 16 ]{ 2, 6, 3, 10, 7, 0, 4, 13, 1, 11, 12, 5, 9, 14, 15, 8 };
 
 		constexpr std::size_t chunk_size{ 1024 };
 		constexpr std::size_t block_size{ 64 };
@@ -35,15 +36,31 @@ namespace p2sr {
 
 		// the compression function: the new chaining value, the first 8
 		// words of its output.
-		std::array< std::uint32_t, 8 > compress( const std::array< std::uint32_t, 8 >& chaining, const std::uint8_t* block, std::uint64_t counter, std::uint32_t length,
+		std::array< std::uint32_t, 8 > compress( const std::array< std::uint32_t, 8 >& chaining,
+		                                         const std::uint8_t* block, std::uint64_t counter, std::uint32_t length,
 		                                         std::uint32_t flags ) noexcept {
 			std::uint32_t message[ 16 ];
 			for( int index = 0; index < 16; ++index )
-				message[ index ] = std::uint32_t{ block[ index * 4 ] } | std::uint32_t{ block[ index * 4 + 1 ] } << 8 | std::uint32_t{ block[ index * 4 + 2 ] } << 16 |
+				message[ index ] = std::uint32_t{ block[ index * 4 ] } | std::uint32_t{ block[ index * 4 + 1 ] } << 8 |
+				                   std::uint32_t{ block[ index * 4 + 2 ] } << 16 |
 				                   std::uint32_t{ block[ index * 4 + 3 ] } << 24;
 
-			std::uint32_t state[ 16 ]{ chaining[ 0 ], chaining[ 1 ], chaining[ 2 ], chaining[ 3 ], chaining[ 4 ], chaining[ 5 ], chaining[ 6 ], chaining[ 7 ], iv[ 0 ], iv[ 1 ], iv[ 2 ], iv[ 3 ],
-			                           static_cast< std::uint32_t >( counter ), static_cast< std::uint32_t >( counter >> 32 ), length, flags };
+			std::uint32_t state[ 16 ]{ chaining[ 0 ],
+			                           chaining[ 1 ],
+			                           chaining[ 2 ],
+			                           chaining[ 3 ],
+			                           chaining[ 4 ],
+			                           chaining[ 5 ],
+			                           chaining[ 6 ],
+			                           chaining[ 7 ],
+			                           iv[ 0 ],
+			                           iv[ 1 ],
+			                           iv[ 2 ],
+			                           iv[ 3 ],
+			                           static_cast< std::uint32_t >( counter ),
+			                           static_cast< std::uint32_t >( counter >> 32 ),
+			                           length,
+			                           flags };
 			for( int round = 0; round < 7; ++round ) {
 				mix( state, 0, 4, 8, 12, message[ 0 ], message[ 1 ] );
 				mix( state, 1, 5, 9, 13, message[ 2 ], message[ 3 ] );
@@ -67,7 +84,8 @@ namespace p2sr {
 		}
 
 		// a parent node's block: the left and the right child's chaining values.
-		std::array< std::uint8_t, block_size > parent_block( const std::array< std::uint32_t, 8 >& left, const std::array< std::uint32_t, 8 >& right ) noexcept {
+		std::array< std::uint8_t, block_size > parent_block( const std::array< std::uint32_t, 8 >& left,
+		                                                     const std::array< std::uint32_t, 8 >& right ) noexcept {
 			std::array< std::uint8_t, block_size > block{ };
 			for( std::size_t index = 0; index < 16; ++index ) {
 				const std::uint32_t word = index < 8 ? left[ index ] : right[ index - 8 ];
@@ -78,13 +96,13 @@ namespace p2sr {
 		}
 	}
 
-	Blake3::Blake3( ) noexcept
-	    : m_chaining{ iv } {
+	Blake3::Blake3( ) noexcept : m_chaining{ iv } {
 	}
 
 	void Blake3::compress_block( bool last ) noexcept {
 		const std::uint32_t flags = ( m_blocks_done == 0 ? chunk_start : 0u ) | ( last ? chunk_end : 0u );
-		m_chaining                = compress( m_chaining, m_block.data( ), m_chunk, static_cast< std::uint32_t >( m_block_used ), flags );
+		m_chaining = compress( m_chaining, m_block.data( ), m_chunk, static_cast< std::uint32_t >( m_block_used ),
+		                       flags );
 		++m_blocks_done;
 		m_block.fill( 0 );
 		m_block_used = 0;
@@ -133,9 +151,11 @@ namespace p2sr {
 		const std::uint32_t chunk_flags = ( m_blocks_done == 0 ? chunk_start : 0u ) | chunk_end;
 		words_t             out{ };
 		if( m_stack_size == 0 ) {
-			out = compress( m_chaining, m_block.data( ), m_chunk, static_cast< std::uint32_t >( m_block_used ), chunk_flags | root );
+			out = compress( m_chaining, m_block.data( ), m_chunk, static_cast< std::uint32_t >( m_block_used ),
+			                chunk_flags | root );
 		} else {
-			words_t node = compress( m_chaining, m_block.data( ), m_chunk, static_cast< std::uint32_t >( m_block_used ), chunk_flags );
+			words_t node = compress( m_chaining, m_block.data( ), m_chunk, static_cast< std::uint32_t >( m_block_used ),
+			                         chunk_flags );
 			for( std::size_t index = m_stack_size; index-- > 0; ) {
 				const auto block = parent_block( m_stack[ index ], node );
 				node             = compress( iv, block.data( ), 0, block_size, parent | ( index == 0 ? root : 0u ) );

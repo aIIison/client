@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-// what a custom action's step can set (#1061): the Settings rows and game
+// what a custom action's step can set: the Settings rows and game
 // options a player sets by hand, listed for the step picker, and the way a
 // step reads and sets them: the same calls the rows' own controls make
 // (SettingsModel, GameOptionsModel), so a number is kept in its range, a
@@ -23,7 +23,7 @@ namespace p2sr::custom_actions {
 		number,
 		choice,
 		game_action,  // no value: the action is held
-		key_remap,    // "Key does...": a key and a game action, picked in two steps (#1072)
+		key_remap,    // "Key does...": a key and a game action, picked in two steps
 	};
 
 	struct row_choice_t {
@@ -55,7 +55,8 @@ namespace p2sr::custom_actions {
 	std::vector< step_row_t > step_rows( const Config& config, const game_options::GameOptionsModel& options );
 
 	// a step's row among them; null when it is gone (a mod's, unloaded).
-	const step_row_t* find_row( const std::vector< step_row_t >& rows, step_kind_t kind, const std::string& row ) noexcept;
+	const step_row_t* find_row( const std::vector< step_row_t >& rows, step_kind_t kind,
+	                            const std::string& row ) noexcept;
 
 	// a step's value as its row shows it: "On", "60", "20%", a choice's label.
 	std::string value_label( const step_row_t& row, const std::string& value );
@@ -66,8 +67,10 @@ namespace p2sr::custom_actions {
 
 	// the row's value now, as write_step takes it back; false for a row
 	// that isn't there or a game action.
-	bool read_step( const Config& config, game_options::GameOptionsModel& options, const step_t& step, std::string& value );
+	bool read_step( const Config& config, game_options::GameOptionsModel& options, const step_t& step,
+	                std::string& value );
 
 	// sets the row as its own control does; false when it refused.
-	bool write_step( const Config& config, settings::SettingsModel& settings, game_options::GameOptionsModel& options, const step_t& step, const char* value );
+	bool write_step( const Config& config, settings::SettingsModel& settings, game_options::GameOptionsModel& options,
+	                 const step_t& step, const char* value );
 }

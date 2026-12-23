@@ -8,7 +8,7 @@
 #include <cstdint>
 #include <string>
 
-// a HUD element's options (#500), set in the HUD layout editor and saved with
+// a HUD element's options, set in the HUD layout editor and saved with
 // each layout: the common ones every element has (size, opacity, background)
 // and the element's own, which it declares as a small table of toggles,
 // choices and numbers. Every value is a whole number: a toggle 0 or 1, a
@@ -33,8 +33,9 @@ namespace p2sr::hud {
 		std::int32_t            m_step;     // number only: what - and + move it by, and the values it takes
 		const setting_choice_t* m_choices;  // choice only: ids saved, labels shown
 		std::size_t             m_choice_count;
-		const char*             m_unit;   // number only, after the value ("%", "u/s"); null for none
-		const char*             m_group;  // a heading over this option that starts a group of the ones after it ("Graphs", #1221); null for none
+		const char*             m_unit;  // number only, after the value ("%", "u/s"); null for none
+		const char*
+		    m_group;  // a heading over this option that starts a group of the ones after it ("Graphs"); null for none
 	};
 
 	// an element's own options at most, and the choices one may offer (the
@@ -118,16 +119,18 @@ namespace p2sr::hud {
 	// one layout's setting for an element: its placement, then its options
 	// that aren't at their defaults: "1 top_right -0.025 0.044 size=120".
 	// parse_setting is false, and leaves both alone, for a placement it
-	// can't read; a setting from before the options (#500) reads as every
+	// can't read; a setting from before the options reads as every
 	// option at its default.
-	std::string format_setting( const placement_t& placement, const option_table_t& table, const option_values_t& values );
-	bool        parse_setting( const char* text, const option_table_t& table, placement_t& placement, option_values_t& values );
+	std::string format_setting( const placement_t& placement, const option_table_t& table,
+	                            const option_values_t& values );
+	bool        parse_setting( const char* text, const option_table_t& table, placement_t& placement,
+	                           option_values_t& values );
 
 	// how the editor shows a value: "120%", "500 u/s", a choice's label, "On" or "Off".
 	void format_value( const option_t& option, std::int32_t value, char* buffer, std::size_t size ) noexcept;
 
 	// the common options as HudRegistry hands them to the UI for every
-	// element (Ui::set_hud_element_style, #512): the size as a scale (1 the
+	// element (Ui::set_hud_element_style): the size as a scale (1 the
 	// element's own), the opacity from 0 to 1, and whether the panel shows.
 	float scale_of( const option_values_t& values ) noexcept;
 	float opacity_of( const option_values_t& values ) noexcept;

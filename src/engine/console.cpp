@@ -83,7 +83,9 @@ namespace p2sr {
 
 	void console_connect( const Module& tier0 ) noexcept {
 		// ConColorMsg's mangled name differs per OS; Msg has C linkage on both.
-		g_color_msg.store( tier0.export_function< color_msg_fn_t >( game::portal2_engine_signatures( ).con_color_msg_export ), std::memory_order_release );
+		g_color_msg.store(
+		    tier0.export_function< color_msg_fn_t >( game::portal2_engine_signatures( ).con_color_msg_export ),
+		    std::memory_order_release );
 		g_msg.store( tier0.export_function< msg_fn_t >( "Msg" ), std::memory_order_release );
 		g_main_thread = os::current_thread_id( );
 	}

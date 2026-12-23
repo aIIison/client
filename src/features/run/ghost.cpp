@@ -49,18 +49,19 @@ namespace p2sr::ghost {
 		m_sources.m_user_data = m_user_data.c_str( );
 		m_stop                = false;
 		try {
-			m_worker = std::thread( [ this ] {
-				work( );
-			} );
+			m_worker = std::thread( [ this ] { work( ); } );
 		} catch( const std::system_error& ) {
 			return false;
 		}
 
 		Events& events = *sources.m_events;
 		m_installed    = true;
-		const bool ok  = events.add_listener< map_loaded_event_t >( &on_map_loaded, this ) && events.add_listener< cm_timer_start_event_t >( &on_start, this ) &&
-		                events.add_listener< cm_timer_stop_event_t >( &on_stop, this ) && events.add_listener< restart_event_t >( &on_restart, this ) &&
-		                events.add_listener< level_end_event_t >( &on_level_end, this ) && events.add_listener< mode_changed_event_t >( &on_mode_changed, this ) &&
+		const bool ok  = events.add_listener< map_loaded_event_t >( &on_map_loaded, this ) &&
+		                events.add_listener< cm_timer_start_event_t >( &on_start, this ) &&
+		                events.add_listener< cm_timer_stop_event_t >( &on_stop, this ) &&
+		                events.add_listener< restart_event_t >( &on_restart, this ) &&
+		                events.add_listener< level_end_event_t >( &on_level_end, this ) &&
+		                events.add_listener< mode_changed_event_t >( &on_mode_changed, this ) &&
 		                events.add_listener< frame_event_t >( &on_frame, this );
 		if( !ok ) {
 			remove( );
@@ -106,9 +107,7 @@ namespace p2sr::ghost {
 			job_t job;
 			{
 				std::unique_lock lock{ m_mutex };
-				m_wake.wait( lock, [ this ] {
-					return m_stop || !m_jobs.empty( );
-				} );
+				m_wake.wait( lock, [ this ] { return m_stop || !m_jobs.empty( ); } );
 				if( m_jobs.empty( ) )
 					return;
 				job = std::move( m_jobs.front( ) );
@@ -119,7 +118,8 @@ namespace p2sr::ghost {
 			if( job.m_write ) {
 				std::error_code error;
 				std::filesystem::create_directories( std::filesystem::u8path( job.m_path ).parent_path( ), error );
-				if( !write_file( job.m_path, write_ghost( job.m_header, job.m_samples.data( ), job.m_samples.size( ) ) ) )
+				if( !write_file( job.m_path,
+				                 write_ghost( job.m_header, job.m_samples.data( ), job.m_samples.size( ) ) ) )
 					job.m_error = "the ghost couldn't be written to " + job.m_path;
 				std::lock_guard lock{ m_mutex };
 				if( !job.m_error.empty( ) )
@@ -158,11 +158,12 @@ namespace p2sr::ghost {
 
 	// a board run's demo on the run's own clock, as the board run's splits
 	// (demos::read_run_positions): a single player run from where its timer
-	// started (#928), a coop run on its commands' ticks (#1132). the other
+	// started, a coop run on its commands' ticks. the other
 	// robot's demo of a coop run never races: it isn't the player's track.
 	void Ghost::read_demo( job_t& job ) {
-		const std::string unreadable = std::string{ "the " } + race_label( job.m_race ) + "'s demo couldn't be read for the ghost";
-		std::string       bytes;
+		const std::string unreadable = std::string{ "the " } + race_label( job.m_race ) +
+		                               "'s demo couldn't be read for the ghost";
+		std::string bytes;
 		if( !read_file( job.m_path, bytes ) ) {
 			job.m_error = unreadable;
 			return;
@@ -171,11 +172,13 @@ namespace p2sr::ghost {
 		const auto*   data     = reinterpret_cast< const std::uint8_t* >( bytes.data( ) );
 		const robot_t recorded = demos::recorded_robot( data, bytes.size( ) );
 		if( job.m_robot != robot_t::none && recorded != robot_t::none && recorded != job.m_robot ) {
-			job.m_error = std::string{ "the " } + race_label( job.m_race ) + "'s demo is the " + robot_name( recorded ) + " player's, not " + robot_name( job.m_robot ) + "'s";
+			job.m_error = std::string{ "the " } + race_label( job.m_race ) + "'s demo is the " +
+			              robot_name( recorded ) + " player's, not " + robot_name( job.m_robot ) + "'s";
 			return;
 		}
 		std::vector< demos::demo_position_t > positions;
-		if( !demos::read_run_positions( data, bytes.size( ), find_cm_map( job.m_header.m_map ) != nullptr, job.m_header.m_ticks, positions ) ||
+		if( !demos::read_run_positions( data, bytes.size( ), find_cm_map( job.m_header.m_map ) != nullptr,
+		                                job.m_header.m_ticks, positions ) ||
 		    demo_samples( positions.data( ), positions.size( ), job.m_samples ) == 0 )
 			job.m_error = unreadable;
 	}
@@ -203,9 +206,7 @@ namespace p2sr::ghost {
 	void Ghost::flush( ) {
 		{
 			std::unique_lock lock{ m_mutex };
-			m_idle.wait( lock, [ this ] {
-				return m_jobs.empty( ) && !m_busy;
-			} );
+			m_idle.wait( lock, [ this ] { return m_jobs.empty( ) && !m_busy; } );
 		}
 		if( m_load_done.load( std::memory_order_acquire ) )
 			take_loaded( );
@@ -233,7 +234,7 @@ namespace p2sr::ghost {
 	}
 
 	// on the timer's comparison or PB or a board demo moving: the run the
-	// splits compare against (#371), from its demo, or the local PB's file.
+	// splits compare against, from its demo, or the local PB's file.
 	// each loads once.
 	void Ghost::pick_ghost( ) {
 		const timer::Timer* timer = m_sources.m_timer;
@@ -244,9 +245,10 @@ namespace p2sr::ghost {
 		demo_state_t state = demo_state_t::unknown;
 		char         path[ 512 ]{ };
 		if( race != race_t::local_pb && m_sources.m_run_demo )
-			state = m_sources.m_run_demo( m_sources.m_context, m_map, race_comparison( race ), m_robot, path, sizeof( path ) );
+			state = m_sources.m_run_demo( m_sources.m_context, m_map, race_comparison( race ), m_robot, path,
+			                              sizeof( path ) );
 		// the board run is the PB but has no demo to race (yet): the local
-		// PB's ghost races meanwhile (#360).
+		// PB's ghost races meanwhile.
 		if( race == race_t::board_pb && state != demo_state_t::ready )
 			race = race_t::local_pb;
 		m_demo_state = state;
@@ -295,7 +297,7 @@ namespace p2sr::ghost {
 		auto* ghost          = static_cast< Ghost* >( context );
 		ghost->m_recording   = false;
 		const bool restarted = event.m_map && std::strncmp( ghost->m_map, event.m_map, sizeof( ghost->m_map ) ) == 0;
-		// a restart loads the same map again: the run racing there stays (#659).
+		// a restart loads the same map again: the run racing there stays.
 		if( restarted && ghost->m_ghost_ready )
 			return;
 
@@ -338,10 +340,13 @@ namespace p2sr::ghost {
 		// ghost while the ghost races the PB, unless the player's board run,
 		// still faster, is the ghost. the WR or a chosen run stays.
 		const timer::Timer* timer = ghost->m_sources.m_timer;
-		const bool          local = event.m_finished && !ghost->m_practice && timer && timer->state( ) == timer::timer_state_t::finished && timer->counts( ) &&
-		                   timer->ticks( ) == event.m_ticks && ( timer->local_pb_ticks( ) == no_time || event.m_ticks < timer->local_pb_ticks( ) );
+		const bool          local = event.m_finished && !ghost->m_practice && timer &&
+		                   timer->state( ) == timer::timer_state_t::finished && timer->counts( ) &&
+		                   timer->ticks( ) == event.m_ticks &&
+		                   ( timer->local_pb_ticks( ) == no_time || event.m_ticks < timer->local_pb_ticks( ) );
 		const bool pb = local && ( ghost->m_race == race_t::local_pb ||
-		                           ( ghost->m_race == race_t::board_pb && ( timer->pb_ticks( ) == no_time || event.m_ticks < timer->pb_ticks( ) ) ) );
+		                           ( ghost->m_race == race_t::board_pb &&
+		                             ( timer->pb_ticks( ) == no_time || event.m_ticks < timer->pb_ticks( ) ) ) );
 		// the recording of an attempt that controlled both robots is nobody's.
 		if( !local || ghost->m_record.empty( ) || ghost->m_robots_mixed ) {
 			ghost->m_record.clear( );
@@ -410,7 +415,8 @@ namespace p2sr::ghost {
 		}
 		if( ghost->m_load_done.load( std::memory_order_acquire ) )
 			ghost->take_loaded( );
-		const robot_t robot = ghost->m_sources.m_robot ? ghost->m_sources.m_robot( ghost->m_sources.m_context ) : robot_t::none;
+		const robot_t robot = ghost->m_sources.m_robot ? ghost->m_sources.m_robot( ghost->m_sources.m_context )
+		                                               : robot_t::none;
 		if( robot != ghost->m_robot )
 			ghost->set_robot( robot );
 
@@ -418,9 +424,11 @@ namespace p2sr::ghost {
 		// or PB or a board demo moved. a ghost racing now keeps racing to the
 		// end of the attempt; one still missing (its demo was downloading)
 		// joins the attempt as soon as it is there.
-		const std::uint32_t board_revision = ghost->m_sources.m_board_revision ? ghost->m_sources.m_board_revision( ghost->m_sources.m_context ) : 0;
+		const std::uint32_t board_revision =
+		    ghost->m_sources.m_board_revision ? ghost->m_sources.m_board_revision( ghost->m_sources.m_context ) : 0;
 		const std::uint32_t timer_revision = ghost->m_sources.m_timer ? ghost->m_sources.m_timer->revision( ) : 0;
-		if( ( !ghost->m_recording || !ghost->m_ghost_ready ) && ( board_revision != ghost->m_board_revision || timer_revision != ghost->m_timer_revision ) ) {
+		if( ( !ghost->m_recording || !ghost->m_ghost_ready ) &&
+		    ( board_revision != ghost->m_board_revision || timer_revision != ghost->m_timer_revision ) ) {
 			ghost->m_board_revision = board_revision;
 			ghost->m_timer_revision = timer_revision;
 			ghost->pick_ghost( );
@@ -431,7 +439,7 @@ namespace p2sr::ghost {
 	void Ghost::frame( const game_state_t& state, float frame_time ) {
 		// the timer's time, which the splits use too: a coop guest's starts at
 		// the host's tick, a savestate takes it back, and a watched demo's run
-		// seeks (#716).
+		// seeks.
 		const timer::Timer* timer    = m_sources.m_timer;
 		const bool          counting = timer && timer->state( ) == timer::timer_state_t::running;
 		if( !m_recording && !( counting && timer->watching( ) ) ) {
@@ -442,8 +450,10 @@ namespace p2sr::ghost {
 
 		// one sample per tick of the local player; frames that repeat a tick
 		// add nothing, frames that skip ticks just leave a gap.
-		if( m_recording && state.m_player.m_known && m_record.size( ) < max_samples && ( m_record.empty( ) || tick > m_record.back( ).m_tick ) ) {
-			m_record.push_back( { tick, state.m_player.m_position, state.m_player.m_angles, state.m_player.m_ducked, !state.m_player.m_grounded } );
+		if( m_recording && state.m_player.m_known && m_record.size( ) < max_samples &&
+		    ( m_record.empty( ) || tick > m_record.back( ).m_tick ) ) {
+			m_record.push_back( { tick, state.m_player.m_position, state.m_player.m_angles, state.m_player.m_ducked,
+			                      !state.m_player.m_grounded } );
 			if( state.m_interval_per_tick > 0.0f )
 				m_interval = state.m_interval_per_tick;
 		}
@@ -467,7 +477,8 @@ namespace p2sr::ghost {
 		for( std::size_t point = 1; point <= trail_points; ++point ) {
 			const double at = m_clock - static_cast< double >( point * trail_step );
 			vector_t     ignored{ };
-			if( at < m_ghost.front( ).m_tick || !sample_at( m_ghost.data( ), m_ghost.size( ), at, cursor, trail[ trail_count ], ignored ) )
+			if( at < m_ghost.front( ).m_tick ||
+			    !sample_at( m_ghost.data( ), m_ghost.size( ), at, cursor, trail[ trail_count ], ignored ) )
 				break;
 			++trail_count;
 		}
@@ -477,10 +488,12 @@ namespace p2sr::ghost {
 		m_apart       = -1.0f;
 		if( state.m_player.m_known ) {
 			const vector_t& player = state.m_player.m_position;
-			const float     dx = position.m_x - player.m_x, dy = position.m_y - player.m_y, feet = position.m_z - player.m_z;
-			const float     dz = feet + ghost_middle - ( state.m_player.m_ducked ? ducked_eye_height : standing_eye_height );
-			opacity            = ghost_opacity( std::sqrt( dx * dx + dy * dy + dz * dz ) );
-			m_apart            = std::sqrt( dx * dx + dy * dy + feet * feet );
+			const float     dx = position.m_x - player.m_x, dy = position.m_y - player.m_y,
+			            feet = position.m_z - player.m_z;
+			const float dz   = feet + ghost_middle -
+			                 ( state.m_player.m_ducked ? ducked_eye_height : standing_eye_height );
+			opacity = ghost_opacity( std::sqrt( dx * dx + dy * dy + dz * dz ) );
+			m_apart = std::sqrt( dx * dx + dy * dy + feet * feet );
 		}
 
 		m_sources.m_draw->clear( draw_layer_t::ghost );
@@ -492,7 +505,8 @@ namespace p2sr::ghost {
 		vector_t velocity{ };
 		if( trail_count > 0 && m_interval > 0.0f ) {
 			const float rate = 1.0f / ( static_cast< float >( trail_step ) * m_interval );
-			velocity         = { ( position.m_x - trail[ 0 ].m_x ) * rate, ( position.m_y - trail[ 0 ].m_y ) * rate, ( position.m_z - trail[ 0 ].m_z ) * rate };
+			velocity         = { ( position.m_x - trail[ 0 ].m_x ) * rate, ( position.m_y - trail[ 0 ].m_y ) * rate,
+			                     ( position.m_z - trail[ 0 ].m_z ) * rate };
 		}
 		sample_t sample          = m_ghost[ m_cursor ];
 		sample.m_position        = position;
@@ -597,19 +611,20 @@ namespace p2sr::ghost {
 		constexpr float trail_height{ 30.0f };
 		constexpr float trail_width{ 20.0f };
 
-		// the label (#875): over the head, standing or ducked.
+		// the label: over the head, standing or ducked.
 		constexpr float label_height{ 84.0f };
 		constexpr float ducked_label_height{ 48.0f };
 
-		// in the race's colour (race_colour): a flat fill at half opacity
-		// (#806), an outline halfway to white, and the trail.
+		// in the race's colour (race_colour): a flat fill at half opacity,
+		// an outline halfway to white, and the trail.
 		constexpr std::uint32_t fill_alpha{ 0x80u };
 		constexpr std::uint32_t rim_alpha{ 0xE6u };
 		constexpr std::uint32_t trail_alpha{ 0x80u };
 
 		// one channel of a colour (shift 16 red, 8 green, 0 blue) times scale, and halfway to white.
 		std::uint32_t channel( std::uint32_t colour, std::uint32_t shift, float scale ) noexcept {
-			return static_cast< std::uint32_t >( static_cast< float >( ( colour >> shift ) & 0xFFu ) * scale + 0.5f ) << shift;
+			return static_cast< std::uint32_t >( static_cast< float >( ( colour >> shift ) & 0xFFu ) * scale + 0.5f )
+			       << shift;
 		}
 
 		std::uint32_t with_alpha( std::uint32_t colour, std::uint32_t alpha ) noexcept {
@@ -629,7 +644,8 @@ namespace p2sr::ghost {
 		// race's colour at about half its brightness to look like the trail.
 		std::uint32_t model_colour( race_t race ) noexcept {
 			const std::uint32_t colour = race_colour( race );
-			return ( fill_alpha << 24 ) | channel( colour, 16, 0.5f ) | channel( colour, 8, 0.5f ) | channel( colour, 0, 0.5f );
+			return ( fill_alpha << 24 ) | channel( colour, 16, 0.5f ) | channel( colour, 8, 0.5f ) |
+			       channel( colour, 0, 0.5f );
 		}
 
 		vector_t above( const vector_t& feet, float height ) noexcept {
@@ -644,7 +660,8 @@ namespace p2sr::ghost {
 		}
 	}
 
-	player_pose_t ghost_pose( const sample_t& sample, const vector_t& velocity, double seconds, float opacity, race_t race ) noexcept {
+	player_pose_t ghost_pose( const sample_t& sample, const vector_t& velocity, double seconds, float opacity,
+	                          race_t race ) noexcept {
 		player_pose_t pose{ };
 		pose.m_position = sample.m_position;
 		pose.m_yaw      = sample.m_angles.m_y;
@@ -688,7 +705,8 @@ namespace p2sr::ghost {
 		return smooth( 32.0f, 112.0f, distance ) * ( 1.0f - 0.5f * smooth( 768.0f, 2560.0f, distance ) );
 	}
 
-	void draw_trail( WorldDraw& draw, const vector_t& position, const vector_t* trail, std::size_t trail_count, float opacity, race_t race ) noexcept {
+	void draw_trail( WorldDraw& draw, const vector_t& position, const vector_t* trail, std::size_t trail_count,
+	                 float opacity, race_t race ) noexcept {
 		const std::uint32_t trail_colour = with_alpha( race_colour( race ), trail_alpha );
 		// a ribbon through the points it passed, narrowing and fading out.
 		vector_t from = above( position, trail_height );
@@ -696,32 +714,39 @@ namespace p2sr::ghost {
 			const vector_t to       = above( trail[ point ], trail_height );
 			const float    near_end = 1.0f - static_cast< float >( point ) / static_cast< float >( trail_count );
 			const float    far_end  = 1.0f - static_cast< float >( point + 1 ) / static_cast< float >( trail_count );
-			draw.add_ribbon( draw_layer_t::ghost, from, to, trail_width * near_end, trail_width * far_end, scale_alpha( trail_colour, opacity * near_end ),
+			draw.add_ribbon( draw_layer_t::ghost, from, to, trail_width * near_end, trail_width * far_end,
+			                 scale_alpha( trail_colour, opacity * near_end ),
 			                 scale_alpha( trail_colour, opacity * far_end ) );
 			from = to;
 		}
 	}
 
-	void draw_figure( WorldDraw& draw, const vector_t& position, const vector_t& angles, bool ducked, float opacity, race_t race ) noexcept {
+	void draw_figure( WorldDraw& draw, const vector_t& position, const vector_t& angles, bool ducked, float opacity,
+	                  race_t race ) noexcept {
 		const std::uint32_t colour = race_colour( race );
 		const std::uint32_t fill   = scale_alpha( with_alpha( colour, fill_alpha ), opacity );
 		const std::uint32_t rim    = scale_alpha( with_alpha( lighter( colour ), rim_alpha ), opacity );
 		const vector_t      head   = above( position, ducked ? ducked_head_height : head_height );
-		draw.add_capsule( draw_layer_t::ghost, above( position, body_bottom ), above( position, ducked ? ducked_body_top : body_top ), body_radius, fill, rim );
+		draw.add_capsule( draw_layer_t::ghost, above( position, body_bottom ),
+		                  above( position, ducked ? ducked_body_top : body_top ), body_radius, fill, rim );
 		draw.add_capsule( draw_layer_t::ghost, head, head, head_radius, fill, rim );
 
 		// a short beam from the head along its view.
 		constexpr float radians = 3.14159265f / 180.0f;
 		const float     pitch = angles.m_x * radians, yaw = angles.m_y * radians;
-		const vector_t  view{ std::cos( pitch ) * std::cos( yaw ), std::cos( pitch ) * std::sin( yaw ), -std::sin( pitch ) };
-		const vector_t  start{ head.m_x + view.m_x * head_radius, head.m_y + view.m_y * head_radius, head.m_z + view.m_z * head_radius };
-		const vector_t  end{ start.m_x + view.m_x * beam_length, start.m_y + view.m_y * beam_length, start.m_z + view.m_z * beam_length };
+		const vector_t  view{ std::cos( pitch ) * std::cos( yaw ), std::cos( pitch ) * std::sin( yaw ),
+                             -std::sin( pitch ) };
+		const vector_t  start{ head.m_x + view.m_x * head_radius, head.m_y + view.m_y * head_radius,
+                              head.m_z + view.m_z * head_radius };
+		const vector_t  end{ start.m_x + view.m_x * beam_length, start.m_y + view.m_y * beam_length,
+                            start.m_z + view.m_z * beam_length };
 		draw.add_ribbon( draw_layer_t::ghost, start, end, beam_width, 0.0f, rim, rim & 0x00FFFFFFu );
 	}
 
 	void draw_label( WorldDraw& draw, const vector_t& position, bool ducked, race_t race ) noexcept {
 		const char* tag = race_tag( race );
-		draw.add_label( draw_layer_t::ghost, above( position, ducked ? ducked_label_height : label_height ), tag, race_colour( race ), text_key( tag ) );
+		draw.add_label( draw_layer_t::ghost, above( position, ducked ? ducked_label_height : label_height ), tag,
+		                race_colour( race ), text_key( tag ) );
 	}
 
 	void Ghost::status( char* buffer, std::size_t size ) const noexcept {
@@ -740,27 +765,35 @@ namespace p2sr::ghost {
 		if( !m_sources.m_draw )
 			copy_text( drawing, "; not drawn: no UI" );
 		else if( m_shown ) {
-			// how far from the player it is, for the game tests (#1132).
+			// how far from the player it is, for the game tests.
 			char apart[ 32 ]{ };
 			if( m_apart >= 0.0f )
 				std::snprintf( apart, sizeof( apart ), ", %.0f units from you", static_cast< double >( m_apart ) );
-			std::snprintf( drawing, sizeof( drawing ), "; racing it now, %d ticks in at (%.0f, %.0f, %.0f)%s%s", static_cast< int >( m_at.m_tick ), static_cast< double >( m_at.m_position.m_x ),
-			               static_cast< double >( m_at.m_position.m_y ), static_cast< double >( m_at.m_position.m_z ), apart, m_modelled ? ", as the player model" : ", as the figure" );
+			std::snprintf( drawing, sizeof( drawing ), "; racing it now, %d ticks in at (%.0f, %.0f, %.0f)%s%s",
+			               static_cast< int >( m_at.m_tick ), static_cast< double >( m_at.m_position.m_x ),
+			               static_cast< double >( m_at.m_position.m_y ), static_cast< double >( m_at.m_position.m_z ),
+			               apart, m_modelled ? ", as the player model" : ", as the figure" );
 		}
 		if( !m_enabled.load( std::memory_order_relaxed ) )
 			std::snprintf( buffer, size, "off" );
 		else if( problem[ 0 ] )
 			std::snprintf( buffer, size, "%s%s", problem, drawing );
 		else if( m_ghost_ready ) {
-			static constexpr const char* sources[]{ "", ", from your board run's demo", ", from the WR's demo", ", from the board run's demo" };
-			std::snprintf( buffer, size, "%s%s%s ghost for %s, %u samples, %d ticks%s%s", robot, space, race_label( m_race ), m_ghost_header.m_map, static_cast< unsigned >( m_ghost.size( ) ),
-			               static_cast< int >( m_ghost_header.m_ticks ), sources[ static_cast< std::size_t >( m_race ) ], drawing );
+			static constexpr const char* sources[]{ "", ", from your board run's demo", ", from the WR's demo",
+			                                        ", from the board run's demo" };
+			std::snprintf( buffer, size, "%s%s%s ghost for %s, %u samples, %d ticks%s%s", robot, space,
+			               race_label( m_race ), m_ghost_header.m_map, static_cast< unsigned >( m_ghost.size( ) ),
+			               static_cast< int >( m_ghost_header.m_ticks ),
+			               sources[ static_cast< std::size_t >( m_race ) ], drawing );
 		} else if( m_race == race_t::world_record || m_race == race_t::board_run ) {
 			// the compared run's demo isn't there (yet).
-			static constexpr const char* reasons[]{ "the boards don't know the run yet", "its demo is downloading", "its demo is loading", "it has no demo on the board",
+			static constexpr const char* reasons[]{ "the boards don't know the run yet", "its demo is downloading",
+			                                        "its demo is loading", "it has no demo on the board",
 			                                        "its demo couldn't be downloaded" };
-			std::snprintf( buffer, size, "no %s%s%s ghost for %s: %s", robot, space, race_label( m_race ), m_map[ 0 ] ? m_map : "this map", reasons[ static_cast< std::size_t >( m_demo_state ) ] );
+			std::snprintf( buffer, size, "no %s%s%s ghost for %s: %s", robot, space, race_label( m_race ),
+			               m_map[ 0 ] ? m_map : "this map", reasons[ static_cast< std::size_t >( m_demo_state ) ] );
 		} else
-			std::snprintf( buffer, size, "no %s%sghost for %s yet%s", robot, space, m_map[ 0 ] ? m_map : "this map", drawing );
+			std::snprintf( buffer, size, "no %s%sghost for %s yet%s", robot, space, m_map[ 0 ] ? m_map : "this map",
+			               drawing );
 	}
 }

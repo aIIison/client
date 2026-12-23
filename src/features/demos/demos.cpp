@@ -29,7 +29,8 @@ namespace p2sr::demos {
 
 			// another drive: copy, then remove the original.
 			error.clear( );
-			if( fs::copy_file( fs::u8path( source ), fs::u8path( target ), fs::copy_options::overwrite_existing, error ) )
+			if( fs::copy_file( fs::u8path( source ), fs::u8path( target ), fs::copy_options::overwrite_existing,
+			                   error ) )
 				fs::remove( fs::u8path( source ), error );
 		}
 	}
@@ -40,8 +41,10 @@ namespace p2sr::demos {
 
 		reader_t reader{ bytes, size, sizeof( demo_magic ) };
 
-		return reader.read( header.m_demo_protocol ) && reader.read( header.m_network_protocol ) && reader.read_string( header.m_server ) && reader.read_string( header.m_client ) &&
-		       reader.read_string( header.m_map ) && reader.read_string( header.m_game_directory ) && reader.read( header.m_playback_time ) && reader.read( header.m_ticks ) &&
+		return reader.read( header.m_demo_protocol ) && reader.read( header.m_network_protocol ) &&
+		       reader.read_string( header.m_server ) && reader.read_string( header.m_client ) &&
+		       reader.read_string( header.m_map ) && reader.read_string( header.m_game_directory ) &&
+		       reader.read( header.m_playback_time ) && reader.read( header.m_ticks ) &&
 		       reader.read( header.m_frames ) && reader.read( header.m_signon_length );
 	}
 
@@ -69,7 +72,8 @@ namespace p2sr::demos {
 		const std::size_t playback  = header_size + static_cast< std::size_t >( std::max( header.m_signon_length, 0 ) );
 		const auto        command   = []( const frame_t& frame, const char* name ) {
             const std::size_t length = std::strlen( name );
-            return frame.m_command == command_console && frame.m_body_size >= length && std::memcmp( frame.m_body, name, length ) == 0;
+            return frame.m_command == command_console && frame.m_body_size >= length &&
+                   std::memcmp( frame.m_body, name, length ) == 0;
 		};
 		walk_frames( data, bytes.size( ), std::min( playback, bytes.size( ) ), false, [ & ]( const frame_t& frame ) {
 			last = std::max( last, frame.m_tick );
@@ -90,7 +94,8 @@ namespace p2sr::demos {
 		civil_date( days, year, month, day );
 
 		char stamp[ 32 ]{ };
-		std::snprintf( stamp, sizeof( stamp ), "%04d%02u%02u-%02u%02u%02u", year, month, day, static_cast< unsigned >( seconds / 3600 ), static_cast< unsigned >( seconds / 60 % 60 ),
+		std::snprintf( stamp, sizeof( stamp ), "%04d%02u%02u-%02u%02u%02u", year, month, day,
+		               static_cast< unsigned >( seconds / 3600 ), static_cast< unsigned >( seconds / 60 % 60 ),
 		               static_cast< unsigned >( seconds % 60 ) );
 
 		char time[ 24 ]{ "reset" };
@@ -98,26 +103,31 @@ namespace p2sr::demos {
 			const auto centi   = ticks_to_centiseconds( ticks, interval_per_tick );
 			const auto minutes = static_cast< unsigned >( centi / 6000 > 9999 ? 9999 : centi / 6000 );
 			if( minutes > 0 )
-				std::snprintf( time, sizeof( time ), "%u-%02u-%02u", minutes, static_cast< unsigned >( centi / 100 % 60 ), static_cast< unsigned >( centi % 100 ) );
+				std::snprintf( time, sizeof( time ), "%u-%02u-%02u", minutes,
+				               static_cast< unsigned >( centi / 100 % 60 ), static_cast< unsigned >( centi % 100 ) );
 			else
-				std::snprintf( time, sizeof( time ), "%u-%02u", static_cast< unsigned >( centi / 100 ), static_cast< unsigned >( centi % 100 ) );
+				std::snprintf( time, sizeof( time ), "%u-%02u", static_cast< unsigned >( centi / 100 ),
+				               static_cast< unsigned >( centi % 100 ) );
 		}
 
 		return std::string( stamp ) + "_" + time;
 	}
 
 	std::string file_name( const char* map, std::int64_t unix_time, std::int32_t ticks, float interval_per_tick ) {
-		return std::string( map ? map : "unknown" ) + "_" + attempt_stamp( unix_time, ticks, interval_per_tick ) + ".dem";
+		return std::string( map ? map : "unknown" ) + "_" + attempt_stamp( unix_time, ticks, interval_per_tick ) +
+		       ".dem";
 	}
 
-	std::string run_folder( const char* category, std::int64_t unix_time, std::int32_t ticks, float interval_per_tick ) {
+	std::string run_folder( const char* category, std::int64_t unix_time, std::int32_t ticks,
+	                        float interval_per_tick ) {
 		constexpr const char prefix[]{ "fullgame:" };
 		if( category && std::strncmp( category, prefix, sizeof( prefix ) - 1 ) == 0 )
 			category += sizeof( prefix ) - 1;
 
 		std::string id = category && category[ 0 ] ? category : "unknown";
 		for( char& character : id ) {
-			const bool plain = ( character >= 'a' && character <= 'z' ) || ( character >= 'A' && character <= 'Z' ) || ( character >= '0' && character <= '9' ) || character == '-';
+			const bool plain = ( character >= 'a' && character <= 'z' ) || ( character >= 'A' && character <= 'Z' ) ||
+			                   ( character >= '0' && character <= '9' ) || character == '-';
 			if( !plain )
 				character = '_';
 		}
@@ -157,9 +167,8 @@ namespace p2sr::demos {
             return slash ? std::string( file, static_cast< std::size_t >( slash - file ) ) : std::string{ };
 		};
 		const auto find = [ &folders ]( const std::string& name ) {
-			return std::find_if( folders.begin( ), folders.end( ), [ &name ]( const folder_t& folder ) {
-				return folder.m_name == name;
-			} );
+			return std::find_if( folders.begin( ), folders.end( ),
+			                     [ &name ]( const folder_t& folder ) { return folder.m_name == name; } );
 		};
 		for( std::size_t index = 0; index < count; ++index ) {
 			const std::string name = folder_of( demos[ index ].m_file );
@@ -214,9 +223,11 @@ namespace p2sr::demos {
 		setting_id_t keep = config.find( name );
 		if( keep == invalid_setting )
 			keep = config.add( { name, "client", "Demos", "Demos to keep",
-			                     "How many demos that aren't personal bests are kept; a full game or chapter run's demos count as one. 0 keeps them all.", setting_type_t::integer, fallback,
-			                     0.0, 100000.0, nullptr } );
-		return keep == invalid_setting ? static_cast< std::size_t >( fallback ) : static_cast< std::size_t >( config.integer( keep ) );
+			                     "How many demos that aren't personal bests are kept; a full game or chapter run's "
+			                     "demos count as one. 0 keeps them all.",
+			                     setting_type_t::integer, fallback, 0.0, 100000.0, nullptr } );
+		return keep == invalid_setting ? static_cast< std::size_t >( fallback )
+		                               : static_cast< std::size_t >( config.integer( keep ) );
 	}
 
 	bool Demos::install( const demos_sources_t& sources ) {
@@ -264,8 +275,8 @@ namespace p2sr::demos {
 
 	// a recording for the level that runs, under a name of its own for each
 	// one: the worker may still be moving the last file when this one
-	// starts, and a recording under the same name would write over it
-	// (#350). a run going owns it.
+	// starts, and a recording under the same name would write over it.
+	// a run going owns it.
 	void Demos::begin_recording( ) {
 		if( !m_enabled || m_recording || m_other_recording || !m_sources.m_recorder || m_map.empty( ) )
 			return;
@@ -317,10 +328,8 @@ namespace p2sr::demos {
 		const bool        counts = !m_sources.m_counts || m_sources.m_counts( m_sources.m_context );
 		const bool        pb     = ticks >= 0 && counts && ( m_previous_pb == no_time || ticks < m_previous_pb );
 		// the stamps queued the file's signature on the same worker as the
-		// engine closed it (#1018): it is appended before the file moves.
-		m_files.post( [ source, target ] {
-			move_file( source, target );
-		} );
+		// engine closed it: it is appended before the file moves.
+		m_files.post( [ source, target ] { move_file( source, target ); } );
 		if( ticks >= 0 )
 			m_finished = target;
 
@@ -339,17 +348,17 @@ namespace p2sr::demos {
 	// the others when the run ends.
 	void Demos::file_run_demo( const std::string& source ) {
 		demo_t demo{ };
-		copy_text( demo.m_file, run_demo_name( static_cast< std::uint32_t >( m_run_demos.size( ) + 1 ), m_map.c_str( ) ) );
+		copy_text( demo.m_file,
+		           run_demo_name( static_cast< std::uint32_t >( m_run_demos.size( ) + 1 ), m_map.c_str( ) ) );
 		copy_text( demo.m_map, m_map );
 		demo.m_recorded_at = m_started_at;
 		m_run_demos.push_back( demo );
 
-		const std::string target = m_sources.m_folder + "/" + run_folder( m_run_category.c_str( ), m_run_started_at, -1 ) + "/" + demo.m_file;
+		const std::string target = m_sources.m_folder + "/" +
+		                           run_folder( m_run_category.c_str( ), m_run_started_at, -1 ) + "/" + demo.m_file;
 		// the stamps queued the file's signature on the same worker as the
-		// engine closed it (#1018): it is appended before the file moves.
-		m_files.post( [ source, target ] {
-			move_file( source, target );
-		} );
+		// engine closed it: it is appended before the file moves.
+		m_files.post( [ source, target ] { move_file( source, target ); } );
 	}
 
 	// the run ended: a finished one's folder takes its time, and its demos
@@ -359,17 +368,20 @@ namespace p2sr::demos {
 		if( m_run_demos.empty( ) )
 			return;
 
-		const std::string folder = run_folder( m_run_category.c_str( ), m_run_started_at, finished ? ticks : -1, m_interval );
+		const std::string folder = run_folder( m_run_category.c_str( ), m_run_started_at, finished ? ticks : -1,
+		                                       m_interval );
 		if( finished ) {
-			const std::string working = m_sources.m_folder + "/" + run_folder( m_run_category.c_str( ), m_run_started_at, -1 );
-			const std::string target  = m_sources.m_folder + "/" + folder;
+			const std::string working = m_sources.m_folder + "/" +
+			                            run_folder( m_run_category.c_str( ), m_run_started_at, -1 );
+			const std::string target = m_sources.m_folder + "/" + folder;
 			m_files.post( [ working, target ] {
 				std::error_code error;
 				fs::rename( fs::u8path( working ), fs::u8path( target ), error );
 			} );
 		}
 
-		const bool pb = finished && ticks >= 0 && !m_run_practice && ( m_run_previous_pb == no_time || ticks < m_run_previous_pb );
+		const bool pb = finished && ticks >= 0 && !m_run_practice &&
+		                ( m_run_previous_pb == no_time || ticks < m_run_previous_pb );
 		for( demo_t& demo : m_run_demos ) {
 			const std::string file = folder + "/" + demo.m_file;
 			copy_text( demo.m_file, file );
@@ -463,7 +475,7 @@ namespace p2sr::demos {
 	// a finished attempt's demo ends at the finish, not at the restart or
 	// the level's end: nothing after it (the run-finished panel, the
 	// player walking around) is recorded, and Watch demo has the file at
-	// once (#350). an attempt that ends without finishing is a reset, filed
+	// once. an attempt that ends without finishing is a reset, filed
 	// at the restart or the level's end.
 	void Demos::on_timer_stop( void* context, const cm_timer_stop_event_t& event ) {
 		auto* demos = static_cast< Demos* >( context );
@@ -480,11 +492,11 @@ namespace p2sr::demos {
 	}
 
 	// an attempt's recording ends with its level. a run's goes on through
-	// the load (#1380): the engine closes this level's file at the next
+	// the load: the engine closes this level's file at the next
 	// level's sign-on (on_closed) and records the next one from its full
 	// update, so no tick between the two maps is missing, as with
 	// SourceAutoRecord's sar_autorecord 1. the finished demo stays: Watch
-	// demo plays it once the panel left the map (#426); the next attempt's
+	// demo plays it once the panel left the map; the next attempt's
 	// start clears it.
 	void Demos::on_level_end( void* context, const level_end_event_t& ) {
 		auto* demos       = static_cast< Demos* >( context );
@@ -524,11 +536,12 @@ namespace p2sr::demos {
 		demos->m_run_previous_pb = no_time;
 		demos->m_run_demos.clear( );
 		chamber_stats_t stats{ };
-		if( demos->m_sources.m_store && event.m_map && demos->m_sources.m_store->chamber( event.m_map, demos->m_run_category.c_str( ), stats ) )
+		if( demos->m_sources.m_store && event.m_map &&
+		    demos->m_sources.m_store->chamber( event.m_map, demos->m_run_category.c_str( ), stats ) )
 			demos->m_run_previous_pb = stats.m_pb_ticks;
 	}
 
-	// the run's last demo stops at its finish, like a chamber's (#350).
+	// the run's last demo stops at its finish, like a chamber's.
 	void Demos::on_run_finish( void* context, const timer_finish_event_t& event ) {
 		auto* demos = static_cast< Demos* >( context );
 		if( event.m_timer != timer_kind_t::fullgame || !demos->m_run )

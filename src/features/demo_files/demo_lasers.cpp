@@ -40,7 +40,8 @@ namespace p2sr::demos {
 				copy_text( laser.m_name, value.m_text );
 			} else if( prop.m_name == "m_vEndPoint" && !reading.m_entities.from_baseline( ) ) {
 				const vector_t& end = value.m_vector;
-				laser.m_moved       = laser.m_known && ( end.m_x != laser.m_end.m_x || end.m_y != laser.m_end.m_y || end.m_z != laser.m_end.m_z );
+				laser.m_moved       = laser.m_known && ( end.m_x != laser.m_end.m_x || end.m_y != laser.m_end.m_y ||
+                                                   end.m_z != laser.m_end.m_z );
 				laser.m_known       = true;
 				laser.m_end         = end;
 			}

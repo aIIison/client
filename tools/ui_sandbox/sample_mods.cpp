@@ -2,7 +2,8 @@
 
 namespace p2sr::sandbox {
 	namespace {
-		mods::mod_status_t sample( const char* id, const char* name, const char* version, const char* author, const char* description, bool native ) {
+		mods::mod_status_t sample( const char* id, const char* name, const char* version, const char* author,
+		                           const char* description, bool native ) {
 			mods::mod_status_t mod{ };
 			mod.m_id               = id;
 			mod.m_name             = name;
@@ -31,13 +32,19 @@ namespace p2sr::sandbox {
 
 	bool SampleMods::start( const std::string& view ) {
 		// what the loader would report after a start in Run mode.
-		m_mods.push_back( sample( "livesplit", "LiveSplit", "1.0.0", "P2SR Client", "Starts, splits and stops LiveSplit or LiveSplit One with the client's times.", true ) );
+		m_mods.push_back( sample( "livesplit", "LiveSplit", "1.0.0", "P2SR Client",
+		                          "Starts, splits and stops LiveSplit or LiveSplit One with the client's times.",
+		                          true ) );
 		m_mods.back( ).m_loaded = m_mods.back( ).m_active = m_mods.back( ).m_first_party = true;
-		m_mods.push_back( sample( "big_timer", "Big timer", "1.0.0", "P2SR Client", "A large timer over the top of the screen, drawn from the client's own HUD values.", false ) );
+		m_mods.push_back( sample( "big_timer", "Big timer", "1.0.0", "P2SR Client",
+		                          "A large timer over the top of the screen, drawn from the client's own HUD values.",
+		                          false ) );
 		m_mods.back( ).m_loaded = m_mods.back( ).m_active = true;
-		m_mods.push_back( sample( "jump_counter", "Jump counter", "1.2.0", "someone", "Counts your jumps in each attempt and in total.", true ) );
+		m_mods.push_back( sample( "jump_counter", "Jump counter", "1.2.0", "someone",
+		                          "Counts your jumps in each attempt and in total.", true ) );
 		m_mods.back( ).m_loaded = m_mods.back( ).m_active = true;
-		m_mods.push_back( sample( "segment_practice", "Segment practice", "0.4.1", "a runner", "Loops a segment of a chamber.", true ) );
+		m_mods.push_back( sample( "segment_practice", "Segment practice", "0.4.1", "a runner",
+		                          "Loops a segment of a chamber.", true ) );
 		m_mods.back( ).m_loaded = m_mods.back( ).m_practice_only = true;
 		m_mods.push_back( sample( "old_theme", "Old theme", "2.0.0", "someone else", "", false ) );
 		m_mods.back( ).m_off              = "switched off on the Mods page";
@@ -54,13 +61,28 @@ namespace p2sr::sandbox {
 		// its own, in one section, and Jump counter two sections with a bind.
 		// The others have none, so they offer no settings button.
 		for( const setting_info_t& setting : {
-		         setting_info_t{ "livesplit_enabled", "livesplit", nullptr, "Send times to LiveSplit", "Starts, splits and stops LiveSplit with the client's challenge mode and fullgame times.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr },
-		         setting_info_t{ "livesplit_one", "livesplit", nullptr, "Use LiveSplit One", "Waits for LiveSplit One's server connection instead of connecting to LiveSplit's TCP server.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr },
-		         setting_info_t{ "livesplit_host", "livesplit", nullptr, "Host", "The computer LiveSplit runs on; for LiveSplit One, the address it connects to.", setting_type_t::text, 0.0, 0.0, 0.0, "localhost" },
-		         setting_info_t{ "livesplit_port", "livesplit", nullptr, "Port", "LiveSplit's server port (16834 unless you changed it); LiveSplit One connects to the same port.", setting_type_t::integer, 16834.0, 1.0, 65535.0, nullptr },
-		         setting_info_t{ "jump_counter_shown", "jump_counter", "Display", "Show the count", "The jumps of this attempt and in total, under the timer.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr },
-		         setting_info_t{ "jump_counter_scale", "jump_counter", "Display", "Size", "How big the count is drawn.", setting_type_t::decimal, 1.0, 0.5, 2.0, nullptr },
-		         setting_info_t{ "jump_counter_reset", "jump_counter", "Binds", "Reset the total", "Starts the total count from zero.", setting_type_t::key, 0.0, 0.0, 0.0, nullptr },
+		         setting_info_t{
+		             "livesplit_enabled", "livesplit", nullptr, "Send times to LiveSplit",
+		             "Starts, splits and stops LiveSplit with the client's challenge mode and fullgame times.",
+		             setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr },
+		         setting_info_t{
+		             "livesplit_one", "livesplit", nullptr, "Use LiveSplit One",
+		             "Waits for LiveSplit One's server connection instead of connecting to LiveSplit's TCP server.",
+		             setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr },
+		         setting_info_t{ "livesplit_host", "livesplit", nullptr, "Host",
+		                         "The computer LiveSplit runs on; for LiveSplit One, the address it connects to.",
+		                         setting_type_t::text, 0.0, 0.0, 0.0, "localhost" },
+		         setting_info_t{
+		             "livesplit_port", "livesplit", nullptr, "Port",
+		             "LiveSplit's server port (16834 unless you changed it); LiveSplit One connects to the same port.",
+		             setting_type_t::integer, 16834.0, 1.0, 65535.0, nullptr },
+		         setting_info_t{ "jump_counter_shown", "jump_counter", "Display", "Show the count",
+		                         "The jumps of this attempt and in total, under the timer.", setting_type_t::toggle,
+		                         1.0, 0.0, 0.0, nullptr },
+		         setting_info_t{ "jump_counter_scale", "jump_counter", "Display", "Size", "How big the count is drawn.",
+		                         setting_type_t::decimal, 1.0, 0.5, 2.0, nullptr },
+		         setting_info_t{ "jump_counter_reset", "jump_counter", "Binds", "Reset the total",
+		                         "Starts the total count from zero.", setting_type_t::key, 0.0, 0.0, 0.0, nullptr },
 		     } )
 			m_config.add( setting );
 		// switched back on since the start: the page says it loads at the next one.

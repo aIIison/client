@@ -19,7 +19,7 @@ namespace p2sr {
 	// a load is told apart by the load hooks (load_hooks.h), not by frames,
 	// which don't run while the engine loads: at its start the panels are
 	// shown, so the stock loading screen works, or left as they are while the
-	// client's own loading screen covers the load (#172). nothing in the
+	// client's own loading screen covers the load. nothing in the
 	// game's files changes (docs/re/frontend.md).
 	class HideStockMenu {
 	public:

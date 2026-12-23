@@ -27,7 +27,8 @@ namespace p2sr::ed25519 {
 		return signature;
 	}
 
-	bool check( const signature_t& signature, const public_key_t& key, const std::uint8_t* message, std::size_t size ) noexcept {
+	bool check( const signature_t& signature, const public_key_t& key, const std::uint8_t* message,
+	            std::size_t size ) noexcept {
 		return crypto_ed25519_check( signature.data( ), key.data( ), message, size ) == 0;
 	}
 }

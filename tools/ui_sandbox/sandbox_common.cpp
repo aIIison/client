@@ -31,17 +31,22 @@ namespace p2sr::sandbox {
 		    "  --timeline FILE             script for --record\n"
 		    "  --wait S, --width W, --height H   capture delay and window size\n"
 		    "  --game DIR                  Portal 2 folder (Linux; also P2SR_GAME)\n"
-		    "  --mid WHAT                  change just before the capture: dropdown|toast|hover X Y|close|section NAME|keys LIST|menu NAME|row NAME\n"
+		    "  --mid WHAT                  change just before the capture: dropdown|toast|hover X Y|close|section "
+		    "NAME|keys LIST|menu NAME|row NAME\n"
 		    "  --hud [layout|coop|long]    the HUD; --hud-editor [state]; --hud-option A B C; --hud-element DOC\n"
 		    "  --badge STATE               run badge: legal|fixes|modpacks|mods|both|plugins|cheats|...\n"
 		    "  --compare pb|best|wr        what the HUD splits compare against\n"
-		    "  --settings [section] [n]    Settings (--scaling smooth|point, --colour NAME, --by-place [state], --sar-import [state])\n"
+		    "  --settings [section] [n]    Settings (--scaling smooth|point, --colour NAME, --by-place [state], "
+		    "--sar-import [state])\n"
 		    "  --menu, --in-map, --invite, --import-offer [nosar], --available, --dropdown\n"
 		    "  --mods [id], --modpacks, --custom-actions [state], --viewsnaps [state], --triggers [screen]\n"
-		    "  --fullgame, --fullgame-menu [stage], --cm [imported|loading|long|play|stats|board [map]], --cm-finish [state]\n"
+		    "  --fullgame, --fullgame-menu [stage], --cm [imported|loading|long|play|stats|board [map]], --cm-finish "
+		    "[state]\n"
 		    "  --practice [partner [state] [orange]], --demos, --coop-lobby [screen], --session [practice] [place]\n"
-		    "  --pause [chambers|swap|swap-off], --preflight, --chapter N, --options [video|audio|controls], --gpu nvidia|amd [off|on|boost]\n"
-		    "  --loading [fullgame], --boot [stage], --switching [instant], --console [state], --chat [state], --toasts [one|long|stack]\n"
+		    "  --pause [chambers|swap|swap-off], --preflight, --chapter N, --options [video|audio|controls], --gpu "
+		    "nvidia|amd [off|on|boost]\n"
+		    "  --loading [fullgame], --boot [stage], --switching [instant], --console [state], --chat [state], "
+		    "--toasts [one|long|stack]\n"
 		    "  --stylesheet FILE, --unstyle, --switch N, --probe A B\n" };
 
 		// --record: the time of the frame being made, the UI's clock too.
@@ -66,13 +71,17 @@ namespace p2sr::sandbox {
 				options.m_hud_coop        = variant == "coop";
 				options.m_hud_long        = variant == "long";
 				hud::layout_id_t layout{ };
-				if( hud::layout_named( variant.c_str( ), layout ) || variant == "demo" || variant == "nobar" || variant == "clean" || variant == "leave" || variant == "leave-clean" || variant == "maps" || variant == "present" || variant == "coop-splits" || variant == "coop-done" || variant == "coop-long" || variant == "viewsnap" || variant.rfind( "partner-", 0 ) == 0 )
+				if( hud::layout_named( variant.c_str( ), layout ) || variant == "demo" || variant == "nobar" ||
+				    variant == "clean" || variant == "leave" || variant == "leave-clean" || variant == "maps" ||
+				    variant == "present" || variant == "coop-splits" || variant == "coop-done" ||
+				    variant == "coop-long" || variant == "viewsnap" || variant.rfind( "partner-", 0 ) == 0 )
 					options.m_hud_layout = variant;
 				if( options.m_hud_coop || options.m_hud_long || !options.m_hud_layout.empty( ) )
 					++index;
 			} else if( argument == "--settings" ) {
 				options.m_settings = true;
-				if( index + 1 < count && arguments[ index + 1 ][ 0 ] != '-' && std::string{ arguments[ index + 1 ] }.find( ".rml" ) == std::string::npos )
+				if( index + 1 < count && arguments[ index + 1 ][ 0 ] != '-' &&
+				    std::string{ arguments[ index + 1 ] }.find( ".rml" ) == std::string::npos )
 					options.m_settings_section = arguments[ ++index ];
 				if( index + 1 < count && arguments[ index + 1 ][ 0 ] >= '1' && arguments[ index + 1 ][ 0 ] <= '9' )
 					options.m_settings_subsection = std::atoi( arguments[ ++index ] );
@@ -92,7 +101,8 @@ namespace p2sr::sandbox {
 				}
 			} else if( argument == "--mods" ) {
 				options.m_mods = true;
-				if( index + 1 < count && arguments[ index + 1 ][ 0 ] != '-' && std::string{ arguments[ index + 1 ] }.find( ".rml" ) == std::string::npos )
+				if( index + 1 < count && arguments[ index + 1 ][ 0 ] != '-' &&
+				    std::string{ arguments[ index + 1 ] }.find( ".rml" ) == std::string::npos )
 					options.m_mods_view = arguments[ ++index ];
 			} else if( argument == "--modpacks" )
 				options.m_modpacks = true;
@@ -109,12 +119,15 @@ namespace p2sr::sandbox {
 			} else if( argument == "--custom-actions" ) {
 				options.m_custom_actions = true;
 				const std::string state  = index + 1 < count ? arguments[ index + 1 ] : "";
-				if( state == "list" || state == "editor" || state == "remap_key" || state == "remap" || state == "controls" || state == "keys" || state == "keys_end" )
+				if( state == "list" || state == "editor" || state == "remap_key" || state == "remap" ||
+				    state == "controls" || state == "keys" || state == "keys_end" )
 					options.m_custom_actions_state = arguments[ ++index ];
 			} else if( argument == "--viewsnaps" ) {
 				options.m_viewsnaps     = true;
 				const std::string state = index + 1 < count ? arguments[ index + 1 ] : "";
-				if( state == "builtin" || state == "edit" || state == "reset" || state == "share" || state == "record" || state == "run" || state == "menu" || state == "left" || state == "collapsed" || state == "empty" || state == "page" || state == "page-revert" )
+				if( state == "builtin" || state == "edit" || state == "reset" || state == "share" ||
+				    state == "record" || state == "run" || state == "menu" || state == "left" || state == "collapsed" ||
+				    state == "empty" || state == "page" || state == "page-revert" )
 					options.m_viewsnaps_state = arguments[ ++index ];
 			} else if( argument == "--by-place" ) {
 				options.m_settings         = true;
@@ -151,20 +164,25 @@ namespace p2sr::sandbox {
 				if( tab == "stats" || tab == "board" ) {
 					++index;
 					options.m_cm_board = tab == "board";
-					options.m_stats    = index + 1 < count && arguments[ index + 1 ][ 0 ] != '-' ? arguments[ ++index ] : "sp_a1_intro2";
+					options.m_stats    = index + 1 < count && arguments[ index + 1 ][ 0 ] != '-' ? arguments[ ++index ]
+					                                                                             : "sp_a1_intro2";
 				}
 			} else if( argument == "--fullgame-menu" ) {
 				options.m_fullgame_menu = true;
 				// --fullgame-menu stats [many]: the runs page's stats; many has 1000 attempts.
-				// --fullgame-menu livesplit | livesplit-one | livesplit-start | imported: the LiveSplit import (#1244, #1255).
+				// --fullgame-menu livesplit | livesplit-one | livesplit-start | imported: the LiveSplit import (#1244,
+				// #1255).
 				// --fullgame-menu board | board-sp | board-download: the Board tab (#1426);
 				// board-long | board-more | board-more-failed: its pages (#1510).
 				const std::string stage = index + 1 < count ? arguments[ index + 1 ] : "";
-				if( stage == "livesplit" || stage == "livesplit-one" || stage == "livesplit-start" || stage == "imported" || stage.rfind( "board", 0 ) == 0 )
+				if( stage == "livesplit" || stage == "livesplit-one" || stage == "livesplit-start" ||
+				    stage == "imported" || stage.rfind( "board", 0 ) == 0 )
 					options.m_stats = arguments[ ++index ];
 				else if( index + 1 < count && std::string{ arguments[ index + 1 ] } == "stats" ) {
 					++index;
-					options.m_stats = index + 1 < count && std::string{ arguments[ index + 1 ] } == "many" ? arguments[ ++index ] : "stats";
+					options.m_stats = index + 1 < count && std::string{ arguments[ index + 1 ] } == "many"
+					                      ? arguments[ ++index ]
+					                      : "stats";
 				}
 			} else if( argument == "--practice" ) {
 				options.m_practice = true;
@@ -173,7 +191,8 @@ namespace p2sr::sandbox {
 					++index;
 					options.m_practice_partner = "downloading";
 					const std::string state    = index + 1 < count ? arguments[ index + 1 ] : "";
-					if( state == "unknown" || state == "downloading" || state == "ready" || state == "no_demo" || state == "failed" )
+					if( state == "unknown" || state == "downloading" || state == "ready" || state == "no_demo" ||
+					    state == "failed" )
 						options.m_practice_partner = arguments[ ++index ];
 					if( index + 1 < count && std::string{ arguments[ index + 1 ] } == "orange" ) {
 						options.m_practice_partner += " orange";
@@ -219,14 +238,15 @@ namespace p2sr::sandbox {
 			else if( argument == "--triggers" ) {
 				options.m_triggers       = true;
 				const std::string screen = index + 1 < count ? arguments[ index + 1 ] : "";
-				if( screen == "page" || screen == "editor" || screen == "share" || screen == "import" || screen == "revert" || screen == "make" || screen == "removed" || screen == "stop" ||
+				if( screen == "page" || screen == "editor" || screen == "share" || screen == "import" ||
+				    screen == "revert" || screen == "make" || screen == "removed" || screen == "stop" ||
 				    screen == "left" || screen == "collapsed" || screen == "inputs" || screen == "ghosts" )
 					options.m_triggers_screen = arguments[ ++index ];
 			} else if( argument == "--console" ) {
 				options.m_console       = true;
 				const std::string state = index + 1 < count ? arguments[ index + 1 ] : "";
-				if( state == "output" || state == "complete" || state == "search" || state == "select" || state == "drag" || state == "tall" || state == "short" ||
-				    state == "hover" )
+				if( state == "output" || state == "complete" || state == "search" || state == "select" ||
+				    state == "drag" || state == "tall" || state == "short" || state == "hover" )
 					options.m_console_state = arguments[ ++index ];
 			} else if( argument == "--chat" ) {
 				options.m_chat          = true;
@@ -241,7 +261,8 @@ namespace p2sr::sandbox {
 					++index;
 				}
 				const std::string place = index + 1 < count ? arguments[ index + 1 ] : "";
-				if( place == "cm" || place == "partner" || place == "story" || place == "host" || place == "fullgame" || place == "viewsnaps" )
+				if( place == "cm" || place == "partner" || place == "story" || place == "host" || place == "fullgame" ||
+				    place == "viewsnaps" )
 					options.m_session_place = arguments[ ++index ];
 			} else if( argument == "--pause" ) {
 				options.m_pause         = true;
@@ -260,9 +281,9 @@ namespace p2sr::sandbox {
 				options.m_hud           = true;
 				options.m_hud_editor    = true;
 				const std::string state = index + 1 < count ? arguments[ index + 1 ] : "";
-				if( state == "drag" || state == "top" || state == "hidden" || state == "nobar" || state == "options" || state == "options-end" || state == "picker" || state == "search" || state == "picker-edit" ||
-				    state == "picker-edit-right" || state == "share" ||
-				    state == "import" || state == "resize" )
+				if( state == "drag" || state == "top" || state == "hidden" || state == "nobar" || state == "options" ||
+				    state == "options-end" || state == "picker" || state == "search" || state == "picker-edit" ||
+				    state == "picker-edit-right" || state == "share" || state == "import" || state == "resize" )
 					options.m_hud_editor_state = arguments[ ++index ];
 			} else if( argument == "--dropdown" )
 				options.m_dropdown = true;
@@ -271,8 +292,11 @@ namespace p2sr::sandbox {
 			else if( argument == "--cm-finish" ) {
 				options.m_cm_finish     = true;
 				const std::string state = index + 1 < count ? arguments[ index + 1 ] : "";
-				if( state == "pb" || state == "wr" || state == "friends" || state == "slower" || state == "noboard" || state == "cheated" || state == "unguarded" || state == "guest" || state == "partner" || state == "partner-splits" || state == "splits" || state == "practice" || state == "browse" || state == "coop" ||
-				    state == "splits-best" || state == "splits-wr" || state == "splits-run" || state == "splits-pick" )
+				if( state == "pb" || state == "wr" || state == "friends" || state == "slower" || state == "noboard" ||
+				    state == "cheated" || state == "unguarded" || state == "guest" || state == "partner" ||
+				    state == "partner-splits" || state == "splits" || state == "practice" || state == "browse" ||
+				    state == "coop" || state == "splits-best" || state == "splits-wr" || state == "splits-run" ||
+				    state == "splits-pick" )
 					options.m_cm_finish_state = arguments[ ++index ];
 			} else if( argument == "--coop-lobby" ) {
 				options.m_coop_lobby     = true;
@@ -361,7 +385,8 @@ namespace p2sr::sandbox {
 		if( !options.m_help && options.m_unknown.empty( ) )
 			return false;
 		if( !options.m_unknown.empty( ) )
-			std::fprintf( stderr, "ui_sandbox: unknown flag, or a flag missing its value: %s\n\n", options.m_unknown.c_str( ) );
+			std::fprintf( stderr, "ui_sandbox: unknown flag, or a flag missing its value: %s\n\n",
+			              options.m_unknown.c_str( ) );
 		std::fputs( usage, options.m_help ? stdout : stderr );
 		exit_code = options.m_help ? 0 : 2;
 		return true;
@@ -382,11 +407,19 @@ namespace p2sr::sandbox {
 		// Practice mode offers them to (#1019, #1218).
 		game.m_instant_savestates = state == "instant";
 		game.m_restart_possible   = game.m_instant_savestates || state == "instant-practice";
-		return run_mode::make_badge( mode, values, available, state == "mods" || state == "both", state == "modpacks", game );
+		return run_mode::make_badge( mode, values, available, state == "mods" || state == "both", state == "modpacks",
+		                             game );
 	}
 
 	Sandbox::Sandbox( const options_t& options )
-	    : m_options( options ), m_hud( m_ui, m_hud_config ), m_settings( m_config, m_ui ), m_menu( m_ui, m_config, m_settings ), m_mods( m_ui, m_config, m_settings ), m_modpacks( m_ui, m_config, m_settings ), m_fullgame( m_ui, m_fullgame_config ), m_cm( m_ui ), m_fullgame_menu( m_ui ), m_practice( m_ui ), m_demos( m_ui ), m_game_options( m_ui, m_config, m_settings, m_menu_sounds ), m_custom_actions( m_ui, m_config, m_settings, m_game_options ), m_viewsnaps( m_ui, m_config, m_settings ), m_sar_import( m_ui, m_config, m_game_options ), m_triggers( m_ui, m_settings ), m_pause( m_ui ), m_loading( m_ui ), m_coop_lobby( m_ui ), m_console( m_ui ), m_chat( m_ui ), m_cm_finish( m_ui ) {
+	    : m_options( options ), m_hud( m_ui, m_hud_config ), m_settings( m_config, m_ui ),
+	      m_menu( m_ui, m_config, m_settings ), m_mods( m_ui, m_config, m_settings ),
+	      m_modpacks( m_ui, m_config, m_settings ), m_fullgame( m_ui, m_fullgame_config ), m_cm( m_ui ),
+	      m_fullgame_menu( m_ui ), m_practice( m_ui ), m_demos( m_ui ),
+	      m_game_options( m_ui, m_config, m_settings, m_menu_sounds ),
+	      m_custom_actions( m_ui, m_config, m_settings, m_game_options ), m_viewsnaps( m_ui, m_config, m_settings ),
+	      m_sar_import( m_ui, m_config, m_game_options ), m_triggers( m_ui, m_settings ), m_pause( m_ui ),
+	      m_loading( m_ui ), m_coop_lobby( m_ui ), m_console( m_ui ), m_chat( m_ui ), m_cm_finish( m_ui ) {
 		std::printf( "ui_sandbox %s: %s\n", version( ), options.m_document.c_str( ) );
 	}
 
@@ -410,9 +443,7 @@ namespace p2sr::sandbox {
 		m_cursor_shown = m_timeline.moves_pointer( );
 
 		UiBackend& backend = UiBackend::instance( );
-		UiBackend::set_log_sink( []( const char* line ) {
-			std::fputs( line, stdout );
-		} );
+		UiBackend::set_log_sink( []( const char* line ) { std::fputs( line, stdout ); } );
 		if( !backend.attach( device, m_options.m_hidden ? nullptr : window, ui.c_str( ) ) ) {
 			std::printf( "RmlUi couldn't start\n" );
 			return false;
@@ -441,7 +472,8 @@ namespace p2sr::sandbox {
 		m_ui.bind_list( m_model, "rows", row_fields, 3, m_rows, sizeof( row_t ), &m_row_count );
 
 		if( m_options.m_hud ) {
-			if( !m_hud.start( m_options.m_badge, m_options.m_hud_coop, m_options.m_hud_long, m_options.m_compare, m_options.m_hud_layout ) )
+			if( !m_hud.start( m_options.m_badge, m_options.m_hud_coop, m_options.m_hud_long, m_options.m_compare,
+			                  m_options.m_hud_layout ) )
 				std::printf( "the HUD couldn't start\n" );
 			else if( !m_hud.add_elements( m_options.m_hud_elements ) )
 				std::printf( "a --hud-element couldn't join the HUD\n" );
@@ -454,7 +486,8 @@ namespace p2sr::sandbox {
 				std::printf( "the fullgame HUD element couldn't start\n" );
 		} else if( m_options.m_menu ) {
 			add_sample_settings( m_config );
-			if( !m_settings.install( ) || !m_menu.start( m_options.m_badge, m_options.m_invite, m_options.m_import_offer ) )
+			if( !m_settings.install( ) ||
+			    !m_menu.start( m_options.m_badge, m_options.m_invite, m_options.m_import_offer ) )
 				std::printf( "the main menu couldn't start\n" );
 		} else if( m_options.m_mods ) {
 			add_sample_settings( m_config );
@@ -465,7 +498,8 @@ namespace p2sr::sandbox {
 			if( !m_settings.install( ) || !m_mods.start( ) || !m_modpacks.start( ) )
 				std::printf( "the Modpacks page couldn't start\n" );
 		} else if( m_options.m_cm ) {
-			if( !m_cm.start( m_options.m_badge, m_options.m_cm_imported, m_options.m_stats, m_options.m_cm_long, m_options.m_cm_loading, m_options.m_cm_board, m_options.m_cm_play ) )
+			if( !m_cm.start( m_options.m_badge, m_options.m_cm_imported, m_options.m_stats, m_options.m_cm_long,
+			                 m_options.m_cm_loading, m_options.m_cm_board, m_options.m_cm_play ) )
 				std::printf( "the challenge mode browser couldn't start\n" );
 			else if( m_options.m_chapter > 0 )
 				m_cm.show_chapter( static_cast< std::size_t >( m_options.m_chapter - 1 ) );
@@ -485,7 +519,8 @@ namespace p2sr::sandbox {
 				std::printf( "the game options pages couldn't start\n" );
 		} else if( m_options.m_custom_actions ) {
 			add_sample_settings( m_config );
-			if( !m_settings.install( ) || !m_custom_actions.prepare( ) || !m_game_options.start( "video" ) || !m_custom_actions.start( m_options.m_custom_actions_state ) )
+			if( !m_settings.install( ) || !m_custom_actions.prepare( ) || !m_game_options.start( "video" ) ||
+			    !m_custom_actions.start( m_options.m_custom_actions_state ) )
 				std::printf( "the Custom actions page couldn't start\n" );
 		} else if( m_options.m_viewsnaps ) {
 			add_sample_settings( m_config );
@@ -504,7 +539,9 @@ namespace p2sr::sandbox {
 			m_settings.set_session( &m_session_rows );
 			// --badge no-instant or instant-practice: a game started without instant savestates.
 			const bool no_savestates = m_options.m_badge == "no-instant" || m_options.m_badge == "instant-practice";
-			add_sample_feature_settings( m_config, m_feature_settings, m_options.m_session_practice, m_options.m_all_available, no_savestates, m_options.m_session_place != "fullgame" && m_options.m_session_place != "story" );
+			add_sample_feature_settings(
+			    m_config, m_feature_settings, m_options.m_session_practice, m_options.m_all_available, no_savestates,
+			    m_options.m_session_place != "fullgame" && m_options.m_session_place != "story" );
 			add_sample_settings( m_config );
 			// --session viewsnaps: Viewsnaps on, its rows under it.
 			if( m_options.m_session_place == "viewsnaps" )
@@ -515,7 +552,8 @@ namespace p2sr::sandbox {
 			use_row_menu( );
 			settings::SessionPanel::sources_t panel{ &m_ui, nullptr, &m_settings, this };
 			panel.m_edit_triggers = []( void* context ) {
-				static_cast< Sandbox* >( context )->m_ui.toast( "The trigger editor would open for this map", toast_t::success );
+				static_cast< Sandbox* >( context )->m_ui.toast( "The trigger editor would open for this map",
+				                                                toast_t::success );
 				return true;
 			};
 			panel.m_run_mode = []( void* context ) {
@@ -547,9 +585,11 @@ namespace p2sr::sandbox {
 			else if( m_options.m_pause_chambers )
 				m_pause.show_chambers( m_options.m_chapter > 0 ? m_options.m_chapter - 1 : 0 );
 		} else if( m_options.m_loading ) {
-			const bool started = !m_options.m_switching.empty( ) ? m_loading.start_switching( m_options.m_switching == "instant" )
-			                     : !m_options.m_boot.empty( )    ? m_loading.start_boot( m_options.m_boot )
-			                                                     : m_loading.start( m_options.m_badge, m_options.m_loading_fullgame );
+			const bool started = !m_options.m_switching.empty( )
+			                         ? m_loading.start_switching( m_options.m_switching == "instant" )
+			                     : !m_options.m_boot.empty( )
+			                         ? m_loading.start_boot( m_options.m_boot )
+			                         : m_loading.start( m_options.m_badge, m_options.m_loading_fullgame );
 			if( !started )
 				std::printf( "the loading screen couldn't start\n" );
 		} else if( m_options.m_cm_finish ) {
@@ -579,22 +619,38 @@ namespace p2sr::sandbox {
 			use_row_menu( );
 			// Run mode: each section of practice-only rows offers Practice (#1102).
 			const char*       practice_sections[ settings::FeatureSettings::max_practice_sections ]{ };
-			const std::size_t practice_count = m_feature_settings.practice_sections( practice_sections, std::size( practice_sections ) );
+			const std::size_t practice_count = m_feature_settings.practice_sections( practice_sections,
+			                                                                         std::size( practice_sections ) );
 			for( std::size_t index = 0; index < practice_count; ++index ) {
-				m_settings.set_heading_button( practice_sections[ index ], "Switch to Practice", []( void* context ) {
-					static_cast< Sandbox* >( context )->m_ui.toast( "Practice mode would start now", toast_t::info );
-					return true; }, this );
+				m_settings.set_heading_button(
+				    practice_sections[ index ], "Switch to Practice",
+				    []( void* context ) {
+					    static_cast< Sandbox* >( context )->m_ui.toast( "Practice mode would start now",
+					                                                    toast_t::info );
+					    return true;
+				    },
+				    this );
 			}
 			// --in-map: a map is loaded, so the Crosshair section is locked (#1012).
 			if( m_options.m_in_map )
 				m_feature_settings.lock_section( crosshair::section, crosshair::map_lock_note );
 			// the headings' buttons the client adds (#189, #523); here they only say what they'd do.
-			m_settings.set_heading_button( "HUD", "Edit layout", []( void* context ) {
-				static_cast< Sandbox* >( context )->m_ui.toast( "The game would open the HUD layout editor now", toast_t::success );
-				return true; }, this );
-			m_settings.set_heading_button( "Leaderboards", "Import my times", []( void* context ) {
-				static_cast< Sandbox* >( context )->m_ui.toast( "Importing your times from the boards", toast_t::info );
-				return true; }, this );
+			m_settings.set_heading_button(
+			    "HUD", "Edit layout",
+			    []( void* context ) {
+				    static_cast< Sandbox* >( context )->m_ui.toast( "The game would open the HUD layout editor now",
+				                                                    toast_t::success );
+				    return true;
+			    },
+			    this );
+			m_settings.set_heading_button(
+			    "Leaderboards", "Import my times",
+			    []( void* context ) {
+				    static_cast< Sandbox* >( context )->m_ui.toast( "Importing your times from the boards",
+				                                                    toast_t::info );
+				    return true;
+			    },
+			    this );
 			// the imports' rows as the client adds them (#1246): Import… and,
 			// as after an import, Undo with the import's date.
 			settings::row_tool_t import{ "tool_sar_import" };
@@ -604,45 +660,56 @@ namespace p2sr::sandbox {
 			import.m_act         = []( void* context, std::int32_t action ) {
                 auto& sandbox = *static_cast< Sandbox* >( context );
                 if( action == 0 )
-                    sandbox.m_sar_import.start( sandbox.m_options.m_sar_import_state, sandbox.m_options.m_sar_import_query );
+                    sandbox.m_sar_import.start( sandbox.m_options.m_sar_import_state,
+					                                    sandbox.m_options.m_sar_import_query );
                 else
                     sandbox.m_ui.toast( "The game would undo the SAR setup import now", toast_t::info );
 			};
-			import.m_note = []( void* ) {
-				return "Imported 2026-12-16 15:05";
-			};
+			import.m_note = []( void* ) { return "Imported 2026-12-16 15:05"; };
 			m_settings.set_row_tool( import );
 			settings::row_tool_t livesplit{ "livesplit_import" };
 			livesplit.m_context     = this;
 			livesplit.m_labels[ 0 ] = "Import…";
 			livesplit.m_labels[ 1 ] = "Undo";
 			livesplit.m_act         = []( void* context, std::int32_t action ) {
-                static_cast< Sandbox* >( context )->m_ui.toast( action == 0 ? "The system's file picker would open now" : "The game would undo the LiveSplit import now", toast_t::info );
+                const char* said = action == 0 ? "The system's file picker would open now"
+				                                       : "The game would undo the LiveSplit import now";
+                static_cast< Sandbox* >( context )->m_ui.toast( said, toast_t::info );
 			};
-			livesplit.m_note = []( void* ) {
-				return "Imported 2026-12-16 15:12";
-			};
+			livesplit.m_note = []( void* ) { return "Imported 2026-12-16 15:12"; };
 			m_settings.set_row_tool( livesplit );
 			// the crosshair's colours take their opacity digits, as in the game.
 			for( const char* colour : { "crosshair_colour", "quickhud_blue", "quickhud_orange" } )
 				m_settings.set_colour_alpha( colour, nullptr );
-			m_settings.set_heading_button( "Crosshair", "Open folder", []( void* context ) {
-				static_cast< Sandbox* >( context )->m_ui.toast( "The crosshairs folder would open now", toast_t::info );
-				return true; }, this );
+			m_settings.set_heading_button(
+			    "Crosshair", "Open folder",
+			    []( void* context ) {
+				    static_cast< Sandbox* >( context )->m_ui.toast( "The crosshairs folder would open now",
+				                                                    toast_t::info );
+				    return true;
+			    },
+			    this );
 			// a development build's way back (#1054), with the client's labels.
-			m_settings.set_heading_button( update_check::UpdateCheck::section,
-			                               update_check::UpdateCheck::install_label( update_check::dev_install_t::idle, sample_offer ).c_str( ), &press_offer, this );
+			m_settings.set_heading_button(
+			    update_check::UpdateCheck::section,
+			    update_check::UpdateCheck::install_label( update_check::dev_install_t::idle, sample_offer ).c_str( ),
+			    &press_offer, this );
 			// every page the client adds, in its order (core/client/client_screens.cpp).
-			if( !m_settings.install( ) || !m_custom_actions.prepare( ) || !m_game_options.start( "video" ) || !m_custom_actions.start( "list" ) || !m_mods.start( ) || !m_modpacks.start( ) ||
+			if( !m_settings.install( ) || !m_custom_actions.prepare( ) || !m_game_options.start( "video" ) ||
+			    !m_custom_actions.start( "list" ) || !m_mods.start( ) || !m_modpacks.start( ) ||
 			    !m_triggers.start( "page" ) ||
-			    !m_about.install( m_ui, m_settings, version( ), folder_of( os::executable_path( ) ).c_str( ) ) || !m_settings.show( -1 ) )
+			    !m_about.install( m_ui, m_settings, version( ), folder_of( os::executable_path( ) ).c_str( ) ) ||
+			    !m_settings.show( -1 ) )
 				std::printf( "the settings screen couldn't start\n" );
-			else if( !m_options.m_settings_section.empty( ) && !show_settings( m_options.m_settings_section, m_options.m_settings_subsection ) )
+			else if( !m_options.m_settings_section.empty( ) &&
+			         !show_settings( m_options.m_settings_section, m_options.m_settings_subsection ) )
 				std::printf( "no settings page or section %s\n", m_options.m_settings_section.c_str( ) );
-			if( m_options.m_sar_import && !m_sar_import.start( m_options.m_sar_import_state, m_options.m_sar_import_query ) )
+			if( m_options.m_sar_import &&
+			    !m_sar_import.start( m_options.m_sar_import_state, m_options.m_sar_import_query ) )
 				std::printf( "the SAR setup import's review couldn't start\n" );
 			show_by_place( );
-			// --scaling: the real Crosshair feature over the sample rows, so the preview under the heading is built by it.
+			// --scaling: the real Crosshair feature over the sample rows, so the preview under the heading is built by
+			// it.
 			if( !m_options.m_scaling.empty( ) ) {
 				crosshair::crosshair_sources_t sources{ };
 				sources.m_events        = &m_crosshair_events;
@@ -650,11 +717,15 @@ namespace p2sr::sandbox {
 				sources.m_draw          = &m_crosshair_draw;
 				sources.m_portal_gun    = []( void*, std::int32_t, crosshair::quickhud_state_t& ) { return false; };
 				sources.m_window_height = []( void* ) { return 0.0f; };
-				sources.m_set_preview   = []( void* context, const char* source ) { static_cast< Sandbox* >( context )->m_settings.set_heading_image( crosshair::section, source ); };
-				sources.m_context       = this;
-				sources.m_ui            = &m_ui;
-				if( !m_config.set_text( m_config.find( crosshair::scaling_setting ), m_options.m_scaling.c_str( ) ) || !m_crosshair.install( sources ) )
-					std::printf( "the Crosshair feature couldn't start with --scaling %s\n", m_options.m_scaling.c_str( ) );
+				sources.m_set_preview   = []( void* context, const char* source ) {
+                    static_cast< Sandbox* >( context )->m_settings.set_heading_image( crosshair::section, source );
+				};
+				sources.m_context = this;
+				sources.m_ui      = &m_ui;
+				if( !m_config.set_text( m_config.find( crosshair::scaling_setting ), m_options.m_scaling.c_str( ) ) ||
+				    !m_crosshair.install( sources ) )
+					std::printf( "the Crosshair feature couldn't start with --scaling %s\n",
+					             m_options.m_scaling.c_str( ) );
 			}
 			// the pages load ahead as in the client (Client::preload_frame, #946).
 			m_game_options.fill( );
@@ -692,15 +763,20 @@ namespace p2sr::sandbox {
 
 	// the first press asks, the second says what the client would do.
 	bool Sandbox::press_offer( void* context ) {
-		auto&      sandbox      = *static_cast< Sandbox* >( context );
-		const bool asked        = sandbox.m_offer_step == update_check::dev_install_t::confirming;
-		sandbox.m_offer_step    = asked ? update_check::dev_install_t::installing : update_check::dev_install_t::confirming;
-		const std::string toast = asked ? std::string{ "The client would download and check the package now." }
-		                                : "Version " + std::string{ sample_offer } + " replaces this development build the next time you start. Press Confirm to download it.";
+		auto&      sandbox   = *static_cast< Sandbox* >( context );
+		const bool asked     = sandbox.m_offer_step == update_check::dev_install_t::confirming;
+		sandbox.m_offer_step = asked ? update_check::dev_install_t::installing
+		                             : update_check::dev_install_t::confirming;
+		const std::string toast =
+		    asked ? std::string{ "The client would download and check the package now." }
+		          : "Version " + std::string{ sample_offer } +
+		                " replaces this development build the next time you start. Press Confirm to download it.";
 		sandbox.m_ui.toast( toast.c_str( ), toast_t::info );
 
-		return sandbox.m_settings.set_heading_button( update_check::UpdateCheck::section, update_check::UpdateCheck::install_label( sandbox.m_offer_step, sample_offer ).c_str( ),
-		                                              &press_offer, context );
+		return sandbox.m_settings.set_heading_button(
+		    update_check::UpdateCheck::section,
+		    update_check::UpdateCheck::install_label( sandbox.m_offer_step, sample_offer ).c_str( ), &press_offer,
+		    context );
 	}
 
 	void Sandbox::use_row_menu( ) {
@@ -711,7 +787,8 @@ namespace p2sr::sandbox {
 		};
 		row_menu.m_place = []( void* context, setting_id_t setting, std::size_t index, char* label, std::size_t size ) {
 			const auto& sandbox = *static_cast< const Sandbox* >( context );
-			return settings::place_item( sandbox.m_feature_settings.places( setting ), *sandbox.m_config.info( setting ), index, label, size );
+			return settings::place_item( sandbox.m_feature_settings.places( setting ),
+			                             *sandbox.m_config.info( setting ), index, label, size );
 		};
 		row_menu.m_edit_place = []( void* context, setting_id_t setting, std::int32_t index ) {
 			static_cast< Sandbox* >( context )->m_settings.places( ).open( setting, index );
@@ -732,7 +809,8 @@ namespace p2sr::sandbox {
 		places.m_places  = []( void* context, setting_id_t setting ) {
             return static_cast< Sandbox* >( context )->m_feature_settings.places( setting );
 		};
-		places.m_set_places = []( void* context, setting_id_t setting, const std::vector< settings::exception_t >& exceptions ) {
+		places.m_set_places = []( void* context, setting_id_t setting,
+		                          const std::vector< settings::exception_t >& exceptions ) {
 			return static_cast< Sandbox* >( context )->m_feature_settings.set_places( setting, exceptions );
 		};
 		m_settings.places( ).set_source( places );
@@ -744,9 +822,12 @@ namespace p2sr::sandbox {
 		namespace only_in                      = settings::only_in;
 		const setting_id_t               lines = m_config.find( "console_notify_lines" );
 		const std::vector< std::string > maps{ "sp_a1_intro3", "sp_a1_intro4", "sp_a2_laser_intro" };
-		m_feature_settings.set_places( lines, { settings::exception_t{ { only_in::challenge_mode, {} }, 4.0 }, settings::exception_t{ { only_in::anywhere, maps }, 8.0 } } );
-		m_feature_settings.set_places( m_config.find( "console_height" ), { settings::exception_t{ { only_in::practice, { "sp_a2_bts6" } }, 60.0 } } );
-		m_feature_settings.set_places( m_config.find( "feature_pb_ghost" ), { settings::exception_t{ { only_in::coop | only_in::orange, {} }, 1.0 } } );
+		m_feature_settings.set_places( lines, { settings::exception_t{ { only_in::challenge_mode, {} }, 4.0 },
+		                                        settings::exception_t{ { only_in::anywhere, maps }, 8.0 } } );
+		m_feature_settings.set_places( m_config.find( "console_height" ),
+		                               { settings::exception_t{ { only_in::practice, { "sp_a2_bts6" } }, 60.0 } } );
+		m_feature_settings.set_places( m_config.find( "feature_pb_ghost" ),
+		                               { settings::exception_t{ { only_in::coop | only_in::orange, {} }, 1.0 } } );
 		if( m_options.m_by_place == "editor" )
 			m_settings.places( ).open( lines, 0 );
 		else if( m_options.m_by_place == "maps" )
@@ -764,16 +845,22 @@ namespace p2sr::sandbox {
 		// clicking them in the navigation shows them: the list's pages first.
 		const settings::SettingsModel& model = m_settings.model( );
 		for( std::size_t page = 0; page < model.page_count( ); ++page ) {
-			if( !equal_without_case( name, model.pages( )[ page ].m_id ) && !equal_without_case( name, model.pages( )[ page ].m_label ) )
+			if( !equal_without_case( name, model.pages( )[ page ].m_id ) &&
+			    !equal_without_case( name, model.pages( )[ page ].m_label ) )
 				continue;
 			if( !m_settings.show_list_page( page ) || subsection <= 1 || *model.section_count( ) == 0 )
 				return model.page( ) == static_cast< std::int32_t >( page );
 
-			const std::string section = model.sections( )[ std::min< std::size_t >( static_cast< std::size_t >( subsection - 1 ), *model.section_count( ) - 1 ) ].m_label;
+			const std::string section =
+			    model
+			        .sections( )[ std::min< std::size_t >( static_cast< std::size_t >( subsection - 1 ),
+			                                               *model.section_count( ) - 1 ) ]
+			        .m_label;
 			return m_settings.select_section( section.c_str( ) );
 		}
 		for( std::size_t page = 0; page < m_settings.page_count( ); ++page ) {
-			if( equal_without_case( name, m_settings.pages( )[ page ].m_id ) || equal_without_case( name, m_settings.pages( )[ page ].m_label ) )
+			if( equal_without_case( name, m_settings.pages( )[ page ].m_id ) ||
+			    equal_without_case( name, m_settings.pages( )[ page ].m_label ) )
 				return m_settings.show( static_cast< std::int32_t >( page ), subsection - 1 );
 		}
 
@@ -800,7 +887,8 @@ namespace p2sr::sandbox {
 		const settings::SettingsModel& model = m_settings.model( );
 		for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
 			const settings::row_t& row = model.rows( )[ index ];
-			if( row.m_kind == static_cast< std::int32_t >( settings::row_kind_t::setting ) && row.m_type == static_cast< std::int32_t >( setting_type_t::choice ) ) {
+			if( row.m_kind == static_cast< std::int32_t >( settings::row_kind_t::setting ) &&
+			    row.m_type == static_cast< std::int32_t >( setting_type_t::choice ) ) {
 				m_settings.dropdown( ).open( row.m_id );
 				return;
 			}
@@ -869,7 +957,8 @@ namespace p2sr::sandbox {
 
 	void Sandbox::paint_game_frame( std::int32_t width, std::int32_t height ) {
 		// coloured bands and a bright panel, like a test chamber's lit walls.
-		constexpr D3DCOLOR     colours[]{ D3DCOLOR_XRGB( 196, 120, 40 ), D3DCOLOR_XRGB( 60, 130, 200 ), D3DCOLOR_XRGB( 230, 230, 225 ), D3DCOLOR_XRGB( 40, 160, 90 ),
+		constexpr D3DCOLOR     colours[]{ D3DCOLOR_XRGB( 196, 120, 40 ), D3DCOLOR_XRGB( 60, 130, 200 ),
+		                                  D3DCOLOR_XRGB( 230, 230, 225 ), D3DCOLOR_XRGB( 40, 160, 90 ),
 		                                  D3DCOLOR_XRGB( 30, 32, 36 ) };
 		constexpr std::int32_t bands = 10;
 		for( std::int32_t band = 0; band < bands; ++band ) {
@@ -887,8 +976,10 @@ namespace p2sr::sandbox {
 		UiBackend::instance( ).run_events( );
 		const auto   events_to = std::chrono::steady_clock::now( );
 		const bool   recording = !m_options.m_record.empty( );
-		const double seconds   = recording ? static_cast< double >( m_frames ) / m_options.m_record_fps : std::chrono::duration< double >( std::chrono::steady_clock::now( ) - m_start ).count( );
-		g_record_seconds       = seconds;
+		const double seconds =
+		    recording ? static_cast< double >( m_frames ) / m_options.m_record_fps
+		              : std::chrono::duration< double >( std::chrono::steady_clock::now( ) - m_start ).count( );
+		g_record_seconds = seconds;
 		++m_frames;
 		std::snprintf( m_time, sizeof( m_time ), "%.2f", seconds );
 		m_ui.dirty( m_model, "time" );
@@ -906,7 +997,8 @@ namespace p2sr::sandbox {
 		if( m_frames % 5 == 0 && m_frames >= 10 ) {
 			print_probe( );
 			if( m_probed < m_options.m_probes.size( ) ) {
-				UiBackend::instance( ).request_probe( m_options.m_probes[ m_probed ].first.c_str( ), m_options.m_probes[ m_probed ].second.c_str( ) );
+				UiBackend::instance( ).request_probe( m_options.m_probes[ m_probed ].first.c_str( ),
+				                                      m_options.m_probes[ m_probed ].second.c_str( ) );
 				++m_probed;
 			}
 		}
@@ -917,7 +1009,8 @@ namespace p2sr::sandbox {
 		// chamber behind the run-finished panel (#326) and the
 		// game below the console's bar (#311) can be seen.
 		if( m_options.m_pause || m_options.m_console || m_options.m_cm_finish || m_options.m_chat )
-			paint_game_frame( static_cast< std::int32_t >( parameters.BackBufferWidth ), static_cast< std::int32_t >( parameters.BackBufferHeight ) );
+			paint_game_frame( static_cast< std::int32_t >( parameters.BackBufferWidth ),
+			                  static_cast< std::int32_t >( parameters.BackBufferHeight ) );
 		// --hud and --pause: the frame (the update and the UI's draw) is timed.
 		const auto drawn_from = std::chrono::steady_clock::now( );
 		if( m_options.m_hud )
@@ -927,7 +1020,8 @@ namespace p2sr::sandbox {
 		if( m_options.m_loading )
 			m_loading.tick( seconds );
 		if( m_options.m_triggers )
-			m_triggers.tick( static_cast< std::int32_t >( parameters.BackBufferWidth ), static_cast< std::int32_t >( parameters.BackBufferHeight ), seconds );
+			m_triggers.tick( static_cast< std::int32_t >( parameters.BackBufferWidth ),
+			                 static_cast< std::int32_t >( parameters.BackBufferHeight ), seconds );
 		// the panel's frame listener in the client (#1219).
 		if( m_options.m_session )
 			m_session.settle( );
@@ -954,15 +1048,18 @@ namespace p2sr::sandbox {
 		m_last_frame = seconds;
 		if( recording )
 			record_input( );
-		UiBackend::instance( ).frame( static_cast< std::int32_t >( parameters.BackBufferWidth ), static_cast< std::int32_t >( parameters.BackBufferHeight ) );
+		UiBackend::instance( ).frame( static_cast< std::int32_t >( parameters.BackBufferWidth ),
+		                              static_cast< std::int32_t >( parameters.BackBufferHeight ) );
 		// --frame-times: what the game thread's events and the UI's frame
 		// cost, so a timeline's typing shows what each key costs.
 		if( m_options.m_frame_times && recording && m_frames > m_options.m_warmup )
-			std::printf( "frame %d: %.3f ms (events %.3f ms)\n", static_cast< int >( m_frames - 1 - m_options.m_warmup ),
-			             std::chrono::duration< double, std::milli >( std::chrono::steady_clock::now( ) - frame_from ).count( ),
-			             std::chrono::duration< double, std::milli >( events_to - frame_from ).count( ) );
+			std::printf(
+			    "frame %d: %.3f ms (events %.3f ms)\n", static_cast< int >( m_frames - 1 - m_options.m_warmup ),
+			    std::chrono::duration< double, std::milli >( std::chrono::steady_clock::now( ) - frame_from ).count( ),
+			    std::chrono::duration< double, std::milli >( events_to - frame_from ).count( ) );
 		if( ( m_options.m_hud || m_options.m_pause ) && m_frames > 5 ) {
-			m_hud_us += std::chrono::duration< double, std::micro >( std::chrono::steady_clock::now( ) - drawn_from ).count( );
+			m_hud_us +=
+			    std::chrono::duration< double, std::micro >( std::chrono::steady_clock::now( ) - drawn_from ).count( );
 			++m_hud_frames;
 		}
 
@@ -975,9 +1072,10 @@ namespace p2sr::sandbox {
 		// to it has ended.
 		// Session settings' Switch to Practice: once its sections have
 		// faded in (a --record run with a probe shows the fade).
-		const double mid_lead = m_options.m_mid == "row" ? 1.5 : m_options.m_mid == "practice" ? 1.0
-		                                                     : m_options.m_mid == "menu"       ? 0.3
-		                                                                                       : 0.05;
+		const double mid_lead = m_options.m_mid == "row"        ? 1.5
+		                        : m_options.m_mid == "practice" ? 1.0
+		                        : m_options.m_mid == "menu"     ? 0.3
+		                                                        : 0.05;
 		if( !m_options.m_mid.empty( ) && m_mid_at < 0.0 && seconds > m_options.m_wait - mid_lead && m_frames >= 10 ) {
 			start_mid( );
 			m_mid_at = seconds;
@@ -989,10 +1087,14 @@ namespace p2sr::sandbox {
 			m_settings.show( m_options.m_switch_page );
 			m_switch_frame = m_frames;
 		}
-		if( ready && ( m_switch_frame == 0 || m_frames >= m_switch_frame + 2 ) && ( m_options.m_mid.empty( ) || ( m_mid_at >= 0.0 && seconds > m_mid_at + mid_lead ) ) ) {
+		if( ready && ( m_switch_frame == 0 || m_frames >= m_switch_frame + 2 ) &&
+		    ( m_options.m_mid.empty( ) || ( m_mid_at >= 0.0 && seconds > m_mid_at + mid_lead ) ) ) {
 			if( m_mid_at >= 0.0 )
-				std::printf( "--mid %s: %.0f ms before the picture\n", m_options.m_mid.c_str( ), ( seconds - m_mid_at ) * 1000.0 );
-			std::printf( save_back_buffer( m_device, m_options.m_screenshot.c_str( ) ) ? "saved %s\n" : "couldn't save %s\n", m_options.m_screenshot.c_str( ) );
+				std::printf( "--mid %s: %.0f ms before the picture\n", m_options.m_mid.c_str( ),
+				             ( seconds - m_mid_at ) * 1000.0 );
+			std::printf( save_back_buffer( m_device, m_options.m_screenshot.c_str( ) ) ? "saved %s\n"
+			                                                                           : "couldn't save %s\n",
+			             m_options.m_screenshot.c_str( ) );
 			running = false;
 		}
 		m_device->Present( nullptr, nullptr, nullptr, nullptr );
@@ -1019,7 +1121,8 @@ namespace p2sr::sandbox {
 			return true;
 
 		if( m_cursor_shown && m_timeline.pointer_x( ) >= 0.0f )
-			m_cursor.draw( m_device, m_timeline.pointer_x( ), m_timeline.pointer_y( ), m_timeline.pointer_down( ), static_cast< std::int32_t >( parameters.BackBufferHeight ) );
+			m_cursor.draw( m_device, m_timeline.pointer_x( ), m_timeline.pointer_y( ), m_timeline.pointer_down( ),
+			               static_cast< std::int32_t >( parameters.BackBufferHeight ) );
 		char name[ 16 ];
 		std::snprintf( name, sizeof( name ), "/%05d.bmp", static_cast< int >( index ) );
 		if( !save_back_buffer( m_device, ( m_options.m_record + name ).c_str( ) ) ) {
@@ -1029,11 +1132,13 @@ namespace p2sr::sandbox {
 		if( index + 1 < m_options.m_record_frames )
 			return true;
 
-		std::printf( "recorded %d frames at %d fps into %s\n", static_cast< int >( m_options.m_record_frames ), static_cast< int >( m_options.m_record_fps ), m_options.m_record.c_str( ) );
+		std::printf( "recorded %d frames at %d fps into %s\n", static_cast< int >( m_options.m_record_frames ),
+		             static_cast< int >( m_options.m_record_fps ), m_options.m_record.c_str( ) );
 		return false;
 	}
 
-	bool Sandbox::resolve_target( void* context, const std::string& screen, const std::string& name, float& x, float& y ) {
+	bool Sandbox::resolve_target( void* context, const std::string& screen, const std::string& name, float& x,
+	                              float& y ) {
 		auto& sandbox = *static_cast< Sandbox* >( context );
 		if( screen == "hud" )
 			return sandbox.m_hud.element_centre( name, x, y );
@@ -1041,7 +1146,8 @@ namespace p2sr::sandbox {
 		// `action#n`: the nth element with that action, from 1 (a list's rows share theirs).
 		const std::size_t mark = name.rfind( '#' );
 		const int         nth  = mark != std::string::npos ? std::atoi( name.c_str( ) + mark + 1 ) : 1;
-		return nth >= 1 && UiBackend::instance( ).clickable_centre( screen.c_str( ), name.substr( 0, mark ).c_str( ), static_cast< std::size_t >( nth - 1 ), x, y );
+		return nth >= 1 && UiBackend::instance( ).clickable_centre( screen.c_str( ), name.substr( 0, mark ).c_str( ),
+		                                                            static_cast< std::size_t >( nth - 1 ), x, y );
 	}
 
 	void Sandbox::print_probe( ) {
@@ -1053,11 +1159,14 @@ namespace p2sr::sandbox {
 	void Sandbox::stop( ) {
 		UiBackend& backend = UiBackend::instance( );
 		if( m_options.m_hud && m_hud_frames > 0 )
-			std::printf( "hud frame: %.1f us average over %llu frames (HUD update and UI draw)\n", m_hud_us / static_cast< double >( m_hud_frames ),
+			std::printf( "hud frame: %.1f us average over %llu frames (HUD update and UI draw)\n",
+			             m_hud_us / static_cast< double >( m_hud_frames ),
 			             static_cast< unsigned long long >( m_hud_frames ) );
 		if( m_options.m_pause && m_hud_frames > 0 )
-			std::printf( "pause frame: %.1f us average over %llu frames (UI update and draw); backdrop capture: %u us, once\n",
-			             m_hud_us / static_cast< double >( m_hud_frames ), static_cast< unsigned long long >( m_hud_frames ), backend.backdrop_us( ) );
+			std::printf(
+			    "pause frame: %.1f us average over %llu frames (UI update and draw); backdrop capture: %u us, once\n",
+			    m_hud_us / static_cast< double >( m_hud_frames ), static_cast< unsigned long long >( m_hud_frames ),
+			    backend.backdrop_us( ) );
 		print_probe( );
 		std::printf( "ui warnings: %u\n", backend.warnings( ) );
 		backend.detach( );
@@ -1072,7 +1181,8 @@ namespace p2sr::sandbox {
 			return 1;
 		};
 		sources.m_join = []( void*, std::uint64_t lobby ) {
-			std::printf( "the game would join the friend's session %llu now\n", static_cast< unsigned long long >( lobby ) );
+			std::printf( "the game would join the friend's session %llu now\n",
+			             static_cast< unsigned long long >( lobby ) );
 			return false;
 		};
 		card.set_sources( sources );

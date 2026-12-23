@@ -25,10 +25,12 @@ namespace p2sr {
 		// CCommand bit nor the callback interface bit, and the callback is in
 		// executable memory (a ConVar of that name would have its VMT there).
 		constexpr std::uint8_t callback_interface{ 0x04 };
-		if( ( command->m_callback_flags & ( con_command_t::new_callback | callback_interface ) ) || !command->m_callback )
+		if( ( command->m_callback_flags & ( con_command_t::new_callback | callback_interface ) ) ||
+		    !command->m_callback )
 			return false;
 		os::region_t region{ };
-		if( !os::query( reinterpret_cast< const void* >( command->m_callback ), region ) || !os::executable( region.m_protection ) )
+		if( !os::query( reinterpret_cast< const void* >( command->m_callback ), region ) ||
+		    !os::executable( region.m_protection ) )
 			return false;
 
 		m_reload = reinterpret_cast< reload_fn_t >( command->m_callback );

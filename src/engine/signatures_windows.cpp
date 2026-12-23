@@ -8,6 +8,7 @@ namespace p2sr::game {
 		// Portal 2 build 23973718 on Windows.
 		engine_signatures_t portal2_windows( ) noexcept {
 			engine_signatures_t signatures{ };
+			// clang-format off: a byte pattern stays one line.
 			signatures.engine_module           = "engine.dll";
 			signatures.input_system_module     = "inputsystem.dll";
 			signatures.client_module           = "client.dll";
@@ -38,24 +39,24 @@ namespace p2sr::game {
 			signatures.demo_recorder_stop_recording_slot          = 7;
 			signatures.demo_recorder_record_custom_data_slot      = 14;
 
-			// docs/re/demo_playback.md, "Starting a demo aligned" (#545).
+			// docs/re/demo_playback.md, "Starting a demo aligned".
 			signatures.xref_client_state_disconnect_demo_player = 74;
 			signatures.demo_player_is_skipping_slot             = 9;
 			signatures.demo_console_command                     = "68 FE 04 00 00 68 ? ? ? ? 8D 4D 90 E8 ? ? ? ? 8D 4F 04 E8 ? ? ? ? 8B 0D";
 			signatures.xref_demo_console_command                = 21;
-			// "A demo's own end" (#1480): the slot's client state, in the loop
+			// "A demo's own end": the slot's client state, in the loop
 			// that disconnects each split-screen slot at dem_stop.
 			signatures.demo_stop      = "56 68 F6 04 00 00 68 ? ? ? ? 8D 4D A0 E8 ? ? ? ? E8";
 			signatures.xref_demo_stop = 19;
 
-			// docs/re/console.md, "Aliases" (#1360).
+			// docs/re/console.md, "Aliases".
 			signatures.alias_command   = "55 8B EC 81 EC 04 04 00 00 53 8B 5D 08 56 57 8B 3B 83 FF 01 75 ? 8B 3D ? ? ? ? 68 ? ? ? ? FF D7 8B 35";
 			signatures.xref_alias_list = 37;
 
 			signatures.client_hud_update              = "55 8B EC 83 EC 24 A1 ? ? ? ? F3 0F 10 40 10 53 56";
 			signatures.xref_client_hud_update_globals = 7;
 
-			// docs/re/crosshair.md, "When the game draws its crosshair" (#957).
+			// docs/re/crosshair.md, "When the game draws its crosshair".
 			signatures.crosshair_should_draw = "57 8B F9 83 BF ? ? ? ? 00 74 ? 83 BF ? ? ? ? 00 74 ? 83 BF ? ? ? ? 00 74 ? 83 BF ? ? ? ? 00 74 ? E8 ? ? ? ? 8B 10 8B C8 8B 42 70 "
 			                                   "FF D0 84 C0 75 04 32 C0 5F C3 56 6A FF E8";
 
@@ -128,7 +129,7 @@ namespace p2sr::game {
 			signatures.model_info_get_model_name_slot  = 3;
 			signatures.scoreboard_message_type         = 60;
 
-			// docs/re/ghost.md, "The player model" (#665).
+			// docs/re/ghost.md, "The player model".
 			signatures.temp_models                        = "83 79 14 01 8B 0D ? ? ? ? F3 0F 59 CB F3 0F 59 D3 7E 6A";
 			signatures.xref_temp_models_global            = 6;
 			signatures.temp_models_spawn_slot             = 11;
@@ -163,24 +164,24 @@ namespace p2sr::game {
 			signatures.portal_is_secondary    = 0x504;
 			signatures.portal_placed_position = 0x530;
 
-			// the gel on a surface: docs/re/paint.md (#1503).
+			// the gel on a surface: docs/re/paint.md.
 			signatures.engine_server_sphere_trace_paint_surface_slot = 131;
 
-			// a box moved through the world: docs/re/traces.md (#1548).
+			// a box moved through the world: docs/re/traces.md.
 			signatures.engine_trace_trace_ray_slot        = 5;
 			signatures.handle_entity_get_ref_ehandle_slot = 2;
 
-			// the map triggers' entity fields: docs/re/map_triggers.md (#429).
+			// the map triggers' entity fields: docs/re/map_triggers.md.
 			signatures.base_entity_get_data_desc_map_slot = 11;
 			signatures.entity_abs_angles                  = 0x1d8;
 			signatures.entity_collision_mins              = 0xe8 + 0x8;
 			signatures.entity_collision_maxs              = 0xe8 + 0x14;
 
-			// placing a player (#1120, docs/re/map_triggers.md).
+			// placing a player (docs/re/map_triggers.md).
 			signatures.base_entity_set_abs_origin   = "55 8B EC 83 EC 3C 56 57 8B F1 E8 ? ? ? ? 8B 7D";
 			signatures.base_entity_set_abs_velocity = "55 8B EC 83 EC 18 56 57 8B 7D ? F3 0F 10 07";
 
-			// the server's global states (#1343, docs/re/coop.md).
+			// the server's global states (docs/re/coop.md).
 			signatures.global_entity_get_index   = "55 8B EC 51 8B 45 08 50 8D 4D FC 51 B9 ? ? ? ? E8 ? ? ? ? 66 8B 55 FC B8 FF FF 00 00 66 3B D0 74 27 A1 ? ? ? ? 48 78 1F 56 8B 35";
 			signatures.global_entity_set_counter = "55 8B EC 80 3D ? ? ? ? 00 75 1F 8B 45 08 85 C0 78 18 3B 05 ? ? ? ? 7D 10 8B 4D 0C 8B 15 ? ? ? ? 8D 04 40 89 4C 82 08 5D C3";
 
@@ -238,7 +239,7 @@ namespace p2sr::game {
 			signatures.sfx_flags                    = 0xc;
 			signatures.sfx_ui_sound                 = 0x2;
 
-			// dialogue_mute (#1060): MIX_PaintChannels' paint of one channel
+			// dialogue_mute: MIX_PaintChannels' paint of one channel
 			// list, the mix groups' duck and layer trigger update and
 			// S_GetMixGroupIndex (docs/re/dialogue_mute.md).
 			signatures.sound_mix_channels             = "55 8B EC 83 EC 10 B8 44 AC 00 00 99 F7 7D 1C 8B 4D 0C 2B 0D ? ? ? ? 56 8B 75 10 1B 35 ? ? ? ? 99 52 50 56 51 E8";
@@ -329,6 +330,7 @@ namespace p2sr::game {
 			signatures.game_console_hide_slot              = 3;
 			signatures.game_console_is_visible_slot        = 5;
 			signatures.materials_layout                    = &material_system::msvc_layout;
+			// clang-format on
 			return signatures;
 		}
 

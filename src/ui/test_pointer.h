@@ -59,7 +59,8 @@ namespace p2sr {
 	// middle]`, `click` (a press and release 0.1 s apart), `wait <ms>`, `key
 	// <name> [shift|ctrl|alt]`, `type <text>`, `hide`. click adds two steps.
 	// false with what's wrong in error.
-	bool parse_test_pointer( const std::vector< std::string >& words, std::vector< test_pointer_step_t >& steps, std::string& error );
+	bool parse_test_pointer( const std::vector< std::string >& words, std::vector< test_pointer_step_t >& steps,
+	                         std::string& error );
 
 	class TestPointer {
 	public:
@@ -69,12 +70,14 @@ namespace p2sr {
 		void add( test_pointer_step_t step );
 
 		// an element target's centre in pixels; false when it isn't there.
-		using resolve_fn_t = bool ( * )( void* context, const std::string& screen, const std::string& action, std::size_t nth, float& x, float& y );
+		using resolve_fn_t = bool ( * )( void* context, const std::string& screen, const std::string& action,
+		                                 std::size_t nth, float& x, float& y );
 
 		// the events due at now (seconds, the UI's clock), in order, into
 		// events; the steps that ended are done. resolve finds element
 		// targets; a glide to one it can't find stays put and is counted.
-		void advance( double now, std::vector< os::input_event_t >& events, resolve_fn_t resolve = nullptr, void* context = nullptr );
+		void advance( double now, std::vector< os::input_event_t >& events, resolve_fn_t resolve = nullptr,
+		              void* context = nullptr );
 
 		// glides whose element wasn't there.
 		std::uint32_t misses( ) const noexcept {

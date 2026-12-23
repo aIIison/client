@@ -18,13 +18,15 @@
 int main( int count, char** arguments ) {
 	using namespace p2sr;
 	if( count != 5 ) {
-		std::fprintf( stderr, "usage: viewsnaps_import <srconfigs viewsnap.cfg> <out folder> <commit> <committed at>\n" );
+		std::fprintf( stderr,
+		              "usage: viewsnaps_import <srconfigs viewsnap.cfg> <out folder> <commit> <committed at>\n" );
 		return 2;
 	}
 
 	const upstream::commit_t commit{ arguments[ 3 ], std::atoll( arguments[ 4 ] ) };
 	if( !upstream::is_commit( commit.m_commit ) || commit.m_committed_at <= 0 ) {
-		std::fprintf( stderr, "viewsnaps_import: the commit must be 40 lowercase hex digits and its date unix seconds\n" );
+		std::fprintf( stderr,
+		              "viewsnaps_import: the commit must be 40 lowercase hex digits and its date unix seconds\n" );
 		return 2;
 	}
 

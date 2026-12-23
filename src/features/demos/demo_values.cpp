@@ -22,7 +22,9 @@ namespace p2sr::demos {
 		// the velocity between two moments; across a portal, the one before it.
 		vector_t velocity( const demo_moment_t& from, const demo_moment_t& to ) noexcept {
 			const float    part = ticks_per_second / static_cast< float >( to.m_tick - from.m_tick );
-			const vector_t moved{ ( to.m_position.m_x - from.m_position.m_x ) * part, ( to.m_position.m_y - from.m_position.m_y ) * part, ( to.m_position.m_z - from.m_position.m_z ) * part };
+			const vector_t moved{ ( to.m_position.m_x - from.m_position.m_x ) * part,
+			                      ( to.m_position.m_y - from.m_position.m_y ) * part,
+			                      ( to.m_position.m_z - from.m_position.m_z ) * part };
 			return std::hypot( moved.m_x, moved.m_y, moved.m_z ) < fastest ? moved : from.m_velocity;
 		}
 	}
@@ -46,7 +48,8 @@ namespace p2sr::demos {
 					command_tick = command.m_tick;
 			}
 
-			if( frame.m_command != command_packet || frame.m_tick < 0 || ( !moments.empty( ) && frame.m_tick <= moments.back( ).m_tick ) )
+			if( frame.m_command != command_packet || frame.m_tick < 0 ||
+			    ( !moments.empty( ) && frame.m_tick <= moments.back( ).m_tick ) )
 				return true;
 
 			demo_moment_t moment{ };
@@ -74,9 +77,9 @@ namespace p2sr::demos {
 	}
 
 	player_state_t DemoValues::at( std::int32_t tick ) noexcept {
-		const auto after = std::upper_bound( m_moments.begin( ), m_moments.end( ), tick, []( std::int32_t wanted, const demo_moment_t& moment ) {
-			return wanted < moment.m_tick;
-		} );
+		const auto after = std::upper_bound(
+		    m_moments.begin( ), m_moments.end( ), tick,
+		    []( std::int32_t wanted, const demo_moment_t& moment ) { return wanted < moment.m_tick; } );
 		if( after == m_moments.begin( ) )
 			return { };
 

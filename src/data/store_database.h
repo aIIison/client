@@ -91,12 +91,14 @@ namespace p2sr::store_database {
 
 		std::string text( int column ) const {
 			const auto* text = reinterpret_cast< const char* >( sqlite3_column_text( m_statement, column ) );
-			return text ? std::string{ text, static_cast< std::size_t >( sqlite3_column_bytes( m_statement, column ) ) } : std::string{ };
+			return text ? std::string{ text, static_cast< std::size_t >( sqlite3_column_bytes( m_statement, column ) ) }
+			            : std::string{ };
 		}
 
 		std::string blob( int column ) const {
 			const auto* data = static_cast< const char* >( sqlite3_column_blob( m_statement, column ) );
-			return data ? std::string{ data, static_cast< std::size_t >( sqlite3_column_bytes( m_statement, column ) ) } : std::string{ };
+			return data ? std::string{ data, static_cast< std::size_t >( sqlite3_column_bytes( m_statement, column ) ) }
+			            : std::string{ };
 		}
 
 	private:

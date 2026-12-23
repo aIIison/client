@@ -8,8 +8,7 @@ namespace p2sr {
 	// pass http_body_sink as os::http_request_t::m_sink with the body as its
 	// context; m_too_big says the limit was hit and the transfer stopped.
 	struct http_body_t {
-		explicit http_body_t( std::size_t limit ) noexcept
-		    : m_limit( limit ) {
+		explicit http_body_t( std::size_t limit ) noexcept : m_limit( limit ) {
 		}
 
 		std::string m_text;

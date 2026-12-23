@@ -7,8 +7,7 @@ namespace p2sr {
 
 	EngineModConsole* EngineModConsole::m_instance{ };
 
-	EngineModConsole::EngineModConsole( ConsoleCommandRegistry& registry ) noexcept
-	    : m_registry{ registry } {
+	EngineModConsole::EngineModConsole( ConsoleCommandRegistry& registry ) noexcept : m_registry{ registry } {
 		m_instance = this;
 	}
 
@@ -39,7 +38,8 @@ namespace p2sr {
 	}
 
 	bool EngineModConsole::add_command( const char* name, const char* help, command_fn_t callback, void* context ) {
-		if( !name || !name[ 0 ] || !callback || m_registry.find_variable( name ) || find_command( name ) || find_cvar( name ) )
+		if( !name || !name[ 0 ] || !callback || m_registry.find_variable( name ) || find_command( name ) ||
+		    find_cvar( name ) )
 			return false;
 
 		auto command        = std::make_unique< command_t >( );
@@ -108,7 +108,9 @@ namespace p2sr {
 			return;
 
 		const char*       arguments[ max_arguments ]{ };
-		const std::size_t count = static_cast< std::size_t >( command.ArgC( ) ) < max_arguments ? static_cast< std::size_t >( command.ArgC( ) ) : max_arguments;
+		const std::size_t count = static_cast< std::size_t >( command.ArgC( ) ) < max_arguments
+		                              ? static_cast< std::size_t >( command.ArgC( ) )
+		                              : max_arguments;
 		for( std::size_t index = 0; index < count; ++index )
 			arguments[ index ] = command.Arg( static_cast< int >( index ) );
 		found->m_callback( found->m_context, static_cast< std::int32_t >( count ), arguments );
@@ -121,7 +123,8 @@ namespace p2sr {
 		if( !cvar )
 			return;
 		if( command.ArgC( ) < 2 ) {
-			console_print( "\"%s\" = \"%s\"%s%s\n", cvar->m_name.c_str( ), cvar->m_value.c_str( ), cvar->m_help.empty( ) ? "" : " - ", cvar->m_help.c_str( ) );
+			console_print( "\"%s\" = \"%s\"%s%s\n", cvar->m_name.c_str( ), cvar->m_value.c_str( ),
+			               cvar->m_help.empty( ) ? "" : " - ", cvar->m_help.c_str( ) );
 			return;
 		}
 		cvar->m_value = command.Arg( 1 );

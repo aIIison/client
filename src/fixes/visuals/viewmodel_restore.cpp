@@ -31,7 +31,9 @@ namespace p2sr {
 		// CreateViewModel's own code must agree on where the handles are.
 		m_globals     = player_info->GetGlobalVars( );
 		m_entity_list = create.operand< const sdk::CBaseEntityList* const* >( game->xref_server_entity_list );
-		if( !m_globals || !m_entity_list || create.operand< std::int32_t >( game->xref_player_view_models ) != game::portal2_engine_signatures( ).player_view_model )
+		if( !m_globals || !m_entity_list ||
+		    create.operand< std::int32_t >( game->xref_player_view_models ) !=
+		        game::portal2_engine_signatures( ).player_view_model )
 			return false;
 
 		m_create = create.as< create_fn_t >( );
@@ -46,7 +48,9 @@ namespace p2sr {
 
 	void ViewmodelRestore::level_start( const game_state_t* state ) {
 		const sdk::server_globals_t* globals = m_globals;
-		if( !installed( ) || !globals || !state || !restores_view_model( m_enabled.load( std::memory_order_relaxed ), globals->maxClients, state->m_demo_playback ) )
+		if( !installed( ) || !globals || !state ||
+		    !restores_view_model( m_enabled.load( std::memory_order_relaxed ), globals->maxClients,
+		                          state->m_demo_playback ) )
 			return;
 
 		// the player is edict 1. CreateViewModel looks at the player's own
@@ -67,7 +71,8 @@ namespace p2sr {
 		if( weapon )
 			static_cast< sdk::CBaseCombatWeapon* >( weapon )->SetViewModel( );
 
-		console_detail( "[p2sr] fix_viewmodel: the player had no view model when the level started; the game made it again\n" );
+		console_detail(
+		    "[p2sr] fix_viewmodel: the player had no view model when the level started; the game made it again\n" );
 	}
 
 }

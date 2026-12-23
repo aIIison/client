@@ -23,7 +23,7 @@ namespace p2sr::run_mode {
 		// the engine produce NaN or infinite movement. m_value is the game's
 		// own, what the pre-run check sets back.
 		finite,
-		// "Banned" (#992): the player may not change it, so it stays at the
+		// "Banned": the player may not change it, so it stays at the
 		// game's own value: m_value, the game's default and the value the
 		// list gives, or the value the setting had when the client first
 		// read it, when that lies in [m_min, m_max]. the engine sets rate
@@ -100,7 +100,7 @@ namespace p2sr::run_mode {
 	}
 	static_assert( tickrate_rule( ) < rule_count, "the rules hold the tickrate" );
 
-	// the Action commands (R-script, #1342): the scripting rules allow at most
+	// the Action commands (R-script): the scripting rules allow at most
 	// one per key press and one per release. The command list's Action rows at
 	// 3cb8816, and the rest of the player's movement and view buttons, which
 	// the rules' definition counts as Action commands ("all player movement
@@ -109,44 +109,11 @@ namespace p2sr::run_mode {
 	// (Functional) aren't. stopvideos is an Action only in a cutscene video,
 	// and a key's bind can't tell, so it isn't counted.
 	inline constexpr const char* action_commands[]{
-	    "+forward",
-	    "-forward",
-	    "+back",
-	    "-back",
-	    "+moveleft",
-	    "-moveleft",
-	    "+moveright",
-	    "-moveright",
-	    "+left",
-	    "-left",
-	    "+right",
-	    "-right",
-	    "+duck",
-	    "-duck",
-	    "+jump",
-	    "-jump",
-	    "+moveup",
-	    "-moveup",
-	    "+movedown",
-	    "-movedown",
-	    "+speed",
-	    "-speed",
-	    "+walk",
-	    "-walk",
-	    "+use",
-	    "-use",
-	    "+attack",
-	    "-attack",
-	    "+attack2",
-	    "-attack2",
-	    "+lookup",
-	    "-lookup",
-	    "+lookdown",
-	    "-lookdown",
-	    "+quick_ping",
-	    "+coop_ping",
-	    "-mouse_menu",
-	    "load",
+	    "+forward",  "-forward",  "+back",       "-back",      "+moveleft",   "-moveleft", "+moveright", "-moveright",
+	    "+left",     "-left",     "+right",      "-right",     "+duck",       "-duck",     "+jump",      "-jump",
+	    "+moveup",   "-moveup",   "+movedown",   "-movedown",  "+speed",      "-speed",    "+walk",      "-walk",
+	    "+use",      "-use",      "+attack",     "-attack",    "+attack2",    "-attack2",  "+lookup",    "-lookup",
+	    "+lookdown", "-lookdown", "+quick_ping", "+coop_ping", "-mouse_menu", "load",
 	};
 
 	// whether a command (its name, then its arguments) is an Action command;

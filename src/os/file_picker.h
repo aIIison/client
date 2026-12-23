@@ -33,8 +33,10 @@ namespace p2sr::os {
 	// (without the dot, e.g. "lss") is the only one listed. strings are
 	// copied. never null: when no thread could be started the pick is
 	// already unavailable.
-	std::shared_ptr< const file_pick_t > pick_file( const char* title, const char* filter_label, const char* extension );
+	std::shared_ptr< const file_pick_t > pick_file( const char* title, const char* filter_label,
+	                                                const char* extension );
 
-	// the same picker for one or more files at once (#1255): m_paths has each.
-	std::shared_ptr< const file_pick_t > pick_files( const char* title, const char* filter_label, const char* extension );
+	// the same picker for one or more files at once: m_paths has each.
+	std::shared_ptr< const file_pick_t > pick_files( const char* title, const char* filter_label,
+	                                                 const char* extension );
 }

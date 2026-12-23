@@ -13,29 +13,29 @@
 #include <string>
 #include <vector>
 
-// the custom crosshair and quickhud (#774, rows custom_crosshair and
+// the custom crosshair and quickhud (rows custom_crosshair and
 // custom_quickhud): CS:GO-style crosshair options (style, size, gap,
 // thickness, outline, colour) and a quickhud whose sides show which portals
 // are placed, drawn as screen rects in WorldDraw's crosshair layer while a
 // map is shown. The stock dots and brackets are hidden by fixes/
 // (Fixes::hide_stock_crosshair) while these draw. The options are settings
-// in the Crosshair section, in groups (#1415, settings_layout.h), whose
+// in the Crosshair section, in groups (settings_layout.h), whose
 // heading shows a live preview. Sizes are pixels and may be fractions of
 // one, drawn smoothly or, with Point scaling, on whole pixels; the Scale
-// with resolution toggle (#1484) keeps them as they are (screen pixels) or
+// with resolution toggle keeps them as they are (screen pixels) or
 // makes them pixels of a resolution_height window, scaled with the window's
-// height. Either can be a picture instead (#781, crosshair_pictures.h),
+// height. Either can be a picture instead (crosshair_pictures.h),
 // chosen in its style: a PNG file or a picture
 // set from <user data>/crosshairs, drawn by a HUD document
 // (screens/crosshair/crosshair_pictures.rml) centred on the screen, nearest
 // pixel with Point scaling. A crosshair picture takes the colour, opacity
-// and outline (#952). The lists are scanned at install, when the heading's
+// and outline. The lists are scanned at install, when the heading's
 // Open folder button is pressed and, while a row is on and Settings is open,
 // once a second; a picture is loaded only when its choice changes. While a
-// map is loaded (#1012) what is in force stays: the client locks the
+// map is loaded what is in force stays: the client locks the
 // Settings rows (FeatureSettings::lock_section) and the folder isn't listed
 // again; a Run mode attempt keeps them, values by place included, across its
-// maps (#1375). Shapes are built only when an option, the scale or the
+// maps. Shapes are built only when an option, the scale or the
 // portals change: per frame it reads the scale and, with the quickhud on,
 // the portal gun, and while both rows are off it does nothing but one
 // branch. The portal indicator can be hidden altogether (#953, its style
@@ -43,7 +43,7 @@
 // drawn, the stock brackets are hidden too, and the portal gun isn't read.
 // With the row off the stock brackets show whatever the style says. The settings before #1415 are folded into
 // these once, at install (crosshair_migration.h).
-// In split screen (Solo Co-op) everything is per view (#1399, #1412): each
+// In split screen (Solo Co-op) everything is per view: each
 // robot's view draws its own crosshair and portal indicator, shapes or
 // pictures, centred in that view, from its own robot's portal gun and its
 // own HUD's answer to whether the game draws the crosshair. The shapes are
@@ -81,10 +81,10 @@ namespace p2sr::crosshair {
 
 	// Scale with resolution: the sizes are pixels of a window this high.
 	inline constexpr float resolution_height{ 1080.0f };
-	// thickness moves in these steps, from one up (#1484).
+	// thickness moves in these steps, from one up.
 	inline constexpr float thickness_step{ 0.5f };
 	// crosshair_pixels' row, as a setting: a crosshair picture is drawn this
-	// many pixels across (#1484), as the stock crosshair is.
+	// many pixels across, as the stock crosshair is.
 	inline constexpr const char* pixels_row{ "feature_crosshair_pixels" };
 
 	// the settings before #1415 and #1484, kept hidden only to be folded into
@@ -108,14 +108,15 @@ namespace p2sr::crosshair {
 
 	// the section the rows and options are listed in.
 	inline constexpr const char* section{ "Crosshair" };
-	// its rows' note while a map is loaded (#1012): they are locked then, in
+	// its rows' note while a map is loaded: they are locked then, in
 	// every mode, and change only from the main menu.
 	inline constexpr const char* map_lock_note{ "Locked while a map is loaded: change it from the main menu" };
-	// and for a whole Run mode attempt, its maps and the menu between them
-	// (#1375): what the first map had stays until the attempt ends.
-	inline constexpr const char* attempt_lock_note{ "Locked for the Run mode attempt: change it once the attempt ends" };
+	// and for a whole Run mode attempt, its maps and the menu between them:
+	// what the first map had stays until the attempt ends.
+	inline constexpr const char* attempt_lock_note{
+	    "Locked for the Run mode attempt: change it once the attempt ends" };
 
-	// split screen's slots, each with its own view and portal gun (#1399).
+	// split screen's slots, each with its own view and portal gun.
 	inline constexpr std::size_t split_slots{ 2 };
 
 	// the preview: side by side pixels, drawn at preview_scale.
@@ -135,7 +136,7 @@ namespace p2sr::crosshair {
 		// view while m_view_centre knows none; null: 0.
 		std::int32_t ( *m_controlled_slot )( void* context );
 		// in split screen whether slot's view is on the screen, and its centre
-		// in pixels from the screen's centre, where its pictures go (#1412).
+		// in pixels from the screen's centre, where its pictures go.
 		// null, or no view known: the controlled slot's, at the centre.
 		bool ( *m_view_centre )( void* context, std::int32_t slot, std::int32_t& x, std::int32_t& y );
 		// the window's height in pixels now; 0 when it isn't known. Read only
@@ -144,12 +145,12 @@ namespace p2sr::crosshair {
 		// the preview picture's source on the section's heading, "" for none;
 		// null: no preview.
 		void ( *m_set_preview )( void* context, const char* source );
-		// whether the game draws its own crosshair now (#957): both draw
+		// whether the game draws its own crosshair now: both draw
 		// only then, as the stock one would. slot: in split screen that
-		// robot's HUD's answer (#1412); otherwise the one answer. null: they
+		// robot's HUD's answer; otherwise the one answer. null: they
 		// draw whenever a map is shown.
 		bool ( *m_game_draws )( void* context, std::int32_t slot );
-		// whether the game's hud_quickinfo is on (#1001): without it the
+		// whether the game's hud_quickinfo is on: without it the
 		// game draws no portal brackets, and the portal indicator draws
 		// nothing either. Read, never set. null: on.
 		bool ( *m_quickinfo )( void* context );
@@ -268,7 +269,7 @@ namespace p2sr::crosshair {
 		static void on_map_loaded( void* context, const map_loaded_event_t& event );
 		static void on_level_end( void* context, const level_end_event_t& event );
 
-		// a style's choices (#1415): its shapes, then one for each picture
+		// a style's choices: its shapes, then one for each picture
 		// (its id the prefix and the name, its label the name and what it
 		// is), then a null id ending the list.
 		static constexpr std::size_t max_shape_choices{ 5 };
@@ -296,8 +297,8 @@ namespace p2sr::crosshair {
 		// the folder listed again into the choices; true when a list changed.
 		bool        scan( );
 		void        fill_lists( ) noexcept;
-		static void fill_choices( picture_choices_t& out, const setting_choice_t* shapes, std::size_t shape_count, const picture_names_t& names, const char* prefix,
-		                          const char* kind ) noexcept;
+		static void fill_choices( picture_choices_t& out, const setting_choice_t* shapes, std::size_t shape_count,
+		                          const picture_names_t& names, const char* prefix, const char* kind ) noexcept;
 		// loads the chosen pictures, the ones whose choice changed only;
 		// a picture that can't be used is toasted and the shapes stay.
 		void load_pictures( bool toast );
@@ -324,20 +325,22 @@ namespace p2sr::crosshair {
 		bool                m_shown{ };            // shapes are in the layer
 		bool                m_game_draws{ true };  // as last asked (any slot's), for its log line
 		bool                m_dirty{ };            // the shapes need building at the next frame
-		bool                m_in_map{ };           // a map is loaded: the folder isn't listed (#1012)
+		bool                m_in_map{ };           // a map is loaded: the folder isn't listed
 		float               m_scale{ 1.0f };
 		bool                m_resolution{ };  // Scale with resolution is on
 		crosshair_options_t m_options{ };
 		quickhud_options_t  m_quickhud_options{ };
-		bool                m_split{ };                                 // split screen: a set for each slot's view (#1399, #1412)
-		bool                m_slot_draws[ split_slots ]{ true, true };  // whether each slot's HUD draws the crosshair; only the first outside split screen
-		bool                m_views_shown[ split_slots ]{ };            // split screen: each slot's view is on the screen
-		std::int32_t        m_centres[ split_slots ][ 2 ]{ };           // split screen: each view's centre from the screen's
-		quickhud_state_t    m_states[ split_slots ]{ };                 // each slot's; only the first outside split screen
-		rect_list_t         m_rects{ };
-		int                 m_preview{ -1 };  // which of the two preview names is shown; -1 none
+		bool                m_split{ };  // split screen: a set for each slot's view
+		bool                m_slot_draws[ split_slots ]{
+            true, true };  // whether each slot's HUD draws the crosshair; only the first outside split screen
+		bool             m_views_shown[ split_slots ]{ };   // split screen: each slot's view is on the screen
+		std::int32_t     m_centres[ split_slots ][ 2 ]{ };  // split screen: each view's centre from the screen's
+		quickhud_state_t m_states[ split_slots ]{ };        // each slot's; only the first outside split screen
+		rect_list_t      m_rects{ };
+		int              m_preview{ -1 };  // which of the two preview names is shown; -1 none
 
-		std::array< setting_id_t, option_count + 1 > m_settings{ };  // the options' and the size row's, to tell their changes from others'
+		std::array< setting_id_t, option_count + 1 >
+		    m_settings{ };  // the options' and the size row's, to tell their changes from others'
 
 		// the pictures: the folder, the lists the choices point into (a
 		// shapes entry first, then the names, then a null id), and what is

@@ -3,7 +3,7 @@
 #include "config.h"
 #include "ui_sounds.h"
 
-// the menus' sounds as settings (#584): "Menu sounds" and its volume, rows
+// the menus' sounds as settings: "Menu sounds" and its volume, rows
 // of Settings > Audio. They are the client's own settings (saved in its
 // config, dotted names, so the settings list leaves them to the Audio page),
 // and the Audio page, whose rows are named by console variable, reaches

@@ -36,20 +36,23 @@ namespace p2sr::timer {
 	// hundredths first, so a split shown 9.41 against a PB shown 8.83 reads
 	// +0.58, the gap a reader works out from the two shown times. false when
 	// either time is no_time.
-	bool delta_centiseconds( std::int32_t current, std::int32_t reference, std::int64_t& centiseconds, float interval_per_tick = default_interval_per_tick ) noexcept;
+	bool delta_centiseconds( std::int32_t current, std::int32_t reference, std::int64_t& centiseconds,
+	                         float interval_per_tick = default_interval_per_tick ) noexcept;
 
 	// a time into a caller's buffer: "9.42", "1:35.13", "1:02:03.45"; "-"
 	// for no_time. returns the characters written (without the terminator),
 	// 0 when the buffer is too small; the buffer is always terminated when
 	// size > 0. never allocates.
-	std::size_t format_time( std::int32_t ticks, char* buffer, std::size_t size, float interval_per_tick = default_interval_per_tick ) noexcept;
+	std::size_t format_time( std::int32_t ticks, char* buffer, std::size_t size,
+	                         float interval_per_tick = default_interval_per_tick ) noexcept;
 
 	// a difference in hundredths with its sign: "+0.59", "-0.14", "-1:02.30";
 	// "0.00" when it is zero.
 	std::size_t format_delta_centiseconds( std::int64_t centiseconds, char* buffer, std::size_t size ) noexcept;
 
 	// a tick difference, truncated toward zero like a time.
-	std::size_t format_delta( std::int32_t ticks, char* buffer, std::size_t size, float interval_per_tick = default_interval_per_tick ) noexcept;
+	std::size_t format_delta( std::int32_t ticks, char* buffer, std::size_t size,
+	                          float interval_per_tick = default_interval_per_tick ) noexcept;
 
 	// ---- comparisons ----------------------------------------------------------
 
@@ -74,7 +77,7 @@ namespace p2sr::timer {
 	// ---- the PB --------------------------------------------------------------
 
 	// whether the player's board time is their PB rather than the client's
-	// local PB (#360): a local PB counts only when it beats the board run. a
+	// local PB: a local PB counts only when it beats the board run. a
 	// tie is the same run, kept local, which has its splits for sure.
 	inline bool board_pb_wins( std::int32_t local, std::int32_t board ) noexcept {
 		return board != no_time && ( local == no_time || board < local );
@@ -87,7 +90,8 @@ namespace p2sr::timer {
 	inline constexpr const char* compare_setting = "timer_compare";
 
 	enum class comparison_t : std::uint8_t {
-		personal_best,  // the PB run's splits and final time ("pb", the default): the faster of the local PB and the player's board run
+		// the PB run's splits and final time ("pb", the default): the faster of the local PB and the player's board run
+		personal_best,
 		best_segments,  // the golds added up split by split; the final is the sum of best ("best")
 		world_record,   // the WR on the chamber's board: its time, and its splits from the boards or its demo ("wr")
 		board_run,      // a run chosen on the chamber's Board tab, the same way ("run")
@@ -112,7 +116,7 @@ namespace p2sr::timer {
 	// what a comparison is built from: the PB's splits and time, the golds
 	// (best segments in route order), and the board run compared against
 	// (the WR or a chosen run): its time and its splits, from the boards or
-	// worked out from its demo (#256, #304, #356), when known.
+	// worked out from its demo, when known.
 	struct comparison_source_t {
 		const split_t* m_pb_splits;
 		std::size_t    m_pb_split_count;
@@ -122,10 +126,10 @@ namespace p2sr::timer {
 		std::int32_t   m_board_run_ticks;
 		const split_t* m_board_run_splits;
 		std::size_t    m_board_run_split_count;
-		const split_t* m_route{ };  // the route's checkpoints (#647, #918): the trigger set's with the PB's times, else the PB's
+		const split_t* m_route{ };  // the route's checkpoints: the trigger set's with the PB's times, else the PB's
 		std::size_t    m_route_count{ };
-		std::int32_t   m_finish_gold{ };  // the best segment from the last split to the finish (#722); no_time when unknown
-		// the runs' own splits, one per player at a coop checkpoint (#1101):
+		std::int32_t   m_finish_gold{ };  // the best segment from the last split to the finish; no_time when unknown
+		// the runs' own splits, one per player at a coop checkpoint:
 		// the ones above are checkpoints.
 		const split_t* m_pb_hits{ };
 		std::size_t    m_pb_hit_count{ };
@@ -136,7 +140,7 @@ namespace p2sr::timer {
 	// ---- pace against a compared run's path -----------------------------------
 
 	// where a compared run's player was, m_ticks into the run: from its
-	// demo, for a run whose splits can't be had (#356).
+	// demo, for a run whose splits can't be had.
 	struct path_point_t {
 		std::int32_t m_ticks;
 		vector_t     m_position;  // feet, as player_state_t::m_position
@@ -156,7 +160,8 @@ namespace p2sr::timer {
 	// as a little further away, so a place the route passes twice keeps the
 	// pass the player is on; then on the whole path. hint == count means no
 	// match yet. count when no point is near. never allocates.
-	std::size_t match_path( const path_point_t* path, std::size_t count, const vector_t& position, std::size_t hint ) noexcept;
+	std::size_t match_path( const path_point_t* path, std::size_t count, const vector_t& position,
+	                        std::size_t hint ) noexcept;
 
 	// ---- what the splits compare against, built --------------------------------
 
@@ -168,26 +173,29 @@ namespace p2sr::timer {
 	// without them they name the route's splits (the golds' while no route
 	// is known) without times, so they show "-". Their final is the run's
 	// time. returns the split count; final_ticks is no_time when unknown.
-	std::size_t build_comparison( comparison_t comparison, const comparison_source_t& source, split_t* splits, std::size_t capacity, std::int32_t& final_ticks ) noexcept;
+	std::size_t build_comparison( comparison_t comparison, const comparison_source_t& source, split_t* splits,
+	                              std::size_t capacity, std::int32_t& final_ticks ) noexcept;
 
 	// ---- each coop player against the same player in the comparison ----------
 
-	// the comparison's split of each player at a coop checkpoint (#1101),
+	// the comparison's split of each player at a coop checkpoint,
 	// under the player's own split name ("Ground Blue"): the PB's and a
 	// board run's own (comparison_source_t's hits), and for best_segments
 	// the comparison's checkpoint before it plus the player's gold
 	// (player_segment_start). compare is build_comparison's result. a player
 	// the run has no split of gets none. returns the split count.
-	std::size_t build_player_comparison( comparison_t comparison, const comparison_source_t& source, const split_t* compare, std::size_t compare_count, split_t* splits,
+	std::size_t build_player_comparison( comparison_t comparison, const comparison_source_t& source,
+	                                     const split_t* compare, std::size_t compare_count, split_t* splits,
 	                                     std::size_t capacity ) noexcept;
 
 	// one player at a split row: their own split, when they reached it and
 	// what they are measured against.
 	struct player_pill_t {
-		char         m_split[ max_store_split_name ];  // the player's own split ("Ground Orange"); "" when the row has none of theirs
-		std::int32_t m_ticks;                          // when they reached it; no_time before
-		std::int32_t m_compare;                        // the same player's split in the comparison; no_time without one
-		bool         m_gold;                           // their segment to it beat their gold
+		char m_split
+		    [ max_store_split_name ];  // the player's own split ("Ground Orange"); "" when the row has none of theirs
+		std::int32_t m_ticks;          // when they reached it; no_time before
+		std::int32_t m_compare;        // the same player's split in the comparison; no_time without one
+		bool         m_gold;           // their segment to it beat their gold
 	};
 
 	struct live_split_t;
@@ -195,19 +203,21 @@ namespace p2sr::timer {
 	// a row's players: Blue (Atlas) first, then Orange (P-body). a row of
 	// no player's has neither.
 	struct row_players_t {
-		char          m_name[ max_store_split_name ];  // the row as it reads: "Button" for one player's "Button Orange", whose pill names the player
+		// the row as it reads: "Button" for one player's "Button Orange", whose pill names the player
+		char          m_name[ max_store_split_name ];
 		player_pill_t m_players[ 2 ];
 	};
 
-	// the players of a split row (#1101). row is a checkpoint's name
+	// the players of a split row. row is a checkpoint's name
 	// ("Ground"), or a split only one player has ("Button Orange"), which
 	// then has only that player. a player is there when the trigger set
 	// (rules), the attempt's own splits (hits) or the comparison's player
 	// splits (build_player_comparison) name their split. only a coop
 	// chamber has players: one where those name a pair, so a solo chamber's
 	// "Blue Gel" stays a split of its own. never allocates.
-	void row_players( const char* row, const char* const* rules, std::size_t rule_count, const live_split_t* hits, std::size_t hit_count, const split_t* compare,
-	                  std::size_t compare_count, row_players_t& players ) noexcept;
+	void row_players( const char* row, const char* const* rules, std::size_t rule_count, const live_split_t* hits,
+	                  std::size_t hit_count, const split_t* compare, std::size_t compare_count,
+	                  row_players_t& players ) noexcept;
 
 	class Timer;
 
@@ -225,8 +235,8 @@ namespace p2sr::timer {
 	// "[p2sr] compare: Door 1.23 (+0.10), Exit 4.56 (-)"; 0 without splits.
 	std::size_t format_attempt_splits( const Timer& timer, char* line, std::size_t size );
 
-	// the coop rows' players the attempt reached so far, for p2sr_compare
-	// (#1146): "[p2sr] compare: players Ground: Blue 2.35 (+0.03), Orange
+	// the coop rows' players the attempt reached so far, for p2sr_compare:
+	// "[p2sr] compare: players Ground: Blue 2.35 (+0.03), Orange
 	// 2.00 (-0.48)", "-" for a player not there yet; 0 without any.
 	std::size_t format_player_rows( const Timer& timer, char* line, std::size_t size );
 
@@ -236,9 +246,10 @@ namespace p2sr::timer {
 	// sp_a1_intro3: 2 attempts, 1 finished, PB 7.80 with 2 splits, PB demo
 	// sp_a1_intro3_20261201-113522_7-80.dem". says so when the store isn't
 	// open, as then nothing is saved. not for the per-frame path.
-	std::size_t format_history( const Store& store, const char* map, char* line, std::size_t size, float interval_per_tick = default_interval_per_tick );
+	std::size_t format_history( const Store& store, const char* map, char* line, std::size_t size,
+	                            float interval_per_tick = default_interval_per_tick );
 
-	// ---- a watched demo's run (#530) ------------------------------------------
+	// ---- a watched demo's run ------------------------------------------
 
 	// a challenge mode demo that plays back shows its run on the timer as a
 	// live attempt does. its times count from the demo's own ticks: the run's
@@ -267,7 +278,7 @@ namespace p2sr::timer {
 	// a demo stops on its last tick without showing it, and a frame can show
 	// every second tick (sv_alternateticks, docs/re/demo_playback.md), so
 	// its last frame can be this many ticks before the run's end. the run
-	// is finished from there, so its final time and delta show (#918).
+	// is finished from there, so its final time and delta show.
 	inline constexpr std::int32_t watch_end_ticks{ 2 };
 
 	// how many of the splits (cumulative, in order) the run has reached at
@@ -296,15 +307,16 @@ namespace p2sr::timer {
 		bool         m_new_gold;  // this segment beat it
 	};
 
-	// the sum of best of a route (#647): every split of it by name, at its
+	// the sum of best of a route: every split of it by name, at its
 	// gold or at the segment of an attempt that beat it. an attempt that
 	// doesn't count never sets a gold, so pass none of its splits. no_time
 	// while any split of the route has no gold, or no route is known.
-	std::int32_t sum_of_best( const split_t* route, std::size_t route_count, const split_t* golds, std::size_t gold_count, const live_split_t* splits = nullptr,
+	std::int32_t sum_of_best( const split_t* route, std::size_t route_count, const split_t* golds,
+	                          std::size_t gold_count, const live_split_t* splits = nullptr,
 	                          std::size_t split_count = 0 ) noexcept;
 
 	// whether a run's segment ending at its split index (cumulative, in
-	// order) is one segment of the route (#918): the run's split before it
+	// order) is one segment of the route: the run's split before it
 	// is the route's one before it, and the route's first is the run's
 	// first. a run that lacks a split of the route, like a board run read
 	// with an older category, has a segment over two of the route's there,
@@ -312,25 +324,28 @@ namespace p2sr::timer {
 	// doesn't have.
 	bool route_segment( const split_t* route, std::size_t route_count, const split_t* run, std::size_t index ) noexcept;
 
-	// the player's own board run as the baseline of the golds (#658): each
+	// the player's own board run as the baseline of the golds: each
 	// of its segments becomes the gold of a split that has none or a slower
 	// one. a split without a time, and the one after it, give none, nor
 	// does a segment that isn't one of the route's (route_segment). returns
 	// the gold count.
-	std::size_t fold_golds( const split_t* run, std::size_t run_count, split_t* golds, std::size_t gold_count, std::size_t capacity, const split_t* route = nullptr,
+	std::size_t fold_golds( const split_t* run, std::size_t run_count, split_t* golds, std::size_t gold_count,
+	                        std::size_t capacity, const split_t* route = nullptr,
 	                        std::size_t route_count = 0 ) noexcept;
 
 	// the segment from a run's last split to its finish; no_time without a
 	// split or a time, or when a route is given and the run's last split
 	// isn't the route's last: the rest of the way then holds the route's
-	// splits the run lacks (#918).
-	std::int32_t finish_segment( const split_t* splits, std::size_t count, std::int32_t ticks, const split_t* route = nullptr, std::size_t route_count = 0 ) noexcept;
+	// splits the run lacks.
+	std::int32_t finish_segment( const split_t* splits, std::size_t count, std::int32_t ticks,
+	                             const split_t* route = nullptr, std::size_t route_count = 0 ) noexcept;
 
 	// the same for an attempt whose route isn't known (no PB): its own splits
 	// are the route once it finished, and no_time before that.
-	std::int32_t finished_sum_of_best( const split_t* golds, std::size_t gold_count, const live_split_t* splits, std::size_t split_count ) noexcept;
+	std::int32_t finished_sum_of_best( const split_t* golds, std::size_t gold_count, const live_split_t* splits,
+	                                   std::size_t split_count ) noexcept;
 
-	// the attempt as a savestate saw it (#619): the practice tools keep one
+	// the attempt as a savestate saw it: the practice tools keep one
 	// per savestate and put it back when that savestate loads, so the timer
 	// runs on from the saved tick with the splits it had. what it is
 	// compared against stays as it is now.
@@ -359,10 +374,10 @@ namespace p2sr::timer {
 	struct board_run_t {
 		std::int32_t  m_ticks;                       // its time; no_time when unknown
 		char          m_label[ max_compare_label ];  // who, and its place; "" when unknown
-		split_t*      m_splits;                      // its splits (cumulative), from the boards or its demo (#256, #304, #356)
+		split_t*      m_splits;                      // its splits (cumulative), from the boards or its demo
 		std::size_t   m_split_capacity;
 		std::size_t   m_split_count;  // 0 while they aren't known
-		path_point_t* m_path;         // where it went, for a run without splits (#356)
+		path_point_t* m_path;         // where it went, for a run without splits
 		std::size_t   m_path_capacity;
 		std::size_t   m_path_count;  // 0 without one
 	};
@@ -394,10 +409,10 @@ namespace p2sr::timer {
 		// null: board runs are unknown.
 		bool ( *m_board_run )( void* context, const char* map, comparison_t comparison, board_run_t& run ){ };
 		// the same for comparison_splits, which only shows a comparison: its
-		// fetches must never replace the one m_board_run waits on (#1211).
+		// fetches must never replace the one m_board_run waits on.
 		// null: m_board_run answers.
 		bool ( *m_view_board_run )( void* context, const char* map, comparison_t comparison, board_run_t& run ){ };
-		// the chamber's split triggers: the route while there is no PB (#647).
+		// the chamber's split triggers: the route while there is no PB.
 		// null: only the PB says it.
 		const triggers::Matcher* m_triggers{ };
 		// bumped when what m_board_run answers may have changed (a run's
@@ -429,7 +444,7 @@ namespace p2sr::timer {
 		bool split( const char* name, std::int32_t tick );
 
 		// a coop guest whose host runs the client takes the host's times
-		// (#104, features/coop). follow_start starts an attempt at the
+		// (features/coop). follow_start starts an attempt at the
 		// host's start tick, or moves a running local start there and drops
 		// its local splits; from then on the attempt follows the host: the
 		// guest's own split triggers don't split it, and the guest's own
@@ -500,7 +515,7 @@ namespace p2sr::timer {
 
 		// the splits as players read them: a coop pair ("Ground Blue" and
 		// "Ground Orange") is one checkpoint, "Ground", at the later of the
-		// two, once both players reached it (#723). every comparison below
+		// two, once both players reached it. every comparison below
 		// is against these.
 		const live_split_t* checkpoints( ) const noexcept {
 			return m_checkpoints.data( );
@@ -511,7 +526,7 @@ namespace p2sr::timer {
 		}
 
 		// the route's checkpoints: the trigger set's, with the PB's times
-		// where it has them (a PB from the boards may lack some, #918); the
+		// where it has them (a PB from the boards may lack some); the
 		// PB's when it has splits the set doesn't; without a set, the PB's.
 		const split_t* route( ) const noexcept {
 			return m_route.data( );
@@ -528,7 +543,7 @@ namespace p2sr::timer {
 
 		// the chamber's golds (best segments by split name, route order) as
 		// they were before this attempt, with the player's board run's
-		// segments in them (#658); its new golds are in checkpoints( ).
+		// segments in them; its new golds are in checkpoints( ).
 		const split_t* golds( ) const noexcept {
 			return m_golds.data( );
 		}
@@ -555,11 +570,12 @@ namespace p2sr::timer {
 
 		// any comparison's splits and final time as the timer would build
 		// them now (build_comparison), without picking it: the finish
-		// screen's Splits tab shows the one its player picks there (#1211).
+		// screen's Splits tab shows the one its player picks there.
 		// a board run is asked of the boards through m_view_board_run, never
 		// waiting, so the timer's own fetch is left alone. returns the split
 		// count.
-		std::size_t comparison_splits( comparison_t comparison, split_t* splits, std::size_t capacity, std::int32_t& final_ticks ) const;
+		std::size_t comparison_splits( comparison_t comparison, split_t* splits, std::size_t capacity,
+		                               std::int32_t& final_ticks ) const;
 
 		// each coop player's own splits in it (build_player_comparison).
 		const split_t* compare_player_splits( ) const noexcept {
@@ -585,7 +601,7 @@ namespace p2sr::timer {
 			return m_compare_label;
 		}
 
-		// against a board run without splits (#356): how far behind (+) or
+		// against a board run without splits: how far behind (+) or
 		// ahead (-) of where that run was at the point of its path the player
 		// last passed, in ticks; no_time without a path or before the first
 		// point matched. worked out once per game tick while running.
@@ -633,7 +649,7 @@ namespace p2sr::timer {
 		}
 
 		// golds and what is built from them (a split's gold, a new gold, the
-		// sum of best) show only outside practice (#1111):
+		// sum of best) show only outside practice:
 		// savestates, noclip and the rest make a practice segment
 		// meaningless. the mode an attempt starts in decides, for the whole
 		// attempt and until the next starts; before any, the mode now does.
@@ -650,7 +666,7 @@ namespace p2sr::timer {
 			return m_interval;
 		}
 
-		// a challenge mode demo of map is about to play (#530): from its first
+		// a challenge mode demo of map is about to play: from its first
 		// frame of playback until it ends, the timer shows its run the way it
 		// shows a live attempt (state, ticks, splits against the chamber's PB,
 		// golds and comparison). the run follows the game's tick, which is the
@@ -716,14 +732,16 @@ namespace p2sr::timer {
 		// so far are measured against the PB again.
 		void pick_pb( );
 
-		// the route (#647): the trigger set's checkpoints with the PB's
+		// the route: the trigger set's checkpoints with the PB's
 		// times, else the PB's (route( )).
 		void load_route( );
 
 		// what build_comparison takes for a comparison: run is filled with
 		// the board run (only for world_record and board_run) and its splits
 		// folded into checkpoints, which the source points into.
-		comparison_source_t comparison_source( comparison_t comparison, board_run_t& run, std::array< split_t, max_store_splits >& checkpoints, bool view = false ) const;
+		comparison_source_t comparison_source( comparison_t comparison, board_run_t& run,
+		                                       std::array< split_t, max_store_splits >& checkpoints,
+		                                       bool                                     view = false ) const;
 
 		// the comparison from the setting and the loaded PB, golds and WR.
 		void load_comparison( );
@@ -741,7 +759,8 @@ namespace p2sr::timer {
 		// m_splits[ m_split_count ] from a name and the run's time, against
 		// the PB and golds; the caller counts it.
 		void measure_split( const char* name, std::int32_t ticks );
-		void measure( const char* name, std::int32_t ticks, std::int32_t previous, const split_t* pb_splits, std::size_t pb_count, live_split_t& live ) const noexcept;
+		void measure( const char* name, std::int32_t ticks, std::int32_t previous, const split_t* pb_splits,
+		              std::size_t pb_count, live_split_t& live ) const noexcept;
 
 		// works checkpoints( ) out from the splits.
 		void update_checkpoints( ) noexcept;
@@ -785,16 +804,16 @@ namespace p2sr::timer {
 		std::int32_t                            m_local_pb_ticks{ no_time };
 		std::array< split_t, max_store_splits > m_local_pb_splits{ };
 		std::size_t                             m_local_pb_split_count{ };
-		std::int32_t                            m_stored_board_ticks{ no_time };  // the store's board time, while the boards know no run
-		std::array< split_t, max_store_splits > m_own_splits{ };                  // the board run's, pick_pb's input
+		std::int32_t m_stored_board_ticks{ no_time };  // the store's board time, while the boards know no run
+		std::array< split_t, max_store_splits > m_own_splits{ };  // the board run's, pick_pb's input
 		bool                                    m_pb_from_board{ };
 		std::int32_t                            m_pb_ticks{ no_time };
 		std::array< split_t, max_store_splits > m_pb_splits{ };
 		std::size_t                             m_pb_split_count{ };
 		std::array< split_t, max_store_splits > m_golds{ };
 		std::size_t                             m_gold_count{ };
-		std::int32_t                            m_finish_gold{ no_time };  // from the last split to the finish (#722), not one of m_golds
-		std::array< split_t, max_store_splits > m_route{ };                // load_route
+		std::int32_t m_finish_gold{ no_time };               // from the last split to the finish, not one of m_golds
+		std::array< split_t, max_store_splits > m_route{ };  // load_route
 		std::size_t                             m_route_count{ };
 		std::uint32_t                           m_route_revision{ };  // the trigger set's at the last load
 

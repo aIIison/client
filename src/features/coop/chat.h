@@ -12,7 +12,7 @@
 #include <string>
 #include <vector>
 
-// the client's chat (#989): its own feed and chat box in place of the game's
+// the client's chat: its own feed and chat box in place of the game's
 // (frontend/chat_takeover.h hands it every line the game's chat HUD prints
 // and the say and say_team binds). The feed is a HUD element at the bottom
 // left: a line fades in and slides the others up, stays the "Seconds a chat
@@ -110,8 +110,8 @@ namespace p2sr::chat {
 		// selections as a drag makes them: in the lines shown above the box
 		// from a row's byte offset to another's (rows count from the oldest
 		// shown), and in the line.
-		void        select_history( std::size_t from_row, std::size_t from_offset, std::size_t to_row, std::size_t to_offset );
-		void        select_input( std::size_t from, std::size_t to );
+		void select_history( std::size_t from_row, std::size_t from_offset, std::size_t to_row, std::size_t to_offset );
+		void select_input( std::size_t from, std::size_t to );
 		std::string input( ) const;
 		bool        input_selection( std::size_t& start, std::size_t& end ) const;
 		bool        team( ) const noexcept {

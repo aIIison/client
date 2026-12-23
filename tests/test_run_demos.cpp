@@ -86,22 +86,31 @@ namespace p2sr::tests {
 		}
 
 		// a Drive folder view, as drive.google.com/embeddedfolderview writes it.
-		std::string folder_view( const std::vector< std::pair< std::string, std::string > >& files, const std::vector< std::pair< std::string, std::string > >& folders ) {
+		std::string folder_view( const std::vector< std::pair< std::string, std::string > >& files,
+		                         const std::vector< std::pair< std::string, std::string > >& folders ) {
 			std::string page = R"(<!DOCTYPE html><html><body><div class="flip-entries">)";
 			for( const auto& [ id, name ] : files )
-				page += R"(<div class="flip-entry" id="entry-)" + id + R"(" tabindex="0" role="link"><div class="flip-entry-info"><a href="https://drive.google.com/file/d/)" + id +
-				        R"(/view?usp=drive_web" target="_blank"><div class="flip-entry-title">)" + name + R"(</div></a></div></div>)";
+				page +=
+				    R"(<div class="flip-entry" id="entry-)" + id +
+				    R"(" tabindex="0" role="link"><div class="flip-entry-info"><a href="https://drive.google.com/file/d/)" +
+				    id + R"(/view?usp=drive_web" target="_blank"><div class="flip-entry-title">)" + name +
+				    R"(</div></a></div></div>)";
 			for( const auto& [ id, name ] : folders )
-				page += R"(<div class="flip-entry" id="entry-)" + id + R"(" tabindex="0" role="link"><div class="flip-entry-info"><a href="https://drive.google.com/drive/folders/)" + id +
-				        R"(" target="_blank"><div class="flip-entry-title">)" + name + R"(</div></a></div></div>)";
+				page +=
+				    R"(<div class="flip-entry" id="entry-)" + id +
+				    R"(" tabindex="0" role="link"><div class="flip-entry-info"><a href="https://drive.google.com/drive/folders/)" +
+				    id + R"(" target="_blank"><div class="flip-entry-title">)" + name + R"(</div></a></div></div>)";
 			return page + "</div></body></html>";
 		}
 
 		// Drive's page for a file too big to scan, cut to what matters.
 		std::string virus_scan_page( const std::string& id, const char* name ) {
-			return std::string{ R"(<!DOCTYPE html><html><head><title>Google Drive - Virus scan warning</title></head><body><div class="uc-main"><p class="uc-warning-subcaption"><span class="uc-name-size"><a href="/open?id=)" } + id + "\">" + name +
+			return std::string{
+			           R"(<!DOCTYPE html><html><head><title>Google Drive - Virus scan warning</title></head><body><div class="uc-main"><p class="uc-warning-subcaption"><span class="uc-name-size"><a href="/open?id=)" } +
+			       id + "\">" + name +
 			       R"(</a> (34M)</span> is too large for Google to scan for viruses.</p><form id="download-form" action="https://drive.usercontent.google.com/download" method="get"><input type="submit" id="uc-download-link" value="Download anyway"/><input type="hidden" name="id" value=")" +
-			       id + R"("><input type="hidden" name="export" value="download"><input type="hidden" name="confirm" value="t"><input type="hidden" name="uuid" value="57f6a17d"></form></body></html>)";
+			       id +
+			       R"("><input type="hidden" name="export" value="download"><input type="hidden" name="confirm" value="t"><input type="hidden" name="uuid" value="57f6a17d"></form></body></html>)";
 		}
 
 		// a folder's files are asked for from several threads at once.
@@ -128,7 +137,8 @@ namespace p2sr::tests {
 			// in two chunks, as a transfer comes; the sink may refuse more.
 			const std::string& body = page->second;
 			const std::size_t  half = body.size( ) / 2;
-			if( !request.m_sink( request.m_sink_context, body.data( ), half ) || !request.m_sink( request.m_sink_context, body.data( ) + half, body.size( ) - half ) ) {
+			if( !request.m_sink( request.m_sink_context, body.data( ), half ) ||
+			    !request.m_sink( request.m_sink_context, body.data( ) + half, body.size( ) - half ) ) {
 				response.m_status = os::http_status_t::cancelled;
 				return response;
 			}
@@ -147,7 +157,8 @@ namespace p2sr::tests {
 
 		bool has_problem( const result_t& result, const char* link_part, const char* reason_part ) {
 			for( const problem_t& problem : result.m_problems ) {
-				if( problem.m_link.find( link_part ) != std::string::npos && problem.m_reason.find( reason_part ) != std::string::npos )
+				if( problem.m_link.find( link_part ) != std::string::npos &&
+				    problem.m_reason.find( reason_part ) != std::string::npos )
 					return true;
 			}
 			return false;
@@ -158,7 +169,8 @@ namespace p2sr::tests {
 			std::error_code error;
 			const fs::path  inside = fs::u8path( folder ).lexically_normal( );
 			files                  = 0;
-			for( fs::recursive_directory_iterator it{ fs::u8path( root ), error }, end; !error && it != end; it.increment( error ) ) {
+			for( fs::recursive_directory_iterator it{ fs::u8path( root ), error }, end; !error && it != end;
+			     it.increment( error ) ) {
 				if( !it->is_regular_file( error ) )
 					continue;
 				++files;
@@ -172,27 +184,38 @@ namespace p2sr::tests {
 
 		bool test_links( ) {
 			const std::string comment =
-			    "Blue demos: https://drive.google.com/file/d/1um3BDoJ_q82qPnZDs9WTA8kHu96yAV_3/view?usp=sharing. Orange: "
+			    "Blue demos: https://drive.google.com/file/d/1um3BDoJ_q82qPnZDs9WTA8kHu96yAV_3/view?usp=sharing. "
+			    "Orange: "
 			    "(https://drive.google.com/drive/folders/1a0rILTmVyNOUKrhlznHU9IAHN-9Oliok?usp=sharing)\n"
-			    "again https://drive.google.com/open?id=1um3BDoJ_q82qPnZDs9WTA8kHu96yAV_3 video https://youtu.be/M-8OOZkUUu8 "
-			    "https://steamcommunity.com/linkfilter/?u=https%3A%2F%2Fdrive.google.com%2Fdrive%2Ffolders%2F11Stvm5G6VvYoeXxicB_yZRq9hp_TVWJv%3Fusp%3Dsharing "
-			    "https://www.dropbox.com/s/wu2arrv5rp7pa66/coop2652.rar?dl=0 https://www.mediafire.com/file/abc123/run.zip/file https://example.com/run.zip";
+			    "again https://drive.google.com/open?id=1um3BDoJ_q82qPnZDs9WTA8kHu96yAV_3 video "
+			    "https://youtu.be/M-8OOZkUUu8 "
+			    "https://steamcommunity.com/linkfilter/"
+			    "?u=https%3A%2F%2Fdrive.google.com%2Fdrive%2Ffolders%2F11Stvm5G6VvYoeXxicB_yZRq9hp_TVWJv%3Fusp%"
+			    "3Dsharing "
+			    "https://www.dropbox.com/s/wu2arrv5rp7pa66/coop2652.rar?dl=0 "
+			    "https://www.mediafire.com/file/abc123/run.zip/file https://example.com/run.zip";
 			const std::vector< link_t > links = find_links( comment );
 			if( links.size( ) != 7 )
 				return false;
 
 			// the same Drive file twice counts once; the Steam filter's link
 			// is the Drive folder it wraps.
-			const bool kinds = links[ 0 ].m_host == host_t::drive_file && links[ 0 ].m_id == "1um3BDoJ_q82qPnZDs9WTA8kHu96yAV_3" && links[ 1 ].m_host == host_t::drive_folder &&
-			                   links[ 1 ].m_id == "1a0rILTmVyNOUKrhlznHU9IAHN-9Oliok" && links[ 1 ].m_url.back( ) != ')' && links[ 2 ].m_host == host_t::video &&
-			                   links[ 3 ].m_host == host_t::drive_folder && links[ 3 ].m_id == "11Stvm5G6VvYoeXxicB_yZRq9hp_TVWJv" && links[ 4 ].m_host == host_t::dropbox &&
-			                   links[ 5 ].m_host == host_t::mediafire && links[ 6 ].m_host == host_t::unknown;
+			const bool kinds =
+			    links[ 0 ].m_host == host_t::drive_file && links[ 0 ].m_id == "1um3BDoJ_q82qPnZDs9WTA8kHu96yAV_3" &&
+			    links[ 1 ].m_host == host_t::drive_folder && links[ 1 ].m_id == "1a0rILTmVyNOUKrhlznHU9IAHN-9Oliok" &&
+			    links[ 1 ].m_url.back( ) != ')' && links[ 2 ].m_host == host_t::video &&
+			    links[ 3 ].m_host == host_t::drive_folder && links[ 3 ].m_id == "11Stvm5G6VvYoeXxicB_yZRq9hp_TVWJv" &&
+			    links[ 4 ].m_host == host_t::dropbox && links[ 5 ].m_host == host_t::mediafire &&
+			    links[ 6 ].m_host == host_t::unknown;
 			if( !kinds || links[ 0 ].m_url.back( ) == '.' )
 				return false;
 
 			return dropbox_url( links[ 4 ].m_url ) == "https://www.dropbox.com/s/wu2arrv5rp7pa66/coop2652.rar?dl=1" &&
-			       dropbox_url( "https://www.dropbox.com/scl/fo/x/y?rlkey=z" ) == "https://www.dropbox.com/scl/fo/x/y?rlkey=z&dl=1" && url_file_name( links[ 4 ].m_url ) == "coop2652.rar" &&
-			       url_file_name( "https://x.com/a%20b.dem?x=1" ) == "a b.dem" && percent_decoded( "%2Fa%2" ) == "/a%2" && !drive_id( "short" ) && !drive_id( "abc/../defghijk" );
+			       dropbox_url( "https://www.dropbox.com/scl/fo/x/y?rlkey=z" ) ==
+			           "https://www.dropbox.com/scl/fo/x/y?rlkey=z&dl=1" &&
+			       url_file_name( links[ 4 ].m_url ) == "coop2652.rar" &&
+			       url_file_name( "https://x.com/a%20b.dem?x=1" ) == "a b.dem" &&
+			       percent_decoded( "%2Fa%2" ) == "/a%2" && !drive_id( "short" ) && !drive_id( "abc/../defghijk" );
 		}
 
 		// --- fetching ---
@@ -215,19 +238,27 @@ namespace p2sr::tests {
 			web.m_pages[ drive( file_id ) ] = coop_demo( "mp_coop_doors", 0 );
 			// a Drive file behind the virus-scan page: a zip of demos.
 			web.m_pages[ drive( big_id ) ] = virus_scan_page( big_id, "amc_25-00-150.zip" );
-			web.m_pages[ std::string{ "https://drive.usercontent.google.com/download?id=" } + big_id + "&export=download&confirm=t&uuid=57f6a17d" ] =
-			    make_zip( { { "orange/mp_coop_doors.dem", coop_demo( "mp_coop_doors", 1 ) }, { "blue/mp_coop_start.dem", coop_demo( "mp_coop_start", 0 ) }, { "pak01_dir.vpk", "VPK" } } );
+			web.m_pages[ std::string{ "https://drive.usercontent.google.com/download?id=" } + big_id +
+			             "&export=download&confirm=t&uuid=57f6a17d" ] =
+			    make_zip( { { "orange/mp_coop_doors.dem", coop_demo( "mp_coop_doors", 1 ) },
+			                { "blue/mp_coop_start.dem", coop_demo( "mp_coop_start", 0 ) },
+			                { "pak01_dir.vpk", "VPK" } } );
 			// a Drive folder: a demo, a sub folder with another, a .rar and notes.
-			web.m_pages[ drive_folder_url( folder_id ) ] = folder_view( { { hub_id, "mp_coop_lobby_3.dem" }, { rar_id, "25-52-483_orng.rar" }, { text_id, "notes.txt" } }, { { sub_id, "blue" } } );
-			web.m_pages[ drive( hub_id ) ]               = coop_demo( "mp_coop_lobby_3", 1 );
-			web.m_pages[ drive_folder_url( sub_id ) ]    = folder_view( { { hub_blue_id, "mp_coop_lobby_3.dem" } }, { } );
-			web.m_pages[ drive( hub_blue_id ) ]          = coop_demo( "mp_coop_lobby_3", 0 );
+			web.m_pages[ drive_folder_url( folder_id ) ] = folder_view(
+			    { { hub_id, "mp_coop_lobby_3.dem" }, { rar_id, "25-52-483_orng.rar" }, { text_id, "notes.txt" } },
+			    { { sub_id, "blue" } } );
+			web.m_pages[ drive( hub_id ) ]            = coop_demo( "mp_coop_lobby_3", 1 );
+			web.m_pages[ drive_folder_url( sub_id ) ] = folder_view( { { hub_blue_id, "mp_coop_lobby_3.dem" } }, { } );
+			web.m_pages[ drive( hub_blue_id ) ]       = coop_demo( "mp_coop_lobby_3", 0 );
 			// Dropbox: a zip, but with a path that leaves its folder.
-			web.m_pages[ "https://www.dropbox.com/s/evil/run.zip?dl=1" ] = make_zip( { { "mp_coop_paint_come_along.dem", coop_demo( "mp_coop_paint_come_along", 0 ) }, { "../../escape.dem", coop_demo( "mp_coop_doors", 0 ) } } );
+			web.m_pages[ "https://www.dropbox.com/s/evil/run.zip?dl=1" ] =
+			    make_zip( { { "mp_coop_paint_come_along.dem", coop_demo( "mp_coop_paint_come_along", 0 ) },
+			                { "../../escape.dem", coop_demo( "mp_coop_doors", 0 ) } } );
 			// MediaFire: the page, then its download.
 			web.m_pages[ "https://www.mediafire.com/file/abc123/fling.dem/file" ] =
 			    R"(<html><a class="input popsok" aria-label="Download file" href="https://download1234.mediafire.com/xyz/abc123/fling.dem" id="downloadButton">Download</a></html>)";
-			web.m_pages[ "https://download1234.mediafire.com/xyz/abc123/fling.dem" ] = coop_demo( "mp_coop_fling_3", 1 );
+			web.m_pages[ "https://download1234.mediafire.com/xyz/abc123/fling.dem" ] = coop_demo( "mp_coop_fling_3",
+			                                                                                      1 );
 		}
 
 		bool test_fetch_run( ) {
@@ -235,11 +266,13 @@ namespace p2sr::tests {
 			fake_web_t web;
 			run_web( web );
 			speedrun::run_t run;
-			run.m_id      = "yow3q00z";
-			run.m_comment = std::string{ "Blue: https://drive.google.com/file/d/" } + file_id + "/view and https://drive.google.com/file/d/" + big_id +
-			                "/view\nOrange: https://drive.google.com/drive/folders/" + folder_id +
-			                " https://www.dropbox.com/s/evil/run.zip?dl=0 https://www.dropbox.com/s/r/run.rar?dl=0 "
-			                "https://www.mediafire.com/file/abc123/fling.dem/file https://example.com/run.zip https://youtu.be/x";
+			run.m_id = "yow3q00z";
+			run.m_comment =
+			    std::string{ "Blue: https://drive.google.com/file/d/" } + file_id +
+			    "/view and https://drive.google.com/file/d/" + big_id +
+			    "/view\nOrange: https://drive.google.com/drive/folders/" + folder_id +
+			    " https://www.dropbox.com/s/evil/run.zip?dl=0 https://www.dropbox.com/s/r/run.rar?dl=0 "
+			    "https://www.mediafire.com/file/abc123/fling.dem/file https://example.com/run.zip https://youtu.be/x";
 			options_t options;
 			options.m_user_data         = folder.path( );
 			options.m_user_agent        = "P2SR-Client/test";
@@ -251,20 +284,24 @@ namespace p2sr::tests {
 				return false;
 
 			// in the game's order, each with its map and robot from the demo.
-			const char* maps[]{ "mp_coop_start", "mp_coop_lobby_3", "mp_coop_lobby_3", "mp_coop_doors", "mp_coop_doors", "mp_coop_fling_3" };
+			const char* maps[]{ "mp_coop_start", "mp_coop_lobby_3", "mp_coop_lobby_3",
+			                    "mp_coop_doors", "mp_coop_doors",   "mp_coop_fling_3" };
 			for( std::size_t index = 0; index < 6; ++index ) {
 				if( result.m_demos[ index ].m_map != maps[ index ] || result.m_demos[ index ].m_robot == robot_t::none )
 					return false;
 			}
-			if( result.m_demos[ 0 ].m_robot != robot_t::blue || result.m_demos[ 5 ].m_robot != robot_t::orange || result.m_demos[ 1 ].m_name == result.m_demos[ 2 ].m_name )
+			if( result.m_demos[ 0 ].m_robot != robot_t::blue || result.m_demos[ 5 ].m_robot != robot_t::orange ||
+			    result.m_demos[ 1 ].m_name == result.m_demos[ 2 ].m_name )
 				return false;
 
 			// what couldn't be fetched says why; the .rar files, the unknown
 			// site and the .txt were never asked for.
-			if( !has_problem( result, "drive/folders", ".rar" ) || !has_problem( result, "run.rar", ".rar" ) || !has_problem( result, "evil", "outside" ) ||
+			if( !has_problem( result, "drive/folders", ".rar" ) || !has_problem( result, "run.rar", ".rar" ) ||
+			    !has_problem( result, "evil", "outside" ) ||
 			    !has_problem( result, "example.com", "aren't downloaded" ) || result.m_problems.size( ) != 4 )
 				return false;
-			if( asked_for( web, "example.com" ) || asked_for( web, rar_id ) || asked_for( web, "run.rar" ) || asked_for( web, text_id ) || asked_for( web, "youtu" ) )
+			if( asked_for( web, "example.com" ) || asked_for( web, rar_id ) || asked_for( web, "run.rar" ) ||
+			    asked_for( web, text_id ) || asked_for( web, "youtu" ) )
 				return false;
 
 			// the refused zip gave nothing, the vpk wasn't kept, and nothing
@@ -278,7 +315,8 @@ namespace p2sr::tests {
 			}
 
 			// a second fetch replaces the first.
-			return fetch( run, options, result ) && result.m_demos.size( ) == 6 && only_in( folder.path( ), result.m_folder, files ) && files == 6;
+			return fetch( run, options, result ) && result.m_demos.size( ) == 6 &&
+			       only_in( folder.path( ), result.m_folder, files ) && files == 6;
 		}
 
 		bool test_fetch_limits( ) {
@@ -298,13 +336,16 @@ namespace p2sr::tests {
 			// over the cap: stopped, reported, nothing kept.
 			result_t    result;
 			std::size_t files{ };
-			if( !fetch( run, options, result ) || result.m_status != status_t::none || !has_problem( result, file_id, "too big" ) || !only_in( folder.path( ), result.m_folder, files ) || files != 0 )
+			if( !fetch( run, options, result ) || result.m_status != status_t::none ||
+			    !has_problem( result, file_id, "too big" ) || !only_in( folder.path( ), result.m_folder, files ) ||
+			    files != 0 )
 				return false;
 
 			// a page instead of a file (a private link); a run with no links.
 			web.m_pages[ drive( file_id ) ] = "<html><body>Sign in</body></html>";
 			options.m_max_download          = default_max_download;
-			if( !fetch( run, options, result ) || result.m_status != status_t::none || !has_problem( result, file_id, "private" ) )
+			if( !fetch( run, options, result ) || result.m_status != status_t::none ||
+			    !has_problem( result, file_id, "private" ) )
 				return false;
 			run.m_comment = "PB! https://youtu.be/x";
 			if( !fetch( run, options, result ) || result.m_status != status_t::none || result.m_problems.size( ) != 1 )
@@ -315,13 +356,15 @@ namespace p2sr::tests {
 			run.m_comment           = std::string{ "https://drive.google.com/file/d/" } + file_id + "/view";
 			options.m_cancel        = &cancel;
 			const std::size_t asked = web.m_asked.size( );
-			if( !fetch( run, options, result ) || result.m_status != status_t::cancelled || web.m_asked.size( ) != asked )
+			if( !fetch( run, options, result ) || result.m_status != status_t::cancelled ||
+			    web.m_asked.size( ) != asked )
 				return false;
 
 			// a bad run id or no user data folder: it doesn't start.
 			run.m_id = "../x";
 			options_t none;
-			return !fetch( run, options, result ) && !fetch( speedrun::run_t{ }, none, result ) && run_folder( folder.path( ), "a/b" ).empty( );
+			return !fetch( run, options, result ) && !fetch( speedrun::run_t{ }, none, result ) &&
+			       run_folder( folder.path( ), "a/b" ).empty( );
 		}
 
 		// a folder of many files: downloaded side by side, kept in the
@@ -334,7 +377,8 @@ namespace p2sr::tests {
 			for( int index = 0; index < 20; ++index ) {
 				const std::string id = "1folderfile" + std::to_string( 100 + index );
 				files.push_back( { id, "coop.dem" } );
-				web.m_pages[ drive( id.c_str( ) ) ] = coop_demo( "mp_coop_doors", static_cast< std::uint32_t >( index % 2 ) );
+				web.m_pages[ drive( id.c_str( ) ) ] = coop_demo( "mp_coop_doors",
+				                                                 static_cast< std::uint32_t >( index % 2 ) );
 			}
 			web.m_pages[ drive_folder_url( folder_id ) ] = folder_view( files, { } );
 
@@ -357,7 +401,8 @@ namespace p2sr::tests {
 			options.m_progress_context = &seen;
 
 			result_t result;
-			if( !fetch( run, options, result ) || result.m_status != status_t::ok || result.m_demos.size( ) != 20 || seen.m_done.size( ) != 20 )
+			if( !fetch( run, options, result ) || result.m_status != status_t::ok || result.m_demos.size( ) != 20 ||
+			    seen.m_done.size( ) != 20 )
 				return false;
 			for( std::size_t index = 0; index < 20; ++index ) {
 				if( seen.m_done[ index ] != ( index + 1 ) * 100 + 20 )
@@ -392,7 +437,8 @@ namespace p2sr::tests {
 			auto&             test    = *static_cast< pool_test_t* >( context );
 			const std::size_t running = ++test.m_running;
 			++test.m_started;
-			for( std::size_t most = test.m_most; running > most && !test.m_most.compare_exchange_weak( most, running ); ) {
+			for( std::size_t most = test.m_most;
+			     running > most && !test.m_most.compare_exchange_weak( most, running ); ) {
 			}
 			// the early jobs finish last.
 			std::this_thread::sleep_for( std::chrono::milliseconds( ( test.m_count - index ) % 5 ) );
@@ -419,25 +465,29 @@ namespace p2sr::tests {
 		bool test_pool( ) {
 			// every job, done in order, never more than width at once.
 			pool_test_t all;
-			if( !run_ordered( all.m_count, 4, pool_work, pool_done, &all ) || !done_in_order( all, 16 ) || all.m_most > 4 || all.m_started != 16 )
+			if( !run_ordered( all.m_count, 4, pool_work, pool_done, &all ) || !done_in_order( all, 16 ) ||
+			    all.m_most > 4 || all.m_started != 16 )
 				return false;
 
 			// a failed job: the ones before it done, it and later ones not,
 			// nothing started past the window.
 			pool_test_t failed;
 			failed.m_fail = 5;
-			if( run_ordered( failed.m_count, 4, pool_work, pool_done, &failed ) || !done_in_order( failed, 5 ) || failed.m_started > 5 + 4 )
+			if( run_ordered( failed.m_count, 4, pool_work, pool_done, &failed ) || !done_in_order( failed, 5 ) ||
+			    failed.m_started > 5 + 4 )
 				return false;
 
 			// done says stop (a cancel): the same.
 			pool_test_t stopped;
 			stopped.m_stop = 2;
-			if( run_ordered( stopped.m_count, 4, pool_work, pool_done, &stopped ) || !done_in_order( stopped, 3 ) || stopped.m_started > 2 + 4 )
+			if( run_ordered( stopped.m_count, 4, pool_work, pool_done, &stopped ) || !done_in_order( stopped, 3 ) ||
+			    stopped.m_started > 2 + 4 )
 				return false;
 
 			// nothing to do, or one thread.
 			pool_test_t none, one;
-			return run_ordered( 0, 4, pool_work, pool_done, &none ) && none.m_done.empty( ) && run_ordered( one.m_count, 1, pool_work, pool_done, &one ) && done_in_order( one, 16 ) &&
+			return run_ordered( 0, 4, pool_work, pool_done, &none ) && none.m_done.empty( ) &&
+			       run_ordered( one.m_count, 1, pool_work, pool_done, &one ) && done_in_order( one, 16 ) &&
 			       one.m_most == 1;
 		}
 
@@ -464,7 +514,8 @@ namespace p2sr::tests {
 			    { "", "fullgame_54-53-250_9.dem", "sp_a1_wakeup", robot_t::none },
 			};
 			sort_demos( single );
-			if( !same_names( single, { "fullgame_54-53-250.dem", "fullgame_54-53-250_2.dem", "fullgame_54-53-250_6.dem", "fullgame_54-53-250_7.dem", "fullgame_54-53-250_9.dem",
+			if( !same_names( single, { "fullgame_54-53-250.dem", "fullgame_54-53-250_2.dem", "fullgame_54-53-250_6.dem",
+			                           "fullgame_54-53-250_7.dem", "fullgame_54-53-250_9.dem",
 			                           "fullgame_54-53-250_10.dem", "fullgame_54-53-250_100.dem" } ) )
 				return false;
 
@@ -482,7 +533,8 @@ namespace p2sr::tests {
 			    { "", "coop_10.dem", "mp_coop_wall_5", robot_t::blue },
 			};
 			sort_demos( coop );
-			if( !same_names( coop, { "coop.dem", "coop (2).dem", "coop_2.dem", "coop_3.dem", "coop_10.dem", "coop_11.dem", "coop_12.dem", "coop_21.dem", "coop_21 (2).dem" } ) )
+			if( !same_names( coop, { "coop.dem", "coop (2).dem", "coop_2.dem", "coop_3.dem", "coop_10.dem",
+			                         "coop_11.dem", "coop_12.dem", "coop_21.dem", "coop_21 (2).dem" } ) )
 				return false;
 
 			// the client's own run names number from the front.
@@ -493,7 +545,8 @@ namespace p2sr::tests {
 			    { "", "04_mp_coop_doors.dem", "mp_coop_doors", robot_t::blue },
 			};
 			sort_demos( client );
-			if( !same_names( client, { "01_mp_coop_start.dem", "03_mp_coop_lobby_3.dem", "04_mp_coop_doors.dem", "10_mp_coop_lobby_3.dem" } ) )
+			if( !same_names( client, { "01_mp_coop_start.dem", "03_mp_coop_lobby_3.dem", "04_mp_coop_doors.dem",
+			                           "10_mp_coop_lobby_3.dem" } ) )
 				return false;
 
 			// names that say nothing of the order: the maps' place in the game.
@@ -507,12 +560,9 @@ namespace p2sr::tests {
 		}
 
 		const test_t tests[]{
-		    { "run demos links", test_links },
-		    { "run demos fetch", test_fetch_run },
-		    { "run demos limits", test_fetch_limits },
-		    { "run demos folder", test_fetch_folder },
-		    { "run demos pool", test_pool },
-		    { "run demos sort", test_sort },
+		    { "run demos links", test_links },         { "run demos fetch", test_fetch_run },
+		    { "run demos limits", test_fetch_limits }, { "run demos folder", test_fetch_folder },
+		    { "run demos pool", test_pool },           { "run demos sort", test_sort },
 		};
 	}
 

@@ -4,7 +4,8 @@
 #include "settings/settings_keys.h"
 
 namespace p2sr::sandbox {
-	SampleCustomActions::SampleCustomActions( Ui& ui, Config& config, settings::SettingsScreen& settings, SampleGameOptions& options )
+	SampleCustomActions::SampleCustomActions( Ui& ui, Config& config, settings::SettingsScreen& settings,
+	                                          SampleGameOptions& options )
 	    : m_ui( ui ), m_config( config ), m_settings( settings ), m_options( options ) {
 	}
 
@@ -18,12 +19,18 @@ namespace p2sr::sandbox {
 		const std::uint32_t crouch = m_actions.add( "Crouch toggle" );
 		const std::uint32_t quiet  = m_actions.add( "Quiet music" );
 		const std::uint32_t scroll = m_actions.add( "Scroll jump" );
-		const bool          added  = m_actions.set_mode( zoom, mode_t::hold ) && m_actions.add_step( zoom, { step_kind_t::option, "cl_fov", "60" } ) &&
-		                   m_actions.add_step( zoom, { step_kind_t::option, "sensitivity", "0.3" } ) && m_actions.add_step( zoom, { step_kind_t::game_action, "+duck", "" } ) &&
-		                   m_actions.set_mode( crouch, mode_t::toggle ) && m_actions.add_step( crouch, { step_kind_t::game_action, "+duck", "" } ) &&
-		                   m_actions.set_condition( quiet, settings::only_in::coop ) && m_actions.add_step( quiet, { step_kind_t::option, "snd_musicvolume", "0" } ) &&
-		                   m_actions.add_step( quiet, { step_kind_t::option, "volume", "20" } ) && m_actions.set_mode( scroll, mode_t::hold ) &&
-		                   m_actions.add_step( scroll, { step_kind_t::key_remap, "MWHEELUP", "+jump" } ) && m_actions.add_step( scroll, { step_kind_t::key_remap, "MWHEELDOWN", "+duck" } );
+		const bool          added  = m_actions.set_mode( zoom, mode_t::hold ) &&
+		                   m_actions.add_step( zoom, { step_kind_t::option, "cl_fov", "60" } ) &&
+		                   m_actions.add_step( zoom, { step_kind_t::option, "sensitivity", "0.3" } ) &&
+		                   m_actions.add_step( zoom, { step_kind_t::game_action, "+duck", "" } ) &&
+		                   m_actions.set_mode( crouch, mode_t::toggle ) &&
+		                   m_actions.add_step( crouch, { step_kind_t::game_action, "+duck", "" } ) &&
+		                   m_actions.set_condition( quiet, settings::only_in::coop ) &&
+		                   m_actions.add_step( quiet, { step_kind_t::option, "snd_musicvolume", "0" } ) &&
+		                   m_actions.add_step( quiet, { step_kind_t::option, "volume", "20" } ) &&
+		                   m_actions.set_mode( scroll, mode_t::hold ) &&
+		                   m_actions.add_step( scroll, { step_kind_t::key_remap, "MWHEELUP", "+jump" } ) &&
+		                   m_actions.add_step( scroll, { step_kind_t::key_remap, "MWHEELDOWN", "+duck" } );
 		m_options.set_custom_actions( &m_actions );
 		m_options.add_bind( "MOUSE4", action_bind( zoom ).c_str( ) );
 		m_options.add_bind( "c", action_bind( crouch ).c_str( ) );
@@ -48,7 +55,8 @@ namespace p2sr::sandbox {
             return step_rows( self.m_config, model );
 		};
 		sources.m_keys = []( void* context, const char* command ) {
-			return static_cast< SampleCustomActions* >( context )->m_options.screen( ).model( ).key_labels_of( command );
+			return static_cast< SampleCustomActions* >( context )->m_options.screen( ).model( ).key_labels_of(
+			    command );
 		};
 		sources.m_capture = []( void* context, const char* command ) {
 			return static_cast< SampleCustomActions* >( context )->m_options.screen( ).capture_setting_bind( command );
@@ -78,11 +86,14 @@ namespace p2sr::sandbox {
 			if( !options.open( game_options::page_t::controls ) )
 				return false;
 
-			const std::int32_t section = model.find_section( game_options::page_t::controls, game_options::GameOptionsModel::keys_section );
+			const std::int32_t section = model.find_section( game_options::page_t::controls,
+			                                                 game_options::GameOptionsModel::keys_section );
 			std::size_t        last    = game_options::GameOptionsModel::key_base;
 			while( model.bound_key( last + 1 ) )
 				++last;
-			return state == "keys_end" ? options.reveal( game_options::page_t::controls, section, static_cast< std::int32_t >( last ) ) : options.select_section( section );
+			return state == "keys_end"
+			           ? options.reveal( game_options::page_t::controls, section, static_cast< std::int32_t >( last ) )
+			           : options.select_section( section );
 		}
 
 		m_page.refresh( );
@@ -113,7 +124,8 @@ namespace p2sr::sandbox {
 			m_page.edit( 0 );
 			m_page.open_picker( );
 			m_page.search( "key" );
-			if( m_page.pick_count( ) == 0 || !m_page.pick( static_cast< std::size_t >( m_page.picks( )[ 0 ].m_index ) ) )
+			if( m_page.pick_count( ) == 0 ||
+			    !m_page.pick( static_cast< std::size_t >( m_page.picks( )[ 0 ].m_index ) ) )
 				return false;
 			if( state == "remap" ) {
 				if( !m_page.remap_captured( settings::key_named( "MWHEELUP" ) ) )

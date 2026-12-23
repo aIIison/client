@@ -13,7 +13,8 @@ namespace p2sr {
 		// milliseconds on a monotonic clock, as GetTickCount64 gave p2boost.
 		std::uint64_t now_ms( ) noexcept {
 			const auto since = std::chrono::steady_clock::now( ).time_since_epoch( );
-			return static_cast< std::uint64_t >( std::chrono::duration_cast< std::chrono::milliseconds >( since ).count( ) );
+			return static_cast< std::uint64_t >(
+			    std::chrono::duration_cast< std::chrono::milliseconds >( since ).count( ) );
 		}
 	}
 

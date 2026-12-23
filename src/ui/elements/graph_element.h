@@ -2,7 +2,7 @@
 
 #include <cstddef>
 
-// a line graph any document can show (the HUD's performance overlay, #502):
+// a line graph any document can show (the HUD's performance overlay):
 // <graph data-attr-values="name"/>, sized by its RCSS like any block, the
 // line in its colour with a soft fill under it fading to nothing at the
 // bottom and a faint guide across its middle. The values attribute holds

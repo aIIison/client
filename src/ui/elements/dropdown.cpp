@@ -17,7 +17,8 @@ namespace p2sr {
 		}
 
 		// an event's argument as an index; false for a missing or negative one.
-		bool argument_index( const char* const* arguments, std::size_t count, std::size_t& index, std::size_t position = 0 ) noexcept {
+		bool argument_index( const char* const* arguments, std::size_t count, std::size_t& index,
+		                     std::size_t position = 0 ) noexcept {
 			std::int32_t value{ };
 			if( !argument_number( arguments, count, value, position ) || value < 0 )
 				return false;
@@ -33,8 +34,11 @@ namespace p2sr {
 		m_source = source;
 
 		bool bound = ui.bind_integer( model, "dropdown_owner", &m_owner ) &&
-		             ui.bind_list( model, "dropdown_items", item_fields, sizeof( item_fields ) / sizeof( item_fields[ 0 ] ), m_items.data( ), sizeof( dropdown_item_t ), &m_item_count ) &&
-		             ui.bind_toggle( model, "dropdown_scrolls", &m_scrolls ) && ui.bind_decimal( model, "dropdown_thumb_top", &m_thumb_top ) &&
+		             ui.bind_list( model, "dropdown_items", item_fields,
+		                           sizeof( item_fields ) / sizeof( item_fields[ 0 ] ), m_items.data( ),
+		                           sizeof( dropdown_item_t ), &m_item_count ) &&
+		             ui.bind_toggle( model, "dropdown_scrolls", &m_scrolls ) &&
+		             ui.bind_decimal( model, "dropdown_thumb_top", &m_thumb_top ) &&
 		             ui.bind_decimal( model, "dropdown_thumb_size", &m_thumb_size );
 
 		const auto event = [ this, &ui, model, &bound ]( const char* name, ui_event_fn_t callback ) {
@@ -234,7 +238,8 @@ namespace p2sr {
 
 		// the scrollbar: where the shown entries sit in the whole list.
 		m_scrolls    = m_count > shown_items;
-		m_thumb_size = m_scrolls ? 100.0f * static_cast< float >( shown_items ) / static_cast< float >( m_count ) : 100.0f;
+		m_thumb_size = m_scrolls ? 100.0f * static_cast< float >( shown_items ) / static_cast< float >( m_count )
+		                         : 100.0f;
 		m_thumb_top  = m_scrolls ? 100.0f * static_cast< float >( m_first ) / static_cast< float >( m_count ) : 0.0f;
 
 		if( m_ui && m_model != invalid_model ) {

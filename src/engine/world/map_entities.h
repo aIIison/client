@@ -7,8 +7,8 @@
 #include <cstdint>
 #include <vector>
 
-// the server's entities as the trigger view draws them (#429,
-// docs/re/map_triggers.md): each entity's names, its collision box in the
+// the server's entities as the trigger view draws them
+// (docs/re/map_triggers.md): each entity's names, its collision box in the
 // world, and the outputs it fires at other entities, read through the
 // entity's data map. read once per level, never per frame; the reading
 // allocates.
@@ -47,13 +47,14 @@ namespace p2sr {
 	const void* output_operations( const sdk::datamap_t* map ) noexcept;
 
 	// the offset of the field called name in map or its base maps, when it has
-	// that type; -1 when there is none (#402). a dotted name goes through the
-	// structures embedded in it: m_PortalLocal.m_hTractorBeam (#653, #1548).
+	// that type; -1 when there is none. a dotted name goes through the
+	// structures embedded in it: m_PortalLocal.m_hTractorBeam.
 	std::ptrdiff_t field_offset( const sdk::datamap_t* map, const char* name, sdk::field_type_t type ) noexcept;
 
 	// appends entity, whose data map is map, to entities: its names, its
 	// collision box (turned by its yaw) when it has one of a sensible size,
 	// and the targets of every output field whose operations are outputs
 	// (embedded fields included). nothing for an entity with neither.
-	void read_map_entity( sdk::CBaseEntity* entity, const sdk::datamap_t* map, const void* outputs, map_entities_t& entities );
+	void read_map_entity( sdk::CBaseEntity* entity, const sdk::datamap_t* map, const void* outputs,
+	                      map_entities_t& entities );
 }

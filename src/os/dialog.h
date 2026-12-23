@@ -2,9 +2,9 @@
 
 #include <string>
 
-// a question before the game starts, for the boot step (#1218): one dialog
+// a question before the game starts, for the boot step: one dialog
 // with two labelled buttons, never Yes and No. not part of os.h;
-// dialog_windows.cpp (a Task dialog) and dialog_linux.cpp (none yet, #1200).
+// dialog_windows.cpp (a Task dialog) and dialog_linux.cpp (none yet).
 namespace p2sr::os {
 	enum class choice_t {
 		first,
@@ -14,5 +14,6 @@ namespace p2sr::os {
 
 	// heading over text, then the two choices. a choice's first line is its
 	// button, a second line after '\n' the note under it. UTF-8.
-	choice_t ask_two( const char* title, const char* heading, const char* text, const char* first, const char* second, std::string& problem );
+	choice_t ask_two( const char* title, const char* heading, const char* text, const char* first, const char* second,
+	                  std::string& problem );
 }

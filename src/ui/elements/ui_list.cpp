@@ -28,14 +28,14 @@ namespace p2sr {
 		return false;
 	}
 
-	UiRowDefinition::UiRowDefinition( )
-	    : VariableDefinition( Rml::DataVariableType::Struct ) {
+	UiRowDefinition::UiRowDefinition( ) : VariableDefinition( Rml::DataVariableType::Struct ) {
 	}
 
 	Rml::DataVariable UiRowDefinition::Child( void* pointer, const Rml::DataAddressEntry& address ) {
 		for( member_t& member : m_members ) {
 			if( member.m_name == address.name )
-				return Rml::DataVariable( member.m_definition.get( ), static_cast< std::uint8_t* >( pointer ) + member.m_offset );
+				return Rml::DataVariable( member.m_definition.get( ),
+				                          static_cast< std::uint8_t* >( pointer ) + member.m_offset );
 		}
 		Rml::Log::Message( Rml::Log::LT_WARNING, "list rows have no field '%s'", address.name.c_str( ) );
 
@@ -51,8 +51,8 @@ namespace p2sr {
 	}
 
 	UiListDefinition::UiListDefinition( const void* rows, std::size_t row_size, const std::size_t* row_count )
-	    : VariableDefinition( Rml::DataVariableType::Array ), m_rows( static_cast< const std::uint8_t* >( rows ) ), m_row_size( row_size ), m_row_count( row_count ),
-	      m_blank_row( row_size ) {
+	    : VariableDefinition( Rml::DataVariableType::Array ), m_rows( static_cast< const std::uint8_t* >( rows ) ),
+	      m_row_size( row_size ), m_row_count( row_count ), m_blank_row( row_size ) {
 	}
 
 	// data-for asks for the size whenever the list changes, before it adds

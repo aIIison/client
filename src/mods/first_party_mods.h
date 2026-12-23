@@ -2,7 +2,7 @@
 
 #include <string>
 
-// the first-party mods a build ships (#979): each one's id and the SHA-256 of
+// the first-party mods a build ships: each one's id and the SHA-256 of
 // its library, taken by the build from its own outputs
 // (cmake/first_party_mods.cmake). Only a native mod whose library hashes to
 // its entry is first-party; any other is unverified wherever it sits.

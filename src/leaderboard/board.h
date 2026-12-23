@@ -60,7 +60,7 @@ namespace p2sr::leaderboard {
 		std::int32_t m_portals;       // portals placed; -1 when unknown
 		std::int32_t m_runner_count;  // 1 or 2
 		runner_t     m_runners[ 2 ];
-		bool         m_roles;                       // coop: the first runner hosted, as Atlas (blue), and the second was P-body (orange)
+		bool         m_roles;  // coop: the first runner hosted, as Atlas (blue), and the second was P-body (orange)
 		char         m_timestamp[ max_timestamp ];  // UTC, ISO 8601 without zone
 	};
 
@@ -86,7 +86,7 @@ namespace p2sr::leaderboard {
 	inline constexpr std::int32_t max_changes{ 64 };
 
 	// one segment of a run's mtrigger splits as the new boards read them from
-	// its demo (#356): "<category> - <rule>", e.g. "Ricochet - Door Trigger",
+	// its demo: "<category> - <rule>", e.g. "Ricochet - Door Trigger",
 	// and the ticks from the split before (60 per second; they add up to the
 	// run's time).
 	struct segment_t {
@@ -161,5 +161,6 @@ namespace p2sr::leaderboard {
 
 	// the files to delete, least recently used first, so the cache fits in
 	// limit bytes. keep is a path that must stay (the file just downloaded).
-	std::vector< std::string > files_to_evict( std::vector< cached_file_t > files, std::uint64_t limit, const std::string& keep );
+	std::vector< std::string > files_to_evict( std::vector< cached_file_t > files, std::uint64_t limit,
+	                                           const std::string& keep );
 }

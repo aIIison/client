@@ -8,11 +8,13 @@
 #include <cstring>
 
 namespace p2sr::sandbox {
-	SampleGameOptions::SampleGameOptions( Ui& ui, Config& config, settings::SettingsScreen& settings, settings::MenuSounds& menu_sounds )
+	SampleGameOptions::SampleGameOptions( Ui& ui, Config& config, settings::SettingsScreen& settings,
+	                                      settings::MenuSounds& menu_sounds )
 	    : m_ui( ui ), m_config( config ), m_settings( settings ), m_menu_sounds( menu_sounds ) {
 	}
 
-	bool SampleGameOptions::setting_text( void* context, const char* setting, const char*& label, const char*& description ) {
+	bool SampleGameOptions::setting_text( void* context, const char* setting, const char*& label,
+	                                      const char*& description ) {
 		const Config&         config = static_cast< SampleGameOptions* >( context )->m_config;
 		const setting_info_t* info   = config.info( config.find( setting ) );
 		if( !info )
@@ -82,7 +84,9 @@ namespace p2sr::sandbox {
 		const game_options::GameOptionsModel& model = m_screen.model( );
 		for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
 			const game_options::option_row_t& row = model.rows( )[ index ];
-			if( row.m_page == static_cast< std::int32_t >( m_page ) && row.m_kind == static_cast< std::int32_t >( game_options::option_kind_t::choice ) && m_screen.dropdown( ).open( row.m_id ) )
+			if( row.m_page == static_cast< std::int32_t >( m_page ) &&
+			    row.m_kind == static_cast< std::int32_t >( game_options::option_kind_t::choice ) &&
+			    m_screen.dropdown( ).open( row.m_id ) )
 				return;
 		}
 	}
@@ -90,24 +94,12 @@ namespace p2sr::sandbox {
 	bool SampleGameOptions::start( const std::string& page ) {
 		// a runner's setup, from the game's defaults with a few changes.
 		m_variables = {
-		    { "mat_monitorgamma", 2.2f },
-		    { "fps_max", 300.0f },
-		    { "mat_vsync", 0.0f },
-		    { "mat_antialias", 4.0f },
-		    { "mat_forceaniso", 8.0f },
-		    { "gpu_level", 3.0f },
-		    { "cpu_level", 2.0f },
-		    { "gpu_mem_level", 2.0f },
-		    { "mat_motion_blur_enabled", 0.0f },
-		    { "cl_fov", 90.0f },
-		    { "cl_viewmodelfov", 50.0f },
-		    { "volume", 0.35f },
-		    { "snd_musicvolume", 0.0f },
-		    { "voice_scale", 1.0f },
-		    { "snd_mute_losefocus", 1.0f },
-		    { "sensitivity", 0.42f },
-		    { "m_pitch", 0.022f },
-		    { "m_rawinput", 1.0f },
+		    { "mat_monitorgamma", 2.2f }, { "fps_max", 300.0f },        { "mat_vsync", 0.0f },
+		    { "mat_antialias", 4.0f },    { "mat_forceaniso", 8.0f },   { "gpu_level", 3.0f },
+		    { "cpu_level", 2.0f },        { "gpu_mem_level", 2.0f },    { "mat_motion_blur_enabled", 0.0f },
+		    { "cl_fov", 90.0f },          { "cl_viewmodelfov", 50.0f }, { "volume", 0.35f },
+		    { "snd_musicvolume", 0.0f },  { "voice_scale", 1.0f },      { "snd_mute_losefocus", 1.0f },
+		    { "sensitivity", 0.42f },     { "m_pitch", 0.022f },        { "m_rawinput", 1.0f },
 		};
 		const char* binds[][ 2 ]{
 		    { "w", "+forward; +remote_view" },
@@ -150,7 +142,8 @@ namespace p2sr::sandbox {
 			return info ? settings::shown_section( *info ) : nullptr;
 		};
 		if( m_actions ) {
-			sources.m_custom_action = []( void* context, std::size_t index, char* command, std::size_t command_size, char* name, std::size_t name_size ) {
+			sources.m_custom_action = []( void* context, std::size_t index, char* command, std::size_t command_size,
+			                              char* name, std::size_t name_size ) {
 				const auto& actions = static_cast< SampleGameOptions* >( context )->m_actions->actions( );
 				if( index >= actions.size( ) )
 					return false;
@@ -159,7 +152,8 @@ namespace p2sr::sandbox {
 				return true;
 			};
 			sources.m_key_remap = []( void* context, std::size_t index, game_options::key_remap_t& remap ) {
-				return game_options::remap_at( static_cast< SampleGameOptions* >( context )->m_actions->actions( ), index, remap );
+				return game_options::remap_at( static_cast< SampleGameOptions* >( context )->m_actions->actions( ),
+				                               index, remap );
 			};
 		}
 		sources.m_context = this;

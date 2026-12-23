@@ -8,7 +8,8 @@ namespace p2sr::custom_actions {
 			return;
 
 		// "+jump" and "-jump", then the key's code, as the engine sends a bind's.
-		const std::string command = ( pressed ? "+" : "-" ) + remap.m_action.substr( 1 ) + " " + std::to_string( remap.m_code );
+		const std::string command = ( pressed ? "+" : "-" ) + remap.m_action.substr( 1 ) + " " +
+		                            std::to_string( remap.m_code );
 		m_sources.m_run( m_sources.m_context, command.c_str( ) );
 	}
 
@@ -28,9 +29,8 @@ namespace p2sr::custom_actions {
 			if( remap.m_owner == owner && remap.m_down )
 				run( remap, false );
 		}
-		m_remaps.erase( std::remove_if( m_remaps.begin( ), m_remaps.end( ), [ owner ]( const remap_t& remap ) {
-			                return remap.m_owner == owner;
-		                } ),
+		m_remaps.erase( std::remove_if( m_remaps.begin( ), m_remaps.end( ),
+		                                [ owner ]( const remap_t& remap ) { return remap.m_owner == owner; } ),
 		                m_remaps.end( ) );
 		if( was_active && !active( ) && m_sources.m_active )
 			m_sources.m_active( m_sources.m_context, false );
@@ -44,9 +44,8 @@ namespace p2sr::custom_actions {
 	}
 
 	bool KeyRemaps::has( std::uint32_t owner ) const noexcept {
-		return std::any_of( m_remaps.begin( ), m_remaps.end( ), [ owner ]( const remap_t& remap ) {
-			return remap.m_owner == owner;
-		} );
+		return std::any_of( m_remaps.begin( ), m_remaps.end( ),
+		                    [ owner ]( const remap_t& remap ) { return remap.m_owner == owner; } );
 	}
 
 	bool KeyRemaps::event( std::int32_t code, bool pressed ) {
