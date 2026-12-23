@@ -54,11 +54,9 @@ namespace p2sr::recorded_partner {
 
 	// -- a tie --
 
-	// keep: the partner doesn't end the thing before the runner has used it.
-	// sync: it acts as far into the runner's flight as the run's partner did.
-	// ready: it goes once the runner is where the run's was at some tick from
-	// m_block to the touch: before it throws an object, or before it jumps to
-	// do in the air what a keep or a sync has no tick to stand on for.
+	// keep: the partner doesn't end the thing before the runner has used it. sync: it acts as far into the runner's
+	// flight as the run's partner did. ready: it goes once the runner is where the run's was at some tick from m_block
+	// to the touch, for what a keep or a sync has no tick to stand on.
 	enum class tie_kind_t : std::uint8_t {
 		keep,
 		sync,

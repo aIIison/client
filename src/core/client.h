@@ -48,10 +48,9 @@ namespace p2sr {
 		bool        m_test_mode;  // -p2sr_test: a scripted check; nothing goes to the boards
 	};
 
-	// the client: owns the services every feature uses and the eleven parts that own the features. it installs them at
-	// startup, removes them at shutdown, keeps the feature rows and the mode, and serves p2sr_status. a feature that
-	// fails to install stays off and is listed; it never stops the others. the core library has exactly one, g_client;
-	// tests make their own.
+	// the client: owns the services and the parts that own the features, installs and removes them, and serves
+	// p2sr_status. a feature that fails to install stays off and is listed; it never stops the others. the core library
+	// has exactly one, g_client; tests make their own.
 	class Client {
 	public:
 		Client( );

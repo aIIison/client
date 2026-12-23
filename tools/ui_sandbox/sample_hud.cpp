@@ -189,10 +189,8 @@ namespace p2sr::sandbox {
 
 	// the PBs the layouts compare against.
 	void SampleHud::record_pbs( ) {
-		// a Portal Carousel PB of 25.45 (1527 ticks) with Entry at 4.50 and
-		// Button at 13.20.
-		// --hud long uses an hour-long PB with a long name, so the captures
-		// show how the split columns handle their longest values.
+		// a Portal Carousel PB of 25.45 (1527 ticks) with Entry at 4.50 and Button at 13.20. --hud long uses an
+		// hour-long PB with a long name, so the captures show how the split columns handle their longest values.
 		const split_t  short_splits[]{ { "Entry", 270 }, { "Button", 792 }, { "Exit", 1527 } };
 		const split_t  long_splits[]{ { "A very long split name that must not overlap anything", 216000 },
 		                              { "Button", 252000 },
@@ -437,11 +435,9 @@ namespace p2sr::sandbox {
 		return true;
 	}
 
-	// --hud coop-long: Polarity 12.33 in. both players past Catapult
-	// Landing, Orange's button pressed, Blue at Button Stick (a split the
-	// PB never reached, so its row shows only now) and Orange out of the
-	// second funnel; End Trigger, which the PB never reached either, has
-	// no row.
+	// --hud coop-long: Polarity 12.33 in. both players past Catapult Landing, Orange's button pressed, Blue at Button
+	// Stick (a split the PB never reached, so its row shows only now) and Orange out of the second funnel; End
+	// Trigger, which the PB never reached either, has no row.
 	bool SampleHud::start_coop_long( ) {
 		// the set names the splits, so their rows are ordered as a runner's would be.
 		triggers::trigger_set_t set;

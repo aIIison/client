@@ -8,10 +8,9 @@
 
 namespace p2sr::sdk {
 
-	// the client's networked-variable tables, as the public SDK's dt_recv.h and client_class.h lay them out.
-	// Portal 2's RecvProp and RecvTable constructors write these offsets (docs/re/coop.md, "Client entities").
-	//
-	// plain data with no virtuals, so the same on both compilers.
+	// the client's networked-variable tables, as the public SDK's dt_recv.h and client_class.h lay them out and Portal
+	// 2's constructors write them (docs/re/coop.md, "Client entities"). plain data with no virtuals, so the same on
+	// both compilers.
 	struct RecvTable;
 
 	struct RecvProp {

@@ -7,10 +7,8 @@
 #include <string>
 #include <vector>
 
-// what the player who recorded a coop demo said without words: their pings,
-// countdowns and taunts, on the server's clock. call read_signals( ).
-// docs/re/coop.md ("A recorded partner's pings and taunts") has where each
-// comes from.
+// what the player who recorded a coop demo said without words: their pings, countdowns and taunts, on the server's
+// clock. call read_signals( ). docs/re/coop.md ("A recorded partner's pings and taunts") has where each comes from.
 namespace p2sr::demos {
 	enum class signal_kind_t : std::uint8_t {
 		ping,   // a ping the demo has whole: a countdown, or one with a delay

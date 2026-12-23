@@ -10,11 +10,9 @@
 
 namespace p2sr {
 
-	// hide_cm_popup: the game's own challenge mode popups never show (docs/re/frontend.md, "Challenge mode
-	// popups"). the server opens them with commands of the client module, which are wrapped: `+leaderboard
-	// 4` early in a chamber, and `leaderboard_open 1` at the finish. closing them still works, and the
-	// score isn't touched. after a run with cheats the server sends the ChallengeModeCheatSession message
-	// instead, whose handler opens a dialog and is detoured. game thread only.
+	// hide_cm_popup: the game's own challenge mode popups never show (docs/re/frontend.md, "Challenge mode popups").
+	// the client module's commands that open them, `+leaderboard 4` and `leaderboard_open 1`, are wrapped, and the
+	// ChallengeModeCheatSession message's handler is detoured. the score isn't touched. game thread only.
 	class HideCmPopup {
 	public:
 		// why something couldn't go in, as one sentence.

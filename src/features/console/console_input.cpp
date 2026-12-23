@@ -462,10 +462,9 @@ namespace p2sr::console {
 
 	// -- suggestions and history --
 
-	// Tab: the next of all the matches (Shift+Tab the one before) goes into the line. after a command's
-	// name and a space, the matches are the lines the game's own completion offers, once the frame has
-	// them.
-	// the list stays the one for what was typed until something else is.
+	// Tab: the next of all the matches (Shift+Tab the one before) goes into the line. after a command's name and a
+	// space, the matches are the lines the game's own completion offers, once the frame has them. the list stays the
+	// one for what was typed until something else is.
 	void Console::cycle( bool back ) {
 		if( !m_cycling ) {
 			m_cycle_prefix = m_input.text( );

@@ -19,10 +19,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// the pause menu: Esc in a level opens it instead of the game's own (frontend/pause_takeover.h),
-// over the paused game. The game pauses and unpauses the stock way: its GameUI paused it before the
-// menu opened, and Resume is the engine's gameui_hide. What else the menu does to the game goes
-// through pause_actions_t. While it is closed no frame reaches it.
+// the pause menu: Esc in a level opens it instead of the game's own (frontend/pause_takeover.h). the game pauses and
+// unpauses the stock way, so Resume is the engine's gameui_hide. what else the menu does to the game goes through
+// pause_actions_t. while it is closed no frame reaches it.
 namespace p2sr::pause {
 	// the menu's entries. It shows them in an order of its own, which the arrows follow (shown, in the
 	// .cpp).
@@ -166,10 +165,9 @@ namespace p2sr::pause {
 		// the run badge next to the switch: its text and level.
 		void set_badge( const run_mode::badge_t& badge );
 
-		// keyboard: Up/Down move through the entries, Enter activates, Escape resumes (or drops a question),
-		// Tab switches the mode, C opens the pre-run check, F1 the settings. In the chamber list the panel
-		// takes its keys first, as in the CM browser; then Up/Down pick a chamber, Left/Right the chapter,
-		// Enter loads it and Escape goes back to the entries.
+		// keyboard: Up/Down move through the entries, Enter activates, Escape resumes (or drops a question), Tab
+		// switches the mode, C opens the pre-run check, F1 the settings. the chamber list takes its keys first: Up/Down
+		// pick a chamber, Left/Right the chapter, Enter loads it and Escape goes back to the entries.
 		void key( std::int32_t key, bool shift = false );
 		void activate( entry_t entry );
 

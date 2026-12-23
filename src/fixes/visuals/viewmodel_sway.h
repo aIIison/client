@@ -9,10 +9,9 @@
 
 namespace p2sr {
 
-	// no_weapon_sway: the portal gun doesn't lag behind the view as the player turns. the client's view
-	// model moves itself back along the last facing in CalcViewModelLag, each frame. while the row is on,
-	// that function returns at once and leaves the position and angles alone. off, the game's bytes are
-	// back. only this client's view changes. game thread only.
+	// no_weapon_sway: the portal gun doesn't lag behind the view as the player turns. the view model moves itself back
+	// along the last facing in CalcViewModelLag, each frame; while the row is on, that function returns at once. off,
+	// the game's bytes are back. only this client's view changes. game thread only.
 	class ViewmodelSway {
 	public:
 		ViewmodelSway( ) = default;

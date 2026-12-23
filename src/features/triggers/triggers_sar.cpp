@@ -6,12 +6,14 @@
 #include <algorithm>
 #include <map>
 
+// clang-format off
 // SAR's category creator commands, read and written, as the community's mtriggers set uses them:
 //   sar_speedrun_cc_start "<category>" map=<a>|<b> action=<default>
 //   sar_speedrun_cc_rule "<rule>" <type> [key=value]...
 //   sar_speedrun_cc_finish
 //   sar_on_load cond "var:__mtriggers_enable=1 & map=<a>" sar_speedrun_category "<category>"
 // from SAR's documentation (docs/cvars.md) and the set itself.
+// clang-format on
 namespace p2sr::triggers {
 	namespace {
 		using tokens_t  = std::vector< std::string >;

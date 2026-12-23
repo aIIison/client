@@ -66,20 +66,17 @@ namespace p2sr::cm {
 		// show; asked at the menu, after the screen left the map.
 		bool ( *m_watch )( void* context, const char* title );
 
-		// the game's pause behind the screen, as behind the stock scoreboard.
-		// m_pause starts it as the screen opens; false: the game runs on.
-		// m_resume ends it when the screen closes, unless the map ends with it.
-		// m_paused says it still holds: one ended elsewhere closes the screen.
+		// the game's pause behind the screen, as behind the stock scoreboard. m_pause starts it as the screen opens;
+		// false: the game runs on. m_resume ends it when the screen closes, unless the map ends with it. m_paused says
+		// it still holds: one ended elsewhere closes the screen.
 		bool ( *m_pause )( void* context );
 		void ( *m_resume )( void* context );
 		bool ( *m_paused )( void* context );
 
 		void* m_context;
 
-		// what the Splits tab compares against: a comparison's
-		// splits and final time for the finished chamber, as the timer
-		// builds them (Timer::comparison_splits); never waits. null: every
-		// comparison time is a dash.
+		// what the Splits tab compares against: a comparison's splits and final time for the finished chamber, as the
+		// timer builds them (Timer::comparison_splits); never waits. null: every comparison time is a dash.
 		std::size_t ( *m_comparison )( void* context, timer::comparison_t comparison, split_t* splits,
 		                               std::size_t capacity, std::int32_t& final_ticks ) = nullptr;
 
@@ -200,10 +197,8 @@ namespace p2sr::cm {
 			return m_board_cursor;
 		}
 
-		// what the Splits tab compares against: the timer's
-		// Compare against (timer::compare_setting) as the screen opens,
-		// then whatever is picked on the tab, for this screen only: it never
-		// changes the setting.
+		// what the Splits tab compares against: the timer's Compare against (timer::compare_setting) as the screen
+		// opens, then whatever is picked on the tab, for this screen only: it never changes the setting.
 		timer::comparison_t comparison( ) const noexcept {
 			return static_cast< timer::comparison_t >( m_comparison );
 		}

@@ -46,9 +46,8 @@ namespace p2sr::recorded_partner {
 	// -- the replay --
 
 	// as p2-practice plays a partner, the player is placed on its run every tick; from there the game runs its
-	// command, for its next step, crouch, view, shots and uses.
-	// what it drops goes on the run's path and its signals are sent. without the engine's placement it doesn't
-	// play at all (fail closed). nothing allocates per frame.
+	// command, for its next step, crouch, view, shots and uses. what it drops goes on the run's path and its signals
+	// are sent. without the engine's placement it doesn't play at all (fail closed). nothing allocates per frame.
 	class Replay {
 	public:
 		Replay( ) = default;
@@ -62,11 +61,9 @@ namespace p2sr::recorded_partner {
 		// (a literal). the replay in play is cleared first.
 		void set_sources( const replay_sources_t& sources, const char* name );
 
-		// reads the demo at path for player slot (0, 1) on a thread of its own; done says when take has it.
-		// the demo in play goes; a level already started for the same slot keeps its start, and the new demo
-		// plays from it once taken.
-		// other, when not empty, is the other robot's demo of the run (share_timer, share_gates); game_root,
-		// when given, is where the map's own file is read (read only), for the links its entities give.
+		// reads the demo at path for player slot (0, 1) on a thread of its own; done says when take has it. the demo in
+		// play goes, but a level already started for the slot keeps its start. other, when not empty, is the other
+		// robot's demo of the run; game_root, when given, is where the map's own file is read.
 		void load( const std::string& path, std::int32_t slot, std::int32_t final_ticks, const std::string& other = { },
 		           const std::string& game_root = { } );
 
@@ -86,10 +83,9 @@ namespace p2sr::recorded_partner {
 
 		// -- a level --
 
-		// the level started on the server's level_tick, which stands for the run's start until the challenge
-		// mode timer starts: the timeline starts over, and the player's commands come from the demo.
-		// false when its controls can't be taken over or it can't be placed in this game. a demo still being
-		// read plays once taken.
+		// the level started on the server's level_tick, which stands for the run's start until the challenge mode
+		// timer starts: the timeline starts over, and the player's commands come from the demo. false when its
+		// controls can't be taken over or it can't be placed in this game. a demo still being read plays once taken.
 		bool start( std::int32_t level_tick );
 
 		// our challenge mode timer started on the server's tick: it stands for the run's start from now on, so
@@ -101,10 +97,9 @@ namespace p2sr::recorded_partner {
 		// put the run ahead of it. only for a demo with its timer; ticks -1 changes nothing.
 		void timer_ticks( std::int32_t server_tick, std::int32_t ticks ) noexcept;
 
-		// once per server tick (another call on the same tick does nothing): the run's signals and drops up to
-		// it, and the player placed where the run was after the last command the player ran, clear of the other
-		// player (watch).
-		// the first placement the game refuses stops it, saying why once (problem), and says failed.
+		// once per server tick (another call on the same tick does nothing): the run's signals and drops up to it, and
+		// the player placed where the run was after the last command the player ran, clear of the other player
+		// (watch). the first placement the game refuses stops it, saying why once (problem), and says failed.
 		follow_t follow( std::int32_t server_tick, const player_state_t& player );
 
 		// once per frame, with the seconds since the last one: the player's view on its client is the run's at

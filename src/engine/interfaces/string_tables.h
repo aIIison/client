@@ -6,10 +6,9 @@
 
 namespace p2sr::sdk {
 
-	// names (models, sounds, entity classes, ...) that the server and its clients refer to by index, each with
-	// a little data. the server only ever adds to one (docs/re/savestates_online.md, "The string tables").
-	//
-	// the slots are Windows'. GCC gives the destructor one more, which moves them.
+	// names (models, sounds, entity classes, ...) that the server and its clients refer to by index, each with a little
+	// data. the server only ever adds to one (docs/re/savestates_online.md, "The string tables"). the slots are
+	// Windows'; GCC gives the destructor one more, which moves them.
 	class INetworkStringTable final : public Interface {
 	public:
 		static constexpr std::size_t get_table_name_slot{ 1 };

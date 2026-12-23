@@ -7,10 +7,9 @@
 #include <string>
 #include <vector>
 
-// the user commands a Portal 2 demo recorded: every field of each, for the
-// HUD's buttons while a demo plays and for a partner played back from its own
-// demo. call read_usercmds( ), then usercmd_at( ). docs/re/demo_playback.md,
-// "A demo's user commands", has the format.
+// the user commands a Portal 2 demo recorded: every field of each, for the HUD's buttons while a demo plays and for a
+// partner played back from its own demo. call read_usercmds( ), then usercmd_at( ). docs/re/demo_playback.md, "A
+// demo's user commands", has the format.
 namespace p2sr::demos {
 	// a field the demo doesn't have is 0: each command is written against an empty one.
 	struct usercmd_t {

@@ -190,10 +190,9 @@ namespace p2sr::triggers {
 		// view reads it again.
 		void refresh_view( );
 
-		// the panel's mouse in the world. a press picks a handle of the
-		// selected zone, else the rule whose label or box is there, the
-		// nearest one first; a map trigger no rule is tied to only says what
-		// it is, and empty world selects nothing. a move drags the handle.
+		// the panel's mouse in the world. a press picks a handle of the selected zone, else the rule whose label or
+		// box is there, the nearest one first; a map trigger no rule is tied to only says what it is, and empty world
+		// selects nothing. a move drags the handle.
 		void press( float x, float y );
 		void drag( float x, float y );
 		void release( ) noexcept;

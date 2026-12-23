@@ -15,10 +15,9 @@ namespace p2sr {
 	// portal gun's view model. name may be null.
 	bool skips_shadow_receiver( int type, const char* name ) noexcept;
 
-	// no_viewmodel_shadow: no shadow falls on the portal gun, neither from projected lights nor from things
-	// in front of it. the client's shadow manager gives each shadow to what it touches through
-	// AddShadowToReceiver. while the row is on, that function is detoured and refuses the portal gun. off,
-	// the detour is out. only this client's view changes. game thread only.
+	// no_viewmodel_shadow: no shadow falls on the portal gun. the client's shadow manager gives each shadow to what it
+	// touches through AddShadowToReceiver; while the row is on, that function is detoured and refuses the portal gun.
+	// only this client's view changes. game thread only.
 	class ViewmodelShadow {
 	public:
 		ViewmodelShadow( ) = default;

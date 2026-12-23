@@ -6,10 +6,9 @@
 #include <cstdint>
 #include <vector>
 
-// what the player who recorded a coop demo carried: each object they
-// picked up, when they let go of it and where it went until it came to rest,
-// on the server's clock. call read_carried( ). docs/re/coop.md ("What a coop
-// player carries, in its demo") has where each value comes from.
+// what the player who recorded a coop demo carried: each object they picked up, when they let go of it and where it
+// went until it came to rest, on the server's clock. call read_carried( ). docs/re/coop.md ("What a coop player
+// carries, in its demo") has where each value comes from.
 namespace p2sr::demos {
 	// how far back before a pickup an object's flight is kept, in ticks, and
 	// the longest gap between two packets that moved it for it to have kept
@@ -81,11 +80,9 @@ namespace p2sr::demos {
 	// a dropped object is followed this long at most.
 	inline constexpr std::int32_t longest_settle{ 600 };
 
-	// the recording player's carried objects, in pickup order; empty for a
-	// single-player demo or one whose entities can't be read. with others,
-	// what the other player picked up too, in order, and with objects, where
-	// every cube and ball went, by tick. false when the demo isn't a coop one that
-	// could be read to its end.
+	// the recording player's carried objects, in pickup order; empty for a single-player demo or one whose entities
+	// can't be read. with others, what the other player picked up too, in order, and with objects, where every cube
+	// and ball went, by tick. false when the demo isn't a coop one that could be read to its end.
 	bool read_carried( const std::uint8_t* bytes, std::size_t size, std::vector< carried_t >& carried,
 	                   std::vector< taken_t >* others = nullptr, std::vector< object_place_t >* objects = nullptr );
 }

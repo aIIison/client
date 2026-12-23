@@ -25,11 +25,9 @@
 #include <thread>
 #include <vector>
 
-// the Full game screen the main menu opens. it lists speedrun.com's categories in three groups; the selected
-// one's card has its numbers and stats, its speedrun.com board, and Play, Practice and Continue.
-//
-// what it does to the game goes through fullgame_actions_t, which the client provides. it is built when it
-// opens, and while it is closed no frame reaches it. everything is on the game thread.
+// the Full game screen: speedrun.com's categories in three groups, and a card with the selected one's numbers, its
+// board, and Play, Practice and Continue. what it does to the game goes through fullgame_actions_t. it is built when it
+// opens, and while it is closed no frame reaches it. game thread only.
 namespace p2sr::fullgame {
 	// what the screen asks of the client. any may be null.
 	struct fullgame_actions_t {

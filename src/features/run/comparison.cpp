@@ -332,10 +332,9 @@ namespace p2sr::timer {
 			vector_t            m_position;
 			std::size_t         m_hint;
 
-			// the nearest point from first up to last within path_match_distance; m_count for none. along
-			// the path from the hint, each point further on counts as a unit further away and each point
-			// back as two: of two passes of the same place the one the player is on wins, and the path
-			// runs forward.
+			// the nearest point from first up to last within path_match_distance; m_count for none. along the path
+			// from the hint, each point further on counts as a unit further away and each point back as two: of two
+			// passes of the same place the one the player is on wins, and the path runs forward.
 			std::size_t nearest( std::size_t first, std::size_t last, bool along ) const noexcept {
 				constexpr float limit = path_match_distance * path_match_distance;
 				std::size_t     best  = m_count;

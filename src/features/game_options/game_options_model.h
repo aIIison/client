@@ -362,10 +362,8 @@ namespace p2sr::game_options {
 			return m_undo_serial;
 		}
 
-		// a new resolution or display mode is on trial until keep_video
-		// makes it stay or revert_video goes back to the mode before the
-		// first change of the trial. false when there is no trial (or the
-		// mode couldn't be set).
+		// a new resolution or display mode is on trial until keep_video makes it stay or revert_video goes back to the
+		// mode before the first change of the trial. false when there is no trial (or the mode couldn't be set).
 		bool video_trial( ) const noexcept {
 			return m_trial;
 		}
@@ -381,10 +379,9 @@ namespace p2sr::game_options {
 		// a Your keys entry by its option id; null for none.
 		const bound_key_t* bound_key( std::size_t option ) const noexcept;
 
-		// takes every job off a Your keys entry's key: its bind, and the
-		// custom actions' remap steps on it. Clear (clear_key) does this for
-		// an entry, and a capture on one (begin_capture) moves them all to
-		// the key pressed (what that key did stays).
+		// takes every job off a Your keys entry's key: its bind, and the custom actions' remap steps on it. Clear
+		// (clear_key) does this for an entry, and a capture on one (begin_capture) moves them all to the key pressed
+		// (what that key did stays).
 		bool clear_bound( std::size_t option );
 
 		// takes command off every key it is bound to; false when no key had
@@ -404,10 +401,9 @@ namespace p2sr::game_options {
 		// false for any other.
 		bool value_row( std::size_t option, settings::value_row_t& row ) const;
 
-		// an option's value now as set_value takes it back: a number as its
-		// row shows it (a percent in %), a toggle 0 or 1, a choice its value.
-		// reads the game first. false for a key row, Resolution, Display
-		// mode, or an option the game doesn't have.
+		// an option's value now as set_value takes it back: a number as its row shows it (a percent in %), a toggle 0
+		// or 1, a choice its value. reads the game first. false for a key row, Resolution, Display mode, or an option
+		// the game doesn't have.
 		bool current_text( std::size_t option, std::string& text );
 
 		// a number bind's key going down or up, for a game option: the value

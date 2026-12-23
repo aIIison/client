@@ -43,11 +43,9 @@ namespace p2sr {
 		bool m_lifted{ };
 	};
 
-	// load_uncap: fps_max is 0 (no cap) while a level loads, so the frames around the load aren't held
-	// back. the player's value comes back when the load is over, the row goes off or the client shuts down,
-	// as SourceAutoRecord's sar_loads_uncap does. the engine's command path sets it, never from inside the
-	// load call. Portal 2 doesn't archive fps_max, so no config it writes ever holds the 0
-	// (docs/re/loads.md).
+	// load_uncap: fps_max is 0 (no cap) while a level loads (docs/re/loads.md). the player's value comes back when the
+	// load is over, the row goes off or the client shuts down. the engine's command path sets it, never from inside the
+	// load call. Portal 2 doesn't archive fps_max, so no config ever holds the 0.
 	class LoadUncap {
 	public:
 		~LoadUncap( );

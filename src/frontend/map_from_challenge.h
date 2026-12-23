@@ -10,10 +10,9 @@
 
 namespace p2sr {
 
-	// the game's own `map` command, run while challenge mode plays, shuts the server down and then never
-	// loads the new map, or hangs. leaving the map first works. so this wraps the command and turns such a
-	// call into `disconnect; map <same arguments>`. every other `map` goes through unchanged. game thread
-	// only.
+	// the game's own `map` command, run while challenge mode plays, shuts the server down and then never loads the new
+	// map, or hangs. leaving the map first works. so this wraps the command and turns such a call into `disconnect;
+	// map <same arguments>`. every other `map` goes through unchanged. game thread only.
 	class MapFromChallenge {
 	public:
 		// the engine's console, or null while it can't be reached yet.

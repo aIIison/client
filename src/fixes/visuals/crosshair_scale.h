@@ -27,11 +27,9 @@ namespace p2sr {
 	// the stock sizes, scaled. distances in pixels are rounded.
 	crosshair_sizes_t scaled_crosshair( const crosshair_sizes_t& stock, float scale ) noexcept;
 
-	// crosshair_pixels (docs/re/crosshair.md): the game draws its crosshair 21 pixels across whatever the
-	// resolution. the row draws it this many pixels across, brackets included: screen pixels, or 1080p ones
-	// with Scale with resolution. 0 is stock. the panel sets its sizes in ApplySchemeSettings, when the HUD
-	// is built and on every resolution change, so that vtable slot is replaced and scales them right after.
-	// nothing runs per frame. game thread only.
+	// crosshair_pixels (docs/re/crosshair.md): the crosshair's size on the screen, brackets included, in screen pixels,
+	// or 1080p ones with Scale with resolution; 0 is stock. the panel sets its sizes in ApplySchemeSettings, so that
+	// vtable slot is replaced and scales them right after. nothing runs per frame. game thread only.
 	class CrosshairScale {
 	public:
 		// a game has one panel for each split-screen slot.

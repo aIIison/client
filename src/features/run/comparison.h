@@ -40,10 +40,9 @@ namespace p2sr::timer {
 	// the comparison with this id; false for anything else.
 	bool comparison_named( const char* id, comparison_t& comparison ) noexcept;
 
-	// what a comparison is built from: the PB's splits and time, the golds
-	// (best segments in route order), and the board run compared against
-	// (the WR or a chosen run): its time and its splits, from the boards or
-	// worked out from its demo, when known.
+	// what a comparison is built from: the PB's splits and time, the golds (best segments in route order), and the
+	// board run compared against (the WR or a chosen run): its time and its splits, from the boards or worked out from
+	// its demo, when known.
 	struct comparison_source_t {
 		const split_t* m_pb_splits;
 		std::size_t    m_pb_split_count;
@@ -98,10 +97,9 @@ namespace p2sr::timer {
 
 	// ---- each coop player against the same player in the comparison ----------
 
-	// the comparison's split of each player at a coop checkpoint, under the player's own split name
-	// ("Ground Blue"): the PB's or the board run's own, and for best_segments the checkpoint before it
-	// plus the player's gold (player_segment_start). compare is build_comparison's result. a player the
-	// run has no split of gets none. returns the split count.
+	// the comparison's split of each player at a coop checkpoint, under the player's own split name ("Ground Blue");
+	// for best_segments the checkpoint before it plus the player's gold. compare is build_comparison's result. a player
+	// the run has no split of gets none. returns the split count.
 	std::size_t build_player_comparison( comparison_t comparison, const comparison_source_t& source,
 	                                     const split_t* compare, std::size_t compare_count, split_t* splits,
 	                                     std::size_t capacity ) noexcept;
@@ -124,10 +122,9 @@ namespace p2sr::timer {
 		player_pill_t m_players[ 2 ];
 	};
 
-	// the players of a split row: a checkpoint ("Ground"), or a split only one player has ("Button Orange").
-	// a player is there when the trigger set (rules), the attempt's splits (hits) or the comparison's
-	// player splits (compare) name their split. only a chamber where those name a pair has players, so a
-	// solo chamber's "Blue Gel" stays a split of its own.
+	// the players of a split row: a checkpoint ("Ground"), or a split only one player has ("Button Orange"). a player
+	// is there when the rules, the attempt's hits or compare name their split. only a chamber where those name a pair
+	// has players, so a solo chamber's "Blue Gel" stays a split of its own.
 	void row_players( const char* row, const char* const* rules, std::size_t rule_count, const live_split_t* hits,
 	                  std::size_t hit_count, const split_t* compare, std::size_t compare_count,
 	                  row_players_t& players ) noexcept;

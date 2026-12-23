@@ -243,10 +243,9 @@ namespace p2sr::fullgame {
 
 		// -- watching a run's demos --
 
-		// until poll says the demos stopped, the time and splits are the watched run's, as the HUD shows a
-		// live run's, against the category's PB and golds. nothing of it is stored or sent as a timer event,
-		// and no live run starts meanwhile; one still going ends as a reset. false while the timer is off or
-		// not installed.
+		// until poll says the demos stopped, the time and splits are the watched run's, as the HUD shows a live run's,
+		// against the category's PB and golds. nothing of it is stored or sent as a timer event, and no live run
+		// starts meanwhile; one still going ends as a reset. false while the timer is off or not installed.
 		bool watch( watched_poll_fn_t poll, void* context, const watch_bounds_t& bounds );
 		void stop_watching( );
 

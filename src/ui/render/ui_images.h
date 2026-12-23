@@ -6,23 +6,20 @@
 #include <cstdint>
 
 // pictures made at run time (a Steam friend's avatar) that documents show like image files: add the pixels under a
-// name, then point an img's src (or a decorator) at the name's source. The renderer turns them into a texture the
-// first time a document draws them. Take the source off every element before remove_ui_image, so no document asks
-// for a removed picture.
+// name, then point an img's src (or a decorator) at the name's source. take the source off every element before
+// remove_ui_image, so no document asks for a removed picture.
 namespace p2sr {
 	// a picture's largest side; larger ones are refused.
 	inline constexpr std::int32_t max_ui_image_side{ 256 };
 
-	// the source documents load a picture by: "?p2sr/image/<name>". RmlUi
-	// takes a source that starts with '?' as it is, without joining it to
-	// the document's folder. false when name isn't 1 to 32 letters, digits,
-	// '-' or '_', or the buffer is too small; the buffer is then empty.
+	// the source documents load a picture by: "?p2sr/image/<name>". RmlUi takes a source that starts with '?' as it
+	// is, without joining it to the document's folder. false when name isn't 1 to 32 letters, digits, '-' or '_', or
+	// the buffer is too small; the buffer is then empty.
 	bool ui_image_source( const char* name, char* buffer, std::size_t size ) noexcept;
 
-	// keep a copy of straight-alpha RGBA pixels (rows top first) under name,
-	// replacing a picture of the same name. nearest: drawn scaled nearest
-	// pixel, crisp, instead of filtered. any thread; never per
-	// frame: it allocates and locks. false for a bad name or size.
+	// keep a copy of straight-alpha RGBA pixels (rows top first) under name, replacing a picture of the same name.
+	// nearest: drawn scaled nearest pixel, crisp, instead of filtered. any thread; never per frame: it allocates and
+	// locks. false for a bad name or size.
 	bool add_ui_image( const char* name, std::int32_t width, std::int32_t height, const std::uint8_t* rgba,
 	                   bool nearest = false );
 

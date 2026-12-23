@@ -8,10 +8,9 @@
 #include <cstring>
 #include <memory>
 
-// a baseline JPEG decoder (ITU T.81), just big enough for the theme's chamber
-// pictures (scripts/chamber_images.py): Huffman coded, 8-bit samples, one
-// interleaved scan, greyscale or YCbCr. Everything is bounds checked and a
-// broken file fails rather than reading past its end.
+// a baseline JPEG decoder (ITU T.81), just big enough for the theme's chamber pictures (scripts/chamber_images.py):
+// Huffman coded, 8-bit samples, one interleaved scan, greyscale or YCbCr. Everything is bounds checked and a broken
+// file fails rather than reading past its end.
 namespace p2sr {
 	namespace {
 		// the order coefficients arrive in, as indexes into the 8x8 block.
@@ -42,10 +41,9 @@ namespace p2sr {
 		constexpr std::size_t  max_components{ 3 };
 		constexpr std::int32_t lookup_bits{ 9 };
 
-		// one Huffman table in canonical form: codes of each length are
-		// consecutive, so a code of length l is valid when it is at most
-		// m_max_code[ l ], and its value sits at m_values[ code + m_delta[ l ] ].
-		// codes up to lookup_bits long are also found in one step.
+		// one Huffman table in canonical form: codes of each length are consecutive, so a code of length l is valid
+		// when it is at most m_max_code[ l ], and its value sits at m_values[ code + m_delta[ l ] ]. codes up to
+		// lookup_bits long are also found in one step.
 		struct huffman_t {
 			std::array< std::uint8_t, 256 >               m_values{ };
 			std::array< std::int32_t, 18 >                m_max_code{ };

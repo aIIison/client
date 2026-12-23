@@ -18,10 +18,9 @@ namespace p2sr::triggers {
 	struct trigger_set_t;
 }
 
-// the split times of a run from a chamber's board, so the timer can compare
-// against it. They come from the boards' own segments of the run, else from
-// its demo replayed through the chamber's split triggers. A run that gives
-// neither still has a path, which the timer shows the pace against.
+// the split times of a run from a chamber's board, so the timer can compare against it. They come from the boards' own
+// segments of the run, else from its demo replayed through the chamber's split triggers. A run that gives neither
+// still has a path, which the timer shows the pace against.
 namespace p2sr::boards {
 	// how far a run's splits got. anything but ready leaves the comparison
 	// at the run's final time, with "-" for every split; path_only adds the
@@ -49,10 +48,8 @@ namespace p2sr::boards {
 	void format_run_status( run_status_t status, std::size_t split_count, bool from_board, char* buffer,
 	                        std::size_t size ) noexcept;
 
-	// a run on a chamber's board: the chamber (into cm_maps), the demo that
-	// holds it on the board it came from, and its changelog id there (the
-	// new boards keep its segments under it). a run without a demo has demo
-	// id 0.
+	// a run on a chamber's board: the chamber (into cm_maps), the demo that holds it on the board it came from, and
+	// its changelog id there (the new boards keep its segments under it). a run without a demo has demo id 0.
 	struct run_key_t {
 		std::int32_t          m_map;
 		std::int64_t          m_demo;

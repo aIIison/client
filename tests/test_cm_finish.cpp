@@ -301,9 +301,13 @@ namespace p2sr::tests {
 		// split.
 		std::size_t fake_comparison( void*, timer::comparison_t comparison, split_t* splits, std::size_t capacity,
 		                             std::int32_t& final_ticks ) {
-			final_ticks = comparison == timer::comparison_t::best_segments  ? 540
-			              : comparison == timer::comparison_t::world_record ? 500
-			                                                                : no_time;
+			final_ticks = no_time;
+
+			if( comparison == timer::comparison_t::best_segments )
+				final_ticks = 540;
+
+			if( comparison == timer::comparison_t::world_record )
+				final_ticks = 500;
 
 			if( capacity < 2 || final_ticks == no_time )
 				return 0;

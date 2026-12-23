@@ -58,10 +58,9 @@ namespace p2sr::crosshair {
 		      0.0, default_orange },
 		};
 
-		// the settings before the one compact set, hidden: only folded into the
-		// ones above (crosshair_migration.h), then reset. The pictures and the
-		// size mode as text, so a value no longer offered still reads; the
-		// thickness and the window height in their old ranges.
+		// the settings before the one compact set, hidden: only folded into the ones above (crosshair_migration.h),
+		// then reset. The pictures and the size mode as text, so a value no longer offered still reads; the thickness
+		// and the window height in their old ranges.
 		const setting_info_t old_settings[]{
 		    { old_thickness_setting, "client", section, "Thickness", "Folded into the thickness, in its steps.",
 		      setting_type_t::decimal, 2.0, 0.25, 16.0, nullptr },

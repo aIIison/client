@@ -7,11 +7,9 @@ namespace Rml {
 	class ElementDocument;
 }
 
-// text fields that report their value only when an edit ends. An input that binds commit instead of change
-// (data-event-commit="set(row.id, ev.value)") gets it on Enter, or on losing the focus after an edit, so nothing
-// rewrites the value under the caret; Escape commits nothing. A number's field also binds step (ev.direction,
-// ev.shift_key, ev.alt_key), which Up, Down and the page keys send as the - and + buttons do (number_steps.h), and
-// a click on the row around it (the number-row attribute) that isn't on another control starts typing in it.
+// text fields that report their value only when an edit ends: data-event-commit="set(row.id, ev.value)" comes on Enter,
+// or on losing the focus after an edit; Escape commits nothing. a number's field also binds step (ev.direction,
+// ev.shift_key, ev.alt_key), and a click on the number-row around it starts typing in it.
 namespace p2sr {
 	// what happens in a commit field.
 	enum class field_event_t : std::uint8_t {
@@ -49,15 +47,13 @@ namespace p2sr {
 	// make the document's commit fields behave so; once per loaded document.
 	void watch_commit_fields( Rml::ElementDocument* document );
 
-	// a commit field a key puts the focus in (the Demos card's name, F2): put <focus-field data-attrif-on="renaming"/>
-	// next to it. When the on attribute appears, the first commit field in the element around it takes the focus with
-	// its text selected; the screen clears the flag when the field loses the focus.
-	// makes the element known to RmlUi: once, after Rml::Initialise (ui_backend.cpp).
+	// <focus-field data-attrif-on="renaming"/> next to a commit field: when the on attribute appears, that field takes
+	// the focus with its text selected; the screen clears the flag when it loses it. this makes the element known to
+	// RmlUi: once, after Rml::Initialise (ui_backend.cpp).
 	void register_focus_field_element( );
 
-	// the UI probe's look at a screen's shown text fields (UiBackend::request_probe): each one's text, as report lines.
-	// action "type <n> <text>" types text into the n-th a key at a time, as a player would, then presses Enter;
-	// "leave <n> <text>" takes the focus away instead, and "keys <n> <text>" leaves the field focused and unfinished.
-	// anything else types nothing.
+	// the UI probe's look at a screen's shown text fields, as report lines. action "type <n> <text>" types into the
+	// n-th a key at a time, then presses Enter; "leave <n> <text>" takes the focus away instead, "keys <n> <text>"
+	// leaves the field focused and unfinished. anything else types nothing.
 	std::string probe_text_fields( Rml::ElementDocument* document, const std::string& action );
 }

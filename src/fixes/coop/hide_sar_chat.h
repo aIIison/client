@@ -33,10 +33,9 @@ namespace p2sr {
 	// the message ends first. reader is a copy, so the game's own bf_read stays where it was.
 	bool say_text2_text( bit_reader_t reader, char* out, std::size_t size ) noexcept;
 
-	// hide_sar_chat: the lines a partner's SourceAutoRecord syncs with, and its hello, stay out of the chat
-	// HUD and the console. while the row is on, the chat HUD's SayText2 handler drops them and passes on
-	// every other line. the messages still arrive, so SAR on the partner's side keeps working. game thread
-	// only.
+	// hide_sar_chat: the lines a partner's SourceAutoRecord syncs with, and its hello, stay out of the chat HUD and
+	// the console. while the row is on, the chat HUD's SayText2 handler drops them and passes on every other line. the
+	// messages still arrive, so SAR on the partner's side keeps working. game thread only.
 	class HideSarChat {
 	public:
 		HideSarChat( ) = default;

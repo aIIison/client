@@ -112,10 +112,9 @@ namespace p2sr::sandbox {
 	}
 
 	void SampleMenu::fill_store( ) {
-		// two days ago: the first PBs of Secret Panel, Smooth Jazz and Portal
-		// Carousel. then this session, an hour and 20 minutes long: each of
-		// the three ground until a new PB (1 h 10 min, 48 min and 2 min
-		// ago), about 70 minutes of play in all.
+		// two days ago: the first PBs of Secret Panel, Smooth Jazz and Portal Carousel. then this session, an hour and
+		// 20 minutes long: each of the three ground until a new PB (1 h 10 min, 48 min and 2 min ago), about 70
+		// minutes of play in all.
 		const std::int64_t now      = unix_time( );
 		const std::int64_t two_days = now - 2 * 86400;
 		record_finish( "sp_a1_intro7", 880, two_days );

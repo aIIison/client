@@ -141,10 +141,9 @@ namespace p2sr::recorded_partner {
 		bool install( const test_drive_sources_t& sources );
 		void remove( );
 
-		// player slot (0, 1) plays the demo at path from the next level
-		// start of its map; run_ticks is the run's time, 0 when not known, other
-		// the other robot's demo of the run, empty for none.
-		// false, saying why, when slot isn't 0 or 1 or there is no such file.
+		// player slot (0, 1) plays the demo at path from the next level start of its map; run_ticks is the run's time,
+		// 0 when not known, other the other robot's demo of the run, empty for none. false, saying why, when slot
+		// isn't 0 or 1 or there is no such file.
 		bool drive( std::int32_t slot, const std::string& path, std::int32_t run_ticks,
 		            const std::string& other = { } );
 
@@ -159,8 +158,7 @@ namespace p2sr::recorded_partner {
 
 		// the driven players have a body, as the partner has (partner_body.h): they take the next step of their run
 		// only where our game lets them, and stand or fall otherwise, instead of being placed on their run's own clock
-		// (Exact playback, the default). for the drives started
-		// after it.
+		// (Exact playback, the default). for the drives started after it.
 		void adapt( bool adapt );
 
 		// every drive stops, and the players get their own controls back.

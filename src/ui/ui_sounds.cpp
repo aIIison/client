@@ -71,10 +71,8 @@ namespace p2sr {
 			return then == 0 || then > at ? 1e9 : ( at - then ) / 1000.0;
 		}
 
-		// hovers and clicks anywhere in the context, heard as they bubble
-		// up to its root. a click's handlers only queue their events for
-		// the game thread, so a switch still shows the state from
-		// before the click here.
+		// hovers and clicks anywhere in the context, heard as they bubble up to its root. a click's handlers only
+		// queue their events for the game thread, so a switch still shows the state from before the click here.
 		class SoundListener final : public Rml::EventListener {
 		public:
 			explicit SoundListener( UiSounds& sounds ) : m_sounds{ sounds } {

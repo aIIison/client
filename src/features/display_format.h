@@ -5,10 +5,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// how every screen writes numbers, times, dates and counts (docs/style.md, UI), so the same value reads the
-// same everywhere: screens and HUD models format through these and never on their own. the times themselves
-// come from the timer (timer::format_time, timer::format_delta_centiseconds). each writes into a caller's
-// buffer, always terminated, and never allocates.
+// how every screen writes numbers, times, dates and counts (docs/style.md, UI): screens and HUD models format through
+// these and never on their own. the times themselves come from the timer. each writes into a caller's buffer, always
+// terminated, and never allocates.
 namespace p2sr::display {
 	// a value that isn't there (no PB, no WR, no rank), as the mockups draw it.
 	inline constexpr const char* missing_text{ "\xE2\x80\x94" };

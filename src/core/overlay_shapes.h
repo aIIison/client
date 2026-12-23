@@ -5,10 +5,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// the world overlay's flat shapes on the screen: lines, filled shapes, the label layout and the colour maths. the world
-// drawing (game thread) and the UI's label pills (presenting thread) use them.
-//
-// pure maths on fixed buffers: nothing allocates.
+// the world overlay's flat shapes on the screen: lines, filled shapes, the label layout and the colour maths, for the
+// world drawing (game thread) and the UI's label pills (presenting thread). pure maths on fixed buffers: nothing
+// allocates.
 namespace p2sr {
 	// colour with its alpha scaled by factor (0 to 1).
 	std::uint32_t scale_alpha( std::uint32_t colour, float factor ) noexcept;

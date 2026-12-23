@@ -10,11 +10,9 @@
 
 namespace p2sr {
 
-	// hide_stock_menu: outside a level the game's own front end isn't drawn, so only the client's menu is
-	// on screen (docs/re/frontend.md). it sits under two of vgui's panels, which are hidden with
-	// SetVisible: CBaseModPanel, with every stock window, and the GameUI Background Panel. in a map they
-	// are shown again, for the pause menu. a load is told by the load hooks (load_hooks.h), as no frame
-	// runs while the engine loads.
+	// hide_stock_menu: outside a level the game's own front end isn't drawn (docs/re/frontend.md). two of vgui's panels
+	// are hidden with SetVisible: CBaseModPanel, with every stock window, and the GameUI Background Panel. in a map
+	// they are shown again, for the pause menu. a load is told by the load hooks, as no frame runs then.
 	class HideStockMenu {
 	public:
 		// the panels it hides, and how deep below vgui's root they sit at most.

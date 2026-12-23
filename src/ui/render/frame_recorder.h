@@ -10,11 +10,9 @@
 #include <string>
 #include <vector>
 
-// p2sr_test_record (test mode only): records the game as the player sees it without slowing it down.
-// The back buffer is copied only when the next 1/fps s is due, mapped a few frames later when the GPU is long done,
-// and written by worker threads as a QOI image, about a quarter of the bytes of a BMP. p2sr_test_capture, which saves
-// every frame at once, stalls the game on the read back and the disk instead.
-// The files, <prefix>_<n>.qoi and <prefix>.txt, are described in docs/testing.md.
+// p2sr_test_record (test mode only, docs/testing.md): records the game without slowing it down. the back buffer is
+// copied when the next 1/fps s is due, mapped a few frames later when the GPU is done, and written by worker threads as
+// QOI. p2sr_test_capture, which saves every frame at once, stalls the game instead.
 namespace p2sr {
 	// rows of 32-bit BGRX pixels (a back buffer's X8R8G8B8, pitch bytes apart)
 	// as a QOI image (qoiformat.org, RGB, alpha ignored), appended to out.

@@ -3,11 +3,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// KeyValues, the tree of named values the game's match sessions and their events are made of (docs/re/coop_lobby.md,
-// "KeyValues").
-//
-// the client reads the game's trees in place and never frees one. it builds its own in its own memory for the calls
-// that only read or copy them, and never hands one to a call that would free it.
+// KeyValues, the tree of named values the game's match sessions and events are made of (docs/re/coop_lobby.md). the
+// client reads the game's trees in place and never frees one. it builds its own for the calls that only read or copy
+// them, and never hands one to a call that would free it.
 namespace p2sr::sdk {
 
 	// one node, as Portal 2 lays it out (the public SDK's KeyValues fields).

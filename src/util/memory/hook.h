@@ -6,10 +6,9 @@
 #include <cstdint>
 #include <vector>
 
-// hooks that remove themselves. each writes only over the bytes it expects, and a later owner wins: bytes that
-// changed after installing are never written over. removing one from an image the game unloaded writes nothing
-// and returns true. removing returns false when the bytes were no longer ours, which ends the hook too, or when
-// the page couldn't be written, which leaves it installed.
+// hooks that remove themselves. each writes only over the bytes it expects, and a later owner wins: bytes that changed
+// after installing are never written over. removing returns false when the bytes were no longer ours, which ends the
+// hook too, or when the page couldn't be written, which leaves it installed.
 namespace p2sr {
 
 	// replaces one virtual method, by its entry in the method table.

@@ -17,11 +17,9 @@ namespace p2sr {
 
 	class FrameMetrics;
 
-	// shadow_cache: skips rebuilding a projected light whose shadow entry is byte for byte what it was.
-	//
-	// a light projected through the client leaf system stays cached until the light, map or device changes: the leaf
-	// system itself moves receivers between lit leaves. a light bound to a target entity reads that entity's live
-	// children, so it is reused only within one client update (a generation).
+	// shadow_cache: skips rebuilding a projected light whose shadow entry is byte for byte what it was. one projected
+	// through the client leaf system stays cached until the light, map or device changes; one bound to a target entity
+	// reads its live children, so it is reused only within one client update (a generation).
 	class ProjectedShadowCache {
 	public:
 		~ProjectedShadowCache( );

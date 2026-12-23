@@ -428,7 +428,7 @@ minute each. "Verified in game" below means the run printed the event or state d
   game file sums (`portal2/pak01_dir.vpk` among them); the frames read to the end and the game's
   own player played the demo to its end. That run also showed the game folder for the file sums
   was found two folders above the engine module, `<game>/bin` on Linux
-  (`bin/linux32/engine.so`); it is now the folder holding `bin` (`core/client/client_engine.cpp`).
+  (`bin/linux32/engine.so`); it is now the folder holding `bin` (`core/client.cpp`).
 - **Confidence:** observed (static and in the game). **Status:** verified in game (Windows,
   Linux).
 
@@ -703,7 +703,7 @@ data description table, a name and offset per field, walked by script over the c
   `changelevel` with a partner), `EngineBridge::LevelInit` sets the cvar's integer and float to
   the start's challenge mode choice before calling the original, on every level init of that map,
   until another map starts. It leaves the text, so the console set at level start
-  (`Client::level_started`) still sees a change, puts the text in step and replicates it.
+  (`RunPart::level_started`) still sees a change, puts the text in step and replicates it.
   `tests/game/coop_cm_flags.cfg` checks it on `mp_coop_doors`:
   - on the first load the node is there, and moving the player onto it fires `cm_flags`;
   - the same after a restart;

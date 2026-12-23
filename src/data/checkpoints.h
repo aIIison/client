@@ -18,17 +18,14 @@ namespace p2sr {
 	// false for a split that belongs to no player ("Portal").
 	bool player_split( const char* name, player_split_t& player ) noexcept;
 
-	// a run's hits (cumulative, in order) as its checkpoints: a pair becomes
-	// one at the place and time of its later hit; every other split, also a
-	// half whose other one is missing, stays as it is. checkpoints must not
-	// be hits. returns their count.
+	// a run's hits (cumulative, in order) as its checkpoints: a pair becomes one at the place and time of its later
+	// hit; every other split, also a half whose other one is missing, stays as it is. checkpoints must not be hits.
+	// returns their count.
 	std::size_t fold_checkpoints( const split_t* hits, std::size_t count, split_t* checkpoints,
 	                              std::size_t capacity ) noexcept;
 
-	// whether a player's split is half of a pair: its partner is
-	// one of the hits, or one of names (the trigger set's, which can still
-	// come). a half without one, like a solo chamber's "Blue Gel", is a
-	// checkpoint of its own.
+	// whether a player's split is half of a pair: its partner is one of the hits, or one of names (the trigger set's,
+	// which can still come). a half without one, like a solo chamber's "Blue Gel", is a checkpoint of its own.
 	bool paired_split( const player_split_t& player, const split_t* hits, std::size_t count,
 	                   const char* const* names = nullptr, std::size_t name_count = 0 ) noexcept;
 

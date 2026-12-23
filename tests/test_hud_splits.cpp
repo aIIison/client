@@ -43,6 +43,12 @@ namespace p2sr::tests {
 				m_store.close( );
 			}
 
+			static const char* partner_setting( void* context, const char* ) {
+				const auto& rig = *static_cast< const partner_rig_t* >( context );
+
+				return rig.m_partner == coop_partner_t::p2sr ? rig.m_setting.c_str( ) : "";
+			}
+
 			bool start( bool with_link ) {
 				if( !m_store.open( m_folder.path( ) ) )
 					return false;
@@ -76,10 +82,7 @@ namespace p2sr::tests {
 				link.m_partner = []( void* context ) { return static_cast< partner_rig_t* >( context )->m_partner; };
 				link.m_send    = []( void*, const char* ) { return true; };
 				link.m_set_setting     = []( void*, const char*, const char* ) { return true; };
-				link.m_partner_setting = []( void* context, const char* ) {
-					const auto& rig = *static_cast< const partner_rig_t* >( context );
-					return rig.m_partner == coop_partner_t::p2sr ? rig.m_setting.c_str( ) : "";
-				};
+				link.m_partner_setting = partner_setting;
 
 				hud::hud_sources_t sources{ };
 				sources.m_ui     = &m_ui;

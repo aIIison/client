@@ -13,20 +13,18 @@
 #include <cstddef>
 #include <cstdint>
 
-// restart: p2sr_restart, which the Restart bind on the Controls page runs, and auto-restart, which restarts
-// the chamber once the attempt falls further behind the PB than a margin. In a challenge mode chamber, or
-// in practice in any level, the level restarts as the game's own Restart does (docs/re/restart.md); out of
-// it the fullgame category's run ends as a reset and starts again. A coop guest's restart is the host's.
+// restart: p2sr_restart, which the Restart bind runs, and auto-restart, once the attempt falls further behind the PB
+// than a margin. a chamber, or in practice any level, restarts as the game's own Restart does (docs/re/restart.md);
+// else the fullgame run ends as a reset and starts again. a guest's restart is the host's.
 namespace p2sr::restart {
 	inline constexpr const char* margin_setting{ "auto_restart_margin" };
 	inline constexpr float       default_margin_seconds{ 0.5f };
 
 	// ---- the decision -----------------------------------------------------------
 
-	// whether an attempt is further behind its PB than margin_ticks: its
-	// running time passed the PB's time plus the margin, or one of its
-	// splits came more than the margin after the PB's split of the same
-	// name. never without a PB (pb_ticks is no_time).
+	// whether an attempt is further behind its PB than margin_ticks: its running time passed the PB's time plus the
+	// margin, or one of its splits came more than the margin after the PB's split of the same name. never without a PB
+	// (pb_ticks is no_time).
 	bool behind_pace( std::int32_t ticks, std::int32_t pb_ticks, const timer::live_split_t* splits,
 	                  std::size_t split_count, std::int32_t margin_ticks ) noexcept;
 

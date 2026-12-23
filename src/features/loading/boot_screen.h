@@ -6,16 +6,12 @@
 
 #include <cstdint>
 
-// the client's boot screen: its mark and one progress bar, from the first
-// frame the UI can draw until the main menu (or what a restart goes back to)
-// is ready. it looks like the loading screen, and a restart's old game ends on
-// the same picture (SwitchingScreen), so a restart reads as one screen.
-// the engine's start-up and what it draws before the UI: docs/re/boot.md.
+// the client's boot screen: its mark and one progress bar, from the first frame the UI can draw until the main menu (or
+// what a restart goes back to) is ready. a restart's old game ends on the same picture (SwitchingScreen), so a restart
+// reads as one screen. the engine's start-up: docs/re/boot.md.
 namespace p2sr::loading {
-	// the bar's percentage for an engine start-up stage, named by the
-	// format string it passes to COM_TimestampedLog (docs/re/boot.md). an
-	// unlisted stage, or a lower percentage, keeps previous: the bar never
-	// runs backwards.
+	// the bar's percentage for an engine start-up stage, named by the format string it passes to COM_TimestampedLog
+	// (docs/re/boot.md). an unlisted stage, or a lower percentage, keeps previous: the bar never runs backwards.
 	std::int32_t boot_stage_percent( const char* stage, std::int32_t previous ) noexcept;
 
 	// the percentage after percent: the next listed stage's, then
@@ -65,11 +61,9 @@ namespace p2sr::loading {
 			// the boot screen closed, with how long it showed. may be null.
 			void ( *m_closed )( void* context, std::int64_t shown_us );
 
-			// a restart's cover window: its bar in percent, which
-			// stops moving from then on, or negative when there is none;
-			// and closing it, once this screen's first frame is surely on
-			// screen (its second present).
-			// may be null: never a cover.
+			// a restart's cover window: its bar in percent, which stops moving from then on, or negative when there is
+			// none; and closing it, once this screen's first frame is surely on screen (its second present). may be
+			// null: never a cover.
 			float ( *m_cover_percent )( void* context );
 			void ( *m_close_cover )( void* context );
 
@@ -159,11 +153,9 @@ namespace p2sr::loading {
 		bool m_cover_open{ };
 	};
 
-	// a restart's last frames in the game it replaces: the boot
-	// screen's look with the caption and the bar at switching_percent,
-	// faded in over a still of the game. once that is all on screen, ready
-	// says so and the client takes the picture the cover window shows and
-	// starts the next game. no listener while closed.
+	// a restart's last frames in the game it replaces: the boot screen's look with the caption and the bar at
+	// switching_percent, faded in over a still of the game. once that is all on screen, ready says so and the client
+	// takes the picture the cover window shows and starts the next game. no listener while closed.
 	class SwitchingScreen {
 	public:
 		static constexpr const char* screen_id  = "switching";

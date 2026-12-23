@@ -10,11 +10,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// the client's loading screen: during every load it covers the screen with
-// the map's name and chapter, one progress bar, the run badge and a fullgame
-// run's time. it fades in over a still of the last frame, presents itself from
-// the engine's progress calls, and fades into the first playable frame.
-// frontend/'s load hooks tell it about the load; idle, it costs nothing.
+// the client's loading screen: the map's name and chapter, one progress bar, the run badge and a fullgame run's time.
+// it fades in over a still of the last frame, presents itself from the engine's progress calls, and fades into the
+// first playable frame. frontend/'s load hooks tell it about the load; idle, it costs nothing.
 namespace p2sr::loading {
 	// the map file the engine names a load by: the level without folders
 	// or ".bsp". false, with file empty, when level is null or empty.
@@ -30,20 +28,17 @@ namespace p2sr::loading {
 	// reads "Loading".
 	void describe_map( const char* file, map_text_t& text ) noexcept;
 
-	// the engine's percentage for a progress stage (0 to 26) of a load with
-	// the server in this process (local_server) or of a client joining one:
-	// the engine's two stage tables (docs/re/frontend.md). a stage the table
-	// doesn't list, or a lower percentage than before, keeps previous, so
-	// the bar never runs backwards.
+	// the engine's percentage for a progress stage (0 to 26) of a load with the server in this process (local_server)
+	// or of a client joining one: the engine's two stage tables (docs/re/frontend.md). a stage the table doesn't list,
+	// or a lower percentage than before, keeps previous, so the bar never runs backwards.
 	std::int32_t stage_percent( std::int32_t stage, bool local_server, std::int32_t previous ) noexcept;
 
 	// the percentage of the stage after the one at percent, in the same
 	// table: where the bar heads between them. 100 after the last.
 	std::int32_t next_stage_percent( std::int32_t percent, bool local_server ) noexcept;
 
-	// whether a frame ends the screen's load when no level started: once frames
-	// haven't been loading for spawn_seconds after the engine finished (a load into
-	// a menu or a demo), or for abandon_seconds without a finish (a load that
+	// whether a frame ends the screen's load when no level started: once frames haven't been loading for spawn_seconds
+	// after the engine finished (a load into a menu or a demo), or for abandon_seconds without a finish (a load that
 	// failed early). idle_seconds counts those frames' time; a loading one resets it.
 	inline constexpr float spawn_seconds{ 0.5f };
 	inline constexpr float abandon_seconds{ 2.0f };
@@ -81,26 +76,21 @@ namespace p2sr::loading {
 			void ( *m_closed )( void* context );
 			void* m_context;
 
-			// draw and present the UI now, if a frame is due (the render
-			// hook's present_ui); called on the game thread from the
-			// engine's progress calls during a load. may be null: the
-			// engine's own repaints are all it gets then.
+			// draw and present the UI now, if a frame is due (the render hook's present_ui); called on the game thread
+			// from the engine's progress calls during a load. may be null: the engine's own repaints are all it gets
+			// then.
 			bool ( *m_present )( void* context );
 
-			// the running fullgame run's time as the timer shows it, into
-			// text; false when no fullgame run is going. read as a load
-			// starts: under load removal it stands still until the load is
-			// over. may be null.
+			// the running fullgame run's time as the timer shows it, into text; false when no fullgame run is going.
+			// read as a load starts: under load removal it stands still until the load is over. may be null.
 			bool ( *m_run_time )( void* context, char* text, std::size_t size );
 
 			// after a close, the bar is full and the screen stopped
 			// listening: its steps (progress_bar( )) are all in. may be null.
 			void ( *m_settled )( void* context );
 
-			// how many presents (the engine's and the client's) the screen
-			// has had during this load: the bar steps again only once its
-			// last step was presented (progress_bar.h). may be null: it
-			// steps without waiting.
+			// how many presents (the engine's and the client's) the screen has had during this load: the bar steps
+			// again only once its last step was presented (progress_bar.h). may be null: it steps without waiting.
 			std::uint32_t ( *m_presents_seen )( void* context );
 		};
 

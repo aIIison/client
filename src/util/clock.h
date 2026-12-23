@@ -3,10 +3,9 @@
 #include <cstdint>
 #include <ctime>
 
-// the wall clock and the UTC calendar.
-//
-// the date conversions are Howard Hinnant's algorithm. it counts in eras of 400 years, which all have the same
-// number of days, and starts the year on 1 March, so a leap day is always the last day of its year.
+// the wall clock and the UTC calendar. the date conversions are Howard Hinnant's algorithm: it counts in eras of 400
+// years, which all have the same number of days, and starts the year on 1 March, so a leap day is always the last day
+// of its year.
 namespace p2sr {
 	inline constexpr int days_per_era{ 146097 };
 	inline constexpr int days_before_epoch{ 719468 };  // 0000-03-01 to 1970-01-01

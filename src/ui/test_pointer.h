@@ -8,10 +8,9 @@
 #include <string>
 #include <vector>
 
-// a scripted pointer and keyboard for the client's screens, fed through the UI's own input path
-// (UiBackend), never the OS's: p2sr_test_pointer (test mode only) drags in a screen the way the mouse
-// does, so a hidden game run needs nobody's mouse, focus or keyboard. steps run one after another,
-// each starting when the one before ended, timed by the UI's clock.
+// a scripted pointer and keyboard for the client's screens, fed through the UI's own input path (UiBackend), never the
+// OS's: p2sr_test_pointer (test mode only) drags in a screen as the mouse does, so a hidden game run needs nobody's
+// mouse. steps run one after another, timed by the UI's clock.
 namespace p2sr {
 	// RmlUi's ease-in-out: slow off, fast through the middle, slow in.
 	float ease_in_out( float t ) noexcept;
@@ -51,10 +50,12 @@ namespace p2sr {
 		std::size_t m_nth{ };
 	};
 
+	// clang-format off
 	// adds the step these words name; click adds a press, a wait and a release. false with what's wrong
 	// in error. an action is written without its spaces, and its #n counts from 1:
 	//   glide <x> <y> [ms]    glide @<screen> <action>[#n] [ms]    press|release|click [right|middle]
 	//   wait <ms>    key <name> [shift|ctrl|alt]    type <text>    hide
+	// clang-format on
 	bool parse_test_pointer( const std::vector< std::string >& words, std::vector< test_pointer_step_t >& steps,
 	                         std::string& error );
 

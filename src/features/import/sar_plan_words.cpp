@@ -8,6 +8,14 @@
 #include <cmath>
 
 namespace p2sr::sar_import {
+	namespace {
+		// the srconfigs words that run a command in one place only.
+		bool wraps_place( srconfigs_word_t word ) noexcept {
+			return word == srconfigs_word_t::cm_only || word == srconfigs_word_t::non_cm_only ||
+			       word == srconfigs_word_t::cat_only;
+		}
+	}
+
 	part_t Planner::skipped( const std::string& why ) {
 		part_t part;
 		part.m_kind = part_t::kind_t::skip;
@@ -136,9 +144,11 @@ namespace p2sr::sar_import {
 		const bool mine = found != m_script.m_definitions.end( ) && !found->second.m_srconfigs;
 		if( !mine && ( m_script.m_srconfigs || found != m_script.m_definitions.end( ) ) ) {
 			if( const srconfigs_alias_t* alias = find_srconfigs_alias( word ) ) {
-				// this may change the place too, so it comes first.
-				const part_t part = srconfigs_part( *alias, words, code, place, depth );
-				return placed( part, place );
+				// cm_only and its kind add a place to the command they wrap.
+				if( wraps_place( alias->m_kind ) )
+					return only_part( *alias, words, code, place, depth );
+
+				return placed( srconfigs_part( *alias, words ), place );
 			}
 		}
 
@@ -194,8 +204,9 @@ namespace p2sr::sar_import {
 			return part;
 		}
 
+		// an alias of the game's own works everywhere.
 		if( part.m_kind == part_t::kind_t::keep )
-			return part;
+			return skipped( std::string{ "Only in " } + tag + " can't hold an alias; bind what it does instead." );
 
 		// a setting bind becomes the action its kind is, a lone held command a press of it.
 		settings::bind_kind_t kind{ };
@@ -287,8 +298,7 @@ namespace p2sr::sar_import {
 		return values_part( kind, "sensitivity", cvar_now( "sensitivity" ), other );
 	}
 
-	part_t Planner::srconfigs_part( const srconfigs_alias_t& alias, const std::vector< std::string >& words,
-	                                std::int32_t code, settings::condition_t& place, std::size_t depth ) {
+	part_t Planner::srconfigs_part( const srconfigs_alias_t& alias, const std::vector< std::string >& words ) const {
 		using settings::bind_kind_t;
 		const std::vector< std::string > arguments( words.begin( ) + 1, words.end( ) );
 		const std::string                argument = arguments.empty( ) ? std::string{ } : arguments[ 0 ];
@@ -394,14 +404,13 @@ namespace p2sr::sar_import {
 		case srconfigs_word_t::supershoot_hold:
 			return remap_part( alias );
 
-		case srconfigs_word_t::cm_only:
-		case srconfigs_word_t::non_cm_only:
-		case srconfigs_word_t::cat_only:
-			return only_part( alias, words, code, place, depth );
-
 		case srconfigs_word_t::non_cat_only:
 			return skipped( "\"Not in a category\" has no place in the client." );
 
+		// convert( ) unwraps the first three before it comes here.
+		case srconfigs_word_t::cm_only:
+		case srconfigs_word_t::non_cm_only:
+		case srconfigs_word_t::cat_only:
 		case srconfigs_word_t::unsupported:
 			break;
 		}
@@ -454,7 +463,7 @@ namespace p2sr::sar_import {
 
 	// cm_only and its kind: the command they wrap, in that place.
 	part_t Planner::only_part( const srconfigs_alias_t& alias, const std::vector< std::string >& words,
-	                           std::int32_t code, settings::condition_t& place, std::size_t depth ) {
+	                           std::int32_t code, settings::condition_t place, std::size_t depth ) {
 		std::size_t           first = 1;
 		settings::condition_t where{ };
 
@@ -476,8 +485,7 @@ namespace p2sr::sar_import {
 		if( words[ 0 ][ 0 ] == '+' )
 			inner[ 0 ] = "+" + inner[ 0 ];
 
-		place |= where;
-		return convert( inner, code, settings::only_in::anywhere, depth + 1 );
+		return convert( inner, code, place | where, depth + 1 );
 	}
 
 	// Slow walk is a key held on Controls, never a switch: a

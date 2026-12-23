@@ -8,10 +8,9 @@
 #include <utility>
 #include <vector>
 
-// a map's entities and their outputs as its BSP file has them, for when no
-// server runs the map (boards demo_rules.h, map_presses.h). call read_map_io( )
-// with the path map_file( ) gives. docs/re/demo_entity_rules.md has the
-// format. on a loader thread, never per frame; the reading allocates.
+// a map's entities and their outputs as its BSP file has them, for when no server runs the map (boards demo_rules.h,
+// map_presses.h). call read_map_io( ) with the path map_file( ) gives. docs/re/demo_entity_rules.md has the format. on
+// a loader thread, never per frame; the reading allocates.
 namespace p2sr::demos {
 	// -- what a map has --
 

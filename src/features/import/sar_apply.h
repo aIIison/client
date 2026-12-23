@@ -72,21 +72,18 @@ namespace p2sr::sar_import {
 
 	import_state_t import_state( const std::string& user_data );
 
-	// binds each kept key back to the import's bind while it holds its
-	// file's; the number bound. A key the player has since bound to
-	// something else is left alone. After the game ran its start configs,
-	// and at each map load for files run by hand.
+	// binds each kept key back to the import's bind while it holds its file's; the number bound. A key the player has
+	// since bound to something else is left alone. After the game ran its start configs, and at each map load for
+	// files run by hand.
 	std::size_t keep_binds( const std::vector< kept_bind_t >& keep, const apply_targets_t& targets );
 
 	// m_store for the client's config: a Settings row's value set as it
 	// is, kept in its range; false for an option or a value it refuses.
 	bool store_row( Config& config, const custom_actions::step_t& step, const char* value );
 
-	// the lines of a plan the player can leave out in the review,
-	// each named so the choice holds when the plan is made again for other
-	// files: a key by its code, an action and a trigger set by their names, a
-	// setting and a value by place by their row (and place) and where the
-	// setup says them.
+	// the lines of a plan the player can leave out in the review, each named so the choice holds when the plan is made
+	// again for other files: a key by its code, an action and a trigger set by their names, a setting and a value by
+	// place by their row (and place) and where the setup says them.
 	std::string line_id( const bind_change_t& change );
 	std::string line_id( const setting_change_t& change );
 	std::string line_id( const action_plan_t& action );
