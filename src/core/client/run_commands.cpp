@@ -33,7 +33,6 @@ namespace p2sr {
 			return false;
 		}
 
-		// the comparison, the attempt's splits and players, the board run, and what the HUD shows of it.
 		void print_comparison( const char* map ) {
 			const timer::Timer& timer  = g_client.run( ).m_timer;
 			boards::Boards&     boards = g_client.menus( ).m_boards;
@@ -41,18 +40,23 @@ namespace p2sr {
 
 			char line[ 1024 ];
 
+			// the run it compares against.
 			timer::format_comparison( timer, line, sizeof( line ) );
 			console_print( "%s\n", line );
 
+			// this attempt's splits.
 			if( timer::format_attempt_splits( timer, line, sizeof( line ) ) > 0 )
 				console_print( "%s\n", line );
 
+			// each coop player's.
 			if( timer::format_player_rows( timer, line, sizeof( line ) ) > 0 )
 				console_print( "%s\n", line );
 
+			// the board run and whether it is here yet.
 			if( boards.board_run_status( map, timer.comparison( ), line, sizeof( line ) ) )
 				console_print( "[p2sr] compare: board run %s\n", line );
 
+			// what the HUD shows of it.
 			const char* delta = hud.delta_text( );
 
 			console_print( "[p2sr] compare: hud \"%s\" time %s delta %s\n", hud.comparison_text( ), hud.time_text( ),
@@ -63,11 +67,13 @@ namespace p2sr {
 			timer::Timer& timer = g_client.run( ).m_timer;
 			const char*   map   = timer.map( );
 
+			// a row of the board.
 			const bool picks_run = command.ArgC( ) > 2 && argument_is( command, 1, "run" );
 
 			if( picks_run && !pick_board_run( map, command.Arg( 2 ) ) )
 				return;
 
+			// pb, best, wr or run.
 			char       refused[ 1024 ];
 			const bool picks = command.ArgC( ) > 1;
 
@@ -76,6 +82,7 @@ namespace p2sr {
 				return;
 			}
 
+			// show what holds now.
 			print_comparison( map );
 		}
 
@@ -84,9 +91,11 @@ namespace p2sr {
 		// p2sr_test_you <board row> [map]: until the next level start, the runner of that
 		// row is "you", so a test has a board run of its own (tests/game/pb_board.cfg).
 		void P2SR_CDECL test_you_command( const sdk::CCommand& command ) {
+			// the map given, else the one loaded.
 			const char* given = command.Arg( 2 );
 			const char* map   = given[ 0 ] ? given : g_client.run( ).m_timer.map( );
 
+			// become that row's runner.
 			std::int32_t row{ };
 			const bool   found = parse_whole( command.Arg( 1 ), row ) && g_client.menus( ).m_boards.be_row( map, row );
 

@@ -13,142 +13,167 @@
 #include <cstddef>
 #include <cstdint>
 
+// practising a coop map with a recorded partner, and driving a player from a demo in the tests.
 namespace p2sr {
 
-	namespace {
-		// the boards' answer about the partner's demo, as the partner knows it.
-		recorded_partner::demo_state_t partner_demo( void* context, const char* map, robot_t robot, char* path,
-		                                             std::size_t size, std::int32_t* ticks ) {
-			switch( static_cast< Client* >( context )->menus( ).m_boards.partner_demo(
-			    map, timer::comparison_t::board_run, robot, path, size, ticks ) ) {
-			case boards::run_status_t::ready:
-				return recorded_partner::demo_state_t::ready;
-			case boards::run_status_t::downloading:
-				return recorded_partner::demo_state_t::downloading;
-			case boards::run_status_t::no_demo:
-				return recorded_partner::demo_state_t::no_demo;
-			case boards::run_status_t::unknown:
-				return recorded_partner::demo_state_t::unknown;
-			default:
-				return recorded_partner::demo_state_t::failed;
-			}
-		}
-
-		void note_wait( void* context, const partner_sync::event_t& event ) {
-			partner_sync::record( static_cast< Client* >( context )->coop( ).m_partner_waits, event );
-		}
-
-		// what the run's chat said, in the client's own chat.
-		void show_partner_chat( void* context, std::int32_t player, const char* text ) {
-			static_cast< Client* >( context )->coop( ).m_chat.receive( player, 0, text, nullptr );
-		}
-
-		// an orange partner's runner on the coop scoreboard.
-		// the chat keeps the name-change lines this causes out of its feed.
-		bool name_partner( void* context, const char* name ) {
-			auto& client = *static_cast< Client* >( context );
-			client.coop( ).m_chat.client_renamed( name );
-			return client.game( ).m_engine.name_second_player( name );
-		}
-
-		void partner_problem( void* context, const char* why ) {
-			static_cast< Client* >( context )->require( false, why );
-		}
-
-		// what the partner needs of the engine: its commands in, the players and
-		// what they carry moved, and the run's start.
-		void add_engine_sources( recorded_partner::sources_t& sources, bool test_mode ) {
-			sources.m_set_source =
-			    member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::set_command_source >;
-			sources.m_teleport = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::teleport >;
-
-			// what the partner drops goes where the run's went.
-			sources.m_entity = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::server_entity >;
-			sources.m_move   = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::move_entity >;
-
-			sources.m_timer_ticks =
-			    member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::cm_timer_ticks >;
-			sources.m_set_run_start =
-			    member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::set_run_start >;
-			sources.m_run_start_waits =
-			    member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::run_start_waits >;
-			sources.m_set_view = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::set_view_angles >;
-			sources.m_place    = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::place_player >;
-			if( test_mode ) {
-				sources.m_client_view =
-				    member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::client_view >;
-				sources.m_sent_eye_angles =
-				    member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::sent_eye_angles >;
-			}
-
-			sources.m_field = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::server_entity_field >;
-			sources.m_paint = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::paint_at >;
-			sources.m_sweep = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::sweep >;
-			sources.m_players_collide =
-			    member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::players_collide >;
-			sources.m_set_damage =
-			    member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::set_player_damage >;
-		}
-	}
-
 	void CoopPart::install_recorded_partner( ) {
-		// a recorded partner for a coop map: the boards' demo of the
-		// partner's side, the engine's command source and teleport for it.
-		recorded_partner::sources_t partner_sources{ };
-		partner_sources.m_context   = m_client;
-		partner_sources.m_events    = &m_client->events( );
-		partner_sources.m_config    = &m_client->config( );
-		partner_sources.m_demo      = &partner_demo;
-		partner_sources.m_run       = member_callback< &Client::run_command >;
-		partner_sources.m_toast     = &show_toast< toast_t::info >;
-		partner_sources.m_sync      = &note_wait;
-		partner_sources.m_chat      = &show_partner_chat;
-		partner_sources.m_name      = &name_partner;
-		partner_sources.m_problem   = &partner_problem;
-		partner_sources.m_game_root = &Client::game_root;
-		partner_sources.m_start     = member_callback< &Client::coop, &CoopPart::start_partner >;
+		const recorded_partner::sources_t sources   = partner_sources( );
+		const bool                        installed = m_recorded_partner.install( sources );
 
-		add_engine_sources( partner_sources, m_client->test_mode( ) );
-
-		m_client->require( feature_t::recorded_partner, m_recorded_partner.install( partner_sources ),
+		m_client->require( feature_t::recorded_partner, installed,
 		                   "recorded_partner couldn't start: its settings or listeners couldn't be added" );
 
 		if( m_client->test_mode( ) )
-			install_test_drive( partner_sources );
+			install_test_drive( sources );
 	}
 
-	void CoopPart::install_test_drive( const recorded_partner::sources_t& partner_sources ) {
-		// p2sr_test_drive: a player driven from a demo the way the
-		// partner is, with the partner's engine side. test mode only.
-		recorded_partner::test_drive_sources_t drive_sources{ };
-		drive_sources.m_events    = &m_client->events( );
-		drive_sources.m_replay    = recorded_partner::replay_sources( partner_sources );
-		drive_sources.m_player    = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::server_player >;
-		drive_sources.m_drawn     = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::drawn_view >;
-		drive_sources.m_user_data = m_client->user_data( ).c_str( );
-		drive_sources.m_timer_ticks     = partner_sources.m_timer_ticks;
-		drive_sources.m_run_start_waits = partner_sources.m_run_start_waits;
-		drive_sources.m_partner_slot =
-		    member_callback< &Client::coop, &CoopPart::m_recorded_partner, &recorded_partner::RecordedPartner::slot >;
-		drive_sources.m_partner_clock = member_callback< &Client::coop, &CoopPart::m_recorded_partner,
-		                                                 &recorded_partner::RecordedPartner::run_clock >;
-		drive_sources.m_game_root     = &Client::game_root;
+	recorded_partner::sources_t CoopPart::partner_sources( ) const {
+		recorded_partner::sources_t sources{ };
+		sources.m_context = m_client;
 
-		// the player can die.
-		drive_sources.m_replay.m_set_damage = nullptr;
-		m_client->require( m_test_drive.install( drive_sources ),
-		                   "p2sr_test_drive couldn't start: no room for its event listeners" );
+		// what it follows, and the demo it plays.
+		sources.m_events    = &m_client->events( );
+		sources.m_config    = &m_client->config( );
+		sources.m_demo      = coop_callback< &CoopPart::partner_demo >;
+		sources.m_game_root = &Client::game_root;
+
+		// how it starts a map.
+		sources.m_start = coop_callback< &CoopPart::start_partner >;
+		sources.m_run   = member_callback< &Client::run_command >;
+
+		// what the player sees of it.
+		sources.m_toast   = &show_toast< toast_t::info >;
+		sources.m_sync    = coop_callback< &CoopPart::note_wait >;
+		sources.m_chat    = coop_callback< &CoopPart::show_partner_chat >;
+		sources.m_name    = coop_callback< &CoopPart::name_partner >;
+		sources.m_problem = coop_callback< &CoopPart::partner_problem >;
+
+		add_engine_sources( sources );
+		return sources;
 	}
 
-	// a coop map with a recorded partner: Solo Co-op even beside a
-	// partner, always in challenge mode.
+	// what it needs of the engine.
+	void CoopPart::add_engine_sources( recorded_partner::sources_t& sources ) const {
+		// its commands go in, and its player moves.
+		sources.m_set_source = engine_callback< &EngineBridge::set_command_source >;
+		sources.m_teleport   = engine_callback< &EngineBridge::teleport >;
+		sources.m_place      = engine_callback< &EngineBridge::place_player >;
+		sources.m_set_view   = engine_callback< &EngineBridge::set_view_angles >;
+		sources.m_set_damage = engine_callback< &EngineBridge::set_player_damage >;
+
+		// what it drops goes where the run's went.
+		sources.m_entity = engine_callback< &EngineBridge::server_entity >;
+		sources.m_move   = engine_callback< &EngineBridge::move_entity >;
+		sources.m_field  = engine_callback< &EngineBridge::server_entity_field >;
+
+		// the run's clock.
+		sources.m_timer_ticks     = engine_callback< &EngineBridge::cm_timer_ticks >;
+		sources.m_set_run_start   = engine_callback< &EngineBridge::set_run_start >;
+		sources.m_run_start_waits = engine_callback< &EngineBridge::run_start_waits >;
+
+		// what it stands on and walks into.
+		sources.m_paint           = engine_callback< &EngineBridge::paint_at >;
+		sources.m_sweep           = engine_callback< &EngineBridge::sweep >;
+		sources.m_players_collide = engine_callback< &EngineBridge::players_collide >;
+
+		// the tests also compare where it looks.
+		if( m_client->test_mode( ) ) {
+			sources.m_client_view     = engine_callback< &EngineBridge::client_view >;
+			sources.m_sent_eye_angles = engine_callback< &EngineBridge::sent_eye_angles >;
+		}
+	}
+
+	// always in challenge mode, and in Solo Co-op even when a partner is there.
 	bool CoopPart::start_partner( const char* map ) {
 		m_client->set_mode( run_mode_t::practice );
+
+		// is there a run to play with?
 		if( !m_recorded_partner.arm( map ) )
 			return false;
+
 		if( start_solo_coop( map, true ) )
 			return true;
+
+		// the map didn't start, so the partner doesn't wait for it.
 		m_recorded_partner.stop( );
 		return false;
+	}
+
+	// -- what it asks of the client --
+
+	// the boards' answer about the partner's demo, as the partner knows it.
+	recorded_partner::demo_state_t CoopPart::partner_demo( const char* map, robot_t robot, char* path, std::size_t size,
+	                                                       std::int32_t* ticks ) {
+		boards::Boards& boards = m_client->menus( ).m_boards;
+
+		switch( boards.partner_demo( map, timer::comparison_t::board_run, robot, path, size, ticks ) ) {
+		case boards::run_status_t::ready:
+			return recorded_partner::demo_state_t::ready;
+
+		case boards::run_status_t::downloading:
+			return recorded_partner::demo_state_t::downloading;
+
+		case boards::run_status_t::no_demo:
+			return recorded_partner::demo_state_t::no_demo;
+
+		case boards::run_status_t::unknown:
+			return recorded_partner::demo_state_t::unknown;
+
+		default:
+			return recorded_partner::demo_state_t::failed;
+		}
+	}
+
+	// it waited for the player: the run-finished panel lists that.
+	void CoopPart::note_wait( const partner_sync::event_t& event ) {
+		partner_sync::record( m_partner_waits, event );
+	}
+
+	void CoopPart::show_partner_chat( std::int32_t player, const char* text ) {
+		m_chat.receive( player, 0, text, nullptr );
+	}
+
+	// an orange partner's runner on the coop scoreboard.
+	bool CoopPart::name_partner( const char* name ) {
+		// the game says so in the chat, which leaves that line out.
+		m_chat.client_renamed( name );
+
+		return m_client->game( ).m_engine.name_second_player( name );
+	}
+
+	void CoopPart::partner_problem( const char* why ) {
+		m_client->require( false, why );
+	}
+
+	// -- p2sr_test_drive --
+
+	// a player driven from a demo the way the partner is. test mode only.
+	void CoopPart::install_test_drive( const recorded_partner::sources_t& partner_sources ) {
+		recorded_partner::test_drive_sources_t sources{ };
+
+		// the partner's own engine side, but this player can die.
+		sources.m_replay              = recorded_partner::replay_sources( partner_sources );
+		sources.m_replay.m_set_damage = nullptr;
+		sources.m_timer_ticks         = partner_sources.m_timer_ticks;
+		sources.m_run_start_waits     = partner_sources.m_run_start_waits;
+
+		// what it follows, and where the demos and maps are.
+		sources.m_events    = &m_client->events( );
+		sources.m_user_data = m_client->user_data( ).c_str( );
+		sources.m_game_root = &Client::game_root;
+
+		// the player it drives.
+		sources.m_player = engine_callback< &EngineBridge::server_player >;
+		sources.m_drawn  = engine_callback< &EngineBridge::drawn_view >;
+
+		// the partner beside it.
+		sources.m_partner_slot =
+		    coop_callback< &CoopPart::m_recorded_partner, &recorded_partner::RecordedPartner::slot >;
+		sources.m_partner_clock =
+		    coop_callback< &CoopPart::m_recorded_partner, &recorded_partner::RecordedPartner::run_clock >;
+
+		const bool installed = m_test_drive.install( sources );
+
+		m_client->require( installed, "p2sr_test_drive couldn't start: no room for its event listeners" );
 	}
 }

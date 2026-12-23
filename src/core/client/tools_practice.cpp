@@ -17,8 +17,10 @@
 namespace p2sr {
 
 	void ToolsPart::install_practice( ) {
+		// one install serves all five rows.
 		const bool installed = m_practice_tools.install( practice_sources( ) );
 
+		// each row is available with it.
 		for( const feature_t row : { feature_t::teleports, feature_t::noclip, feature_t::timescale,
 		                             feature_t::segment_loops, feature_t::savestates } )
 			m_client->available( )[ static_cast< std::size_t >( row ) ] = installed;
@@ -30,6 +32,7 @@ namespace p2sr {
 		practice::practice_sources_t sources{ };
 		sources.m_context = m_client;
 
+		// what they follow and read.
 		sources.m_events    = &m_client->events( );
 		sources.m_config    = &m_client->config( );
 		sources.m_state     = &m_client->game_state( );
@@ -72,12 +75,15 @@ namespace p2sr {
 
 	// a P2SR guest follows its host's mode over the coop link.
 	bool ToolsPart::guest_follows_mode( ) const {
+		// is there a link?
 		if( !m_client->coop( ).m_coop_link.installed( ) )
 			return false;
 
+		// is this the host?
 		if( m_client->game_state( ).m_coop_role != coop_role_t::host )
 			return false;
 
+		// is the guest on the client too?
 		return m_client->game( ).m_engine.coop_partner( ) == coop_partner_t::p2sr;
 	}
 
@@ -94,9 +100,11 @@ namespace p2sr {
 
 	// the engine bridge saves or loads at the start of a frame, then calls savestate_done.
 	bool ToolsPart::request_savestate( bool load, std::size_t slot ) {
+		// slots count from 1.
 		if( slot < 1 )
 			return false;
 
+		// ask for it; false when one waits already.
 		GamePart&            game      = m_client->game( );
 		const savestate_op_t operation = load ? savestate_op_t::load : savestate_op_t::save;
 
@@ -104,6 +112,7 @@ namespace p2sr {
 		                                      m_client ) )
 			return false;
 
+		// the multicore fix leaves the render mode alone until it is done.
 		game.m_fixes.hold_render_threading( true );
 		return true;
 	}
@@ -114,6 +123,7 @@ namespace p2sr {
 		const bool        loaded = result.m_op == savestate_op_t::load;
 		const std::size_t slot   = result.m_slot + 1;
 
+		// the multicore fix may go on.
 		fixes.hold_render_threading( false );
 
 		// what the fixes keep of the frames before a load isn't the game's any more.
@@ -124,8 +134,15 @@ namespace p2sr {
 		coop.m_remote_view.savestate_done( loaded, result.m_ok );
 		coop.m_recorded_partner.savestate_done( loaded, slot, result.m_ok );
 
-		const practice::instant_done_t done{ loaded,        slot,           result.m_ok,
-			                                 result.m_ms, result.m_bytes, result.m_error };
+		// tell the practice tools how it went.
+		practice::instant_done_t done{ };
+		done.m_load  = loaded;
+		done.m_slot  = slot;
+		done.m_ok    = result.m_ok;
+		done.m_ms    = result.m_ms;
+		done.m_bytes = result.m_bytes;
+		done.m_error = result.m_error;
+
 		practice::Practice::instant_done( &m_practice_tools, done );
 	}
 
@@ -134,12 +151,15 @@ namespace p2sr {
 		const LoadingPart&  loading = m_client->loading( );
 		const EngineBridge& engine  = m_client->game( ).m_engine;
 
+		// was the game started without them?
 		if( const char* need = loading.savestates_need( ) )
 			return need;
 
+		// did it fail at the start?
 		if( !loading.m_instant_problem.empty( ) )
 			return loading.m_instant_problem.c_str( );
 
+		// can the engine do it?
 		return engine.instant_savestates( ) ? nullptr : engine.instant_savestates_problem( );
 	}
 

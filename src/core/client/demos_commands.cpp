@@ -12,30 +12,21 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdlib>
-#include <cstring>
 #include <string>
 #include <vector>
 
 namespace p2sr {
 
 	namespace {
-		// p2sr_demos_play <file>: the Demos screen's Play for one demo of the
-		// index, for the game tests.
-		void P2SR_CDECL demos_play_command( const sdk::CCommand& command ) {
-			const char* file = command.Arg( 1 );
-			console_print( g_client.demos( ).m_demos_screen.play_file( file )
-			                   ? "[p2sr] demos screen: playing %s\n"
-			                   : "[p2sr] demos screen: %s couldn't play\n",
-			               file );
-		}
+		// -- a demo's verification data --
 
-		// p2sr_demo_verify [file]: a demo's verification data, for
-		// development and the game tests; players see the summary on the
-		// Demos screen. a path that isn't absolute is in the demos folder;
-		// without one, the newest recorded demo.
+		// p2sr_demo_verify [file]: players see the summary on the Demos screen. a path that
+		// isn't absolute is in the demos folder; without one, it is the newest demo.
 		void P2SR_CDECL demo_verify_command( const sdk::CCommand& command ) {
 			const char* file = command.Arg( 1 );
 			demo_t      newest{ };
+
+			// no file given: take the newest.
 			if( !file[ 0 ] ) {
 				if( g_client.store( ).demos( nullptr, &newest, 1 ) != 1 ) {
 					console_print( "[p2sr] demo verify: no recorded demo\n" );
@@ -45,91 +36,132 @@ namespace p2sr {
 				file = newest.m_file;
 			}
 
+			// read it.
 			const std::string      path = path_in( g_client.demos( ).m_demo_folder, file );
 			demos::stamp::report_t report;
+
 			if( !demos::stamp::read_file( path, report ) ) {
 				console_print( "[p2sr] demo verify: %s couldn't be read as a demo\n", path.c_str( ) );
 				return;
 			}
 
+			// say what it holds.
 			console_print( "[p2sr] demo verify: %s\n", path.c_str( ) );
 			demos::print_report(
 			    report, []( void*, const char* line ) { console_print( "[p2sr]   %s\n", line ); }, nullptr );
 		}
 
-		// p2sr_demo_settings: the client settings outside the console a demo
-		// starting now records, with each picture's BLAKE3, for
-		// verifiers and the game tests; the Settings page shows them to players.
+		// p2sr_demo_settings: the settings outside the console that a demo starting now
+		// records, with each picture's BLAKE3; the Settings page shows them to players.
 		void P2SR_CDECL demo_settings_command( const sdk::CCommand& ) {
 			g_client.demos( ).m_demo_stamps.print_settings(
 			    []( void*, const char* line ) { console_print( "[p2sr] demo setting: %s\n", line ); }, nullptr );
 		}
 
-		// p2sr_playback <control> [value] and p2sr_cm_watch_latest: the
-		// playback controls and the CM browser's watch flow, for the game
-		// tests (tests/game/demo_menu.cfg, cm_finish_watch.cfg); "state"
-		// prints what the controls show, with the game's tick.
-		void P2SR_CDECL playback_command( const sdk::CCommand& command ) {
-			const boards::PlaybackControls& playback = g_client.demos( ).m_playback;
-			if( std::strcmp( command.Arg( 1 ), "state" ) == 0 ) {
-				console_print( "[p2sr] playback: %s, position %d of %d ticks, seek bar %s, UI %s, bar %s, HUD lift "
-				               "%.2f; game tick %d, demo %s, loading %s; %s, leave question %s\n",
-				               playback.showing( ) ? "showing" : "hidden", static_cast< int >( playback.position( ) ),
-				               static_cast< int >( playback.length( ) ), playback.has_length( ) ? "shown" : "hidden",
-				               playback.clean( ) ? "hidden" : "shown", playback.bar_hidden( ) ? "hidden" : "shown",
-				               static_cast< double >( g_client.hud( ).m_hud.registry( ).lift( ) ),
-				               static_cast< int >( g_client.game_state( ).m_tick ),
-				               g_client.game_state( ).m_demo_playback ? "plays" : "stopped",
-				               g_client.game_state( ).m_loading ? "yes" : "no",
-				               playback.paused( ) ? "paused" : "playing", playback.asking( ) ? "open" : "closed" );
-				return;
-			}
+		// -- playing one demo --
 
-			// the position a control went to (a seek lands on an aligned tick).
-			const bool done = g_client.demos( ).m_playback.command( command.Arg( 1 ), command.Arg( 2 ) );
-			if( done )
-				console_print( "[p2sr] playback: %s %s, at %d\n", command.Arg( 1 ), command.Arg( 2 ),
-				               static_cast< int >( playback.position( ) ) );
-			else
-				console_print( "[p2sr] playback: %s %s didn't run\n", command.Arg( 1 ), command.Arg( 2 ) );
+		// p2sr_demos_play <file>: the Demos screen's Play, for one demo of the index.
+		void P2SR_CDECL demos_play_command( const sdk::CCommand& command ) {
+			const char* file   = command.Arg( 1 );
+			const bool  played = g_client.demos( ).m_demos_screen.play_file( file );
+
+			console_print( played ? "[p2sr] demos screen: playing %s\n" : "[p2sr] demos screen: %s couldn't play\n",
+			               file );
 		}
 
+		// p2sr_cm_watch_latest: the newest demo, watched as from the challenge mode browser.
 		void P2SR_CDECL cm_watch_latest_command( const sdk::CCommand& ) {
-			demo_t            newest{ };
-			const std::size_t count  = g_client.store( ).demos( nullptr, &newest, 1 );
-			const bool        played = count == 1 &&
-			                    g_client.demos( ).m_cm_watch.play(
-			                        ( g_client.demos( ).m_demo_folder + "/" + newest.m_file ).c_str( ), newest.m_file );
-			if( played )
+			DemosPart& demos = g_client.demos( );
+			demo_t     newest{ };
+
+			// is there one?
+			const bool        found = g_client.store( ).demos( nullptr, &newest, 1 ) == 1;
+			const std::string path  = demos.m_demo_folder + "/" + newest.m_file;
+
+			// watch it.
+			if( found && demos.m_cm_watch.play( path.c_str( ), newest.m_file ) )
 				console_print( "[p2sr] cm browser: watching %s\n", newest.m_file );
 			else
 				console_print( "[p2sr] cm browser: no demo to watch\n" );
 		}
 
-		// p2sr_demo_watch <file>: any demo file through the client's own
-		// playback, as the Demos screen plays one (its run on the timer),
-		// for the game tests (tests/game/demo_entity_splits.cfg).
+		// p2sr_demo_watch <file>: any demo file, with its run on the timer, as the
+		// Demos screen plays one (tests/game/demo_entity_splits.cfg).
 		void P2SR_CDECL demo_watch_command( const sdk::CCommand& command ) {
-			const std::string path = path_in( g_client.user_data( ), command.Arg( 1 ) );
-			console_print( command.Arg( 1 )[ 0 ] && g_client.demos( ).m_cm_watch.play( path.c_str( ), command.Arg( 1 ) )
-			                   ? "[p2sr] demo watch: playing %s\n"
-			                   : "[p2sr] demo watch: %s couldn't play\n",
-			               command.Arg( 1 ) );
+			const char*       file = command.Arg( 1 );
+			const std::string path = path_in( g_client.user_data( ), file );
+
+			const bool played = file[ 0 ] && g_client.demos( ).m_cm_watch.play( path.c_str( ), file );
+
+			console_print( played ? "[p2sr] demo watch: playing %s\n" : "[p2sr] demo watch: %s couldn't play\n", file );
 		}
 
-		// a demo list command's files: <file> <file>... (paths that aren't
-		// absolute in the user data folder) or newest <count>, the index's
-		// newest demos, oldest first.
-		std::vector< std::string > watch_list_paths( const sdk::CCommand& command ) {
-			std::vector< std::string > paths;
-			if( std::strcmp( command.Arg( 1 ), "newest" ) == 0 ) {
-				std::vector< demo_t > newest(
-				    static_cast< std::size_t >( std::clamp( std::atoi( command.Arg( 2 ) ), 1, 32 ) ) );
-				newest.resize( g_client.store( ).demos( nullptr, newest.data( ), newest.size( ) ) );
-				for( auto demo = newest.rbegin( ); demo != newest.rend( ); ++demo )
-					paths.push_back( g_client.demos( ).m_demo_folder + "/" + demo->m_file );
-				return paths;
+		// -- the playback controls --
+
+		// what the controls show, with the game's tick.
+		void print_playback( const boards::PlaybackControls& playback ) {
+			const game_state_t& state = g_client.game_state( );
+			const float         lift  = g_client.hud( ).m_hud.registry( ).lift( );
+
+			console_print( "[p2sr] playback: %s, position %d of %d ticks, seek bar %s, UI %s, bar %s, HUD lift "
+			               "%.2f; game tick %d, demo %s, loading %s; %s, leave question %s\n",
+			               playback.showing( ) ? "showing" : "hidden", static_cast< int >( playback.position( ) ),
+			               static_cast< int >( playback.length( ) ), playback.has_length( ) ? "shown" : "hidden",
+			               playback.clean( ) ? "hidden" : "shown", playback.bar_hidden( ) ? "hidden" : "shown",
+			               static_cast< double >( lift ), static_cast< int >( state.m_tick ),
+			               state.m_demo_playback ? "plays" : "stopped", state.m_loading ? "yes" : "no",
+			               playback.paused( ) ? "paused" : "playing", playback.asking( ) ? "open" : "closed" );
+		}
+
+		// p2sr_playback state, or <control> [value] (tests/game/demo_menu.cfg, cm_finish_watch.cfg).
+		void P2SR_CDECL playback_command( const sdk::CCommand& command ) {
+			boards::PlaybackControls& playback = g_client.demos( ).m_playback;
+
+			if( argument_is( command, 1, "state" ) ) {
+				print_playback( playback );
+				return;
 			}
+
+			const char* control = command.Arg( 1 );
+			const char* value   = command.Arg( 2 );
+
+			if( !playback.command( control, value ) ) {
+				console_print( "[p2sr] playback: %s %s didn't run\n", control, value );
+				return;
+			}
+
+			// where it went: a seek lands on an aligned tick.
+			console_print( "[p2sr] playback: %s %s, at %d\n", control, value,
+			               static_cast< int >( playback.position( ) ) );
+		}
+
+		// -- playing demos one after another --
+
+		// the newest demos of the index, oldest first.
+		std::vector< std::string > newest_paths( const char* wanted ) {
+			const int             count = std::clamp( std::atoi( wanted ), 1, 32 );
+			std::vector< demo_t > newest( static_cast< std::size_t >( count ) );
+
+			// there may be fewer.
+			const std::size_t found = g_client.store( ).demos( nullptr, newest.data( ), newest.size( ) );
+			newest.resize( found );
+
+			// the index has the newest first.
+			std::vector< std::string > paths;
+
+			for( auto demo = newest.rbegin( ); demo != newest.rend( ); ++demo )
+				paths.push_back( g_client.demos( ).m_demo_folder + "/" + demo->m_file );
+
+			return paths;
+		}
+
+		// a list command's demos: newest <count>, or <file> <file>... (a path
+		// that isn't absolute is in the user data folder).
+		std::vector< std::string > watch_list_paths( const sdk::CCommand& command ) {
+			if( argument_is( command, 1, "newest" ) )
+				return newest_paths( command.Arg( 2 ) );
+
+			std::vector< std::string > paths;
 
 			for( int index = 1; index < command.ArgC( ); ++index )
 				paths.push_back( path_in( g_client.user_data( ), command.Arg( index ) ) );
@@ -137,42 +169,49 @@ namespace p2sr {
 			return paths;
 		}
 
-		// p2sr_demo_watch_list <file> <file>... or newest <count>: demos
-		// played one after another as one watch, for
-		// tests/game/watch_demo_list.cfg.
+		// p2sr_demo_watch_list: the demos as one watch (tests/game/watch_demo_list.cfg).
 		void P2SR_CDECL demo_watch_list_command( const sdk::CCommand& command ) {
-			const std::vector< std::string > paths = watch_list_paths( command );
-			console_print( g_client.demos( ).m_cm_watch.play_list( paths, "Demo list" )
-			                   ? "[p2sr] demo watch list: playing %zu demos\n"
-			                   : "[p2sr] demo watch list: none of %zu played\n",
+			const std::vector< std::string > paths  = watch_list_paths( command );
+			const bool                       played = g_client.demos( ).m_cm_watch.play_list( paths, "Demo list" );
+
+			console_print( played ? "[p2sr] demo watch list: playing %zu demos\n"
+			                      : "[p2sr] demo watch list: none of %zu played\n",
 			               paths.size( ) );
 		}
 
-		// p2sr_fullgame_watch_list, the same files: a run's demos as the Full
-		// game board plays them, on the fullgame timer, for
-		// tests/game/fullgame_watch.cfg.
+		// p2sr_fullgame_watch_list: the demos as the Full game board plays a run's, on
+		// the fullgame timer (tests/game/fullgame_watch.cfg).
 		void P2SR_CDECL fullgame_watch_list_command( const sdk::CCommand& command ) {
-			// the bounds read the demos here, on the game thread: a test command's.
-			const std::vector< std::string > paths  = watch_list_paths( command );
-			const fullgame::watch_bounds_t   bounds = fullgame::watch_bounds( g_client.run( ).m_fullgame.category( ),
-			                                                                  paths, Client::game_root( ) );
+			const std::vector< std::string > paths = watch_list_paths( command );
+
+			// where the run starts and ends. this reads the demos on the game thread, which a test may.
+			const auto&                    category = g_client.run( ).m_fullgame.category( );
+			const fullgame::watch_bounds_t bounds   = fullgame::watch_bounds( category, paths, Client::game_root( ) );
+
 			console_print( "[p2sr] fullgame watch list: starts at %d ticks, ends on demo %d tick %d\n",
 			               static_cast< int >( bounds.m_start_ticks ), static_cast< int >( bounds.m_end_demo ),
 			               static_cast< int >( bounds.m_end_tick ) );
-			console_print( g_client.menus( ).m_fullgame_menu.watch_list( paths, "Run", bounds )
-			                   ? "[p2sr] fullgame watch list: playing %zu demos\n"
-			                   : "[p2sr] fullgame watch list: none of %zu played\n",
+
+			// play them.
+			const bool played = g_client.menus( ).m_fullgame_menu.watch_list( paths, "Run", bounds );
+
+			console_print( played ? "[p2sr] fullgame watch list: playing %zu demos\n"
+			                      : "[p2sr] fullgame watch list: none of %zu played\n",
 			               paths.size( ) );
 		}
 
-		// p2sr_demo_watch_state: where a list watch is, the CM browser's and
-		// the Full game board's, for the same tests.
+		void print_watch( const char* name, const boards::DemoWatch& watch ) {
+			// the demo that plays, counted from 1; 0 without a list.
+			const std::size_t demo = watch.list_index( ) + ( watch.list_size( ) ? 1 : 0 );
+
+			console_print( "[p2sr] %s watch: waiting %d, demo %zu of %zu\n", name, watch.waiting( ) ? 1 : 0, demo,
+			               watch.list_size( ) );
+		}
+
+		// p2sr_demo_watch_state: where a list is, the browser's and the Full game board's.
 		void P2SR_CDECL demo_watch_state_command( const sdk::CCommand& ) {
-			for( const boards::DemoWatch* watch :
-			     { &g_client.demos( ).m_cm_watch, &g_client.menus( ).m_fullgame_menu.watch( ) } )
-				console_print( "[p2sr] %s watch: waiting %d, demo %zu of %zu\n",
-				               watch == &g_client.demos( ).m_cm_watch ? "demo" : "fullgame", watch->waiting( ) ? 1 : 0,
-				               watch->list_index( ) + ( watch->list_size( ) ? 1 : 0 ), watch->list_size( ) );
+			print_watch( "demo", g_client.demos( ).m_cm_watch );
+			print_watch( "fullgame", g_client.menus( ).m_fullgame_menu.watch( ) );
 		}
 	}
 

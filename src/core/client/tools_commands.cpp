@@ -15,31 +15,36 @@ namespace p2sr {
 		void P2SR_CDECL bookmark_command( const sdk::CCommand& command ) {
 			const auto arguments = arguments_of< 3 >( command );
 
-			g_client.tools( ).m_practice_tools.bookmark( command.ArgC( ), arguments.data( ), &console_print_line, nullptr );
+			g_client.tools( ).m_practice_tools.bookmark( command.ArgC( ), arguments.data( ), &console_print_line,
+			                                             nullptr );
 		}
 
 		void P2SR_CDECL savestate_command( const sdk::CCommand& command ) {
 			const auto arguments = arguments_of< 3 >( command );
 
-			g_client.tools( ).m_practice_tools.savestate( command.ArgC( ), arguments.data( ), &console_print_line, nullptr );
+			g_client.tools( ).m_practice_tools.savestate( command.ArgC( ), arguments.data( ), &console_print_line,
+			                                              nullptr );
 		}
 
 		void P2SR_CDECL noclip_command( const sdk::CCommand& command ) {
 			const auto arguments = arguments_of< 2 >( command );
 
-			g_client.tools( ).m_practice_tools.noclip( command.ArgC( ), arguments.data( ), &console_print_line, nullptr );
+			g_client.tools( ).m_practice_tools.noclip( command.ArgC( ), arguments.data( ), &console_print_line,
+			                                           nullptr );
 		}
 
 		void P2SR_CDECL timescale_command( const sdk::CCommand& command ) {
 			const auto arguments = arguments_of< 2 >( command );
 
-			g_client.tools( ).m_practice_tools.timescale( command.ArgC( ), arguments.data( ), &console_print_line, nullptr );
+			g_client.tools( ).m_practice_tools.timescale( command.ArgC( ), arguments.data( ), &console_print_line,
+			                                              nullptr );
 		}
 
 		void P2SR_CDECL segment_command( const sdk::CCommand& command ) {
 			const auto arguments = arguments_of< 4 >( command );
 
-			g_client.tools( ).m_practice_tools.segment( command.ArgC( ), arguments.data( ), &console_print_line, nullptr );
+			g_client.tools( ).m_practice_tools.segment( command.ArgC( ), arguments.data( ), &console_print_line,
+			                                            nullptr );
 		}
 
 		// the practice actions the Controls page binds to keys, each with its slot from Settings and a toast.
@@ -57,15 +62,17 @@ namespace p2sr {
 		void P2SR_CDECL viewsnap_command( const sdk::CCommand& command ) {
 			ToolsPart& tools = g_client.tools( );
 
+			// the route editor.
 			if( argument_is( command, 1, "edit" ) ) {
 				tools.open_viewsnap_editor( );
 				return;
 			}
 
+			// the binds.
 			if( tools.m_viewsnaps.action( command.Arg( 1 ) ) )
 				return;
 
-			// the command's name, divide, and an x and a y for each read.
+			// the tests' actions. the longest is divide: its name and the command's, then an x and a y for each read.
 			constexpr std::size_t most_arguments = 2 + 2 * viewsnaps::most_divide_reads;
 
 			const auto arguments = arguments_of< most_arguments >( command );
@@ -78,7 +85,8 @@ namespace p2sr {
 		void P2SR_CDECL trigger_command( const sdk::CCommand& command ) {
 			const auto arguments = arguments_of< 3 >( command );
 
-			g_client.tools( ).m_trigger_tools.command( command.ArgC( ), arguments.data( ), &console_print_line, nullptr );
+			g_client.tools( ).m_trigger_tools.command( command.ArgC( ), arguments.data( ), &console_print_line,
+			                                           nullptr );
 		}
 	}
 

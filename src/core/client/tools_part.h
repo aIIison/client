@@ -1,9 +1,9 @@
 #pragma once
 
+#include "bridge/savestate_service.h"
 #include "callback.h"
 #include "client.h"
 #include "practice/practice.h"
-#include "savestate_service.h"
 #include "settings/row_conditions.h"
 #include "settings/row_places.h"
 #include "store.h"
@@ -72,9 +72,8 @@ namespace p2sr {
 		bool        teleport_guest( const vector_t* position, const vector_t* angles, const vector_t* velocity );
 
 		// tools_viewsnaps.cpp: what viewsnaps ask of the client.
-		viewsnaps::sources_t      viewsnap_sources( const std::string& user_routes );
-		viewsnaps::page_sources_t viewsnaps_page_sources( const std::string& user_routes );
-		std::string               user_routes_folder( ) const;
+		viewsnaps::sources_t      viewsnap_sources( );
+		viewsnaps::page_sources_t viewsnaps_page_sources( );
 
 		void             viewsnap_toast( const char* text, bool warning );
 		void             where_player( settings::here_t& here, bool& challenge, std::string& category ) const;
@@ -101,6 +100,7 @@ namespace p2sr {
 		viewsnaps::Viewsnaps      m_viewsnaps;
 		viewsnaps::BaseInstaller  m_base_viewsnaps;  // the shipped routes into user data
 		std::string               m_viewsnap_base;   // viewsnap_base( ), once chosen
+		std::string               m_user_routes;     // the player's own routes; m_viewsnaps keeps a pointer to it
 		viewsnaps::ViewsnapsPanel m_viewsnaps_panel;
 		viewsnaps::ViewsnapsPage  m_viewsnaps_page;
 		bool m_viewsnaps_ready{ };  // installed; available once the raw mouse read is hooked too (fixes_installed)

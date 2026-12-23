@@ -19,162 +19,222 @@
 #include <utility>
 #include <vector>
 
+// what the client writes into every demo it records, for verifiers.
 namespace p2sr {
 
 	namespace {
-		// the mode, the badge and every row, as a demo records them.
-		void stamp_state( void* context, demos::stamp_state_t& state ) {
-			const auto& client = *static_cast< const Client* >( context );
-			state.m_mode       = client.mode( );
-			state.m_run_status = client.run_status( );
-			state.m_badge      = client.run( ).m_run_mode.badge( );
-			for( std::size_t index = 0; index < feature_count; ++index ) {
-				const auto which          = static_cast< feature_t >( index );
-				state.m_features[ index ] = { client.feature( which ), client.feature_available( which ),
-				                              client.feature_active( which ) };
-			}
-
-			// the funnel row acts in a challenge mode run, as the rules allow.
-			demos::stamp_feature_t& funnel =
-			    state.m_features[ static_cast< std::size_t >( feature_t::funnel_into_portals ) ];
-			funnel.m_run_allowed = client.mode( ) == run_mode_t::run &&
-			                       game_options::funnel_run_allowed( client.game_state( ).m_challenge_mode );
-			funnel.m_active = funnel.m_active || ( funnel.m_run_allowed && funnel.m_value != 0 );
-		}
-
-		// the loaded-plugin record lists every loaded native mod's library.
-		void stamp_native_mods( void* context, std::vector< demos::stamp_mod_t >& loaded ) {
-			for( const mods::native_mod_t& mod :
-			     static_cast< const Client* >( context )->mods( ).m_mods.native_mods( ) )
-				loaded.push_back( { mod.m_id, mod.m_library } );
-		}
-
-		// the fullgame save start chosen now.
-		bool stamp_run_save( void* context, demos::stamp_run_save_t& save ) {
-			const fullgame::Timer&          timer  = static_cast< const Client* >( context )->run( ).m_fullgame;
-			const fullgame::start_choice_t& choice = timer.start_choice( );
-			if( !timer.category( ).m_start_choice || !choice.m_save )
-				return false;
-			save.m_start = choice.m_id;
-			save.m_ticks = fullgame::start_ticks( timer.category( ), choice );
-			save.m_path  = Client::run_saves_folder( ) + "/" + choice.m_save + ".sav";
-			return true;
-		}
-
 		void add_modpack( void* packs, const std::string& name, const std::string& manifest_hash ) {
-			demos::stamp::modpack_t pack{ name, {} };
+			demos::stamp::modpack_t pack{ };
+			pack.m_name = name;
 			parse_hex( manifest_hash.c_str( ), manifest_hash.size( ), pack.m_manifest.data( ),
 			           pack.m_manifest.size( ) );
+
 			static_cast< std::vector< demos::stamp::modpack_t >* >( packs )->push_back( std::move( pack ) );
 		}
 
-		// the modpacks mounted, each with its manifest's hash.
-		void stamp_modpacks( void* context, std::vector< demos::stamp::modpack_t >& packs ) {
-			static_cast< const Client* >( context )->mods( ).m_modpacks.visit_mounted( &add_modpack, &packs );
+		// "<choice>.png", the extension in any case.
+		bool picture_of( const std::string& name, const std::string& choice ) {
+			if( name.size( ) != choice.size( ) + 4 || name.compare( 0, choice.size( ), choice ) != 0 )
+				return false;
+
+			return equal_without_case( name.c_str( ) + choice.size( ), ".png" );
 		}
 
-		// the Settings rows' values by place holding now.
-		void stamp_places( void* context, std::vector< demos::stamp::place_t >& places ) {
-			auto& client = *static_cast< Client* >( context );
-			for( setting_id_t setting = 0; setting < client.config( ).count( ); ++setting ) {
-				if( const settings::exception_t* place = client.settings( ).m_feature_settings.holding_here( setting ) )
-					places.push_back( Client::place_stamp( client.config( ), client.settings( ).m_feature_settings,
-					                                       setting, place, { } ) );
-			}
-		}
-
-		// a crosshair picture, "<choice>.png", the extension in any case. a
-		// missing picture is listed by that name all the same.
+		// the crosshair's picture. a missing one is listed by its name all the same.
 		void add_picture( const std::filesystem::path& folder, const std::string& choice,
 		                  std::vector< demos::setting_file_t >& files ) {
 			if( choice.empty( ) )
 				return;
 
-			std::error_code error;
-			for( std::filesystem::directory_iterator entry{ folder, error }, end; !error && entry != end;
-			     entry.increment( error ) ) {
+			// look for it in the folder.
+			std::error_code                     error;
+			std::filesystem::directory_iterator entry{ folder, error };
+
+			for( std::filesystem::directory_iterator end; !error && entry != end; entry.increment( error ) ) {
 				const std::string name = entry->path( ).filename( ).u8string( );
-				if( name.size( ) == choice.size( ) + 4 && name.compare( 0, choice.size( ), choice ) == 0 &&
-				    equal_without_case( name.c_str( ) + choice.size( ), ".png" ) ) {
-					files.push_back( { name, entry->path( ).u8string( ) } );
-					return;
-				}
+
+				if( !picture_of( name, choice ) )
+					continue;
+
+				files.push_back( { name, entry->path( ).u8string( ) } );
+				return;
 			}
 
-			files.push_back( { choice + ".png", ( folder / std::filesystem::u8path( choice + ".png" ) ).u8string( ) } );
+			// it isn't there.
+			const std::string name = choice + ".png";
+			files.push_back( { name, ( folder / std::filesystem::u8path( name ) ).u8string( ) } );
 		}
 
-		// a portal indicator's picture set: a folder of one picture per side and state.
+		// the portal indicator's picture set: a folder of one picture for each side and state.
 		void add_picture_set( const std::filesystem::path& folder, const std::string& choice,
 		                      std::vector< demos::setting_file_t >& files ) {
 			if( choice.empty( ) )
 				return;
 
+			const std::filesystem::path set = folder / std::filesystem::u8path( choice );
+
 			for( const auto& side : crosshair::set_files ) {
 				for( const char* file : side )
-					files.push_back(
-					    { choice + "/" + file, ( folder / std::filesystem::u8path( choice ) / file ).u8string( ) } );
+					files.push_back( { choice + "/" + file, ( set / file ).u8string( ) } );
 			}
-		}
-
-		// the pictures a style setting chooses; no other setting has files.
-		void setting_files( void* context, const char* setting, std::vector< demos::setting_file_t >& files ) {
-			auto&                       client = *static_cast< Client* >( context );
-			const std::filesystem::path folder = std::filesystem::u8path( client.user_data( ) ) /
-			                                     crosshair::pictures_folder;
-			if( std::strcmp( setting, crosshair::style_setting ) == 0 )
-				add_picture( folder, crosshair::chosen_picture( client.config( ) ), files );
-			else if( std::strcmp( setting, crosshair::quickhud_style_setting ) == 0 )
-				add_picture_set( folder, crosshair::chosen_set( client.config( ) ), files );
 		}
 	}
 
 	void DemosPart::install_stamps( ) {
-		// automatic demos record through the bridge; the files stay in the
-		// user data folder.
+		// the client's demos stay in the user data folder.
 		m_demo_folder = ( std::filesystem::u8path( m_client->user_data( ) ) / "demos" ).u8string( );
 		m_demo_recorder.connect( &m_client->game( ).m_engine, m_demo_folder + "/recording" );
 
-		// the stamps install before the demos, so their listeners run first:
-		// a run's end goes into the demo before the demos feature stops it.
-		demos::stamps_sources_t stamp_sources{ };
-		stamp_sources.m_events  = &m_client->events( );
-		stamp_sources.m_sink    = &m_demo_recorder;
-		stamp_sources.m_version = version( );
-		stamp_sources.m_client_library =
-		    os::module_path( os::module_containing( reinterpret_cast< const void* >( &version ) ) );
-		stamp_sources.m_binaries = { stamp_sources.m_client_library, os::executable_path( ) };
+		// the stamps listen before the demos, so a run's end is in the demo before its recording stops.
+		const bool installed = m_demo_stamps.install( stamp_sources( ) );
 
-		// a recording's signature goes on the worker Demos moves files on,
-		// ahead of the move.
-		stamp_sources.m_files         = &m_demos.files( );
-		stamp_sources.m_server_plugin = &EngineBridge::server_plugin;
-		stamp_sources.m_game_root     = &Client::game_root;
-		stamp_sources.m_context       = m_client;
-		stamp_sources.m_state         = &stamp_state;
-		stamp_sources.m_native_mods   = &stamp_native_mods;
-		stamp_sources.m_run_save      = &stamp_run_save;
-		stamp_sources.m_modpacks      = &stamp_modpacks;
-		stamp_sources.m_places        = &stamp_places;
-		stamp_sources.m_test_mode =
-		    member_callback< &Client::run, &RunPart::m_run_mode, &run_mode::RunMode::test_mode >;
+		m_client->require( installed, "demo stamps unavailable: no room for their event listeners" );
+	}
 
-		// the timer's paused ticks on Wakeup, for each pause's record.
-		stamp_sources.m_timed_pause_ticks =
+	demos::stamps_sources_t DemosPart::stamp_sources( ) {
+		demos::stamps_sources_t sources{ };
+		sources.m_context = m_client;
+
+		// what they follow, and where they write.
+		sources.m_events = &m_client->events( );
+		sources.m_sink   = &m_demo_recorder;
+
+		// a signature is added on the worker that then moves the file into its folder.
+		sources.m_files = &m_demos.files( );
+
+		// the client and the game.
+		const auto library = os::module_containing( reinterpret_cast< const void* >( &version ) );
+
+		sources.m_version        = version( );
+		sources.m_client_library = os::module_path( library );
+		sources.m_binaries       = { sources.m_client_library, os::executable_path( ) };
+		sources.m_game_root      = &Client::game_root;
+		sources.m_server_plugin  = &EngineBridge::server_plugin;
+
+		// what runs in this session.
+		sources.m_state       = demos_callback< &DemosPart::stamp_state >;
+		sources.m_test_mode   = member_callback< &Client::run, &RunPart::m_run_mode, &run_mode::RunMode::test_mode >;
+		sources.m_native_mods = demos_callback< &DemosPart::stamp_native_mods >;
+		sources.m_modpacks    = demos_callback< &DemosPart::stamp_modpacks >;
+
+		// the fullgame run: the save it starts from, and the timer's paused ticks on Wakeup.
+		sources.m_run_save = demos_callback< &DemosPart::stamp_run_save >;
+		sources.m_timed_pause_ticks =
 		    member_callback< &Client::run, &RunPart::m_fullgame, &fullgame::Timer::wakeup_paused_ticks >;
 
-		// the crosshair's and the portal indicator's options, kept outside
-		// the console, and the pictures they draw.
-		stamp_sources.m_settings.m_config = &m_client->config( );
-		stamp_sources.m_settings.m_names  = {
-            crosshair::style_setting,     crosshair::size_setting,    crosshair::gap_setting,
-            crosshair::thickness_setting, crosshair::outline_setting, crosshair::resolution_setting,
-            crosshair::scaling_setting,   crosshair::colour_setting,  crosshair::quickhud_style_setting,
-            crosshair::blue_setting,      crosshair::orange_setting };
-		stamp_sources.m_settings.m_files   = &setting_files;
-		stamp_sources.m_settings.m_context = m_client;
+		// the settings.
+		sources.m_places   = demos_callback< &DemosPart::stamp_places >;
+		sources.m_settings = stamp_settings( );
 
-		m_client->require( m_demo_stamps.install( stamp_sources ),
-		                   "demo stamps unavailable: no room for their event listeners" );
+		return sources;
+	}
+
+	// -- the session --
+
+	// the mode, the badge and every row.
+	void DemosPart::stamp_state( demos::stamp_state_t& state ) const {
+		const run_mode_t mode = m_client->mode( );
+
+		state.m_mode       = mode;
+		state.m_run_status = m_client->run_status( );
+		state.m_badge      = m_client->run( ).m_run_mode.badge( );
+
+		// each row: its value, whether it installed and whether it acts now.
+		for( std::size_t index = 0; index < feature_count; ++index ) {
+			const auto              row     = static_cast< feature_t >( index );
+			demos::stamp_feature_t& feature = state.m_features[ index ];
+
+			feature = { m_client->feature( row ), m_client->feature_available( row ), m_client->feature_active( row ) };
+		}
+
+		// the funnel row also acts in a challenge mode run, as the rules allow.
+		const auto              funnel_row = static_cast< std::size_t >( feature_t::funnel_into_portals );
+		const bool              challenge  = m_client->game_state( ).m_challenge_mode;
+		demos::stamp_feature_t& funnel     = state.m_features[ funnel_row ];
+
+		funnel.m_run_allowed = mode == run_mode_t::run && game_options::funnel_run_allowed( challenge );
+
+		if( funnel.m_run_allowed && funnel.m_value != 0 )
+			funnel.m_active = true;
+	}
+
+	// every loaded native mod's library, for the record of loaded plugins.
+	void DemosPart::stamp_native_mods( std::vector< demos::stamp_mod_t >& loaded ) const {
+		for( const mods::native_mod_t& mod : m_client->mods( ).m_mods.native_mods( ) )
+			loaded.push_back( { mod.m_id, mod.m_library } );
+	}
+
+	// the mounted modpacks, each with its manifest's hash.
+	void DemosPart::stamp_modpacks( std::vector< demos::stamp::modpack_t >& packs ) const {
+		m_client->mods( ).m_modpacks.visit_mounted( &add_modpack, &packs );
+	}
+
+	// the save a fullgame run starts from; false when it starts from none.
+	bool DemosPart::stamp_run_save( demos::stamp_run_save_t& save ) const {
+		const fullgame::Timer&          timer  = m_client->run( ).m_fullgame;
+		const fullgame::start_choice_t& choice = timer.start_choice( );
+
+		if( !timer.category( ).m_start_choice || !choice.m_save )
+			return false;
+
+		save.m_start = choice.m_id;
+		save.m_ticks = fullgame::start_ticks( timer.category( ), choice );
+		save.m_path  = Client::run_saves_folder( ) + "/" + choice.m_save + ".sav";
+
+		return true;
+	}
+
+	// -- the settings --
+
+	// the rows whose value comes from the place the player is in.
+	void DemosPart::stamp_places( std::vector< demos::stamp::place_t >& places ) {
+		Config&                    config = m_client->config( );
+		settings::FeatureSettings& rows   = m_client->settings( ).m_feature_settings;
+
+		for( setting_id_t setting = 0; setting < config.count( ); ++setting ) {
+			const settings::exception_t* place = rows.holding_here( setting );
+
+			if( place )
+				places.push_back( Client::place_stamp( config, rows, setting, place, { } ) );
+		}
+	}
+
+	// the crosshair's and the portal indicator's options, which the console doesn't have, and their pictures.
+	demos::recorded_settings_t DemosPart::stamp_settings( ) {
+		demos::recorded_settings_t settings{ };
+		settings.m_context = m_client;
+		settings.m_config  = &m_client->config( );
+		settings.m_files   = demos_callback< &DemosPart::setting_files >;
+
+		settings.m_names = {
+		    // the crosshair.
+		    crosshair::style_setting,
+		    crosshair::size_setting,
+		    crosshair::gap_setting,
+		    crosshair::thickness_setting,
+		    crosshair::outline_setting,
+		    crosshair::resolution_setting,
+		    crosshair::scaling_setting,
+		    crosshair::colour_setting,
+		    // the portal indicator.
+		    crosshair::quickhud_style_setting,
+		    crosshair::blue_setting,
+		    crosshair::orange_setting,
+		};
+
+		return settings;
+	}
+
+	// the pictures a style setting chooses; any other setting has none.
+	void DemosPart::setting_files( const char* setting, std::vector< demos::setting_file_t >& files ) {
+		Config&                     config    = m_client->config( );
+		const std::filesystem::path user_data = std::filesystem::u8path( m_client->user_data( ) );
+		const std::filesystem::path folder    = user_data / crosshair::pictures_folder;
+
+		if( std::strcmp( setting, crosshair::style_setting ) == 0 )
+			add_picture( folder, crosshair::chosen_picture( config ), files );
+
+		if( std::strcmp( setting, crosshair::quickhud_style_setting ) == 0 )
+			add_picture_set( folder, crosshair::chosen_set( config ), files );
 	}
 }

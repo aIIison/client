@@ -7,6 +7,7 @@
 #include "game_part.h"
 #include "hud_part.h"
 #include "menus_part.h"
+#include "part_callbacks.h"
 #include "run_part.h"
 #include "shell.h"
 
@@ -18,139 +19,209 @@
 #include <string>
 #include <vector>
 
+// watching demos: the way back from one, the playback controls, the Demos screen and the PB demos.
 namespace p2sr {
 
 	namespace {
-		// a session's chamber list: the Practice screen at its chamber
-		// for one started there, else the browser.
-		void open_chamber_list( Client& client, cm::chamber_list_t list, const char* map ) {
-			if( list == cm::chamber_list_t::practice && client.menus( ).m_practice.open_at( map ) )
-				return;
+		template < auto function >
+		constexpr auto boards_callback = member_callback< &Client::menus, &MenusPart::m_boards, function >;
 
-			client.menus( ).m_cm.open( );
-		}
-
-		// back from a demo: the browser, or the list of the session whose
-		// finish panel played it.
-		void back_from_demo( void* context ) {
-			auto&              client = *static_cast< Client* >( context );
-			const std::int32_t index  = client.menus( ).m_cm_finish.view( ).m_index;
-			open_chamber_list( client, client.menus( ).m_cm_finish.take_watch_list( ),
-			                   index >= 0 ? cm_maps[ index ].m_file : nullptr );
-		}
-
-		// a fullgame run's demos from the board: its maps, splits and jumps. 0
-		// when the demo that plays isn't one of them.
-		std::size_t fullgame_run_demos( void* context, boards::list_demo_t* demos, std::size_t capacity,
-		                                std::size_t& current ) {
-			const auto&                     client = *static_cast< const Client* >( context );
-			const boards::DemoWatch&        watch  = client.menus( ).m_fullgame_menu.watch( );
-			const fullgame::Timer&          timer  = client.run( ).m_fullgame;
-			const fullgame::watch_bounds_t& bounds = timer.watched_bounds( );
-			if( !watch.waiting( ) || !timer.watching( ) || watch.list_size( ) != bounds.m_times.size( ) )
-				return 0;
-
-			const std::size_t count = std::min( capacity, bounds.m_times.size( ) );
-			for( std::size_t demo = 0; demo < count; ++demo ) {
-				fullgame::map_split_name( bounds.m_times[ demo ].m_map.c_str( ), demos[ demo ].m_map,
-				                          sizeof( demos[ demo ].m_map ) );
-				demos[ demo ].m_ticks = bounds.m_times[ demo ].m_ticks;
-				demos[ demo ].m_split = timer.watched_split( demo );
-			}
-
-			current = watch.list_index( );
-			return count;
-		}
+		template < auto function >
+		constexpr auto start_callback = demos_callback< &DemosPart::m_demo_start, function >;
 
 		bool open_folder( void*, const char* folder ) {
 			return os::open_folder( folder );
 		}
 	}
 
+	// -- back from a demo --
+
 	void DemosPart::install_watch( ) {
-		m_cm_watch.install( { &m_client->events( ), member_callback< &Client::demos, &DemosPart::play_demo >,
-		                      &back_from_demo, m_client,
-		                      member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::demo_ends > } );
+		boards::DemoWatch::sources_t sources{ };
+		sources.m_context   = m_client;
+		sources.m_events    = &m_client->events( );
+		sources.m_play      = demos_callback< &DemosPart::play_demo >;
+		sources.m_back      = demos_callback< &DemosPart::return_from_demo >;
+		sources.m_demo_ends = engine_callback< &EngineBridge::demo_ends >;
+
+		m_cm_watch.install( sources );
 	}
+
+	// the browser again, or the list of the session whose finish panel played the demo.
+	void DemosPart::return_from_demo( ) {
+		cm::CmFinishScreen& finish = m_client->menus( ).m_cm_finish;
+
+		// the chamber the panel showed; none when it wasn't an official one.
+		const std::int32_t index = finish.view( ).m_index;
+		const char*        map   = index >= 0 ? cm_maps[ index ].m_file : nullptr;
+
+		open_chamber_list( finish.take_watch_list( ), map );
+	}
+
+	void DemosPart::open_chamber_list( cm::chamber_list_t list, const char* map ) {
+		// a session from the Practice screen goes back to its chamber there.
+		if( list == cm::chamber_list_t::practice && m_client->menus( ).m_practice.open_at( map ) )
+			return;
+
+		// any other goes to the browser.
+		m_client->menus( ).m_cm.open( );
+	}
+
+	// -- the playback controls --
 
 	void DemosPart::install_playback( ) {
-		// the controls show over any demo.
-		boards::PlaybackControls::sources_t playback_sources{ };
-		playback_sources.m_ui      = &m_client->ui( );
-		playback_sources.m_events  = &m_client->events( );
-		playback_sources.m_hud     = m_client->feature_available( feature_t::hud ) ? &m_client->hud( ).m_hud.registry( )
-		                                                                           : nullptr;
-		playback_sources.m_context = m_client;
-		playback_sources.m_command = member_callback< &Client::run_command >;
+		const bool installed = m_playback.install( playback_sources( ) );
 
-		// they wait for a demo's start to be aligned, and open at its tick.
-		playback_sources.m_starting =
-		    member_callback< &Client::demos, &DemosPart::m_demo_start, &demos::DemoStart::starting >;
-		playback_sources.m_demo_tick =
-		    member_callback< &Client::demos, &DemosPart::m_demo_start_engine, &demos::EngineStartFix::playback_tick >;
-		playback_sources.m_seek_parity =
-		    member_callback< &Client::demos, &DemosPart::m_demo_start, &demos::DemoStart::seek_parity >;
-		playback_sources.m_jumping =
-		    member_callback< &Client::demos, &DemosPart::m_demo_start, &demos::DemoStart::jump >;
-		playback_sources.m_other_side =
-		    member_callback< &Client::menus, &MenusPart::m_boards, &boards::Boards::other_side >;
-		playback_sources.m_switch_side =
-		    member_callback< &Client::menus, &MenusPart::m_boards, &boards::Boards::switch_side >;
-		playback_sources.m_boards_revision =
-		    member_callback< &Client::menus, &MenusPart::m_boards, &boards::Boards::revision >;
-		playback_sources.m_demo_ends = member_callback< &Client::game, &GamePart::m_engine, &EngineBridge::demo_ends >;
-
-		playback_sources.m_list      = &fullgame_run_demos;
-		playback_sources.m_list_play = member_callback< &Client::menus, &MenusPart::m_fullgame_menu,
-		                                                &fullgame::FullgameScreen::watch, &boards::DemoWatch::jump >;
-
-		m_client->require( m_playback.install( playback_sources ),
-		                   "the playback controls couldn't start: the UI refused their document or data" );
+		m_client->require( installed, "the playback controls couldn't start: the UI refused their document or data" );
 	}
 
-	void DemosPart::install_screen( ) {
-		// the Demos screen lists the demo index; Play goes through the
-		// bridge's play_demo (an absolute path into user data) with the
-		// playback controls, Delete through Demos, which forgets the row
-		// and removes the file on its worker, and Open folder through the
-		// system's file manager.
-		demos::DemosScreen::sources_t demos_sources{ };
-		demos_sources.m_ui      = &m_client->ui( );
-		demos_sources.m_store   = &m_client->store( );
-		demos_sources.m_events  = &m_client->events( );
-		demos_sources.m_folder  = m_demo_folder.c_str( );
-		demos_sources.m_actions = { member_callback< &Client::demos, &DemosPart::play_demo >,
-		                            member_callback< &Client::demos, &DemosPart::m_demos, &demos::Demos::delete_demo >,
-		                            &open_folder, m_client };
-		m_client->require( m_demos_screen.install( demos_sources ),
-		                   "the Demos screen couldn't start: the UI refused its document or data" );
+	boards::PlaybackControls::sources_t DemosPart::playback_sources( ) {
+		const bool hud_on = m_client->feature_available( feature_t::hud );
+
+		boards::PlaybackControls::sources_t sources{ };
+		sources.m_context = m_client;
+
+		// where they show, over any demo.
+		sources.m_ui      = &m_client->ui( );
+		sources.m_events  = &m_client->events( );
+		sources.m_hud     = hud_on ? &m_client->hud( ).m_hud.registry( ) : nullptr;
+		sources.m_command = member_callback< &Client::run_command >;
+
+		// they wait until a demo's start is aligned, and open at its tick.
+		sources.m_starting    = start_callback< &demos::DemoStart::starting >;
+		sources.m_seek_parity = start_callback< &demos::DemoStart::seek_parity >;
+		sources.m_jumping     = start_callback< &demos::DemoStart::jump >;
+		sources.m_demo_tick = demos_callback< &DemosPart::m_demo_start_engine, &demos::EngineStartFix::playback_tick >;
+		sources.m_demo_ends = engine_callback< &EngineBridge::demo_ends >;
+
+		// a coop run has a demo from each side.
+		sources.m_other_side      = boards_callback< &boards::Boards::other_side >;
+		sources.m_switch_side     = boards_callback< &boards::Boards::switch_side >;
+		sources.m_boards_revision = boards_callback< &boards::Boards::revision >;
+
+		// a fullgame run has one for each map.
+		sources.m_list      = demos_callback< &DemosPart::fullgame_run_demos >;
+		sources.m_list_play = member_callback< &Client::menus, &MenusPart::m_fullgame_menu,
+		                                       &fullgame::FullgameScreen::watch, &boards::DemoWatch::jump >;
+
+		return sources;
 	}
 
-	// the controls learn the demo's title and length before it plays, and
-	// the timer a challenge mode demo's run once its start is
-	// aligned.
-	bool DemosPart::play_demo( const char* path, const char* title ) {
-		m_playback.set_demo( path, title );
-		const std::string file   = demos::even_demo( path, m_client->user_data( ) + "/demo_cache" );
-		const bool        played = m_client->game( ).m_engine.play_demo( file.c_str( ) );
-		if( played ) {
-			m_demo_start.play( path );
-			m_demo_values.read( file );
+	// the maps, times and splits of the fullgame run that plays; 0 when none does.
+	std::size_t DemosPart::fullgame_run_demos( boards::list_demo_t* list, std::size_t capacity, std::size_t& current ) {
+		const boards::DemoWatch&        watch  = m_client->menus( ).m_fullgame_menu.watch( );
+		const fullgame::Timer&          timer  = m_client->run( ).m_fullgame;
+		const fullgame::watch_bounds_t& bounds = timer.watched_bounds( );
+
+		// does a run play, and does the timer follow it?
+		if( !watch.waiting( ) || !timer.watching( ) )
+			return 0;
+
+		// the timer has to follow this very list.
+		if( watch.list_size( ) != bounds.m_times.size( ) )
+			return 0;
+
+		// one entry for each demo.
+		const std::size_t count = std::min( capacity, bounds.m_times.size( ) );
+
+		for( std::size_t index = 0; index < count; ++index ) {
+			const auto&          time = bounds.m_times[ index ];
+			boards::list_demo_t& demo = list[ index ];
+
+			fullgame::map_split_name( time.m_map.c_str( ), demo.m_map, sizeof( demo.m_map ) );
+			demo.m_ticks = time.m_ticks;
+			demo.m_split = timer.watched_split( index );
 		}
 
-		return played;
+		current = watch.list_index( );
+		return count;
 	}
 
-	// the newest PB demo of a chamber in the demo index.
+	// -- the Demos screen --
+
+	void DemosPart::install_screen( ) {
+		demos::DemosScreen::sources_t sources{ };
+
+		// what it lists.
+		sources.m_ui     = &m_client->ui( );
+		sources.m_store  = &m_client->store( );
+		sources.m_events = &m_client->events( );
+		sources.m_folder = m_demo_folder.c_str( );
+
+		// its buttons.
+		sources.m_actions.m_context     = m_client;
+		sources.m_actions.m_play        = demos_callback< &DemosPart::play_demo >;
+		sources.m_actions.m_delete      = demos_callback< &DemosPart::m_demos, &demos::Demos::delete_demo >;
+		sources.m_actions.m_open_folder = &open_folder;
+
+		const bool installed = m_demos_screen.install( sources );
+
+		m_client->require( installed, "the Demos screen couldn't start: the UI refused its document or data" );
+	}
+
+	// -- playing a demo --
+
+	bool DemosPart::play_demo( const char* path, const char* title ) {
+		// the controls learn the title and the length before it plays.
+		m_playback.set_demo( path, title );
+
+		// a coop demo plays from an evened-out copy (demos/demo_timing.h).
+		const std::string file = demos::even_demo( path, m_client->user_data( ) + "/demo_cache" );
+
+		if( !m_client->game( ).m_engine.play_demo( file.c_str( ) ) )
+			return false;
+
+		// the timer follows a challenge mode demo's run once its start is aligned.
+		m_demo_start.play( path );
+		m_demo_values.read( file );
+
+		return true;
+	}
+
+	// the same run from the partner's side, on from the same moment. the controls,
+	// the timer and the browser behind them stay with the run.
+	bool DemosPart::switch_demo( const char* path, const char* title ) {
+		// where is this moment in the other demo?
+		std::vector< demos::server_tick_t > ticks;
+		demos::read_server_ticks_file( path, ticks );
+
+		const std::int32_t tick = demos::demo_tick_at( ticks, m_client->game_state( ).m_tick );
+
+		if( tick < 0 )
+			return false;
+
+		// play it.
+		const std::string file = demos::even_demo( path, m_client->user_data( ) + "/demo_cache" );
+
+		if( !m_client->game( ).m_engine.play_demo( file.c_str( ) ) )
+			return false;
+
+		// the watch goes on, from that moment.
+		m_demo_values.read( file );
+		m_cm_watch.keep( );
+		m_playback.switch_demo( path, title, tick );
+
+		return true;
+	}
+
+	// -- the PB demos on this computer --
+
+	// a chamber's newest one.
 	bool DemosPart::local_pb( const char* map, demo_t& pb ) const {
 		std::vector< demo_t > found( 64 );
 		const std::size_t     count = m_client->store( ).demos( map, found.data( ), found.size( ) );
+
 		for( std::size_t index = 0; index < count; ++index ) {
-			// a fullgame run's PB demos (in their run's folder) are no chamber's.
-			if( found[ index ].m_pb && !std::strchr( found[ index ].m_file, '/' ) ) {
-				pb = found[ index ];
-				return true;
-			}
+			const demo_t& demo = found[ index ];
+
+			// a fullgame run's demos are in their run's folder, and no chamber's.
+			const bool in_folder = std::strchr( demo.m_file, '/' ) != nullptr;
+
+			if( !demo.m_pb || in_folder )
+				continue;
+
+			pb = demo;
+			return true;
 		}
 
 		return false;
@@ -158,34 +229,23 @@ namespace p2sr {
 
 	bool DemosPart::play_local_pb( const char* map ) {
 		demo_t demo{ };
+
 		if( !local_pb( map, demo ) )
 			return false;
 
-		char            time[ 24 ];
-		char            title[ 128 ];
+		// the chamber's name, or the map's when it is no chamber.
 		const cm_map_t* chamber = find_cm_map( map );
+		const char*     name    = chamber ? chamber->m_name : map;
+
+		char time[ 24 ];
 		timer::format_time( demo.m_ticks, time, sizeof( time ) );
-		std::snprintf( title, sizeof( title ), "%s \xC2\xB7 your PB on this computer \xC2\xB7 %s",
-		               chamber ? chamber->m_name : map, time );
-		return m_cm_watch.play( ( m_demo_folder + "/" + demo.m_file ).c_str( ), title );
-	}
 
-	// the same run from its coop partner's side, on from the same moment: the
-	// controls, the timer and the browser behind them stay with the run.
-	bool DemosPart::switch_demo( const char* path, const char* title ) {
-		std::vector< demos::server_tick_t > ticks;
-		demos::read_server_ticks_file( path, ticks );
-		const std::int32_t tick = demos::demo_tick_at( ticks, m_client->game_state( ).m_tick );
-		if( tick < 0 )
-			return false;
+		// the title on the playback controls.
+		char title[ 128 ];
+		std::snprintf( title, sizeof( title ), "%s \xC2\xB7 your PB on this computer \xC2\xB7 %s", name, time );
 
-		const std::string file = demos::even_demo( path, m_client->user_data( ) + "/demo_cache" );
-		if( !m_client->game( ).m_engine.play_demo( file.c_str( ) ) )
-			return false;
+		const std::string path = m_demo_folder + "/" + demo.m_file;
 
-		m_demo_values.read( file );
-		m_cm_watch.keep( );
-		m_playback.switch_demo( path, title, tick );
-		return true;
+		return m_cm_watch.play( path.c_str( ), title );
 	}
 }

@@ -53,6 +53,7 @@ namespace p2sr {
 		timer::timer_sources_t sources{ };
 		sources.m_context = m_client;
 
+		// what it follows, and where it records attempts.
 		sources.m_events   = &m_client->events( );
 		sources.m_store    = &m_client->store( );
 		sources.m_config   = &m_client->config( );
@@ -64,6 +65,7 @@ namespace p2sr {
 		sources.m_view_board_run = boards_callback< &boards::Boards::view_run >;
 		sources.m_board_revision = boards_callback< &boards::Boards::runs_revision >;
 
+		// an attempt counts only while the run badge is legal.
 		sources.m_not_legal = run_callback< &RunPart::not_legal >;
 
 		return sources;
@@ -75,6 +77,7 @@ namespace p2sr {
 		if( !m_run_mode.installed( ) )
 			return 1u << static_cast< std::uint32_t >( run_mode::reason_t::game_unknown );
 
+		// some of the badge's reasons only inform.
 		return run_mode::counting_reasons( m_run_mode.badge( ).m_reasons );
 	}
 
@@ -87,6 +90,7 @@ namespace p2sr {
 		if( !LeaderboardGuard::supported( ) )
 			return;
 
+		// the guard asks before each upload.
 		LeaderboardGuard::sources_t sources{ };
 		sources.m_context = m_client;
 		sources.m_events  = &m_client->events( );
@@ -101,6 +105,7 @@ namespace p2sr {
 	}
 
 	void RunPart::guard_failed( const char* why ) {
+		// p2sr_status lists it with the other problems.
 		const std::string problem = std::string{ "leaderboard guard: " } + why;
 
 		m_client->require( false, problem.c_str( ) );
@@ -126,6 +131,7 @@ namespace p2sr {
 	restart::restart_sources_t RunPart::restart_sources( ) {
 		restart::restart_sources_t sources{ };
 
+		// what it reads, and the two timers it restarts.
 		sources.m_events   = &m_client->events( );
 		sources.m_config   = &m_client->config( );
 		sources.m_state    = &m_client->game_state( );
@@ -133,9 +139,11 @@ namespace p2sr {
 		sources.m_fullgame = &m_fullgame;
 		sources.m_reset    = reset_actions( );
 
+		// it restarts through the console.
 		sources.m_run         = member_callback< &Client::run_command >;
 		sources.m_run_context = m_client;
 
+		// in practice any level restarts.
 		sources.m_mode         = member_callback< &Client::mode >;
 		sources.m_mode_context = m_client;
 
@@ -143,6 +151,7 @@ namespace p2sr {
 		sources.m_ask_host    = link_callback< &coop::Link::request_restart >;
 		sources.m_ask_context = m_client;
 
+		// where it says why it can't.
 		sources.m_print         = &console_print_line;
 		sources.m_toast         = &show_toast< toast_t::info >;
 		sources.m_toast_context = m_client;
@@ -156,6 +165,7 @@ namespace p2sr {
 		restart::reset_actions_t actions{ };
 		actions.m_context = m_client;
 
+		// where the run starts again.
 		actions.m_load    = run_callback< &RunPart::load_run_save >;
 		actions.m_start   = run_callback< &RunPart::start_run_map >;
 		actions.m_partner = engine_callback< &EngineBridge::coop_partner >;
@@ -175,16 +185,19 @@ namespace p2sr {
 	}
 
 	bool RunPart::load_run_save( const char* save ) {
+		// the save is in the client folder's saves/.
 		const std::filesystem::path folder = std::filesystem::u8path( Client::run_saves_folder( ) );
 		const std::filesystem::path file   = folder / ( std::string{ save } + ".sav" );
 
 		std::error_code error;
 
+		// is it there?
 		if( !std::filesystem::is_regular_file( file, error ) )
 			return false;
 
 		char command[ 96 ];
 
+		// load it out of challenge mode.
 		if( !fullgame::load_line( save, command, sizeof( command ) ) )
 			return false;
 
@@ -198,6 +211,7 @@ namespace p2sr {
 	// -- the ghost --
 
 	void RunPart::install_ghost( ) {
+		// without the timer there is no attempt to race.
 		if( !m_client->feature_available( feature_t::cm_timer ) ) {
 			m_client->require( feature_t::pb_ghost, false,
 			                   "pb_ghost unavailable: it needs the CM timer, which couldn't start" );
@@ -217,11 +231,13 @@ namespace p2sr {
 		ghost::ghost_sources_t sources{ };
 		sources.m_context = m_client;
 
+		// what it follows, and where it draws.
 		sources.m_events    = &m_client->events( );
 		sources.m_timer     = &m_timer;
 		sources.m_user_data = m_client->user_data( ).c_str( );
 		sources.m_draw      = game.m_screen_lines ? &game.m_engine.world_draw( ) : nullptr;
 
+		// the player it stands beside, and the model it wears.
 		sources.m_robot = engine_callback< &EngineBridge::robot >;
 		sources.m_model = engine_callback< &EngineBridge::show_ghost_model >;
 
@@ -287,21 +303,26 @@ namespace p2sr {
 	void RunPart::install_fullgame( ) {
 		fullgame::fullgame_sources_t sources{ };
 
+		// what it follows, and where it records runs.
 		sources.m_events = &m_client->events( );
 		sources.m_store  = &m_client->store( );
 		sources.m_config = &m_client->config( );
 
+		// what a chapter run starts with.
 		sources.m_give_setup   = run_callback< &RunPart::give_chapter_setup >;
 		sources.m_give_context = m_client;
 
+		// a run counts the same way as an attempt.
 		sources.m_not_legal         = run_callback< &RunPart::not_legal >;
 		sources.m_not_legal_context = m_client;
 
+		// the autosplitter row.
 		const bool installed = m_fullgame.install( sources );
 
 		m_client->require( feature_t::autosplitter, installed,
 		                   "autosplitter couldn't start: no room for its event listeners" );
 
+		// the load_removal row needs that one.
 		const bool timed = m_client->feature_available( feature_t::autosplitter );
 
 		m_client->require( feature_t::load_removal, timed,
@@ -326,11 +347,13 @@ namespace p2sr {
 		run_mode::RunMode::sources_t sources{ };
 		sources.m_context = m_client;
 
+		// what it reads, and what it tells.
 		sources.m_events   = &m_client->events( );
 		sources.m_engine   = &m_client->game( ).m_engine;
 		sources.m_set_mode = member_callback< &Client::set_mode >;
 		sources.m_badge    = run_callback< &RunPart::show_badge >;
 
+		// without it the badge still shows, but knows less.
 		const bool installed = m_run_mode.install( sources );
 
 		m_client->require(
@@ -344,8 +367,10 @@ namespace p2sr {
 	void RunPart::show_badge( const run_mode::badge_t& badge ) {
 		MenusPart& menus = m_client->menus( );
 
+		// the chip on the HUD.
 		m_client->hud( ).m_hud.set_badge( badge.m_text, badge.m_level );
 
+		// the tag on each screen.
 		menus.m_menu.set_badge( badge );
 		menus.m_cm.set_badge( badge );
 		menus.m_fullgame_menu.set_badge( badge );
@@ -354,6 +379,7 @@ namespace p2sr {
 		menus.m_pause.set_badge( badge );
 		m_client->loading( ).m_loading.set_badge( badge );
 
+		// and the pre-run check, which lists the same reasons.
 		menus.m_preflight.refresh( );
 	}
 
@@ -373,8 +399,9 @@ namespace p2sr {
 		LoadingPart& loading = m_client->loading( );
 		loading.offer_restart( );
 
-		const bool resumes = !loading.m_resumed || m_client->events( ).add_listener< frame_event_t >(
-		                                               &LoadingPart::resume_frame, m_client );
+		// a restarted game goes back to where the player was.
+		const bool resumes = !loading.m_resumed ||
+		                     m_client->events( ).add_listener< frame_event_t >( &LoadingPart::resume_frame, m_client );
 
 		m_client->require( resumes, "the restart can't go back where you were: no room for its frame listener" );
 
@@ -399,16 +426,18 @@ namespace p2sr {
 		if( !finish_shows( ) )
 			return;
 
+		// each split's coop players.
 		finish_players_t players{ };
 		split_players( players );
 
+		// turn the attempt into what the panel shows.
 		cm::finish_view_t view{ };
 		cm::build_finish( finish_input( players ), view );
 
 		// the attempt's demo was filed at the game's finish, just before this.
-		const std::string demo      = m_client->demos( ).m_demos.finished_demo( );
-		const bool        can_watch = !demo.empty( );
+		const bool can_watch = !m_client->demos( ).m_demos.finished_demo( ).empty( );
 
+		// say it in the console, then show it.
 		console_detail( "[p2sr] run finished: %s %s, %s; %s%s%s\n", view.m_name, view.m_time, view.m_status,
 		                view.m_boards, view.m_partner_waited ? "; recorded partner waited " : "", view.m_partner_wait );
 
@@ -424,6 +453,7 @@ namespace p2sr {
 		if( m_client->game_state( ).m_demo_playback )
 			return false;
 
+		// the timer may have ended the attempt another way.
 		return m_timer.state( ) == timer::timer_state_t::finished;
 	}
 
@@ -436,6 +466,7 @@ namespace p2sr {
 	}
 
 	cm::finish_input_t RunPart::finish_input( const finish_players_t& players ) {
+		// where the facts come from.
 		const game_state_t& state   = m_client->game_state( );
 		boards::Boards&     boards  = m_client->menus( ).m_boards;
 		CoopPart&           coop    = m_client->coop( );
@@ -449,6 +480,7 @@ namespace p2sr {
 		input.m_previous_pb = m_timer.pb_ticks( );
 		input.m_saved       = m_timer.saved( );
 
+		// its splits.
 		input.m_splits      = m_timer.checkpoints( );
 		input.m_split_count = m_timer.checkpoint_count( );
 		input.m_players     = players.data( );
@@ -460,6 +492,7 @@ namespace p2sr {
 		input.m_cheat_session = state.m_server_visible && coop.m_match_lobby.cheat_marked( );
 		input.m_guarded       = m_leaderboard_guard.hooked( );
 
+		// its place on the board.
 		const bool boards_on = m_client->feature_available( feature_t::leaderboards );
 		input.m_board_known  = boards_on && boards.lookup( input.m_map, input.m_board );
 
