@@ -8,7 +8,7 @@
 
 // the mouse's raw input on a thread of its own, so a 4000 Hz mouse doesn't cost the game thread
 // thousands of messages a second (docs/re/raw_mouse.md). the decoding is plain code, so its tests
-// run on every OS; the thread is Windows only (raw_input_windows.cpp) and never starts on Linux.
+// run on every OS; each OS has a thread of its own (raw_input_windows.cpp, raw_input_linux.cpp).
 namespace p2sr::os {
 
 	// the parts of RAWINPUT the decoding reads, by the Windows SDK's values
@@ -97,6 +97,29 @@ namespace p2sr::os {
 		}
 
 		return index;
+	}
+
+	// how far one of XInput 2's raw motion reports moved the mouse.
+	struct raw_motion_t {
+		std::int32_t m_x;
+		std::int32_t m_y;
+	};
+
+	// reads such a report as SDL does: its first two axes, in whole counts. values holds one number for each bit
+	// set in mask, in the bits' order.
+	inline raw_motion_t read_raw_motion( const std::uint8_t* mask, int mask_size, const double* values ) noexcept {
+		const bool x = mask_size > 0 && ( mask[ 0 ] & 1 ) != 0;
+		const bool y = mask_size > 0 && ( mask[ 0 ] & 2 ) != 0;
+
+		raw_motion_t moved{ };
+
+		if( x )
+			moved.m_x = static_cast< std::int32_t >( values[ 0 ] );
+
+		if( y )
+			moved.m_y = static_cast< std::int32_t >( values[ x ? 1 : 0 ] );
+
+		return moved;
 	}
 
 	// the summed deltas, x and y packed in one word so a reader takes both
@@ -318,9 +341,9 @@ namespace p2sr::os {
 		std::int32_t  m_last_y{ };
 	};
 
-	// the thread that owns the mouse's raw input (docs/re/raw_mouse.md); on Linux start fails.
-	// the reports go to its own window and their deltas to the RawMouseDeltas it was given
-	// while the game is in front; button and wheel messages it posts itself (LegacyMouse).
+	// the thread that owns the mouse's raw input (docs/re/raw_mouse.md). the deltas go to the RawMouseDeltas it was
+	// given. on Windows it posts the button and wheel messages itself (LegacyMouse); on Linux SDL keeps those, and
+	// the thread takes only the motion.
 	class RawInputThread {
 	public:
 		RawInputThread( );
@@ -328,9 +351,8 @@ namespace p2sr::os {
 		RawInputThread( const RawInputThread& )            = delete;
 		RawInputThread& operator=( const RawInputThread& ) = delete;
 
-		// start the thread for the game's window and wait until it holds the
-		// mouse; false, changing nothing, when it can't (why says what).
-		// game thread.
+		// start the thread for the game's window (Linux: its SDL_Window); on Windows it holds the
+		// mouse from then on. false, changing nothing, when it can't (problem says why). game thread.
 		bool start( void* game_window, RawMouseDeltas* deltas );
 
 		// give the mouse's raw input back as the game registered it, then end
@@ -341,11 +363,12 @@ namespace p2sr::os {
 		bool running( ) const noexcept;
 
 		// whether the game holds the mouse for mouse look: in a level, the
-		// cursor hidden and m_rawinput 1. any thread; the thread acts on a
-		// change.
+		// cursor hidden and m_rawinput 1. told at every read of the input; the
+		// thread acts on a change. game thread.
 		void set_game_capture( bool captured ) noexcept;
 
-		// the game's window gets no legacy mouse messages from Windows now.
+		// the game's window gets no legacy mouse messages from Windows now; on
+		// Linux, SDL no longer hears the mouse's motion.
 		bool legacy_off( ) const noexcept;
 
 		// reports read since start.
@@ -357,17 +380,11 @@ namespace p2sr::os {
 		// why the last start failed, or null.
 		const char* problem( ) const noexcept;
 
-		// what the game had registered for the mouse when the thread started:
-		// whether there was anything, and its flags.
-		bool          game_registered( ) const noexcept;
-		std::uint32_t game_flags( ) const noexcept;
+		// how the mouse is shared with the game now, for p2sr_feature.
+		void describe( char* out, std::size_t size ) const noexcept;
 
-		// the thread found the mouse's registration taken back (the game
-		// attached its window again) and registered it to itself again.
-		std::uint64_t reclaims( ) const noexcept;
-
-		// ask the thread to check its registration and take it back if the
-		// game re-registered the mouse. any thread.
+		// Windows: ask the thread to check its registration and take it back if
+		// the game re-registered the mouse. any thread.
 		void reclaim( ) noexcept;
 
 	private:
@@ -375,4 +392,9 @@ namespace p2sr::os {
 
 		std::unique_ptr< impl_t > m_impl;
 	};
+
+	// Linux: the game's window while it has the keyboard's focus, or null, and whether SDL holds the mouse for it:
+	// the launcher asks for that while the game holds the mouse and m_rawinput is 1. always null on Windows, where the
+	// input system knows both. game thread.
+	void* focused_sdl_window( bool& holds_mouse ) noexcept;
 }
