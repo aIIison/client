@@ -8,8 +8,8 @@
 // instead of only once a map loads (docs/re/steam_user.md).
 namespace p2sr {
 
-	// an id from GetSteamID as the boards know it: the account id over the individual account base, the same value as the
-	// local player's info gives (steam_id_from_player_info). 0 for anything but an individual account in the public
+	// an id from GetSteamID as the boards know it: the account id over the individual account base, the same value as
+	// the local player's info gives (steam_id_from_player_info). 0 for anything but an individual account in the public
 	// universe with an account id.
 	std::uint64_t individual_steam_id( std::uint64_t raw ) noexcept;
 
@@ -25,8 +25,8 @@ namespace p2sr {
 
 		using fallback_fn_t = std::uint64_t ( * )( const void* context );
 
-		// takes the exports of the loaded module with this file name. false when it isn't loaded or lacks either export,
-		// and steam_id( ) stays 0.
+		// takes the exports of the loaded module with this file name. false when it isn't loaded or lacks either
+		// export, and steam_id( ) stays 0.
 		bool connect( const char* module ) noexcept;
 
 		// the two functions directly; tests pass their own.

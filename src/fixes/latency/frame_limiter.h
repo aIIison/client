@@ -134,8 +134,8 @@ namespace p2sr {
 			return m_timing;
 		}
 
-		// for p2sr_feature: frames held by the wait, and by the pacing or the driver's own wait, the wait's spin margin and the pacing's
-		// interval.
+		// for p2sr_feature: frames held by the wait, and by the pacing or the driver's own wait, the wait's spin margin
+		// and the pacing's interval.
 		std::uint64_t waits( ) const noexcept {
 			return m_waits.load( std::memory_order_relaxed );
 		}

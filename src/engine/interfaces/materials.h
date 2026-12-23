@@ -9,8 +9,8 @@
 
 namespace p2sr::sdk {
 
-	// a material's parameter. its integer value is a plain field, the one CMaterial::GetMaterialVarFlag tests on the $flags
-	// var.
+	// a material's parameter. its integer value is a plain field, the one CMaterial::GetMaterialVarFlag tests on the
+	// $flags var.
 	class IMaterialVar final {
 	public:
 		static constexpr std::size_t int_value_offset{ 8 };
@@ -99,8 +99,8 @@ namespace p2sr::sdk {
 			return call_virtual< ICallQueue* >( this, get_call_queue_slot );
 		}
 
-		// whether GetCallQueue is safe to call: the slot's function in module, the material system, is one of the getters it
-		// should be.
+		// whether GetCallQueue is safe to call: the slot's function in module, the material system, is one of the
+		// getters it should be.
 		bool CallQueueKnown( const Module& module ) const {
 			const Address function = method( get_call_queue_slot );
 

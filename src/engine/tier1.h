@@ -31,8 +31,8 @@ namespace p2sr {
 
 	static_assert( sizeof( CUtlVector< int > ) == 0x14, "CUtlVector ABI changed" );
 
-	// one list node: the element, then the previous and next indices. a free node points at itself through m_Previous and
-	// at the next free one through m_Next.
+	// one list node: the element, then the previous and next indices. a free node points at itself through m_Previous
+	// and at the next free one through m_Next.
 	template < typename element_t >
 	struct UtlLinkedListElem_t {
 		element_t     m_Element;

@@ -137,8 +137,8 @@ namespace p2sr {
 		if( on == m_reads_files )
 			return;
 
-		// the flag comes off, and goes back as it was. a cache the game had to build itself looks at the files already and
-		// never had it.
+		// the flag comes off, and goes back as it was. a cache the game had to build itself looks at the files already
+		// and never had it.
 		constexpr std::uint8_t never_checks{ sdk::sound_header_cache_t::never_checks_files };
 
 		if( on )
@@ -170,9 +170,9 @@ namespace p2sr {
 
 		std::sort( files.begin( ), files.end( ), std::less< void* >{ } );
 
-		// their entries get a size no file has and count as not compared yet, so the engine's next lookup reads the header,
-		// also of a file as long as the one before. the engine never takes an entry out, so every node up to the count is
-		// one.
+		// their entries get a size no file has and count as not compared yet, so the engine's next lookup reads the
+		// header, also of a file as long as the one before. the engine never takes an entry out, so every node up to
+		// the count is one.
 		auto& entries = cache->m_entries;
 
 		for( std::size_t index = 0; entries.m_pMemory && index < entries.m_NumElements; ++index ) {
@@ -272,8 +272,8 @@ namespace p2sr {
 
 		drop_sources( targets );
 
-		// as the purge ends: the wave data cache lets go of every unlocked entry, among them the data of the sources just
-		// deleted.
+		// as the purge ends: the wave data cache lets go of every unlocked entry, among them the data of the sources
+		// just deleted.
 		bool dropped{ };
 
 		for( const target_t& target : targets )

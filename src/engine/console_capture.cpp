@@ -15,8 +15,8 @@ namespace p2sr {
 			return character == ' ' || character == '\t';
 		}
 
-		// the game's completion function of the command named name; null for a variable, and for a command without one or
-		// with a callback interface in its place.
+		// the game's completion function of the command named name; null for a variable, and for a command without one
+		// or with a callback interface in its place.
 		ConCommand::FnCommandCompletionCallback completion_of( sdk::ICvar* cvar, const char* name ) {
 			if( cvar->FindVar( name ) )
 				return nullptr;

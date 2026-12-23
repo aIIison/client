@@ -233,10 +233,10 @@ namespace p2sr {
 		m_unknown.clear( );
 
 		for( const kept_line_t& kept : lines ) {
-			const std::string& name  = kept.m_line.m_name;
-			const bool         known = std::any_of( m_entries.begin( ), m_entries.end( ),
-			                                        [ & ]( const entry_t& entry ) { return name == entry.m_info.m_name; } );
-			if( !known )
+			const std::string& name = kept.m_line.m_name;
+
+			const auto has_name = [ & ]( const entry_t& entry ) { return name == entry.m_info.m_name; };
+			if( std::none_of( m_entries.begin( ), m_entries.end( ), has_name ) )
 				m_unknown.push_back( kept );
 		}
 

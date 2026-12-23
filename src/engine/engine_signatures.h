@@ -114,8 +114,8 @@ namespace p2sr::game {
 		// known on this OS.
 		std::size_t demo_recorder_record_custom_data_slot{ };
 
-		// the demo player (docs/re/demo_playback.md, "Starting a demo aligned"). 0 or null: not known on this OS, and demos
-		// start as they are.
+		// the demo player (docs/re/demo_playback.md, "Starting a demo aligned"). 0 or null: not known on this OS, and
+		// demos start as they are.
 		//
 		// CClientState::Disconnect stops it too, and the operand at this xref is the address of its pointer.
 		std::ptrdiff_t xref_client_state_disconnect_demo_player{ };
@@ -147,12 +147,12 @@ namespace p2sr::game {
 		// without asking.
 		const char* crosshair_should_draw{ };
 
-		// the call site in the fade-out screen where the game's own front end starts a single-player map, challenge mode
-		// runs included.
+		// the call site in the fade-out screen where the game's own front end starts a single-player map, challenge
+		// mode runs included.
 		const char* start_single_player{ };
 
-		// its direct calls: CUIGameData::Get, which returns the singleton, and InitiateSinglePlayerPlay( map, save, play
-		// type ) on it.
+		// its direct calls: CUIGameData::Get, which returns the singleton, and InitiateSinglePlayerPlay( map, save,
+		// play type ) on it.
 		std::ptrdiff_t xref_start_single_player_ui{ };
 		std::ptrdiff_t xref_start_single_player_play{ };
 
@@ -245,8 +245,8 @@ namespace p2sr::game {
 
 		// -- the ghost's player model (docs/re/ghost.md) --
 
-		// the client's temporary models (ITempEnts): the operand at the xref is the global that points to them, and the slot
-		// is SpawnTempModel. null or 0: not known on this OS, and the ghost stays a figure.
+		// the client's temporary models (ITempEnts): the operand at the xref is the global that points to them, and the
+		// slot is SpawnTempModel. null or 0: not known on this OS, and the ghost stays a figure.
 		const char*    temp_models{ };
 		std::ptrdiff_t xref_temp_models_global{ };
 		std::size_t    temp_models_spawn_slot{ };
@@ -319,8 +319,8 @@ namespace p2sr::game {
 		std::ptrdiff_t cvar_command_list{ };
 
 		// the run saves' redirect (docs/re/practice.md): the VFileSystem017 calls the game's save and load make by file
-		// name. OpenEx is what IBaseFileSystem::Open forwards to. slot 0 for it: not known on this OS, and the run saves
-		// stay off.
+		// name. OpenEx is what IBaseFileSystem::Open forwards to. slot 0 for it: not known on this OS, and the run
+		// saves stay off.
 		std::size_t file_system_open_ex_slot{ };
 		std::size_t file_system_remove_file_slot{ };
 		std::size_t file_system_rename_file_slot{ };
@@ -333,8 +333,8 @@ namespace p2sr::game {
 
 		// -- modpacks (docs/re/modpacks.md) --
 
-		// VFileSystem017's AddVPKFile and RemoveVPKFile, which keep the VPK list every relative open searches before any
-		// folder. 0: not known on this OS, and modpacks stay off.
+		// VFileSystem017's AddVPKFile and RemoveVPKFile, which keep the VPK list every relative open searches before
+		// any folder. 0: not known on this OS, and modpacks stay off.
 		std::size_t file_system_add_vpk_file_slot{ };
 		std::size_t file_system_remove_vpk_file_slot{ };
 
@@ -345,10 +345,11 @@ namespace p2sr::game {
 		// VMaterialSystem080's ReloadFilesInList, which reloads the materials and textures whose file a list names.
 		std::size_t material_system_reload_files_slot{ };
 
-		// a texture reloaded in place gets new shader API handles when its size or format changed, and a material's shaders
-		// keep the old ones in the command buffers they built ("A texture's handles"). marking every material changed makes
-		// them build those again at the next draw: four of these walk VMaterialSystem080's materials, and IMaterialInternal's
-		// ReportVarChanged marks one. 0: not known on this OS, and a changed texture isn't reloaded in place.
+		// a texture reloaded in place gets new shader API handles when its size or format changed, and a material's
+		// shaders keep the old ones in the command buffers they built ("A texture's handles"). marking every material
+		// changed makes them build those again at the next draw: four of these walk VMaterialSystem080's materials, and
+		// IMaterialInternal's ReportVarChanged marks one. 0: not known on this OS, and a changed texture isn't reloaded
+		// in place.
 		std::size_t material_system_first_material_slot{ };
 		std::size_t material_system_next_material_slot{ };
 		std::size_t material_system_invalid_material_slot{ };
@@ -382,18 +383,18 @@ namespace p2sr::game {
 		const char*    sound_cache_init{ };
 		std::ptrdiff_t xref_sound_cache_init_cache{ };
 
-		// where audiosourcecache picks the map's or the master header cache (GetInfo). the byte at the xref is the master
-		// one's offset in it.
+		// where audiosourcecache picks the map's or the master header cache (GetInfo). the byte at the xref is the
+		// master one's offset in it.
 		const char*    sound_header_cache{ };
 		std::ptrdiff_t xref_sound_header_cache_master{ };
 
-		// the purge's last step, after the sources are gone: the async wave data cache's flush of every unlocked entry. the
-		// operand is the pointer to the cache.
+		// the purge's last step, after the sources are gone: the async wave data cache's flush of every unlocked entry.
+		// the operand is the pointer to the cache.
 		const char*    sound_wave_cache_flush{ };
 		std::ptrdiff_t xref_sound_wave_cache_flush_cache{ };
 
-		// the module that exports the mutex's lock and unlock: tier0's CThreadMutex::Lock and Unlock on Windows. on Linux
-		// the engine itself locks the pthread_mutex_t at the mutex's start, so they are libc's.
+		// the module that exports the mutex's lock and unlock: tier0's CThreadMutex::Lock and Unlock on Windows. on
+		// Linux the engine itself locks the pthread_mutex_t at the mutex's start, so they are libc's.
 		const char* sound_mutex_module{ };
 		const char* thread_mutex_lock_export{ };
 		const char* thread_mutex_unlock_export{ };
@@ -402,37 +403,38 @@ namespace p2sr::game {
 		std::size_t audio_source_cache_unload_slot{ };
 		std::size_t audio_source_delete_slot{ };
 
-		// IEngineSound's EmitAmbientSound, for the menus' sounds while the game is paused (docs/re/menu_sounds.md "Playing
-		// while paused"); the bridge checks that it is the interface's slot. the direct call at the xref is the engine's
-		// find-or-precache of a sound by name, which returns its CSfxTable. null: not known on this OS, and a menu sound
-		// asked for while paused plays when the game resumes.
+		// IEngineSound's EmitAmbientSound, for the menus' sounds while the game is paused (docs/re/menu_sounds.md
+		// "Playing while paused"); the bridge checks that it is the interface's slot. the direct call at the xref is
+		// the engine's find-or-precache of a sound by name, which returns its CSfxTable. null: not known on this OS,
+		// and a menu sound asked for while paused plays when the game resumes.
 		const char*    emit_ambient_sound{ };
 		std::ptrdiff_t xref_emit_ambient_sound_find{ };
 
-		// while paused the mixer holds every channel but a UI sound's: one whose CSfxTable has sfx_ui_sound set in its byte
-		// at sfx_flags, as the engine's VGUI sound path sets it.
+		// while paused the mixer holds every channel but a UI sound's: one whose CSfxTable has sfx_ui_sound set in its
+		// byte at sfx_flags, as the engine's VGUI sound path sets it.
 		std::ptrdiff_t sfx_flags{ };
 		std::uint8_t   sfx_ui_sound{ };
 
 		// -- dialogue_mute (docs/re/dialogue_mute.md); null: not known on this OS, and the row stays off --
 
-		// the mixer's paint of one channel list (cdecl: the list, the end time as two halves, the list's kind, the sample
-		// rate and its divisor). detoured, to mix the muted groups' channels at no volume. the callers of this and of the
-		// next one hold the mixer's mutex.
+		// the mixer's paint of one channel list (cdecl: the list, the end time as two halves, the list's kind, the
+		// sample rate and its divisor). detoured, to mix the muted groups' channels at no volume. the callers of this
+		// and of the next one hold the mixer's mutex.
 		const char* sound_mix_channels{ };
 		std::size_t sound_mix_channels_prologue{ };
 
-		// the mix groups' duck and layer trigger update (cdecl, no arguments). detoured, so those channels trigger nothing.
+		// the mix groups' duck and layer trigger update (cdecl, no arguments). detoured, so those channels trigger
+		// nothing.
 		const char* sound_duck_update{ };
 		std::size_t sound_duck_update_prologue{ };
 
-		// S_GetMixGroupIndex. its direct call at the xref looks up a mix group's id by name without the warning; -1 when
-		// there is none.
+		// S_GetMixGroupIndex. its direct call at the xref looks up a mix group's id by name without the warning; -1
+		// when there is none.
 		const char*    sound_mixgroup_index{ };
 		std::ptrdiff_t xref_sound_mixgroup_index_find{ };
 
-		// in a channel: its volumes as floats (the targets, then the current ones), its mix groups' ids as ints (-1: none),
-		// and the volume the duck update sums.
+		// in a channel: its volumes as floats (the targets, then the current ones), its mix groups' ids as ints (-1:
+		// none), and the volume the duck update sums.
 		std::ptrdiff_t channel_volumes{ };
 		std::size_t    channel_volume_count{ };
 		std::ptrdiff_t channel_mixgroups{ };
@@ -447,8 +449,8 @@ namespace p2sr::game {
 
 		// -- instant savestates (docs/re/savestates.md) --
 
-		// the game's modules, with a space around each name: a savestate copies their writable sections, and their calls are
-		// the game's. null: not known on this OS, and savestates use the game's own save.
+		// the game's modules, with a space around each name: a savestate copies their writable sections, and their
+		// calls are the game's. null: not known on this OS, and savestates use the game's own save.
 		const char* game_modules{ };
 
 		// Windows: tier0's allocator, CStdMemAlloc by its RTTI name, and the slots of IMemAlloc the arena takes

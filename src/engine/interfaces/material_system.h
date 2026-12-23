@@ -89,9 +89,9 @@ namespace p2sr::material_system {
 		std::ptrdiff_t lock_render_data_index;
 		std::ptrdiff_t lock_render_data_stacks;
 
-		// the engine's two stacks are an array, and it finds a stack at index * size, so the third has to lie right after
-		// them. it overlays render_data_buffer_size bytes there: on MSVC the path buffer, which is only read while the
-		// first render context initialises, on GCC the out-of-memory warning count and unreferenced bytes.
+		// the engine's two stacks are an array, and it finds a stack at index * size, so the third has to lie right
+		// after them. it overlays render_data_buffer_size bytes there: on MSVC the path buffer, which is only read
+		// while the first render context initialises, on GCC the out-of-memory warning count and unreferenced bytes.
 		std::ptrdiff_t third_render_data_stack;
 		std::ptrdiff_t render_data_buffer_size;
 
@@ -99,8 +99,8 @@ namespace p2sr::material_system {
 		// IMaterialSystem::CreateRenderContext( queued ) there. 0: the constructor signature instead.
 		std::size_t vmt_materials_create_context;
 
-		// EndFrame's operands in both builds. the first two are import slots on MSVC; on GCC they are a call and VProf's
-		// flag itself.
+		// EndFrame's operands in both builds. the first two are import slots on MSVC; on GCC they are a call and
+		// VProf's flag itself.
 		operand_t op_in_main_thread;    // tier0's ThreadInMainThread
 		operand_t op_vprof;             // VProf's profile
 		operand_t op_queue_mode;        // mat_queue_mode's global

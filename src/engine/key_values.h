@@ -6,8 +6,8 @@
 // KeyValues, the tree of named values the game's match sessions and their events are made of (docs/re/coop_lobby.md,
 // "KeyValues").
 //
-// the client reads the game's trees in place and never frees one. it builds its own in its own memory for the calls that
-// only read or copy them, and never hands one to a call that would free it.
+// the client reads the game's trees in place and never frees one. it builds its own in its own memory for the calls
+// that only read or copy them, and never hands one to a call that would free it.
 namespace p2sr::sdk {
 
 	// one node, as Portal 2 lays it out (the public SDK's KeyValues fields).
@@ -67,9 +67,9 @@ namespace p2sr::sdk {
 	std::uint64_t key_uint64( const key_symbols_t& symbols, const KeyValues* node, const char* path,
 	                          std::uint64_t fallback = 0 ) noexcept;
 
-	// a tree the client owns, built from KeyValues text ("system { network LIVE } options { action create }"). it is what
-	// KeyValues::FromString would make, every value a string, but in fixed storage that goes with the builder. it is only
-	// passed to calls that read or copy it (docs/re/coop_lobby.md).
+	// a tree the client owns, built from KeyValues text ("system { network LIVE } options { action create }"). it is
+	// what KeyValues::FromString would make, every value a string, but in fixed storage that goes with the builder. it
+	// is only passed to calls that read or copy it (docs/re/coop_lobby.md).
 	class KeyValuesBuilder {
 	public:
 		static constexpr std::size_t max_nodes{ 32 };

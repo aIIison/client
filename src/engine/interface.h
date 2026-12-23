@@ -9,8 +9,8 @@
 
 namespace p2sr::sdk {
 
-	// what every wrapper of one of the engine's objects shares: calls go through the object's own VMT. it has no data of
-	// its own.
+	// what every wrapper of one of the engine's objects shares: calls go through the object's own VMT. it has no data
+	// of its own.
 	class Interface {
 	public:
 		// false for a null pointer from the engine too. the address is compared as an integer, because Clang rejects a

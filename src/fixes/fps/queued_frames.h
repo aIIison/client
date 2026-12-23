@@ -34,8 +34,8 @@ namespace p2sr {
 		void remove( );
 
 		// each frame while a savestate waits for the engine's threads: lets the third context go. on Linux it first has
-		// the material system make its worker, so that every savestate has it (docs/re/savestates.md, "The render queue's
-		// worker").
+		// the material system make its worker, so that every savestate has it (docs/re/savestates.md, "The render
+		// queue's worker").
 		void prepare_savestate( );
 
 		// frames in flight on the render thread: 1 is the engine's behaviour.
@@ -180,7 +180,8 @@ namespace p2sr {
 		const material_system::layout_t* m_layout{ };
 
 		// everything from here to the render data is read from CMaterialSystem::EndFrame's own body, or exported by the
-		// OS and tier0. only the context's constructor has a signature of its own. first what decides whether the frame is a queued one.
+		// OS and tier0. only the context's constructor has a signature of its own. first what decides whether the frame
+		// is a queued one.
 		in_main_thread_fn_t m_in_main_thread{ };
 		const int*          m_vprof_enabled{ };
 		ConVar**            m_queue_mode_cvar{ };

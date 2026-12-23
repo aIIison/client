@@ -15,8 +15,8 @@ namespace p2sr {
 	std::atomic< DemoRecorderData::record_custom_data_fn_t > DemoRecorderData::m_original{ };
 
 	namespace {
-		// SIGNONSTATE_NEW in the public SDK's const.h: a level's sign-on starts. a recording that goes on into it writes
-		// its new custom data table only at the full update.
+		// SIGNONSTATE_NEW in the public SDK's const.h: a level's sign-on starts. a recording that goes on into it
+		// writes its new custom data table only at the full update.
 		constexpr int signon_state_new{ 3 };
 
 		// FCVAR_DONTRECORD: a variable that demos leave out, and so does the record of them.
@@ -103,8 +103,8 @@ namespace p2sr {
 		m_cursor.fill( 0 );
 	}
 
-	// the engine's SetSignonState closes the open file at SIGNONSTATE_NEW (and counts the next one), and opens the next at
-	// SIGNONSTATE_FULL (docs/re/engine_events.md, "A recording's files").
+	// the engine's SetSignonState closes the open file at SIGNONSTATE_NEW (and counts the next one), and opens the next
+	// at SIGNONSTATE_FULL (docs/re/engine_events.md, "A recording's files").
 	void DemoRecorderData::signon_state( int state, bool recording ) {
 		// a new level ends the open file.
 		if( state == signon_state_new ) {
@@ -177,8 +177,8 @@ namespace p2sr {
 		if( !m_ready || !original )
 			return false;
 
-		// the cursor comes first. the stock game hands callback 0's data to the coop radial menu as it plays the demo, so
-		// its cursor stays where it was.
+		// the cursor comes first. the stock game hands callback 0's data to the coop radial menu as it plays the demo,
+		// so its cursor stays where it was.
 		std::memcpy( m_buffer.data( ), m_cursor.data( ), m_cursor.size( ) );
 		std::memcpy( m_buffer.data( ) + m_cursor.size( ), data, size );
 		original( m_recorder, 0, m_buffer.data( ), static_cast< unsigned long >( m_cursor.size( ) + size ) );
@@ -213,7 +213,8 @@ namespace p2sr {
 
 	void P2SR_THISCALL_HOOK DemoRecorderData::RecordCustomData( void* self P2SR_EDX, int callback, const void* data,
 	                                                            unsigned long size ) {
-		// callback 0 with 8 bytes is the radial menu's own cursor; a write of ours, which is longer, leads with it again.
+		// callback 0 with 8 bytes is the radial menu's own cursor; a write of ours, which is longer, leads with it
+		// again.
 		DemoRecorderData* recorder = m_instance;
 		const bool        ours     = recorder && self == recorder->m_recorder;
 		const bool        cursor   = callback == 0 && size == 8 && data;

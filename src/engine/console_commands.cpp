@@ -87,7 +87,8 @@ namespace p2sr {
 				return true;
 		}
 
-		// the flags as they were, so disconnect( ) puts back every one, those another plugin set before p2sr loaded too.
+		// the flags as they were, so disconnect( ) puts back every one, those another plugin set before p2sr loaded
+		// too.
 		m_restored_flags.push_back( { command, command->m_nFlags, ModuleWatch{ command } } );
 		command->m_nFlags &= ~flags;
 

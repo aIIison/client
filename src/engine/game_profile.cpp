@@ -51,8 +51,8 @@ namespace p2sr::game {
 		if( !modules.m_client )
 			return nullptr;
 
-		// the client module sits in each game's own bin folder, so its path says which game runs. another game would add
-		// its own profile_t and one check below.
+		// the client module sits in each game's own bin folder, so its path says which game runs. another game would
+		// add its own profile_t and one check below.
 		const std::string client_path = normalised( modules.m_client.path( ) );
 		if( path_ends_with( client_path, portal2( ).engine->client_path ) )
 			g_active = &portal2( );

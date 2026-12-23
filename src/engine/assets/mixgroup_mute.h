@@ -63,13 +63,13 @@ namespace p2sr {
 		static constexpr std::size_t max_channels{ 128 };
 		static constexpr std::size_t max_values{ 24 };
 
-		// for each channel of list that is playing and in set: keeps the count floats at offset, then zeroes them. returns
-		// how many channels it silenced. an index out of range is skipped.
+		// for each channel of list that is playing and in set: keeps the count floats at offset, then zeroes them.
+		// returns how many channels it silenced. an index out of range is skipped.
 		std::size_t silence( const channel_list_t& list, const channel_layout_t& layout, const MixgroupSet& set,
 		                     std::ptrdiff_t offset, std::size_t count ) noexcept;
 
-		// puts the floats back into every channel that still plays the sound it played at silence( ). a channel the engine
-		// freed meanwhile is left as the engine left it.
+		// puts the floats back into every channel that still plays the sound it played at silence( ). a channel the
+		// engine freed meanwhile is left as the engine left it.
 		void restore( const channel_layout_t& layout ) noexcept;
 
 	private:
@@ -85,8 +85,8 @@ namespace p2sr {
 		std::size_t                         m_values{ };
 	};
 
-	// mutes chosen mix groups at the mixer (dialogue_mute, docs/re/dialogue_mute.md). while it is on, two engine functions
-	// are detoured, both called with the mixer's mutex held. off, the detours come out and nothing runs.
+	// mutes chosen mix groups at the mixer (dialogue_mute, docs/re/dialogue_mute.md). while it is on, two engine
+	// functions are detoured, both called with the mixer's mutex held. off, the detours come out and nothing runs.
 	class MixgroupMute {
 	public:
 		MixgroupMute( ) = default;
@@ -99,12 +99,12 @@ namespace p2sr {
 		bool install( const Module& engine, const game::engine_signatures_t& signatures );
 		void remove( );
 
-		// the groups to mute, by name; the names must outlive this object. they are looked up when the mute goes on, and
-		// again while none was found.
+		// the groups to mute, by name; the names must outlive this object. they are looked up when the mute goes on,
+		// and again while none was found.
 		void set_groups( const char* const* names, std::size_t count ) noexcept;
 
-		// on detours both functions, off takes the detours out. both happen with the mixer's mutex held, so no paint runs
-		// half patched.
+		// on detours both functions, off takes the detours out. both happen with the mixer's mutex held, so no paint
+		// runs half patched.
 		void set_enabled( bool enabled );
 
 		bool installed( ) const noexcept {
@@ -126,15 +126,15 @@ namespace p2sr {
 		using duck_fn_t       = void( P2SR_CDECL* )( );
 		using find_group_fn_t = int( P2SR_CDECL* )( const char* name );
 
-		// the paint of one channel list. every listed channel in a muted group has its volumes zeroed for the call and put
-		// back after it. it still runs through the mixer, so its sound plays on in silence and is where it would be when the
-		// mute goes off. everything else that reads the channel (the scene, captions, the check that frees a quiet channel,
-		// the game's active sounds list) sees the volumes the engine computed.
+		// the paint of one channel list. every listed channel in a muted group has its volumes zeroed for the call and
+		// put back after it. it still runs through the mixer, so its sound plays on in silence and is where it would be
+		// when the mute goes off. everything else that reads the channel (the scene, captions, the check that frees a
+		// quiet channel, the game's active sounds list) sees the volumes the engine computed.
 		static void P2SR_CDECL MixChannels( void* list, std::uint32_t end_low, std::int32_t end_high, int kind,
 		                                    int rate, int divisor );
 
-		// the update of the duck and layer triggers. the same channels' summed volume reads 0 for the call, so they duck
-		// nothing and trigger no mix layer; other groups' triggers work as before.
+		// the update of the duck and layer triggers. the same channels' summed volume reads 0 for the call, so they
+		// duck nothing and trigger no mix layer; other groups' triggers work as before.
 		static void P2SR_CDECL DuckUpdate( );
 
 		// these run with the mixer's mutex held.
@@ -142,8 +142,8 @@ namespace p2sr {
 		// looks the group names up.
 		void resolve_groups( ) noexcept;
 
-		// whether there is a group to mute. while there is none it looks them up now and then, rarely, because a mod may
-		// not have them at all.
+		// whether there is a group to mute. while there is none it looks them up now and then, rarely, because a mod
+		// may not have them at all.
 		bool any_groups( ) noexcept;
 
 		// all the mixer's channels, with no indices yet.

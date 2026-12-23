@@ -12,8 +12,8 @@
 namespace p2sr {
 
 	// Portal 2's ConCommand layout, which is older than the public Source SDK 2013's. it is checked against the shipped
-	// build and SAR's public Portal 2 implementation. a command of ours borrows its VMT from one of the engine's before it
-	// is registered.
+	// build and SAR's public Portal 2 implementation. a command of ours borrows its VMT from one of the engine's before
+	// it is registered.
 	struct ConCommandBase {
 		ConCommandBase( const char* name, const char* help, int flags );
 
@@ -51,8 +51,8 @@ namespace p2sr {
 		std::uint8_t                m_callback_padding[ 3 ]{ };
 	};
 
-	// an engine-owned ConVar, only read. Portal 2 places a second VMT pointer between ConCommandBase and the public value
-	// fields.
+	// an engine-owned ConVar, only read. Portal 2 places a second VMT pointer between ConCommandBase and the public
+	// value fields.
 	struct ConVar final : ConCommandBase {
 		void*       m_variable_vmt;
 		ConVar*     m_pParent;
@@ -144,12 +144,12 @@ namespace p2sr {
 		std::vector< restored_flags_t >              m_restored_flags;
 	};
 
-	// the command's callback is code, not a callback interface. a ConVar has a VMT where a command has its callback, and that
-	// is in read-only data.
+	// the command's callback is code, not a callback interface. a ConVar has a VMT where a command has its callback,
+	// and that is in read-only data.
 	bool callback_is_code( const ConCommand& command ) noexcept;
 
-	// the engine's console command of that name when its callback is code taking a CCommand. null for none, a ConVar or a
-	// command with a callback interface.
+	// the engine's console command of that name when its callback is code taking a CCommand. null for none, a ConVar or
+	// a command with a callback interface.
 	ConCommand* code_command( sdk::ICvar* cvar, const char* name ) noexcept;
 
 	// one engine-owned console command whose callback is swapped for ours. the original stays callable, so the wrapper

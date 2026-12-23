@@ -20,8 +20,9 @@ namespace p2sr::sdk {
 
 		static constexpr std::size_t leafless_flashlight_mode_slot{ 29 };
 
-		// the client's BuildFlashlight asks this before it enumerates any leaf. when it is set, and with a condition on the
-		// render context, it projects the light without receivers. a projection built in one mode is only valid in it.
+		// the client's BuildFlashlight asks this before it enumerates any leaf. when it is set, and with a condition on
+		// the render context, it projects the light without receivers. a projection built in one mode is only valid in
+		// it.
 		bool LeaflessFlashlightMode( ) {
 			return call_virtual< bool >( this, leafless_flashlight_mode_slot );
 		}

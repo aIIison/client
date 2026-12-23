@@ -10,10 +10,10 @@
 
 namespace p2sr {
 
-	// the game's console output, as the console itself gets it (docs/re/console.md). vstdlib's ICvar hands every printed
-	// line to each installed IConsoleDisplayFunc, the stock console panel among them. the capture installs one more
-	// through the public interface and copies each line into a ConsoleLog, so nothing is hooked, and the stock console,
-	// the net console and -condebug keep getting the same text.
+	// the game's console output, as the console itself gets it (docs/re/console.md). vstdlib's ICvar hands every
+	// printed line to each installed IConsoleDisplayFunc, the stock console panel among them. the capture installs one
+	// more through the public interface and copies each line into a ConsoleLog, so nothing is hooked, and the stock
+	// console, the net console and -condebug keep getting the same text.
 	class ConsoleCapture {
 	public:
 		ConsoleCapture( ) = default;

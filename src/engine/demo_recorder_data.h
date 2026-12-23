@@ -34,8 +34,8 @@ namespace p2sr {
 			// the recording, or its file for the next level, takes custom data from now on.
 			void ( *m_ready )( void* context ){ };
 
-			// the engine closed a file, and its own stop ran. path is the full one, borrowed for the call; continues when
-			// the recording goes on into the next level's file.
+			// the engine closed a file, and its own stop ran. path is the full one, borrowed for the call; continues
+			// when the recording goes on into the next level's file.
 			void ( *m_closed )( void* context, const char* path, bool continues ){ };
 
 			void* m_context{ };
@@ -80,12 +80,12 @@ namespace p2sr {
 		// while a level change winds the file down, before the next level's sign-on closes it.
 		bool ready( ) const;
 
-		// one custom data message at the recording's current tick: callback 0's 8 cursor bytes, then data. false when not
-		// ready or too long.
+		// one custom data message at the recording's current tick: callback 0's 8 cursor bytes, then data. false when
+		// not ready or too long.
 		bool write( const void* data, std::size_t size );
 
-		// visits every console variable a demo records (not FCVAR_DONTRECORD) whose value isn't its default, as SAR lists
-		// them at a demo's start.
+		// visits every console variable a demo records (not FCVAR_DONTRECORD) whose value isn't its default, as SAR
+		// lists them at a demo's start.
 		bool visit_variables( variable_fn_t visit, void* context ) const;
 
 		// from now on every change of such a variable reaches listener, on the game thread only; null stops it.

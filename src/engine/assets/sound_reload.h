@@ -41,8 +41,8 @@ namespace p2sr {
 		// false, with nothing kept, when a signature isn't found once in engine or tier0 lacks the mutex's exports.
 		bool install( const Module& engine, const game::engine_signatures_t& signatures );
 
-		// call it before the engine's sound shutdown, which writes a changed header cache back into the game's folder: this
-		// marks the cache unchanged.
+		// call it before the engine's sound shutdown, which writes a changed header cache back into the game's folder:
+		// this marks the cache unchanged.
 		void remove( ) noexcept;
 
 		bool installed( ) const noexcept {
@@ -52,13 +52,14 @@ namespace p2sr {
 		// reloads every sound the engine has loaded whose file contains( name ) is true for; name is "sound/<path>" in
 		// lowercase with '/'. a sound a channel plays right now is left alone.
 		//
-		// only while no map is loaded, and not in the frame one was left: with a map loaded the header cache's rebuild goes
-		// into the map's own cache, which the level's shutdown tears down.
+		// only while no map is loaded, and not in the frame one was left: with a map loaded the header cache's rebuild
+		// goes into the map's own cache, which the level's shutdown tears down.
 		result_t reload( contains_fn_t contains, void* context );
 
-		// the header cache the game ships never looks at the files: a file it doesn't list is "missing", and a listed one
-		// keeps its header. on, a sound it doesn't list, or whose file changed ("sound/<path>"), has its header read from
-		// the file when its source is next made; a loaded one keeps its source. off, it is as the game does it.
+		// the header cache the game ships never looks at the files: a file it doesn't list is "missing", and a listed
+		// one keeps its header. on, a sound it doesn't list, or whose file changed ("sound/<path>"), has its header
+		// read from the file when its source is next made; a loaded one keeps its source. off, it is as the game does
+		// it.
 		void read_files( bool on, sdk::IFileSystem& file_system, const std::vector< std::string >& changed );
 
 	private:
@@ -73,8 +74,8 @@ namespace p2sr {
 			bool            m_loaded;  // it had a source: the engine played or precached it
 		};
 
-		// the loaded sounds whose file changed, in the table's order. false when the table isn't a tree as it should be;
-		// then nothing may be touched.
+		// the loaded sounds whose file changed, in the table's order. false when the table isn't a tree as it should
+		// be; then nothing may be touched.
 		bool find_changed( contains_fn_t contains, void* context, std::vector< target_t >& targets ) const;
 
 		// marks the targets a channel plays, and takes the source off the others.

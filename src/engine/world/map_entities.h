@@ -7,9 +7,9 @@
 #include <cstdint>
 #include <vector>
 
-// the server's entities as the trigger view draws them (docs/re/map_triggers.md): each entity's names, its collision box
-// in the world, and the outputs it fires at other entities, read through the entity's data map. read once per level,
-// never per frame, because the reading allocates.
+// the server's entities as the trigger view draws them (docs/re/map_triggers.md): each entity's names, its collision
+// box in the world, and the outputs it fires at other entities, read through the entity's data map. read once per
+// level, never per frame, because the reading allocates.
 namespace p2sr {
 	// one output target of an entity: when the output fires, input reaches every entity named target.
 	struct map_output_t {

@@ -36,8 +36,8 @@ namespace p2sr {
 		}
 
 		// the player's pointer is in CClientState::Disconnect, as the recorder's is: the operand of `mov ecx, [imm32]`
-		// or `mov eax, [imm32]`. it is checked against the engine's RTTI, which is in front of the VMT. null when any of
-		// that isn't there.
+		// or `mov eax, [imm32]`. it is checked against the engine's RTTI, which is in front of the VMT. null when any
+		// of that isn't there.
 		sdk::CDemoPlayer* find_player( const Module& engine, const game::engine_signatures_t& signatures ) {
 			const Address disconnect = engine.find( signatures.client_state_disconnect );
 			const Address operand    = disconnect.add( signatures.xref_client_state_disconnect_demo_player );

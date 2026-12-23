@@ -13,8 +13,8 @@ namespace p2sr {
 		constexpr float min_box_size{ 0.5f };
 		constexpr float max_box_size{ 32768.0f };
 
-		// how deep embedded fields and base maps are followed, and how many targets one output may have, so a damaged map
-		// can't loop.
+		// how deep embedded fields and base maps are followed, and how many targets one output may have, so a damaged
+		// map can't loop.
 		constexpr std::size_t max_depth{ 32 };
 		constexpr std::size_t max_actions{ 64 };
 

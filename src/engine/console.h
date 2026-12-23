@@ -34,12 +34,12 @@ namespace p2sr {
 	// console_print_line's shape, for a print callback whose lines are details.
 	void console_detail_line( void* context, const char* line );
 
-	// prints through tier0's spew from now on, and makes the calling thread the main thread. until then text only goes to
-	// the debugger (os::debug_print).
+	// prints through tier0's spew from now on, and makes the calling thread the main thread. until then text only goes
+	// to the debugger (os::debug_print).
 	void console_connect( const Module& tier0 ) noexcept;
 
-	// prints what other threads printed meanwhile. it waits until then because tier0's spew interleaves when two threads
-	// print. does nothing off the main thread.
+	// prints what other threads printed meanwhile. it waits until then because tier0's spew interleaves when two
+	// threads print. does nothing off the main thread.
 	void console_flush( );
 
 }

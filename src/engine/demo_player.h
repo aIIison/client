@@ -20,8 +20,9 @@ namespace p2sr {
 	}
 
 	// the engine's demo player (docs/re/demo_playback.md), for the demo start fix (features/demos/demo_start.h) and the
-	// demo command block (features/demos/demo_commands.h): the playing demo's own tick, whether it is skipping to a tick
-	// (demo_gototick), and a filter on the console commands it carries. the engine bridge owns it; game thread only.
+	// demo command block (features/demos/demo_commands.h): the playing demo's own tick, whether it is skipping to a
+	// tick (demo_gototick), and a filter on the console commands it carries. the engine bridge owns it; game thread
+	// only.
 	class DemoPlayer {
 	public:
 		DemoPlayer( ) = default;
