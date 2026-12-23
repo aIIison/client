@@ -2,6 +2,7 @@
 
 #include "callback.h"
 #include "game_options_model.h"
+#include "key_map_screen.h"
 #include "settings/settings_layout.h"
 #include "settings/settings_screen.h"
 #include "ui.h"
@@ -27,6 +28,9 @@ namespace p2sr::game_options {
 		// when something was.
 		void ( *m_actions_opened )( void* context );
 		bool ( *m_actions_escape )( void* context );
+
+		// an action's steps in words, for the key map.
+		std::string ( *m_action_steps )( void* context, std::uint32_t id );
 
 		void* m_context;
 	};
@@ -76,6 +80,18 @@ namespace p2sr::game_options {
 		// menu's Remove; false when no key had it.
 		bool clear_setting_bind( const char* command );
 
+		// the key map as a picture, or as rows.
+		void show_map( bool map );
+
+		bool map_shown( ) const noexcept;
+
+		KeyMapScreen& key_map( ) noexcept {
+			return m_key_map;
+		}
+
+		// "Only in" on the custom actions' page: the action's keys go with it, and Undo takes it back.
+		bool set_action_condition( std::uint32_t action, settings::condition_t condition );
+
 		// a number bind's key going down or up, for a game option; false for a name that is none.
 		bool press_value( settings::bind_kind_t kind, const settings::value_pair_t& pair, bool pressed );
 
@@ -115,6 +131,9 @@ namespace p2sr::game_options {
 		// Down go through the sections and pages, Ctrl+Z undoes.
 		void key( std::int32_t key, bool shift, bool control );
 
+		// the page's button Restore defaults: the keys and Settings' own rows, as one edit for Undo.
+		void on_restore( );
+
 		// the mouse pressed a key row: the keyboard's focus moves there without its ring.
 		void press_row( std::int32_t option );
 
@@ -133,19 +152,27 @@ namespace p2sr::game_options {
 		bool bind_model( );
 		void bind_page_events( model_binder_t& bind );
 		void bind_key_events( model_binder_t& bind );
+		bool install_map( );
 		bool add_to_settings( );
 
 		// the page's events: each edits the model, then the page shows it.
 		void on_capture( std::size_t option );
 		void on_clear( std::size_t option );
 		void on_reset( std::size_t option );
-		void on_restore( );
 		void on_undo( );
+		bool undoes_rows_only( ) const noexcept;
 		void on_undo_over( );
 		void on_remove( std::size_t option, std::int32_t code );
 		void on_remove_other( std::size_t option, std::size_t index );
 		void on_captured( const char* const* arguments, std::size_t count );
 		void on_cancel( );
+
+		// the key map: what it asks of the page.
+		void        map_changed( );
+		void        refresh_actions( );
+		void        list_from_map( );
+		void        edit_action( std::uint32_t action );
+		std::string steps_of( std::uint32_t action );
 
 		// the model changed: the document shows it. publish_opened shows only what opening the page changes.
 		void publish( );
@@ -187,6 +214,7 @@ namespace p2sr::game_options {
 		std::string run_command( const std::string& verb, int count, const char* name, const char* value );
 
 		GameOptionsModel          m_model;
+		KeyMapScreen              m_key_map{ m_model };
 		owners_t                  m_owners{ };
 		Ui*                       m_ui{ };
 		settings::SettingsScreen* m_settings{ };
@@ -194,6 +222,8 @@ namespace p2sr::game_options {
 
 		// bound: the section highlighted, and where the list scrolls, are the navigation's.
 		bool         m_capturing{ };
+		char         m_capture_text[ 128 ]{ };
+		bool         m_map_view{ true };  // the key map is the picture, not the rows
 		std::int32_t m_highlight{ -1 };
 
 		// the keyboard's focus (an option id, -1 for none), and whether its ring shows: after a key moved
@@ -205,6 +235,8 @@ namespace p2sr::game_options {
 		std::uint32_t m_undo_serial{ };
 		bool          m_undo_shown{ };
 		bool          m_undo_flip{ };
+		bool          m_rows_only{ };  // the last Restore defaults changed no key
+		bool          m_undo_over{ };  // its time ran out: Ctrl+Z still takes key edits back
 		char          m_undo_text[ 96 ]{ };
 
 		// capture_setting_bind's bind, until the page shows.

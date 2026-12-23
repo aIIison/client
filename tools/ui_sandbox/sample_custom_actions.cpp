@@ -4,6 +4,8 @@
 #include "game_options/game_options_screen.h"
 #include "settings/settings_keys.h"
 
+#include <iterator>
+
 namespace p2sr::sandbox {
 	SampleCustomActions::SampleCustomActions( Ui& ui, Config& config, SampleGameOptions& options )
 	    : m_ui( ui ), m_config( config ), m_options( options ) {
@@ -69,6 +71,8 @@ namespace p2sr::sandbox {
 
 		if( state == "keys" )
 			return show_keys( );
+		if( state == "map" )
+			return show_map( );
 
 		game_options::GameOptionsScreen& page = m_options.screen( );
 		if( !page.open( ) || !page.select_section( page.action_section( ) ) )
@@ -94,6 +98,8 @@ namespace p2sr::sandbox {
 		sources.m_capture = member_callback< &SampleCustomActions::capture_key >;
 		sources.m_unbind  = member_callback< &SampleCustomActions::clear_key >;
 
+		sources.m_set_condition = member_callback< &SampleCustomActions::set_condition >;
+
 		return m_page.install( sources );
 	}
 
@@ -112,6 +118,10 @@ namespace p2sr::sandbox {
 		return m_options.screen( ).capture_setting_bind( command );
 	}
 
+	bool SampleCustomActions::set_condition( std::uint32_t action, settings::condition_t condition ) {
+		return m_options.screen( ).set_action_condition( action, condition );
+	}
+
 	bool SampleCustomActions::clear_key( const char* command ) {
 		return m_options.screen( ).clear_setting_bind( command );
 	}
@@ -127,6 +137,7 @@ namespace p2sr::sandbox {
 		owners.m_show_action    = member_callback< &SampleCustomActions::m_page, &CustomActionsPage::show_action >;
 		owners.m_actions_opened = member_callback< &SampleCustomActions::m_page, &CustomActionsPage::refresh >;
 		owners.m_actions_escape = member_callback< &SampleCustomActions::m_page, &CustomActionsPage::escape >;
+		owners.m_action_steps   = member_callback< &SampleCustomActions::m_page, &CustomActionsPage::steps_text >;
 
 		m_options.screen( ).set_owners( owners );
 	}
@@ -135,9 +146,65 @@ namespace p2sr::sandbox {
 		return m_config.find( name );
 	}
 
+	// a runner's keys, three of them different in challenge mode and one in coop, with X chosen.
+	bool SampleCustomActions::show_map( ) {
+		constexpr const char* binds[][ 2 ]{
+		    { "w", "+forward" },
+		    { "CTRL", "+duck" },
+		    { "SHIFT", "+p2sr_setting_on slow_walk" },
+		    { "ALT", "" },
+		    { "TAB", "+remote_view; +mouse_menu_taunt" },
+		    { "q", "+mouse_menu" },
+		    { "t", "+voicerecord" },
+		    { "f", "+mouse_menu_taunt" },
+		    { "g", "" },
+		    { "z", "p2sr_viewsnap next" },
+		    { "x", "p2sr_viewsnap reset" },
+		    { "c", "" },
+		    { "b", "p2sr_practice timescale" },
+		    { "F7", "p2sr_trigger edit" },
+		    { "F8", "p2sr_trigger zone" },
+		    { "F9", "p2sr_practice load_bookmark" },
+		    { "MOUSE3", "+zoom" },
+		    { "MOUSE4", "+remote_view" },
+		    { "MOUSE5", "p2sr_practice load_savestate" },
+		};
+
+		game_options::GameOptionsScreen& page = m_options.screen( );
+
+		for( const auto& bind : binds )
+			page.model( ).bind( settings::key_named( bind[ 0 ] ), bind[ 1 ] );
+
+		// the jobs for a place, on their keys.
+		const std::uint32_t ghost = m_actions.add( "Ghost on/off" );
+		m_actions.add_step( ghost, { custom_actions::step_kind_t::setting, "ghost_enabled", "1" } );
+
+		constexpr const char* keys[]{ "x", "c", "n", nullptr, "g" };
+
+		for( std::size_t index = 0; index < m_actions.actions( ).size( ) && index < std::size( keys ); ++index ) {
+			const std::uint32_t id = m_actions.actions( )[ index ].m_id;
+			if( !keys[ index ] )
+				continue;
+
+			if( index != 2 )
+				m_actions.set_condition( id, settings::only_in::challenge_mode );
+
+			m_actions.add_key( id, settings::key_named( keys[ index ] ) );
+		}
+
+		if( !page.open( ) )
+			return false;
+
+		page.key_map( ).select_key( settings::key_named( "x" ) );
+
+		return true;
+	}
+
 	// the last of Your keys' entries, the scroll wheel's remaps among them.
 	bool SampleCustomActions::show_keys( ) {
 		using game_options::GameOptionsModel;
+
+		m_options.screen( ).show_map( false );
 
 		GameOptionsModel& model = m_options.screen( ).model( );
 		model.refresh( );

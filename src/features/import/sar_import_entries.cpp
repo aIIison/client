@@ -194,8 +194,8 @@ namespace p2sr::sar_import {
 			entry.m_title = action.m_action.m_name;
 			entry.m_main  = action.m_summary;
 
-			if( action.m_action.m_condition != settings::only_in::anywhere )
-				entry.m_main += middle_dot + std::string{ "only in " } + place_text( action.m_action.m_condition );
+			if( action.m_action.m_place.m_where != settings::only_in::anywhere )
+				entry.m_main += middle_dot + std::string{ "only in " } + place_text( action.m_action.m_place.m_where );
 
 			entry.m_id = line_id( action );
 			lines.place( entry, action.m_from );

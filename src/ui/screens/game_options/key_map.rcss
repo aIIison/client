@@ -1,0 +1,635 @@
+/* the key map on Keys & mouse (key_map.rml): the picture of the keyboard and the mouse, the chosen key's panel and
+   everything a key can do. the picture fits the screen, not the Interface scale: its boxes are in percent, and a key's
+   text follows the screen's width. */
+.key-map-page,
+.key-map {
+	display: flex;
+	flex-direction: column;
+	flex: 1 1 0dp;
+	min-height: 0dp;
+	gap: 12dp;
+}
+
+/* while the map shows its keys are the screen's: nothing takes RmlUi's focus, its Tab or its Enter. the search fields
+   have their own tab-index inline, as a form control sets its own. */
+.map-shown .button,
+.map-shown .segment,
+.map-shown .nav-page,
+.map-shown .nav-section {
+	tab-index: none;
+}
+
+/* the places, and the way to the list. */
+.map-bar,
+.map-legend {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	flex-shrink: 0;
+	gap: 12dp;
+}
+
+.map-bar-label {
+	font-size: 14dp;
+	color: #B4B9C1;
+}
+
+.map-bar .segment {
+	font-size: 14dp;
+}
+
+.map-bar .places,
+.map-legend .notes {
+	margin-right: auto;
+}
+
+.place-count {
+	margin-left: 6dp;
+	font-size: 12dp;
+	color: #5B9DFF;
+	transition: color opacity 0.12s quadratic-out;
+}
+
+.place-count.none {
+	display: none;
+}
+
+.segment.selected .place-count {
+	color: #2A63B8;
+}
+
+/* -- the picture -- */
+.board {
+	position: relative;
+	flex-shrink: 0;
+	height: 38.5vh;
+}
+
+.map-key {
+	position: absolute;
+	box-sizing: border-box;
+	border-radius: 5dp;
+	border: 1dp #FFFFFF14;
+	background-color: #15171B;
+	drag: none;
+	text-align: left;
+	font-size: 0.625vw;
+	transition: opacity display background-color border-color 0.12s quadratic-out;
+}
+
+.map-key.bound {
+	border-color: #FFFFFF24;
+	background-color: #1D2026;
+	drag: clone;
+}
+
+.map-key.known:hover {
+	background-color: #23272E;
+	border-color: #FFFFFF3D;
+}
+
+.map-key.faded {
+	border-color: #FFFFFF14;
+	background-color: #15171B;
+}
+
+.map-key.lit {
+	border-color: #5B9DFF59;
+	background-color: #5B9DFF1F;
+}
+
+/* the mouse's two big buttons follow its body. */
+.map-key.left-button {
+	border-radius: 80dp 5dp 5dp 5dp;
+}
+
+.map-key.right-button {
+	border-radius: 5dp 80dp 5dp 5dp;
+}
+
+.key-label {
+	position: absolute;
+	top: 0.4em;
+	left: 0.35em;
+	right: 0.8em;
+	line-height: 1.4em;
+	font-family: "JetBrains Mono";
+	font-weight: 500;
+	color: #868C96;
+	transition: color 0.12s quadratic-out;
+}
+
+.map-key.bound .key-label {
+	color: #C9CDD3;
+}
+
+.map-key.faded .key-label {
+	color: #868C96;
+}
+
+.map-key.lit .key-label {
+	color: #FFFFFF;
+}
+
+.left-button .key-label,
+.right-button .key-label {
+	top: 34%;
+	left: 0dp;
+	right: 0dp;
+	text-align: center;
+}
+
+.key-job {
+	position: absolute;
+	left: 0.35em;
+	right: 0em;
+	bottom: 0.5em;
+	overflow: hidden;
+	white-space: pre-line;
+	line-height: 1.17em;
+	font-weight: 500;
+	color: #ECEDEF;
+	transition: color 0.12s quadratic-out;
+}
+
+.left-button .key-job,
+.right-button .key-job {
+	right: 0.4em;
+}
+
+.map-key.faded .key-job {
+	color: #6D737D;
+}
+
+.map-key.lit .key-job {
+	font-weight: 600;
+}
+
+/* the colour of its kind along the bottom. */
+.key-edge {
+	position: absolute;
+	left: 0dp;
+	right: 0dp;
+	bottom: 0dp;
+	height: 3dp;
+	border-radius: 0dp 0dp 4dp 4dp;
+	opacity: 0;
+	transition: opacity background-color 0.12s quadratic-out;
+}
+
+.map-key.bound .key-edge {
+	opacity: 1;
+}
+
+.map-key.bound.faded .key-edge,
+.map-key.faded .key-tag {
+	opacity: 0.35;
+}
+
+.key-tag {
+	position: absolute;
+	top: 0.35em;
+	right: 0.35em;
+	height: 1.35em;
+	line-height: 1.35em;
+	padding: 0em 0.35em;
+	border-radius: 3dp;
+	background-color: #5B9DFF2E;
+	font-size: 0.92em;
+	font-weight: 700;
+	color: #78AFFF;
+}
+
+.key-tag.warning {
+	background-color: #FF9A4D2E;
+	color: #FF9A4D;
+}
+
+/* round the chosen key. */
+.key-ring {
+	position: absolute;
+	top: -4dp;
+	bottom: -4dp;
+	left: -4dp;
+	right: -4dp;
+	border-radius: 8dp;
+	border: 2dp #5B9DFF;
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity 0.12s quadratic-out;
+}
+
+.map-key.chosen .key-ring {
+	opacity: 1;
+}
+
+.left-button .key-ring {
+	border-radius: 83dp 8dp 8dp 8dp;
+}
+
+.right-button .key-ring {
+	border-radius: 8dp 83dp 8dp 8dp;
+}
+
+/* what is dragged follows the mouse. */
+.map-key:drag,
+.action-row:drag {
+	opacity: 0.8;
+	pointer-events: none;
+}
+
+/* its size in percent is lost there. */
+.map-key:drag {
+	min-width: 60dp;
+	min-height: 60dp;
+}
+
+.map-key:drag .key-ring {
+	opacity: 0;
+}
+
+.mouse-body {
+	position: absolute;
+	left: 81.782%;
+	top: 0%;
+	width: 17.169%;
+	height: 100%;
+	box-sizing: border-box;
+	border-radius: 110dp;
+	border: 1dp #FFFFFF1F;
+	background-color: #111316;
+}
+
+.mouse-speed {
+	position: absolute;
+	left: 81.782%;
+	width: 17.169%;
+	top: 72%;
+	text-align: center;
+	font-size: 14dp;
+	color: #9BA1AB;
+}
+
+.mouse-speed-value {
+	display: block;
+	font-family: "JetBrains Mono";
+	font-size: 22dp;
+	font-weight: 600;
+	color: #ECEDEF;
+}
+
+/* -- the line under it -- */
+.map-legend {
+	font-size: 13dp;
+	white-space: nowrap;
+	color: #9BA1AB;
+}
+
+.kind-dot {
+	display: inline-block;
+	width: 10dp;
+	height: 10dp;
+	margin-right: 6dp;
+	border-radius: 2dp;
+}
+
+.map-legend .notes {
+	margin-left: 12dp;
+}
+
+.map-legend b {
+	font-weight: 700;
+	color: #5B9DFF;
+}
+
+.map-legend b.warning {
+	color: #FF9A4D;
+}
+
+/* -- the two panels -- */
+.map-panels {
+	display: flex;
+	flex-direction: row;
+	flex: 1 1 0dp;
+	min-height: 0dp;
+	gap: 14dp;
+}
+
+.map-panel {
+	box-sizing: border-box;
+	padding: 14dp 16dp;
+	border-radius: 6dp;
+	border: 1dp #FFFFFF14;
+	background-color: #15171B;
+	overflow-y: auto;
+}
+
+.key-panel {
+	flex: 0 0 42%;
+}
+
+.action-panel {
+	flex: 1 1 0dp;
+}
+
+.panel-head {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 10dp;
+	min-height: 32dp;
+	margin-bottom: 10dp;
+}
+
+.panel-title {
+	flex: 1 1 auto;
+	font-size: 16dp;
+	font-weight: 600;
+	color: #ECEDEF;
+}
+
+.panel-key {
+	height: 32dp;
+	line-height: 30dp;
+	min-width: 32dp;
+	padding: 0dp 9dp;
+	text-align: center;
+	font-size: 15dp;
+}
+
+/* one job of the key; the open one shows how and where it works. */
+.job {
+	margin-bottom: 10dp;
+	padding: 9dp 13dp;
+	border-radius: 5dp;
+	border: 1dp #FFFFFF14;
+	background-color: #0E0F11;
+	transition: background-color border-color 0.12s quadratic-out;
+}
+
+.job.open {
+	border-color: #5B9DFF;
+	background-color: #5B9DFF14;
+}
+
+.job-head,
+.job-line {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 10dp;
+}
+
+.job-text {
+	flex: 1 1 0dp;
+	min-width: 0dp;
+	margin: -3dp;
+	padding: 2dp;
+	border: 1dp transparent;
+	border-radius: 4dp;
+	transition: border-color 0.12s quadratic-out;
+}
+
+.job-name {
+	font-size: 14dp;
+	font-weight: 600;
+	color: #FFFFFF;
+}
+
+.job-place {
+	margin-left: 8dp;
+	padding: 2dp 7dp;
+	letter-spacing: 0dp;
+	text-transform: none;
+	font-size: 12dp;
+	font-weight: 600;
+}
+
+.job-place.none {
+	display: none;
+}
+
+.job-detail {
+	margin-top: 2dp;
+	font-size: 13dp;
+	color: #9BA1AB;
+}
+
+.job-line {
+	margin-top: 10dp;
+}
+
+.job-label {
+	flex: 0 0 78dp;
+	font-size: 14dp;
+	color: #9BA1AB;
+}
+
+.job-chips {
+	display: flex;
+	flex-direction: row;
+	flex-wrap: wrap;
+	flex: 1 1 0dp;
+	gap: 6dp;
+}
+
+.job-maps {
+	margin-top: 6dp;
+	margin-left: 88dp;
+	font-size: 13dp;
+	color: #9BA1AB;
+}
+
+.button.compact.chosen {
+	border-color: #ECEDEF;
+	background-color: #ECEDEF;
+	color: #0B0C0E;
+}
+
+/* the keyboard's place in the panel. */
+.map-panel .button.focused,
+.map-panel .segment.focused,
+.map-panel .job-text.focused,
+.map-panel .place-pick.focused {
+	border-color: #5B9DFF;
+}
+
+.map-panel .button.primary.focused {
+	border-color: #FFFFFF;
+	background-color: #78AFFF;
+}
+
+.map-panel .button.chosen.focused {
+	border-color: #5B9DFF;
+	background-color: #CFE1FF;
+}
+
+.panel-note {
+	margin-bottom: 10dp;
+	font-size: 13dp;
+	color: #FF9A4D;
+}
+
+.panel-note.none {
+	display: none;
+}
+
+.map-picker {
+	margin: 0dp 0dp 10dp 0dp;
+}
+
+.panel-buttons {
+	display: flex;
+	flex-direction: row;
+	flex-wrap: wrap;
+	gap: 9dp;
+}
+
+.panel-help {
+	margin-top: 16dp;
+	line-height: 22dp;
+	font-size: 13dp;
+	color: #868C96;
+}
+
+/* takes no room among what it keeps in view. */
+.map-panel keep-in-view {
+	position: absolute;
+}
+
+/* everything a key can do, in columns. */
+.action-columns {
+	display: flex;
+	flex-direction: row;
+	gap: 22dp;
+}
+
+.action-column {
+	flex: 1 1 0dp;
+	min-width: 0dp;
+}
+
+.action-heading {
+	margin-top: 10dp;
+	line-height: 24dp;
+	font-size: 14dp;
+	color: #9BA1AB;
+}
+
+.action-row {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 5dp;
+	height: 28dp;
+	margin: 0dp -7dp;
+	padding: 0dp 6dp;
+	box-sizing: border-box;
+	border: 1dp transparent;
+	border-bottom: 1dp #FFFFFF0A;
+	border-radius: 3dp;
+	font-size: 14dp;
+	color: #ECEDEF;
+	drag: clone;
+	transition: background-color border-color 0.12s quadratic-out;
+}
+
+.action-row.added {
+	drag: none;
+}
+
+.action-row:hover {
+	background-color: #FFFFFF0A;
+}
+
+.action-row.lit {
+	background-color: #5B9DFF1F;
+}
+
+.action-row.focused {
+	border-color: #5B9DFF;
+}
+
+.action-name {
+	flex: 1 1 0dp;
+	min-width: 0dp;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.action-none,
+.action-more {
+	font-size: 13dp;
+	color: #868C96;
+}
+
+/* on a wide screen the page keeps its width, so the keys follow the height. */
+@media (min-aspect-ratio: 2/1) {
+	.map-key {
+		font-size: 1.11vh;
+	}
+}
+
+/* narrow screens: the keys' text is larger for its key there, and closer together. */
+@media (max-width: 1500px) {
+	.map-key {
+		font-size: 0.75vw;
+	}
+
+	.key-label {
+		top: 0.15em;
+		line-height: 1.25em;
+		letter-spacing: -0.035em;
+	}
+
+	.key-job {
+		bottom: 0.4em;
+		line-height: 1.1em;
+		letter-spacing: -0.035em;
+	}
+
+	.key-tag {
+		top: 0.15em;
+		right: 0.15em;
+	}
+}
+
+/* small screens: the small text is larger there, as on the other pages. */
+@media (max-height: 860px) {
+	.board {
+		height: 40vh;
+	}
+
+	.map-legend {
+		font-size: 14dp;
+	}
+
+	.panel-title {
+		font-size: 18dp;
+	}
+
+	.map-bar-label,
+	.map-bar .segment,
+	.mouse-speed,
+	.job-name,
+	.job-detail,
+	.job-label,
+	.job-maps,
+	.panel-note,
+	.panel-help,
+	.action-heading,
+	.action-row,
+	.action-none,
+	.action-more,
+	.map-panel .segment,
+	.map-panel .button {
+		font-size: 16.5dp;
+	}
+
+	.place-count,
+	.job-place,
+	.action-row .kbd {
+		font-size: 14dp;
+	}
+}

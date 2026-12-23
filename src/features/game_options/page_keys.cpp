@@ -15,8 +15,12 @@ namespace p2sr::game_options {
 		if( m_settings->take_field_key( key ) || busy( ) )
 			return;
 
+		// the picture has its own keys.
+		if( map_shown( ) && m_key_map.key( key, shift, control ) )
+			return;
+
 		if( control ) {
-			if( key == ui_key::z && m_undo_shown )
+			if( key == ui_key::z && ( m_undo_shown || m_model.can_undo( ) ) )
 				on_undo( );
 
 			return;
@@ -45,6 +49,9 @@ namespace p2sr::game_options {
 		}
 		else if( m_settings->search( ).searching( ) ) {
 			m_settings->end_search( );
+		}
+		else if( map_shown( ) && m_key_map.escape( ) ) {
+			return;
 		}
 		else if( !m_owners.m_actions_escape || !m_owners.m_actions_escape( m_owners.m_context ) ) {
 			close( );
@@ -114,11 +121,17 @@ namespace p2sr::game_options {
 
 		// on Settings' rows, and back up from the first of them.
 		if( settings_focused( ) ) {
-			if( m_settings->move_page_focus( direction ) || direction > 0 )
+			if( m_settings->move_page_focus( direction ) || direction > 0 || m_map_view )
 				return;
 
 			m_settings->focus_page_row( invalid_setting, false );
 			m_focus = -1;
+		}
+
+		// the picture has the keys, so the list starts with the settings.
+		if( m_map_view ) {
+			m_settings->page_focus_edge( -direction );
+			return;
 		}
 
 		const std::int32_t before = m_focus;
@@ -143,6 +156,8 @@ namespace p2sr::game_options {
 
 		if( last )
 			m_settings->page_focus_edge( 1 );
+		else if( m_map_view )
+			m_settings->page_focus_edge( -1 );
 		else
 			focus_section( key_section );
 
@@ -151,11 +166,16 @@ namespace p2sr::game_options {
 
 	// a section's first row; the custom actions have none.
 	void GameOptionsScreen::focus_section( std::int32_t section ) {
+		// the custom actions may have changed on their own section since.
+		if( section == key_section )
+			m_model.relist( );
+
 		const std::size_t count = *m_model.row_count( );
 		m_highlight             = -1;
 		m_settings->highlight_page_row( invalid_setting );
 
-		m_focus = section == key_section ? next_focus( m_model.rows( ), count, -1, focus_first ) : -1;
+		const bool rows = section == key_section && !m_map_view;
+		m_focus         = rows ? next_focus( m_model.rows( ), count, -1, focus_first ) : -1;
 
 		m_settings->focus_page_row( invalid_setting, false );
 		if( section != key_section )

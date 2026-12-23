@@ -198,7 +198,7 @@ namespace p2sr::sar_import {
 		settings::condition_tag( place, tag, sizeof( tag ) );
 
 		if( part.m_kind == part_t::kind_t::action ) {
-			part.m_action.m_action.m_condition = place;
+			part.m_action.m_action.m_place.m_where = place;
 			part.m_what += std::string{ ", only in " } + tag;
 
 			return part;
@@ -225,8 +225,8 @@ namespace p2sr::sar_import {
 			                " can't hold a game command; a custom action holds settings and one game action." );
 		}
 
-		out.m_side                        = part.m_side;
-		out.m_action.m_action.m_condition = place;
+		out.m_side                            = part.m_side;
+		out.m_action.m_action.m_place.m_where = place;
 		out.m_what += std::string{ ", only in " } + tag;
 
 		return out;

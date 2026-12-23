@@ -394,6 +394,12 @@ namespace p2sr::tests {
 			return bind && bind_text( *bind, 7 ) == expected;
 		}
 
+		// the key goes to an action that works in a place only, and nothing is bound for it.
+		bool own_key( const plan_t& plan, const char* key ) {
+			const bind_change_t* bind = bind_of( plan, key );
+			return bind && bind->m_own_key && bind->m_action >= 0 && bind_text( *bind, 7 ).empty( );
+		}
+
 		// the plan sets row to value.
 		bool changed( const plan_t& plan, const char* row, const char* value ) {
 			const setting_change_t* change = setting_of( plan, row );
@@ -561,8 +567,8 @@ namespace p2sr::tests {
 
 			// the key runs the action, and the action keeps the place.
 			const action_plan_t* fullbright = action_of( plan, "Fullbright" );
-			const bool           result     = ok && bound( plan, "J", "+p2sr_action 7" ) && fullbright &&
-			                    fullbright->m_action.m_condition == settings::only_in::challenge_mode;
+			const bool           result     = ok && own_key( plan, "J" ) && fullbright &&
+			                    fullbright->m_action.m_place.m_where == settings::only_in::challenge_mode;
 			if( !result )
 				dump( plan );
 
@@ -572,7 +578,7 @@ namespace p2sr::tests {
 		// the plan has one action on Duck, held, only in where.
 		bool ducks_only_in( const plan_t& plan, settings::condition_t where ) {
 			const action_plan_t* duck = action_of( plan, "Duck" );
-			return duck && plan.m_actions.size( ) == 1 && duck->m_action.m_condition == where &&
+			return duck && plan.m_actions.size( ) == 1 && duck->m_action.m_place.m_where == where &&
 			       duck->m_action.m_mode == custom_actions::mode_t::press && duck->m_action.m_steps.size( ) == 1 &&
 			       duck->m_action.m_steps[ 0 ].m_row == "+duck";
 		}
@@ -602,7 +608,7 @@ namespace p2sr::tests {
 				bench->binds[ settings::key_named( "J" ) ] = each.m_bind;
 				const plan_t plan                          = bench->plan( "srconfigs" );
 
-				if( ok && bound( plan, "J", "+p2sr_action 7" ) && ducks_only_in( plan, each.m_where ) )
+				if( ok && own_key( plan, "J" ) && ducks_only_in( plan, each.m_where ) )
 					continue;
 
 				std::printf( "\n  %s", each.m_bind );
@@ -644,7 +650,7 @@ namespace p2sr::tests {
 			const bool left_out = !bind_of( plan, "Z" ) && skipped( plan, "+fullgame_duck" ) && !bind_of( plan, "X" ) &&
 			                      skipped( plan, "coop_text" ) && !bind_of( plan, "V" ) && skipped( plan, "greet" );
 
-			const bool nested = bound( plan, "N", "+p2sr_action 7" ) &&
+			const bool nested = own_key( plan, "N" ) &&
 			                    ducks_only_in( plan, settings::only_in::challenge_mode | settings::only_in::coop );
 
 			if( !( ok && left_out && nested ) )
@@ -665,10 +671,10 @@ namespace p2sr::tests {
 			                   bound( plan, "SHIFT", "+p2sr_setting_on slow_walk" ) &&
 			                   bound( plan, "V", "p2sr_setting_switch cl_fov 90 110" ) &&
 			                   bound( plan, "MWHEELUP", "+jump" ) && bound( plan, "MWHEELDOWN", "+jump" ) &&
-			                   bound( plan, "C", "+p2sr_action 7" ) && !bind_of( plan, "E" ) && !bind_of( plan, "Q" ) &&
+			                   own_key( plan, "C" ) && !bind_of( plan, "E" ) && !bind_of( plan, "Q" ) &&
 			                   !bind_of( plan, "H" ) && skipped( plan, "sar_hud_velocity 0" );
 			const bool action = plan.m_actions.size( ) == 1 && crouch == &plan.m_actions[ 0 ] &&
-			                    crouch->m_action.m_condition == settings::only_in::challenge_mode &&
+			                    crouch->m_action.m_place.m_where == settings::only_in::challenge_mode &&
 			                    crouch->m_action.m_steps.size( ) == 1 &&
 			                    crouch->m_action.m_steps[ 0 ].m_kind == step_kind_t::game_action;
 
@@ -879,6 +885,10 @@ namespace p2sr::tests {
 			     bench->actions.actions( ).size( ) == actions_before + 1 && read_file( trigger_file, text ) &&
 			     result.m_binds == plan.m_binds.size( );
 
+			// the action for a place has its key itself.
+			ok = ok && bench->binds[ settings::key_named( "C" ) ].empty( ) &&
+			     bench->actions.actions( ).back( ).m_keys == std::vector< std::int32_t >{ settings::key_named( "C" ) };
+
 			ok = ok && places_applied( *bench, result );
 
 			if( !ok ) {
@@ -896,6 +906,13 @@ namespace p2sr::tests {
 
 			// a second import keeps the first's values for Undo, and adds no place twice.
 			ok = apply_plan( plan, bench->targets( ), result, error ) && bench->rows.places( sway ).size( ) == 1;
+
+			// nor does a key run the actions of both.
+			std::size_t on_c{ };
+			for( const custom_actions::action_t& action : bench->actions.actions( ) )
+				on_c += action.m_keys == std::vector< std::int32_t >{ settings::key_named( "C" ) } ? 1 : 0;
+
+			ok = ok && on_c == 1;
 			ok = ok && undo_import( bench->targets( ), error ) && !can_undo( bench->user_data );
 
 			const bool same = bench->binds == binds_before && bench->variables == vars_before &&

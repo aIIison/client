@@ -36,7 +36,7 @@ namespace p2sr::sandbox {
 		}
 
 		// the player's custom actions, whose keys Your keys lists; before start( ).
-		void set_custom_actions( const custom_actions::CustomActions* actions ) noexcept {
+		void set_custom_actions( custom_actions::CustomActions* actions ) noexcept {
 			m_actions = actions;
 		}
 
@@ -60,9 +60,6 @@ namespace p2sr::sandbox {
 		const char* binding( std::int32_t code ) const;
 		bool        setting_text( const char* setting, const char*& label, const char*& description ) const;
 		const char* setting_section( const char* setting ) const;
-		bool        custom_action( std::size_t index, char* command, std::size_t command_size, char* name,
-		                           std::size_t name_size ) const;
-		bool        key_remap( std::size_t index, game_options::key_remap_t& remap ) const;
 		static bool video_mode( void* context, game_options::video_mode_t& mode );
 
 		Ui&                                   m_ui;
@@ -72,7 +69,7 @@ namespace p2sr::sandbox {
 		std::map< std::string, float >        m_variables;
 		std::map< std::int32_t, std::string > m_binds;
 		game_options::GameOptionsScreen       m_screen;
-		const custom_actions::CustomActions*  m_actions{ };
+		custom_actions::CustomActions*        m_actions{ };
 		std::map< std::string, std::string >  m_extra_binds;
 	};
 }

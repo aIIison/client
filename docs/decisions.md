@@ -34,6 +34,22 @@ Challenge mode switch goes on, and Back returns to the browser at that chamber. 
 a failed download, the boards offline or off) Start plays alone, and with a partner online it starts for both.
 `docs/recorded_partner.md` is updated.
 
+### 2026-12-23 · maintainer · Two game actions on one press stay possible, and the key map says so
+**Decision:** a key may still be set up to run two of the game's actions, as a stock bind can. The key map warns in one
+plain line whenever one press would.
+**Means:** issue 1707. `KeyMap::several_actions` counts with the rules' own list (`run/rules.h`); Practice has no such
+line. The demo still records and flags such a press (`docs/verification.md`).
+
+### 2026-12-23 · maintainer · Keys are changed on a picture of the keyboard and the mouse
+**Decision:** a player sees what every key and mouse button does on a picture, and changes it there, for everywhere or
+for one place (single player, coop, challenge mode, full game, practice), as many players' SAR configs do. In its
+place such a job takes the place of the key's usual one unless it is set to run too. All of it works by mouse and by
+keyboard alone, and Undo covers every change.
+**Means:** issue 1707. Settings > Keys & mouse > Key map is the picture, with the rows of before behind List. A job for
+everywhere stays the game's own bind; one for a place is a custom action with "Only in" that has the key itself, so
+there is one system and nothing is written into the game's config for a place. `src/features/game_options/key_*`,
+`custom_actions/place_keys.*`, `docs/re/key_codes.md`, `docs/map.md`, `docs/verification.md` (`0x30`).
+
 ### 2026-12-23 · maintainer · A slider's steps suit its setting
 **Decision:** every slider moves in steps chosen for what it changes, never in a general one.
 **Means:** #1744. The steps are in `settings/row_steps.cpp`, in the units the row shows; a unit test fails for a slider
@@ -987,6 +1003,7 @@ snap hint on by default" (#1396); the reset part still holds.
   `state.ini` for what menus remember, JSON files for custom actions and HUD layouts, a one-time
   automatic migration from `config.ini` with a backup, and the task breakdown. No issues are
   opened until the maintainer agrees with the plan.
+
 ### 2026-12-18 · maintainer · Viewsnap axis lock, no per-snap divider, route choices from data (#1326)
 
 - **Decision:** mini-snaps need srconfigs' one-axis lock (only one axis turns while armed), and
@@ -1025,6 +1042,7 @@ snap hint on by default" (#1396); the reset part still holds.
   switch (`m_follows`) now hide with it on the list pages too (Auto-restart margin as well).
   The Practice screen's Edit viewsnaps button and its start-then-open plumbing are gone. The
   wiki's Viewsnaps, Settings and Practice-mode pages match.
+
 ### 2026-12-18 · maintainer · Viewsnap routes are per-map sets like trigger sets (#1315)
 
 - **Decision:** the viewsnap route editor works on the map loaded now only, with no list of other
@@ -1328,6 +1346,7 @@ What-counts-as-a-legal-run.
 - **Means:** #1254. `import/sar_import_screen.*` and `ui/screens/sar_import/`; the per-line
   choices are `chosen_plan` in `sar_apply.*`, applied before Apply so Undo restores exactly what
   went in. A key whose custom action is left out goes with it.
+
 ### 2026-12-16 · maintainer · The SAR import matches every SAR setting the client has, but no HUD or crosshair
 
 - **Decision:** the SAR setup import goes through SAR's whole list of settings and commands and

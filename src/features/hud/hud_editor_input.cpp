@@ -320,6 +320,7 @@ namespace p2sr::hud {
 			cancel( );
 			break;
 		case ui_key::enter:
+		case ui_key::numpad_enter:
 			done( );
 			break;
 		case ui_key::tab:

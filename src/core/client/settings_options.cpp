@@ -1,11 +1,13 @@
 #include "settings_part.h"
 
 #include "config.h"
+#include "coop_part.h"
+#include "custom_actions/place_keys.h"
 #include "demos_part.h"
 #include "events.h"
 #include "feature_table.h"
 #include "game_part.h"
-#include "game_state.h"
+#include "menus_part.h"
 #include "run/rules.h"
 #include "settings/settings_keys.h"
 #include "triggers/triggers.h"
@@ -52,6 +54,10 @@ namespace p2sr {
 
 			for( const custom_actions::step_t& step : action->m_steps ) {
 				if( step.m_kind != custom_actions::step_kind_t::game_action || step.m_row.empty( ) )
+					continue;
+
+				// only a held one has a release.
+				if( !pressed && step.m_row[ 0 ] != '+' )
 					continue;
 
 				command = pressed ? step.m_row : "-" + step.m_row.substr( 1 );
@@ -306,29 +312,70 @@ namespace p2sr {
 		                   "a key with several actions keeps some of them held: no room for its frame listener" );
 	}
 
-	void SettingsPart::held_keys_frame( void* client, const frame_event_t& event ) {
-		static_cast< Client* >( client )->settings( ).release_keys( event );
+	void SettingsPart::held_keys_frame( void* client, const frame_event_t& ) {
+		static_cast< Client* >( client )->settings( ).release_keys( );
 	}
 
-	void SettingsPart::release_keys( const frame_event_t& event ) {
-		const game_state_t& state = *event.m_state;
-
+	void SettingsPart::release_keys( ) {
 		// does a demo record this run?
 		const bool recording = m_client->mode( ) == run_mode_t::run && m_client->demos( ).m_demo_stamps.stamping( );
-
-		// keys run their binds only while the game takes them, not a menu or the console: it isn't
-		// paused then.
-		const bool in_map  = state.m_map[ 0 ] != '\0' && !state.m_loading;
-		const bool playing = in_map && !state.m_paused && !state.m_demo_playback;
-		const bool stamps  = recording && playing;
+		const bool stamps    = recording && playing( );
 
 		m_client->game( ).m_engine.key_releases( ).take(
 		    [ this, stamps ]( std::int32_t code, bool pressed ) { key_moved( code, pressed, stamps ); } );
+
+		m_key_runs.clear( );
+	}
+
+	// keys run their binds only while the game takes them, not a menu, the console or a chat box.
+	bool SettingsPart::playing( ) const {
+		custom_actions::key_way_t way;
+		way.m_start_held = m_client->game( ).m_engine.start_hold( ).held( );
+		way.m_screen_up  = m_client->menus( ).screen_up( );
+		way.m_chat_open  = m_client->coop( ).m_chat_takeover.game_box_open( );
+
+		return custom_actions::game_takes_keys( m_client->game_state( ), way );
+	}
+
+	// the custom actions see a key before the game does. true keeps it from the game.
+	bool SettingsPart::filter_key( std::int32_t code, bool pressed ) {
+		key_run_t run;
+		run.m_code    = code;
+		run.m_pressed = pressed;
+		run.m_taken   = m_custom_actions.key_event( code, pressed, run.m_actions );
+
+		if( run.m_taken || !run.m_actions.empty( ) )
+			m_key_runs.push_back( run );
+
+		return run.m_taken;
+	}
+
+	// what the custom actions did with the event, which has no code any more when they took it.
+	SettingsPart::key_run_t SettingsPart::take_key_run( std::int32_t code, bool pressed ) {
+		for( auto run = m_key_runs.begin( ); run != m_key_runs.end( ); ++run ) {
+			const std::int32_t seen = run->m_taken ? settings::key_none : run->m_code;
+			if( seen != code || run->m_pressed != pressed )
+				continue;
+
+			const key_run_t found = *run;
+			m_key_runs.erase( run );
+
+			return found;
+		}
+
+		// a key they have nothing to do with.
+		key_run_t plain;
+		plain.m_code    = code;
+		plain.m_pressed = pressed;
+
+		return plain;
 	}
 
 	void SettingsPart::key_moved( std::int32_t code, bool pressed, bool stamps ) {
+		const key_run_t run = take_key_run( code, pressed );
+
 		if( stamps )
-			stamp_key( code, pressed );
+			stamp_key( run );
 
 		if( pressed )
 			return;
@@ -343,22 +390,27 @@ namespace p2sr {
 		game_options::release_key( sources, code );
 	}
 
-	// the Action commands the key's press or release ran through its bind, its aliases and the
-	// custom actions on it. with any, the demo records the key and them.
-	void SettingsPart::stamp_key( std::int32_t code, bool pressed ) {
-		const char* key = settings::engine_key_name( code );
+	// the Action commands the key's press or release ran through the custom actions that have it, its bind and
+	// its aliases. with any, the demo records the key and them.
+	void SettingsPart::stamp_key( const key_run_t& run ) {
+		const char* key = settings::engine_key_name( run.m_code );
 
 		if( !key )
 			return;
 
-		// collect the commands.
-		const char*  bind = m_client->game( ).m_engine.key_binding( code );
+		// collect the commands: the actions' own, and the bind's when the game saw the key.
 		key_record_t record{ };
 		record.m_client = m_client;
 
-		game_options::key_commands( bind, pressed, member_callback< &key_record_t::add_bound >, &record );
+		for( const std::uint32_t action : run.m_actions )
+			record.add_name( game_action_of( m_custom_actions.find( action ), run.m_pressed ) );
+
+		if( !run.m_taken ) {
+			const char* const bind = m_client->game( ).m_engine.key_binding( run.m_code );
+			game_options::key_commands( bind, run.m_pressed, member_callback< &key_record_t::add_bound >, &record );
+		}
 
 		if( record.m_length > 0 )
-			m_client->demos( ).m_demo_stamps.input( pressed, key, record.m_text );
+			m_client->demos( ).m_demo_stamps.input( run.m_pressed, key, record.m_text );
 	}
 }

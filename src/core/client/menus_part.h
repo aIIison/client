@@ -176,6 +176,9 @@ namespace p2sr {
 		void resume_from_console( );
 		bool console_key_to_game( ) const;
 
+		// whether a screen has the keys: one of the client's, or the game's own menu.
+		bool screen_up( ) const noexcept;
+
 		bool start_console_takeover( );
 		bool open_console( );
 		void console_takeover_failed( const char* why );

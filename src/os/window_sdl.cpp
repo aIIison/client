@@ -63,6 +63,75 @@ namespace p2sr::os {
 
 			return event;
 		}
+
+		// the keys that type a sign, the number pad's and the locks.
+		key_t sign_from_sdl( std::int32_t keycode ) noexcept {
+			switch( keycode ) {
+			case '-':
+				return key_t::minus;
+			case '=':
+				return key_t::equals;
+			case '[':
+				return key_t::left_bracket;
+			case ']':
+				return key_t::right_bracket;
+			case '\\':
+				return key_t::backslash;
+			case ';':
+				return key_t::semicolon;
+			case '\'':
+				return key_t::apostrophe;
+			case ',':
+				return key_t::comma;
+			case '.':
+				return key_t::period;
+			case '/':
+				return key_t::slash;
+			case sdl_scancode_key( 57 ):
+				return key_t::caps_lock;
+			case sdl_scancode_key( 71 ):
+				return key_t::scroll_lock;
+			case sdl_scancode_key( 72 ):
+				return key_t::pause;
+			case sdl_scancode_key( 83 ):
+				return key_t::num_lock;
+			case sdl_scancode_key( 84 ):
+				return key_t::numpad_divide;
+			case sdl_scancode_key( 85 ):
+				return key_t::numpad_multiply;
+			case sdl_scancode_key( 86 ):
+				return key_t::numpad_subtract;
+			case sdl_scancode_key( 87 ):
+				return key_t::numpad_add;
+			case sdl_scancode_key( 88 ):
+				return key_t::numpad_enter;
+			case sdl_scancode_key( 98 ):
+				return key_t::numpad_0;
+			case sdl_scancode_key( 99 ):
+				return key_t::numpad_decimal;
+			case sdl_scancode_key( 101 ):
+				return key_t::menu;
+			case sdl_scancode_key( 227 ):
+				return key_t::left_windows;
+			case sdl_scancode_key( 231 ):
+				return key_t::right_windows;
+			default:
+				return key_t::unknown;
+			}
+		}
+
+		// the digit or sign a US keyboard has at a place: scancodes 30 to 39 are its digits, 45 to 56 its signs.
+		key_t key_at_place( std::int32_t scancode ) noexcept {
+			constexpr char digits[]{ "1234567890" };
+			constexpr char signs[]{ "-=[]\\\\;'`,./" };
+
+			if( scancode >= 30 && scancode <= 39 )
+				return key_from_sdl( digits[ scancode - 30 ] );
+			if( scancode >= 45 && scancode <= 56 )
+				return key_from_sdl( signs[ scancode - 45 ] );
+
+			return key_t::unknown;
+		}
 	}
 
 	key_t key_from_sdl( std::int32_t keycode ) noexcept {
@@ -74,6 +143,10 @@ namespace p2sr::os {
 
 		if( keycode >= sdl_scancode_key( 58 ) && keycode <= sdl_scancode_key( 69 ) )
 			return static_cast< key_t >( static_cast< int >( key_t::f1 ) + ( keycode - sdl_scancode_key( 58 ) ) );
+
+		// the number pad's 1 to 9.
+		if( keycode >= sdl_scancode_key( 89 ) && keycode <= sdl_scancode_key( 97 ) )
+			return static_cast< key_t >( static_cast< int >( key_t::numpad_1 ) + ( keycode - sdl_scancode_key( 89 ) ) );
 
 		switch( keycode ) {
 		case 8:
@@ -109,16 +182,19 @@ namespace p2sr::os {
 		case sdl_scancode_key( 82 ):
 			return key_t::up;
 		case sdl_scancode_key( 224 ):
-		case sdl_scancode_key( 228 ):
 			return key_t::control;
 		case sdl_scancode_key( 225 ):
-		case sdl_scancode_key( 229 ):
 			return key_t::shift;
 		case sdl_scancode_key( 226 ):
-		case sdl_scancode_key( 230 ):
 			return key_t::alt;
+		case sdl_scancode_key( 228 ):
+			return key_t::right_control;
+		case sdl_scancode_key( 229 ):
+			return key_t::right_shift;
+		case sdl_scancode_key( 230 ):
+			return key_t::right_alt;
 		default:
-			return key_t::unknown;
+			return sign_from_sdl( keycode );
 		}
 	}
 
@@ -195,11 +271,16 @@ namespace p2sr::os {
 
 		case sdl_key_down:
 		case sdl_key_up: {
-			// state at 12, repeat at 13, keysym.sym at 20, keysym.mod at 24.
+			// state at 12, repeat at 13, keysym.scancode at 16, keysym.sym at 20, keysym.mod at 24.
 			input_event_t key = blank( type == sdl_key_down ? input_kind_t::key_down : input_kind_t::key_up );
 			key.m_key         = key_from_sdl( fields.at< std::int32_t >( 20 ) );
 			key.m_modifiers   = modifiers_from_sdl( fields.at< std::uint16_t >( 24 ) );
-			events[ 0 ]       = key;
+
+			// a sign a US keyboard doesn't have counts as the key in its place, as the digits' on a French one.
+			if( key.m_key == key_t::unknown )
+				key.m_key = key_at_place( fields.at< std::int32_t >( 16 ) );
+
+			events[ 0 ] = key;
 
 			return 1;
 		}

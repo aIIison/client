@@ -571,6 +571,7 @@ namespace p2sr::coop_lobby {
 			break;
 
 		case ui_key::enter:
+		case ui_key::numpad_enter:
 			primary( );
 			break;
 

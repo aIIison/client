@@ -61,6 +61,9 @@ namespace p2sr::custom_actions {
 		// goes to the action's row on the key map, waiting for a key.
 		bool ( *m_capture )( void* context, const char* command );
 
+		// where an action works, with its keys going along (the key map).
+		bool ( *m_set_condition )( void* context, std::uint32_t action, settings::condition_t condition );
+
 		// takes a deleted action's bind off every key. may be null.
 		bool ( *m_unbind )( void* context, const char* command );
 
@@ -120,6 +123,9 @@ namespace p2sr::custom_actions {
 		// false for an unknown action.
 		bool show_action( std::int32_t id );
 
+		// an action's steps in words, for the key map: "Field of view 60, Duck". empty for an unknown one.
+		std::string steps_text( std::uint32_t id ) const;
+
 		// New action and each action by its name, for Settings' search, on the page's section.
 		void search_entries( std::int32_t section, settings::search_add_fn_t add, void* sink ) const;
 
@@ -177,6 +183,7 @@ namespace p2sr::custom_actions {
 		// the list and the editor from the actions, and the UI told.
 		void        publish( );
 		void        show_row( const action_t& action, action_row_t& row ) const;
+		std::string steps_of( const action_t& action ) const;
 		std::string summary_of( const action_t& action ) const;
 		void        publish_editor( );
 		void        show_step( const step_t& step, step_view_t& view ) const;

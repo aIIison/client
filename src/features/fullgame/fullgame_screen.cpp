@@ -543,6 +543,7 @@ namespace p2sr::fullgame {
 
 		// the buttons.
 		case ui_key::enter:
+		case ui_key::numpad_enter:
 			play( );
 			break;
 		case ui_key::p:

@@ -21,6 +21,7 @@ namespace p2sr::sar_import {
 		std::string                m_before;
 		std::vector< std::string > m_parts;  // the new bind's ';' parts; an action's part is empty until it has an id
 		std::int32_t               m_action{ -1 };  // the plan's action whose bind takes the empty part
+		bool                       m_own_key{ };    // that action works in a place only: it has the key, not the bind
 		std::string                m_what;          // what the key does now, for the review: "Fullbright · Toggle"
 		std::string                m_file;          // the cfg that binds the key; empty for the game's own bind
 		std::size_t                m_line{ };       // the bind's line there

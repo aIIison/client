@@ -95,23 +95,6 @@ namespace p2sr::sandbox {
 		return found == m_binds.end( ) ? "" : found->second.c_str( );
 	}
 
-	bool SampleGameOptions::custom_action( std::size_t index, char* command, std::size_t command_size, char* name,
-	                                       std::size_t name_size ) const {
-		const auto& actions = m_actions->actions( );
-
-		if( index >= actions.size( ) )
-			return false;
-
-		copy_text( command, command_size, custom_actions::action_bind( actions[ index ].m_id ) );
-		copy_text( name, name_size, actions[ index ].m_name );
-
-		return true;
-	}
-
-	bool SampleGameOptions::key_remap( std::size_t index, game_options::key_remap_t& remap ) const {
-		return game_options::remap_at( m_actions->actions( ), index, remap );
-	}
-
 	void SampleGameOptions::add_bind( const char* key, const char* command ) {
 		m_extra_binds[ key ] = command;
 	}
@@ -183,14 +166,8 @@ namespace p2sr::sandbox {
 		sources.m_binding         = member_callback< &SampleGameOptions::binding >;
 		sources.m_setting_text    = member_callback< &SampleGameOptions::setting_text >;
 		sources.m_setting_section = member_callback< &SampleGameOptions::setting_section >;
-
-		if( m_actions ) {
-			// custom actions only when the sample has them.
-			sources.m_custom_action = member_callback< &SampleGameOptions::custom_action >;
-			sources.m_key_remap     = member_callback< &SampleGameOptions::key_remap >;
-		}
-
-		sources.m_context = this;
+		sources.m_actions         = m_actions;
+		sources.m_context         = this;
 
 		return m_screen.install( sources, m_ui, m_settings );
 	}

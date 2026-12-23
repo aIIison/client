@@ -1,5 +1,6 @@
 #include "settings_keys.h"
 
+#include "keyboard.h"
 #include "screen_input.h"
 #include "text.h"
 
@@ -170,6 +171,10 @@ namespace p2sr::settings {
 		    { 111, "Mouse 5" },    { 112, "Wheel Up" },   { 113, "Wheel Down" },
 		};
 
+		// the keys that type a sign, which the layouts have in other places: [ to =.
+		constexpr std::int32_t first_sign{ 53 };
+		constexpr std::int32_t last_sign{ 63 };
+
 		constexpr const char* upper_names[]{ "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "A", "B",
 		                                     "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N",
 		                                     "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z" };
@@ -210,6 +215,11 @@ namespace p2sr::settings {
 			return nullptr;
 		if( code >= 1 && code <= 36 )
 			return upper_names[ code - 1 ];
+
+		// a sign, as the player's keyboard says it.
+		const char* const typed = code >= first_sign && code <= last_sign ? keyboard_label( code ) : nullptr;
+		if( typed )
+			return typed;
 
 		// the ones with a name of their own.
 		for( const display_t& display : display_names ) {
@@ -259,7 +269,7 @@ namespace p2sr::settings {
 		if( button >= 0 )
 			return key_from_mouse_button( button );
 
-		return key_from_ui( key );
+		return typed_key( key_from_ui( key ) );
 	}
 
 	std::int32_t key_named( const char* name ) noexcept {

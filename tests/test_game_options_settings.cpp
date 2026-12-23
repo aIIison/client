@@ -1,5 +1,6 @@
 #include "config.h"
 #include "config_file.h"
+#include "custom_actions/custom_actions.h"
 #include "files.h"
 #include "game_options/game_options_model.h"
 #include "game_options/game_options_screen.h"
@@ -79,12 +80,17 @@ namespace p2sr::tests {
 			const bool old_name = renamed && renamed->m_item == static_cast< std::int32_t >( option_row(
 			                                                        screen, "r_portal_use_pvs_optimization" ) );
 
+			screen.model( ).bind( settings::key_named( "SPACE" ), "+jump" );
+			screen.fill( );
 			settings.set_query( "jump" );
 			const auto                       action = static_cast< std::int32_t >( screen.model( ).find( "+jump" ) );
 			const settings::search_result_t* jump   = settings.search( ).first_match( );
-			const bool                       binds  = jump && jump->m_page == 0 && jump->m_item == action &&
-			                   settings.open_result( static_cast< std::size_t >( jump->m_index ) ) &&
-			                   ui.showing( GameOptionsScreen::screen_id ) && screen.highlight( ) == action;
+			const bool                       opened = jump && jump->m_page == 0 && jump->m_item == action &&
+			                    settings.open_result( static_cast< std::size_t >( jump->m_index ) ) &&
+			                    ui.showing( GameOptionsScreen::screen_id );
+
+			// the key map goes to its key.
+			const bool binds = opened && screen.key_map( ).chosen_code( ) == settings::key_named( "SPACE" );
 
 			if( !( audio && variable && old_name && binds ) )
 				std::printf( "\n  audio=%d variable=%d old_name=%d binds=%d\n", audio, variable, old_name, binds );
@@ -249,6 +255,8 @@ namespace p2sr::tests {
 			auto& [ ui, config, settings, game, screen ] = pages;
 			const settings::SettingsModel& rows          = settings.page_model( );
 
+			// the key map as a list.
+			screen.show_map( false );
 			screen.key( ui_key::home, false, false );
 			const bool keys = screen.focus( ) >= 0 && rows.focused( ) == invalid_setting;
 
@@ -267,6 +275,71 @@ namespace p2sr::tests {
 				std::printf( "\n  keys=%d mouse=%d stepped=%d back=%d\n", keys, mouse, stepped, back );
 
 			return keys && mouse && stepped && back;
+		}
+
+		// an action deleted on its own section is gone from the key it had when the key map shows again.
+		bool test_deleted_action( ) {
+			game_pages_t                  pages;
+			custom_actions::CustomActions actions;
+			game_options::sources_t       sources = pages.m_game.sources( );
+			sources.m_actions                     = &actions;
+
+			// an action with a key of its own in coop.
+			const std::uint32_t action = actions.add( "Mine" );
+			actions.set_condition( action, settings::only_in::coop );
+			actions.add_key( action, settings::key_named( "k" ) );
+
+			GameOptionsScreen& screen = pages.m_screen;
+			if( !pages.m_settings.install( ) || !screen.install( sources, pages.m_ui, pages.m_settings ) ||
+			    !screen.open( ) )
+				return false;
+
+			screen.key_map( ).select_key( settings::key_named( "k" ) );
+			const bool there = screen.key_map( ).job_count( ) == 1;
+
+			// deleted while the custom actions show, then back to the keys.
+			screen.select_section( GameOptionsScreen::first_settings_section );
+			actions.erase( action );
+			screen.select_section( 0 );
+
+			const bool gone = screen.key_map( ).job_count( ) == 0;
+			screen.remove( );
+
+			return there && gone;
+		}
+
+		// Restore defaults that changes a value but no key is an edit of its own: Undo leaves the key edit before it.
+		bool test_restore_undo( ) {
+			game_pages_t       pages;
+			GameOptionsScreen& screen = pages.m_screen;
+			if( !pages.install( ) || !screen.open( ) )
+				return false;
+
+			// every row at its default, the keys by an edit.
+			GameOptionsModel& model = screen.model( );
+			model.bind( settings::key_named( "l" ), "+jump" );
+			screen.on_restore( );
+			const std::string edit = model.undo_text( );
+			const std::string jump = model.keys_of( "+jump" );
+
+			model.set_value( model.find( "sensitivity" ), "7" );
+			pages.m_settings.show_page_rows( "controls" );
+			screen.on_restore( );
+			const bool restored = pages.m_game.m_variables[ "sensitivity" ] != 7.0f;
+
+			// its Undo, then the keys' own.
+			screen.key( ui_key::z, false, true );
+			const bool value = pages.m_game.m_variables[ "sensitivity" ] == 7.0f;
+			const bool kept  = model.keys_of( "+jump" ) == jump && edit == model.undo_text( );
+
+			screen.key( ui_key::z, false, true );
+			const bool keys = model.keys_of( "+jump" ) != jump;
+			screen.remove( );
+
+			if( !( restored && value && kept && keys ) )
+				std::printf( "\n  restored=%d value=%d kept=%d keys=%d\n", restored, value, kept, keys );
+
+			return restored && value && kept && keys;
 		}
 
 		// a row menu's entry by its label; max_items for none.
@@ -539,6 +612,8 @@ namespace p2sr::tests {
 		constexpr test_t tests[]{
 		    { "game options keyboard", test_keyboard },
 		    { "game options keys page focus", test_keys_page_focus },
+		    { "game options deleted custom action", test_deleted_action },
+		    { "game options undo restored defaults", test_restore_undo },
 		    { "game options client rows on video", test_client_rows },
 		    { "game options in settings search", test_settings_search },
 		};

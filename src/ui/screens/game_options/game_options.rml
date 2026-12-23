@@ -12,15 +12,19 @@
 	<link type="text/template" href="../settings/settings_row.rml"/>
 	<link type="text/template" href="../settings/settings_hints.rml"/>
 	<link type="text/template" href="option_row.rml"/>
+	<link type="text/template" href="key_map_action.rml"/>
+	<link type="text/template" href="key_map.rml"/>
 	<link type="text/template" href="custom_actions.rml"/>
 	<link type="text/rcss" href="../settings/settings.rcss"/>
+	<link type="text/rcss" href="key_map.rcss"/>
 	<!--
 		The Keys and mouse page in Settings, in the 'game_options' data model
 		(features/game_options/game_options_screen.h). Its sections, one under
 		the other:
 
-		- Key map: the game's binds, a row each under their group's heading
-		  (option_row.rml), read when the page opens.
+		- Key map: a picture that takes the list's place (key_map.rml, a model
+		  of its own), or with map_view off the game's binds, a row each under
+		  their group's heading (option_row.rml).
 		- Mouse and Movement: Settings' own rows (page_rows in the settings
 		  model).
 		- Custom actions: a model of their own (custom_actions.rml).
@@ -94,7 +98,7 @@
 	</style>
 </head>
 <body template="p2sr-screen" screen-group="settings" data-model="game_options" data-event-show="opened()" data-event-keydown="key(ev.key_identifier, ev.shift_key, ev.ctrl_key)">
-	<div class="settings-page">
+	<div class="settings-page" data-class-map-shown="map_view &amp;&amp; subsection == 0 &amp;&amp; !searching">
 		<div class="settings-nav">
 			<div class="settings-title">Settings</div>
 			<div class="settings-nav-list">
@@ -113,13 +117,13 @@
 
 		<div class="settings-main">
 			<div class="settings-bar">
-				<input type="text" find-field="" class="text-field search" placeholder="Search all settings" data-attr-value="query" data-event-change="search(ev.value, ev.linebreak)" data-event-keydown="search_key(ev.key_identifier)"/>
-				<div class="button small" data-class-primary="by_place" data-event-click="by_place()">Changed by place</div>
+				<input type="text" find-field="" class="text-field search" style="tab-index: none;" data-attr-placeholder="map_view &amp;&amp; subsection == 0 ? 'Search a key or an action' : 'Search all settings'" data-attr-value="query" data-event-change="search(ev.value, ev.linebreak)" data-event-keydown="search_key(ev.key_identifier)"/>
+				<div class="button small swap" data-class-hidden="map_view &amp;&amp; subsection == 0 &amp;&amp; !searching" data-class-primary="by_place" data-event-click="by_place()">Changed by place</div>
 				<div class="page-button" data-class-hidden="searching"><div class="button small" data-event-click="restore()">Restore defaults</div></div>
 				<div class="button small" data-event-click="close()">Close<span class="kbd">Esc</span></div>
 				<div class="bar-layer" data-model="settings"><template src="p2sr-value-bind"/></div>
 				<div id="key-capture" class="key-capture reveal" data-class-hidden="!capturing" data-event-keycapture="captured(ev.key_identifier, ev.button, ev.wheel)">
-					<span class="key-capture-text">Press a key, a mouse button or the wheel to add it. Esc cancels.</span>
+					<span class="key-capture-text">{{ capture_text }}</span>
 					<div class="button compact" data-event-click="cancel()">Cancel</div>
 				</div>
 				<div class="key-capture timed-bar undo-bar reveal" data-class-hidden="!undo_shown || capturing" data-class-flip="undo_flip">
@@ -129,13 +133,18 @@
 				</div>
 			</div>
 
-			<div class="settings-list page-turn" data-class-turned="turned" data-class-searching="searching">
+			<!-- the key map's picture -->
+			<div class="key-map-page swap" data-class-hidden="!map_view || subsection != 0 || searching"><div class="key-map" data-model="key_map"><template src="p2sr-key-map"/></div></div>
+
+			<div class="settings-list page-turn swap" data-class-hidden="map_view &amp;&amp; subsection == 0 &amp;&amp; !searching" data-class-turned="turned" data-class-searching="searching">
 				<scroll-spy data-attr-section="jump_section" data-attr-row="jump_row" data-attrif-instant="jump_instant" data-attr-serial="jump_serial" data-event-spy="spied(ev.section)"/>
 				<template src="p2sr-settings-search"/>
 
 				<!-- the game's keys, by group -->
-				<div class="swap" spy-section="0" data-class-hidden="searching"><div class="owner-heading">Key map</div></div>
-				<div class="swap" data-class-hidden="searching" data-for="row : rows" data-attr-spy-row="row.id"><template src="p2sr-option-row"/></div>
+				<div class="swap" spy-section="0" data-class-hidden="searching || map_view">
+					<div class="owner-heading row spread"><span>Key map</span><div class="segmented"><div class="segment" data-event-click="show_map(1)">Keyboard</div><div class="segment selected">List</div></div></div>
+				</div>
+				<div class="swap" data-class-hidden="searching || map_view" data-for="row : rows" data-attr-spy-row="row.id"><template src="p2sr-option-row"/></div>
 
 				<!-- the settings, their sections counted on from the key map -->
 				<div class="swap page-row" data-model="settings" data-for="row : page_rows" data-class-hidden="row.kind == 3" data-attr-spy-row="row.id + 1048576" data-attr-spy-section="row.anchor &lt; 0 ? -1 : row.anchor + 1"><template src="p2sr-settings-row"/></div>
@@ -144,7 +153,18 @@
 				<div class="swap" spy-section="3" data-class-hidden="searching"><div data-model="custom_actions"><template src="p2sr-custom-actions"/></div></div>
 			</div>
 
-			<template src="p2sr-settings-hints"/>
+			<!-- the keys -->
+			<div class="swap" data-class-hidden="map_view &amp;&amp; subsection == 0 &amp;&amp; !searching"><template src="p2sr-settings-hints"/></div>
+			<div class="swap" data-class-hidden="!map_view || subsection != 0 || searching">
+				<div class="hints settings-hints">
+					<span class="hint"><span class="kbd">Any key</span>Go to it</span>
+					<span class="hint"><span class="kbd">↑↓</span><span class="kbd">←→</span>Move</span>
+					<span class="hint"><span class="kbd">Enter</span>Change</span>
+					<span class="hint"><span class="kbd">Del</span>Clear</span>
+					<span class="hint"><span class="kbd">Tab</span>Next place</span>
+					<span class="hint"><span class="kbd">Ctrl+Z</span>Undo</span>
+				</div>
+			</div>
 		</div>
 	</div>
 </body>

@@ -31,7 +31,78 @@ namespace p2sr::os {
 			return bits;
 		}
 
-		key_t translate_key( WPARAM key ) noexcept {
+		// the keys there are two of, by which one a message is about: WM_KEYDOWN's lparam.
+		key_t translate_pair( WPARAM key, LPARAM lparam ) noexcept {
+			const bool extended = ( HIWORD( lparam ) & KF_EXTENDED ) != 0;
+			const UINT scan     = LOBYTE( HIWORD( lparam ) );
+
+			switch( key ) {
+			case VK_SHIFT:
+				return MapVirtualKeyA( scan, MAPVK_VSC_TO_VK_EX ) == VK_RSHIFT ? key_t::right_shift : key_t::shift;
+			case VK_CONTROL:
+				return extended ? key_t::right_control : key_t::control;
+			case VK_MENU:
+				return extended ? key_t::right_alt : key_t::alt;
+			case VK_RETURN:
+				return extended ? key_t::numpad_enter : key_t::enter;
+			default:
+				return key_t::unknown;
+			}
+		}
+
+		// the keys that type a sign, the number pad's and the locks.
+		key_t translate_sign( WPARAM key ) noexcept {
+			switch( key ) {
+			case VK_OEM_MINUS:
+				return key_t::minus;
+			case VK_OEM_PLUS:
+				return key_t::equals;
+			case VK_OEM_4:
+				return key_t::left_bracket;
+			case VK_OEM_6:
+				return key_t::right_bracket;
+			case VK_OEM_5:
+				return key_t::backslash;
+			case VK_OEM_1:
+				return key_t::semicolon;
+			case VK_OEM_7:
+				return key_t::apostrophe;
+			case VK_OEM_COMMA:
+				return key_t::comma;
+			case VK_OEM_PERIOD:
+				return key_t::period;
+			case VK_OEM_2:
+				return key_t::slash;
+			case VK_DECIMAL:
+				return key_t::numpad_decimal;
+			case VK_ADD:
+				return key_t::numpad_add;
+			case VK_SUBTRACT:
+				return key_t::numpad_subtract;
+			case VK_MULTIPLY:
+				return key_t::numpad_multiply;
+			case VK_DIVIDE:
+				return key_t::numpad_divide;
+			case VK_LWIN:
+				return key_t::left_windows;
+			case VK_RWIN:
+				return key_t::right_windows;
+			case VK_APPS:
+				return key_t::menu;
+			case VK_CAPITAL:
+				return key_t::caps_lock;
+			case VK_NUMLOCK:
+				return key_t::num_lock;
+			case VK_SCROLL:
+				return key_t::scroll_lock;
+			case VK_PAUSE:
+				return key_t::pause;
+			default:
+				return key_t::unknown;
+			}
+		}
+
+		key_t translate_key( WPARAM key, LPARAM lparam ) noexcept {
 			if( key >= 'A' && key <= 'Z' )
 				return static_cast< key_t >( static_cast< int >( key_t::a ) + static_cast< int >( key - 'A' ) );
 
@@ -40,6 +111,10 @@ namespace p2sr::os {
 
 			if( key >= VK_F1 && key <= VK_F12 )
 				return static_cast< key_t >( static_cast< int >( key_t::f1 ) + static_cast< int >( key - VK_F1 ) );
+
+			if( key >= VK_NUMPAD0 && key <= VK_NUMPAD9 )
+				return static_cast< key_t >( static_cast< int >( key_t::numpad_0 ) +
+				                             static_cast< int >( key - VK_NUMPAD0 ) );
 
 			switch( key ) {
 			case VK_UP:
@@ -66,22 +141,19 @@ namespace p2sr::os {
 				return key_t::backspace;
 			case VK_TAB:
 				return key_t::tab;
-			case VK_RETURN:
-				return key_t::enter;
 			case VK_ESCAPE:
 				return key_t::escape;
 			case VK_SPACE:
 				return key_t::space;
 			case VK_SHIFT:
-				return key_t::shift;
 			case VK_CONTROL:
-				return key_t::control;
 			case VK_MENU:
-				return key_t::alt;
+			case VK_RETURN:
+				return translate_pair( key, lparam );
 			case VK_OEM_3:
 				return key_t::grave;
 			default:
-				return key_t::unknown;
+				return translate_sign( key );
 			}
 		}
 
@@ -152,13 +224,13 @@ namespace p2sr::os {
 			case WM_KEYDOWN:
 			case WM_SYSKEYDOWN:
 				event.m_kind = input_kind_t::key_down;
-				event.m_key  = translate_key( wparam );
+				event.m_key  = translate_key( wparam, lparam );
 
 				return true;
 			case WM_KEYUP:
 			case WM_SYSKEYUP:
 				event.m_kind = input_kind_t::key_up;
-				event.m_key  = translate_key( wparam );
+				event.m_key  = translate_key( wparam, lparam );
 
 				return true;
 			case WM_CHAR:

@@ -170,7 +170,8 @@ namespace p2sr::sandbox {
 
 		void read_custom_actions( options_t& options, arguments_t& arguments ) {
 			options.m_custom_actions = true;
-			arguments.take_one_of( { "list", "editor", "remap_key", "remap", "keys" }, options.m_custom_actions_state );
+			arguments.take_one_of( { "list", "editor", "remap_key", "remap", "keys", "map" },
+			                       options.m_custom_actions_state );
 		}
 
 		void read_viewsnaps( options_t& options, arguments_t& arguments ) {

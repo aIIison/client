@@ -49,12 +49,13 @@ namespace p2sr::game {
 		const char* challenge_mode_cheat_session{ };
 		std::size_t challenge_mode_cheat_session_prologue{ };
 
-		// the chat takeover (docs/re/chat.md): the RTTI name of the client's CHudChat, and two of its
-		// slots. ChatPrintf( player, filter, format, ... ), a cdecl method, prints every chat line.
-		// StartMessageMode( mode ) is what the say and say_team binds call.
+		// the chat takeover (docs/re/chat.md): the RTTI name of the client's CHudChat, the slots of ChatPrintf
+		// (every chat line) and StartMessageMode (the say and say_team binds), and where it keeps the mode,
+		// which is 0 while its box is closed.
 		const char* chat_type{ };
 		std::size_t chat_printf_slot{ };
 		std::size_t chat_start_message_mode_slot{ };
+		std::size_t chat_message_mode_offset{ };
 
 		// the boot screen's stages (docs/re/boot.md): tier0's cdecl COM_TimestampedLog( format, ... ),
 		// which every module calls at each step of its start-up. the export has to match startup_stage_log.

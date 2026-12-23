@@ -1,6 +1,7 @@
 #pragma once
 
 #include "config.h"
+#include "map_search.h"
 #include "row_places.h"
 #include "ui.h"
 #include "ui_bind.h"
@@ -21,14 +22,6 @@ namespace p2sr::settings {
 		std::int32_t m_group;  // 0 who plays, 1 which colour, 2 which kind of game
 		bool         m_on;
 		char         m_label[ 32 ];
-	};
-
-	// one map of the map search.
-	struct place_map_t {
-		std::int32_t m_index;  // into the map list
-		bool         m_checked;
-		char         m_name[ 48 ];
-		char         m_where[ 64 ];  // "Chapter 1: The Courtesy Call", or "Not an official map"
 	};
 
 	// one line of the list: an exception, or the new place being made.
@@ -122,20 +115,13 @@ namespace p2sr::settings {
 		}
 
 		const place_map_t* maps( ) const noexcept {
-			return m_maps.data( );
+			return m_search.rows( );
 		}
 		std::size_t map_count( ) const noexcept {
-			return m_map_count;
+			return m_search.count( );
 		}
 
 	private:
-		// a map the list offers: an official one, or one the place names.
-		struct map_t {
-			std::string m_file;
-			std::string m_name;
-			std::string m_where;
-		};
-
 		void                       bind_events( model_binder_t& bind );
 		const setting_info_t*      info( ) const;
 		std::vector< exception_t > stored( ) const;
@@ -175,11 +161,7 @@ namespace p2sr::settings {
 		std::array< place_line_t, max_exceptions + 1 > m_lines{ };
 		std::size_t                                    m_line_count{ };
 
-		// the maps: all there are, made on the first search, and the ones the search shows (a fixed size, so
-		// the UI's pointer stays).
-		std::vector< map_t >       m_map_list;
-		std::vector< place_map_t > m_maps;
-		std::size_t                m_map_count{ };
+		MapSearch m_search;
 
 		// bound scalars.
 		bool         m_shown{ };

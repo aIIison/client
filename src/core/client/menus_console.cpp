@@ -105,8 +105,11 @@ namespace p2sr {
 		if( !m_client->feature_active( feature_t::console ) || !m_console_takeover.hooked( ) )
 			return false;
 
-		// is no screen up, neither the client's nor the game's?
-		return !UiBackend::instance( ).wants_input( ) && !m_pause_takeover.game_ui_visible( );
+		return !screen_up( );
+	}
+
+	bool MenusPart::screen_up( ) const noexcept {
+		return UiBackend::instance( ).wants_input( ) || m_pause_takeover.game_ui_visible( );
 	}
 
 	// -- in place of the game's own panel --

@@ -30,8 +30,6 @@ namespace p2sr::tests {
 
 		using game_options::key_commands;
 
-		using game_options::key_remap_t;
-
 		using game_options::key_source_t;
 
 		using game_options::key_text_t;
@@ -147,11 +145,21 @@ namespace p2sr::tests {
 			bind_key( binds, "PAUSE", "pause" );
 		}
 
+		// an action with a "Key does..." step.
+		custom_actions::action_t remap_action( std::uint32_t id, const char* name, const char* key,
+		                                       const char* command ) {
+			custom_actions::action_t action;
+			action.m_id    = id;
+			action.m_name  = name;
+			action.m_steps = { { custom_actions::step_kind_t::key_remap, key, command } };
+
+			return action;
+		}
+
 		// remaps on a bound wheel direction and on a free one.
-		std::vector< key_remap_t > wheel_remaps( ) {
-			return { { settings::key_named( "MWHEELUP" ), "+duck", 2, 0, "Scroll" },
-			         { settings::key_named( "MWHEELDOWN" ), "+use", 3, 1, "Other" },
-			         { settings::key_named( "MWHEELDOWN" ), "+duck", 4, 0, "Third" } };
+		std::vector< custom_actions::action_t > wheel_remaps( ) {
+			return { remap_action( 2, "Scroll", "MWHEELUP", "+duck" ), remap_action( 3, "Other", "MWHEELDOWN", "+use" ),
+			         remap_action( 4, "Third", "MWHEELDOWN", "+duck" ) };
 		}
 
 		// the plain words for the commands the client or the game names.
@@ -259,7 +267,7 @@ namespace p2sr::tests {
 		bool test_key_jobs( ) {
 			bind_table_t binds;
 			bind_every_sort( binds );
-			const std::vector< key_remap_t > remaps = wheel_remaps( );
+			const std::vector< custom_actions::action_t > remaps = wheel_remaps( );
 
 			// the keys as listed.
 			const std::vector< bound_key_t > keys = bound_keys( binds, remaps, job_text, nullptr );
@@ -271,40 +279,6 @@ namespace p2sr::tests {
 			return entries && jobs && ordered;
 		}
 
-		// a Your keys entry's Change key moves all its jobs to the key
-		// pressed (one undoable edit for the binds), Clear takes them all off,
-		// and a remap goes to its action's step.
-		struct remap_game_t : fake_game_t {
-			std::vector< key_remap_t > m_remaps;
-			std::string                m_moves;  // "<action> <step> <code>;" per remap change
-
-			static bool read_remap( void* context, std::size_t index, key_remap_t& remap ) {
-				const auto& game = *static_cast< remap_game_t* >( static_cast< fake_game_t* >( context ) );
-				if( index >= game.m_remaps.size( ) )
-					return false;
-
-				remap = game.m_remaps[ index ];
-				return true;
-			}
-
-			static bool move_key( void* context, std::uint32_t action, std::size_t step, std::int32_t code ) {
-				auto& game = *static_cast< remap_game_t* >( static_cast< fake_game_t* >( context ) );
-				game.m_moves += std::to_string( action ) + " " + std::to_string( step ) + " " + std::to_string( code ) +
-				                ";";
-
-				return true;
-			}
-
-			// the sources with remaps.
-			sources_t remap_sources( ) {
-				sources_t made   = sources( );
-				made.m_key_remap = read_remap;
-				made.m_remap_key = move_key;
-
-				return made;
-			}
-		};
-
 		// a Your keys entry's option by its key.
 		std::size_t key_option( const GameOptionsModel& model, const char* key ) {
 			for( std::size_t option = GameOptionsModel::key_base; model.bound_key( option ); ++option ) {
@@ -315,14 +289,22 @@ namespace p2sr::tests {
 			return GameOptionsModel::no_option;
 		}
 
+		// a Your keys entry's Change key moves all its jobs to the key pressed (one undoable edit), Clear takes them
+		// all off, a custom action's step with them.
 		bool test_key_job_actions( ) {
-			remap_game_t game;
-			game.m_binds = { { settings::key_named( "SPACE" ), "+jump" },
-			                 { settings::key_named( "w" ), "+forward; +use" },
-			                 { settings::key_named( "e" ), "+attack" },
-			                 { settings::key_named( "MWHEELUP" ), "+jump" } };
-			game.m_remaps.push_back( { settings::key_named( "MWHEELUP" ), "+duck", 4, 1, "Scroll" } );
-			GameOptionsModel model( game.remap_sources( ) );
+			custom_actions::CustomActions actions;
+			const std::uint32_t           scroll = actions.add( "Scroll" );
+			actions.add_step( scroll, { custom_actions::step_kind_t::key_remap, "MWHEELUP", "+duck" } );
+
+			fake_game_t game;
+			game.m_binds      = { { settings::key_named( "SPACE" ), "+jump" },
+			                      { settings::key_named( "w" ), "+forward; +use" },
+			                      { settings::key_named( "e" ), "+attack" },
+			                      { settings::key_named( "MWHEELUP" ), "+jump" } };
+			sources_t sources = game.sources( );
+			sources.m_actions = &actions;
+
+			GameOptionsModel model( sources );
 			model.refresh( );
 
 			// the rows: the key, its jobs, the conflict flagged, a remap not.
@@ -347,22 +329,19 @@ namespace p2sr::tests {
 			    game.m_binds[ settings::key_named( "w" ) ] == "+forward; +use" &&
 			    game.m_binds[ settings::key_named( "e" ) ] == "+attack";
 
-			// Clear takes all of a key's jobs off it: the bind, and the remap's step.
-			const std::string expected = "4 1 " + std::to_string( settings::key_named( "MWHEELDOWN" ) ) + ";4 1 0;";
-
 			// clearing Space leaves Jump on Wheel Up; Change key and Clear move and clear the remap too.
-			const bool cleared =
-			    model.clear_key( key_option( model, "SPACE" ) ) &&
-			    game.m_binds[ settings::key_named( "SPACE" ) ].empty( ) && keys_are( model, "+jump", "Wheel Up" ) &&
-			    model.begin_capture( key_option( model, "MWHEELUP" ) ) &&
-			    model.capture_key( settings::key_named( "MWHEELDOWN" ) ) &&
-			    game.m_binds[ settings::key_named( "MWHEELDOWN" ) ] == "+jump" && game.m_remaps.size( ) == 1 &&
-			    ( game.m_remaps[ 0 ].m_code = settings::key_named( "MWHEELDOWN" ), model.refresh( ), true ) &&
-			    model.clear_key( key_option( model, "MWHEELDOWN" ) ) &&
-			    game.m_binds[ settings::key_named( "MWHEELDOWN" ) ].empty( ) && game.m_moves == expected;
+			const bool cleared = model.clear_key( key_option( model, "SPACE" ) ) &&
+			                     game.m_binds[ settings::key_named( "SPACE" ) ].empty( ) &&
+			                     keys_are( model, "+jump", "Wheel Up" ) &&
+			                     model.begin_capture( key_option( model, "MWHEELUP" ) ) &&
+			                     model.capture_key( settings::key_named( "MWHEELDOWN" ) ) &&
+			                     game.m_binds[ settings::key_named( "MWHEELDOWN" ) ] == "+jump" &&
+			                     actions.find( scroll )->m_steps[ 0 ].m_row == "MWHEELDOWN" &&
+			                     model.clear_key( key_option( model, "MWHEELDOWN" ) ) &&
+			                     game.m_binds[ settings::key_named( "MWHEELDOWN" ) ].empty( ) &&
+			                     actions.find( scroll )->m_steps.empty( );
 			if( !( rows && moved && cleared ) )
-				std::printf( "\n  rows=%d moved=%d cleared=%d (%s | %s)\n", rows, moved, cleared, game.m_moves.c_str( ),
-				             game.m_log.c_str( ) );
+				std::printf( "\n  rows=%d moved=%d cleared=%d (%s)\n", rows, moved, cleared, game.m_log.c_str( ) );
 
 			return rows && moved && cleared;
 		}
@@ -735,9 +714,17 @@ namespace p2sr::tests {
 			model.clear_key( jump );
 			model.begin_capture( model.find( "+use" ) );
 			model.capture_key( settings::key_named( "SPACE" ) );
-			const bool kept = model.undo_serial( ) == serial + 1 && model.undo( ) &&
-			                  game.m_binds[ settings::key_named( "SPACE" ) ] == "+use" &&
+			const bool added = model.undo_serial( ) == serial + 2 && model.undo( ) &&
+			                   game.m_binds[ settings::key_named( "SPACE" ) ].empty( );
+			game.m_binds[ settings::key_named( "SPACE" ) ] = "+use";
+			model.refresh( );
+			const bool kept = added && model.undo( ) && game.m_binds[ settings::key_named( "SPACE" ) ] == "+use" &&
 			                  game.m_binds[ settings::key_named( "MWHEELDOWN" ) ] == "+jump";
+
+			// one key off its row goes back too.
+			const bool removed = model.remove_key( jump, settings::key_named( "MWHEELDOWN" ) ) &&
+			                     std::strcmp( model.undo_text( ), "Jump taken off Wheel Down" ) == 0 && model.undo( ) &&
+			                     game.m_binds[ settings::key_named( "MWHEELDOWN" ) ] == "+jump";
 
 			// Reset: the game's keys only, after what they do already.
 			game.m_binds[ settings::key_named( "SPACE" ) ] = "";
@@ -757,7 +744,7 @@ namespace p2sr::tests {
 			                  game.m_binds[ settings::key_named( "TAB" ) ].empty( );
 
 			// say which part failed.
-			if( !( cleared && undone && kept && reset && restored && back ) )
+			if( !( cleared && undone && kept && removed && reset && restored && back ) )
 				std::printf( "\n  cleared=%d undone=%d kept=%d reset=%d restored=%d back=%d\n", cleared, undone, kept,
 				             reset, restored, back );
 
