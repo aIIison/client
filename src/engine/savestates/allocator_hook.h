@@ -3,10 +3,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// routes every allocation of tier0's allocator (g_pMemAlloc, the IMemAlloc
-// every Source module uses) and of vstdlib's KeyValues pool into the arena,
-// for instant savestates (docs/re/savestates.md). adapted from
-// ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see arena.h).
+// routes every allocation of tier0's allocator (g_pMemAlloc, the IMemAlloc every Source module uses) and of vstdlib's
+// KeyValues pool into the arena, for instant savestates (docs/re/savestates.md).
+// adapted from ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see THIRD_PARTY_NOTICES.md).
 namespace p2sr::savestates::allocator_hook {
 
 	// patch tier0's CStdMemAlloc vtable right after tier0 is mapped, before
@@ -21,10 +20,8 @@ namespace p2sr::savestates::allocator_hook {
 	bool installed( ) noexcept;
 	bool key_values_installed( ) noexcept;
 
-	// tier0's allocator table as it is now, for p2sr_status: how many
-	// of the slots install_early would patch it found, and how many of those
-	// point outside tier0. false when the table can't be read this way (it
-	// isn't found, or the OS hooks imports instead).
+	// tier0's allocator table as it is now, for p2sr_status: how many of the slots install_early would patch it found,
+	// and how many of those point outside tier0. false when the table can't be read this way.
 	bool check_table( std::uintptr_t tier0, std::size_t& checked, std::size_t& foreign );
 
 	// an allocation the arena couldn't take went to tier0's heap: savestates

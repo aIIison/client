@@ -33,10 +33,12 @@ namespace p2sr::os {
 		// ---- the process' memory map -------------------------------------------
 
 		// read whole, without the C library's streams, and used again for a
-		// moment: a savestate asks about every module section in a row.
-		constexpr std::size_t max_runs{ 16384 };
+		// moment: a savestate asks about every module section in a row. the
+		// table grows: software rendering alone maps thousands of runs.
+		constexpr std::size_t first_runs{ 16384 };
 		constexpr long        runs_fresh_ns{ 20'000'000 };
-		pages_t               g_runs[ max_runs ]{ };
+		pages_t*              g_runs{ };
+		std::size_t           g_run_room{ };
 		std::size_t           g_run_count{ };
 		timespec              g_runs_read{ };
 
@@ -54,10 +56,26 @@ namespace p2sr::os {
 			}
 		}
 
-		// "start-end rwxp offset ..."
-		void add_run( const char* line ) noexcept {
-			if( g_run_count == max_runs )
-				return;
+		// room for twice as many runs, from the OS: a stopped thread may hold the heap's lock.
+		bool grow_runs( ) noexcept {
+			const std::size_t size = g_run_room * sizeof( pages_t );
+			const std::size_t more = size ? size * 2 : first_runs * sizeof( pages_t );
+
+			void* const room = size ? mremap( g_runs, size, more, MREMAP_MAYMOVE )
+			                        : mmap( nullptr, more, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0 );
+			if( room == MAP_FAILED )
+				return false;
+
+			g_runs     = static_cast< pages_t* >( room );
+			g_run_room = more / sizeof( pages_t );
+
+			return true;
+		}
+
+		// "start-end rwxp offset ..."; false when there is no room for it.
+		bool add_run( const char* line ) noexcept {
+			if( g_run_count == g_run_room && !grow_runs( ) )
+				return false;
 
 			const std::uintptr_t start = hexadecimal( line );
 			const std::uintptr_t end   = hexadecimal( ++line );
@@ -72,16 +90,21 @@ namespace p2sr::os {
 			run.m_state      = held ? page_state_t::committed : page_state_t::reserved;
 			run.m_image      = line[ 4 ] == 'p';
 			run.m_writable   = line[ 2 ] == 'w';
+
+			return true;
 		}
 
-		// adds every whole line of text; returns where the unfinished last one starts.
+		// adds every whole line of text; returns where the unfinished last one
+		// starts, or null when they don't all fit.
 		char* add_runs( char* text, const char* end ) noexcept {
 			for( ;; ) {
 				void* const line_end = std::memchr( text, '\n', static_cast< std::size_t >( end - text ) );
 				if( !line_end )
 					return text;
 
-				add_run( text );
+				if( !add_run( text ) )
+					return nullptr;
+
 				text = static_cast< char* >( line_end ) + 1;
 			}
 		}
@@ -107,8 +130,14 @@ namespace p2sr::os {
 				char* const end = buffer + kept + got;
 				*end            = '\0';
 
+				// half a map is no map.
 				const char* const rest = add_runs( buffer, end );
-				kept                   = static_cast< std::size_t >( end - rest );
+				if( !rest ) {
+					g_run_count = 0;
+					break;
+				}
+
+				kept = static_cast< std::size_t >( end - rest );
 				std::memmove( buffer, rest, kept );
 			}
 

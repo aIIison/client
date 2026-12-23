@@ -6,7 +6,7 @@
 
 // the objects outside the arena that a savestate refers to: MP3
 // decoders, Bink videos. adapted from ChocolateLoading (MIT, Copyright (c)
-// 2026 Blenderiste09; see arena.h).
+// 2026 Blenderiste09; see THIRD_PARTY_NOTICES.md).
 namespace p2sr::savestates {
 
 	// one bit per savestate slot.
@@ -26,12 +26,9 @@ namespace p2sr::savestates {
 		return count;
 	}
 
-	// each object carries the savestates that refer to it and whether the
-	// current timeline has it. when the game destroys one a savestate still
-	// refers to, the destruction waits; one no savestate refers to and the
-	// current timeline doesn't have is destroyed for good. a restore makes
-	// the restored savestate's objects live again and discards the others
-	// (discard before the memory is copied back, revive after).
+	// each object carries the savestates that refer to it and whether the current timeline has it: one the
+	// game destroys goes for good only once no savestate refers to it. a restore makes its savestate's objects live
+	// again and discards the others: discard before the memory is copied back, revive after.
 	template < std::size_t capacity >
 	class PinSet {
 	public:

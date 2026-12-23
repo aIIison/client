@@ -9,6 +9,7 @@
 #include "os.h"
 #include "raw_input.h"
 #include "shell.h"
+#include "snapshot_memory.h"
 #include "test_support.h"
 #include "user_data.h"
 #include "vmt.h"
@@ -779,6 +780,33 @@ namespace p2sr::tests {
 			return first && rest && gone && !refused_rename && !refused_delete;
 		}
 
+		// a process can have more runs of pages than any list starts with room for: the
+		// last ones are told as well as the first.
+		bool test_query_many_runs( ) {
+			constexpr std::size_t page{ 0x1000 };
+			constexpr std::size_t count{ 20'000 };
+
+			auto* const memory = static_cast< std::uint8_t* >( os::reserve_watched( count * page ) );
+			if( !memory )
+				return false;
+
+			// every other page, so each is a run of its own.
+			for( std::size_t index = 1; index < count; index += 2 )
+				if( !os::commit_pages( memory + index * page, page ) )
+					return false;
+
+			// an answer may be a moment old.
+			std::this_thread::sleep_for( std::chrono::milliseconds{ 50 } );
+
+			os::pages_t held{ };
+			os::pages_t reserved{ };
+			if( !os::query_pages( memory + ( count - 1 ) * page, held ) ||
+			    !os::query_pages( memory + ( count - 2 ) * page, reserved ) )
+				return false;
+
+			return held.m_writable && !reserved.m_writable && reserved.m_state == os::page_state_t::reserved;
+		}
+
 		constexpr test_t tests[]{
 		    { "protection_flags", test_protection_flags },
 		    { "query", test_query },
@@ -803,6 +831,7 @@ namespace p2sr::tests {
 		    { "legacy_mouse_double_clicks", test_legacy_mouse_double_clicks },
 		    { "legacy_mouse_double_click_state", test_legacy_mouse_double_click_state },
 		    { "raw_input_thread_refusals", test_raw_input_thread_refusals },
+		    { "query_many_runs", test_query_many_runs },
 		};
 	}
 

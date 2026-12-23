@@ -2,7 +2,8 @@
 
 Research #1227: can a host's instant savestate ([savestates.md](savestates.md)) work in online coop
 when both players use the client? Read in the binaries, then tried with
-two hidden copies on one computer ([testing-coop.md](../testing-coop.md)). Windows only.
+two hidden copies on one computer ([testing-coop.md](../testing-coop.md)). Linux has the same design and
+its own offsets ([Linux](#linux)).
 
 ## State
 
@@ -24,7 +25,7 @@ The guest needs no savestates of its own, no reconnect and no loading screen. Ar
 while the guest's goes back.
 
 Everything is off, with a line in `p2sr_status`, unless every offset below was found in the engine's own
-code. Windows only; #1637 is the Linux port. Steam's own transport is **not tested**.
+code. Steam's own transport is **not tested**.
 
 ## Binaries
 
@@ -32,8 +33,7 @@ code. Windows only; #1637 is the Linux port. Steam's own transport is **not test
 |---|---|---|
 | Windows `bin/engine.dll`, December 2026 build | `a9c3aa414a063df5` | addresses marked *installed*; the prototype ran on it |
 | Windows `engine.dll`, an older build | not recorded | the p2decompiled project's Ghidra output; addresses marked *older* |
-
-No Linux binary was read for this.
+| Linux `bin/linux32/engine.so`, December 2026 build | `1825b391ab3ac1c9` | everything in [Linux](#linux) |
 
 ## 1. The connection
 
@@ -166,6 +166,35 @@ In the server's client object, which is the channel's message handler (slot 50) 
 The 4 is checked on the object itself: the handler less 4 must hold this channel at `+0xe0`, and slot 4 of
 its vtable the function above.
 
+## Linux
+
+`engine.so`, read with IDA (REA's Windows build doesn't decompile ELF files). It does the same work as `engine.dll`, so only
+the numbers differ. Each signature was found once.
+
+| Offsets | Seen in | Signature starts |
+|---|---|---|
+| counters `+0x8` to `+0x1c`, sub-channels `+0x344` | `Setup` (`0x4dc640`) at `0x4dc718` | `C7 43 08 01 00 00 00 83 C4 10` |
+| stream `+0x2c`, waiting `+0xc8`, `+0xdc` | is reliable data pending, `0x4da690` | `8B 4A 2C 85 C9 7E 08` |
+| receive buffers `+0x1ec`, `0x130` apart | `0x4e1370` at `0x4e137f` | `69 C6 30 01 00 00` |
+| eight sub-channels, `0x1c` each, state `+0x14` | `SendSubChannelData` (`0x4df3c0`) at `0x4df42d` | `8D 90 58 03 00 00` |
+| connect time `+0xa8` | slot 3 `GetTimeConnected`, `0x4d9b60` | `F2 0F 10 05` |
+| confirmed tick `+0xe8`, full update's tick `+0x208` | `CBaseClient::UpdateAcknowledgedFramecount` (`0x359550`) at `0x35957c` | `8B 93 08 02 00 00` |
+| channel `+0xe0`, confirmed tick `+0xe8` | the same function at `0x359600` | `8B 83 E0 00 00 00 83 EC 0C` |
+| the string tables' confirmed tick `+0xec` | the highest of the three ticks, `0x356f90` | `8B 54 24 04 8B 82 F0` |
+| the hooked function | `CGameClient::UpdateAcknowledgedFramecount`, `0x54d870`, slot 51 of the vtable at `0x7b3128` | `56 53 83 EC 14 8B 5C 24 20` |
+
+- **The lists and sub-channels sit 4 bytes earlier** than on Windows: `CNetChan`'s vtable is `0x7a7de8`, and what
+  comes before `+0xa8` has the same offsets.
+- **The client's object is one table on Linux.** `UpdateAcknowledgedFramecount` is in the first vtable, not in one of
+  its own, so its slot is 51. The message handler is the object plus 4 here too: `CBaseServer::ConnectClient`
+  (`0x36d540`) passes that to `NET_CreateNetChannel` (`0x4f21e0`).
+- **String tables:** GCC gives a virtual destructor two slots, so every slot is one later than on Windows
+  (`os::destructor_slots`): the container `0x7a6bb8`, the table `0x7a6b6c`.
+- **In game** (WSL, software Vulkan, two hidden copies over loopback, 2026-12-23): the steps of
+  `coop_savestates.ps1`, their waits in seconds instead of frames. 26 loads with 100 ms of lag and 26 with jitter
+  and loss on top all worked, each sent the guest one full update, and the guest walked on until the host's
+  script ended. In a game of its own, `cm_savestates.ps1` passed, and `splitscreen_savestates.cfg` put both players back.
+
 ## What the prototype of #1227 showed
 
 `replay` is the channel kept and the tables added again; `full` has the single full update too.
@@ -275,4 +304,3 @@ one savestate loaded every 1.5 s while the guest walks in a circle:
 
 - Steam's transport, and a guest on another computer.
 - The guest's sounds across a load, and a cube or portal of the host's.
-- Linux: neither a Linux host nor a Linux guest was looked at; online savestates are off there (#1637).

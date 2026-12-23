@@ -5,7 +5,8 @@
 #
 #   pwsh tests/game/single_player_replays.ps1 -Demos <folder of board_<id>.dem>
 #   pwsh tests/game/single_player_replays.ps1 -Ids 151817,166711 -FpsMax 60
-# The length is the demo header's, up to 4 ticks shorter than the board's time.
+# The length is the demo header's, up to 4 ticks shorter than the board's time, and much shorter for a
+# demo that starts late, in the arrival elevator.
 param(
     # the folder with the board demos; P2SR_TEST_DEMOS by default.
     [string]$Demos = $env:P2SR_TEST_DEMOS,
@@ -105,18 +106,11 @@ $plays = @{}
 $play = $null
 foreach ($line in $log) {
     if ($line -match '^REPLAY (\d+) (\w+)') {
-        $play = @{ Timer = 0; Finish = $null; Off = 0.0; Teleports = 'none' }
+        $play = @{ Finish = $null; Off = 0.0; Teleports = 'none' }
         $plays["$($Matches[1]) $($Matches[2])"] = $play
     }
     elseif (-not $play) { continue }
-    elseif ($line -match 'event cm_timer_start tick=(\d+)') { $play.Timer = [int]$Matches[1] }
-
-    # a run ends at the flags, or without them as the elevator leaves the level.
     elseif ($line -match 'event cm_timer_stop .*ticks=(\d+) finished=1') { $play.Finish = [int]$Matches[1] }
-    elseif ($line -match 'class=portal_stats_controller input=OnLevelEnd .*tick=(\d+)') {
-        $play.Finish = [int]$Matches[1] - $play.Timer
-    }
-
     elseif ($line -match 'test_drive: player 0 at run tick \d+ \((\d+) in\) .* ([\d.]+) units off') {
         # on the first ticks our elevator is still higher than the run's.
         if ([int]$Matches[1] -ge 100) { $play.Off = [math]::Max($play.Off, [double]$Matches[2]) }

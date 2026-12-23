@@ -554,9 +554,8 @@ Do a board run's inputs, driven through our game (`p2sr_test_drive`), give the r
 - **On the way** (compared every 5 s) the player is at most 1.7 units from the run on 16 demos and 2.6 to 10 on 5. In a
   few plays it was put back onto the run, up to 4 times.
 - **Two ends of a run:** most touch the challenge mode flags, and `cm_timer_stop` comes with `finished=1`. The demos of
-  sp_a1_intro2, sp_a1_intro7, sp_a2_catapult_intro and sp_a4_intro pass no flags: their board time ends on the tick the
-  elevator leaves the level (`OnLevelEnd` on the `portal_stats_controller`). `EngineBridge::EndNodeTouch` sees only
-  the flags, so the client's timer runs on there and later stops with `finished=0`.
+  sp_a1_intro2, sp_a1_intro7, sp_a2_catapult_intro and sp_a4_intro pass no flags, as these chambers have none: their
+  board time ends at the level's exit, and so does the client's timer (engine_events.md, "A run's two ends").
 - **What the player holds** is in a single player demo as in a coop one: `CPortal_Player`'s `m_hAttachedObject`, with the
   objects' places beside it ([coop.md](coop.md), "What a coop player carries, in its demo"). `demos::read_carried`
   gives the pickups, drops and paths of both, and the drive places the dropped cubes. The `CPhysicsProp` (the monster

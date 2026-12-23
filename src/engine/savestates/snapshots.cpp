@@ -1,6 +1,5 @@
 // Adapted from ChocolateLoading (https://github.com/Blenderiste09/ChocolateLoading).
-// Copyright (c) 2026 Blenderiste09. MIT License: see arena.h and
-// THIRD_PARTY_NOTICES.md for the full notice.
+// Copyright (c) 2026 Blenderiste09. MIT License: see THIRD_PARTY_NOTICES.md for the full notice.
 #include "savestates.h"
 
 #include "address_space.h"
@@ -388,15 +387,16 @@ namespace p2sr::savestates {
 			return store_copy::read_listed( slot.m_store ) && listed;
 		}
 
-		// the segments back; those whose memory is gone are skipped.
+		// the segments back. a reservation whose memory is gone is skipped; the
+		// modules' sections were checked before the arena changed.
 		bool restore_segments( std::size_t index ) {
 			const slot_t& slot   = g_slots[ index ];
 			bool          listed = true;
 			for( std::size_t part = 0; part < slot.m_layout.m_count; ++part ) {
-				if( !segments::make_restorable( slot.m_layout, part ) )
+				const segments::segment_t& segment = slot.m_layout.m_segments[ part ];
+				if( part >= slot.m_layout.m_module_count && !segments::make_restorable( segment ) )
 					continue;
 
-				const segments::segment_t& segment = slot.m_layout.m_segments[ part ];
 				if( !store_copy::add( segment.m_address, segment.m_offset, segment.m_size ) )
 					listed = false;
 			}
@@ -408,9 +408,13 @@ namespace p2sr::savestates {
 			return copied && listed;
 		}
 
-		// put the arena's bytes back. the reason of a failure, else null.
+		// put the arena's bytes back, unless the modules' data can't follow. the
+		// reason of a failure, else null.
 		const char* restore_arena( const slot_t& slot, bool whole ) {
 			constexpr const char* unreadable{ "its memory couldn't be read; the game is now inconsistent" };
+
+			if( !segments::modules_writable( slot.m_layout ) )
+				return "the game's own data can't be written; nothing was loaded";
 
 			if( !whole ) {
 				if( !arena::collect_zombies( ) )
@@ -457,10 +461,8 @@ namespace p2sr::savestates {
 			return problem;
 		}
 
-		// the held input is as it was before the load. without it the input
-		// system's keys are as they were at the save, where a key held then
-		// would swallow its next press: all of them go up. either way the
-		// client's mouse starts afresh.
+		// the held input is as it was before the load. where it isn't kept, the keys are as they were at the save, and
+		// one held then would swallow its next press: all of them go up. the client's mouse starts afresh.
 		void settle_input( ) {
 			if( g_input_system && !g_held_input )
 				g_input_system->ResetInputState( );
