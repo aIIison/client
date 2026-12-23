@@ -384,6 +384,16 @@ namespace p2sr::boards {
 		return seek_to( static_cast< std::int32_t >( tick ) );
 	}
 
+	bool PlaybackControls::on_its_way( std::int32_t demo_tick ) const noexcept {
+		return m_seek_target >= 0 && m_seek_frames > 0 && std::abs( demo_tick - m_seek_target ) > seek_near_ticks;
+	}
+
+	std::int32_t PlaybackControls::played_to( ) const {
+		const std::int32_t demo_tick = m_sources.m_demo_tick ? m_sources.m_demo_tick( m_sources.m_context ) : 0;
+
+		return on_its_way( demo_tick ) ? m_position : std::max( m_position, demo_tick );
+	}
+
 	// one tick on, paused: the engine's own frame step.
 	bool PlaybackControls::step( ) {
 		if( m_asking )
@@ -391,7 +401,7 @@ namespace p2sr::boards {
 
 		// a demo that plays its ticks in pairs goes on to the next aligned tick.
 		if( seek_parity( ) >= 0 ) {
-			if( !jump( m_position + 1, 1, true ) )
+			if( !jump( played_to( ) + 1, 1, true ) )
 				return false;
 		}
 		else {
@@ -746,7 +756,7 @@ namespace p2sr::boards {
 		// keeps showing where it goes.
 		if( m_sources.m_demo_tick ) {
 			const std::int32_t demo_tick = std::max( m_sources.m_demo_tick( m_sources.m_context ), 0 );
-			if( m_seek_target >= 0 && m_seek_frames > 0 && std::abs( demo_tick - m_seek_target ) > seek_near_ticks )
+			if( on_its_way( demo_tick ) )
 				return;
 
 			m_base_tick   = tick - demo_tick;
