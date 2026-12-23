@@ -5,7 +5,7 @@
 
 // the memory the engine reserves itself instead of through tier0, above all the
 // hunk with the map's data (docs/re/savestates.md, "The engine's own reservations").
-// adapted from ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see arena.h).
+// adapted from ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see THIRD_PARTY_NOTICES.md).
 namespace p2sr::savestates::address_space {
 
 	// hook ntdll before the engine makes the hunk; modules are the game's

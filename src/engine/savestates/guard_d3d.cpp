@@ -1,6 +1,5 @@
 // Adapted from ChocolateLoading (https://github.com/Blenderiste09/ChocolateLoading).
-// Copyright (c) 2026 Blenderiste09. MIT License: see arena.h and
-// THIRD_PARTY_NOTICES.md for the full notice.
+// Copyright (c) 2026 Blenderiste09. MIT License: see THIRD_PARTY_NOTICES.md for the full notice.
 #include "guards.h"
 
 #include "abi.h"
@@ -536,10 +535,8 @@ namespace p2sr::savestates::guards::graphics {
 			g_active = !g_device_failed;
 		}
 
-		// whether the engine's shader API is among the callers. not just the
-		// direct one: the Steam overlay wraps Direct3DCreate9 and CreateDevice,
-		// so those calls reach the hooks from GameOverlayRenderer.dll on the
-		// shader API's behalf.
+		// whether the engine's shader API is among the callers. not just the direct one: the Steam overlay wraps
+		// Direct3DCreate9 and CreateDevice, so those calls come from GameOverlayRenderer.dll on its behalf.
 		bool shader_api_on_stack( ) {
 			if( !g_api_low ) {
 				const Module api{ game::portal2_engine_signatures( ).shader_api_module };

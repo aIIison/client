@@ -21,6 +21,17 @@ namespace p2sr {
 			engine.GetViewAngles( &static_cast< vector_t* >( context )->m_x );
 			return true;
 		}
+
+		// the angles the server sent, of the player the engine acts for.
+		struct sent_angles_t {
+			const CoopGuest* m_guest;
+			vector_t*        m_angles;
+		};
+
+		bool get_sent_angles( sdk::IVEngineClient&, void* context ) {
+			const auto& ask = *static_cast< sent_angles_t* >( context );
+			return ask.m_guest->sent_angles( *ask.m_angles );
+		}
 	}
 
 	screen_frame_t* EngineBridge::SceneFrame( void* context, const screen_view_t& area ) {
@@ -58,9 +69,8 @@ namespace p2sr {
 		if( !bridge->view( matrix, width, height ) )
 			return nullptr;
 
-		// in split screen a view not on the screen (the other robot's while
-		// one is held full screen, docs/re/splitscreen.md) draws nothing; one
-		// covering it is drawn as the only view.
+		// in split screen a view not on the screen (the other robot's while one is held full screen,
+		// docs/re/splitscreen.md) draws nothing; one covering it is drawn as the only view.
 		std::int32_t centre_x{ }, centre_y{ };
 		if( split_screen && !view_centre( area, width, height, centre_x, centre_y ) )
 			return nullptr;
@@ -139,26 +149,9 @@ namespace p2sr {
 		return act_for( player, &get_angles, &angles );
 	}
 
-	bool EngineBridge::ReadSentAngles( sdk::IVEngineClient& engine, void* context ) {
-		const auto& own    = *static_cast< sent_angles_t* >( context );
-		const void* entity = own.m_bridge->client_entity( engine.GetLocalPlayer( ) );
-		if( !entity )
-			return false;
-
-		// sent as 0 to 360; a view's pitch is -90 to 90.
-		const client_fields_t& fields = own.m_bridge->m_client_fields;
-		*own.m_angles                 = { std::remainder( fields.m_eye_pitch.of( entity ), 360.0f ),
-		                                  std::remainder( fields.m_eye_yaw.of( entity ), 360.0f ), 0.0f };
-
-		return true;
-	}
-
 	bool EngineBridge::sent_eye_angles( std::int32_t player, vector_t& angles ) noexcept {
-		if( !m_client_fields.m_eye_pitch.known( ) || !m_client_fields.m_eye_yaw.known( ) )
-			return false;
-
-		sent_angles_t ask{ this, &angles };
-		return act_for( player, &ReadSentAngles, &ask );
+		sent_angles_t ask{ &m_guest, &angles };
+		return act_for( player, &get_sent_angles, &ask );
 	}
 
 	bool EngineBridge::drawn_view( std::int32_t player, vector_t& eye, vector_t& angles ) const noexcept {
@@ -182,8 +175,8 @@ namespace p2sr {
 		// server's isn't read, and while a demo plays.
 		const game_state_t& state     = *m_game_state;
 		const bool          no_server = state.m_coop_role == coop_role_t::guest && !m_server_active;
-		if( state.m_demo_playback || m_client_view_slot >= 0 || no_server )
-			return client_view_offset( offset );
+		if( state.m_demo_playback || m_guest.view_slot( ) >= 0 || no_server )
+			return m_guest.view_offset( offset );
 
 		const std::int32_t slot   = state.m_splitscreen ? controlled_slot( ) : 0;
 		sdk::CBasePlayer*  entity = m_server_active ? player_entity( slot ) : nullptr;
@@ -198,17 +191,6 @@ namespace p2sr {
 			return false;
 
 		offset = m_view_offset.of( entity );
-		return true;
-	}
-
-	bool EngineBridge::client_view_offset( vector_t& offset ) const noexcept {
-		const bool         slot_read = m_client_view_slot >= 0;
-		const std::int32_t local     = slot_read ? m_client_view_slot + 1 : m_engine_client->GetLocalPlayer( );
-		const void*        entity    = m_client_fields.m_view_offset.known( ) ? client_entity( local ) : nullptr;
-		if( !entity )
-			return false;
-
-		offset = m_client_fields.m_view_offset.of( entity );
 		return true;
 	}
 
@@ -251,9 +233,8 @@ namespace p2sr {
 		return true;
 	}
 
-	// the HUD asks each element every frame whether to draw it; the stock
-	// crosshair's answer is kept as it is. In split screen each slot's HUD
-	// asks its own panel with that slot active.
+	// the HUD asks each element every frame whether to draw it; the stock crosshair's answer is kept as it is. In split
+	// screen each slot's HUD asks its own panel with that slot active.
 	bool P2SR_THISCALL_HOOK EngineBridge::CrosshairShouldDraw( void* self P2SR_EDX ) {
 		const bool    shown  = m_original_crosshair_should_draw.load( std::memory_order_acquire )( self );
 		EngineBridge* bridge = active( );

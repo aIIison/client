@@ -16,11 +16,9 @@ namespace p2sr::savestates {
 		std::size_t   m_count;
 	};
 
-	// what keeps its value across a restore: the engine's frame clock
-	// and the player's held input. take copies the spans out just before the
-	// restore; put_back writes them over the restored memory right after, so
-	// every kept field has its value from before the load and every other
-	// byte the savestate's. Fixed storage: nothing allocates during a load.
+	// what keeps its value across a restore: the engine's frame clock and the player's held input. take copies the
+	// spans out just before it, put_back writes them over the restored memory right after. fixed storage: nothing
+	// allocates during a load.
 	class KeptMemory {
 	public:
 		static constexpr std::size_t span_limit{ 64 };

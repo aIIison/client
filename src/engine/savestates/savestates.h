@@ -14,7 +14,7 @@ namespace p2sr::sdk {
 
 // instant savestates: copies of the game's memory in RAM, taken and put back
 // between two frames (docs/re/savestates.md, "How it works").
-// adapted from ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see arena.h).
+// adapted from ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see THIRD_PARTY_NOTICES.md).
 namespace p2sr::savestates {
 
 	// the slots a savestate can be kept in.
@@ -23,17 +23,13 @@ namespace p2sr::savestates {
 	// the arena's address space, less when the process has no such range free.
 	inline constexpr std::size_t arena_reserve{ std::size_t{ 1024 } << 20 };
 
-	// from the client's start, before the engine is loaded: watch the
-	// modules as they load and hook each one before it runs (tier0's
-	// allocator, the guards), and ntdll's address space and file calls.
-	// false, with why in error, when the OS has none of it or tier0 is
-	// loaded already; nothing is hooked then.
+	// from the client's start, before the engine is loaded: watch the modules as they load and hook each one before it
+	// runs, and ntdll's address space and file calls. false, with why in error and nothing hooked, when the OS has none
+	// of it or tier0 is loaded already.
 	bool install_early( char* error, std::size_t size );
 
-	// what install_early left in this process, for p2sr_status.
-	// m_attempted: it ran past its first check, so hooks may be in;
-	// without it none of its hooks (ntdll's memory and file calls, the
-	// thread waits, the module guards, the allocator) was installed.
+	// what install_early left in this process, for p2sr_status. m_attempted: it ran past its first check, so hooks may
+	// be in; without it none was installed.
 	struct early_state_t {
 		bool        m_attempted;
 		bool        m_allocator;   // tier0's allocator goes to the arena
