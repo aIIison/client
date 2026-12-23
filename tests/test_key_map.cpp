@@ -179,8 +179,7 @@ namespace p2sr::tests {
 			expect( bench.ran( "" ), "the action never ran" );
 
 			// a toggle ends as the player leaves.
-			const std::uint32_t action = bench.m_actions.actions( )[ 0 ].m_id;
-			editor.set_mode( action, mode_t::toggle );
+			editor.set_mode( key( "f" ), 1, mode_t::toggle );
 			bench.move( "f", true );
 			bench.move( "f", false );
 			expect( bench.ran( "+duck;" ), "toggled on" );
@@ -188,7 +187,7 @@ namespace p2sr::tests {
 			expect( bench.ran( "-duck;" ), "off elsewhere" );
 
 			// a key taken off its action while it is down still ends it.
-			editor.set_mode( action, mode_t::press );
+			editor.set_mode( key( "f" ), 1, mode_t::press );
 			bench.challenge_mode( );
 			bench.move( "f", true );
 			editor.clear( key( "f" ), map_place_t::challenge_mode );
@@ -397,11 +396,11 @@ namespace p2sr::tests {
 
 			// with a place it has the key itself, and gives it back.
 			const std::string before = everything( bench );
-			expect( editor.set_place( id, { only_in::coop, { } } ), "placed" );
+			expect( editor.set_place( key( "k" ), 0, { only_in::coop, { } } ), "placed" );
 			expect( bench.bound( "k" ).empty( ) && actions.find( id )->m_keys.size( ) == 1, "its own key" );
 			expect( bench.m_model.undo( ) && everything( bench ) == before, "undone" );
-			editor.set_place( id, { only_in::coop, { } } );
-			expect( editor.set_place( id, { } ) && bench.bound( "k" ) == bind, "a bind again" );
+			editor.set_place( key( "k" ), 0, { only_in::coop, { } } );
+			expect( editor.set_place( key( "k" ), 0, { } ) && bench.bound( "k" ) == bind, "a bind again" );
 
 			// in use everywhere, another place gets a copy of it.
 			expect( editor.give( key( "j" ), bind, map_place_t::challenge_mode, false ), "in challenge mode too" );

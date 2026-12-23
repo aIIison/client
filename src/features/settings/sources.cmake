@@ -5,6 +5,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/settings/feature_settings.cpp
   src/features/settings/held_values.cpp
   src/features/settings/keyboard.cpp
+  src/features/settings/map_search.cpp
   src/features/settings/row_steps.cpp
   src/features/settings/menu_sounds.cpp
   src/features/settings/row_conditions.cpp

@@ -98,18 +98,21 @@ namespace p2sr::game_options {
 		if( custom_actions::parse_action_bind( command.c_str( ), id ) )
 			return action_there( id, place );
 
-		// no command holds the key back.
+		id = make_action( command );
+		if( id != 0 )
+			actions( ).set_condition( id, place_of( place ).m_where );
+
+		return id;
+	}
+
+	// a new action that does one command, or nothing for none: it holds the key back.
+	std::uint32_t KeyEditor::make_action( const std::string& command ) {
 		const std::string label = command.empty( ) ? nothing_name : m_map.name_of( command ).m_label;
 		const std::string name  = actions( ).free_name( label.c_str( ) );
 
-		id = actions( ).add( name.c_str( ) );
-		if( id == 0 )
-			return 0;
-
-		if( !command.empty( ) )
+		const std::uint32_t id = actions( ).add( name.c_str( ) );
+		if( id != 0 && !command.empty( ) )
 			actions( ).add_step( id, { custom_actions::step_kind_t::game_action, command, "" } );
-
-		actions( ).set_condition( id, place_of( place ).m_where );
 
 		return id;
 	}
@@ -138,16 +141,21 @@ namespace p2sr::game_options {
 
 	// -- changing and removing one job --
 
-	bool KeyEditor::change( std::int32_t code, std::size_t job, const std::string& command, map_place_t place ) {
+	const key_job_t* KeyEditor::job_of( std::int32_t code, std::size_t job ) const noexcept {
 		const bound_key_t* const key = m_map.key( code );
-		if( !key || job >= key->m_jobs.size( ) || command.empty( ) )
+		return key && job < key->m_jobs.size( ) ? &key->m_jobs[ job ] : nullptr;
+	}
+
+	bool KeyEditor::change( std::int32_t code, std::size_t job, const std::string& command, map_place_t place ) {
+		const key_job_t* const found = job_of( code, job );
+		if( !found || command.empty( ) )
 			return false;
 
-		const key_job_t   old    = key->m_jobs[ job ];
+		const key_job_t   old    = *found;
 		const std::string text   = key_name( code ) + " does " + m_map.name_of( command ).m_label + where( place );
 		const auto        before = m_model.before_edit( );
 
-		// a job for a place keeps its place, even one with maps.
+		// a job for a place goes on beside what else the key does there, if it did.
 		bool done = take_job( code, old );
 		done      = done && add_job( code, command, place, old.m_own_key && old.m_runs_too );
 
@@ -155,11 +163,11 @@ namespace p2sr::game_options {
 	}
 
 	bool KeyEditor::remove( std::int32_t code, std::size_t job ) {
-		const bound_key_t* const key = m_map.key( code );
-		if( !key || job >= key->m_jobs.size( ) )
+		const key_job_t* const found = job_of( code, job );
+		if( !found )
 			return false;
 
-		const key_job_t   old    = key->m_jobs[ job ];
+		const key_job_t   old    = *found;
 		const std::string text   = m_map.name_of( old ).m_label + " taken off " + key_name( code );
 		const auto        before = m_model.before_edit( );
 		const bool        done   = take_job( code, old );
@@ -365,35 +373,129 @@ namespace p2sr::game_options {
 		return done;
 	}
 
-	// -- how and where an action works --
+	// -- how and where a job works --
 
-	bool KeyEditor::set_mode( std::uint32_t action, custom_actions::mode_t mode ) {
-		const auto before = m_model.before_edit( );
-		const bool done   = actions( ).set_mode( action, mode );
+	// the action behind a job. one of the game's binds gets an action in its place on the key.
+	std::uint32_t KeyEditor::action_of( std::int32_t code, const key_job_t& job ) {
+		if( job.m_source == key_source_t::remap || !m_model.custom_actions( ) )
+			return 0;
+		if( job.m_source == key_source_t::action )
+			return job.m_action;
 
-		return finish( before, "Changed how it works", done );
+		const std::string   command = job.m_command;
+		const std::uint32_t action  = make_action( command );
+		const std::string   bind    = custom_actions::action_bind( action );
+
+		const bool moved = action != 0 && m_model.take_off( code, command.c_str( ) ) &&
+		                   m_model.also_bind( code, bind.c_str( ) );
+
+		return moved ? action : 0;
 	}
 
-	bool KeyEditor::set_place( std::uint32_t action, const settings::place_t& place ) {
-		const auto before = m_model.before_edit( );
+	bool KeyEditor::set_mode( std::int32_t code, std::size_t job, custom_actions::mode_t mode ) {
+		const key_job_t* const found = job_of( code, job );
+		if( !found )
+			return false;
 
-		bool done = actions( ).set_maps( action, place.m_maps );
-		done      = actions( ).set_condition( action, place.m_where ) && done;
-		done      = settle( action ) && done;
+		const std::string   name   = m_map.name_of( *found ).m_label;
+		const auto          before = m_model.before_edit( );
+		const std::uint32_t action = action_of( code, *found );
+		bool                done   = action != 0;
 
-		return finish( before, "Changed where it works", done );
+		// one made here for a command is no longer just that.
+		if( done && mode == custom_actions::mode_t::toggle && single_command( *actions( ).find( action ) ) )
+			actions( ).rename( action, actions( ).free_name( ( name + " toggle" ).c_str( ) ).c_str( ) );
+
+		done = done && actions( ).set_mode( action, mode );
+
+		return finish( before, "Changed how " + name + " works", done );
 	}
 
-	bool KeyEditor::set_runs_too( std::uint32_t action, bool runs_too ) {
+	bool KeyEditor::set_place( std::int32_t code, std::size_t job, const settings::place_t& place ) {
+		const key_job_t* const found = job_of( code, job );
+		if( !found )
+			return false;
+
+		const std::string   text   = "Changed where " + m_map.name_of( *found ).m_label + " works";
+		const auto          before = m_model.before_edit( );
+		const std::uint32_t action = action_of( code, *found );
+		const bool          done   = action != 0 && move_action( action, place );
+
+		return finish( before, text, done );
+	}
+
+	bool KeyEditor::set_condition( std::uint32_t action, settings::condition_t condition ) {
+		const custom_actions::action_t* const found = m_model.custom_actions( ) ? actions( ).find( action ) : nullptr;
+		if( !found )
+			return false;
+
+		settings::place_t place = found->m_place;
+		place.m_where           = condition;
+
+		const std::string text   = "Changed where " + found->m_name + " works";
+		const auto        before = m_model.before_edit( );
+		const bool        done   = move_action( action, place );
+
+		return finish( before, text, done );
+	}
+
+	bool KeyEditor::move_action( std::uint32_t action, const settings::place_t& place ) {
+		actions( ).set_maps( action, place.m_maps );
+		actions( ).set_condition( action, place.m_where );
+
+		return settle( action );
+	}
+
+	bool KeyEditor::set_runs_too( std::int32_t code, std::size_t job, bool runs_too ) {
+		const key_job_t* const found = job_of( code, job );
+		if( !found || found->m_source != key_source_t::action || found->m_place.empty( ) )
+			return false;
+
+		const std::uint32_t action = found->m_action;
+		const std::string   text   = m_map.name_of( *found ).m_label +
+		                         ( runs_too ? " runs beside the usual job" : " takes the usual job's place" );
 		const auto before = m_model.before_edit( );
 
 		// keys on the game's binds always run with the rest of the bind.
 		bool done = settle( action );
 		done      = actions( ).set_runs_too( action, runs_too ) && done;
 
-		return finish( before, runs_too ? "The normal job runs too" : "The normal job stays off there", done );
+		return finish( before, text, done );
 	}
 
+	// -- the actions themselves --
+
+	std::uint32_t KeyEditor::new_action( ) {
+		if( !m_model.custom_actions( ) )
+			return 0;
+
+		const auto          before = m_model.before_edit( );
+		const std::string   name   = actions( ).free_name( "New action" );
+		const std::uint32_t action = actions( ).add( name.c_str( ) );
+
+		finish( before, "Added " + name, action != 0 );
+
+		return action;
+	}
+
+	bool KeyEditor::erase( std::uint32_t action ) {
+		const custom_actions::action_t* const found = m_model.custom_actions( ) ? actions( ).find( action ) : nullptr;
+		if( !found )
+			return false;
+
+		const std::string text   = "Deleted " + found->m_name;
+		const std::string bind   = custom_actions::action_bind( action );
+		const auto        before = m_model.before_edit( );
+
+		for( std::int32_t code = 1; code <= settings::key_last; ++code ) {
+			if( settings::bind_has( m_model.command_on( code ), bind.c_str( ) ) )
+				m_model.take_off( code, bind.c_str( ) );
+		}
+
+		return finish( before, text, actions( ).erase( action ) );
+	}
+
+	// moves an action's keys where its place says: into the action, or to the game's binds.
 	bool KeyEditor::settle( std::uint32_t action ) {
 		const custom_actions::action_t* const found = m_model.custom_actions( ) ? actions( ).find( action ) : nullptr;
 		if( !found )

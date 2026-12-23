@@ -33,16 +33,19 @@ namespace p2sr::game_options {
 		// two keys change jobs: all of them, or in a place what each does there.
 		bool swap( std::int32_t from, std::int32_t to, map_place_t place );
 
-		// how a job's custom action works, and where. an action without a place left works everywhere: its keys go to
-		// the game's binds.
-		bool set_mode( std::uint32_t action, custom_actions::mode_t mode );
-		bool set_place( std::uint32_t action, const settings::place_t& place );
+		// how one of its jobs works, and where, by the job's place in the key's entry. a command of the game's gets a
+		// custom action for it; one that works everywhere again goes back to the game's binds.
+		bool set_mode( std::int32_t code, std::size_t job, custom_actions::mode_t mode );
+		bool set_place( std::int32_t code, std::size_t job, const settings::place_t& place );
 
-		// whether the normal jobs of its keys run in its place too.
-		bool set_runs_too( std::uint32_t action, bool runs_too );
+		// whether the key's normal jobs run in the job's place too.
+		bool set_runs_too( std::int32_t code, std::size_t job, bool runs_too );
 
-		// moves an action's keys where its place says: into the action, or to the game's binds. false for none.
-		bool settle( std::uint32_t action );
+		// the player's own actions, as their page changes them: "Only in", a new one (0 when the list is full), and one
+		// gone from the list and off its keys.
+		bool          set_condition( std::uint32_t action, settings::condition_t condition );
+		std::uint32_t new_action( );
+		bool          erase( std::uint32_t action );
 
 	private:
 		custom_actions::CustomActions& actions( ) const noexcept {
@@ -54,11 +57,17 @@ namespace p2sr::game_options {
 		// the edits' parts, without Undo.
 		bool          add_job( std::int32_t code, const std::string& command, map_place_t place, bool runs_too );
 		bool          add_everywhere( std::int32_t code, const std::string& command );
+		std::uint32_t make_action( const std::string& command );
 		std::uint32_t action_for( const std::string& command, map_place_t place );
 		std::uint32_t action_there( std::uint32_t action, map_place_t place );
 		bool          take_job( std::int32_t code, const key_job_t& job );
 		bool          take_place_jobs( std::int32_t code, map_place_t place );
 		void          drop_unused( std::uint32_t action );
+
+		const key_job_t* job_of( std::int32_t code, std::size_t job ) const noexcept;
+		std::uint32_t    action_of( std::int32_t code, const key_job_t& job );
+		bool             move_action( std::uint32_t action, const settings::place_t& place );
+		bool             settle( std::uint32_t action );
 
 		// swap's: everything the keys have, or what they do in a place.
 		bool swap_everything( std::int32_t from, std::int32_t to );

@@ -1,6 +1,5 @@
 #include "place_editor.h"
 
-#include "game_maps.h"
 #include "elements/number_steps.h"
 #include "screen_input.h"
 #include "settings_model.h"
@@ -12,21 +11,11 @@
 // a row's values by place, edited in the list under it.
 namespace p2sr::settings {
 	namespace {
-		// the maps the editor names before it counts the rest.
-		constexpr std::size_t named_maps{ 3 };
-
 		const ui_field_t bit_fields[]{
 		    { "index", ui_value_t::integer, offsetof( place_bit_t, m_index ), 0 },
 		    { "group", ui_value_t::integer, offsetof( place_bit_t, m_group ), 0 },
 		    { "on", ui_value_t::toggle, offsetof( place_bit_t, m_on ), 0 },
 		    { "label", ui_value_t::text, offsetof( place_bit_t, m_label ), sizeof( place_bit_t::m_label ) },
-		};
-
-		const ui_field_t map_fields[]{
-		    { "index", ui_value_t::integer, offsetof( place_map_t, m_index ), 0 },
-		    { "checked", ui_value_t::toggle, offsetof( place_map_t, m_checked ), 0 },
-		    { "name", ui_value_t::text, offsetof( place_map_t, m_name ), sizeof( place_map_t::m_name ) },
-		    { "where", ui_value_t::text, offsetof( place_map_t, m_where ), sizeof( place_map_t::m_where ) },
 		};
 
 		const ui_field_t line_fields[]{
@@ -65,21 +54,6 @@ namespace p2sr::settings {
 			return ( bit & only_in::colours ) ? 1 : 2;
 		}
 
-		// "Chapter 1: The Courtesy Call", "Course 1: Team Building", as the Full game screen names them, so
-		// the search finds a chapter's maps.
-		std::string chapter_of( const cm_map_t& map ) {
-			const bool coop = map.m_mode == cm_mode_t::coop;
-			for( const cm_chapter_t& chapter : cm_chapters ) {
-				if( chapter.m_mode != map.m_mode || chapter.m_number != map.m_chapter )
-					continue;
-
-				const std::string number = std::to_string( chapter.m_number );
-				return ( coop ? "Course " : "Chapter " ) + number + ": " + chapter.m_name;
-			}
-
-			return coop ? "Coop" : "Single player";
-		}
-
 		bool same( const exception_t& a, const exception_t& b ) {
 			const place_t& first  = a.m_place;
 			const place_t& second = b.m_place;
@@ -97,23 +71,6 @@ namespace p2sr::settings {
 
 			return kept;
 		}
-
-		bool official( const std::string& file ) noexcept {
-			const cm_map_t* maps = game_maps( );
-			for( std::size_t index = 0; index < game_map_count; ++index ) {
-				if( equal_without_case( file, maps[ index ].m_file ) )
-					return true;
-			}
-
-			return false;
-		}
-
-		bool names_map( const std::vector< std::string >& maps, const std::string& file ) noexcept {
-			const auto same_file = [ &file ]( const std::string& map ) {
-				return equal_without_case( map, file.c_str( ) );
-			};
-			return std::any_of( maps.begin( ), maps.end( ), same_file );
-		}
 	}
 
 	PlaceEditor::PlaceEditor( Config& config ) : m_config( config ) {
@@ -124,9 +81,6 @@ namespace p2sr::settings {
 			copy_text( bit.m_label, condition_names[ index ].m_label );
 			++m_group_sizes[ static_cast< std::size_t >( bit.m_group ) ];
 		}
-
-		// room for every official map and some a place names.
-		m_maps.assign( game_map_count + 16, place_map_t{ } );
 	}
 
 	bool PlaceEditor::bind( Ui& ui, ui_model_t model ) {
@@ -154,7 +108,7 @@ namespace p2sr::settings {
 		// the map search.
 		bind.value( "place_choosing", m_choosing );
 		bind.value( "place_map_query", m_map_query );
-		bind.list( "place_maps", map_fields, m_maps.data( ), m_map_count );
+		m_search.bind( bind, "place_maps" );
 		bind.value( "place_note", m_note );
 		bind_events( bind );
 
@@ -447,20 +401,12 @@ namespace p2sr::settings {
 
 	void PlaceEditor::toggle_map( std::size_t index ) {
 		const exception_t* exception = picked_line( );
-		if( !exception || !m_choosing || index >= m_map_list.size( ) )
+		if( !exception || !m_choosing )
 			return;
 
-		// off when the place names it, else on.
-		place_t            place = exception->m_place;
-		const std::string& file  = m_map_list[ index ].m_file;
-		const auto same = [ &file ]( const std::string& map ) { return equal_without_case( map, file.c_str( ) ); };
-		const auto at   = std::find_if( place.m_maps.begin( ), place.m_maps.end( ), same );
-		if( at != place.m_maps.end( ) )
-			place.m_maps.erase( at );
-		else
-			place.m_maps.push_back( file );
-
-		edit_picked( place );
+		place_t place = exception->m_place;
+		if( m_search.toggle( place.m_maps, index ) )
+			edit_picked( place );
 	}
 
 	void PlaceEditor::any_map( ) {
@@ -476,40 +422,12 @@ namespace p2sr::settings {
 	// -- what shows --
 
 	void PlaceEditor::publish_maps( ) {
-		m_map_count = 0;
-
 		const exception_t* exception = picked_line( );
-		if( !m_choosing || !exception )
-			return;
 
-		// the official maps, then the ones the place names that aren't.
-		m_map_list.clear( );
-		const cm_map_t* maps = game_maps( );
-
-		for( std::size_t index = 0; index < game_map_count; ++index )
-			m_map_list.push_back( { maps[ index ].m_file, maps[ index ].m_name, chapter_of( maps[ index ] ) } );
-
-		for( const std::string& file : exception->m_place.m_maps ) {
-			if( !official( file ) )
-				m_map_list.push_back( { file, file, "Not an official map" } );
-		}
-
-		// the ones the search finds, by name, file or chapter.
-		for( std::size_t index = 0; index < m_map_list.size( ) && m_map_count < m_maps.size( ); ++index ) {
-			const map_t& map   = m_map_list[ index ];
-			const bool   found = contains_without_case( map.m_name.c_str( ), m_map_query ) ||
-			                   contains_without_case( map.m_file.c_str( ), m_map_query ) ||
-			                   contains_without_case( map.m_where.c_str( ), m_map_query );
-			if( !found )
-				continue;
-
-			place_map_t& row = m_maps[ m_map_count++ ];
-			row              = { };
-			row.m_index      = static_cast< std::int32_t >( index );
-			row.m_checked    = names_map( exception->m_place.m_maps, map.m_file );
-			copy_text( row.m_name, map.m_name );
-			copy_text( row.m_where, map.m_where );
-		}
+		if( m_choosing && exception )
+			m_search.find( exception->m_place.m_maps, m_map_query );
+		else
+			m_search.clear( );
 	}
 
 	void PlaceEditor::show_lines( const setting_info_t& row ) {
@@ -540,16 +458,9 @@ namespace p2sr::settings {
 		for( std::size_t index = 0; index < bit_count; ++index )
 			m_bits[ index ].m_on = ( place.m_where & condition_names[ index ].m_bit ) != 0;
 
-		// which maps: the first few by name.
-		std::string maps;
-		for( std::size_t index = 0; index < place.m_maps.size( ) && index < named_maps; ++index )
-			maps += ( index ? ", " : "" ) + map_label( place.m_maps[ index ] );
-
-		if( place.m_maps.size( ) > named_maps )
-			maps += " and " + std::to_string( place.m_maps.size( ) - named_maps ) + " more";
-
+		// which maps.
 		m_any_map = place.m_maps.empty( );
-		copy_text( m_map_text, m_any_map ? std::string{ "Any map" } : maps );
+		copy_text( m_map_text, maps_text( place.m_maps ) );
 		copy_text( m_note, place.empty( ) ? "Pick where, or which maps, for this value." : "" );
 	}
 
