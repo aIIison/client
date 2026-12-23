@@ -39,6 +39,8 @@ namespace p2sr::tests {
 
 		file_settings_t add_file_settings( Config& config ) {
 			file_settings_t settings{ };
+
+			// one of each type.
 			settings.m_timer   = config.add( toggle_setting( "hud_timer", true ) );
 			settings.m_restart = config.add( toggle_setting( "auto_restart", false ) );
 			settings.m_limit   = config.add( { "demo_limit", "client", "Demos", "Demos kept",
@@ -59,11 +61,14 @@ namespace p2sr::tests {
 		// find_or_add adds a setting once: the second time it is found and
 		// keeps its value.
 		bool test_config_find_or_add( ) {
-			Config             config;
+			Config config;
+
+			// a new setting is added with its default, and changed.
 			const setting_id_t added = find_or_add( config, toggle_setting( "hud_timer", true ) );
 			if( added == invalid_setting || !config.toggle( added ) || !config.set_toggle( added, false ) )
 				return false;
 
+			// asked for again it keeps the change; one without a name is refused.
 			return find_or_add( config, toggle_setting( "hud_timer", true ) ) == added && config.count( ) == 1 &&
 			       !config.toggle( added ) && find_or_add( config, toggle_setting( "", true ) ) == invalid_setting;
 		}
@@ -74,10 +79,12 @@ namespace p2sr::tests {
 		bool test_config_defaults( ) {
 			Config config;
 
+			// folders that can't be read.
 			if( !config.load( "p2sr_test_data_missing_folder" ) || config.count( ) != 0 || config.load( nullptr ) ||
 			    config.load( "" ) )
 				return false;
 
+			// three settings of different types.
 			const setting_id_t timer = config.add( toggle_setting( "hud_timer", true ) );
 			const setting_id_t limit = config.add( { "demo_limit", "client", "Demos", "Demos kept",
 			                                         "How many non-PB demos to keep per chamber.",
@@ -88,6 +95,7 @@ namespace p2sr::tests {
 			if( timer == invalid_setting || limit == invalid_setting || base == invalid_setting )
 				return false;
 
+			// descriptions that are refused.
 			if( config.add( toggle_setting( "hud_timer", false ) ) != invalid_setting ||
 			    config.add( { "bad_range", "client", "HUD", "Bad", "Default out of range.", setting_type_t::integer,
 			                  5.0, 0.0, 1.0, nullptr } ) != invalid_setting ||
@@ -98,6 +106,7 @@ namespace p2sr::tests {
 			    config.add( toggle_setting( nullptr, false ) ) != invalid_setting )
 				return false;
 
+			// each starts at its default.
 			if( !config.toggle( timer ) || config.integer( limit ) != 50 ||
 			    std::strcmp( config.text( base ), "https://example.invalid/api/v1" ) != 0 )
 				return false;
@@ -106,10 +115,12 @@ namespace p2sr::tests {
 			if( config.integer( timer ) != 0 || config.set_integer( timer, 1 ) || config.set_integer( limit, 1001 ) )
 				return false;
 
+			// a write, and a reset.
 			if( !config.set_integer( limit, 10 ) || config.integer( limit ) != 10 || !config.reset( limit ) ||
 			    config.integer( limit ) != 50 )
 				return false;
 
+			// lookup by name and by id.
 			const setting_info_t* info = config.info( timer );
 			return config.find( "demo_limit" ) == limit && config.find( "missing" ) == invalid_setting && info &&
 			       std::strcmp( info->m_description, "Shows the timer while a run is going." ) == 0 &&
@@ -129,6 +140,7 @@ namespace p2sr::tests {
 
 		// listeners hear only real changes, once each, until removed.
 		bool test_config_listeners( ) {
+			// two settings and one listener, which can't be added twice.
 			Config             config;
 			const setting_id_t restart = config.add( toggle_setting( "auto_restart", false ) );
 			const setting_id_t timer   = config.add( toggle_setting( "hud_timer", true ) );
@@ -138,6 +150,7 @@ namespace p2sr::tests {
 			if( !config.add_listener( &count_change, &changes ) || config.add_listener( &count_change, &changes ) )
 				return false;
 
+			// writing the same value again tells nobody.
 			if( !config.set_toggle( restart, true ) || !config.set_toggle( restart, true ) || changes.m_calls != 1 ||
 			    changes.m_last != restart )
 				return false;
@@ -145,6 +158,7 @@ namespace p2sr::tests {
 			if( !config.set_toggle( timer, false ) || changes.m_calls != 2 || changes.m_last != timer )
 				return false;
 
+			// once removed it hears nothing.
 			config.remove_listener( &count_change, &changes );
 			config.set_toggle( timer, true );
 
@@ -163,6 +177,7 @@ namespace p2sr::tests {
 				if( !config.load( folder.path( ) ) || config.save( ) )
 					return false;
 
+				// change every type and save.
 				const file_settings_t settings = add_file_settings( config );
 				if( !config.set_toggle( settings.m_timer, false ) || !config.set_toggle( settings.m_restart, true ) ||
 				    !config.set_integer( settings.m_limit, -0 ) || !config.set_decimal( settings.m_opacity, 0.1f ) ||
@@ -208,6 +223,7 @@ namespace p2sr::tests {
 		// moved keep their names, so their saved values still load, and each
 		// now shows where the layout puts it.
 		bool test_config_before_regroup( ) {
+			// a file with three saved rows.
 			TempFolder folder{ "config_before_regroup" };
 			write_file( folder.file( config_file_name ),
 			            "version = 2\nfeature_prevent_ehm = 1\nfeature_no_weapon_sway = 1\nfeature_cm_timer = 0\n" );
@@ -216,14 +232,17 @@ namespace p2sr::tests {
 			if( !config.load( folder.path( ) ) )
 				return false;
 
+			// the rows as they are added now.
 			const setting_id_t ehm   = config.add( { "feature_prevent_ehm", "client", "Fixes", "Prevent EHM", "",
 			                                         setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
 			const setting_id_t sway  = config.add( { "feature_no_weapon_sway", "client", "Portal gun", "No weapon sway",
 			                                         "", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
 			const setting_id_t timer = config.add( { "feature_cm_timer", "client", "Timer", "Challenge mode timer", "",
 			                                         setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
-			const bool         kept  = config.toggle( ehm ) && config.toggle( sway ) && !config.toggle( timer );
-			const bool         shown =
+
+			// the values load, under their new sections and pages.
+			const bool kept = config.toggle( ehm ) && config.toggle( sway ) && !config.toggle( timer );
+			const bool shown =
 			    std::strcmp( settings::shown_section( *config.info( ehm ) ), "EHM" ) == 0 &&
 			    std::strcmp( settings::shown_section( *config.info( sway ) ), "Portal gun" ) == 0 &&
 			    std::strcmp( settings::layout_pages[ settings::shown_page( *config.info( ehm ) ) ].m_id, "session" ) ==
@@ -250,6 +269,7 @@ namespace p2sr::tests {
 				if( !config.load( folder.path( ) ) )
 					return false;
 
+				// the first profile's values load, and are saved.
 				const file_settings_t settings = add_file_settings( config );
 				if( config.toggle( settings.m_timer ) || !config.toggle( settings.m_restart ) ||
 				    config.decimal( settings.m_opacity ) != 0.25f || config.integer( settings.m_limit ) != 9 ||
@@ -257,6 +277,7 @@ namespace p2sr::tests {
 					return false;
 			}
 
+			// the new file has no profiles, and the old one is backed up.
 			const std::string text = read_text( folder.file( settings_file_name ) );
 			if( text.find( "version = 3\n" ) == std::string::npos || text.find( "profile" ) != std::string::npos ||
 			    text.find( "[shared]" ) != std::string::npos ||
@@ -288,6 +309,7 @@ namespace p2sr::tests {
 				if( !config.load( folder.path( ) ) )
 					return false;
 
+				// only one of the three settings is added before the save.
 				const setting_id_t timer = config.add( toggle_setting( "hud_timer", true ) );
 				if( config.toggle( timer ) || !config.set_toggle( timer, true ) || !config.save( ) )
 					return false;
@@ -305,6 +327,7 @@ namespace p2sr::tests {
 			if( !config.load( folder.path( ) ) )
 				return false;
 
+			// the others get their saved values when added later.
 			const setting_id_t size =
 			    config.add( { "mod.speedometer.size", "speedometer", "HUD", "Size", "How big the speedometer is.",
 			                  setting_type_t::integer, 1.0, 1.0, 5.0, nullptr } );
@@ -321,6 +344,7 @@ namespace p2sr::tests {
 			const std::string garbage = "\x01\x02 this is not a config file\nhud_timer 0\n";
 			write_file( folder.file( config_file_name ), garbage );
 			{
+				// the file is moved aside, and a new one can be saved.
 				Config             config;
 				const setting_id_t timer = config.add( toggle_setting( "hud_timer", true ) );
 				if( config.load( folder.path( ) ) || !config.toggle( timer ) ||
@@ -345,6 +369,7 @@ namespace p2sr::tests {
 			const std::string future = "version = 99\n[future_section]\nwhatever = 1\n";
 			write_file( folder.file( config_file_name ), future );
 
+			// loading fails and nothing is written.
 			Config             config;
 			const setting_id_t timer = config.add( toggle_setting( "hud_timer", true ) );
 
@@ -365,6 +390,7 @@ namespace p2sr::tests {
 			if( !config.load( folder.path( ) ) )
 				return false;
 
+			// bad values are left at the default.
 			const file_settings_t settings = add_file_settings( config );
 			return config.toggle( settings.m_timer ) && config.integer( settings.m_limit ) == 50 &&
 			       std::strcmp( config.text( settings.m_url ), "12" ) == 0 && config.key( settings.m_key ) == 19 &&
@@ -380,47 +406,15 @@ namespace p2sr::tests {
 			changes_t          changes;
 			config.add_listener( &count_change, &changes );
 
+			// only one of the two values differs from the default.
 			write_file( folder.file( config_file_name ), "version = 2\nhud_timer = 1\nauto_restart = 1\n" );
 			return config.load( folder.path( ) ) && changes.m_calls == 1 && changes.m_last == restart &&
 			       config.toggle( restart ) && config.toggle( timer );
 		}
 
-		// the file format itself: comments, a BOM and CRLF are fine; a later
-		// line for a name wins; every structural error is malformed; numbers
-		// don't depend on the locale.
-		bool test_config_format( ) {
-			config_document_t document{ };
-
-			if( parse_config( "\xEF\xBB\xBF# comment\r\n; another\r\nversion = 2\r\n\r\nname = \"a \\\"b\\\" \\\\ "
-			                  "\\n\"\r\nnumber = 4\r\nnumber = -3\r\n",
-			                  document ) != config_parse_t::parsed ||
-			    document.m_version != 2 || document.m_lines.size( ) != 2 ||
-			    document.m_lines[ 0 ].m_value != "a \"b\" \\ \n" || !document.m_lines[ 0 ].m_quoted ||
-			    document.m_lines[ 1 ].m_value != "-3" )
-				return false;
-
-			const char* const malformed[]{
-			    "",
-			    "name = 1\n",
-			    "version = 2\n[unknown]\n",
-			    "version = 1\n[shared\n",
-			    "version = 2\nbad name = 1\n",
-			    "version = 2\nname = \"unterminated\n",
-			    "version = 2\nname = \"bad \\q escape\"\n",
-			    "version = 2\nname = \"a\" trailing\n",
-			    "version = 2\nno equals sign\n",
-			    "version = one\n",
-			};
-
-			for( const char* text : malformed )
-				if( parse_config( text, document ) != config_parse_t::malformed )
-					return false;
-
-			if( parse_config( "garbage first\nversion = 3\n[future]\n", document ) != config_parse_t::newer )
-				return false;
-
-			// the new files: sections, places, bare values, state names by
-			// section; a bad line is skipped and named, the rest read.
+		// the new files: sections, places, bare values, state names by section; a bad line is skipped and named, the
+		// rest read.
+		bool ini_format( ) {
 			ini_document_t ini{ };
 
 			if( parse_ini( "\xEF\xBB\xBF# c\r\nversion = 3\r\n[hud]\r\nname = \"a \\\"b\\\" \\\\ \\n\"\r\nsway = "
@@ -433,19 +427,27 @@ namespace p2sr::tests {
 			    ini.m_lines[ 3 ].m_section != "" || ini.m_skipped.size( ) != 4 || ini.m_skipped[ 0 ].m_line != 7 )
 				return false;
 
+			// state files keep the section in the name.
 			if( parse_ini( "version = 1\n[cm]\nboard_tab = 1\n[client]\nplain = 2\n", 1, true, ini ) !=
 			        ini_parse_t::parsed ||
 			    ini.m_lines.size( ) != 2 || ini.m_lines[ 0 ].m_name != "cm.board_tab" ||
 			    ini.m_lines[ 1 ].m_name != "plain" )
 				return false;
 
+			// no version, a zero byte and a newer version.
 			if( parse_ini( "name = 1\n", 3, false, ini ) != ini_parse_t::unusable ||
 			    parse_ini( std::string{ "version = 3\n\0", 13 }, 3, false, ini ) != ini_parse_t::unusable ||
 			    parse_ini( "version = 4\nname = 1\n", 3, false, ini ) != ini_parse_t::newer ||
 			    ini.m_lines.size( ) != 1 )
 				return false;
 
+			return true;
+		}
+
+		// numbers and names read and write the same in any locale.
+		bool number_format( ) {
 			double value{ };
+
 			return parse_config_number( setting_type_t::toggle, "on", value ) && value == 1.0 &&
 			       parse_config_number( setting_type_t::toggle, "off", value ) && value == 0.0 &&
 			       format_config_number( setting_type_t::decimal, 0.1f ) == "0.1" &&
@@ -467,9 +469,47 @@ namespace p2sr::tests {
 			       !config_name_valid( "a b" );
 		}
 
-		// a choice setting: stored as its id, read with text( ), refusing ids
-		// it doesn't offer. an id it doesn't offer (a removed choice, or one
-		// hidden for now) reads as the default and is kept in the file.
+		// the file format itself: comments, a BOM and CRLF are fine; a later
+		// line for a name wins; every structural error is malformed; numbers
+		// don't depend on the locale.
+		bool test_config_format( ) {
+			config_document_t document{ };
+
+			// a well-formed file.
+			if( parse_config( "\xEF\xBB\xBF# comment\r\n; another\r\nversion = 2\r\n\r\nname = \"a \\\"b\\\" \\\\ "
+			                  "\\n\"\r\nnumber = 4\r\nnumber = -3\r\n",
+			                  document ) != config_parse_t::parsed ||
+			    document.m_version != 2 || document.m_lines.size( ) != 2 ||
+			    document.m_lines[ 0 ].m_value != "a \"b\" \\ \n" || !document.m_lines[ 0 ].m_quoted ||
+			    document.m_lines[ 1 ].m_value != "-3" )
+				return false;
+
+			// broken ones.
+			const char* const malformed[]{
+			    "",
+			    "name = 1\n",
+			    "version = 2\n[unknown]\n",
+			    "version = 1\n[shared\n",
+			    "version = 2\nbad name = 1\n",
+			    "version = 2\nname = \"unterminated\n",
+			    "version = 2\nname = \"bad \\q escape\"\n",
+			    "version = 2\nname = \"a\" trailing\n",
+			    "version = 2\nno equals sign\n",
+			    "version = one\n",
+			};
+
+			for( const char* text : malformed )
+				if( parse_config( text, document ) != config_parse_t::malformed )
+					return false;
+
+			// one from a newer client.
+			if( parse_config( "garbage first\nversion = 3\n[future]\n", document ) != config_parse_t::newer )
+				return false;
+
+			return ini_format( ) && number_format( );
+		}
+
+		// a choice setting that offers the first three of choices.
 		setting_info_t choice_setting( const char* fallback, const setting_choice_t* choices ) {
 			setting_info_t info{ "timer_compare",
 			                     "client",
@@ -487,6 +527,9 @@ namespace p2sr::tests {
 			return info;
 		}
 
+		// a choice setting: stored as its id, read with text( ), refusing ids
+		// it doesn't offer. an id it doesn't offer (a removed choice, or one
+		// hidden for now) reads as the default and is kept in the file.
 		bool test_config_choice( ) {
 			setting_choice_t choices[]{
 			    { "pb", "Personal best" }, { "sum_of_best", "Sum of best" }, { "none", "Nothing" } };
@@ -497,6 +540,7 @@ namespace p2sr::tests {
 			                   refuses.add( choice_setting( nullptr, choices ) ) == invalid_setting &&
 			                   refuses.add( choice_setting( "pb", nullptr ) ) == invalid_setting;
 
+			// a choice is saved as its id.
 			TempFolder folder{ "config_choice" };
 			{
 				Config             config;
@@ -520,6 +564,7 @@ namespace p2sr::tests {
 			    !config.set_text( compare, "none" ) )
 				return false;
 
+			// a hidden choice reads as the default until it is back.
 			choices[ 2 ]      = { };
 			const bool hidden = std::strcmp( config.text( compare ), "pb" ) == 0 && !config.set_text( compare, "none" );
 			choices[ 2 ]      = { "none", "Nothing" };
@@ -547,6 +592,7 @@ namespace p2sr::tests {
 			if( !config.load( folder.path( ) ) )
 				return false;
 
+			// an override changes what is read, not what is saved.
 			const file_settings_t settings = add_file_settings( config );
 			changes_t             changes;
 			config.add_listener( &count_change, &changes );
@@ -579,6 +625,7 @@ namespace p2sr::tests {
 			    changes.m_calls != 2 || changes.m_last != settings.m_limit )
 				return false;
 
+			// values a type can't hold are refused.
 			return config.set_override( settings.m_opacity, 0.25 ) && config.decimal( settings.m_opacity ) == 0.25f &&
 			       !config.set_override( settings.m_opacity, 1.5 ) && !config.set_override( settings.m_timer, 2.0 ) &&
 			       !config.set_override( settings.m_limit, 1.5 ) && !config.set_override( settings.m_key, 1.0 ) &&
@@ -602,6 +649,7 @@ namespace p2sr::tests {
 					return false;
 			}
 
+			// no file was written.
 			return folder.count( settings_file_name ) == 0;
 		}
 
@@ -689,6 +737,7 @@ namespace p2sr::tests {
 
 		// the file order features/settings installs, for three of them.
 		bool order_migrated( void*, const setting_info_t& info, setting_file_place_t& place ) {
+			// page, section and position of each.
 			if( std::strcmp( info.m_name, "game_options.fov" ) == 0 )
 				place = { "video", "Display", 10 };
 			else if( std::strcmp( info.m_name, "video_reflex" ) == 0 )
@@ -722,6 +771,8 @@ namespace p2sr::tests {
 
 			{
 				Config config;
+
+				// the first save writes the new files.
 				config.set_file_order( &order_migrated, nullptr );
 
 				const migrated_t settings = add_migrated( config );
@@ -734,6 +785,7 @@ namespace p2sr::tests {
 					return false;
 			}
 
+			// they match the fixtures, and the old file is backed up.
 			const std::string settings_text = read_text( folder.file( settings_file_name ) );
 			const std::string state_text    = read_text( folder.file( state_file_name ) );
 
@@ -764,6 +816,7 @@ namespace p2sr::tests {
 				if( !config.load( folder.path( ) ) )
 					return false;
 
+				// good and bad values by place.
 				const setting_variant_t sway[]{ { "coop", 0.0, nullptr }, { "cm  sp_a1_intro1", 1.0, nullptr } };
 				const setting_variant_t bad_value[]{ { "coop", 2.0, nullptr } };
 				const setting_variant_t bad_place[]{ { "co=op", 1.0, nullptr } };
@@ -780,6 +833,7 @@ namespace p2sr::tests {
 					return false;
 			}
 
+			// the file lists each place under its setting.
 			const std::string text = read_text( folder.file( settings_file_name ) );
 			if( text.find( "[performance]\n# --- Rendering ---\n# Remove weapon sway. Keeps the portal gun still while "
 			               "you move. Default: on.\n"
@@ -789,6 +843,7 @@ namespace p2sr::tests {
 			    text.find( "video_reflex = " ) != std::string::npos )
 				return false;
 
+			// they load back, and can be removed.
 			Config            config;
 			const migrated_t  settings = add_migrated( config );
 			setting_variant_t first{ };
@@ -809,6 +864,7 @@ namespace p2sr::tests {
 			    "version = 3\n[general]\nhud_timer = off\nthis is not a setting\ndemo_limit = 7\nboard_url = \"open\n";
 			write_file( folder.file( settings_file_name ), text );
 
+			// two starts: one copy of the file is kept.
 			for( int start = 0; start < 2; ++start ) {
 				Config                config;
 				const file_settings_t settings = add_file_settings( config );
@@ -840,11 +896,13 @@ namespace p2sr::tests {
 			write_file( folder.file( settings_file_name ), future );
 			Config config;
 
+			// a newer version is left as it is.
 			const setting_id_t timer = config.add( toggle_setting( "hud_timer", true ) );
 			if( config.load( folder.path( ) ) || config.toggle( timer ) || !config.set_toggle( timer, true ) ||
 			    config.save( ) || read_text( folder.file( settings_file_name ) ) != future )
 				return false;
 
+			// without a version the file is moved aside.
 			write_file( folder.file( settings_file_name ), "hud_timer = off\n" );
 			return !config.load( folder.path( ) ) && config.toggle( timer ) &&
 			       folder.count( "settings.ini.corrupt-" ) == 1;

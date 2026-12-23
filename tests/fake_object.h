@@ -7,10 +7,9 @@
 // a stand-in for one of the game's C++ objects, for tests of the wrappers in
 // engine/interfaces/.
 namespace p2sr::tests {
-	// its first word points at its vtable, as the game's do. A slot a test uses holds one of the
-	// note stubs below, which records the slot and the call's first argument, and answers with the
-	// object's result for that slot. Each stub names the arguments its slot takes: a thiscall callee
-	// pops its own, so a stub with the wrong count unbalances the stack.
+	// its first word points at its vtable, as the game's do. A slot a test uses holds a note stub, which records the
+	// slot and first argument and answers with that slot's result. Each stub names the arguments its slot takes: a
+	// thiscall callee pops its own, so a wrong count unbalances the stack.
 	struct fake_object_t {
 		static constexpr std::size_t slot_count{ 64 };
 
