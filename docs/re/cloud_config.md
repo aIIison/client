@@ -52,8 +52,8 @@ that now. Format: [README](README.md).
     the stock game too (`scripts/bench.ps1`).
   - `src/engine/bridge/engine_bridge.cpp: EngineBridge::install_game_thread`, when the client runs
     with `-p2sr_test` (`keep_config_out_of_cloud`, set by `Client::install_engine`): finds
-    `cl_cloud_settings` by name through `ICvar::FindCommand` and sets its parent's integer
-    (`+0x30`, `con_var_t::m_integer`) and float (`+0x2c`) to 0 directly, so no config file of any
+    `cl_cloud_settings` by name through `ICvar::FindCommandBase` and sets its parent's integer
+    (`+0x30`, `ConVar::m_nValue`) and float (`+0x2c`) to 0 directly, so no config file of any
     name reaches the cloud from the first frame on. `SetValue` would run the change callback and
     write the player's registry. The value's string keeps the registry value; nothing reads it.
 - **Signature (Windows):** n/a, found by name.
@@ -78,7 +78,7 @@ the Windows section describes is all there, with the same strings, slots and fie
 - **The ConVar** `cl_cloud_settings` at `0xa97720`, registered in the static initialiser
   `0x2588e0` (`push sub_3b7900; push help; push 0x10; push "-1"; push name; push 0xa97720; call
   0x5b6be0`). Its `m_pParent` is `0xa9773c` (`+0x1c`), and every reader tests
-  `[[0xa9773c] + 0x30]`, the integer the client sets to 0 (`con_var_t::m_integer`).
+  `[[0xa9773c] + 0x30]`, the integer the client sets to 0 (`ConVar::m_nValue`).
 - **No registry.** The help string still names `HKCU\Software\Valve\Steam\Apps\appid\Cloud`, but nothing reads or
   writes it: the start value is set in `0x3bbd30` (and the unreferenced `0x3bbce0`) through
   `ConVar::SetValue(int)` (`0x5b4ad0`, the parent's vtable `+0x54`) to `0x7fff` when the dword at

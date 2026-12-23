@@ -164,14 +164,14 @@ bool MenusPart::practice_with_partner( const char* map, std::int64_t demo ) {
 | Classes that own hooks or state | PascalCase | `Client`, `CmTimer`, `DemoRecorder`, `UiLayer`, `VmtHook` |
 | Plain data, ABI layouts, enums, results | snake_case + `_t` | `attempt_t`, `split_t`, `feature_info_t`, `write_result_t` |
 | Type aliases | `_t`; function pointers `_fn_t` | `tick_t`, `present_fn_t`, `listener_fn_t` |
-| Source SDK mirror types | Valve's names and PascalCase methods | `sdk::IVEngineClient`, `GetLevelName( )` |
+| Source SDK mirror types | Valve's names and PascalCase methods, for the engine's own types; generic maths types (`vec3_t`, `vector_t`, `view_matrix_t`) keep ours | `sdk::IVEngineClient`, `ConVar`, `GetLevelName( )` |
 | Methods and free functions | snake_case | `install`, `remove`, `set_enabled`, `find_unique` |
 | Bool queries | no `is_` / `has_` prefix | `installed( )`, `enabled( )`, `running( )` |
 | Setters | `set_x` | `set_mode`, `set_enabled` |
 | Hook entry points | PascalCase, named after the engine function | `UiLayer::Present`, `UiLayer::Reset` |
 | Console command handlers | `<name>_command` | `status_command`, `restart_command` |
 | Members (also statics and struct fields) | `m_` + snake_case | `m_attempts`, `static Client* m_instance;` |
-| Game-owned fields (typed in `src/engine/interfaces/`) | the SDK's spelling; a plain name where the SDK has no prefix | `m_vecOrigin`, `m_fFlags`, `tickcount` |
+| Game-owned fields (typed in `src/engine/`) | the SDK's spelling; a plain name where the SDK has no prefix | `m_vecOrigin`, `m_fFlags`, `tickcount` |
 | Globals | `g_` + snake_case | `g_client` |
 | Constants | snake_case `constexpr`, no `k` prefix, no caps | `max_splits`, `present_slot` |
 | Enums | `enum class`, snake_case values | `mode_t::practice` |

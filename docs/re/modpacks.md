@@ -366,7 +366,7 @@ again, so the client runs it once per change that touched a model's file, and on
   (`Modpacks::apply`).
 - **Signature (Windows):** n/a, a console command by name: `model_reload_command =
   "r_flushlod"` (`src/engine/signatures_windows.cpp`). `ModelReload::install` finds it with
-  `ICvar::FindCommand` and takes its callback only when the command's callback flags have neither
+  `ICvar::FindCommandBase` and takes its callback only when the command's callback flags have neither
   the `CCommand` bit (`0x02`) nor the callback interface bit (`0x04`), as the argument-less
   constructor `0x102781a0` leaves them (`and byte [esi+0x20], 0xf9`), and the callback is in
   executable memory. It calls it directly, so the reload runs in the frame the mounts changed,

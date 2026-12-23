@@ -69,7 +69,7 @@ What the numbers and the binary say:
   marks them development-only (`help ui_loadingscreen_fadein_time` answers `"1.0" client`, but
   `cvarlist` doesn't list them and the console can't set them).
 - **Used by:** `src/fixes/loading/load_screen_delays.cpp: LoadScreenDelays` (#146), found by name through
-  `ICvar::FindCommand`. The row takes the development-only and hidden flags off (restored when
+  `ICvar::FindCommandBase`. The row takes the development-only and hidden flags off (restored when
   the fixes' console registry disconnects) and sets the three to 0 through the engine's client
   command path; off puts back the values read at install.
 - **Signature (Windows):** n/a, found by name. The names are in `client.dll` once each
@@ -148,7 +148,7 @@ What the numbers and the binary say:
   whether the game quits in the middle of a load or not. `scripts/bench.ps1` relies on the
   same ("fps_max isn't saved to the game's config").
 - **Used by:** `src/fixes/loading/load_uncap.cpp: LoadUncap` (#355), found by name through
-  `ICvar::FindCommand`. On a frame where a load runs (the bridge's `loading`: the loading plaque
+  `ICvar::FindCommandBase`. On a frame where a load runs (the bridge's `loading`: the loading plaque
   is up, or the client is connected but not in the level, or the load hooks are between the
   plaque going up and down) it keeps the player's value as text and runs `fps_max 0` through the
   engine's client command path; on the first frame where none runs it runs `fps_max <value>`,

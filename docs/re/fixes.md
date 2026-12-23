@@ -298,13 +298,13 @@ the next frame.
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
 
-### con_var_t::m_integer
+### ConVar::m_nValue
 
 - **Module:** `portal2/bin/client.dll`; Linux: `+0x30`, as on Windows.
 - **Function:** the integer value's offset inside that ConVar.
 - **Used by:** `src/fixes/fps/projected_shadow_cache.cpp: ProjectedShadowCache` (#21).
-- **Signature (Windows):** n/a, a field offset: `con_var_t::m_integer` = 0x30.
-- **Signature (Linux):** `con_var_t::m_integer` = 0x30 (#213; found with IDA, see "Linux" above; matches once).
+- **Signature (Windows):** n/a, a field offset: `ConVar::m_nValue` = 0x30.
+- **Signature (Linux):** `ConVar::m_nValue` = 0x30 (#213; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
@@ -494,13 +494,13 @@ the next frame.
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
 
-### CShadowMgr::m_FlashlightStates.m_head
+### CShadowMgr::m_FlashlightStates.m_Head
 
 - **Module:** `bin/engine.dll`; Linux: the same offset (`movzx edx, word [ebx+1419Ch]`).
 - **Function:** the head index of that list (`movzx eax, word [ebx+1419Ch]`).
 - **Used by:** `src/fixes/fps/flashlight_buckets.cpp: FlashlightBuckets` (#21).
-- **Signature (Windows):** n/a, a field offset: `CShadowMgr::m_FlashlightStates.m_head` = 0x1419c.
-- **Signature (Linux):** `CShadowMgr::m_FlashlightStates.m_head` = 0x1419c (#214; found with IDA, see "Linux" above; each matches once).
+- **Signature (Windows):** n/a, a field offset: `CShadowMgr::m_FlashlightStates.m_Head` = 0x1419c.
+- **Signature (Linux):** `CShadowMgr::m_FlashlightStates.m_Head` = 0x1419c (#214; found with IDA, see "Linux" above; each matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
@@ -816,13 +816,13 @@ the next frame.
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
 
-### client_globals_t::m_frame_count
+### CGlobalVarsBase::framecount
 
 - **Module:** `portal2/bin/client.dll`; Linux: `+4`, as on Windows.
 - **Function:** framecount in CGlobalVarsBase (`mov ecx, [eax+4]`).
 - **Used by:** `src/fixes/fps/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
-- **Signature (Windows):** n/a, a field offset: `client_globals_t::m_frame_count` = 4.
-- **Signature (Linux):** `client_globals_t::m_frame_count` = 4 (#215; found with IDA, see "Linux" above; matches once).
+- **Signature (Windows):** n/a, a field offset: `CGlobalVarsBase::framecount` = 4.
+- **Signature (Linux):** `CGlobalVarsBase::framecount` = 4 (#215; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
