@@ -1,5 +1,5 @@
 #!/usr/bin/env pwsh
-# SAR setup import (#1243): imports tests/fixtures/sar_import/game through
+# SAR setup import: imports tests/fixtures/sar_import/game through
 # p2sr_import_sar in a hidden run of scripts/game_test.ps1, then checks
 # console.log:
 # - the scroll bind's SAR function became Jump: "mwheelup" reads +jump, and a
@@ -77,7 +77,9 @@ $output = & (Join-Path $repo 'scripts/game_test.ps1') @arguments 6>&1 | ForEach-
 $output | ForEach-Object { Write-Host $_ }
 $console = Join-Path $data 'logs/console.log'
 $log = @()
-if (Test-Path -LiteralPath $console) { $log = @(Get-Content -LiteralPath $console -Encoding UTF8 | ForEach-Object { $_.Trim() }) }
+if (Test-Path -LiteralPath $console) {
+    $log = @(Get-Content -LiteralPath $console -Encoding UTF8 | ForEach-Object { $_.Trim() })
+}
 Remove-Item -Recurse -Force -LiteralPath $data -ErrorAction Continue
 
 # the lines between two markers.
@@ -107,9 +109,12 @@ $checks = [ordered]@{
     'the import applied' = (Get-Between 'MARK apply' 'MARK binds') -match 'sar import: applied'
     'the scroll wheel jumps' = $binds -match '"mwheelup" = "\+jump"'
     'J jumps through the same bind' = $jump -match 'seen=0x[0-9a-f]*[2367abef]\b'
-    'K toggles Slow walk on (the forward speed drops)' = $walkSpeed -and $onSpeed -and [double]$onSpeed -lt [double]$walkSpeed
+    'K toggles Slow walk on (the forward speed drops)' = $walkSpeed -and
+        $onSpeed -and
+        [double]$onSpeed -lt [double]$walkSpeed
     'and off again (the speed is back)' = $offSpeed -and $offSpeed -eq $walkSpeed
-    'a cfg binding J again is outdone: J jumps again' = $keep -match 'kept 1 imported binds' -and $keep -match '"j" = "\+jump"'
+    'a cfg binding J again is outdone: J jumps again' = $keep -match 'kept 1 imported binds' -and
+        $keep -match '"j" = "\+jump"'
     'Undo puts J back' = $undo -match '"j" = "echo stock-j"'
     'the game test passed' = ($output | Select-Object -Last 1) -eq 'PASS'
 }

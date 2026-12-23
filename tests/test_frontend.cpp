@@ -31,7 +31,13 @@ namespace p2sr::tests {
 			int  m_asked{ };
 		};
 
+		// keeps the reason a fix gives for not installing.
+		void keep_reason( void* context, const char* reason ) {
+			*static_cast< std::string* >( context ) = reason;
+		}
+
 		bool screen_open( void* context ) {
+			// counts the asking.
 			auto* screens = static_cast< screens_t* >( context );
 			++screens->m_asked;
 
@@ -48,6 +54,7 @@ namespace p2sr::tests {
 		// screens opening and closing over frames: the cursor shows once when
 		// the first opens, stays while one is open and goes back once.
 		bool test_menu_cursor_transitions( ) {
+			// whether a screen is open on each frame, and the step expected.
 			constexpr bool               wanted[]{ false, true, true, true, false, false, true, false };
 			constexpr menu_cursor_step_t expected[]{
 			    menu_cursor_step_t::keep, menu_cursor_step_t::show,    menu_cursor_step_t::keep,
@@ -55,6 +62,7 @@ namespace p2sr::tests {
 			    menu_cursor_step_t::show, menu_cursor_step_t::release,
 			};
 
+			// step through the frames.
 			bool shown = false;
 
 			for( std::size_t index = 0; index < sizeof( wanted ); ++index ) {
@@ -73,17 +81,20 @@ namespace p2sr::tests {
 		// the client asks the UI whether any screen is open: opening one is
 		// enough.
 		bool test_menu_cursor_screens( ) {
+			// one screen, opened.
 			Ui ui;
 
 			if( !ui.add_screen( "cursor_test", "screens/test/missing.rml" ) || !ui.open( "cursor_test" ) )
 				return false;
 
+			// it counts as wanting input.
 			return UiBackend::instance( ).wants_input( );
 		}
 
 		// without the game's input system it stays off, says why, and asks
 		// nothing more on later frames.
 		bool test_menu_cursor_fail_closed( ) {
+			// no way to ask is refused.
 			Events     events;
 			MenuCursor cursor;
 			screens_t  screens;
@@ -91,30 +102,35 @@ namespace p2sr::tests {
 			if( cursor.install( events, nullptr, nullptr ) || !cursor.install( events, &screen_open, &screens ) )
 				return false;
 
+			// before any frame the cursor is the game's.
 			char status[ 160 ];
 			cursor.status( status, sizeof( status ) );
 
 			if( std::strcmp( status, "the game's" ) != 0 )
 				return false;
 
+			// a frame with no screen open asks once.
 			game_state_t state{ };
 			events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &state } );
 
 			if( screens.m_asked != 1 || cursor.shown( ) || cursor.problem( ) )
 				return false;
 
+			// a screen opens, and there is no input system to use.
 			screens.m_open = true;
 			events.dispatch( frame_event_t{ 1, 1.0f / 60.0f, &state } );
 
 			if( screens.m_asked != 2 || cursor.shown( ) || !cursor.problem( ) )
 				return false;
 
+			// later frames don't ask again.
 			events.dispatch( frame_event_t{ 2, 1.0f / 60.0f, &state } );
 			cursor.status( status, sizeof( status ) );
 
 			if( screens.m_asked != 2 || std::strncmp( status, "unavailable, ", 13 ) != 0 )
 				return false;
 
+			// removed, it hears no frames.
 			cursor.remove( );
 			events.dispatch( frame_event_t{ 3, 1.0f / 60.0f, &state } );
 			cursor.status( status, sizeof( status ) );
@@ -187,24 +203,23 @@ namespace p2sr::tests {
 		// closing ones and everything with the row off go through, and
 		// removing puts the game's callbacks back.
 		bool test_cm_popup_wrap( ) {
+			// the engine's two commands.
 			void* table[ 14 ]{ };
 			table[ 13 ] = reinterpret_cast< void* >( &popup_cvar_t::Find );
 			popup_cvar_t cvar{ table };
 			auto*        engine_cvar = reinterpret_cast< sdk::ICvar* >( &cvar );
 			popup_cvar_t::open_calls = popup_cvar_t::show_calls = 0;
 
+			// wrap them.
 			Events      events;
 			std::string why;
 			HideCmPopup popup;
-			const auto  failed = []( void* context, const char* reason ) {
-                *static_cast< std::string* >( context ) = reason;
-			};
-
-			const auto no_cvar = []( void* ) -> sdk::ICvar* { return nullptr; };
-			if( !popup.install( { &events, no_cvar, failed, nullptr, &why } ) || !popup.hook( engine_cvar ) ||
+			const auto  no_cvar = []( void* ) -> sdk::ICvar* { return nullptr; };
+			if( !popup.install( { &events, no_cvar, &keep_reason, nullptr, &why } ) || !popup.hook( engine_cvar ) ||
 			    !popup.hooked( ) || !why.empty( ) )
 				return false;
 
+			// with the row on, opening is dropped and closing goes through.
 			ConCommand& open = popup_cvar_t::open_command;
 			ConCommand& show = popup_cvar_t::show_command;
 			open.m_fnCommandCallback( popup_command_t{ "leaderboard_open", "1", "0" }.command( ) );
@@ -213,11 +228,14 @@ namespace p2sr::tests {
 			open.m_fnCommandCallback( popup_command_t{ "leaderboard_open", "0" }.command( ) );
 			show.m_fnCommandCallback( popup_command_t{ "-leaderboard" }.command( ) );
 			const bool closed = popup_cvar_t::open_calls == 1 && popup_cvar_t::show_calls == 1;
+
+			// with the row off everything goes through.
 			popup.set_enabled( false );
 			open.m_fnCommandCallback( popup_command_t{ "leaderboard_open", "1" }.command( ) );
 			show.m_fnCommandCallback( popup_command_t{ "+leaderboard", "4" }.command( ) );
 			const bool off = popup_cvar_t::open_calls == 2 && popup_cvar_t::show_calls == 2;
 
+			// removing restores the callbacks.
 			popup.remove( );
 			const bool restored = open.m_fnCommandCallback == &popup_cvar_t::open &&
 			                      show.m_fnCommandCallback == &popup_cvar_t::show && !popup.hooked( );
@@ -228,6 +246,7 @@ namespace p2sr::tests {
 		// a name that isn't a command taking a CCommand with code behind it
 		// (a ConVar has its VMT there) wraps nothing, and the row says why.
 		bool test_cm_popup_fail_closed( ) {
+			// one command whose callback points at data.
 			void* table[ 14 ]{ };
 			table[ 13 ] = reinterpret_cast< void* >( &popup_cvar_t::Find );
 			popup_cvar_t cvar{ table };
@@ -239,14 +258,14 @@ namespace p2sr::tests {
 			Events      events;
 			std::string why;
 			HideCmPopup popup;
-			const auto  failed = []( void* context, const char* reason ) {
-                *static_cast< std::string* >( context ) = reason;
-			};
 
+			// it wraps neither and says why.
 			const auto none    = []( void* ) -> sdk::ICvar* { return nullptr; };
-			const bool refused = popup.install( { &events, none, failed, nullptr, &why } ) &&
+			const bool refused = popup.install( { &events, none, &keep_reason, nullptr, &why } ) &&
 			                     !popup.hook( engine_cvar ) && !popup.hooked( ) && !why.empty( ) &&
 			                     popup_cvar_t::open_command.m_fnCommandCallback == &popup_cvar_t::open;
+
+			// so does a missing ICvar.
 			why.clear( );
 			const bool no_cvar       = !popup.hook( nullptr ) && !why.empty( );
 			show.m_fnCommandCallback = &popup_cvar_t::show;
@@ -255,16 +274,14 @@ namespace p2sr::tests {
 			return refused && no_cvar;
 		}
 
-		// the cheated-run popup (#489): a stand-in for the client's
-		// ChallengeModeCheatSession handler, cdecl, counting its calls in the
-		// int its argument points to. Dropped while the row is on, let
-		// through with it off, restored by remove; a missing handler is
-		// reported and changes nothing.
+		// the cheated-run popup, with a cdecl stand-in for the client's handler that counts its calls: dropped while
+		// the row is on, let through while off, restored by remove; a missing handler is reported.
 		bool test_cm_popup_cheat_session( ) {
 			// push ebp; mov ebp, esp; mov eax, [ebp+8]; inc dword [eax]; pop ebp; ret
 			const std::uint8_t code[]{ 0x55, 0x8b, 0xec, 0x8b, 0x45, 0x08, 0xff, 0x00, 0x5d, 0xc3 };
 			const std::size_t  size = os::page_size( );
 
+			// the stand-in in executable memory.
 			auto* page =
 			    static_cast< std::uint8_t* >( os::allocate_pages( size, os::protection_t::read_write_execute ) );
 			if( !page )
@@ -272,21 +289,19 @@ namespace p2sr::tests {
 
 			std::memcpy( page, code, sizeof( code ) );
 			os::flush_instruction_cache( page, sizeof( code ) );
+
+			// call it through the patch with the row on, off and removed.
 			using handler_fn_t  = void( P2SR_CDECL* )( int* );
 			const auto  handler = reinterpret_cast< handler_fn_t >( page );
 			int         calls   = 0;
 			bool        passed  = false;
 			std::string why;
-			const auto  reported = []( void* context, const char* reason ) {
-                *static_cast< std::string* >( context ) = reason;
-			};
-
-			const auto no_cvar = []( void* ) -> sdk::ICvar* { return nullptr; };
+			const auto  no_cvar = []( void* ) -> sdk::ICvar* { return nullptr; };
 			{
 				Events      events;
 				HideCmPopup popup;
 
-				if( popup.install( { &events, no_cvar, reported, reported, &why } ) &&
+				if( popup.install( { &events, no_cvar, &keep_reason, &keep_reason, &why } ) &&
 				    popup.hook_cheat_session( page, 6 ) && popup.cheat_session_hooked( ) && why.empty( ) ) {
 					handler( &calls );
 					const bool dropped = calls == 0;
@@ -302,7 +317,7 @@ namespace p2sr::tests {
 
 				// not found: told why, nothing patched.
 				why.clear( );
-				passed = passed && popup.install( { &events, no_cvar, reported, reported, &why } ) &&
+				passed = passed && popup.install( { &events, no_cvar, &keep_reason, &keep_reason, &why } ) &&
 				         !popup.hook_cheat_session( nullptr, 6 ) && !why.empty( ) && !popup.cheat_session_hooked( );
 			}
 
@@ -327,6 +342,7 @@ namespace p2sr::tests {
 
 		// when a map has to leave challenge mode first, and the line that does it.
 		bool test_map_from_challenge_lines( ) {
+			// only a loaded challenge mode level has to leave first.
 			game_state_t state{ };
 			const bool   menu = !MapFromChallenge::needs_disconnect( state );
 			copy_text( state.m_map, sizeof( state.m_map ), "sp_a1_intro3" );
@@ -336,6 +352,7 @@ namespace p2sr::tests {
 			state.m_loading        = true;
 			const bool loading     = !MapFromChallenge::needs_disconnect( state );
 
+			// the line keeps the arguments; a bare map, a second command or too long a line is refused.
 			char       line[ 64 ];
 			const bool forward = MapFromChallenge::forward_line( popup_command_t{ "map", "sp_a1_intro4" }.command( ),
 			                                                     line, sizeof( line ) ) &&
@@ -352,21 +369,32 @@ namespace p2sr::tests {
 			return menu && level && cm && loading && forward && two && refused;
 		}
 
+		// the engine the map wrap talks to: its state, and the commands it was asked to run.
+		struct engine_t {
+			game_state_t               m_state{ };
+			std::vector< std::string > m_commands;
+		};
+
+		// keeps what the fix asked the engine to run.
+		bool record_command( void* context, const char* command ) {
+			static_cast< engine_t* >( context )->m_commands.emplace_back( command );
+			return true;
+		}
+
 		// in challenge mode the call is re-run as disconnect; map, and that
 		// forwarded map goes through; anywhere else map runs as it was.
 		bool test_map_from_challenge_wrap( ) {
+			// the engine's map command, on a challenge mode level.
 			void* table[ 14 ]{ };
 			table[ 13 ] = reinterpret_cast< void* >( &map_cvar_t::Find );
 			map_cvar_t cvar{ table };
 			map_cvar_t::calls = 0;
 
-			struct engine_t {
-				game_state_t               m_state{ };
-				std::vector< std::string > m_commands;
-			} engine;
+			engine_t engine;
 			copy_text( engine.m_state.m_map, sizeof( engine.m_state.m_map ), "sp_a1_intro3" );
 			engine.m_state.m_challenge_mode = true;
 
+			// wrap it.
 			Events                      events;
 			MapFromChallenge            wrap;
 			MapFromChallenge::sources_t sources{ };
@@ -374,10 +402,7 @@ namespace p2sr::tests {
 			sources.m_state   = &engine.m_state;
 			sources.m_context = &engine;
 			sources.m_cvar    = []( void* ) -> sdk::ICvar* { return nullptr; };
-			sources.m_run     = []( void* context, const char* command ) {
-                static_cast< engine_t* >( context )->m_commands.emplace_back( command );
-                return true;
-			};
+			sources.m_run     = &record_command;
 
 			if( !wrap.install( sources ) || !wrap.hook( reinterpret_cast< sdk::ICvar* >( &cvar ) ) )
 				return false;
@@ -433,6 +458,7 @@ namespace p2sr::tests {
 
 		// the calls reach their slots in the order they are made, with the context they were given.
 		bool test_input_stack_calls( ) {
+			// a stack whose four slots record their calls.
 			void* table[ 16 ]{ };
 			table[ 8 ]  = reinterpret_cast< void* >( &input_stack_fake_t::push );
 			table[ 10 ] = reinterpret_cast< void* >( &input_stack_fake_t::enable );
@@ -441,6 +467,7 @@ namespace p2sr::tests {
 			input_stack_fake_t stack{ table };
 			input_stack_fake_t::calls.clear( );
 
+			// make each call.
 			auto* input   = reinterpret_cast< sdk::IInputStackSystem* >( &stack );
 			void* context = input->PushInputContext( );
 			input->SetCursorVisible( context, true );
@@ -448,6 +475,7 @@ namespace p2sr::tests {
 			input->EnableInputContext( context, false );
 			input->EnableInputContext( context, true );
 
+			// they arrived in order.
 			const input_stack_call_t expected[]{
 			    { 8, nullptr, false },  { 11, context, true }, { 13, context, false },
 			    { 10, context, false }, { 10, context, true },
@@ -472,6 +500,7 @@ namespace p2sr::tests {
 		// the panel, GameUI and console calls reach the running OS's slots with their first
 		// argument. the stubs' numbers only name them here: the slots are the signature table's.
 		bool test_vgui_calls( ) {
+			// a panel object answering at this OS's slots.
 			const game::engine_signatures_t& names = game::portal2_engine_signatures( );
 			fake_object_t                    panels;
 			panels.m_table[ names.panel_set_visible_slot ]     = reinterpret_cast< void* >( &note2< 1 > );
@@ -487,6 +516,7 @@ namespace p2sr::tests {
 			panels.m_results[ 4 ] = number;
 			panels.m_results[ 5 ] = name;
 
+			// each panel call passes the handle and returns the answer.
 			auto*             panel  = reinterpret_cast< sdk::IPanel* >( &panels );
 			const sdk::VPANEL handle = 7;
 			panel->SetVisible( handle, true );
@@ -496,6 +526,7 @@ namespace p2sr::tests {
 			ok      = panel->GetChild( handle, 2 ) == 7 && panels.called( 4, number ) && ok;
 			ok      = panel->GetName( handle ) == name && panels.called( 5, number ) && ok;
 
+			// the GameUI interface.
 			fake_object_t vgui;
 			vgui.m_table[ names.engine_vgui_get_panel_slot ]          = reinterpret_cast< void* >( &note1< 1 > );
 			vgui.m_table[ names.engine_vgui_is_game_ui_visible_slot ] = reinterpret_cast< void* >( &note0< 2 > );
@@ -505,6 +536,7 @@ namespace p2sr::tests {
 			ok = !engine_vgui->IsGameUIVisible( ) && vgui.called( 2 ) && ok;
 			ok = engine_vgui->ShowConsoleSlot( ) == &vgui.m_table[ names.engine_vgui_show_console_slot ] && ok;
 
+			// the game console.
 			fake_object_t stock;
 			stock.m_table[ names.game_console_hide_slot ]       = reinterpret_cast< void* >( &note0< 1 > );
 			stock.m_table[ names.game_console_is_visible_slot ] = reinterpret_cast< void* >( &note0< 2 > );
@@ -515,9 +547,10 @@ namespace p2sr::tests {
 			return !console->IsConsoleVisible( ) && stock.called( 2 ) && ok;
 		}
 
-		// the startup picture's names (#1226): the background in any of its
+		// the startup picture's names: the background in any of its
 		// variants and the title, either slash and any case; nothing else.
 		bool test_startup_picture_names( ) {
+			// the two pictures, and names that are neither.
 			const bool background = startup_picture_of( "materials/console/portal2_product_1_widescreen.vtf" ) ==
 			                            startup_picture_t::background &&
 			                        startup_picture_of( "MATERIALS\\Console\\portal2_product_2.VTF" ) ==

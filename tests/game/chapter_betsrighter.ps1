@@ -1,5 +1,5 @@
 #!/usr/bin/env pwsh
-# Chapter setups (#402): runs tests/game/chapter_betsrighter.cfg twice through
+# Chapter setups: runs tests/game/chapter_betsrighter.cfg twice through
 # scripts/game_test.ps1, each with a user data folder of its own whose
 # settings.ini picks Chapter 3, once with "Chapter runs start with betsrighter"
 # on and once off, and checks console.log:
@@ -23,14 +23,18 @@ function Invoke-SetupRun([string]$Config) {
     $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-bets-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Force -Path $data | Out-Null
     Write-TestSettings $data $Config
-    $arguments = @{ Script = (Join-Path $PSScriptRoot 'chapter_betsrighter.cfg'); DataFolder = $data; TimeoutSeconds = 420 }
+    $arguments = @{
+        Script = (Join-Path $PSScriptRoot 'chapter_betsrighter.cfg'); DataFolder = $data; TimeoutSeconds = 420
+    }
     if ($Build) { $arguments.Build = $Build }
     if ($Game) { $arguments.Game = $Game }
     $output = & (Join-Path $repo 'scripts/game_test.ps1') @arguments 6>&1 | ForEach-Object { "$_" }
     $output | ForEach-Object { Write-Host $_ }
     $console = Join-Path $data 'logs/console.log'
     $lines = @()
-    if (Test-Path -LiteralPath $console) { $lines = @(Get-Content -LiteralPath $console -Encoding UTF8 | ForEach-Object { $_.Trim() }) }
+    if (Test-Path -LiteralPath $console) {
+        $lines = @(Get-Content -LiteralPath $console -Encoding UTF8 | ForEach-Object { $_.Trim() })
+    }
     Remove-Item -Recurse -Force -LiteralPath $data -ErrorAction Continue
     return @{ Passed = (($output | Select-Object -Last 1) -eq 'PASS'); Lines = $lines }
 }

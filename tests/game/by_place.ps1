@@ -1,5 +1,5 @@
 #!/usr/bin/env pwsh
-# Values by place (#1269): in a hidden run of scripts/game_test.ps1, the HUD
+# Values by place: in a hidden run of scripts/game_test.ps1, the HUD
 # row is off and the FPS cap 45 on Portal Gun (sp_a1_intro3) only;
 # console.log must show
 # - on that map: the place holding, the HUD row at 0 and fps_max 45;
@@ -54,7 +54,9 @@ $output = & (Join-Path $repo 'scripts/game_test.ps1') @arguments 6>&1 | ForEach-
 $output | ForEach-Object { Write-Host $_ }
 $console = Join-Path $data 'logs/console.log'
 $log = @()
-if (Test-Path -LiteralPath $console) { $log = @(Get-Content -LiteralPath $console -Encoding UTF8 | ForEach-Object { $_.Trim() }) }
+if (Test-Path -LiteralPath $console) {
+    $log = @(Get-Content -LiteralPath $console -Encoding UTF8 | ForEach-Object { $_.Trim() })
+}
 Remove-Item -Recurse -Force -LiteralPath $data -ErrorAction Continue
 
 # the lines between two markers.

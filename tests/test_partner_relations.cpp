@@ -22,12 +22,39 @@
 #include <thread>
 #include <vector>
 
-// the partner's things, the runner's touches of them and their ties (#1562,
-// docs/recorded_partner.md, "Ties"): each rule on recordings built here, then
+// the partner's things, the runner's touches of them and their ties
+// (docs/recorded_partner.md, "Ties"): each rule on recordings built here, then
 // a report over every record pair.
 namespace p2sr::tests {
 	namespace {
-		using namespace recorded_partner;
+		using recorded_partner::apart;
+		using recorded_partner::build_body;
+		using recorded_partner::build_relations;
+		using recorded_partner::follow_tie;
+		using recorded_partner::grounded;
+		using recorded_partner::link_kind_name;
+		using recorded_partner::link_side_t;
+		using recorded_partner::link_t;
+		using recorded_partner::loiter_reach;
+		using recorded_partner::moment_at;
+		using recorded_partner::outcome_early;
+		using recorded_partner::outcome_kind_name;
+		using recorded_partner::outcome_kind_t;
+		using recorded_partner::outcome_late;
+		using recorded_partner::partner_drop_t;
+		using recorded_partner::partner_held_t;
+		using recorded_partner::partner_outcome_t;
+		using recorded_partner::replay_demo_t;
+		using recorded_partner::standing_tie;
+		using recorded_partner::thing_kind_name;
+		using recorded_partner::thing_kind_t;
+		using recorded_partner::tie_kind_name;
+		using recorded_partner::tie_kind_t;
+		using recorded_partner::tie_state_t;
+		using recorded_partner::tie_t;
+		using recorded_partner::touch_t;
+		using recorded_partner::trip;
+		using recorded_partner::untied_t;
 
 		void print( std::string& out, const char* format, ... ) {
 			char    text[ 512 ];
@@ -72,9 +99,29 @@ namespace p2sr::tests {
 		constexpr std::int32_t  wall_entity{ 5 };
 		constexpr std::uint32_t no_source{ 0x1fffff };
 
-		std::vector< std::uint8_t > wall_demo( const std::vector< wall_packet_t >& packets ) {
-			std::vector< std::uint8_t > bytes = demo_bytes( "mp_coop_wall_intro", 200 );
-			bit_writer_t                info;
+		// one prop of a send table, with a range of 0 to 1.
+		void put_prop( bit_writer_t& tables, std::uint32_t type, const char* name, std::uint32_t flags,
+		               std::uint32_t bits ) {
+			tables.put( type, 5 );
+			tables.put_string( name );
+			tables.put( flags, 19 );
+			tables.put( 128, 8 );
+			tables.put_float( 0.0f );
+			tables.put_float( 1.0f );
+			tables.put( bits, 7 );
+		}
+
+		// a send table's start, naming how many props follow.
+		void put_table( bit_writer_t& tables, const char* name, std::uint32_t props ) {
+			tables.put( 1, 1 );
+			tables.put( 0, 1 );
+			tables.put_string( name );
+			tables.put( props, 10 );
+		}
+
+		// the header frame, naming the map.
+		void add_wall_header( std::vector< std::uint8_t >& bytes ) {
+			bit_writer_t info;
 			info.put( 8, 6 );
 			info.put( 0, 162 );
 			info.put( 0, 8 );
@@ -86,31 +133,17 @@ namespace p2sr::tests {
 				info.put_string( "" );
 
 			add_message_frame( bytes, 1, -1, { }, info );
+		}
 
+		// the send tables: the world's and the projected wall's.
+		void add_wall_tables( std::vector< std::uint8_t >& bytes ) {
 			bit_writer_t tables;
-			const auto   prop = [ & ]( std::uint32_t type, const char* name, std::uint32_t flags, std::uint32_t bits ) {
-                tables.put( type, 5 );
-                tables.put_string( name );
-                tables.put( flags, 19 );
-                tables.put( 128, 8 );
-                tables.put_float( 0.0f );
-                tables.put_float( 1.0f );
-                tables.put( bits, 7 );
-			};
-
-			const auto table = [ & ]( const char* name, std::uint32_t props ) {
-				tables.put( 1, 1 );
-				tables.put( 0, 1 );
-				tables.put_string( name );
-				tables.put( props, 10 );
-			};
-
-			table( "DT_World", 1 );
-			prop( 0, "m_nWorld", 1, 4 );
-			table( "DT_ProjectedWallEntity", 3 );
-			prop( 0, "m_hSourcePortal", 1, 21 );
-			prop( 2, "m_vWorldSpace_WallMins", 1u << 2, 0 );  // whole floats
-			prop( 2, "m_vWorldSpace_WallMaxs", 1u << 2, 0 );
+			put_table( tables, "DT_World", 1 );
+			put_prop( tables, 0, "m_nWorld", 1, 4 );
+			put_table( tables, "DT_ProjectedWallEntity", 3 );
+			put_prop( tables, 0, "m_hSourcePortal", 1, 21 );
+			put_prop( tables, 2, "m_vWorldSpace_WallMins", 1u << 2, 0 );  // whole floats
+			put_prop( tables, 2, "m_vWorldSpace_WallMaxs", 1u << 2, 0 );
 			tables.put( 0, 1 );
 			tables.put( 2, 16 );
 			tables.put( 0, 16 );
@@ -122,48 +155,62 @@ namespace p2sr::tests {
 			add_frame( bytes, 6, 0 );
 			add_int( bytes, static_cast< std::int32_t >( tables.m_bytes.size( ) ) );
 			bytes.insert( bytes.end( ), tables.m_bytes.begin( ), tables.m_bytes.end( ) );
+		}
 
-			for( const wall_packet_t& packet : packets ) {
-				bit_writer_t entity;
-				entity.put( wall_entity, 6 );
-				entity.put( packet.m_leaves ? 1u : 0u, 1 );
-				entity.put( packet.m_enters ? 1u : 0u, 1 );  // of one that leaves: not deleted
+		// one entity packet with the wall's state in it.
+		void add_wall_packet( std::vector< std::uint8_t >& bytes, const wall_packet_t& packet ) {
+			// the entity's number, and whether it comes or goes.
+			bit_writer_t entity;
+			entity.put( wall_entity, 6 );
+			entity.put( packet.m_leaves ? 1u : 0u, 1 );
+			entity.put( packet.m_enters ? 1u : 0u, 1 );  // of one that leaves: not deleted
 
-				if( packet.m_enters ) {
-					entity.put( 1, 2 );
-					entity.put( 0, 10 );
-				}
-
-				if( !packet.m_leaves ) {
-					entity.put( 1, 1 );
-					entity.put( 1, 1 );
-					entity.put( packet.m_source, 21 );
-
-					for( const vector_t& corner : { packet.m_mins, packet.m_maxs } ) {
-						entity.put( 1, 1 );
-						entity.put_float( corner.m_x );
-						entity.put_float( corner.m_y );
-						entity.put_float( corner.m_z );
-					}
-
-					entity.put( 0, 2 );
-					entity.put( 127, 7 );
-					entity.put( 127, 7 );
-				}
-
-				bit_writer_t body;
-				body.put( 4, 6 );
-				body.put( packet.m_server_tick, 32 );
-				body.put( 0, 32 );
-				body.put( 26, 6 );
-				body.put( 0, 11 );
-				body.put( 0, 2 );
-				body.put( 1, 11 );
-				body.put( static_cast< std::uint32_t >( entity.m_bits ), 20 );
-				body.put( 0, 1 );
-				body.append( entity );
-				add_message_frame( bytes, 2, static_cast< std::int32_t >( packet.m_server_tick ) - 1000, { }, body );
+			if( packet.m_enters ) {
+				entity.put( 1, 2 );
+				entity.put( 0, 10 );
 			}
+
+			// its source and its box.
+			if( !packet.m_leaves ) {
+				entity.put( 1, 1 );
+				entity.put( 1, 1 );
+				entity.put( packet.m_source, 21 );
+
+				for( const vector_t& corner : { packet.m_mins, packet.m_maxs } ) {
+					entity.put( 1, 1 );
+					entity.put_float( corner.m_x );
+					entity.put_float( corner.m_y );
+					entity.put_float( corner.m_z );
+				}
+
+				entity.put( 0, 2 );
+				entity.put( 127, 7 );
+				entity.put( 127, 7 );
+			}
+
+			// the message around it.
+			bit_writer_t body;
+			body.put( 4, 6 );
+			body.put( packet.m_server_tick, 32 );
+			body.put( 0, 32 );
+			body.put( 26, 6 );
+			body.put( 0, 11 );
+			body.put( 0, 2 );
+			body.put( 1, 11 );
+			body.put( static_cast< std::uint32_t >( entity.m_bits ), 20 );
+			body.put( 0, 1 );
+			body.append( entity );
+			add_message_frame( bytes, 2, static_cast< std::int32_t >( packet.m_server_tick ) - 1000, { }, body );
+		}
+
+		// a demo of one wall: a packet for each of its states.
+		std::vector< std::uint8_t > wall_demo( const std::vector< wall_packet_t >& packets ) {
+			std::vector< std::uint8_t > bytes = demo_bytes( "mp_coop_wall_intro", 200 );
+			add_wall_header( bytes );
+			add_wall_tables( bytes );
+
+			for( const wall_packet_t& packet : packets )
+				add_wall_packet( bytes, packet );
 
 			return bytes;
 		}
@@ -171,18 +218,23 @@ namespace p2sr::tests {
 		// a bridge from its projector, then out of a portal, then the same again
 		// (no new stretch), then turned upright, then out of view.
 		bool test_bridge_boxes( ) {
+			// the demo's wall at five ticks.
 			const vector_t mins{ -32.0f, -500.0f, 172.0f }, maxs{ 32.0f, 500.0f, 172.0f }, up{ 32.0f, -480.0f, 672.0f };
-			constexpr std::uint32_t             source{ 3u << 11 | 62u };  // a serial number over the index
-			const std::vector< std::uint8_t >   demo = wall_demo( {
-                { 1010, true, false, no_source, mins, maxs },
-                { 1020, false, false, source, mins, maxs },
-                { 1030, false, false, source, mins, maxs },
-                { 1040, false, false, source, mins, up },
-                { 1050, false, true, source, { }, {} },
-            } );
+			constexpr std::uint32_t           source{ 3u << 11 | 62u };  // a serial number over the index
+			const std::vector< std::uint8_t > demo = wall_demo( {
+			    { 1010, true, false, no_source, mins, maxs },
+			    { 1020, false, false, source, mins, maxs },
+			    { 1030, false, false, source, mins, maxs },
+			    { 1040, false, false, source, mins, up },
+			    { 1050, false, true, source, { }, {} },
+			} );
+
+			// read it back.
 			std::vector< demos::carrier_use_t > uses;
 			std::vector< demos::bridge_box_t >  boxes;
 			const bool                          read = demos::read_carriers( demo.data( ), demo.size( ), uses, boxes );
+
+			// one stretch for each place it was in.
 			const auto is = [ & ]( std::size_t index, std::int32_t from, std::int32_t until, std::int32_t portal,
 			                       const vector_t& high ) {
 				const demos::bridge_box_t& box = boxes[ index ];
@@ -375,6 +427,7 @@ namespace p2sr::tests {
 		}
 
 		bool test_hit_bridge( ) {
+			// into the bridge from below.
 			run_t rising = jump_run( { }, true );
 			rising.build( );
 			const touch_t* bump = rising.touched( );
@@ -385,6 +438,7 @@ namespace p2sr::tests {
 			run_t past = jump_run( { 50.0f, 0.0f, 0.0f }, false );
 			past.build( );
 
+			// walking under a bridge lower than its head.
 			run_t walking;
 			walking.partner( 80, { 600.0f, 0.0f, 0.0f } );
 			walking.runner( 0, { -300.0f, 0.0f, 0.0f } );
@@ -394,6 +448,7 @@ namespace p2sr::tests {
 			walking.bridge( 12, -1, 75.0f );
 			walking.build( );
 
+			// only the one into it is a touch.
 			const bool ok = stopped && !past.touched( ) && !walking.touched( );
 			if( !ok ) {
 				rising.print( "rising" );
@@ -407,6 +462,7 @@ namespace p2sr::tests {
 		bool test_hit_body( ) {
 			// the partner stands at x 200; the runner flies at it at 480 units a
 			// second, 20 up, and is stopped at 41.
+			// the partner has one thing left to do in the first run only.
 			run_t flying;
 			flying.partner( 80, { 200.0f, 0.0f, 0.0f } );
 			flying.runner( 20, { 0.0f, 0.0f, 20.0f } );
@@ -419,11 +475,13 @@ namespace p2sr::tests {
 
 			// the same with nothing left to do for either: a bump on the way out.
 			way_out.build( );
+
+			// only the run with something left to do was stopped by the partner.
 			const touch_t* bump    = flying.touched( );
 			const bool     stopped = bump && bump->m_kind == thing_kind_t::body && bump->m_hit && bump->m_first >= 40 &&
 			                     bump->m_first <= 41;
 
-			// the other way: it leaves the partner's side as fast, then slows.
+			// the other way: away from the partner, as fast, then slower.
 			run_t leaving;
 			leaving.partner( 80, { 200.0f, 0.0f, 0.0f } );
 			leaving.runner( 38, { 168.0f, 0.0f, 20.0f } );
@@ -433,6 +491,7 @@ namespace p2sr::tests {
 			leaving.m_demo.m_outcomes = flying.m_demo.m_outcomes;
 			leaving.build( );
 
+			// side by side, a little more than two hulls apart.
 			run_t beside;
 			beside.runner( 0, { 0.0f, 34.0f, 0.0f } );
 			beside.runner( 80, { 240.0f, 34.0f, 0.0f } );
@@ -441,6 +500,7 @@ namespace p2sr::tests {
 			beside.m_demo.m_outcomes = flying.m_demo.m_outcomes;
 			beside.build( );
 
+			// none of the others is a touch.
 			const bool ok = stopped && !way_out.touched( ) && !leaving.touched( ) && !beside.touched( );
 			if( !ok ) {
 				flying.print( "flying" );
@@ -468,6 +528,7 @@ namespace p2sr::tests {
 		}
 
 		bool test_touch_portals( ) {
+			// the runner takes the partner's portals.
 			run_t run = trip_run( 30, 106 );
 			run.build( );
 			const touch_t* one = run.touched( );
@@ -481,6 +542,7 @@ namespace p2sr::tests {
 			run_t later = trip_run( 70, 106 );
 			later.build( );
 
+			// only the partner's pair, up by then, is a touch of its thing.
 			const bool ok = run.touched( thing_kind_t::portals, false, 49, 49 ) && one->m_made == 24 &&
 			                one->m_end == 100 && one->m_gates[ 1 ].m_entity == exit_entity && !others.touched( ) &&
 			                !later.touched( );
@@ -505,9 +567,12 @@ namespace p2sr::tests {
 		}
 
 		bool test_touch_own_portals( ) {
+			// its own pair, then one of them taken over by the partner.
 			run_t run = trip_run( 30, 106 );
 			own_pair( run, 106, exit_place );
 			run.build( );
+
+			// the runner keeps the pair until the partner's portal is over its own.
 			const tie_t* keep = run.tie( tie_kind_t::keep );
 			const bool   kept = keep && run.m_demo.m_ties.size( ) == 1 &&
 			                  run.touched( thing_kind_t::portals, false, 49, 49 ) && keep->m_touch.m_made == -1 &&
@@ -542,6 +607,7 @@ namespace p2sr::tests {
 			const tie_t* stood = bridge.tie( tie_kind_t::keep );
 			const bool   rides = stood && bridge.touched( thing_kind_t::bridge, false, 40, 60 ) && stood->m_end == 100;
 
+			// a portal beside the pair, or after it is gone, is no touch.
 			const bool ok = kept && later && rides && !beside.touched( ) && !gone.touched( );
 			if( !ok ) {
 				run.print( "own pair" );
@@ -561,12 +627,15 @@ namespace p2sr::tests {
 			run.partner( 200, { 0.0f, 600.0f, 0.0f } );
 			run.pair( 30, 106 );
 			run.carried( kind, 40, 60 );
+
+			// the same from the projector itself, which isn't the partner's thing.
 			run_t projectors                               = run;
 			projectors.m_demo.m_carriers.front( ).m_source = -1;
 			run.build( );
 			projectors.build( );
 			const touch_t* one = run.touched( );
 
+			// only the one out of its portal is a touch.
 			const bool ok = run.touched( thing, false, 40, 60 ) && one->m_made == 24 && one->m_end == 100 &&
 			                !projectors.touched( );
 			if( !ok ) {
@@ -592,6 +661,7 @@ namespace p2sr::tests {
 			run.pair( 30, 106 );
 			run.bridge( 30, 106, 172.0f );
 
+			// three times carried: the first two are one touch.
 			for( const std::int32_t from : { 40, 52, 90 } )
 				run.carried( demos::carrier_kind_t::bridge, from, from == 90 ? 95 : from + 2 );
 
@@ -618,9 +688,13 @@ namespace p2sr::tests {
 			run.runner( 0, { } );
 			run.runner( 250, { 2000.0f, 0.0f, 0.0f } );
 			run.partner( 300, { 0.0f, 600.0f, 0.0f } );
+
+			// the map's plate and door.
 			add_entity( run.m_io, "prop_floor_button", "plate", { 0.0f, 600.0f, 0.0f },
 			            { { "OnPressed", "door_a-*", "Open" } } );
 			add_entity( run.m_io, "prop_dynamic", "door_a-door_lower", { 1000.0f, 0.0f, 0.0f } );
+
+			// the door open while the plate is pressed.
 			run.m_demo.m_gates.push_back( gate( "door_a", gate_kind_t::door, 110, 210, { 1000.0f, 0.0f, 0.0f } ) );
 			run.m_demo.m_outcomes.push_back( outcome( 100, outcome_kind_t::press, "plate", 9 ) );
 			run.m_demo.m_outcomes.push_back( outcome( 202, outcome_kind_t::release, "plate", 9 ) );
@@ -629,6 +703,7 @@ namespace p2sr::tests {
 			run.build( );
 			const touch_t* one = run.touched( );
 
+			// the touch is where the runner passes through, made by the press.
 			const bool ok = one && one->m_kind == thing_kind_t::gate && one->m_first > 100 && one->m_first < 125 &&
 			                one->m_last > 125 && one->m_last < 145 && one->m_made == 100 && one->m_end > one->m_last &&
 			                one->m_end <= 202;
@@ -654,6 +729,7 @@ namespace p2sr::tests {
 		}
 
 		bool test_touch_body( ) {
+			// something left to do in the first run.
 			run_t run     = head_run( );
 			run_t way_out = run;
 			run.m_demo.m_outcomes.push_back( outcome( 150, outcome_kind_t::use, "button", 9 ) );
@@ -673,6 +749,7 @@ namespace p2sr::tests {
 
 		// both stand, the runner takes the ball out of the partner's hands.
 		bool test_touch_object( ) {
+			// the ball the partner held is the runner's touch of it.
 			run_t run;
 			run.partner( 200, { } );
 			run.runner( 200, { 100.0f, 0.0f, 0.0f } );
@@ -704,6 +781,8 @@ namespace p2sr::tests {
 		bool test_tie_keep( ) {
 			run_t run = trip_run( 30, 106 );
 			run.build( );
+
+			// once through it: kept until it is gone.
 			const tie_t* once = run.tie( tie_kind_t::keep );
 			const bool   kept = once && run.m_demo.m_ties.size( ) == 1 && once->m_touch.m_first == 49 &&
 			                  once->m_block == 99 && once->m_end == 100 && once->m_uses == 1;
@@ -744,6 +823,7 @@ namespace p2sr::tests {
 			run.partner( 200, { 0.0f, 600.0f, 0.0f } );
 			run.flies( run.m_partner, 41, 140 );
 			run.pair( 30, 106 );
+			// kept for the run that never stands.
 			run_t never = run;
 
 			// off at 61, and the runner back through at 80 and 84: one more tie, for both.
@@ -769,6 +849,7 @@ namespace p2sr::tests {
 			                   two[ 1 ].m_kind == tie_kind_t::ready && two[ 0 ].m_block == two[ 1 ].m_block &&
 			                   two[ 1 ].m_touch.m_first == 80 && two[ 1 ].m_touch.m_last == 84;
 
+			// it stands ready before its jump.
 			run.build( );
 			const tie_t* ready = run.tie( tie_kind_t::ready );
 			const bool   jumps = ready && run.m_demo.m_ties.size( ) == 1 && ready->m_block >= 39 &&
@@ -812,6 +893,8 @@ namespace p2sr::tests {
 			run_t before = run;
 			run_t flown  = run;
 			run.build( );
+
+			// the catch is tied in step with the flight.
 			const tie_t* sync = run.tie( tie_kind_t::sync );
 			const bool tied = sync && run.m_demo.m_ties.size( ) == 1 && sync->m_takeoff == 30 && sync->m_block == 31 &&
 			                  sync->m_end == 69 && sync->m_landing == 90;
@@ -857,6 +940,7 @@ namespace p2sr::tests {
 		}
 
 		bool test_tie_ready( ) {
+			// taken off the ground by a standing runner: ready for the throw.
 			const run_t  standing = throw_run( 120, 200 );
 			const tie_t* ready    = standing.tie( tie_kind_t::ready );
 			const bool   thrown   = ready && standing.m_demo.m_ties.size( ) == 1 && ready->m_end == 94 &&
@@ -935,6 +1019,7 @@ namespace p2sr::tests {
 			run.runner( 200, { 980.0f, 0.0f, 0.0f } );
 			play_t play( run );
 
+			// one tie for both trips.
 			if( play.m_states.size( ) != 1 || play.tie( ).m_block != 99 || play.tie( ).m_uses != 2 )
 				return false;
 
@@ -957,36 +1042,52 @@ namespace p2sr::tests {
 			return run;
 		}
 
-		bool test_play_keep_touch( ) {
-			// the run's was off again: until ours is.
+		// the run's was off again: until ours is.
+		bool holds_until_off( ) {
 			play_t off( ride_run( 60 ) );
-			bool   ok = off.tie( ).m_block == 99 && off.holds( 99, elsewhere, true );
 
-			for( int tick = 0; tick < 200; ++tick )
-				ok = ok && off.holds( 99, elsewhere, false, true );
+			if( off.tie( ).m_block != 99 || !off.holds( 99, elsewhere, true ) )
+				return false;
 
-			ok = ok && !off.holds( 99, elsewhere, false );
+			for( int tick = 0; tick < 200; ++tick ) {
+				if( !off.holds( 99, elsewhere, false, true ) )
+					return false;
+			}
 
-			// the run's was still in it at 99: until ours is as far, however long that
-			// takes, or is out.
+			return !off.holds( 99, elsewhere, false );
+		}
+
+		// the run's was still in it at 99: until ours is as far, however long that
+		// takes, or is out.
+		bool holds_until_as_far( ) {
 			play_t still( ride_run( 150 ) );
 
-			for( int tick = 0; tick < 200; ++tick )
-				ok = ok && still.holds( 99, { 0.0f, 0.0f, 60.0f }, false, true );
+			for( int tick = 0; tick < 200; ++tick ) {
+				if( !still.holds( 99, { 0.0f, 0.0f, 60.0f }, false, true ) )
+					return false;
+			}
 
-			for( int height = 60; height < 85; ++height )
-				ok = ok && still.holds( 99, { 0.0f, 0.0f, static_cast< float >( height ) }, false, true );
+			for( int height = 60; height < 85; ++height ) {
+				if( !still.holds( 99, { 0.0f, 0.0f, static_cast< float >( height ) }, false, true ) )
+					return false;
+			}
 
-			ok = ok && !still.holds( 99, { 0.0f, 0.0f, 86.0f }, false, true );
+			if( still.holds( 99, { 0.0f, 0.0f, 86.0f }, false, true ) )
+				return false;
 
 			// and past it, still in it.
-			for( int height = 86; height < 300; ++height )
-				ok = ok && !still.holds( 99, { 0.0f, 0.0f, static_cast< float >( height ) }, false, true );
+			for( int height = 86; height < 300; ++height ) {
+				if( still.holds( 99, { 0.0f, 0.0f, static_cast< float >( height ) }, false, true ) )
+					return false;
+			}
 
+			// out of it early.
 			play_t quick( ride_run( 150 ) );
-			ok = ok && quick.holds( 99, elsewhere, false, true ) && !quick.holds( 99, elsewhere, false );
+			return quick.holds( 99, elsewhere, false, true ) && !quick.holds( 99, elsewhere, false );
+		}
 
-			// taken out of its hands: theirs, however long they hold it.
+		// taken out of its hands: theirs, however long they hold it.
+		bool holds_until_taken( ) {
 			run_t ball;
 			ball.partner( 110, { } );
 			ball.partner( 200, { 300.0f, 0.0f, 0.0f } );
@@ -994,25 +1095,33 @@ namespace p2sr::tests {
 			ball.ball( 30, 100, 101, 100 );
 			play_t taken( ball );
 
-			ok = ok && taken.m_states.size( ) == 1 && taken.tie( ).m_kind == tie_kind_t::keep &&
-			     taken.holds( taken.tie( ).m_block, elsewhere, true ) &&
-			     !taken.holds( taken.tie( ).m_block, elsewhere, true, true );
-			if( !ok )
+			const bool theirs = taken.m_states.size( ) == 1 && taken.tie( ).m_kind == tie_kind_t::keep &&
+			                    taken.holds( taken.tie( ).m_block, elsewhere, true ) &&
+			                    !taken.holds( taken.tie( ).m_block, elsewhere, true, true );
+			if( !theirs )
 				taken.m_run.print( "taken" );
 
-			return ok;
+			return theirs;
 		}
 
-		bool test_play_sync( ) {
+		bool test_play_keep_touch( ) {
+			return holds_until_off( ) && holds_until_as_far( ) && holds_until_taken( );
+		}
+
+		// it holds before the takeoff, then flies tick for tick with them.
+		bool flies_with_them( ) {
 			play_t late( catch_run( ) );
 
 			// b 31, the runner's flight from 30 to the trip at 69.
-			bool ok = late.tie( ).m_kind == tie_kind_t::sync && late.tie( ).m_block == 31 &&
-			          !late.holds( 30, elsewhere, true );
+			if( late.tie( ).m_kind != tie_kind_t::sync || late.tie( ).m_block != 31 ||
+			    late.holds( 30, elsewhere, true ) )
+				return false;
 
 			// not on the ground at its takeoff, nor in the air somewhere else.
-			for( int tick = 0; tick < 100; ++tick )
-				ok = ok && late.holds( 31, 28 ) && late.holds( 31, elsewhere, false );
+			for( int tick = 0; tick < 100; ++tick ) {
+				if( !late.holds( 31, 28 ) || !late.holds( 31, elsewhere, false ) )
+					return false;
+			}
 
 			// off the ground: tick for tick with them, from the first or second on.
 			std::int32_t track{ 31 }, stood{ };
@@ -1024,16 +1133,19 @@ namespace p2sr::tests {
 					++track;
 			}
 
-			ok = ok && stood <= 1 && track >= 68;
+			return stood <= 1 && track >= 68;
+		}
 
-			// with their newest command a tick behind the track, a runner as far as
-			// the run's was then is on time, and one another tick behind isn't.
+		// with their newest command a tick behind the track, a runner as far as
+		// the run's was then is on time, and one another tick behind isn't.
+		bool allows_commands_behind( ) {
 			play_t level( catch_run( ) );
 			level.m_behind = 1;
-			bool on_time{ true };
 
-			for( std::int32_t tick = 31; tick <= 68; ++tick )
-				on_time = on_time && !level.holds( tick, tick - 1 );
+			for( std::int32_t tick = 31; tick <= 68; ++tick ) {
+				if( level.holds( tick, tick - 1 ) )
+					return false;
+			}
 
 			play_t slow( catch_run( ) );
 			slow.m_behind = 1;
@@ -1041,18 +1153,24 @@ namespace p2sr::tests {
 			for( std::int32_t runner = 28; runner <= 40; ++runner )
 				slow.next( moment_at( slow.m_run.m_demo.m_runner_moments, runner + 1 )->m_position, runner < 30 );
 
-			ok = ok && on_time && slow.holds( 43, 41 ) && !slow.holds( 43, 42 );
+			return slow.holds( 43, 41 ) && !slow.holds( 43, 42 );
+		}
 
-			// a partner that is late goes at once; one that is ahead waits for them.
+		// a partner that is late goes at once; one that is ahead waits for them.
+		bool waits_when_ahead( ) {
 			play_t behind( catch_run( ) );
 			behind.holds( 31, 45 );
-			ok = ok && !behind.holds( 31, 46 ) && !behind.holds( 45, 46 ) && behind.holds( 60, 46 );
+
+			if( behind.holds( 31, 46 ) || behind.holds( 45, 46 ) || !behind.holds( 60, 46 ) )
+				return false;
 
 			// a hop on the way counts, off the way doesn't: it stands again.
-			ok = ok && !behind.holds( 47, moment_at( behind.m_run.m_demo.m_runner_moments, 48 )->m_position, true ) &&
-			     behind.holds( 48, elsewhere, false );
+			return !behind.holds( 47, moment_at( behind.m_run.m_demo.m_runner_moments, 48 )->m_position, true ) &&
+			       behind.holds( 48, elsewhere, false );
+		}
 
-			// a hop before it that comes by there isn't that flight, wherever it began.
+		// a hop before it that comes by there isn't that flight, wherever it began.
+		bool ignores_earlier_hop( ) {
 			run_t hops;
 			hops.partner( 200, { 0.0f, 600.0f, 0.0f } );
 			hops.runner( 0, { 700.0f, 0.0f, 0.0f } );
@@ -1068,36 +1186,37 @@ namespace p2sr::tests {
 			hops.flies( hops.m_runner, 31, 90 );
 			hops.pair( 50, -1 );
 			play_t hop( hops );
-			ok = ok && hop.tie( ).m_kind == tie_kind_t::sync && hop.tie( ).m_takeoff == 30;
 
-			for( std::int32_t runner = 2; runner < 20; ++runner )
-				ok = ok && hop.holds( 31, runner );
+			if( hop.tie( ).m_kind != tie_kind_t::sync || hop.tie( ).m_takeoff != 30 )
+				return false;
 
-			ok = ok && !hop.holds( 31, { 890.0f, 60.0f, 60.0f }, false );
-
-			// they made the touch before it got there.
-			play_t early( catch_run( ) );
-			early.holds( 20, elsewhere, true, true );
-			ok = ok && !early.holds( 31, elsewhere, true );
-
-			// a partner off the ground a tick after their takeoff: the tie is at that tick,
-			// and only a runner who is late for their jump holds it there.
-			for( const std::int32_t gap : { 0, 1 } ) {
-				run_t leaves = catch_run( );
-				leaves.flies( leaves.m_partner, 31, 90 );
-				play_t punctual( leaves ), tardy( leaves );
-				punctual.m_behind = tardy.m_behind = gap;
-
-				if( punctual.m_states.empty( ) || punctual.tie( ).m_kind != tie_kind_t::sync ||
-				    punctual.tie( ).m_block != 30 ) {
-					punctual.m_run.print( "leaves" );
+			for( std::int32_t runner = 2; runner < 20; ++runner ) {
+				if( !hop.holds( 31, runner ) )
 					return false;
-				}
-
-				ok = ok && !punctual.holds( 30, 30 - gap ) && tardy.holds( 30, 20 - gap );
 			}
 
-			// a hop onto a bridge right above their takeoff: landed on it, they aren't back.
+			return !hop.holds( 31, { 890.0f, 60.0f, 60.0f }, false );
+		}
+
+		// a partner off the ground a tick after their takeoff: the tie is at that tick,
+		// and only a runner who is late for their jump holds it there.
+		bool holds_only_late_runner( std::int32_t gap ) {
+			run_t leaves = catch_run( );
+			leaves.flies( leaves.m_partner, 31, 90 );
+			play_t punctual( leaves ), tardy( leaves );
+			punctual.m_behind = tardy.m_behind = gap;
+
+			if( punctual.m_states.empty( ) || punctual.tie( ).m_kind != tie_kind_t::sync ||
+			    punctual.tie( ).m_block != 30 ) {
+				punctual.m_run.print( "leaves" );
+				return false;
+			}
+
+			return !punctual.holds( 30, 30 - gap ) && tardy.holds( 30, 20 - gap );
+		}
+
+		// a hop onto a bridge right above their takeoff: landed on it, they aren't back.
+		bool knows_they_landed_above( ) {
 			run_t up;
 			up.partner( 200, { 0.0f, 600.0f, 0.0f } );
 			up.runner( 44, { } );
@@ -1118,7 +1237,28 @@ namespace p2sr::tests {
 			for( std::int32_t runner = 31; runner <= 50; ++runner )
 				stands = onto.holds( 44, runner );
 
-			return ok && !stands;
+			return !stands;
+		}
+
+		bool test_play_sync( ) {
+			// the flight itself, and how far behind they may be.
+			if( !flies_with_them( ) || !allows_commands_behind( ) || !waits_when_ahead( ) || !ignores_earlier_hop( ) )
+				return false;
+
+			// they made the touch before it got there.
+			play_t early( catch_run( ) );
+			early.holds( 20, elsewhere, true, true );
+
+			if( early.holds( 31, elsewhere, true ) )
+				return false;
+
+			// a takeoff right before the tie.
+			for( const std::int32_t gap : { 0, 1 } ) {
+				if( !holds_only_late_runner( gap ) )
+					return false;
+			}
+
+			return knows_they_landed_above( );
 		}
 
 		bool test_play_ready( ) {
@@ -1191,11 +1331,13 @@ namespace p2sr::tests {
 			std::vector< std::pair< std::int32_t, std::string > > found;
 			const auto in = [ & ]( std::int32_t tick ) { return tick > from && tick <= to; };
 
+			// its presses and shots.
 			for( const partner_outcome_t& outcome : runner.m_outcomes ) {
 				if( in( outcome.m_tick ) )
 					found.push_back( { outcome.m_tick, outcome_kind_name( outcome.m_kind ) } );
 			}
 
+			// its takeoffs and landings.
 			const std::vector< demos::track_ground_t >& grounds = side.m_runner.m_grounds;
 			for( std::size_t index = 1; index < grounds.size( ); ++index ) {
 				if( in( grounds[ index ].m_tick ) &&
@@ -1204,6 +1346,7 @@ namespace p2sr::tests {
 					    { grounds[ index ].m_tick, grounds[ index ].m_entity < 0 ? "took off" : "landed" } );
 			}
 
+			// its trips through portals.
 			const std::vector< demos::track_moment_t >& moments = side.m_runner.m_moments;
 			for( std::size_t index = 1; index < moments.size( ); ++index ) {
 				if( in( moments[ index ].m_tick ) && trip( moments[ index - 1 ].m_tick, moments[ index - 1 ].m_position,
@@ -1211,6 +1354,7 @@ namespace p2sr::tests {
 					found.push_back( { moments[ index ].m_tick, "trip" } );
 			}
 
+			// all in the order they happened.
 			std::stable_sort( found.begin( ), found.end( ),
 			                  []( const auto& left, const auto& right ) { return left.first < right.first; } );
 			std::string out;
@@ -1226,11 +1370,13 @@ namespace p2sr::tests {
 			const replay_demo_t&                       demo    = side.m_demo;
 			const std::vector< demos::demo_moment_t >& moments = demo.m_moments;
 			for( std::size_t from = 0; from < moments.size( ); ) {
+				// a wait starts on the ground, after the run does.
 				if( moments[ from ].m_tick <= demo.m_run_start || !grounded( demo, from ) ) {
 					++from;
 					continue;
 				}
 
+				// as far as it stays near there.
 				std::size_t until = from;
 				while( until + 1 < moments.size( ) && grounded( demo, until + 1 ) &&
 				       apart( moments[ until + 1 ].m_position, moments[ from ].m_position ) <= loiter_reach )
@@ -1242,6 +1388,7 @@ namespace p2sr::tests {
 					continue;
 				}
 
+				// a tie that covers it explains it.
 				from            = until + 1;
 				const bool tied = std::any_of( demo.m_ties.begin( ), demo.m_ties.end( ), [ & ]( const tie_t& tie ) {
 					return tie.m_kind == tie_kind_t::sync ? tie.m_block <= last && tie.m_end >= first
@@ -1277,6 +1424,7 @@ namespace p2sr::tests {
 			print( out, "    %s, partner %s (%s, run start %d)\n", name,
 			       demo.m_robot == robot_t::blue ? "blue" : "orange", demo.m_map, demo.m_run_start );
 
+			// each tie.
 			for( const tie_t& tie : demo.m_ties ) {
 				++counts[ std::string( "tie " ) + tie_kind_name( tie.m_kind ) + " " +
 				          thing_kind_name( tie.m_touch.m_kind ) + ( tie.m_touch.m_hit ? " hit" : "" ) ];
@@ -1291,6 +1439,7 @@ namespace p2sr::tests {
 				out += '\n';
 			}
 
+			// each touch without one.
 			for( const untied_t& one : side.m_untied ) {
 				++counts[ std::string( "no tie " ) + thing_kind_name( one.m_touch.m_kind ) +
 				          ( one.m_touch.m_hit ? " hit" : "" ) + ": " + one.m_why ];
@@ -1300,16 +1449,23 @@ namespace p2sr::tests {
 			waits( side, runner, out, counts );
 		}
 
+		// whether the partner is off the ground at a tick it is stood at, and say so.
+		bool in_air( const char* name, const replay_demo_t& demo, std::int32_t block, const char* what,
+		             std::string& out ) {
+			if( block < 0 || demo.m_on_ground[ static_cast< std::size_t >( block ) ] )
+				return false;
+
+			print( out, "    %s, partner %s: its %s stands it in the air at %d\n", name,
+			       demo.m_robot == robot_t::blue ? "blue" : "orange", what, block );
+
+			return true;
+		}
+
 		// a link or tie would stand the partner in the air.
 		bool stands_in_air( const char* name, const replay_demo_t& demo, std::string& out ) {
 			bool       found{ };
 			const auto look = [ & ]( std::int32_t block, const char* what ) {
-				if( block < 0 || demo.m_on_ground[ static_cast< std::size_t >( block ) ] )
-					return;
-
-				print( out, "    %s, partner %s: its %s stands it in the air at %d\n", name,
-				       demo.m_robot == robot_t::blue ? "blue" : "orange", what, block );
-				found = true;
+				found |= in_air( name, demo, block, what, out );
 			};
 
 			for( const link_t& link : demo.m_links )
@@ -1321,17 +1477,72 @@ namespace p2sr::tests {
 			return found;
 		}
 
+		struct record_pair_t {
+			const char* m_name;
+			const char* m_blue;
+			const char* m_orange;
+		};
+
+		// what the record pairs' workers share: each pair's text, counts and verdict.
+		struct record_run_t {
+			const record_pair_t*        m_pairs;
+			std::size_t                 m_pair_count;
+			std::vector< std::string >  m_texts;
+			std::vector< counts_t >     m_counts;
+			std::vector< std::uint8_t > m_good;
+			std::atomic_size_t          m_next{ };
+		};
+
+		// one worker: takes the next pair until none is left.
+		void check_record_pairs( record_run_t& run ) {
+			for( std::size_t at = run.m_next++; at < run.m_pair_count; at = run.m_next++ ) {
+				const record_pair_t& pair = run.m_pairs[ at ];
+				side_t               sides[ 2 ];
+
+				for( std::size_t side = 0; side < 2; ++side ) {
+					demos::map_io_t io;
+					side_t&         one = sides[ side ];
+					one.m_read          = board_links( side == 0 ? pair.m_blue : pair.m_orange,
+                                              side == 0 ? pair.m_orange : pair.m_blue, one.m_demo, one.m_runner,
+					                          one.m_partner, io );
+					build_relations( one.m_demo, &io, one.m_runner, one.m_partner, &one.m_untied );
+				}
+
+				// both demos are of one run, so it starts once.
+				run.m_good[ at ] = !sides[ 0 ].m_read || !sides[ 1 ].m_read ||
+				                   sides[ 0 ].m_demo.m_run_start == sides[ 1 ].m_demo.m_run_start;
+
+				if( !run.m_good[ at ] )
+					print( run.m_texts[ at ], "    %s: its two sides start at %d and %d\n", pair.m_name,
+					       sides[ 0 ].m_demo.m_run_start, sides[ 1 ].m_demo.m_run_start );
+
+				for( std::size_t side = 0; side < 2; ++side ) {
+					if( !sides[ side ].m_read ) {
+						print( run.m_texts[ at ], "    %s: a demo or the map is missing\n", pair.m_name );
+						continue;
+					}
+
+					report( pair.m_name, sides[ side ], sides[ 1 - side ].m_demo, run.m_texts[ at ],
+					        run.m_counts[ at ] );
+					++run.m_counts[ at ][ "sides read" ];
+
+					if( stands_in_air( pair.m_name, sides[ side ].m_demo, run.m_texts[ at ] ) )
+						run.m_good[ at ] = false;
+
+					for( const tie_t& tie : sides[ side ].m_demo.m_ties ) {
+						const bool inside = tie.m_touch.m_first <= tie.m_block && tie.m_block < tie.m_end;
+						const bool right  = tie.m_kind == tie_kind_t::keep ? inside : tie.m_block <= tie.m_end;
+						run.m_good[ at ]  = run.m_good[ at ] && right;
+					}
+				}
+			}
+		}
+
 		// every record pair (tests/game/partner_full_runs.ps1), both sides:
 		// reports only, but fails when a pair's sides start apart, a tie
 		// breaks its rule's own order or something stands the partner in the air.
 		bool test_record_pairs( ) {
-			struct pair_t {
-				const char* m_name;
-				const char* m_blue;
-				const char* m_orange;
-			};
-
-			static constexpr pair_t pairs[]{
+			static constexpr record_pair_t pairs[]{
 			    { "Doors", "184545", "184544" },
 			    { "Buttons", "111781", "111780" },
 			    { "Lasers", "67590", "67591" },
@@ -1390,74 +1601,32 @@ namespace p2sr::tests {
 				return true;
 			}
 
-			std::vector< std::string >  texts( count );
-			std::vector< counts_t >     counts( count );
-			std::vector< std::uint8_t > good( count );
-			std::atomic_size_t          next{ };
-			const auto                  work = [ & ] {
-                for( std::size_t at = next++; at < count; at = next++ ) {
-                    const pair_t& pair = pairs[ at ];
-                    side_t        sides[ 2 ];
+			record_run_t run{ pairs, count, std::vector< std::string >( count ), std::vector< counts_t >( count ),
+			                  std::vector< std::uint8_t >( count ) };
 
-                    for( std::size_t side = 0; side < 2; ++side ) {
-                        demos::map_io_t io;
-                        side_t&         one = sides[ side ];
-                        one.m_read          = board_links( side == 0 ? pair.m_blue : pair.m_orange,
-                                                  side == 0 ? pair.m_orange : pair.m_blue, one.m_demo, one.m_runner,
-                                                  one.m_partner, io );
-                        build_relations( one.m_demo, &io, one.m_runner, one.m_partner, &one.m_untied );
-                    }
-
-                    // both demos are of one run, so it starts once (#1553).
-                    good[ at ] = !sides[ 0 ].m_read || !sides[ 1 ].m_read ||
-                                 sides[ 0 ].m_demo.m_run_start == sides[ 1 ].m_demo.m_run_start;
-
-                    if( !good[ at ] )
-                        print( texts[ at ], "    %s: its two sides start at %d and %d\n", pair.m_name,
-						                        sides[ 0 ].m_demo.m_run_start, sides[ 1 ].m_demo.m_run_start );
-
-                    for( std::size_t side = 0; side < 2; ++side ) {
-                        if( !sides[ side ].m_read ) {
-                            print( texts[ at ], "    %s: a demo or the map is missing\n", pair.m_name );
-                            continue;
-                        }
-
-                        report( pair.m_name, sides[ side ], sides[ 1 - side ].m_demo, texts[ at ], counts[ at ] );
-                        ++counts[ at ][ "sides read" ];
-
-                        if( stands_in_air( pair.m_name, sides[ side ].m_demo, texts[ at ] ) )
-                            good[ at ] = false;
-
-                        for( const tie_t& tie : sides[ side ].m_demo.m_ties ) {
-                            const bool inside = tie.m_touch.m_first <= tie.m_block && tie.m_block < tie.m_end;
-                            const bool right = tie.m_kind == tie_kind_t::keep ? inside : tie.m_block <= tie.m_end;
-                            good[ at ] = good[ at ] && right;
-                        }
-                    }
-                }
-			};
-
+			// eight workers go through the pairs.
 			std::vector< std::thread > workers;
 
 			for( int index = 0; index < 8; ++index )
-				workers.emplace_back( work );
+				workers.emplace_back( check_record_pairs, std::ref( run ) );
 
 			for( std::thread& worker : workers )
 				worker.join( );
 
+			// each pair's text in order, then the counts of them all.
 			counts_t total;
 
 			for( std::size_t at = 0; at < count; ++at ) {
-				std::fputs( texts[ at ].c_str( ), stdout );
+				std::fputs( run.m_texts[ at ].c_str( ), stdout );
 
-				for( const auto& one : counts[ at ] )
+				for( const auto& one : run.m_counts[ at ] )
 					total[ one.first ] += one.second;
 			}
 
 			for( const auto& one : total )
 				std::printf( "    %4d %s\n", one.second, one.first.c_str( ) );
 
-			return std::all_of( good.begin( ), good.end( ), []( std::uint8_t one ) { return one != 0; } );
+			return std::all_of( run.m_good.begin( ), run.m_good.end( ), []( std::uint8_t one ) { return one != 0; } );
 		}
 
 		constexpr test_t tests[]{

@@ -1,5 +1,5 @@
 #!/usr/bin/env pwsh
-# cm_cheat_mark (#1643): runs tests/game/cm_cheat_mark.cfg through
+# cm_cheat_mark: runs tests/game/cm_cheat_mark.cfg through
 # scripts/game_test.ps1 and checks its console.log, step by step: the
 # session's cheat mark, whether the client cleared it, and whether the
 # level's end sent a result (which the leaderboard guard keeps from the boards,
@@ -13,7 +13,11 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$folder = Join-Path ([IO.Path]::GetTempPath()) ("p2sr-test-cm-cheat-mark-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
+$folder = Join-Path (
+    [IO.Path]::GetTempPath()
+) (
+    "p2sr-test-cm-cheat-mark-" + [guid]::NewGuid().ToString('N').Substring(0, 8)
+)
 # the client's detail lines, on through every restart (+p2sr_setting_on lets go at one).
 . (Join-Path $repo 'scripts/lib/test_settings.ps1')
 New-Item -ItemType Directory -Force -Path $folder | Out-Null
@@ -46,16 +50,54 @@ $cleared = "the session's cheat mark is cleared"
 
 $checks = @(
     @{ Name = 'the game test passed'; Ok = $passed },
-    @{ Name = 'without Practice: no mark, one result'; Ok = (Test-Mark 'clean' 'no') -and (Get-Count 'clean' $kept) -eq 1 },
+    @{
+        Name = 'without Practice: no mark, one result'
+        Ok = (Test-Mark 'clean' 'no') -and (Get-Count 'clean' $kept) -eq 1
+    },
     @{ Name = 'Practice marks the session'; Ok = Test-Mark 'practice' 'yes' },
-    @{ Name = 'Run leaves the mark, the restart clears it'; Ok = (Test-Mark 'run' 'yes') -and (Get-Count 'run' $cleared) -eq 1 },
-    @{ Name = 'the new attempt: no mark, one result'; Ok = (Test-Mark 'restarted' 'no') -and (Get-Count 'restarted' $kept) -eq 1 -and (Get-Count 'restarted' $dropped) -eq 0 },
-    @{ Name = 'sv_cheats on at the restart: not cleared'; Ok = (Get-Count 'restarted' $cleared) -eq 0 -and (Test-Mark 'cheats_on' 'yes') },
-    @{ Name = 'and its end sent no result'; Ok = (Get-Count 'cheats_on' $kept) -eq 0 -and (Get-Count 'cheats_on' $dropped) -eq 1 },
-    @{ Name = "the game's own restart clears it"; Ok = (Get-Count 'cheats_on' $cleared) -ge 1 -and (Test-Mark 'stock_restart' 'no') },
-    @{ Name = 'a chamber started from a marked one: no mark, one result'; Ok = (Test-Mark 'before_start' 'yes') -and (Test-Mark 'started' 'no') -and (Get-Count 'started' $kept) -eq 1 },
-    @{ Name = 'every clear worked'; Ok = @($lines | Where-Object { $_ -match "cheat mark couldn't be cleared" }).Count -eq 0 },
-    @{ Name = 'nothing was uploaded'; Ok = @($lines | Where-Object { $_ -match 'leaderboard guard: the game uploads the finish|PlayerLocal::UpdateLeaderboardData for' }).Count -eq 0 }
+    @{
+        Name = 'Run leaves the mark, the restart clears it'
+        Ok = (Test-Mark 'run' 'yes') -and (Get-Count 'run' $cleared) -eq 1
+    },
+    @{
+        Name = 'the new attempt: no mark, one result'
+        Ok = (
+            Test-Mark 'restarted' 'no'
+        ) -and (
+            Get-Count 'restarted' $kept
+        ) -eq 1 -and (
+            Get-Count 'restarted' $dropped
+        ) -eq 0
+    },
+    @{
+        Name = 'sv_cheats on at the restart: not cleared'
+        Ok = (Get-Count 'restarted' $cleared) -eq 0 -and (Test-Mark 'cheats_on' 'yes')
+    },
+    @{
+        Name = 'and its end sent no result'
+        Ok = (Get-Count 'cheats_on' $kept) -eq 0 -and (Get-Count 'cheats_on' $dropped) -eq 1
+    },
+    @{
+        Name = "the game's own restart clears it"
+        Ok = (Get-Count 'cheats_on' $cleared) -ge 1 -and (Test-Mark 'stock_restart' 'no')
+    },
+    @{
+        Name = 'a chamber started from a marked one: no mark, one result'
+        Ok = (Test-Mark 'before_start' 'yes') -and (Test-Mark 'started' 'no') -and (Get-Count 'started' $kept) -eq 1
+    },
+    @{
+        Name = 'every clear worked'
+        Ok = @($lines | Where-Object { $_ -match "cheat mark couldn't be cleared" }).Count -eq 0
+    },
+    @{
+        Name = 'nothing was uploaded'
+        Ok = @(
+            $lines |
+                Where-Object {
+                    $_ -match 'leaderboard guard: the game uploads the finish|PlayerLocal::UpdateLeaderboardData for'
+                }
+        ).Count -eq 0
+    }
 )
 
 $failures = 0

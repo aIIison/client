@@ -1,5 +1,5 @@
 #!/usr/bin/env pwsh
-# Held keys across a savestate or bookmark load (#801, #1402): runs
+# Held keys across a savestate or bookmark load: runs
 # tests/game/savestate_held_keys.cfg through scripts/game_test.ps1 with
 # instant savestates and a user data folder of its own, then checks the run's
 # console.log: +forward held through a load walks on, +duck held only at the
@@ -20,7 +20,12 @@ $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-' + [guid]::NewGui
 New-Item -ItemType Directory -Force -Path $data | Out-Null
 Write-TestSettings $data @()
 
-$arguments = @{ Script = (Join-Path $PSScriptRoot 'savestate_held_keys.cfg'); DataFolder = $data; TimeoutSeconds = 300; InstantSavestates = $true }
+$arguments = @{
+    Script = (Join-Path $PSScriptRoot 'savestate_held_keys.cfg')
+    DataFolder = $data
+    TimeoutSeconds = 300
+    InstantSavestates = $true
+}
 if ($Build) { $arguments.Build = $Build }
 if ($Game) { $arguments.Game = $Game }
 $output = & (Join-Path $repo 'scripts/game_test.ps1') @arguments 6>&1 | ForEach-Object { "$_" }
@@ -43,16 +48,22 @@ $buttons = @{}
 $marker = ''
 foreach ($line in $lines) {
     $found = [regex]::Match($line, 'p2sr_held (\w+)')
-    if ($found.Success -and $line -notmatch '^\s*echo') { $marker = $found.Groups[1].Value; $buttons[$marker] = @(); continue }
+    if ($found.Success -and $line -notmatch '^\s*echo') {
+        $marker = $found.Groups[1].Value; $buttons[$marker] = @(); continue
+    }
     if (-not $marker) { continue }
     $place = [regex]::Match($line, 'setpos (-?[0-9.]+) (-?[0-9.]+) (-?[0-9.]+)')
-    if ($place.Success -and -not $places.ContainsKey($marker)) { $places[$marker] = @([double]$place.Groups[1].Value, [double]$place.Groups[2].Value) }
+    if ($place.Success -and -not $places.ContainsKey($marker)) {
+        $places[$marker] = @([double]$place.Groups[1].Value, [double]$place.Groups[2].Value)
+    }
     $frame = [regex]::Match($line, 'event frame .* buttons=0x([0-9a-f]+)')
     if ($frame.Success) { $buttons[$marker] += [Convert]::ToInt32($frame.Groups[1].Value, 16) }
 }
 function Get-Distance([string]$a, [string]$b) {
     if (-not $places.ContainsKey($a) -or -not $places.ContainsKey($b)) { return -1 }
-    return [math]::Sqrt([math]::Pow($places[$a][0] - $places[$b][0], 2) + [math]::Pow($places[$a][1] - $places[$b][1], 2))
+    return [math]::Sqrt(
+        [math]::Pow($places[$a][0] - $places[$b][0], 2) + [math]::Pow($places[$a][1] - $places[$b][1], 2)
+    )
 }
 function Test-Buttons([string]$name, [string]$marker, [int]$bit, [bool]$down) {
     $seen = @($buttons[$marker])

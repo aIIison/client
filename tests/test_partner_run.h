@@ -101,6 +101,7 @@ namespace p2sr::tests {
 	// built, and its map's entities; other "" for a run with only the partner's demo.
 	inline bool board_links( const char* id, const char* other, recorded_partner::replay_demo_t& demo,
 	                         demos::robot_track_t& runner, demos::robot_track_t& partner, demos::map_io_t& io ) {
+		// the demo and the game, both from the environment.
 		const std::string    folder = os::environment_variable( "P2SR_TEST_DEMOS" );
 		const std::string    game   = os::environment_variable( "P2SR_TEST_GAME" );
 		std::string          bytes, other_bytes;
@@ -109,6 +110,7 @@ namespace p2sr::tests {
 		if( folder.empty( ) || game.empty( ) || !read_file( folder + "/board_" + id + ".dem", bytes, 64u << 20 ) )
 			return false;
 
+		// the partner's demo, as its own robot; the runner is the other one.
 		const robot_t robot  = demos::recorded_robot( bytes_of( bytes ), bytes.size( ) );
 		const robot_t theirs = robot == robot_t::blue ? robot_t::orange : robot_t::blue;
 
@@ -118,6 +120,7 @@ namespace p2sr::tests {
 		    !demos::read_robot_track( bytes_of( bytes ), bytes.size( ), theirs, runner ) )
 			return false;
 
+		// the run's other demo: its timer, gates, outcomes and the runner's own track.
 		if( other[ 0 ] && read_file( folder + "/board_" + other + ".dem", other_bytes, 64u << 20 ) ) {
 			demos::robot_track_t own;
 			recorded_partner::share_timer( bytes_of( other_bytes ), other_bytes.size( ), demo );
@@ -135,6 +138,7 @@ namespace p2sr::tests {
 			recorded_partner::share_outcomes( bytes_of( other_bytes ), other_bytes.size( ), demo );
 		}
 
+		// the map's entities, then the body and the links.
 		const bool has_io = demos::read_map_io( demos::map_file( game, demo.m_map ), io );
 		demos::take_grounds( demo.m_lag > 0 ? partner : runner, demo.m_lag > 0 ? hosts : seen );
 		recorded_partner::time_presses( demo, partner );

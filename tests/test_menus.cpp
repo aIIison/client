@@ -1,6 +1,7 @@
 #include "config.h"
 #include "display_format.h"
 #include "events.h"
+#include "files.h"
 #include "fullgame/fullgame.h"
 #include "fullgame/fullgame_screen.h"
 #include "game_maps.h"
@@ -20,7 +21,6 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
-#include <fstream>
 #include <string>
 #include <system_error>
 #include <thread>
@@ -42,6 +42,7 @@ namespace p2sr::tests {
 		// each with a name and a chapter; the transition maps sit where the
 		// game plays them.
 		bool test_game_maps( ) {
+			// the count, and each map once with a name, in mode and chapter order.
 			const cm_map_t* maps = game_maps( );
 			bool            once = game_map_count == cm_map_count + transition_map_count;
 
@@ -58,9 +59,11 @@ namespace p2sr::tests {
 				}
 			}
 
+			// every challenge mode map is in the list.
 			for( const cm_map_t& map : cm_maps )
 				once = once && game_index( map.m_file ) < game_map_count;
 
+			// where the transition maps and coop sit.
 			const bool order = game_index( "sp_a1_intro1" ) == 0 &&
 			                   game_index( "sp_a2_bts6" ) == game_index( "sp_a2_bts5" ) + 1 &&
 			                   game_index( "sp_a3_00" ) == game_index( "sp_a2_core" ) + 1 &&
@@ -83,12 +86,14 @@ namespace p2sr::tests {
 			std::size_t         total{ };
 			std::size_t         longest{ };
 
+			// every chapter's rows add up to all maps.
 			for( std::size_t chapter = 0; chapter < cm::chapter_count; ++chapter ) {
 				const std::size_t count = practice::build_rows( chapter, rows, practice::max_rows );
 				total += count;
 				longest = count > longest ? count : longest;
 			}
 
+			// chapter 5 ends with Tube Ride and the core; chapter 1 is numbered.
 			const std::size_t five = practice::build_rows( 4, rows, practice::max_rows );
 			const bool        tube = five > 1 && text_is( rows[ five - 2 ].m_file, "sp_a2_bts6" ) &&
 			                  text_is( rows[ five - 2 ].m_name, "Tube Ride" ) &&
@@ -97,6 +102,7 @@ namespace p2sr::tests {
 			const bool        numbered = first > 1 && text_is( rows[ 0 ].m_number, "01" ) &&
 			                      text_is( rows[ 1 ].m_number, "02" ) && text_is( rows[ 0 ].m_file, "sp_a1_intro1" );
 
+			// a map is found by name.
 			std::size_t  chapter{ };
 			std::int32_t index{ };
 			const bool   found = practice::find_map( "mp_coop_doors", chapter, index ) && chapter == 9 &&
@@ -110,16 +116,18 @@ namespace p2sr::tests {
 		// the newest .sav one folder down, by write time; none in an empty
 		// or missing folder.
 		bool test_newest_save( ) {
+			// an empty, a null and a missing folder have none.
 			TempFolder folder{ "saves" };
 			const bool empty = !fullgame::newest_save( folder.path( ) ).m_found &&
 			                   !fullgame::newest_save( nullptr ).m_found &&
 			                   !fullgame::newest_save( folder.file( "missing" ).c_str( ) ).m_found;
 
+			// saves of different ages; the .tga is newer but no save.
 			std::error_code error;
 			std::filesystem::create_directories( std::filesystem::u8path( folder.file( "1234" ) ), error );
 
 			for( const char* name : { "1234/autosave.sav", "1234/quick.sav", "1234/quick.tga", "top.sav" } )
-				std::ofstream{ std::filesystem::u8path( folder.file( name ) ) } << "save";
+				write_file( folder.file( name ), "save" );
 
 			const auto now = std::filesystem::file_time_type::clock::now( );
 			std::filesystem::last_write_time( std::filesystem::u8path( folder.file( "1234/autosave.sav" ) ),
@@ -186,35 +194,43 @@ namespace p2sr::tests {
 			return ids;
 		}
 
+		// the category rows' ids once the view shows this category.
+		std::string ids_of( fullgame_store_t& store, fullgame::menu_view_t& view, const char* id, bool experimental ) {
+			const fullgame::save_t        save{ };
+			const fullgame::saves_found_t found{ true, true, true };
+			fullgame::build_menu_view(
+			    store.m_store, { category( id ), experimental, &fullgame::start_choices[ 0 ], found, save }, view );
+
+			return row_ids( view );
+		}
+
 		// speedrun.com's groups: Full game (Single Player SLA last, only
 		// with the experimental switch), Chapters (the SLA ones after them,
 		// the same way), Courses (coop, then Solo Co-op).
 		bool test_menu_groups( ) {
+			// a store with some runs.
 			fullgame_store_t store;
 
 			if( !store.fill( ) )
 				return false;
 
-			fullgame::menu_view_t           view{ };
-			const fullgame::save_t          save{ };
-			const fullgame::saves_found_t   found{ true, true, true };
-			const fullgame::start_choice_t& start = fullgame::start_choices[ 0 ];
-			const auto                      ids   = [ & ]( const char* id, bool experimental ) {
-                fullgame::build_menu_view( store.m_store, { category( id ), experimental, &start, found, save }, view );
-                return row_ids( view );
-			};
+			fullgame::menu_view_t view{ };
 
-			const bool full = ids( "sp", false ) == "sp coop_amc coop_any coop_all solo" && view.m_group == 0 &&
-			                  ids( "coop_any", true ) == "sp coop_amc coop_any coop_all solo sp_sla" &&
-			                  view.m_group == 0 && ids( "sp_sla", true ) == "sp coop_amc coop_any coop_all solo sp_sla";
+			// full game, chapters and courses, with and without SLA.
+			const bool full = ids_of( store, view, "sp", false ) == "sp coop_amc coop_any coop_all solo" &&
+			                  view.m_group == 0 &&
+			                  ids_of( store, view, "coop_any", true ) == "sp coop_amc coop_any coop_all solo sp_sla" &&
+			                  view.m_group == 0 &&
+			                  ids_of( store, view, "sp_sla", true ) == "sp coop_amc coop_any coop_all solo sp_sla";
 			const bool chapters =
-			    ids( "sp_ch1", false ) == "sp_ch1 sp_ch2 sp_ch3 sp_ch4 sp_ch5 sp_ch6 sp_ch7 sp_ch8 sp_ch9" &&
+			    ids_of( store, view, "sp_ch1", false ) ==
+			        "sp_ch1 sp_ch2 sp_ch3 sp_ch4 sp_ch5 sp_ch6 sp_ch7 sp_ch8 sp_ch9" &&
 			    view.m_group == 1 &&
-			    ids( "sp_ch9", true ) ==
+			    ids_of( store, view, "sp_ch9", true ) ==
 			        "sp_ch1 sp_ch2 sp_ch3 sp_ch4 sp_ch5 sp_ch6 sp_ch7 sp_ch8 sp_ch9 sp_sla_ch1 sp_sla_ch2 sp_sla_ch3 "
 			        "sp_sla_ch4 sp_sla_ch5 sp_sla_ch6 sp_sla_ch7 sp_sla_ch8 sp_sla_ch9";
 			const bool courses =
-			    ids( "solo_c4", false ) ==
+			    ids_of( store, view, "solo_c4", false ) ==
 			        "coop_c1 coop_c2 coop_c3 coop_c4 coop_c5 coop_c6 solo_c1 solo_c2 solo_c3 solo_c4 solo_c5 solo_c6" &&
 			    view.m_group == 2;
 
@@ -222,11 +238,55 @@ namespace p2sr::tests {
 			std::size_t grouped = 0;
 
 			for( const char* id : { "sp", "sp_ch1", "coop_c1" } ) {
-				ids( id, true );
+				ids_of( store, view, id, true );
 				grouped += view.m_category_count;
 			}
 
 			return full && chapters && courses && grouped == fullgame::category_count;
+		}
+
+		// Chapter 3 counts its own runs only, apart from the betsrighter variant's.
+		bool chapter_three_view( fullgame_store_t& store ) {
+			fullgame::menu_view_t         view{ };
+			const fullgame::save_t        save{ };
+			const fullgame::saves_found_t found{ true, true, true };
+
+			// Chapter 3 with betsrighter: no run under fullgame:sp_ch3_bets.
+			fullgame::build_menu_view(
+			    store.m_store, { category( "sp_ch3" ), false, &fullgame::start_choices[ 0 ], found, save }, view );
+			const bool variant = !view.m_has_pb && text_is( view.m_categories[ 2 ].m_pb, "No PB yet" );
+
+			// without it: its own run only, under fullgame:sp_ch3.
+			fullgame::build_menu_view(
+			    store.m_store,
+			    { category( "sp_ch3" ), false, &fullgame::start_choices[ 0 ], found, save, false, false }, view );
+			char chapter_pb[ 16 ]{ };
+			timer::format_time( 3000, chapter_pb, sizeof( chapter_pb ) );
+			char chapter_row[ 24 ]{ };
+			std::snprintf( chapter_row, sizeof( chapter_row ), "PB %s", chapter_pb );
+			const bool chapter = text_is( view.m_name, "Chapter 3: The Return" ) && view.m_has_pb &&
+			                     text_is( view.m_pb, chapter_pb ) && view.m_has_sum_of_best &&
+			                     text_is( view.m_sum_of_best, chapter_pb ) && view.m_attempts == 1 &&
+			                     text_is( view.m_categories[ 2 ].m_pb, chapter_row ) &&
+			                     text_is( view.m_categories[ 1 ].m_pb, "No PB yet" ) && variant;
+
+			return chapter;
+		}
+
+		bool continue_names_save( fullgame_store_t& store ) {
+			// with a save, Continue names it.
+			const fullgame::save_t        save{ true, "quick", 300 };
+			const fullgame::saves_found_t found{ true, true, true };
+			fullgame::menu_view_t         view{ };
+			fullgame::build_menu_view(
+			    store.m_store, { &fullgame::categories[ 0 ], false, &fullgame::start_choices[ 0 ], found, save },
+			    view );
+			const bool resume = view.m_has_continue && std::strncmp( view.m_continue, "Quicksave \xC2\xB7 ", 12 ) == 0;
+			const bool labels = text_is( fullgame::save_label( "autosave" ), "Autosave" ) &&
+			                    text_is( fullgame::save_label( "autosavedangerous" ), "Autosave" ) &&
+			                    text_is( fullgame::save_label( "p2sr_containerride" ), "p2sr_containerride" );
+
+			return resume && labels;
 		}
 
 		// each entry's PB, sum of best and attempts come from its own store
@@ -237,6 +297,7 @@ namespace p2sr::tests {
 			if( !store.fill( ) )
 				return false;
 
+			// the view of Single Player.
 			fullgame::menu_view_t         view{ };
 			fullgame::save_t              save{ };
 			const fullgame::saves_found_t found{ true, true, true };
@@ -257,41 +318,13 @@ namespace p2sr::tests {
 			                text_is( view.m_categories[ 1 ].m_pb, "No PB yet" ) && !view.m_has_continue &&
 			                text_is( view.m_continue, "No save yet" );
 
-			// Chapter 3 with betsrighter (#402): no run under fullgame:sp_ch3_bets.
-			fullgame::build_menu_view(
-			    store.m_store, { category( "sp_ch3" ), false, &fullgame::start_choices[ 0 ], found, save }, view );
-			const bool variant = !view.m_has_pb && text_is( view.m_categories[ 2 ].m_pb, "No PB yet" );
-
-			// without it: its own run only, under fullgame:sp_ch3.
-			fullgame::build_menu_view(
-			    store.m_store,
-			    { category( "sp_ch3" ), false, &fullgame::start_choices[ 0 ], found, save, false, false }, view );
-			char chapter_pb[ 16 ]{ };
-			timer::format_time( 3000, chapter_pb, sizeof( chapter_pb ) );
-			char chapter_row[ 24 ]{ };
-			std::snprintf( chapter_row, sizeof( chapter_row ), "PB %s", chapter_pb );
-			const bool chapter = text_is( view.m_name, "Chapter 3: The Return" ) && view.m_has_pb &&
-			                     text_is( view.m_pb, chapter_pb ) && view.m_has_sum_of_best &&
-			                     text_is( view.m_sum_of_best, chapter_pb ) && view.m_attempts == 1 &&
-			                     text_is( view.m_categories[ 2 ].m_pb, chapter_row ) &&
-			                     text_is( view.m_categories[ 1 ].m_pb, "No PB yet" ) && variant;
-
 			// a coop category has no runs.
 			fullgame::build_menu_view(
 			    store.m_store, { category( "coop_all" ), true, &fullgame::start_choices[ 0 ], found, save }, view );
 			const bool coop = view.m_category == 3 && !view.m_has_pb && text_is( view.m_pb, dash ) &&
 			                  !view.m_has_sum_of_best && text_is( view.m_sum_of_best, dash ) && view.m_attempts == 0;
 
-			save = { true, "quick", 300 };
-			fullgame::build_menu_view(
-			    store.m_store, { &fullgame::categories[ 0 ], false, &fullgame::start_choices[ 0 ], found, save },
-			    view );
-			const bool resume = view.m_has_continue && std::strncmp( view.m_continue, "Quicksave \xC2\xB7 ", 12 ) == 0;
-			const bool labels = text_is( fullgame::save_label( "autosave" ), "Autosave" ) &&
-			                    text_is( fullgame::save_label( "autosavedangerous" ), "Autosave" ) &&
-			                    text_is( fullgame::save_label( "p2sr_containerride" ), "p2sr_containerride" );
-
-			return sp && chapter && coop && resume && labels;
+			return sp && coop && chapter_three_view( store ) && continue_names_save( store );
 		}
 
 		// the start choice shows for single player's full game and chapter
@@ -309,6 +342,8 @@ namespace p2sr::tests {
 			const fullgame::start_choice_t& vault = *fullgame::find_start_choice( "vault" );
 			fullgame::build_menu_view( store.m_store, { &fullgame::categories[ 0 ], false, &vault, found, save },
 			                           view );
+
+			// a missing save is off, with a note.
 			const char* note  = "The Container Ride save is missing from this client: reinstall it to add it.";
 			const bool  shown = view.m_start_choice && view.m_start_count == fullgame::start_choice_count &&
 			                   view.m_start == 2 && view.m_starts[ 0 ].m_available && !view.m_starts[ 1 ].m_available &&
@@ -326,12 +361,13 @@ namespace p2sr::tests {
 
 		// the run saves are found by name in the client's folder; nothing else counts.
 		bool test_run_saves( ) {
+			// only the two save names count.
 			TempFolder                    folder{ "run_saves" };
 			const fullgame::saves_found_t none = fullgame::find_run_saves( folder.path( ) );
 			const fullgame::saves_found_t null = fullgame::find_run_saves( nullptr );
 
 			for( const char* name : { "p2sr_vault.sav", "vault.sav", "p2sr_containerride.txt" } )
-				std::ofstream{ std::filesystem::u8path( folder.file( name ) ) } << "save";
+				write_file( folder.file( name ), "save" );
 
 			const fullgame::saves_found_t some = fullgame::find_run_saves( folder.path( ) );
 
@@ -342,7 +378,7 @@ namespace p2sr::tests {
 		// what the fullgame actions were asked.
 		struct fullgame_log_t {
 			std::string m_log;
-			std::size_t m_run_modes{ };  // Play's switches to Run mode (#1485)
+			std::size_t m_run_modes{ };  // Play's switches to Run mode
 
 			static void run_mode( void* context ) {
 				++static_cast< fullgame_log_t* >( context )->m_run_modes;
@@ -441,11 +477,13 @@ namespace p2sr::tests {
 		// Right change the group, Up and Down the category (through the
 		// timer's setting); Continue only with a save; no frame while closed.
 		bool test_fullgame_screen( ) {
+			// a closed screen listens to no frames.
 			fullgame_screen_t fixture;
 
 			if( !fixture.install( ) || fixture.m_events.listener_count( event_t::frame ) != 0 )
 				return false;
 
+			// opens on the timer's category.
 			fullgame::FullgameScreen& screen = fixture.m_screen;
 			Config&                   config = fixture.m_config;
 			const bool opened = screen.open( ) && fixture.m_ui.showing( fullgame::FullgameScreen::screen_id ) &&
@@ -453,6 +491,7 @@ namespace p2sr::tests {
 			                    screen.view( ).m_category == 0;
 			const bool greyed = !screen.view( ).m_has_continue && !screen.resume( );
 
+			// the arrow keys move through groups and categories.
 			screen.key( 92 );  // Right: Chapters, its first category
 			const bool chapters = text_is( config.text( fixture.m_category ), "sp_ch1" ) && screen.view( ).m_group == 1;
 			screen.key( 93 );  // Down: Chapter 2
@@ -470,7 +509,7 @@ namespace p2sr::tests {
 			                    fixture.m_events.listener_count( event_t::frame ) == 0;
 
 			// a save shows up the next time it opens.
-			std::ofstream{ std::filesystem::u8path( fixture.m_saves.file( "autosave.sav" ) ) } << "save";
+			write_file( fixture.m_saves.file( "autosave.sav" ), "save" );
 			screen.open( );
 			const bool resumable = screen.view( ).m_has_continue && screen.resume( ) &&
 			                       fixture.take( ) == "load autosave;";
@@ -537,10 +576,8 @@ namespace p2sr::tests {
 			return false;
 		}
 
-		// the Board tab's pages (#1510): the next page only as the list nears
-		// its end and only once while it is out; a failed page shows Retry
-		// and isn't asked again until it is pressed; the board ends without
-		// a loading row, the rows keeping their places.
+		// the Board tab loads the next page only near the list's end and once at a time; a failed page shows Retry
+		// and waits for it; the board ends without a loading row, the rows keeping their places.
 		bool test_fullgame_board_pages( ) {
 			TempFolder        data{ "fullgame_board_pages" };
 			board_network_t   network;
@@ -595,7 +632,7 @@ namespace p2sr::tests {
 			return placed && network.m_requests == 3;
 		}
 
-		// the stats (#614), on the card's runs page (#1485): the selected
+		// the stats, on the card's runs page: the selected
 		// category's stats from the store as the screen opens, following the
 		// selection; Escape closes the screen.
 		bool test_fullgame_stats( ) {
@@ -611,7 +648,7 @@ namespace p2sr::tests {
 			const bool single = text_is( stats.m_attempts, "3" ) && text_is( stats.m_finished, "2 / 3" ) &&
 			                    text_is( stats.m_median, median ) && stats.m_has_best;
 
-			// a chapter's runs are kept under its setups (#402), as the card says.
+			// a chapter's runs are kept under its setups, as the card says.
 			screen.select_category( static_cast< std::int32_t >( category( "sp_ch3" ) - fullgame::categories ) );
 			const bool chapter = text_is( stats.m_attempts, std::to_string( screen.view( ).m_attempts ).c_str( ) );
 
@@ -620,21 +657,11 @@ namespace p2sr::tests {
 			return single && chapter && !screen.showing( );
 		}
 
-		// Play on Single Player with each start: the map or the save, in Run
-		// mode whatever the mode was (#1485); Practice switches to practice
-		// first; Continue keeps the mode; a save the client
-		// doesn't have can't be chosen and doesn't start; a chapter starts
-		// its first map as a run; Solo Co-op starts a splitscreen game on
-		// its map (#401).
-		bool test_fullgame_play( ) {
-			fullgame_screen_t fixture;
-
-			if( !fixture.install( ) )
-				return false;
-
+		// New game and each run save, from Play, Practice and Enter; a missing save starts nothing.
+		bool plays_each_start( fullgame_screen_t& fixture ) {
 			fullgame::FullgameScreen& screen = fixture.m_screen;
 			Config&                   config = fixture.m_config;
-			std::ofstream{ std::filesystem::u8path( fixture.m_run_saves.file( "p2sr_containerride.sav" ) ) } << "save";
+			write_file( fixture.m_run_saves.file( "p2sr_containerride.sav" ), "save" );
 			screen.open( );
 
 			const bool new_game = screen.play( ) && screen.practice( ) &&
@@ -659,8 +686,15 @@ namespace p2sr::tests {
 			const bool missing = !screen.play( ) && !screen.practice( ) && fixture.take( ).empty( );
 
 			// once it is there, it loads.
-			std::ofstream{ std::filesystem::u8path( fixture.m_run_saves.file( "p2sr_vault.sav" ) ) } << "save";
+			write_file( fixture.m_run_saves.file( "p2sr_vault.sav" ), "save" );
 			const bool vault = screen.play( ) && fixture.take( ) == "load p2sr_vault;";
+
+			return new_game && enter && container && refused && missing && vault;
+		}
+
+		// a chapter starts its first map, chapter 1 from the save; Solo Co-op starts a splitscreen game.
+		bool plays_chapters_and_solo( fullgame_screen_t& fixture ) {
+			fullgame::FullgameScreen& screen = fixture.m_screen;
 
 			// a chapter starts on its first map; chapter 1 from the save.
 			screen.select_category( static_cast< std::int32_t >( category( "sp_ch3" ) - fullgame::categories ) );
@@ -677,22 +711,80 @@ namespace p2sr::tests {
 			screen.select_category( static_cast< std::int32_t >( category( "solo_c1" ) - fullgame::categories ) );
 			const bool solo_course = screen.play( ) && fixture.take( ) == "splitscreen mp_coop_doors;";
 
+			return chapter && chapter_one && solo && solo_course;
+		}
+
+		bool continue_keeps_mode( fullgame_screen_t& fixture ) {
+			fullgame::FullgameScreen& screen = fixture.m_screen;
+
 			// Continue loads the newest save in the mode the player is in.
 			const std::size_t run_modes = fixture.m_log.m_run_modes;
-			std::ofstream{ std::filesystem::u8path( fixture.m_saves.file( "autosave.sav" ) ) } << "save";
+			write_file( fixture.m_saves.file( "autosave.sav" ), "save" );
 			screen.open( );
 			const bool kept = screen.resume( ) && fixture.take( ) == "load autosave;" &&
 			                  fixture.m_log.m_run_modes == run_modes;
 
-			return new_game && enter && container && refused && missing && vault && chapter && chapter_one && solo &&
-			       solo_course && kept;
+			return kept;
 		}
 
-		// Play and Practice from each run save while a run of it goes, on the
-		// save's own map (#490): the run ends as a reset before the save
-		// loads, so the next one starts afresh at the save's time; Continue
-		// keeps it going.
+		// Play starts each map or save in Run mode (Practice switches first, Continue keeps the mode). A missing save
+		// can't be chosen, a chapter starts its first map as a run, and Solo Co-op starts a splitscreen game.
+		bool test_fullgame_play( ) {
+			fullgame_screen_t fixture;
+
+			if( !fixture.install( ) )
+				return false;
+
+			// each step goes on from the one before.
+			return plays_each_start( fixture ) && plays_chapters_and_solo( fixture ) && continue_keeps_mode( fixture );
+		}
+
+		bool save_run_resets( fullgame_screen_t& fixture, fullgame::Timer& timer, const char* start ) {
+			fullgame::FullgameScreen& screen = fixture.m_screen;
+			game_state_t              state{ };
+			state.m_interval_per_tick = 1.0f / 60.0f;
+
+			const fullgame::start_choice_t& choice = *fullgame::find_start_choice( start );
+			fixture.m_config.set_text( fixture.m_start, start );
+
+			// the save's run goes on its map (the frames leave the screen
+			// open: a running map in them would close it).
+			fixture.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro1" } );
+			fixture.m_events.dispatch( level_start_event_t{ "sp_a1_intro1", 100 } );
+			timer.start( 100 );
+			state.m_tick = 400;
+			fixture.m_events.dispatch( frame_event_t{ 1, 1.0f / 60.0f, &state } );
+			const bool running = timer.state( ) == timer::timer_state_t::running &&
+			                     timer.ticks( ) == choice.m_ticks + 300;
+
+			// Continue loads the game's save: the run goes on.
+			const bool kept = screen.resume( ) && fixture.take( ) == "load autosave;" &&
+			                  timer.state( ) == timer::timer_state_t::running;
+
+			const std::string loaded = std::string( "load " ) + choice.m_save + ";";
+			const bool        played = screen.play( ) && fixture.take( ) == loaded &&
+			                    timer.state( ) == timer::timer_state_t::idle && timer.ticks( ) == 0;
+
+			// the save's start input starts the next run at the save's time.
+			timer.start( 500 );
+			const bool fresh = timer.state( ) == timer::timer_state_t::running && timer.ticks( ) == choice.m_ticks;
+
+			const bool practised = screen.practice( ) && fixture.take( ) == "practice " + loaded &&
+			                       timer.state( ) == timer::timer_state_t::idle && timer.ticks( ) == 0;
+
+			const bool right = running && kept && played && fresh && practised;
+
+			if( !right )
+				std::printf( "  %s: running=%d kept=%d played=%d fresh=%d practised=%d\n", start, running, kept, played,
+				             fresh, practised );
+
+			return right;
+		}
+
+		// Play and Practice from a run save while a run of it goes end that run as a reset before the save loads,
+		// so the next one starts afresh at the save's time; Continue keeps it going.
 		bool test_fullgame_play_resets( ) {
+			// a screen with a timer, and both run saves.
 			fullgame_screen_t fixture;
 			fullgame::Timer   timer;
 			fixture.m_screen_timer = &timer;
@@ -700,50 +792,17 @@ namespace p2sr::tests {
 			if( !fixture.install( ) || !timer.install( { &fixture.m_events, nullptr, &fixture.m_config, nullptr } ) )
 				return false;
 
-			std::ofstream{ std::filesystem::u8path( fixture.m_run_saves.file( "p2sr_vault.sav" ) ) } << "save";
-			std::ofstream{ std::filesystem::u8path( fixture.m_run_saves.file( "p2sr_containerride.sav" ) ) } << "save";
-			std::ofstream{ std::filesystem::u8path( fixture.m_saves.file( "autosave.sav" ) ) } << "save";
+			write_file( fixture.m_run_saves.file( "p2sr_vault.sav" ), "save" );
+			write_file( fixture.m_run_saves.file( "p2sr_containerride.sav" ), "save" );
+			write_file( fixture.m_saves.file( "autosave.sav" ), "save" );
 			fullgame::FullgameScreen& screen = fixture.m_screen;
 			screen.open( );
 
-			game_state_t state{ };
-			state.m_interval_per_tick = 1.0f / 60.0f;
-			bool all                  = true;
+			// a run from each save, continued, played again and practised.
+			bool all = true;
 
-			for( const char* start : { "container_ride", "vault" } ) {
-				const fullgame::start_choice_t& choice = *fullgame::find_start_choice( start );
-				fixture.m_config.set_text( fixture.m_start, start );
-
-				// the save's run goes on its map (the frames leave the screen
-				// open: a running map in them would close it).
-				fixture.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro1" } );
-				fixture.m_events.dispatch( level_start_event_t{ "sp_a1_intro1", 100 } );
-				timer.start( 100 );
-				state.m_tick = 400;
-				fixture.m_events.dispatch( frame_event_t{ 1, 1.0f / 60.0f, &state } );
-				const bool running = timer.state( ) == timer::timer_state_t::running &&
-				                     timer.ticks( ) == choice.m_ticks + 300;
-
-				// Continue loads the game's save: the run goes on.
-				const bool kept = screen.resume( ) && fixture.take( ) == "load autosave;" &&
-				                  timer.state( ) == timer::timer_state_t::running;
-
-				const std::string loaded = std::string( "load " ) + choice.m_save + ";";
-				const bool        played = screen.play( ) && fixture.take( ) == loaded &&
-				                    timer.state( ) == timer::timer_state_t::idle && timer.ticks( ) == 0;
-
-				// the save's start input starts the next run at the save's time.
-				timer.start( 500 );
-				const bool fresh = timer.state( ) == timer::timer_state_t::running && timer.ticks( ) == choice.m_ticks;
-
-				const bool practised = screen.practice( ) && fixture.take( ) == "practice " + loaded &&
-				                       timer.state( ) == timer::timer_state_t::idle && timer.ticks( ) == 0;
-				if( !( running && kept && played && fresh && practised ) ) {
-					std::printf( "  %s: running=%d kept=%d played=%d fresh=%d practised=%d\n", start, running, kept,
-					             played, fresh, practised );
-					all = false;
-				}
-			}
+			for( const char* start : { "container_ride", "vault" } )
+				all = save_run_resets( fixture, timer, start ) && all;
 
 			// a new game on the run's map ends it too.
 			fixture.m_config.set_text( fixture.m_start, "new_game" );
@@ -758,14 +817,14 @@ namespace p2sr::tests {
 		}
 
 		// every coop category (full game and course) goes to the coop lobby
-		// on the run's map; without the lobby it says so and starts nothing
-		// (#390).
+		// on the run's map; without the lobby it says so and starts nothing.
 		bool test_fullgame_coop_lobby( ) {
 			fullgame_screen_t fixture;
 
 			if( !fixture.install( ) || !fixture.m_screen.open( ) )
 				return false;
 
+			// each coop category goes to the lobby on its first map.
 			bool every = true;
 
 			for( const fullgame::category_t& category : fullgame::categories ) {
@@ -802,9 +861,29 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		// the Challenge mode switch starts maps in challenge mode, and is kept: a screen installed again starts with it
+		// on. the log goes on from the starts before.
+		bool challenge_switch_is_kept( Config& config, const practice::PracticeScreen::sources_t& sources,
+		                               practice::PracticeScreen& screen, const std::string& log ) {
+			const setting_id_t challenge = config.find( practice::PracticeScreen::challenge_setting );
+			screen.set_challenge( true );
+			const bool cm = challenge != invalid_setting && config.toggle( challenge ) &&
+			                screen.start_map( "sp_a1_intro3" ) && log == "sp_a3_01;mp_coop_doors;sp_a1_intro3 cm;";
+			screen.remove( );
+			practice::PracticeScreen again;
+			const bool               kept = again.install( sources ) && again.challenge( );
+			again.set_challenge( false );
+			const bool off = !config.toggle( challenge ) && again.start_map( "sp_a1_intro4" ) &&
+			                 log == "sp_a3_01;mp_coop_doors;sp_a1_intro3 cm;sp_a1_intro4;";
+			again.remove( );
+
+			return cm && kept && off;
+		}
+
 		// it opens at the last map, keys move through it, Enter starts it in
 		// practice and remembers it; no frame while closed.
 		bool test_practice_screen( ) {
+			// the screen with a log of its starts.
 			Ui          ui;
 			Config      config;
 			Events      events;
@@ -820,6 +899,7 @@ namespace p2sr::tests {
 			if( !screen.install( sources ) || events.listener_count( event_t::frame ) != 0 )
 				return false;
 
+			// it opens at the last map.
 			const setting_id_t last = config.find( practice::PracticeScreen::last_map_setting );
 			config.set_text( last, "sp_a2_bts6" );
 			const bool opened = screen.open( ) && ui.showing( practice::PracticeScreen::screen_id ) &&
@@ -851,28 +931,18 @@ namespace p2sr::tests {
 			const bool console = screen.start_map( "mp_coop_doors" ) && screen.chapter( ) == 9 &&
 			                     !screen.start_map( "nope" ) && log == "sp_a3_01;mp_coop_doors;";
 
-			// #833: the Challenge mode switch starts maps in challenge mode,
-			// and is kept: a screen installed again starts with it on.
-			const setting_id_t challenge = config.find( practice::PracticeScreen::challenge_setting );
-			screen.set_challenge( true );
-			const bool cm = challenge != invalid_setting && config.toggle( challenge ) &&
-			                screen.start_map( "sp_a1_intro3" ) && log == "sp_a3_01;mp_coop_doors;sp_a1_intro3 cm;";
-			screen.remove( );
-			practice::PracticeScreen again;
-			const bool               kept = again.install( sources ) && again.challenge( );
-			again.set_challenge( false );
-			const bool off = !config.toggle( challenge ) && again.start_map( "sp_a1_intro4" ) &&
-			                 log == "sp_a3_01;mp_coop_doors;sp_a1_intro3 cm;sp_a1_intro4;";
-			again.remove( );
-
-			return opened && closed && next && started && coop && escaped && console && cm && kept && off;
+			return opened && closed && next && started && coop && escaped && console &&
+			       challenge_switch_is_kept( config, sources, screen, log );
 		}
 
-		// #988: a session started here comes back at its chamber: open_at
-		// selects the map (an unknown one keeps the last map started), at
-		// once or, after the client left the map, a frame after the menu
-		// showed; a map starting first drops the wait.
+		void send_frame( Events& events, const game_state_t& state ) {
+			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
+		}
+
+		// a session started here comes back at its chamber: open_at selects the map (an unknown one keeps the last),
+		// at once or a frame after the menu showed; a map starting first drops the wait.
 		bool test_practice_return( ) {
+			// the screen with a log of its starts.
 			Ui          ui;
 			Config      config;
 			Events      events;
@@ -889,6 +959,8 @@ namespace p2sr::tests {
 				return false;
 
 			config.set_text( config.find( practice::PracticeScreen::last_map_setting ), "sp_a1_intro3" );
+
+			// open at once.
 			const bool at = screen.open_at( "sp_a2_bts6" ) && screen.chapter( ) == 4 &&
 			                screen.selected( ) == static_cast< std::int32_t >( game_index( "sp_a2_bts6" ) );
 			screen.close( );
@@ -900,28 +972,29 @@ namespace p2sr::tests {
 			                                  "sp_a2_bts6" ) == 0;
 			screen.close( );
 
+			// open a frame after the menu shows.
 			game_state_t state{ };
 			copy_text( state.m_map, "sp_a2_bts6" );
-			const auto frame   = [ & ] { events.dispatch( frame_event_t{ 0, 0.0f, &state } ); };
 			const bool waiting = screen.open_after_leaving( "sp_a2_bts6" ) &&
 			                     events.listener_count( event_t::frame ) == 1;
-			frame( );
+			send_frame( events, state );
 			state.m_map[ 0 ] = '\0';
-			frame( );
+			send_frame( events, state );
 			const bool not_yet = !screen.showing( );
-			frame( );
+			send_frame( events, state );
 			const bool returned = screen.showing( ) && screen.chapter( ) == 4 &&
 			                      screen.selected( ) == static_cast< std::int32_t >( game_index( "sp_a2_bts6" ) );
 			screen.close( );
 
+			// another map starting drops the wait.
 			copy_text( state.m_map, "sp_a1_intro3" );
 			screen.open_after_leaving( "sp_a1_intro3" );
-			frame( );
+			send_frame( events, state );
 			state.m_loading = true;
-			frame( );
+			send_frame( events, state );
 			state.m_loading = false;
 			copy_text( state.m_map, "sp_a1_intro4" );
-			frame( );
+			send_frame( events, state );
 			const bool dropped = !screen.showing( ) && events.listener_count( event_t::frame ) == 0 && log.empty( );
 
 			screen.remove( );
@@ -938,10 +1011,88 @@ namespace p2sr::tests {
 			int                            m_partner_starts{ };
 		};
 
-		// #857: on a coop map with a recorded partner offered, the card shows
+		bool practice_nothing( void*, const char*, bool ) {
+			return true;
+		}
+
+		bool start_card_partner( void* context, const char* ) {
+			++static_cast< partner_card_t* >( context )->m_partner_starts;
+			return true;
+		}
+
+		void retry_card_partner( void* context ) {
+			auto& card = *static_cast< partner_card_t* >( context );
+			++card.m_retries;
+			card.m_demo = recorded_partner::demo_state_t::downloading;
+		}
+
+		bool partner_offered( void* ) {
+			return true;
+		}
+
+		void card_partner_run( void* context, const char* map, practice::partner_run_t& run ) {
+			auto& card = *static_cast< partner_card_t* >( context );
+			card.m_log += std::string( map ) + ";";
+			run.m_player = card.m_player;
+			run.m_demo   = card.m_demo;
+			run.m_ticks  = 1054;
+			copy_text( run.m_runners, "a & b (WR)" );
+		}
+
+		void set_card_robot( void* context, robot_t robot ) {
+			static_cast< partner_card_t* >( context )->m_player = robot;
+		}
+
+		std::uint32_t card_revision( void* context ) {
+			return static_cast< partner_card_t* >( context )->m_revision;
+		}
+
+		// the demo's states as the card words them.
+		bool demo_states_worded( ) {
+			using recorded_partner::demo_state_t;
+
+			return text_is( practice::demo_text( demo_state_t::no_demo, robot_t::blue ),
+			                "No demo of the blue robot" ) &&
+			       text_is( practice::demo_text( demo_state_t::failed, robot_t::orange ), "Couldn't be downloaded" ) &&
+			       text_is( practice::demo_text( demo_state_t::unknown, robot_t::orange ), "Waiting for the board" );
+		}
+
+		// Tab picks the partner and Enter starts with it; a failed demo takes the choice back until Retry download asks
+		// again, and a new screen remembers it.
+		bool start_choice_follows_demo( practice::PracticeScreen& screen, Events& events, partner_card_t& card,
+		                                const practice::PracticeScreen::sources_t& sources ) {
+			game_state_t state{ };
+			const int    starts = card.m_partner_starts;
+			screen.key( ui_key::tab );
+			screen.key( ui_key::enter );
+			const bool with_partner = screen.start_with_partner( ) && card.m_partner_starts == starts + 1;
+			card.m_demo             = recorded_partner::demo_state_t::failed;
+			++card.m_revision;
+			events.dispatch( frame_event_t{ 0, 0.016f, &state } );
+			const bool failed = !screen.start_with_partner( ) && !screen.set_start_partner( true );
+			screen.retry_partner( );
+			const bool retried = card.m_retries == 1 &&
+			                     screen.partner_run( ).m_demo == recorded_partner::demo_state_t::downloading &&
+			                     screen.set_start_partner( true );
+
+			// the start choice is remembered: a new screen starts with the partner too.
+			screen.remove( );
+			practice::PracticeScreen again;
+			const bool               kept = again.install( sources ) && again.open_at( "mp_coop_doors" ) &&
+			                  again.start_with_partner( );
+			again.remove( );
+
+			std::printf( "    practice partner choice: with %d failed %d retried %d kept %d\n", with_partner, failed,
+			             retried, kept );
+
+			return with_partner && failed && retried && kept;
+		}
+
+		// on a coop map with a recorded partner offered, the card shows
 		// the partner's run, its time and its demo, You play sets the robot,
 		// and the demo is shown again as its download goes.
 		bool test_practice_partner_card( ) {
+			// the screen, with a card that answers for the partner.
 			Ui             ui;
 			Config         config;
 			Events         events;
@@ -949,38 +1100,16 @@ namespace p2sr::tests {
 
 			practice::PracticeScreen            screen;
 			practice::PracticeScreen::sources_t sources{ };
-			sources.m_ui                      = &ui;
-			sources.m_config                  = &config;
-			sources.m_events                  = &events;
-			sources.m_actions                 = { []( void*, const char*, bool ) { return true; }, &card };
-			sources.m_actions.m_start_partner = []( void* context, const char* ) {
-				++static_cast< partner_card_t* >( context )->m_partner_starts;
-				return true;
-			};
-
-			sources.m_actions.m_retry_partner = []( void* context ) {
-				auto& card = *static_cast< partner_card_t* >( context );
-				++card.m_retries;
-				card.m_demo = recorded_partner::demo_state_t::downloading;
-			};
-
-			sources.m_actions.m_partner_offered = []( void* ) { return true; };
-			sources.m_actions.m_partner_run     = []( void* context, const char* map, practice::partner_run_t& run ) {
-                auto& card = *static_cast< partner_card_t* >( context );
-                card.m_log += std::string( map ) + ";";
-                run.m_player = card.m_player;
-                run.m_demo   = card.m_demo;
-                run.m_ticks  = 1054;
-                copy_text( run.m_runners, "a & b (WR)" );
-			};
-
-			sources.m_actions.m_set_player_robot = []( void* context, robot_t robot ) {
-				static_cast< partner_card_t* >( context )->m_player = robot;
-			};
-
-			sources.m_actions.m_partner_revision = []( void* context ) {
-				return static_cast< partner_card_t* >( context )->m_revision;
-			};
+			sources.m_ui                         = &ui;
+			sources.m_config                     = &config;
+			sources.m_events                     = &events;
+			sources.m_actions                    = { &practice_nothing, &card };
+			sources.m_actions.m_start_partner    = &start_card_partner;
+			sources.m_actions.m_retry_partner    = &retry_card_partner;
+			sources.m_actions.m_partner_offered  = &partner_offered;
+			sources.m_actions.m_partner_run      = &card_partner_run;
+			sources.m_actions.m_set_player_robot = &set_card_robot;
+			sources.m_actions.m_partner_revision = &card_revision;
 
 			if( !screen.install( sources ) )
 				return false;
@@ -1012,52 +1141,46 @@ namespace p2sr::tests {
 			const bool ready = card.m_log == "mp_coop_doors;" &&
 			                   screen.partner_run( ).m_demo == recorded_partner::demo_state_t::ready;
 
-			// #881: one start choice. Tab picks the partner, and Enter
-			// starts with it; a failed demo takes the choice back and
-			// refuses it until Retry download asks again.
-			const int starts = card.m_partner_starts;
-			screen.key( ui_key::tab );
-			screen.key( ui_key::enter );
-			const bool with_partner = screen.start_with_partner( ) && card.m_partner_starts == starts + 1;
-			card.m_demo             = recorded_partner::demo_state_t::failed;
-			++card.m_revision;
-			events.dispatch( frame_event_t{ 0, 0.016f, &state } );
-			const bool failed = !screen.start_with_partner( ) && !screen.set_start_partner( true );
-			screen.retry_partner( );
-			const bool retried = card.m_retries == 1 &&
-			                     screen.partner_run( ).m_demo == recorded_partner::demo_state_t::downloading &&
-			                     screen.set_start_partner( true );
+			const bool choice = start_choice_follows_demo( screen, events, card, sources );
+			const bool words  = demo_states_worded( );
+			std::printf(
+			    "    practice partner card: single %d doors %d orange %d idle %d ready %d choice %d words %d\n", single,
+			    doors, orange, idle, ready, choice, words );
 
-			// the start choice is remembered: a new screen starts with the partner too.
-			screen.remove( );
-			practice::PracticeScreen again;
-			const bool               kept = again.install( sources ) && again.open_at( "mp_coop_doors" ) &&
-			                  again.start_with_partner( );
-			again.remove( );
+			return single && doors && orange && idle && ready && choice && words;
+		}
 
-			// the demo's states as the card words them.
-			using recorded_partner::demo_state_t;
-			const bool words =
-			    text_is( practice::demo_text( demo_state_t::no_demo, robot_t::blue ), "No demo of the blue robot" ) &&
-			    text_is( practice::demo_text( demo_state_t::failed, robot_t::orange ), "Couldn't be downloaded" ) &&
-			    text_is( practice::demo_text( demo_state_t::unknown, robot_t::orange ), "Waiting for the board" );
-			std::printf( "    practice partner card: single %d doors %d orange %d idle %d ready %d choice %d failed %d "
-			             "retried %d kept %d words %d\n",
-			             single, doors, orange, idle, ready, with_partner, failed, retried, kept, words );
+		// what the screen started and asked for.
+		struct starts_t {
+			std::string   m_log;
+			int           m_asked{ };
+			std::uint32_t m_revision{ };
+		};
 
-			return single && doors && orange && idle && ready && with_partner && failed && retried && kept && words;
+		bool log_start( void* context, const char*, bool challenge ) {
+			static_cast< starts_t* >( context )->m_log += challenge ? "cm;" : "story;";
+			return true;
+		}
+
+		bool log_partner_start( void* context, const char* ) {
+			static_cast< starts_t* >( context )->m_log += "partner;";
+			return true;
+		}
+
+		void ready_partner_run( void* context, const char*, practice::partner_run_t& run ) {
+			++static_cast< starts_t* >( context )->m_asked;
+			run.m_demo = recorded_partner::demo_state_t::ready;
+		}
+
+		std::uint32_t starts_revision( void* context ) {
+			return static_cast< starts_t* >( context )->m_revision;
 		}
 
 		// a recorded partner plays only in challenge mode: with the switch off a
 		// coop map starts alone by Start, Enter or Tab first, nothing asks for
 		// the partner's demo, and the remembered choice comes back with the switch.
 		bool test_practice_partner_needs_challenge( ) {
-			struct starts_t {
-				std::string   m_log;
-				int           m_asked{ };
-				std::uint32_t m_revision{ };
-			};
-
+			// the screen with a partner offered and ready.
 			Ui       ui;
 			Config   config;
 			Events   events;
@@ -1065,28 +1188,14 @@ namespace p2sr::tests {
 
 			practice::PracticeScreen            screen;
 			practice::PracticeScreen::sources_t sources{ };
-			sources.m_ui                      = &ui;
-			sources.m_config                  = &config;
-			sources.m_events                  = &events;
-			sources.m_actions                 = { []( void* context, const char*, bool challenge ) {
-                                     static_cast< starts_t* >( context )->m_log += challenge ? "cm;" : "story;";
-                                     return true;
-                                 },
-			                                      &starts };
-			sources.m_actions.m_start_partner = []( void* context, const char* ) {
-				static_cast< starts_t* >( context )->m_log += "partner;";
-				return true;
-			};
-
-			sources.m_actions.m_partner_offered = []( void* ) { return true; };
-			sources.m_actions.m_partner_run     = []( void* context, const char*, practice::partner_run_t& run ) {
-                ++static_cast< starts_t* >( context )->m_asked;
-                run.m_demo = recorded_partner::demo_state_t::ready;
-			};
-
-			sources.m_actions.m_partner_revision = []( void* context ) {
-				return static_cast< starts_t* >( context )->m_revision;
-			};
+			sources.m_ui                         = &ui;
+			sources.m_config                     = &config;
+			sources.m_events                     = &events;
+			sources.m_actions                    = { &log_start, &starts };
+			sources.m_actions.m_start_partner    = &log_partner_start;
+			sources.m_actions.m_partner_offered  = &partner_offered;
+			sources.m_actions.m_partner_run      = &ready_partner_run;
+			sources.m_actions.m_partner_revision = &starts_revision;
 
 			if( !screen.install( sources ) )
 				return false;
