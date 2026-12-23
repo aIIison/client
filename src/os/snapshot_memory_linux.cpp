@@ -13,6 +13,7 @@
 #include <unistd.h>
 #include <unwind.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cerrno>
 #include <climits>
@@ -106,11 +107,31 @@ namespace p2sr::os {
 		constexpr long     stop_wait_ns{ 100'000 };
 		constexpr int      stop_tries{ 5000 };  // half a second
 
+		// the stopped threads, each noted by itself: its id and its control
+		// block, which leads to its thread-local memory.
+		struct stopped_thread_t {
+			std::uint32_t  m_id;
+			std::uintptr_t m_control;
+		};
+		constexpr std::size_t      max_noted{ 512 };
+		stopped_thread_t           g_noted[ max_noted ]{ };
+		std::atomic< std::size_t > g_noted_count{ };
+
+		stopped_thread_t this_thread( ) noexcept {
+			std::uintptr_t control{ };
+			__asm__( "movl %%gs:0, %0" : "=r"( control ) );
+			return { static_cast< std::uint32_t >( syscall( SYS_gettid ) ), control };
+		}
+
 		void on_stop( int ) {
 			const int error = errno;
 			const int stop  = g_stop.load( );
 			// 0: a late signal, the copy is over.
 			if( stop ) {
+				const std::size_t index = g_noted_count.fetch_add( 1 );
+				if( index < max_noted )
+					g_noted[ index ] = this_thread( );
+				// last: whoever counts the stopped threads then reads the note.
 				g_stopped.fetch_add( 1 );
 				while( g_stop.load( ) == stop )
 					syscall( SYS_futex, &g_stop, FUTEX_WAIT_PRIVATE, stop, nullptr, nullptr, 0 );
@@ -153,6 +174,66 @@ namespace p2sr::os {
 			const char* const   at      = std::strstr( buffer, "SigBlk:" );
 			const std::uint64_t blocked = at ? std::strtoull( at + 7, nullptr, 16 ) : 0;
 			return ( blocked >> ( g_signal - 1 ) ) & 1;
+		}
+
+		// ---- thread-local memory ---------------------------------------------------
+
+		// a module's __thread variables: each thread has its own copy, which it
+		// gets when it first uses one of them.
+		struct thread_storage_t {
+			std::size_t m_module;  // the loader's number for it, from 1.
+			std::size_t m_words;
+		};
+		constexpr std::size_t max_storages{ 256 };
+		thread_storage_t      g_storages[ max_storages ]{ };
+		std::size_t           g_storage_count{ };
+
+		int add_storage( dl_phdr_info* module, std::size_t, void* ) {
+			for( int index = 0; index < module->dlpi_phnum && g_storage_count < max_storages; ++index ) {
+				const ElfW( Phdr )& part = module->dlpi_phdr[ index ];
+				if( part.p_type == PT_TLS && module->dlpi_tls_modid )
+					g_storages[ g_storage_count++ ] = { module->dlpi_tls_modid, part.p_memsz / sizeof( std::uintptr_t ) };
+			}
+			return 0;
+		}
+
+		// takes the loader's lock: only while every thread runs.
+		void find_storages( ) noexcept {
+			g_storage_count = 0;
+			dl_iterate_phdr( &add_storage, nullptr );
+		}
+
+		// glibc's table of a thread's copies, the second word of its control
+		// block. entry 0 is a counter, the one before it holds the last index.
+		struct storage_entry_t {
+			std::uintptr_t m_value;
+			std::uintptr_t m_to_free;
+		};
+		static_assert( sizeof( storage_entry_t ) == 8 );
+		constexpr std::uintptr_t no_storage{ ~std::uintptr_t{ } };
+
+		// visit( thread, slot, value ) for every word in the thread-local memory
+		// of the caller and the stopped threads that points into [start, end).
+		// asking the loader instead could wait for a lock a stopped thread holds.
+		template < typename visit_t >
+		void each_thread_pointer( std::uintptr_t start, std::uintptr_t end, const visit_t& visit ) noexcept {
+			const std::size_t noted = std::min( g_noted_count.load( ), max_noted );
+			for( std::size_t index = 0; index <= noted; ++index ) {
+				const stopped_thread_t thread  = index == noted ? this_thread( ) : g_noted[ index ];
+				const auto* const      entries = reinterpret_cast< const storage_entry_t* const* >( thread.m_control )[ 1 ];
+				for( std::size_t which = 0; entries && which < g_storage_count; ++which ) {
+					const thread_storage_t& storage = g_storages[ which ];
+					if( storage.m_module > entries[ -1 ].m_value )
+						continue;
+					const std::uintptr_t memory = entries[ storage.m_module ].m_value;
+					if( !memory || memory == no_storage )
+						continue;
+					auto* const words = reinterpret_cast< std::uintptr_t* >( memory );
+					for( std::size_t word = 0; word < storage.m_words; ++word )
+						if( words[ word ] >= start && words[ word ] < end )
+							visit( thread.m_id, static_cast< std::uint32_t >( storage.m_module << 16 | word ), words[ word ] );
+				}
+			}
 		}
 
 		struct directory_entry_t {
@@ -386,6 +467,8 @@ namespace p2sr::os {
 	}
 
 	std::size_t suspend_other_threads( const std::uint32_t* keep, std::size_t keep_count ) noexcept {
+		find_storages( );
+		g_noted_count.store( 0 );
 		if( !take_signal( ) )
 			return 0;
 
@@ -429,13 +512,25 @@ namespace p2sr::os {
 			sched_yield( );
 	}
 
-	// a thread's own values (pthread_setspecific) can only be read and set by
-	// the thread itself.
-	std::size_t thread_pointers( std::uintptr_t, std::uintptr_t, thread_pointer_t*, std::size_t ) noexcept {
-		return 0;
+	std::size_t thread_pointers( std::uintptr_t start, std::uintptr_t end, thread_pointer_t* out,
+	                             std::size_t max ) noexcept {
+		std::size_t count = 0;
+		each_thread_pointer( start, end, [ & ]( std::uint32_t thread, std::uint32_t slot, std::uintptr_t& value ) {
+			if( count < max )
+				out[ count++ ] = { thread, slot, value };
+		} );
+		return count;
 	}
 
-	void restore_thread_pointers( std::uintptr_t, std::uintptr_t, const thread_pointer_t*, std::size_t ) noexcept {
+	void restore_thread_pointers( std::uintptr_t start, std::uintptr_t end, const thread_pointer_t* saved,
+	                              std::size_t count ) noexcept {
+		each_thread_pointer( start, end, [ & ]( std::uint32_t thread, std::uint32_t slot, std::uintptr_t& value ) {
+			std::uintptr_t then = 0;
+			for( std::size_t index = 0; index < count; ++index )
+				if( saved[ index ].m_thread == thread && saved[ index ].m_slot == slot )
+					then = saved[ index ].m_value;
+			value = then;
+		} );
 	}
 
 	bool watch_library_loads( library_loaded_fn_t loaded, void* context ) noexcept {
