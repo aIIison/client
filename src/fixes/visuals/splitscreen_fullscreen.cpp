@@ -159,6 +159,11 @@ namespace p2sr {
 		console_detail( "[p2sr] ss_fullscreen_active: ss_pipsplit %d\n", static_cast< int >( value ) );
 	}
 
+	void SplitscreenFullscreen::lay_out( sdk::IVEngineClient* engine_client ) const {
+		if( m_local_split && engine_client )
+			engine_client->ExecuteClientCmd( relayout_command );
+	}
+
 	void SplitscreenFullscreen::release( sdk::IVEngineClient* engine_client ) {
 		const std::int32_t value = pipsplit_step( false, 0, m_hold );
 		if( value < 0 || !engine_client )

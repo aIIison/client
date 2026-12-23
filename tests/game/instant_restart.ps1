@@ -7,14 +7,23 @@
 # - has W pressed within the first ticks,
 # and prints the time from the key to playing beside a real restart's. Exit code 0 on PASS.
 # With -NoMemory no savestate can be made: one notice, and every restart loads the level.
+# A coop map is played in Solo Co-op, up to the drop. With -Partner a recorded partner plays that
+# robot: it is on its run from the timer's start, and places its portals when it does after a real
+# restart.
 #
 #   pwsh tests/game/instant_restart.ps1
+#   pwsh tests/game/instant_restart.ps1 -Maps mp_coop_doors -Restarts 3
+#   pwsh tests/game/instant_restart.ps1 -Maps mp_coop_catapult_catch -Partner orange
 #   pwsh tests/game/instant_restart.ps1 -Maps sp_a1_intro3 -Restarts 3 -NoMemory
 param(
     # one with an arrival elevator, one without.
     [string[]]$Maps = @('sp_a1_intro3', 'sp_a2_bts2'),
     [int]$Restarts = 20,
+
+    # "Time before the start", in seconds.
+    [double]$Lead = 3.0,
     [switch]$NoMemory,
+    [ValidateSet('', 'blue', 'orange')][string]$Partner = '',
     [string]$Build = '',
     [string]$Game = '',
     [switch]$KeepData
@@ -23,20 +32,22 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 
-# the default of "Time before the start", and how far a landing may be off: two frames.
-$lead = 3.0
+. (Join-Path $repo 'scripts/lib/test_settings.ps1')
+
+# how far a landing may be off: two frames.
 $tolerance = 0.07
 
-# long enough to hear an elevator's door, 3 s after the landing.
-$play = 'p2sr_wait_seconds 4'
+# long enough to hear an elevator's door, 3 s after the landing, or up to a partner's first portal.
+$play = if ($Partner) { 'p2sr_wait_event portal_placed 30' } else { 'p2sr_wait_seconds 4' }
 
 $lines = @('p2sr_wait 30', 'p2sr_mode practice', 'p2sr_setting_toggle console_details', 'bind w')
 if ($NoMemory) { $lines += 'p2sr_test_no_memory' }
 
 foreach ($map in $Maps) {
-    $lines += 'p2sr_debug_events 0', "p2sr_practice_start $map cm", 'p2sr_wait_event level_start 180'
+    $start = if ($Partner) { "p2sr_practice_partner $map" } else { "p2sr_practice_start $map cm" }
+    $lines += 'p2sr_debug_events 0', $start, 'p2sr_wait_event level_start 180'
 
-    # the first attempt shows when the player can go: they walk off, or a door opens for them.
+    # the first attempt shows when the player can go: they walk off, a door opens for them, or they drop.
     $lines += 'p2sr_debug_events 1', 'p2sr_wait 60', 'p2sr_test_key w down', 'p2sr_wait_seconds 5', 'p2sr_test_key w up'
 
     # a real restart to compare with, then the one that keeps the start: a load would end it.
@@ -56,7 +67,9 @@ $name = 'p2sr-instant-restart-' + [guid]::NewGuid().ToString('N')
 $script = Join-Path ([IO.Path]::GetTempPath()) "$name.cfg"
 $data = Join-Path ([IO.Path]::GetTempPath()) $name
 Set-Content -LiteralPath $script -Value ($lines -join "`n") -Encoding ASCII
-New-Item -ItemType Directory -Force -Path $data | Out-Null
+$settings = @("instant_restart_lead = $Lead")
+if ($Partner) { $settings += "recorded_partner_robot = `"$Partner`"" }
+Write-TestSettings $data $settings
 
 $failed = $false
 function Test-Check([string]$name, [bool]$ok, [string]$detail) {
@@ -72,14 +85,16 @@ function Get-Attempt([string[]]$log, [string]$marker) {
     }
 }
 
-# the names of the events that make up a restart, in the order they came.
+# the names of the events that make up a restart, in the order they came, and the demos started: a recording
+# starts some frames into the level, before or after the timer.
 function Get-Order([string[]]$attempt) {
-    $told = 'cm_timer_stop|demo_stop|level_end|map_loaded|restart|level_start|player_spawn|cm_timer_start|demo_start'
+    $told = 'cm_timer_stop|demo_stop|level_end|map_loaded|restart|level_start|player_spawn|cm_timer_start'
     $names = $attempt | Where-Object { $_ -match "\[p2sr\] event ($told) " } | ForEach-Object {
         [regex]::Match($_, 'event (\w+)').Groups[1].Value
     }
 
-    return $names -join ' '
+    $demos = @($attempt | Where-Object { $_ -match 'event demo_start ' }).Count
+    return "$($names -join ' '), $demos demo(s)"
 }
 
 # the value of a "name=value" on the first line that matches, as a number.
@@ -87,6 +102,41 @@ function Get-Number([string[]]$attempt, [string]$pattern) {
     $line = $attempt | Where-Object { $_ -match $pattern } | Select-Object -First 1
     if ($line) { return [int][regex]::Match($line, $pattern).Groups[1].Value }
     return $null
+}
+
+# the seconds from the level's start until the player can go: null without an elevator or a drop.
+function Get-Lead([string[]]$attempt) {
+    $start = Get-Number $attempt 'event level_start .*tick=(\d+)'
+    $go = Get-Number $attempt 'arrival_elevator-open .*input=Trigger .*tick=(\d+)'
+    if ($null -eq $go) { $go = Get-Number $attempt 'event player_spawn player=0 tick=(\d+)' }
+    if ($null -ne $go) { return ($go - $start) / 60.0 }
+}
+
+# the portals of the partner's run that came in our game too, with when.
+function Get-Portals([string[]]$attempt) {
+    return @($attempt | Where-Object { $_ -match 'its portal of .* happened in our game at run tick' }) -join "`n"
+}
+
+# the partner's run starts with our timer, and its portals come when they do after a real restart.
+function Test-Partner([string]$map, [string[]]$log) {
+    $portals = Get-Portals (Get-Attempt $log "REAL $map")
+    $late = @(); $elsewhere = @()
+    for ($restart = 1; $restart -le $Restarts; ++$restart) {
+        $attempt = @(Get-Attempt $log "RESTART $map $restart")
+        $ours = Get-Number $attempt 'our timer started at server tick (\d+)'
+        $theirs = Get-Number $attempt "our timer started at .*the run's at (\d+)"
+        if ($null -eq $ours -or $ours -ne $theirs) { $late += "$restart`: $ours, not $theirs" }
+
+        # one of the two may have ended before the other's last portal.
+        $placed = Get-Portals $attempt
+        $same = $portals.StartsWith($placed) -or $placed.StartsWith($portals)
+        if (-not $placed -or -not $portals -or -not $same) { $elsewhere += "$restart`: $placed" }
+    }
+
+    Test-Check "$map`: the partner's run started with our timer each time" ($late.Count -eq 0) "$late"
+    Test-Check "$map`: its portals came as after a real restart" (
+        $elsewhere.Count -eq 0
+    ) "expected $portals; $($elsewhere | Select-Object -First 2)"
 }
 
 # the milliseconds between a marker and the level_start the script saw after it (p2sr.log has the times).
@@ -117,11 +167,11 @@ function Test-Map([string]$map, [string[]]$log, [string[]]$times) {
         $line = $attempt | Where-Object { $_ -match 'instant restart: at the start after (\d+) ms' }
         if ($line) { $milliseconds += [int][regex]::Match($line, 'after (\d+) ms').Groups[1].Value }
 
-        $start = Get-Number $attempt 'event level_start .*tick=(\d+)'
-        $door = Get-Number $attempt 'arrival_elevator-open .*input=Trigger .*tick=(\d+)'
-        if ($null -ne $door) { $leads += ($door - $start) / 60.0 }
+        $attemptLead = Get-Lead $attempt
+        if ($null -ne $attemptLead) { $leads += $attemptLead }
 
         # the held W, in ticks after the landing.
+        $start = Get-Number $attempt 'event level_start .*tick=(\d+)'
         $pressed = Get-Number ($attempt | Select-Object -Skip ([array]::FindIndex(
                     [string[]]$attempt, [Predicate[string]] { $args[0] -match 'event level_start' }))
         ) "event frame .*map=$map tick=(\d+) .*buttons=0x[0-9a-f]*[89a-f] "
@@ -131,6 +181,7 @@ function Test-Map([string]$map, [string[]]$log, [string[]]$times) {
     Test-Check "$map`: $Restarts restarts in a real one's order, one attempt and one demo each" (
         $wrong.Count -eq 0
     ) "expected $expected; $($wrong | Select-Object -First 2)"
+    if ($Partner) { Test-Partner $map $log }
     if ($NoMemory) {
         Test-Check "$map`: no restart was instant" ($milliseconds.Count -eq 0) "$($milliseconds.Count) were"
         return
@@ -148,12 +199,15 @@ function Test-Map([string]$map, [string[]]$log, [string[]]$times) {
     ) "seen $($keys.Count) times, after $($keys -join ' ') ticks"
 
     if ($leads.Count -eq 0) { Write-Host "  $map has no arrival elevator"; return }
-    $off = @($leads | Where-Object { [math]::Abs($_ - $lead) -gt $tolerance })
-    Test-Check "$map`: the door opens $lead s after the landing" (
+
+    # a level that takes less than that gives its whole start.
+    $wanted = [math]::Min($Lead, (Get-Lead (Get-Attempt $log "REAL $map")))
+    $off = @($leads | Where-Object { [math]::Abs($_ - $wanted) -gt $tolerance })
+    Test-Check ("$map`: the player can go {0:0.00} s after the landing" -f $wanted) (
         $leads.Count -eq $Restarts -and $off.Count -eq 0
     ) ($leads -join ' ')
     $range = $leads | Measure-Object -Minimum -Maximum
-    Write-Host ("  the door opened {0:0.00} to {1:0.00} s after the landing" -f $range.Minimum, $range.Maximum)
+    Write-Host ("  the player could go {0:0.00} to {1:0.00} s after the landing" -f $range.Minimum, $range.Maximum)
 }
 
 try {

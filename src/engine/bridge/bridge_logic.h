@@ -116,6 +116,10 @@ namespace p2sr {
 			m_wanted = tick;
 		}
 
+		std::int32_t wanted( ) const noexcept {
+			return m_wanted;
+		}
+
 		// the game starts the run: true to keep it for later.
 		bool keep( void* rules, std::int32_t tick ) noexcept {
 			m_started = m_wanted <= tick;
@@ -135,8 +139,13 @@ namespace p2sr {
 
 		// kept for a while yet: the game may run faster until shortly before.
 		bool hurries( std::int32_t tick ) const noexcept {
-			return m_rules && m_wanted != ( std::numeric_limits< std::int32_t >::max )( ) &&
+			return m_rules && !m_plays && m_wanted != ( std::numeric_limits< std::int32_t >::max )( ) &&
 			       m_wanted - tick > unhurried_ticks;
+		}
+
+		// what is left of the wait is the player's, at normal speed: an instant restart lands them in it.
+		void play_rest( ) noexcept {
+			m_plays = true;
 		}
 
 		// the run is to start later: the timer counts since the first player
@@ -148,12 +157,14 @@ namespace p2sr {
 		void level_end( ) noexcept {
 			m_rules   = nullptr;
 			m_started = false;
+			m_plays   = false;
 		}
 
 		// back in a savestate: what the level had, with the tick wanted now.
 		void restore( const RunStartHold& saved ) noexcept {
 			m_rules   = saved.m_rules;
 			m_started = saved.m_started;
+			m_plays   = saved.m_plays;
 		}
 
 	private:
@@ -162,6 +173,7 @@ namespace p2sr {
 		std::int32_t m_wanted{ -1 };
 		void*        m_rules{ };
 		bool         m_started{ };
+		bool         m_plays{ };
 	};
 
 	// tells when a player starts to crouch fly: the game counts them as in a

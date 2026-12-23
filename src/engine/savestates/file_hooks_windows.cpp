@@ -11,27 +11,45 @@ namespace p2sr::savestates::guards::files {
 
 	namespace {
 
-		// ntdll's exports, NTAPI: NtCreateFile (its last two are the extended attributes and their length), NtOpenFile
-		// and NtClose.
+		// ntdll's exports, NTAPI: NtCreateFile (its last two are the extended attributes and their length), NtOpenFile,
+		// NtCreateEvent, NtCreateSemaphore, NtCreateMutant (a mutex) and NtClose.
 		using create_fn_t = long( P2SR_STDCALL* )( void** file, unsigned long access, void* attributes, void* status,
 		                                           void* allocation, unsigned long file_attributes, unsigned long share,
 		                                           unsigned long disposition, unsigned long options, void* ea,
 		                                           unsigned long ea_length );
 		using open_fn_t   = long( P2SR_STDCALL* )( void** file, unsigned long access, void* attributes, void* status,
                                                  unsigned long share, unsigned long options );
-		using close_fn_t  = long( P2SR_STDCALL* )( void* file );
+		using create_event_fn_t = long( P2SR_STDCALL* )( void** event, unsigned long access, void* attributes, int type,
+		                                                 unsigned char signaled );
+		using create_semaphore_fn_t = long( P2SR_STDCALL* )( void** semaphore, unsigned long access, void* attributes,
+		                                                     long count, long most );
+		using create_mutex_fn_t     = long( P2SR_STDCALL* )( void** mutex, unsigned long access, void* attributes,
+                                                         unsigned char owned );
+		using close_fn_t            = long( P2SR_STDCALL* )( void* handle );
 
 		// FILE_WRITE_DATA, FILE_APPEND_DATA, GENERIC_ALL, GENERIC_WRITE.
 		constexpr unsigned long write_access{ 0x2 | 0x4 | 0x10000000 | 0x40000000 };
 
 		Detour g_create;
 		Detour g_open;
+		Detour g_create_event;
+		Detour g_create_semaphore;
+		Detour g_create_mutex;
 		Detour g_close;
 
-		void track( long result, void** file, unsigned long access ) {
-			const bool worked = result >= 0 && file && *file;
-			if( worked && call_site::game_caller( ) )
-				opened( reinterpret_cast< std::uintptr_t >( *file ), ( access & write_access ) != 0 );
+		bool made( long result, void* const* handle ) noexcept {
+			return result >= 0 && handle && *handle;
+		}
+
+		void track_file( long result, void** file, unsigned long access ) {
+			if( made( result, file ) && call_site::game_caller( ) )
+				opened( reinterpret_cast< std::uintptr_t >( *file ),
+				        access & write_access ? object_t::written_file : object_t::file );
+		}
+
+		void track_wait_object( long result, void** object ) {
+			if( made( result, object ) && call_site::wait_object_caller( ) )
+				opened( reinterpret_cast< std::uintptr_t >( *object ), object_t::wait_object );
 		}
 
 		long P2SR_STDCALL create( void** file, unsigned long access, void* attributes, void* status, void* allocation,
@@ -40,7 +58,7 @@ namespace p2sr::savestates::guards::files {
 			const long result = reinterpret_cast< create_fn_t >( g_create.trampoline( ) )(
 			    file, access, attributes, status, allocation, file_attributes, share, disposition, options, ea,
 			    ea_length );
-			track( result, file, access );
+			track_file( result, file, access );
 
 			return result;
 		}
@@ -49,15 +67,46 @@ namespace p2sr::savestates::guards::files {
 		                        unsigned long options ) {
 			const long result = reinterpret_cast< open_fn_t >( g_open.trampoline( ) )( file, access, attributes, status,
 			                                                                           share, options );
-			track( result, file, access );
+			track_file( result, file, access );
 
 			return result;
 		}
 
-		long P2SR_STDCALL close( void* file ) {
-			return closing( reinterpret_cast< std::uintptr_t >( file ) )
-			           ? reinterpret_cast< close_fn_t >( g_close.trampoline( ) )( file )
+		long P2SR_STDCALL create_event( void** event, unsigned long access, void* attributes, int type,
+		                                unsigned char signaled ) {
+			const long result = reinterpret_cast< create_event_fn_t >( g_create_event.trampoline( ) )(
+			    event, access, attributes, type, signaled );
+			track_wait_object( result, event );
+
+			return result;
+		}
+
+		long P2SR_STDCALL create_semaphore( void** semaphore, unsigned long access, void* attributes, long count,
+		                                    long most ) {
+			const long result = reinterpret_cast< create_semaphore_fn_t >( g_create_semaphore.trampoline( ) )(
+			    semaphore, access, attributes, count, most );
+			track_wait_object( result, semaphore );
+
+			return result;
+		}
+
+		long P2SR_STDCALL create_mutex( void** mutex, unsigned long access, void* attributes, unsigned char owned ) {
+			const long result = reinterpret_cast< create_mutex_fn_t >( g_create_mutex.trampoline( ) )(
+			    mutex, access, attributes, owned );
+			track_wait_object( result, mutex );
+
+			return result;
+		}
+
+		long P2SR_STDCALL close( void* handle ) {
+			return closing( reinterpret_cast< std::uintptr_t >( handle ) )
+			           ? reinterpret_cast< close_fn_t >( g_close.trampoline( ) )( handle )
 			           : 0;
+		}
+
+		bool hook_export( Detour& hook, std::uintptr_t ntdll, const char* name, void* replacement ) {
+			void* const function = os::module_export( ntdll, name );
+			return function && detour( hook, function, replacement );
 		}
 
 	}
@@ -67,16 +116,14 @@ namespace p2sr::savestates::guards::files {
 		if( !ntdll )
 			return false;
 
-		void* const create_function = os::module_export( ntdll, "NtCreateFile" );
-		void* const open_function   = os::module_export( ntdll, "NtOpenFile" );
-		void* const close_function  = os::module_export( ntdll, "NtClose" );
-		if( !create_function || !open_function || !close_function )
-			return false;
-
 		// NtClose first: until it is hooked nothing is tracked, so no close is missed.
-		return detour( g_close, close_function, reinterpret_cast< void* >( &close ) ) &&
-		       detour( g_create, create_function, reinterpret_cast< void* >( &create ) ) &&
-		       detour( g_open, open_function, reinterpret_cast< void* >( &open ) );
+		return hook_export( g_close, ntdll, "NtClose", reinterpret_cast< void* >( &close ) ) &&
+		       hook_export( g_create, ntdll, "NtCreateFile", reinterpret_cast< void* >( &create ) ) &&
+		       hook_export( g_open, ntdll, "NtOpenFile", reinterpret_cast< void* >( &open ) ) &&
+		       hook_export( g_create_event, ntdll, "NtCreateEvent", reinterpret_cast< void* >( &create_event ) ) &&
+		       hook_export( g_create_semaphore, ntdll, "NtCreateSemaphore",
+		                    reinterpret_cast< void* >( &create_semaphore ) ) &&
+		       hook_export( g_create_mutex, ntdll, "NtCreateMutant", reinterpret_cast< void* >( &create_mutex ) );
 	}
 
 	void close_file( std::uintptr_t handle ) {

@@ -540,7 +540,7 @@ asked.
 | `trigger_editor` | R-hud | shows hidden triggers | as above | off in Run mode | practice |
 | `custom_ehm` | R-cmd (`sar_ent_slot_serial` banned), R-pre | sets up EHM | as above | off in Run mode | practice |
 | `route_line` | none settles it | shows more of the way ahead than a ghost does | `test_route_line.cpp`, `tests/game/route_line.cfg` | off in Run mode (maintainer) | practice |
-| `instant_restart` | R-cmd | skips the wait and the load at a level's start | `test_instant_restart.cpp`, `tests/game/instant_restart.ps1` | off in Run mode | practice |
+| `instant_restart` | R-cmd | skips the wait and the load at a level's start | `test_instant_restart.cpp`, `tests/game/instant_restart.ps1` (coop maps too, `-Partner` for a recorded partner) | off in Run mode | practice |
 | `takeover` | R-script, R-cmd | plays a run's demo as the player, then hands over its place, speed and portals | `test_takeover.cpp`, `tests/game/takeover.ps1`, `tests/game/takeover_retry.ps1` | off in Run mode | practice |
 | `recorded_partner` | R-script | drives the other robot from a demo, places it and keeps it from being hurt | `test_partner_*.cpp`, `tests/game/partner_full_runs.ps1` | off in Run mode | practice |
 | `funnel_into_portals` | R-cmd (`sv_player_funnel_into_portals`) | off changes how the player enters a portal | `test_game_options.cpp` ("funnel in challenge mode runs"): the row's lock, the badge and the stamp ("0 off allowed" in a challenge mode run) | on and locked in a fullgame run; a challenge mode run may switch it off (maintainer, #1212) | practice, allowed off in CM runs |

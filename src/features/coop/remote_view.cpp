@@ -122,7 +122,9 @@ namespace p2sr::coop {
 		update( true );
 	}
 
-	void RemoteView::on_level_start( const level_start_event_t& ) {
+	// an instant restart loads no map.
+	void RemoteView::on_level_start( const level_start_event_t& event ) {
+		m_coop_map = cm::coop_map( event.m_map );
 		update( true );
 	}
 

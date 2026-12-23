@@ -77,6 +77,9 @@ namespace p2sr {
 		// again when that changed it. with the row off and nothing held it costs a branch.
 		void frame( sdk::IVEngineClient* engine_client );
 
+		// lays the slots out again: a savestate's load brings back its own layout, made with the row as it was then.
+		void lay_out( sdk::IVEngineClient* engine_client ) const;
+
 		// puts the player's ss_pipsplit back now, before the fix comes out.
 		void release( sdk::IVEngineClient* engine_client );
 

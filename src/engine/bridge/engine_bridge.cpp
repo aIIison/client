@@ -693,7 +693,11 @@ namespace p2sr {
 		// the bridge's own view of the game goes with the savestate.
 		if( done.m_ok && done.m_op == savestate_op_t::save ) {
 			m_online_guest.saved( online, guest, done.m_slot );
-			m_savestate_trackers[ done.m_slot ] = savestate_trackers_t{ m_level, m_cm_timer, m_run_start,
+
+			if( m_start_hold.held( ) )
+				m_run_start.play_rest( );
+
+			m_savestate_trackers[ done.m_slot ] = savestate_trackers_t{ m_level, m_coop_level, m_cm_timer, m_run_start,
 			                                                            m_flags_touched };
 		}
 		else if( done.m_ok ) {
@@ -709,6 +713,7 @@ namespace p2sr {
 
 	void EngineBridge::savestate_loaded( const savestate_trackers_t& trackers ) {
 		m_level         = trackers.m_level;
+		m_coop_level    = trackers.m_coop_level;
 		m_cm_timer      = trackers.m_cm_timer;
 		m_flags_touched = trackers.m_flags_touched;
 		m_run_start.restore( trackers.m_run_start );

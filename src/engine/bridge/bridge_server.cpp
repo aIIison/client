@@ -42,15 +42,16 @@ namespace p2sr {
 		if( void* rules = m_run_start.due( tick ) )
 			m_original_coop_start.load( std::memory_order_acquire )( rules );
 
-		hurry( m_run_start.hurries( tick ) || m_start_hold.hurries( tick ) );
+		// the savestate of a level's start comes before the run's.
+		hurry( m_start_hold.held( ) ? m_start_hold.hurries( tick ) : m_run_start.hurries( tick ) );
 		sample_players( tick );
 
-		if( !m_run_start.waits( ) && !m_start_hold.held( ) )
+		if( !m_start_hold.held( ) )
 			sample_timer( tick );
 	}
 
 	void EngineBridge::sample_timer( std::int32_t tick ) {
-		if( hooked( event_t::cm_timer_start ) )
+		if( hooked( event_t::cm_timer_start ) && !m_run_start.waits( ) )
 			apply_cm_timer(
 			    m_cm_timer.sample( challenge_mode( ), seconds_taken( ), tick, m_server_globals->interval_per_tick ) );
 	}
@@ -216,6 +217,10 @@ namespace p2sr {
 	void EngineBridge::set_run_start( std::int32_t tick ) noexcept {
 		if( m_coop_start.installed( ) )
 			m_run_start.want( tick );
+	}
+
+	std::int32_t EngineBridge::run_start( ) const noexcept {
+		return m_run_start.wanted( );
 	}
 
 	// the values alone, as sv_bonus_challenge's in LevelInit: nothing is said about them, and they are back before

@@ -424,7 +424,8 @@ namespace p2sr {
 
 		// a level's run starts no earlier than this server tick from now on: later than any for until it is known, -1
 		// for when the game says. nothing where the game's start isn't found.
-		void set_run_start( std::int32_t tick ) noexcept;
+		void         set_run_start( std::int32_t tick ) noexcept;
+		std::int32_t run_start( ) const noexcept;
 
 		// and it hasn't started yet, so there is no timer either.
 		bool run_start_waits( ) const noexcept {

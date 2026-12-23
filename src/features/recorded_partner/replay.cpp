@@ -182,15 +182,14 @@ namespace p2sr::recorded_partner {
 		return take_controls( );
 	}
 
-	// the player's commands come from the demo.
+	// the player's commands come from the demo, whatever gave them before.
 	bool Replay::take_controls( ) {
 		if( !m_sources.m_place )
 			return false;
 
-		if( !m_source_set )
-			m_source_set = m_slot >= 0 && m_sources.m_set_source &&
-			               m_sources.m_set_source( m_sources.m_context, m_slot, member_callback< &Replay::command_for >,
-			                                       this );
+		m_source_set = m_slot >= 0 && m_sources.m_set_source &&
+		               m_sources.m_set_source( m_sources.m_context, m_slot, member_callback< &Replay::command_for >,
+		                                       this );
 
 		return m_source_set;
 	}

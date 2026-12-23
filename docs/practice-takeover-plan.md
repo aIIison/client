@@ -1,10 +1,10 @@
 # Instant restarts, takeover and the route line: plan
 
-Plan of 2026-12-23. Built: the route line, a run's points, instant restarts and takeover in single player (issues 1, 3,
-4 and 6; what differs from the plan is under "As built"). The rest comes from reading our code and docs, no game was
-run.
-What isn't proven is marked **guess** or **to check**. p2-practice (by PortalRex) has all three features. It has no
-licence, so it is a reference for behaviour only: its code and text are never copied, and its author can be asked.
+Plan of 2026-12-23. Built: the route line, a run's points, instant restarts in single player and Solo Co-op, and
+takeover in single player (issues 1 and 3 to 6; what differs from the plan is under "As built"). The rest comes from
+reading our code and docs, no game was run. What isn't proven is marked **guess** or **to check**. p2-practice (by
+PortalRex) has all three features. It has no licence, so it is a reference for behaviour only: its code and text are
+never copied, and its author can be asked.
 
 ## Goal
 
@@ -146,8 +146,17 @@ nowhere**; issue 2 measures it, as it lengthens the first restart.
   80 ms, 57 on average, instead of 511 to 578 with a load; right after a savestate of the player's own 111. The first
   restart, which keeps the start, takes 0.55 to 0.67 s, 1.7 where 2.5 s of a lift ride are skipped. The door opens the
   chosen time after the landing to the tick, and a held key counts from the first server tick.
+- **Solo Co-op:** the moment to go is the drop, with a recorded partner and without one. A start is kept for the run
+  start it was seen with (`EngineBridge::run_start`): another partner's run, or the partner switched off, takes a real
+  restart first. From the landing on, what is left of the wait for the partner's run goes at normal speed.
+- **The partner starts its run anew** at each landing, as at a real restart, as the landing is always before the drop:
+  it needs no clock of its own for the hidden slot, so those stay nine.
+- **Measured in Solo Co-op** (the same test, `-Partner`): from the key to the landing 61 to 80 ms, 68 on
+  average, instead of 850 with a load; the partner starts its run on the run's own tick in 20 of 20. With a partner a
+  real restart reaches the drop after 2.9 s, as it hurries through the wait, and one that lands 3 s before it after
+  3.1: a shorter time before the start is what saves time there. Without a partner it is 1.35 s instead of 2.3.
 - **Two hidden slots** after the nine, one of them a takeover's lead-in. A takeover keeps no level start, so at most one
-  is in use. The recorded partner's clocks stay nine until Solo Co-op needs them (step 5).
+  is in use.
 
 **New code:** two hidden slots after the nine (`slot_limit` in `savestates.h` to 11; `slot_mask_t` has 32 bits).
 `RecordedPartner`'s nine clocks (`m_saved`) grow too. The player's commands still take 1 to 9.
@@ -249,7 +258,8 @@ that needs no signature.
 
 - **Single player:** all three, on both OSes from the same code. On Linux savestate loads take 0.24 to 0.4 s in
   WSL; no real computer was measured.
-- **Solo Co-op:** the route line for the robot the player controls at once; instant restart and takeover later (5, 8).
+- **Solo Co-op:** the route line for the robot the player controls at once; instant restarts too. Takeover
+  later (8).
 - **Online coop:** the route line for host and guest. Instant restart for a host only after #1626; no takeover.
 
 **With the recorded partner** the run starts at the run's own server tick, and the wait goes by at 10 times the speed
