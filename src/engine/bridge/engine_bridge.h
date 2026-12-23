@@ -448,8 +448,8 @@ namespace p2sr {
 		// reason, for a coop guest, in the menu or when the fields aren't known.
 		bool map_entities( map_entities_t& entities, const char*& reason ) const;
 
-		// whether a player of the server flies through the walls (the game's noclip), into on; false, with on as it was,
-		// when the server doesn't run here or the field isn't found (docs/re/practice.md).
+		// whether a player of the server flies through the walls (the game's noclip), into on. false, with on as it
+		// was, when the server doesn't run here or the field isn't found (docs/re/practice.md).
 		bool player_noclips( std::int32_t player, bool& on );
 
 		// what may hurt a robot of the server: its m_takedamage, 0 for nothing (docs/re/map_triggers.md, "Chapter

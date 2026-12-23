@@ -453,3 +453,15 @@ moving.
   `b08eb5d7ad3e`), so its lines, and the file `cvarlist log` writes, still stop after 127 characters.
 - **Risks:** a game update that changes the text: the signature misses, that module keeps the stock
   format, and `p2sr_status` says so.
+
+## A hidden command still runs
+
+The old names of renamed commands are registered with `FCVAR_HIDDEN` (`cvar_flag_hidden`): completion leaves them out,
+and binds and scripts that name them keep working (#1771).
+
+- **Dispatcher (Windows):** `engine.dll` (`a9c3aa41…`), `0x10158f70`, found by the references (`0x101592aa`,
+  `0x1015931c`) to its text `Unknown command "%s"\n` (`0x1037ec84`). It refuses a command it found as unknown only
+  for flag 2 (`FCVAR_DEVELOPMENTONLY`) and never tests `0x10` (`FCVAR_HIDDEN`).
+- **Signature:** none, only a flag of our own commands.
+- **Evidence:** `ev_058d29580d52` (pseudocode).
+- **Confidence:** `observed`; not read on Linux.
