@@ -233,67 +233,250 @@ namespace p2sr {
 			device.m_anti_lag     = has_anti_lag && anti_lag.enabled;
 			return device;
 		}
+
+		// the path of DXVK's first adapter: the first discrete GPU, else the first.
+		latency_path_t first_adapter_path( const layer_instance_t& functions, VkInstance instance,
+		                                   PFN_vkEnumeratePhysicalDevices enumerate ) {
+			VkPhysicalDevice devices[ 8 ]{ };
+			std::uint32_t    count = 8;
+			if( enumerate( instance, &count, devices ) < 0 || !count )
+				return latency_path_t::client;
+
+			VkPhysicalDevice chosen = devices[ 0 ];
+			for( std::uint32_t index = 0; index < count && index < 8; ++index ) {
+				alignas( 8 ) unsigned char properties[ 2048 ]{ };
+				functions.m_properties( devices[ index ], properties );
+				if( reinterpret_cast< const VkPhysicalDevicePropertiesHead* >( properties )->deviceType == 2 ) {
+					chosen = devices[ index ];
+					break;
+				}
+			}
+
+			return choose_latency_path( read_device( functions, chosen, true ) ).m_path;
+		}
+
+		// the renderer's device creation with a vendor path's extensions and
+		// feature turned on.
+		struct vendor_request_t {
+			explicit vendor_request_t( const VkDeviceCreateInfo& renderer )
+			    : m_info{ renderer },
+			      m_extensions( renderer.ppEnabledExtensionNames,
+			                    renderer.ppEnabledExtensionNames + renderer.enabledExtensionCount ) {
+			}
+
+			void add( latency_path_t path ) {
+				if( path == latency_path_t::reflex ) {
+					enable( nv_low_latency2_name );
+					enable( khr_present_id_name );
+				} else {
+					enable( amd_anti_lag_name );
+				}
+
+				// the renderer's own feature structure is switched on in place
+				// (DXVK asks for every feature its device has, so on NVIDIA it
+				// already asks for present ids); a missing one goes in front of
+				// the chain.
+				const VkStructureType feature = path == latency_path_t::reflex
+				                                    ? VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR
+				                                    : VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ANTI_LAG_FEATURES_AMD;
+				m_existing                    = reinterpret_cast< VkPhysicalDeviceFlagFeature* >(
+                    const_cast< VkBaseInStructure* >( find_in_chain( m_info.pNext, feature ) ) );
+				if( m_existing ) {
+					m_existing_was      = m_existing->enabled;
+					m_existing->enabled = VK_TRUE;
+				} else {
+					m_added      = { feature, const_cast< void* >( m_info.pNext ), VK_TRUE };
+					m_info.pNext = &m_added;
+				}
+
+				m_info.enabledExtensionCount   = static_cast< std::uint32_t >( m_extensions.size( ) );
+				m_info.ppEnabledExtensionNames = m_extensions.data( );
+			}
+
+			// the renderer's own structure as it was.
+			void restore( ) noexcept {
+				if( m_existing )
+					m_existing->enabled = m_existing_was;
+			}
+
+			VkDeviceCreateInfo m_info;
+
+		private:
+			void enable( const char* name ) {
+				if( !enables_extension( m_info, name ) )
+					m_extensions.push_back( name );
+			}
+
+			std::vector< const char* >   m_extensions;
+			VkPhysicalDeviceFlagFeature  m_added{ };
+			VkPhysicalDeviceFlagFeature* m_existing{ };
+			VkBool32                     m_existing_was{ };
+		};
+
+		// null when every slot is taken; call under the layer's mutex.
+		layer_device_t* free_device_slot( ) noexcept {
+			for( layer_device_t& slot : g_devices ) {
+				if( !slot.m_key.load( std::memory_order_relaxed ) )
+					return &slot;
+			}
+
+			return nullptr;
+		}
+
+		// a slot as a new device starts: the next layer's functions, no
+		// swapchain and no present ids yet.
+		void start_device( layer_device_t& own, VkDevice device, PFN_vkGetDeviceProcAddr next ) noexcept {
+			own.m_device            = device;
+			own.m_next              = next;
+			own.m_destroy           = device_function< PFN_vkDestroyDevice >( own, "vkDestroyDevice" );
+			own.m_create_swapchain  = device_function< PFN_vkCreateSwapchainKHR >( own, "vkCreateSwapchainKHR" );
+			own.m_destroy_swapchain = device_function< PFN_vkDestroySwapchainKHR >( own, "vkDestroySwapchainKHR" );
+			own.m_present           = device_function< PFN_vkQueuePresentKHR >( own, "vkQueuePresentKHR" );
+			own.m_wait_for_present  = device_function< PFN_vkWaitForPresentKHR >( own, "vkWaitForPresentKHR" );
+			own.m_destroy_semaphore = device_function< PFN_vkDestroySemaphore >( own, "vkDestroySemaphore" );
+			own.m_wait_semaphores   = device_function< PFN_vkWaitSemaphores >( own, "vkWaitSemaphores" );
+			own.m_set_sleep_mode    = device_function< PFN_vkSetLatencySleepModeNV >( own, "vkSetLatencySleepModeNV" );
+			own.m_latency_sleep     = device_function< PFN_vkLatencySleepNV >( own, "vkLatencySleepNV" );
+			own.m_set_marker        = device_function< PFN_vkSetLatencyMarkerNV >( own, "vkSetLatencyMarkerNV" );
+			own.m_get_timings       = device_function< PFN_vkGetLatencyTimingsNV >( own, "vkGetLatencyTimingsNV" );
+			own.m_anti_lag          = device_function< PFN_vkAntiLagUpdateAMD >( own, "vkAntiLagUpdateAMD" );
+			own.m_semaphore         = 0;
+			own.m_sleep_value       = 0;
+			own.m_last_id.store( 0, std::memory_order_relaxed );
+			own.m_swapchain.store( 0, std::memory_order_relaxed );
+			for( std::size_t index = 0; index < layer_device_t::id_slots; ++index ) {
+				own.m_dxvk_ids[ index ].store( 0, std::memory_order_relaxed );
+				own.m_own_ids[ index ].store( 0, std::memory_order_relaxed );
+			}
+		}
+
+		// the chosen path when the driver has what it runs on, or the client's
+		// and why. Reflex's sleep signals a timeline semaphore of the layer's own.
+		latency_choice_t ready_path( layer_device_t& own, latency_choice_t choice ) noexcept {
+			if( choice.m_path == latency_path_t::reflex ) {
+				const auto create_semaphore = device_function< PFN_vkCreateSemaphore >( own, "vkCreateSemaphore" );
+				VkSemaphoreTypeCreateInfo timeline{ VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO, nullptr,
+				                                    VK_SEMAPHORE_TYPE_TIMELINE, 0 };
+				VkSemaphoreCreateInfo     semaphore{ VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO, &timeline, 0 };
+				if( !own.m_set_sleep_mode || !own.m_latency_sleep || !own.m_set_marker || !own.m_wait_semaphores ||
+				    !own.m_destroy_semaphore || !create_semaphore )
+					choice = { latency_path_t::client, "the NVIDIA driver lacks a Reflex function" };
+				else if( create_semaphore( own.m_device, &semaphore, nullptr, &own.m_semaphore ) != VK_SUCCESS )
+					choice = { latency_path_t::client, "Reflex's semaphore couldn't be made" };
+			} else if( choice.m_path == latency_path_t::anti_lag && !own.m_anti_lag ) {
+				choice = { latency_path_t::client, "the AMD driver lacks vkAntiLagUpdateAMD" };
+			}
+
+			return choice;
+		}
+
+		// the display times need present ids and their wait: DXVK turns both
+		// on where the driver has them (it waits for its own FIFO presents).
+		bool waits_for_presents( const VkDeviceCreateInfo& made ) noexcept {
+			const auto feature_on = [ & ]( VkStructureType type ) {
+				const auto* feature =
+				    reinterpret_cast< const VkPhysicalDeviceFlagFeature* >( find_in_chain( made.pNext, type ) );
+				return feature && feature->enabled;
+			};
+			return enables_extension( made, khr_present_id_name ) && enables_extension( made, khr_present_wait_name ) &&
+			       feature_on( VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR ) &&
+			       feature_on( VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_WAIT_FEATURES_KHR );
+		}
+
+		// a window with mat_vsync on: FIFO, where the swapchain may switch to
+		// it. DXVK names the mode of each present (it asks for immediate
+		// presents in a window); the layer swaps it for this present only, or
+		// adds one. lives until the present returns.
+		struct window_vsync_t {
+			window_vsync_t( const VkPresentInfoKHR& present, VkPresentInfoKHR& changed ) noexcept
+			    : m_changed{ changed },
+			      m_chained{ reinterpret_cast< VkSwapchainPresentModeInfoKHR* >( const_cast< VkBaseInStructure* >(
+			          find_in_chain( present.pNext, VK_STRUCTURE_TYPE_SWAPCHAIN_PRESENT_MODE_INFO_KHR ) ) ) } {
+			}
+
+			void apply( layer_device_t& device, bool vsync ) noexcept {
+				std::int32_t mode = device.m_base_mode.load( std::memory_order_relaxed );
+				if( m_chained && m_chained->swapchainCount == 1 && m_chained->pPresentModes )
+					mode = m_chained->pPresentModes[ 0 ];
+
+				if( vsync && ( device.m_modes.load( std::memory_order_relaxed ) & mode_bit( fifo ) ) &&
+				    mode != VK_PRESENT_MODE_FIFO_KHR && mode != VK_PRESENT_MODE_FIFO_RELAXED_KHR ) {
+					if( !m_chained ) {
+						m_added = { VK_STRUCTURE_TYPE_SWAPCHAIN_PRESENT_MODE_INFO_KHR, m_changed.pNext, 1, &fifo };
+						m_changed.pNext = &m_added;
+						mode            = fifo;
+					} else if( m_chained->swapchainCount == 1 ) {
+						m_restore                = m_chained->pPresentModes;
+						m_chained->pPresentModes = &fifo;
+						mode                     = fifo;
+					}
+				}
+				device.m_last_mode.store( mode, std::memory_order_relaxed );
+			}
+
+			// DXVK's own structure as it was.
+			void restore( ) noexcept {
+				if( m_restore )
+					m_chained->pPresentModes = m_restore;
+			}
+
+		private:
+			static constexpr VkPresentModeKHR fifo{ VK_PRESENT_MODE_FIFO_KHR };
+
+			VkPresentInfoKHR&              m_changed;
+			VkSwapchainPresentModeInfoKHR* m_chained;
+			VkSwapchainPresentModeInfoKHR  m_added{ };
+			const VkPresentModeKHR*        m_restore{ };
+		};
 	}
 
 	VulkanLayer& vulkan_layer( ) noexcept {
 		return g_layer;
 	}
 
+	// a thread of its own: loading the Vulkan driver takes a moment, and
+	// nothing waits for the answer but the setting's list.
 	void VulkanLayer::start_probe( ) noexcept {
-		// a thread of its own: loading the Vulkan driver takes a moment, and
-		// nothing waits for the answer but the setting's list.
-		std::thread( [] {
-			latency_path_t found   = latency_path_t::client;
-			void*          library = os::load_library( "vulkan-1.dll" );
-			if( !library )
-				library = os::load_library( "libvulkan.so.1" );
-			const auto loader = library ? reinterpret_cast< PFN_vkGetInstanceProcAddr >(
-			                                  os::library_symbol( library, "vkGetInstanceProcAddr" ) )
-			                            : nullptr;
-			const auto create =
-			    loader ? reinterpret_cast< PFN_vkCreateInstance >( loader( nullptr, "vkCreateInstance" ) ) : nullptr;
-			// Vulkan 1.3, as DXVK asks for: timeline semaphores are core there.
-			const VkApplicationInfo    application{ VK_STRUCTURE_TYPE_APPLICATION_INFO, nullptr, "p2sr", 1, "p2sr", 1,
-                                                 ( 1u << 22 ) | ( 3u << 12 ) };
-			const VkInstanceCreateInfo info{
-			    VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO, nullptr, 0, &application, 0, nullptr, 0, nullptr };
-			VkInstance instance{ };
-			if( create && create( &info, nullptr, &instance ) == VK_SUCCESS && instance ) {
-				layer_instance_t functions;
-				functions.m_destroy =
-				    reinterpret_cast< PFN_vkDestroyInstance >( loader( instance, "vkDestroyInstance" ) );
-				functions.m_extensions = reinterpret_cast< PFN_vkEnumerateDeviceExtensionProperties >(
-				    loader( instance, "vkEnumerateDeviceExtensionProperties" ) );
-				functions.m_properties = reinterpret_cast< PFN_vkGetPhysicalDeviceProperties >(
-				    loader( instance, "vkGetPhysicalDeviceProperties" ) );
-				functions.m_features = reinterpret_cast< PFN_vkGetPhysicalDeviceFeatures2 >(
-				    loader( instance, "vkGetPhysicalDeviceFeatures2" ) );
-				const auto enumerate = reinterpret_cast< PFN_vkEnumeratePhysicalDevices >(
-				    loader( instance, "vkEnumeratePhysicalDevices" ) );
+		std::thread( [] { g_layer.probe( ); } ).detach( );
+	}
 
-				// DXVK's first adapter: the first discrete GPU, else the first.
-				VkPhysicalDevice devices[ 8 ]{ };
-				std::uint32_t    count = 8;
-				if( enumerate && functions.m_properties && enumerate( instance, &count, devices ) >= 0 && count ) {
-					VkPhysicalDevice chosen = devices[ 0 ];
-					for( std::uint32_t index = 0; index < count && index < 8; ++index ) {
-						alignas( 8 ) unsigned char properties[ 2048 ]{ };
-						functions.m_properties( devices[ index ], properties );
-						if( reinterpret_cast< const VkPhysicalDevicePropertiesHead* >( properties )->deviceType == 2 ) {
-							chosen = devices[ index ];
-							break;
-						}
-					}
-					found = choose_latency_path( read_device( functions, chosen, true ) ).m_path;
-				}
-				if( functions.m_destroy )
-					functions.m_destroy( instance, nullptr );
-			}
-			if( library )
-				os::free_library( library );
-			g_layer.m_probed.store( found, std::memory_order_relaxed );
-			g_layer.m_probe_done.store( true, std::memory_order_release );
-		} ).detach( );
+	void VulkanLayer::probe( ) noexcept {
+		latency_path_t found   = latency_path_t::client;
+		void*          library = os::load_library( "vulkan-1.dll" );
+		if( !library )
+			library = os::load_library( "libvulkan.so.1" );
+		const auto loader = library ? reinterpret_cast< PFN_vkGetInstanceProcAddr >(
+		                                  os::library_symbol( library, "vkGetInstanceProcAddr" ) )
+		                            : nullptr;
+		const auto create = loader ? reinterpret_cast< PFN_vkCreateInstance >( loader( nullptr, "vkCreateInstance" ) )
+		                           : nullptr;
+		// Vulkan 1.3, as DXVK asks for: timeline semaphores are core there.
+		const VkApplicationInfo    application{ VK_STRUCTURE_TYPE_APPLICATION_INFO, nullptr, "p2sr", 1, "p2sr", 1,
+                                             ( 1u << 22 ) | ( 3u << 12 ) };
+		const VkInstanceCreateInfo info{
+		    VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO, nullptr, 0, &application, 0, nullptr, 0, nullptr };
+		VkInstance instance{ };
+		if( create && create( &info, nullptr, &instance ) == VK_SUCCESS && instance ) {
+			layer_instance_t functions;
+			functions.m_destroy = reinterpret_cast< PFN_vkDestroyInstance >( loader( instance, "vkDestroyInstance" ) );
+			functions.m_extensions = reinterpret_cast< PFN_vkEnumerateDeviceExtensionProperties >(
+			    loader( instance, "vkEnumerateDeviceExtensionProperties" ) );
+			functions.m_properties = reinterpret_cast< PFN_vkGetPhysicalDeviceProperties >(
+			    loader( instance, "vkGetPhysicalDeviceProperties" ) );
+			functions.m_features = reinterpret_cast< PFN_vkGetPhysicalDeviceFeatures2 >(
+			    loader( instance, "vkGetPhysicalDeviceFeatures2" ) );
+			const auto enumerate =
+			    reinterpret_cast< PFN_vkEnumeratePhysicalDevices >( loader( instance, "vkEnumeratePhysicalDevices" ) );
+
+			if( enumerate && functions.m_properties )
+				found = first_adapter_path( functions, instance, enumerate );
+			if( functions.m_destroy )
+				functions.m_destroy( instance, nullptr );
+		}
+		if( library )
+			os::free_library( library );
+		m_probed.store( found, std::memory_order_relaxed );
+		m_probe_done.store( true, std::memory_order_release );
 	}
 
 	bool VulkanLayer::place_under( std::uintptr_t renderer ) noexcept {
@@ -487,52 +670,16 @@ namespace p2sr {
 		// say: the rows switch the per-frame mode live.
 		const latency_path_t offers = choice.m_path;
 
-		std::vector< const char* > extensions( create_info->ppEnabledExtensionNames,
-		                                       create_info->ppEnabledExtensionNames +
-		                                           create_info->enabledExtensionCount );
-		const auto                 enable = [ & ]( const char* name ) {
-            if( !enables_extension( *create_info, name ) )
-                extensions.push_back( name );
-		};
+		vendor_request_t request{ *create_info };
+		if( choice.m_path != latency_path_t::client )
+			request.add( choice.m_path );
 
-		// the renderer's own feature structure is switched on in place (DXVK
-		// asks for every feature its device has, so on NVIDIA it already
-		// asks for present ids); a missing one goes in front of the chain.
-		VkPhysicalDeviceFlagFeature  added{ };
-		VkPhysicalDeviceFlagFeature* existing{ };
-		VkBool32                     existing_was{ };
-		VkDeviceCreateInfo           changed = *create_info;
-		if( choice.m_path != latency_path_t::client ) {
-			const VkStructureType feature = choice.m_path == latency_path_t::reflex
-			                                    ? VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR
-			                                    : VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ANTI_LAG_FEATURES_AMD;
-			if( choice.m_path == latency_path_t::reflex ) {
-				enable( nv_low_latency2_name );
-				enable( khr_present_id_name );
-			} else {
-				enable( amd_anti_lag_name );
-			}
-
-			existing = reinterpret_cast< VkPhysicalDeviceFlagFeature* >(
-			    const_cast< VkBaseInStructure* >( find_in_chain( create_info->pNext, feature ) ) );
-			if( existing ) {
-				existing_was      = existing->enabled;
-				existing->enabled = VK_TRUE;
-			} else {
-				added         = { feature, const_cast< void* >( create_info->pNext ), VK_TRUE };
-				changed.pNext = &added;
-			}
-			changed.enabledExtensionCount   = static_cast< std::uint32_t >( extensions.size( ) );
-			changed.ppEnabledExtensionNames = extensions.data( );
-		}
-
-		const VkDeviceCreateInfo* made   = &changed;
-		VkResult                  result = create( physical, &changed, allocator, device );
+		const VkDeviceCreateInfo* made   = &request.m_info;
+		VkResult                  result = create( physical, &request.m_info, allocator, device );
 		if( result != VK_SUCCESS && choice.m_path != latency_path_t::client ) {
 			// the driver refused what was added: the renderer's own request,
 			// through the same link again.
-			if( existing )
-				existing->enabled = existing_was;
+			request.restore( );
 			if( link )
 				const_cast< VkLayerDeviceCreateInfo* >( chain )->u.pLayerInfo = link->pNext;
 			choice = { latency_path_t::client, "the driver refused the low-latency extension at device creation" };
@@ -546,13 +693,7 @@ namespace p2sr {
 		// a call below fails, so its present ids stay in step.
 		const latency_path_t  made_for = choice.m_path;
 		const std::lock_guard lock{ g_layer.m_mutex };
-		layer_device_t*       own{ };
-		for( layer_device_t& slot : g_devices ) {
-			if( !slot.m_key.load( std::memory_order_relaxed ) ) {
-				own = &slot;
-				break;
-			}
-		}
+		layer_device_t* const own = free_device_slot( );
 		if( !own ) {
 			// it can't be followed, so its functions can't be forwarded
 			// either: the renderer's own request would have worked, but a
@@ -562,55 +703,9 @@ namespace p2sr {
 			return VK_ERROR_INITIALIZATION_FAILED;
 		}
 
-		own->m_device            = *device;
-		own->m_next              = next_device;
-		own->m_destroy           = device_function< PFN_vkDestroyDevice >( *own, "vkDestroyDevice" );
-		own->m_create_swapchain  = device_function< PFN_vkCreateSwapchainKHR >( *own, "vkCreateSwapchainKHR" );
-		own->m_destroy_swapchain = device_function< PFN_vkDestroySwapchainKHR >( *own, "vkDestroySwapchainKHR" );
-		own->m_present           = device_function< PFN_vkQueuePresentKHR >( *own, "vkQueuePresentKHR" );
-		own->m_wait_for_present  = device_function< PFN_vkWaitForPresentKHR >( *own, "vkWaitForPresentKHR" );
-		own->m_destroy_semaphore = device_function< PFN_vkDestroySemaphore >( *own, "vkDestroySemaphore" );
-		own->m_wait_semaphores   = device_function< PFN_vkWaitSemaphores >( *own, "vkWaitSemaphores" );
-		own->m_set_sleep_mode    = device_function< PFN_vkSetLatencySleepModeNV >( *own, "vkSetLatencySleepModeNV" );
-		own->m_latency_sleep     = device_function< PFN_vkLatencySleepNV >( *own, "vkLatencySleepNV" );
-		own->m_set_marker        = device_function< PFN_vkSetLatencyMarkerNV >( *own, "vkSetLatencyMarkerNV" );
-		own->m_get_timings       = device_function< PFN_vkGetLatencyTimingsNV >( *own, "vkGetLatencyTimingsNV" );
-		own->m_anti_lag          = device_function< PFN_vkAntiLagUpdateAMD >( *own, "vkAntiLagUpdateAMD" );
-		own->m_semaphore         = 0;
-		own->m_sleep_value       = 0;
-		own->m_last_id.store( 0, std::memory_order_relaxed );
-		own->m_swapchain.store( 0, std::memory_order_relaxed );
-		for( std::size_t index = 0; index < layer_device_t::id_slots; ++index ) {
-			own->m_dxvk_ids[ index ].store( 0, std::memory_order_relaxed );
-			own->m_own_ids[ index ].store( 0, std::memory_order_relaxed );
-		}
-
-		// Reflex's sleep signals a timeline semaphore of the layer's own.
-		if( choice.m_path == latency_path_t::reflex ) {
-			const auto create_semaphore = device_function< PFN_vkCreateSemaphore >( *own, "vkCreateSemaphore" );
-			VkSemaphoreTypeCreateInfo timeline{ VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO, nullptr,
-			                                    VK_SEMAPHORE_TYPE_TIMELINE, 0 };
-			VkSemaphoreCreateInfo     semaphore{ VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO, &timeline, 0 };
-			if( !own->m_set_sleep_mode || !own->m_latency_sleep || !own->m_set_marker || !own->m_wait_semaphores ||
-			    !own->m_destroy_semaphore || !create_semaphore )
-				choice = { latency_path_t::client, "the NVIDIA driver lacks a Reflex function" };
-			else if( create_semaphore( *device, &semaphore, nullptr, &own->m_semaphore ) != VK_SUCCESS )
-				choice = { latency_path_t::client, "Reflex's semaphore couldn't be made" };
-		} else if( choice.m_path == latency_path_t::anti_lag && !own->m_anti_lag ) {
-			choice = { latency_path_t::client, "the AMD driver lacks vkAntiLagUpdateAMD" };
-		}
-
-		// the display times need present ids and their wait: DXVK turns both
-		// on where the driver has them (it waits for its own FIFO presents).
-		const auto feature_on = [ & ]( VkStructureType type ) {
-			const auto* feature =
-			    reinterpret_cast< const VkPhysicalDeviceFlagFeature* >( find_in_chain( made->pNext, type ) );
-			return feature && feature->enabled;
-		};
-		own->m_present_wait = enables_extension( *made, khr_present_id_name ) &&
-		                      enables_extension( *made, khr_present_wait_name ) &&
-		                      feature_on( VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR ) &&
-		                      feature_on( VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_WAIT_FEATURES_KHR );
+		start_device( *own, *device, next_device );
+		choice              = ready_path( *own, choice );
+		own->m_present_wait = waits_for_presents( *made );
 		own->m_modes.store( 0, std::memory_order_relaxed );
 		own->m_base_mode.store( -1, std::memory_order_relaxed );
 		own->m_last_mode.store( -1, std::memory_order_relaxed );
@@ -719,41 +814,11 @@ namespace p2sr {
 		const std::uint64_t   frame   = handed.m_frame;
 		VkPresentInfoKHR      changed = *present;
 
-		// a window with mat_vsync on: FIFO, where the swapchain may
-		// switch to it. DXVK names the mode of each present (it asks for
-		// immediate presents in a window); the layer swaps it for this
-		// present only, or adds one.
-		auto* const chained_mode = reinterpret_cast< VkSwapchainPresentModeInfoKHR* >( const_cast< VkBaseInStructure* >(
-		    find_in_chain( present->pNext, VK_STRUCTURE_TYPE_SWAPCHAIN_PRESENT_MODE_INFO_KHR ) ) );
-		const VkPresentModeKHR*           restore_modes = nullptr;
-		static constexpr VkPresentModeKHR fifo{ VK_PRESENT_MODE_FIFO_KHR };
-		VkSwapchainPresentModeInfoKHR     added_mode{ };
-		std::int32_t                      mode = own->m_base_mode.load( std::memory_order_relaxed );
-		if( chained_mode && chained_mode->swapchainCount == 1 && chained_mode->pPresentModes )
-			mode = chained_mode->pPresentModes[ 0 ];
-		if( g_layer.m_window_vsync.load( std::memory_order_relaxed ) &&
-		    ( own->m_modes.load( std::memory_order_relaxed ) & mode_bit( fifo ) ) && mode != VK_PRESENT_MODE_FIFO_KHR &&
-		    mode != VK_PRESENT_MODE_FIFO_RELAXED_KHR ) {
-			if( !chained_mode ) {
-				added_mode    = { VK_STRUCTURE_TYPE_SWAPCHAIN_PRESENT_MODE_INFO_KHR, changed.pNext, 1, &fifo };
-				changed.pNext = &added_mode;
-				mode          = fifo;
-			} else if( chained_mode->swapchainCount == 1 ) {
-				restore_modes               = chained_mode->pPresentModes;
-				chained_mode->pPresentModes = &fifo;
-				mode                        = fifo;
-			}
-		}
-		own->m_last_mode.store( mode, std::memory_order_relaxed );
+		window_vsync_t window_vsync{ *present, changed };
+		window_vsync.apply( *own, g_layer.m_window_vsync.load( std::memory_order_relaxed ) );
 
-		if( own->m_made_for == latency_path_t::anti_lag && frame &&
-		    own->m_path.load( std::memory_order_relaxed ) == latency_path_t::anti_lag &&
-		    g_layer.m_low_latency.load( std::memory_order_relaxed ) ) {
-			VkAntiLagPresentationInfoAMD stage{ VK_STRUCTURE_TYPE_ANTI_LAG_PRESENTATION_INFO_AMD, nullptr,
-			                                    VK_ANTI_LAG_STAGE_PRESENT_AMD, frame };
-			VkAntiLagDataAMD data{ VK_STRUCTURE_TYPE_ANTI_LAG_DATA_AMD, nullptr, VK_ANTI_LAG_MODE_ON_AMD, 0, &stage };
-			own->m_anti_lag( own->m_device, &data );
-		}
+		if( own->m_made_for == latency_path_t::anti_lag && frame )
+			g_layer.anti_lag_present( *own, frame );
 
 		// the present id the driver sees, for the display time: DXVK's own,
 		// or for Reflex the frame's, which the frame's markers carry. DXVK
@@ -788,11 +853,21 @@ namespace p2sr {
 		const VkResult result = own->m_present( queue, &changed );
 		if( restore_ids )
 			chained_id->pPresentIds = restore_ids;
-		if( restore_modes )
-			chained_mode->pPresentModes = restore_modes;
+		window_vsync.restore( );
 		if( handed.m_traced && id && result >= 0 && own->m_present_wait )
 			g_layer.queue_display_wait( *own, present->pSwapchains[ 0 ], id, handed.m_traced );
 		return result;
+	}
+
+	void VulkanLayer::anti_lag_present( layer_device_t& device, std::uint64_t frame ) noexcept {
+		if( device.m_path.load( std::memory_order_relaxed ) != latency_path_t::anti_lag ||
+		    !m_low_latency.load( std::memory_order_relaxed ) )
+			return;
+
+		VkAntiLagPresentationInfoAMD stage{ VK_STRUCTURE_TYPE_ANTI_LAG_PRESENTATION_INFO_AMD, nullptr,
+		                                    VK_ANTI_LAG_STAGE_PRESENT_AMD, frame };
+		VkAntiLagDataAMD data{ VK_STRUCTURE_TYPE_ANTI_LAG_DATA_AMD, nullptr, VK_ANTI_LAG_MODE_ON_AMD, 0, &stage };
+		device.m_anti_lag( device.m_device, &data );
 	}
 
 	VkResult P2SR_STDCALL VulkanLayer::WaitForPresentKHR( VkDevice device, VkSwapchainKHR swapchain,
