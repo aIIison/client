@@ -5,15 +5,14 @@
 #include "text.h"
 
 #include <algorithm>
+#include <cctype>
 
 namespace p2sr::settings {
 	namespace {
-		constexpr std::int32_t backquote{ 57 };
-
 		// clang-format off
 		// the engine's codes of a US keyboard's keys, in the order of os::typing_places.
 		constexpr std::uint8_t us_codes[]{
-		    backquote, 2, 3, 4, 5, 6, 7, 8, 9, 10, 1, 62, 63,  // ` 1 to =
+		    57, 2, 3, 4, 5, 6, 7, 8, 9, 10, 1, 62, 63,  // ` 1 to =
 		    27, 33, 15, 28, 30, 35, 31, 19, 25, 26, 53, 54, 61,  // Q to backslash
 		    11, 29, 14, 16, 17, 18, 20, 21, 22, 55, 56,          // A to '
 		    0, 36, 34, 13, 32, 12, 24, 23, 58, 59, 60,           // no key, then Z to /
@@ -25,20 +24,20 @@ namespace p2sr::settings {
 		constexpr std::int32_t last_letter{ 36 };
 		constexpr std::int32_t semicolon{ 55 };
 
+		// key_display_name would ask this keyboard, which isn't made yet.
 		std::vector< keyboard_key_t > us_keyboard( ) {
 			std::vector< keyboard_key_t > keys;
 
 			for( const std::uint8_t code : us_codes ) {
 				keyboard_key_t key{ };
-				key.m_code      = code;
-				key.m_backquote = code == backquote;
+				key.m_code    = code;
+				key.m_ui_code = code;
 
-				if( code == semicolon )
-					copy_text( key.m_label, ";" );
-				else if( code > last_letter )
-					copy_text( key.m_label, engine_key_name( code ) );
-				else if( code != key_none )
-					copy_text( key.m_label, key_display_name( code ) );
+				// the engine's name, a letter as a capital.
+				if( code != key_none )
+					copy_text( key.m_label, code == semicolon ? ";" : engine_key_name( code ) );
+				if( code <= last_letter )
+					key.m_label[ 0 ] = static_cast< char >( std::toupper( key.m_label[ 0 ] ) );
 
 				keys.push_back( key );
 			}
@@ -85,8 +84,8 @@ namespace p2sr::settings {
 		for( std::size_t index = 0; index < count; ++index ) {
 			keyboard_key_t& key = now.m_keys[ index ];
 
-			key.m_code      = us_code( keys[ index ].m_game_place );
-			key.m_backquote = keys[ index ].m_backquote;
+			key.m_code    = us_code( keys[ index ].m_game_place );
+			key.m_ui_code = us_code( keys[ index ].m_ui_place );
 			copy_text( key.m_label, keys[ index ].m_label );
 		}
 	}
@@ -112,18 +111,14 @@ namespace p2sr::settings {
 	}
 
 	std::int32_t typed_key( std::int32_t code ) noexcept {
-		if( code != backquote )
+		if( code == key_none )
 			return code;
 
-		std::int32_t typed{ code };
-
 		for( const keyboard_key_t& key : keyboard( ) ) {
-			if( key.m_code == backquote )
-				return backquote;
-			if( key.m_backquote && key.m_code != key_none )
-				typed = key.m_code;
+			if( key.m_ui_code == code && key.m_code != key_none )
+				return key.m_code;
 		}
 
-		return typed;
+		return code;
 	}
 }

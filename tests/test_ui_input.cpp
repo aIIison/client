@@ -2,6 +2,7 @@
 #include "elements/commit_field.h"
 #include "elements/find_field.h"
 #include "elements/number_steps.h"
+#include "keyboard_layout_sdl.h"
 #include "screen_input.h"
 
 #include "tests.h"
@@ -28,6 +29,9 @@ namespace p2sr::tests {
 			       rml_key( os::key_t::page_up ) == Rml::Input::KI_PRIOR &&
 			       rml_key( os::key_t::unknown ) == Rml::Input::KI_UNKNOWN;
 		}
+
+		// a key is what it types then.
+		constexpr os::sdl_layout_t no_layout{ };
 
 		// an SDL_Event's bytes: type at 0, window id at 8, then fields at
 		// their SDL2 offsets.
@@ -63,24 +67,26 @@ namespace p2sr::tests {
 			sdl_event_t key( 0x300, 3 );
 			key.set< std::int32_t >( 20, 'q' ).set< std::uint16_t >( 24, 0x0081 );
 
-			if( os::decode_sdl_event( key.m_bytes, 3, events, 8 ) != 1 ||
+			if( os::decode_sdl_event( key.m_bytes, 3, no_layout, events, 8 ) != 1 ||
 			    events[ 0 ].m_kind != os::input_kind_t::key_down || events[ 0 ].m_key != os::key_t::q ||
 			    events[ 0 ].m_modifiers != ( os::modifier_shift | os::modifier_control ) )
 				return false;
 
 			// another window's event is ignored; window 0 takes any.
-			if( os::decode_sdl_event( key.m_bytes, 4, events, 8 ) != 0 ||
-			    os::decode_sdl_event( key.m_bytes, 0, events, 8 ) != 1 )
+			if( os::decode_sdl_event( key.m_bytes, 4, no_layout, events, 8 ) != 0 ||
+			    os::decode_sdl_event( key.m_bytes, 0, no_layout, events, 8 ) != 1 )
 				return false;
 
 			// a French keyboard's row of digits: "&" for 1, and "\xE0" for 0.
 			key.set< std::int32_t >( 16, 30 ).set< std::int32_t >( 20, '&' );
-			if( os::decode_sdl_event( key.m_bytes, 3, events, 8 ) != 1 || events[ 0 ].m_key != os::key_t::digit_1 )
+			if( os::decode_sdl_event( key.m_bytes, 3, no_layout, events, 8 ) != 1 ||
+			    events[ 0 ].m_key != os::key_t::digit_1 )
 				return false;
 
 			key.set< std::int32_t >( 16, 39 ).set< std::int32_t >( 20, 0xE0 );
 
-			return os::decode_sdl_event( key.m_bytes, 3, events, 8 ) == 1 && events[ 0 ].m_key == os::key_t::digit_0;
+			return os::decode_sdl_event( key.m_bytes, 3, no_layout, events, 8 ) == 1 &&
+			       events[ 0 ].m_key == os::key_t::digit_0;
 		}
 
 		bool sdl_buttons_decode( ) {
@@ -90,7 +96,7 @@ namespace p2sr::tests {
 			sdl_event_t click( 0x401, 3 );
 			click.set< std::uint8_t >( 16, 3 ).set< std::int32_t >( 20, 12 ).set< std::int32_t >( 24, 34 );
 
-			if( os::decode_sdl_event( click.m_bytes, 3, events, 8 ) != 1 ||
+			if( os::decode_sdl_event( click.m_bytes, 3, no_layout, events, 8 ) != 1 ||
 			    events[ 0 ].m_kind != os::input_kind_t::mouse_down || events[ 0 ].m_button != 1 ||
 			    events[ 0 ].m_x != 12 || events[ 0 ].m_y != 34 )
 				return false;
@@ -99,26 +105,26 @@ namespace p2sr::tests {
 			sdl_event_t side( 0x402, 3 );
 			side.set< std::uint8_t >( 16, 5 );
 
-			if( os::decode_sdl_event( side.m_bytes, 3, events, 8 ) != 1 ||
+			if( os::decode_sdl_event( side.m_bytes, 3, no_layout, events, 8 ) != 1 ||
 			    events[ 0 ].m_kind != os::input_kind_t::mouse_up || events[ 0 ].m_button != 4 )
 				return false;
 
 			// and SDL's 4 is button 3.
 			side.set< std::uint8_t >( 16, 4 );
 
-			if( os::decode_sdl_event( side.m_bytes, 3, events, 8 ) != 1 || events[ 0 ].m_button != 3 )
+			if( os::decode_sdl_event( side.m_bytes, 3, no_layout, events, 8 ) != 1 || events[ 0 ].m_button != 3 )
 				return false;
 
 			// the middle button.
 			side.set< std::uint8_t >( 16, 2 );
 
-			if( os::decode_sdl_event( side.m_bytes, 3, events, 8 ) != 1 || events[ 0 ].m_button != 2 )
+			if( os::decode_sdl_event( side.m_bytes, 3, no_layout, events, 8 ) != 1 || events[ 0 ].m_button != 2 )
 				return false;
 
 			// a sixth button is dropped.
 			side.set< std::uint8_t >( 16, 6 );
 
-			if( os::decode_sdl_event( side.m_bytes, 3, events, 8 ) != 0 )
+			if( os::decode_sdl_event( side.m_bytes, 3, no_layout, events, 8 ) != 0 )
 				return false;
 
 			return true;
@@ -134,7 +140,7 @@ namespace p2sr::tests {
 			sdl_event_t wheel( 0x403, 3 );
 			wheel.set< std::int32_t >( 20, 2 ).set< std::uint32_t >( 24, 1 );
 
-			if( os::decode_sdl_event( wheel.m_bytes, 3, events, 8 ) != 1 || events[ 0 ].m_wheel != -2.0f )
+			if( os::decode_sdl_event( wheel.m_bytes, 3, no_layout, events, 8 ) != 1 || events[ 0 ].m_wheel != -2.0f )
 				return false;
 
 			// 'a', U+00E9 and U+20AC in UTF-8 give three code points.
@@ -142,7 +148,7 @@ namespace p2sr::tests {
 			const char  typed[]{ "a\xC3\xA9\xE2\x82\xAC" };
 			std::memcpy( text.m_bytes + 12, typed, sizeof( typed ) );
 
-			if( os::decode_sdl_event( text.m_bytes, 3, events, 8 ) != 3 || events[ 0 ].m_character != 'a' ||
+			if( os::decode_sdl_event( text.m_bytes, 3, no_layout, events, 8 ) != 3 || events[ 0 ].m_character != 'a' ||
 			    events[ 1 ].m_character != 0xE9 || events[ 2 ].m_character != 0x20AC )
 				return false;
 
@@ -153,11 +159,11 @@ namespace p2sr::tests {
 			moved.set< std::uint8_t >( 12, 4 );
 			const sdl_event_t other( 0x700, 3 );
 
-			return os::decode_sdl_event( focus.m_bytes, 3, events, 8 ) == 1 &&
+			return os::decode_sdl_event( focus.m_bytes, 3, no_layout, events, 8 ) == 1 &&
 			       events[ 0 ].m_kind == os::input_kind_t::focus_lost &&
-			       os::decode_sdl_event( moved.m_bytes, 3, events, 8 ) == 0 &&
-			       os::decode_sdl_event( other.m_bytes, 3, events, 8 ) == 0 &&
-			       os::decode_sdl_event( nullptr, 0, events, 8 ) == 0;
+			       os::decode_sdl_event( moved.m_bytes, 3, no_layout, events, 8 ) == 0 &&
+			       os::decode_sdl_event( other.m_bytes, 3, no_layout, events, 8 ) == 0 &&
+			       os::decode_sdl_event( nullptr, 0, no_layout, events, 8 ) == 0;
 		}
 
 		// many steps add up without drifting.

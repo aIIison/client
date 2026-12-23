@@ -4,13 +4,13 @@
 #include <cstdint>
 
 // the player's keyboard layout: what the keys that type something are called on it, and which key of a US keyboard
-// the game takes each one for (docs/re/key_codes.md). a key's place is its scan code (set 1): 0x10 is Q on a US
-// keyboard, whatever the layout says there.
+// the game and the UI take each one for (docs/re/key_codes.md). a key's place is its scan code (set 1): 0x10 is Q on
+// a US keyboard, whatever the layout says there.
 namespace p2sr::os {
 	struct layout_key_t {
 		std::uint8_t m_place;       // where it is
 		std::uint8_t m_game_place;  // the place on a US keyboard of the key the game takes it for; 0 for none
-		bool         m_backquote;   // the UI's key_t::grave (window.h) comes from here
+		std::uint8_t m_ui_place;    // and of the one the UI's key_t (window.h) names; 0 for none
 		char         m_label[ 8 ];  // "Q", "\xC3\x96"; empty when the layout can't say
 	};
 

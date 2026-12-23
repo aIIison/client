@@ -191,10 +191,18 @@ namespace p2sr::os {
 		release,
 	};
 
-	// for game tests only: a letter key (a to z) posted to the window the way the
-	// keyboard sends it, so a test shows a game bind running without the user's
-	// keyboard, cursor or focus. false for an invalid window or another character.
-	bool post_letter_key( void* window, char letter, key_post_t post = key_post_t::tap ) noexcept;
+	// the keys a game test can post, by their character, which is the key's code on both systems too: a letter
+	// (a to z), Enter and Escape.
+	inline constexpr char enter_character{ 13 };
+	inline constexpr char escape_character{ 27 };
+
+	constexpr bool postable_key( char key ) noexcept {
+		return ( key >= 'a' && key <= 'z' ) || key == enter_character || key == escape_character;
+	}
+
+	// for game tests only: a key posted to the window the way the keyboard sends it, so a test shows a game bind
+	// running without the user's keyboard, cursor or focus. false for an invalid window or another character.
+	bool post_test_key( void* window, char key, key_post_t post = key_post_t::tap ) noexcept;
 
 	// SDL2 owns the game's window on Linux and is read without its headers: these
 	// take the raw bytes of an SDL_Event (56 in its stable ABI). they are portable,
@@ -203,8 +211,11 @@ namespace p2sr::os {
 	// the UI key for an SDL_Keycode; unknown for keys the UI doesn't use.
 	key_t key_from_sdl( std::int32_t keycode ) noexcept;
 
-	// one SDL_Event for window_id (0: any window) as up to capacity input events;
-	// returns how many. typed text gives one per code point; other windows' events,
-	// and kinds the UI doesn't use, give none.
-	int decode_sdl_event( const void* event, std::uint32_t window_id, input_event_t* events, int capacity ) noexcept;
+	// the player's layout as SDL has it (keyboard_layout_sdl.h).
+	struct sdl_layout_t;
+
+	// one SDL_Event for window_id (0: any window) as up to capacity input events; returns how many. typed text gives
+	// one per code point; other windows' events, and kinds the UI doesn't use, give none.
+	int decode_sdl_event( const void* event, std::uint32_t window_id, const sdl_layout_t& layout, input_event_t* events,
+	                      int capacity ) noexcept;
 }

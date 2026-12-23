@@ -312,11 +312,16 @@ namespace p2sr {
 
 	// rows of Settings' pages, and Keys & mouse. their values are the game's cvars and binds, changed through console
 	// commands as the stock menu does; the game writes its config itself.
-	void SettingsPart::install_game_options( ) {
-		// what the player's keyboard says on its keys. the game reads the layout once at its start too.
+	// what the player's keyboard says on its keys. the game reads the layout once at its start too.
+	void SettingsPart::read_keyboard( ) {
 		os::layout_key_t  layout[ os::typing_place_count ];
 		const std::size_t keys = os::keyboard_layout( layout, os::typing_place_count );
+
 		settings::set_keyboard( layout, keys );
+	}
+
+	void SettingsPart::install_game_options( ) {
+		read_keyboard( );
 
 		const bool installed = m_game_options.install( game_option_sources( ), m_client->ui( ), m_settings );
 

@@ -10,8 +10,8 @@
 // what that key is called on the player's layout. a US keyboard until set_keyboard.
 namespace p2sr::settings {
 	struct keyboard_key_t {
-		std::int32_t m_code{ };       // the engine's code (settings_keys.h); key_none for a key the game doesn't know
-		bool         m_backquote{ };  // the UI says ` for it
+		std::int32_t m_code{ };     // the engine's code (settings_keys.h); key_none for a key the game doesn't know
+		std::int32_t m_ui_code{ };  // the code of the key the UI says it is
 		char         m_label[ 8 ]{ };
 	};
 
@@ -24,6 +24,7 @@ namespace p2sr::settings {
 	// what the player's keyboard says on the key of a code; null for one that types nothing or isn't there.
 	const char* keyboard_label( std::int32_t code ) noexcept;
 
-	// the code the game sees for a key the UI named: some layouts have no ` key as the game counts them.
+	// the code the game sees for a key the UI named. on Linux the game takes a key for the one in its place on a US
+	// keyboard; on Windows only the ` key can differ.
 	std::int32_t typed_key( std::int32_t code ) noexcept;
 }

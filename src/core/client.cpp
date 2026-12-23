@@ -292,6 +292,9 @@ namespace p2sr {
 		game( ).install_save_redirect( );
 		tell_blocked_plugins( );
 
+		// SDL has the player's layout only once the game's window is there.
+		settings( ).read_keyboard( );
+
 		// the modpacks' file system and material system slots.
 		if( feature_available( feature_t::modpacks ) && !game( ).m_engine.asset_mounts_supported( ) )
 			feature_failed( feature_t::modpacks, "the file system's slots for them aren't known on this OS" );

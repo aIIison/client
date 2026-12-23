@@ -1,14 +1,17 @@
 #include "game_options/key_map_screen.h"
 #include "game_options_test_support.h"
 #include "screen_input.h"
+#include "settings/keyboard.h"
 #include "settings/settings_keys.h"
 #include "tests.h"
+#include "text.h"
 #include "ui.h"
 
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <vector>
 
 // the key map's screen: its way with the keyboard alone, what the mouse drops, and waiting for a key.
 namespace p2sr::tests {
@@ -229,12 +232,47 @@ namespace p2sr::tests {
 			return page.m_passed;
 		}
 
+		// the layout is known after the page was made: its keys have their names when it opens.
+		bool test_later_layout( ) {
+			map_page_t page;
+			page.m_map.select_key( key( "w" ) );
+
+			// a keyboard like a French one, with Z where a US one has W and a key beside the left Shift.
+			std::vector< os::layout_key_t > layout( os::typing_place_count );
+
+			for( std::size_t index = 0; index < layout.size( ); ++index ) {
+				const std::uint8_t place = os::typing_places[ index ];
+
+				layout[ index ].m_place      = place;
+				layout[ index ].m_game_place = place;
+				layout[ index ].m_ui_place   = place;
+				copy_text( layout[ index ].m_label, place == 0x11 ? "Z" : "<" );
+			}
+
+			settings::set_keyboard( layout.data( ), layout.size( ) );
+
+			// the UI keeps a pointer to the list, so that may not move.
+			const auto* const before = page.m_map.keys( ).data( );
+			page.m_map.opened( );
+			page.m_map.publish( );
+
+			page.expect( page.m_map.keys( ).data( ) == before, "the list stays where it is" );
+			page.expect( page.m_map.chosen_code( ) == key( "w" ), "the same key is chosen" );
+			page.expect( std::string{ page.m_map.keys( )[ page.m_map.chosen( ) ].m_label } == "Z",
+			             "with its new name" );
+
+			settings::set_keyboard( nullptr, 0 );
+
+			return page.m_passed;
+		}
+
 		constexpr test_t tests[]{
 		    { "key map screen by keyboard", test_keyboard_alone },
 		    { "key map screen a job's controls", test_job_controls },
 		    { "key map screen swaps", test_swaps },
 		    { "key map screen actions", test_actions },
 		    { "key map screen arrows", test_arrows },
+		    { "key map screen later layout", test_later_layout },
 		};
 	}
 

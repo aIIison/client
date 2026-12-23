@@ -236,6 +236,8 @@ namespace p2sr {
 			               judged( chat, chat::verdict_t::shown ), judged( chat, chat::verdict_t::game_filter ),
 			               judged( chat, chat::verdict_t::client_rename ), judged( chat, chat::verdict_t::sar_sync ),
 			               static_cast< unsigned long long >( takeover.stock_lines( ) ) );
+
+			console_print( "[p2sr] the game's own chat box: %s\n", takeover.game_box_open( ) ? "open" : "closed" );
 		}
 
 		void print_chat_lines( const chat::Chat& chat ) {

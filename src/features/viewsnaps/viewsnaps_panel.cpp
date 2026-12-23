@@ -2,6 +2,7 @@
 
 #include "callback.h"
 #include "screen_input.h"
+#include "settings/keyboard.h"
 #include "settings/settings_keys.h"
 #include "settings/row_places.h"
 #include "text.h"
@@ -602,7 +603,7 @@ namespace p2sr::viewsnaps {
 		}
 
 		// what did the player bind the key to?
-		const std::int32_t code    = settings::key_from_ui( key );
+		const std::int32_t code    = settings::typed_key( settings::key_from_ui( key ) );
 		const char*        binding = nullptr;
 
 		if( m_sources.m_binding && code != settings::key_none )

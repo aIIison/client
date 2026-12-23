@@ -1,6 +1,7 @@
 #include "window.h"
 
 #include "address.h"
+#include "keyboard_layout_sdl.h"
 
 #include <cstring>
 
@@ -119,19 +120,6 @@ namespace p2sr::os {
 				return key_t::unknown;
 			}
 		}
-
-		// the digit or sign a US keyboard has at a place: scancodes 30 to 39 are its digits, 45 to 56 its signs.
-		key_t key_at_place( std::int32_t scancode ) noexcept {
-			constexpr char digits[]{ "1234567890" };
-			constexpr char signs[]{ "-=[]\\\\;'`,./" };
-
-			if( scancode >= 30 && scancode <= 39 )
-				return key_from_sdl( digits[ scancode - 30 ] );
-			if( scancode >= 45 && scancode <= 56 )
-				return key_from_sdl( signs[ scancode - 45 ] );
-
-			return key_t::unknown;
-		}
 	}
 
 	key_t key_from_sdl( std::int32_t keycode ) noexcept {
@@ -246,7 +234,8 @@ namespace p2sr::os {
 		}
 	}
 
-	int decode_sdl_event( const void* event, std::uint32_t window_id, input_event_t* events, int capacity ) noexcept {
+	int decode_sdl_event( const void* event, std::uint32_t window_id, const sdl_layout_t& layout, input_event_t* events,
+	                      int capacity ) noexcept {
 		if( !event || !events || capacity <= 0 )
 			return 0;
 
@@ -273,14 +262,9 @@ namespace p2sr::os {
 		case sdl_key_up: {
 			// state at 12, repeat at 13, keysym.scancode at 16, keysym.sym at 20, keysym.mod at 24.
 			input_event_t key = blank( type == sdl_key_down ? input_kind_t::key_down : input_kind_t::key_up );
-			key.m_key         = key_from_sdl( fields.at< std::int32_t >( 20 ) );
-			key.m_modifiers   = modifiers_from_sdl( fields.at< std::uint16_t >( 24 ) );
-
-			// a sign a US keyboard doesn't have counts as the key in its place, as the digits' on a French one.
-			if( key.m_key == key_t::unknown )
-				key.m_key = key_at_place( fields.at< std::int32_t >( 16 ) );
-
-			events[ 0 ] = key;
+			key.m_key = key_from_press( layout, fields.at< std::int32_t >( 16 ), fields.at< std::int32_t >( 20 ) );
+			key.m_modifiers = modifiers_from_sdl( fields.at< std::uint16_t >( 24 ) );
+			events[ 0 ]     = key;
 
 			return 1;
 		}

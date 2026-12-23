@@ -13,6 +13,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/os/window_windows.cpp
   src/os/window_linux.cpp
   src/os/window_sdl.cpp
+  src/os/keyboard_layout_sdl.cpp
   src/os/keyboard_layout_windows.cpp
   src/os/keyboard_layout_linux.cpp
   src/os/shell_windows.cpp

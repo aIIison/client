@@ -194,25 +194,35 @@ namespace p2sr {
 			return os::key_post_t::tap;
 		}
 
-		// p2sr_test_key <letter> [down|up]: a press and release of a letter key posted to the game's window, so a
-		// game test shows a game bind running (tests/game/binds.cfg) without anyone's keyboard or focus. down or
+		// the character a key goes by in os::post_test_key; 0 for one it can't post.
+		char test_key_character( const char* key ) {
+			if( std::strcmp( key, "enter" ) == 0 )
+				return os::enter_character;
+			if( std::strcmp( key, "escape" ) == 0 )
+				return os::escape_character;
+
+			return key[ 0 ] && !key[ 1 ] ? key[ 0 ] : '\0';
+		}
+
+		// p2sr_test_key <letter|enter|escape> [down|up]: a press and release of a key posted to the game's window, so
+		// a game test shows a game bind running (tests/game/binds.cfg) without anyone's keyboard or focus. down or
 		// up sends only that half: a key held, and its repeats (tests/game/held_keys_restart.cfg).
 		void P2SR_CDECL test_key_command( const sdk::CCommand& command ) {
 			const char*          key  = command.Arg( 1 );
 			const char*          half = command.Arg( 2 );
 			const os::key_post_t post = key_half( half );
 
-			// one letter, then down, up or nothing.
-			const bool one_letter = key[ 0 ] && !key[ 1 ];
+			// one key, then down, up or nothing.
+			const char character  = test_key_character( key );
 			const bool known_half = !half[ 0 ] || post != os::key_post_t::tap;
 
 			// send it to the game window.
-			const bool sent = one_letter && known_half &&
-			                  os::post_letter_key( UiBackend::instance( ).window( ), key[ 0 ], post );
+			const bool sent = known_half && os::post_test_key( UiBackend::instance( ).window( ), character, post );
 
-			console_print( sent ? "[p2sr] test key: %s %s\n"
-			                    : "[p2sr] test key: %s %s couldn't be sent (one letter, a to z; down, up or nothing)\n",
-			               key, half[ 0 ] ? half : "pressed" );
+			console_print(
+			    sent ? "[p2sr] test key: %s %s\n"
+			         : "[p2sr] test key: %s %s couldn't be sent (a letter, enter or escape; down, up or nothing)\n",
+			    key, half[ 0 ] ? half : "pressed" );
 		}
 
 		// -- development --
@@ -328,7 +338,7 @@ namespace p2sr {
 
 		m_engine.add_command(
 		    "p2sr_test_key",
-		    "Press and let go of a letter key in the game's window (test mode only): p2sr_test_key <a-z> "
+		    "Press and let go of a key in the game's window (test mode only): p2sr_test_key <a-z|enter|escape> "
 		    "[down|up].",
 		    &test_key_command );
 	}
