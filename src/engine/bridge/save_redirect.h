@@ -16,30 +16,20 @@ namespace p2sr {
 		class IFileSystem;
 	}
 
-	// the run saves: a single player run may start from the Vault
-	// save or the Container Ride save, which the client bundles under these
-	// names in its own folder's saves/, never the game's save folder. moving
-	// where a file lives changes no gameplay, so they work in run mode too.
+	// the run saves: a single player run may start from the Vault save or the Container Ride save,
+	// which the client bundles under these names in its own folder's saves/, never the game's save
+	// folder. moving where a file lives changes no gameplay, so they work in run mode too.
 	inline constexpr const char* vault_save_name{ "p2sr_vault" };
 	inline constexpr const char* container_ride_save_name{ "p2sr_containerride" };
 
-	// the redirected name for a file name the game's save or load passes to
-	// the file system, when name is a run save's file in the game's save
-	// folder ("SAVE/<steam id>/<file>", either slash, any case, optionally
-	// after a "//<path id>/" prefix, <file> vault_save_name or
-	// container_ride_save_name, then an extension or nothing):
-	// run_saves/<file>, true. false for every other name, for a null or
-	// empty run_saves and for a redirect that doesn't fit in size: the
-	// caller keeps the name, so the game's own saves (its vault.sav too),
-	// the level state files a save packs and every other file are untouched.
+	// run_saves/<file> for a run save's file in the game's save folder
+	// ("SAVE/<steam id>/<file>", either slash, any case, optionally after "//<path id>/").
+	// false for every other name, or when it doesn't fit: the caller keeps the name.
 	bool redirect_save_name( const char* name, const char* run_saves, char* out, std::size_t size ) noexcept;
 
-	// keeps the client's run saves out of the game folder (docs/re/practice.md): the game's save and load name their
-	// files after the game's save folder, and these hooks on the file
-	// system's open, size, exists, rename, remove and asynchronous write
-	// give the file system the same file in the client's own folder
-	// instead. every other name passes through untouched. the hooks run on
-	// any thread the file system is called on.
+	// keeps the client's run saves out of the game folder (docs/re/practice.md): these hooks on
+	// the file system give it the same file in the client's own folder. every other name passes
+	// through untouched. they run on any thread the file system is called on.
 	class SaveRedirect {
 	public:
 		~SaveRedirect( );
@@ -47,10 +37,9 @@ namespace p2sr {
 		SaveRedirect( const SaveRedirect& )            = delete;
 		SaveRedirect& operator=( const SaveRedirect& ) = delete;
 
-		// run_saves is the folder they live in; it must be a search path
-		// of the file system already, or it refuses to write there. false,
-		// with nothing hooked, when a slot is unknown on this OS or doesn't point
-		// into the file system's module.
+		// run_saves is the folder they live in; it must be a search path of the file system
+		// already, or it refuses to write there. false, with nothing hooked, when a slot is
+		// unknown on this OS or doesn't point into the file system's module.
 		bool install( sdk::IFileSystem* file_system, const game::engine_signatures_t& signatures,
 		              const char* run_saves );
 		void remove( );

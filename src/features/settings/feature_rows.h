@@ -30,6 +30,8 @@ namespace p2sr::settings {
 	    { feature_t::triggers, "Triggers", "Split triggers",
 	      "Split challenge mode chambers at custom points, from the trigger sets on the Triggers page." },
 	    { feature_t::trigger_view, "Triggers", "Show triggers" },
+	    { feature_t::route_line, "Practice", "Route line",
+	      "A soft line shows where the run you compare against goes next, from where you are. Needs challenge mode." },
 	    { feature_t::hud, "HUD", "HUD" },
 	    { feature_t::custom_crosshair, "Crosshair", "Custom crosshair",
 	      "Draw your own crosshair in place of the game's dots, as the rows below set it." },

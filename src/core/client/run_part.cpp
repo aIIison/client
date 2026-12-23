@@ -246,6 +246,20 @@ namespace p2sr {
 		return sources;
 	}
 
+	void RunPart::install_route_line( ) {
+		// the ghost has the run it leads along.
+		if( !m_client->feature_available( feature_t::pb_ghost ) ) {
+			m_client->require( feature_t::route_line, false, "route_line unavailable: it needs the ghost's run" );
+			return;
+		}
+
+		GamePart&  game      = m_client->game( );
+		WorldDraw* draw      = game.m_screen_lines ? &game.m_engine.world_draw( ) : nullptr;
+		const bool installed = m_route_line.install( m_client->events( ), m_ghost, draw );
+
+		m_client->require( feature_t::route_line, installed, "route_line couldn't start: no room for its listeners" );
+	}
+
 	// the boards' answer about a run's demo, as the ghost knows it.
 	ghost::demo_state_t RunPart::ghost_demo( const char* map, timer::comparison_t comparison, robot_t robot, char* path,
 	                                         std::size_t size ) {

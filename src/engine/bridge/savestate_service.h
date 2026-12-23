@@ -6,14 +6,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// instant savestates on the engine bridge's frame (#619,
-// docs/re/savestates.md): a save or load asked for during a frame runs at the
-// start of a later one, once the engine's worker threads have nothing in
-// flight. the engine's threading (render queue, threaded host, async mixer,
-// queued packets) is switched off from the request until the operation is
-// done, by writing the cvars' values directly so no change callback runs;
-// the engine reads them every frame. adapted from ChocolateLoading (MIT,
-// Copyright (c) 2026 Blenderiste09; see savestates/arena.h).
+// instant savestates on the engine bridge's frame (docs/re/savestates.md): a save or load runs at the start
+// of a later frame, once the engine's threads have nothing in flight; until it is done its threading cvars
+// are off. adapted from ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see savestates/arena.h).
 namespace p2sr {
 
 	enum class savestate_op_t : std::uint8_t {
@@ -68,14 +63,15 @@ namespace p2sr {
 		struct frame_t {
 			bool                           m_in_map;  // a map runs and nothing loads
 			const char*                    m_map;
-			bool                           m_hold;  // not in this frame (an online guest's data is on its way, #1624)
+			bool                           m_hold;     // not in this frame (an online guest's data is on its way)
 			const char*                    m_refusal;  // it can't run at all, and why; null when it can
 			const savestates::kept_span_t* m_kept;     // what a load leaves as it is; null for nothing more
 		};
 
 		// frame_start( frame ) will run the waiting operation.
 		bool runs( const frame_t& frame ) const noexcept {
-			return m_pending && frame.m_in_map && !frame.m_refusal && !frame.m_hold && m_wait <= 1;
+			const bool allowed = frame.m_in_map && !frame.m_refusal && !frame.m_hold;
+			return m_pending && allowed && m_wait <= 1;
 		}
 
 		// the start of a frame. true when the waiting operation ran or was

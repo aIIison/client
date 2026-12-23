@@ -12,10 +12,9 @@ namespace p2sr {
 		class INetworkStringTableContainer;
 	}
 
-	// a string table as it was just before a load. an online guest keeps every
-	// entry the load takes from the server, so an index must go on meaning the
-	// same (docs/re/savestates_online.md, "The string tables"). table_t is
-	// sdk::INetworkStringTable, or a test's own.
+	// a string table as it was just before a load. an online guest keeps every entry the load takes
+	// from the server, so an index must go on meaning the same (docs/re/savestates_online.md, "The
+	// string tables"). table_t is sdk::INetworkStringTable, or a test's own.
 	class StringTableCopy {
 	public:
 		struct result_t {

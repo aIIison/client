@@ -80,6 +80,7 @@ namespace p2sr {
 			file = end + 1;
 		}
 
+		// a file right in that folder, and one of the run's saves.
 		if( *component_end( file ) )
 			return false;
 
@@ -98,9 +99,11 @@ namespace p2sr {
 	                            const char* run_saves ) {
 		remove( );
 
+		if( !file_system || !signatures.file_system_open_ex_slot || !set( run_saves ) )
+			return false;
+
 		// the redirected name is a folder plus a save's file name.
-		if( !file_system || !signatures.file_system_open_ex_slot || !set( run_saves ) ||
-		    std::strlen( run_saves ) + 64 > max_path )
+		if( std::strlen( run_saves ) + 64 > max_path )
 			return false;
 
 		// every slot must still point into the file system's own module: an
@@ -131,17 +134,16 @@ namespace p2sr {
 		// all or nothing: remove( ) takes out whichever went in.
 		m_installed = true;
 
-		if( !m_open_ex.install( slots[ 0 ], reinterpret_cast< void* >( &OpenEx ) ) ||
-		    !m_remove.install( slots[ 1 ], reinterpret_cast< void* >( &RemoveFile ) ) ||
-		    !m_rename.install( slots[ 2 ], reinterpret_cast< void* >( &RenameFile ) ) ||
-		    !m_async_write.install( slots[ 3 ], reinterpret_cast< void* >( &AsyncWrite ) ) ||
-		    !m_size.install( slots[ 4 ], reinterpret_cast< void* >( &Size ) ) ||
-		    !m_exists.install( slots[ 5 ], reinterpret_cast< void* >( &FileExists ) ) ) {
+		const bool names = m_open_ex.install( slots[ 0 ], reinterpret_cast< void* >( &OpenEx ) ) &&
+		                   m_remove.install( slots[ 1 ], reinterpret_cast< void* >( &RemoveFile ) ) &&
+		                   m_rename.install( slots[ 2 ], reinterpret_cast< void* >( &RenameFile ) );
+		const bool rest = names && m_async_write.install( slots[ 3 ], reinterpret_cast< void* >( &AsyncWrite ) ) &&
+		                  m_size.install( slots[ 4 ], reinterpret_cast< void* >( &Size ) ) &&
+		                  m_exists.install( slots[ 5 ], reinterpret_cast< void* >( &FileExists ) );
+		if( !rest )
 			remove( );
-			return false;
-		}
 
-		return true;
+		return rest;
 	}
 
 	void SaveRedirect::remove( ) {

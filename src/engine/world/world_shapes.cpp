@@ -221,6 +221,75 @@ namespace p2sr {
 		}
 	}
 
+	// -- ribbons on the screen --
+
+	namespace {
+		// from the middle of a ribbon to its side, for each pixel of half its width.
+		struct side_t {
+			float m_x;
+			float m_y;
+		};
+
+		side_t ribbon_side( const ribbon_part_t& part, const ribbon_part_t* joined ) noexcept {
+			const side_t own{ -part.m_way_y, part.m_way_x };
+			if( !joined )
+				return own;
+
+			// halfway between the two ribbons' sides.
+			const float x      = own.m_x - joined->m_way_y;
+			const float y      = own.m_y + joined->m_way_x;
+			const float length = x * x + y * y;
+
+			// a bend of more than 120 degrees would stretch it far out.
+			if( length < 1.0f )
+				return own;
+
+			return { x * 2.0f / length, y * 2.0f / length };
+		}
+
+		// one end of a ribbon: a side, the middle and the other side.
+		void ribbon_corners( const screen_circle_t& circle, const side_t& side, std::uint32_t colour,
+		                     shape_vertex_t* corners ) noexcept {
+			const float         half  = std::fmax( circle.m_radius, 1.0f );
+			const std::uint32_t clear = colour & 0x00FFFFFFu;
+			const float         x     = side.m_x * half;
+			const float         y     = side.m_y * half;
+
+			corners[ 0 ] = { circle.m_x + x, circle.m_y + y, circle.m_depth, clear, 0.0f, 0.0f };
+			corners[ 1 ] = { circle.m_x, circle.m_y, circle.m_depth, colour, 0.0f, 0.0f };
+			corners[ 2 ] = { circle.m_x - x, circle.m_y - y, circle.m_depth, clear, 0.0f, 0.0f };
+		}
+	}
+
+	bool find_way( ribbon_part_t& part ) noexcept {
+		const float x      = part.m_to.m_x - part.m_from.m_x;
+		const float y      = part.m_to.m_y - part.m_from.m_y;
+		const float length = std::sqrt( x * x + y * y );
+		if( length < 0.01f )
+			return false;
+
+		part.m_way_x = x / length;
+		part.m_way_y = y / length;
+
+		return true;
+	}
+
+	void add_ribbon_triangles( overlay::triangle_sink_t& sink, const ribbon_part_t& part, const ribbon_part_t* before,
+	                           const ribbon_part_t* after, std::uint32_t start, std::uint32_t end ) noexcept {
+		if( !sink.room( 4 ) )
+			return;
+
+		shape_vertex_t corners[ 6 ];
+		ribbon_corners( part.m_from, ribbon_side( part, before ), start, corners );
+		ribbon_corners( part.m_to, ribbon_side( part, after ), end, corners + 3 );
+
+		// two triangles on each side of the middle.
+		static constexpr std::uint8_t order[ 4 ][ 3 ]{ { 0, 1, 4 }, { 0, 4, 3 }, { 1, 2, 5 }, { 1, 5, 4 } };
+
+		for( const auto& triangle : order )
+			sink.add( corners[ triangle[ 0 ] ], corners[ triangle[ 1 ] ], corners[ triangle[ 2 ] ] );
+	}
+
 	// -- rects on whole pixels --
 
 	std::size_t cover_spans( float from, float to, cover_span_t ( &out )[ 3 ] ) noexcept {

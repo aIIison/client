@@ -67,26 +67,38 @@ namespace p2sr {
 			return false;
 
 		// a menu or a load: the request goes.
+		result.m_op   = m_op;
+		result.m_slot = m_slot;
 		if( !frame.m_in_map || frame.m_refusal ) {
-			result    = savestate_done_t{ m_op, m_slot, false,
-                                       0.0,  0,      frame.m_in_map ? frame.m_refusal : "it only works in a map" };
-			m_pending = false;
+			result.m_ok    = false;
+			result.m_ms    = 0.0;
+			result.m_bytes = 0;
+			result.m_error = frame.m_in_map ? frame.m_refusal : "it only works in a map";
+			m_pending      = false;
 			force_threading( false );
 
 			return true;
 		}
 
+		// the worker threads finish what they have.
 		force_threading( true );
+		if( m_wait )
+			--m_wait;
 
-		if( ( m_wait && --m_wait ) || frame.m_hold )
+		if( m_wait || frame.m_hold )
 			return false;
 
-		m_pending     = false;
-		const bool ok = m_op == savestate_op_t::save
-		                    ? savestates::save( m_slot, frame.m_map, m_outcome )
-		                    : savestates::restore( m_slot, frame.m_map, frame.m_kept, m_outcome );
+		// nothing runs any more: save or load.
+		m_pending = false;
+		if( m_op == savestate_op_t::save )
+			result.m_ok = savestates::save( m_slot, frame.m_map, m_outcome );
+		else
+			result.m_ok = savestates::restore( m_slot, frame.m_map, frame.m_kept, m_outcome );
+
 		force_threading( false );
-		result = savestate_done_t{ m_op, m_slot, ok, m_outcome.m_ms, m_outcome.m_bytes, m_outcome.m_error };
+		result.m_ms    = m_outcome.m_ms;
+		result.m_bytes = m_outcome.m_bytes;
+		result.m_error = m_outcome.m_error;
 
 		return true;
 	}
