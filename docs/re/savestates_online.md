@@ -240,8 +240,13 @@ one savestate loaded every 1.5 s while the guest walks in a circle:
 | 100 ms, jitter 10, loss 3 | 26, six of them in pairs 8 frames apart | 26 | connected, never stood still |
 
 - The second load of a pair waited until the guest had the first one's full update.
-- The host's own client sometimes gets a second full update after a load (`can't find frame from tick`, its own
-  name). It isn't the guest's, and nothing was seen from it.
+- **The host's own client stays off the sockets.** In a real game it uses the engine's queue in memory, which a load
+  takes back with the rest. With `net_usesocketsforloopback 1` before `map` it goes over a socket, with
+  `net_fakelag` too, so its confirmations from before a load arrive after it: once it got a second full update
+  (`can't find frame from tick 5189`), and later in that run, right after the second load of a pair, the host's client
+  ended with `Host_Error: Update self-referencing, connection dropped.` Most likely one of them named a tick the new
+  timeline had just reached; 480 more loads in quick pairs, half of them each way, didn't show it again. The host's
+  scripts set the variable once the level is loaded.
 - A load after the guest's game had ended was refused after two seconds, as it should be.
 
 ## The issue's other questions

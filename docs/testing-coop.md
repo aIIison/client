@@ -52,7 +52,9 @@ Windows Firewall never asks and nothing is reachable from outside.
   127.0.0.1 as its own: the guest's `connect 127.0.0.1:27215` goes into its own process's loopback
   queue and is answered by nobody (the guest's console shows `UDP <- loopback: ... OOB '0x71'`
   right after it sends it), and the connect gives up after 10 tries. With it on, the packets go
-  through the sockets to the other copy.
+  through the sockets to the other copy. The host's own client uses them too when it is on before
+  `map`, which no real game does: a host's script that loads savestates with lag sets it after
+  `map_loaded` ([savestates_online.md](re/savestates_online.md), "The client's own test").
 - **`sv_allow_lobby_connect_only 0` on the host.** A server started from the console takes players
   only from a matchmaking lobby unless this is off.
 - **`sv_lan 1` on the host.** The guest is the same Steam account as the host, and Steam's
