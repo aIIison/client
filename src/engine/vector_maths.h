@@ -6,6 +6,11 @@
 
 // places in the world: how far apart two are, and what lies between them.
 namespace p2sr {
+	// false for one with an endless number in it, or one that is none.
+	inline bool finite( const vector_t& value ) noexcept {
+		return std::isfinite( value.m_x ) && std::isfinite( value.m_y ) && std::isfinite( value.m_z );
+	}
+
 	// how far apart two places are, in units.
 	inline float apart( const vector_t& one, const vector_t& other ) noexcept {
 		const float x = one.m_x - other.m_x, y = one.m_y - other.m_y, z = one.m_z - other.m_z;

@@ -27,6 +27,9 @@ namespace p2sr::demos {
 		bool m_ducked;
 		bool m_grounded;
 		bool m_jumped{ };
+
+		// and how fast they went (m_vecVelocity), in units a second.
+		vector_t m_velocity{ };
 	};
 
 	// every packet's, in tick order; false for a demo whose packets can't

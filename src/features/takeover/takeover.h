@@ -1,0 +1,195 @@
+#pragma once
+
+#include "config.h"
+#include "events.h"
+#include "game_state.h"
+#include "point_list.h"
+#include "recorded_partner/replay.h"
+#include "run/ghost.h"
+#include "run_loader.h"
+
+#include <cstdint>
+#include <string>
+
+// takeover: the run the splits compare against plays in the player's own view up to a point of it, then the player has
+// the controls, with the run's place, view, speed and portals. single player chambers in challenge mode, in Practice.
+// while it is on, the chamber plays up to the point again at every start. game thread only.
+namespace p2sr::takeover {
+	// -- settings --
+
+	// the point to take over at, and how long the run shows before it, in seconds.
+	inline constexpr const char* point_setting{ "takeover_point" };
+	inline constexpr const char* lead_in_setting{ "takeover_lead_in" };
+
+	// -- what it needs --
+
+	// what the HUD shows of it.
+	struct takeover_view_t {
+		bool m_line;     // the line with the point and the countdown
+		bool m_covered;  // the picture is covered, while the run hurries to the lead-in
+
+		// the point's name, and the ticks until the player takes over; no_time when they pick the moment themselves.
+		const char*  m_name;
+		std::int32_t m_ticks;
+	};
+
+	struct takeover_sources_t {
+		Events*             m_events;
+		Config*             m_config;
+		const game_state_t* m_state;
+
+		// the engine's side of the player it plays; its context is every callback's here.
+		recorded_partner::replay_sources_t m_replay;
+
+		// the local player as the server has it, and the ticks the challenge mode timer has counted (-1: not running).
+		player_state_t ( *m_player )( void* context, std::int32_t slot );
+		std::int32_t ( *m_timer_ticks )( void* context );
+
+		// the challenge mode run of the level is still to start.
+		bool ( *m_run_start_waits )( void* context );
+
+		// an engine console variable as a number; false when it isn't there.
+		bool ( *m_cvar )( void* context, const char* name, float& value );
+
+		// what a hurry needs: sv_cheats on, which leaving Practice puts back, and a HUD that shows the cover.
+		bool ( *m_cheats_on )( void* context );
+		bool ( *m_can_cover )( void* context );
+
+		// the demo of the compared run on a map and that run's time, and a number that changes when the answer may.
+		ghost::demo_state_t ( *m_run_demo )( void* context, const char* map, std::string& path, std::int32_t& ticks );
+		std::uint32_t ( *m_run_revision )( void* context );
+
+		// where the trigger sets and the game are.
+		const char* m_user_data;
+		std::string ( *m_game_root )( );
+
+		// lets the game run on and restarts the chamber; false when it can't.
+		bool ( *m_restart )( void* context );
+
+		// what the player sees: the HUD, the row and button in Session settings, and a short message.
+		void ( *m_show )( void* context, const takeover_view_t& view );
+		void ( *m_changed )( void* context );
+		void ( *m_toast )( void* context, const char* text );
+	};
+
+	// -- the feature --
+
+	inline constexpr const char* not_a_chamber{ "Takeover is for single player chambers in challenge mode." };
+
+	class Takeover {
+	public:
+		Takeover( ) = default;
+		~Takeover( );
+		Takeover( const Takeover& )            = delete;
+		Takeover& operator=( const Takeover& ) = delete;
+
+		// adds its settings and listens to the events. false when any of that failed.
+		bool install( const takeover_sources_t& sources );
+		void remove( );
+
+		// off (the row, or Run mode) ends it and costs a branch a frame.
+		void set_enabled( bool enabled );
+
+		// the Take over key: starts it, takes the controls while the run plays, and after that plays up to the point
+		// again.
+		void press( );
+
+		// the Start or Stop button.
+		void start( );
+		void stop( );
+
+		bool on( ) const noexcept {
+			return m_phase != phase_t::off;
+		}
+
+		// the run has the controls: what the game holds of the player is only lent to it.
+		bool plays( ) const noexcept {
+			return m_phase == phase_t::hurrying || m_phase == phase_t::playing;
+		}
+
+		// why there is no run to take over from here; null when there is one.
+		const char* problem( ) const noexcept {
+			return m_problem;
+		}
+
+		// the points of the run on this map.
+		const PointList& points( ) const noexcept {
+			return m_points;
+		}
+
+	private:
+		enum class phase_t : std::uint8_t {
+			off,
+			reading,     // started, but the run's demo is still being read
+			restarting,  // the chamber is about to start
+			hurrying,    // the run plays fast, covered
+			playing,     // the run plays in view
+			yours,       // the player has the controls
+		};
+
+		bool add_settings( );
+		bool listen( );
+
+		void on_frame( const frame_event_t& event );
+		void on_level_start( const level_start_event_t& event );
+		void on_level_end( const level_end_event_t& event );
+		void on_timer_start( const cm_timer_start_event_t& event );
+		void on_portal( const portal_placed_event_t& event );
+		void on_input( const entity_input_event_t& event );
+
+		// -- the run --
+
+		// the compared run's demo is read again when another run or map takes its place.
+		void follow_run( const game_state_t& state );
+		void ask_for_run( );
+		void take_run( );
+		void no_run( const char* why );
+
+		// -- playing it --
+
+		// the chamber starts again; also what a retry from a savestate would replace.
+		void play_again( );
+
+		void begin( std::int32_t level_tick );
+		void pick_point( );
+		void hurry( );
+		void end_hurry( );
+		void show_run( );
+		void play( const game_state_t& state, float frame_time );
+		bool can_play( const game_state_t& state );
+		bool player_died( ) const;
+		void hand_over( const player_state_t& player );
+		void show( );
+		void hide( );
+		void end( const char* why );
+		void run( const char* command );
+
+		takeover_sources_t m_sources{ };
+		bool               m_installed{ };
+		bool               m_enabled{ };
+		phase_t            m_phase{ phase_t::off };
+
+		setting_id_t m_point_setting{ invalid_setting };
+		setting_id_t m_lead_in_setting{ invalid_setting };
+
+		// the run, and what the last answer about it was for.
+		recorded_partner::Replay m_replay;
+		PointList                m_points;
+		RunLoader                m_loader;
+		std::string              m_map;
+		std::string              m_path;  // the demo read, or being read; empty for none
+		std::uint32_t            m_revision{ };
+		const char*              m_problem{ not_a_chamber };
+
+		// the run's tick the player is at, and those they take over on and the lead-in starts on. a target of -1 is
+		// theirs to pick.
+		std::int32_t m_tick{ };
+		std::int32_t m_target{ -1 };
+		std::int32_t m_lead_in{ };
+		std::int32_t m_own_point{ -1 };
+		bool         m_picked{ };  // the key was pressed for it, and the next frame hands over
+		char         m_point_name[ max_store_split_name ]{ };
+
+		float m_timescale{ 1.0f };  // the game's speed before the hurry
+	};
+}

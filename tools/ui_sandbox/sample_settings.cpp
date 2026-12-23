@@ -36,6 +36,9 @@ namespace p2sr::sandbox {
 		constexpr setting_choice_t starts[]{
 		    { "new_game", "New game" }, { "container", "Container Ride save" }, { "vault", "Vault save" } };
 		constexpr setting_choice_t zones[]{ { "first", "First split" }, { "next", "Next split" } };
+		constexpr setting_choice_t points[]{ { "own", "Your point" },
+		                                     { "7.42 Blue portal", "7.42 Blue portal" },
+		                                     { "12.10 Exit door opens", "12.10 Exit door opens" } };
 		constexpr setting_choice_t robots[]{ { "blue", "Atlas (blue)" }, { "orange", "P-body (orange)" } };
 		constexpr setting_choice_t styles[]{ { "classic", "Classic" },
 		                                     { "classic_dot", "Classic with a centre dot" },
@@ -196,6 +199,15 @@ namespace p2sr::sandbox {
 
 			    // the recorded partner's timing row, from the feature itself.
 			    recorded_partner::timing_setting_info( ),
+
+			    // the takeover's.
+			    choice( "takeover_point", "Practice", "Take over at",
+			            "Where in the run you get the controls. With Your point, the run plays from its start until "
+			            "you press the Take over key.",
+			            "own", points, std::size( points ) ),
+			    number( "takeover_lead_in", "Practice", "Lead-in",
+			            "How many seconds of the run you see before the point.", setting_type_t::decimal, 2.0, 0.5,
+			            5.0 ),
 
 			    // the triggers' rows.
 			    toggle(
@@ -535,6 +547,7 @@ namespace p2sr::sandbox {
 
 		// the other headings and rows with buttons.
 		screen.set_heading_button( settings::segment_section, "Restart segment", &press_nothing, nullptr );
+		screen.set_heading_button( settings::takeover_section, "Start", &press_nothing, nullptr );
 		screen.set_row_tool( { "bookmark_slot",
 		                       nullptr,
 		                       &do_nothing,

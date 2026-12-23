@@ -61,6 +61,9 @@ namespace p2sr::settings {
 	inline constexpr const char* segment_section{ "Segment loops" };
 	inline constexpr const char* trigger_section{ "Trigger tools" };
 
+	// the section whose heading has Start.
+	inline constexpr const char* takeover_section{ "Takeover" };
+
 	// the section whose heading has Edit viewsnaps.
 	inline constexpr const char* practice_tools_section{ "Practice tools" };
 
@@ -71,6 +74,7 @@ namespace p2sr::settings {
 	    { practice_tools_section, session_when::practice, "Noclip and Timescale reset when the game restarts." },
 	    { savestate_section, session_when::practice, "The slots reset when the game restarts." },
 	    { segment_section, session_when::practice, "A loop stops when the game restarts." },
+	    { takeover_section, session_when::practice, "Plays the run you compare with, then you play on from there." },
 	    { "Recorded partner", session_when::practice | session_when::coop_chamber,
 	      "The partner stops when the game restarts." },
 	    { "Coop", session_when::coop, "Load delay goes back to 0 when the coop session ends." },
@@ -136,6 +140,8 @@ namespace p2sr::settings {
 	    { "split_loop_start", "Segment loops", true },
 	    { "split_loop_end", "Segment loops", true },
 	    { "tool_loop_bookmarks", "Segment loops", false },
+	    { "takeover_point", takeover_section, true },
+	    { "takeover_lead_in", takeover_section, true },
 	    { "tool_recorded_partner", "Recorded partner", false },
 	    { "recorded_partner_robot", "Recorded partner", true },
 	    { "recorded_partner_timing", "Recorded partner", true },

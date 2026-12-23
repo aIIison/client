@@ -14,6 +14,7 @@
 #include "run/run_mode.h"
 #include "run/timer.h"
 #include "store.h"
+#include "takeover/takeover.h"
 
 #include <array>
 #include <cstddef>
@@ -34,6 +35,7 @@ namespace p2sr {
 		void install_instant_restart( );
 		void install_ghost( );
 		void install_route_line( );
+		void install_takeover( );
 		void follow_maps( );
 		void follow_levels( );
 		void install_fullgame( );
@@ -117,6 +119,17 @@ namespace p2sr {
 		void               split_players( finish_players_t& players );
 		cm::finish_input_t finish_input( const finish_players_t& players );
 
+		// run_takeover.cpp: the run a takeover plays, and what it asks of the client.
+		takeover::takeover_sources_t takeover_sources( );
+		ghost::demo_state_t          takeover_demo( const char* map, std::string& path, std::int32_t& ticks );
+		ghost::demo_state_t          local_pb_demo( const char* map, std::string& path, std::int32_t& ticks ) const;
+		std::uint32_t                takeover_revision( ) const;
+		bool                         restart_for_takeover( );
+		bool                         cheats_for_takeover( );
+		bool                         can_cover_takeover( ) const;
+		void                         show_takeover_state( );
+		bool                         switch_takeover( );
+
 		// run_start.cpp: the steps of a start, a level start and a map load.
 		bool partner_ready( ) const;
 		void forget_start_map( );
@@ -137,6 +150,7 @@ namespace p2sr {
 		restart::Restart       m_restart;     // p2sr_restart and auto-restart
 		ghost::Ghost           m_ghost;       // the ghost of the compared run; reads the timer
 		route_line::RouteLine  m_route_line;  // where the compared run goes next; reads the ghost
+		takeover::Takeover     m_takeover;    // plays the compared run up to a point, then the player goes on
 
 		instant_restart::InstantRestart m_instant_restart;  // the restart key's level start, kept as a savestate
 

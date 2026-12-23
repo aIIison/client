@@ -136,6 +136,12 @@ namespace p2sr::recorded_partner {
 			m_gives_way = gives_way;
 		}
 
+		// the player at the screen is the one driven, and gets the controls back in the run: their view goes with
+		// the run's mouse, not with the drawn player a step behind it, so it doesn't turn when they do.
+		void set_own_view( bool own ) noexcept {
+			m_own_view = own;
+		}
+
 		// -- how it is timed --
 
 		// Partner timing: Adaptive (false) plays the track's links against our game's state, with a body; Exact
@@ -313,6 +319,7 @@ namespace p2sr::recorded_partner {
 
 		// the velocity it goes on with from its place there, and how far beside its path it is.
 		void set_motion( path_t& path, std::int32_t at, bool standing ) const;
+		void own_velocity( path_t& path, std::int32_t at ) const;
 
 		// the player put where its run is, false when it can't be.
 		bool place( const player_state_t& player, const path_t& path, std::int32_t ran, std::int32_t at );
@@ -326,6 +333,10 @@ namespace p2sr::recorded_partner {
 		void report_off( );
 
 		void signal( std::int32_t tick );
+
+		// the run's tick the view on the screen is from (view), the player being at now.
+		double       view_tick( std::int32_t now ) const;
+		std::int32_t next_trip( std::int32_t from, std::int32_t to ) const;
 
 		// follow's idle view while it stands at a track tick (standing), and the run's view, or the idle one
 		// while waiting and easing back.
@@ -774,6 +785,7 @@ namespace p2sr::recorded_partner {
 
 		player_state_t m_watched{ };
 		bool           m_gives_way{ true };  // placed clear of them
+		bool           m_own_view{ };        // its player is the one at the screen (set_own_view)
 		vector_t       m_runner_before{ };   // where they were at the last follow
 		bool           m_runner_before_known{ };
 

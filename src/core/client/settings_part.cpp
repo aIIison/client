@@ -206,6 +206,16 @@ namespace p2sr {
 		m_session_rows.coop( event.m_state->m_coop_role != coop_role_t::none );
 	}
 
+	// a section's note: why its rows are locked, or why there is no run to take over from.
+	void SettingsPart::heading_note( const char* section, char* note, std::size_t size ) {
+		settings::FeatureSettings::heading_state( &m_feature_settings, section, note, size );
+
+		const char* problem = m_client->run( ).m_takeover.problem( );
+
+		if( !note[ 0 ] && problem && std::strcmp( section, settings::takeover_section ) == 0 )
+			copy_text( note, size, problem );
+	}
+
 	// -- each row's menu --
 
 	void SettingsPart::install_row_menu( ) {
@@ -213,7 +223,7 @@ namespace p2sr {
 		m_client->available( )[ static_cast< std::size_t >( feature_t::funnel_into_portals ) ] = true;
 
 		m_settings.set_row_state( &settings::FeatureSettings::row_state, &m_feature_settings );
-		m_settings.set_heading_state( &settings::FeatureSettings::heading_state, &m_feature_settings );
+		m_settings.set_heading_state( settings_callback< &SettingsPart::heading_note >, m_client );
 
 		// the place editor, where a row's values by place are edited.
 		settings::PlaceEditor::source_t places{ };

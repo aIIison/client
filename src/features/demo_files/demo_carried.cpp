@@ -203,7 +203,7 @@ namespace p2sr::demos {
 				return true;
 
 			case net_server_info:
-				if( message.m_players == 2 && message.m_slot < 2 )
+				if( message.m_slot < message.m_players )
 					reading.m_player = static_cast< std::int32_t >( message.m_slot ) + 1;
 
 				return true;

@@ -96,6 +96,9 @@ namespace p2sr {
 	// -- what the entries do --
 
 	bool MenusPart::restart_from_pause( ) {
+		// the level's own start, also during a takeover: only the Restart key goes back to its point.
+		m_client->run( ).m_takeover.stop( );
+
 		return m_client->run( ).request_restart( RunPart::restart_t::resume_and_reload );
 	}
 

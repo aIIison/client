@@ -8,8 +8,8 @@
 #include <cstdint>
 #include <vector>
 
-// the points of a run a player can take over from: its splits, doors, fizzlers, portals, portal trips and stops. call
-// find_points( ) once the run's demo is read, on the thread that read it, never per frame.
+// the points of a run a player can take over from: its splits, doors, fizzlers, portals, pickups, portal trips and
+// stops. call find_points( ) once the run's demo is read, on the thread that read it, never per frame.
 namespace p2sr::takeover {
 	// what happens at a point. of two at about the same time, the kind that comes first here is kept.
 	enum class point_kind_t : std::uint8_t {
@@ -17,6 +17,7 @@ namespace p2sr::takeover {
 		door,     // it opens
 		fizzler,  // it goes off
 		portal,   // the run's player placed one
+		pickup,   // they picked something up
 		trip,     // the last moment before they went through a portal
 		stop,     // they come to a stop
 	};
@@ -52,4 +53,11 @@ namespace p2sr::takeover {
 	// are further apart.
 	std::vector< run_point_t > find_points( const recorded_partner::replay_demo_t& demo, std::int32_t final_ticks,
 	                                        const split_t* splits, std::size_t split_count );
+
+	// a player isn't handed over this soon after a portal trip, in ticks: they would still be turned round by it.
+	inline constexpr std::int32_t trip_ticks{ 10 };
+
+	// the run's server tick a player takes over on for a point there: the same, or just before a portal trip they
+	// have barely come out of.
+	std::int32_t takeover_tick( const recorded_partner::replay_demo_t& demo, std::int32_t tick );
 }

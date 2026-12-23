@@ -82,6 +82,7 @@ namespace p2sr::tests {
 			std::vector< std::int32_t > m_moved;  // the players teleported
 			std::vector< vector_t >     m_teleported;
 			std::vector< vector_t >     m_placed;
+			std::vector< vector_t >     m_speeds;  // with each placement
 			std::vector< vector_t >     m_views;
 			std::vector< std::string >  m_problems;
 			bool                        m_refuse{ };
@@ -110,9 +111,10 @@ namespace p2sr::tests {
 				return true;
 			}
 
-			static bool place( void* context, std::int32_t, const vector_t& position, const vector_t& ) {
+			static bool place( void* context, std::int32_t, const vector_t& position, const vector_t& velocity ) {
 				auto& rig = *static_cast< replay_rig_t* >( context );
 				rig.m_placed.push_back( position );
+				rig.m_speeds.push_back( velocity );
 
 				return !rig.m_refuse;
 			}
@@ -161,6 +163,37 @@ namespace p2sr::tests {
 			demo.m_lag       = 0;
 
 			return demo;
+		}
+
+		// a single player's demo says how fast they were at each place, in the packet sent a tick later; a coop
+		// robot's goes by its path.
+		bool test_replay_own_velocity( ) {
+			replay_rig_t rig;
+			Replay       replay;
+			replay.set_sources( rig.sources( ), "test" );
+			replay.set_exact( true );
+
+			for( const robot_t robot : { robot_t::none, robot_t::blue } ) {
+				replay_demo_t demo = straight_run( );
+				demo.m_robot       = robot;
+
+				demos::runner_state_t packet{ };
+				packet.m_tick     = 611;
+				packet.m_grounded = true;
+				packet.m_velocity = { 61.5f, 2.0f, 0.0f };
+				demo.m_runner_states.push_back( packet );
+
+				replay.use( demo, 0 );
+				replay.start( 1000 );
+
+				player_state_t player{ };
+				player.m_known    = true;
+				player.m_position = { 10.0f, 0.0f, 0.0f };
+				replay.follow( 1010, player );
+			}
+
+			return rig.m_speeds.size( ) == 2 && rig.m_speeds[ 0 ].m_x == 61.5f && rig.m_speeds[ 0 ].m_y == 2.0f &&
+			       rig.m_speeds[ 1 ].m_x == 60.0f && rig.m_speeds[ 1 ].m_y == 0.0f;
 		}
 
 		// our 1005 is the first run's 545, our 2005 the second's 575.
@@ -722,6 +755,7 @@ namespace p2sr::tests {
 
 		constexpr test_t tests[]{
 		    { "practice replay two slots", test_replay_two_slots },
+		    { "practice replay own velocity", test_replay_own_velocity },
 		    { "practice test drive", test_test_drive },
 		    { "practice test drive run state", test_drive_run_state },
 		    { "practice test drive motion", test_drive_motion },

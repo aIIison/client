@@ -12,6 +12,7 @@
 #include "menus_part.h"
 #include "os.h"
 #include "part_callbacks.h"
+#include "run_part.h"
 #include "run/run_mode.h"
 #include "settings/settings_keys.h"
 #include "settings/settings_layout.h"
@@ -109,6 +110,9 @@ namespace p2sr {
 	bool SettingsPart::add_tool_rows( ) {
 		if( !add_switch_rows( ) || !add_slot_rows( ) )
 			return false;
+
+		// the takeover's Start.
+		m_client->run( ).show_takeover_state( );
 
 		// Restart segment is a button on the heading, as its bind is a key.
 		return m_settings.set_heading_button( settings::segment_section, "Restart segment",

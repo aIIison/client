@@ -52,6 +52,9 @@ namespace p2sr::recorded_partner {
 
 	// -- the demo of one player --
 
+	// the largest demo read: hours of coop.
+	inline constexpr std::size_t max_demo_bytes{ 256u * 1024u * 1024u };
+
 	struct replay_demo_t {
 		// the player: its commands and places on the run's clock, and its state in each packet.
 		std::vector< demos::demo_usercmd_t > m_commands;

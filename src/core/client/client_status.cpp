@@ -266,6 +266,12 @@ namespace p2sr {
 
 			output.line( "[p2sr]   route line: %s", route );
 
+			// the takeover.
+			const takeover::Takeover& takeover = client.run( ).m_takeover;
+
+			output.line( "[p2sr]   takeover: %s, %s", takeover.on( ) ? "on" : "off",
+			             takeover.problem( ) ? takeover.problem( ) : "its run is read" );
+
 			// the menu cursor.
 			char cursor[ 160 ];
 

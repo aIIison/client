@@ -36,6 +36,7 @@ namespace p2sr::demos {
 			std::int64_t m_flags{ };
 			bool         m_ducked{ };
 			bool         m_jumped{ };
+			vector_t     m_velocity{ };
 
 			// where the results go.
 			std::vector< runner_state_t >* m_states{ };
@@ -60,6 +61,12 @@ namespace p2sr::demos {
 				reading.m_ducked = value.m_integer != 0;
 			else if( std::strcmp( name, "m_InAirState" ) == 0 )
 				reading.m_jumped = value.m_integer == air_jumped;
+			else if( std::strcmp( name, "m_vecVelocity[0]" ) == 0 )
+				reading.m_velocity.m_x = value.m_float;
+			else if( std::strcmp( name, "m_vecVelocity[1]" ) == 0 )
+				reading.m_velocity.m_y = value.m_float;
+			else if( std::strcmp( name, "m_vecVelocity[2]" ) == 0 )
+				reading.m_velocity.m_z = value.m_float;
 		}
 
 		bool on_message( void* context, const net_message_t& message ) {
@@ -109,6 +116,7 @@ namespace p2sr::demos {
 			state.m_ducked   = reading.m_ducked || ( reading.m_flags & sdk::entity_flag_ducking ) != 0;
 			state.m_grounded = ( reading.m_flags & sdk::entity_flag_on_ground ) != 0;
 			state.m_jumped   = reading.m_jumped;
+			state.m_velocity = reading.m_velocity;
 
 			// the next packet has to say its own.
 			reading.m_seconds = -1.0f;

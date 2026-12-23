@@ -328,12 +328,12 @@ namespace p2sr::tests {
 		}
 
 		// the server's info: two players, the recording one in slot (1: entity 2, whose carrying the packets set).
-		void add_carry_info( std::vector< std::uint8_t >& bytes, std::uint32_t slot ) {
+		void add_carry_info( std::vector< std::uint8_t >& bytes, std::uint32_t slot, std::uint32_t players ) {
 			bit_writer_t info;
 			info.put( 8, 6 );
 			info.put( 0, 162 );
 			info.put( slot, 8 );  // slot 1: entity 2, whose carrying the packets set
-			info.put( 2, 8 );
+			info.put( players, 8 );
 			info.put_float( 1.0f / 60.0f );
 			info.put( 'w', 8 );
 
@@ -491,8 +491,8 @@ namespace p2sr::tests {
 		// the recording player (entity 2) carries a cube (entity 5) and drops it. baseline_in_packet leaves the
 		// baseline table empty at the start, as for a dropper's cube; a packet's table update adds it.
 		void add_carry_start( std::vector< std::uint8_t >& bytes, std::uint32_t slot = 1,
-		                      bool baseline_in_packet = false ) {
-			add_carry_info( bytes, slot );
+		                      bool baseline_in_packet = false, std::uint32_t players = 2 ) {
+			add_carry_info( bytes, slot, players );
 
 			if( baseline_in_packet )
 				add_empty_tables( bytes );
@@ -514,6 +514,8 @@ namespace p2sr::tests {
 			vector_t      m_offset;    // in its cell; x below 0 unchanged
 			float         m_yaw;
 			std::int32_t  m_awake;  // -1 unchanged
+
+			std::int32_t m_holder{ 2 };  // the entity of the player who holds it
 		};
 
 		// a changed field's index, after the last one written.
@@ -536,9 +538,9 @@ namespace p2sr::tests {
 			out.put( 127, 7 );
 		}
 
-		// the player (entity 2), with what they hold.
+		// the player, with what they hold.
 		void add_holding_player( bit_writer_t& entities, std::int32_t entity, const carry_packet_t& packet ) {
-			entities.put( static_cast< std::uint32_t >( 2 - entity - 1 ), 6 );
+			entities.put( static_cast< std::uint32_t >( packet.m_holder - entity - 1 ), 6 );
 			entities.put( 0, 1 );
 			entities.put( packet.m_enters ? 1u : 0u, 1 );
 
@@ -604,7 +606,7 @@ namespace p2sr::tests {
 			if( packet.m_attached >= 0 || packet.m_enters ) {
 				++updated;
 				add_holding_player( entities, entity, packet );
-				entity = 2;
+				entity = packet.m_holder;
 			}
 
 			if( packet.m_enters || packet.m_cell_x >= 0 || packet.m_offset.m_x >= 0.0f || packet.m_awake >= 0 ) {
@@ -705,6 +707,21 @@ namespace p2sr::tests {
 			return first && second && cells && every;
 		}
 
+		// the only player of a single player demo carries it too.
+		bool single_player_carry_read( ) {
+			std::vector< std::uint8_t > demo = demo_bytes( "sp_a2_bridge_intro", 200 );
+			add_carry_start( demo, 0, false, 1 );
+			add_carry_packet( demo, { 1100, -1, true, -1, { 1.0f, 2.0f, 3.0f }, 90.0f, -1, 1 } );
+			add_carry_packet( demo, { 1110, carried_cube, false, -1, { -1.0f, 0.0f, 0.0f }, 0.0f, -1, 1 } );
+			add_carry_packet( demo, { 1119, carried_none, false, -1, { 8.0f, 2.0f, 1.0f }, 100.0f, -1, 1 } );
+			add_frame( demo, 7, 200 );
+
+			std::vector< demos::carried_t > carried;
+
+			return demos::read_carried( demo.data( ), demo.size( ), carried ) && carried.size( ) == 1 &&
+			       carried[ 0 ].m_entity == 5 && carried[ 0 ].m_picked == 1110 && carried[ 0 ].m_dropped == 1119;
+		}
+
 		// what the other player carried is only reported as taken.
 		bool others_carry_read( ) {
 			constexpr std::int64_t cube = carried_cube;
@@ -774,7 +791,7 @@ namespace p2sr::tests {
 		// the cube enters at (1, 2, 3), cells only from the baseline; the player carries it 39 units along x,
 		// lets go, it falls 3 units and sleeps; then they hold it again to the demo's end.
 		bool test_partner_carried( ) {
-			return carries_read( ) && others_carry_read( ) && later_cubes_read( );
+			return carries_read( ) && single_player_carry_read( ) && others_carry_read( ) && later_cubes_read( );
 		}
 
 		constexpr test_t tests[]{

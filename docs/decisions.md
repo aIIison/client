@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-23 · maintainer · Takeover: exact, smooth, and pickups are points too
+**Decision:** a player picks a run and a point in it, one the client found (portals, doors, pickups and so on) or a
+moment of their own. The run plays up to there in the player's view with a countdown, then the player has the run's
+position, aim, speed and portals. It has to feel exact and smooth.
+**Means:** `src/features/takeover/` plays the compared run, single player first. What the player picks up is a point
+beside those in `docs/practice-takeover-plan.md`, section 2.
+
 ### 2026-12-23 · maintainer · Settings survive a crash, the game's own included
 **Decision:** a player never loses settings with this client, neither the client's nor the game's (binds, video,
 mouse, crosshair), whether the game quits or crashes. The game's config is written by the game's own writer, which
