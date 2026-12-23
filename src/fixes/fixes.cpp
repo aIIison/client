@@ -238,18 +238,18 @@ namespace p2sr {
 	// client-command path so the change callback always runs; the per-frame
 	// check re-asserts the mode after any map or device reset overrides it.
 	void Fixes::enforce_render_threading( ) noexcept {
-		if( !m_multicore || m_hold_render_threading || !m_queue_mode || m_queue_mode->value_integer( ) >= 2 )
+		if( !m_multicore || m_hold_render_threading || !m_queue_mode || m_queue_mode->GetInt( ) >= 2 )
 			return;
 
 		if( sdk::IVEngineClient* engine_client = m_interfaces.engine_client( ) ) {
-			const int before = m_queue_mode->value_integer( );
+			const int before = m_queue_mode->GetInt( );
 			// remember the game's own setting once so disabling restores it.
 			if( !m_queue_mode_forced ) {
 				m_original_queue_mode = before;
 				m_queue_mode_forced   = true;
 			}
 			engine_client->ExecuteClientCmd( "mat_queue_mode 2" );
-			const int after = m_queue_mode->value_integer( );
+			const int after = m_queue_mode->GetInt( );
 			if( after != 2 )
 				console_print( "[p2sr] mat_queue_mode %d -> 2 failed\n", before );
 			else if( before != 2 && before != m_last_queue_mode )
@@ -331,7 +331,7 @@ namespace p2sr {
 			break;
 		case feature_t::multicore:
 			if( m_queue_mode )
-				std::snprintf( out, size, "mat_queue_mode %d", m_queue_mode->value_integer( ) );
+				std::snprintf( out, size, "mat_queue_mode %d", m_queue_mode->GetInt( ) );
 			break;
 		case feature_t::xinput_throttle:
 			std::snprintf( out, size, "%llu probes skipped",

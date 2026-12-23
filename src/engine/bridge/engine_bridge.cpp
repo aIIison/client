@@ -38,7 +38,7 @@ namespace p2sr {
 		constexpr float default_move_speed{ 175.0f };
 
 		float normalised_move( float move, const ConVar* speed ) noexcept {
-			const float maximum = speed && speed->value_float( ) > 0.0f ? speed->value_float( ) : default_move_speed;
+			const float maximum = speed && speed->GetFloat( ) > 0.0f ? speed->GetFloat( ) : default_move_speed;
 			const float value   = move / maximum;
 
 			return value > 1.0f ? 1.0f : value < -1.0f ? -1.0f : value;
@@ -401,10 +401,10 @@ namespace p2sr {
 
 		// at once, not queued: the match title's frame would mark the session
 		// again before a queued command ran.
-		if( m_cheats_flagged->value_integer( ) != 0 )
+		if( m_cheats_flagged->GetInt( ) != 0 )
 			m_engine_client->ExecuteClientCmd( "sv_cheats_flagged 0" );
 
-		return m_cheats_flagged->value_integer( ) == 0;
+		return m_cheats_flagged->GetInt( ) == 0;
 	}
 
 	const char* EngineBridge::console_variable( const char* name ) const {
@@ -414,7 +414,7 @@ namespace p2sr {
 
 		// FindVar answers null for a command, whose fields aren't a value.
 		const auto* variable = static_cast< const ConVar* >( cvar->FindVar( name ) );
-		return variable ? variable->value_text( ) : nullptr;
+		return variable ? variable->GetString( ) : nullptr;
 	}
 
 	bool EngineBridge::server_plugin( std::uintptr_t base ) noexcept {
@@ -460,7 +460,7 @@ namespace p2sr {
 	}
 
 	bool EngineBridge::challenge_mode( ) const noexcept {
-		return m_bonus_challenge && m_bonus_challenge->value_integer( ) != 0;
+		return m_bonus_challenge && m_bonus_challenge->GetInt( ) != 0;
 	}
 
 	// players are numbered 0 and 1 (events.h); on the server they are the
@@ -950,9 +950,9 @@ namespace p2sr {
 		    std::strcmp( map, bridge->m_challenge_map ) == 0 ) {
 			ConVar* variable = bridge->m_commands.find_variable( "sv_bonus_challenge" );
 			if( variable ) {
-				ConVar* value    = variable->m_parent ? variable->m_parent : variable;
-				value->m_integer = bridge->m_challenge_at_init ? 1 : 0;
-				value->m_float   = bridge->m_challenge_at_init ? 1.0f : 0.0f;
+				ConVar* value   = variable->m_pParent ? variable->m_pParent : variable;
+				value->m_nValue = bridge->m_challenge_at_init ? 1 : 0;
+				value->m_fValue = bridge->m_challenge_at_init ? 1.0f : 0.0f;
 			}
 		}
 
@@ -1005,15 +1005,15 @@ namespace p2sr {
 			return;
 
 		constexpr float hurried_speed{ 10.0f };
-		ConVar*         value = m_timescale->m_parent ? m_timescale->m_parent : m_timescale;
+		ConVar*         value = m_timescale->m_pParent ? m_timescale->m_pParent : m_timescale;
 
 		if( on )
-			m_unhurried_speed = value->m_float;
+			m_unhurried_speed = value->m_fValue;
 
 		// one set meanwhile stays.
-		if( on || value->m_float == hurried_speed ) {
-			value->m_float   = on ? hurried_speed : m_unhurried_speed;
-			value->m_integer = static_cast< int >( value->m_float );
+		if( on || value->m_fValue == hurried_speed ) {
+			value->m_fValue = on ? hurried_speed : m_unhurried_speed;
+			value->m_nValue = static_cast< int >( value->m_fValue );
 		}
 
 		m_hurries = on;

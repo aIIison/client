@@ -232,9 +232,9 @@ namespace p2sr {
 			return false;
 
 		const CUtlLinkedList& list = models->m_TempEnts( );
-		const auto* nodes = reinterpret_cast< const UtlLinkedListElem_t< sdk::C_LocalTempEntity* >* >( list.m_memory );
-		for( std::uint16_t node = list.m_head; nodes && node != invalid_list_index; node = nodes[ node ].m_next ) {
-			if( nodes[ node ].m_element == m_entity )
+		const auto* nodes = reinterpret_cast< const UtlLinkedListElem_t< sdk::C_LocalTempEntity* >* >( list.m_pMemory );
+		for( std::uint16_t node = list.m_Head; nodes && node != invalid_list_index; node = nodes[ node ].m_Next ) {
+			if( nodes[ node ].m_Element == m_entity )
 				return m_entity->die( ) == our_time;
 		}
 

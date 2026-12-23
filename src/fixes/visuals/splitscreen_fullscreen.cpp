@@ -115,7 +115,7 @@ namespace p2sr {
 			return result;
 		}
 
-		const int controlled              = self->m_force_user && self->m_force_user->value_integer( ) == 1 ? 1 : 0;
+		const int controlled              = self->m_force_user && self->m_force_user->GetInt( ) == 1 ? 1 : 0;
 		splitscreen_rect_t( &rects )[ 2 ] = *reinterpret_cast< splitscreen_rect_t( * )[ 2 ] >( self->m_rects );
 		fullscreen_rects( controlled, x, y, width, height, rects );
 
@@ -132,7 +132,7 @@ namespace p2sr {
 		if( !m_pipsplit || !engine_client || ( !m_hold.m_holding && !enabled( ) ) )
 			return;
 
-		const std::int32_t value = pipsplit_step( enabled( ) && m_local_split, m_pipsplit->value_integer( ), m_hold );
+		const std::int32_t value = pipsplit_step( enabled( ) && m_local_split, m_pipsplit->GetInt( ), m_hold );
 		if( value < 0 )
 			return;
 

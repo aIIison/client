@@ -30,8 +30,8 @@ namespace p2sr {
 			if( !cvar || !commands.remove_flags( name, cvar_flag_development_only | cvar_flag_hidden ) )
 				return false;
 
-			const ConVar* value = cvar->m_parent ? cvar->m_parent : cvar;
-			std::snprintf( m_original[ index ], max_value, "%s", value->m_string ? value->m_string : "" );
+			const ConVar* value = cvar->m_pParent ? cvar->m_pParent : cvar;
+			std::snprintf( m_original[ index ], max_value, "%s", value->m_pszString ? value->m_pszString : "" );
 		}
 
 		m_engine_client = engine_client;

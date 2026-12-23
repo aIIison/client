@@ -10,7 +10,7 @@ namespace p2sr {
 		                                          "net_queued_packet_thread" };
 
 		ConVar* value_of( ConVar* variable ) noexcept {
-			return variable && variable->m_parent ? variable->m_parent : variable;
+			return variable && variable->m_pParent ? variable->m_pParent : variable;
 		}
 
 	}
@@ -31,16 +31,16 @@ namespace p2sr {
 
 			if( off ) {
 				if( !m_forced ) {
-					m_saved_integer[ index ] = variable->m_integer;
-					m_saved_float[ index ]   = variable->m_float;
+					m_saved_integer[ index ] = variable->m_nValue;
+					m_saved_float[ index ]   = variable->m_fValue;
 				}
 
-				variable->m_integer = 0;
-				variable->m_float   = 0.0f;
+				variable->m_nValue = 0;
+				variable->m_fValue = 0.0f;
 			}
 			else {
-				variable->m_integer = m_saved_integer[ index ];
-				variable->m_float   = m_saved_float[ index ];
+				variable->m_nValue = m_saved_integer[ index ];
+				variable->m_fValue = m_saved_float[ index ];
 			}
 		}
 

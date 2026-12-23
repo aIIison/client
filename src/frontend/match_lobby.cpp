@@ -827,20 +827,20 @@ namespace p2sr {
 		std::int32_t found{ };
 		std::int32_t complete{ };
 
-		for( const sdk::TitleDataFieldsDescription_t* field = fields; field->m_name; ++field ) {
-			if( std::strncmp( field->m_name, prefix, sizeof( prefix ) - 1 ) != 0 )
+		for( const sdk::TitleDataFieldsDescription_t* field = fields; field->m_szFieldName; ++field ) {
+			if( std::strncmp( field->m_szFieldName, prefix, sizeof( prefix ) - 1 ) != 0 )
 				continue;
 
-			const std::uint8_t* block = field->m_size == sdk::TitleDataFieldsDescription_t::single_bit &&
-			                                    field->m_offset >= 0
-			                                ? player->GetPlayerTitleData( field->m_block )
+			const std::uint8_t* block = field->m_eDataType == sdk::TitleDataFieldsDescription_t::single_bit &&
+			                                    field->m_numBytesOffset >= 0
+			                                ? player->GetPlayerTitleData( field->m_iTitleDataBlock )
 			                                : nullptr;
 			if( !block )
 				return -1;
 
 			++found;
 
-			if( ( block[ field->m_offset / 8 ] & ( 1u << ( field->m_offset % 8 ) ) ) != 0 )
+			if( ( block[ field->m_numBytesOffset / 8 ] & ( 1u << ( field->m_numBytesOffset % 8 ) ) ) != 0 )
 				++complete;
 		}
 

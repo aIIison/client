@@ -235,7 +235,7 @@ namespace p2sr {
 		if( !variable )
 			return false;
 
-		value = variable->value_float( );
+		value = variable->GetFloat( );
 		return true;
 	}
 
@@ -244,7 +244,7 @@ namespace p2sr {
 		if( !variable )
 			return false;
 
-		text = variable->value_text( );
+		text = variable->GetString( );
 		return true;
 	}
 

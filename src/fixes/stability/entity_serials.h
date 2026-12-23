@@ -30,12 +30,12 @@ namespace p2sr {
 	// Itanium C++ ABI, a class that isn't trivially copyable) as a hidden
 	// pointer to a copy the caller made (docs/re/server_fixes.md).
 	struct CBaseHandle {
-		std::uint32_t m_value{ };
+		std::uint32_t m_Index{ };
 
-		explicit CBaseHandle( std::uint32_t value ) noexcept : m_value( value ) {
+		explicit CBaseHandle( std::uint32_t value ) noexcept : m_Index( value ) {
 		}
 
-		CBaseHandle( const CBaseHandle& other ) noexcept : m_value( other.m_value ) {
+		CBaseHandle( const CBaseHandle& other ) noexcept : m_Index( other.m_Index ) {
 		}
 
 		CBaseHandle& operator=( const CBaseHandle& ) = delete;

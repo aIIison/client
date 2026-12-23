@@ -427,8 +427,7 @@ namespace p2sr::run_mode {
 			const ConVar* variable   = in_console ? variables[ index ] : nullptr;
 
 			m_rule_variables[ index ] = variable;
-			m_rule_starts[ index ]    = variable ? variable->value_float( )
-			                                     : ( std::numeric_limits< float >::quiet_NaN )( );
+			m_rule_starts[ index ] = variable ? variable->GetFloat( ) : ( std::numeric_limits< float >::quiet_NaN )( );
 		}
 
 		check_rules( );
@@ -464,7 +463,7 @@ namespace p2sr::run_mode {
 
 			// a setting the game hasn't counts as inside.
 			known[ index ]         = m_rule_variables[ index ] != nullptr;
-			m_rule_values[ index ] = known[ index ] ? m_rule_variables[ index ]->value_float( ) : 0.0f;
+			m_rule_values[ index ] = known[ index ] ? m_rule_variables[ index ]->GetFloat( ) : 0.0f;
 		}
 
 		// did the set of broken ones change?
@@ -546,11 +545,11 @@ namespace p2sr::run_mode {
 	// a few loads and compares; refresh( ) only when one changed.
 	void RunMode::check_variables( ) {
 		// Solo Co-op's runs keep sv_cheats on, as the rules allow.
-		const bool cheats = m_cheats && m_cheats->value_integer( ) != 0 &&
+		const bool cheats = m_cheats && m_cheats->GetInt( ) != 0 &&
 		                    !( m_cheats_allowed && m_cheats_allowed( m_cheats_context ) );
 
 		// the wait for a run's start isn't part of it (EngineBridge::hurry).
-		const bool timescale = m_timescale && m_timescale->value_float( ) != 1.0f &&
+		const bool timescale = m_timescale && m_timescale->GetFloat( ) != 1.0f &&
 		                       !( m_sources.m_engine && m_sources.m_engine->run_start_waits( ) );
 
 		// the attempt or run going on remembers what it had while a map was

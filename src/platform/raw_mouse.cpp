@@ -201,7 +201,7 @@ namespace p2sr {
 
 		const bool capture = mouse->m_raw_input &&
 		                     raw_mouse_game_capture( input.m_hCaptureWnd != nullptr, input.m_hCursor == nullptr,
-		                                             mouse->m_raw_input->value_integer( ) );
+		                                             mouse->m_raw_input->GetInt( ) );
 		if( capture != mouse->m_capture ) {
 			mouse->m_capture = capture;
 			mouse->m_thread.set_game_capture( capture );

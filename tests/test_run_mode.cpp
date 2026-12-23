@@ -285,18 +285,18 @@ namespace p2sr::tests {
 			const bool quiet = before == 3 && rig.m_badges == before;
 
 			// sv_cheats 1 shows within one check, once.
-			cheats.m_integer = 1;
+			cheats.m_nValue = 1;
 			rig.frames( RunMode::check_interval_frames );
 			const bool cheating = rig.m_badges == before + 1 &&
 			                      shows( rig.m_run_mode.badge( ), badge_level_t::not_legal, "Run \xC2\xB7 not legal" );
 			rig.frames( 5 * RunMode::check_interval_frames );
-			const bool once   = rig.m_badges == before + 1;
-			cheats.m_integer  = 0;
-			timescale.m_float = 0.5f;
+			const bool once    = rig.m_badges == before + 1;
+			cheats.m_nValue    = 0;
+			timescale.m_fValue = 0.5f;
 			rig.frames( RunMode::check_interval_frames );
 			const bool slowed = rig.m_run_mode.badge( ).has( reason_t::timescale ) &&
 			                    !rig.m_run_mode.badge( ).has( reason_t::cheats );
-			timescale.m_float = 1.0f;
+			timescale.m_fValue = 1.0f;
 			rig.frames( RunMode::check_interval_frames );
 			const bool back = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run \xC2\xB7 legal" );
 
@@ -349,7 +349,7 @@ namespace p2sr::tests {
 
 			ConVar cheats    = variable( "sv_cheats", "1", 1.0f );
 			ConVar timescale = variable( "host_timescale", "1", 1.0f );
-			cheats.m_integer = 1;
+			cheats.m_nValue  = 1;
 			struct allow_t {
 				bool          m_allowed{ true };
 				std::uint32_t m_asked{ };
@@ -373,7 +373,7 @@ namespace p2sr::tests {
 			const bool other = shows( rig.m_run_mode.badge( ), badge_level_t::not_legal, "Run \xC2\xB7 not legal" );
 
 			// sv_cheats off: never asked.
-			cheats.m_integer = 0;
+			cheats.m_nValue = 0;
 			rig.frames( RunMode::check_interval_frames );
 			const std::uint32_t asked = allow.m_asked;
 			rig.frames( 10 * RunMode::check_interval_frames );
@@ -405,8 +405,8 @@ namespace p2sr::tests {
 			// on for one frame, then back as it was.
 			const auto blink = [ & ]( ConVar& variable ) {
 				const ConVar before = variable;
-				variable.m_integer  = before.m_integer == 0 ? 1 : 0;
-				variable.m_float    = before.m_float == 1.0f ? 0.5f : 1.0f;
+				variable.m_nValue   = before.m_nValue == 0 ? 1 : 0;
+				variable.m_fValue   = before.m_fValue == 1.0f ? 0.5f : 1.0f;
 				rig.frames( 1 );
 				variable = before;
 				rig.frames( 3 );
@@ -487,11 +487,11 @@ namespace p2sr::tests {
 			rig.m_events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a1_intro1", "fullgame:sp", 0 } );
 			rig.m_events.dispatch( cm_start );
 			rig.m_run_mode.update( run_mode_t::practice, rig.m_values, rig.m_available );
-			cheats.m_integer = 1;
+			cheats.m_nValue = 1;
 			rig.frames( 3 );
 			rig.m_run_mode.update( run_mode_t::run, rig.m_values, rig.m_available );
 			rig.frames( 1 );
-			cheats.m_integer = 0;
+			cheats.m_nValue = 0;
 			rig.frames( 3 );
 			const bool marked = badge.has( reason_t::cheats_earlier ) && !badge.has( reason_t::cheats );
 
@@ -536,7 +536,7 @@ namespace p2sr::tests {
 			const bool loads = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run \xC2\xB7 legal" );
 
 			// cheats off: nothing was remembered.
-			cheats.m_integer = 0;
+			cheats.m_nValue = 0;
 			rig.frames( 3 );
 
 			return solo && loads && shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run \xC2\xB7 legal" );
@@ -574,9 +574,9 @@ namespace p2sr::tests {
 			rig.m_events.dispatch( level_start_event_t{ "sp_a1_intro3", 0 } );
 
 			rig.m_events.dispatch( cm_timer_start_event_t{ 100 } );
-			cheats.m_integer = 1;
+			cheats.m_nValue = 1;
 			rig.frames( 1 );
-			cheats.m_integer = 0;
+			cheats.m_nValue = 0;
 			rig.frames( 3 );
 			rig.m_events.dispatch( cm_timer_stop_event_t{ 300, 200, true } );
 			const bool cheated = timer.state( ) == timer::timer_state_t::finished && !timer.counts( ) &&
@@ -900,7 +900,7 @@ namespace p2sr::tests {
 
 			const std::size_t fps = rule_index( "fps_max" );
 			const std::size_t fov = rule_index( "cl_fov" );
-			fakes[ fps ].m_float  = 1000.0f;
+			fakes[ fps ].m_fValue = 1000.0f;
 			rig.m_run_mode.watch_rules( watched.data( ) );
 			std::string status;
 			rig.m_run_mode.print_status( &collect_line, &status );
@@ -911,7 +911,7 @@ namespace p2sr::tests {
 			                                  "999)\n" ) != std::string::npos;
 
 			// set back without telling: the frames don't read it.
-			fakes[ fps ].m_float = 999.0f;
+			fakes[ fps ].m_fValue = 999.0f;
 			rig.frames( 10 );
 			const bool not_per_frame = rig.m_run_mode.badge( ).has( reason_t::rules );
 
@@ -922,7 +922,7 @@ namespace p2sr::tests {
 			const bool back = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run \xC2\xB7 legal" );
 
 			// cl_fov 150, then Run mode beginning reads it again.
-			fakes[ fov ].m_float = 150.0f;
+			fakes[ fov ].m_fValue = 150.0f;
 			rig.m_run_mode.variable_changed( &fakes[ fov ] );
 			status.clear( );
 			rig.m_run_mode.print_status( &collect_line, &status );
@@ -930,7 +930,7 @@ namespace p2sr::tests {
 			                                    "140)" ) != std::string::npos &&
 			                       status.find( "fps_max" ) == std::string::npos;
 			rig.m_run_mode.update( run_mode_t::practice, rig.m_values, rig.m_available );
-			fakes[ fov ].m_float = 90.0f;
+			fakes[ fov ].m_fValue = 90.0f;
 			rig.m_run_mode.update( run_mode_t::run, rig.m_values, rig.m_available );
 			const bool run_start = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run \xC2\xB7 legal" );
 
@@ -953,8 +953,8 @@ namespace p2sr::tests {
 
 			// sets one and tells the run mode, as the console's change callback does.
 			void set( RunMode& run_mode, const char* name, float value ) {
-				ConVar& fake = m_fakes[ rule_index( name ) ];
-				fake.m_float = value;
+				ConVar& fake  = m_fakes[ rule_index( name ) ];
+				fake.m_fValue = value;
 				run_mode.variable_changed( &fake );
 			}
 		};
@@ -969,7 +969,7 @@ namespace p2sr::tests {
 				return false;
 
 			rule_fakes_t fakes;
-			fakes.m_fakes[ rule_index( "rate" ) ].m_float = 30000.0f;
+			fakes.m_fakes[ rule_index( "rate" ) ].m_fValue = 30000.0f;
 			rig.m_run_mode.watch_rules( fakes.m_watched.data( ) );
 			const bool started = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run \xC2\xB7 legal" ) &&
 			                     rig.m_run_mode.rule_start( rule_index( "rate" ) ) == 30000.0f;

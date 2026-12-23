@@ -63,9 +63,9 @@ namespace p2sr::sdk {
 		}
 
 		void append( KeyValues* parent, KeyValues* child ) noexcept {
-			KeyValues** link = &parent->m_sub;
+			KeyValues** link = &parent->m_pSub;
 			while( *link )
-				link = &( *link )->m_peer;
+				link = &( *link )->m_pPeer;
 
 			*link = child;
 		}
@@ -76,7 +76,7 @@ namespace p2sr::sdk {
 			return "";
 
 		const std::int32_t case_sensitive = static_cast< std::int32_t >(
-		    ( node->m_key >> 24 ) | ( static_cast< std::uint32_t >( node->m_key_case_high ) << 8 ) );
+		    ( node->m_key >> 24 ) | ( static_cast< std::uint32_t >( node->m_iKeyNameCaseSensitive2 ) << 8 ) );
 		const char* name = symbols.m_name( symbols.m_context, case_sensitive );
 
 		return name ? name : "";
@@ -95,9 +95,9 @@ namespace p2sr::sdk {
 			if( symbol == key_symbols_t::invalid_symbol )
 				return nullptr;
 
-			const KeyValues* child = node->m_sub;
+			const KeyValues* child = node->m_pSub;
 			while( child && ( child->m_key & symbol_mask ) != ( static_cast< std::uint32_t >( symbol ) & symbol_mask ) )
-				child = child->m_peer;
+				child = child->m_pPeer;
 
 			node = child;
 			path = *end ? end + 1 : end;
@@ -109,7 +109,7 @@ namespace p2sr::sdk {
 	const char* key_text( const key_symbols_t& symbols, const KeyValues* node, const char* path,
 	                      const char* fallback ) noexcept {
 		const KeyValues* key = find_key( symbols, node, path );
-		return key && key->m_type == KeyValues::type_string && key->m_string ? key->m_string : fallback;
+		return key && key->m_iDataType == KeyValues::type_string && key->m_sValue ? key->m_sValue : fallback;
 	}
 
 	std::int32_t key_integer( const key_symbols_t& symbols, const KeyValues* node, const char* path,
@@ -118,12 +118,12 @@ namespace p2sr::sdk {
 		if( !key )
 			return fallback;
 
-		switch( key->m_type ) {
+		switch( key->m_iDataType ) {
 		case KeyValues::type_int:
-			return key->m_value;
+			return key->m_iValue;
 		case KeyValues::type_float: {
 			float value{ };
-			std::memcpy( &value, &key->m_value, sizeof( value ) );
+			std::memcpy( &value, &key->m_iValue, sizeof( value ) );
 
 			return static_cast< std::int32_t >( value );
 		}
@@ -131,7 +131,7 @@ namespace p2sr::sdk {
 			return static_cast< std::int32_t >(
 			    key_uint64( symbols, key, "", static_cast< std::uint64_t >( fallback ) ) );
 		case KeyValues::type_string:
-			return key->m_string ? static_cast< std::int32_t >( std::strtol( key->m_string, nullptr, 10 ) ) : fallback;
+			return key->m_sValue ? static_cast< std::int32_t >( std::strtol( key->m_sValue, nullptr, 10 ) ) : fallback;
 		default:
 			return fallback;
 		}
@@ -143,20 +143,20 @@ namespace p2sr::sdk {
 		if( !key )
 			return fallback;
 
-		switch( key->m_type ) {
+		switch( key->m_iDataType ) {
 		case KeyValues::type_uint64: {
-			if( !key->m_string )
+			if( !key->m_sValue )
 				return fallback;
 
 			std::uint64_t value{ };
-			std::memcpy( &value, key->m_string, sizeof( value ) );
+			std::memcpy( &value, key->m_sValue, sizeof( value ) );
 
 			return value;
 		}
 		case KeyValues::type_int:
-			return static_cast< std::uint64_t >( static_cast< std::uint32_t >( key->m_value ) );
+			return static_cast< std::uint64_t >( static_cast< std::uint32_t >( key->m_iValue ) );
 		case KeyValues::type_string:
-			return key->m_string ? std::strtoull( key->m_string, nullptr, 10 ) : fallback;
+			return key->m_sValue ? std::strtoull( key->m_sValue, nullptr, 10 ) : fallback;
 		default:
 			return fallback;
 		}
@@ -185,11 +185,11 @@ namespace p2sr::sdk {
 		if( symbol == key_symbols_t::invalid_symbol || case_sensitive == key_symbols_t::invalid_symbol )
 			return nullptr;
 
-		KeyValues& created      = m_nodes[ m_node_count++ ];
-		created                 = { };
-		const auto upper        = static_cast< std::uint32_t >( case_sensitive );
-		created.m_key           = ( static_cast< std::uint32_t >( symbol ) & symbol_mask ) | ( ( upper & 0xff ) << 24 );
-		created.m_key_case_high = static_cast< std::uint16_t >( upper >> 8 );
+		KeyValues& created = m_nodes[ m_node_count++ ];
+		created            = { };
+		const auto upper   = static_cast< std::uint32_t >( case_sensitive );
+		created.m_key      = ( static_cast< std::uint32_t >( symbol ) & symbol_mask ) | ( ( upper & 0xff ) << 24 );
+		created.m_iKeyNameCaseSensitive2 = static_cast< std::uint16_t >( upper >> 8 );
 
 		return &created;
 	}
@@ -235,10 +235,10 @@ namespace p2sr::sdk {
 				continue;
 			}
 
-			key->m_string = keep( value.m_text, value.m_length );
-			key->m_type   = KeyValues::type_string;
+			key->m_sValue    = keep( value.m_text, value.m_length );
+			key->m_iDataType = KeyValues::type_string;
 
-			if( !key->m_string )
+			if( !key->m_sValue )
 				return nullptr;
 		}
 

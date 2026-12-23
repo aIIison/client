@@ -272,7 +272,7 @@ namespace p2sr {
 		if( !bridge || !bridge->development_allowed( "p2sr_debug_teleport" ) )
 			return;
 
-		if( !bridge->m_cheats || bridge->m_cheats->value_float( ) == 0.0f ) {
+		if( !bridge->m_cheats || bridge->m_cheats->GetFloat( ) == 0.0f ) {
 			console_print( "[p2sr] p2sr_debug_teleport needs sv_cheats 1\n" );
 			return;
 		}
@@ -336,7 +336,7 @@ namespace p2sr {
 		if( command.ArgC( ) == 1 || !bridge->development_allowed( "p2sr_debug_drive" ) )
 			return;
 
-		if( !bridge->m_cheats || bridge->m_cheats->value_float( ) == 0.0f ) {
+		if( !bridge->m_cheats || bridge->m_cheats->GetFloat( ) == 0.0f ) {
 			console_print( "[p2sr] p2sr_debug_drive needs sv_cheats 1\n" );
 			return;
 		}
