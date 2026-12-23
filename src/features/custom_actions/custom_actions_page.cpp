@@ -211,6 +211,7 @@ namespace p2sr::custom_actions {
 		settings::RowMenu::source_t menu{ };
 		menu.m_context       = this;
 		menu.m_offers        = member_callback< &CustomActionsPage::offers_of >;
+		menu.m_condition     = member_callback< &CustomActionsPage::condition_of >;
 		menu.m_set_condition = member_callback< &CustomActionsPage::set_condition >;
 		m_menu.set_source( menu );
 	}

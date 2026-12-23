@@ -30,8 +30,9 @@ namespace p2sr::settings {
 
 	bool SessionPanel::install( const sources_t& sources ) {
 		if( !sources.m_ui || !sources.m_settings )
+			return false;
 
-			remove( );
+		remove( );
 
 		// the screen's own values.
 		m_sources = sources;
