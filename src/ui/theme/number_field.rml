@@ -4,8 +4,8 @@
 	ui/elements/number_slider.h), else between - and +. Up and Down in the
 	field, - and + step it (ui/elements/number_steps.h). Inject it with an
 	inline template element whose src is p2sr-number-field, inside a data-for
-	over rows named row (id, value, number, minimum, maximum, slider and
-	locked), in a model with the events set, step and slide. Keep markup out
+	over rows named row (id, value, number, minimum, maximum, slider, along
+	and locked), in a model with the events set, step and slide. Keep markup out
 	of this comment: RmlUi finds the template's head and body by searching
 	for their tags.
 -->
@@ -14,7 +14,7 @@
 </head>
 <body>
 	<div class="number-field">
-		<number-slider data-if="row.slider" data-attr-minimum="row.minimum" data-attr-maximum="row.maximum" data-attr-value="row.number" data-event-slide="slide(row.id, ev.value)"><div class="slider-track"/><div class="slider-fill"/><div class="slider-knob"/></number-slider>
+		<number-slider data-if="row.slider" data-attr-place="row.along" data-event-slide="slide(row.id, ev.place)"><div class="slider-track"/><div class="slider-fill"/><div class="slider-knob"/></number-slider>
 		<div class="button small stepper" data-if="!row.slider" data-class-disabled="row.locked || row.number &lt;= row.minimum" data-event-click="step(row.id, -1, ev.shift_key, ev.alt_key)">−</div>
 		<input type="text" class="text-field number" data-class-wide="row.slider" data-attr-value="row.value" data-event-commit="set(row.id, ev.value)" data-event-step="step(row.id, ev.direction, ev.shift_key, ev.alt_key)"/>
 		<div class="button small stepper" data-if="!row.slider" data-class-disabled="row.locked || row.number &gt;= row.maximum" data-event-click="step(row.id, 1, ev.shift_key, ev.alt_key)">+</div>

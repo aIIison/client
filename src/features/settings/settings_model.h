@@ -103,6 +103,7 @@ namespace p2sr::settings {
 		float m_number;
 		float m_minimum;
 		float m_maximum;
+		float m_along;  // where the slider's knob is, 0 to 1
 
 		// its texts.
 		char m_label[ 64 ];
@@ -280,8 +281,8 @@ namespace p2sr::settings {
 		std::size_t current_choice( setting_id_t setting ) const noexcept;
 		bool        choose( setting_id_t setting, std::size_t index );
 
-		// a slider's drag: the value under the mouse, on the row's own steps. false when the row has it already.
-		bool slide( setting_id_t setting, double value );
+		// a slider's drag to a place along it, 0 to 1: the row's step nearest to it. false when the row has it already.
+		bool slide( setting_id_t setting, double place );
 
 		// what kind of value a row has: a setting's type, whichever row it is. false for an unknown one.
 		bool type( setting_id_t setting, setting_type_t& type ) const;
@@ -522,6 +523,10 @@ namespace p2sr::settings {
 		void add_game_row( row_t& row, setting_id_t id );
 		void fill_value( row_t& row, setting_id_t setting, const setting_info_t& info ) const;
 		void fill_number( row_t& row, setting_id_t setting, const setting_info_t& info ) const;
+
+		// a number row's range and value, a setting's or a game option's. false for any other row.
+		bool number_row( setting_id_t setting, value_row_t& row ) const;
+
 		void note_same_key( row_t& row, setting_id_t setting, std::int32_t code ) const;
 		void fill_tool( row_t& row, const row_tool_t& tool ) const;
 		bool tool_changed( const row_t& row ) const;

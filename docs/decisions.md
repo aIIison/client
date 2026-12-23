@@ -24,6 +24,12 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-23 · maintainer · A slider's steps suit its setting
+**Decision:** every slider moves in steps chosen for what it changes, never in a general one.
+**Means:** #1744. The steps are in `settings/row_steps.cpp`, in the units the row shows; a unit test fails for a slider
+without any. A range whose useful part is small, such as the practice timescale, gets a list of values, which the slider
+shows evenly far apart. Any other value can still be typed.
+
 ### 2026-12-23 · maintainer · Settings are laid out by what a player does
 **Decision:** a row is on the page where a player looks for it, not where the code has it, and there is no page of
 essentials. Rarely needed rows are folded under Advanced at the end of their section. A slider is only for a value

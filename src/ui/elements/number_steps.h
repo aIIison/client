@@ -135,10 +135,43 @@ namespace p2sr {
 		return policy;
 	}
 
-	// a value on the nearest step, for a slider's drag: a fixed step, else the size given.
-	inline double on_step( double value, const step_policy_t& policy, double size ) noexcept {
-		const double step = policy.m_rule == step_rule_t::fixed ? policy.m_size : size;
-		return std::round( value / step ) * step;
+	// where a value is along its slider, 0 to 1. listed values are evenly far apart, whatever is between them, and are
+	// the slider's whole range.
+	inline double slider_place( double value, const step_policy_t& policy, double minimum, double maximum ) noexcept {
+		if( policy.m_rule != step_rule_t::listed )
+			return maximum > minimum ? std::clamp( ( value - minimum ) / ( maximum - minimum ), 0.0, 1.0 ) : 0.0;
+
+		const double* const values = policy.m_values;
+		const std::size_t   last   = policy.m_count - 1;
+		const std::size_t   above  = std::upper_bound( values, values + policy.m_count, value ) - values;
+
+		if( above == 0 )
+			return 0.0;
+		if( above > last )
+			return 1.0;
+
+		// a typed value between two of them.
+		const std::size_t below = above - 1;
+		const double      part  = ( value - values[ below ] ) / ( values[ above ] - values[ below ] );
+
+		return ( static_cast< double >( below ) + part ) / static_cast< double >( last );
+	}
+
+	// the step nearest to a place along the slider.
+	inline double slider_value( double place, const step_policy_t& policy, double minimum, double maximum,
+	                            double finest ) noexcept {
+		const double at = std::clamp( place, 0.0, 1.0 );
+
+		if( policy.m_rule == step_rule_t::listed ) {
+			const double last = static_cast< double >( policy.m_count - 1 );
+			return policy.m_values[ static_cast< std::size_t >( std::lround( at * last ) ) ];
+		}
+
+		const bool   fixed = policy.m_rule == step_rule_t::fixed;
+		const double step  = fixed ? std::max( policy.m_size, finest ) : range_step( minimum, maximum, finest );
+		const double value = minimum + at * ( maximum - minimum );
+
+		return std::clamp( std::round( value / step ) * step, minimum, maximum );
 	}
 
 	// the steps an event asks for: its direction at index, then whether Shift
@@ -181,10 +214,13 @@ namespace p2sr {
 		if( !values || count == 0 || steps == 0.0 )
 			return value;
 
+		// a decimal row keeps floats: its 0.7, a hair under, is on the list's 0.7.
+		constexpr double slack{ 1e-4 };
+
 		// up: the first one above.
 		if( steps > 0.0 ) {
 			for( std::size_t index = 0; index < count; ++index ) {
-				if( values[ index ] > value )
+				if( values[ index ] > value + slack )
 					return values[ index ];
 			}
 
@@ -193,7 +229,7 @@ namespace p2sr {
 
 		// down: the last one below.
 		for( std::size_t index = count; index > 0; --index ) {
-			if( values[ index - 1 ] < value )
+			if( values[ index - 1 ] < value - slack )
 				return values[ index - 1 ];
 		}
 

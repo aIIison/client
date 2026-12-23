@@ -466,7 +466,7 @@ namespace p2sr::settings {
 		void on_reset_section( std::size_t heading );
 		void on_heading_button( const char* section );
 
-		void on_slide( setting_id_t setting, double value );
+		void on_slide( setting_id_t setting, double place );
 		void on_restore( );
 		void on_undo( );
 		void on_undo_over( );
