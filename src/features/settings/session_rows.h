@@ -6,14 +6,9 @@
 #include <cstdint>
 #include <vector>
 
-// the Session settings panel's rows: everything a player changes
-// while playing, in sections that show only where they apply. A row
-// that isn't kept is a stand-in value (Config::set_override) that lasts until
-// the game restarts: every feature that reads the setting follows it, and the
-// file keeps the default. A kept row is saved like any other. A shared row is
-// a kept one that stays in the Settings list too, the same setting in both
-// places, never a copy; any other row leaves the list for the panel. Portable,
-// no UI.
+// the Session settings panel's rows, in sections that show only where they apply. a row that isn't kept is a
+// stand-in value (Config::set_override) until the game restarts; a kept one is saved like any other, and a shared
+// one stays in the Settings list too. any other row leaves the list for the panel.
 namespace p2sr::settings {
 	// where a section or a row shows, as bits that must all hold; none
 	// means everywhere.

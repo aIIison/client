@@ -34,6 +34,7 @@ namespace p2sr::modpacks {
 		m_sources      = sources;
 		Config& config = *sources.m_config;
 
+		// the order, with each modpack's switch.
 		setting_info_t order{ };
 		order.m_name         = order_setting;
 		order.m_owner        = "client";
@@ -46,6 +47,7 @@ namespace p2sr::modpacks {
 		if( m_order_setting == invalid_setting )
 			return false;
 
+		// the watch on their folders.
 		setting_info_t watch{ };
 		watch.m_name        = watch_setting;
 		watch.m_owner       = "client";
@@ -58,6 +60,7 @@ namespace p2sr::modpacks {
 		if( m_watch_setting == invalid_setting )
 			return false;
 
+		// what the file says now, and every change after it.
 		m_order            = parse_order( config.text( m_order_setting ) );
 		m_config_listening = config.add_listener( member_callback< &Modpacks::on_setting >, this );
 		m_installed        = true;

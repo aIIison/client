@@ -327,7 +327,8 @@ namespace p2sr::coop {
 			attempt.m_session = line.m_session;
 			attempt.m_attempt = line.m_attempt;
 			clear_partner_pb( );
-		} else if( line.m_attempt < attempt.m_attempt || attempt.m_closed ) {
+		}
+		else if( line.m_attempt < attempt.m_attempt || attempt.m_closed ) {
 			++m_dropped;
 			return false;
 		}
@@ -450,7 +451,8 @@ namespace p2sr::coop {
 		if( parse_pb_setting( value, timer.map( ), pb, m_partner_splits.data( ), m_partner_splits.size( ), count ) ) {
 			m_partner_pb          = pb;
 			m_partner_split_count = count;
-		} else {
+		}
+		else {
 			clear_partner_pb( );
 		}
 	}

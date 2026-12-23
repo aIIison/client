@@ -394,7 +394,8 @@ namespace p2sr::settings {
 		if( m_selected == static_cast< std::int32_t >( line ) ) {
 			m_selected = -1;
 			m_choosing = false;
-		} else if( m_selected > static_cast< std::int32_t >( line ) ) {
+		}
+		else if( m_selected > static_cast< std::int32_t >( line ) ) {
 			--m_selected;
 		}
 
@@ -557,6 +558,7 @@ namespace p2sr::settings {
 		m_line_count              = 0;
 		m_group_shown             = { };
 
+		// its own value, the exceptions, and the picked one's place.
 		if( row ) {
 			const double own = m_config.saved( static_cast< setting_id_t >( m_owner ) );
 			copy_text( m_own, SettingsModel::value_text( *row, own ) );
@@ -570,6 +572,7 @@ namespace p2sr::settings {
 
 		publish_maps( );
 
+		// the row's owner and the document.
 		if( m_changed )
 			m_changed( m_changed_context );
 

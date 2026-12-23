@@ -326,7 +326,7 @@ namespace p2sr::coop_lobby {
 		void order( );
 		void load_stars( );
 		void save_stars( );
-		bool is_starred( std::uint64_t id ) const noexcept;
+		bool starred( std::uint64_t id ) const noexcept;
 		void move_friend_focus( std::int32_t step );
 		void show_avatars( );
 		void build_courses( );

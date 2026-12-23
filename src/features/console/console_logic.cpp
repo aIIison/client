@@ -17,7 +17,12 @@ namespace p2sr::console {
 		// how many bytes the UTF-8 character starting with lead takes.
 		std::size_t character_size( char lead ) noexcept {
 			const auto byte = static_cast< unsigned char >( lead );
-			return byte >= 0xF0 ? 4 : byte >= 0xE0 ? 3 : byte >= 0xC0 ? 2 : 1;
+			if( byte >= 0xF0 )
+				return 4;
+			if( byte >= 0xE0 )
+				return 3;
+
+			return byte >= 0xC0 ? 2 : 1;
 		}
 
 		// where the first word of typed ends: at the first blank.

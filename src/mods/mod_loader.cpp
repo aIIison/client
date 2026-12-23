@@ -86,11 +86,14 @@ namespace p2sr::mods {
 	void ModLoader::update_listeners( ) {
 		bool frame{ };
 		bool input{ };
+
+		// what the loaded mods listen for.
 		for( const std::unique_ptr< instance_t >& instance : m_mods ) {
 			frame = frame || instance->has_listener( P2SR_EVENT_FRAME );
 			input = input || instance->has_listener( P2SR_EVENT_ENTITY_INPUT );
 		}
 
+		// the frames.
 		Events&    events   = *m_services.m_events;
 		const auto on_frame = member_callback< &ModLoader::on_frame >;
 		if( frame != m_listening_frame ) {
@@ -102,6 +105,7 @@ namespace p2sr::mods {
 			m_listening_frame = frame;
 		}
 
+		// the entity inputs.
 		const auto on_input = member_callback< &ModLoader::on_event< entity_input_event_t > >;
 		if( input != m_listening_input ) {
 			if( input )

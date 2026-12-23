@@ -90,7 +90,8 @@ namespace p2sr::coop {
 		const bool hold = wanted( ) && m_coop_map && !m_sources.m_demo( m_sources.m_context );
 		if( hold && ( again || !m_held ) ) {
 			m_held = m_sources.m_run( m_sources.m_context, hold_command );
-		} else if( !hold && m_held ) {
+		}
+		else if( !hold && m_held ) {
 			m_sources.m_run( m_sources.m_context, release_command );
 			m_held = false;
 		}

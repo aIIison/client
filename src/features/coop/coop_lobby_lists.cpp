@@ -120,15 +120,15 @@ namespace p2sr::coop_lobby {
 
 	// the rows' stars and places; rebuilt only when the list or a star changes.
 	void CoopLobbyScreen::order( ) {
-		std::array< bool, friend_capacity >         starred{ };
+		std::array< bool, friend_capacity >         starred_rows{ };
 		std::array< std::int32_t, friend_capacity > places{ };
 
 		for( std::size_t row = 0; row < m_friend_count; ++row )
-			starred[ row ] = is_starred( m_friend_ids[ row ].m_id );
+			starred_rows[ row ] = starred( m_friend_ids[ row ].m_id );
 
-		order_friends( m_friend_ids.data( ), starred.data( ), m_friend_count, places.data( ) );
+		order_friends( m_friend_ids.data( ), starred_rows.data( ), m_friend_count, places.data( ) );
 		for( std::size_t row = 0; row < m_friend_count; ++row ) {
-			m_friends[ row ].m_starred = starred[ row ];
+			m_friends[ row ].m_starred = starred_rows[ row ];
 			m_friends[ row ].m_place   = places[ row ];
 		}
 	}
@@ -182,7 +182,7 @@ namespace p2sr::coop_lobby {
 		config->set_text( m_star_setting, text.c_str( ) );
 	}
 
-	bool CoopLobbyScreen::is_starred( std::uint64_t id ) const noexcept {
+	bool CoopLobbyScreen::starred( std::uint64_t id ) const noexcept {
 		return std::find( m_stars.begin( ), m_stars.end( ), id ) != m_stars.end( );
 	}
 

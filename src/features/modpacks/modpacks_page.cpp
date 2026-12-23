@@ -210,6 +210,7 @@ namespace p2sr::modpacks {
 		if( m_model == invalid_model )
 			return;
 
+		// its rows.
 		const Modpacks&                   modpacks = *m_sources.m_modpacks;
 		const std::vector< pack_info_t >& packs    = modpacks.packs( );
 		std::size_t                       on{ };
@@ -230,6 +231,7 @@ namespace p2sr::modpacks {
 			++m_count;
 		}
 
+		// how many are on.
 		if( packs.empty( ) )
 			copy_text( m_status, "No modpacks" );
 		else
@@ -245,6 +247,7 @@ namespace p2sr::modpacks {
 			copy_text( m_notice, "The first modpack in the list wins where two hold the same file. Reload applies what "
 			                     "changed without restarting the game." );
 
+		// the bar, and the focus on a row that is still there.
 		m_busy  = modpacks.busy( );
 		m_watch = modpacks.watch_enabled( );
 		if( m_focus > static_cast< std::int32_t >( m_count ) )
@@ -298,6 +301,8 @@ namespace p2sr::modpacks {
 	void ModpacksPage::key( std::int32_t key, bool shift ) {
 		settings::SettingsScreen* settings  = m_sources.m_settings;
 		const bool                searching = settings && settings->search( ).searching( );
+
+		// Escape leaves the search first, then the page.
 		if( key == ui_key::escape ) {
 			if( searching )
 				settings->end_search( );

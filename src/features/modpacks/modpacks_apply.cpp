@@ -22,8 +22,11 @@ namespace p2sr::modpacks {
 		bool changes_nothing( const std::vector< mount_t >& mounted, const std::vector< mount_t >& plan,
 		                      const changes_t& changes ) {
 			const std::size_t kept = kept_tail( mounted, plan );
-			return kept == mounted.size( ) && kept == plan.size( ) && changes.m_materials.empty( ) &&
-			       changes.m_models == 0 && changes.m_sounds.empty( ) && changes.m_later == 0;
+			if( kept != mounted.size( ) || kept != plan.size( ) )
+				return false;
+
+			const bool files = !changes.m_materials.empty( ) || !changes.m_sounds.empty( );
+			return !files && changes.m_models == 0 && changes.m_later == 0;
 		}
 
 		// what a waiting change says; null when it doesn't wait. held: for a run's timer.
@@ -66,8 +69,10 @@ namespace p2sr::modpacks {
 		// one sentence with a count: format takes the count, the noun's plural "s" and the verb's singular
 		// "s".
 		void append_sentence( std::string& text, const char* format, std::size_t count ) {
-			char sentence[ 192 ];
-			std::snprintf( sentence, sizeof( sentence ), format, count, count == 1 ? "" : "s", count == 1 ? "s" : "" );
+			char        sentence[ 192 ];
+			const char* plural   = count == 1 ? "" : "s";
+			const char* singular = count == 1 ? "s" : "";
+			std::snprintf( sentence, sizeof( sentence ), format, count, plural, singular );
 			append_sentence( text, sentence );
 		}
 

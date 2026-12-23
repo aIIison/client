@@ -145,7 +145,8 @@ namespace p2sr::chat {
 		// past the text there is no offset: the caret goes to the end.
 		if( button == right_button ) {
 			m_paste = true;
-		} else if( button == left_button ) {
+		}
+		else if( button == left_button ) {
 			m_input.place( offset.value_or( console::LineEditor::capacity ), shift );
 			m_drag = drag_t::input;
 		}
@@ -170,7 +171,8 @@ namespace p2sr::chat {
 
 		if( button == right_button ) {
 			m_copy = true;
-		} else if( button == left_button ) {
+		}
+		else if( button == left_button ) {
 			press_history( row, offset.value_or( 0 ), shift );
 			m_drag = drag_t::history;
 		}
@@ -202,18 +204,22 @@ namespace p2sr::chat {
 	void Chat::remove( ) {
 		close( );
 
+		// its listeners.
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
 		if( m_sources.m_config && m_listening_config )
 			m_sources.m_config->remove_listener( member_callback< &Chat::on_setting >, this );
 
 		m_listening_config = false;
+
+		// its screen, HUD element and model.
 		if( m_sources.m_ui && m_model != invalid_model ) {
 			m_sources.m_ui->close( screen_id );
 			m_sources.m_ui->remove_hud_element( feed_element );
 			m_sources.m_ui->destroy_model( m_model );
 		}
 
+		// as before install, for the next one.
 		m_model         = invalid_model;
 		m_line_setting  = invalid_setting;
 		m_installed     = false;

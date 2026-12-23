@@ -3,20 +3,9 @@
 #include <cstdint>
 #include <string>
 
-// a Settings row's binds: a key that toggles an on/off row, holds it on
-// or off while it is down, or gives a number two values that it
-// toggles between or holds one of while it is down. Like every
-// gameplay key each is a game bind of a console command, so the Controls
-// page lists, sets and clears them:
-//   p2sr_setting_toggle <setting>     the row's switch, as a click on it
-//   +p2sr_setting_on <setting>        on while the key is held
-//   +p2sr_setting_off <setting>       off while the key is held
-//   p2sr_setting_switch <setting> <a> <b>    to the other value
-//   +p2sr_setting_second <setting> <a> <b>   b while the key is held, a after
-//   +p2sr_setting_first <setting> <a> <b>    a while the key is held, b after
-// a number's setting may be a game option's variable too (cl_fov), and its
-// values are as the row shows them; each press is saved, as typing it is.
-// the engine runs the '-' command with the same words when the key goes up.
+// a Settings row's binds: a key that toggles the row or holds it on or off, or gives a number two
+// values. each is a game bind of one of the console commands below, so the Controls page lists,
+// sets and clears it. the engine runs the '-' command with the same words when the key goes up.
 namespace p2sr::settings {
 	enum class bind_kind_t : std::int32_t {
 		toggle,

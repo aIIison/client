@@ -4,16 +4,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// the search at the top of Settings: one query over the rows of every
-// page (the client's list, Video, Audio, Controls and the rest), with
-// the matches grouped by page, then by the sub-section they sit in. Pages
-// hand their rows over through a search_source_t when a search runs, so
-// nothing is run while nobody types. A key fills the same rows again in
-// place, and only a row that changed fades in anew. "Changed by place"
-// lists only the rows with values by place, with what they are,
-// query or not. Portable and UI-free:
-// SettingsScreen binds the results, the tests drive it directly. All calls
-// on the game thread.
+// the search at the top of Settings: one query over every page's rows, grouped by page, then by sub-section. pages
+// hand their rows over when a search runs, so nothing runs while nobody types; only a row that changed fades in
+// anew. "Changed by place" lists only the rows with values by place. game thread.
 namespace p2sr::settings {
 	// one row a page offers the search. the texts are the page's own and only read during the add call.
 	struct search_entry_t {
@@ -73,12 +66,9 @@ namespace p2sr::settings {
 		static constexpr std::size_t max_results{ 32 };
 		static constexpr std::size_t max_query{ 64 };
 
-		// runs the query over the pages' rows: a row matches when every word
-		// of it (split at spaces) is in its label, description, sub-section,
-		// keywords or page label, without case. an empty query clears the
-		// results. by_place keeps only the rows with values by place, shown
-		// with them in place of their description, and lists them all for an
-		// empty query. the pages' texts are copied; the array may go after.
+		// a row matches when every word of the query is in its label, description, sub-section, keywords or
+		// page label, without case. an empty query clears the results; with by_place it lists every row
+		// with values by place, shown in place of their description. the texts are copied.
 		void run( const char* query, const search_page_t* pages, std::size_t page_count, bool by_place = false );
 
 		// ends the search; the rows it kept show nothing.

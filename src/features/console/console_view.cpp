@@ -39,7 +39,8 @@ namespace p2sr::console {
 		if( arguments ) {
 			for( std::size_t index = first; index < m_arguments.size( ) && count < suggestion_capacity; ++index )
 				matches[ count++ ] = &m_arguments[ index ];
-		} else {
+		}
+		else {
 			count = m_completions.match( typed, matches, suggestion_capacity, first );
 		}
 

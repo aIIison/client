@@ -297,6 +297,7 @@ namespace p2sr::mods {
 			if( !native )
 				return true;
 
+			// an object with the known systems.
 			if( native->m_type != json::type_t::object || native->m_keys.empty( ) ) {
 				error = "\"native\" must name a library per OS";
 				return false;
@@ -305,6 +306,7 @@ namespace p2sr::mods {
 			if( !only_keys( *native, { "windows", "linux" }, "\"native\"", error ) )
 				return false;
 
+			// their paths.
 			std::string& windows_library = manifest.m_native_windows;
 			std::string& linux_library   = manifest.m_native_linux;
 			if( !read_texts( *native,
@@ -312,6 +314,7 @@ namespace p2sr::mods {
 			                 error ) )
 				return false;
 
+			// inside the mod's folder, and one for each system it runs on.
 			if( !inside_or_empty( windows_library ) || !inside_or_empty( linux_library ) ) {
 				error = "\"native\" paths must stay inside the mod folder";
 				return false;

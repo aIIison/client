@@ -226,12 +226,9 @@ namespace p2sr::settings {
 			m_menu.set_source( source );
 		}
 
-		// the client's rows on the game's own pages (layout_page_t::m_game), and a mod's on Mods: bound
-		// into this "settings" model as "page_rows", with the list's own events. the page owns the
-		// keyboard's focus and the highlight and hands them over; a press on a row goes to its page_press.
-		//
-		// show_page_rows shows a page's rows as it opens, by its add_page id; false when it has none. slots
-		// say where each client section shows, and owner (a mod's id) shows that mod's rows only.
+		// the client's rows on the game's own pages (layout_page_t::m_game), and a mod's on Mods, with the list's
+		// own events; the page owns the focus and the highlight. show_page_rows takes the add_page id, where each
+		// section shows, and owner (a mod's id) for that mod's rows only. false when it has none.
 		bool show_page_rows( const char* id, const page_slot_t* slots, std::size_t count, const char* owner = nullptr );
 
 		// whether a mod has rows.

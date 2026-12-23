@@ -50,7 +50,8 @@ namespace p2sr::coop {
 				// a plain one stays, any other becomes %XX.
 				if( need == 1 ) {
 					buffer[ written++ ] = *character;
-				} else {
+				}
+				else {
 					buffer[ written++ ] = '%';
 					buffer[ written++ ] = digits[ value >> 4 ];
 					buffer[ written++ ] = digits[ value & 0xf ];
@@ -312,7 +313,8 @@ namespace p2sr::coop {
 
 				value = static_cast< char >( high * 16 + low );
 				character += 2;
-			} else if( !plain_character( static_cast< unsigned char >( value ) ) ) {
+			}
+			else if( !plain_character( static_cast< unsigned char >( value ) ) ) {
 				return false;
 			}
 

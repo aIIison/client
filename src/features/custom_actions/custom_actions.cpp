@@ -303,7 +303,8 @@ namespace p2sr::custom_actions {
 			// a broken one is kept for the player; the next edit starts a new one.
 			if( !parse_actions( text.c_str( ), m_actions ) )
 				move_aside( m_path );
-		} else if( parse_actions( config.text( setting ), m_actions ) && !m_actions.empty( ) ) {
+		}
+		else if( parse_actions( config.text( setting ), m_actions ) && !m_actions.empty( ) ) {
 			// once: the list the setting held moves to the file, then the setting goes.
 			if( !m_path.empty( ) && !write_file_durable( m_path, actions_text( m_actions ) ) )
 				return true;

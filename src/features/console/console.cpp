@@ -235,6 +235,7 @@ namespace p2sr::console {
 		close( );
 		store_filter( );
 
+		// its listeners.
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
 		if( m_sources.m_config && m_listening_config )
@@ -244,11 +245,13 @@ namespace p2sr::console {
 		if( m_installed )
 			save_history( );
 
+		// its screen and model.
 		if( m_sources.m_ui && m_model != invalid_model ) {
 			m_sources.m_ui->close( screen_id );
 			m_sources.m_ui->destroy_model( m_model );
 		}
 
+		// as before install, for the next one.
 		m_model     = invalid_model;
 		m_open      = false;
 		m_paused    = false;

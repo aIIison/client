@@ -6,14 +6,9 @@
 
 #include <cstdint>
 
-// the Session settings panel, which the pause menu opens: everything a
-// player changes while playing, in sections that show only where they apply
-// (session_rows.h): the run options always, the practice tools in
-// Practice mode, the recorded partner in a coop chamber, coop in coop. It is
-// Settings' own row model shown as a game page's client rows are: the
-// "session" page of the layout (settings_layout.h), whose rows keep their
-// binds, conditions, menus and Run mode behaviour. The panel only owns its
-// screen, its keys and where the player is. Everything on the game thread.
+// the Session settings panel, which the pause menu opens: what a player changes while playing (session_rows.h). it
+// is Settings' own row model showing the layout's "session" page, so the rows behave as they do there; the panel
+// only owns its screen, its keys and where the player is. game thread.
 namespace p2sr::settings {
 	class SessionPanel {
 	public:

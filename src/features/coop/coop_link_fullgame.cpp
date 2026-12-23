@@ -142,7 +142,8 @@ namespace p2sr::coop {
 			run.m_known   = true;
 			run.m_session = line.m_session;
 			run.m_attempt = line.m_attempt;
-		} else if( line.m_attempt < run.m_attempt ) {
+		}
+		else if( line.m_attempt < run.m_attempt ) {
 			++m_dropped;
 			return false;
 		}

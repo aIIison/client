@@ -4,15 +4,9 @@
 
 #include <cstddef>
 
-// where the settings list shows the client's rows: its pages, the
-// sections on each and their order, kept in this one place. Features keep
-// their own section names; the layout moves a section, or a single row,
-// under the section a player looks for. A section it doesn't name lands on
-// General after the named ones, so a row added later still shows. A mod's
-// rows go on the Mods page, which shows one mod's sections at a time.
-// The game's own pages (Video, Audio, Controls) can hold client sections too:
-// their documents show them after the game's options, in the list's
-// own row markup. Portable, no state.
+// where the settings list shows the client's rows: its pages, the sections on each and their order.
+// features keep their own section names; a section not named here lands on General, so a row added
+// later still shows. the game's own pages can hold client sections too, after the game's options.
 namespace p2sr::settings {
 	struct layout_page_t {
 		const char* m_id;     // stable, for the navigation and the sandbox
@@ -57,12 +51,9 @@ namespace p2sr::settings {
 	inline constexpr std::size_t session_page{ 11 };
 	inline constexpr const char* session_page_id{ "session" };
 
-	// the navigation's order, by page id: the game's own settings first
-	// (Video, Audio, Controls), then the client's by how often a runner
-	// opens them, then the mods, General and About. It covers every page,
-	// the list's and the ones other features add (SettingsScreen::add_page),
-	// so a page is put in its place by adding its id here. A page with no
-	// id here goes before About. An id with no page is skipped.
+	// the navigation's order, by page id: the game's own settings, then the client's by how often a
+	// runner opens them, then the mods, General and About. a page with no id here goes before About; an
+	// id with no page is skipped.
 	inline constexpr const char* nav_order[]{
 	    "video",          "audio",       "controls",  "hud",  "timer",    "demos",   "practice", "triggers",
 	    "custom_actions", "performance", "viewsnaps", "mods", "modpacks", "general", "about",

@@ -226,7 +226,8 @@ namespace p2sr::coop_lobby {
 				return false;
 			if( lobby->m_role != lobby_role_t::guest && !host_on( map, campaign ) )
 				return false;
-		} else {
+		}
+		else {
 			follow_session( *lobby );
 		}
 

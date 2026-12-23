@@ -52,7 +52,8 @@ namespace p2sr::console {
 		// past the text there is no offset: the caret goes to the end.
 		if( button == right_button ) {
 			m_paste = true;
-		} else if( button == left_button ) {
+		}
+		else if( button == left_button ) {
 			editor( ).place( offset.value_or( LineEditor::capacity ), shift );
 			m_drag = on_filter ? drag_t::filter : drag_t::input;
 		}
@@ -81,7 +82,8 @@ namespace p2sr::console {
 		if( button == right_button ) {
 			m_menu_x = x;
 			m_menu_y = y;
-		} else if( button == left_button ) {
+		}
+		else if( button == left_button ) {
 			press_output( row, offset.value_or( 0 ), shift );
 			m_drag = drag_t::output;
 		}
@@ -115,16 +117,21 @@ namespace p2sr::console {
 
 		if( std::strcmp( action, "copy" ) == 0 ) {
 			m_copy = true;
-		} else if( std::strcmp( action, "select_all" ) == 0 ) {
+		}
+		else if( std::strcmp( action, "select_all" ) == 0 ) {
 			m_selection.select_all( );
 			m_output_focus = true;
-		} else if( std::strcmp( action, "paste" ) == 0 ) {
+		}
+		else if( std::strcmp( action, "paste" ) == 0 ) {
 			m_paste = true;
-		} else if( std::strcmp( action, "clear" ) == 0 ) {
+		}
+		else if( std::strcmp( action, "clear" ) == 0 ) {
 			m_clear = true;
-		} else if( std::strcmp( action, "close" ) == 0 ) {
+		}
+		else if( std::strcmp( action, "close" ) == 0 ) {
 			m_close = true;
-		} else if( std::strcmp( action, "newest" ) == 0 ) {
+		}
+		else if( std::strcmp( action, "newest" ) == 0 ) {
 			m_scroll = 0;
 		}
 
@@ -309,10 +316,12 @@ namespace p2sr::console {
 				m_field = field_t::input;
 
 			m_scroll = 0;
-		} else if( m_cycling ) {
+		}
+		else if( m_cycling ) {
 			m_input.set( m_cycle_prefix.c_str( ) );
 			input_changed( );
-		} else
+		}
+		else
 			m_close = true;
 	}
 
@@ -483,7 +492,8 @@ namespace p2sr::console {
 		const auto chosen = static_cast< std::size_t >( m_selected );
 		if( arguments ) {
 			m_input.set( m_arguments[ chosen ].m_name.c_str( ) );
-		} else {
+		}
+		else {
 			const command_entry_t* match[ 1 ]{ };
 			if( m_completions.match( prefix, match, 1, chosen ) == 0 ) {
 				m_cycling = false;

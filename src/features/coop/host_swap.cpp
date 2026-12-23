@@ -129,7 +129,8 @@ namespace p2sr::coop {
 		if( !enabled && m_phase == swap_phase_t::asking ) {
 			speak( m_asker, swap_step_t::cancel );
 			finish( "The host swap is off" );
-		} else if( !enabled && ( m_phase == swap_phase_t::asked || m_phase == swap_phase_t::agreed ) ) {
+		}
+		else if( !enabled && ( m_phase == swap_phase_t::asked || m_phase == swap_phase_t::agreed ) ) {
 			speak( m_asker, m_phase == swap_phase_t::asked ? swap_step_t::decline : swap_step_t::cancel );
 			finish( "The host swap is off" );
 		}
@@ -182,7 +183,8 @@ namespace p2sr::coop {
 		if( agreed && m_frame.m_role == coop_role_t::none ) {
 			notice( "The host swap didn't get through: your partner hosts again and invites you back" );
 			start_joining( true );
-		} else if( waiting || agreed ) {
+		}
+		else if( waiting || agreed ) {
 			finish( "The host swap is off: the coop link to your partner dropped" );
 		}
 
@@ -311,7 +313,8 @@ namespace p2sr::coop {
 		if( host && step == swap_step_t::accept ) {
 			m_partner_id = message.m_steam_id;
 			go( );
-		} else if( !host && step == swap_step_t::go ) {
+		}
+		else if( !host && step == swap_step_t::go ) {
 			m_partner_id = message.m_steam_id;
 			start_hosting( false );
 		}
@@ -334,7 +337,8 @@ namespace p2sr::coop {
 		if( step == swap_step_t::go ) {
 			m_partner_id = message.m_steam_id;
 			start_hosting( false );
-		} else if( step == swap_step_t::cancel || step == swap_step_t::decline ) {
+		}
+		else if( step == swap_step_t::cancel || step == swap_step_t::decline ) {
 			finish( "The host called the host swap off" );
 		}
 	}

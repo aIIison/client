@@ -220,7 +220,8 @@ namespace p2sr::coop {
 			                          : "You host now and %s joined you: start when you're both ready",
 			               partner_name( ) );
 			finish( text );
-		} else if( m_elapsed >= join_seconds ) {
+		}
+		else if( m_elapsed >= join_seconds ) {
 			std::snprintf( text, sizeof( text ), "%s didn't join: invite them again from the coop lobby",
 			               partner_name( ) );
 			finish( text );

@@ -141,7 +141,8 @@ namespace p2sr::settings {
 			if( bound[ index ] ) {
 				std::snprintf( label, sizeof( label ), "%s (%s)", bind_kind_label( kind ), key );
 				++bound_count;
-			} else {
+			}
+			else {
 				copy_text( label, bind_kind_label( kind ) );
 			}
 

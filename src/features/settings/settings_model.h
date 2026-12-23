@@ -36,19 +36,9 @@ namespace p2sr::settings {
 		inline constexpr std::uint32_t places{ 1u << 4 };
 	}
 
-	// a tool's row: the tools that act only when used get rows that
-	// do what their bind does, so the menu works with nothing bound. A
-	// toggle row shows the tool's state (m_state) and switching it runs the
-	// tool's action (m_act with 0), as the bind does; its setting is only
-	// the row's place, never read. Any row can carry buttons too, which run
-	// m_act with their index (Save and Load beside a slot row); a toggle
-	// setting's row without m_state is buttons only, with no switch (the
-	// LiveSplit import's; Enter presses its first button). A button
-	// can be text (m_labels) in place of an icon; m_shown hides the row
-	// while it has nothing to do, m_second_shown its second button, and
-	// m_note gives its note (an import's date); all are read each frame the page shows,
-	// so they only read what their owner keeps. Tool rows have no Reset
-	// and no bind menu: the tool's own bind is on Controls.
+	// a tool's row: it does what the tool's bind does, so the menu works with nothing bound. switching it runs
+	// m_act with 0 and it shows m_state; its setting is only the row's place, never read. buttons run m_act with
+	// their index; a row without m_state is buttons only. no Reset and no bind menu.
 	inline constexpr std::size_t max_row_actions{ 2 };
 
 	struct row_tool_t {
@@ -272,25 +262,16 @@ namespace p2sr::settings {
 		std::size_t current_choice( setting_id_t setting ) const noexcept;
 		bool        choose( setting_id_t setting, std::size_t index );
 
-		// a colour row: a text setting whose default is a hex
-		// colour ("#RRGGBB" or "#RRGGBBAA", util/colour.h). Its row shows a
-		// swatch that opens the colour picker (ui/elements/colour_picker.h) beside
-		// its hex field. colour_format is how its value is stored, none for
-		// any other setting. colour reads it (the default while the text
-		// isn't a colour) and says whether it has alpha: its own digits, or
-		// the setting paired with it (set_colour_alpha). set_colour writes it
-		// in its own format, upper case, and the paired alpha, as set_value
-		// does; false for no colour row, a locked one or no change.
+		// a colour row: a text setting whose default is a hex colour (util/colour.h), a swatch beside its hex
+		// field. colour_format is how it is stored, none for other settings; colour reads it, and whether it has
+		// alpha; set_colour writes it and the paired alpha, false for no colour row, a locked one or no change.
 		colour_format_t colour_format( setting_id_t setting ) const noexcept;
 		bool            colour( setting_id_t setting, rgba_t& out, bool& alpha ) const noexcept;
 		bool            set_colour( setting_id_t setting, const rgba_t& colour );
 
-		// a "#RRGGBB" colour row that has an alpha all the same: with alpha
-		// null, in two more digits of its own, written only while it isn't
-		// solid (the crosshair's colours); otherwise in the whole-number
-		// setting (0 to 255) alpha names. The picker's alpha strip and A
-		// field edit it. Settings by name, found when used. false for a full
-		// table.
+		// a "#RRGGBB" row that has an alpha all the same: with alpha null in two more digits of its own,
+		// written only while it isn't solid, otherwise in the whole-number setting (0 to 255) alpha names.
+		// false for a full table.
 		bool set_colour_alpha( const char* colour, const char* alpha );
 
 		// the bind editor: capture waits for the next key on one key setting;
@@ -334,13 +315,9 @@ namespace p2sr::settings {
 		// what a number or switch row stands at: this session's value, else the saved one.
 		double stored( setting_id_t setting ) const noexcept;
 
-		// the keyboard: one setting row has the focus, kept by its
-		// setting across rebuilds. move_focus goes to the previous (< 0) or
-		// next setting row, staying at the ends; with none focused (or the
-		// focused one gone) it takes the first. focus_edge takes the first
-		// (< 0) or last. showing_focus is whether the keyboard is in use, so
-		// the row shows its ring; the mouse ends it (set_focus with false).
-		// focus_section takes a section's first row.
+		// the keyboard's focus: one setting row, kept by its setting across rebuilds. move_focus goes to
+		// the previous (< 0) or next one, staying at the ends; focus_edge takes the first (< 0) or last,
+		// focus_section a section's first. showing_focus: the row shows its ring; the mouse ends it.
 		bool move_focus( std::int32_t direction );
 		bool focus_edge( std::int32_t direction );
 		bool focus_section( std::size_t section );
@@ -441,12 +418,9 @@ namespace p2sr::settings {
 		static double      stepped( const setting_info_t& info, double value, double steps ) noexcept;
 		static bool        typed( const setting_info_t& info, const char* text, double& value );
 
-		// a value the client remembers (setting_store_t::state) has no row.
-		// a dotted name ("mods.<id>") belongs to a Settings page, which shows
-		// it itself (SettingsScreen::add_page), or to a tool such as the HUD
-		// layout editor (hud.<layout>.<id>); the list leaves it out, and a
-		// HUD element's settings from before the layouts, and the
-		// client's key settings: its keys are game binds on the Controls page.
+		// whether the list shows it: not a value the client remembers, not a dotted name (a page or a tool
+		// shows those itself: "mods.<id>", "hud.<layout>.<id>"), not a HUD element's settings from before
+		// the layouts, and not a key, which is a game bind on the Controls page.
 		static bool listed( const setting_info_t& info ) noexcept;
 
 	private:

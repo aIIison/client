@@ -98,9 +98,9 @@ namespace p2sr::mods {
 		copy_text( m_folder, sources.m_folder );
 		m_can_quit = sources.m_quit != nullptr;
 
+		// its model, with its place in Settings.
 		Ui& ui  = *sources.m_ui;
 		m_model = ui.create_model( model_name );
-
 		if( m_model == invalid_model )
 			return false;
 
@@ -108,6 +108,7 @@ namespace p2sr::mods {
 		if( sources.m_settings )
 			bound = bound && add_to_settings( *sources.m_settings );
 
+		// the mode, the screen and the first list.
 		const auto on_mode = member_callback< &ModsScreen::on_mode >;
 		if( sources.m_events )
 			m_listening = sources.m_events->add_listener< mode_changed_event_t >( on_mode, this );
@@ -281,6 +282,7 @@ namespace p2sr::mods {
 		bool                              pending{ };
 		m_count = 0;
 
+		// a row per mod.
 		for( const mod_status_t& mod : mods ) {
 			if( m_count >= max_mods )
 				break;
@@ -297,6 +299,7 @@ namespace p2sr::mods {
 			++m_count;
 		}
 
+		// the question and the focus only where they still fit.
 		m_pending = pending;
 		m_confirm = m_confirm && pending;
 		if( m_focus >= static_cast< std::int32_t >( m_count ) )
@@ -304,6 +307,7 @@ namespace p2sr::mods {
 
 		mark_focus( );
 
+		// the rest of the page.
 		if( viewed_gone( ) )
 			back( );
 
@@ -479,14 +483,15 @@ namespace p2sr::mods {
 		else if( m_viewing >= 0 ) {
 			back( );
 			focus( m_focus, true );
-		} else
+		}
+		else
 			close( );
 	}
 
 	void ModsScreen::settings_key( std::int32_t key, bool shift ) {
 		settings::SettingsScreen& settings = *m_sources.m_settings;
-		const bool                acts     = key == ui_key::left || key == ui_key::right || key == ui_key::enter ||
-		                  key == ui_key::numpad_enter || key == ui_key::space;
+		const bool                enter = key == ui_key::enter || key == ui_key::numpad_enter || key == ui_key::space;
+		const bool                acts  = enter || key == ui_key::left || key == ui_key::right;
 		switch( key ) {
 		case ui_key::up:
 		case ui_key::down:

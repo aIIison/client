@@ -60,6 +60,7 @@ namespace p2sr::custom_actions {
 			row.m_where = setting_where( info );
 			row.m_value = saved_text( config, setting, info );
 
+			// the control its value has; a type without one can't be a step.
 			switch( info.m_type ) {
 			case setting_type_t::toggle:
 				row.m_value_kind = value_kind_t::toggle;

@@ -9,22 +9,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// a Settings row's menu ("Key & conditions"): right-click a row, or
-// Shift+Enter on it (SettingsScreen::key), for "By place" (the row's values
-// in certain places: each one, and Add a place, which open the place
-// editor, place_editor.h), or "Only in" (where a custom action acts), and
-// "Bind" (a key that toggles the row or holds it on or off; for a number,
-// toggles between two values or holds one of them). It looks like the
-// theme's dropdown list: the open menu is a key capture (screen_input.h)
-// where Up, Down, Home and End move, Enter or Space picks, Escape or Tab
-// closes and a press outside closes. A condition picked keeps the menu open,
-// ticked or not; Anywhere clears them. A place, or a bind kind, closes it and
-// hands over to the editor or the page that takes the key. Bound
-// into the settings model next to its rows:
-//   menu_owner, menu_items, menu_hover( index ), menu_pick( index ),
-//   menu_captured( key, button, wheel )
-// The screen hands the row's presses to press( ).
-// Nothing runs while it is closed. All calls on the game thread.
+// a Settings row's menu, opened by right-click or Shift+Enter: "By place" (place_editor.h), "Only
+// in" (where a custom action acts) and "Bind". the open menu is a key capture (screen_input.h). a
+// condition keeps it open; a place or a bind closes it and hands over. game thread.
 namespace p2sr::settings {
 	// one entry as RML binds it ({{ item.label }}).
 	struct row_menu_item_t {

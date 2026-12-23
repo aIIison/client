@@ -11,31 +11,9 @@
 #include <string>
 #include <vector>
 
-// a Settings row's values by place, opened from the row's menu
-// (row_menu.h: a place, or Add a place) under the row itself: it unfolds
-// there and pushes the rows below down (ui/elements/place_slot.h). It shows the
-// whole list: the row's own value first ("Everywhere else"), then each
-// exception on a line, its place and its value with the row's own control
-// (a switch, or - and + around a number field, stepped and kept in range as
-// the row is), Move up, Move down and Remove, then Add a place. A line's
-// place opens under it when picked: where (the "Only in" bits in their
-// three groups: who plays, which colour, which kind of game) and which maps
-// (Choose maps opens a search over the official maps, each with a tick;
-// Any map clears them). Every edit goes into the row's list at once; a new
-// place is added once it names something. The template p2sr-place-editor
-// (theme/place_editor.rml) shows it; bound into the settings model:
-//   place_shown, place_owner, place_own, place_type (0 switch,
-//   1 whole number, 2 decimal), place_lines (each: index,
-//   selected, draft, on, at_minimum, at_maximum, first, last, place,
-//   value), place_full, place_players, place_colours, place_modes (the bits
-//   of each group, for the picked line), place_map_text, place_any_map,
-//   place_choosing, place_map_query, place_maps, place_note,
-//   place_pick( line ), place_add( ), place_bit( index ),
-//   place_maps_open( ), place_maps_close( ), place_maps_search( text ),
-//   place_map_toggle( index ), place_any( ), place_toggle( line ),
-//   place_step( line, direction, shift, alt ), place_set( line, text ),
-//   place_move( line, places ), place_remove( line ), place_close( )
-// Nothing runs while it is closed. All calls on the game thread.
+// a Settings row's values by place, opened from the row's menu under the row itself (theme/place_editor.rml): its
+// own value first, then each exception with its place, value, order and Remove. every edit goes into the row's list
+// at once; a new place is added once it names something. game thread.
 namespace p2sr::settings {
 	// one "Only in" bit as RML binds it, in its group.
 	struct place_bit_t {

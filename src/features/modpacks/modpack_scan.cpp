@@ -316,6 +316,7 @@ namespace p2sr::modpacks {
 			vpk_header_t              header;
 			std::vector< vpk_file_t > files;
 
+			// only what the game itself can read.
 			if( !read_vpk_tree( vpk.m_file, bytes, header ) || !read_vpk_directory( bytes, files ) ) {
 				error = name + " isn't a VPK the game reads";
 				return false;
@@ -331,6 +332,7 @@ namespace p2sr::modpacks {
 			mount.m_streams = true;
 			mount.m_stamp   = vpk_stamp( vpk, bytes.size( ) );
 
+			// what it holds, in path order.
 			for( const vpk_file_t& file : files )
 				mount.m_files.push_back( { file.m_path, file.m_size, file.m_crc } );
 
@@ -378,8 +380,8 @@ namespace p2sr::modpacks {
 		bool copy_pack_vpk( scan_t& scan, const pack_vpk_t& vpk, mount_t& mount, std::string& error ) {
 			const std::vector< mount_t >& mounted = scan.m_job.m_mounted;
 			const auto                    same    = [ &mount ]( const mount_t& other ) {
-                return other.m_built && other.m_source == mount.m_source && other.m_stamp == mount.m_stamp &&
-                       other.m_pack == mount.m_pack;
+                const bool source = other.m_source == mount.m_source && other.m_stamp == mount.m_stamp;
+                return other.m_built && source && other.m_pack == mount.m_pack;
 			};
 
 			const auto copied = std::find_if( mounted.begin( ), mounted.end( ), same );
@@ -388,6 +390,7 @@ namespace p2sr::modpacks {
 				return true;
 			}
 
+			// its files copied; a copy that fails half way leaves nothing.
 			const std::string       base = cache_base( scan, mount.m_pack, ++scan.m_result.m_generation );
 			std::vector< fs::path > made;
 			mount.m_base  = vpk.m_single ? base + ".vpk" : base;
@@ -535,6 +538,8 @@ namespace p2sr::modpacks {
 
 			std::uint64_t offset{ };
 			std::string   bytes;
+
+			// one file after the other, each with its entry in the directory.
 			for( const loose_file_t& file : files ) {
 				if( !read_file( folder + "/" + file.m_source, bytes, max_loose_file ) ) {
 					error = file.m_source + " can't be read";
@@ -613,10 +618,12 @@ namespace p2sr::modpacks {
                 return loose && mount.m_pack == info.m_name && same_files( mount.m_files, files );
 			};
 
+			// a VPK built from the same files is used again.
 			const auto built = std::find_if( mounted.begin( ), mounted.end( ), same );
 			if( built != mounted.end( ) )
 				return *built;
 
+			// else a new one.
 			mount_t mount;
 			mount.m_pack    = info.m_name;
 			mount.m_built   = true;

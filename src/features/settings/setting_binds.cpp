@@ -123,7 +123,8 @@ namespace p2sr::settings {
 					return false;
 
 				word = value_pair( pair );
-			} else if( !setting_word( word ) ) {
+			}
+			else if( !setting_word( word ) ) {
 				return false;
 			}
 

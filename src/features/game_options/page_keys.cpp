@@ -104,15 +104,20 @@ namespace p2sr::game_options {
 		if( m_model.capturing( ) ) {
 			m_model.cancel_capture( );
 			publish( );
-		} else if( m_values.showing( ) ) {
+		}
+		else if( m_values.showing( ) ) {
 			m_values.close( );
-		} else if( m_settings->values( ).showing( ) ) {
+		}
+		else if( m_settings->values( ).showing( ) ) {
 			m_settings->values( ).close( );
-		} else if( m_settings->places( ).showing( ) ) {
+		}
+		else if( m_settings->places( ).showing( ) ) {
 			m_settings->places( ).close( );
-		} else if( m_settings->search( ).searching( ) ) {
+		}
+		else if( m_settings->search( ).searching( ) ) {
 			m_settings->end_search( );
-		} else {
+		}
+		else {
 			close( );
 		}
 	}
