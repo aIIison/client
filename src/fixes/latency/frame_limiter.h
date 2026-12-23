@@ -13,6 +13,10 @@
 
 namespace p2sr {
 
+	namespace game {
+		struct fixes_signatures_t;
+	}
+
 	// the patched CEngine::Frame tail, reached through a register thunk
 	// (frame_limiter.cpp): the host state is in esi and the caller's frame in ebp.
 	void FrameCompleteDispatch( void* host_state, void* caller_frame );
@@ -191,7 +195,12 @@ namespace p2sr {
 		static bool P2SR_THISCALL_HOOK FrameReady( void* engine P2SR_EDX, float accumulated, float* target );
 
 		// frame_limiter.cpp: the wait in the fps_max check.
-		bool   frame_ready( void* engine, float accumulated, float* target ) noexcept;
+		void install_wait( const portal2_modules_t& modules, const game::fixes_signatures_t& game );
+		bool frame_ready( void* engine, float accumulated, float* target ) noexcept;
+		bool follow_latency_rows( bool low_latency, bool& marked ) noexcept;
+		// true when it took longer than the outer loop's own turn.
+		bool   driver_wait( ) noexcept;
+		void   wait_for( double seconds ) noexcept;
 		double pace( ) noexcept;
 		bool   presents_recent( ) const noexcept;
 		void   start_frame( double at, bool marked ) noexcept;

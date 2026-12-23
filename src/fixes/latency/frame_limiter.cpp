@@ -39,6 +39,15 @@ namespace p2sr {
 			return std::chrono::duration_cast< os::wait_duration_t >( os::wait_clock_t::now( ).time_since_epoch( ) )
 			    .count( );
 		}
+
+		// the check's "not yet". the engine's 1 ms sleep while 2.25 ms remain
+		// reads the target less the interval: nothing remains for it.
+		bool not_yet( float interval, float* target ) noexcept {
+			if( target && *target > interval )
+				*target = interval;
+
+			return false;
+		}
 	}
 
 	FrameLimiter::~FrameLimiter( ) {
@@ -88,24 +97,28 @@ namespace p2sr {
 			return false;
 		}
 
-		// the precise wait and the pacing, where this OS has the
-		// fps_max check's call, the call's time in CEngine and tier0's clock.
-		// optional: without them the engine's own wait holds the cap.
-		const Address ready_site = game->frame_ready_call ? modules.m_engine.find( game->frame_ready_call )
-		                                                  : Address{ };
-		const Address ready_call = ready_site ? ready_site.add( game->xref_frame_ready_call ) : Address{ };
+		install_wait( modules, *game );
+		return true;
+	}
+
+	// the precise wait and the pacing, where this OS has the
+	// fps_max check's call, the call's time in CEngine and tier0's clock.
+	// optional: without them the engine's own wait holds the cap.
+	void FrameLimiter::install_wait( const portal2_modules_t& modules, const game::fixes_signatures_t& game ) {
+		const Address ready_site = game.frame_ready_call ? modules.m_engine.find( game.frame_ready_call ) : Address{ };
+		const Address ready_call = ready_site ? ready_site.add( game.xref_frame_ready_call ) : Address{ };
 		const Address ready      = ready_call ? ready_call.call_target( ) : Address{ };
-		const auto    float_time = game->float_time_export && modules.m_tier0
-		                               ? modules.m_tier0.export_function< float_time_fn_t >( game->float_time_export )
+		const auto    float_time = game.float_time_export && modules.m_tier0
+		                               ? modules.m_tier0.export_function< float_time_fn_t >( game.float_time_export )
 		                               : nullptr;
-		if( modules.m_engine.contains( ready, 1 ) && float_time && game->frame_start_time > 0 &&
-		    game->frame_current_time > 0 ) {
+		if( modules.m_engine.contains( ready, 1 ) && float_time && game.frame_start_time > 0 &&
+		    game.frame_current_time > 0 ) {
 			const auto*                       bytes = ready_call.as< const std::uint8_t* >( );
 			const std::vector< std::uint8_t > expected_ready( bytes, bytes + 5 );
 			m_frame_ready  = ready.as< frame_ready_fn_t >( );
 			m_float_time   = float_time;
-			m_start_time   = game->frame_start_time;
-			m_current_time = game->frame_current_time;
+			m_start_time   = game.frame_start_time;
+			m_current_time = game.frame_current_time;
 			m_wait.open( );
 			if( !m_ready_call.install( ready_call.as< void* >( ), expected_ready,
 			                           reinterpret_cast< void* >( &FrameReady ) ) ) {
@@ -114,8 +127,6 @@ namespace p2sr {
 				m_start_time  = 0;
 			}
 		}
-
-		return true;
 	}
 
 	void FrameLimiter::remove( ) {
@@ -190,30 +201,8 @@ namespace p2sr {
 		const bool ready       = m_frame_ready( engine, accumulated, target );
 		const bool precise     = enabled( );
 		const bool low_latency = m_low_latency.load( std::memory_order_relaxed );
-		// the presenting thread times its Presents and raises its priority
-		// only while Low latency is on; the game thread follows here.
-		m_timing.m_enabled.store( low_latency, std::memory_order_relaxed );
-		m_timing.m_raise_priority.store( low_latency, std::memory_order_relaxed );
-		update_priority( low_latency );
-		// the vendor's path the Video page's rows chose, where the client's
-		// Vulkan layer has it, whether or not Low latency is
-		// on; the client's pacing steps aside meanwhile, as the two would
-		// only add their waits. forced pacing (p2sr_pacing_test) keeps the
-		// client's. the frames are marked while the vendor path runs or its
-		// timings are collected.
-		VulkanLayer& layer  = vulkan_layer( );
-		const bool   forced = m_forced_interval > 0.0;
-		layer.set_low_latency( !forced );
-		const latency_path_t path   = forced ? latency_path_t::client : layer.path( );
-		const bool           vendor = path != latency_path_t::client;
-		const bool           marked = ( low_latency || vendor ) && layer.marking( );
-		m_path.store( path, std::memory_order_relaxed );
-		if( ( !low_latency || vendor ) && ( m_seen_presents || m_pacer.interval( ) > 0.0 ) ) {
-			m_pacer.reset( );
-			m_seen_presents    = 0;
-			m_last_returned_ns = 0;
-			m_pace_ms.store( 0.0f, std::memory_order_relaxed );
-		}
+		bool       marked{ };
+		const bool vendor = follow_latency_rows( low_latency, marked );
 
 		// this call's time: CEngine::Frame stored it just before the check.
 		// after a "not yet" of ours, the time since it is the outer loop's
@@ -224,22 +213,8 @@ namespace p2sr {
 			m_returned_at = 0.0;
 		}
 
-		// the driver's wait, once a frame, before the input the frame reads.
-		// a wait longer than the loop's own turn leaves the loop to read
-		// input again first, as the limiter's long waits do below. while no
-		// Present comes (a load) nothing waits.
-		if( vendor && !m_vendor_slept ) {
-			m_vendor_slept      = true;
-			const double before = m_float_time( );
-			if( presents_recent( ) && layer.sleep( ) &&
-			    m_float_time( ) - before > m_call_gap.value( ) + call_gap_t::minimum_split ) {
-				m_paced.fetch_add( 1, std::memory_order_relaxed );
-				m_returned_at = m_float_time( );
-				if( target && *target > accumulated )
-					*target = accumulated;
-				return false;
-			}
-		}
+		if( vendor && !m_vendor_slept && driver_wait( ) )
+			return not_yet( accumulated, target );
 
 		// a carry from the last frame holds this one too, even with the
 		// limiter just switched off or fps_max just changed.
@@ -261,24 +236,19 @@ namespace p2sr {
 
 		// far from due: wait until the outer loop's time before it and say
 		// "not yet", so the next call reads fresh input and arrives about
-		// when the frame is due. the engine's 1 ms sleep while 2.25 ms remain
-		// reads the target less the interval: nothing remains for it.
+		// when the frame is due.
 		const double gap = m_call_gap.value( );
 		if( remaining > gap + call_gap_t::minimum_split ) {
-			m_wait.until( os::wait_clock_t::now( ) + std::chrono::duration_cast< os::wait_duration_t >(
-			                                             std::chrono::duration< double >( remaining - gap ) ) );
+			wait_for( remaining - gap );
 			m_returned_at = m_float_time( );
-			if( target && *target > accumulated )
-				*target = accumulated;
-			return false;
+			return not_yet( accumulated, target );
 		}
 
 		// close to due: wait the rest here, then make the call the engine
 		// would make now, in this one, with its own arithmetic (its time in
 		// both fields, the real time since the last call added to the
 		// interval) and check again, so the frame starts on time.
-		m_wait.until( os::wait_clock_t::now( ) + std::chrono::duration_cast< os::wait_duration_t >(
-		                                             std::chrono::duration< double >( remaining ) ) );
+		wait_for( remaining );
 		auto*        state = static_cast< sdk::CEngine* >( engine );
 		const double later = m_float_time( );
 		const float  total = accumulate_time( state->m_accumulated_time, now, later );
@@ -294,9 +264,60 @@ namespace p2sr {
 
 		// still short (it never should be): "not yet", and the engine's
 		// next call decides.
-		if( target && *target > total )
-			*target = total;
-		return false;
+		return not_yet( total, target );
+	}
+
+	// what the latency rows ask of this frame; whether a vendor's path runs,
+	// and in marked whether its frames are marked.
+	bool FrameLimiter::follow_latency_rows( bool low_latency, bool& marked ) noexcept {
+		// the presenting thread times its Presents and raises its priority
+		// only while Low latency is on; the game thread follows here.
+		m_timing.m_enabled.store( low_latency, std::memory_order_relaxed );
+		m_timing.m_raise_priority.store( low_latency, std::memory_order_relaxed );
+		update_priority( low_latency );
+
+		// the vendor's path the Video page's rows chose, where the client's
+		// Vulkan layer has it, whether or not Low latency is on; the client's
+		// pacing steps aside meanwhile, as the two would only add their waits.
+		// forced pacing (p2sr_pacing_test) keeps the
+		// client's. the frames are marked while the vendor path runs or its
+		// timings are collected.
+		VulkanLayer& layer  = vulkan_layer( );
+		const bool   forced = m_forced_interval > 0.0;
+		layer.set_low_latency( !forced );
+		const latency_path_t path   = forced ? latency_path_t::client : layer.path( );
+		const bool           vendor = path != latency_path_t::client;
+		marked                      = ( low_latency || vendor ) && layer.marking( );
+		m_path.store( path, std::memory_order_relaxed );
+		if( ( !low_latency || vendor ) && ( m_seen_presents || m_pacer.interval( ) > 0.0 ) ) {
+			m_pacer.reset( );
+			m_seen_presents    = 0;
+			m_last_returned_ns = 0;
+			m_pace_ms.store( 0.0f, std::memory_order_relaxed );
+		}
+
+		return vendor;
+	}
+
+	// the driver's wait, once a frame, before the input the frame reads.
+	// a wait longer than the loop's own turn leaves the loop to read
+	// input again first, as the limiter's long waits do. while no
+	// Present comes (a load) nothing waits.
+	bool FrameLimiter::driver_wait( ) noexcept {
+		m_vendor_slept      = true;
+		const double before = m_float_time( );
+		if( !presents_recent( ) || !vulkan_layer( ).sleep( ) ||
+		    !( m_float_time( ) - before > m_call_gap.value( ) + call_gap_t::minimum_split ) )
+			return false;
+
+		m_paced.fetch_add( 1, std::memory_order_relaxed );
+		m_returned_at = m_float_time( );
+		return true;
+	}
+
+	void FrameLimiter::wait_for( double seconds ) noexcept {
+		m_wait.until( os::wait_clock_t::now( ) +
+		              std::chrono::duration_cast< os::wait_duration_t >( std::chrono::duration< double >( seconds ) ) );
 	}
 
 	double FrameLimiter::pace( ) noexcept {
