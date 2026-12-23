@@ -5,13 +5,10 @@
 #include <limits>
 #include <string_view>
 
-// the rules' limits that the run badge reads (docs/verification.md, R-cmd
-// and R-misc): every row of the command list that names a game setting the
-// client can read, and what the rules' prose adds. written by hand from
-// p2sr/rules at commit 3cb8816 (commands.csv and the general rules'
-// 01_commands.md and 08_miscellaneous.md). the list's SAR rows aren't the
-// game's: the client keeps SAR out, and its own equivalents are in
-// docs/verification.md.
+// the rules' limits that the run badge reads (docs/verification.md, R-cmd and R-misc): every row of the
+// command list that names a game setting the client can read, and what the rules' prose adds. written by
+// hand from p2sr/rules at commit 3cb8816 (commands.csv, 01_commands.md and 08_miscellaneous.md); the list's
+// SAR rows are left out.
 namespace p2sr::run_mode {
 	// how a rule reads its value.
 	enum class rule_kind_t : std::uint8_t {
@@ -124,6 +121,7 @@ namespace p2sr::run_mode {
 		const std::string_view name = command.substr( 0, command.find_first_of( " \t" ) );
 
 		for( const char* action : action_commands ) {
+			// the same length, and the same letters?
 			const std::string_view text{ action };
 			if( text.size( ) != name.size( ) )
 				continue;

@@ -69,6 +69,7 @@ namespace p2sr::ghost {
 	}
 
 	std::string write_ghost( const ghost_header_t& header, const sample_t* samples, std::size_t count ) {
+		// the header, field by field.
 		std::string out;
 		out.reserve( header_size + count * sample_size );
 		out.append( magic, sizeof( magic ) );
@@ -80,6 +81,7 @@ namespace p2sr::ghost {
 		put_u32( out, static_cast< std::uint32_t >( header.m_ticks ) );
 		put_u32( out, static_cast< std::uint32_t >( count ) );
 
+		// then the samples.
 		for( std::size_t index = 0; index < count; ++index ) {
 			const sample_t& sample = samples[ index ];
 			put_u32( out, static_cast< std::uint32_t >( sample.m_tick ) );
@@ -99,11 +101,13 @@ namespace p2sr::ghost {
 		header = { };
 		samples.clear( );
 
+		// is it a ghost file at all?
 		if( bytes.size( ) < header_size || std::memcmp( bytes.data( ), magic, sizeof( magic ) ) != 0 ) {
 			error = "not a ghost file";
 			return false;
 		}
 
+		// one this client reads?
 		std::size_t         at      = sizeof( magic );
 		const std::uint32_t version = get_u32( bytes, at );
 		at += 4;
@@ -113,6 +117,7 @@ namespace p2sr::ghost {
 			return false;
 		}
 
+		// whose run it is.
 		const std::uint32_t source = get_u32( bytes, at );
 		at += 4;
 
@@ -129,6 +134,7 @@ namespace p2sr::ghost {
 			return false;
 		}
 
+		// its times and how many samples follow.
 		at += max_store_map + max_store_category;
 		header.m_interval_per_tick = get_f32( bytes, at );
 		header.m_ticks             = static_cast< std::int32_t >( get_u32( bytes, at + 4 ) );
@@ -147,6 +153,7 @@ namespace p2sr::ghost {
 			return false;
 		}
 
+		// the samples, whose ticks only go up.
 		samples.resize( count );
 
 		for( std::uint32_t index = 0; index < count; ++index, at += step ) {
@@ -170,7 +177,9 @@ namespace p2sr::ghost {
 	}
 
 	std::string ghost_path( const char* user_data, const char* map, const char* category, robot_t robot ) {
+		// a workshop map's name holds folders.
 		std::string name = map ? map : "";
+
 		for( char& character : name ) {
 			if( character == '/' || character == '\\' )
 				character = '_';
@@ -206,9 +215,11 @@ namespace p2sr::ghost {
 		// attempt plays, back after a jump.
 		while( cursor + 1 < count && samples[ cursor + 1 ].m_tick <= tick )
 			++cursor;
+
 		while( cursor > 0 && samples[ cursor ].m_tick > tick )
 			--cursor;
 
+		// before the first, on a sample or after the last: it stands there.
 		const sample_t& from = samples[ cursor ];
 		if( tick <= from.m_tick || cursor + 1 >= count ) {
 			position = from.m_position;
@@ -217,6 +228,7 @@ namespace p2sr::ghost {
 			return true;
 		}
 
+		// else between the two.
 		const sample_t& to = samples[ cursor + 1 ];
 		const float     fraction =
 		    static_cast< float >( ( tick - from.m_tick ) / static_cast< double >( to.m_tick - from.m_tick ) );

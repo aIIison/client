@@ -136,11 +136,10 @@ namespace p2sr::tests {
 			       !attempts::chamber_graph( store, "sp_a1_intro4", timer::cm_category, graph );
 		}
 
-		// counts, finish rate, best, mean and median, and resets per segment.
+		// counts, finish rate, best and median, and resets per segment.
 		bool test_counts( ) {
 			attempts::chamber_session_t chamber;
 			const bool                  none = attempts::finish_rate( chamber.m_counts ) == 0 &&
-			                  attempts::mean_ticks( chamber ) == no_time &&
 			                  attempts::median_ticks( chamber ) == no_time && chamber.m_best_ticks == no_time;
 
 			attempts::count_attempt( chamber, attempt_result_t::reset, 250, 0 );
@@ -153,9 +152,9 @@ namespace p2sr::tests {
 			                     chamber.m_counts.m_resets[ 0 ] == 1 && chamber.m_counts.m_resets[ 2 ] == 2 &&
 			                     chamber.m_counts.m_resets[ attempts::reset_segment_count - 1 ] == 1 &&
 			                     attempts::finish_rate( chamber.m_counts ) == 33 && chamber.m_best_ticks == 501 &&
-			                     attempts::mean_ticks( chamber ) == 551 && attempts::median_ticks( chamber ) == 551;
+			                     attempts::median_ticks( chamber ) == 551;
 
-			// the median keeps the newest times; the mean and the best keep all.
+			// the median keeps the newest times; the best keeps all.
 			attempts::chamber_session_t long_session;
 
 			for( std::int32_t index = 0; index < 70; ++index )
@@ -163,7 +162,6 @@ namespace p2sr::tests {
 
 			const bool windowed = long_session.m_timed == 70 && long_session.m_best_ticks == 10 &&
 			                      attempts::median_ticks( long_session ) == 1038 &&
-			                      attempts::mean_ticks( long_session ) == 949 &&
 			                      attempts::finish_rate( long_session.m_counts ) == 100;
 
 			return none && counted && windowed;
@@ -263,7 +261,7 @@ namespace p2sr::tests {
 			const bool counted = run && run->m_counts.m_attempts == 5 && run->m_counts.m_finished == 2 &&
 			                     run->m_counts.m_resets[ 0 ] == 1 && run->m_counts.m_resets[ 1 ] == 1 &&
 			                     run->m_counts.m_resets[ 2 ] == 1 && run->m_best_ticks == 500 &&
-			                     attempts::mean_ticks( *run ) == 550 && session.m_attempts == 5 &&
+			                     attempts::median_ticks( *run ) == 550 && session.m_attempts == 5 &&
 			                     session.m_finished == 2 && rig.m_stats.revision( ) == 5;
 
 			// an attempt that touches practice mode counts apart, even after it

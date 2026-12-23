@@ -1,49 +1,19 @@
 #include "practice.h"
 
 #include "console.h"
-#include "find_or_add.h"
 #include "run/run_mode.h"
-#include "text.h"
 #include "run/timer.h"
+#include "text.h"
 
 #include <cstdio>
 #include <cstring>
-#include <string>
-#include <system_error>
 
+// the practice tools' life: starting and stopping, bookmarks, savestates, noclip and timescale.
+// their settings and keys are in practice_actions.cpp, the segment loops in practice_segments.cpp.
 namespace p2sr::practice {
-	namespace {
-		void say( print_fn_t print, void* context, const char* line ) {
-			if( print )
-				print( context, line );
-		}
-
-		// what a toast shows of a line: without the console's "[p2sr] ".
-		const char* shown( const char* line ) noexcept {
-			constexpr char prefix[]{ "[p2sr] " };
-			return std::strncmp( line, prefix, sizeof( prefix ) - 1 ) == 0 ? line + sizeof( prefix ) - 1 : line;
-		}
-	}
-
-	void Practice::action_say( void* context, const char* line ) {
-		console_print_line( nullptr, line );
-		const auto& practice = *static_cast< const Practice* >( context );
-		if( practice.m_sources.m_toast )
-			practice.m_sources.m_toast( practice.m_sources.m_context, shown( line ) );
-	}
-
-	std::size_t Practice::bookmark_slot( ) const noexcept {
-		const std::int32_t slot = m_slot_setting != invalid_setting ? m_sources.m_config->integer( m_slot_setting ) : 1;
-		return slot >= 1 && slot <= static_cast< std::int32_t >( bookmark_slots ) ? static_cast< std::size_t >( slot )
-		                                                                          : 1;
-	}
-
-	std::size_t Practice::savestate_slot( ) const noexcept {
-		const std::int32_t slot =
-		    m_savestate_slot_setting != invalid_setting ? m_sources.m_config->integer( m_savestate_slot_setting ) : 1;
-
-		return slot >= 1 && slot <= static_cast< std::int32_t >( bookmark_slots ) ? static_cast< std::size_t >( slot )
-		                                                                          : 1;
+	void Practice::say( print_fn_t print, void* context, const char* line ) {
+		if( print )
+			print( context, line );
 	}
 
 	Practice::~Practice( ) {
@@ -51,166 +21,37 @@ namespace p2sr::practice {
 	}
 
 	bool Practice::install( const practice_sources_t& sources ) {
+		// start over when the tools were installed already.
 		remove( );
 
-		if( !sources.m_events || !sources.m_config || !sources.m_state || !sources.m_run || !sources.m_cvar ||
-		    !sources.m_mode || !sources.m_row )
+		const bool engine_there = sources.m_run && sources.m_cvar && sources.m_mode && sources.m_row;
+		if( !sources.m_events || !sources.m_config || !sources.m_state || !engine_there )
 			return false;
 
-		m_sources            = sources;
-		const bool listening = m_sources.m_events->add_listener< mode_changed_event_t >( &on_mode, this ) &&
-		                       m_sources.m_events->add_listener< map_loaded_event_t >( &on_map, this );
+		m_sources = sources;
+
+		// follow the run mode and the map.
+		Events&    events    = *m_sources.m_events;
+		const bool listening = events.add_listener< mode_changed_event_t >( member_callback< &Practice::on_mode >,
+		                                                                    this ) &&
+		                       events.add_listener< map_loaded_event_t >( member_callback< &Practice::on_map >, this );
+
 		const bool added = add_settings( *m_sources.m_config );
 		m_installed      = true;
 
 		return listening && added;
 	}
 
-	// in the order Settings lists them.
-	bool Practice::add_settings( Config& config ) {
-		add_tool_settings( config );
-		add_loop_settings( config );
-		add_server_settings( config );
-
-		const setting_id_t settings[]{ m_slot_setting,       m_savestate_slot_setting,  m_timescale_setting,
-		                               m_loop_start_setting, m_loop_end_setting,        m_ehm_slot_setting,
-		                               m_ehm_serial_setting, m_guest_bookmarks_setting, m_tool_settings[ 0 ],
-		                               m_tool_settings[ 1 ], m_tool_settings[ 2 ],      m_tool_settings[ 3 ] };
-
-		for( const setting_id_t setting : settings ) {
-			if( setting == invalid_setting )
-				return false;
-		}
-
-		return true;
-	}
-
-	// the slots, and the tools' rows on the Session settings panel.
-	void Practice::add_tool_settings( Config& config ) {
-		m_slot_setting = find_or_add( config, { bookmark_slot_setting, "client", "Practice", "Bookmark slot",
-		                                        "The bookmark, 1 to 9, that Save bookmark and Load bookmark use.",
-		                                        setting_type_t::integer, 1.0, 1.0,
-		                                        static_cast< double >( bookmark_slots ), nullptr } );
-
-		m_savestate_slot_setting = find_or_add(
-		    config, { savestate_slot_setting, "client", "Practice", "Savestate slot",
-		              "The savestate, 1 to 9, that Save savestate and Load savestate use.", setting_type_t::integer,
-		              1.0, 1.0, static_cast< double >( bookmark_slots ), nullptr } );
-
-		m_tool_settings[ 0 ] = find_or_add( config,
-		                                    { noclip_row_setting, "client", "Practice", "Noclip",
-		                                      "Flies through walls and floors while on. The same as the Noclip bind.",
-		                                      setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
-
-		m_tool_settings[ 1 ] =
-		    find_or_add( config, { timescale_row_setting, "client", "Practice", "Timescale",
-		                           "Plays at the Practice timescale while on. The same as the Timescale bind.",
-		                           setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
-
-		m_timescale_setting = find_or_add( config, { timescale_setting, "client", "Practice", "Practice timescale",
-		                                             "The game's speed while the Timescale bind has it switched on.",
-		                                             setting_type_t::decimal, 0.5, 0.1, 10.0, nullptr } );
-
-		m_tool_settings[ 2 ] = find_or_add( config,
-		                                    { loop_row_setting, "client", "Practice", "Loop between splits",
-		                                      "Plays the segment from the Loop start split to the Loop end split over "
-		                                      "and over while on. The same as the Loop between splits bind.",
-		                                      setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
-
-		m_tool_settings[ 3 ] = find_or_add( config,
-		                                    { bookmark_loop_row_setting, "client", "Practice", "Loop between bookmarks",
-		                                      "Plays the segment from bookmark 1 to bookmark 2 on this map over and "
-		                                      "over while on. The same as the Loop between bookmarks bind.",
-		                                      setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
-	}
-
-	// the loop between two split zones, picked from the map's
-	// split set (the lists change with the map, see refresh_zones).
-	void Practice::add_loop_settings( Config& config ) {
-		setting_info_t zone{ split_loop_start_setting,
-		                     "client",
-		                     "Practice",
-		                     "Loop start split",
-		                     "The split zone Loop between splits starts in, from this map's splits.",
-		                     setting_type_t::choice,
-		                     0.0,
-		                     0.0,
-		                     0.0,
-		                     first_zone_choice };
-		zone.m_choices       = m_zones.start_choices( );
-		zone.m_choice_count  = SplitZones::choice_count;
-		m_loop_start_setting = find_or_add( config, zone );
-		zone.m_name          = split_loop_end_setting;
-		zone.m_label         = "Loop end split";
-		zone.m_description   = "The split zone that ends a pass of Loop between splits.";
-		zone.m_default_text  = next_zone_choice;
-		zone.m_choices       = m_zones.end_choices( );
-		m_loop_end_setting   = find_or_add( config, zone );
-	}
-
-	void Practice::add_server_settings( Config& config ) {
-		// custom EHM's slot (one of the server's 8192) and serial (15
-		// bits; 16384 is the one that misreads a handle).
-		m_ehm_slot_setting = find_or_add( config, { ehm_slot_setting, "client", "Practice", "EHM entity slot",
-		                                            "The entity slot, 0 to 8191, whose serial Set slot serial changes.",
-		                                            setting_type_t::integer, 0.0, 0.0, 8191.0, nullptr } );
-
-		m_ehm_serial_setting = find_or_add( config,
-		                                    { ehm_serial_setting, "client", "Practice", "EHM serial",
-		                                      "The serial, 0 to 32767, Set slot serial gives the slot the next time "
-		                                      "its entity is removed. 16384 is the one that causes EHM.",
-		                                      setting_type_t::integer, 16384.0, 0.0, 32767.0, nullptr } );
-
-		// the host's say over its coop guest's bookmarks.
-		m_guest_bookmarks_setting = find_or_add( config,
-		                                         { guest_bookmarks_setting, "client", "Practice", "Guest bookmarks",
-		                                           "In Practice mode, lets your coop guest load its bookmarks, which "
-		                                           "moves its player in your game. Off refuses them.",
-		                                           setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
-	}
-
-	bool Practice::action( const char* name ) {
-		struct named_action_t {
-			const char* m_name;
-			void ( *m_run )( void* context );
-		};
-
-		static constexpr named_action_t actions[]{
-		    { "save_bookmark", &save_bookmark_action },
-		    { "load_bookmark", &load_bookmark_action },
-		    { "save_savestate", &save_savestate_action },
-		    { "load_savestate", &load_savestate_action },
-		    { "noclip", &noclip_action },
-		    { "timescale", &timescale_action },
-		    { "restart_segment", &restart_segment_action },
-		    { "loop_bookmarks", &loop_bookmarks_action },
-		    { "loop_splits", &loop_splits_action },
-		    { "slot_serial", &slot_serial_action },
-		};
-
-		for( const named_action_t& entry : actions ) {
-			if( !name || std::strcmp( name, entry.m_name ) != 0 )
-				continue;
-
-			// a bind can run before the tools are installed, or after they failed to.
-			if( m_installed )
-				entry.m_run( this );
-			else
-				console_print_line( nullptr, "[p2sr] the practice tools are unavailable: p2sr_status says why" );
-
-			return true;
-		}
-
-		return false;
-	}
-
 	void Practice::remove( ) {
 		if( !m_installed )
 			return;
 
+		// an sv_cheats that still waits runs now.
 		release_cheats( );
 		m_sources.m_events->remove_listeners( this );
 		m_listening_frame = false;
+
+		// forget what the player saved.
 		m_loop.stop( );
 		m_bookmarks.clear( );
 		m_host_load_slot = 0;
@@ -220,6 +61,7 @@ namespace p2sr::practice {
 	bool Practice::allowed( feature_t row, const char* tool, print_fn_t print, void* context, bool on_guest ) const {
 		char line[ 160 ];
 
+		// is the tool there at all?
 		if( !m_installed || !m_sources.m_row( m_sources.m_context, row ) ) {
 			std::snprintf( line, sizeof( line ), "[p2sr] %s is switched off or couldn't start in this game session",
 			               tool );
@@ -228,9 +70,11 @@ namespace p2sr::practice {
 			return false;
 		}
 
+		// only in practice mode; require_practice tells the player itself.
 		if( !run_mode::require_practice( m_sources.m_mode( m_sources.m_context ), tool ) )
 			return false;
 
+		// a guest's game doesn't run the server.
 		if( !on_guest && m_sources.m_state->m_coop_role == coop_role_t::guest ) {
 			std::snprintf( line, sizeof( line ),
 			               "[p2sr] %s is unavailable on a coop guest: the host's game runs the server", tool );
@@ -239,6 +83,7 @@ namespace p2sr::practice {
 			return false;
 		}
 
+		// there has to be a map.
 		if( !m_sources.m_state->m_map[ 0 ] || m_sources.m_state->m_loading ) {
 			std::snprintf( line, sizeof( line ), "[p2sr] %s works in a map", tool );
 			say( print, context, line );
@@ -259,6 +104,7 @@ namespace p2sr::practice {
 			return false;
 		}
 
+		// keep the values from before, then turn cheats on.
 		m_restore.remember( static_cast< std::int32_t >( cheats ), timescale );
 		return cheats != 0.0f || m_sources.m_run( m_sources.m_context, "sv_cheats 1" );
 	}
@@ -269,12 +115,15 @@ namespace p2sr::practice {
 		if( m_sources.m_state->m_coop_role != coop_role_t::guest )
 			return true;
 
-		const char* problem = !m_sources.m_ask_host || !m_sources.m_host_problem
-		                          ? "the coop link isn't running, and only the host's game can move a player"
-		                          : m_sources.m_host_problem( m_sources.m_context );
+		// can the host load one now?
+		const char* problem = "the coop link isn't running, and only the host's game can move a player";
+		if( m_sources.m_ask_host && m_sources.m_host_problem )
+			problem = m_sources.m_host_problem( m_sources.m_context );
+
 		if( !problem )
 			return true;
 
+		// no: say why.
 		char line[ 256 ];
 		std::snprintf( line, sizeof( line ), "[p2sr] bookmarks are unavailable on a coop guest: %s", problem );
 		say( print, context, line );
@@ -287,13 +136,12 @@ namespace p2sr::practice {
 		    !host_takes_bookmarks( print, context ) )
 			return false;
 
-		char line[ 96 ];
-
 		if( !m_bookmarks.save( slot, m_sources.m_state->m_map, m_sources.m_state->m_player ) ) {
 			say( print, context, "[p2sr] bookmark: that slot doesn't exist (1 to 9)" );
 			return false;
 		}
 
+		char line[ 96 ];
 		std::snprintf( line, sizeof( line ), "[p2sr] bookmark %u saved", static_cast< unsigned >( slot ) );
 		say( print, context, line );
 
@@ -305,6 +153,7 @@ namespace p2sr::practice {
 		    !host_takes_bookmarks( print, context ) )
 			return false;
 
+		// was that slot saved here?
 		const bookmark_t* bookmark = m_bookmarks.find( slot, m_sources.m_state->m_map );
 		char              line[ 96 ];
 
@@ -327,6 +176,7 @@ namespace p2sr::practice {
 			return true;
 		}
 
+		// anyone else's moves the player right here.
 		if( !m_sources.m_teleport ) {
 			say( print, context,
 			     "[p2sr] bookmarks can't load: the engine's teleport isn't available in this game session" );
@@ -350,19 +200,23 @@ namespace p2sr::practice {
 	                                             const vector_t& velocity ) {
 		const game_state_t& state = *m_sources.m_state;
 
+		// are bookmarks on here?
 		if( !m_installed || !m_sources.m_teleport_guest ||
 		    !m_sources.m_row( m_sources.m_context, feature_t::teleports ) )
 			return coop_teleport_answer_t::off;
 
+		// does this host let its guest load them now?
 		if( m_sources.m_mode( m_sources.m_context ) != run_mode_t::practice )
 			return coop_teleport_answer_t::run_mode;
 
 		if( !m_sources.m_config->toggle( m_guest_bookmarks_setting ) )
 			return coop_teleport_answer_t::refused;
 
+		// is there a map to move in?
 		if( !state.m_map[ 0 ] || state.m_loading )
 			return coop_teleport_answer_t::busy;
 
+		// move the guest's player.
 		if( state.m_coop_role != coop_role_t::host ||
 		    !m_sources.m_teleport_guest( m_sources.m_context, &position, &angles, &velocity ) )
 			return coop_teleport_answer_t::failed;
@@ -372,13 +226,15 @@ namespace p2sr::practice {
 	}
 
 	void Practice::host_answered( coop_teleport_answer_t answer ) {
+		// was a load waiting for this answer?
 		const std::size_t slot = m_host_load_slot;
 		if( !slot )
 			return;
 
 		m_host_load_slot = 0;
-		const char* why{ };
 
+		// what kept the host from it?
+		const char* why{ };
 		switch( answer ) {
 		case coop_teleport_answer_t::done:
 			break;
@@ -399,6 +255,7 @@ namespace p2sr::practice {
 			break;
 		}
 
+		// tell the player.
 		char line[ 160 ];
 
 		if( why )
@@ -407,10 +264,11 @@ namespace p2sr::practice {
 		else
 			std::snprintf( line, sizeof( line ), "[p2sr] bookmark %u loaded", static_cast< unsigned >( slot ) );
 
-		action_say( this, line );
+		action_say( line );
 	}
 
 	void Practice::bookmark( int count, const char* const* arguments, print_fn_t print, void* context ) {
+		// save or load, and which slot?
 		const char* verb = count > 1 ? arguments[ 1 ] : "";
 		std::size_t slot = 1;
 		if( count > 2 && !parse_slot( arguments[ 2 ], slot ) ) {
@@ -418,6 +276,7 @@ namespace p2sr::practice {
 			return;
 		}
 
+		// do it.
 		if( equal_without_case( verb, "save" ) )
 			save_bookmark( slot, print, context );
 		else if( equal_without_case( verb, "load" ) )
@@ -429,44 +288,51 @@ namespace p2sr::practice {
 	// ---- savestates ---------------------------------------------------------------------
 
 	void Practice::instant_done( void* context, const instant_done_t& done ) {
-		auto& practice = *static_cast< Practice* >( context );
+		if( done.m_slot >= 1 && done.m_slot <= bookmark_slots )
+			static_cast< Practice* >( context )->savestate_finished( done );
+	}
 
-		if( done.m_slot < 1 || done.m_slot > bookmark_slots )
-			return;
-
-		instant_slot_t& kept = practice.m_instant_slots[ done.m_slot - 1 ];
+	void Practice::savestate_finished( const instant_done_t& done ) {
+		const unsigned  slot = static_cast< unsigned >( done.m_slot );
+		instant_slot_t& kept = m_instant_slots[ done.m_slot - 1 ];
 		char            line[ 256 ];
 
 		if( !done.m_ok ) {
-			std::snprintf( line, sizeof( line ), "[p2sr] savestate %u couldn't %s: %s",
-			               static_cast< unsigned >( done.m_slot ), done.m_load ? "load" : "be saved", done.m_error );
+			std::snprintf( line, sizeof( line ), "[p2sr] savestate %u couldn't %s: %s", slot,
+			               done.m_load ? "load" : "be saved", done.m_error );
 		}
-		else if( !done.m_load ) {
-			// the attempt and the split triggers as they are at the copy.
-			std::snprintf( kept.m_map, sizeof( kept.m_map ), "%s", practice.m_sources.m_state->m_map );
-			kept.m_timer = timer::timer_snapshot_t{ };
-			if( practice.m_sources.m_timer )
-				practice.m_sources.m_timer->save_state( kept.m_timer );
-
-			kept.m_triggers = triggers::Matcher::progress_t{ };
-			if( practice.m_sources.m_triggers )
-				practice.m_sources.m_triggers->save_progress( kept.m_triggers );
-
-			std::snprintf( line, sizeof( line ), "[p2sr] savestate %u saved (%u MB)",
-			               static_cast< unsigned >( done.m_slot ), static_cast< unsigned >( done.m_bytes >> 20 ) );
+		else if( done.m_load ) {
+			bring_back( kept );
+			std::snprintf( line, sizeof( line ), "[p2sr] savestate %u loaded in %.0f ms", slot, done.m_ms );
 		}
 		else {
-			if( practice.m_sources.m_timer )
-				practice.m_sources.m_timer->restore_state( kept.m_timer );
-
-			if( practice.m_sources.m_triggers )
-				practice.m_sources.m_triggers->restore_progress( kept.m_triggers );
-
-			std::snprintf( line, sizeof( line ), "[p2sr] savestate %u loaded in %.0f ms",
-			               static_cast< unsigned >( done.m_slot ), done.m_ms );
+			keep_with_savestate( kept );
+			std::snprintf( line, sizeof( line ), "[p2sr] savestate %u saved (%u MB)", slot,
+			               static_cast< unsigned >( done.m_bytes >> 20 ) );
 		}
 
-		say( practice.m_instant_print, practice.m_instant_print_context, line );
+		say( m_instant_print, m_instant_print_context, line );
+	}
+
+	// the attempt and the split triggers as they are at the copy.
+	void Practice::keep_with_savestate( instant_slot_t& kept ) {
+		copy_text( kept.m_map, m_sources.m_state->m_map );
+
+		kept.m_timer = timer::timer_snapshot_t{ };
+		if( m_sources.m_timer )
+			m_sources.m_timer->save_state( kept.m_timer );
+
+		kept.m_triggers = triggers::Matcher::progress_t{ };
+		if( m_sources.m_triggers )
+			m_sources.m_triggers->save_progress( kept.m_triggers );
+	}
+
+	void Practice::bring_back( const instant_slot_t& kept ) {
+		if( m_sources.m_timer )
+			m_sources.m_timer->restore_state( kept.m_timer );
+
+		if( m_sources.m_triggers )
+			m_sources.m_triggers->restore_progress( kept.m_triggers );
 	}
 
 	bool Practice::request_instant( bool load, std::size_t slot, print_fn_t print, void* context ) {
@@ -479,11 +345,13 @@ namespace p2sr::practice {
 			return false;
 		}
 
+		// ask for it; it runs at the start of a later frame.
 		if( !m_sources.m_instant( m_sources.m_context, load, slot ) ) {
 			say( print, context, "[p2sr] savestate: one is being saved or loaded already" );
 			return false;
 		}
 
+		// where to say how it went.
 		m_instant_print         = print;
 		m_instant_print_context = context;
 
@@ -493,15 +361,24 @@ namespace p2sr::practice {
 	// savestates are instant ones or none: without them a save or
 	// load only says what they need.
 	bool Practice::savestate_ready( std::size_t slot, print_fn_t print, void* context ) {
-		if( !allowed( feature_t::savestates, "savestates", print, context ) || slot < 1 || slot > bookmark_slots )
+		if( !allowed( feature_t::savestates, "savestates", print, context ) )
 			return false;
 
-		const char* problem = !m_sources.m_instant          ? "savestates aren't in this game"
-		                      : m_sources.m_instant_problem ? m_sources.m_instant_problem( m_sources.m_context )
-		                                                    : nullptr;
+		// the slot is an index, and may come from another player's client.
+		if( slot < 1 || slot > bookmark_slots )
+			return false;
+
+		// do instant savestates work in this session?
+		const char* problem = nullptr;
+		if( !m_sources.m_instant )
+			problem = "savestates aren't in this game";
+		else if( m_sources.m_instant_problem )
+			problem = m_sources.m_instant_problem( m_sources.m_context );
+
 		if( !problem )
 			return true;
 
+		// no: say what they need.
 		char line[ 256 ];
 		std::snprintf( line, sizeof( line ), "[p2sr] %s", problem );
 		say( print, context, line );
@@ -531,6 +408,7 @@ namespace p2sr::practice {
 	}
 
 	void Practice::savestate( int count, const char* const* arguments, print_fn_t print, void* context ) {
+		// save or load, and which slot?
 		const char* verb = count > 1 ? arguments[ 1 ] : "";
 		std::size_t slot = 1;
 		if( count > 2 && !parse_slot( arguments[ 2 ], slot ) ) {
@@ -538,6 +416,7 @@ namespace p2sr::practice {
 			return;
 		}
 
+		// do it.
 		if( equal_without_case( verb, "save" ) )
 			save_savestate( slot, print, context );
 		else if( equal_without_case( verb, "load" ) )
@@ -552,11 +431,10 @@ namespace p2sr::practice {
 		if( !allowed( feature_t::noclip, "noclip", print, context, true ) )
 			return;
 
-		bool on = !m_restore.noclip( );
+		// on or off as asked, or the other way round.
+		const bool on = count > 1 ? arguments[ 1 ][ 0 ] != '0' : !m_restore.noclip( );
 
-		if( count > 1 )
-			on = arguments[ 1 ][ 0 ] != '0';
-
+		// it needs sv_cheats.
 		if( m_sources.m_state->m_coop_role == coop_role_t::guest ) {
 			// the host's sv_cheats, which the game copies to its guest.
 			float cheats = 0.0f;
@@ -569,6 +447,7 @@ namespace p2sr::practice {
 			return;
 		}
 
+		// switch it.
 		if( !m_sources.m_run( m_sources.m_context, on ? "noclip 1" : "noclip 0" ) ) {
 			say( print, context, "[p2sr] noclip: the console command couldn't run" );
 			return;
@@ -578,6 +457,7 @@ namespace p2sr::practice {
 	}
 
 	void Practice::timescale( int count, const char* const* arguments, print_fn_t print, void* context ) {
+		// a speed the game can run at?
 		float value = 1.0f;
 		if( count < 2 || !parse_timescale( arguments[ 1 ], value ) ) {
 			say( print, context, "[p2sr] usage: p2sr_timescale <0.1 to 10>" );
@@ -587,6 +467,7 @@ namespace p2sr::practice {
 		if( !allowed( feature_t::timescale, "timescale", print, context ) || !cheats_on( print, context ) )
 			return;
 
+		// set it.
 		char text[ 24 ], command[ 48 ];
 		format_fixed( text, sizeof( text ), value, 3 );
 		std::snprintf( command, sizeof( command ), "host_timescale %s", text );
@@ -596,6 +477,7 @@ namespace p2sr::practice {
 	}
 
 	void Practice::restore( ) {
+		// the commands that put everything back.
 		char              commands[ Restore::max_commands ][ Restore::command_length ];
 		const std::size_t count = m_restore.take_commands( commands );
 		const bool        keep  = m_sources.m_keep_cheats && m_sources.m_keep_cheats( m_sources.m_context );
@@ -603,36 +485,43 @@ namespace p2sr::practice {
 
 		for( std::size_t index = 0; index < count; ++index ) {
 			const bool cheats = std::strncmp( commands[ index ], "sv_cheats", 9 ) == 0;
+
+			// the run's category keeps cheats on.
 			if( cheats && keep )
 				continue;
 
-			if( cheats && hold && m_sources.m_events->add_listener< frame_event_t >( &on_cheats_hold, this ) ) {
-				copy_text( m_held_cheats, commands[ index ] );
-				m_cheats_hold = cheats_hold_seconds;
+			// a guest that follows this host needs them a moment longer.
+			if( cheats && hold && hold_cheats( commands[ index ] ) )
 				continue;
-			}
 
 			m_sources.m_run( m_sources.m_context, commands[ index ] );
 		}
 	}
 
-	bool Practice::release_cheats( ) {
-		if( !m_held_cheats[ 0 ] )
+	bool Practice::hold_cheats( const char* command ) {
+		if( !m_sources.m_events->add_listener< frame_event_t >( member_callback< &Practice::on_cheats_hold >, this ) )
 			return false;
 
-		m_sources.m_events->remove_listener< frame_event_t >( &on_cheats_hold, this );
-		m_sources.m_run( m_sources.m_context, m_held_cheats );
-		m_held_cheats[ 0 ] = '\0';
+		copy_text( m_held_cheats, command );
+		m_cheats_hold = cheats_hold_seconds;
 
 		return true;
 	}
 
-	void Practice::on_cheats_hold( void* context, const frame_event_t& event ) {
-		auto& practice = *static_cast< Practice* >( context );
-		practice.m_cheats_hold -= event.m_frame_time;
+	void Practice::release_cheats( ) {
+		if( !m_held_cheats[ 0 ] )
+			return;
 
-		if( practice.m_cheats_hold <= 0.0f )
-			practice.release_cheats( );
+		m_sources.m_events->remove_listener< frame_event_t >( member_callback< &Practice::on_cheats_hold >, this );
+		m_sources.m_run( m_sources.m_context, m_held_cheats );
+		m_held_cheats[ 0 ] = '\0';
+	}
+
+	void Practice::on_cheats_hold( const frame_event_t& event ) {
+		m_cheats_hold -= event.m_frame_time;
+
+		if( m_cheats_hold <= 0.0f )
+			release_cheats( );
 	}
 
 	const char* Practice::cheats_problem( ) const {
@@ -645,326 +534,43 @@ namespace p2sr::practice {
 		return m_cheats_failed ? "sv_cheats or host_timescale wasn't found" : nullptr;
 	}
 
-	// ---- segment loops ----------------------------------------------------------------
-
-	bool Practice::to_segment_start( ) {
-		const segment_t& segment = m_loop.segment( );
-		const vector_t   still{ };
-
-		return m_sources.m_teleport &&
-		       m_sources.m_teleport( m_sources.m_context, &segment.m_start, &segment.m_angles, &still );
-	}
-
-	bool Practice::start_segment( const segment_t& segment, const char* stop_control, print_fn_t print,
-	                              void* context ) {
-		if( !m_sources.m_teleport ) {
-			say( print, context, "[p2sr] segment: the engine's teleport isn't available in this game session" );
-			return false;
-		}
-
-		m_loop.start( segment, m_sources.m_state->m_tick );
-
-		if( !to_segment_start( ) ) {
-			m_loop.stop( );
-			say( print, context, "[p2sr] segment: the teleport to its start failed" );
-
-			return false;
-		}
-
-		if( !m_listening_frame )
-			m_listening_frame = m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
-
-		char line[ 160 ];
-		std::snprintf( line, sizeof( line ),
-		               "[p2sr] segment loops: reach its end to see its time; Restart segment goes back, %s ends it",
-		               stop_control );
-		say( print, context, line );
-
-		return true;
-	}
-
-	void Practice::refresh_zones( const char* map ) {
-		triggers::trigger_set_t set;
-		std::string             error;
-
-		if( m_sources.m_user_data && map && map[ 0 ] &&
-		    triggers::load_for_map( m_sources.m_user_data, map, set, error ) )
-			m_zones.set( set );
-		else
-			m_zones.clear( );
-	}
-
-	bool Practice::start_split_segment( const char* start, const char* end, print_fn_t print, void* context ) {
-		// the map's split trigger set, read once here: a zone rule's box is
-		// where the segment starts or ends. the choices follow what was read.
-		const char*             map = m_sources.m_state->m_map;
-		triggers::trigger_set_t set;
-		std::string             error;
-
-		if( !m_sources.m_user_data || !triggers::load_for_map( m_sources.m_user_data, map, set, error ) ) {
-			m_zones.clear( );
-			say( print, context,
-			     error.empty( ) ? "[p2sr] segment: this map has no split triggers"
-			                    : ( "[p2sr] segment: " + error ).c_str( ) );
-
-			return false;
-		}
-
-		m_zones.set( set );
-
-		const triggers::rule_t *first = nullptr, *second = nullptr;
-		if( !pick_split_zones( set, start, end, first, second ) ) {
-			say( print, context,
-			     m_zones.count( ) < 2 ? "[p2sr] segment: this map's splits have fewer than two zones"
-			                          : "[p2sr] segment: pick two different split zones of this map in Loop start "
-			                            "split and Loop end split" );
-
-			return false;
-		}
-
-		segment_t segment{ };
-		segment.m_start       = zone_floor( first->m_zone );
-		segment.m_angles      = m_sources.m_state->m_player.m_angles;
-		segment.m_end_is_zone = true;
-		segment.m_zone        = second->m_zone;
-
-		return start_segment( segment, "Loop between splits", print, context );
-	}
-
-	void Practice::stop_segment( ) {
-		m_loop.stop( );
-
-		if( m_listening_frame )
-			m_sources.m_events->remove_listener< frame_event_t >( &on_frame, this );
-
-		m_listening_frame = false;
-	}
-
-	void Practice::segment( int count, const char* const* arguments, print_fn_t print, void* context ) {
-		const char* verb = count > 1 ? arguments[ 1 ] : "";
-		if( equal_without_case( verb, "stop" ) ) {
-			stop_segment( );
-			say( print, context, "[p2sr] segment loop stopped" );
-
-			return;
-		}
-
-		if( !allowed( feature_t::segment_loops, "segment loops", print, context ) )
-			return;
-
-		if( equal_without_case( verb, "again" ) ) {
-			if( !m_loop.running( ) )
-				say( print, context, "[p2sr] no segment loop is running" );
-			else if( to_segment_start( ) )
-				m_loop.restart( m_sources.m_state->m_tick );
-
-			return;
-		}
-
-		const char* map = m_sources.m_state->m_map;
-		segment_t   segment{ };
-
-		if( equal_without_case( verb, "bookmarks" ) && count > 3 ) {
-			std::size_t first = 0, second = 0;
-			if( !parse_slot( arguments[ 2 ], first ) || !parse_slot( arguments[ 3 ], second ) ) {
-				say( print, context, "[p2sr] segment: bookmarks are numbers from 1 to 9" );
-				return;
-			}
-
-			const bookmark_t* start = m_bookmarks.find( first, map );
-			const bookmark_t* end   = m_bookmarks.find( second, map );
-			if( !start || !end ) {
-				say( print, context, "[p2sr] segment: save both bookmarks on this map first" );
-				return;
-			}
-
-			segment.m_start  = start->m_position;
-			segment.m_angles = start->m_angles;
-			segment.m_end    = end->m_position;
-			start_segment( segment, "Loop between bookmarks", print, context );
-
-			return;
-		}
-
-		if( equal_without_case( verb, "splits" ) && count > 3 ) {
-			start_split_segment( arguments[ 2 ], arguments[ 3 ], print, context );
-			return;
-		}
-
-		say( print, context, "[p2sr] usage: p2sr_segment bookmarks <a> <b> | splits <name> <name> | again | stop" );
-	}
-
 	// ---- events -------------------------------------------------------------------------
 
-	void Practice::on_frame( void* context, const frame_event_t& ) {
-		auto&               practice = *static_cast< Practice* >( context );
-		const game_state_t& state    = *practice.m_sources.m_state;
-		std::int32_t        ticks    = 0;
+	void Practice::on_mode( const mode_changed_event_t& event ) {
+		// run mode: nothing of the tools may stay.
+		if( event.m_mode == run_mode_t::run ) {
+			stop_segment( );
+			restore( );
 
-		if( state.m_loading || state.m_paused ||
-		    !practice.m_loop.frame( state.m_player.m_position, state.m_tick, ticks ) )
-			return;
-
-		// shown, so formatting it here is fine: once per pass.
-		char time[ 32 ], line[ 64 ];
-		timer::format_time( ticks, time, sizeof( time ), state.m_interval_per_tick );
-		std::snprintf( line, sizeof( line ), "Segment %s", time );
-
-		if( practice.m_sources.m_toast )
-			practice.m_sources.m_toast( practice.m_sources.m_context, line );
-
-		console_detail( "[p2sr] segment: %s\n", time );
-
-		if( practice.to_segment_start( ) )
-			practice.m_loop.restart( state.m_tick );
-		else
-			practice.stop_segment( );
-	}
-
-	void Practice::on_mode( void* context, const mode_changed_event_t& event ) {
-		auto& practice = *static_cast< Practice* >( context );
-
-		if( event.m_mode != run_mode_t::run ) {
-			// practice mode has cheats on from the start, not only once a
-			// tool is used; the value from before is put back on run mode.
-			// a coop guest's game can't change the host's. an sv_cheats
-			// still held from the last switch to run goes first, so
-			// the value from before is the one remembered.
-			practice.release_cheats( );
-
-			if( event.m_mode == run_mode_t::practice && practice.m_sources.m_state->m_coop_role != coop_role_t::guest )
-				practice.m_cheats_failed = !practice.cheats_on( nullptr, nullptr );
-
-			practice.refresh_zones( practice.m_sources.m_state->m_map );
 			return;
 		}
 
-		// run mode: nothing of the tools may stay.
-		practice.stop_segment( );
-		practice.restore( );
+		// an sv_cheats still held from the last switch to run goes first, so
+		// the value from before is the one remembered.
+		release_cheats( );
+
+		// practice mode has cheats on from the start, not only once a tool is used.
+		// a coop guest's game can't change the host's.
+		if( event.m_mode == run_mode_t::practice && m_sources.m_state->m_coop_role != coop_role_t::guest )
+			m_cheats_failed = !cheats_on( nullptr, nullptr );
+
+		refresh_zones( m_sources.m_state->m_map );
 	}
 
-	// the zone choices follow the map, in practice mode only: run mode reads nothing.
-	void Practice::on_map( void* context, const map_loaded_event_t& event ) {
-		auto& practice = *static_cast< Practice* >( context );
-		practice.stop_segment( );
+	void Practice::on_map( const map_loaded_event_t& event ) {
+		stop_segment( );
 
 		// another map drops the instant savestates; a reload of this one keeps them.
-		for( instant_slot_t& slot : practice.m_instant_slots )
-			if( std::strcmp( slot.m_map, event.m_map ? event.m_map : "" ) != 0 )
+		const char* map = event.m_map ? event.m_map : "";
+		for( instant_slot_t& slot : m_instant_slots ) {
+			if( std::strcmp( slot.m_map, map ) != 0 )
 				slot.m_map[ 0 ] = '\0';
+		}
 
-		if( practice.m_sources.m_mode( practice.m_sources.m_context ) == run_mode_t::practice )
-			practice.refresh_zones( event.m_map );
+		// the zone choices follow the map, in practice mode only: run mode reads nothing.
+		if( m_sources.m_mode( m_sources.m_context ) == run_mode_t::practice )
+			refresh_zones( event.m_map );
 		else
-			practice.m_zones.clear( );
-	}
-
-	void Practice::save_bookmark_action( void* context ) {
-		auto& practice = *static_cast< Practice* >( context );
-		practice.save_bookmark( practice.bookmark_slot( ), &action_say, context );
-	}
-
-	void Practice::load_bookmark_action( void* context ) {
-		auto& practice = *static_cast< Practice* >( context );
-		practice.load_bookmark( practice.bookmark_slot( ), &action_say, context );
-	}
-
-	void Practice::save_savestate_action( void* context ) {
-		auto& practice = *static_cast< Practice* >( context );
-		practice.save_savestate( practice.savestate_slot( ), &action_say, context );
-	}
-
-	void Practice::load_savestate_action( void* context ) {
-		auto& practice = *static_cast< Practice* >( context );
-		practice.load_savestate( practice.savestate_slot( ), &action_say, context );
-	}
-
-	void Practice::restart_segment_action( void* context ) {
-		const char* arguments[ 2 ]{ "p2sr_segment", "again" };
-		static_cast< Practice* >( context )->segment( 2, arguments, &action_say, context );
-	}
-
-	void Practice::noclip_action( void* context ) {
-		const char* arguments[ 1 ]{ "p2sr_noclip" };
-		static_cast< Practice* >( context )->noclip( 1, arguments, &action_say, context );
-	}
-
-	bool Practice::timescaled( ) const {
-		float current = 1.0f;
-		return m_installed && m_sources.m_cvar( m_sources.m_context, "host_timescale", current ) &&
-		       !( current > 0.999f && current < 1.001f );
-	}
-
-	// normal speed when the game runs at another, else the practice timescale.
-	void Practice::timescale_action( void* context ) {
-		auto& practice = *static_cast< Practice* >( context );
-		float current  = 1.0f;
-		practice.m_sources.m_cvar( practice.m_sources.m_context, "host_timescale", current );
-		const float wanted = practice.m_timescale_setting != invalid_setting
-		                         ? practice.m_sources.m_config->decimal( practice.m_timescale_setting )
-		                         : 0.5f;
-		char        text[ 24 ];
-		format_fixed( text, sizeof( text ), current > 0.999f && current < 1.001f ? wanted : 1.0f, 3 );
-		const char* arguments[ 2 ]{ "p2sr_timescale", text };
-		practice.timescale( 2, arguments, &action_say, context );
-	}
-
-	// the segment from bookmark 1 to bookmark 2, or the end of the loop.
-	void Practice::loop_bookmarks_action( void* context ) {
-		auto& practice = *static_cast< Practice* >( context );
-		if( practice.m_loop.running( ) ) {
-			const char* arguments[ 2 ]{ "p2sr_segment", "stop" };
-			practice.segment( 2, arguments, &action_say, context );
-
-			return;
-		}
-
-		const char* arguments[ 4 ]{ "p2sr_segment", "bookmarks", "1", "2" };
-		practice.segment( 4, arguments, &action_say, context );
-	}
-
-	// the segment between the two split zones picked in Settings, or
-	// the end of the loop.
-	void Practice::loop_splits_action( void* context ) {
-		auto& practice = *static_cast< Practice* >( context );
-		if( practice.m_loop.running( ) ) {
-			const char* arguments[ 2 ]{ "p2sr_segment", "stop" };
-			practice.segment( 2, arguments, &action_say, context );
-
-			return;
-		}
-
-		const Config& config = *practice.m_sources.m_config;
-		const char*   arguments[ 4 ]{ "p2sr_segment", "splits", config.text( practice.m_loop_start_setting ),
-		                              config.text( practice.m_loop_end_setting ) };
-		practice.segment( 4, arguments, &action_say, context );
-	}
-
-	// custom EHM. the fixes own the server's entity removal; the key
-	// asks them through their command, which prints what it did, and the
-	// player sees a toast.
-	void Practice::slot_serial_action( void* context ) {
-		auto& practice = *static_cast< Practice* >( context );
-		if( !practice.allowed( feature_t::custom_ehm, "custom EHM", &action_say, context ) )
-			return;
-
-		const Config&      config = *practice.m_sources.m_config;
-		const std::int32_t slot   = config.integer( practice.m_ehm_slot_setting );
-		const std::int32_t serial = config.integer( practice.m_ehm_serial_setting );
-		char               command[ 48 ], line[ 96 ];
-		std::snprintf( command, sizeof( command ), "p2sr_slot_serial %d %d", static_cast< int >( slot ),
-		               static_cast< int >( serial ) );
-
-		if( !practice.m_sources.m_run( practice.m_sources.m_context, command ) ) {
-			action_say( context, "[p2sr] custom EHM: the console command couldn't run" );
-			return;
-		}
-
-		std::snprintf( line, sizeof( line ), "Entity slot %d gets serial %d when its entity is removed",
-		               static_cast< int >( slot ), static_cast< int >( serial ) );
-
-		if( practice.m_sources.m_toast )
-			practice.m_sources.m_toast( practice.m_sources.m_context, line );
+			m_zones.clear( );
 	}
 }

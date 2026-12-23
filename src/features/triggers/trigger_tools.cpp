@@ -1,19 +1,17 @@
 #include "trigger_tools.h"
 
+#include "callback.h"
 #include "find_or_add.h"
 #include "run/run_mode.h"
-#include "hud/share_code.h"
-#include "screen_input.h"
-#include "settings/settings_keys.h"
 #include "text.h"
 
-#include <algorithm>
+#include <cmath>
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <system_error>
 
+// the trigger editor and view: the edit's life, the mouse in the world, and what the overlay shows.
 namespace p2sr::triggers {
 	namespace {
 		// what the practice-only message calls the tools.
@@ -22,24 +20,61 @@ namespace p2sr::triggers {
 		// whether a label standing on point covers the screen point x, y: its
 		// pill as the UI draws it (world_labels.cpp) when nothing pushes it up,
 		// its text's width estimated. depth is the point's.
-		bool label_covers( const vector_t& point, const char* text, const view_matrix_t& view, float width,
-		                   float height, float x, float y, float& depth ) noexcept {
-			float label_x{ };
-			float label_y{ };
-			if( !world_to_screen( view, point, width, height, label_x, label_y, depth ) )
+		bool label_covers( const vector_t& point, const char* text, const game_view_t& view, float x, float y,
+		                   float& depth ) noexcept {
+			float label_x{ }, label_y{ };
+			if( !world_to_screen( view.m_matrix, point, view.m_width, view.m_height, label_x, label_y, depth ) )
 				return false;
 
-			const float dp   = height / 900.0f;
-			const float half = ( 34.0f + 7.0f * static_cast< float >( std::strlen( text ) ) ) * dp / 2.0f;
+			const float dp    = view.m_height / 900.0f;
+			const float width = ( 34.0f + 7.0f * static_cast< float >( std::strlen( text ) ) ) * dp;
+			const bool  above = y >= label_y - 32.0f * dp && y <= label_y - 6.0f * dp;
 
-			return x >= label_x - half && x <= label_x + half && y >= label_y - 32.0f * dp && y <= label_y - 6.0f * dp;
+			return above && std::fabs( x - label_x ) <= width / 2.0f;
 		}
 
-		// a map entity's box as a zone.
-		zone_t entity_zone( const map_entity_t& entity ) noexcept {
-			return { entity.m_center, entity.m_size, entity.m_yaw };
-		}
+		// finds what is under the pointer, a box at a time.
+		struct pointer_t {
+			const game_view_t& m_view;
+			float              m_x;
+			float              m_y;
 
+			// the pointer's ray into the world.
+			bool     m_has_ray{ };
+			vector_t m_origin{ };
+			vector_t m_direction{ };
+
+			// the best so far: its rule, or the map entity no rule is tied to.
+			std::int32_t m_rule{ -1 };
+			std::int32_t m_entity{ -1 };
+			float        m_nearest{ 1e9f };
+			bool         m_on_label{ };
+
+			pointer_t( const game_view_t& view, float x, float y ) noexcept : m_view{ view }, m_x{ x }, m_y{ y } {
+				m_has_ray = screen_ray( view.m_matrix, x, y, view.m_width, view.m_height, m_origin, m_direction );
+			}
+
+			// labels are drawn over the boxes, so one there wins; then the nearer.
+			void consider( const zone_t& box, const char* label, std::int32_t rule, std::int32_t entity ) noexcept {
+				float      distance{ -1.0f };
+				const bool labelled = label && label_covers( handle_point( box, handle_t::top ), label, m_view, m_x,
+				                                             m_y, distance );
+				if( !labelled )
+					distance = m_has_ray ? zone_distance( box, m_origin, m_direction ) : -1.0f;
+
+				// is the pointer on it at all, and is it better than what was found?
+				if( distance < 0.0f || ( m_on_label && !labelled ) )
+					return;
+
+				if( m_on_label == labelled && distance >= m_nearest )
+					return;
+
+				m_on_label = labelled;
+				m_nearest  = distance;
+				m_rule     = rule;
+				m_entity   = entity;
+			}
+		};
 	}
 
 	TriggerTools::~TriggerTools( ) {
@@ -52,57 +87,63 @@ namespace p2sr::triggers {
 		if( !sources.m_events || !sources.m_state || !sources.m_user_data )
 			return false;
 
-		m_sources = sources;
-		bool ok   = sources.m_events->add_listener< map_loaded_event_t >( &on_map_loaded, this ) &&
-		          sources.m_events->add_listener< level_start_event_t >( &on_level_start, this ) &&
-		          sources.m_events->add_listener< level_end_event_t >( &on_level_end, this );
-
-		if( Config* config = sources.m_config ) {
-			setting_info_t info{ };
-			info.m_name        = every_trigger_setting;
-			info.m_owner       = "client";
-			info.m_section     = "Triggers";
-			info.m_label       = "Show every map trigger";
-			info.m_description = "Show triggers also draws every other trigger of the map, in grey, not only the "
-			                     "ones your splits are tied to (Practice mode).";
-			info.m_type        = setting_type_t::toggle;
-			m_every_setting    = find_or_add( *config, info );
-			m_every            = m_every_setting != invalid_setting && config->toggle( m_every_setting );
-			m_listening        = config->add_listener( &on_setting, this );
-			ok                 = ok && m_every_setting != invalid_setting && m_listening;
-		}
-
-		if( sources.m_ui )
-			ok = ok && bind_panel( );
-
+		m_sources   = sources;
 		m_installed = true;
 
-		if( !ok )
+		// follow the maps and their levels.
+		Events& events = *sources.m_events;
+		bool    ready =
+		    events.add_listener< map_loaded_event_t >( member_callback< &TriggerTools::on_map_loaded >, this ) &&
+		    events.add_listener< level_start_event_t >( member_callback< &TriggerTools::on_level_start >, this ) &&
+		    events.add_listener< level_end_event_t >( member_callback< &TriggerTools::on_level_end >, this );
+
+		if( sources.m_config )
+			ready = add_every_setting( *sources.m_config ) && ready;
+
+		if( sources.m_ui )
+			ready = ready && bind_panel( );
+
+		if( !ready )
 			remove( );
 
-		return ok;
+		return ready;
+	}
+
+	bool TriggerTools::add_every_setting( Config& config ) {
+		setting_info_t info{ };
+		info.m_name        = every_trigger_setting;
+		info.m_owner       = "client";
+		info.m_section     = "Triggers";
+		info.m_label       = "Show every map trigger";
+		info.m_description = "Show triggers also draws every other trigger of the map, in grey, not only the "
+		                     "ones your splits are tied to (Practice mode).";
+		info.m_type        = setting_type_t::toggle;
+
+		m_every_setting = find_or_add( config, info );
+		m_every         = m_every_setting != invalid_setting && config.toggle( m_every_setting );
+		m_listening     = config.add_listener( member_callback< &TriggerTools::on_setting >, this );
+
+		return m_every_setting != invalid_setting && m_listening;
 	}
 
 	void TriggerTools::remove( ) {
 		if( !m_installed )
 			return;
 
-		if( m_logging )
-			m_sources.m_events->remove_listener< entity_input_event_t >( &on_entity_input, this );
-
-		m_sources.m_events->remove_listener< map_loaded_event_t >( &on_map_loaded, this );
-		m_sources.m_events->remove_listener< level_start_event_t >( &on_level_start, this );
-		m_sources.m_events->remove_listener< level_end_event_t >( &on_level_end, this );
+		// hear nothing any more.
+		m_sources.m_events->remove_listeners( this );
 
 		if( m_listening && m_sources.m_config )
-			m_sources.m_config->remove_listener( &on_setting, this );
+			m_sources.m_config->remove_listener( member_callback< &TriggerTools::on_setting >, this );
 
+		// draw nothing.
 		if( m_drawn && m_sources.m_draw )
 			m_sources.m_draw->clear( draw_layer_t::triggers );
 
 		if( m_sources.m_draw )
 			m_sources.m_draw->set_label_shade( shade_side_t::none, 0.0f );
 
+		// the panel goes.
 		m_share.unbind( );
 
 		if( m_model != invalid_model ) {
@@ -110,6 +151,7 @@ namespace p2sr::triggers {
 			m_sources.m_ui->destroy_model( m_model );
 		}
 
+		// forget the edit and the map.
 		m_editor.end( );
 		m_inputs.clear( );
 		forget_entities( );
@@ -129,6 +171,7 @@ namespace p2sr::triggers {
 	void TriggerTools::set_editor_enabled( bool enabled ) {
 		m_editor_enabled.store( enabled, std::memory_order_relaxed );
 
+		// switching it off drops the edit.
 		if( enabled || !m_editor.editing( ) )
 			return;
 
@@ -150,6 +193,10 @@ namespace p2sr::triggers {
 
 	// ---- the session ----------------------------------------------------------------
 
+	bool TriggerTools::view_on( ) const noexcept {
+		return m_view_enabled.load( std::memory_order_relaxed );
+	}
+
 	bool TriggerTools::allowed( ) {
 		if( !m_installed )
 			return false;
@@ -157,6 +204,7 @@ namespace p2sr::triggers {
 		if( m_editor_enabled.load( std::memory_order_relaxed ) )
 			return true;
 
+		// off in run mode, or switched off by hand?
 		const run_mode_t mode = m_sources.m_mode ? m_sources.m_mode( m_sources.m_context ) : run_mode_t::practice;
 		if( !run_mode::require_practice( mode, editor_tool ) )
 			say( "The trigger editor is a practice tool: switch to Practice mode to use it." );
@@ -179,24 +227,26 @@ namespace p2sr::triggers {
 		}
 
 		// the set the matcher would use: the user's file, else the base set.
-		trigger_set_t   set;
-		std::string     error;
-		std::error_code exists_error;
+		trigger_set_t set;
+		std::string   error;
+		const bool    found = load_for_map( m_sources.m_user_data, m_map, set, error );
 
-		if( load_for_map( m_sources.m_user_data, m_map, set, error ) ) {
-			const bool user = std::filesystem::is_regular_file(
-			    std::filesystem::u8path( user_path( m_sources.m_user_data, m_map ) ), exists_error );
-			m_editor.begin( m_map, &set, user ? set_origin_t::user : set_origin_t::base );
-		}
-		else if( error.empty( ) )
-			m_editor.begin( m_map, nullptr, set_origin_t::none );
-		else {
-			// a broken file is shown rather than replaced by an empty set.
-			say( ( "Your set for this map can't be read; fix it or revert it on the Triggers page: " + error )
-			         .c_str( ) );
+		// a broken file is shown rather than replaced by an empty set.
+		if( !found && !error.empty( ) ) {
+			const std::string text = "Your set for this map can't be read; fix it or revert it on the Triggers page: ";
+			say( ( text + error ).c_str( ) );
 
 			return false;
 		}
+
+		if( found ) {
+			std::error_code exists_error;
+			const auto      path = std::filesystem::u8path( user_path( m_sources.m_user_data, m_map ) );
+			const bool      user = std::filesystem::is_regular_file( path, exists_error );
+			m_editor.begin( m_map, &set, user ? set_origin_t::user : set_origin_t::base );
+		}
+		else
+			m_editor.begin( m_map, nullptr, set_origin_t::none );
 
 		// the map's own triggers, when the level runs already: read again, as
 		// one can have removed itself since the level started.
@@ -204,7 +254,8 @@ namespace p2sr::triggers {
 
 		// the inputs that fire from now on can become splits.
 		if( !m_logging )
-			m_logging = m_sources.m_events->add_listener< entity_input_event_t >( &on_entity_input, this );
+			m_logging = m_sources.m_events->add_listener< entity_input_event_t >(
+			    member_callback< &TriggerTools::on_entity_input >, this );
 
 		m_message[ 0 ] = '\0';
 		redraw( );
@@ -214,6 +265,7 @@ namespace p2sr::triggers {
 	}
 
 	bool TriggerTools::edit( ) {
+		// an edit that goes on reads the map's triggers again too.
 		const bool editing = m_editor.editing( );
 
 		if( !begin( ) )
@@ -232,7 +284,8 @@ namespace p2sr::triggers {
 		m_share.close( );
 
 		if( m_logging )
-			m_sources.m_events->remove_listener< entity_input_event_t >( &on_entity_input, this );
+			m_sources.m_events->remove_listener< entity_input_event_t >(
+			    member_callback< &TriggerTools::on_entity_input >, this );
 
 		m_logging = false;
 		m_drag    = handle_t::count;
@@ -243,6 +296,7 @@ namespace p2sr::triggers {
 	}
 
 	bool TriggerTools::request_stop( ) {
+		// nothing unsaved: just stop.
 		if( !m_editor.dirty( ) ) {
 			stop( );
 			return true;
@@ -251,9 +305,7 @@ namespace p2sr::triggers {
 		// the prompt takes the place of the panel's buttons.
 		m_share.close( );
 		m_stop_prompt = true;
-
-		if( m_model != invalid_model )
-			m_sources.m_ui->dirty( m_model, "stop_prompt" );
+		dirty( "stop_prompt" );
 
 		return false;
 	}
@@ -263,9 +315,7 @@ namespace p2sr::triggers {
 			return;
 
 		m_stop_prompt = false;
-
-		if( m_model != invalid_model )
-			m_sources.m_ui->dirty( m_model, "stop_prompt" );
+		dirty( "stop_prompt" );
 
 		// a save that fails says why and keeps the edit.
 		if( answer == stop_answer_t::save && save( ) ) {
@@ -332,6 +382,8 @@ namespace p2sr::triggers {
 		publish( );
 	}
 
+	// ---- the selected rule ------------------------------------------------------------
+
 	bool TriggerTools::rename( const char* name ) {
 		const std::int32_t selected = m_editor.selected( );
 		if( selected < 0 || !m_editor.rename( static_cast< std::size_t >( selected ), name ) )
@@ -377,13 +429,12 @@ namespace p2sr::triggers {
 
 	bool TriggerTools::remove_selected( ) {
 		const std::int32_t selected = m_editor.selected( );
-		if( selected < 0 || static_cast< std::size_t >( selected ) >= m_editor.set( ).m_rules.size( ) )
+		if( selected < 0 )
 			return false;
 
-		const std::string name = m_editor.set( ).m_rules[ static_cast< std::size_t >( selected ) ].m_name;
-
-		if( !m_editor.remove( static_cast< std::size_t >( selected ) ) )
-			return false;
+		const auto        index = static_cast< std::size_t >( selected );
+		const std::string name  = m_editor.set( ).m_rules[ index ].m_name;
+		m_editor.remove( index );
 
 		say( ( "Removed " + name + ". Undo or Ctrl+Z puts it back." ).c_str( ) );
 		redraw( );
@@ -391,6 +442,8 @@ namespace p2sr::triggers {
 
 		return true;
 	}
+
+	// ---- the inputs that fired, and saving ----------------------------------------------
 
 	bool TriggerTools::inputs_available( const char*& reason ) const noexcept {
 		reason = "";
@@ -445,6 +498,10 @@ namespace p2sr::triggers {
 
 	// ---- the mouse in the world ---------------------------------------------------------
 
+	bool TriggerTools::game_view( game_view_t& view ) const {
+		return m_sources.m_view && m_sources.m_view( m_sources.m_context, view.m_matrix, view.m_width, view.m_height );
+	}
+
 	void TriggerTools::press( float x, float y ) {
 		m_drag = handle_t::count;
 
@@ -452,97 +509,78 @@ namespace p2sr::triggers {
 		if( m_share.showing( ) )
 			return;
 
-		view_matrix_t view{ };
-		float         width{ };
-
-		float height{ };
-		if( !m_editor.editing( ) || !m_sources.m_view || !m_sources.m_view( m_sources.m_context, view, width, height ) )
+		game_view_t view{ };
+		if( !m_editor.editing( ) || !game_view( view ) )
 			return;
 
 		// a handle of the selected zone first, else what is there is selected.
 		if( const zone_t* zone = m_editor.selected_zone( ) )
-			m_drag = pick_handle( *zone, view, width, height, x, y, handle_pick_radius );
+			m_drag = pick_handle( *zone, view.m_matrix, view.m_width, view.m_height, x, y, handle_pick_radius );
 
 		if( m_drag != handle_t::count )
 			return;
 
 		m_editor.seal( );
 		quiet( );
-		select_at( view, width, height, x, y );
+		select_at( view, x, y );
 
 		// on the zone's centre, the same press moves it.
 		const zone_t* zone = m_editor.selected_zone( );
-		if( zone && pick_handle( *zone, view, width, height, x, y, handle_pick_radius ) == handle_t::centre )
+		if( zone && pick_handle( *zone, view.m_matrix, view.m_width, view.m_height, x, y, handle_pick_radius ) ==
+		                handle_t::centre )
 			m_drag = handle_t::centre;
 
 		redraw( );
 		publish( );
 	}
 
-	void TriggerTools::select_at( const view_matrix_t& view, float width, float height, float x, float y ) {
-		vector_t     origin{ };
-		vector_t     direction{ };
-		const bool   ray = screen_ray( view, x, y, width, height, origin, direction );
-		std::int32_t rule{ -1 };
-		std::int32_t clicked{ -1 };
-		float        nearest{ 1e9f };
-		bool         on_label{ };
+	void TriggerTools::select_at( const game_view_t& view, float x, float y ) {
+		pointer_t pointer{ view, x, y };
 
-		// labels are drawn over the boxes, so one there wins; then the nearer.
-		const auto consider = [ & ]( const zone_t& box, const char* label, std::int32_t its_rule,
-		                             std::int32_t entity ) {
-			const vector_t top{ box.m_center.m_x, box.m_center.m_y, box.m_center.m_z + box.m_size.m_z / 2.0f };
-			float          distance{ -1.0f };
-
-			const bool labelled = label && label_covers( top, label, view, width, height, x, y, distance );
-			if( !labelled )
-				distance = ray ? zone_distance( box, origin, direction ) : -1.0f;
-
-			if( distance < 0.0f || ( on_label && !labelled ) || ( on_label == labelled && distance >= nearest ) )
-				return;
-
-			on_label = labelled;
-			nearest  = distance;
-			rule     = its_rule;
-			clicked  = entity;
-		};
-
+		// the zones, by their rules.
 		const trigger_set_t& set = m_editor.set( );
 		for( std::size_t index = 0; index < set.m_rules.size( ); ++index ) {
 			const rule_t& candidate = set.m_rules[ index ];
 			if( has_zone( candidate.m_kind ) )
-				consider( candidate.m_zone, candidate.m_name.c_str( ), static_cast< std::int32_t >( index ), -1 );
+				pointer.consider( candidate.m_zone, candidate.m_name.c_str( ), static_cast< std::int32_t >( index ),
+				                  -1 );
 		}
 
+		// then the map's own triggers, by the rule they are tied to, if any.
 		for( const map_pick_t& pick : m_picks ) {
+			if( pick.m_entity >= m_entities.m_entities.size( ) )
+				continue;
+
+			const map_entity_t& entity = m_entities.m_entities[ pick.m_entity ];
+			const zone_t        box{ entity.m_center, entity.m_size, entity.m_yaw };
 			const bool tied = pick.m_rule >= 0 && static_cast< std::size_t >( pick.m_rule ) < set.m_rules.size( );
 
-			if( pick.m_entity < m_entities.m_entities.size( ) )
-				consider( entity_zone( m_entities.m_entities[ pick.m_entity ] ),
-				          tied ? set.m_rules[ static_cast< std::size_t >( pick.m_rule ) ].m_name.c_str( ) : nullptr,
-				          tied ? pick.m_rule : -1, tied ? -1 : static_cast< std::int32_t >( pick.m_entity ) );
+			if( tied ) {
+				const rule_t& rule = set.m_rules[ static_cast< std::size_t >( pick.m_rule ) ];
+				pointer.consider( box, rule.m_name.c_str( ), pick.m_rule, -1 );
+			}
+			else
+				pointer.consider( box, nullptr, -1, static_cast< std::int32_t >( pick.m_entity ) );
 		}
 
-		m_editor.select( rule );
-		m_clicked = clicked;
+		m_editor.select( pointer.m_rule );
+		m_clicked = pointer.m_entity;
 	}
 
 	void TriggerTools::drag( float x, float y ) {
 		const zone_t* current = m_editor.selected_zone( );
-		view_matrix_t view{ };
-		float         width{ };
-		float         height{ };
-
-		if( m_drag == handle_t::count || !current || !m_sources.m_view ||
-		    !m_sources.m_view( m_sources.m_context, view, width, height ) )
+		game_view_t   view{ };
+		if( m_drag == handle_t::count || !current || !game_view( view ) )
 			return;
 
-		vector_t origin{ };
-		vector_t direction{ };
-		zone_t   zone = *current;
+		// where the pointer looks.
+		vector_t origin{ }, direction{ };
+		if( !screen_ray( view.m_matrix, x, y, view.m_width, view.m_height, origin, direction ) )
+			return;
 
-		if( !screen_ray( view, x, y, width, height, origin, direction ) ||
-		    !drag_handle( zone, m_drag, origin, direction ) )
+		// the handle follows it.
+		zone_t zone = *current;
+		if( !drag_handle( zone, m_drag, origin, direction ) )
 			return;
 
 		m_editor.set_zone( static_cast< std::size_t >( m_editor.selected( ) ), zone );
@@ -559,18 +597,18 @@ namespace p2sr::triggers {
 	bool TriggerTools::handle_on_screen( const char* name, float& x, float& y ) const {
 		constexpr const char* names[]{ "right", "left", "front", "back", "top", "bottom", "centre" };
 		static_assert( sizeof( names ) / sizeof( names[ 0 ] ) == static_cast< std::size_t >( handle_t::count ) );
-		const zone_t* zone = m_editor.selected_zone( );
-		view_matrix_t view{ };
-		float         width{ };
 
-		float height{ };
-		if( !zone || !name || !m_sources.m_view || !m_sources.m_view( m_sources.m_context, view, width, height ) )
+		const zone_t* zone = m_editor.selected_zone( );
+		game_view_t   view{ };
+		if( !zone || !name || !game_view( view ) )
 			return false;
 
 		for( std::size_t index = 0; index < static_cast< std::size_t >( handle_t::count ); ++index ) {
-			if( std::strcmp( name, names[ index ] ) == 0 )
-				return world_to_screen( view, handle_point( *zone, static_cast< handle_t >( index ) ), width, height, x,
-				                        y );
+			if( std::strcmp( name, names[ index ] ) != 0 )
+				continue;
+
+			const vector_t point = handle_point( *zone, static_cast< handle_t >( index ) );
+			return world_to_screen( view.m_matrix, point, view.m_width, view.m_height, x, y );
 		}
 
 		return false;
@@ -587,7 +625,7 @@ namespace p2sr::triggers {
 		m_view_set    = { };
 		m_view_loaded = false;
 
-		if( !m_view_enabled.load( std::memory_order_relaxed ) || !m_map[ 0 ] )
+		if( !view_on( ) || !m_map[ 0 ] )
 			return;
 
 		std::string error;
@@ -595,7 +633,7 @@ namespace p2sr::triggers {
 	}
 
 	void TriggerTools::load_entities( ) {
-		if( !m_sources.m_map_entities || ( !m_view_enabled.load( std::memory_order_relaxed ) && !m_editor.editing( ) ) )
+		if( !m_sources.m_map_entities || ( !view_on( ) && !m_editor.editing( ) ) )
 			return;
 
 		const char* reason{ "" };
@@ -605,14 +643,15 @@ namespace p2sr::triggers {
 
 		// the level can start before the server ran its first frame: read
 		// again once it has. until then a frame listener checks one flag.
-		const bool server_runs = !m_sources.m_state || m_sources.m_state->m_server_visible;
-		if( !m_entities_read && m_level_running && !server_runs && !m_waiting )
-			m_waiting = m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
+		const bool too_early = m_level_running && !m_sources.m_state->m_server_visible;
+		if( !m_entities_read && too_early && !m_waiting )
+			m_waiting = m_sources.m_events->add_listener< frame_event_t >( member_callback< &TriggerTools::on_frame >,
+			                                                               this );
 	}
 
 	void TriggerTools::stop_waiting( ) {
 		if( m_waiting )
-			m_sources.m_events->remove_listener< frame_event_t >( &on_frame, this );
+			m_sources.m_events->remove_listener< frame_event_t >( member_callback< &TriggerTools::on_frame >, this );
 
 		m_waiting = false;
 	}
@@ -634,8 +673,7 @@ namespace p2sr::triggers {
 
 		// every map trigger shows on a map without a set too.
 		const bool editing = m_editor.editing( );
-		const bool viewing = m_view_enabled.load( std::memory_order_relaxed ) &&
-		                     ( m_view_loaded || ( m_every && m_entities_read ) );
+		const bool viewing = view_on( ) && ( m_view_loaded || ( m_every && m_entities_read ) );
 
 		// off: the overlay is cleared once and then left alone.
 		if( !editing && !viewing ) {
@@ -649,6 +687,7 @@ namespace p2sr::triggers {
 		// the zones first, then the map triggers the rules are tied to, then
 		// the rest: a full overlay leaves out the least useful.
 		draw->clear( draw_layer_t::triggers );
+
 		const trigger_set_t& set      = editing ? m_editor.set( ) : m_view_set;
 		const std::int32_t   selected = editing ? m_editor.selected( ) : -1;
 		draw_set( *draw, set, selected, editing );
@@ -662,95 +701,88 @@ namespace p2sr::triggers {
 		m_drawn = true;
 	}
 
-	// ---- events and keys ------------------------------------------------------------
+	// ---- events ---------------------------------------------------------------------
 
-	void TriggerTools::on_map_loaded( void* context, const map_loaded_event_t& event ) {
-		auto&       tools = *static_cast< TriggerTools* >( context );
-		const char* map   = event.m_map ? event.m_map : "";
-		const bool  same  = std::strcmp( map, tools.m_map ) == 0;
-		copy_text( tools.m_map, map );
+	void TriggerTools::on_map_loaded( const map_loaded_event_t& event ) {
+		const char* map  = event.m_map ? event.m_map : "";
+		const bool  same = std::strcmp( map, m_map ) == 0;
+		copy_text( m_map, map );
 
 		// a restart keeps the edit; another map ends it.
-		if( tools.m_editor.editing( ) && !same ) {
-			const bool dirty = tools.m_editor.dirty( );
-			tools.stop( );
+		if( m_editor.editing( ) && !same ) {
+			const bool dirty = m_editor.dirty( );
+			stop( );
 
 			if( dirty )
-				tools.say( "The map changed: unsaved trigger edits were dropped." );
+				say( "The map changed: unsaved trigger edits were dropped." );
 		}
 
 		if( !same )
-			tools.m_inputs.clear( );
+			m_inputs.clear( );
 
 		// the entities are read again once the level starts.
-		tools.forget_entities( );
-		tools.load_view( );
-		tools.redraw( );
+		forget_entities( );
+		load_view( );
+		redraw( );
 	}
 
-	void TriggerTools::on_level_start( void* context, const level_start_event_t& ) {
-		// the server runs the level now, so its entities can be read (a
-		// restart made them anew). nothing is read while the view and the
-		// editor are off.
-		auto& tools           = *static_cast< TriggerTools* >( context );
-		tools.m_level_running = true;
+	void TriggerTools::on_level_start( const level_start_event_t& ) {
+		m_level_running = true;
 
-		if( !tools.m_view_enabled.load( std::memory_order_relaxed ) && !tools.m_editor.editing( ) )
+		// nothing is read while the view and the editor are off.
+		if( !view_on( ) && !m_editor.editing( ) )
 			return;
 
-		tools.load_entities( );
-		tools.redraw( );
+		// the server runs the level now, so its entities can be read (a restart
+		// made them anew).
+		load_entities( );
+		redraw( );
 	}
 
-	void TriggerTools::on_frame( void* context, const frame_event_t& event ) {
-		// only while a read waits for the server's first frame of the level.
-		auto& tools = *static_cast< TriggerTools* >( context );
-
+	// only while a read waits for the server's first frame of the level.
+	void TriggerTools::on_frame( const frame_event_t& event ) {
 		if( !event.m_state->m_server_visible )
 			return;
 
-		tools.stop_waiting( );
-		tools.load_entities( );
-		tools.redraw( );
+		stop_waiting( );
+		load_entities( );
+		redraw( );
 	}
 
-	void TriggerTools::on_setting( void* context, setting_id_t setting ) {
-		auto& tools = *static_cast< TriggerTools* >( context );
-		if( setting != tools.m_every_setting || !tools.m_sources.m_config )
+	void TriggerTools::on_setting( setting_id_t setting ) {
+		if( setting != m_every_setting )
 			return;
 
-		tools.m_every = tools.m_sources.m_config->toggle( setting );
+		m_every = m_sources.m_config->toggle( setting );
 
-		if( !tools.m_entities_read )
-			tools.load_entities( );
+		if( !m_entities_read )
+			load_entities( );
 
-		tools.redraw( );
+		redraw( );
 	}
 
-	void TriggerTools::on_level_end( void* context, const level_end_event_t& ) {
-		// the overlay's shapes would stay over the menu, the loading screen
-		// and the next map until its load: the next map_loaded draws again.
-		auto& tools = *static_cast< TriggerTools* >( context );
-		if( tools.m_drawn && tools.m_sources.m_draw )
-			tools.m_sources.m_draw->clear( draw_layer_t::triggers );
+	// the overlay's shapes would stay over the menu, the loading screen and the
+	// next map until its load: the next map_loaded draws again.
+	void TriggerTools::on_level_end( const level_end_event_t& ) {
+		if( m_drawn && m_sources.m_draw )
+			m_sources.m_draw->clear( draw_layer_t::triggers );
 
-		tools.m_drawn         = false;
-		tools.m_level_running = false;
-		tools.forget_entities( );
+		m_drawn         = false;
+		m_level_running = false;
+		forget_entities( );
 	}
 
-	void TriggerTools::on_entity_input( void* context, const entity_input_event_t& event ) {
-		auto& tools = *static_cast< TriggerTools* >( context );
-		tools.m_inputs.add( event );
+	void TriggerTools::on_entity_input( const entity_input_event_t& event ) {
+		m_inputs.add( event );
 
 		// the panel follows only while it shows, and the rows with theirs.
-		if( tools.m_model == invalid_model || !tools.m_sources.m_ui->showing( screen_id ) )
+		if( m_model == invalid_model || !m_sources.m_ui->showing( screen_id ) )
 			return;
 
-		tools.publish_inputs( );
-		tools.m_sources.m_ui->dirty( tools.m_model, "input_total" );
+		publish_inputs( );
+		dirty( "input_total" );
 
-		if( tools.m_inputs_open )
-			tools.m_sources.m_ui->dirty( tools.m_model, "inputs" );
+		if( m_inputs_open )
+			dirty( "inputs" );
 	}
 }

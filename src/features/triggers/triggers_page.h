@@ -4,22 +4,18 @@
 #include "game_state.h"
 #include "settings/settings_screen.h"
 #include "ui.h"
+#include "ui_bind.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
 
-// the Triggers page in Settings (task 3.13): every map with a trigger set in
-// user data, which set is active (the user's own or the base set, with the
-// base set's commit), reverting a user set to base (deleting only the
-// user's file, after a second press to confirm), exporting a user set
-// to SAR's cfg syntax, and Edit, which opens the trigger editor on the map
-// loaded now. Its two sub-sections, the player's own sets and the base
-// sets, show one under the other in one scrolling list. The "triggers"
-// data model and screen (screens/triggers/triggers.rml). It changes no
-// gameplay, so it works in both modes. All calls on the game thread, when
-// the page opens or a button is pressed; never per frame.
+// the Triggers page in Settings: every map with a trigger set in user data, which set
+// is active (the user's own or the base set), and what can be done with it: revert,
+// export for SAR, edit. The player's own sets and the base sets are its two
+// sub-sections. It changes no gameplay, so it works in both modes. All calls on the
+// game thread, when the page opens or a button is pressed; never per frame.
 namespace p2sr::triggers {
 	// one map's sets in user data.
 	struct set_entry_t {
@@ -145,7 +141,16 @@ namespace p2sr::triggers {
 		}
 
 	private:
-		static void on_map_loaded( void* context, const map_loaded_event_t& event );
+		void bind_events( model_binder_t& bind );
+		void on_map_loaded( const map_loaded_event_t& event );
+
+		// a row's buttons in the document.
+		void on_revert( std::int32_t index );
+		void on_edit( std::int32_t index );
+		void on_export( std::int32_t index );
+
+		// one bound value changed.
+		void dirty( const char* name );
 
 		const char* current_map( ) const noexcept;
 

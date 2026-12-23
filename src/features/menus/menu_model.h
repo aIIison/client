@@ -6,9 +6,8 @@
 #include <cstddef>
 #include <cstdint>
 
-// what the main menu shows, built from the store: the Continue card, this
-// session and recent PBs. Portable and UI-free, so the tests check it with a
-// real store; menu_screen binds it to the UI.
+// what the main menu shows, built from the store: the Continue card, this session and recent PBs.
+// Free of the UI, so the tests check it with a real store; menu_screen binds it.
 namespace p2sr::menu {
 	// one recent PB as RML binds it: the chamber's newest, one row per
 	// chamber.

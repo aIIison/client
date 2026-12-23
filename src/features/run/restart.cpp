@@ -1,19 +1,23 @@
 #include "run/restart.h"
 
+#include "callback.h"
 #include "find_or_add.h"
 
 #include <cmath>
 #include <cstdio>
 
+// restarting the chamber or the fullgame run, by key or once the attempt is too far behind.
 namespace p2sr::restart {
 	bool behind_pace( std::int32_t ticks, std::int32_t pb_ticks, const timer::live_split_t* splits,
 	                  std::size_t split_count, std::int32_t margin_ticks ) noexcept {
 		if( pb_ticks == no_time || pb_ticks < 0 )
 			return false;
 
+		// the attempt already took longer than the PB.
 		if( ticks > pb_ticks + margin_ticks )
 			return true;
 
+		// or one of its splits came too late.
 		for( std::size_t index = 0; splits && index < split_count; ++index ) {
 			const std::int32_t delta = splits[ index ].m_pb_delta;
 			if( delta != no_time && delta > margin_ticks )
@@ -24,8 +28,9 @@ namespace p2sr::restart {
 	}
 
 	std::int32_t margin_ticks( float seconds, float interval_per_tick ) noexcept {
-		if( !std::isfinite( seconds ) || seconds <= 0.0f || !std::isfinite( interval_per_tick ) ||
-		    interval_per_tick <= 0.0f )
+		const bool has_margin   = std::isfinite( seconds ) && seconds > 0.0f;
+		const bool has_interval = std::isfinite( interval_per_tick ) && interval_per_tick > 0.0f;
+		if( !has_margin || !has_interval )
 			return 0;
 
 		return static_cast< std::int32_t >( std::lround( seconds / interval_per_tick ) );
@@ -62,6 +67,7 @@ namespace p2sr::restart {
 			return { reset_kind_t::unavailable, nullptr,
 			         "[p2sr] restart: Solo Co-op runs can't start from the client yet" };
 
+		// the category starts again from its run save or its first map.
 		const fullgame::start_plan_t plan = fullgame::start_plan( *category, *choice );
 		if( plan.m_save )
 			return { reset_kind_t::load_save, plan.m_save, nullptr };
@@ -86,8 +92,9 @@ namespace p2sr::restart {
 		    !sources.m_run )
 			return false;
 
-		m_sources             = sources;
-		Config&        config = *sources.m_config;
+		m_sources = sources;
+
+		// how far behind the PB auto-restart waits.
 		setting_info_t margin{ };
 		margin.m_name        = margin_setting;
 		margin.m_owner       = "client";
@@ -98,19 +105,21 @@ namespace p2sr::restart {
 		margin.m_default     = default_margin_seconds;
 		margin.m_minimum     = 0.0;
 		margin.m_maximum     = 60.0;
-		m_margin_setting     = find_or_add( config, margin );
+		m_margin_setting     = find_or_add( *sources.m_config, margin );
 
+		// all of the listeners, or none.
 		Events&    events = *sources.m_events;
-		const bool ok     = m_margin_setting != invalid_setting &&
-		                events.add_listener< cm_timer_start_event_t >( &on_start, this ) &&
-		                events.add_listener< frame_event_t >( &on_frame, this ) &&
-		                events.add_listener< level_end_event_t >( &on_level_end, this );
+		const bool added  = m_margin_setting != invalid_setting &&
+		                   events.add_listener< cm_timer_start_event_t >( member_callback< &Restart::on_start >,
+		                                                                  this ) &&
+		                   events.add_listener< frame_event_t >( member_callback< &Restart::on_frame >, this ) &&
+		                   events.add_listener< level_end_event_t >( member_callback< &Restart::on_level_end >, this );
 		m_installed = true;
 
-		if( !ok )
+		if( !added )
 			remove( );
 
-		return ok;
+		return added;
 	}
 
 	void Restart::remove( ) {
@@ -152,7 +161,6 @@ namespace p2sr::restart {
 			return restart_chamber( plan.m_target );
 		case reset_kind_t::unavailable:
 			say_once( plan.m_why );
-
 			return false;
 		case reset_kind_t::host_level:
 		case reset_kind_t::host_run:
@@ -161,6 +169,8 @@ namespace p2sr::restart {
 			return reset_run( plan );
 		}
 	}
+
+	// ---- a coop guest's restart -----------------------------------------------------
 
 	// a guest's restart is the host's: a level through the host's
 	// server, a run through the host's client. either shows within about a
@@ -180,6 +190,7 @@ namespace p2sr::restart {
 			return false;
 		}
 
+		// now it has to show.
 		m_waiting   = true;
 		m_wait_kind = plan.m_kind;
 		m_waited    = 0.0f;
@@ -211,6 +222,7 @@ namespace p2sr::restart {
 		if( m_waited < host_answer_seconds )
 			return;
 
+		// long enough: it didn't.
 		m_waiting = false;
 		tell( m_wait_kind == reset_kind_t::host_run ? "The host didn't answer, so the run didn't restart"
 		                                            : "The host's game didn't restart the level" );
@@ -218,11 +230,12 @@ namespace p2sr::restart {
 
 	// the level ends: a guest's restart showed, and a coop reset's course
 	// no longer starts from this level.
-	void Restart::on_level_end( void* context, const level_end_event_t& ) {
-		auto* restart        = static_cast< Restart* >( context );
-		restart->m_waiting   = false;
-		restart->m_reset_map = nullptr;
+	void Restart::on_level_end( const level_end_event_t& ) {
+		m_waiting   = false;
+		m_reset_map = nullptr;
 	}
+
+	// ---- the chamber and the run ----------------------------------------------------
 
 	bool Restart::restart_chamber( const char* command ) {
 		m_said  = nullptr;
@@ -242,6 +255,7 @@ namespace p2sr::restart {
 		m_said                         = nullptr;
 		m_sources.m_fullgame->reset_run( );
 
+		// a run save loads.
 		if( plan.m_kind == reset_kind_t::load_save ) {
 			if( actions.m_load && actions.m_load( actions.m_context, plan.m_target ) )
 				return true;
@@ -262,12 +276,9 @@ namespace p2sr::restart {
 		return false;
 	}
 
-	// the host's server resets every player in it and clears its dialogue
-	// flags, as the coop lobby's reset does, then the course
-	// starts for both once the reset arrived: the level change would drop it.
-	// no new session: the session's own copy of the calibration
-	// progress only picks the map a menu start loads, and this start names
-	// its map (docs/re/coop.md).
+	// the host's server resets both players and its dialogue flags, as the coop lobby does; the course starts
+	// once that arrived, as the level change would drop it. no new session: its copy of the calibration
+	// progress only picks the map of a menu start, and this start names its own (docs/re/coop.md).
 	bool Restart::reset_coop( const char* map ) {
 		const coop_lobby::reset_result_t result = coop_lobby::reset_progress( m_sources.m_reset.m_coop );
 		if( result == coop_lobby::reset_result_t::refused ) {
@@ -292,14 +303,17 @@ namespace p2sr::restart {
 		if( !m_reset_wait.frame( actions.m_coop_wait, partner, frame_time ) )
 			return;
 
+		// it arrived: the course starts.
 		const char* map = m_reset_map;
 		m_reset_map     = nullptr;
 		start_run( map );
 	}
 
+	// ---- auto-restart ---------------------------------------------------------------
+
 	// an attempt starts: the comparison is read once, here.
-	void Restart::on_start( void* context, const cm_timer_start_event_t& ) {
-		static_cast< Restart* >( context )->arm( );
+	void Restart::on_start( const cm_timer_start_event_t& ) {
+		arm( );
 	}
 
 	void Restart::arm( ) {
@@ -318,28 +332,27 @@ namespace p2sr::restart {
 
 	// off and not waiting for anything: three branches. on: one comparison a
 	// frame, plus the new split when one came.
-	void Restart::on_frame( void* context, const frame_event_t& event ) {
-		auto* restart = static_cast< Restart* >( context );
-		if( restart->m_waiting )
-			restart->wait( event.m_frame_time );
+	void Restart::on_frame( const frame_event_t& event ) {
+		if( m_waiting )
+			wait( event.m_frame_time );
 
-		if( restart->m_reset_map )
-			restart->wait_for_reset( event.m_frame_time );
+		if( m_reset_map )
+			wait_for_reset( event.m_frame_time );
 
-		if( !restart->m_auto.load( std::memory_order_relaxed ) || !restart->m_armed )
+		if( !m_auto.load( std::memory_order_relaxed ) || !m_armed )
 			return;
 
-		const timer::Timer& timer = *restart->m_sources.m_timer;
+		const timer::Timer& timer = *m_sources.m_timer;
 		if( timer.state( ) != timer::timer_state_t::running ) {
-			restart->m_armed = false;
+			m_armed = false;
 			return;
 		}
 
-		bool behind = timer.ticks( ) > restart->m_deadline;
-		if( !behind && timer.split_count( ) != restart->m_seen_splits ) {
-			behind = behind_pace( timer.ticks( ), timer.pb_ticks( ), timer.splits( ), timer.split_count( ),
-			                      restart->m_margin );
-			restart->m_seen_splits = timer.split_count( );
+		// past the PB's time, or at a new split too late?
+		bool behind = timer.ticks( ) > m_deadline;
+		if( !behind && timer.split_count( ) != m_seen_splits ) {
+			behind = behind_pace( timer.ticks( ), timer.pb_ticks( ), timer.splits( ), timer.split_count( ), m_margin );
+			m_seen_splits = timer.split_count( );
 		}
 
 		if( !behind )
@@ -347,9 +360,9 @@ namespace p2sr::restart {
 
 		// at most once per attempt; the next start arms it again. only ever
 		// the chamber, never a fullgame reset.
-		restart->m_armed        = false;
-		const reset_plan_t plan = plan_reset( *restart->m_sources.m_state, nullptr, nullptr );
-		if( plan.m_kind == reset_kind_t::chamber && restart->restart_chamber( plan.m_target ) )
-			++restart->m_auto_restarts;
+		m_armed                 = false;
+		const reset_plan_t plan = plan_reset( *m_sources.m_state, nullptr, nullptr );
+		if( plan.m_kind == reset_kind_t::chamber && restart_chamber( plan.m_target ) )
+			++m_auto_restarts;
 	}
 }

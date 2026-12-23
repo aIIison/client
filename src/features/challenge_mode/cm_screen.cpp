@@ -1,5 +1,6 @@
 #include "cm_screen.h"
 
+#include "callback.h"
 #include "cm_bind.h"
 #include "find_or_add.h"
 #include "menus/menu_screen.h"
@@ -8,6 +9,8 @@
 
 #include <cstring>
 
+// the challenge mode browser: opening it, its chamber table, and what its
+// buttons and keys do.
 namespace p2sr::cm {
 	CmScreen::~CmScreen( ) {
 		remove( );
@@ -18,7 +21,10 @@ namespace p2sr::cm {
 			return false;
 
 		remove( );
-		m_sources = sources;
+		m_sources   = sources;
+		m_can_watch = m_sources.m_actions.m_watch != nullptr;
+
+		// the chapter pills, in two groups.
 		build_tabs( m_tabs );
 		m_single_player_count = 0;
 
@@ -26,7 +32,6 @@ namespace p2sr::cm {
 			m_single_player_count += chapter.m_mode == cm_mode_t::single_player ? 1 : 0;
 
 		m_coop_count = chapter_count - m_single_player_count;
-		m_can_watch  = m_sources.m_actions.m_watch != nullptr;
 
 		if( Config* config = m_sources.m_config ) {
 			m_browsed = find_or_add( *config,
@@ -38,7 +43,7 @@ namespace p2sr::cm {
 		// the mode picks which session the panel shows; the frame listener
 		// is added only while the browser is open.
 		if( Events* events = m_sources.m_events ) {
-			if( !events->add_listener< mode_changed_event_t >( &on_mode_changed, this ) )
+			if( !events->add_listener< mode_changed_event_t >( member_callback< &CmScreen::on_mode_changed >, this ) )
 				return false;
 		}
 
@@ -56,6 +61,8 @@ namespace p2sr::cm {
 		model_binder_t bind{ ui, m_model, this };
 		bind.also( m_badge.bind( ui, m_model ) );
 		bind.also( m_backdrop.bind( ui, m_model ) );
+
+		// the list and its search.
 		bind.value( "subtitle", m_subtitle );
 		bind.value( "search", m_search );
 		bind.value( "chapter", m_chapter_value );
@@ -83,32 +90,39 @@ namespace p2sr::cm {
 	}
 
 	void CmScreen::bind_events( model_binder_t& bind ) {
-		bind.event( "chapter", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t chapter{ };
-			if( argument_number( arguments, count, chapter ) && chapter >= 0 )
-				static_cast< CmScreen* >( context )->select_chapter( static_cast< std::size_t >( chapter ) );
-		} );
+		bind.event< &CmScreen::chapter_event >( "chapter" );
 		bind.event< &CmScreen::select_chamber >( "pick" );
-		bind.event( "search", []( void* context, const char* const* arguments, std::size_t count ) {
-			static_cast< CmScreen* >( context )->search( count > 0 ? arguments[ 0 ] : "" );
-		} );
-		bind.event( "searching", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t focused{ };
-			static_cast< CmScreen* >( context )->m_searching = argument_number( arguments, count, focused ) &&
-			                                                   focused != 0;
-		} );
+		bind.event( "search", member_callback< &CmScreen::search_event > );
+		bind.event( "searching", member_callback< &CmScreen::searching_event > );
 		bind.event< &CmScreen::play >( "play" );
 		bind.event< &CmScreen::practice >( "practice" );
 		bind.event< &CmScreen::watch >( "watch" );
 		bind.event< &CmScreen::close >( "back" );
-		bind.event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t key{ };
-			std::int32_t shift{ };
-			argument_number( arguments, count, shift, 1 );
+		bind.event( "key", member_callback< &CmScreen::key_event > );
+	}
 
-			if( argument_number( arguments, count, key ) )
-				static_cast< CmScreen* >( context )->key( key, shift != 0 );
-		} );
+	void CmScreen::chapter_event( std::int32_t chapter ) {
+		if( chapter >= 0 )
+			select_chapter( static_cast< std::size_t >( chapter ) );
+	}
+
+	void CmScreen::search_event( const char* const* arguments, std::size_t count ) {
+		search( count > 0 ? arguments[ 0 ] : "" );
+	}
+
+	void CmScreen::searching_event( const char* const* arguments, std::size_t count ) {
+		std::int32_t focused{ };
+		m_searching = argument_number( arguments, count, focused ) && focused != 0;
+	}
+
+	// key(key, shift).
+	void CmScreen::key_event( const char* const* arguments, std::size_t count ) {
+		std::int32_t pressed{ };
+		std::int32_t shift{ };
+		argument_number( arguments, count, shift, 1 );
+
+		if( argument_number( arguments, count, pressed ) )
+			key( pressed, shift != 0 );
 	}
 
 	void CmScreen::remove( ) {
@@ -138,15 +152,16 @@ namespace p2sr::cm {
 			return true;
 		}
 
-		// the chamber it showed last, else the one Continue offers, so the
-		// browser opens where the player was.
-		const Config*      config  = m_sources.m_config;
-		const setting_id_t last    = config ? config->find( menu::MenuScreen::last_chamber_setting ) : invalid_setting;
-		const char*        browsed = config && m_browsed != invalid_setting ? config->text( m_browsed ) : nullptr;
+		// open where the player was: the chamber it showed last, else the one
+		// Continue offers.
+		const Config* config  = m_sources.m_config;
+		const char*   chamber = config && m_browsed != invalid_setting ? config->text( m_browsed ) : nullptr;
 
-		const char* chamber = browsed && find_cm_map( browsed ) ? browsed
-		                      : last != invalid_setting         ? config->text( last )
-		                                                        : nullptr;
+		if( !chamber || !find_cm_map( chamber ) ) {
+			const setting_id_t last = config ? config->find( menu::MenuScreen::last_chamber_setting ) : invalid_setting;
+			chamber                 = last != invalid_setting ? config->text( last ) : nullptr;
+		}
+
 		if( chamber && find_cm_map( chamber ) && !m_search[ 0 ] ) {
 			m_chapter  = chapter_of( chamber );
 			m_selected = map_index( chamber );
@@ -156,8 +171,8 @@ namespace p2sr::cm {
 		refresh( );
 
 		// the store and the game are watched only while it is open.
-		m_open = show_screen( *m_sources.m_ui, m_sources.m_events, screen_id, &on_frame, this );
-
+		m_open = show_screen( *m_sources.m_ui, m_sources.m_events, screen_id, member_callback< &CmScreen::on_frame >,
+		                      this );
 		return m_open;
 	}
 
@@ -167,7 +182,8 @@ namespace p2sr::cm {
 
 		m_panel.close( );
 		hold( false );
-		hide_screen( m_installed && m_open ? m_sources.m_ui : nullptr, m_sources.m_events, screen_id, &on_frame, this );
+		hide_screen( m_installed && m_open ? m_sources.m_ui : nullptr, m_sources.m_events, screen_id,
+		             member_callback< &CmScreen::on_frame >, this );
 		m_open      = false;
 		m_searching = false;
 	}
@@ -205,44 +221,55 @@ namespace p2sr::cm {
 			return;
 
 		for( std::size_t index = 0; index < cm_map_count; ++index ) {
-			const cm_map_t& map = cm_maps[ index ];
-			if( !( m_chapter > 0 && in_chapter( map, m_chapter - 1 ) ) &&
-			    !( m_chapter + 1 < chapter_count && in_chapter( map, m_chapter + 1 ) ) )
+			const cm_map_t& map    = cm_maps[ index ];
+			const bool      before = m_chapter > 0 && in_chapter( map, m_chapter - 1 );
+			const bool      after  = m_chapter + 1 < chapter_count && in_chapter( map, m_chapter + 1 );
+			if( !before && !after )
 				continue;
 
 			board_entry_t entry{ };
 			actions.m_board( actions.m_context, map.m_file, entry );
 
+			// still out: the next one is asked for once it is in.
 			if( actions.m_board_pending( actions.m_context, map.m_file, false ) )
 				return;
 		}
 	}
 
+	bool CmScreen::list_changed( ) const noexcept {
+		return m_chapter != m_built_chapter || std::strcmp( m_search, m_built_search ) != 0;
+	}
+
 	void CmScreen::refresh( ) {
 		// other chambers: what waited is let in, and theirs are waited for.
-		if( m_open && ( m_chapter != m_built_chapter || std::strcmp( m_search, m_built_search ) != 0 ) ) {
+		if( m_open && list_changed( ) ) {
 			m_waiting = true;
 			hold( false );
 		}
 
+		// the table only when what it shows changed.
 		const std::uint32_t revision       = m_sources.m_store ? m_sources.m_store->revision( ) : 0;
 		const std::uint32_t board_revision = m_panel.board_revision( );
-		if( !m_built || revision != m_built_revision || board_revision != m_built_board_revision ||
-		    m_chapter != m_built_chapter || std::strcmp( m_search, m_built_search ) != 0 ) {
+		const bool          answers        = revision != m_built_revision || board_revision != m_built_board_revision;
+
+		if( !m_built || answers || list_changed( ) ) {
 			m_built_revision       = revision;
 			m_built_board_revision = board_revision;
 			m_built_chapter        = m_chapter;
 			copy_text( m_built_search, m_search );
 			m_built = true;
+
 			build_table( );
 		}
 
+		// the times show once they are all in; then the chapters beside it are asked for.
 		if( m_waiting )
 			wait_for_boards( );
 
 		if( !m_waiting )
 			ask_ahead( );
 
+		// the panel and its toggles, always.
 		build_detail( );
 		m_panel.read_settings( );
 		publish( );
@@ -334,6 +361,7 @@ namespace p2sr::cm {
 	}
 
 	void CmScreen::move_selection( std::int32_t step ) {
+		// where is it in the list?
 		std::size_t row = 0;
 		while( row < m_row_count && m_rows[ row ].m_index != m_selected )
 			++row;
@@ -346,29 +374,32 @@ namespace p2sr::cm {
 			select_chamber( m_rows[ static_cast< std::size_t >( next ) ].m_index );
 	}
 
+	// typing in the search: only the list's keys and Escape.
+	void CmScreen::search_key( std::int32_t key ) {
+		switch( key ) {
+		case ui_key::up:
+			move_selection( -1 );
+			break;
+		case ui_key::down:
+			move_selection( 1 );
+			break;
+		case ui_key::enter:
+		case ui_key::numpad_enter:
+			play( );
+			break;
+		case ui_key::escape:
+			if( !m_panel.key( key ) )
+				close( );
+
+			break;
+		default:
+			break;
+		}
+	}
+
 	void CmScreen::key( std::int32_t key, bool shift ) {
-		// typing in the search: only the list's keys and Escape.
 		if( m_searching ) {
-			switch( key ) {
-			case ui_key::up:
-				move_selection( -1 );
-				break;
-			case ui_key::down:
-				move_selection( 1 );
-				break;
-			case ui_key::enter:
-			case ui_key::numpad_enter:
-				play( );
-				break;
-			case ui_key::escape:
-				if( !m_panel.key( key ) )
-					close( );
-
-				break;
-			default:
-				break;
-			}
-
+			search_key( key );
 			return;
 		}
 
@@ -506,35 +537,32 @@ namespace p2sr::cm {
 		return start_selected( );
 	}
 
-	void CmScreen::on_mode_changed( void* context, const mode_changed_event_t& event ) {
-		auto* screen = static_cast< CmScreen* >( context );
-		screen->m_panel.set_practice( event.m_mode == run_mode_t::practice );
+	void CmScreen::on_mode_changed( const mode_changed_event_t& event ) {
+		m_panel.set_practice( event.m_mode == run_mode_t::practice );
 
-		if( screen->m_open ) {
-			screen->build_detail( );
-			screen->publish( );
+		if( m_open ) {
+			build_detail( );
+			publish( );
 		}
 	}
 
 	// only while open: a map that runs (Play started it) or the switch going
 	// off closes the browser, and a store that caught up rebuilds it.
-	void CmScreen::on_frame( void* context, const frame_event_t& event ) {
-		auto* screen = static_cast< CmScreen* >( context );
-		if( !screen->m_enabled.load( std::memory_order_relaxed ) || map_started( event ) ) {
-			screen->close( );
+	void CmScreen::on_frame( const frame_event_t& event ) {
+		if( !m_enabled.load( std::memory_order_relaxed ) || map_started( event ) ) {
+			close( );
 			return;
 		}
 
-		const bool store_changed = screen->m_sources.m_store &&
-		                           screen->m_sources.m_store->revision( ) != screen->m_built_revision;
-		if( store_changed || screen->m_panel.board_revision( ) != screen->m_built_board_revision )
-			screen->refresh( );
+		const bool store_changed = m_sources.m_store && m_sources.m_store->revision( ) != m_built_revision;
+		if( store_changed || m_panel.board_revision( ) != m_built_board_revision )
+			refresh( );
 
 		// a quick run of selections shows its last chamber's picture once it
 		// settles; the board's pictures arrive a few a frame.
-		screen->m_panel.tick( event.m_frame_time );
+		m_panel.tick( event.m_frame_time );
 
-		if( screen->m_backdrop.tick( event.m_frame_time ) )
-			screen->publish( );
+		if( m_backdrop.tick( event.m_frame_time ) )
+			publish( );
 	}
 }

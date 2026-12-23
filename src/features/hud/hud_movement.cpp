@@ -34,6 +34,16 @@ namespace p2sr::hud {
 		float horizontal_distance( const vector_t& from, const vector_t& to ) noexcept {
 			return std::hypot( to.m_x - from.m_x, to.m_y - from.m_y );
 		}
+
+		// a number read again, its width following: true when it reads differently.
+		bool read_number( readout_axis_t& shown, float value, bool known, std::size_t decimals, double now,
+		                  bool force ) noexcept {
+			if( !read_axis( shown, value, known, decimals, force ) )
+				return false;
+
+			fit_axis( shown, now, force );
+			return true;
+		}
 	}
 
 	std::int32_t sync_percent( const sync_t& sync ) noexcept {
@@ -52,6 +62,7 @@ namespace p2sr::hud {
 	}
 
 	bool JumpTracker::sample( const player_state_t& player, std::int32_t tick ) noexcept {
+		// the same tick again.
 		if( m_seen && player.m_known && tick == m_tick )
 			return false;
 
@@ -68,16 +79,19 @@ namespace p2sr::hud {
 			return dropped;
 		}
 
+		// how the player moved since the last tick.
 		const bool     first  = !m_seen;
 		const bool     was_on = m_grounded;
 		const vector_t was_at = m_position;
 		const float    turn   = first ? 0.0f : yaw_turn( m_yaw, player.m_angles.m_y );
 		const float    speed  = horizontal_speed( player.m_velocity );
-		m_seen                = true;
-		m_tick                = tick;
-		m_grounded            = player.m_grounded;
-		m_yaw                 = player.m_angles.m_y;
-		m_position            = player.m_position;
+
+		// remember this tick for the next.
+		m_seen     = true;
+		m_tick     = tick;
+		m_grounded = player.m_grounded;
+		m_yaw      = player.m_angles.m_y;
+		m_position = player.m_position;
 
 		if( first )
 			return false;
@@ -87,17 +101,19 @@ namespace p2sr::hud {
 			m_jumping = false;
 			m_landed  = true;
 
-			const float height = std::max( m_peak - m_takeoff.m_z, 0.0f );
-			m_last             = { m_takeoff_speed, m_air_speed - m_takeoff_speed,
-			                       horizontal_distance( m_takeoff, player.m_position ), height };
-			m_last_sync        = m_sync;
+			// what the jump came to.
+			m_last.m_takeoff_speed = m_takeoff_speed;
+			m_last.m_gain          = m_air_speed - m_takeoff_speed;
+			m_last.m_distance      = horizontal_distance( m_takeoff, player.m_position );
+			m_last.m_height        = std::max( m_peak - m_takeoff.m_z, 0.0f );
+			m_last_sync            = m_sync;
 
 			return true;
 		}
 
 		// off the ground going up: a jump (walking off a ledge isn't one).
-		const bool takeoff = !m_jumping && was_on && !player.m_grounded && player.m_velocity.m_z > 0.0f;
-		if( takeoff ) {
+		const bool left_ground = was_on && !player.m_grounded;
+		if( !m_jumping && left_ground && player.m_velocity.m_z > 0.0f ) {
 			m_jumping       = true;
 			m_takeoff       = was_at;
 			m_takeoff_speed = speed;
@@ -113,6 +129,7 @@ namespace p2sr::hud {
 		m_peak                    = std::max( m_peak, player.m_position.m_z );
 		m_air_speed               = speed;
 
+		// did the view turn the way the strafe key pushed?
 		const bool strafing = std::fabs( player.m_side_move ) >= strafe_dead_zone;
 		const bool turning  = std::fabs( turn ) > turn_dead_zone;
 		if( strafing || turning ) {
@@ -123,6 +140,7 @@ namespace p2sr::hud {
 				++m_sync.m_synced;
 		}
 
+		// does the sync shown read differently now?
 		const sync_t& shown_after = sync( );
 		return sync_percent( shown_after ) != sync_percent( shown_before );
 	}
@@ -131,6 +149,7 @@ namespace p2sr::hud {
 		if( !read_axis( shown, gain, known, 0, force ) )
 			return false;
 
+		// a gain gets its plus sign.
 		if( shown.m_steps > 0 ) {
 			char number[ sizeof( shown.m_text ) ];
 			copy_text( number, shown.m_text );
@@ -155,30 +174,31 @@ namespace p2sr::hud {
 
 	bool show_movement( movement_view_t& view, const jump_t* jump, std::int32_t sync, bool force,
 	                    double now ) noexcept {
-		const bool  known = jump != nullptr;
-		const float values[ jump_value_count ]{ known ? jump->m_gain : 0.0f, known ? jump->m_takeoff_speed : 0.0f,
-		                                        known ? jump->m_distance : 0.0f, known ? jump->m_height : 0.0f };
-		bool changed = false;
+		// before the first jump there is nothing to show.
+		const bool   known   = jump != nullptr;
+		const jump_t shown   = known ? *jump : jump_t{ };
+		bool         changed = false;
 
-		if( read_gain( view.m_jump[ 0 ], values[ 0 ], known, force ) ) {
+		// the gain, and whether it is a gain or a loss.
+		readout_axis_t& gain = view.m_jump[ 0 ];
+		if( read_gain( gain, shown.m_gain, known, force ) ) {
 			changed          = true;
-			view.m_gain_up   = view.m_jump[ 0 ].m_steps > 0;
-			view.m_gain_down = view.m_jump[ 0 ].m_steps < 0 && view.m_jump[ 0 ].m_steps != no_reading;
-			fit_axis( view.m_jump[ 0 ], now, force );
+			view.m_gain_up   = gain.m_steps > 0;
+			view.m_gain_down = gain.m_steps < 0 && gain.m_steps != no_reading;
+			fit_axis( gain, now, force );
 		}
 
-		for( std::size_t value = 1; value < jump_value_count; ++value ) {
-			if( read_axis( view.m_jump[ value ], values[ value ], known, value == 1 ? 0 : 1, force ) ) {
-				changed = true;
-				fit_axis( view.m_jump[ value ], now, force );
-			}
-		}
+		// the speed in whole units, the distance and height to a tenth.
+		changed = read_number( view.m_jump[ 1 ], shown.m_takeoff_speed, known, 0, now, force ) || changed;
+		changed = read_number( view.m_jump[ 2 ], shown.m_distance, known, 1, now, force ) || changed;
+		changed = read_number( view.m_jump[ 3 ], shown.m_height, known, 1, now, force ) || changed;
 
 		if( read_percent( view.m_sync, sync, force ) ) {
 			changed = true;
 			fit_axis( view.m_sync, now, force );
 		}
 
+		// with a jump the values have their units.
 		if( known != view.m_jumped ) {
 			changed       = true;
 			view.m_jumped = known;
@@ -196,6 +216,7 @@ namespace p2sr::hud {
 		m_movement      = { };
 		m_movement_live = false;
 
+		// the texts, the widths, then the marks.
 		const std::size_t jump = offsetof( movement_view_t, m_jump );
 		const ui_field_t  fields[]{
             number_text( "gain", jump ),
@@ -217,10 +238,19 @@ namespace p2sr::hud {
 	}
 
 	void Hud::push_movement( bool force, bool sample ) {
-		const bool    landed = m_jumps.landed( );
-		const jump_t* jump   = landed ? &m_jumps.last( ) : sample ? &sample_jump : nullptr;
-		if( show_movement( m_movement, jump, landed || !sample ? sync_percent( m_jumps.sync( ) ) : sample_sync, force,
-		                   m_clock ) ) {
+		const jump_t* jump = nullptr;
+		std::int32_t  sync = sync_percent( m_jumps.sync( ) );
+
+		// the last jump, or the editor's sample before any.
+		if( m_jumps.landed( ) ) {
+			jump = &m_jumps.last( );
+		}
+		else if( sample ) {
+			jump = &sample_jump;
+			sync = sample_sync;
+		}
+
+		if( show_movement( m_movement, jump, sync, force, m_clock ) ) {
 			push( "movement" );
 			m_widths_moved = true;
 		}

@@ -8,16 +8,14 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 // mtriggers: custom split triggers for single maps. A trigger set is one
 // category (named splits for a map or a few alias maps) in our readable
-// <map>.triggers.json format (docs/triggers.md); it imports from and exports
-// to SAR's sar_speedrun_cc_* syntax so the community set converts without
-// loss. The Matcher turns engine events into start, split and stop calls.
-//
-// Sets are loaded when a map loads, so loading may allocate; matching an
-// event never does.
+// <map>.triggers.json format (docs/triggers.md). The Matcher turns engine events
+// into start, split and stop calls. Loading a set may allocate; matching an event
+// never does.
 namespace p2sr {
 	class Config;
 }
@@ -122,8 +120,14 @@ namespace p2sr::triggers {
 
 	// ---- matching helpers -------------------------------------------------------
 
+	// what a rule does in its set: its own action, or the set's default one.
+	action_t action_of( const trigger_set_t& set, const rule_t& rule ) noexcept;
+
 	// whether a rule kind has a zone: zone, portal and jump.
 	bool has_zone( rule_kind_t kind ) noexcept;
+
+	// whether the zone holds anything: a size above zero on every axis.
+	bool has_size( const zone_t& zone ) noexcept;
 
 	// whether point is inside the zone (see zone_t).
 	bool in_zone( const zone_t& zone, const vector_t& point ) noexcept;
@@ -155,11 +159,17 @@ namespace p2sr::triggers {
 
 	// ---- where sets live --------------------------------------------------------
 
+	// what a set's file is called after its map.
+	inline constexpr std::string_view set_extension{ ".triggers.json" };
+
 	// <user data>/triggers/base/<map>.triggers.json is the shipped base set,
 	// <user data>/triggers/user/<map>.triggers.json the player's own; a user
 	// file replaces the base file for that map as a whole.
 	std::string base_path( const char* user_data, const char* map );
 	std::string user_path( const char* user_data, const char* map );
+
+	// the map a set's file is for, by the file's name; empty for any other file.
+	std::string map_of_file( const std::string& file_name );
 
 	// what the segment after a set's last split is called: its stop rule, or
 	// "Finish" for a set without one.
@@ -203,13 +213,10 @@ namespace p2sr::triggers {
 	// what install_base did.
 	using base_install_t = upstream::install_t;
 
-	// brings <user data>/triggers/base/ up to the shipped set in the folder
-	// shipped (<core folder>/triggers/base): a map file is written when it is
-	// missing, can't be read, or holds another source commit than the
-	// shipped one, and map files the shipped set doesn't have are removed.
-	// when the installed set came online from a later commit than the
-	// shipped one, nothing changes. triggers/user/ is never touched. false
-	// when anything couldn't be read or written; result says what.
+	// brings <user data>/triggers/base/ up to the shipped set in the folder shipped
+	// (<core folder>/triggers/base). a set that came online from a later commit
+	// than the shipped one stays, and triggers/user/ is never touched. false when
+	// anything couldn't be read or written; result says what.
 	bool install_base( const char* shipped, const char* user_data, base_install_t& result );
 
 	// ---- online updates -----------------------------------------------------------
@@ -221,12 +228,9 @@ namespace p2sr::triggers {
 	// how often update_base goes online at most.
 	inline constexpr std::int64_t base_update_interval{ upstream::update_interval };
 
-	// upstream::update for <user data>/triggers and base_upstream: when its
-	// latest commit is later than the installed one, downloads its category
-	// files, converts them with import_upstream and replaces
-	// <user data>/triggers/base/ as a whole. any failure leaves the
-	// installed set as it was. triggers/user/ is never read or written.
-	// blocking: call it on a worker.
+	// brings <user data>/triggers/base/ up to base_upstream's latest commit, or
+	// leaves it as it was when anything fails. triggers/user/ is never read or
+	// written. blocking: call it on a worker.
 	bool update_base( const char* user_data, const base_update_options_t& options, base_update_t& result );
 
 	// whether the online update is on: the "triggers_base_updates" setting, on by
@@ -255,9 +259,8 @@ namespace p2sr::triggers {
 		void* m_context;
 	};
 
-	// a listener that sends split rules to the CM timer. start, stop,
-	// pause and resume stay with the game's own CM timer there; categories
-	// timed entirely by triggers come with fullgame (3.7).
+	// a listener that sends split rules to the CM timer. start, stop, pause and
+	// resume stay with the game's own CM timer there.
 	listener_t timer_listener( timer::Timer& timer ) noexcept;
 
 	// ---- replaying a recorded run ------------------------------------------------
@@ -269,16 +272,10 @@ namespace p2sr::triggers {
 		vector_t     m_position;
 	};
 
-	// the split times a set gives a recorded run: the level starts on
-	// the first point's tick, then zone rules are matched point by point, as
-	// on_state does in the game. split ticks count from the set's start (its
-	// load start rule). positions are all a recording gives here, so a set
-	// that splits or starts on anything but load and zone rules (entity
-	// inputs, portals, jumps, crouch flying, flags, the level end) can't be
-	// replayed and gives 0; flags and end rules that only stop the run are
-	// skipped, since the run's final time comes from the boards. returns the
-	// split count, 0 when the set never starts. loads the set: not for the
-	// frame path.
+	// the split times a set gives a recorded run, counted from the set's start.
+	// positions are all a recording gives here, so a set that isn't replayable( )
+	// gives 0. returns the split count, 0 when the set never starts. loads the set:
+	// not for the frame path.
 	std::size_t replay_splits( const trigger_set_t& set, const char* category, const replay_point_t* points,
 	                           std::size_t count, split_t* splits, std::size_t capacity );
 
@@ -367,7 +364,6 @@ namespace p2sr::triggers {
 		struct progress_t {
 			std::uint32_t m_revision;  // the set it belongs to
 			bool          m_running;
-			std::int32_t  m_start_tick;
 			std::size_t   m_count;
 			bool          m_fired[ max_rules ];
 		};
@@ -404,29 +400,38 @@ namespace p2sr::triggers {
 		void         fire( std::size_t index, std::int32_t tick );
 		std::int32_t cycle_tick( const rule_t& rule, std::int32_t tick ) const noexcept;
 
-		static void on_level_start_event( void* context, const level_start_event_t& event );
-		static void on_level_end_event( void* context, const level_end_event_t& event );
-		static void on_entity_input_event( void* context, const entity_input_event_t& event );
-		static void on_portal_event( void* context, const portal_placed_event_t& event );
-		static void on_flags_event( void* context, const cm_flags_event_t& event );
-		static void on_crouch_fly_event( void* context, const crouch_fly_event_t& event );
-		static void on_frame_event( void* context, const frame_event_t& event );
+		// fires every rule of this kind that may fire now.
+		void fire_kind( rule_kind_t kind, std::int32_t player, std::int32_t tick );
+
+		// starts the run again: every rule may fire once more.
+		void restart( std::int32_t tick );
+		void forget_fired( ) noexcept;
+
+		void on_level_start_event( const level_start_event_t& event );
+		void on_level_end_event( const level_end_event_t& event );
+		void on_portal_event( const portal_placed_event_t& event );
+		void on_flags_event( const cm_flags_event_t& event );
+		void on_crouch_fly_event( const crouch_fly_event_t& event );
+		void on_frame_event( const frame_event_t& event );
 
 		// entity inputs are heard only while the active set has a rule for
 		// one: the engine formats each input for its listeners, and maps send
 		// many a tick.
 		void listen_inputs( );
 
-		Events*                     m_events{ };
-		listener_t                  m_listener{ };
+		Events*    m_events{ };
+		listener_t m_listener{ };
+		bool       m_listening_inputs{ };
+
+		// the set to match.
 		trigger_set_t               m_set;
 		std::vector< rule_state_t > m_states;
-		bool                        m_active{ };
-		bool                        m_listening_inputs{ };
-		bool                        m_running{ };
-		char                        m_status[ 160 ]{ };
-		std::int32_t                m_start_tick{ };
-		bool                        m_jump_held[ 2 ]{ };
 		std::uint32_t               m_revision{ };
+		bool                        m_active{ };
+		char                        m_status[ 160 ]{ };
+
+		// how far the run got.
+		bool m_running{ };
+		bool m_jump_held[ 2 ]{ };
 	};
 }

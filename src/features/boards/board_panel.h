@@ -9,10 +9,8 @@
 #include <cstdint>
 
 // the board panel of the challenge mode browser: a window of a chamber's
-// whole board, which the panel's row window (ui/elements/row_window.h) scrolls
-// through, the player's place and their rank, as plain rows the
-// browser binds. Portable and UI-free, so the tests check it with the
-// recorded boards; boards.h feeds it from the leaderboard.
+// whole board, as plain rows the browser binds, with the player's place in it.
+// ui/elements/row_window.h scrolls it; boards.h fills it from the leaderboard.
 namespace p2sr::boards {
 	// the places bound at once: the row window's capacity, the rows in view
 	// and spare rows on both sides.
@@ -97,6 +95,11 @@ namespace p2sr::boards {
 	// panel's Board rank, shown once.
 	void format_rank( std::int32_t rank, std::size_t count, bool known_profile, char* buffer,
 	                  std::size_t size ) noexcept;
+
+	// a cached answer still holds the data; every other failure has none.
+	inline bool has_data( board_status_t status ) noexcept {
+		return status == board_status_t::ok || status == board_status_t::stale;
+	}
 
 	// the quiet note under the board; empty when it is fresh from the new
 	// boards. age is how long ago the answer was fetched, in seconds.

@@ -5,12 +5,10 @@
 
 #include <cstdint>
 
-// the coop connection element: the link to the partner as the engine's
-// own net channel measures it (EngineBridge::coop_connection), its ping,
-// packet loss and choke, calm while the connection is fine and warning while
-// it isn't, so a player can tell lag from a misplay. Nothing is sent to the
-// partner to measure it. Pure functions on plain data, so the tests feed it
-// connections.
+// the coop connection element: the link to the partner as the engine's own net
+// channel measures it (EngineBridge::coop_connection), so a player can tell lag
+// from a misplay. nothing is sent to the partner to measure it. pure functions
+// on plain data, so the tests feed it connections.
 namespace p2sr::hud {
 	// how often the element reads the channel while it shows: the engine's
 	// numbers are averages already, and a number that changed every frame

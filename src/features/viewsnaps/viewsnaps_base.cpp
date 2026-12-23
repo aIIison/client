@@ -25,7 +25,7 @@ namespace p2sr::viewsnaps {
 		bool folder_files( const fs::path& folder, std::vector< std::pair< std::string, std::string > >& files ) {
 			files.clear( );
 			std::error_code error_code;
-			bool            ok = true;
+			bool            all_read = true;
 
 			for( fs::directory_iterator it{ folder, error_code }, end; !error_code && it != end;
 			     it.increment( error_code ) ) {
@@ -33,13 +33,47 @@ namespace p2sr::viewsnaps {
 					continue;
 
 				std::string text;
-				ok = read_file( it->path( ).u8string( ), text ) && ok;
+				all_read = read_file( it->path( ).u8string( ), text ) && all_read;
 				files.emplace_back( it->path( ).filename( ).u8string( ), std::move( text ) );
 			}
 
+			// sorted, so two folders with the same files compare equal.
 			std::sort( files.begin( ), files.end( ) );
 
-			return ok && !error_code;
+			return all_read && !error_code;
+		}
+
+		// how many of a folder's files are map sets: all but the manifest.
+		std::size_t set_count( const std::vector< std::pair< std::string, std::string > >& files ) {
+			return static_cast< std::size_t >( std::count_if( files.begin( ), files.end( ), []( const auto& file ) {
+				return file.first != upstream::manifest_file;
+			} ) );
+		}
+
+		// a new folder with these files; false with the reason, and no folder left.
+		bool write_fresh( const fs::path& fresh, const std::vector< std::pair< std::string, std::string > >& files,
+		                  std::string& problem ) {
+			std::error_code error_code;
+			fs::remove_all( fresh, error_code );
+			fs::create_directories( fresh, error_code );
+
+			if( !fs::is_directory( fresh, error_code ) ) {
+				problem = "can't make " + fresh.u8string( );
+				return false;
+			}
+
+			for( const auto& [ name, text ] : files ) {
+				const std::string path = ( fresh / fs::u8path( name ) ).u8string( );
+				if( write_file( path, text ) )
+					continue;
+
+				problem = "can't write " + path;
+				fs::remove_all( fresh, error_code );
+
+				return false;
+			}
+
+			return true;
 		}
 
 		void fail( upstream::install_t& result, const std::string& problem ) {
@@ -52,12 +86,14 @@ namespace p2sr::viewsnaps {
 		// the latest commit's viewsnap.cfg converted into fresh; false with the reason.
 		bool download( const upstream::options_t& options, const upstream::commit_t& latest, const std::string&,
 		               const std::string& fresh, std::string& problem ) {
-			std::string text;
+			// fetch the file with the snaps.
+			const std::string url = upstream::raw_url( base_upstream, latest.m_commit, upstream_cfg );
+			std::string       text;
 
-			if( !upstream::fetch( options, upstream::raw_url( base_upstream, latest.m_commit, upstream_cfg ), text,
-			                      problem ) )
+			if( !upstream::fetch( options, url, text, problem ) )
 				return false;
 
+			// a file without a single route isn't one we understand.
 			const std::vector< snap_route_t > routes = parse_srconfigs_routes( text );
 			if( routes.empty( ) ) {
 				problem = "upstream " + latest.m_commit.substr( 0, 7 ) + " doesn't convert: " + upstream_cfg +
@@ -80,13 +116,16 @@ namespace p2sr::viewsnaps {
 	}
 
 	std::string base_to_read( const char* shipped, const char* user_data ) {
+		const std::string  shipped_folder = shipped ? shipped : "";
+		const std::string  installed      = installed_base( user_data );
 		upstream::commit_t shipped_commit, installed_commit;
-		const std::string  installed = installed_base( user_data );
-		upstream::read_manifest( shipped ? shipped : "", base_upstream, shipped_commit );
 
-		if( !upstream::read_manifest( installed, base_upstream, installed_commit ) ||
-		    installed_commit.m_committed_at < shipped_commit.m_committed_at )
-			return shipped ? shipped : "";
+		// which commit is each set from?
+		upstream::read_manifest( shipped_folder, base_upstream, shipped_commit );
+		const bool installed_known = upstream::read_manifest( installed, base_upstream, installed_commit );
+
+		if( !installed_known || installed_commit.m_committed_at < shipped_commit.m_committed_at )
+			return shipped_folder;
 
 		return installed;
 	}
@@ -103,6 +142,8 @@ namespace p2sr::viewsnaps {
 		result = { };
 		std::error_code error_code;
 
+		// read both sets, the shipped one and what is installed.
+
 		const fs::path from = fs::u8path( shipped ? shipped : "" );
 		if( !fs::is_directory( from, error_code ) ) {
 			fail( result, "no base set ships next to the core (" + from.u8string( ) + ")" );
@@ -118,21 +159,19 @@ namespace p2sr::viewsnaps {
 
 		const fs::path to = fs::u8path( installed_base( user_data ) );
 		folder_files( to, installed_files );
-		result.m_sets = static_cast< std::size_t >(
-		    std::count_if( shipped_files.begin( ), shipped_files.end( ),
-		                   []( const auto& file ) { return file.first != upstream::manifest_file; } ) );
 
-		// an online update from a later commit than the shipped one stays.
+		// which commit is each set from?
 		upstream::commit_t shipped_commit, installed_commit;
 		upstream::read_manifest( from.u8string( ), base_upstream, shipped_commit );
 		const bool installed_known = upstream::read_manifest( to.u8string( ), base_upstream, installed_commit );
 
+		result.m_sets   = set_count( shipped_files );
 		result.m_commit = shipped_commit.m_commit;
+
+		// an online update from a later commit than the shipped one stays.
 		if( installed_known && installed_commit.m_commit != shipped_commit.m_commit &&
 		    installed_commit.m_committed_at > shipped_commit.m_committed_at ) {
-			result.m_sets = static_cast< std::size_t >(
-			    std::count_if( installed_files.begin( ), installed_files.end( ),
-			                   []( const auto& file ) { return file.first != upstream::manifest_file; } ) );
+			result.m_sets       = set_count( installed_files );
 			result.m_commit     = installed_commit.m_commit;
 			result.m_kept_newer = true;
 
@@ -145,27 +184,15 @@ namespace p2sr::viewsnaps {
 		// anything else: a copy beside it replaces the installed set as a whole.
 		const fs::path root  = viewsnaps_folder( user_data );
 		const fs::path fresh = root / "base.new";
-		fs::remove_all( fresh, error_code );
-		fs::create_directories( fresh, error_code );
+		const fs::path old   = root / "base.old";
+		std::string    problem;
 
-		if( !fs::is_directory( fresh, error_code ) ) {
-			fail( result, "can't make " + fresh.u8string( ) );
+		if( !write_fresh( fresh, shipped_files, problem ) ) {
+			fail( result, problem );
 			return false;
 		}
 
-		for( const auto& file : shipped_files ) {
-			if( !write_file( ( fresh / fs::u8path( file.first ) ).u8string( ), file.second ) ) {
-				fail( result, "can't write " + ( fresh / fs::u8path( file.first ) ).u8string( ) );
-				fs::remove_all( fresh, error_code );
-
-				return false;
-			}
-		}
-
-		std::string problem;
-
-		if( !upstream::replace_folder( to.u8string( ), fresh.u8string( ), ( root / "base.old" ).u8string( ),
-		                               problem ) ) {
+		if( !upstream::replace_folder( to.u8string( ), fresh.u8string( ), old.u8string( ), problem ) ) {
 			fail( result, problem );
 			fs::remove_all( fresh, error_code );
 

@@ -3,14 +3,10 @@
 #include <cstdint>
 #include <string>
 
-// instant savestates for one game: they are no setting. Practice
-// mode's Restart with instant savestates starts one game with them (the
-// resume file, resume.h); that game leaves a mark in the user data folder,
-// and the next start through the boot step asks before the game starts:
-// with them, or for runs. The answer holds for that start only, and a game
-// started without them takes the mark away, so the one after it doesn't
-// ask. Portable and without OS calls: the boot step shows the question
-// through os/dialog.h, and both read and write only the user data folder.
+// instant savestates belong to one game, not to a setting: Practice mode's
+// restart starts a game with them, and the next start asks whether to keep
+// them or to start for runs. the answer holds for that start only.
+// no OS calls: the boot step shows the question through os/dialog.h.
 namespace p2sr::game_restart {
 	// in the user data folder: the last game ran with instant savestates.
 	inline constexpr const char* instant_mark_name{ "instant_savestates_ran" };

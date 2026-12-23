@@ -8,12 +8,10 @@
 #include <cstddef>
 #include <cstdint>
 
-// the run-finished panel: what it shows once a challenge mode attempt
-// is finished, and the legality gate's two answers, whether the attempt is
-// saved (the timer stores only one that counts) and whether the game's own
-// leaderboard upload may run for it (frontend/leaderboard_guard). Portable
-// and UI-free, so the tests check it directly; cm_finish_screen binds it to
-// the UI. Built once per finish, never per frame.
+// the run-finished panel: what it says once a challenge mode attempt is
+// finished, whether the attempt counts, and whether the game's own leaderboard
+// upload may run for it (frontend/leaderboard_guard). Built once per finish,
+// never per frame.
 namespace p2sr::cm {
 	// why an attempt doesn't count, short, the way the panel says it after
 	// "Not saved · ": "cheats were on". practice is the timer's practice( ),
@@ -49,10 +47,11 @@ namespace p2sr::cm {
 		std::int32_t               m_previous_pb;  // the PB before this attempt; no_time without one
 		const timer::live_split_t* m_splits;       // this attempt's splits
 		std::size_t                m_split_count;
-		const timer::row_players_t*
-		               m_players;      // each split's coop players (Timer::players), as many as m_splits; null for none
-		std::int32_t   m_sum_of_best;  // the chamber's, with this attempt's golds when it counts
-		upload_check_t m_check;
+
+		// each split's coop players (Timer::players), as many as m_splits; null for none.
+		const timer::row_players_t* m_players;
+		std::int32_t                m_sum_of_best;  // the chamber's, with this attempt's golds when it counts
+		upload_check_t              m_check;
 
 		// this game's server has the session marked as cheated (MatchLobby::cheat_marked): it sends no result
 		bool          m_cheat_session;
@@ -149,12 +148,10 @@ namespace p2sr::cm {
 	// the Splits tab's waits of a recorded partner, from its log.
 	void partner_waits( const partner_sync::log_t& log, finish_view_t& view ) noexcept;
 
-	// the Splits tab against a comparison: each split's time in it,
-	// matched by name, and the split's delta to it, coloured as the timer's
-	// are, and the footer's gap from the final time to the comparison's.
-	// splits and final_ticks are timer::build_comparison's
-	// (Timer::comparison_splits); a split it lacks or has no time for shows
-	// display::missing_text, as on the HUD.
+	// the Splits tab against a comparison (Timer::comparison_splits): each
+	// split's time in it, matched by name, and the delta to it, and the footer's
+	// gap between the final times. what the comparison lacks is a dash, as on
+	// the HUD.
 	void compare_finish( timer::comparison_t comparison, const split_t* splits, std::size_t count,
 	                     std::int32_t final_ticks, finish_view_t& view ) noexcept;
 }

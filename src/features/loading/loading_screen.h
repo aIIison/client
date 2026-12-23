@@ -10,20 +10,11 @@
 #include <cstddef>
 #include <cstdint>
 
-// the client's loading screen: during every load (a map change, a
-// restart, a save load, coop) it covers the screen with the map's name and
-// chapter (data/game_maps.h), the load's progress, the run badge and, in a
-// fullgame run, the run's time, so a load never looks like a frozen game.
-// the load's start, stages and finish come from the engine through
-// frontend/'s load hooks, which the client forwards here. one continuous
-// screen per load: it fades in over a still of the last frame
-// before the load (the UI's p2sr-open="still"), stays through the save,
-// the unload, the load and the spawn, and fades into the first playable
-// frame (level_start). besides the engine's own repaints it presents
-// itself from the engine's progress calls, up to 60 times a second, with
-// the bar moving on between the engine's stages. a load that starts
-// while the screen is still up carries on the same bar. while no load runs it has no listener and
-// costs nothing. everything on the game thread.
+// the client's loading screen: during every load it covers the screen with
+// the map's name and chapter, one progress bar, the run badge and a fullgame
+// run's time. it fades in over a still of the last frame, presents itself from
+// the engine's progress calls, and fades into the first playable frame.
+// frontend/'s load hooks tell it about the load; idle, it costs nothing.
 namespace p2sr::loading {
 	// the map file the engine names a load by: the level without folders
 	// or ".bsp". false, with file empty, when level is null or empty.
@@ -50,12 +41,10 @@ namespace p2sr::loading {
 	// table: where the bar heads between them. 100 after the last.
 	std::int32_t next_stage_percent( std::int32_t percent, bool local_server ) noexcept;
 
-	// whether a frame ends the screen's load when no level started (the
-	// first playable frame, level_start, ends it at once): after the engine
-	// finished it (a load into a menu or a demo), once frames haven't been
-	// loading for spawn_seconds; without a finish (a load that failed
-	// early), after abandon_seconds of them. idle_seconds counts those
-	// frames' time and is reset by a loading one.
+	// whether a frame ends the screen's load when no level started: once frames
+	// haven't been loading for spawn_seconds after the engine finished (a load into
+	// a menu or a demo), or for abandon_seconds without a finish (a load that
+	// failed early). idle_seconds counts those frames' time; a loading one resets it.
 	inline constexpr float spawn_seconds{ 0.5f };
 	inline constexpr float abandon_seconds{ 2.0f };
 	bool                   load_over( bool finished, bool loading, float frame_time, float& idle_seconds ) noexcept;
@@ -190,8 +179,13 @@ namespace p2sr::loading {
 		}
 
 	private:
-		static void on_frame( void* context, const frame_event_t& event );
-		static void on_level_start( void* context, const level_start_event_t& event );
+		void on_frame( const frame_event_t& event );
+		void on_level_start( const level_start_event_t& event );
+
+		// the steps of begin.
+		void describe_load( const char* level );
+		void start_bar( bool local_server );
+		void listen( );
 
 		void close( );
 		void advance( std::int64_t now_us, std::uint32_t presents );
@@ -199,31 +193,37 @@ namespace p2sr::loading {
 
 		std::atomic_bool m_enabled{ true };
 
-		sources_t     m_sources{ };
-		ui_model_t    m_model{ invalid_model };
+		sources_t  m_sources{ };
+		ui_model_t m_model{ invalid_model };
+
+		// where the screen is.
 		bool          m_installed{ };
 		bool          m_open{ };
+		bool          m_listening{ };  // to frames and level starts
+		std::uint32_t m_settle_frames{ };
+
+		// the load.
 		bool          m_finished{ };
 		bool          m_local_server{ };
+		std::uint32_t m_thread{ };    // the load's, the game thread
+		std::int32_t  m_stage{ -1 };  // the engine's last, for the log
 		float         m_idle_seconds{ };
 		std::int64_t  m_start_us{ };
 		std::int64_t  m_last_update_us{ };
-		std::uint32_t m_thread{ };  // the load's, the game thread
 		load_timing_t m_timing{ };
-		std::uint32_t m_settle_frames{ };
-		bool          m_listening{ };  // to frames and level starts
-		std::int32_t  m_stage{ -1 };   // the engine's last, for the log
-		ProgressBar   m_motion;        // the bar between the stages
 
-		// bound values.
+		// the bar.
+		std::int32_t m_engine{ };    // the engine's percentage for this load
+		float        m_base{ };      // where the bar was when this load continued another
+		std::int32_t m_progress{ };  // the stage's percentage on the bar
+		ProgressBar  m_motion;       // the bar between the stages
+
+		// what the document shows.
 		map_text_t      m_text{ };
 		char            m_file[ 48 ]{ };
 		char            m_run_time[ 24 ]{ };
-		std::int32_t    m_engine{ };    // the engine's percentage for this load
-		float           m_base{ };      // where the bar was when this load continued another
-		std::int32_t    m_progress{ };  // the stage's percentage on the bar
-		float           m_bar{ };       // m_motion's
-		std::int32_t    m_shown{ };     // the bar, rounded, for the label
+		float           m_bar{ };    // m_motion's
+		std::int32_t    m_shown{ };  // the bar, rounded down, for the label
 		screen_badge_t  m_badge;
 		ChamberBackdrop m_backdrop;  // the loading map's picture
 	};

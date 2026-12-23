@@ -1,5 +1,6 @@
 #include "menu_screen.h"
 
+#include "callback.h"
 #include "clock.h"
 #include "cm_maps.h"
 #include "find_or_add.h"
@@ -38,6 +39,8 @@ namespace p2sr::menu {
 		};
 	}
 
+	// -- set-up --
+
 	MenuScreen::~MenuScreen( ) {
 		remove( );
 	}
@@ -56,10 +59,11 @@ namespace p2sr::menu {
 		if( m_sources.m_config )
 			add_settings( *m_sources.m_config );
 
+		// it opens and closes with the game's own menu.
 		if( Events* events = m_sources.m_events ) {
-			events->add_listener< map_loaded_event_t >( &on_map_loaded, this );
-			events->add_listener< mode_changed_event_t >( &on_mode_changed, this );
-			events->add_listener< frame_event_t >( &on_frame, this );
+			events->add_listener< map_loaded_event_t >( member_callback< &MenuScreen::map_loaded >, this );
+			events->add_listener< mode_changed_event_t >( member_callback< &MenuScreen::mode_changed >, this );
+			events->add_listener< frame_event_t >( member_callback< &MenuScreen::frame >, this );
 		}
 
 		Ui& ui  = *m_sources.m_ui;
@@ -80,11 +84,13 @@ namespace p2sr::menu {
 		                                "The challenge mode chamber the main menu's Continue resumes.",
 		                                setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
 
+		// the pictures behind the menu.
 		m_cycle_pictures = find_or_add( config, { cycle_pictures_setting, "client", "Menu", "Cycle chamber pictures",
 		                                          "The main menu's background drifts slowly through the chamber "
 		                                          "pictures; off keeps one still picture.",
 		                                          setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
 
+		// the first start's import offer shows once.
 		m_import_offered =
 		    find_or_add( config, { import_offered_setting, "client", "Menu", "Import offered",
 		                           "The main menu showed the first start's import offer.", setting_type_t::toggle, 0.0,
@@ -94,6 +100,8 @@ namespace p2sr::menu {
 	bool MenuScreen::bind_model( ) {
 		Ui&            ui = *m_sources.m_ui;
 		model_binder_t bind{ ui, m_model, this };
+
+		// the entries, the mode and what sits around them.
 		bind.value( "focus", m_focus );
 		bind.value( "mode", m_mode );
 		bind.value( "confirm_quit", m_confirm_quit );
@@ -102,6 +110,7 @@ namespace p2sr::menu {
 		bind.also( m_backdrop.bind( ui, m_model ) );
 		bind.also( !m_sources.m_invite_card || m_sources.m_invite_card->bind( ui, m_model ) );
 
+		// the import offer.
 		bind.value( "offer_shown", m_offer_shown );
 		bind.value( "offer_sar", m_offer_sar );
 		bind.value( "offer_livesplit", m_offer_livesplit );
@@ -122,6 +131,7 @@ namespace p2sr::menu {
 		bind.value( "play_time", m_view.m_play_time );
 		bind.list( "recent", recent_fields, m_view.m_recent.data( ), m_view.m_recent_count );
 
+		// the status bar.
 		const ui_field_t status_fields[]{
 		    { "index", ui_value_t::integer, offsetof( status_row_t, m_index ), 0 },
 		    { "text", ui_value_t::text, offsetof( status_row_t, m_text ), sizeof( status_row_t::m_text ) },
@@ -136,37 +146,12 @@ namespace p2sr::menu {
 
 	void MenuScreen::bind_events( model_binder_t& bind ) {
 		bind.event< &MenuScreen::set_focus >( "focus" );
-		bind.event( "select", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t entry{ };
-			if( argument_number( arguments, count, entry ) && entry >= 0 &&
-			    entry < static_cast< std::int32_t >( entry_t::count ) )
-				static_cast< MenuScreen* >( context )->activate( static_cast< entry_t >( entry ) );
-		} );
-		bind.event( "mode", []( void* context, const char* const* arguments, std::size_t count ) {
-			auto*        screen = static_cast< MenuScreen* >( context );
-			std::int32_t mode{ };
-			if( argument_number( arguments, count, mode ) && mode != screen->m_mode &&
-			    screen->m_sources.m_actions.m_set_mode )
-				screen->m_sources.m_actions.m_set_mode( screen->m_sources.m_actions.m_context,
-				                                        mode == 0 ? run_mode_t::run : run_mode_t::practice );
-		} );
+		bind.event< &MenuScreen::entry_pressed >( "select" );
+		bind.event< &MenuScreen::mode_pressed >( "mode" );
 		bind.event< &MenuScreen::key >( "key" );
 		bind.event< &MenuScreen::open_recent >( "recent" );
 		bind.event< &MenuScreen::open_status >( "status" );
-
-		// the import offer's buttons: offer('sar'), offer('livesplit') and
-		// offer('close'), which sounds as going back.
-		bind.event( "offer", []( void* context, const char* const* arguments, std::size_t count ) {
-			const char* answer = count > 0 && arguments[ 0 ] ? arguments[ 0 ] : "";
-			auto*       screen = static_cast< MenuScreen* >( context );
-
-			if( std::strcmp( answer, "sar" ) == 0 )
-				screen->answer_offer( offer_answer_t::sar );
-			else if( std::strcmp( answer, "livesplit" ) == 0 )
-				screen->answer_offer( offer_answer_t::livesplit );
-			else
-				screen->answer_offer( offer_answer_t::not_now );
-		} );
+		bind.event( "offer", member_callback< &MenuScreen::offer_pressed > );
 	}
 
 	void MenuScreen::remove( ) {
@@ -187,14 +172,20 @@ namespace p2sr::menu {
 		m_sources   = { };
 	}
 
+	// -- what the menu shows --
+
 	void MenuScreen::refresh( ) {
-		const char* last =
-		    m_sources.m_config && m_last_chamber != invalid_setting ? m_sources.m_config->text( m_last_chamber ) : "";
+		// which chamber does Continue offer?
+		const char* last = "";
+		if( m_sources.m_config && m_last_chamber != invalid_setting )
+			last = m_sources.m_config->text( m_last_chamber );
+
+		// its world record, when the boards know it.
 		const menu_actions_t& actions = m_sources.m_actions;
 		std::int32_t          world_record{ no_time };
-
-		if( last[ 0 ] &&
-		    ( !actions.m_world_record || !actions.m_world_record( actions.m_context, last, world_record ) ) )
+		const bool            known = last[ 0 ] && actions.m_world_record &&
+		                   actions.m_world_record( actions.m_context, last, world_record );
+		if( !known )
 			world_record = no_time;
 
 		m_waiting        = last[ 0 ] && actions.m_board_pending && actions.m_board_pending( actions.m_context, last );
@@ -217,10 +208,11 @@ namespace p2sr::menu {
 		if( !m_installed )
 			return false;
 
+		refresh( );
+		m_confirm_quit = false;
+
 		// the pictures start at the Continue card's chamber, then go on in a
 		// new order every time the menu comes back.
-		refresh( );
-		m_confirm_quit       = false;
 		const Config* config = m_sources.m_config;
 		const bool    cycle  = !config || m_cycle_pictures == invalid_setting || config->toggle( m_cycle_pictures );
 
@@ -246,10 +238,10 @@ namespace p2sr::menu {
 	void MenuScreen::set_status( const char* const* texts, const bool* on, std::size_t count ) {
 		m_status_count = count < max_status ? count : max_status;
 		for( std::size_t index = 0; index < m_status_count; ++index ) {
-			m_status[ index ].m_index = static_cast< std::int32_t >( index );
-			std::snprintf( m_status[ index ].m_text, sizeof( m_status[ index ].m_text ), "%s",
-			               texts && texts[ index ] ? texts[ index ] : "" );
-			m_status[ index ].m_on = on && on[ index ];
+			status_row_t& row = m_status[ index ];
+			row.m_index       = static_cast< std::int32_t >( index );
+			row.m_on          = on && on[ index ];
+			copy_text( row.m_text, texts ? texts[ index ] : "" );
 		}
 
 		publish( );
@@ -260,9 +252,14 @@ namespace p2sr::menu {
 			publish( );
 	}
 
+	// -- the entries --
+
 	void MenuScreen::set_focus( std::int32_t focus ) {
-		if( focus < 0 || focus >= static_cast< std::int32_t >( entry_t::count ) ||
-		    ( focus == static_cast< std::int32_t >( entry_t::resume ) && !m_view.m_has_continue ) )
+		if( focus < 0 || focus >= static_cast< std::int32_t >( entry_t::count ) )
+			return;
+
+		// without a chamber to continue there is no card to focus.
+		if( focus == static_cast< std::int32_t >( entry_t::resume ) && !m_view.m_has_continue )
 			return;
 
 		// another entry drops Quit's question.
@@ -276,6 +273,21 @@ namespace p2sr::menu {
 	void MenuScreen::notice( const char* text ) {
 		if( m_sources.m_ui )
 			m_sources.m_ui->toast( text, toast_t::info );
+	}
+
+	void MenuScreen::set_mode( run_mode_t mode ) {
+		if( m_sources.m_actions.m_set_mode )
+			m_sources.m_actions.m_set_mode( m_sources.m_actions.m_context, mode );
+	}
+
+	void MenuScreen::entry_pressed( std::int32_t entry ) {
+		if( entry >= 0 && entry < static_cast< std::int32_t >( entry_t::count ) )
+			activate( static_cast< entry_t >( entry ) );
+	}
+
+	void MenuScreen::mode_pressed( std::int32_t mode ) {
+		if( mode != m_mode )
+			set_mode( mode == 0 ? run_mode_t::run : run_mode_t::practice );
 	}
 
 	void MenuScreen::key( std::int32_t key ) {
@@ -309,20 +321,16 @@ namespace p2sr::menu {
 				m_confirm_quit = false;
 				publish( );
 			}
-			else if( m_offer_shown )
+			else if( m_offer_shown ) {
 				answer_offer( offer_answer_t::not_now );
+			}
 
 			break;
 		case ui_key::tab:
-			if( m_sources.m_actions.m_set_mode )
-				m_sources.m_actions.m_set_mode( m_sources.m_actions.m_context,
-				                                m_mode == 0 ? run_mode_t::practice : run_mode_t::run );
-
+			set_mode( m_mode == 0 ? run_mode_t::practice : run_mode_t::run );
 			break;
 		case ui_key::c:
-			if( g_badge_click.m_open )
-				g_badge_click.m_open( g_badge_click.m_context );
-
+			m_badge.open_check( );
 			break;
 		case ui_key::f1:
 			activate( entry_t::settings );
@@ -337,21 +345,17 @@ namespace p2sr::menu {
 		set_focus( static_cast< std::int32_t >( entry ) );
 
 		if( entry == entry_t::quit ) {
-			// the first press asks; the next one quits.
-			m_confirm_quit = !m_confirm_quit;
-			publish( );
-
-			if( !m_confirm_quit && actions.m_quit )
-				actions.m_quit( actions.m_context );
-
+			press_quit( );
 			return;
 		}
 
 		m_confirm_quit = false;
 
+		// Continue: the last chamber again.
 		if( entry == entry_t::resume ) {
-			if( !m_view.m_has_continue || !actions.m_resume ||
-			    !actions.m_resume( actions.m_context, m_view.m_continue_map ) )
+			const bool resumed = m_view.m_has_continue && actions.m_resume &&
+			                     actions.m_resume( actions.m_context, m_view.m_continue_map );
+			if( !resumed )
 				notice( "Nothing to resume yet" );
 
 			return;
@@ -360,12 +364,22 @@ namespace p2sr::menu {
 		if( entry >= entry_t::quit )
 			return;
 
+		// the others open a screen.
 		const target_t& target = targets[ static_cast< std::size_t >( entry ) ];
 		if( !actions.m_open || !actions.m_open( actions.m_context, target.m_screen ) ) {
 			char text[ 64 ];
 			std::snprintf( text, sizeof( text ), "%s isn't available yet", target.m_name );
 			notice( text );
 		}
+	}
+
+	// the first press asks; the next one quits.
+	void MenuScreen::press_quit( ) {
+		m_confirm_quit = !m_confirm_quit;
+		publish( );
+
+		if( !m_confirm_quit && m_sources.m_actions.m_quit )
+			m_sources.m_actions.m_quit( m_sources.m_actions.m_context );
 	}
 
 	bool MenuScreen::open_recent( std::int32_t index ) {
@@ -394,6 +408,8 @@ namespace p2sr::menu {
 		return false;
 	}
 
+	// -- the import offer --
+
 	bool MenuScreen::import_offered( ) const noexcept {
 		const Config* config = m_sources.m_config;
 		return config && m_import_offered != invalid_setting && config->toggle( m_import_offered );
@@ -410,6 +426,7 @@ namespace p2sr::menu {
 		if( Config* config = m_sources.m_config; config && m_import_offered != invalid_setting )
 			config->set_toggle( m_import_offered, true );
 
+		// show the card, with what it can bring over.
 		m_offer           = offer;
 		m_offer_sar       = sar;
 		m_offer_livesplit = livesplit;
@@ -423,10 +440,23 @@ namespace p2sr::menu {
 		return true;
 	}
 
+	// offer('sar'), offer('livesplit') and offer('close'), which sounds as going back.
+	void MenuScreen::offer_pressed( const char* const* arguments, std::size_t count ) {
+		const char* answer = text_argument( arguments, count );
+
+		if( std::strcmp( answer, "sar" ) == 0 )
+			answer_offer( offer_answer_t::sar );
+		else if( std::strcmp( answer, "livesplit" ) == 0 )
+			answer_offer( offer_answer_t::livesplit );
+		else
+			answer_offer( offer_answer_t::not_now );
+	}
+
 	void MenuScreen::answer_offer( offer_answer_t answer ) {
 		if( !m_offer_shown )
 			return;
 
+		// the card goes before the import's own review comes up.
 		m_offer_shown = false;
 		publish( );
 		const import_offer_t offer = m_offer;
@@ -438,37 +468,42 @@ namespace p2sr::menu {
 			offer.m_import_livesplit( offer.m_context );
 	}
 
-	void MenuScreen::on_map_loaded( void* context, const map_loaded_event_t& event ) {
-		auto* screen = static_cast< MenuScreen* >( context );
-		if( screen->m_sources.m_config && screen->m_last_chamber != invalid_setting && event.m_map &&
-		    find_cm_map( event.m_map ) )
-			screen->m_sources.m_config->set_text( screen->m_last_chamber, event.m_map );
+	// -- events --
+
+	// a chamber loaded is the one Continue offers next.
+	void MenuScreen::map_loaded( const map_loaded_event_t& event ) {
+		if( !m_sources.m_config || m_last_chamber == invalid_setting )
+			return;
+
+		if( event.m_map && find_cm_map( event.m_map ) )
+			m_sources.m_config->set_text( m_last_chamber, event.m_map );
 	}
 
-	void MenuScreen::on_mode_changed( void* context, const mode_changed_event_t& event ) {
-		auto* screen   = static_cast< MenuScreen* >( context );
-		screen->m_mode = event.m_mode == run_mode_t::run ? 0 : 1;
-		screen->publish( );
+	void MenuScreen::mode_changed( const mode_changed_event_t& event ) {
+		m_mode = event.m_mode == run_mode_t::run ? 0 : 1;
+		publish( );
 	}
 
-	// the game's own menu is up when no map runs and none is loading; only
-	// the changes cost anything.
-	void MenuScreen::on_frame( void* context, const frame_event_t& event ) {
-		auto* screen = static_cast< MenuScreen* >( context );
+	// the boards have answered since the card was built.
+	bool MenuScreen::boards_answered( ) const {
+		const menu_actions_t& actions = m_sources.m_actions;
+		return actions.m_board_revision && actions.m_board_revision( actions.m_context ) != m_board_revision;
+	}
 
-		const bool at_menu = screen->m_enabled.load( std::memory_order_relaxed ) && event.m_state->m_map[ 0 ] == '\0' &&
-		                     !event.m_state->m_loading;
-		if( at_menu && !screen->m_open )
-			screen->open( );
-		else if( !at_menu && screen->m_open )
-			screen->close( );
-		else if( screen->m_open && screen->m_sources.m_actions.m_board_revision &&
-		         screen->m_sources.m_actions.m_board_revision( screen->m_sources.m_actions.m_context ) !=
-		             screen->m_board_revision )
-			screen->refresh( );
+	void MenuScreen::frame( const frame_event_t& event ) {
+		// the game's own menu is up when no map runs and none is loading.
+		const bool enabled = m_enabled.load( std::memory_order_relaxed );
+		const bool at_menu = enabled && event.m_state->m_map[ 0 ] == '\0' && !event.m_state->m_loading;
+
+		if( at_menu && !m_open )
+			open( );
+		else if( !at_menu && m_open )
+			close( );
+		else if( m_open && boards_answered( ) )
+			refresh( );
 
 		// the next picture, every ChamberBackdrop::slide_seconds.
-		if( screen->m_open && screen->m_backdrop.tick( event.m_frame_time ) )
-			screen->publish( );
+		if( m_open && m_backdrop.tick( event.m_frame_time ) )
+			publish( );
 	}
 }

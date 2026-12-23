@@ -82,12 +82,16 @@ namespace p2sr::hud {
 	// while its element shows, and all of it on the frame it comes on:
 	// a push to a hidden document makes it lay out again.
 	void Hud::update_speed( const vector_t& velocity, bool known_changed ) {
+		// what the speed is now.
 		std::int32_t total{ }, horizontal{ }, vertical{ }, fill{ };
 		speed_values( velocity, total, horizontal, vertical, fill,
 		              static_cast< float >( m_views[ speed_element ][ speed_meter_full ] ) );
+
+		// is it on, and did it only just come on?
 		const bool speed_shown = element_shown( speed_element );
 		const bool speed_all   = speed_shown && ( !m_speed_live || m_first );
 		m_speed_live           = speed_shown;
+
 		const std::int32_t    values[]{ total, horizontal, vertical, fill };
 		std::int32_t* const   shown[]{ &m_speed, &m_horizontal, &m_vertical, &m_fill };
 		constexpr const char* names[]{ "speed", "horizontal", "vertical", "fill" };
@@ -99,15 +103,16 @@ namespace p2sr::hud {
 			if( speed_shown && ( moved || speed_all ) )
 				push( names[ value ] );
 
-			// the numbers' widths (not the meter's fill), from what they show.
-			if( value < m_speed_fits.size( ) && ( moved || speed_all || known_changed ) ) {
-				if( fit_length( m_speed_fits[ value ], m_reading_known ? digit_count( values[ value ] ) : 1, m_clock,
-				                speed_all ) &&
-				    speed_shown )
-					push( "speed_widths" );
+			// the numbers have widths, the meter's fill has none.
+			const bool reads_anew = moved || speed_all || known_changed;
+			if( value >= m_speed_fits.size( ) || !reads_anew )
+				continue;
 
-				m_widths_moved = true;
-			}
+			const std::size_t length = m_reading_known ? digit_count( values[ value ] ) : 1;
+			if( fit_length( m_speed_fits[ value ], length, m_clock, speed_all ) && speed_shown )
+				push( "speed_widths" );
+
+			m_widths_moved = true;
 		}
 	}
 }

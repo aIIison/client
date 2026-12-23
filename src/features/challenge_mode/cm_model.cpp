@@ -10,6 +10,8 @@
 #include <cstdio>
 #include <cstring>
 
+// what the challenge mode browser and its panel show: chamber names and places,
+// the table, the PB history and one chamber's numbers.
 namespace p2sr::cm {
 	namespace {
 		// the mockup's bars: the PB a short 22dp, the others from 28dp at
@@ -18,6 +20,7 @@ namespace p2sr::cm {
 		constexpr std::int32_t bar_base      = 28;
 		constexpr float        bar_range     = 66.0f;
 
+		// what the boards know of a map; nothing known is no time and no rank.
 		board_entry_t lookup( const board_source_t& board, const char* map ) {
 			board_entry_t entry{ no_time, 0 };
 			if( !board.m_lookup || !board.m_lookup( board.m_context, map, entry ) )
@@ -26,13 +29,12 @@ namespace p2sr::cm {
 			return entry;
 		}
 
-		// the chamber's stats, its PB (the store folds the board's in) and
-		// where the PB comes from.
-		pb_source_t chamber_pb( const Store& store, const char* map, chamber_stats_t& stats, std::int32_t& ticks ) {
+		// the chamber's stats; m_pb_ticks is the PB, the store folds the board's in.
+		chamber_stats_t read_stats( const Store& store, const char* map ) {
+			chamber_stats_t stats{ };
 			store.chamber( map, timer::cm_category, stats );
-			ticks = stats.m_pb_ticks;
 
-			return pb_source( stats );
+			return stats;
 		}
 
 		const char* source_text( const pb_record_t& record ) noexcept {
@@ -46,12 +48,23 @@ namespace p2sr::cm {
 			return mode == cm_mode_t::coop ? "Coop course" : "Chapter";
 		}
 
+		// a search looks at every chamber's name; without one the chapter's are listed.
+		bool listed( const cm_map_t& map, std::size_t chapter, const char* search ) noexcept {
+			if( search && search[ 0 ] )
+				return contains_without_case( map.m_name, search );
+
+			return in_chapter( map, chapter );
+		}
 	}
 
 	std::uint32_t chamber_number( std::size_t index ) noexcept {
+		if( index >= cm_map_count )
+			return 0;
+
+		// count the chambers of its chapter up to it.
 		std::uint32_t number{ };
 
-		for( std::size_t other = 0; other <= index && index < cm_map_count; ++other ) {
+		for( std::size_t other = 0; other <= index; ++other ) {
 			if( cm_maps[ other ].m_mode == cm_maps[ index ].m_mode &&
 			    cm_maps[ other ].m_chapter == cm_maps[ index ].m_chapter )
 				++number;
@@ -79,6 +92,7 @@ namespace p2sr::cm {
 
 	void format_subtitle( std::size_t chapter, const char* search, std::size_t matches, char* buffer,
 	                      std::size_t size ) noexcept {
+		// a search says how many it found.
 		if( search && search[ 0 ] ) {
 			std::snprintf( buffer, size, "%u chamber%s match \xE2\x80\x9C%s\xE2\x80\x9D",
 			               static_cast< unsigned >( matches ), matches == 1 ? "" : "s", search );
@@ -116,23 +130,25 @@ namespace p2sr::cm {
 
 	std::size_t build_rows( const Store& store, std::size_t chapter, const char* search, const board_source_t& board,
 	                        chamber_row_t* rows, std::size_t capacity ) {
-		const bool  searching = search && search[ 0 ];
 		std::size_t count{ };
+
 		for( std::size_t index = 0; index < cm_map_count && count < capacity; ++index ) {
 			const cm_map_t& map = cm_maps[ index ];
-			if( searching ? !contains_without_case( map.m_name, search ) : !in_chapter( map, chapter ) )
+			if( !listed( map, chapter, search ) )
 				continue;
 
+			// which chamber it is.
 			chamber_row_t& row = rows[ count++ ];
 			row                = { };
 			row.m_index        = static_cast< std::int32_t >( index );
 			display::format_chamber_number( chamber_number( index ), row.m_number, sizeof( row.m_number ) );
 			copy_text( row.m_name, map.m_name );
 
-			chamber_stats_t     stats{ };
-			std::int32_t        pb{ };
-			const board_entry_t entry = lookup( board, map.m_file );
-			chamber_pb( store, map.m_file, stats, pb );
+			// its PB, against the WR.
+			const board_entry_t   entry = lookup( board, map.m_file );
+			const chamber_stats_t stats = read_stats( store, map.m_file );
+			const std::int32_t    pb    = stats.m_pb_ticks;
+
 			row.m_has_pb   = pb != no_time;
 			row.m_attempts = static_cast< std::int32_t >( stats.m_attempts );
 			display::format_time( pb, row.m_pb, sizeof( row.m_pb ) );
@@ -148,82 +164,100 @@ namespace p2sr::cm {
 		if( stats.m_pb_ticks == no_time )
 			return pb_source_t::none;
 
-		if( stats.m_pb_ticks == stats.m_local_pb_ticks && stats.m_pb_ticks == stats.m_board_pb_ticks )
+		const bool local = stats.m_pb_ticks == stats.m_local_pb_ticks;
+		const bool board = stats.m_pb_ticks == stats.m_board_pb_ticks;
+		if( local && board )
 			return pb_source_t::both;
 
-		return stats.m_pb_ticks == stats.m_local_pb_ticks ? pb_source_t::local : pb_source_t::board;
+		return local ? pb_source_t::local : pb_source_t::board;
 	}
 
-	std::size_t merge_history( const pb_t* local, std::size_t local_count, const pb_record_t* board,
-	                           std::size_t board_count, pb_record_t* out, std::size_t capacity ) noexcept {
-		std::array< pb_record_t, max_history_sources * 2 > all{ };
-		std::size_t                                        count{ };
+	namespace {
+		// the merged history, one record per time: a PB can't be set twice at the
+		// same time, so the same time from both sides is one run.
+		struct history_t {
+			std::array< pb_record_t, max_history_sources * 2 > m_records{ };
+			std::size_t                                        m_count{ };
 
-		// one record per time: a PB can't be set twice at the same time, so
-		// the same time from both sides (or twice on the board) is one run.
-		const auto add = [ & ]( const pb_record_t& record ) {
-			if( record.m_ticks == no_time )
-				return;
+			void add( const pb_record_t& record ) noexcept {
+				if( record.m_ticks == no_time )
+					return;
 
-			for( std::size_t index = 0; index < count; ++index ) {
-				pb_record_t& known = all[ index ];
-				if( known.m_ticks != record.m_ticks )
-					continue;
+				for( std::size_t index = 0; index < m_count; ++index ) {
+					if( m_records[ index ].m_ticks == record.m_ticks ) {
+						merge( record, m_records[ index ] );
+						return;
+					}
+				}
 
+				if( m_count < m_records.size( ) )
+					m_records[ m_count++ ] = record;
+			}
+
+			// the same run from another side: it is dated when it was first seen.
+			static void merge( const pb_record_t& record, pb_record_t& known ) noexcept {
 				known.m_board = known.m_board || record.m_board;
 				known.m_local = known.m_local || record.m_local;
 
 				if( record.m_set_at > 0 && ( known.m_set_at <= 0 || record.m_set_at < known.m_set_at ) )
 					known.m_set_at = record.m_set_at;
-
-				return;
 			}
-
-			if( count < all.size( ) )
-				all[ count++ ] = record;
 		};
 
-		// a local PB was a PB only when it beat the player's board run of the
-		// time: one slower than a board time set before it is left out.
-		// the store's rows imported from the boards are board runs.
-		const auto beaten = [ & ]( const pb_t& pb ) {
-			for( std::size_t index = 0; board && index < board_count && index < max_history_sources; ++index ) {
-				if( board[ index ].m_set_at <= pb.m_set_at &&
-				    timer::board_pb_wins( pb.m_ticks, board[ index ].m_ticks ) )
+		// was a local PB slower than a board run set before it? then it never was
+		// the PB. the store's rows imported from the boards are board runs.
+		bool beaten( const pb_t& pb, const pb_t* local, std::size_t local_count, const pb_record_t* board,
+		             std::size_t board_count ) noexcept {
+			for( std::size_t index = 0; index < board_count; ++index ) {
+				const pb_record_t& run = board[ index ];
+				if( run.m_set_at <= pb.m_set_at && timer::board_pb_wins( pb.m_ticks, run.m_ticks ) )
 					return true;
 			}
 
-			for( std::size_t index = 0; local && index < local_count && index < max_history_sources; ++index ) {
-				if( local[ index ].m_board && local[ index ].m_set_at <= pb.m_set_at &&
-				    timer::board_pb_wins( pb.m_ticks, local[ index ].m_ticks ) )
+			for( std::size_t index = 0; index < local_count; ++index ) {
+				const pb_t& run = local[ index ];
+				if( run.m_board && run.m_set_at <= pb.m_set_at && timer::board_pb_wins( pb.m_ticks, run.m_ticks ) )
 					return true;
 			}
 
 			return false;
-		};
-
-		for( std::size_t index = 0; local && index < local_count && index < max_history_sources; ++index ) {
-			const pb_t& pb = local[ index ];
-			if( pb.m_board )
-				add( { pb.m_ticks, pb.m_set_at, true, false } );
-			else if( !beaten( pb ) )
-				add( { pb.m_ticks, pb.m_set_at, false, true } );
 		}
 
-		for( std::size_t index = 0; board && index < board_count && index < max_history_sources; ++index )
-			add( { board[ index ].m_ticks, board[ index ].m_set_at, true, false } );
+		bool newer( const pb_record_t& left, const pb_record_t& right ) noexcept {
+			return left.m_set_at != right.m_set_at ? left.m_set_at > right.m_set_at : left.m_ticks < right.m_ticks;
+		}
+	}
 
-		std::sort( all.begin( ), all.begin( ) + static_cast< std::ptrdiff_t >( count ),
-		           []( const pb_record_t& left, const pb_record_t& right ) {
-			           return left.m_set_at != right.m_set_at ? left.m_set_at > right.m_set_at
-			                                                  : left.m_ticks < right.m_ticks;
-		           } );
+	std::size_t merge_history( const pb_t* local, std::size_t local_count, const pb_record_t* board,
+	                           std::size_t board_count, pb_record_t* out, std::size_t capacity ) noexcept {
+		if( !out )
+			return 0;
 
-		const std::size_t kept = count < capacity ? count : capacity;
-		for( std::size_t index = 0; out && index < kept; ++index )
-			out[ index ] = all[ index ];
+		local_count = local ? std::min( local_count, max_history_sources ) : 0;
+		board_count = board ? std::min( board_count, max_history_sources ) : 0;
 
-		return out ? kept : 0;
+		// the store's PBs, then the board's.
+		history_t history;
+
+		for( std::size_t index = 0; index < local_count; ++index ) {
+			const pb_t& pb = local[ index ];
+			if( pb.m_board )
+				history.add( { pb.m_ticks, pb.m_set_at, true, false } );
+			else if( !beaten( pb, local, local_count, board, board_count ) )
+				history.add( { pb.m_ticks, pb.m_set_at, false, true } );
+		}
+
+		for( std::size_t index = 0; index < board_count; ++index )
+			history.add( { board[ index ].m_ticks, board[ index ].m_set_at, true, false } );
+
+		// the newest that fit.
+		const auto first = history.m_records.begin( );
+		std::sort( first, first + static_cast< std::ptrdiff_t >( history.m_count ), newer );
+
+		const std::size_t kept = std::min( history.m_count, capacity );
+		std::copy_n( first, kept, out );
+
+		return kept;
 	}
 
 	void build_tabs( std::array< chapter_tab_t, chapter_count >& tabs ) noexcept {
@@ -244,6 +278,7 @@ namespace p2sr::cm {
 			return;
 		}
 
+		// add up the chapter's PBs.
 		std::int64_t  sum{ };
 		std::uint32_t chambers{ };
 		std::uint32_t with_pb{ };
@@ -253,19 +288,121 @@ namespace p2sr::cm {
 				continue;
 
 			++chambers;
-			chamber_stats_t stats{ };
 
-			std::int32_t pb{ };
-			if( chamber_pb( store, map.m_file, stats, pb ) != pb_source_t::none ) {
+			const std::int32_t pb = read_stats( store, map.m_file ).m_pb_ticks;
+			if( pb != no_time ) {
 				sum += pb;
 				++with_pb;
 			}
 		}
 
 		// a sum with a chamber missing would look like a time it isn't.
-		display::format_time( chambers > 0 && with_pb == chambers ? static_cast< std::int32_t >( sum ) : no_time,
-		                      summary.m_sum, sizeof( summary.m_sum ) );
+		const bool complete = chambers > 0 && with_pb == chambers;
+		display::format_time( complete ? static_cast< std::int32_t >( sum ) : no_time, summary.m_sum,
+		                      sizeof( summary.m_sum ) );
 		display::format_count( with_pb, chambers, summary.m_completed, sizeof( summary.m_completed ) );
+	}
+
+	namespace {
+		const char* pb_note( pb_source_t source ) noexcept {
+			switch( source ) {
+			case pb_source_t::local:
+				return "Set with the client";
+			case pb_source_t::board:
+				return "From the boards";
+			case pb_source_t::both:
+				return "Set with the client, on the boards";
+			default:
+				return "";
+			}
+		}
+
+		// the PB, where it comes from, and what the boards say.
+		void detail_times( const Store& store, const char* map, const board_source_t& board, detail_t& detail ) {
+			const board_entry_t   entry = lookup( board, map );
+			const chamber_stats_t stats = read_stats( store, map );
+			const std::int32_t    pb    = stats.m_pb_ticks;
+
+			detail.m_pb_source = pb_source( stats );
+			detail.m_has_pb    = pb != no_time;
+			copy_text( detail.m_pb_note, pb_note( detail.m_pb_source ) );
+			display::format_time( pb, detail.m_pb, sizeof( detail.m_pb ) );
+
+			display::format_time( entry.m_world_record_ticks, detail.m_world_record, sizeof( detail.m_world_record ) );
+			detail.m_has_gap = display::format_gap( pb, entry.m_world_record_ticks, detail.m_gap,
+			                                        sizeof( detail.m_gap ), detail.m_gap_behind );
+			display::format_rank( entry.m_rank, detail.m_rank, sizeof( detail.m_rank ) );
+		}
+
+		// the PB history: the board's and the local PBs, newest first.
+		void detail_history( const Store& store, const char* map, const board_source_t& board, detail_t& detail ) {
+			std::array< pb_t, max_history_sources >        local{ };
+			std::array< pb_record_t, max_history_sources > from_board{ };
+			std::array< pb_record_t, max_history_rows >    merged{ };
+
+			// what the store has, and what the boards have.
+			const std::size_t local_count = store.pb_history( map, timer::cm_category, local.data( ), local.size( ) );
+			std::size_t       board_count{ };
+
+			if( board.m_history )
+				board_count = board.m_history( board.m_context, map, from_board.data( ), from_board.size( ) );
+
+			// one list of both.
+			detail.m_history_count = merge_history( local.data( ), local_count, from_board.data( ), board_count,
+			                                        merged.data( ), merged.size( ) );
+
+			// its rows.
+			for( std::size_t row = 0; row < detail.m_history_count; ++row ) {
+				history_row_t& out = detail.m_history[ row ];
+				timer::format_time( merged[ row ].m_ticks, out.m_time, sizeof( out.m_time ) );
+				display::format_date( merged[ row ].m_set_at, out.m_date, sizeof( out.m_date ) );
+				copy_text( out.m_source, source_text( merged[ row ] ) );
+			}
+		}
+
+		// the last finished attempts, scaled by the history graph; false
+		// without any, and the empty graph says so on its own.
+		bool detail_graph( const Store& store, const char* map, detail_t& detail ) {
+			attempts::history_graph_t graph;
+			if( !attempts::chamber_graph( store, map, timer::cm_category, graph ) )
+				return false;
+
+			bool shows_pb{ };
+			detail.m_bar_count = graph.m_count;
+
+			for( std::size_t bar = 0; bar < graph.m_count; ++bar ) {
+				const attempts::graph_bar_t& from = graph.m_bars[ bar ];
+				const auto scaled = static_cast< std::int32_t >( std::lround( from.m_height * bar_range ) );
+
+				detail.m_bars[ bar ].m_pb     = from.m_pb;
+				detail.m_bars[ bar ].m_height = from.m_pb ? pb_bar_height : bar_base + scaled;
+				shows_pb                      = shows_pb || from.m_pb;
+			}
+
+			// the line under it.
+			char median[ 16 ]{ };
+			display::format_time( graph.m_median_ticks, median, sizeof( median ) );
+			std::snprintf( detail.m_median, sizeof( detail.m_median ),
+			               shows_pb ? "Median %s \xC2\xB7 highlighted bar is your PB" : "Median %s", median );
+
+			return true;
+		}
+
+		// this session's attempts, and where its resets happened.
+		void detail_session( const Store& store, const char* map, const attempts::chamber_session_t& chamber,
+		                     detail_t& detail ) {
+			char finished[ 32 ]{ };
+			char best[ 16 ]{ };
+			hud::format_finished( chamber.m_counts, finished, sizeof( finished ) );
+			display::format_time( chamber.m_best_ticks, best, sizeof( best ) );
+			std::snprintf( detail.m_session, sizeof( detail.m_session ), "This session %s \xC2\xB7 best %s", finished,
+			               best );
+
+			std::array< split_t, max_store_splits > splits{ };
+			const std::size_t split_count = store.pb_splits( map, timer::cm_category, splits.data( ), splits.size( ) );
+			detail.m_reset_count          = hud::reset_rows( chamber.m_counts, splits.data( ), split_count,
+			                                                 detail.m_resets.data( ), detail.m_resets.size( ) );
+		}
 	}
 
 	void build_detail( const Store& store, const attempts::SessionStats* session, bool practice, std::int32_t index,
@@ -276,100 +413,22 @@ namespace p2sr::cm {
 		if( index < 0 || static_cast< std::size_t >( index ) >= cm_map_count )
 			return;
 
+		// which chamber it is.
 		const cm_map_t& map = cm_maps[ index ];
 		detail.m_index      = index;
 		format_eyebrow( index, detail.m_eyebrow, sizeof( detail.m_eyebrow ) );
 		copy_text( detail.m_name, map.m_name );
 
-		// PB, where it comes from, and what the boards say.
-		chamber_stats_t     stats{ };
-		std::int32_t        pb{ };
-		const board_entry_t entry = lookup( board, map.m_file );
-		detail.m_pb_source        = chamber_pb( store, map.m_file, stats, pb );
-		detail.m_has_pb           = pb != no_time;
-		display::format_time( pb, detail.m_pb, sizeof( detail.m_pb ) );
-		display::format_time( entry.m_world_record_ticks, detail.m_world_record, sizeof( detail.m_world_record ) );
-		detail.m_has_gap = display::format_gap( pb, entry.m_world_record_ticks, detail.m_gap, sizeof( detail.m_gap ),
-		                                        detail.m_gap_behind );
-		display::format_rank( entry.m_rank, detail.m_rank, sizeof( detail.m_rank ) );
+		detail_times( store, map.m_file, board, detail );
+		detail_history( store, map.m_file, board, detail );
+		const bool graphed = detail_graph( store, map.m_file, detail );
 
-		switch( detail.m_pb_source ) {
-		case pb_source_t::local:
-			copy_text( detail.m_pb_note, "Set with the client" );
-			break;
-		case pb_source_t::board:
-			copy_text( detail.m_pb_note, "From the boards" );
-			break;
-		case pb_source_t::both:
-			copy_text( detail.m_pb_note, "Set with the client, on the boards" );
-			break;
-		case pb_source_t::none:
-			break;
-		}
-
-		// the PB history: the board's and the local PBs, newest first.
-		std::array< pb_t, max_history_sources >        local{ };
-		std::array< pb_record_t, max_history_sources > from_board{ };
-		std::array< pb_record_t, max_history_rows >    merged{ };
-		const std::size_t local_count = store.pb_history( map.m_file, timer::cm_category, local.data( ),
-		                                                  local.size( ) );
-		const std::size_t board_count = board.m_history ? board.m_history( board.m_context, map.m_file,
-		                                                                   from_board.data( ), from_board.size( ) )
-		                                                : 0;
-
-		detail.m_history_count = merge_history( local.data( ), local_count, from_board.data( ), board_count,
-		                                        merged.data( ), merged.size( ) );
-		for( std::size_t row = 0; row < detail.m_history_count; ++row ) {
-			history_row_t& out = detail.m_history[ row ];
-			timer::format_time( merged[ row ].m_ticks, out.m_time, sizeof( out.m_time ) );
-			display::format_date( merged[ row ].m_set_at, out.m_date, sizeof( out.m_date ) );
-			copy_text( out.m_source, source_text( merged[ row ] ) );
-		}
-
-		// the last finished attempts, scaled by the history graph. without
-		// any, the empty graph says so on its own.
-		attempts::history_graph_t graph;
-		const bool                graphed = attempts::chamber_graph( store, map.m_file, timer::cm_category, graph );
-		if( graphed ) {
-			bool shows_pb{ };
-
-			for( std::size_t bar = 0; bar < graph.m_count; ++bar ) {
-				const attempts::graph_bar_t& from = graph.m_bars[ bar ];
-				detail.m_bars[ bar ].m_pb         = from.m_pb;
-				detail.m_bars[ bar ].m_height =
-				    from.m_pb ? pb_bar_height
-				              : bar_base + static_cast< std::int32_t >( std::lround( from.m_height * bar_range ) );
-				shows_pb = shows_pb || from.m_pb;
-			}
-
-			detail.m_bar_count = graph.m_count;
-
-			char median[ 16 ]{ };
-			display::format_time( graph.m_median_ticks, median, sizeof( median ) );
-			std::snprintf( detail.m_median, sizeof( detail.m_median ),
-			               shows_pb ? "Median %s \xC2\xB7 highlighted bar is your PB" : "Median %s", median );
-		}
-
-		// this session in the current mode, and where its resets happened.
-		// a chamber never finished has no session line either.
+		// this session in the current mode. a chamber never finished has no session line either.
 		const attempts::chamber_session_t* chamber = session ? session->chamber( map.m_file, practice ) : nullptr;
-		if( !chamber || chamber->m_counts.m_attempts == 0 ) {
-			copy_text( detail.m_session, graphed ? "No attempts this session" : "" );
-			return;
-		}
-
-		char finished[ 32 ]{ };
-		char best[ 16 ]{ };
-		hud::format_finished( chamber->m_counts, finished, sizeof( finished ) );
-		display::format_time( chamber->m_best_ticks, best, sizeof( best ) );
-		std::snprintf( detail.m_session, sizeof( detail.m_session ), "This session %s \xC2\xB7 best %s", finished,
-		               best );
-
-		std::array< split_t, max_store_splits > splits{ };
-		const std::size_t split_count = store.pb_splits( map.m_file, timer::cm_category, splits.data( ),
-		                                                 splits.size( ) );
-		detail.m_reset_count = hud::reset_rows( chamber->m_counts, splits.data( ), split_count, detail.m_resets.data( ),
-		                                        detail.m_resets.size( ) );
+		if( chamber && chamber->m_counts.m_attempts > 0 )
+			detail_session( store, map.m_file, *chamber, detail );
+		else if( graphed )
+			copy_text( detail.m_session, "No attempts this session" );
 	}
 
 	bool coop_map( const char* map ) noexcept {
@@ -377,8 +436,9 @@ namespace p2sr::cm {
 	}
 
 	bool coop_partner_ready( coop_role_t role, coop_partner_t partner ) noexcept {
-		return role == coop_role_t::host && ( partner == coop_partner_t::stock || partner == coop_partner_t::p2sr ||
-		                                      partner == coop_partner_t::splitscreen );
+		const bool there = partner == coop_partner_t::stock || partner == coop_partner_t::p2sr ||
+		                   partner == coop_partner_t::splitscreen;
+		return there && role == coop_role_t::host;
 	}
 
 	bool practice_solo_coop( const char* map, coop_role_t role ) noexcept {
@@ -390,9 +450,11 @@ namespace p2sr::cm {
 		if( mode != run_mode_t::run || !map || sv_cheats != 0 )
 			return false;
 
+		// a coop guest doesn't run the server the mark counts for.
 		if( coop_map( map ) )
 			return state.m_coop_role == coop_role_t::host;
 
+		// nor does a demo, and only challenge mode sends a result.
 		return state.m_coop_role == coop_role_t::none && state.m_challenge_mode && !state.m_demo_playback;
 	}
 }

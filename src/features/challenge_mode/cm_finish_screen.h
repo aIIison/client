@@ -16,22 +16,13 @@ namespace p2sr::boards {
 	class Boards;
 }
 
-// the run-finished screen: in place of the game's own
-// scoreboard, it opens over the chamber with the screen fade once a
-// challenge mode attempt is finished. The header and Splits stay on that
-// run while the leaderboard follows the chamber selection.
-// Left and Right move between the columns, Up and Down within one, and
-// Enter acts on the focused one: it loads the chamber picked in the level
-// select, restarts from the summary (the default, so Enter-mashing
-// restarts) and watches the board row's demo. Page Up and Page Down change
-// the chapter, Tab the board's view. Esc closes it and leaves the player in
-// the chamber. While it is open the game is paused, as behind the stock
-// scoreboard, until an action runs or it closes. Next, a picked chamber,
-// Main menu and Watch leave the map first and act at the menu. It closes by
-// itself when the map ends or loads, or when the pause ends elsewhere. What
-// it does to the game goes through finish_actions_t and the browser's
-// cm_actions_t, which the client provides. While it is closed no frame
-// reaches it. Everything on the game thread.
+// the run-finished screen, in place of the game's own scoreboard: the level
+// select, the finished run's summary, and the leaderboard or splits. It opens
+// over the chamber once a challenge mode attempt is finished and pauses the
+// game behind it, until an action runs or it closes. Next, a picked chamber,
+// Main menu and Watch leave the map first and act at the menu. What it does to
+// the game goes through finish_actions_t and the browser's cm_actions_t.
+// While it is closed no frame reaches it. Everything on the game thread.
 namespace p2sr::cm {
 	// what the action bar does.
 	enum class finish_action_t : std::int32_t {
@@ -68,21 +59,21 @@ namespace p2sr::cm {
 	// shows a notice instead.
 	struct finish_actions_t {
 		bool ( *m_restart )( void* context );  // a new attempt, like the restart key
-		bool ( *m_next )( void*       context,
-		                  const char* map );  // start this chamber from the menu, like the browser's Play
-		bool ( *m_leave )(
-		    void* context );  // leave the map; at the menu the screen starts the chamber it was asked for
+
+		// start this chamber from the menu, like the browser's Play.
+		bool ( *m_next )( void* context, const char* map );
+
+		// leave the map; at the menu the screen starts the chamber it was asked for.
+		bool ( *m_leave )( void* context );
 
 		// play this attempt's demo, with the title the playback controls
 		// show; asked at the menu, after the screen left the map.
 		bool ( *m_watch )( void* context, const char* title );
 
-		// the game pauses behind the screen the way it does behind the stock
-		// scoreboard: m_pause starts that pause as the screen opens
-		// (false: it can't, and the game runs on); m_resume ends it before
-		// Restart runs and when the screen is closed (the actions that
-		// leave the map end it, unless leaving fails); m_paused says the
-		// pause still holds, so one ended elsewhere closes the screen too.
+		// the game's pause behind the screen, as behind the stock scoreboard.
+		// m_pause starts it as the screen opens; false: the game runs on.
+		// m_resume ends it when the screen closes, unless the map ends with it.
+		// m_paused says it still holds: one ended elsewhere closes the screen.
 		bool ( *m_pause )( void* context );
 		void ( *m_resume )( void* context );
 		bool ( *m_paused )( void* context );
@@ -95,9 +86,13 @@ namespace p2sr::cm {
 		// comparison time is a dash.
 		std::size_t ( *m_comparison )( void* context, timer::comparison_t comparison, split_t* splits,
 		                               std::size_t capacity, std::int32_t& final_ticks ) = nullptr;
-		bool ( *m_friend_ids )( void* context, std::vector< std::uint64_t >& ids )       = nullptr;
-		bool ( *m_watch_board )( void* context, const char* map, std::int64_t demo )     = nullptr;
-		AvatarCache::load_fn_t m_avatar                                                  = nullptr;
+
+		// the player's Steam friends; false without Steam.
+		bool ( *m_friend_ids )( void* context, std::vector< std::uint64_t >& ids ) = nullptr;
+
+		// play a board run's demo, asked at the menu too.
+		bool ( *m_watch_board )( void* context, const char* map, std::int64_t demo ) = nullptr;
+		AvatarCache::load_fn_t m_avatar                                              = nullptr;
 	};
 
 	class CmFinishScreen {
@@ -251,9 +246,6 @@ namespace p2sr::cm {
 			return m_spark_count;
 		}
 
-		// where Watch's demo goes back to once it has ended: the screen the
-		// session started from, set at each start from a chamber list and
-		// kept through Next and Restart.
 		// a board run's player's video, and practice with them as the
 		// recorded partner: at once when the client knows which
 		// robot they played, else once a download of their demo says.
@@ -265,6 +257,9 @@ namespace p2sr::cm {
 			return m_practice_demo;
 		}
 
+		// where Watch's demo goes back to once it has ended: the screen the
+		// session started from, set at each start from a chamber list and
+		// kept through Next and Restart.
 		void set_chamber_list( chamber_list_t list ) noexcept {
 			m_chamber_list = list;
 		}
@@ -289,8 +284,19 @@ namespace p2sr::cm {
 		void bind_finish( model_binder_t& bind );
 		void bind_events( model_binder_t& bind );
 
-		static bool fill_dropdown( void* context, std::int32_t owner, Dropdown& list );
-		static void pick_dropdown( void* context, std::int32_t owner, std::size_t index );
+		// what the events with arguments of their own do.
+		void toggle_details( );
+		void jump_to( std::int32_t wr );
+		void scroll_board( std::int32_t first );
+		void play_selected( );
+		void load_level( std::int32_t index );
+		void select_action( std::int32_t action );
+		void watch_board_event( const char* const* arguments, std::size_t count );
+		void video_board_event( const char* const* arguments, std::size_t count );
+		void practice_board_event( const char* const* arguments, std::size_t count );
+
+		bool fill_dropdown( std::int32_t owner, Dropdown& list );
+		void pick_dropdown( std::int32_t owner, std::size_t index );
 
 		// open( )'s steps.
 		void show_finish( const finish_view_t& view, bool can_watch );
@@ -301,9 +307,17 @@ namespace p2sr::cm {
 		void publish_rows( );
 		void notice( const char* text );
 		void resume( );
+
+		void focus( finish_column_t column ) noexcept {
+			m_column = static_cast< std::int32_t >( column );
+		}
+
 		void move_column( std::int32_t step );
 		void step( std::int32_t step );
+		void step_level( std::int32_t step );
 		void act_on_column( std::int32_t runner = -1 );
+		void watch_place( std::int32_t runner );
+
 		void build_levels( );
 		void build_board( bool refresh = false );
 		void show_splits( );
@@ -339,13 +353,15 @@ namespace p2sr::cm {
 		static constexpr std::int32_t board_practice_after_leave = -4;  // practice with m_watch_demo's player
 
 		void leave( std::int32_t next );
+		void act_at_menu( );
+		void watch_started( bool playing );
 
 		board_source_t board( ) const noexcept {
 			return { m_sources.m_browser.m_board, m_sources.m_browser.m_context, m_sources.m_browser.m_board_history };
 		}
 
-		static void on_frame( void* context, const frame_event_t& event );
-		static void on_leaving( void* context, const frame_event_t& event );
+		void on_frame( const frame_event_t& event );
+		void on_leaving( const frame_event_t& event );
 
 		sources_t  m_sources{ };
 		ui_model_t m_model{ invalid_model };
@@ -376,6 +392,7 @@ namespace p2sr::cm {
 		bool          m_has_eyebrow{ };
 		bool          m_has_fix{ };
 
+		// the level select.
 		std::int32_t                          m_column{ static_cast< std::int32_t >( finish_column_t::summary ) };
 		std::int32_t                          m_chapter{ };
 		std::int32_t                          m_cursor{ -1 };
@@ -385,14 +402,18 @@ namespace p2sr::cm {
 		Dropdown                              m_dropdown;
 		choice_row_t                          m_choice{ chapter_owner, { }, 0 };
 		std::size_t                           m_choice_count{ 1 };
-		char                                  m_picked[ 48 ]{ };
-		bool                                  m_picking{ };
-		bool                                  m_details{ };
-		std::int32_t                          m_split_cursor{ };
-		std::int32_t                          m_comparison{ };  // a timer::comparison_t
-		choice_row_t                          m_compare_row{ compare_owner, { }, 0 };
-		std::size_t                           m_compare_count{ 1 };
-		bool                         m_compare_turned{ };  // flips with each pick, so the columns fade in again
+
+		// the summary and the splits.
+		char         m_picked[ 48 ]{ };
+		bool         m_picking{ };
+		bool         m_details{ };
+		std::int32_t m_split_cursor{ };
+		std::int32_t m_comparison{ };  // a timer::comparison_t
+		choice_row_t m_compare_row{ compare_owner, { }, 0 };
+		std::size_t  m_compare_count{ 1 };
+		bool         m_compare_turned{ };  // flips with each pick, so the columns fade in again
+
+		// the board, and how it is shown.
 		std::vector< std::uint64_t > m_friends;
 		AvatarCache                  m_avatars;
 		bool                         m_steam{ };
@@ -414,9 +435,11 @@ namespace p2sr::cm {
 		std::array< finish_board_row_t, max_finish_board_rows > m_board_rows{ };
 		std::size_t                                             m_board_count{ };
 		boards::board_panel_t                                   m_panel{ };
-		char                                    m_board_note[ 96 ]{ };  // why the board is empty, or how fresh it is
-		bool                                    m_has_board{ };
-		std::int32_t                            m_run_rank{ };
+		char         m_board_note[ 96 ]{ };  // why the board is empty, or how fresh it is
+		bool         m_has_board{ };
+		std::int32_t m_run_rank{ };
+
+		// the PB history's bars.
 		std::array< finish_bar_t, max_pb_bars > m_spark{ };
 		std::size_t                             m_spark_count{ };
 		char                                    m_spark_note[ 64 ]{ };  // "12 PBs · 24.85 to 24.40"

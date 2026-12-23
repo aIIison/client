@@ -13,15 +13,11 @@
 #include <thread>
 #include <vector>
 
-// the first start's import: what the boards already know of the
-// player goes into the store, so the client doesn't start empty. Their PB
-// on every challenge mode chamber (scores), each chamber's PB history (the
-// changelog) and the golds the segments of their board runs give. One
-// request at a time, at most one per request interval, on the
-// leaderboard's worker; the game thread only hands the answers over. The
-// rows are written in one store write once every answer is in, so a failed
-// or cancelled import leaves the store as it was. Nothing is ever sent to
-// the boards but these reads. Boards owns one and drives it from its poll.
+// the first start's import: the player's PBs, PB history and golds on the
+// boards go into the store, so the client doesn't start empty. It only reads
+// from the boards, one request at a time, and writes the store once, at the
+// end: a failed or cancelled import changes nothing. Boards owns one and
+// drives it from its poll.
 namespace p2sr::boards {
 	// the player's scores as the board PBs of the challenge mode chambers;
 	// maps the client doesn't know are left out.
@@ -126,13 +122,19 @@ namespace p2sr::boards {
 		};
 
 		void stop_loader( );
+		void load_sets( );
+		void take_scores( const board_result_t& result );
 		void next_chamber( );
 		void fail( );
 
-		import_state_t     m_state{ import_state_t::idle };
-		phase_t            m_phase{ phase_t::scores };
-		std::string        m_profile;
-		std::string        m_user_data;
+		import_state_t m_state{ import_state_t::idle };
+		phase_t        m_phase{ phase_t::scores };
+
+		// who is imported, and with which trigger sets.
+		std::string m_profile;
+		std::string m_user_data;
+
+		// the request that is out, and when the next may go.
 		std::int64_t       m_interval_ms{ request_interval_ms };
 		std::int64_t       m_next_at_ms{ };
 		board_request_id_t m_request{ invalid_board_request };
@@ -148,9 +150,8 @@ namespace p2sr::boards {
 		std::vector< pb_t >         m_history;
 		std::vector< board_gold_t > m_golds;
 
-		// every chamber's trigger set, read from disk on a worker of its own
-		// (the game thread never reads files); a chamber without split rules
-		// asks for no segments.
+		// every chamber's trigger set, read from disk on a thread of its own: the
+		// game thread never reads files.
 		std::thread                                         m_loader;
 		std::atomic_bool                                    m_sets_ready{ };
 		std::array< triggers::trigger_set_t, cm_map_count > m_sets;

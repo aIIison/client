@@ -1,5 +1,6 @@
 list(APPEND P2SR_LIBRARY_SOURCES
   src/features/hud/crosshair.cpp
+  src/features/hud/crosshair_folder.cpp
   src/features/hud/crosshair_migration.cpp
   src/features/hud/crosshair_shapes.cpp
   src/features/hud/crosshair_pictures.cpp
@@ -7,6 +8,8 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/hud/hud_attempt.cpp
   src/features/hud/hud_connection.cpp
   src/features/hud/hud_editor.cpp
+  src/features/hud/hud_editor_edits.cpp
+  src/features/hud/hud_editor_input.cpp
   src/features/hud/hud_editor_panels.cpp
   src/features/hud/hud_elements.cpp
   src/features/hud/hud_inputs.cpp

@@ -22,6 +22,16 @@ namespace p2sr::game_restart {
 
 			return "none";
 		}
+		// an unknown name is no coop.
+		coop_t coop_of( const std::string& name ) noexcept {
+			if( name == "online" )
+				return coop_t::online;
+
+			if( name == "splitscreen" )
+				return coop_t::splitscreen;
+
+			return coop_t::none;
+		}
 
 		std::string path_in( const std::string& folder ) {
 			return folder + "/" + file_name;
@@ -46,6 +56,7 @@ namespace p2sr::game_restart {
 			if( value.m_type != json::type_t::array || value.m_items.size( ) != 9 )
 				return false;
 
+			// the numbers in the order player_json writes them.
 			float numbers[ 9 ];
 
 			for( std::size_t index = 0; index < 9; ++index ) {
@@ -55,15 +66,16 @@ namespace p2sr::game_restart {
 				numbers[ index ] = static_cast< float >( value.m_items[ index ].m_number );
 			}
 
-			out = { { numbers[ 0 ], numbers[ 1 ], numbers[ 2 ] },
-			        { numbers[ 3 ], numbers[ 4 ], numbers[ 5 ] },
-			        { numbers[ 6 ], numbers[ 7 ], numbers[ 8 ] } };
+			out.m_position = { numbers[ 0 ], numbers[ 1 ], numbers[ 2 ] };
+			out.m_angles   = { numbers[ 3 ], numbers[ 4 ], numbers[ 5 ] };
+			out.m_velocity = { numbers[ 6 ], numbers[ 7 ], numbers[ 8 ] };
 
 			return true;
 		}
 	}
 
 	std::string to_json( const resume_t& resume ) {
+		// where the players stood.
 		std::string players = "[";
 
 		for( std::size_t index = 0; index < resume.m_player_count && index < max_players; ++index )
@@ -71,6 +83,7 @@ namespace p2sr::game_restart {
 
 		players += "]";
 
+		// one line of JSON, read back by parse.
 		return std::string{ "{\"instant\":" } + ( resume.m_instant ? "true" : "false" ) +
 		       ",\"mode\":" + ( resume.m_mode == run_mode_t::practice ? "\"practice\"" : "\"run\"" ) +
 		       ",\"map\":" + json::quoted( resume.m_map ) +
@@ -84,25 +97,31 @@ namespace p2sr::game_restart {
 	bool parse( const std::string& text, resume_t& out ) {
 		json::value_t root;
 
-		if( !json::parse( text.data( ), text.size( ), root ) || root.m_type != json::type_t::object ||
-		    !json::member( root, "written" ) )
+		// is it a resume file at all?
+		if( !json::parse( text.data( ), text.size( ), root ) || root.m_type != json::type_t::object )
 			return false;
 
-		resume_t resume{ };
-		resume.m_instant     = json::boolean( root, "instant" );
-		resume.m_mode        = json::text( root, "mode" ) == "practice" ? run_mode_t::practice : run_mode_t::run;
-		resume.m_map         = json::text( root, "map" );
-		resume.m_challenge   = json::boolean( root, "challenge" );
-		resume.m_screen      = json::text( root, "screen" );
-		resume.m_chamber     = json::text( root, "chamber" );
-		const std::string co = json::text( root, "coop" );
-		resume.m_coop = co == "online" ? coop_t::online : co == "splitscreen" ? coop_t::splitscreen : coop_t::none;
+		if( !json::member( root, "written" ) )
+			return false;
 
-		if( const json::value_t* players = json::member( root, "players" );
-		    players && players->m_type == json::type_t::array ) {
+		// what the game was doing.
+		resume_t resume{ };
+		resume.m_instant   = json::boolean( root, "instant" );
+		resume.m_mode      = json::text( root, "mode" ) == "practice" ? run_mode_t::practice : run_mode_t::run;
+		resume.m_map       = json::text( root, "map" );
+		resume.m_challenge = json::boolean( root, "challenge" );
+		resume.m_screen    = json::text( root, "screen" );
+		resume.m_chamber   = json::text( root, "chamber" );
+		resume.m_coop      = coop_of( json::text( root, "coop" ) );
+
+		// where the players stood, up to the first one that doesn't read.
+		const json::value_t* players = json::member( root, "players" );
+		if( players && players->m_type == json::type_t::array ) {
 			for( const json::value_t& player : players->m_items ) {
-				if( resume.m_player_count == max_players ||
-				    !read_player( player, resume.m_players[ resume.m_player_count ] ) )
+				if( resume.m_player_count == max_players )
+					break;
+
+				if( !read_player( player, resume.m_players[ resume.m_player_count ] ) )
 					break;
 
 				++resume.m_player_count;
@@ -127,11 +146,16 @@ namespace p2sr::game_restart {
 		if( !read_file( path, text, 64 * 1024 ) )
 			return false;
 
+		// it is used once, whatever it says.
 		std::error_code error;
 		std::filesystem::remove( std::filesystem::u8path( path ), error );
-		resume_t resume;
 
-		if( !parse( text, resume ) || resume.m_written > now || now - resume.m_written > max_age_seconds )
+		resume_t resume;
+		if( !parse( text, resume ) )
+			return false;
+
+		// one from the future or from long ago isn't this restart's.
+		if( resume.m_written > now || now - resume.m_written > max_age_seconds )
 			return false;
 
 		out = resume;
@@ -148,24 +172,31 @@ namespace p2sr::game_restart {
 	}
 
 	plan_t plan( const resume_t& resume ) noexcept {
-		// an online session needs the other game: it doesn't come back by
-		// itself. split screen comes back on its map, both players in this game.
-		if( resume.m_coop == coop_t::online )
-			return { action_t::main_menu, false,
-			         "Coop doesn't carry over a restart: start the session with your partner again." };
+		plan_t next{ };
 
-		if( resume.m_coop == coop_t::splitscreen && resume.m_map.empty( ) )
-			return { action_t::main_menu, false,
-			         "Split screen doesn't carry over a restart: start it again with the second player." };
+		// an online session needs the other game: it doesn't come back by itself.
+		if( resume.m_coop == coop_t::online ) {
+			next.m_note = "Coop doesn't carry over a restart: start the session with your partner again.";
+			return next;
+		}
+
+		// split screen comes back on its map, both players in this game.
+		if( resume.m_coop == coop_t::splitscreen && resume.m_map.empty( ) ) {
+			next.m_note = "Split screen doesn't carry over a restart: start it again with the second player.";
+			return next;
+		}
 
 		// a switch into Practice comes back to the very spot; runs start
 		// the map from its start.
-		if( !resume.m_map.empty( ) )
-			return { action_t::start_map, resume.m_mode == run_mode_t::practice && resume.m_player_count > 0, nullptr };
+		if( !resume.m_map.empty( ) ) {
+			next.m_action = action_t::start_map;
+			next.m_place  = resume.m_mode == run_mode_t::practice && resume.m_player_count > 0;
+			return next;
+		}
 
 		if( resumable_screen( resume.m_screen ) )
-			return { action_t::open_screen, false, nullptr };
+			next.m_action = action_t::open_screen;
 
-		return { action_t::main_menu, false, nullptr };
+		return next;
 	}
 }

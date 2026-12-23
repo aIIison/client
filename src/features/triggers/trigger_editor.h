@@ -11,12 +11,10 @@
 #include <string>
 #include <vector>
 
-// the trigger editor's logic (task 3.13): a copy of one map's trigger set
-// that the editor changes (zones dropped at the player and dragged with the
-// mouse, entity inputs picked from the ones that just fired, renamed,
-// reordered, start/split/stop, each change one step undo takes back), saved
-// to the user's own file only. Pure logic with no UI or engine, so the
-// tests drive it; trigger_tools.h puts it on the screen and in the world.
+// the trigger editor's logic: a copy of one map's trigger set that the editor
+// changes, each change one step undo takes back, saved to the user's own file
+// only. Pure logic with no UI or engine, so the tests drive it; trigger_tools.h
+// puts it on the screen and in the world.
 namespace p2sr::triggers {
 	// ---- zones ------------------------------------------------------------------
 
@@ -193,7 +191,6 @@ namespace p2sr::triggers {
 
 		// zones only: false for a rule without one or a size not above zero.
 		bool set_zone( std::size_t index, const zone_t& zone );
-		bool move_zone( std::size_t index, const vector_t& by );
 		bool rotate_zone( std::size_t index, float degrees );
 
 		// writes the set to user_path( user_data, map ), making the user

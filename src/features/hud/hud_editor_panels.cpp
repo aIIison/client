@@ -1,5 +1,6 @@
 #include "hud_editor.h"
 
+#include "callback.h"
 #include "display_format.h"
 #include "elements/number_steps.h"
 #include "hud_share.h"
@@ -16,38 +17,93 @@
 // the HUD editor's panels: the element picker, the selected element's options and the Share panel.
 // The bar, the frames and the mouse are in hud_editor.cpp.
 namespace p2sr::hud {
+	namespace {
+		// an option's index from the event's first argument.
+		bool option_of( const char* const* arguments, std::size_t count, std::size_t& option ) noexcept {
+			std::int32_t index{ };
+			if( !argument_number( arguments, count, index ) || index < 0 )
+				return false;
+
+			option = static_cast< std::size_t >( index );
+			return true;
+		}
+
+		// an option and its value as the panel shows them.
+		void fill_row( const option_t& info, std::int32_t value, editor_option_t& row ) {
+			copy_text( row.m_label, info.m_label );
+			row.m_type = static_cast< std::int32_t >( info.m_type );
+			row.m_on   = value != 0;
+			format_value( info, value, row.m_value, sizeof( row.m_value ) );
+
+			// a number at an end can't step any further.
+			if( info.m_type == option_type_t::number ) {
+				row.m_lowest  = step_value( info, value, -1 ) == value;
+				row.m_highest = step_value( info, value, 1 ) == value;
+			}
+
+			row.m_choice = value;
+			if( info.m_type != option_type_t::choice )
+				return;
+
+			// a choice's labels, one member each.
+			char* const choices[]{ row.m_choice_0, row.m_choice_1, row.m_choice_2, row.m_choice_3 };
+			static_assert( sizeof( choices ) / sizeof( choices[ 0 ] ) == max_option_choices, "one label per choice" );
+			row.m_choice_count = static_cast< std::int32_t >( info.m_choice_count );
+
+			for( std::size_t choice = 0; choice < info.m_choice_count; ++choice )
+				copy_text( choices[ choice ], sizeof( row.m_choice_0 ), info.m_choices[ choice ].m_label );
+		}
+	}
+
 	// ---- the picker ---------------------------------------------------------------
 
 	void HudEditor::bind_picker_events( model_binder_t& bind ) {
-		// the bar's Add element opens the picker, or closes it; picker('close') is the picker's own Close.
-		bind.event( "picker", []( void* context, const char* const* arguments, std::size_t count ) {
-			auto* editor = static_cast< HudEditor* >( context );
-			if( editor->m_picker_open ||
-			    ( count > 0 && arguments[ 0 ] && std::strcmp( arguments[ 0 ], "close" ) == 0 ) )
-				editor->close_picker( );
-			else
-				editor->open_picker( );
-		} );
+		bind.event( "picker", member_callback< &HudEditor::on_picker > );
+		bind.event( "picker_searching", member_callback< &HudEditor::on_picker_searching > );
+		bind.event( "picker_search", member_callback< &HudEditor::on_picker_search > );
+		bind.event< &HudEditor::on_picker_toggle >( "picker_toggle" );
+		bind.event( "picker_scroll", member_callback< &HudEditor::on_picker_scroll > );
+	}
 
-		// picker_searching(focused): the picker's search took the focus (1) or lost it (0).
-		bind.event( "picker_searching", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t focused{ };
-			static_cast< HudEditor* >( context )->searching( argument_number( arguments, count, focused ) &&
-			                                                 focused != 0 );
-		} );
-		bind.event( "picker_search", []( void* context, const char* const* arguments, std::size_t count ) {
-			static_cast< HudEditor* >( context )->search( count > 0 ? arguments[ 0 ] : "" );
-		} );
+	// the bar's Add element opens the picker, or closes it; picker('close') is the picker's own Close.
+	void HudEditor::on_picker( const char* const* arguments, std::size_t count ) {
+		const bool close = count > 0 && arguments[ 0 ] && std::strcmp( arguments[ 0 ], "close" ) == 0;
 
-		// picker_toggle(element): an element row's switch, in the edited layout or, with Edit all layouts, in every
-		// one.
-		bind.event( "picker_toggle", []( void* context, const char* const* arguments, std::size_t count ) {
-			auto*        editor = static_cast< HudEditor* >( context );
-			std::int32_t element{ };
-			if( argument_number( arguments, count, element ) && element >= 0 )
-				editor->set_shown( static_cast< std::size_t >( element ),
-				                   !editor->registry( ).visible( static_cast< std::size_t >( element ) ) );
-		} );
+		if( m_picker_open || close )
+			close_picker( );
+		else
+			open_picker( );
+	}
+
+	// picker_searching(focused): the picker's search took the focus (1) or lost it (0).
+	void HudEditor::on_picker_searching( const char* const* arguments, std::size_t count ) {
+		std::int32_t focused{ };
+		searching( argument_number( arguments, count, focused ) && focused != 0 );
+	}
+
+	void HudEditor::on_picker_search( const char* const* arguments, std::size_t count ) {
+		search( count > 0 ? arguments[ 0 ] : "" );
+	}
+
+	// picker_toggle(element): an element row's switch, in the edited layout or, with Edit all layouts, in every one.
+	void HudEditor::on_picker_toggle( std::int32_t element ) {
+		if( element < 0 )
+			return;
+
+		const auto index = static_cast< std::size_t >( element );
+		set_shown( index, !registry( ).visible( index ) );
+	}
+
+	// picker_scroll(wheel): the wheel's notches, down positive; two rows each way.
+	void HudEditor::on_picker_scroll( const char* const* arguments, std::size_t count ) {
+		if( count == 0 || !arguments[ 0 ] )
+			return;
+
+		const float notches = std::strtof( arguments[ 0 ], nullptr );
+		if( notches > 0.0f )
+			scroll_picker( 2 );
+		else if( notches < 0.0f )
+			scroll_picker( -2 );
 	}
 
 	void HudEditor::describe_picker( ) {
@@ -78,8 +134,12 @@ namespace p2sr::hud {
 			if( element->m_practice_only && !practice )
 				continue;
 
-			entries.push_back( { element->m_source.empty( ) ? client_source : element->m_source, element->m_label,
-			                     index, elements.visible( index ) } );
+			picker_entry_t entry{ };
+			entry.m_source  = element->m_source.empty( ) ? client_source : element->m_source;
+			entry.m_label   = element->m_label;
+			entry.m_element = index;
+			entry.m_on      = elements.visible( index );
+			entries.push_back( std::move( entry ) );
 		}
 
 		m_picker.set_entries( std::move( entries ) );
@@ -89,6 +149,7 @@ namespace p2sr::hud {
 		if( !m_open || m_dragging )
 			return;
 
+		// every element afresh, with an empty search.
 		m_share.close( );
 		list_elements( );
 		m_picker.set_query( "" );
@@ -131,70 +192,61 @@ namespace p2sr::hud {
 	// ---- the selected element's options ---------------------------------------------
 
 	void HudEditor::bind_option_events( model_binder_t& bind ) {
-		// option_focus(index), option_step(index, direction, shift, alt),
-		// option_set(index, text) and option_pick(index, choice).
-		bind.event( "option_focus", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t option{ };
-			if( argument_number( arguments, count, option ) && option >= 0 )
-				static_cast< HudEditor* >( context )->focus_option( static_cast< std::size_t >( option ) );
-		} );
-		bind.event( "option_step", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t option{ };
-			if( argument_number( arguments, count, option ) && option >= 0 )
-				static_cast< HudEditor* >( context )->step_option( static_cast< std::size_t >( option ),
-				                                                   argument_steps( arguments, count, 1 ) );
-		} );
-		bind.event( "option_set", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t option{ };
-			if( argument_number( arguments, count, option ) && option >= 0 && count > 1 )
-				static_cast< HudEditor* >( context )->type_option( static_cast< std::size_t >( option ),
-				                                                   arguments[ 1 ] );
-		} );
-		bind.event( "option_pick", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t option{ }, choice{ };
-			if( argument_number( arguments, count, option ) && argument_number( arguments, count, choice, 1 ) &&
-			    option >= 0 )
-				static_cast< HudEditor* >( context )->pick_option( static_cast< std::size_t >( option ), choice );
-		} );
+		bind.event< &HudEditor::on_option_focus >( "option_focus" );
+		bind.event( "option_step", member_callback< &HudEditor::on_option_step > );
+		bind.event( "option_set", member_callback< &HudEditor::on_option_set > );
+		bind.event( "option_pick", member_callback< &HudEditor::on_option_pick > );
+	}
+
+	// option_focus(index).
+	void HudEditor::on_option_focus( std::int32_t option ) {
+		if( option >= 0 )
+			focus_option( static_cast< std::size_t >( option ) );
+	}
+
+	// option_step(index, direction, shift, alt).
+	void HudEditor::on_option_step( const char* const* arguments, std::size_t count ) {
+		std::size_t option{ };
+		if( option_of( arguments, count, option ) )
+			step_option( option, argument_steps( arguments, count, 1 ) );
+	}
+
+	// option_set(index, text).
+	void HudEditor::on_option_set( const char* const* arguments, std::size_t count ) {
+		std::size_t option{ };
+		if( count > 1 && option_of( arguments, count, option ) )
+			type_option( option, arguments[ 1 ] );
+	}
+
+	// option_pick(index, choice).
+	void HudEditor::on_option_pick( const char* const* arguments, std::size_t count ) {
+		std::size_t  option{ };
+		std::int32_t choice{ };
+		if( option_of( arguments, count, option ) && argument_number( arguments, count, choice, 1 ) )
+			pick_option( option, choice );
 	}
 
 	void HudEditor::describe_options( ) {
-		const HudRegistry& elements = registry( );
-		const auto         index    = static_cast< std::size_t >( m_selected );
-		const bool         any      = m_has_selection;
-		m_options_shown             = any && !m_dragging && !m_bar_hidden;
+		m_options_shown = m_has_selection && !m_dragging && !m_bar_hidden;
 
-		if( !any ) {
+		if( !m_has_selection ) {
 			m_option_count = 0;
 			return;
 		}
 
-		const option_table_t  table  = elements.options( index );
-		const option_values_t values = elements.values( index );
+		const auto            index  = static_cast< std::size_t >( m_selected );
+		const option_table_t  table  = registry( ).options( index );
+		const option_values_t values = registry( ).values( index );
 
+		// one row for each option, the common ones first.
 		m_option_count = std::min( table.count( ), m_options.size( ) );
 		for( std::size_t option = 0; option < m_option_count; ++option ) {
-			const option_t&    info  = *table.at( option );
-			const std::int32_t value = values[ option ];
-			editor_option_t&   row   = m_options[ option ];
-			row                      = { };
-			row.m_index              = static_cast< std::int32_t >( option );
+			editor_option_t& row = m_options[ option ];
+			row                  = { };
+			row.m_index          = static_cast< std::int32_t >( option );
+			row.m_focused        = row.m_index == m_focused_option;
 			copy_text( row.m_heading, option_heading( table, option ) );
-			copy_text( row.m_label, info.m_label );
-			row.m_type = static_cast< std::int32_t >( info.m_type );
-			row.m_on   = value != 0;
-			format_value( info, value, row.m_value, sizeof( row.m_value ) );
-			row.m_lowest       = info.m_type == option_type_t::number && step_value( info, value, -1 ) == value;
-			row.m_highest      = info.m_type == option_type_t::number && step_value( info, value, 1 ) == value;
-			row.m_choice       = value;
-			row.m_choice_count = static_cast< std::int32_t >( info.m_type == option_type_t::choice ? info.m_choice_count
-			                                                                                       : 0 );
-			row.m_focused      = static_cast< std::int32_t >( option ) == m_focused_option;
-			char* const choices[]{ row.m_choice_0, row.m_choice_1, row.m_choice_2, row.m_choice_3 };
-			static_assert( sizeof( choices ) / sizeof( choices[ 0 ] ) == max_option_choices, "one label per choice" );
-
-			for( std::size_t choice = 0; choice < static_cast< std::size_t >( row.m_choice_count ); ++choice )
-				copy_text( choices[ choice ], sizeof( row.m_choice_0 ), info.m_choices[ choice ].m_label );
+			fill_row( *table.at( option ), values[ option ], row );
 		}
 	}
 
@@ -208,23 +260,27 @@ namespace p2sr::hud {
 	}
 
 	void HudEditor::step_option( std::size_t option, double steps ) {
-		const auto      index = static_cast< std::size_t >( m_selected );
-		const option_t* info  = m_selected >= 0 ? registry( ).options( index ).at( option ) : nullptr;
-		if( !info )
+		if( m_selected < 0 )
 			return;
 
-		set_option( option, step_value( *info, registry( ).values( index )[ option ], steps ) );
+		const auto      index = static_cast< std::size_t >( m_selected );
+		const option_t* info  = registry( ).options( index ).at( option );
+
+		if( info )
+			set_option( option, step_value( *info, registry( ).values( index )[ option ], steps ) );
 	}
 
 	void HudEditor::type_option( std::size_t option, const char* text ) {
-		const option_t* info =
-		    m_selected >= 0 ? registry( ).options( static_cast< std::size_t >( m_selected ) ).at( option ) : nullptr;
+		const auto      index = static_cast< std::size_t >( m_selected );
+		const option_t* info  = m_selected >= 0 ? registry( ).options( index ).at( option ) : nullptr;
 
 		std::int32_t value{ };
 		if( info && parse_number( *info, text, value ) )
 			set_option( option, value );
+
+		// not a number: the field shows the value again.
 		else
-			m_sources.m_ui->dirty( m_model, "options" );  // the field shows the value again
+			m_sources.m_ui->dirty( m_model, "options" );
 	}
 
 	void HudEditor::set_option( std::size_t option, std::int32_t value ) {
@@ -234,9 +290,11 @@ namespace p2sr::hud {
 		const auto  index = static_cast< std::size_t >( m_selected );
 		const float scale = scale_of( registry( ).values( index ) );
 
+		// into the edited layout, or every one.
 		if( registry( ).set_value( index, option, value ) )
 			spread_option( index, option );
 
+		// the frame follows a new size.
 		resize( index, scale );
 		refresh( );
 		describe( );
@@ -244,11 +302,10 @@ namespace p2sr::hud {
 	}
 
 	void HudEditor::pick_option( std::size_t option, std::int32_t choice ) {
-		const auto index = static_cast< std::size_t >( m_selected );
-
 		if( m_selected < 0 || m_dragging )
 			return;
 
+		const auto  index = static_cast< std::size_t >( m_selected );
 		const float scale = scale_of( registry( ).values( index ) );
 
 		if( !registry( ).set_value( index, option, choice ) )
@@ -263,21 +320,17 @@ namespace p2sr::hud {
 
 	// ---- the Share panel ----------------------------------------------------------
 
-	void HudEditor::share_name( void* context, std::string& name ) {
-		const auto* editor = static_cast< const HudEditor* >( context );
-		name               = editor->layout_name_text( editor->layout( ) );
+	void HudEditor::share_name( std::string& name ) const {
+		name = layout_name_text( layout( ) );
 	}
 
-	bool HudEditor::share_export( void* context, const std::string& name, std::string& payload, std::string& ) {
-		const auto* editor = static_cast< const HudEditor* >( context );
-		payload            = write_shared( share_layout( editor->registry( ), editor->layout( ), name ) );
-
+	bool HudEditor::share_export( const std::string& name, std::string& payload, std::string& ) const {
+		payload = write_shared( share_layout( registry( ), layout( ), name ) );
 		return true;
 	}
 
-	bool HudEditor::share_preview( void* context, const std::string& payload, std::string& name, std::string& summary,
+	bool HudEditor::share_preview( const std::string& payload, std::string& name, std::string& summary,
 	                               std::string& error ) {
-		auto*           editor = static_cast< HudEditor* >( context );
 		shared_layout_t shared;
 
 		if( !read_shared( payload, shared, error ) ) {
@@ -286,21 +339,24 @@ namespace p2sr::hud {
 		}
 
 		// what Cancel in the panel puts back.
-		HudRegistry&      elements = editor->registry( );
-		const layout_id_t layout   = editor->layout( );
-		editor->m_before.clear( );
+		HudRegistry&      elements = registry( );
+		const layout_id_t edited   = layout( );
+		m_before.clear( );
 
 		for( std::size_t index = 0; index < elements.count( ); ++index )
-			editor->m_before.push_back( { elements.placement( index, layout ), elements.values( index, layout ) } );
+			m_before.push_back( { elements.placement( index, edited ), elements.values( index, edited ) } );
 
-		const shared_import_t result = import_layout( elements, layout, shared );
-		editor->show_all( );
+		// show it at once.
+		const shared_import_t result = import_layout( elements, edited, shared );
+		show_all( );
 
-		name = shared.m_name.empty( ) ? editor->layout_name_text( layout ) : shared.m_name;
+		// say what it holds.
+		name = shared.m_name.empty( ) ? layout_name_text( edited ) : shared.m_name;
 		char shown[ 24 ];
 		display::format_count( result.m_shown, result.m_placed, shown, sizeof( shown ) );
-		summary = std::string{ shown } + " of its elements show in the " + layout_label( layout ) + " layout.";
+		summary = std::string{ shown } + " of its elements show in the " + layout_label( edited ) + " layout.";
 
+		// and what of it doesn't show.
 		if( result.m_unknown > 0 )
 			summary += " " + std::to_string( result.m_unknown ) + ( result.m_unknown == 1 ? " element" : " elements" ) +
 			           " from mods you don't have are left out.";
@@ -311,32 +367,26 @@ namespace p2sr::hud {
 		return true;
 	}
 
-	bool HudEditor::share_keep( void* context, const std::string& name, std::string& ) {
-		auto* editor = static_cast< HudEditor* >( context );
-		editor->registry( ).set_name( editor->layout( ), name );
+	bool HudEditor::share_keep( const std::string& name, std::string& ) {
+		registry( ).set_name( layout( ), name );
 
 		// Done saves it, Cancel puts back the layout from when the editor opened.
-		editor->m_before.clear( );
+		m_before.clear( );
 		return true;
 	}
 
-	void HudEditor::share_opening( void* context ) {
-		static_cast< HudEditor* >( context )->close_picker( );
-	}
+	void HudEditor::share_drop( ) {
+		HudRegistry&      elements = registry( );
+		const layout_id_t edited   = layout( );
 
-	void HudEditor::share_drop( void* context ) {
-		auto*             editor   = static_cast< HudEditor* >( context );
-		HudRegistry&      elements = editor->registry( );
-		const layout_id_t layout   = editor->layout( );
-
-		for( std::size_t index = 0; index < editor->m_before.size( ) && index < elements.count( ); ++index ) {
-			elements.set_placement( index, layout, editor->m_before[ index ].m_place );
-			elements.set_values( index, layout, editor->m_before[ index ].m_values );
+		for( std::size_t index = 0; index < m_before.size( ) && index < elements.count( ); ++index ) {
+			elements.set_placement( index, edited, m_before[ index ].m_place );
+			elements.set_values( index, edited, m_before[ index ].m_values );
 		}
 
-		editor->m_before.clear( );
+		m_before.clear( );
 
-		if( editor->m_open )
-			editor->show_all( );
+		if( m_open )
+			show_all( );
 	}
 }

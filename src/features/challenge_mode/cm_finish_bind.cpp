@@ -1,3 +1,4 @@
+#include "callback.h"
 #include "cm_bind.h"
 #include "cm_finish_screen.h"
 #include "hud/split_pills.h"
@@ -56,16 +57,21 @@ namespace p2sr::cm {
 
 	// the screen's own state: its columns, the level select and the board.
 	void CmFinishScreen::bind_columns( model_binder_t& bind ) {
+		// what can be done.
 		bind.value( "can_next", m_can_next );
 		bind.value( "can_watch", m_can_watch );
 		bind.value( "has_eyebrow", m_has_eyebrow );
 		bind.value( "has_fix", m_has_fix );
+
+		// where the focus is.
 		bind.value( "column", m_column );
 		bind.value( "split_cursor", m_split_cursor );
 		bind.value( "cursor", m_cursor );
 		bind.value( "current", m_current );
 		bind.value( "board_tab", m_board_tab );
 		bind.value( "board_cursor", m_board_cursor );
+
+		// what there is to show.
 		bind.value( "has_board", m_has_board );
 		bind.value( "has_spark", m_has_spark );
 
@@ -75,6 +81,7 @@ namespace p2sr::cm {
 		bind.list( "board_rows", board_fields, m_board_rows.data( ), m_board_count );
 		bind.list( "bars", spark_fields, m_spark.data( ), m_spark_count );
 
+		// the picked chamber and its board.
 		bind.value( "picking", m_picking );
 		bind.value( "can_practice", m_can_practice );
 		bind.value( "board_coop", m_board_coop );
@@ -87,11 +94,14 @@ namespace p2sr::cm {
 		bind.value( "nearest", m_nearest );
 		bind.value( "compare_turned", m_compare_turned );
 
+		// the board's scrolling.
 		bind.value( "board_first", m_first );
 		bind.value( "board_total", m_total );
 		bind.value( "board_serial", m_serial );
 		bind.value( "board_capacity", m_capacity );
 		bind.value( "board_note", m_board_note );
+
+		// the notes under it.
 		bind.value( "spark_note", m_spark_note );
 	}
 
@@ -127,6 +137,7 @@ namespace p2sr::cm {
 		bind.value( "coop_guest", m_view.m_coop_guest );
 		bind.value( "partner_waited", m_view.m_partner_waited );
 
+		// a split's own fields, then its players' pills.
 		constexpr std::size_t own_fields = 8;
 		ui_field_t            split_fields[ own_fields + pill_field_count ]{
             { "name", ui_value_t::text, offsetof( finish_split_t, m_name ), sizeof( finish_split_t::m_name ) },
@@ -152,87 +163,97 @@ namespace p2sr::cm {
 	}
 
 	void CmFinishScreen::bind_events( model_binder_t& bind ) {
+		// moving around.
+		bind.event< &CmFinishScreen::key >( "key" );
 		bind.event< &CmFinishScreen::set_column >( "column" );
+		bind.event< &CmFinishScreen::toggle_details >( "details" );
 
 		Dropdown::source_t dropdown{ };
 		dropdown.m_context = this;
-		dropdown.m_fill    = &fill_dropdown;
-		dropdown.m_pick    = &pick_dropdown;
+		dropdown.m_fill    = member_callback< &CmFinishScreen::fill_dropdown >;
+		dropdown.m_pick    = member_callback< &CmFinishScreen::pick_dropdown >;
 		bind.also( m_dropdown.bind( *m_sources.m_ui, m_model, dropdown ) );
 
-		bind.event( "details", []( void* context, const char* const*, std::size_t ) {
-			auto* screen      = static_cast< CmFinishScreen* >( context );
-			screen->m_details = !screen->m_details;
-			screen->publish( );
-		} );
-		bind.event< &CmFinishScreen::toggle_friends >( "friends" );
-		bind.event( "jump", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t wr{ };
-			if( argument_number( arguments, count, wr ) )
-				static_cast< CmFinishScreen* >( context )->jump_board( wr != 0 );
-		} );
-		bind.event( "scroll_board", []( void* context, const char* const* arguments, std::size_t count ) {
-			auto*        screen = static_cast< CmFinishScreen* >( context );
-			std::int32_t first{ };
-			if( argument_number( arguments, count, first ) && screen->m_open && first != screen->m_first ) {
-				screen->show_window( first );
-				screen->publish_rows( );
-			}
-		} );
-		bind.event( "play_selected", []( void* context, const char* const*, std::size_t ) {
-			auto* screen     = static_cast< CmFinishScreen* >( context );
-			screen->m_column = static_cast< std::int32_t >( finish_column_t::levels );
-			screen->act_on_column( );
-		} );
+		// the level select.
 		bind.event< &CmFinishScreen::pick_level >( "pick" );
-		bind.event( "load", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t index{ };
-			auto*        screen = static_cast< CmFinishScreen* >( context );
+		bind.event< &CmFinishScreen::load_level >( "load" );
+		bind.event< &CmFinishScreen::play_selected >( "play_selected" );
 
-			if( argument_number( arguments, count, index ) ) {
-				screen->pick_level( index );
-				screen->act_on_column( );
-			}
-		} );
+		// the action bar.
+		bind.event< &CmFinishScreen::select_action >( "select" );
+
+		// the board and the splits.
 		bind.event< &CmFinishScreen::set_board_tab >( "tab" );
 		bind.event< &CmFinishScreen::pick_split >( "pick_split" );
 		bind.event< &CmFinishScreen::pick_board >( "pick_board" );
+		bind.event< &CmFinishScreen::toggle_friends >( "friends" );
+		bind.event< &CmFinishScreen::jump_to >( "jump" );
+		bind.event< &CmFinishScreen::scroll_board >( "scroll_board" );
 
-		// watch_board(place) plays the place's demo; a coop row's players
-		// pass their own runner, watch_board(place, runner).
-		bind.event( "watch_board", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t row{ };
-			std::int32_t runner{ -1 };
-			auto*        screen = static_cast< CmFinishScreen* >( context );
+		// a run on the board, and which of its runners.
+		bind.event( "watch_board", member_callback< &CmFinishScreen::watch_board_event > );
+		bind.event( "video_board", member_callback< &CmFinishScreen::video_board_event > );
+		bind.event( "practice_board", member_callback< &CmFinishScreen::practice_board_event > );
+	}
 
-			if( argument_number( arguments, count, row ) ) {
-				argument_number( arguments, count, runner, 1 );
-				screen->pick_board( row );
-				screen->act_on_column( runner );
-			}
-		} );
+	void CmFinishScreen::toggle_details( ) {
+		m_details = !m_details;
+		publish( );
+	}
 
-		// a board run's player's video, and practice with them as the
-		// recorded partner: video_board(place, runner),
-		// practice_board(place, runner).
-		bind.event( "video_board", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t place{ };
-			std::int32_t runner{ };
-			if( argument_number( arguments, count, place ) && argument_number( arguments, count, runner, 1 ) )
-				static_cast< CmFinishScreen* >( context )->video_board( place, runner );
-		} );
-		bind.event( "practice_board", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t place{ };
-			std::int32_t runner{ };
-			if( argument_number( arguments, count, place ) && argument_number( arguments, count, runner, 1 ) )
-				static_cast< CmFinishScreen* >( context )->practice_board( place, runner );
-		} );
-		bind.event( "select", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t action{ };
-			if( argument_number( arguments, count, action ) && action >= 0 &&
-			    action < static_cast< std::int32_t >( finish_action_t::count ) )
-				static_cast< CmFinishScreen* >( context )->activate( static_cast< finish_action_t >( action ) );
-		} );
-		bind.event< &CmFinishScreen::key >( "key" );
+	void CmFinishScreen::jump_to( std::int32_t wr ) {
+		jump_board( wr != 0 );
+	}
+
+	void CmFinishScreen::scroll_board( std::int32_t first ) {
+		if( !m_open || first == m_first )
+			return;
+
+		show_window( first );
+		publish_rows( );
+	}
+
+	void CmFinishScreen::play_selected( ) {
+		focus( finish_column_t::levels );
+		act_on_column( );
+	}
+
+	void CmFinishScreen::load_level( std::int32_t index ) {
+		pick_level( index );
+		act_on_column( );
+	}
+
+	void CmFinishScreen::select_action( std::int32_t action ) {
+		if( action >= 0 && action < static_cast< std::int32_t >( finish_action_t::count ) )
+			activate( static_cast< finish_action_t >( action ) );
+	}
+
+	// watch_board(place) plays the place's demo; a coop row's players pass their
+	// own runner, watch_board(place, runner).
+	void CmFinishScreen::watch_board_event( const char* const* arguments, std::size_t count ) {
+		std::int32_t place{ };
+		std::int32_t runner{ -1 };
+		if( !argument_number( arguments, count, place ) )
+			return;
+
+		argument_number( arguments, count, runner, 1 );
+		pick_board( place );
+		act_on_column( runner );
+	}
+
+	// video_board(place, runner).
+	void CmFinishScreen::video_board_event( const char* const* arguments, std::size_t count ) {
+		std::int32_t place{ };
+		std::int32_t runner{ };
+		if( argument_number( arguments, count, place ) && argument_number( arguments, count, runner, 1 ) )
+			video_board( place, runner );
+	}
+
+	// practice_board(place, runner).
+	void CmFinishScreen::practice_board_event( const char* const* arguments, std::size_t count ) {
+		std::int32_t place{ };
+		std::int32_t runner{ };
+		if( argument_number( arguments, count, place ) && argument_number( arguments, count, runner, 1 ) )
+			practice_board( place, runner );
 	}
 }

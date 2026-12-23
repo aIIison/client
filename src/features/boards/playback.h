@@ -16,20 +16,11 @@ namespace p2sr::hud {
 
 // the playback controls over any demo the game plays back: play/pause, seek,
 // speed, frame step, back to the start and stop, as a bar at the bottom of
-// the screen. Each control is one of the engine's own demo commands
-// (demo_togglepause, demo_gototick <tick> [relative] [pause], demo_timescale,
-// stopdemo), run through the client. The position is counted from the
-// game's tick while it plays, which is the demo's own tick, so it holds
-// when a seek back plays the demo again from its start; the
-// controls stay up through that. The length comes from the demo's header when
-// the demo was played through the client. The whole demo UI (the controls,
-// the HUD and notices) can fade out while the demo plays on, or only
-// the bar; the keys still work, and nothing is left in the bar's
-// place. The HUD's elements at the bottom edge are lifted clear of
-// the bar only while it shows. Escape and the bar's Stop ask "Leave the
-// demo?" first: the demo pauses under the question, Leave (Enter)
-// stops it and Keep watching (Escape) plays on from the same tick. Everything
-// on the game thread.
+// the screen. Each control is one of the engine's own demo commands. The
+// position is the demo's own tick, and the length comes from the demo's header
+// when it was played through the client. The bar, or the whole demo UI, can
+// hide while the demo plays on; the keys still work. Escape and Stop ask
+// "Leave the demo?" first. Everything on the game thread.
 namespace p2sr::boards {
 	// the speeds the controls step through.
 	inline constexpr float        playback_speeds[]{ 0.25f, 0.5f, 1.0f, 2.0f, 4.0f };
@@ -285,6 +276,13 @@ namespace p2sr::boards {
 		bool bind_model( );
 		void bind_events( model_binder_t& bind );
 
+		// the bar's buttons that aren't a control by themselves.
+		void seek_steps( std::int32_t steps );
+		void change_speed( std::int32_t step );
+		void toggle_maps( );
+		void hide_all( );
+		void hide_bar( );
+
 		bool run( const char* command );
 
 		// demo_togglepause, question or not.
@@ -309,26 +307,35 @@ namespace p2sr::boards {
 		void         read_list( );
 		void         bar_changed( );
 
-		static void on_frame( void* context, const frame_event_t& event );
+		void on_frame( const frame_event_t& event );
+
+		// on_frame's steps: a seek or a side switch still under way; true
+		// when the controls have nothing else to do on this frame.
+		bool wait_for_seek( const game_state_t& state, bool playing, bool enabled );
+		void go_on_from_switch( );
 
 		std::atomic_bool m_enabled{ true };
 
 		sources_t  m_sources{ };
 		ui_model_t m_model{ invalid_model };
-		bool       m_installed{ };
 		bool       m_showing{ };
 
-		// the position: the game's tick at the demo's start, and an absolute
-		// seek that waits for the tick to move before it re-bases.
-		std::int32_t  m_base_tick{ };
-		std::int32_t  m_last_tick{ };
-		std::int32_t  m_seek_target{ -1 };
-		std::int32_t  m_seek_frames{ };  // frames left in which a stop is a seek going back
-		std::int32_t  m_total{ };        // ticks; 0 unknown
-		std::int32_t  m_next_total{ };
-		char          m_next_title[ 256 ]{ };
-		std::string   m_next_path;
-		std::string   m_path;  // the playing demo's; empty when the client didn't start it
+		// the game's tick at the demo's start.
+		std::int32_t m_base_tick{ };
+		std::int32_t m_last_tick{ };
+
+		// an absolute seek, which waits for the tick to move before it re-bases.
+		std::int32_t m_seek_target{ -1 };
+		std::int32_t m_seek_frames{ };  // frames left in which a stop is a seek going back
+		std::int32_t m_total{ };        // ticks; 0 unknown
+
+		// the demo set_demo named, until it plays.
+		std::int32_t m_next_total{ };
+		char         m_next_title[ 256 ]{ };
+		std::string  m_next_path;
+
+		// the playing demo's file; empty when the client didn't start it.
+		std::string   m_path;
 		std::uint32_t m_boards_revision{ };
 		std::int32_t  m_switch_tick{ -1 };  // where the demo switched to goes on; -1: none
 		bool          m_switch_loading{ };  // the demo before it stopped

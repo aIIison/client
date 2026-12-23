@@ -1,11 +1,11 @@
 #include "triggers_page.h"
 
+#include "callback.h"
 #include "cm_maps.h"
 #include "files.h"
 #include "game_maps.h"
 #include "screen_input.h"
 #include "text.h"
-#include "ui_bind.h"
 #include "triggers.h"
 
 #include <algorithm>
@@ -14,12 +14,10 @@
 #include <filesystem>
 #include <system_error>
 
+// the Triggers page in Settings: the sets on disk, a row for each, and what its buttons do.
 namespace p2sr::triggers {
 	namespace {
 		namespace fs = std::filesystem;
-
-		constexpr const char* set_extension{ ".triggers.json" };
-
 		// the row fields RML binds: {{ set.title }}, set.user and so on.
 		const ui_field_t row_fields[]{
 		    { "index", ui_value_t::integer, offsetof( page_row_t, m_index ), 0 },
@@ -40,13 +38,11 @@ namespace p2sr::triggers {
 			std::error_code error;
 
 			for( const fs::directory_entry& file : fs::directory_iterator( fs::u8path( folder ), error ) ) {
-				const std::string name   = file.path( ).filename( ).u8string( );
-				const std::size_t length = std::strlen( set_extension );
-				if( name.size( ) <= length || name.compare( name.size( ) - length, length, set_extension ) != 0 )
+				const std::string map = map_of_file( file.path( ).filename( ).u8string( ) );
+				if( map.empty( ) )
 					continue;
 
-				const std::string map = name.substr( 0, name.size( ) - length );
-
+				// a map with both files has one entry.
 				auto found = std::find_if( entries.begin( ), entries.end( ),
 				                           [ &map ]( const set_entry_t& entry ) { return entry.m_map == map; } );
 				if( found == entries.end( ) ) {
@@ -58,14 +54,13 @@ namespace p2sr::triggers {
 			}
 		}
 
-		// a whole non-negative number from an event's first argument.
-		bool argument_index( const char* const* arguments, std::size_t count, std::size_t& index ) noexcept {
-			std::int32_t value{ -1 };
-			if( !argument_number( arguments, count, value ) || value < 0 )
-				return false;
+		// the chamber's name, or the map when it isn't one we know.
+		const char* title_of( const char* map ) noexcept {
+			if( const cm_map_t* chamber = find_cm_map( map ) )
+				return chamber->m_name;
 
-			index = static_cast< std::size_t >( value );
-			return true;
+			const transition_map_t* transition = find_transition_map( map );
+			return transition ? transition->m_name : map;
 		}
 	}
 
@@ -86,6 +81,7 @@ namespace p2sr::triggers {
 
 	bool revert_to_base( const char* user_data, const char* map, std::string& error ) {
 		error.clear( );
+
 		const std::string path = user_path( user_data, map );
 		std::error_code   remove_error;
 
@@ -105,6 +101,8 @@ namespace p2sr::triggers {
 	bool export_user_set( const char* user_data, const char* map, std::string& path, std::string& error ) {
 		error.clear( );
 		path.clear( );
+
+		// the player's set.
 		std::string text;
 
 		if( !map || !map[ 0 ] || !read_file( user_path( user_data, map ), text ) ) {
@@ -119,6 +117,7 @@ namespace p2sr::triggers {
 			return false;
 		}
 
+		// in SAR's syntax, next to the other trigger folders.
 		const std::string folder = std::string{ user_data } + "/triggers/export";
 		std::error_code   folder_error;
 		fs::create_directories( fs::u8path( folder ), folder_error );
@@ -141,19 +140,20 @@ namespace p2sr::triggers {
 		row.m_current = current_map && current_map[ 0 ] && entry.m_map == current_map;
 		copy_text( row.m_map, entry.m_map.c_str( ) );
 
-		const cm_map_t*         chamber    = find_cm_map( row.m_map );
-		const transition_map_t* transition = chamber ? nullptr : find_transition_map( row.m_map );
-		copy_text( row.m_title, chamber ? chamber->m_name : transition ? transition->m_name : row.m_map );
+		// what the row says.
+		copy_text( row.m_title, title_of( row.m_map ) );
 		copy_text( row.m_state, entry.m_user ? "Your set" : "Base set" );
 		copy_text( row.m_revert, entry.m_base ? "Revert to base" : "Delete" );
 		copy_text( row.m_confirm, entry.m_base ? "Go back to the base set? Your file for this map is deleted."
 		                                       : "Delete your set? This map has no base set to go back to." );
 
+		// which base set it is, or that the player's replaces it.
 		const bool has_commit = commit && commit[ 0 ];
 
-		if( entry.m_user && entry.m_base )
-			std::snprintf( row.m_detail, sizeof( row.m_detail ), "Replaces the base set%s%.7s",
-			               has_commit ? " at " : "", has_commit ? commit : "" );
+		if( entry.m_user && entry.m_base && has_commit )
+			std::snprintf( row.m_detail, sizeof( row.m_detail ), "Replaces the base set at %.7s", commit );
+		else if( entry.m_user && entry.m_base )
+			copy_text( row.m_detail, "Replaces the base set" );
 		else if( entry.m_user )
 			copy_text( row.m_detail, "No base set for this map" );
 		else if( has_commit )
@@ -166,10 +166,14 @@ namespace p2sr::triggers {
 		remove( );
 	}
 
-	void TriggersPage::on_map_loaded( void* context, const map_loaded_event_t& ) {
-		auto& page = *static_cast< TriggersPage* >( context );
-		if( page.m_model != invalid_model && page.m_sources.m_ui->showing( screen_id ) )
-			page.refresh( );
+	void TriggersPage::on_map_loaded( const map_loaded_event_t& ) {
+		if( m_model != invalid_model && m_sources.m_ui->showing( screen_id ) )
+			refresh( );
+	}
+
+	void TriggersPage::dirty( const char* name ) {
+		if( m_model != invalid_model )
+			m_sources.m_ui->dirty( m_model, name );
 	}
 
 	bool TriggersPage::install( const page_sources_t& sources ) {
@@ -179,13 +183,17 @@ namespace p2sr::triggers {
 		if( !sources.m_ui || !sources.m_user_data )
 			return false;
 
+		// the user data folder is copied: the caller's text may go.
 		m_sources             = sources;
 		m_user_data           = sources.m_user_data;
 		m_sources.m_user_data = m_user_data.c_str( );
+
+		// max_rows rows from the start: the UI keeps a pointer to them.
 		m_rows.assign( max_rows, page_row_t{ } );
 		std::snprintf( m_folder, sizeof( m_folder ), "%s/triggers", m_user_data.c_str( ) );
-		Ui& ui = *sources.m_ui;
 
+		// its screen and values.
+		Ui& ui  = *sources.m_ui;
 		m_model = ui.create_model( model_name );
 		if( m_model == invalid_model )
 			return false;
@@ -199,32 +207,7 @@ namespace p2sr::triggers {
 		bind.value( "can_make", m_can_make );
 		bind.value( "yours", m_yours );
 
-		// the first press asks, the confirm's button reverts.
-		bind.event( "revert", []( void* context, const char* const* arguments, std::size_t count ) {
-			auto&       page = *static_cast< TriggersPage* >( context );
-			std::size_t index{ };
-			if( !argument_index( arguments, count, index ) )
-				return;
-
-			if( page.m_confirm == static_cast< std::int32_t >( index ) )
-				page.revert( index );
-			else
-				page.ask_revert( index );
-		} );
-		bind.event< &TriggersPage::cancel_revert >( "cancel" );
-		bind.event( "edit", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::size_t index{ };
-			if( argument_index( arguments, count, index ) )
-				static_cast< TriggersPage* >( context )->edit( index );
-		} );
-		bind.event< &TriggersPage::edit_loaded >( "make" );
-		bind.event( "export", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::size_t index{ };
-			if( argument_index( arguments, count, index ) )
-				static_cast< TriggersPage* >( context )->export_set( index );
-		} );
-		bind.event< &TriggersPage::key >( "key" );
-		bind.event< &TriggersPage::close >( "close" );
+		bind_events( bind );
 
 		// the page sits in Settings' navigation, which its document shows too.
 		if( settings::SettingsScreen* settings = sources.m_settings )
@@ -232,7 +215,8 @@ namespace p2sr::triggers {
 			           settings->set_page_sections( page_id, section_count ) );
 
 		if( sources.m_events )
-			m_listening = sources.m_events->add_listener< map_loaded_event_t >( &on_map_loaded, this );
+			m_listening = sources.m_events->add_listener< map_loaded_event_t >(
+			    member_callback< &TriggersPage::on_map_loaded >, this );
 
 		const bool installed = bind.m_bound && ui.add_screen( screen_id, document );
 		refresh( );
@@ -240,9 +224,41 @@ namespace p2sr::triggers {
 		return installed;
 	}
 
+	void TriggersPage::bind_events( model_binder_t& bind ) {
+		bind.event< &TriggersPage::on_revert >( "revert" );
+		bind.event< &TriggersPage::cancel_revert >( "cancel" );
+		bind.event< &TriggersPage::on_edit >( "edit" );
+		bind.event< &TriggersPage::edit_loaded >( "make" );
+		bind.event< &TriggersPage::on_export >( "export" );
+		bind.event< &TriggersPage::key >( "key" );
+		bind.event< &TriggersPage::close >( "close" );
+	}
+
+	// the first press asks, the confirm's button reverts.
+	void TriggersPage::on_revert( std::int32_t index ) {
+		if( index < 0 )
+			return;
+
+		if( m_confirm == index )
+			revert( static_cast< std::size_t >( index ) );
+		else
+			ask_revert( static_cast< std::size_t >( index ) );
+	}
+
+	void TriggersPage::on_edit( std::int32_t index ) {
+		if( index >= 0 )
+			edit( static_cast< std::size_t >( index ) );
+	}
+
+	void TriggersPage::on_export( std::int32_t index ) {
+		if( index >= 0 )
+			export_set( static_cast< std::size_t >( index ) );
+	}
+
 	void TriggersPage::remove( ) {
 		if( m_listening )
-			m_sources.m_events->remove_listener< map_loaded_event_t >( &on_map_loaded, this );
+			m_sources.m_events->remove_listener< map_loaded_event_t >( member_callback< &TriggersPage::on_map_loaded >,
+			                                                           this );
 
 		if( m_model != invalid_model ) {
 			if( m_sources.m_settings )
@@ -265,14 +281,17 @@ namespace p2sr::triggers {
 		if( m_model == invalid_model )
 			return;
 
+		// what is on disk.
 		upstream_commit_t commit;
 		read_upstream( m_user_data + "/triggers/base", commit );
+
 		const std::vector< set_entry_t > entries = list_sets( m_user_data.c_str( ) );
+		const char*                      loaded  = current_map( );
 		std::size_t                      yours{ };
-		const char*                      loaded = current_map( );
-		m_count                                 = 0;
-		m_confirm                               = -1;
-		m_can_make                              = loaded && loaded[ 0 ];
+
+		m_count    = 0;
+		m_confirm  = -1;
+		m_can_make = loaded[ 0 ] != '\0';
 
 		// the player's own sets first, then the base sets, each under its
 		// heading: the first base set's row carries the second.
@@ -283,8 +302,10 @@ namespace p2sr::triggers {
 
 				page_row_t& row = m_rows[ m_count ];
 				page_row( entry, commit.m_commit.c_str( ), loaded, row );
+
 				row.m_index      = static_cast< std::int32_t >( m_count );
 				row.m_first_base = !user && m_count == yours;
+
 				yours += user ? 1 : 0;
 				m_can_make = m_can_make && !row.m_current;
 				++m_count;
@@ -306,16 +327,14 @@ namespace p2sr::triggers {
 			return false;
 
 		m_confirm = static_cast< std::int32_t >( index );
-		m_sources.m_ui->dirty( m_model, "confirm" );
+		dirty( "confirm" );
 
 		return true;
 	}
 
 	void TriggersPage::cancel_revert( ) {
 		m_confirm = -1;
-
-		if( m_model != invalid_model )
-			m_sources.m_ui->dirty( m_model, "confirm" );
+		dirty( "confirm" );
 	}
 
 	bool TriggersPage::edit( std::size_t index ) {
@@ -326,7 +345,7 @@ namespace p2sr::triggers {
 			std::snprintf( m_notice, sizeof( m_notice ),
 			               "The trigger editor works in the map you are playing: load %s, then press Edit.",
 			               m_rows[ index ].m_title );
-			m_sources.m_ui->dirty( m_model, "notice" );
+			dirty( "notice" );
 
 			return false;
 		}
@@ -343,7 +362,9 @@ namespace p2sr::triggers {
 			return false;
 
 		const page_row_t& row = m_rows[ index ];
-		std::string       error;
+
+		// back to the base set, or to none.
+		std::string error;
 
 		const bool reverted = revert_to_base( m_user_data.c_str( ), row.m_map, error );
 		if( reverted && row.m_base )
@@ -376,7 +397,7 @@ namespace p2sr::triggers {
 		else
 			copy_text( m_notice, error );
 
-		m_sources.m_ui->dirty( m_model, "notice" );
+		dirty( "notice" );
 		return exported;
 	}
 
@@ -394,7 +415,8 @@ namespace p2sr::triggers {
 		// Page Up and Page Down: the other sub-section scrolls into view,
 		// then the pages around, as on Settings' list.
 		settings::SettingsScreen* settings = m_sources.m_settings;
-		if( !settings || m_model == invalid_model || ( key != ui_key::page_up && key != ui_key::page_down ) )
+		const bool                turning  = key == ui_key::page_up || key == ui_key::page_down;
+		if( !settings || m_model == invalid_model || !turning )
 			return;
 
 		const std::int32_t direction = key == ui_key::page_up ? -1 : 1;

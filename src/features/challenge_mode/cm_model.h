@@ -11,11 +11,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// what the challenge mode browser shows (docs/mockups/challengemode.png),
-// built from the store: the chamber table of a chapter or a search, the
-// chapter's sum of PBs and the detail panel of one chamber. Portable and
-// UI-free, so the tests check it with a real store; cm_screen binds it to
-// the UI. Built when the store or the chapter changes, never per frame.
+// what the challenge mode browser shows, built from the store: the chamber
+// table of a chapter or a search, the chapter's sum of PBs and the panel of one
+// chamber. Built when the store or the chapter changes, never per frame.
 namespace p2sr::cm {
 	// single player chapters first, then the coop courses (cm_chapters).
 	inline constexpr std::size_t chapter_count{ sizeof( cm_chapters ) / sizeof( cm_chapters[ 0 ] ) };
@@ -170,13 +168,11 @@ namespace p2sr::cm {
 	// the board time) comes from. a tie is the same run.
 	pb_source_t pb_source( const chamber_stats_t& stats ) noexcept;
 
-	// a chamber's PB history: the store's PBs (newest first; the rows it
-	// imported from the boards count as board runs) and the board's
-	// (newest first) merged, newest first, each
-	// time once. a board run and a local PB of the same time are one run,
-	// dated when it was first seen. a local PB slower than a board time set
-	// before it never was the PB and is left out. returns the record
-	// count.
+	// a chamber's PB history: the store's PBs and the board's (both newest
+	// first) merged, newest first, each time once. a board run and a local PB of
+	// the same time are one run, dated when it was first seen. a local PB slower
+	// than a board time set before it never was the PB and is left out. returns
+	// the record count.
 	std::size_t merge_history( const pb_t* local, std::size_t local_count, const pb_record_t* board,
 	                           std::size_t board_count, pb_record_t* out, std::size_t capacity ) noexcept;
 
@@ -206,11 +202,10 @@ namespace p2sr::cm {
 	bool practice_solo_coop( const char* map, coop_role_t role ) noexcept;
 
 	// whether a level start in map clears the match session's cheat mark
-	// (docs/re/coop.md): in run mode with the server's sv_cheats at 0, for a
-	// coop host and for single player challenge mode, the only
-	// single player levels whose end sends a result. a guest and a demo don't
-	// run the server the mark counts for; m_server_visible can't tell yet, as
-	// the server's first tick comes after a single player level start.
+	// (docs/re/coop.md): in run mode with sv_cheats at 0, for a coop host and for
+	// single player challenge mode, the only single player levels whose end sends
+	// a result. m_server_visible can't tell yet: the server's first tick comes
+	// after a single player level start.
 	bool clears_cheat_mark( run_mode_t mode, const game_state_t& state, const char* map,
 	                        std::int32_t sv_cheats ) noexcept;
 
