@@ -1,0 +1,267 @@
+# Instant restarts, takeover and the route line: plan
+
+Plan of 2026-12-23; nothing of it is built. It rests on reading our code and docs, no game was run. What isn't proven is
+marked **guess** or **to check**. p2-practice (by PortalRex) has all three features. It has no licence, so it is a
+reference for behaviour only: its code and text are never copied, and its author can be asked.
+
+## Goal
+
+A runner practises one chamber without waiting:
+1. **Instant restarts:** the restart key puts the level back to its start in an instant.
+2. **Takeover:** the run they compare against plays up to a point, counts down, and hands them the player with the run's
+   position, aim, speed and portals. A retry goes back there.
+3. **The route line:** a line in the world shows where that run goes next.
+
+**One run for everything.** All three use the run the splits compare against (`timer_compare`: PB, WR or a run picked on
+the board), as the ghost does. There is no second run to choose.
+
+**Rules.** Instant restarts and takeover move the player, so they are practice only, like `savestates` and
+`recorded_partner` (`docs/verification.md`, "Practice"). An attempt with either never counts: `Timer::counts`
+(`src/features/run/timer.h`) is false in Practice, and `LeaderboardGuard` (`src/frontend/`) then stops the game's own
+upload. No new guard is needed. The route line is open question 1.
+
+## What exists and is reused
+
+| Piece | Where | For |
+|---|---|---|
+| Instant savestates: save and load between two frames | `EngineBridge::request_savestate`, `src/engine/bridge/savestate_service.cpp`, `src/engine/savestates/` | 1, 2 |
+| The attempt and split triggers kept with a savestate | `Practice::keep_with_savestate`, `bring_back` (`src/features/practice/practice.cpp`) | 2 |
+| The one place the restart key and auto-restart go through | `Restart::restart_chamber` (`src/features/run/restart.cpp`) | 1 |
+| A player driven from a demo, and given back | `Replay::start`, `follow`, `view`, `release`, its clock kept with a savestate: `save_clock`, `load_clock` (`src/features/recorded_partner/replay.h`) | 2 |
+| A run's path, for PB, WR and board run alike | `Ghost`'s samples (`src/features/run/ghost.h`) | 3 |
+| Where on a run's path a player is | `timer::match_path` (`src/features/run/comparison.h`) | 3 |
+| Soft ribbons in the world, dimmed behind walls | `WorldDraw::add_ribbon` (`src/engine/world/world_draw.h`) | 3 |
+| Portals and doors in a demo; splits on a recorded path | `src/features/demo_files/demo_gates.h`; `triggers::replay_splits` (`src/features/triggers/triggers.h`) | 2 |
+
+`TestDrive` (`test_drive.h`, test mode only) already drives a person's player with a `Replay`, in single player too:
+`tests/game/test_drive_sp.cfg` finished Triple Laser in 570 ticks, the board says 571 (`docs/re/demo_playback.md`).
+
+## 1. Instant restarts
+
+### What the player sees
+
+- In a game started with instant savestates, in Practice, the **Restart** key (`p2sr_restart`) and auto-restart put the
+  level back at once, without a loading screen. Nothing has to be saved first.
+- **Session settings > Savestates & bookmarks > Instant restart**, on by default. The row is there because the state
+  costs memory. Without instant savestates it says what they need, as the savestate controls do.
+- **A real restart** stays available: **Restart** in the pause menu loads the level again (its note says so), and
+  Controls > Practice gets a **Reload level** bind (`p2sr_restart full`). Open question 2.
+- The state isn't one of the nine slots, so no key or row can overwrite or load it.
+
+Today a challenge mode restart takes 0.6 to 0.7 s with the client's faster loads (`docs/performance.md`). A savestate
+load takes 10 to 24 ms, or 29 to 46 ms when another savestate was the last one saved or loaded
+(`docs/re/savestates.md`), after 4 frames of waiting for the engine's threads (`drain_frames`).
+
+### When the state is made
+
+**On the first frame in the map, before our `level_start` goes out, once for each real load of a level.**
+`EngineBridge::on_frame` runs `savestate_frame` before `m_level.frame`, so a save made there has these effects:
+- **The player hasn't acted.** What still has to finish are the 4 waiting frames. The request is made at `map_loaded`
+  and waits through the load instead of being dropped (`SavestateService::frame_start` refuses outside a map today).
+- **No demo is open.** `Demos` starts recording at `level_start` (`src/features/demos/demos.cpp`), so the state holds no
+  half-written file, and each attempt gets a demo of its own as today.
+- **The start events come by themselves after a load:** the saved `LevelTracker` hasn't started its level yet, so the
+  same frame sends `level_start`.
+
+**To check first (issue 2):** whether the game is settled enough on that frame (p2-practice draws the level for a while
+before its setup because of a graphics crash), and whether waiting with the engine's threads off slows the load. If so,
+the state is made a few drawn frames later: those ticks are then in every attempt, and the start events are sent by
+hand.
+
+### What a restart does
+
+`Restart::restart_chamber` asks a new source first ("is there a level-start state here?") and runs the console command
+when there is none. The bridge then does around the load what `LevelShutdown` and a reload do:
+
+| Step | How | Who needs it |
+|---|---|---|
+| The attempt ends as a reset | `m_cm_timer.level_end`, then `level_end` | timer, attempts, demos (filed as a reset), ghost, coop link, HUD |
+| The state loads | `savestates::restore` | sounds stop, held keys stay held (#1402), as with any savestate |
+| Trackers start over | `m_cm_timer` cleared, `m_level` as saved | the timer starts from the game's own count |
+| `restart`, then `level_start` | the order of a real restart; `restart` is set by hand, as the first load has no level before it | ghost, triggers, viewsnaps (mouse put back, armed again), fixes |
+| `cm_timer_start` | from the next server tick, as always | timer, ghost, recorded partner, auto-restart |
+
+- `src/core/events.h` already names "our instant restart" as a source of `restart`, so no contract changes.
+- **`map_loaded` is not sent:** no map was loaded, and its listeners read files. Those that clear at `level_end` what
+  only `map_loaded` fills would stay empty: `Crosshair` (`m_in_map`), `RemoteView` (`m_coop_map`) and maybe others.
+  Issue 3 goes through all of them.
+- **Random and scripted things** come back with the state, so each instant restart probably plays them the same way
+  (**guess**: a seed taken from the wall clock wouldn't). A run gets no such thing: hence Reload level.
+
+### When there is no state, or it goes
+
+| Case | What happens |
+|---|---|
+| Instant savestates off, Run mode, the row off, a coop guest | restarts exactly as today |
+| Not enough memory | `prepare` (`snapshots.cpp`) refuses when less than the state plus 1 GB is free. One notice says so; restarts are real ones |
+| Practice switched on in the middle of a level | the first restart is a real one and makes the state |
+| Another map, a changed video mode | the state is dropped (as every savestate); the next load makes a new one |
+| The level loads again (a death, Reload level) | a new state replaces it |
+| A save is loaded, outside challenge mode | it must not become the level's start. **To check:** how the bridge tells it from a level's load |
+| The load fails | the console command runs in the same frame, so the key always restarts |
+
+**Settings go back with a savestate.** Console variables and key binds are game memory; what is kept is only held keys
+and the frame clock (`kept_memory.h`). I found nothing that keeps settings (**to check**). Every restart would undo a
+new sensitivity. So a change on a settings screen, a modpack change or another robot marks the state as old: the next
+restart is a real one and makes a new state.
+
+**Memory.** Each savestate takes 325 to 375 MB on Windows and 490 to 630 MB on Linux in WSL (`docs/re/savestates.md`).
+So on Windows: about 350 MB for restarts, 700 MB with a takeover's state, 1 GB with one slot of the player's as well.
+After the player used a slot of theirs, the next restart takes the 29 to 46 ms. **How long a save takes is written
+nowhere**; issue 2 measures it, as it lengthens each load of a level.
+
+**New code:** two hidden slots after the nine (`slot_limit` in `savestates.h` to 11; `slot_mask_t` has 32 bits).
+`RecordedPartner`'s nine clocks (`m_saved`) grow too. The player's commands still take 1 to 9.
+
+## 2. Takeover
+
+### What the player sees
+
+- **Session settings > Takeover** (Practice, in challenge mode): **Take over at** (a list), **Lead-in** (0.5 to 5 s, 2
+  by default) and a **Start** button on the heading, as Restart segment has.
+- **The list** has the run's points with time and name: "3.42 Blue portal", "5.10 Door opens", "7.85 Ramp".
+- **Controls > Practice > Take over:** starts at the chosen point; pressed while the run is still playing, it takes that
+  very moment as the point ("Your point", first in the list); after the handover it is the retry.
+- **On screen:** the run plays in the player's own view. A HUD line in our style shows the point's name and counts down;
+  at 0 the player has control. No sound in the first version.
+- **After it** the HUD's timer, splits and delta go on against the run. The gap is 0 at the handover, so the delta is
+  what the player won or lost from that point. The line shows the tries and the best gap for the point.
+- While a takeover is on, **Restart** and auto-restart retry from the point (open question 3). It ends with the button,
+  a map change, or leaving Practice.
+- A run without a demo says so in the section's note. A PB has one when it was recorded (`feature_auto_demos`); the
+  index keeps PB demos for ever (`demos::to_prune`).
+
+### How it works
+
+1. **The level starts again** by feature 1, or by a real restart without instant savestates.
+2. **The run plays the player:** a `Replay` in Exact drives them from the run's start, as `TestDrive` does. It shoots
+   the run's portals itself, and places one that landed elsewhere. Because the run is really played, the game's own
+   timer, our splits, doors and buttons are right by themselves: nothing has to be set to a time.
+3. **Up to the lead-in it goes fast** (`hurry`, 10 times), with the picture covered (**guess**: `LoadingScreen` can do that).
+4. **At the lead-in** normal speed returns. With instant savestates the state is saved now, in the second hidden slot,
+   with the timer, the triggers and the replay's clock.
+5. **At the point** `Replay::release` gives the controls back, at the start of a frame: single player runs two ticks a
+   frame (`docs/re/demo_playback.md`), so half a frame would mix both. A point right after a portal trip, or in a
+   stretch where the run hangs in an edge glitch, moves to just before it, as in p2-practice.
+6. **A retry** loads that state (tens of ms) and plays only the lead-in. Without savestates it is steps 1 to 5 again:
+   0.7 s plus a tenth of the time up to the point.
+
+### The points
+
+Found once when the demo is read, on its thread: its portals placed, doors and fizzlers (`demo_gates`), portal trips and
+stops of half a second or more (from the path), and the chamber's split triggers with their own names (`replay_splits`).
+A split's name wins over a door's, a door's over a portal's. Points within a third of a second become one, none lies in
+the last half second, and there are at most 32. Splits, stops and the zones' names go beyond p2-practice. A demo shows a
+door only while its player could see it, so some are missed; `demo_gates` was written for coop demos (issue 4 checks
+single player ones).
+
+### What is uncertain, and how to find out cheaply
+
+| Risk | Check |
+|---|---|
+| Exact in single player is proven on one chamber | issue 2: `p2sr_test_drive` over 15 to 20 board demos, hidden, comparing the finish |
+| **Cubes in single player:** `demos::read_carried` gives nothing for a single player demo, so a cube flies by our physics | the same runs, half of them cube chambers. If they drift, the cube issue under 8 reads the objects from the demo |
+| Replaying at 10 times the speed | the same script with `hurry` on; else 4 times |
+| Does the player's own held key count at once after `release`? | one hidden run with a key held through the handover |
+| A run with noclip, or on a changed map | the finish check of the first play: more than a few ticks off says "This run can't be replayed here" |
+
+## 3. The route line
+
+**What the player sees:** One soft ribbon near the floor along the run's way, from just behind the player to 8 s ahead,
+fading out at its far end. It breaks at portal trips and goes on where the run came out. It has the ghost's colours:
+accent for the PB, gold for the WR, mint for a board run (`race_colour`). Walls dim it, as everything we draw in the
+world. No crosses, no shot marks, no labels. **Session settings > Practice tools > Route line**, off by default, with a
+bind through the row's menu like any row.
+
+- `Ghost` holds the run's samples for each tick, from the PB's ghost file or the board run's demo. A new
+  `route_line.cpp` beside it thins them once after they load: points within 3 units of a straight line go, and a jump is
+  a break. The samples must load when either the ghost or the line is on.
+- **It follows the player, not the clock:** each tick `match_path` says which point of the run the player is at, and the
+  line starts there. A slower player still has the line in front of them. Off the route (160 units) it stays at the last
+  point. After a restart, savestate or takeover it looks again.
+- **Cost:** `WorldDraw` has 256 shapes for everything in the world, the trigger view included. The line takes at most
+  48; a longer way is thinned harder. Nothing is allocated after the load, and nothing is drawn while it is off.
+- **Later, if wanted:** colour by speed, which is cheap (`add_ribbon` takes a colour at each end). Not by gap: the HUD's
+  delta says that better. The line needs challenge mode, as the ghost does.
+
+## Reverse engineering
+
+None for the first versions. Only if a check fails, for both OSes: what `engine`, `client` or `shaderapivk` still builds
+on the first frame, if a save there crashes; and which field of a single player demo says what the player holds, if
+cubes drift. Fields are read by name from the demo's own tables, so that one needs no signature.
+
+## Where it works
+
+- **Single player:** all three, on both OSes from the same code. On Linux savestate loads take 0.24 to 0.4 s in
+  WSL; no real computer was measured.
+- **Solo Co-op:** the route line for the robot the player controls at once; instant restart and takeover later (5, 8).
+- **Online coop:** the route line for host and guest. Instant restart for a host only after #1626; no takeover.
+
+**With the recorded partner** the run starts at the run's own server tick, and the wait goes by at 10 times the speed
+(`RunStartHold`). There the state is made when the wait is over, so a restart skips it, and the start events are sent by
+hand. Takeover is two Replays of one run, which `tests/game/partner_full_runs.ps1 -Drive exact` already plays; from the
+handover the partner goes by the player's Partner timing.
+
+## Issues
+
+In this order, each merged alone. 1, 2 and 4 share no folder and can run side by side; 3 comes after 1 and 2, and the rest
+one by one. All are `os:both` unless said, and each updates the wiki page of what it adds and `docs/map.md`.
+
+**1. The route line.** Size M, no RE. Section 3 without colour by speed.
+- Scope: `src/features/run/` (`route_line.*`, `ghost.*`), `src/engine/world/world_draw.h` (a layer), a row appended to
+  `core/feature_table.h` (allowed, `docs/contracts.md`), `session_rows.h`, `core/client/run_part.cpp`, `tests/`.
+- Accepted when: it shows for PB, WR and board run with the ghost off; breaks at portals; never takes more than 48
+  shapes; costs one branch a frame when off; fades in and out.
+- Checked by: unit tests (thinning, breaks, following a slow, lost and restarted player), one hidden game run.
+
+**2. Checks for the level-start state and single player replays.** Size S, `needs-game`, `os:windows`, no RE.
+- Scope: `tests/game/`, `src/engine/bridge/savestate_service.*` (a request that waits through a load, used by the test
+  mode only until 3), `docs/re/savestates.md`, `docs/re/demo_playback.md`.
+- Accepted when it gives: 50 loads of a first-frame state on 3 chambers without a crash, or the earliest frame that
+  manages it; the save's time and size; the ticks off at the finish of 15 to 20 single player demos, at both speeds.
+
+**3. Instant restart, single player.** Size M, after 1 and 2, no RE. Section 1.
+- Scope: `src/engine/bridge/`, `src/engine/savestates/savestates.h`, `src/features/run/restart.*`,
+  `src/features/practice/`, `src/features/recorded_partner/recorded_partner.h`, `core/client/`, the row, the bind, the
+  pause menu's note, `tests/`.
+- Accepted when: key and auto-restart use it; the events come in a real restart's order; each attempt counts once and
+  has its own demo; each row of "When there is no state" holds; slots 1 to 9 are untouched; nothing is uploaded.
+- Checked by: unit tests (the events' order, when a state is old), a hidden run of 20 restarts, one with a forced memory
+  failure.
+
+**4. The run's points.** Size S to M, `headless`, no RE. Scope: a new `src/features/takeover/run_points.*`, `tests/`.
+- Accepted when: made-up demos give the expected points, names and merges in unit tests, and each board demo in
+  `P2SR_TEST_DEMOS` gives 1 to 32.
+
+**5. Instant restart in Solo Co-op.** Size S, after 3, no RE. Scope as 3, and `src/features/recorded_partner/`.
+- Accepted when: 20 restarts of a partner chamber keep the partner on its run, without the wait (hidden run, its log).
+
+**6. Takeover, single player.** Size L, after 3 and 4, no RE. Section 2 without its own state.
+- Scope: `src/features/takeover/`, its line in `src/features/hud/`, session rows, a bind, `core/client/`, `tests/`.
+- Accepted when: at the handover the position is within 1 unit, the aim within 0.1 degrees, speed and both portals the
+  run's; timer, splits and delta are right; "Your point" works; a run that can't be replayed says why.
+- Checked by: unit tests (the steps with a fake game), `ui_sandbox` (section and HUD line), a hidden run that logs the
+  handover against the demo. How it feels needs a person.
+
+**7. Takeover's instant retry.** Size S, after 6, no RE. The state at the lead-in; tries and best gap. Scope as 6.
+- Accepted when: 50 retries in a hidden run land on the same tick and place; another point, run or lead-in makes a new
+  state; without memory a retry is as in 6.
+
+**8. Takeover in Solo Co-op.** Size M, after 5 and 7, no RE. Scope as 6. Accepted when the handover holds for either
+robot with the partner on its run (hidden run). **Cubes in single player** get an issue of their own in
+`src/features/demo_files/` (size M, perhaps `needs-re`) if issue 2 shows that they drift.
+
+**Left out**, as nobody asked: a library of runs and setups, handover sounds, marks for portals and shots.
+
+## Open questions for the maintainer
+
+1. **May the route line be used in Run mode?** The written rules don't settle it. The ghost is allowed because the rules
+   allow SAR's `ghost_*`; the trigger view is practice only, as drawing like SAR's `sar_hud_trace` is banned. Viewsnaps,
+   allowed as stock commands, say nothing about drawing. A line ahead of the player shows more than a ghost.
+   **Recommended: practice only**, and ask the moderators if runners want it.
+2. **What does Restart in the pause menu do with instant restarts on?** **Recommended: a real restart**, so everyone
+   finds one without a bind. The key stays instant.
+3. **What does the restart key do during a takeover?** **Recommended: retry from the point**, as the hand knows that
+   key; the pause menu's Restart goes back to the level's start.
+4. **Instant restarts on by default** in a game with instant savestates? **Recommended: yes.** The player chose instant
+   savestates for that game, and the 350 MB are only used when free.
