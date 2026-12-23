@@ -425,6 +425,7 @@ namespace p2sr::ghost {
 		try {
 			job.m_samples = m_record;
 		} catch( const std::bad_alloc& ) {
+			const std::lock_guard lock{ m_mutex };
 			copy_text( m_problem, "the new PB's ghost couldn't be saved: out of memory" );
 		}
 
