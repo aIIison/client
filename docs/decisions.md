@@ -24,6 +24,12 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-23 · maintainer · Engine types keep Valve's names, generic maths types keep ours
+**Decision:** a type that is the engine's own (`ConVar`, `KeyValues`, `RecvProp`, `CUtlVector`) has the public
+Source SDK's name, with its method and field names. A generic type that isn't made for the engine, such as
+`vec3_t`, `vector_t` or `view_matrix_t`, keeps our name and style. Agents find names that break this themselves.
+**Means:** #1642 renames the types that broke it. `docs/style.md`, "Naming", has the rule.
+
 ### 2026-12-23 · maintainer · Code reads almost like English, everywhere and from now on
 **Decision:** the code is spaced out and easy on the eyes: small steps with a blank line and a short comment
 each, early returns, named functions, and lambdas only for one short statement. The whole codebase is

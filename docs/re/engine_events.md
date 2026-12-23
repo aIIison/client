@@ -453,7 +453,7 @@ minute each. "Verified in game" below means the run printed the event or state d
 - **Risks:** an update reordering `IServerGameDLL`. A failed hook turns off the server-only
   events and lists them.
 
-### `server_globals_t` layout (`CGlobalVars`)
+### `CGlobalVars` layout
 
 - **Module:** `server.dll` (and `client.dll` for the base part).
 - **Function:** Portal 2's `CGlobalVarsBase`: `realtime` 0, `framecount` 4,
@@ -1208,7 +1208,7 @@ height, windowed, borderless )`. Both are public interfaces, no signature. Evide
   found from the `.?AVCVideoMode_MaterialSystem@@` RTTI). Slot 6 copies the engine's config
   pointer (`0x10616ee4`, 0x19 dwords), stores width and height at `+0x0` and `+0x4`, and in
   the flags at `+0x34` sets or clears **bit 0** for windowed and **bit 17** (`0x20000`) for no
-  border, then hands the config to the material system. `sdk::MaterialSystemConfig`
+  border, then hands the config to the material system. `sdk::MaterialSystem_Config_t`
   (`interfaces/materials.h`) holds these offsets and bits; `video_mode_from_config( )`
   (`bridge_logic.h`) reads them, and borderless counts only while windowed.
 - **Used by:** `EngineBridge::video_mode( )` and the debug command `p2sr_debug_video_mode`. The
