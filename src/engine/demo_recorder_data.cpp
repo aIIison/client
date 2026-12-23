@@ -25,12 +25,14 @@ namespace p2sr {
 
 		// a variable as the record lists it: one the demo records, and not
 		// at its default.
-		const con_var_t* recorded_variable( const con_var_t* variable ) noexcept {
-			if( !variable || !variable->m_name || ( variable->m_flags & cvar_flag_dont_record ) )
+		const ConVar* recorded_variable( const ConVar* variable ) noexcept {
+			if( !variable || !variable->m_pszName || ( variable->m_nFlags & cvar_flag_dont_record ) )
 				return nullptr;
 
-			return variable->m_default && std::strcmp( variable->value_text( ), variable->m_default ) == 0 ? nullptr
-			                                                                                               : variable;
+			return variable->m_pszDefaultValue &&
+			               std::strcmp( variable->GetString( ), variable->m_pszDefaultValue ) == 0
+			           ? nullptr
+			           : variable;
 		}
 	}
 
@@ -175,9 +177,9 @@ namespace p2sr {
 			    const auto& walk = *static_cast< const walk_t* >( context );
 
 			    // a command isn't a variable: FindVar gives null for it.
-			    if( const con_var_t* variable =
-			            recorded_variable( static_cast< const con_var_t* >( walk.m_cvar->FindVar( name ) ) ) )
-				    walk.m_visit( walk.m_context, variable->m_name, variable->value_text( ) );
+			    if( const ConVar* variable =
+			            recorded_variable( static_cast< const ConVar* >( walk.m_cvar->FindVar( name ) ) ) )
+				    walk.m_visit( walk.m_context, variable->m_pszName, variable->GetString( ) );
 		    },
 		    &walk );
 	}
@@ -214,15 +216,15 @@ namespace p2sr {
 		if( !recorder || !recorder->m_listener || !variable || os::current_thread_id( ) != recorder->m_game_thread )
 			return;
 
-		const con_var_t* changed = con_var_t::of( variable );
-		if( !changed->m_name || ( changed->m_flags & cvar_flag_dont_record ) )
+		const ConVar* changed = ConVar::of( variable );
+		if( !changed->m_pszName || ( changed->m_nFlags & cvar_flag_dont_record ) )
 			return;
 
 		// setting a variable to the value it has is no change.
-		const char* value = changed->value_text( );
+		const char* value = changed->GetString( );
 		if( old_text && std::strcmp( old_text, value ) == 0 )
 			return;
 
-		recorder->m_listener( recorder->m_listener_context, changed->m_name, value );
+		recorder->m_listener( recorder->m_listener_context, changed->m_pszName, value );
 	}
 }

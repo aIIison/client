@@ -84,12 +84,12 @@ namespace p2sr {
 			    "coop: the engine's server interface wasn't found; as a host, a P2SR guest is taken for stock" );
 
 		// the networked fields a guest reads, from the client's own tables.
-		client_fields_t&           fields      = m_client_fields;
-		sdk::IBaseClientDLL*       base_client = m_interfaces.base_client( );
-		const sdk::client_class_t* classes     = base_client ? base_client->GetAllClasses( ) : nullptr;
-		fields                                 = client_fields_t{ };
+		client_fields_t&        fields      = m_client_fields;
+		sdk::IBaseClientDLL*    base_client = m_interfaces.base_client( );
+		const sdk::ClientClass* classes     = base_client ? base_client->GetAllClasses( ) : nullptr;
+		fields                              = client_fields_t{ };
 
-		if( const sdk::client_class_t* player = find_client_class( classes, "CPortal_Player" ) ) {
+		if( const sdk::ClientClass* player = find_client_class( classes, "CPortal_Player" ) ) {
 			fields.m_seconds_taken  = recv_prop_offset( player->m_pRecvTable, "m_StatsThisLevel.fNumSecondsTaken" );
 			fields.m_portals_placed = recv_prop_offset( player->m_pRecvTable, "m_StatsThisLevel.iNumPortalsPlaced" );
 			fields.m_team           = recv_prop_offset( player->m_pRecvTable, "m_iTeamNum" );
@@ -198,8 +198,8 @@ namespace p2sr {
 		const bool  fadeout = m_transition_fadeout.install( cvar, coop_transition_fadeout_command,
 		                                                    &TransitionFadeoutCommand );
 
-		m_primary_fullscreen =
-		    cvar ? static_cast< const con_var_t* >( cvar->FindVar( coop_primary_fullscreen_variable ) ) : nullptr;
+		m_primary_fullscreen = cvar ? static_cast< const ConVar* >( cvar->FindVar( coop_primary_fullscreen_variable ) )
+		                            : nullptr;
 		if( fadeout && m_primary_fullscreen ) {
 			cvar->InstallGlobalChangeCallback( &ConVarChanged );
 			m_change_callback = true;
@@ -374,7 +374,7 @@ namespace p2sr {
 	}
 
 	std::int32_t EngineBridge::controlled_slot( ) const noexcept {
-		return m_force_user && m_force_user->value_integer( ) == 1 ? 1 : 0;
+		return m_force_user && m_force_user->GetInt( ) == 1 ? 1 : 0;
 	}
 
 	// the game takes the second player's name from name2 only when name2
@@ -395,8 +395,8 @@ namespace p2sr {
 			if( !m_second_named )
 				return true;
 
-			m_second_named         = false;
-			m_second_name->m_flags = m_second_name_flags;
+			m_second_named          = false;
+			m_second_name->m_nFlags = m_second_name_flags;
 
 			return second_player_name_command( m_second_name_saved.c_str( ), command, sizeof( command ) ) &&
 			       run_command( command );
@@ -407,9 +407,9 @@ namespace p2sr {
 
 		if( !m_second_named ) {
 			m_second_named      = true;
-			m_second_name_saved = m_second_name->value_text( );
-			m_second_name_flags = m_second_name->m_flags;
-			m_second_name->m_flags &= ~archive;
+			m_second_name_saved = m_second_name->GetString( );
+			m_second_name_flags = m_second_name->m_nFlags;
+			m_second_name->m_nFlags &= ~archive;
 		}
 
 		// already its name; or name2 already holds it (a player that joined
@@ -423,7 +423,7 @@ namespace p2sr {
 		    std::strncmp( known, wanted, length ) == 0 )
 			return true;
 
-		const char* value = m_second_name->value_text( );
+		const char* value = m_second_name->GetString( );
 		if( std::strlen( value ) == length && std::strncmp( value, wanted, length ) == 0 ) {
 			char saved[ 64 ];
 
@@ -512,8 +512,8 @@ namespace p2sr {
 		    !equal_without_case( command.Arg( 1 ), coop_intro_video ) )
 			return;
 
-		if( const con_command_t* const stop = code_command( bridge->m_interfaces.cvar( ), "stopvideos" ) ) {
-			stop->m_callback( command );
+		if( const ConCommand* const stop = code_command( bridge->m_interfaces.cvar( ), "stopvideos" ) ) {
+			stop->m_fnCommandCallback( command );
 			console_detail( "[p2sr] coop: stopped the intro video %s\n", command.Arg( 1 ) );
 		}
 	}
@@ -524,11 +524,10 @@ namespace p2sr {
 	void P2SR_CDECL EngineBridge::ConVarChanged( void* variable, const char*, float ) {
 		EngineBridge* bridge = m_instance;
 		if( !bridge || bridge->m_hooks_removed || !bridge->m_primary_fullscreen ||
-		    con_var_t::of( variable ) != bridge->m_primary_fullscreen )
+		    ConVar::of( variable ) != bridge->m_primary_fullscreen )
 			return;
 
-		if( bridge->m_coop_level.fullscreen( bridge->m_primary_fullscreen->value_integer( ),
-		                                     bridge->coop_level_timed( ) ) )
+		if( bridge->m_coop_level.fullscreen( bridge->m_primary_fullscreen->GetInt( ), bridge->coop_level_timed( ) ) )
 			bridge->m_events->dispatch( coop_level_resume_event_t{ bridge->m_level.map( ), bridge->current_tick( ) } );
 	}
 
@@ -653,8 +652,8 @@ namespace p2sr {
 
 	// setinfo, only when the value changes: each change goes to the server.
 	bool EngineBridge::set_user_setting( const char* name, const char* value ) {
-		const con_var_t* current = m_commands.find_variable( name );
-		if( current && std::strcmp( current->value_text( ), value ) == 0 )
+		const ConVar* current = m_commands.find_variable( name );
+		if( current && std::strcmp( current->GetString( ), value ) == 0 )
 			return true;
 
 		char      command[ max_coop_line + 64 ];

@@ -53,8 +53,8 @@ namespace p2sr::sdk {
 		}
 
 		// a list of C_LocalTempEntity*.
-		const utl_linked_list_t& m_TempEnts( ) noexcept {
-			return field< utl_linked_list_t >( temp_ents_offset );
+		const CUtlLinkedList& m_TempEnts( ) noexcept {
+			return field< CUtlLinkedList >( temp_ents_offset );
 		}
 	};
 

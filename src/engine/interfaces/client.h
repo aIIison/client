@@ -12,28 +12,28 @@ namespace p2sr::sdk {
 	// and client_class.h lay them out. Portal 2's RecvProp constructors and
 	// RecvTable constructor write these offsets (docs/re/coop.md, "Client
 	// entities"). plain data with no virtuals, so the same on both compilers.
-	struct recv_table_t;
+	struct RecvTable;
 
-	struct recv_prop_t {
-		const char*   m_pVarName;
-		std::int32_t  m_RecvType;
-		std::int32_t  m_Flags;
-		std::int32_t  m_StringBufferSize;
-		bool          m_bInsideArray;
-		const void*   m_pExtraData;
-		recv_prop_t*  m_pArrayProp;
-		void*         m_ArrayLengthProxy;
-		void*         m_ProxyFn;
-		void*         m_DataTableProxyFn;
-		recv_table_t* m_pDataTable;  // a nested table (a base class or an embedded struct); null for a value
-		std::int32_t  m_Offset;      // bytes from the start of the enclosing object
-		std::int32_t  m_ElementStride;
-		std::int32_t  m_nElements;
-		const char*   m_pParentArrayPropName;
+	struct RecvProp {
+		const char*  m_pVarName;
+		std::int32_t m_RecvType;
+		std::int32_t m_Flags;
+		std::int32_t m_StringBufferSize;
+		bool         m_bInsideArray;
+		const void*  m_pExtraData;
+		RecvProp*    m_pArrayProp;
+		void*        m_ArrayLengthProxy;
+		void*        m_ProxyFn;
+		void*        m_DataTableProxyFn;
+		RecvTable*   m_pDataTable;  // a nested table (a base class or an embedded struct); null for a value
+		std::int32_t m_Offset;      // bytes from the start of the enclosing object
+		std::int32_t m_ElementStride;
+		std::int32_t m_nElements;
+		const char*  m_pParentArrayPropName;
 	};
 
-	struct recv_table_t {
-		recv_prop_t* m_pProps;
+	struct RecvTable {
+		RecvProp*    m_pProps;
 		std::int32_t m_nProps;
 		void*        m_pDecoder;
 		const char*  m_pNetTableName;
@@ -41,20 +41,20 @@ namespace p2sr::sdk {
 		bool         m_bInMainList;
 	};
 
-	struct client_class_t {
-		void*           m_pCreateFn;
-		void*           m_pCreateEventFn;
-		const char*     m_pNetworkName;  // the server class name, e.g. "CPortal_Player"
-		recv_table_t*   m_pRecvTable;
-		client_class_t* m_pNext;
-		std::int32_t    m_ClassID;
+	struct ClientClass {
+		void*        m_pCreateFn;
+		void*        m_pCreateEventFn;
+		const char*  m_pNetworkName;  // the server class name, e.g. "CPortal_Player"
+		RecvTable*   m_pRecvTable;
+		ClientClass* m_pNext;
+		std::int32_t m_ClassID;
 	};
 
-	static_assert( sizeof( recv_prop_t ) == 0x3c, "Portal 2 RecvProp ABI changed" );
-	static_assert( offsetof( recv_prop_t, m_pDataTable ) == 0x28, "Portal 2 RecvProp ABI changed" );
-	static_assert( offsetof( recv_prop_t, m_Offset ) == 0x2c, "Portal 2 RecvProp ABI changed" );
-	static_assert( offsetof( recv_table_t, m_pNetTableName ) == 0x0c, "Portal 2 RecvTable ABI changed" );
-	static_assert( offsetof( client_class_t, m_pNext ) == 0x10, "Portal 2 ClientClass ABI changed" );
+	static_assert( sizeof( RecvProp ) == 0x3c, "Portal 2 RecvProp ABI changed" );
+	static_assert( offsetof( RecvProp, m_pDataTable ) == 0x28, "Portal 2 RecvProp ABI changed" );
+	static_assert( offsetof( RecvProp, m_Offset ) == 0x2c, "Portal 2 RecvProp ABI changed" );
+	static_assert( offsetof( RecvTable, m_pNetTableName ) == 0x0c, "Portal 2 RecvTable ABI changed" );
+	static_assert( offsetof( ClientClass, m_pNext ) == 0x10, "Portal 2 ClientClass ABI changed" );
 
 	// bf_read, under the public SDK's field names (bitbuf.h). the engine hands
 	// DispatchUserMessage one freshly started on the message's own bytes
@@ -82,8 +82,8 @@ namespace p2sr::sdk {
 	public:
 		static constexpr std::size_t get_client_class_slot{ 2 };
 
-		const client_class_t* GetClientClass( ) {
-			return call_virtual< const client_class_t* >( this, get_client_class_slot );
+		const ClientClass* GetClientClass( ) {
+			return call_virtual< const ClientClass* >( this, get_client_class_slot );
 		}
 	};
 
@@ -180,8 +180,8 @@ namespace p2sr::sdk {
 		}
 
 		// the head of the client's list of networked classes.
-		client_class_t* GetAllClasses( ) {
-			return call_virtual< client_class_t* >( this, get_all_classes_slot );
+		ClientClass* GetAllClasses( ) {
+			return call_virtual< ClientClass* >( this, get_all_classes_slot );
 		}
 
 		// false, with the reason in error, when the client won't record now.

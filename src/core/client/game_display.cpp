@@ -179,7 +179,7 @@ namespace p2sr {
 			self.m_mat_vsync = self.m_engine.find_variable( "mat_vsync" );
 		const present_path_t path = self.m_render.present_path( );
 		vulkan_layer( ).set_window_vsync( self.m_mat_vsync && path.m_known && path.m_windowed &&
-		                                  self.m_mat_vsync->value_integer( ) != 0 );
+		                                  self.m_mat_vsync->GetInt( ) != 0 );
 	}
 
 	void GamePart::install_latency_rows( ) {

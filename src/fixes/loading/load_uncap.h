@@ -96,7 +96,7 @@ namespace p2sr {
 		void set_fps_max( const char* value ) noexcept;
 
 		sdk::IVEngineClient* m_engine_client{ };
-		con_var_t*           m_fps_max{ };
+		ConVar*              m_fps_max{ };
 		LoadUncapValue       m_value;
 		unsigned             m_lifts{ };
 		bool                 m_enabled{ };

@@ -151,14 +151,14 @@ namespace p2sr {
 	}
 
 	void P2SR_THISCALL_HOOK EntitySerials::OnRemoveEntity( sdk::CBaseEntityList* list P2SR_EDX, void* entity,
-	                                                       entity_handle_t handle ) {
+	                                                       CBaseHandle handle ) {
 		EntitySerials* self     = m_instance;
 		const auto     original = self ? self->m_on_remove.previous< on_remove_fn_t >( ) : nullptr;
 		if( !original )
 			return;
 
 		// nothing to do costs one load each: no request waits and prevent is off.
-		const auto slot = static_cast< std::int32_t >( handle.m_value & sdk::entity_handle_slot_mask );
+		const auto slot = static_cast< std::int32_t >( handle.m_Index & sdk::entity_handle_slot_mask );
 
 		if( ( self->m_request_count || self->m_prevent.load( std::memory_order_relaxed ) ) &&
 		    slot < sdk::entity_slot_count )

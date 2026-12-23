@@ -17,7 +17,7 @@ namespace p2sr::sdk {
 	// the server's CGlobalVars, as the public Alien Swarm SDK lays it out
 	// (globalvars_base.h, edict.h). Portal 2 reads tickcount at 0x18 and
 	// pEdicts at 0x58 itself, which pins the layout (docs/re/engine_events.md).
-	struct server_globals_t {
+	struct CGlobalVars {
 		float        realtime;
 		std::int32_t framecount;
 		float        absoluteframetime;
@@ -47,11 +47,11 @@ namespace p2sr::sdk {
 	};
 
 	// the client's CGlobalVarsBase is the first part of the same layout.
-	using client_globals_t = server_globals_t;
+	using CGlobalVarsBase = CGlobalVars;
 
-	static_assert( offsetof( server_globals_t, tickcount ) == 0x18, "CGlobalVarsBase ABI changed" );
-	static_assert( offsetof( server_globals_t, mapname ) == 0x3c, "CGlobalVars ABI changed" );
-	static_assert( offsetof( server_globals_t, pEdicts ) == 0x58, "CGlobalVars ABI changed" );
+	static_assert( offsetof( CGlobalVars, tickcount ) == 0x18, "CGlobalVarsBase ABI changed" );
+	static_assert( offsetof( CGlobalVars, mapname ) == 0x3c, "CGlobalVars ABI changed" );
+	static_assert( offsetof( CGlobalVars, pEdicts ) == 0x58, "CGlobalVars ABI changed" );
 
 	// CUserCmd, the public SDK's layout (usercmd.h) with Portal 2's own
 	// fields after it. Portal 2's CPlayerInfo::GetLastUserCommand copies the
@@ -95,11 +95,11 @@ namespace p2sr::sdk {
 	// one packet of commands waiting for the player's PhysicsSimulate (the
 	// public SDK's player.h; docs/re/coop_spawn.md).
 	struct CCommandContext {
-		utl_vector_t< CUserCmd > cmds;
-		std::int32_t             numcmds;
-		std::int32_t             totalcmds;
-		std::int32_t             dropped_packets;
-		bool                     paused;
+		CUtlVector< CUserCmd > cmds;
+		std::int32_t           numcmds;
+		std::int32_t           totalcmds;
+		std::int32_t           dropped_packets;
+		bool                   paused;
 	};
 
 	static_assert( offsetof( CCommandContext, numcmds ) == 0x14, "CCommandContext ABI changed" );
@@ -205,9 +205,8 @@ namespace p2sr::sdk {
 			return field< bool >( game::portal2_engine_signatures( ).player_game_paused );
 		}
 
-		const utl_vector_t< CCommandContext >& m_CommandContext( ) noexcept {
-			return field< utl_vector_t< CCommandContext > >(
-			    game::portal2_engine_signatures( ).player_command_context );
+		const CUtlVector< CCommandContext >& m_CommandContext( ) noexcept {
+			return field< CUtlVector< CCommandContext > >( game::portal2_engine_signatures( ).player_command_context );
 		}
 	};
 
@@ -250,7 +249,7 @@ namespace p2sr::sdk {
 
 	// the entity in one edict: null for an index out of range, a free edict
 	// or one without an entity. only while the server runs.
-	inline CBaseEntity* edict_entity( const server_globals_t& globals, std::int32_t index ) noexcept {
+	inline CBaseEntity* edict_entity( const CGlobalVars& globals, std::int32_t index ) noexcept {
 		if( !globals.pEdicts || index < 0 || index >= globals.maxEntities )
 			return nullptr;
 
@@ -330,13 +329,13 @@ namespace p2sr::sdk {
 		static constexpr const char* version{ "PlayerInfoManager002" };
 		static constexpr std::size_t get_global_vars_slot{ 1 };
 
-		server_globals_t* GetGlobalVars( ) {
-			return call_virtual< server_globals_t* >( this, get_global_vars_slot );
+		CGlobalVars* GetGlobalVars( ) {
+			return call_virtual< CGlobalVars* >( this, get_global_vars_slot );
 		}
 	};
 
 	// the public SDK's fieldtype_t values a variant_t can carry (datamap.h).
-	enum class field_type_t : std::int32_t {
+	enum class fieldtype_t : std::int32_t {
 		void_type      = 0,
 		float_type     = 1,
 		string_type    = 2,
@@ -366,7 +365,7 @@ namespace p2sr::sdk {
 		};
 
 		std::uint32_t eVal;
-		field_type_t  fieldType;
+		fieldtype_t   fieldType;
 	};
 
 	static_assert( sizeof( variant_t ) == 20, "variant_t ABI changed" );

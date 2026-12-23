@@ -221,7 +221,7 @@ namespace p2sr {
 	void DisplayAdjustments::sync_viewport_commit( ) {
 		// render thread, between frames: the shader API commits viewports on
 		// this thread, so none is running through the patched bytes now.
-		const bool wanted = m_viewport_commit_address && viewport_scale_active( m_viewport_scale->value_float( ) );
+		const bool wanted = m_viewport_commit_address && viewport_scale_active( m_viewport_scale->GetFloat( ) );
 		if( wanted == m_viewport_commit.installed( ) )
 			return;
 
@@ -385,7 +385,7 @@ namespace p2sr {
 		if( !m_viewport_scale )
 			return false;
 
-		if( !viewport_scale_active( m_viewport_scale->value_float( ) ) )
+		if( !viewport_scale_active( m_viewport_scale->GetFloat( ) ) )
 			return false;
 
 		const LONG source_width  = view.m_source.right - view.m_source.left;
@@ -477,7 +477,7 @@ namespace p2sr {
 		// here: one comparison per frame, nothing created or copied.
 		final_pass_t pass{ };
 
-		if( !final_pass( m_windowed.load( std::memory_order_relaxed ), m_monitor_gamma->value_float( ),
+		if( !final_pass( m_windowed.load( std::memory_order_relaxed ), m_monitor_gamma->GetFloat( ),
 		                 m_intensity.load( std::memory_order_relaxed ), pass ) )
 			return false;
 
@@ -586,7 +586,7 @@ namespace p2sr {
 		// the default value is 1.0, so ordinary gameplay takes this inexpensive
 		// branch without querying COM surfaces on every SetViewport call, and
 		// the viewport reaches the device exactly as the game set it.
-		const float scale = std::clamp( instance->m_viewport_scale->value_float( ), 1.0f / 640.0f, 1.0f );
+		const float scale = std::clamp( instance->m_viewport_scale->GetFloat( ), 1.0f / 640.0f, 1.0f );
 		if( !viewport_scale_active( scale ) )
 			return next( device, viewport );
 

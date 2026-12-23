@@ -89,7 +89,7 @@ namespace p2sr {
 		IDirect3DDevice9*     m_device{ };
 		DisplayHooks*         m_display{ };
 		sdk::IMaterialSystem* m_material_system{ };
-		con_var_t*            m_force_user{ };
+		ConVar*               m_force_user{ };
 		const std::uint32_t*  m_local_slot_mask{ };
 		const std::uint32_t*  m_remote_players{ };
 		bool                  m_reuse_supported{ };

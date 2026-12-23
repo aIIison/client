@@ -37,8 +37,8 @@ namespace p2sr {
 		// cvars can't be read.
 		constexpr float default_move_speed{ 175.0f };
 
-		float normalised_move( float move, const con_var_t* speed ) noexcept {
-			const float maximum = speed && speed->value_float( ) > 0.0f ? speed->value_float( ) : default_move_speed;
+		float normalised_move( float move, const ConVar* speed ) noexcept {
+			const float maximum = speed && speed->GetFloat( ) > 0.0f ? speed->GetFloat( ) : default_move_speed;
 			const float value   = move / maximum;
 
 			return value > 1.0f ? 1.0f : value < -1.0f ? -1.0f : value;
@@ -362,7 +362,7 @@ namespace p2sr {
 		return !m_hooks_removed && m_commands.add( name, help, callback );
 	}
 
-	const con_var_t* EngineBridge::find_variable( const char* name ) const {
+	const ConVar* EngineBridge::find_variable( const char* name ) const {
 		return m_hooks_removed ? nullptr : m_commands.find_variable( name );
 	}
 
@@ -392,7 +392,7 @@ namespace p2sr {
 		    os::current_thread_id( ) != bridge->m_variable_thread )
 			return;
 
-		bridge->m_variable_listener( bridge->m_variable_context, con_var_t::of( variable ) );
+		bridge->m_variable_listener( bridge->m_variable_context, ConVar::of( variable ) );
 	}
 
 	bool EngineBridge::clear_cheats_flagged( ) {
@@ -401,10 +401,10 @@ namespace p2sr {
 
 		// at once, not queued: the match title's frame would mark the session
 		// again before a queued command ran.
-		if( m_cheats_flagged->value_integer( ) != 0 )
+		if( m_cheats_flagged->GetInt( ) != 0 )
 			m_engine_client->ExecuteClientCmd( "sv_cheats_flagged 0" );
 
-		return m_cheats_flagged->value_integer( ) == 0;
+		return m_cheats_flagged->GetInt( ) == 0;
 	}
 
 	const char* EngineBridge::console_variable( const char* name ) const {
@@ -413,8 +413,8 @@ namespace p2sr {
 			return nullptr;
 
 		// FindVar answers null for a command, whose fields aren't a value.
-		const auto* variable = static_cast< const con_var_t* >( cvar->FindVar( name ) );
-		return variable ? variable->value_text( ) : nullptr;
+		const auto* variable = static_cast< const ConVar* >( cvar->FindVar( name ) );
+		return variable ? variable->GetString( ) : nullptr;
 	}
 
 	bool EngineBridge::server_plugin( std::uintptr_t base ) noexcept {
@@ -460,13 +460,13 @@ namespace p2sr {
 	}
 
 	bool EngineBridge::challenge_mode( ) const noexcept {
-		return m_bonus_challenge && m_bonus_challenge->value_integer( ) != 0;
+		return m_bonus_challenge && m_bonus_challenge->GetInt( ) != 0;
 	}
 
 	// players are numbered 0 and 1 (events.h); on the server they are the
 	// entities in edicts 1 and 2.
 	sdk::CBasePlayer* EngineBridge::player_entity( std::int32_t number ) const noexcept {
-		const sdk::server_globals_t* globals = m_server_globals;
+		const sdk::CGlobalVars* globals = m_server_globals;
 		if( !globals || number < 0 || number > 1 || number + 1 > globals->maxClients )
 			return nullptr;
 
@@ -809,7 +809,7 @@ namespace p2sr {
 		// every player is the same class: found once, with the first one.
 		if( !m_tractor_beam.known( ) ) {
 			m_tractor_beam = field_offset( player->GetDataDescMap( ), "m_PortalLocal.m_hTractorBeam",
-			                               sdk::field_type_t::ehandle_type );
+			                               sdk::fieldtype_t::ehandle_type );
 			if( !m_tractor_beam.known( ) ) {
 				known = false;
 				m_events->set_available( event_t::crouch_fly, false );
@@ -948,11 +948,11 @@ namespace p2sr {
 		EngineBridge* bridge = m_instance;
 		if( bridge && !bridge->m_hooks_removed && map && bridge->m_challenge_map[ 0 ] &&
 		    std::strcmp( map, bridge->m_challenge_map ) == 0 ) {
-			con_var_t* variable = bridge->m_commands.find_variable( "sv_bonus_challenge" );
+			ConVar* variable = bridge->m_commands.find_variable( "sv_bonus_challenge" );
 			if( variable ) {
-				con_var_t* value = variable->m_parent ? variable->m_parent : variable;
-				value->m_integer = bridge->m_challenge_at_init ? 1 : 0;
-				value->m_float   = bridge->m_challenge_at_init ? 1.0f : 0.0f;
+				ConVar* value   = variable->m_pParent ? variable->m_pParent : variable;
+				value->m_nValue = bridge->m_challenge_at_init ? 1 : 0;
+				value->m_fValue = bridge->m_challenge_at_init ? 1.0f : 0.0f;
 			}
 		}
 
@@ -1005,15 +1005,15 @@ namespace p2sr {
 			return;
 
 		constexpr float hurried_speed{ 10.0f };
-		con_var_t*      value = m_timescale->m_parent ? m_timescale->m_parent : m_timescale;
+		ConVar*         value = m_timescale->m_pParent ? m_timescale->m_pParent : m_timescale;
 
 		if( on )
-			m_unhurried_speed = value->m_float;
+			m_unhurried_speed = value->m_fValue;
 
 		// one set meanwhile stays.
-		if( on || value->m_float == hurried_speed ) {
-			value->m_float   = on ? hurried_speed : m_unhurried_speed;
-			value->m_integer = static_cast< int >( value->m_float );
+		if( on || value->m_fValue == hurried_speed ) {
+			value->m_fValue = on ? hurried_speed : m_unhurried_speed;
+			value->m_nValue = static_cast< int >( value->m_fValue );
 		}
 
 		m_hurries = on;
@@ -1159,7 +1159,7 @@ namespace p2sr {
 		if( !m_material_system || m_hooks_removed )
 			return false;
 
-		const sdk::MaterialSystemConfig* config = m_material_system->GetCurrentConfigForVideoCard( );
+		const sdk::MaterialSystem_Config_t* config = m_material_system->GetCurrentConfigForVideoCard( );
 		return config && video_mode_from_config( *config, width, height, windowed, borderless );
 	}
 

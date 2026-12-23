@@ -49,7 +49,7 @@ namespace p2sr {
 	// the offset of the field called name in map or its base maps, when it has
 	// that type; -1 when there is none. a dotted name goes through the
 	// structures embedded in it: m_PortalLocal.m_hTractorBeam.
-	std::ptrdiff_t field_offset( const sdk::datamap_t* map, const char* name, sdk::field_type_t type ) noexcept;
+	std::ptrdiff_t field_offset( const sdk::datamap_t* map, const char* name, sdk::fieldtype_t type ) noexcept;
 
 	// appends entity, whose data map is map, to entities: its names, its
 	// collision box (turned by its yaw) when it has one of a sensible size,

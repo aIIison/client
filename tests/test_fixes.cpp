@@ -607,16 +607,16 @@ namespace p2sr::tests {
 		struct reference_buckets_t {
 			static constexpr std::uint16_t invalid = invalid_list_index;
 
-			std::vector< sort_id_node_t >       sort_ids = std::vector< sort_id_node_t >( 64 );
-			std::vector< surface_node_t >       surfaces = std::vector< surface_node_t >( 512 );
-			std::vector< material_sort_info_t > infos    = std::vector< material_sort_info_t >( 16 );
-			material_buckets_t                  buckets{ };
+			std::vector< sort_id_node_t >     sort_ids = std::vector< sort_id_node_t >( 64 );
+			std::vector< surface_node_t >     surfaces = std::vector< surface_node_t >( 512 );
+			std::vector< MaterialSortInfo_t > infos    = std::vector< MaterialSortInfo_t >( 16 );
+			CMaterialsBuckets                 buckets{ };
 
 			reference_buckets_t( ) {
-				init( buckets.m_used_sort_ids, sort_ids.data( ), static_cast< int >( sort_ids.size( ) ) );
+				init( buckets.m_UsedSortIDs, sort_ids.data( ), static_cast< int >( sort_ids.size( ) ) );
 				init( buckets.m_elements, surfaces.data( ), static_cast< int >( surfaces.size( ) ) );
 
-				for( material_sort_info_t& info : infos )
+				for( MaterialSortInfo_t& info : infos )
 					info = { -1, invalid, 0 };
 
 				buckets.m_sort_info      = infos.data( );
@@ -627,94 +627,94 @@ namespace p2sr::tests {
 			reference_buckets_t( const reference_buckets_t& other )
 			    : sort_ids( other.sort_ids ), surfaces( other.surfaces ), infos( other.infos ),
 			      buckets( other.buckets ) {
-				buckets.m_used_sort_ids.m_memory = reinterpret_cast< std::uint8_t* >( sort_ids.data( ) );
-				buckets.m_elements.m_memory      = reinterpret_cast< std::uint8_t* >( surfaces.data( ) );
-				buckets.m_sort_info              = infos.data( );
+				buckets.m_UsedSortIDs.m_pMemory = reinterpret_cast< std::uint8_t* >( sort_ids.data( ) );
+				buckets.m_elements.m_pMemory    = reinterpret_cast< std::uint8_t* >( surfaces.data( ) );
+				buckets.m_sort_info             = infos.data( );
 			}
 
 			template < typename node_t >
-			static void init( utl_linked_list_t& list, node_t* memory, int count ) {
+			static void init( CUtlLinkedList& list, node_t* memory, int count ) {
 				list                    = { };
-				list.m_memory           = reinterpret_cast< std::uint8_t* >( memory );
-				list.m_allocation_count = count;
-				list.m_head = list.m_tail = list.m_first_free = list.m_last_alloc = invalid;
+				list.m_pMemory          = reinterpret_cast< std::uint8_t* >( memory );
+				list.m_nAllocationCount = count;
+				list.m_Head = list.m_Tail = list.m_FirstFree = list.m_LastAlloc = invalid;
 			}
 
 			template < typename node_t >
-			static node_t& node( utl_linked_list_t& list, std::uint16_t index ) {
-				return reinterpret_cast< node_t* >( list.m_memory )[ index ];
+			static node_t& node( CUtlLinkedList& list, std::uint16_t index ) {
+				return reinterpret_cast< node_t* >( list.m_pMemory )[ index ];
 			}
 
 			template < typename node_t >
-			static std::uint16_t alloc( utl_linked_list_t& list, bool multilist ) {
+			static std::uint16_t alloc( CUtlLinkedList& list, bool multilist ) {
 				std::uint16_t element;
 
-				if( list.m_first_free == invalid ) {
-					element = list.m_last_alloc == invalid ? 0 : static_cast< std::uint16_t >( list.m_last_alloc + 1 );
-					list.m_last_alloc = element;
-					++list.m_num_allocated;
+				if( list.m_FirstFree == invalid ) {
+					element = list.m_LastAlloc == invalid ? 0 : static_cast< std::uint16_t >( list.m_LastAlloc + 1 );
+					list.m_LastAlloc = element;
+					++list.m_NumAlloced;
 				}
 				else {
-					element           = list.m_first_free;
-					list.m_first_free = node< node_t >( list, element ).m_next;
+					element          = list.m_FirstFree;
+					list.m_FirstFree = node< node_t >( list, element ).m_Next;
 				}
 
-				node< node_t >( list, element ).m_next     = multilist ? invalid : element;
-				node< node_t >( list, element ).m_previous = multilist ? invalid : element;
+				node< node_t >( list, element ).m_Next     = multilist ? invalid : element;
+				node< node_t >( list, element ).m_Previous = multilist ? invalid : element;
 
 				return element;
 			}
 
 			template < typename node_t >
-			static void link_before( utl_linked_list_t& list, std::uint16_t before, std::uint16_t element ) {
+			static void link_before( CUtlLinkedList& list, std::uint16_t before, std::uint16_t element ) {
 				node_t& added = node< node_t >( list, element );
-				if( added.m_previous != element ) {
+				if( added.m_Previous != element ) {
 					// Unlink: a fresh multilist node counts as linked with invalid neighbors.
-					if( added.m_previous != invalid )
-						node< node_t >( list, added.m_previous ).m_next = added.m_next;
+					if( added.m_Previous != invalid )
+						node< node_t >( list, added.m_Previous ).m_Next = added.m_Next;
 					else
-						list.m_head = added.m_next;
+						list.m_Head = added.m_Next;
 
-					if( added.m_next != invalid )
-						node< node_t >( list, added.m_next ).m_previous = added.m_previous;
+					if( added.m_Next != invalid )
+						node< node_t >( list, added.m_Next ).m_Previous = added.m_Previous;
 					else
-						list.m_tail = added.m_previous;
+						list.m_Tail = added.m_Previous;
 
-					added.m_previous = added.m_next = element;
-					--list.m_element_count;
+					added.m_Previous = added.m_Next = element;
+					--list.m_ElementCount;
 				}
 
-				added.m_next = before;
+				added.m_Next = before;
 				std::uint16_t previous;
 
 				if( before == invalid ) {
-					previous    = list.m_tail;
-					list.m_tail = element;
+					previous    = list.m_Tail;
+					list.m_Tail = element;
 				}
 				else {
-					previous                                  = node< node_t >( list, before ).m_previous;
-					node< node_t >( list, before ).m_previous = element;
+					previous                                  = node< node_t >( list, before ).m_Previous;
+					node< node_t >( list, before ).m_Previous = element;
 				}
 
-				added.m_previous = previous;
+				added.m_Previous = previous;
 
 				if( previous == invalid )
-					list.m_head = element;
+					list.m_Head = element;
 				else
-					node< node_t >( list, previous ).m_next = element;
+					node< node_t >( list, previous ).m_Next = element;
 
-				++list.m_element_count;
+				++list.m_ElementCount;
 			}
 
 			void add_element( std::uint16_t sort_id, void* surface ) {
 				const std::uint16_t element   = alloc< surface_node_t >( buckets.m_elements, true );
-				surfaces[ element ].m_element = surface;
+				surfaces[ element ].m_Element = surface;
 
 				if( infos[ sort_id ].m_flush_count != buckets.m_flush_count ) {
 					infos[ sort_id ].m_flush_count = buckets.m_flush_count;
-					const std::uint16_t used       = alloc< sort_id_node_t >( buckets.m_used_sort_ids, false );
-					link_before< sort_id_node_t >( buckets.m_used_sort_ids, invalid, used );
-					sort_ids[ used ].m_element = sort_id;
+					const std::uint16_t used       = alloc< sort_id_node_t >( buckets.m_UsedSortIDs, false );
+					link_before< sort_id_node_t >( buckets.m_UsedSortIDs, invalid, used );
+					sort_ids[ used ].m_Element = sort_id;
 				}
 				else {
 					link_before< surface_node_t >( buckets.m_elements, infos[ sort_id ].m_head, element );
@@ -724,43 +724,43 @@ namespace p2sr::tests {
 			}
 
 			bool valid_surface( std::uint16_t index ) const {
-				const utl_linked_list_t& list = buckets.m_elements;
-				return list.m_last_alloc != invalid && index <= list.m_last_alloc &&
-				       ( surfaces[ index ].m_previous != index || surfaces[ index ].m_next == index );
+				const CUtlLinkedList& list = buckets.m_elements;
+				return list.m_LastAlloc != invalid && index <= list.m_LastAlloc &&
+				       ( surfaces[ index ].m_Previous != index || surfaces[ index ].m_Next == index );
 			}
 
 			// the stock multilist RemoveAll: scan every slot ever allocated.
 			void remove_all_surfaces( ) {
-				utl_linked_list_t& list = buckets.m_elements;
-				if( list.m_last_alloc == invalid )
+				CUtlLinkedList& list = buckets.m_elements;
+				if( list.m_LastAlloc == invalid )
 					return;
 
 				for( std::uint16_t index = 0;; ++index ) {
 					if( valid_surface( index ) ) {
-						surfaces[ index ].m_previous = index;
-						surfaces[ index ].m_next     = list.m_first_free;
-						list.m_first_free            = index;
+						surfaces[ index ].m_Previous = index;
+						surfaces[ index ].m_Next     = list.m_FirstFree;
+						list.m_FirstFree             = index;
 					}
 
-					if( index == list.m_last_alloc )
+					if( index == list.m_LastAlloc )
 						break;
 				}
 
-				list.m_head = list.m_tail = invalid;
-				list.m_element_count      = 0;
+				list.m_Head = list.m_Tail = invalid;
+				list.m_ElementCount       = 0;
 			}
 
 			void remove_all_sort_ids( ) {
-				utl_linked_list_t& list = buckets.m_used_sort_ids;
-				for( std::uint16_t index = list.m_head; index != invalid; ) {
-					const std::uint16_t next = sort_ids[ index ].m_next;
-					sort_ids[ index ].m_next = list.m_first_free;
-					list.m_first_free        = index;
+				CUtlLinkedList& list = buckets.m_UsedSortIDs;
+				for( std::uint16_t index = list.m_Head; index != invalid; ) {
+					const std::uint16_t next = sort_ids[ index ].m_Next;
+					sort_ids[ index ].m_Next = list.m_FirstFree;
+					list.m_FirstFree         = index;
 					index                    = next;
 				}
 
-				list.m_head = list.m_tail = invalid;
-				list.m_element_count      = 0;
+				list.m_Head = list.m_Tail = invalid;
+				list.m_ElementCount       = 0;
 			}
 
 			void flush( bool used_only ) {
@@ -776,14 +776,14 @@ namespace p2sr::tests {
 			std::vector< std::vector< void* > > draw_lists( ) {
 				std::vector< std::vector< void* > > out;
 
-				for( std::uint16_t used = buckets.m_used_sort_ids.m_head; used != invalid;
-				     used               = sort_ids[ used ].m_next ) {
+				for( std::uint16_t used = buckets.m_UsedSortIDs.m_Head; used != invalid;
+				     used               = sort_ids[ used ].m_Next ) {
 					std::vector< void* > list{
-					    reinterpret_cast< void* >( static_cast< std::uintptr_t >( sort_ids[ used ].m_element ) ) };
+					    reinterpret_cast< void* >( static_cast< std::uintptr_t >( sort_ids[ used ].m_Element ) ) };
 
-					for( std::uint16_t element = infos[ sort_ids[ used ].m_element ].m_head; element != invalid;
-					     element               = surfaces[ element ].m_next )
-                        list.push_back( surfaces[ element ].m_element );
+					for( std::uint16_t element = infos[ sort_ids[ used ].m_Element ].m_head; element != invalid;
+					     element               = surfaces[ element ].m_Next )
+                        list.push_back( surfaces[ element ].m_Element );
 
 					out.push_back( list );
 				}
@@ -1049,13 +1049,13 @@ namespace p2sr::tests {
 				}
 
 				// both must release every element and leave identical list headers.
-				const utl_linked_list_t& a = stock.buckets.m_elements;
-				const utl_linked_list_t& b = fast.buckets.m_elements;
-				if( a.m_head != b.m_head || a.m_tail != b.m_tail || a.m_element_count != b.m_element_count ||
-				    a.m_last_alloc != b.m_last_alloc || stock.buckets.m_flush_count != fast.buckets.m_flush_count )
+				const CUtlLinkedList& a = stock.buckets.m_elements;
+				const CUtlLinkedList& b = fast.buckets.m_elements;
+				if( a.m_Head != b.m_Head || a.m_Tail != b.m_Tail || a.m_ElementCount != b.m_ElementCount ||
+				    a.m_LastAlloc != b.m_LastAlloc || stock.buckets.m_flush_count != fast.buckets.m_flush_count )
 					return false;
 
-				for( std::uint16_t index = 0; a.m_last_alloc != reference_buckets_t::invalid && index <= a.m_last_alloc;
+				for( std::uint16_t index = 0; a.m_LastAlloc != reference_buckets_t::invalid && index <= a.m_LastAlloc;
 				     ++index ) {
 					if( stock.valid_surface( index ) || fast.valid_surface( index ) )
 						return false;
@@ -1063,14 +1063,14 @@ namespace p2sr::tests {
 
 				std::size_t free_count = 0;
 
-				for( std::uint16_t index = b.m_first_free; index != reference_buckets_t::invalid;
-				     index               = fast.surfaces[ index ].m_next ) {
+				for( std::uint16_t index = b.m_FirstFree; index != reference_buckets_t::invalid;
+				     index               = fast.surfaces[ index ].m_Next ) {
 					if( ++free_count > fast.surfaces.size( ) )
 						return false;
 				}
 
-				if( a.m_last_alloc != reference_buckets_t::invalid &&
-				    free_count != static_cast< std::size_t >( a.m_last_alloc ) + 1u )
+				if( a.m_LastAlloc != reference_buckets_t::invalid &&
+				    free_count != static_cast< std::size_t >( a.m_LastAlloc ) + 1u )
 					return false;
 			}
 

@@ -279,7 +279,7 @@ namespace p2sr {
 			// what the Vulkan presents use, through the client's layer.
 			const VulkanLayer& layer        = vulkan_layer( );
 			const bool         window_vsync = asked.m_windowed && client.game( ).m_mat_vsync &&
-			                          client.game( ).m_mat_vsync->value_integer( ) != 0;
+			                          client.game( ).m_mat_vsync->GetInt( ) != 0;
 			if( layer.display_problem( ) && !layer.loaded( ) )
 				std::snprintf( presented, sizeof( presented ), "%s", layer.problem( ) );
 			else

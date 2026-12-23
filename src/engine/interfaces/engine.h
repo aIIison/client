@@ -401,8 +401,8 @@ namespace p2sr::sdk {
 		// colors, which it empties first and grows with the engine's
 		// allocator (docs/re/paint.md). nothing without a paint map.
 		void SphereTracePaintSurface( const void* model, const vector_t& position, const vector_t& normal, float radius,
-		                              utl_vector_t< std::uint8_t >& colors ) {
-			call_virtual< void, const void*, const vector_t&, const vector_t&, float, utl_vector_t< std::uint8_t >& >(
+		                              CUtlVector< std::uint8_t >& colors ) {
+			call_virtual< void, const void*, const vector_t&, const vector_t&, float, CUtlVector< std::uint8_t >& >(
 			    this, game::portal2_engine_signatures( ).engine_server_sphere_trace_paint_surface_slot, model, position,
 			    normal, radius, colors );
 		}

@@ -32,7 +32,7 @@ namespace p2sr {
 
 	bool LoadUncap::install( ConsoleCommandRegistry& commands, sdk::IVEngineClient* engine_client ) {
 		remove( );
-		con_var_t* fps_max = commands.find_variable( "fps_max" );
+		ConVar* fps_max = commands.find_variable( "fps_max" );
 		if( !fps_max || !engine_client )
 			return false;
 
@@ -72,7 +72,7 @@ namespace p2sr {
 	}
 
 	void LoadUncap::lift( ) noexcept {
-		if( !m_value.lift( m_fps_max->value_text( ), m_fps_max->value_float( ) ) )
+		if( !m_value.lift( m_fps_max->GetString( ), m_fps_max->GetFloat( ) ) )
 			return;
 
 		set_fps_max( "0" );
@@ -83,7 +83,7 @@ namespace p2sr {
 		if( !m_fps_max )
 			return;
 
-		if( const char* value = m_value.restore( m_fps_max->value_float( ) ) )
+		if( const char* value = m_value.restore( m_fps_max->GetFloat( ) ) )
 			set_fps_max( value );
 	}
 
