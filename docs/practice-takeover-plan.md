@@ -18,7 +18,7 @@ the board), as the ghost does. There is no second run to choose.
 **Rules.** Instant restarts and takeover move the player, so they are practice only, like `savestates` and
 `recorded_partner` (`docs/verification.md`, "Practice"). An attempt with either never counts: `Timer::counts`
 (`src/features/run/timer.h`) is false in Practice, and `LeaderboardGuard` (`src/frontend/`) then stops the game's own
-upload. No new guard is needed. The route line is open question 1.
+upload. No new guard is needed. The route line is practice only too (Decided, 1).
 
 ## What exists and is reused
 
@@ -45,7 +45,7 @@ upload. No new guard is needed. The route line is open question 1.
 - **Session settings > Savestates & bookmarks > Instant restart**, on by default. The row is there because the state
   costs memory. Without instant savestates it says what they need, as the savestate controls do.
 - **A real restart** stays available: **Restart** in the pause menu loads the level again (its note says so), and
-  Controls > Practice gets a **Reload level** bind (`p2sr_restart full`). Open question 2.
+  Controls > Practice gets a **Reload level** bind (`p2sr_restart full`).
 - The state isn't one of the nine slots, so no key or row can overwrite or load it.
 
 Today a challenge mode restart takes 0.6 to 0.7 s with the client's faster loads (`docs/performance.md`). A savestate
@@ -126,7 +126,7 @@ nowhere**; issue 2 measures it, as it lengthens each load of a level.
   at 0 the player has control. No sound in the first version.
 - **After it** the HUD's timer, splits and delta go on against the run. The gap is 0 at the handover, so the delta is
   what the player won or lost from that point. The line shows the tries and the best gap for the point.
-- While a takeover is on, **Restart** and auto-restart retry from the point (open question 3). It ends with the button,
+- While a takeover is on, **Restart** and auto-restart retry from the point. It ends with the button,
   a map change, or leaving Practice.
 - A run without a demo says so in the section's note. A PB has one when it was recorded (`feature_auto_demos`); the
   index keeps PB demos for ever (`demos::to_prune`).
@@ -253,15 +253,11 @@ robot with the partner on its run (hidden run). **Cubes in single player** get a
 
 **Left out**, as nobody asked: a library of runs and setups, handover sounds, marks for portals and shots.
 
-## Open questions for the maintainer
+## Decided
 
-1. **May the route line be used in Run mode?** The written rules don't settle it. The ghost is allowed because the rules
-   allow SAR's `ghost_*`; the trigger view is practice only, as drawing like SAR's `sar_hud_trace` is banned. Viewsnaps,
-   allowed as stock commands, say nothing about drawing. A line ahead of the player shows more than a ghost.
-   **Recommended: practice only**, and ask the moderators if runners want it.
-2. **What does Restart in the pause menu do with instant restarts on?** **Recommended: a real restart**, so everyone
-   finds one without a bind. The key stays instant.
-3. **What does the restart key do during a takeover?** **Recommended: retry from the point**, as the hand knows that
-   key; the pause menu's Restart goes back to the level's start.
-4. **Instant restarts on by default** in a game with instant savestates? **Recommended: yes.** The player chose instant
-   savestates for that game, and the 350 MB are only used when free.
+The maintainer settled these on 2026-12-23 (`docs/decisions.md`):
+1. **The route line is practice only.** The written rules don't settle it, and a line ahead of the player shows more than
+   a ghost does. If runners want it in Run mode, the moderators are asked first.
+2. **Restart in the pause menu is a real restart**, so everyone finds one without a bind. The key stays instant.
+3. **The restart key retries from the point during a takeover.** The pause menu's Restart goes back to the level's start.
+4. **Instant restarts are on by default** in a game with instant savestates. The memory is only used when it is free.

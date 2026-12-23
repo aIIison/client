@@ -24,6 +24,15 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-23 · maintainer · Instant restarts, takeover and the route line
+**Decision:** three features known from p2-practice are built, in a refined form, after the code clean-up. With instant
+savestates on, a restart loads a savestate of the level's very start, which the player can't overwrite; it is on by
+default. A player can take over a run from an automatic point or any moment, after a countdown. A line in the world shows
+the run's path, without other marks. The line is practice only. Restart in the pause menu stays a real restart. During
+a takeover the restart key goes back to the takeover's point.
+**Means:** `docs/practice-takeover-plan.md` has the design and the eight issues. p2-practice stays a reference for
+behaviour only, as before.
+
 ### 2026-12-23 · maintainer · Everything in `src` may be rewritten, shared constants exist once
 **Decision:** all of `src`, code taken from p2boost and the contract headers included, may be rewritten in the
 readable style as long as it works the same. Constants such as pi are defined once and shared.
