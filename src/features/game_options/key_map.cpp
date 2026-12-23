@@ -5,6 +5,7 @@
 #include "game_options_model.h"
 #include "run/rules.h"
 #include "settings/settings_keys.h"
+#include "text.h"
 
 #include <algorithm>
 #include <cstring>
@@ -451,7 +452,23 @@ namespace p2sr::game_options {
 		return keys;
 	}
 
-	std::vector< map_action_t > KeyMap::actions( map_place_t place, map_filter_t filter ) const {
+	namespace {
+		// by its name, or by the whole name of a key it is on.
+		bool found_by( const map_action_t& action, const char* query ) {
+			if( contains_without_case( action.m_name.m_label.c_str( ), query ) )
+				return true;
+
+			for( const std::int32_t code : action.m_keys ) {
+				const char* const name = settings::key_display_name( code );
+				if( name && equal_without_case( name, query ) )
+					return true;
+			}
+
+			return false;
+		}
+	}
+
+	std::vector< map_action_t > KeyMap::actions( map_place_t place, map_filter_t filter, const char* query ) const {
 		std::vector< map_action_t > actions;
 
 		for( const GameOptionsModel::key_command_t& row : m_model.key_commands( ) ) {
@@ -474,7 +491,7 @@ namespace p2sr::game_options {
 			                    ( filter == map_filter_t::no_key && found.m_keys.empty( ) ) ||
 			                    ( filter == map_filter_t::used_twice && found.m_keys.size( ) > 1 );
 
-			if( wanted )
+			if( wanted && found_by( found, query ) )
 				actions.push_back( std::move( found ) );
 		}
 

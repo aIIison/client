@@ -104,10 +104,7 @@ namespace p2sr::sandbox {
 	}
 
 	std::vector< custom_actions::step_row_t > SampleCustomActions::step_rows( ) {
-		game_options::GameOptionsModel& model = m_options.screen( ).model( );
-		model.refresh( );
-
-		return custom_actions::step_rows( m_config, model );
+		return custom_actions::step_rows( m_config, m_options.screen( ).model( ) );
 	}
 
 	std::string SampleCustomActions::key_labels( const char* command ) {
