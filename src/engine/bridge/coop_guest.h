@@ -1,6 +1,7 @@
 #pragma once
 
 #include "abi.h"
+#include "bridge_types.h"
 #include "console_commands.h"
 #include "coop_logic.h"
 #include "events.h"
@@ -119,7 +120,7 @@ namespace p2sr {
 
 		// the end flags newly touched, as events. touched is what is known of them, the player's own first.
 		// true when both are in with this: the game ended the run.
-		bool report_flags( const void* player, std::int32_t tick, bool ( &touched )[ 2 ] );
+		bool report_flags( const void* player, std::int32_t tick, player_flags_t& touched );
 
 		// p2sr_debug_client_player: a split-screen slot read the way a guest reads its own player; -1 for none.
 		std::int32_t view_slot( ) const noexcept {

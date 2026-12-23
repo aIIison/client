@@ -1,5 +1,6 @@
 #include "console.h"
 #include "coop_logic.h"
+#include "debug_commands.h"
 #include "engine_bridge.h"
 #include "engine_signatures.h"
 #include "maths.h"
@@ -134,10 +135,10 @@ namespace p2sr {
 		}
 	}
 
-	void EngineBridge::print_entity_field( std::int32_t index, const char* wanted, const char* class_name,
-	                                       const char* field ) {
+	void DebugCommands::print_entity_field( std::int32_t index, const char* wanted, const char* class_name,
+	                                        const char* field ) {
 		std::int64_t value = 0;
-		if( server_entity_field( index, field, value ) )
+		if( m_bridge.server_entity_field( index, field, value ) )
 			console_print( "[p2sr] p2sr_debug_entity_field: %s (%d, %s) %s = %lld\n", wanted, index, class_name, field,
 			               static_cast< long long >( value ) );
 		else
@@ -147,9 +148,9 @@ namespace p2sr {
 
 	// prints one field of a server entity through server_entity_field: the
 	// entity at an index, or every one whose name or class matches.
-	void P2SR_CDECL EngineBridge::DebugEntityFieldCommand( const sdk::CCommand& command ) {
-		EngineBridge* bridge = m_instance;
-		if( !bridge || !bridge->development_allowed( "p2sr_debug_entity_field" ) )
+	void P2SR_CDECL DebugCommands::EntityFieldCommand( const sdk::CCommand& command ) {
+		EngineBridge* bridge = EngineBridge::m_instance;
+		if( !bridge || !bridge->m_debug.allowed( "p2sr_debug_entity_field" ) )
 			return;
 
 		if( command.ArgC( ) != 3 ) {
@@ -163,7 +164,7 @@ namespace p2sr {
 		std::int32_t    index{ };
 		if( whole_number( wanted, index ) ) {
 			const bool there = bridge->server_entity( index, entity );
-			bridge->print_entity_field( index, wanted, there ? entity.m_class : "no entity", field );
+			bridge->m_debug.print_entity_field( index, wanted, there ? entity.m_class : "no entity", field );
 
 			return;
 		}
@@ -180,7 +181,7 @@ namespace p2sr {
 			if( !named && std::strcmp( entity.m_class, wanted ) != 0 )
 				continue;
 
-			bridge->print_entity_field( at, wanted, entity.m_class, field );
+			bridge->m_debug.print_entity_field( at, wanted, entity.m_class, field );
 			found = true;
 		}
 
@@ -188,9 +189,9 @@ namespace p2sr {
 			console_print( "[p2sr] p2sr_debug_entity_field: no entity %s\n", wanted );
 	}
 
-	void EngineBridge::print_paint( const char* what, const vector_t& place ) {
+	void DebugCommands::print_paint( const char* what, const vector_t& place ) {
 		std::int32_t power{ };
-		if( paint_at( place, power ) )
+		if( m_bridge.paint_at( place, power ) )
 			console_print( "[p2sr] p2sr_debug_paint: %s at %.1f %.1f %.1f: power %d\n", what, place.m_x, place.m_y,
 			               place.m_z, power );
 		else
@@ -199,13 +200,13 @@ namespace p2sr {
 	}
 
 	// the gel paint_at reads at a place, or under each player.
-	void P2SR_CDECL EngineBridge::DebugPaintCommand( const sdk::CCommand& command ) {
-		EngineBridge* bridge = m_instance;
-		if( !bridge || !bridge->development_allowed( "p2sr_debug_paint" ) )
+	void P2SR_CDECL DebugCommands::PaintCommand( const sdk::CCommand& command ) {
+		EngineBridge* bridge = EngineBridge::m_instance;
+		if( !bridge || !bridge->m_debug.allowed( "p2sr_debug_paint" ) )
 			return;
 
 		if( command.ArgC( ) == 4 ) {
-			bridge->print_paint( "place", place_argument( command, 1 ) );
+			bridge->m_debug.print_paint( "place", place_argument( command, 1 ) );
 			return;
 		}
 
@@ -217,22 +218,22 @@ namespace p2sr {
 		for( std::int32_t index = 1; index <= 2; ++index ) {
 			server_entity_t player{ };
 			if( bridge->server_entity( index, player ) )
-				bridge->print_paint( index == 1 ? "player 1" : "player 2", player.m_position );
+				bridge->m_debug.print_paint( index == 1 ? "player 1" : "player 2", player.m_position );
 		}
 	}
 
-	std::size_t EngineBridge::entities_of( const char* wanted, std::int32_t* out, std::size_t limit ) const {
+	std::size_t DebugCommands::entities_of( const char* wanted, std::int32_t* out, std::size_t limit ) const {
 		std::int32_t index{ };
 		if( whole_number( wanted, index ) ) {
 			out[ 0 ] = index;
 			return 1;
 		}
 
-		const sdk::CGlobalVars* globals = m_server_globals;
+		const sdk::CGlobalVars* globals = m_bridge.m_server_globals;
 		std::size_t             count   = 0;
 		for( std::int32_t at = 0; globals && at < globals->maxEntities && count < limit; ++at ) {
 			server_entity_t entity{ };
-			if( server_entity( at, entity ) && std::strcmp( entity.m_class, wanted ) == 0 )
+			if( m_bridge.server_entity( at, entity ) && std::strcmp( entity.m_class, wanted ) == 0 )
 				out[ count++ ] = at;
 		}
 
@@ -241,9 +242,9 @@ namespace p2sr {
 
 	// what a standing player's box meets between two places, and whether the
 	// robots collide.
-	void P2SR_CDECL EngineBridge::DebugSweepCommand( const sdk::CCommand& command ) {
-		EngineBridge* bridge = m_instance;
-		if( !bridge || !bridge->development_allowed( "p2sr_debug_sweep" ) )
+	void P2SR_CDECL DebugCommands::SweepCommand( const sdk::CCommand& command ) {
+		EngineBridge* bridge = EngineBridge::m_instance;
+		if( !bridge || !bridge->m_debug.allowed( "p2sr_debug_sweep" ) )
 			return;
 
 		console_print( "[p2sr] p2sr_debug_sweep: players_collide %d\n", bridge->players_collide( ) ? 1 : 0 );
@@ -263,7 +264,7 @@ namespace p2sr {
 		// only: the index, or every entity of the class (none has no entity).
 		std::int32_t      listed[ 64 ]{ };
 		const char*       wanted  = command.Arg( 8 );
-		const std::size_t count   = only ? bridge->entities_of( wanted, listed, std::size( listed ) ) : 0;
+		const std::size_t count   = only ? bridge->m_debug.entities_of( wanted, listed, std::size( listed ) ) : 0;
 		std::int32_t      skipped = -1;
 		if( skip )
 			whole_number( wanted, skipped );
@@ -286,13 +287,13 @@ namespace p2sr {
 		    static_cast< double >( met.m_fraction ), met.m_entity, hit ? entity.m_class : "none" );
 	}
 
-	bool EngineBridge::development_allowed( const char* command ) const {
-		return !m_development_gate || m_development_gate( m_development_gate_context, command );
+	bool DebugCommands::allowed( const char* command ) const {
+		return !m_gate || m_gate( m_gate_context, command );
 	}
 
-	void P2SR_CDECL EngineBridge::DebugTeleportCommand( const sdk::CCommand& command ) {
-		EngineBridge* bridge = m_instance;
-		if( !bridge || !bridge->development_allowed( "p2sr_debug_teleport" ) )
+	void P2SR_CDECL DebugCommands::TeleportCommand( const sdk::CCommand& command ) {
+		EngineBridge* bridge = EngineBridge::m_instance;
+		if( !bridge || !bridge->m_debug.allowed( "p2sr_debug_teleport" ) )
 			return;
 
 		if( !bridge->m_cheats || bridge->m_cheats->GetFloat( ) == 0.0f ) {
@@ -315,9 +316,9 @@ namespace p2sr {
 	// p2sr_debug_drive's source: forward at walking speed along the
 	// player's current view, from the first command it sees for ticks ticks;
 	// then it gives the player its own inputs back.
-	bool EngineBridge::DebugDriveSource( void* context, std::int32_t tick, player_command_t& command ) {
+	bool DebugCommands::DriveSource( void* context, std::int32_t tick, player_command_t& command ) {
 		auto* bridge = static_cast< EngineBridge* >( context );
-		auto& drive  = bridge->m_debug_drive;
+		auto& drive  = bridge->m_debug.m_drive;
 		if( drive.m_player < 0 )
 			return false;
 
@@ -341,8 +342,8 @@ namespace p2sr {
 
 	// prints where both players are on the server; with a player and a tick
 	// count, makes that player walk forward for that many ticks.
-	void P2SR_CDECL EngineBridge::DebugDriveCommand( const sdk::CCommand& command ) {
-		EngineBridge* bridge = m_instance;
+	void P2SR_CDECL DebugCommands::DriveCommand( const sdk::CCommand& command ) {
+		EngineBridge* bridge = EngineBridge::m_instance;
 		if( !bridge )
 			return;
 
@@ -355,7 +356,7 @@ namespace p2sr {
 			               static_cast< double >( player.m_position.m_z ) );
 		}
 
-		if( command.ArgC( ) == 1 || !bridge->development_allowed( "p2sr_debug_drive" ) )
+		if( command.ArgC( ) == 1 || !bridge->m_debug.allowed( "p2sr_debug_drive" ) )
 			return;
 
 		// driving one is a cheat.
@@ -371,19 +372,19 @@ namespace p2sr {
 
 		const std::int32_t player = std::atoi( command.Arg( 1 ) );
 		const std::int32_t ticks  = std::atoi( command.Arg( 2 ) );
-		if( ticks <= 0 || !bridge->set_command_source( player, &DebugDriveSource, bridge ) ) {
+		if( ticks <= 0 || !bridge->set_command_source( player, &DriveSource, bridge ) ) {
 			console_print( "[p2sr] p2sr_debug_drive: player %d can't be driven\n", player );
 			return;
 		}
 
-		bridge->m_debug_drive = { player, -1, ticks };
+		bridge->m_debug.m_drive = { player, -1, ticks };
 		console_print( "[p2sr] p2sr_debug_drive: driving player %d for %d ticks\n", player, ticks );
 	}
 
 	// a point 200 units along the view from the eye should land in the screen's
 	// centre, and the centre's ray should start near the eye.
-	void P2SR_CDECL EngineBridge::DebugProjectCommand( const sdk::CCommand& ) {
-		EngineBridge* bridge = m_instance;
+	void P2SR_CDECL DebugCommands::ProjectCommand( const sdk::CCommand& ) {
+		EngineBridge* bridge = EngineBridge::m_instance;
 		view_matrix_t matrix{ };
 		float         width  = 0;
 		float         height = 0;
@@ -419,37 +420,37 @@ namespace p2sr {
 	// p2sr_debug_draw: a zone-style box around the player, a line along their view and
 	// a label at its end in the world overlay's look, following the player every frame;
 	// again turns it off, which works in every mode.
-	void P2SR_CDECL EngineBridge::DebugDrawCommand( const sdk::CCommand& ) {
-		EngineBridge* bridge = m_instance;
-		if( !bridge || ( !bridge->m_debug_draw && !bridge->development_allowed( "p2sr_debug_draw" ) ) )
+	void P2SR_CDECL DebugCommands::DrawCommand( const sdk::CCommand& ) {
+		EngineBridge* bridge = EngineBridge::m_instance;
+		if( !bridge || ( !bridge->m_debug.m_draw && !bridge->m_debug.allowed( "p2sr_debug_draw" ) ) )
 			return;
 
-		bridge->m_debug_draw = !bridge->m_debug_draw;
-		if( !bridge->m_debug_draw )
+		bridge->m_debug.m_draw = !bridge->m_debug.m_draw;
+		if( !bridge->m_debug.m_draw )
 			bridge->m_world_draw.clear( draw_layer_t::debug );
 
-		console_print( "[p2sr] p2sr_debug_draw: %s%s\n", bridge->m_debug_draw ? "on" : "off",
+		console_print( "[p2sr] p2sr_debug_draw: %s%s\n", bridge->m_debug.m_draw ? "on" : "off",
 		               bridge->m_screen_lines ? "" : " (nothing draws: no UI)" );
 	}
 
-	void EngineBridge::debug_draw_frame( ) noexcept {
-		const player_state_t& player = m_game_state->m_player;
+	void DebugCommands::draw_frame( ) noexcept {
+		const player_state_t& player = m_bridge.m_game_state->m_player;
 		const vector_t        centre{ player.m_position.m_x, player.m_position.m_y, player.m_position.m_z + 36.0f };
 		const float           yaw = player.m_angles.m_y * radians_per_degree;
 		const vector_t        ahead{ centre.m_x + 150.0f * std::cos( yaw ), centre.m_y + 150.0f * std::sin( yaw ),
                               centre.m_z };
 
-		m_world_draw.clear( draw_layer_t::debug );
-		m_world_draw.add_box( draw_layer_t::debug, { centre, { 48.0f, 48.0f, 72.0f }, player.m_angles.m_y },
-		                      overlay::accent );
-		m_world_draw.add_line( draw_layer_t::debug, centre, ahead, overlay::text );
-		m_world_draw.add_label( draw_layer_t::debug, ahead, "P2SR 0123", overlay::mint );
+		m_bridge.m_world_draw.clear( draw_layer_t::debug );
+		m_bridge.m_world_draw.add_box( draw_layer_t::debug, { centre, { 48.0f, 48.0f, 72.0f }, player.m_angles.m_y },
+		                               overlay::accent );
+		m_bridge.m_world_draw.add_line( draw_layer_t::debug, centre, ahead, overlay::text );
+		m_bridge.m_world_draw.add_label( draw_layer_t::debug, ahead, "P2SR 0123", overlay::mint );
 	}
 
 	// one line per bound code, for comparing with the engine's own
 	// key_listboundkeys (tests/game/engine_options.cfg).
-	void P2SR_CDECL EngineBridge::DebugBindsCommand( const sdk::CCommand& ) {
-		EngineBridge* bridge = m_instance;
+	void P2SR_CDECL DebugCommands::BindsCommand( const sdk::CCommand& ) {
+		EngineBridge* bridge = EngineBridge::m_instance;
 		if( !bridge || !bridge->m_engine_client ) {
 			console_print( "[p2sr] p2sr_debug_binds: the engine client isn't there\n" );
 			return;
@@ -471,8 +472,8 @@ namespace p2sr {
 
 	// an alias's text as the client reads it from the game's list
 	// (tests/game/aliases.cfg).
-	void P2SR_CDECL EngineBridge::DebugAliasCommand( const sdk::CCommand& command ) {
-		EngineBridge* bridge = m_instance;
+	void P2SR_CDECL DebugCommands::AliasCommand( const sdk::CCommand& command ) {
+		EngineBridge* bridge = EngineBridge::m_instance;
 		const char*   value  = bridge && command.ArgC( ) == 2 ? bridge->alias_value( command.Arg( 1 ) ) : nullptr;
 		if( value )
 			console_print( "[p2sr] alias %s \"%s\"\n", command.Arg( 1 ), value );
@@ -480,8 +481,8 @@ namespace p2sr {
 			console_print( "[p2sr] p2sr_debug_alias: no such alias, or the alias list wasn't found (p2sr_status)\n" );
 	}
 
-	void P2SR_CDECL EngineBridge::DebugVideoModeCommand( const sdk::CCommand& ) {
-		EngineBridge* bridge = m_instance;
+	void P2SR_CDECL DebugCommands::VideoModeCommand( const sdk::CCommand& ) {
+		EngineBridge* bridge = EngineBridge::m_instance;
 		std::int32_t  width{ };
 		std::int32_t  height{ };
 		bool          windowed{ };
@@ -498,43 +499,43 @@ namespace p2sr {
 		console_print( "[p2sr] video mode %d x %d, %s\n", width, height, display );
 	}
 
-	void P2SR_CDECL EngineBridge::DebugEventsCommand( const sdk::CCommand& command ) {
-		EngineBridge* bridge = m_instance;
+	void P2SR_CDECL DebugCommands::EventsCommand( const sdk::CCommand& command ) {
+		EngineBridge* bridge = EngineBridge::m_instance;
 		if( !bridge )
 			return;
 
 		if( command.ArgC( ) < 2 ) {
 			console_print( "[p2sr] p2sr_debug_events is %d (0 off, 1 every event but frame, 2 also frame)\n",
-			               bridge->m_debug_events );
+			               bridge->m_debug.m_event_level );
 
 			return;
 		}
 
-		bridge->set_debug_events( std::atoi( command.Arg( 1 ) ) );
+		bridge->m_debug.set_events( std::atoi( command.Arg( 1 ) ) );
 	}
 
 	// p2sr_debug_pause_trace: what runs while the game is paused, one
 	// line per frame, so a stock and a client console pause can be compared
 	// tick for tick.
-	void P2SR_CDECL EngineBridge::DebugPauseTraceCommand( const sdk::CCommand& command ) {
-		EngineBridge* bridge = m_instance;
+	void P2SR_CDECL DebugCommands::PauseTraceCommand( const sdk::CCommand& command ) {
+		EngineBridge* bridge = EngineBridge::m_instance;
 		if( !bridge || !bridge->m_events )
 			return;
 
 		const bool on = command.ArgC( ) < 2 || std::atoi( command.Arg( 1 ) ) != 0;
-		if( on == bridge->m_pause_trace )
+		if( on == bridge->m_debug.m_pause_trace )
 			return;
 
-		bridge->m_pause_trace = on;
+		bridge->m_debug.m_pause_trace = on;
 
 		if( on )
-			bridge->m_events->add_listener< frame_event_t >( &pause_trace_frame, &bridge->m_pause_trace );
+			bridge->m_events->add_listener< frame_event_t >( &pause_trace_frame, &bridge->m_debug.m_pause_trace );
 		else
-			bridge->m_events->remove_listeners( &bridge->m_pause_trace );
+			bridge->m_events->remove_listeners( &bridge->m_debug.m_pause_trace );
 	}
 
-	void EngineBridge::pause_trace_frame( void*, const frame_event_t& event ) {
-		const EngineBridge* bridge = m_instance;
+	void DebugCommands::pause_trace_frame( void*, const frame_event_t& event ) {
+		const EngineBridge* bridge = EngineBridge::m_instance;
 		if( !bridge )
 			return;
 
@@ -560,107 +561,128 @@ namespace p2sr {
 		               static_cast< double >( state.m_player.m_velocity.m_z ) );
 	}
 
-	void EngineBridge::set_debug_events( int level ) {
-		level = std::clamp( level, 0, 2 );
-		if( !m_events || level == m_debug_events )
+	void DebugCommands::set_events( int level ) {
+		Events* const events = m_bridge.m_events;
+		level                = std::clamp( level, 0, 2 );
+		if( !events || level == m_event_level )
 			return;
 
 		// the listeners are added once and taken out together, by context.
-		m_events->remove_listeners( &m_debug_events );
-		m_debug_events = level;
+		events->remove_listeners( &m_event_level );
+		m_event_level = level;
 
 		if( !level )
 			return;
 
 		// every event but frame.
-		void* context = &m_debug_events;
-		m_events->add_listener< map_loaded_event_t >( &debug_listener< map_loaded_event_t >, context );
-		m_events->add_listener< level_start_event_t >( &debug_listener< level_start_event_t >, context );
-		m_events->add_listener< level_end_event_t >( &debug_listener< level_end_event_t >, context );
-		m_events->add_listener< cm_timer_start_event_t >( &debug_listener< cm_timer_start_event_t >, context );
-		m_events->add_listener< cm_timer_stop_event_t >( &debug_listener< cm_timer_stop_event_t >, context );
-		m_events->add_listener< player_spawn_event_t >( &debug_listener< player_spawn_event_t >, context );
-		m_events->add_listener< crouch_fly_event_t >( &debug_listener< crouch_fly_event_t >, context );
-		m_events->add_listener< restart_event_t >( &debug_listener< restart_event_t >, context );
-		m_events->add_listener< demo_start_event_t >( &debug_listener< demo_start_event_t >, context );
-		m_events->add_listener< demo_stop_event_t >( &debug_listener< demo_stop_event_t >, context );
-		m_events->add_listener< mode_changed_event_t >( &debug_listener< mode_changed_event_t >, context );
-		m_events->add_listener< entity_input_event_t >( &debug_listener< entity_input_event_t >, context );
-		m_events->add_listener< portal_placed_event_t >( &debug_listener< portal_placed_event_t >, context );
-		m_events->add_listener< cm_flags_event_t >( &debug_listener< cm_flags_event_t >, context );
-		m_events->add_listener< coop_level_resume_event_t >( &debug_listener< coop_level_resume_event_t >, context );
-		m_events->add_listener< coop_level_transition_event_t >( &debug_listener< coop_level_transition_event_t >,
-		                                                         context );
+		void* context = &m_event_level;
+		events->add_listener< map_loaded_event_t >( &debug_listener< map_loaded_event_t >, context );
+		events->add_listener< level_start_event_t >( &debug_listener< level_start_event_t >, context );
+		events->add_listener< level_end_event_t >( &debug_listener< level_end_event_t >, context );
+		events->add_listener< cm_timer_start_event_t >( &debug_listener< cm_timer_start_event_t >, context );
+		events->add_listener< cm_timer_stop_event_t >( &debug_listener< cm_timer_stop_event_t >, context );
+		events->add_listener< player_spawn_event_t >( &debug_listener< player_spawn_event_t >, context );
+		events->add_listener< crouch_fly_event_t >( &debug_listener< crouch_fly_event_t >, context );
+		events->add_listener< restart_event_t >( &debug_listener< restart_event_t >, context );
+		events->add_listener< demo_start_event_t >( &debug_listener< demo_start_event_t >, context );
+		events->add_listener< demo_stop_event_t >( &debug_listener< demo_stop_event_t >, context );
+		events->add_listener< mode_changed_event_t >( &debug_listener< mode_changed_event_t >, context );
+		events->add_listener< entity_input_event_t >( &debug_listener< entity_input_event_t >, context );
+		events->add_listener< portal_placed_event_t >( &debug_listener< portal_placed_event_t >, context );
+		events->add_listener< cm_flags_event_t >( &debug_listener< cm_flags_event_t >, context );
+		events->add_listener< coop_level_resume_event_t >( &debug_listener< coop_level_resume_event_t >, context );
+		events->add_listener< coop_level_transition_event_t >( &debug_listener< coop_level_transition_event_t >,
+		                                                       context );
 
 		if( level == 2 )
-			m_events->add_listener< frame_event_t >( &debug_listener< frame_event_t >, context );
+			events->add_listener< frame_event_t >( &debug_listener< frame_event_t >, context );
 	}
 
-	void EngineBridge::add_debug_commands( ) {
-		m_commands.add( "p2sr_debug_events",
-		                "Print game events to the console. 0 off, 1 every event but frame, 2 also frame.",
-		                &DebugEventsCommand );
-		m_commands.add( "p2sr_debug_pause_trace",
-		                "Print one line per frame with the pause, the server's and the client's tick and time, and the "
-		                "player (checks the console pause). 1 on, 0 off.",
-		                &DebugPauseTraceCommand );
-		m_commands.add( "p2sr_debug_draw",
-		                "Draw a box around the player, a line along the view and a label, following the player (again: "
-		                "off). Checks world drawing.",
-		                &DebugDrawCommand );
-		m_commands.add( "p2sr_debug_project",
-		                "Project a point in front of the player to the screen and cast the screen centre back (world "
-		                "drawing check).",
-		                &DebugProjectCommand );
-		m_commands.add( "p2sr_debug_binds",
-		                "Print every key binding the engine holds, by key code (checks the game options' binds).",
-		                &DebugBindsCommand );
-		m_commands.add( "p2sr_debug_alias",
-		                "Print what an alias runs, as the client reads the game's alias list: p2sr_debug_alias <name>.",
-		                &DebugAliasCommand );
-		m_commands.add( "p2sr_debug_entity_field",
-		                "Print a server entity's data map field as the recorded partner reads it: "
-		                "p2sr_debug_entity_field <index, name or class> <field> (every match).",
-		                &DebugEntityFieldCommand );
-		m_commands.add( "p2sr_debug_paint",
-		                "Print the gel the recorded partner reads under a place: p2sr_debug_paint [<x> <y> <z>] (none: "
-		                "under each player).",
-		                &DebugPaintCommand );
-		m_commands.add( "p2sr_debug_sweep",
-		                "Print whether the robots collide, and what a player's box meets between two places: "
-		                "p2sr_debug_sweep [<from x y z> <to x y z> [only <index, class or none> | skip <index>]].",
-		                &DebugSweepCommand );
-		m_commands.add( "p2sr_debug_video_mode",
-		                "Print the video mode the material system holds (checks the game options' display mode).",
-		                &DebugVideoModeCommand );
-		m_commands.add( "p2sr_debug_drive",
-		                "Print both players' server positions; p2sr_debug_drive <player> <ticks> makes one walk "
-		                "forward. Needs sv_cheats 1.",
-		                &DebugDriveCommand );
-		m_commands.add( "p2sr_debug_teleport",
-		                "Move the local player: p2sr_debug_teleport <x> <y> <z>. Needs sv_cheats 1, as setpos does.",
-		                &DebugTeleportCommand );
+	void DebugCommands::add( ) {
+		ConsoleCommandRegistry& commands = m_bridge.m_commands;
+
+		commands.add( "p2sr_debug_events",
+		              "Print game events to the console. 0 off, 1 every event but frame, 2 also frame.",
+		              &EventsCommand );
+		commands.add( "p2sr_debug_pause_trace",
+		              "Print one line per frame with the pause, the server's and the client's tick and time, and the "
+		              "player (checks the console pause). 1 on, 0 off.",
+		              &PauseTraceCommand );
+		commands.add( "p2sr_debug_draw",
+		              "Draw a box around the player, a line along the view and a label, following the player (again: "
+		              "off). Checks world drawing.",
+		              &DrawCommand );
+		commands.add( "p2sr_debug_project",
+		              "Project a point in front of the player to the screen and cast the screen centre back (world "
+		              "drawing check).",
+		              &ProjectCommand );
+		commands.add( "p2sr_debug_binds",
+		              "Print every key binding the engine holds, by key code (checks the game options' binds).",
+		              &BindsCommand );
+		commands.add( "p2sr_debug_alias",
+		              "Print what an alias runs, as the client reads the game's alias list: p2sr_debug_alias <name>.",
+		              &AliasCommand );
+		commands.add( "p2sr_debug_entity_field",
+		              "Print a server entity's data map field as the recorded partner reads it: "
+		              "p2sr_debug_entity_field <index, name or class> <field> (every match).",
+		              &EntityFieldCommand );
+		commands.add( "p2sr_debug_paint",
+		              "Print the gel the recorded partner reads under a place: p2sr_debug_paint [<x> <y> <z>] (none: "
+		              "under each player).",
+		              &PaintCommand );
+		commands.add( "p2sr_debug_sweep",
+		              "Print whether the robots collide, and what a player's box meets between two places: "
+		              "p2sr_debug_sweep [<from x y z> <to x y z> [only <index, class or none> | skip <index>]].",
+		              &SweepCommand );
+		commands.add( "p2sr_debug_video_mode",
+		              "Print the video mode the material system holds (checks the game options' display mode).",
+		              &VideoModeCommand );
+		commands.add( "p2sr_debug_drive",
+		              "Print both players' server positions; p2sr_debug_drive <player> <ticks> makes one walk "
+		              "forward. Needs sv_cheats 1.",
+		              &DriveCommand );
+		commands.add( "p2sr_debug_teleport",
+		              "Move the local player: p2sr_debug_teleport <x> <y> <z>. Needs sv_cheats 1, as setpos does.",
+		              &TeleportCommand );
 	}
 
-	void P2SR_CDECL EngineBridge::DebugCoopCommand( const sdk::CCommand& ) {
-		EngineBridge* bridge = m_instance;
+	void DebugCommands::add_coop( ) {
+		ConsoleCommandRegistry& commands = m_bridge.m_commands;
+
+		commands.add( "p2sr_debug_coop",
+		              "Print what the coop code sees: role, partner, the client's own statistics, the end node, the "
+		              "last ScoreboardTempUpdate and the connection.",
+		              &CoopCommand );
+		commands.add( "p2sr_debug_client_player",
+		              "Game tests: read the player of splitscreen slot <0|1> the way a coop guest does (client "
+		              "entity and button commands) instead of the server's; -1 turns it off.",
+		              &ClientPlayerCommand );
+	}
+
+	void DebugCommands::stop( ) {
+		m_drive = { };
+		set_events( 0 );
+	}
+
+	void P2SR_CDECL DebugCommands::CoopCommand( const sdk::CCommand& ) {
+		EngineBridge* bridge = EngineBridge::m_instance;
 		if( !bridge || !bridge->m_engine_client ) {
 			console_print( "[p2sr] p2sr_debug_coop: the engine client isn't there\n" );
 			return;
 		}
 
-		bridge->print_coop_sides( );
-		bridge->print_coop_end( );
+		bridge->m_debug.print_coop_sides( );
+		bridge->m_debug.print_coop_end( );
 	}
 
 	// who plays with whom, and the client's own view next to the server's, to
 	// compare in splitscreen.
-	void EngineBridge::print_coop_sides( ) {
-		console_print( "[p2sr] coop role %s, partner %s, protocol %d, splitscreen %d\n", coop_role_name( m_role ),
-		               coop_partner_name( m_coop.partner( ) ), m_coop.protocol( ),
-		               m_game_state->m_splitscreen ? 1 : 0 );
+	void DebugCommands::print_coop_sides( ) {
+		console_print( "[p2sr] coop role %s, partner %s, protocol %d, splitscreen %d\n",
+		               coop_role_name( m_bridge.m_role ), coop_partner_name( m_bridge.m_coop.partner( ) ),
+		               m_bridge.m_coop.protocol( ), m_bridge.m_game_state->m_splitscreen ? 1 : 0 );
 
-		const client_fields_t& fields = m_guest.fields( );
+		const client_fields_t& fields = m_bridge.m_guest.fields( );
 		console_print( "[p2sr] coop fields seconds %d portals %d team %d skin %d model %d portal origin %d secondary "
 		               "%d activated %d fired_by %d\n",
 		               fields.m_seconds_taken.offset( ), fields.m_portals_placed.offset( ), fields.m_team.offset( ),
@@ -668,39 +690,39 @@ namespace p2sr {
 		               fields.m_portal_secondary.offset( ), fields.m_portal_activated.offset( ),
 		               fields.m_portal_fired_by.offset( ) );
 
-		const void* player = m_guest.own_player( );
+		const void* player = m_bridge.m_guest.own_player( );
 		const bool  known  = fields.m_seconds_taken.known( ) && fields.m_portals_placed.known( );
 		if( player && known && fields.m_team.known( ) )
 			console_print( "[p2sr] coop client player %d seconds %.4f portals %d team %d tick %d\n",
-			               m_engine_client->GetLocalPlayer( ),
+			               m_bridge.m_engine_client->GetLocalPlayer( ),
 			               static_cast< double >( fields.m_seconds_taken.of( player ) ),
-			               fields.m_portals_placed.of( player ), fields.m_team.of( player ), current_tick( ) );
+			               fields.m_portals_placed.of( player ), fields.m_team.of( player ), m_bridge.current_tick( ) );
 
-		if( m_server_active )
-			console_print( "[p2sr] coop server seconds %.4f tick %d\n", static_cast< double >( seconds_taken( ) ),
-			               current_tick( ) );
+		if( m_bridge.m_server_active )
+			console_print( "[p2sr] coop server seconds %.4f tick %d\n",
+			               static_cast< double >( m_bridge.seconds_taken( ) ), m_bridge.current_tick( ) );
 	}
 
 	// what ends a level, and the connection.
-	void EngineBridge::print_coop_end( ) {
-		m_guest.print_end_node( );
-		console_print( "[p2sr] coop scoreboard portals %d centiseconds %d\n", m_scoreboard_portals,
-		               m_scoreboard_centiseconds );
+	void DebugCommands::print_coop_end( ) {
+		m_bridge.m_guest.print_end_node( );
+		console_print( "[p2sr] coop scoreboard portals %d centiseconds %d\n", m_bridge.m_scoreboard_portals,
+		               m_bridge.m_scoreboard_centiseconds );
 
 		// the connection the HUD shows, and both channels it may come
 		// from: the client's own and the server's to client 2.
-		const coop_connection_t connection = coop_connection( );
+		const coop_connection_t connection = m_bridge.coop_connection( );
 		console_print( "[p2sr] coop connection %s ping %.1f ms loss %.1f%% choke %.1f%%; client channel %s, server "
 		               "channel to client 2 %s\n",
 		               coop_link_name( connection.m_link ), static_cast< double >( connection.m_latency ) * 1000.0,
 		               static_cast< double >( connection.m_loss ) * 100.0,
 		               static_cast< double >( connection.m_choke ) * 100.0,
-		               m_engine_client->GetNetChannelInfo( ) ? "yes" : "no",
-		               m_engine_server && m_engine_server->GetPlayerNetInfo( 2 ) ? "yes" : "no" );
+		               m_bridge.m_engine_client->GetNetChannelInfo( ) ? "yes" : "no",
+		               m_bridge.m_engine_server && m_bridge.m_engine_server->GetPlayerNetInfo( 2 ) ? "yes" : "no" );
 	}
 
-	void P2SR_CDECL EngineBridge::DebugClientPlayerCommand( const sdk::CCommand& command ) {
-		EngineBridge* bridge = m_instance;
+	void P2SR_CDECL DebugCommands::ClientPlayerCommand( const sdk::CCommand& command ) {
+		EngineBridge* bridge = EngineBridge::m_instance;
 		if( !bridge )
 			return;
 
@@ -710,7 +732,7 @@ namespace p2sr {
 			bridge->m_guest.read_slot( -1 );
 		}
 		else if( text == "0" || text == "1" ) {
-			if( !bridge->development_allowed( "p2sr_debug_client_player" ) )
+			if( !bridge->m_debug.allowed( "p2sr_debug_client_player" ) )
 				return;
 
 			bridge->m_guest.read_slot( text[ 0 ] - '0' );
@@ -720,17 +742,17 @@ namespace p2sr {
 			return;
 		}
 
-		bridge->print_client_player( );
+		bridge->m_debug.print_client_player( );
 	}
 
-	void EngineBridge::print_client_player( ) const {
-		const client_fields_t& fields  = m_guest.fields( );
-		const player_state_t&  player  = m_game_state->m_player;
-		const player_state_t&  partner = m_game_state->m_partner;
+	void DebugCommands::print_client_player( ) const {
+		const client_fields_t& fields  = m_bridge.m_guest.fields( );
+		const player_state_t&  player  = m_bridge.m_game_state->m_player;
+		const player_state_t&  partner = m_bridge.m_game_state->m_partner;
 		console_print( "[p2sr] client player: slot %d, fields origin %d other %d velocity %d flags %d, buttons %s; ",
-		               m_guest.view_slot( ), fields.m_local_origin.offset( ), fields.m_other_origin.offset( ),
+		               m_bridge.m_guest.view_slot( ), fields.m_local_origin.offset( ), fields.m_other_origin.offset( ),
 		               fields.m_velocity.offset( ), fields.m_flags.offset( ),
-		               m_guest.buttons_wrapped( ) ? "wrapped" : "not wrapped" );
+		               m_bridge.m_guest.buttons_wrapped( ) ? "wrapped" : "not wrapped" );
 
 		char place[ 64 ];
 		char velocity[ 64 ];
@@ -740,8 +762,8 @@ namespace p2sr {
 		               player.m_buttons, player.m_buttons_seen );
 		console_print( "partner known %d at %s\n", partner.m_known ? 1 : 0, vector_text( partner.m_position, place ) );
 
-		if( m_server_active ) {
-			const player_state_t& server = m_server_players[ m_guest.view_slot( ) == 1 ? 1 : 0 ];
+		if( m_bridge.m_server_active ) {
+			const player_state_t& server = m_bridge.m_server_players[ m_bridge.m_guest.view_slot( ) == 1 ? 1 : 0 ];
 			console_print( "[p2sr] server player: known %d at %s velocity %s\n", server.m_known ? 1 : 0,
 			               vector_text( server.m_position, place ), vector_text( server.m_velocity, velocity ) );
 		}

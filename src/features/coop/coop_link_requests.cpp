@@ -272,15 +272,13 @@ namespace p2sr::coop {
 		}
 
 		// the first value belongs to an older connection: note it, never act on it.
-		const char* value = m_sources.m_partner_setting( m_sources.m_context, restart_setting );
 		if( !m_restart_known ) {
-			m_restart_known = true;
-			copy_text( m_restart_seen, value ? value : "" );
-
+			note_restart( );
 			return;
 		}
 
 		// is there a new request?
+		const char* value = m_sources.m_partner_setting( m_sources.m_context, restart_setting );
 		if( !value || !value[ 0 ] || std::strcmp( value, m_restart_seen ) == 0 )
 			return;
 
@@ -288,6 +286,13 @@ namespace p2sr::coop {
 		copy_text( m_restart_seen, value );
 		if( request_id( value ) )
 			answer_restart( value );
+	}
+
+	// what the guest's setting has now is an old request.
+	void Link::note_restart( ) {
+		const char* value = m_sources.m_partner_setting( m_sources.m_context, restart_setting );
+		copy_text( m_restart_seen, value ? value : "" );
+		m_restart_known = true;
 	}
 
 	// restarts as the guest asked, and tells it how that went.

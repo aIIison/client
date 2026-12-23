@@ -50,14 +50,7 @@ namespace p2sr {
 			add_problem(
 			    "coop: the guest's request command couldn't be added; a P2SR guest's bookmarks don't load here" );
 
-		m_commands.add( "p2sr_debug_coop",
-		                "Print what the coop code sees: role, partner, the client's own statistics, the end node, the "
-		                "last ScoreboardTempUpdate and the connection.",
-		                &DebugCoopCommand );
-		m_commands.add( "p2sr_debug_client_player",
-		                "Game tests: read the player of splitscreen slot <0|1> the way a coop guest does (client "
-		                "entity and button commands) instead of the server's; -1 turns it off.",
-		                &DebugClientPlayerCommand );
+		m_debug.add_coop( );
 
 		if( !hello || !sync )
 			add_problem( "coop: the console couldn't be reached; a P2SR host takes this client for stock" );

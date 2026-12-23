@@ -54,6 +54,7 @@ namespace p2sr {
 
 		// instant savestates, and what comes back with one besides the game.
 		sources.m_instant         = tools_part_callback< &ToolsPart::request_savestate >;
+		sources.m_drop_instant    = tools_part_callback< &ToolsPart::drop_savestate >;
 		sources.m_instant_problem = tools_part_callback< &ToolsPart::instant_problem >;
 		sources.m_timer           = &m_client->run( ).m_timer;
 		sources.m_triggers        = &m_triggers;
@@ -123,6 +124,10 @@ namespace p2sr {
 		return true;
 	}
 
+	void ToolsPart::drop_savestate( const char* why ) {
+		m_client->game( ).m_engine.drop_savestate( why );
+	}
+
 	void ToolsPart::savestate_done( const savestate_done_t& result ) {
 		Fixes&            fixes  = m_client->game( ).m_fixes;
 		CoopPart&         coop   = m_client->coop( );
@@ -136,6 +141,7 @@ namespace p2sr {
 		if( loaded && result.m_ok ) {
 			fixes.invalidate_render_caches( );
 			m_client->settings( ).put_options_back( );
+			coop.m_host_swap.savestate_loaded( );
 		}
 
 		// the load let go of every held button, the partner view's too.

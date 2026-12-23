@@ -24,6 +24,7 @@ namespace p2sr::tests {
 			std::vector< std::string > m_operations;
 			const char*                m_start_problem{ };
 			bool                       m_busy{ };
+			instant_done_t             m_waiting{ };  // the one it took last; slot 0: it ran
 
 			// what this player reads.
 			std::vector< std::string > m_lines;
@@ -39,7 +40,15 @@ namespace p2sr::tests {
 					return false;
 
 				side.m_operations.push_back( ( load ? "load " : "save " ) + std::to_string( slot ) );
+				side.m_waiting = { load, slot, true, 12.0, 1024, "" };
+
 				return true;
+			}
+
+			static void drop_operation( void* context, const char* why ) {
+				savestate_side_t& side = of( context );
+				if( side.m_waiting.m_slot )
+					side.done( side.m_waiting.m_load, side.m_waiting.m_slot, why );
 			}
 
 			static bool tell_guest( void* context, coop_savestate_news_t news, std::size_t slot, const char* why ) {
@@ -70,6 +79,7 @@ namespace p2sr::tests {
 				};
 
 				sources.m_instant         = operation;
+				sources.m_drop_instant    = drop_operation;
 				sources.m_instant_problem = []( void* context ) { return of( context ).m_start_problem; };
 				sources.m_partner_problem = []( void* context ) {
 					return of( context ).m_player->m_link.savestate_problem( );
@@ -112,6 +122,7 @@ namespace p2sr::tests {
 
 			// the game did it, or couldn't.
 			void done( bool load, std::size_t slot, const char* error = "" ) {
+				m_waiting = { };
 				Practice::instant_done( &m_practice, instant_done_t{ load, slot, !error[ 0 ], 12.0, 1024, error } );
 			}
 
@@ -321,6 +332,51 @@ namespace p2sr::tests {
 			return pair.m_pair.m_host.m_sent.size( ) == sent;
 		}
 
+		void switch_mode( player_t& player, run_mode_t mode ) {
+			const run_mode_t previous = player.m_mode;
+			player.m_mode             = mode;
+			player.m_events.dispatch( mode_changed_event_t{ mode, previous } );
+		}
+
+		// one the host took in Practice doesn't run once it is in Run mode, and both players read why.
+		bool dropped_with_practice( savestate_pair_t& pair ) {
+			pair.m_guest.use( "load", "2" );
+			pair.m_pair.ask( pair.m_pair.m_guest.m_asks.size( ) - 1 );
+			pair.m_pair.deliver_all( );
+
+			const bool waited = pair.m_host.m_waiting.m_slot == 2;
+			switch_mode( pair.m_pair.m_host, run_mode_t::run );
+			pair.m_pair.deliver_all( );
+
+			const bool told =
+			    pair.m_host.reads( "savestate 2 couldn't load for your coop guest: Practice mode ended" ) &&
+			    pair.m_guest.reads( "savestate 2 didn't load: your host's game says Practice mode ended" );
+			switch_mode( pair.m_pair.m_host, run_mode_t::practice );
+
+			return waited && !pair.m_host.m_waiting.m_slot && told;
+		}
+
+		// a second request before the first one ran: the guest's own game says so, and the first is still its own.
+		bool asks_one_at_a_time( savestate_pair_t& pair ) {
+			const std::size_t asks = pair.m_pair.m_guest.m_asks.size( );
+			pair.m_guest.m_lines.clear( );
+			pair.m_guest.use( "save", "3" );
+			pair.m_guest.use( "load", "3" );
+			const bool one = pair.m_pair.m_guest.m_asks.size( ) == asks + 1 && pair.m_guest.m_lines.size( ) == 1 &&
+			                 pair.m_guest.m_lines[ 0 ].find( "saved or loaded already" ) != std::string::npos;
+
+			pair.m_pair.ask( asks );
+			pair.run( false, 3, 302 );
+
+			return one && pair.m_guest.reads( "savestate 3 saved" );
+		}
+
+		bool test_coop_savestates_waiting( ) {
+			savestate_pair_t pair;
+			return pair.install( ) && guest_gets_one( pair ) && dropped_with_practice( pair ) &&
+			       asks_one_at_a_time( pair );
+		}
+
 		// neither side of a pair uses savestates while the other can't follow, and says why.
 		bool refused_with( coop_partner_t partner, std::int32_t protocol, const char* host_reads,
 		                   const char* guest_reads ) {
@@ -376,6 +432,7 @@ namespace p2sr::tests {
 		constexpr test_t tests[]{
 		    { "coop savestates follow", test_coop_savestates_follow },
 		    { "coop savestates guest", test_coop_savestates_guest },
+		    { "coop savestates waiting", test_coop_savestates_waiting },
 		    { "coop savestates partners", test_coop_savestates_partners },
 		    { "coop savestates lines", test_coop_savestates_lines },
 		};

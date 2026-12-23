@@ -5,6 +5,7 @@
 #include "game_state.h"
 #include "interfaces/entity_field.h"
 
+#include <array>
 #include <cstdint>
 
 namespace p2sr {
@@ -89,18 +90,15 @@ namespace p2sr {
 		void*               m_context;
 	};
 
-	// p2sr_debug_drive's walk.
-	struct debug_drive_t {
-		std::int32_t m_player{ -1 };
-		std::int32_t m_first_tick{ -1 };
-		std::int32_t m_ticks{ };
-	};
+	// who touched the end flags in this attempt, the local player first.
+	using player_flags_t = std::array< bool, 2 >;
 
 	// the level's and the timer's trackers as a savestate saw them.
 	struct savestate_trackers_t {
 		LevelTracker   m_level;
 		CmTimerTracker m_cm_timer;
 		RunStartHold   m_run_start;
+		player_flags_t m_flags_touched;
 	};
 
 }

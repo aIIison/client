@@ -9,6 +9,7 @@
 #include "console_commands.h"
 #include "coop_guest.h"
 #include "coop_logic.h"
+#include "debug_commands.h"
 #include "demo_player.h"
 #include "world/player_model.h"
 #include "demo_recorder_data.h"
@@ -35,6 +36,7 @@
 #include "world/scene_depth.h"
 #include "steam_user.h"
 
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cstddef>
@@ -105,7 +107,16 @@ namespace p2sr {
 		// start of a later frame; done runs once it did, on the game thread. the bridge's own level and challenge
 		// mode timer tracking come back with a load. false when one is waiting already or they aren't available.
 		bool request_savestate( savestate_op_t op, std::size_t slot, savestate_done_fn_t done, void* context ) {
-			return m_savestates.request( op, slot, done, context );
+			if( !m_savestates.request( op, slot, done, context ) )
+				return false;
+
+			m_guest_wait = { };
+			return true;
+		}
+
+		// the one that waits doesn't run; whoever asked hears why.
+		void drop_savestate( const char* why ) {
+			m_savestates.drop( why );
 		}
 
 		bool instant_savestates( ) const noexcept {
@@ -155,17 +166,14 @@ namespace p2sr {
 		using variable_fn_t = void ( * )( void* context, const ConVar* variable );
 		void set_variable_listener( variable_fn_t listener, void* context );
 
-		// development commands: every p2sr_debug_* command that changes something asks this first, with its name, and
-		// does nothing when it answers false. null: they always act.
-		using development_gate_fn_t = bool ( * )( void* context, const char* command );
+		// asked before a p2sr_debug_* command changes something (debug_commands.h).
 		void set_development_gate( development_gate_fn_t gate, void* context ) noexcept {
-			m_development_gate         = gate;
-			m_development_gate_context = context;
+			m_debug.set_gate( gate, context );
 		}
 
 		// a development command's effect is on: the debug drawing, a debug drive or the client player's view.
 		bool development_on( ) const noexcept {
-			return m_debug_draw || m_debug_drive.m_player >= 0 || m_guest.view_slot( ) >= 0;
+			return m_debug.on( ) || m_guest.view_slot( ) >= 0;
 		}
 
 		// puts the engine's sv_cheats_flagged back to 0, which only sv_cheats going on sets (and connect and
@@ -545,6 +553,9 @@ namespace p2sr {
 		}
 
 	private:
+		// the development commands look at everything here.
+		friend class DebugCommands;
+
 		// the game tick the running recording's first tick is.
 		std::int32_t recording_first_tick( ) const noexcept;
 
@@ -615,37 +626,6 @@ namespace p2sr {
 		// scene_depth.h's projection: this frame's shapes for its first 3D view, or for each player's view in split
 		// screen.
 		static screen_frame_t* SceneFrame( void* context, const screen_view_t& area );
-
-		// the development commands (debug_commands.cpp). development_allowed asks the gate; false: it doesn't act.
-		void                   add_debug_commands( );
-		bool                   development_allowed( const char* command ) const;
-		static void P2SR_CDECL DebugTeleportCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL DebugDriveCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL DebugProjectCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL DebugDrawCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL DebugEventsCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL DebugPauseTraceCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL DebugBindsCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL DebugVideoModeCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL DebugAliasCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL DebugEntityFieldCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL DebugPaintCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL DebugSweepCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL DebugCoopCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL DebugClientPlayerCommand( const sdk::CCommand& command );
-
-		// and what they use. set_debug_events: 0 off, 1 every event but frame, 2 frame too. entities_of: the entity
-		// with that index, or up to limit of that class.
-		static bool DebugDriveSource( void* context, std::int32_t tick, player_command_t& command );
-		static void pause_trace_frame( void* context, const frame_event_t& event );
-		void        debug_draw_frame( ) noexcept;
-		void        set_debug_events( int level );
-		std::size_t entities_of( const char* wanted, std::int32_t* out, std::size_t limit ) const;
-		void print_entity_field( std::int32_t index, const char* wanted, const char* class_name, const char* field );
-		void print_paint( const char* what, const vector_t& place );
-		void print_coop_sides( );
-		void print_coop_end( );
-		void print_client_player( ) const;
 
 		// coop level timing: the game's transition commands, wrapped, and every ConVar change (coop_bridge.cpp).
 		static void P2SR_CDECL TransitionVideoCommand( const sdk::CCommand& command );
@@ -828,9 +808,7 @@ namespace p2sr {
 		ConsoleCapture         m_console_capture;
 		EngineModConsole       m_mod_console{ m_commands };
 		WorldDraw              m_world_draw;
-		bool                   m_debug_draw{ };  // p2sr_debug_draw
-		development_gate_fn_t  m_development_gate{ };
-		void*                  m_development_gate_context{ };
+		DebugCommands          m_debug{ *this };
 		variable_fn_t          m_variable_listener{ };
 		void*                  m_variable_context{ };
 		std::uint32_t          m_variable_thread{ };    // the game thread: the only one the listener hears
@@ -950,15 +928,12 @@ namespace p2sr {
 		// paint_at's texels: the engine grows it, and it is kept so a query
 		// allocates only when an area has more texels than any before.
 		mutable CUtlVector< std::uint8_t > m_paint_colors{ };
-		bool                               m_flags_touched[ 2 ]{ };
+		player_flags_t                     m_flags_touched{ };
 		std::uint32_t    m_buttons_seen[ 2 ]{ };     // every command's buttons since the last snapshot, per player
 		command_source_t m_command_sources[ 2 ]{ };  // set_command_source's, per player
-		debug_drive_t    m_debug_drive{ };           // p2sr_debug_drive's walk
 		char             m_demo_name[ 260 ]{ };
 		bool             m_demo_waiting{ };  // recording, but its first tick isn't recorded yet
 		bool             m_playing_demo{ };  // last frame's IsPlayingDemo
-		int              m_debug_events{ };
-		bool             m_pause_trace{ };  // p2sr_debug_pause_trace: one line per frame
 
 		// coop (coop_bridge.cpp).
 		CoopPartnerTracker                    m_coop;

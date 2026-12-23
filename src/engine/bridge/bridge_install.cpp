@@ -111,7 +111,7 @@ namespace p2sr {
 			                "Record frame times; p2sr_trace 0 writes logs/frame_metrics.csv in the user data folder.",
 			                &TraceCommand );
 
-		add_debug_commands( );
+		m_debug.add( );
 		m_commands.add( "p2sr_challenge_mode",
 		                "Start a challenge mode run of a chamber the way the game's challenge mode menu does: "
 		                "p2sr_challenge_mode <map>.",
@@ -603,7 +603,6 @@ namespace p2sr {
 
 		m_process_usercmds.remove( );
 		m_command_sources[ 0 ] = m_command_sources[ 1 ] = { };
-		m_debug_drive                                   = { };
 		m_coop_start.remove( );
 		hurry( false );
 		m_portal_placement.remove( );
@@ -631,7 +630,7 @@ namespace p2sr {
 		m_client_shutdown.remove( );
 		m_frame_stage_notify.remove( );
 
-		set_debug_events( 0 );
+		m_debug.stop( );
 		remove_coop_level_timing( );
 
 		// the console's callbacks and commands.

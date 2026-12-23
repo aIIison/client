@@ -516,6 +516,8 @@ namespace p2sr {
 		const float frame_time = m_frame ? std::chrono::duration< float >( now - m_last_frame ).count( ) : 0.0f;
 		m_last_frame           = now;
 
+		m_cm_timer.time_passed( frame_time );
+
 		// what other threads printed since the last frame.
 		console_flush( );
 
@@ -538,8 +540,8 @@ namespace p2sr {
 		m_savestates.frame_end( );
 
 		// world drawing: one branch with nothing drawn.
-		if( m_debug_draw && m_game_state->m_map[ 0 ] )
-			debug_draw_frame( );
+		if( m_debug.drawing( ) && m_game_state->m_map[ 0 ] )
+			m_debug.draw_frame( );
 
 		if( m_world_draw.busy( ) && m_screen_lines )
 			draw_overlay_without_views( );
@@ -661,12 +663,11 @@ namespace p2sr {
 		if( !m_savestates.frame_start( frame, done ) )
 			return;
 
-		m_guest_wait = { };
-
 		// the bridge's own view of the game goes with the savestate.
 		if( done.m_ok && done.m_op == savestate_op_t::save ) {
 			m_online_guest.saved( online, guest, done.m_slot );
-			m_savestate_trackers[ done.m_slot ] = savestate_trackers_t{ m_level, m_cm_timer, m_run_start };
+			m_savestate_trackers[ done.m_slot ] = savestate_trackers_t{ m_level, m_cm_timer, m_run_start,
+			                                                            m_flags_touched };
 		}
 		else if( done.m_ok ) {
 			if( guest )
@@ -679,8 +680,9 @@ namespace p2sr {
 	}
 
 	void EngineBridge::savestate_loaded( const savestate_trackers_t& trackers ) {
-		m_level    = trackers.m_level;
-		m_cm_timer = trackers.m_cm_timer;
+		m_level         = trackers.m_level;
+		m_cm_timer      = trackers.m_cm_timer;
+		m_flags_touched = trackers.m_flags_touched;
 		m_run_start.restore( trackers.m_run_start );
 
 		// the load kept the held keys as they are; a button it
@@ -826,9 +828,9 @@ namespace p2sr {
 
 		if( bridge->m_level.map_loaded( bridge->m_engine_client->GetLevelNameShort( ) ) ) {
 			bridge->m_alive[ 0 ] = bridge->m_alive[ 1 ] = false;
-			bridge->m_flags_touched[ 0 ] = bridge->m_flags_touched[ 1 ] = false;
 			bridge->m_buttons_seen[ 0 ] = bridge->m_buttons_seen[ 1 ] = 0;
 			bridge->m_guest.level_loaded( );
+			bridge->m_flags_touched = { };
 			std::memcpy( bridge->m_game_state->m_map, bridge->m_level.map( ), sizeof( bridge->m_game_state->m_map ) );
 
 			// the frames refresh it only once the load is done: map_loaded's

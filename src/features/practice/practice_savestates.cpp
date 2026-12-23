@@ -11,6 +11,8 @@
 // instant savestates: this game's own, and in online coop the host's, which its guest may ask for and follows.
 namespace p2sr::practice {
 	namespace {
+		constexpr const char* one_waits{ "[p2sr] savestate: one is being saved or loaded already" };
+
 		// why the host didn't do what its guest asked; null when it says so itself.
 		const char* answer_reason( coop_savestate_answer_t answer ) noexcept {
 			switch( answer ) {
@@ -123,7 +125,7 @@ namespace p2sr::practice {
 
 		// it runs at the start of a later frame.
 		if( !m_sources.m_instant( m_sources.m_context, load, slot ) ) {
-			say( print, context, "[p2sr] savestate: one is being saved or loaded already" );
+			say( print, context, one_waits );
 			return false;
 		}
 
@@ -249,6 +251,12 @@ namespace p2sr::practice {
 			std::snprintf( line, sizeof( line ), "[p2sr] savestates are unavailable on a coop guest: %s", problem );
 			say( print, context, line );
 
+			return false;
+		}
+
+		// one at a time, as in this player's own game.
+		if( m_asked.m_slot ) {
+			say( print, context, one_waits );
 			return false;
 		}
 

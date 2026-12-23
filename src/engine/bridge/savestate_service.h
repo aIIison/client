@@ -46,6 +46,9 @@ namespace p2sr {
 		// was dropped by a level change). false when one is already waiting.
 		bool request( savestate_op_t op, std::size_t slot, savestate_done_fn_t done, void* context );
 
+		// the waiting operation, if there is one, doesn't run: done hears why.
+		void drop( const char* why );
+
 		bool pending( ) const noexcept {
 			return m_pending;
 		}

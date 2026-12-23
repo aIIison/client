@@ -103,6 +103,9 @@ namespace p2sr::practice {
 		// already. null: no savestates.
 		bool ( *m_instant )( void* context, bool load, std::size_t slot );
 
+		// the save or load that still waits doesn't run; instant_done hears why. null where m_instant is.
+		void ( *m_drop_instant )( void* context, const char* why );
+
 		// why instant savestates don't work in this session, or what they need, for
 		// the player; null when they work.
 		const char* ( *m_instant_problem )( void* context );

@@ -450,7 +450,7 @@ namespace p2sr {
 	}
 
 	// the end node's skin says which team's flag is in.
-	bool CoopGuest::report_flags( const void* player, std::int32_t tick, bool ( &touched )[ 2 ] ) {
+	bool CoopGuest::report_flags( const void* player, std::int32_t tick, player_flags_t& touched ) {
 		cm_end_flags_t flags{ };
 		if( !find_end_node( ) || !cm_end_flags_from_skin( m_fields.m_skin.of( m_end_node ), flags ) )
 			return false;

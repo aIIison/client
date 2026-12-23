@@ -20,6 +20,9 @@ The guest needs no savestates of its own, no reconnect and no loading screen. Ar
 4. **asks for the guest's full update itself, and ignores ticks from before the load** that the guest still
    confirms. Without this the guest is right again too, but later (section 4).
 
+**Known limit:** in a coop fullgame run the host's clock holds still after a load, until its tick has caught up,
+while the guest's goes back.
+
 Everything is off, with a line in `p2sr_status`, unless every offset below was found in the engine's own
 code. Windows only; #1637 is the Linux port. Steam's own transport is **not tested**.
 

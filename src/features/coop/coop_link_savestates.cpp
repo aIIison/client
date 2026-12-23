@@ -175,10 +175,14 @@ namespace p2sr::coop {
 		else
 			keep_attempt( slot );
 
-		// the guest does the same when it hears of it.
 		if( !connected( coop_role_t::host ) || partner_protocol( ) < coop_savestate_protocol )
 			return false;
 
+		// the host's copy of the guest's settings went back too.
+		if( load && m_restart_ready )
+			note_restart( );
+
+		// the guest does the same when it hears of it.
 		const coop_savestate_news_t news = load ? coop_savestate_news_t::loaded : coop_savestate_news_t::saved;
 		char                        message[ 32 ];
 		std::snprintf( message, sizeof( message ), "%s %u", savestate_news_name( news ),

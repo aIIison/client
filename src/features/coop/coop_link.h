@@ -493,6 +493,7 @@ namespace p2sr::coop {
 
 		// the guest's restart request: the host reads it on its frames, the guest takes the answer line.
 		void host_poll_restart( );
+		void note_restart( );
 		void answer_restart( const char* id );
 		bool guest_take_restart( std::int32_t count, const char* const* arguments );
 

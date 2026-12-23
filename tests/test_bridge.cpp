@@ -434,10 +434,20 @@ namespace p2sr::tests {
 			if( later.m_started || timer.ticks( ) != 200 )
 				return false;
 
+			// at a high frame rate: a thousand frames pass in the second before the jump.
+			timer.expect_load( );
+			for( std::int32_t frame = 0; frame < 1000; ++frame ) {
+				timer.time_passed( 0.001f );
+				timer.sample( true, 201.0f * interval, 506, interval );
+			}
+
+			const cm_timer_change_t late = timer.sample( true, 100.0f * interval, 520, interval );
+			if( late.m_started || timer.ticks( ) != 100 )
+				return false;
+
 			// a load that changed nothing: seconds later a drop is a reset again.
 			timer.expect_load( );
-			for( std::int32_t number = 201; number < 601; ++number )
-				timer.sample( true, static_cast< float >( number ) * interval, 305 + number, interval );
+			timer.time_passed( 6.0f );
 
 			return timer.sample( true, interval, 1000, interval ).m_started;
 		}
