@@ -70,15 +70,14 @@ namespace p2sr::os {
 				if( woke < WAIT_OBJECT_0 || woke >= WAIT_OBJECT_0 + count )
 					return;
 
-				// whatever the read ended with is a change: records, 0 bytes
-				// (more changed than the buffer held) or an error (the folder
-				// went). a folder whose read can't be issued again stops
-				// counting: its event stays reset, and the others go on.
+				// whatever the read ended with is a change: records, 0 bytes (more
+				// changed than the buffer held) or an error (the folder went).
 				folder_t& folder = *m_folders[ woke - WAIT_OBJECT_0 ];
 				DWORD     bytes{ };
 				GetOverlappedResult( folder.m_handle, &folder.m_overlapped, &bytes, FALSE );
 				m_changes.fetch_add( 1, std::memory_order_relaxed );
 
+				// a folder that can't be read again stops counting; the others go on.
 				if( !folder.read( ) )
 					ResetEvent( folder.m_overlapped.hEvent );
 			}
@@ -111,6 +110,7 @@ namespace p2sr::os {
 			if( folder->m_handle == INVALID_HANDLE_VALUE )
 				continue;
 
+			// a folder whose first read can't be issued is left out.
 			folder->m_overlapped.hEvent = CreateEventW( nullptr, TRUE, FALSE, nullptr );
 			if( !folder->m_overlapped.hEvent || !folder->read( ) ) {
 				if( folder->m_overlapped.hEvent )
@@ -126,9 +126,8 @@ namespace p2sr::os {
 		if( impl->m_folders.empty( ) )
 			return false;
 
-		impl_t* running = impl.get( );
-		impl->m_thread  = std::thread{ [ running ] { running->run( ); } };
-		m_impl          = std::move( impl );
+		impl->m_thread = std::thread{ &impl_t::run, impl.get( ) };
+		m_impl         = std::move( impl );
 
 		return true;
 	}

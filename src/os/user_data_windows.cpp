@@ -103,19 +103,21 @@ namespace p2sr::os {
 		if( !OpenProcessToken( GetCurrentProcess( ), TOKEN_QUERY, &token ) )
 			return false;
 
-		// a TOKEN_MANDATORY_LABEL: the label's SID, whose last sub-authority
-		// is the integrity level.
-		alignas(
-		    TOKEN_MANDATORY_LABEL ) unsigned char label[ sizeof( TOKEN_MANDATORY_LABEL ) + SECURITY_MAX_SID_SIZE ]{ };
+		// the label and room for the SID it points to.
+		struct integrity_label_t {
+			TOKEN_MANDATORY_LABEL m_label;
+			unsigned char         m_sid[ SECURITY_MAX_SID_SIZE ];
+		} label{ };
 
 		DWORD      size{ };
-		const bool read = GetTokenInformation( token, TokenIntegrityLevel, label, sizeof( label ), &size ) != 0;
+		const bool read = GetTokenInformation( token, TokenIntegrityLevel, &label, sizeof( label ), &size ) != 0;
 		CloseHandle( token );
 
 		if( !read )
 			return false;
 
-		const PSID sid = reinterpret_cast< const TOKEN_MANDATORY_LABEL* >( label )->Label.Sid;
+		// the SID's last sub-authority is the integrity level.
+		const PSID sid = label.m_label.Label.Sid;
 		return *GetSidSubAuthority( sid, *GetSidSubAuthorityCount( sid ) - 1u ) > SECURITY_MANDATORY_MEDIUM_RID;
 	}
 }

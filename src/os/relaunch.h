@@ -3,12 +3,9 @@
 #include <cstdint>
 #include <string>
 
-// starting the game again from inside it: the boot binary with its
-// own command line, as a process of its own that waits for this one to
-// exit before it starts the game. the boot step remembers its path and
-// command line in the environment for the core (remember_boot), and waits
-// at its start for the process a restart names (wait_for_previous_game).
-// not part of os.h; relaunch_windows.cpp and relaunch_linux.cpp.
+// starting the game again from inside it: the boot binary with its own command
+// line, as a process of its own that waits for this one to exit. the boot step
+// keeps what that takes in the environment.
 namespace p2sr::os {
 	// the boot step: keeps its own path and command line, as it was started,
 	// in this process's environment for the core's restart.

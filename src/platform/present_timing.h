@@ -6,23 +6,15 @@
 #include <cstdint>
 
 namespace p2sr {
-
-	// what the presenting thread tells Low latency's pacing
-	// (fixes/latency/latency_pacer.h) about each Present of the game's device: how long
-	// DXVK's Present held it, and when it returned. DXVK's Present waits there
-	// while its queue of frames is full, so a long Present means the frames
-	// back up behind the GPU or the display, and the game thread then waits
-	// for the presenting thread after it read its input.
-	//
-	// the render hook times a Present only while m_enabled is set: nothing is
-	// read or stored with Low latency off. the presenting thread also raises
-	// its own priority while m_raise_priority is set (os/precise_wait.h).
+	// what the presenting thread tells Low latency's pacing (fixes/latency/latency_pacer.h)
+	// about each Present of the game's device. DXVK's Present waits while its queue of frames
+	// is full, so a long one means they back up behind the GPU or the display.
 	struct present_timing_t {
-		std::atomic_bool             m_enabled{ };
-		std::atomic_bool             m_raise_priority{ };
-		std::atomic< std::uint32_t > m_presents{ };     // Presents timed so far
-		std::atomic< std::int64_t >  m_held_ns{ };      // the last one's time inside DXVK's Present
-		std::atomic< std::int64_t >  m_returned_ns{ };  // when it returned, steady clock
+		std::atomic_bool             m_enabled{ };         // only then is a Present timed
+		std::atomic_bool             m_raise_priority{ };  // of the presenting thread
+		std::atomic< std::uint32_t > m_presents{ };        // Presents timed so far
+		std::atomic< std::int64_t >  m_held_ns{ };         // the last one's time inside DXVK's Present
+		std::atomic< std::int64_t >  m_returned_ns{ };     // when it returned, steady clock
 	};
 
 	// the presenting thread's side, called around the device's own Present.
@@ -55,8 +47,8 @@ namespace p2sr {
 		}
 
 	private:
-		// the presenting thread is the one that calls Present; it can change
-		// (mat_queue_mode), so each thread keeps its own priority state.
+		// which thread presents can change (mat_queue_mode), so each keeps its own priority
+		// state.
 		static void update_priority( present_timing_t* timing ) noexcept {
 			thread_local os::thread_priority_t priority{ };
 			thread_local bool                  raised{ };

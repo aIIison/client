@@ -19,18 +19,20 @@
 
 namespace p2sr::os {
 	namespace {
-		// ShellExecuteW can take a while (it may start the browser or wake a
-		// shell extension), so it runs on a thread of its own that ends with
-		// the call. COM is set up there, as ShellExecute asks.
+		// COM is set up first, as ShellExecute asks.
+		void execute( const std::wstring& target, const wchar_t* verb ) {
+			const HRESULT com = CoInitializeEx( nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE );
+			ShellExecuteW( nullptr, verb, target.c_str( ), nullptr, nullptr, SW_SHOWNORMAL );
+
+			if( SUCCEEDED( com ) )
+				CoUninitialize( );
+		}
+
+		// it can take a while (it may start the browser or wake a shell extension), so
+		// it runs on a thread of its own that ends with the call.
 		bool shell_open( std::wstring target, const wchar_t* verb ) {
 			try {
-				std::thread{ [ target = std::move( target ), verb ] {
-					const HRESULT com = CoInitializeEx( nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE );
-					ShellExecuteW( nullptr, verb, target.c_str( ), nullptr, nullptr, SW_SHOWNORMAL );
-
-					if( SUCCEEDED( com ) )
-						CoUninitialize( );
-				} }.detach( );
+				std::thread{ &execute, std::move( target ), verb }.detach( );
 			} catch( ... ) {
 				return false;
 			}
@@ -69,6 +71,7 @@ namespace p2sr::os {
 		const std::wstring wide  = to_wide( text );
 		const SIZE_T       bytes = ( wide.size( ) + 1 ) * sizeof( wchar_t );
 
+		// the clipboard takes a movable block of UTF-16.
 		HGLOBAL block = GlobalAlloc( GMEM_MOVEABLE, bytes );
 		if( !block )
 			return false;
@@ -82,12 +85,12 @@ namespace p2sr::os {
 		std::memcpy( data, wide.c_str( ), bytes );
 		GlobalUnlock( block );
 
-		// once SetClipboardData takes the block, the clipboard owns it.
 		if( !OpenClipboard( nullptr ) ) {
 			GlobalFree( block );
 			return false;
 		}
 
+		// once SetClipboardData takes the block, the clipboard owns it.
 		const bool set = EmptyClipboard( ) && SetClipboardData( CF_UNICODETEXT, block );
 		CloseClipboard( );
 

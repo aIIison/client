@@ -2,7 +2,7 @@
 
 #include "text.h"
 
-#include <cstring>
+#include <algorithm>
 
 namespace p2sr::boot {
 	namespace {
@@ -41,9 +41,30 @@ namespace p2sr::boot {
 			return argument;
 		}
 
-		// one later argument: 2n backslashes before a quote give n backslashes
-		// and toggle quoting, 2n + 1 give n and a literal quote, and "" inside
-		// quotes is a literal quote.
+		// backslashes in an argument, from position on. before a quote each two of them
+		// give one, and one left over makes the quote a plain character.
+		void read_backslashes( const std::string& line, std::size_t& position, std::string& value ) {
+			const std::size_t start = position;
+			while( position < line.size( ) && line[ position ] == '\\' )
+				++position;
+
+			const std::size_t count = position - start;
+
+			if( position >= line.size( ) || line[ position ] != '"' ) {
+				value.append( count, '\\' );
+				return;
+			}
+
+			value.append( count / 2, '\\' );
+
+			if( count % 2 == 1 ) {
+				value += '"';
+				++position;
+			}
+		}
+
+		// one later argument, up to a blank outside quotes. "" inside quotes is a plain
+		// quote.
 		argument_t read_argument( const std::string& line, std::size_t position ) {
 			argument_t argument{ { }, position, position };
 			bool       quoted = false;
@@ -53,45 +74,27 @@ namespace p2sr::boot {
 					break;
 
 				if( value == '\\' ) {
-					std::size_t backslashes = 0;
-					while( position < line.size( ) && line[ position ] == '\\' ) {
-						++backslashes;
-						++position;
-					}
-
-					if( position >= line.size( ) || line[ position ] != '"' ) {
-						argument.m_value.append( backslashes, '\\' );
-						continue;
-					}
-
-					argument.m_value.append( backslashes / 2, '\\' );
-
-					if( backslashes % 2 == 1 ) {
-						argument.m_value += '"';
-						++position;
-					}
-
+					read_backslashes( line, position, argument.m_value );
 					continue;
 				}
 
-				if( value == '"' ) {
-					if( quoted && position + 1 < line.size( ) && line[ position + 1 ] == '"' ) {
-						argument.m_value += '"';
-						position += 2;
-						continue;
-					}
+				++position;
 
-					quoted = !quoted;
+				if( value != '"' ) {
+					argument.m_value += value;
+					continue;
+				}
+
+				if( quoted && position < line.size( ) && line[ position ] == '"' ) {
+					argument.m_value += '"';
 					++position;
 					continue;
 				}
 
-				argument.m_value += value;
-				++position;
+				quoted = !quoted;
 			}
 
 			argument.m_end = position;
-
 			return argument;
 		}
 
@@ -102,6 +105,7 @@ namespace p2sr::boot {
 				arguments.push_back( read_program_name( line, position ) );
 				position = skip_blanks( line, arguments.back( ).m_end );
 			}
+
 			while( position < line.size( ) ) {
 				arguments.push_back( read_argument( line, position ) );
 				position = skip_blanks( line, arguments.back( ).m_end );
@@ -133,6 +137,37 @@ namespace p2sr::boot {
 			return value;
 		}
 
+		bool comment_at( const std::string& source, std::size_t position ) noexcept {
+			return source.compare( position, 2, "//" ) == 0;
+		}
+
+		// a string in quotes, from after the first one on; Steam escapes backslashes and
+		// quotes inside.
+		std::string read_quoted( const std::string& source, std::size_t& position ) {
+			std::string text;
+			while( position < source.size( ) && source[ position ] != '"' ) {
+				if( source[ position ] == '\\' && position + 1 < source.size( ) ) {
+					text += unescape( source[ position + 1 ] );
+					position += 2;
+					continue;
+				}
+
+				text += source[ position++ ];
+			}
+
+			// the closing quote.
+			++position;
+			return text;
+		}
+
+		// a string without quotes, up to a blank, a quote or a brace.
+		std::string read_bare( const std::string& source, std::size_t& position ) {
+			const std::size_t start = position;
+			position                = std::min( source.find_first_of( " \t\r\n\"{}", start ), source.size( ) );
+
+			return source.substr( start, position - start );
+		}
+
 		std::vector< token_t > tokenize_vdf( const std::string& source ) {
 			std::vector< token_t > tokens;
 			std::size_t            position = 0;
@@ -143,11 +178,9 @@ namespace p2sr::boot {
 					continue;
 				}
 
-				// a // comment runs to the end of the line.
-				if( value == '/' && position + 1 < source.size( ) && source[ position + 1 ] == '/' ) {
-					while( position < source.size( ) && source[ position ] != '\n' )
-						++position;
-
+				// a comment runs to the end of the line.
+				if( comment_at( source, position ) ) {
+					position = std::min( source.find( '\n', position ), source.size( ) );
 					continue;
 				}
 
@@ -157,31 +190,13 @@ namespace p2sr::boot {
 					continue;
 				}
 
-				std::string text;
-
-				if( value != '"' ) {
-					while( position < source.size( ) && !blank( source[ position ] ) && source[ position ] != '"' &&
-					       source[ position ] != '{' && source[ position ] != '}' )
-						text += source[ position++ ];
-
-					tokens.push_back( { token_kind_t::text, text } );
+				if( value == '"' ) {
+					++position;
+					tokens.push_back( { token_kind_t::text, read_quoted( source, position ) } );
 					continue;
 				}
 
-				// Steam escapes backslashes and quotes inside strings.
-				++position;
-				while( position < source.size( ) && source[ position ] != '"' ) {
-					if( source[ position ] == '\\' && position + 1 < source.size( ) ) {
-						text += unescape( source[ position + 1 ] );
-						position += 2;
-						continue;
-					}
-
-					text += source[ position++ ];
-				}
-
-				++position;
-				tokens.push_back( { token_kind_t::text, text } );
+				tokens.push_back( { token_kind_t::text, read_bare( source, position ) } );
 			}
 
 			return tokens;
@@ -207,16 +222,9 @@ namespace p2sr::boot {
 					continue;
 				}
 
-				if( index + 1 >= tokens.size( ) )
-					break;
-
-				const token_t& next = tokens[ index + 1 ];
-				if( next.m_kind == token_kind_t::text ) {
-					visit( context, depth, token.m_text, next.m_text );
-					++index;
-				}
-				else if( next.m_kind == token_kind_t::open ) {
-					++depth;
+				// a key: its value follows, or the section it names, which the next round opens.
+				if( index + 1 < tokens.size( ) && tokens[ index + 1 ].m_kind == token_kind_t::text ) {
+					visit( context, depth, token.m_text, tokens[ index + 1 ].m_text );
 					++index;
 				}
 			}
@@ -232,6 +240,44 @@ namespace p2sr::boot {
 
 			return true;
 		}
+
+		// adds a library folder's path to the list in context, once.
+		void add_library( void* context, int depth, const std::string& key, const std::string& value ) {
+			// the current format is "libraryfolders" { "0" { "path" "..." } }, the old one
+			// "LibraryFolders" { "1" "..." }.
+			const bool current = depth == 2 && equal_without_case( key, "path" );
+			const bool old     = depth == 1 && numeric( key );
+			if( ( !current && !old ) || value.empty( ) )
+				return;
+
+			auto& folders = *static_cast< std::vector< std::string >* >( context );
+			if( std::find( folders.begin( ), folders.end( ), value ) == folders.end( ) )
+				folders.push_back( value );
+		}
+
+		// keeps the first "installdir" of the root section in context.
+		void keep_install_dir( void* context, int depth, const std::string& key, const std::string& value ) {
+			auto& install_dir = *static_cast< std::string* >( context );
+			if( depth == 1 && install_dir.empty( ) && equal_without_case( key, "installdir" ) )
+				install_dir = value;
+		}
+
+		// whether the argument after index can be a switch's value: there, not empty and
+		// not a switch itself.
+		bool value_follows( const std::vector< std::string >& arguments, std::size_t index ) noexcept {
+			if( index + 1 >= arguments.size( ) || arguments[ index + 1 ].empty( ) )
+				return false;
+
+			const char first = arguments[ index + 1 ][ 0 ];
+			return first != '-' && first != '+';
+		}
+
+		void add_word( std::string& line, const std::string& word ) {
+			if( !line.empty( ) )
+				line += ' ';
+
+			line += word;
+		}
 	}
 
 	std::vector< argument_t > split_command_line( const std::string& command_line ) {
@@ -242,7 +288,7 @@ namespace p2sr::boot {
 		return split( arguments, false );
 	}
 
-	bool is_game_executable( const std::string& path ) {
+	bool game_executable( const std::string& path ) {
 		return equal_without_case( base_name( path ), game_executable_name );
 	}
 
@@ -253,7 +299,7 @@ namespace p2sr::boot {
 		// arguments[ 0 ] is p2sr.exe itself.
 		std::size_t first_game_argument = 1;
 
-		if( arguments.size( ) >= 2 && is_game_executable( arguments[ 1 ].m_value ) ) {
+		if( arguments.size( ) >= 2 && game_executable( arguments[ 1 ].m_value ) ) {
 			launch.m_game_executable = arguments[ 1 ].m_value;
 			first_game_argument      = 2;
 		}
@@ -264,7 +310,7 @@ namespace p2sr::boot {
 		return launch;
 	}
 
-	bool has_switch( const std::string& arguments, const char* name ) {
+	bool switch_given( const std::string& arguments, const char* name ) {
 		for( const argument_t& argument : split_arguments( arguments ) )
 			if( equal_without_case( argument.m_value, name ) )
 				return true;
@@ -277,8 +323,7 @@ namespace p2sr::boot {
 
 		for( std::size_t index = 0; index < arguments.size( ); ++index ) {
 			const std::string& argument = arguments[ index ];
-			const bool         value    = index + 1 < arguments.size( ) && !arguments[ index + 1 ].empty( ) &&
-			                   arguments[ index + 1 ][ 0 ] != '-' && arguments[ index + 1 ][ 0 ] != '+';
+			const bool         value    = value_follows( arguments, index );
 
 			if( equal_without_case( argument, "-p2sr_safe" ) )
 				options.m_safe = true;
@@ -298,22 +343,12 @@ namespace p2sr::boot {
 	std::string with_default_switches( const std::string& arguments ) {
 		std::string result;
 
-		for( const char* name : default_switches ) {
-			if( has_switch( arguments, name ) )
-				continue;
+		for( const char* name : default_switches )
+			if( !switch_given( arguments, name ) )
+				add_word( result, name );
 
-			if( !result.empty( ) )
-				result += ' ';
-
-			result += name;
-		}
-
-		if( !arguments.empty( ) ) {
-			if( !result.empty( ) )
-				result += ' ';
-
-			result += arguments;
-		}
+		if( !arguments.empty( ) )
+			add_word( result, arguments );
 
 		return result;
 	}
@@ -359,39 +394,14 @@ namespace p2sr::boot {
 
 	std::vector< std::string > steam_library_folders( const std::string& library_folders ) {
 		std::vector< std::string > folders;
-		walk_vdf(
-		    library_folders,
-		    []( void* context, int depth, const std::string& key, const std::string& value ) {
-			    auto& found = *static_cast< std::vector< std::string >* >( context );
-
-			    // current format: "libraryfolders" { "0" { "path" "..." } };
-			    // old format: "LibraryFolders" { "1" "..." }.
-			    const bool current = depth == 2 && equal_without_case( key, "path" );
-			    const bool old     = depth == 1 && numeric( key );
-			    if( ( !current && !old ) || value.empty( ) )
-				    return;
-
-			    for( const std::string& folder : found )
-				    if( folder == value )
-					    return;
-
-			    found.push_back( value );
-		    },
-		    &folders );
+		walk_vdf( library_folders, &add_library, &folders );
 
 		return folders;
 	}
 
 	std::string steam_install_dir( const std::string& manifest ) {
 		std::string install_dir;
-		walk_vdf(
-		    manifest,
-		    []( void* context, int depth, const std::string& key, const std::string& value ) {
-			    auto& found = *static_cast< std::string* >( context );
-			    if( depth == 1 && found.empty( ) && equal_without_case( key, "installdir" ) )
-				    found = value;
-		    },
-		    &install_dir );
+		walk_vdf( manifest, &keep_install_dir, &install_dir );
 
 		return install_dir;
 	}

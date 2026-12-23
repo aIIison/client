@@ -4,11 +4,9 @@
 #include <cstdint>
 #include <string>
 
-// everything platform-specific the rest of the client needs, behind one API.
-// the implementations are os_windows.cpp and os_linux.cpp; nothing outside
-// src/os/ includes a platform header or tests _WIN32. strings are UTF-8 and
-// paths use '/' on both OSes; the Windows layer converts at the API boundary.
-// every function is safe to call on any thread unless it says otherwise.
+// everything platform-specific the rest of the client needs, behind one API: nothing outside
+// src/os/ includes a platform header or tests _WIN32. strings are UTF-8 and paths use '/' on
+// both OSes. every function is safe on any thread unless it says otherwise.
 namespace p2sr::os {
 
 	// the access a page allows. Windows' copy-on-write pages report as their
@@ -66,11 +64,9 @@ namespace p2sr::os {
 	void* allocate_pages( std::size_t size, protection_t protection ) noexcept;
 	void  free_pages( void* address, std::size_t size ) noexcept;
 
-	// one image mapped into the process: an exe or DLL (PE) on Windows, the
-	// executable or a shared object (ELF) on Linux. m_base is where its headers
-	// are mapped: the HMODULE on Windows, the first PT_LOAD segment on Linux.
-	// m_size spans every mapped part of it: SizeOfImage on Windows, the first
-	// PT_LOAD segment to the end of the last on Linux.
+	// one image mapped into the process: an exe or DLL (PE) on Windows, the executable or a
+	// shared object (ELF) on Linux. m_base is where its headers are mapped (the HMODULE, or the
+	// first PT_LOAD segment), and m_size spans every mapped part of it.
 	struct module_info_t {
 		std::uintptr_t m_base;
 		std::size_t    m_size;
