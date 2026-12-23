@@ -58,7 +58,8 @@ namespace p2sr {
 		const Address manager_xref   = modules.m_client.find( game->shadow_manager );
 		auto*         manager        = manager_xref.operand< void* >( game->xref_shadow_manager_object );
 		void** update_projected_slot = vmt_slot( manager, static_cast< std::size_t >( game->vmt_update_projected ) );
-		void** destroy_shadow_slot   = vmt_slot( manager, static_cast< std::size_t >( game->vmt_destroy_shadow ) );
+
+		void** destroy_shadow_slot = vmt_slot( manager, static_cast< std::size_t >( game->vmt_destroy_shadow ) );
 		if( !manager || !update_projected_slot || !destroy_shadow_slot ||
 		    !modules.m_client.contains( *destroy_shadow_slot ) )
 			return false;
@@ -74,7 +75,8 @@ namespace p2sr {
 		// priority, and maximum-shadow rule; the hook only reorders its result.
 		const Address active_call_xref = modules.m_client.find( game->active_shadow_depth_call );
 		const Address active_call      = active_call_xref.add( game->xref_active_shadow_depth_call );
-		const Address expected_target  = modules.m_client.find( game->active_shadow_depth_list );
+
+		const Address expected_target = modules.m_client.find( game->active_shadow_depth_list );
 		if( !expected_target || active_call.call_target( ) != expected_target )
 			return false;
 
@@ -115,6 +117,7 @@ namespace p2sr {
 		    models_xref.operand< con_var_t* const* >( game.xref_flashlight_models_global );
 
 		const Address shadow_manager_xref = client.find( game.active_shadow_manager );
+
 		m_shadow_manager_parent =
 		    shadow_manager_xref.operand< sdk::IShadowMgr** >( game.xref_active_shadow_manager_global );
 		if( !m_flashlight_models_cvar_parent || !*m_flashlight_models_cvar_parent || !m_shadow_manager_parent ||
@@ -184,9 +187,11 @@ namespace p2sr {
 		{
 			const std::lock_guard lock{ cache->m_state_mutex };
 			const auto            index = static_cast< std::uint16_t >( handle & 0xffffu );
-			const auto            state = cache->find_state( index );
+
+			const auto state = cache->find_state( index );
 			if( state != cache->m_states.end( ) )
 				cache->m_states.erase( state );
+
 			++cache->m_epoch;
 		}
 
@@ -330,20 +335,24 @@ namespace p2sr {
 			    cache->reusable( index, self->m_Shadows[ index ], models_value ) ) {
 				cache->m_remove_dirty( self, handle );
 				cache->m_hits.fetch_add( 1, std::memory_order_relaxed );
+
 				if( collecting )
 					cache->m_metrics->record_shadow_update( timer.elapsed_ms( ), true );
+
 				return;
 			}
 		}
 
 		// the first update in each generation always follows the vanilla path.
 		original( self, handle, force );
+
 		if( collecting )
 			cache->m_metrics->record_shadow_update( timer.elapsed_ms( ), false );
 
 		// the original call may run engine callbacks. re-resolve the entry and
 		// reject the result if any callback ended the lifetime it was built in.
 		const std::lock_guard lock{ cache->m_state_mutex };
+
 		if( !self->m_Shadows )
 			return;
 

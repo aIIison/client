@@ -20,6 +20,7 @@ namespace p2sr::hud {
 		    readout_labels,
 		    readout_layout,
 		};
+
 		constexpr option_t sync_table[]{ readout_title };
 
 		// the sample the editor's preview shows before any jump.
@@ -63,6 +64,7 @@ namespace p2sr::hud {
 			m_grounded         = player.m_grounded;
 			m_yaw              = player.m_angles.m_y;
 			m_position         = player.m_position;
+
 			return dropped;
 		}
 
@@ -76,6 +78,7 @@ namespace p2sr::hud {
 		m_grounded            = player.m_grounded;
 		m_yaw                 = player.m_angles.m_y;
 		m_position            = player.m_position;
+
 		if( first )
 			return false;
 
@@ -88,6 +91,7 @@ namespace p2sr::hud {
 			m_last             = { m_takeoff_speed, m_air_speed - m_takeoff_speed,
 			                       horizontal_distance( m_takeoff, player.m_position ), height };
 			m_last_sync        = m_sync;
+
 			return true;
 		}
 
@@ -100,6 +104,7 @@ namespace p2sr::hud {
 			m_peak          = player.m_position.m_z;
 			m_sync          = { };
 		}
+
 		if( !m_jumping )
 			return false;
 
@@ -112,6 +117,7 @@ namespace p2sr::hud {
 		const bool turning  = std::fabs( turn ) > turn_dead_zone;
 		if( strafing || turning ) {
 			++m_sync.m_counted;
+
 			// yaw grows turning left; a positive side move is to the right.
 			if( strafing && turning && ( turn > 0.0f ) == ( player.m_side_move < 0.0f ) )
 				++m_sync.m_synced;
@@ -131,6 +137,7 @@ namespace p2sr::hud {
 			shown.m_text[ 0 ] = '+';
 			copy_text( shown.m_text + 1, sizeof( shown.m_text ) - 1, number );
 		}
+
 		return true;
 	}
 
@@ -142,6 +149,7 @@ namespace p2sr::hud {
 			const std::size_t length = std::strlen( shown.m_text );
 			copy_text( shown.m_text + length, sizeof( shown.m_text ) - length, "%" );
 		}
+
 		return true;
 	}
 
@@ -151,22 +159,26 @@ namespace p2sr::hud {
 		const float values[ jump_value_count ]{ known ? jump->m_gain : 0.0f, known ? jump->m_takeoff_speed : 0.0f,
 		                                        known ? jump->m_distance : 0.0f, known ? jump->m_height : 0.0f };
 		bool changed = false;
+
 		if( read_gain( view.m_jump[ 0 ], values[ 0 ], known, force ) ) {
 			changed          = true;
 			view.m_gain_up   = view.m_jump[ 0 ].m_steps > 0;
 			view.m_gain_down = view.m_jump[ 0 ].m_steps < 0 && view.m_jump[ 0 ].m_steps != no_reading;
 			fit_axis( view.m_jump[ 0 ], now, force );
 		}
+
 		for( std::size_t value = 1; value < jump_value_count; ++value ) {
 			if( read_axis( view.m_jump[ value ], values[ value ], known, value == 1 ? 0 : 1, force ) ) {
 				changed = true;
 				fit_axis( view.m_jump[ value ], now, force );
 			}
 		}
+
 		if( read_percent( view.m_sync, sync, force ) ) {
 			changed = true;
 			fit_axis( view.m_sync, now, force );
 		}
+
 		if( known != view.m_jumped ) {
 			changed       = true;
 			view.m_jumped = known;
@@ -226,7 +238,9 @@ namespace p2sr::hud {
 		const bool start = !m_movement_live;
 		if( start )
 			m_jumps.clear( );
+
 		m_movement_live = true;
+
 		if( m_jumps.sample( player, tick ) || start )
 			push_movement( start, false );
 	}

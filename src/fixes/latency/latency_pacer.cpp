@@ -17,6 +17,7 @@ namespace p2sr {
 		// DXVK's own cost: the shortest recent Present, rising slowly so a
 		// change in it is followed.
 		m_cost = m_cost < 0.0 ? held : std::min( held, m_cost + cost_rise );
+
 		if( since_previous > 0.0 )
 			m_present_interval = m_present_interval > 0.0
 			                         ? m_present_interval + ( since_previous - m_present_interval ) * 0.1
@@ -33,6 +34,7 @@ namespace p2sr {
 
 		if( m_interval < min_interval )
 			m_interval = 0.0;
+
 		m_interval = std::min( m_interval, max_interval );
 	}
 

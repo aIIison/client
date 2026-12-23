@@ -52,6 +52,7 @@ namespace p2sr::savestates {
 		std::size_t m_checked;     // its slots checked
 		std::size_t m_foreign;     // of those, the ones pointing outside tier0
 	};
+
 	early_state_t early_state( );
 
 	// the engine's objects a savestate stops, clears or asks (all from the
@@ -61,6 +62,7 @@ namespace p2sr::savestates {
 		sdk::IBaseClientDLL* m_client;        // its mouse starts afresh after a load
 		sdk::IEngineSound*   m_engine_sound;  // every sound stopped before a load
 		sdk::IInputSystem*   m_input_system;  // its keys let go after a load without m_held_input
+
 		// the player's held input, which a load leaves as it is (#1402,
 		// engine/held_input.h); none: the keys go up after a load instead.
 		const kept_span_t* m_held_input;
@@ -74,9 +76,11 @@ namespace p2sr::savestates {
 
 	// install_early and attach both worked.
 	bool available( ) noexcept;
+
 	// a load keeps engine_t::m_held_input as it is (#1402); false: it lets
 	// go of the input system's keys instead.
 	bool keeps_held_input( ) noexcept;
+
 	// why not; empty when available.
 	const char* unavailable_reason( ) noexcept;
 
@@ -90,6 +94,7 @@ namespace p2sr::savestates {
 	// worker threads idle (the bridge forces its threading off first). map:
 	// the map the savestate belongs to; a restore checks it.
 	bool save( std::size_t slot, const char* map, outcome_t& outcome );
+
 	// kept: memory of this load alone that stays as it is, such as an online
 	// guest's connection (#1624); null for none.
 	bool restore( std::size_t slot, const char* map, const kept_span_t* kept, outcome_t& outcome );

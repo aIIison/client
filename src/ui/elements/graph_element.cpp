@@ -40,6 +40,7 @@ namespace p2sr {
 			void OnRender( ) override {
 				if( m_dirty )
 					build( );
+
 				m_geometry.Render( GetAbsoluteOffset( Rml::BoxArea::Content ) );
 			}
 
@@ -53,12 +54,14 @@ namespace p2sr {
 
 			void OnAttributeChange( const Rml::ElementAttributes& changed ) override {
 				Rml::Element::OnAttributeChange( changed );
+
 				if( changed.find( "values" ) != changed.end( ) )
 					m_dirty = true;
 			}
 
 			void OnPropertyChange( const Rml::PropertyIdSet& changed ) override {
 				Rml::Element::OnPropertyChange( changed );
+
 				if( changed.Contains( Rml::PropertyId::Color ) || changed.Contains( Rml::PropertyId::Opacity ) )
 					m_dirty = true;
 			}
@@ -78,6 +81,7 @@ namespace p2sr {
 				const float                opacity  = computed.opacity( );
 				const Rml::Vector2f        size     = GetBox( ).GetSize( Rml::BoxArea::Content );
 				const float                dp       = Rml::ElementUtilities::GetDensityIndependentPixelRatio( this );
+
 				if( size.x <= 0.0f || size.y <= 0.0f )
 					return;
 
@@ -92,9 +96,10 @@ namespace p2sr {
 				add_quad( mesh, first, first + 1, first + 2, first + 3 );
 
 				const Rml::Variant* attribute = GetAttribute( "values" );
-				const Rml::String*  values    = attribute && attribute->GetType( ) == Rml::Variant::STRING
-				                                    ? &attribute->GetReference< Rml::String >( )
-				                                    : nullptr;
+
+				const Rml::String* values = attribute && attribute->GetType( ) == Rml::Variant::STRING
+				                                ? &attribute->GetReference< Rml::String >( )
+				                                : nullptr;
 				if( values && values->size( ) >= 2 ) {
 					// the line stays inside the box at the top and the bottom.
 					const float half  = line_width * dp * 0.5f;
@@ -111,11 +116,14 @@ namespace p2sr {
 					while( start < values->size( ) ) {
 						while( start < values->size( ) && graph_fraction( ( *values )[ start ] ) < 0.0f )
 							++start;
+
 						std::size_t end = start;
 						while( end < values->size( ) && graph_fraction( ( *values )[ end ] ) >= 0.0f )
 							++end;
+
 						if( end - start >= 2 )
 							add_run( mesh, point, start, end, size.y, half, edge, colour, opacity );
+
 						start = end;
 					}
 				}
@@ -133,12 +141,14 @@ namespace p2sr {
 				const Rml::ColourbPremultiplied line       = colour.ToPremultiplied( opacity );
 				const Rml::ColourbPremultiplied none       = colour.ToPremultiplied( 0.0f );
 				const int                       fill_first = static_cast< int >( mesh.vertices.size( ) );
+
 				for( std::size_t index = start; index < end; ++index ) {
 					const Rml::Vector2f at = point( index );
 					add_vertex( mesh, at,
 					            colour.ToPremultiplied( opacity * fill_alpha *
 					                                    std::clamp( 1.0f - at.y / bottom, 0.0f, 1.0f ) ) );
 					add_vertex( mesh, { at.x, bottom }, none );
+
 					if( index > start ) {
 						const int vertex = fill_first + static_cast< int >( ( index - start ) * 2 );
 						add_quad( mesh, vertex - 2, vertex, vertex - 1, vertex + 1 );
@@ -148,6 +158,7 @@ namespace p2sr {
 				// each point's offset across the line, mitred between its two
 				// segments so the width stays even through a bend.
 				const int line_first = static_cast< int >( mesh.vertices.size( ) );
+
 				for( std::size_t index = start; index < end; ++index ) {
 					const Rml::Vector2f at     = point( index );
 					const Rml::Vector2f before = index > start ? normalized( at - point( index - 1 ) )
@@ -162,8 +173,10 @@ namespace p2sr {
 					add_vertex( mesh, at + across * inner, line );
 					add_vertex( mesh, at - across * inner, line );
 					add_vertex( mesh, at - across * outer, none );
+
 					if( index > start ) {
 						const int vertex = line_first + static_cast< int >( ( index - start ) * 4 );
+
 						for( int strip = 0; strip < 3; ++strip )
 							add_quad( mesh, vertex - 4 + strip, vertex + strip, vertex - 3 + strip,
 							          vertex + 1 + strip );

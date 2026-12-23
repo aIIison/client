@@ -25,9 +25,11 @@ namespace p2sr::tests {
 			    []( void* context, const console_line_t& line ) {
 				    auto& text = *static_cast< std::string* >( context );
 				    text += std::string{ line.m_text, line.m_length } + "|";
+
 				    return true;
 			    },
 			    &out );
+
 			return out;
 		}
 
@@ -59,6 +61,7 @@ namespace p2sr::tests {
 				std::snprintf( text, sizeof( text ), "line %zu\n", line );
 				log.append( console_kind_t::normal, 0, text );
 			}
+
 			std::string oldest;
 			log.visit(
 			    []( void* context, const console_line_t& line ) {
@@ -93,10 +96,12 @@ namespace p2sr::tests {
 					    seen.m_continued[ seen.m_count ] = line.m_continued && line.m_kind == console_kind_t::colored &&
 					                                       line.m_color == 0x123456;
 				    }
+
 				    ++seen.m_count;
 				    return true;
 			    },
 			    &seen );
+
 			return seen.m_count == 2 && seen.m_lines[ 0 ] == "\xC3\xA9z" && seen.m_continued[ 0 ] &&
 			       !seen.m_continued[ 1 ] && seen.m_lines[ 1 ] == std::string( console_line_t::text_capacity - 2, 'a' );
 		}
@@ -122,6 +127,7 @@ namespace p2sr::tests {
 			editor.set( std::string( console::LineEditor::capacity + 20, 'x' ).c_str( ) );
 			ok = ok && editor.length( ) == console::LineEditor::capacity - 1 && !editor.insert( "y" );
 			editor.clear( );
+
 			return ok && editor.length( ) == 0 && editor.caret( ) == 0;
 		}
 
@@ -165,6 +171,7 @@ namespace p2sr::tests {
 			editor.place( 2, false );
 			ok = ok && editor.caret( ) == 1;
 			editor.place( 99, true );
+
 			return ok && editor.selection( ) == "\xC3\xA9z";
 		}
 
@@ -196,6 +203,7 @@ namespace p2sr::tests {
 			ok = ok && !selection.empty( ) && selection.range( 0, 6, from, to ) && from == 0 && to == 6 &&
 			     selection.range( 99, 0, from, to );
 			selection.clear( );
+
 			return ok && selection.empty( );
 		}
 
@@ -234,6 +242,7 @@ namespace p2sr::tests {
 			ConsoleLog  long_log;
 			std::string text( console_line_t::text_capacity + 10, 'a' );
 			long_log.append( console_kind_t::normal, 0, ( text + "\nend\n" ).c_str( ) );
+
 			return ok && console::selection_text( long_log, "", selection, lines ) == text + "\nend" && lines == 3;
 		}
 
@@ -260,6 +269,7 @@ namespace p2sr::tests {
 
 			selection.clear( );
 			console::mark_rows( rows, 3, selection );
+
 			return ok && text_is( rows[ 1 ].m_before, "bravo" ) && rows[ 1 ].m_marked[ 0 ] == '\0' &&
 			       text_is( rows[ 1 ].m_text, "bravo" );
 		}
@@ -280,6 +290,7 @@ namespace p2sr::tests {
 			editor.place( 1, false );
 			editor.place( 3, true );
 			console::view_field( editor, view );
+
 			return ok && text_is( view.m_before, "e" ) && text_is( view.m_marked, "ch" ) &&
 			       text_is( view.m_after, "o hi" ) && !view.m_caret_first;
 		}
@@ -303,6 +314,7 @@ namespace p2sr::tests {
 			ok = ok && editor.insert( console::paste_line( "one\ntwo" ).c_str( ) ) &&
 			     text_is( editor.text( ), "echo one; two" );
 			editor.set( std::string( console::LineEditor::capacity - 2, 'x' ).c_str( ) );
+
 			return ok && !editor.insert( console::paste_line( "\xC3\xA9" ).c_str( ) ) &&
 			       editor.length( ) == console::LineEditor::capacity - 2;
 		}
@@ -329,6 +341,7 @@ namespace p2sr::tests {
 			// only the newest max_entries stay.
 			for( std::size_t entry = 0; entry < console::History::max_entries + 5; ++entry )
 				loaded.add( std::to_string( entry ).c_str( ) );
+
 			return ok && loaded.size( ) == console::History::max_entries && loaded.at( 0 ) == "5";
 		}
 
@@ -344,6 +357,7 @@ namespace p2sr::tests {
 			completions.add( "SV_CHEATS", "a repeat", 0 );
 			completions.add( "cheat_listener", "", 0 );
 			completions.finish( );
+
 			return completions;
 		}
 
@@ -367,6 +381,7 @@ namespace p2sr::tests {
 			// with arguments typed, the command itself stays up with its help.
 			count = completions.match( "noclip 1", out, 8 );
 			ok    = ok && count == 1 && out[ 0 ]->m_name == "noclip" && out[ 0 ]->m_help.find( "Toggle." ) == 0;
+
 			return ok && completions.match( "nocli 1", out, 8 ) == 0 && completions.size( ) == 6;
 		}
 
@@ -389,8 +404,10 @@ namespace p2sr::tests {
 
 			// twenty matches: Tab walks all of them and wraps; Shift+Tab goes back.
 			std::int32_t selected = -1;
+
 			for( int press = 0; press < 12; ++press )
 				selected = console::cycle_index( selected, 20, false );
+
 			ok = ok && selected == 11 && console::cycle_index( 19, 20, false ) == 0 &&
 			     console::cycle_index( -1, 20, true ) == 19 && console::cycle_index( 0, 20, true ) == 19 &&
 			     console::cycle_index( 3, 0, false ) == -1;
@@ -399,11 +416,13 @@ namespace p2sr::tests {
 			ok = ok && console::shown_first( 0, 7, 8 ) == 0 && console::shown_first( 0, 8, 8 ) == 1 &&
 			     console::shown_first( 1, 11, 8 ) == 4 && console::shown_first( 4, 2, 8 ) == 2 &&
 			     console::shown_first( 4, 6, 8 ) == 4 && console::shown_first( 5, -1, 8 ) == 5;
+
 			return ok;
 		}
 
 		bool test_view( ) {
 			ConsoleLog log;
+
 			for( int line = 0; line < 50; ++line ) {
 				char text[ 32 ];
 				std::snprintf( text, sizeof( text ), line % 10 == 0 ? "portal %d\n" : "line %d\n", line );
@@ -411,6 +430,7 @@ namespace p2sr::tests {
 			}
 
 			console::row_t rows[ 8 ]{ };
+
 			// the newest first, its colour as text.
 			console::view_result_t view = console::build_view( log, { "", 0, 0, false, 5 }, rows, 8 );
 			bool                   ok   = view.m_rows == 8 && view.m_matching == 50 && view.m_scroll == 0 &&
@@ -435,6 +455,7 @@ namespace p2sr::tests {
 			// tabs to the next multiple of four.
 			log.append( console_kind_t::normal, 0, "a\tb\n" );
 			view = console::build_view( log, { "", 0, 0, false, 5 }, rows, 1 );
+
 			return ok && view.m_rows == 1 && text_is( rows[ 0 ].m_text, "a   b" );
 		}
 
@@ -458,14 +479,18 @@ namespace p2sr::tests {
                 auto& game = *static_cast< fake_game_t* >( context );
                 return game.m_have_log ? &game.m_log : nullptr;
 			};
+
 			sources.m_binding = []( void* context, std::int32_t code ) -> const char* {
 				if( code == fake_game_t::grave_code || code == static_cast< fake_game_t* >( context )->m_also_console )
 					return "toggleconsole";
+
 				return code == 12 ? "+jump" : nullptr;
 			};
+
 			sources.m_run = []( void* context, const char* line ) {
 				static_cast< fake_game_t* >( context )->m_ran += std::string{ line } + ";";
 			};
+
 			sources.m_history_path = history;
 			return sources;
 		}
@@ -485,6 +510,7 @@ namespace p2sr::tests {
 			sources.m_apply                    = []( void* context, const char* line ) {
                 static_cast< fake_game_t* >( context )->m_applied += std::string{ line } + ";";
 			};
+
 			game_state_t state{ };
 			bool         ok = console.install( sources ) && config.find( "console_developer" ) == invalid_setting;
 			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
@@ -529,8 +555,10 @@ namespace p2sr::tests {
 
 			// a key bound to toggleconsole later, once the binds are read again.
 			game.m_also_console = 92;  // F1's engine code
+
 			for( std::uint32_t frame = 0; frame < console::Console::binding_interval_frames; ++frame )
 				events.dispatch( frame_event_t{ frame, 0.0f, &state } );
+
 			ok = ok && console::Console::on_shortcut( &console, ui_key::f1, true );
 
 			// no UI here: the toggle can't open it, and nothing breaks.
@@ -570,6 +598,7 @@ namespace p2sr::tests {
                 ++pauses;
                 return true;
 			};
+
 			game_state_t           state{ };
 			constexpr std::int32_t ui_grave{ 44 };  // RmlUi's KI_OEM_3
 			bool                   ok = console.install( sources );
@@ -610,6 +639,7 @@ namespace p2sr::tests {
 				console.key( ui_key::enter, false, false );  // blank: not kept
 				ok = ok && console.history_size( ) == 2;
 				console.remove( );
+
 				if( !ok )
 					return false;
 			}
@@ -620,6 +650,7 @@ namespace p2sr::tests {
 			                console.install( fake_sources( ui, events, config, game, path ) ) &&
 			                console.history_size( ) == 2;
 			console.remove( );
+
 			return ok;
 		}
 
@@ -649,6 +680,7 @@ namespace p2sr::tests {
 				console.text( " gun" );
 				ok = ok && console.filter( ) == "portal gun" && std::string{ config.text( filter ) } == "portal";
 				console.remove( );
+
 				ok = ok && std::string{ config.text( filter ) } == "portal gun" && config.save( );
 				if( !ok )
 					return false;
@@ -663,6 +695,7 @@ namespace p2sr::tests {
 			console.set_filter( "" );
 			console.remove( );
 			ok = ok && config.text( config.find( console::Console::filter_setting ) )[ 0 ] == 0;
+
 			return ok;
 		}
 
@@ -714,6 +747,7 @@ namespace p2sr::tests {
 			const auto near = []( float value, float expected ) {
 				return value > expected - 0.01f && value < expected + 0.01f;
 			};
+
 			bool ok = near( console::console_height_percent( 540.0f, 1080.0f, 1.0f ), 50.0f ) &&
 			          near( console::console_height_percent( 10.0f, 1080.0f, 1.0f ), 22000.0f / 1080.0f ) &&
 			          near( console::console_height_percent( 5000.0f, 1080.0f, 1.0f ),
@@ -781,6 +815,7 @@ namespace p2sr::tests {
 				next( );
 				ok = ok && near( console.height( ), 50.0f ) && config.integer( height ) == 50;
 				console.remove( );
+
 				// the Client saves; the console only set the value.
 				ok = ok && config.save( );
 				if( !ok )
@@ -794,6 +829,7 @@ namespace p2sr::tests {
 			next( );
 			ok = ok && near( console.height( ), 50.0f );
 			console.remove( );
+
 			return ok;
 		}
 
@@ -804,14 +840,17 @@ namespace p2sr::tests {
 			ConsoleTakeover::sources_t sources{ };
 			sources.m_events = &events;
 			sources.m_open   = []( void* ) { return true; };
+
 			if( !ConsoleTakeover::supported( ) )
 				return !takeover.install( sources ) && events.listener_count( event_t::frame ) == 0;
 
 			const bool   refused   = !takeover.install( { &events, nullptr, nullptr, nullptr } );
 			const bool   installed = takeover.install( sources ) && events.listener_count( event_t::frame ) == 1;
 			game_state_t state{ };
+
 			for( std::uint32_t frame = 0; frame <= ConsoleTakeover::find_interval_frames; ++frame )
 				events.dispatch( frame_event_t{ frame, 0.0f, &state } );
+
 			const bool waiting = !takeover.hooked( ) && events.listener_count( event_t::frame ) == 1;
 
 			takeover.remove( );

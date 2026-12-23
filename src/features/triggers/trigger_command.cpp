@@ -25,6 +25,7 @@ namespace p2sr::triggers {
 		m_message[ 0 ]    = '\0';
 
 		bool done{ };
+
 		if( std::strcmp( verb, "state" ) == 0 )
 			print_state( print, context );
 		else if( std::strcmp( verb, "inputs" ) == 0 )
@@ -35,11 +36,13 @@ namespace p2sr::triggers {
 			char line[ line_size ];
 			std::snprintf( line, sizeof( line ), "[p2sr] trigger editor: %s %s", verb, done ? "done" : "refused" );
 			print( context, line );
+
 			if( m_message[ 0 ] ) {
 				std::snprintf( line, sizeof( line ), "[p2sr]   %s", m_message );
 				print( context, line );
 			}
-		} else
+		}
+		else
 			print( context, "[p2sr] p2sr_trigger edit|zone [name]|crouchfly|inputs|pick <n>|rename <name>|action "
 			                "start|split|stop|rotate <degrees>|list|save|done|view 0|1|every 0|1|state" );
 	}
@@ -56,29 +59,34 @@ namespace p2sr::triggers {
 		else if( is( "pick" ) ) {
 			std::int32_t input{ };
 			done = parse_whole( value, input ) && input >= 0 && pick_input( static_cast< std::size_t >( input ) );
-		} else if( is( "rename" ) )
+		}
+		else if( is( "rename" ) )
 			done = rename( value );
 		else if( is( "action" ) ) {
 			action_t action{ };
 			done = parse_action( value, action ) && set_action( action );
-		} else if( is( "rotate" ) )
+		}
+		else if( is( "rotate" ) )
 			done = value[ 0 ] && rotate( static_cast< float >( std::atof( value ) ) );
 		else if( is( "save" ) )
 			done = save( );
 		else if( is( "done" ) ) {
 			stop( );
 			done = true;
-		} else if( is( "view" ) ) {
+		}
+		else if( is( "view" ) ) {
 			const bool       on   = std::strcmp( value, "0" ) != 0;
 			const run_mode_t mode = m_sources.m_mode ? m_sources.m_mode( m_sources.m_context ) : run_mode_t::practice;
 			done                  = ( !on || run_mode::require_practice( mode, view_tool ) ) && m_sources.m_set_view &&
 			       m_sources.m_set_view( m_sources.m_context, on );
-		} else if( is( "every" ) ) {
+		}
+		else if( is( "every" ) ) {
 			// the "Show every map trigger" setting, for the game tests.
 			Config* config = m_sources.m_config;
 			done           = config && m_every_setting != invalid_setting &&
 			       config->set_toggle( m_every_setting, std::strcmp( value, "0" ) != 0 );
-		} else
+		}
+		else
 			return false;
 
 		return true;
@@ -88,8 +96,10 @@ namespace p2sr::triggers {
 	void TriggerTools::print_state( print_fn_t print, void* context ) const {
 		char        line[ line_size ];
 		std::size_t zones = 0;
+
 		for( const rule_t& rule : m_view_set.m_rules )
 			zones += has_zone( rule.m_kind ) ? 1 : 0;
+
 		const WorldDraw* draw = m_sources.m_draw;
 		std::snprintf( line, sizeof( line ),
 		               "[p2sr] trigger view: %s, map %s, %zu zones loaded, overlay %s (%zu shapes, lines %s)",
@@ -101,8 +111,10 @@ namespace p2sr::triggers {
 		// the map triggers: how many are tied to rules, each with its rule.
 		const trigger_set_t& set  = m_editor.editing( ) ? m_editor.set( ) : m_view_set;
 		std::size_t          tied = 0;
+
 		for( const map_pick_t& pick : m_picks )
 			tied += pick.m_rule >= 0 ? 1 : 0;
+
 		std::snprintf( line, sizeof( line ),
 		               "[p2sr] map triggers: %s, %zu entities, %zu outputs, %zu tied to rules, %zu others, every "
 		               "trigger %s%s%s",
@@ -110,6 +122,7 @@ namespace p2sr::triggers {
 		               m_entities.m_outputs.size( ), tied, m_picks.size( ) - tied, m_every ? "on" : "off",
 		               m_entities_reason[ 0 ] ? ": " : "", m_entities_reason );
 		print( context, line );
+
 		for( const map_pick_t& pick : m_picks ) {
 			if( pick.m_rule < 0 || static_cast< std::size_t >( pick.m_rule ) >= set.m_rules.size( ) )
 				continue;
@@ -130,6 +143,7 @@ namespace p2sr::triggers {
 			std::snprintf( line, sizeof( line ), "[p2sr] trigger editor: %s", reason );
 			print( context, line );
 		}
+
 		for( std::size_t index = 0; index < m_inputs.count( ); ++index ) {
 			const logged_input_t& input = m_inputs.newest( index );
 			std::snprintf( line, sizeof( line ), "[p2sr]   %zu: %s (%s) %s %s", index, input.m_target_name,
@@ -140,14 +154,17 @@ namespace p2sr::triggers {
 
 	void TriggerTools::print_rules( print_fn_t print, void* context ) const {
 		char line[ line_size ];
+
 		if( !m_editor.editing( ) ) {
 			print( context, "[p2sr] trigger editor: not editing; p2sr_trigger edit starts" );
 			return;
 		}
+
 		const trigger_set_t& set = m_editor.set( );
 		std::snprintf( line, sizeof( line ), "[p2sr] trigger editor: %s for %s, %zu rules%s", set.m_name.c_str( ),
 		               m_editor.map( ).c_str( ), set.m_rules.size( ), m_editor.dirty( ) ? ", unsaved" : "" );
 		print( context, line );
+
 		for( std::size_t index = 0; index < set.m_rules.size( ); ++index ) {
 			const rule_t& rule = set.m_rules[ index ];
 			std::snprintf( line, sizeof( line ), "[p2sr]   %zu: %s (%s, %s)%s", index, rule.m_name.c_str( ),

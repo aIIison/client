@@ -84,6 +84,7 @@ namespace p2sr::os {
 
 		char number[ 32 ]{ };
 		std::snprintf( number, sizeof( number ), "error %lu", code );
+
 		if( text.empty( ) )
 			return number;
 

@@ -8,10 +8,13 @@ namespace p2sr::update_check {
 		bool parse_number( const std::string& text, std::uint32_t& out ) {
 			if( text.empty( ) || text.size( ) > 9 || ( text.size( ) > 1 && text[ 0 ] == '0' ) )
 				return false;
+
 			out = 0;
+
 			for( const char character : text ) {
 				if( character < '0' || character > '9' )
 					return false;
+
 				out = out * 10 + static_cast< std::uint32_t >( character - '0' );
 			}
 
@@ -21,6 +24,7 @@ namespace p2sr::update_check {
 		bool all_digits( const std::string& text ) {
 			if( text.empty( ) )
 				return false;
+
 			for( const char character : text ) {
 				if( character < '0' || character > '9' )
 					return false;
@@ -33,11 +37,14 @@ namespace p2sr::update_check {
 		std::vector< std::string > split_dots( const std::string& text ) {
 			std::vector< std::string > parts;
 			std::size_t                start = 0;
+
 			for( ;; ) {
 				const std::size_t dot = text.find( '.', start );
 				parts.push_back( text.substr( start, dot == std::string::npos ? std::string::npos : dot - start ) );
+
 				if( dot == std::string::npos )
 					return parts;
+
 				start = dot + 1;
 			}
 		}
@@ -49,8 +56,10 @@ namespace p2sr::update_check {
 			if( a_number && b_number ) {
 				if( a.size( ) != b.size( ) )
 					return a.size( ) < b.size( ) ? -1 : 1;
+
 				return a.compare( b ) < 0 ? -1 : a.compare( b ) > 0 ? 1 : 0;
 			}
+
 			if( a_number != b_number )
 				return a_number ? -1 : 1;
 
@@ -60,18 +69,22 @@ namespace p2sr::update_check {
 
 	bool parse_version( const char* text, version_t& out ) {
 		out = { };
+
 		if( !text )
 			return false;
 
 		std::string rest{ text[ 0 ] == 'v' || text[ 0 ] == 'V' ? text + 1 : text };
-		rest                   = rest.substr( 0, rest.find( '+' ) );
+		rest = rest.substr( 0, rest.find( '+' ) );
+
 		const std::size_t dash = rest.find( '-' );
 		if( dash != std::string::npos ) {
 			out.m_pre = rest.substr( dash + 1 );
 			rest      = rest.substr( 0, dash );
+
 			for( const std::string& part : split_dots( out.m_pre ) ) {
 				if( part.empty( ) )
 					return false;
+
 				for( const char character : part ) {
 					const bool plain = ( character >= '0' && character <= '9' ) ||
 					                   ( character >= 'a' && character <= 'z' ) ||
@@ -91,8 +104,10 @@ namespace p2sr::update_check {
 	int compare_versions( const version_t& a, const version_t& b ) {
 		if( a.m_major != b.m_major )
 			return a.m_major < b.m_major ? -1 : 1;
+
 		if( a.m_minor != b.m_minor )
 			return a.m_minor < b.m_minor ? -1 : 1;
+
 		if( a.m_patch != b.m_patch )
 			return a.m_patch < b.m_patch ? -1 : 1;
 
@@ -105,6 +120,7 @@ namespace p2sr::update_check {
 			if( const int order = compare_part( a_parts[ index ], b_parts[ index ] ) )
 				return order;
 		}
+
 		if( a_parts.size( ) != b_parts.size( ) )
 			return a_parts.size( ) < b_parts.size( ) ? -1 : 1;
 

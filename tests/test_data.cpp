@@ -28,6 +28,7 @@ namespace p2sr::tests {
 			                               nullptr ) == SQLITE_OK &&
 			          sqlite3_exec( database, sql, nullptr, nullptr, nullptr ) == SQLITE_OK;
 			sqlite3_close_v2( database );
+
 			return ok;
 		}
 
@@ -48,6 +49,7 @@ namespace p2sr::tests {
 			attempt.m_ticks      = ticks;
 			attempt.m_started_at = started_at;
 			attempt.m_practice   = practice;
+
 			return attempt;
 		}
 
@@ -57,14 +59,17 @@ namespace p2sr::tests {
 			const split_t splits[]{ { "a", a }, { "b", b }, { "exit", exit } };
 			std::size_t   count = 1;
 			std::int32_t  ticks = a;
+
 			if( b ) {
 				count = 2;
 				ticks = b;
 			}
+
 			if( exit ) {
 				count = 3;
 				ticks = exit;
 			}
+
 			store.record_attempt( make_attempt( "sp_a2_column_blocker", "cm", result, ticks, started_at, practice ),
 			                      splits, count );
 		}
@@ -75,6 +80,7 @@ namespace p2sr::tests {
 				if( std::strcmp( splits[ index ].m_name, names[ index ] ) != 0 ||
 				    splits[ index ].m_ticks != ticks[ index ] )
 					return false;
+
 			return true;
 		}
 
@@ -89,6 +95,7 @@ namespace p2sr::tests {
 			static_assert( std::is_trivially_copyable_v< board_pb_t > );
 
 			Store store;
+
 			if( store.open( nullptr ) || store.open( "" ) || store.open( "p2sr_test_data_missing_folder" ) ||
 			    store.opened( ) )
 				return false;
@@ -106,6 +113,7 @@ namespace p2sr::tests {
 			std::int32_t    history[ max_store_history ]{ };
 			std::string     body;
 			std::int64_t    fetched_at{ };
+
 			return !store.chamber( "sp_a2_column_blocker", "cm", stats ) && stats.m_pb_ticks == no_time &&
 			       stats.m_session_best_ticks == no_time && stats.m_local_pb_ticks == no_time &&
 			       stats.m_board_pb_ticks == no_time &&
@@ -120,6 +128,7 @@ namespace p2sr::tests {
 			TempFolder folder{ "history" };
 			{
 				Store store;
+
 				if( !store.open( folder.path( ) ) || !store.opened( ) ||
 				    store_database_version( folder.file( store_file_name ).c_str( ) ) != store_schema_version )
 					return false;
@@ -136,6 +145,7 @@ namespace p2sr::tests {
 				    make_attempt( "sp_a2_column_blocker", "glitchless", attempt_result_t::finished, 900, 1050, false ),
 				    nullptr, 0 );
 				flush( store );
+
 				if( store.revision( ) == revision )
 					return false;
 
@@ -146,6 +156,7 @@ namespace p2sr::tests {
 					return false;
 
 				std::int32_t history[ max_store_history ]{ };
+
 				if( store.history( "sp_a2_column_blocker", "cm", history, max_store_history ) != 3 ||
 				    history[ 0 ] != 600 || history[ 1 ] != 650 || history[ 2 ] != 560 )
 					return false;
@@ -154,9 +165,11 @@ namespace p2sr::tests {
 				const char* const  names[]{ "a", "b", "exit" };
 				const std::int32_t pb[]{ 110, 250, 560 };
 				const std::int32_t golds[]{ 90, 140, 300 };
+
 				if( store.pb_splits( "sp_a2_column_blocker", "cm", splits, max_store_splits ) != 3 ||
 				    !same_splits( splits, 3, names, pb ) )
 					return false;
+
 				if( store.gold_splits( "sp_a2_column_blocker", "cm", splits, max_store_splits ) != 3 ||
 				    !same_splits( splits, 3, names, golds ) )
 					return false;
@@ -167,6 +180,7 @@ namespace p2sr::tests {
 					return false;
 
 				pb_t pbs[ 8 ]{ };
+
 				if( store.recent_pbs( pbs, 8 ) != 3 || std::strcmp( pbs[ 0 ].m_category, "glitchless" ) != 0 ||
 				    pbs[ 1 ].m_ticks != 560 || pbs[ 1 ].m_previous_ticks != 600 || pbs[ 2 ].m_ticks != 600 ||
 				    pbs[ 2 ].m_previous_ticks != no_time || pbs[ 1 ].m_set_at != 1040 + 560 / 60 )
@@ -178,11 +192,13 @@ namespace p2sr::tests {
 			}
 
 			Store store;
+
 			if( !store.open( folder.path( ) ) )
 				return false;
 
 			chamber_stats_t stats{ };
 			session_stats_t session{ };
+
 			if( !store.chamber( "sp_a2_column_blocker", "cm", stats ) || stats.m_pb_ticks != 560 ||
 			    stats.m_attempts != 5 || stats.m_finished != 4 || stats.m_last_attempt_at != 1040 ||
 			    stats.m_session_attempts != 0 || stats.m_session_best_ticks != no_time || store.session( session ) )
@@ -194,6 +210,7 @@ namespace p2sr::tests {
 			const std::int32_t pb[]{ 110, 250, 560 };
 			const std::int32_t golds[]{ 90, 140, 300 };
 			pb_t               pbs[ 8 ]{ };
+
 			if( store.history( "sp_a2_column_blocker", "cm", history, max_store_history ) != 3 || history[ 2 ] != 560 ||
 			    store.pb_splits( "sp_a2_column_blocker", "cm", splits, max_store_splits ) != 3 ||
 			    !same_splits( splits, 3, names, pb ) ||
@@ -206,6 +223,7 @@ namespace p2sr::tests {
 			store.begin_session( 2000 );
 			record( store, attempt_result_t::finished, 100, 300, 700, 2001 );
 			flush( store );
+
 			return store.chamber( "sp_a2_column_blocker", "cm", stats ) && stats.m_session_attempts == 1 &&
 			       stats.m_session_best_ticks == 700 && stats.m_pb_ticks == 560 && stats.m_attempts == 6 &&
 			       store.session( session ) && session.m_started_at == 2000 && session.m_pbs == 0;
@@ -215,8 +233,10 @@ namespace p2sr::tests {
 		// smaller buffer gets the newest ones, still oldest first.
 		bool test_store_history_window( ) {
 			TempFolder folder{ "window" };
+
 			for( int pass = 0; pass < 2; ++pass ) {
 				Store store;
+
 				if( !store.open( folder.path( ) ) )
 					return false;
 
@@ -225,13 +245,16 @@ namespace p2sr::tests {
 						store.record_attempt( make_attempt( "sp_a1_intro3", "cm", attempt_result_t::finished,
 						                                    1000 + index, index, false ),
 						                      nullptr, 0 );
+
 					flush( store );
 				}
 
 				std::int32_t history[ max_store_history ]{ };
+
 				if( store.history( "sp_a1_intro3", "cm", history, max_store_history ) != max_store_history ||
 				    history[ 0 ] != 1006 || history[ max_store_history - 1 ] != 1069 )
 					return false;
+
 				if( store.history( "sp_a1_intro3", "cm", history, 3 ) != 3 || history[ 0 ] != 1067 ||
 				    history[ 2 ] != 1069 )
 					return false;
@@ -245,8 +268,10 @@ namespace p2sr::tests {
 		// a short capacity folds the furthest into its last count.
 		bool test_store_reset_segments( ) {
 			TempFolder folder{ "reset_segments" };
+
 			for( int pass = 0; pass < 2; ++pass ) {
 				Store store;
+
 				if( !store.open( folder.path( ) ) )
 					return false;
 
@@ -265,11 +290,13 @@ namespace p2sr::tests {
 				}
 
 				std::uint32_t counts[ 4 ]{ 9, 9, 9, 9 };
+
 				if( store.reset_segments( "sp_a2_column_blocker", "cm", counts, 4 ) != 3 || counts[ 0 ] != 1 ||
 				    counts[ 1 ] != 1 || counts[ 2 ] != 2 )
 					return false;
 
 				std::uint32_t folded[ 2 ]{ };
+
 				if( store.reset_segments( "sp_a2_column_blocker", "cm", folded, 2 ) != 2 || folded[ 0 ] != 1 ||
 				    folded[ 1 ] != 3 )
 					return false;
@@ -290,8 +317,10 @@ namespace p2sr::tests {
 			Store             store;
 			split_t           splits[ max_store_splits + 3 ]{ };
 			const std::size_t many = sizeof( splits ) / sizeof( splits[ 0 ] );
+
 			if( !store.open( long_folder.path( ) ) )
 				return false;
+
 			store.record_attempt( make_attempt( "sp_a1_intro1", "cm", attempt_result_t::reset, 5, 1, false ), splits,
 			                      many );
 			flush( store );
@@ -299,8 +328,10 @@ namespace p2sr::tests {
 			const bool    live = store.reset_segments( "sp_a1_intro1", "cm", all, many ) == max_store_splits + 1 &&
 			                  all[ max_store_splits ] == 1;
 			store.close( );
+
 			if( !store.open( long_folder.path( ) ) )
 				return false;
+
 			std::uint32_t reopened[ max_store_splits + 3 ]{ };
 			return live && store.reset_segments( "sp_a1_intro1", "cm", reopened, many ) == max_store_splits + 1 &&
 			       reopened[ max_store_splits ] == 1;
@@ -312,16 +343,19 @@ namespace p2sr::tests {
 			TempFolder folder{ "flush" };
 			{
 				Store store;
+
 				if( !store.open( folder.path( ) ) )
 					return false;
 
 				const split_t splits[]{ { "a", 10 }, { "exit", 20 } };
+
 				for( int index = 0; index < 300; ++index )
 					store.record_attempt(
 					    make_attempt( "mp_coop_doors", "cm",
 					                  index % 2 ? attempt_result_t::finished : attempt_result_t::reset, 20 + index,
 					                  index, false ),
 					    splits, 2 );
+
 				store.close( );
 				store.close( );
 
@@ -332,6 +366,7 @@ namespace p2sr::tests {
 
 			Store           store;
 			chamber_stats_t stats{ };
+
 			return store.open( folder.path( ) ) && store.chamber( "mp_coop_doors", "cm", stats ) &&
 			       stats.m_attempts == 300 && stats.m_finished == 150 && stats.m_pb_ticks == 21;
 		}
@@ -342,6 +377,7 @@ namespace p2sr::tests {
 		bool test_store_committed_before_close( ) {
 			TempFolder folder{ "committed" };
 			Store      writer;
+
 			if( !writer.open( folder.path( ) ) )
 				return false;
 
@@ -358,6 +394,7 @@ namespace p2sr::tests {
 			                  value == "dark";
 			reader.close( );
 			writer.close( );
+
 			return seen;
 		}
 
@@ -389,11 +426,13 @@ namespace p2sr::tests {
 
 			{
 				Store store;
+
 				if( !store.open( folder.path( ) ) || store_database_version( path.c_str( ) ) != store_schema_version )
 					return false;
 
 				chamber_stats_t stats{ };
 				split_t         splits[ 4 ]{ };
+
 				if( !store.chamber( "sp_a2_bts1", "cm", stats ) || stats.m_pb_ticks != 500 || stats.m_attempts != 1 ||
 				    store.pb_splits( "sp_a2_bts1", "cm", splits, 4 ) != 1 || splits[ 0 ].m_ticks != 500 )
 					return false;
@@ -406,6 +445,7 @@ namespace p2sr::tests {
 			Store       store;
 			demo_t      demos[ 2 ]{ };
 			std::string value;
+
 			return store.open( folder.path( ) ) && store.demos( nullptr, demos, 2 ) == 1 && demos[ 0 ].m_pb &&
 			       store.mod_get( "mod", "key", value ) && value == "value";
 		}
@@ -429,13 +469,16 @@ namespace p2sr::tests {
 			TempFolder        folder{ "corrupt" };
 			const std::string path = folder.file( store_file_name );
 			std::string       garbage;
+
 			for( int index = 0; index < 512; ++index )
 				garbage += "this is not a database. ";
+
 			write_file( path, garbage );
 
 			{
 				Store       store;
 				std::string moved_to;
+
 				if( !store.open( folder.path( ) ) || !last_store_recovery( moved_to ) ||
 				    folder.count( "history.db.corrupt-" ) != 1 || read_text( moved_to ) != garbage )
 					return false;
@@ -443,10 +486,12 @@ namespace p2sr::tests {
 				store.record_attempt( make_attempt( "sp_a3_end", "cm", attempt_result_t::finished, 1200, 1, false ),
 				                      nullptr, 0 );
 				store.begin_session( 5 );
+
 				for( int index = 0; index < 50; ++index )
 					store.record_attempt(
 					    make_attempt( "sp_a3_end", "cm", attempt_result_t::reset, 10 + index, index, false ), nullptr,
 					    0 );
+
 				flush( store );
 
 				chamber_stats_t stats{ };
@@ -458,11 +503,13 @@ namespace p2sr::tests {
 			// point at.
 			std::error_code error;
 			fs::resize_file( fs::u8path( path ), 4096 * 2, error );
+
 			if( error )
 				return false;
 
 			Store           store;
 			chamber_stats_t stats{ };
+
 			return store.open( folder.path( ) ) && folder.count( "history.db.corrupt-" ) == 2 &&
 			       !store.chamber( "sp_a3_end", "cm", stats ) &&
 			       store_database_version( path.c_str( ) ) == store_schema_version;
@@ -472,8 +519,10 @@ namespace p2sr::tests {
 		// request, filtered by map.
 		bool test_store_demos( ) {
 			TempFolder folder{ "demos" };
+
 			for( int pass = 0; pass < 2; ++pass ) {
 				Store store;
+
 				if( !store.open( folder.path( ) ) )
 					return false;
 
@@ -489,9 +538,11 @@ namespace p2sr::tests {
 				}
 
 				demo_t demos[ 4 ]{ };
+
 				if( store.demos( nullptr, demos, 4 ) != 2 || std::strcmp( demos[ 0 ].m_file, "a_1.dem" ) != 0 ||
 				    !demos[ 0 ].m_pb || demos[ 0 ].m_ticks != 400 || std::strcmp( demos[ 1 ].m_file, "a_2.dem" ) != 0 )
 					return false;
+
 				if( store.demos( "sp_a1_intro3", demos, 1 ) != 1 || store.demos( "sp_a1_intro4", demos, 4 ) != 0 ||
 				    store.demos( nullptr, nullptr, 4 ) != 0 )
 					return false;
@@ -508,6 +559,7 @@ namespace p2sr::tests {
 			const char         body[]{ 'a', 'b', '\0', 'c', 'd' };
 			{
 				Store store;
+
 				if( !store.open( folder.path( ) ) )
 					return false;
 
@@ -523,13 +575,15 @@ namespace p2sr::tests {
 					return false;
 
 				store.cache_response( "map/sp/47458", "new", 3, now + 1 );
+
 				if( !store.cached_response( "map/sp/47458", cached, fetched_at ) || cached != "new" ||
 				    fetched_at != now + 1 )
 					return false;
 			}
 
-			Store        store;
-			std::string  cached;
+			Store       store;
+			std::string cached;
+
 			std::int64_t fetched_at{ };
 			if( !store.open( folder.path( ) ) || store.cached_response( "old", cached, fetched_at ) ||
 			    !store.cached_response( "map/sp/47458", cached, fetched_at ) )
@@ -547,6 +601,7 @@ namespace p2sr::tests {
 			TempFolder folder{ "mods" };
 			{
 				Store store;
+
 				if( !store.open( folder.path( ) ) )
 					return false;
 
@@ -558,6 +613,7 @@ namespace p2sr::tests {
 				store.mod_set( "splits_plus", "gone", nullptr );
 				store.mod_set( "", "layout", "x" );
 				store.mod_set( "splits_plus", nullptr, "x" );
+
 				if( !store.mod_get( "splits_plus", "layout", value ) || value != "compact" ||
 				    !store.mod_get( "other_mod", "layout", value ) || value != "wide" ||
 				    store.mod_get( "splits_plus", "gone", value ) || store.revision( ) == revision )
@@ -566,6 +622,7 @@ namespace p2sr::tests {
 
 			Store       store;
 			std::string value;
+
 			return store.open( folder.path( ) ) && store.mod_get( "splits_plus", "layout", value ) &&
 			       value == "compact" && store.mod_get( "other_mod", "layout", value ) && value == "wide" &&
 			       !store.mod_get( "splits_plus", "gone", value ) && !store.mod_get( nullptr, "layout", value );
@@ -575,10 +632,12 @@ namespace p2sr::tests {
 		bool test_store_bad_input( ) {
 			TempFolder folder{ "bad_input" };
 			Store      store;
+
 			if( !store.open( folder.path( ) ) )
 				return false;
 
 			split_t splits[ 100 ]{ };
+
 			for( std::size_t index = 0; index < 100; ++index ) {
 				std::snprintf( splits[ index ].m_name, sizeof( splits[ index ].m_name ), "split %u",
 				               static_cast< unsigned >( index ) );
@@ -605,6 +664,7 @@ namespace p2sr::tests {
 			split_t           read[ max_store_splits ]{ };
 			std::int32_t      ticks[ 4 ]{ };
 			const std::string wide_map( sizeof( wide.m_map ), 'w' );
+
 			return store.chamber( "sp_a1_intro1", "cm", stats ) && stats.m_attempts == 1 &&
 			       store.pb_splits( "sp_a1_intro1", "cm", read, max_store_splits ) == max_store_splits &&
 			       read[ max_store_splits - 1 ].m_ticks == static_cast< std::int32_t >( max_store_splits ) &&
@@ -622,6 +682,7 @@ namespace p2sr::tests {
 			std::set< std::string > files;
 			std::size_t             sp_counts[ 10 ]{ };
 			std::size_t             coop_counts[ 7 ]{ };
+
 			for( const cm_map_t& map : cm_maps ) {
 				if( !files.insert( map.m_file ).second || !map.m_name[ 0 ] ||
 				    !cm_chapter_name( map.m_mode, map.m_chapter ) )
@@ -630,12 +691,14 @@ namespace p2sr::tests {
 				const bool coop = map.m_mode == cm_mode_t::coop;
 				if( coop != ( std::strncmp( map.m_file, "mp_coop_", 8 ) == 0 ) || map.m_chapter > ( coop ? 6 : 9 ) )
 					return false;
+
 				++( coop ? coop_counts : sp_counts )[ map.m_chapter ];
 			}
 
 			for( std::size_t chapter = 0; chapter < 9; ++chapter )
 				if( sp_counts[ chapter + 1 ] != sp_chapters[ chapter ] )
 					return false;
+
 			for( std::size_t chapter = 0; chapter < 6; ++chapter )
 				if( coop_counts[ chapter + 1 ] != coop_chapters[ chapter ] )
 					return false;
@@ -665,6 +728,7 @@ namespace p2sr::tests {
 			{
 				Store store;
 				pb_t  pbs[ 4 ]{ };
+
 				if( store.pb_history( "sp_a2_column_blocker", "cm", pbs, 4 ) != 0 || !store.open( folder.path( ) ) )
 					return false;
 
@@ -673,6 +737,7 @@ namespace p2sr::tests {
 				record( store, attempt_result_t::finished, 90, 260, 650, 1020 );
 				record( store, attempt_result_t::finished, 110, 250, 560, 1030 );
 				flush( store );
+
 				if( !check( store ) )
 					return false;
 			}
@@ -688,6 +753,7 @@ namespace p2sr::tests {
 		bool test_store_board_pbs( ) {
 			TempFolder folder{ "board_pbs" };
 			Store      store;
+
 			if( !store.open( folder.path( ) ) )
 				return false;
 
@@ -792,6 +858,7 @@ namespace p2sr::tests {
 			const std::int32_t ticks[]{ 500, 520, 800 };
 			const std::int32_t previous[]{ 520, no_time, no_time };
 			const std::int64_t set_at[]{ 3000, 2000, 2500 };
+
 			for( std::size_t index = 0; index < 3; ++index ) {
 				pb_t& pb = data.m_history[ index ];
 				copy_text( pb.m_map, maps[ index ] );
@@ -801,9 +868,11 @@ namespace p2sr::tests {
 				pb.m_set_at         = set_at[ index ];
 				pb.m_board          = true;
 			}
+
 			// a beats the local gold, b doesn't, c is new.
 			const char* const  names[]{ "a", "b", "c" };
 			const std::int32_t segments[]{ 80, 200, 50 };
+
 			for( std::size_t index = 0; index < 3; ++index ) {
 				copy_text( data.m_golds[ index ].m_map, "sp_a2_column_blocker" );
 				copy_text( data.m_golds[ index ].m_segment.m_name, names[ index ] );
@@ -829,6 +898,7 @@ namespace p2sr::tests {
 			const import_data_t data = import_data( );
 			{
 				Store store;
+
 				if( !store.open( folder.path( ) ) )
 					return false;
 
@@ -900,6 +970,7 @@ namespace p2sr::tests {
 			chamber_stats_t stats{ };
 			pb_t            history[ 8 ]{ };
 			split_t         golds[ 8 ]{ };
+
 			return store.open( folder.path( ) ) && store.chamber( "sp_a1_intro1", "cm", stats ) &&
 			       stats.m_board_pb_ticks == 800 && stats.m_pb_ticks == 800 &&
 			       store.pb_history( "sp_a2_column_blocker", "cm", history, 8 ) == 4 && history[ 1 ].m_board &&
@@ -932,6 +1003,7 @@ namespace p2sr::tests {
 			    "{\n  \"name\": \"a \\\"b\\\"\\u000a\",\n  \"count\": -7,\n  \"on\": true,\n  \"list\": [\n    1,\n    "
 			    "0.1,\n    {}\n  ],\n  \"empty\": [],\n  \"nothing\": null\n}";
 			json::value_t parsed;
+
 			return writer.str( ) == expected && json::parse( writer.str( ).data( ), writer.str( ).size( ), parsed ) &&
 			       json::text( parsed, "name" ) == "a \"b\"\n" && json::integer( parsed, "count" ) == -7 &&
 			       json::member( parsed, "list" )->m_items.size( ) == 3 &&
@@ -944,6 +1016,7 @@ namespace p2sr::tests {
 			TempFolder        folder{ "durable" };
 			const std::string path = folder.file( "state.ini" );
 			std::string       back;
+
 			if( !write_file_durable( path, "one" ) || !write_file_durable( path, "two" ) || !read_file( path, back ) ||
 			    back != "two" || folder.count( "state.ini.tmp" ) != 0 )
 				return false;

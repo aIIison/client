@@ -39,6 +39,7 @@ namespace p2sr {
 		// end after it is left out.
 		bool is_old_sar_message( const char* text ) noexcept {
 			constexpr char head[]{ "!SAR:" };
+
 			if( std::strncmp( text, head, sizeof( head ) - 1 ) != 0 )
 				return false;
 
@@ -49,16 +50,20 @@ namespace p2sr {
 			const char* type = at;
 			while( is_lower( *at ) || is_digit( *at ) || *at == '-' || *at == '_' )
 				++at;
+
 			if( at == type || *at != ':' )
 				return false;
+
 			++at;
 
 			for( ; *at; ++at ) {
 				if( *at == '#' ) {
 					if( !is_hex( at[ 1 ] ) || !is_hex( at[ 2 ] ) )
 						return false;
+
 					at += 2;
-				} else if( !is_lower( *at ) && !is_digit( *at ) && !( *at >= 'A' && *at <= 'Z' ) ) {
+				}
+				else if( !is_lower( *at ) && !is_digit( *at ) && !( *at >= 'A' && *at <= 'Z' ) ) {
 					return *at == '\n' && !at[ 1 ];
 				}
 			}
@@ -70,15 +75,19 @@ namespace p2sr {
 		// isn't null, else skipped. false when the message ends first.
 		bool read_string( bit_reader_t& reader, char* out, std::size_t size ) noexcept {
 			std::size_t length{ };
+
 			for( ;; ) {
 				std::uint8_t byte{ };
 				if( !read_byte( reader, byte ) )
 					return false;
+
 				if( !byte )
 					break;
+
 				if( out && length + 1 < size )
 					out[ length++ ] = static_cast< char >( byte );
 			}
+
 			if( out && size )
 				out[ length ] = '\0';
 
@@ -101,11 +110,14 @@ namespace p2sr {
 		// the hello, with the colour codes around SAR's name and any line
 		// end left out.
 		const char* expected = sar_hello;
+
 		for( const char* at = text; *at; ++at ) {
 			if( static_cast< unsigned char >( *at ) < 0x20 )
 				continue;
+
 			if( *at != *expected )
 				return false;
+
 			++expected;
 		}
 
@@ -114,15 +126,18 @@ namespace p2sr {
 
 	bool read_byte( bit_reader_t& reader, std::uint8_t& out ) noexcept {
 		unsigned value{ };
+
 		for( unsigned bit = 0; bit < 8; ++bit ) {
 			// the game loads the next word once the buffered one is used up;
 			// the words end where m_next reaches m_end.
 			if( reader.m_available <= 0 ) {
 				if( !reader.m_next || reader.m_next >= reader.m_end )
 					return false;
+
 				reader.m_word      = *reader.m_next++;
 				reader.m_available = 32;
 			}
+
 			value |= ( reader.m_word & 1u ) << bit;
 			reader.m_word >>= 1;
 			--reader.m_available;
@@ -158,15 +173,18 @@ namespace p2sr {
 			return false;
 
 		m_instance = this;
+
 		if( !m_say_text2.install( slot, reinterpret_cast< void* >( &SayText2 ) ) ) {
 			m_instance = nullptr;
 			return false;
 		}
+
 		return true;
 	}
 
 	void HideSarChat::remove( ) {
 		m_say_text2.remove( );
+
 		if( m_instance == this )
 			m_instance = nullptr;
 	}
@@ -177,6 +195,7 @@ namespace p2sr {
 		const bit_reader_t reader{ message.m_nInBufWord, message.m_nBitsAvail, message.m_pDataIn,
 		                           message.m_pBufferEnd };
 		char               text[ max_text ]{ };
+
 		return say_text2_text( reader, text, sizeof( text ) ) && sar_chat_line( text );
 	}
 
@@ -193,6 +212,7 @@ namespace p2sr {
 				if( hide->m_hidden.fetch_add( 1, std::memory_order_relaxed ) == 0 )
 					console_detail( "[p2sr] hide_sar_chat: a SourceAutoRecord sync line came in and was kept out of "
 					                "the chat; later ones are hidden without a line\n" );
+
 				return;
 			}
 		}

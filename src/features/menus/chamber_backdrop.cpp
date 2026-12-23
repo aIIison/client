@@ -12,6 +12,7 @@ namespace p2sr {
 			return false;
 
 		buffer[ 0 ] = '\0';
+
 		// every official chamber has a picture, named by its board id.
 		const char* id = map && map[ 0 ] ? boards::board_map_id( map ) : nullptr;
 		if( !id )
@@ -43,6 +44,7 @@ namespace p2sr {
 	bool ChamberBackdrop::apply( const char* map, bool force ) {
 		if( !map )
 			map = "";
+
 		if( !force && std::strcmp( map, m_map ) == 0 )
 			return false;
 
@@ -50,6 +52,7 @@ namespace p2sr {
 		// over the front one; the old front keeps drifting as it fades out.
 		layer_t& layer = m_layers[ m_front == 0 ? 1 : 0 ];
 		char     picture[ 48 ];
+
 		m_pictured = chamber_picture( map, picture, sizeof( picture ) );
 		if( m_pictured )
 			std::snprintf( layer.m_decorator, sizeof( layer.m_decorator ), "image( %s cover center center )", picture );
@@ -58,11 +61,13 @@ namespace p2sr {
 
 		const cm_map_t* chamber = find_cm_map( map );
 		copy_text( layer.m_name, chamber ? chamber->m_name : "" );
+
 		// a new value restarts the layer's drift animation from its start.
 		if( m_cycling )
 			layer.m_motion = layer.m_motion == 1 ? 2 : 1;
 		else
 			layer.m_motion = 0;
+
 		m_front = m_front == 0 ? 1 : 0;
 		copy_text( m_map, map );
 
@@ -77,16 +82,19 @@ namespace p2sr {
 	bool ChamberBackdrop::select( const char* map ) {
 		if( !map )
 			map = "";
+
 		if( std::strcmp( map, m_has_pending ? m_pending : m_map ) == 0 )
 			return false;
 
 		const bool settled = m_quiet >= settle_seconds;
 		m_quiet            = 0.0f;
+
 		if( settled )
 			return show( map );
 
 		copy_text( m_pending, map );
 		m_has_pending = true;
+
 		return false;
 	}
 
@@ -102,7 +110,9 @@ namespace p2sr {
 		// chamber has shown.
 		for( std::size_t index = 0; index < m_order.size( ); ++index )
 			m_order[ index ] = static_cast< std::uint8_t >( index );
+
 		std::uint32_t state = seed ? seed : 0x9E3779B9u;
+
 		for( std::size_t index = m_order.size( ) - 1; index > 0; --index ) {
 			state ^= state << 13;
 			state ^= state >> 17;
@@ -115,6 +125,7 @@ namespace p2sr {
 
 		// the Continue card's chamber leads, when it has a picture.
 		char picture[ 48 ];
+
 		if( chamber_picture( first, picture, sizeof( picture ) ) ) {
 			for( std::size_t index = 0; index < m_order.size( ); ++index ) {
 				if( std::strcmp( cm_maps[ m_order[ index ] ].m_file, first ) == 0 ) {
@@ -130,6 +141,7 @@ namespace p2sr {
 		m_has_pending = false;
 		m_next        = 0;
 		m_slide       = 0.0f;
+
 		// forced: coming back to the menu restarts the drift even when the
 		// same chamber leads.
 		return apply( next_slide( ), true );
@@ -147,12 +159,15 @@ namespace p2sr {
 	bool ChamberBackdrop::tick( float seconds ) {
 		bool changed{ };
 		m_quiet += seconds;
+
 		if( m_has_pending && m_quiet >= settle_seconds ) {
 			m_has_pending = false;
 			changed       = apply( m_pending, false );
 		}
+
 		if( m_cycling ) {
 			m_slide += seconds;
+
 			if( m_slide >= slide_seconds ) {
 				m_slide = 0.0f;
 				changed = apply( next_slide( ), false ) || changed;

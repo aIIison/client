@@ -60,6 +60,7 @@ namespace p2sr {
 			if( m_models[ index ].m_used.compare_exchange_strong( expected, true, std::memory_order_acq_rel ) ) {
 				m_models[ index ].m_variable_count.store( 0, std::memory_order_relaxed );
 				m_models[ index ].m_all_dirty.store( false, std::memory_order_relaxed );
+
 				return static_cast< ui_model_t >( index + 1 );
 			}
 		}
@@ -73,7 +74,8 @@ namespace p2sr {
 
 		model_t&          slot  = m_models[ model - 1 ];
 		const std::size_t count = slot.m_variable_count.load( std::memory_order_relaxed );
-		const std::size_t size  = std::strlen( name );
+
+		const std::size_t size = std::strlen( name );
 		if( count >= max_variables || size == 0 || size >= sizeof( slot.m_variables[ count ].m_name ) )
 			return false;
 
@@ -123,10 +125,12 @@ namespace p2sr {
 		event->m_binding = binding;
 		event->m_holds   = holds;
 		event->set_arguments( arguments, count );
+
 		// counted before the game thread can see it, so the frame that raised
 		// it already holds the model's values back.
 		if( holds )
 			m_models[ binding.m_model - 1 ].m_held.fetch_add( 1, std::memory_order_relaxed );
+
 		m_events.publish( );
 
 		return true;
@@ -143,12 +147,15 @@ namespace p2sr {
 				binding.m_callback( binding.m_context, arguments, count );
 				++ran;
 			}
+
 			// what the callback wrote is seen by the frame that sees the
 			// hold end.
 			if( event->m_holds )
 				model.m_held.fetch_sub( 1, std::memory_order_release );
+
 			m_events.pop( );
 		}
+
 		m_sounds.play_pending( );
 
 		return ran;
@@ -159,17 +166,22 @@ namespace p2sr {
 		// (the chat feed and the chat box, a mod's element and screen).
 		model_t& model       = m_models[ command.m_model - 1 ];
 		auto*    constructor = new Rml::DataModelConstructor{ m_context->CreateDataModel( command.m_name ) };
-		auto*    hud         = new Rml::DataModelConstructor{ m_hud_context->CreateDataModel( command.m_name ) };
+
+		auto* hud = new Rml::DataModelConstructor{ m_hud_context->CreateDataModel( command.m_name ) };
 		if( !*constructor || !*hud ) {
 			if( *constructor )
 				m_context->RemoveDataModel( command.m_name );
+
 			if( *hud )
 				m_hud_context->RemoveDataModel( command.m_name );
+
 			delete constructor;
 			delete hud;
 			model.m_used.store( false, std::memory_order_release );
+
 			return;
 		}
+
 		model.m_name       = command.m_name;
 		model.m_handle     = constructor;
 		model.m_hud_handle = hud;
@@ -188,6 +200,7 @@ namespace p2sr {
 	void UiBackend::free_constructors( model_t& model ) {
 		for( Rml::DataModelConstructor* constructor : constructors( model.m_handle, model.m_hud_handle ) )
 			delete constructor;
+
 		model.m_handle     = nullptr;
 		model.m_hud_handle = nullptr;
 	}
@@ -206,15 +219,19 @@ namespace p2sr {
 			return;
 
 		auto list = std::make_shared< UiListDefinition >( command.m_pointer, command.m_row_size, command.m_row_count );
+
 		for( const ui_command_t::field_t& field : command.m_fields )
 			list->m_row.m_members.push_back(
 			    { field.m_name, field.m_offset,
 			      std::make_unique< UiFieldDefinition >( field.m_type, field.m_capacity ) } );
+
 		bool bound = false;
+
 		for( Rml::DataModelConstructor* constructor : constructors( model.m_handle, model.m_hud_handle ) )
 			bound = constructor->BindCustomDataVariable( command.m_name,
 			                                             Rml::DataVariable( list.get( ), list.get( ) ) ) ||
 			        bound;
+
 		if( bound )
 			model.m_lists.push_back( std::move( list ) );
 	}
@@ -231,13 +248,16 @@ namespace p2sr {
                                               const Rml::VariantList& arguments ) {
             std::array< Rml::String, ui_event_t::max_arguments > texts;
             const char*                                          pointers[ ui_event_t::max_arguments ]{ };
+
             const std::size_t count = std::min( arguments.size( ), ui_event_t::max_arguments );
             for( std::size_t index = 0; index < count; ++index ) {
                 texts[ index ]    = arguments[ index ].Get< Rml::String >( );
                 pointers[ index ] = texts[ index ].c_str( );
             }
+
             raise_event( binding, pointers, count, keeps_own_value( event.GetTargetElement( ) ) );
 		};
+
 		for( Rml::DataModelConstructor* constructor : constructors( model.m_handle, model.m_hud_handle ) )
 			constructor->BindEventCallback( command.m_name, raise );
 	}

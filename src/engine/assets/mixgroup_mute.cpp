@@ -19,6 +19,7 @@ namespace p2sr {
 		t read( const std::uint8_t* at ) noexcept {
 			t value;
 			std::memcpy( &value, at, sizeof( value ) );
+
 			return value;
 		}
 	}
@@ -44,6 +45,7 @@ namespace p2sr {
 			        channel + layout.m_mixgroups + static_cast< std::ptrdiff_t >( index * sizeof( std::int32_t ) ) ) ) )
 				return true;
 		}
+
 		return false;
 	}
 
@@ -53,6 +55,7 @@ namespace p2sr {
 		m_count  = 0;
 		m_offset = offset;
 		m_values = std::min( count, max_values );
+
 		if( !channels || !indices || set.empty( ) )
 			return 0;
 
@@ -72,6 +75,7 @@ namespace p2sr {
 			std::memcpy( entry.m_values.data( ), channel + offset, m_values * sizeof( float ) );
 			std::memset( channel + offset, 0, m_values * sizeof( float ) );
 		}
+
 		return m_count;
 	}
 
@@ -81,6 +85,7 @@ namespace p2sr {
 			if( read< const void* >( entry.m_channel + layout.m_sfx ) == entry.m_sfx )
 				std::memcpy( entry.m_channel + m_offset, entry.m_values.data( ), m_values * sizeof( float ) );
 		}
+
 		m_count = 0;
 	}
 
@@ -94,6 +99,7 @@ namespace p2sr {
 
 	bool MixgroupMute::install( const Module& engine, const game::engine_signatures_t& signatures ) {
 		remove( );
+
 		const bool known =
 		    signatures.sound_mix_channels && signatures.sound_duck_update && signatures.sound_mixgroup_index &&
 		    signatures.sound_stop_all && signatures.sound_mutex_module && signatures.thread_mutex_lock_export &&
@@ -111,7 +117,8 @@ namespace p2sr {
 		const Address index    = engine.find( signatures.sound_mixgroup_index );
 		const Address stop_all = engine.find( signatures.sound_stop_all );
 		auto*         lock     = tier0.export_function< mutex_fn_t >( signatures.thread_mutex_lock_export );
-		auto*         unlock   = tier0.export_function< mutex_fn_t >( signatures.thread_mutex_unlock_export );
+
+		auto* unlock = tier0.export_function< mutex_fn_t >( signatures.thread_mutex_unlock_export );
 		if( !mix || !duck || !index || !stop_all || !lock || !unlock )
 			return false;
 
@@ -122,7 +129,8 @@ namespace p2sr {
 		const Address count    = stop_all.operand( signatures.xref_sound_stop_all_active_count );
 		const Address list     = stop_all.operand( signatures.xref_sound_stop_all_active_list );
 		const Address channels = stop_all.operand( signatures.xref_sound_stop_all_channels );
-		const bool    inside   = engine.contains( find ) && engine.contains( mutex ) &&
+
+		const bool inside = engine.contains( find ) && engine.contains( mutex ) &&
 		                    engine.contains( count, sizeof( int ) ) &&
 		                    engine.contains( list, sizeof( std::int16_t ) * signatures.sound_max_channels ) &&
 		                    engine.contains( channels, sizeof( sdk::channel_t ) * signatures.sound_max_channels );
@@ -148,6 +156,7 @@ namespace p2sr {
 		m_active_list             = list.as< const std::int16_t* >( );
 		m_duck_function           = duck;
 		m_mix_function            = mix;
+
 		return true;
 	}
 
@@ -164,6 +173,7 @@ namespace p2sr {
 
 	void MixgroupMute::resolve_groups( ) noexcept {
 		m_groups.clear( );
+
 		for( std::size_t index = 0; index < m_name_count; ++index )
 			m_groups.add( m_find_group( m_names[ index ] ) );
 	}
@@ -171,6 +181,7 @@ namespace p2sr {
 	bool MixgroupMute::has_groups( ) noexcept {
 		if( m_groups.empty( ) && ++m_retry % retry_interval == 0 )
 			resolve_groups( );
+
 		return !m_groups.empty( );
 	}
 
@@ -179,8 +190,10 @@ namespace p2sr {
 		// it may still call through.
 		if( m_mix.installed( ) && m_mix.remove( ) )
 			m_mix_original.store( nullptr, std::memory_order_release );
+
 		if( m_duck.installed( ) && m_duck.remove( ) )
 			m_duck_original.store( nullptr, std::memory_order_release );
+
 		if( !m_mix.installed( ) && !m_duck.installed( ) && m_instance == this )
 			m_instance = nullptr;
 	}
@@ -190,23 +203,29 @@ namespace p2sr {
 			return;
 
 		m_lock( m_mutex );
+
 		if( !enabled ) {
 			remove_detours( );
-		} else {
+		}
+		else {
 			m_retry    = 0;
 			m_instance = this;
 			resolve_groups( );
+
 			if( m_mix.install( m_mix_function.as< void* >( ), m_mix_prologue,
 			                   reinterpret_cast< void* >( &MixChannels ) ) )
 				m_mix_original.store( reinterpret_cast< mix_fn_t >( m_mix.trampoline( ) ), std::memory_order_release );
+
 			if( m_duck.install( m_duck_function.as< void* >( ), m_duck_prologue,
 			                    reinterpret_cast< void* >( &DuckUpdate ) ) )
 				m_duck_original.store( reinterpret_cast< duck_fn_t >( m_duck.trampoline( ) ),
 				                       std::memory_order_release );
+
 			// both or neither: a half mute would duck under silent voices.
 			if( !m_mix.installed( ) || !m_duck.installed( ) )
 				remove_detours( );
 		}
+
 		m_unlock( m_mutex );
 	}
 
@@ -218,6 +237,7 @@ namespace p2sr {
 
 		MixgroupMute* mute     = m_instance;
 		std::size_t   silenced = 0;
+
 		if( mute && list && mute->has_groups( ) ) {
 			const auto* bytes = static_cast< const std::uint8_t* >( list );
 			silenced          = mute->m_silenced_mix.silence(
@@ -241,6 +261,7 @@ namespace p2sr {
 
 		MixgroupMute* mute     = m_instance;
 		std::size_t   silenced = 0;
+
 		if( mute && mute->has_groups( ) )
 			silenced = mute->m_silenced_duck.silence( mute->m_channels, mute->m_channel_count, mute->m_active_list,
 			                                          *mute->m_active_count, mute->m_layout, mute->m_groups,

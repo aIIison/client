@@ -13,6 +13,7 @@ namespace p2sr::fullgame {
 		    { "sum_of_best", "Sum of best", hud::option_type_t::toggle, 1, 0, 1, 0, nullptr, 0, nullptr, nullptr },
 		    { "gold_flash", "Gold highlight", hud::option_type_t::toggle, 1, 0, 1, 0, nullptr, 0, nullptr, nullptr },
 		};
+
 		constexpr std::size_t option_count{ sizeof( options ) / sizeof( options[ 0 ] ) };
 	}
 
@@ -59,6 +60,7 @@ namespace p2sr::fullgame {
 			remove( );
 			return false;
 		}
+
 		m_registry = &registry;
 
 		if( !events.add_listener< frame_event_t >(
@@ -70,19 +72,24 @@ namespace p2sr::fullgame {
 			remove( );
 			return false;
 		}
+
 		m_events = &events;
 		m_held   = -1;
 		update( );
+
 		return true;
 	}
 
 	void FullgameHud::remove( ) {
 		if( m_events )
 			m_events->remove_listeners( this );
+
 		if( m_registry )
 			m_registry->remove_element( element_id );
+
 		if( m_ui && m_model != invalid_model )
 			m_ui->destroy_model( m_model );
+
 		m_events        = nullptr;
 		m_registry      = nullptr;
 		m_model         = invalid_model;
@@ -99,8 +106,10 @@ namespace p2sr::fullgame {
 		auto*      hud         = static_cast< FullgameHud* >( context );
 		const bool sum_of_best = values[ hud::common_option_count ] != 0;
 		hud->m_gold_flash      = values[ hud::common_option_count + 1 ] != 0;
+
 		if( sum_of_best != hud->m_show_sum_of_best ) {
 			hud->m_show_sum_of_best = sum_of_best;
+
 			if( hud->m_model != invalid_model )
 				hud->push( "show_sum_of_best" );
 		}
@@ -116,6 +125,7 @@ namespace p2sr::fullgame {
 
 		// the gold highlight ends with its animation; still, this is one branch.
 		m_clock += frame_time > 0.0f ? frame_time : 0.0f;
+
 		if( m_flash && m_clock >= m_flash_until ) {
 			m_flash = false;
 			push( "flash" );
@@ -129,6 +139,7 @@ namespace p2sr::fullgame {
 			m_registry->hold( element_id, held != 0 );
 			m_held = held;
 		}
+
 		if( held )
 			return;
 
@@ -136,14 +147,17 @@ namespace p2sr::fullgame {
 			m_last_category = &timer.category( );
 			copy_text( m_category, m_last_category->m_name );
 			push( "category" );
+
 			// the splits and the sum of best are read again: the new category's.
 			m_last_splits = static_cast< std::size_t >( -1 );
 		}
+
 		if( timer.ticks( ) != m_last_ticks ) {
 			m_last_ticks = timer.ticks( );
 			timer::format_time( m_last_ticks, m_time, sizeof( m_time ), timer.interval_per_tick( ) );
 			push( "time" );
 		}
+
 		if( timer.split_count( ) != m_last_splits )
 			show_splits( timer );
 	}
@@ -162,11 +176,14 @@ namespace p2sr::fullgame {
 		if( m_last_splits > 0 ) {
 			const timer::live_split_t& last = timer.splits( )[ m_last_splits - 1 ];
 			copy_text( m_split, last.m_split.m_name );
-			m_gold  = last.m_new_gold;
+			m_gold = last.m_new_gold;
+
 			m_flash = reached && m_gold && m_gold_flash;
 			if( m_flash )
 				m_flash_until = m_clock + hud::gold_flash_seconds;
+
 			std::int64_t centiseconds{ };
+
 			if( timer::delta_centiseconds(
 			        last.m_split.m_ticks, last.m_pb_delta == no_time ? no_time : last.m_split.m_ticks - last.m_pb_delta,
 			        centiseconds, timer.interval_per_tick( ) ) ) {
@@ -178,6 +195,7 @@ namespace p2sr::fullgame {
 
 		display::format_time( timer.sum_of_best( ), m_sum_of_best, sizeof( m_sum_of_best ),
 		                      timer.interval_per_tick( ) );
+
 		for( const char* name : { "split", "delta", "delta_ahead", "delta_behind", "gold", "flash", "sum_of_best" } )
 			push( name );
 	}

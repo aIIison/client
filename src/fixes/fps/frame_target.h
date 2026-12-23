@@ -25,8 +25,10 @@ namespace p2sr {
 	inline frame_target_t frame_target( double refresh_rate, double fps_max ) noexcept {
 		if( refresh_rate >= 1.0 )
 			return { refresh_rate, "display" };
+
 		if( fps_max >= 1.0 )
 			return { fps_max, "fps_max" };
+
 		return { fallback_refresh_rate, "default" };
 	}
 
@@ -46,8 +48,10 @@ namespace p2sr {
 		const double share = average_ms > 0.0 ? target.frame_ms( ) / average_ms : 0.0;
 		if( share < 0.75 || dropped_frames > 2 )
 			return frame_grade_t::bad;
+
 		if( share < 0.9 || dropped_frames > 0 )
 			return frame_grade_t::warning;
+
 		return frame_grade_t::good;
 	}
 
@@ -56,12 +60,16 @@ namespace p2sr {
 		const double share = milliseconds / target.frame_ms( );
 		if( share >= 2.0 )
 			return '!';
+
 		if( share >= 1.0 )
 			return '^';
+
 		if( share >= 0.5 )
 			return '=';
+
 		if( share >= 0.25 )
 			return '-';
+
 		return '.';
 	}
 

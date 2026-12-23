@@ -58,11 +58,13 @@ namespace p2sr::os {
 	// devices' records are stepped over. stops at a record that doesn't fit.
 	// returns how many records were stepped through.
 	template < typename visit_t >
-	std::uint32_t for_each_raw_mouse( const std::uint8_t* data, std::size_t size, std::uint32_t count, std::uint32_t header_size, const visit_t& visit ) noexcept {
+	std::uint32_t for_each_raw_mouse( const std::uint8_t* data, std::size_t size, std::uint32_t count,
+	                                  std::uint32_t header_size, const visit_t& visit ) noexcept {
 		// NEXTRAWINPUTBLOCK: records start on pointer-size boundaries.
 		const std::size_t align = header_size == raw_input::header_size_wow64 ? 8 : 4;
 		std::size_t       offset{ };
-		std::uint32_t     index{ };
+
+		std::uint32_t index{ };
 		for( ; index < count; ++index ) {
 			if( !data || offset > size || size - offset < header_size )
 				break;
@@ -71,6 +73,7 @@ namespace p2sr::os {
 			std::uint32_t record_size{ };
 			std::memcpy( &type, data + offset, sizeof( type ) );
 			std::memcpy( &record_size, data + offset + 4, sizeof( record_size ) );
+
 			if( record_size < header_size || record_size > size - offset )
 				break;
 
@@ -102,10 +105,14 @@ namespace p2sr::os {
 	public:
 		void add( std::int32_t x, std::int32_t y ) noexcept {
 			std::uint64_t packed = m_packed.load( std::memory_order_relaxed );
+
 			for( ;; ) {
 				const std::uint32_t sum_x = static_cast< std::uint32_t >( packed ) + static_cast< std::uint32_t >( x );
-				const std::uint32_t sum_y = static_cast< std::uint32_t >( packed >> 32 ) + static_cast< std::uint32_t >( y );
-				if( m_packed.compare_exchange_weak( packed, ( static_cast< std::uint64_t >( sum_y ) << 32 ) | sum_x, std::memory_order_acq_rel, std::memory_order_relaxed ) )
+
+				const std::uint32_t sum_y = static_cast< std::uint32_t >( packed >> 32 ) +
+				                            static_cast< std::uint32_t >( y );
+				if( m_packed.compare_exchange_weak( packed, ( static_cast< std::uint64_t >( sum_y ) << 32 ) | sum_x,
+				                                    std::memory_order_acq_rel, std::memory_order_relaxed ) )
 					return;
 			}
 		}
@@ -197,25 +204,33 @@ namespace p2sr::os {
 		// release, left to the second X button, then the wheel and the
 		// horizontal wheel. modifiers are MK_SHIFT and MK_CONTROL as they
 		// are. out holds legacy_mouse::max_per_report; returns how many.
-		std::size_t translate( const raw_mouse_record_t& record, std::uint32_t time_ms, std::int32_t x, std::int32_t y, std::uint32_t modifiers, const legacy_mouse_rules_t& rules,
+		std::size_t translate( const raw_mouse_record_t& record, std::uint32_t time_ms, std::int32_t x, std::int32_t y,
+		                       std::uint32_t modifiers, const legacy_mouse_rules_t& rules,
 		                       legacy_mouse_message_t* out ) noexcept {
 			std::size_t count{ };
+
 			for( std::size_t button = 0; button < button_count; ++button ) {
 				const button_t& physical = buttons_table[ button ];
+
 				// swapped buttons: the left one's reports make right-button
 				// messages and the other way round.
 				const button_t& logical = rules.m_swapped && button < 2 ? buttons_table[ 1 - button ] : physical;
+
 				if( record.m_button_flags & physical.m_down ) {
 					m_buttons |= logical.m_mk;
-					out[ count++ ] = { press( button_index( logical ), time_ms, x, y, rules ), wparam( logical, modifiers ) };
+					out[ count++ ] = { press( button_index( logical ), time_ms, x, y, rules ),
+					                   wparam( logical, modifiers ) };
 				}
+
 				if( record.m_button_flags & physical.m_up ) {
 					m_buttons &= ~logical.m_mk;
 					out[ count++ ] = { logical.m_up_message, wparam( logical, modifiers ) };
 				}
 			}
+
 			if( record.m_button_flags & raw_input::wheel )
 				out[ count++ ] = { legacy_mouse::wheel, wheel_wparam( record.m_button_data, modifiers ) };
+
 			if( record.m_button_flags & raw_input::hwheel )
 				out[ count++ ] = { legacy_mouse::hwheel, wheel_wparam( record.m_button_data, modifiers ) };
 
@@ -236,11 +251,16 @@ namespace p2sr::os {
 		static constexpr std::size_t button_count{ 5 };
 		static constexpr std::size_t no_button{ button_count };
 		static constexpr button_t    buttons_table[ button_count ]{
-            { raw_input::left_down, raw_input::left_up, legacy_mouse::mk_left, legacy_mouse::left_down, legacy_mouse::left_up, legacy_mouse::left_double, 0 },
-            { raw_input::right_down, raw_input::right_up, legacy_mouse::mk_right, legacy_mouse::right_down, legacy_mouse::right_up, legacy_mouse::right_double, 0 },
-            { raw_input::middle_down, raw_input::middle_up, legacy_mouse::mk_middle, legacy_mouse::middle_down, legacy_mouse::middle_up, legacy_mouse::middle_double, 0 },
-            { raw_input::x1_down, raw_input::x1_up, legacy_mouse::mk_x1, legacy_mouse::x_down, legacy_mouse::x_up, legacy_mouse::x_double, 1 },
-            { raw_input::x2_down, raw_input::x2_up, legacy_mouse::mk_x2, legacy_mouse::x_down, legacy_mouse::x_up, legacy_mouse::x_double, 2 },
+            { raw_input::left_down, raw_input::left_up, legacy_mouse::mk_left, legacy_mouse::left_down,
+		         legacy_mouse::left_up, legacy_mouse::left_double, 0 },
+            { raw_input::right_down, raw_input::right_up, legacy_mouse::mk_right, legacy_mouse::right_down,
+		         legacy_mouse::right_up, legacy_mouse::right_double, 0 },
+            { raw_input::middle_down, raw_input::middle_up, legacy_mouse::mk_middle, legacy_mouse::middle_down,
+		         legacy_mouse::middle_up, legacy_mouse::middle_double, 0 },
+            { raw_input::x1_down, raw_input::x1_up, legacy_mouse::mk_x1, legacy_mouse::x_down, legacy_mouse::x_up,
+		         legacy_mouse::x_double, 1 },
+            { raw_input::x2_down, raw_input::x2_up, legacy_mouse::mk_x2, legacy_mouse::x_down, legacy_mouse::x_up,
+		         legacy_mouse::x_double, 2 },
         };
 
 		static std::size_t button_index( const button_t& button ) noexcept {
@@ -248,21 +268,26 @@ namespace p2sr::os {
 		}
 
 		std::uint32_t wparam( const button_t& button, std::uint32_t modifiers ) const noexcept {
-			return ( button.m_x_button << 16 ) | m_buttons | ( modifiers & ( legacy_mouse::mk_shift | legacy_mouse::mk_control ) );
+			return ( button.m_x_button << 16 ) | m_buttons |
+			       ( modifiers & ( legacy_mouse::mk_shift | legacy_mouse::mk_control ) );
 		}
 
 		std::uint32_t wheel_wparam( std::int16_t delta, std::uint32_t modifiers ) const noexcept {
-			return ( static_cast< std::uint32_t >( static_cast< std::uint16_t >( delta ) ) << 16 ) | m_buttons | ( modifiers & ( legacy_mouse::mk_shift | legacy_mouse::mk_control ) );
+			return ( static_cast< std::uint32_t >( static_cast< std::uint16_t >( delta ) ) << 16 ) | m_buttons |
+			       ( modifiers & ( legacy_mouse::mk_shift | legacy_mouse::mk_control ) );
 		}
 
 		// the press's message: a double click when it repeats the last press
 		// in time and place (Windows' box is centred on the first press and
 		// leaves out its right and bottom edges).
-		std::uint32_t press( std::size_t button, std::uint32_t time_ms, std::int32_t x, std::int32_t y, const legacy_mouse_rules_t& rules ) noexcept {
+		std::uint32_t press( std::size_t button, std::uint32_t time_ms, std::int32_t x, std::int32_t y,
+		                     const legacy_mouse_rules_t& rules ) noexcept {
 			const button_t&    pressed     = buttons_table[ button ];
 			const std::int32_t half_width  = rules.m_double_click_width / 2;
 			const std::int32_t half_height = rules.m_double_click_height / 2;
-			const bool         repeat      = rules.m_double_clicks && m_last_button == button && time_ms - m_last_time < rules.m_double_click_ms && x >= m_last_x - half_width &&
+
+			const bool repeat = rules.m_double_clicks && m_last_button == button &&
+			                    time_ms - m_last_time < rules.m_double_click_ms && x >= m_last_x - half_width &&
 			                    x < m_last_x + half_width && y >= m_last_y - half_height && y < m_last_y + half_height;
 			if( repeat ) {
 				m_last_button = no_button;
@@ -273,6 +298,7 @@ namespace p2sr::os {
 			m_last_time   = time_ms;
 			m_last_x      = x;
 			m_last_y      = y;
+
 			return pressed.m_down_message;
 		}
 

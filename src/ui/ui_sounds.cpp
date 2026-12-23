@@ -61,6 +61,7 @@ namespace p2sr {
 
 			Rml::ElementList toggles;
 			element->GetElementsByClassName( toggles, "toggle" );
+
 			return toggles.empty( ) ? nullptr : toggles.front( );
 		}
 
@@ -78,6 +79,7 @@ namespace p2sr {
 					return;
 
 				Rml::Element* element = clickable( event.GetTargetElement( ) );
+
 				if( event.GetId( ) == Rml::EventId::Mousemove ) {
 					// only reaching a new clickable element sounds, not
 					// moving within it or across its children.
@@ -85,8 +87,10 @@ namespace p2sr {
 						return;
 
 					m_hovered = element;
+
 					if( element )
 						m_sounds.request( ui_sound_t::hover, ui_clock( ) );
+
 					return;
 				}
 
@@ -123,21 +127,26 @@ namespace p2sr {
 	ui_sound_t click_sound( const char* action, bool toggle, bool on ) noexcept {
 		if( toggle )
 			return on ? ui_sound_t::toggle_off : ui_sound_t::toggle_on;
+
 		if( !action )
 			return ui_sound_t::click;
 
 		const char*       open   = std::strchr( action, '(' );
 		const std::size_t length = open ? static_cast< std::size_t >( open - action ) : std::strlen( action );
+
 		for( const char* name : back_actions ) {
 			if( named( action, length, name ) )
 				return ui_sound_t::back;
 		}
+
 		// a tool's own close, the console's action('close').
 		if( open && std::strstr( open, "'close'" ) )
 			return ui_sound_t::back;
+
 		// step, option_step, map_step.
 		if( length >= 4 && std::strncmp( action + length - 4, "step", 4 ) == 0 )
 			return ui_sound_t::step;
+
 		for( const char* name : step_actions ) {
 			if( named( action, length, name ) )
 				return ui_sound_t::step;
@@ -169,16 +178,19 @@ namespace p2sr {
             const std::uint32_t then = last.load( std::memory_order_relaxed );
             return then == 0 || then > at ? 1e9 : ( at - then ) / 1000.0;
 		};
+
 		switch( sound ) {
 		case ui_sound_t::hover:
 			if( since( m_last_hover ) < hover_interval )
 				return;
+
 			m_last_hover.store( at, std::memory_order_relaxed );
 			break;
 		case ui_sound_t::open:
 		case ui_sound_t::close:
 			if( since( m_last_press ) > screen_input_window || since( m_last_action ) < screen_after_action )
 				return;
+
 			break;
 		default:
 			m_last_action.store( at, std::memory_order_relaxed );

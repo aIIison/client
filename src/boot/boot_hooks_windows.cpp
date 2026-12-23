@@ -56,6 +56,7 @@ namespace p2sr::boot {
 				bool        truncated{ };
 				const DWORD result = copy_module_path( g_identity.m_executable_wide.c_str( ),
 				                                       g_identity.m_executable_wide.size( ), buffer, size, truncated );
+
 				if( truncated )
 					SetLastError( ERROR_INSUFFICIENT_BUFFER );
 
@@ -68,10 +69,12 @@ namespace p2sr::boot {
 			// function does.
 			static DWORD WINAPI GetModuleFileNameA( HMODULE module, LPSTR buffer, DWORD size ) {
 				bool truncated{ };
+
 				if( main_module( module ) ) {
 					const DWORD result = copy_module_path( g_identity.m_executable_ansi.c_str( ),
 					                                       g_identity.m_executable_ansi.size( ), buffer, size,
 					                                       truncated );
+
 					if( truncated )
 						SetLastError( ERROR_INSUFFICIENT_BUFFER );
 
@@ -82,17 +85,20 @@ namespace p2sr::boot {
 				std::wstring large;
 				DWORD length = g_get_module_file_name_w( module, small, static_cast< DWORD >( std::size( small ) ) );
 				const wchar_t* wide = small;
+
 				if( length >= std::size( small ) ) {
 					// longer than any game path, but long paths exist.
 					large.resize( 32768 );
 					length = g_get_module_file_name_w( module, large.data( ), static_cast< DWORD >( large.size( ) ) );
 					wide   = large.c_str( );
 				}
+
 				if( length == 0 )
 					return 0;
 
 				const std::string ansi   = os::to_ansi( std::wstring( wide, length ) );
 				const DWORD       result = copy_module_path( ansi.c_str( ), ansi.size( ), buffer, size, truncated );
+
 				if( truncated )
 					SetLastError( ERROR_INSUFFICIENT_BUFFER );
 
@@ -135,10 +141,12 @@ namespace p2sr::boot {
 
 			const std::vector< std::uint8_t > code = x86::relative_jump( stub, target + 2 );
 			std::memcpy( stub, code.data( ), code.size( ) );
+
 			if( !os::protect( stub, code.size( ), os::protection_t::read_execute, nullptr ) ) {
 				os::free_pages( stub, code.size( ) );
 				return nullptr;
 			}
+
 			os::flush_instruction_cache( stub, code.size( ) );
 
 			return stub;
@@ -157,6 +165,7 @@ namespace p2sr::boot {
 			// entering the function never sees half a patch.
 			const std::vector< std::uint8_t > jump = x86::relative_jump( begin, patch.m_detour );
 			std::memcpy( begin, jump.data( ), jump.size( ) );
+
 			if( patch.m_hot_patch )
 				*reinterpret_cast< volatile std::uint16_t* >( patch.m_target ) = 0xF9EB;
 
@@ -179,6 +188,7 @@ namespace p2sr::boot {
 		g_identity.m_command_line_wide = os::to_wide( command_line );
 		g_identity.m_command_line_ansi = os::to_ansi( g_identity.m_command_line_wide );
 		g_identity.m_main_module       = GetModuleHandleW( nullptr );
+
 		if( g_identity.m_executable_wide.empty( ) || g_identity.m_command_line_wide.empty( ) ) {
 			error = "the game's path or command line isn't valid text";
 			return false;
@@ -189,6 +199,7 @@ namespace p2sr::boot {
 		std::uintptr_t base = os::find_module( "kernelbase.dll" );
 		if( !base )
 			base = os::find_module( "kernel32.dll" );
+
 		const auto module = reinterpret_cast< HMODULE >( base );
 		if( !module ) {
 			error = "kernelbase.dll isn't loaded";
@@ -220,6 +231,7 @@ namespace p2sr::boot {
 				error = std::string{ "kernelbase.dll's " } + patch.m_name +
 				        " can't be hooked safely on this Windows version (unexpected code at its entry; is another "
 				        "tool hooking it?)";
+
 				return false;
 			}
 		}
@@ -228,13 +240,17 @@ namespace p2sr::boot {
 		if( !original ) {
 			error = std::string{ "couldn't make a stub for GetModuleFileNameW: " } +
 			        os::system_error_text( GetLastError( ) );
+
 			return false;
 		}
+
 		g_get_module_file_name_w = reinterpret_cast< get_module_file_name_w_fn_t >( original );
+
 		for( const patch_t& patch : patches ) {
 			if( !apply( patch ) ) {
 				error = std::string{ "couldn't patch " } + patch.m_name + ": " +
 				        os::system_error_text( GetLastError( ) );
+
 				return false;
 			}
 		}

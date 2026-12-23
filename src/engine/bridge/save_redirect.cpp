@@ -33,6 +33,7 @@ namespace p2sr {
 		const char* component_end( const char* text ) noexcept {
 			while( *text && !separator( *text ) )
 				++text;
+
 			return text;
 		}
 
@@ -56,6 +57,7 @@ namespace p2sr {
 			name = component_end( name + 2 );
 			if( !*name )
 				return false;
+
 			++name;
 		}
 
@@ -71,10 +73,13 @@ namespace p2sr {
 				if( !digit( *character ) )
 					return false;
 			}
+
 			if( end == file )
 				return false;
+
 			file = end + 1;
 		}
+
 		if( *component_end( file ) )
 			return false;
 
@@ -92,6 +97,7 @@ namespace p2sr {
 	bool SaveRedirect::install( sdk::IFileSystem* file_system, const game::engine_signatures_t& signatures,
 	                            const char* run_saves ) {
 		remove( );
+
 		// the redirected name is a folder plus a save's file name.
 		if( !file_system || !signatures.file_system_open_ex_slot || !set( run_saves ) ||
 		    std::strlen( run_saves ) + 64 > max_path )
@@ -121,8 +127,10 @@ namespace p2sr {
 		m_original_async_write.store( reinterpret_cast< async_write_fn_t >( *slots[ 3 ] ), std::memory_order_release );
 		m_original_size.store( reinterpret_cast< size_fn_t >( *slots[ 4 ] ), std::memory_order_release );
 		m_original_exists.store( reinterpret_cast< exists_fn_t >( *slots[ 5 ] ), std::memory_order_release );
+
 		// all or nothing: remove( ) takes out whichever went in.
 		m_installed = true;
+
 		if( !m_open_ex.install( slots[ 0 ], reinterpret_cast< void* >( &OpenEx ) ) ||
 		    !m_remove.install( slots[ 1 ], reinterpret_cast< void* >( &RemoveFile ) ) ||
 		    !m_rename.install( slots[ 2 ], reinterpret_cast< void* >( &RenameFile ) ) ||

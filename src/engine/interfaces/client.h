@@ -127,6 +127,7 @@ namespace p2sr::sdk {
 	class IBaseClientDLL final : public Interface {
 	public:
 		static constexpr const char* version{ "VClient016" };
+
 		// Portal 2 has one slot more than the Alien Swarm SDK after Connect and
 		// another before FrameStageNotify (docs/re/engine_events.md).
 		static constexpr std::size_t shutdown_slot{ 4 };
@@ -135,9 +136,11 @@ namespace p2sr::sdk {
 		static constexpr std::size_t get_all_classes_slot{ 8 };
 		static constexpr std::size_t hud_update_slot{ 11 };
 		static constexpr std::size_t frame_stage_notify_slot{ 35 };
+
 		// DispatchUserMessage( type, bf_read& ): every user message the
 		// server sends reaches the client here (docs/re/coop.md).
 		static constexpr std::size_t dispatch_user_message_slot{ 36 };
+
 		// what the engine's record command asks the client first
 		// (docs/re/engine_events.md, "Recording a demo to a path").
 		static constexpr std::size_t can_record_demo_slot{ 50 };

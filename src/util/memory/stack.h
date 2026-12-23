@@ -15,6 +15,7 @@ namespace p2sr {
 		// frame ctors.
 		P2SR_FORCEINLINE Stack( Address base ) noexcept : Address{ base } {
 		}
+
 		P2SR_FORCEINLINE Stack( const void* base ) noexcept : Address{ base } {
 		}
 

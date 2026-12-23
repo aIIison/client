@@ -60,9 +60,11 @@ namespace {
 		case WM_SIZE:
 			if( wparam != SIZE_MINIMIZED )
 				g_resized = true;
+
 			return 0;
 		case WM_CLOSE:
 			g_quit = true;
+
 			return 0;
 		default:
 			return DefWindowProcW( window, message, wparam, lparam );
@@ -75,6 +77,7 @@ int main( int count, char** arguments ) {
 	const sandbox::options_t options = sandbox::parse( count, arguments );
 	if( int exit_code; sandbox::exit_for_usage( options, exit_code ) )
 		return exit_code;
+
 	sandbox::Sandbox sandbox( options );
 
 	WNDCLASSW window_class{ };
@@ -92,6 +95,7 @@ int main( int count, char** arguments ) {
 	const int   position = options.m_hidden ? -32000 : CW_USEDEFAULT;
 	RECT        frame{ 0, 0, options.m_width, options.m_height };
 	AdjustWindowRectEx( &frame, style, FALSE, extended );
+
 	const HWND window = CreateWindowExW( extended, L"p2sr_ui_sandbox", L"P2SR UI sandbox", style, position, position,
 	                                     frame.right - frame.left, frame.bottom - frame.top, nullptr, nullptr,
 	                                     window_class.hInstance, nullptr );
@@ -99,8 +103,9 @@ int main( int count, char** arguments ) {
 		return 1;
 
 	// the system's D3D9, loaded at run time so nothing links d3d9.lib.
-	void*       d3d9     = os::load_library( "d3d9.dll" );
-	const auto  create   = reinterpret_cast< direct3d_create_fn_t >( os::library_symbol( d3d9, "Direct3DCreate9" ) );
+	void*      d3d9   = os::load_library( "d3d9.dll" );
+	const auto create = reinterpret_cast< direct3d_create_fn_t >( os::library_symbol( d3d9, "Direct3DCreate9" ) );
+
 	IDirect3D9* direct3d = create ? create( D3D_SDK_VERSION ) : nullptr;
 	if( !direct3d ) {
 		std::printf( "no D3D9 on this system\n" );
@@ -116,9 +121,10 @@ int main( int count, char** arguments ) {
 	parameters.hDeviceWindow        = window;
 	parameters.PresentationInterval = D3DPRESENT_INTERVAL_ONE;
 	IDirect3DDevice9* device{ };
-	const HRESULT     created = direct3d->CreateDevice( D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, window,
-	                                                    D3DCREATE_HARDWARE_VERTEXPROCESSING | D3DCREATE_FPU_PRESERVE,
-	                                                    &parameters, &device );
+
+	const HRESULT created = direct3d->CreateDevice( D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, window,
+	                                                D3DCREATE_HARDWARE_VERTEXPROCESSING | D3DCREATE_FPU_PRESERVE,
+	                                                &parameters, &device );
 	if( FAILED( created ) ) {
 		// a D3D9 device can't be made while another program (a game) holds
 		// the display in exclusive fullscreen; try again once it doesn't.
@@ -126,6 +132,7 @@ int main( int count, char** arguments ) {
 		                 ? "couldn't create a D3D9 device: another program is in exclusive fullscreen\n"
 		                 : "couldn't create a D3D9 device\n" );
 		direct3d->Release( );
+
 		return 1;
 	}
 

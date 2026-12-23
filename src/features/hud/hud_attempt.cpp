@@ -28,6 +28,7 @@ namespace p2sr::hud {
 		std::size_t used = counts.m_resets.size( );
 		while( used > 0 && counts.m_resets[ used - 1 ] == 0 )
 			--used;
+
 		if( split_count == 0 && used <= 1 )
 			return 0;
 
@@ -37,12 +38,14 @@ namespace p2sr::hud {
 				continue;
 
 			reset_row_t& row = rows[ count++ ];
+
 			if( segment < split_count )
 				copy_text( row.m_name, splits[ segment ].m_name );
 			else if( segment == split_count && split_count > 0 )
 				copy_text( row.m_name, "End" );
 			else
 				std::snprintf( row.m_name, sizeof( row.m_name ), "Segment %u", static_cast< unsigned >( segment + 1 ) );
+
 			row.m_count = static_cast< std::int32_t >( counts.m_resets[ segment ] );
 		}
 
@@ -52,6 +55,7 @@ namespace p2sr::hud {
 	std::size_t format_finished( const attempts::attempt_counts_t& counts, char* buffer, std::size_t size ) noexcept {
 		if( !buffer || size == 0 )
 			return 0;
+
 		if( counts.m_attempts == 0 ) {
 			copy_text( buffer, size, display::missing_text );
 			return std::strlen( buffer );
@@ -86,6 +90,7 @@ namespace p2sr::hud {
 		const attempts::SessionStats* session = m_sources.m_attempts;
 		if( session )
 			m_attempts_revision = session->revision( );
+
 		if( !m_sources.m_timer || !m_sources.m_timer->map( )[ 0 ] )
 			return;
 
@@ -94,6 +99,7 @@ namespace p2sr::hud {
 		const char*                             map = m_sources.m_timer->map( );
 		std::array< split_t, max_store_splits > splits{ };
 		std::size_t                             split_count{ };
+
 		if( Store* store = m_sources.m_store ) {
 			chamber_stats_t stats{ };
 			store->chamber( map, timer::cm_category, stats );
@@ -111,6 +117,7 @@ namespace p2sr::hud {
 		m_resets          = static_cast< std::int32_t >( chamber.m_counts.m_attempts - chamber.m_counts.m_finished );
 		m_reset_row_count = hud::reset_rows( chamber.m_counts, splits.data( ), split_count, m_reset_rows.data( ),
 		                                     m_reset_rows.size( ) );
+
 		if( m_model != invalid_model ) {
 			push( "attempt" );
 			push( "session_best" );

@@ -192,6 +192,7 @@ namespace p2sr::loading {
 		bool ready( ) const noexcept {
 			return m_open && m_seconds >= settle_seconds;
 		}
+
 		bool showing( ) const noexcept {
 			return m_open;
 		}

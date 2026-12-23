@@ -63,6 +63,7 @@ int main( ) {
 	};
 
 	bool passed = true;
+
 	for( const auto area : areas ) {
 		const test_table_t table = area( );
 		for( std::size_t i = 0; i < table.m_count; ++i ) {
@@ -72,6 +73,7 @@ int main( ) {
 			passed = passed && ok;
 		}
 	}
+
 	std::printf( "\n" );
 
 	return passed ? 0 : 1;

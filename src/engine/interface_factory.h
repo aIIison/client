@@ -27,6 +27,7 @@ namespace p2sr::sdk {
 		template < typename interface_t >
 		interface_t* get( ) const noexcept {
 			static_assert( std::is_base_of_v< Interface, interface_t >, "Source wrappers must derive from Interface" );
+
 			if( !m_factory )
 				return nullptr;
 

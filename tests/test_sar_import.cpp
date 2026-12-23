@@ -98,9 +98,11 @@ namespace p2sr::tests {
 					const auto found = self.variables.find( name );
 					if( found == self.variables.end( ) )
 						return false;
+
 					value = found->second;
 					return true;
 				};
+
 				game.m_command = []( void* context, const char* command ) {
 					auto&       self  = *static_cast< bench_t* >( context );
 					const char* space = std::strchr( command, ' ' );
@@ -113,18 +115,23 @@ namespace p2sr::tests {
 						const std::string key( key_start, key_end );
 						self.binds[ settings::key_named( key.c_str( ) ) ].assign( bind_start,
 						                                                          std::strchr( bind_start, '"' ) );
-					} else if( std::strncmp( command, "unbind \"", 8 ) == 0 ) {
+					}
+					else if( std::strncmp( command, "unbind \"", 8 ) == 0 ) {
 						const char* key_start = command + 8;
 						self.binds.erase(
 						    settings::key_named( std::string( key_start, std::strchr( key_start, '"' ) ).c_str( ) ) );
 					}
+
 					return true;
 				};
+
 				game.m_binding = []( void* context, std::int32_t code ) -> const char* {
 					const auto& binds = static_cast< bench_t* >( context )->binds;
 					const auto  found = binds.find( code );
+
 					return found == binds.end( ) ? nullptr : found->second.c_str( );
 				};
+
 				options.set_sources( game );
 				options.refresh( );
 
@@ -134,10 +141,12 @@ namespace p2sr::tests {
                     auto& self = *static_cast< bench_t* >( context );
                     return custom_actions::read_step( self.config, self.options, step, value );
 				};
+
 				targets.m_write = []( void* context, const custom_actions::step_t& step, const char* value ) {
 					auto& self = *static_cast< bench_t* >( context );
 					return custom_actions::write_step( self.config, self.model, self.options, step, value );
 				};
+
 				targets.m_command = []( void*, const char* ) { return true; };
 				actions.set_targets( targets );
 
@@ -145,6 +154,7 @@ namespace p2sr::tests {
 				user_data = ( std::filesystem::temp_directory_path( error ) / "p2sr-tests" / "sar_import" ).u8string( );
 				std::filesystem::remove_all( std::filesystem::u8path( user_data ), error );
 				std::filesystem::create_directories( std::filesystem::u8path( user_data ), error );
+
 				return ok && actions.install( config );
 			}
 
@@ -154,6 +164,7 @@ namespace p2sr::tests {
 				std::vector< cfg_file_t > files = find_cfg_files( cfg );
 				for( cfg_file_t& file : files )
 					file.m_chosen = file.m_chosen || all_chosen;
+
 				return plan( cfg, files );
 			}
 
@@ -166,12 +177,15 @@ namespace p2sr::tests {
 				sources.m_binding = []( void* context, std::int32_t code ) -> const char* {
 					const auto& binds = static_cast< bench_t* >( context )->binds;
 					const auto  at    = binds.find( code );
+
 					return at == binds.end( ) ? nullptr : at->second.c_str( );
 				};
+
 				sources.m_placeable = []( void* context, const char* setting ) {
 					const auto& self = *static_cast< bench_t* >( context );
 					return self.rows.placeable( self.config.find( setting ) );
 				};
+
 				return plan_setup( cfg, files, sources );
 			}
 
@@ -181,33 +195,42 @@ namespace p2sr::tests {
 				out.m_binding = []( void* context, std::int32_t code ) -> const char* {
 					const auto& binds = static_cast< bench_t* >( context )->binds;
 					const auto  at    = binds.find( code );
+
 					return at == binds.end( ) ? nullptr : at->second.c_str( );
 				};
+
 				out.m_bind = []( void* context, std::int32_t code, const char* command ) {
 					return static_cast< bench_t* >( context )->options.bind( code, command );
 				};
+
 				out.m_read = []( void* context, const custom_actions::step_t& step, std::string& value ) {
 					auto& self = *static_cast< bench_t* >( context );
 					return custom_actions::read_step( self.config, self.options, step, value );
 				};
+
 				out.m_write = []( void* context, const custom_actions::step_t& step, const char* value ) {
 					auto& self = *static_cast< bench_t* >( context );
 					return custom_actions::write_step( self.config, self.model, self.options, step, value );
 				};
+
 				out.m_store = []( void* context, const custom_actions::step_t& step, const char* value ) {
 					return store_row( static_cast< bench_t* >( context )->config, step, value );
 				};
+
 				out.m_places = []( void* context, const char* setting ) {
 					const auto& self = *static_cast< bench_t* >( context );
 					return self.rows.places( self.config.find( setting ) );
 				};
+
 				out.m_set_places = []( void* context, const char* setting,
 				                       const std::vector< settings::exception_t >& exceptions ) {
 					auto& self = *static_cast< bench_t* >( context );
 					return self.rows.set_places( self.config.find( setting ), exceptions );
 				};
+
 				out.m_actions   = &actions;
 				out.m_user_data = user_data;
+
 				return out;
 			}
 
@@ -224,22 +247,26 @@ namespace p2sr::tests {
 		// actions' list (its ids move on).
 		std::string settings_text( const bench_t& bench ) {
 			std::string out;
+
 			for( setting_id_t setting = 0; setting < bench.config.count( ); ++setting ) {
 				const setting_info_t* info = bench.config.info( setting );
 				if( !info || std::strcmp( info->m_name, custom_actions::CustomActions::list_setting ) == 0 )
 					continue;
+
 				const bool text = info->m_type == setting_type_t::text || info->m_type == setting_type_t::choice;
 				out += std::string{ info->m_name } + "=" +
 				       ( text ? std::string{ bench.config.text( setting ) }
 				              : std::to_string( bench.config.saved( setting ) ) ) +
 				       "\n";
 			}
+
 			return out;
 		}
 
 		std::unique_ptr< bench_t > make_bench( bool& ok ) {
 			auto bench = std::make_unique< bench_t >( );
 			ok         = bench->start( );
+
 			return bench;
 		}
 
@@ -249,22 +276,29 @@ namespace p2sr::tests {
 				std::printf( "\n  bind %s: [%s] -> %s (%s) %s", settings::engine_key_name( bind.m_code ),
 				             bind.m_before.c_str( ), bind_text( bind, 99 ).c_str( ), bind.m_what.c_str( ),
 				             bind.m_file.c_str( ) );
+
 			for( const setting_change_t& change : plan.m_settings )
 				std::printf( "\n  setting %s: %s -> %s", change.m_step.m_row.c_str( ), change.m_before.c_str( ),
 				             change.m_step.m_value.c_str( ) );
+
 			for( const action_plan_t& action : plan.m_actions )
 				std::printf( "\n  action %s: %s", action.m_action.m_name.c_str( ), action.m_summary.c_str( ) );
+
 			for( const triggers::trigger_set_t& set : plan.m_triggers )
 				std::printf( "\n  triggers %s (%zu rules)", set.m_name.c_str( ), set.m_rules.size( ) );
+
 			for( const place_change_t& place : plan.m_places )
 				std::printf( "\n  by place %s = %s in %s%s", place.m_step.m_row.c_str( ), place.m_step.m_value.c_str( ),
 				             settings::place_label( place.m_place ).c_str( ),
 				             place.m_normal_off ? " (off elsewhere)" : "" );
+
 			for( const skip_t& skip : plan.m_skipped )
 				std::printf( "\n  skipped %s: %s (%s)", skip.m_what.c_str( ), skip.m_reason.c_str( ),
 				             skip.m_from.c_str( ) );
+
 			for( const file_read_t& file : plan.m_files )
 				std::printf( "\n  file %s%s", file.m_name.c_str( ), file.m_found ? "" : " (missing)" );
+
 			std::printf( "\n" );
 		}
 
@@ -273,6 +307,7 @@ namespace p2sr::tests {
 				if( bind.m_code == settings::key_named( key ) )
 					return &bind;
 			}
+
 			return nullptr;
 		}
 
@@ -281,6 +316,7 @@ namespace p2sr::tests {
 				if( change.m_step.m_row == row )
 					return &change;
 			}
+
 			return nullptr;
 		}
 
@@ -289,6 +325,7 @@ namespace p2sr::tests {
 				if( action.m_action.m_name == name )
 					return &action;
 			}
+
 			return nullptr;
 		}
 
@@ -297,6 +334,7 @@ namespace p2sr::tests {
 				if( skip.m_what.find( what ) != std::string::npos )
 					return true;
 			}
+
 			return false;
 		}
 
@@ -332,6 +370,7 @@ namespace p2sr::tests {
 			     scope.m_where == settings::only_in::challenge_mode;
 			ok = ok && parse_condition( "!coop", node ) && condition_scope( node, world, scope ) &&
 			     scope.m_maps.empty( ) && scope.m_where == settings::only_in::single_player;
+
 			return ok && !parse_condition( "(cm", node );
 		}
 
@@ -383,17 +422,20 @@ namespace p2sr::tests {
 			    bound( plan, "M", "p2sr_viewsnap reset" ) && skipped( plan, "viewsnap_enable_on_load" ) &&
 			    !skipped( plan, "viewsnap_next" ) && plan.m_settings.size( ) == 6 &&
 			    skipped( plan, "srconfigs' own setup" ) && plan.m_triggers.empty( ) && plan.m_places.empty( );
+
 			// applied, the rows and binds are there; Undo puts them back.
 			const setting_id_t divider = bench->config.find( "viewsnap_divider" );
 			applied_t          result;
 			std::string        error;
-			const bool         undo = ok && apply_plan( plan, bench->targets( ), result, error ) &&
+
+			const bool undo = ok && apply_plan( plan, bench->targets( ), result, error ) &&
 			                  bench->binds[ settings::key_named( "V" ) ] == "p2sr_viewsnap next" &&
 			                  bench->config.saved( divider ) == 400.0 && undo_import( bench->targets( ), error ) &&
 			                  bench->binds[ settings::key_named( "V" ) ] == "viewsnap_next" &&
 			                  bench->config.saved( divider ) == 500.0;
 			if( !( binds && settings && undo ) )
 				dump( plan );
+
 			return binds && settings && undo;
 		}
 
@@ -410,6 +452,7 @@ namespace p2sr::tests {
 				       action->m_action.m_steps[ 0 ].m_row == "MWHEELUP" &&
 				       action->m_action.m_steps[ 0 ].m_value == "+jump";
 			};
+
 			const bool result = ok && remaps( action_of( plan, "jumpscript" ), custom_actions::mode_t::hold ) &&
 			                    remaps( action_of( plan, "wheeljump" ), custom_actions::mode_t::toggle ) &&
 			                    !action_of( plan, "+stuck" ) && skipped( plan, "+stuck" ) &&
@@ -417,6 +460,7 @@ namespace p2sr::tests {
 			                    !bind_of( plan, "MWHEELUP" );
 			if( !result )
 				dump( plan );
+
 			return result;
 		}
 
@@ -440,11 +484,13 @@ namespace p2sr::tests {
 			const plan_t game  = bench->plan( "game" );
 			const bool   alias = bound( game, "K", "+p2sr_setting_on slow_walk" ) &&
 			                   bind_of( game, "K" )->m_what.find( "no switch" ) != std::string::npos;
+
 			const bool result = srconfigs && alias;
 			if( !result ) {
 				dump( plan );
 				dump( game );
 			}
+
 			return result;
 		}
 
@@ -464,6 +510,7 @@ namespace p2sr::tests {
 			                    crouch->m_action.m_condition == settings::only_in::challenge_mode &&
 			                    crouch->m_action.m_steps.size( ) == 1 &&
 			                    crouch->m_action.m_steps[ 0 ].m_kind == step_kind_t::game_action;
+
 			// the file re-binds its keys at every start: the review says the client keeps the import's.
 			const bool note =
 			    bind_of( plan, "F" ) && bind_of( plan, "F" )->m_file == "binds.cfg" && plan.m_notes.size( ) == 1 &&
@@ -477,6 +524,7 @@ namespace p2sr::tests {
 			                      !setting_of( plan, "feature_no_weapon_sway" ) && !setting_of( plan, "sensitivity" ) &&
 			                      !setting_of( plan, "fps_max" ) && plan.m_kept == 2 &&
 			                      skipped( plan, "sar_hud_velocity 1" ) && skipped( plan, "sar_ghost_enable" );
+
 			// sar_on_load: the FPS cap on one map (its kept setting), the
 			// shadows' value on two maps, weapon sway on only in challenge mode
 			// (off elsewhere), the shadows in coop's full game (amc).
@@ -495,10 +543,12 @@ namespace p2sr::tests {
 			    plan.m_places[ 3 ].m_step.m_row == "feature_no_viewmodel_shadow" &&
 			    plan.m_places[ 3 ].m_place.m_where == ( settings::only_in::coop | settings::only_in::fullgame ) &&
 			    !skipped( plan, "fps_max 60" );
+
 			const bool trigger_sets = plan.m_triggers.size( ) == 1 && plan.m_triggers[ 0 ].m_name == "Container" &&
 			                          plan.m_triggers[ 0 ].m_rules.size( ) == 2;
 			if( !( binds && action && note && settings && rules && trigger_sets ) )
 				dump( plan );
+
 			return binds && action && note && settings && rules && trigger_sets;
 		}
 
@@ -509,18 +559,22 @@ namespace p2sr::tests {
 
 			// every file once; the loop and the missing file listed; config.cfg never read.
 			bool loop = false;
+
 			for( const skip_t& skip : plan.m_skipped )
 				loop = loop || ( skip.m_what == "exec a.cfg" && skip.m_reason.find( "loop" ) != std::string::npos );
+
 			const bool files = ok && plan.m_files.size( ) >= 4 && loop && skipped( plan, "exec gone.cfg" ) &&
 			                   !skipped( plan, "missing" );
 			const bool settings = changed( plan, "feature_no_focus_sleep", "1" ) &&
 			                      skipped( plan, "sar_always_transmit_heavy_ents" ) &&
 			                      !setting_of( plan, "feature_prevent_ehm" );
+
 			// practice.cfg, which the player runs by hand, is read once chosen
 			// and not by default: only autoexec.cfg starts chosen.
 			const bool by_hand = bound( plan, "X", "+duck" ) && !bound( bench->plan( "cycle" ), "X", "+duck" );
 			if( !( files && settings && by_hand ) )
 				dump( plan );
+
 			return files && settings && by_hand;
 		}
 
@@ -530,6 +584,7 @@ namespace p2sr::tests {
 		bool test_every_cvar( ) {
 			bool ok    = false;
 			auto bench = make_bench( ok );
+
 			// the client blocks all of a demo's commands by default; a player turned it off.
 			ok                = ok && bench->config.set_text( bench->config.find( "demo_commands_block" ), "off" );
 			const plan_t plan = bench->plan( "every" );
@@ -560,15 +615,18 @@ namespace p2sr::tests {
 			    // the load delay is a coop session's own, never saved (#1468): the import leaves it.
 			    find_sar_cvar( "sar_load_delay" )->m_map == value_map_t::skip &&
 			    !sar_cvar_value( *find_sar_cvar( "sar_demo_blacklist_all" ), "0", { }, value );
+
 			if( !( ok && options && rows && skips && kinds ) )
 				dump( plan );
+
 			return ok && options && rows && skips && kinds;
 		}
 
 		// every SAR row names what SAR says it does, and every skip why.
 		bool test_cvar_table( ) {
 			for( const sar_cvar_t& row : sar_cvars ) {
-				const bool skip  = row.m_map == value_map_t::skip;
+				const bool skip = row.m_map == value_map_t::skip;
+
 				const bool valid = row.m_source && row.m_source[ 0 ] &&
 				                   ( skip ? row.m_note && !row.m_setting : row.m_setting && !row.m_note ) &&
 				                   ( row.m_map == value_map_t::choice ) == ( row.m_values != nullptr );
@@ -585,7 +643,8 @@ namespace p2sr::tests {
 			// autoexec.cfg, the files it runs under it (each once, the loop
 			// cut), then the file run by hand.
 			const std::vector< cfg_file_t > files = find_cfg_files( fixture_path( "fixtures/sar_import/cycle" ) );
-			const bool                      chain = files.size( ) == 4 && files[ 0 ].m_name == "autoexec.cfg" &&
+
+			const bool chain = files.size( ) == 4 && files[ 0 ].m_name == "autoexec.cfg" &&
 			                   files[ 0 ].m_parent.empty( ) && files[ 1 ].m_name == "a.cfg" &&
 			                   files[ 1 ].m_parent == "autoexec.cfg" && files[ 1 ].m_note == "Run by autoexec.cfg" &&
 			                   files[ 2 ].m_name == "b.cfg" && files[ 2 ].m_parent == "autoexec.cfg" &&
@@ -595,8 +654,10 @@ namespace p2sr::tests {
 			if( !chain ) {
 				for( const cfg_file_t& file : files )
 					std::printf( "\n  file %s (%s)", file.m_name.c_str( ), file.m_parent.c_str( ) );
+
 				std::printf( "\n" );
 			}
+
 			return chain && game_file( "config.cfg" ) && game_file( "VALVE.RC" ) && !game_file( "extra.cfg" );
 		}
 
@@ -618,6 +679,7 @@ namespace p2sr::tests {
 			std::string  error;
 			ok = ok && apply_plan( plan, bench->targets( ), result, error ) && result.m_failed.empty( ) &&
 			     can_undo( bench->user_data );
+
 			// applied: the binds, a setting, the action and the trigger file are there.
 			std::string text;
 			ok = ok && bench->binds[ settings::key_named( "F" ) ] == "p2sr_setting_toggle fullbright" &&
@@ -625,6 +687,7 @@ namespace p2sr::tests {
 			     bench->config.saved( bench->config.find( "feature_prevent_ehm" ) ) == 1.0 &&
 			     bench->actions.actions( ).size( ) == actions_before + 1 && read_file( trigger_file, text ) &&
 			     result.m_binds == plan.m_binds.size( );
+
 			// the sar_on_load rules are the rows' values by place, after the
 			// row's own; weapon sway is off outside challenge mode.
 			const setting_id_t                         shadow  = bench->config.find( "feature_no_viewmodel_shadow" );
@@ -633,6 +696,7 @@ namespace p2sr::tests {
 			const std::vector< settings::exception_t > shadows = bench->rows.places( shadow );
 			const std::vector< settings::exception_t > sways   = bench->rows.places( sway );
 			const std::vector< settings::exception_t > caps    = bench->rows.places( fps );
+
 			ok = ok && result.m_places == 4 && shadows.size( ) == 2 && shadows[ 0 ].m_value == 0.0 &&
 			     shadows[ 0 ].m_place.m_maps.size( ) == 2 &&
 			     shadows[ 1 ].m_place.m_where == ( settings::only_in::coop | settings::only_in::fullgame ) &&
@@ -642,14 +706,17 @@ namespace p2sr::tests {
 			if( !ok ) {
 				for( const std::string& failed : result.m_failed )
 					std::printf( "\n  refused: %s", failed.c_str( ) );
+
 				std::printf( "\n  apply: %s\n", error.c_str( ) );
 				dump( plan );
+
 				return false;
 			}
 
 			// a second import keeps the first's values for Undo, and adds no place twice.
 			ok = apply_plan( plan, bench->targets( ), result, error ) && bench->rows.places( sway ).size( ) == 1;
 			ok = ok && undo_import( bench->targets( ), error ) && !can_undo( bench->user_data );
+
 			const bool same = bench->binds == binds_before && bench->variables == vars_before &&
 			                  settings_text( *bench ) == config_before &&
 			                  bench->actions.actions( ).size( ) == actions_before &&
@@ -659,8 +726,10 @@ namespace p2sr::tests {
 			if( !same ) {
 				for( const auto& [ code, bind ] : bench->binds )
 					std::printf( "\n  bind %s: %s", settings::engine_key_name( code ), bind.c_str( ) );
+
 				std::printf( "\n" );
 			}
+
 			return ok && same;
 		}
 
@@ -690,8 +759,10 @@ namespace p2sr::tests {
 			bench->binds[ f ]           = bind_of( plan, "F" )->m_before;
 			const bool           undone = undo_import( bench->targets( ), error );
 			const import_state_t after  = import_state( bench->user_data );
+
 			if( !kept )
 				std::printf( "\n  kept %zu of %zu binds\n", state.m_keep.size( ), filed );
+
 			return kept && undone && !after.m_undo && after.m_keep.empty( );
 		}
 
@@ -717,16 +788,20 @@ namespace p2sr::tests {
 				sources.m_find     = []( void* context ) {
                     return find_cfg_files( static_cast< review_t* >( context )->folder );
 				};
+
 				sources.m_plan = []( void* context, const std::vector< cfg_file_t >& files ) {
 					auto& self = *static_cast< review_t* >( context );
 					return self.bench ? self.bench->plan( self.folder, files ) : plan_t{ };
 				};
+
 				sources.m_apply = []( void* context, const plan_t& plan, applied_t& result, std::string& error ) {
 					auto& self = *static_cast< review_t* >( context );
 					return self.bench && apply_plan( plan, self.bench->targets( ), result, error );
 				};
+
 				if( !screen.install( sources ) )
 					return false;
+
 				screen.open( );
 				return true;
 			}
@@ -734,17 +809,21 @@ namespace p2sr::tests {
 			// the lines of a section that show, and whether each has a mark.
 			std::size_t shown( section_t section, bool* marked = nullptr ) const {
 				std::size_t count = 0;
+
 				for( std::size_t index = 0; index < screen.total( section ); ++index ) {
 					const review_line_t* line = screen.line( section, index );
 					if( !line || !line->m_shown )
 						continue;
+
 					++count;
+
 					if( marked )
 						*marked = *marked && ( std::strstr( line->m_title, "class=\"hit\"" ) ||
 						                       std::strstr( line->m_main, "class=\"hit\"" ) ||
 						                       std::strstr( line->m_sub, "class=\"hit\"" ) ||
 						                       std::strstr( line->m_where, "class=\"hit\"" ) );
 				}
+
 				return count;
 			}
 
@@ -799,6 +878,7 @@ namespace p2sr::tests {
 			// nothing found: every section counts none and shows none.
 			review.screen.search( "no such line" );
 			bool none = true;
+
 			for( std::size_t section = 0; section < section_count; ++section ) {
 				const section_t at = static_cast< section_t >( section );
 				none               = none && review.screen.matches( at ) == 0 && review.shown( at ) == 0 &&
@@ -809,12 +889,14 @@ namespace p2sr::tests {
 			const bool back = review.shown( section_t::binds ) == binds &&
 			                  review.count( section_t::binds ) == std::to_string( binds ) &&
 			                  !review.screen.section( section_t::binds ).m_matched;
+
 			// the values by place read as the row's tag does.
-			const review_line_t* cap    = review.screen.line( section_t::places, 0 );
-			const review_line_t* maps   = review.screen.line( section_t::places, 1 );
-			const review_line_t* cm     = review.screen.line( section_t::places, 2 );
-			const review_line_t* amc    = review.screen.line( section_t::places, 3 );
-			const bool           places = review.screen.total( section_t::places ) == 4 && cap && maps && cm && amc &&
+			const review_line_t* cap  = review.screen.line( section_t::places, 0 );
+			const review_line_t* maps = review.screen.line( section_t::places, 1 );
+			const review_line_t* cm   = review.screen.line( section_t::places, 2 );
+			const review_line_t* amc  = review.screen.line( section_t::places, 3 );
+
+			const bool places = review.screen.total( section_t::places ) == 4 && cap && maps && cm && amc &&
 			                    std::strstr( cap->m_main, ": 60" ) && std::strstr( maps->m_main, "2 maps: Off" ) &&
 			                    std::strstr( maps->m_sub, "sp_a2_bts6" ) && std::strstr( cm->m_main, "CM: On" ) &&
 			                    std::strstr( cm->m_main, "Off elsewhere" ) && cm->m_switch &&
@@ -823,10 +905,12 @@ namespace p2sr::tests {
 				if( cap && maps && cm && amc )
 					std::printf( "\n  places: [%s] [%s] [%s] [%s] [%s]", cap->m_main, maps->m_main, maps->m_sub,
 					             cm->m_main, amc->m_main );
+
 				std::printf( "\n  all %d fov %d file %d none %d back %d places %d\n", all, fov, by_file, none, back,
 				             places );
 				dump( plan );
 			}
+
 			return all && fov && by_file && none && back && places;
 		}
 
@@ -835,6 +919,7 @@ namespace p2sr::tests {
 		// level, and a search opens the ones that hold a match.
 		bool test_review_folds( ) {
 			review_t review;
+
 			if( !review.start( nullptr, "cycle" ) )
 				return false;
 
@@ -843,7 +928,8 @@ namespace p2sr::tests {
 			const review_line_t* top    = screen.line( section_t::files, 0 );
 			const review_line_t* a      = screen.line( section_t::files, 1 );
 			const review_line_t* b      = screen.line( section_t::files, 2 );
-			const review_line_t* hand   = screen.line( section_t::files, 3 );
+
+			const review_line_t* hand = screen.line( section_t::files, 3 );
 			if( !top || !a || !b || !hand )
 				return false;
 
@@ -853,6 +939,7 @@ namespace p2sr::tests {
 			const bool tree = top->m_branch && top->m_open && top->m_depth == 0 && top->m_switch && a->m_depth == 1 &&
 			                  a->m_branch && !a->m_open && a->m_shown && std::string{ a->m_folded } == "1 file" &&
 			                  b->m_depth == 2 && !b->m_shown && hand->m_depth == 0 && hand->m_shown && hand->m_switch;
+
 			// a file another runs follows that one's switch.
 			const bool follows = a->m_follows && !a->m_switch && a->m_on;
 			screen.toggle_file( 0 );
@@ -874,6 +961,7 @@ namespace p2sr::tests {
 			screen.search( "b.cfg" );
 			const bool searched = a->m_open && b->m_shown && top->m_shown && !hand->m_shown &&
 			                      review.count( section_t::files ) == "1 of 4";
+
 			// Escape empties the search first.
 			screen.key( ui_key::escape );
 			const bool after = !a->m_open && !b->m_shown && hand->m_shown && !screen.section( section_t::binds ).m_open;
@@ -889,12 +977,14 @@ namespace p2sr::tests {
 			screen.key( ui_key::down );
 			screen.key( ui_key::right );
 			const bool unfolded = top->m_on && a->m_focused && a->m_open && b->m_shown;
+
 			if( !( sections && tree && follows && switched && opened && closed && kept && searched && after && head &&
 			       keyed && unfolded ) )
 				std::printf( "\n  sections %d tree %d follows %d switched %d opened %d closed %d kept %d searched %d "
 				             "after %d head %d keyed %d unfolded %d\n",
 				             sections, tree, follows, switched, opened, closed, kept, searched, after, head, keyed,
 				             unfolded );
+
 			return sections && tree && follows && switched && opened && closed && kept && searched && after && head &&
 			       keyed && unfolded;
 		}
@@ -918,6 +1008,7 @@ namespace p2sr::tests {
 			const auto   at   = [ & ]( const auto& lines, const auto& is ) {
                 return static_cast< std::int32_t >( std::find_if( lines.begin( ), lines.end( ), is ) - lines.begin( ) );
 			};
+
 			const std::int32_t f       = at( plan.m_binds, []( const bind_change_t& change ) {
                 return change.m_code == settings::key_named( "F" );
             } );
@@ -926,6 +1017,7 @@ namespace p2sr::tests {
             } );
 			const std::int32_t started = at( plan.m_binds,
 			                                 []( const bind_change_t& change ) { return change.m_action >= 0; } );
+
 			if( !ok || f >= static_cast< std::int32_t >( plan.m_binds.size( ) ) ||
 			    ehm >= static_cast< std::int32_t >( plan.m_settings.size( ) ) ||
 			    started >= static_cast< std::int32_t >( plan.m_binds.size( ) ) ) {
@@ -964,6 +1056,7 @@ namespace p2sr::tests {
 			                     bench->binds[ settings::key_wheel_up ] == "+jump" &&
 			                     bench->config.saved( bench->config.find( "feature_prevent_ehm" ) ) == ehm_before &&
 			                     can_undo( bench->user_data );
+
 			const bool undone = undo_import( bench->targets( ), error ) && bench->binds == binds_before &&
 			                    bench->variables == vars_before && settings_text( *bench ) == config_before;
 			if( !( out && follows && back && applied && undone ) ) {
@@ -971,6 +1064,7 @@ namespace p2sr::tests {
 				             undone, error.c_str( ) );
 				dump( chosen );
 			}
+
 			return out && follows && back && applied && undone;
 		}
 

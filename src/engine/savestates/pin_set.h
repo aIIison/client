@@ -19,8 +19,10 @@ namespace p2sr::savestates {
 
 	inline std::size_t slot_count( slot_mask_t mask ) noexcept {
 		std::size_t count = 0;
+
 		for( ; mask; mask &= mask - 1 )
 			++count;
+
 		return count;
 	}
 
@@ -40,10 +42,12 @@ namespace p2sr::savestates {
 		// the game made object.
 		void created( void* object ) {
 			std::lock_guard< std::mutex > guard{ m_mutex };
+
 			// an address used again after a destruction we didn't see: a new object.
 			std::size_t index = find( object );
 			if( index == npos && m_count < capacity )
 				index = m_count++;
+
 			if( index == npos )
 				m_overflow = true;
 			else
@@ -56,12 +60,14 @@ namespace p2sr::savestates {
 			std::lock_guard< std::mutex > guard{ m_mutex };
 			const std::size_t             index = find( object );
 			const bool                    now   = index == npos || !m_entries[ index ].m_mask;
+
 			if( index != npos ) {
 				if( now )
 					m_entries[ index ] = m_entries[ --m_count ];
 				else
 					m_entries[ index ].m_alive = false;
 			}
+
 			return now;
 		}
 
@@ -69,12 +75,14 @@ namespace p2sr::savestates {
 		std::size_t pin( std::size_t slot ) {
 			std::lock_guard< std::mutex > guard{ m_mutex };
 			std::size_t                   pinned = 0;
+
 			for( std::size_t index = 0; index < m_count; ++index ) {
 				if( m_entries[ index ].m_alive ) {
 					m_entries[ index ].m_mask |= slot_bit( slot );
 					++pinned;
 				}
 			}
+
 			return pinned;
 		}
 
@@ -87,6 +95,7 @@ namespace p2sr::savestates {
 			    [ slot ]( entry_t& entry ) {
 				    if( !( entry.m_mask & slot_bit( slot ) ) )
 					    entry.m_alive = false;
+
 				    return !entry.m_alive && !entry.m_mask;
 			    },
 			    destroy );
@@ -96,12 +105,14 @@ namespace p2sr::savestates {
 		std::size_t revive( std::size_t slot ) {
 			std::lock_guard< std::mutex > guard{ m_mutex };
 			std::size_t                   revived = 0;
+
 			for( std::size_t index = 0; index < m_count; ++index ) {
 				if( ( m_entries[ index ].m_mask & slot_bit( slot ) ) && !m_entries[ index ].m_alive ) {
 					m_entries[ index ].m_alive = true;
 					++revived;
 				}
 			}
+
 			return revived;
 		}
 
@@ -129,6 +140,7 @@ namespace p2sr::savestates {
 			for( std::size_t index = 0; index < m_count; ++index )
 				if( m_entries[ index ].m_object == object )
 					return index;
+
 			return npos;
 		}
 
@@ -140,17 +152,21 @@ namespace p2sr::savestates {
 			std::size_t count = 0;
 			{
 				std::lock_guard< std::mutex > guard{ m_mutex };
+
 				for( std::size_t index = 0; index < m_count; ) {
 					if( test( m_entries[ index ] ) ) {
 						doomed[ count++ ]  = m_entries[ index ].m_object;
 						m_entries[ index ] = m_entries[ --m_count ];
-					} else {
+					}
+					else {
 						++index;
 					}
 				}
 			}
+
 			for( std::size_t index = 0; index < count; ++index )
 				destroy( doomed[ index ] );
+
 			return count;
 		}
 

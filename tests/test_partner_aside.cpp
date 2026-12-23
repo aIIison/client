@@ -29,6 +29,7 @@ namespace p2sr::tests {
 			gate.m_close    = -1;
 			gate.m_position = at;
 			gate.m_angles   = angles;
+
 			return gate;
 		}
 
@@ -40,6 +41,7 @@ namespace p2sr::tests {
 				bool     m_there;
 				vector_t m_shift;
 			};
+
 			const case_t cases[]{
 			    { { 1868.3f, 256.0f, 163.0f },
 			      { 0.0f, -90.0f, 0.0f },
@@ -80,16 +82,20 @@ namespace p2sr::tests {
 			    { { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 100.0f, 112.0f }, false, {} },  // too high
 			    { { 0.0f, 0.0f, 0.0f }, { -45.0f, 0.0f, 0.0f }, { 0.0f, 100.0f, 0.0f }, false, {} },  // slanted
 			};
+
 			bool ok = true;
+
 			for( const case_t& one : cases ) {
 				vector_t   shift{ };
 				const bool there = portal_shift( portal( one.m_recorded, one.m_angles ), one.m_live, shift );
 				if( there == one.m_there && near_to( shift, one.m_shift ) )
 					continue;
+
 				std::printf( "    portal shift: %d by %.2f %.2f %.2f for %.1f %.1f %.1f\n", there, shift.m_x, shift.m_y,
 				             shift.m_z, one.m_live.m_x, one.m_live.m_y, one.m_live.m_z );
 				ok = false;
 			}
+
 			return ok;
 		}
 
@@ -101,12 +107,14 @@ namespace p2sr::tests {
 			std::int32_t m_tick;
 			vector_t     m_at;
 		};
+
 		replay_demo_t track( const std::vector< point_t >& points, const demos::gate_t& entry,
 		                     const demos::gate_t& exit, std::int32_t air_from = -1, std::int32_t air_to = -1 ) {
 			replay_demo_t demo;
 			demo.m_robot     = robot_t::orange;
 			demo.m_run_start = 0;
 			demo.m_gates     = { entry, exit };
+
 			for( std::size_t index = 0; index + 1 < points.size( ); ++index ) {
 				const point_t &from = points[ index ], &to = points[ index + 1 ];
 				for( std::int32_t tick = from.m_tick; tick < to.m_tick; ++tick ) {
@@ -123,13 +131,16 @@ namespace p2sr::tests {
 					                            tick } );
 				}
 			}
+
 			demos::robot_track_t partner;
 			partner.m_robot = robot_t::orange;
 			partner.m_grounds.push_back( { 0, 0 } );
+
 			if( air_from >= 0 ) {
 				partner.m_grounds.push_back( { air_from + 2, -1 } );
 				partner.m_grounds.push_back( { air_to + 1, 0 } );
 			}
+
 			build_body( demo, partner, nullptr );
 			return demo;
 		}
@@ -137,6 +148,7 @@ namespace p2sr::tests {
 		const body_item_t* only_trip( const replay_demo_t& demo ) {
 			const auto is_trip = []( const body_item_t& item ) { return item.m_kind == body_item_kind_t::trip; };
 			const auto found   = std::find_if( demo.m_items.begin( ), demo.m_items.end( ), is_trip );
+
 			return found == demo.m_items.end( ) ? nullptr : &*found;
 		}
 
@@ -153,6 +165,7 @@ namespace p2sr::tests {
 			              portal( { 896.0f, 419.2f, -264.0f }, { 0.0f, 180.0f, 0.0f }, open ),
 			              portal( { 512.0f, 1058.0f, -375.1f }, { }, open ) );
 		}
+
 		// Turret Warehouse, on foot through at 1266.
 		replay_demo_t turret_warehouse( std::int32_t air_from = -1, std::int32_t air_to = -1 ) {
 			return track( { { 1000, { 1868.3f, -2082.6f, 107.0f } },
@@ -166,6 +179,7 @@ namespace p2sr::tests {
 			              portal( { 1868.3f, -1152.0f, 163.0f }, { 0.0f, -90.0f, 0.0f } ),
 			              portal( { 1868.3f, 256.0f, 163.0f }, { 0.0f, -90.0f, 0.0f } ), air_from, air_to );
 		}
+
 		// Laser Crusher, jumping at 852 through at 884 to a landing at 940.
 		replay_demo_t laser_crusher( ) {
 			return track( { { 700, { 2243.0f, -1262.4f, -128.0f } },
@@ -189,16 +203,20 @@ namespace p2sr::tests {
 			    { turret_warehouse( ), 1266, 1261, 1261, 1269 },
 			    { laser_crusher( ), 884, 880, 852, 887 },
 			};
+
 			bool ok = true;
+
 			for( const auto& one : cases ) {
 				const body_item_t* trip = only_trip( one.m_demo );
 				if( trip && trip->m_tick == one.m_tick && trip->m_clear == one.m_clear &&
 				    trip->m_stand == one.m_stand && trip->m_clear_after == one.m_clear_after )
 					continue;
+
 				std::printf( "    clear ticks: trip %d clear %d stand %d after %d\n", trip ? trip->m_tick : -1,
 				             trip ? trip->m_clear : -1, trip ? trip->m_stand : -1, trip ? trip->m_clear_after : -1 );
 				ok = false;
 			}
+
 			return ok;
 		}
 
@@ -209,6 +227,7 @@ namespace p2sr::tests {
 				command.m_command.m_buttons = at == tick ? button : 0u;
 				demo.m_commands.push_back( command );
 			}
+
 			demo.m_acts = { tick - 1 };
 		}
 
@@ -220,29 +239,36 @@ namespace p2sr::tests {
 			std::vector< std::int32_t > m_walked;
 			bool                        m_even{ true };  // no step longer than walk_step but the trip's
 		};
+
 		played_t play( const replay_demo_t& demo, std::int32_t first, std::int32_t last, const vector_t& in,
 		               const vector_t& out, vector_t off = { } ) {
 			played_t played;
 			played.m_off.resize( static_cast< std::size_t >( last ) + 1 );
 			played.m_walked.resize( static_cast< std::size_t >( last ) + 1 );
-			const body_item_t* item  = only_trip( demo );
-			std::int32_t       spent = 0;
+			const body_item_t* item = only_trip( demo );
+
+			std::int32_t spent = 0;
 			for( std::int32_t tick = first; tick < last && spent < 5000; ++spent ) {
 				trip_t trip{ };
+
 				if( tick < item->m_tick )
 					trip = { item, -1, in, out, true };
 				else
 					trip.m_until = item->m_clear_after;
+
 				const aside_step_t step = aside_step( demo, tick, off, trip );
 				played.m_even           = played.m_even &&
 				                ( apart( step.m_off, off ) <= walk_step + 0.011f || tick + 1 == item->m_tick );
 				off = step.m_off;
+
 				if( step.m_walks ) {
 					++played.m_walked[ static_cast< std::size_t >( tick ) ];
 					continue;
 				}
+
 				played.m_off[ static_cast< std::size_t >( ++tick ) ] = off;
 			}
+
 			return played;
 		}
 
@@ -250,20 +276,25 @@ namespace p2sr::tests {
 			const auto is_off = []( const vector_t& off ) { return apart( off, { } ) > 0.0f; };
 			const auto walks  = []( const played_t& played ) {
                 std::int32_t all{ };
+
                 for( const std::int32_t ticks : played.m_walked )
                     all += ticks;
+
                 return all;
 			};
+
 			// from far before: as late as it can.
 			const replay_demo_t team = team_retrieval( );
 			const played_t      far  = play( team, 600, 760, { 0.0f, 75.5f, 0.0f }, { } );
 			const bool          late = !is_off( far.m_off[ 726 ] ) && is_off( far.m_off[ 727 ] ) &&
 			                  far.m_off[ 752 ].m_y == 75.5f && far.m_even && walks( far ) == 0 &&
 			                  !is_off( far.m_off[ 758 ] );
+
 			// from its place before the wall: it walks first.
 			const played_t at    = play( team, 752, 760, { 0.0f, 75.5f, 0.0f }, { } );
 			const bool     stood = at.m_walked[ 752 ] == 25 && walks( at ) == 25 && at.m_off[ 753 ].m_y == 75.5f &&
 			                   at.m_even;
+
 			// a use on the way is done on the path.
 			replay_demo_t used = turret_warehouse( );
 			body_item_t*  trip = const_cast< body_item_t* >( only_trip( used ) );
@@ -279,11 +310,13 @@ namespace p2sr::tests {
 			const bool     back = !is_off( out.m_off[ 1265 ] ) && out.m_off[ 1266 ].m_x == -184.6f &&
 			                  out.m_off[ 1269 ].m_x == -184.6f && is_off( out.m_off[ 1332 ] ) &&
 			                  !is_off( out.m_off[ 1333 ] ) && walks( out ) == 0 && out.m_even;
-			const played_t none  = play( turret_warehouse( ), 1100, 1400, { }, { } );
-			const bool     never = std::none_of( none.m_off.begin( ), none.m_off.end( ), is_off ) && walks( none ) == 0;
+			const played_t none = play( turret_warehouse( ), 1100, 1400, { }, { } );
+
+			const bool never = std::none_of( none.m_off.begin( ), none.m_off.end( ), is_off ) && walks( none ) == 0;
 			if( !( late && stood && acts && drifts && back && never ) )
 				std::printf( "    aside steps: late %d stood %d (%d) acts %d (%d) drifts %d back %d never %d\n", late,
 				             stood, at.m_walked[ 752 ], acts, use.m_walked[ 1224 ], drifts, back, never );
+
 			return late && stood && acts && drifts && back && never;
 		}
 
@@ -308,19 +341,24 @@ namespace p2sr::tests {
                     ++game.m_asked;
                     out          = { };
                     out.m_entity = 0;
+
                     if( only )
                         return true;
+
                     // a floor's slab is a unit high.
                     if( maxs.m_z == 1.0f )
                         out.m_hit = count == 1 || ( to.m_x > game.m_floor_from && to.m_x < game.m_floor_to );
                     else
                         out.m_hit = skip == 2 && ( to.m_y >= game.m_wall_y || to.m_x >= game.m_wall_x );
+
                     return true;
 				};
+
 				world.m_pair_serves = []( void* context, const demos::gate_t&, const demos::gate_t& ) {
 					const game_t& game = *static_cast< game_t* >( context );
 					return game.m_there && apart( game.m_in, { } ) == 0.0f && apart( game.m_out, { } ) == 0.0f;
 				};
+
 				world.m_carrier_serves = []( void*, const demos::carrier_use_t& ) { return true; };
 				world.m_gate_open      = []( void*, const demos::gate_change_t&, std::int32_t ) { return true; };
 				world.m_portal_near    = []( void*, const vector_t&, float ) { return false; };
@@ -329,8 +367,10 @@ namespace p2sr::tests {
                     const game_t& game = *static_cast< game_t* >( context );
                     in                 = game.m_in;
                     out                = game.m_out;
+
                     return game.m_there;
 				};
+
 				world.m_runner_entity = runner_entity;
 				return world;
 			}
@@ -343,9 +383,11 @@ namespace p2sr::tests {
 			const auto free = [ & ]( const replay_demo_t& demo, std::int32_t tick ) {
 				return way_free( demo, tick, { }, game.world( ) );
 			};
+
 			const bool open = free( team, 700 ) && free( team, 752 );
 			game.m_wall_y   = 470.0f;
 			const bool wall = !free( team, 700 );
+
 			// the wall the portal is on, met from where the body is in it.
 			game.m_wall_y      = 1e6f;
 			game.m_wall_x      = 881.0f;
@@ -377,10 +419,12 @@ namespace p2sr::tests {
 			press( shot, 1279, button_attack );
 			replay_demo_t use = turret_warehouse( 1200, 1300 );
 			press( use, 1279, button_use );
+
 			const bool shoots = !free( shot, 1200 ), uses = free( use, 1200 );
 			if( !( open && wall && hole_in && ground && hole && moving && far && shoots && uses ) )
 				std::printf( "    way free: open %d wall %d ground %d hole %d moving %d far %d shoots %d uses %d\n",
 				             open, wall, ground, hole, moving, far, shoots, uses );
+
 			return open && wall && hole_in && ground && hole && moving && far && shoots && uses;
 		}
 
@@ -399,12 +443,15 @@ namespace p2sr::tests {
 					body_world_t world = m_game.world( );
 					m_step             = go_aside( m_demo, m_tick, m_server, m_state, world );
 					m_way_free         = world.m_way_free;
+
 					if( m_step.m_reason == body_reason_t::aside || m_step.m_choice == body_choice_t::go )
 						m_state.m_off = m_state.m_next;
+
 					if( m_step.m_choice == body_choice_t::go )
 						++m_tick;
 				}
 			}
+
 			bool stands_at( std::int32_t tick ) const {
 				return m_tick == tick && m_step.m_choice == body_choice_t::stand &&
 				       m_step.m_reason == body_reason_t::portals && apart( m_state.m_off, { } ) == 0.0f;
@@ -413,6 +460,7 @@ namespace p2sr::tests {
 
 		bool test_go_aside( ) {
 			const replay_demo_t team = team_retrieval( );
+
 			// a wall across the way: it stays on its path and stands clear of the portal's.
 			game_t game;
 			game.m_in     = { 0.0f, 75.5f, 0.0f };
@@ -420,6 +468,7 @@ namespace p2sr::tests {
 			partner_t blocked{ team, game, 700 };
 			blocked.run( 100 );
 			const bool stands = blocked.stands_at( 752 );
+
 			// the wall goes: it asks again within ask_again ticks, no sooner.
 			const std::int32_t asked = blocked.m_state.m_asked;
 			game.m_wall_y            = 1e6f;
@@ -427,6 +476,7 @@ namespace p2sr::tests {
 			const bool waits = blocked.stands_at( 752 );
 			blocked.run( 1 );
 			const bool goes = blocked.m_step.m_reason == body_reason_t::aside;
+
 			// a pair that moves is asked for at once.
 			game.m_wall_y = 470.0f;
 			partner_t moves{ team, game, 752 };
@@ -435,6 +485,7 @@ namespace p2sr::tests {
 			game.m_in         = { 0.0f, -70.0f, 0.0f };
 			moves.run( 1 );
 			const bool at_once = before && moves.m_step.m_reason == body_reason_t::aside;
+
 			// through it and out.
 			game.m_wall_y = 1e6f;
 			moves.run( 40 );
@@ -444,6 +495,7 @@ namespace p2sr::tests {
 			game_t    served;
 			partner_t on{ team, served, 700 };
 			bool      as_ever = true;
+
 			for( std::int32_t tick = 0; tick < 200; ++tick ) {
 				on.run( 1 );
 				as_ever = as_ever && !on.m_way_free && on.m_step.m_choice == body_choice_t::go &&
@@ -456,24 +508,29 @@ namespace p2sr::tests {
 			partner_t returns{ team, gone, 700 };
 			while( returns.m_state.m_off.m_y < 40.0f )
 				returns.run( 1 );
+
 			gone.m_there = false;
 			bool even    = true;
+
 			for( std::int32_t tick = 0; tick < 60; ++tick ) {
 				const float was = returns.m_state.m_off.m_y;
 				returns.run( 1 );
 				even = even && was - returns.m_state.m_off.m_y <= walk_step + 0.011f;
 			}
+
 			const bool back = even && returns.stands_at( 752 );
 
 			// one the run's pair came just in time for keeps going, up to the portal.
 			const replay_demo_t late = team_retrieval( 750 );
 			partner_t           up{ late, gone, 700 };
 			up.run( 53 );
+
 			const bool just = up.m_tick == 753 && up.m_step.m_choice == body_choice_t::go;
 			if( !( stands && waits && goes && at_once && through && as_ever && back && just ) )
 				std::printf(
 				    "    go aside: stands %d waits %d goes %d at once %d through %d (%d) as ever %d back %d just %d\n",
 				    stands, waits, goes, at_once, through, moves.m_tick, as_ever, back, just );
+
 			return stands && waits && goes && at_once && through && as_ever && back && just;
 		}
 

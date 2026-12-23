@@ -20,13 +20,17 @@ namespace p2sr {
 	                          sdk::IMaterialSystem* materials, ScreenLines* lines, project_fn_t project,
 	                          void* project_context, const char*& problem ) {
 		problem = nullptr;
+
 		if( m_instance || m_call.installed( ) )
 			return false;
+
 		if( !signatures.view_models_call ) {
 			problem = "world overlay: the end of the 3D view isn't known on this OS; what a wall hides is drawn like "
 			          "the rest";
+
 			return false;
 		}
+
 		if( !lines || !project || !m_draw || !materials || !modules.m_client ) {
 			problem = "world overlay: no UI or material system; what a wall hides is drawn like the rest";
 			return false;
@@ -39,16 +43,19 @@ namespace p2sr {
 			if( !context || !context->CallQueueKnown( modules.m_material_system ) ) {
 				problem = "world overlay: the material system's call queue wasn't recognised; what a wall hides is "
 				          "drawn like the rest";
+
 				return false;
 			}
 		}
 
-		const Address site   = modules.m_client.find( signatures.view_models_call );
-		const Address call   = site ? site.add( signatures.xref_view_models_call ) : Address{ };
+		const Address site = modules.m_client.find( signatures.view_models_call );
+		const Address call = site ? site.add( signatures.xref_view_models_call ) : Address{ };
+
 		const Address target = call ? call.call_target( ) : Address{ };
 		if( !site || !modules.m_client.contains( target ) ) {
 			problem = "world overlay: the end of the 3D view (DrawViewModels) wasn't found; what a wall hides is drawn "
 			          "like the rest";
+
 			return false;
 		}
 
@@ -60,10 +67,12 @@ namespace p2sr {
 		m_project         = project;
 		m_project_context = project_context;
 		m_instance        = this;
+
 		if( !m_call.install( call.as< void* >( ), expected, reinterpret_cast< void* >( &DrawViewModels ) ) ) {
 			problem =
 			    "world overlay: the end of the 3D view couldn't be patched; what a wall hides is drawn like the rest";
 			remove( );
+
 			return false;
 		}
 
@@ -82,6 +91,7 @@ namespace p2sr {
 		m_materials       = nullptr;
 		m_project         = nullptr;
 		m_project_context = nullptr;
+
 		if( m_instance == this )
 			m_instance = nullptr;
 	}
@@ -98,14 +108,16 @@ namespace p2sr {
 
 	void SceneDepth::view( const void* setup ) {
 		m_views.fetch_add( 1, std::memory_order_relaxed );
+
 		// the view's rect before Render scale shrinks it (docs/re/world_overlay.md).
-		const auto*         view  = static_cast< const sdk::CViewSetup* >( setup );
-		const screen_view_t area  = view ? screen_view_t{ static_cast< float >( view->m_nUnscaledX ),
-                                                         static_cast< float >( view->m_nUnscaledY ),
-                                                         static_cast< float >( view->m_nUnscaledWidth ),
-                                                         static_cast< float >( view->m_nUnscaledHeight ) }
-		                                 : screen_view_t{ };
-		screen_frame_t*     frame = m_project( m_project_context, area );
+		const auto*         view = static_cast< const sdk::CViewSetup* >( setup );
+		const screen_view_t area = view ? screen_view_t{ static_cast< float >( view->m_nUnscaledX ),
+		                                                 static_cast< float >( view->m_nUnscaledY ),
+		                                                 static_cast< float >( view->m_nUnscaledWidth ),
+		                                                 static_cast< float >( view->m_nUnscaledHeight ) }
+		                                : screen_view_t{ };
+
+		screen_frame_t* frame = m_project( m_project_context, area );
 		if( !frame )
 			return;
 
@@ -118,11 +130,13 @@ namespace p2sr {
 
 		FrameCall& call = m_calls[ index ];
 		call.arm( this, frame );
+
 		// with mat_queue_mode 0 there is no queue and rendering is
 		// immediate, so the draw runs here, at the same point.
 		if( sdk::ICallQueue* queue = context->GetCallQueue( ) ) {
 			queue->QueueFunctor( &call );
-		} else {
+		}
+		else {
 			call.Run( );
 			call.Release( );
 		}
@@ -153,6 +167,7 @@ namespace p2sr {
 
 		if( screen_frame_t* frame = m_frame.exchange( nullptr, std::memory_order_acq_rel ) )
 			owner->m_lines->release( frame );
+
 		owner->m_pending.fetch_sub( 1, std::memory_order_acq_rel );
 	}
 

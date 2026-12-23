@@ -30,16 +30,21 @@ namespace p2sr::os {
 		run_t run_picker( std::vector< std::string > arguments, std::string& path ) {
 			std::vector< std::string > environment = desktop_environment( );
 			std::vector< char* >       envp;
+
 			for( std::string& entry : environment )
 				envp.push_back( entry.data( ) );
+
 			envp.push_back( nullptr );
 
 			std::vector< char* > argv;
+
 			for( std::string& argument : arguments )
 				argv.push_back( argument.data( ) );
+
 			argv.push_back( nullptr );
 
 			int output[ 2 ]{ };
+
 			if( pipe2( output, O_CLOEXEC ) != 0 )
 				return run_t::missing;
 
@@ -53,6 +58,7 @@ namespace p2sr::os {
 			const int spawned = posix_spawnp( &child, argv[ 0 ], &actions, nullptr, argv.data( ), envp.data( ) );
 			posix_spawn_file_actions_destroy( &actions );
 			close( output[ 1 ] );
+
 			if( spawned != 0 ) {
 				close( output[ 0 ] );
 				return run_t::missing;
@@ -60,6 +66,7 @@ namespace p2sr::os {
 
 			std::string text;
 			char        buffer[ 512 ];
+
 			for( ;; ) {
 				const ssize_t got = read( output[ 0 ], buffer, sizeof( buffer ) );
 				if( got > 0 )
@@ -67,18 +74,22 @@ namespace p2sr::os {
 				else if( got == 0 || errno != EINTR )
 					break;
 			}
+
 			close( output[ 0 ] );
 
 			int status{ };
 			while( waitpid( child, &status, 0 ) < 0 && errno == EINTR ) {
 			}
+
 			if( !WIFEXITED( status ) || WEXITSTATUS( status ) == 127 )
 				return run_t::missing;
+
 			if( WEXITSTATUS( status ) != 0 )
 				return run_t::cancelled;
 
 			while( !text.empty( ) && ( text.back( ) == '\n' || text.back( ) == '\r' ) )
 				text.pop_back( );
+
 			if( text.empty( ) )
 				return run_t::cancelled;
 
@@ -98,13 +109,16 @@ namespace p2sr::os {
 			                                   "--file-filter=" + label + " (" + pattern + ") | " + pattern };
 			std::vector< std::string > kdialog{ "kdialog",           "--title", title,
 			                                    "--getopenfilename", start,     pattern + "|" + label };
+
 			if( multiple ) {
 				zenity.insert( zenity.end( ), { "--multiple", "--separator=\n" } );
 				kdialog.insert( kdialog.begin( ) + 3, { "--multiple", "--separate-output" } );
 			}
+
 			run_t ran = run_picker( zenity, pick.m_path );
 			if( ran == run_t::missing )
 				ran = run_picker( kdialog, pick.m_path );
+
 			if( ran == run_t::picked ) {
 				std::size_t from = 0;
 				while( from <= pick.m_path.size( ) ) {
@@ -112,10 +126,13 @@ namespace p2sr::os {
 					std::string       path = pick.m_path.substr( from, end - from );
 					if( !path.empty( ) && path.back( ) == '\r' )
 						path.pop_back( );
+
 					if( !path.empty( ) )
 						pick.m_paths.push_back( std::move( path ) );
+
 					from = end + 1;
 				}
+
 				pick.m_path = pick.m_paths.empty( ) ? std::string{ } : pick.m_paths.front( );
 			}
 
@@ -123,6 +140,7 @@ namespace p2sr::os {
 				pick.m_path.clear( );
 				pick.m_problem = "no file picker was found: install zenity or kdialog";
 			}
+
 			pick.m_status.store( ran == run_t::picked      ? pick_status_t::picked
 			                     : ran == run_t::cancelled ? pick_status_t::cancelled
 			                                               : pick_status_t::unavailable,

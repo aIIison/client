@@ -25,6 +25,7 @@ namespace p2sr {
 			com_ptr< IDirect3DIndexBuffer9 >  m_indices;
 			UINT                              m_vertex_count;
 			UINT                              m_triangles;
+
 			// the vertices' extent, before translation: what a draw covers.
 			float m_left;
 			float m_top;
@@ -36,6 +37,7 @@ namespace p2sr {
 		IDirect3DTexture9* create_texture( IDirect3DDevice9* device, const std::uint8_t* rgba, std::int32_t width,
 		                                   std::int32_t height ) {
 			IDirect3DTexture9* texture{ };
+
 			if( FAILED( device->CreateTexture( static_cast< UINT >( width ), static_cast< UINT >( height ), 1, 0,
 			                                   D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, &texture, nullptr ) ) )
 				return nullptr;
@@ -50,6 +52,7 @@ namespace p2sr {
 				const std::uint8_t* source = rgba + static_cast< std::size_t >( y ) * width * 4;
 				auto*               target = static_cast< std::uint8_t* >( locked.pBits ) +
 				               static_cast< std::size_t >( y ) * locked.Pitch;
+
 				for( std::int32_t x = 0; x < width; ++x ) {
 					target[ x * 4 + 0 ] = source[ x * 4 + 2 ];
 					target[ x * 4 + 1 ] = source[ x * 4 + 1 ];
@@ -57,6 +60,7 @@ namespace p2sr {
 					target[ x * 4 + 3 ] = source[ x * 4 + 3 ];
 				}
 			}
+
 			texture->UnlockRect( 0 );
 
 			return texture;
@@ -94,10 +98,12 @@ namespace p2sr {
 		// is ending, so they are simply forgotten.
 		m_state_block.abandon( );
 		m_back_buffer.abandon( );
+
 		for( layer_t& layer : m_layers ) {
 			layer.m_texture.abandon( );
 			layer.m_surface.abandon( );
 		}
+
 		m_saved_target.abandon( );
 		m_saved_depth.abandon( );
 		m_vertex_shader.abandon( );
@@ -144,6 +150,7 @@ namespace p2sr {
 		           a.right < b.right ? a.right : b.right, a.bottom < b.bottom ? a.bottom : b.bottom };
 		if( area.right <= area.left || area.bottom <= area.top )
 			area = { };
+
 		return area;
 	}
 
@@ -163,6 +170,7 @@ namespace p2sr {
 			drawn = clipped;
 			return;
 		}
+
 		drawn.left   = clipped.left < drawn.left ? clipped.left : drawn.left;
 		drawn.top    = clipped.top < drawn.top ? clipped.top : drawn.top;
 		drawn.right  = clipped.right > drawn.right ? clipped.right : drawn.right;
@@ -215,13 +223,16 @@ namespace p2sr {
 			return false;
 
 		m_still_ready = false;
+
 		if( !m_still || m_still_width != m_width || m_still_height != m_height ) {
 			release_still( );
+
 			if( FAILED( m_device->CreateTexture( static_cast< UINT >( m_width ), static_cast< UINT >( m_height ), 1, 0,
 			                                     D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, m_still.put( ), nullptr ) ) ) {
 				release_still( );
 				return false;
 			}
+
 			m_still_width  = m_width;
 			m_still_height = m_height;
 		}
@@ -233,6 +244,7 @@ namespace p2sr {
 		com_ptr< IDirect3DSwapChain9 > chain;
 		com_ptr< IDirect3DSurface9 >   copy;
 		com_ptr< IDirect3DSurface9 >   level;
+
 		if( FAILED( m_device->GetSwapChain( 0, chain.put( ) ) ) ||
 		    FAILED( m_device->CreateOffscreenPlainSurface( static_cast< UINT >( m_width ),
 		                                                   static_cast< UINT >( m_height ), D3DFMT_A8R8G8B8,
@@ -264,6 +276,7 @@ namespace p2sr {
 			return true;
 
 		release_backdrop( );
+
 		for( com_ptr< IDirect3DTexture9 >& texture : m_backdrop ) {
 			if( FAILED( m_device->CreateTexture( static_cast< UINT >( small_width ),
 			                                     static_cast< UINT >( small_height ), 1, D3DUSAGE_RENDERTARGET,
@@ -272,6 +285,7 @@ namespace p2sr {
 				return false;
 			}
 		}
+
 		m_backdrop_width  = small_width;
 		m_backdrop_height = small_height;
 
@@ -288,10 +302,12 @@ namespace p2sr {
 		D3DSURFACE_DESC description{ };
 		if( FAILED( back_buffer->GetDesc( &description ) ) )
 			return false;
+
 		if( !m_backdrop_resolve && FAILED( m_device->CreateRenderTarget( description.Width, description.Height,
 		                                                                 D3DFMT_X8R8G8B8, D3DMULTISAMPLE_NONE, 0, FALSE,
 		                                                                 m_backdrop_resolve.put( ), nullptr ) ) )
 			return false;
+
 		if( FAILED( m_device->StretchRect( back_buffer, nullptr, m_backdrop_resolve.get( ), nullptr, D3DTEXF_NONE ) ) ||
 		    FAILED( m_device->StretchRect( m_backdrop_resolve.get( ), nullptr, target, nullptr, D3DTEXF_LINEAR ) ) )
 			return false;
@@ -304,10 +320,12 @@ namespace p2sr {
 			return false;
 
 		m_backdrop_ready = false;
+
 		if( !backdrop_textures( ) )
 			return false;
 
 		com_ptr< IDirect3DSurface9 > first;
+
 		if( FAILED( m_backdrop[ 0 ]->GetSurfaceLevel( 0, first.put( ) ) ) )
 			return false;
 
@@ -352,6 +370,7 @@ namespace p2sr {
 
 	void D3d9RenderInterface::blur_pass( IDirect3DTexture9* source, IDirect3DTexture9* target, float offset ) {
 		com_ptr< IDirect3DSurface9 > surface;
+
 		if( FAILED( target->GetSurfaceLevel( 0, surface.put( ) ) ) )
 			return;
 
@@ -363,8 +382,10 @@ namespace p2sr {
 		const D3DCOLOR weight = to_d3d_colour( 64, 64, 64, 64 );
 		const float    du = offset / width, dv = offset / height;
 		const float    corners[ 4 ][ 2 ]{ { -du, -dv }, { du, -dv }, { -du, dv }, { du, dv } };
+
 		// the first sample replaces what the target held, the others add.
 		bool first = true;
+
 		for( const auto& corner : corners ) {
 			m_device->SetRenderState( D3DRS_ALPHABLENDENABLE, first ? FALSE : TRUE );
 			first               = false;
@@ -375,6 +396,7 @@ namespace p2sr {
 			    { 0.0f, height, 0.0f, weight, u, 1.0f + v },
 			    { width, height, 0.0f, weight, 1.0f + u, 1.0f + v },
 			};
+
 			m_device->DrawPrimitiveUP( D3DPT_TRIANGLESTRIP, 2, quad, sizeof( ui_vertex_t ) );
 		}
 	}
@@ -401,8 +423,10 @@ namespace p2sr {
 	bool D3d9RenderInterface::begin_frame( std::int32_t width, std::int32_t height ) {
 		if( !m_device || width <= 0 || height <= 0 || m_in_frame || !create_shaders( ) )
 			return false;
+
 		if( !m_state_block && FAILED( m_device->CreateStateBlock( D3DSBT_ALL, m_state_block.put( ) ) ) )
 			return false;
+
 		if( FAILED( m_state_block->Capture( ) ) )
 			return false;
 
@@ -412,8 +436,10 @@ namespace p2sr {
 
 		if( SUCCEEDED( m_device->GetBackBuffer( 0, 0, D3DBACKBUFFER_TYPE_MONO, m_back_buffer.put( ) ) ) )
 			m_device->SetRenderTarget( 0, m_back_buffer.get( ) );
+
 		if( width != m_width || height != m_height )
 			release_layers( );
+
 		m_width   = width;
 		m_height  = height;
 		m_depth   = 0;
@@ -502,6 +528,7 @@ namespace p2sr {
 		geometry->m_triangles    = static_cast< UINT >( indices.size( ) / 3 );
 		geometry->m_left = geometry->m_right = vertices[ 0 ].position.x;
 		geometry->m_top = geometry->m_bottom = vertices[ 0 ].position.y;
+
 		for( const Rml::Vertex& vertex : vertices ) {
 			geometry->m_left   = vertex.position.x < geometry->m_left ? vertex.position.x : geometry->m_left;
 			geometry->m_right  = vertex.position.x > geometry->m_right ? vertex.position.x : geometry->m_right;
@@ -512,6 +539,7 @@ namespace p2sr {
 		const UINT vertex_bytes = static_cast< UINT >( vertices.size( ) * sizeof( ui_vertex_t ) );
 		const UINT index_bytes  = static_cast< UINT >( indices.size( ) * sizeof( std::uint32_t ) );
 		void*      data{ };
+
 		if( FAILED( m_device->CreateVertexBuffer( vertex_bytes, D3DUSAGE_WRITEONLY, vertex_format, D3DPOOL_MANAGED,
 		                                          geometry->m_vertices.put( ), nullptr ) ) ||
 		    FAILED( m_device->CreateIndexBuffer( index_bytes, D3DUSAGE_WRITEONLY, D3DFMT_INDEX32, D3DPOOL_MANAGED,
@@ -522,6 +550,7 @@ namespace p2sr {
 
 		if( SUCCEEDED( geometry->m_vertices->Lock( 0, vertex_bytes, &data, 0 ) ) ) {
 			auto* target = static_cast< ui_vertex_t* >( data );
+
 			for( std::size_t index = 0; index < vertices.size( ); ++index ) {
 				const Rml::Vertex& vertex = vertices[ index ];
 				target[ index ]           = {
@@ -532,6 +561,7 @@ namespace p2sr {
                     vertex.tex_coord.x,
                     vertex.tex_coord.y };
 			}
+
 			geometry->m_vertices->Unlock( );
 		}
 
@@ -546,9 +576,11 @@ namespace p2sr {
 	std::size_t D3d9RenderInterface::world_vertices( const shape_vertex_t* vertices, std::size_t triangles ) {
 		if( !m_vertices ) {
 			m_vertices.reset( new( std::nothrow ) ui_vertex_t[ ScreenLines::triangle_capacity * 3 ] );
+
 			if( !m_vertices )
 				return 0;
 		}
+
 		triangles = triangles < ScreenLines::triangle_capacity ? triangles : ScreenLines::triangle_capacity;
 		for( std::size_t index = 0; index < triangles * 3; ++index ) {
 			const shape_vertex_t& vertex = vertices[ index ];
@@ -569,6 +601,7 @@ namespace p2sr {
 		m_device->SetTexture( 0, texture_of( texture ) );
 		m_device->SetPixelShader( texture ? m_textured_shader.get( ) : m_colour_shader.get( ) );
 		m_textured = texture != 0;
+
 		if( !clip ) {
 			draw_triangles( vertices, triangles );
 			return;
@@ -577,6 +610,7 @@ namespace p2sr {
 		const RECT area = intersect( view_rect( *clip ), m_scissor_enabled ? m_scissor : whole( ) );
 		if( area.right <= area.left || area.bottom <= area.top )
 			return;
+
 		m_device->SetScissorRect( &area );
 		m_device->SetRenderState( D3DRS_SCISSORTESTENABLE, TRUE );
 		draw_triangles( vertices, triangles );
@@ -589,6 +623,7 @@ namespace p2sr {
 			const std::size_t count = world_vertices( vertices + done * 3, triangles - done );
 			if( count == 0 )
 				return;
+
 			m_device->DrawPrimitiveUP( D3DPT_TRIANGLELIST, static_cast< UINT >( count ), m_vertices.get( ),
 			                           sizeof( ui_vertex_t ) );
 			done += count;
@@ -602,6 +637,7 @@ namespace p2sr {
 
 		// a render target drawn with a depth stencil must have its samples.
 		release_scene( );
+
 		if( FAILED( m_device->CreateTexture( width, height, 1, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT,
 		                                     m_scene_texture.put( ), nullptr ) ) ||
 		    FAILED( m_scene_texture->GetSurfaceLevel( 0, m_scene_level.put( ) ) ) ||
@@ -611,6 +647,7 @@ namespace p2sr {
 			release_scene( );
 			return false;
 		}
+
 		m_scene_width   = width;
 		m_scene_height  = height;
 		m_scene_samples = samples;
@@ -627,10 +664,12 @@ namespace p2sr {
 		if( !inset || !m_scene_cleared ) {
 			m_device->Clear( 0, nullptr, D3DCLEAR_TARGET, 0, 0.0f, 0 );
 			m_scene_cleared = true;
-		} else {
+		}
+		else {
 			const D3DRECT rect{ inset->left, inset->top, inset->right, inset->bottom };
 			m_device->Clear( 1, &rect, D3DCLEAR_TARGET, 0, 0.0f, 0 );
 		}
+
 		if( inset ) {
 			m_device->SetScissorRect( inset );
 			m_device->SetRenderState( D3DRS_SCISSORTESTENABLE, TRUE );
@@ -643,6 +682,7 @@ namespace p2sr {
 		const float     offset[ 4 ]{ };
 		m_device->SetVertexShaderConstantF( 0, &projection._11, 4 );
 		m_device->SetVertexShaderConstantF( 4, offset, 1 );
+
 		// the dash in dp, as the world drawing's weights (world_draw.cpp).
 		const float dp = static_cast< float >( m_scene_height ) / 900.0f;
 		const float look[ 4 ]{ overlay::dash_period * dp, overlay::dash_length * dp, overlay::hidden_fill,
@@ -658,6 +698,7 @@ namespace p2sr {
 			draw_triangles( frame.m_vertices.data( ), frame.m_triangles );
 			m_device->SetRenderState( D3DRS_ZFUNC, D3DCMP_LESSEQUAL );
 		}
+
 		m_device->SetPixelShader( m_colour_shader.get( ) );
 		draw_triangles( frame.m_vertices.data( ), frame.m_triangles );
 	}
@@ -665,11 +706,13 @@ namespace p2sr {
 	bool D3d9RenderInterface::draw_scene_shapes( const screen_frame_t& frame ) {
 		if( !m_device || m_in_frame || !create_shaders( ) )
 			return false;
+
 		// a split-screen view after the frame's first joins its picture.
 		const bool split = frame.m_view != 0;
 		const bool later = frame.m_view > 1;
 		if( !later )
 			m_scene_cleared = false;
+
 		if( frame.m_triangles == 0 ) {
 			m_scene_shown = later && m_scene_shown;
 			return true;
@@ -683,17 +726,21 @@ namespace p2sr {
 		D3DSURFACE_DESC              depth_description{ };
 		D3DSURFACE_DESC              back_description{ };
 		D3DVIEWPORT9                 viewport{ };
+
 		if( FAILED( m_device->GetBackBuffer( 0, 0, D3DBACKBUFFER_TYPE_MONO, back_buffer.put( ) ) ) ||
 		    FAILED( back_buffer->GetDesc( &back_description ) ) || FAILED( m_device->GetViewport( &viewport ) ) )
 			return false;
+
 		const bool has_depth = SUCCEEDED( m_device->GetDepthStencilSurface( depth.put( ) ) ) && depth &&
 		                       SUCCEEDED( depth->GetDesc( &depth_description ) );
 		if( !has_depth && !split )
 			return false;
+
 		const UINT width  = back_description.Width;
 		const UINT height = back_description.Height;
 		const RECT area   = split ? view_rect( frame.m_area )
 		                          : RECT{ 0, 0, static_cast< LONG >( width ), static_cast< LONG >( height ) };
+
 		const bool tested = has_depth && depth_description.Width == width && depth_description.Height == height &&
 		                    static_cast< LONG >( viewport.X ) == area.left &&
 		                    static_cast< LONG >( viewport.Y ) == area.top &&
@@ -701,26 +748,32 @@ namespace p2sr {
 		                    static_cast< LONG >( viewport.Height ) == area.bottom - area.top;
 		if( !tested && !split )
 			return false;
+
 		// a target drawn with the depth takes its samples; without it, the
 		// picture keeps the ones it has.
 		const bool                kept_target = m_scene_texture && m_scene_width == width && m_scene_height == height;
 		const D3DMULTISAMPLE_TYPE samples     = tested ? depth_description.MultiSampleType
 		                                               : ( kept_target ? m_scene_samples : D3DMULTISAMPLE_NONE );
+
 		const DWORD quality = tested ? depth_description.MultiSampleQuality : ( kept_target ? m_scene_quality : 0 );
 		if( !scene_target( width, height, samples, quality ) )
 			return false;
 
 		if( !m_state_block && FAILED( m_device->CreateStateBlock( D3DSBT_ALL, m_state_block.put( ) ) ) )
 			return false;
+
 		if( FAILED( m_state_block->Capture( ) ) )
 			return false;
+
 		com_ptr< IDirect3DSurface9 > saved_target;
 		m_device->GetRenderTarget( 0, saved_target.put( ) );
 
 		IDirect3DSurface9* target = m_scene_multisampled ? m_scene_multisampled.get( ) : m_scene_level.get( );
 		m_device->SetRenderTarget( 0, target );
+
 		if( !tested && has_depth )
 			m_device->SetDepthStencilSurface( nullptr );
+
 		set_ui_state( );
 		m_device->SetTexture( 0, nullptr );
 		clear_scene( split ? &area : nullptr );
@@ -732,8 +785,10 @@ namespace p2sr {
 		// the target first: setting it resets the viewport and scissor rect,
 		// which the state block puts back.
 		m_device->SetRenderTarget( 0, saved_target.get( ) );
+
 		if( !tested && has_depth )
 			m_device->SetDepthStencilSurface( depth.get( ) );
+
 		m_state_block->Apply( );
 		m_scene_shown = true;
 
@@ -778,15 +833,18 @@ namespace p2sr {
 
 		// the backdrop draws nothing until a capture succeeded.
 		IDirect3DTexture9* bound = texture_of( texture );
+
 		if( texture == backdrop_handle( ) ) {
 			if( !m_backdrop_ready )
 				return;
+
 			bound = m_backdrop[ 1 ].get( );
 		}
 
 		// without a texture the vertex colour is used as is.
 		const bool textured = texture != 0;
 		m_device->SetTexture( 0, textured ? bound : nullptr );
+
 		if( textured != m_textured ) {
 			m_device->SetPixelShader( textured ? m_textured_shader.get( ) : m_colour_shader.get( ) );
 			m_textured = textured;
@@ -794,13 +852,16 @@ namespace p2sr {
 
 		m_device->SetStreamSource( 0, geometry->m_vertices.get( ), 0, sizeof( ui_vertex_t ) );
 		m_device->SetIndices( geometry->m_indices.get( ) );
+
 		// a picture drawn nearest pixel, then filtered again for the rest.
 		const bool nearest = textured && texture != backdrop_handle( ) && ( texture & nearest_bit ) != 0;
 		if( nearest ) {
 			m_device->SetSamplerState( 0, D3DSAMP_MINFILTER, D3DTEXF_POINT );
 			m_device->SetSamplerState( 0, D3DSAMP_MAGFILTER, D3DTEXF_POINT );
 		}
+
 		m_device->DrawIndexedPrimitive( D3DPT_TRIANGLELIST, 0, 0, geometry->m_vertex_count, 0, geometry->m_triangles );
+
 		if( nearest ) {
 			m_device->SetSamplerState( 0, D3DSAMP_MINFILTER, D3DTEXF_LINEAR );
 			m_device->SetSamplerState( 0, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR );
@@ -821,11 +882,13 @@ namespace p2sr {
 
 	void D3d9RenderInterface::ReleaseGeometry( Rml::CompiledGeometryHandle handle ) {
 		auto* geometry = reinterpret_cast< geometry_t* >( handle );
+
 		// its buffers belong to DXVK; at process exit DXVK may be gone already.
 		if( geometry && !device_alive( ) ) {
 			geometry->m_vertices.abandon( );
 			geometry->m_indices.abandon( );
 		}
+
 		delete geometry;
 	}
 
@@ -847,6 +910,7 @@ namespace p2sr {
 			texture_dimensions               = { image.m_width, image.m_height };
 			const Rml::TextureHandle texture = GenerateTexture( { image.m_pixels.data( ), image.m_pixels.size( ) },
 			                                                    texture_dimensions );
+
 			return texture && nearest ? texture | nearest_bit : texture;
 		}
 
@@ -864,6 +928,7 @@ namespace p2sr {
 			    Rml::Log::LT_WARNING,
 			    "can't load image %s: only PNG, TGA (uncompressed or RLE) and baseline JPEG files are supported",
 			    source.c_str( ) );
+
 			return 0;
 		}
 
@@ -894,11 +959,14 @@ namespace p2sr {
 		// shader multiplies a row vector, so transform's storage already is
 		// its transpose: the combined matrix is that times the projection.
 		D3DMATRIX combined{ };
+
 		for( int row = 0; row < 4; ++row ) {
 			for( int column = 0; column < 4; ++column ) {
 				float sum{ };
+
 				for( int index = 0; index < 4; ++index )
 					sum += transform[ row * 4 + index ] * projection.m[ index ][ column ];
+
 				combined.m[ row ][ column ] = sum;
 			}
 		}
@@ -918,6 +986,7 @@ namespace p2sr {
 
 	void D3d9RenderInterface::EnableScissorRegion( bool enable ) {
 		m_scissor_enabled = enable;
+
 		if( m_device )
 			m_device->SetRenderState( D3DRS_SCISSORTESTENABLE, enable ? TRUE : FALSE );
 	}
@@ -944,6 +1013,7 @@ namespace p2sr {
 
 	Rml::LayerHandle D3d9RenderInterface::PushLayer( ) {
 		Rml::LayerHandle layer = top_layer( );
+
 		if( m_in_frame && m_depth < max_layers ) {
 			layer_t& slot = m_layers[ m_depth ];
 			if( !slot.m_texture &&
@@ -953,9 +1023,11 @@ namespace p2sr {
 				slot.m_texture->GetSurfaceLevel( 0, slot.m_surface.put( ) );
 				slot.m_drawn = whole( );  // what a new texture holds is undefined
 			}
+
 			if( slot.m_surface ) {
 				layer = static_cast< Rml::LayerHandle >( m_depth + 1 );
 				set_target( layer );
+
 				// a layer starts transparent. Only what its last use drew on is
 				// cleared: a faded HUD element covers a corner of the
 				// screen, not all of it. Clear ignores the scissor rect on some
@@ -971,8 +1043,10 @@ namespace p2sr {
 				}
 			}
 		}
+
 		if( m_depth < max_layers )
 			m_stack[ m_depth ] = layer;
+
 		++m_depth;
 
 		return layer;
@@ -986,36 +1060,46 @@ namespace p2sr {
 			return;
 
 		float opacity = 1.0f;
+
 		for( const Rml::CompiledFilterHandle handle : filters ) {
 			const auto* filter = reinterpret_cast< const filter_t* >( handle );
 			if( filter )
 				opacity *= filter->m_document ? ( m_fade ? m_fade( m_fade_context, filter->m_document ) : 1.0f )
 				                              : filter->m_opacity;
 		}
+
 		opacity = opacity < 0.0f ? 0.0f : opacity > 1.0f ? 1.0f : opacity;
 
 		set_target( destination );
+
 		// blended, only what was drawn on the layer can change the target;
 		// replacing, the rest of the layer is transparent and replaces
 		// too.
 		const bool replace = blend_mode == Rml::BlendMode::Replace;
 		RECT       area    = replace ? whole( ) : m_layers[ source - 1 ].m_drawn;
+
 		if( m_scissor_enabled )
 			area = intersect( area, m_scissor );
+
 		if( opacity > 0.0f && area.right > area.left ) {
 			// the layer's texels land on the target's pixels one to one.
 			const auto alpha = static_cast< std::uint8_t >( std::lround( opacity * 255.0f ) );
+
 			if( replace )
 				m_device->SetRenderState( D3DRS_ALPHABLENDENABLE, FALSE );
+
 			m_device->SetScissorRect( &area );
 			m_device->SetRenderState( D3DRS_SCISSORTESTENABLE, TRUE );
 			draw_texture_quad( m_layers[ source - 1 ].m_texture.get( ), to_d3d_colour( alpha, alpha, alpha, alpha ) );
 			m_device->SetRenderState( D3DRS_SCISSORTESTENABLE, m_scissor_enabled ? TRUE : FALSE );
 			m_device->SetScissorRect( &m_scissor );
+
 			if( replace )
 				m_device->SetRenderState( D3DRS_ALPHABLENDENABLE, TRUE );
+
 			mark_drawn( destination, area );
 		}
+
 		// RmlUi keeps drawing to the top layer until it pops it.
 		set_target( top_layer( ) );
 	}
@@ -1025,6 +1109,7 @@ namespace p2sr {
 			return;
 
 		--m_depth;
+
 		if( m_in_frame )
 			set_target( top_layer( ) );
 	}
@@ -1034,8 +1119,10 @@ namespace p2sr {
 		const auto value = parameters.find( name == fade_filter ? "document" : "value" );
 		if( value == parameters.end( ) )
 			return 0;
+
 		if( name == fade_filter )
 			return reinterpret_cast< Rml::CompiledFilterHandle >( new filter_t{ 1.0f, value->second.Get< void* >( ) } );
+
 		if( name == "opacity" )
 			return reinterpret_cast< Rml::CompiledFilterHandle >(
 			    new filter_t{ value->second.Get< float >( ), nullptr } );

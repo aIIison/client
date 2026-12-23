@@ -40,17 +40,21 @@ namespace p2sr {
 		m_sources  = sources;
 		m_frames   = 0;
 		m_instance = this;
+
 		return m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
 	}
 
 	void PauseTakeover::remove( ) {
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
+
 		m_delayed.remove( );
 		m_detour.remove( );
 		m_original.store( nullptr, std::memory_order_release );
+
 		if( m_instance == this )
 			m_instance = nullptr;
+
 		m_sources     = { };
 		m_engine_vgui = nullptr;
 	}
@@ -61,6 +65,7 @@ namespace p2sr {
 
 	void PauseTakeover::fail( const char* why ) {
 		console_print( "[p2sr] pause_menu: %s\n", why );
+
 		if( m_sources.m_failed )
 			m_sources.m_failed( m_sources.m_context, why );
 	}
@@ -68,6 +73,7 @@ namespace p2sr {
 	bool PauseTakeover::hook( ) {
 		const game::frontend_signatures_t& names  = game::portal2_frontend_signatures( );
 		const game::engine_signatures_t&   engine = game::portal2_engine_signatures( );
+
 		m_engine_vgui = frontend::find_interface< sdk::IEngineVGui >( engine.engine_module );
 		if( !m_engine_vgui ) {
 			fail( "the engine's VEngineVGui001 wasn't found; the stock pause menu stays" );
@@ -90,9 +96,11 @@ namespace p2sr {
 		}
 
 		m_original.store( reinterpret_cast< activated_fn_t >( m_detour.trampoline( ) ), std::memory_order_release );
+
 		if( !hook_delayed( activated ) ) {
 			m_original.store( nullptr, std::memory_order_release );
 			m_detour.remove( );
+
 			return false;
 		}
 
@@ -111,15 +119,18 @@ namespace p2sr {
 		const Module  client{ game::portal2_engine_signatures( ).client_module };
 		const Address site = client.find( names.base_mod_panel_delayed_activation );
 		const Address call = site ? site.add( names.xref_base_mod_panel_delayed_call ) : Address{ };
+
 		const Address body = activated.add( names.base_mod_panel_body_jump ).jump_target( );
 		if( !call || !body || call.call_target( ) != body ) {
 			fail( "CBaseModPanel::RunFrame's delayed activation wasn't found in the client module; the stock pause "
 			      "menu stays" );
+
 			return false;
 		}
 
 		const auto*                       bytes = call.as< const std::uint8_t* >( );
 		const std::vector< std::uint8_t > expected( bytes, bytes + 5 );
+
 		if( !m_delayed.install( call.as< void* >( ), expected, reinterpret_cast< void* >( &DelayedActivationHook ) ) ) {
 			fail( "CBaseModPanel::RunFrame's delayed activation couldn't be hooked; the stock pause menu stays" );
 			return false;
@@ -139,6 +150,7 @@ namespace p2sr {
 			const sources_t& sources = takeover->m_sources;
 			if( sources.m_keep_closed && sources.m_keep_closed( sources.m_context ) )
 				return;
+
 			if( takeover->m_enabled.load( std::memory_order_relaxed ) && sources.m_open( sources.m_context ) )
 				return;
 		}

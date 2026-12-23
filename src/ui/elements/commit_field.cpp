@@ -38,6 +38,7 @@ namespace p2sr {
 		Rml::Element* field_in( Rml::Element* element ) {
 			if( !element->IsVisible( ) )
 				return nullptr;
+
 			if( commit_field( element ) )
 				return element;
 
@@ -56,6 +57,7 @@ namespace p2sr {
 				if( element->GetTagName( ) == "input" || element->HasAttribute( "data-event-click" ) ||
 				    element->HasAttribute( "data-event-keycapture" ) )
 					return nullptr;
+
 				if( element->HasAttribute( "number-row" ) )
 					return field_in( element );
 			}
@@ -71,19 +73,25 @@ namespace p2sr {
 		public:
 			void ProcessEvent( Rml::Event& event ) override {
 				Rml::Element* field = event.GetTargetElement( );
+
 				if( event.GetId( ) == Rml::EventId::Click ) {
 					if( Rml::Element* clicked = clicked_field( field ) )
 						focus_text( clicked );
+
 					return;
 				}
+
 				if( !field || !commit_field( field ) )
 					return;
+
 				if( event.GetId( ) == Rml::EventId::Focus ) {
 					static FieldKeys keys;
 					field->RemoveEventListener( Rml::EventId::Keydown, &keys );
 					field->AddEventListener( Rml::EventId::Keydown, &keys );
+
 					return;
 				}
+
 				if( event.GetId( ) == Rml::EventId::Keydown ) {
 					key( *field, event );
 					return;
@@ -95,6 +103,7 @@ namespace p2sr {
 				                                                                                : field_event_t::typed;
 				bool                edited = field->HasAttribute( edited_attribute );
 				const bool          commit = commit_now( what, edited );
+
 				if( edited )
 					field->SetAttribute( edited_attribute, true );
 				else
@@ -113,21 +122,25 @@ namespace p2sr {
 				const field_action_t action = field_key( event.GetParameter< int >( "key_identifier", 0 ),
 				                                         field.HasAttribute( "data-event-step" ) );
 				const bool           edited = field.HasAttribute( edited_attribute );
+
 				if( action.m_key != field_key_t::cancel && action.m_key != field_key_t::stepped )
 					return;
 
 				event.StopPropagation( );
 				field.RemoveAttribute( edited_attribute );
+
 				if( action.m_key == field_key_t::cancel ) {
 					// nothing to set: the row shows its value again.
 					if( edited )
 						send( field, "" );
+
 					field.Blur( );
 					return;
 				}
 
 				if( edited )
 					send( field, field.GetAttribute< Rml::String >( "value", "" ) );
+
 				const bool shift = action.m_large || event.GetParameter< bool >( "shift_key", false );
 				field.DispatchEvent(
 				    "step", { { "direction", Rml::Variant( static_cast< int >( action.m_direction ) ) },
@@ -144,6 +157,7 @@ namespace p2sr {
 
 			if( element->GetTagName( ) == "input" && element->GetAttribute< Rml::String >( "type", "" ) == "text" )
 				found.push_back( element );
+
 			for( int index = 0; index < element->GetNumChildren( ); ++index )
 				text_fields( element->GetChild( index ), found );
 		}
@@ -168,10 +182,12 @@ namespace p2sr {
 
 	std::string probe_text_fields( Rml::ElementDocument* document, const std::string& action ) {
 		std::vector< Rml::Element* > fields;
+
 		if( document )
 			text_fields( document, fields );
 
 		std::string report;
+
 		for( std::size_t index = 0; index < fields.size( ); ++index )
 			report += "[p2sr] ui probe   field " + std::to_string( index ) + ": \"" +
 			          fields[ index ]->GetAttribute< Rml::String >( "value", "" ) + "\"\n";
@@ -186,6 +202,7 @@ namespace p2sr {
 
 		const std::size_t start = verb.size( ) + 1;
 		const std::size_t space = action.find( ' ', start );
+
 		const std::size_t field = static_cast< std::size_t >( std::strtoul( action.c_str( ) + start, nullptr, 10 ) );
 		if( field >= fields.size( ) )
 			return report + "[p2sr] ui probe   no field " + std::to_string( field ) + "\n";
@@ -197,15 +214,19 @@ namespace p2sr {
 		context->ProcessKeyDown( Rml::Input::KI_A, Rml::Input::KM_CTRL );
 		context->ProcessKeyDown( Rml::Input::KI_BACK, 0 );
 		report += "[p2sr] ui probe   typing into field " + std::to_string( field ) + ":";
+
 		for( const char character : text ) {
 			context->ProcessTextInput( static_cast< Rml::Character >( character ) );
 			report += " \"" + target->GetAttribute< Rml::String >( "value", "" ) + "\"";
 		}
+
 		report += "\n";
+
 		if( enter )
 			context->ProcessKeyDown( Rml::Input::KI_RETURN, 0 );
 		else if( verb == "leave" )
 			target->Blur( );
+
 		report += "[p2sr] ui probe   " +
 		          std::string( enter             ? "pressed Enter"
 		                       : verb == "leave" ? "left the field"
@@ -226,12 +247,14 @@ namespace p2sr {
 			// for in the next one.
 			void OnAttributeChange( const Rml::ElementAttributes& changed ) override {
 				Rml::Element::OnAttributeChange( changed );
+
 				if( changed.count( "on" ) != 0 )
 					m_waiting = HasAttribute( "on" );
 			}
 
 			void OnUpdate( ) override {
 				Rml::Element::OnUpdate( );
+
 				if( !m_waiting )
 					return;
 
@@ -254,6 +277,7 @@ namespace p2sr {
 
 	void watch_commit_fields( Rml::ElementDocument* document ) {
 		static CommitFields listener;
+
 		if( !document )
 			return;
 

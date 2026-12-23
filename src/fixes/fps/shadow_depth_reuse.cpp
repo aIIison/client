@@ -36,16 +36,19 @@ namespace p2sr {
 		append( &view.width, sizeof( view.width ) );
 		append( &view.height, sizeof( view.height ) );
 		append( &view.m_bOrtho, 1 );
+
 		if( view.m_bOrtho )
 			append( &view.m_OrthoLeft, ortho_size );
 		else
 			cursor += ortho_size;
+
 		// m_bViewToProjectionOverride is a bool: the three bytes after it are
 		// leftover stack, equal between two views of one frame but not across
 		// frames.
 		append( &view.m_bViewToProjectionOverride, 1 );
 		append( &view.fov, projection_size );
 		append( &view.m_draw_flags, 1 );
+
 		return key;
 	}
 
@@ -72,11 +75,14 @@ namespace p2sr {
 		m_materials = interfaces.material_system( );
 		m_entries   = { };
 		m_instance  = this;
+
 		if( !m_update_depth.install( update_slot, reinterpret_cast< void* >( &UpdateShadowDepthTexture ) ) ) {
 			m_instance = nullptr;
 			m_globals  = nullptr;
+
 			return false;
 		}
+
 		return true;
 	}
 
@@ -101,6 +107,7 @@ namespace p2sr {
 	void ShadowDepthReuse::detach_display( ) noexcept {
 		if( m_display )
 			m_display->remove_reset_listener( this );
+
 		m_display = nullptr;
 	}
 
@@ -119,17 +126,21 @@ namespace p2sr {
 	bool ShadowDepthReuse::shareable( const sdk::CViewSetup& light, const entry_t& entry ) const noexcept {
 		if( entry.m_viewer == m_viewer )
 			return true;
+
 		if( !entry.m_viewer || !m_viewer )
 			return false;
 
 		const frustum::camera_view_t camera{ light.origin, light.angles, light.zNear,
 		                                     light.zFar,   light.fov,    light.m_flAspectRatio };
-		frustum::frustum_t           volume{ };
+
+		frustum::frustum_t volume{ };
 		if( !frustum::camera_frustum( camera, volume ) )
 			return false;
+
 		for( const vec3_t& eye : { entry.m_viewer_eye, m_viewer_eye } )
 			if( frustum::frusta_intersect( volume, frustum::box( eye - body_below, eye + body_above ) ) )
 				return false;
+
 		return true;
 	}
 
@@ -174,6 +185,7 @@ namespace p2sr {
 			if( ( entry->m_frame == frame || fresh ) && reuse->shareable( *view, *entry ) ) {
 				reuse->repeat_draw_state( );
 				reuse->m_reused.fetch_add( 1, std::memory_order_relaxed );
+
 				return true;
 			}
 		}
@@ -188,6 +200,7 @@ namespace p2sr {
 			    reuse->m_entries.begin( ), reuse->m_entries.end( ),
 			    []( const entry_t& left, const entry_t& right ) { return left.m_time < right.m_time; } );
 		}
+
 		entry->m_texture    = depth;
 		entry->m_frame      = rendered ? frame : -1;
 		entry->m_time       = now;
@@ -199,13 +212,16 @@ namespace p2sr {
 		                  { view->angles.x, view->angles.y, view->angles.z },
 		                  view->fov,
 		                  entry->m_frame };
+
 		return rendered;
 	}
 
 	std::array< ShadowDepthReuse::light_view_t, 32 > ShadowDepthReuse::views( ) const noexcept {
 		std::array< light_view_t, 32 > result{ };
+
 		for( std::size_t index = 0; index < m_entries.size( ); ++index )
 			result[ index ] = m_entries[ index ].m_texture ? m_entries[ index ].m_view : light_view_t{ };
+
 		return result;
 	}
 

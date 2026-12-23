@@ -15,13 +15,16 @@ namespace p2sr::run_demos {
 			if( scheme == std::string::npos ||
 			    ( url.compare( 0, scheme, "https" ) != 0 && url.compare( 0, scheme, "http" ) != 0 ) )
 				return { };
+
 			const std::size_t start = scheme + 3;
 			const std::size_t end   = url.find_first_of( "/?#:", start );
-			std::string       host  = url.substr( start, end == std::string::npos ? std::string::npos : end - start );
+
+			std::string host = url.substr( start, end == std::string::npos ? std::string::npos : end - start );
 			for( char& character : host ) {
 				if( character >= 'A' && character <= 'Z' )
 					character = static_cast< char >( character - 'A' + 'a' );
 			}
+
 			return host;
 		}
 
@@ -34,18 +37,23 @@ namespace p2sr::run_demos {
 			const std::size_t query = url.find( '?' );
 			if( query == std::string::npos )
 				return { };
+
 			const std::string key = std::string{ name } + "=";
 			std::size_t       at  = query + 1;
 			while( at < url.size( ) ) {
 				std::size_t end = url.find_first_of( "&#", at );
 				if( end == std::string::npos )
 					end = url.size( );
+
 				if( url.compare( at, key.size( ), key ) == 0 )
 					return percent_decoded( url.substr( at + key.size( ), end - at - key.size( ) ) );
+
 				if( end >= url.size( ) || url[ end ] == '#' )
 					break;
+
 				at = end + 1;
 			}
+
 			return { };
 		}
 
@@ -54,8 +62,10 @@ namespace p2sr::run_demos {
 			const std::size_t at = url.find( marker );
 			if( at == std::string::npos )
 				return { };
+
 			const std::size_t start = at + std::strlen( marker );
 			const std::size_t end   = url.find_first_of( "/?#", start );
+
 			return url.substr( start, end == std::string::npos ? std::string::npos : end - start );
 		}
 
@@ -66,16 +76,20 @@ namespace p2sr::run_demos {
 				std::string folder = path_part_after( url, "/folders/" );
 				if( folder.empty( ) && url.find( "/folderview" ) != std::string::npos )
 					folder = query_value( url, "id" );
+
 				if( drive_id( folder ) )
 					return { host_t::drive_folder, url, folder };
 
 				std::string file = path_part_after( url, "/file/d/" );
 				if( file.empty( ) )
 					file = query_value( url, "id" );
+
 				if( drive_id( file ) )
 					return { host_t::drive_file, url, file };
+
 				return link;
 			}
+
 			if( host_is( host, "dropbox.com" ) )
 				link.m_host = host_t::dropbox;
 			else if( host_is( host, "mediafire.com" ) )
@@ -83,6 +97,7 @@ namespace p2sr::run_demos {
 			else if( host_is( host, "youtube.com" ) || host_is( host, "youtu.be" ) || host_is( host, "twitch.tv" ) ||
 			         host_is( host, "bilibili.com" ) || host_is( host, "nicovideo.jp" ) )
 				link.m_host = host_t::video;
+
 			return link;
 		}
 
@@ -94,6 +109,7 @@ namespace p2sr::run_demos {
 				++end;
 			while( end > start && std::strchr( ".,;:!", text[ end - 1 ] ) )
 				--end;
+
 			return end;
 		}
 	}
@@ -101,12 +117,14 @@ namespace p2sr::run_demos {
 	bool drive_id( const std::string& text ) noexcept {
 		if( text.size( ) < 10 || text.size( ) > 128 )
 			return false;
+
 		for( const char character : text ) {
 			const bool alnum = ( character >= 'a' && character <= 'z' ) || ( character >= 'A' && character <= 'Z' ) ||
 			                   ( character >= '0' && character <= '9' );
 			if( !alnum && character != '_' && character != '-' )
 				return false;
 		}
+
 		return true;
 	}
 
@@ -114,14 +132,18 @@ namespace p2sr::run_demos {
 		const auto digit = []( char character ) {
 			if( character >= '0' && character <= '9' )
 				return character - '0';
+
 			if( character >= 'a' && character <= 'f' )
 				return character - 'a' + 10;
+
 			if( character >= 'A' && character <= 'F' )
 				return character - 'A' + 10;
+
 			return -1;
 		};
 
 		std::string out;
+
 		for( std::size_t at = 0; at < text.size( ); ++at ) {
 			if( text[ at ] == '%' && at + 2 < text.size( ) && digit( text[ at + 1 ] ) >= 0 &&
 			    digit( text[ at + 2 ] ) >= 0 ) {
@@ -129,8 +151,10 @@ namespace p2sr::run_demos {
 				at += 2;
 				continue;
 			}
+
 			out += text[ at ];
 		}
+
 		return out;
 	}
 
@@ -141,6 +165,7 @@ namespace p2sr::run_demos {
 			const std::size_t end = url_end( text, at );
 			std::string       url = text.substr( at, end - at );
 			at                    = end > at ? end : at + 4;
+
 			if( url_host( url ).empty( ) )
 				continue;
 
@@ -154,15 +179,18 @@ namespace p2sr::run_demos {
 
 			link_t link = classify( url );
 			bool   seen = false;
+
 			for( const link_t& known : links ) {
 				// one Drive file or folder linked twice, or the same URL.
 				if( known.m_url == link.m_url ||
 				    ( !link.m_id.empty( ) && known.m_host == link.m_host && known.m_id == link.m_id ) )
 					seen = true;
 			}
+
 			if( !seen )
 				links.push_back( std::move( link ) );
 		}
+
 		return links;
 	}
 
@@ -176,6 +204,7 @@ namespace p2sr::run_demos {
 
 	std::string dropbox_url( const std::string& url ) {
 		std::string out = url.substr( 0, url.find( '#' ) );
+
 		for( const char* off : { "?dl=0", "&dl=0" } ) {
 			const std::size_t at = out.find( off );
 			if( at != std::string::npos ) {
@@ -183,8 +212,10 @@ namespace p2sr::run_demos {
 				return out;
 			}
 		}
+
 		if( out.find( "?dl=1" ) != std::string::npos || out.find( "&dl=1" ) != std::string::npos )
 			return out;
+
 		return out + ( out.find( '?' ) == std::string::npos ? "?dl=1" : "&dl=1" );
 	}
 
@@ -192,9 +223,11 @@ namespace p2sr::run_demos {
 		const std::size_t scheme = url.find( "://" );
 		const std::size_t end    = url.find_first_of( "?#", scheme == std::string::npos ? 0 : scheme + 3 );
 		const std::string path   = url.substr( 0, end );
-		const std::size_t slash  = path.rfind( '/' );
+
+		const std::size_t slash = path.rfind( '/' );
 		if( slash == std::string::npos || slash < ( scheme == std::string::npos ? 0 : scheme + 3 ) )
 			return { };
+
 		return percent_decoded( path.substr( slash + 1 ) );
 	}
 }

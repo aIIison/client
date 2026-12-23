@@ -35,8 +35,10 @@ namespace p2sr {
 	public:
 		// the lobby's state, an invite or the connection changed.
 		using changed_fn_t = void ( * )( void* context );
+
 		// it couldn't connect to the game; why, as one sentence.
 		using failed_fn_t = void ( * )( void* context, const char* why );
+
 		// the engine dropped this game from a map, and why. before is
 		// the session as it was then: the next frame reads it again.
 		using disconnected_fn_t = void ( * )( void* context, disconnect_reason_t reason, const lobby_state_t& before );
@@ -47,14 +49,17 @@ namespace p2sr {
 			failed_fn_t      m_failed;   // may be null
 			run_command_fn_t m_command;  // may be null: the game's auto start stays
 			void*            m_context;
+
 			// appended: may be null; nobody hears of a disconnect.
 			disconnected_fn_t m_disconnected;
 		};
 
 		static constexpr std::size_t   max_invites{ 8 };
 		static constexpr std::uint32_t find_interval_frames{ 60 };
+
 		// the Steam app ID friends play Portal 2 under.
 		static constexpr std::uint32_t portal2_app_id{ 620 };
+
 		// Steam's EFriendRelationship k_EFriendRelationshipFriend.
 		static constexpr int friend_relationship{ 3 };
 

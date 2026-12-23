@@ -34,6 +34,7 @@ namespace p2sr::hud {
 	bool hold_key( key_hold_t& key, bool seen, double now, double hold ) noexcept {
 		if( seen && !key.m_seen )
 			key.m_until = now + hold;
+
 		key.m_seen = seen;
 
 		return seen || now < key.m_until;
@@ -48,7 +49,8 @@ namespace p2sr::hud {
 	// values move in, a value from the old setting moves into every layout
 	// that has the option's default.
 	void Hud::move_inputs_hold( Config& config ) {
-		const std::size_t  inputs = m_element_index[ inputs_element ];
+		const std::size_t inputs = m_element_index[ inputs_element ];
+
 		const setting_id_t old =
 		    old_setting( config, { "hud_inputs_hold", "client", "HUD", "Inputs: shortest press shown",
 		                           "Moved to the Inputs element's options in the HUD editor.", setting_type_t::integer,
@@ -60,14 +62,18 @@ namespace p2sr::hud {
 		const option_t*      hold  = table.at( inputs_hold );
 		if( !hold )
 			return;
+
 		const std::int32_t value = nearest_value( *hold, config.integer( old ) );
+
 		for( std::size_t layout = 0; layout < layout_count; ++layout ) {
 			option_values_t values = m_registry.values( inputs, static_cast< layout_id_t >( layout ) );
 			if( values[ inputs_hold ] != default_input_hold_ms )
 				continue;
+
 			values[ inputs_hold ] = value;
 			m_registry.set_values( inputs, static_cast< layout_id_t >( layout ), values );
 		}
+
 		m_registry.moved( old );
 	}
 
@@ -80,10 +86,12 @@ namespace p2sr::hud {
 		const bool          inputs_shown = element_shown( inputs_element );
 		const bool          inputs_all   = inputs_shown && ( !m_inputs_live || m_first );
 		m_inputs_live                    = inputs_shown;
+
 		for( std::size_t index = 0; index < key_count; ++index ) {
 			const bool lit   = hold_key( m_holds[ index ], ( buttons & key_buttons[ index ] ) != 0, m_clock, hold );
 			const bool moved = lit != m_keys[ index ];
 			m_keys[ index ]  = lit;
+
 			if( inputs_shown && ( moved || inputs_all ) )
 				push( key_names[ index ] );
 		}

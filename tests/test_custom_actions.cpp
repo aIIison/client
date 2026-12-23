@@ -69,9 +69,11 @@ namespace p2sr::tests {
 					const auto found = self.variables.find( name );
 					if( found == self.variables.end( ) )
 						return false;
+
 					value = found->second;
 					return true;
 				};
+
 				game.m_command = []( void* context, const char* command ) {
 					auto&       self  = *static_cast< bench_t* >( context );
 					const char* space = std::strchr( command, ' ' );
@@ -85,22 +87,29 @@ namespace p2sr::tests {
 						self.binds[ settings::key_named( key.c_str( ) ) ].assign( bind_start,
 						                                                          std::strchr( bind_start, '"' ) );
 					}
+
 					return true;
 				};
+
 				game.m_binding = []( void* context, std::int32_t code ) -> const char* {
 					const auto& binds = static_cast< bench_t* >( context )->binds;
 					const auto  found = binds.find( code );
+
 					return found == binds.end( ) ? nullptr : found->second.c_str( );
 				};
+
 				game.m_custom_action = []( void* context, std::size_t index, char* command, std::size_t command_size,
 				                           char* name, std::size_t name_size ) {
 					const auto& list = static_cast< bench_t* >( context )->actions.actions( );
 					if( index >= list.size( ) )
 						return false;
+
 					std::snprintf( command, command_size, "%s", action_bind( list[ index ].m_id ).c_str( ) );
 					std::snprintf( name, name_size, "%s", list[ index ].m_name.c_str( ) );
+
 					return true;
 				};
+
 				options.set_sources( game );
 				options.refresh( );
 
@@ -110,21 +119,26 @@ namespace p2sr::tests {
                     auto& self = *static_cast< bench_t* >( context );
                     return read_step( self.config, self.options, step, value );
 				};
+
 				targets.m_write = []( void* context, const step_t& step, const char* value ) {
 					auto& self = *static_cast< bench_t* >( context );
 					return write_step( self.config, self.model, self.options, step, value );
 				};
+
 				targets.m_command = []( void* context, const char* command ) {
 					static_cast< bench_t* >( context )->commands += std::string{ command } + ";";
 					return true;
 				};
+
 				targets.m_remapping = []( void* context, bool active ) {
 					auto& self     = *static_cast< bench_t* >( context );
 					self.remapping = active;
 					++self.remap_changes;
 				};
+
 				targets.m_possible = []( void* context ) { return static_cast< bench_t* >( context )->possible; };
 				actions.set_targets( targets );
+
 				return ok && actions.install( config, folder.path( ) );
 			}
 
@@ -146,6 +160,7 @@ namespace p2sr::tests {
 		std::unique_ptr< bench_t > make_bench( bool& ok ) {
 			auto bench = std::make_unique< bench_t >( );
 			ok         = bench->start( );
+
 			return bench;
 		}
 
@@ -193,6 +208,7 @@ namespace p2sr::tests {
 			     found->m_condition == ( settings::only_in::coop | settings::only_in::orange ) &&
 			     found->m_steps.size( ) == 2 && found->m_steps[ 1 ].m_kind == step_kind_t::setting &&
 			     found->m_steps[ 1 ].m_value == "blue" && again.find( duck )->m_mode == mode_t::toggle;
+
 			// the next new action never takes an id a bind may still name.
 			ok = ok && again.add( "Another" ) == 3;
 			again.remove( );
@@ -205,6 +221,7 @@ namespace p2sr::tests {
 			        R"([{ "id": 0, "name": "x", "mode": "press" }, { "id": 4, "name": "ok", "mode": "toggle", "steps": [ { "kind": "game_action", "row": "+duck" }, { "kind": "game_action", "row": "+use" } ] }])",
 			        parsed ) &&
 			    parsed.size( ) == 1 && parsed[ 0 ].m_id == 4 && parsed[ 0 ].m_steps.size( ) == 1;
+
 			return ok;
 		}
 
@@ -238,6 +255,7 @@ namespace p2sr::tests {
 			     actions.install( config, folder.path( ) ) && actions.actions( ).size( ) == 1 &&
 			     actions.add( "y" ) == 2 && read_file( file, after ) && after.find( "\"y\"" ) == std::string::npos;
 			actions.remove( );
+
 			return ok;
 		}
 
@@ -257,6 +275,7 @@ namespace p2sr::tests {
 				       !bench->on( "test_switch" ) &&
 				       std::strcmp( bench->config.text( bench->config.find( "test_colour" ) ), "red" ) == 0;
 			};
+
 			const auto applied = [ & ] {
 				return bench->variables[ "cl_fov" ] == 60.0f && bench->variables[ "sensitivity" ] == 1.5f &&
 				       bench->on( "test_switch" ) &&
@@ -307,6 +326,7 @@ namespace p2sr::tests {
 			why = nullptr;
 			ok  = ok && list.add_step( id, { step_kind_t::option, "cl_fov", "60" } ) &&
 			     !list.add_step( id, { step_kind_t::option, "cl_fov", "70" }, &why ) && why == CustomActions::same_row;
+
 			// with the duck gone, another one fits.
 			ok = ok && list.remove_step( id, 0 ) && list.add_step( id, { step_kind_t::game_action, "+use", "" } );
 
@@ -317,6 +337,7 @@ namespace p2sr::tests {
 			     find_row( rows, step_kind_t::option, "cl_fov" ) &&
 			     find_row( rows, step_kind_t::setting, "test_size" ) &&
 			     !find_row( rows, step_kind_t::setting, CustomActions::list_setting );
+
 			return ok;
 		}
 
@@ -346,6 +367,7 @@ namespace p2sr::tests {
 			     bench->on( "feature_funnel_into_portals" ) == funnel_before &&
 			     list.press( funnel, true ) == pressed_t::restored &&
 			     bench->on( "feature_funnel_into_portals" ) == funnel_before;
+
 			// in Practice mode the same step sets it, and the toggle puts it back.
 			bench->mode = run_mode_t::practice;
 			ok          = ok && list.press( funnel, true ) == pressed_t::applied &&
@@ -379,6 +401,7 @@ namespace p2sr::tests {
 			     bench->variables[ "cl_fov" ] == 60.0f;
 			bench->possible = settings::only_in::single_player;
 			ok = ok && list.press( coop, false ) == pressed_t::restored && bench->variables[ "cl_fov" ] == 90.0f;
+
 			return ok;
 		}
 
@@ -406,8 +429,10 @@ namespace p2sr::tests {
 					    ( std::strcmp( row.m_label, label ) == 0 || row.m_id == id_wanted ) )
 						return std::string{ row.m_label } + "|" + row.m_description;
 				}
+
 				return { };
 			};
+
 			ok = ok && row_text( "F", -2 ).empty( ) && bench->options.begin_capture( option ) &&
 			     row_text( "", static_cast< std::int32_t >( option ) ) == "Not bound|Zoom \xC2\xB7 Custom action" &&
 			     bench->options.capture_key( settings::key_named( "f" ) ) &&
@@ -420,6 +445,7 @@ namespace p2sr::tests {
 			bench->options.refresh( );
 			ok = ok && bench->options.find( command.c_str( ) ) == option &&
 			     row_text( "F", -2 ) == "F|FOV zoom \xC2\xB7 Custom action";
+
 			return ok;
 		}
 
@@ -429,6 +455,7 @@ namespace p2sr::tests {
 			step_row_t volume;
 			volume.m_value_kind = value_kind_t::number;
 			volume.m_unit       = "%";
+
 			return value_label( volume, "20" ) == "20%";
 		}
 
@@ -444,12 +471,14 @@ namespace p2sr::tests {
 			choice.m_choices    = { { "red", "Red" }, { "blue", "Blue" } };
 			step_row_t toggle;
 			toggle.m_value_kind = value_kind_t::toggle;
+
 			// a row steps by its row's policy (settings/row_steps.h).
 			step_row_t sensitivity;
 			sensitivity.m_value_kind = value_kind_t::number;
 			sensitivity.m_minimum    = 0.01;
 			sensitivity.m_maximum    = 20.0;
 			sensitivity.m_steps      = settings::row_steps( "sensitivity" );
+
 			return stepped_value( number, "90", 1 ) == "95" && stepped_value( number, "140", 1 ) == "140" &&
 			       stepped_value( number, "47", -1 ) == "45" && stepped_value( sensitivity, "1", -1 ) == "0.99" &&
 			       stepped_value( sensitivity, "2.5", 1 ) == "2.6" && stepped_value( choice, "red", 1 ) == "blue" &&
@@ -469,6 +498,7 @@ namespace p2sr::tests {
 			const auto sent   = [ & ]( const char* expected ) {
                 const bool same = bench->commands == expected;
                 bench->commands.clear( );
+
                 return same;
 			};
 
@@ -536,6 +566,7 @@ namespace p2sr::tests {
 			expect( bench->remap_changes % 2 == 0 );
 			expect( !bench->remapping );
 			expect( bench->binds.empty( ) );
+
 			return ok;
 		}
 
@@ -604,6 +635,7 @@ namespace p2sr::tests {
 			expect( list.erase( id ) );
 			expect( bench->commands.find( "-duck 113;" ) != std::string::npos );
 			expect( !remap.active( ) );
+
 			return ok;
 		}
 

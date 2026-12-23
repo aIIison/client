@@ -45,11 +45,15 @@ namespace p2sr::boot {
 			for( char& value : line )
 				if( value == '\n' )
 					value = ' ';
+
 			write_log( "[p2sr] boot failed: %s", line.c_str( ) );
+
 			// a restart's cover would hide the dialog.
 			os::close_restart_cover( );
+
 			if( !log_path( ).empty( ) )
 				message += "\n\nThe log is at " + log_path( ) + ".";
+
 			MessageBoxW( nullptr, os::to_wide( message ).c_str( ), dialog_title, MB_OK | MB_ICONERROR );
 
 			return 1;
@@ -72,6 +76,7 @@ namespace p2sr::boot {
 			const DWORD  written = GetFullPathNameW( wide.c_str( ), length, buffer.data( ), nullptr );
 			if( written == 0 || written >= length )
 				return path;
+
 			buffer.resize( written );
 
 			// a root like C:\ keeps its separator; anything longer drops a trailing one.
@@ -86,6 +91,7 @@ namespace p2sr::boot {
 			const DWORD  length = GetModuleFileNameW( module, buffer.data( ), static_cast< DWORD >( buffer.size( ) ) );
 			if( length == 0 || length >= buffer.size( ) )
 				return { };
+
 			buffer.resize( length );
 
 			return os::to_utf8( buffer );
@@ -110,6 +116,7 @@ namespace p2sr::boot {
 			std::string folder = registry_text( HKEY_CURRENT_USER, L"Software\\Valve\\Steam", L"SteamPath" );
 			if( folder.empty( ) )
 				folder = registry_text( HKEY_LOCAL_MACHINE, L"SOFTWARE\\Valve\\Steam", L"InstallPath" );
+
 			if( folder.empty( ) )
 				return { };
 
@@ -126,18 +133,22 @@ namespace p2sr::boot {
 			}
 
 			std::vector< std::string > libraries{ steam };
+
 			for( const char* file : { "\\steamapps\\libraryfolders.vdf", "\\config\\libraryfolders.vdf" } ) {
 				std::string text;
+
 				if( !read_file( steam + file, text, max_steam_file ) )
 					continue;
 
 				for( const std::string& folder : steam_library_folders( text ) ) {
 					const std::string library = full_path( folder );
 					bool              known   = false;
+
 					for( const std::string& other : libraries )
 						known = known ||
 						        CompareStringOrdinal( os::to_wide( other ).c_str( ), -1,
 						                              os::to_wide( library ).c_str( ), -1, TRUE ) == CSTR_EQUAL;
+
 					if( !known )
 						libraries.push_back( library );
 				}
@@ -145,14 +156,17 @@ namespace p2sr::boot {
 
 			// the app manifest says which library holds the game and its folder name.
 			const std::string manifest_name = std::string{ "\\steamapps\\appmanifest_" } + game_app_id + ".acf";
+
 			for( const std::string& library : libraries ) {
 				std::string manifest;
+
 				if( !read_file( library + manifest_name, manifest, max_steam_file ) )
 					continue;
 
 				std::string install_dir = steam_install_dir( manifest );
 				if( install_dir.empty( ) )
 					install_dir = "Portal 2";
+
 				const std::string root = library + "\\steamapps\\common\\" + install_dir;
 				if( game_root( root ) )
 					return root;
@@ -170,6 +184,7 @@ namespace p2sr::boot {
 
 			write_log( "[p2sr] Portal 2 isn't in any of Steam's %u libraries",
 			           static_cast< unsigned >( libraries.size( ) ) );
+
 			return { };
 		}
 
@@ -179,6 +194,7 @@ namespace p2sr::boot {
 			const std::wstring bin    = os::to_wide( root + "\\bin\\" );
 			const DWORD        length = GetEnvironmentVariableW( L"PATH", nullptr, 0 );
 			std::wstring       path( length, L'\0' );
+
 			if( length > 0 )
 				path.resize( GetEnvironmentVariableW( L"PATH", path.data( ), length ) );
 
@@ -189,6 +205,7 @@ namespace p2sr::boot {
 		// game gets too.
 		launch_options_t own_options( const std::string& command_line ) {
 			std::vector< std::string > arguments;
+
 			for( const argument_t& argument : split_command_line( command_line ) )
 				arguments.push_back( argument.m_value );
 
@@ -209,26 +226,33 @@ namespace p2sr::boot {
 
 			const HANDLE                         job = CreateJobObjectW( nullptr, nullptr );
 			JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{ };
+
 			// a restart from the game starts its p2sr.exe outside the
 			// job, so it outlives this one.
 			limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE |
 			                                          JOB_OBJECT_LIMIT_BREAKAWAY_OK;
+
 			if( job )
 				SetInformationJobObject( job, JobObjectExtendedLimitInformation, &limits, sizeof( limits ) );
 
 			std::wstring        command_line = GetCommandLineW( );
 			PROCESS_INFORMATION process{ };
+
 			if( !CreateProcessW( os::to_wide( boot_path ).c_str( ), command_line.data( ), nullptr, nullptr, FALSE,
 			                     CREATE_SUSPENDED, nullptr, nullptr, &startup, &process ) ) {
 				const DWORD error = GetLastError( );
+
 				if( job )
 					CloseHandle( job );
+
 				return fail( "P2SR Client was updated, but the new p2sr.exe couldn't start: " +
 				             os::system_error_text( error ) + ".\n\nStart P2SR Client again." );
 			}
+
 			if( !job || !AssignProcessToJobObject( job, process.hProcess ) )
 				write_log( "[p2sr] the updated p2sr.exe runs outside a job: %s",
 				           os::system_error_text( GetLastError( ) ).c_str( ) );
+
 			ResumeThread( process.hThread );
 			CloseHandle( process.hThread );
 			WaitForSingleObject( process.hProcess, INFINITE );
@@ -236,6 +260,7 @@ namespace p2sr::boot {
 			GetExitCodeProcess( process.hProcess, &code );
 			CloseHandle( process.hProcess );
 			write_log( "[p2sr] the updated p2sr.exe exited with %lu", static_cast< unsigned long >( code ) );
+
 			if( job )
 				CloseHandle( job );
 
@@ -251,18 +276,23 @@ namespace p2sr::boot {
 			if( !launch.m_game_executable.empty( ) ) {
 				const std::string executable = full_path( launch.m_game_executable );
 				root                         = folder_of( executable );
+
 				if( !file_exists( executable ) )
 					return "P2SR Client was asked to start " + executable +
 					       ", but that file doesn't exist.\n\nCheck that Portal 2 is installed, then start it "
 					       "from Steam again.";
+
 				if( !game_root( root ) )
 					return root + " has no bin\\launcher.dll.\n\nVerify the integrity of the game files in "
 					              "Steam: Portal 2, Properties, Installed Files.";
+
 				write_log( "[p2sr] game folder from the command line: %s", root.c_str( ) );
-			} else {
+			}
+			else {
 				root = find_game_in_steam( );
 				if( root.empty( ) )
 					return "Portal 2 wasn't found.\n\nInstall Portal 2 in Steam, then start P2SR Client again.";
+
 				write_log( "[p2sr] game folder from Steam's libraries: %s", root.c_str( ) );
 			}
 
@@ -278,12 +308,15 @@ namespace p2sr::boot {
 		std::string prepare_process( const std::string& root ) {
 			if( !prepend_path( root ) )
 				return "P2SR Client couldn't set PATH: " + os::system_error_text( GetLastError( ) ) + ".";
+
 			if( !SetDllDirectoryW( os::to_wide( root ).c_str( ) ) )
 				return "P2SR Client couldn't add the game folder to the DLL search path: " +
 				       os::system_error_text( GetLastError( ) ) + ".";
+
 			if( !SetCurrentDirectoryW( os::to_wide( root ).c_str( ) ) )
 				return "P2SR Client couldn't switch to the game folder " + root + ": " +
 				       os::system_error_text( GetLastError( ) ) + ".";
+
 			os::set_environment_default( "SteamAppId", game_app_id );
 			os::set_environment_default( "SteamGameId", game_app_id );
 
@@ -300,17 +333,21 @@ namespace p2sr::boot {
 
 			const auto core_version =
 			    reinterpret_cast< core_version_fn_t >( os::library_symbol( core, "p2sr_core_version" ) );
+
 			const char* version = core_version ? core_version( ) : nullptr;
 			if( !version )
 				return core_path + " isn't a P2SR Client core library.\n\nReinstall P2SR Client.";
+
 			if( std::strcmp( version, P2SR_VERSION ) != 0 )
 				return std::string{ "p2sr_core.dll is version " } + version + ", but p2sr.exe is version " +
 				       P2SR_VERSION + ".\n\nReinstall P2SR Client so both come from the same build.";
+
 			write_log( "[p2sr] core %s loaded", version );
 
 			// install the client's features now, before any game module. the
 			// core reads its own switches from the game's command line.
 			using core_start_fn_t = int( WINAPIV* )( );
+
 			const auto core_start =
 			    reinterpret_cast< core_start_fn_t >( os::library_symbol( core, "p2sr_core_start" ) );
 			if( !core_start || !core_start( ) )
@@ -322,8 +359,9 @@ namespace p2sr::boot {
 		// runs the game: portal2.exe's last step. its exit code.
 		int run_launcher( HINSTANCE instance, int show, const std::string& root, const std::string& game_arguments ) {
 			const std::string launcher_path = root + "\\bin\\launcher.dll";
-			const HMODULE     launcher      = LoadLibraryExW( os::to_wide( launcher_path ).c_str( ), nullptr,
-			                                                  LOAD_WITH_ALTERED_SEARCH_PATH );
+
+			const HMODULE launcher = LoadLibraryExW( os::to_wide( launcher_path ).c_str( ), nullptr,
+			                                         LOAD_WITH_ALTERED_SEARCH_PATH );
 			if( !launcher )
 				return fail(
 				    "The game's launcher.dll couldn't be loaded from " + root +
@@ -350,12 +388,14 @@ namespace p2sr::boot {
 			const std::string own_command_line = os::to_utf8( GetCommandLineW( ) );
 			const std::string own_path         = module_path( nullptr );
 			const std::string client_folder    = folder_of( own_path );
+
 			// the user data folder of this run: a test run's -p2sr_data, else the player's.
 			const launch_options_t options     = own_options( own_command_line );
 			const std::string      data_folder = os::user_data_folder( options.m_data );
 			open_log( data_folder );
 			write_log( "[p2sr] p2sr.exe %s starting", P2SR_VERSION );
 			write_log( "[p2sr] command line: %s", own_command_line.c_str( ) );
+
 			if( client_folder.empty( ) )
 				return fail( "p2sr.exe couldn't find its own folder." );
 
@@ -365,31 +405,38 @@ namespace p2sr::boot {
 			// is on screen.
 			if( os::open_restart_cover( ) )
 				write_log( "[p2sr] restart: the cover window shows the last frame of the game before" );
+
 			std::string waited;
+
 			if( !os::wait_for_previous_game( 120000, waited ) )
 				return fail( "P2SR Client couldn't restart the game: " + waited +
 				             ".\n\nClose Portal 2, then start P2SR Client again." );
+
 			// the core's restart starts this again, as it was started.
 			os::remember_boot( own_path, own_command_line );
 
 			// a staged update goes in before anything is loaded; the
 			// new p2sr.exe then starts over with the same command line, so
 			// the new boot step runs with the new core.
-			std::string   update_version, update_problem;
+			std::string update_version, update_problem;
+
 			const apply_t update = apply_update( client_folder, P2SR_VERSION, "p2sr.exe", "p2sr_core.dll",
 			                                     update_version, update_problem );
 			if( update == apply_t::applied ) {
 				write_log( "[p2sr] update %s installed; starting it", update_version.c_str( ) );
+
 				// the cover belongs to this process, which only waits now.
 				os::close_restart_cover( );
 				return run_updated( client_folder + "\\p2sr.exe" );
 			}
+
 			if( update == apply_t::failed )
 				write_log( "[p2sr] update %s couldn't be installed, the old files are back: %s",
 				           update_version.c_str( ), update_problem.c_str( ) );
 
-			const launch_t    launch = parse_launch( own_command_line );
-			std::string       root;
+			const launch_t launch = parse_launch( own_command_line );
+			std::string    root;
+
 			const std::string missing = find_game( launch, root );
 			if( !missing.empty( ) )
 				return fail( missing );
@@ -406,6 +453,7 @@ namespace p2sr::boot {
 			write_log( "[p2sr] game command line: %s", game_line.c_str( ) );
 
 			std::string error;
+
 			if( !install_game_identity( game_executable, game_line, error ) )
 				return fail( "P2SR Client couldn't prepare the game process: " + error + "." );
 

@@ -16,6 +16,7 @@ namespace p2sr::loading {
 
 		constexpr std::size_t   vtf_header_size{ 80 };
 		constexpr std::uint32_t vtf_bgra8888{ 12 };
+
 		// clamp s and t, no mip levels, no level of detail, 8-bit alpha.
 		constexpr std::uint32_t vtf_flags{ 0x4 | 0x8 | 0x100 | 0x200 | 0x2000 };
 
@@ -61,8 +62,10 @@ namespace p2sr::loading {
 		put( out, 16, size, sizeof( size ) );
 		put( out, 20, &vtf_flags, 4 );
 		put( out, 24, &frames, 2 );
+
 		for( std::size_t index = 0; index < 3; ++index )
 			put( out, 32 + index * 4, &reflectivity, 4 );
+
 		put( out, 48, &bump_scale, 4 );
 		put( out, 52, &vtf_bgra8888, 4 );
 		put( out, 56, &mips, 1 );
@@ -83,6 +86,7 @@ namespace p2sr::loading {
 	bool prepare_startup_files( const std::string& title_png, const std::string& folder, startup_files_t& out ) {
 		out = { };
 		std::string png;
+
 		if( !read_file( title_png, png ) || !engine_path( folder ) )
 			return false;
 
@@ -95,15 +99,20 @@ namespace p2sr::loading {
 
 		std::error_code error;
 		std::filesystem::create_directories( std::filesystem::u8path( folder ), error );
+
 		if( !exists( background ) ) {
 			std::uint8_t pixels[ background_side * background_side * 4 ];
+
 			for( std::size_t index = 0; index < sizeof( pixels ); index += 4 )
 				std::memcpy( pixels + index, background_rgba, 4 );
+
 			if( !write_file( background, vtf_from_rgba( pixels, background_side, background_side ) ) )
 				return false;
 		}
+
 		if( !exists( title ) ) {
 			image_t image;
+
 			if( !decode_png( reinterpret_cast< const std::uint8_t* >( png.data( ) ), png.size( ), image, false ) ||
 			    !write_file( title, vtf_from_rgba( image.m_pixels.data( ), image.m_width, image.m_height ) ) )
 				return false;
@@ -111,6 +120,7 @@ namespace p2sr::loading {
 
 		out.m_background = background;
 		out.m_title      = title;
+
 		return true;
 	}
 

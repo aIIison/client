@@ -32,8 +32,10 @@ namespace p2sr::os {
 				m_value = wanted;
 			else
 				m_value -= ( m_value - wanted ) / 64;
+
 			if( m_value < minimum )
 				m_value = minimum;
+
 			if( m_value > maximum )
 				m_value = maximum;
 		}

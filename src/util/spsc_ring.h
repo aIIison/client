@@ -39,6 +39,7 @@ namespace p2sr {
 
 			*slot = value;
 			publish( );
+
 			return true;
 		}
 

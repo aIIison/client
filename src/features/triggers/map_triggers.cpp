@@ -55,13 +55,16 @@ namespace p2sr::triggers {
 			// what the player touches or uses; one without is followed back.
 			std::vector< hop_t > hops{ { target, rule.m_input_name } };
 			std::vector< hop_t > seen{ hops };
+
 			for( std::size_t hop = 0; hop < max_hops && !hops.empty( ); ++hop ) {
 				std::vector< hop_t > next;
+
 				for( std::size_t entity = 0; entity < entities.m_entities.size( ); ++entity ) {
 					const map_entity_t& source = entities.m_entities[ entity ];
 					bool                fires{ };
 					for( std::uint32_t output = 0; output < source.m_output_count && !fires; ++output ) {
 						const map_output_t& sent = entities.m_outputs[ source.m_first_output + output ];
+
 						for( const hop_t& wanted : hops ) {
 							if( target_matches( wanted.m_name.c_str( ), sent.m_target ) &&
 							    ( wanted.m_input.empty( ) ||
@@ -69,6 +72,7 @@ namespace p2sr::triggers {
 								fires = true;
 						}
 					}
+
 					if( !fires )
 						continue;
 
@@ -76,14 +80,17 @@ namespace p2sr::triggers {
 						add( entity );
 					else if( source.m_target_name[ 0 ] ) {
 						bool known{ };
+
 						for( const hop_t& before : seen )
 							known = known || equal_without_case( before.m_name.c_str( ), source.m_target_name );
+
 						if( !known ) {
 							next.push_back( { source.m_target_name, {} } );
 							seen.push_back( next.back( ) );
 						}
 					}
 				}
+
 				hops = std::move( next );
 			}
 		}
@@ -99,10 +106,12 @@ namespace p2sr::triggers {
 	void pick_map_triggers( const trigger_set_t& set, const map_entities_t& entities, bool every,
 	                        std::vector< map_pick_t >& picks ) {
 		picks.clear( );
+
 		for( std::size_t index = 0; index < set.m_rules.size( ); ++index ) {
 			if( set.m_rules[ index ].m_kind == rule_kind_t::entity )
 				pick_rule( set.m_rules[ index ], static_cast< std::int32_t >( index ), entities, picks );
 		}
+
 		if( !every )
 			return;
 
@@ -124,6 +133,7 @@ namespace p2sr::triggers {
 			if( target_matches( target.c_str( ), by_class ? entity.m_class_name : entity.m_target_name ) )
 				return false;
 		}
+
 		if( by_class )
 			return true;
 
@@ -144,15 +154,18 @@ namespace p2sr::triggers {
 			const map_entity_t& entity = entities.m_entities[ pick.m_entity ];
 			const bool tied   = pick.m_rule >= 0 && static_cast< std::size_t >( pick.m_rule ) < set.m_rules.size( );
 			const bool chosen = tied && pick.m_rule == selected;
+
 			// the entity's place in the list and its name: the same from one
 			// read of the level to the next, so a redraw keeps its fade.
 			const std::uint32_t key =
 			    ( text_key( entity.m_target_name[ 0 ] ? entity.m_target_name : entity.m_class_name ) ^
 			      ( static_cast< std::uint32_t >( pick.m_entity ) * 2654435761u ) ) |
 			    1u;
+
 			if( !draw.add_box( draw_layer_t::triggers, entity.m_center, entity.m_size, entity.m_yaw,
 			                   tied ? map_trigger_colour : other_trigger_colour, key, chosen ) )
 				return;
+
 			if( !tied )
 				continue;
 

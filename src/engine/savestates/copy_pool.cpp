@@ -42,12 +42,14 @@ namespace p2sr::savestates::copy_pool {
 		void worker( std::size_t slot ) {
 			g_ids[ slot ]      = os::current_thread_id( );
 			std::uint64_t seen = 0;
+
 			for( ;; ) {
 				{
 					std::unique_lock< std::mutex > lock{ g_mutex };
 					g_wake.wait( lock, [ & ] { return g_generation != seen && slot < g_woken; } );
 					seen = g_generation;
 				}
+
 				run_parts( );
 				g_done.fetch_add( 1 );
 			}
@@ -61,6 +63,7 @@ namespace p2sr::savestates::copy_pool {
 
 		if( workers > max_workers )
 			workers = max_workers;
+
 		for( std::size_t slot = 0; slot < workers; ++slot ) {
 			std::thread thread{ &worker, slot };
 			thread.detach( );
@@ -70,6 +73,7 @@ namespace p2sr::savestates::copy_pool {
 		for( std::size_t slot = 0; slot < workers; ++slot )
 			while( !g_ids[ slot ] )
 				std::this_thread::yield( );
+
 		g_workers.store( workers );
 	}
 
@@ -97,6 +101,7 @@ namespace p2sr::savestates::copy_pool {
 			g_woken = woken;
 			++g_generation;
 		}
+
 		g_wake.notify_all( );
 		run_parts( );
 		while( g_done.load( ) < woken )

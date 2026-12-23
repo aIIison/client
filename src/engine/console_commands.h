@@ -29,15 +29,18 @@ namespace p2sr {
 
 	struct con_command_t final : con_command_base_t {
 		using callback_fn_t = void( P2SR_CDECL* )( const sdk::CCommand& );
+
 		// the console's tab completion: the line typed so far in, up to
 		// completion_max_items whole command lines out, the count returned.
 		using completion_callback_fn_t = int( P2SR_CDECL* )( const char*, char ( * )[ 64 ] );
 		static constexpr int         completion_max_items{ 64 };
 		static constexpr std::size_t completion_item_length{ 64 };
+
 		// m_callback_flags: the completion callback is set; the callback takes
 		// the CCommand.
 		static constexpr std::uint8_t has_completion{ 0x01 };
 		static constexpr std::uint8_t new_callback{ 0x02 };
+
 		// the callbacks are interfaces, not functions; ConCommand's function
 		// constructor clears it (docs/re/console.md).
 		static constexpr std::uint8_t callback_interface{ 0x04 };
@@ -88,15 +91,18 @@ namespace p2sr {
 
 	// Source's public flag values are stable across the Portal 2 branch.
 	constexpr int cvar_flag_development_only{ 1 << 1 };
+
 	// a command the server runs when a client sends it (FCVAR_GAMEDLL): the
 	// engine dispatches a connected client's string command of such a name
 	// itself (docs/re/coop.md, "A guest's requests to its host").
 	constexpr int cvar_flag_game_dll{ 1 << 2 };
 	constexpr int cvar_flag_hidden{ 1 << 4 };
 	constexpr int cvar_flag_cheat{ 1 << 14 };
+
 	// a ConVar the engine sends to the server with the player's settings
 	// (docs/re/coop.md, "Userinfo settings").
 	constexpr int cvar_flag_userinfo{ 1 << 9 };
+
 	// a command a remote server may run on this client; without it the
 	// engine refuses the server's command with a warning (docs/re/coop.md).
 	constexpr int cvar_flag_server_can_execute{ 1 << 28 };
@@ -106,16 +112,19 @@ namespace p2sr {
 		using callback_fn_t   = con_command_t::callback_fn_t;
 		using completion_fn_t = con_command_t::completion_callback_fn_t;
 		bool connect( sdk::ICvar* cvar );
+
 		// flags are cvar_flag_* values; none by default.
 		bool add( const char* name, const char* help, callback_fn_t callback, completion_fn_t completion = nullptr,
 		          int flags = 0 );
 		bool remove_flags( const char* name, int flags );
+
 		// unregisters and frees one command this registry added; false when it
 		// added none of that name.
 		bool       remove( const char* name );
 		con_var_t* find_variable( const char* name ) const {
 			return m_cvar && name ? static_cast< con_var_t* >( m_cvar->FindCommand( name ) ) : nullptr;
 		}
+
 		void disconnect( );
 		~ConsoleCommandRegistry( ) {
 			disconnect( );
@@ -152,6 +161,7 @@ namespace p2sr {
 		~CommandWrap( ) {
 			remove( );
 		}
+
 		CommandWrap( const CommandWrap& )            = delete;
 		CommandWrap& operator=( const CommandWrap& ) = delete;
 

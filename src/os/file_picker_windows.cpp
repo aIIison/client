@@ -24,8 +24,10 @@ namespace p2sr::os {
 				std::string utf8 = to_utf8_path( path, wcslen( path ) );
 				if( !utf8.empty( ) )
 					pick.m_paths.push_back( std::move( utf8 ) );
+
 				CoTaskMemFree( path );
 			}
+
 			return result;
 		}
 
@@ -35,13 +37,15 @@ namespace p2sr::os {
 			if( FAILED( com ) ) {
 				pick.m_problem = "COM couldn't be set up: " + system_error_text( static_cast< unsigned long >( com ) );
 				pick.m_status.store( pick_status_t::unavailable, std::memory_order_release );
+
 				return;
 			}
 
 			pick_status_t    status = pick_status_t::unavailable;
 			IFileOpenDialog* dialog{ };
-			HRESULT          result = CoCreateInstance( CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER,
-			                                            IID_PPV_ARGS( &dialog ) );
+
+			HRESULT result = CoCreateInstance( CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER,
+			                                   IID_PPV_ARGS( &dialog ) );
 			if( SUCCEEDED( result ) ) {
 				const std::wstring      pattern = L"*." + extension;
 				const COMDLG_FILTERSPEC types[]{ { label.c_str( ), pattern.c_str( ) } };
@@ -62,6 +66,7 @@ namespace p2sr::os {
 				else if( SUCCEEDED( result ) ) {
 					IShellItemArray* items{ };
 					result = dialog->GetResults( &items );
+
 					DWORD count{ };
 					if( SUCCEEDED( result ) && SUCCEEDED( result = items->GetCount( &count ) ) ) {
 						for( DWORD index = 0; index < count && SUCCEEDED( result ); ++index ) {
@@ -73,15 +78,19 @@ namespace p2sr::os {
 							}
 						}
 					}
+
 					if( items )
 						items->Release( );
+
 					if( SUCCEEDED( result ) && !pick.m_paths.empty( ) ) {
 						pick.m_path = pick.m_paths.front( );
 						status      = pick_status_t::picked;
 					}
 				}
+
 				dialog->Release( );
 			}
+
 			if( status == pick_status_t::unavailable && pick.m_problem.empty( ) )
 				pick.m_problem = "the file dialog couldn't be shown: " +
 				                 system_error_text( static_cast< unsigned long >( result ) );

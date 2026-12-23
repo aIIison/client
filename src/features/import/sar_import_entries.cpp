@@ -17,14 +17,17 @@ namespace p2sr::sar_import {
 		std::string place_text( settings::condition_t where ) {
 			char tag[ 96 ]{ };
 			settings::condition_tag( where, tag, sizeof( tag ) );
+
 			return tag;
 		}
 
 		// "a, b, c, +2".
 		std::string first_three( const std::vector< std::string >& names ) {
 			std::string out;
+
 			for( std::size_t index = 0; index < names.size( ) && index < 3; ++index )
 				out += ( index ? ", " : "" ) + names[ index ];
+
 			if( names.size( ) > 3 )
 				out += ", +" + std::to_string( names.size( ) - 3 );
 
@@ -74,12 +77,14 @@ namespace p2sr::sar_import {
 			auto found = m_texts.find( origin.m_file );
 			if( found == m_texts.end( ) )
 				found = m_texts.emplace( origin.m_file, read_lines( origin.m_file ) ).first;
+
 			return origin.m_line <= found->second.size( ) ? found->second[ origin.m_line - 1 ] : std::string{ };
 		}
 
 		std::vector< std::string > read_lines( const std::string& name ) const {
 			namespace fs     = std::filesystem;
 			std::string path = ( fs::u8path( m_folder ) / fs::u8path( name ) ).u8string( );
+
 			for( const cfg_file_t& file : m_files ) {
 				if( file.m_picked && equal_without_case( file.m_name, name.c_str( ) ) )
 					path = file.m_path;
@@ -87,14 +92,17 @@ namespace p2sr::sar_import {
 
 			std::string                text;
 			std::vector< std::string > lines;
+
 			if( !read_file( path, text ) )
 				return lines;
+
 			std::size_t start = 0;
 			while( start <= text.size( ) ) {
 				const std::size_t end = std::min< std::size_t >( text.find( '\n', start ), text.size( ) );
 				lines.push_back( trim( text.substr( start, end - start ) ) );
 				start = end + 1;
 			}
+
 			return lines;
 		}
 
@@ -120,19 +128,23 @@ namespace p2sr::sar_import {
 	// the files, each under the one that runs it.
 	void SarImportScreen::list_files( ) {
 		std::vector< entry_t >& files = entries( section_t::files );
+
 		for( const cfg_file_t& file : m_files ) {
 			entry_t entry;
 			entry.m_title = file.m_name;
 			entry.m_main  = file.m_note;
+
 			for( const std::string& runner : { file.m_runner, file.m_parent } ) {
 				for( std::size_t index = 0; entry.m_parent < 0 && !runner.empty( ) && index < files.size( ); ++index ) {
 					if( equal_without_case( m_files[ index ].m_name, runner.c_str( ) ) )
 						entry.m_parent = static_cast< std::int32_t >( index );
 				}
 			}
+
 			entry.m_depth = entry.m_parent >= 0 ? files[ static_cast< std::size_t >( entry.m_parent ) ].m_depth + 1 : 0;
 			files.push_back( std::move( entry ) );
 		}
+
 		for( std::size_t index = 0; index < files.size( ); ++index ) {
 			for( std::int32_t above = files[ index ].m_parent; above >= 0;
 			     above              = files[ static_cast< std::size_t >( above ) ].m_parent )
@@ -149,10 +161,12 @@ namespace p2sr::sar_import {
 			entry.m_sub     = "Was: " + change.m_before;
 			entry.m_id      = line_id( change );
 			entry.m_action  = change.m_action;
+
 			if( change.m_file.empty( ) )
 				entry.m_where = "Game binds";
 			else
 				lines.place( entry, origin_text( { change.m_file, change.m_line } ) );
+
 			entries( section_t::binds ).push_back( std::move( entry ) );
 		}
 	}
@@ -174,8 +188,10 @@ namespace p2sr::sar_import {
 			entry_t entry;
 			entry.m_title = action.m_action.m_name;
 			entry.m_main  = action.m_summary;
+
 			if( action.m_action.m_condition != settings::only_in::anywhere )
 				entry.m_main += middle_dot + std::string{ "only in " } + place_text( action.m_action.m_condition );
+
 			entry.m_id = line_id( action );
 			lines.place( entry, action.m_from );
 			entries( section_t::actions ).push_back( std::move( entry ) );
@@ -200,8 +216,10 @@ namespace p2sr::sar_import {
 			entry_t entry;
 			entry.m_title = change.m_label;
 			entry.m_main  = settings::place_label( change.m_place, true ) + ": " + change.m_value_label;
+
 			if( change.m_normal_off )
 				entry.m_main += middle_dot + std::string{ "Off elsewhere" };
+
 			entry.m_sub = first_three( change.m_place.m_maps );
 			entry.m_id  = line_id( change );
 			lines.place( entry, change.m_from );

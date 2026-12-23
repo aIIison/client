@@ -25,18 +25,21 @@ namespace p2sr {
 		remove( );
 		m_events  = &events;
 		m_problem = nullptr;
+
 		return events.add_listener< frame_event_t >( &on_frame, this );
 	}
 
 	void LoadHooks::remove( ) {
 		if( m_events )
 			m_events->remove_listeners( this );
+
 		m_events = nullptr;
 		m_progress.remove( );
 		m_finished.remove( );
 		m_started.remove( );
 		m_hooked  = false;
 		m_loading = false;
+
 		if( m_instance == this )
 			m_instance = nullptr;
 	}
@@ -52,10 +55,12 @@ namespace p2sr {
 
 	void LoadHooks::remove_listener( void* context ) noexcept {
 		std::size_t kept = 0;
+
 		for( std::size_t index = 0; index < m_listener_count; ++index ) {
 			if( m_listeners[ index ].m_context != context )
 				m_listeners[ kept++ ] = m_listeners[ index ];
 		}
+
 		m_listener_count = kept;
 	}
 
@@ -70,6 +75,7 @@ namespace p2sr {
 		}
 
 		m_instance = this;
+
 		if( !m_started.install( engine_vgui->OnLevelLoadingStartedSlot( ),
 		                        reinterpret_cast< void* >( &OnLevelLoadingStarted ) ) ||
 		    !m_finished.install( engine_vgui->OnLevelLoadingFinishedSlot( ),
@@ -81,6 +87,7 @@ namespace p2sr {
 			m_started.remove( );
 			m_instance = nullptr;
 			m_problem  = "IEngineVGui's loading screen methods couldn't be hooked";
+
 			return false;
 		}
 
@@ -101,6 +108,7 @@ namespace p2sr {
 		LoadHooks* hooks = m_instance;
 		if( hooks ) {
 			hooks->m_loading = true;
+
 			for( std::size_t index = 0; index < hooks->m_listener_count; ++index ) {
 				const load_listener_t& listener = hooks->m_listeners[ index ];
 				if( listener.m_started )
@@ -118,10 +126,12 @@ namespace p2sr {
 		const auto original = hooks ? hooks->m_finished.previous< finished_fn_t >( ) : nullptr;
 		if( original )
 			original( self );
+
 		if( !hooks )
 			return;
 
 		hooks->m_loading = false;
+
 		for( std::size_t index = 0; index < hooks->m_listener_count; ++index ) {
 			const load_listener_t& listener = hooks->m_listeners[ index ];
 			if( listener.m_finished )
@@ -142,6 +152,7 @@ namespace p2sr {
 			if( listener.m_progress )
 				listener.m_progress( listener.m_context, stage );
 		}
+
 		original( self, stage );
 	}
 

@@ -113,8 +113,10 @@ namespace p2sr {
 
 		// the client's console takes the request.
 		bool take( ) const;
+
 		// the client's console holds a pause toggleconsole should end.
 		bool holding( ) const;
+
 		// hooks toggleconsole's close; false (and nothing hooked) when the
 		// slots aren't known.
 		bool hook_close( sdk::IEngineVGui* engine_vgui );

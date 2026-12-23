@@ -20,6 +20,7 @@ namespace p2sr::hud {
 		                                     0,
 		                                     nullptr,
 		                                     nullptr };
+
 		// the position's point: the player's origin, at their feet,
 		// or their eye, the origin plus the view offset.
 		constexpr setting_choice_t position_point_choices[]{ { "origin", "Origin (feet)" }, { "eye", "Eye" } };
@@ -78,6 +79,7 @@ namespace p2sr::hud {
 		constexpr double limit{ 1e15 };
 		const double     scaled = std::clamp( static_cast< double >( value ) * powers[ places( decimals ) ], -limit,
 		                                      limit );
+
 		return static_cast< std::int64_t >( std::llround( scaled ) );
 	}
 
@@ -98,6 +100,7 @@ namespace p2sr::hud {
 
 		axis.m_steps = steps;
 		format_readout( steps, decimals, axis.m_text, sizeof( axis.m_text ) );
+
 		return true;
 	}
 
@@ -106,16 +109,19 @@ namespace p2sr::hud {
 		const unsigned char* at = reinterpret_cast< const unsigned char* >( text ? text : "" );
 		while( next_character( at ) != 0 )
 			++length;
+
 		return length;
 	}
 
 	bool fit_length( fit_t& fit, std::size_t length, double now, bool at_once ) noexcept {
 		const auto shown = static_cast< std::int32_t >( length );
 		fit.m_length     = shown;
+
 		if( shown >= fit.m_width || at_once ) {
 			const bool changed = shown != fit.m_width;
 			fit.m_width        = shown;
 			fit.m_narrow_at    = 0.0;
+
 			return changed;
 		}
 
@@ -123,9 +129,11 @@ namespace p2sr::hud {
 		if( fit.m_narrow_at == 0.0 ) {
 			fit.m_held      = shown;
 			fit.m_narrow_at = now + fit_hold_seconds;
-		} else {
+		}
+		else {
 			fit.m_held = std::max< std::int32_t >( fit.m_held, shown );
 		}
+
 		return false;
 	}
 
@@ -135,17 +143,20 @@ namespace p2sr::hud {
 
 		fit.m_width     = fit.m_held;
 		fit.m_narrow_at = 0.0;
+
 		// a text shorter still holds afresh from now.
 		if( fit.m_length < fit.m_width ) {
 			fit.m_held      = fit.m_length;
 			fit.m_narrow_at = now + fit_hold_seconds;
 		}
+
 		return true;
 	}
 
 	double next_narrowing( double due, const fit_t& fit ) noexcept {
 		if( fit.m_narrow_at == 0.0 )
 			return due;
+
 		return due == 0.0 ? fit.m_narrow_at : std::min< double >( due, fit.m_narrow_at );
 	}
 
@@ -160,13 +171,16 @@ namespace p2sr::hud {
 	void Hud::bind_readouts( model_binder_t& bind ) {
 		m_readouts      = { };
 		m_reading_known = false;
+
 		for( std::size_t readout = 0; readout < readout_count; ++readout ) {
 			readout_t& axes = m_readouts[ readout ];
 			ui_field_t widths[ readout_axes ]{ };
+
 			for( std::size_t axis = 0; axis < readout_axes; ++axis ) {
 				bind.value( readout_names[ readout ][ axis ], axes[ axis ].m_text );
 				widths[ axis ] = number_width( readout_axis_ids[ readout ][ axis ], axis * sizeof( readout_axis_t ) );
 			}
+
 			bind.list( readout_width_lists[ readout ], widths, &axes, m_view_rows );
 		}
 	}
@@ -187,8 +201,10 @@ namespace p2sr::hud {
 
 		for( readout_axis_t& axis : m_readouts[ readout ] )
 			axis.m_steps = stale_reading;
+
 		if( point && readout_at_eye( readout ) )
 			read_eye( );
+
 		if( m_preview )
 			show_readout( readout, true );
 	}
@@ -197,11 +213,14 @@ namespace p2sr::hud {
 	// the position's eye is read only while it shows it.
 	void Hud::update_readouts( const player_state_t& player ) {
 		m_readings = { player.m_position, player.m_angles, player.m_velocity };
+
 		for( std::size_t readout = 0; readout < readout_count; ++readout ) {
 			if( !element_shown( first_readout + readout ) )
 				continue;
+
 			if( readout_at_eye( readout ) )
 				read_eye( );
+
 			show_readout( readout, false );
 		}
 	}
@@ -209,6 +228,7 @@ namespace p2sr::hud {
 	void Hud::preview_readouts( ) {
 		if( readout_at_eye( position_readout ) )
 			read_eye( );
+
 		for( std::size_t readout = 0; readout < readout_count; ++readout )
 			show_readout( readout, true );
 	}
@@ -219,23 +239,31 @@ namespace p2sr::hud {
                                                      m_practice_mode ? run_mode_t::practice : run_mode_t::run );
 		vector_t               value    = m_readings[ readout ];
 		bool                   known    = m_reading_known;
+
 		// the position's eye: its origin plus the view offset, when known.
 		if( readout_at_eye( readout ) ) {
 			value = { value.m_x + m_view_offset.m_x, value.m_y + m_view_offset.m_y, value.m_z + m_view_offset.m_z };
 			known = known && m_eye_known;
 		}
+
 		const float axes[ readout_axes ]{ value.m_x, value.m_y, value.m_z };
+
 		for( std::size_t axis = 0; axis < readout_axes; ++axis ) {
 			if( !force && view[ readout_axis_option + axis ] == 0 )
 				continue;
+
 			// a value read afresh (an option changed) takes its width at once.
 			readout_axis_t& shown = m_readouts[ readout ][ axis ];
 			const bool      fresh = force || shown.m_steps == stale_reading;
+
 			if( !read_axis( shown, axes[ axis ], known, decimals, force ) )
 				continue;
+
 			push( readout_names[ readout ][ axis ] );
+
 			if( fit_axis( shown, m_clock, fresh ) )
 				push( readout_width_lists[ readout ] );
+
 			m_widths_moved = true;
 		}
 	}
@@ -243,8 +271,10 @@ namespace p2sr::hud {
 	void Hud::settle_readout_widths( ) {
 		for( std::size_t readout = 0; readout < readout_count; ++readout ) {
 			bool narrowed = false;
+
 			for( readout_axis_t& axis : m_readouts[ readout ] )
 				narrowed = settle_fit( axis.m_fit, m_clock ) || narrowed;
+
 			if( narrowed )
 				push( readout_width_lists[ readout ] );
 		}

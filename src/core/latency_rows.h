@@ -16,6 +16,7 @@ namespace p2sr {
 	public:
 		static constexpr const char* reflex_setting{ "video_reflex" };
 		static constexpr const char* anti_lag_setting{ "video_anti_lag" };
+
 		// the game's own Video section the rows join.
 		static constexpr const char* section{ "Display" };
 

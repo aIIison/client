@@ -41,8 +41,10 @@ namespace p2sr::triggers {
 
 	void Matcher::listen_inputs( ) {
 		bool wanted = false;
+
 		for( const rule_t& rule : m_set.m_rules )
 			wanted = wanted || rule.m_kind == rule_kind_t::entity;
+
 		wanted = wanted && m_active && m_events;
 		if( wanted == m_listening_inputs )
 			return;
@@ -51,12 +53,14 @@ namespace p2sr::triggers {
 			wanted = m_events->add_listener< entity_input_event_t >( &on_entity_input_event, this );
 		else
 			m_events->remove_listener< entity_input_event_t >( &on_entity_input_event, this );
+
 		m_listening_inputs = wanted;
 	}
 
 	void Matcher::remove( ) {
 		if( m_events )
 			m_events->remove_listeners( this );
+
 		m_events           = nullptr;
 		m_listening_inputs = false;
 		m_listener         = { };
@@ -67,19 +71,23 @@ namespace p2sr::triggers {
 		clear( );
 
 		std::string error;
+
 		if( set.m_rules.size( ) > max_rules || !validate( set, error ) )
 			return false;
 
 		// a set whose conditions don't hold is kept off, not refused.
 		const bool coop_ok     = set.m_conditions.m_coop == -1 || ( set.m_conditions.m_coop == 1 ) == coop;
 		bool       category_ok = set.m_conditions.m_categories.empty( );
+
 		for( const std::string& wanted : set.m_conditions.m_categories )
 			category_ok = category_ok || ( category && wanted == category );
+
 		if( !coop_ok || !category_ok )
 			return true;
 
 		m_set = set;
 		m_states.assign( m_set.m_rules.size( ), rule_state_t{ false, -1 } );
+
 		for( std::size_t index = 0; index < m_set.m_rules.size( ); ++index ) {
 			const std::string& after = m_set.m_rules[ index ].m_after;
 			for( std::size_t other = 0; other < m_set.m_rules.size( ) && !after.empty( ); ++other ) {
@@ -87,6 +95,7 @@ namespace p2sr::triggers {
 					m_states[ index ].m_after = static_cast< std::int32_t >( other );
 			}
 		}
+
 		m_active = true;
 		++m_revision;
 		listen_inputs( );
@@ -116,16 +125,19 @@ namespace p2sr::triggers {
 
 	std::size_t Matcher::split_names( const char** names, std::size_t capacity ) const noexcept {
 		std::size_t count = 0;
+
 		for( const rule_t& rule : m_set.m_rules ) {
 			const action_t action = rule.m_action == action_t::inherit ? m_set.m_default_action : rule.m_action;
 			if( count < capacity && action == action_t::split )
 				names[ count++ ] = rule.m_name.c_str( );
 		}
+
 		return count;
 	}
 
 	bool Matcher::load_map( const char* user_data, const char* map, bool coop, const char* category ) {
 		clear( );
+
 		if( !map || !map[ 0 ] ) {
 			m_status[ 0 ] = '\0';
 			return true;
@@ -133,6 +145,7 @@ namespace p2sr::triggers {
 
 		trigger_set_t set;
 		std::string   error;
+
 		if( !load_for_map( user_data, map, set, error ) ) {
 			if( error.empty( ) ) {
 				std::snprintf( m_status, sizeof( m_status ), "no set for %s", map );
@@ -152,6 +165,7 @@ namespace p2sr::triggers {
 		else
 			std::snprintf( m_status, sizeof( m_status ), "%s for %s, %u rules", set.m_name.c_str( ), map,
 			               static_cast< unsigned >( set.m_rules.size( ) ) );
+
 		return true;
 	}
 
@@ -190,8 +204,10 @@ namespace p2sr::triggers {
 		const auto restart = [ & ]( ) {
 			for( rule_state_t& state : m_states )
 				state.m_fired = false;
+
 			m_running    = true;
 			m_start_tick = tick;
+
 			if( m_listener.m_start )
 				m_listener.m_start( m_listener.m_context, tick );
 		};
@@ -200,6 +216,7 @@ namespace p2sr::triggers {
 		case action_t::start:
 			if( !m_running )
 				restart( );
+
 			break;
 		case action_t::force_start:
 			restart( );
@@ -207,21 +224,26 @@ namespace p2sr::triggers {
 		case action_t::split:
 			if( m_running && m_listener.m_split )
 				m_listener.m_split( m_listener.m_context, rule.m_name.c_str( ), tick );
+
 			break;
 		case action_t::stop:
 			if( m_running ) {
 				m_running = false;
+
 				if( m_listener.m_stop )
 					m_listener.m_stop( m_listener.m_context, tick );
 			}
+
 			break;
 		case action_t::pause:
 			if( m_running && m_listener.m_pause )
 				m_listener.m_pause( m_listener.m_context, tick );
+
 			break;
 		case action_t::resume:
 			if( m_running && m_listener.m_resume )
 				m_listener.m_resume( m_listener.m_context, tick );
+
 			break;
 		default:
 			break;
@@ -238,7 +260,9 @@ namespace p2sr::triggers {
 		// a new level is a new chance for every rule.
 		for( rule_state_t& state : m_states )
 			state.m_fired = false;
+
 		m_jump_held[ 0 ] = m_jump_held[ 1 ] = false;
+
 		for( std::size_t index = 0; index < m_set.m_rules.size( ); ++index ) {
 			if( m_set.m_rules[ index ].m_kind == rule_kind_t::load && eligible( index, -1 ) )
 				fire( index, tick );
@@ -263,12 +287,16 @@ namespace p2sr::triggers {
 			const rule_t& rule = m_set.m_rules[ index ];
 			if( rule.m_kind != rule_kind_t::entity || !eligible( index, -1 ) )
 				continue;
+
 			if( !rule.m_target_name.empty( ) && !name_matches( rule.m_target_name, event.m_target_name ) )
 				continue;
+
 			if( !rule.m_class_name.empty( ) && !name_matches( rule.m_class_name, event.m_class_name ) )
 				continue;
+
 			if( rule.m_input_name != ( event.m_input_name ? event.m_input_name : "" ) )
 				continue;
+
 			if( rule.m_has_parameter && rule.m_parameter != ( event.m_parameter ? event.m_parameter : "" ) )
 				continue;
 
@@ -302,7 +330,8 @@ namespace p2sr::triggers {
 		progress.m_revision   = m_revision;
 		progress.m_running    = m_running;
 		progress.m_start_tick = m_start_tick;
-		progress.m_count      = m_states.size( ) < max_rules ? m_states.size( ) : max_rules;
+
+		progress.m_count = m_states.size( ) < max_rules ? m_states.size( ) : max_rules;
 		for( std::size_t index = 0; index < progress.m_count; ++index )
 			progress.m_fired[ index ] = m_states[ index ].m_fired;
 	}
@@ -313,8 +342,10 @@ namespace p2sr::triggers {
 
 		m_running    = progress.m_running;
 		m_start_tick = progress.m_start_tick;
+
 		for( std::size_t index = 0; index < progress.m_count; ++index )
 			m_states[ index ].m_fired = progress.m_fired[ index ];
+
 		m_jump_held[ 0 ] = m_jump_held[ 1 ] = false;
 		return true;
 	}
@@ -334,6 +365,7 @@ namespace p2sr::triggers {
 			return;
 
 		const player_state_t* players[]{ &state.m_player, &state.m_partner };
+
 		for( std::int32_t player = 0; player < 2; ++player ) {
 			const player_state_t& seen = *players[ player ];
 			if( !seen.m_known )

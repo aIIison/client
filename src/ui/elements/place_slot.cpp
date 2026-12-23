@@ -31,6 +31,7 @@ namespace p2sr {
 		protected:
 			void OnAttributeChange( const Rml::ElementAttributes& changed ) override {
 				Rml::Element::OnAttributeChange( changed );
+
 				if( changed.count( on_attribute ) == 0 )
 					return;
 
@@ -41,12 +42,14 @@ namespace p2sr {
 
 			void OnUpdate( ) override {
 				Rml::Element::OnUpdate( );
+
 				if( !m_active )
 					return;
 
 				Rml::ElementDocument* const document = GetOwnerDocument( );
 				Rml::Element* const         editor   = document ? document->GetElementById( editor_id ) : nullptr;
-				Rml::Element* const         body     = editor ? editor->GetFirstChild( ) : nullptr;
+
+				Rml::Element* const body = editor ? editor->GetFirstChild( ) : nullptr;
 				if( !body ) {
 					m_active = false;
 					return;
@@ -63,7 +66,8 @@ namespace p2sr {
 					m_target = wanted;
 					Animate( Rml::PropertyId::Height, Rml::Property( wanted, Rml::Unit::PX ), fold_seconds, fold_tween,
 					         1, false );
-				} else if( m_reveal > 0 && --m_reveal == 0 ) {
+				}
+				else if( m_reveal > 0 && --m_reveal == 0 ) {
 					body->ScrollIntoView( { Rml::ScrollAlignment::Nearest, Rml::ScrollAlignment::Nearest,
 					                        Rml::ScrollBehavior::Smooth, Rml::ScrollParentage::Closest } );
 				}
@@ -71,19 +75,24 @@ namespace p2sr {
 				// the editor lies on the open slot, or folds with the closing
 				// one while it fades out.
 				const float height = GetBox( ).GetSize( Rml::BoxArea::Border ).y;
+
 				if( shown && ( m_on || editor->IsClassSet( "hidden" ) ) ) {
 					const Rml::Vector2f at    = GetAbsoluteOffset( Rml::BoxArea::Border );
 					const Rml::Vector2f where = editor->GetAbsoluteOffset( Rml::BoxArea::Border );
 					const float         width = GetBox( ).GetSize( Rml::BoxArea::Border ).x;
+
 					if( differs( at.y, where.y ) )
 						editor->SetProperty( Rml::PropertyId::Top,
 						                     Rml::Property( editor->GetOffsetTop( ) + at.y - where.y, Rml::Unit::PX ) );
+
 					if( differs( at.x, where.x ) )
 						editor->SetProperty(
 						    Rml::PropertyId::Left,
 						    Rml::Property( editor->GetOffsetLeft( ) + at.x - where.x, Rml::Unit::PX ) );
+
 					if( differs( width, editor->GetBox( ).GetSize( Rml::BoxArea::Border ).x ) )
 						editor->SetProperty( Rml::PropertyId::Width, Rml::Property( width, Rml::Unit::PX ) );
+
 					if( differs( height, editor->GetBox( ).GetSize( Rml::BoxArea::Border ).y ) )
 						editor->SetProperty( Rml::PropertyId::Height, Rml::Property( height, Rml::Unit::PX ) );
 				}

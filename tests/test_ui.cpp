@@ -98,6 +98,7 @@ namespace p2sr::tests {
 			file.insert( file.end( ), std::begin( pixels ), std::end( pixels ) );
 
 			image_t image;
+
 			if( !decode_tga( file.data( ), file.size( ), image ) || image.m_width != 2 || image.m_height != 2 ||
 			    image.m_pixels.size( ) != 16 )
 				return false;
@@ -120,6 +121,7 @@ namespace p2sr::tests {
 			file.insert( file.end( ), std::begin( packets ), std::end( packets ) );
 
 			image_t image;
+
 			if( !decode_tga( file.data( ), file.size( ), image ) || image.m_width != 4 || image.m_height != 1 )
 				return false;
 
@@ -157,6 +159,7 @@ namespace p2sr::tests {
 			constexpr std::size_t       pitch  = width * 4 + 12;
 			std::vector< std::uint8_t > bgrx( pitch * height, 0xEE );
 			std::uint32_t               noise = 12345;
+
 			for( std::int32_t y = 0; y < height; ++y ) {
 				for( std::int32_t x = 0; x < width; ++x ) {
 					std::uint8_t* pixel = &bgrx[ y * pitch + x * 4 ];
@@ -175,6 +178,7 @@ namespace p2sr::tests {
 
 			const std::string png = encode_png( bgrx.data( ), width, height, pitch );
 			image_t           image;
+
 			if( !decode_png( reinterpret_cast< const std::uint8_t* >( png.data( ) ), png.size( ), image ) ||
 			    image.m_width != width || image.m_height != height )
 				return false;
@@ -208,17 +212,20 @@ namespace p2sr::tests {
 			const float middle = toast_stack::clear( start, { 1100.0f, 300.0f, 160.0f, 120.0f }, 1280.0f, 720.0f, dp );
 			const float hidden = toast_stack::clear( start, { 1050.0f, 560.0f, 0.0f, 0.0f }, 1280.0f, 720.0f, dp );
 			const float low    = toast_stack::clear( 300.0f, { 1050.0f, 660.0f, 200.0f, 30.0f }, 1280.0f, 720.0f, dp );
+
 			// the main menu (#945): the stack keeps above both the full-width
 			// footer and the backdrop's caption over it.
 			const float footer  = toast_stack::clear( start, { 0.0f, 668.8f, 1280.0f, 51.2f }, 1280.0f, 720.0f, dp );
 			const float caption = toast_stack::clear( footer, { 1048.0f, 636.8f, 180.0f, 16.0f }, 1280.0f, 720.0f, dp );
 			const bool  menu    = footer == 720.0f - 668.8f + toast_stack::clearance_dp * dp &&
 			                  caption == 720.0f - 636.8f + toast_stack::clearance_dp * dp;
+
 			// a slot refits when its toast wrapped to another line or the dp
 			// changed, and not for less than half a pixel.
 			const bool refits = toast_stack::refit( 47.0f, 66.0f ) && toast_stack::refit( 66.0f, 47.0f ) &&
 			                    toast_stack::refit( 0.0f, 47.0f ) && !toast_stack::refit( 47.0f, 47.3f ) &&
 			                    !toast_stack::refit( 47.3f, 47.0f );
+
 			return times && corner == 720.0f - 560.0f + toast_stack::clearance_dp * dp &&
 			       bar == 720.0f - 570.0f + toast_stack::clearance_dp * dp && left == start && middle == start &&
 			       hidden == start && low == 300.0f && menu && refits;
@@ -239,7 +246,8 @@ namespace p2sr::tests {
 		bool pixel_near( const image_t& image, std::int32_t x, std::int32_t y, int red, int green, int blue,
 		                 int tolerance ) {
 			const std::uint8_t* pixel = &image.m_pixels[ ( static_cast< std::size_t >( y ) * image.m_width + x ) * 4 ];
-			const bool          matches = std::abs( pixel[ 0 ] - red ) <= tolerance &&
+
+			const bool matches = std::abs( pixel[ 0 ] - red ) <= tolerance &&
 			                     std::abs( pixel[ 1 ] - green ) <= tolerance &&
 			                     std::abs( pixel[ 2 ] - blue ) <= tolerance && pixel[ 3 ] == 255;
 			if( !matches )
@@ -252,9 +260,11 @@ namespace p2sr::tests {
 		bool test_jpeg_quadrants( ) {
 			for( const char* name : { "quadrants_444.jpg", "quadrants_420.jpg" } ) {
 				image_t image;
+
 				if( !decode_fixture( name, image ) || image.m_width != 16 || image.m_height != 16 ||
 				    image.m_pixels.size( ) != 16 * 16 * 4 )
 					return false;
+
 				if( !pixel_near( image, 3, 3, 220, 40, 40, 10 ) || !pixel_near( image, 12, 3, 40, 200, 60, 10 ) ||
 				    !pixel_near( image, 3, 12, 50, 80, 230, 10 ) || !pixel_near( image, 12, 12, 240, 240, 240, 10 ) )
 					return false;
@@ -277,6 +287,7 @@ namespace p2sr::tests {
 
 		bool test_jpeg_rejects( ) {
 			image_t image;
+
 			if( decode_fixture( "progressive.jpg", image ) || !image.m_pixels.empty( ) )
 				return false;
 
@@ -285,8 +296,10 @@ namespace p2sr::tests {
 			const std::string whole = read_text( fixture_path( "fixtures/ui/quadrants_444.jpg" ) );
 			const auto*       bytes = reinterpret_cast< const std::uint8_t* >( whole.data( ) );
 			std::uint8_t      noise[ 64 ]{ 0xFF, 0xD8 };
+
 			for( std::size_t index = 2; index < sizeof( noise ); ++index )
 				noise[ index ] = static_cast< std::uint8_t >( index * 37 );
+
 			if( whole.size( ) < 300 || decode_jpeg( bytes, 100, image ) || decode_jpeg( bytes, 2, image ) ||
 			    decode_jpeg( noise, sizeof( noise ), image ) || decode_jpeg( nullptr, 0, image ) )
 				return false;
@@ -299,6 +312,7 @@ namespace p2sr::tests {
 		// translation moves the result by its offset in clip space.
 		bool test_transform_projection( ) {
 			const D3DMATRIX projection = ui_projection( 1600.0f, 900.0f );
+
 			// column-major, as RmlUi stores it: the translation is in 12..14.
 			float           identity[ 16 ]{ 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 };
 			const D3DMATRIX same = ui_transformed_projection( identity, projection );
@@ -343,6 +357,7 @@ namespace p2sr::tests {
 			                   find_ui_image( "?p2sr/image/test-image", image ) && image.m_width == 2 &&
 			                   image.m_height == 1 && image.m_pixels.size( ) == 8 && image.m_pixels[ 0 ] == 128 &&
 			                   image.m_pixels[ 3 ] == 128;
+
 			// nearest pixel (#1415) goes with the picture, and with a new one.
 			bool       nearest{ true };
 			const bool smooth   = find_ui_image( "?p2sr/image/test-image", image, &nearest ) && !nearest;
@@ -404,6 +419,7 @@ namespace p2sr::tests {
 			labels[ 3 ].m_depth = 400.0f;
 			std::size_t order[ 4 ]{ };
 			label_order( labels, 4, order );
+
 			return order[ 0 ] == 2 && order[ 1 ] == 1 && order[ 2 ] == 3 && order[ 3 ] == 0;
 		}
 
@@ -449,6 +465,7 @@ namespace p2sr::tests {
 			// key down 'q' with left shift and right control, for window 3.
 			sdl_event_t key( 0x300, 3 );
 			key.set< std::int32_t >( 20, 'q' ).set< std::uint16_t >( 24, 0x0081 );
+
 			if( os::decode_sdl_event( key.m_bytes, 3, events, 8 ) != 1 ||
 			    events[ 0 ].m_kind != os::input_kind_t::key_down || events[ 0 ].m_key != os::key_t::q ||
 			    events[ 0 ].m_modifiers != ( os::modifier_shift | os::modifier_control ) )
@@ -462,6 +479,7 @@ namespace p2sr::tests {
 			// right button at (12, 34) maps to button 1.
 			sdl_event_t click( 0x401, 3 );
 			click.set< std::uint8_t >( 16, 3 ).set< std::int32_t >( 20, 12 ).set< std::int32_t >( 24, 34 );
+
 			if( os::decode_sdl_event( click.m_bytes, 3, events, 8 ) != 1 ||
 			    events[ 0 ].m_kind != os::input_kind_t::mouse_down || events[ 0 ].m_button != 1 ||
 			    events[ 0 ].m_x != 12 || events[ 0 ].m_y != 34 )
@@ -470,22 +488,30 @@ namespace p2sr::tests {
 			// the side buttons (SDL's 4 and 5) are buttons 3 and 4; others are dropped.
 			sdl_event_t side( 0x402, 3 );
 			side.set< std::uint8_t >( 16, 5 );
+
 			if( os::decode_sdl_event( side.m_bytes, 3, events, 8 ) != 1 ||
 			    events[ 0 ].m_kind != os::input_kind_t::mouse_up || events[ 0 ].m_button != 4 )
 				return false;
+
 			side.set< std::uint8_t >( 16, 4 );
+
 			if( os::decode_sdl_event( side.m_bytes, 3, events, 8 ) != 1 || events[ 0 ].m_button != 3 )
 				return false;
+
 			side.set< std::uint8_t >( 16, 2 );
+
 			if( os::decode_sdl_event( side.m_bytes, 3, events, 8 ) != 1 || events[ 0 ].m_button != 2 )
 				return false;
+
 			side.set< std::uint8_t >( 16, 6 );
+
 			if( os::decode_sdl_event( side.m_bytes, 3, events, 8 ) != 0 )
 				return false;
 
 			// a flipped wheel turns around.
 			sdl_event_t wheel( 0x403, 3 );
 			wheel.set< std::int32_t >( 20, 2 ).set< std::uint32_t >( 24, 1 );
+
 			if( os::decode_sdl_event( wheel.m_bytes, 3, events, 8 ) != 1 || events[ 0 ].m_wheel != -2.0f )
 				return false;
 
@@ -493,6 +519,7 @@ namespace p2sr::tests {
 			sdl_event_t text( 0x303, 3 );
 			const char  typed[]{ "a\xC3\xA9\xE2\x82\xAC" };
 			std::memcpy( text.m_bytes + 12, typed, sizeof( typed ) );
+
 			if( os::decode_sdl_event( text.m_bytes, 3, events, 8 ) != 3 || events[ 0 ].m_character != 'a' ||
 			    events[ 1 ].m_character != 0xE9 || events[ 2 ].m_character != 0x20AC )
 				return false;
@@ -554,6 +581,7 @@ namespace p2sr::tests {
 				double        m_maximum;
 				double        m_finest;
 			};
+
 			const step_policy_t scaled = scaled_steps( 0.01 );
 			const step_policy_t fine   = scaled_steps( 0.01, 0.1 );
 			const case_t        cases[]{
@@ -609,9 +637,11 @@ namespace p2sr::tests {
                 { 30.0, -10.0, 30.0, listed_steps( frame_rates ), 30.0, 999.0, 1.0 },
             };
 			bool ok = true;
+
 			for( const case_t& each : cases ) {
 				const double to = step_number( each.m_from, each.m_steps, each.m_policy, each.m_minimum, each.m_maximum,
 				                               each.m_finest );
+
 				// on the grid: off by no more than a double's rounding.
 				if( to != each.m_to && std::fabs( to - each.m_to ) > 1e-12 * std::max( 1.0, std::fabs( each.m_to ) ) ) {
 					std::printf( "\n  %g by %g: %.17g, not %g", each.m_from, each.m_steps, to, each.m_to );
@@ -621,11 +651,15 @@ namespace p2sr::tests {
 
 			// a run of presses from 0 to 1000 and back ends on round values.
 			double value = 0.0;
+
 			for( int press = 0; press < 60; ++press )
 				value = step_number( value, 1.0, scaled, 0.0, 1000.0, 0.01 );
+
 			const bool up = value == 1000.0;
+
 			for( int press = 0; press < 80; ++press )
 				value = step_number( value, -1.0, scaled, 0.0, 1000.0, 0.01 );
+
 			// a float's 0.1 counts as 0.1.
 			const bool floats =
 			    std::fabs( step_number( static_cast< double >( 0.1f ), -1.0, scaled, 0.0, 1.0, 0.01 ) - 0.09 ) < 1e-9;
@@ -642,8 +676,10 @@ namespace p2sr::tests {
 				event.m_kind      = os::input_kind_t::key_down;
 				event.m_key       = key;
 				event.m_modifiers = modifiers;
+
 				return find_field::action_for( event, filled );
 			};
+
 			os::input_event_t released{ };
 			released.m_kind      = os::input_kind_t::key_up;
 			released.m_key       = os::key_t::f;
@@ -663,21 +699,25 @@ namespace p2sr::tests {
 		bool test_screen_fade( ) {
 			const double  length = screen_fade_seconds;
 			screen_fade_t fade;
+
 			if( fade.opacity( 0.0 ) != 0.0f || !fade.done( 0.0 ) )
 				return false;
 
 			fade.start( 1.0f, 10.0 );
 			const float early = fade.opacity( 10.0 + length * 0.25 );
-			const float half  = fade.opacity( 10.0 + length * 0.5 );
+
+			const float half = fade.opacity( 10.0 + length * 0.5 );
 			if( fade.opacity( 10.0 ) != 0.0f || fade.done( 10.0 + length * 0.5 ) || std::fabs( half - 0.75f ) > 1e-4f ||
 			    early <= 0.0f || early >= half )
 				return false;
+
 			if( !fade.done( 10.0 + length + 1e-9 ) || fade.opacity( 10.0 + length + 1e-9 ) != 1.0f ||
 			    fade.opacity( 99.0 ) != 1.0f )
 				return false;
 
 			// closing: from 1 down to 0 in the full time.
 			fade.start( 0.0f, 20.0 );
+
 			if( fade.opacity( 20.0 ) != 1.0f || std::fabs( fade.opacity( 20.0 + length * 0.5 ) - 0.25f ) > 1e-4f ||
 			    !fade.done( 20.0 + length + 1e-9 ) || fade.opacity( 20.0 + length + 1e-9 ) != 0.0f )
 				return false;
@@ -685,6 +725,7 @@ namespace p2sr::tests {
 			// opened again halfway through closing: from 0.25, in 0.75 of the time.
 			fade.start( 1.0f, 20.0 + length * 0.5 );
 			const double end = 20.0 + length * 0.5 + length * 0.75;
+
 			// (end is a hair later: x87 and SSE round the sum differently.)
 			if( std::fabs( fade.opacity( 20.0 + length * 0.5 ) - 0.25f ) > 1e-4f || fade.done( end - 1e-6 ) ||
 			    !fade.done( end + 1e-9 ) || fade.opacity( end + 1e-9 ) != 1.0f )
@@ -705,10 +746,12 @@ namespace p2sr::tests {
 			fade.start( 0.0f, 40.0 );
 			fade.hold( fade.opacity( 40.0 ), shown );
 			next.start( 1.0f, shown );
+
 			for( const double share : { 0.0, 0.3, 0.6, 0.99 } ) {
 				if( fade.done( shown + length * share ) || fade.opacity( shown + length * share ) != 1.0f )
 					return false;
 			}
+
 			const double crossed = shown + length + 1e-9;
 			const bool   swapped = fade.done( crossed ) && next.done( crossed ) && next.opacity( crossed ) == 1.0f;
 			fade.hold( fade.opacity( 50.0 ), 50.0 );
@@ -735,6 +778,7 @@ namespace p2sr::tests {
 			const bool chosen = close( ui_scale_for( 1440.0f, 125 ), 1.25f ) &&
 			                    close( ui_scale_for( 1080.0f, 150 ), 1.2f ) &&
 			                    close( ui_scale_for( 1080.0f, 80 ), 0.8f );
+
 			return automatic && chosen && close( ui_dp_ratio( 1080.0f ), 1.0f );
 		}
 
@@ -743,12 +787,14 @@ namespace p2sr::tests {
 		bool test_hud_dp_ratio( ) {
 			const auto close = []( float a, float b ) { return a > b - 0.001f && a < b + 0.001f; };
 			bool       ok    = true;
+
 			for( const std::int32_t percent : { 0, 80, 150 } ) {
 				ui_scale_percent.store( percent );
 				ok = ok && close( ui_hud_dp_ratio( 900.0f ), 1.0f ) && close( ui_hud_dp_ratio( 1080.0f ), 1.2f ) &&
 				     close( ui_hud_dp_ratio( 1440.0f ), 1.6f ) && close( ui_hud_dp_ratio( 720.0f ), 0.8f ) &&
 				     close( ui_hud_dp_ratio( 0.0f ), 1.0f );
 			}
+
 			ui_scale_percent.store( 0 );
 			return ok;
 		}
@@ -757,30 +803,37 @@ namespace p2sr::tests {
 		// questions from its own bookkeeping; nothing draws.
 		bool test_ui_without_device( ) {
 			Ui ui;
+
 			if( ui.available( ) || !ui.add_screen( "test", "test/test.rml" ) || ui.add_screen( "", "x.rml" ) ||
 			    ui.add_screen( "x", nullptr ) )
 				return false;
+
 			if( !ui.open( "test" ) || ui.open( "test" ) || !ui.showing( "test" ) || ui.showing( "other" ) )
 				return false;
 
 			ui.close( "test" );
+
 			if( ui.showing( "test" ) )
 				return false;
 
 			ui.open( "test" );
 			ui.close_all( );
+
 			if( ui.showing( "test" ) )
 				return false;
 
-			bool             flag{ };
-			std::int32_t     number{ };
-			char             text[ 8 ]{ };
+			bool         flag{ };
+			std::int32_t number{ };
+			char         text[ 8 ]{ };
+
 			const ui_model_t model = ui.create_model( "test_model" );
 			if( model == invalid_model || ui.create_model( "" ) != invalid_model )
 				return false;
+
 			if( !ui.bind_toggle( model, "flag", &flag ) || !ui.bind_integer( model, "number", &number ) ||
 			    !ui.bind_text( model, "text", text, sizeof( text ) ) )
 				return false;
+
 			if( ui.bind_toggle( model, "missing", nullptr ) || ui.bind_text( model, "empty", text, 0 ) ||
 			    ui.bind_integer( invalid_model, "x", &number ) )
 				return false;
@@ -797,12 +850,15 @@ namespace p2sr::tests {
 				const ui_model_t again = ui.create_model( "test_again" );
 				if( again == invalid_model || !ui.bind_toggle( again, "flag", &flag ) )
 					return false;
+
 				ui.destroy_model( again );
 			}
 
 			ui.set_hud_visible( false );
+
 			if( ui.hud_visible( ) )
 				return false;
+
 			ui.set_hud_visible( true );
 
 			// stylesheets and fonts are queued like everything else; removing
@@ -811,6 +867,7 @@ namespace p2sr::tests {
 			    ui.add_stylesheet( "test_theme", nullptr ) || !ui.add_font( "/mods/test/font.ttf" ) ||
 			    ui.add_font( "" ) )
 				return false;
+
 			ui.remove_stylesheet( "test_theme" );
 			ui.remove_stylesheet( "never_added" );
 			ui.remove_stylesheet( nullptr );
@@ -851,10 +908,13 @@ namespace p2sr::tests {
 		void log_event( void* context, const char* const* arguments, std::size_t count ) {
 			auto&       seen = *static_cast< event_log_t* >( context );
 			std::string call = count > 0 ? arguments[ 0 ] : "";
+
 			for( std::size_t index = 1; index < count; ++index )
 				call += ( index == 1 ? ":" : "," ) + std::string( arguments[ index ] );
+
 			if( seen.m_count < 8 )
 				seen.m_threads[ seen.m_count ] = os::current_thread_id( );
+
 			++seen.m_count;
 			seen.m_calls.push_back( call );
 		}
@@ -868,6 +928,7 @@ namespace p2sr::tests {
 				std::string m_id;
 				std::string m_document;
 			};
+
 			std::vector< entry_t >     screens;
 			std::vector< std::string > dropped;
 			const auto                 drop = [ & ]( entry_t& entry ) { dropped.push_back( entry.m_document ); };
@@ -900,6 +961,7 @@ namespace p2sr::tests {
 			backend.preload( "settings" );
 			backend.preload( nullptr );
 			const auto queued = backend.queued_commands( );
+
 			return queued.size( ) >= 2 && queued[ queued.size( ) - 2 ].first == ui_command_t::kind_t::preload &&
 			       queued[ queued.size( ) - 2 ].second == "settings" &&
 			       queued.back( ).first == ui_command_t::kind_t::preload && queued.back( ).second.empty( );
@@ -913,6 +975,7 @@ namespace p2sr::tests {
 			UiBackend&       backend = UiBackend::instance( );
 			const ui_model_t model   = ui.create_model( "test_events" );
 			event_log_t      seen;
+
 			if( model == invalid_model || backend.run_events( ) != 0 )
 				return false;
 
@@ -947,6 +1010,7 @@ namespace p2sr::tests {
 			const ui_model_t model   = ui.create_model( "test_events" );
 			event_log_t      seen;
 			const char*      arguments[]{ "click" };
+
 			if( model == invalid_model ||
 			    !backend.raise_event( { &log_event, &seen, model, backend.model_generation( model ) }, arguments, 1,
 			                          true ) )
@@ -972,16 +1036,19 @@ namespace p2sr::tests {
 			const ui_model_t    model   = ui.create_model( "test_events" );
 			event_log_t         seen;
 			const std::uint32_t warnings = backend.warnings( );
+
 			if( model == invalid_model )
 				return false;
 
 			const ui_event_binding_t binding{ &log_event, &seen, model, backend.model_generation( model ) };
 			bool                     filled = true;
+
 			for( std::size_t index = 0; index < UiBackend::event_capacity; ++index ) {
 				const std::string number = std::to_string( index );
 				const char*       arguments[]{ number.c_str( ) };
 				filled = filled && backend.raise_event( binding, arguments, 1, false );
 			}
+
 			const char* extra[]{ "extra" };
 			const bool  refused = !backend.raise_event( binding, extra, 1, false ) &&
 			                     backend.warnings( ) == warnings + 1;
@@ -1001,11 +1068,13 @@ namespace p2sr::tests {
 			const char* none[]{ nullptr, "" };
 			const char* out[ ui_event_t::max_arguments ]{ };
 			event.set_arguments( none, 2 );
+
 			if( event.arguments( out ) != 2 || std::strcmp( out[ 0 ], "" ) != 0 || std::strcmp( out[ 1 ], "" ) != 0 )
 				return false;
 
 			const char* many[]{ "0", "1", "2", "3", "4", "5", "6", "7", "8", "9" };
 			event.set_arguments( many, 10 );
+
 			if( event.arguments( out ) != ui_event_t::max_arguments || std::strcmp( out[ 7 ], "7" ) != 0 )
 				return false;
 
@@ -1043,6 +1112,7 @@ namespace p2sr::tests {
 				std::int32_t m_value;
 				bool         m_on;
 			};
+
 			const row_t       rows[ 2 ]{ { "first", 1, true }, { "second", 2, false } };
 			const std::size_t count = 2;
 
@@ -1051,6 +1121,7 @@ namespace p2sr::tests {
 			    { "value", ui_value_t::integer, offsetof( row_t, m_value ), 0 },
 			    { "on", ui_value_t::toggle, offsetof( row_t, m_on ), 0 },
 			};
+
 			// a text field without a buffer, and one reaching past the row.
 			const ui_field_t no_buffer[]{ { "name", ui_value_t::text, 0, 0 } };
 			const ui_field_t past_end[]{ { "value", ui_value_t::integer, sizeof( row_t ) - 2, 0 } };
@@ -1075,6 +1146,7 @@ namespace p2sr::tests {
 			struct row_t {
 				std::int32_t m_value;
 			};
+
 			const row_t       rows[ 2 ]{ { 1 }, { 2 } };
 			const std::size_t count = 2;
 			const ui_field_t  fields[]{ { "value", ui_value_t::integer, offsetof( row_t, m_value ), 0 } };
@@ -1100,13 +1172,16 @@ namespace p2sr::tests {
 			bind.also( true );
 
 			std::vector< std::string > names;
+
 			for( const auto& [ kind, name ] : UiBackend::instance( ).queued_commands( ) )
 				if( name.rfind( "binder_", 0 ) == 0 && kind != ui_command_t::kind_t::create_model )
 					names.push_back( name );
+
 			ui.destroy_model( bind.m_model );
 
 			const std::vector< std::string > expected{ "binder_toggle", "binder_integer", "binder_decimal",
 			                                           "binder_text",   "binder_rows",    "binder_event" };
+
 			return bound && refused && !bind.m_bound && names == expected;
 		}
 
@@ -1120,15 +1195,18 @@ namespace p2sr::tests {
 				void key( std::int32_t key ) {
 					m_key = key;
 				}
+
 				bool close( ) {
 					return ++m_closed > 0;
 				}
 			};
+
 			screen_t          screen;
 			const char* const key[]{ "27" };
 			model_binder_t::run< &screen_t::key >( &screen, key, 1 );
 			model_binder_t::run< &screen_t::key >( &screen, nullptr, 0 );
 			model_binder_t::run< &screen_t::close >( &screen, nullptr, 0 );
+
 			return screen.m_key == 27 && screen.m_closed == 1;
 		}
 
@@ -1147,6 +1225,7 @@ namespace p2sr::tests {
 				if( message.find( "out of range" ) != Rml::String::npos ||
 				    message.find( "Could not get value" ) != Rml::String::npos )
 					++m_misses;
+
 				return true;
 			}
 		};
@@ -1156,20 +1235,27 @@ namespace p2sr::tests {
 			                                             Rml::Span< const int > ) override {
 				return 1;
 			}
+
 			void RenderGeometry( Rml::CompiledGeometryHandle, Rml::Vector2f, Rml::TextureHandle ) override {
 			}
+
 			void ReleaseGeometry( Rml::CompiledGeometryHandle ) override {
 			}
+
 			Rml::TextureHandle LoadTexture( Rml::Vector2i&, const Rml::String& ) override {
 				return 0;
 			}
+
 			Rml::TextureHandle GenerateTexture( Rml::Span< const Rml::byte >, Rml::Vector2i ) override {
 				return 1;
 			}
+
 			void ReleaseTexture( Rml::TextureHandle ) override {
 			}
+
 			void EnableScissorRegion( bool ) override {
 			}
+
 			void SetScissorRegion( Rml::Rectanglei ) override {
 			}
 		};
@@ -1179,8 +1265,10 @@ namespace p2sr::tests {
 				std::int32_t m_index;
 				char         m_name[ 8 ];
 			};
+
 			row_t       rows[ 10 ]{ };
 			std::size_t count = 10;
+
 			for( std::int32_t index = 0; index < 10; ++index ) {
 				rows[ index ].m_index = index;
 				std::snprintf( rows[ index ].m_name, sizeof( rows[ index ].m_name ), "row %d",
@@ -1191,6 +1279,7 @@ namespace p2sr::tests {
 			list_render_t render;
 			Rml::SetSystemInterface( &log );
 			Rml::SetRenderInterface( &render );
+
 			if( !Rml::Initialise( ) )
 				return false;
 
@@ -1202,7 +1291,8 @@ namespace p2sr::tests {
 			    { "name", offsetof( row_t, m_name ),
 			      std::make_unique< UiFieldDefinition >( ui_value_t::text, sizeof( row_t::m_name ) ) } );
 
-			bool                      shown = false, shrunk = false, quiet = false, guarded = false;
+			bool shown = false, shrunk = false, quiet = false, guarded = false;
+
 			Rml::DataModelConstructor constructor = context ? context->CreateDataModel( "list" )
 			                                                : Rml::DataModelConstructor{ };
 			if( constructor && constructor.BindCustomDataVariable( "rows", Rml::DataVariable( &list, &list ) ) ) {
@@ -1212,10 +1302,12 @@ namespace p2sr::tests {
 				                                     "data-for=\"row : rows\" data-attr-data-index=\"row.index\" "
 				                                     "data-class-odd=\"row.index % 2 == 1\" data-if=\"row.index >= "
 				                                     "0\">{{ row.name }}</p></div></body></rml>" );
+
 				Rml::Element* parent = document ? document->GetElementById( "rows" ) : nullptr;
 				if( parent ) {
 					document->Show( );
 					context->Update( );
+
 					// data-for keeps its own hidden element among the rows.
 					shown = parent->GetNumChildren( ) == 11 && log.m_misses == 0;
 
@@ -1229,15 +1321,18 @@ namespace p2sr::tests {
 					// past every row RmlUi was told about is still a mistake.
 					guarded = !list.Child( nullptr, Rml::DataAddressEntry( 5 ) ) && log.m_misses == 1;
 				}
+
 				if( document )
 					document->Close( );
 			}
+
 			Rml::RemoveContext( "list_shrinks" );
 			Rml::Shutdown( );
 
 			if( !( shown && shrunk && quiet && guarded ) )
 				std::printf( "\n  shown=%d shrunk=%d quiet=%d (%d misses) guarded=%d\n", shown, shrunk, quiet,
 				             log.m_misses, guarded );
+
 			return shown && shrunk && quiet && guarded;
 		}
 
@@ -1248,6 +1343,7 @@ namespace p2sr::tests {
 			list_render_t render;
 			Rml::SetSystemInterface( &log );
 			Rml::SetRenderInterface( &render );
+
 			if( !Rml::Initialise( ) )
 				return false;
 
@@ -1258,6 +1354,7 @@ namespace p2sr::tests {
 			                  "<rml><head><style>p { opacity: 0.5; } p.on { opacity: 1; }</style></head>"
 			                  "<body><p id=\"row\">row</p></body></rml>" )
 			            : nullptr;
+
 			Rml::Element* row = document ? document->GetElementById( "row" ) : nullptr;
 			if( row ) {
 				document->Show( );
@@ -1274,13 +1371,16 @@ namespace p2sr::tests {
 				context->Update( );
 				caught_up = row->GetComputedValues( ).opacity( ) == 1.0f;
 			}
+
 			if( document )
 				document->Close( );
+
 			Rml::RemoveContext( "hidden_idle" );
 			Rml::Shutdown( );
 
 			if( !( shown && idle && caught_up ) )
 				std::printf( "\n  shown=%d idle=%d caught_up=%d\n", shown, idle, caught_up );
+
 			return shown && idle && caught_up;
 		}
 
@@ -1301,10 +1401,12 @@ namespace p2sr::tests {
 			list_render_t render;
 			Rml::SetSystemInterface( &log );
 			Rml::SetRenderInterface( &render );
+
 			if( !Rml::Initialise( ) )
 				return false;
 
 			bool kept = false, shown = false, wider = false, spaced = false, laid_out = false;
+
 			if( Rml::LoadFontFace( fixture_path( "../src/ui/theme/fonts/JetBrainsMono-Medium.ttf" ) ) ) {
 				Rml::Context*         context = Rml::CreateContext( "text_layout", { 640, 360 } );
 				Rml::ElementDocument* document =
@@ -1314,7 +1416,8 @@ namespace p2sr::tests {
 				                                           "<body><span id=\"time\">12.34</span></body></rml>" )
 				        : nullptr;
 				Rml::Element* span = document ? document->GetElementById( "time" ) : nullptr;
-				auto*         text = span ? rmlui_dynamic_cast< Rml::ElementText* >( span->GetFirstChild( ) ) : nullptr;
+
+				auto* text = span ? rmlui_dynamic_cast< Rml::ElementText* >( span->GetFirstChild( ) ) : nullptr;
 				if( text ) {
 					document->Show( );
 					context->Update( );
@@ -1333,15 +1436,19 @@ namespace p2sr::tests {
 					text->SetText( "12 3.4" );
 					spaced = layout_probe_t::dirty( document );
 				}
+
 				if( document )
 					document->Close( );
+
 				Rml::RemoveContext( "text_layout" );
 			}
+
 			Rml::Shutdown( );
 
 			if( !( kept && shown && wider && laid_out && spaced ) )
 				std::printf( "\n  kept=%d shown=%d wider=%d laid_out=%d spaced=%d\n", kept, shown, wider, laid_out,
 				             spaced );
+
 			return kept && shown && wider && laid_out && spaced;
 		}
 
@@ -1352,6 +1459,7 @@ namespace p2sr::tests {
 			const auto holds = []( const char* file, const char* text ) {
 				return read_text( fixture_path( file ) ).find( text ) != std::string::npos;
 			};
+
 			return holds( "../src/ui/screens/hud/speed.rml", "data-class-metered=\"view.meter\"" ) &&
 			       holds( "../src/ui/screens/hud/speed.rml", "#hud-content.metered" ) &&
 			       holds( "../src/ui/screens/hud/timer.rml", "data-class-lean=" ) &&
@@ -1376,38 +1484,49 @@ namespace p2sr::tests {
 				const std::size_t length = std::strlen( token );
 				if( m_text.compare( m_at, length, token ) != 0 )
 					return false;
+
 				m_at += length;
 				return true;
 			}
 
 			double primary( ) {
 				skip( );
+
 				if( take( "!" ) )
 					return primary( ) == 0.0 ? 1.0 : 0.0;
+
 				if( take( "(" ) ) {
 					const double value = either( );
 					take( ")" );
+
 					return value;
 				}
+
 				if( take( "''" ) )
 					return 0.0;
+
 				const std::size_t start = m_at;
 				while( m_at < m_text.size( ) && ( std::isalnum( static_cast< unsigned char >( m_text[ m_at ] ) ) ||
 				                                  m_text[ m_at ] == '_' || m_text[ m_at ] == '.' ) )
 					++m_at;
+
 				const std::string word = m_text.substr( start, m_at - start );
 				if( !word.empty( ) && std::isdigit( static_cast< unsigned char >( word[ 0 ] ) ) )
 					return std::atof( word.c_str( ) );
+
 				const auto found = word.rfind( "view.", 0 ) == 0 ? m_view.find( word.substr( 5 ) ) : m_view.end( );
 				return found != m_view.end( ) ? found->second : 1.0;
 			}
 
 			double compared( ) {
 				const double left = primary( );
+
 				if( take( "==" ) )
 					return left == primary( ) ? 1.0 : 0.0;
+
 				if( take( "!=" ) )
 					return left != primary( ) ? 1.0 : 0.0;
+
 				return left;
 			}
 
@@ -1415,6 +1534,7 @@ namespace p2sr::tests {
 				double value = compared( );
 				while( take( "&&" ) )
 					value = ( compared( ) != 0.0 && value != 0.0 ) ? 1.0 : 0.0;
+
 				return value;
 			}
 
@@ -1422,6 +1542,7 @@ namespace p2sr::tests {
 				double value = both( );
 				while( take( "||" ) )
 					value = ( both( ) != 0.0 || value != 0.0 ) ? 1.0 : 0.0;
+
 				return value;
 			}
 		};
@@ -1433,24 +1554,30 @@ namespace p2sr::tests {
 		std::string hud_document_text( const std::string& path ) {
 			std::string       text   = read_text( path );
 			const std::string folder = std::filesystem::path{ path }.parent_path( ).u8string( ) + "/";
+
 			for( std::size_t link = text.find( "<link " ); link != std::string::npos;
 			     link             = text.find( "<link ", link ) ) {
-				const std::size_t end   = text.find( "/>", link );
-				const std::size_t href  = text.find( "href=\"", link );
+				const std::size_t end  = text.find( "/>", link );
+				const std::size_t href = text.find( "href=\"", link );
+
 				const std::size_t close = href == std::string::npos ? std::string::npos : text.find( '"', href + 6 );
 				if( end == std::string::npos || close == std::string::npos || close > end )
 					return { };
+
 				const std::string sheet = "<style>" + read_text( folder + text.substr( href + 6, close - href - 6 ) ) +
 				                          "</style>";
 				text.replace( link, end + 2 - link, sheet );
 				link += sheet.size( );
 			}
+
 			for( std::size_t value = text.find( "{{" ); value != std::string::npos; value = text.find( "{{", value ) ) {
 				const std::size_t end = text.find( "}}", value );
 				if( end == std::string::npos )
 					return { };
+
 				text.replace( value, end + 2 - value, "00" );
 			}
+
 			// a list's template is only parsed when data-for is gone.
 			for( const char* attribute : { " data-model=\"", " data-for=\"" } ) {
 				for( std::size_t at = text.find( attribute ); at != std::string::npos;
@@ -1458,9 +1585,11 @@ namespace p2sr::tests {
 					const std::size_t end = text.find( '"', at + std::strlen( attribute ) );
 					if( end == std::string::npos )
 						return { };
+
 					text.erase( at, end + 1 - at );
 				}
 			}
+
 			return text;
 		}
 
@@ -1480,6 +1609,7 @@ namespace p2sr::tests {
 			sources.m_ui     = &ui;
 			sources.m_config = &config;
 			sources.m_events = &events;
+
 			if( !hud.install( sources ) )
 				return false;
 
@@ -1496,10 +1626,12 @@ namespace p2sr::tests {
 					return true;
 				}
 			};
+
 			moving_clock_t log;
 			list_render_t  render;
 			Rml::SetSystemInterface( &log );
 			Rml::SetRenderInterface( &render );
+
 			if( !Rml::Initialise( ) ) {
 				hud.remove( );
 				return false;
@@ -1507,10 +1639,12 @@ namespace p2sr::tests {
 
 			bool        fonts = true;
 			std::size_t checked{ }, failures{ };
+
 			for( const char* font : { "Inter-Regular", "Inter-Medium", "Inter-SemiBold", "Inter-Bold",
 			                          "JetBrainsMono-Medium", "JetBrainsMono-SemiBold" } )
 				fonts = fonts && Rml::LoadFontFace( fixture_path(
 				                     ( std::string{ "../src/ui/theme/fonts/" } + font + ".ttf" ).c_str( ) ) );
+
 			Rml::Context*           context  = fonts ? Rml::CreateContext( "hud_every_part", { 1280, 720 } ) : nullptr;
 			const hud::HudRegistry& registry = hud.registry( );
 			for( std::size_t index = 0; context && index < registry.count( ); ++index ) {
@@ -1518,16 +1652,21 @@ namespace p2sr::tests {
 				const std::string         text =
 				    hud_document_text( fixture_path( ( "../src/ui/" + element->m_document ).c_str( ) ) );
 				Rml::ElementDocument* document = text.empty( ) ? nullptr : context->LoadDocumentFromMemory( text );
-				Rml::Element*         panel    = document ? document->GetElementById( "hud-content" ) : nullptr;
+
+				Rml::Element* panel = document ? document->GetElementById( "hud-content" ) : nullptr;
 				if( document && !panel )
 					panel = document->GetFirstChild( );
+
 				if( !panel ) {
 					std::printf( "\n  %s: not laid out", element->m_id.c_str( ) );
 					++failures;
+
 					if( document )
 						document->Close( );
+
 					continue;
 				}
+
 				document->Show( );
 
 				// every element's bound classes, from its data-class attributes.
@@ -1536,11 +1675,13 @@ namespace p2sr::tests {
 					std::string   m_name;
 					std::string   m_expression;
 				};
+
 				std::vector< bound_t >       bound;
 				std::vector< Rml::Element* > stack{ panel };
 				while( !stack.empty( ) ) {
 					Rml::Element* at = stack.back( );
 					stack.pop_back( );
+
 					for( const auto& [ name, value ] : at->GetAttributes( ) ) {
 						if( name.rfind( "data-class-", 0 ) == 0 ) {
 							std::string expression = value.Get< Rml::String >( );
@@ -1550,6 +1691,7 @@ namespace p2sr::tests {
 							bound.push_back( { at, name.substr( 11 ), expression } );
 						}
 					}
+
 					for( int child = 0; child < at->GetNumChildren( ); ++child )
 						stack.push_back( at->GetChild( child ) );
 
@@ -1561,6 +1703,7 @@ namespace p2sr::tests {
 							Rml::Element* number = child < 0 ? at : at->GetChild( child );
 							fits = number->IsClassSet( "fit" ) && number->HasAttribute( "data-style-width" );
 						}
+
 						if( !fits ) {
 							std::printf( "\n  %s: %s has no width of its own", element->m_id.c_str( ),
 							             at->GetAddress( ).c_str( ) );
@@ -1576,26 +1719,35 @@ namespace p2sr::tests {
 				std::map< std::string, std::int32_t >                defaults;
 				std::vector< std::size_t >                           toggles;
 				std::vector< std::map< std::string, std::int32_t > > views;
+
 				for( std::size_t option = hud::common_option_count; option < table.count( ); ++option ) {
 					const hud::option_t* entry = table.at( option );
 					defaults[ entry->m_id ]    = entry->m_default;
+
 					if( entry->m_type == hud::option_type_t::toggle )
 						toggles.push_back( option );
 				}
+
 				std::vector< std::map< std::string, std::int32_t > > toggled{ defaults };
+
 				for( const std::int32_t all : { 0, 1 } ) {
 					auto view = defaults;
+
 					for( const std::size_t option : toggles )
 						view[ table.at( option )->m_id ] = all;
+
 					toggled.push_back( view );
+
 					for( const std::size_t option : toggles ) {
 						auto single                        = view;
 						single[ table.at( option )->m_id ] = 1 - all;
 						toggled.push_back( single );
 					}
 				}
+
 				for( const auto& view : toggled ) {
 					views.push_back( view );
+
 					for( std::size_t option = hud::common_option_count; option < table.count( ); ++option ) {
 						const hud::option_t* entry = table.at( option );
 						for( std::int32_t pick = 0; entry->m_type == hud::option_type_t::choice &&
@@ -1613,10 +1765,12 @@ namespace p2sr::tests {
 						hud_expression_t expression{ entry.m_expression, view };
 						entry.m_element->SetClass( entry.m_name, expression.either( ) != 0.0 );
 					}
+
 					for( int frame = 0; frame < 6; ++frame ) {
 						context->Update( );
 						log.m_time += 0.05;
 					}
+
 					++checked;
 
 					// what shows: an element with text of its own or with no
@@ -1625,14 +1779,18 @@ namespace p2sr::tests {
 					float                        left = 1e9f, top = 1e9f, right = -1e9f, bottom = -1e9f;
 					std::string                  empty;
 					std::vector< Rml::Element* > walk;
+
 					for( int child = 0; child < panel->GetNumChildren( ); ++child )
 						walk.push_back( panel->GetChild( child ) );
 					while( !walk.empty( ) ) {
 						Rml::Element* at = walk.back( );
 						walk.pop_back( );
+
 						if( at->GetTagName( ) == "#text" || !at->IsVisible( ) )
 							continue;
+
 						bool text_of_its_own = false, parts = false, parts_shown = false;
+
 						for( int child = 0; child < at->GetNumChildren( ); ++child ) {
 							Rml::Element* part = at->GetChild( child );
 							if( auto* words = rmlui_dynamic_cast< Rml::ElementText* >( part ) )
@@ -1644,14 +1802,18 @@ namespace p2sr::tests {
 								walk.push_back( part );
 							}
 						}
+
 						const Rml::Vector2f size   = at->GetBox( ).GetSize( Rml::BoxArea::Border );
 						const Rml::Vector2f offset = at->GetAbsoluteOffset( Rml::BoxArea::Border );
+
 						if( size.x <= 0.5f || size.y <= 0.5f || ( parts_shown && !text_of_its_own ) )
 							continue;
+
 						if( parts && !text_of_its_own ) {
 							empty = at->GetAddress( );
 							continue;
 						}
+
 						left   = std::min< float >( left, offset.x );
 						top    = std::min< float >( top, offset.y );
 						right  = std::max< float >( right, offset.x + size.x );
@@ -1661,7 +1823,8 @@ namespace p2sr::tests {
 					const Rml::Vector2f inside = panel->GetAbsoluteOffset( Rml::BoxArea::Content );
 					const Rml::Vector2f room   = panel->GetBox( ).GetSize( Rml::BoxArea::Content );
 					const bool          shown  = right > left;
-					const bool          fits   = !shown ||
+
+					const bool fits = !shown ||
 					                  ( left - inside.x <= 1.5f && top - inside.y <= 1.5f &&
 					                    inside.x + room.x - right <= 1.5f && inside.y + room.y - bottom <= 1.5f );
 					if( empty.empty( ) && fits )
@@ -1669,8 +1832,10 @@ namespace p2sr::tests {
 
 					++failures;
 					std::string options;
+
 					for( const auto& [ id, value ] : view )
 						options += " " + id + "=" + std::to_string( value );
+
 					if( !empty.empty( ) )
 						std::printf( "\n  %s:%s: %s shows nothing but keeps its room", element->m_id.c_str( ),
 						             options.c_str( ), empty.c_str( ) );
@@ -1679,14 +1844,17 @@ namespace p2sr::tests {
 						             element->m_id.c_str( ), options.c_str( ), left - inside.x, top - inside.y,
 						             inside.x + room.x - right, inside.y + room.y - bottom );
 				}
+
 				document->Close( );
 			}
+
 			Rml::RemoveContext( "hud_every_part" );
 			Rml::Shutdown( );
 			hud.remove( );
 
 			if( failures )
 				std::printf( "\n" );
+
 			return context && checked > 0 && failures == 0;
 		}
 
@@ -1706,6 +1874,7 @@ namespace p2sr::tests {
 			sources.m_ui     = &ui;
 			sources.m_config = &config;
 			sources.m_events = &events;
+
 			if( !hud.install( sources ) )
 				return false;
 
@@ -1713,6 +1882,7 @@ namespace p2sr::tests {
 			const hud::HudRegistry& registry    = hud.registry( );
 			while( performance < registry.count( ) && registry.element( performance )->m_id != "performance" )
 				++performance;
+
 			const hud::option_table_t table = performance < registry.count( ) ? registry.options( performance )
 			                                                                  : hud::option_table_t{ };
 
@@ -1722,24 +1892,30 @@ namespace p2sr::tests {
 			const std::size_t style_to = page.find( "</style>" );
 			const std::size_t track    = page.find( "<div class=\"options-track\">" );
 			const std::size_t track_to = page.find( "<div class=\"share-track\">" );
+
 			if( style == std::string::npos || style_to == std::string::npos || track == std::string::npos ||
 			    track_to == std::string::npos || table.count( ) <= hud::common_option_count ) {
 				hud.remove( );
 				return false;
 			}
+
 			std::string       markup = page.substr( track, track_to - track );
 			const std::size_t slot   = markup.find( "<div data-for=\"option : options\">" );
 			if( slot == std::string::npos ) {
 				hud.remove( );
 				return false;
 			}
+
 			markup.replace( slot, std::strlen( "<div data-for=\"option : options\">" ), "<div class=\"option-slot\">" );
+
 			for( std::size_t at = markup.find( " data-" ); at != std::string::npos; at = markup.find( " data-", at ) ) {
 				const std::size_t quote = markup.find( '"', markup.find( '=', at ) + 2 );
 				markup.erase( at, quote + 1 - at );
 			}
+
 			for( std::size_t at = markup.find( "{{" ); at != std::string::npos; at = markup.find( "{{", at ) )
 				markup.erase( at, markup.find( "}}", at ) + 2 - at );
+
 			// the row once per option, as the list would make it.
 			const std::size_t row_at   = markup.find( "<div class=\"option-slot\">" );
 			std::size_t       slot_end = row_at + 1;
@@ -1750,10 +1926,13 @@ namespace p2sr::tests {
 				depth += open < close ? ( empty ? 0 : 1 ) : -1;
 				slot_end = ( open < close ? open : close ) + 1;
 			}
+
 			slot_end += std::strlen( "</div>" ) - 1;
 			const std::string template_row = markup.substr( row_at, slot_end - row_at );
+
 			for( std::size_t index = 1; index < table.count( ); ++index )
 				markup.insert( slot_end, template_row );
+
 			const std::string text = "<rml><head><style>" + read_text( fixture_path( "../src/ui/theme/theme.rcss" ) ) +
 			                         read_text( fixture_path( "../src/ui/theme/components.rcss" ) ) +
 			                         page.substr( style + 7, style_to - style - 7 ) + "</style></head><body>" + markup +
@@ -1770,17 +1949,21 @@ namespace p2sr::tests {
 					return true;
 				}
 			};
+
 			moving_clock_t clock;
 			list_render_t  render;
 			Rml::SetSystemInterface( &clock );
 			Rml::SetRenderInterface( &render );
+
 			if( !Rml::Initialise( ) ) {
 				hud.remove( );
 				return false;
 			}
+
 			register_keep_in_view_element( );
 
 			bool fonts = true;
+
 			for( const char* font : { "Inter-Regular", "Inter-Medium", "Inter-SemiBold", "JetBrainsMono-Medium",
 			                          "JetBrainsMono-SemiBold" } )
 				fonts = fonts && Rml::LoadFontFace( fixture_path(
@@ -1788,24 +1971,32 @@ namespace p2sr::tests {
 
 			std::size_t failures = fonts ? 0 : 1;
 			const int   screens[][ 2 ]{ { 1280, 720 }, { 1920, 1080 } };
+
 			for( const auto& screen : screens ) {
 				Rml::Context* context = fonts ? Rml::CreateContext( "hud_options_panel", { screen[ 0 ], screen[ 1 ] } )
 				                              : nullptr;
 				Rml::ElementDocument* document = context ? context->LoadDocumentFromMemory( text ) : nullptr;
 				Rml::ElementList      found;
+
 				if( document )
 					document->GetElementsByClassName( found, "option-slot" );
+
 				Rml::ElementList scrolls;
+
 				if( document )
 					document->GetElementsByClassName( scrolls, "options-scroll" );
+
 				if( found.size( ) != table.count( ) || scrolls.size( ) != 1 ) {
 					std::printf( "\n  %dx%d: no options panel (%d rows, %d lists)", screen[ 0 ], screen[ 1 ],
 					             static_cast< int >( found.size( ) ), static_cast< int >( scrolls.size( ) ) );
 					++failures;
+
 					if( context )
 						Rml::RemoveContext( "hud_options_panel" );
+
 					continue;
 				}
+
 				context->SetDensityIndependentPixelRatio( ui_dp_ratio( static_cast< float >( screen[ 1 ] ) ) );
 				document->Show( );
 				Rml::Element* const scroll = scrolls[ 0 ];
@@ -1813,18 +2004,22 @@ namespace p2sr::tests {
 				// each row as the editor fills it: its heading, label and only
 				// its own control, with its choices.
 				const std::vector< Rml::Element* > slots( found.begin( ), found.end( ) );
+
 				for( std::size_t index = 0; index < table.count( ); ++index ) {
 					const hud::option_t& option = *table.at( index );
 					Rml::ElementList     parts;
 					slots[ index ]->GetElementsByClassName( parts, "panel-option-heading" );
+
 					const char* heading = hud::option_heading( table, index );
 					if( heading[ 0 ] )
 						parts[ 0 ]->SetInnerRML( heading );
 					else
 						parts[ 0 ]->GetParentNode( )->RemoveChild( parts[ 0 ] );
+
 					parts.clear( );
 					slots[ index ]->GetElementsByClassName( parts, "panel-option-label" );
 					parts[ 0 ]->SetInnerRML( option.m_label );
+
 					Rml::Element* const row = parts[ 0 ]->GetParentNode( );
 					for( int child = row->GetNumChildren( ) - 1; child > 0; --child ) {
 						Rml::Element* control = row->GetChild( child );
@@ -1832,12 +2027,14 @@ namespace p2sr::tests {
 						                    option.m_type == hud::option_type_t::toggle;
 						const bool choice = control->IsClassSet( "segmented" ) &&
 						                    option.m_type == hud::option_type_t::choice;
+
 						const bool number = control->IsClassSet( "panel-option-number" ) &&
 						                    option.m_type == hud::option_type_t::number;
 						if( !toggle && !choice && !number ) {
 							row->RemoveChild( control );
 							continue;
 						}
+
 						for( int segment = control->GetNumChildren( ) - 1; choice && segment >= 0; --segment ) {
 							if( static_cast< std::size_t >( segment ) >= option.m_choice_count )
 								control->RemoveChild( control->GetChild( segment ) );
@@ -1846,6 +2043,7 @@ namespace p2sr::tests {
 						}
 					}
 				}
+
 				for( int update = 0; update < 20; ++update ) {
 					clock.m_time += 0.05;
 					context->Update( );
@@ -1854,12 +2052,13 @@ namespace p2sr::tests {
 				// on screen, clear of the bar's strip, and scrolling inside.
 				Rml::ElementList panels;
 				document->GetElementsByClassName( panels, "options" );
-				const float         height    = static_cast< float >( screen[ 1 ] );
-				const Rml::Vector2f at        = panels[ 0 ]->GetAbsoluteOffset( Rml::BoxArea::Border );
-				const Rml::Vector2f size      = panels[ 0 ]->GetBox( ).GetSize( Rml::BoxArea::Border );
-				const float         strip     = hud::editor_bar_strip( static_cast< float >( screen[ 0 ] ), height );
-				const bool          capped    = at.y >= strip && at.y + size.y <= height - strip && size.y > 0.0f;
-				const bool          overflows = scroll->GetScrollHeight( ) > scroll->GetClientHeight( ) + 1.0f;
+				const float         height = static_cast< float >( screen[ 1 ] );
+				const Rml::Vector2f at     = panels[ 0 ]->GetAbsoluteOffset( Rml::BoxArea::Border );
+				const Rml::Vector2f size   = panels[ 0 ]->GetBox( ).GetSize( Rml::BoxArea::Border );
+				const float         strip  = hud::editor_bar_strip( static_cast< float >( screen[ 0 ] ), height );
+				const bool          capped = at.y >= strip && at.y + size.y <= height - strip && size.y > 0.0f;
+
+				const bool overflows = scroll->GetScrollHeight( ) > scroll->GetClientHeight( ) + 1.0f;
 				if( !capped || !overflows ) {
 					std::printf( "\n  %dx%d: panel %.0f to %.0f of %.0f, scrolls %d", screen[ 0 ], screen[ 1 ], at.y,
 					             at.y + size.y, height, overflows );
@@ -1870,6 +2069,7 @@ namespace p2sr::tests {
 				// control inside the panel's content.
 				const float right = panels[ 0 ]->GetAbsoluteOffset( Rml::BoxArea::Content ).x +
 				                    panels[ 0 ]->GetBox( ).GetSize( Rml::BoxArea::Content ).x;
+
 				for( std::size_t index = 0; index < table.count( ); ++index ) {
 					Rml::ElementList rows;
 					slots[ index ]->GetElementsByClassName( rows, "panel-option" );
@@ -1881,7 +2081,8 @@ namespace p2sr::tests {
 					                      label->GetBox( ).GetSize( Rml::BoxArea::Border ).y;
 					const Rml::Vector2f place = control->GetAbsoluteOffset( Rml::BoxArea::Border );
 					const float         end   = place.x + control->GetBox( ).GetSize( Rml::BoxArea::Border ).x;
-					const bool          apart = label_x <= place.x + 0.5f || label_y <= place.y + 0.5f;
+
+					const bool apart = label_x <= place.x + 0.5f || label_y <= place.y + 0.5f;
 					if( !apart || end > right + 0.5f ) {
 						std::printf( "\n  %dx%d: %s: label to %.0f, control %.0f to %.0f, panel to %.0f", screen[ 0 ],
 						             screen[ 1 ], table.at( index )->m_label, label_x, place.x, end, right );
@@ -1897,6 +2098,7 @@ namespace p2sr::tests {
 						context->Update( );
 					}
 				};
+
 				slots.back( )->GetChild( 0 )->SetAttribute( "on", "" );
 				settle( );
 				const float view_top    = scroll->GetAbsoluteOffset( Rml::BoxArea::Padding ).y;
@@ -1907,6 +2109,7 @@ namespace p2sr::tests {
 				const bool  in_view = scrolled > 0.0f && row_top >= view_top - 0.5f && row_bottom <= view_bottom + 0.5f;
 				scroll->GetChild( 0 )->GetChild( 0 )->SetAttribute( "on", "1" );
 				settle( );
+
 				const bool top = scroll->GetScrollTop( ) < 0.5f;
 				if( !in_view || !top ) {
 					std::printf( "\n  %dx%d: last option %.0f to %.0f in %.0f to %.0f (scrolled %.0f), back to top %d",
@@ -1917,11 +2120,13 @@ namespace p2sr::tests {
 				document->Close( );
 				Rml::RemoveContext( "hud_options_panel" );
 			}
+
 			Rml::Shutdown( );
 			hud.remove( );
 
 			if( failures )
 				std::printf( "\n" );
+
 			return failures == 0;
 		}
 
@@ -1995,6 +2200,7 @@ namespace p2sr::tests {
 				const split_t splits[]{ { "Entry", 118 }, { "Button", 301 }, { "Exit", 565 } };
 				m_store.record_attempt( pb, splits, 3 );
 				m_store.close( );
+
 				if( !m_store.open( folder.c_str( ) ) )
 					return false;
 
@@ -2005,6 +2211,7 @@ namespace p2sr::tests {
 				sources.m_store    = &m_store;
 				sources.m_timer    = &m_timer;
 				sources.m_attempts = &m_attempts;
+
 				// the boards' WR is m_world_record, without splits.
 				timer::timer_sources_t timer_sources{ &m_events, &m_store, nullptr };
 				timer_sources.m_config    = &m_config;
@@ -2013,7 +2220,9 @@ namespace p2sr::tests {
 					run.m_ticks = static_cast< hud_rig_t* >( context )->m_world_record;
 					return comparison != timer::comparison_t::personal_best;
 				};
+
 				timer_sources.m_context = this;
+
 				if( !m_attempts.install( { &m_events, &m_timer } ) || !m_timer.install( timer_sources ) ||
 				    !m_hud.install( sources ) )
 					return false;
@@ -2021,6 +2230,7 @@ namespace p2sr::tests {
 				m_state.m_interval_per_tick = 1.0f / 60.0f;
 				m_state.m_challenge_mode    = true;
 				m_state.m_player.m_known    = true;
+
 				return true;
 			}
 
@@ -2031,13 +2241,16 @@ namespace p2sr::tests {
 
 		bool test_hud_updates( ) {
 			hud_rig_t rig;
+
 			if( !rig.start( ) || rig.m_hud.registry( ).count( ) != hud::Hud::element_count )
 				return false;
+
 			// speed and inputs are off by default (#802); this follows them.
 			hud::HudRegistry& registry = rig.m_hud.registry( );
 			for( std::size_t index = 0; index < registry.count( ); ++index ) {
 				if( registry.element( index )->m_id != "speed" && registry.element( index )->m_id != "inputs" )
 					continue;
+
 				for( std::size_t layout = 0; layout < hud::layout_count; ++layout ) {
 					hud::placement_t placement = registry.placement( index, static_cast< hud::layout_id_t >( layout ) );
 					placement.m_visible        = true;
@@ -2098,6 +2311,7 @@ namespace p2sr::tests {
 			// back to the menu hides it again.
 			rig.m_state.m_map[ 0 ] = '\0';
 			rig.frame( );
+
 			const bool hidden = !rig.m_hud.visible( );
 			if( !( menu && loading && shown && idle && key && tick && splits && practice && hidden ) )
 				std::printf(
@@ -2112,6 +2326,7 @@ namespace p2sr::tests {
 		bool test_hud_comparison( ) {
 			hud_rig_t rig;
 			rig.m_world_record = 540;  // 9.00
+
 			if( !rig.start( ) )
 				return false;
 
@@ -2125,6 +2340,7 @@ namespace p2sr::tests {
 			rig.m_store.record_attempt( reset, entry, 1 );
 			const std::string folder = rig.m_folder.path( );
 			rig.m_store.close( );
+
 			if( !rig.m_store.open( folder.c_str( ) ) )
 				return false;
 
@@ -2171,6 +2387,7 @@ namespace p2sr::tests {
 			// and against the PB's (9.41) once switched back.
 			rig.m_timer.set_comparison( timer::comparison_t::personal_best );
 			rig.frame( );
+
 			const bool personal = std::strcmp( rig.m_hud.comparison_text( ), "vs PB 9.41" ) == 0 &&
 			                      std::strcmp( rig.m_hud.delta_text( ), "-0.08" ) == 0 &&
 			                      std::strcmp( rows[ 0 ].m_delta, "-0.05" ) == 0 && rows[ 0 ].m_ahead;
@@ -2188,6 +2405,7 @@ namespace p2sr::tests {
 		// has an option for each part.
 		bool test_hud_gold( ) {
 			hud_rig_t rig;
+
 			if( !rig.start( ) )
 				return false;
 
@@ -2220,6 +2438,7 @@ namespace p2sr::tests {
 			std::uint32_t frames{ };
 			while( rows[ 0 ].m_flash && ++frames < 200 )
 				rig.frame( );
+
 			// lit for gold_flash_seconds of 0.016 s frames: 75 from the gold, 2 of them above.
 			const bool          faded = !rows[ 0 ].m_flash && rows[ 0 ].m_gold && frames >= 72 && frames <= 74;
 			const std::uint64_t after = rig.m_hud.pushes( );
@@ -2230,6 +2449,7 @@ namespace p2sr::tests {
 			const hud::option_table_t   table   = rig.m_hud.registry( ).options( 0 );
 			const hud::option_values_t* view    = rig.m_hud.view( "timer" );
 			bool                        options = view != nullptr;
+
 			for( const char* id : { "sum_of_best", "gold_flash" } )
 				options = options && table.find( id ) < table.count( ) && ( *view )[ table.find( id ) ] == 1;
 
@@ -2251,6 +2471,7 @@ namespace p2sr::tests {
 			rig.frame( );
 			rig.m_timer.split( "Entry", 2100 );
 			rig.frame( );
+
 			const bool unlit = off && rows[ 0 ].m_gold && !rows[ 0 ].m_flash;
 			if( !( ahead && gold && slower && still_lit && faded && still && options && unlit ) )
 				std::printf( "  ahead=%d gold=%d slower=%d still_lit=%d faded=%d still=%d options=%d unlit=%d "
@@ -2301,8 +2522,10 @@ namespace p2sr::tests {
 		// attempt is counted, run and practice apart.
 		bool test_hud_session( ) {
 			hud_rig_t rig;
+
 			if( !rig.start( ) )
 				return false;
+
 			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "sp_a1_intro2" );
 			rig.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro2" } );
 			rig.m_events.dispatch( level_start_event_t{ "sp_a1_intro2", 1000 } );
@@ -2337,6 +2560,7 @@ namespace p2sr::tests {
 			const bool practice = std::strcmp( rig.m_hud.finished_text( ), "\xE2\x80\x94" ) == 0 &&
 			                      rig.m_hud.resets( ) == 0 && rig.m_hud.reset_row_count( ) == 0;
 			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
+
 			const bool run = std::strcmp( rig.m_hud.finished_text( ), "1 / 2 \xC2\xB7 50%" ) == 0 &&
 			                 rig.m_hud.resets( ) == 1;
 			if( !( fresh && reset && idle && finished && practice && run ) )
@@ -2351,20 +2575,24 @@ namespace p2sr::tests {
 		// changing each frame (time, speed, a key), without the UI's drawing.
 		bool test_hud_cost( ) {
 			hud_rig_t rig;
+
 			if( !rig.start( ) )
 				return false;
+
 			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "sp_a1_intro2" );
 			rig.m_events.dispatch( level_start_event_t{ "sp_a1_intro2", 0 } );
 			rig.m_events.dispatch( cm_timer_start_event_t{ 0 } );
 
 			constexpr int frames = 20000;
 			const auto    begin  = std::chrono::steady_clock::now( );
+
 			for( int index = 0; index < frames; ++index ) {
 				rig.m_state.m_tick              = index;
 				rig.m_state.m_player.m_velocity = { 300.0f + static_cast< float >( index % 50 ), 40.0f, 96.0f };
 				rig.m_state.m_player.m_buttons  = index % 2 ? button_forward : 0u;
 				rig.frame( );
 			}
+
 			const double microseconds =
 			    std::chrono::duration< double, std::micro >( std::chrono::steady_clock::now( ) - begin ).count( ) /
 			    frames;
@@ -2401,6 +2629,7 @@ namespace p2sr::tests {
 				const char* arguments[]{ key, button, wheel };
 				return key_from_capture( arguments, 3 );
 			};
+
 			ui_capture_t      capture{ };
 			os::input_event_t text{ };
 			text.m_kind = os::input_kind_t::text;
@@ -2425,15 +2654,18 @@ namespace p2sr::tests {
 			using kind_t = os::input_kind_t;
 			ParkedPointer pointer;
 			std::int32_t  x{ };
-			std::int32_t  y{ };
+
+			std::int32_t y{ };
 			if( pointer.take( x, y ) )
 				return false;
 
 			for( std::int32_t frame = 0; frame < 1000; ++frame ) {
 				if( route_input( kind_t::mouse_move, false ) != input_route_t::park )
 					return false;
+
 				pointer.park( frame % 2 ? 640 : 652 + frame, frame % 2 ? 360 : 355 );
 			}
+
 			const bool last = pointer.take( x, y ) && x == 640 && y == 360 && !pointer.take( x, y );
 
 			pointer.park( -20, 70000 );
@@ -2458,8 +2690,10 @@ namespace p2sr::tests {
 				os::input_event_t made{ };
 				made.m_kind = kind;
 				made.m_key  = key;
+
 				return made;
 			};
+
 			StaleKeys keys;
 
 			// W walks in the map, then the CM finish screen opens.
@@ -2516,13 +2750,16 @@ namespace p2sr::tests {
 
 			// pressed in the map: the game's, as before.
 			const bool pressed = !keys.drop( w ) && route_input( kind_t::key_down, false ) == input_route_t::game;
+
 			// the escape menu, then the loading screen: stale to both.
 			keys.screen_opened( );
 			keys.screen_opened( );
 			const bool in_menus = keys.drop( w );
+
 			// the load is over and no screen is open: the repeats go to the
 			// game again (push_input drops a stale key only while one is).
 			const bool after = route_input( kind_t::key_down, false ) == input_route_t::game;
+
 			// the release reaches the game from any screen.
 			w.m_kind            = kind_t::key_up;
 			const bool released = !keys.drop( w ) && os::always_reaches_game( kind_t::key_up ) &&
@@ -2553,6 +2790,7 @@ namespace p2sr::tests {
 		// rows as "kind:label" for an order check.
 		std::string settings_outline( const settings::SettingsModel& model ) {
 			std::string outline;
+
 			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
 				const settings::row_t& row = model.rows( )[ index ];
 				outline += std::to_string( row.m_kind ) + ":" + row.m_label + "|";
@@ -2564,6 +2802,7 @@ namespace p2sr::tests {
 		// the list's pages as "id:label".
 		std::string pages_outline( const settings::SettingsModel& model ) {
 			std::string outline;
+
 			for( std::size_t index = 0; index < model.page_count( ); ++index )
 				outline += std::string( model.pages( )[ index ].m_id ) + ":" + model.pages( )[ index ].m_label + "|";
 
@@ -2573,6 +2812,7 @@ namespace p2sr::tests {
 		// the navigation's sections as "index:label".
 		std::string sections_outline( const settings::SettingsModel& model ) {
 			std::string outline;
+
 			for( std::size_t index = 0; index < *model.section_count( ); ++index ) {
 				const settings::section_t& section = model.sections( )[ index ];
 				outline += std::to_string( section.m_index ) + ":" + section.m_label + "|";
@@ -2604,6 +2844,7 @@ namespace p2sr::tests {
 			add_settings_fixture( config );
 			config.add( { "fullgame_splits", "client", "Fullgame", "Split per chapter", "Splits per chapter.",
 			              setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
+
 			// the client's keys are game binds on the Controls page (#424): a
 			// client key setting, like the old ones kept to move them there,
 			// is never listed.
@@ -2625,6 +2866,7 @@ namespace p2sr::tests {
 			const bool         picked = model.select( 1 ) && model.selected( ) == 1 && model.jump_section( ) == 1 &&
 			                    model.jump_row( ) == -1 && !model.jump_instant( ) &&
 			                    model.jump_serial( ) == serial + 1 && !model.select( 2 ) && model.selected( ) == 1;
+
 			// the scroll shows another: only the highlight follows.
 			const bool spied = model.spied( 0 ) && model.selected( ) == 0 && model.jump_serial( ) == serial + 1 &&
 			                   !model.spied( 0 ) && !model.spied( 2 ) && model.selected( ) == 0;
@@ -2676,8 +2918,10 @@ namespace p2sr::tests {
 			const auto shown = []( const char* name, const char* section ) {
 				const setting_info_t info{ name, "client", section, "A row", "", setting_type_t::toggle,
 				                           0.0,  0.0,      0.0,     nullptr };
+
 				return std::string( settings::shown_section( info ) );
 			};
+
 			const bool moved = shown( "feature_funnel_into_portals", "Movement" ) == "Run" &&
 			                   shown( "guest_bookmarks", "Practice" ) == "Savestates & bookmarks" &&
 			                   shown( "feature_prevent_ehm", "Fixes" ) == "EHM" &&
@@ -2701,6 +2945,7 @@ namespace p2sr::tests {
 			                   settings::section_rank( "Updates" ) < settings::section_rank( "Something new" ) &&
 			                   std::string( settings::layout_pages[ settings::mods_page ].m_id ) == "mods" &&
 			                   settings::layout_pages[ settings::mods_page ].m_game;
+
 			// the navigation: the game's pages first, the client's by use, About last,
 			// a page nobody named just before it, and every list page in it; the
 			// Session settings panel's page (#1079) is in no navigation.
@@ -2715,9 +2960,11 @@ namespace p2sr::tests {
 			                 rank( "mod_settings" ) == rank( "about" ) && rank( "unknown page" ) == rank( "about" ) &&
 			                 rank( nullptr ) == rank( "about" );
 			bool listed = true;
+
 			for( const settings::layout_page_t& page : settings::layout_pages )
 				listed = listed && ( std::strcmp( page.m_id, settings::session_page_id ) == 0 ||
 				                     settings::nav_rank( page.m_id ) < settings::nav_count - 1 );
+
 			return moved && paged && order && nav && listed;
 		}
 
@@ -2744,6 +2991,7 @@ namespace p2sr::tests {
 			                   spied_section( tops, 3, 700.0f, 500.0f, 1200.0f ) == 2 &&
 			                   spied_section( tops, 3, 0.0f, 500.0f, 400.0f ) == -1 &&
 			                   spied_section( nullptr, 0, 0.0f, 500.0f, 1200.0f ) == -1;
+
 			// short sections at the end: the end of the list reaches the last.
 			const float short_tops[]{ 0.0f, 800.0f, 1000.0f };
 			const bool  end = spied_section( short_tops, 3, 400.0f, 500.0f, 1200.0f ) == 0 &&
@@ -2761,16 +3009,20 @@ namespace p2sr::tests {
 			ScrollSpy  spy;
 			const bool follows = spy.update( 10.0f, 0 ) == 0 && spy.update( 20.0f, 0 ) == -1 &&
 			                     spy.update( 300.0f, 1 ) == 1 && spy.update( 310.0f, -1 ) == -1;
+
 			// a jump: nothing while it moves, nor when it lands; then the scroll is followed again.
 			spy.jump( 900.0f );
 			const bool held = spy.jumping( ) && spy.update( 400.0f, 1 ) == -1 && spy.update( 700.0f, 2 ) == -1 &&
 			                  spy.update( 900.0f, 2 ) == -1 && !spy.jumping( ) && spy.update( 880.0f, 2 ) == -1 &&
 			                  spy.update( 500.0f, 1 ) == 1;
+
 			// a jump the player stops short of its target settles once the list keeps still.
 			spy.jump( 0.0f );
 			bool stopped = spy.update( 450.0f, 1 ) == -1;
+
 			for( int update = 0; update < ScrollSpy::settle_updates; ++update )
 				stopped = stopped && spy.jumping( ) && spy.update( 450.0f, 1 ) == -1;
+
 			stopped = stopped && !spy.jumping( ) && spy.update( 100.0f, 0 ) == 0;
 
 			return spied && end && jumps && follows && held && stopped;
@@ -2795,6 +3047,7 @@ namespace p2sr::tests {
 			model.select_page( 2 );
 			const settings::row_t* name    = settings_row( model, "Demo name" );
 			const bool             general = name && std::strcmp( name->m_value, "run" ) == 0;
+
 			// the mods' rows, on Mods (#1150).
 			settings::SettingsModel mods( config, true );
 			mods.show_page( "mods" );
@@ -2815,6 +3068,7 @@ namespace p2sr::tests {
 			const char*                      fov         = settings::feature_reason( feature_t::hold_fov, errors );
 			const char*                      hud         = settings::feature_reason( feature_t::hud, errors );
 			const char*                      performance = settings::feature_reason( feature_t::shadow_cache, errors );
+
 			return fov && std::strcmp( fov, "the reset wasn't found" ) == 0 && hud &&
 			       std::strcmp( hud, "the UI can't draw" ) == 0 && performance &&
 			       std::strcmp( performance, "no signatures for this OS yet" ) == 0 &&
@@ -2844,16 +3098,20 @@ namespace p2sr::tests {
                 self.values[ static_cast< std::size_t >( which ) ] = value;
                 ++self.applied;
 			};
+
 			sources.m_available = []( void*, feature_t which ) { return which != feature_t::auto_demos; };
 			sources.m_reason    = []( void*, feature_t which ) {
                 return which == feature_t::auto_demos ? "the demo hook wasn't found"
 				                                         : static_cast< const char* >( nullptr );
 			};
+
 			sources.m_mode = []( void* context ) { return static_cast< client_t* >( context )->mode; };
+
 			// what Fixes::set_performance does through the client: every
 			// performance row to 0, or back to its default.
 			sources.m_set_performance = []( void* context, bool on ) {
 				auto& self = *static_cast< client_t* >( context );
+
 				for( std::size_t index = 0; index < feature_count; ++index ) {
 					if( feature_table[ index ].m_group != feature_group_t::performance )
 						continue;
@@ -2872,8 +3130,10 @@ namespace p2sr::tests {
 			// the way into the menus, nor for a fix or menu takeover with no
 			// downside (#310). every saved value went to the client.
 			std::size_t listed = 0;
+
 			for( std::size_t index = 0; index < feature_count; ++index )
 				listed += settings::FeatureSettings::listed( static_cast< feature_t >( index ) ) ? 1 : 0;
+
 			const setting_id_t ghost = config.find( "feature_pb_ghost" );
 			const setting_id_t rate  = config.find( "feature_partner_view_fps" );
 			ok = ok && ghost != invalid_setting && config.find( "feature_main_menu" ) == invalid_setting &&
@@ -3043,10 +3303,12 @@ namespace p2sr::tests {
 			sources.m_apply   = []( void* context, feature_t which, int value, bool ) {
                 static_cast< client_t* >( context )->values[ static_cast< std::size_t >( which ) ] = value;
 			};
+
 			sources.m_available       = []( void*, feature_t ) { return true; };
 			sources.m_mode            = []( void* ) { return run_mode_t::practice; };
 			sources.m_set_performance = []( void* context, bool on ) {
 				auto& self = *static_cast< client_t* >( context );
+
 				for( std::size_t index = 0; index < feature_count; ++index ) {
 					if( feature_table[ index ].m_group == feature_group_t::performance )
 						self.rows->set( static_cast< feature_t >( index ), on ? feature_table[ index ].m_default : 0 );
@@ -3080,12 +3342,14 @@ namespace p2sr::tests {
 			ok = ok && rows.set( feature_t::frame_queue_depth, 2 ) && config.reset( row ) &&
 			     config.integer( row ) == 1 && client.values[ at ] == 1;
 			rows.remove( );
+
 			return ok;
 		}
 
 		// search results as "kind:label|" for an order check.
 		std::string search_outline( const settings::SettingsSearch& search ) {
 			std::string outline;
+
 			for( std::size_t index = 0; index < *search.result_count( ); ++index ) {
 				const settings::search_result_t& result = search.results( )[ index ];
 				outline += std::to_string( result.m_kind ) + ":" + result.m_label + "|";
@@ -3115,6 +3379,7 @@ namespace p2sr::tests {
 				for( std::size_t page = 0; page < list.page_count( ); ++page )
 					list.search_entries( page, add, sink );
 			};
+
 			source.m_context = const_cast< settings::SettingsModel* >( &model );
 			return source;
 		}
@@ -3148,16 +3413,19 @@ namespace p2sr::tests {
 
 			const bool description = run( "SCALES" ) == "0:Client|1:HUD|2:HUD scale|" && search.searching( ) &&
 			                         search.matches( ) == 1;
+
 			// a mod's rows sit under its name.
 			const bool owner     = run( "zeta" ) == "0:Mods|1:zeta|2:Show zeta|2:Restart|";
 			const bool pages_too = run( "resolution" ) == "0:Video|1:Display|2:Resolution|" &&
 			                       run( "mat_monitor" ) == "0:Video|1:Picture|2:Brightness|" &&
 			                       run( "video" ) ==
 			                           "0:Video|1:Display|2:Resolution|2:Display mode|1:Picture|2:Brightness|";
+
 			// every word counts, in any order and field.
 			const bool words = run( "hud scale" ) == "0:Client|1:HUD|2:HUD scale|" &&
 			                   run( "  scale   HUD " ) == "0:Client|1:HUD|2:HUD scale|" &&
 			                   run( "hud nothing" ).empty( );
+
 			// a page without rows of its own is found by its name.
 			const bool page  = run( "trig" ) == "0:Triggers|2:Open the Triggers page|";
 			const bool every = run( "e" ).rfind( "0:Client|1:Timer|2:Show the timer|2:Decimal places|1:HUD|", 0 ) ==
@@ -3214,12 +3482,14 @@ namespace p2sr::tests {
 			search.run( "video", pages, 1 );
 			const bool filled = *search.result_count( ) == 6 && search.rows( ) == 6 && search.changed( );
 			bool       before[ 6 ]{ };
+
 			for( std::size_t index = 0; index < 6; ++index )
 				before[ index ] = turned( index );
 
 			// the same matches: nothing changes.
 			search.run( "vid", pages, 1 );
 			bool same = !search.changed( ) && *search.result_count( ) == 6;
+
 			for( std::size_t index = 0; index < 6; ++index )
 				same = same && turned( index ) == before[ index ];
 
@@ -3244,8 +3514,10 @@ namespace p2sr::tests {
 			// next one fills them again and fades every row in.
 			search.clear( );
 			bool cleared = !search.searching( ) && *search.result_count( ) == 0 && search.rows( ) == 6;
+
 			for( std::size_t index = 0; index < 6; ++index )
 				cleared = cleared && kind( index ) == settings::result_kind_t::none;
+
 			search.run( "video", pages, 1 );
 			const bool again = search.changed( ) && *search.result_count( ) == 6 &&
 			                   kind( 0 ) == settings::result_kind_t::page && search.first_match( ) == search.match( 2 );
@@ -3261,6 +3533,7 @@ namespace p2sr::tests {
 			Config config;
 			add_settings_fixture( config );
 			settings::SettingsScreen screen( config, ui );
+
 			if( !screen.install( ) || !screen.open( ) )
 				return false;
 
@@ -3270,8 +3543,10 @@ namespace p2sr::tests {
                     if( screen.model( ).rows( )[ index ].m_id == static_cast< std::int32_t >( timer ) )
                         return screen.model( ).rows( )[ index ].m_on ? 1 : 0;
                 }
+
                 return -1;
 			};
+
 			config.set_toggle( timer, false );
 			const bool live = shown( ) == 0;
 
@@ -3307,7 +3582,9 @@ namespace p2sr::tests {
                 *static_cast< shown_t* >( context ) = { section, item };
                 return true;
 			};
+
 			video.m_context = &shown;
+
 			if( !screen.install( ) || !screen.add_page( "video", "Video", "game_options_video" ) ||
 			    !screen.add_search_source( "video", video ) || screen.add_search_source( "nowhere", video ) ||
 			    !screen.open( ) )
@@ -3402,21 +3679,26 @@ namespace p2sr::tests {
 					const char* names[]{ "Alpha", "Bravo", "Charlie", "Delta", "Echo",   "Foxtrot", "Golf",
 					                     "Hotel", "India", "Juliett", "Kilo",  "Lima",   "Mike",    "November",
 					                     "Oscar", "Papa",  "Quebec",  "Romeo", "Sierra", "Tango" };
+
 					if( owner != 0 )
 						return false;
 
 					for( std::size_t index = 0; index < 20; ++index )
 						dropdown.add( names[ index ], index == 12 );
+
 					return true;
 				};
+
 				source.m_pick = []( void* context, std::int32_t owner, std::size_t index ) {
 					static_cast< dropdown_page_t* >( context )->m_log += "pick " + std::to_string( owner ) + " " +
 					                                                     std::to_string( index ) + ";";
 				};
+
 				source.m_step = []( void* context, std::int32_t owner, std::int32_t direction ) {
 					static_cast< dropdown_page_t* >( context )->m_log += "step " + std::to_string( owner ) + " " +
 					                                                     std::to_string( direction ) + ";";
 				};
+
 				source.m_context = this;
 				m_dropdown.set_source( source );
 			}
@@ -3508,6 +3790,7 @@ namespace p2sr::tests {
 				             "wheel=%d hovered=%d picked=%d escaped=%d outside=%d closed=%d space=%d stepped=%d\n",
 				             none, opened, moved, end, home, paged, jumped, wrapped, no_match, wheel, hovered, picked,
 				             escaped, outside, closed, space, stepped );
+
 			return none && opened && moved && end && home && paged && jumped && wrapped && no_match && wheel &&
 			       hovered && picked && escaped && outside && closed && space && stepped;
 		}
@@ -3537,6 +3820,7 @@ namespace p2sr::tests {
 			const setting_id_t       compare = config.add( info );
 			const setting_id_t       show    = config.add( toggle );
 			settings::SettingsScreen screen( config, ui );
+
 			if( !screen.install( ) )
 				return false;
 
@@ -3561,6 +3845,7 @@ namespace p2sr::tests {
 			// leaving the screen closes an open list.
 			dropdown.open( static_cast< std::int32_t >( compare ) );
 			screen.close( );
+
 			return listed && picked && stepped && jumped && kept && !dropdown.showing( );
 		}
 
@@ -3580,9 +3865,11 @@ namespace p2sr::tests {
 
 			// anything else changes nothing.
 			const rgba_t kept = colour;
+
 			for( const char* wrong : { "", "#", "#12345", "#1234567", "#123456789", "zz0000", "#12 3456", "#ff00gg",
 			                           "rgb(1,2,3)", "##ff0000" } )
 				ok = ok && !parse_hex_colour( wrong, colour ) && colour == kept;
+
 			ok = ok && !parse_hex_colour( nullptr, colour ) && hex_format( "#FFFFFF" ) == colour_format_t::rgb &&
 			     hex_format( "#FFFFFFFF" ) == colour_format_t::rgba && hex_format( "add" ) == colour_format_t::rgb &&
 			     hex_format( "hello" ) == colour_format_t::none;
@@ -3605,6 +3892,7 @@ namespace p2sr::tests {
 				format_hex_colour( written, colour_format_t::rgba, text, sizeof( text ) );
 				ok = parse_hex_colour( text, read ) && read == written;
 			}
+
 			return ok;
 		}
 
@@ -3612,8 +3900,10 @@ namespace p2sr::tests {
 			std::uint8_t value = 7;
 			bool ok = parse_channel( "0", value ) && value == 0 && parse_channel( " 255 ", value ) && value == 255 &&
 			          parse_channel( "042", value ) && value == 42;
+
 			for( const char* wrong : { "", " ", "256", "-1", "1.5", "0x10", "12a", "1000" } )
 				ok = ok && !parse_channel( wrong, value ) && value == 42;
+
 			return ok && !parse_channel( nullptr, value );
 		}
 
@@ -3623,6 +3913,7 @@ namespace p2sr::tests {
                 return std::fabs( hsv.m_h - h ) < 0.01f && std::fabs( hsv.m_s - s ) < 0.001f &&
                        std::fabs( hsv.m_v - v ) < 0.001f;
 			};
+
 			bool ok = is( to_hsv( { 255, 0, 0 } ), 0.0f, 1.0f, 1.0f ) &&
 			          is( to_hsv( { 0, 255, 0 } ), 120.0f, 1.0f, 1.0f ) &&
 			          is( to_hsv( { 0, 0, 255 } ), 240.0f, 1.0f, 1.0f ) &&
@@ -3646,6 +3937,7 @@ namespace p2sr::tests {
 				                     200 };
 				ok = from_hsv( to_hsv( colour ), 200 ) == colour;
 			}
+
 			for( int r = 0; ok && r < 256; r += 5 )
 				for( int g = 0; ok && g < 256; g += 3 )
 					for( int b = 0; ok && b < 256; b += 7 ) {
@@ -3653,6 +3945,7 @@ namespace p2sr::tests {
 						                     static_cast< std::uint8_t >( b ), 255 };
 						ok = from_hsv( to_hsv( colour ) ) == colour;
 					}
+
 			return ok;
 		}
 
@@ -3672,13 +3965,16 @@ namespace p2sr::tests {
 					colour          = row.m_colour;
 					format          = row.m_format;
 					alpha           = row.m_alpha;
+
 					return owner == 3 && !row.m_locked;
 				};
+
 				out.m_apply = []( void* context, std::int32_t, const rgba_t& colour ) {
 					auto& row    = *static_cast< picker_row_t* >( context );
 					row.m_colour = colour;
 					++row.m_applied;
 				};
+
 				out.m_context = this;
 				return out;
 			}
@@ -3761,6 +4057,7 @@ namespace p2sr::tests {
 			                   std::strcmp( picker.hex( ), "#0A141E80" ) == 0;
 			picker.typed( 0, "#123456" );
 			const bool kept_alpha = row.m_colour == rgba_t{ 0x12, 0x34, 0x56, 128 };
+
 			// typing past a short "#RGBA" on the way leaves the alpha as it was.
 			picker.done( 0, "" );
 			picker.typed( 0, "ff88" );
@@ -3804,6 +4101,7 @@ namespace p2sr::tests {
 			    config.add( { "test_blue", "client", "Crosshair", "Blue", "#RRGGBB, or #RRGGBBAA.",
 			                  setting_type_t::text, 0.0, 0.0, 0.0, "#40A0FF" } );
 			settings::SettingsScreen screen( config, ui );
+
 			if( !config.set_text( colour, "#ff8000" ) || !screen.install( ) ||
 			    !screen.set_colour_alpha( "crosshair_colour", "crosshair_alpha" ) ||
 			    !screen.set_colour_alpha( "test_blue", nullptr ) )
@@ -3814,8 +4112,10 @@ namespace p2sr::tests {
                 for( std::size_t index = 0; index < *model.row_count( ); ++index )
                     if( model.rows( )[ index ].m_id == static_cast< std::int32_t >( setting ) )
                         return &model.rows( )[ index ];
+
                 return nullptr;
 			};
+
 			screen.select_section( "Crosshair" );
 			const bool rows = row( colour ) && row( colour )->m_colour &&
 			                  std::strcmp( row( colour )->m_swatch, "#FF8000FF" ) == 0 && row( tint ) &&
@@ -3863,6 +4163,7 @@ namespace p2sr::tests {
 			// leaving Settings closes it.
 			picker.open( static_cast< std::int32_t >( colour ) );
 			screen.close( );
+
 			return rows && opened && written && reset && typed && kept && tinted && white && words && blue_open &&
 			       see_through && solid && !picker.showing( );
 		}
@@ -3964,6 +4265,7 @@ namespace p2sr::tests {
 			std::size_t hud = 0;
 			while( hud < *model.section_count( ) && std::strcmp( model.sections( )[ hud ].m_label, "HUD" ) != 0 )
 				++hud;
+
 			const bool shown = model.select( hud ) && settings_row( model, "Example HUD row" ) &&
 			                   !settings_row( model, "Timer" ) && !settings_row( model, "Timer (Challenge mode)" ) &&
 			                   !settings_row( model, "Timer_anchor" ) && !settings_row( model, "Timer_x" );
@@ -4020,18 +4322,21 @@ namespace p2sr::tests {
 			                   click_sound( "option_step(option.index, 1)", true, false ) == ui_sound_t::toggle_on &&
 			                   click_sound( "toggle(row.id)", true, true ) == ui_sound_t::toggle_off;
 			bool files = true;
+
 			for( std::size_t index = 0; index < ui_sound_count; ++index ) {
 				const std::string file = ui_sound_file( static_cast< ui_sound_t >( index ) );
 				files                  = files && file.rfind( "ui/", 0 ) == 0 && file.size( ) > 7 &&
 				        file.compare( file.size( ) - 4, 4, ".wav" ) == 0 &&
 				        ui_sound_name( static_cast< ui_sound_t >( index ) )[ 0 ] != '\0';
 			}
+
 			ui_sound_t first{ };
 			const bool order = !first_sound( 0, first ) &&
 			                   first_sound( ( 1u << static_cast< int >( ui_sound_t::hover ) ) |
 			                                    ( 1u << static_cast< int >( ui_sound_t::click ) ),
 			                                first ) &&
 			                   first == ui_sound_t::click;
+
 			return picks && files && order;
 		}
 
@@ -4056,11 +4361,14 @@ namespace p2sr::tests {
 			const auto plays = [ & ]( ui_sound_t sound ) {
 				const std::size_t before = played.m_count;
 				sounds.play_pending( );
+
 				return played.m_count == before + 1 && played.m_sound == sound;
 			};
+
 			const auto silent = [ & ]( ) {
 				const std::size_t before = played.m_count;
 				sounds.play_pending( );
+
 				return played.m_count == before;
 			};
 
@@ -4110,6 +4418,7 @@ namespace p2sr::tests {
 			Config               config;
 			UiSounds             sounds;
 			settings::MenuSounds menu_sounds;
+
 			if( !menu_sounds.install( config, sounds ) )
 				return false;
 
@@ -4140,6 +4449,7 @@ namespace p2sr::tests {
 			Config                   config;
 			settings::SettingsScreen screen( config, ui );
 			settings::AboutPage      about;
+
 			if( !screen.install( ) || !about.install( ui, screen, version( ), "C:/Programs/P2SR Client" ) )
 				return false;
 
@@ -4169,7 +4479,8 @@ namespace p2sr::tests {
 			settings::SettingsScreen screen( config, ui );
 			add_settings_fixture( config );
 			const ui_model_t video = ui.create_model( "sample_video" );
-			const ui_model_t mods  = ui.create_model( "sample_mods" );
+
+			const ui_model_t mods = ui.create_model( "sample_mods" );
 			if( !screen.install( ) || !screen.bind_navigation( video ) || !screen.bind_navigation( mods ) ||
 			    !screen.add_page( "video", "Video", "sample_video" ) ||
 			    !screen.add_page( "audio", "Audio", "sample_mods" ) )
@@ -4217,6 +4528,7 @@ namespace p2sr::tests {
 			// each page's document lists its sub-sections under its own entry
 			// (Mods lists its mods there, all of them in one list, #880).
 			bool listed = true;
+
 			for( const char* path :
 			     { "../src/ui/screens/game_options/game_options.rml", "../src/ui/screens/triggers/triggers.rml",
 			       "../src/ui/screens/modpacks/modpacks.rml" } ) {
@@ -4230,10 +4542,12 @@ namespace p2sr::tests {
 			ui.destroy_model( video );
 			ui.destroy_model( mods );
 			ui.destroy_model( other );
+
 			if( !( first && picked && opened && walked && freed && listed ) )
 				std::printf( "\n  first=%d picked=%d opened=%d jumps=%d spied=%d counted=%d back=%d on=%d list=%d "
 				             "freed=%d listed=%d\n",
 				             first, picked, opened, jumps, spied, counted, back, on, list, freed, listed );
+
 			return first && picked && opened && walked && freed && listed;
 		}
 
@@ -4256,6 +4570,7 @@ namespace p2sr::tests {
 			const bool decimal = model.step( scale, 1 ) && std::fabs( config.decimal( scale ) - 1.05f ) < 1e-6f &&
 			                     model.step( scale, -1 ) && model.step( scale, -1 ) &&
 			                     std::fabs( config.decimal( scale ) - 0.95f ) < 1e-6f;
+
 			for( int press = 0; press < 40; ++press )
 				model.step( scale, -1 );
 
@@ -4266,6 +4581,7 @@ namespace p2sr::tests {
 		bool shown( void ( *format )( std::int64_t, char*, std::size_t ), std::int64_t value, const char* expected ) {
 			char text[ 32 ]{ };
 			format( value, text, sizeof( text ) );
+
 			return std::strcmp( text, expected ) == 0;
 		}
 
@@ -4284,6 +4600,7 @@ namespace p2sr::tests {
 			ok              = ok && ui_clock( ) == 12.5 + 1.0 / 60.0;
 			set_ui_clock( nullptr );
 			const double first = ui_clock( );
+
 			return ok && first != g_fixed_seconds && ui_clock( ) >= first;
 		}
 
@@ -4294,6 +4611,7 @@ namespace p2sr::tests {
 				std::string error;
 				return parse_test_pointer( words, steps, error );
 			};
+
 			std::vector< test_pointer_step_t > steps;
 			bool ok = parse( { "glide", "100", "200", "500" }, steps ) && parse( { "click" }, steps ) &&
 			          parse( { "type", "Landing", "zone" }, steps ) && parse( { "key", "a", "ctrl" }, steps ) &&
@@ -4310,8 +4628,10 @@ namespace p2sr::tests {
 
 			// glide 0.5 s to 100,200 from 0,0, then a click and the text.
 			TestPointer pointer;
+
 			for( std::size_t index = 0; index < 5; ++index )
 				pointer.add( steps[ index ] );
+
 			std::vector< os::input_event_t > events;
 			pointer.advance( 10.0, events );
 			ok = ok && events.size( ) == 1 && events[ 0 ].m_kind == os::input_kind_t::mouse_move &&
@@ -4319,12 +4639,14 @@ namespace p2sr::tests {
 			events.clear( );
 			pointer.advance( 10.25, events );
 			ok = ok && events.size( ) == 1 && events[ 0 ].m_x == 50 && events[ 0 ].m_y == 100;
+
 			// the glide ends at 10.5: the move there and the press in the same frame.
 			events.clear( );
 			pointer.advance( 10.55, events );
 			ok = ok && events.size( ) == 2 && events[ 0 ].m_x == 100 &&
 			     events[ 1 ].m_kind == os::input_kind_t::mouse_down && events[ 1 ].m_x == 100 &&
 			     events[ 1 ].m_y == 200 && pointer.down( );
+
 			// the release 0.1 s after the press, then the first character at once.
 			events.clear( );
 			pointer.advance( 10.61, events );
@@ -4342,11 +4664,13 @@ namespace p2sr::tests {
 			    []( void*, const std::string& screen, const std::string&, std::size_t nth, float& x, float& y ) {
 				    x = 7.0f;
 				    y = static_cast< float >( nth );
+
 				    return screen == "trigger_editor";
 			    } );
 			ok = ok && events.size( ) == 1 && events[ 0 ].m_x == 7 && events[ 0 ].m_y == 1 && pointer.misses( ) == 0;
 			pointer.add( steps[ 6 ] );
 			pointer.advance( 31.0, events );
+
 			return ok && pointer.misses( ) == 1 && pointer.x( ) == 7.0f;
 		}
 
@@ -4369,6 +4693,7 @@ namespace p2sr::tests {
 			FrameRecorder recorder;
 			const bool    idle = !recorder.busy( ) && recorder.start( "x", 60.0, 0.0 ) && recorder.busy( ) &&
 			                  !recorder.start( "y", 60.0, 0.0 ) && !FrameRecorder( ).start( "z", 0.0, 0.0 );
+
 			return idle && image == expected && record_step( -1.0, 60.0 ) == 0 && record_step( 0.0, 60.0 ) == 0 &&
 			       record_step( 1.0 / 60.0 - 1e-6, 60.0 ) == 0 && record_step( 1.0 / 60.0 + 1e-6, 60.0 ) == 1 &&
 			       record_step( 2.5, 60.0 ) == 150;
@@ -4404,6 +4729,7 @@ namespace p2sr::tests {
 			ok = ok && is( "2026-11-29 14:59" );
 			display::format_date( 0, text, sizeof( text ) );
 			ok = ok && is( "1970-01-01 00:00" );
+
 			// local time (#1246): the same format, moved by the zone's offset (at most 14 h).
 			const std::int64_t offset = os::local_offset_seconds( 1795960800 );
 			char               utc[ 32 ]{ };
@@ -4418,6 +4744,7 @@ namespace p2sr::tests {
 			ok = ok && is( "1.1 GB" );
 			display::format_size( -1, text, sizeof( text ) );
 			ok = ok && is( "Missing" );
+
 			// the HUD's session line counts the same way.
 			attempts::attempt_counts_t counts{ };
 			counts.m_attempts = 12;
@@ -4458,18 +4785,21 @@ namespace p2sr::tests {
 			bool fill( ) {
 				if( !m_store.open( m_folder.path( ) ) )
 					return false;
+
 				record( "sp_a1_intro4", attempt_result_t::finished, 640, 1000 );
 				record( "sp_a1_intro4", attempt_result_t::finished, 637, 1100 );
 				record( "sp_a1_intro2", attempt_result_t::reset, 300, 1200 );
 				record( "sp_a1_intro2", attempt_result_t::finished, 572, 1300 );
 				record( "sp_a1_intro2", attempt_result_t::finished, 565, 1400 );
 				m_store.close( );
+
 				return m_store.open( m_folder.path( ) );
 			}
 		};
 
 		bool test_menu_view( ) {
 			menu_store_t store;
+
 			if( !store.fill( ) )
 				return false;
 
@@ -4550,10 +4880,12 @@ namespace p2sr::tests {
                     static_cast< menu_actions_log_t* >( context )->m_log += std::string( "resume:" ) + map + " ";
                     return true;
 				};
+
 				out.m_open = []( void* context, const char* screen ) {
 					static_cast< menu_actions_log_t* >( context )->m_log += std::string( "open:" ) + screen + " ";
 					return std::strcmp( screen, "settings" ) == 0;
 				};
+
 				out.m_set_mode = []( void* context, run_mode_t mode ) {
 					auto* log = static_cast< menu_actions_log_t* >( context );
 					log->m_log += mode == run_mode_t::practice ? "mode:practice " : "mode:run ";
@@ -4561,6 +4893,7 @@ namespace p2sr::tests {
 					log->m_mode             = mode;
 					log->m_events->dispatch( mode_changed_event_t{ mode, before } );
 				};
+
 				out.m_quit = []( void* context ) { static_cast< menu_actions_log_t* >( context )->m_log += "quit "; };
 				return out;
 			}
@@ -4570,6 +4903,7 @@ namespace p2sr::tests {
 		// chamber and showing at the game's menu, without a device.
 		bool test_menu_screen( ) {
 			menu_store_t store;
+
 			if( !store.fill( ) )
 				return false;
 
@@ -4585,6 +4919,7 @@ namespace p2sr::tests {
 			sources.m_config  = &config;
 			sources.m_events  = &events;
 			sources.m_actions = log.actions( );
+
 			if( !screen.install( sources ) ||
 			    config.find( menu::MenuScreen::last_chamber_setting ) == invalid_setting ||
 			    screen.view( ).m_has_continue )
@@ -4599,6 +4934,7 @@ namespace p2sr::tests {
 			const bool shown = screen.showing( ) && ui.showing( menu::MenuScreen::screen_id ) &&
 			                   screen.view( ).m_has_continue &&
 			                   std::strcmp( screen.view( ).m_continue_name, "Portal Carousel" ) == 0;
+
 			// the pictures behind it start at the Continue chamber and drift.
 			const ChamberBackdrop& backdrop = screen.backdrop( );
 			const bool pictures = std::strcmp( backdrop.map( ), "sp_a1_intro2" ) == 0 && backdrop.cycling( ) &&
@@ -4607,6 +4943,7 @@ namespace p2sr::tests {
 			events.dispatch( frame_event_t{ 2, 0.0f, &state } );
 			const bool hidden = !screen.showing( ) && !ui.showing( menu::MenuScreen::screen_id ) &&
 			                    !backdrop.cycling( ) && backdrop.motion( 0 ) == 0 && backdrop.motion( 1 ) == 0;
+
 			// with the cycling setting off the menu comes back to one still picture.
 			const setting_id_t cycle = config.find( menu::MenuScreen::cycle_pictures_setting );
 			config.set_toggle( cycle, false );
@@ -4620,8 +4957,10 @@ namespace p2sr::tests {
 			// reach the Continue card and come back.
 			screen.key( 91 );
 			const bool top = screen.focus( ) == menu::entry_t::challenge_mode;
+
 			for( int press = 0; press < 8; ++press )
 				screen.key( 93 );
+
 			const bool bottom = screen.focus( ) == menu::entry_t::quit;
 			screen.key( 92 );
 			const bool card = screen.focus( ) == menu::entry_t::resume;
@@ -4635,6 +4974,7 @@ namespace p2sr::tests {
 			screen.key( 70 );   // Tab: practice
 			const bool practice = screen.mode( ) == run_mode_t::practice;
 			screen.key( 70 );
+
 			// Quit asks first (#877): Escape or another entry drops the
 			// question, a second press quits.
 			screen.activate( menu::entry_t::quit );
@@ -4680,18 +5020,21 @@ namespace p2sr::tests {
 			sources.m_ui     = &ui;
 			sources.m_config = &config;
 			sources.m_events = &events;
+
 			if( !screen.install( sources ) || screen.import_offered( ) || screen.offering( ) )
 				return false;
 
 			// nothing to offer: no card, and the next start asks again.
 			const bool nothing = !screen.offer_imports( { true, nullptr, nullptr, &answers } ) && !screen.offering( ) &&
 			                     !screen.import_offered( );
+
 			// no SAR setup found: only LiveSplit.
 			menu::import_offer_t without = offer;
 			without.m_sar                = false;
 			const bool livesplit_only    = screen.offer_imports( without ) && screen.offering( ) &&
 			                            screen.import_offered( ) &&
 			                            std::strstr( screen.offer_text( ), "SAR" ) == nullptr;
+
 			// once: it isn't offered again, even with a SAR setup.
 			const bool once = !screen.offer_imports( offer );
 			screen.answer_offer( menu::offer_answer_t::livesplit );
@@ -4701,8 +5044,10 @@ namespace p2sr::tests {
 			// a fresh config: SAR is offered; Escape is Not now and imports nothing.
 			Config fresh;
 			sources.m_config = &fresh;
+
 			if( !screen.install( sources ) )
 				return false;
+
 			const bool with_sar = screen.offer_imports( offer ) &&
 			                      std::strstr( screen.offer_text( ), "SAR" ) != nullptr;
 			screen.key( 81 );
@@ -4714,6 +5059,7 @@ namespace p2sr::tests {
 			// the next start remembers it (a later install, the same config).
 			if( !screen.install( sources ) )
 				return false;
+
 			const bool remembered = screen.import_offered( ) && !screen.offer_imports( offer );
 			screen.remove( );
 
@@ -4739,6 +5085,7 @@ namespace p2sr::tests {
 			const float neutral = monitor_gamma_curve( 2.2f );
 			const float bright  = monitor_gamma_curve( 1.6f );
 			const float dark    = monitor_gamma_curve( 2.6f );
+
 			return std::fabs( neutral - 1.0f ) < 0.0001f && bright < neutral && dark > neutral;
 		}
 
@@ -4746,12 +5093,17 @@ namespace p2sr::tests {
 			// r_intensity is clamped to Quake Live's 0.0..2.0 range and 1.0 is neutral.
 			DisplayAdjustments adjustments;
 			adjustments.set_intensity( 1.25f );
+
 			if( std::fabs( adjustments.intensity( ) - 1.25f ) > 0.0001f )
 				return false;
+
 			adjustments.set_intensity( 3.0f );
+
 			if( std::fabs( adjustments.intensity( ) - max_intensity ) > 0.0001f )
 				return false;
+
 			adjustments.set_intensity( -1.0f );
+
 			if( std::fabs( adjustments.intensity( ) - min_intensity ) > 0.0001f )
 				return false;
 
@@ -4764,6 +5116,7 @@ namespace p2sr::tests {
 
 		bool test_final_pass_display_mode( ) {
 			final_pass_t pass{ };
+
 			// every value neutral: no pass in any mode, so nothing runs.
 			if( final_pass( true, 2.2f, 1.0f, pass ) || final_pass( false, 2.2f, 1.0f, pass ) )
 				return false;
@@ -4799,7 +5152,8 @@ namespace p2sr::tests {
 			parameters.Windowed                   = FALSE;
 			parameters.FullScreen_RefreshRateInHz = 360;
 			parameters.PresentationInterval       = D3DPRESENT_INTERVAL_ONE;
-			present_path_t path                   = present_path_of( parameters );
+
+			present_path_t path = present_path_of( parameters );
 			if( !path.m_known || path.m_windowed || path.m_width != 1280 || path.m_height != 720 ||
 			    path.m_refresh != 360 || path.m_sync != 1 || dxvk_frame_queue( path ) != 2 )
 				return false;
@@ -4812,13 +5166,15 @@ namespace p2sr::tests {
 
 			char text[ 160 ]{ };
 			describe_present_path( path, false, text, sizeof( text ) );
+
 			if( std::strcmp( text, "fullscreen 1280x720 at 360 Hz, vsync on, up to 2 frames queued in DXVK" ) != 0 )
 				return false;
 
 			// triple buffering lets DXVK queue its default 3; immediate is vsync off.
 			parameters.BackBufferCount      = 2;
 			parameters.PresentationInterval = D3DPRESENT_INTERVAL_IMMEDIATE;
-			path                            = present_path_of( parameters );
+
+			path = present_path_of( parameters );
 			if( path.m_sync != 0 || dxvk_frame_queue( path ) != 3 )
 				return false;
 
@@ -4828,11 +5184,14 @@ namespace p2sr::tests {
 			parameters.BackBufferCount            = 0;
 			parameters.FullScreen_RefreshRateInHz = 0;
 			parameters.PresentationInterval       = D3DPRESENT_INTERVAL_DEFAULT;
-			path                                  = present_path_of( parameters );
+
+			path = present_path_of( parameters );
 			if( !path.m_windowed || path.m_refresh != 0 || path.m_sync != 1 || dxvk_frame_queue( path ) != 2 )
 				return false;
+
 			parameters.PresentationInterval = D3DPRESENT_INTERVAL_IMMEDIATE;
 			describe_present_path( present_path_of( parameters ), true, text, sizeof( text ) );
+
 			if( std::strcmp( text, "borderless window 1280x720, no vsync asked (a window never asks for it), up to 2 "
 			                       "frames queued in DXVK" ) != 0 )
 				return false;
@@ -4840,16 +5199,23 @@ namespace p2sr::tests {
 			// what the layer presented (#1175): FIFO for mat_vsync in a window,
 			// or why it can't be.
 			describe_presented_mode( 2, true, true, text, sizeof( text ) );
+
 			if( std::strcmp( text, "presented in FIFO (mat_vsync in a window, through the client's Vulkan layer)" ) !=
 			    0 )
 				return false;
+
 			describe_presented_mode( 0, true, false, text, sizeof( text ) );
+
 			if( std::strncmp( text, "presented in IMMEDIATE (mat_vsync can't apply", 45 ) != 0 )
 				return false;
+
 			describe_presented_mode( 0, false, true, text, sizeof( text ) );
+
 			if( std::strcmp( text, "presented in IMMEDIATE" ) != 0 )
 				return false;
+
 			describe_presented_mode( -1, false, false, text, sizeof( text ) );
+
 			if( std::strncmp( text, "no present seen", 15 ) != 0 )
 				return false;
 
@@ -4897,6 +5263,7 @@ namespace p2sr::tests {
 			// must never be mistaken for scaled gameplay views, and 100% scales nothing.
 			const D3DVIEWPORT9 border{ 0, 0, 1, 1440, 0.0f, 1.0f };
 			const D3DVIEWPORT9 outside{ 1920, 0, 640, 720, 0.0f, 1.0f };
+
 			return !scaled_viewport_rect( border, target, 0.5f, result ) &&
 			       !scaled_viewport_rect( outside, target, 0.5f, result ) &&
 			       !scaled_viewport_rect( full_view, target, 1.0f, result );
@@ -4922,6 +5289,7 @@ namespace p2sr::tests {
 
 			const D3DVIEWPORT9 real_split{ 0, 0, 640, 720, 0.0f, 1.0f };
 			const auto         unchanged = clamp_degenerate_viewport( real_split );
+
 			return unchanged.Width == 640 && unchanged.Height == 720 && unchanged.X == 0 && unchanged.Y == 0;
 		}
 
@@ -4937,14 +5305,17 @@ namespace p2sr::tests {
 
 			std::vector< std::uint8_t > expected;
 			std::vector< std::uint8_t > patched;
+
 			if( !viewport_commit_patch( code, text, expected, patched ) || expected.size( ) != height + 2 ||
 			    std::memcmp( expected.data( ), code, expected.size( ) ) != 0 )
 				return false;
+
 			for( std::size_t i = 0; i < patched.size( ); ++i ) {
 				const bool branch = i == width || i == width + 1 || i == height || i == height + 1;
 				if( patched[ i ] != ( branch ? 0x90 : code[ i ] ) )
 					return false;
 			}
+
 			return code[ width ] == 0x74 && code[ height ] == 0x74;
 		}
 
@@ -4954,6 +5325,7 @@ namespace p2sr::tests {
 			constexpr std::uint8_t windows_commit[]{ 0x83, 0x7e, 0x08, 0x00, 0x74, 0x33, 0x83, 0x7e, 0x0c,
 			                                         0x00, 0x74, 0x2d, 0xa1, 0xd8, 0xa5, 0x0d, 0x10, 0x8b,
 			                                         0x08, 0x8b, 0x91, 0xbc, 0x00, 0x00, 0x00 };
+
 			// shaderapivk.so at 0x37ba7 (#510): mov edx,[ebx+8]; test edx,edx; je;
 			// mov eax,[ebx+0xc]; test eax,eax; je; then the same call.
 			constexpr std::uint8_t linux_commit[]{ 0x8b, 0x53, 0x08, 0x85, 0xd2, 0x74, 0x3e, 0x8b, 0x43, 0x0c, 0x85,
@@ -4969,6 +5341,7 @@ namespace p2sr::tests {
 			                                             patched ) &&
 			                     !viewport_commit_patch( windows_commit, "74 ?? 74 ?? 74 ??", expected, patched ) &&
 			                     !viewport_commit_patch( windows_commit, nullptr, expected, patched );
+
 			return on_windows != on_linux && refused;
 		}
 

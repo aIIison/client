@@ -68,6 +68,7 @@ namespace p2sr::viewsnaps {
 	struct panel_sources_t {
 		Ui*        m_ui;
 		Viewsnaps* m_viewsnaps;
+
 		// the command the game binds to an engine key code, so the keys bound
 		// to p2sr_viewsnap edit and record work in the open panel; null: Escape only.
 		const char* ( *m_binding )( void* context, std::int32_t code );
@@ -108,6 +109,7 @@ namespace p2sr::viewsnaps {
 		bool ask_delete( std::size_t row );  // a second press deletes
 		void cancel_delete( );
 		bool add( );  // a new route for the map loaded
+
 		// Reset to base (Delete all, with no base set): a second press
 		// deletes the player's file for the map.
 		bool ask_reset( );
@@ -145,21 +147,27 @@ namespace p2sr::viewsnaps {
 		const route_row_t* rows( ) const noexcept {
 			return m_rows.data( );
 		}
+
 		std::size_t row_count( ) const noexcept {
 			return m_count;
 		}
+
 		const step_row_t* steps( ) const noexcept {
 			return m_steps.data( );
 		}
+
 		std::size_t step_count( ) const noexcept {
 			return m_step_count;
 		}
+
 		const char* note( ) const noexcept {
 			return m_note;
 		}
+
 		const char* origin( ) const noexcept {
 			return m_origin;
 		}
+
 		share::SharePanel& share_panel( ) noexcept {
 			return m_share;
 		}
@@ -189,6 +197,7 @@ namespace p2sr::viewsnaps {
 		ui_model_t        m_model{ invalid_model };
 		std::int32_t      m_open_index{ -1 };  // the open route's place in the set; -1 for none
 		share::SharePanel m_share;
+
 		// an import previewed in the list until Import keeps it or Cancel drops it.
 		std::vector< snap_route_t > m_preview;
 		bool                        m_previewing{ };

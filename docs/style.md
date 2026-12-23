@@ -17,7 +17,7 @@ enforce it.
 - **Tabs** for indentation, width 4. Spaces for alignment after the indent.
 - **120 columns** (below, under Readable code). clang-format joins and breaks lines to fit.
   It leaves `sdk/` without a limit (`sdk/.clang-format`).
-- **Attached braces.** `public:` / `private:` sit flush with the `class` line.
+- **Attached braces,** with `else` on its own line. `public:` / `private:` sit flush with the `class` line.
 - **Namespace bodies are indented**, with no `// namespace x` closing comments.
 - **Pointers and references bind left:** `char* p`, `const T& x`.
 - **Spaces inside `( )`, `< >` and `[ ]`, including empty ones:** `f( x )`, `f( )`, `std::vector< int >`, `a[ i ]`, `[ this ]`.
@@ -109,6 +109,8 @@ bool MenusPart::practice_with_partner( const char* map, std::int64_t demo ) {
 - **One thing per line.** A condition with four or more parts is split into checks of their own or
   named (`const bool boards_on = ...`). No `?:` inside another, and no call in a call in a call: name
   the result in the middle.
+- **`else` starts its own line.** When its branch has a comment, a blank line and the comment come
+  before the `else`.
 - **Names say what happens:** `play_from_browser`, `has_local`; never `ok`, `res` or `cb`. A long path
   used more than twice gets a named reference.
 - **No lambdas, except one short statement** such as a sort order. A command, an event handler or a

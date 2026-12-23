@@ -26,6 +26,7 @@ namespace p2sr {
 		const double       rate  = std::round( 1.0 / static_cast< double >( interval ) );
 
 		std::int64_t centiseconds;
+
 		if( rate >= 1.0 && std::fabs( rate * static_cast< double >( interval ) - 1.0 ) < 1e-6 )
 			centiseconds = whole * 100 / static_cast< std::int64_t >( rate );
 		else

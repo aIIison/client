@@ -52,6 +52,7 @@ namespace p2sr::tests {
 			state.m_coop_role      = coop_role_t::host;
 			state.m_challenge_mode = false;
 			pause::build_view( state, view );
+
 			return ok && text_is( view.m_map, "my_workshop_map" ) && text_is( view.m_detail, "Coop" );
 		}
 
@@ -100,6 +101,7 @@ namespace p2sr::tests {
 			state.m_demo_playback = true;
 			pause::build_view( state, view );
 			pause::apply_restart_plan( state, { reset_kind_t::chamber, "restart_level", nullptr }, view );
+
 			return ok && !view.m_can_restart && text_is( view.m_restart_note, "Not while a demo plays" );
 		}
 
@@ -108,15 +110,20 @@ namespace p2sr::tests {
 			std::string m_log;
 			bool        m_paused{ true };
 			bool        m_settings{ true };
+
 			// the chamber panel's side (#491): its board's answers and the ghost row.
 			std::uint32_t m_board_revision{ };
 			int           m_ghost{ };
+
 			// the host swap's entry as the client would give it (#431).
 			coop::swap_view_t m_swap{ };
+
 			// a run's timer is going in Run mode (#877).
 			bool m_run{ };
+
 			// the session started from the Practice screen (#988).
 			bool m_practice{ };
+
 			// the Session settings panel beside the menu (#1212).
 			settings::SessionPanel* m_panel{ };
 		};
@@ -146,29 +153,35 @@ namespace p2sr::tests {
 				actions.m_settings = []( void* context ) {
 					return static_cast< log_t* >( context )->m_settings && log_action( context, "settings" );
 				};
+
 				actions.m_exit     = []( void* context ) { return log_action( context, "exit" ); };
 				actions.m_quit     = []( void* context ) { log_action( context, "quit" ); };
 				actions.m_set_mode = []( void* context, run_mode_t mode ) {
 					log_action( context, mode == run_mode_t::practice ? "practice" : "run" );
 				};
+
 				actions.m_paused = []( void* context ) { return static_cast< const log_t* >( context )->m_paused; };
 				actions.m_load_chamber = []( void* context, const char* map ) {
 					return log_action( context, ( std::string( "load " ) + map ).c_str( ) );
 				};
+
 				actions.m_swap_view = []( void* context, coop::swap_view_t& view ) {
 					view = static_cast< const log_t* >( context )->m_swap;
 				};
+
 				actions.m_swap      = []( void* context ) { return log_action( context, "swap" ); };
 				actions.m_run_going = []( void* context ) { return static_cast< const log_t* >( context )->m_run; };
 				actions.m_session_settings = []( void* context ) { return log_action( context, "session" ); };
 				actions.m_practice_session = []( void* context ) {
 					return static_cast< const log_t* >( context )->m_practice;
 				};
+
 				actions.m_back_to_practice = []( void* context ) { return log_action( context, "practice" ); };
 				actions.m_clicked          = []( void* context ) {
                     if( settings::SessionPanel* panel = static_cast< log_t* >( context )->m_panel )
                         panel->clicked_outside( );
 				};
+
 				pause::PauseScreen::sources_t sources{ };
 				sources.m_ui              = &m_ui;
 				sources.m_events          = &m_events;
@@ -177,6 +190,7 @@ namespace p2sr::tests {
 				sources.m_store           = &m_store;
 				sources.m_chamber_actions = chamber_actions( );
 				sources.m_config          = m_config;
+
 				return m_screen.install( sources );
 			}
 
@@ -192,13 +206,16 @@ namespace p2sr::tests {
 					    static_cast< std::int32_t >( static_cast< const log_t* >( context )->m_board_revision );
 					copy_text( panel.m_rows[ 0 ].m_name, map );
 				};
+
 				chamber.m_board_revision = []( void* context ) {
 					return static_cast< const log_t* >( context )->m_board_revision;
 				};
+
 				chamber.m_feature = []( void* context, feature_t which, bool& available ) {
 					available = which == feature_t::pb_ghost;
 					return available ? static_cast< const log_t* >( context )->m_ghost : 0;
 				};
+
 				chamber.m_set_feature = []( void* context, feature_t which, int value ) {
 					if( which != feature_t::pb_ghost )
 						return false;
@@ -206,6 +223,7 @@ namespace p2sr::tests {
 					static_cast< log_t* >( context )->m_ghost = value;
 					return log_action( context, value ? "ghost on" : "ghost off" );
 				};
+
 				return chamber;
 			}
 
@@ -222,6 +240,7 @@ namespace p2sr::tests {
 		// frame while it is closed; Escape resumes the game and closes it.
 		bool test_screen_open( ) {
 			rig_t rig;
+
 			if( !rig.start( ) || rig.listeners( ) != 0 )
 				return false;
 
@@ -258,6 +277,7 @@ namespace p2sr::tests {
 			settings::SettingsScreen settings( config, rig.m_ui );
 			settings::SessionPanel   panel;
 			rig.m_log.m_panel = &panel;
+
 			settings::SessionPanel::sources_t sources{ &rig.m_ui, &rig.m_events, &settings, nullptr };
 			if( !rig.start( ) || !settings.install( ) || !panel.install( sources ) || !rig.m_screen.open( ) )
 				return false;
@@ -276,9 +296,11 @@ namespace p2sr::tests {
 
 			panel.remove( );
 			rig.m_screen.remove( );
+
 			if( !( opened && stays && closed && resumed ) )
 				std::printf( "  opened=%d stays=%d closed=%d resumed=%d log=%s\n", opened, stays, closed, resumed,
 				             rig.m_log.m_log.c_str( ) );
+
 			return opened && stays && closed && resumed;
 		}
 
@@ -289,10 +311,12 @@ namespace p2sr::tests {
 		bool test_confirm_setting( ) {
 			rig_t  rig;
 			Config config;
+
 			// a row for the panel to show.
 			config.add( { "feature_pb_ghost", "client", "Challenge mode", "Ghost", "", setting_type_t::toggle, 0.0, 0.0,
 			              1.0, nullptr } );
 			rig.m_config = &config;
+
 			if( !rig.start( ) )
 				return false;
 
@@ -333,11 +357,13 @@ namespace p2sr::tests {
 			sources.m_run_mode = []( void* data ) {
 				return !static_cast< const panel_context_t* >( data )->m_practice;
 			};
+
 			sources.m_practice = []( void* data ) {
 				auto& own = *static_cast< panel_context_t* >( data );
 				own.m_rig->m_screen.switch_mode( run_mode_t::practice, false );
 				own.m_practice = true;
 			};
+
 			rig.m_log.m_log.clear( );
 			const bool opened = screen.open( ) && settings.install( ) && panel.install( sources ) && panel.open( );
 			panel.switch_to_practice( );
@@ -348,9 +374,11 @@ namespace p2sr::tests {
 
 			panel.remove( );
 			screen.remove( );
+
 			if( !( on && asks && at_once && quit_asks && panel_switch ) )
 				std::printf( "  on=%d asks=%d at_once=%d quit_asks=%d panel_switch=%d log=%s\n", on, asks, at_once,
 				             quit_asks, panel_switch, rig.m_log.m_log.c_str( ) );
+
 			return on && asks && at_once && quit_asks && panel_switch;
 		}
 
@@ -359,6 +387,7 @@ namespace p2sr::tests {
 		// going off each close it without resuming again.
 		bool test_screen_closes( ) {
 			rig_t rig;
+
 			if( !rig.start( ) )
 				return false;
 
@@ -395,6 +424,7 @@ namespace p2sr::tests {
 		// opens over it, Tab switches the mode and the switch follows it.
 		bool test_screen_entries( ) {
 			rig_t rig;
+
 			if( !rig.start( ) )
 				return false;
 
@@ -430,6 +460,7 @@ namespace p2sr::tests {
 			// the bottom of the list, then Exit to menu and Quit.
 			for( int step = 0; step < 6; ++step )
 				screen.key( ui_key::down );
+
 			const bool bottom = screen.focus( ) == pause::entry_t::quit;
 			screen.key( ui_key::enter );
 			const bool quit = rig.m_log.m_log == "restart;settings;practice;quit;";
@@ -483,6 +514,7 @@ namespace p2sr::tests {
 			// at the menu there is no session to load into.
 			state = { };
 			pause::build_view( state, view );
+
 			return ok && !view.m_can_select;
 		}
 
@@ -491,6 +523,7 @@ namespace p2sr::tests {
 		// back to the entries, Enter closes the menu and loads the chamber.
 		bool test_screen_select_single_player( ) {
 			rig_t rig;
+
 			if( !rig.start( ) )
 				return false;
 
@@ -505,6 +538,7 @@ namespace p2sr::tests {
 
 			screen.key( ui_key::down );
 			const bool stepped = screen.picked( ) == cm::map_index( "sp_a1_intro3" );
+
 			// a coop course isn't the session's, a chamber of another chapter isn't listed.
 			const bool refused =
 			    !screen.show_chapter( static_cast< std::int32_t >( cm::chapter_of( "mp_coop_doors" ) ) ) &&
@@ -530,6 +564,7 @@ namespace p2sr::tests {
 		// it, or false, the list as before.
 		bool test_screen_select_practice( ) {
 			rig_t rig;
+
 			if( !rig.start( ) )
 				return false;
 
@@ -555,6 +590,7 @@ namespace p2sr::tests {
 		// off and says the host picks, and nothing loads.
 		bool test_screen_select_coop( ) {
 			rig_t rig;
+
 			if( !rig.start( ) )
 				return false;
 
@@ -575,6 +611,7 @@ namespace p2sr::tests {
 			rig.m_state.m_coop_role = coop_role_t::guest;
 			screen.open( );
 			screen.activate( pause::entry_t::select_chamber );
+
 			// Down skips Restart and Select chamber, which can't act.
 			screen.key( ui_key::down );
 			const bool guest = screen.showing( ) && !screen.picking( ) && !screen.view( ).m_can_select &&
@@ -592,6 +629,7 @@ namespace p2sr::tests {
 		// still goes back to the entries.
 		bool test_screen_select_panel( ) {
 			rig_t rig;
+
 			if( !rig.start( ) )
 				return false;
 
@@ -638,6 +676,7 @@ namespace p2sr::tests {
 		// not the list, and Escape gives the focus back before it leaves.
 		bool test_screen_select_panel_keys( ) {
 			rig_t rig;
+
 			if( !rig.start( ) )
 				return false;
 
@@ -678,6 +717,7 @@ namespace p2sr::tests {
 		// each frame.
 		bool test_screen_swap( ) {
 			rig_t rig;
+
 			if( !rig.start( ) )
 				return false;
 
@@ -722,14 +762,17 @@ namespace p2sr::tests {
 			PauseTakeover::sources_t sources{ };
 			sources.m_events = &events;
 			sources.m_open   = []( void* ) { return true; };
+
 			if( !PauseTakeover::supported( ) )
 				return !takeover.install( sources ) && events.listener_count( event_t::frame ) == 0;
 
 			const bool   refused   = !takeover.install( { &events, nullptr, nullptr, nullptr, nullptr } );
 			const bool   installed = takeover.install( sources ) && events.listener_count( event_t::frame ) == 1;
 			game_state_t state{ };
+
 			for( std::uint32_t frame = 0; frame <= PauseTakeover::find_interval_frames; ++frame )
 				events.dispatch( frame_event_t{ frame, 0.0f, &state } );
+
 			const bool waiting = !takeover.hooked( ) && !takeover.game_ui_visible( ) &&
 			                     events.listener_count( event_t::frame ) == 1;
 
@@ -743,6 +786,7 @@ namespace p2sr::tests {
 		// they act at once, and Session settings opens its panel.
 		bool test_screen_confirm( ) {
 			rig_t rig;
+
 			if( !rig.start( ) )
 				return false;
 

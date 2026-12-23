@@ -26,7 +26,8 @@ namespace p2sr::hud {
 		remove( );
 		m_sources = sources;
 		Ui& ui    = *sources.m_ui;
-		m_model   = ui.create_model( model_name );
+
+		m_model = ui.create_model( model_name );
 		if( m_model == invalid_model )
 			return false;
 
@@ -43,6 +44,7 @@ namespace p2sr::hud {
 		m_visible = false;
 		ui.set_hud_visible( false );
 		m_first = true;
+
 		return bound && added;
 	}
 
@@ -64,6 +66,7 @@ namespace p2sr::hud {
 		bind_speed_widths( bind );
 		bind_movement( bind );
 		bind_connection( bind );
+
 		return bind.m_bound;
 	}
 
@@ -78,9 +81,11 @@ namespace p2sr::hud {
 			m_view_names[ element ]   = info.m_id + "_view";
 
 			std::array< ui_field_t, max_element_options > fields{ };
+
 			for( std::size_t option = 0; option < info.m_option_count; ++option )
 				fields[ option ] = { info.m_options[ option ].m_id, ui_value_t::integer,
 				                     ( common_option_count + option ) * sizeof( std::int32_t ), 0 };
+
 			bind.also( m_sources.m_ui->bind_list( m_model, m_view_names[ element ].c_str( ), fields.data( ),
 			                                      info.m_option_count, &m_views[ element ], sizeof( option_values_t ),
 			                                      &m_view_rows ) );
@@ -94,10 +99,12 @@ namespace p2sr::hud {
 		m_registry.hold_writes( true );
 		m_element_index.fill( static_cast< std::size_t >( -1 ) );
 		bool all_added = true;
+
 		for( std::size_t element = 0; element < element_count; ++element ) {
 			hud_element_t shown   = built_in[ element ].m_element;
 			shown.m_apply         = &on_options;
 			shown.m_apply_context = this;
+
 			if( m_registry.add( shown, &built_in[ element ].m_old ) )
 				m_element_index[ element ] = m_registry.count( ) - 1;
 			else
@@ -116,19 +123,25 @@ namespace p2sr::hud {
 		hold_chamber( );
 
 		m_holds = { };
+
 		if( m_registry.migrating( ) )
 			move_inputs_hold( *m_sources.m_config );
+
 		m_registry.hold_writes( false );
 		return all_added;
 	}
 
 	void Hud::remove( ) {
 		stop_performance( );
+
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
+
 		m_registry.remove( );
+
 		if( m_sources.m_ui && m_model != invalid_model )
 			m_sources.m_ui->destroy_model( m_model );
+
 		m_model   = invalid_model;
 		m_sources = { };
 		m_preview = false;
@@ -150,6 +163,7 @@ namespace p2sr::hud {
 	void Hud::on_options( void* context, const char* id, const option_values_t& values ) {
 		auto*                  hud   = static_cast< Hud* >( context );
 		const option_values_t* found = hud->view( id );
+
 		const std::size_t element = found ? static_cast< std::size_t >( found - hud->m_views.data( ) ) : element_count;
 		if( element == element_count || hud->m_model == invalid_model )
 			return;
@@ -157,9 +171,11 @@ namespace p2sr::hud {
 		// the element's own options; pushed only when one changed.
 		option_values_t&      view = hud->m_views[ element ];
 		const option_values_t before{ view };
-		const std::size_t     own = built_in[ element ].m_element.m_option_count;
+
+		const std::size_t own = built_in[ element ].m_element.m_option_count;
 		for( std::size_t option = common_option_count; option < common_option_count + own; ++option )
 			view[ option ] = values[ option ];
+
 		if( before == view )
 			return;
 
@@ -179,16 +195,20 @@ namespace p2sr::hud {
 
 	void Hud::note_widths( ) {
 		m_narrow_at = 0.0;
+
 		for( const readout_t& readout : m_readouts ) {
 			for( const readout_axis_t& axis : readout )
 				m_narrow_at = next_narrowing( m_narrow_at, axis.m_fit );
 		}
+
 		for( const readout_axis_t& value : m_movement.m_jump )
 			m_narrow_at = next_narrowing( m_narrow_at, value.m_fit );
+
 		m_narrow_at                   = next_narrowing( m_narrow_at, m_movement.m_sync.m_fit );
 		const connection_view_t& link = m_connection.view( );
 		for( const readout_axis_t* value : { &link.m_ping, &link.m_loss, &link.m_choke } )
 			m_narrow_at = next_narrowing( m_narrow_at, value->m_fit );
+
 		for( const fit_t& fit : m_speed_fits )
 			m_narrow_at = next_narrowing( m_narrow_at, fit );
 	}
@@ -196,21 +216,30 @@ namespace p2sr::hud {
 	void Hud::settle_widths( ) {
 		settle_readout_widths( );
 		bool movement = settle_fit( m_movement.m_sync.m_fit, m_clock );
+
 		for( readout_axis_t& value : m_movement.m_jump )
 			movement = settle_fit( value.m_fit, m_clock ) || movement;
+
 		if( movement )
 			push( "movement" );
+
 		connection_view_t& link       = m_connection.view( );
 		bool               connection = false;
+
 		for( readout_axis_t* value : { &link.m_ping, &link.m_loss, &link.m_choke } )
 			connection = settle_fit( value->m_fit, m_clock ) || connection;
+
 		if( connection )
 			push( "connection" );
+
 		bool speed = false;
+
 		for( fit_t& fit : m_speed_fits )
 			speed = settle_fit( fit, m_clock ) || speed;
+
 		if( speed )
 			push( "speed_widths" );
+
 		note_widths( );
 	}
 
@@ -219,9 +248,11 @@ namespace p2sr::hud {
 		                                          m_challenge_mode );
 		if( layout != m_layout ) {
 			m_layout = layout;
+
 			if( !m_preview )
 				m_registry.select( layout, m_clock, m_visible );
 		}
+
 		hold_chamber( );
 	}
 
@@ -229,6 +260,7 @@ namespace p2sr::hud {
 	// attempts would stand at zero on a map played out of challenge mode.
 	void Hud::hold_chamber( ) {
 		const bool held = m_practice_mode && !m_challenge_mode && !m_preview;
+
 		for( const std::size_t element : { timer_element, attempt_element } )
 			m_registry.hold( built_in[ element ].m_element.m_id.c_str( ), held );
 	}
@@ -239,10 +271,12 @@ namespace p2sr::hud {
 
 		m_preview = preview;
 		hold_chamber( );
+
 		if( preview )
 			begin_preview( );
 		else
 			end_preview( );
+
 		m_sources.m_ui->dirty_all( m_model );
 	}
 
@@ -252,6 +286,7 @@ namespace p2sr::hud {
 		m_preview_chamber = m_chamber[ 0 ] == '\0';
 		if( m_preview_chamber )
 			copy_text( m_chamber, "Chamber" );
+
 		preview_splits( );
 		preview_attempt( );
 		preview_readouts( );
@@ -265,15 +300,18 @@ namespace p2sr::hud {
 	void Hud::end_preview( ) {
 		if( m_preview_chamber )
 			m_chamber[ 0 ] = '\0';
+
 		m_preview_chamber = false;
 		clear_preview_splits( );
 		m_reset_row_count = 0;
 		m_first           = true;
 		refresh_attempts( );
 		end_connection_preview( );
+
 		// the movement stats' own jumps again, or none: they start afresh when next shown.
 		if( m_movement_live )
 			push_movement( true, false );
+
 		// the mode's layout again, whichever the editor showed last.
 		m_registry.select( m_layout, m_clock, false );
 		m_sources.m_ui->set_hud_visible( m_visible );
@@ -285,14 +323,17 @@ namespace p2sr::hud {
 			m_first = true;
 			return;
 		}
+
 		if( m_model == invalid_model )
 			return;
 
 		// a layout switch's second half, and a new map's challenge mode flag
 		// (set before it loads) picking the layout; the editor's preview too.
 		m_clock += frame_time > 0.0f ? frame_time : 0.0f;
+
 		if( m_registry.switching( ) || m_registry.lifting( ) )
 			m_registry.tick( m_clock );
+
 		follow_challenge_mode( state );
 
 		// the editor's preview: only the performance overlay goes on, each
@@ -320,11 +361,12 @@ namespace p2sr::hud {
 			refresh_attempts( );
 
 		// a demo's values are its recording player's, never someone's here.
-		const player_state_t player        = !state.m_demo_playback ? state.m_player
-		                                     : m_sources.m_demo_player
-		                                         ? m_sources.m_demo_player( m_sources.m_demo_player_context )
-		                                         : player_state_t{ };
-		const bool           known_changed = player.m_known != m_reading_known;
+		const player_state_t player = !state.m_demo_playback ? state.m_player
+		                              : m_sources.m_demo_player
+		                                  ? m_sources.m_demo_player( m_sources.m_demo_player_context )
+		                                  : player_state_t{ };
+
+		const bool known_changed = player.m_known != m_reading_known;
 		if( known_changed || m_first ) {
 			m_reading_known = player.m_known;
 			push( "player_known" );
@@ -340,6 +382,7 @@ namespace p2sr::hud {
 		const bool orange = state.m_coop_role == coop_role_t::host;
 		if( orange != m_partner_orange ) {
 			m_partner_orange = orange;
+
 			if( m_partner || m_partner_column )
 				push( "partner_orange" );
 		}
@@ -352,6 +395,7 @@ namespace p2sr::hud {
 			m_widths_moved = false;
 			note_widths( );
 		}
+
 		if( m_narrow_at != 0.0 && m_clock >= m_narrow_at )
 			settle_widths( );
 
@@ -382,6 +426,7 @@ namespace p2sr::hud {
 			m_visible = visible;
 			m_sources.m_ui->set_hud_visible( visible );
 		}
+
 		if( visible )
 			return true;
 
@@ -391,6 +436,7 @@ namespace p2sr::hud {
 		m_speed_live      = false;
 		m_inputs_live     = false;
 		stop_performance( );
+
 		return false;
 	}
 
@@ -402,6 +448,7 @@ namespace p2sr::hud {
 		auto*           hud     = static_cast< Hud* >( context );
 		const cm_map_t* chamber = event.m_map ? find_cm_map( event.m_map ) : nullptr;
 		copy_text( hud->m_chamber, chamber ? chamber->m_name : event.m_map );
+
 		// a restart or a new map: none of this level's splits is reached
 		// until an attempt runs, and the splits are worked out again. a
 		// watched demo's map loading again (a seek back) keeps its run.
@@ -410,9 +457,12 @@ namespace p2sr::hud {
 			hud->m_hits_stale       = true;
 			hud->m_last_split_count = static_cast< std::size_t >( -1 );
 		}
+
 		if( hud->m_model != invalid_model )
 			hud->push( "chamber" );
+
 		hud->refresh_attempts( );
+
 		// a new level's jumps start afresh.
 		hud->m_movement_live = false;
 	}
@@ -420,14 +470,17 @@ namespace p2sr::hud {
 	void Hud::on_mode( void* context, const mode_changed_event_t& event ) {
 		auto* hud            = static_cast< Hud* >( context );
 		hud->m_practice_mode = event.m_mode == run_mode_t::practice;
+
 		// Run mode caps the readouts' decimal places, so they read again: at
 		// the next frame they show, at once in the editor's preview.
 		for( std::size_t readout = 0; readout < readout_count; ++readout ) {
 			for( readout_axis_t& axis : hud->m_readouts[ readout ] )
 				axis.m_steps = stale_reading;
+
 			if( hud->m_preview )
 				hud->show_readout( readout, true );
 		}
+
 		hud->pick_layout( );
 		hud->refresh_attempts( );
 	}

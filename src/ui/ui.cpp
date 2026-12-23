@@ -193,15 +193,18 @@ namespace p2sr {
 			return false;
 
 		ui_command_t list = command( ui_command_t::kind_t::bind_list );
+
 		for( std::size_t index = 0; index < field_count; ++index ) {
 			const ui_field_t& field = fields[ index ];
-			const std::size_t size  = field.m_type == ui_value_t::toggle    ? sizeof( bool )
-			                          : field.m_type == ui_value_t::integer ? sizeof( std::int32_t )
-			                          : field.m_type == ui_value_t::decimal ? sizeof( float )
-			                                                                : field.m_capacity;
+
+			const std::size_t size = field.m_type == ui_value_t::toggle    ? sizeof( bool )
+			                         : field.m_type == ui_value_t::integer ? sizeof( std::int32_t )
+			                         : field.m_type == ui_value_t::decimal ? sizeof( float )
+			                                                               : field.m_capacity;
 			if( !valid_name( field.m_name ) || size == 0 || field.m_offset > row_size ||
 			    size > row_size - field.m_offset )
 				return false;
+
 			list.m_fields.push_back( { field.m_name, field.m_type, field.m_offset, field.m_capacity } );
 		}
 
@@ -259,6 +262,7 @@ namespace p2sr {
 		add.m_name       = id;
 		add.m_text       = document;
 		UiBackend::instance( ).queue( std::move( add ) );
+
 		auto& hud = m_impl->m_hud;
 		if( std::find( hud.begin( ), hud.end( ), id ) == hud.end( ) )
 			hud.emplace_back( id );

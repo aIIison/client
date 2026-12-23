@@ -67,26 +67,34 @@ namespace p2sr::savestates::guards::files {
 			const entry_t* const table = g_table.load( std::memory_order_acquire );
 			if( !table || handle == empty || handle == tombstone )
 				return false;
-			for( std::size_t index = home( handle ), seen = 0; seen < capacity; index = ( index + 1 ) & ( capacity - 1 ), ++seen ) {
+
+			for( std::size_t index = home( handle ), seen = 0; seen < capacity;
+			     index = ( index + 1 ) & ( capacity - 1 ), ++seen ) {
 				const std::uintptr_t value = table[ index ].m_handle.load( std::memory_order_acquire );
 				if( value == handle )
 					return true;
+
 				if( value == empty )
 					return false;
 			}
+
 			return false;
 		}
 
 		// under g_mutex.
 		entry_t* find( std::uintptr_t handle ) noexcept {
 			entry_t* const table = g_table.load( );
-			for( std::size_t index = home( handle ), seen = 0; seen < capacity; index = ( index + 1 ) & ( capacity - 1 ), ++seen ) {
+
+			for( std::size_t index = home( handle ), seen = 0; seen < capacity;
+			     index = ( index + 1 ) & ( capacity - 1 ), ++seen ) {
 				const std::uintptr_t value = table[ index ].m_handle.load( );
 				if( value == handle )
 					return &table[ index ];
+
 				if( value == empty )
 					return nullptr;
 			}
+
 			return nullptr;
 		}
 
@@ -94,6 +102,7 @@ namespace p2sr::savestates::guards::files {
 			std::size_t index = home( handle );
 			for( std::uintptr_t value; ( value = table[ index ].m_handle.load( ) ) != empty && value != tombstone; )
 				index = ( index + 1 ) & ( capacity - 1 );
+
 			table[ index ].m_mask     = mask;
 			table[ index ].m_alive    = alive;
 			table[ index ].m_writable = writable;
@@ -102,37 +111,45 @@ namespace p2sr::savestates::guards::files {
 
 		// under g_mutex.
 		void rebuild( ) {
-			auto* const fresh = static_cast< entry_t* >( os::allocate_pages( table_bytes, os::protection_t::read_write ) );
+			auto* const fresh =
+			    static_cast< entry_t* >( os::allocate_pages( table_bytes, os::protection_t::read_write ) );
 			if( !fresh )
 				return;
 
 			entry_t* const old = g_table.load( );
+
 			for( std::size_t index = 0; index < capacity; ++index ) {
 				const std::uintptr_t handle = old[ index ].m_handle.load( );
 				if( handle != empty && handle != tombstone )
 					place( fresh, handle, old[ index ].m_mask, old[ index ].m_alive, old[ index ].m_writable );
 			}
+
 			g_table.store( fresh, std::memory_order_release );
 			g_used = g_live;
 
 			if( g_retired[ 0 ] )
 				os::free_pages( g_retired[ 0 ], table_bytes );
+
 			std::memmove( g_retired, g_retired + 1, ( retired_tables - 1 ) * sizeof( entry_t* ) );
 			g_retired[ retired_tables - 1 ] = old;
 		}
 
 		void add( std::uintptr_t handle, bool writable ) {
 			std::lock_guard< std::mutex > guard{ g_mutex };
+
 			if( entry_t* const entry = find( handle ) ) {
 				// a stale entry, closed behind our back: this is a new file.
 				entry->m_mask     = 0;
 				entry->m_alive    = true;
 				entry->m_writable = writable;
-			} else if( g_live >= max_live ) {
+			}
+			else if( g_live >= max_live ) {
 				g_overflow = true;
-			} else {
+			}
+			else {
 				if( g_used + 1 > max_used )
 					rebuild( );
+
 				place( g_table.load( ), handle, 0, true, writable );
 				++g_live;
 				++g_used;
@@ -148,6 +165,7 @@ namespace p2sr::savestates::guards::files {
 		template < typename function_t >
 		void for_each_live( function_t function ) {
 			entry_t* const table = g_table.load( );
+
 			for( std::size_t index = 0; index < capacity; ++index ) {
 				const std::uintptr_t handle = table[ index ].m_handle.load( );
 				if( handle != empty && handle != tombstone )
@@ -170,6 +188,7 @@ namespace p2sr::savestates::guards::files {
 					}
 				} );
 			}
+
 			for( std::size_t index = 0; index < count; ++index )
 				close_file( doomed[ index ] );
 		}
@@ -186,6 +205,7 @@ namespace p2sr::savestates::guards::files {
 			position_t* m_files;
 			std::size_t m_count;
 		};
+
 		slot_t g_slots[ max_slots ]{ };
 
 		constexpr std::size_t slot_bytes{ max_live * sizeof( position_t ) };
@@ -194,6 +214,7 @@ namespace p2sr::savestates::guards::files {
 			for( std::size_t index = 0; index < g_slots[ slot ].m_count; ++index )
 				if( g_slots[ slot ].m_files[ index ].m_handle == handle )
 					return &g_slots[ slot ].m_files[ index ];
+
 			return nullptr;
 		}
 
@@ -203,8 +224,10 @@ namespace p2sr::savestates::guards::files {
 		void put_back( const position_t& saved, bool writable ) noexcept {
 			if( saved.m_size < 0 )
 				return;
+
 			if( writable )
 				os::truncate_file( saved.m_handle, saved.m_size );
+
 			os::set_file_position( saved.m_handle, saved.m_position );
 		}
 
@@ -223,13 +246,16 @@ namespace p2sr::savestates::guards::files {
 			return true;
 
 		std::lock_guard< std::mutex > guard{ g_mutex };
+
 		if( entry_t* const entry = find( handle ) ) {
 			if( entry->m_mask && ( !entry->m_alive || call_site::game_caller( ) ) ) {
 				entry->m_alive = false;
 				return false;
 			}
+
 			remove( *entry );
 		}
+
 		return true;
 	}
 
@@ -238,11 +264,14 @@ namespace p2sr::savestates::guards::files {
 			return true;
 
 		if( !g_table.load( ) ) {
-			auto* const table = static_cast< entry_t* >( os::allocate_pages( table_bytes, os::protection_t::read_write ) );
+			auto* const table =
+			    static_cast< entry_t* >( os::allocate_pages( table_bytes, os::protection_t::read_write ) );
 			if( !table )
 				return false;
+
 			g_table.store( table );
 		}
+
 		g_installed = install_hooks( );
 		return g_installed;
 	}
@@ -257,7 +286,8 @@ namespace p2sr::savestates::guards::files {
 
 		slot_t& saved = g_slots[ slot ];
 		if( !saved.m_files ) {
-			saved.m_files = static_cast< position_t* >( os::allocate_pages( slot_bytes, os::protection_t::read_write ) );
+			saved.m_files =
+			    static_cast< position_t* >( os::allocate_pages( slot_bytes, os::protection_t::read_write ) );
 			if( !saved.m_files ) {
 				g_overflow = true;
 				return;
@@ -269,9 +299,11 @@ namespace p2sr::savestates::guards::files {
 		for_each_live( [ & ]( entry_t& entry ) {
 			if( !entry.m_alive || saved.m_count == max_live )
 				return;
+
 			entry.m_mask |= slot_bit( slot );
 			position_t& position = saved.m_files[ saved.m_count++ ];
-			position.m_handle    = entry.m_handle.load( );
+
+			position.m_handle = entry.m_handle.load( );
 			if( !os::file_position( position.m_handle, position.m_position, position.m_size ) )
 				position.m_size = -1;
 		} );
@@ -289,11 +321,14 @@ namespace p2sr::savestates::guards::files {
 					entry.m_alive = false;
 					return;
 				}
+
 				entry.m_alive = true;
+
 				if( const position_t* const saved = saved_position( slot, entry.m_handle.load( ) ) )
 					put_back( *saved, entry.m_writable );
 			} );
 		}
+
 		close_where( []( const entry_t& entry ) { return !entry.m_alive && !entry.m_mask; } );
 	}
 
@@ -305,8 +340,10 @@ namespace p2sr::savestates::guards::files {
 			entry.m_mask &= ~slot_bit( slot );
 			return !entry.m_alive && !entry.m_mask;
 		} );
+
 		if( g_slots[ slot ].m_files )
 			os::free_pages( g_slots[ slot ].m_files, slot_bytes );
+
 		g_slots[ slot ] = slot_t{ };
 	}
 

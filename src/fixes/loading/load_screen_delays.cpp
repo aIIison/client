@@ -18,6 +18,7 @@ namespace p2sr {
 
 	bool LoadScreenDelays::install( ConsoleCommandRegistry& commands, sdk::IVEngineClient* engine_client ) {
 		remove( );
+
 		if( !engine_client )
 			return false;
 
@@ -56,6 +57,7 @@ namespace p2sr {
 	void LoadScreenDelays::set_all( bool zero ) noexcept {
 		for( std::size_t index = 0; index < load_screen_delay_count; ++index ) {
 			char command[ 96 ];
+
 			if( format_cvar_command( load_screen_delay_cvars[ index ], zero ? "0" : m_original[ index ], command,
 			                         sizeof( command ) ) )
 				m_engine_client->ExecuteClientCmd( command );

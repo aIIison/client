@@ -11,6 +11,7 @@ namespace p2sr::os {
 
 		const bool flushed = fsync( file ) == 0;
 		close( file );
+
 		return flushed;
 	}
 }

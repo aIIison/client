@@ -57,10 +57,12 @@ namespace p2sr::tests {
 				const char*       key_end   = std::strchr( key_start, '"' );
 				const std::string key( key_start, key_end );
 				std::string       bound;
+
 				if( bind ) {
 					const char* bind_start = std::strchr( key_end + 1, '"' ) + 1;
 					bound.assign( bind_start, std::strchr( bind_start, '"' ) );
 				}
+
 				m_binds[ settings::key_named( key.c_str( ) ) ] = bound;
 			}
 
@@ -75,33 +77,42 @@ namespace p2sr::tests {
 					value = found->second;
 					return true;
 				};
+
 				sources.m_command = []( void* context, const char* command ) {
 					auto& game = *static_cast< fake_game_t* >( context );
 					game.m_log += command;
 					game.m_log += ";";
 					game.apply_bind( command );
+
 					const char* space = std::strchr( command, ' ' );
 					if( space ) {
 						const std::string name( command, space );
+
 						if( game.m_variables.count( name ) )
 							game.m_variables[ name ] = std::strtof( space + 1, nullptr );
 					}
+
 					return true;
 				};
+
 				sources.m_video_mode = []( void* context, video_mode_t& mode ) {
 					mode = static_cast< fake_game_t* >( context )->m_mode;
 					return true;
 				};
+
 				sources.m_binding = []( void* context, std::int32_t code ) -> const char* {
 					const auto& binds = static_cast< fake_game_t* >( context )->m_binds;
 					const auto  found = binds.find( code );
+
 					return found == binds.end( ) ? nullptr : found->second.c_str( );
 				};
+
 				sources.m_changed = []( void* context, const char* variable, float value ) {
 					char line[ 64 ];
 					std::snprintf( line, sizeof( line ), "%s %g;", variable, value );
 					static_cast< fake_game_t* >( context )->m_changed += line;
 				};
+
 				sources.m_context = this;
 				return sources;
 			}
@@ -131,6 +142,7 @@ namespace p2sr::tests {
 			    { "m_pitch", 0.022f },
 			    { "m_rawinput", 1.0f },
 			};
+
 			return game;
 		}
 
@@ -138,6 +150,7 @@ namespace p2sr::tests {
 		bool slot_joined( const GameOptionsModel& model, page_t page, std::size_t section ) {
 			std::size_t count{ };
 			const auto* slots = model.client_slots( page, count );
+
 			return section < count && slots[ section ].m_place < 0;
 		}
 
@@ -146,6 +159,7 @@ namespace p2sr::tests {
 				if( !model.rows( )[ index ].m_heading && std::strcmp( model.rows( )[ index ].m_label, label ) == 0 )
 					return &model.rows( )[ index ];
 			}
+
 			return nullptr;
 		}
 
@@ -155,6 +169,7 @@ namespace p2sr::tests {
 				if( model.rows( )[ index ].m_id == id )
 					return &model.rows( )[ index ];
 			}
+
 			return nullptr;
 		}
 
@@ -164,6 +179,7 @@ namespace p2sr::tests {
 				std::printf( "\n  %s shows '%s', expected '%s'\n", label, row ? row->m_value : "(no row)", value );
 				return false;
 			}
+
 			return true;
 		}
 
@@ -174,6 +190,7 @@ namespace p2sr::tests {
 				std::printf( "\n  %s has '%s', expected '%s'\n", command, shown.c_str( ), keys );
 				return false;
 			}
+
 			return true;
 		}
 
@@ -201,6 +218,7 @@ namespace p2sr::tests {
 			                   value_is( model, "Mouse sensitivity", "0.42" ) && row_of( model, "Raw input" )->m_on &&
 			                   !row_of( model, "Invert mouse" )->m_on && !row_of( model, "Vertical sync" )->m_on &&
 			                   model.mismatches( ) == 0;
+
 			// a variable the game doesn't have is left out.
 			const bool missing = !row_of( model, "Model and texture detail" );
 
@@ -222,12 +240,14 @@ namespace p2sr::tests {
 			                 value_is( model, "FPS cap", "165" );
 			const bool invert = model.toggle( model.find( "m_pitch" ) ) && row_of( model, "Invert mouse" )->m_on &&
 			                    game.m_variables[ "m_pitch" ] < 0.0f;
+
 			// a choice off the list goes to the first one; then it steps on.
 			const bool choice = model.step( model.find( "mat_forceaniso" ), 1 ) &&
 			                    value_is( model, "Anisotropic filtering", "Off" ) &&
 			                    model.step( model.find( "mat_forceaniso" ), -1 ) &&
 			                    value_is( model, "Anisotropic filtering", "16x" ) &&
 			                    model.step( model.find( "gpu_level" ), 1 ) && value_is( model, "Shader detail", "Low" );
+
 			// the field of view (#210) is a plain cvar: no mat_savechanges.
 			game.m_log.clear( );
 			const std::size_t fov_index = model.find( "cl_fov" );
@@ -267,6 +287,7 @@ namespace p2sr::tests {
 			game.m_log.clear( );
 			const bool words = !model.set_value( fov, "wide" ) && game.m_log.empty( ) &&
 			                   value_is( model, "Field of view", "100" );
+
 			// #424: the FPS cap is 30 to 999, never uncapped: a typed 0 is 30.
 			const std::size_t   fps_max = model.find( "fps_max" );
 			const option_row_t* cap_row = row_of( model, "FPS cap" );
@@ -283,6 +304,7 @@ namespace p2sr::tests {
 			if( !( high && low && view && mouse && inside && words && cap ) )
 				std::printf( "\n  high=%d low=%d view=%d mouse=%d inside=%d words=%d cap=%d\n", high, low, view, mouse,
 				             inside, words, cap );
+
 			return high && low && view && mouse && inside && words && cap && model.mismatches( ) == 0;
 		}
 
@@ -291,9 +313,11 @@ namespace p2sr::tests {
 		// lists each page's sub-sections in order.
 		bool test_sections( ) {
 			fake_game_t game = sample_game( );
+
 			// every option the table has, so none is left out.
 			game.m_variables[ "gpu_mem_level" ]   = 1.0f;
 			game.m_variables[ "cl_viewmodelfov" ] = 60.0f;
+
 			// the client's own menu sound rows (#584).
 			game.m_variables[ "p2sr_menu_sounds" ]        = 1.0f;
 			game.m_variables[ "p2sr_menu_sounds_volume" ] = 0.8f;
@@ -308,14 +332,19 @@ namespace p2sr::tests {
                         sections[ entry ].m_index == index )
                         return sections[ entry ].m_label;
                 }
+
                 return nullptr;
 			};
+
 			const auto names = [ & ]( page_t page ) {
 				std::string text;
+
 				for( std::int32_t index = 0; listed( page, index ); ++index )
 					text += std::string( index > 0 ? ", " : "" ) + listed( page, index );
+
 				return text;
 			};
+
 			const bool navigation = names( page_t::video ) == "Display, Quality, Portal gun" &&
 			                        names( page_t::audio ) == "Volume, Voice, Menus" &&
 			                        names( page_t::controls ) ==
@@ -327,20 +356,24 @@ namespace p2sr::tests {
 			bool        every   = true;
 			std::size_t options = 0;
 			const char* heading = nullptr;
+
 			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
 				const option_row_t& row   = model.rows( )[ index ];
 				const char*         label = listed( static_cast< page_t >( row.m_page ), row.m_section );
+
 				if( row.m_heading ) {
 					heading = label && std::strcmp( label, row.m_label ) == 0 ? label : nullptr;
 					continue;
 				}
 
 				++options;
+
 				if( !label || label != heading ) {
 					std::printf( "\n  %s isn't under its sub-section's heading\n", row.m_label );
 					every = false;
 				}
 			}
+
 			every = every && options == GameOptionsModel::option_count( );
 
 			const bool found = model.find_section( page_t::controls, "Portal gun" ) == 2 &&
@@ -352,6 +385,7 @@ namespace p2sr::tests {
 				std::printf( "\n  navigation=%d every=%d found=%d row=%d (%s | %s | %s)\n", navigation, every, found,
 				             row, names( page_t::video ).c_str( ), names( page_t::audio ).c_str( ),
 				             names( page_t::controls ).c_str( ) );
+
 			return navigation && every && found && row;
 		}
 
@@ -367,13 +401,16 @@ namespace p2sr::tests {
 			                     value_is( model, "Display mode", "Unknown" ) && !model.step( model.find( "" ), 1 );
 			std::size_t resolution = GameOptionsModel::option_count( );
 			std::size_t display    = resolution;
+
 			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
 				const option_row_t& row = model.rows( )[ index ];
 				if( std::strcmp( row.m_label, "Resolution" ) == 0 )
 					resolution = static_cast< std::size_t >( row.m_id );
+
 				if( std::strcmp( row.m_label, "Display mode" ) == 0 )
 					display = static_cast< std::size_t >( row.m_id );
 			}
+
 			const bool blocked = !model.step( resolution, 1 ) && game.m_log.empty( );
 
 			const bool picked = model.step( display, 1 ) &&
@@ -478,6 +515,7 @@ namespace p2sr::tests {
 				std::printf(
 				    "\n  shown=%d escape=%d bound=%d again=%d other=%d cleared=%d removed=%d kept=%d many=%d log=%s\n",
 				    shown, escape, bound, again, other, cleared, removed, kept, many, game.m_log.c_str( ) );
+
 			return shown && escape && bound && again && other && cleared && removed && kept && many;
 		}
 
@@ -505,11 +543,13 @@ namespace p2sr::tests {
 			                  game.m_variables[ "cl_fov" ] == 90.0f &&
 			                  model.press_value( bind_kind_t::hold_first, { "cl_fov", 90.0, 110.0 }, false ) &&
 			                  game.m_variables[ "cl_fov" ] == 110.0f;
+
 			const bool none = !model.press_value( bind_kind_t::values, { "mat_vsync", 0.0, 1.0 }, true ) &&
 			                  !model.press_value( bind_kind_t::hold_second, { "sv_cheats", 0.0, 1.0 }, true ) &&
 			                  !model.value_row( model.find( "mat_vsync" ), row );
 			if( !( first && second && volume && held && none ) )
 				std::printf( "\n  first=%d second=%d volume=%d held=%d none=%d\n", first, second, volume, held, none );
+
 			return first && second && volume && held && none;
 		}
 
@@ -524,6 +564,7 @@ namespace p2sr::tests {
 			char       label[ 48 ];
 			const auto named = [ &label ]( std::int32_t width, std::int32_t height, const char* expected ) {
 				resolution_label( label, sizeof( label ), width, height );
+
 				if( std::strcmp( label, expected ) == 0 )
 					return true;
 
@@ -560,8 +601,10 @@ namespace p2sr::tests {
 			std::size_t        count{ };
 			const std::int32_t modes[][ 2 ]{ { 1920, 1080 }, { 800, 600 },  { 1920, 1080 }, { 2560, 1440 },
 			                                 { 1280, 720 },  { 1024, 768 }, { 1280, 720 } };
+
 			for( const auto& mode : modes )
 				os::add_display_size( sizes, os::max_display_sizes, count, mode[ 0 ], mode[ 1 ] );
+
 			model.set_display_sizes( sizes, count );
 			model.refresh( );
 
@@ -623,6 +666,7 @@ namespace p2sr::tests {
 			if( !( list && same && unknown && video && sized && others ) )
 				std::printf( "\n  list=%d same=%d unknown=%d video=%d sized=%d others=%d log=%s\n", list, same, unknown,
 				             video, sized, others, chosen_game.m_log.c_str( ) );
+
 			return list && same && unknown && video && sized && others;
 		}
 
@@ -635,6 +679,7 @@ namespace p2sr::tests {
 			fake_game_t              game = sample_game( );
 			GameOptionsScreen        screen;
 			screen.fill( );
+
 			if( !settings.install( ) || !screen.install( game.sources( ), ui, settings ) )
 				return false;
 
@@ -643,6 +688,7 @@ namespace p2sr::tests {
 			const bool filled = *screen.model( ).row_count( ) > 0 &&
 			                    value_is( screen.model( ), "Anti-aliasing", "4x MSAA" );
 			screen.remove( );
+
 			return empty && filled;
 		}
 
@@ -654,6 +700,7 @@ namespace p2sr::tests {
 			settings::SettingsScreen settings( config, ui );
 			fake_game_t              game = sample_game( );
 			GameOptionsScreen        screen;
+
 			if( !settings.install( ) || !screen.install( game.sources( ), ui, settings ) )
 				return false;
 
@@ -661,6 +708,7 @@ namespace p2sr::tests {
 			const auto  print = []( void* context, const char* line ) {
                 *static_cast< std::string* >( context ) += line;
 			};
+
 			const char* refresh[]{ "p2sr_options", "refresh" };
 			screen.command( 2, refresh, print, &printed );
 
@@ -706,24 +754,31 @@ namespace p2sr::tests {
 				os::input_event_t event{ };
 				event.m_kind = os::input_kind_t::key_down;
 				event.m_key  = key;
+
 				return event;
 			};
+
 			const auto button = []( std::int32_t button ) {
 				os::input_event_t event{ };
 				event.m_kind   = os::input_kind_t::mouse_down;
 				event.m_button = button;
+
 				return event;
 			};
+
 			const auto wheel = []( float notches ) {
 				os::input_event_t event{ };
 				event.m_kind  = os::input_kind_t::mouse_wheel;
 				event.m_wheel = notches;
+
 				return event;
 			};
+
 			struct case_t {
 				os::input_event_t m_event;
 				const char*       m_name;
 			};
+
 			const case_t cases[]{
 			    { key( os::key_t::space ), "SPACE" },
 			    { key( os::key_t::enter ), "ENTER" },
@@ -752,10 +807,12 @@ namespace p2sr::tests {
 				const std::string button_text = std::to_string( capture.m_button );
 				const std::string wheel_text  = std::to_string( capture.m_wheel );
 				const char*       arguments[]{ key_text.c_str( ), button_text.c_str( ), wheel_text.c_str( ) };
+
 				return model.capture_key( settings::key_from_capture( arguments, 3 ) );
 			};
 
 			bool every = true;
+
 			for( const case_t& entry : cases ) {
 				game.m_log.clear( );
 				const std::string expected = std::string( "bind \"" ) + entry.m_name + "\" \"+jump\";";
@@ -765,6 +822,7 @@ namespace p2sr::tests {
 					every = false;
 				}
 			}
+
 			const bool all = model.keys_of( "+jump" ) ==
 			                 "ENTER, SPACE, BACKSPACE, TAB, UPARROW, LEFTARROW, DOWNARROW, RIGHTARROW, MOUSE1, MOUSE2, "
 			                 "MOUSE3, MOUSE4, MOUSE5, MWHEELUP, MWHEELDOWN";
@@ -783,6 +841,7 @@ namespace p2sr::tests {
 			if( !( every && all && waits && cancels ) )
 				std::printf( "\n  every=%d all=%d waits=%d cancels=%d keys=%s\n", every, all, waits, cancels,
 				             model.keys_of( "+jump" ).c_str( ) );
+
 			return every && all && waits && cancels;
 		}
 
@@ -794,6 +853,7 @@ namespace p2sr::tests {
 			settings::SettingsScreen settings( config, ui );
 			fake_game_t              game = sample_game( );
 			GameOptionsScreen        screen;
+
 			if( !settings.install( ) || !screen.install( game.sources( ), ui, settings ) )
 				return false;
 
@@ -805,6 +865,7 @@ namespace p2sr::tests {
 			const auto  print = []( void* context, const char* line ) {
                 *static_cast< std::string* >( context ) += std::string( line ) + "\n";
 			};
+
 			const char* refresh[]{ "p2sr_options", "refresh" };
 			screen.command( 2, refresh, print, &printed );
 
@@ -825,6 +886,7 @@ namespace p2sr::tests {
 
 			screen.remove( );
 			const bool removed = !screen.showing( );
+
 			return pages && console && removed;
 		}
 
@@ -839,6 +901,7 @@ namespace p2sr::tests {
 			GameOptionsScreen        screen;
 			config.add( { "sample_scale", "client", "Sample", "Sample scale", "A row of the list.",
 			              setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
+
 			if( !settings.install( ) || !screen.install( game.sources( ), ui, settings ) || !settings.open( ) )
 				return false;
 
@@ -896,6 +959,7 @@ namespace p2sr::tests {
 			screen.close( );
 			const bool left = !settings.search( ).searching( );
 			screen.remove( );
+
 			return found && opened && audio && binds && ended && other && list && picked && left;
 		}
 
@@ -908,9 +972,12 @@ namespace p2sr::tests {
 			char       line[ 32 ]{ };
 			{
 				Config config;
+
 				if( !config.load( folder.path( ) ) )
 					return false;
+
 				RememberedCvar fov;
+
 				if( fov.restore_command( line, sizeof( line ) ) || fov.remember( 105.0f ) || fov.cvar( ) ||
 				    !fov.install( config, remembered_fov ) )
 					return false;
@@ -934,6 +1001,7 @@ namespace p2sr::tests {
 				                 std::strcmp( line, "cl_viewmodelfov 70" ) == 0 &&
 				                 std::strchr( remembered_viewmodel_fov.m_setting, '.' ) != nullptr &&
 				                 fov.remembered( ) == 105.0f;
+
 				// #424: the FPS cap the same way, from 30 to 999: load_uncap's 0
 				// during a load is never kept. it needs no hold row.
 				RememberedCvar fps;
@@ -943,13 +1011,17 @@ namespace p2sr::tests {
 				                 std::strcmp( line, "fps_max 144" ) == 0 &&
 				                 std::strchr( remembered_fps_max.m_setting, '.' ) != nullptr;
 				bool unheld = false;
+
 				for( const kept_option_t& option : kept_options )
 					unheld = unheld || ( option.m_option == &remembered_fps_max && option.m_hold == feature_t::count );
+
 				if( !( empty && ranged && kept && cramped && hidden && twice && gun && cap && unheld ) ) {
 					std::printf( "  empty=%d ranged=%d kept=%d cramped=%d hidden=%d twice=%d gun=%d cap=%d unheld=%d\n",
 					             empty, ranged, kept, cramped, hidden, twice, gun, cap, unheld );
+
 					return false;
 				}
+
 				// the Client's save, at its next save point.
 				config.save( );
 			}
@@ -958,6 +1030,7 @@ namespace p2sr::tests {
 			RememberedCvar fov;
 			RememberedCvar viewmodel;
 			RememberedCvar fps;
+
 			return config.load( folder.path( ) ) && fov.install( config, remembered_fov ) &&
 			       fov.remembered( ) == 105.0f && fov.restore_command( line, sizeof( line ) ) &&
 			       std::strcmp( line, "cl_fov 105" ) == 0 && viewmodel.install( config, remembered_viewmodel_fov ) &&
@@ -973,8 +1046,10 @@ namespace p2sr::tests {
 			char       line[ 64 ]{ };
 			{
 				Config config;
+
 				if( !config.load( folder.path( ) ) )
 					return false;
+
 				RememberedCvar pvs;
 				RememberedCvar shot;
 				const bool     fresh = pvs.install( config, remembered_portal_pvs ) &&
@@ -984,6 +1059,7 @@ namespace p2sr::tests {
 				                   std::strcmp( line, "r_portal_use_pvs_optimization 0" ) == 0 &&
 				                   shot.restore_command( line, sizeof( line ) ) &&
 				                   std::strcmp( line, "save_screenshot 0" ) == 0;
+
 				const bool kept = !pvs.remember( 2.0f ) && pvs.remember( 1.0f ) &&
 				                  pvs.restore_command( line, sizeof( line ) ) &&
 				                  std::strcmp( line, "r_portal_use_pvs_optimization 1" ) == 0 &&
@@ -992,6 +1068,7 @@ namespace p2sr::tests {
 				                  std::strcmp( line, "save_screenshot 0" ) == 0;
 				if( !fresh || !kept )
 					return false;
+
 				config.save( );
 			}
 
@@ -1015,13 +1092,16 @@ namespace p2sr::tests {
 			                  game.m_variables[ "save_screenshot" ] == 0.0f;
 
 			int held = 0;
+
 			for( const kept_option_t& option : kept_options ) {
 				if( ( option.m_option == &remembered_portal_pvs || option.m_option == &remembered_save_screenshot ) &&
 				    option.m_hold == feature_t::count )
 					++held;
 			}
+
 			if( !( restart && rows && held == 2 ) )
 				std::printf( "  restart=%d rows=%d held=%d\n", restart, rows, held );
+
 			return restart && rows && held == 2;
 		}
 
@@ -1036,14 +1116,17 @@ namespace p2sr::tests {
 
 			bool        only_binds = true;
 			std::size_t keys{ };
+
 			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
 				const option_row_t& row = model.rows( )[ index ];
 				if( row.m_heading )
 					continue;
+
 				const bool key = row.m_kind == static_cast< std::int32_t >( option_kind_t::key );
 				only_binds = only_binds && ( !key || row.m_page == static_cast< std::int32_t >( page_t::controls ) );
 				keys += key ? 1 : 0;
 			}
+
 			const char* const client[]{ "p2sr_restart",
 			                            "p2sr_practice save_bookmark",
 			                            "p2sr_practice load_bookmark",
@@ -1059,14 +1142,17 @@ namespace p2sr::tests {
 			                            "p2sr_trigger zone",
 			                            "toggleconsole" };
 			bool              all = true;
+
 			for( const char* command : client )
 				all = all && model.find( command ) != GameOptionsModel::option_count( );
+
 			// every old key setting's command has its row there.
 			for( const old_key_t& old : old_keys )
 				all = all && model.find( old.m_command ) != GameOptionsModel::option_count( );
 
 			const bool restart = model.keys_of( "p2sr_restart" ) == "r" && row_of( model, "Restart" ) &&
 			                     !row_of( model, "Restart" )->m_conflict;
+
 			return only_binds && keys > 13 && all && restart;
 		}
 
@@ -1080,12 +1166,14 @@ namespace p2sr::tests {
 			model.refresh( );
 			const std::int32_t  section = model.find_section( page_t::controls, GameOptionsModel::keys_section );
 			const option_row_t* heading{ };
+
 			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
 				const option_row_t& row = model.rows( )[ index ];
 				if( row.m_heading && row.m_section == section &&
 				    row.m_page == static_cast< std::int32_t >( page_t::controls ) )
 					heading = &row;
 			}
+
 			const bool empty = section > 0 && heading &&
 			                   std::strcmp( heading->m_note, GameOptionsModel::no_keys ) == 0 &&
 			                   model.find_section( page_t::controls, "Setting binds" ) < 0 &&
@@ -1094,7 +1182,8 @@ namespace p2sr::tests {
 			// a bind picked from a row's menu waits there for its key.
 			const std::size_t   added   = model.add_setting_bind( "+p2sr_setting_on feature_hud" );
 			const option_row_t* waiting = row_with( model, static_cast< std::int32_t >( added ) );
-			const bool          listed =
+
+			const bool listed =
 			    added != GameOptionsModel::no_option && waiting && waiting->m_section == section &&
 			    std::strcmp( waiting->m_label, "Not bound" ) == 0 &&
 			    waiting->m_kind == static_cast< std::int32_t >( option_kind_t::bound ) &&
@@ -1104,6 +1193,7 @@ namespace p2sr::tests {
 			    std::strcmp( row_of( model, "K" )->m_description, "feature_hud: on while held \xC2\xB7 Settings" ) == 0;
 			if( !( empty && listed ) )
 				std::printf( "\n  empty=%d listed=%d\n", empty, listed );
+
 			return empty && listed;
 		}
 
@@ -1117,6 +1207,7 @@ namespace p2sr::tests {
                 copy_text( binds.m_commands[ static_cast< std::size_t >( settings::key_named( key ) ) ].data( ),
 				             max_bind_length, command );
 			};
+
 			bind( "SPACE", "+jump" );
 			bind( "w", "+forward; +remote_view" );
 			bind( "g", "p2sr_setting_toggle fullbright" );
@@ -1149,23 +1240,29 @@ namespace p2sr::tests {
                 named.m_label = found->second;
                 named.m_own   = command == "+p2sr_setting_on slow_walk";
                 named.m_where = command == "p2sr_setting_toggle fullbright" ? "Practice" : "";
+
                 return true;
 			};
+
 			const std::vector< bound_key_t > keys = bound_keys( binds, remaps, text, nullptr );
 			const auto                       key  = [ &keys ]( const char* name ) -> const bound_key_t* {
                 for( const bound_key_t& found : keys ) {
                     if( found.m_code == settings::key_named( name ) )
                         return &found;
                 }
+
                 std::printf( "\n  no key %s\n", name );
                 return nullptr;
 			};
+
 			const auto is = [ &key ]( const char* name, const char* what, const char* note ) {
 				const bound_key_t* found = key( name );
 				if( found && found->m_what == what && found->m_note == note )
 					return true;
+
 				std::printf( "\n  %s: '%s' / '%s'\n", name, found ? found->m_what.c_str( ) : "",
 				             found ? found->m_note.c_str( ) : "" );
+
 				return false;
 			};
 
@@ -1200,10 +1297,13 @@ namespace p2sr::tests {
 
 			// letters, digits, named keys (` and Pause among them), the mouse last.
 			std::string order;
+
 			for( const bound_key_t& found : keys )
 				order += std::string{ settings::engine_key_name( found.m_code ) } + " ";
+
 			const bool ordered = order == "c g h w 1 ` SPACE PAUSE ALT F5 MWHEELUP MWHEELDOWN " ||
 			                     ( std::printf( "\n  order %s\n", order.c_str( ) ), false );
+
 			return entries && jobs && ordered;
 		}
 
@@ -1220,15 +1320,19 @@ namespace p2sr::tests {
 					const auto& game = *static_cast< remap_game_t* >( static_cast< fake_game_t* >( context ) );
 					if( index >= game.m_remaps.size( ) )
 						return false;
+
 					remap = game.m_remaps[ index ];
 					return true;
 				};
+
 				made.m_remap_key = []( void* context, std::uint32_t action, std::size_t step, std::int32_t code ) {
 					auto& game = *static_cast< remap_game_t* >( static_cast< fake_game_t* >( context ) );
 					game.m_moves += std::to_string( action ) + " " + std::to_string( step ) + " " +
 					                std::to_string( code ) + ";";
+
 					return true;
 				};
+
 				return made;
 			}
 		};
@@ -1249,6 +1353,7 @@ namespace p2sr::tests {
 					if( model.bound_key( option )->m_code == settings::key_named( key ) )
 						return option;
 				}
+
 				return GameOptionsModel::no_option;
 			};
 
@@ -1276,7 +1381,8 @@ namespace p2sr::tests {
 
 			// Clear takes all of a key's jobs off it: the bind, and the remap's step.
 			const std::string expected = "4 1 " + std::to_string( settings::key_named( "MWHEELDOWN" ) ) + ";4 1 0;";
-			const bool        cleared =
+
+			const bool cleared =
 			    model.clear_key( option_of( "SPACE" ) ) && game.m_binds[ settings::key_named( "SPACE" ) ].empty( ) &&
 			    keys_are( model, "+jump", "Wheel Up" ) && model.begin_capture( option_of( "MWHEELUP" ) ) &&
 			    model.capture_key( settings::key_named( "MWHEELDOWN" ) ) &&
@@ -1287,6 +1393,7 @@ namespace p2sr::tests {
 			if( !( rows && moved && cleared ) )
 				std::printf( "\n  rows=%d moved=%d cleared=%d (%s | %s)\n", rows, moved, cleared, game.m_moves.c_str( ),
 				             game.m_log.c_str( ) );
+
 			return rows && moved && cleared;
 		}
 
@@ -1301,10 +1408,13 @@ namespace p2sr::tests {
 			sources.m_setting_text = []( void*, const char* setting, const char*& label, const char*& description ) {
 				if( std::strcmp( setting, "feature_hud" ) != 0 )
 					return false;
+
 				label       = "HUD";
 				description = "Draw the in-run HUD.";
+
 				return true;
 			};
+
 			GameOptionsModel model( sources );
 			model.refresh( );
 
@@ -1379,6 +1489,7 @@ namespace p2sr::tests {
 
 			const sources_t   sources = game.sources( );
 			const std::size_t made    = move_old_keys( config, sources );
+
 			// noclip on V, the timescale over G's +mouse_menu, restart on its
 			// old default R, the editor on F7; F8 runs its command already.
 			const bool bound = made == 4 && game.m_binds[ settings::key_named( "v" ) ] == "p2sr_practice noclip" &&
@@ -1387,10 +1498,12 @@ namespace p2sr::tests {
 			                   game.m_binds[ settings::key_named( "F8" ) ] == "say hi; p2sr_trigger zone" &&
 			                   game.m_binds[ settings::key_named( "g" ) ] == "p2sr_practice timescale";
 			bool cleared = true;
+
 			for( const old_key_t& old : old_keys )
 				cleared = cleared && config.find( old.m_setting ) != invalid_setting &&
 				          config.key( config.find( old.m_setting ) ) ==
 				              config.info( config.find( old.m_setting ) )->m_default;
+
 			cleared = cleared && config.toggle( config.find( old_keys_moved_setting ) );
 
 			// the player moved R to something else since: nothing comes back.
@@ -1400,8 +1513,10 @@ namespace p2sr::tests {
 
 			// never listed in Settings.
 			bool hidden = true;
+
 			for( const old_key_t& old : old_keys )
 				hidden = hidden && !settings::SettingsModel::listed( *config.info( config.find( old.m_setting ) ) );
+
 			return bound && cleared && once && hidden;
 		}
 
@@ -1421,6 +1536,7 @@ namespace p2sr::tests {
 				made = config.load( folder.path( ) ) ? move_old_keys( config, sources ) : 99;
 				config.save( );
 			}
+
 			const std::string written = read_text( folder.file( "settings.ini" ) ) +
 			                            read_text( folder.file( "state.ini" ) );
 			const bool moved = made == 2 && game.m_binds[ settings::key_named( "v" ) ] == "p2sr_practice noclip" &&
@@ -1433,8 +1549,10 @@ namespace p2sr::tests {
 			const bool again = config.load( folder.path( ) ) && move_old_keys( config, sources ) == 0 &&
 			                   game.m_binds[ settings::key_named( "r" ) ].empty( ) && !config.save( );
 			bool gone = true;
+
 			for( const old_key_t& old : old_keys )
 				gone = gone && config.find( old.m_setting ) == invalid_setting;
+
 			return moved && again && gone;
 		}
 
@@ -1452,6 +1570,7 @@ namespace p2sr::tests {
 
 			GameOptionsModel model( sources );
 			model.refresh( );
+
 			return moved && value_is( model, "Quick save", "F6" ) && value_is( model, "Quick load", "F9" ) &&
 			       model.find( "save_quick" ) == GameOptionsModel::option_count( ) &&
 			       model.find( "load_quick" ) == GameOptionsModel::option_count( );
@@ -1488,6 +1607,7 @@ namespace p2sr::tests {
 			model.refresh( );
 			const bool kept = model.begin_capture( jump ) && !model.capture_key( settings::key_named( "k" ) ) &&
 			                  game.m_binds[ settings::key_named( "k" ) ] == full && row_of( model, "Jump" )->m_conflict;
+
 			return mixed && one && all && kept;
 		}
 
@@ -1498,6 +1618,7 @@ namespace p2sr::tests {
 			const auto missing = [ &line ]( const char* bind ) {
 				return missing_releases( bind, 65, line, sizeof( line ) ) ? line : "";
 			};
+
 			const bool lines = std::strcmp( missing( "+jump; +use" ), "-use 65" ) == 0 &&
 			                   std::strcmp( missing( "say hi; +jump" ), "-jump" ) == 0 &&
 			                   std::strcmp( missing( "+jump; +use; +duck" ), "-use;-duck 65" ) == 0 &&
@@ -1509,11 +1630,14 @@ namespace p2sr::tests {
 			sources.m_binding = []( void*, std::int32_t code ) {
 				return code == 20 ? "+jump; +use" : code == 21 ? "+duck" : "";
 			};
+
 			sources.m_command = []( void* context, const char* command ) {
 				*static_cast< std::string* >( context ) += command;
 				return true;
 			};
+
 			sources.m_context = &log;
+
 			for( std::int32_t code = 19; code < 23; ++code )
 				release_key( sources, code );
 
@@ -1528,14 +1652,17 @@ namespace p2sr::tests {
 					    text += ( text.empty( ) ? "" : "|" ) + std::string{ command };
 				    },
 				    &ran );
+
 				return ran;
 			};
+
 			const bool ran = commands( "+jump; +use", true ) == "+jump|+use" &&
 			                 commands( "+jump; +use", false ) == "-jump|+use|-use" &&
 			                 commands( "+forward; +remote_view", false ) == "-forward|+remote_view|-remote_view" &&
 			                 commands( "say hi; +jump", true ) == "say hi|+jump" &&
 			                 commands( "say hi; +jump", false ) == "-jump" && commands( "+duck", false ) == "-duck" &&
 			                 commands( nullptr, true ).empty( ) && commands( "", false ).empty( );
+
 			return lines && log == "-use 20" && ran;
 		}
 
@@ -1577,6 +1704,7 @@ namespace p2sr::tests {
 			if( !( rows && reset && invert && restored && undone ) )
 				std::printf( "\n  rows=%d reset=%d invert=%d restored=%d undone=%d\n", rows, reset, invert, restored,
 				             undone );
+
 			return rows && reset && invert && restored && undone;
 		}
 
@@ -1629,6 +1757,7 @@ namespace p2sr::tests {
 			if( !( cleared && undone && kept && reset && restored && back ) )
 				std::printf( "\n  cleared=%d undone=%d kept=%d reset=%d restored=%d back=%d\n", cleared, undone, kept,
 				             reset, restored, back );
+
 			return cleared && undone && kept && reset && restored && back;
 		}
 
@@ -1663,6 +1792,7 @@ namespace p2sr::tests {
 			if( !( none && trial && reverted && kept && by_hand ) )
 				std::printf( "\n  none=%d trial=%d reverted=%d kept=%d by_hand=%d log=%s\n", none, trial, reverted,
 				             kept, by_hand, game.m_log.c_str( ) );
+
 			return none && trial && reverted && kept && by_hand;
 		}
 
@@ -1673,6 +1803,7 @@ namespace p2sr::tests {
 			settings::SettingsScreen settings( config, ui );
 			fake_game_t              game = sample_game( );
 			GameOptionsScreen        screen;
+
 			if( !settings.install( ) || !screen.install( game.sources( ), ui, settings ) )
 				return false;
 
@@ -1680,6 +1811,7 @@ namespace p2sr::tests {
 			const auto  print = []( void* context, const char* line ) {
                 *static_cast< std::string* >( context ) += line;
 			};
+
 			const char* refresh[]{ "p2sr_options", "refresh" };
 			screen.command( 2, refresh, print, &printed );
 			const GameOptionsModel& model = screen.model( );
@@ -1694,9 +1826,11 @@ namespace p2sr::tests {
 			                     std::fabs( game.m_variables[ "mat_viewportscale" ] - 0.95f ) < 1e-6f;
 			screen.key( ui_key::del, false, false );
 			const bool reset = game.m_variables[ "mat_viewportscale" ] == 1.0f;
+
 			const auto vsync = static_cast< std::int32_t >( model.find( "mat_vsync" ) );
 			for( int step = 0; step < 10 && screen.focus( ) != vsync; ++step )
 				screen.key( ui_key::down, false, false );
+
 			screen.key( ui_key::space, false, false );
 			const bool toggled = screen.focus( ) == vsync && game.m_variables[ "mat_vsync" ] == 1.0f;
 			screen.key( ui_key::right, false, false );
@@ -1732,10 +1866,12 @@ namespace p2sr::tests {
 			const bool picked = settings.subsection( handle ) == 1 && screen.focus( ) == antialias;
 
 			screen.remove( );
+
 			if( !( first && stepped && reset && toggled && stays && onward && end && home && paged && up && picked ) )
 				std::printf( "\n  first=%d stepped=%d reset=%d toggled=%d stays=%d onward=%d end=%d home=%d paged=%d "
 				             "up=%d picked=%d\n",
 				             first, stepped, reset, toggled, stays, onward, end, home, paged, up, picked );
+
 			return first && stepped && reset && toggled && stays && onward && end && home && paged && up && picked;
 		}
 
@@ -1748,6 +1884,7 @@ namespace p2sr::tests {
 			settings::SettingsScreen settings( config, ui );
 			fake_game_t              game = sample_game( );
 			GameOptionsScreen        screen;
+
 			if( !settings.install( ) || !screen.install( game.sources( ), ui, settings ) )
 				return false;
 
@@ -1755,6 +1892,7 @@ namespace p2sr::tests {
 			const auto  print = []( void* context, const char* line ) {
                 *static_cast< std::string* >( context ) += line;
 			};
+
 			const char* refresh[]{ "p2sr_options", "refresh" };
 			screen.command( 2, refresh, print, &printed );
 			const auto scale = static_cast< std::int32_t >( screen.model( ).find( "mat_viewportscale" ) );
@@ -1768,8 +1906,10 @@ namespace p2sr::tests {
 			const bool number = screen.focus( ) == scale && screen.values( ).showing( );
 
 			screen.remove( );
+
 			if( !( left && switch_row && number ) )
 				std::printf( "\n  left=%d switch_row=%d number=%d\n", left, switch_row, number );
+
 			return left && switch_row && number;
 		}
 
@@ -1779,6 +1919,7 @@ namespace p2sr::tests {
 				if( !menu.items( )[ index ].m_heading && std::strcmp( menu.items( )[ index ].m_label, label ) == 0 )
 					return index;
 			}
+
 			return settings::RowMenu::max_items;
 		}
 
@@ -1790,6 +1931,7 @@ namespace p2sr::tests {
 				    model.rows( )[ index ].m_id == static_cast< std::int32_t >( setting ) )
 					return &model.rows( )[ index ];
 			}
+
 			return nullptr;
 		}
 
@@ -1811,8 +1953,10 @@ namespace p2sr::tests {
 			sources.m_apply     = []( void*, feature_t, int, bool ) {};
 			sources.m_available = []( void*, feature_t ) { return true; };
 			sources.m_mode      = []( void* ) { return run_mode_t::practice; };
+
 			if( !config.load( folder.path( ) ) || !rows.install( config, sources ) )
 				return false;
+
 			// a number on the page too, for its value binds.
 			const setting_id_t amount =
 			    config.add( { "test_sway_amount", "client", "Portal gun", "Sway amount", "How far it sways.",
@@ -1837,31 +1981,38 @@ namespace p2sr::tests {
 			menu.m_offers  = []( void* context, setting_id_t setting ) {
                 return static_cast< wiring_t* >( context )->m_rows->offers( setting );
 			};
+
 			menu.m_place = []( void* context, setting_id_t setting, std::size_t index, char* label, std::size_t size ) {
 				const auto& wired = *static_cast< wiring_t* >( context );
 				return settings::place_item( wired.m_rows->places( setting ), *wired.m_config->info( setting ), index,
 				                             label, size );
 			};
+
 			menu.m_edit_place = []( void* context, setting_id_t setting, std::int32_t index ) {
 				static_cast< wiring_t* >( context )->m_settings->places( ).open( setting, index );
 			};
+
 			settings::PlaceEditor::source_t places{ };
 			places.m_context = &rows;
 			places.m_places  = []( void* context, setting_id_t setting ) {
                 return static_cast< settings::FeatureSettings* >( context )->places( setting );
 			};
+
 			places.m_set_places = []( void* context, setting_id_t setting,
 			                          const std::vector< settings::exception_t >& exceptions ) {
 				return static_cast< settings::FeatureSettings* >( context )->set_places( setting, exceptions );
 			};
+
 			settings.places( ).set_source( places );
 			menu.m_bind = []( void* context, setting_id_t setting, settings::bind_kind_t kind ) {
 				auto& wired   = *static_cast< wiring_t* >( context );
 				wired.m_bound = setting;
 				wired.m_kind  = kind;
+
 				if( settings::number_bind( kind ) )
 					wired.m_settings->edit_values( setting, kind );
 			};
+
 			settings.set_row_state( &settings::FeatureSettings::row_state, &rows );
 			settings.set_row_menu( &settings::FeatureSettings::row_menu, &rows, menu );
 
@@ -1869,13 +2020,16 @@ namespace p2sr::tests {
 			game.m_variables[ "cl_viewmodelfov" ]      = 50.0f;
 			game.m_binds[ settings::key_named( "g" ) ] = settings::setting_bind( settings::bind_kind_t::toggle,
 			                                                                     "feature_no_weapon_sway" );
+
 			if( !settings.install( ) || !screen.install( game.sources( ), ui, settings ) ||
 			    !screen.open( page_t::video ) )
 				return false;
+
 			std::string printed;
 			const auto  print = []( void* context, const char* line ) {
                 *static_cast< std::string* >( context ) += line;
 			};
+
 			const char* refresh[]{ "p2sr_options", "refresh" };
 			screen.command( 2, refresh, print, &printed );
 			const GameOptionsModel& model = screen.model( );
@@ -1912,6 +2066,7 @@ namespace p2sr::tests {
 			while( screen.focus( ) != model.client_option( static_cast< std::int32_t >( sway ) ) &&
 			       screen.focus( ) >= 0 && settings.page_model( ).focused( ) != invalid_setting )
 				screen.key( ui_key::up, false, false );
+
 			const bool focused = settings.page_model( ).focused( ) == sway;
 			screen.key( ui_key::left, false, false );
 			const bool left = !config.toggle( sway );
@@ -1965,12 +2120,14 @@ namespace p2sr::tests {
 
 			screen.remove( );
 			rows.remove( );
+
 			if( !( loaded && placed && last && focused && left && right && enter && reset && opened && limited &&
 			       reopened && bound && pressed && values && closed && found ) )
 				std::printf( "\n  loaded=%d placed=%d last=%d focused=%d left=%d right=%d enter=%d reset=%d opened=%d "
 				             "limited=%d reopened=%d bound=%d pressed=%d values=%d closed=%d found=%d\n",
 				             loaded, placed, last, focused, left, right, enter, reset, opened, limited, reopened, bound,
 				             pressed, values, closed, found );
+
 			return loaded && placed && last && focused && left && right && enter && reset && opened && limited &&
 			       reopened && bound && pressed && values && closed && found;
 		}
@@ -2005,8 +2162,10 @@ namespace p2sr::tests {
 			Config      config;
 			cvar_game_t game;
 			CvarRows    cvars;
+
 			if( !config.load( folder.path( ) ) || !cvars.install( config, game.sources( ) ) )
 				return false;
+
 			const setting_id_t slow   = config.find( CvarRows::slow_walk_setting );
 			const setting_id_t speed  = config.find( CvarRows::slow_speed_setting );
 			const setting_id_t bright = config.find( CvarRows::fullbright_setting );
@@ -2086,6 +2245,7 @@ namespace p2sr::tests {
 				             "again=%d funnel=%d/%d/%d quit=%d\n",
 				             rows, quiet, slowed, moved, normal, slowed2, off, lit, dim, dark, again, funnel_rule,
 				             funnel_off_now, funnel_on_again, quit );
+
 			return ok;
 		}
 
@@ -2130,6 +2290,7 @@ namespace p2sr::tests {
 			if( !ok )
 				std::printf( "  moved=%d shown=%d captured=%d switched_off=%d\n", moved, shown, captured,
 				             switched_off );
+
 			return ok;
 		}
 
@@ -2150,9 +2311,11 @@ namespace p2sr::tests {
 			sources.m_available = []( void*, feature_t ) { return true; };
 			sources.m_mode      = []( void* context ) { return *static_cast< run_mode_t* >( context ); };
 			settings::FeatureSettings rows;
+
 			if( !config.load( folder.path( ) ) || !cvars.install( config, game.sources( ) ) ||
 			    !rows.install( config, sources ) )
 				return false;
+
 			const setting_id_t slow = config.find( CvarRows::slow_walk_setting );
 			const setting_id_t sp   = config.find( CvarRows::slow_speed_setting );
 
@@ -2162,14 +2325,17 @@ namespace p2sr::tests {
 				rows.set_context( settings::possible_conditions( play ), coop ? "mp_coop_doors" : "sp_a1_intro3",
 				                  settings::gameplay_conditions_free( play ) );
 			};
+
 			const auto walking = [ & ] { return game.value( "cl_forwardspeed" ) == 84.0f; };
 
 			config.set_toggle( slow, true );
 			rows.rows_added( );
+
 			// on only in coop, as #609's "Only in" had it.
 			const bool limited = rows.add_only_in( slow, settings::only_in::coop ) &&
 			                     rows.add_only_in( sp, settings::only_in::coop ) && rows.places( slow ).size( ) == 1;
 			cvars.set_ready( );
+
 			// at the menu no place holds; a coop map in Practice turns it on.
 			const bool at_menu = !walking( );
 			go( true, false, true );
@@ -2231,6 +2397,7 @@ namespace p2sr::tests {
 
 			cvars.remove( );
 			rows.remove( );
+
 			const bool ok = limited && start && fullgame_kept && cm_acts && fullgame_coop && fullgame_sp && pressed &&
 			                released && practice_on && practice_off && funnel_kept && funnel_practice && funnel_run &&
 			                locked && dependent;
@@ -2239,6 +2406,7 @@ namespace p2sr::tests {
 				             "practice=%d/%d funnel=%d/%d/%d locked=%d dependent=%d\n",
 				             limited, start, fullgame_kept, cm_acts, fullgame_coop, fullgame_sp, pressed, released,
 				             practice_on, practice_off, funnel_kept, funnel_practice, funnel_run, locked, dependent );
+
 			return ok;
 		}
 
@@ -2262,9 +2430,12 @@ namespace p2sr::tests {
 				return which == feature_t::funnel_into_portals &&
 				       game_options::funnel_run_allowed( static_cast< place_t* >( context )->m_challenge_mode );
 			};
+
 			settings::FeatureSettings rows;
+
 			if( !config.load( folder.path( ) ) || !rows.install( config, sources ) )
 				return false;
+
 			const setting_id_t funnel = config.find( "feature_funnel_into_portals" );
 
 			// the gate: Practice anywhere, a run only in challenge mode.
@@ -2279,6 +2450,7 @@ namespace p2sr::tests {
 			place.m_challenge_mode     = false;
 			const bool fullgame_locked = settings::FeatureSettings::row_state( &rows, funnel, note, sizeof( note ) ) &&
 			                             std::strstr( note, "fullgame run keeps the funnel on" );
+
 			// no other practice_only row gets the exception.
 			place.m_challenge_mode   = true;
 			const bool others_locked = settings::FeatureSettings::row_state(
@@ -2287,10 +2459,12 @@ namespace p2sr::tests {
 			// the badge: the funnel off in a run is legal, as before.
 			feature_values_t values{ };
 			feature_flags_t  available{ };
+
 			for( std::size_t index = 0; index < feature_count; ++index ) {
 				values[ index ]    = feature_table[ index ].m_default;
 				available[ index ] = true;
 			}
+
 			values[ static_cast< std::size_t >( feature_t::funnel_into_portals ) ] = 0;
 			const run_mode::badge_t badge = run_mode::make_badge( run_mode_t::run, values, available, false, false,
 			                                                      run_mode::game_setup_t{ } );
@@ -2308,6 +2482,7 @@ namespace p2sr::tests {
 			if( !ok )
 				std::printf( "  gate=%d cm_free=%d fullgame_locked=%d others=%d legal=%d stamp=%d/%d\n", gate, cm_free,
 				             fullgame_locked, others_locked, legal, stamp_cm, stamp_fullgame );
+
 			return ok;
 		}
 

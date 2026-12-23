@@ -46,6 +46,7 @@ namespace p2sr {
 		std::uint32_t m_key;                   // the same label from frame to frame
 		bool          m_focus;                 // drawn with the focus ring
 		char          m_text[ max_text + 1 ];  // UTF-8
+
 		// split screen: 1 + the index of the view it stands in, and that
 		// view's rect, which it stays inside; 0 for the only view.
 		std::uint8_t  m_view;
@@ -57,6 +58,7 @@ namespace p2sr {
 	// own, projected into its rect and clipped to it.
 	struct screen_frame_t {
 		static constexpr std::size_t triangle_capacity{ 6144 };
+
 		// a view's labels, and room for two split-screen views' once shown
 		// together.
 		static constexpr std::size_t view_label_capacity{ 32 };
@@ -87,6 +89,7 @@ namespace p2sr {
 	public:
 		static constexpr std::size_t triangle_capacity{ screen_frame_t::triangle_capacity };
 		static constexpr std::size_t label_capacity{ screen_frame_t::label_capacity };
+
 		// the game thread may run up to two frames ahead of the render
 		// thread (fixes/fps/queued_frames.h), each with a frame per split-screen
 		// view queued to draw against the depth, one more frame being filled
@@ -102,6 +105,7 @@ namespace p2sr {
 				                                               std::memory_order_relaxed ) ) {
 					m_frames[ index ].m_triangles   = 0;
 					m_frames[ index ].m_label_count = 0;
+
 					return &m_frames[ index ];
 				}
 			}
@@ -155,13 +159,16 @@ namespace p2sr {
 					kept  = other;
 					other = &m_frames[ m_held ];
 				}
+
 				for( std::size_t label = 0; label < other->m_label_count && kept->m_label_count < label_capacity;
 				     ++label )
 					kept->m_labels[ kept->m_label_count++ ] = other->m_labels[ label ];
+
 				if( kept == &m_frames[ index ] )
 					hold( index );  // lets the one held go
 				else
 					release( other );
+
 				m_scene_drawn = m_scene_drawn && drawn;
 				return;
 			}
@@ -177,16 +184,20 @@ namespace p2sr {
 		// already, and only the labels and that drawing are left to show.
 		const screen_frame_t* present( bool& in_scene ) noexcept {
 			in_scene = false;
+
 			if( m_scene_ready ) {
 				m_scene_ready = false;
 				in_scene      = m_scene_drawn;
+
 				// one published before the 3D view came back is older: kept, it
 				// would show again, for good, once the drawing ends.
 				const std::uint32_t old = m_latest.exchange( none, std::memory_order_acq_rel );
 				if( old != none )
 					release( &m_frames[ old ] );
+
 				return held( );
 			}
+
 			if( m_latest.load( std::memory_order_relaxed ) != none ) {
 				const std::uint32_t index = m_latest.exchange( none, std::memory_order_acq_rel );
 				if( index != none ) {
@@ -217,8 +228,10 @@ namespace p2sr {
 		void hold( std::uint32_t index ) noexcept {
 			if( index == none || index == m_held )
 				return;
+
 			if( m_held != none )
 				release( &m_frames[ m_held ] );
+
 			m_held = index;
 		}
 

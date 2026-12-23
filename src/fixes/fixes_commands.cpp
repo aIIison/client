@@ -38,29 +38,37 @@ namespace p2sr {
 	// defaults). the rows themselves change, so the run-status badge follows.
 	void Fixes::set_performance( bool on ) {
 		Client& client = *m_host.m_client;
+
 		if( !on && !m_performance_off ) {
 			for( std::size_t index = 0; index < feature_count; ++index )
 				m_performance_saved[ index ] = client.feature( static_cast< feature_t >( index ) );
+
 			m_performance_off = true;
 		}
 
 		feature_values_t values{ };
+
 		if( on )
 			values = m_performance_off ? m_performance_saved : default_features( );
+
 		if( m_host.m_set_performance )
 			m_host.m_set_performance( client, values );
+
 		if( on )
 			m_performance_off = false;
 	}
 
 	void Fixes::performance_command( const sdk::CCommand& command ) {
 		Client& client = *m_host.m_client;
+
 		if( command.ArgC( ) == 1 ) {
 			bool any{ };
+
 			for( std::size_t index = 0; index < feature_count; ++index )
 				any = any || ( performance_row( index ) && client.feature_active( static_cast< feature_t >( index ) ) &&
 				               client.feature( static_cast< feature_t >( index ) ) >
 				                   settings::row_minimum( static_cast< feature_t >( index ) ) );
+
 			console_print( "[p2sr] performance fixes %s (p2sr_performance 0|1)\n", any ? "on" : "off" );
 			return;
 		}
@@ -84,14 +92,17 @@ namespace p2sr {
 			m_load_trace.mark( load_clock_ms( ), m_state ? m_state->m_tick : -1 );
 			return;
 		}
+
 		if( !std::strcmp( what, "clear" ) ) {
 			m_load_trace.clear( );
 			console_print( "[p2sr] loads cleared\n" );
+
 			return;
 		}
 
 		const bool        last  = !std::strcmp( what, "last" );
 		const std::size_t count = m_load_trace.count( );
+
 		if( what[ 0 ] && !last ) {
 			console_print( "[p2sr] usage: p2sr_loads [last|mark|clear]\n" );
 			return;
@@ -129,6 +140,7 @@ namespace p2sr {
 		if( milliseconds >= 0.0 && milliseconds <= 100.0 &&
 		    ( milliseconds == 0.0 || fixes->development_allowed( "p2sr_pacing_test" ) ) )
 			fixes->m_frame_limiter.force_pace_interval( milliseconds / 1000.0 );
+
 		console_print( "[p2sr] low_latency pacing forced to %.3f ms; 0 is off (p2sr_pacing_test <0..100 ms>)\n",
 		               fixes->m_frame_limiter.forced_pace_interval( ) * 1000.0 );
 	}
@@ -139,14 +151,17 @@ namespace p2sr {
 			return;
 
 		VulkanLayer& layer = vulkan_layer( );
+
 		if( command.ArgC( ) == 2 &&
 		    ( std::strcmp( command.Arg( 1 ), "0" ) == 0 || std::strcmp( command.Arg( 1 ), "1" ) == 0 ) ) {
 			layer.collect_timings( command.Arg( 1 )[ 0 ] == '1' );
 			console_print( "[p2sr] latency timings %s\n", command.Arg( 1 )[ 0 ] == '1' ? "collecting" : "stopped" );
+
 			return;
 		}
 
 		char summary[ 384 ];
+
 		if( layer.timings_summary( summary, sizeof( summary ) ) )
 			console_print( "[p2sr] latency timings: %s\n", summary );
 		else
@@ -164,6 +179,7 @@ namespace p2sr {
 		bool on{ };
 		if( parse_toggle( command, on ) && ( !on || fixes->development_allowed( "p2sr_coop_spawn_test" ) ) )
 			fixes->m_coop_spawn.set_test( on );
+
 		console_print( "[p2sr] coop_spawn_fix test %s (p2sr_coop_spawn_test 0|1)\n",
 		               fixes->m_coop_spawn.test( ) ? "on" : "off" );
 	}
@@ -183,11 +199,14 @@ namespace p2sr {
 		                                          : angle_decay_test_pitch;
 		const float mouse_y = command.ArgC( ) > 3 ? static_cast< float >( std::atof( command.Arg( 3 ) ) ) : 0.0f;
 		float       angles[ 3 ]{ pitch, angle_decay_test_yaw, 0.0f };
+
 		if( passes <= 0 || !fixes->m_angle_decay.hold_still( passes, mouse_y, angles ) ) {
 			console_print( "[p2sr] angle_decay test: needs a level, a positive pass count and the fixes' signatures "
 			               "(p2sr_angle_decay_test <passes> [pitch] [mouse y])\n" );
+
 			return;
 		}
+
 		console_print(
 		    "[p2sr] angle_decay test: %d passes, mouse y %g, from %.6f %.6f to %.6f %.6f (minor %s, small %s)\n",
 		    passes, mouse_y, pitch, angle_decay_test_yaw, angles[ 0 ], angles[ 1 ],

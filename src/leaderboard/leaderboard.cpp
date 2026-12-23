@@ -53,10 +53,12 @@ namespace p2sr {
 		bool write_demo( void* context, const void* data, std::size_t size ) {
 			auto*       sink  = static_cast< demo_sink_t* >( context );
 			const auto* bytes = static_cast< const char* >( data );
+
 			if( sink->m_head_size < sizeof( sink->m_head ) ) {
 				const std::size_t take = std::min( size, sizeof( sink->m_head ) - sink->m_head_size );
 				std::memcpy( sink->m_head + sink->m_head_size, bytes, take );
 				sink->m_head_size += take;
+
 				if( sink->m_head_size == sizeof( sink->m_head ) &&
 				    !leaderboard::demo_header_valid( sink->m_head, sink->m_head_size ) ) {
 					sink->m_bad_header = true;
@@ -95,12 +97,14 @@ namespace p2sr {
 		void trim_demo_cache( const fs::path& folder, std::uint64_t limit, const fs::path& keep ) {
 			std::error_code                           error;
 			std::vector< leaderboard::cached_file_t > files;
+
 			for( fs::directory_iterator it{ folder, error }, end; !error && it != end; it.increment( error ) ) {
 				if( !it->is_regular_file( error ) || it->path( ).extension( ) != ".dem" )
 					continue;
 
 				const auto size = it->file_size( error );
 				const auto used = it->last_write_time( error );
+
 				if( error )
 					continue;
 
@@ -125,6 +129,7 @@ namespace p2sr {
 
 	void Leaderboard::add_settings( Config& config ) {
 		setting_info_t base{ };
+
 		// where the boards live is no player's choice: the '.' keeps it off
 		// the Settings screen; config.ini can still point a test at
 		// another server.
@@ -164,13 +169,16 @@ namespace p2sr {
 	bool Leaderboard::install( Config& config, Store& store, const char* user_data ) {
 		if( m_installed )
 			return true;
+
 		if( !user_data || !user_data[ 0 ] )
 			return false;
 
 		m_config = &config;
 		m_store  = &store;
+
 		if( !m_transport )
 			m_transport = system_transport;
+
 		if( !m_clock )
 			m_clock = []( void* ) { return unix_time( ); };
 
@@ -206,8 +214,10 @@ namespace p2sr {
 			m_stop = true;
 			m_jobs.clear( );
 		}
+
 		m_cancel_current.store( true, std::memory_order_relaxed );
 		m_wake.notify_all( );
+
 		if( m_worker.joinable( ) )
 			m_worker.join( );
 
@@ -292,10 +302,13 @@ namespace p2sr {
 		{
 			const std::lock_guard lock{ m_mutex };
 			job.m_id = m_next_id++;
+
 			if( m_next_id == invalid_board_request )
 				m_next_id = 1;
+
 			m_jobs.push_back( job );
 		}
+
 		m_wake.notify_one( );
 
 		return job.m_id;
@@ -311,10 +324,13 @@ namespace p2sr {
 		{
 			const std::lock_guard lock{ m_mutex };
 			job.m_id = m_next_id++;
+
 			if( m_next_id == invalid_board_request )
 				m_next_id = 1;
+
 			m_jobs.push_back( std::move( job ) );
 		}
+
 		m_wake.notify_one( );
 
 		return true;
@@ -327,6 +343,7 @@ namespace p2sr {
 		bool dropped{ };
 		{
 			const std::lock_guard lock{ m_mutex };
+
 			for( auto it = m_jobs.begin( ); it != m_jobs.end( ); ++it ) {
 				if( it->m_id != request )
 					continue;
@@ -369,6 +386,7 @@ namespace p2sr {
 			{
 				std::unique_lock lock{ m_mutex };
 				m_wake.wait( lock, [ this ] { return m_stop || !m_jobs.empty( ); } );
+
 				if( m_stop )
 					return;
 
@@ -382,18 +400,22 @@ namespace p2sr {
 				job.m_task( job.m_task_context, m_cancel_current );
 				const std::lock_guard lock{ m_mutex };
 				m_current.store( invalid_board_request, std::memory_order_relaxed );
+
 				if( m_stop )
 					return;
+
 				continue;
 			}
 
 			board_result_t result = process( job );
+
 			if( m_cancel_current.load( std::memory_order_relaxed ) )
 				result.m_status = board_status_t::cancelled;
 
 			{
 				const std::lock_guard lock{ m_mutex };
 				m_current.store( invalid_board_request, std::memory_order_relaxed );
+
 				if( m_stop )
 					return;
 
@@ -410,6 +432,7 @@ namespace p2sr {
 		result.m_source  = job.m_source;
 
 		const char* base = job.m_base_url.c_str( );
+
 		switch( job.m_request ) {
 		case board_request_t::sp_board:
 			fetch( job, "sp/" + job.m_key, leaderboard::sp_board_url( base, job.m_key.c_str( ) ), board_ttl, result,
@@ -423,10 +446,12 @@ namespace p2sr {
 				board_result_t old = result;
 				fetch( job, "old_sp/" + job.m_key, leaderboard::old_chamber_url( old_base_url, job.m_key.c_str( ) ),
 				       board_ttl, old, leaderboard::source_t::old_boards );
+
 				if( old.m_status == board_status_t::ok ||
 				    ( old.m_status == board_status_t::stale && old.m_fetched_at > result.m_fetched_at ) )
 					result = std::move( old );
 			}
+
 			break;
 		case board_request_t::coop_board:
 			fetch( job, "coop/" + job.m_key, leaderboard::coop_board_url( base, job.m_key.c_str( ) ), board_ttl, result,
@@ -464,12 +489,14 @@ namespace p2sr {
 		// a fresh cached answer means no request at all.
 		std::string  cached;
 		std::int64_t cached_at{ };
-		const bool   have_cache = m_store && m_store->opened( ) &&
+
+		const bool have_cache = m_store && m_store->opened( ) &&
 		                        m_store->cached_response( cache_key.c_str( ), cached, cached_at );
 		if( have_cache && leaderboard::cache_fresh( cached_at, current, ttl ) &&
 		    parse( job.m_request, source, cached, result ) ) {
 			result.m_status     = board_status_t::ok;
 			result.m_fetched_at = cached_at;
+
 			return;
 		}
 
@@ -478,6 +505,7 @@ namespace p2sr {
 			const bool parsed   = have_cache && parse( job.m_request, source, cached, result );
 			result.m_status     = parsed ? board_status_t::stale : board_status_t::offline;
 			result.m_fetched_at = parsed ? cached_at : 0;
+
 			return;
 		}
 
@@ -492,6 +520,7 @@ namespace p2sr {
 		request.m_sink         = http_body_sink;
 		request.m_sink_context = &received;
 		request.m_cancel       = &m_cancel_current;
+
 		if( known && have_cache ) {
 			request.m_if_none_match     = known->m_etag.c_str( );
 			request.m_if_modified_since = known->m_last_modified.c_str( );
@@ -499,6 +528,7 @@ namespace p2sr {
 
 		const os::http_response_t response = url.empty( ) ? os::http_response_t{ }
 		                                                  : m_transport( m_transport_context, request );
+
 		if( response.m_status == os::http_status_t::cancelled ) {
 			result.m_status = board_status_t::cancelled;
 			return;
@@ -514,26 +544,33 @@ namespace p2sr {
 		    parse( job.m_request, source, cached, result ) ) {
 			if( m_store )
 				m_store->cache_response( cache_key.c_str( ), cached.data( ), cached.size( ), current );
+
 			result.m_status     = board_status_t::ok;
 			result.m_fetched_at = current;
+
 			return;
 		}
 
 		if( response.m_status == os::http_status_t::ok && parse( job.m_request, source, body, result ) ) {
 			if( m_store )
 				m_store->cache_response( cache_key.c_str( ), body.data( ), body.size( ), current );
+
 			if( !response.m_etag.empty( ) || !response.m_last_modified.empty( ) ) {
 				if( !known ) {
 					if( m_validators.size( ) >= max_validators )
 						m_validators.erase( m_validators.begin( ) );
+
 					m_validators.push_back( { cache_key, { }, {} } );
 					known = &m_validators.back( );
 				}
+
 				known->m_etag          = response.m_etag;
 				known->m_last_modified = response.m_last_modified;
 			}
+
 			result.m_status     = board_status_t::ok;
 			result.m_fetched_at = current;
+
 			return;
 		}
 
@@ -545,6 +582,7 @@ namespace p2sr {
 		if( have_cache && parse( job.m_request, source, cached, result ) ) {
 			result.m_status     = board_status_t::stale;
 			result.m_fetched_at = cached_at;
+
 			return;
 		}
 
@@ -555,6 +593,7 @@ namespace p2sr {
 	                         board_result_t& result ) const {
 		const char*       data = body.data( );
 		const std::size_t size = body.size( );
+
 		switch( request ) {
 		case board_request_t::sp_board:
 			return source == leaderboard::source_t::old_boards
@@ -586,6 +625,7 @@ namespace p2sr {
 		if( fs::exists( target, error ) && demo_file_valid( target ) ) {
 			fs::last_write_time( target, fs::file_time_type::clock::now( ), error );
 			result.m_status = board_status_t::ok;
+
 			return;
 		}
 
@@ -593,9 +633,11 @@ namespace p2sr {
 		                            : leaderboard::demo_url( job.m_base_url.c_str( ), id );
 		demo_sink_t       sink;
 		sink.m_file.open( part, std::ios::binary | std::ios::trunc );
+
 		if( url.empty( ) || !sink.m_file ) {
 			result.m_status = board_status_t::bad_response;
 			result.m_demo_path.clear( );
+
 			return;
 		}
 
@@ -624,6 +666,7 @@ namespace p2sr {
 		if( !complete ) {
 			fs::remove( part, error );
 			result.m_demo_path.clear( );
+
 			if( response.m_status == os::http_status_t::cancelled && !sink.m_bad_header )
 				result.m_status = board_status_t::cancelled;
 			else if( sink.m_bad_header || response.m_status == os::http_status_t::ok ||
@@ -631,14 +674,17 @@ namespace p2sr {
 				result.m_status = board_status_t::bad_response;
 			else
 				result.m_status = board_status_t::offline;
+
 			return;
 		}
 
 		fs::rename( part, target, error );
+
 		if( error ) {
 			fs::remove( part, error );
 			result.m_demo_path.clear( );
 			result.m_status = board_status_t::bad_response;
+
 			return;
 		}
 

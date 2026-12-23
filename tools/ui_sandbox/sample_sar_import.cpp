@@ -17,8 +17,10 @@ namespace p2sr::sandbox {
 		std::string sample_folder( bool empty ) {
 			std::error_code error;
 			fs::path        temp = fs::temp_directory_path( error );
+
 			if( error )
 				temp = ".";
+
 			return ( temp / "p2sr-sandbox" / ( empty ? "sar import empty" : "sar import" ) ).u8string( );
 		}
 
@@ -28,6 +30,7 @@ namespace p2sr::sandbox {
 			fs::create_directories( file.parent_path( ), error );
 			std::ofstream out( file, std::ios::binary );
 			out << text;
+
 			return static_cast< bool >( out );
 		}
 
@@ -40,10 +43,13 @@ namespace p2sr::sandbox {
 			std::error_code error;
 			fs::copy( from / "srconfigs", fs::u8path( folder ) / "srconfigs",
 			          fs::copy_options::recursive | fs::copy_options::overwrite_existing, error );
+
 			if( error )
 				return false;
+
 			fs::copy_file( from / "extra.cfg", fs::u8path( folder ) / "extra.cfg", fs::copy_options::overwrite_existing,
 			               error );
+
 			return !error;
 		}
 
@@ -136,12 +142,14 @@ namespace p2sr::sandbox {
 		m_folder         = sample_folder( empty );
 		std::error_code error;
 		fs::create_directories( fs::u8path( m_folder ), error );
+
 		if( !empty &&
 		    !( write_cfg( m_folder, "autoexec.cfg", autoexec ) && write_cfg( m_folder, "hud.cfg", hud ) &&
 		       write_cfg( m_folder, "binds.cfg", binds ) && write_cfg( m_folder, "keys/movement.cfg", movement ) &&
 		       write_cfg( m_folder, "keys/scroll.cfg", scroll ) && write_cfg( m_folder, "splits.cfg", splits ) &&
 		       write_cfg( m_folder, "practice.cfg", by_hand ) && write_cfg( m_folder, "routes.cfg", routes ) ) )
 			return false;
+
 		if( !empty && !copy_srconfigs( m_folder ) )
 			std::printf( "srconfigs isn't next to the sandbox's sources; the review shows the hand-made files only\n" );
 
@@ -152,6 +160,7 @@ namespace p2sr::sandbox {
 		sources.m_find    = []( void* context ) {
             return sar_import::find_cfg_files( static_cast< SampleSarImport* >( context )->m_folder );
 		};
+
 		sources.m_plan = []( void* context, const std::vector< sar_import::cfg_file_t >& files ) {
 			auto&                                           self = *static_cast< SampleSarImport* >( context );
 			const std::vector< custom_actions::step_row_t > rows =
@@ -161,17 +170,21 @@ namespace p2sr::sandbox {
 			plan.m_binding = []( void*, std::int32_t code ) -> const char* {
 				return code == settings::key_named( "E" ) ? "+use" : nullptr;
 			};
+
 			plan.m_placeable = []( void*, const char* ) { return true; };
 			return sar_import::plan_setup( self.m_folder, files, plan );
 		};
+
 		sources.m_apply = []( void*, const sar_import::plan_t&, sar_import::applied_t&, std::string& error ) {
 			error = "The sandbox only shows the review; the game applies it.";
 			return false;
 		};
+
 		if( !m_screen.install( sources ) || !m_screen.open( ) )
 			return false;
 
 		using sar_import::section_t;
+
 		if( state == "expanded" ) {
 			// every file open, every section too.
 			for( std::size_t index = 0; index < m_screen.total( section_t::files ); ++index ) {
@@ -179,9 +192,11 @@ namespace p2sr::sandbox {
 				if( line && line->m_branch && !line->m_open )
 					m_screen.fold_line( section_t::files, static_cast< std::int32_t >( index ) );
 			}
+
 			if( !m_screen.section( section_t::skipped ).m_open )
 				m_screen.fold_section( section_t::skipped );
-		} else if( state == "off" ) {
+		}
+		else if( state == "off" ) {
 			// a key, two settings and a custom action (its key follows it),
 			// under the files folded away.
 			m_screen.fold_section( section_t::files );
@@ -189,7 +204,8 @@ namespace p2sr::sandbox {
 			m_screen.toggle_line( section_t::settings, 1 );
 			m_screen.toggle_line( section_t::settings, 2 );
 			m_screen.toggle_line( section_t::actions, 0 );
-		} else if( state == "search" ) {
+		}
+		else if( state == "search" ) {
 			m_screen.search( query.c_str( ) );
 		}
 

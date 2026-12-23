@@ -14,6 +14,7 @@ namespace p2sr::os {
 
 		std::wstring folder( length, L'\0' );
 		folder.resize( GetEnvironmentVariableW( L"APPDATA", folder.data( ), length ) );
+
 		if( folder.empty( ) )
 			return { };
 
@@ -45,6 +46,7 @@ namespace p2sr::os {
 		std::tm          local{ };
 		if( _localtime64_s( &local, &time ) != 0 )
 			return 0;
+
 		// the local fields read as UTC, less the time itself.
 		const __time64_t as_utc = _mkgmtime64( &local );
 		return as_utc == -1 ? 0 : static_cast< std::int64_t >( as_utc - time );
@@ -73,6 +75,7 @@ namespace p2sr::os {
 
 		std::wstring value( length, L'\0' );
 		value.resize( GetEnvironmentVariableW( wide_name.c_str( ), value.data( ), length ) );
+
 		return to_utf8( value );
 	}
 
@@ -89,7 +92,8 @@ namespace p2sr::os {
 	void add_environment_list( const char* name, const std::string& value ) {
 		const std::wstring wide_name = to_wide( name );
 		const std::string  current   = environment_variable( name );
-		const std::string  joined    = join_environment_list( current, value, ';' );
+
+		const std::string joined = join_environment_list( current, value, ';' );
 		if( joined != current )
 			SetEnvironmentVariableW( wide_name.c_str( ), to_wide( joined ).c_str( ) );
 	}
@@ -107,6 +111,7 @@ namespace p2sr::os {
 		DWORD      size{ };
 		const bool read = GetTokenInformation( token, TokenIntegrityLevel, label, sizeof( label ), &size ) != 0;
 		CloseHandle( token );
+
 		if( !read )
 			return false;
 

@@ -20,6 +20,7 @@ namespace p2sr::tests {
 			const auto          waited = [ & ]( std::int32_t ticks, std::int32_t at, wait_t wait ) {
                 partner_sync::record( log, { kind_t::waited, ticks, at, wait } );
 			};
+
 			waited( 30, 100, wait_t::press );
 			partner_sync::record( log, { kind_t::level } );
 			const bool started = log.m_wait_count == 0;
@@ -35,10 +36,12 @@ namespace p2sr::tests {
 
 			for( std::int32_t more = 0; more < 20; ++more )
 				waited( 30, 500 + more, wait_t::door );
+
 			const bool full = log.m_wait_count == partner_sync::max_waits &&
 			                  log.m_waits[ partner_sync::max_waits - 1 ].m_at == 500 + 14;
 			if( !( started && kept && rewound && full ) )
 				std::printf( "    log: started %d kept %d rewound %d full %d\n", started, kept, rewound, full );
+
 			return started && kept && rewound && full;
 		}
 
@@ -61,6 +64,7 @@ namespace p2sr::tests {
 				return std::strcmp( row.m_name, name ) == 0 && std::strcmp( row.m_time, time ) == 0 &&
 				       std::strcmp( row.m_waited, waited ) == 0;
 			};
+
 			const bool rows = view.m_wait_count == 2 && is( view.m_waits[ 0 ], "Portal", "2.50", "0.50" ) &&
 			                  is( view.m_waits[ 1 ], "Hold", "6.66", "0.30" );
 			if( !rows )
@@ -69,6 +73,7 @@ namespace p2sr::tests {
 
 			input.m_partner_sync = nullptr;
 			cm::build_finish( input, view );
+
 			return rows && view.m_wait_count == 0;
 		}
 
@@ -97,16 +102,21 @@ namespace p2sr::tests {
 			    { wait_t::floor, "I have nothing to stand on", "Fell, nothing to stand on", "Floor" },
 			    { wait_t::jump, "Waiting for your jump", nullptr, "Jump" },
 			};
+
 			bool ok = true;
+
 			for( const auto& word : words ) {
 				const char* fell = partner_sync::fell_line( word.m_wait );
-				const bool  same = std::strcmp( partner_sync::waits_line( word.m_wait ), word.m_line ) == 0 &&
+
+				const bool same = std::strcmp( partner_sync::waits_line( word.m_wait ), word.m_line ) == 0 &&
 				                  std::strcmp( partner_sync::wait_name( word.m_wait ), word.m_name ) == 0 &&
 				                  ( fell && word.m_fell ? std::strcmp( fell, word.m_fell ) == 0 : fell == word.m_fell );
 				if( !same )
 					std::printf( "    words: %s\n", word.m_name );
+
 				ok = ok && same;
 			}
+
 			return ok;
 		}
 
@@ -120,8 +130,10 @@ namespace p2sr::tests {
                 lines.waits( tick );
                 return lines.say( "Nova", wait, fell, text, sizeof( text ) );
 			};
+
 			const bool first = says( 1000, wait_t::way, false ) && std::strcmp( text, "Nova: You're in my way" ) == 0;
 			bool       ok    = first && !says( 1001, wait_t::way, false );
+
 			// another reason in the same wait, and back.
 			ok                      = ok && says( 1002, wait_t::door, false ) && !says( 1003, wait_t::way, false );
 			ok                      = ok && !says( 1003 + partner_sync::min_wait_ticks - 1, wait_t::way, false );
@@ -142,6 +154,7 @@ namespace p2sr::tests {
 				chat::make_row( history.newest( ), { }, row );
 				ok = ok && std::strcmp( row.m_name_before, "Nova" ) == 0 && row.m_player == player;
 			}
+
 			lines.clear( );
 			return ok && lines.say( "", wait_t::portal, true, text, sizeof( text ) ) &&
 			       std::strcmp( text, "Partner: Fell, no portals" ) == 0;

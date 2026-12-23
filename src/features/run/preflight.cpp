@@ -32,6 +32,7 @@ namespace p2sr::preflight {
 				copy_text( line.m_note, note );
 				copy_text( line.m_button, button );
 				++m_count;
+
 				return &line;
 			}
 
@@ -63,6 +64,7 @@ namespace p2sr::preflight {
 		void add_earlier( writer_t& writer, const char* title, const char* note, bool stays ) noexcept {
 			line_t* line = writer.add( fix_t::none, true, title, "", "" );
 			wait( line, note, next_attempt );
+
 			if( line )
 				line->m_holds = stays;
 		}
@@ -70,8 +72,10 @@ namespace p2sr::preflight {
 		// "Unverified fixes on" is any active pending row.
 		void add_fixes( const setup_t& setup, writer_t& writer ) {
 			const std::size_t before = writer.count( );
+
 			for( std::size_t index = 0; index < feature_count; ++index ) {
 				const auto which = static_cast< feature_t >( index );
+
 				if( feature_table[ index ].m_run_status != run_status_t::pending_approval ||
 				    !feature_active( which, setup.m_values[ index ], setup.m_available[ index ], setup.m_mode ) )
 					continue;
@@ -81,6 +85,7 @@ namespace p2sr::preflight {
 				if( line )
 					line->m_feature = static_cast< std::int32_t >( index );
 			}
+
 			// the badge saw something this can't name: say so rather than nothing.
 			if( writer.count( ) == before )
 				writer.add( fix_t::none, false, "Unverified fixes on",
@@ -106,6 +111,7 @@ namespace p2sr::preflight {
 				char                    note[ 160 ];
 				char                    button[ 32 ];
 				run_mode::allowed_text( rule, start, allowed, sizeof( allowed ) );
+
 				if( earlier ) {
 					std::snprintf( title, sizeof( title ), "%s changed in this run", rule.m_name );
 					add_earlier( writer, title,
@@ -114,6 +120,7 @@ namespace p2sr::preflight {
 					             setup.m_run_goes_on );
 					continue;
 				}
+
 				if( !run_mode::fixable( rule ) ) {
 					std::snprintf( note, sizeof( note ),
 					               "The game runs at %g ticks a second; the rules keep it at %s. Start the game "
@@ -140,7 +147,9 @@ namespace p2sr::preflight {
 					std::snprintf( note, sizeof( note ), "The rules allow %s, so no attempt counts.", allowed );
 					break;
 				}
+
 				std::snprintf( button, sizeof( button ), "Set to %g", static_cast< double >( to ) );
+
 				if( line_t* line = writer.add( fix_t::rule_value, true, title, note, button ) ) {
 					line->m_rule  = static_cast< std::int32_t >( index );
 					line->m_value = to;
@@ -155,9 +164,11 @@ namespace p2sr::preflight {
 				writer.add( fix_t::run_mode, true, "Practice mode",
 				            "Practice tools work, and no attempt is saved, counts as a PB or goes to the boards.",
 				            "Switch to Run" );
+
 			if( badge.has( reason_t::cheats ) )
 				writer.add( fix_t::cheats, true, "Cheats are on", "The game's sv_cheats is on, so no attempt counts.",
 				            "Turn cheats off" );
+
 			if( badge.has( reason_t::timescale ) )
 				writer.add( fix_t::timescale, true, "Game speed changed",
 				            "The game's host_timescale isn't 1, so no attempt counts.", "Set to 1" );
@@ -168,6 +179,7 @@ namespace p2sr::preflight {
 				             "sv_cheats was on during this run, so it doesn't count even with cheats off now. Start a "
 				             "new attempt.",
 				             setup.m_run_goes_on || setup.m_session_marked );
+
 			if( badge.has( reason_t::timescale_earlier ) )
 				add_earlier(
 				    writer, "Game speed was changed",
@@ -183,15 +195,18 @@ namespace p2sr::preflight {
 				      "The client can't read sv_cheats or the timescale, so it can't vouch for a run. Restart the game "
 				      "to read them again.",
 				      next_start );
+
 			if( badge.has( reason_t::plugins ) )
 				wait( writer.add( fix_t::none, true, "A server plugin is loaded", "", "" ),
 				      "A plugin such as SourceAutoRecord runs in the game, so no attempt counts. Start the game "
 				      "without it.",
 				      next_start );
+
 			if( badge.has( reason_t::mods ) ) {
 				line_t* line = writer.add( fix_t::mods_off, true, "Unverified mods loaded",
 				                           "A native mod runs code verifiers haven't checked, so no attempt counts.",
 				                           "Turn them off" );
+
 				if( setup.m_mods_next_off )
 					wait( line, "Switched off: they stay loaded until the next start.", next_start );
 			}
@@ -207,6 +222,7 @@ namespace p2sr::preflight {
 			               "unverified. Times still count.",
 			               name );
 			line_t* line = writer.add( fix_t::modpacks_off, false, "Unverified modpack loaded", note, "Turn it off" );
+
 			if( setup.m_modpacks_leaving ) {
 				std::snprintf( note, sizeof( note ),
 				               "%s changes files outside the allowed textures and isn't approved. Its sounds come out "
@@ -220,6 +236,7 @@ namespace p2sr::preflight {
 		// instant savestates.
 		void add_session( const setup_t& setup, writer_t& writer ) {
 			const run_mode::badge_t& badge = setup.m_badge;
+
 			// a game test's session: nothing to fix, and no start waits for it.
 			if( badge.has( reason_t::test_mode ) ) {
 				line_t* line = writer.add( fix_t::none, false, "Test mode", "", "" );
@@ -228,9 +245,11 @@ namespace p2sr::preflight {
 				    "The game was started for a scripted test, whose commands move and drive players. Nothing goes to "
 				    "the boards.",
 				    next_start );
+
 				if( line )
 					line->m_holds = false;
 			}
+
 			// a development build's demos can't be verified: nothing to fix here.
 			if( badge.has( reason_t::development_build ) ) {
 				line_t* line = writer.add( fix_t::none, false, "Development build", "", "" );
@@ -239,9 +258,11 @@ namespace p2sr::preflight {
 				    "This is a development build, whose demos carry the development key verifiers don't accept. Use a "
 				    "release build for runs.",
 				    next_start );
+
 				if( line )
 					line->m_holds = false;
 			}
+
 			// instant savestates replaced the game's allocator as it started: only
 			// a start without them clears it.
 			if( badge.has( reason_t::instant_savestates ) ) {
@@ -250,6 +271,7 @@ namespace p2sr::preflight {
 				                "The game started with instant savestates, which replace its memory allocator, "
 				                "so no attempt counts. Restarting brings you back here without them.",
 				                "Restart for runs" );
+
 				if( badge.m_restart != run_mode::restart_offer_t::for_runs )
 					wait( line,
 					      "The game started with instant savestates, which replace its memory allocator, so no attempt "
@@ -265,16 +287,21 @@ namespace p2sr::preflight {
 		const run_mode::badge_t& badge = setup.m_badge;
 		add_game_settings( setup, writer );
 		add_loaded( setup, writer );
+
 		if( badge.has( reason_t::modpacks ) )
 			add_modpack( setup, writer );
+
 		if( badge.has( reason_t::development ) )
 			add_earlier( writer, "Development command used",
 			             "A development command was used in Run mode, or was still on when it began, so this run "
 			             "doesn't count. Start a new attempt.",
 			             setup.m_run_goes_on || setup.m_development_on );
+
 		if( badge.has( reason_t::rules ) )
 			add_rules( setup, writer );
+
 		add_session( setup, writer );
+
 		if( badge.has( reason_t::fixes ) )
 			add_fixes( setup, writer );
 
@@ -287,13 +314,16 @@ namespace p2sr::preflight {
 			return 0;
 
 		std::uint64_t key = 14695981039346656037ull;
+
 		for( std::size_t index = 0; index < count; ++index ) {
 			if( !lines[ index ].m_holds )
 				continue;
+
 			for( const char* at = lines[ index ].m_title; *at; ++at ) {
 				key ^= static_cast< unsigned char >( *at );
 				key *= 1099511628211ull;
 			}
+
 			// a line's end, so two titles never run together.
 			key ^= 0xFFu;
 			key *= 1099511628211ull;
@@ -309,6 +339,7 @@ namespace p2sr::preflight {
 	bool check_first( run_mode_t mode, std::uint64_t problems, std::uint64_t& accepted ) noexcept {
 		if( mode != run_mode_t::run )
 			return false;
+
 		if( !problems ) {
 			accepted = 0;
 			return false;

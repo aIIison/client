@@ -84,6 +84,7 @@ namespace p2sr {
 			Statement select{ database, "pragma user_version" };
 			const int result = each_row(
 			    select, [ & ]( const Statement& row ) { version = static_cast< std::uint32_t >( row.integer( 0 ) ); } );
+
 			return result;
 		}
 
@@ -96,10 +97,13 @@ namespace p2sr {
 				int result = exec( database, "begin immediate" );
 				if( result == SQLITE_OK )
 					result = exec( database, migrations[ version ] );
+
 				if( result == SQLITE_OK )
 					result = exec( database, set_version );
+
 				if( result == SQLITE_OK )
 					result = exec( database, "commit" );
+
 				if( result != SQLITE_OK ) {
 					exec( database, "rollback" );
 					return result;
@@ -119,6 +123,7 @@ namespace p2sr {
 		open_result_t open_database( const std::string& path, std::uint32_t version, sqlite3*& database ) {
 			database = nullptr;
 			sqlite3* handle{ };
+
 			int result = sqlite3_open_v2( path.c_str( ), &handle, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nullptr );
 			if( result != SQLITE_OK ) {
 				sqlite3_close_v2( handle );
@@ -141,10 +146,13 @@ namespace p2sr {
 			// the process dying, which is what a game crash is.
 			if( result == SQLITE_OK )
 				result = exec( handle, "pragma journal_mode = wal" );
+
 			if( result == SQLITE_OK )
 				result = exec( handle, "pragma synchronous = normal; pragma foreign_keys = on" );
+
 			if( result == SQLITE_OK )
 				result = migrate( handle, current, version );
+
 			if( result != SQLITE_OK ) {
 				sqlite3_close_v2( handle );
 				return classify( result );
@@ -170,6 +178,7 @@ namespace p2sr {
 			const fs::path  wal = fs::u8path( path + "-wal" );
 			if( fs::exists( wal, error ) )
 				fs::rename( wal, fs::u8path( moved + "-wal" ), error );
+
 			fs::remove( fs::u8path( path + "-shm" ), error );
 
 			return moved;
@@ -188,6 +197,7 @@ namespace p2sr {
 		sqlite3*            database{ };
 		const open_result_t result = open_database( path, version, database );
 		sqlite3_close_v2( database );
+
 		return result == open_result_t::opened;
 	}
 
@@ -206,6 +216,7 @@ namespace p2sr {
 		std::uint32_t version{ };
 		if( read_version( database, version ) != SQLITE_OK )
 			version = 0;
+
 		sqlite3_close_v2( database );
 		return version;
 	}
@@ -213,6 +224,7 @@ namespace p2sr {
 	bool last_store_recovery( std::string& moved_to ) {
 		const std::lock_guard lock{ g_recovery_mutex };
 		moved_to = g_recovery;
+
 		return !moved_to.empty( );
 	}
 

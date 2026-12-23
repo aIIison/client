@@ -73,6 +73,7 @@ namespace p2sr {
 		// the same thing twice within this, whatever the caller does.
 		static constexpr std::int64_t board_ttl{ 5 * 60 };  // a map's board
 		static constexpr std::int64_t profile_ttl{ 10 * 60 };
+
 		// a run's segments never change, but a run's demo may be read by the
 		// boards after it was asked for.
 		static constexpr std::int64_t segments_ttl{ 60 * 60 };

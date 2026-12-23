@@ -110,6 +110,7 @@ namespace p2sr {
 		static void P2SR_CDECL         VariableChanged( void* variable, const char* old_text, float old_value );
 
 		static DemoRecorderData* m_instance;
+
 		// it outlives remove( ): a later hook on top of ours keeps calling it.
 		static std::atomic< record_custom_data_fn_t > m_original;
 

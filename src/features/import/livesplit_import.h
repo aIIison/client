@@ -38,14 +38,17 @@ namespace p2sr::livesplit_import {
 	// with the SAR setup's): Import, Undo.
 	inline constexpr const char* row_setting{ "livesplit_import" };
 	inline constexpr const char* row_section{ "Import" };
+
 	// when the last import was made (unix seconds), "" after Undo: state,
 	// so the '.' keeps it off the Settings screen.
 	inline constexpr const char* imported_setting{ "livesplit_import.imported_at" };
+
 	// LiveSplit's folder, once the player showed its settings.cfg; state too.
 	inline constexpr const char* folder_setting{ "livesplit_import.folder" };
 
 	// the most files one review holds.
 	inline constexpr std::size_t max_pages{ 12 };
+
 	// what a segment that isn't in the route shows, and picks in its dropdown.
 	inline constexpr const char* skip_label{ "Skip" };
 
@@ -174,6 +177,7 @@ namespace p2sr::livesplit_import {
 
 		// the page shown; false for one that isn't there.
 		bool set_page( std::size_t index );
+
 		// takes the shown file out of the review.
 		void remove_page( );
 
@@ -308,6 +312,7 @@ namespace p2sr::livesplit_import {
 		void        store_key( page_t& page ) const;
 		void        set_imported( std::int64_t at );
 		void        set_folder( const std::string& folder );
+
 		// the single player start the start setting picks; null for a
 		// category without that choice.
 		const fullgame::start_choice_t* start_choice( const page_t& page ) const;

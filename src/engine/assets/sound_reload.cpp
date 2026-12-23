@@ -30,14 +30,17 @@ namespace p2sr {
 			return { };
 		while( sound_character( *name ) )
 			++name;
+
 		if( !*name )
 			return { };
 
 		std::string path{ sound_folder };
+
 		for( ; *name; ++name ) {
 			const char letter = *name == '\\' ? '/' : lowercase( *name );
 			if( letter == '/' && path.back( ) == '/' )
 				continue;
+
 			path.push_back( letter );
 		}
 
@@ -47,6 +50,7 @@ namespace p2sr {
 	int sound_source_type( const std::string& path ) noexcept {
 		if( ends_with( path, ".wav" ) )
 			return 1;
+
 		if( ends_with( path, ".mp3" ) )
 			return 2;
 
@@ -64,6 +68,7 @@ namespace p2sr {
 	bool SoundReload::install( const Module& engine, const game::engine_signatures_t& signatures ) {
 		if( installed( ) )
 			return true;
+
 		if( !engine || !supported( signatures ) )
 			return false;
 
@@ -77,7 +82,8 @@ namespace p2sr {
 		const Address headers  = engine.find( signatures.sound_header_cache );
 		const Address flush    = engine.find( signatures.sound_wave_cache_flush );
 		auto*         lock     = tier0.export_function< mutex_fn_t >( signatures.thread_mutex_lock_export );
-		auto*         unlock   = tier0.export_function< mutex_fn_t >( signatures.thread_mutex_unlock_export );
+
+		auto* unlock = tier0.export_function< mutex_fn_t >( signatures.thread_mutex_unlock_export );
 		if( !stop_all || !purge || !init || !headers || !flush || !lock || !unlock )
 			return false;
 
@@ -89,7 +95,8 @@ namespace p2sr {
 		const Address sounds   = purge.operand( signatures.xref_sound_purge_sfx_table );
 		const Address cache    = init.operand( signatures.xref_sound_cache_init_cache );
 		const Address waves    = flush.operand( signatures.xref_sound_wave_cache_flush_cache );
-		const bool    inside   = engine.contains( mutex ) && engine.contains( count, sizeof( int ) ) &&
+
+		const bool inside = engine.contains( mutex ) && engine.contains( count, sizeof( int ) ) &&
 		                    engine.contains( list, sizeof( std::int16_t ) * signatures.sound_max_channels ) &&
 		                    engine.contains( channels, sizeof( sdk::channel_t ) * signatures.sound_max_channels ) &&
 		                    engine.contains( sounds, sizeof( sdk::sfx_table_map_t ) ) &&
@@ -109,6 +116,7 @@ namespace p2sr {
 		m_wave_cache   = waves.as< sdk::CAsyncWavDataCache* const* >( );
 		m_sounds       = sounds.as< const sdk::sfx_table_map_t* >( );
 		m_owner        = ModuleWatch{ m_sounds };
+
 		return true;
 	}
 
@@ -117,6 +125,7 @@ namespace p2sr {
 			set_reads_files( *cache, false );
 			cache->m_flags &= static_cast< std::uint8_t >( ~sdk::sound_header_cache_t::changed );
 		}
+
 		m_reads_files     = false;
 		m_changed_headers = false;
 		m_sounds          = nullptr;
@@ -131,6 +140,7 @@ namespace p2sr {
 		cache_t*   cache    = ( *m_cache )->master( m_master );
 		const bool expected = cache && cache->m_version == cache_t::expected_version &&
 		                      cache->m_check == cache_t::checks_size;
+
 		return expected ? cache : nullptr;
 	}
 
@@ -140,8 +150,10 @@ namespace p2sr {
 
 		// a cache the game had to build itself looks at the files already.
 		constexpr std::uint8_t never_checks{ sdk::sound_header_cache_t::never_checks_files };
+
 		if( on )
 			m_never_checked = cache.m_flags & never_checks;
+
 		cache.m_flags = static_cast< std::uint8_t >( ( cache.m_flags & ~never_checks ) | ( on ? 0 : m_never_checked ) );
 		m_reads_files = on;
 	}
@@ -153,13 +165,16 @@ namespace p2sr {
 
 		set_reads_files( *cache, on );
 		m_changed_headers = true;
+
 		if( !on )
 			return;  // reload( ) reads the game's own files again
 
 		std::vector< void* > files;
 		files.reserve( changed.size( ) );
+
 		for( const std::string& path : changed )
 			files.push_back( file_system.FindOrAddFileName( path.c_str( ) ) );
+
 		std::sort( files.begin( ), files.end( ), std::less< void* >{ } );
 
 		// a size no file has, not compared yet: the engine's next lookup
@@ -186,6 +201,7 @@ namespace p2sr {
 			if( at != invalid_list_index ) {
 				if( depth == max_depth )
 					return false;  // not a tree as it should be: touch nothing
+
 				stack[ depth++ ] = at;
 				at               = nodes[ at ].m_left;
 				continue;
@@ -193,13 +209,15 @@ namespace p2sr {
 
 			const std::uint16_t node = stack[ --depth ];
 			at                       = nodes[ node ].m_right;
-			sdk::CSfxTable* sfx      = nodes[ node ].m_element;
+
+			sdk::CSfxTable* sfx = nodes[ node ].m_element;
 			if( !sfx )
 				continue;
 
-			name[ 0 ]               = '\0';
-			const char*       found = sfx->getname( name, static_cast< int >( sizeof( name ) ) );
-			const std::string path  = sound_file_path( found );
+			name[ 0 ]         = '\0';
+			const char* found = sfx->getname( name, static_cast< int >( sizeof( name ) ) );
+
+			const std::string path = sound_file_path( found );
 			if( !path.empty( ) && contains( context, path.c_str( ) ) )
 				targets.push_back( { sfx, sound_source_type( path ), false, false } );
 		}
@@ -217,31 +235,38 @@ namespace p2sr {
 			const int channel = m_active_list[ index ];
 			if( channel < 0 || channel >= static_cast< int >( m_max_channels ) )
 				continue;
+
 			const sdk::CSfxTable* playing = m_channels[ channel ].sfx;
+
 			for( target_t& target : targets )
 				target.m_playing = target.m_playing || target.m_sfx == playing;
 		}
+
 		for( target_t& target : targets ) {
 			if( target.m_playing )
 				continue;
 
 			sdk::CAudioSource*& source = target.m_sfx->pSource( );
 			target.m_loaded            = source != nullptr;
+
 			if( source ) {
 				source->CacheUnload( );
 				source->destroy( );
 				source = nullptr;
 			}
 		}
+
 		m_unlock( m_mutex );
 	}
 
 	SoundReload::result_t SoundReload::reload( contains_fn_t contains, void* context ) {
 		result_t result;
+
 		if( !contains || !headers( ) || !*m_wave_cache )
 			return result;
 
 		std::vector< target_t > targets;
+
 		if( !find_changed( contains, context, targets ) || targets.empty( ) )
 			return result;
 
@@ -250,8 +275,10 @@ namespace p2sr {
 		// as the purge ends: the wave data cache lets go of every unlocked
 		// entry, among them the data of the sources just deleted.
 		bool dropped{ };
+
 		for( const target_t& target : targets )
 			dropped = dropped || ( target.m_loaded && !target.m_playing );
+
 		if( dropped )
 			( *m_wave_cache )->Flush( );
 
@@ -259,6 +286,7 @@ namespace p2sr {
 		// file system finds now, also of a sound without a source: its own
 		// check runs only the first time it is asked for a sound.
 		m_changed_headers = true;
+
 		for( const target_t& target : targets ) {
 			if( target.m_playing ) {
 				++result.m_playing;
@@ -267,6 +295,7 @@ namespace p2sr {
 
 			if( target.m_type != 0 )
 				( *m_cache )->RebuildCacheEntry( target.m_type, false, target.m_sfx );
+
 			if( target.m_loaded )
 				++result.m_reloaded;
 		}

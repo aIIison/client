@@ -92,20 +92,24 @@ namespace p2sr::savestates::guards::graphics {
 		bool        g_overflow{ };
 
 		std::size_t home( const void* object ) noexcept {
-			return static_cast< std::size_t >( ( ( reinterpret_cast< std::uintptr_t >( object ) >> 3 ) * 2654435761u ) & ( capacity - 1 ) );
+			return static_cast< std::size_t >( ( ( reinterpret_cast< std::uintptr_t >( object ) >> 3 ) * 2654435761u ) &
+			                                   ( capacity - 1 ) );
 		}
 
 		void insert( void* object ) {
 			std::size_t index = home( object );
 			while( g_table[ index ].m_object && g_table[ index ].m_object != object )
 				index = ( index + 1 ) & ( capacity - 1 );
+
 			if( !g_table[ index ].m_object ) {
 				if( g_live >= max_live ) {
 					g_overflow = true;
 					return;
 				}
+
 				++g_live;
 			}
+
 			// an address used again is a new object.
 			g_table[ index ] = object_t{ object, 0 };
 		}
@@ -115,6 +119,7 @@ namespace p2sr::savestates::guards::graphics {
 			for( ;; index = ( index + 1 ) & ( capacity - 1 ) ) {
 				if( !g_table[ index ].m_object )
 					return;
+
 				if( g_table[ index ].m_object == object )
 					break;
 			}
@@ -125,13 +130,17 @@ namespace p2sr::savestates::guards::graphics {
 				next = ( next + 1 ) & ( capacity - 1 );
 				if( !g_table[ next ].m_object )
 					break;
+
 				const std::size_t wanted = home( g_table[ next ].m_object );
-				const bool        move   = index <= next ? ( wanted <= index || wanted > next ) : ( wanted <= index && wanted > next );
+
+				const bool move = index <= next ? ( wanted <= index || wanted > next )
+				                                : ( wanted <= index && wanted > next );
 				if( move ) {
 					g_table[ index ] = g_table[ next ];
 					index            = next;
 				}
 			}
+
 			g_table[ index ].m_object = nullptr;
 			--g_live;
 		}
@@ -140,6 +149,7 @@ namespace p2sr::savestates::guards::graphics {
 			for( std::size_t index = home( object );; index = ( index + 1 ) & ( capacity - 1 ) ) {
 				if( !g_table[ index ].m_object )
 					return nullptr;
+
 				if( g_table[ index ].m_object == object )
 					return &g_table[ index ];
 			}
@@ -151,12 +161,15 @@ namespace p2sr::savestates::guards::graphics {
 		std::size_t copy_entries( slot_mask_t filter, slot_mask_t unpin ) {
 			std::size_t                   count = 0;
 			std::lock_guard< std::mutex > guard{ g_mutex };
+
 			for( std::size_t index = 0; index < capacity; ++index ) {
 				if( !g_table[ index ].m_object || ( filter && !( g_table[ index ].m_mask & filter ) ) )
 					continue;
+
 				g_work[ count++ ] = g_table[ index ];
 				g_table[ index ].m_mask &= ~unpin;
 			}
+
 			return count;
 		}
 
@@ -173,6 +186,7 @@ namespace p2sr::savestates::guards::graphics {
 			std::size_t m_capacity;
 			bool        m_intact;
 		};
+
 		slot_t      g_slots[ max_slots ]{ };
 		slot_mask_t g_pinned{ };  // the slots holding references
 
@@ -180,7 +194,9 @@ namespace p2sr::savestates::guards::graphics {
 			const slot_t&  saved = g_slots[ slot ];
 			const saved_t* begin = saved.m_objects;
 			const saved_t* end   = begin + saved.m_count;
-			const saved_t* found = std::lower_bound( begin, end, object, []( const saved_t& entry, const void* key ) { return entry.m_object < key; } );
+			const saved_t* found = std::lower_bound(
+			    begin, end, object, []( const saved_t& entry, const void* key ) { return entry.m_object < key; } );
+
 			return found != end && found->m_object == object ? found->m_references : 0;
 		}
 
@@ -190,17 +206,20 @@ namespace p2sr::savestates::guards::graphics {
 			void**   m_vtable;
 			ref_fn_t m_release;
 		};
+
 		constexpr std::size_t      max_classes{ 32 };
 		class_t                    g_classes[ max_classes ]{ };
 		std::atomic< std::size_t > g_class_count{ };
 
 		u32_t P2SR_STDCALL released( void* object ) {
-			void** const      vtable   = *static_cast< void*** >( object );
-			ref_fn_t          original = nullptr;
-			const std::size_t count    = g_class_count.load( std::memory_order_acquire );
+			void** const vtable   = *static_cast< void*** >( object );
+			ref_fn_t     original = nullptr;
+
+			const std::size_t count = g_class_count.load( std::memory_order_acquire );
 			for( std::size_t index = 0; index < count && !original; ++index )
 				if( g_classes[ index ].m_vtable == vtable )
 					original = g_classes[ index ].m_release;
+
 			// only registered classes are patched.
 			if( !original )
 				return 1;
@@ -210,6 +229,7 @@ namespace p2sr::savestates::guards::graphics {
 				std::lock_guard< std::mutex > guard{ g_mutex };
 				erase( object );
 			}
+
 			return references;
 		}
 
@@ -222,12 +242,14 @@ namespace p2sr::savestates::guards::graphics {
 			for( std::size_t index = 0; index < count; ++index )
 				if( g_classes[ index ].m_vtable == vtable )
 					return true;
+
 			if( count == max_classes || vtable[ release_slot ] == reinterpret_cast< void* >( &released ) )
 				return false;
 
 			g_classes[ count ] = class_t{ vtable, reinterpret_cast< ref_fn_t >( vtable[ release_slot ] ) };
 			g_class_count.store( count + 1, std::memory_order_release );
 			void* original = nullptr;
+
 			return patch_slot( &vtable[ release_slot ], reinterpret_cast< void* >( &released ), &original );
 		}
 
@@ -240,6 +262,7 @@ namespace p2sr::savestates::guards::graphics {
 				return;
 
 			std::lock_guard< std::mutex > guard{ g_mutex };
+
 			if( hook_class( *out ) )
 				insert( *out );
 			else
@@ -255,6 +278,7 @@ namespace p2sr::savestates::guards::graphics {
 			const std::size_t count = copy_entries( slot_bit( slot ), slot_bit( slot ) );
 			for( std::size_t index = 0; index < count; ++index )
 				release( g_work[ index ].m_object );
+
 			g_pinned &= ~slot_bit( slot );
 			g_slots[ slot ].m_count = 0;
 		}
@@ -272,11 +296,14 @@ namespace p2sr::savestates::guards::graphics {
 
 		struct device_hooks_t {
 			using reset_fn_t   = long( P2SR_STDCALL* )( void*, void* );
-			using texture_fn_t = long( P2SR_STDCALL* )( void*, unsigned, unsigned, unsigned, u32_t, u32_t, u32_t, void**, void** );
-			using volume_fn_t  = long( P2SR_STDCALL* )( void*, unsigned, unsigned, unsigned, unsigned, u32_t, u32_t, u32_t, void**, void** );
-			using cube_fn_t    = long( P2SR_STDCALL* )( void*, unsigned, unsigned, u32_t, u32_t, u32_t, void**, void** );
-			using buffer_fn_t  = long( P2SR_STDCALL* )( void*, unsigned, u32_t, u32_t, u32_t, void**, void** );
-			using surface_fn_t = long( P2SR_STDCALL* )( void*, unsigned, unsigned, u32_t, u32_t, u32_t, int, void**, void** );
+			using texture_fn_t = long( P2SR_STDCALL* )( void*, unsigned, unsigned, unsigned, u32_t, u32_t, u32_t,
+			                                            void**, void** );
+			using volume_fn_t  = long( P2SR_STDCALL* )( void*, unsigned, unsigned, unsigned, unsigned, u32_t, u32_t,
+                                                       u32_t, void**, void** );
+			using cube_fn_t   = long( P2SR_STDCALL* )( void*, unsigned, unsigned, u32_t, u32_t, u32_t, void**, void** );
+			using buffer_fn_t = long( P2SR_STDCALL* )( void*, unsigned, u32_t, u32_t, u32_t, void**, void** );
+			using surface_fn_t = long( P2SR_STDCALL* )( void*, unsigned, unsigned, u32_t, u32_t, u32_t, int, void**,
+			                                            void** );
 			using plain_fn_t   = long( P2SR_STDCALL* )( void*, unsigned, unsigned, u32_t, u32_t, void**, void** );
 			using typed_fn_t   = long( P2SR_STDCALL* )( void*, u32_t, void** );
 			using out_fn_t     = long( P2SR_STDCALL* )( void*, void** );
@@ -301,62 +328,84 @@ namespace p2sr::savestates::guards::graphics {
 			static long P2SR_STDCALL Reset( void* device, void* parameters ) {
 				if( device == g_device )
 					drop_all( );
+
 				return m_reset( device, parameters );
 			}
 
-			static long P2SR_STDCALL CreateTexture( void* device, unsigned width, unsigned height, unsigned levels, u32_t usage, u32_t format, u32_t pool, void** out, void** shared ) {
+			static long P2SR_STDCALL CreateTexture( void* device, unsigned width, unsigned height, unsigned levels,
+			                                        u32_t usage, u32_t format, u32_t pool, void** out, void** shared ) {
 				const long result = m_texture( device, width, height, levels, usage, format, pool, out, shared );
 				if( result >= 0 )
 					track( device, P2SR_RETURN_ADDRESS( ), out );
+
 				return result;
 			}
 
-			static long P2SR_STDCALL CreateVolumeTexture( void* device, unsigned width, unsigned height, unsigned depth, unsigned levels, u32_t usage, u32_t format, u32_t pool, void** out, void** shared ) {
+			static long P2SR_STDCALL CreateVolumeTexture( void* device, unsigned width, unsigned height, unsigned depth,
+			                                              unsigned levels, u32_t usage, u32_t format, u32_t pool,
+			                                              void** out, void** shared ) {
 				const long result = m_volume( device, width, height, depth, levels, usage, format, pool, out, shared );
 				if( result >= 0 )
 					track( device, P2SR_RETURN_ADDRESS( ), out );
+
 				return result;
 			}
 
-			static long P2SR_STDCALL CreateCubeTexture( void* device, unsigned edge, unsigned levels, u32_t usage, u32_t format, u32_t pool, void** out, void** shared ) {
+			static long P2SR_STDCALL CreateCubeTexture( void* device, unsigned edge, unsigned levels, u32_t usage,
+			                                            u32_t format, u32_t pool, void** out, void** shared ) {
 				const long result = m_cube( device, edge, levels, usage, format, pool, out, shared );
 				if( result >= 0 )
 					track( device, P2SR_RETURN_ADDRESS( ), out );
+
 				return result;
 			}
 
-			static long P2SR_STDCALL CreateVertexBuffer( void* device, unsigned length, u32_t usage, u32_t fvf, u32_t pool, void** out, void** shared ) {
+			static long P2SR_STDCALL CreateVertexBuffer( void* device, unsigned length, u32_t usage, u32_t fvf,
+			                                             u32_t pool, void** out, void** shared ) {
 				const long result = m_vertex_buffer( device, length, usage, fvf, pool, out, shared );
 				if( result >= 0 )
 					track( device, P2SR_RETURN_ADDRESS( ), out );
+
 				return result;
 			}
 
-			static long P2SR_STDCALL CreateIndexBuffer( void* device, unsigned length, u32_t usage, u32_t format, u32_t pool, void** out, void** shared ) {
+			static long P2SR_STDCALL CreateIndexBuffer( void* device, unsigned length, u32_t usage, u32_t format,
+			                                            u32_t pool, void** out, void** shared ) {
 				const long result = m_index_buffer( device, length, usage, format, pool, out, shared );
 				if( result >= 0 )
 					track( device, P2SR_RETURN_ADDRESS( ), out );
+
 				return result;
 			}
 
-			static long P2SR_STDCALL CreateRenderTarget( void* device, unsigned width, unsigned height, u32_t format, u32_t samples, u32_t quality, int lockable, void** out, void** shared ) {
-				const long result = m_render_target( device, width, height, format, samples, quality, lockable, out, shared );
+			static long P2SR_STDCALL CreateRenderTarget( void* device, unsigned width, unsigned height, u32_t format,
+			                                             u32_t samples, u32_t quality, int lockable, void** out,
+			                                             void** shared ) {
+				const long result = m_render_target( device, width, height, format, samples, quality, lockable, out,
+				                                     shared );
 				if( result >= 0 )
 					track( device, P2SR_RETURN_ADDRESS( ), out );
+
 				return result;
 			}
 
-			static long P2SR_STDCALL CreateDepthStencilSurface( void* device, unsigned width, unsigned height, u32_t format, u32_t samples, u32_t quality, int discard, void** out, void** shared ) {
-				const long result = m_depth_stencil( device, width, height, format, samples, quality, discard, out, shared );
+			static long P2SR_STDCALL CreateDepthStencilSurface( void* device, unsigned width, unsigned height,
+			                                                    u32_t format, u32_t samples, u32_t quality, int discard,
+			                                                    void** out, void** shared ) {
+				const long result = m_depth_stencil( device, width, height, format, samples, quality, discard, out,
+				                                     shared );
 				if( result >= 0 )
 					track( device, P2SR_RETURN_ADDRESS( ), out );
+
 				return result;
 			}
 
-			static long P2SR_STDCALL CreateOffscreenPlainSurface( void* device, unsigned width, unsigned height, u32_t format, u32_t pool, void** out, void** shared ) {
+			static long P2SR_STDCALL CreateOffscreenPlainSurface(
+			    void* device, unsigned width, unsigned height, u32_t format, u32_t pool, void** out, void** shared ) {
 				const long result = m_plain_surface( device, width, height, format, pool, out, shared );
 				if( result >= 0 )
 					track( device, P2SR_RETURN_ADDRESS( ), out );
+
 				return result;
 			}
 
@@ -364,6 +413,7 @@ namespace p2sr::savestates::guards::graphics {
 				const long result = m_state_block( device, type, out );
 				if( result >= 0 )
 					track( device, P2SR_RETURN_ADDRESS( ), out );
+
 				return result;
 			}
 
@@ -371,6 +421,7 @@ namespace p2sr::savestates::guards::graphics {
 				const long result = m_end_state_block( device, out );
 				if( result >= 0 )
 					track( device, P2SR_RETURN_ADDRESS( ), out );
+
 				return result;
 			}
 
@@ -378,6 +429,7 @@ namespace p2sr::savestates::guards::graphics {
 				const long result = m_declaration( device, elements, out );
 				if( result >= 0 )
 					track( device, P2SR_RETURN_ADDRESS( ), out );
+
 				return result;
 			}
 
@@ -385,6 +437,7 @@ namespace p2sr::savestates::guards::graphics {
 				const long result = m_vertex_shader( device, code, out );
 				if( result >= 0 )
 					track( device, P2SR_RETURN_ADDRESS( ), out );
+
 				return result;
 			}
 
@@ -392,6 +445,7 @@ namespace p2sr::savestates::guards::graphics {
 				const long result = m_pixel_shader( device, code, out );
 				if( result >= 0 )
 					track( device, P2SR_RETURN_ADDRESS( ), out );
+
 				return result;
 			}
 
@@ -400,6 +454,7 @@ namespace p2sr::savestates::guards::graphics {
 				const long result = m_query( device, type, out );
 				if( result >= 0 )
 					track( device, P2SR_RETURN_ADDRESS( ), out );
+
 				return result;
 			}
 		};
@@ -411,21 +466,38 @@ namespace p2sr::savestates::guards::graphics {
 		};
 
 		const device_hook_t device_hooks[]{
-		    { reset_slot, reinterpret_cast< void* >( &device_hooks_t::Reset ), reinterpret_cast< void** >( &device_hooks_t::m_reset ) },
-		    { create_texture_slot, reinterpret_cast< void* >( &device_hooks_t::CreateTexture ), reinterpret_cast< void** >( &device_hooks_t::m_texture ) },
-		    { create_volume_texture_slot, reinterpret_cast< void* >( &device_hooks_t::CreateVolumeTexture ), reinterpret_cast< void** >( &device_hooks_t::m_volume ) },
-		    { create_cube_texture_slot, reinterpret_cast< void* >( &device_hooks_t::CreateCubeTexture ), reinterpret_cast< void** >( &device_hooks_t::m_cube ) },
-		    { create_vertex_buffer_slot, reinterpret_cast< void* >( &device_hooks_t::CreateVertexBuffer ), reinterpret_cast< void** >( &device_hooks_t::m_vertex_buffer ) },
-		    { create_index_buffer_slot, reinterpret_cast< void* >( &device_hooks_t::CreateIndexBuffer ), reinterpret_cast< void** >( &device_hooks_t::m_index_buffer ) },
-		    { create_render_target_slot, reinterpret_cast< void* >( &device_hooks_t::CreateRenderTarget ), reinterpret_cast< void** >( &device_hooks_t::m_render_target ) },
-		    { create_depth_stencil_surface_slot, reinterpret_cast< void* >( &device_hooks_t::CreateDepthStencilSurface ), reinterpret_cast< void** >( &device_hooks_t::m_depth_stencil ) },
-		    { create_offscreen_plain_surface_slot, reinterpret_cast< void* >( &device_hooks_t::CreateOffscreenPlainSurface ), reinterpret_cast< void** >( &device_hooks_t::m_plain_surface ) },
-		    { create_state_block_slot, reinterpret_cast< void* >( &device_hooks_t::CreateStateBlock ), reinterpret_cast< void** >( &device_hooks_t::m_state_block ) },
-		    { end_state_block_slot, reinterpret_cast< void* >( &device_hooks_t::EndStateBlock ), reinterpret_cast< void** >( &device_hooks_t::m_end_state_block ) },
-		    { create_vertex_declaration_slot, reinterpret_cast< void* >( &device_hooks_t::CreateVertexDeclaration ), reinterpret_cast< void** >( &device_hooks_t::m_declaration ) },
-		    { create_vertex_shader_slot, reinterpret_cast< void* >( &device_hooks_t::CreateVertexShader ), reinterpret_cast< void** >( &device_hooks_t::m_vertex_shader ) },
-		    { create_pixel_shader_slot, reinterpret_cast< void* >( &device_hooks_t::CreatePixelShader ), reinterpret_cast< void** >( &device_hooks_t::m_pixel_shader ) },
-		    { create_query_slot, reinterpret_cast< void* >( &device_hooks_t::CreateQuery ), reinterpret_cast< void** >( &device_hooks_t::m_query ) },
+		    { reset_slot, reinterpret_cast< void* >( &device_hooks_t::Reset ),
+		      reinterpret_cast< void** >( &device_hooks_t::m_reset ) },
+		    { create_texture_slot, reinterpret_cast< void* >( &device_hooks_t::CreateTexture ),
+		      reinterpret_cast< void** >( &device_hooks_t::m_texture ) },
+		    { create_volume_texture_slot, reinterpret_cast< void* >( &device_hooks_t::CreateVolumeTexture ),
+		      reinterpret_cast< void** >( &device_hooks_t::m_volume ) },
+		    { create_cube_texture_slot, reinterpret_cast< void* >( &device_hooks_t::CreateCubeTexture ),
+		      reinterpret_cast< void** >( &device_hooks_t::m_cube ) },
+		    { create_vertex_buffer_slot, reinterpret_cast< void* >( &device_hooks_t::CreateVertexBuffer ),
+		      reinterpret_cast< void** >( &device_hooks_t::m_vertex_buffer ) },
+		    { create_index_buffer_slot, reinterpret_cast< void* >( &device_hooks_t::CreateIndexBuffer ),
+		      reinterpret_cast< void** >( &device_hooks_t::m_index_buffer ) },
+		    { create_render_target_slot, reinterpret_cast< void* >( &device_hooks_t::CreateRenderTarget ),
+		      reinterpret_cast< void** >( &device_hooks_t::m_render_target ) },
+		    { create_depth_stencil_surface_slot,
+		      reinterpret_cast< void* >( &device_hooks_t::CreateDepthStencilSurface ),
+		      reinterpret_cast< void** >( &device_hooks_t::m_depth_stencil ) },
+		    { create_offscreen_plain_surface_slot,
+		      reinterpret_cast< void* >( &device_hooks_t::CreateOffscreenPlainSurface ),
+		      reinterpret_cast< void** >( &device_hooks_t::m_plain_surface ) },
+		    { create_state_block_slot, reinterpret_cast< void* >( &device_hooks_t::CreateStateBlock ),
+		      reinterpret_cast< void** >( &device_hooks_t::m_state_block ) },
+		    { end_state_block_slot, reinterpret_cast< void* >( &device_hooks_t::EndStateBlock ),
+		      reinterpret_cast< void** >( &device_hooks_t::m_end_state_block ) },
+		    { create_vertex_declaration_slot, reinterpret_cast< void* >( &device_hooks_t::CreateVertexDeclaration ),
+		      reinterpret_cast< void** >( &device_hooks_t::m_declaration ) },
+		    { create_vertex_shader_slot, reinterpret_cast< void* >( &device_hooks_t::CreateVertexShader ),
+		      reinterpret_cast< void** >( &device_hooks_t::m_vertex_shader ) },
+		    { create_pixel_shader_slot, reinterpret_cast< void* >( &device_hooks_t::CreatePixelShader ),
+		      reinterpret_cast< void** >( &device_hooks_t::m_pixel_shader ) },
+		    { create_query_slot, reinterpret_cast< void* >( &device_hooks_t::CreateQuery ),
+		      reinterpret_cast< void** >( &device_hooks_t::m_query ) },
 		};
 
 		void** g_device_vtable{ };
@@ -438,15 +510,18 @@ namespace p2sr::savestates::guards::graphics {
 				// a device of another class: nothing is tracked any more.
 				g_active = false;
 				g_device = nullptr;
+
 				return;
 			}
 
 			g_device = device;
+
 			if( !g_device_vtable ) {
 				// patched once, even partly: patching again would take our
 				// hooks for the originals. the slots patched before a failure
 				// only track; nothing is held.
 				g_device_vtable = vtable;
+
 				for( const device_hook_t& hook : device_hooks ) {
 					if( !patch_slot( &vtable[ hook.m_slot ], hook.m_hook, hook.m_original ) ) {
 						g_device_failed = true;
@@ -454,6 +529,7 @@ namespace p2sr::savestates::guards::graphics {
 					}
 				}
 			}
+
 			g_active = !g_device_failed;
 		}
 
@@ -466,6 +542,7 @@ namespace p2sr::savestates::guards::graphics {
 				const Module api{ game::portal2_engine_signatures( ).shader_api_module };
 				if( !api )
 					return false;
+
 				g_api_high = api.end( ).as< std::uintptr_t >( );
 				g_api_low  = api.base( ).as< std::uintptr_t >( );
 			}
@@ -475,22 +552,27 @@ namespace p2sr::savestates::guards::graphics {
 			for( std::size_t index = 0; index < count; ++index )
 				if( shader_api( frames[ index ] ) )
 					return true;
+
 			return false;
 		}
 
-		using create_device_fn_t = long( P2SR_STDCALL* )( void* d3d, unsigned adapter, u32_t type, void* window, u32_t flags, void* parameters, void** out );
+		using create_device_fn_t = long( P2SR_STDCALL* )( void* d3d, unsigned adapter, u32_t type, void* window,
+		                                                  u32_t flags, void* parameters, void** out );
 		create_device_fn_t g_create_device{ };
 		void**             g_d3d_vtable{ };
 
-		long P2SR_STDCALL create_device( void* d3d, unsigned adapter, u32_t type, void* window, u32_t flags, void* parameters, void** out ) {
+		long P2SR_STDCALL create_device( void* d3d, unsigned adapter, u32_t type, void* window, u32_t flags,
+		                                 void* parameters, void** out ) {
 			const long result = g_create_device( d3d, adapter, type, window, flags, parameters, out );
 			if( result >= 0 && out && *out && shader_api_on_stack( ) ) {
 				// the savestates' objects belong to the old device.
 				if( g_device )
 					drop_all( );
+
 				std::lock_guard< std::mutex > guard{ g_mutex };
 				engine_device( *out );
 			}
+
 			return result;
 		}
 
@@ -499,7 +581,8 @@ namespace p2sr::savestates::guards::graphics {
 				return;
 
 			void** const vtable = *static_cast< void*** >( d3d );
-			if( patch_slot( &vtable[ create_device_slot ], reinterpret_cast< void* >( &create_device ), reinterpret_cast< void** >( &g_create_device ) ) )
+			if( patch_slot( &vtable[ create_device_slot ], reinterpret_cast< void* >( &create_device ),
+			                reinterpret_cast< void** >( &g_create_device ) ) )
 				g_d3d_vtable = vtable;
 		}
 
@@ -513,10 +596,12 @@ namespace p2sr::savestates::guards::graphics {
 		void* P2SR_STDCALL direct3d_create9( unsigned version ) {
 			void* const d3d = reinterpret_cast< create9_fn_t >( g_create9[ runtime ].original( ) )( version );
 			created_d3d( d3d );
+
 			return d3d;
 		}
 
-		void* const create9_hooks[ max_runtimes ]{ reinterpret_cast< void* >( &direct3d_create9< 0 > ), reinterpret_cast< void* >( &direct3d_create9< 1 > ) };
+		void* const create9_hooks[ max_runtimes ]{ reinterpret_cast< void* >( &direct3d_create9< 0 > ),
+		                                           reinterpret_cast< void* >( &direct3d_create9< 1 > ) };
 
 	}
 
@@ -525,11 +610,13 @@ namespace p2sr::savestates::guards::graphics {
 			g_table = static_cast< object_t* >( os::allocate_pages( table_bytes, os::protection_t::read_write ) );
 			g_work  = static_cast< object_t* >( os::allocate_pages( table_bytes, os::protection_t::read_write ) );
 		}
+
 		if( !g_table || !g_work || g_runtimes == max_runtimes )
 			return false;
 
 		if( !g_create9[ g_runtimes ].install( base, "Direct3DCreate9", create9_hooks[ g_runtimes ] ) )
 			return false;
+
 		++g_runtimes;
 		return true;
 	}
@@ -552,25 +639,32 @@ namespace p2sr::savestates::guards::graphics {
 
 		// a save replaces what the slot held.
 		drop_slot( slot );
-		slot_t&           saved = g_slots[ slot ];
+		slot_t& saved = g_slots[ slot ];
+
 		const std::size_t count = copy_entries( 0, 0 );
 		if( saved.m_capacity < count ) {
 			if( saved.m_objects )
 				os::free_pages( saved.m_objects, saved.m_capacity * sizeof( saved_t ) );
+
 			saved.m_capacity = count + count / 2 + 256;
-			saved.m_objects  = static_cast< saved_t* >( os::allocate_pages( saved.m_capacity * sizeof( saved_t ), os::protection_t::read_write ) );
+			saved.m_objects  = static_cast< saved_t* >(
+                os::allocate_pages( saved.m_capacity * sizeof( saved_t ), os::protection_t::read_write ) );
 			if( !saved.m_objects ) {
 				saved.m_capacity = 0;
 				g_overflow       = true;
+
 				return;
 			}
 		}
 
 		saved.m_count = 0;
+
 		for( std::size_t index = 0; index < count; ++index ) {
 			const object_t& entry = g_work[ index ];
+
 			// without the reference just taken and the other savestates'.
-			const long engine = static_cast< long >( add_ref( entry.m_object ) ) - 1 - static_cast< long >( slot_count( entry.m_mask ) );
+			const long engine = static_cast< long >( add_ref( entry.m_object ) ) - 1 -
+			                    static_cast< long >( slot_count( entry.m_mask ) );
 			if( engine <= 0 ) {
 				// only other savestates hold it.
 				release( entry.m_object );
@@ -580,11 +674,13 @@ namespace p2sr::savestates::guards::graphics {
 			// the new reference is this savestate's.
 			saved.m_objects[ saved.m_count++ ] = saved_t{ entry.m_object, engine };
 			std::lock_guard< std::mutex > guard{ g_mutex };
+
 			if( object_t* const object = find( entry.m_object ) )
 				object->m_mask |= slot_bit( slot );
 		}
 
-		std::sort( saved.m_objects, saved.m_objects + saved.m_count, []( const saved_t& left, const saved_t& right ) { return left.m_object < right.m_object; } );
+		std::sort( saved.m_objects, saved.m_objects + saved.m_count,
+		           []( const saved_t& left, const saved_t& right ) { return left.m_object < right.m_object; } );
 		saved.m_intact = true;
 		g_pinned |= slot_bit( slot );
 	}
@@ -596,15 +692,20 @@ namespace p2sr::savestates::guards::graphics {
 		const std::size_t count = copy_entries( 0, 0 );
 		for( std::size_t index = 0; index < count; ++index ) {
 			const object_t& entry = g_work[ index ];
+
 			// the restored engine holds what it held at save time (nothing
 			// for an object the restored timeline doesn't have), and each
 			// savestate holding it one more.
-			const long wanted  = saved_references( slot, entry.m_object ) + static_cast< long >( slot_count( entry.m_mask ) );
-			long       current = static_cast< long >( add_ref( entry.m_object ) ) - 1;
+			const long wanted = saved_references( slot, entry.m_object ) +
+			                    static_cast< long >( slot_count( entry.m_mask ) );
+
+			long current = static_cast< long >( add_ref( entry.m_object ) ) - 1;
 			for( ; current < wanted; ++current )
 				add_ref( entry.m_object );
+
 			for( ; current > wanted; --current )
 				release( entry.m_object );
+
 			// the temporary reference: an object nothing holds dies here.
 			release( entry.m_object );
 		}
@@ -616,8 +717,10 @@ namespace p2sr::savestates::guards::graphics {
 
 		slot_t& saved = g_slots[ slot ];
 		drop_slot( slot );
+
 		if( saved.m_objects )
 			os::free_pages( saved.m_objects, saved.m_capacity * sizeof( saved_t ) );
+
 		saved = slot_t{ };
 	}
 

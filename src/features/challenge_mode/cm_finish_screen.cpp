@@ -29,6 +29,7 @@ namespace p2sr::cm {
 			std::size_t index{ };
 			while( cm_chapters[ index ].m_mode != mode )
 				++index;
+
 			return index;
 		}
 	}
@@ -43,11 +44,13 @@ namespace p2sr::cm {
 
 		remove( );
 		m_sources = sources;
+
 		if( auto* config = sources.m_config ) {
 			m_start = find_or_add( *config, board_start_setting( ) );
 			if( m_start == invalid_setting )
 				return false;
 		}
+
 		m_avatars.set_source( sources.m_actions.m_avatar, sources.m_actions.m_context );
 
 		Ui& ui  = *m_sources.m_ui;
@@ -62,12 +65,15 @@ namespace p2sr::cm {
 	void CmFinishScreen::remove( ) {
 		m_dropdown.close( );
 		m_avatars.release( );
+
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
+
 		if( m_sources.m_ui && m_model != invalid_model ) {
 			m_sources.m_ui->close( screen_id );
 			m_sources.m_ui->destroy_model( m_model );
 		}
+
 		m_model     = invalid_model;
 		m_open      = false;
 		m_installed = false;
@@ -80,6 +86,7 @@ namespace p2sr::cm {
 		switch( action ) {
 		case finish_action_t::next:
 			return m_can_next;
+
 		// either coop player restarts.
 		case finish_action_t::restart:
 		case finish_action_t::menu:
@@ -101,10 +108,13 @@ namespace p2sr::cm {
 		m_board_tab      = static_cast< std::int32_t >( finish_board_tab_t::leaderboard );
 		m_built_revision = revision( );
 		build_levels( );
+
 		if( m_current < 0 )
 			m_cursor = -1;
+
 		build_board( );
 		publish( );
+
 		if( m_open )
 			return true;
 
@@ -117,6 +127,7 @@ namespace p2sr::cm {
 		const finish_actions_t& actions = m_sources.m_actions;
 		m_holding                       = actions.m_pause && actions.m_pause( actions.m_context );
 		m_pause_seen                    = false;
+
 		return true;
 	}
 
@@ -124,6 +135,7 @@ namespace p2sr::cm {
 	void CmFinishScreen::show_finish( const finish_view_t& view, bool can_watch ) {
 		// a finish means no demo this screen played is still on.
 		m_watch_list = chamber_list_t::browser;
+
 		// a coop guest's host picks the next chamber; either player
 		// restarts, the guest as its Restart key does.
 		m_view        = view;
@@ -153,9 +165,11 @@ namespace p2sr::cm {
 	// the Splits tab starts at the timer's comparison.
 	void CmFinishScreen::read_comparison( ) {
 		auto chosen = timer::comparison_t::personal_best;
+
 		if( m_sources.m_config )
 			timer::comparison_named( m_sources.m_config->text( m_sources.m_config->find( timer::compare_setting ) ),
 			                         chosen );
+
 		m_comparison = static_cast< std::int32_t >( chosen );
 		compare_splits( );
 	}
@@ -175,11 +189,14 @@ namespace p2sr::cm {
 	// closed by the player or an action: the game runs again.
 	void CmFinishScreen::close( ) {
 		m_dropdown.close( );
+
 		if( m_avatars.ready( ) ) {
 			for( auto& row : m_board_rows )
 				row.m_avatar[ 0 ] = row.m_avatars[ 0 ][ 0 ] = row.m_avatars[ 1 ][ 0 ] = '\0';
+
 			publish( );
 		}
+
 		m_avatars.release( );
 		hide_screen( m_installed && m_open ? m_sources.m_ui : nullptr, m_sources.m_events, screen_id, &on_frame, this );
 		m_open = false;
@@ -225,26 +242,32 @@ namespace p2sr::cm {
 		                                                nullptr, { }, m_levels.data( ), m_levels.size( ) )
 		                                  : 0;
 		bool found    = false;
+
 		for( std::size_t row = 0; row < m_level_count; ++row ) {
 			auto& level = m_levels[ row ];
 			if( level.m_index == m_current && m_view.m_new_pb ) {
 				level.m_has_pb = true;
 				copy_text( level.m_pb, m_view.m_time );
 			}
+
 			found = found || level.m_index == m_cursor;
 		}
+
 		if( found )
 			return;
+
 		if( !m_level_count ) {
 			m_cursor = m_current;
 			return;
 		}
 
 		m_cursor = -1;
+
 		for( std::size_t row = 0; row < m_level_count; ++row ) {
 			if( m_levels[ row ].m_index == m_current )
 				m_cursor = m_current;
 		}
+
 		if( m_cursor < 0 && m_level_count > 0 )
 			m_cursor = m_levels[ 0 ].m_index;
 	}
@@ -265,10 +288,12 @@ namespace p2sr::cm {
 	// against entries, as in Settings and the CM browser.
 	bool CmFinishScreen::fill_dropdown( void* context, std::int32_t owner, Dropdown& list ) {
 		const auto* screen = static_cast< CmFinishScreen* >( context );
+
 		if( owner == compare_owner ) {
 			for( std::size_t index = 0; index < timer::comparison_count; ++index )
 				list.add( timer::comparison_choices( )[ index ].m_label,
 				          index == static_cast< std::size_t >( screen->m_comparison ) );
+
 			return true;
 		}
 
@@ -279,11 +304,13 @@ namespace p2sr::cm {
 			chapter_label( index, label );
 			list.add( label, index == screen->chapter( ) );
 		}
+
 		return true;
 	}
 
 	void CmFinishScreen::pick_dropdown( void* context, std::int32_t owner, std::size_t index ) {
 		auto* screen = static_cast< CmFinishScreen* >( context );
+
 		if( owner == compare_owner )
 			screen->choose_comparison( static_cast< std::int32_t >( index ) );
 		else
@@ -385,15 +412,18 @@ namespace p2sr::cm {
 					return;
 				}
 			}
-		} else if( m_column == static_cast< std::int32_t >( finish_column_t::board ) ) {
+		}
+		else if( m_column == static_cast< std::int32_t >( finish_column_t::board ) ) {
 			if( board_tab( ) == finish_board_tab_t::splits ) {
 				const auto next = m_split_cursor + step;
 				if( next >= 0 && static_cast< std::size_t >( next ) < m_view.m_split_count ) {
 					m_split_cursor = next;
 					publish( );
 				}
+
 				return;
 			}
+
 			focus_place( m_board_cursor + step, true );
 			publish( );
 		}
@@ -409,6 +439,7 @@ namespace p2sr::cm {
 				notice( m_view.m_coop_guest ? "Your host picks the next chamber" : "No chamber is picked" );
 			else
 				leave( m_cursor );
+
 			break;
 		case finish_column_t::board: {
 			if( m_board_cursor < m_first || static_cast< std::size_t >( m_board_cursor - m_first ) >= m_board_count )
@@ -425,6 +456,7 @@ namespace p2sr::cm {
 				m_watch_demo   = own ? row.m_runner_demo[ runner ] : row.m_demo;
 				leave( board_watch_after_leave );
 			}
+
 			break;
 		}
 		default:
@@ -493,17 +525,21 @@ namespace p2sr::cm {
 	void CmFinishScreen::activate( finish_action_t action ) {
 		const finish_actions_t& actions = m_sources.m_actions;
 		void* const             context = actions.m_context;
+
 		switch( action ) {
 		case finish_action_t::restart:
 			close( );
+
 			if( !actions.m_restart || !actions.m_restart( context ) )
 				notice( "The chamber couldn't restart" );
+
 			break;
 		case finish_action_t::next:
 			if( !m_can_next ) {
 				notice( m_view.m_coop_guest ? "Your host picks the next chamber" : "This is the last chamber" );
 				break;
 			}
+
 			leave( m_view.m_next );
 			break;
 		case finish_action_t::menu:
@@ -514,6 +550,7 @@ namespace p2sr::cm {
 				notice( "This attempt's demo wasn't recorded" );
 				break;
 			}
+
 			// played over the map, the demo stops at once: the chamber's
 			// game session closes as the demo starts, and that ends the
 			// demo too. from the menu it plays, as from the browser.
@@ -528,18 +565,23 @@ namespace p2sr::cm {
 	// or the demo plays once the game is at its menu.
 	void CmFinishScreen::leave( std::int32_t next ) {
 		const finish_actions_t& actions = m_sources.m_actions;
+
 		// the pause ends with the map, and the GameUI it raised is the
 		// menu's own, as when the stock scoreboard's buttons leave it.
 		const bool held = m_holding;
 		m_holding       = false;
 		close( );
+
 		if( !actions.m_leave || !actions.m_leave( actions.m_context ) ) {
 			if( held && actions.m_resume )
 				actions.m_resume( actions.m_context );
+
 			notice( "Couldn't leave the chamber" );
 			return;
 		}
+
 		m_after_leave = next;
+
 		if( m_sources.m_events && !m_leaving ) {
 			m_leaving = true;
 			m_at_menu = false;
@@ -564,6 +606,7 @@ namespace p2sr::cm {
 		build_levels( );
 		build_board( true );
 		publish( );
+
 		if( m_practice_demo > 0 )
 			start_practice( m_practice_demo );
 	}
@@ -578,6 +621,7 @@ namespace p2sr::cm {
 	void CmFinishScreen::video_board( std::int32_t place, std::int32_t runner ) {
 		const finish_board_row_t* row     = bound_place( place );
 		const cm_actions_t&       browser = m_sources.m_browser;
+
 		if( !row || row->m_entry < 0 || runner < 0 || runner > 1 || !row->m_has_runner_video[ runner ] ||
 		    m_cursor < 0 || !browser.m_watch_video ||
 		    !browser.m_watch_video( browser.m_context, cm_maps[ m_cursor ].m_file, row->m_entry, runner ) ) {
@@ -608,6 +652,7 @@ namespace p2sr::cm {
 		const cm_actions_t& browser = m_sources.m_browser;
 		const bool          waited  = m_practice_demo == demo;
 		m_practice_demo             = 0;
+
 		if( m_practice_map < 0 || !browser.m_partner_ready )
 			return;
 
@@ -619,8 +664,10 @@ namespace p2sr::cm {
 			break;
 		case partner_ready_t::waiting:
 			m_practice_demo = demo;
+
 			if( !waited )
 				notice( "Reading this player's demo to see which robot they were" );
+
 			break;
 		default:
 			notice( "Couldn't tell which robot this player was" );
@@ -634,19 +681,25 @@ namespace p2sr::cm {
 	void CmFinishScreen::on_frame( void* context, const frame_event_t& event ) {
 		auto*                   screen  = static_cast< CmFinishScreen* >( context );
 		const finish_actions_t& actions = screen->m_sources.m_actions;
+
 		if( !map_started( event ) ) {
 			screen->m_holding = false;
 			screen->close( );
+
 			return;
 		}
+
 		screen->refresh_boards( );
+
 		// the pictures that arrived show with the next rows the list binds,
 		// or once it settles.
 		screen->m_avatars.tick( event.m_frame_time );
+
 		if( screen->m_avatars.take_arrivals( ) ) {
 			screen->show_avatars( );
 			screen->publish_rows( );
 		}
+
 		if( !screen->m_holding || !actions.m_paused )
 			return;
 
@@ -671,27 +724,33 @@ namespace p2sr::cm {
 		const bool new_map = in_map && screen->m_left;
 		screen->m_at_menu  = at_menu;
 		screen->m_left     = screen->m_left || !in_map;
+
 		if( !ready && !new_map )
 			return;
 
 		screen->m_leaving = false;
 		screen->m_sources.m_events->remove_listener< frame_event_t >( &on_leaving, context );
 		const finish_actions_t& actions = screen->m_sources.m_actions;
+
 		if( !ready )
 			return;
+
 		const std::int32_t next = screen->m_after_leave;
 		if( next >= 0 && static_cast< std::size_t >( next ) < cm_map_count ) {
 			if( !actions.m_next || !actions.m_next( actions.m_context, cm_maps[ next ].m_file ) )
 				screen->notice( "The next chamber couldn't start" );
-		} else if( next == watch_after_leave ) {
+		}
+		else if( next == watch_after_leave ) {
 			char title[ 128 ];
 			std::snprintf( title, sizeof( title ), "%s \xC2\xB7 this run \xC2\xB7 %s", screen->m_view.m_name,
 			               screen->m_view.m_time );
+
 			if( actions.m_watch && actions.m_watch( actions.m_context, title ) )
 				screen->m_watch_list = screen->m_chamber_list;
 			else
 				screen->notice( "The demo couldn't play" );
-		} else if( next == board_practice_after_leave ) {
+		}
+		else if( next == board_practice_after_leave ) {
 			// the chamber list this screen goes back to stays its own.
 			const cm_actions_t&  browser = screen->m_sources.m_browser;
 			const chamber_list_t list    = screen->m_chamber_list;
@@ -699,9 +758,11 @@ namespace p2sr::cm {
 			                     browser.m_practice_partner( browser.m_context, cm_maps[ screen->m_watch_map ].m_file,
 			                                                 screen->m_watch_demo );
 			screen->m_chamber_list = list;
+
 			if( !started )
 				screen->notice( "The chamber couldn't start with this partner" );
-		} else if( next == board_watch_after_leave ) {
+		}
+		else if( next == board_watch_after_leave ) {
 			const char* map    = cm_maps[ screen->m_watch_map ].m_file;
 			const bool  played = actions.m_watch_board( actions.m_context, map, screen->m_watch_demo );
 			if( played )

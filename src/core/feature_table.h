@@ -154,6 +154,7 @@ namespace p2sr {
 		const char*     m_help;
 		run_status_t    m_run_status;
 		feature_group_t m_group;
+
 		// the lowest non-zero value Run mode allows: a rate row set
 		// between 1 and this is off in Run mode, as if it were 0. 0 for rows
 		// with no such limit.
@@ -400,8 +401,10 @@ namespace p2sr {
 
 	inline feature_values_t default_features( ) noexcept {
 		feature_values_t values{ };
+
 		for( std::size_t index = 0; index < feature_count; ++index )
 			values[ index ] = feature_table[ index ].m_default;
+
 		return values;
 	}
 
@@ -411,6 +414,7 @@ namespace p2sr {
 	inline bool feature_active( feature_t which, int value, bool available, run_mode_t mode ) noexcept {
 		if( !value || !available )
 			return false;
+
 		if( mode == run_mode_t::practice )
 			return true;
 
@@ -423,6 +427,7 @@ namespace p2sr {
 	inline run_status_t strictest_run_status( const feature_values_t& values, const feature_flags_t& available,
 	                                          run_mode_t mode ) noexcept {
 		run_status_t strictest = run_status_t::allowed;
+
 		for( std::size_t index = 0; index < feature_count; ++index ) {
 			const auto which = static_cast< feature_t >( index );
 			if( feature_active( which, values[ index ], available[ index ], mode ) &&

@@ -65,15 +65,19 @@ namespace p2sr {
 
 				for( std::size_t index = 0; index < count; ++index )
 					store( data + offset, bytes, &decoded[ ( written + index ) * 4 ] );
+
 				offset += bytes;
-			} else {
+			}
+			else {
 				if( size - offset < bytes * count )
 					return false;
 
 				for( std::size_t index = 0; index < count; ++index )
 					store( data + offset + index * bytes, bytes, &decoded[ ( written + index ) * 4 ] );
+
 				offset += bytes * count;
 			}
+
 			written += count;
 		}
 
@@ -82,6 +86,7 @@ namespace p2sr {
 
 	bool decode_tga( const std::uint8_t* data, std::size_t size, image_t& out ) {
 		out = { };
+
 		if( !data || size < header_size )
 			return false;
 
@@ -98,19 +103,23 @@ namespace p2sr {
 		const bool rle = header.m_image_type == 10;
 		if( ( header.m_image_type != 2 && !rle ) || header.m_colour_map_type != 0 )
 			return false;
+
 		if( header.m_bits_per_pixel != 24 && header.m_bits_per_pixel != 32 )
 			return false;
+
 		if( header.m_width == 0 || header.m_height == 0 || header.m_width > max_image_side ||
 		    header.m_height > max_image_side )
 			return false;
 
 		const std::size_t bytes  = header.m_bits_per_pixel / 8u;
 		const std::size_t pixels = static_cast< std::size_t >( header.m_width ) * header.m_height;
+
 		const std::size_t offset = header_size + header.m_id_length;
 		if( offset > size )
 			return false;
 
 		std::vector< std::uint8_t > decoded( pixels * 4 );
+
 		if( !read_pixels( data + offset, size - offset, bytes, rle, decoded ) )
 			return false;
 
@@ -121,10 +130,12 @@ namespace p2sr {
 		out.m_width                 = header.m_width;
 		out.m_height                = header.m_height;
 		out.m_pixels.resize( decoded.size( ) );
+
 		for( std::size_t y = 0; y < header.m_height; ++y ) {
 			const std::size_t source = top_first ? y : header.m_height - 1 - y;
 			std::memcpy( &out.m_pixels[ y * row ], &decoded[ source * row ], row );
 		}
+
 		premultiply_alpha( out.m_pixels.data( ), pixels );
 
 		return true;
@@ -134,6 +145,7 @@ namespace p2sr {
 		for( std::size_t index = 0; index < pixels; ++index ) {
 			std::uint8_t*      pixel = rgba + index * 4;
 			const unsigned int alpha = pixel[ 3 ];
+
 			for( int channel = 0; channel < 3; ++channel )
 				pixel[ channel ] = static_cast< std::uint8_t >( ( pixel[ channel ] * alpha + 127u ) / 255u );
 		}

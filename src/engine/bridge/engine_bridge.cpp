@@ -40,6 +40,7 @@ namespace p2sr {
 		float normalised_move( float move, const con_var_t* speed ) noexcept {
 			const float maximum = speed && speed->value_float( ) > 0.0f ? speed->value_float( ) : default_move_speed;
 			const float value   = move / maximum;
+
 			return value > 1.0f ? 1.0f : value < -1.0f ? -1.0f : value;
 		}
 	}
@@ -70,6 +71,7 @@ namespace p2sr {
 	bool EngineBridge::install( Events& events, game_state_t& state, status_fn_t status, void* status_context ) {
 		if( m_installed )
 			return true;
+
 		if( m_instance )
 			return false;
 
@@ -81,9 +83,11 @@ namespace p2sr {
 		m_problem_count.store( 0, std::memory_order_relaxed );
 		m_hooks_removed     = false;
 		m_game_thread_ready = false;
+
 		for( std::size_t index = 0; index < event_count; ++index ) {
 			m_hooked[ index ]       = false;
 			m_guest_source[ index ] = false;
+
 			if( static_cast< event_t >( index ) != event_t::mode_changed )
 				events.set_available( static_cast< event_t >( index ), false );
 		}
@@ -96,8 +100,10 @@ namespace p2sr {
 		} catch( ... ) {
 			m_instance = nullptr;
 			set_state( bridge_state_t::off );
+
 			return false;
 		}
+
 		m_installed = true;
 
 		return true;
@@ -108,6 +114,7 @@ namespace p2sr {
 			return;
 
 		m_stop.store( true, std::memory_order_relaxed );
+
 		if( m_watcher.joinable( ) )
 			m_watcher.join( );
 
@@ -123,8 +130,10 @@ namespace p2sr {
 		}
 
 		m_steam_user.disconnect( );
+
 		if( m_instance == this )
 			m_instance = nullptr;
+
 		set_state( bridge_state_t::off );
 		m_installed = false;
 	}
@@ -150,12 +159,14 @@ namespace p2sr {
 		std::snprintf( line, sizeof( line ), "[p2sr]   engine bridge  %s", bridge_state_text( state( ) ) );
 		print( context, line );
 		print_coop_status( print, context );
+
 		if( m_scene_depth.installed( ) ) {
 			std::snprintf( line, sizeof( line ),
 			               "[p2sr]   world overlay  against the scene's depth (%u frames drawn so, %u whole)",
 			               m_scene_depth.drawn( ), m_scene_depth.whole( ) );
 			print( context, line );
 		}
+
 		if( const std::uint64_t steam_id = local_steam_id( ) ) {
 			std::snprintf( line, sizeof( line ), "[p2sr]   steam id       %llu",
 			               static_cast< unsigned long long >( steam_id ) );
@@ -167,14 +178,17 @@ namespace p2sr {
 			std::size_t used =
 			    static_cast< std::size_t >( std::snprintf( line, sizeof( line ), "[p2sr]   events off    " ) );
 			bool any{ };
+
 			for( std::size_t index = 0; index < event_count && used < sizeof( line ); ++index ) {
 				const auto event = static_cast< event_t >( index );
 				if( event == event_t::mode_changed || m_events->available( event ) )
 					continue;
+
 				used += static_cast< std::size_t >(
 				    std::snprintf( line + used, sizeof( line ) - used, "%s%s", any ? ", " : "", event_name( event ) ) );
 				any = true;
 			}
+
 			if( any )
 				print( context, line );
 		}
@@ -192,6 +206,7 @@ namespace p2sr {
 		if( !m_signatures->client_module || !m_signatures->engine_module ) {
 			add_problem( "engine bridge: no module names for this OS; every game event is off" );
 			set_state( bridge_state_t::unsupported );
+
 			return;
 		}
 
@@ -200,6 +215,7 @@ namespace p2sr {
 			if( std::chrono::steady_clock::now( ) - start > std::chrono::milliseconds{ give_up_after_ms } ) {
 				add_problem( "engine bridge: the client module never loaded; every game event is off" );
 				set_state( bridge_state_t::failed );
+
 				return;
 			}
 
@@ -216,10 +232,12 @@ namespace p2sr {
 			void** slot = base_client->FrameStageNotifySlot( );
 			m_original_frame_stage_notify.store( reinterpret_cast< frame_stage_notify_fn_t >( *slot ),
 			                                     std::memory_order_release );
+
 			if( !m_frame_stage_notify.install( slot, reinterpret_cast< void* >( &FrameStageNotify ) ) ) {
 				add_problem(
 				    "engine bridge: the client's FrameStageNotify couldn't be hooked; every game event is off" );
 				set_state( bridge_state_t::failed );
+
 				return;
 			}
 
@@ -239,10 +257,12 @@ namespace p2sr {
 		if( m_engine_client && m_engine_client->IsConnected( ) ) {
 			if( !m_challenge_start.queue( map ) )
 				return false;
+
 			if( !run_command( "disconnect" ) ) {
 				m_challenge_start.clear( );
 				return false;
 			}
+
 			return true;
 		}
 
@@ -265,6 +285,7 @@ namespace p2sr {
 	std::uint64_t EngineBridge::local_steam_id( ) const noexcept {
 		if( m_hooks_removed )
 			return 0;
+
 		// Steam's answer first; the local player's info, which only exists in
 		// a map, when Steam has none.
 		return m_steam_user.steam_id_or(
@@ -272,10 +293,12 @@ namespace p2sr {
 			    sdk::IVEngineClient* engine_client = static_cast< const EngineBridge* >( context )->m_engine_client;
 			    if( !engine_client )
 				    return 0;
+
 			    alignas( 8 ) std::uint8_t info[ player_info_size ]{ };
 			    const int                 local = engine_client->GetLocalPlayer( );
 			    if( local <= 0 || !engine_client->GetPlayerInfo( local, info ) )
 				    return 0;
+
 			    return steam_id_from_player_info( info );
 		    },
 		    this );
@@ -302,6 +325,7 @@ namespace p2sr {
 			if( auto* sfx = static_cast< std::uint8_t* >( m_find_sound( file ) ) )
 				sfx[ m_signatures->sfx_flags ] |= m_signatures->sfx_ui_sound;
 		}
+
 		sound->EmitAmbientSound( file, volume );
 		return true;
 	}
@@ -321,12 +345,15 @@ namespace p2sr {
 	std::size_t EngineBridge::release_buttons( bool unkept_only ) {
 		std::size_t released{ };
 		char        line[ 32 ];
+
 		for( std::size_t index = 0; index < held_button_count; ++index ) {
 			if( unkept_only && m_held_input.kept( index ) )
 				continue;
+
 			std::snprintf( line, sizeof( line ), "-%s", held_buttons[ index ] );
 			released += run_command( line ) ? 1 : 0;
 		}
+
 		return released;
 	}
 
@@ -343,13 +370,16 @@ namespace p2sr {
 		sdk::ICvar* cvar    = m_hooks_removed ? nullptr : m_interfaces.cvar( );
 		m_variable_listener = listener;
 		m_variable_context  = context;
+
 		if( listener && cvar && !m_variable_callback ) {
 			m_variable_thread = os::current_thread_id( );
 			cvar->InstallGlobalChangeCallback( &VariableChanged );
 			m_variable_callback = true;
-		} else if( !listener && m_variable_callback ) {
+		}
+		else if( !listener && m_variable_callback ) {
 			if( cvar )
 				cvar->RemoveGlobalChangeCallback( &VariableChanged );
+
 			m_variable_callback = false;
 		}
 	}
@@ -373,6 +403,7 @@ namespace p2sr {
 		// again before a queued command ran.
 		if( m_cheats_flagged->value_integer( ) != 0 )
 			m_engine_client->ExecuteClientCmd( "sv_cheats_flagged 0" );
+
 		return m_cheats_flagged->value_integer( ) == 0;
 	}
 
@@ -394,6 +425,7 @@ namespace p2sr {
 		// SDK 2013, engine/iserverplugin.h); no game module does.
 		const sdk::InterfaceFactory factory{
 		    reinterpret_cast< sdk::create_interface_fn_t >( os::module_export( base, "CreateInterface" ) ) };
+
 		for( const char* name :
 		     { "ISERVERPLUGINCALLBACKS003", "ISERVERPLUGINCALLBACKS002", "ISERVERPLUGINCALLBACKS001" } ) {
 			if( factory.get( name ) )
@@ -409,6 +441,7 @@ namespace p2sr {
 		    []( const os::module_info_t& module, void* context ) {
 			    auto& found = *static_cast< bool* >( context );
 			    found       = server_plugin( module.m_base );
+
 			    return !found;
 		    },
 		    &found );
@@ -419,8 +452,10 @@ namespace p2sr {
 	std::int32_t EngineBridge::current_tick( ) const noexcept {
 		if( m_server_active && m_server_globals )
 			return m_server_globals->tickcount;
+
 		if( m_client_globals && *m_client_globals )
 			return ( *m_client_globals )->tickcount;
+
 		return 0;
 	}
 
@@ -477,15 +512,19 @@ namespace p2sr {
 				                           !m_game_state->m_paused );
 				m_metrics->set_coop( m_game_state->m_coop_role != coop_role_t::none );
 			}
+
 			if( m_metrics )
 				m_metrics->record_frame( );
 
 			bool restart{ };
+
 			if( m_hooked[ static_cast< std::size_t >( event_t::level_start ) ] &&
 			    m_level.frame( connected, in_game, loading, restart ) ) {
 				const std::int32_t tick = current_tick( );
+
 				if( restart )
 					m_events->dispatch( restart_event_t{ m_level.map( ), tick } );
+
 				m_events->dispatch( level_start_event_t{ m_level.map( ), tick } );
 			}
 		}
@@ -496,6 +535,7 @@ namespace p2sr {
 		// world drawing: one branch with nothing drawn.
 		if( m_debug_draw && m_game_state->m_map[ 0 ] )
 			debug_draw_frame( );
+
 		if( m_world_draw.busy( ) && m_screen_lines )
 			draw_overlay_without_views( );
 	}
@@ -520,15 +560,17 @@ namespace p2sr {
 		m_scene_quiet             = views != m_scene_views ? 0 : ( m_scene_quiet < 2 ? m_scene_quiet + 1 : 2 );
 		m_scene_views             = views;
 
-		view_matrix_t   matrix{ };
-		float           width = 0, height = 0;
+		view_matrix_t matrix{ };
+		float         width = 0, height = 0;
+
 		screen_frame_t* frame = !m_scene_depth.installed( ) || m_scene_quiet >= 2 ? m_screen_lines->begin( ) : nullptr;
 		if( frame && view( matrix, width, height ) ) {
 			// outside the views, split screen's is the controlled robot's.
 			m_world_draw.set_slot( view_slot( m_game_state->m_splitscreen, controlled_slot( ) ) );
 			m_world_draw.frame( *frame, matrix, width, height );
 			m_screen_lines->publish( frame );
-		} else if( frame ) {
+		}
+		else if( frame ) {
 			m_screen_lines->release( frame );
 		}
 	}
@@ -545,12 +587,15 @@ namespace p2sr {
 		else
 			frame.m_refusal = m_online_guest.refuses( online, guest, m_savestates.op( ) == savestate_op_t::load,
 			                                          m_savestates.slot( ) );
+
 		if( frame.m_refusal || !guest || m_online_guest.ready( guest ) )
 			return;
 
 		const auto now = std::chrono::steady_clock::now( );
+
 		if( m_guest_wait == std::chrono::steady_clock::time_point{ } )
 			m_guest_wait = now;
+
 		if( now - m_guest_wait < wait_limit )
 			frame.m_hold = true;
 		else
@@ -572,12 +617,15 @@ namespace p2sr {
 		savestates::kept_span_t   kept{ };
 		sdk::INetChannelInfo*     guest{ };
 		const bool                online = in_map && m_role != coop_role_t::none && !m_game_state->m_splitscreen;
+
 		if( in_map ) {
 			if( online )
 				guest = m_role == coop_role_t::host && m_engine_server
 				            ? m_engine_server->GetPlayerNetInfo( guest_client )
 				            : nullptr;
+
 			wait_for_guest( online, guest, frame );
+
 			if( guest && !frame.m_refusal ) {
 				kept         = m_online_guest.kept( guest );
 				frame.m_kept = &kept;
@@ -585,12 +633,14 @@ namespace p2sr {
 		}
 
 		ServerStringTables tables;
+
 		if( guest && m_savestates.op( ) == savestate_op_t::load && m_savestates.runs( frame ) )
 			tables = m_online_guest.string_tables( );
 
 		savestate_done_t done{ };
 		if( !m_savestates.frame_start( frame, done ) )
 			return;
+
 		m_guest_wait = { };
 
 		if( done.m_ok && done.m_op == savestate_op_t::save )
@@ -600,23 +650,28 @@ namespace p2sr {
 
 		if( done.m_ok && done.m_op == savestate_op_t::save ) {
 			m_savestate_trackers[ done.m_slot ] = savestate_trackers_t{ m_level, m_cm_timer, m_run_start };
-		} else if( done.m_ok ) {
+		}
+		else if( done.m_ok ) {
 			m_level    = m_savestate_trackers[ done.m_slot ].m_level;
 			m_cm_timer = m_savestate_trackers[ done.m_slot ].m_cm_timer;
 			m_run_start.restore( m_savestate_trackers[ done.m_slot ].m_run_start );
+
 			// the load kept the held keys as they are; a button it
 			// couldn't keep is as it was at the save, so it goes up.
 			release_buttons( savestates::keeps_held_input( ) );
+
 			// the players as the last tick left them aren't there any more: a
 			// zone they stood in would fire again.
 			if( m_server_globals )
 				sample_players( m_server_globals->tickcount );
 		}
+
 		m_savestates.finish( done );
 	}
 
 	void EngineBridge::refresh_state( bool connected, bool in_game, bool loading ) {
 		game_state_t& state = *m_game_state;
+
 		if( !connected ) {
 			m_server_active = false;
 			m_server_seen   = false;
@@ -625,8 +680,9 @@ namespace p2sr {
 		// a host's server stops between levels, its connection doesn't: the
 		// role holds until the client disconnects.
 		const std::int32_t max_clients = connected ? m_engine_client->GetMaxClients( ) : 1;
-		const coop_role_t  role        = max_clients > 1 ? ( m_server_seen ? coop_role_t::host : coop_role_t::guest )
-		                                                 : coop_role_t::none;
+
+		const coop_role_t role = max_clients > 1 ? ( m_server_seen ? coop_role_t::host : coop_role_t::guest )
+		                                         : coop_role_t::none;
 		if( role != m_role ) {
 			m_role = role;
 			update_availability( );
@@ -646,12 +702,14 @@ namespace p2sr {
 		// command it ran stays down.
 		if( m_playing_demo && !state.m_demo_playback )
 			release_held_buttons( );
+
 		m_playing_demo = state.m_demo_playback;
 
 		if( m_server_active && m_server_globals ) {
 			state.m_tick              = m_server_globals->tickcount;
 			state.m_interval_per_tick = m_server_globals->interval_per_tick;
-		} else if( m_client_globals && *m_client_globals ) {
+		}
+		else if( m_client_globals && *m_client_globals ) {
 			state.m_tick              = ( *m_client_globals )->tickcount;
 			state.m_interval_per_tick = ( *m_client_globals )->interval_per_tick;
 		}
@@ -663,7 +721,8 @@ namespace p2sr {
 		if( in_game && ( m_client_view_slot >= 0 || ( role == coop_role_t::guest && !m_server_active ) ) ) {
 			client_players( m_client_view_slot, state.m_player, state.m_partner );
 			m_buttons_seen[ 0 ] = m_buttons_seen[ 1 ] = 0;
-		} else if( m_server_active ) {
+		}
+		else if( m_server_active ) {
 			const std::int32_t local = state.m_splitscreen ? controlled_slot( ) : 0;
 			state.m_player           = m_server_players[ local ];
 			state.m_partner          = max_clients > 1 ? m_server_players[ 1 - local ] : player_state_t{ };
@@ -671,10 +730,13 @@ namespace p2sr {
 			// what every command since the last snapshot held, so a press in
 			// one command (a scroll-wheel jump) is never lost between frames.
 			state.m_player.m_buttons_seen = state.m_player.m_buttons | m_buttons_seen[ local ];
+
 			if( max_clients > 1 )
 				state.m_partner.m_buttons_seen = state.m_partner.m_buttons | m_buttons_seen[ 1 - local ];
+
 			m_buttons_seen[ 0 ] = m_buttons_seen[ 1 ] = 0;
-		} else {
+		}
+		else {
 			state.m_player  = player_state_t{ };
 			state.m_partner = player_state_t{ };
 		}
@@ -683,6 +745,7 @@ namespace p2sr {
 	void EngineBridge::on_game_frame( ) {
 		m_server_active = true;
 		m_server_seen   = true;
+
 		if( !m_level.loaded( ) )
 			return;
 
@@ -691,8 +754,10 @@ namespace p2sr {
 		const std::int32_t tick = m_server_globals->tickcount;
 		if( void* rules = m_run_start.due( tick ) )
 			m_original_coop_start.load( std::memory_order_acquire )( rules );
+
 		hurry( m_run_start.hurries( tick ) );
 		sample_players( tick );
+
 		if( m_hooked[ static_cast< std::size_t >( event_t::cm_timer_start ) ] && !m_run_start.waits( ) )
 			apply_cm_timer(
 			    m_cm_timer.sample( challenge_mode( ), seconds_taken( ), tick, m_server_globals->interval_per_tick ) );
@@ -729,6 +794,7 @@ namespace p2sr {
 			const bool alive = entity->m_lifeState( ) == 0;
 			if( alive && !m_alive[ number ] )
 				m_events->dispatch( player_spawn_event_t{ number, tick } );
+
 			m_alive[ number ] = alive;
 
 			sample_crouch_fly( number, entity, tick );
@@ -748,6 +814,7 @@ namespace p2sr {
 				known = false;
 				m_events->set_available( event_t::crouch_fly, false );
 				add_problem( "engine bridge: the player's funnel fields weren't found; crouch_fly is off" );
+
 				return;
 			}
 		}
@@ -760,6 +827,7 @@ namespace p2sr {
 	void EngineBridge::apply_cm_timer( const cm_timer_change_t& change ) {
 		if( change.m_stopped )
 			m_events->dispatch( cm_timer_stop_event_t{ change.m_stop_tick, change.m_ticks, change.m_finished } );
+
 		if( change.m_started )
 			m_events->dispatch( cm_timer_start_event_t{ change.m_start_tick } );
 	}
@@ -769,8 +837,10 @@ namespace p2sr {
 		if( bridge && !bridge->m_hooks_removed ) {
 			if( !bridge->m_game_thread_ready )
 				bridge->install_game_thread( );
+
 			if( stage == frame_start && bridge->m_hooked[ static_cast< std::size_t >( event_t::frame ) ] )
 				bridge->on_frame( );
+
 			// the frame trace's render stages: one relaxed load while it isn't recording.
 			else if( stage == frame_render_start && bridge->m_metrics )
 				bridge->m_metrics->record_render_start( );
@@ -812,11 +882,13 @@ namespace p2sr {
 			bridge->m_buttons_seen[ 0 ] = bridge->m_buttons_seen[ 1 ] = 0;
 			bridge->reset_guest( );
 			std::memcpy( bridge->m_game_state->m_map, bridge->m_level.map( ), sizeof( bridge->m_game_state->m_map ) );
+
 			// the frames refresh it only once the load is done: map_loaded's
 			// listeners (a challenge mode snap arming) see this load's.
 			bridge->m_game_state->m_challenge_mode = bridge->challenge_mode( );
 			bridge->m_events->dispatch( map_loaded_event_t{ bridge->m_level.map( ) } );
 		}
+
 		// a reload of the same map (a death, a restart) keeps its savestates.
 		bridge->m_savestates.map_loaded( bridge->m_engine_client->GetLevelNameShort( ) );
 	}
@@ -833,8 +905,10 @@ namespace p2sr {
 			bridge->m_level.level_shutdown( );
 			bridge->m_events->dispatch( level_end_event_t{ map, tick } );
 		}
+
 		if( bridge && !bridge->m_hooks_removed )
 			bridge->m_savestates.level_shutdown( );
+
 		if( bridge ) {
 			bridge->m_online_guest.level_shutdown( );
 			bridge->m_guest_wait          = { };
@@ -899,6 +973,7 @@ namespace p2sr {
 	                                                          const sdk::variant_t* value, int output ) {
 		if( value )
 			report_input( self, input, *value );
+
 		return m_original_accept_input_pointer.load( std::memory_order_acquire )( self, input, activator, caller, value,
 		                                                                          output );
 	}
@@ -928,15 +1003,19 @@ namespace p2sr {
 	void EngineBridge::hurry( bool on ) noexcept {
 		if( on == m_hurries || !m_timescale )
 			return;
+
 		constexpr float hurried_speed{ 10.0f };
 		con_var_t*      value = m_timescale->m_parent ? m_timescale->m_parent : m_timescale;
+
 		if( on )
 			m_unhurried_speed = value->m_float;
+
 		// one set meanwhile stays.
 		if( on || value->m_float == hurried_speed ) {
 			value->m_float   = on ? hurried_speed : m_unhurried_speed;
 			value->m_integer = static_cast< int >( value->m_float );
 		}
+
 		m_hurries = on;
 	}
 
@@ -944,6 +1023,7 @@ namespace p2sr {
 		EngineBridge* bridge = m_instance;
 		if( bridge && !bridge->m_hooks_removed && bridge->m_run_start.keep( self, bridge->current_tick( ) ) )
 			return;
+
 		m_original_coop_start.load( std::memory_order_acquire )( self );
 	}
 
@@ -955,6 +1035,7 @@ namespace p2sr {
 		const bool    watch  = bridge && !bridge->m_hooks_removed &&
 		                   bridge->m_events->listener_count( event_t::portal_placed );
 		std::int32_t before[ 2 ]{ };
+
 		if( watch ) {
 			for( std::int32_t number = 0; number < 2; ++number ) {
 				sdk::CBasePlayer* player = bridge->player_entity( number );
@@ -997,6 +1078,7 @@ namespace p2sr {
 				const command_source_t& source = bridge->m_command_sources[ number ];
 				if( source.m_source )
 					replace_commands( commands, total, source.m_source, source.m_context );
+
 				bridge->m_buttons_seen[ number ] |= batch_buttons( commands, count, total, dropped, paused );
 			}
 		}
@@ -1015,9 +1097,11 @@ namespace p2sr {
 		EngineBridge* bridge = m_instance;
 		std::int32_t  player = -1;
 		bool          sad_horn{ };
+
 		if( bridge && !bridge->m_hooks_removed ) {
 			player   = bridge->player_number( other );
 			sad_horn = bridge->m_sad_horn.known( ) && bridge->m_sad_horn.of( self ) != 0;
+
 			if( player >= 0 && !bridge->m_flags_touched[ player ] ) {
 				bridge->m_flags_touched[ player ] = true;
 				bridge->m_events->dispatch( cm_flags_event_t{ player, bridge->current_tick( ) } );
@@ -1028,6 +1112,7 @@ namespace p2sr {
 
 		const bool coop_end = player >= 0 && bridge && bridge->m_role != coop_role_t::none &&
 		                      bridge->m_flags_touched[ 0 ] && bridge->m_flags_touched[ 1 ];
+
 		const bool solo_end = player == 0 && bridge && bridge->m_role == coop_role_t::none;
 		if( bridge && m_instance == bridge && ( solo_end || coop_end ) && !sad_horn && bridge->challenge_mode( ) &&
 		    bridge->m_hooked[ static_cast< std::size_t >( event_t::cm_timer_stop ) ] ) {
@@ -1061,6 +1146,7 @@ namespace p2sr {
 	const char* EngineBridge::key_binding( std::int32_t code ) const noexcept {
 		if( !m_engine_client || m_hooks_removed || code < 0 || code >= sdk::IVEngineClient::button_code_count )
 			return nullptr;
+
 		return m_engine_client->Key_BindingForKey( code );
 	}
 
@@ -1072,6 +1158,7 @@ namespace p2sr {
 	                               bool& borderless ) const noexcept {
 		if( !m_material_system || m_hooks_removed )
 			return false;
+
 		const sdk::MaterialSystemConfig* config = m_material_system->GetCurrentConfigForVideoCard( );
 		return config && video_mode_from_config( *config, width, height, windowed, borderless );
 	}

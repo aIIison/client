@@ -40,6 +40,7 @@ namespace p2sr::boot {
 		const std::string path     = folder + "/" + manifest_name;
 		const std::string manifest = vulkan_layer_manifest( library );
 		std::string       current;
+
 		if( ( !read_file( path, current ) || current != manifest ) && !write_file( path, manifest ) ) {
 			problem = "the client's Vulkan layer manifest couldn't be written to " + folder;
 			return false;
@@ -47,6 +48,7 @@ namespace p2sr::boot {
 
 		os::add_environment_list( "VK_ADD_LAYER_PATH", folder );
 		os::add_environment_list( "VK_INSTANCE_LAYERS", VulkanLayer::layer_name );
+
 		return true;
 	}
 }

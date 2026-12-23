@@ -24,6 +24,7 @@ namespace p2sr {
 		// changes closer together than this show only the last one, so
 		// scrolling through a list loads only the picture it stops at.
 		static constexpr float settle_seconds{ 0.15f };
+
 		// how long the main menu shows each picture before the next.
 		static constexpr float slide_seconds{ 10.0f };
 

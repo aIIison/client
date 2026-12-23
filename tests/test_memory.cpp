@@ -21,6 +21,7 @@ namespace p2sr::tests {
 		P2SR_NOINLINE void original( ) {
 			hook_marker = 1;
 		}
+
 		P2SR_NOINLINE void replacement( ) {
 			hook_marker = 2;
 		}
@@ -28,14 +29,19 @@ namespace p2sr::tests {
 		bool test_hook_chain( ) {
 			void*   table[ 1 ] = { reinterpret_cast< void* >( &original ) };
 			VmtHook hook;
+
 			if( !hook.install( &table[ 0 ], reinterpret_cast< void* >( &replacement ) ) )
 				return false;
+
 			if( table[ 0 ] != reinterpret_cast< void* >( &replacement ) ||
 			    hook.previous( ) != reinterpret_cast< void* >( &original ) )
 				return false;
+
 			table[ 0 ] = reinterpret_cast< void* >( &original );  // simulate a later owner replacing our method.
+
 			if( hook.remove( ) )
 				return false;  // must not overwrite the later owner.
+
 			return table[ 0 ] == reinterpret_cast< void* >( &original );
 		}
 
@@ -47,6 +53,7 @@ namespace p2sr::tests {
 
 			const Address address( frame );
 			const Stack   stack( address );
+
 			return address.add( sizeof( std::uintptr_t ) ).to< std::uintptr_t >( ) == frame[ 1 ] &&
 			       stack.ReturnAddress( ).as< void* >( ) == reinterpret_cast< void* >( &original ) &&
 			       stack.arg( 0 ).to< std::uintptr_t >( ) == frame[ 2 ] &&
@@ -56,12 +63,15 @@ namespace p2sr::tests {
 		bool test_relative_call_encoding( ) {
 			std::uint8_t  instruction[ 5 ]{ };
 			const Address call( instruction );
-			const auto    encoded = x86::relative_call( call, call.add( 0x105 ) );
+
+			const auto encoded = x86::relative_call( call, call.add( 0x105 ) );
 			if( encoded.size( ) != 5 || encoded[ 0 ] != 0xe8 )
 				return false;
+
 			std::int32_t displacement = 0;
 			std::memcpy( &displacement, encoded.data( ) + 1, sizeof( displacement ) );
 			std::memcpy( instruction, encoded.data( ), encoded.size( ) );
+
 			if( displacement != 0x100 || call.call_target( ) != call.add( 0x105 ) )
 				return false;
 
@@ -70,9 +80,12 @@ namespace p2sr::tests {
 			const auto   far = x86::relative_call( Address{ std::uintptr_t{ 0xf7000000u } },
 			                                       Address{ std::uintptr_t{ 0x56000000u } } );
 			std::int32_t wrapped{ };
+
 			if( far.size( ) != 5 )
 				return false;
+
 			std::memcpy( &wrapped, far.data( ) + 1, sizeof( wrapped ) );
+
 			if( static_cast< std::uint32_t >( wrapped ) != 0x5efffffbu )
 				return false;
 
@@ -102,6 +115,7 @@ namespace p2sr::tests {
 			section.m_characteristics = image::pe_section_read | image::pe_section_execute;
 			std::memcpy( image.data( ) + dos->m_nt_headers + sizeof( image::pe_nt_headers_t ), &section,
 			             sizeof( section ) );
+
 			return image;
 		}
 
@@ -130,6 +144,7 @@ namespace p2sr::tests {
 			segments[ 2 ].m_memory_size     = 128;
 			segments[ 2 ].m_flags           = image::elf_read | image::elf_write;
 			std::memcpy( image.data( ) + header.m_program_headers, segments, sizeof( segments ) );
+
 			return image;
 		}
 
@@ -147,6 +162,7 @@ namespace p2sr::tests {
 
 			const std::uint8_t unique_bytes[]{ 0xde, 0xad, 0x11, 0xef };
 			std::memcpy( image.data( ) + 256, unique_bytes, sizeof( unique_bytes ) );
+
 			const Address base{ image.data( ) };
 			if( pattern::find_unique( base, "DE AD ? EF" ) != base.add( 256 ) )
 				return false;
@@ -166,10 +182,12 @@ namespace p2sr::tests {
 
 			const std::uint8_t unique_bytes[]{ 0xde, 0xad, 0x11, 0xef };
 			std::memcpy( image.data( ) + 300, unique_bytes, sizeof( unique_bytes ) );
+
 			if( pattern::find_unique( base, "DE AD ? EF" ) )
 				return false;  // the gap isn't mapped in a real image.
 
 			std::memcpy( image.data( ) + 200, unique_bytes, sizeof( unique_bytes ) );
+
 			if( pattern::find_unique( base, "DE AD ? EF" ) != base.add( 200 ) )
 				return false;
 
@@ -216,6 +234,7 @@ namespace p2sr::tests {
 			const auto put = [ & ]( std::size_t at, const void* data, std::size_t size ) {
 				std::memcpy( pe.data( ) + at, data, size );
 			};
+
 			const std::uint32_t directory = 0x200;
 			put( reinterpret_cast< std::uint8_t* >( &nt->m_optional ) - pe.data( ) + image::pe_import_directory,
 			     &directory, sizeof( directory ) );
@@ -255,15 +274,18 @@ namespace p2sr::tests {
 
 				    state.m_size  = module.m_size;
 				    state.m_found = true;
+
 				    return false;
 			    },
 			    &context );
+
 			if( !context.m_found || context.m_size != self.size( ) )
 				return false;
 
 			// the code of this test sits in exactly one executable section.
 			const image::sections_t sections = self.sections( );
 			std::size_t             holding{ };
+
 			for( std::size_t index = 0; index < sections.m_count; ++index ) {
 				const image::section_t& section = sections.m_sections[ index ];
 				const auto              address = reinterpret_cast< std::uintptr_t >( &test_module_self );
@@ -271,6 +293,7 @@ namespace p2sr::tests {
 				    address - section.m_base.as< std::uintptr_t >( ) < section.m_size )
 					holding += os::executable( section.m_protection ) ? 1 : 100;
 			}
+
 			if( holding != 1 )
 				return false;
 
@@ -285,6 +308,7 @@ namespace p2sr::tests {
 			    static_cast< unsigned char* >( os::allocate_pages( 64, os::protection_t::read_write_execute ) );
 			if( !memory )
 				return false;
+
 			const std::vector< std::uint8_t > expected{ 0xff, 0x15, 1, 2, 3, 4 };
 			std::memcpy( memory, expected.data( ), expected.size( ) );
 			CallSitePatch patch;
@@ -292,6 +316,7 @@ namespace p2sr::tests {
 			const bool    encoded   = installed && memory[ 0 ] == 0xe8 && memory[ 5 ] == 0x90;
 			const bool    removed   = patch.remove( ) && std::memcmp( memory, expected.data( ), expected.size( ) ) == 0;
 			os::free_pages( memory, 64 );
+
 			return installed && encoded && removed;
 		}
 
@@ -300,6 +325,7 @@ namespace p2sr::tests {
 			    static_cast< unsigned char* >( os::allocate_pages( 64, os::protection_t::read_write_execute ) );
 			if( !memory )
 				return false;
+
 			const std::vector< std::uint8_t > expected{ 0xff, 0x15, 1, 2, 3, 4 };
 			const std::uint8_t                later_owner[]{ 0xe9, 5, 6, 7, 8, 0x90 };
 			std::memcpy( memory, expected.data( ), expected.size( ) );
@@ -310,6 +336,7 @@ namespace p2sr::tests {
 			std::memcpy( memory, later_owner, sizeof( later_owner ) );
 			const bool preserved = !patch.remove( ) && std::memcmp( memory, later_owner, sizeof( later_owner ) ) == 0;
 			os::free_pages( memory, 64 );
+
 			return installed && preserved;
 		}
 
@@ -319,6 +346,7 @@ namespace p2sr::tests {
 			auto* memory = static_cast< unsigned char* >( os::allocate_pages( page, os::protection_t::read_write ) );
 			if( !memory )
 				return false;
+
 			const std::vector< std::uint8_t > expected{ 0x74, 0x10 };
 			const std::vector< std::uint8_t > patched{ 0xeb, 0x10 };
 			std::memcpy( memory, expected.data( ), expected.size( ) );
@@ -358,6 +386,7 @@ namespace p2sr::tests {
 			void** const ambiguous = self.unique_slot( Address{ value } );
 			g_first_slot           = 0;
 			g_second_slot          = 0;
+
 			return found == reinterpret_cast< void** >( const_cast< std::uintptr_t* >( &g_first_slot ) ) && !ambiguous;
 		}
 
@@ -368,16 +397,20 @@ namespace p2sr::tests {
 			virtual int add( int value ) {
 				return m_base + value;
 			}
+
 			virtual bool flag( bool enabled ) {
 				return enabled && m_base == 10;
 			}
+
 			virtual void size( int& width, int& height ) {
 				width  = m_base;
 				height = m_base * 2;
 			}
+
 			virtual const char* label( ) {
 				return "label";
 			}
+
 			int m_base{ 10 };
 		};
 
@@ -390,13 +423,17 @@ namespace p2sr::tests {
 			    call_virtual< int >( object, static_cast< short >( 0 ), 7 ) != 17 ||
 			    call_virtual< int >( object, static_cast< std::ptrdiff_t >( 0 ), 1 ) != 11 )
 				return false;
+
 			if( !call_virtual< bool, bool >( object, std::size_t{ 1 }, 1 ) ||
 			    call_virtual< bool, bool >( object, 1, 0 ) )
 				return false;
+
 			int width = 0, height = 0;
 			call_virtual< void, int&, int& >( object, 2, width, height );
+
 			if( width != 10 || height != 20 )
 				return false;
+
 			return std::strcmp( call_virtual< const char* >( object, 3 ), "label" ) == 0;
 		}
 

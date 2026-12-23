@@ -14,6 +14,7 @@ namespace p2sr::sdk {
 		int ArgC( ) const noexcept {
 			return m_argc;
 		}
+
 		const char* Arg( int index ) const noexcept {
 			return index >= 0 && index < m_argc && m_argv[ index ] ? m_argv[ index ] : "";
 		}

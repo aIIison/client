@@ -33,11 +33,13 @@ namespace p2sr {
 	bool HideStockMenu::install( Events& events ) {
 		if( !supported( ) )
 			return false;
+
 		remove( );
 		m_events      = &events;
 		m_unavailable = false;
 		m_frames      = 0;
 		events.add_listener< frame_event_t >( &on_frame, this );
+
 		return true;
 	}
 
@@ -46,12 +48,14 @@ namespace p2sr {
 		// gone. turning the row off (set_enabled) shows them on the next frame.
 		if( m_events )
 			m_events->remove_listeners( this );
+
 		m_events      = nullptr;
 		m_panel       = nullptr;
 		m_engine_vgui = nullptr;
 		m_connected   = false;
 		m_hiding      = false;
 		m_load_kept   = false;
+
 		for( sdk::VPANEL& panel : m_panels )
 			panel = 0;
 	}
@@ -60,6 +64,7 @@ namespace p2sr {
 		const game::engine_signatures_t& names = game::portal2_engine_signatures( );
 		m_panel                                = frontend::find_interface< sdk::IPanel >( names.vgui_module );
 		m_engine_vgui                          = frontend::find_interface< sdk::IEngineVGui >( names.engine_module );
+
 		return m_panel && m_engine_vgui;
 	}
 
@@ -80,10 +85,12 @@ namespace p2sr {
 			const sdk::VPANEL panel = stack[ top ];
 			const int         depth = depths[ top ];
 			const char*       name  = m_panel->GetName( panel );
+
 			for( std::size_t index = 0; index < panel_count; ++index ) {
 				if( !m_panels[ index ] && name && std::strcmp( name, panel_names[ index ] ) == 0 )
 					m_panels[ index ] = panel;
 			}
+
 			if( depth >= max_depth )
 				continue;
 
@@ -101,12 +108,14 @@ namespace p2sr {
 			if( !panel )
 				return false;
 		}
+
 		return true;
 	}
 
 	void HideStockMenu::show( bool visible ) noexcept {
 		if( !m_connected )
 			return;
+
 		for( const sdk::VPANEL panel : m_panels ) {
 			// the stock code shows its windows again as it opens them, so this checks every frame.
 			if( panel && m_panel->IsVisible( panel ) != visible )
@@ -122,6 +131,7 @@ namespace p2sr {
 		// stay as they are. hiding them at the start of a load in a map
 		// stalls the game in that load's first repaint.
 		m_load_kept = client_screen;
+
 		if( !client_screen && m_hiding ) {
 			// frames don't run during the load, so this is the only chance
 			// to show the stock loading screen.
@@ -143,18 +153,22 @@ namespace p2sr {
 				trim->show( true );
 				trim->m_hiding = false;
 			}
+
 			return;
 		}
 
 		if( !trim->m_connected ) {
 			trim->m_connected   = trim->connect( );
 			trim->m_unavailable = !trim->m_connected;
+
 			if( !trim->m_connected )
 				return;
 		}
+
 		if( !trim->m_panels[ 0 ] || !trim->m_panels[ panel_count - 1 ] ) {
 			if( trim->m_frames++ % find_interval_frames != 0 || !trim->find_panels( ) )
 				return;
+
 			console_detail( "[p2sr] hide_stock_menu: found the stock front end\n" );
 		}
 

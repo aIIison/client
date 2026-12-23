@@ -31,14 +31,17 @@ namespace p2sr::speedrun {
 		// then the answer as it came.
 		bool read_cache( const std::string& path, std::string& body, std::int64_t& fetched_at ) {
 			std::string text;
+
 			if( !read_file( path, text, max_body + 32 ) )
 				return false;
 
 			const std::size_t line = text.find( '\n' );
 			if( line == std::string::npos || line == 0 )
 				return false;
+
 			fetched_at = std::strtoll( text.c_str( ), nullptr, 10 );
 			body       = text.substr( line + 1 );
+
 			return fetched_at > 0;
 		}
 
@@ -54,11 +57,13 @@ namespace p2sr::speedrun {
 	bool Boards::install( const char* user_data ) {
 		if( m_installed )
 			return true;
+
 		if( !user_data || !user_data[ 0 ] )
 			return false;
 
 		if( !m_transport )
 			m_transport = system_transport;
+
 		if( !m_clock )
 			m_clock = []( void* ) { return unix_time( ); };
 
@@ -72,6 +77,7 @@ namespace p2sr::speedrun {
 			const std::lock_guard lock{ m_mutex };
 			m_stop = false;
 		}
+
 		m_cancel.store( false, std::memory_order_relaxed );
 
 		try {
@@ -93,8 +99,10 @@ namespace p2sr::speedrun {
 			m_stop = true;
 			m_jobs.clear( );
 		}
+
 		m_cancel.store( true, std::memory_order_relaxed );
 		m_wake.notify_all( );
+
 		if( m_worker.joinable( ) )
 			m_worker.join( );
 
@@ -129,10 +137,13 @@ namespace p2sr::speedrun {
 		{
 			const std::lock_guard lock{ m_mutex };
 			job.m_id = m_next_id++;
+
 			if( m_next_id == invalid_request )
 				m_next_id = 1;
+
 			m_jobs.push_back( job );
 		}
+
 		m_wake.notify_one( );
 
 		return job.m_id;
@@ -145,6 +156,7 @@ namespace p2sr::speedrun {
 
 		result = std::move( m_results.front( ) );
 		m_results.pop_front( );
+
 		return true;
 	}
 
@@ -158,6 +170,7 @@ namespace p2sr::speedrun {
 			{
 				std::unique_lock lock{ m_mutex };
 				m_wake.wait( lock, [ this ] { return m_stop || !m_jobs.empty( ); } );
+
 				if( m_stop )
 					return;
 
@@ -168,8 +181,10 @@ namespace p2sr::speedrun {
 			result_t result = process( job );
 
 			const std::lock_guard lock{ m_mutex };
+
 			if( m_stop )
 				return;
+
 			m_results.push_back( std::move( result ) );
 		}
 	}
@@ -182,12 +197,14 @@ namespace p2sr::speedrun {
 			std::unique_lock lock{ m_mutex };
 			m_wake.wait_until( lock, next,
 			                   [ this, next ] { return m_stop || std::chrono::steady_clock::now( ) >= next; } );
+
 			if( m_stop )
 				return false;
 		}
 
 		m_asked        = true;
 		m_last_request = std::chrono::steady_clock::now( );
+
 		return true;
 	}
 
@@ -208,11 +225,13 @@ namespace p2sr::speedrun {
 		std::string  cached;
 		std::int64_t cached_at{ };
 		const bool   have_cache = read_cache( path, cached, cached_at );
-		std::int64_t current    = now( );
+
+		std::int64_t current = now( );
 		if( have_cache && cached_at <= current && current - cached_at < ttl &&
 		    parse( job.m_request, cached, result ) ) {
 			result.m_status     = status_t::ok;
 			result.m_fetched_at = cached_at;
+
 			return result;
 		}
 
@@ -221,7 +240,8 @@ namespace p2sr::speedrun {
 			if( have_cache && parse( job.m_request, cached, result ) ) {
 				result.m_status     = status_t::stale;
 				result.m_fetched_at = cached_at;
-			} else {
+			}
+			else {
 				result.m_status = without;
 			}
 		};
@@ -231,6 +251,7 @@ namespace p2sr::speedrun {
 			fall_back( status_t::offline );
 			return result;
 		}
+
 		if( !wait_turn( ) ) {
 			result.m_status = status_t::cancelled;
 			return result;
@@ -260,6 +281,7 @@ namespace p2sr::speedrun {
 			write_cache( path, received.m_text, current );
 			result.m_status     = status_t::ok;
 			result.m_fetched_at = current;
+
 			return result;
 		}
 
@@ -268,6 +290,7 @@ namespace p2sr::speedrun {
 		const bool slow_down = response.m_code == too_many_requests;
 		if( slow_down )
 			m_quiet_until = current + backoff;
+
 		fall_back( answered && !slow_down ? status_t::bad_response : status_t::offline );
 		return result;
 	}
@@ -275,6 +298,7 @@ namespace p2sr::speedrun {
 	bool Boards::parse( request_t request, const std::string& body, result_t& result ) const {
 		if( request == request_t::board )
 			return parse_board( body.data( ), body.size( ), result.m_runs );
+
 		return parse_run( body.data( ), body.size( ), result.m_run );
 	}
 }

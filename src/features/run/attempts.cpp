@@ -14,6 +14,7 @@ namespace p2sr::attempts {
 		std::sort( sorted.begin( ), sorted.begin( ) + static_cast< std::ptrdiff_t >( count ) );
 
 		const std::size_t middle = count / 2;
+
 		if( count % 2 )
 			return sorted[ middle ];
 
@@ -24,6 +25,7 @@ namespace p2sr::attempts {
 	bool build_graph( const std::int32_t* ticks, std::size_t count, std::int32_t pb_ticks,
 	                  history_graph_t& graph ) noexcept {
 		graph = { };
+
 		if( !ticks || count == 0 )
 			return false;
 
@@ -36,6 +38,7 @@ namespace p2sr::attempts {
 		const std::int32_t base  = pb_ticks != no_time && pb_ticks < *fastest ? pb_ticks : *fastest;
 		const std::int32_t range = *slowest - base;
 		bool               marked{ };
+
 		for( std::size_t index = 0; index < shown; ++index ) {
 			graph_bar_t& bar = graph.m_bars[ index ];
 			bar.m_ticks      = first[ index ];
@@ -46,6 +49,7 @@ namespace p2sr::attempts {
 			bar.m_pb = !marked && bar.m_ticks == pb_ticks;
 			marked   = marked || bar.m_pb;
 		}
+
 		graph.m_count        = shown;
 		graph.m_median_ticks = median_ticks( first, shown );
 
@@ -63,6 +67,7 @@ namespace p2sr::attempts {
 
 	void count_attempt( attempt_counts_t& counts, attempt_result_t result, std::size_t segment ) noexcept {
 		++counts.m_attempts;
+
 		if( result == attempt_result_t::finished )
 			++counts.m_finished;
 		else
@@ -72,12 +77,14 @@ namespace p2sr::attempts {
 	void count_attempt( chamber_session_t& chamber, attempt_result_t result, std::int32_t ticks,
 	                    std::size_t segment ) noexcept {
 		count_attempt( chamber.m_counts, result, segment );
+
 		if( result != attempt_result_t::finished || ticks == no_time || ticks < 0 )
 			return;
 
 		chamber.m_recent[ chamber.m_timed % max_session_times ] = ticks;
 		chamber.m_total_ticks += ticks;
 		++chamber.m_timed;
+
 		if( chamber.m_best_ticks == no_time || ticks < chamber.m_best_ticks )
 			chamber.m_best_ticks = ticks;
 	}
@@ -116,8 +123,9 @@ namespace p2sr::attempts {
 		m_sources = sources;
 		m_chambers.assign( cm_map_count * 2, chamber_session_t{ } );
 
-		Events&    events = *m_sources.m_events;
-		const bool added  = events.add_listener< timer_finish_event_t >( &on_finish, this ) &&
+		Events& events = *m_sources.m_events;
+
+		const bool added = events.add_listener< timer_finish_event_t >( &on_finish, this ) &&
 		                   events.add_listener< timer_reset_event_t >( &on_reset, this );
 		if( !added )
 			remove( );
@@ -128,6 +136,7 @@ namespace p2sr::attempts {
 	void SessionStats::remove( ) {
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
+
 		m_sources = { };
 	}
 
@@ -163,8 +172,10 @@ namespace p2sr::attempts {
 		const std::size_t segment  = timer.split_count( );
 		const bool        practice = timer.practice( );
 		count_attempt( m_session[ practice ? 1 : 0 ], result, segment );
+
 		if( const std::size_t index = chamber_index( timer.map( ), practice ); index < m_chambers.size( ) )
 			count_attempt( m_chambers[ index ], result, ticks, segment );
+
 		++m_revision;
 	}
 }

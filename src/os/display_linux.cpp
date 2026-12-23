@@ -19,6 +19,7 @@ namespace p2sr::os {
 
 	std::size_t display_sizes( display_size_t* sizes, std::size_t capacity ) noexcept {
 		std::size_t count{ };
+
 		if( !sizes )
 			return count;
 
@@ -30,6 +31,7 @@ namespace p2sr::os {
 
 		const auto mode_count = reinterpret_cast< sdl_num_modes_fn_t >( dlsym( sdl, "SDL_GetNumDisplayModes" ) );
 		const auto mode_at    = reinterpret_cast< sdl_mode_fn_t >( dlsym( sdl, "SDL_GetDisplayMode" ) );
+
 		// display 0 is the primary one; before SDL's video starts the count is negative.
 		const int modes = mode_count && mode_at ? mode_count( 0 ) : 0;
 		for( int index = 0; index < modes; ++index ) {
@@ -38,6 +40,7 @@ namespace p2sr::os {
 			    mode.m_height >= min_display_height )
 				add_display_size( sizes, capacity, count, mode.m_width, mode.m_height );
 		}
+
 		dlclose( sdl );
 
 		return count;

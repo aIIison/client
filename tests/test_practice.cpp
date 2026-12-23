@@ -34,6 +34,7 @@ namespace p2sr::tests {
 			player.m_position = { x, y, z };
 			player.m_angles   = { 10, 20, 0 };
 			player.m_velocity = { 1, 2, 3 };
+
 			return player;
 		}
 
@@ -47,10 +48,12 @@ namespace p2sr::tests {
 			const bookmark_t* found = bookmarks.find( 1, "sp_a1_intro3" );
 			const bool        kept  = found && found->m_position.m_x == 1 && found->m_angles.m_y == 20 &&
 			                  found->m_velocity.m_z == 3;
+
 			// a bookmark belongs to its map; an empty slot has none.
 			const bool other = !bookmarks.find( 1, "sp_a1_intro4" ) && !bookmarks.find( 2, "sp_a1_intro3" );
 			bookmarks.clear( );
 			const bool cleared = !bookmarks.find( 1, "sp_a1_intro3" );
+
 			return saved && kept && other && cleared && parse_slot( "9", slot ) && slot == 9 &&
 			       !parse_slot( "0", slot ) && !parse_slot( "10", slot ) && !parse_slot( "x", slot );
 		}
@@ -59,7 +62,8 @@ namespace p2sr::tests {
 		bool test_segment_loop( ) {
 			segment_t segment{ };
 			segment.m_end = { 100, 0, 0 };
-			SegmentLoop  loop;
+			SegmentLoop loop;
+
 			std::int32_t ticks = 0;
 			if( loop.frame( { 100, 0, 0 }, 10, ticks ) )
 				return false;  // not running
@@ -81,6 +85,7 @@ namespace p2sr::tests {
 			const bool     zone   = reached_end( zoned, { 10, -10, 64 } ) && !reached_end( zoned, { 40, 0, 64 } ) &&
 			                  std::fabs( floor.m_z - 1.0f ) < 0.001f;
 			loop.stop( );
+
 			return far && same && done && again && radius && zone && !loop.running( );
 		}
 
@@ -88,6 +93,7 @@ namespace p2sr::tests {
 		bool test_restore( ) {
 			Restore restore;
 			char    commands[ Restore::max_commands ][ Restore::command_length ];
+
 			if( restore.changed( ) || restore.take_commands( commands ) != 0 )
 				return false;
 
@@ -99,6 +105,7 @@ namespace p2sr::tests {
 			                   std::strcmp( commands[ 1 ], "host_timescale 1.000" ) == 0 &&
 			                   std::strcmp( commands[ 2 ], "sv_cheats 0" ) == 0;
 			float value = 0;
+
 			return order && !restore.changed( ) && restore.take_commands( commands ) == 0 &&
 			       parse_timescale( "0.5", value ) && value == 0.5f && !parse_timescale( "0", value ) &&
 			       !parse_timescale( "11", value ) && !parse_timescale( "fast", value );
@@ -116,6 +123,7 @@ namespace p2sr::tests {
 			bool                       m_rows{ true };
 			bool                       m_splitscreen{ };
 			game_state_t               m_state{ };
+
 			// a coop guest's bookmarks (#1040): why its host can't take one,
 			// the loads it sent, and the host's moves of its guest.
 			const char*             m_host_problem{ };
@@ -127,6 +135,7 @@ namespace p2sr::tests {
 					if( line.find( text ) != std::string::npos )
 						return true;
 				}
+
 				return false;
 			}
 		};
@@ -146,20 +155,26 @@ namespace p2sr::tests {
                 static_cast< fake_engine_t* >( context )->m_commands.emplace_back( command );
                 return true;
 			};
+
 			sources.m_teleport = []( void* context, const vector_t* position, const vector_t*, const vector_t* ) {
 				static_cast< fake_engine_t* >( context )->m_teleports.push_back( position ? *position : vector_t{ } );
 				return true;
 			};
+
 			sources.m_cvar = []( void* context, const char* name, float& value ) {
 				auto& engine = *static_cast< fake_engine_t* >( context );
 				value        = std::strcmp( name, "sv_cheats" ) == 0 ? engine.m_cheats : engine.m_timescale;
+
 				return true;
 			};
+
 			sources.m_toast = []( void* context, const char* text ) {
 				static_cast< fake_engine_t* >( context )->m_toasts.emplace_back( text );
 			};
+
 			sources.m_mode = []( void* context ) { return static_cast< fake_engine_t* >( context )->m_mode; };
 			sources.m_row = []( void* context, feature_t ) { return static_cast< fake_engine_t* >( context )->m_rows; };
+
 			return sources;
 		}
 
@@ -172,6 +187,7 @@ namespace p2sr::tests {
 			copy_text( engine.m_state.m_map, sizeof( engine.m_state.m_map ), "sp_a1_intro3" );
 			engine.m_state.m_player = player_at( 5, 6, 7 );
 			Practice practice;
+
 			if( !practice.install( fake_sources( engine, events, config ) ) )
 				return false;
 
@@ -197,6 +213,7 @@ namespace p2sr::tests {
 			const bool off = engine.m_teleports.size( ) == 1 &&
 			                 engine.said( "switched off or couldn't start in this game session" );
 			practice.remove( );
+
 			return run && loaded && guest && off;
 		}
 
@@ -204,10 +221,12 @@ namespace p2sr::tests {
 		const settings::row_t* tool_row( settings::SettingsModel& model, const char* name, const Config& config ) {
 			const setting_id_t setting = config.find( name );
 			model.show_page( settings::session_page_id );
+
 			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
 				if( model.rows( )[ index ].m_id == static_cast< std::int32_t >( setting ) )
 					return &model.rows( )[ index ];
 			}
+
 			return nullptr;
 		}
 
@@ -226,9 +245,12 @@ namespace p2sr::tests {
 			sources.m_instant          = []( void* context, bool load, std::size_t slot ) {
                 static_cast< fake_engine_t* >( context )->m_commands.emplace_back(
                     ( load ? "instant load " : "instant save " ) + std::to_string( slot ) );
+
                 return true;
 			};
+
 			Practice practice;
+
 			if( !practice.install( sources ) )
 				return false;
 
@@ -238,38 +260,46 @@ namespace p2sr::tests {
 			noclip.m_act   = []( void* context, std::int32_t ) {
                 static_cast< Practice* >( context )->action( "noclip" );
 			};
+
 			settings::row_tool_t timescale{ practice::timescale_row_setting };
 			timescale.m_state = []( void* context ) { return static_cast< Practice* >( context )->timescaled( ); };
 			timescale.m_act   = []( void* context, std::int32_t ) {
                 static_cast< Practice* >( context )->action( "timescale" );
 			};
+
 			settings::row_tool_t bookmarks{
 			    practice::bookmark_slot_setting,     nullptr, nullptr, nullptr, { "save", "export" },
 			    { "Save bookmark", "Load bookmark" } };
 			bookmarks.m_act = []( void* context, std::int32_t action ) {
 				static_cast< Practice* >( context )->action( action == 0 ? "save_bookmark" : "load_bookmark" );
 			};
+
 			settings::row_tool_t savestates{
 			    practice::savestate_slot_setting,      nullptr, nullptr, nullptr, { "save", "export" },
 			    { "Save savestate", "Load savestate" } };
 			savestates.m_act = []( void* context, std::int32_t action ) {
 				static_cast< Practice* >( context )->action( action == 0 ? "save_savestate" : "load_savestate" );
 			};
+
 			settings::row_tool_t loop{ practice::loop_row_setting };
 			loop.m_state = []( void* context ) { return static_cast< Practice* >( context )->looping( ); };
 			loop.m_act   = []( void* context, std::int32_t ) {
                 static_cast< Practice* >( context )->action( "loop_splits" );
 			};
+
 			settings::row_tool_t serial{ practice::ehm_serial_setting, nullptr, nullptr, nullptr, { "check" },
 			                             { "Set slot serial" } };
 			serial.m_act = []( void* context, std::int32_t ) {
 				static_cast< Practice* >( context )->action( "slot_serial" );
 			};
+
 			bool ok = true;
+
 			for( settings::row_tool_t* tool : { &noclip, &timescale, &bookmarks, &savestates, &loop, &serial } ) {
 				tool->m_context = &practice;
 				ok              = ok && model.set_row_tool( *tool );
 			}
+
 			const setting_id_t noclip_row    = config.find( practice::noclip_row_setting );
 			const setting_id_t timescale_row = config.find( practice::timescale_row_setting );
 			const setting_id_t slot_row      = config.find( practice::bookmark_slot_setting );
@@ -309,6 +339,7 @@ namespace p2sr::tests {
 			ok                      = ok && model.act( slot_row, 0 );
 			engine.m_state.m_player = player_at( 50, 60, 70 );
 			ok = ok && model.act( slot_row, 1 ) && engine.m_teleports.size( ) == 1 && engine.m_teleports[ 0 ].m_x == 5;
+
 			// a slot row's own value still steps, and it keeps its Reset.
 			ok = ok && model.step( slot_row, 1.0 ) && config.integer( slot_row ) == 2 &&
 			     model.changed_from_default( slot_row ) && !model.act( slot_row, 2 );
@@ -335,6 +366,7 @@ namespace p2sr::tests {
 			model.toggle( noclip_row );
 			ok = ok && engine.m_commands.empty( ) && !practice.noclipping( );
 			practice.remove( );
+
 			return ok;
 		}
 
@@ -355,20 +387,25 @@ namespace p2sr::tests {
 			sources.m_host_problem     = []( void* context ) {
                 return static_cast< fake_engine_t* >( context )->m_host_problem;
 			};
+
 			sources.m_ask_host = []( void* context, const bookmark_t& bookmark ) {
 				static_cast< fake_engine_t* >( context )->m_asked.push_back( bookmark.m_position );
 				return true;
 			};
+
 			sources.m_teleport_guest = []( void* context, const vector_t* position, const vector_t*, const vector_t* ) {
 				static_cast< fake_engine_t* >( context )->m_guest_moves.push_back( position ? *position : vector_t{ } );
 				return true;
 			};
+
 			Practice practice;
+
 			if( !practice.install( sources ) )
 				return false;
 
 			const char* save[ 3 ]{ "p2sr_bookmark", "save", "1" };
 			const char* load[ 3 ]{ "p2sr_bookmark", "load", "1" };
+
 			// a host that can't take them: unavailable, with its reason.
 			engine.m_host_problem = "your host doesn't run P2SR";
 			practice.bookmark( 3, save, &collect, &engine );
@@ -383,6 +420,7 @@ namespace p2sr::tests {
 			practice.bookmark( 3, load, &collect, &engine );
 			const bool asked = engine.said( "bookmark 1 saved" ) && engine.m_asked.size( ) == 1 &&
 			                   engine.m_asked[ 0 ].m_x == 5 && engine.m_teleports.empty( );
+
 			// the answer is shown once.
 			practice.host_answered( coop_teleport_answer_t::done );
 			practice.host_answered( coop_teleport_answer_t::done );
@@ -391,6 +429,7 @@ namespace p2sr::tests {
 			practice.host_answered( coop_teleport_answer_t::refused );
 			const bool refused = engine.m_toasts.size( ) == 2 &&
 			                     engine.m_toasts[ 1 ].find( "refuses guest bookmarks" ) != std::string::npos;
+
 			// run mode on the guest: nothing is sent.
 			engine.m_mode = run_mode_t::run;
 			practice.bookmark( 3, load, &collect, &engine );
@@ -416,6 +455,7 @@ namespace p2sr::tests {
 			const bool allowed       = practice.guest_load( spot, still, still ) == coop_teleport_answer_t::done &&
 			                     engine.m_guest_moves.size( ) == 2;
 			practice.remove( );
+
 			return no_host && asked && loaded && refused && run && host_run && moved && row != invalid_setting &&
 			       refuses && busy && off && allowed;
 		}
@@ -428,6 +468,7 @@ namespace p2sr::tests {
 			Config        config;
 			copy_text( engine.m_state.m_map, sizeof( engine.m_state.m_map ), "sp_a1_intro3" );
 			Practice practice;
+
 			if( !practice.install( fake_sources( engine, events, config ) ) )
 				return false;
 
@@ -466,6 +507,7 @@ namespace p2sr::tests {
 			                       engine.m_commands ==
 			                           std::vector< std::string >{ "sv_cheats 1", "host_timescale 1.000" };
 			solo_practice.remove( );
+
 			return on && off && kept && guest && solo_kept;
 		}
 
@@ -477,6 +519,7 @@ namespace p2sr::tests {
 			Config        config;
 			copy_text( engine.m_state.m_map, sizeof( engine.m_state.m_map ), "sp_a1_intro3" );
 			Practice practice;
+
 			if( !practice.install( fake_sources( engine, events, config ) ) )
 				return false;
 
@@ -497,10 +540,12 @@ namespace p2sr::tests {
 			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
 			const bool back = engine.m_commands ==
 			                  std::vector< std::string >{ "noclip 0", "host_timescale 1.000", "sv_cheats 0" };
+
 			// nothing left to put back the second time.
 			engine.m_commands.clear( );
 			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
 			practice.remove( );
+
 			return refused && on && back && engine.m_commands.empty( );
 		}
 
@@ -515,6 +560,7 @@ namespace p2sr::tests {
 			engine.m_state.m_coop_role = coop_role_t::guest;
 			engine.m_mode              = run_mode_t::practice;
 			Practice practice;
+
 			if( !practice.install( fake_sources( engine, events, config ) ) )
 				return false;
 
@@ -536,6 +582,7 @@ namespace p2sr::tests {
 			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
 			const bool back = engine.m_commands == std::vector< std::string >{ "noclip 0" };
 			practice.remove( );
+
 			return cheats_off && on && back;
 		}
 
@@ -551,12 +598,14 @@ namespace p2sr::tests {
 			practice_sources_t sources = fake_sources( engine, events, config );
 			sources.m_guest_follows    = []( void* ) { return true; };
 			Practice practice;
+
 			if( !practice.install( sources ) )
 				return false;
 
 			const auto frame = [ & ]( float seconds ) {
 				events.dispatch( frame_event_t{ 1, seconds, &engine.m_state } );
 			};
+
 			events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
 			engine.m_commands.clear( );
 			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
@@ -583,6 +632,7 @@ namespace p2sr::tests {
 			practice.remove( );
 			const bool removed = engine.m_commands ==
 			                     std::vector< std::string >{ "host_timescale 1.000", "sv_cheats 0" };
+
 			return held && still && released && first && removed;
 		}
 
@@ -596,6 +646,7 @@ namespace p2sr::tests {
 			copy_text( engine.m_state.m_map, sizeof( engine.m_state.m_map ), "sp_a1_intro3" );
 			engine.m_mode = run_mode_t::practice;
 			Practice practice;
+
 			if( !practice.install( fake_sources( engine, events, config ) ) || practice.action( "fly" ) ||
 			    practice.action( nullptr ) )
 				return false;
@@ -607,6 +658,7 @@ namespace p2sr::tests {
 			// the slot setting picks the bookmark the keys use.
 			if( !config.set_integer( config.find( bookmark_slot_setting ), 3 ) )
 				return false;
+
 			engine.m_state.m_player = player_at( 5, 6, 7 );
 			press( save );
 			engine.m_state.m_player = player_at( 50, 0, 0 );
@@ -662,6 +714,7 @@ namespace p2sr::tests {
 			engine.m_state.m_interval_per_tick = 1.0f / 60.0f;
 			engine.m_mode                      = run_mode_t::practice;
 			Practice practice;
+
 			if( !practice.install( fake_sources( engine, events, config ) ) )
 				return false;
 
@@ -694,10 +747,12 @@ namespace p2sr::tests {
 			constexpr std::int32_t frames      = 200000;
 			engine.m_state.m_player.m_position = { 250, 0, 0 };
 			const auto begin                   = std::chrono::steady_clock::now( );
+
 			for( std::int32_t frame = 0; frame < frames; ++frame ) {
 				engine.m_state.m_tick = 2000 + frame;
 				events.dispatch( frame_event_t{ static_cast< std::uint64_t >( frame ), 0.016f, &engine.m_state } );
 			}
+
 			const double nanoseconds =
 			    std::chrono::duration< double, std::nano >( std::chrono::steady_clock::now( ) - begin ).count( ) /
 			    frames;
@@ -708,6 +763,7 @@ namespace p2sr::tests {
 			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
 			const bool stopped = !practice.looping( ) && events.listener_count( event_t::frame ) == 0;
 			practice.remove( );
+
 			return started && timed && cheap && stopped;
 		}
 
@@ -724,15 +780,20 @@ namespace p2sr::tests {
 			sources.m_instant          = []( void* context, bool load, std::size_t slot ) {
                 static_cast< fake_engine_t* >( context )->m_commands.emplace_back(
                     ( load ? "instant load " : "instant save " ) + std::to_string( slot ) );
+
                 return true;
 			};
+
 			sources.m_instant_problem = []( void* context ) -> const char* {
 				return static_cast< fake_engine_t* >( context )->m_timescale == 1.0f ? nullptr : "switched off";
 			};
+
 			sources.m_splitscreen = []( void* context ) {
 				return static_cast< fake_engine_t* >( context )->m_splitscreen;
 			};
+
 			Practice practice;
+
 			if( !practice.install( sources ) )
 				return false;
 
@@ -787,6 +848,7 @@ namespace p2sr::tests {
 			engine.m_timescale         = 2.0f;
 			practice.savestate( 3, save, &collect, &engine );
 			practice.remove( );
+
 			return on && refused && ok && engine.m_commands.size( ) == 2 && engine.said( "switched off" );
 		}
 
@@ -802,15 +864,19 @@ namespace p2sr::tests {
 			sources.m_instant          = []( void* context, bool load, std::size_t slot ) {
                 static_cast< fake_engine_t* >( context )->m_commands.emplace_back(
                     ( load ? "instant load " : "instant save " ) + std::to_string( slot ) );
+
                 return true;
 			};
+
 			// the client's answer in a start without them.
 			sources.m_instant_problem = []( void* context ) -> const char* {
 				return static_cast< fake_engine_t* >( context )->m_timescale == 1.0f
 				           ? nullptr
 				           : "savestates need Instant savestates";
 			};
+
 			Practice practice;
+
 			if( !practice.install( sources ) )
 				return false;
 
@@ -824,8 +890,10 @@ namespace p2sr::tests {
 			engine.m_timescale = 2.0f;
 			practice.savestate( 3, save, &collect, &engine );
 			practice.savestate( 3, load, &collect, &engine );
+
 			if( !practice.action( "save_savestate" ) )
 				return false;
+
 			const bool need = engine.m_commands.empty( ) && engine.said( "savestates need Instant savestates" ) &&
 			                  !engine.m_toasts.empty( ) &&
 			                  engine.m_toasts.back( ) == "savestates need Instant savestates";
@@ -842,9 +910,12 @@ namespace p2sr::tests {
 			if( !config.set_integer( config.find( savestate_slot_setting ), 2 ) ||
 			    !practice.action( "save_savestate" ) )
 				return false;
+
 			Practice::instant_done( &practice, instant_done_t{ false, 2, true, 40.0, 1024, "" } );
+
 			if( !practice.action( "load_savestate" ) )
 				return false;
+
 			const bool pressed = engine.m_commands == std::vector< std::string >{ "instant save 2", "instant load 2" };
 
 			practice.remove( );
@@ -867,6 +938,7 @@ namespace p2sr::tests {
 			    { "Portal Passthrough", triggers::rule_kind_t::zone, 500 },
 			    { "Ledge", triggers::rule_kind_t::zone, 900 },
 			};
+
 			for( const auto& entry : rules ) {
 				triggers::rule_t rule{ };
 				rule.m_name        = entry.m_name;
@@ -876,6 +948,7 @@ namespace p2sr::tests {
 				rule.m_input_name  = entry.m_kind == triggers::rule_kind_t::entity ? "Open" : "";
 				set.m_rules.push_back( rule );
 			}
+
 			return set;
 		}
 
@@ -901,6 +974,7 @@ namespace p2sr::tests {
 			                   first->m_name == "Ledge" && second->m_name == "Portal Entry";
 			const bool next = pick_split_zones( set, "Portal Passthrough", next_zone_choice, first, second ) &&
 			                  second->m_name == "Ledge";
+
 			// the last zone has no next one; the same zone twice, an entity rule
 			// and an unknown name are no segment.
 			const bool refused = !pick_split_zones( set, "Ledge", next_zone_choice, first, second ) &&
@@ -922,6 +996,7 @@ namespace p2sr::tests {
 			std::filesystem::create_directories(
 			    std::filesystem::u8path( triggers::user_path( folder.path( ), "sp_a1_intro3" ) ).parent_path( ),
 			    error );
+
 			if( !write_file( triggers::user_path( folder.path( ), "sp_a1_intro3" ),
 			                 triggers::write_set( zone_set( ) ) ) )
 				return false;
@@ -933,8 +1008,10 @@ namespace p2sr::tests {
 			practice_sources_t sources = fake_sources( engine, events, config );
 			sources.m_user_data        = folder.path( );
 			Practice practice;
+
 			if( !practice.install( sources ) )
 				return false;
+
 			const auto         press = [ & ]( ) { practice.action( "loop_splits" ); };
 			const setting_id_t start = config.find( split_loop_start_setting ),
 			                   end   = config.find( split_loop_end_setting );
@@ -961,8 +1038,10 @@ namespace p2sr::tests {
 			// picked zones, and a pass timed when the player reaches the end zone.
 			engine.m_state.m_interval_per_tick = 1.0f / 60.0f;
 			engine.m_state.m_tick              = 100;
+
 			if( !config.set_text( start, "Portal Passthrough" ) || !config.set_text( end, "Ledge" ) )
 				return false;
+
 			press( );
 			engine.m_state.m_tick              = 160;
 			engine.m_state.m_player.m_position = { 900, 0, 0 };
@@ -979,6 +1058,7 @@ namespace p2sr::tests {
 			    engine.m_toasts.back( ) ==
 			        "segment: pick two different split zones of this map in Loop start split and Loop end split";
 			practice.remove( );
+
 			return run && listed && defaults && stopped && picked && same;
 		}
 
@@ -988,6 +1068,7 @@ namespace p2sr::tests {
 			using namespace recorded_partner;
 			std::vector< demos::demo_moment_t > moments;
 			std::vector< demos::server_tick_t > server_ticks;
+
 			for( std::int32_t tick = 10; tick <= 100; tick += 2 ) {
 				moments.push_back( { tick, { static_cast< float >( tick ), 0.0f, 0.0f }, { }, { }, 0, 0, 0 } );
 				server_ticks.push_back( { tick, 100 + tick } );
@@ -999,6 +1080,7 @@ namespace p2sr::tests {
 			    run_start_tick( server_ticks, 500, true ) == 110 && run_start_tick( server_ticks, 10, true ) == 110 &&
 			    run_start_tick( server_ticks, 10, false ) == 174 && run_start_tick( { }, 60, true ) == -1;
 			const bool ticks = run_tick_for( 1005, 1000, 40 ) == 45 && run_tick_for( 990, 1000, 40 ) == 30;
+
 			// #954: a guest's demo without the timer takes the start of the
 			// host's demo of the same run (Laser Crusher's WR: 384, its last
 			// packets at 965 and 969); never one of another run, never over
@@ -1022,14 +1104,17 @@ namespace p2sr::tests {
 			                   !take_timer( 384, 960, 1100, stranger ) && !take_timer( -1, -1, 965, stranger ) &&
 			                   take_timer( 349, 960, 965, restarted ) && restarted.m_run_start == 349 &&
 			                   restarted.m_timer_seen == 960 && stranger.m_run_start == 412 && !stranger.m_shared_timer;
+
 			// #853: the path in between moments, before and after them.
 			path_t     path{ };
 			const auto at_x = [ & ]( std::int32_t tick, float x ) {
 				return path_at( moments, tick, path ) && std::fabs( path.m_position.m_x - x ) < 0.001f &&
 				       !path.m_portal;
 			};
+
 			const bool between = at_x( 51, 51.0f ) && std::fabs( path.m_velocity.m_x - 60.0f ) < 0.001f &&
 			                     at_x( 50, 50.0f ) && at_x( 3, 10.0f ) && at_x( 900, 100.0f );
+
 			// #1129: across a portal each side goes on with its own velocity,
 			// the near one up to half the step (it used to stand at the near
 			// side until the far side's moment).
@@ -1042,6 +1127,7 @@ namespace p2sr::tests {
 			               path.m_angles.m_y == 90.0f && path_at( portal, 12, path ) && path.m_portal &&
 			               std::fabs( path.m_position.m_x - 898.0f ) < 0.001f && path_at( portal, 13, path ) &&
 			               !path.m_portal && path.m_position.m_x == 900.0f;
+
 			// #1516: a trip between near portals is no faster than a player
 			// can move; the robot's own trip count marks it.
 			std::vector< demos::demo_moment_t > near_trip;
@@ -1054,10 +1140,12 @@ namespace p2sr::tests {
 			mark_trips( near_trip, { 14 }, { } );
 			crossed = crossed && unmarked && !walked[ 1 ].m_portal && near_trip[ 1 ].m_portal &&
 			          path_at( near_trip, 11, path ) && path.m_portal && path.m_position.m_z == 0.0f;
+
 			// slower than that (135 units in 3 ticks, Turret Assassin) it is one when it is
 			// shorter through a pair, and who is in it is on the way into the one portal
 			// and on from the other.
 			std::vector< demos::gate_t > pair( 2 );
+
 			for( std::size_t index = 0; index < 2; ++index ) {
 				pair[ index ].m_kind     = demos::gate_kind_t::portal;
 				pair[ index ].m_owner    = 1;
@@ -1066,6 +1154,7 @@ namespace p2sr::tests {
 				pair[ index ].m_close    = -1;
 				pair[ index ].m_position = { 0.0f, 0.0f, middle_height + ( index == 0 ? -30.0f : 165.0f ) };
 			}
+
 			const auto placed = [ & ]( float from, float to, const std::vector< demos::gate_t >& gates ) {
 				demos::robot_track_t track;
 				track.m_moments = { { 7, { 0.0f, 0.0f, from }, { }, false },
@@ -1075,16 +1164,20 @@ namespace p2sr::tests {
 				track.m_trips   = { 14 };
 				mark_trips( track, gates );
 				vector_t place{ };
+
 				// how far along they are is known at the packets, a tick before their moments.
 				if( known_at( track.m_moments, 11 ) != 9 || known_at( track.m_moments, 12 ) != 12 ||
 				    track.m_moments[ 1 ].m_trip || track.m_moments[ 3 ].m_trip ||
 				    !runner_place( track.m_moments, 11, place ) )
 					return -1.0f;
+
 				return place.m_z;
 			};
+
 			const auto about = []( float place, float wanted ) { return std::fabs( place - wanted ) < 0.01f; };
 			crossed          = crossed && about( placed( 0.0f, 135.0f, pair ), 155.0f ) &&
 			          about( placed( 0.0f, 135.0f, { } ), 90.0f ) && about( placed( 60.0f, 75.0f, pair ), 70.0f );
+
 			// a guest's moments every 3 ticks of a jump (z = 300 t - 300 t²,
 			// t in seconds): the curve through them with each one's velocity
 			// is the jump itself, not straight lines between them.
@@ -1093,20 +1186,27 @@ namespace p2sr::tests {
                 const float t = static_cast< float >( tick ) / 60.0f;
                 return 300.0f * t - 300.0f * t * t;
 			};
+
 			for( std::int32_t tick = 0; tick <= 12; tick += 3 )
 				jump.push_back( { tick, { 0.0f, 0.0f, height( tick ) }, { }, { }, 0, 0, 0 } );
+
 			const bool curved = path_at( jump, 4, path ) && std::fabs( path.m_position.m_z - height( 4 ) ) < 0.01f &&
 			                    path_at( jump, 5, path ) && std::fabs( path.m_position.m_z - height( 5 ) ) < 0.01f &&
 			                    std::fabs( path.m_velocity.m_z - 250.0f ) < 0.1f;
+
 			// Gel Maze's orange walks into a wall at y 896 (its box 16 wide):
 			// the curve doesn't go on into it.
 			std::vector< demos::demo_moment_t > wall;
+
 			for( const auto& [ tick, y ] : { std::pair{ 1080, 874.119f }, std::pair{ 1082, 879.861f },
 			                                 std::pair{ 1086, 879.969f }, std::pair{ 1089, 878.644f } } )
 				wall.push_back( { tick, { 608.0f, y, 446.0f }, { }, { }, 0, 0, 0 } );
+
 			bool stopped = true;
+
 			for( std::int32_t tick = 1080; tick <= 1089; ++tick )
 				stopped = stopped && path_at( wall, tick, path ) && path.m_position.m_y <= 879.969f;
+
 			// moments further apart than max_moment_gap: none made up between.
 			std::vector< demos::demo_moment_t > gap;
 			gap.push_back( { 10, { 0.0f, 0.0f, 0.0f }, { }, { }, 0, 0, 0 } );
@@ -1180,8 +1280,10 @@ namespace p2sr::tests {
 				made.m_slot                 = slot;
 				made.m_command.m_tick       = tick_count;
 				made.m_command.m_angles.m_y = yaw;
+
 				return made;
 			};
+
 			std::vector< demos::demo_usercmd_t > commands;
 			commands.push_back( made_command( 5, 0, 300, 1.0f ) );
 			commands.push_back( made_command( 6, 0, 302, 2.0f ) );
@@ -1193,6 +1295,7 @@ namespace p2sr::tests {
 			guest.push_back( { 4, { 4.0f, 0.0f, 0.0f }, { }, { }, 0, 0, 0 } );
 			guest.push_back( { 7, { 7.0f, 0.0f, 0.0f }, { }, { }, 0, 0, 302 } );
 			guest.push_back( { 8, { 8.0f, 0.0f, 0.0f }, { }, { }, 0, 0, 301 } );
+
 			// #912: a guest's commands ran 4 ticks late on the run's server;
 			// its moments stay on their ticks.
 			auto late_commands = commands;
@@ -1218,6 +1321,7 @@ namespace p2sr::tests {
 			recorded.m_weapon  = 9;
 			player_command_t command{ };
 			command_from( recorded, command );
+
 			const bool copied = command.m_angles.m_y == 2.0f && command.m_forward == 175.0f &&
 			                    command.m_buttons == button_jump && robot_slot( robot_t::blue ) == 0 &&
 			                    robot_slot( robot_t::orange ) == 1;
@@ -1226,6 +1330,7 @@ namespace p2sr::tests {
 				             "held %d) rise %d clear %d copied %d clock %d fire %d\n",
 				             start, ticks, timer, found, between, crossed, curved, held, rise, clear, copied, clock,
 				             fire );
+
 			return start && ticks && timer && found && rise && clear && copied && clock && fire;
 		}
 
@@ -1237,10 +1342,13 @@ namespace p2sr::tests {
 		// 580.
 		std::string partner_demo( bool signals = false ) {
 			std::vector< std::uint8_t > demo = demo_bytes( "mp_coop_doors", 100 );
+
 			if( signals )
 				add_coop_start( demo, 1 );
+
 			for( std::int32_t tick = 10; tick <= 100; ++tick ) {
 				const std::int32_t made = 501 + tick;
+
 				if( signals && tick % 2 == 0 ) {
 					coop_packet_t packet{ };
 					packet.m_tick        = tick;
@@ -1254,16 +1362,20 @@ namespace p2sr::tests {
 					                       : tick == 64 || tick == 76 ? 0
 					                                                  : -1;
 					packet.m_taunt       = tick == 60 ? "laugh" : nullptr;
+
 					if( tick == 80 ) {
 						packet.m_ping    = "countdown";
 						packet.m_pinger  = 2;
 						packet.m_delay   = 3.0f;
 						packet.m_ping_at = { -300.0f, 400.0f, 20.0f };
 					}
+
 					add_coop_packet( demo, packet );
-				} else if( tick % 2 == 0 )
+				}
+				else if( tick % 2 == 0 )
 					add_server_packet( demo, tick, static_cast< std::uint32_t >( 500 + tick ),
 					                   { static_cast< float >( tick ), 0.0f, 0.0f } );
+
 				// number, tick, pitch absent, yaw, roll absent, forward,
 				// side and up absent, buttons, then nothing (10 more absent
 				// fields).
@@ -1275,6 +1387,7 @@ namespace p2sr::tests {
                         body[ at / 8 ] = static_cast< std::uint8_t >( body[ at / 8 ] | one << ( at % 8 ) );
                     }
 				};
+
 				const float   yaw = static_cast< float >( made ), forward = 175.0f;
 				std::uint32_t yaw_bits{ }, forward_bits{ };
 				std::memcpy( &yaw_bits, &yaw, 4 );
@@ -1289,6 +1402,7 @@ namespace p2sr::tests {
 				add_int( demo, static_cast< std::int32_t >( body.size( ) ) );
 				demo.insert( demo.end( ), body.begin( ), body.end( ) );
 			}
+
 			add_frame( demo, 7, 101 );
 			return std::string( demo.begin( ), demo.end( ) );
 		}
@@ -1304,6 +1418,7 @@ namespace p2sr::tests {
 			const auto point = []( std::int32_t tick, float x, float z ) {
 				return demos::demo_moment_t{ tick, { x, 0.0f, z }, { }, { 0.0f, 90.0f, 0.0f }, 0, 0, tick };
 			};
+
 			// held from 100 to 130, let go by 133, at rest at 145; picked up
 			// again at 200 and let go at 230, then taken by the other player
 			// at 240 (its rest); a third held to the demo's end.
@@ -1328,6 +1443,7 @@ namespace p2sr::tests {
 			                 -1,  { point( 300, 0.0f, 0.0f ), point( 400, 9.0f, 0.0f ) } };
 			std::vector< partner_drop_t > drops;
 			drops_from( carried, drops );
+
 			// the first is checked before its next pickup's packet, less the margin.
 			const bool timeline = drops.size( ) == 2 && drops[ 0 ].m_entity == 104 && drops[ 0 ].m_from == 131 &&
 			                      drops[ 0 ].m_to == 145 && drops[ 0 ].m_check == 200 - pickup_margin &&
@@ -1362,9 +1478,11 @@ namespace p2sr::tests {
 				if( index < 0 || static_cast< std::size_t >( index ) >= found.m_entities.size( ) ||
 				    !found.m_entities[ static_cast< std::size_t >( index ) ].m_class )
 					return false;
+
 				entity = found.m_entities[ static_cast< std::size_t >( index ) ];
 				return true;
 			};
+
 			const bool own     = match_entity( 104, { 60.0f, 0.0f, 30.0f }, lookup, &world ) == 104;
 			const bool nearest = match_entity( 7, { 0.0f, 0.0f, 0.0f }, lookup, &world ) == 52 &&
 			                     match_entity( 7, { 390.0f, 0.0f, 0.0f }, lookup, &world ) == 50;
@@ -1375,11 +1493,13 @@ namespace p2sr::tests {
 			const bool carries = carriable( "prop_weighted_cube" ) && carriable( "prop_physics" ) &&
 			                     carriable( "npc_portal_turret_floor" ) && carriable( "prop_monster_box" ) &&
 			                     !carriable( "prop_floor_button" ) && !carriable( "player" ) && !carriable( nullptr );
+
 			const bool matching = own && nearest && far && carries;
 			if( !( timeline && falling && still && first && matching ) )
 				std::printf( "    partner drops: timeline %d (%zu) falling %d still %d first %d own %d nearest %d far "
 				             "%d carries %d\n",
 				             timeline, drops.size( ), falling, still, first, own, nearest, far, carries );
+
 			return timeline && falling && still && first && matching;
 		}
 
@@ -1415,60 +1535,77 @@ namespace p2sr::tests {
                     auto& rig = *static_cast< partner_rig_t* >( context );
                     rig.m_maps.emplace_back( map );
                     rig.m_robots.push_back( robot );
+
                     if( rig.m_no_demo == map )
                         return recorded_partner::demo_state_t::no_demo;
                     copy_text( path, size,
                                robot == robot_t::blue && !rig.m_blue_path.empty( ) ? rig.m_blue_path.c_str( )
 					                                                                 : rig.m_path.c_str( ) );
+
                     if( ticks )
                         *ticks = 60 - recorded_partner::demo_tail;
+
                     return rig.m_state;
 				};
+
 				sources.m_set_source = []( void* context, std::int32_t player, command_source_fn_t source,
 				                           void* source_context ) {
 					auto& rig            = *static_cast< partner_rig_t* >( context );
 					rig.m_player         = player;
 					rig.m_source         = source;
 					rig.m_source_context = source_context;
+
 					return true;
 				};
+
 				sources.m_teleport = []( void* context, std::int32_t, const vector_t* position, const vector_t* angles,
 				                         const vector_t* ) {
 					auto& rig = *static_cast< partner_rig_t* >( context );
+
 					if( position ) {
 						rig.m_teleports.push_back( *position );
 						rig.m_angles.push_back( angles ? *angles : vector_t{ } );
 					}
+
 					return true;
 				};
+
 				sources.m_place = []( void* context, std::int32_t, const vector_t& position,
 				                      const vector_t& velocity ) {
 					auto& rig = *static_cast< partner_rig_t* >( context );
 					rig.m_placed.push_back( position );
 					rig.m_placed_velocity.push_back( velocity );
+
 					return true;
 				};
+
 				sources.m_run = []( void* context, const char* command ) {
 					static_cast< partner_rig_t* >( context )->m_commands.emplace_back( command );
 					return true;
 				};
+
 				sources.m_toast = []( void* context, const char* text ) {
 					static_cast< partner_rig_t* >( context )->m_toasts.emplace_back( text );
 				};
+
 				sources.m_sweep = []( void*, const vector_t&, const vector_t&, const vector_t&, const vector_t&,
 				                      const std::int32_t*, std::size_t, std::int32_t, sweep_t& out ) {
 					out = { };
 					return true;
 				};
+
 				sources.m_name = []( void* context, const char* name ) {
 					static_cast< partner_rig_t* >( context )->m_names.emplace_back( name ? name : "" );
 					return true;
 				};
+
 				sources.m_start = []( void* context, const char* map ) {
 					auto& rig = *static_cast< partner_rig_t* >( context );
 					rig.m_starts.emplace_back( map );
+
 					return rig.m_partner && rig.m_partner->arm( map );
 				};
+
 				sources.m_context = this;
 				return sources;
 			}
@@ -1489,6 +1626,7 @@ namespace p2sr::tests {
 			Events                            events;
 			Config                            config;
 			recorded_partner::RecordedPartner partner;
+
 			if( !partner.install( rig.sources( events, config ) ) )
 				return false;
 
@@ -1501,18 +1639,22 @@ namespace p2sr::tests {
 			copy_text( state.m_map, sizeof( state.m_map ), "mp_coop_doors" );
 			state.m_tick = 990;
 			const frame_event_t frame{ 1, 0.016f, &state };
+
 			for( int wait = 0; wait < 200 && rig.m_player < 0; ++wait ) {
 				events.dispatch( frame );
 				events.dispatch( level_start_event_t{ "mp_coop_doors", 1000 } );
 				std::this_thread::sleep_for( std::chrono::milliseconds( 10 ) );
 			}
+
 			for( int wait = 0; wait < 200; ++wait ) {
 				events.dispatch( frame );
 				player_command_t probe{ };
 				if( rig.m_source && rig.m_source( rig.m_source_context, 1005, probe ) )
 					break;
+
 				std::this_thread::sleep_for( std::chrono::milliseconds( 10 ) );
 			}
+
 			// #954: the other robot's demo is asked for too, for the run's
 			// timer; this one has none, so the run is still placed by its time.
 			const bool orange = rig.m_player == 1 && rig.m_commands.empty( ) && rig.m_robots.size( ) >= 2 &&
@@ -1577,6 +1719,7 @@ namespace p2sr::tests {
 			std::printf( "    recorded partner: off %d refused %d orange %d driven %d stayed %d far %d fired %d ended "
 			             "%d stopped %d blue %d other %d\n",
 			             off, refused, orange, driven, stayed, far, fired, ended, stopped, blue, other_map );
+
 			return off && refused && orange && driven && stayed && far && fired && ended && stopped && blue &&
 			       other_map;
 		}
@@ -1589,13 +1732,16 @@ namespace p2sr::tests {
 			state.m_tick = start;
 			const frame_event_t frame{ 1, 0.016f, &state };
 			events.dispatch( level_start_event_t{ map, start } );
+
 			for( int wait = 0; wait < 200; ++wait ) {
 				events.dispatch( frame );
 				player_command_t probe{ };
 				if( rig.m_source && rig.m_source( rig.m_source_context, start + 5, probe ) )
 					return true;
+
 				std::this_thread::sleep_for( std::chrono::milliseconds( 10 ) );
 			}
+
 			return false;
 		}
 
@@ -1613,13 +1759,16 @@ namespace p2sr::tests {
 			write_file( folder.file( settings_file_name ), "version = 3\nrecorded_partner_timing = no_longer\n" );
 			const bool                        loaded = config.load( folder.path( ) );
 			recorded_partner::RecordedPartner partner;
+
 			if( !partner.install( rig.sources( events, config ) ) )
 				return false;
+
 			partner.set_enabled( true );
 			const setting_id_t timing   = config.find( recorded_partner::timing_setting );
 			const bool         defaults = loaded && timing != invalid_setting &&
 			                      std::strcmp( config.text( timing ), "adaptive" ) == 0 &&
 			                      recorded_partner::timing_setting_info( ).m_default_text == std::string( "adaptive" );
+
 			// the run starts at the server's 540: it stands at 586, our 1046, for 150 ticks.
 			const bool drives = defaults && partner.arm( "mp_coop_doors" ) &&
 			                    partner_drives( events, rig, "mp_coop_doors", 1000 ) && partner.test_hold( 46, 150 );
@@ -1633,10 +1782,12 @@ namespace p2sr::tests {
                 for( state.m_tick = first; state.m_tick <= last; ++state.m_tick )
                     events.dispatch( frame );
 			};
+
 			const auto forward = [ & ]( std::int32_t tick ) {
 				player_command_t command{ };
 				return rig.m_source && rig.m_source( rig.m_source_context, tick, command ) ? command.m_forward : -1.0f;
 			};
+
 			play( 1001, 1150 );
 			const bool waiting = forward( 1150 ) == 0.0f && partner.waited( ) > 0;
 			partner.savestate_done( false, 1, true );
@@ -1659,9 +1810,11 @@ namespace p2sr::tests {
 			partner.body_status( body, sizeof( body ) );
 			const bool exact = adaptive && std::strcmp( body, "exact" ) == 0 && rig.m_toasts.empty( );
 			partner.remove( );
+
 			if( !( drives && waiting && goes && kept && exact ) )
 				std::printf( "    partner waits: drives %d waiting %d goes %d kept %d exact %d (%zu toasts)\n", drives,
 				             waiting, goes, kept, exact, rig.m_toasts.size( ) );
+
 			return drives && waiting && goes && kept && exact;
 		}
 
@@ -1678,11 +1831,14 @@ namespace p2sr::tests {
 			Events                            events;
 			Config                            config;
 			recorded_partner::RecordedPartner partner;
+
 			if( !config.load( folder.path( ) ) || !partner.install( rig.sources( events, config ) ) ||
 			    config.find( "recorded_partner_pings" ) != invalid_setting )
 				return false;
+
 			partner.set_enabled( true );
 			partner.arm( "mp_coop_doors" );
+
 			if( !partner_drives( events, rig, "mp_coop_doors", 1000 ) )
 				return false;
 
@@ -1718,9 +1874,11 @@ namespace p2sr::tests {
 			play( 4035, 4045 );
 			const bool jumped = rig.m_commands.size( ) == 7 && rig.m_commands[ 6 ] == rig.m_commands[ 2 ];
 			partner.remove( );
+
 			if( !( early && played && again && jumped ) )
 				std::printf( "    partner signals: early %d played %d again %d jumped %d (%zu commands)\n", early,
 				             played, again, jumped, rig.m_commands.size( ) );
+
 			return early && played && again && jumped;
 		}
 
@@ -1754,6 +1912,7 @@ namespace p2sr::tests {
 				++lines;
 				start = end + 1;
 			}
+
 			// straight down: the view ray reaches 8192 below the eye.
 			const bool point = looked && lines == 3 && longest < 512 &&
 			                   command.find( R"({::p2sr_e<-Entities.FindByClassname(null,"player")})" ) !=
@@ -1769,6 +1928,7 @@ namespace p2sr::tests {
 
 			const std::vector< recorded_partner::partner_signal_t > signals{
 			    { 10, "a" }, { 20, "b" }, { 20, "c" }, { 30, "d" } };
+
 			const bool found = recorded_partner::first_signal( signals, 5 ) == 0 &&
 			                   recorded_partner::first_signal( signals, 20 ) == 1 &&
 			                   recorded_partner::first_signal( signals, 21 ) == 3 &&
@@ -1777,6 +1937,7 @@ namespace p2sr::tests {
 				std::printf(
 				    "    signal commands: taunt %d ping %d point %d (%zu lines, longest %zu) refused %d found %d\n%s\n",
 				    taunt, ping, point, lines, longest, refused, found, command.c_str( ) );
+
 			return taunt && ping && point && refused && found;
 		}
 
@@ -1793,8 +1954,10 @@ namespace p2sr::tests {
 			Events                            events;
 			Config                            config;
 			recorded_partner::RecordedPartner partner;
+
 			if( !partner.install( rig.sources( events, config ) ) )
 				return false;
+
 			partner.set_enabled( true );
 
 			// Doors, then Buttons: each map's demo, and the partner plays it.
@@ -1849,6 +2012,7 @@ namespace p2sr::tests {
 			             "%d before load %d single %d run %d off %d %d\n",
 			             doors, restart, buttons, no_demo, next, at_menu, menu_gone, before_load, single, run_mode,
 			             feature_off, stays_off );
+
 			return doors && restart && buttons && no_demo && next && at_menu && menu_gone && before_load && single &&
 			       run_mode && feature_off && stays_off;
 		}
@@ -1866,8 +2030,10 @@ namespace p2sr::tests {
 			Events                            events;
 			Config                            config;
 			recorded_partner::RecordedPartner partner;
+
 			if( !config.load( folder.path( ) ) || !partner.install( rig.sources( events, config ) ) )
 				return false;
+
 			partner.set_enabled( true );
 
 			const setting_id_t    setting = config.find( recorded_partner::robot_setting );
@@ -1899,6 +2065,7 @@ namespace p2sr::tests {
 			partner.remove( );
 			std::printf( "    recorded partner you play: row %d kept %d named %d restart %d given back %d once %d\n",
 			             row, kept, named, restart, given_back, once );
+
 			return row && kept && named && restart && given_back && once;
 		}
 
@@ -1913,8 +2080,10 @@ namespace p2sr::tests {
 			Events                            events;
 			Config                            config;
 			recorded_partner::RecordedPartner partner;
+
 			if( !partner.install( rig.sources( events, config ) ) )
 				return false;
+
 			partner.set_enabled( true );
 			rig.m_partner = &partner;
 
@@ -1969,6 +2138,7 @@ namespace p2sr::tests {
 			std::printf( "    recorded partner role switch: no session %d taken back %d loading %d once %d orange %d "
 			             "next %d no demo %d back %d\n",
 			             no_session, taken_back, loading, once, orange, next, no_demo, back );
+
 			return no_session && taken_back && loading && once && orange && next && no_demo && back;
 		}
 
@@ -1983,8 +2153,10 @@ namespace p2sr::tests {
 			recorded_partner::RecordedPartner partner;
 			const bool off = partner.demo( "mp_coop_doors" ) == recorded_partner::demo_state_t::unknown &&
 			                 partner.player_robot( ) == robot_t::blue;
+
 			if( !partner.install( rig.sources( events, config ) ) )
 				return false;
+
 			partner.set_enabled( true );
 
 			const setting_id_t setting = config.find( recorded_partner::robot_setting );
@@ -1998,6 +2170,7 @@ namespace p2sr::tests {
 
 			const bool asked = partner.demo( "mp_coop_doors" ) == recorded_partner::demo_state_t::downloading &&
 			                   rig.m_maps.size( ) == 1 && rig.m_maps[ 0 ] == "mp_coop_doors";
+
 			// the partner in play waits for Doors: Lasers isn't asked for.
 			const bool armed = partner.arm( "mp_coop_doors" );
 			rig.m_maps.clear( );
@@ -2009,6 +2182,7 @@ namespace p2sr::tests {
 			std::printf(
 			    "    recorded partner practice view: off %d blue %d orange %d kept %d asked %d armed %d waits %d\n",
 			    off, blue, orange, kept, asked, armed, waits );
+
 			return off && blue && orange && kept && asked && armed && waits;
 		}
 
@@ -2026,17 +2200,22 @@ namespace p2sr::tests {
 			sources.m_set_source = []( void* context, std::int32_t player, command_source_fn_t source,
 			                           void* source_context ) {
 				auto& rig = *static_cast< rig_t* >( context );
+
 				if( player < 0 || player > 1 )
 					return false;
+
 				rig.m_source[ player ]  = source;
 				rig.m_context[ player ] = source_context;
+
 				return true;
 			};
+
 			sources.m_teleport = []( void* context, std::int32_t player, const vector_t*, const vector_t*,
 			                         const vector_t* ) {
 				static_cast< rig_t* >( context )->m_moved.push_back( player );
 				return true;
 			};
+
 			sources.m_run     = []( void*, const char* ) { return true; };
 			sources.m_place   = []( void*, std::int32_t, const vector_t&, const vector_t& ) { return true; };
 			sources.m_context = &rig;
@@ -2068,6 +2247,7 @@ namespace p2sr::tests {
 			first.timer_started( 1003 );
 			bool timer = first.start_tick( ) == 1003 && rig.m_source[ 0 ]( rig.m_context[ 0 ], 1008, one ) &&
 			             one.m_angles.m_y == 545.0f && second.start_tick( ) == 2000;
+
 			// each tick, the run is where its timer counted as many ticks as
 			// ours: a tick our timer missed holds the run back; a demo
 			// without its timer keeps its start.
@@ -2091,12 +2271,14 @@ namespace p2sr::tests {
 			const bool released = !rig.m_source[ 0 ] && rig.m_source[ 1 ] && !first.started( ) && second.started( ) &&
 			                      first.ready( );
 			second.clear( );
+
 			const bool cleared = !rig.m_source[ 1 ] && !second.ready( ) && second.slot( ) == -1;
 			if( !( read && both && own && timer && moved && released && cleared ) )
 				std::printf( "    replay two slots: read %d both %d own %d (%.0f %.0f) timer %d moved %d released %d "
 				             "cleared %d\n",
 				             read, both, own, static_cast< double >( one.m_angles.m_y ),
 				             static_cast< double >( other.m_angles.m_y ), timer, moved, released, cleared );
+
 			return read && both && own && timer && moved && released && cleared;
 		}
 
@@ -2104,6 +2286,7 @@ namespace p2sr::tests {
 		// its player saw at a tick, and the test drive's crouch window.
 		bool test_drive_run_state( ) {
 			using namespace recorded_partner;
+
 			// a timer counting from 96, sent from 100; restarted at 321 (as
 			// a coop run's when the guest is in), one packet without it.
 			const std::vector< demos::runner_state_t > single{ { 100, 4.0f / 60.0f, false, true },
@@ -2131,11 +2314,13 @@ namespace p2sr::tests {
 			// the view: the packet's after the command, which has a portal's
 			// turn; between a guest's packets, the command's own.
 			std::vector< demos::demo_usercmd_t > commands( 3 );
+
 			for( std::int32_t index = 0; index < 3; ++index ) {
 				commands[ static_cast< std::size_t >( index ) ].m_tick                 = 600 + index;
 				commands[ static_cast< std::size_t >( index ) ].m_command.m_angles.m_y = 10.0f *
 				                                                                         static_cast< float >( index );
 			}
+
 			std::vector< demos::demo_moment_t > moments( 1 );
 			moments[ 0 ].m_tick   = 597;
 			moments[ 0 ].m_angles = { -10.0f, 170.0f, 0.0f };
@@ -2144,11 +2329,13 @@ namespace p2sr::tests {
 			const bool command = view_at( commands, moments, 0, 602, view ) && view.m_y == 20.0f &&
 			                     view_at( commands, moments, 0, 900, view ) && view.m_y == 20.0f &&
 			                     !view_at( commands, moments, 0, 599, view );
+
 			const bool apart = view_apart( { 0.0f, 179.0f, 0.0f }, { 0.5f, -179.0f, 0.0f } ) == 2.0f &&
 			                   view_apart( { 3.0f, 10.0f, 0.0f }, { 0.0f, 10.0f, 0.0f } ) == 3.0f;
 			if( !( timer && at && near && turned && command && apart ) )
 				std::printf( "    drive run state: timer %d at %d near %d turned %d command %d apart %d\n", timer, at,
 				             near, turned, command, apart );
+
 			return timer && at && near && turned && command && apart;
 		}
 
@@ -2165,8 +2352,10 @@ namespace p2sr::tests {
 		// the game refuses stops it, said once.
 		bool test_partner_placed( ) {
 			using namespace recorded_partner;
+
 			// a run going +x a unit a tick from 600 to 699.
 			replay_demo_t demo{ };
+
 			for( std::int32_t tick = 600; tick < 700; ++tick ) {
 				const float          into = static_cast< float >( tick - 600 );
 				demos::usercmd_t     command{ };
@@ -2176,6 +2365,7 @@ namespace p2sr::tests {
 				demo.m_commands.push_back( { tick, 0, command } );
 				demo.m_moments.push_back( moment );
 			}
+
 			demo.m_run_start = 600;
 			demo.m_lag       = 0;
 
@@ -2192,23 +2382,30 @@ namespace p2sr::tests {
 				auto& own            = *static_cast< rig_t* >( context );
 				own.m_source         = source;
 				own.m_source_context = source_context;
+
 				return true;
 			};
+
 			sources.m_teleport = []( void* context, std::int32_t, const vector_t* position, const vector_t*,
 			                         const vector_t* ) {
 				if( position )
 					static_cast< rig_t* >( context )->m_teleported.push_back( *position );
+
 				return true;
 			};
+
 			sources.m_run   = []( void*, const char* ) { return true; };
 			sources.m_place = []( void* context, std::int32_t, const vector_t& position, const vector_t& ) {
 				auto& own = *static_cast< rig_t* >( context );
 				own.m_placed.push_back( position );
+
 				return !own.m_refuse;
 			};
+
 			sources.m_problem = []( void* context, const char* why ) {
 				static_cast< rig_t* >( context )->m_problems.emplace_back( why );
 			};
+
 			sources.m_context = &rig;
 			Replay           unplaced;
 			replay_sources_t without = sources;
@@ -2267,13 +2464,15 @@ namespace p2sr::tests {
 			// and the problem is said once.
 			rig.m_refuse = true;
 			replay.start( 2000 );
-			player.m_position  = { 10.0f, 0.0f, 0.0f };
+			player.m_position = { 10.0f, 0.0f, 0.0f };
+
 			const bool refused = replay.follow( 2010, player ) == follow_t::failed && !replay.started( ) &&
 			                     rig.m_problems.size( ) == 1 && replay.follow( 2011, player ) == follow_t::none;
 			if( !( started && placed && jumped && beside && restarted && ended && once && refused ) )
 				std::printf( "    partner placed: started %d placed %d jumped %d beside %d restarted %d ended %d once "
 				             "%d refused %d\n",
 				             started, placed, jumped, beside, restarted, ended, once, refused );
+
 			return started && placed && jumped && beside && restarted && ended && once && refused;
 		}
 
@@ -2288,6 +2487,7 @@ namespace p2sr::tests {
 			// a run going +x a unit a tick from 600 on, its view turning a
 			// degree a tick.
 			replay_demo_t demo{ };
+
 			for( std::int32_t tick = 600; tick < 700; ++tick ) {
 				const float          into = static_cast< float >( tick - 600 );
 				demos::usercmd_t     command{ };
@@ -2297,6 +2497,7 @@ namespace p2sr::tests {
 				demo.m_commands.push_back( { tick, 0, command } );
 				demo.m_moments.push_back( moment );
 			}
+
 			demo.m_run_start = 600;
 			demo.m_lag       = 0;
 			vector_t   view{ };
@@ -2315,20 +2516,25 @@ namespace p2sr::tests {
 				auto& own            = *static_cast< rig_t* >( context );
 				own.m_source         = source;
 				own.m_source_context = source_context;
+
 				return true;
 			};
+
 			sources.m_teleport = []( void*, std::int32_t, const vector_t*, const vector_t*, const vector_t* ) {
 				return true;
 			};
+
 			sources.m_place = []( void* context, std::int32_t, const vector_t& position, const vector_t& ) {
 				static_cast< rig_t* >( context )->m_placed.push_back( position );
 				return true;
 			};
+
 			sources.m_run      = []( void*, const char* ) { return true; };
 			sources.m_set_view = []( void* context, std::int32_t, const vector_t& angles ) {
 				static_cast< rig_t* >( context )->m_views.push_back( angles );
 				return true;
 			};
+
 			sources.m_context = &rig;
 			Replay replay;
 			replay.set_sources( sources, "test" );
@@ -2363,6 +2569,7 @@ namespace p2sr::tests {
 			// the motion: the drawn eye bobs 3 units once where the run went
 			// level; a step across a portal isn't counted.
 			std::vector< frame_sample_t > frames;
+
 			for( int index = 0; index < 5; ++index ) {
 				const float    x = static_cast< float >( index );
 				frame_sample_t frame{
@@ -2370,8 +2577,10 @@ namespace p2sr::tests {
 				    { x, 0.0f, 0.0f }, { }, false, index == 4 };
 				frames.push_back( frame );
 			}
+
 			const motion_t motion = compare_motion( frames.data( ), frames.size( ) );
-			const bool     moved  = motion.m_steps == 3 && motion.m_up_most == 3.0f &&
+
+			const bool moved = motion.m_steps == 3 && motion.m_up_most == 3.0f &&
 			                   std::fabs( motion.m_up - std::sqrt( 6.0f ) ) < 1e-4f && motion.m_across == 0.0f &&
 			                   motion.m_turn == 0.0f && motion.m_hitches == 2;
 			if( !( between && drawn && partway && started && placed && views && moved ) )
@@ -2379,6 +2588,7 @@ namespace p2sr::tests {
 				             "%.3f) moved %d (%u steps, up %.3f)\n",
 				             between, drawn, partway, started, placed, views, first, second, moved, motion.m_steps,
 				             static_cast< double >( motion.m_up ) );
+
 			return between && drawn && partway && started && placed && views && moved;
 		}
 
@@ -2390,12 +2600,14 @@ namespace p2sr::tests {
 		bool test_drive_view_steps( ) {
 			using namespace recorded_partner;
 			replay_demo_t demo{ };
+
 			for( std::int32_t tick = 600; tick < 630; ++tick ) {
 				const std::int32_t packet = tick - tick % 2;
 				demos::usercmd_t   command{ };
 				command.m_angles = { 0.0f, static_cast< float >( packet - 600 ), 0.0f };
 				demo.m_commands.push_back( { tick, 0, command } );
 				const bool through = tick >= 606;  // through a portal at 606
+
 				if( tick % 2 == 0 && tick <= 610 ) {
 					const vector_t place{ static_cast< float >( tick - 600 ) + ( through ? 1000.0f : 0.0f ), 0.0f,
 					                      0.0f };
@@ -2405,12 +2617,14 @@ namespace p2sr::tests {
 					demo.m_moments.push_back( { tick, place, { 60.0f, 0.0f, 0.0f }, angles, 0, 0, tick } );
 				}
 			}
+
 			demo.m_moments.push_back(
 			    { 620, { 1020.0f, 0.0f, 0.0f }, { 60.0f, 0.0f, 0.0f }, { 0.0f, 104.0f, 0.0f }, 0, 0, 620 } );
 			const auto yaw_at = [ & ]( double tick ) {
 				vector_t view{ };
 				return view_at( demo.m_commands, demo.m_moments, 0, tick, view ) ? view.m_y : -1.0f;
 			};
+
 			const bool even = yaw_at( 600.5 ) == 0.5f && yaw_at( 601.0 ) == 1.0f && yaw_at( 601.5 ) == 1.5f &&
 			                  yaw_at( 602.0 ) == 2.0f;
 			const bool portal = yaw_at( 604.0 ) == 4.0f && yaw_at( 605.0 ) == 90.0f && yaw_at( 606.0 ) == 90.0f &&
@@ -2424,6 +2638,7 @@ namespace p2sr::tests {
 			// still (the game's own view punch) aren't either.
 			const float                   yaws[]{ 0.0f, 1.0f, 2.0f, 2.0f, 2.0f, 2.0f, 3.0f, 4.0f, 4.0f, 4.0f };
 			std::vector< frame_sample_t > frames, punched;
+
 			for( std::size_t index = 0; index < std::size( yaws ); ++index ) {
 				frame_sample_t frame{ };
 				frame.m_time = 0.01f * static_cast< float >( index );
@@ -2432,8 +2647,10 @@ namespace p2sr::tests {
 				frame.m_run_view = { 0.0f, static_cast< float >( index ), 0.0f };
 				frames.push_back( frame );
 			}
+
 			const motion_t motion = compare_motion( frames.data( ), frames.size( ) );
-			const bool     held   = motion.m_holds == 1 && std::fabs( motion.m_held - 0.03f ) < 1e-4f &&
+
+			const bool held = motion.m_holds == 1 && std::fabs( motion.m_held - 0.03f ) < 1e-4f &&
 			                  compare_motion( punched.data( ), punched.size( ) ).m_holds == 0;
 			if( !( even && portal && sparse && refused && held ) )
 				std::printf( "    drive view steps: even %d (%.3f %.3f) portal %d (%.3f) sparse %d (%.3f) refused %d "
@@ -2442,6 +2659,7 @@ namespace p2sr::tests {
 				             portal, static_cast< double >( yaw_at( 605.0 ) ), sparse,
 				             static_cast< double >( yaw_at( 615.5 ) ), refused, held, motion.m_holds,
 				             static_cast< double >( motion.m_held ) );
+
 			return even && portal && sparse && refused && held;
 		}
 
@@ -2451,29 +2669,35 @@ namespace p2sr::tests {
 		bool test_partner_view_check( ) {
 			using namespace recorded_partner;
 			replay_demo_t demo{ };
+
 			for( std::int32_t tick = 600; tick < 700; ++tick ) {
 				demos::usercmd_t command{ };
 				command.m_angles = { 0.0f, static_cast< float >( tick - 600 ), 0.0f };
 				demo.m_commands.push_back( { tick, 0, command } );
 				demo.m_moments.push_back( { tick, { }, { }, command.m_angles, 0, 0, tick } );
 			}
+
 			demo.m_lag = 0;
 			view_check_t ahead{ }, still{ };
+
 			for( std::int32_t tick = 610; tick < 690; ++tick ) {
 				check_view( ahead, demo, { 1.0f, static_cast< float >( tick + 2 - 600 ), 0.0f },
 				            static_cast< double >( tick ) );
 				check_view( still, demo, { 0.0f, 0.0f, 0.0f }, static_cast< double >( tick ) );
 			}
+
 			const double samples = static_cast< double >( ahead.m_samples );
 			const bool   lagged  = ahead.m_samples == 80 && std::fabs( ahead.m_pitch / samples - 1.0 ) < 1e-6 &&
 			                    std::fabs( ahead.m_yaw / samples - 2.0 ) < 1e-6 &&
 			                    ahead.m_apart[ view_check_lags + 2 ] / samples == 1.0 && ahead.m_most == 2.0f;
+
 			const bool distant = still.m_samples == 80 && still.m_most == 89.0f &&
 			                     still.m_apart[ view_check_lags ] / 80.0 == 49.5;
 			if( !( lagged && distant ) )
 				std::printf( "    partner view check: lagged %d (%.3f %.3f) far %d (%.3f)\n", lagged,
 				             ahead.m_yaw / samples, static_cast< double >( ahead.m_most ), distant,
 				             static_cast< double >( still.m_most ) );
+
 			return lagged && distant;
 		}
 
@@ -2496,14 +2720,18 @@ namespace p2sr::tests {
 			sources.m_partner_slot = []( void* context ) {
 				return static_cast< partner_rig_t* >( context )->m_partner_slot;
 			};
+
 			TestDrive drive;
+
 			if( !drive.install( sources ) )
 				return false;
 
 			const bool refused = !drive.drive( 2, rig.m_path, 0 ) && !drive.drive( 0, folder.file( "none.dem" ), 0 );
 			const bool reading = drive.drive( 0, rig.m_path, 60 - recorded_partner::demo_tail );
+
 			for( int wait = 0; wait < 200 && !drive.replay( 0 ).done( ); ++wait )
 				std::this_thread::sleep_for( std::chrono::milliseconds( 10 ) );
+
 			game_state_t state{ };
 			events.dispatch( frame_event_t{ 1, 0.016f, &state } );
 			events.dispatch( level_start_event_t{ "mp_coop_laser_2", 500 } );
@@ -2522,9 +2750,11 @@ namespace p2sr::tests {
 			const bool stopped = rig.m_source == nullptr && !drive.replay( 0 ).ready( ) && same_run( 600, 640 ) &&
 			                     !same_run( 600, 700 );
 			drive.remove( );
+
 			if( !( refused && reading && other_map && started && partners && stopped ) )
 				std::printf( "    test drive: refused %d reading %d other map %d started %d partner's %d stopped %d\n",
 				             refused, reading, other_map, started, partners, stopped );
+
 			return refused && reading && other_map && started && partners && stopped;
 		}
 

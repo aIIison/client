@@ -33,8 +33,10 @@ namespace p2sr {
 	std::vector< std::pair< ui_command_t::kind_t, std::string > > UiBackend::queued_commands( ) {
 		std::vector< std::pair< ui_command_t::kind_t, std::string > > commands;
 		const std::lock_guard                                         lock{ m_command_mutex };
+
 		for( const ui_command_t& queued : m_commands )
 			commands.emplace_back( queued.m_kind, queued.m_name );
+
 		return commands;
 	}
 
@@ -45,12 +47,14 @@ namespace p2sr {
 		const auto creates = [ model ]( const ui_command_t& queued ) {
 			return queued.m_kind == ui_command_t::kind_t::create_model && queued.m_model == model;
 		};
+
 		const auto belongs = [ model ]( const ui_command_t& queued ) { return queued.m_model == model; };
 		if( !take_back( m_commands, creates, belongs ) )
 			return false;
 
 		m_models[ model - 1 ].m_variable_count.store( 0, std::memory_order_relaxed );
 		m_models[ model - 1 ].m_used.store( false, std::memory_order_release );
+
 		return true;
 	}
 
@@ -60,9 +64,11 @@ namespace p2sr {
 		const auto adds = [ &id ]( const ui_command_t& queued ) {
 			return queued.m_kind == ui_command_t::kind_t::add_hud && queued.m_name == id;
 		};
+
 		const auto belongs = [ &id ]( const ui_command_t& queued ) {
 			return hud_command( queued.m_kind ) && queued.m_name == id;
 		};
+
 		return take_back( m_commands, adds, belongs );
 	}
 
@@ -75,6 +81,7 @@ namespace p2sr {
 
 		{
 			const std::lock_guard lock{ m_command_mutex };
+
 			if( m_commands.size( ) >= max_queued_commands ) {
 				m_warnings.fetch_add( 1, std::memory_order_relaxed );
 				return;
@@ -82,6 +89,7 @@ namespace p2sr {
 
 			if( command.m_kind == ui_command_t::kind_t::destroy_model && drop_unbuilt_model( command.m_model ) )
 				return;
+
 			if( command.m_kind == ui_command_t::kind_t::remove_hud && drop_unbuilt_hud( command.m_name ) )
 				return;
 
@@ -90,13 +98,16 @@ namespace p2sr {
 				m_open_screens.fetch_add( 1, std::memory_order_relaxed );
 				m_stale_keys.screen_opened( );
 			}
+
 			m_commands.push_back( std::move( command ) );
 		}
+
 		m_has_commands.store( true, std::memory_order_release );
 	}
 
 	void UiBackend::apply( ui_command_t& command ) {
 		using kind_t = ui_command_t::kind_t;
+
 		switch( command.m_kind ) {
 		case kind_t::add_screen:
 			put_screen( m_screens, screen_t{ command.m_name, command.m_text, nullptr, false, nullptr, { }, false },
@@ -119,12 +130,14 @@ namespace p2sr {
 					m_open_screens.fetch_sub( 1, std::memory_order_relaxed );
 				}
 			}
+
 			break;
 		case kind_t::close_all:
 			for( screen_t& screen : m_screens ) {
 				if( screen.m_open )
 					hide_screen( screen );
 			}
+
 			m_open_screens.store( 0, std::memory_order_relaxed );
 			break;
 		case kind_t::create_model:
@@ -159,6 +172,7 @@ namespace p2sr {
 				if( element.m_id == command.m_name && element.m_document )
 					change_hud( element, command );
 			}
+
 			break;
 		case kind_t::add_stylesheet:
 			add_stylesheet( command.m_name, command.m_text );

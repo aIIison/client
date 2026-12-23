@@ -52,6 +52,7 @@ namespace p2sr::tests {
 			                  setting_type_t::text, 0.0, 0.0, 0.0, "https://example.invalid/api/v1" } );
 			settings.m_key = config.add( { "restart_key", "client", "Binds", "Restart", "Restarts the chamber.",
 			                               setting_type_t::key, 19.0, 0.0, 0.0, nullptr } );
+
 			return settings;
 		}
 
@@ -66,11 +67,13 @@ namespace p2sr::tests {
 			return find_or_add( config, toggle_setting( "hud_timer", true ) ) == added && config.count( ) == 1 &&
 			       !config.toggle( added ) && find_or_add( config, toggle_setting( "", true ) ) == invalid_setting;
 		}
+
 		// settings start at their defaults, are found by name, and reject
 		// duplicates, incomplete descriptions, names the file can't hold and
 		// out-of-range defaults.
 		bool test_config_defaults( ) {
 			Config config;
+
 			if( !config.load( "p2sr_test_data_missing_folder" ) || config.count( ) != 0 || config.load( nullptr ) ||
 			    config.load( "" ) )
 				return false;
@@ -131,6 +134,7 @@ namespace p2sr::tests {
 			const setting_id_t timer   = config.add( toggle_setting( "hud_timer", true ) );
 
 			changes_t changes;
+
 			if( !config.add_listener( &count_change, &changes ) || config.add_listener( &count_change, &changes ) )
 				return false;
 
@@ -143,6 +147,7 @@ namespace p2sr::tests {
 
 			config.remove_listener( &count_change, &changes );
 			config.set_toggle( timer, true );
+
 			return changes.m_calls == 2;
 		}
 
@@ -153,6 +158,7 @@ namespace p2sr::tests {
 			const std::string url = "https://boards.example.invalid/api/v1?q=\"a b\"\\\n\ttab";
 			{
 				Config config;
+
 				// nothing changed: nothing is written.
 				if( !config.load( folder.path( ) ) || config.save( ) )
 					return false;
@@ -179,6 +185,7 @@ namespace p2sr::tests {
 				return false;
 
 			Config config;
+
 			if( !config.load( folder.path( ) ) )
 				return false;
 
@@ -191,6 +198,7 @@ namespace p2sr::tests {
 			// a value back at its default leaves the file.
 			if( !config.reset( settings.m_restart ) || !config.save( ) )
 				return false;
+
 			config.load( folder.path( ) );
 			return read_text( folder.file( settings_file_name ) ).find( "auto_restart" ) == std::string::npos &&
 			       !config.toggle( settings.m_timer );
@@ -204,6 +212,7 @@ namespace p2sr::tests {
 			write_file( folder.file( config_file_name ),
 			            "version = 2\nfeature_prevent_ehm = 1\nfeature_no_weapon_sway = 1\nfeature_cm_timer = 0\n" );
 			Config config;
+
 			if( !config.load( folder.path( ) ) )
 				return false;
 
@@ -220,6 +229,7 @@ namespace p2sr::tests {
 			    std::strcmp( settings::layout_pages[ settings::shown_page( *config.info( ehm ) ) ].m_id, "session" ) ==
 			        0 &&
 			    std::strcmp( settings::layout_pages[ settings::section_page( "Timer" ) ].m_id, "timer" ) == 0;
+
 			return kept && shown;
 		}
 
@@ -236,6 +246,7 @@ namespace p2sr::tests {
 			            "0\nghost.opacity = 0.75\nhud_timer = 1\n" );
 			{
 				Config config;
+
 				if( !config.load( folder.path( ) ) )
 					return false;
 
@@ -256,6 +267,7 @@ namespace p2sr::tests {
 				return false;
 
 			Config config;
+
 			if( !config.load( folder.path( ) ) )
 				return false;
 
@@ -272,6 +284,7 @@ namespace p2sr::tests {
 			            "version = 2\nhud_timer = 0\nmod.speedometer.size = 3\nmod.speedometer.label = \"km/h\"\n" );
 			{
 				Config config;
+
 				if( !config.load( folder.path( ) ) )
 					return false;
 
@@ -288,6 +301,7 @@ namespace p2sr::tests {
 				return false;
 
 			Config config;
+
 			if( !config.load( folder.path( ) ) )
 				return false;
 
@@ -296,6 +310,7 @@ namespace p2sr::tests {
 			                  setting_type_t::integer, 1.0, 1.0, 5.0, nullptr } );
 			const setting_id_t label = config.add( { "mod.speedometer.label", "speedometer", "HUD", "Label",
 			                                         "The unit shown.", setting_type_t::text, 0.0, 0.0, 0.0, "ups" } );
+
 			return config.integer( size ) == 3 && std::strcmp( config.text( label ), "km/h" ) == 0;
 		}
 
@@ -319,6 +334,7 @@ namespace p2sr::tests {
 
 			Config             config;
 			const setting_id_t timer = config.add( toggle_setting( "hud_timer", true ) );
+
 			return config.load( folder.path( ) ) && !config.toggle( timer );
 		}
 
@@ -331,6 +347,7 @@ namespace p2sr::tests {
 
 			Config             config;
 			const setting_id_t timer = config.add( toggle_setting( "hud_timer", true ) );
+
 			return !config.load( folder.path( ) ) && config.toggle( timer ) && !config.save( ) &&
 			       read_text( folder.file( config_file_name ) ) == future && folder.count( "config.ini.corrupt-" ) == 0;
 		}
@@ -344,6 +361,7 @@ namespace p2sr::tests {
 			            "ghost.opacity = \"0.75\"\nauto_restart = true\n" );
 
 			Config config;
+
 			if( !config.load( folder.path( ) ) )
 				return false;
 
@@ -372,6 +390,7 @@ namespace p2sr::tests {
 		// don't depend on the locale.
 		bool test_config_format( ) {
 			config_document_t document{ };
+
 			if( parse_config( "\xEF\xBB\xBF# comment\r\n; another\r\nversion = 2\r\n\r\nname = \"a \\\"b\\\" \\\\ "
 			                  "\\n\"\r\nnumber = 4\r\nnumber = -3\r\n",
 			                  document ) != config_parse_t::parsed ||
@@ -392,6 +411,7 @@ namespace p2sr::tests {
 			    "version = 2\nno equals sign\n",
 			    "version = one\n",
 			};
+
 			for( const char* text : malformed )
 				if( parse_config( text, document ) != config_parse_t::malformed )
 					return false;
@@ -402,6 +422,7 @@ namespace p2sr::tests {
 			// the new files: sections, places, bare values, state names by
 			// section; a bad line is skipped and named, the rest read.
 			ini_document_t ini{ };
+
 			if( parse_ini( "\xEF\xBB\xBF# c\r\nversion = 3\r\n[hud]\r\nname = \"a \\\"b\\\" \\\\ \\n\"\r\nsway = "
 			               "off\r\nsway @ coop  blue = on\r\n"
 			               "bad line\nsway @ coop! = on\nx = \"open\n[bad section\nlast = 1\n",
@@ -411,11 +432,13 @@ namespace p2sr::tests {
 			    ini.m_lines[ 2 ].m_value != "on" || ini.m_lines[ 3 ].m_name != "last" ||
 			    ini.m_lines[ 3 ].m_section != "" || ini.m_skipped.size( ) != 4 || ini.m_skipped[ 0 ].m_line != 7 )
 				return false;
+
 			if( parse_ini( "version = 1\n[cm]\nboard_tab = 1\n[client]\nplain = 2\n", 1, true, ini ) !=
 			        ini_parse_t::parsed ||
 			    ini.m_lines.size( ) != 2 || ini.m_lines[ 0 ].m_name != "cm.board_tab" ||
 			    ini.m_lines[ 1 ].m_name != "plain" )
 				return false;
+
 			if( parse_ini( "name = 1\n", 3, false, ini ) != ini_parse_t::unusable ||
 			    parse_ini( std::string{ "version = 3\n\0", 13 }, 3, false, ini ) != ini_parse_t::unusable ||
 			    parse_ini( "version = 4\nname = 1\n", 3, false, ini ) != ini_parse_t::newer ||
@@ -460,6 +483,7 @@ namespace p2sr::tests {
 			                     fallback };
 			info.m_choices      = choices;
 			info.m_choice_count = choices ? 3 : 0;
+
 			return info;
 		}
 
@@ -483,6 +507,7 @@ namespace p2sr::tests {
 				    config.set_decimal( compare, 1.0f ) || !config.save( ) )
 					return false;
 			}
+
 			if( read_text( folder.file( settings_file_name ) )
 			        .find( "Default: pb (pb, sum_of_best, none).\ntimer_compare = sum_of_best\n" ) ==
 			    std::string::npos )
@@ -518,6 +543,7 @@ namespace p2sr::tests {
 		bool test_config_override( ) {
 			TempFolder folder{ "config_override" };
 			Config     config;
+
 			if( !config.load( folder.path( ) ) )
 				return false;
 
@@ -542,6 +568,7 @@ namespace p2sr::tests {
 				return false;
 
 			write_file( folder.file( config_file_name ), "version = 2\nhud_timer = 1\ndemo_limit = 9\n" );
+
 			if( !config.load( folder.path( ) ) || config.integer( settings.m_limit ) != 50 ||
 			    config.saved( settings.m_limit ) != 9.0 || changes.m_calls != 1 )
 				return false;
@@ -565,6 +592,7 @@ namespace p2sr::tests {
 			TempFolder folder{ "config_override_file" };
 			{
 				Config config;
+
 				if( !config.load( folder.path( ) ) )
 					return false;
 
@@ -573,6 +601,7 @@ namespace p2sr::tests {
 				if( !config.set_override( timer, 0.0 ) || config.save( ) )
 					return false;
 			}
+
 			return folder.count( settings_file_name ) == 0;
 		}
 
@@ -654,6 +683,7 @@ namespace p2sr::tests {
 			settings.m_livesplit =
 			    config.add( { "livesplit_enabled", "livesplit", "LiveSplit", "Connect to LiveSplit",
 			                  "Sends splits to LiveSplit.", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
+
 			return settings;
 		}
 
@@ -667,6 +697,7 @@ namespace p2sr::tests {
 				place = { "performance", "Rendering", 50 };
 			else
 				return false;
+
 			return true;
 		}
 
@@ -683,15 +714,18 @@ namespace p2sr::tests {
 			{
 				Config config;
 				add_migrated( config );
+
 				if( old.empty( ) || !config.load( folder.path( ) ) )
 					return false;
 			}
+
 			if( folder.count( settings_file_name ) != 0 || read_text( folder.file( config_file_name ) ) != old )
 				return false;
 
 			{
 				Config config;
 				config.set_file_order( &order_migrated, nullptr );
+
 				const migrated_t settings = add_migrated( config );
 				if( !config.load( folder.path( ) ) || config.toggle( settings.m_sway ) ||
 				    std::strcmp( config.text( settings.m_reflex ), "boost" ) != 0 ||
@@ -704,6 +738,7 @@ namespace p2sr::tests {
 
 			const std::string settings_text = read_text( folder.file( settings_file_name ) );
 			const std::string state_text    = read_text( folder.file( state_file_name ) );
+
 			if( settings_text != read_text( fixture_path( "fixtures/config/settings-v3.ini" ) ) ||
 			    state_text != read_text( fixture_path( "fixtures/config/state-v1.ini" ) ) ||
 			    read_text( folder.file( "backups/config-v2.ini" ) ) != old || folder.count( config_file_name ) != 0 )
@@ -713,6 +748,7 @@ namespace p2sr::tests {
 			Config config;
 			config.set_file_order( &order_migrated, nullptr );
 			const migrated_t settings = add_migrated( config );
+
 			return config.load( folder.path( ) ) && !config.save( ) && config.integer( settings.m_fov ) == 105 &&
 			       config.integer( settings.m_tab ) == 1 &&
 			       read_text( folder.file( settings_file_name ) ) == settings_text && folder.count( "backups" ) == 1;
@@ -726,6 +762,7 @@ namespace p2sr::tests {
 				Config config;
 				config.set_file_order( &order_migrated, nullptr );
 				const migrated_t settings = add_migrated( config );
+
 				if( !config.load( folder.path( ) ) )
 					return false;
 
@@ -734,6 +771,7 @@ namespace p2sr::tests {
 				const setting_variant_t bad_place[]{ { "co=op", 1.0, nullptr } };
 				const setting_variant_t reflex[]{ { "fullgame", 0.0, "on" } };
 				const setting_variant_t unknown_choice[]{ { "fullgame", 0.0, "max" } };
+
 				if( !config.set_variants( settings.m_sway, sway, 2 ) ||
 				    config.set_variants( settings.m_sway, bad_value, 1 ) ||
 				    config.set_variants( settings.m_sway, bad_place, 1 ) ||
@@ -757,6 +795,7 @@ namespace p2sr::tests {
 			const migrated_t  settings = add_migrated( config );
 			setting_variant_t first{ };
 			setting_variant_t reflex{ };
+
 			return config.load( folder.path( ) ) && config.variant_count( settings.m_sway ) == 2 &&
 			       config.variant( settings.m_sway, 0, first ) && std::strcmp( first.m_place, "coop" ) == 0 &&
 			       first.m_value == 0.0 && config.variant( settings.m_reflex, 0, reflex ) &&
@@ -771,6 +810,7 @@ namespace p2sr::tests {
 			const std::string text =
 			    "version = 3\n[general]\nhud_timer = off\nthis is not a setting\ndemo_limit = 7\nboard_url = \"open\n";
 			write_file( folder.file( settings_file_name ), text );
+
 			for( int start = 0; start < 2; ++start ) {
 				Config                config;
 				const file_settings_t settings = add_file_settings( config );
@@ -783,10 +823,13 @@ namespace p2sr::tests {
 
 			Config                config;
 			const file_settings_t settings = add_file_settings( config );
+
 			if( !config.load( folder.path( ) ) || !config.save( ) )
 				return false;
+
 			config.load( folder.path( ) );
 			const std::string saved = read_text( folder.file( settings_file_name ) );
+
 			return saved.find( "this is not" ) == std::string::npos &&
 			       saved.find( "demo_limit = 7\n" ) != std::string::npos && !config.toggle( settings.m_timer );
 		}
@@ -797,7 +840,8 @@ namespace p2sr::tests {
 			TempFolder        folder{ "config_newer_settings" };
 			const std::string future = "version = 4\n[general]\nhud_timer = off\n";
 			write_file( folder.file( settings_file_name ), future );
-			Config             config;
+			Config config;
+
 			const setting_id_t timer = config.add( toggle_setting( "hud_timer", true ) );
 			if( config.load( folder.path( ) ) || config.toggle( timer ) || !config.set_toggle( timer, true ) ||
 			    config.save( ) || read_text( folder.file( settings_file_name ) ) != future )

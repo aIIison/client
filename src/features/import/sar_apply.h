@@ -36,6 +36,7 @@ namespace p2sr::sar_import {
 		// a row's value now and setting it (custom_actions::read_step, write_step).
 		bool ( *m_read )( void* context, const custom_actions::step_t& step, std::string& value ){ };
 		bool ( *m_write )( void* context, const custom_actions::step_t& step, const char* value ){ };
+
 		// stores a Settings row's value as it is, for a row whose control
 		// waits for another (Fullbright's brightness while Fullbright is
 		// off); null: such a row keeps its value.
@@ -77,6 +78,7 @@ namespace p2sr::sar_import {
 		std::int64_t               m_time{ };  // when it was applied, unix time; 0 when unknown
 		std::vector< kept_bind_t > m_keep;
 	};
+
 	import_state_t import_state( const std::string& user_data );
 
 	// binds each kept key back to the import's bind while it holds its

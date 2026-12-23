@@ -17,6 +17,7 @@ namespace p2sr {
 	    "ui_loadingscreen_transition_time",
 	    "ui_loadingscreen_mintransition_time",
 	};
+
 	inline constexpr std::size_t load_screen_delay_count{ sizeof( load_screen_delay_cvars ) /
 	                                                      sizeof( load_screen_delay_cvars[ 0 ] ) };
 

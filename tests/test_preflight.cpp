@@ -36,12 +36,15 @@ namespace p2sr::tests {
 			setup.m_values = default_features( );
 			setup.m_available.fill( true );
 			setup.m_rule_starts.fill( std::nanf( "" ) );
+
 			for( std::size_t index = 0; index < run_mode::rule_count; ++index ) {
 				const run_mode::rule_t& rule = run_mode::rules[ index ];
 				setup.m_rule_values[ index ] = rule.m_kind == run_mode::rule_kind_t::range ? rule.m_min : rule.m_value;
 			}
+
 			if( rules )
 				setup.m_rule_values[ 0 ] = 1000.0f;
+
 			return setup;
 		}
 
@@ -54,11 +57,13 @@ namespace p2sr::tests {
 		// that stop an attempt counting say so.
 		bool test_every_reason( ) {
 			bool ok = true;
+
 			for( std::size_t index = 0; index < static_cast< std::size_t >( reason_t::count ); ++index ) {
 				const auto  reason = static_cast< reason_t >( index );
 				line_t      lines[ preflight::max_lines ]{ };
 				std::size_t count  = lines_for( stock_setup( bit( reason ) ), lines );
 				bool        usable = count > 0;
+
 				for( std::size_t at = 0; at < count; ++at ) {
 					usable = usable &&
 					         ( lines[ at ].m_can_fix || lines[ at ].m_when[ 0 ] || reason == reason_t::fixes ) &&
@@ -66,8 +71,10 @@ namespace p2sr::tests {
 					usable = usable && lines[ at ].m_counts == ( run_mode::counting_reasons( bit( reason ) ) != 0 ) &&
 					         lines[ at ].m_index == static_cast< std::int32_t >( at );
 				}
+
 				if( !usable )
 					std::printf( "[preflight] reason %zu has no usable line\n", index );
+
 				ok = ok && usable;
 			}
 
@@ -77,6 +84,7 @@ namespace p2sr::tests {
 				return lines_for( stock_setup( bit( reason ) ), lines ) ? static_cast< fix_t >( lines[ 0 ].m_fix )
 				                                                        : fix_t::none;
 			};
+
 			return ok && fix_of( reason_t::practice ) == fix_t::run_mode &&
 			       fix_of( reason_t::cheats ) == fix_t::cheats && fix_of( reason_t::timescale ) == fix_t::timescale &&
 			       fix_of( reason_t::game_unknown ) == fix_t::none && fix_of( reason_t::plugins ) == fix_t::none &&
@@ -102,6 +110,7 @@ namespace p2sr::tests {
 
 			setup.m_badge.m_restart = run_mode::restart_offer_t::none;
 			const std::size_t waits = lines_for( setup, lines );
+
 			return offered && waits == 1 && !lines[ 0 ].m_can_fix && text_is( lines[ 0 ].m_when, "Next start" );
 		}
 
@@ -146,6 +155,7 @@ namespace p2sr::tests {
 				if( std::strcmp( run_mode::rules[ index ].m_name, name ) == 0 )
 					return index;
 			}
+
 			return run_mode::rule_count;
 		}
 
@@ -165,7 +175,8 @@ namespace p2sr::tests {
 			setup.m_rule_starts[ rate ]   = 30000.0f;
 			setup.m_rule_values[ sense ]  = std::nanf( "" );
 			setup.m_rule_values[ tick ]   = 100.0f;
-			line_t            lines[ preflight::max_lines ]{ };
+			line_t lines[ preflight::max_lines ]{ };
+
 			const std::size_t count = lines_for( setup, lines );
 			if( count != 4 )
 				return false;
@@ -174,7 +185,8 @@ namespace p2sr::tests {
 			const line_t& earlier     = lines[ 1 ];
 			const line_t& rates       = lines[ 2 ];
 			const line_t& ticks       = lines[ 3 ];
-			const bool    ok =
+
+			const bool ok =
 			    text_is( sensitivity.m_title, "sensitivity isn't a number" ) &&
 			    text_is( sensitivity.m_button, "Set to 3" ) && sensitivity.m_value == 3.0f &&
 			    text_is( earlier.m_title, "cl_interp changed in this run" ) && !earlier.m_can_fix &&
@@ -208,6 +220,7 @@ namespace p2sr::tests {
 			                                        bit( reason_t::fixes ) | bit( reason_t::cheats ) );
 			copy_text( setup.m_modpack, "textures" );
 			const std::size_t count = lines_for( setup, lines );
+
 			return legal && count == 4 && text_is( lines[ 0 ].m_title, "Practice mode" ) &&
 			       text_is( lines[ 1 ].m_title, "Cheats are on" ) && lines[ 0 ].m_counts && lines[ 1 ].m_counts &&
 			       text_is( lines[ 2 ].m_title, "Unverified modpack loaded" ) && !lines[ 2 ].m_counts &&
@@ -221,8 +234,10 @@ namespace p2sr::tests {
 		// pending now, so even with every row on it is the line it can't name.
 		bool test_fixes_split( ) {
 			preflight::setup_t setup = stock_setup( bit( reason_t::fixes ) );
+
 			for( std::size_t index = 0; index < feature_count; ++index )
 				setup.m_values[ index ] = feature_table[ index ].m_maximum;
+
 			line_t      lines[ preflight::max_lines ]{ };
 			std::size_t count = lines_for( setup, lines );
 			bool ok = count == 1 && text_is( lines[ 0 ].m_title, "Unverified fixes on" ) && lines[ 0 ].m_feature == -1;
@@ -235,6 +250,7 @@ namespace p2sr::tests {
 			// in practice mode practice_only rows don't count as pending.
 			setup = stock_setup( bit( reason_t::practice ) );
 			count = lines_for( setup, lines );
+
 			return ok && count == 1 && text_is( lines[ 0 ].m_button, "Switch to Run" );
 		}
 
@@ -280,32 +296,42 @@ namespace p2sr::tests {
 				actions.m_read    = []( void* context, preflight::setup_t& setup ) {
                     setup = static_cast< const log_t* >( context )->m_setup;
 				};
+
 				// Switch to Run clears the practice line, Turn them off the
 				// modpacks'.
 				actions.m_fix = []( void* context, fix_t fix, feature_t ) {
 					auto& log = *static_cast< log_t* >( context );
+
 					if( fix == fix_t::run_mode ) {
 						log.m_setup.m_badge.m_reasons &= ~bit( reason_t::practice );
 						log.m_log += "run;";
+
 						return true;
 					}
+
 					if( fix == fix_t::modpacks_off ) {
 						log.m_setup.m_badge.m_reasons &= ~bit( reason_t::modpacks );
 						log.m_log += "packs;";
+
 						return true;
 					}
+
 					log.m_log += "other;";
 					return false;
 				};
+
 				actions.m_paused = []( void* context ) { return static_cast< const log_t* >( context )->m_paused; };
+
 				// a setting set back inside the rules clears its line.
 				actions.m_set_variable = []( void* context, const char* name, float value ) {
 					auto& log = *static_cast< log_t* >( context );
 					log.m_log += std::string{ name } + " " + std::to_string( static_cast< int >( value ) ) + ";";
 					log.m_setup.m_badge.m_reasons &= ~bit( reason_t::rules );
 					log.m_setup.m_badge.m_rules = 0;
+
 					return true;
 				};
+
 				return m_screen.install( { &m_ui, &m_events, &m_state, actions } );
 			}
 
@@ -323,12 +349,14 @@ namespace p2sr::tests {
 		// setup the fix changed.
 		bool test_screen_fixes( ) {
 			rig_t rig;
+
 			if( !rig.start( ) || rig.listeners( ) != 0 )
 				return false;
 
 			preflight::PreflightScreen& screen = rig.m_screen;
 			const bool                  opened = screen.open( ) && screen.showing( ) &&
 			                    rig.m_ui.showing( preflight::PreflightScreen::screen_id ) && rig.listeners( ) == 1;
+
 			// practice (fix), plugins (next start), modpacks (fix).
 			const bool lines = screen.line_count( ) == 3 && screen.focus( ) == 0 && !screen.legal( ) &&
 			                   !screen.line( 1 ).m_can_fix;
@@ -354,6 +382,7 @@ namespace p2sr::tests {
 			const bool closed = !screen.showing( ) && !rig.m_ui.showing( preflight::PreflightScreen::screen_id ) &&
 			                    rig.listeners( ) == 0;
 			screen.remove( );
+
 			return opened && lines && run && stays && fixed && none && legal && closed && !screen.open( );
 		}
 
@@ -361,6 +390,7 @@ namespace p2sr::tests {
 		// value through the client, and the line goes (#978).
 		bool test_screen_rule_fix( ) {
 			rig_t rig;
+
 			if( !rig.start( ) )
 				return false;
 
@@ -369,6 +399,7 @@ namespace p2sr::tests {
 			const bool                  opened = screen.open( ) && screen.line_count( ) == 1 && screen.focus( ) == 0;
 			const bool                  fixed = screen.fix( 0 ) && rig.m_log.m_log == "fps_max 999;" && screen.legal( );
 			screen.remove( );
+
 			return opened && fixed;
 		}
 
@@ -376,6 +407,7 @@ namespace p2sr::tests {
 		// game resuming or the map ending does.
 		bool test_screen_closes( ) {
 			rig_t rig;
+
 			if( !rig.start( ) )
 				return false;
 
@@ -430,6 +462,7 @@ namespace p2sr::tests {
 			                                                 accepted );
 			const bool clean       = !preflight::check_first( run_mode_t::run, 0, accepted ) && accepted == 0;
 			const bool back        = preflight::check_first( run_mode_t::run, key, accepted );
+
 			return keys && practice && first && repeat && changed && clean && back;
 		}
 
@@ -446,6 +479,7 @@ namespace p2sr::tests {
 			auto& starts = *static_cast< starts_t* >( context );
 			starts.m_log += std::string{ "start " } + ( target ? target : "" ) +
 			                ( extra && extra[ 0 ] ? std::string{ " " } + extra : "" ) + ";";
+
 			return true;
 		}
 
@@ -456,6 +490,7 @@ namespace p2sr::tests {
 		// the rig in Run mode with cheats on, and the pause the check asks for.
 		bool start_gate( rig_t& rig ) {
 			g_starts = { };
+
 			if( !rig.start( ) )
 				return false;
 
@@ -466,15 +501,19 @@ namespace p2sr::tests {
 			actions.m_read    = []( void* context, preflight::setup_t& setup ) {
                 setup = static_cast< const log_t* >( context )->m_setup;
 			};
+
 			actions.m_fix = []( void* context, fix_t fix, feature_t ) {
 				auto& log = *static_cast< log_t* >( context );
+
 				if( fix != fix_t::cheats )
 					return false;
 
 				log.m_setup.m_badge.m_reasons &= ~bit( reason_t::cheats );
 				log.m_log += "cheats;";
+
 				return true;
 			};
+
 			actions.m_paused  = []( void* context ) { return static_cast< const log_t* >( context )->m_paused; };
 			actions.m_menu_up = []( void* ) { return g_starts.m_menu_up; };
 			actions.m_pause   = []( void* context ) {
@@ -484,10 +523,12 @@ namespace p2sr::tests {
                 static_cast< log_t* >( context )->m_log += "pause;";
                 return true;
 			};
+
 			actions.m_resume = []( void* context ) {
 				static_cast< log_t* >( context )->m_log += "resume;";
 				return true;
 			};
+
 			return rig.m_screen.install( { &rig.m_ui, &rig.m_events, &rig.m_state, actions } );
 		}
 
@@ -496,12 +537,14 @@ namespace p2sr::tests {
 		// and the next start with the same problem goes ahead at once.
 		bool test_start_held( ) {
 			rig_t rig;
+
 			if( !start_gate( rig ) )
 				return false;
 
 			preflight::PreflightScreen& screen = rig.m_screen;
 			const bool held = screen.start( chamber( "sp_a1_intro2" ) ) && screen.holding( ) && screen.showing( ) &&
 			                  g_starts.m_log.empty( ) && rig.m_log.m_log.empty( );
+
 			// Turn cheats off, then Play anyway's stop below it.
 			const bool focus = screen.focus( ) == 0;
 			screen.key( ui_key::down );
@@ -519,6 +562,7 @@ namespace p2sr::tests {
 			rig.m_log.m_setup  = stock_setup( bit( reason_t::cheats ) | bit( reason_t::modpacks ) );
 			const bool changed = screen.start( chamber( "sp_a1_intro3" ) ) && screen.holding( ) && screen.showing( );
 			screen.remove( );
+
 			return held && focus && play_stop && stays && played && repeat && changed;
 		}
 
@@ -526,6 +570,7 @@ namespace p2sr::tests {
 		// once the problems are fixed and Play takes the start; Cancel drops it.
 		bool test_start_not_held( ) {
 			rig_t rig;
+
 			if( !start_gate( rig ) )
 				return false;
 
@@ -557,6 +602,7 @@ namespace p2sr::tests {
 			rig.m_log.m_setup = stock_setup( bit( reason_t::cheats ) );
 			const bool again  = screen.start( chamber( "sp_a1_intro4" ) ) && screen.holding( );
 			screen.remove( );
+
 			return practice && clean && cancelled && asks && fixed && played && again;
 		}
 
@@ -565,6 +611,7 @@ namespace p2sr::tests {
 		// doesn't pause again; when it can't pause, the restart runs.
 		bool test_start_in_map( ) {
 			rig_t rig;
+
 			if( !start_gate( rig ) )
 				return false;
 
@@ -573,6 +620,7 @@ namespace p2sr::tests {
 			rig.m_log.m_paused = false;
 			const bool held    = screen.start( chamber( "restart" ) ) && screen.holding_game( ) &&
 			                  rig.m_log.m_log == "pause;";
+
 			// the pause comes a frame later; until then it stays.
 			rig.frame( );
 			const bool waits   = screen.showing( );
@@ -596,6 +644,7 @@ namespace p2sr::tests {
 			const bool runs      = screen.start( chamber( "restart" ) ) && !screen.showing( ) &&
 			                  g_starts.m_log == "start restart;start restart;";
 			screen.remove( );
+
 			return held && waits && cancelled && menu && played && runs;
 		}
 
@@ -611,6 +660,7 @@ namespace p2sr::tests {
 				bool     m_session_marked;
 				bool     m_holds;
 			};
+
 			const case_t cases[]{
 			    { reason_t::cheats_earlier, false, false, false, false },
 			    { reason_t::cheats_earlier, true, false, false, true },
@@ -627,23 +677,29 @@ namespace p2sr::tests {
 			    { reason_t::cheats, false, false, false, true },
 			    { reason_t::timescale, false, false, false, true },
 			};
+
 			bool ok = true;
+
 			for( const case_t& entry : cases ) {
 				preflight::setup_t setup = stock_setup( bit( entry.m_reason ) );
+
 				if( entry.m_reason == reason_t::rules ) {
 					setup.m_badge.m_rules         = 0;
 					setup.m_badge.m_rules_earlier = 1;
 				}
+
 				setup.m_run_goes_on    = entry.m_run_goes_on;
 				setup.m_development_on = entry.m_development_on;
 				setup.m_session_marked = entry.m_session_marked;
 				line_t            lines[ preflight::max_lines ]{ };
 				const std::size_t count = lines_for( setup, lines );
-				const bool        right = count == 1 && lines[ 0 ].m_counts &&
+
+				const bool right = count == 1 && lines[ 0 ].m_counts &&
 				                   ( preflight::problem_key( lines, count ) != 0 ) == entry.m_holds;
 				if( !right )
 					std::printf( "  %s: goes on %d, development %d, session %d\n", lines[ 0 ].m_title,
 					             entry.m_run_goes_on, entry.m_development_on, entry.m_session_marked );
+
 				ok = ok && right;
 			}
 
@@ -652,6 +708,7 @@ namespace p2sr::tests {
 			both.m_badge.m_rules_earlier = 2;
 			line_t            lines[ preflight::max_lines ]{ };
 			const std::size_t count = lines_for( both, lines );
+
 			return ok && count == 2 && lines[ 0 ].m_holds && !lines[ 1 ].m_holds;
 		}
 
@@ -660,6 +717,7 @@ namespace p2sr::tests {
 		// (#1639). the check opened by hand lists the line.
 		bool test_start_clears( ) {
 			rig_t rig;
+
 			if( !start_gate( rig ) )
 				return false;
 
@@ -681,6 +739,7 @@ namespace p2sr::tests {
 			rig.m_log.m_setup = stock_setup( bit( reason_t::cheats ) );
 			const bool on     = screen.start( chamber( "restart" ) ) && screen.holding( );
 			screen.remove( );
+
 			return restarted && listed && held && played && on;
 		}
 

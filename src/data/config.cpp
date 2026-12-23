@@ -63,14 +63,18 @@ namespace p2sr {
 		std::string keep_bad_copy( const fs::path& file, const std::string& text ) {
 			const std::string prefix = file.filename( ).u8string( ) + ".bad-";
 			std::error_code   error;
+
 			for( const fs::directory_entry& entry : fs::directory_iterator{ file.parent_path( ), error } ) {
 				std::string other;
+
 				if( entry.path( ).filename( ).u8string( ).rfind( prefix, 0 ) == 0 &&
 				    read_file( entry.path( ).u8string( ), other ) && other == text )
 					return entry.path( ).filename( ).u8string( );
 			}
+
 			const std::string name = prefix + std::to_string( unix_time( ) );
 			write_file( ( file.parent_path( ) / fs::u8path( name ) ).u8string( ), text );
+
 			return name;
 		}
 
@@ -80,6 +84,7 @@ namespace p2sr {
 			const fs::path    backups = folder / config_backup_folder;
 			const std::string stem    = "config-v" + std::to_string( version );
 			std::error_code   error;
+
 			for( int number = 1;; ++number ) {
 				const fs::path path =
 				    backups /
@@ -164,6 +169,7 @@ namespace p2sr {
 				const std::lock_guard lock{ m_mutex };
 				m_stop = true;
 			}
+
 			m_wake.notify_all( );
 			m_worker.join( );
 		}
@@ -171,7 +177,8 @@ namespace p2sr {
 		static void write( const job_t& job ) {
 			const bool settings = write_file_durable( ( job.m_folder / settings_file_name ).u8string( ),
 			                                          job.m_settings );
-			const bool state    = write_file_durable( ( job.m_folder / state_file_name ).u8string( ), job.m_state );
+
+			const bool state = write_file_durable( ( job.m_folder / state_file_name ).u8string( ), job.m_state );
 			if( !job.m_migrate || !settings || !state )
 				return;
 
@@ -188,6 +195,7 @@ namespace p2sr {
 				{
 					std::unique_lock lock{ m_mutex };
 					m_wake.wait( lock, [ this ] { return m_stop || m_has_pending; } );
+
 					if( !m_has_pending )
 						return;
 
@@ -202,6 +210,7 @@ namespace p2sr {
 					const std::lock_guard lock{ m_mutex };
 					m_writing = false;
 				}
+
 				m_idle.notify_all( );
 			}
 		}
@@ -241,6 +250,7 @@ namespace p2sr {
 			for( std::size_t index = 0; index < info.m_choice_count && info.m_choices[ index ].m_id; ++index )
 				if( std::strcmp( info.m_choices[ index ].m_id, id ) == 0 )
 					return true;
+
 			return false;
 		}
 
@@ -255,9 +265,12 @@ namespace p2sr {
 				return false;
 
 			const double before = entry->read( );
+
 			if( entry->m_value != value )
 				m_dirty = true;
+
 			entry->m_value = value;
+
 			if( entry->read( ) != before )
 				notify( setting );
 
@@ -282,8 +295,10 @@ namespace p2sr {
 		static bool can_take( const setting_info_t& info, const setting_variant_t& variant ) noexcept {
 			if( stores_text( info ) )
 				return variant.m_text && ( info.m_type != setting_type_t::choice || offered( info, variant.m_text ) );
+
 			if( info.m_type == setting_type_t::key )
 				return std::isfinite( variant.m_value ) && variant.m_value == std::floor( variant.m_value );
+
 			return std::isfinite( variant.m_value ) && can_override( info, variant.m_value );
 		}
 
@@ -303,6 +318,7 @@ namespace p2sr {
 				text = line.m_value;
 				return true;
 			}
+
 			return !line.m_quoted && parse_config_number( info.m_type, line.m_value, value ) &&
 			       in_range( info, value ) && ( info.m_type != setting_type_t::toggle || value == 0.0 || value == 1.0 );
 		}
@@ -318,6 +334,7 @@ namespace p2sr {
 
 				double      value{ };
 				std::string text;
+
 				if( !read_value( entry.m_info, line, value, text ) )
 					continue;
 
@@ -326,7 +343,8 @@ namespace p2sr {
 						entry.m_text = text;
 					else
 						entry.m_value = value;
-				} else {
+				}
+				else {
 					entry.m_variants.push_back( { line.m_place, value, text } );
 				}
 			}
@@ -351,6 +369,7 @@ namespace p2sr {
 		void apply_document( std::vector< kept_line_t > lines ) {
 			std::vector< std::string > before;
 			before.reserve( m_entries.size( ) );
+
 			for( const entry_t& entry : m_entries )
 				before.push_back( active( entry ) );
 
@@ -359,10 +378,12 @@ namespace p2sr {
 			             lines.end( ) );
 
 			m_unknown.clear( );
+
 			for( const kept_line_t& kept : lines ) {
 				const bool known = std::any_of( m_entries.begin( ), m_entries.end( ), [ & ]( const entry_t& entry ) {
 					return kept.m_line.m_name == entry.m_info.m_name;
 				} );
+
 				if( !known )
 					m_unknown.push_back( kept );
 			}
@@ -383,8 +404,10 @@ namespace p2sr {
 			const setting_info_t& info = entry.m_info;
 			if( stores_text( info ) )
 				return entry.m_text == ( info.m_default_text ? info.m_default_text : "" );
+
 			const double fallback = info.m_type == setting_type_t::toggle ? ( info.m_default != 0.0 ? 1.0 : 0.0 )
 			                                                              : info.m_default;
+
 			return entry.m_value == fallback;
 		}
 
@@ -408,6 +431,7 @@ namespace p2sr {
 				append_value( out, entry.m_info, entry.m_value, entry.m_text );
 				out += '\n';
 			}
+
 			for( const variant_t& variant : entry.m_variants ) {
 				out += key;
 				out += " @ " + variant.m_place + " = ";
@@ -418,8 +442,10 @@ namespace p2sr {
 
 		static void append_kept( std::string& out, const ini_line_t& line, const std::string& key ) {
 			out += key;
+
 			if( !line.m_place.empty( ) )
 				out += " @ " + line.m_place;
+
 			out += " = ";
 			append_ini_value( out, line.m_value, line.m_quoted );
 			out += '\n';
@@ -441,6 +467,7 @@ namespace p2sr {
 		// unplaced ones, then the mods' in the order added.
 		std::vector< item_t > settings_items( ) const {
 			std::vector< item_t > items;
+
 			for( std::size_t index = 0; index < m_entries.size( ); ++index ) {
 				const entry_t& entry = m_entries[ index ];
 				if( entry.m_info.m_store != setting_store_t::settings || !written( entry ) )
@@ -458,6 +485,7 @@ namespace p2sr {
 					items.push_back( { std::string{ "mod." } + entry.m_info.m_owner, entry.m_info.m_section,
 					                   ( 2ull << 32 ) + index, &entry } );
 			}
+
 			std::stable_sort( items.begin( ), items.end( ),
 			                  []( const item_t& left, const item_t& right ) { return left.m_rank < right.m_rank; } );
 
@@ -478,8 +506,10 @@ namespace p2sr {
                 if( std::find( pages.begin( ), pages.end( ), page ) == pages.end( ) )
                     pages.push_back( page );
 			};
+
 			for( const item_t& item : items )
 				add( item.m_page );
+
 			for( const kept_line_t& kept : m_unknown ) {
 				if( kept.m_origin != origin_t::state )
 					add( kept_section( kept ) );
@@ -500,19 +530,24 @@ namespace p2sr {
 			text += "# Change them in the game's Settings menu. If you edit this file, close the\n";
 			text += "# game first: the client rewrites it, comments included.\n";
 			text += "version = " + std::to_string( settings_file_version ) + "\n";
+
 			for( const std::string& page : settings_pages( items ) ) {
 				text += "\n[" + page + "]\n";
 				std::string section;
+
 				for( const item_t& item : items ) {
 					if( item.m_page != page )
 						continue;
+
 					if( item.m_section && item.m_section[ 0 ] && section != item.m_section ) {
 						section = item.m_section;
 						text += "# --- " + section + " ---\n";
 					}
+
 					text += "# " + setting_comment( item.m_entry->m_info ) + "\n";
 					append_lines( text, *item.m_entry, item.m_entry->m_info.m_name );
 				}
+
 				for( const kept_line_t& kept : m_unknown ) {
 					if( kept.m_origin != origin_t::state && kept_section( kept ) == page )
 						append_kept( text, kept.m_line, kept.m_line.m_name );
@@ -528,31 +563,38 @@ namespace p2sr {
 			const std::size_t dot = name.find( '.' );
 			if( dot == std::string::npos )
 				return { "client", name };
+
 			return { name.substr( 0, dot ), name.substr( dot + 1 ) };
 		}
 
 		// state.ini: by section name, values in the order added; no comments.
 		std::string format_state( ) const {
 			std::vector< std::string > sections;
+
 			for( const entry_t& entry : m_entries )
 				if( entry.m_info.m_store == setting_store_t::state && written( entry ) )
 					sections.push_back( state_key( entry.m_info.m_name ).first );
+
 			for( const kept_line_t& kept : m_unknown )
 				if( kept.m_origin == origin_t::state )
 					sections.push_back( state_key( kept.m_line.m_name ).first );
+
 			std::sort( sections.begin( ), sections.end( ) );
 			sections.erase( std::unique( sections.begin( ), sections.end( ) ), sections.end( ) );
 
 			std::string text;
 			text += "# P2SR Client state: what the menus remember. Rewritten by the client.\n";
 			text += "version = " + std::to_string( state_file_version ) + "\n";
+
 			for( const std::string& section : sections ) {
 				text += "\n[" + section + "]\n";
+
 				for( const entry_t& entry : m_entries ) {
 					const auto key = state_key( entry.m_info.m_name );
 					if( entry.m_info.m_store == setting_store_t::state && written( entry ) && key.first == section )
 						append_lines( text, entry, key.second.c_str( ) );
 				}
+
 				for( const kept_line_t& kept : m_unknown ) {
 					const auto key = state_key( kept.m_line.m_name );
 					if( kept.m_origin == origin_t::state && key.first == section )
@@ -570,10 +612,12 @@ namespace p2sr {
 			const fs::path  file = m_folder / name;
 			std::error_code error;
 			fs::remove( fs::u8path( file.u8string( ) + ".tmp" ), error );
+
 			if( !fs::exists( file, error ) && !error )
 				return true;
 
 			std::string text;
+
 			if( error || !read_file( file.u8string( ), text ) ) {
 				m_read_only = true;
 				return false;
@@ -598,11 +642,14 @@ namespace p2sr {
 			// as it was is kept beside it.
 			if( !document.m_skipped.empty( ) ) {
 				const std::string copy = keep_bad_copy( file, text );
+
 				for( const ini_problem_t& problem : document.m_skipped )
 					m_skipped.push_back( std::string{ name } + " line " + std::to_string( problem.m_line ) + ": " +
 					                     problem.m_reason + "; the file as it was is kept as " + copy );
+
 				m_dirty = true;
 			}
+
 			return true;
 		}
 
@@ -610,10 +657,12 @@ namespace p2sr {
 		bool read_legacy( std::vector< kept_line_t >& lines ) {
 			const fs::path  file = m_folder / config_file_name;
 			std::error_code error;
+
 			if( !fs::exists( file, error ) && !error )
 				return true;
 
 			std::string text;
+
 			if( error || !read_file( file.u8string( ), text ) ) {
 				m_read_only = true;
 				return false;
@@ -627,6 +676,7 @@ namespace p2sr {
 				m_read_only = true;
 				return false;
 			}
+
 			if( parsed == config_parse_t::malformed ) {
 				move_aside( file.u8string( ) );
 				return false;
@@ -635,9 +685,11 @@ namespace p2sr {
 			for( config_line_t& line : document.m_lines )
 				lines.push_back( { { { }, std::move( line.m_name ), { }, std::move( line.m_value ), line.m_quoted },
 				                   origin_t::legacy } );
+
 			m_migrate        = true;
 			m_dirty          = true;
 			m_legacy_version = document.m_version;
+
 			return true;
 		}
 	};
@@ -664,10 +716,12 @@ namespace p2sr {
 		std::vector< kept_line_t > lines;
 		std::error_code            error;
 		bool                       usable = true;
+
 		if( fs::exists( impl.m_folder / settings_file_name, error ) ) {
 			usable = impl.read_ini( settings_file_name, settings_file_version, origin_t::settings, lines );
 			usable = impl.read_ini( state_file_name, state_file_version, origin_t::state, lines ) && usable;
-		} else {
+		}
+		else {
 			usable = impl.read_legacy( lines );
 		}
 
@@ -684,10 +738,12 @@ namespace p2sr {
 		                   impl.m_legacy_version };
 		{
 			const std::lock_guard lock{ impl.m_mutex };
+
 			// a save not written yet may still owe the move of config.ini.
 			job.m_migrate      = job.m_migrate || ( impl.m_has_pending && impl.m_pending.m_migrate );
 			impl.m_pending     = std::move( job );
 			impl.m_has_pending = true;
+
 			if( !impl.m_worker.joinable( ) ) {
 				try {
 					impl.m_worker = std::thread{ [ &impl ] { impl.run( ); } };
@@ -697,9 +753,11 @@ namespace p2sr {
 				}
 			}
 		}
+
 		impl.m_wake.notify_one( );
 		impl.m_dirty   = false;
 		impl.m_migrate = false;
+
 		return true;
 	}
 
@@ -742,6 +800,7 @@ namespace p2sr {
 		for( std::size_t index = 0; index < m_impl->m_entries.size( ); ++index )
 			if( std::strcmp( m_impl->m_entries[ index ].m_info.m_name, name ) == 0 )
 				return static_cast< setting_id_t >( index );
+
 		return invalid_setting;
 	}
 
@@ -802,6 +861,7 @@ namespace p2sr {
 		impl_t::entry_t* entry = m_impl->find( setting );
 		if( !entry || !impl_t::stores_text( entry->m_info ) || !value )
 			return false;
+
 		if( entry->m_info.m_type == setting_type_t::choice && !impl_t::offered( entry->m_info, value ) )
 			return false;
 
@@ -836,12 +896,15 @@ namespace p2sr {
 			return false;
 
 		impl_t::listener_t* free_slot{ };
+
 		for( impl_t::listener_t& slot : m_impl->m_listeners ) {
 			if( slot.m_function == listener && slot.m_context == context )
 				return false;
+
 			if( !slot.m_function && !free_slot )
 				free_slot = &slot;
 		}
+
 		if( !free_slot )
 			return false;
 
@@ -863,6 +926,7 @@ namespace p2sr {
 		const double before = entry->read( );
 		entry->m_override   = value;
 		entry->m_overridden = true;
+
 		if( entry->read( ) != before )
 			m_impl->notify( setting );
 
@@ -876,6 +940,7 @@ namespace p2sr {
 
 		const double before = entry->read( );
 		entry->m_overridden = false;
+
 		if( entry->read( ) != before )
 			m_impl->notify( setting );
 
@@ -904,6 +969,7 @@ namespace p2sr {
 
 		const impl_t::variant_t& stored = entry->m_variants[ index ];
 		variant                         = { stored.m_place.c_str( ), stored.m_value, stored.m_text.c_str( ) };
+
 		return true;
 	}
 
@@ -913,6 +979,7 @@ namespace p2sr {
 			return false;
 
 		std::vector< impl_t::variant_t > variants;
+
 		for( std::size_t index = 0; index < count; ++index ) {
 			std::string place = list[ index ].m_place ? list[ index ].m_place : "";
 			if( !normalize_place( place ) || !impl_t::can_take( entry->m_info, list[ index ] ) )
@@ -929,11 +996,13 @@ namespace p2sr {
 			                              return left.m_place == right.m_place && left.m_value == right.m_value &&
 			                                     left.m_text == right.m_text;
 		                              } );
+
 		if( !same ) {
 			entry->m_variants = std::move( variants );
 			m_impl->m_dirty   = true;
 			m_impl->notify( setting );
 		}
+
 		return true;
 	}
 

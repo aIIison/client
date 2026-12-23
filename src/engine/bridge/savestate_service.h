@@ -68,7 +68,7 @@ namespace p2sr {
 		struct frame_t {
 			bool                           m_in_map;  // a map runs and nothing loads
 			const char*                    m_map;
-			bool                           m_hold;     // not in this frame (an online guest's data is on its way, #1624)
+			bool                           m_hold;  // not in this frame (an online guest's data is on its way, #1624)
 			const char*                    m_refusal;  // it can't run at all, and why; null when it can
 			const savestates::kept_span_t* m_kept;     // what a load leaves as it is; null for nothing more
 		};
@@ -100,6 +100,7 @@ namespace p2sr {
 
 	private:
 		static constexpr std::size_t thread_variable_count{ 4 };
+
 		// frames the worker threads get to drain after the cvars go off.
 		static constexpr std::uint32_t drain_frames{ 4 };
 

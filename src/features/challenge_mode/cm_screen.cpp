@@ -21,8 +21,10 @@ namespace p2sr::cm {
 		m_sources = sources;
 		build_tabs( m_tabs );
 		m_single_player_count = 0;
+
 		for( const cm_chapter_t& chapter : cm_chapters )
 			m_single_player_count += chapter.m_mode == cm_mode_t::single_player ? 1 : 0;
+
 		m_coop_count = chapter_count - m_single_player_count;
 		m_can_watch  = m_sources.m_actions.m_watch != nullptr;
 
@@ -103,6 +105,7 @@ namespace p2sr::cm {
 			std::int32_t key{ };
 			std::int32_t shift{ };
 			argument_number( arguments, count, shift, 1 );
+
 			if( argument_number( arguments, count, key ) )
 				static_cast< CmScreen* >( context )->key( key, shift != 0 );
 		} );
@@ -111,10 +114,12 @@ namespace p2sr::cm {
 	void CmScreen::remove( ) {
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
+
 		if( m_sources.m_ui && m_model != invalid_model ) {
 			m_sources.m_ui->close( screen_id );
 			m_sources.m_ui->destroy_model( m_model );
 		}
+
 		m_panel.unbind( );
 		m_model     = invalid_model;
 		m_open      = false;
@@ -127,6 +132,7 @@ namespace p2sr::cm {
 	bool CmScreen::open( ) {
 		if( !m_installed || !m_enabled.load( std::memory_order_relaxed ) )
 			return false;
+
 		if( m_open ) {
 			refresh( );
 			return true;
@@ -137,9 +143,10 @@ namespace p2sr::cm {
 		const Config*      config  = m_sources.m_config;
 		const setting_id_t last    = config ? config->find( menu::MenuScreen::last_chamber_setting ) : invalid_setting;
 		const char*        browsed = config && m_browsed != invalid_setting ? config->text( m_browsed ) : nullptr;
-		const char*        chamber = browsed && find_cm_map( browsed ) ? browsed
-		                             : last != invalid_setting         ? config->text( last )
-		                                                               : nullptr;
+
+		const char* chamber = browsed && find_cm_map( browsed ) ? browsed
+		                      : last != invalid_setting         ? config->text( last )
+		                                                        : nullptr;
 		if( chamber && find_cm_map( chamber ) && !m_search[ 0 ] ) {
 			m_chapter  = chapter_of( chamber );
 			m_selected = map_index( chamber );
@@ -147,6 +154,7 @@ namespace p2sr::cm {
 
 		m_waiting = true;
 		refresh( );
+
 		// the store and the game are watched only while it is open.
 		m_open = show_screen( *m_sources.m_ui, m_sources.m_events, screen_id, &on_frame, this );
 
@@ -156,6 +164,7 @@ namespace p2sr::cm {
 	void CmScreen::close( ) {
 		if( m_open )
 			remember_browsed( );
+
 		m_panel.close( );
 		hold( false );
 		hide_screen( m_installed && m_open ? m_sources.m_ui : nullptr, m_sources.m_events, screen_id, &on_frame, this );
@@ -203,6 +212,7 @@ namespace p2sr::cm {
 
 			board_entry_t entry{ };
 			actions.m_board( actions.m_context, map.m_file, entry );
+
 			if( actions.m_board_pending( actions.m_context, map.m_file, false ) )
 				return;
 		}
@@ -226,10 +236,13 @@ namespace p2sr::cm {
 			m_built = true;
 			build_table( );
 		}
+
 		if( m_waiting )
 			wait_for_boards( );
+
 		if( !m_waiting )
 			ask_ahead( );
+
 		build_detail( );
 		m_panel.read_settings( );
 		publish( );
@@ -238,14 +251,17 @@ namespace p2sr::cm {
 	void CmScreen::build_table( ) {
 		++m_builds;
 		m_chapter_value = static_cast< std::int32_t >( m_chapter );
+
 		if( m_sources.m_store ) {
 			m_row_count = build_rows( *m_sources.m_store, m_chapter, m_search, board( ), m_rows.data( ),
 			                          m_rows.size( ) );
 			cm::build_summary( *m_sources.m_store, m_chapter, m_summary );
-		} else {
+		}
+		else {
 			m_row_count = 0;
 			m_summary   = { };
 		}
+
 		format_subtitle( m_chapter, m_search, m_row_count, m_subtitle, sizeof( m_subtitle ) );
 
 		// the selection stays when it is still listed, else the first row.
@@ -253,6 +269,7 @@ namespace p2sr::cm {
 			if( m_rows[ row ].m_index == m_selected )
 				return;
 		}
+
 		m_selected = m_row_count > 0 ? m_rows[ 0 ].m_index : -1;
 	}
 
@@ -320,6 +337,7 @@ namespace p2sr::cm {
 		std::size_t row = 0;
 		while( row < m_row_count && m_rows[ row ].m_index != m_selected )
 			++row;
+
 		if( row == m_row_count )
 			return;
 
@@ -345,10 +363,12 @@ namespace p2sr::cm {
 			case ui_key::escape:
 				if( !m_panel.key( key ) )
 					close( );
+
 				break;
 			default:
 				break;
 			}
+
 			return;
 		}
 
@@ -378,6 +398,7 @@ namespace p2sr::cm {
 		case ui_key::left:
 			if( m_chapter > 0 )
 				select_chapter( m_chapter - 1 );
+
 			break;
 		case ui_key::right:
 			select_chapter( m_chapter + 1 );
@@ -395,6 +416,7 @@ namespace p2sr::cm {
 			return;
 
 		config->set_text( last, map );
+
 		if( m_browsed != invalid_setting )
 			config->set_text( m_browsed, map );
 	}
@@ -422,12 +444,14 @@ namespace p2sr::cm {
 
 	bool CmScreen::start_selected( ) {
 		const cm_actions_t& actions = m_sources.m_actions;
+
 		if( m_selected < 0 )
 			return false;
 
 		const cm_map_t& map = cm_maps[ m_selected ];
 		if( partner_missing( map ) )
 			return open_lobby( map, false );
+
 		if( !actions.m_play || !actions.m_play( actions.m_context, map.m_file ) ) {
 			notice( "The chamber couldn't start" );
 			return false;
@@ -439,12 +463,14 @@ namespace p2sr::cm {
 
 	bool CmScreen::practice( ) {
 		const cm_actions_t& actions = m_sources.m_actions;
+
 		if( m_selected < 0 )
 			return false;
 
 		const cm_map_t& map = cm_maps[ m_selected ];
 		if( partner_missing( map ) )
 			return open_lobby( map, true );
+
 		if( !actions.m_practice || !actions.m_practice( actions.m_context, map.m_file ) ) {
 			notice( "The chamber couldn't start in practice mode" );
 			return false;
@@ -483,6 +509,7 @@ namespace p2sr::cm {
 	void CmScreen::on_mode_changed( void* context, const mode_changed_event_t& event ) {
 		auto* screen = static_cast< CmScreen* >( context );
 		screen->m_panel.set_practice( event.m_mode == run_mode_t::practice );
+
 		if( screen->m_open ) {
 			screen->build_detail( );
 			screen->publish( );
@@ -502,9 +529,11 @@ namespace p2sr::cm {
 		                           screen->m_sources.m_store->revision( ) != screen->m_built_revision;
 		if( store_changed || screen->m_panel.board_revision( ) != screen->m_built_board_revision )
 			screen->refresh( );
+
 		// a quick run of selections shows its last chamber's picture once it
 		// settles; the board's pictures arrive a few a frame.
 		screen->m_panel.tick( event.m_frame_time );
+
 		if( screen->m_backdrop.tick( event.m_frame_time ) )
 			screen->publish( );
 	}

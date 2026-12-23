@@ -32,11 +32,14 @@ namespace p2sr::boards {
 		// play a downloaded board demo; title names the run for the
 		// playback controls.
 		bool ( *m_play )( void* context, const char* path, const char* title );
+
 		// plays the coop partner's demo of the run that plays, on from the same
 		// moment.
 		bool ( *m_switch )( void* context, const char* path, const char* title );
+
 		// open a web page in the system browser (os::open_url).
 		bool ( *m_open_url )( void* context, const char* url );
+
 		// plays the local PB demo of a map, when the board PB's can't be had.
 		bool ( *m_play_local_pb )( void* context, const char* map );
 		void* m_context;
@@ -49,16 +52,20 @@ namespace p2sr::boards {
 		boards_actions_t m_actions;
 		std::int64_t ( *m_clock )( );  // null: the system clock
 		Store* m_store;                // null: the player's board PBs stay out of the store's chamber PBs
+
 		// holds the trigger sets board runs are replayed with; null:
 		// board runs compare by their final time only, and an import brings
 		// no golds.
 		const char* m_user_data;
+
 		// the import's short messages; null: it runs without them.
 		void ( *m_toast )( void* context, const char* text, toast_t kind );
 		void* m_toast_context;
+
 		// the least time between two of the import's requests; 0:
 		// BoardImport::request_interval_ms.
 		std::int64_t m_import_interval_ms;
+
 		// import the player's data the first time their Steam ID is set;
 		// false: only import_again( ) does.
 		bool m_first_import;
@@ -201,6 +208,7 @@ namespace p2sr::boards {
 		// download, so the partner can have both halves of a run.
 		run_status_t partner_demo( const char* map, timer::comparison_t comparison, robot_t robot, char* path,
 		                           std::size_t size, std::int32_t* ticks );
+
 		// the partner demos' failed downloads are forgotten, so the next ask
 		// downloads it again (the Practice screen's Retry download);
 		// runs_revision( ) moves. nothing while none failed.
@@ -214,6 +222,7 @@ namespace p2sr::boards {
 		// run), offline, download_failed or unreadable (the demo doesn't
 		// say either).
 		run_status_t demo_robot( const char* map, std::int64_t demo, robot_t& robot );
+
 		// Compare against the run with this demo, as compare does for its
 		// place; false without one.
 		bool compare_demo( const char* map, std::int64_t demo );
@@ -335,6 +344,7 @@ namespace p2sr::boards {
 		void         push_pbs( );
 		bool         waiting_since( std::int64_t first_ask ) const;
 		void         answer( board_result_t& result );
+
 		// poll( )'s steps.
 		bool fetching_runs( ) const noexcept;
 		void take_answer( board_result_t& result );
@@ -345,6 +355,7 @@ namespace p2sr::boards {
 		void take( board_result_t& result );
 		void take_scores( board_result_t& result );
 		void take_changes( board_result_t& result );
+
 		// the import: started once per player, its answers routed
 		// from poll, and its end reported.
 		void first_import( );
@@ -354,6 +365,7 @@ namespace p2sr::boards {
 		void toast( const char* text, toast_t kind ) const;
 		bool start_watch( std::size_t index, std::int32_t entry, std::size_t side, bool own );
 		void finish_download( const board_result_t& result );
+
 		// the other player's demo of the run path plays; null for none.
 		const watched_demo_t* watched_partner( const char* path ) const noexcept;
 		std::string           watched_title( ) const;
@@ -361,6 +373,7 @@ namespace p2sr::boards {
 		void                  finish_partner( const board_result_t& result );
 		std::int64_t          now( ) const;
 		bool                  fill_entry( const map_board_t& board, cm::board_entry_t& entry ) const;
+
 		// one run's splits on their way: its segments or demo request, and
 		// the run. the compared run, the player's own and a view's (view_run)
 		// each have one, so none cancels another.
@@ -381,16 +394,20 @@ namespace p2sr::boards {
 		               run_fetch_t& fetch );
 		bool find_run( const char* map, timer::comparison_t comparison, timer::board_run_t& run, run_fetch_t& own,
 		               run_fetch_t& compared );
+
 		// the slot a request belongs to; null for none.
 		run_fetch_t* run_fetch( board_request_id_t request ) noexcept;
 		void         finish_run_segments( board_result_t& result, run_fetch_t& fetch );
 		void         finish_run_download( board_result_t& result, run_fetch_t& fetch );
 		void         finish_run_job( const run_key_t& key );
+
 		// the board's entry a run's demo belongs to; null when it left the board.
 		leaderboard::board_entry_t* demo_entry( std::size_t index, std::int64_t demo );
+
 		// a run's time, which places it in its demo (replay_demo); no_time
 		// when it left the board.
 		std::int32_t run_ticks( const run_key_t& key );
+
 		// a coop run whose host the board doesn't name: a demo of it says who
 		// recorded it, once it is downloaded.
 		void learn_robots( std::int32_t map, std::int64_t demo, const std::string& path );
@@ -463,6 +480,7 @@ namespace p2sr::boards {
 			std::string        m_path;
 			run_status_t       m_failure{ run_status_t::ready };
 		};
+
 		run_status_t slot_demo( demo_slot_t& slot, const char* map, timer::comparison_t comparison, robot_t robot,
 		                        char* path, std::size_t size, std::int32_t* ticks );
 		void         finish_slot_demo( demo_slot_t& slot, const board_result_t& result );

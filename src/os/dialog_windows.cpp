@@ -25,15 +25,17 @@ namespace p2sr::os {
 		// Common Controls 6 only around the dialog, so the game's process
 		// keeps the controls it has always had.
 		ACTCTXW context{ };
-		context.cbSize          = sizeof( context );
-		context.dwFlags         = ACTCTX_FLAG_HMODULE_VALID | ACTCTX_FLAG_RESOURCE_NAME_VALID;
-		context.hModule         = GetModuleHandleW( nullptr );
-		context.lpResourceName  = MAKEINTRESOURCEW( controls_manifest );
+		context.cbSize         = sizeof( context );
+		context.dwFlags        = ACTCTX_FLAG_HMODULE_VALID | ACTCTX_FLAG_RESOURCE_NAME_VALID;
+		context.hModule        = GetModuleHandleW( nullptr );
+		context.lpResourceName = MAKEINTRESOURCEW( controls_manifest );
+
 		const HANDLE activation = CreateActCtxW( &context );
 		if( activation == INVALID_HANDLE_VALUE ) {
 			problem = "Common Controls 6 couldn't be activated: " + system_error_text( GetLastError( ) );
 			return choice_t::unavailable;
 		}
+
 		ULONG_PTR  cookie{ };
 		const bool active = ActivateActCtx( activation, &cookie ) != FALSE;
 
@@ -42,6 +44,7 @@ namespace p2sr::os {
             controls ? reinterpret_cast< task_dialog_fn_t >( GetProcAddress( controls, "TaskDialogIndirect" ) )
 		                : nullptr;
 		choice_t choice = choice_t::unavailable;
+
 		if( !task_dialog )
 			problem = "the Task dialog isn't available: " + system_error_text( GetLastError( ) );
 		else {
@@ -75,8 +78,10 @@ namespace p2sr::os {
 
 		if( controls )
 			FreeLibrary( controls );
+
 		if( active )
 			DeactivateActCtx( 0, cookie );
+
 		ReleaseActCtx( activation );
 		return choice;
 	}

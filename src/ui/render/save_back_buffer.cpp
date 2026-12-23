@@ -14,9 +14,11 @@ namespace p2sr {
 		// the back buffer copied to memory the CPU reads; null when it can't be.
 		com_ptr< IDirect3DSurface9 > read_back( IDirect3DDevice9* device, D3DSURFACE_DESC& description ) {
 			com_ptr< IDirect3DSurface9 > back_buffer;
+
 			if( FAILED( device->GetBackBuffer( 0, 0, D3DBACKBUFFER_TYPE_MONO, back_buffer.put( ) ) ) ||
 			    FAILED( back_buffer->GetDesc( &description ) ) )
 				return { };
+
 			if( description.Format != D3DFMT_X8R8G8B8 && description.Format != D3DFMT_A8R8G8B8 )
 				return { };
 
@@ -24,16 +26,19 @@ namespace p2sr {
 			// back buffer usually is), so it is resolved into a plain target first.
 			IDirect3DSurface9*           source = back_buffer.get( );
 			com_ptr< IDirect3DSurface9 > resolved;
+
 			if( description.MultiSampleType != D3DMULTISAMPLE_NONE ) {
 				if( FAILED( device->CreateRenderTarget( description.Width, description.Height, description.Format,
 				                                        D3DMULTISAMPLE_NONE, 0, FALSE, resolved.put( ), nullptr ) ) ||
 				    FAILED(
 				        device->StretchRect( back_buffer.get( ), nullptr, resolved.get( ), nullptr, D3DTEXF_NONE ) ) )
 					return { };
+
 				source = resolved.get( );
 			}
 
 			com_ptr< IDirect3DSurface9 > copy;
+
 			if( FAILED( device->CreateOffscreenPlainSurface( description.Width, description.Height, description.Format,
 			                                                 D3DPOOL_SYSTEMMEM, copy.put( ), nullptr ) ) ||
 			    FAILED( device->GetRenderTargetData( source, copy.get( ) ) ) )
@@ -50,6 +55,7 @@ namespace p2sr {
                 for( int byte = 0; byte < 4; ++byte )
                     header[ offset + byte ] = static_cast< std::uint8_t >( value >> ( byte * 8 ) );
 			};
+
 			put( 2, 54 + pixels );
 			put( 10, 54 );
 			put( 14, 40 );
@@ -61,6 +67,7 @@ namespace p2sr {
 
 			std::string image( reinterpret_cast< const char* >( header ), sizeof( header ) );
 			image.reserve( sizeof( header ) + pixels );
+
 			for( std::uint32_t y = 0; y < height; ++y )
 				image.append( static_cast< const char* >( locked.pBits ) +
 				                  static_cast< std::size_t >( y ) * locked.Pitch,
@@ -74,8 +81,9 @@ namespace p2sr {
 		if( !device || !path )
 			return false;
 
-		D3DSURFACE_DESC                    description{ };
-		D3DLOCKED_RECT                     locked{ };
+		D3DSURFACE_DESC description{ };
+		D3DLOCKED_RECT  locked{ };
+
 		const com_ptr< IDirect3DSurface9 > copy = read_back( device, description );
 		if( !copy || FAILED( copy->LockRect( &locked, nullptr, D3DLOCK_READONLY ) ) )
 			return false;

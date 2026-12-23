@@ -36,8 +36,10 @@ namespace p2sr::sandbox {
 			std::snprintf( text, sizeof( text ), "The game would start %s in practice and open its trigger editor",
 			               map );
 			static_cast< SamplePractice* >( context )->m_ui.toast( text, toast_t::success );
+
 			return true;
 		};
+
 		if( !partner.empty( ) ) {
 			sources.m_actions.m_start_partner    = &start_partner;
 			sources.m_actions.m_partner_offered  = []( void* ) { return true; };
@@ -45,8 +47,10 @@ namespace p2sr::sandbox {
 			sources.m_actions.m_set_player_robot = &set_player_robot;
 			m_config.add( recorded_partner::timing_setting_info( ) );
 		}
+
 		if( !m_screen.install( sources ) )
 			return false;
+
 		// a partner needs challenge mode; --probe practice "toggle_challenge()" shows it off.
 		m_screen.set_challenge( !partner.empty( ) );
 
@@ -61,6 +65,7 @@ namespace p2sr::sandbox {
 		char text[ 160 ];
 		std::snprintf( text, sizeof( text ), "The game would switch to practice and start %s now", map );
 		static_cast< SamplePractice* >( context )->m_ui.toast( text, toast_t::success );
+
 		return true;
 	}
 
@@ -68,6 +73,7 @@ namespace p2sr::sandbox {
 		char text[ 160 ];
 		std::snprintf( text, sizeof( text ), "The game would start %s in Solo Co-op with a recorded partner now", map );
 		static_cast< SamplePractice* >( context )->m_ui.toast( text, toast_t::success );
+
 		return true;
 	}
 
@@ -75,9 +81,11 @@ namespace p2sr::sandbox {
 	void SamplePractice::partner_run( void* context, const char*, practice::partner_run_t& run ) {
 		const auto* sample = static_cast< SamplePractice* >( context );
 		run.m_player       = sample->m_player;
-		run.m_demo         = sample->m_demo;
+
+		run.m_demo = sample->m_demo;
 		if( sample->m_demo == recorded_partner::demo_state_t::unknown )
 			return;
+
 		run.m_ticks = 374;  // 6.23
 		copy_text( run.m_runners, "Luke & RealCreative (WR)" );
 	}

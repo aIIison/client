@@ -47,6 +47,7 @@ namespace p2sr {
 				color_msg( console_palette[ static_cast< std::size_t >( color ) - 1 ], "%s", text );
 			else if( msg )
 				msg( "%s", text );
+
 			os::debug_print( text );
 		}
 
@@ -97,8 +98,10 @@ namespace p2sr {
 		std::vector< std::pair< console_color, std::string > > pending;
 		{
 			const std::lock_guard lock{ g_pending_mutex };
+
 			if( g_pending.empty( ) )
 				return;
+
 			pending.swap( g_pending );
 		}
 

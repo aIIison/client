@@ -32,6 +32,7 @@ namespace p2sr {
 		protected:
 			void OnAttributeChange( const Rml::ElementAttributes& changed ) override {
 				Rml::Element::OnAttributeChange( changed );
+
 				if( changed.count( text_attribute ) == 0 )
 					return;
 
@@ -43,16 +44,20 @@ namespace p2sr {
 				const bool  had_text = !m_text.empty( ) && m_label;
 				const float width    = had_text ? GetBox( ).GetSize( Rml::BoxArea::Content ).x : 0.0f;
 				m_text               = text;
+
 				if( !m_label ) {
 					m_label = AppendChild( GetOwnerDocument( )->CreateElement( "span" ) );
 					m_label->SetProperty( Rml::PropertyId::Display, Rml::Property( Rml::Style::Display::InlineBlock ) );
 				}
+
 				m_label->SetInnerRML( Rml::StringUtilities::EncodeRml( text ) );
+
 				// a label still fading from the last change just shows.
 				if( !m_label->Animate( "opacity", Rml::Property( 1.0f, Rml::Unit::NUMBER ), motion_seconds,
 				                       Rml::Tween{ Rml::Tween::Quadratic, Rml::Tween::Out }, 1, false, 0.0f,
 				                       &zero_opacity ) )
 					m_label->SetProperty( Rml::PropertyId::Opacity, Rml::Property( 1.0f, Rml::Unit::NUMBER ) );
+
 				if( had_text ) {
 					SetProperty( Rml::PropertyId::Width, Rml::Property( width, Rml::Unit::PX ) );
 					m_updates = updates_to_layout;
@@ -61,6 +66,7 @@ namespace p2sr {
 
 			void OnUpdate( ) override {
 				Rml::Element::OnUpdate( );
+
 				if( m_updates == 0 || --m_updates != 0 || !m_label )
 					return;
 

@@ -29,6 +29,7 @@ namespace p2sr {
 			m_cvar = nullptr;
 			return false;
 		}
+
 		m_command_vmt = static_cast< con_command_base_t* >( reference )->m_vmt;
 		return m_command_vmt != nullptr;
 	}
@@ -41,27 +42,34 @@ namespace p2sr {
 
 		auto command   = std::make_unique< con_command_t >( name, help, callback, flags );
 		command->m_vmt = m_command_vmt;
+
 		if( completion ) {
 			command->m_completion_callback = completion;
 			command->m_callback_flags |= con_command_t::has_completion;
 		}
+
 		m_cvar->RegisterCommand( command.get( ) );
 		command->m_registered = true;
 		m_commands.push_back( std::move( command ) );
+
 		return true;
 	}
 
 	bool ConsoleCommandRegistry::remove( const char* name ) {
 		if( !name )
 			return false;
+
 		for( auto it = m_commands.begin( ); it != m_commands.end( ); ++it ) {
 			if( std::strcmp( ( *it )->m_name, name ) != 0 )
 				continue;
+
 			if( m_cvar && ( *it )->m_registered )
 				m_cvar->UnregisterCommand( it->get( ) );
+
 			m_commands.erase( it );
 			return true;
 		}
+
 		return false;
 	}
 
@@ -83,6 +91,7 @@ namespace p2sr {
 
 		m_restored_flags.push_back( { command, command->m_flags, ModuleWatch{ command } } );
 		command->m_flags &= ~flags;
+
 		return true;
 	}
 
@@ -93,6 +102,7 @@ namespace p2sr {
 			if( restored.m_command && restored.m_owner.mapped( ) )
 				restored.m_command->m_flags = restored.m_original;
 		}
+
 		m_restored_flags.clear( );
 
 		// unregister before releasing storage the engine may still reference.
@@ -100,6 +110,7 @@ namespace p2sr {
 			for( auto& command : m_commands ) {
 				if( command->m_registered )
 					m_cvar->UnregisterCommand( command.get( ) );
+
 				command->m_registered = false;
 			}
 		}
@@ -120,10 +131,12 @@ namespace p2sr {
 		if( !( command->m_callback_flags & con_command_t::new_callback ) ||
 		    ( command->m_callback_flags & con_command_t::callback_interface ) || !command->m_callback )
 			return nullptr;
+
 		os::region_t region{ };
 		if( !os::query( reinterpret_cast< const void* >( command->m_callback ), region ) ||
 		    !os::executable( region.m_protection ) )
 			return nullptr;
+
 		return command;
 	}
 
@@ -138,6 +151,7 @@ namespace p2sr {
 		m_original          = command->m_callback;
 		m_callback          = callback;
 		command->m_callback = callback;
+
 		return true;
 	}
 
@@ -147,6 +161,7 @@ namespace p2sr {
 		// of a module the game unloaded is gone with it.
 		if( m_command && m_owner.mapped( ) && m_command->m_callback == m_callback )
 			m_command->m_callback = m_original;
+
 		m_command  = nullptr;
 		m_original = nullptr;
 		m_callback = nullptr;
