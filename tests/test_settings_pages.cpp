@@ -1,3 +1,4 @@
+#include "callback.h"
 #include "config.h"
 #include "game_options/game_options_model.h"
 #include "game_options_test_support.h"
@@ -169,7 +170,7 @@ namespace p2sr::tests {
 
 			for( setting_id_t setting = 0; setting < all.m_config.count( ); ++setting ) {
 				const setting_info_t& info = *all.m_config.info( setting );
-				if( SettingsModel::listed( info ) && !hidden_row( info.m_name ) && !panel_only( info.m_name ) )
+				if( SettingsModel::listed( info ) && !hidden_row( info.m_name ) && !off_settings( info ) )
 					names.emplace_back( info.m_name );
 			}
 
@@ -240,6 +241,9 @@ namespace p2sr::tests {
 			std::size_t             count{ };
 			const layout_section_t* sections = layout_sections( count );
 			for( std::size_t index = 0; index < count; ++index ) {
+				if( layout_pages[ sections[ index ].m_page ].m_hidden )
+					continue;
+
 				for( const layout_row_t& row : sections[ index ] )
 					placed.emplace_back( row.m_name );
 			}
@@ -281,10 +285,53 @@ namespace p2sr::tests {
 			return shown == expected;
 		}
 
+		// what the search finds of the rows that are on another screen, by name.
+		struct found_elsewhere_t {
+			names_t m_names;
+			bool    m_said{ true };  // each says where it is
+
+			void add( const search_entry_t& entry ) {
+				m_names.emplace_back(
+				    std::string{ entry.m_keywords }.substr( 0, std::strcspn( entry.m_keywords, " " ) ) );
+				m_said = m_said && entry.m_description && entry.m_description[ 0 ];
+			}
+		};
+
+		// a row that left Settings' own pages is on the panel or one the Full game screen sets, and the search still
+		// finds it and says where it is.
+		bool test_rows_elsewhere( ) {
+			all_rows_t all;
+			if( !all.install( ) )
+				return false;
+
+			found_elsewhere_t found;
+			SettingsModel     list( all.m_config );
+			for( std::size_t page = 0; page < layout_page_count; ++page )
+				list.elsewhere_entries( page, member_callback< &found_elsewhere_t::add >, &found );
+
+			names_t                 expected;
+			std::size_t             count{ };
+			const layout_section_t* sections = layout_sections( count );
+			for( std::size_t index = 0; index < count; ++index ) {
+				if( !layout_pages[ sections[ index ].m_page ].m_hidden )
+					continue;
+
+				for( const layout_row_t& row : sections[ index ] ) {
+					expected.emplace_back( row.m_name );
+					if( sections[ index ].m_page == session_page && !find_session_row( row.m_name ) )
+						return false;
+				}
+			}
+
+			print_missing( "not found by the search", expected, found.m_names );
+			return found.m_said && !expected.empty( ) && found.m_names == expected;
+		}
+
 		constexpr test_t tests[]{
 		    { "settings every row on one page", test_every_row_once },
 		    { "settings layout is whole", test_layout_is_whole },
 		    { "settings panel rows in order", test_panel_rows },
+		    { "settings rows elsewhere are found", test_rows_elsewhere },
 		};
 	}
 

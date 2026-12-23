@@ -359,17 +359,6 @@ namespace p2sr::sandbox {
 
 	// the headings' buttons the client adds; here they only say what they'd do.
 	void Sandbox::add_heading_buttons( ) {
-		// Run mode: each section of practice-only rows offers Practice.
-		const char* practice_sections[ settings::FeatureSettings::max_practice_sections ]{ };
-
-		const std::size_t practice_count = m_feature_settings.practice_sections( practice_sections,
-		                                                                         std::size( practice_sections ) );
-
-		for( std::size_t index = 0; index < practice_count; ++index ) {
-			m_settings.set_heading_button( practice_sections[ index ], "Switch to Practice",
-			                               member_callback< &Sandbox::press_practice >, this );
-		}
-
 		// --in-map: a map is loaded, so the Crosshair section is locked.
 		if( m_options.m_in_map )
 			m_feature_settings.lock_section( crosshair::section, crosshair::map_lock_note );
@@ -404,11 +393,6 @@ namespace p2sr::sandbox {
 		times.m_labels[ 0 ] = "Import…";
 		times.m_act         = member_callback< &Sandbox::press_import_times >;
 		m_settings.set_row_tool( times );
-	}
-
-	bool Sandbox::press_practice( ) {
-		m_ui.toast( "Practice mode would start now", toast_t::info );
-		return true;
 	}
 
 	void Sandbox::press_edit_layout( std::int32_t ) {

@@ -51,7 +51,6 @@ namespace p2sr::settings {
 			feature_t   m_feature;
 		};
 
-		// in Settings' order: the first section of a page carries its note (practice_sections).
 		constexpr owned_setting_t owned_settings[]{
 		    { instant_savestates_row, feature_t::savestates },
 		    { "instant_restart_lead", feature_t::instant_restart },
@@ -75,10 +74,6 @@ namespace p2sr::settings {
 		    { "recorded_partner_robot", feature_t::recorded_partner },
 		    { "recorded_partner_timing", feature_t::recorded_partner },
 		};
-
-		// once on a Settings page with practice-only rows, in Run mode.
-		constexpr const char practice_note[]{
-		    "The greyed rows work in Practice mode. In Run mode they keep their values." };
 
 		// a reason's length without a closing "unavailable" ("optional shadow-depth reuse unavailable"):
 		// the note says it once, in front.
@@ -156,22 +151,8 @@ namespace p2sr::settings {
 		// the crosshair's lock covers the portal indicator, which Settings shows on its own.
 		const bool crosshair = std::strcmp( section, "Crosshair" ) == 0 ||
 		                       std::strcmp( section, indicator_section ) == 0;
-		if( self.m_locked_section && crosshair ) {
+		if( self.m_locked_section && crosshair )
 			copy_text( note, size, self.m_locked_note );
-			return;
-		}
-
-		// Run mode locks a Settings page's practice-only rows; the Session settings panel says so once at
-		// its top instead.
-		if( !self.m_installed || !self.run_mode( ) )
-			return;
-
-		const char*       sections[ max_practice_sections ]{ };
-		const std::size_t count = self.practice_sections( sections, max_practice_sections );
-		for( std::size_t index = 0; index < count; ++index ) {
-			if( std::strcmp( sections[ index ], section ) == 0 )
-				copy_text( note, size, practice_note );
-		}
 	}
 
 	bool place_item( const std::vector< exception_t >& exceptions, const setting_info_t& info, std::size_t index,
@@ -206,34 +187,6 @@ namespace p2sr::settings {
 			return false;
 
 		return feature_info( owner ).m_run_status == run_status_t::practice_only && run_mode( );
-	}
-
-	std::size_t FeatureSettings::practice_sections( const char** sections, std::size_t capacity ) const {
-		if( !m_installed )
-			return 0;
-
-		std::size_t count{ };
-		for( const owned_setting_t& owned : owned_settings ) {
-			// a practice-only setting the Settings screen lists.
-			const setting_id_t    setting = m_config->find( owned.m_setting );
-			const setting_info_t* info    = setting != invalid_setting ? m_config->info( setting ) : nullptr;
-			if( !info || feature_info( owned.m_feature ).m_run_status != run_status_t::practice_only )
-				continue;
-			if( panel_only( info->m_name ) )
-				continue;
-
-			// its section, unless its page has one.
-			const char* section = shown_section( *info );
-			bool        listed  = false;
-
-			for( std::size_t index = 0; index < count && !listed; ++index )
-				listed = section_page( sections[ index ] ) == section_page( section );
-
-			if( !listed && count < capacity )
-				sections[ count++ ] = section;
-		}
-
-		return count;
 	}
 
 	const char* FeatureSettings::section_lock( feature_t which ) const noexcept {

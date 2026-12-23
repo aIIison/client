@@ -176,8 +176,6 @@ namespace p2sr {
 		bool add_tool_row( settings::row_tool_t tool );
 
 		// Run mode: Switch to Practice on each page with practice-only rows.
-		void practice_headings( );
-		bool in_run_mode( ) const;
 
 		// Instant savestates' row: the game started with them, and the restart that changes it.
 		bool instant_savestates( ) const;

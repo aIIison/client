@@ -316,6 +316,9 @@ namespace p2sr::tests {
 			auto bench = std::make_unique< bench_t >( );
 			ok         = bench->start( );
 
+			// on by default: a player turned it off, so that a setup which has it on changes it.
+			ok = ok && bench->config.set_toggle( bench->config.find( "feature_prevent_ehm" ), false );
+
 			return bench;
 		}
 

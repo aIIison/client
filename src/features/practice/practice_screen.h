@@ -240,6 +240,14 @@ namespace p2sr::practice {
 		void pick_robot( std::int32_t orange );
 		void pick_timing( std::int32_t exact );
 		void toggle_challenge( );
+
+		// the card's number fields, by the row's id.
+		static constexpr std::int32_t restart_lead_row{ 1 };
+		NumberRow&                    number_row( std::int32_t row ) noexcept;
+		void                          type_number( std::int32_t row, const char* text );
+		void                          press_number( std::int32_t row, control_steps_t steps );
+		void                          slide_number( std::int32_t row, float place );
+
 		void edit_triggers( );
 
 		void on_frame( const frame_event_t& event );
@@ -282,6 +290,9 @@ namespace p2sr::practice {
 		screen_badge_t  m_badge;
 		ChamberBackdrop m_backdrop;  // its picture
 		TakeoverCard    m_takeover;
+
+		// how long before the start its restarts put the player.
+		NumberRow m_restart_lead;
 
 		// its recorded partner.
 		std::int32_t  m_partner{ };  // 1: the selected map offers one

@@ -33,8 +33,6 @@ namespace p2sr::settings {
 	    { feature_t::trigger_view, "Triggers", "Show triggers", "Draws triggers and split zones in the world." },
 	    { feature_t::route_line, "Practice", "Route line",
 	      "A soft line shows where the run you compare against goes next." },
-	    { feature_t::instant_restart, "Practice", "Instant restarts",
-	      "Restart takes you back to the start at once. Single player, with Instant savestates and 400 MB of memory." },
 	    { feature_t::hud, "HUD", "HUD", "Timer, splits, speed, inputs and status while you play." },
 	    { feature_t::custom_crosshair, "Crosshair", "Crosshair",
 	      "Your own crosshair in place of the game's four dots." },

@@ -304,7 +304,7 @@ namespace p2sr {
 	      "keep a coop partner connected when Steam fails to confirm their logon or answers too late, instead of "
 	      "dropping them with No Steam logon",
 	      run_status_t::allowed, feature_group_t::client },
-	    { "prevent_ehm", 0, 1,
+	    { "prevent_ehm", 1, 1,
 	      "never let an entity slot's serial number reach 16384, so entity handle misinterpretation (EHM) can't happen",
 	      run_status_t::allowed, feature_group_t::client },
 	    { "custom_ehm", 1, 1,

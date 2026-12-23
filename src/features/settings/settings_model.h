@@ -253,6 +253,9 @@ namespace p2sr::settings {
 		// client rows, in the order the page lists them.
 		void search_entries( const char* id, search_add_fn_t add, void* sink ) const;
 
+		// the rows of a hidden layout page, each with where a player finds it as its description.
+		void elsewhere_entries( std::size_t layout, search_add_fn_t add, void* sink ) const;
+
 		const section_t* sections( ) const noexcept {
 			return m_sections.data( );
 		}
@@ -503,6 +506,7 @@ namespace p2sr::settings {
 		bool                        client_row_shown( setting_id_t setting ) const;
 
 		void entries_on( std::size_t layout, search_add_fn_t add, void* sink ) const;
+		void add_entry( const listed_row_t& listed, search_entry_t entry, search_add_fn_t add, void* sink ) const;
 
 		// a section's rows.
 		void add_section( const section_key_t& key );

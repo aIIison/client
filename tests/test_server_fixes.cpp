@@ -370,7 +370,7 @@ namespace p2sr::tests {
 			    { feature_t::send_heavy_entities, 1, run_status_t::allowed, feature_group_t::client, nullptr, nullptr },
 			    { feature_t::keep_steam_logon, 1, run_status_t::allowed, feature_group_t::client, "Fixes",
 			      "Keep partner when Steam fails" },
-			    { feature_t::prevent_ehm, 0, run_status_t::allowed, feature_group_t::client, "Fixes", "Prevent EHM" },
+			    { feature_t::prevent_ehm, 1, run_status_t::allowed, feature_group_t::client, "Fixes", "Prevent EHM" },
 			    { feature_t::custom_ehm, 1, run_status_t::practice_only, feature_group_t::practice, nullptr, nullptr },
 			    { feature_t::coop_spawn_fix, 1, run_status_t::allowed, feature_group_t::client, nullptr, nullptr },
 			};

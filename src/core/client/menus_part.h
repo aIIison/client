@@ -72,6 +72,7 @@ namespace p2sr {
 		menu::menu_actions_t menu_actions( ) const;
 
 		bool open_screen( const char* screen );
+		bool open_elsewhere( const char* section );
 		bool open_chamber( const char* map );
 		bool open_setting( const char* label );
 		bool continue_chamber( const char* map );
