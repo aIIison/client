@@ -998,6 +998,9 @@ namespace p2sr::tests {
 		// another thread's line waits for the main thread's next frame.
 		bool test_other_thread_prints( ) {
 			console_connect( &keep_printed );
+
+			// what earlier tests' threads printed goes first.
+			console_flush( );
 			g_printed.clear( );
 
 			std::string seen_by_thread;
