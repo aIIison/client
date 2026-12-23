@@ -623,7 +623,9 @@ one ("`.cache load failed, forcing rebuild`") that does look at the files. From 
 
 - **The master cache** is loaded from `maps/soundcache/_master.cache` (`0x10044d00`, then
   `0x10044850`) with the version 3 (`+0x44`), the check type 1, the file's size (`+0x50`), and bit
-  `1` of the flags at `+0x54` set: never check the files.
+  `1` of the flags at `+0x54` set: never check the files. The folder is the game's highest
+  `<game>_dlcN` one, counted up from 1, and the game's own only without any: `portal2_dlc2` in a
+  stock install, the profile's own folder in a test. The save writes to the same path.
 - **The entries** are a `CUtlMap` by file name handle at `+0x4` (nodes of `0x18` bytes): the size of
   the file the header is from, the file's size now (`-2`: not compared yet) and the header's index.
   The load (`0x10043bd0`) sets every listed entry's second size to the first with that bit, so they
@@ -636,7 +638,7 @@ one ("`.cache load failed, forcing rebuild`") that does look at the files. From 
   bit it asks the file system for the size and reads the header again when it differs.
 - **The write.** A rebuild sets bit `8` (changed), and the sound system's shutdown (`0x10043920`,
   `0x10043360`) then saves the cache (`0x10042ca0`). So after `RebuildCacheEntry` the game wrote
-  `_master.cache` in its own folder at quit. Seen in a test profile: with the modpack on at quit the
+  that `_master.cache` at quit. Seen in a test profile: with the modpack on at quit the
   file changed, and the next start without any modpack played the stock sound with the modpack's
   length.
 
@@ -655,11 +657,13 @@ above, else the sound reload does nothing. Not known on Linux yet, where the sou
 until then (#1656).
 
 - **Evidence:** the master cache's load `ev_d1eb45f28ac3`, `ev_4bd6c7967d19` and constructor
-  `ev_f8cab4f4d574`, the entries at the load `ev_2eee1a757727`, adding one `ev_bb1dcbbe97bf` and
+  `ev_f8cab4f4d574`, its folder `ev_c8da8c14c8f7`, `ev_0205929205e4` and the save `ev_08ab0d5c3a0b`,
+  the entries at the load `ev_2eee1a757727`, adding one `ev_bb1dcbbe97bf` and
   `ev_a281a7d11126`, the lookup `ev_9809360b7a85`, `GetInfo` `ev_96ee25e372a8`, the source
   `ev_87a3d222745d` and its copy of the header `ev_cb3a88fa16de`, `S_LoadSound` `ev_5859bd0ed3af`, the rebuild `ev_d96127ab8031`, the shutdown
   `ev_6d08e723c16b`, `ev_faeea934e238` and the save's callers `ev_a7235d709726`. The bundle is
-  `research/rea/modpacks-1654/sounds-1654.evidence.json`.
+  `research/rea/modpacks-1654/sounds-1654.evidence.json`, for the folder and the save
+  `sounds-1654-folder.evidence.json`.
 - **Confidence:** observed (offsets, flags, the write, the lengths in game).
 
 ### When a VPK holding sounds can come out
