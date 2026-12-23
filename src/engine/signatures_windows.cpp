@@ -203,6 +203,7 @@ namespace p2sr::game {
 			signatures.file_system_add_vpk_file_slot     = 110;
 			signatures.file_system_remove_vpk_file_slot  = 111;
 			signatures.file_system_async_finish_all_slot = 44;
+			signatures.file_system_find_or_add_file_name_slot = 39;
 			signatures.material_system_reload_files_slot = 131;
 			// a texture's handles, docs/re/modpacks.md.
 			signatures.material_system_first_material_slot   = 84;
@@ -226,6 +227,8 @@ namespace p2sr::game {
 			signatures.xref_sound_purge_sfx_table        = 0x1d;
 			signatures.sound_cache_init                  = "68 ? ? ? ? E8 ? ? ? ? 8B 0D ? ? ? ? 8B 15 ? ? ? ? 8B 01 8B 00 83 C4 0C C1 EA 02 52 FF D0 C3";
 			signatures.xref_sound_cache_init_cache       = 0x0c;
+			signatures.sound_header_cache                = "8B 46 48 83 C4 10 85 C0 74 04 8B F0 EB 03 8B 76 44";
+			signatures.xref_sound_header_cache_master    = 0x10;
 			signatures.sound_wave_cache_flush            = "5E 8B 0D ? ? ? ? 8B 01 8B 50 48 6A 01 FF D2 5F 8B E5 5D C3";
 			signatures.xref_sound_wave_cache_flush_cache = 0x03;
 			signatures.sound_mutex_module                = "tier0.dll";
