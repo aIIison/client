@@ -192,7 +192,6 @@ try {
     $logs = Join-Path $data 'logs'
 
     # 1. the installed client stages the update.
-    # 1. the installed client stages the update.
     & (Join-Path $repo 'scripts/game_test.ps1') @arguments | Out-Null
     $first = $LASTEXITCODE -eq 0
     $console = Join-Path $logs 'console.log'
