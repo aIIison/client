@@ -30,6 +30,9 @@ namespace p2sr::coop {
 
 		run_mode_t ( *m_mode )( void* context );
 
+		// the robot that has the controls: 0 the first (blue), 1 the second.
+		std::int32_t ( *m_controlled )( void* context );
+
 		// sv_cheats is on; false when it can't be read.
 		bool ( *m_cheats )( void* context );
 
@@ -53,11 +56,6 @@ namespace p2sr::coop {
 		// the key: the other robot gets the controls. false, with one line saying why, when it can't.
 		bool request( );
 
-		// the robot the controls go to: 0 the first (blue), 1 the second.
-		std::int32_t user( ) const noexcept {
-			return m_user;
-		}
-
 		// sv_cheats is on because the key turned it on.
 		bool cheats_on( ) const noexcept {
 			return m_cheats_on;
@@ -71,8 +69,7 @@ namespace p2sr::coop {
 		robot_switch_sources_t m_sources{ };
 		bool                   m_installed{ };
 
-		// the robot in control, and whether sv_cheats is this key's doing.
-		std::int32_t m_user{ };
-		bool         m_cheats_on{ };
+		// sv_cheats is this key's doing.
+		bool m_cheats_on{ };
 	};
 }

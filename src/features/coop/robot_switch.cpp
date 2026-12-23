@@ -24,7 +24,7 @@ namespace p2sr::coop {
 
 		// every part of it is needed.
 		const bool game   = sources.m_events && sources.m_run && sources.m_release;
-		const bool facts  = sources.m_splitscreen && sources.m_solo_category && sources.m_mode;
+		const bool facts  = sources.m_splitscreen && sources.m_solo_category && sources.m_mode && sources.m_controlled;
 		const bool cheats = sources.m_cheats != nullptr;
 		if( !game || !facts || !cheats )
 			return false;
@@ -44,7 +44,6 @@ namespace p2sr::coop {
 		m_sources.m_events->remove_listener< map_loaded_event_t >( member_callback< &RobotSwitch::on_map_loaded >,
 		                                                           this );
 		m_installed = false;
-		m_user      = 0;
 		m_cheats_on = false;
 	}
 
@@ -81,25 +80,19 @@ namespace p2sr::coop {
 		m_sources.m_release( context );
 
 		// then the other one.
-		const std::int32_t next = m_user == 0 ? 1 : 0;
+		const std::int32_t next = m_sources.m_controlled( context ) == 0 ? 1 : 0;
 		char               command[ 32 ];
 		std::snprintf( command, sizeof( command ), "in_forceuser %d", static_cast< int >( next ) );
 
-		if( !m_sources.m_run( context, command ) )
-			return false;
-
-		m_user = next;
-		return true;
+		return m_sources.m_run( context, command );
 	}
 
 	// a map load starts with the first robot again, and turns sv_cheats back off outside coop. the
 	// partner isn't known yet at the load, so the map's name decides: every coop map's starts with
 	// mp_coop.
 	void RobotSwitch::on_map_loaded( const map_loaded_event_t& event ) {
-		if( m_user != 0 )
+		if( m_sources.m_controlled( m_sources.m_context ) != 0 )
 			m_sources.m_run( m_sources.m_context, "in_forceuser 0" );
-
-		m_user = 0;
 
 		const bool coop = event.m_map && std::strncmp( event.m_map, "mp_coop", 7 ) == 0;
 		if( m_cheats_on && !coop ) {

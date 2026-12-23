@@ -24,9 +24,10 @@ namespace p2sr::tests {
 			bool                       m_solo{ true };
 			run_mode_t                 m_mode{ run_mode_t::run };
 			bool                       m_cheats{ };
+			std::int32_t               m_controlled{ };
 		};
 
-		// the command is logged, and sv_cheats follows it.
+		// the command is logged, and sv_cheats and the robot follow it.
 		bool run_robot_command( void* context, const char* command ) {
 			auto& self = *static_cast< robot_rig_t* >( context );
 			self.m_log.emplace_back( command );
@@ -36,6 +37,9 @@ namespace p2sr::tests {
 
 			if( std::strcmp( command, "sv_cheats 0" ) == 0 )
 				self.m_cheats = false;
+
+			if( std::strncmp( command, "in_forceuser ", 13 ) == 0 )
+				self.m_controlled = command[ 13 ] - '0';
 
 			return true;
 		}
@@ -54,8 +58,9 @@ namespace p2sr::tests {
 
 			sources.m_solo_category = []( void* context ) { return static_cast< robot_rig_t* >( context )->m_solo; };
 			sources.m_mode          = []( void* context ) { return static_cast< robot_rig_t* >( context )->m_mode; };
-			sources.m_cheats        = []( void* context ) { return static_cast< robot_rig_t* >( context )->m_cheats; };
-			sources.m_release       = []( void* context ) {
+			sources.m_controlled = []( void* context ) { return static_cast< robot_rig_t* >( context )->m_controlled; };
+			sources.m_cheats     = []( void* context ) { return static_cast< robot_rig_t* >( context )->m_cheats; };
+			sources.m_release    = []( void* context ) {
                 static_cast< robot_rig_t* >( context )->m_log.emplace_back( "release" );
 			};
 
@@ -64,8 +69,8 @@ namespace p2sr::tests {
 
 		// a Solo Co-op run: cheats on once, a release before each switch.
 		bool robot_switches_in_solo_run( robot_rig_t& rig ) {
-			const bool first    = rig.m_switch.request( ) && rig.m_switch.user( ) == 1 && rig.m_switch.cheats_on( );
-			const bool second   = rig.m_switch.request( ) && rig.m_switch.user( ) == 0;
+			const bool first    = rig.m_switch.request( ) && rig.m_controlled == 1 && rig.m_switch.cheats_on( );
+			const bool second   = rig.m_switch.request( ) && rig.m_controlled == 0;
 			const bool switched = rig.m_log == std::vector< std::string >{ "sv_cheats 1", "release", "in_forceuser 1",
 			                                                               "release", "in_forceuser 0" };
 
@@ -79,15 +84,15 @@ namespace p2sr::tests {
 			rig.m_solo          = false;
 			const bool not_solo = !rig.m_switch.request( );
 			rig.m_mode          = run_mode_t::practice;
-			const bool practice = rig.m_switch.request( ) && rig.m_switch.user( ) == 1;
+			const bool practice = rig.m_switch.request( ) && rig.m_controlled == 1;
 			rig.m_splitscreen   = false;
-			const bool alone    = !rig.m_switch.request( ) && rig.m_switch.user( ) == 1 &&
+			const bool alone    = !rig.m_switch.request( ) && rig.m_controlled == 1 &&
 			                   rig.m_log == std::vector< std::string >{ "release", "in_forceuser 1" };
 
 			// a coop map: the first robot again, cheats stay; a single player map: cheats off.
 			rig.m_log.clear( );
 			rig.m_events.dispatch( map_loaded_event_t{ "mp_coop_doors" } );
-			const bool coop_load = rig.m_switch.user( ) == 0 && rig.m_cheats &&
+			const bool coop_load = rig.m_controlled == 0 && rig.m_cheats &&
 			                       rig.m_log == std::vector< std::string >{ "in_forceuser 0" };
 			rig.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro1" } );
 			const bool sp_load = !rig.m_cheats && !rig.m_switch.cheats_on( ) && rig.m_log.back( ) == "sv_cheats 0";

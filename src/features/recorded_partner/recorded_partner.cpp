@@ -459,8 +459,11 @@ namespace p2sr::recorded_partner {
 			return;
 		}
 
-		if( std::strcmp( event.m_map, partner.m_map ) == 0 )
+		// the run is still to come. level_start can be a long way off, while an instant restart's start is kept.
+		if( std::strcmp( event.m_map, partner.m_map ) == 0 ) {
+			partner.m_replay.start( starts_later );
 			return;
+		}
 
 		console_detail( "[p2sr] recorded_partner: the session goes on to %s\n", event.m_map );
 		partner.arm_map( event.m_map );

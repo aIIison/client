@@ -20,12 +20,14 @@ namespace p2sr::tests {
 
 		constexpr const char* elevator_map{ "sp_a1_intro3" };
 		constexpr const char* other_map{ "sp_a2_bridge_intro" };
+		constexpr const char* coop_map{ "mp_coop_doors" };
 
 		constexpr const char* mute{ "soundfade 100 10 0 0" };
 		constexpr const char* unmute{ "soundfade 100 0 0 0.2" };
 
 		constexpr std::int32_t spawn_tick{ 70 };
 		constexpr std::int32_t door_tick{ 252 };
+		constexpr std::int32_t drop_tick{ 312 };
 
 		entity_input_event_t entity_input( const char* target, const char* class_name, const char* input ) {
 			entity_input_event_t event{ };
@@ -60,7 +62,7 @@ namespace p2sr::tests {
 		bool test_moment( ) {
 			player_state_t player{ };
 			StartMoment    moment;
-			moment.watch( );
+			moment.watch( false );
 			moment.frame( player, spawn_tick );
 
 			player.m_known = true;
@@ -77,7 +79,7 @@ namespace p2sr::tests {
 				return false;
 
 			moment.forget( );
-			moment.watch( );
+			moment.watch( false );
 			moment.frame( player, spawn_tick );
 			player.m_position.m_x = 30.0f;
 			moment.frame( player, spawn_tick );
@@ -93,12 +95,38 @@ namespace p2sr::tests {
 			player.m_known = true;
 
 			StartMoment moment;
-			moment.watch( );
+			moment.watch( false );
 			moment.frame( player, spawn_tick );
 			player.m_position.m_x = 500.0f;
 			moment.frame( player, spawn_tick );
 
 			return !moment.known( ) && !moment.watching( );
+		}
+
+		// in coop only the drop counts: not the way into the tube, nor an elevator. alone a spawn says nothing.
+		bool test_drop( ) {
+			player_state_t player{ };
+			player.m_known = true;
+
+			StartMoment moment;
+			moment.watch( true );
+			moment.frame( player, spawn_tick );
+			player.m_position.m_x = 500.0f;
+			moment.frame( player, spawn_tick );
+			moment.input( door_opens( ) );
+			if( moment.known( ) )
+				return false;
+
+			moment.drop( drop_tick );
+			if( !moment.known( ) || moment.ticks( ) != drop_tick - spawn_tick )
+				return false;
+
+			moment.forget( );
+			moment.watch( false );
+			moment.frame( player, spawn_tick );
+			moment.drop( drop_tick );
+
+			return !moment.known( ) && moment.watching( );
 		}
 
 		bool test_landing( ) {
@@ -137,6 +165,9 @@ namespace p2sr::tests {
 			bool           m_can_save{ true };
 			bool           m_flies{ };
 			std::int32_t   m_until{ };
+			std::int32_t   m_run_start{ -1 };
+			std::int32_t   m_player{ };
+			std::int32_t   m_held_player{ -1 };
 
 			static instant_rig_t& from( void* context ) {
 				return *static_cast< instant_rig_t* >( context );
@@ -153,6 +184,14 @@ namespace p2sr::tests {
 			// not in m_calls: a start that isn't there is dropped too.
 			static void drop( void* context ) {
 				from( context ).m_kept = false;
+			}
+
+			static std::int32_t run_start( void* context ) {
+				return from( context ).m_run_start;
+			}
+
+			static std::int32_t player( void* context ) {
+				return from( context ).m_player;
 			}
 
 			static std::int32_t came_at( void* ) {
@@ -195,8 +234,9 @@ namespace p2sr::tests {
 				return true;
 			}
 
-			static bool set_commands( void* context, std::int32_t, command_source_fn_t source, void* ) {
+			static bool set_commands( void* context, std::int32_t player, command_source_fn_t source, void* ) {
 				from( context ).m_calls.emplace_back( source ? "keys off" : "keys on" );
+				from( context ).m_held_player = player;
 
 				return true;
 			}
@@ -232,6 +272,8 @@ namespace p2sr::tests {
 				sources.m_hold         = hold;
 				sources.m_hold_until   = hold_until;
 				sources.m_let_go       = let_go;
+				sources.m_run_start    = run_start;
+				sources.m_player       = player;
 				sources.m_spawn_tick   = came_at;
 				sources.m_noclip       = noclip;
 				sources.m_view         = view;
@@ -272,6 +314,16 @@ namespace p2sr::tests {
 				load_map( map );
 				start_level( );
 				m_events.dispatch( door_opens( ) );
+			}
+
+			// the same in coop, up to the drop.
+			void first_coop_attempt( ) {
+				m_state.m_coop_role   = coop_role_t::host;
+				m_state.m_splitscreen = true;
+
+				load_map( coop_map );
+				start_level( );
+				m_events.dispatch( player_spawn_event_t{ 0, drop_tick } );
 			}
 
 			// a real restart up to the savestate that is asked for on the way.
@@ -351,6 +403,71 @@ namespace p2sr::tests {
 			rig.start_level( );
 
 			return !rig.m_restart.restart( ) && rig.asked( { } );
+		}
+
+		// Solo Co-op beside a blue partner: the start is kept 3 s before the drop, with the second player's keys off,
+		// and it is of no use to another run's partner or without one.
+		bool test_partner( ) {
+			const TempFolder folder{ "instant_restart_partner" };
+			instant_rig_t    rig;
+			rig.m_run_start = 240;
+			rig.m_player    = 1;
+			if( !rig.install( folder.path( ) ) )
+				return false;
+
+			rig.first_coop_attempt( );
+			if( rig.m_restart.restart( ) )
+				return false;
+
+			rig.restart_level( );
+			rig.start_saved( );
+			if( rig.m_until != drop_tick - 180 || rig.m_held_player != 1 || !rig.m_restart.restart( ) )
+				return false;
+
+			rig.m_restart.loaded( true, nullptr );
+			rig.start_level( );
+
+			// the partner is gone: the level loads, and tells when the player can go now.
+			rig.m_run_start = -1;
+			rig.m_calls.clear( );
+			if( rig.m_restart.restart( ) )
+				return false;
+
+			rig.restart_level( );
+			rig.start_level( );
+			if( !rig.asked( { } ) || rig.m_kept )
+				return false;
+
+			// it comes back before the drop: that drop says nothing about its run's.
+			rig.m_run_start = 240;
+			rig.m_events.dispatch( player_spawn_event_t{ 0, drop_tick } );
+			if( rig.m_restart.restart( ) )
+				return false;
+
+			rig.restart_level( );
+			return rig.asked( { } );
+		}
+
+		// a coop level's start that doesn't load is restarted as coop levels are.
+		bool test_coop_failed_load( ) {
+			const TempFolder folder{ "instant_restart_coop_failed" };
+			instant_rig_t    rig;
+			if( !rig.install( folder.path( ) ) )
+				return false;
+
+			rig.first_coop_attempt( );
+			if( rig.m_restart.restart( ) )
+				return false;
+
+			rig.restart_level( );
+			rig.start_saved( );
+			rig.m_calls.clear( );
+			if( !rig.m_restart.restart( ) )
+				return false;
+
+			rig.m_restart.loaded( false, "out of memory" );
+
+			return rig.asked( { "load", "mp_restart_level" } );
 		}
 
 		// a full game practice level isn't the challenge mode one of the same map, and the other way round.
@@ -512,10 +629,13 @@ namespace p2sr::tests {
 		    { "instant restart go inputs", test_go_inputs },
 		    { "instant restart moment", test_moment },
 		    { "instant restart teleport", test_teleport },
+		    { "instant restart drop", test_drop },
 		    { "instant restart landing", test_landing },
 		    { "instant restart hold", test_hold },
 		    { "instant restart", test_restarts },
 		    { "instant restart old starts", test_old_starts },
+		    { "instant restart with a partner", test_partner },
+		    { "instant restart failed coop load", test_coop_failed_load },
 		    { "instant restart challenge mode", test_challenge_mode },
 		    { "instant restart left", test_left },
 		    { "instant restart switched off", test_switched_off },
