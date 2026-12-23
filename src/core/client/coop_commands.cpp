@@ -186,7 +186,8 @@ namespace p2sr {
 			else if( argument_is( command, 1, "key" ) ) {
 				chat.key( 0, false, false );
 				chat.text( text.c_str( ) );
-			} else
+			}
+			else
 				return false;
 
 			return true;
