@@ -87,6 +87,13 @@ namespace p2sr {
 		}
 	}
 
+	bool ends_level( const char* class_name, const char* input ) noexcept {
+		if( !class_name || !input )
+			return false;
+
+		return std::strcmp( input, "OnLevelEnd" ) == 0 && std::strcmp( class_name, "portal_stats_controller" ) == 0;
+	}
+
 	cm_timer_change_t CmTimerTracker::stop( std::int32_t tick, bool finished ) noexcept {
 		cm_timer_change_t change{ };
 		change.m_stopped   = true;

@@ -673,6 +673,33 @@ data description table, a name and offset per field, walked by script over the c
 - **Confidence:** observed. **Risks:** a game update moving fields. The Linux values ([Linux](#linux)) came from
   the same data-map walk, which is the check to repeat after an update.
 
+## A run's two ends (#1713)
+
+A single player challenge mode run ends at the end flags or at the level's exit, whichever comes first.
+
+- **Chambers without flags:** the spawner's table (next section) has 51 of the board's 60 single player chambers. The
+  nine others never have a flag, so every run there, a player's too, ends at the exit: sp_a1_intro1, sp_a1_intro2,
+  sp_a1_intro7, sp_a1_wakeup, sp_a2_laser_intro, sp_a2_catapult_intro, sp_a2_core, sp_a4_intro and sp_a4_finale1.
+- **The exit:** a `trigger_once` the player touches (`transition_trigger` in the elevator chambers) runs
+  `TransitionFromMap()` in the shipped `sp_transition_list.nut`, and that fires `OnLevelEnd` at the
+  `portal_stats_controller`. Nothing else in the single player scripts fires it: a restart, a map command or the
+  menu leaves the level without it.
+- **What the game does** (`server.dll`): the input's handler `0x103d7060` calls the level-end routine `0x103d6e90`, in
+  challenge mode the writer `0x103d6bc0` (`write_leaderboard`, `challenge_besttime_%s`, `ScoreboardTempUpdate`) with
+  the player's seconds taken at that moment. The flags' touch handler (`0x103b0b80` in this build) reaches the same
+  routine through `0x103d70e0`. So both ends read the statistic the client's timer reads.
+- **What the client does:** `EngineBridge::finish_at_exit` finishes a running timer on that input, before the game
+  handles it. Where the flags came first the timer no longer runs, so the exit changes nothing.
+- **Signature:** none new. The input comes through the `AcceptInput` hook, the statistic from `update_seconds_taken`.
+- **How found:** the table read from the shipped `server.dll`, the triggers from the nine maps' entity lists, the
+  routines decompiled in REA.
+- **Evidence:** `ev_f97a56e9ef3f` (the input's handler), `ev_b5ba3c089380` (the routine and the writer),
+  `ev_cab8e019e5ee`, `ev_3933a0574e8a` and `ev_992567c3c106` (the flags reach the same routine).
+- **Confidence:** observed. **Status:** verified in game on Windows (`tests/game/cm_exit.cfg`, the player put on
+  the exit's trigger): on sp_a1_intro2, sp_a1_intro7, sp_a2_catapult_intro and sp_a4_intro the timer stopped once,
+  finished, on `OnLevelEnd`'s tick; a restart and a way out to the menu stopped it unfinished; the flags of
+  sp_a1_intro3 finished it as before. Linux takes the same path and wasn't run.
+
 ## The challenge mode end flags' spawner (#841)
 
 - **Module:** `server.dll` / `server.so`.

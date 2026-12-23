@@ -1024,7 +1024,7 @@ Linux, 2 on Windows.
   lands within 0.3 ticks. The test `ticks_from_centiseconds` checks every tick count up to
   1,000,000 both ways. In coop (host, splitscreen and guest) the bridge finishes the timer with
   these ticks (`CmTimerTracker::finish_ticks`), so the client's final ticks are the official
-  result's. Single player still finishes in `EndNodeTouch` (engine_events.md).
+  result's. Single player finishes at the flags or the level's exit (engine_events.md, "A run's two ends").
 - **Signature:** none; the writer was found in #27 (above).
 - **Evidence:** script listing; the writer's REA record `ev_477716b813d3` (above).
 - **Confidence:** observed (static, script). **Status:** verified (static, Windows).

@@ -148,6 +148,8 @@ namespace p2sr {
 	                                                   void* activator, void* caller, sdk::variant_t value,
 	                                                   int output ) {
 		report_input( self, input, value );
+		finish_at_exit( self, input );
+
 		return m_original_accept_input.load( std::memory_order_acquire )( self, input, activator, caller, value,
 		                                                                  output );
 	}
@@ -157,6 +159,8 @@ namespace p2sr {
 	                                                          const sdk::variant_t* value, int output ) {
 		if( value )
 			report_input( self, input, *value );
+
+		finish_at_exit( self, input );
 
 		return m_original_accept_input_pointer.load( std::memory_order_acquire )( self, input, activator, caller, value,
 		                                                                          output );
@@ -182,6 +186,18 @@ namespace p2sr {
 		event.m_parameter   = parameter;
 		event.m_tick        = bridge->current_tick( );
 		bridge->m_events->dispatch( event );
+	}
+
+	// nine chambers have no end flags, so their run ends at the level's exit (docs/re/engine_events.md).
+	void EngineBridge::finish_at_exit( sdk::CBaseEntity* self, const char* input ) {
+		// where the flags already stopped the timer, the exit changes nothing.
+		EngineBridge* bridge = active( );
+		if( !bridge || !bridge->m_cm_timer.running( ) )
+			return;
+
+		// in coop only the flags end a run.
+		if( ends_level( self->m_iClassname( ), input ) && bridge->run_ended( 0 ) )
+			bridge->finish_cm_timer( );
 	}
 
 	void EngineBridge::set_run_start( std::int32_t tick ) noexcept {
