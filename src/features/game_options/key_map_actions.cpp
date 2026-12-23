@@ -1,6 +1,8 @@
-// everything a key can do, beside the chosen key's panel: its filters, picking from it, and a new action.
+// everything a key can do, beside the chosen key's panel: its search and filters, putting an action on a key, and a
+// new action.
 #include "key_map_screen.h"
 
+#include "screen_input.h"
 #include "settings/settings_keys.h"
 #include "text.h"
 
@@ -8,19 +10,26 @@
 
 namespace p2sr::game_options {
 	void KeyMapScreen::publish_actions( ) {
-		m_actions      = m_map.actions( place( ), static_cast< map_filter_t >( m_filter ) );
+		m_actions      = m_map.actions( place( ), static_cast< map_filter_t >( m_filter ), m_action_query );
 		m_filter_focus = m_zone == zone_t::filters;
 
 		for( std::size_t column = 0; column < action_columns; ++column ) {
-			const std::vector< action_view_t > rows = action_column( m_actions, column, chosen_code( ) );
+			std::vector< action_view_t > rows = action_column( m_actions, column, chosen_code( ), m_action_query[ 0 ] );
+
+			// the one that asks for a key.
+			for( action_view_t& row : rows ) {
+				const auto index = static_cast< std::size_t >( row.m_index );
+				row.m_waiting    = m_wait == wait_t::action && index < m_actions.size( ) &&
+				                m_actions[ index ].m_command == m_wait_command;
+			}
 
 			// into the lists the UI reads, which keep their size.
 			m_column_counts[ column ] = std::min( rows.size( ), m_columns[ column ].size( ) );
 			std::copy_n( rows.begin( ), m_column_counts[ column ], m_columns[ column ].begin( ) );
 		}
 
-		const std::string picking = "Pick what " + short_key_name( chosen_code( ) ) + " does";
-		copy_text( m_list_title, m_pick == pick_t::none ? std::string{ "Everything a key can do" } : picking );
+		copy_text( m_list_title, list_title( ) );
+		m_found_any = !m_actions.empty( ) || !m_action_query[ 0 ];
 
 		// the focused line may be gone.
 		std::size_t column{ };
@@ -28,6 +37,33 @@ namespace p2sr::game_options {
 
 		if( m_zone == zone_t::actions && !find_action( column, row ) )
 			enter_actions( );
+	}
+
+	// what a click in the list does now.
+	std::string KeyMapScreen::list_title( ) const {
+		if( m_wait == wait_t::action )
+			return "Press a key for " + m_map.name_of( m_wait_command ).m_label + ", or click it above";
+		if( !takes_action( ) )
+			return "Everything a key can do";
+
+		const std::string where = place( ) == map_place_t::everywhere ? "" : " " + in_place( place( ) );
+		const std::string what  = m_adding ? "Pick what else " : "Pick what ";
+
+		return what + short_key_name( chosen_code( ) ) + " does" + where;
+	}
+
+	void KeyMapScreen::search_actions( const char* query ) {
+		copy_text( m_action_query, query );
+		publish( );
+	}
+
+	// Enter in the search takes the first one it found.
+	void KeyMapScreen::action_field_key( std::int32_t key ) {
+		field_key( key );
+
+		const bool enter = key == ui_key::enter || key == ui_key::numpad_enter;
+		if( enter && m_action_query[ 0 ] && !m_actions.empty( ) )
+			click_action( 0 );
 	}
 
 	void KeyMapScreen::set_filter( std::int32_t filter ) {
@@ -39,52 +75,69 @@ namespace p2sr::game_options {
 		publish( );
 	}
 
-	// -- picking --
+	// -- putting an action on a key --
 
-	void KeyMapScreen::start_pick( pick_t pick, std::size_t job ) {
-		m_pick     = pick;
-		m_pick_job = job;
+	// Add another: the next action goes beside what the key does. pressed again, it doesn't.
+	void KeyMapScreen::start_adding( ) {
+		m_adding = !m_adding;
 
-		// from what the key does now.
-		enter_actions( );
+		if( m_adding )
+			enter_actions( );
+		else
+			enter_board( );
+
 		publish( );
 	}
 
-	// while the chosen key asks what to do, it gets the action; else the action asks for a key.
 	void KeyMapScreen::click_action( std::size_t index ) {
 		if( index == m_actions.size( ) )
 			new_action( );
-		else if( index > m_actions.size( ) )
-			return;
-		else if( m_pick != pick_t::none )
-			pick_action( m_actions[ index ].m_command );
-		else {
-			m_wait_command = m_actions[ index ].m_command;
-			wait_for( wait_t::action,
-			          "Press a key or a mouse button for " + m_actions[ index ].m_name.m_label + ". Esc cancels." );
-		}
+		else if( index < m_actions.size( ) && takes_action( ) )
+			put_on_key( map_action_t{ m_actions[ index ] } );
+		else
+			ask_key( index );
 	}
 
-	void KeyMapScreen::pick_action( const std::string& command ) {
-		const std::int32_t code = chosen_code( );
-		const pick_t       pick = m_pick;
-		m_pick                  = pick_t::none;
+	void KeyMapScreen::ask_key( std::size_t index ) {
+		if( index >= m_actions.size( ) )
+			return;
 
-		// one job becomes the action, or the key gets it.
-		const bool done = pick == pick_t::change ? m_editor.change( code, m_pick_job, command, place( ) )
-		                                         : m_editor.give( code, command, place( ), pick == pick_t::beside );
+		m_wait_command = m_actions[ index ].m_command;
+		wait_for( wait_t::action );
+	}
 
-		open_place_job( );
+	void KeyMapScreen::put_on_key( const map_action_t& action ) {
+		const std::vector< std::int32_t >& keys = action.m_keys;
+		const bool has    = std::find( keys.begin( ), keys.end( ), chosen_code( ) ) != keys.end( );
+		const bool placed = m_map.face( chosen_code( ), place( ) ).m_lit && place( ) != map_place_t::everywhere;
+
+		// nothing changes for a key that does it already; one with its own job in this place gets its usual one back.
+		if( has && ( m_adding || !placed ) ) {
+			m_adding = false;
+			enter_board( );
+			publish( );
+			return;
+		}
+
+		put_on_key( action.m_command );
+	}
+
+	// instead of what the key does here, or beside it.
+	void KeyMapScreen::put_on_key( const std::string& command ) {
+		const bool done = m_editor.give( chosen_code( ), command, place( ), m_adding );
+
+		m_adding = false;
+		open_job( -1 );
 		enter_board( );
 		edited( done );
 	}
 
-	// a new action of the player's own, on the key that asked for something to do, and its editor.
+	// a new action of the player's own, on the chosen key, and its editor.
 	void KeyMapScreen::new_action( ) {
 		const std::uint32_t action = m_editor.new_action( );
 
-		if( action != 0 && m_pick != pick_t::none )
-			pick_action( custom_actions::action_bind( action ) );
+		if( action != 0 && takes_action( ) )
+			put_on_key( custom_actions::action_bind( action ) );
 		else
 			edited( action != 0 );
 
@@ -104,7 +157,8 @@ namespace p2sr::game_options {
 	}
 
 	void KeyMapScreen::select_command( const char* command ) {
-		// a filter could hide it.
+		// a filter or a search could hide it.
+		m_action_query[ 0 ] = '\0';
 		set_filter( static_cast< std::int32_t >( map_filter_t::all ) );
 
 		for( std::size_t index = 0; index < m_actions.size( ); ++index ) {

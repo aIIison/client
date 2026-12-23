@@ -1,11 +1,13 @@
 // the key map's document: its data model, the picture of the keys, its places, dragging and waiting for a key.
 #include "key_map_screen.h"
 
+#include "callback.h"
 #include "settings/keyboard.h"
 #include "settings/settings_keys.h"
 #include "text.h"
 
 #include <algorithm>
+#include <cstring>
 
 namespace p2sr::game_options {
 	namespace {
@@ -28,6 +30,8 @@ namespace p2sr::game_options {
 		    { "faded", ui_value_t::toggle, offsetof( key_view_t, m_faded ), 0 },
 		    { "warning", ui_value_t::toggle, offsetof( key_view_t, m_warning ), 0 },
 		    { "turned", ui_value_t::toggle, offsetof( key_view_t, m_turned ), 0 },
+		    { "dimmed", ui_value_t::toggle, offsetof( key_view_t, m_dimmed ), 0 },
+		    { "flash", ui_value_t::integer, offsetof( key_view_t, m_flash ), 0 },
 		    { "label", ui_value_t::text, offsetof( key_view_t, m_label ), sizeof( key_view_t::m_label ) },
 		    { "job", ui_value_t::text, offsetof( key_view_t, m_job ), sizeof( key_view_t::m_job ) },
 		    { "tag", ui_value_t::text, offsetof( key_view_t, m_tag ), sizeof( key_view_t::m_tag ) },
@@ -48,13 +52,12 @@ namespace p2sr::game_options {
 		const ui_field_t job_fields[]{
 		    { "base", ui_value_t::integer, offsetof( job_view_t, m_base ), 0 },
 		    { "open", ui_value_t::toggle, offsetof( job_view_t, m_open ), 0 },
-		    { "change", ui_value_t::toggle, offsetof( job_view_t, m_change ), 0 },
+		    { "more", ui_value_t::toggle, offsetof( job_view_t, m_more ), 0 },
 		    { "remove", ui_value_t::toggle, offsetof( job_view_t, m_remove ), 0 },
 		    { "go_to", ui_value_t::toggle, offsetof( job_view_t, m_go_to ), 0 },
 		    { "edit", ui_value_t::toggle, offsetof( job_view_t, m_edit ), 0 },
 		    { "mode", ui_value_t::integer, offsetof( job_view_t, m_mode ), 0 },
 		    { "press", ui_value_t::toggle, offsetof( job_view_t, m_press ), 0 },
-		    { "placeable", ui_value_t::toggle, offsetof( job_view_t, m_placeable ), 0 },
 		    { "runs_too", ui_value_t::integer, offsetof( job_view_t, m_runs_too ), 0 },
 		    { "name", ui_value_t::text, offsetof( job_view_t, m_name ), sizeof( job_view_t::m_name ) },
 		    { "place", ui_value_t::text, offsetof( job_view_t, m_place ), sizeof( job_view_t::m_place ) },
@@ -74,6 +77,7 @@ namespace p2sr::game_options {
 		    { "heading", ui_value_t::toggle, offsetof( action_view_t, m_heading ), 0 },
 		    { "added", ui_value_t::toggle, offsetof( action_view_t, m_new ), 0 },
 		    { "lit", ui_value_t::toggle, offsetof( action_view_t, m_lit ), 0 },
+		    { "waiting", ui_value_t::toggle, offsetof( action_view_t, m_waiting ), 0 },
 		    { "label", ui_value_t::text, offsetof( action_view_t, m_label ), sizeof( action_view_t::m_label ) },
 		    { "colour", ui_value_t::text, offsetof( action_view_t, m_colour ), sizeof( action_view_t::m_colour ) },
 		    { "key", ui_value_t::text, offsetof( action_view_t, m_key ), sizeof( action_view_t::m_key ) },
@@ -121,15 +125,15 @@ namespace p2sr::game_options {
 		for( std::size_t index = 0; index < m_board.size( ); ++index )
 			m_keys.push_back( place_key( m_board[ index ], index ) );
 
-		m_key_count = m_board.size( );
+		m_key_count   = m_board.size( );
+		m_shown_place = -1;
 
 		const std::size_t chosen_index = board_index( chosen_code );
-		m_chosen = chosen_index < m_board.size( ) ? static_cast< std::int32_t >( chosen_index ) : 0;
+		m_chosen = chosen_index < m_board.size( ) ? static_cast< std::int32_t >( chosen_index ) : -1;
 	}
 
 	void KeyMapScreen::make_rows( ) {
-		// it starts on W.
-		make_board( settings::key_named( "w" ) );
+		make_board( settings::key_none );
 
 		for( std::size_t index = 0; index < map_place_count; ++index ) {
 			m_places[ index ].m_index = static_cast< std::int32_t >( index );
@@ -171,12 +175,17 @@ namespace p2sr::game_options {
 		bind.event< &KeyMapScreen::drag_action >( "drag_action" );
 		bind.event< &KeyMapScreen::drop >( "drop" );
 		bind.event< &KeyMapScreen::end_drag >( "end_drag" );
+
+		// the picture takes every press while the map waits for a key.
+		bind.value( "waiting", m_waiting );
+		bind.event( "captured", member_callback< &KeyMapScreen::on_captured > );
 	}
 
 	void KeyMapScreen::bind_panel( model_binder_t& bind ) {
 		// the chosen key and its jobs.
 		bind.value( "key_name", m_key_name );
 		bind.value( "title", m_title );
+		bind.value( "help", m_help );
 		bind.value( "note", m_note );
 		bind.value( "warns", m_warns );
 		bind.list( "jobs", job_fields, m_jobs.data( ), m_job_count );
@@ -188,16 +197,13 @@ namespace p2sr::game_options {
 		bind.value( "map_query", m_map_query );
 		m_map_search.bind( bind, "maps" );
 
-		// the key's buttons.
-		bind.value( "give_text", m_give_text );
-		bind.value( "can_give", m_can_give );
-		bind.value( "adds", m_adds );
-		bind.value( "can_move", m_can_move );
-		bind.value( "can_clear", m_can_clear );
+		// Add another.
+		bind.value( "can_add", m_can_add );
+		bind.value( "adding", m_adding );
 
 		bind.event< &KeyMapScreen::act >( "act" );
 		bind.event< &KeyMapScreen::search_maps >( "search_maps" );
-		bind.event< &KeyMapScreen::map_field_key >( "map_field_key" );
+		bind.event< &KeyMapScreen::field_key >( "field_key" );
 	}
 
 	void KeyMapScreen::bind_actions( model_binder_t& bind ) {
@@ -208,39 +214,70 @@ namespace p2sr::game_options {
 		bind.value( "filter", m_filter );
 		bind.value( "filter_focus", m_filter_focus );
 		bind.value( "action_focus", m_action_focus );
+		bind.value( "action_query", m_action_query );
+		bind.value( "found_any", m_found_any );
 
 		bind.event< &KeyMapScreen::set_filter >( "set_filter" );
+		bind.event< &KeyMapScreen::search_actions >( "search_actions" );
+		bind.event< &KeyMapScreen::action_field_key >( "action_field_key" );
 		bind.event< &KeyMapScreen::click_action >( "click_action" );
+		bind.event< &KeyMapScreen::ask_key >( "ask_key" );
 	}
 
 	// -- what shows --
 
 	void KeyMapScreen::opened( ) {
-		m_wait    = wait_t::none;
-		m_pick    = pick_t::none;
-		m_place   = 0;
-		m_open    = -1;
-		m_refused = false;
+		m_wait              = wait_t::none;
+		m_adding            = false;
+		m_place             = 0;
+		m_open              = -1;
+		m_refused           = false;
+		m_action_query[ 0 ] = '\0';
 
 		// the player's layout is known only once the game's window is there.
 		make_board( chosen_code( ) );
 		enter_board( );
 	}
 
+	void KeyMapScreen::left( ) {
+		m_chosen = -1;
+	}
+
 	void KeyMapScreen::publish( ) {
 		if( m_handle == invalid_model )
 			return;
 
-		publish_board( );
+		m_waiting = waiting( );
 		publish_panel( );
 		publish_actions( );
+		publish_board( );
 
 		m_ui->dirty_all( m_handle );
 	}
 
 	void KeyMapScreen::publish_board( ) {
-		for( std::size_t index = 0; index < m_board.size( ); ++index )
-			show_face( m_map, m_board[ index ], place( ), m_keys[ index ] );
+		// what the search found.
+		const auto found = [ this ]( std::int32_t code ) {
+			const auto does = [ code ]( const map_action_t& action ) {
+				return std::find( action.m_keys.begin( ), action.m_keys.end( ), code ) != action.m_keys.end( );
+			};
+
+			return std::any_of( m_actions.begin( ), m_actions.end( ), does );
+		};
+
+		for( std::size_t index = 0; index < m_board.size( ); ++index ) {
+			key_view_t& key    = m_keys[ index ];
+			const bool  turned = key.m_turned;
+
+			show_face( m_map, m_board[ index ], place( ), key );
+			key.m_dimmed = m_action_query[ 0 ] && !found( m_board[ index ].m_code );
+
+			// it does something else now, and not because another place shows.
+			if( key.m_turned != turned && m_shown_place == m_place )
+				key.m_flash = key.m_flash == 1 ? 2 : 1;
+		}
+
+		m_shown_place = m_place;
 
 		for( std::size_t index = 0; index < map_place_count; ++index ) {
 			const std::size_t count   = m_map.differing( static_cast< map_place_t >( index ) );
@@ -266,10 +303,10 @@ namespace p2sr::game_options {
 			return;
 
 		m_place   = place;
-		m_pick    = pick_t::none;
+		m_adding  = false;
 		m_refused = false;
 
-		open_place_job( );
+		open_job( -1 );
 		enter_board( );
 		publish( );
 	}
@@ -291,14 +328,14 @@ namespace p2sr::game_options {
 
 		m_chosen          = static_cast< std::int32_t >( index );
 		m_before_modifier = -1;
-		m_pick            = pick_t::none;
+		m_adding          = false;
 		m_refused         = false;
 
 		// the part it is on shows.
 		if( m_board[ index ].m_part != board_part_t::keyboard )
 			m_pad = m_board[ index ].m_part == board_part_t::number_pad;
 
-		open_place_job( );
+		open_job( -1 );
 		enter_board( );
 		publish( );
 	}
@@ -307,14 +344,29 @@ namespace p2sr::game_options {
 		choose( board_index( code ) );
 	}
 
+	bool KeyMapScreen::takes_action( ) const noexcept {
+		return chosen_code( ) != settings::key_none && chosen_code( ) != settings::key_escape;
+	}
+
+	// a key on the picture is the answer while the map waits for one.
 	void KeyMapScreen::click_key( std::size_t index ) {
-		choose( index );
+		if( waiting( ) && index < m_board.size( ) )
+			captured( m_board[ index ].m_code );
+		else
+			choose( index );
 	}
 
 	// the mouse's other buttons and its wheel go to their own keys; the left one clicks.
 	void KeyMapScreen::press_button( std::int32_t button ) {
-		if( button > 0 )
-			select_key( settings::key_from_mouse_button( button ) );
+		if( button <= 0 )
+			return;
+
+		const std::int32_t code = settings::key_from_mouse_button( button );
+
+		if( waiting( ) )
+			captured( code );
+		else
+			select_key( code );
 	}
 
 	void KeyMapScreen::turn_wheel( float delta ) {
@@ -326,8 +378,8 @@ namespace p2sr::game_options {
 
 		// the chosen key went out of sight with its part.
 		const board_part_t hidden = pad ? board_part_t::mouse : board_part_t::number_pad;
-		if( m_board[ chosen( ) ].m_part == hidden )
-			select_key( pad ? settings::key_named( "KP_5" ) : settings::key_mouse_1 );
+		if( chosen( ) < m_board.size( ) && m_board[ chosen( ) ].m_part == hidden )
+			m_chosen = -1;
 
 		publish( );
 	}
@@ -341,15 +393,22 @@ namespace p2sr::game_options {
 
 	// -- waiting for a key --
 
-	void KeyMapScreen::wait_for( wait_t wait, const std::string& text ) {
-		m_wait      = wait;
-		m_wait_text = text;
-		m_page.m_changed( m_page.m_context );
+	void KeyMapScreen::wait_for( wait_t wait ) {
+		m_wait    = wait;
+		m_adding  = false;
+		m_refused = false;
+		publish( );
 	}
 
 	void KeyMapScreen::stop_waiting( ) {
 		m_wait = wait_t::none;
-		m_page.m_changed( m_page.m_context );
+		publish( );
+	}
+
+	// a click beside the picture means none of them: the left button is on the picture too.
+	void KeyMapScreen::on_captured( const char* const* arguments, std::size_t count ) {
+		const std::int32_t code = settings::key_from_capture( arguments, count );
+		captured( code == settings::key_mouse_1 ? settings::key_none : code );
 	}
 
 	void KeyMapScreen::captured( std::int32_t code ) {
@@ -358,7 +417,7 @@ namespace p2sr::game_options {
 
 		// Esc cancels.
 		if( code == settings::key_none || code == settings::key_escape ) {
-			m_page.m_changed( m_page.m_context );
+			publish( );
 			return;
 		}
 

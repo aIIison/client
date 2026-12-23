@@ -308,6 +308,53 @@ namespace p2sr::tests {
 			return there && gone;
 		}
 
+		// the game runs a bind only in its next frame: the picture shows it at once, a second edit builds on it, and
+		// Undo takes both back.
+		bool test_late_binds( ) {
+			game_pages_t                  pages;
+			custom_actions::CustomActions actions;
+			game_options::sources_t       sources = pages.m_game.sources( );
+			sources.m_actions                     = &actions;
+
+			GameOptionsScreen& screen = pages.m_screen;
+			if( !pages.m_settings.install( ) || !screen.install( sources, pages.m_ui, pages.m_settings ) ||
+			    !screen.open( ) )
+				return false;
+
+			game_options::KeyMapScreen& map   = screen.key_map( );
+			const std::int32_t          code  = settings::key_named( "k" );
+			auto&                       binds = pages.m_game.m_binds;
+			const auto                  shown = [ &map ]( ) { return std::string{ map.keys( )[ map.chosen( ) ].m_job }; };
+
+			map.select_key( code );
+			const std::string before = shown( );
+			const std::string bound  = binds[ code ];
+			pages.m_game.m_waits     = true;
+
+			// one action, then another beside it.
+			map.click_action( 0 );
+			const std::string one = shown( );
+			map.act( game_options::map_control::add );
+			map.click_action( 1 );
+			const bool both = map.job_count( ) == 2 && one != before;
+
+			// Undo, before the game ran any of it.
+			screen.key( ui_key::z, false, true );
+			const bool undone = shown( ) == one && map.job_count( ) == 1;
+			screen.key( ui_key::z, false, true );
+			const bool start = shown( ) == before;
+
+			// once it did, it has what the map says.
+			pages.m_game.run_waiting( );
+			const bool same = binds[ code ] == bound;
+			screen.remove( );
+
+			if( !( both && undone && start && same ) )
+				std::printf( "\n  both=%d undone=%d start=%d same=%d\n", both, undone, start, same );
+
+			return both && undone && start && same;
+		}
+
 		// Restore defaults that changes a value but no key is an edit of its own: Undo leaves the key edit before it.
 		bool test_restore_undo( ) {
 			game_pages_t       pages;
@@ -613,6 +660,7 @@ namespace p2sr::tests {
 		    { "game options keyboard", test_keyboard },
 		    { "game options keys page focus", test_keys_page_focus },
 		    { "game options deleted custom action", test_deleted_action },
+		    { "game options late binds", test_late_binds },
 		    { "game options undo restored defaults", test_restore_undo },
 		    { "game options client rows on video", test_client_rows },
 		    { "game options in settings search", test_settings_search },

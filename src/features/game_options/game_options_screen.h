@@ -202,6 +202,7 @@ namespace p2sr::game_options {
 
 		// the page's document was shown: its values, and the display's sizes once they are known.
 		void opened( );
+		void left( );
 		void read_display_sizes( );
 
 		// capture_setting_bind's bind: its row in Your keys, scrolled to and waiting for a key.

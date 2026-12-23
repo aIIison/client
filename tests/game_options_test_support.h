@@ -40,6 +40,8 @@ namespace p2sr::tests {
 		std::map< std::string, float >        m_variables;
 		std::map< std::int32_t, std::string > m_binds;
 		std::string                           m_log;
+		bool                                  m_waits{ };  // the console runs what it is sent only when run_waiting says
+		std::vector< std::string >            m_waiting;
 		std::string                           m_changed;  // "<variable> <value>;" per row the page set
 		video_mode_t                          m_mode{ 1920, 1080, display_mode_t::unknown };
 
@@ -72,21 +74,37 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		void apply( const char* command ) {
+			apply_bind( command );
+
+			const char* space = std::strchr( command, ' ' );
+			if( !space )
+				return;
+
+			const std::string name( command, space );
+			if( m_variables.count( name ) )
+				m_variables[ name ] = std::strtof( space + 1, nullptr );
+		}
+
 		static bool run_command( void* context, const char* command ) {
 			auto& game = *static_cast< fake_game_t* >( context );
 			game.m_log += command;
 			game.m_log += ";";
-			game.apply_bind( command );
 
-			const char* space = std::strchr( command, ' ' );
-			if( space ) {
-				const std::string name( command, space );
-
-				if( game.m_variables.count( name ) )
-					game.m_variables[ name ] = std::strtof( space + 1, nullptr );
-			}
+			if( game.m_waits )
+				game.m_waiting.push_back( command );
+			else
+				game.apply( command );
 
 			return true;
+		}
+
+		// the game's next frame.
+		void run_waiting( ) {
+			for( const std::string& command : m_waiting )
+				apply( command.c_str( ) );
+
+			m_waiting.clear( );
 		}
 
 		static bool read_video_mode( void* context, video_mode_t& mode ) {

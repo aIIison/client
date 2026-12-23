@@ -157,6 +157,15 @@
 	right: 0.4em;
 }
 
+/* the search found nothing on it. */
+.map-key.dimmed {
+	opacity: 0.25;
+}
+
+.map-key.dimmed.hidden {
+	opacity: 0;
+}
+
 .map-key.faded .key-job {
 	color: #6D737D;
 }
@@ -229,6 +238,45 @@
 
 .right-button .key-ring {
 	border-radius: 8dp 83dp 8dp 8dp;
+}
+
+/* a key that was just changed lights up once; the two take turns, so that each change starts one over. */
+.key-glow {
+	position: absolute;
+	top: 0dp;
+	bottom: 0dp;
+	left: 0dp;
+	right: 0dp;
+	border-radius: 4dp;
+	background-color: #5B9DFF;
+	opacity: 0;
+	pointer-events: none;
+}
+
+.key-glow.first {
+	animation: 0.9s quadratic-out key-glow;
+}
+
+.key-glow.second {
+	animation: 0.9s quadratic-out key-glow-again;
+}
+
+@keyframes key-glow {
+	from {
+		opacity: 0.75;
+	}
+	to {
+		opacity: 0;
+	}
+}
+
+@keyframes key-glow-again {
+	from {
+		opacity: 0.75;
+	}
+	to {
+		opacity: 0;
+	}
 }
 
 /* what is dragged follows the mouse. */
@@ -348,6 +396,21 @@
 	color: #ECEDEF;
 }
 
+.panel-title.asking {
+	color: #78AFFF;
+}
+
+.panel-key.none {
+	display: none;
+}
+
+.action-search {
+	flex: 0 1 210dp;
+	min-width: 0dp;
+	box-sizing: border-box;
+	height: 32dp;
+}
+
 .panel-key {
 	height: 32dp;
 	line-height: 30dp;
@@ -383,11 +446,6 @@
 .job-text {
 	flex: 1 1 0dp;
 	min-width: 0dp;
-	margin: -3dp;
-	padding: 2dp;
-	border: 1dp transparent;
-	border-radius: 4dp;
-	transition: border-color 0.12s quadratic-out;
 }
 
 .job-name {
@@ -449,7 +507,6 @@
 /* the keyboard's place in the panel. */
 .map-panel .button.focused,
 .map-panel .segment.focused,
-.map-panel .job-text.focused,
 .map-panel .place-pick.focused {
 	border-color: #5B9DFF;
 }
@@ -476,13 +533,6 @@
 
 .map-picker {
 	margin: 0dp 0dp 10dp 0dp;
-}
-
-.panel-buttons {
-	display: flex;
-	flex-direction: row;
-	flex-wrap: wrap;
-	gap: 9dp;
 }
 
 .panel-help {
@@ -553,9 +603,39 @@
 .action-name {
 	flex: 1 1 0dp;
 	min-width: 0dp;
+	line-height: 26dp;
 	overflow: hidden;
 	white-space: nowrap;
 	text-overflow: ellipsis;
+}
+
+/* the box with its keys, which asks for one. */
+.action-keys {
+	display: flex;
+	flex-direction: row;
+	flex-shrink: 0;
+	align-items: center;
+	gap: 5dp;
+	height: 24dp;
+	margin-right: -4dp;
+	padding: 0dp 4dp;
+	box-sizing: border-box;
+	border: 1dp transparent;
+	border-radius: 3dp;
+	transition: background-color border-color 0.12s quadratic-out;
+}
+
+.action-keys:hover {
+	border-color: #FFFFFF3D;
+}
+
+.action-keys.waiting {
+	border-color: #5B9DFF;
+	background-color: #5B9DFF2E;
+}
+
+.action-keys.waiting .action-none {
+	color: #FFFFFF;
 }
 
 .action-none,
