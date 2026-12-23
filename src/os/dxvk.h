@@ -1,10 +1,10 @@
 #pragma once
 
-// the names the bundled DXVK goes by on each OS (newer_dxvk, #383, Linux
-// #389), next to os.h like shell.h: the module name shaderapivk imports
-// DXVK by, which the bundled copy keeps so the loader hands the game the
-// copy already loaded, and where the copy sits in the client folder.
-// dxvk_windows.cpp and dxvk_linux.cpp define them.
+// the names the bundled DXVK goes by on each OS (newer_dxvk), next to os.h
+// like shell.h: the module name shaderapivk imports DXVK by, which the bundled
+// copy keeps so the loader hands the game the copy already loaded, and where
+// the copy sits in the client folder. dxvk_windows.cpp and dxvk_linux.cpp
+// define them.
 namespace p2sr::os {
 	// Windows: dxvk_d3d9.dll. Linux: libdxvk_d3d9.so, the SONAME the game's
 	// own DXVK-native has and shaderapivk.so's DT_NEEDED names.

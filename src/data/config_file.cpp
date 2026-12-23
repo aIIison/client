@@ -97,6 +97,49 @@ namespace p2sr {
 
 			return false;
 		}
+
+		// the byte order mark some editors put in front.
+		std::size_t text_start( const std::string& text ) {
+			return text.compare( 0, 3, "\xEF\xBB\xBF" ) == 0 ? 3 : 0;
+		}
+
+		// the line at position, without its end, and position moved to the next one.
+		std::string next_line( const std::string& text, std::size_t& position ) {
+			std::size_t end = text.find( '\n', position );
+			if( end == std::string::npos )
+				end = text.size( );
+
+			std::string line = text.substr( position, end - position );
+			position         = end + 1;
+			return line;
+		}
+
+		// the name in a [section] line; empty when it isn't closed.
+		std::string section_name( const std::string& line ) {
+			return line.back( ) == ']' ? trim( line.substr( 1, line.size( ) - 2 ), blanks ) : std::string{ };
+		}
+
+		// a value as written after the '=', bare or quoted; why it can't be read, or null.
+		const char* read_value( const std::string& raw, bool& quoted, std::string& value ) {
+			quoted = !raw.empty( ) && raw[ 0 ] == '"';
+			if( quoted )
+				return unescape( raw, value ) ? nullptr : "text not closed, or a bad escape";
+			if( raw.find( '"' ) != std::string::npos )
+				return "a quote inside a bare value";
+
+			value = raw;
+			return nullptr;
+		}
+
+		// the number of a file's version line.
+		bool read_version( bool quoted, const std::string& value, std::uint32_t& version ) {
+			double number{ };
+			if( quoted || !parse_integer( value, number ) || number < 1 )
+				return false;
+
+			version = static_cast< std::uint32_t >( number );
+			return true;
+		}
 	}
 
 	bool config_name_valid( const char* name ) noexcept {
@@ -117,9 +160,7 @@ namespace p2sr {
 	config_parse_t parse_config( const std::string& text, config_document_t& document ) {
 		document = { 0, {} };
 
-		std::size_t position = 0;
-		if( text.compare( 0, 3, "\xEF\xBB\xBF" ) == 0 )
-			position = 3;
+		std::size_t position = text_start( text );
 
 		// keep reading after a bad line: a newer file's version decides
 		// first, so it is left alone instead of being called corrupt.
@@ -127,12 +168,7 @@ namespace p2sr {
 		bool versioned{ };
 		bool skipping{ };
 		while( position <= text.size( ) ) {
-			std::size_t end = text.find( '\n', position );
-			if( end == std::string::npos )
-				end = text.size( );
-
-			std::string line = text.substr( position, end - position );
-			position         = end + 1;
+			std::string line = next_line( text, position );
 			if( !line.empty( ) && line.back( ) == '\r' )
 				line.pop_back( );
 			line = trim( line, blanks );
@@ -147,8 +183,7 @@ namespace p2sr {
 			// a version 1 profile section: [shared] and [challenge_mode] keep
 			// their values, [fullgame] and [practice] are skipped.
 			if( line[ 0 ] == '[' ) {
-				const std::string section = line.back( ) == ']' ? trim( line.substr( 1, line.size( ) - 2 ), blanks )
-				                                                : std::string{ };
+				const std::string section = section_name( line );
 				skipping                  = section == "fullgame" || section == "practice";
 				if( !skipping && section != "shared" && section != "challenge_mode" )
 					malformed = true;
@@ -161,35 +196,19 @@ namespace p2sr {
 				continue;
 			}
 
-			config_line_t     entry{ trim( line.substr( 0, equals ), blanks ), { }, false };
-			const std::string raw = trim( line.substr( equals + 1 ), blanks );
-			if( !config_name_valid( entry.m_name.c_str( ) ) ) {
+			config_line_t entry{ trim( line.substr( 0, equals ), blanks ), { }, false };
+			if( !config_name_valid( entry.m_name.c_str( ) ) ||
+			    read_value( trim( line.substr( equals + 1 ), blanks ), entry.m_quoted, entry.m_value ) ) {
 				malformed = true;
 				continue;
-			}
-
-			if( !raw.empty( ) && raw[ 0 ] == '"' ) {
-				entry.m_quoted = true;
-				if( !unescape( raw, entry.m_value ) ) {
-					malformed = true;
-					continue;
-				}
-			} else if( raw.find( '"' ) != std::string::npos ) {
-				malformed = true;
-				continue;
-			} else {
-				entry.m_value = raw;
 			}
 
 			// the file's own version; version 1's profile line is ignored.
 			if( entry.m_name == "version" ) {
-				double version{ };
-				if( !entry.m_quoted && parse_integer( entry.m_value, version ) && version >= 1 ) {
-					document.m_version = static_cast< std::uint32_t >( version );
-					versioned          = true;
-				} else {
+				if( read_version( entry.m_quoted, entry.m_value, document.m_version ) )
+					versioned = true;
+				else
 					malformed = true;
-				}
 				continue;
 			}
 			if( skipping || entry.m_name == "profile" )
@@ -273,28 +292,19 @@ namespace p2sr {
 		if( text.find( '\0' ) != std::string::npos )
 			return ini_parse_t::unusable;
 
-		std::size_t position = 0;
-		if( text.compare( 0, 3, "\xEF\xBB\xBF" ) == 0 )
-			position = 3;
+		std::size_t position = text_start( text );
 
 		bool        versioned{ };
 		std::string section;
 		std::size_t number{ };
 		while( position <= text.size( ) ) {
-			std::size_t end = text.find( '\n', position );
-			if( end == std::string::npos )
-				end = text.size( );
-
-			std::string line = text.substr( position, end - position );
-			position         = end + 1;
+			const std::string line = trim( next_line( text, position ), " \t\r" );
 			++number;
-			line = trim( line, " \t\r" );
 			if( line.empty( ) || line[ 0 ] == '#' || line[ 0 ] == ';' )
 				continue;
 
 			if( line[ 0 ] == '[' ) {
-				const std::string name = line.back( ) == ']' ? trim( line.substr( 1, line.size( ) - 2 ), blanks )
-				                                             : std::string{ };
+				const std::string name = section_name( line );
 				if( !config_name_valid( name.c_str( ) ) ) {
 					document.m_skipped.push_back( { number, "not a [section]" } );
 					section.clear( );
@@ -329,27 +339,16 @@ namespace p2sr {
 			}
 
 			const std::string raw = trim( line.substr( equals + 1 ), blanks );
-			if( !raw.empty( ) && raw[ 0 ] == '"' ) {
-				entry.m_quoted = true;
-				if( !unescape( raw, entry.m_value ) ) {
-					document.m_skipped.push_back( { number, "text not closed, or a bad escape" } );
-					continue;
-				}
-			} else if( raw.find( '"' ) != std::string::npos ) {
-				document.m_skipped.push_back( { number, "a quote inside a bare value" } );
+			if( const char* problem = read_value( raw, entry.m_quoted, entry.m_value ) ) {
+				document.m_skipped.push_back( { number, problem } );
 				continue;
-			} else {
-				entry.m_value = raw;
 			}
 
 			if( entry.m_name == "version" && entry.m_place.empty( ) ) {
-				double version{ };
-				if( !versioned && !entry.m_quoted && parse_integer( entry.m_value, version ) && version >= 1 ) {
-					document.m_version = static_cast< std::uint32_t >( version );
-					versioned          = true;
-				} else {
+				if( !versioned && read_version( entry.m_quoted, entry.m_value, document.m_version ) )
+					versioned = true;
+				else
 					document.m_skipped.push_back( { number, "not a version" } );
-				}
 				continue;
 			}
 

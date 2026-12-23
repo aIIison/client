@@ -40,6 +40,68 @@ namespace p2sr {
 		bool whole_number( const std::string& text, std::int32_t& value ) {
 			return parse_whole( text.c_str( ), value ) && value >= 0;
 		}
+
+		// one line of a script as a step; what is wrong with it, or empty.
+		std::string read_step( const std::string& line, test_step_t& step ) {
+			std::string word, rest;
+			split_word( line, word, rest );
+			if( word == "p2sr_wait" ) {
+				step.m_kind = test_step_kind_t::wait_frames;
+				if( !whole_number( rest, step.m_number ) )
+					return "p2sr_wait needs a number of frames";
+			} else if( word == "p2sr_wait_seconds" ) {
+				step.m_kind    = test_step_kind_t::wait_seconds;
+				step.m_seconds = std::strtof( rest.c_str( ), nullptr );
+				if( !( step.m_seconds > 0.0f ) )
+					return "p2sr_wait_seconds needs a positive number of seconds";
+			} else if( word == "p2sr_wait_event" ) {
+				step.m_kind = test_step_kind_t::wait_event;
+				std::string name, seconds;
+				split_word( rest, name, seconds );
+				if( !event_by_name( name, step.m_number ) )
+					return "unknown event \"" + name + "\"";
+				step.m_text    = name;
+				step.m_seconds = seconds.empty( ) ? 60.0f : std::strtof( seconds.c_str( ), nullptr );
+				if( !( step.m_seconds > 0.0f ) )
+					return "the time limit must be a positive number of seconds";
+			} else if( word == "p2sr_expect_state" ) {
+				step.m_kind = test_step_kind_t::expect_state;
+				split_word( rest, step.m_text, step.m_value );
+				if( step.m_text != "map" && step.m_text != "challenge_mode" && step.m_text != "loading" &&
+				    step.m_text != "demo_playback" && step.m_text != "coop_role" && step.m_text != "partner" )
+					return "p2sr_expect_state checks map, challenge_mode, loading, demo_playback, coop_role or partner";
+			} else if( word == "p2sr_pass" ) {
+				step.m_kind = test_step_kind_t::pass;
+			} else if( word == "p2sr_fail" ) {
+				step.m_kind = test_step_kind_t::fail;
+				step.m_text = rest.empty( ) ? "the script failed" : rest;
+			} else if( looks_like_step( word ) ) {
+				// a misspelt step would otherwise go to the console and the
+				// test would carry on without it.
+				return "unknown test command \"" + word + "\"";
+			} else {
+				step.m_kind = test_step_kind_t::command;
+				step.m_text = line;
+			}
+
+			return { };
+		}
+
+		// what p2sr_expect_state compares, as text.
+		std::string state_text( const game_state_t& state, const std::string& name ) {
+			if( name == "map" )
+				return state.m_map;
+			if( name == "coop_role" )
+				return state.m_coop_role == coop_role_t::host    ? "host"
+				       : state.m_coop_role == coop_role_t::guest ? "guest"
+				                                                 : "none";
+
+			const bool on = name == "challenge_mode"  ? state.m_challenge_mode
+			                : name == "demo_playback" ? state.m_demo_playback
+			                : name == "partner"       ? state.m_partner.m_known
+			                                          : state.m_loading;
+			return on ? "1" : "0";
+		}
 	}
 
 	bool parse_test_script( const std::string& text, std::vector< test_step_t >& steps, std::string& error ) {
@@ -58,61 +120,11 @@ namespace p2sr {
 				continue;
 
 			test_step_t step{ };
-			step.m_line = number;
-			std::string word, rest;
-			split_word( line, word, rest );
-			const std::string where = "line " + std::to_string( number ) + ": ";
-
-			if( word == "p2sr_wait" ) {
-				step.m_kind = test_step_kind_t::wait_frames;
-				if( !whole_number( rest, step.m_number ) ) {
-					error = where + "p2sr_wait needs a number of frames";
-					return false;
-				}
-			} else if( word == "p2sr_wait_seconds" ) {
-				step.m_kind    = test_step_kind_t::wait_seconds;
-				step.m_seconds = std::strtof( rest.c_str( ), nullptr );
-				if( !( step.m_seconds > 0.0f ) ) {
-					error = where + "p2sr_wait_seconds needs a positive number of seconds";
-					return false;
-				}
-			} else if( word == "p2sr_wait_event" ) {
-				step.m_kind = test_step_kind_t::wait_event;
-				std::string name, seconds;
-				split_word( rest, name, seconds );
-				if( !event_by_name( name, step.m_number ) ) {
-					error = where + "unknown event \"" + name + "\"";
-					return false;
-				}
-				step.m_text    = name;
-				step.m_seconds = seconds.empty( ) ? 60.0f : std::strtof( seconds.c_str( ), nullptr );
-				if( !( step.m_seconds > 0.0f ) ) {
-					error = where + "the time limit must be a positive number of seconds";
-					return false;
-				}
-			} else if( word == "p2sr_expect_state" ) {
-				step.m_kind = test_step_kind_t::expect_state;
-				split_word( rest, step.m_text, step.m_value );
-				if( step.m_text != "map" && step.m_text != "challenge_mode" && step.m_text != "loading" &&
-				    step.m_text != "demo_playback" && step.m_text != "coop_role" && step.m_text != "partner" ) {
-					error =
-					    where +
-					    "p2sr_expect_state checks map, challenge_mode, loading, demo_playback, coop_role or partner";
-					return false;
-				}
-			} else if( word == "p2sr_pass" ) {
-				step.m_kind = test_step_kind_t::pass;
-			} else if( word == "p2sr_fail" ) {
-				step.m_kind = test_step_kind_t::fail;
-				step.m_text = rest.empty( ) ? "the script failed" : rest;
-			} else if( looks_like_step( word ) ) {
-				// a misspelt step would otherwise go to the console and the
-				// test would carry on without it.
-				error = where + "unknown test command \"" + word + "\"";
+			step.m_line               = number;
+			const std::string problem = read_step( line, step );
+			if( !problem.empty( ) ) {
+				error = "line " + std::to_string( number ) + ": " + problem;
 				return false;
-			} else {
-				step.m_kind = test_step_kind_t::command;
-				step.m_text = line;
 			}
 			steps.push_back( std::move( step ) );
 		}
@@ -156,30 +168,13 @@ namespace p2sr {
 		m_events = &events;
 		// the script runs from these; a full listener table would leave it
 		// waiting forever, so a listener that can't be added fails the test.
-		bool listening = true;
-		listening      = events.add_listener< frame_event_t >( &on_frame, this ) && listening;
-		listening = events.add_listener< map_loaded_event_t >( &on_event< map_loaded_event_t >, this ) && listening;
-		listening = events.add_listener< level_start_event_t >( &on_event< level_start_event_t >, this ) && listening;
-		listening = events.add_listener< level_end_event_t >( &on_event< level_end_event_t >, this ) && listening;
-		listening = events.add_listener< cm_timer_start_event_t >( &on_event< cm_timer_start_event_t >, this ) &&
-		            listening;
-		listening = events.add_listener< cm_timer_stop_event_t >( &on_event< cm_timer_stop_event_t >, this ) &&
-		            listening;
-		listening = events.add_listener< player_spawn_event_t >( &on_event< player_spawn_event_t >, this ) && listening;
-		listening = events.add_listener< crouch_fly_event_t >( &on_event< crouch_fly_event_t >, this ) && listening;
-		listening = events.add_listener< restart_event_t >( &on_event< restart_event_t >, this ) && listening;
-		listening = events.add_listener< demo_start_event_t >( &on_event< demo_start_event_t >, this ) && listening;
-		listening = events.add_listener< demo_stop_event_t >( &on_event< demo_stop_event_t >, this ) && listening;
-		listening = events.add_listener< mode_changed_event_t >( &on_event< mode_changed_event_t >, this ) && listening;
-		listening = events.add_listener< entity_input_event_t >( &on_event< entity_input_event_t >, this ) && listening;
-		listening = events.add_listener< portal_placed_event_t >( &on_event< portal_placed_event_t >, this ) &&
-		            listening;
-		listening = events.add_listener< cm_flags_event_t >( &on_event< cm_flags_event_t >, this ) && listening;
-		listening = events.add_listener< coop_level_resume_event_t >( &on_event< coop_level_resume_event_t >, this ) &&
-		            listening;
-		listening = events.add_listener< coop_level_transition_event_t >( &on_event< coop_level_transition_event_t >,
-		                                                                  this ) &&
-		            listening;
+		const bool listening =
+		    events.add_listener< frame_event_t >( &on_frame, this ) &&
+		    count_events< map_loaded_event_t, level_start_event_t, level_end_event_t, cm_timer_start_event_t,
+		                  cm_timer_stop_event_t, player_spawn_event_t, crouch_fly_event_t, restart_event_t,
+		                  demo_start_event_t, demo_stop_event_t, mode_changed_event_t, entity_input_event_t,
+		                  portal_placed_event_t, cm_flags_event_t, coop_level_resume_event_t,
+		                  coop_level_transition_event_t >( events );
 		if( !listening ) {
 			events.remove_listeners( this );
 			m_events = nullptr;
@@ -204,6 +199,11 @@ namespace p2sr {
 		if( m_events )
 			m_events->remove_listeners( this );
 		m_events = nullptr;
+	}
+
+	template < typename... event_payloads_t >
+	bool TestMode::count_events( Events& events ) {
+		return ( events.add_listener< event_payloads_t >( &on_event< event_payloads_t >, this ) && ... );
 	}
 
 	template < typename event_payload_t >
@@ -298,23 +298,7 @@ namespace p2sr {
 				break;
 
 			case test_step_kind_t::expect_state: {
-				std::string actual;
-				if( step.m_text == "map" )
-					actual = state.m_map;
-				else if( step.m_text == "challenge_mode" )
-					actual = state.m_challenge_mode ? "1" : "0";
-				else if( step.m_text == "demo_playback" )
-					actual = state.m_demo_playback ? "1" : "0";
-				else if( step.m_text == "coop_role" && state.m_coop_role == coop_role_t::host )
-					actual = "host";
-				else if( step.m_text == "coop_role" && state.m_coop_role == coop_role_t::guest )
-					actual = "guest";
-				else if( step.m_text == "coop_role" )
-					actual = "none";
-				else if( step.m_text == "partner" )
-					actual = state.m_partner.m_known ? "1" : "0";
-				else
-					actual = state.m_loading ? "1" : "0";
+				const std::string actual = state_text( state, step.m_text );
 				if( actual != step.m_value ) {
 					finish( false, where + step.m_text + " is \"" + actual + "\", expected \"" + step.m_value + "\"" );
 					return;

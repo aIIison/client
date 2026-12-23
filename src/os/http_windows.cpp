@@ -72,6 +72,82 @@ namespace p2sr::os {
 		bool cancelled( const http_request_t& request ) noexcept {
 			return request.m_cancel && request.m_cancel->load( std::memory_order_relaxed );
 		}
+
+		struct url_t {
+			std::wstring  m_host;
+			std::wstring  m_path;  // the query included
+			INTERNET_PORT m_port;
+			bool          m_secure;
+		};
+
+		// false for anything but an http or https address.
+		bool parse_url( const std::wstring& url, url_t& out ) {
+			URL_COMPONENTS parts{ };
+			parts.dwStructSize      = sizeof( parts );
+			parts.dwHostNameLength  = static_cast< DWORD >( -1 );
+			parts.dwUrlPathLength   = static_cast< DWORD >( -1 );
+			parts.dwExtraInfoLength = static_cast< DWORD >( -1 );
+			if( url.empty( ) || !WinHttpCrackUrl( url.c_str( ), 0, 0, &parts ) ||
+			    ( parts.nScheme != INTERNET_SCHEME_HTTPS && parts.nScheme != INTERNET_SCHEME_HTTP ) )
+				return false;
+
+			out.m_host.assign( parts.lpszHostName, parts.dwHostNameLength );
+			out.m_path.assign( parts.lpszUrlPath, parts.dwUrlPathLength );
+			out.m_path.append( parts.lpszExtraInfo, parts.dwExtraInfoLength );
+			if( out.m_path.empty( ) )
+				out.m_path = L"/";
+			out.m_port   = parts.nPort;
+			out.m_secure = parts.nScheme == INTERNET_SCHEME_HTTPS;
+
+			return true;
+		}
+
+		std::wstring request_headers( const http_request_t& request ) {
+			std::wstring headers;
+			if( request.m_if_none_match && request.m_if_none_match[ 0 ] )
+				headers += L"If-None-Match: " + to_wide( request.m_if_none_match ) + L"\r\n";
+			if( request.m_if_modified_since && request.m_if_modified_since[ 0 ] )
+				headers += L"If-Modified-Since: " + to_wide( request.m_if_modified_since ) + L"\r\n";
+
+			return headers;
+		}
+
+		// hands the body to the request's sink, piece by piece.
+		http_response_t receive_body( const http_request_t& request, HINTERNET handle, http_response_t response ) {
+			// the declared size is only a hint for progress; a compressed body
+			// declares its compressed size.
+			const std::wstring  length_text = query_header( handle, WINHTTP_QUERY_CONTENT_LENGTH );
+			const std::uint64_t total = length_text.empty( ) ? 0 : std::wcstoull( length_text.c_str( ), nullptr, 10 );
+
+			std::vector< char > buffer( read_size );
+			for( ;; ) {
+				if( cancelled( request ) ) {
+					response.m_status = http_status_t::cancelled;
+					return response;
+				}
+
+				DWORD read{ };
+				if( !WinHttpReadData( handle, buffer.data( ), read_size, &read ) )
+					return failure( response, "read" );
+				if( read == 0 )
+					break;
+
+				response.m_received += read;
+				if( !request.m_sink( request.m_sink_context, buffer.data( ), read ) ) {
+					response.m_status = http_status_t::cancelled;
+					return response;
+				}
+				if( request.m_progress &&
+				    !request.m_progress( request.m_progress_context, response.m_received, total ) ) {
+					response.m_status = http_status_t::cancelled;
+					return response;
+				}
+			}
+
+			response.m_status = http_status_t::ok;
+
+			return response;
+		}
 	}
 
 	bool http_available( ) noexcept {
@@ -85,23 +161,11 @@ namespace p2sr::os {
 			return response;
 		}
 
-		const std::wstring url = to_wide( request.m_url );
-		URL_COMPONENTS     parts{ };
-		parts.dwStructSize      = sizeof( parts );
-		parts.dwHostNameLength  = static_cast< DWORD >( -1 );
-		parts.dwUrlPathLength   = static_cast< DWORD >( -1 );
-		parts.dwExtraInfoLength = static_cast< DWORD >( -1 );
-		if( url.empty( ) || !WinHttpCrackUrl( url.c_str( ), 0, 0, &parts ) ||
-		    ( parts.nScheme != INTERNET_SCHEME_HTTPS && parts.nScheme != INTERNET_SCHEME_HTTP ) ) {
+		url_t url{ };
+		if( !parse_url( to_wide( request.m_url ), url ) ) {
 			response.m_error = "bad url";
 			return response;
 		}
-
-		const std::wstring host{ parts.lpszHostName, parts.dwHostNameLength };
-		std::wstring       path{ parts.lpszUrlPath, parts.dwUrlPathLength };
-		path.append( parts.lpszExtraInfo, parts.dwExtraInfoLength );
-		if( path.empty( ) )
-			path = L"/";
 
 		const std::wstring agent = to_wide( request.m_user_agent ? request.m_user_agent : "" );
 		const Handle session{ WinHttpOpen( agent.empty( ) ? nullptr : agent.c_str( ), WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
@@ -119,23 +183,18 @@ namespace p2sr::os {
 		DWORD decompression{ WINHTTP_DECOMPRESSION_FLAG_ALL };
 		WinHttpSetOption( session.get( ), WINHTTP_OPTION_DECOMPRESSION, &decompression, sizeof( decompression ) );
 
-		const Handle connection{ WinHttpConnect( session.get( ), host.c_str( ), parts.nPort, 0 ) };
+		const Handle connection{ WinHttpConnect( session.get( ), url.m_host.c_str( ), url.m_port, 0 ) };
 		if( !connection )
 			return failure( response, "connect" );
 
-		const DWORD  flags = parts.nScheme == INTERNET_SCHEME_HTTPS ? WINHTTP_FLAG_SECURE : 0;
-		const Handle handle{ WinHttpOpenRequest( connection.get( ), L"GET", path.c_str( ), nullptr, WINHTTP_NO_REFERER,
-		                                         WINHTTP_DEFAULT_ACCEPT_TYPES, flags ) };
+		const DWORD  flags = url.m_secure ? WINHTTP_FLAG_SECURE : 0;
+		const Handle handle{ WinHttpOpenRequest( connection.get( ), L"GET", url.m_path.c_str( ), nullptr,
+		                                         WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, flags ) };
 		if( !handle )
 			return failure( response, "request" );
 
-		std::wstring headers;
-		if( request.m_if_none_match && request.m_if_none_match[ 0 ] )
-			headers += L"If-None-Match: " + to_wide( request.m_if_none_match ) + L"\r\n";
-		if( request.m_if_modified_since && request.m_if_modified_since[ 0 ] )
-			headers += L"If-Modified-Since: " + to_wide( request.m_if_modified_since ) + L"\r\n";
-
-		const BOOL sent =
+		const std::wstring headers = request_headers( request );
+		const BOOL         sent =
 		    WinHttpSendRequest( handle.get( ), headers.empty( ) ? WINHTTP_NO_ADDITIONAL_HEADERS : headers.c_str( ),
 		                        headers.empty( ) ? 0 : static_cast< DWORD >( -1 ), WINHTTP_NO_REQUEST_DATA, 0, 0, 0 );
 		if( !sent || !WinHttpReceiveResponse( handle.get( ), nullptr ) )
@@ -160,37 +219,6 @@ namespace p2sr::os {
 			return response;
 		}
 
-		// the declared size is only a hint for progress; a compressed body
-		// declares its compressed size.
-		const std::wstring  length_text = query_header( handle.get( ), WINHTTP_QUERY_CONTENT_LENGTH );
-		const std::uint64_t total       = length_text.empty( ) ? 0 : std::wcstoull( length_text.c_str( ), nullptr, 10 );
-
-		std::vector< char > buffer( read_size );
-		for( ;; ) {
-			if( cancelled( request ) ) {
-				response.m_status = http_status_t::cancelled;
-				return response;
-			}
-
-			DWORD read{ };
-			if( !WinHttpReadData( handle.get( ), buffer.data( ), read_size, &read ) )
-				return failure( response, "read" );
-			if( read == 0 )
-				break;
-
-			response.m_received += read;
-			if( !request.m_sink( request.m_sink_context, buffer.data( ), read ) ) {
-				response.m_status = http_status_t::cancelled;
-				return response;
-			}
-			if( request.m_progress && !request.m_progress( request.m_progress_context, response.m_received, total ) ) {
-				response.m_status = http_status_t::cancelled;
-				return response;
-			}
-		}
-
-		response.m_status = http_status_t::ok;
-
-		return response;
+		return receive_body( request, handle.get( ), response );
 	}
 }

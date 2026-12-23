@@ -4,7 +4,7 @@
 
 #include <string>
 
-// the newer DXVK that comes with the client (newer_dxvk, #383, Linux #389):
+// the newer DXVK that comes with the client (newer_dxvk):
 // p2boost's tested build, which scripts/lib/dxvk.ps1 fetches and puts in the
 // client folder (the release's d3d9.dll on Windows, its DXVK-native
 // libdxvk_d3d9.so on Linux). the game's own DXVK is never replaced: this

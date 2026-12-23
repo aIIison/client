@@ -5,12 +5,12 @@
 	<link type="text/template" href="sar_import_line.rml"/>
 	<link type="text/rcss" href="../settings/settings.rcss"/>
 	<!--
-		The SAR setup import's review (#1243, #1254), over Settings, bound to
+		The SAR setup import's review, over Settings, bound to
 		the 'sar_import' data model from features/import. Seven sections,
 		each a list of lines in the p2sr-review-line template
 		(sar_import_line.rml): files (the cfg files read, in a tree by which
 		file runs which), binds, settings, actions, triggers, places (values
-		by place, #1269) and skipped. sections[n] is section n's heading: open, its
+		by place) and skipped. sections[n] is section n's heading: open, its
 		count ("12", "3 of 12" while searching), matched and focused (the
 		keyboard's place); fold(n) folds it, fold_line(n, i) a file that runs
 		others, toggle_line(n, i) switches a line (a file, or one change left

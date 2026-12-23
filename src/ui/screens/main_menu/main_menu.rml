@@ -9,13 +9,12 @@
 	<!--
 		The main menu, bound to the 'menu' data model from features/menus.
 		focus highlights a destination (0 to 4), Quit (5) or Continue (6).
-		confirm_quit asks for a second press (#877). The first start's import
-		offer (#1246) shows while offer_shown, offer('sar'), offer('livesplit')
+		confirm_quit asks for a second press. The first start's import
+		offer shows while offer_shown, offer('sar'), offer('livesplit')
 		and offer('close') answer it. recent(index) opens a row's
 		chamber, status(index) a status item's setting. Behind it the chamber
 		pictures drift and crossfade, the Continue card's chamber first, its
-		name in the bottom right corner, labelled as the background (backdrop,
-		#228).
+		name in the bottom right corner, labelled as the background (backdrop).
 	-->
 	<style>
 		/* the client's mark (res/p2sr_mark.png), without the desktop icon's tile. */
@@ -34,7 +33,7 @@
 			font-weight: 700;
 		}
 
-		/* one composed block (#1087): the destinations, a gap, then the
+		/* one composed block: the destinations, a gap, then the
 		   Continue card at a fixed width, centred on the screen's height at
 		   its left, so nothing is pinned to the far edges with an empty
 		   middle between them. */
@@ -171,7 +170,7 @@
 			margin-right: 8dp;
 		}
 
-		/* the first start's import offer (#1246): a card at the bottom right,
+		/* the first start's import offer: a card at the bottom right,
 		   over the background, clear of the summary and the invite card. */
 		.import-offer {
 			position: absolute;

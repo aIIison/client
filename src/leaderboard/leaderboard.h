@@ -176,6 +176,7 @@ namespace p2sr {
 		};
 
 		// leaderboard.cpp
+		void               add_settings( Config& config );
 		board_request_id_t queue( board_request_t request, std::string key, leaderboard::source_t source,
 		                          bool cache_only = false );
 		void               run( );

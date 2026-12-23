@@ -5,21 +5,21 @@
 	<link type="text/rcss" href="../../theme/backdrop.rcss"/>
 	<link type="text/rcss" href="../../theme/browser.rcss"/>
 	<!--
-		The coop lobby (#143), bound to the 'coop_lobby' data model from
+		The coop lobby, bound to the 'coop_lobby' data model from
 		features/coop. It follows the challenge mode browser
 		(docs/mockups/challengemode.png): the course tabs, the chamber
 		table, and a card with both players, the invites and the actions.
 		role is 0 without a session, 1 the host, 2 a guest; phase 0 none,
 		1 joining, 2 the lobby, 3 starting, 4 failed. selected is the
 		chamber's index in the map list; mode 0 challenge mode, 1 practice.
-		campaign is set for a campaign run (#390): the run's name takes the
+		campaign is set for a campaign run: the run's name takes the
 		place of the course tabs and the chamber table, with the run's
-		Reset progress step (#399). partner_reset is 0 not reset, 1 reset,
+		Reset progress step. partner_reset is 0 not reset, 1 reset,
 		2 reset by the host's game but not confirmed by the partner's.
 		confirm_reset: Reset progress was pressed once and asks before it
 		runs, as the demos screen's Delete does. A guest (role 2) plays in
 		the host's mode, so its mode switch is locked and its footer leaves
-		out what only the host does (#881). The card bottom leaves room for
+		out what only the host does. The card bottom leaves room for
 		a toast, so one never sits on its buttons.
 	-->
 	<style>
@@ -52,7 +52,7 @@
 			color: #868C96;
 		}
 
-		/* the browsers' detail panel width (browser.rcss, #1087); the
+		/* the browsers' detail panel width (browser.rcss); the
 		   chamber table fills the rest. */
 		.lobby {
 			gap: 12dp;
@@ -98,7 +98,7 @@
 
 		/* the card's parts keep their height; only the friends list gives
 		   way, and scrolls. a flex item may shrink below its content, so a
-		   list of rows in a short column would squash every row (#314). */
+		   list of rows in a short column would squash every row. */
 		.lobby > * {
 			flex-shrink: 0;
 		}
@@ -123,7 +123,7 @@
 		}
 
 		/* each friend sits at its place (36dp apart), so a star's new order
-		   glides instead of jumping (#1278). */
+		   glides instead of jumping. */
 		.friend-list {
 			position: relative;
 		}
@@ -153,7 +153,7 @@
 			opacity: 1;
 		}
 
-		/* one compact line per friend (#1087): picture, name, what they're
+		/* one compact line per friend: picture, name, what they're
 		   doing, and the Star and Invite icon buttons at the right. */
 		.friend-row {
 			display: flex;

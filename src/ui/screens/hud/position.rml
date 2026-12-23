@@ -5,8 +5,8 @@
 	<link type="text/rcss" href="../../theme/components.rcss"/>
 	<link type="text/rcss" href="hud_element.rcss"/>
 	<link type="text/rcss" href="readout.rcss"/>
-	<!-- the player's position in world units: their origin (feet) or eye
-	     (#1405). its options (#500) pick the axes, the decimal places, the
+	<!-- the player's position in world units: their origin (feet) or eye.
+	     its options pick the axes, the decimal places, the
 	     point, the title, the axis labels and the layout. -->
 </head>
 <body data-model="hud">

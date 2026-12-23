@@ -602,12 +602,12 @@ namespace p2sr {
 			update_documents( toasts, rml_now );
 
 		std::uint16_t covered = 0;
-		if( m_render->begin_frame( width, height ) ) {
+		if( m_render->begin_frame( m_width, m_height ) ) {
 			stilled = draw_layers( world, documents );
 			m_render->end_frame( );
 			if( m_test_pointer.shown( ) )
 				m_cursor.draw( m_render->device( ), m_test_pointer.x( ), m_test_pointer.y( ), m_test_pointer.down( ),
-				               height );
+				               m_height );
 			covered = documents && m_present_trace.armed( ) ? traced_screen_opacity( ) : 0;
 		}
 

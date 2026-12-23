@@ -44,7 +44,7 @@ body {
 	align-items: stretch;
 }
 
-/* the list beside a fixed-width detail panel (#1087). The panel is the
+/* the list beside a fixed-width detail panel. The panel is the
    same width on every browser (and the pause menu's chamber list) and
    never more than 40% of the screen; the list fills the rest, its name
    column taking the room so the numbers stay together at its right. */

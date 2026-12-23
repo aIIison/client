@@ -1,4 +1,4 @@
-/* The Share panel (share_panel.rml, #616): a floating panel over the HUD
+/* The Share panel (share_panel.rml): a floating panel over the HUD
    layout editor and the trigger editor, like the HUD editor's options and
    picker. It only places the theme's components. */
 

@@ -1,5 +1,5 @@
 <!--
-	Template for the attempt stats view (p2sr-attempt-stats, #614): one
+	Template for the attempt stats view (p2sr-attempt-stats): one
 	chamber's or fullgame category's attempts, finishes and finish rate, the
 	median and best of its finished times, and the reset map, where its
 	reset attempts ended by split (only on a route of more than one

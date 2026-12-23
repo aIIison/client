@@ -1,4 +1,4 @@
-/* the client's chat (#989): the lines of the feed (chat_feed.rml, a HUD
+/* the client's chat: the lines of the feed (chat_feed.rml, a HUD
    element) and of the chat box (chat.rml) look the same, so the box
    opening over the feed reads as the same lines staying where they are.
    A line is a dark pill, the sender's name in their robot's colour (blue

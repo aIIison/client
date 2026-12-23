@@ -151,7 +151,7 @@ namespace p2sr::os {
 	bool set_window_icon( void* window ) noexcept;
 
 	// what post_letter_key sends: a press and its release, or one of them
-	// (a key held, and the repeats a held key sends, #1400).
+	// (a key held, and the repeats a held key sends).
 	enum class key_post_t : std::uint8_t {
 		tap,
 		press,

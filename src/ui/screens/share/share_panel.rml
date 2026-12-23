@@ -1,5 +1,5 @@
 <!--
-	Template for the Share panel (p2sr-share-panel, #616): export the HUD
+	Template for the Share panel (p2sr-share-panel): export the HUD
 	layout or trigger set an editor shows as a code or a file, or import one.
 	Inject it with an inline template element whose src is p2sr-share-panel
 	inside an element of the share-track class, which places it over the

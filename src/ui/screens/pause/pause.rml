@@ -15,22 +15,22 @@
 		Resume, 1 Restart (the chamber, or Restart run when restart_run: the
 		whole fullgame or chapter run, as the restart key does), 6 Select
 		chamber (shown after Restart), 7 Swap host (shown after Select
-		chamber, only in coop with a P2SR partner, #431; both players press it, #783), 2 Settings, 5 HUD layout (shown after
-		Settings), 8 Session settings (after Settings: the in-play tools and the trigger editor, #1079), 3 Exit to menu, 4 Quit to desktop. confirm is the
+		chamber, only in coop with a P2SR partner; both players press it), 2 Settings, 5 HUD layout (shown after
+		Settings), 8 Session settings (after Settings: the in-play tools and the trigger editor), 3 Exit to menu, 4 Quit to desktop. confirm is the
 		entry that asks "Leave the run?" while a run's timer goes, -1 for none; confirm_switch is the
-		same for the switch to Practice (#877). can_restart is false
+		same for the switch to Practice. can_restart is false
 		where the restart key can't act, and restart_note says what Restart
 		does or why it can't; can_select is false for a coop guest (the host
 		picks) and in a demo, and select_note says so. picking swaps the entries for
-		the chamber list (#425): the session's chapters, the chamber rows
+		the chamber list: the session's chapters, the chamber rows
 		the CM browser builds, picked the chosen chamber, and beside them the
-		picked chamber's panel, the CM browser's (chamber_panel.rml, #491).
-		The list is the CM browser's table and layout (browser.rcss, #1087):
+		picked chamber's panel, the CM browser's (chamber_panel.rml).
+		The list is the CM browser's table and layout (browser.rcss):
 		the same columns, rows and fixed-width panel; only the header (Select
 		chamber, with Back) and the Load chamber action differ.
 	-->
 	<style>
-		/* the paused game behind the menu, blurred and darkened (#246). The
+		/* the paused game behind the menu, blurred and darkened. The
 		   backdrop is the game's frame, blurred once when the menu opens
 		   (render_d3d9: capture_backdrop), so it costs one textured quad per
 		   frame. The left fade keeps the menu legible over a bright frame. */
@@ -51,7 +51,7 @@
 			z-index: -1;
 		}
 
-		/* the entries are the main menu's column (360dp, #1087), centred on
+		/* the entries are the main menu's column (360dp), centred on
 		   the screen's height at its left, so the paused game stays in view
 		   beside them. */
 		.entries {

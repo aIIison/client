@@ -1,5 +1,5 @@
 <!--
-	Template for the chamber panel (p2sr-chamber-panel, #491): the challenge
+	Template for the chamber panel (p2sr-chamber-panel): the challenge
 	mode browser's sidebar, which the pause menu's Select chamber shows too.
 	Inject it with an inline template element whose src is p2sr-chamber-panel
 	at the top of a card with the detail class: it adds the card's title row,
@@ -11,8 +11,8 @@
 	board). The runs are one page: the last finished attempts, the attempt
 	stats and the PB history, one under the other. The PB, WR, gap and rank
 	head the runs; on the board they fold into one compact line, so more
-	rows fit (#876). The board is the chamber's (task
-	3.11), all of it in one scrolling list (#1097): a row-window element
+	rows fit. The board is the chamber's (task
+	3.11), all of it in one scrolling list: a row-window element
 	(ui/elements/row_window.h) binds board_rows, the places from the window's first
 	on, each placed at its own place in a box as tall as the board; its jump and serial
 	scroll it to a place (My PB, WR, the keyboard's row). panel_window is
@@ -20,27 +20,27 @@
 	are repeated once over it.
 	Each place is one line (theme/board.rcss) with Watch (its demo) and
 	Video (its page in the browser); a coop run's players sit side by
-	side, each with their own Watch (#714), Video and Practice with this
-	partner (#1100), and board_coop shows the robots' key. Compare is the
+	side, each with their own Watch, Video and Practice with this
+	partner, and board_coop shows the robots' key. Compare is the
 	run's one, beside its time.
 	The PB is the better of the player's board time and their local PB;
 	pb_note says which, on a line of its own. The PB history shows
-	pb_history, the board's and the local PBs merged (#166). panel_waiting
-	says which of them still wait for the boards (#643): 1 the PB history, 2
+	pb_history, the board's and the local PBs merged. panel_waiting
+	says which of them still wait for the boards: 1 the PB history, 2
 	the numbers too; a muted dash or line holds their place meanwhile. The
-	run settings (#876) stay in view under the body: compare_rows is the one
+	run settings stay in view under the body: compare_rows is the one
 	choice row, the timer's Compare against setting, with vs PB and vs WR one
 	click away (row.entry is the timer::comparison_t it holds) and the
-	theme's dropdown (#250) for the rest, then the three toggles. On the
-	board, compare_run(row) makes a run what the splits compare against
-	(#304); compare_line and compare_note say which run and how far its
+	theme's dropdown for the rest, then the three toggles. On the
+	board, compare_run(row) makes a run what the splits compare against;
+	compare_line and compare_note say which run and how far its
 	splits got, and entry.compared marks its row. While a recorded partner
 	is offered (can_practice), each coop player with a demo has a target
 	icon for practice_partner(row, runner), which starts the chamber with
-	that player as the recorded partner (#857, #1100). panel_focus is the keyboard's focus (cm::panel_focus_t: -1 none,
+	that player as the recorded partner. panel_focus is the keyboard's focus (cm::panel_focus_t: -1 none,
 	0 Compare against, 1 to 3 the toggles, 4 and up a board row by its row)
 	with the focus ring, and board_button the focused row's button
-	(cm::board_button_t); entry.row is the row's place on the board. The stats are the chamber's attempt stats (#614),
+	(cm::board_button_t); entry.row is the row's place on the board. The stats are the chamber's attempt stats,
 	the p2sr-attempt-stats template; this template's head links it and its
 	style sheet, so the documents need nothing more. Keep markup out of this
 	comment: RmlUi finds the template's head and body by searching for their

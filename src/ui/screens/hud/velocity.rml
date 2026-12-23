@@ -6,7 +6,7 @@
 	<link type="text/rcss" href="hud_element.rcss"/>
 	<link type="text/rcss" href="readout.rcss"/>
 	<!-- the player's velocity along each world axis, in units per second
-	     (the speed element shows its length). its options (#500) pick the
+	     (the speed element shows its length). its options pick the
 	     axes, the decimal places, the title, the axis labels and the layout. -->
 </head>
 <body data-model="hud">

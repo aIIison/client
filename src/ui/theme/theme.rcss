@@ -53,7 +53,7 @@
 	concentric. Menu and table rows are square, with a 3dp accent line on
 	the left when selected; a focused control has a 1dp accent border.
 
-	Density (desktop, #1075): 40dp buttons, 36dp controls (fields,
+	Density (desktop): 40dp buttons, 36dp controls (fields,
 	dropdowns, chips, segmented controls), 32dp small buttons, 40dp rows; a
 	64dp screen header, a 48dp footer and a 40dp gutter (28dp below 3:2).
 

@@ -1,5 +1,5 @@
 <!--
-	Template for one row of a Settings list (p2sr-settings-row, #1064): a
+	Template for one row of a Settings list (p2sr-settings-row): a
 	page's heading (kind 0, a section or a mod), a mod's section heading
 	(kind 1), or a setting (kind 2) with its controls, its menu (Key and
 	conditions, features/settings/row_menu.h, whose places open the place

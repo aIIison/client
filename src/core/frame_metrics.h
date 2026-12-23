@@ -17,8 +17,8 @@ namespace p2sr {
 
 	// lightweight frame metrics: one sample per rendered frame (the engine
 	// bridge records them) plus the shadow cache's work, kept only while
-	// p2sr_trace collects or a live reader (the HUD's latency readouts,
-	// #1207) is on. dormant otherwise: the sample buffer is allocated when
+	// p2sr_trace collects or a live reader (the HUD's latency readouts)
+	// is on. dormant otherwise: the sample buffer is allocated when
 	// tracing first starts, and every record_* call is one relaxed load.
 	//
 	// each sample is one frame of the game thread, from its first frame
@@ -44,7 +44,7 @@ namespace p2sr {
 			return tracing( ) || m_live.load( std::memory_order_relaxed );
 		}
 
-		// the live readers (the HUD's latency readouts, #1207), game thread:
+		// the live readers (the HUD's latency readouts), game thread:
 		// while on, frames are timed as for a trace, without its buffer, and
 		// each frame's input to present and input to display, the same as a
 		// trace's, waits for take_latencies. the newest live_readings are

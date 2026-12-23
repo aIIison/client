@@ -1,8 +1,8 @@
 /* the client's HUD elements (features/hud). Each document puts its
    content at its corner, sized to the content, so the HUD layer and the
    layout editor measure what shows (as the p2sr-hud template does for
-   other elements). The common options (#500) are applied by the UI to
-   every element alike (Ui::set_hud_element_style, #512); the documents
+   other elements). The common options are applied by the UI to
+   every element alike (Ui::set_hud_element_style); the documents
    only bind their own options. */
 body {
 	display: flex;
@@ -10,7 +10,7 @@ body {
 	align-items: flex-start;
 	background-color: transparent;
 }
-/* the coop partner's robot (#875): a dot in its colour before their delta,
+/* the coop partner's robot: a dot in its colour before their delta,
    blue (Atlas) unless the partner plays orange (P-body). */
 .robot-dot {
 	display: inline-block;
@@ -26,13 +26,13 @@ body {
 	background-color: #FF9A4D;
 }
 
-/* a unit with no value before it (#875): before the first jump every value
-   is an em dash without its unit, so none keeps the unit's room (#1206). */
+/* a unit with no value before it: before the first jump every value
+   is an em dash without its unit, so none keeps the unit's room. */
 .readout-unit.blank {
 	display: none;
 }
 
-/* an element only shown for the layout editor's sake (#875): the coop
+/* an element only shown for the layout editor's sake: the coop
    connection in solo, its text dimmed. by colour: an opacity of its own
    would stand in for the element's fade instead of adding to it. */
 .sample .connection-state,
@@ -44,7 +44,7 @@ body {
 	background-color: #868C96;
 }
 
-/* the recording chip's slot (#875): it grows to the chip's width as the
+/* the recording chip's slot: it grows to the chip's width as the
    chip fades in and shrinks as it goes, so the run chip beside it slides
    instead of jumping. a width can only tween between lengths, so the slot
    opens to the chip's own width: "Recording demo" in the tag's font. */
@@ -67,7 +67,7 @@ body {
 	margin-left: 0dp;
 }
 
-/* a number as wide as its text (#1206): its width, in characters of the
+/* a number as wide as its text: its width, in characters of the
    numbers' monospaced figures (.mono, 0.6em each), comes from the HUD
    (features/hud, fit_t): wider at once when the text grows, narrower only
    once a shorter text has held for 2 s, so a flickering digit doesn't

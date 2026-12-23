@@ -82,6 +82,9 @@ namespace p2sr {
 		void step( const game_state_t& state );
 
 	private:
+		// counts each of these events as it fires (m_fired); false when a listener couldn't be added.
+		template < typename... event_payloads_t >
+		bool count_events( Events& events );
 		template < typename event_payload_t >
 		static void on_event( void* context, const event_payload_t& event );
 		static void on_frame( void* context, const frame_event_t& event );

@@ -3,7 +3,7 @@
 	<title>Starting</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
 	<!--
-		The client's boot screen (#1226), bound to the 'boot' data model from
+		The client's boot screen, bound to the 'boot' data model from
 		features/loading. It shows from the UI's first frame until the main
 		menu (or where a restart goes back to) is ready: bar is the start's
 		progress in percent, eased between the engine's start-up stages. Before the engine runs frames it is

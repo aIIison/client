@@ -32,39 +32,13 @@ namespace p2sr {
 		}
 	}
 
-	bool decode_tga( const std::uint8_t* data, std::size_t size, image_t& out ) {
-		out = { };
-		if( !data || size < header_size )
-			return false;
-
-		tga_header_t header{ };
-		header.m_id_length         = data[ 0 ];
-		header.m_colour_map_type   = data[ 1 ];
-		header.m_image_type        = data[ 2 ];
-		header.m_colour_map_length = read16( data + 5 );
-		header.m_width             = read16( data + 12 );
-		header.m_height            = read16( data + 14 );
-		header.m_bits_per_pixel    = data[ 16 ];
-		header.m_descriptor        = data[ 17 ];
-
-		const bool rle = header.m_image_type == 10;
-		if( ( header.m_image_type != 2 && !rle ) || header.m_colour_map_type != 0 )
-			return false;
-		if( header.m_bits_per_pixel != 24 && header.m_bits_per_pixel != 32 )
-			return false;
-		if( header.m_width == 0 || header.m_height == 0 || header.m_width > max_image_side ||
-		    header.m_height > max_image_side )
-			return false;
-
-		const std::size_t bytes  = header.m_bits_per_pixel / 8u;
-		const std::size_t pixels = static_cast< std::size_t >( header.m_width ) * header.m_height;
-		std::size_t       offset = header_size + header.m_id_length;
-		if( offset > size )
-			return false;
-
-		// decode in file order first.
-		std::vector< std::uint8_t > decoded( pixels * 4 );
-		std::size_t                 written{ };
+	// a TGA's pixels as RGBA, in file order: bytes per pixel, run-length coded
+	// or not. false when the file ends early.
+	static bool read_pixels( const std::uint8_t* data, std::size_t size, std::size_t bytes, bool rle,
+	                         std::vector< std::uint8_t >& decoded ) {
+		const std::size_t pixels = decoded.size( ) / 4;
+		std::size_t       offset{ };
+		std::size_t       written{ };
 		while( written < pixels ) {
 			if( !rle ) {
 				if( size - offset < bytes )
@@ -102,6 +76,43 @@ namespace p2sr {
 			}
 			written += count;
 		}
+
+		return true;
+	}
+
+	bool decode_tga( const std::uint8_t* data, std::size_t size, image_t& out ) {
+		out = { };
+		if( !data || size < header_size )
+			return false;
+
+		tga_header_t header{ };
+		header.m_id_length         = data[ 0 ];
+		header.m_colour_map_type   = data[ 1 ];
+		header.m_image_type        = data[ 2 ];
+		header.m_colour_map_length = read16( data + 5 );
+		header.m_width             = read16( data + 12 );
+		header.m_height            = read16( data + 14 );
+		header.m_bits_per_pixel    = data[ 16 ];
+		header.m_descriptor        = data[ 17 ];
+
+		const bool rle = header.m_image_type == 10;
+		if( ( header.m_image_type != 2 && !rle ) || header.m_colour_map_type != 0 )
+			return false;
+		if( header.m_bits_per_pixel != 24 && header.m_bits_per_pixel != 32 )
+			return false;
+		if( header.m_width == 0 || header.m_height == 0 || header.m_width > max_image_side ||
+		    header.m_height > max_image_side )
+			return false;
+
+		const std::size_t bytes  = header.m_bits_per_pixel / 8u;
+		const std::size_t pixels = static_cast< std::size_t >( header.m_width ) * header.m_height;
+		const std::size_t offset = header_size + header.m_id_length;
+		if( offset > size )
+			return false;
+
+		std::vector< std::uint8_t > decoded( pixels * 4 );
+		if( !read_pixels( data + offset, size - offset, bytes, rle, decoded ) )
+			return false;
 
 		// bit 5 of the descriptor set means the first row in the file is the
 		// top; otherwise rows run bottom to top.
