@@ -154,12 +154,6 @@ namespace p2sr::cm {
 		m_can_next  = view.m_next >= 0 && !view.m_coop_guest;
 		m_can_watch = can_watch;
 
-		// practice with a partner from the board, when the client offers it.
-		const cm_actions_t& browser = m_sources.m_browser;
-		const bool partners = browser.m_partner_ready && browser.m_practice_partner && browser.m_partner_offered;
-		m_can_practice      = !view.m_coop_guest && partners && browser.m_partner_offered( browser.m_context );
-		m_practice_demo     = 0;
-
 		// the level select opens at the chamber just run; Enter restarts it.
 		m_current = view.m_index;
 		m_cursor  = view.m_index;
@@ -646,10 +640,6 @@ namespace p2sr::cm {
 		build_levels( );
 		build_board( true );
 		publish( );
-
-		// practice waits for the boards to say who was which robot.
-		if( m_practice_demo > 0 )
-			start_practice( m_practice_demo );
 	}
 
 	const finish_board_row_t* CmFinishScreen::bound_place( std::int32_t place ) const noexcept {
@@ -678,51 +668,6 @@ namespace p2sr::cm {
 		}
 
 		notice( "The video opens in your browser" );
-	}
-
-	void CmFinishScreen::practice_board( std::int32_t place, std::int32_t runner ) {
-		const finish_board_row_t* row      = bound_place( place );
-		const bool                a_runner = runner >= 0 && runner <= 1;
-		const bool                has_demo = a_runner && row && row->m_coop && row->m_has_runner_demo[ runner ];
-		if( !m_can_practice || !has_demo || m_cursor < 0 ) {
-			notice( "The chamber couldn't start with this partner" );
-			return;
-		}
-
-		m_practice_demo = 0;
-		m_practice_map  = m_cursor;
-		start_practice( row->m_runner_demo[ runner ] );
-	}
-
-	// an older run doesn't say which robot each player was: practice waits
-	// for their demo to say (refresh_boards asks again as the boards
-	// answer), then leaves the map and starts at the menu.
-	void CmFinishScreen::start_practice( std::int64_t demo ) {
-		const cm_actions_t& browser = m_sources.m_browser;
-		const bool          waited  = m_practice_demo == demo;
-		m_practice_demo             = 0;
-
-		if( m_practice_map < 0 || !browser.m_partner_ready )
-			return;
-
-		// does the client know which robot they were?
-		switch( browser.m_partner_ready( browser.m_context, cm_maps[ m_practice_map ].m_file, demo ) ) {
-		case partner_ready_t::ready:
-			m_watch_map  = m_practice_map;
-			m_watch_demo = demo;
-			leave( board_practice_after_leave );
-			break;
-		case partner_ready_t::waiting:
-			m_practice_demo = demo;
-
-			if( !waited )
-				notice( "Reading this player's demo to see which robot they were" );
-
-			break;
-		default:
-			notice( "Couldn't tell which robot this player was" );
-			break;
-		}
 	}
 
 	// only while open: the map ending or loading closes it, and so does its
@@ -805,20 +750,6 @@ namespace p2sr::cm {
 		case board_watch_after_leave:
 			watch_started( actions.m_watch_board( actions.m_context, cm_maps[ m_watch_map ].m_file, m_watch_demo ) );
 			break;
-		case board_practice_after_leave: {
-			// the chamber list this screen goes back to stays its own.
-			const cm_actions_t&  browser = m_sources.m_browser;
-			const chamber_list_t list    = m_chamber_list;
-			const bool           started = browser.m_practice_partner &&
-			                     browser.m_practice_partner( browser.m_context, cm_maps[ m_watch_map ].m_file,
-			                                                 m_watch_demo );
-			m_chamber_list = list;
-
-			if( !started )
-				notice( "The chamber couldn't start with this partner" );
-
-			break;
-		}
 		default:
 			break;
 		}

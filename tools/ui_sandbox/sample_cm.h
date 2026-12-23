@@ -95,7 +95,6 @@ namespace p2sr::sandbox {
 		bool          watch_run( const char* map, std::int32_t row, std::int32_t runner );
 		bool          watch_video( const char* map, std::int32_t row, std::int32_t runner );
 		bool          compare_run( const char* map, std::int32_t row );
-		bool          practice_partner( const char* map, std::int64_t demo );
 		std::uint32_t revision( );
 		bool          pending( const char* map, bool changes ) const;
 		std::size_t   history( const char* map, cm::pb_record_t* records, std::size_t capacity );

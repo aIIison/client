@@ -881,7 +881,7 @@ namespace p2sr::tests {
 		}
 
 		// it opens at the last map, keys move through it, Enter starts it in
-		// practice and remembers it; no frame while closed.
+		// practice, in challenge mode by default, and remembers it; no frame while closed.
 		bool test_practice_screen( ) {
 			// the screen with a log of its starts.
 			Ui          ui;
@@ -898,6 +898,10 @@ namespace p2sr::tests {
 
 			if( !screen.install( sources ) || events.listener_count( event_t::frame ) != 0 )
 				return false;
+
+			// the Challenge mode switch is on until the player turns it off.
+			const bool fresh = screen.challenge( );
+			screen.set_challenge( false );
 
 			// it opens at the last map.
 			const setting_id_t last = config.find( practice::PracticeScreen::last_map_setting );
@@ -931,7 +935,7 @@ namespace p2sr::tests {
 			const bool console = screen.start_map( "mp_coop_doors" ) && screen.chapter( ) == 9 &&
 			                     !screen.start_map( "nope" ) && log == "sp_a3_01;mp_coop_doors;";
 
-			return opened && closed && next && started && coop && escaped && console &&
+			return fresh && opened && closed && next && started && coop && escaped && console &&
 			       challenge_switch_is_kept( config, sources, screen, log );
 		}
 
@@ -1057,13 +1061,12 @@ namespace p2sr::tests {
 			       text_is( practice::demo_text( demo_state_t::unknown, robot_t::orange ), "Waiting for the board" );
 		}
 
-		// Tab picks the partner and Enter starts with it; a failed demo takes the choice back until Retry download asks
-		// again, and a new screen remembers it.
+		// the partner is picked by default and Enter starts with it; a failed demo takes the choice back until Retry
+		// download asks again, and a new screen remembers it.
 		bool start_choice_follows_demo( practice::PracticeScreen& screen, Events& events, partner_card_t& card,
 		                                const practice::PracticeScreen::sources_t& sources ) {
 			game_state_t state{ };
 			const int    starts = card.m_partner_starts;
-			screen.key( ui_key::tab );
 			screen.key( ui_key::enter );
 			const bool with_partner = screen.start_with_partner( ) && card.m_partner_starts == starts + 1;
 			card.m_demo             = recorded_partner::demo_state_t::failed;
@@ -1200,10 +1203,10 @@ namespace p2sr::tests {
 			if( !screen.install( sources ) )
 				return false;
 
-			// on: alone or with the partner, as chosen.
-			screen.set_challenge( true );
-			const bool on = screen.open_at( "mp_coop_doors" ) && screen.start( ) && screen.set_start_partner( true ) &&
-			                screen.start( ) && starts.m_log == "cm;partner;";
+			// on, as it is at first: with the partner, then alone or with them, as chosen.
+			const bool on = screen.open_at( "mp_coop_doors" ) && screen.start( ) && screen.set_start_partner( false ) &&
+			                screen.start( ) && screen.set_start_partner( true ) && screen.start( ) &&
+			                starts.m_log == "partner;cm;partner;";
 
 			// off: always alone and out of challenge mode; the choice is kept.
 			starts.m_log.clear( );
@@ -1240,6 +1243,72 @@ namespace p2sr::tests {
 			return on && off && quiet && back && agrees;
 		}
 
+		// a client that notes what the Practice screen starts.
+		struct first_start_t {
+			std::string                    m_log;
+			recorded_partner::demo_state_t m_demo;
+			bool                           m_offered;
+
+			bool start( const char*, bool challenge ) {
+				m_log += challenge ? "alone cm;" : "alone;";
+				return true;
+			}
+
+			bool start_partner( const char* ) {
+				m_log += "partner;";
+				return true;
+			}
+
+			bool partner_offered( ) {
+				return m_offered;
+			}
+
+			void partner_run( const char*, practice::partner_run_t& run ) {
+				run.m_demo = m_demo;
+			}
+		};
+
+		// what Enter starts on Doors in a new player's Practice screen, with the partner's demo in this state.
+		std::string first_start( recorded_partner::demo_state_t demo, bool offered ) {
+			// a screen with nothing chosen yet.
+			Ui            ui;
+			Config        config;
+			first_start_t starts{ { }, demo, offered };
+
+			practice::PracticeScreen            screen;
+			practice::PracticeScreen::sources_t sources{ };
+			sources.m_ui                        = &ui;
+			sources.m_config                    = &config;
+			sources.m_actions.m_context         = &starts;
+			sources.m_actions.m_start           = member_callback< &first_start_t::start >;
+			sources.m_actions.m_start_partner   = member_callback< &first_start_t::start_partner >;
+			sources.m_actions.m_partner_offered = member_callback< &first_start_t::partner_offered >;
+			sources.m_actions.m_partner_run     = member_callback< &first_start_t::partner_run >;
+
+			if( !screen.install( sources ) || !screen.open_at( "mp_coop_doors" ) )
+				return "not open";
+
+			screen.key( ui_key::enter );
+			screen.remove( );
+
+			return starts.m_log;
+		}
+
+		// a coop chamber starts with the recorded partner by default, also while its demo is on its way; without a
+		// demo, or with a partner online, it starts without one.
+		bool test_practice_partner_default( ) {
+			using recorded_partner::demo_state_t;
+
+			const bool with_partner = first_start( demo_state_t::unknown, true ) == "partner;" &&
+			                          first_start( demo_state_t::downloading, true ) == "partner;" &&
+			                          first_start( demo_state_t::ready, true ) == "partner;";
+			const bool alone = first_start( demo_state_t::no_demo, true ) == "alone cm;" &&
+			                   first_start( demo_state_t::failed, true ) == "alone cm;";
+			const bool online = first_start( demo_state_t::ready, false ) == "alone cm;";
+
+			return with_partner && alone && online;
+		}
+
 		constexpr test_t tests[]{
 		    { "game maps", test_game_maps },
 		    { "practice rows", test_practice_rows },
@@ -1258,6 +1327,7 @@ namespace p2sr::tests {
 		    { "practice screen return to its chamber", test_practice_return },
 		    { "practice screen partner card", test_practice_partner_card },
 		    { "practice partner needs challenge mode", test_practice_partner_needs_challenge },
+		    { "practice partner by default", test_practice_partner_default },
 		};
 	}
 

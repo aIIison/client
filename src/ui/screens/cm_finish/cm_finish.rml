@@ -262,7 +262,6 @@
 									<div class="icon-slots">
 										<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.runner_has_demo" data-class-is-hover="column == 2 &amp;&amp; board_cursor == entry.place" data-event-click="watch_board(entry.place, 0)" tip="Watch"><img src="../../theme/icons/demo.tga"/></icon-button></div>
 										<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.runner_has_video" data-class-is-hover="column == 2 &amp;&amp; board_cursor == entry.place" data-event-click="video_board(entry.place, 0)" tip="Video"><img src="../../theme/icons/play.tga"/></icon-button></div>
-										<div class="icon-slot swap" data-class-hidden="!can_practice"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.runner_has_demo" data-class-is-hover="column == 2 &amp;&amp; board_cursor == entry.place" data-event-click="practice_board(entry.place, 0)" tip="Practice with this partner"><img src="../../theme/icons/target.tga"/></icon-button></div>
 									</div>
 								</div>
 								<div class="board-player" data-class-pbody="entry.roles">
@@ -271,7 +270,6 @@
 									<div class="icon-slots">
 										<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.partner_has_demo" data-class-is-hover="column == 2 &amp;&amp; board_cursor == entry.place" data-event-click="watch_board(entry.place, 1)" tip="Watch"><img src="../../theme/icons/demo.tga"/></icon-button></div>
 										<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.partner_has_video" data-class-is-hover="column == 2 &amp;&amp; board_cursor == entry.place" data-event-click="video_board(entry.place, 1)" tip="Video"><img src="../../theme/icons/play.tga"/></icon-button></div>
-										<div class="icon-slot swap" data-class-hidden="!can_practice"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.partner_has_demo" data-class-is-hover="column == 2 &amp;&amp; board_cursor == entry.place" data-event-click="practice_board(entry.place, 1)" tip="Practice with this partner"><img src="../../theme/icons/target.tga"/></icon-button></div>
 									</div>
 								</div>
 							</div>

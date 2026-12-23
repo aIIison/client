@@ -136,7 +136,7 @@ namespace p2sr::tests {
 			                 std::strcmp( rows[ 0 ].m_time, "22.43" ) == 0 &&
 			                 std::strcmp( rows[ 0 ].m_rank, "#1" ) == 0 && rows[ 0 ].m_has_demo[ 0 ] &&
 			                 !rows[ 0 ].m_has_demo[ 1 ] && rows[ 0 ].m_has_video[ 0 ] && !rows[ 0 ].m_has_video[ 1 ] &&
-			                 rows[ 0 ].m_demos[ 0 ] == 166711 && rows[ 7 ].m_entry == 7;
+			                 rows[ 7 ].m_entry == 7;
 
 			// each runner's SteamID64, as a number the avatar cache asks for; then an unknown player.
 			const bool ids = rows[ 3 ].m_ids[ 0 ] == 76561198254956991ull && rows[ 3 ].m_ids[ 1 ] == 0 &&
@@ -804,89 +804,97 @@ namespace p2sr::tests {
 			return quiet && filled && from_cache && nothing;
 		}
 
-		// a run whose roles the board gives is known at once; an older run's demo says who was which.
-		bool robots_are_learned( boards_rig_t& rig ) {
-			// only the first of three runs has its roles.
-			const auto now     = static_cast< std::int64_t >( std::time( nullptr ) );
-			auto       board   = coop_board( 3, false );
-			board[ 0 ].m_roles = true;
-			rig.m_boards.set_board( "mp_coop_doors", board, board_status_t::ok, leaderboard::source_t::new_boards,
-			                        now );
+		// the recorded partner's demo on Doors, once its board and its download are in.
+		boards::run_status_t doors_partner( boards_rig_t& rig, robot_t robot ) {
+			char                 path[ 512 ];
+			boards::run_status_t status{ };
 
-			// a run whose roles the board gives: at once, with no download.
-			robot_t    robot{ };
-			const int  asked = rig.m_network.m_requests;
-			const bool known = rig.m_boards.demo_robot( "mp_coop_doors", 701, robot ) == boards::run_status_t::ready &&
-			                   robot == robot_t::orange &&
-			                   rig.m_boards.demo_robot( "mp_coop_doors", 700, robot ) == boards::run_status_t::ready &&
-			                   robot == robot_t::blue && rig.m_network.m_requests == asked &&
-			                   rig.m_boards.demo_robot( "mp_coop_doors", 999, robot ) ==
-			                       boards::run_status_t::unknown &&
-			                   rig.m_boards.demo_robot( "sp_a1_intro3", 700, robot ) == boards::run_status_t::unknown;
+			for( int attempt = 0; attempt < 500; ++attempt ) {
+				status = rig.m_boards.partner_demo( "mp_coop_doors", timer::comparison_t::board_run, robot, path,
+				                                    sizeof( path ), nullptr );
 
-			// an older run: the second player's demo says they were orange, so they stay second.
-			rig.m_network.m_demo   = coop_demo( robot_t::orange );
-			std::uint32_t revision = rig.m_boards.revision( );
-			const bool    asking   = rig.m_boards.demo_robot( "mp_coop_doors", 703, robot ) ==
-			                        boards::run_status_t::downloading &&
-			                    robot == robot_t::none;
-			const bool learned =
-			    wait_revision( rig.m_boards, revision ) &&
-			    rig.m_boards.demo_robot( "mp_coop_doors", 703, robot ) == boards::run_status_t::ready &&
-			    robot == robot_t::orange &&
-			    rig.m_boards.demo_robot( "mp_coop_doors", 702, robot ) == boards::run_status_t::ready &&
-			    robot == robot_t::blue;
+				const bool waits = status == boards::run_status_t::unknown ||
+				                   status == boards::run_status_t::downloading;
+				if( !waits )
+					break;
 
-			return known && asking && learned;
+				rig.m_boards.poll( );
+				std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
+			}
+
+			return status;
 		}
 
-		// players who turn out to be the other robot change places; a demo that doesn't say fails.
-		bool robots_change_places( boards_rig_t& rig ) {
-			robot_t       robot{ };
-			std::uint32_t revision{ };
-			// the next run's first player turns out orange: they change places,
-			// and their video goes with them.
-			revision                 = rig.m_boards.revision( );
-			const bool second_asking = rig.m_boards.demo_robot( "mp_coop_doors", 704, robot ) ==
-			                           boards::run_status_t::downloading;
-			const bool swapped =
-			    wait_revision( rig.m_boards, revision ) &&
-			    rig.m_boards.demo_robot( "mp_coop_doors", 704, robot ) == boards::run_status_t::ready &&
-			    robot == robot_t::orange &&
-			    rig.m_boards.demo_robot( "mp_coop_doors", 705, robot ) == boards::run_status_t::ready &&
-			    robot == robot_t::blue;
-			const bool moved_video = rig.m_boards.watch_video( "mp_coop_doors", 2, 0 ) &&
-			                         rig.m_log.m_url == "https://www.youtube.com/watch?v=video3" &&
-			                         !rig.m_boards.watch_video( "mp_coop_doors", 2, 1 ) &&
-			                         rig.m_boards.watch_video( "mp_coop_doors", 1, 1 ) &&
-			                         rig.m_log.m_url == "https://www.youtube.com/watch?v=video2";
-
-			// a demo that doesn't say fails; picking a player's run compares against it.
-			rig.m_boards.set_board( "mp_coop_doors", coop_board( 1, false ), board_status_t::ok,
-			                        leaderboard::source_t::new_boards,
-			                        static_cast< std::int64_t >( std::time( nullptr ) ) );
-			rig.m_network.m_demo = std::string( "HL2DEMO\0demo body", 17 );
-			revision             = rig.m_boards.revision( );
-			const bool unsaid =
-			    rig.m_boards.demo_robot( "mp_coop_doors", 700, robot ) == boards::run_status_t::downloading &&
-			    wait_revision( rig.m_boards, revision ) &&
-			    rig.m_boards.demo_robot( "mp_coop_doors", 700, robot ) == boards::run_status_t::unreadable &&
-			    robot == robot_t::none;
-			const bool compared = rig.m_boards.compare_demo( "mp_coop_doors", 701 ) &&
-			                      !rig.m_boards.compare_demo( "mp_coop_doors", 999 );
-
-			if( !( second_asking && swapped && moved_video && unsaid && compared ) )
-				std::printf( "  second_asking=%d swapped=%d moved_video=%d unsaid=%d compared=%d\n", second_asking,
-				             swapped, moved_video, unsaid, compared );
-
-			return second_asking && swapped && moved_video && unsaid && compared;
-		}
-
-		// each coop player's own robot, video and run.
+		// an older run's board doesn't say who was which robot: the partner's demo does, and players who turn
+		// out to be the other robot change places, their videos with them.
 		bool test_boards_coop_players( ) {
 			boards_rig_t rig;
 
-			return rig.start( ) && robots_are_learned( rig ) && robots_change_places( rig );
+			if( !rig.start( ) )
+				return false;
+
+			rig.m_boards.set_board( "mp_coop_doors", coop_board( 3, false ), board_status_t::ok,
+			                        leaderboard::source_t::new_boards,
+			                        static_cast< std::int64_t >( std::time( nullptr ) ) );
+
+			// the first player of the second run was blue: they stay first.
+			rig.m_network.m_demo = coop_demo( robot_t::blue );
+			const bool blue      = rig.m_boards.compare( "mp_coop_doors", 1 ) &&
+			                  doors_partner( rig, robot_t::blue ) == boards::run_status_t::ready;
+
+			// the first player of the third was orange: they change places.
+			rig.m_network.m_demo = coop_demo( robot_t::orange );
+			const bool orange    = rig.m_boards.compare( "mp_coop_doors", 2 ) &&
+			                    doors_partner( rig, robot_t::orange ) == boards::run_status_t::ready;
+
+			const bool stayed = !rig.m_boards.watch_video( "mp_coop_doors", 1, 0 ) &&
+			                    rig.m_boards.watch_video( "mp_coop_doors", 1, 1 ) &&
+			                    rig.m_log.m_url == "https://www.youtube.com/watch?v=video2";
+			const bool moved = !rig.m_boards.watch_video( "mp_coop_doors", 2, 1 ) &&
+			                   rig.m_boards.watch_video( "mp_coop_doors", 2, 0 ) &&
+			                   rig.m_log.m_url == "https://www.youtube.com/watch?v=video3";
+
+			if( !( blue && orange && stayed && moved ) )
+				std::printf( "  blue=%d orange=%d stayed=%d moved=%d\n", blue, orange, stayed, moved );
+
+			return blue && orange && stayed && moved;
+		}
+
+		// a partner that can't come says so instead of being waited for: offline with nothing cached, until Retry
+		// download asks again, a board without runs, a map without a board, and the boards off.
+		bool test_boards_partner_unavailable( ) {
+			boards_rig_t rig;
+			rig.m_network.m_online = false;
+
+			if( !rig.start( ) )
+				return false;
+
+			// offline, and offline still after a retry.
+			const bool offline = doors_partner( rig, robot_t::blue ) == boards::run_status_t::offline;
+			const int  asked   = rig.m_network.m_requests;
+			rig.m_boards.retry_partner_demo( );
+			const bool retried = doors_partner( rig, robot_t::blue ) == boards::run_status_t::offline &&
+			                     rig.m_network.m_requests > asked;
+
+			// a board without runs.
+			rig.m_boards.set_board( "mp_coop_doors", { }, board_status_t::ok, leaderboard::source_t::new_boards,
+			                        static_cast< std::int64_t >( std::time( nullptr ) ) );
+			const bool no_runs = doors_partner( rig, robot_t::blue ) == boards::run_status_t::no_demo;
+
+			// a coop map the boards don't have.
+			char       path[ 512 ];
+			const bool no_board = rig.m_boards.partner_demo( "mp_coop_start", timer::comparison_t::board_run,
+			                                                 robot_t::blue, path, sizeof( path ),
+			                                                 nullptr ) == boards::run_status_t::no_demo;
+
+			rig.m_boards.set_enabled( false );
+			const bool off = doors_partner( rig, robot_t::blue ) == boards::run_status_t::offline;
+
+			if( !( offline && retried && no_runs && no_board && off ) )
+				std::printf( "  offline=%d retried=%d no_runs=%d no_board=%d off=%d\n", offline, retried, no_runs,
+				             no_board, off );
+
+			return offline && retried && no_runs && no_board && off;
 		}
 
 		// --- comparing against a board run ---
@@ -973,6 +981,7 @@ namespace p2sr::tests {
 		    { "boards player pbs", test_boards_player_pbs },
 		    { "boards board pb on the menu", test_boards_menu_pb },
 		    { "boards coop players", test_boards_coop_players },
+		    { "boards partner unavailable", test_boards_partner_unavailable },
 		    { "boards run cache", test_run_cache },
 		    { "boards first answers and hold", test_boards_hold },
 		};

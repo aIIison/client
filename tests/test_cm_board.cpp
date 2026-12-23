@@ -118,9 +118,8 @@ namespace p2sr::tests {
 
 		// what the browser asked of the client on a coop board.
 		struct coop_log_t {
-			boards::Boards*     m_boards;
-			std::string         m_log;
-			cm::partner_ready_t m_ready;
+			boards::Boards* m_boards;
+			std::string     m_log;
 		};
 
 		void coop_board_panel( void* context, const char* map, boards::board_panel_t& panel ) {
@@ -150,60 +149,16 @@ namespace p2sr::tests {
 			return static_cast< coop_log_t* >( context )->m_boards->revision( );
 		}
 
-		cm::partner_ready_t coop_partner_ready( void* context, const char*, std::int64_t demo ) {
-			auto* log = static_cast< coop_log_t* >( context );
-			log->m_log += "ready?" + std::to_string( demo ) + ";";
-
-			return log->m_ready;
-		}
-
-		bool coop_practice_partner( void* context, const char*, std::int64_t demo ) {
-			static_cast< coop_log_t* >( context )->m_log += "partner:" + std::to_string( demo ) + ";";
-			return true;
-		}
-
-		bool coop_partner_offered( void* ) {
-			return true;
-		}
-
 		cm::cm_actions_t coop_board_actions( coop_log_t& log ) {
 			cm::cm_actions_t actions{ };
-			actions.m_context          = &log;
-			actions.m_board_panel      = coop_board_panel;
-			actions.m_watch_run        = coop_watch_run;
-			actions.m_watch_video      = coop_watch_video;
-			actions.m_compare_run      = coop_compare_run;
-			actions.m_board_revision   = coop_board_revision;
-			actions.m_partner_ready    = coop_partner_ready;
-			actions.m_practice_partner = coop_practice_partner;
-			actions.m_partner_offered  = coop_partner_offered;
+			actions.m_context        = &log;
+			actions.m_board_panel    = coop_board_panel;
+			actions.m_watch_run      = coop_watch_run;
+			actions.m_watch_video    = coop_watch_video;
+			actions.m_compare_run    = coop_compare_run;
+			actions.m_board_revision = coop_board_revision;
 
 			return actions;
-		}
-
-		// a robot the boards don't know yet waits for their answer; one they can't learn starts nothing.
-		bool practice_waits_for_the_robot( cm::ChamberPanel& panel, boards::Boards& boards, coop_log_t& log,
-		                                   std::int64_t now ) {
-			// the robot isn't known yet: nothing starts until the boards answer again, then the practice does.
-			log.m_log.clear( );
-			log.m_ready        = cm::partner_ready_t::waiting;
-			const bool waiting = !panel.practice_partner( 3, 1 ) && panel.practice_waiting( ) == 707 &&
-			                     log.m_log == "ready?707;";
-			log.m_ready     = cm::partner_ready_t::ready;
-			const bool idle = !panel.update( ) && panel.practice_waiting( ) == 707;
-			boards.set_board( "sp_a1_intro1", coop_board( 4, true ), board_status_t::ok,
-			                  leaderboard::source_t::new_boards, now );
-			const bool started = panel.update( ) && panel.practice_waiting( ) == 0 &&
-			                     log.m_log == "ready?707;ready?707;partner:707;";
-
-			// a robot the client can't learn starts nothing.
-			log.m_log.clear( );
-			log.m_ready       = cm::partner_ready_t::failed;
-			const bool failed = !panel.practice_partner( 0, 0 ) && panel.practice_waiting( ) == 0 &&
-			                    log.m_log == "ready?700;";
-			log.m_ready = cm::partner_ready_t::ready;
-
-			return waiting && idle && started && failed;
 		}
 
 		// Tab focuses the player's own run; Left and Right walk each player's buttons, then Compare.
@@ -214,24 +169,19 @@ namespace p2sr::tests {
 			const auto at          = [ & ]( cm::board_button_t button ) { return panel.board_button( ) == button; };
 			const bool watch_first = at( cm::board_button_t::watch );
 			screen.key( ui_key::right );
-			const bool practice = at( cm::board_button_t::practice );
-			screen.key( ui_key::right );
 			const bool watch_partner = at( cm::board_button_t::watch_partner );
 			screen.key( ui_key::right );
 			const bool video_partner = at( cm::board_button_t::video_partner );
 			screen.key( ui_key::right );
-			const bool practice_partner = at( cm::board_button_t::practice_partner );
+			const bool compare = at( cm::board_button_t::compare );
 			screen.key( ui_key::enter );
-			const bool pressed = log.m_log == "ready?701;partner:701;";
-			screen.key( ui_key::right );
-			const bool compare_last = at( cm::board_button_t::compare ) || at( cm::board_button_t::practice_partner );
+			const bool pressed = log.m_log == "compare:0;";
 
-			return watch_first && practice && watch_partner && video_partner && practice_partner && pressed &&
-			       compare_last;
+			return watch_first && watch_partner && video_partner && compare && pressed;
 		}
 
 		// the browser's Board tab, rebuilt when the boards answer; its buttons go to the client. a coop row has
-		// Watch, Video and Practice per player (waiting on their robot) and one Compare.
+		// Watch and Video per player and one Compare.
 		bool test_cm_board_coop_players( ) {
 			Ui             ui;
 			Events         events;
@@ -251,7 +201,7 @@ namespace p2sr::tests {
 			boards.set_board( "sp_a1_intro1", coop_board( 4, true ), board_status_t::ok,
 			                  leaderboard::source_t::new_boards, now );
 
-			coop_log_t       log{ &boards, { }, cm::partner_ready_t::ready };
+			coop_log_t       log{ &boards, {} };
 			cm::cm_actions_t actions = coop_board_actions( log );
 
 			cm::CmScreen            screen;
@@ -269,30 +219,25 @@ namespace p2sr::tests {
 			cm::ChamberPanel&            panel = screen.panel( );
 			const boards::board_panel_t& rows  = panel.board_panel( );
 			const boards::board_row_t&   first = rows.m_rows[ 0 ];
-			const bool shown = panel.board_shown( ) && rows.m_count == 4 && first.m_coop && first.m_demos[ 0 ] == 700 &&
-			                   first.m_demos[ 1 ] == 701 && !first.m_has_video[ 0 ] && first.m_has_video[ 1 ];
+			const bool shown = panel.board_shown( ) && rows.m_count == 4 && first.m_coop && first.m_has_demo[ 0 ] &&
+			                   first.m_has_demo[ 1 ] && !first.m_has_video[ 0 ] && first.m_has_video[ 1 ];
 
 			// each player's buttons pass that player.
-			const bool each = panel.watch_run( 1, 1 ) && panel.watch_video( 1, 1 ) && panel.practice_partner( 1, 1 ) &&
-			                  panel.practice_partner( 2, 0 ) &&
-			                  log.m_log == "watch:1:1;video:1:1;ready?703;partner:703;ready?704;partner:704;";
-
-			const bool waits = practice_waits_for_the_robot( panel, boards, log, now );
-			const bool keys  = keys_walk_the_coop_row( screen, log );
+			const bool each = panel.watch_run( 1, 1 ) && panel.watch_video( 1, 1 ) &&
+			                  log.m_log == "watch:1:1;video:1:1;";
+			const bool keys = keys_walk_the_coop_row( screen, log );
 			screen.close( );
 
-			if( !( shown && each && waits && keys ) )
-				std::printf( "  shown=%d each=%d waits=%d keys=%d log=%s\n", shown, each, waits, keys,
-				             log.m_log.c_str( ) );
+			if( !( shown && each && keys ) )
+				std::printf( "  shown=%d each=%d keys=%d log=%s\n", shown, each, keys, log.m_log.c_str( ) );
 
-			return shown && each && waits && keys;
+			return shown && each && keys;
 		}
 
 		// what the browser asked of the client on a solo board.
 		struct solo_log_t {
 			boards::Boards* m_boards;
 			std::string     m_log;
-			bool            m_offered;
 		};
 
 		bool solo_board_entry( void* context, const char* map, cm::board_entry_t& entry ) {
@@ -328,21 +273,6 @@ namespace p2sr::tests {
 			return static_cast< solo_log_t* >( context )->m_boards->revision( );
 		}
 
-		cm::partner_ready_t ready_partner( void*, const char*, std::int64_t ) {
-			return cm::partner_ready_t::ready;
-		}
-
-		bool solo_practice_partner( void* context, const char* map, std::int64_t demo ) {
-			static_cast< solo_log_t* >( context )->m_log += std::string( "partner:" ) + map + ":" +
-			                                                std::to_string( demo ) + ";";
-
-			return true;
-		}
-
-		bool solo_partner_offered( void* context ) {
-			return static_cast< solo_log_t* >( context )->m_offered;
-		}
-
 		cm::cm_actions_t solo_board_actions( solo_log_t& log ) {
 			cm::cm_actions_t actions{ };
 			actions.m_context        = &log;
@@ -352,11 +282,6 @@ namespace p2sr::tests {
 			actions.m_watch_video    = solo_watch_video;
 			actions.m_compare_run    = solo_compare_run;
 			actions.m_board_revision = solo_board_revision;
-
-			// Practice with this partner, while a recorded partner is offered; only a coop run's players have it.
-			actions.m_partner_ready    = ready_partner;
-			actions.m_practice_partner = solo_practice_partner;
-			actions.m_partner_offered  = solo_partner_offered;
 
 			return actions;
 		}
@@ -440,19 +365,10 @@ namespace p2sr::tests {
 			const bool actions_ran =
 			    screen.panel( ).watch_run( 12, 0 ) && screen.panel( ).watch_video( 3, 0 ) &&
 			    screen.panel( ).compare_run( 2 ) && !screen.panel( ).compare_run( -1 ) &&
-			    !screen.panel( ).practice_partner( 141, 0 ) &&
 			    log.m_log ==
 			        "watch:sp_a1_intro1:12;video:sp_a1_intro1:3:0;compare:sp_a1_intro1:2;compare:sp_a1_intro1:-1;";
 
-			// the partner turned off: the board built again has no practice button.
-			log.m_offered = false;
-			log.m_log.clear( );
-			screen.key( ui_key::b );
-			screen.key( ui_key::b );
-			const bool not_offered = !screen.panel( ).practice_partner( 141, 0 ) && log.m_log.empty( );
-			log.m_offered          = true;
-
-			return table && shown && actions_ran && not_offered;
+			return table && shown && actions_ran;
 		}
 
 		// a newer answer is picked up at the next frame.
@@ -512,7 +428,7 @@ namespace p2sr::tests {
 			boards.set_board( "sp_a1_intro1", long_board( 300 ), board_status_t::ok, leaderboard::source_t::new_boards,
 			                  static_cast< std::int64_t >( std::time( nullptr ) ) );
 
-			solo_log_t       log{ &boards, { }, true };
+			solo_log_t       log{ &boards, {} };
 			cm::cm_actions_t actions = solo_board_actions( log );
 
 			Config                  config;

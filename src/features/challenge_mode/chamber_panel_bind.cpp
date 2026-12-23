@@ -118,7 +118,6 @@ namespace p2sr::cm {
 
 		// what a row offers, and the run compared against.
 		bind.value( "can_compare", m_can_compare );
-		bind.value( "can_practice", m_can_practice );
 		bind.value( "comparing", m_panel.m_comparing );
 		bind.value( "compare_line", m_panel.m_compare );
 		bind.value( "compare_note", m_panel.m_compare_note );
@@ -153,7 +152,6 @@ namespace p2sr::cm {
 		bind.event( "watch_run", member_callback< &ChamberPanel::watch_run_event > );
 		bind.event( "watch_video", member_callback< &ChamberPanel::watch_video_event > );
 		bind.event< &ChamberPanel::compare_run >( "compare_run" );
-		bind.event( "practice_partner", member_callback< &ChamberPanel::practice_partner_event > );
 		bind.event< &ChamberPanel::cancel_download >( "cancel_download" );
 
 		// the board's scrolling.
@@ -190,7 +188,7 @@ namespace p2sr::cm {
 			actions.m_cancel_download( actions.m_context );
 	}
 
-	// watch_run(row, runner), and the same for the two below.
+	// watch_run(row, runner), and the same for the video.
 	void ChamberPanel::watch_run_event( const char* const* arguments, std::size_t count ) {
 		std::int32_t row{ };
 		std::int32_t runner{ };
@@ -203,12 +201,5 @@ namespace p2sr::cm {
 		std::int32_t runner{ };
 		if( argument_number( arguments, count, row ) && argument_number( arguments, count, runner, 1 ) )
 			watch_video( row, runner );
-	}
-
-	void ChamberPanel::practice_partner_event( const char* const* arguments, std::size_t count ) {
-		std::int32_t row{ };
-		std::int32_t runner{ };
-		if( argument_number( arguments, count, row ) && argument_number( arguments, count, runner, 1 ) )
-			practice_partner( row, runner );
 	}
 }

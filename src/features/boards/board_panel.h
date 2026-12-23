@@ -30,7 +30,6 @@ namespace p2sr::boards {
 		bool          m_you;    // the player's own place
 		bool          m_coop;
 		bool          m_roles;           // coop: the first runner is blue, the second orange
-		std::int64_t  m_demos[ 2 ];      // each runner's demo id; 0 for none
 		bool          m_has_demo[ 2 ];   // each runner's own
 		bool          m_friends[ 2 ];    // each runner is a Steam friend (the panel fills it; the board doesn't know)
 		bool          m_has_video[ 2 ];  // each runner's own YouTube or autorender video

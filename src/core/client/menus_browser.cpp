@@ -62,19 +62,16 @@ namespace p2sr {
 		actions.m_board_revision  = boards_callback< &boards::Boards::revision >;
 		actions.m_board_history   = boards_callback< &boards::Boards::history >;
 		actions.m_board_pending   = boards_callback< &boards::Boards::pending >;
-		actions.m_board_hold      = boards_callback< &boards::Boards::hold >;
+		actions.m_board_hold      = menus_callback< &MenusPart::hold_boards >;
 		actions.m_watch_run       = boards_callback< &boards::Boards::watch >;
 		actions.m_watch_video     = boards_callback< &boards::Boards::watch_video >;
 		actions.m_cancel_download = boards_callback< &boards::Boards::cancel_download >;
-		actions.m_partner_offered = menus_callback< &MenusPart::partner_offered >;
 		actions.m_avatar          = lobby_callback< &MatchLobby::avatar >;
 
 		// without the boards, the browser keeps its own panel only.
 		if( m_client->feature_available( feature_t::leaderboards ) ) {
-			actions.m_board_panel      = menus_callback< &MenusPart::board_panel >;
-			actions.m_compare_run      = menus_callback< &MenusPart::compare_with_run >;
-			actions.m_partner_ready    = menus_callback< &MenusPart::partner_ready >;
-			actions.m_practice_partner = menus_callback< &MenusPart::practice_with_partner >;
+			actions.m_board_panel = menus_callback< &MenusPart::board_panel >;
+			actions.m_compare_run = menus_callback< &MenusPart::compare_with_run >;
 		}
 
 		return actions;
@@ -86,35 +83,34 @@ namespace p2sr {
 		return m_client->run( ).play_chamber( map );
 	}
 
+	// practice is set up on the Practice screen, which opens over the browser: Back shows it again.
 	bool MenusPart::practice_from_browser( const char* map ) {
-		return_to_browser( );
-		m_client->set_mode( run_mode_t::practice );
+		// let in the answers the browser held back: the recorded partner may wait for one.
+		m_boards.hold( false );
 
-		return m_client->run( ).play_chamber( map );
+		if( !m_practice.open_at( map ) )
+			return false;
+
+		// the browser's chambers are played in challenge mode.
+		m_practice.set_challenge( true );
+		return true;
+	}
+
+	// the browser holds the boards' answers while it lists times, but not under the Practice screen.
+	void MenusPart::hold_boards( bool hold ) {
+		m_boards.hold( hold && !m_practice.showing( ) );
 	}
 
 	// without a partner, the coop lobby hosts the chamber and starts the map.
-	bool MenusPart::host_in_lobby( const char* map, bool practice ) {
+	bool MenusPart::host_in_lobby( const char* map ) {
 		// is the lobby switched on?
 		if( !m_client->feature_active( feature_t::coop_lobby ) )
 			return false;
 
 		return_to_browser( );
 
-		// practice opens the lobby at once.
-		if( practice )
-			return practice_in_lobby( map );
-
-		// a run goes through the pre-run check first.
+		// it goes through the pre-run check first.
 		return start_checked( menus_callback< &MenusPart::open_lobby >, map );
-	}
-
-	bool MenusPart::practice_in_lobby( const char* map ) {
-		if( !m_client->coop( ).m_coop_lobby.open( map ) )
-			return false;
-
-		m_client->set_mode( run_mode_t::practice );
-		return true;
 	}
 
 	bool MenusPart::open_lobby( const char* map, const char* ) {
@@ -166,49 +162,6 @@ namespace p2sr {
 
 		m_client->run( ).m_timer.set_comparison( timer::comparison_t::board_run );
 		return true;
-	}
-
-	// whether this run's demo can be played with: it has to be here, and say which robot it is.
-	cm::partner_ready_t MenusPart::partner_ready( const char* map, std::int64_t demo ) {
-		robot_t robot{ };
-
-		switch( m_boards.demo_robot( map, demo, robot ) ) {
-		case boards::run_status_t::ready:
-			return cm::partner_ready_t::ready;
-
-		case boards::run_status_t::downloading:
-			return cm::partner_ready_t::waiting;
-
-		default:
-			return cm::partner_ready_t::failed;
-		}
-	}
-
-	// the run's player becomes the recorded partner, and you play the other robot.
-	bool MenusPart::practice_with_partner( const char* map, std::int64_t demo ) {
-		robot_t partner{ };
-
-		// the demo has to be here, and say which robot it plays.
-		if( m_boards.demo_robot( map, demo, partner ) != boards::run_status_t::ready )
-			return false;
-
-		// make their run the one you compare against.
-		if( !m_boards.compare_demo( map, demo ) )
-			return false;
-
-		m_client->run( ).m_timer.set_comparison( timer::comparison_t::board_run );
-
-		// you play the robot they didn't.
-		const bool blue = partner == robot_t::blue;
-		m_client->coop( ).m_recorded_partner.set_player_robot( blue ? robot_t::orange : robot_t::blue );
-
-		console_detail( "[p2sr] board: practice with the %s player of demo %lld on %s\n", blue ? "blue" : "orange",
-		                static_cast< long long >( demo ), map );
-
-		// the chamber was started from the browser, so come back to it.
-		return_to_browser( );
-
-		return m_client->coop( ).start_partner( map );
 	}
 
 	// -- the run-finished panel --

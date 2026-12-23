@@ -307,7 +307,7 @@ namespace p2sr::cm {
 	}
 
 	// a coop chamber never starts in single player: without a partner Play
-	// and Practice open the coop lobby on it, or say why they can't.
+	// opens the coop lobby on it, or says why it can't.
 	bool CmScreen::partner_missing( const cm_map_t& map ) const {
 		const cm_actions_t& actions = m_sources.m_actions;
 		return map.m_mode == cm_mode_t::coop && ( !actions.m_partner || !actions.m_partner( actions.m_context ) );
@@ -315,9 +315,9 @@ namespace p2sr::cm {
 
 	// the lobby starts the chamber once a partner is in and ready; the map
 	// itself never starts from here.
-	bool CmScreen::open_lobby( const cm_map_t& map, bool practice ) {
+	bool CmScreen::open_lobby( const cm_map_t& map ) {
 		const cm_actions_t& actions = m_sources.m_actions;
-		if( !actions.m_coop_lobby || !actions.m_coop_lobby( actions.m_context, map.m_file, practice ) ) {
+		if( !actions.m_coop_lobby || !actions.m_coop_lobby( actions.m_context, map.m_file ) ) {
 			notice( lobby_unavailable_text );
 			return false;
 		}
@@ -481,7 +481,7 @@ namespace p2sr::cm {
 
 		const cm_map_t& map = cm_maps[ m_selected ];
 		if( partner_missing( map ) )
-			return open_lobby( map, false );
+			return open_lobby( map );
 
 		if( !actions.m_play || !actions.m_play( actions.m_context, map.m_file ) ) {
 			notice( "The chamber couldn't start" );
@@ -494,20 +494,14 @@ namespace p2sr::cm {
 
 	bool CmScreen::practice( ) {
 		const cm_actions_t& actions = m_sources.m_actions;
-
 		if( m_selected < 0 )
 			return false;
 
-		const cm_map_t& map = cm_maps[ m_selected ];
-		if( partner_missing( map ) )
-			return open_lobby( map, true );
-
-		if( !actions.m_practice || !actions.m_practice( actions.m_context, map.m_file ) ) {
-			notice( "The chamber couldn't start in practice mode" );
+		if( !actions.m_practice || !actions.m_practice( actions.m_context, cm_maps[ m_selected ].m_file ) ) {
+			notice( "The Practice screen couldn't open" );
 			return false;
 		}
 
-		remember( map.m_file );
 		return true;
 	}
 

@@ -62,9 +62,9 @@ namespace p2sr::cm {
 		// the run badge in the corner: its text and level.
 		void set_badge( const run_mode::badge_t& badge );
 
-		// keyboard: Up and Down pick the chamber, Left and Right the chapter, Enter plays, P practises, W watches the
-		// PB demo, Escape goes back. the panel's keys (ChamberPanel::key) come first. While the search has focus only
-		// Up, Down, Enter and Escape act. key is RmlUi's key identifier; shift whether Shift is held.
+		// keyboard: Up and Down pick the chamber, Left and Right the chapter, Enter plays, P opens Practice, W watches
+		// the PB demo, Escape goes back. the panel's keys (ChamberPanel::key) come first. While the search has focus
+		// only Up, Down, Enter and Escape act. key is RmlUi's key identifier; shift whether Shift is held.
 		void key( std::int32_t key, bool shift = false );
 
 		void select_chapter( std::size_t chapter );
@@ -72,7 +72,7 @@ namespace p2sr::cm {
 		void search( const char* text );
 
 		// the selected chamber's actions. Play switches to Run mode first
-		// (m_run_mode); Practice to practice mode.
+		// (m_run_mode); Practice opens the Practice screen at it.
 		bool play( );
 		bool practice( );
 		bool watch( );
@@ -163,7 +163,7 @@ namespace p2sr::cm {
 		void remember( const char* map );
 		void remember_browsed( );
 		bool partner_missing( const cm_map_t& map ) const;
-		bool open_lobby( const cm_map_t& map, bool practice );
+		bool open_lobby( const cm_map_t& map );
 
 		board_source_t board( ) const noexcept {
 			return { m_sources.m_actions.m_board, m_sources.m_actions.m_context, m_sources.m_actions.m_board_history };

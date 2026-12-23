@@ -298,10 +298,8 @@ namespace p2sr::tests {
 
 		// what the coop finish screen asked for, and what the boards answer.
 		struct finish_coop_log_t {
-			finish_log_t        m_finish;
-			boards::Boards*     m_boards;
-			cm::partner_ready_t m_ready{ cm::partner_ready_t::ready };
-			std::uint32_t       m_revision{ 1 };
+			finish_log_t    m_finish;
+			boards::Boards* m_boards;
 		};
 
 		void finish_coop_panel( void* context, const char* map, boards::board_panel_t& panel ) {
@@ -309,7 +307,7 @@ namespace p2sr::tests {
 		}
 
 		std::uint32_t finish_coop_revision( void* context ) {
-			return static_cast< finish_coop_log_t* >( context )->m_revision;
+			return static_cast< finish_coop_log_t* >( context )->m_boards->revision( );
 		}
 
 		bool finish_coop_video( void* context, const char* map, std::int32_t row, std::int32_t runner ) {
@@ -319,99 +317,17 @@ namespace p2sr::tests {
 			return finish_action( &static_cast< finish_coop_log_t* >( context )->m_finish, asked.c_str( ) );
 		}
 
-		bool finish_coop_offered( void* ) {
-			return true;
-		}
-
-		cm::partner_ready_t finish_coop_ready( void* context, const char*, std::int64_t demo ) {
-			auto* log = static_cast< finish_coop_log_t* >( context );
-			finish_action( &log->m_finish, ( "ready? " + std::to_string( demo ) ).c_str( ) );
-
-			return log->m_ready;
-		}
-
-		bool finish_coop_practice( void* context, const char* map, std::int64_t demo ) {
-			return finish_action( &static_cast< finish_coop_log_t* >( context )->m_finish,
-			                      ( std::string( "practice " ) + map + " " + std::to_string( demo ) ).c_str( ) );
-		}
-
 		cm::cm_actions_t finish_coop_browser( finish_coop_log_t& log ) {
 			cm::cm_actions_t browser{ };
-			browser.m_context          = &log;
-			browser.m_board_panel      = finish_coop_panel;
-			browser.m_board_revision   = finish_coop_revision;
-			browser.m_watch_video      = finish_coop_video;
-			browser.m_partner_offered  = finish_coop_offered;
-			browser.m_partner_ready    = finish_coop_ready;
-			browser.m_practice_partner = finish_coop_practice;
+			browser.m_context        = &log;
+			browser.m_board_panel    = finish_coop_panel;
+			browser.m_board_revision = finish_coop_revision;
+			browser.m_watch_video    = finish_coop_video;
 
 			return browser;
 		}
 
-		// a coop board on the finish screen: each player's Video and
-		// each player's video passes that player; practice leaves the map first, and waits for the robot.
-		bool finish_coop_video_and_practice( cm::CmFinishScreen& screen, Events& events, finish_coop_log_t& log,
-		                                     const cm::finish_view_t& view, game_state_t& state ) {
-			const auto to_menu = [ & ] { pass_through_menu( events, state, "mp_coop_doors" ); };
-			screen.open( view, true );
-			screen.jump_board( true );
-			const auto& rows  = screen.board_rows( );
-			const auto& first = rows[ row_window_slot( 1, static_cast< std::int32_t >( cm::max_finish_board_rows ) ) ];
-			const bool  shown = screen.board_total( ) == 5 && first.m_coop && first.m_entry == 0 &&
-			                   !first.m_has_runner_video[ 0 ] && first.m_has_runner_video[ 1 ];
-
-			// each player's video, by the run's place on the board.
-			screen.video_board( 2, 1 );
-			screen.video_board( 2, 0 );
-			const bool videos = screen.showing( ) && log.m_finish.m_log == "video mp_coop_doors 1 1;";
-
-			// the orange player's practice leaves, then starts at the menu.
-			log.m_finish.m_log.clear( );
-			screen.practice_board( 3, 1 );
-			const bool left = !screen.showing( ) && log.m_finish.m_log == "ready? 603;leave;";
-			to_menu( );
-			const bool practised = log.m_finish.m_log == "ready? 603;leave;practice mp_coop_doors 603;";
-
-			return all_checks( "finish coop players", { shown, videos, left, practised } );
-		}
-
-		// a robot not yet known waits for the boards, and a coop guest has no practice.
-		bool finish_coop_waits_and_guests( cm::CmFinishScreen& screen, Events& events, finish_coop_log_t& log,
-		                                   cm::finish_input_t& input, cm::finish_view_t& view, game_state_t& state ) {
-			const auto frame   = [ & ] { step_frame( events, state ); };
-			const auto to_menu = [ & ] { pass_through_menu( events, state, "mp_coop_doors" ); };
-			// a robot not yet known: it stays, and goes once the boards answer.
-			log.m_finish.m_log.clear( );
-			log.m_ready = cm::partner_ready_t::waiting;
-			screen.open( view, true );
-			screen.jump_board( true );
-			screen.practice_board( 1, 0 );
-			const bool waiting = screen.showing( ) && screen.practice_waiting( ) == 501 &&
-			                     log.m_finish.m_log == "ready? 501;";
-			log.m_ready = cm::partner_ready_t::ready;
-			++log.m_revision;
-			frame( );
-			const bool learned = !screen.showing( ) && screen.practice_waiting( ) == 0 &&
-			                     log.m_finish.m_log == "ready? 501;ready? 501;leave;";
-			to_menu( );
-			const bool learned_started = log.m_finish.m_log ==
-			                             "ready? 501;ready? 501;leave;practice mp_coop_doors 501;";
-
-			// a coop guest has no practice.
-			log.m_finish.m_log.clear( );
-			input.m_coop_guest = true;
-			cm::build_finish( input, view );
-			screen.open( view, true );
-			screen.jump_board( true );
-			screen.practice_board( 1, 1 );
-			const bool guest = screen.showing( ) && log.m_finish.m_log.empty( );
-			screen.remove( );
-
-			return all_checks( "finish coop players", { waiting, learned, learned_started, guest } );
-		}
-
-		// Practice with this partner pass that player; practice leaves the
-		// map first, and waits while the client learns the player's robot.
+		// a coop board on the finish screen: each player's Video passes that player.
 		bool test_cm_finish_coop_players( ) {
 			cm_store_t store;
 
@@ -444,17 +360,21 @@ namespace p2sr::tests {
 			input.m_saved = true;
 			cm::finish_view_t view{ };
 			cm::build_finish( input, view );
-			game_state_t state{ };
-			copy_text( state.m_map, "mp_coop_doors" );
 
-			const bool practises = finish_coop_video_and_practice( screen, events, log, view, state );
-			const bool waits     = finish_coop_waits_and_guests( screen, events, log, input, view, state );
+			screen.open( view, true );
+			screen.jump_board( true );
+			const auto& rows  = screen.board_rows( );
+			const auto& first = rows[ row_window_slot( 1, static_cast< std::int32_t >( cm::max_finish_board_rows ) ) ];
+			const bool  shown = screen.board_total( ) == 5 && first.m_coop && first.m_entry == 0 &&
+			                   !first.m_has_runner_video[ 0 ] && first.m_has_runner_video[ 1 ];
+
+			// each player's video, by the run's place on the board.
+			screen.video_board( 2, 1 );
+			screen.video_board( 2, 0 );
+			const bool videos = screen.showing( ) && log.m_finish.m_log == "video mp_coop_doors 1 1;";
 			screen.remove( );
 
-			if( !( practises && waits ) )
-				std::printf( "  finish coop players log %s\n", log.m_finish.m_log.c_str( ) );
-
-			return practises && waits;
+			return all_checks( "finish coop players", { shown, videos } );
 		}
 
 		// the chapter's chambers with the one just run, and Enter loading another or restarting it.
