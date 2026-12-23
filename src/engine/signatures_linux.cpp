@@ -95,6 +95,38 @@ namespace p2sr::game {
 			signatures.client_state_last_command_ack       = 0x49e8;
 			signatures.client_state_server_tick            = 0xb8;
 
+			// an online guest: docs/re/savestates_online.md, "Linux". the lists and the sub-channels sit four
+			// bytes earlier than on Windows.
+			signatures.online_guest.m_counters                = 0x8;
+			signatures.online_guest.m_counter_bytes           = 0x18;
+			signatures.online_guest.m_stream_bits             = 0x2c;
+			signatures.online_guest.m_waiting_messages        = 0xc8;
+			signatures.online_guest.m_waiting_files           = 0xdc;
+			signatures.online_guest.m_received_messages       = 0x1ec;
+			signatures.online_guest.m_received_files          = 0x31c;
+			signatures.online_guest.m_sub_channels            = 0x344;
+			signatures.online_guest.m_sub_channel_size        = 0x1c;
+			signatures.online_guest.m_sub_channel_count       = 8;
+			signatures.online_guest.m_sub_channel_state       = 0x14;
+			signatures.online_guest.m_connect_time            = 0xa8;
+			signatures.online_guest.m_client_handler          = 0x4;
+			signatures.online_guest.m_client_channel          = 0xe0;
+			signatures.online_guest.m_client_confirmed_tick   = 0xe8;
+			signatures.online_guest.m_client_tables_tick      = 0xec;
+			signatures.online_guest.m_client_full_update_tick = 0x208;
+			signatures.online_guest_checks                    = {
+                "C7 43 08 01 00 00 00 83 C4 10 31 D2 C7 83 B0 00 00 00 10 27 00 00 8D 83 44 03 00 00 C7 83 08 42 00 00 00 00 96 43 C7 43 0C 00 00 00 00 C7 43 10 00 00 00 00 C7 43 14 00 00 00 00 C7 43 18 00 00 00 00 C7 43 1C 00 00 00 00",
+                "8B 4A 2C 85 C9 7E 08 C3 8D B4 26 00 00 00 00 8B 8A C8 00 00 00 85 C9 7F EE 8B 82 DC 00 00 00 85 C0 0F 9F C0 C3",
+                "69 C6 30 01 00 00 01 D8 8B B8 EC 01 00 00 85 FF 0F 84",
+                "8D 90 58 03 00 00 31 C0 8D 76 00 83 3A 01 74 ? 83 C0 01 83 C2 1C 83 F8 08 75 F0",
+                "F2 0F 10 05 ? ? ? ? 8B 44 24 10 F2 0F 5C 80 A8 00 00 00",
+                "8B 93 08 02 00 00 85 D2 7E ? 39 D6 0F 8F ? ? ? ? 83 FE FF 74 ? 39 D6 0F 8C ? ? ? ? C7 83 08 02 00 00 FF FF FF FF 89 B3 E8 00 00 00",
+                "8B 83 E0 00 00 00 83 EC 0C 8B 10 50 FF 92 F4 00 00 00 83 C4 10 84 C0 0F 84 ? ? ? ? C7 83 E8 00 00 00 FF FF FF FF",
+                "8B 54 24 04 8B 82 F0 00 00 00 39 82 E8 00 00 00 0F 4D 82 E8 00 00 00 39 82 EC 00 00 00 0F 4D 82 EC 00 00 00 C3",
+            };
+			signatures.acknowledged_framecount      = "56 53 83 EC 14 8B 5C 24 20 8B 74 24 24 39 B3 E8 00 00 00 74 ? A1";
+			signatures.acknowledged_framecount_slot = 51;
+
 			signatures.portal_placement          = "55 57 56 53 83 EC 34 8B 5C 24 48 8D 6C 24 1C 8D 83 54 05 00 00 89 44 24 08 55 50 E8 ? ? ? ? 8B 83 60 05 00 00 83 C4 10 8D 48 F8 83 F9 01";
 			signatures.portal_placement_prologue = 7;
 
