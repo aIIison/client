@@ -495,6 +495,9 @@ namespace p2sr {
 		const float frame_time = m_frame ? std::chrono::duration< float >( now - m_last_frame ).count( ) : 0.0f;
 		m_last_frame           = now;
 
+		// what other threads printed since the last frame.
+		console_flush( );
+
 		if( m_engine_client ) {
 			const bool connected = m_engine_client->IsConnected( );
 			const bool in_game   = connected && m_engine_client->IsInGame( );
