@@ -28,7 +28,7 @@ namespace p2sr::sandbox {
 		m_options.add_bind( "c", custom_actions::action_bind( crouch ).c_str( ) );
 
 		// a Settings row's key, for Your keys.
-		m_options.add_bind( "g", "p2sr_setting_toggle fullgame_chapter_splits" );
+		m_options.add_bind( "g", "p2sr_toggle fullgame_chapter_splits" );
 
 		return added && install_page( );
 	}
@@ -148,23 +148,23 @@ namespace p2sr::sandbox {
 		constexpr const char* binds[][ 2 ]{
 		    { "w", "+forward" },
 		    { "CTRL", "+duck" },
-		    { "SHIFT", "+p2sr_setting_on slow_walk" },
+		    { "SHIFT", "+p2sr_hold slow_walk" },
 		    { "ALT", "" },
 		    { "TAB", "+remote_view; +mouse_menu_taunt" },
 		    { "q", "+mouse_menu" },
 		    { "t", "+voicerecord" },
 		    { "f", "+mouse_menu_taunt" },
 		    { "g", "" },
-		    { "z", "p2sr_viewsnap next" },
-		    { "x", "p2sr_viewsnap reset" },
+		    { "z", "p2sr_snap next" },
+		    { "x", "p2sr_snap reset" },
 		    { "c", "" },
-		    { "b", "p2sr_practice timescale" },
+		    { "b", "p2sr_timescale" },
 		    { "F7", "p2sr_trigger edit" },
 		    { "F8", "p2sr_trigger zone" },
-		    { "F9", "p2sr_practice load_bookmark" },
+		    { "F9", "p2sr_goto" },
 		    { "MOUSE3", "+zoom" },
 		    { "MOUSE4", "+remote_view" },
-		    { "MOUSE5", "p2sr_practice load_savestate" },
+		    { "MOUSE5", "p2sr_load" },
 		};
 
 		game_options::GameOptionsScreen& page = m_options.screen( );

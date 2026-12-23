@@ -519,7 +519,7 @@ foreach ($run in $runs) {
             ''
         }
         [IO.File]::WriteAllText($script, @"
-+p2sr_setting_on console_details
++p2sr_hold console_details
 p2sr_wait 30
 engine_no_focus_sleep 0
 fps_max 0

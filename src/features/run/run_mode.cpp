@@ -599,10 +599,9 @@ namespace p2sr::run_mode {
 	// game's shutdown; after remove( ) it does nothing.
 	void RunMode::connect( ) {
 		EngineBridge& engine = *m_sources.m_engine;
-		if( !engine.add_command( "p2sr_mode",
-		                         "Switch between run and practice mode: p2sr_mode run|practice. Without an argument, "
-		                         "print the mode and the run badge.",
-		                         &ModeCommand ) )
+		if( !engine.add_word_command( "p2sr_mode",
+		                              "Print the mode and the run badge, or switch between run and practice mode",
+		                              "run|practice", &ModeCommand ) )
 			m_problem = "run mode: the console couldn't be reached; p2sr_mode is missing";
 
 		// the game's two settings and its plugins.

@@ -4,6 +4,7 @@
 #include "callback.h"
 #include "find_or_add.h"
 #include "files.h"
+#include "game_options/old_keys.h"
 #include "json.h"
 #include "settings/settings_keys.h"
 #include "text.h"
@@ -97,6 +98,12 @@ namespace p2sr::custom_actions {
 				const bool known = parse_kind( json::text( each, "kind" ), step.m_kind );
 				step.m_row       = json::text( each, "row" );
 				step.m_value     = json::text( each, "value" );
+
+				// a command from before may have another name now.
+				if( step.m_kind == step_kind_t::game_action )
+					step.m_row = game_options::current_command( step.m_row );
+				else if( step.m_kind == step_kind_t::key_remap )
+					step.m_value = game_options::current_command( step.m_value );
 
 				if( known && !step.m_row.empty( ) && step_fits( action, step ) )
 					action.m_steps.push_back( step );

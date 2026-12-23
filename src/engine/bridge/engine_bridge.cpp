@@ -357,9 +357,25 @@ namespace p2sr {
 		return released;
 	}
 
-	bool EngineBridge::add_command( const char* name, const char* help,
-	                                ConsoleCommandRegistry::callback_fn_t callback ) {
-		return !m_hooks_removed && m_commands.add( name, help, callback );
+	bool EngineBridge::add_command( const char* name, const char* help, ConsoleCommandRegistry::callback_fn_t callback,
+	                                ConsoleCommandRegistry::completion_fn_t completion, int flags ) {
+		return !m_hooks_removed && m_commands.add( name, help, callback, completion, flags );
+	}
+
+	bool EngineBridge::add_word_command( const char* name, const char* help, const char* words,
+	                                     ConsoleCommandRegistry::callback_fn_t callback ) {
+		return !m_hooks_removed && m_commands.add_with_words( name, help, words, callback, &CompleteWords );
+	}
+
+	bool EngineBridge::add_old_command( const char* name, const char* help,
+	                                    ConsoleCommandRegistry::callback_fn_t callback ) {
+		return add_command( name, help, callback, nullptr, cvar_flag_hidden );
+	}
+
+	int P2SR_CDECL EngineBridge::CompleteWords( const char* line, CompletionLines::lines_t lines ) {
+		const EngineBridge* bridge = active( );
+
+		return bridge ? bridge->m_commands.complete_words( line, lines ) : 0;
 	}
 
 	const ConVar* EngineBridge::find_variable( const char* name ) const {
@@ -813,6 +829,14 @@ namespace p2sr {
 			state.m_partner.m_buttons_seen = state.m_partner.m_buttons | m_buttons_seen[ 1 - local ];
 
 		m_buttons_seen[ 0 ] = m_buttons_seen[ 1 ] = 0;
+	}
+
+	namespace {
+		// the frame stages Source calls first in every frame and around the frame's rendering (cdll_int.h,
+		// ClientFrameStage_t).
+		constexpr int frame_start{ 0 };
+		constexpr int frame_render_start{ 5 };
+		constexpr int frame_render_end{ 6 };
 	}
 
 	void EngineBridge::on_stage( int stage ) {

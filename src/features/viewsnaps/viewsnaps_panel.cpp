@@ -608,9 +608,9 @@ namespace p2sr::viewsnaps {
 		if( m_sources.m_binding && code != settings::key_none )
 			binding = m_sources.m_binding( m_sources.m_context, code );
 
-		if( settings::bind_has( binding, "p2sr_viewsnap edit" ) )
+		if( settings::bind_has( binding, "p2sr_snap edit" ) )
 			close( );
-		else if( settings::bind_has( binding, "p2sr_viewsnap record" ) )
+		else if( settings::bind_has( binding, "p2sr_snap record" ) )
 			record( );
 	}
 }

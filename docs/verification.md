@@ -548,7 +548,7 @@ asked.
 |---|---|---|---|---|---|
 | `savestates` | R-cmd (`sar_teleport` banned) | moves the player | `tests/game/run_mode.cfg`; stamp test: "1 off" | off in Run mode | practice |
 | `teleports` | R-cmd (`sar_teleport` banned) | moves the player | as above | off in Run mode | practice |
-| `noclip` | R-cmd | changes movement | as above | off in Run mode | practice |
+| `noclip` | R-cmd | changes movement | as above; `tests/game/console_binds.cfg` with cheats on | off in Run mode, the game's own command too | practice |
 | `timescale` | R-misc (tickrate) | changes game speed | as above | off in Run mode | practice |
 | `trigger_view` | R-hud (`sar_hud_trace` and similar banned) | shows hidden triggers | as above | off in Run mode | practice |
 | `segment_loops` | R-script | automated setup | as above | off in Run mode | practice |

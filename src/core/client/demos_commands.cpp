@@ -247,11 +247,10 @@ namespace p2sr {
 		    "Print the crosshair and portal indicator settings a demo records, with each picture's file and BLAKE3.",
 		    &demo_settings_command );
 
-		engine.add_command(
-		    "p2sr_playback",
-		    "Use the demo playback controls: p2sr_playback pause|seek <ticks>|seek_to <tick>|step|restart|speed "
-		    "<0-4>|side|hide|bar|previous|next|demo <index>|maps|stop|esc|enter|state.",
-		    &playback_command );
+		engine.add_word_command( "p2sr_playback", "Use the demo playback controls",
+		                         "pause|seek <ticks>|seek_to <tick>|step|restart|speed <0-4>|side|hide|bar|previous|"
+		                         "next|demo <index>|maps|stop|esc|enter|state",
+		                         &playback_command );
 
 		engine.add_command( "p2sr_cm_watch_latest",
 		                    "Watch the newest recorded demo through the challenge mode browser's watch flow.",

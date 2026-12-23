@@ -13,7 +13,8 @@
 		are split the same way (input_before, input_marked, input_after; the
 		caret before the marked part when input_caret_first), and focus is 0
 		while keys go to the input line, 1 while they go to the filter.
-		suggestions complete the first word typed and hang below the bar.
+		suggestions complete the last command of the line, its arguments or a
+		bind's key, and hang below the bar.
 		The keys, the typed text and the wheel come in through the body's
 		events; a press and a drag on a line, the input line or the filter
 		select (ev.text_offset is where in its text the mouse is, from the

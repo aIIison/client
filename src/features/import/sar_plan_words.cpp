@@ -376,11 +376,11 @@ namespace p2sr::sar_import {
 		}
 
 		case srconfigs_word_t::viewsnap_next:
-			return replaced( "p2sr_viewsnap next", "Arm next snap" );
+			return replaced( "p2sr_snap next", "Arm next snap" );
 		case srconfigs_word_t::viewsnap_prev:
-			return replaced( "p2sr_viewsnap prev", "Previous snap" );
+			return replaced( "p2sr_snap prev", "Previous snap" );
 		case srconfigs_word_t::viewsnap_reset:
-			return replaced( "p2sr_viewsnap reset", "Reset mouse" );
+			return replaced( "p2sr_snap reset", "Reset mouse" );
 
 		case srconfigs_word_t::do_reset:
 			return replaced( "p2sr_restart", "Restart" );

@@ -169,7 +169,7 @@ too: a script that needs a log after it turns it on again.
 
 The client's status lines and traces (a feature's "the panel was kept hidden", the loading
 lines, the recorded partner's waits) print only while Settings > General > Show client details
-is on (#1036). A script that reads them starts with `+p2sr_setting_on console_details`, which
+is on (#1036). A script that reads them starts with `+p2sr_hold console_details`, which
 holds the row on for the run without saving it; errors and command answers always print.
 
 **Dragging in a screen and recording without slowing the game (#574).** Two test-mode-only

@@ -423,17 +423,13 @@ namespace p2sr {
 		engine.add_command( "p2sr_menu", "Print the main menu's Continue card and recent PBs.", &menu_command );
 
 		// the pause menu and the console.
-		engine.add_command( "p2sr_pause",
-		                    "Show the pause menu's state, or choose an entry of the open one: p2sr_pause "
-		                    "[resume|restart|settings|exit|quit|hud_layout|mode|chamber <map>].",
-		                    &pause_command );
+		engine.add_word_command( "p2sr_pause", "Show the pause menu's state, or choose an entry of the open one",
+		                         "resume|restart|settings|exit|quit|hud_layout|mode|chamber <map>", &pause_command );
 
-		engine.add_command(
-		    "p2sr_console",
-		    "Show the client's console's state, or act on it: p2sr_console [open|close|type <text>|submit|filter "
-		    "<text>|select <row> <offset> <row> <offset>|select_input <from> "
-		    "<to>|up|down|tab|shift_tab|select_all|copy|cut|paste <text>].",
-		    &console_command );
+		engine.add_word_command( "p2sr_console", "Show the client's console's state, or act on it",
+		                         "open|close|type <text>|submit|filter <text>|select <row> <offset> <row> <offset>|"
+		                         "select_input <from> <to>|up|down|tab|shift_tab|select_all|copy|cut|paste <text>",
+		                         &console_command );
 
 		// the rest only for a scripted check.
 		if( !m_client->test_mode( ) )

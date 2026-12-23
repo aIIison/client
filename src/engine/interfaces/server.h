@@ -303,6 +303,9 @@ namespace p2sr::sdk {
 	inline constexpr std::uint32_t entity_flag_on_ground{ 1u << 0 };
 	inline constexpr std::uint32_t entity_flag_ducking{ 1u << 1 };
 
+	// MOVETYPE_NOCLIP (const.h).
+	inline constexpr std::int64_t move_type_noclip{ 8 };
+
 	// ServerGameDLL005: the server's per-tick entry point.
 	class IServerGameDLL final : public Interface {
 	public:

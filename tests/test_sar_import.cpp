@@ -463,10 +463,9 @@ namespace p2sr::tests {
 			// the scroll wheel jumps; use-swap's toggle sends both wheel keys to Use.
 			const action_plan_t* useswap = action_of( plan, "Use-swap" );
 			const bool binds = ok && bound( plan, "MWHEELUP", "+jump" ) && bound( plan, "MWHEELDOWN", "+jump" ) &&
-			                   bound( plan, "F", "p2sr_setting_toggle fullbright" ) &&
-			                   bound( plan, "G", "+p2sr_action 7" ) &&
-			                   bound( plan, "B", "p2sr_setting_toggle feature_dialogue_mute" ) &&
-			                   bound( plan, "R", "p2sr_restart" ) && bound( plan, "Z", "+p2sr_setting_on slow_walk" ) &&
+			                   bound( plan, "F", "p2sr_toggle fullbright" ) && bound( plan, "G", "+p2sr_action 7" ) &&
+			                   bound( plan, "B", "p2sr_toggle feature_dialogue_mute" ) &&
+			                   bound( plan, "R", "p2sr_restart" ) && bound( plan, "Z", "+p2sr_hold slow_walk" ) &&
 			                   bound( plan, "X", "+p2sr_action 7" ) && !bind_of( plan, "W" ) && useswap &&
 			                   useswap->m_action.m_mode == custom_actions::mode_t::toggle &&
 			                   useswap->m_action.m_steps.size( ) == 1 &&
@@ -482,8 +481,8 @@ namespace p2sr::tests {
 			    changed( plan, "slow_walk_speed", "50" ) && changed( plan, "fullbright_brightness", "0.1" ) &&
 			    changed( plan, "viewsnap_divider", "400" ) &&
 			    changed( plan, "viewsnap_route_sp_a3_crazy_box", "viewsnap_crazy_box=hard" ) &&
-			    bound( plan, "V", "p2sr_viewsnap next" ) && bound( plan, "N", "p2sr_viewsnap prev" ) &&
-			    bound( plan, "M", "p2sr_viewsnap reset" ) && skipped( plan, "viewsnap_enable_on_load" ) &&
+			    bound( plan, "V", "p2sr_snap next" ) && bound( plan, "N", "p2sr_snap prev" ) &&
+			    bound( plan, "M", "p2sr_snap reset" ) && skipped( plan, "viewsnap_enable_on_load" ) &&
 			    !skipped( plan, "viewsnap_next" ) && plan.m_settings.size( ) == 6 &&
 			    skipped( plan, "srconfigs' own setup" ) && plan.m_triggers.empty( ) && plan.m_places.empty( );
 
@@ -493,7 +492,7 @@ namespace p2sr::tests {
 			std::string        error;
 
 			const bool undo = ok && apply_plan( plan, bench->targets( ), result, error ) &&
-			                  bench->binds[ settings::key_named( "V" ) ] == "p2sr_viewsnap next" &&
+			                  bench->binds[ settings::key_named( "V" ) ] == "p2sr_snap next" &&
 			                  bench->config.saved( divider ) == 400.0 && undo_import( bench->targets( ), error ) &&
 			                  bench->binds[ settings::key_named( "V" ) ] == "viewsnap_next" &&
 			                  bench->config.saved( divider ) == 500.0;
@@ -542,14 +541,14 @@ namespace p2sr::tests {
 			const plan_t         plan                  = bench->plan( "srconfigs" );
 			const bind_change_t* held                  = bind_of( plan, "Z" );
 			const bind_change_t* switched              = bind_of( plan, "C" );
-			const bool           srconfigs             = ok && bound( plan, "Z", "+p2sr_setting_on slow_walk" ) &&
-			                       bound( plan, "C", "+p2sr_setting_on slow_walk" ) &&
+			const bool           srconfigs             = ok && bound( plan, "Z", "+p2sr_hold slow_walk" ) &&
+			                       bound( plan, "C", "+p2sr_hold slow_walk" ) &&
 			                       held->m_what == "Slow walk \xC2\xB7 On while held" &&
 			                       switched->m_what.find( "no switch" ) != std::string::npos &&
 			                       changed( plan, "slow_walk_speed", "50" ) && !setting_of( plan, "slow_walk" );
 
 			const plan_t game  = bench->plan( "game" );
-			const bool   alias = bound( game, "K", "+p2sr_setting_on slow_walk" ) &&
+			const bool   alias = bound( game, "K", "+p2sr_hold slow_walk" ) &&
 			                   bind_of( game, "K" )->m_what.find( "no switch" ) != std::string::npos;
 
 			const bool result = srconfigs && alias;
@@ -670,8 +669,8 @@ namespace p2sr::tests {
 
 			// the binds, and the one custom action.
 			const action_plan_t* crouch = action_of( plan, "Duck" );
-			const bool           binds  = ok && bound( plan, "F", "p2sr_setting_toggle fullbright" ) &&
-			                   bound( plan, "SHIFT", "+p2sr_setting_on slow_walk" ) &&
+			const bool           binds  = ok && bound( plan, "F", "p2sr_toggle fullbright" ) &&
+			                   bound( plan, "SHIFT", "+p2sr_hold slow_walk" ) &&
 			                   bound( plan, "V", "p2sr_setting_switch cl_fov 90 110" ) &&
 			                   bound( plan, "MWHEELUP", "+jump" ) && bound( plan, "MWHEELDOWN", "+jump" ) &&
 			                   own_key( plan, "C" ) && !bind_of( plan, "E" ) && !bind_of( plan, "Q" ) &&
@@ -882,7 +881,7 @@ namespace p2sr::tests {
 
 			// applied: the binds, a setting, the action and the trigger file are there.
 			std::string text;
-			ok = ok && bench->binds[ settings::key_named( "F" ) ] == "p2sr_setting_toggle fullbright" &&
+			ok = ok && bench->binds[ settings::key_named( "F" ) ] == "p2sr_toggle fullbright" &&
 			     bench->binds[ settings::key_wheel_up ] == "+jump" &&
 			     bench->config.saved( bench->config.find( "feature_prevent_ehm" ) ) == 1.0 &&
 			     bench->actions.actions( ).size( ) == actions_before + 1 && read_file( trigger_file, text ) &&
@@ -956,7 +955,7 @@ namespace p2sr::tests {
 			bench->binds[ v ] = "echo mine";
 			const bool kept   = ok && state.m_undo && state.m_time > 0 && filed > 1 && state.m_keep.size( ) == filed &&
 			                  keep_binds( state.m_keep, bench->targets( ) ) == 1 &&
-			                  bench->binds[ f ] == "p2sr_setting_toggle fullbright" && bench->binds[ v ] == "echo mine";
+			                  bench->binds[ f ] == "p2sr_toggle fullbright" && bench->binds[ v ] == "echo mine";
 
 			bench->binds[ f ]           = bind_of( plan, "F" )->m_before;
 			const bool           undone = undo_import( bench->targets( ), error );

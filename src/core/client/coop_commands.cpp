@@ -432,17 +432,13 @@ namespace p2sr {
 		                    "Solo Co-op: hand the controls to the other robot of a splitscreen coop game.",
 		                    &switch_robot_command );
 
-		engine.add_command(
-		    "p2sr_chat",
-		    "Show the client's chat's state, or act on it: p2sr_chat [open|open_team|close|type <text>|key "
-		    "<text>|submit|select <row> <offset> <row> <offset>|select_input <from> <to>|select_all|copy|cut|paste "
-		    "<text>].",
-		    &chat_command );
+		engine.add_word_command( "p2sr_chat", "Show the client's chat's state, or act on it",
+		                         "open|open_team|close|type <text>|key <text>|submit|select <row> <offset> <row> "
+		                         "<offset>|select_input <from> <to>|select_all|copy|cut|paste <text>",
+		                         &chat_command );
 
-		engine.add_command(
-		    "p2sr_coop_lobby",
-		    "Show the coop lobby's state, or act on it: p2sr_coop_lobby [open [map]|close|leave|start].",
-		    &coop_lobby_command );
+		engine.add_word_command( "p2sr_coop_lobby", "Show the coop lobby's state, or act on it",
+		                         "open [map]|close|leave|start", &coop_lobby_command );
 
 		engine.add_command( "p2sr_coop_swap_host",
 		                    "Coop: press Swap host (the swap starts once both players pressed it; again to withdraw).",

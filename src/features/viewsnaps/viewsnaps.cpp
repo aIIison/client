@@ -502,7 +502,7 @@ namespace p2sr::viewsnaps {
 		show( );
 	}
 
-	// -- p2sr_viewsnap --
+	// -- p2sr_snap --
 
 	void Viewsnaps::command( int count, const char* const* arguments, print_fn_t print, void* context ) {
 		const char* what = count > 1 ? arguments[ 1 ] : "status";

@@ -29,22 +29,22 @@ namespace p2sr::console {
 	}
 
 	void Console::build_suggestions( ) {
-		const char*            typed     = m_cycling ? m_cycle_prefix.c_str( ) : m_input.text( );
+		const char*            typed     = typed_line( );
 		const std::size_t      first     = m_cycling ? m_first_shown : 0;
 		const bool             arguments = argument_list( typed );
 		const command_entry_t* matches[ suggestion_capacity ]{ };
 		std::size_t            count{ };
 
-		// the game's lines for the command's arguments, or the names that match.
+		// what can follow the command, or the names that match.
 		if( arguments ) {
 			for( std::size_t index = first; index < m_arguments.size( ) && count < suggestion_capacity; ++index )
 				matches[ count++ ] = &m_arguments[ index ];
 		}
 		else {
-			count = m_completions.match( typed, matches, suggestion_capacity, first );
+			count = m_completions.match( typed_name( typed ), matches, suggestion_capacity, first );
 		}
 
-		// a row for each; the game's lines are whole, without a value or help.
+		// a row for each; the game's lines are whole, without a value.
 		for( std::size_t index = 0; index < count; ++index ) {
 			suggestion_t&          suggestion = m_suggestions[ index ];
 			const command_entry_t& entry      = *matches[ index ];

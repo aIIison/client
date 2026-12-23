@@ -131,7 +131,7 @@ namespace p2sr::sandbox {
 		    { "MWHEELDOWN", "+jump" },
 		    { "MWHEELUP", "+jump" },
 		    { "SHIFT", "+duck" },
-		    { "ALT", "+p2sr_setting_on slow_walk" },
+		    { "ALT", "+p2sr_hold slow_walk" },
 		    { "e", "+use" },
 		    { "MOUSE1", "+attack" },
 		    { "MOUSE2", "+attack2" },
@@ -142,9 +142,9 @@ namespace p2sr::sandbox {
 		    { "F5", "jpeg" },
 		    { "`", "toggleconsole" },
 		    { "r", "p2sr_restart" },
-		    { "F6", "p2sr_practice save_bookmark" },
-		    { "F7", "p2sr_practice load_bookmark" },
-		    { "v", "p2sr_practice noclip" },
+		    { "F6", "p2sr_mark" },
+		    { "F7", "p2sr_goto" },
+		    { "v", "noclip" },
 		};
 
 		// the sample's own first.

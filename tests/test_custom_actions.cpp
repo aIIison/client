@@ -314,6 +314,17 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// a stored command from before it was renamed is read by the name it has now.
+		bool test_renamed_commands( ) {
+			std::vector< action_t > parsed;
+			const bool              read = parse_actions(
+                R"([{ "id": 4, "name": "x", "mode": "press", "steps": [ { "kind": "game_action", "row": "p2sr_practice noclip" }, { "kind": "key_remap", "row": "MWHEELUP", "value": "+jump" } ] }])",
+                parsed );
+
+			return read && parsed.size( ) == 1 && parsed[ 0 ].m_steps.size( ) == 2 &&
+			       parsed[ 0 ].m_steps[ 0 ].m_row == "noclip" && parsed[ 0 ].m_steps[ 1 ].m_value == "+jump";
+		}
+
 		// a list the old setting held moves to the file once, and the setting
 		// goes; the next start reads the file and changes nothing.
 		bool test_migration( ) {
@@ -922,6 +933,7 @@ namespace p2sr::tests {
 		    { "custom actions bind command", &test_bind_command },
 		    { "custom actions storage", &test_storage },
 		    { "custom actions migration", &test_migration },
+		    { "custom actions renamed commands", test_renamed_commands },
 		    { "custom actions press toggle hold", &test_modes },
 		    { "custom actions one game action", &test_one_game_action },
 		    { "custom actions rows rules", &test_rows_rules },

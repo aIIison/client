@@ -115,6 +115,11 @@ namespace p2sr {
 		return true;
 	}
 
+	namespace {
+		// what paint_at says where there is no gel; the gels are numbered below it.
+		constexpr std::int32_t no_gel{ 4 };
+	}
+
 	std::int32_t EngineBridge::most_painted( ) const noexcept {
 		std::int32_t counts[ no_gel ]{ };
 

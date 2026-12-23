@@ -172,10 +172,19 @@ namespace p2sr {
 		// robot key hands the controls over. the number of buttons let go of.
 		std::size_t release_buttons( );
 
-		// a console command of a feature, kept in the bridge's own registry so it goes with the
-		// bridge's commands at the game's shutdown. game thread, once the bridge reached the console
-		// (from the first frame event on); false before that or when the console is out of reach.
-		bool add_command( const char* name, const char* help, ConsoleCommandRegistry::callback_fn_t callback );
+		// a console command of a feature, gone with the bridge's own at the game's shutdown. completion gives the lines
+		// both consoles offer after its name (CompletionLines); flags are cvar_flag_*. game thread, from the first
+		// frame event on; false before that or when the console is out of reach.
+		bool add_command( const char* name, const char* help, ConsoleCommandRegistry::callback_fn_t callback,
+		                  ConsoleCommandRegistry::completion_fn_t completion = nullptr, int flags = 0 );
+
+		// one that is followed by one of words, "next|prev|zone [name]": its help, a sentence without its period, ends
+		// in them, and both consoles complete them.
+		bool add_word_command( const char* name, const char* help, const char* words,
+		                       ConsoleCommandRegistry::callback_fn_t callback );
+
+		// a command's name from before it was renamed: it still runs, and the consoles don't list it.
+		bool add_old_command( const char* name, const char* help, ConsoleCommandRegistry::callback_fn_t callback );
 
 		// an engine console variable to read; null when the console or the
 		// variable isn't there. game thread, from the first frame event on.
@@ -575,12 +584,6 @@ namespace p2sr {
 		// the game tick the running recording's first tick is.
 		std::int32_t recording_first_tick( ) const noexcept;
 
-		// the frame stages Source calls first in every frame and around the
-		// frame's rendering (cdll_int.h, ClientFrameStage_t).
-		static constexpr int frame_start{ 0 };
-		static constexpr int frame_render_start{ 5 };
-		static constexpr int frame_render_end{ 6 };
-
 		static EngineBridge* m_instance;
 
 		// the hooked functions' originals. they outlive remove( ): when another tool hooked on top of ours, our
@@ -633,6 +636,10 @@ namespace p2sr {
 		static bool P2SR_THISCALL_HOOK CrosshairShouldDraw( void* self P2SR_EDX );
 
 		static void P2SR_CDECL StatusCommand( const sdk::CCommand& command );
+
+		// the completion of every command add_word_command added.
+		static int P2SR_CDECL CompleteWords( const char* line, CompletionLines::lines_t lines );
+
 		static void P2SR_CDECL TraceCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL ChallengeModeCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL CoopHelloCommand( const sdk::CCommand& command );
@@ -942,10 +949,8 @@ namespace p2sr {
 		mutable gun_fields_t         m_gun_fields;
 		mutable entity_field_cache_t m_entity_fields;  // server_entity_field's
 
-		// what paint_at says where there is no gel; the gels are numbered below it.
-		static constexpr std::int32_t no_gel{ 4 };
-
-		// the gel with the most texels in m_paint_colors, as the player's movement picks it; no_gel without one.
+		// the gel with the most texels in m_paint_colors, as the player's movement picks it; no_gel
+		// (bridge_entities.cpp) without one.
 		std::int32_t most_painted( ) const noexcept;
 
 		// paint_at's texels: the engine grows it, and it is kept so a query

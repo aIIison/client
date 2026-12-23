@@ -1,7 +1,9 @@
 #include "console_commands.h"
 
 #include "os.h"
+#include "text.h"
 
+#include <cstdint>
 #include <cstring>
 
 namespace p2sr {
@@ -14,6 +16,71 @@ namespace p2sr {
 	    : ConCommandBase{ command_name, command_help, command_flags }, m_fnCommandCallback{ command_callback },
 	      m_callback_flags{ new_callback } {
 	}
+
+	// -- completion --
+
+	CompletionLines::CompletionLines( const char* line, lines_t lines ) : m_lines{ lines } {
+		const std::string text  = line ? line : "";
+		const std::size_t start = text.find_first_not_of( ' ' );
+		if( start == std::string::npos )
+			return;
+
+		// the command's name, and what is typed after it.
+		const std::size_t end = text.find( ' ', start );
+		m_command             = text.substr( start, end - start );
+
+		const std::size_t typed = text.find_first_not_of( ' ', end );
+		if( typed != std::string::npos )
+			m_typed = text.substr( typed );
+	}
+
+	void CompletionLines::offer( const std::string& word ) {
+		if( word.empty( ) || m_count >= ConCommand::completion_max_items )
+			return;
+
+		// does it start with what is typed?
+		if( !starts_without_case( word.c_str( ), m_typed.c_str( ) ) )
+			return;
+
+		// a line cut short would name something else.
+		const std::string line = m_command + " " + word;
+		if( line.size( ) >= ConCommand::completion_item_length )
+			return;
+
+		copy_text( m_lines[ m_count++ ], line );
+	}
+
+	void CompletionLines::offer_choices( const char* words ) {
+		std::string  word;
+		std::int32_t depth{ };       // inside < > or [ ], where a | parts no choices
+		bool         word_ended{ };  // the rest of the choice is its arguments
+
+		for( const char* at = words; *at; ++at ) {
+			// the next choice.
+			if( *at == '|' && depth == 0 ) {
+				offer( word );
+				word.clear( );
+				word_ended = false;
+
+				continue;
+			}
+
+			if( *at == '<' || *at == '[' )
+				++depth;
+
+			// only the first word is offered, and none the player makes up.
+			word_ended = word_ended || *at == ' ' || depth > 0;
+			if( !word_ended )
+				word += *at;
+
+			if( *at == '>' || *at == ']' )
+				--depth;
+		}
+
+		offer( word );
+	}
+
+	// -- the client's commands --
 
 	bool ConsoleCommandRegistry::connect( sdk::ICvar* cvar ) {
 		if( m_cvar )
@@ -51,6 +118,28 @@ namespace p2sr {
 		m_commands.push_back( std::move( command ) );
 
 		return true;
+	}
+
+	bool ConsoleCommandRegistry::add_with_words( const char* name, const char* help, const char* words,
+	                                             callback_fn_t callback, completion_fn_t completion ) {
+		// the engine keeps the pointer to the help.
+		const std::string usage = std::string{ help } + ": " + name + " " + words + ".";
+		if( !add( name, keep_text( usage ), callback, completion ) )
+			return false;
+
+		m_words.push_back( { name, words } );
+		return true;
+	}
+
+	int ConsoleCommandRegistry::complete_words( const char* line, CompletionLines::lines_t lines ) const {
+		CompletionLines offered{ line, lines };
+
+		for( const command_words_t& command : m_words ) {
+			if( offered.command( ) == command.m_name )
+				offered.offer_choices( command.m_words );
+		}
+
+		return offered.count( );
 	}
 
 	bool ConsoleCommandRegistry::remove( const char* name ) {
@@ -115,6 +204,7 @@ namespace p2sr {
 		}
 
 		m_commands.clear( );
+		m_words.clear( );
 		m_command_vmt = nullptr;
 		m_cvar        = nullptr;
 	}
