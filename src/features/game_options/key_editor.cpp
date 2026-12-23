@@ -406,7 +406,11 @@ namespace p2sr::game_options {
 	}
 
 	bool KeyEditor::set_action_mode( std::uint32_t action, custom_actions::mode_t mode ) {
-		const custom_actions::action_t& found = *actions( ).find( action );
+		const custom_actions::action_t* const edited = actions( ).find( action );
+		if( !edited )
+			return false;
+
+		const custom_actions::action_t& found = *edited;
 
 		const bool command = found.m_steps.size( ) == 1 &&
 		                     found.m_steps[ 0 ].m_kind == custom_actions::step_kind_t::game_action;

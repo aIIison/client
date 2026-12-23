@@ -104,6 +104,9 @@ namespace p2sr::game_options {
 	}
 
 	void KeyMapScreen::select_command( const char* command ) {
+		// a filter could hide it.
+		set_filter( static_cast< std::int32_t >( map_filter_t::all ) );
+
 		for( std::size_t index = 0; index < m_actions.size( ); ++index ) {
 			const map_action_t& action = m_actions[ index ];
 			if( action.m_command != command )

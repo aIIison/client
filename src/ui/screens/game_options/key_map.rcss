@@ -1,5 +1,6 @@
 /* the key map on Keys & mouse (key_map.rml): the picture of the keyboard and the mouse, the chosen key's panel and
-   everything a key can do. the picture's boxes are in percent, so it fits any width. */
+   everything a key can do. the picture fits the screen, not the Interface scale: its boxes are in percent, and a key's
+   text follows the screen's width. */
 .key-map-page,
 .key-map {
 	display: flex;
@@ -61,8 +62,7 @@
 .board {
 	position: relative;
 	flex-shrink: 0;
-	height: 416dp;
-	max-height: 40vh;
+	height: 38.5vh;
 }
 
 .map-key {
@@ -73,6 +73,7 @@
 	background-color: #15171B;
 	drag: none;
 	text-align: left;
+	font-size: 0.625vw;
 	transition: opacity display background-color border-color 0.12s quadratic-out;
 }
 
@@ -108,12 +109,11 @@
 
 .key-label {
 	position: absolute;
-	top: 5dp;
-	left: 6dp;
-	right: 2dp;
-	line-height: 17dp;
+	top: 0.4em;
+	left: 0.35em;
+	right: 0em;
+	line-height: 1.4em;
 	font-family: "JetBrains Mono";
-	font-size: 12dp;
 	font-weight: 500;
 	color: #868C96;
 	transition: color 0.12s quadratic-out;
@@ -141,15 +141,19 @@
 
 .key-job {
 	position: absolute;
-	left: 6dp;
-	right: 2dp;
-	bottom: 6dp;
+	left: 0.35em;
+	right: 0em;
+	bottom: 0.5em;
 	overflow: hidden;
-	line-height: 14dp;
-	font-size: 12dp;
+	line-height: 1.17em;
 	font-weight: 500;
 	color: #ECEDEF;
 	transition: color 0.12s quadratic-out;
+}
+
+.left-button .key-job,
+.right-button .key-job {
+	right: 0.4em;
 }
 
 .map-key.faded .key-job {
@@ -183,14 +187,14 @@
 
 .key-tag {
 	position: absolute;
-	top: 4dp;
-	right: 4dp;
-	height: 15dp;
-	line-height: 15dp;
-	padding: 0dp 4dp;
+	top: 0.35em;
+	right: 0.35em;
+	height: 1.35em;
+	line-height: 1.35em;
+	padding: 0em 0.35em;
 	border-radius: 3dp;
 	background-color: #5B9DFF2E;
-	font-size: 11dp;
+	font-size: 0.92em;
 	font-weight: 700;
 	color: #78AFFF;
 }
@@ -559,27 +563,41 @@
 	color: #868C96;
 }
 
-/* small screens: the small text is larger there, as on the other pages. the keys are smaller, so theirs moves closer
-   together instead. */
-@media (max-height: 860px) {
+/* on a wide screen the page keeps its width, so the keys follow the height. */
+@media (min-aspect-ratio: 2/1) {
+	.map-key {
+		font-size: 1.11vh;
+	}
+}
+
+/* narrow screens: the keys' text is larger for its key there, and closer together. */
+@media (max-width: 1500px) {
+	.map-key {
+		font-size: 0.75vw;
+	}
+
 	.key-label {
-		top: 2dp;
-		left: 4dp;
-		line-height: 15dp;
-		letter-spacing: -0.4dp;
+		top: 0.15em;
+		line-height: 1.25em;
+		letter-spacing: -0.035em;
 	}
 
 	.key-job {
-		left: 4dp;
-		right: 0dp;
-		bottom: 5dp;
-		line-height: 13dp;
-		letter-spacing: -0.4dp;
+		bottom: 0.4em;
+		line-height: 1.1em;
+		letter-spacing: -0.035em;
 	}
 
 	.key-tag {
-		top: 2dp;
-		right: 2dp;
+		top: 0.15em;
+		right: 0.15em;
+	}
+}
+
+/* small screens: the small text is larger there, as on the other pages. */
+@media (max-height: 860px) {
+	.board {
+		height: 40vh;
 	}
 
 	.map-legend {

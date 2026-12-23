@@ -451,6 +451,8 @@ namespace p2sr::game_options {
 			return !m_owners.m_show_action || m_owners.m_show_action( m_owners.m_context, item );
 		}
 
+		// the custom actions may have changed on their own section since.
+		m_model.relist( );
 		m_settings->set_subsection( m_handle, section, item, true );
 
 		// on the picture, the key, or the first one that does what the row does.

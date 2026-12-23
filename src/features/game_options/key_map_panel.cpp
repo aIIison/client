@@ -161,8 +161,10 @@ namespace p2sr::game_options {
 		// one command lasts while its key is down, or is over at once.
 		const std::string* command = &job.m_command;
 
-		if( job.m_source == key_source_t::action )
-			command = single_command( *m_model.custom_actions( )->find( job.m_action ) );
+		if( job.m_source == key_source_t::action ) {
+			const custom_actions::action_t* const action = m_model.custom_actions( )->find( job.m_action );
+			command                                      = action ? single_command( *action ) : nullptr;
+		}
 
 		return command && held_command( *command ) ? static_cast< std::int32_t >( mode_t::hold ) : -1;
 	}

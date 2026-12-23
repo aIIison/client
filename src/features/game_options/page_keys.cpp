@@ -166,6 +166,10 @@ namespace p2sr::game_options {
 
 	// a section's first row; the custom actions have none.
 	void GameOptionsScreen::focus_section( std::int32_t section ) {
+		// the custom actions may have changed on their own section since.
+		if( section == key_section )
+			m_model.relist( );
+
 		const std::size_t count = *m_model.row_count( );
 		m_highlight             = -1;
 		m_settings->highlight_page_row( invalid_setting );

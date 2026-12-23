@@ -1,5 +1,6 @@
 #include "config.h"
 #include "config_file.h"
+#include "custom_actions/custom_actions.h"
 #include "files.h"
 #include "game_options/game_options_model.h"
 #include "game_options/game_options_screen.h"
@@ -276,6 +277,37 @@ namespace p2sr::tests {
 			return keys && mouse && stepped && back;
 		}
 
+		// an action deleted on its own section is gone from the key it had when the key map shows again.
+		bool test_deleted_action( ) {
+			game_pages_t                  pages;
+			custom_actions::CustomActions actions;
+			game_options::sources_t       sources = pages.m_game.sources( );
+			sources.m_actions                     = &actions;
+
+			// an action with a key of its own in coop.
+			const std::uint32_t action = actions.add( "Mine" );
+			actions.set_condition( action, settings::only_in::coop );
+			actions.add_key( action, settings::key_named( "k" ) );
+
+			GameOptionsScreen& screen = pages.m_screen;
+			if( !pages.m_settings.install( ) || !screen.install( sources, pages.m_ui, pages.m_settings ) ||
+			    !screen.open( ) )
+				return false;
+
+			screen.key_map( ).select_key( settings::key_named( "k" ) );
+			const bool there = screen.key_map( ).job_count( ) == 1;
+
+			// deleted while the custom actions show, then back to the keys.
+			screen.select_section( GameOptionsScreen::first_settings_section );
+			actions.erase( action );
+			screen.select_section( 0 );
+
+			const bool gone = screen.key_map( ).job_count( ) == 0;
+			screen.remove( );
+
+			return there && gone;
+		}
+
 		// a row menu's entry by its label; max_items for none.
 		std::size_t menu_item( const settings::RowMenu& menu, const char* label ) {
 			for( std::size_t index = 0; index < menu.count( ); ++index ) {
@@ -546,6 +578,7 @@ namespace p2sr::tests {
 		constexpr test_t tests[]{
 		    { "game options keyboard", test_keyboard },
 		    { "game options keys page focus", test_keys_page_focus },
+		    { "game options deleted custom action", test_deleted_action },
 		    { "game options client rows on video", test_client_rows },
 		    { "game options in settings search", test_settings_search },
 		};
