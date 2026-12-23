@@ -1,5 +1,6 @@
 #include "config.h"
 #include "files.h"
+#include "find_or_add.h"
 #include "triggers.h"
 
 #include <algorithm>
@@ -128,12 +129,11 @@ namespace p2sr::triggers {
 	}
 
 	bool base_updates_enabled( Config& config ) {
-		setting_id_t updates = config.find( update_setting );
-		if( updates == invalid_setting )
-			updates = config.add( { update_setting, "client", "Triggers", "Update the community trigger sets",
-			                        "Once a day, download newer split triggers from p2sr/portal2-mtriggers; your own "
-			                        "sets in triggers/user are never changed.",
-			                        setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
+		const setting_id_t updates =
+		    find_or_add( config, { update_setting, "client", "Triggers", "Update the community trigger sets",
+		                           "Once a day, download newer split triggers from p2sr/portal2-mtriggers; your own "
+		                           "sets in triggers/user are never changed.",
+		                           setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
 		return updates == invalid_setting || config.toggle( updates );
 	}
 

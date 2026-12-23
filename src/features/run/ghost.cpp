@@ -335,7 +335,7 @@ namespace p2sr::ghost {
 
 		// the timer's listener ran first: it holds this attempt's time and
 		// still the PB from before it. an attempt that doesn't count (practice
-		// mode, or not legal at some point: #326) is never a PB. one that
+		// mode, or not legal at some point) is never a PB. one that
 		// beats the client's own PB keeps the file in step; it races as the
 		// ghost while the ghost races the PB, unless the player's board run,
 		// still faster, is the ghost. the WR or a chosen run stays.

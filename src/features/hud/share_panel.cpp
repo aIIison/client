@@ -4,6 +4,7 @@
 #include "screen_input.h"
 #include "shell.h"
 #include "text.h"
+#include "ui_bind.h"
 
 #include <cstring>
 #include <filesystem>
@@ -49,43 +50,38 @@ namespace p2sr::share {
 		if( !m_sources.m_show_folder )
 			m_sources.m_show_folder = show_os;
 
-		Ui&              ui    = *sources.m_ui;
-		const ui_model_t model = sources.m_model;
 		const ui_field_t file_fields[]{
 		    { "index", ui_value_t::integer, offsetof( file_row_t, m_index ), 0 },
 		    { "name", ui_value_t::text, offsetof( file_row_t, m_name ), sizeof( file_row_t::m_name ) },
 		};
-		bool bound =
-		    ui.bind_integer( model, "share_mode", &m_mode ) &&
-		    ui.bind_text( model, "share_name", m_name, sizeof( m_name ) ) &&
-		    ui.bind_text( model, "share_summary", m_summary, sizeof( m_summary ) ) &&
-		    ui.bind_text( model, "share_note", m_note, sizeof( m_note ) ) &&
-		    ui.bind_toggle( model, "share_failed", &m_failed ) && ui.bind_toggle( model, "share_ready", &m_ready ) &&
-		    ui.bind_list( model, "share_files", file_fields, sizeof( file_fields ) / sizeof( file_fields[ 0 ] ),
-		                  m_files.data( ), sizeof( file_row_t ), &m_file_count );
+		model_binder_t bind{ *sources.m_ui, sources.m_model, this };
+		bind.value( "share_mode", m_mode );
+		bind.value( "share_name", m_name );
+		bind.value( "share_summary", m_summary );
+		bind.value( "share_note", m_note );
+		bind.value( "share_failed", m_failed );
+		bind.value( "share_ready", m_ready );
+		bind.list( "share_files", file_fields, m_files.data( ), m_file_count );
 
-		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
-			bound = bound && ui.bind_event( model, name, callback, this );
-		};
 		// share('verb'): one event, so each button names what it does and
 		// the UI's sounds hear share('close') as going back (ui/ui_sounds.h).
-		event( "share", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "share", []( void* context, const char* const* arguments, std::size_t count ) {
 			static_cast< SharePanel* >( context )->act( count > 0 ? arguments[ 0 ] : "" );
 		} );
-		event( "share_rename", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "share_rename", []( void* context, const char* const* arguments, std::size_t count ) {
 			static_cast< SharePanel* >( context )->set_name( count > 0 ? arguments[ 0 ] : "" );
 		} );
-		event( "share_file", []( void* context, const char* const* arguments, std::size_t count ) {
+		bind.event( "share_file", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::size_t index{ };
 			if( index_of( arguments, count, index ) )
 				static_cast< SharePanel* >( context )->open_file( index );
 		} );
 
-		m_bound = bound;
-		if( !bound )
+		m_bound = bind.m_bound;
+		if( !m_bound )
 			m_sources = { };
 
-		return bound;
+		return m_bound;
 	}
 
 	void SharePanel::unbind( ) {

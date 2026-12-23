@@ -1,5 +1,7 @@
 #include "run/restart.h"
 
+#include "find_or_add.h"
+
 #include <cmath>
 #include <cstdio>
 
@@ -74,22 +76,19 @@ namespace p2sr::restart {
 		    !sources.m_run )
 			return false;
 
-		m_sources        = sources;
-		Config& config   = *sources.m_config;
-		m_margin_setting = config.find( margin_setting );
-		if( m_margin_setting == invalid_setting ) {
-			setting_info_t margin{ };
-			margin.m_name        = margin_setting;
-			margin.m_owner       = "client";
-			margin.m_section     = "Challenge mode";
-			margin.m_label       = "Auto-restart margin";
-			margin.m_description = "With auto-restart on, restart once you are this many seconds behind your PB.";
-			margin.m_type        = setting_type_t::decimal;
-			margin.m_default     = default_margin_seconds;
-			margin.m_minimum     = 0.0;
-			margin.m_maximum     = 60.0;
-			m_margin_setting     = config.add( margin );
-		}
+		m_sources             = sources;
+		Config&        config = *sources.m_config;
+		setting_info_t margin{ };
+		margin.m_name        = margin_setting;
+		margin.m_owner       = "client";
+		margin.m_section     = "Challenge mode";
+		margin.m_label       = "Auto-restart margin";
+		margin.m_description = "With auto-restart on, restart once you are this many seconds behind your PB.";
+		margin.m_type        = setting_type_t::decimal;
+		margin.m_default     = default_margin_seconds;
+		margin.m_minimum     = 0.0;
+		margin.m_maximum     = 60.0;
+		m_margin_setting     = find_or_add( config, margin );
 
 		Events&    events = *sources.m_events;
 		const bool ok     = m_margin_setting != invalid_setting &&

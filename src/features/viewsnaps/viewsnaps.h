@@ -258,7 +258,6 @@ namespace p2sr::viewsnaps {
 		}
 
 	private:
-		setting_id_t                find_or_add( const setting_info_t& info );
 		bool                        run( const std::string& command ) const;
 		float                       cvar( const char* name, float fallback ) const;
 		std::string                 cvar_text( const char* name, float fallback ) const;

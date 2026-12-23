@@ -38,11 +38,12 @@
 // maps. Shapes are built only when an option, the scale or the
 // portals change: per frame it reads the scale and, with the quickhud on,
 // the portal gun, and while both rows are off it does nothing but one
-// branch. The portal indicator can be hidden altogether (#953, its style
+// branch. The portal indicator can be hidden altogether (its style
 // hidden_choice), only while Custom portal indicator is on: nothing of it is
 // drawn, the stock brackets are hidden too, and the portal gun isn't read.
-// With the row off the stock brackets show whatever the style says. The settings before #1415 are folded into
-// these once, at install (crosshair_migration.h).
+// With the row off the stock brackets show whatever the style says. The
+// settings before the one compact set are folded into these once, at install
+// (crosshair_migration.h).
 // In split screen (Solo Co-op) everything is per view: each
 // robot's view draws its own crosshair and portal indicator, shapes or
 // pictures, centred in that view, from its own robot's portal gun and its
@@ -52,7 +53,7 @@
 // serves both views. Outside split screen one set, as before, with no view
 // read. Game thread.
 namespace p2sr::crosshair {
-	// the options' settings (#1415: one compact set, in the layout's groups).
+	// the options' settings (one compact set, in the layout's groups).
 	// The style is a shape's id (crosshair_styles) or picture_prefix and a
 	// picture's name; the portal indicator's style a shape's, hidden_choice,
 	// or set_prefix and a picture set's name. Colours are #RRGGBB or
@@ -87,7 +88,7 @@ namespace p2sr::crosshair {
 	// many pixels across, as the stock crosshair is.
 	inline constexpr const char* pixels_row{ "feature_crosshair_pixels" };
 
-	// the settings before #1415 and #1484, kept hidden only to be folded into
+	// the settings before the one compact set, kept hidden only to be folded into
 	// the ones above (crosshair_migration.h), and the version that folding is
 	// at. The size mode's choice that scaled, and the row that was a window
 	// height.
@@ -289,10 +290,21 @@ namespace p2sr::crosshair {
 			std::vector< std::uint8_t > m_pixels;  // straight RGBA, for the preview
 		};
 
-		setting_id_t add_setting( const setting_info_t& info );
-		void         read_options( );
-		void         build( );
-		void         build_preview( );
+		// the steps of a frame while a row is on or shapes are shown.
+		void follow( const game_state_t& state );
+		void follow_game_draws( bool in_level, bool paused );
+		void follow_views( );
+		void follow_guns( );
+		void hide( );
+
+		// the views to follow: both robots' in split screen, else the one.
+		std::size_t slot_count( ) const noexcept {
+			return m_split ? split_slots : 1;
+		}
+
+		void read_options( );
+		void build( );
+		void build_preview( );
 
 		// the folder listed again into the choices; true when a list changed.
 		bool        scan( );

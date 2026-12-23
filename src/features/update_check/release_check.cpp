@@ -246,7 +246,7 @@ namespace p2sr::update_check {
 			problem = "the client's folder isn't known";
 			return false;
 		}
-		// releases from before #1028 have no signature: announced, never installed.
+		// the oldest releases have no signature: announced, never installed.
 		if( release.m_signature_url.empty( ) ) {
 			problem = "it isn't signed";
 			return false;

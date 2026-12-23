@@ -101,7 +101,7 @@ namespace p2sr::loading {
 		BootScreen& operator=( const BootScreen& ) = delete;
 
 		// opens the screen at once: the UI shows it at its first frame. a
-		// caption (a restart's, #1226) shows above the mark; null for none.
+		// caption (a restart's) shows above the mark; null for none.
 		bool install( const sources_t& sources, const char* caption = nullptr );
 		void remove( );
 
