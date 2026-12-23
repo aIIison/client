@@ -46,12 +46,9 @@ namespace p2sr {
 			m_bound = m_bound && m_ui.bind_event( m_model, name, callback, m_context );
 		}
 
-		// an event that calls a method of the context with the event's arguments,
-		// in their order, each as the method takes it: a std::int32_t, a
-		// std::size_t (not negative) or a float, without which the method isn't
-		// called; a const char* ("" when missing), a bool (false when missing) or a
-		// std::optional< std::size_t > (empty when missing). a double, last, is a
-		// control's steps (argument_steps: three arguments).
+		// an event that calls a method of the context with its arguments, in order, as the method takes them.
+		// it isn't called without its numbers; a const char*, a bool and an optional place may be missing. a
+		// double, last, is a control's steps (argument_steps).
 		template < auto Method >
 		void event( const char* name ) {
 			event( name, &run< Method > );

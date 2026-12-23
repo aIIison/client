@@ -138,13 +138,15 @@ namespace p2sr::modpacks {
 			return vpks;
 		}
 
+		// by path, a path's spellings by their own name.
+		bool loose_before( const loose_file_t& left, const loose_file_t& right ) {
+			const int order = left.m_state.m_path.compare( right.m_state.m_path );
+			return order != 0 ? order < 0 : left.m_source < right.m_source;
+		}
+
 		// one file per path: a second spelling of a path (Linux tells case apart) loses.
 		void sort_loose( std::vector< loose_file_t >& files ) {
-			const auto by_path = []( const loose_file_t& left, const loose_file_t& right ) {
-				const int order = left.m_state.m_path.compare( right.m_state.m_path );
-				return order != 0 ? order < 0 : left.m_source < right.m_source;
-			};
-			std::sort( files.begin( ), files.end( ), by_path );
+			std::sort( files.begin( ), files.end( ), loose_before );
 
 			const auto same_path = []( const loose_file_t& left, const loose_file_t& right ) {
 				return left.m_state.m_path == right.m_state.m_path;
@@ -374,15 +376,18 @@ namespace p2sr::modpacks {
 			return ( scan.m_cache / fs::u8path( pack + "_" + std::to_string( number ) ) ).generic_u8string( );
 		}
 
+		// a copy the client made of the same VPK, unchanged.
+		bool same_copy( const mount_t& mounted, const mount_t& mount ) {
+			const bool source = mounted.m_source == mount.m_source && mounted.m_stamp == mount.m_stamp;
+			return mounted.m_built && source && mounted.m_pack == mount.m_pack;
+		}
+
 		// a modpack's own VPK is mounted from a copy in the cache: the file system keeps it open, so the
 		// modpack's may change while the game runs. an unchanged VPK's copy is used again. false, with
 		// error set and nothing left behind, when a file can't be copied.
 		bool copy_pack_vpk( scan_t& scan, const pack_vpk_t& vpk, mount_t& mount, std::string& error ) {
 			const std::vector< mount_t >& mounted = scan.m_job.m_mounted;
-			const auto                    same    = [ &mount ]( const mount_t& other ) {
-                const bool source = other.m_source == mount.m_source && other.m_stamp == mount.m_stamp;
-                return other.m_built && source && other.m_pack == mount.m_pack;
-			};
+			const auto same = [ &mount ]( const mount_t& other ) { return same_copy( other, mount ); };
 
 			const auto copied = std::find_if( mounted.begin( ), mounted.end( ), same );
 			if( copied != mounted.end( ) ) {
@@ -608,14 +613,19 @@ namespace p2sr::modpacks {
 	// -- the scan --
 
 	namespace {
+		// the VPK the client built of a modpack's loose files, or of its loose sounds (streams).
+		bool built_loose( const mount_t& mount, const std::string& pack, bool streams ) {
+			const bool loose = mount.m_built && mount.m_source.empty( ) && mount.m_streams == streams;
+			return loose && mount.m_pack == pack;
+		}
+
 		// the VPK the client builds from one modpack's loose files, its materials and models or its sounds
 		// (streams); the one mounted now when they are unchanged.
 		mount_t loose_mount( scan_t& scan, const fs::path& folder, const std::vector< loose_file_t >& files,
 		                     bool streams, pack_info_t& info ) {
 			const std::vector< mount_t >& mounted = scan.m_job.m_mounted;
 			const auto                    same    = [ & ]( const mount_t& mount ) {
-                const bool loose = mount.m_built && mount.m_source.empty( ) && mount.m_streams == streams;
-                return loose && mount.m_pack == info.m_name && same_files( mount.m_files, files );
+                return built_loose( mount, info.m_name, streams ) && same_files( mount.m_files, files );
 			};
 
 			// a VPK built from the same files is used again.

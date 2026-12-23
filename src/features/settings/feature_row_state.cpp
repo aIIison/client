@@ -266,8 +266,10 @@ namespace p2sr::settings {
 	std::uint32_t FeatureSettings::row_menu( void* context, setting_id_t setting, char* tag, std::size_t size ) {
 		const auto&                      self       = *static_cast< const FeatureSettings* >( context );
 		const std::vector< exception_t > exceptions = self.places( setting );
-		const std::string                shown      = exceptions.empty( ) ? std::string{ }
-		                                                                  : places_tag( exceptions, *self.m_config->info( setting ) );
+
+		std::string shown;
+		if( !exceptions.empty( ) )
+			shown = places_tag( exceptions, *self.m_config->info( setting ) );
 		copy_text( tag, size, shown );
 
 		return self.offers( setting );
