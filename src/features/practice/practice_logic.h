@@ -167,7 +167,7 @@ namespace p2sr::practice {
 		// values from before the first change only.
 		void remember( std::int32_t cheats, float timescale ) noexcept;
 
-		// noclip was switched on or off by the tools.
+		// noclip is on, and has to go off.
 		void set_noclip( bool on ) noexcept {
 			m_noclip = on;
 		}

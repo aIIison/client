@@ -93,8 +93,13 @@ namespace p2sr::console {
 		if( index >= m_suggestion_count )
 			return;
 
-		const std::string name{ m_suggestions[ index ].m_name };
-		set_input( ( name + ' ' ).c_str( ) );
+		std::string line;
+		{
+			const std::lock_guard lock{ m_mutex };
+			line = completed_line( typed_line( ), m_suggestions[ index ].m_name );
+		}
+
+		set_input( line.c_str( ) );
 	}
 
 	void Console::action( const char* action ) {
@@ -463,8 +468,8 @@ namespace p2sr::console {
 	// -- suggestions and history --
 
 	// Tab: the next of all the matches (Shift+Tab the one before) goes into the line. after a command's name and a
-	// space, the matches are the lines the game's own completion offers, once the frame has them. the list stays the
-	// one for what was typed until something else is.
+	// space, the matches are what the command's own completion offers, or a bind's keys, once the frame has them. the
+	// list stays the one for what was typed until something else is.
 	void Console::cycle( bool back ) {
 		if( !m_cycling ) {
 			m_cycle_prefix = m_input.text( );
@@ -475,8 +480,9 @@ namespace p2sr::console {
 
 		// how many matches are there?
 		const char*       prefix    = m_cycle_prefix.c_str( );
-		const bool        arguments = typing_arguments( prefix );
-		const std::size_t total     = arguments ? argument_count( prefix ) : m_completions.total( prefix );
+		const char*       name      = typed_name( prefix );
+		const bool        arguments = completing( prefix ).m_kind != completes_t::command;
+		const std::size_t total     = arguments ? argument_count( prefix ) : m_completions.total( name );
 
 		if( total == 0 ) {
 			m_cycling = false;
@@ -487,21 +493,20 @@ namespace p2sr::console {
 		m_selected    = cycle_index( m_selected, total, back );
 		m_first_shown = shown_first( m_first_shown, m_selected, suggestion_capacity );
 
-		const auto chosen = static_cast< std::size_t >( m_selected );
-		if( arguments ) {
-			m_input.set( m_arguments[ chosen ].m_name.c_str( ) );
-		}
-		else {
-			const command_entry_t* match[ 1 ]{ };
-			if( m_completions.match( prefix, match, 1, chosen ) == 0 ) {
-				m_cycling = false;
-				return;
-			}
+		const auto             chosen = static_cast< std::size_t >( m_selected );
+		const command_entry_t* match[ 1 ]{ };
 
-			const std::string line = match[ 0 ]->m_name + ' ';
-			m_input.set( line.c_str( ) );
+		if( arguments )
+			match[ 0 ] = &m_arguments[ chosen ];
+		else
+			m_completions.match( name, match, 1, chosen );
+
+		if( !match[ 0 ] ) {
+			m_cycling = false;
+			return;
 		}
 
+		m_input.set( completed_line( prefix, match[ 0 ]->m_name ).c_str( ) );
 		m_history.reset( );
 		++m_state_revision;
 	}
@@ -520,12 +525,12 @@ namespace p2sr::console {
 		if( m_history.browsing( ) )
 			return false;
 
-		const char* typed = m_cycling ? m_cycle_prefix.c_str( ) : m_input.text( );
+		const char* typed = typed_line( );
 		if( argument_list( typed ) )
 			return true;
 
 		const command_entry_t* match[ 1 ]{ };
-		return m_completions.match( typed, match, 1 ) > 0;
+		return m_completions.match( typed_name( typed ), match, 1 ) > 0;
 	}
 
 	// Up and Down: the history, the line typed so far kept as a draft.

@@ -513,39 +513,71 @@ namespace p2sr::console {
 		m_completions.finish( );
 	}
 
-	// the game's completion of what's typed after a command's name, asked only when that text changes:
-	// the game's function may look through its files.
+	// the completions of what's typed after a command's name, asked only when that text changes: the game's function
+	// may look through its files.
 	void Console::refresh_arguments( ) {
 		// what is typed now?
 		std::string wanted;
 		{
 			const std::lock_guard lock{ m_mutex };
-			const char*           typed = m_cycling ? m_cycle_prefix.c_str( ) : m_input.text( );
-
-			// no arguments: forget the ones there were.
-			if( !typing_arguments( typed ) ) {
-				forget_arguments( );
-				return;
-			}
+			const char*           typed = typed_line( );
 
 			// known already.
 			if( m_arguments_known && m_arguments_for == typed )
 				return;
+
+			// no arguments: forget the ones there were.
+			if( completing( typed ).m_kind == completes_t::command ) {
+				forget_arguments( );
+				return;
+			}
 
 			wanted = typed;
 		}
 
 		// ask the game, without the lock.
 		std::vector< command_entry_t > found;
-		if( m_sources.m_arguments ) {
-			m_sources.m_arguments( m_sources.m_context, wanted.c_str( ), &add_argument, &found );
-		}
+		find_arguments( wanted.c_str( ), found );
 
 		const std::lock_guard lock{ m_mutex };
 		m_arguments.swap( found );
 		m_arguments_for   = wanted;
 		m_arguments_known = true;
 		++m_state_revision;
+	}
+
+	void Console::find_arguments( const char* typed, std::vector< command_entry_t >& found ) const {
+		const completing_t part = completing( typed );
+		const char*        text = typed + part.m_start;
+
+		if( part.m_kind != completes_t::arguments )
+			find_keys( text, part.m_kind == completes_t::bound_key, found );
+		else if( m_sources.m_arguments )
+			m_sources.m_arguments( m_sources.m_context, text, &add_argument, &found );
+	}
+
+	// the keys that match what is typed, each with what it does now.
+	void Console::find_keys( const char* typed, bool bound_only, std::vector< command_entry_t >& found ) const {
+		Completions keys;
+
+		for( std::int32_t code = 1; code <= settings::key_last; ++code ) {
+			const char* name  = settings::engine_key_name( code );
+			const char* bound = m_sources.m_binding ? m_sources.m_binding( m_sources.m_context, code ) : nullptr;
+			const bool  works = bound && bound[ 0 ];
+
+			if( works || !bound_only )
+				keys.add( name, works ? bound : "nothing", 0 );
+		}
+
+		keys.finish( );
+
+		// a key may be typed in quotes.
+		const char*            wanted = typed[ 0 ] == '"' ? typed + 1 : typed;
+		const command_entry_t* matches[ settings::key_last ]{ };
+		const std::size_t      count = keys.match( wanted, matches, std::size( matches ) );
+
+		for( std::size_t index = 0; index < count; ++index )
+			found.push_back( *matches[ index ] );
 	}
 
 	void Console::forget_arguments( ) {

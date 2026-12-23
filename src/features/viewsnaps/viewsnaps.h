@@ -44,7 +44,7 @@ namespace p2sr::viewsnaps {
 
 	inline constexpr std::uint32_t default_divider{ 500 };
 
-	// p2sr_viewsnap divide's most reads (pairs of raw counts) in one command.
+	// p2sr_snap divide's most reads (pairs of raw counts) in one command.
 	inline constexpr std::size_t most_divide_reads{ 16 };
 
 	// the feature's settings, in the Viewsnaps section, as install adds
@@ -108,7 +108,7 @@ namespace p2sr::viewsnaps {
 
 		// reads of raw counts (x and y each) through one copy of the live
 		// divider, carry and all, in order: the game counts it would hand out
-		// at each. null: none (p2sr_viewsnap divide).
+		// at each. null: none (p2sr_snap divide).
 		bool ( *m_divide )( void* context, const std::int32_t* raw, std::size_t reads, std::int32_t* game ){ };
 
 		// the hint changed; may be null.
@@ -137,7 +137,7 @@ namespace p2sr::viewsnaps {
 		// the binds: next, prev, reset or record. false for an unknown action.
 		bool action( const char* name );
 
-		// p2sr_viewsnap, for the game test: status, arm <step>, or divide <raw x> <raw y> [...], which
+		// p2sr_snap, for the game test: status, arm <step>, or divide <raw x> <raw y> [...], which
 		// says what the live divider makes of these raw reads and where the armed step's view ends up.
 		void command( int count, const char* const* arguments, print_fn_t print, void* context );
 
@@ -316,7 +316,7 @@ namespace p2sr::viewsnaps {
 		void         keep_start( float pitch, float yaw );
 		std::int32_t record_target( std::vector< snap_route_t >& set ) const;
 
-		// p2sr_viewsnap's answers.
+		// p2sr_snap's answers.
 		void divide_command( int count, const char* const* arguments, print_fn_t print, void* context ) const;
 		void print_status( print_fn_t print, void* context ) const;
 
@@ -355,7 +355,7 @@ namespace p2sr::viewsnaps {
 		snap_values_t   m_values{ };
 		axis_dividers_t m_dividers{ };
 		bool            m_load_armed{ };  // this load armed it, and its level start hasn't come
-		bool            m_from_load{ };   // a map load armed it (p2sr_viewsnap status)
+		bool            m_from_load{ };   // a map load armed it (p2sr_snap status)
 		hint_view_t     m_view;
 
 		own_mouse_t m_own;  // the mouse as it was before the snap

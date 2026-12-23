@@ -26,6 +26,43 @@ namespace p2sr {
 			return g_client.settings( ).m_feature_settings.section_lock( id );
 		}
 
+		// -- what both consoles complete --
+
+		// the name of every setting that is of the first type, or the second.
+		int offer_settings( const char* line, CompletionLines::lines_t lines, setting_type_t first,
+		                    setting_type_t second ) {
+			const Config&   config = g_client.config( );
+			CompletionLines offered{ line, lines };
+
+			for( setting_id_t setting = 0; setting < config.count( ); ++setting ) {
+				const setting_info_t& info  = *config.info( setting );
+				const bool            typed = info.m_type == first || info.m_type == second;
+
+				// what the client keeps for itself has no row.
+				if( typed && info.m_store == setting_store_t::settings )
+					offered.offer( info.m_name );
+			}
+
+			return offered.count( );
+		}
+
+		int P2SR_CDECL complete_toggles( const char* line, CompletionLines::lines_t lines ) {
+			return offer_settings( line, lines, setting_type_t::toggle, setting_type_t::toggle );
+		}
+
+		int P2SR_CDECL complete_numbers( const char* line, CompletionLines::lines_t lines ) {
+			return offer_settings( line, lines, setting_type_t::integer, setting_type_t::decimal );
+		}
+
+		int P2SR_CDECL complete_features( const char* line, CompletionLines::lines_t lines ) {
+			CompletionLines offered{ line, lines };
+
+			for( const feature_info_t& feature : feature_table )
+				offered.offer( feature.m_name );
+
+			return offered.count( );
+		}
+
 		// -- features and options --
 
 		void P2SR_CDECL feature_command( const sdk::CCommand& command ) {
@@ -61,7 +98,7 @@ namespace p2sr {
 
 		// -- what a row's binds run --
 
-		// p2sr_setting_toggle <setting>.
+		// p2sr_toggle <setting>.
 		void P2SR_CDECL setting_toggle_command( const sdk::CCommand& command ) {
 			const char* setting = command.Arg( 1 );
 
@@ -118,7 +155,7 @@ namespace p2sr {
 				console_print( "[p2sr] %s: %s isn't a number that can change now\n", name, setting );
 		}
 
-		// +p2sr_setting_on or _off <setting> holds a row while its key is down; the engine runs the '-'
+		// +p2sr_hold or +p2sr_setting_off <setting> holds a row while its key is down; the engine runs the '-'
 		// command with the same setting when the key goes up.
 		void P2SR_CDECL hold_setting_command( const sdk::CCommand& command ) {
 			settings::FeatureSettings& rows = g_client.settings( ).m_feature_settings;
@@ -145,7 +182,7 @@ namespace p2sr {
 			}
 
 			// hold it on or off, or let go.
-			const bool       on     = std::strcmp( name + 1, settings::hold_on_command + 1 ) == 0;
+			const bool       on     = std::strcmp( name + 1, settings::hold_off_command + 1 ) != 0;
 			settings::hold_t hold   = settings::hold_t::none;
 			const char*      answer = "let go";
 
@@ -330,32 +367,30 @@ namespace p2sr {
 
 		// features and options.
 		engine.add_command( "p2sr_feature", "List features, or read or set one: p2sr_feature [name] [value].",
-		                    &feature_command );
+		                    &feature_command, &complete_features );
 
-		engine.add_command( settings::MenuSounds::enabled_command, "Menu sounds on or off: p2sr_menu_sounds [0|1].",
-		                    &menu_sounds_command );
+		engine.add_word_command( settings::MenuSounds::enabled_command, "Menu sounds on or off", "0|1",
+		                         &menu_sounds_command );
 
 		engine.add_command( settings::MenuSounds::volume_command,
 		                    "The menu sounds' volume: p2sr_menu_sounds_volume [0..1].", &menu_sounds_command );
 
-		engine.add_command(
-		    "p2sr_options",
-		    "Check or change the game options pages: p2sr_options refresh|check|set|bind|clear|keys|give.",
-		    &options_command );
+		engine.add_word_command( "p2sr_options", "Check or change the game options pages",
+		                         "refresh|check|set|bind|clear|keys|give", &options_command );
 
 		// what a row's binds run.
 		engine.add_command( settings::toggle_command,
-		                    "Switch a Settings row on or off, as clicking it does: p2sr_setting_toggle <setting>.",
-		                    &setting_toggle_command );
+		                    "Switch a Settings row on or off, as clicking it does: p2sr_toggle <setting>.",
+		                    &setting_toggle_command, &complete_toggles );
 
 		engine.add_command( settings::switch_command,
 		                    "Switch a number between two values: p2sr_setting_switch <setting> <a> <b>.",
-		                    &press_value_command );
+		                    &press_value_command, &complete_numbers );
 
 		engine.add_command(
 		    settings::hold_second_command,
 		    "Hold a number at its second value while the key is down: +p2sr_setting_second <setting> <a> <b>.",
-		    &press_value_command );
+		    &press_value_command, &complete_numbers );
 
 		engine.add_command( settings::hold_second_release,
 		                    "Let go of +p2sr_setting_second: the number goes back to its first value.",
@@ -364,23 +399,28 @@ namespace p2sr {
 		engine.add_command(
 		    settings::hold_first_command,
 		    "Hold a number at its first value while the key is down: +p2sr_setting_first <setting> <a> <b>.",
-		    &press_value_command );
+		    &press_value_command, &complete_numbers );
 
 		engine.add_command( settings::hold_first_release,
 		                    "Let go of +p2sr_setting_first: the number goes back to its second value.",
 		                    &press_value_command );
 
 		engine.add_command( settings::hold_on_command,
-		                    "Hold a Settings row on while the key is down: +p2sr_setting_on <setting>.",
-		                    &hold_setting_command );
+		                    "Hold a Settings row on while the key is down: +p2sr_hold <setting>.",
+		                    &hold_setting_command, &complete_toggles );
 
-		engine.add_command( settings::hold_on_release, "Let go of +p2sr_setting_on.", &hold_setting_command );
+		engine.add_command( settings::hold_on_release, "Let go of +p2sr_hold.", &hold_setting_command );
 
 		engine.add_command( settings::hold_off_command,
 		                    "Hold a Settings row off while the key is down: +p2sr_setting_off <setting>.",
-		                    &hold_setting_command );
+		                    &hold_setting_command, &complete_toggles );
 
 		engine.add_command( settings::hold_off_release, "Let go of +p2sr_setting_off.", &hold_setting_command );
+
+		// the names from before two of them were shortened (game_options/old_keys.h moves the binds).
+		engine.add_old_command( settings::old_toggle_command, "Now p2sr_toggle.", &setting_toggle_command );
+		engine.add_old_command( settings::old_hold_on_command, "Now +p2sr_hold.", &hold_setting_command );
+		engine.add_old_command( settings::old_hold_on_release, "Now -p2sr_hold.", &hold_setting_command );
 
 		// a custom action's key.
 		engine.add_command( custom_actions::press_command,

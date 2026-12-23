@@ -205,6 +205,14 @@ namespace p2sr::settings {
 		// on from there, and the right button opens its menu.
 		void press_row( setting_id_t setting, std::int32_t button );
 
+		// a match whose row is on another screen (layout_section_t::m_where): opens that screen by the row's section,
+		// false when it can't. without one, or then, a toast says where the row is.
+		using elsewhere_fn_t = bool ( * )( void* context, const char* section );
+		void set_elsewhere( elsewhere_fn_t open, void* context ) noexcept {
+			m_open_elsewhere    = open;
+			m_elsewhere_context = context;
+		}
+
 		const SettingsSearch& search( ) const noexcept {
 			return m_search;
 		}
@@ -432,6 +440,11 @@ namespace p2sr::settings {
 			void add_entries( search_add_fn_t add, void* sink ) const {
 				m_screen->m_model.search_entries( m_page, add, sink );
 			}
+
+			// the same for a hidden page, m_page its place in the layout.
+			void add_elsewhere( search_add_fn_t add, void* sink ) const {
+				m_screen->m_model.elsewhere_entries( m_page, add, sink );
+			}
 		};
 
 		// what each heading's button runs, by the section's label.
@@ -498,6 +511,7 @@ namespace p2sr::settings {
 		void          publish_search( );
 		void          show_matches( navigation_t& slot, bool searching );
 		search_page_t searched_page( std::size_t place );
+		search_page_t searched_elsewhere( std::size_t layout );
 
 		// the list's model, or a page's own rows' while that page shows.
 		SettingsModel& shown_model( ) noexcept;
@@ -529,6 +543,7 @@ namespace p2sr::settings {
 
 		// a row a page with its own document shows, opened there. false when none has it.
 		bool reveal_on_own_page( setting_id_t setting );
+		bool open_elsewhere( const setting_info_t& info );
 
 		// the navigation: its pages again in every model it is bound into, and its page at a place, reached
 		// going forward (1: at its first section) or back (-1: at its last). false past the ends.
@@ -602,6 +617,9 @@ namespace p2sr::settings {
 		SettingsSearch                                 m_search;
 		std::array< search_source_t, max_pages >       m_search_sources{ };
 		std::array< list_source_t, layout_page_count > m_list_sources{ };
+		std::array< list_source_t, layout_page_count > m_elsewhere_sources{ };
+		elsewhere_fn_t                                 m_open_elsewhere{ };
+		void*                                          m_elsewhere_context{ };
 		ui_model_t                                     m_searcher{ invalid_model };
 
 		std::array< heading_action_t, SettingsModel::max_heading_buttons > m_heading_actions{ };

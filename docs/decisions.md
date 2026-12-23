@@ -24,6 +24,16 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-23 · maintainer · The console completes a whole bind, and the client's commands are short
+**Decision:** the client's console completes every part of a bind: the key with what it does now, the command, that
+command's own words, and the next command after a `;`. The commands a player binds get short names, and noclip is the
+game's own command. The old names keep working but aren't offered.
+**Means:** issue 1771. New: `p2sr_save`, `p2sr_load`, `p2sr_mark`, `p2sr_goto`, `p2sr_timescale`, `p2sr_retry`,
+`p2sr_loop`, `p2sr_snap`, `p2sr_toggle` and `+p2sr_hold`. Without a number the first four use the slot in use. Binds of
+the old names move at the first level start, and stored custom actions are read by the new ones. Leaving Practice ends
+noclip however it was turned on, and Run mode refuses the game's command, also where a Solo Co-op run has cheats on. A new command lists its words once, with `add_word_command`, for its help and its
+completion.
+
 ### 2026-12-23 · maintainer · One clear way to change a key on the key map
 **Decision:** the key map keeps its look and gets a simpler way to change keys. A change shows at once and Undo takes it
 back. With a key picked, a click on an action puts it there instead of what the key did; an action's own key box asks
@@ -33,6 +43,13 @@ swap) is under More. The search narrows the list and dims the other keys, and th
 **Means:** #1768. The game runs a bind only in its next frame, so nothing reads its binds back right after an edit: the
 page's own copy is what counts until it opens again. `src/features/game_options/key_map_*`, `key_editor.*`.
 
+### 2026-12-23 · maintainer · The set and route lists show what is in use and whose it is
+**Decision:** the Split triggers and Viewsnaps pages show again, on the present layout, what the new Settings layout
+(#1738) had taken out: tags for whose a set or route is, for the route in use and for the loaded map, the map's file
+name, what the player's own replaces, and how many are theirs and how many the community's.
+**Means:** issue 1770. The Viewsnaps page lists Your routes and Community routes under their own headings, as Split
+triggers does with sets, and the loaded map comes first in its list. `docs/triggers.md` and the wiki are updated.
+
 ### 2026-12-23 · maintainer · An unapproved content mod marks the run unverified
 **Decision:** a content mod whose files aren't on the client's approved list, or were changed, or can't be read, makes
 the run unverified. It is neither blocked nor unloaded, in Run mode or on the switch from Practice. The approved list
@@ -40,6 +57,15 @@ sits beside the native mods' hashes, and the client's own content mods are on it
 **Means:** issue 1758. Content mods are no longer always fine. The files are hashed once, as the mod loads, and the UI
 draws those bytes. Demos record the loaded content mods, their hashes, and what they show on the HUD and where. As for
 an unapproved modpack, the run still counts. `docs/modding.md` and `docs/verification.md` are updated.
+
+### 2026-12-23 · maintainer · Settings only holds what isn't set better elsewhere
+**Decision:** a row that belongs to the map or the session leaves Settings when the Practice screen, a chamber's page,
+the Full game screen or Session settings has it. Prevent EHM is on by default, allowed in runs, and only in Session
+settings. Instant restarts are no option: in Practice they are always on, and only the time before the start is set.
+**Means:** issue 1769. Settings has no Practice page; compare against, ghost, restart when behind and its margin, the
+full game category and its single player start, funnel into portals and the EHM rows are gone from it too. Its search
+still finds them all, and opens or names the place. A row that only Session settings has is saved, unless it is a
+tool that acts at once. This replaces the 2026-12-22 layout's Practice page.
 
 ### 2026-12-23 · maintainer · The viewsnap recorder follows the two decimal limit
 **Decision:** in Run mode, what the recorder says about the view after the first press has at most two decimals, like

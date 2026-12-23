@@ -19,7 +19,7 @@ $folder = Join-Path (
     "p2sr-test-cm-cheat-mark-" + [guid]::NewGuid().ToString('N').Substring(0, 8)
 )
 
-# the client's detail lines, on through every restart (+p2sr_setting_on lets go at one).
+# the client's detail lines, on through every restart (+p2sr_hold lets go at one).
 . (Join-Path $repo 'scripts/lib/test_settings.ps1')
 New-Item -ItemType Directory -Force -Path $folder | Out-Null
 Write-TestSettings $folder @('console_details = 1')

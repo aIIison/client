@@ -74,7 +74,7 @@ $start = if ($Splitscreen) { "ss_map $map" } else { "map $map" }
 $common = @('p2sr_wait 30', 'p2sr_status')
 $default = $common + @('p2sr_mode practice', $start, 'p2sr_wait_event level_start 180',
     "p2sr_expect_state map $map", 'p2sr_wait_seconds 10',
-    'p2sr_savestate save 1', 'p2sr_wait 10', 'p2sr_setting_toggle feature_auto_restart',
+    'p2sr_save 1', 'p2sr_wait 10', 'p2sr_toggle feature_auto_restart',
     "p2sr_test_restart instant ""$($scripts.instant)""",
         'p2sr_wait_seconds 60', 'p2sr_fail the game did not restart')
 
@@ -89,8 +89,8 @@ $end = if ($BackToRuns) {
 }
 
 $instant = @('p2sr_wait_event level_start 240', "p2sr_expect_state map $map", 'p2sr_wait 60', 'p2sr_status',
-    'p2sr_savestate save 1', 'p2sr_wait 60', 'p2sr_savestate load 1', 'p2sr_wait 120',
-    'p2sr_setting_toggle feature_pb_ghost') + $end
+    'p2sr_save 1', 'p2sr_wait 60', 'p2sr_load 1', 'p2sr_wait 120',
+    'p2sr_toggle feature_pb_ghost') + $end
 $runs = @('p2sr_wait_event level_start 240', "p2sr_expect_state map $map", 'p2sr_wait 60', 'p2sr_status', 'p2sr_pass')
 $asked = @('p2sr_wait 30', 'p2sr_status', 'p2sr_pass')
 Set-Content -LiteralPath $scripts.default -Value ($default -join "`n") -Encoding ASCII

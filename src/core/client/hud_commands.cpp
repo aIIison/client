@@ -217,11 +217,11 @@ namespace p2sr {
 	void HudPart::add_commands( ) {
 		EngineBridge& engine = m_client->game( ).m_engine;
 
-		engine.add_command(
-		    "p2sr_hud_edit",
-		    "Open the HUD layout editor, close it, drag in it or edit another layout: p2sr_hud_edit [done|cancel|drag "
-		    "<x> <y> <to x> <to y> [free]|layout <cm|fullgame|practice>|all <on|off>|copy].",
-		    &hud_edit_command );
+		engine.add_word_command( "p2sr_hud_edit",
+		                         "Open the HUD layout editor, close it, drag in it or edit another layout",
+		                         "done|cancel|drag <x> <y> <to x> <to y> [free]|layout <cm|fullgame|practice>|"
+		                         "all <on|off>|copy",
+		                         &hud_edit_command );
 
 		engine.add_command( "p2sr_hud_layout", "Print the HUD layout in use and which elements it shows.",
 		                    &hud_layout_command );

@@ -8,6 +8,7 @@
 #include "interfaces/input_stack.h"
 #include "interfaces/vgui.h"
 #include "map_from_challenge.h"
+#include "noclip_guard.h"
 #include "menu_cursor.h"
 #include "os.h"
 #include "startup_picture.h"
@@ -406,6 +407,58 @@ namespace p2sr::tests {
 			return forwarded && through && plain && map.m_fnCommandCallback == &map_cvar_t::map;
 		}
 
+		// the engine's noclip command as ICvar finds it, with a callback that counts.
+		struct noclip_cvar_t {
+			void**                 m_vmt;
+			static inline int      calls{ };
+			static void P2SR_CDECL noclip( const sdk::CCommand& ) {
+				++calls;
+			}
+
+			static inline ConCommand command{ "noclip", "", &noclip };
+
+			static void* P2SR_THISCALL_HOOK Find( void* P2SR_EDX, const char* name ) {
+				return std::strcmp( name, "noclip" ) == 0 ? &command : nullptr;
+			}
+		};
+
+		// in Run mode only landing goes through; in Practice, and once the guard is gone, everything does.
+		bool test_noclip_guard( ) {
+			void* table[ 14 ]{ };
+			table[ 13 ] = reinterpret_cast< void* >( &noclip_cvar_t::Find );
+			noclip_cvar_t cvar{ table };
+			noclip_cvar_t::calls = 0;
+
+			bool   practice = false;
+			Events events;
+
+			NoclipGuard            guard;
+			NoclipGuard::sources_t sources{ };
+			sources.m_events  = &events;
+			sources.m_context = &practice;
+			sources.m_cvar    = []( void* ) -> sdk::ICvar* { return nullptr; };
+			sources.m_allowed = []( void* context ) { return *static_cast< bool* >( context ); };
+
+			if( !guard.install( sources ) || !guard.hook( reinterpret_cast< sdk::ICvar* >( &cvar ) ) )
+				return false;
+
+			ConCommand& noclip = noclip_cvar_t::command;
+			noclip.m_fnCommandCallback( fake_command_t{ "noclip" }.command( ) );
+			noclip.m_fnCommandCallback( fake_command_t{ "noclip", "1" }.command( ) );
+			const bool refused = noclip_cvar_t::calls == 0;
+
+			noclip.m_fnCommandCallback( fake_command_t{ "noclip", "0" }.command( ) );
+			const bool lands = noclip_cvar_t::calls == 1;
+
+			practice = true;
+			noclip.m_fnCommandCallback( fake_command_t{ "noclip" }.command( ) );
+			const bool flies = noclip_cvar_t::calls == 2;
+
+			guard.remove( );
+
+			return refused && lands && flies && noclip.m_fnCommandCallback == &noclip_cvar_t::noclip;
+		}
+
 		// the menu cursor's four input stack calls as the game's object gets them: each slot
 		// records its context and flag, in order.
 		struct input_stack_call_t {
@@ -561,6 +614,7 @@ namespace p2sr::tests {
 		    { "cm popup cheat session", test_cm_popup_cheat_session },
 		    { "map from challenge lines", test_map_from_challenge_lines },
 		    { "map from challenge wrap", test_map_from_challenge_wrap },
+		    { "noclip guard", test_noclip_guard },
 		    { "startup picture names", test_startup_picture_names },
 		};
 	}

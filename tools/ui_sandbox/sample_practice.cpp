@@ -1,6 +1,7 @@
 #include "sample_practice.h"
 
 #include "callback.h"
+#include "run/instant_restart.h"
 #include "sandbox_common.h"
 #include "takeover/takeover.h"
 #include "text.h"
@@ -88,6 +89,10 @@ namespace p2sr::sandbox {
 			sources.m_actions.m_set_player_robot = member_callback< &SamplePractice::set_player_robot >;
 			m_config.add( recorded_partner::timing_setting_info( ) );
 		}
+
+		// as instant restarts add it.
+		m_config.add( { instant_restart::lead_setting, "client", "Practice", "Time before the start", "",
+		                setting_type_t::decimal, 3.0, 1.0, 15.0, nullptr } );
 
 		return m_screen.install( sources );
 	}

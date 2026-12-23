@@ -141,7 +141,7 @@ selected rule; players use the keys and the panel.
 
 While editing, every zone, portal and jump rule of the set is drawn in the world with its
 name: zones in mint, portal zones in orange, the selected rule in the accent blue with its handles. With
-the `trigger_view` row on (practice only; *Settings → Practice → Tools → Show triggers*), the loaded map's set is drawn
+the `trigger_view` row on (practice only; *Session settings → Tools → Show triggers*), the loaded map's set is drawn
 the same way while not editing, from the map's load, hit or not. The overlay uses the engine
 bridge's world drawing, whose shapes stay until cleared: it is redrawn only when a map loads or
 the set, the selection or a switch changes, and cleared when the level ends, so nothing of a
@@ -173,8 +173,9 @@ comparison's splits and this attempt's, as before.
 
 ### The Split triggers page (Settings)
 
-Lists every map with a set in user data: which set is active (*Your set* or *Base set*), the
-base set's commit, and *Loaded now* for the current map. Its buttons work in Run mode too:
+Lists every map with a set in user data, your own under *Your sets* and the others under
+*Community sets* (the base sets), with the loaded map first in its list. Tags say which set is
+active (*Your set* or *Community set*) and which map is *Loaded now*. Its buttons work in Run mode too:
 
 - **Make it yours** copies the community's set for that map to your own file, to edit.
 - **Revert** deletes only your file for that map, after a question under its row; the base set (if

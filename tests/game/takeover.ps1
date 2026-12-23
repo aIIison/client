@@ -48,7 +48,7 @@ function Read-Takeovers([string]$Map) {
 
     # nothing of the player is saved while the run plays, and their death ends it.
     $lines += 'echo HANDOVER death', 'p2sr_takeover', 'p2sr_wait_event level_start 60', 'p2sr_wait_seconds 1'
-    $lines += 'p2sr_bookmark save 1', 'kill', 'p2sr_wait_event level_start 60', 'p2sr_wait_seconds 8', 'p2sr_status'
+    $lines += 'p2sr_mark 1', 'kill', 'p2sr_wait_event level_start 60', 'p2sr_wait_seconds 8', 'p2sr_status'
     $lines += 'p2sr_mode run', 'p2sr_wait 10', 'p2sr_status', 'p2sr_pass'
 
     $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-' + [guid]::NewGuid().ToString('N'))

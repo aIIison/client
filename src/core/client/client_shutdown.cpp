@@ -128,6 +128,7 @@ namespace p2sr {
 		game( ).m_hide_stock_menu.remove( );
 		game( ).m_hide_cm_popup.remove( );
 		game( ).m_map_from_challenge.remove( );
+		game( ).m_noclip_guard.remove( );
 
 		// it only listens to frames; the UI it asks stays until the end.
 		game( ).m_menu_cursor.remove( );

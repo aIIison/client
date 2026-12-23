@@ -399,24 +399,24 @@ namespace p2sr::tests {
 		bool test_slow_walk_key( ) {
 			fake_game_t game                           = sample_game( );
 			game.m_binds[ settings::key_named( "k" ) ] = "p2sr_setting_toggle slow_walk; +duck";
-			game.m_binds[ settings::key_named( "z" ) ] = "+p2sr_setting_on slow_walk";
+			game.m_binds[ settings::key_named( "z" ) ] = "+p2sr_hold slow_walk";
 			const sources_t sources                    = game.sources( );
 			const bool      moved                      = move_old_commands( sources ) == 1 &&
-			                   game.m_binds[ settings::key_named( "k" ) ] == "+p2sr_setting_on slow_walk; +duck";
+			                   game.m_binds[ settings::key_named( "k" ) ] == "+p2sr_hold slow_walk; +duck";
 
 			// the Keys & mouse model.
 			GameOptionsModel model( sources );
 			model.refresh( );
-			const std::size_t   walk  = model.find( "+p2sr_setting_on slow_walk" );
+			const std::size_t   walk  = model.find( "+p2sr_hold slow_walk" );
 			const option_row_t* row   = row_of( model, "Slow walk" );
 			const bool          shown = walk < GameOptionsModel::option_count( ) && row &&
 			                   row->m_kind == static_cast< std::int32_t >( option_kind_t::key ) &&
 			                   row->m_key_count == 2 && model.setting_bind_count( ) == 0 &&
-			                   model.add_setting_bind( "+p2sr_setting_on slow_walk" ) == walk &&
+			                   model.add_setting_bind( "+p2sr_hold slow_walk" ) == walk &&
 			                   model.setting_bind_count( ) == 0;
 			const bool captured = model.remove_key( walk, settings::key_named( "z" ) ) && model.begin_capture( walk ) &&
 			                      model.capture_key( settings::key_named( "x" ) ) &&
-			                      game.m_binds[ settings::key_named( "x" ) ] == "+p2sr_setting_on slow_walk";
+			                      game.m_binds[ settings::key_named( "x" ) ] == "+p2sr_hold slow_walk";
 
 			// a config for the key.
 			TempFolder  folder{ "slow_walk_key" };

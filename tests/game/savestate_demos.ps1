@@ -26,12 +26,12 @@ $script = Join-Path ([IO.Path]::GetTempPath()) "$name.cfg"
 $data = Join-Path ([IO.Path]::GetTempPath()) $name
 
 $finish = 'p2sr_test_teleport -1344 3760 -96', 'p2sr_wait_event cm_timer_stop 120', 'p2sr_wait_seconds 1'
-$load = 'p2sr_savestate load 1', 'p2sr_wait_seconds 2'
+$load = 'p2sr_load 1', 'p2sr_wait_seconds 2'
 $started = 'p2sr_wait_event cm_timer_start 120', 'p2sr_wait_seconds 2'
 
 # the first attempt: a savestate 2 s in, and its finish.
 $lines = @('p2sr_wait 30', 'p2sr_mode practice', 'p2sr_debug_events 1', 'p2sr_challenge_mode sp_a1_intro3')
-$lines += $started + 'p2sr_savestate save 1' + 'p2sr_wait_seconds 1' + 'echo FINISH 1' + $finish
+$lines += $started + 'p2sr_save 1' + 'p2sr_wait_seconds 1' + 'echo FINISH 1' + $finish
 
 # loaded after a finish, after a restart, after a death: each time finished again.
 $lines += $load + 'echo FINISH 2' + $finish
@@ -42,10 +42,10 @@ $lines += $load + 'kill' + 'p2sr_wait_seconds 6' + $load + 'echo FINISH 4' + $fi
 $lines += 'p2sr_restart full', $started, 'echo FINISH 5', $finish | ForEach-Object { $_ }
 
 # the player's own recording, with a savestate from before it and one from inside it.
-$lines += 'p2sr_feature auto_demos 0', 'p2sr_restart full', $started, 'p2sr_savestate save 3' | ForEach-Object { $_ }
-$lines += 'p2sr_wait_seconds 1', 'record own', 'p2sr_wait_seconds 2', 'p2sr_savestate save 2', 'p2sr_wait_seconds 2'
+$lines += 'p2sr_feature auto_demos 0', 'p2sr_restart full', $started, 'p2sr_save 3' | ForEach-Object { $_ }
+$lines += 'p2sr_wait_seconds 1', 'record own', 'p2sr_wait_seconds 2', 'p2sr_save 2', 'p2sr_wait_seconds 2'
 $lines += 'echo STOP own', 'stop', 'p2sr_wait 10', 'echo LOAD own'
-$lines += 'p2sr_savestate load 2', 'p2sr_wait_seconds 1', 'p2sr_savestate load 3', 'p2sr_wait_seconds 2'
+$lines += 'p2sr_load 2', 'p2sr_wait_seconds 1', 'p2sr_load 3', 'p2sr_wait_seconds 2'
 
 # the recorder is free again: an attempt with a demo as always.
 $lines += 'p2sr_feature auto_demos 1', 'p2sr_restart full', $started, 'echo FINISH 6', $finish | ForEach-Object { $_ }

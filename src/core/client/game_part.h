@@ -10,6 +10,7 @@
 #include "hide_stock_menu.h"
 #include "latency_rows.h"
 #include "map_from_challenge.h"
+#include "noclip_guard.h"
 #include "menu_cursor.h"
 #include "mouse_message_count.h"
 #include "render_hook.h"
@@ -81,6 +82,8 @@ namespace p2sr {
 		// a hook reports what it couldn't do; p2sr_status lists it.
 		void popup_problem( const char* why );
 		void map_command_failed( const char* why );
+		bool may_noclip( );
+		void noclip_guard_failed( const char* why );
 
 		// whether the OS cursor should show.
 		bool cursor_wanted( ) const;
@@ -123,6 +126,7 @@ namespace p2sr {
 		MenuCursor       m_menu_cursor;
 		HideCmPopup      m_hide_cm_popup;       // the game's own challenge mode stats popups
 		MapFromChallenge m_map_from_challenge;  // a `map` typed or scripted in challenge mode leaves the map first
+		NoclipGuard      m_noclip_guard;        // the game's own noclip, refused in Run mode
 
 		// other server plugins (addons/*.vdf), kept out from the engine's start; what it kept out is told once the
 		// game is up.

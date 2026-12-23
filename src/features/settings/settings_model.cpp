@@ -238,7 +238,7 @@ namespace p2sr::settings {
 	// a client row on Settings' own pages: not the panel's alone, and not one that waits for its switch or its tool.
 	bool SettingsModel::client_row_shown( setting_id_t setting ) const {
 		const setting_info_t* info = m_config.info( setting );
-		if( !info || !listed( *info ) || panel_only( info->m_name ) || hidden_row( info->m_name ) )
+		if( !info || !listed( *info ) || off_settings( *info ) || hidden_row( info->m_name ) )
 			return false;
 
 		const row_tool_t* tool = this->tool( setting );
@@ -569,40 +569,68 @@ namespace p2sr::settings {
 	void SettingsModel::entries_on( std::size_t layout, search_add_fn_t add, void* sink ) const {
 		const std::vector< section_key_t > keys = sections_on( layout );
 		for( std::size_t index = 0; index < keys.size( ); ++index ) {
-			const char* label = label_of( keys[ index ] );
+			search_entry_t entry{ };
+			entry.m_section       = label_of( keys[ index ] );
+			entry.m_section_index = static_cast< std::int32_t >( index );
 
-			for( const listed_row_t& listed : rows_in( keys[ index ] ) ) {
-				const setting_info_t* info = m_config.info( listed.m_id );
-				row_t                 row{ };
-				if( info ) {
-					copy_text( row.m_label, info->m_label );
-					copy_text( row.m_description, info->m_description );
-				}
-				else {
-					m_game_rows->fill_row( option_of( listed.m_id ), row );
-				}
+			for( const listed_row_t& listed : rows_in( keys[ index ] ) )
+				add_entry( listed, entry, add, sink );
+		}
+	}
 
-				// its name, and what it was called before.
-				std::string keywords = info ? info->m_name : row.m_name;
-				if( listed.m_old_names )
-					keywords += std::string{ " " } + listed.m_old_names;
+	void SettingsModel::elsewhere_entries( std::size_t layout, search_add_fn_t add, void* sink ) const {
+		std::size_t             count{ };
+		const layout_section_t* sections = layout_sections( count );
 
-				// its values by place, for the search's "Changed by place".
-				const setting_id_t place = place_setting( listed.m_id );
-				if( m_row_menu && place != invalid_setting && !tool( listed.m_id ) )
-					m_row_menu( m_row_menu_context, place, row.m_tag, sizeof( row.m_tag ) );
+		for( std::size_t index = 0; index < count; ++index ) {
+			const layout_section_t& section = sections[ index ];
+			if( section.m_page != layout || !section.m_where )
+				continue;
 
-				search_entry_t entry{ };
-				entry.m_label         = row.m_label;
-				entry.m_description   = row.m_description;
-				entry.m_section       = label;
-				entry.m_keywords      = keywords.c_str( );
-				entry.m_section_index = static_cast< std::int32_t >( index );
-				entry.m_item          = static_cast< std::int32_t >( listed.m_id );
-				entry.m_places        = row.m_tag;
-				add( sink, entry );
+			// each row says where it is in place of what it does.
+			search_entry_t entry{ };
+			entry.m_section     = section.m_label;
+			entry.m_description = section.m_where;
+
+			for( const layout_row_t& row : section ) {
+				const setting_id_t setting = m_config.find( row.m_name );
+				if( setting != invalid_setting )
+					add_entry( { setting, row.m_shown_as, row.m_old_names }, entry, add, sink );
 			}
 		}
+	}
+
+	// one row, under the section the entry has; its own description unless the entry has one.
+	void SettingsModel::add_entry( const listed_row_t& listed, search_entry_t entry, search_add_fn_t add,
+	                               void* sink ) const {
+		const setting_info_t* info = m_config.info( listed.m_id );
+		row_t                 row{ };
+		if( info ) {
+			copy_text( row.m_label, info->m_label );
+			copy_text( row.m_description, info->m_description );
+		}
+		else {
+			m_game_rows->fill_row( option_of( listed.m_id ), row );
+		}
+
+		// its name, and what it was called before.
+		std::string keywords = info ? info->m_name : row.m_name;
+		if( listed.m_old_names )
+			keywords += std::string{ " " } + listed.m_old_names;
+
+		// its values by place, for the search's "Changed by place".
+		const setting_id_t place = place_setting( listed.m_id );
+		if( m_row_menu && place != invalid_setting && !tool( listed.m_id ) )
+			m_row_menu( m_row_menu_context, place, row.m_tag, sizeof( row.m_tag ) );
+
+		if( !entry.m_description )
+			entry.m_description = row.m_description;
+
+		entry.m_label    = row.m_label;
+		entry.m_keywords = keywords.c_str( );
+		entry.m_item     = static_cast< std::int32_t >( listed.m_id );
+		entry.m_places   = row.m_tag;
+		add( sink, entry );
 	}
 
 	// -- the keyboard's row --

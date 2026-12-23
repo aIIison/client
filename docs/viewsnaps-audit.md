@@ -101,7 +101,7 @@ load (`Session.cpp:127`).
 
 **Ours.**
 
-- **Binds.** `p2sr_viewsnap next|prev|reset` (`client_commands.cpp`) calls
+- **Binds.** `p2sr_snap next|prev|reset` (`client_commands.cpp`) calls
   `Viewsnaps::action` (`viewsnaps.cpp`). Next past the last step calls `restore()`, as srconfigs does.
 - **Auto-arm happens always.** There is **no row** to turn auto-arm off. The rows are at
   `viewsnaps.cpp`, and `viewsnap_enable_on_load` is dropped on SAR import

@@ -854,6 +854,12 @@ No signature or slot: the bridge's own `start_challenge_mode` (docs/re/engine_ev
   `leaderboard guard: kept the finish from the boards (test runs never go to the boards)`.
   Nothing here is OS-specific; Linux runs the same code but wasn't run.
 
+### The game's noclip in Run mode (`noclip_guard`, #1771)
+
+No signature or slot. The game's own `noclip` is wrapped through `VEngineCvar007` (`CommandWrap`). The engine refuses
+the command itself while `sv_cheats` is 0. A Solo Co-op run has them on for the robot switch, so there the wrapper
+refuses it: in Run mode only `noclip 0` goes through, which is how leaving Practice lands the player.
+
 ### A `map` from challenge mode (`map_from_challenge`, #158)
 
 No signature or slot. The engine's own `map` command is wrapped through `VEngineCvar007`

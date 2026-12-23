@@ -21,7 +21,7 @@ namespace p2sr::viewsnaps {
 		std::string m_rawinput;
 	};
 
-	// them in one line, separated by spaces, for p2sr_viewsnap status.
+	// them in one line, separated by spaces, for p2sr_snap status.
 	std::string mouse_text( const own_mouse_t& own );
 
 	// the float the engine reads from a kept text, as it does: atof, then float.

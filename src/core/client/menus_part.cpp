@@ -165,6 +165,26 @@ namespace p2sr {
 		return false;
 	}
 
+	// a match of Settings' search whose row is set on another screen: that screen, for a section one has. in a map they
+	// would leave it, so nothing opens there.
+	bool MenusPart::open_elsewhere( const char* section ) {
+		if( m_client->game_state( ).m_map[ 0 ] )
+			return false;
+
+		const std::string_view wanted = section;
+		const char*            screen{ };
+
+		if( wanted == settings::run_section )
+			screen = cm::CmScreen::screen_id;
+		else if( wanted == settings::fullgame_run_section )
+			screen = fullgame::FullgameScreen::screen_id;
+		else if( wanted == settings::savestates_section || wanted == settings::takeover_section ||
+		         wanted == settings::recorded_partner_section )
+			screen = practice::PracticeScreen::screen_id;
+
+		return screen && open_screen( screen );
+	}
+
 	// a Recent PBs row opens the challenge mode browser at its chamber.
 	bool MenusPart::open_chamber( const char* map ) {
 		const std::int32_t index = cm::map_index( map );

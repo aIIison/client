@@ -301,7 +301,7 @@ namespace p2sr::practice {
 			return;
 
 		// on or off as asked, or the other way round.
-		const bool on = count > 1 ? arguments[ 1 ][ 0 ] != '0' : !m_restore.noclip( );
+		const bool on = count > 1 ? arguments[ 1 ][ 0 ] != '0' : !noclipping( );
 
 		// it needs sv_cheats.
 		if( m_sources.m_state->m_coop_role == coop_role_t::guest ) {
@@ -325,6 +325,15 @@ namespace p2sr::practice {
 		m_restore.set_noclip( on );
 	}
 
+	bool Practice::noclipping( ) const {
+		bool on = m_restore.noclip( );
+
+		if( m_sources.m_noclips )
+			m_sources.m_noclips( m_sources.m_context, on );
+
+		return on;
+	}
+
 	void Practice::timescale( int count, const char* const* arguments, print_fn_t print, void* context ) {
 		// a speed the game can run at?
 		float value = 1.0f;
@@ -345,7 +354,18 @@ namespace p2sr::practice {
 			say( print, context, "[p2sr] timescale: the console command couldn't run" );
 	}
 
+	bool Practice::may_noclip( ) const {
+		if( noclipping( ) || m_sources.m_state->m_coop_role != coop_role_t::guest )
+			return noclipping( );
+
+		// a guest may by the game's own command, while its host has cheats on.
+		float cheats = 0.0f;
+		return m_sources.m_cvar( m_sources.m_context, "sv_cheats", cheats ) && cheats != 0.0f;
+	}
+
 	void Practice::restore( ) {
+		m_restore.set_noclip( may_noclip( ) );
+
 		// the commands that put everything back.
 		char              commands[ Restore::max_commands ][ Restore::command_length ];
 		const std::size_t count = m_restore.take_commands( commands );

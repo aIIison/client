@@ -1274,7 +1274,8 @@ namespace p2sr::tests {
 			screen.key( ui_key::l );
 			const bool shortest = config.decimal( lead_in ) == 0.5f;
 			screen.key( ui_key::l );
-			const bool longer = config.decimal( lead_in ) == 1.0f && screen.takeover( ).lead_in( ).m_number == 1.0f;
+			const bool longer = config.decimal( lead_in ) == 1.0f &&
+			                    screen.takeover( ).lead_in( ).row( ).m_number == 1.0f;
 
 			answers.m_log.clear( );
 			const bool started = screen.start( ) && answers.m_log == "map;takeover;";

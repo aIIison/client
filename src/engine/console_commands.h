@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace p2sr {
@@ -83,6 +84,36 @@ namespace p2sr {
 		}
 	};
 
+	// writes the lines of a command's completion callback: the command's name with each word offered that starts with
+	// what is typed after it.
+	class CompletionLines {
+	public:
+		using lines_t = char ( * )[ ConCommand::completion_item_length ];
+
+		CompletionLines( const char* line, lines_t lines );
+
+		// a word that doesn't match or no longer fits is left out.
+		void offer( const std::string& word );
+
+		// each choice of a command's words ("edit|zone [name]|pick <n>") by its first word; one the player makes up,
+		// such as <n>, isn't offered.
+		void offer_choices( const char* words );
+
+		const std::string& command( ) const noexcept {
+			return m_command;
+		}
+
+		int count( ) const noexcept {
+			return m_count;
+		}
+
+	private:
+		std::string m_command;
+		std::string m_typed;
+		lines_t     m_lines;
+		int         m_count{ };
+	};
+
 	static_assert( sizeof( ConCommandBase ) == 24, "Portal 2 ConCommandBase ABI changed" );
 	static_assert( sizeof( ConCommand ) == 36, "Portal 2 ConCommand ABI changed" );
 	static_assert( sizeof( ConVar ) == 52, "Portal 2 ConVar ABI changed" );
@@ -93,7 +124,9 @@ namespace p2sr {
 	// a command the server runs when a client sends it (FCVAR_GAMEDLL): the engine dispatches a connected
 	// client's string command of such a name itself (docs/re/coop.md, "A guest's requests to its host").
 	constexpr int cvar_flag_game_dll{ 1 << 2 };
-	constexpr int cvar_flag_hidden{ 1 << 4 };  // FCVAR_HIDDEN
+
+	// left out of the console's completion; the engine still runs it (FCVAR_HIDDEN; docs/re/console.md).
+	constexpr int cvar_flag_hidden{ 1 << 4 };
 	constexpr int cvar_flag_cheat{ 1 << 14 };  // FCVAR_CHEAT
 
 	// a command a remote server may run on this client; without it the engine refuses the server's command with
@@ -112,6 +145,14 @@ namespace p2sr {
 		// flags are cvar_flag_* values; none by default.
 		bool add( const char* name, const char* help, callback_fn_t callback, completion_fn_t completion = nullptr,
 		          int flags = 0 );
+
+		// a command that one of words follows, "next|prev|reset": its help ends in them, and completion gives
+		// complete_words' answer.
+		bool add_with_words( const char* name, const char* help, const char* words, callback_fn_t callback,
+		                     completion_fn_t completion );
+
+		// the completion of a line that starts with one of those commands: how many lines it wrote.
+		int complete_words( const char* line, CompletionLines::lines_t lines ) const;
 
 		// takes flags off an engine command or variable until disconnect( ). a second call for the same name changes
 		// nothing.
@@ -138,9 +179,16 @@ namespace p2sr {
 			ModuleWatch     m_owner;
 		};
 
+		// the words of the commands that have some; the strings are literals.
+		struct command_words_t {
+			const char* m_name;
+			const char* m_words;
+		};
+
 		sdk::ICvar*                                  m_cvar        = nullptr;
 		void*                                        m_command_vmt = nullptr;
 		std::vector< std::unique_ptr< ConCommand > > m_commands;
+		std::vector< command_words_t >               m_words;
 		std::vector< restored_flags_t >              m_restored_flags;
 	};
 

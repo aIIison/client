@@ -939,6 +939,31 @@ namespace p2sr::tests {
 			       silenced.silence( unlisted, layout, muted, layout.m_volumes, layout.m_volume_count ) == 0;
 		}
 
+		// a command's completion: the first word of each of its choices that starts with what is typed.
+		bool test_completion_lines( ) {
+			constexpr const char* words{ "edit|zone [name]|pick <n>|<n>|view <0|1>|energy" };
+
+			// every choice but the one the player makes up.
+			char            all[ ConCommand::completion_max_items ][ ConCommand::completion_item_length ]{ };
+			CompletionLines every{ " p2sr_trigger ", all };
+			every.offer_choices( words );
+
+			const bool listed = every.count( ) == 5 && std::strcmp( all[ 0 ], "p2sr_trigger edit" ) == 0 &&
+			                    std::strcmp( all[ 1 ], "p2sr_trigger zone" ) == 0 &&
+			                    std::strcmp( all[ 3 ], "p2sr_trigger view" ) == 0;
+
+			// those that start with it, in any case; none once a word is whole.
+			char            some[ ConCommand::completion_max_items ][ ConCommand::completion_item_length ]{ };
+			CompletionLines typed{ "p2sr_trigger E", some };
+			typed.offer_choices( words );
+
+			CompletionLines whole{ "p2sr_trigger pick 2", all };
+			whole.offer_choices( words );
+
+			return listed && typed.count( ) == 2 && std::strcmp( some[ 1 ], "p2sr_trigger energy" ) == 0 &&
+			       whole.count( ) == 0;
+		}
+
 		constexpr test_t tests[]{
 		    { "interface_abi", test_interface_abi_contract },
 		    { "save_redirect_names", test_save_redirect_names },
@@ -951,6 +976,7 @@ namespace p2sr::tests {
 		    { "steam_id_conversion", test_steam_id_conversion },
 		    { "steam_id_fallback", test_steam_id_fallback },
 		    { "mod_console", test_mod_console },
+		    { "completion_lines", test_completion_lines },
 		    { "command_wrap_missing", test_command_wrap_missing },
 		    { "video_mode_from_config", test_video_mode_from_config },
 		    { "arena_big_blocks", test_arena_big_blocks },

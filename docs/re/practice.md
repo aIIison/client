@@ -29,6 +29,14 @@ Checked in game (Windows, `tests/game/practice.cfg`):
 - **`noclip 1` / `noclip 0`.** The game's noclip takes an explicit state as well as toggling.
   The log shows `noclip ON` and `noclip OFF`. The tools always send the explicit state, so
   putting it back never toggles it the wrong way. It needs `sv_cheats`.
+- **Whether the player flies (#1771).** The key runs the game's own `noclip`, which the tools don't hear of, so
+  `ToolsPart::player_noclips` reads the player's `m_MoveType`: 8 (`move_type_noclip`) is noclip. The handler of
+  `noclip` in `server.dll` (`012cfbc8…`, `0x10118f90`) does the same: it compares the player's byte at `0xda` with 8,
+  returns at once while `sv_cheats` is 0, and with `0` does nothing unless the byte is 8 (off is `0x10118e80`). The
+  field is found by its name in the player's data map (`EngineBridge::server_entity_field`; the string is at `0x105bb514`), so there is no
+  signature and no offset for either OS. On Linux the same lookup is used and untested. Evidence: `ev_e666c72ae3ec`,
+  `ev_d64cb045d4d6`, `ev_999ee2369769`. A coop guest has no server to read: leaving Practice always sends its host
+  `noclip 0` while the host has cheats on.
 - **`host_timescale`.** A cheat ConVar (`"host_timescale" = "2.000" ( def. "1.0" ) cheat
   replicated`). The tools set it with the locale-independent decimal format.
 - **`sv_cheats`.** Its value and `host_timescale`'s are read before the tools change either,

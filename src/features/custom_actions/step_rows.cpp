@@ -128,7 +128,7 @@ namespace p2sr::custom_actions {
 			return true;
 		}
 
-		// a key row of the game's own + actions; the client's commands (Slow walk's +p2sr_setting_on) aren't one.
+		// a key row of the game's own + actions; the client's commands (Slow walk's +p2sr_hold) aren't one.
 		bool action_row( const game_options::option_row_t& shown, const char* name, step_row_t& row ) {
 			if( !name || name[ 0 ] != '+' || std::strncmp( name, "+p2sr_", 6 ) == 0 )
 				return false;
