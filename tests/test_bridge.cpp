@@ -388,7 +388,7 @@ namespace p2sr::tests {
 			timer.sample( true, interval, 201, interval );
 			const cm_timer_change_t first = timer.finish( 100.0f * interval, 300, interval );
 			timer.sample( true, 160.0f * interval, 360, interval );
-			const cm_timer_change_t second = timer.finish( 160.0f * interval, 360, interval );
+			const cm_timer_change_t second = timer.exit( 160.0f * interval, 360, interval );
 			const cm_timer_change_t left   = timer.level_end( 660 );
 			if( !first.m_finished || first.m_ticks != 100 || second.m_stopped || left.m_stopped )
 				return false;
@@ -399,6 +399,36 @@ namespace p2sr::tests {
 			const cm_timer_change_t late = timer.finish( 50.0f * interval, 751, interval );
 
 			return quit.m_stopped && !quit.m_finished && !late.m_stopped;
+		}
+
+		// the game's count can drop on the way out of the level: no attempt starts from that, whether the
+		// exit or the flags before it ended the run. the next level's attempt starts as ever.
+		bool test_cm_timer_after_exit( ) {
+			constexpr float interval = 1.0f / 60.0f;
+
+			for( const bool flags_first : { false, true } ) {
+				CmTimerTracker timer;
+				timer.sample( true, interval, 71, interval );
+
+				// the run's end, then the exit where the flags were first.
+				const bool finished = flags_first ? timer.finish( 874.0f * interval, 944, interval ).m_finished
+				                                  : timer.exit( 874.0f * interval, 944, interval ).m_finished;
+				const bool twice    = flags_first && timer.exit( 874.0f * interval, 944, interval ).m_stopped;
+				if( !finished || twice )
+					return false;
+
+				// a smaller count in the next tick, and the level's end.
+				const bool started = timer.sample( true, 873.9f * interval, 945, interval ).m_started;
+				const bool stopped = timer.level_end( 945 ).m_stopped;
+				if( started || stopped )
+					return false;
+
+				// the next level.
+				if( !timer.sample( true, interval, 73, interval ).m_started )
+					return false;
+			}
+
+			return true;
 		}
 
 		// a reset stops the attempt unfinished and starts the next; a level
@@ -894,6 +924,7 @@ namespace p2sr::tests {
 		    { "client_buttons", test_client_buttons },
 		    { "cm_timer", test_cm_timer },
 		    { "cm_timer_exit", test_cm_timer_exit },
+		    { "cm_timer_after_exit", test_cm_timer_after_exit },
 		    { "cm_timer_reset", test_cm_timer_reset },
 		    { "cm timer host load", test_cm_timer_host_load },
 		    { "cm_timer_finish_ticks", test_cm_timer_finish_ticks },
