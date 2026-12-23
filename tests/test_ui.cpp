@@ -63,6 +63,7 @@
 #include <string>
 #include <thread>
 #include <filesystem>
+#include <functional>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -97,6 +98,7 @@ namespace p2sr::tests {
                                          0, 0, 255, 255, 0, 255, 0, 255 };
 			file.insert( file.end( ), std::begin( pixels ), std::end( pixels ) );
 
+			// decode it.
 			image_t image;
 
 			if( !decode_tga( file.data( ), file.size( ), image ) || image.m_width != 2 || image.m_height != 2 ||
@@ -120,6 +122,7 @@ namespace p2sr::tests {
 			const std::uint8_t          packets[]{ 0x82, 10, 20, 30, 0x00, 1, 2, 3 };
 			file.insert( file.end( ), std::begin( packets ), std::end( packets ) );
 
+			// the run and the raw pixel decode in order.
 			image_t image;
 
 			if( !decode_tga( file.data( ), file.size( ), image ) || image.m_width != 4 || image.m_height != 1 )
@@ -164,18 +167,32 @@ namespace p2sr::tests {
 				for( std::int32_t x = 0; x < width; ++x ) {
 					std::uint8_t* pixel = &bgrx[ y * pitch + x * 4 ];
 					noise               = noise * 1103515245u + 12345u;
-					const bool flat     = x < 20;
-					const bool ramp     = x >= 20 && x < 45;
-					pixel[ 0 ]          = flat   ? 0x1B
-					                      : ramp ? static_cast< std::uint8_t >( x * 5 + y )
-					                             : static_cast< std::uint8_t >( noise >> 16 );
-					pixel[ 1 ]          = flat   ? 0x17
-					                      : ramp ? static_cast< std::uint8_t >( y * 6 )
-					                             : static_cast< std::uint8_t >( noise >> 8 );
-					pixel[ 2 ]          = flat ? 0x15 : ramp ? 200 : static_cast< std::uint8_t >( noise >> 24 );
+
+					// a flat strip, then a ramp, then noise.
+					const bool flat = x < 20;
+					const bool ramp = x >= 20 && x < 45;
+
+					if( flat ) {
+						pixel[ 0 ] = 0x1B;
+						pixel[ 1 ] = 0x17;
+						pixel[ 2 ] = 0x15;
+					}
+
+					else if( ramp ) {
+						pixel[ 0 ] = static_cast< std::uint8_t >( x * 5 + y );
+						pixel[ 1 ] = static_cast< std::uint8_t >( y * 6 );
+						pixel[ 2 ] = 200;
+					}
+
+					else {
+						pixel[ 0 ] = static_cast< std::uint8_t >( noise >> 16 );
+						pixel[ 1 ] = static_cast< std::uint8_t >( noise >> 8 );
+						pixel[ 2 ] = static_cast< std::uint8_t >( noise >> 24 );
+					}
 				}
 			}
 
+			// encode it and read it back.
 			const std::string png = encode_png( bgrx.data( ), width, height, pitch );
 			image_t           image;
 
@@ -183,6 +200,7 @@ namespace p2sr::tests {
 			    image.m_width != width || image.m_height != height )
 				return false;
 
+			// every pixel comes back.
 			for( std::int32_t y = 0; y < height; ++y ) {
 				for( std::int32_t x = 0; x < width; ++x ) {
 					const std::uint8_t* in  = &bgrx[ y * pitch + x * 4 ];
@@ -201,9 +219,12 @@ namespace p2sr::tests {
 		// toasts: errors stay longest, and the stack rises above what reaches
 		// into its column at the bottom of the screen, and nothing else.
 		bool test_toast_stack( ) {
+			// how long each kind stays.
 			const bool times = toast_stack::seconds( toast_t::error ) == 8.0 &&
 			                   toast_stack::seconds( toast_t::warning ) > toast_stack::seconds( toast_t::info ) &&
 			                   toast_stack::seconds( toast_t::success ) == toast_stack::seconds( toast_t::info );
+
+			// where the stack starts over things at the bottom of a 720p screen.
 			const float dp     = 0.8f;  // 720 pixels high
 			const float start  = toast_stack::margin_dp * dp;
 			const float corner = toast_stack::clear( start, { 1050.0f, 560.0f, 200.0f, 128.0f }, 1280.0f, 720.0f, dp );
@@ -231,11 +252,9 @@ namespace p2sr::tests {
 			       hidden == start && low == 300.0f && menu && refits;
 		}
 
-		// a checked-in JPEG under tests/fixtures/ui. They were made with
-		// Pillow: 16x16 quadrants (red, green, blue, white) at 4:4:4 and
-		// 4:2:0, the same as a progressive file, a 21x13 colour ramp at
-		// 4:2:0 with a restart marker after every MCU, and a 9x9 greyscale
-		// image, 200 above row 4 and 100 below.
+		// a checked-in JPEG under tests/fixtures/ui, made with Pillow: 16x16 quadrants (red, green, blue, white) at
+		// 4:4:4 and 4:2:0 and as progressive, a 21x13 ramp at 4:2:0 with a restart marker after every MCU, and a
+		// 9x9 greyscale image, 200 above row 4 and 100 below.
 		bool decode_fixture( const char* name, image_t& image ) {
 			const std::string bytes = read_text( fixture_path( ( std::string{ "fixtures/ui/" } + name ).c_str( ) ) );
 			return decode_image( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), image );
@@ -288,6 +307,7 @@ namespace p2sr::tests {
 		bool test_jpeg_rejects( ) {
 			image_t image;
 
+			// progressive files are refused.
 			if( decode_fixture( "progressive.jpg", image ) || !image.m_pixels.empty( ) )
 				return false;
 
@@ -304,6 +324,7 @@ namespace p2sr::tests {
 			    decode_jpeg( noise, sizeof( noise ), image ) || decode_jpeg( nullptr, 0, image ) )
 				return false;
 
+			// this one only has to return.
 			decode_jpeg( bytes, whole.size( ) - 40, image );
 			return true;
 		}
@@ -345,6 +366,7 @@ namespace p2sr::tests {
 			                   !ui_image_source( "", source, sizeof( source ) ) &&
 			                   !ui_image_source( "avatar-1", source, 8 );
 
+			// a bad name, size or picture adds nothing.
 			const std::size_t  before = ui_image_count( );
 			const std::uint8_t half[]{ 255, 255, 255, 128, 0, 0, 0, 255 };
 			const std::uint8_t red[]{ 255, 0, 0, 255, 255, 0, 0, 255 };
@@ -353,6 +375,8 @@ namespace p2sr::tests {
 			                     !add_ui_image( "test image", 2, 1, half ) &&
 			                     !add_ui_image( "test-image", max_ui_image_side + 1, 1, half ) &&
 			                     !add_ui_image( "test-image", 2, 1, nullptr );
+
+			// a good one is kept premultiplied.
 			const bool added = add_ui_image( "test-image", 2, 1, half ) && ui_image_count( ) == before + 1 &&
 			                   find_ui_image( "?p2sr/image/test-image", image ) && image.m_width == 2 &&
 			                   image.m_height == 1 && image.m_pixels.size( ) == 8 && image.m_pixels[ 0 ] == 128 &&
@@ -364,6 +388,8 @@ namespace p2sr::tests {
 			const bool replaced = add_ui_image( "test-image", 2, 1, red, true ) && ui_image_count( ) == before + 1 &&
 			                      find_ui_image( "?p2sr/image/test-image", image, &nearest ) &&
 			                      image.m_pixels[ 0 ] == 255 && image.m_pixels[ 1 ] == 0 && nearest && smooth;
+
+			// other sources find nothing, and removing drops it.
 			const bool others = !find_ui_image( "?p2sr/image/other", image ) &&
 			                    !find_ui_image( "theme/icons/check.tga", image ) && !find_ui_image( nullptr, image );
 			remove_ui_image( "test-image" );
@@ -459,7 +485,7 @@ namespace p2sr::tests {
 			       os::key_from_sdl( 'A' ) == os::key_t::unknown;
 		}
 
-		bool test_sdl_events( ) {
+		bool sdl_keys_decode( ) {
 			os::input_event_t events[ 8 ]{ };
 
 			// key down 'q' with left shift and right control, for window 3.
@@ -475,6 +501,12 @@ namespace p2sr::tests {
 			if( os::decode_sdl_event( key.m_bytes, 4, events, 8 ) != 0 ||
 			    os::decode_sdl_event( key.m_bytes, 0, events, 8 ) != 1 )
 				return false;
+
+			return true;
+		}
+
+		bool sdl_buttons_decode( ) {
+			os::input_event_t events[ 8 ]{ };
 
 			// right button at (12, 34) maps to button 1.
 			sdl_event_t click( 0x401, 3 );
@@ -493,19 +525,31 @@ namespace p2sr::tests {
 			    events[ 0 ].m_kind != os::input_kind_t::mouse_up || events[ 0 ].m_button != 4 )
 				return false;
 
+			// and SDL's 4 is button 3.
 			side.set< std::uint8_t >( 16, 4 );
 
 			if( os::decode_sdl_event( side.m_bytes, 3, events, 8 ) != 1 || events[ 0 ].m_button != 3 )
 				return false;
 
+			// the middle button.
 			side.set< std::uint8_t >( 16, 2 );
 
 			if( os::decode_sdl_event( side.m_bytes, 3, events, 8 ) != 1 || events[ 0 ].m_button != 2 )
 				return false;
 
+			// a sixth button is dropped.
 			side.set< std::uint8_t >( 16, 6 );
 
 			if( os::decode_sdl_event( side.m_bytes, 3, events, 8 ) != 0 )
+				return false;
+
+			return true;
+		}
+
+		bool test_sdl_events( ) {
+			os::input_event_t events[ 8 ]{ };
+
+			if( !sdl_keys_decode( ) || !sdl_buttons_decode( ) )
 				return false;
 
 			// a flipped wheel turns around.
@@ -536,6 +580,27 @@ namespace p2sr::tests {
 			       os::decode_sdl_event( moved.m_bytes, 3, events, 8 ) == 0 &&
 			       os::decode_sdl_event( other.m_bytes, 3, events, 8 ) == 0 &&
 			       os::decode_sdl_event( nullptr, 0, events, 8 ) == 0;
+		}
+
+		// many steps add up without drifting.
+		bool steps_run_ends_round( const step_policy_t& scaled ) {
+			// a run of presses from 0 to 1000 and back ends on round values.
+			double value = 0.0;
+
+			for( int press = 0; press < 60; ++press )
+				value = step_number( value, 1.0, scaled, 0.0, 1000.0, 0.01 );
+
+			const bool up = value == 1000.0;
+
+			// all the way down again.
+			for( int press = 0; press < 80; ++press )
+				value = step_number( value, -1.0, scaled, 0.0, 1000.0, 0.01 );
+
+			// a float's 0.1 counts as 0.1.
+			const bool floats =
+			    std::fabs( step_number( static_cast< double >( 0.1f ), -1.0, scaled, 0.0, 1.0, 0.01 ) - 0.09 ) < 1e-9;
+
+			return up && value == 0.0 && floats;
 		}
 
 		// number controls step alike: from typed values to the grid,
@@ -649,60 +714,49 @@ namespace p2sr::tests {
 				}
 			}
 
-			// a run of presses from 0 to 1000 and back ends on round values.
-			double value = 0.0;
+			const bool presses = steps_run_ends_round( scaled );
 
-			for( int press = 0; press < 60; ++press )
-				value = step_number( value, 1.0, scaled, 0.0, 1000.0, 0.01 );
+			return ok && presses;
+		}
 
-			const bool up = value == 1000.0;
+		// what a pressed key does to a find field that is empty or filled.
+		find_field::action_t find_press( os::key_t key, std::uint32_t modifiers, bool filled ) {
+			os::input_event_t event{ };
+			event.m_kind      = os::input_kind_t::key_down;
+			event.m_key       = key;
+			event.m_modifiers = modifiers;
 
-			for( int press = 0; press < 80; ++press )
-				value = step_number( value, -1.0, scaled, 0.0, 1000.0, 0.01 );
-
-			// a float's 0.1 counts as 0.1.
-			const bool floats =
-			    std::fabs( step_number( static_cast< double >( 0.1f ), -1.0, scaled, 0.0, 1.0, 0.01 ) - 0.09 ) < 1e-9;
-
-			return ok && up && value == 0.0 && floats;
+			return find_field::action_for( event, filled );
 		}
 
 		// Ctrl+F finds a screen's search, Escape empties it before it leaves
 		// the screen, and every other key goes where it went.
 		bool test_find_field( ) {
 			using find_field::action_t;
-			const auto press = []( os::key_t key, std::uint32_t modifiers, bool filled ) {
-				os::input_event_t event{ };
-				event.m_kind      = os::input_kind_t::key_down;
-				event.m_key       = key;
-				event.m_modifiers = modifiers;
-
-				return find_field::action_for( event, filled );
-			};
-
 			os::input_event_t released{ };
 			released.m_kind      = os::input_kind_t::key_up;
 			released.m_key       = os::key_t::f;
 			released.m_modifiers = os::modifier_control;
 
-			return press( os::key_t::f, os::modifier_control, false ) == action_t::focus &&
-			       press( os::key_t::f, os::modifier_control, true ) == action_t::focus &&
-			       press( os::key_t::f, 0, true ) == action_t::none &&
-			       press( os::key_t::escape, 0, true ) == action_t::clear &&
-			       press( os::key_t::escape, 0, false ) == action_t::none &&
+			return find_press( os::key_t::f, os::modifier_control, false ) == action_t::focus &&
+			       find_press( os::key_t::f, os::modifier_control, true ) == action_t::focus &&
+			       find_press( os::key_t::f, 0, true ) == action_t::none &&
+			       find_press( os::key_t::escape, 0, true ) == action_t::clear &&
+			       find_press( os::key_t::escape, 0, false ) == action_t::none &&
 			       find_field::action_for( released, true ) == action_t::none;
 		}
 
 		// a screen fades in over screen_fade_seconds, eased out, and back
 		// out the same way; turned round midway it starts where it is and
 		// takes only the share of the time that is left to cover.
-		bool test_screen_fade( ) {
+		bool screen_fades_in_and_out( ) {
 			const double  length = screen_fade_seconds;
 			screen_fade_t fade;
 
 			if( fade.opacity( 0.0 ) != 0.0f || !fade.done( 0.0 ) )
 				return false;
 
+			// in from nothing, fast at first.
 			fade.start( 1.0f, 10.0 );
 			const float early = fade.opacity( 10.0 + length * 0.25 );
 
@@ -711,6 +765,7 @@ namespace p2sr::tests {
 			    early <= 0.0f || early >= half )
 				return false;
 
+			// all the way in after its time, and stays.
 			if( !fade.done( 10.0 + length + 1e-9 ) || fade.opacity( 10.0 + length + 1e-9 ) != 1.0f ||
 			    fade.opacity( 99.0 ) != 1.0f )
 				return false;
@@ -731,16 +786,22 @@ namespace p2sr::tests {
 			    !fade.done( end + 1e-9 ) || fade.opacity( end + 1e-9 ) != 1.0f )
 				return false;
 
+			return true;
+		}
+
+		// a fade left behind by a page switch, and one shown at once.
+		bool screen_fade_switches_pages( ) {
+			const double  length = screen_fade_seconds;
+			screen_fade_t fade;
+			fade.start( 1.0f, 10.0 );
+
 			// a fade to where it already is ends at once.
 			fade.start( 1.0f, 30.0 );
 			const bool still = fade.done( 30.0 ) && fade.opacity( 30.0 ) == 1.0f;
 
-			// a page left inside its screen group stays as it is while
-			// the next one fades in over it, and is gone only then; opened
-			// again meanwhile, it is whole at once.
-			// held at what it showed when the switch began, from when the
-			// next page is shown: here 50 ms later, the time a big page takes
-			// to come up to date.
+			// a page left in its screen group is held at what it showed while the next one fades in over it, from when
+			// the next is shown (here 50 ms later, as a big page takes), then it is gone; opened again meanwhile, it
+			// is whole at once.
 			screen_fade_t next;
 			const double  shown = 40.0 + 0.05;
 			fade.start( 0.0f, 40.0 );
@@ -752,8 +813,11 @@ namespace p2sr::tests {
 					return false;
 			}
 
+			// once the next one is in, the old one is gone.
 			const double crossed = shown + length + 1e-9;
 			const bool   swapped = fade.done( crossed ) && next.done( crossed ) && next.opacity( crossed ) == 1.0f;
+
+			// opened again while held.
 			fade.hold( fade.opacity( 50.0 ), 50.0 );
 			fade.start( 1.0f, 50.0 + length * 0.5 );
 
@@ -763,6 +827,10 @@ namespace p2sr::tests {
 
 			return still && swapped && fade.done( 50.0 + length * 0.5 ) && next.done( 60.0 + length * 0.5 ) &&
 			       next.opacity( 60.0 + length * 0.5 ) == 1.0f && length >= 0.1 && length <= 0.15;
+		}
+
+		bool test_screen_fade( ) {
+			return screen_fades_in_and_out( ) && screen_fade_switches_pages( );
 		}
 
 		bool test_dp_ratio( ) {
@@ -799,15 +867,13 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// without a device the UI accepts work and answers the game thread's
-		// questions from its own bookkeeping; nothing draws.
-		bool test_ui_without_device( ) {
-			Ui ui;
-
+		bool deviceless_screens( Ui& ui ) {
+			// screens register once each, with a name and a document.
 			if( ui.available( ) || !ui.add_screen( "test", "test/test.rml" ) || ui.add_screen( "", "x.rml" ) ||
 			    ui.add_screen( "x", nullptr ) )
 				return false;
 
+			// opening and closing are remembered.
 			if( !ui.open( "test" ) || ui.open( "test" ) || !ui.showing( "test" ) || ui.showing( "other" ) )
 				return false;
 
@@ -822,11 +888,16 @@ namespace p2sr::tests {
 			if( ui.showing( "test" ) )
 				return false;
 
+			return true;
+		}
+
+		bool deviceless_models( Ui& ui, ui_model_t& model ) {
 			bool         flag{ };
 			std::int32_t number{ };
 			char         text[ 8 ]{ };
 
-			const ui_model_t model = ui.create_model( "test_model" );
+			// a model and its values bind; bad names and buffers don't.
+			model = ui.create_model( "test_model" );
 			if( model == invalid_model || ui.create_model( "" ) != invalid_model )
 				return false;
 
@@ -854,6 +925,10 @@ namespace p2sr::tests {
 				ui.destroy_model( again );
 			}
 
+			return true;
+		}
+
+		bool deviceless_styles( Ui& ui ) {
 			ui.set_hud_visible( false );
 
 			if( ui.hud_visible( ) )
@@ -872,6 +947,12 @@ namespace p2sr::tests {
 			ui.remove_stylesheet( "never_added" );
 			ui.remove_stylesheet( nullptr );
 
+			return true;
+		}
+
+		// model is the destroyed one.
+		bool deviceless_hud_elements( Ui& ui, ui_model_t model ) {
+			// a HUD element is placed and hidden by its name.
 			const bool hud = ui.add_hud_element( "timer", "hud/timer.rml" ) &&
 			                 ui.set_hud_element_position( "timer", 0.1f, 0.2f ) &&
 			                 !ui.set_hud_element_position( "timer", 1.5f, 0.0f ) &&
@@ -898,6 +979,16 @@ namespace p2sr::tests {
 			return hud && styled && removed;
 		}
 
+		// without a device the UI accepts work and answers the game thread's
+		// questions from its own bookkeeping; nothing draws.
+		bool test_ui_without_device( ) {
+			Ui         ui;
+			ui_model_t model{ };
+
+			return deviceless_screens( ui ) && deviceless_models( ui, model ) && deviceless_styles( ui ) &&
+			       deviceless_hud_elements( ui, model );
+		}
+
 		// what a bound event's callback was handed, and on which thread.
 		struct event_log_t {
 			std::uint32_t              m_threads[ 8 ]{ };
@@ -919,16 +1010,15 @@ namespace p2sr::tests {
 			seen.m_calls.push_back( call );
 		}
 
-		// one entry per screen id. adding an id again replaces its entry
-		// (the old document dropped), removing one erases it, and an unknown id
-		// changes nothing; Ui forgets a removed screen as open and queues the
-		// removal for the backend.
+		// one entry per screen id: adding it again replaces it (the old document dropped), removing erases it and an
+		// unknown id changes nothing. Ui forgets a removed screen as open and queues the removal for the backend.
 		bool test_ui_screen_entries( ) {
 			struct entry_t {
 				std::string m_id;
 				std::string m_document;
 			};
 
+			// the entry list itself.
 			std::vector< entry_t >     screens;
 			std::vector< std::string > dropped;
 			const auto                 drop = [ & ]( entry_t& entry ) { dropped.push_back( entry.m_document ); };
@@ -942,6 +1032,7 @@ namespace p2sr::tests {
 			                     dropped == std::vector< std::string >{ "old.rml", "new.rml" } &&
 			                     !erase_screen( screens, "mod_panel", drop ) && dropped.size( ) == 2;
 
+			// then through Ui, up to what the backend is sent.
 			Ui                ui;
 			const std::size_t mark = UiBackend::instance( ).queued_commands( ).size( );
 			const bool opened      = ui.add_screen( "test_removed", "screens/none.rml" ) && ui.open( "test_removed" ) &&
@@ -967,6 +1058,15 @@ namespace p2sr::tests {
 			       queued.back( ).first == ui_command_t::kind_t::preload && queued.back( ).second.empty( );
 		}
 
+		// what the presenting thread does: a toggle, a move and a close.
+		void raise_three( UiBackend& backend, const ui_event_binding_t& binding, bool& raised ) {
+			const char* toggle[]{ "toggle", "3.000000" };
+			const char* move[]{ "move", "2", "-1" };
+			const char* close[]{ "close" };
+			raised = backend.raise_event( binding, toggle, 2, false ) &&
+			         backend.raise_event( binding, move, 3, false ) && backend.raise_event( binding, close, 1, false );
+		}
+
 		// a screen's events are raised where RmlUi takes input (the
 		// thread that presents) and run on the thread that drains them (the
 		// game thread), oldest first, with their arguments copied.
@@ -976,19 +1076,13 @@ namespace p2sr::tests {
 			const ui_model_t model   = ui.create_model( "test_events" );
 			event_log_t      seen;
 
+			// raise three events from another thread.
 			if( model == invalid_model || backend.run_events( ) != 0 )
 				return false;
 
 			const ui_event_binding_t binding{ &log_event, &seen, model, backend.model_generation( model ) };
 			bool                     raised{ };
-			std::thread              presenting{ [ & ] {
-                const char* toggle[]{ "toggle", "3.000000" };
-                const char* move[]{ "move", "2", "-1" };
-                const char* close[]{ "close" };
-                raised = backend.raise_event( binding, toggle, 2, false ) &&
-                         backend.raise_event( binding, move, 3, false ) &&
-                         backend.raise_event( binding, close, 1, false );
-            } };
+			std::thread presenting{ raise_three, std::ref( backend ), std::cref( binding ), std::ref( raised ) };
 			presenting.join( );
 
 			// nothing runs until the game thread drains, then all of it, once.
@@ -1011,15 +1105,18 @@ namespace p2sr::tests {
 			event_log_t      seen;
 			const char*      arguments[]{ "click" };
 
+			// queue an event, then destroy its model.
 			if( model == invalid_model ||
 			    !backend.raise_event( { &log_event, &seen, model, backend.model_generation( model ) }, arguments, 1,
 			                          true ) )
 				return false;
 
 			ui.destroy_model( model );
-			const bool       dropped = backend.run_events( ) == 0 && seen.m_count == 0;
-			const ui_model_t again   = ui.create_model( "test_events" );
-			const bool       fresh   = again != invalid_model &&
+			const bool dropped = backend.run_events( ) == 0 && seen.m_count == 0;
+
+			// a new model in the slot runs its own.
+			const ui_model_t again = ui.create_model( "test_events" );
+			const bool       fresh = again != invalid_model &&
 			                   backend.raise_event( { &log_event, &seen, again, backend.model_generation( again ) },
 			                                        arguments, 1, false ) &&
 			                   backend.run_events( ) == 1 && seen.m_count == 1;
@@ -1040,6 +1137,7 @@ namespace p2sr::tests {
 			if( model == invalid_model )
 				return false;
 
+			// fill the queue to its capacity.
 			const ui_event_binding_t binding{ &log_event, &seen, model, backend.model_generation( model ) };
 			bool                     filled = true;
 
@@ -1049,6 +1147,7 @@ namespace p2sr::tests {
 				filled = filled && backend.raise_event( binding, arguments, 1, false );
 			}
 
+			// one more is refused, and it takes events again once drained.
 			const char* extra[]{ "extra" };
 			const bool  refused = !backend.raise_event( binding, extra, 1, false ) &&
 			                     backend.warnings( ) == warnings + 1;
@@ -1064,6 +1163,7 @@ namespace p2sr::tests {
 		// arguments are copied in whole up to what an event holds: more are
 		// dropped, and text past its room is cut at a whole UTF-8 character.
 		bool test_ui_event_arguments( ) {
+			// missing arguments read as empty.
 			ui_event_t  event{ };
 			const char* none[]{ nullptr, "" };
 			const char* out[ ui_event_t::max_arguments ]{ };
@@ -1072,13 +1172,14 @@ namespace p2sr::tests {
 			if( event.arguments( out ) != 2 || std::strcmp( out[ 0 ], "" ) != 0 || std::strcmp( out[ 1 ], "" ) != 0 )
 				return false;
 
+			// arguments past the most it holds are dropped.
 			const char* many[]{ "0", "1", "2", "3", "4", "5", "6", "7", "8", "9" };
 			event.set_arguments( many, 10 );
 
 			if( event.arguments( out ) != ui_event_t::max_arguments || std::strcmp( out[ 7 ], "7" ) != 0 )
 				return false;
 
-			// a value that fills the text up to one "Ã©" over its end, then one more argument.
+			// a value that fills the text up to one "é" over its end, then one more argument.
 			std::string long_text( ui_event_t::text_capacity - 2, 'a' );
 			long_text += "\xC3\xA9";
 			const char* full[]{ long_text.c_str( ), "after" };
@@ -1113,6 +1214,7 @@ namespace p2sr::tests {
 				bool         m_on;
 			};
 
+			// a good layout for these rows.
 			const row_t       rows[ 2 ]{ { "first", 1, true }, { "second", 2, false } };
 			const std::size_t count = 2;
 
@@ -1126,6 +1228,7 @@ namespace p2sr::tests {
 			const ui_field_t no_buffer[]{ { "name", ui_value_t::text, 0, 0 } };
 			const ui_field_t past_end[]{ { "value", ui_value_t::integer, sizeof( row_t ) - 2, 0 } };
 
+			// only the good one binds.
 			Ui               ui;
 			const ui_model_t model    = ui.create_model( "list_test" );
 			const bool       valid    = ui.bind_list( model, "rows", fields, 3, rows, sizeof( row_t ), &count );
@@ -1155,6 +1258,7 @@ namespace p2sr::tests {
 			float             decimal{ };
 			char              text[ 8 ]{ };
 
+			// bind one of each.
 			Ui             ui;
 			model_binder_t bind{ ui, ui.create_model( "binder_test" ) };
 			bind.value( "binder_toggle", toggle );
@@ -1166,11 +1270,13 @@ namespace p2sr::tests {
 			bind.also( true );
 			const bool bound = bind.m_bound;
 
+			// a refused name stops everything after it.
 			bind.value( "", toggle );
 			const bool refused = !bind.m_bound;
 			bind.value( "binder_late", integer );
 			bind.also( true );
 
+			// what reached the backend, in order.
 			std::vector< std::string > names;
 
 			for( const auto& [ kind, name ] : UiBackend::instance( ).queued_commands( ) )
@@ -1201,6 +1307,7 @@ namespace p2sr::tests {
 				}
 			};
 
+			// a key with its number, one without, and a method that takes none.
 			screen_t          screen;
 			const char* const key[]{ "27" };
 			model_binder_t::run< &screen_t::key >( &screen, key, 1 );
@@ -1210,10 +1317,7 @@ namespace p2sr::tests {
 			return screen.m_key == 27 && screen.m_closed == 1;
 		}
 
-		// a list that gets shorter (a search, the PBs-only filter) drops
-		// its rows' elements without RmlUi reading past the producer's rows:
-		// the views on the repeated element itself update level with
-		// data-for, so they can read a dropped row first; it reads blank.
+		// counts RmlUi's complaints about reads past a list.
 		struct list_log_t final : Rml::SystemInterface {
 			int m_misses{ };
 
@@ -1260,14 +1364,67 @@ namespace p2sr::tests {
 			}
 		};
 
-		bool test_ui_list_shrinks( ) {
-			struct row_t {
-				std::int32_t m_index;
-				char         m_name[ 8 ];
-			};
+		struct shrink_row_t {
+			std::int32_t m_index;
+			char         m_name[ 8 ];
+		};
 
-			row_t       rows[ 10 ]{ };
-			std::size_t count = 10;
+		// what the list did as it was shown and cut down to one row.
+		struct shrink_result_t {
+			bool m_shown{ };
+			bool m_shrunk{ };
+			bool m_quiet{ };
+			bool m_guarded{ };
+		};
+
+		shrink_result_t shrink_list( Rml::Context& context, UiListDefinition& list, std::size_t& count,
+		                             list_log_t& log ) {
+			shrink_result_t out{ };
+
+			Rml::DataModelConstructor constructor = context.CreateDataModel( "list" );
+			if( !constructor || !constructor.BindCustomDataVariable( "rows", Rml::DataVariable( &list, &list ) ) )
+				return out;
+
+			// one paragraph per row, reading several of its members.
+			Rml::DataModelHandle  handle = constructor.GetModelHandle( );
+			Rml::ElementDocument* document =
+			    context.LoadDocumentFromMemory( "<rml><body data-model=\"list\"><div id=\"rows\"><p "
+			                                    "data-for=\"row : rows\" data-attr-data-index=\"row.index\" "
+			                                    "data-class-odd=\"row.index % 2 == 1\" data-if=\"row.index >= "
+			                                    "0\">{{ row.name }}</p></div></body></rml>" );
+
+			Rml::Element* parent = document ? document->GetElementById( "rows" ) : nullptr;
+			if( parent ) {
+				document->Show( );
+				context.Update( );
+
+				// data-for keeps its own hidden element among the rows.
+				out.m_shown = parent->GetNumChildren( ) == 11 && log.m_misses == 0;
+
+				// cut to one row: the others go, and nothing reads past the end.
+				count = 1;
+				handle.DirtyVariable( "rows" );
+				context.Update( );
+				context.Update( );
+				out.m_shrunk = parent->GetNumChildren( ) == 2;
+				out.m_quiet  = log.m_misses == 0;
+
+				// past every row RmlUi was told about is still a mistake.
+				out.m_guarded = !list.Child( nullptr, Rml::DataAddressEntry( 5 ) ) && log.m_misses == 1;
+			}
+
+			if( document )
+				document->Close( );
+
+			return out;
+		}
+
+		// a list that gets shorter (a search, a filter) drops rows without RmlUi reading past the producer's: the
+		// views on the repeated element update level with data-for, so they can read a dropped row first, as blank.
+		bool test_ui_list_shrinks( ) {
+			// ten rows in a list.
+			shrink_row_t rows[ 10 ]{ };
+			std::size_t  count = 10;
 
 			for( std::int32_t index = 0; index < 10; ++index ) {
 				rows[ index ].m_index = index;
@@ -1275,6 +1432,7 @@ namespace p2sr::tests {
 				               static_cast< int >( index ) );
 			}
 
+			// RmlUi with a log that counts reads past the list.
 			list_log_t    log;
 			list_render_t render;
 			Rml::SetSystemInterface( &log );
@@ -1283,62 +1441,32 @@ namespace p2sr::tests {
 			if( !Rml::Initialise( ) )
 				return false;
 
+			// describe a row to RmlUi.
 			Rml::Context*    context = Rml::CreateContext( "list_shrinks", { 640, 360 } );
-			UiListDefinition list{ rows, sizeof( row_t ), &count };
-			list.m_row.m_members.push_back( { "index", offsetof( row_t, m_index ),
+			UiListDefinition list{ rows, sizeof( shrink_row_t ), &count };
+			list.m_row.m_members.push_back( { "index", offsetof( shrink_row_t, m_index ),
 			                                  std::make_unique< UiFieldDefinition >( ui_value_t::integer, 0 ) } );
 			list.m_row.m_members.push_back(
-			    { "name", offsetof( row_t, m_name ),
-			      std::make_unique< UiFieldDefinition >( ui_value_t::text, sizeof( row_t::m_name ) ) } );
+			    { "name", offsetof( shrink_row_t, m_name ),
+			      std::make_unique< UiFieldDefinition >( ui_value_t::text, sizeof( shrink_row_t::m_name ) ) } );
 
-			bool shown = false, shrunk = false, quiet = false, guarded = false;
-
-			Rml::DataModelConstructor constructor = context ? context->CreateDataModel( "list" )
-			                                                : Rml::DataModelConstructor{ };
-			if( constructor && constructor.BindCustomDataVariable( "rows", Rml::DataVariable( &list, &list ) ) ) {
-				Rml::DataModelHandle  handle = constructor.GetModelHandle( );
-				Rml::ElementDocument* document =
-				    context->LoadDocumentFromMemory( "<rml><body data-model=\"list\"><div id=\"rows\"><p "
-				                                     "data-for=\"row : rows\" data-attr-data-index=\"row.index\" "
-				                                     "data-class-odd=\"row.index % 2 == 1\" data-if=\"row.index >= "
-				                                     "0\">{{ row.name }}</p></div></body></rml>" );
-
-				Rml::Element* parent = document ? document->GetElementById( "rows" ) : nullptr;
-				if( parent ) {
-					document->Show( );
-					context->Update( );
-
-					// data-for keeps its own hidden element among the rows.
-					shown = parent->GetNumChildren( ) == 11 && log.m_misses == 0;
-
-					count = 1;
-					handle.DirtyVariable( "rows" );
-					context->Update( );
-					context->Update( );
-					shrunk = parent->GetNumChildren( ) == 2;
-					quiet  = log.m_misses == 0;
-
-					// past every row RmlUi was told about is still a mistake.
-					guarded = !list.Child( nullptr, Rml::DataAddressEntry( 5 ) ) && log.m_misses == 1;
-				}
-
-				if( document )
-					document->Close( );
-			}
+			const shrink_result_t result = context ? shrink_list( *context, list, count, log ) : shrink_result_t{ };
 
 			Rml::RemoveContext( "list_shrinks" );
 			Rml::Shutdown( );
 
-			if( !( shown && shrunk && quiet && guarded ) )
-				std::printf( "\n  shown=%d shrunk=%d quiet=%d (%d misses) guarded=%d\n", shown, shrunk, quiet,
-				             log.m_misses, guarded );
+			const bool all = result.m_shown && result.m_shrunk && result.m_quiet && result.m_guarded;
+			if( !all )
+				std::printf( "\n  shown=%d shrunk=%d quiet=%d (%d misses) guarded=%d\n", result.m_shown,
+				             result.m_shrunk, result.m_quiet, log.m_misses, result.m_guarded );
 
-			return shown && shrunk && quiet && guarded;
+			return all;
 		}
 
 		// a hidden document costs nothing a frame: a change made in it
 		// while hidden waits, and is applied on the frame it's shown again.
 		bool test_ui_hidden_document_idle( ) {
+			// a document whose row turns opaque with a class.
 			list_log_t    log;
 			list_render_t render;
 			Rml::SetSystemInterface( &log );
@@ -1361,12 +1489,14 @@ namespace p2sr::tests {
 				context->Update( );
 				shown = row->GetComputedValues( ).opacity( ) == 0.5f;
 
+				// a change while hidden waits.
 				document->Hide( );
 				context->Update( );
 				row->SetClass( "on", true );
 				context->Update( );
 				idle = row->GetComputedValues( ).opacity( ) == 0.5f;
 
+				// and applies once shown.
 				document->Show( );
 				context->Update( );
 				caught_up = row->GetComputedValues( ).opacity( ) == 1.0f;
@@ -1392,10 +1522,8 @@ namespace p2sr::tests {
 			}
 		};
 
-		// the RmlUi patch (third_party/rmlui/P2SR_PATCHES.md): a one-line
-		// text that changes into one of the same width keeps its layout, as a
-		// timer in a monospaced font does on every tick; any other change lays
-		// the document out again.
+		// the RmlUi patch (third_party/rmlui/P2SR_PATCHES.md): a one-line text that changes into one of the same
+		// width keeps its layout, as a monospaced timer does on every tick; any other change lays out again.
 		bool test_ui_text_keeps_layout( ) {
 			list_log_t    log;
 			list_render_t render;
@@ -1407,6 +1535,7 @@ namespace p2sr::tests {
 
 			bool kept = false, shown = false, wider = false, spaced = false, laid_out = false;
 
+			// a line of monospaced text.
 			if( Rml::LoadFontFace( fixture_path( "../src/ui/theme/fonts/JetBrainsMono-Medium.ttf" ) ) ) {
 				Rml::Context*         context = Rml::CreateContext( "text_layout", { 640, 360 } );
 				Rml::ElementDocument* document =
@@ -1423,16 +1552,19 @@ namespace p2sr::tests {
 					context->Update( );
 					context->Render( );  // the line's width is measured when it is drawn
 
+					// the same width: the layout stays.
 					text->SetText( "56.78" );
 					kept  = !layout_probe_t::dirty( document );
 					shown = text->GetLines( ).size( ) == 1 && text->GetLines( )[ 0 ].text == "56.78";
 
+					// wider: laid out again.
 					text->SetText( "123.45" );
 					wider = layout_probe_t::dirty( document );
 					context->Update( );
 					context->Render( );
 					laid_out = text->GetLines( ).size( ) == 1 && text->GetLines( )[ 0 ].text == "123.45";
 
+					// so is text with a space in it.
 					text->SetText( "12 3.4" );
 					spaced = layout_probe_t::dirty( document );
 				}
@@ -1547,10 +1679,8 @@ namespace p2sr::tests {
 			}
 		};
 
-		// a HUD document as the test lays it out: its stylesheets inline (no
-		// path to resolve on either OS), no data model, every {{ value }} a
-		// short number and the template of every list shown once, as plain
-		// elements.
+		// a HUD document as the test lays it out: stylesheets inline (no path to resolve), no data model, every
+		// {{ value }} a short number and every list's template shown once, as plain elements.
 		std::string hud_document_text( const std::string& path ) {
 			std::string       text   = read_text( path );
 			const std::string folder = std::filesystem::path{ path }.parent_path( ).u8string( ) + "/";
@@ -1593,13 +1723,278 @@ namespace p2sr::tests {
 			return text;
 		}
 
-		// the HUD's parts give back their room whatever an option hides,
-		// in every built-in element: with each option on and
-		// off, each alone and all at once, in each layout, no part that shows
-		// nothing keeps a box, and what shows reaches every edge of the panel
-		// (no fixed width, room or gap left for a part that isn't there); each
-		// value takes its width from its text (hud_element.rcss, .fit). a
-		// new part or option is covered as soon as its document binds it.
+		// a clock the test moves, so widths that tween reach their end before they are measured.
+		struct moving_clock_t final : Rml::SystemInterface {
+			double m_time{ };
+
+			double GetElapsedTime( ) override {
+				return m_time;
+			}
+
+			bool LogMessage( Rml::Log::Type, const Rml::String& ) override {
+				return true;
+			}
+		};
+
+		// a class an element binds, with its expression.
+		struct bound_class_t {
+			Rml::Element* m_element;
+			std::string   m_name;
+			std::string   m_expression;
+		};
+
+		// the bound classes under panel; returns how many values lack a width of their own.
+		std::size_t collect_bound_classes( Rml::Element* panel, const std::string& id,
+		                                   std::vector< bound_class_t >& bound ) {
+			std::vector< Rml::Element* > stack{ panel };
+			std::size_t                  failures{ };
+			while( !stack.empty( ) ) {
+				Rml::Element* at = stack.back( );
+				stack.pop_back( );
+
+				// its data-class attributes, "&amp;" read back.
+				for( const auto& [ name, value ] : at->GetAttributes( ) ) {
+					if( name.rfind( "data-class-", 0 ) == 0 ) {
+						std::string expression = value.Get< Rml::String >( );
+						for( std::size_t amp = expression.find( "&amp;" ); amp != std::string::npos;
+						     amp             = expression.find( "&amp;" ) )
+                            expression.replace( amp, 5, "&" );
+						bound.push_back( { at, name.substr( 11 ), expression } );
+					}
+				}
+
+				for( int child = 0; child < at->GetNumChildren( ); ++child )
+					stack.push_back( at->GetChild( child ) );
+
+				// a value is as wide as its text, from its width in the
+				// model (.fit), on it or on its number.
+				if( at->IsClassSet( "readout-value" ) ) {
+					bool fits = false;
+					for( int child = -1; !fits && child < at->GetNumChildren( ); ++child ) {
+						Rml::Element* number = child < 0 ? at : at->GetChild( child );
+						fits = number->IsClassSet( "fit" ) && number->HasAttribute( "data-style-width" );
+					}
+
+					if( !fits ) {
+						std::printf( "\n  %s: %s has no width of its own", id.c_str( ), at->GetAddress( ).c_str( ) );
+						++failures;
+					}
+				}
+			}
+
+			return failures;
+		}
+
+		using option_view_t = std::map< std::string, std::int32_t >;
+
+		// the option values to try: the defaults, every toggle on and off at once, each alone
+		// on and each alone off, and each choice's every pick over the defaults.
+		std::vector< option_view_t > option_views( const hud::option_table_t& table ) {
+			option_view_t                defaults;
+			std::vector< std::size_t >   toggles;
+			std::vector< option_view_t > views;
+
+			for( std::size_t option = hud::common_option_count; option < table.count( ); ++option ) {
+				const hud::option_t* entry = table.at( option );
+				defaults[ entry->m_id ]    = entry->m_default;
+
+				if( entry->m_type == hud::option_type_t::toggle )
+					toggles.push_back( option );
+			}
+
+			// the toggles, together and one by one.
+			std::vector< option_view_t > toggled{ defaults };
+
+			for( const std::int32_t all : { 0, 1 } ) {
+				auto view = defaults;
+
+				for( const std::size_t option : toggles )
+					view[ table.at( option )->m_id ] = all;
+
+				toggled.push_back( view );
+
+				for( const std::size_t option : toggles ) {
+					auto single                        = view;
+					single[ table.at( option )->m_id ] = 1 - all;
+					toggled.push_back( single );
+				}
+			}
+
+			// and every pick of each choice over each of those.
+			for( const auto& view : toggled ) {
+				views.push_back( view );
+
+				for( std::size_t option = hud::common_option_count; option < table.count( ); ++option ) {
+					const hud::option_t* entry = table.at( option );
+					for( std::int32_t pick = 0; entry->m_type == hud::option_type_t::choice &&
+					                            pick < static_cast< std::int32_t >( entry->m_choice_count );
+					     ++pick ) {
+						auto chosen           = view;
+						chosen[ entry->m_id ] = pick;
+						views.push_back( chosen );
+					}
+				}
+			}
+
+			return views;
+		}
+
+		// whether the panel's room is just what shows in it, and what keeps room showing nothing.
+		struct room_t {
+			std::string m_empty;
+			bool        m_fits{ };
+			float       m_left{ };
+			float       m_top{ };
+			float       m_right{ };
+			float       m_bottom{ };
+		};
+
+		room_t measure_room( Rml::Element* panel ) {
+			// what shows: an element with text of its own or with no
+			// element showing inside it. one whose every part is hidden
+			// shows nothing and must take no room.
+			float                        left = 1e9f, top = 1e9f, right = -1e9f, bottom = -1e9f;
+			std::string                  empty;
+			std::vector< Rml::Element* > walk;
+
+			for( int child = 0; child < panel->GetNumChildren( ); ++child )
+				walk.push_back( panel->GetChild( child ) );
+			while( !walk.empty( ) ) {
+				Rml::Element* at = walk.back( );
+				walk.pop_back( );
+
+				if( at->GetTagName( ) == "#text" || !at->IsVisible( ) )
+					continue;
+
+				bool text_of_its_own = false, parts = false, parts_shown = false;
+
+				for( int child = 0; child < at->GetNumChildren( ); ++child ) {
+					Rml::Element* part = at->GetChild( child );
+					if( auto* words = rmlui_dynamic_cast< Rml::ElementText* >( part ) )
+						text_of_its_own = text_of_its_own ||
+						                  words->GetText( ).find_first_not_of( " \t\r\n" ) != Rml::String::npos;
+					else {
+						parts       = true;
+						parts_shown = parts_shown || part->IsVisible( );
+						walk.push_back( part );
+					}
+				}
+
+				const Rml::Vector2f size   = at->GetBox( ).GetSize( Rml::BoxArea::Border );
+				const Rml::Vector2f offset = at->GetAbsoluteOffset( Rml::BoxArea::Border );
+
+				if( size.x <= 0.5f || size.y <= 0.5f || ( parts_shown && !text_of_its_own ) )
+					continue;
+
+				if( parts && !text_of_its_own ) {
+					empty = at->GetAddress( );
+					continue;
+				}
+
+				left   = std::min< float >( left, offset.x );
+				top    = std::min< float >( top, offset.y );
+				right  = std::max< float >( right, offset.x + size.x );
+				bottom = std::max< float >( bottom, offset.y + size.y );
+			}
+
+			const Rml::Vector2f inside = panel->GetAbsoluteOffset( Rml::BoxArea::Content );
+			const Rml::Vector2f room   = panel->GetBox( ).GetSize( Rml::BoxArea::Content );
+			const bool          shown  = right > left;
+
+			// the spare room on each side.
+			const bool fits = !shown || ( left - inside.x <= 1.5f && top - inside.y <= 1.5f &&
+			                              inside.x + room.x - right <= 1.5f && inside.y + room.y - bottom <= 1.5f );
+			return {
+			    empty, fits, left - inside.x, top - inside.y, inside.x + room.x - right, inside.y + room.y - bottom };
+		}
+
+		void report_room( const std::string& id, const option_view_t& view, const room_t& room ) {
+			std::string options;
+
+			for( const auto& [ option, value ] : view )
+				options += " " + option + "=" + std::to_string( value );
+
+			if( !room.m_empty.empty( ) )
+				std::printf( "\n  %s:%s: %s shows nothing but keeps its room", id.c_str( ), options.c_str( ),
+				             room.m_empty.c_str( ) );
+			else
+				std::printf( "\n  %s:%s: room left around what shows (%.0f %.0f %.0f %.0f)", id.c_str( ),
+				             options.c_str( ), room.m_left, room.m_top, room.m_right, room.m_bottom );
+		}
+
+		bool load_fonts( std::initializer_list< const char* > names ) {
+			bool loaded = true;
+
+			for( const char* font : names )
+				loaded = loaded && Rml::LoadFontFace( fixture_path(
+				                       ( std::string{ "../src/ui/theme/fonts/" } + font + ".ttf" ).c_str( ) ) );
+
+			return loaded;
+		}
+
+		// one element's document through every option mix; returns what didn't fit.
+		std::size_t element_keeps_room( Rml::Context& context, moving_clock_t& log, const hud::HudRegistry& registry,
+		                                std::size_t index, std::size_t& checked ) {
+			std::size_t failures{ };
+
+			const hud::hud_element_t* element = registry.element( index );
+			const std::string         text =
+			    hud_document_text( fixture_path( ( "../src/ui/" + element->m_document ).c_str( ) ) );
+			Rml::ElementDocument* document = text.empty( ) ? nullptr : context.LoadDocumentFromMemory( text );
+
+			// the element's content, or its root.
+			Rml::Element* panel = document ? document->GetElementById( "hud-content" ) : nullptr;
+			if( document && !panel )
+				panel = document->GetFirstChild( );
+
+			if( !panel ) {
+				std::printf( "\n  %s: not laid out", element->m_id.c_str( ) );
+				++failures;
+
+				if( document )
+					document->Close( );
+
+				return failures;
+			}
+
+			document->Show( );
+
+			// every element's bound classes, and its values' widths.
+			std::vector< bound_class_t > bound;
+			failures += collect_bound_classes( panel, element->m_id, bound );
+
+			const hud::option_table_t table = registry.options( index );
+			const auto                views = option_views( table );
+
+			for( const auto& view : views ) {
+				// set the classes these options give, and let widths settle.
+				for( const bound_class_t& entry : bound ) {
+					hud_expression_t expression{ entry.m_expression, view };
+					entry.m_element->SetClass( entry.m_name, expression.either( ) != 0.0 );
+				}
+
+				for( int frame = 0; frame < 6; ++frame ) {
+					context.Update( );
+					log.m_time += 0.05;
+				}
+
+				++checked;
+
+				const room_t room = measure_room( panel );
+				if( room.m_empty.empty( ) && room.m_fits )
+					continue;
+
+				++failures;
+				report_room( element->m_id, view, room );
+			}
+
+			document->Close( );
+
+			return failures;
+		}
+
+		// every built-in HUD element, in every layout and option mix: no part that shows nothing keeps a box, and
+		// what shows reaches every edge of the panel, each value as wide as its text (hud_element.rcss, .fit).
 		bool test_hud_every_part_gives_space_back( ) {
 			Events             events;
 			Config             config;
@@ -1613,20 +2008,6 @@ namespace p2sr::tests {
 			if( !hud.install( sources ) )
 				return false;
 
-			// a clock that moves, so a width that tweens (the recording
-			// chip's slot) reaches its end before it is measured.
-			struct moving_clock_t final : Rml::SystemInterface {
-				double m_time{ };
-
-				double GetElapsedTime( ) override {
-					return m_time;
-				}
-
-				bool LogMessage( Rml::Log::Type, const Rml::String& ) override {
-					return true;
-				}
-			};
-
 			moving_clock_t log;
 			list_render_t  render;
 			Rml::SetSystemInterface( &log );
@@ -1637,215 +2018,14 @@ namespace p2sr::tests {
 				return false;
 			}
 
-			bool        fonts = true;
+			const bool  fonts = load_fonts( { "Inter-Regular", "Inter-Medium", "Inter-SemiBold", "Inter-Bold",
+			                                  "JetBrainsMono-Medium", "JetBrainsMono-SemiBold" } );
 			std::size_t checked{ }, failures{ };
-
-			for( const char* font : { "Inter-Regular", "Inter-Medium", "Inter-SemiBold", "Inter-Bold",
-			                          "JetBrainsMono-Medium", "JetBrainsMono-SemiBold" } )
-				fonts = fonts && Rml::LoadFontFace( fixture_path(
-				                     ( std::string{ "../src/ui/theme/fonts/" } + font + ".ttf" ).c_str( ) ) );
 
 			Rml::Context*           context  = fonts ? Rml::CreateContext( "hud_every_part", { 1280, 720 } ) : nullptr;
 			const hud::HudRegistry& registry = hud.registry( );
 			for( std::size_t index = 0; context && index < registry.count( ); ++index ) {
-				const hud::hud_element_t* element = registry.element( index );
-				const std::string         text =
-				    hud_document_text( fixture_path( ( "../src/ui/" + element->m_document ).c_str( ) ) );
-				Rml::ElementDocument* document = text.empty( ) ? nullptr : context->LoadDocumentFromMemory( text );
-
-				Rml::Element* panel = document ? document->GetElementById( "hud-content" ) : nullptr;
-				if( document && !panel )
-					panel = document->GetFirstChild( );
-
-				if( !panel ) {
-					std::printf( "\n  %s: not laid out", element->m_id.c_str( ) );
-					++failures;
-
-					if( document )
-						document->Close( );
-
-					continue;
-				}
-
-				document->Show( );
-
-				// every element's bound classes, from its data-class attributes.
-				struct bound_t {
-					Rml::Element* m_element;
-					std::string   m_name;
-					std::string   m_expression;
-				};
-
-				std::vector< bound_t >       bound;
-				std::vector< Rml::Element* > stack{ panel };
-				while( !stack.empty( ) ) {
-					Rml::Element* at = stack.back( );
-					stack.pop_back( );
-
-					for( const auto& [ name, value ] : at->GetAttributes( ) ) {
-						if( name.rfind( "data-class-", 0 ) == 0 ) {
-							std::string expression = value.Get< Rml::String >( );
-							for( std::size_t amp = expression.find( "&amp;" ); amp != std::string::npos;
-							     amp             = expression.find( "&amp;" ) )
-                                expression.replace( amp, 5, "&" );
-							bound.push_back( { at, name.substr( 11 ), expression } );
-						}
-					}
-
-					for( int child = 0; child < at->GetNumChildren( ); ++child )
-						stack.push_back( at->GetChild( child ) );
-
-					// a value is as wide as its text, from its width in the
-					// model (.fit), on it or on its number.
-					if( at->IsClassSet( "readout-value" ) ) {
-						bool fits = false;
-						for( int child = -1; !fits && child < at->GetNumChildren( ); ++child ) {
-							Rml::Element* number = child < 0 ? at : at->GetChild( child );
-							fits = number->IsClassSet( "fit" ) && number->HasAttribute( "data-style-width" );
-						}
-
-						if( !fits ) {
-							std::printf( "\n  %s: %s has no width of its own", element->m_id.c_str( ),
-							             at->GetAddress( ).c_str( ) );
-							++failures;
-						}
-					}
-				}
-
-				// the option values to try: the defaults, every toggle on and
-				// off at once, each alone on and each alone off, and each
-				// choice's every pick over the defaults.
-				const hud::option_table_t                            table = registry.options( index );
-				std::map< std::string, std::int32_t >                defaults;
-				std::vector< std::size_t >                           toggles;
-				std::vector< std::map< std::string, std::int32_t > > views;
-
-				for( std::size_t option = hud::common_option_count; option < table.count( ); ++option ) {
-					const hud::option_t* entry = table.at( option );
-					defaults[ entry->m_id ]    = entry->m_default;
-
-					if( entry->m_type == hud::option_type_t::toggle )
-						toggles.push_back( option );
-				}
-
-				std::vector< std::map< std::string, std::int32_t > > toggled{ defaults };
-
-				for( const std::int32_t all : { 0, 1 } ) {
-					auto view = defaults;
-
-					for( const std::size_t option : toggles )
-						view[ table.at( option )->m_id ] = all;
-
-					toggled.push_back( view );
-
-					for( const std::size_t option : toggles ) {
-						auto single                        = view;
-						single[ table.at( option )->m_id ] = 1 - all;
-						toggled.push_back( single );
-					}
-				}
-
-				for( const auto& view : toggled ) {
-					views.push_back( view );
-
-					for( std::size_t option = hud::common_option_count; option < table.count( ); ++option ) {
-						const hud::option_t* entry = table.at( option );
-						for( std::int32_t pick = 0; entry->m_type == hud::option_type_t::choice &&
-						                            pick < static_cast< std::int32_t >( entry->m_choice_count );
-						     ++pick ) {
-							auto chosen           = view;
-							chosen[ entry->m_id ] = pick;
-							views.push_back( chosen );
-						}
-					}
-				}
-
-				for( const auto& view : views ) {
-					for( const bound_t& entry : bound ) {
-						hud_expression_t expression{ entry.m_expression, view };
-						entry.m_element->SetClass( entry.m_name, expression.either( ) != 0.0 );
-					}
-
-					for( int frame = 0; frame < 6; ++frame ) {
-						context->Update( );
-						log.m_time += 0.05;
-					}
-
-					++checked;
-
-					// what shows: an element with text of its own or with no
-					// element showing inside it. one whose every part is hidden
-					// shows nothing and must take no room.
-					float                        left = 1e9f, top = 1e9f, right = -1e9f, bottom = -1e9f;
-					std::string                  empty;
-					std::vector< Rml::Element* > walk;
-
-					for( int child = 0; child < panel->GetNumChildren( ); ++child )
-						walk.push_back( panel->GetChild( child ) );
-					while( !walk.empty( ) ) {
-						Rml::Element* at = walk.back( );
-						walk.pop_back( );
-
-						if( at->GetTagName( ) == "#text" || !at->IsVisible( ) )
-							continue;
-
-						bool text_of_its_own = false, parts = false, parts_shown = false;
-
-						for( int child = 0; child < at->GetNumChildren( ); ++child ) {
-							Rml::Element* part = at->GetChild( child );
-							if( auto* words = rmlui_dynamic_cast< Rml::ElementText* >( part ) )
-								text_of_its_own = text_of_its_own ||
-								                  words->GetText( ).find_first_not_of( " \t\r\n" ) != Rml::String::npos;
-							else {
-								parts       = true;
-								parts_shown = parts_shown || part->IsVisible( );
-								walk.push_back( part );
-							}
-						}
-
-						const Rml::Vector2f size   = at->GetBox( ).GetSize( Rml::BoxArea::Border );
-						const Rml::Vector2f offset = at->GetAbsoluteOffset( Rml::BoxArea::Border );
-
-						if( size.x <= 0.5f || size.y <= 0.5f || ( parts_shown && !text_of_its_own ) )
-							continue;
-
-						if( parts && !text_of_its_own ) {
-							empty = at->GetAddress( );
-							continue;
-						}
-
-						left   = std::min< float >( left, offset.x );
-						top    = std::min< float >( top, offset.y );
-						right  = std::max< float >( right, offset.x + size.x );
-						bottom = std::max< float >( bottom, offset.y + size.y );
-					}
-
-					const Rml::Vector2f inside = panel->GetAbsoluteOffset( Rml::BoxArea::Content );
-					const Rml::Vector2f room   = panel->GetBox( ).GetSize( Rml::BoxArea::Content );
-					const bool          shown  = right > left;
-
-					const bool fits = !shown ||
-					                  ( left - inside.x <= 1.5f && top - inside.y <= 1.5f &&
-					                    inside.x + room.x - right <= 1.5f && inside.y + room.y - bottom <= 1.5f );
-					if( empty.empty( ) && fits )
-						continue;
-
-					++failures;
-					std::string options;
-
-					for( const auto& [ id, value ] : view )
-						options += " " + id + "=" + std::to_string( value );
-
-					if( !empty.empty( ) )
-						std::printf( "\n  %s:%s: %s shows nothing but keeps its room", element->m_id.c_str( ),
-						             options.c_str( ), empty.c_str( ) );
-					else
-						std::printf( "\n  %s:%s: room left around what shows (%.0f %.0f %.0f %.0f)",
-						             element->m_id.c_str( ), options.c_str( ), left - inside.x, top - inside.y,
-						             inside.x + room.x - right, inside.y + room.y - bottom );
-				}
-
-				document->Close( );
+				failures += element_keeps_room( *context, log, registry, index, checked );
 			}
 
 			Rml::RemoveContext( "hud_every_part" );
@@ -1858,54 +2038,14 @@ namespace p2sr::tests {
 			return context && checked > 0 && failures == 0;
 		}
 
-		// the HUD editor's options panel, from hud_editor.rml and the
-		// theme, with the Performance element's options as the editor lists
-		// them (the longest table): at 1280x720 and 1920x1080 the panel stays
-		// on screen and its options scroll inside it; every label shows whole
-		// beside or over its control, which stays inside the panel; and a
-		// focused option, the last, scrolls into view whole, a new selection
-		// back to the top.
-		bool test_hud_options_panel_fits( ) {
-			Events             events;
-			Config             config;
-			Ui                 ui;
-			hud::Hud           hud;
-			hud::hud_sources_t sources{ };
-			sources.m_ui     = &ui;
-			sources.m_config = &config;
-			sources.m_events = &events;
-
-			if( !hud.install( sources ) )
-				return false;
-
-			std::size_t             performance = 0;
-			const hud::HudRegistry& registry    = hud.registry( );
-			while( performance < registry.count( ) && registry.element( performance )->m_id != "performance" )
-				++performance;
-
-			const hud::option_table_t table = performance < registry.count( ) ? registry.options( performance )
-			                                                                  : hud::option_table_t{ };
-
-			// the panel's markup, its row once (the list's template) and no bindings.
-			const std::string page     = read_text( fixture_path( "../src/ui/screens/hud_editor/hud_editor.rml" ) );
-			const std::size_t style    = page.find( "<style>" );
-			const std::size_t style_to = page.find( "</style>" );
-			const std::size_t track    = page.find( "<div class=\"options-track\">" );
-			const std::size_t track_to = page.find( "<div class=\"share-track\">" );
-
-			if( style == std::string::npos || style_to == std::string::npos || track == std::string::npos ||
-			    track_to == std::string::npos || table.count( ) <= hud::common_option_count ) {
-				hud.remove( );
-				return false;
-			}
-
-			std::string       markup = page.substr( track, track_to - track );
-			const std::size_t slot   = markup.find( "<div data-for=\"option : options\">" );
+		// the track's markup with its row once per option; empty when the row isn't there.
+		std::string options_markup( std::string markup, std::size_t rows ) {
+			const std::size_t slot = markup.find( "<div data-for=\"option : options\">" );
 			if( slot == std::string::npos ) {
-				hud.remove( );
-				return false;
+				return { };
 			}
 
+			// one slot, without bindings or placeholders.
 			markup.replace( slot, std::strlen( "<div data-for=\"option : options\">" ), "<div class=\"option-slot\">" );
 
 			for( std::size_t at = markup.find( " data-" ); at != std::string::npos; at = markup.find( " data-", at ) ) {
@@ -1923,32 +2063,264 @@ namespace p2sr::tests {
 				const std::size_t open  = markup.find( "<div", slot_end );
 				const std::size_t close = markup.find( "</div>", slot_end );
 				const bool        empty = open < close && markup[ markup.find( '>', open ) - 1 ] == '/';  // <div .../>
-				depth += open < close ? ( empty ? 0 : 1 ) : -1;
+				if( open >= close )
+					--depth;
+
+				else if( !empty )
+					++depth;
+
 				slot_end = ( open < close ? open : close ) + 1;
 			}
 
 			slot_end += std::strlen( "</div>" ) - 1;
 			const std::string template_row = markup.substr( row_at, slot_end - row_at );
 
-			for( std::size_t index = 1; index < table.count( ); ++index )
+			for( std::size_t index = 1; index < rows; ++index )
 				markup.insert( slot_end, template_row );
 
-			const std::string text = "<rml><head><style>" + read_text( fixture_path( "../src/ui/theme/theme.rcss" ) ) +
-			                         read_text( fixture_path( "../src/ui/theme/components.rcss" ) ) +
-			                         page.substr( style + 7, style_to - style - 7 ) + "</style></head><body>" + markup +
-			                         "</body></rml>";
+			return markup;
+		}
 
-			struct moving_clock_t final : Rml::SystemInterface {
-				double m_time{ };
+		void fill_option_rows( const std::vector< Rml::Element* >& slots, const hud::option_table_t& table ) {
+			// each row as the editor fills it: its heading, label and only
+			// its own control, with its choices.
+			for( std::size_t index = 0; index < table.count( ); ++index ) {
+				const hud::option_t& option = *table.at( index );
+				Rml::ElementList     parts;
+				slots[ index ]->GetElementsByClassName( parts, "panel-option-heading" );
 
-				double GetElapsedTime( ) override {
-					return m_time;
+				const char* heading = hud::option_heading( table, index );
+				if( heading[ 0 ] )
+					parts[ 0 ]->SetInnerRML( heading );
+				else
+					parts[ 0 ]->GetParentNode( )->RemoveChild( parts[ 0 ] );
+
+				parts.clear( );
+				slots[ index ]->GetElementsByClassName( parts, "panel-option-label" );
+				parts[ 0 ]->SetInnerRML( option.m_label );
+
+				Rml::Element* const row = parts[ 0 ]->GetParentNode( );
+				for( int child = row->GetNumChildren( ) - 1; child > 0; --child ) {
+					Rml::Element* control = row->GetChild( child );
+					const bool toggle = control->IsClassSet( "toggle" ) && option.m_type == hud::option_type_t::toggle;
+					const bool choice = control->IsClassSet( "segmented" ) &&
+					                    option.m_type == hud::option_type_t::choice;
+
+					const bool number = control->IsClassSet( "panel-option-number" ) &&
+					                    option.m_type == hud::option_type_t::number;
+					if( !toggle && !choice && !number ) {
+						row->RemoveChild( control );
+						continue;
+					}
+
+					for( int segment = control->GetNumChildren( ) - 1; choice && segment >= 0; --segment ) {
+						if( static_cast< std::size_t >( segment ) >= option.m_choice_count )
+							control->RemoveChild( control->GetChild( segment ) );
+						else
+							control->GetChild( segment )->SetInnerRML( option.m_choices[ segment ].m_label );
+					}
 				}
+			}
+		}
 
-				bool LogMessage( Rml::Log::Type, const Rml::String& ) override {
-					return true;
+		void settle( moving_clock_t& clock, Rml::Context& context, int updates ) {
+			for( int update = 0; update < updates; ++update ) {
+				clock.m_time += 0.05;
+				context.Update( );
+			}
+		}
+
+		Rml::Element* options_panel( Rml::ElementDocument* document ) {
+			Rml::ElementList panels;
+			document->GetElementsByClassName( panels, "options" );
+
+			return panels[ 0 ];
+		}
+
+		std::size_t options_panel_off_screen( Rml::ElementDocument* document, Rml::Element* scroll,
+		                                      const int ( &screen )[ 2 ] ) {
+			// on screen, clear of the bar's strip, and scrolling inside.
+			Rml::Element* const panel  = options_panel( document );
+			const float         height = static_cast< float >( screen[ 1 ] );
+			const Rml::Vector2f at     = panel->GetAbsoluteOffset( Rml::BoxArea::Border );
+			const Rml::Vector2f size   = panel->GetBox( ).GetSize( Rml::BoxArea::Border );
+			const float         strip  = hud::editor_bar_strip( static_cast< float >( screen[ 0 ] ), height );
+			const bool          capped = at.y >= strip && at.y + size.y <= height - strip && size.y > 0.0f;
+
+			const bool overflows = scroll->GetScrollHeight( ) > scroll->GetClientHeight( ) + 1.0f;
+			if( !capped || !overflows ) {
+				std::printf( "\n  %dx%d: panel %.0f to %.0f of %.0f, scrolls %d", screen[ 0 ], screen[ 1 ], at.y,
+				             at.y + size.y, height, overflows );
+				return 1;
+			}
+
+			return 0;
+		}
+
+		std::size_t option_labels_cut( Rml::Element* panel, const std::vector< Rml::Element* >& slots,
+		                               const hud::option_table_t& table, const int ( &screen )[ 2 ] ) {
+			std::size_t failures{ };
+
+			// every label whole, beside its control or over it, and the
+			// control inside the panel's content.
+			const float right = panel->GetAbsoluteOffset( Rml::BoxArea::Content ).x +
+			                    panel->GetBox( ).GetSize( Rml::BoxArea::Content ).x;
+
+			for( std::size_t index = 0; index < table.count( ); ++index ) {
+				Rml::ElementList rows;
+				slots[ index ]->GetElementsByClassName( rows, "panel-option" );
+				Rml::Element* const label   = rows[ 0 ]->GetChild( 0 );
+				Rml::Element* const control = rows[ 0 ]->GetChild( 1 );
+				const float         label_x = label->GetAbsoluteOffset( Rml::BoxArea::Border ).x +
+				                      label->GetBox( ).GetSize( Rml::BoxArea::Border ).x;
+				const float label_y = label->GetAbsoluteOffset( Rml::BoxArea::Border ).y +
+				                      label->GetBox( ).GetSize( Rml::BoxArea::Border ).y;
+				const Rml::Vector2f place = control->GetAbsoluteOffset( Rml::BoxArea::Border );
+				const float         end   = place.x + control->GetBox( ).GetSize( Rml::BoxArea::Border ).x;
+
+				const bool apart = label_x <= place.x + 0.5f || label_y <= place.y + 0.5f;
+				if( !apart || end > right + 0.5f ) {
+					std::printf( "\n  %dx%d: %s: label to %.0f, control %.0f to %.0f, panel to %.0f", screen[ 0 ],
+					             screen[ 1 ], table.at( index )->m_label, label_x, place.x, end, right );
+					++failures;
 				}
-			};
+			}
+
+			return failures;
+		}
+
+		std::size_t option_focus_not_followed( moving_clock_t& clock, Rml::Context& context, Rml::Element* scroll,
+		                                       const std::vector< Rml::Element* >& slots, const int ( &screen )[ 2 ] ) {
+			// the last option focused scrolls into view whole; a new
+			// selection (the serial) back to the top.
+			slots.back( )->GetChild( 0 )->SetAttribute( "on", "" );
+			settle( clock, context, 40 );
+			const float view_top    = scroll->GetAbsoluteOffset( Rml::BoxArea::Padding ).y;
+			const float view_bottom = view_top + scroll->GetClientHeight( );
+			const float row_top     = slots.back( )->GetAbsoluteOffset( Rml::BoxArea::Border ).y;
+			const float row_bottom  = row_top + slots.back( )->GetBox( ).GetSize( Rml::BoxArea::Border ).y;
+			const float scrolled    = scroll->GetScrollTop( );
+			const bool  in_view     = scrolled > 0.0f && row_top >= view_top - 0.5f && row_bottom <= view_bottom + 0.5f;
+
+			// a new selection goes back to the top.
+			scroll->GetChild( 0 )->GetChild( 0 )->SetAttribute( "on", "1" );
+			settle( clock, context, 40 );
+
+			const bool top = scroll->GetScrollTop( ) < 0.5f;
+			if( !in_view || !top ) {
+				std::printf( "\n  %dx%d: last option %.0f to %.0f in %.0f to %.0f (scrolled %.0f), back to top %d",
+				             screen[ 0 ], screen[ 1 ], row_top, row_bottom, view_top, view_bottom, scrolled, top );
+				return 1;
+			}
+
+			return 0;
+		}
+
+		// a built-in element's option table; empty when there is no such element.
+		hud::option_table_t options_of( const hud::HudRegistry& registry, const char* id ) {
+			for( std::size_t index = 0; index < registry.count( ); ++index ) {
+				if( registry.element( index )->m_id == id )
+					return registry.options( index );
+			}
+
+			return { };
+		}
+
+		// the editor's panel with a row per option of the table; empty when its markup isn't there.
+		std::string options_page( const hud::option_table_t& table ) {
+			// the panel's markup, its row once (the list's template) and no bindings.
+			const std::string page     = read_text( fixture_path( "../src/ui/screens/hud_editor/hud_editor.rml" ) );
+			const std::size_t style    = page.find( "<style>" );
+			const std::size_t style_to = page.find( "</style>" );
+			const std::size_t track    = page.find( "<div class=\"options-track\">" );
+			const std::size_t track_to = page.find( "<div class=\"share-track\">" );
+
+			if( style == std::string::npos || style_to == std::string::npos || track == std::string::npos ||
+			    track_to == std::string::npos || table.count( ) <= hud::common_option_count ) {
+				return { };
+			}
+
+			const std::string markup = options_markup( page.substr( track, track_to - track ), table.count( ) );
+			if( markup.empty( ) ) {
+				return { };
+			}
+
+			// with the theme's styles and the screen's own.
+			return "<rml><head><style>" + read_text( fixture_path( "../src/ui/theme/theme.rcss" ) ) +
+			       read_text( fixture_path( "../src/ui/theme/components.rcss" ) ) +
+			       page.substr( style + 7, style_to - style - 7 ) + "</style></head><body>" + markup + "</body></rml>";
+		}
+
+		// one screen size of the test below; returns what didn't fit.
+		std::size_t options_panel_fails( moving_clock_t& clock, bool fonts, const std::string& text,
+		                                 const hud::option_table_t& table, const int ( &screen )[ 2 ] ) {
+			// load the panel at this size.
+			Rml::Context* context = fonts ? Rml::CreateContext( "hud_options_panel", { screen[ 0 ], screen[ 1 ] } )
+			                              : nullptr;
+			Rml::ElementDocument* document = context ? context->LoadDocumentFromMemory( text ) : nullptr;
+			Rml::ElementList      found;
+
+			if( document )
+				document->GetElementsByClassName( found, "option-slot" );
+
+			Rml::ElementList scrolls;
+
+			if( document )
+				document->GetElementsByClassName( scrolls, "options-scroll" );
+
+			if( found.size( ) != table.count( ) || scrolls.size( ) != 1 ) {
+				std::printf( "\n  %dx%d: no options panel (%d rows, %d lists)", screen[ 0 ], screen[ 1 ],
+				             static_cast< int >( found.size( ) ), static_cast< int >( scrolls.size( ) ) );
+				if( context )
+					Rml::RemoveContext( "hud_options_panel" );
+
+				return 1;
+			}
+
+			context->SetDensityIndependentPixelRatio( ui_dp_ratio( static_cast< float >( screen[ 1 ] ) ) );
+			document->Show( );
+			Rml::Element* const scroll = scrolls[ 0 ];
+
+			fill_option_rows( { found.begin( ), found.end( ) }, table );
+			const std::vector< Rml::Element* > slots( found.begin( ), found.end( ) );
+
+			settle( clock, *context, 20 );
+
+			std::size_t failures = options_panel_off_screen( document, scroll, screen );
+
+			failures += option_labels_cut( options_panel( document ), slots, table, screen );
+
+			failures += option_focus_not_followed( clock, *context, scroll, slots, screen );
+
+			document->Close( );
+			Rml::RemoveContext( "hud_options_panel" );
+
+			return failures;
+		}
+
+		// the editor's options panel with the longest table (Performance), at 720p and 1080p: it stays on screen and
+		// scrolls inside, every label and control shows whole, and a focused option scrolls into view, a new
+		// selection back to the top.
+		bool test_hud_options_panel_fits( ) {
+			Events             events;
+			Config             config;
+			Ui                 ui;
+			hud::Hud           hud;
+			hud::hud_sources_t sources{ };
+			sources.m_ui     = &ui;
+			sources.m_config = &config;
+			sources.m_events = &events;
+
+			if( !hud.install( sources ) )
+				return false;
+
+			// the Performance element's options, the longest table.
+			const hud::option_table_t table = options_of( hud.registry( ), "performance" );
+			const std::string         text  = options_page( table );
+			if( text.empty( ) ) {
+				hud.remove( );
+				return false;
+			}
 
 			moving_clock_t clock;
 			list_render_t  render;
@@ -1962,163 +2334,15 @@ namespace p2sr::tests {
 
 			register_keep_in_view_element( );
 
-			bool fonts = true;
-
-			for( const char* font : { "Inter-Regular", "Inter-Medium", "Inter-SemiBold", "JetBrainsMono-Medium",
-			                          "JetBrainsMono-SemiBold" } )
-				fonts = fonts && Rml::LoadFontFace( fixture_path(
-				                     ( std::string{ "../src/ui/theme/fonts/" } + font + ".ttf" ).c_str( ) ) );
+			const bool fonts = load_fonts( { "Inter-Regular", "Inter-Medium", "Inter-SemiBold", "JetBrainsMono-Medium",
+			                                 "JetBrainsMono-SemiBold" } );
 
 			std::size_t failures = fonts ? 0 : 1;
 			const int   screens[][ 2 ]{ { 1280, 720 }, { 1920, 1080 } };
 
 			for( const auto& screen : screens ) {
-				Rml::Context* context = fonts ? Rml::CreateContext( "hud_options_panel", { screen[ 0 ], screen[ 1 ] } )
-				                              : nullptr;
-				Rml::ElementDocument* document = context ? context->LoadDocumentFromMemory( text ) : nullptr;
-				Rml::ElementList      found;
-
-				if( document )
-					document->GetElementsByClassName( found, "option-slot" );
-
-				Rml::ElementList scrolls;
-
-				if( document )
-					document->GetElementsByClassName( scrolls, "options-scroll" );
-
-				if( found.size( ) != table.count( ) || scrolls.size( ) != 1 ) {
-					std::printf( "\n  %dx%d: no options panel (%d rows, %d lists)", screen[ 0 ], screen[ 1 ],
-					             static_cast< int >( found.size( ) ), static_cast< int >( scrolls.size( ) ) );
-					++failures;
-
-					if( context )
-						Rml::RemoveContext( "hud_options_panel" );
-
-					continue;
-				}
-
-				context->SetDensityIndependentPixelRatio( ui_dp_ratio( static_cast< float >( screen[ 1 ] ) ) );
-				document->Show( );
-				Rml::Element* const scroll = scrolls[ 0 ];
-
-				// each row as the editor fills it: its heading, label and only
-				// its own control, with its choices.
-				const std::vector< Rml::Element* > slots( found.begin( ), found.end( ) );
-
-				for( std::size_t index = 0; index < table.count( ); ++index ) {
-					const hud::option_t& option = *table.at( index );
-					Rml::ElementList     parts;
-					slots[ index ]->GetElementsByClassName( parts, "panel-option-heading" );
-
-					const char* heading = hud::option_heading( table, index );
-					if( heading[ 0 ] )
-						parts[ 0 ]->SetInnerRML( heading );
-					else
-						parts[ 0 ]->GetParentNode( )->RemoveChild( parts[ 0 ] );
-
-					parts.clear( );
-					slots[ index ]->GetElementsByClassName( parts, "panel-option-label" );
-					parts[ 0 ]->SetInnerRML( option.m_label );
-
-					Rml::Element* const row = parts[ 0 ]->GetParentNode( );
-					for( int child = row->GetNumChildren( ) - 1; child > 0; --child ) {
-						Rml::Element* control = row->GetChild( child );
-						const bool    toggle  = control->IsClassSet( "toggle" ) &&
-						                    option.m_type == hud::option_type_t::toggle;
-						const bool choice = control->IsClassSet( "segmented" ) &&
-						                    option.m_type == hud::option_type_t::choice;
-
-						const bool number = control->IsClassSet( "panel-option-number" ) &&
-						                    option.m_type == hud::option_type_t::number;
-						if( !toggle && !choice && !number ) {
-							row->RemoveChild( control );
-							continue;
-						}
-
-						for( int segment = control->GetNumChildren( ) - 1; choice && segment >= 0; --segment ) {
-							if( static_cast< std::size_t >( segment ) >= option.m_choice_count )
-								control->RemoveChild( control->GetChild( segment ) );
-							else
-								control->GetChild( segment )->SetInnerRML( option.m_choices[ segment ].m_label );
-						}
-					}
-				}
-
-				for( int update = 0; update < 20; ++update ) {
-					clock.m_time += 0.05;
-					context->Update( );
-				}
-
-				// on screen, clear of the bar's strip, and scrolling inside.
-				Rml::ElementList panels;
-				document->GetElementsByClassName( panels, "options" );
-				const float         height = static_cast< float >( screen[ 1 ] );
-				const Rml::Vector2f at     = panels[ 0 ]->GetAbsoluteOffset( Rml::BoxArea::Border );
-				const Rml::Vector2f size   = panels[ 0 ]->GetBox( ).GetSize( Rml::BoxArea::Border );
-				const float         strip  = hud::editor_bar_strip( static_cast< float >( screen[ 0 ] ), height );
-				const bool          capped = at.y >= strip && at.y + size.y <= height - strip && size.y > 0.0f;
-
-				const bool overflows = scroll->GetScrollHeight( ) > scroll->GetClientHeight( ) + 1.0f;
-				if( !capped || !overflows ) {
-					std::printf( "\n  %dx%d: panel %.0f to %.0f of %.0f, scrolls %d", screen[ 0 ], screen[ 1 ], at.y,
-					             at.y + size.y, height, overflows );
-					++failures;
-				}
-
-				// every label whole, beside its control or over it, and the
-				// control inside the panel's content.
-				const float right = panels[ 0 ]->GetAbsoluteOffset( Rml::BoxArea::Content ).x +
-				                    panels[ 0 ]->GetBox( ).GetSize( Rml::BoxArea::Content ).x;
-
-				for( std::size_t index = 0; index < table.count( ); ++index ) {
-					Rml::ElementList rows;
-					slots[ index ]->GetElementsByClassName( rows, "panel-option" );
-					Rml::Element* const label   = rows[ 0 ]->GetChild( 0 );
-					Rml::Element* const control = rows[ 0 ]->GetChild( 1 );
-					const float         label_x = label->GetAbsoluteOffset( Rml::BoxArea::Border ).x +
-					                      label->GetBox( ).GetSize( Rml::BoxArea::Border ).x;
-					const float label_y = label->GetAbsoluteOffset( Rml::BoxArea::Border ).y +
-					                      label->GetBox( ).GetSize( Rml::BoxArea::Border ).y;
-					const Rml::Vector2f place = control->GetAbsoluteOffset( Rml::BoxArea::Border );
-					const float         end   = place.x + control->GetBox( ).GetSize( Rml::BoxArea::Border ).x;
-
-					const bool apart = label_x <= place.x + 0.5f || label_y <= place.y + 0.5f;
-					if( !apart || end > right + 0.5f ) {
-						std::printf( "\n  %dx%d: %s: label to %.0f, control %.0f to %.0f, panel to %.0f", screen[ 0 ],
-						             screen[ 1 ], table.at( index )->m_label, label_x, place.x, end, right );
-						++failures;
-					}
-				}
-
-				// the last option focused scrolls into view whole; a new
-				// selection (the serial) back to the top.
-				auto settle = [ & ]( ) {
-					for( int update = 0; update < 40; ++update ) {
-						clock.m_time += 0.05;
-						context->Update( );
-					}
-				};
-
-				slots.back( )->GetChild( 0 )->SetAttribute( "on", "" );
-				settle( );
-				const float view_top    = scroll->GetAbsoluteOffset( Rml::BoxArea::Padding ).y;
-				const float view_bottom = view_top + scroll->GetClientHeight( );
-				const float row_top     = slots.back( )->GetAbsoluteOffset( Rml::BoxArea::Border ).y;
-				const float row_bottom  = row_top + slots.back( )->GetBox( ).GetSize( Rml::BoxArea::Border ).y;
-				const float scrolled    = scroll->GetScrollTop( );
-				const bool  in_view = scrolled > 0.0f && row_top >= view_top - 0.5f && row_bottom <= view_bottom + 0.5f;
-				scroll->GetChild( 0 )->GetChild( 0 )->SetAttribute( "on", "1" );
-				settle( );
-
-				const bool top = scroll->GetScrollTop( ) < 0.5f;
-				if( !in_view || !top ) {
-					std::printf( "\n  %dx%d: last option %.0f to %.0f in %.0f to %.0f (scrolled %.0f), back to top %d",
-					             screen[ 0 ], screen[ 1 ], row_top, row_bottom, view_top, view_bottom, scrolled, top );
-					++failures;
-				}
-
-				document->Close( );
-				Rml::RemoveContext( "hud_options_panel" );
+				// load the panel at this size.
+				failures += options_panel_fails( clock, fonts, text, table, screen );
 			}
 
 			Rml::Shutdown( );
@@ -2187,6 +2411,13 @@ namespace p2sr::tests {
 				m_store.close( );
 			}
 
+			static bool board_run( void* context, const char*, timer::comparison_t comparison,
+			                       timer::board_run_t& run ) {
+				run.m_ticks = static_cast< hud_rig_t* >( context )->m_world_record;
+				return comparison != timer::comparison_t::personal_best;
+			}
+
+			// a store holding one 9.41 PB, then the HUD over it.
 			bool start( ) {
 				const std::string folder = m_folder.path( );
 				if( !m_store.open( folder.c_str( ) ) )
@@ -2215,13 +2446,8 @@ namespace p2sr::tests {
 				// the boards' WR is m_world_record, without splits.
 				timer::timer_sources_t timer_sources{ &m_events, &m_store, nullptr };
 				timer_sources.m_config    = &m_config;
-				timer_sources.m_board_run = []( void* context, const char*, timer::comparison_t comparison,
-				                                timer::board_run_t& run ) {
-					run.m_ticks = static_cast< hud_rig_t* >( context )->m_world_record;
-					return comparison != timer::comparison_t::personal_best;
-				};
-
-				timer_sources.m_context = this;
+				timer_sources.m_board_run = board_run;
+				timer_sources.m_context   = this;
 
 				if( !m_attempts.install( { &m_events, &m_timer } ) || !m_timer.install( timer_sources ) ||
 				    !m_hud.install( sources ) )
@@ -2239,14 +2465,8 @@ namespace p2sr::tests {
 			}
 		};
 
-		bool test_hud_updates( ) {
-			hud_rig_t rig;
-
-			if( !rig.start( ) || rig.m_hud.registry( ).count( ) != hud::Hud::element_count )
-				return false;
-
-			// speed and inputs are off by default; this follows them.
-			hud::HudRegistry& registry = rig.m_hud.registry( );
+		// speed and inputs are off by default; this switches them on in every layout.
+		void show_speed_and_inputs( hud::HudRegistry& registry ) {
 			for( std::size_t index = 0; index < registry.count( ); ++index ) {
 				if( registry.element( index )->m_id != "speed" && registry.element( index )->m_id != "inputs" )
 					continue;
@@ -2257,6 +2477,31 @@ namespace p2sr::tests {
 					registry.set_placement( index, static_cast< hud::layout_id_t >( layout ), placement );
 				}
 			}
+		}
+
+		// splits against the PB: Entry and Button reached ahead, Exit next.
+		bool hud_splits_against_pb( hud_rig_t& rig ) {
+			rig.m_timer.split( "Entry", 1115 );
+			rig.m_timer.split( "Button", 1292 );
+			rig.m_state.m_tick = 1438;
+			rig.frame( );
+			const hud::split_row_t* rows = rig.m_hud.splits( );
+
+			return rig.m_hud.split_count( ) == 3 && std::strcmp( rows[ 0 ].m_name, "Entry" ) == 0 &&
+			       std::strcmp( rows[ 0 ].m_time, "1.91" ) == 0 && std::strcmp( rows[ 0 ].m_delta, "-0.05" ) == 0 &&
+			       rows[ 0 ].m_ahead && std::strcmp( rows[ 1 ].m_delta, "-0.15" ) == 0 && rows[ 2 ].m_current &&
+			       rows[ 2 ].m_target && std::strcmp( rows[ 2 ].m_time, "9.41" ) == 0 &&
+			       rows[ 2 ].m_delta[ 0 ] == '\0' && std::strcmp( rig.m_hud.time_text( ), "7.30" ) == 0 &&
+			       std::strcmp( rig.m_hud.delta_text( ), "-0.15" ) == 0;
+		}
+
+		bool test_hud_updates( ) {
+			hud_rig_t rig;
+
+			if( !rig.start( ) || rig.m_hud.registry( ).count( ) != hud::Hud::element_count )
+				return false;
+
+			show_speed_and_inputs( rig.m_hud.registry( ) );
 
 			// the menu: hidden, nothing pushed.
 			rig.frame( );
@@ -2289,19 +2534,7 @@ namespace p2sr::tests {
 			rig.frame( );
 			const bool tick = rig.m_hud.pushes( ) == before + 2;
 
-			// splits against the PB: Entry and Button reached ahead, Exit next.
-			rig.m_timer.split( "Entry", 1115 );
-			rig.m_timer.split( "Button", 1292 );
-			rig.m_state.m_tick = 1438;
-			rig.frame( );
-			const hud::split_row_t* rows = rig.m_hud.splits( );
-			const bool splits = rig.m_hud.split_count( ) == 3 && std::strcmp( rows[ 0 ].m_name, "Entry" ) == 0 &&
-			                    std::strcmp( rows[ 0 ].m_time, "1.91" ) == 0 &&
-			                    std::strcmp( rows[ 0 ].m_delta, "-0.05" ) == 0 && rows[ 0 ].m_ahead &&
-			                    std::strcmp( rows[ 1 ].m_delta, "-0.15" ) == 0 && rows[ 2 ].m_current &&
-			                    rows[ 2 ].m_target && std::strcmp( rows[ 2 ].m_time, "9.41" ) == 0 &&
-			                    rows[ 2 ].m_delta[ 0 ] == '\0' && std::strcmp( rig.m_hud.time_text( ), "7.30" ) == 0 &&
-			                    std::strcmp( rig.m_hud.delta_text( ), "-0.15" ) == 0;
+			const bool splits = hud_splits_against_pb( rig );
 
 			// the status chip shows the run badge it is handed.
 			rig.m_hud.set_badge( "Practice", run_mode::badge_level_t::practice );
@@ -2323,13 +2556,8 @@ namespace p2sr::tests {
 
 		// the splits panel against each comparison: its label, the
 		// deltas, the splits ahead, gold colouring and the finished line.
-		bool test_hud_comparison( ) {
-			hud_rig_t rig;
-			rig.m_world_record = 540;  // 9.00
-
-			if( !rig.start( ) )
-				return false;
-
+		// an attempt up to Button against the best segments, which a reset made faster at Entry.
+		bool hud_start_against_best_segments( hud_rig_t& rig ) {
 			// a reset with a faster Entry: its gold is 100, Button's stays 183.
 			attempt_t reset{ };
 			std::snprintf( reset.m_map, sizeof( reset.m_map ), "sp_a1_intro2" );
@@ -2353,6 +2581,16 @@ namespace p2sr::tests {
 			rig.m_timer.split( "Button", 1292 );
 			rig.m_state.m_tick = 1438;
 			rig.frame( );
+
+			return true;
+		}
+
+		bool test_hud_comparison( ) {
+			hud_rig_t rig;
+			rig.m_world_record = 540;  // 9.00
+
+			if( !rig.start( ) || !hud_start_against_best_segments( rig ) )
+				return false;
 
 			// best segments: Entry 1.66, Button 1.66 + 3.05 = 4.71, Exit 9.11.
 			// Button's segment (2.95) beats its gold, Entry's doesn't.
@@ -2399,10 +2637,46 @@ namespace p2sr::tests {
 			return best && idle && world && finished && personal;
 		}
 
-		// the sum of best, each split's possible time save and the gold
-		// highlight: a gold lights its row up for gold_flash_seconds,
-		// a still HUD pushes nothing while it does or after, and the editor
-		// has an option for each part.
+		// the editor's options for the two parts, and layouts saved before.
+		bool hud_gold_options( hud_rig_t& rig ) {
+			// each part has its own option in the editor, on by default.
+			const hud::option_table_t   table   = rig.m_hud.registry( ).options( 0 );
+			const hud::option_values_t* view    = rig.m_hud.view( "timer" );
+			bool                        options = view != nullptr;
+
+			for( const char* id : { "sum_of_best", "gold_flash" } )
+				options = options && table.find( id ) < table.count( ) && ( *view )[ table.find( id ) ] == 1;
+
+			// the time save went with its column. layouts save options
+			// by id, so one saved with it on, or off, loads with its word
+			// skipped and every other option where it was.
+			const hud::option_values_t old =
+			    hud::parse_options( table, " splits=5 decimals=1 time_save=0 sum_of_best=0 gold_flash=0" );
+			const bool old_layout = table.find( "time_save" ) == table.count( ) && old[ table.find( "splits" ) ] == 5 &&
+			                        old[ table.find( "decimals" ) ] == 0 && old[ table.find( "sum_of_best" ) ] == 0 &&
+			                        old[ table.find( "gold_flash" ) ] == 0 && old[ table.find( "pace" ) ] == 1 &&
+			                        hud::parse_options( table, " time_save=1" ) == hud::default_values( table );
+
+			return options && old_layout;
+		}
+
+		bool hud_gold_stays_unlit( hud_rig_t& rig ) {
+			const hud::option_table_t table = rig.m_hud.registry( ).options( 0 );
+			const hud::split_row_t*   rows  = rig.m_hud.splits( );
+
+			// a new attempt with the option off.
+			const bool off = rig.m_hud.registry( ).set_value( 0, table.find( "gold_flash" ), 0 );
+			rig.m_events.dispatch( cm_timer_stop_event_t{ 1400, 400, false } );
+			rig.m_events.dispatch( cm_timer_start_event_t{ 2000 } );
+			rig.frame( );
+			rig.m_timer.split( "Entry", 2100 );
+			rig.frame( );
+
+			return off && rows[ 0 ].m_gold && !rows[ 0 ].m_flash;
+		}
+
+		// the sum of best and the gold highlight: a gold lights its row for gold_flash_seconds, a still HUD pushes
+		// nothing while it does or after, and the editor has an option for each part.
 		bool test_hud_gold( ) {
 			hud_rig_t rig;
 
@@ -2445,34 +2719,10 @@ namespace p2sr::tests {
 			rig.frame( );
 			const bool still = rig.m_hud.pushes( ) == after;
 
-			// each part has its own option in the editor, on by default.
-			const hud::option_table_t   table   = rig.m_hud.registry( ).options( 0 );
-			const hud::option_values_t* view    = rig.m_hud.view( "timer" );
-			bool                        options = view != nullptr;
-
-			for( const char* id : { "sum_of_best", "gold_flash" } )
-				options = options && table.find( id ) < table.count( ) && ( *view )[ table.find( id ) ] == 1;
-
-			// the time save went with its column. layouts save options
-			// by id, so one saved with it on, or off, loads with its word
-			// skipped and every other option where it was.
-			const hud::option_values_t old =
-			    hud::parse_options( table, " splits=5 decimals=1 time_save=0 sum_of_best=0 gold_flash=0" );
-			const bool old_layout = table.find( "time_save" ) == table.count( ) && old[ table.find( "splits" ) ] == 5 &&
-			                        old[ table.find( "decimals" ) ] == 0 && old[ table.find( "sum_of_best" ) ] == 0 &&
-			                        old[ table.find( "gold_flash" ) ] == 0 && old[ table.find( "pace" ) ] == 1 &&
-			                        hud::parse_options( table, " time_save=1" ) == hud::default_values( table );
-			options = options && old_layout;
+			const bool options = hud_gold_options( rig );
 
 			// the highlight off: the next gold isn't lit.
-			const bool off = rig.m_hud.registry( ).set_value( 0, table.find( "gold_flash" ), 0 );
-			rig.m_events.dispatch( cm_timer_stop_event_t{ 1400, 400, false } );
-			rig.m_events.dispatch( cm_timer_start_event_t{ 2000 } );
-			rig.frame( );
-			rig.m_timer.split( "Entry", 2100 );
-			rig.frame( );
-
-			const bool unlit = off && rows[ 0 ].m_gold && !rows[ 0 ].m_flash;
+			const bool unlit = hud_gold_stays_unlit( rig );
 			if( !( ahead && gold && slower && still_lit && faded && still && options && unlit ) )
 				std::printf( "  ahead=%d gold=%d slower=%d still_lit=%d faded=%d still=%d options=%d unlit=%d "
 				             "delta=%s/%s sum=%s frames=%u\n",
@@ -2604,32 +2854,39 @@ namespace p2sr::tests {
 		// the settings screen's key map: RmlUi key identifiers and mouse
 		// buttons to the engine's codes, and names both ways.
 		bool test_settings_keys( ) {
-			using namespace settings;
-			return key_from_ui( 12 ) == 11 && key_from_ui( 37 ) == 36 && key_from_ui( 2 ) == 1 &&
-			       key_from_ui( 1 ) == 65 && key_from_ui( 81 ) == key_escape && key_from_ui( 107 ) == 92 &&
-			       key_from_ui( 118 ) == 103 && key_from_ui( 51 ) == 37 && key_from_ui( 91 ) == 88 &&
-			       key_from_ui( 138 ) == 79 && key_from_ui( 0 ) == key_none && key_from_ui( 200 ) == key_none &&
-			       key_from_mouse_button( 0 ) == key_mouse_1 && key_from_mouse_button( 4 ) == key_mouse_5 &&
-			       key_from_mouse_button( 5 ) == key_none && std::strcmp( engine_key_name( 11 ), "a" ) == 0 &&
-			       std::strcmp( engine_key_name( 65 ), "SPACE" ) == 0 &&
-			       std::strcmp( engine_key_name( 107 ), "MOUSE1" ) == 0 && engine_key_name( key_none ) == nullptr &&
-			       engine_key_name( 114 ) == nullptr && std::strcmp( key_display_name( 11 ), "A" ) == 0 &&
-			       std::strcmp( key_display_name( key_none ), "Not bound" ) == 0 &&
-			       std::strcmp( key_display_name( 76 ), "Page Up" ) == 0 &&
-			       std::strcmp( key_display_name( 53 ), "[" ) == 0 && key_named( "SPACE" ) == 65 &&
-			       key_named( "mwheeldown" ) == key_wheel_down && key_named( "a" ) == 11 &&
-			       key_named( "" ) == key_none && key_named( "nope" ) == key_none && key_named( nullptr ) == key_none;
+			return settings::key_from_ui( 12 ) == 11 && settings::key_from_ui( 37 ) == 36 &&
+			       settings::key_from_ui( 2 ) == 1 && settings::key_from_ui( 1 ) == 65 &&
+			       settings::key_from_ui( 81 ) == settings::key_escape && settings::key_from_ui( 107 ) == 92 &&
+			       settings::key_from_ui( 118 ) == 103 && settings::key_from_ui( 51 ) == 37 &&
+			       settings::key_from_ui( 91 ) == 88 && settings::key_from_ui( 138 ) == 79 &&
+			       settings::key_from_ui( 0 ) == settings::key_none &&
+			       settings::key_from_ui( 200 ) == settings::key_none &&
+			       settings::key_from_mouse_button( 0 ) == settings::key_mouse_1 &&
+			       settings::key_from_mouse_button( 4 ) == settings::key_mouse_5 &&
+			       settings::key_from_mouse_button( 5 ) == settings::key_none &&
+			       std::strcmp( settings::engine_key_name( 11 ), "a" ) == 0 &&
+			       std::strcmp( settings::engine_key_name( 65 ), "SPACE" ) == 0 &&
+			       std::strcmp( settings::engine_key_name( 107 ), "MOUSE1" ) == 0 &&
+			       settings::engine_key_name( settings::key_none ) == nullptr &&
+			       settings::engine_key_name( 114 ) == nullptr &&
+			       std::strcmp( settings::key_display_name( 11 ), "A" ) == 0 &&
+			       std::strcmp( settings::key_display_name( settings::key_none ), "Not bound" ) == 0 &&
+			       std::strcmp( settings::key_display_name( 76 ), "Page Up" ) == 0 &&
+			       std::strcmp( settings::key_display_name( 53 ), "[" ) == 0 && settings::key_named( "SPACE" ) == 65 &&
+			       settings::key_named( "mwheeldown" ) == settings::key_wheel_down &&
+			       settings::key_named( "a" ) == 11 && settings::key_named( "" ) == settings::key_none &&
+			       settings::key_named( "nope" ) == settings::key_none &&
+			       settings::key_named( nullptr ) == settings::key_none;
+		}
+
+		std::int32_t captured_code( const char* key, const char* button, const char* wheel ) {
+			const char* arguments[]{ key, button, wheel };
+			return settings::key_from_capture( arguments, 3 );
 		}
 
 		// a key capture's event arguments (key identifier, button, wheel), as
 		// RML hands them over, to engine codes.
 		bool test_capture_keys( ) {
-			using namespace settings;
-			const auto code = []( const char* key, const char* button, const char* wheel ) {
-				const char* arguments[]{ key, button, wheel };
-				return key_from_capture( arguments, 3 );
-			};
-
 			ui_capture_t      capture{ };
 			os::input_event_t text{ };
 			text.m_kind = os::input_kind_t::text;
@@ -2639,12 +2896,15 @@ namespace p2sr::tests {
 			os::input_event_t still{ };
 			still.m_kind = os::input_kind_t::mouse_wheel;
 
-			return code( "1", "-1", "0" ) == 65 && code( "1.000000", "-1.000000", "0.000000" ) == 65 &&
-			       code( "0", "0", "0" ) == key_mouse_1 && code( "0", "4", "0" ) == key_mouse_5 &&
-			       code( "0", "-1", "-1" ) == key_wheel_up && code( "0", "-1", "1" ) == key_wheel_down &&
-			       code( "0", "-1", "0" ) == key_none && code( "0", "7", "0" ) == key_none &&
-			       !capture_input( text, capture ) && !capture_input( unknown, capture ) &&
-			       !capture_input( still, capture );
+			return captured_code( "1", "-1", "0" ) == 65 &&
+			       captured_code( "1.000000", "-1.000000", "0.000000" ) == 65 &&
+			       captured_code( "0", "0", "0" ) == settings::key_mouse_1 &&
+			       captured_code( "0", "4", "0" ) == settings::key_mouse_5 &&
+			       captured_code( "0", "-1", "-1" ) == settings::key_wheel_up &&
+			       captured_code( "0", "-1", "1" ) == settings::key_wheel_down &&
+			       captured_code( "0", "-1", "0" ) == settings::key_none &&
+			       captured_code( "0", "7", "0" ) == settings::key_none && !capture_input( text, capture ) &&
+			       !capture_input( unknown, capture ) && !capture_input( still, capture );
 		}
 
 		// with no screen open, the moves a captured cursor's re-centring
@@ -2681,66 +2941,64 @@ namespace p2sr::tests {
 			       route_input( kind_t::mouse_down, true ) == input_route_t::queue;
 		}
 
+		os::input_event_t input_event( os::input_kind_t kind, os::key_t key = os::key_t::unknown ) {
+			os::input_event_t made{ };
+			made.m_kind = kind;
+			made.m_key  = key;
+
+			return made;
+		}
+
 		// a key held when a screen opens acts on it only once let go
 		// and pressed again; its repeats and their text are dropped. A key
 		// pressed while the screen shows keeps repeating into it.
 		bool test_stale_keys_screens( ) {
-			using kind_t     = os::input_kind_t;
-			const auto event = []( kind_t kind, os::key_t key = os::key_t::unknown ) {
-				os::input_event_t made{ };
-				made.m_kind = kind;
-				made.m_key  = key;
-
-				return made;
-			};
-
+			using kind_t = os::input_kind_t;
 			StaleKeys keys;
 
 			// W walks in the map, then the CM finish screen opens.
-			const bool walked = !keys.drop( event( kind_t::key_down, os::key_t::w ) ) &&
-			                    !keys.drop( event( kind_t::key_down, os::key_t::w ) );
+			const bool walked = !keys.drop( input_event( os::input_kind_t::key_down, os::key_t::w ) ) &&
+			                    !keys.drop( input_event( os::input_kind_t::key_down, os::key_t::w ) );
 			keys.screen_opened( );
-			const bool held_into = keys.drop( event( kind_t::key_down, os::key_t::w ) ) &&
-			                       keys.drop( event( kind_t::text ) ) &&
-			                       keys.drop( event( kind_t::key_down, os::key_t::w ) );
+			const bool held_into = keys.drop( input_event( os::input_kind_t::key_down, os::key_t::w ) ) &&
+			                       keys.drop( input_event( os::input_kind_t::text ) ) &&
+			                       keys.drop( input_event( os::input_kind_t::key_down, os::key_t::w ) );
 
 			// Down pressed on the screen repeats into it; W stays stale.
-			const bool fresh = !keys.drop( event( kind_t::key_down, os::key_t::down ) ) &&
-			                   !keys.drop( event( kind_t::key_down, os::key_t::down ) ) &&
-			                   keys.drop( event( kind_t::key_down, os::key_t::w ) );
+			const bool fresh = !keys.drop( input_event( os::input_kind_t::key_down, os::key_t::down ) ) &&
+			                   !keys.drop( input_event( os::input_kind_t::key_down, os::key_t::down ) ) &&
+			                   keys.drop( input_event( os::input_kind_t::key_down, os::key_t::w ) );
 
 			// let go and pressed again: W watches the demo, and types.
-			const bool again = !keys.drop( event( kind_t::key_up, os::key_t::w ) ) &&
-			                   !keys.drop( event( kind_t::key_down, os::key_t::w ) ) &&
-			                   !keys.drop( event( kind_t::text ) ) &&
-			                   !keys.drop( event( kind_t::key_down, os::key_t::w ) );
+			const bool again = !keys.drop( input_event( os::input_kind_t::key_up, os::key_t::w ) ) &&
+			                   !keys.drop( input_event( os::input_kind_t::key_down, os::key_t::w ) ) &&
+			                   !keys.drop( input_event( os::input_kind_t::text ) ) &&
+			                   !keys.drop( input_event( os::input_kind_t::key_down, os::key_t::w ) );
 
 			// Enter pressed on one screen opens the next: stale there.
 			// (Down, still held from the screen before, too.)
-			const bool enter_down = !keys.drop( event( kind_t::key_down, os::key_t::enter ) );
+			const bool enter_down = !keys.drop( input_event( os::input_kind_t::key_down, os::key_t::enter ) );
 			keys.screen_opened( );
-			const bool next = enter_down && keys.drop( event( kind_t::key_down, os::key_t::enter ) ) &&
-			                  keys.drop( event( kind_t::key_down, os::key_t::down ) );
+			const bool next = enter_down && keys.drop( input_event( os::input_kind_t::key_down, os::key_t::enter ) ) &&
+			                  keys.drop( input_event( os::input_kind_t::key_down, os::key_t::down ) );
 
 			// a lost focus lets every key go: the next press is new.
 			keys.screen_opened( );
-			const bool focus = keys.drop( event( kind_t::key_down, os::key_t::down ) ) &&
-			                   !keys.drop( event( kind_t::focus_lost ) ) &&
-			                   !keys.drop( event( kind_t::key_down, os::key_t::down ) ) &&
-			                   !keys.drop( event( kind_t::key_down, os::key_t::enter ) );
+			const bool focus = keys.drop( input_event( os::input_kind_t::key_down, os::key_t::down ) ) &&
+			                   !keys.drop( input_event( os::input_kind_t::focus_lost ) ) &&
+			                   !keys.drop( input_event( os::input_kind_t::key_down, os::key_t::down ) ) &&
+			                   !keys.drop( input_event( os::input_kind_t::key_down, os::key_t::enter ) );
 
 			// keys with no name are never stale.
 			keys.screen_opened( );
-			const bool unnamed = !keys.drop( event( kind_t::key_down ) ) && !keys.drop( event( kind_t::text ) );
+			const bool unnamed = !keys.drop( input_event( os::input_kind_t::key_down ) ) &&
+			                     !keys.drop( input_event( os::input_kind_t::text ) );
 
 			return walked && held_into && fresh && again && next && focus && unnamed;
 		}
 
-		// what must stay: the game's own key state. A key held through
-		// the escape menu, its Restart and the load's screens is only the
-		// UI's to ignore: with no screen open its repeats still go to the
-		// game, and its release reaches the game whatever is open, so the
-		// +forward it holds drives the player from the first frame after.
+		// the game's own key state stays: a key held through the menu, a restart and a load is only the UI's to
+		// ignore. With no screen open its repeats and release still reach the game, so a held +forward drives on.
 		bool test_stale_keys_game( ) {
 			using kind_t = os::input_kind_t;
 			StaleKeys         keys;
@@ -2799,6 +3057,16 @@ namespace p2sr::tests {
 			return outline;
 		}
 
+		// the screen's row of a setting; null when it isn't shown.
+		const settings::row_t* row_of( const settings::SettingsModel& model, setting_id_t setting ) {
+			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
+				if( model.rows( )[ index ].m_id == static_cast< std::int32_t >( setting ) )
+					return &model.rows( )[ index ];
+			}
+
+			return nullptr;
+		}
+
 		// the list's pages as "id:label".
 		std::string pages_outline( const settings::SettingsModel& model ) {
 			std::string outline;
@@ -2831,14 +3099,22 @@ namespace p2sr::tests {
 			return nullptr;
 		}
 
-		// the list's pages: the client's sections on the layout's
-		// pages in its order, an unknown one (an empty section is "General")
-		// on General; the mods' rows are on Mods, which shows them itself:
-		// every mod's, or one mod's only. a page shows all its
-		// sections under their headings, each a section of the navigation;
-		// a mod shows its sections under its own heading. picking a section
-		// asks the list to scroll there; the scroll spy only moves the
+		// the client's sections go on the layout's pages in order, unknown ones on General, and mods' rows on Mods.
+		// a page shows all its sections under headings: picking one scrolls there, the scroll spy only moves the
 		// highlight.
+		bool mods_page_lists_mods( Config& config ) {
+			settings::SettingsModel mods( config, true );
+
+			return mods.show_page( "mods" ) && sections_outline( mods ) == "0:alpha|1:zeta|" &&
+			       settings_outline( mods ) ==
+			           "0:alpha|1:Binds|2:Reset alpha|0:zeta|1:Display|2:Show zeta|1:Binds|2:Restart|" &&
+			       mods.rows( )[ 3 ].m_anchor == 1 && mods.rows( )[ 4 ].m_anchor == -1 &&
+			       mods.show_page( "mods", "zeta" ) &&
+			       settings_outline( mods ) == "0:zeta|1:Display|2:Show zeta|1:Binds|2:Restart|" &&
+			       !mods.show_page( "mods", "nobody" ) && !mods.show_page( "mods", "client" ) &&
+			       mods.has_rows( "alpha" ) && !mods.has_rows( "nobody" ) && !mods.has_rows( "client" );
+		}
+
 		bool test_settings_sections( ) {
 			Config config;
 			add_settings_fixture( config );
@@ -2877,16 +3153,7 @@ namespace p2sr::tests {
 			                 model.jump_section( ) == 0 && model.jump_serial( ) == serial + 2;
 			const bool out = !model.select_page( 3 ) && model.page( ) == 1;
 
-			// the mods' rows on Mods: every mod under its name, or one mod's.
-			settings::SettingsModel mods( config, true );
-			const bool              mod = mods.show_page( "mods" ) && sections_outline( mods ) == "0:alpha|1:zeta|" &&
-			                 settings_outline( mods ) ==
-			                     "0:alpha|1:Binds|2:Reset alpha|0:zeta|1:Display|2:Show zeta|1:Binds|2:Restart|" &&
-			                 mods.rows( )[ 3 ].m_anchor == 1 && mods.rows( )[ 4 ].m_anchor == -1 &&
-			                 mods.show_page( "mods", "zeta" ) &&
-			                 settings_outline( mods ) == "0:zeta|1:Display|2:Show zeta|1:Binds|2:Restart|" &&
-			                 !mods.show_page( "mods", "nobody" ) && !mods.show_page( "mods", "client" ) &&
-			                 mods.has_rows( "alpha" ) && !mods.has_rows( "nobody" ) && !mods.has_rows( "client" );
+			const bool mod = mods_page_lists_mods( config );
 
 			// a new section keeps the page by id and the highlight by name.
 			model.select_page( 0 );
@@ -2911,28 +3178,29 @@ namespace p2sr::tests {
 			return pages && first && anchor && picked && spied && hud && mod && out && kept && revealed;
 		}
 
+		// the section a row of a setting's own section is shown under.
+		std::string section_shown( const char* name, const char* section ) {
+			const setting_info_t info{ name, "client", section, "A row", "", setting_type_t::toggle,
+			                           0.0,  0.0,      0.0,     nullptr };
+
+			return settings::shown_section( info );
+		}
+
 		// the layout: a feature's section moved whole, single rows
 		// moved out of a long one, and the page of each, with an unknown
 		// section on General.
 		bool test_settings_layout( ) {
-			const auto shown = []( const char* name, const char* section ) {
-				const setting_info_t info{ name, "client", section, "A row", "", setting_type_t::toggle,
-				                           0.0,  0.0,      0.0,     nullptr };
-
-				return std::string( settings::shown_section( info ) );
-			};
-
-			const bool moved = shown( "feature_funnel_into_portals", "Movement" ) == "Run" &&
-			                   shown( "guest_bookmarks", "Practice" ) == "Savestates & bookmarks" &&
-			                   shown( "feature_prevent_ehm", "Fixes" ) == "EHM" &&
-			                   shown( "ehm_slot", "Practice" ) == "EHM" &&
-			                   shown( "feature_triggers", "Triggers" ) == "Custom splits" &&
-			                   shown( "feature_pb_ghost", "Challenge mode" ) == "Challenge mode" &&
-			                   shown( "practice_other", "Practice" ) == "Practice tools" &&
-			                   shown( "feature_trigger_view", "Triggers" ) == "Trigger tools" &&
-			                   shown( "feature_shadow_cache", "Rendering" ) == "Rendering" &&
-			                   shown( "console_height", "Console" ) == "Console" &&
-			                   shown( "demo_name", "" ) == "General";
+			const bool moved = section_shown( "feature_funnel_into_portals", "Movement" ) == "Run" &&
+			                   section_shown( "guest_bookmarks", "Practice" ) == "Savestates & bookmarks" &&
+			                   section_shown( "feature_prevent_ehm", "Fixes" ) == "EHM" &&
+			                   section_shown( "ehm_slot", "Practice" ) == "EHM" &&
+			                   section_shown( "feature_triggers", "Triggers" ) == "Custom splits" &&
+			                   section_shown( "feature_pb_ghost", "Challenge mode" ) == "Challenge mode" &&
+			                   section_shown( "practice_other", "Practice" ) == "Practice tools" &&
+			                   section_shown( "feature_trigger_view", "Triggers" ) == "Trigger tools" &&
+			                   section_shown( "feature_shadow_cache", "Rendering" ) == "Rendering" &&
+			                   section_shown( "console_height", "Console" ) == "Console" &&
+			                   section_shown( "demo_name", "" ) == "General";
 			const bool paged =
 			    settings::section_page( "Custom splits" ) == 0 && settings::section_page( "Practice tools" ) == 1 &&
 			    settings::section_page( "Crosshair" ) == 2 && settings::section_page( "Leaderboards" ) == 3 &&
@@ -3076,55 +3344,62 @@ namespace p2sr::tests {
 			       !settings::feature_reason( feature_t::count, errors );
 		}
 
-		// the switchable feature rows as settings rows: saved values
-		// reach the client, a player's edit applies, a console change follows
-		// without applying twice, and a row that can't be used is locked with
-		// its reason and no reset; a practice tool only in practice mode.
-		// each switch sits with its feature's settings, one switch turns
-		// every performance row off and on, and a wide rate steps in
-		// large steps or takes a typed value.
-		bool test_feature_settings( ) {
-			struct client_t {
-				feature_values_t           values{ default_features( ) };
-				run_mode_t                 mode{ run_mode_t::run };
-				int                        applied{ };
-				settings::FeatureSettings* rows{ };
-			} client;
+		// the client behind the feature rows: its values, its mode and what it was told to apply.
+		struct feature_client_t {
+			feature_values_t          m_values{ default_features( ) };
+			run_mode_t                m_mode{ run_mode_t::run };
+			int                       m_applied{ };
+			settings::FeatureSettings m_rows;
 
-			settings::FeatureSettings::sources_t sources{ };
-			sources.m_context = &client;
-			sources.m_apply   = []( void* context, feature_t which, int value, bool ) {
-                auto& self                                         = *static_cast< client_t* >( context );
-                self.values[ static_cast< std::size_t >( which ) ] = value;
-                ++self.applied;
-			};
+			static void apply( void* context, feature_t which, int value, bool ) {
+				feature_client_t& self = *static_cast< feature_client_t* >( context );
 
-			sources.m_available = []( void*, feature_t which ) { return which != feature_t::auto_demos; };
-			sources.m_reason    = []( void*, feature_t which ) {
-                return which == feature_t::auto_demos ? "the demo hook wasn't found"
-				                                         : static_cast< const char* >( nullptr );
-			};
+				self.m_values[ static_cast< std::size_t >( which ) ] = value;
+				++self.m_applied;
+			}
 
-			sources.m_mode = []( void* context ) { return static_cast< client_t* >( context )->mode; };
+			// auto demos is the one row that couldn't start.
+			static bool available( void*, feature_t which ) {
+				return which != feature_t::auto_demos;
+			}
+
+			static const char* reason( void*, feature_t which ) {
+				return which == feature_t::auto_demos ? "the demo hook wasn't found" : nullptr;
+			}
+
+			static run_mode_t mode( void* context ) {
+				return static_cast< feature_client_t* >( context )->m_mode;
+			}
 
 			// what Fixes::set_performance does through the client: every
 			// performance row to 0, or back to its default.
-			sources.m_set_performance = []( void* context, bool on ) {
-				auto& self = *static_cast< client_t* >( context );
+			static void set_performance( void* context, bool on ) {
+				feature_client_t& self = *static_cast< feature_client_t* >( context );
 
 				for( std::size_t index = 0; index < feature_count; ++index ) {
 					if( feature_table[ index ].m_group != feature_group_t::performance )
 						continue;
 
-					self.values[ index ] = on ? feature_table[ index ].m_default : 0;
-					self.rows->set( static_cast< feature_t >( index ), self.values[ index ] );
+					self.m_values[ index ] = on ? feature_table[ index ].m_default : 0;
+					self.m_rows.set( static_cast< feature_t >( index ), self.m_values[ index ] );
 				}
-			};
+			}
 
-			Config                    config;
-			settings::FeatureSettings rows;
-			client.rows = &rows;
-			bool ok     = rows.install( config, sources );
+			bool install( Config& config ) {
+				settings::FeatureSettings::sources_t sources{ };
+				sources.m_context         = this;
+				sources.m_apply           = apply;
+				sources.m_available       = available;
+				sources.m_reason          = reason;
+				sources.m_mode            = mode;
+				sources.m_set_performance = set_performance;
+
+				return m_rows.install( config, sources );
+			}
+		};
+
+		// which features get a setting, and where each one stands.
+		bool feature_rows_listed( Config& config, const feature_client_t& client ) {
 
 			// a setting per row a player switches; none that would switch off
 			// the way into the menus, nor for a fix or menu takeover with no
@@ -3136,10 +3411,10 @@ namespace p2sr::tests {
 
 			const setting_id_t ghost = config.find( "feature_pb_ghost" );
 			const setting_id_t rate  = config.find( "feature_partner_view_fps" );
-			ok = ok && ghost != invalid_setting && config.find( "feature_main_menu" ) == invalid_setting &&
-			     config.find( "feature_settings_screen" ) == invalid_setting &&
-			     config.find( "feature_pause_menu" ) == invalid_setting &&
-			     client.applied == static_cast< int >( listed ) && listed == feature_count - 26;
+			bool               ok = ghost != invalid_setting && config.find( "feature_main_menu" ) == invalid_setting &&
+			          config.find( "feature_settings_screen" ) == invalid_setting &&
+			          config.find( "feature_pause_menu" ) == invalid_setting &&
+			          client.m_applied == static_cast< int >( listed ) && listed == feature_count - 26;
 			const setting_info_t* rate_info = config.info( rate );
 			ok = ok && rate_info && rate_info->m_type == setting_type_t::integer && rate_info->m_maximum == 1000.0 &&
 			     std::strcmp( rate_info->m_section, "Rendering" ) == 0 &&
@@ -3173,15 +3448,22 @@ namespace p2sr::tests {
 				     std::strcmp( info->m_section, "Fixes" ) == 0;
 			}
 
+			return ok;
+		}
+
+		// the player's edits reach the client, and locked rows take none.
+		bool feature_rows_edit( Config& config, feature_client_t& client, settings::SettingsModel& model ) {
+			settings::FeatureSettings& rows  = client.m_rows;
+			const setting_id_t         ghost = config.find( "feature_pb_ghost" );
+
 			// the player's edit, through the settings list.
-			settings::SettingsModel model( config );
-			model.set_row_state( &settings::FeatureSettings::row_state, &rows );
 			model.reveal( ghost );
-			ok = ok && model.toggle( ghost ) && client.values[ static_cast< std::size_t >( feature_t::pb_ghost ) ] == 1;
+			bool ok = model.toggle( ghost ) &&
+			          client.m_values[ static_cast< std::size_t >( feature_t::pb_ghost ) ] == 1;
 
 			// p2sr_feature: the setting follows, nothing is applied again.
-			const int applied = client.applied;
-			ok = ok && rows.set( feature_t::pb_ghost, 0 ) && !config.toggle( ghost ) && client.applied == applied &&
+			const int applied = client.m_applied;
+			ok = ok && rows.set( feature_t::pb_ghost, 0 ) && !config.toggle( ghost ) && client.m_applied == applied &&
 			     !rows.set( feature_t::main_menu, 0 );
 
 			// a row that couldn't start: locked, with why.
@@ -3197,11 +3479,17 @@ namespace p2sr::tests {
 			session.show_page( settings::session_page_id );
 			const settings::row_t* funnel = settings_row( session, "Funnel into portals" );
 			ok                            = ok && funnel && funnel->m_locked;
-			client.mode                   = run_mode_t::practice;
+			client.m_mode                 = run_mode_t::practice;
 			session.rebuild( );
 			funnel = settings_row( session, "Funnel into portals" );
 			ok     = ok && funnel && !funnel->m_locked && !funnel->m_note[ 0 ] &&
 			     session.toggle( config.find( "feature_funnel_into_portals" ) );
+
+			return ok;
+		}
+
+		bool feature_rows_approved( Config& config, feature_client_t& client, settings::SettingsModel& model ) {
+			settings::FeatureSettings& rows = client.m_rows;
 
 			// rows approved for runs have no note: the portal gun's shadow
 			// (on Video) and the performance fixes.
@@ -3209,27 +3497,35 @@ namespace p2sr::tests {
 			video.set_row_state( &settings::FeatureSettings::row_state, &rows );
 			const settings::row_t* shadow =
 			    video.show_page( "video" ) ? settings_row( video, "No shadows on the portal gun" ) : nullptr;
-			ok = ok && shadow && !shadow->m_locked && !shadow->m_note[ 0 ] &&
-			     !model.reveal( config.find( "feature_no_viewmodel_shadow" ) );
+			bool ok = shadow && !shadow->m_locked && !shadow->m_note[ 0 ] &&
+			          !model.reveal( config.find( "feature_no_viewmodel_shadow" ) );
 			model.reveal( config.find( "performance_rendering" ) );
 			const settings::row_t* cache = settings_row( model, "Faster rendering" );
 			ok                           = ok && cache && !cache->m_locked && !cache->m_note[ 0 ] &&
 			     !settings_row( model, "Shadow receiver cache" );
 
+			return ok;
+		}
+
+		// the rows that switch several rows at once.
+		bool feature_group_rows( Config& config, feature_client_t& client, settings::SettingsModel& model ) {
+			settings::FeatureSettings& rows = client.m_rows;
+			const setting_id_t         rate = config.find( "feature_partner_view_fps" );
+
 			// a group's row: off switches each of its rows off, and it
 			// follows them (one row on is on again); the other rows keep theirs.
 			const setting_id_t faster = config.find( "performance_rendering" );
 			const setting_id_t loads  = config.find( "performance_loading" );
-			ok = ok && faster != invalid_setting && loads != invalid_setting && config.toggle( faster ) &&
-			     model.toggle( faster ) && !config.toggle( faster ) &&
-			     !config.toggle( config.find( "feature_shadow_cache" ) ) &&
-			     !config.toggle( config.find( "feature_shadow_depth_reuse" ) ) &&
-			     client.values[ static_cast< std::size_t >( feature_t::multicore ) ] == 0 && config.toggle( loads ) &&
-			     config.toggle( config.find( "feature_load_uncap" ) );
+			bool               ok = faster != invalid_setting && loads != invalid_setting && config.toggle( faster ) &&
+			          model.toggle( faster ) && !config.toggle( faster ) &&
+			          !config.toggle( config.find( "feature_shadow_cache" ) ) &&
+			          !config.toggle( config.find( "feature_shadow_depth_reuse" ) ) &&
+			          client.m_values[ static_cast< std::size_t >( feature_t::multicore ) ] == 0 &&
+			          config.toggle( loads ) && config.toggle( config.find( "feature_load_uncap" ) );
 			ok = ok && rows.set( feature_t::multicore, 1 ) && config.toggle( faster ) &&
 			     rows.set( feature_t::multicore, 0 ) && !config.toggle( faster ) && model.toggle( faster ) &&
 			     config.toggle( faster ) &&
-			     client.values[ static_cast< std::size_t >( feature_t::occlusion_skip ) ] == 1;
+			     client.m_values[ static_cast< std::size_t >( feature_t::occlusion_skip ) ] == 1;
 
 			// a locked row can't be reset either.
 			ok = ok && !model.reset( config.find( "feature_auto_demos" ) );
@@ -3242,18 +3538,25 @@ namespace p2sr::tests {
 			const settings::row_t* all_row = settings_row( model, "All performance fixes" );
 			ok = ok && all != invalid_setting && all_row && !all_row->m_locked && !all_row->m_note[ 0 ] &&
 			     config.toggle( all ) && model.toggle( all ) && !config.toggle( all ) &&
-			     client.values[ rate_at ] == 0 && config.integer( rate ) == 0 &&
+			     client.m_values[ rate_at ] == 0 && config.integer( rate ) == 0 &&
 			     !config.toggle( config.find( "feature_shadow_cache" ) );
 			ok = ok && rows.set( feature_t::shadow_cache, 1 ) && config.toggle( all ) &&
 			     rows.set( feature_t::shadow_cache, 0 ) && !config.toggle( all ) && model.toggle( all ) &&
-			     config.toggle( all ) && client.values[ rate_at ] == 120 && config.integer( rate ) == 120;
+			     config.toggle( all ) && client.m_values[ rate_at ] == 120 && config.integer( rate ) == 120;
 
 			// a rate up to 1000 walks the frame rates and takes a typed value.
 			model.reveal( rate );
 			const settings::row_t* rate_row = settings_row( model, "Partner view rate" );
 			ok = ok && rate_row && model.step( rate, 1 ) && config.integer( rate ) == 144 &&
 			     model.set_value( rate, "130" ) && config.integer( rate ) == 130 && model.step( rate, -1 ) &&
-			     config.integer( rate ) == 120 && client.values[ rate_at ] == 120;
+			     config.integer( rate ) == 120 && client.m_values[ rate_at ] == 120;
+
+			return ok;
+		}
+
+		bool feature_section_lock( Config& config, feature_client_t& client, settings::SettingsModel& model ) {
+			settings::FeatureSettings& rows  = client.m_rows;
+			const setting_id_t         ghost = config.find( "feature_pb_ghost" );
 
 			// a section locked while a map is loaded: its feature rows
 			// and plain options are locked, the note is the heading's once, a bind can't hold
@@ -3272,75 +3575,115 @@ namespace p2sr::tests {
 			char                   other_note[ 96 ]{ };
 			settings::FeatureSettings::heading_state( &rows, "Crosshair", heading_note, sizeof( heading_note ) );
 			settings::FeatureSettings::heading_state( &rows, "HUD", other_note, sizeof( other_note ) );
-			ok = ok && crosshair_row && crosshair_row->m_locked && !crosshair_row->m_note[ 0 ] && arm_row &&
-			     arm_row->m_locked && !arm_row->m_note[ 0 ] && std::strcmp( heading_note, note ) == 0 &&
-			     !other_note[ 0 ] && !model.toggle( crosshair ) && !model.set_value( arm_id, "9" ) &&
-			     config.integer( arm_id ) == 6 && rows.section_lock( feature_t::custom_crosshair ) == note &&
-			     rows.section_lock( feature_t::crosshair_pixels ) == note &&
-			     !rows.section_lock( feature_t::pb_ghost ) && !rows.hold( crosshair, settings::hold_t::on ) &&
-			     model.toggle( ghost );
+			bool ok = crosshair_row && crosshair_row->m_locked && !crosshair_row->m_note[ 0 ] && arm_row &&
+			          arm_row->m_locked && !arm_row->m_note[ 0 ] && std::strcmp( heading_note, note ) == 0 &&
+			          !other_note[ 0 ] && !model.toggle( crosshair ) && !model.set_value( arm_id, "9" ) &&
+			          config.integer( arm_id ) == 6 && rows.section_lock( feature_t::custom_crosshair ) == note &&
+			          rows.section_lock( feature_t::crosshair_pixels ) == note &&
+			          !rows.section_lock( feature_t::pb_ghost ) && !rows.hold( crosshair, settings::hold_t::on ) &&
+			          model.toggle( ghost );
 			rows.lock_section( nullptr, nullptr );
 			model.rebuild( );
 			crosshair_row = settings_row( model, "Custom crosshair" );
 			ok            = ok && crosshair_row && !crosshair_row->m_locked && !rows.section_lock( arm_id ) &&
 			     model.set_value( arm_id, "9" ) && config.integer( arm_id ) == 9;
 
-			rows.remove( );
 			return ok;
 		}
 
-		// the render queue's row offers 1 to 2 (1 is the game's own depth): a
-		// saved 0 loads as 1, anything that writes 0 gets 1, and at 1 the row
-		// counts as off for the switch for every performance row.
-		bool test_render_queue_minimum( ) {
-			struct client_t {
-				feature_values_t           values{ default_features( ) };
-				settings::FeatureSettings* rows{ };
-			} client;
+		// a setting per feature row, what the player and p2sr_feature change, and the locks.
+		bool test_feature_settings( ) {
+			Config           config;
+			feature_client_t client;
 
-			settings::FeatureSettings::sources_t sources{ };
-			sources.m_context = &client;
-			sources.m_apply   = []( void* context, feature_t which, int value, bool ) {
-                static_cast< client_t* >( context )->values[ static_cast< std::size_t >( which ) ] = value;
-			};
+			if( !client.install( config ) || !feature_rows_listed( config, client ) )
+				return false;
 
-			sources.m_available       = []( void*, feature_t ) { return true; };
-			sources.m_mode            = []( void* ) { return run_mode_t::practice; };
-			sources.m_set_performance = []( void* context, bool on ) {
-				auto& self = *static_cast< client_t* >( context );
+			// one list on the client's row state, as the screen has it.
+			settings::SettingsModel model( config );
+			model.set_row_state( &settings::FeatureSettings::row_state, &client.m_rows );
+
+			const bool all = feature_rows_edit( config, client, model ) &&
+			                 feature_rows_approved( config, client, model ) &&
+			                 feature_group_rows( config, client, model ) &&
+			                 feature_section_lock( config, client, model );
+			client.m_rows.remove( );
+
+			return all;
+		}
+
+		// a client with every row available, in practice mode. its switch for the performance rows only tells the
+		// rows, so m_values holds what was applied.
+		struct queue_client_t {
+			feature_values_t          m_values{ default_features( ) };
+			settings::FeatureSettings m_rows;
+
+			static void apply( void* context, feature_t which, int value, bool ) {
+				static_cast< queue_client_t* >( context )->m_values[ static_cast< std::size_t >( which ) ] = value;
+			}
+
+			static bool available( void*, feature_t ) {
+				return true;
+			}
+
+			static run_mode_t mode( void* ) {
+				return run_mode_t::practice;
+			}
+
+			static void set_performance( void* context, bool on ) {
+				queue_client_t& self = *static_cast< queue_client_t* >( context );
 
 				for( std::size_t index = 0; index < feature_count; ++index ) {
 					if( feature_table[ index ].m_group == feature_group_t::performance )
-						self.rows->set( static_cast< feature_t >( index ), on ? feature_table[ index ].m_default : 0 );
+						self.m_rows.set( static_cast< feature_t >( index ), on ? feature_table[ index ].m_default : 0 );
 				}
-			};
+			}
 
+			bool install( Config& config ) {
+				settings::FeatureSettings::sources_t sources{ };
+				sources.m_context         = this;
+				sources.m_apply           = apply;
+				sources.m_available       = available;
+				sources.m_mode            = mode;
+				sources.m_set_performance = set_performance;
+
+				return m_rows.install( config, sources );
+			}
+		};
+
+		// the row offers 1 to 2 (1 is the game's own depth): 0 is made 1, and at 1 it counts as off for the
+		// switch for every performance row.
+		bool test_render_queue_minimum( ) {
+			queue_client_t client;
+
+			// a config that saved 0.
 			TempFolder folder{ "render_queue_minimum" };
 			write_file( folder.file( config_file_name ), "version = 2\nfeature_frame_queue_depth = 0\n" );
-			Config                    config;
-			settings::FeatureSettings rows;
-			client.rows                = &rows;
-			bool                  ok   = config.load( folder.path( ) ) && rows.install( config, sources );
+			Config                     config;
+			settings::FeatureSettings& rows = client.m_rows;
+			bool                       ok   = config.load( folder.path( ) ) && client.install( config );
+
+			// the row runs from 1 to 2, and the 0 loaded as 1.
 			const auto            at   = static_cast< std::size_t >( feature_t::frame_queue_depth );
 			const setting_id_t    row  = config.find( "feature_frame_queue_depth" );
 			const setting_id_t    all  = config.find( settings::FeatureSettings::performance_setting );
 			const setting_info_t* info = config.info( row );
 			ok = ok && info && info->m_minimum == 1.0 && info->m_maximum == 2.0 && config.integer( row ) == 1 &&
-			     client.values[ at ] == 1;
+			     client.m_values[ at ] == 1;
 
 			// p2sr_feature and the switch for every performance row: 0 is 1,
 			// and the switch reads off with the row at 1.
 			ok = ok && rows.set( feature_t::frame_queue_depth, 2 ) && config.integer( row ) == 2 &&
 			     rows.set( feature_t::frame_queue_depth, 0 ) && config.integer( row ) == 1 &&
-			     client.values[ at ] == 1 && !config.set_integer( row, 0 ) && config.integer( row ) == 1;
+			     client.m_values[ at ] == 1 && !config.set_integer( row, 0 ) && config.integer( row ) == 1;
 			ok = ok && rows.set( feature_t::frame_queue_depth, 2 ) && config.toggle( all ) &&
 			     config.set_toggle( all, false ) && !config.toggle( all ) && config.integer( row ) == 1 &&
-			     client.values[ at ] == 1 && config.set_toggle( all, true ) && config.toggle( all ) &&
+			     client.m_values[ at ] == 1 && config.set_toggle( all, true ) && config.toggle( all ) &&
 			     config.integer( row ) == 1;
 
 			// Reset goes back to the default, 1.
 			ok = ok && rows.set( feature_t::frame_queue_depth, 2 ) && config.reset( row ) &&
-			     config.integer( row ) == 1 && client.values[ at ] == 1;
+			     config.integer( row ) == 1 && client.m_values[ at ] == 1;
 			rows.remove( );
 
 			return ok;
@@ -3371,23 +3714,85 @@ namespace p2sr::tests {
 				add( sink, { "Same row", nullptr, "Rows", nullptr, 0, index } );
 		}
 
+		// every page of a settings list, for the search.
+		void list_entries( void* context, settings::search_add_fn_t add, void* sink ) {
+			const settings::SettingsModel& list = *static_cast< const settings::SettingsModel* >( context );
+
+			for( std::size_t page = 0; page < list.page_count( ); ++page )
+				list.search_entries( page, add, sink );
+		}
+
 		// the list's own rows as a search source: every page's, in order.
 		settings::search_source_t list_source( const settings::SettingsModel& model ) {
 			settings::search_source_t source{ };
-			source.m_entries = []( void* context, settings::search_add_fn_t add, void* sink ) {
-				const auto& list = *static_cast< const settings::SettingsModel* >( context );
-				for( std::size_t page = 0; page < list.page_count( ); ++page )
-					list.search_entries( page, add, sink );
-			};
-
+			source.m_entries = list_entries;
 			source.m_context = const_cast< settings::SettingsModel* >( &model );
 			return source;
 		}
 
-		// the search over the list's rows and other pages: every word in a
-		// label, description, sub-section, name or page label, without
-		// case; matches grouped by page, then sub-section, the headings
-		// only where something matched.
+		// a query over the test's four pages, as an outline.
+		std::string run_search( settings::SettingsSearch& search, const settings::search_page_t* pages,
+		                        const char* query ) {
+			search.run( query, pages, 4 );
+			return search_outline( search );
+		}
+
+		bool search_matches_words( settings::SettingsSearch& search, const settings::search_page_t* pages ) {
+			// a word of a description, in any case.
+			const bool description = run_search( search, pages, "SCALES" ) == "0:Client|1:HUD|2:HUD scale|" &&
+			                         search.searching( ) && search.matches( ) == 1;
+
+			// a mod's rows sit under its name.
+			const bool owner     = run_search( search, pages, "zeta" ) == "0:Mods|1:zeta|2:Show zeta|2:Restart|";
+			const bool pages_too = run_search( search, pages, "resolution" ) == "0:Video|1:Display|2:Resolution|" &&
+			                       run_search( search, pages, "mat_monitor" ) == "0:Video|1:Picture|2:Brightness|" &&
+			                       run_search( search, pages, "video" ) ==
+			                           "0:Video|1:Display|2:Resolution|2:Display mode|1:Picture|2:Brightness|";
+
+			// every word counts, in any order and field.
+			const bool words = run_search( search, pages, "hud scale" ) == "0:Client|1:HUD|2:HUD scale|" &&
+			                   run_search( search, pages, "  scale   HUD " ) == "0:Client|1:HUD|2:HUD scale|" &&
+			                   run_search( search, pages, "hud nothing" ).empty( );
+
+			// a page without rows of its own is found by its name.
+			const bool page  = run_search( search, pages, "trig" ) == "0:Triggers|2:Open the Triggers page|";
+			const bool every = run_search( search, pages, "e" )
+			                           .rfind( "0:Client|1:Timer|2:Show the timer|2:Decimal places|1:HUD|", 0 ) == 0 &&
+			                   search_outline( search ).find( "0:Video|" ) != std::string::npos;
+
+			// nothing matches: still searching, no results.
+			const bool none = run_search( search, pages, "nothing like this" ).empty( ) && search.searching( ) &&
+			                  search.matches( ) == 0 && !search.first_match( );
+
+			return description && owner && pages_too && words && page && every && none;
+		}
+
+		bool search_knows_its_matches( settings::SettingsSearch& search, const settings::search_page_t* pages,
+		                               const Config& config ) {
+
+			// the results know where each match is.
+			run_search( search, pages, "brightness" );
+			const settings::search_result_t* first = search.first_match( );
+			const bool found = first && first->m_index == 2 && first->m_page == 0 && first->m_section_index == 1 &&
+			                   first->m_item == 12 && !search.match( 0 ) && search.match( 2 ) == first &&
+			                   std::strcmp( first->m_description, "How bright the game is." ) == 0;
+			run_search( search, pages, "Decimal" );
+			const settings::search_result_t* digits = search.first_match( );
+			const bool                       listed = digits && digits->m_page == -1 &&
+			                    digits->m_item == static_cast< std::int32_t >( config.find( "timer_digits" ) ) &&
+			                    digits->m_section_index == 0;
+
+			// spaces alone search for nothing; clear ends it.
+			const bool blank = run_search( search, pages, "   " ).empty( ) && !search.searching( );
+			run_search( search, pages, "hud" );
+			search.clear( );
+			const bool cleared = !search.searching( ) && *search.result_count( ) == 0;
+
+			return found && listed && blank && cleared;
+		}
+
+		// the search over the list's rows and other pages: every word in a label, description, sub-section, name or
+		// page label, without case; matches grouped by page and sub-section.
 		bool test_settings_search( ) {
 			Config config;
 			add_settings_fixture( config );
@@ -3406,51 +3811,8 @@ namespace p2sr::tests {
 			                                       { "Mods", 2, list_source( mods ) } };
 
 			settings::SettingsSearch search;
-			const auto               run = [ & ]( const char* query ) {
-                search.run( query, pages, 4 );
-                return search_outline( search );
-			};
-
-			const bool description = run( "SCALES" ) == "0:Client|1:HUD|2:HUD scale|" && search.searching( ) &&
-			                         search.matches( ) == 1;
-
-			// a mod's rows sit under its name.
-			const bool owner     = run( "zeta" ) == "0:Mods|1:zeta|2:Show zeta|2:Restart|";
-			const bool pages_too = run( "resolution" ) == "0:Video|1:Display|2:Resolution|" &&
-			                       run( "mat_monitor" ) == "0:Video|1:Picture|2:Brightness|" &&
-			                       run( "video" ) ==
-			                           "0:Video|1:Display|2:Resolution|2:Display mode|1:Picture|2:Brightness|";
-
-			// every word counts, in any order and field.
-			const bool words = run( "hud scale" ) == "0:Client|1:HUD|2:HUD scale|" &&
-			                   run( "  scale   HUD " ) == "0:Client|1:HUD|2:HUD scale|" &&
-			                   run( "hud nothing" ).empty( );
-
-			// a page without rows of its own is found by its name.
-			const bool page  = run( "trig" ) == "0:Triggers|2:Open the Triggers page|";
-			const bool every = run( "e" ).rfind( "0:Client|1:Timer|2:Show the timer|2:Decimal places|1:HUD|", 0 ) ==
-			                       0 &&
-			                   search_outline( search ).find( "0:Video|" ) != std::string::npos;
-			const bool none = run( "nothing like this" ).empty( ) && search.searching( ) && search.matches( ) == 0 &&
-			                  !search.first_match( );
-
-			// the results know where each match is.
-			run( "brightness" );
-			const settings::search_result_t* first = search.first_match( );
-			const bool found = first && first->m_index == 2 && first->m_page == 0 && first->m_section_index == 1 &&
-			                   first->m_item == 12 && !search.match( 0 ) && search.match( 2 ) == first &&
-			                   std::strcmp( first->m_description, "How bright the game is." ) == 0;
-			run( "Decimal" );
-			const settings::search_result_t* digits = search.first_match( );
-			const bool                       listed = digits && digits->m_page == -1 &&
-			                    digits->m_item == static_cast< std::int32_t >( config.find( "timer_digits" ) ) &&
-			                    digits->m_section_index == 0;
-
-			// spaces alone search for nothing; clear ends it.
-			const bool blank = run( "   " ).empty( ) && !search.searching( );
-			run( "hud" );
-			search.clear( );
-			const bool cleared = !search.searching( ) && *search.result_count( ) == 0;
+			const bool               matched = search_matches_words( search, pages );
+			const bool               found   = search_knows_its_matches( search, pages, config );
 
 			// more matches than fit: the first ones, said so.
 			settings::search_source_t endless{ };
@@ -3460,14 +3822,11 @@ namespace p2sr::tests {
 			const bool truncated = search.truncated( ) && search.matches( ) == 400 &&
 			                       *search.result_count( ) == settings::SettingsSearch::max_results;
 
-			return description && owner && pages_too && words && page && every && none && found && listed && blank &&
-			       cleared && truncated;
+			return matched && found && truncated;
 		}
 
-		// a key fills the same rows again in place: the list keeps
-		// every row a search filled, those past the results show nothing,
-		// and only a row that shows something else is turned (fades in
-		// again). A key that finds the same matches changes nothing.
+		// a key fills the same rows again in place: rows past the results show nothing, only a row that shows
+		// something else fades in again, and the same matches change nothing.
 		bool test_settings_search_rows( ) {
 			settings::search_source_t video{ };
 			video.m_entries = &video_entries;
@@ -3525,6 +3884,15 @@ namespace p2sr::tests {
 			return filled && same && kept && steady && emptied && moved && cleared && again;
 		}
 
+		// the screen's row of a setting: 1 on, 0 off, -1 not shown.
+		int row_on( settings::SettingsScreen& screen, setting_id_t setting ) {
+			const settings::row_t* row = row_of( screen.model( ), setting );
+			if( !row )
+				return -1;
+
+			return row->m_on ? 1 : 0;
+		}
+
 		// a setting changed while Settings is closed isn't worked into the
 		// list until something reads it: opening, or a search from a page.
 		// while it shows, at once.
@@ -3538,51 +3906,45 @@ namespace p2sr::tests {
 				return false;
 
 			const setting_id_t timer = config.find( "timer_visible" );
-			const auto         shown = [ & ]( ) {
-                for( std::size_t index = 0; index < *screen.model( ).row_count( ); ++index ) {
-                    if( screen.model( ).rows( )[ index ].m_id == static_cast< std::int32_t >( timer ) )
-                        return screen.model( ).rows( )[ index ].m_on ? 1 : 0;
-                }
-
-                return -1;
-			};
 
 			config.set_toggle( timer, false );
-			const bool live = shown( ) == 0;
+			const bool live = row_on( screen, timer ) == 0;
 
 			screen.close( );
 			config.set_toggle( timer, true );
-			const bool kept   = shown( ) == 0;
-			const bool opened = screen.open( ) && shown( ) == 1;
+			const bool kept   = row_on( screen, timer ) == 0;
+			const bool opened = screen.open( ) && row_on( screen, timer ) == 1;
 
 			screen.close( );
 			config.set_toggle( timer, false );
 			screen.set_query( "timer" );
-			const bool searched = shown( ) == 0;
+			const bool searched = row_on( screen, timer ) == 0;
 
 			return live && kept && opened && searched;
 		}
 
-		// the screen's search: a match on the list opens its section with the
-		// row highlighted, one on a page asks the page to show it; Enter in
-		// the field opens the first match and Escape clears a search before
-		// it leaves the screen.
+		// the result a page was asked to show.
+		struct shown_result_t {
+			std::int32_t m_section{ -2 };
+			std::int32_t m_item{ -2 };
+		};
+
+		bool show_result( void* context, std::int32_t section, std::int32_t item ) {
+			*static_cast< shown_result_t* >( context ) = { section, item };
+			return true;
+		}
+
+		// the screen's search: a match on the list opens its section with the row highlighted, one on a page asks the
+		// page to show it; Enter opens the first match and Escape clears a search before it leaves.
 		bool test_settings_search_screen( ) {
-			struct shown_t {
-				std::int32_t m_section{ -2 };
-				std::int32_t m_item{ -2 };
-			} shown;
-			Ui     ui;
-			Config config;
+			shown_result_t shown;
+			Ui             ui;
+			Config         config;
 			add_settings_fixture( config );
 			settings::SettingsScreen  screen( config, ui );
 			settings::search_source_t video{ };
 			video.m_entries = &video_entries;
-			video.m_show    = []( void* context, std::int32_t section, std::int32_t item ) {
-                *static_cast< shown_t* >( context ) = { section, item };
-                return true;
-			};
-
+			video.m_show    = show_result;
 			video.m_context = &shown;
 
 			if( !screen.install( ) || !screen.add_page( "video", "Video", "game_options_video" ) ||
@@ -3673,44 +4035,46 @@ namespace p2sr::tests {
 			std::string m_log;
 			Dropdown    m_dropdown;
 
+			// row 0 lists twenty names, the thirteenth current.
+			static bool fill( void*, std::int32_t owner, Dropdown& dropdown ) {
+				const char* names[]{ "Alpha", "Bravo", "Charlie", "Delta", "Echo",   "Foxtrot", "Golf",
+				                     "Hotel", "India", "Juliett", "Kilo",  "Lima",   "Mike",    "November",
+				                     "Oscar", "Papa",  "Quebec",  "Romeo", "Sierra", "Tango" };
+
+				if( owner != 0 )
+					return false;
+
+				for( std::size_t index = 0; index < 20; ++index )
+					dropdown.add( names[ index ], index == 12 );
+
+				return true;
+			}
+
+			static void picked( void* context, std::int32_t owner, std::size_t index ) {
+				static_cast< dropdown_page_t* >( context )->m_log += "pick " + std::to_string( owner ) + " " +
+				                                                     std::to_string( index ) + ";";
+			}
+
+			static void stepped( void* context, std::int32_t owner, std::int32_t direction ) {
+				static_cast< dropdown_page_t* >( context )->m_log += "step " + std::to_string( owner ) + " " +
+				                                                     std::to_string( direction ) + ";";
+			}
+
 			dropdown_page_t( ) {
 				Dropdown::source_t source{ };
-				source.m_fill = []( void*, std::int32_t owner, Dropdown& dropdown ) {
-					const char* names[]{ "Alpha", "Bravo", "Charlie", "Delta", "Echo",   "Foxtrot", "Golf",
-					                     "Hotel", "India", "Juliett", "Kilo",  "Lima",   "Mike",    "November",
-					                     "Oscar", "Papa",  "Quebec",  "Romeo", "Sierra", "Tango" };
-
-					if( owner != 0 )
-						return false;
-
-					for( std::size_t index = 0; index < 20; ++index )
-						dropdown.add( names[ index ], index == 12 );
-
-					return true;
-				};
-
-				source.m_pick = []( void* context, std::int32_t owner, std::size_t index ) {
-					static_cast< dropdown_page_t* >( context )->m_log += "pick " + std::to_string( owner ) + " " +
-					                                                     std::to_string( index ) + ";";
-				};
-
-				source.m_step = []( void* context, std::int32_t owner, std::int32_t direction ) {
-					static_cast< dropdown_page_t* >( context )->m_log += "step " + std::to_string( owner ) + " " +
-					                                                     std::to_string( direction ) + ";";
-				};
-
+				source.m_fill    = fill;
+				source.m_pick    = picked;
+				source.m_step    = stepped;
 				source.m_context = this;
 				m_dropdown.set_source( source );
 			}
 		};
 
-		// the list opens on the current entry, scrolled into view; keys move,
-		// jump and pick, Escape and a click outside close it, the wheel
-		// scrolls, and Left and Right step a closed row.
-		bool test_dropdown( ) {
-			dropdown_page_t page;
-			Dropdown&       dropdown = page.m_dropdown;
+		// opening the list and moving through it.
+		bool dropdown_moves( dropdown_page_t& page ) {
+			Dropdown& dropdown = page.m_dropdown;
 
+			// it opens on the current entry, scrolled into view.
 			const bool none = !dropdown.open( 1 ) && !dropdown.open( -1 ) && !dropdown.showing( ) &&
 			                  *dropdown.item_count( ) == 0;
 			const bool opened = dropdown.open( 0 ) && dropdown.owner( ) == 0 && dropdown.count( ) == 20 &&
@@ -3751,6 +4115,20 @@ namespace p2sr::tests {
 			dropdown.hover( 11 );
 			const bool hovered = dropdown.highlighted( ) == 11 && page.m_log.empty( );
 
+			const bool all = none && opened && moved && end && home && paged && jumped && wrapped && no_match &&
+			                 wheel && hovered;
+			if( !all )
+				std::printf( "\n  none=%d opened=%d moved=%d end=%d home=%d paged=%d jumped=%d wrapped=%d no_match=%d "
+				             "wheel=%d hovered=%d\n",
+				             none, opened, moved, end, home, paged, jumped, wrapped, no_match, wheel, hovered );
+
+			return all;
+		}
+
+		// picking and closing, from the list dropdown_moves left open.
+		bool dropdown_picks_and_closes( dropdown_page_t& page ) {
+			Dropdown& dropdown = page.m_dropdown;
+
 			// Enter picks the highlighted entry and closes the list, which keeps
 			// its entries while it fades out.
 			dropdown.captured( ui_key::enter, -1, 0 );
@@ -3784,15 +4162,20 @@ namespace p2sr::tests {
 			dropdown.key( 0, ui_key::up );
 			const bool stepped = page.m_log == "step 0 -1;step 0 1;";
 
-			if( !( none && opened && moved && end && home && paged && jumped && wrapped && no_match && wheel &&
-			       hovered && picked && escaped && outside && closed && space && stepped ) )
-				std::printf( "\n  none=%d opened=%d moved=%d end=%d home=%d paged=%d jumped=%d wrapped=%d no_match=%d "
-				             "wheel=%d hovered=%d picked=%d escaped=%d outside=%d closed=%d space=%d stepped=%d\n",
-				             none, opened, moved, end, home, paged, jumped, wrapped, no_match, wheel, hovered, picked,
-				             escaped, outside, closed, space, stepped );
+			const bool all = picked && escaped && outside && closed && space && stepped;
+			if( !all )
+				std::printf( "\n  picked=%d escaped=%d outside=%d closed=%d space=%d stepped=%d\n", picked, escaped,
+				             outside, closed, space, stepped );
 
-			return none && opened && moved && end && home && paged && jumped && wrapped && no_match && wheel &&
-			       hovered && picked && escaped && outside && closed && space && stepped;
+			return all;
+		}
+
+		// the list opens on the current entry; keys move, jump and pick, Escape and a click
+		// outside close it, the wheel scrolls, and Left and Right step a closed row.
+		bool test_dropdown( ) {
+			dropdown_page_t page;
+
+			return dropdown_moves( page ) && dropdown_picks_and_closes( page );
 		}
 
 		// the settings screen's choice rows open the dropdown over the model:
@@ -3824,14 +4207,17 @@ namespace p2sr::tests {
 			if( !screen.install( ) )
 				return false;
 
+			// only the choice row opens it, on the current value.
 			Dropdown&  dropdown = screen.dropdown( );
 			const bool listed   = !dropdown.open( static_cast< std::int32_t >( show ) ) &&
 			                    dropdown.open( static_cast< std::int32_t >( compare ) ) && dropdown.count( ) == 3 &&
 			                    dropdown.highlighted( ) == 0 && std::strcmp( dropdown.label( 2 ), "Nothing" ) == 0;
+			// picking applies the entry.
 			dropdown.captured( ui_key::down, -1, 0 );
 			dropdown.captured( ui_key::enter, -1, 0 );
 			const bool picked = std::strcmp( config.text( compare ), "sum_of_best" ) == 0 && !dropdown.showing( );
 
+			// Left steps the closed row.
 			dropdown.key( static_cast< std::int32_t >( compare ), ui_key::left );
 			const bool stepped = std::strcmp( config.text( compare ), "pb" ) == 0;
 
@@ -3870,6 +4256,7 @@ namespace p2sr::tests {
 			                           "rgb(1,2,3)", "##ff0000" } )
 				ok = ok && !parse_hex_colour( wrong, colour ) && colour == kept;
 
+			// nothing at all, and the format of a setting's default.
 			ok = ok && !parse_hex_colour( nullptr, colour ) && hex_format( "#FFFFFF" ) == colour_format_t::rgb &&
 			     hex_format( "#FFFFFFFF" ) == colour_format_t::rgba && hex_format( "add" ) == colour_format_t::rgb &&
 			     hex_format( "hello" ) == colour_format_t::none;
@@ -3897,32 +4284,38 @@ namespace p2sr::tests {
 		}
 
 		bool test_colour_channels( ) {
+			// 0 to 255, blanks and leading zeros allowed.
 			std::uint8_t value = 7;
 			bool ok = parse_channel( "0", value ) && value == 0 && parse_channel( " 255 ", value ) && value == 255 &&
 			          parse_channel( "042", value ) && value == 42;
 
+			// anything else leaves the value.
 			for( const char* wrong : { "", " ", "256", "-1", "1.5", "0x10", "12a", "1000" } )
 				ok = ok && !parse_channel( wrong, value ) && value == 42;
 
 			return ok && !parse_channel( nullptr, value );
 		}
 
+		bool hsv_is( const hsv_t& hsv, float h, float s, float v ) {
+			return std::fabs( hsv.m_h - h ) < 0.01f && std::fabs( hsv.m_s - s ) < 0.001f &&
+			       std::fabs( hsv.m_v - v ) < 0.001f;
+		}
+
 		bool test_colour_hsv( ) {
 			const auto close_to = []( float left, float right ) { return std::fabs( left - right ) < 0.001f; };
-			const auto is       = []( const hsv_t& hsv, float h, float s, float v ) {
-                return std::fabs( hsv.m_h - h ) < 0.01f && std::fabs( hsv.m_s - s ) < 0.001f &&
-                       std::fabs( hsv.m_v - v ) < 0.001f;
-			};
 
-			bool ok = is( to_hsv( { 255, 0, 0 } ), 0.0f, 1.0f, 1.0f ) &&
-			          is( to_hsv( { 0, 255, 0 } ), 120.0f, 1.0f, 1.0f ) &&
-			          is( to_hsv( { 0, 0, 255 } ), 240.0f, 1.0f, 1.0f ) &&
-			          is( to_hsv( { 255, 0, 255 } ), 300.0f, 1.0f, 1.0f ) &&
-			          is( to_hsv( { 0, 0, 0 } ), 0.0f, 0.0f, 0.0f ) &&
-			          is( to_hsv( { 128, 128, 128 } ), 0.0f, 0.0f, 128.0f / 255.0f );
+			// the primaries, black and grey.
+			bool ok = hsv_is( to_hsv( { 255, 0, 0 } ), 0.0f, 1.0f, 1.0f ) &&
+			          hsv_is( to_hsv( { 0, 255, 0 } ), 120.0f, 1.0f, 1.0f ) &&
+			          hsv_is( to_hsv( { 0, 0, 255 } ), 240.0f, 1.0f, 1.0f ) &&
+			          hsv_is( to_hsv( { 255, 0, 255 } ), 300.0f, 1.0f, 1.0f ) &&
+			          hsv_is( to_hsv( { 0, 0, 0 } ), 0.0f, 0.0f, 0.0f ) &&
+			          hsv_is( to_hsv( { 128, 128, 128 } ), 0.0f, 0.0f, 128.0f / 255.0f );
+			// a colour between them.
 			const hsv_t blue = to_hsv( { 0x40, 0xA0, 0xFF } );
 			ok               = ok && close_to( blue.m_h, 60.0f * ( ( 64.0f - 160.0f ) / 191.0f + 4.0f ) ) &&
 			     close_to( blue.m_s, 191.0f / 255.0f ) && close_to( blue.m_v, 1.0f );
+			// back to colours; hue wraps, the rest is clamped.
 			ok = ok && from_hsv( { 0.0f, 1.0f, 1.0f } ) == rgba_t{ 255, 0, 0, 255 } &&
 			     from_hsv( { 360.0f, 1.0f, 1.0f } ) == rgba_t{ 255, 0, 0, 255 } &&
 			     from_hsv( { -120.0f, 1.0f, 1.0f } ) == rgba_t{ 0, 0, 255, 255 } &&
@@ -3938,6 +4331,7 @@ namespace p2sr::tests {
 				ok = from_hsv( to_hsv( colour ), 200 ) == colour;
 			}
 
+			// and a grid over all three channels.
 			for( int r = 0; ok && r < 256; r += 5 )
 				for( int g = 0; ok && g < 256; g += 3 )
 					for( int b = 0; ok && b < 256; b += 7 ) {
@@ -3957,33 +4351,35 @@ namespace p2sr::tests {
 			bool            m_locked{ };
 			int             m_applied{ };
 
+			static bool read( void* context, std::int32_t owner, rgba_t& colour, colour_format_t& format,
+			                  bool& alpha ) {
+				const picker_row_t& row = *static_cast< picker_row_t* >( context );
+				colour                  = row.m_colour;
+				format                  = row.m_format;
+				alpha                   = row.m_alpha;
+
+				return owner == 3 && !row.m_locked;
+			}
+
+			static void apply( void* context, std::int32_t, const rgba_t& colour ) {
+				picker_row_t& row = *static_cast< picker_row_t* >( context );
+				row.m_colour      = colour;
+				++row.m_applied;
+			}
+
 			ColourPicker::source_t source( ) {
 				ColourPicker::source_t out{ };
-				out.m_read = []( void* context, std::int32_t owner, rgba_t& colour, colour_format_t& format,
-				                 bool& alpha ) {
-					const auto& row = *static_cast< picker_row_t* >( context );
-					colour          = row.m_colour;
-					format          = row.m_format;
-					alpha           = row.m_alpha;
-
-					return owner == 3 && !row.m_locked;
-				};
-
-				out.m_apply = []( void* context, std::int32_t, const rgba_t& colour ) {
-					auto& row    = *static_cast< picker_row_t* >( context );
-					row.m_colour = colour;
-					++row.m_applied;
-				};
-
+				out.m_read    = read;
+				out.m_apply   = apply;
 				out.m_context = this;
+
 				return out;
 			}
 		};
 
-		bool test_colour_picker( ) {
-			picker_row_t row;
-			ColourPicker picker;
-			picker.set_source( row.source( ) );
+		// opening, the square and the strips.
+		bool picker_drags( ColourPicker& picker, picker_row_t& row ) {
+			// opens only on a row that is there.
 			const bool opened = !picker.open( 4 ) && picker.open( 3 ) && picker.showing( ) &&
 			                    picker.channel_count( ) == 3 && std::strcmp( picker.hex( ), "#FFFFFF" ) == 0 &&
 			                    picker.presets( )[ 0 ].m_current;
@@ -4004,9 +4400,12 @@ namespace p2sr::tests {
 			picker.drag_area( 1.0f, 0.0f );
 			const bool hue_kept = row.m_colour == rgba_t{ 0, 0, 255, 255 };
 
-			// typing: a valid colour applies at once and the field keeps its
-			// text; text that is no colour applies nothing and is marked;
-			// the end of the edit shows the colour again.
+			return opened && still_white && blue && no_alpha && hue_kept;
+		}
+
+		// typing: a valid colour applies at once and the field keeps its text; text that is no
+		// colour applies nothing and is marked; the end of the edit shows the colour again.
+		bool picker_takes_typing( ColourPicker& picker, picker_row_t& row ) {
 			picker.typed( 0, "ff8800" );
 			const bool typed = row.m_colour == rgba_t{ 0xFF, 0x88, 0x00, 0xFF } &&
 			                   std::strcmp( picker.hex( ), "ff8800" ) == 0 && !picker.hex_bad( ) &&
@@ -4020,6 +4419,7 @@ namespace p2sr::tests {
 			picker.done( 0, "" );
 			const bool restored = !picker.hex_bad( ) && std::strcmp( picker.hex( ), "#FFFF88" ) == 0;
 
+			// the R, G and B fields, then - and + on them.
 			picker.typed( 2, "300" );
 			const bool channel_bad = picker.channels( )[ 1 ].m_bad && row.m_colour.m_g == 0xFF;
 			picker.typed( 2, "16" );
@@ -4032,6 +4432,10 @@ namespace p2sr::tests {
 			const bool stepped = row.m_colour == rgba_t{ 245, 17, 0x88, 0xFF } &&
 			                     std::strcmp( picker.channels( )[ 0 ].m_text, "245" ) == 0;
 
+			return typed && rejected && restored && channel_bad && channel && stepped;
+		}
+
+		bool picker_presets_and_closing( ColourPicker& picker, picker_row_t& row ) {
 			// a preset keeps the alpha; an A field only with alpha.
 			picker.pick_preset( 5 );
 			const bool preset = row.m_colour == rgba_t{ 0, 255, 0, 255 } && picker.presets( )[ 5 ].m_current &&
@@ -4048,6 +4452,10 @@ namespace p2sr::tests {
 			picker.captured( 0, 0, 0 );
 			const bool closed = !picker.showing( );
 
+			return preset && no_a && refreshed && open_on && closed;
+		}
+
+		bool picker_with_alpha( ColourPicker& picker, picker_row_t& row ) {
 			// with alpha: the A field and strip; a hex without alpha digits keeps it.
 			row.m_alpha  = true;
 			row.m_format = colour_format_t::rgba;
@@ -4078,62 +4486,74 @@ namespace p2sr::tests {
 
 			// a locked row opens nothing.
 			row.m_locked = true;
-			return opened && still_white && blue && no_alpha && hue_kept && typed && rejected && restored &&
-			       channel_bad && channel && stepped && preset && no_a && refreshed && open_on && closed && alpha &&
-			       kept_alpha && passed_short && a_field && toggled && row_text && row_rejected && !picker.open( 3 );
+			return alpha && kept_alpha && passed_short && a_field && toggled && row_text && row_rejected &&
+			       !picker.open( 3 );
 		}
 
-		bool test_settings_colour( ) {
-			Ui                 ui;
-			Config             config;
-			const setting_id_t colour =
-			    config.add( { "crosshair_colour", "client", "Crosshair", "Colour", "The crosshair's colour.",
-			                  setting_type_t::text, 0.0, 0.0, 0.0, "#FFFFFF" } );
-			const setting_id_t opacity =
-			    config.add( { "crosshair_alpha", "client", "Crosshair", "Opacity", "How opaque.",
-			                  setting_type_t::integer, 255.0, 0.0, 255.0, nullptr } );
-			const setting_id_t tint = config.add( { "test_tint", "client", "Crosshair", "Tint", "A colour with alpha.",
-			                                        setting_type_t::text, 0.0, 0.0, 0.0, "#11223344" } );
-			const setting_id_t word =
-			    config.add( { "test_word", "client", "Crosshair", "Word", "Text that happens to be hex.",
-			                  setting_type_t::text, 0.0, 0.0, 0.0, "add" } );
-			const setting_id_t blue =
-			    config.add( { "test_blue", "client", "Crosshair", "Blue", "#RRGGBB, or #RRGGBBAA.",
-			                  setting_type_t::text, 0.0, 0.0, 0.0, "#40A0FF" } );
-			settings::SettingsScreen screen( config, ui );
+		bool test_colour_picker( ) {
+			picker_row_t row;
+			ColourPicker picker;
+			picker.set_source( row.source( ) );
 
-			if( !config.set_text( colour, "#ff8000" ) || !screen.install( ) ||
-			    !screen.set_colour_alpha( "crosshair_colour", "crosshair_alpha" ) ||
-			    !screen.set_colour_alpha( "test_blue", nullptr ) )
-				return false;
+			// each step carries on where the one before left the row.
+			return picker_drags( picker, row ) && picker_takes_typing( picker, row ) &&
+			       picker_presets_and_closing( picker, row ) && picker_with_alpha( picker, row );
+		}
 
-			const settings::SettingsModel& model = screen.model( );
-			const auto                     row   = [ & ]( setting_id_t setting ) -> const settings::row_t* {
-                for( std::size_t index = 0; index < *model.row_count( ); ++index )
-                    if( model.rows( )[ index ].m_id == static_cast< std::int32_t >( setting ) )
-                        return &model.rows( )[ index ];
+		// the colour rows the settings colour test works on.
+		struct colour_settings_t {
+			setting_id_t m_colour{ };
+			setting_id_t m_opacity{ };
+			setting_id_t m_tint{ };
+			setting_id_t m_word{ };
+			setting_id_t m_blue{ };
+		};
 
-                return nullptr;
-			};
+		colour_settings_t add_colour_settings( Config& config ) {
+			colour_settings_t out{ };
+			out.m_colour = config.add( { "crosshair_colour", "client", "Crosshair", "Colour", "The crosshair's colour.",
+			                             setting_type_t::text, 0.0, 0.0, 0.0, "#FFFFFF" } );
+			out.m_opacity = config.add( { "crosshair_alpha", "client", "Crosshair", "Opacity", "How opaque.",
+			                              setting_type_t::integer, 255.0, 0.0, 255.0, nullptr } );
+			out.m_tint    = config.add( { "test_tint", "client", "Crosshair", "Tint", "A colour with alpha.",
+			                              setting_type_t::text, 0.0, 0.0, 0.0, "#11223344" } );
+			out.m_word    = config.add( { "test_word", "client", "Crosshair", "Word", "Text that happens to be hex.",
+			                              setting_type_t::text, 0.0, 0.0, 0.0, "add" } );
+			out.m_blue    = config.add( { "test_blue", "client", "Crosshair", "Blue", "#RRGGBB, or #RRGGBBAA.",
+			                              setting_type_t::text, 0.0, 0.0, 0.0, "#40A0FF" } );
 
-			screen.select_section( "Crosshair" );
-			const bool rows = row( colour ) && row( colour )->m_colour &&
-			                  std::strcmp( row( colour )->m_swatch, "#FF8000FF" ) == 0 && row( tint ) &&
-			                  row( tint )->m_colour && std::strcmp( row( tint )->m_swatch, "#11223344" ) == 0 &&
-			                  row( word ) && !row( word )->m_colour && row( opacity ) && !row( opacity )->m_colour;
+			return out;
+		}
+
+		// which rows get a swatch and a picker.
+		bool colour_rows_listed( const settings::SettingsModel& model, const colour_settings_t& ids ) {
+			const settings::row_t* colour  = row_of( model, ids.m_colour );
+			const settings::row_t* tint    = row_of( model, ids.m_tint );
+			const settings::row_t* word    = row_of( model, ids.m_word );
+			const settings::row_t* opacity = row_of( model, ids.m_opacity );
+
+			return colour && colour->m_colour && std::strcmp( colour->m_swatch, "#FF8000FF" ) == 0 && tint &&
+			       tint->m_colour && std::strcmp( tint->m_swatch, "#11223344" ) == 0 && word && !word->m_colour &&
+			       opacity && !opacity->m_colour;
+		}
+
+		// the picker on a setting with a paired opacity, and the row's own field.
+		bool colour_writes_paired( settings::SettingsScreen& screen, Config& config, const colour_settings_t& ids ) {
+			const settings::SettingsModel& model  = screen.model( );
+			const setting_id_t             colour = ids.m_colour;
+			ColourPicker&                  picker = screen.colours( );
 
 			// the picker writes the setting's own format, and the paired opacity.
-			ColourPicker& picker = screen.colours( );
-			const bool    opened = picker.open( static_cast< std::int32_t >( colour ) ) && picker.has_alpha( ) &&
+			const bool opened = picker.open( static_cast< std::int32_t >( colour ) ) && picker.has_alpha( ) &&
 			                    picker.channel_count( ) == 4 && std::strcmp( picker.hex( ), "#FF8000" ) == 0;
 			picker.drag_alpha( 0.0f );
 			picker.typed( 0, "#0f0" );
 			const bool written = std::strcmp( config.text( colour ), "#00FF00" ) == 0 &&
-			                     config.integer( opacity ) == 0 &&
-			                     std::strcmp( row( colour )->m_swatch, "#00FF0000" ) == 0;
+			                     config.integer( ids.m_opacity ) == 0 &&
+			                     std::strcmp( row_of( model, colour )->m_swatch, "#00FF0000" ) == 0;
 
 			// a change from elsewhere (its Reset) shows in the open picker.
-			config.set_integer( opacity, 255 );
+			config.set_integer( ids.m_opacity, 255 );
 			screen.model( ).reset( colour );
 			const bool reset = std::strcmp( picker.hex( ), "#FFFFFF" ) == 0 && picker.colour( ).m_a == 255;
 
@@ -4143,12 +4563,20 @@ namespace p2sr::tests {
 			picker.set_text( static_cast< std::int32_t >( colour ), "blue" );
 			const bool kept = std::strcmp( config.text( colour ), "#4080FF" ) == 0;
 
+			return opened && written && reset && typed && kept;
+		}
+
+		// settings whose own text holds the alpha.
+		bool colour_writes_alpha_digits( ColourPicker& picker, Config& config, const colour_settings_t& ids ) {
+			const setting_id_t tint = ids.m_tint;
+			const setting_id_t blue = ids.m_blue;
+
 			// alpha digits of its own, and no picker for a word.
 			const bool tinted = picker.open( static_cast< std::int32_t >( tint ) ) && picker.has_alpha( ) &&
 			                    std::strcmp( picker.hex( ), "#11223344" ) == 0;
 			picker.drag_area( 0.0f, 0.0f );
 			const bool white = std::strcmp( config.text( tint ), "#FFFFFF44" ) == 0;
-			const bool words = !picker.open( static_cast< std::int32_t >( word ) ) && !picker.showing( );
+			const bool words = !picker.open( static_cast< std::int32_t >( ids.m_word ) ) && !picker.showing( );
 
 			// "#RRGGBB" with alpha digits of its own: written only while it isn't solid.
 			const bool blue_open = picker.open( static_cast< std::int32_t >( blue ) ) && picker.has_alpha( ) &&
@@ -4157,15 +4585,40 @@ namespace p2sr::tests {
 			const bool see_through = std::strlen( config.text( blue ) ) == 9 &&
 			                         std::strncmp( config.text( blue ), "#40A0FF", 7 ) == 0 &&
 			                         std::strcmp( picker.hex( ), config.text( blue ) ) == 0;
+
+			// solid again, the digits go.
 			picker.drag_alpha( 1.0f );
 			const bool solid = std::strcmp( config.text( blue ), "#40A0FF" ) == 0;
+
+			return tinted && white && words && blue_open && see_through && solid;
+		}
+
+		bool test_settings_colour( ) {
+			Ui                       ui;
+			Config                   config;
+			const colour_settings_t  ids    = add_colour_settings( config );
+			const setting_id_t       colour = ids.m_colour;
+			settings::SettingsScreen screen( config, ui );
+
+			if( !config.set_text( colour, "#ff8000" ) || !screen.install( ) ||
+			    !screen.set_colour_alpha( "crosshair_colour", "crosshair_alpha" ) ||
+			    !screen.set_colour_alpha( "test_blue", nullptr ) )
+				return false;
+
+			// the section's rows.
+			screen.select_section( "Crosshair" );
+			const bool rows = colour_rows_listed( screen.model( ), ids );
+
+			// what the picker and the fields write.
+			ColourPicker& picker = screen.colours( );
+			const bool    paired = colour_writes_paired( screen, config, ids );
+			const bool    own    = colour_writes_alpha_digits( picker, config, ids );
 
 			// leaving Settings closes it.
 			picker.open( static_cast< std::int32_t >( colour ) );
 			screen.close( );
 
-			return rows && opened && written && reset && typed && kept && tinted && white && words && blue_open &&
-			       see_through && solid && !picker.showing( );
+			return rows && paired && own && !picker.showing( );
 		}
 
 		bool test_settings_edits( ) {
@@ -4203,10 +4656,8 @@ namespace p2sr::tests {
 			return values && started && escaped && waiting && bound && cleared;
 		}
 
-		// a number field: keys typed only edit its text; Enter
-		// commits, and so does leaving it after an edit. the model then takes
-		// what was typed, clamped into range; text that isn't a number
-		// changes nothing.
+		// a number field: typing only edits its text; Enter, or leaving after an edit, commits it, clamped into range.
+		// text that isn't a number changes nothing.
 		bool test_settings_typed_numbers( ) {
 			bool       edited{ };
 			const bool typing = !commit_now( field_event_t::typed, edited ) && edited &&
@@ -4248,10 +4699,8 @@ namespace p2sr::tests {
 			       std::strcmp( row->m_value, "2" ) == 0;
 		}
 
-		// what an element shows and where belongs to the HUD layout editor:
-		// the older settings registered while they move
-		// into hud_layouts.json are state, so no row lists them, in its
-		// section or in a search; the HUD's other settings stay.
+		// what a HUD element shows and where belongs to the layout editor: its older settings are state now, so no
+		// section or search lists them; the HUD's other settings stay.
 		bool test_settings_placement_rows( ) {
 			Config           config;
 			Ui               ui;
@@ -4340,76 +4789,96 @@ namespace p2sr::tests {
 			return picks && files && order;
 		}
 
-		// hovers are spaced out, a screen's sound needs a press just
-		// before and no other sound just before, one sound plays a frame, and
-		// off or at volume 0 nothing plays.
-		bool test_ui_sound_requests( ) {
-			struct played_t {
-				std::size_t m_count;
-				ui_sound_t  m_sound;
-				float       m_volume;
-			} played{ };
-			UiSounds sounds;
-			sounds.set_player(
-			    []( void* context, ui_sound_t sound, const char*, float volume ) {
-				    auto& record = *static_cast< played_t* >( context );
-				    ++record.m_count;
-				    record.m_sound  = sound;
-				    record.m_volume = volume;
-			    },
-			    &played );
-			const auto plays = [ & ]( ui_sound_t sound ) {
-				const std::size_t before = played.m_count;
+		// the sounds a UiSounds asked its player for.
+		struct played_sounds_t {
+			std::size_t m_count{ };
+			ui_sound_t  m_sound{ };
+			float       m_volume{ };
+
+			static void play( void* context, ui_sound_t sound, const char*, float volume ) {
+				played_sounds_t& played = *static_cast< played_sounds_t* >( context );
+				++played.m_count;
+				played.m_sound  = sound;
+				played.m_volume = volume;
+			}
+
+			// does the pending request play this one sound?
+			bool plays( UiSounds& sounds, ui_sound_t sound ) {
+				const std::size_t before = m_count;
 				sounds.play_pending( );
 
-				return played.m_count == before + 1 && played.m_sound == sound;
-			};
+				return m_count == before + 1 && m_sound == sound;
+			}
 
-			const auto silent = [ & ]( ) {
-				const std::size_t before = played.m_count;
+			bool silent( UiSounds& sounds ) {
+				const std::size_t before = m_count;
 				sounds.play_pending( );
 
-				return played.m_count == before;
-			};
+				return m_count == before;
+			}
+		};
 
-			sounds.request( ui_sound_t::hover, 1.0 );
-			const bool hover = plays( ui_sound_t::hover );
-			sounds.request( ui_sound_t::hover, 1.05 );
-			const bool hover_spaced = silent( );
-			sounds.request( ui_sound_t::hover, 1.2 );
-			const bool hover_again = plays( ui_sound_t::hover );
-
-			sounds.request( ui_sound_t::open, 2.0 );
-			const bool open_unpressed = silent( );
-			sounds.note_press( 3.0 );
-			sounds.request( ui_sound_t::open, 3.1 );
-			const bool open_pressed = plays( ui_sound_t::open );
-			sounds.note_press( 4.0 );
-			sounds.request( ui_sound_t::click, 4.0 );
-			const bool click = plays( ui_sound_t::click );
-			sounds.request( ui_sound_t::close, 4.1 );
-			const bool close_after_click = silent( );
-
-			sounds.request( ui_sound_t::hover, 6.0 );
-			sounds.request( ui_sound_t::toggle_on, 6.0 );
-			const bool one_a_frame = plays( ui_sound_t::toggle_on ) && silent( );
-
+		// a volume past the end is clamped; volume 0 and off are silent.
+		bool sound_volume_and_off( UiSounds& sounds, played_sounds_t& played ) {
+			// louder than full plays at full.
 			sounds.set_volume( 2.0f );
 			sounds.request( ui_sound_t::back, 7.0 );
-			const bool clamped = plays( ui_sound_t::back ) && played.m_volume == 1.0f;
+			const bool clamped = played.plays( sounds, ui_sound_t::back ) && played.m_volume == 1.0f;
+
+			// nothing at volume 0.
 			sounds.set_volume( 0.0f );
 			sounds.request( ui_sound_t::back, 8.0 );
-			const bool muted = silent( );
+			const bool muted = played.silent( sounds );
+
+			// nothing while off.
 			sounds.set_volume( 0.5f );
 			sounds.set_enabled( false );
 			sounds.request( ui_sound_t::error, 9.0 );
-			const bool off = silent( );
+			const bool off = played.silent( sounds );
+
+			// on again, at the volume set.
 			sounds.set_enabled( true );
 			sounds.request( ui_sound_t::success, 10.0 );
-			const bool on = plays( ui_sound_t::success ) && played.m_volume == 0.5f;
+			const bool on = played.plays( sounds, ui_sound_t::success ) && played.m_volume == 0.5f;
+
+			return clamped && muted && off && on;
+		}
+
+		// hovers are spaced out, a screen's sound needs a press just before and no other sound, one sound plays
+		// a frame, and off or at volume 0 nothing plays.
+		bool test_ui_sound_requests( ) {
+			played_sounds_t played;
+			UiSounds        sounds;
+			sounds.set_player( played_sounds_t::play, &played );
+
+			// hovers close together play once.
+			sounds.request( ui_sound_t::hover, 1.0 );
+			const bool hover = played.plays( sounds, ui_sound_t::hover );
+			sounds.request( ui_sound_t::hover, 1.05 );
+			const bool hover_spaced = played.silent( sounds );
+			sounds.request( ui_sound_t::hover, 1.2 );
+			const bool hover_again = played.plays( sounds, ui_sound_t::hover );
+
+			// opening needs a press just before.
+			sounds.request( ui_sound_t::open, 2.0 );
+			const bool open_unpressed = played.silent( sounds );
+			sounds.note_press( 3.0 );
+			sounds.request( ui_sound_t::open, 3.1 );
+			const bool open_pressed = played.plays( sounds, ui_sound_t::open );
+			// a close right after a click stays silent.
+			sounds.note_press( 4.0 );
+			sounds.request( ui_sound_t::click, 4.0 );
+			const bool click = played.plays( sounds, ui_sound_t::click );
+			sounds.request( ui_sound_t::close, 4.1 );
+			const bool close_after_click = played.silent( sounds );
+
+			// two requests in one frame play one sound.
+			sounds.request( ui_sound_t::hover, 6.0 );
+			sounds.request( ui_sound_t::toggle_on, 6.0 );
+			const bool one_a_frame = played.plays( sounds, ui_sound_t::toggle_on ) && played.silent( sounds );
 
 			return hover && hover_spaced && hover_again && open_unpressed && open_pressed && click &&
-			       close_after_click && one_a_frame && clamped && muted && off && on;
+			       close_after_click && one_a_frame && sound_volume_and_off( sounds, played );
 		}
 
 		// Settings > Audio's two rows are client settings the Settings
@@ -4419,12 +4888,16 @@ namespace p2sr::tests {
 			UiSounds             sounds;
 			settings::MenuSounds menu_sounds;
 
+			// installed, both rows start at their defaults.
+
 			if( !menu_sounds.install( config, sounds ) )
 				return false;
 
 			float      value{ };
 			const bool defaults = sounds.enabled( ) && sounds.volume( ) == settings::MenuSounds::default_volume &&
 			                      menu_sounds.value( settings::MenuSounds::enabled_command, value ) && value == 1.0f;
+
+			// set by command name; the volume is clamped, bad input refused.
 			const bool off = menu_sounds.set( settings::MenuSounds::enabled_command, "0" ) && !sounds.enabled( ) &&
 			                 menu_sounds.value( settings::MenuSounds::enabled_command, value ) && value == 0.0f;
 			const bool volume = menu_sounds.set( settings::MenuSounds::volume_command, "1.5" ) &&
@@ -4433,6 +4906,8 @@ namespace p2sr::tests {
 			                    menu_sounds.value( settings::MenuSounds::volume_command, value ) && value == 0.25f;
 			const bool refused = !menu_sounds.set( settings::MenuSounds::volume_command, "loud" ) &&
 			                     !menu_sounds.set( "volume", "1" ) && !menu_sounds.value( "volume", value );
+
+			// the Settings list leaves the row to the Audio page, and it goes with removal.
 			const setting_info_t* info     = config.info( config.find( settings::MenuSounds::enabled_setting ) );
 			const bool            unlisted = info && !settings::SettingsModel::listed( *info );
 			menu_sounds.remove( );
@@ -4453,6 +4928,7 @@ namespace p2sr::tests {
 			if( !screen.install( ) || !about.install( ui, screen, version( ), "C:/Programs/P2SR Client" ) )
 				return false;
 
+			// the page shows both, and is added once.
 			const bool shown = std::strcmp( about.version( ), ( std::string{ "Version " } + version( ) ).c_str( ) ) ==
 			                       0 &&
 			                   std::strcmp( about.folder( ), "C:/Programs/P2SR Client" ) == 0;
@@ -4461,6 +4937,7 @@ namespace p2sr::tests {
 			const bool again = about.install( ui, screen, version( ), "" ) && screen.page_count( ) == 1;
 			about.remove( );
 
+			// its document binds them.
 			const std::string document = read_text( fixture_path( "../src/ui/screens/settings/about.rml" ) );
 			const bool        bound    = document.find( "data-model=\"about\"" ) != std::string::npos &&
 			                   document.find( "{{ version }}" ) != std::string::npos &&
@@ -4469,34 +4946,10 @@ namespace p2sr::tests {
 			return shown && page && again && bound;
 		}
 
-		// every page under the navigation highlights one sub-section,
-		// as the list does. each page's model keeps its own; opening a page
-		// starts it at the one asked for (the first by default), and a model
-		// given back frees its slot.
-		bool test_settings_subsections( ) {
-			Ui                       ui;
-			Config                   config;
-			settings::SettingsScreen screen( config, ui );
-			add_settings_fixture( config );
-			const ui_model_t video = ui.create_model( "sample_video" );
-
-			const ui_model_t mods = ui.create_model( "sample_mods" );
-			if( !screen.install( ) || !screen.bind_navigation( video ) || !screen.bind_navigation( mods ) ||
-			    !screen.add_page( "video", "Video", "sample_video" ) ||
-			    !screen.add_page( "audio", "Audio", "sample_mods" ) )
-				return false;
-
-			const bool first = screen.subsection( video ) == 0 && screen.subsection( mods ) == 0;
-			screen.set_subsection( video, 2 );
-			screen.set_subsection( mods, -1 );
-			const bool picked = screen.subsection( video ) == 2 && screen.subsection( mods ) == 0;
-			const bool opened = screen.show( 1, 3 ) && screen.subsection( mods ) == 3 && screen.show( 0 ) &&
-			                    screen.subsection( video ) == 0 && !screen.show( 2, 1 );
-
-			// each page is one scrolling list. picking a sub-section
-			// scrolls there smoothly (a new jump), with a row kept in view; the
-			// scroll's own sub-section moves only the highlight; a page that
-			// opens scrolls there at once.
+		// picking a sub-section jumps there, and Page Up and Down walk over the pages' ends.
+		bool subsection_jumps_and_turns( Ui& ui, settings::SettingsScreen& screen, ui_model_t video, ui_model_t mods ) {
+			// each page is one scrolling list: picking a sub-section jumps there smoothly, a row kept in view; the
+			// scroll's own sub-section moves only the highlight; a page that opens is there at once.
 			const settings::page_jump_t start = screen.page_jump( video );
 			screen.set_subsection( video, 1, 7 );
 			const settings::page_jump_t to = screen.page_jump( video );
@@ -4520,13 +4973,16 @@ namespace p2sr::tests {
 			                  screen.model( ).selected( ) == 0;
 			const bool walked = jumps && spied && counted && back && on && list;
 
-			screen.unbind_navigation( video );
-			const ui_model_t other = ui.create_model( "sample_other" );
-			const bool       freed = screen.subsection( video ) == -1 && screen.bind_navigation( other ) &&
-			                   screen.subsection( other ) == 0 && screen.subsection( mods ) == 0;
+			if( !walked )
+				std::printf( "\n  jumps=%d spied=%d counted=%d back=%d on=%d list=%d\n", jumps, spied, counted, back,
+				             on, list );
 
-			// each page's document lists its sub-sections under its own entry
-			// (Mods lists its mods there, all of them in one list).
+			return walked;
+		}
+
+		// each page's document lists its sub-sections under its own entry
+		// (Mods lists its mods there, all of them in one list).
+		bool documents_list_subsections( ) {
 			bool listed = true;
 
 			for( const char* path :
@@ -4539,14 +4995,53 @@ namespace p2sr::tests {
 				         document.find( "spy-section" ) != std::string::npos;
 			}
 
+			return listed;
+		}
+
+		// every page under the navigation highlights one sub-section, kept by its own model, as the
+		// list does; a model given back frees its slot.
+		bool test_settings_subsections( ) {
+			Ui                       ui;
+			Config                   config;
+			settings::SettingsScreen screen( config, ui );
+			add_settings_fixture( config );
+
+			// two pages that share the navigation.
+			const ui_model_t video = ui.create_model( "sample_video" );
+			const ui_model_t mods  = ui.create_model( "sample_mods" );
+			if( !screen.install( ) || !screen.bind_navigation( video ) || !screen.bind_navigation( mods ) ||
+			    !screen.add_page( "video", "Video", "sample_video" ) ||
+			    !screen.add_page( "audio", "Audio", "sample_mods" ) )
+				return false;
+
+			// every page starts at the first one.
+			const bool first = screen.subsection( video ) == 0 && screen.subsection( mods ) == 0;
+
+			// each page keeps the one picked for it.
+			screen.set_subsection( video, 2 );
+			screen.set_subsection( mods, -1 );
+			const bool picked = screen.subsection( video ) == 2 && screen.subsection( mods ) == 0;
+
+			// opening a page starts it at the one asked for.
+			const bool opened = screen.show( 1, 3 ) && screen.subsection( mods ) == 3 && screen.show( 0 ) &&
+			                    screen.subsection( video ) == 0 && !screen.show( 2, 1 );
+			const bool walked = subsection_jumps_and_turns( ui, screen, video, mods );
+
+			// an unbound model frees its slot for another.
+			screen.unbind_navigation( video );
+			const ui_model_t other = ui.create_model( "sample_other" );
+			const bool       freed = screen.subsection( video ) == -1 && screen.bind_navigation( other ) &&
+			                   screen.subsection( other ) == 0 && screen.subsection( mods ) == 0;
+
+			const bool listed = documents_list_subsections( );
+
 			ui.destroy_model( video );
 			ui.destroy_model( mods );
 			ui.destroy_model( other );
 
 			if( !( first && picked && opened && walked && freed && listed ) )
-				std::printf( "\n  first=%d picked=%d opened=%d jumps=%d spied=%d counted=%d back=%d on=%d list=%d "
-				             "freed=%d listed=%d\n",
-				             first, picked, opened, jumps, spied, counted, back, on, list, freed, listed );
+				std::printf( "\n  first=%d picked=%d opened=%d walked=%d freed=%d listed=%d\n", first, picked, opened,
+				             walked, freed, listed );
 
 			return first && picked && opened && walked && freed && listed;
 		}
@@ -4558,6 +5053,7 @@ namespace p2sr::tests {
 			settings::SettingsModel model( config );
 			model.rebuild( );
 
+			// whole numbers step by one and stop at the end.
 			const setting_id_t digits = config.find( "timer_digits" );
 			const setting_id_t scale  = config.find( "hud_scale" );
 			const bool whole = model.step( digits, -1 ) && config.integer( digits ) == 2 && model.step( digits, 1 ) &&
@@ -4585,19 +5081,19 @@ namespace p2sr::tests {
 			return std::strcmp( text, expected ) == 0;
 		}
 
-		// the shared formatters every screen writes its values with
-		// (docs/style.md, UI): chamber numbers, times, gaps, ranks, counts,
-		// dates, relative times, durations and sizes.
 		// ui_sandbox --record's fixed clock is the one the UI reads (fades,
 		// toasts, RmlUi's animations); null goes back to the steady clock.
 		double g_fixed_seconds{ };
 
 		bool test_ui_clock( ) {
 			set_ui_clock( []( ) noexcept { return g_fixed_seconds; } );
+			// the fixed clock is read as it stands, and follows it.
 			g_fixed_seconds = 12.5;
 			bool ok         = ui_clock( ) == 12.5;
 			g_fixed_seconds = 12.5 + 1.0 / 60.0;
 			ok              = ok && ui_clock( ) == 12.5 + 1.0 / 60.0;
+
+			// back on the steady clock, time moves forward.
 			set_ui_clock( nullptr );
 			const double first = ui_clock( );
 
@@ -4606,16 +5102,17 @@ namespace p2sr::tests {
 
 		// p2sr_test_pointer's steps: parsed from words, then played on
 		// the UI's clock one after another, each from where the last ended.
-		bool test_test_pointer( ) {
-			const auto parse = []( std::vector< std::string > words, std::vector< test_pointer_step_t >& steps ) {
-				std::string error;
-				return parse_test_pointer( words, steps, error );
-			};
+		bool parse_pointer( std::vector< std::string > words, std::vector< test_pointer_step_t >& steps ) {
+			std::string error;
+			return parse_test_pointer( words, steps, error );
+		}
 
-			std::vector< test_pointer_step_t > steps;
-			bool ok = parse( { "glide", "100", "200", "500" }, steps ) && parse( { "click" }, steps ) &&
-			          parse( { "type", "Landing", "zone" }, steps ) && parse( { "key", "a", "ctrl" }, steps ) &&
-			          parse( { "glide", "@trigger_editor", "select(rule.index)#2" }, steps );
+		// the words become steps; bad words add none.
+		bool test_pointer_parses( std::vector< test_pointer_step_t >& steps ) {
+			bool ok = parse_pointer( { "glide", "100", "200", "500" }, steps ) && parse_pointer( { "click" }, steps ) &&
+			          parse_pointer( { "type", "Landing", "zone" }, steps ) &&
+			          parse_pointer( { "key", "a", "ctrl" }, steps ) &&
+			          parse_pointer( { "glide", "@trigger_editor", "select(rule.index)#2" }, steps );
 			ok = ok && steps.size( ) == 7 && steps[ 0 ].m_seconds == 0.5 &&
 			     steps[ 1 ].m_kind == test_pointer_step_t::kind_t::press &&
 			     steps[ 3 ].m_kind == test_pointer_step_t::kind_t::release && steps[ 4 ].m_text == "Landing zone" &&
@@ -4623,8 +5120,27 @@ namespace p2sr::tests {
 			     steps[ 6 ].m_screen == "trigger_editor" && steps[ 6 ].m_text == "select(rule.index)" &&
 			     steps[ 6 ].m_nth == 1;
 			std::vector< test_pointer_step_t > refused;
-			ok = ok && !parse( { "glide", "1" }, refused ) && !parse( { "press", "thumb" }, refused ) &&
-			     !parse( { "fly" }, refused ) && !parse( { "wait", "-5" }, refused ) && refused.empty( );
+			ok = ok && !parse_pointer( { "glide", "1" }, refused ) && !parse_pointer( { "press", "thumb" }, refused ) &&
+			     !parse_pointer( { "fly" }, refused ) && !parse_pointer( { "wait", "-5" }, refused ) &&
+			     refused.empty( );
+
+			return ok;
+		}
+
+		// the screen an element is on finds it at 7, nth.
+		bool find_pointer_target( void*, const std::string& screen, const std::string&, std::size_t nth, float& x,
+		                          float& y ) {
+			x = 7.0f;
+			y = static_cast< float >( nth );
+
+			return screen == "trigger_editor";
+		}
+
+		bool test_test_pointer( ) {
+			std::vector< test_pointer_step_t > steps;
+
+			if( !test_pointer_parses( steps ) )
+				return false;
 
 			// glide 0.5 s to 100,200 from 0,0, then a click and the text.
 			TestPointer pointer;
@@ -4634,8 +5150,8 @@ namespace p2sr::tests {
 
 			std::vector< os::input_event_t > events;
 			pointer.advance( 10.0, events );
-			ok = ok && events.size( ) == 1 && events[ 0 ].m_kind == os::input_kind_t::mouse_move &&
-			     events[ 0 ].m_x == 0 && pointer.shown( );
+			bool ok = events.size( ) == 1 && events[ 0 ].m_kind == os::input_kind_t::mouse_move &&
+			          events[ 0 ].m_x == 0 && pointer.shown( );
 			events.clear( );
 			pointer.advance( 10.25, events );
 			ok = ok && events.size( ) == 1 && events[ 0 ].m_x == 50 && events[ 0 ].m_y == 100;
@@ -4659,15 +5175,10 @@ namespace p2sr::tests {
 			// an element target the resolver finds, and one it doesn't.
 			pointer.add( steps[ 6 ] );
 			events.clear( );
-			pointer.advance(
-			    30.0, events,
-			    []( void*, const std::string& screen, const std::string&, std::size_t nth, float& x, float& y ) {
-				    x = 7.0f;
-				    y = static_cast< float >( nth );
-
-				    return screen == "trigger_editor";
-			    } );
+			pointer.advance( 30.0, events, find_pointer_target );
 			ok = ok && events.size( ) == 1 && events[ 0 ].m_x == 7 && events[ 0 ].m_y == 1 && pointer.misses( ) == 0;
+
+			// without a resolver the target is a miss, and the pointer stays.
 			pointer.add( steps[ 6 ] );
 			pointer.advance( 31.0, events );
 
@@ -4690,76 +5201,105 @@ namespace p2sr::tests {
 			    0xc2,                                      // three more the same, to the end: a run of 3
 			    0,    0,   0,   0,   0, 0,    0,  1 };
 
+			// a recording starts once, and needs a frame rate.
 			FrameRecorder recorder;
 			const bool    idle = !recorder.busy( ) && recorder.start( "x", 60.0, 0.0 ) && recorder.busy( ) &&
 			                  !recorder.start( "y", 60.0, 0.0 ) && !FrameRecorder( ).start( "z", 0.0, 0.0 );
 
+			// one step for each 1/fps of wall time that passed.
 			return idle && image == expected && record_step( -1.0, 60.0 ) == 0 && record_step( 0.0, 60.0 ) == 0 &&
 			       record_step( 1.0 / 60.0 - 1e-6, 60.0 ) == 0 && record_step( 1.0 / 60.0 + 1e-6, 60.0 ) == 1 &&
 			       record_step( 2.5, 60.0 ) == 150;
 		}
 
-		bool test_display_formats( ) {
-			char       text[ 32 ]{ };
-			const auto is = [ & ]( const char* expected ) { return std::strcmp( text, expected ) == 0; };
+		bool same_text( const char* text, const char* expected ) {
+			return std::strcmp( text, expected ) == 0;
+		}
 
+		// chamber numbers, times and gaps.
+		bool display_times( ) {
+			char text[ 32 ]{ };
 			display::format_chamber_number( 1, text, sizeof( text ) );
-			bool ok = is( "01" );
+			bool ok = same_text( text, "01" );
 			display::format_chamber_number( 12, text, sizeof( text ) );
-			ok = ok && is( "12" );
+			ok = ok && same_text( text, "12" );
 			display::format_time( 565, text, sizeof( text ) );
-			ok = ok && is( "9.41" );
+			ok = ok && same_text( text, "9.41" );
 			display::format_time( 5708, text, sizeof( text ) );
-			ok = ok && is( "1:35.13" );
+			ok = ok && same_text( text, "1:35.13" );
 			display::format_time( no_time, text, sizeof( text ) );
-			ok = ok && is( display::missing_text ) && is( "\xE2\x80\x94" );
+			ok = ok && same_text( text, display::missing_text ) && same_text( text, "\xE2\x80\x94" );
 			bool behind{ };
-			ok = ok && display::format_gap( 565, 530, text, sizeof( text ), behind ) && is( "+0.58" ) && behind;
-			ok = ok && display::format_gap( 530, 565, text, sizeof( text ), behind ) && is( "-0.58" ) && !behind;
-			ok = ok && display::format_gap( 565, 565, text, sizeof( text ), behind ) && is( "0.00" ) && !behind;
-			ok = ok && !display::format_gap( 565, no_time, text, sizeof( text ), behind ) && is( "\xE2\x80\x94" ) &&
+			ok = ok && display::format_gap( 565, 530, text, sizeof( text ), behind ) && same_text( text, "+0.58" ) &&
+			     behind;
+			ok = ok && display::format_gap( 530, 565, text, sizeof( text ), behind ) && same_text( text, "-0.58" ) &&
 			     !behind;
+			ok = ok && display::format_gap( 565, 565, text, sizeof( text ), behind ) && same_text( text, "0.00" ) &&
+			     !behind;
+			ok = ok && !display::format_gap( 565, no_time, text, sizeof( text ), behind ) &&
+			     same_text( text, "\xE2\x80\x94" ) && !behind;
+			return ok;
+		}
+
+		// ranks, counts and dates.
+		bool display_ranks_and_dates( ) {
+			char text[ 32 ]{ };
 			display::format_rank( 12, text, sizeof( text ) );
-			ok = ok && is( "#12" );
+			bool ok = same_text( text, "#12" );
 			display::format_rank( 0, text, sizeof( text ) );
-			ok = ok && is( "\xE2\x80\x94" );
+			ok = ok && same_text( text, "\xE2\x80\x94" );
 			display::format_count( 7, 12, text, sizeof( text ) );
-			ok = ok && is( "7 / 12" );
+			ok = ok && same_text( text, "7 / 12" );
 			display::format_date( 1795960800 + 59 * 60 + 59, text, sizeof( text ) );
-			ok = ok && is( "2026-11-29 14:59" );
+			ok = ok && same_text( text, "2026-11-29 14:59" );
 			display::format_date( 0, text, sizeof( text ) );
-			ok = ok && is( "1970-01-01 00:00" );
+			ok = ok && same_text( text, "1970-01-01 00:00" );
 
 			// local time: the same format, moved by the zone's offset (at most 14 h).
 			const std::int64_t offset = os::local_offset_seconds( 1795960800 );
 			char               utc[ 32 ]{ };
 			display::format_date( 1795960800 + offset, utc, sizeof( utc ) );
 			display::format_local_date( 1795960800, text, sizeof( text ) );
-			ok = ok && is( utc ) && offset >= -14 * 3600 && offset <= 14 * 3600;
+			ok = ok && same_text( text, utc ) && offset >= -14 * 3600 && offset <= 14 * 3600;
+			return ok;
+		}
+
+		// file sizes and the session line.
+		bool display_sizes( ) {
+			char text[ 32 ]{ };
 			display::format_size( 1500, text, sizeof( text ) );
-			ok = ok && is( "2 KB" );
+			bool ok = same_text( text, "2 KB" );
 			display::format_size( 2516582, text, sizeof( text ) );
-			ok = ok && is( "2.4 MB" );
+			ok = ok && same_text( text, "2.4 MB" );
 			display::format_size( 1181116006LL, text, sizeof( text ) );
-			ok = ok && is( "1.1 GB" );
+			ok = ok && same_text( text, "1.1 GB" );
 			display::format_size( -1, text, sizeof( text ) );
-			ok = ok && is( "Missing" );
+			ok = ok && same_text( text, "Missing" );
 
 			// the HUD's session line counts the same way.
 			attempts::attempt_counts_t counts{ };
 			counts.m_attempts = 12;
 			counts.m_finished = 7;
 			hud::format_finished( counts, text, sizeof( text ) );
-			ok = ok && is( "7 / 12 \xC2\xB7 58%" );
+			ok = ok && same_text( text, "7 / 12 \xC2\xB7 58%" );
 
-			return ok && shown( display::format_ago, 30, "just now" ) &&
-			       shown( display::format_ago, 150, "2 min ago" ) &&
+			return ok;
+		}
+
+		// how long ago, and how long.
+		bool display_spans( ) {
+			return shown( display::format_ago, 30, "just now" ) && shown( display::format_ago, 150, "2 min ago" ) &&
 			       shown( display::format_ago, 3 * 3600 + 5, "3 h ago" ) &&
 			       shown( display::format_ago, 90000, "yesterday" ) &&
 			       shown( display::format_ago, 5 * 86400, "5 days ago" ) &&
 			       shown( display::format_duration, 45, "45 s" ) && shown( display::format_duration, 720, "12 min" ) &&
 			       shown( display::format_duration, 4320, "1 h 12 min" ) &&
 			       shown( display::format_duration, -5, "0 s" );
+		}
+
+		// the shared formatters every screen writes its values with (docs/style.md, UI).
+		bool test_display_formats( ) {
+			return display_times( ) && display_ranks_and_dates( ) && display_sizes( ) && display_spans( );
 		}
 
 		// a store in a temp folder with a few attempts, read back after the
@@ -4797,6 +5337,56 @@ namespace p2sr::tests {
 			}
 		};
 
+		// no chamber to continue, or one without a WR: dashes.
+		bool menu_view_without_times( Store& store ) {
+			menu::menu_view_t view{ };
+
+			// nothing to continue, and no WR yet.
+			menu::build_view( store, "", 0, no_time, view );
+			const bool empty = !view.m_has_continue && std::strcmp( view.m_gap, "\xE2\x80\x94" ) == 0 &&
+			                   view.m_recent_count == 2;
+			// a chamber, but still no WR.
+			menu::build_view( store, "sp_a1_intro2", 0, no_time, view );
+			const bool unknown = std::strcmp( view.m_world_record, "\xE2\x80\x94" ) == 0 &&
+			                     std::strcmp( view.m_gap, "\xE2\x80\x94" ) == 0;
+
+			return empty && unknown;
+		}
+
+		bool menu_view_with_board_times( Store& store ) {
+			menu::menu_view_t view{ };
+
+			// the player's board PBs: Portal Carousel's 9.00 (540
+			// ticks) beats the local 9.41 and is the card's PB and gap;
+			// Portal Gun has only a board time.
+			const board_pb_t pbs[]{ { "sp_a1_intro2", 540, 1700000000 }, { "sp_a1_intro3", 400, 1700000000 } };
+			store.set_board_pbs( "cm", pbs, 2 );
+			menu::build_view( store, "sp_a1_intro2", 1400 + 125, 530, view );
+			const bool board = std::strcmp( view.m_pb, "9.00" ) == 0 && std::strcmp( view.m_gap, "+0.17" ) == 0 &&
+			                   view.m_gap_behind && view.m_attempts == 3;
+
+			// a chamber with only a board time.
+			menu::build_view( store, "sp_a1_intro3", 0, no_time, view );
+			const bool board_only = view.m_has_continue && std::strcmp( view.m_pb, "6.66" ) == 0 &&
+			                        view.m_attempts == 0;
+
+			// Portal Carousel's local PBs are slower than its board time,
+			// so Recent PBs leaves them out; Smooth Jazz's newest stays.
+			const bool beaten = view.m_recent_count == 1 &&
+			                    std::strcmp( view.m_recent[ 0 ].m_name, "Smooth Jazz" ) == 0;
+
+			// a board time slower than the local PB: the local PB shows, its
+			// gain measured against the better of the board time and the PB before.
+			const board_pb_t slower[]{ { "sp_a1_intro2", 566, 1700000000 } };
+			store.set_board_pbs( "cm", slower, 1 );
+			menu::build_view( store, "sp_a1_intro2", 1400 + 125, 530, view );
+			const bool local = std::strcmp( view.m_pb, "9.41" ) == 0 && view.m_recent_count == 2 &&
+			                   std::strcmp( view.m_recent[ 0 ].m_time, "9.41" ) == 0 &&
+			                   std::strcmp( view.m_recent[ 0 ].m_delta, "-0.02" ) == 0;
+
+			return board && board_only && beaten && local;
+		}
+
 		bool test_menu_view( ) {
 			menu_store_t store;
 
@@ -4829,42 +5419,8 @@ namespace p2sr::tests {
 				std::printf( "  recent: %zu, %s / %s\n", view.m_recent_count, view.m_recent[ 0 ].m_ago,
 				             view.m_recent[ 1 ].m_name );
 
-			// nothing to continue, and no WR yet.
-			menu::build_view( store.m_store, "", 0, no_time, view );
-			const bool empty = !view.m_has_continue && std::strcmp( view.m_gap, "\xE2\x80\x94" ) == 0 &&
-			                   view.m_recent_count == 2;
-			menu::build_view( store.m_store, "sp_a1_intro2", 0, no_time, view );
-
-			const bool unknown = std::strcmp( view.m_world_record, "\xE2\x80\x94" ) == 0 &&
-			                     std::strcmp( view.m_gap, "\xE2\x80\x94" ) == 0;
-
-			// the player's board PBs: Portal Carousel's 9.00 (540
-			// ticks) beats the local 9.41 and is the card's PB and gap;
-			// Portal Gun has only a board time.
-			const board_pb_t pbs[]{ { "sp_a1_intro2", 540, 1700000000 }, { "sp_a1_intro3", 400, 1700000000 } };
-			store.m_store.set_board_pbs( "cm", pbs, 2 );
-			menu::build_view( store.m_store, "sp_a1_intro2", 1400 + 125, 530, view );
-			const bool board = std::strcmp( view.m_pb, "9.00" ) == 0 && std::strcmp( view.m_gap, "+0.17" ) == 0 &&
-			                   view.m_gap_behind && view.m_attempts == 3;
-			menu::build_view( store.m_store, "sp_a1_intro3", 0, no_time, view );
-			const bool board_only = view.m_has_continue && std::strcmp( view.m_pb, "6.66" ) == 0 &&
-			                        view.m_attempts == 0;
-
-			// Portal Carousel's local PBs are slower than its board time,
-			// so Recent PBs leaves them out; Smooth Jazz's newest stays.
-			const bool beaten = view.m_recent_count == 1 &&
-			                    std::strcmp( view.m_recent[ 0 ].m_name, "Smooth Jazz" ) == 0;
-
-			// a board time slower than the local PB: the local PB shows, its
-			// gain measured against the better of the board time and the PB before.
-			const board_pb_t slower[]{ { "sp_a1_intro2", 566, 1700000000 } };
-			store.m_store.set_board_pbs( "cm", slower, 1 );
-			menu::build_view( store.m_store, "sp_a1_intro2", 1400 + 125, 530, view );
-			const bool local = std::strcmp( view.m_pb, "9.41" ) == 0 && view.m_recent_count == 2 &&
-			                   std::strcmp( view.m_recent[ 0 ].m_time, "9.41" ) == 0 &&
-			                   std::strcmp( view.m_recent[ 0 ].m_delta, "-0.02" ) == 0;
-
-			return card && recent && empty && unknown && board && board_only && beaten && local;
+			return card && recent && menu_view_without_times( store.m_store ) &&
+			       menu_view_with_board_times( store.m_store );
 		}
 
 		// what the menu asked the client to do.
@@ -4873,31 +5429,128 @@ namespace p2sr::tests {
 			run_mode_t  m_mode{ run_mode_t::run };
 			Events*     m_events{ };
 
+			static void log_text( void* context, const std::string& text ) {
+				static_cast< menu_actions_log_t* >( context )->m_log += text;
+			}
+
+			static bool resume( void* context, const char* map ) {
+				log_text( context, std::string( "resume:" ) + map + " " );
+				return true;
+			}
+
+			// only settings has a screen to open.
+			static bool open( void* context, const char* screen ) {
+				log_text( context, std::string( "open:" ) + screen + " " );
+				return std::strcmp( screen, "settings" ) == 0;
+			}
+
+			static void set_mode( void* context, run_mode_t mode ) {
+				menu_actions_log_t& log = *static_cast< menu_actions_log_t* >( context );
+				log.m_log += mode == run_mode_t::practice ? "mode:practice " : "mode:run ";
+
+				// tell the menu, as the client would.
+				const run_mode_t before = log.m_mode;
+				log.m_mode              = mode;
+				log.m_events->dispatch( mode_changed_event_t{ mode, before } );
+			}
+
+			static void quit( void* context ) {
+				log_text( context, "quit " );
+			}
+
 			menu::menu_actions_t actions( ) {
 				menu::menu_actions_t out{ };
-				out.m_context = this;
-				out.m_resume  = []( void* context, const char* map ) {
-                    static_cast< menu_actions_log_t* >( context )->m_log += std::string( "resume:" ) + map + " ";
-                    return true;
-				};
+				out.m_context  = this;
+				out.m_resume   = resume;
+				out.m_open     = open;
+				out.m_set_mode = set_mode;
+				out.m_quit     = quit;
 
-				out.m_open = []( void* context, const char* screen ) {
-					static_cast< menu_actions_log_t* >( context )->m_log += std::string( "open:" ) + screen + " ";
-					return std::strcmp( screen, "settings" ) == 0;
-				};
-
-				out.m_set_mode = []( void* context, run_mode_t mode ) {
-					auto* log = static_cast< menu_actions_log_t* >( context );
-					log->m_log += mode == run_mode_t::practice ? "mode:practice " : "mode:run ";
-					const run_mode_t before = log->m_mode;
-					log->m_mode             = mode;
-					log->m_events->dispatch( mode_changed_event_t{ mode, before } );
-				};
-
-				out.m_quit = []( void* context ) { static_cast< menu_actions_log_t* >( context )->m_log += "quit "; };
 				return out;
 			}
 		};
+
+		// the menu comes and goes with the game's own, and its pictures with it.
+		bool menu_shows_at_game_menu( Ui& ui, Config& config, Events& events, menu::MenuScreen& screen ) {
+			// a CM map loads, then the game returns to its menu: the menu shows
+			// and offers that chamber; a map that isn't CM isn't remembered.
+			events.dispatch( map_loaded_event_t{ "sp_a1_intro2" } );
+			events.dispatch( map_loaded_event_t{ "sp_a2_bts6" } );
+
+			// back at the game's menu.
+			game_state_t state{ };
+			events.dispatch( frame_event_t{ 1, 0.0f, &state } );
+			const bool shown = screen.showing( ) && ui.showing( menu::MenuScreen::screen_id ) &&
+			                   screen.view( ).m_has_continue &&
+			                   std::strcmp( screen.view( ).m_continue_name, "Portal Carousel" ) == 0;
+
+			// the pictures behind it start at the Continue chamber and drift.
+			const ChamberBackdrop& backdrop = screen.backdrop( );
+			const bool pictures = std::strcmp( backdrop.map( ), "sp_a1_intro2" ) == 0 && backdrop.cycling( ) &&
+			                      backdrop.motion( backdrop.front( ) ) != 0;
+			// in a map the menu and its pictures stop.
+			std::snprintf( state.m_map, sizeof( state.m_map ), "sp_a1_intro2" );
+			events.dispatch( frame_event_t{ 2, 0.0f, &state } );
+			const bool hidden = !screen.showing( ) && !ui.showing( menu::MenuScreen::screen_id ) &&
+			                    !backdrop.cycling( ) && backdrop.motion( 0 ) == 0 && backdrop.motion( 1 ) == 0;
+
+			// with the cycling setting off the menu comes back to one still picture.
+			const setting_id_t cycle = config.find( menu::MenuScreen::cycle_pictures_setting );
+			config.set_toggle( cycle, false );
+			state.m_map[ 0 ] = '\0';
+			events.dispatch( frame_event_t{ 3, 0.0f, &state } );
+			const bool still = cycle != invalid_setting && screen.showing( ) && !backdrop.cycling( ) &&
+			                   backdrop.motion( backdrop.front( ) ) == 0 &&
+			                   std::strcmp( backdrop.map( ), "sp_a1_intro2" ) == 0;
+
+			return shown && pictures && hidden && still;
+		}
+
+		// the keys walk the entries and the Continue card, and run them.
+		bool menu_keys_navigate( menu::MenuScreen& screen ) {
+			// Up stops at the top, Down walks to Quit and stops, Right and Left
+			// reach the Continue card and come back.
+			screen.key( 91 );
+			const bool top = screen.focus( ) == menu::entry_t::challenge_mode;
+
+			for( int press = 0; press < 8; ++press )
+				screen.key( 93 );
+
+			const bool bottom = screen.focus( ) == menu::entry_t::quit;
+			screen.key( 92 );
+			const bool card = screen.focus( ) == menu::entry_t::resume;
+			screen.key( 93 );
+			const bool stays = screen.focus( ) == menu::entry_t::resume;
+			screen.key( 72 );  // Enter on the card resumes
+			// Left goes back to the entries.
+			screen.key( 90 );
+			const bool back = screen.focus( ) == menu::entry_t::challenge_mode;
+			// open two screens and switch the mode there and back.
+			screen.key( 72 );   // Challenge Mode: not there yet
+			screen.key( 107 );  // F1: settings
+			screen.key( 70 );   // Tab: practice
+			const bool practice = screen.mode( ) == run_mode_t::practice;
+			screen.key( 70 );
+
+			return top && bottom && card && stays && back && practice;
+		}
+
+		bool menu_quit_asks_first( menu::MenuScreen& screen, const menu_actions_log_t& log ) {
+			// Quit asks first: Escape or another entry drops the
+			// question, a second press quits.
+			screen.activate( menu::entry_t::quit );
+			const bool asked = screen.confirming_quit( ) && log.m_log.find( "quit" ) == std::string::npos;
+			screen.key( 81 );
+			const bool dropped = !screen.confirming_quit( );
+			screen.activate( menu::entry_t::quit );
+			screen.key( 91 );
+			const bool moved = !screen.confirming_quit( ) && log.m_log.find( "quit" ) == std::string::npos;
+			// a second press quits.
+			screen.activate( menu::entry_t::quit );
+			screen.activate( menu::entry_t::quit );
+
+			return asked && dropped && moved;
+		}
 
 		// keyboard navigation, actions, the mode switch, remembering the last
 		// chamber and showing at the game's menu, without a device.
@@ -4925,96 +5578,83 @@ namespace p2sr::tests {
 			    screen.view( ).m_has_continue )
 				return false;
 
-			// a CM map loads, then the game returns to its menu: the menu shows
-			// and offers that chamber; a map that isn't CM isn't remembered.
-			events.dispatch( map_loaded_event_t{ "sp_a1_intro2" } );
-			events.dispatch( map_loaded_event_t{ "sp_a2_bts6" } );
-			game_state_t state{ };
-			events.dispatch( frame_event_t{ 1, 0.0f, &state } );
-			const bool shown = screen.showing( ) && ui.showing( menu::MenuScreen::screen_id ) &&
-			                   screen.view( ).m_has_continue &&
-			                   std::strcmp( screen.view( ).m_continue_name, "Portal Carousel" ) == 0;
+			// the steps, in the order a player would take them.
+			const bool shown  = menu_shows_at_game_menu( ui, config, events, screen );
+			const bool walked = menu_keys_navigate( screen );
+			const bool asked  = menu_quit_asks_first( screen, log );
 
-			// the pictures behind it start at the Continue chamber and drift.
-			const ChamberBackdrop& backdrop = screen.backdrop( );
-			const bool pictures = std::strcmp( backdrop.map( ), "sp_a1_intro2" ) == 0 && backdrop.cycling( ) &&
-			                      backdrop.motion( backdrop.front( ) ) != 0;
-			std::snprintf( state.m_map, sizeof( state.m_map ), "sp_a1_intro2" );
-			events.dispatch( frame_event_t{ 2, 0.0f, &state } );
-			const bool hidden = !screen.showing( ) && !ui.showing( menu::MenuScreen::screen_id ) &&
-			                    !backdrop.cycling( ) && backdrop.motion( 0 ) == 0 && backdrop.motion( 1 ) == 0;
-
-			// with the cycling setting off the menu comes back to one still picture.
-			const setting_id_t cycle = config.find( menu::MenuScreen::cycle_pictures_setting );
-			config.set_toggle( cycle, false );
-			state.m_map[ 0 ] = '\0';
-			events.dispatch( frame_event_t{ 3, 0.0f, &state } );
-			const bool still = cycle != invalid_setting && screen.showing( ) && !backdrop.cycling( ) &&
-			                   backdrop.motion( backdrop.front( ) ) == 0 &&
-			                   std::strcmp( backdrop.map( ), "sp_a1_intro2" ) == 0;
-
-			// Up stops at the top, Down walks to Quit and stops, Right and Left
-			// reach the Continue card and come back.
-			screen.key( 91 );
-			const bool top = screen.focus( ) == menu::entry_t::challenge_mode;
-
-			for( int press = 0; press < 8; ++press )
-				screen.key( 93 );
-
-			const bool bottom = screen.focus( ) == menu::entry_t::quit;
-			screen.key( 92 );
-			const bool card = screen.focus( ) == menu::entry_t::resume;
-			screen.key( 93 );
-			const bool stays = screen.focus( ) == menu::entry_t::resume;
-			screen.key( 72 );  // Enter on the card resumes
-			screen.key( 90 );
-			const bool back = screen.focus( ) == menu::entry_t::challenge_mode;
-			screen.key( 72 );   // Challenge Mode: not there yet
-			screen.key( 107 );  // F1: settings
-			screen.key( 70 );   // Tab: practice
-			const bool practice = screen.mode( ) == run_mode_t::practice;
-			screen.key( 70 );
-
-			// Quit asks first: Escape or another entry drops the
-			// question, a second press quits.
-			screen.activate( menu::entry_t::quit );
-			const bool asked = screen.confirming_quit( ) && log.m_log.find( "quit" ) == std::string::npos;
-			screen.key( 81 );
-			const bool dropped = !screen.confirming_quit( );
-			screen.activate( menu::entry_t::quit );
-			screen.key( 91 );
-			const bool moved = !screen.confirming_quit( ) && log.m_log.find( "quit" ) == std::string::npos;
-			screen.activate( menu::entry_t::quit );
-			screen.activate( menu::entry_t::quit );
-
+			// every action reached the client once, in order.
 			const std::string expected =
 			    "resume:sp_a1_intro2 open:challenge_mode open:settings mode:practice mode:run quit ";
 			if( log.m_log != expected )
 				std::printf( "  got: %s\n", log.m_log.c_str( ) );
 
 			screen.remove( );
-			return shown && pictures && hidden && still && top && bottom && card && stays && back && practice &&
-			       asked && dropped && moved && log.m_log == expected && screen.mode( ) == run_mode_t::run &&
+
+			return shown && walked && asked && log.m_log == expected && screen.mode( ) == run_mode_t::run &&
 			       events.listener_count( event_t::frame ) == 0;
 		}
 
-		// the first start's import offer: shown once per config, only
-		// with something to offer; each button answers it and hides it.
-		bool test_menu_import_offer( ) {
-			Ui     ui;
-			Config config;
-			Events events;
-			struct answers_t {
-				std::string m_log;
-			} answers;
-			menu::import_offer_t offer;
-			offer.m_sar              = true;
-			offer.m_context          = &answers;
-			offer.m_import_sar       = []( void* context ) { static_cast< answers_t* >( context )->m_log += "sar "; };
-			offer.m_import_livesplit = []( void* context ) {
-				static_cast< answers_t* >( context )->m_log += "livesplit ";
-			};
+		// what the import offer's buttons asked for.
+		struct import_answers_t {
+			std::string m_log;
 
+			menu::import_offer_t offer( ) {
+				menu::import_offer_t out;
+				out.m_sar        = true;
+				out.m_context    = this;
+				out.m_import_sar = []( void* context ) {
+					static_cast< import_answers_t* >( context )->m_log += "sar ";
+				};
+
+				out.m_import_livesplit = []( void* context ) {
+					static_cast< import_answers_t* >( context )->m_log += "livesplit ";
+				};
+
+				return out;
+			}
+		};
+
+		// after answering: a fresh config is offered SAR, and remembers the answer.
+		bool import_offer_dismissed( menu::MenuScreen& screen, menu::MenuScreen::sources_t& sources,
+		                             import_answers_t& answers ) {
+			const menu::import_offer_t offer = answers.offer( );
+
+			// a fresh config: SAR is offered; Escape is Not now and imports nothing.
+			Config fresh;
+			sources.m_config = &fresh;
+
+			if( !screen.install( sources ) )
+				return false;
+
+			const bool with_sar = screen.offer_imports( offer ) &&
+			                      std::strstr( screen.offer_text( ), "SAR" ) != nullptr;
+			screen.key( 81 );
+			const bool dismissed = !screen.offering( ) && answers.m_log == "livesplit ";
+
+			// an answer after that does nothing.
+			screen.answer_offer( menu::offer_answer_t::sar );
+			const bool late = answers.m_log == "livesplit ";
+			screen.remove( );
+
+			// the next start remembers it (a later install, the same config).
+			if( !screen.install( sources ) )
+				return false;
+
+			const bool remembered = screen.import_offered( ) && !screen.offer_imports( offer );
+			screen.remove( );
+
+			return with_sar && dismissed && late && remembered;
+		}
+
+		bool test_menu_import_offer( ) {
+			Ui                         ui;
+			Config                     config;
+			Events                     events;
+			import_answers_t           answers;
+			const menu::import_offer_t offer = answers.offer( );
+
+			// a menu on a config that was never offered anything.
 			menu::MenuScreen            screen;
 			menu::MenuScreen::sources_t sources{ };
 			sources.m_ui     = &ui;
@@ -5041,29 +5681,7 @@ namespace p2sr::tests {
 			const bool answered = !screen.offering( ) && answers.m_log == "livesplit ";
 			screen.remove( );
 
-			// a fresh config: SAR is offered; Escape is Not now and imports nothing.
-			Config fresh;
-			sources.m_config = &fresh;
-
-			if( !screen.install( sources ) )
-				return false;
-
-			const bool with_sar = screen.offer_imports( offer ) &&
-			                      std::strstr( screen.offer_text( ), "SAR" ) != nullptr;
-			screen.key( 81 );
-			const bool dismissed = !screen.offering( ) && answers.m_log == "livesplit ";
-			screen.answer_offer( menu::offer_answer_t::sar );
-			const bool late = answers.m_log == "livesplit ";
-			screen.remove( );
-
-			// the next start remembers it (a later install, the same config).
-			if( !screen.install( sources ) )
-				return false;
-
-			const bool remembered = screen.import_offered( ) && !screen.offer_imports( offer );
-			screen.remove( );
-
-			return nothing && livesplit_only && once && answered && with_sar && dismissed && late && remembered;
+			return nothing && livesplit_only && once && answered && import_offer_dismissed( screen, sources, answers );
 		}
 
 		bool test_render_states( ) {
@@ -5143,9 +5761,8 @@ namespace p2sr::tests {
 			       std::fabs( pass.m_curve - monitor_gamma_curve( 1.8f ) ) < 0.0001f;
 		}
 
-		bool test_present_path( ) {
+		bool present_path_fullscreen( D3DPRESENT_PARAMETERS& parameters ) {
 			// fullscreen with mat_vsync 1 and no triple buffering.
-			D3DPRESENT_PARAMETERS parameters{ };
 			parameters.BackBufferWidth            = 1280;
 			parameters.BackBufferHeight           = 720;
 			parameters.BackBufferCount            = 1;
@@ -5153,7 +5770,8 @@ namespace p2sr::tests {
 			parameters.FullScreen_RefreshRateInHz = 360;
 			parameters.PresentationInterval       = D3DPRESENT_INTERVAL_ONE;
 
-			present_path_t path = present_path_of( parameters );
+			// every field is read from the parameters.
+			const present_path_t path = present_path_of( parameters );
 			if( !path.m_known || path.m_windowed || path.m_width != 1280 || path.m_height != 720 ||
 			    path.m_refresh != 360 || path.m_sync != 1 || dxvk_frame_queue( path ) != 2 )
 				return false;
@@ -5164,17 +5782,23 @@ namespace p2sr::tests {
 			    round.m_refresh != 360 || round.m_sync != 1 || round.m_back_buffers != 1 )
 				return false;
 
+			// and it reads as one sentence.
 			char text[ 160 ]{ };
 			describe_present_path( path, false, text, sizeof( text ) );
 
 			if( std::strcmp( text, "fullscreen 1280x720 at 360 Hz, vsync on, up to 2 frames queued in DXVK" ) != 0 )
 				return false;
 
+			return true;
+		}
+
+		// parameters is the fullscreen set above, changed step by step.
+		bool present_path_changes( D3DPRESENT_PARAMETERS& parameters ) {
 			// triple buffering lets DXVK queue its default 3; immediate is vsync off.
 			parameters.BackBufferCount      = 2;
 			parameters.PresentationInterval = D3DPRESENT_INTERVAL_IMMEDIATE;
 
-			path = present_path_of( parameters );
+			present_path_t path = present_path_of( parameters );
 			if( path.m_sync != 0 || dxvk_frame_queue( path ) != 3 )
 				return false;
 
@@ -5189,12 +5813,20 @@ namespace p2sr::tests {
 			if( !path.m_windowed || path.m_refresh != 0 || path.m_sync != 1 || dxvk_frame_queue( path ) != 2 )
 				return false;
 
+			// the same window without vsync, in words.
+			char text[ 160 ]{ };
 			parameters.PresentationInterval = D3DPRESENT_INTERVAL_IMMEDIATE;
 			describe_present_path( present_path_of( parameters ), true, text, sizeof( text ) );
 
 			if( std::strcmp( text, "borderless window 1280x720, no vsync asked (a window never asks for it), up to 2 "
 			                       "frames queued in DXVK" ) != 0 )
 				return false;
+
+			return true;
+		}
+
+		bool presented_mode_texts( ) {
+			char text[ 160 ]{ };
 
 			// what the layer presented: FIFO for mat_vsync in a window,
 			// or why it can't be.
@@ -5221,7 +5853,15 @@ namespace p2sr::tests {
 
 			// nothing seen yet.
 			describe_present_path( present_path_t{ }, false, text, sizeof( text ) );
+
 			return std::strncmp( text, "not known yet", 13 ) == 0 && unpack_present_path( 0 ).m_known == false;
+		}
+
+		bool test_present_path( ) {
+			D3DPRESENT_PARAMETERS parameters{ };
+
+			return present_path_fullscreen( parameters ) && present_path_changes( parameters ) &&
+			       presented_mode_texts( );
 		}
 
 		bool test_viewport_scale_rects( ) {
@@ -5270,10 +5910,9 @@ namespace p2sr::tests {
 		}
 
 		bool test_degenerate_viewport_clamp( ) {
-			// ss_force_primary_fullscreen gives the hidden slot a 1x1 corner that
-			// scales to 0x0; D3D9 would keep the previous fullscreen viewport and
-			// paint the hidden 3D scene stretched across the screen. The clamp must
-			// restore a minimal one-pixel rect while leaving real viewports alone.
+			// ss_force_primary_fullscreen's hidden slot scales to 0x0; D3D9 would keep the previous fullscreen
+			// viewport and paint the hidden scene over the screen. The clamp keeps one pixel and leaves real
+			// viewports alone.
 			const D3DVIEWPORT9 hidden_corner{ 2560, 1440, 0, 0, 0.0f, 1.0f };
 			const auto         clamped = clamp_degenerate_viewport( hidden_corner );
 			if( clamped.Width != 1 || clamped.Height != 1 || clamped.X != 2560 || clamped.Y != 1440 )
