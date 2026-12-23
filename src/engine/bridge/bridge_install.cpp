@@ -15,9 +15,19 @@ namespace p2sr {
 		// the events only the server sees: a coop guest of a stock host
 		// can't fire them.
 		constexpr bool server_only( event_t event ) noexcept {
-			return event == event_t::player_spawn || event == event_t::cm_timer_start ||
-			       event == event_t::cm_timer_stop || event == event_t::entity_input ||
-			       event == event_t::portal_placed || event == event_t::cm_flags || event == event_t::crouch_fly;
+			switch( event ) {
+			case event_t::player_spawn:
+			case event_t::cm_timer_start:
+			case event_t::cm_timer_stop:
+			case event_t::entity_input:
+			case event_t::portal_placed:
+			case event_t::cm_flags:
+			case event_t::crouch_fly:
+				return true;
+
+			default:
+				return false;
+			}
 		}
 	}
 
@@ -149,10 +159,9 @@ namespace p2sr {
 		// so the console couldn't. it stays a cheat: sv_cheats still decides.
 		m_commands.remove_flags( "in_forceuser", cvar_flag_development_only );
 
-		// Slow walk's speeds (game_options/cvar_rows.h): cheats, so
-		// challenge mode refused them without sv_cheats. SAR, which the
-		// rules allow, frees them the same way; the rules still cap
-		// them at the game's 175 (run/rules.h).
+		// Slow walk's speeds (game_options/cvar_rows.h): cheats, so challenge mode
+		// refused them without sv_cheats. SAR, which the rules allow, frees them the
+		// same way; the rules still cap them at the game's 175 (run/rules.h).
 		for( const char* name : { "cl_forwardspeed", "cl_backspeed", "cl_sidespeed" } )
 			m_commands.remove_flags( name, cvar_flag_cheat | cvar_flag_development_only | cvar_flag_hidden );
 
@@ -168,13 +177,9 @@ namespace p2sr {
 			             "changed since the start, and a savestate's load puts them back" );
 	}
 
-	// a test run's config stays out of the player's Steam Cloud
-	// (docs/re/cloud_config.md): the config writer copies each file it
-	// writes into remote storage only while cl_cloud_settings' value
-	// has bit 0 set. the value is set directly, as SetValue's change
-	// callback would write it into the player's registry. kept until
-	// the game exits: its config is written at quit before the hooks
-	// come out.
+	// a test run's config stays out of the player's Steam Cloud (docs/re/cloud_config.md).
+	// set directly: SetValue's callback would write it into the player's registry. never put
+	// back: the game writes its config at quit, before the hooks come out.
 	void EngineBridge::turn_cloud_config_off( ) {
 		ConVar* cloud = m_commands.find_variable( "cl_cloud_settings" );
 		if( cloud && cloud->m_pParent ) {
@@ -257,8 +262,11 @@ namespace p2sr {
 			                 ? held_problem
 			                 : "savestates: the held keys can't be kept through a load; a load lets go of every key" );
 
-		if( m_savestates.available( ) &&
-		    !( m_signatures && m_modules.m_engine && m_online_guest.install( m_modules.m_engine, *m_signatures ) ) )
+		if( !m_savestates.available( ) )
+			return;
+
+		const bool known = m_signatures && m_modules.m_engine;
+		if( !known || !m_online_guest.install( m_modules.m_engine, *m_signatures ) )
 			add_problem(
 			    "savestates: a guest's connection wasn't recognized in this engine; they stay off in online coop" );
 	}
@@ -294,21 +302,22 @@ namespace p2sr {
 		find_single_player_start( );
 	}
 
-	// the level hooks: map_loaded and level_start follow the client's
-	// level init, level_end its level shutdown, and the client's shutdown
-	// fires client_shutdown, then takes every hook out while the game's
-	// modules are still loaded.
+	// the level hooks: map_loaded and level_start follow the client's level init,
+	// level_end its level shutdown, and the client's shutdown fires client_shutdown,
+	// then takes every hook out while the game's modules are still loaded.
 	void EngineBridge::hook_levels( ) {
 		sdk::IBaseClientDLL* base_client = m_interfaces.base_client( );
 		m_original_client_shutdown.store( reinterpret_cast< client_void_fn_t >( *base_client->ShutdownSlot( ) ),
 		                                  std::memory_order_release );
 
+		// at quit the hooks come out.
 		if( m_client_shutdown.install( base_client->ShutdownSlot( ), reinterpret_cast< void* >( &ClientShutdown ) ) )
 			set_hooked( event_t::client_shutdown );
 		else
 			add_problem( "engine bridge: the client's Shutdown couldn't be hooked; hooks stay in at quit and "
 			             "client_shutdown is off" );
 
+		// a level needs both of its hooks: one without the other goes again.
 		m_original_level_init_post_entity.store(
 		    reinterpret_cast< client_void_fn_t >( *base_client->LevelInitPostEntitySlot( ) ),
 		    std::memory_order_release );
@@ -371,6 +380,7 @@ namespace p2sr {
 	}
 
 	void EngineBridge::install_server( ) {
+		// the server's own interfaces.
 		const sdk::InterfaceFactory factory{ m_modules.m_server };
 		auto*                       game_dll    = factory ? factory.get< sdk::IServerGameDLL >( ) : nullptr;
 		auto*                       player_info = factory ? factory.get< sdk::IPlayerInfoManager >( ) : nullptr;
@@ -394,6 +404,7 @@ namespace p2sr {
 
 		set_hooked( event_t::player_spawn );
 
+		// each of the rest reports its own problem and leaves the others on.
 		hook_level_init( *game_dll );
 		hook_entity_inputs( );
 		hook_portal_placement( );
@@ -599,6 +610,7 @@ namespace p2sr {
 		m_accept_input.remove( );
 		m_game_frame.remove( );
 		m_level_init.remove( );
+		// then the engine's, and what the client draws and loads.
 		m_demo_recorder_data.remove( );
 		m_set_signon_state.remove( );
 		m_online_guest.remove( );
@@ -613,6 +625,7 @@ namespace p2sr {
 		remove_save_search_paths( );
 		m_asset_mounts.remove( );
 		m_file_system = nullptr;
+		// the client's own hooks last.
 		m_level_shutdown.remove( );
 		m_level_init_post_entity.remove( );
 		m_client_shutdown.remove( );
@@ -621,6 +634,7 @@ namespace p2sr {
 		set_debug_events( 0 );
 		remove_coop_level_timing( );
 
+		// the console's callbacks and commands.
 		if( m_variable_callback && m_interfaces.cvar( ) )
 			m_interfaces.cvar( )->RemoveGlobalChangeCallback( &VariableChanged );
 
@@ -633,6 +647,7 @@ namespace p2sr {
 		m_console_capture.remove( );
 		m_commands.disconnect( );
 		m_interfaces.disconnect( );
+		// nothing of the game's is used from here on.
 		m_engine_client   = nullptr;
 		m_material_system = nullptr;
 		m_server_globals  = nullptr;
@@ -652,10 +667,9 @@ namespace p2sr {
 		}
 	}
 
-	// an event can fire when its hook is in, and, for the server-only ones,
-	// when the server runs in this process (single player or coop host). a
-	// coop guest fires some of those from what the client sees instead
-	// (coop_bridge.cpp); the rest stay off there.
+	// an event can fire when its hook is in, and, for the server-only ones, when the server
+	// runs in this process (single player or coop host). a coop guest fires some of those
+	// from what the client sees instead (coop_guest.cpp); the rest stay off there.
 	void EngineBridge::update_availability( ) {
 		if( !m_events )
 			return;

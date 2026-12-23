@@ -773,7 +773,8 @@ in REA.
 
 ## The client's coop code (#103)
 
-What `src/engine/bridge/coop_bridge.cpp` and `coop_logic.cpp` use, one note per fact. The first three
+What `coop_bridge.cpp`, `coop_guest.cpp` and `coop_logic.cpp` in `src/engine/bridge` use, one note
+per fact. The first three
 `engine.dll` functions were read in REA (`procedure_assembly`, evidence ids below). REA was
 shared with other agents during this task: an earlier `read_bytes` on `engine.dll` timed out
 twice, and opening `client.dll` or `server.dll` would have switched another agent's active
@@ -1024,7 +1025,7 @@ Linux, 2 on Windows.
 a guest, whose process runs no server, `m_player` and `m_partner` stayed unknown: the HUD's
 speed read 0, its inputs stayed dark and zone and jump split rules never fired. On a guest
 (`coop_role_t::guest` with no server tick seen) `EngineBridge::client_players`
-(`coop_bridge.cpp`) now fills them from the client:
+(`coop_guest.cpp`) now fills them from the client:
 
 - **Fields** (`install_coop`, receive tables of `CPortal_Player` as in the note on slot 8
   below, found by name at run time, so nothing per OS is stored): `portallocaldata.m_vecOrigin`
@@ -1734,7 +1735,7 @@ The HUD's **Coop connection** reads what the engine's own net channel measures. 
     `0x4002` and the help text `0x12c5394`.
   - On both, flags `0x4002` are `FCVAR_CHEAT | FCVAR_DEVELOPMENTONLY`.
 - **Used by:**
-  - `src/engine/bridge/engine_bridge.cpp` clears `FCVAR_DEVELOPMENTONLY`, so the console reaches the
+  - `src/engine/bridge/bridge_install.cpp` clears `FCVAR_DEVELOPMENTONLY`, so the console reaches the
     ConVar; `remove( )` restores it.
   - `src/features/coop/robot_switch.cpp` runs `in_forceuser <0|1>` through the console.
   - `EngineBridge::controlled_slot` reads it: the active splitscreen slot stays 0 between frames,

@@ -5,6 +5,7 @@
 
 #include "os.h"
 
+#include <algorithm>
 #include <atomic>
 #include <condition_variable>
 #include <mutex>
@@ -19,7 +20,7 @@ namespace p2sr::savestates::copy_pool {
 
 		// never destroyed: the workers wait on it until the process ends, and on
 		// Linux destroying a condition variable waits for its last waiter, so
-		// the game would never exit (#1452).
+		// the game would never exit.
 		alignas( std::condition_variable ) unsigned char g_wake_storage[ sizeof( std::condition_variable ) ];
 		std::condition_variable& g_wake{ *new( g_wake_storage ) std::condition_variable };
 
@@ -40,10 +41,10 @@ namespace p2sr::savestates::copy_pool {
 		}
 
 		void worker( std::size_t slot ) {
-			g_ids[ slot ]      = os::current_thread_id( );
-			std::uint64_t seen = 0;
+			g_ids[ slot ] = os::current_thread_id( );
 
-			for( ;; ) {
+			for( std::uint64_t seen = 0;; ) {
+				// sleep until there is a job that wants this worker.
 				{
 					std::unique_lock< std::mutex > lock{ g_mutex };
 					g_wake.wait( lock, [ & ] { return g_generation != seen && slot < g_woken; } );
@@ -61,9 +62,7 @@ namespace p2sr::savestates::copy_pool {
 		if( g_workers.load( ) )
 			return;
 
-		if( workers > max_workers )
-			workers = max_workers;
-
+		workers = std::min( workers, max_workers );
 		for( std::size_t slot = 0; slot < workers; ++slot ) {
 			std::thread thread{ &worker, slot };
 			thread.detach( );
@@ -90,7 +89,7 @@ namespace p2sr::savestates::copy_pool {
 			return;
 
 		// the calling thread takes a part too.
-		const std::size_t woken = parts - 1 < g_workers.load( ) ? parts - 1 : g_workers.load( );
+		const std::size_t woken = std::min( parts - 1, g_workers.load( ) );
 		{
 			std::lock_guard< std::mutex > lock{ g_mutex };
 			g_part    = part;
@@ -104,6 +103,8 @@ namespace p2sr::savestates::copy_pool {
 
 		g_wake.notify_all( );
 		run_parts( );
+
+		// until the last worker is through with it.
 		while( g_done.load( ) < woken )
 			std::this_thread::yield( );
 	}

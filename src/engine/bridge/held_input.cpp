@@ -57,13 +57,16 @@ namespace p2sr {
 		button_call_t up{ };
 
 		if( !command_call( modules.m_client, cvar, "+forward", down ) ||
-		    !command_call( modules.m_client, cvar, "-forward", up ) || down.m_function == up.m_function ||
-		    down.m_button != up.m_button )
+		    !command_call( modules.m_client, cvar, "-forward", up ) )
+			return false;
+
+		if( down.m_function == up.m_function || down.m_button != up.m_button )
 			return false;
 
 		const std::size_t first = m_count;
 
 		for( std::size_t index = 0; index < held_button_count; ++index ) {
+			// the button's own two commands.
 			char          name[ 32 ];
 			button_call_t press{ };
 			button_call_t release{ };
@@ -77,9 +80,9 @@ namespace p2sr {
 			if( !command_call( modules.m_client, cvar, name, release ) )
 				continue;
 
-			// the command pair holds one kbutton_t in the client's data.
-			if( press.m_function != down.m_function || release.m_function != up.m_function ||
-			    press.m_button != release.m_button ||
+			// they are KeyDown and KeyUp on one kbutton_t in the client's data.
+			const bool same_calls = press.m_function == down.m_function && release.m_function == up.m_function;
+			if( !same_calls || press.m_button != release.m_button ||
 			    !modules.m_client.writable( press.m_button, signatures.kbutton_size ) )
 				continue;
 
