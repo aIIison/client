@@ -13,7 +13,7 @@ There are **no byte signatures** here: two exports by name, called through `os::
 | OS | File | SHA-256 | Notes |
 |---|---|---|---|
 | Windows | `bin/steam_api.dll` | `25a1975363e587f7c64eee7cf2fdcb02eb7511e178f1ae0b38783322a2bd6339` | image base `0x3b400000`, 1059 exports; same file as in [coop_lobby.md](coop_lobby.md). A copy in `research/rea/bin/steamid-495/` opened in REA (Ghidra 12.1.2) |
-| Linux | `bin/linux32/libsteam_api.so` | not checked | not on the analysis machine (the Windows install has no Linux Steam API); see the Linux lines below |
+| Linux | `bin/linux32/libsteam_api.so` | `43fc556d8255dd17…` | the export table read with a script |
 
 REA evidence: `research/rea/steamid_495_steam_api.evidence.json` (gitignored). Evidence ids below
 are the first 12 hex digits of REA's `ev_...` ids.
@@ -30,8 +30,7 @@ are the first 12 hex digits of REA's `ev_...` ids.
   `SteamAPI_SteamUser_v021`, so the game itself never needs the export.
 - **Used by:** the choice of exports below.
 - **Signature (Windows):** n/a (export table).
-- **Signature (Linux):** n/a; the same holds for the public headers' Linux build, unverified on the
-  binary.
+- **Signature (Linux):** n/a; the same there: `SteamAPI_SteamUser_v021` is exported, `SteamUser` isn't.
 - **Matches:** `SteamUser` 0; `SteamAPI_SteamUser_v021` 1; `SteamAPI_ISteamUser_GetSteamID` 1.
 - **How found:** REA `search_procedures` for `SteamUser` (`ev_4acfa88742ec`), then the PE export
   table of the copy read with a script (1059 names) to rule out a name Ghidra might have shown
@@ -54,19 +53,18 @@ are the first 12 hex digits of REA's `ev_...` ids.
 - **Used by:** `SteamUser::connect` / `SteamUser::steam_id` (`src/engine/steam_user.cpp`), via
   `EngineBridge::install_game_thread` and `engine_signatures_t::steam_api_module`; #495.
 - **Signature (Windows):** n/a (export `SteamAPI_SteamUser_v021`).
-- **Signature (Linux):** n/a (the same export name); unverified on the binary. #219 found every
-  flat export the coop lobby uses in `libsteam_api.so` once each, and the public Steamworks
-  headers declare this accessor for both OSes (`S_API ISteamUser *SteamAPI_SteamUser_v021()`).
-  To check: `nm -D --defined-only libsteam_api.so | grep -E 'SteamAPI_SteamUser_v021|SteamAPI_ISteamUser_GetSteamID'`.
+- **Signature (Linux):** n/a (the same export name, once in `libsteam_api.so`, at `0x1c880`). The
+  public Steamworks headers declare this accessor for both OSes
+  (`S_API ISteamUser *SteamAPI_SteamUser_v021()`).
 - **Matches:** 1 export.
 - **How found:** the export by name; REA `procedure_assembly` on it (`ev_85eb5cb62db9`), the
   pseudocode of `SteamInternal_ContextInit` (`ev_aac0c109655c`), the context's first word read
   from the copy (`0x3b4014b0`) and that init function's pseudocode (`ev_12fa1eb9411d`, the string
   `SteamUser021`).
 - **Evidence:** `ev_85eb5cb62db9`, `ev_aac0c109655c`, `ev_12fa1eb9411d`.
-- **Confidence:** observed (Windows); inferred for Linux from the public headers and #219.
-- **Status:** verified (Windows), verified in game on Windows (the id shows in `p2sr_status` at the
-  main menu, before any map). Linux: unverified: needs the Linux binary and a Linux game run.
+- **Confidence:** observed (Windows); on Linux the export is read, the rest is from the public headers.
+- **Status:** verified (Windows), verified in game on Windows and Linux (the id shows in `p2sr_status`
+  at the main menu, before any map).
 - **Risks:** a Steam API update that drops `_v021` leaves the export missing; `connect` fails, the
   bridge lists the problem in `p2sr_status`, and the id comes from the player's info once a map
   loads, as before.
@@ -91,8 +89,8 @@ are the first 12 hex digits of REA's `ev_...` ids.
   `P2SR_CDECL` from `os/abi.h` (empty on Linux, where cdecl is the default).
 - **Used by:** `SteamUser::steam_id` (`src/engine/steam_user.cpp`); #495.
 - **Signature (Windows):** n/a (export `SteamAPI_ISteamUser_GetSteamID`).
-- **Signature (Linux):** n/a (the same export name); unverified on the binary. The public
-  Steamworks headers declare it for both OSes as
+- **Signature (Linux):** n/a (the same export name, once in `libsteam_api.so`, at `0x1c8f0`). The
+  public Steamworks headers declare it for both OSes as
   `S_API uint64_steamid SteamAPI_ISteamUser_GetSteamID( ISteamUser* self )`, and GetSteamID is
   slot 2 of every `ISteamUser` version (after `GetHSteamUser` and `BLoggedOn`).
 - **Matches:** 1 export.
@@ -100,8 +98,7 @@ are the first 12 hex digits of REA's `ev_...` ids.
 - **Evidence:** `ev_85c3b98d384e`.
 - **Confidence:** observed (Windows); inferred for Linux (the public headers' declaration, and a
   `uint64` return is `edx:eax` in the i386 System V ABI).
-- **Status:** verified (Windows), verified in game on Windows. Linux: unverified: needs the Linux
-  binary and a Linux game run.
+- **Status:** verified (Windows), verified in game on Windows and Linux.
 - **Risks:** it is never called with a null interface (`SteamUser::steam_id` checks first). An
   answer that isn't an individual account in the public universe (`individual_steam_id`: account
   type bits 52-55 = 1, universe bits 56-63 = 1, a nonzero account id in the low 32 bits, the

@@ -86,7 +86,7 @@ namespace p2sr::savestates::guards {
 			                           : "Direct3D objects aren't tracked";
 
 		if( !files::intact( ) )
-			return "the game's open files aren't tracked";
+			return "the game's open handles aren't tracked";
 
 		// the audio, Steam and video guards matter only once their module is in.
 		if( loaded( signatures.audio_module ) && !sound::hooked( ) )

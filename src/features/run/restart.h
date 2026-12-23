@@ -54,6 +54,9 @@ namespace p2sr::restart {
 		const char*  m_why;     // why nothing happens; null otherwise
 	};
 
+	// the game's own restart of a level, for the player who runs its server (docs/re/restart.md).
+	const char* level_command( const game_state_t& state ) noexcept;
+
 	// in a challenge mode chamber, or in practice in any map, the level restarts; anywhere else the fullgame
 	// category's run starts again (start_plan), a coop one by the host, and a Solo Co-op one not yet. without
 	// a fullgame timer (null category) only chambers restart.

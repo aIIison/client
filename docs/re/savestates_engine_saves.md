@@ -34,8 +34,7 @@ What it can't do:
   player slot (question 4).
 - **Not restored:** client-side state (sounds already playing, particles, the viewmodel's
   animation, prediction), and anything the engine doesn't serialise (question 4).
-- **Unverified:** the Linux binaries aren't in this install (see Binaries), and the one timing
-  question (question 2, "Open question") needs a prototype run.
+- **Unverified:** the one timing question (question 2, "Open question") needs a prototype run.
 
 ## Binaries
 
@@ -43,7 +42,7 @@ What it can't do:
 |---|---|---|---|
 | Windows | `bin/engine.dll` | `a9c3aa414a063df575a8bc049dfcaf4841a7351089339f7d2c98ed75ef3d713f` | The current install. [practice.md](practice.md) and [savestates.md](savestates.md) were written against `49ac3268…`; their addresses differ from this build's (e.g. `SaveGameSlot` was `0x101a37d0`, is now `0x101a3a20`) |
 | Windows | `portal2/bin/server.dll` | `012cfbc85e21797237a585d5e89050bf63f45a2cfee499587d3ce678266c84ad` | |
-| Linux | `bin/linux32/engine.so`, `portal2/bin/linux32/server.so` | n/a | Not in this install (only a few `.so` helpers in `bin/linux32`). Every Linux claim below is `unverified` |
+| Linux | `portal2/bin/linux32/server.so` | `ff9c09b4a49bbd6f…` | read in IDA for the kill on load only |
 
 REA (Ghidra 12.2) opened copies in `research/rea/bin/1196/`; the game folder was only read.
 Evidence bundle: `research/rea/1196-engine-save-savestates.json` (gitignored; also kept outside
@@ -151,8 +150,10 @@ Rejected alternatives:
   `0xbb0` reader search `ev_9c149b47645d`.
 - **Confidence:** observed (static, Windows). That slot 48 is `OnRestore` is inferred from the
   base call and the load-type check.
-- **Linux:** unverified. On Linux the offset differs (Linux `server.so` puts `CBasePlayer` fields
-  further on; compare engine_events.md's table) and must be read from the send table there.
+- **Linux:** the same code (IDA). `OnRestore` is `0x9960f0`: the base call (`0x93d7e0`), `+0x1388`
+  cleared on a transition, and with `+0xbc8` not 0 the same damage of `FLT_MAX` and the ConVar set
+  to 1. `+0xbc8` is `m_iBonusChallenge` in the send table (`0x933630`). The death path (`0x99e880`)
+  checks it is above 0 and changes to the current map.
 
 ### How it's avoided, Practice only
 
@@ -270,7 +271,7 @@ without the hooks, using the game's save files".
    (from `sv_bonus_challenge`'s session value, which the bridge already tracks) and sets
    `sv_bonus_challenge` again; then it puts back the client's copy for slot N.
 3. **New engine facts** for `docs/re` and the signature files: `m_iBonusChallenge`'s offset per OS
-   (Windows `0xbb0`, read from the send table; Linux from `server.so`'s), and the two ConVars by
+   (Windows `0xbb0`, Linux `0xbc8`, both read from the send table), and the two ConVars by
    name through the existing `ConsoleCommandRegistry`. No signature scan, no hook.
 4. **Fail closed:** if the field's offset isn't found, CM savestates stay off with the reason in
    `p2sr_status`; non-CM file savestates keep working.

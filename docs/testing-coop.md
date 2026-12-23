@@ -17,9 +17,10 @@ pwsh scripts/coop_test.ps1 -HostScript tests/game/coop_real_host.cfg -GuestScrip
 | 1 | a script failed, gave no result within `-TimeoutSeconds` (default 600), or the host wasn't ready within `-ReadySeconds` (default 240) |
 | 2 | the run couldn't start: no build, no game found, another Portal 2 still running after 15 minutes |
 
-Windows only for now. Steam must be signed in; the script starts it minimised when it isn't
-running, as `game_test.ps1` does. Both copies are the run's own, so the script waits for any other
-Portal 2 to close first, like `game_test.ps1`.
+Steam must be signed in; the script starts it minimised when it isn't running, as `game_test.ps1`
+does. On Linux each copy gets a headless display of its own, and needs no switch to run beside the
+other: nothing in the Linux launcher stops a second one. Both copies are the run's own, so the
+script waits for any other Portal 2 to close first, like `game_test.ps1`.
 
 ## How a run goes
 

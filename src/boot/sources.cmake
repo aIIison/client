@@ -23,6 +23,7 @@ list(APPEND P2SR_BOOT_SOURCES
   src/os/relaunch_linux.cpp
   src/os/dialog_windows.cpp
   src/os/dialog_linux.cpp
+  src/os/desktop_linux.cpp
   src/features/loading/instant_launch.cpp
 )
 

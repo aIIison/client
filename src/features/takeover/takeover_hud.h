@@ -6,8 +6,8 @@
 
 #include <cstdint>
 
-// what a takeover shows over the game: a HUD line with the point's name and the time left until the player has the
-// controls, and a cover over the picture while the run hurries there. both fade in and out.
+// what a takeover shows over the game: a HUD line with the point's name, the time left until the player has the
+// controls and the tries so far, and a cover over the picture while the run hurries there. both fade in and out.
 namespace p2sr::takeover {
 	class TakeoverHud {
 	public:
@@ -32,6 +32,8 @@ namespace p2sr::takeover {
 		void show( const takeover_view_t& view );
 
 	private:
+		void show_tries( const takeover_view_t& view );
+
 		Ui*               m_ui{ };
 		hud::HudRegistry* m_registry{ };
 		ui_model_t        m_model{ invalid_model };
@@ -41,10 +43,13 @@ namespace p2sr::takeover {
 		bool         m_line{ };
 		bool         m_covered{ };
 		std::int32_t m_ticks{ no_time };
+		std::int32_t m_tries{ };
+		std::int32_t m_best_gap{ no_time };
 
 		// bound to both documents. they stay as they are while those fade out.
 		char m_name[ 64 ]{ };
 		char m_time[ 16 ]{ };
 		bool m_has_time{ };
+		char m_history[ 48 ]{ };  // the tries so far; "" for the first
 	};
 }

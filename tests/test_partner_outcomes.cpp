@@ -19,6 +19,7 @@
 
 namespace p2sr::tests {
 	namespace {
+		using recorded_partner::clock_save_t;
 		using recorded_partner::close_portal_command;
 		using recorded_partner::deliver_command;
 		using recorded_partner::follow_t;
@@ -1134,6 +1135,52 @@ namespace p2sr::tests {
 			return pickup_comes( 226.0f, false ) && pickup_comes( 20.0f, false ) && pickup_comes( 20.0f, true );
 		}
 
+		// how often a floor button of the run's tick 620 is pressed when a savestate made on our tick saved loads.
+		std::int32_t presses_after_load( std::int32_t saved ) {
+			partner_outcome_t press{ };
+			press.m_tick   = 620;
+			press.m_kind   = outcome_kind_t::press;
+			press.m_entity = 9;
+			copy_text( press.m_name, sizeof( press.m_name ), "button" );
+
+			replay_demo_t demo = walking_run( );
+			demo.m_outcomes    = { press };
+
+			outcome_world_t world;
+			Replay          replay;
+			replay.set_sources( outcome_sources( world ), "test" );
+			replay.use( demo, 1 );
+
+			// saved on the way, played on, and loaded.
+			replay.start( 1000 );
+			follow_walking( replay, 1000, saved );
+
+			clock_save_t save{ };
+			replay.save_clock( save );
+			follow_walking( replay, saved + 1, 1040 );
+
+			replay.load_clock( save );
+			follow_walking( replay, saved + 1, 1040 );
+
+			std::int32_t presses = 0;
+
+			for( const std::string& line : world.m_lines )
+				presses += has( line, "PressIn" ) ? 1 : 0;
+
+			return presses;
+		}
+
+		// a savestate from after the press has the button down, one from before it needs it pressed again.
+		bool test_press_and_savestate( ) {
+			const std::int32_t after  = presses_after_load( 1023 );
+			const std::int32_t before = presses_after_load( 1010 );
+
+			if( after != 1 || before != 2 )
+				std::printf( "    press and savestate: %d after it, %d before it\n", after, before );
+
+			return after == 1 && before == 2;
+		}
+
 		constexpr test_t tests[]{
 		    { "partner gates through a portal", test_through_portal },
 		    { "partner gates outcome commands", test_outcome_commands },
@@ -1143,6 +1190,7 @@ namespace p2sr::tests {
 		    { "partner gates portal fallback", test_portal_fallback },
 		    { "partner gates bridge testing ball", test_bridge_testing_ball },
 		    { "partner gates pickup comes later", test_pickup_comes_later },
+		    { "partner gates press and savestate", test_press_and_savestate },
 		    { "partner gates held object presses", test_held_object_presses },
 		    { "partner gates uses ours", test_uses_ours },
 		};

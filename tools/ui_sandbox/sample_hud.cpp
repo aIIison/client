@@ -357,6 +357,10 @@ namespace p2sr::sandbox {
 		view.m_line    = !covered;
 		view.m_name    = "Blue portal 2";
 		view.m_ticks   = 120;
+
+		// the fourth try there.
+		view.m_tries    = 3;
+		view.m_best_gap = -14;
 		m_takeover_hud.show( view );
 	}
 

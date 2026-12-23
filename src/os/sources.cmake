@@ -17,6 +17,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/os/keyboard_layout_linux.cpp
   src/os/shell_windows.cpp
   src/os/shell_linux.cpp
+  src/os/desktop_linux.cpp
   src/os/file_picker_windows.cpp
   src/os/file_picker_linux.cpp
   src/os/display_windows.cpp

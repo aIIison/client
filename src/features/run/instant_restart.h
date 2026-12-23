@@ -23,7 +23,7 @@ namespace p2sr::instant_restart {
 		const game_state_t* m_state;
 		void*               m_context;
 
-		// switched on, in practice, alone, in a game with instant savestates.
+		// switched on, in practice, with nobody online, in a game with instant savestates.
 		bool ( *m_works )( void* context );
 
 		// the savestate of the start: whether this map's is there, letting go of it, and asking for one to be made or
@@ -37,6 +37,12 @@ namespace p2sr::instant_restart {
 		void ( *m_hold )( void* context );
 		void ( *m_hold_until )( void* context, std::int32_t tick );
 		void ( *m_let_go )( void* context );
+
+		// the server tick a coop level's run is held until for a recorded partner (EngineBridge::run_start).
+		std::int32_t ( *m_run_start )( void* context );
+
+		// the split-screen player the person plays: 1 beside a recorded partner that is the first.
+		std::int32_t ( *m_player )( void* context );
 
 		// the server tick the player came in at, whether they fly through the walls, and their view and commands.
 		std::int32_t ( *m_spawn_tick )( void* context );
@@ -79,6 +85,9 @@ namespace p2sr::instant_restart {
 		void saved( bool worked, const char* why );
 		void loaded( bool worked, const char* why );
 
+		// a savestate of the player's own is about to load: a drop in it says nothing about the level's start.
+		void player_loads( );
+
 		// the level went before the savestate was made or loaded: the next one is no restart's.
 		void left( );
 
@@ -96,8 +105,10 @@ namespace p2sr::instant_restart {
 		void on_level_end( const level_end_event_t& event );
 		void on_frame( const frame_event_t& event );
 		void on_input( const entity_input_event_t& event );
+		void on_spawn( const player_spawn_event_t& event );
 
 		bool         works( ) const;
+		bool         moment_known( ) const;
 		bool         start_kept( ) const;
 		std::int32_t landing( ) const;
 
@@ -119,10 +130,11 @@ namespace p2sr::instant_restart {
 		setting_id_t m_lead_setting{ invalid_setting };
 		bool         m_installed{ };
 
-		char        m_map[ max_map_name ]{ };
-		StartMoment m_moment;
-		bool        m_refused{ };     // no start could be kept on this map
-		bool        m_restarting{ };  // the level that loads next is a restart's
+		char         m_map[ max_map_name ]{ };
+		StartMoment  m_moment;
+		std::int32_t m_run_start{ };   // the run start it was seen with
+		bool         m_refused{ };     // no start could be kept on this map
+		bool         m_restarting{ };  // the level that loads next is a restart's
 
 		step_t                                m_step{ step_t::idle };
 		std::chrono::steady_clock::time_point m_asked{ };         // when the restart was asked for
@@ -131,8 +143,9 @@ namespace p2sr::instant_restart {
 		bool                                  m_landed{ };        // the next level start is the kept one's
 
 		// the start being made.
-		bool     m_arrived{ };
-		float    m_waited{ };
-		vector_t m_angles{ };
+		std::int32_t m_player{ };
+		bool         m_arrived{ };
+		float        m_waited{ };
+		vector_t     m_angles{ };
 	};
 }

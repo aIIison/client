@@ -12,7 +12,7 @@ Format: [README](README.md).
 | OS | File | SHA-256 | Notes |
 |---|---|---|---|
 | Windows | `bin/engine.dll` | `a9c3aa414a063df575a8bc049dfcaf4841a7351089339f7d2c98ed75ef3d713f` | image base `0x10000000`; a copy in `research/rea/bin/rules-992/` opened in REA (Ghidra 12.1.2) |
-| Linux | `bin/linux32/engine.so` | not checked | unverified: needs the Linux binaries (see "Linux" below) |
+| Linux | `bin/linux32/engine.so` | `1825b391ab3ac1c91f7e88d85c1c4c89ba86673a853ebe5d51db69bba75f79f8` | read in IDA (see "Linux" below) |
 
 REA evidence: `research/rea/rules-992-rate.json` (exported bundle). Game log:
 `tests/game/rules_rate.cfg`, one hidden run on Windows (2026-12-10).
@@ -88,9 +88,8 @@ which the badge then names. The tick interval is the game state's `m_interval_pe
 
 ### Linux
 
-Unverified: needs the Linux binaries. The same function should exist in `engine.so`; whether it
-reads Steam's `Rate` value there (Steam on Linux keeps its registry in `registry.vdf`) or falls
-back to `10000` decides the start value. Checks that would settle it: in `engine.so`, the
-references to the `"Rate"` and `"Software\\Valve\\Steam"` strings and the pseudocode of the
-function that uses them; and `rate` printed in a hidden Linux game run. Either way the badge
-reads correctly: 10000 is always allowed, and a start value in 1000..30000 is the game's own.
+The same function is in `engine.so` at `0x3bbd30`: it asks for `Rate` with `"10000"` as the default,
+clamps the number to 1000..30000 and sets the ConVar. But the registry helper there (`0x574f50`)
+reads nothing: it copies the default. So `rate` starts at 10000 on Linux, whatever Steam's setting,
+and the writer's helper (`0x574f80`) is an empty function (read in IDA). `rules_rate.cfg` prints 10000
+before and after a map. The badge needs nothing of its own for that: 10000 is always allowed.

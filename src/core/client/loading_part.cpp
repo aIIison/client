@@ -320,10 +320,11 @@ namespace p2sr {
 		char line[ 400 ];
 
 		if( state.m_attempted )
-			std::snprintf( line, sizeof( line ),
-			               "[p2sr]   instant savestates: on this start, never legal: ntdll's memory and file calls, "
-			               "the thread waits and the module guards are hooked; %s; the next start asks",
-			               table );
+			std::snprintf(
+			    line, sizeof( line ),
+			    "[p2sr]   instant savestates: on this start, never legal: the system's memory and file calls, "
+			    "the thread waits and the module guards are hooked; %s; the next start asks",
+			    table );
 		else
 			std::snprintf( line, sizeof( line ),
 			               "[p2sr]   instant savestates: off this start (%s): none of their hooks is installed; %s",

@@ -29,10 +29,9 @@ were checked by disassembling the copied file with a script (capstone); the outp
 `research/rea/coop_client_dll_script.txt`, and those facts say so.
 Evidence ids below are the first 12 hex digits of REA's `ev_...` ids.
 
-Linux: REA on this Windows host can't open 32-bit ELF files (see [loader.md](loader.md)). Every
-Linux claim below is **unverified on Linux, needs a Linux REA host**, unless it says otherwise.
-The client's own coop code ([below](#the-clients-coop-code-103)) was checked on the Linux
-binaries in IDA (#165).
+Linux: REA on this Windows host can't open 32-bit ELF files (see [loader.md](loader.md)), so the Linux
+binaries were read in IDA: the client's own coop code ([below](#the-clients-coop-code-103), #165) and
+the notes that give Linux addresses. A note without one wasn't read on Linux.
 The facts here are about the game's own netcode and data tables, which are built from the same
 code on both OSes, so they are expected to hold there too; offsets are not.
 
@@ -286,8 +285,11 @@ spaces and `{}()':`. Every line fits `max_coop_line`.
   `ev_faa5fe0b0d18` (`DT_PortalNonLocalPlayerExclusive`), `ev_6db4e092981c` and
   `ev_2128310a46a7` (local-only proxy), `ev_928a7ed2c096` and `ev_b112763de5be` (non-local proxy);
   strings `ev_6853f2161ddd`, `ev_d86dd0f85ebc`; xrefs `ev_a05abe1b7bc1`, `ev_1abc57650a46`.
-- **Confidence:** observed (static). **Status:** verified (static, Windows); unverified on Linux,
-  needs a Linux REA host.
+- **Linux** (`server.so`, IDA): the same tables. The builder is `0x99abc0`, `portalnonlocaldata`'s
+  own is `0x99a930`, and `m_StatsThisLevel` is at `+0x1658`. It and `portallocaldata` share the proxy
+  `0x922630`, whose mask (`0xa83e90`) is the player and its splitscreen siblings;
+  `portalnonlocaldata`'s is `0x922650`, whose mask (`0xa84040`) is everyone but them.
+- **Confidence:** observed (static). **Status:** verified (static, Windows and Linux).
 
 ### `DT_PortalPlayerStatistics` (the CM timer value on the network)
 
@@ -535,9 +537,10 @@ yes|no` for the current session.
     `0xdf8e4f`, its one reference) is null decides: a key sends `ChallengeModeCheatSession`
     (string `0xd1ec28`, reference `0xa0830d`); none sends the result (`0xa07e80`,
     `ScoreboardTempUpdate` `0xd1ec13`) and then `leaderboard_open %i`.
-  - Not run in game on Linux: `scripts/coop_test.ps1` starts Windows copies only, and the single
-    player test was run on Windows only.
-- **Confidence:** observed (static, Windows and Linux; in game, Windows).
+  - In game (WSL, 2026-12-23): `tests/game/cm_cheat_mark.ps1` passes all its checks. The two-copy
+    run went as on Windows on the host: `cheat mark yes` after Practice, `no` after the restart, and
+    with `sv_cheats 1` at the restart `yes` again and `ChallengeModeCheatSession` at the flags.
+- **Confidence:** observed (static and in game, Windows and Linux).
 - **Risks:** a game update that marks the session somewhere else as well, or reads another key,
   would make the level end keep sending `ChallengeModeCheatSession`; nothing is sent that the
   stock game wouldn't send, and the client's own timer finishes at the flags either way (#843).
@@ -1084,7 +1087,9 @@ speed read 0, its inputs stayed dark and zone and jump split rules never fired. 
   splitscreen slot this way instead of from the server, and prints the client's and the
   server's values; that is how the guest path is checked on one machine.
 - **Confidence:** observed (static, Windows; field names and values in game, Windows
-  splitscreen). **Linux:** the same receive table names and interface slots; not run on Linux.
+  splitscreen). **Linux:** the same receive table names and interface slots;
+  `tests/game/coop_guest_hud.cfg` read the same position, velocity and keys as the server there
+  (WSL, 2026-12-23).
   **Unverified:** a real two-machine guest (see the table at the end).
 
 ### What a guest leaves off
@@ -1206,7 +1211,7 @@ afterwards: the reset is what the rules ask for, and the game keeps no copy to r
   own player takes, not traced on a guest). **Status:** verified (static, Windows); not seen in
   a game: running it resets the coop progress of the account the game runs on
   (`tests/game/coop_progress_reset.cfg` says so). Linux: no address is used, the commands are
-  the same names; unverified on Linux.
+  the same names, run there for the next section.
 
 ### Reading the progress, and why Restart waits (#1376)
 
@@ -1661,7 +1666,9 @@ the video is one of the four in `coop_loading_videos` (`src/engine/bridge/coop_l
     end, the guest kept `coop_orangebot_load` off while joining and `coop_bluebot_load` at the
     level's end, and both loaded `mp_coop_race_2` behind the client's loading screen.
 - **Linux:** the same wrap and names; the `client.so` registration is in
-  [Coop level timing](#coop-level-timing-395). Not run in game on Linux for this change.
+  [Coop level timing](#coop-level-timing-395). In game (WSL, 2026-12-23),
+  `tests/game/coop_loading_videos.cfg` kept `coop_bots_load` off both times and let the unknown video
+  through.
 - **Risks:** a new or renamed coop loading video plays again until it is added to the list.
 
 ## The AMC intro (#1474)
@@ -1712,7 +1719,8 @@ the same the moment it opens, live and in demo playback, and logs
   prints `Unknown command: end_movie` after the stop (inferred: the panel's exit command run on the
   client); the server still gets the finish. Online coop wasn't run: a guest receives the same command from its host
   and runs the same wrap.
-- **Linux:** the same names and the same wrap; nothing OS specific. Not run in game on Linux.
+- **Linux:** the same names and the same wrap; nothing OS specific. In game (WSL, 2026-12-23),
+  `tests/game/coop_amc_intro.cfg` stopped the intro at both starts and the map went on.
 - **Risks:** a runner who wants to watch the intro can't; there is no setting for it.
 
 ## Connection quality (#612)
@@ -1768,6 +1776,9 @@ The HUD's **Coop connection** reads what the engine's own net channel measures. 
   - It stays a cheat: the console takes it only with `sv_cheats` on, so the key turns `sv_cheats`
     on (Solo Co-op's rules allow it, the maintainer's answer on #401), and the run badge doesn't
     count it during a Solo Co-op run (`RunMode::set_cheats_source`).
+- **Held keys:** a robot without the controls ignores the keys it holds, but they stay down in its slot, through a
+  level's load and a savestate's too, and it walks off once it gets the controls back. So the client lets go of them
+  before a switch and before a level starts again (`RobotSwitch::level_restarts`); observed in hidden runs, Windows.
 - **Signature:** n/a (a ConVar by name).
 - **How found:** the name string's references in each module; the registration is the one in a
   static initializer, read with IDA (idalib) on the copies in this file's table and
@@ -1803,8 +1814,9 @@ The HUD's **Coop connection** reads what the engine's own net channel measures. 
   partner waited at 547 to the end; with `cmd1`, `entity_input target= class=prop_portal
   input=NewLocation parameter=-10242.619 -544.031 56.029 0.000 270.000 0.000` came, the list
   printed four `prop_portal`s and the run finished.
-- **Confidence:** observed. **Status:** verified in game (Windows). Linux: not checked; the
-  command is the engine's own, by name.
+- **Confidence:** observed. **Status:** verified in game (Windows). Linux: `engine.so`
+  registers `cmd1` to `cmd4` the same way (`0x259ee0`, IDA), and `cmd1`'s callback (`0x406110`)
+  hands the rest of the line to slot 0.
 - **Risks:** none known; a game without split-screen slots ignores the line, and the partner
   is only ever in a split-screen game.
 
@@ -1938,7 +1950,8 @@ offset or slot.
 - **Traced since (#856):** what a ping and a taunt leave in a demo's packets, and how the second
   split-screen player sends one: the next section.
 - **Confidence:** static for the commands, observed (files) for the demos. **Status:** Windows;
-  Linux not read (the command strings are the game's own, the same on both).
+  Linux: not read beyond the strings, `+mouse_menu` and `+mouse_menu_taunt` in `client.so`, `signify`, `taunt_auto`,
+  `PingToolCommand` and `mp_earn_taunt` in `server.so`.
 
 ### A partner's pings, countdowns and taunts in its demo, and sending them as player 2 (#856)
 
@@ -2109,8 +2122,10 @@ say "(script)".
   (`tests/game/recorded_partner_name.cfg`): the WR's orange partner on Doors, `status` lists
   player 2 under the demo's runner, the scoreboard capture shows it, and after the session ends at
   the menu `name2` has its value from before.
-- **Linux:** not checked. `name2` and the callback's early return are the engine's own split-screen
-  convar code, expected the same; nothing here is an offset.
+- **Linux:** the same in `engine.so` (IDA): `name` is registered at `0x256b70` with the same flags, and
+  its callback (`0x35f380`) returns at once for a split-screen cvar. The function that writes the
+  registry value (`0x574f80`) is empty there. In the game, `name2` in split screen renames player 2 in
+  `status` and leaves player 1 alone; the partner's own test wasn't run there. Nothing here is an offset.
 - **Confidence:** observed (static for the flags and the callback; in game for the rename and the
   Cloud save).
 

@@ -1474,9 +1474,8 @@ What-counts-as-a-legal-run.
 - **Means:** #1218. The Instant savestates row and setting are gone (Settings, Practice and
   Session settings), and an old config file's line is dropped at the next save. The game with them
   leaves a mark in the user data folder; the boot step reads it and asks through a native Task
-  dialog (`src/os/dialog.h`). Hidden test runs answer through `P2SR_INSTANT_ANSWER`. On Linux the
-  boot step has no dialog yet and starts without them (#1200). The wiki pages Settings and
-  Practice mode were updated.
+  dialog (`src/os/dialog.h`), on Linux through zenity or kdialog (#1699). Hidden test runs answer
+  through `P2SR_INSTANT_ANSWER`. The wiki pages Settings and Practice mode were updated.
 
 ### 2026-12-16 · maintainer · The console's height is set by dragging its bottom edge
 

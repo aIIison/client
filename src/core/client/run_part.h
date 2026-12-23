@@ -6,6 +6,7 @@
 #include "client.h"
 #include "fullgame/fullgame.h"
 #include "leaderboard_guard.h"
+#include "practice/practice.h"
 #include "run/attempts.h"
 #include "run/ghost.h"
 #include "run/instant_restart.h"
@@ -100,7 +101,10 @@ namespace p2sr {
 		// run_instant.cpp: what an instant restart asks of the client.
 		instant_restart::sources_t instant_restart_sources( );
 
+		std::int32_t own_player( ) const;
+
 		bool start_kept( ) const;
+		bool restart_at_once( );
 		bool request_start( bool load );
 		void start_done( const savestate_done_t& result );
 
@@ -127,6 +131,9 @@ namespace p2sr {
 		bool                         restart_for_takeover( );
 		bool                         cheats_for_takeover( );
 		bool                         can_cover_takeover( ) const;
+		bool                         can_keep_lead_in( ) const;
+		bool                         request_lead_in( bool load );
+		void                         lead_in_done( const savestate_done_t& result );
 		void                         show_takeover_state( );
 		bool                         switch_takeover( );
 
@@ -151,6 +158,9 @@ namespace p2sr {
 		ghost::Ghost           m_ghost;       // the ghost of the compared run; reads the timer
 		route_line::RouteLine  m_route_line;  // where the compared run goes next; reads the ghost
 		takeover::Takeover     m_takeover;    // plays the compared run up to a point, then the player goes on
+
+		// what is kept with the savestate of a takeover's lead-in besides the game.
+		practice::Practice::instant_slot_t m_lead_in_attempt{ };
 
 		instant_restart::InstantRestart m_instant_restart;  // the restart key's level start, kept as a savestate
 

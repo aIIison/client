@@ -2,6 +2,7 @@
 
 #include "abi.h"
 #include "bridge_logic.h"
+#include "coop_logic.h"
 #include "game_state.h"
 #include "interfaces/entity_field.h"
 
@@ -95,10 +96,11 @@ namespace p2sr {
 
 	// the level's and the timer's trackers as a savestate saw them.
 	struct savestate_trackers_t {
-		LevelTracker   m_level;
-		CmTimerTracker m_cm_timer;
-		RunStartHold   m_run_start;
-		player_flags_t m_flags_touched;
+		LevelTracker     m_level;
+		CoopLevelTracker m_coop_level;
+		CmTimerTracker   m_cm_timer;
+		RunStartHold     m_run_start;
+		player_flags_t   m_flags_touched;
 	};
 
 }

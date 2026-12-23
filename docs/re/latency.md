@@ -267,8 +267,9 @@ what was left alone.
   DXVK retry without a rate. So the client adds no `-refresh`; a player's own still wins.
 - **Evidence:** `search_strings` `ev_634fa6f0cecb`, `xrefs` `ev_0a78c89999d9`,
   `procedure_pseudo_code` `ev_4b0a643bd788`; the DXVK logs of #1167's bench runs.
-- **Confidence:** observed. **Status:** Windows verified (static and in the game); Linux not
-  checked (`engine.so` reads the same three switches by name, unverified).
+- **Confidence:** observed. **Status:** Windows verified (static and in the game); Linux
+  verified (static): `engine.so` starts from `entry[3]` and reads the same three switches in the same
+  order (`0x57b200`, IDA).
 
 ### Why fullscreen measured slower in #1163's bench
 

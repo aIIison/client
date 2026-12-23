@@ -43,8 +43,9 @@ namespace p2sr::instant_restart {
 		m_watching = false;
 	}
 
-	void StartMoment::watch( ) noexcept {
+	void StartMoment::watch( bool drops ) noexcept {
 		m_watching = true;
+		m_drops    = drops;
 		m_spawned  = false;
 	}
 
@@ -66,6 +67,10 @@ namespace p2sr::instant_restart {
 			return;
 		}
 
+		// the game puts a robot in its tube before it drops.
+		if( m_drops )
+			return;
+
 		// that far in one frame is a teleport, which says nothing about this start.
 		if( walked( m_last, player.m_position ) >= free_distance ) {
 			stop( );
@@ -80,8 +85,13 @@ namespace p2sr::instant_restart {
 	}
 
 	void StartMoment::input( const entity_input_event_t& event ) noexcept {
-		if( m_watching && m_spawned && lets_go( event ) )
+		if( m_watching && m_spawned && !m_drops && lets_go( event ) )
 			found( event.m_tick - m_spawn_tick );
+	}
+
+	void StartMoment::drop( std::int32_t tick ) noexcept {
+		if( m_watching && m_spawned && m_drops )
+			found( tick - m_spawn_tick );
 	}
 
 	void StartMoment::found( std::int32_t ticks ) noexcept {

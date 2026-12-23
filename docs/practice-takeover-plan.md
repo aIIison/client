@@ -1,10 +1,10 @@
 # Instant restarts, takeover and the route line: plan
 
-Plan of 2026-12-23. Built: the route line, a run's points, instant restarts and takeover in single player (issues 1, 3,
-4 and 6; what differs from the plan is under "As built"). The rest comes from reading our code and docs, no game was
-run.
-What isn't proven is marked **guess** or **to check**. p2-practice (by PortalRex) has all three features. It has no
-licence, so it is a reference for behaviour only: its code and text are never copied, and its author can be asked.
+Plan of 2026-12-23. Built: the route line, a run's points, instant restarts in single player and Solo Co-op, and
+takeover in single player (issues 1 and 3 to 6; what differs from the plan is under "As built"). The rest comes from
+reading our code and docs, no game was run. What isn't proven is marked **guess** or **to check**. p2-practice (by
+PortalRex) has all three features. It has no licence, so it is a reference for behaviour only: its code and text are
+never copied, and its author can be asked.
 
 ## Goal
 
@@ -146,7 +146,17 @@ nowhere**; issue 2 measures it, as it lengthens the first restart.
   80 ms, 57 on average, instead of 511 to 578 with a load; right after a savestate of the player's own 111. The first
   restart, which keeps the start, takes 0.55 to 0.67 s, 1.7 where 2.5 s of a lift ride are skipped. The door opens the
   chosen time after the landing to the tick, and a held key counts from the first server tick.
-- **One hidden slot** so far; the recorded partner's clocks stay nine until Solo Co-op needs them (step 5).
+- **Solo Co-op:** the moment to go is the drop, with a recorded partner and without one. A start is kept for the run
+  start it was seen with (`EngineBridge::run_start`): another partner's run, or the partner switched off, takes a real
+  restart first. From the landing on, what is left of the wait for the partner's run goes at normal speed.
+- **The partner starts its run anew** at each landing, as at a real restart, as the landing is always before the drop:
+  it needs no clock of its own for the hidden slot, so those stay nine.
+- **Measured in Solo Co-op** (the same test, `-Partner`): from the key to the landing 61 to 80 ms, 68 on
+  average, instead of 850 with a load; the partner starts its run on the run's own tick in 20 of 20. With a partner a
+  real restart reaches the drop after 2.9 s, as it hurries through the wait, and one that lands 3 s before it after
+  3.1: a shorter time before the start is what saves time there. Without a partner it is 1.35 s instead of 2.3.
+- **Two hidden slots** after the nine, one of them a takeover's lead-in. A takeover keeps no level start, so at most one
+  is in use.
 
 **New code:** two hidden slots after the nine (`slot_limit` in `savestates.h` to 11; `slot_mask_t` has 32 bits).
 `RecordedPartner`'s nine clocks (`m_saved`) grow too. The player's commands still take 1 to 9.
@@ -163,7 +173,8 @@ nowhere**; issue 2 measures it, as it lengthens the first restart.
 - **On screen:** the run plays in the player's own view. A HUD line in our style shows the point's name and counts down;
   at 0 the player has control. No sound in the first version.
 - **After it** the HUD's timer, splits and delta go on against the run. The gap is 0 at the handover, so the delta is
-  what the player won or lost from that point. The line shows the tries and the best gap for the point.
+  what the player won or lost from that point. From the second try on, the line shows the try and the best gap at the
+  finish for that point; it goes with the handover, so nothing stands under the crosshair while the player plays.
 - While a takeover is on, **Restart** retries from the point, and auto-restart waits: the attempt's time is the run's.
   It ends with the button, a map change, leaving Practice, a demo of the chamber, the chamber out of challenge mode, or
   when the player dies while the run plays.
@@ -187,6 +198,18 @@ nowhere**; issue 2 measures it, as it lengthens the first restart.
    before it.
 6. **A retry** loads that state (tens of ms) and plays only the lead-in. Without savestates it is steps 1 to 5 again:
    0.7 s plus a tenth of the time up to the point.
+
+**The lead-in's state, as built** (`src/features/takeover/takeover_retry.cpp`): the run slows down half a second before
+the lead-in and the state is made behind the cover. The Take over key and Restart both go back to it. It is for one
+point and one lead-in; another one loads the chamber and makes its own. It goes when the level ends or loads again (a
+death too), when the takeover ends and with Practice. Without memory a notice says so once, and retries play the run
+again. The state also keeps what the run changed on the player, so they can be hurt again after a retry's handover.
+The client's demo of the attempt ends before the state is made, so there is none to watch after the finish. While another
+tool or the player's own `record` writes a demo, no state is made. A retry keeps the game's speed as it is.
+
+**Measured** (`tests/game/takeover_retry.ps1`, Release, Windows): 50 of 50 retries on sp_a1_intro5 handed over on one
+tick and place, as did 6 on sp_a3_crazy_box, which has paint. The state takes about 60 ms to make and 340 to 370 MB,
+and loads in 17 to 24 ms, 4 frames after the key.
 
 ### The points
 
@@ -235,7 +258,8 @@ that needs no signature.
 
 - **Single player:** all three, on both OSes from the same code. On Linux savestate loads take 0.24 to 0.4 s in
   WSL; no real computer was measured.
-- **Solo Co-op:** the route line for the robot the player controls at once; instant restart and takeover later (5, 8).
+- **Solo Co-op:** the route line for the robot the player controls at once; instant restarts too. Takeover
+  later (8).
 - **Online coop:** the route line for host and guest. Instant restart for a host only after #1626; no takeover.
 
 **With the recorded partner** the run starts at the run's own server tick, and the wait goes by at 10 times the speed

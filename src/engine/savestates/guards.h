@@ -3,8 +3,8 @@
 #include <cstddef>
 #include <cstdint>
 
-// what a savestate refers to outside the memory it copies: open files, sounds, videos, Steam callbacks, Direct3D
-// objects. each guard keeps those alive for as long as a savestate needs them (docs/re/savestates.md, "Guards").
+// what a savestate refers to outside the memory it copies: open files, wait objects, sounds, videos, Steam callbacks,
+// Direct3D objects. each guard keeps those alive while a savestate needs them (docs/re/savestates.md, "Guards").
 // adapted from ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see THIRD_PARTY_NOTICES.md).
 namespace p2sr::savestates::guards {
 
@@ -16,7 +16,7 @@ namespace p2sr::savestates::guards {
 	// theirs as it was mapped (Linux, where a vtable isn't there yet then).
 	void modules_ready( );
 
-	// the game's file handles, hooked before the engine opens one.
+	// the game's files, and on Windows its wait objects, hooked before the engine makes one.
 	bool install_files( );
 
 	void on_save( std::size_t slot );         // with the other threads running
@@ -63,6 +63,14 @@ namespace p2sr::savestates::guards {
 	namespace files {
 		bool install( );
 		bool intact( ) noexcept;
+
+		// around a copy of the memory, from before the other threads are stopped: the handles go with it, as a thread
+		// that runs on can open or close one at once.
+		void lock( );
+		void unlock( );
+		void pin( std::size_t slot );        // a save: the savestate needs every handle open now
+		void switch_to( std::size_t slot );  // a load: the savestate's handles are the open ones
+
 		void on_save( std::size_t slot );
 		void after_restore( std::size_t slot );
 		void on_drop( std::size_t slot );

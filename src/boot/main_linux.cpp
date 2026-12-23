@@ -213,8 +213,7 @@ namespace p2sr::boot {
 			if( !complete_command( command ) )
 				return fail( "Portal 2 wasn't found. Install Portal 2 in Steam, then start P2SR Client again." );
 
-			// after a game with instant savestates: os::ask_two has no Linux dialog
-			// yet, so it starts without them and the log says why.
+			// after a game with instant savestates, ask whether this one has them too.
 			choose_instant_savestates( data_folder, !options.m_test_script.empty( ) );
 
 			return run_command( command, core_path );

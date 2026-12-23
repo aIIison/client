@@ -1,6 +1,6 @@
 #!/usr/bin/env pwsh
 # Runs one real online coop check on this computer: a host and a guest copy of
-# Portal 2, both hidden, over loopback. See docs/testing-coop.md. Windows only.
+# Portal 2, both hidden, over loopback. See docs/testing-coop.md.
 #
 #   pwsh scripts/coop_test.ps1 -HostScript tests/game/coop_real_host.cfg -GuestScript tests/game/coop_real_guest.cfg
 # Exit code 0 on PASS, 1 on FAIL or timeout, 2 when the run could not start.
@@ -41,22 +41,19 @@ param(
 # port below). PASS when both scripts pass. A game that crashes before its
 # script ends (the NVIDIA Vulkan driver sometimes does with two copies, see
 # the doc) starts the run over, up to -Attempts times. Exit code 0 on PASS,
-# 1 on FAIL or timeout, 2 when the run couldn't start. Windows only for now.
+# 1 on FAIL or timeout, 2 when the run couldn't start.
 
 $ErrorActionPreference = 'Stop'
-
-$onWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or $IsWindows
-if (-not $onWindows) {
-    Write-Error 'coop_test.ps1 runs on Windows only for now (docs/testing-coop.md).'
-    exit 2
-}
 
 $repo = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'lib/game_process.ps1')
 
 # find the boot binary, the game and both scripts.
-if (-not $Build) { $Build = Join-Path $repo 'build/vs2022-x86/Release' }
-$boot = Join-Path $Build 'p2sr.exe'
+if (-not $Build) {
+    $Build = Join-Path $repo $(if ($onWindows) { 'build/vs2022-x86/Release' } else { 'build/linux-x86/Release' })
+}
+
+$boot = Join-Path $Build $(if ($onWindows) { 'p2sr.exe' } else { 'p2sr' })
 if (-not (Test-Path -LiteralPath $boot)) {
     Write-Error "no boot binary at $boot; run scripts/build.ps1 first."
     exit 2

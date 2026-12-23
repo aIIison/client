@@ -2,7 +2,7 @@
 # A finished challenge mode attempt never reaches the boards from a test run
 # and is saved only when it's legal; the game pauses behind the
 # run-finished panel, the attempt's demo stops at the finish and Watch demo
-# plays it from the menu, its playback bar staying through a rewind 
+# plays it from the menu, its playback bar staying through a rewind.
 # Runs tests/game/cm_finish.cfg and cm_finish_watch.cfg
 # through scripts/game_test.ps1 with their own throwaway user data, then checks
 # the run's console.log and that the player's own run history didn't change.
@@ -16,6 +16,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+. (Join-Path $repo 'scripts/lib/test_settings.ps1')
 
 # the player's own run history, which a test must never write: its files
 # before and after the run.
@@ -39,25 +40,27 @@ function Get-StoreHash {
 $storeBefore = Get-StoreHash
 
 # two game runs, each short: the finishes and the panel's Restart, Next and
-# Back (cm_finish.cfg), then Watch demo (cm_finish_watch.cfg). their
-# console logs are checked together.
+# Main menu (cm_finish.cfg), then Watch demo (cm_finish_watch.cfg). their
+# console logs are checked together. the client's detail lines are on from the
+# settings: a held row lets go when a level ends.
 $lines = @()
+$folders = @()
 foreach ($script in 'cm_finish.cfg', 'cm_finish_watch.cfg') {
-    $arguments = @{ Script = (Join-Path $PSScriptRoot $script); KeepData = $true; TimeoutSeconds = 420 }
+    $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-' + [guid]::NewGuid().ToString('N'))
+    Write-TestSettings $data 'console_details = 1'
+    $folders += $data
+
+    $arguments = @{ Script = (Join-Path $PSScriptRoot $script); DataFolder = $data; TimeoutSeconds = 420 }
     if ($Build) { $arguments.Build = $Build }
     if ($Game) { $arguments.Game = $Game }
     $output = & (Join-Path $repo 'scripts/game_test.ps1') @arguments 6>&1 | ForEach-Object { "$_" }
     $output | ForEach-Object { Write-Host $_ }
     if ($LASTEXITCODE -ne 0) {
-        Write-Host "FAIL: the game test itself failed ($script)"
+        Write-Host "FAIL: the game test itself failed ($script, user data kept in $data)"
         exit 1
     }
 
-    $kept = $output |
-        ForEach-Object { [regex]::Match($_, 'user data kept in (.+)$') } |
-        Where-Object Success |
-        Select-Object -Last 1
-    $console = Join-Path $kept.Groups[1].Value.Trim() 'logs/console.log'
+    $console = Join-Path $data 'logs/console.log'
     if (-not (Test-Path -LiteralPath $console)) {
         Write-Host "FAIL: no console.log at $console"
         exit 1
@@ -100,10 +103,10 @@ if ($finished.Count -ge 3) {
     )
 }
 
-# the panel's Restart, Next chamber and Back to chamber list took clicks; the
-# next chamber had the game's own session; the browser was up at the menu.
+# the panel's Restart, Next chamber and Main menu took clicks; the next
+# chamber had the game's own session; the menu was up after Main menu.
 $clicked = @($lines | Where-Object { $_ -match 'ui probe +clicked select\([012]\)' })
-Test-Check 'Restart, Next chamber and Back to chamber list took clicks' (
+Test-Check 'Restart, Next chamber and Main menu took clicks' (
     $clicked.Count -ge 3
 ) "$($clicked.Count) clicks"
 # a demo plays without a session, so only the chambers' own run counts.
@@ -111,8 +114,8 @@ $sessionless = @($chambers | Where-Object { $_ -match 'NO GAME SESSION' })
 Test-Check 'every chamber had the game''s challenge mode session' (
     $sessionless.Count -eq 0
 ) "$($sessionless.Count) loads without one"
-$browser = @($lines | Where-Object { $_ -match 'ui probe +challenge_mode isn''t open' })
-Test-Check 'Back to chamber list opened the browser' ($browser.Count -eq 0) 'the browser wasn''t open'
+$menu = @($chambers | Where-Object { $_ -match 'ui probe +shown: main_menu' })
+Test-Check 'Main menu left for the menu' ($menu.Count -ge 1) 'the main menu wasn''t open'
 
 # the game paused behind the panel the stock way, and ran again after Restart.
 $pauseLines = @(
@@ -192,6 +195,11 @@ if ($states.Count -eq 5) {
 $storeAfter = Get-StoreHash
 Test-Check "the player's run history is unchanged" ($storeBefore -eq $storeAfter) 'history.db changed during the run'
 
-if ($failed) { exit 1 }
+if ($failed) {
+    Write-Host "user data kept in $($folders -join ' and ')"
+    exit 1
+}
+
+$folders | ForEach-Object { Remove-Item -LiteralPath $_ -Recurse -Force -ErrorAction Continue }
 Write-Host 'PASS'
 exit 0

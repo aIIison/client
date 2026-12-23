@@ -36,7 +36,7 @@ installed at launch (#1019)? Static analysis only; no game was run. The current 
 | Windows | `bin/steam_api.dll` | `25a1975363e587f7` | imports only |
 | Windows | `bin/shaderapivk.dll` | `652fddc3aef50ce5` | imports only |
 | Windows | `bin/mss32.dll` | `3c4cd1fbea9190fc` | imports only |
-| Linux | `bin/linux32/libtier0.so` | n/a | Not in this install (Windows only). The Linux claims rest on savestates.md (#706) and are `unverified` here |
+| Linux | `bin/linux32/libtier0.so` | `071273d86d2e4c82` | read in IDA |
 
 REA (Ghidra 12.2) opened each file read only, through its own snapshot copy. Evidence bundle:
 `research/rea/1194-savestates-in-place.json` (gitignored). Evidence IDs below are the first 12
@@ -99,8 +99,9 @@ Per savestates.md (#706, `allocator_hook_linux.cpp`), tier0's `CStdMemAlloc` on 
 memory from the C library's `malloc`, and the game's modules call `malloc` themselves too. The
 C library's arenas and their free lists (in the C library's own data) are shared with every
 other library in the process. No range, tag or module boundary sets the game's blocks apart.
-**Status:** `unverified: needs the Linux binaries`. To confirm, open `libtier0.so` in REA and
-check that `CStdMemAlloc::Alloc` calls the `malloc` import.
+**Status:** verified (static): `CStdMemAlloc`'s first slot in `libtier0.so` (`0x157a0`, vtable
+`0x396c4`) hands the size to the `malloc` import and, when that fails, calls the failure handler
+and tries once more. Its other three allocating slots do the same.
 
 ## 2. What else shares that memory
 
@@ -125,7 +126,7 @@ it has none.
 | tier0's allocator slots, and KeyValues' | puts every game block in one write-watched arena | **Dropped.** The heap is copied where it is (question 1). The cost is the write watch: `MEM_WRITE_WATCH` can only be asked for when a region is made, and only tier0 makes them. So every restore copies everything |
 | CRT `_tiddata` call-site check | keeps per-thread blocks out of the arena | **Gone.** A restore is refused when a thread that runs game code started since the save (question 4) |
 | `NtAllocateVirtualMemory` / `NtFreeVirtualMemory` (`address_space`) | finds the engine's own reservations (the hunk, `CMemoryStack`s) | Each one is found from the global that owns it: the hunk in engine.dll, and the material system's render-data stacks and call queue (fixes.md). **Unknown:** whether these are all of them. The current build's `address_space` records every one; listing them on a typical map answers it |
-| `NtCreateFile` / `NtOpenFile` / `NtClose` (file guard) | a handle the game closes after a save can't be reused under the savestate | **At the first save.** The guard only needs closes and opens that happen after the save. A close by a game caller of a handle that was open at the save is deferred, as today. That set of handles is read at the save (the process's handle list, read only) |
+| `NtCreateFile` / `NtOpenFile` / `NtCreateEvent` / `NtCreateSemaphore` / `NtCreateMutant` / `NtClose` (file guard) | a handle the game closes after a save can't be reused under the savestate | **At the first save.** The guard only needs closes and opens that happen after the save. A close by a game caller of a handle that was open at the save is deferred, as today. That set of handles is read at the save (the process's handle list, read only) |
 | Direct3D guard (`Direct3DCreate9`, `CreateDevice`, `Create*`, each class's `Release`) | every Direct3D object a savestate refers to stays alive | **At the first save.** The device and the object classes already exist then, so their vtables can be patched. A final `Release` while a savestate exists is deferred, and objects made after the save are tracked. What is lost is the count of objects alive at the save. Holding only the objects released since the save is enough within one map. For a savestate that outlives a reload of its map, it isn't proven |
 | Steam (`SteamAPI_Register*` / `Unregister*`) | withdraw registrations the restored game doesn't know; re-register the ones it does | **At the first save.** Only changes after the save matter |
 | Bink (`BinkOpen` / `BinkClose`), MP3 decoders (`CVAudio` slots 1 and 2) | closes and destroys after the save wait | **At the first save**, the same way |
