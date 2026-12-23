@@ -37,19 +37,28 @@
 
 namespace p2sr::tests {
 	namespace {
+		// an element's place in the registry by its id; count( ) for an unknown one.
+		std::size_t element_index( const hud::HudRegistry& registry, const char* id ) {
+			std::size_t index = 0;
+
+			while( index < registry.count( ) && registry.element( index )->m_id != id )
+				++index;
+
+			return index;
+		}
+
 		// an element's placement and options in one layout as hud_options.h
 		// writes them ("1 top_left 0.1 0.1 opacity=60"); "" for an unknown id.
 		std::string stored_text( const hud::HudRegistry& registry, const char* layout_name, const char* id ) {
 			hud::layout_id_t layout{ };
 			hud::layout_named( layout_name, layout );
 
-			for( std::size_t index = 0; index < registry.count( ); ++index ) {
-				if( registry.element( index )->m_id == id )
-					return hud::format_setting( registry.placement( index, layout ), registry.options( index ),
-					                            registry.values( index, layout ) );
-			}
+			const std::size_t index = element_index( registry, id );
+			if( index >= registry.count( ) )
+				return { };
 
-			return { };
+			return hud::format_setting( registry.placement( index, layout ), registry.options( index ),
+			                            registry.values( index, layout ) );
 		}
 
 		// a press lit for at least the hold, a long one exactly as long as
@@ -108,15 +117,11 @@ namespace p2sr::tests {
 			// the inputs element's shortest press, in the selected layout.
 			bool set_hold( std::int32_t milliseconds ) {
 				hud::HudRegistry& registry = m_hud.registry( );
-				for( std::size_t index = 0; index < registry.count( ); ++index ) {
-					const hud::hud_element_t* element = registry.element( index );
-					if( element && element->m_id == "inputs" ) {
-						const hud::option_table_t table = registry.options( index );
-						return registry.set_value( index, table.find( "hold" ), milliseconds );
-					}
-				}
+				const std::size_t index    = element_index( registry, "inputs" );
+				if( index >= registry.count( ) )
+					return false;
 
-				return false;
+				return registry.set_value( index, registry.options( index ).find( "hold" ), milliseconds );
 			}
 
 			// one frame at 60 fps; jump in this frame's commands only.
@@ -181,10 +186,8 @@ namespace p2sr::tests {
 			return frames;
 		}
 
-		// a jump in one command between two frames (a scroll-wheel jump, or
-		// `+jump; wait; -jump`) while m_buttons, the last command, never has
-		// it: lit for the default 100 ms, six frames at 60 fps (a seventh
-		// when float rounding lands on the boundary), then off.
+		// a jump pressed and let go between two frames (a scroll wheel) still lights the key: for the
+		// default 100 ms, six or seven frames at 60 fps, as float rounding falls.
 		bool test_one_command_jump( ) {
 			inputs_rig_t rig;
 
@@ -208,10 +211,8 @@ namespace p2sr::tests {
 			return by_default >= 6 && by_default <= 7 && exact == 1 && longer >= 15 && longer <= 16;
 		}
 
-		// a shortest press saved in the old setting moves into every
-		// layout whose option is still the default, once, and the old
-		// setting goes back to its default; a layout already changed keeps
-		// its value.
+		// the old shortest-press setting moves once into every layout whose option is still the default,
+		// and goes back to its default; a layout already changed keeps its value.
 		bool test_inputs_hold_moved( ) {
 			TempFolder   folder{ "hud_inputs_hold" };
 			inputs_rig_t rig;
@@ -224,12 +225,7 @@ namespace p2sr::tests {
 				return false;
 
 			hud::HudRegistry& registry = rig.m_hud.registry( );
-			std::size_t       inputs   = registry.count( );
-
-			for( std::size_t index = 0; index < registry.count( ); ++index ) {
-				if( registry.element( index )->m_id == "inputs" )
-					inputs = index;
-			}
+			const std::size_t inputs   = element_index( registry, "inputs" );
 
 			const std::size_t hold = registry.options( inputs ).find( "hold" );
 			bool ok = inputs < registry.count( ) && rig.m_config.integer( old ) == hud::default_input_hold_ms;
@@ -284,7 +280,19 @@ namespace p2sr::tests {
 		// with the element scaled with the screen height. each anchor keeps
 		// its edge distance or its centring.
 		bool test_layout_anchors( ) {
-			using namespace hud;
+			using hud::anchor_choices;
+			using hud::anchor_count;
+			using hud::anchor_label;
+			using hud::anchor_name;
+			using hud::anchor_named;
+			using hud::anchor_t;
+			using hud::anchor_x;
+			using hud::anchor_y;
+			using hud::box_layout;
+			using hud::box_t;
+			using hud::layout_box;
+			using hud::layout_t;
+			using hud::nearest_anchor;
 			const float screens[][ 2 ]{ { 1600.0f, 900.0f }, { 2560.0f, 1080.0f }, { 1280.0f, 1024.0f } };
 			bool        ok = true;
 
@@ -334,13 +342,16 @@ namespace p2sr::tests {
 			return ok && names && thirds;
 		}
 
-		// an element whose content grows or shrinks stays attached to
-		// its anchor. for every anchor, a small and a large element at the
-		// same layout put their anchor point on the same screen spot, so a
-		// right-anchored one grows to the left, a centred one both ways and a
-		// bottom-anchored one upward.
+		// a growing element stays on its anchor: small and large ones at one layout put their anchor point on
+		// the same screen spot, so a right-anchored one grows to the left and a bottom-anchored one upward.
 		bool test_anchor_resize( ) {
-			using namespace hud;
+			using hud::anchor_count;
+			using hud::anchor_t;
+			using hud::anchor_x;
+			using hud::anchor_y;
+			using hud::box_t;
+			using hud::layout_box;
+			using hud::layout_t;
 			const float sizes[][ 2 ]{ { 120.0f, 40.0f }, { 360.0f, 130.0f }, { 0.0f, 0.0f } };
 			const float width = 1600.0f, height = 900.0f;
 			bool        ok = true;
@@ -363,6 +374,13 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// does this element sit at that anchor and offset in the selected layout?
+		bool anchored_at( hud::Hud& hud, const char* id, hud::anchor_t anchor, float x, float y ) {
+			const hud::layout_t layout = hud.registry( ).layout( element_index( hud.registry( ), id ) );
+
+			return layout.m_anchor == anchor && near( layout.m_x, x, 0.0001f ) && near( layout.m_y, y, 0.0001f );
+		}
+
 		// the client's elements anchored where they sit, 2.5% and 40 of 900
 		// pixels in from the screen's edges.
 		bool test_default_anchors( ) {
@@ -374,40 +392,24 @@ namespace p2sr::tests {
 			sources.m_config = &config;
 			sources.m_events = &events;
 
-			hud::Hud   hud;
-			const auto find = [ & ]( const char* id ) {
-				for( std::size_t index = 0; index < hud.registry( ).count( ); ++index ) {
-					if( hud.registry( ).element( index )->m_id == id )
-						return index;
-				}
-
-				return static_cast< std::size_t >( -1 );
-			};
-
-			const auto at = [ & ]( const char* id, hud::anchor_t anchor, float x, float y ) {
-				const hud::layout_t layout = hud.registry( ).layout( find( id ) );
-				return layout.m_anchor == anchor && near( layout.m_x, x, 0.0001f ) && near( layout.m_y, y, 0.0001f );
-			};
-
+			hud::Hud hud;
 			if( !hud.install( sources ) )
 				return false;
 
-			const bool anchored = at( "timer", hud::anchor_t::top_left, 0.025f, 0.044f ) &&
-			                      at( "status", hud::anchor_t::top_right, -0.025f, 0.044f ) &&
-			                      at( "inputs", hud::anchor_t::bottom_left, 0.025f, -0.044f ) &&
-			                      at( "speed", hud::anchor_t::bottom, 0.0f, -0.044f ) &&
-			                      at( "attempt", hud::anchor_t::bottom_right, -0.025f, -0.044f );
+			const bool anchored = anchored_at( hud, "timer", hud::anchor_t::top_left, 0.025f, 0.044f ) &&
+			                      anchored_at( hud, "status", hud::anchor_t::top_right, -0.025f, 0.044f ) &&
+			                      anchored_at( hud, "inputs", hud::anchor_t::bottom_left, 0.025f, -0.044f ) &&
+			                      anchored_at( hud, "speed", hud::anchor_t::bottom, 0.0f, -0.044f ) &&
+			                      anchored_at( hud, "attempt", hud::anchor_t::bottom_right, -0.025f, -0.044f );
 			hud.remove( );
 
 			return anchored;
 		}
 
-		// the layout each mode uses: practice whenever practice mode is on,
-		// else challenge mode or fullgame by the map's challenge mode flag,
-		// coop included. the HUD picks it on the mode change and on the flag
-		// changing, nothing else; and the names and setting text read back.
-		bool test_layout_choice( ) {
+		// each mode and map picks its layout, and the layouts' names read back.
+		bool layout_names_ok( ) {
 			using hud::layout_id_t;
+
 			const bool choose = hud::choose_layout( run_mode_t::run, true ) == layout_id_t::challenge_mode &&
 			                    hud::choose_layout( run_mode_t::run, false ) == layout_id_t::fullgame &&
 			                    hud::choose_layout( run_mode_t::practice, true ) == layout_id_t::practice &&
@@ -425,6 +427,11 @@ namespace p2sr::tests {
 			names = names && !hud::layout_named( "coop", coop ) && !hud::layout_named( nullptr, coop ) &&
 			        !hud::layout_name( layout_id_t::count );
 
+			return choose && names;
+		}
+
+		// a placement's setting text, written and read.
+		bool placement_text_ok( ) {
 			const hud::placement_t placement{ { hud::anchor_t::top_right, -0.025f, 0.044f }, true };
 			hud::placement_t       read{ };
 			const bool             text =
@@ -435,6 +442,23 @@ namespace p2sr::tests {
 			    !hud::parse_placement( "2 top_left 0 0", read ) && !hud::parse_placement( "1 top_left 0 0 0", read ) &&
 			    !hud::parse_placement( "1 top_left 1.5 0", read ) && !hud::parse_placement( "1 nowhere 0 0", read ) &&
 			    !hud::parse_placement( nullptr, read ) && read.m_layout.m_anchor == hud::anchor_t::center;
+
+			return text;
+		}
+
+		// one frame of that state, and the layout the HUD uses after it.
+		hud::layout_id_t layout_after_frame( Events& events, const hud::Hud& hud, const game_state_t& state ) {
+			events.dispatch( frame_event_t{ 0, 0.016f, &state } );
+
+			return hud.layout( );
+		}
+
+		// each mode uses its layout: practice mode always, else challenge mode or fullgame by the map's flag,
+		// coop included. the HUD picks it only when the mode or the flag changes.
+		bool test_layout_choice( ) {
+			using hud::layout_id_t;
+
+			const bool names = layout_names_ok( ) && placement_text_ok( );
 
 			// a coop host in a challenge mode map: the challenge mode layout.
 			Events             events;
@@ -451,17 +475,13 @@ namespace p2sr::tests {
 			state.m_map[ 0 ]       = 'x';
 			state.m_challenge_mode = true;
 			state.m_coop_role      = coop_role_t::host;
-			const auto frame       = [ & ]( ) {
-                events.dispatch( frame_event_t{ 0, 0.016f, &state } );
-                return hud.layout( );
-			};
-
-			const bool coop_cm = frame( ) == layout_id_t::challenge_mode &&
+			const bool coop_cm     = layout_after_frame( events, hud, state ) == layout_id_t::challenge_mode &&
 			                     hud.registry( ).selected( ) == layout_id_t::challenge_mode;
 
 			// the pause menu's switch to practice and back, then a fullgame map.
 			events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
-			const bool practice = hud.layout( ) == layout_id_t::practice && frame( ) == layout_id_t::practice;
+			const bool practice = hud.layout( ) == layout_id_t::practice &&
+			                      layout_after_frame( events, hud, state ) == layout_id_t::practice;
 			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
 			const bool run = hud.layout( ) == layout_id_t::challenge_mode;
 
@@ -469,25 +489,30 @@ namespace p2sr::tests {
 			hud.registry( ).set_placement( 1, layout_id_t::fullgame,
 			                               { { hud::anchor_t::top_left, 0.1f, 0.1f }, true } );
 			state.m_challenge_mode = false;
-			const bool fullgame    = frame( ) == layout_id_t::fullgame;
+			const bool fullgame    = layout_after_frame( events, hud, state ) == layout_id_t::fullgame;
 
 			// the HUD shows, so the switch fades: the elements that go fade out
 			// first, and the rest follow once the fade's time has passed.
 			const bool fading = hud.registry( ).switching( );
 
 			for( int step = 0; step < 10; ++step )
-				frame( );
+				layout_after_frame( events, hud, state );
 
 			const bool done = !hud.registry( ).switching( ) && hud.registry( ).selected( ) == layout_id_t::fullgame;
 			hud.remove( );
 
-			return choose && names && text && coop_cm && practice && run && fullgame && fading && done;
+			return names && coop_cm && practice && run && fullgame && fading && done;
 		}
 
-		// the defaults: the challenge mode and practice layouts show the CM
-		// timer and not the fullgame one, the fullgame layout the other way
-		// round and no attempt element; the fullgame timer has the CM timer's
-		// corner.
+		// is this element shown in that layout?
+		bool shows( const hud::HudRegistry& registry, const char* id, hud::layout_id_t layout ) {
+			const std::size_t index = element_index( registry, id );
+
+			return index < registry.count( ) && registry.placement( index, layout ).m_visible;
+		}
+
+		// the default layouts: challenge mode and practice show the CM timer, fullgame shows the fullgame
+		// timer in the same corner and no attempt element.
 		bool test_layout_defaults( ) {
 			Events             events;
 			Config             config;
@@ -505,24 +530,16 @@ namespace p2sr::tests {
 				return false;
 
 			const hud::HudRegistry& registry = hud.registry( );
-			const auto              shows    = [ & ]( const char* id, hud::layout_id_t layout ) {
-                for( std::size_t index = 0; index < registry.count( ); ++index ) {
-                    if( registry.element( index )->m_id == id )
-                        return registry.placement( index, layout ).m_visible;
-                }
-
-                return false;
-			};
-
 			using hud::layout_id_t;
-			const bool cm = shows( "timer", layout_id_t::challenge_mode ) &&
-			                !shows( "fullgame", layout_id_t::challenge_mode ) &&
-			                shows( "status", layout_id_t::challenge_mode );
-			const bool full = shows( "fullgame", layout_id_t::fullgame ) && !shows( "timer", layout_id_t::fullgame ) &&
-			                  shows( "status", layout_id_t::fullgame );
-			const bool practice = shows( "timer", layout_id_t::practice ) &&
-			                      !shows( "fullgame", layout_id_t::practice ) &&
-			                      shows( "status", layout_id_t::practice );
+			const bool cm = shows( registry, "timer", layout_id_t::challenge_mode ) &&
+			                !shows( registry, "fullgame", layout_id_t::challenge_mode ) &&
+			                shows( registry, "status", layout_id_t::challenge_mode );
+			const bool full = shows( registry, "fullgame", layout_id_t::fullgame ) &&
+			                  !shows( registry, "timer", layout_id_t::fullgame ) &&
+			                  shows( registry, "status", layout_id_t::fullgame );
+			const bool practice = shows( registry, "timer", layout_id_t::practice ) &&
+			                      !shows( registry, "fullgame", layout_id_t::practice ) &&
+			                      shows( registry, "status", layout_id_t::practice );
 
 			// a lighter default: no inputs, speed, velocity or attempt
 			// in any mode's layout; each is in the editor's picker.
@@ -530,7 +547,7 @@ namespace p2sr::tests {
 
 			for( std::size_t index = 0; index < hud::layout_count; ++index ) {
 				for( const char* id : { "inputs", "speed", "velocity", "attempt" } )
-					light = light && !shows( id, static_cast< layout_id_t >( index ) );
+					light = light && !shows( registry, id, static_cast< layout_id_t >( index ) );
 			}
 
 			const bool corner = stored_text( registry, "fullgame", "fullgame" ) == "1 top_left 0.025 0.044" &&
@@ -540,6 +557,15 @@ namespace p2sr::tests {
 			hud.remove( );
 
 			return cm && full && practice && light && corner;
+		}
+
+		// frames past a layout switch's fade, then how many of the CM timer and the attempts draw: 2 or 0.
+		int drawn_after_fade( Events& events, const hud::HudRegistry& registry, const game_state_t& state,
+		                      std::size_t attempt ) {
+			for( int step = 0; step < 20; ++step )
+				events.dispatch( frame_event_t{ 0, 0.016f, &state } );
+
+			return static_cast< int >( registry.drawn( 0 ) ) + static_cast< int >( registry.drawn( attempt ) );
 		}
 
 		// practice out of challenge mode has no chamber timer to run: the CM
@@ -557,38 +583,28 @@ namespace p2sr::tests {
 				return false;
 
 			hud::HudRegistry& registry = hud.registry( );
-			std::size_t       attempt{ };
-			while( attempt < registry.count( ) && registry.element( attempt )->m_id != "attempt" )
-				++attempt;
+			const std::size_t attempt  = element_index( registry, "attempt" );
 
 			registry.set_placement( attempt, hud::layout_id_t::practice, { registry.layout( attempt ), true } );
 
 			game_state_t state{ };
 			state.m_map[ 0 ] = 'x';
 
-			// frames past a layout switch's fade: 2 both drawn, 0 neither.
-			const auto drawn = [ & ] {
-				for( int step = 0; step < 20; ++step )
-					events.dispatch( frame_event_t{ 0, 0.016f, &state } );
-
-				return static_cast< int >( registry.drawn( 0 ) ) + static_cast< int >( registry.drawn( attempt ) );
-			};
-
 			events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
-			const int story = drawn( );
+			const int story = drawn_after_fade( events, registry, state, attempt );
 			hud.set_preview( true );
-			const int preview = drawn( );
+			const int preview = drawn_after_fade( events, registry, state, attempt );
 			hud.set_preview( false );
-			const int after        = drawn( );
+			const int after        = drawn_after_fade( events, registry, state, attempt );
 			state.m_challenge_mode = true;
-			const int challenge    = drawn( );
+			const int challenge    = drawn_after_fade( events, registry, state, attempt );
 
 			// a fullgame map in Run mode, and back to practice there.
 			state.m_challenge_mode = false;
 			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
-			const int run = drawn( );
+			const int run = drawn_after_fade( events, registry, state, attempt );
 			events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
-			const int  again = drawn( );
+			const int  again = drawn_after_fade( events, registry, state, attempt );
 			const bool kept  = registry.placement( 0, hud::layout_id_t::practice ).m_visible;
 			hud.remove( );
 
@@ -600,11 +616,73 @@ namespace p2sr::tests {
 			return story == 0 && preview == 2 && after == 0 && challenge == 2 && run == 0 && again == 0 && kept;
 		}
 
-		// a config from when the HUD had one layout: what the player changed
-		// moves into every layout, except an element stays hidden in a layout
-		// it is wrong for; an old default is no change; the old settings
-		// go back to their defaults and the layouts are written to
-		// hud_layouts.json, so it moves once.
+		// is this element so placed in that layout?
+		bool placed_at( const hud::HudRegistry& registry, const char* id, hud::layout_id_t layout, bool visible,
+		                hud::anchor_t anchor, float x, float y ) {
+			const std::size_t index = element_index( registry, id );
+			if( index >= registry.count( ) )
+				return false;
+
+			const hud::placement_t place = registry.placement( index, layout );
+
+			return place.m_visible == visible && place.m_layout.m_anchor == anchor &&
+			       near( place.m_layout.m_x, x, 0.0001f ) && near( place.m_layout.m_y, y, 0.0001f );
+		}
+
+		// one start on the old config: every layout has what the player changed, and the old settings are gone.
+		bool single_layout_moved( const TempFolder& folder, bool first ) {
+			using hud::layout_id_t;
+			Config             config;
+			Events             events;
+			Ui                 ui;
+			hud::Hud           hud;
+			fullgame::Timer    timer;
+			hud::hud_sources_t sources{ };
+			sources.m_ui        = &ui;
+			sources.m_config    = &config;
+			sources.m_events    = &events;
+			sources.m_user_data = folder.path( );
+			fullgame::FullgameHud fullgame_hud;
+
+			if( !config.load( folder.path( ) ) || !hud.install( sources ) ||
+			    !timer.install( { &events, nullptr, &config, nullptr } ) ||
+			    !fullgame_hud.install( ui, events, hud.registry( ), timer ) )
+				return false;
+
+			const hud::HudRegistry& registry = hud.registry( );
+			bool                    ok       = true;
+
+			for( std::size_t index = 0; index < hud::layout_count; ++index ) {
+				const auto layout  = static_cast< layout_id_t >( index );
+				const bool chamber = layout != layout_id_t::fullgame;
+				ok = ok && placed_at( registry, "status", layout, true, hud::anchor_t::top_right, -0.025f, 0.044f ) &&
+				     placed_at( registry, "speed", layout, true, hud::anchor_t::bottom, 0.0f, -0.044f ) &&
+				     placed_at( registry, "inputs", layout, false, hud::anchor_t::bottom_left, 0.025f, -0.044f ) &&
+				     placed_at( registry, "attempt", layout, chamber, hud::anchor_t::top_left, 0.5f, 0.5f ) &&
+				     placed_at( registry, "timer", layout, chamber, hud::anchor_t::top_left, 0.3f, 0.044f ) &&
+				     placed_at( registry, "fullgame", layout, !chamber, hud::anchor_t::top_left, 0.1f, 0.3f );
+			}
+
+			// the first start reset them; the second doesn't register them.
+			const bool reset = first ? near( config.decimal( config.find( "hud_timer_x" ) ), 0.025f ) &&
+			                               !config.toggle( config.find( "hud_inputs_visible" ) ) &&
+			                               std::strcmp( config.text( config.find( "hud_attempt_anchor" ) ),
+			                                            "bottom_right" ) == 0
+			                         : config.find( "hud_timer_x" ) == invalid_setting &&
+			                               config.find( "hud.cm.timer" ) == invalid_setting;
+
+			if( first && !config.save( ) )
+				return false;
+
+			fullgame_hud.remove( );
+			timer.remove( );
+			hud.remove( );
+
+			return ok && reset;
+		}
+
+		// a one-layout config moves once: what the player changed goes into every layout it is right for,
+		// and the old settings go back to their defaults.
 		bool test_single_layout_migration( ) {
 			using hud::layout_id_t;
 			TempFolder folder{ "hud_single_layout" };
@@ -613,77 +691,19 @@ namespace p2sr::tests {
 			            "0.044\nhud_attempt_anchor = top_left\n"
 			            "hud_attempt_x = 0.5\nhud_attempt_y = 0.5\nhud_attempt_visible = 1\nhud_speed_visible = "
 			            "1\nhud_inputs_visible = 0\nhud_timer_x = 0.3\nhud_fullgame_x = 0.1\nhud_fullgame_y = 0.3\n" );
-			const auto check = [ & ]( bool first ) {
-				Config             config;
-				Events             events;
-				Ui                 ui;
-				hud::Hud           hud;
-				fullgame::Timer    timer;
-				hud::hud_sources_t sources{ };
-				sources.m_ui        = &ui;
-				sources.m_config    = &config;
-				sources.m_events    = &events;
-				sources.m_user_data = folder.path( );
-				fullgame::FullgameHud fullgame_hud;
-
-				if( !config.load( folder.path( ) ) || !hud.install( sources ) ||
-				    !timer.install( { &events, nullptr, &config, nullptr } ) ||
-				    !fullgame_hud.install( ui, events, hud.registry( ), timer ) )
-					return false;
-
-				const hud::HudRegistry& registry = hud.registry( );
-				const auto at = [ & ]( const char* id, layout_id_t layout, bool visible, hud::anchor_t anchor, float x,
-				                       float y ) {
-					for( std::size_t index = 0; index < registry.count( ); ++index ) {
-						if( registry.element( index )->m_id == id ) {
-							const hud::placement_t place = registry.placement( index, layout );
-							return place.m_visible == visible && place.m_layout.m_anchor == anchor &&
-							       near( place.m_layout.m_x, x, 0.0001f ) && near( place.m_layout.m_y, y, 0.0001f );
-						}
-					}
-
-					return false;
-				};
-
-				bool ok = true;
-
-				for( std::size_t index = 0; index < hud::layout_count; ++index ) {
-					const auto layout  = static_cast< layout_id_t >( index );
-					const bool chamber = layout != layout_id_t::fullgame;
-					ok = ok && at( "status", layout, true, hud::anchor_t::top_right, -0.025f, 0.044f ) &&
-					     at( "speed", layout, true, hud::anchor_t::bottom, 0.0f, -0.044f ) &&
-					     at( "inputs", layout, false, hud::anchor_t::bottom_left, 0.025f, -0.044f ) &&
-					     at( "attempt", layout, chamber, hud::anchor_t::top_left, 0.5f, 0.5f ) &&
-					     at( "timer", layout, chamber, hud::anchor_t::top_left, 0.3f, 0.044f ) &&
-					     at( "fullgame", layout, !chamber, hud::anchor_t::top_left, 0.1f, 0.3f );
-				}
-
-				// the first start reset them; the second doesn't register them.
-				const bool reset = first ? near( config.decimal( config.find( "hud_timer_x" ) ), 0.025f ) &&
-				                               !config.toggle( config.find( "hud_inputs_visible" ) ) &&
-				                               std::strcmp( config.text( config.find( "hud_attempt_anchor" ) ),
-				                                            "bottom_right" ) == 0
-				                         : config.find( "hud_timer_x" ) == invalid_setting &&
-				                               config.find( "hud.cm.timer" ) == invalid_setting;
-
-				if( first && !config.save( ) )
-					return false;
-
-				fullgame_hud.remove( );
-				timer.remove( );
-				hud.remove( );
-
-				return ok && reset;
-			};
-
 			// the second time, from the saved layouts alone.
-			return check( true ) && check( false );
+			return single_layout_moved( folder, true ) && single_layout_moved( folder, false );
 		}
 
 		// snapping to the screen's edges, centre and safe margin and to other
 		// boxes, the guides for each, Alt (distance 0), and clamping.
 		bool test_snap( ) {
-			using namespace hud;
+			using hud::box_t;
+			using hud::clamp_box;
+			using hud::guide_source_t;
+			using hud::hit_box;
+			using hud::snap_box;
+			using hud::snap_t;
 			const float width = 1600.0f, height = 900.0f, margin = 40.0f, distance = 8.0f;
 
 			// 5 px from the left edge: snaps onto it, with a vertical guide at 0.
@@ -740,10 +760,8 @@ namespace p2sr::tests {
 			return edge && centre && safety && element && stays && free && clamped && hits;
 		}
 
-		// the registry's placements: one per layout and element, holding the
-		// anchor and offsets; set_layout, set_visible and reset change the
-		// selected layout only; a mod's element (added the way the mod loader
-		// does) gets the same.
+		// the registry keeps one placement per layout and element; set and reset change the selected layout
+		// only, for a mod's element too.
 		bool test_registry_layout( ) {
 			using hud::layout_id_t;
 			Ui               ui;
@@ -794,10 +812,8 @@ namespace p2sr::tests {
 			return fresh && set && refuse && hidden && other && reset && kept;
 		}
 
-		// sizes as the UI would measure them on a 1600x900 screen.
-		// the speed element 320x100 and every other 240x100, scaled by the
-		// size option the registry last applied, as the UI measures them;
-		// or by m_held while it is set, as before the UI measured a new size.
+		// the UI's measuring on a 1600x900 screen: speed is 320x100, the others 240x100, at the applied size,
+		// or at m_held while it is set, as before the UI measured a new one.
 		struct measured_t {
 			std::uint32_t           m_calls{ };
 			const hud::HudRegistry* m_registry{ };
@@ -859,40 +875,14 @@ namespace p2sr::tests {
 
 			bool start( ) {
 				hud::hud_sources_t sources{ };
-				sources.m_ui         = &m_ui;
-				sources.m_config     = &m_config;
-				sources.m_events     = &m_events;
-				sources.m_connection = []( void* context ) {
-					auto* rig = static_cast< editor_rig_t* >( context );
-					++rig->m_connection_reads;
-
-					return rig->m_connection;
-				};
-
-				sources.m_connection_context = this;
-				sources.m_latency            = []( void* context, bool delay, bool render, latency_reading_t* out,
-                                        std::size_t max ) -> std::size_t {
-                    auto* rig = static_cast< editor_rig_t* >( context );
-                    ++rig->m_latency_calls;
-                    rig->m_latency_delay  = delay;
-                    rig->m_latency_render = render;
-
-                    if( !delay || max == 0 )
-                        return 0;
-                    out[ 0 ] = { 16.0f, latency_kind_t::to_screen };
-
-                    return 1;
-				};
-
-				sources.m_latency_context = this;
-				sources.m_view_offset     = []( void* context, vector_t& offset ) {
-                    auto* rig = static_cast< editor_rig_t* >( context );
-                    ++rig->m_view_offset_reads;
-                    offset = rig->m_view_offset;
-
-                    return rig->m_view_offset_known;
-				};
-
+				sources.m_ui                  = &m_ui;
+				sources.m_config              = &m_config;
+				sources.m_events              = &m_events;
+				sources.m_connection          = &editor_rig_t::read_connection;
+				sources.m_connection_context  = this;
+				sources.m_latency             = &editor_rig_t::read_latency;
+				sources.m_latency_context     = this;
+				sources.m_view_offset         = &editor_rig_t::read_view_offset;
 				sources.m_view_offset_context = this;
 
 				if( !m_hud.install( sources ) || !m_editor.install( { &m_ui, &m_events, &m_hud, nullptr } ) )
@@ -910,14 +900,46 @@ namespace p2sr::tests {
 				       m_hud.layout( ) == hud::layout_id_t::challenge_mode;
 			}
 
+			// -- what the hud and the editor call back --
+
+			static coop_connection_t read_connection( void* context ) {
+				auto* rig = static_cast< editor_rig_t* >( context );
+				++rig->m_connection_reads;
+
+				return rig->m_connection;
+			}
+
+			static std::size_t read_latency( void* context, bool delay, bool render, latency_reading_t* out,
+			                                 std::size_t max ) {
+				auto* rig = static_cast< editor_rig_t* >( context );
+				++rig->m_latency_calls;
+				rig->m_latency_delay  = delay;
+				rig->m_latency_render = render;
+
+				if( !delay || max == 0 )
+					return 0;
+
+				out[ 0 ] = { 16.0f, latency_kind_t::to_screen };
+
+				return 1;
+			}
+
+			static bool read_view_offset( void* context, vector_t& offset ) {
+				auto* rig = static_cast< editor_rig_t* >( context );
+				++rig->m_view_offset_reads;
+				offset = rig->m_view_offset;
+
+				return rig->m_view_offset_known;
+			}
+
+			static void closed( void* context, bool saved ) {
+				auto* rig = static_cast< editor_rig_t* >( context );
+				++rig->m_closed;
+				rig->m_saved = saved;
+			}
+
 			bool open( ) {
-				return m_editor.open(
-				    []( void* context, bool saved ) {
-					    auto* rig = static_cast< editor_rig_t* >( context );
-					    ++rig->m_closed;
-					    rig->m_saved = saved;
-				    },
-				    this );
+				return m_editor.open( &editor_rig_t::closed, this );
 			}
 
 			void frame( ) {
@@ -925,12 +947,7 @@ namespace p2sr::tests {
 			}
 
 			std::size_t find( const char* id ) {
-				for( std::size_t index = 0; index < m_hud.registry( ).count( ); ++index ) {
-					if( m_hud.registry( ).element( index )->m_id == id )
-						return index;
-				}
-
-				return static_cast< std::size_t >( -1 );
+				return element_index( m_hud.registry( ), id );
 			}
 
 			// an element's frame by its index in the registry; empty for none.
@@ -968,6 +985,12 @@ namespace p2sr::tests {
 		bool on_screen( const hud::box_t& box ) {
 			return box.m_x >= -0.01f && box.m_y >= -0.01f && box.m_x + box.m_width <= 1600.01f &&
 			       box.m_y + box.m_height <= 900.01f;
+		}
+
+		// count frames of the rig's level, each seconds long.
+		void run_frames( editor_rig_t& rig, int count, float seconds = 0.016f ) {
+			for( int frame = 0; frame < count; ++frame )
+				rig.m_events.dispatch( frame_event_t{ 0, seconds, &rig.m_state } );
 		}
 
 		// the editor costs nothing closed: frames never reach it; open, it
@@ -1132,11 +1155,71 @@ namespace p2sr::tests {
 			return listed && unselected && aligned && reset && moved && cancelled && all;
 		}
 
-		// the editor opens on the layout in use and edits another one picked
-		// on its bar, which the HUD shows meanwhile (fading over); moving,
-		// showing and resetting there leave the layout in use alone. Done
-		// keeps it and the HUD goes back to the layout in use; Cancel puts
-		// every layout back.
+		// Apply and Add for all layouts carry the edited layout to the others.
+		bool all_layouts_applied( editor_rig_t& rig, std::size_t chip, std::size_t timer ) {
+			using hud::layout_id_t;
+			hud::HudRegistry& registry = rig.m_hud.registry( );
+			hud::HudEditor&   editor   = rig.m_editor;
+
+			// Apply to all layouts: the fullgame setup of one element becomes
+			// the place and options of the other two.
+			editor.select( chip );
+			registry.set_layout( chip, { hud::anchor_t::bottom_left, -0.2f, -0.2f } );
+			const bool applied = editor.apply_all( ) &&
+			                     hud::same_placement( registry.placement( chip, layout_id_t::challenge_mode ),
+			                                          registry.placement( chip, layout_id_t::fullgame ) ) &&
+			                     hud::same_placement( registry.placement( chip, layout_id_t::practice ),
+			                                          registry.placement( chip, layout_id_t::fullgame ) );
+
+			// Add for all layouts: the hidden timer is shown in every one, from
+			// the edited layout's place.
+			const bool shown_all = editor.set_shown_all( timer, true ) &&
+			                       registry.placement( timer, layout_id_t::challenge_mode ).m_visible &&
+			                       registry.placement( timer, layout_id_t::fullgame ).m_visible &&
+			                       registry.placement( timer, layout_id_t::practice ).m_visible &&
+			                       hud::same_placement( registry.placement( timer, layout_id_t::practice ),
+			                                            registry.placement( timer, layout_id_t::fullgame ) );
+
+			if( !( applied && shown_all ) )
+				std::printf( "  applied=%d shown_all=%d\n", applied, shown_all );
+
+			return applied && shown_all;
+		}
+
+		// Done keeps a change made in another layout; Cancel puts every layout back.
+		bool done_keeps_cancel_restores( editor_rig_t& rig, std::size_t chip ) {
+			using hud::layout_id_t;
+			hud::HudRegistry& registry = rig.m_hud.registry( );
+			hud::HudEditor&   editor   = rig.m_editor;
+
+			// a change kept with Done; the HUD shows the CM layout again.
+			editor.select( static_cast< std::int32_t >( chip ) );
+			editor.key( ui_key::right, true );
+			editor.done( );
+			const bool done = !editor.showing( ) && registry.selected( ) == layout_id_t::challenge_mode &&
+			                  !registry.switching( ) &&
+			                  !near( registry.placement( chip, layout_id_t::fullgame ).m_layout.m_x, 0.4f, 0.0001f );
+
+			// Cancel after editing the practice layout: every layout as it was.
+			const hud::placement_t before = registry.placement( chip, layout_id_t::practice );
+			const bool             again  = rig.open( ) && editor.layout( ) == layout_id_t::challenge_mode;
+			editor.pick_layout( layout_id_t::practice );
+			editor.select( static_cast< std::int32_t >( chip ) );
+			editor.remove_selected( );
+			const bool changed = !registry.placement( chip, layout_id_t::practice ).m_visible;
+			editor.cancel( );
+			const bool cancelled = again && changed &&
+			                       hud::same_placement( registry.placement( chip, layout_id_t::practice ), before ) &&
+			                       registry.selected( ) == layout_id_t::challenge_mode;
+
+			if( !( done && cancelled ) )
+				std::printf( "  done=%d cancelled=%d\n", done, cancelled );
+
+			return done && cancelled;
+		}
+
+		// the editor can edit another layout than the one in use, which the HUD shows meanwhile and the one
+		// in use keeps. Done keeps the changes; Cancel puts every layout back.
 		bool test_editor_layouts( ) {
 			using hud::layout_id_t;
 			editor_rig_t rig;
@@ -1188,89 +1271,19 @@ namespace p2sr::tests {
 			                   registry.placement( chip, layout_id_t::challenge_mode ).m_layout.m_anchor ==
 			                       hud::anchor_t::bottom_right;
 
-			// Apply to all layouts: the fullgame setup of one element becomes
-			// the place and options of the other two.
-			editor.select( chip );
-			registry.set_layout( chip, { hud::anchor_t::bottom_left, -0.2f, -0.2f } );
-			const bool applied = editor.apply_all( ) &&
-			                     hud::same_placement( registry.placement( chip, layout_id_t::challenge_mode ),
-			                                          registry.placement( chip, layout_id_t::fullgame ) ) &&
-			                     hud::same_placement( registry.placement( chip, layout_id_t::practice ),
-			                                          registry.placement( chip, layout_id_t::fullgame ) );
+			const bool all = all_layouts_applied( rig, chip, timer );
 
-			// Add for all layouts: the hidden timer is shown in every one, from
-			// the edited layout's place.
-			const bool shown_all = editor.set_shown_all( timer, true ) &&
-			                       registry.placement( timer, layout_id_t::challenge_mode ).m_visible &&
-			                       registry.placement( timer, layout_id_t::fullgame ).m_visible &&
-			                       registry.placement( timer, layout_id_t::practice ).m_visible &&
-			                       hud::same_placement( registry.placement( timer, layout_id_t::practice ),
-			                                            registry.placement( timer, layout_id_t::fullgame ) );
+			const bool closed = done_keeps_cancel_restores( rig, chip );
 
-			// a change kept with Done; the HUD shows the CM layout again.
-			editor.select( static_cast< std::int32_t >( chip ) );
-			editor.key( ui_key::right, true );
-			editor.done( );
-			const bool done = !editor.showing( ) && registry.selected( ) == layout_id_t::challenge_mode &&
-			                  !registry.switching( ) &&
-			                  !near( registry.placement( chip, layout_id_t::fullgame ).m_layout.m_x, 0.4f, 0.0001f );
-
-			// Cancel after editing the practice layout: every layout as it was.
-			const hud::placement_t before = registry.placement( chip, layout_id_t::practice );
-			const bool             again  = rig.open( ) && editor.layout( ) == layout_id_t::challenge_mode;
-			editor.pick_layout( layout_id_t::practice );
-			editor.select( static_cast< std::int32_t >( chip ) );
-			editor.remove_selected( );
-			const bool changed = !registry.placement( chip, layout_id_t::practice ).m_visible;
-			editor.cancel( );
-			const bool cancelled = again && changed &&
-			                       hud::same_placement( registry.placement( chip, layout_id_t::practice ), before ) &&
-			                       registry.selected( ) == layout_id_t::challenge_mode;
-
-			return opened && picked && faded && edited && reset && applied && shown_all && done && cancelled;
+			return opened && picked && faded && edited && reset && all && closed;
 		}
 
-		// Edit all layouts and Copy to all layouts: with all layouts on,
-		// adding, moving, restyling, removing and resetting an element land
-		// in every layout; a move or an option touches only that elsewhere,
-		// so another layout's visibility and other options stay, and a
-		// practice-only element stays hidden outside practice. Copy to all
-		// makes the other layouts the edited one exactly; Cancel puts every
-		// layout back, and the editor opens with this layout only again.
-		bool test_editor_all_layouts( ) {
+		// with all layouts on, each edit lands in every layout.
+		bool edits_reach_every_layout( editor_rig_t& rig, std::size_t chip, std::size_t timer,
+		                               std::size_t practice_only, const hud::placement_t& cm_before ) {
 			using hud::layout_id_t;
-			editor_rig_t rig;
-
-			if( !rig.start( ) )
-				return false;
-
-			hud::HudRegistry& registry      = rig.m_hud.registry( );
-			hud::HudEditor&   editor        = rig.m_editor;
-			const std::size_t chip          = rig.find( "hud_value_chip" );
-			const std::size_t timer         = rig.find( "timer" );
-			std::size_t       practice_only = registry.count( );
-
-			for( std::size_t index = 0; index < registry.count( ); ++index ) {
-				if( registry.element( index )->m_practice_only )
-					practice_only = index;
-			}
-
-			if( practice_only >= registry.count( ) )
-				return false;
-
-			// the chip differs per layout: hidden in practice, another opacity in fullgame.
-			registry.set_placement( chip, layout_id_t::practice,
-			                        { { hud::anchor_t::bottom_left, 0.1f, -0.1f }, false } );
-			hud::option_values_t faint   = registry.values( chip, layout_id_t::fullgame );
-			faint[ hud::option_opacity ] = 40;
-			registry.set_values( chip, layout_id_t::fullgame, faint );
-			const hud::placement_t cm_before = registry.placement( chip, layout_id_t::challenge_mode );
-
-			if( !rig.open( ) )
-				return false;
-
-			const bool off_at_open = !editor.all_layouts( );
-			editor.set_all_layouts( true );
+			hud::HudRegistry& registry = rig.m_hud.registry( );
+			hud::HudEditor&   editor   = rig.m_editor;
 
 			// added in every layout, from the edited one's place.
 			const bool added = editor.set_shown( timer, true ) &&
@@ -1312,6 +1325,20 @@ namespace p2sr::tests {
 			                     !registry.placement( timer, layout_id_t::fullgame ).m_visible &&
 			                     !registry.placement( timer, layout_id_t::practice ).m_visible;
 
+			if( !( added && moved && restyled && held && removed ) )
+				std::printf( "  added=%d moved=%d restyled=%d held=%d removed=%d\n", added, moved, restyled, held,
+				             removed );
+
+			return added && moved && restyled && held && removed;
+		}
+
+		// Reset all layouts, this layout only, Copy to all, then Cancel.
+		bool reset_copy_cancel( editor_rig_t& rig, std::size_t chip, std::size_t practice_only,
+		                        const hud::placement_t& cm_before ) {
+			using hud::layout_id_t;
+			hud::HudRegistry& registry = rig.m_hud.registry( );
+			hud::HudEditor&   editor   = rig.m_editor;
+
 			// Reset all layouts: the chip back to its defaults in every one.
 			editor.reset_all( );
 			const bool reset =
@@ -1351,25 +1378,64 @@ namespace p2sr::tests {
 			                                            cm_before ) &&
 			                       !registry.placement( chip, layout_id_t::practice ).m_visible &&
 			                       registry.values( chip, layout_id_t::fullgame )[ hud::option_opacity ] == 40;
+
+			if( !( reset && alone && same && cancelled ) )
+				std::printf( "  reset=%d alone=%d same=%d cancelled=%d\n", reset, alone, same, cancelled );
+
+			return reset && alone && same && cancelled;
+		}
+
+		// with all layouts on, an edit lands in every layout but touches only what it changed, and a
+		// practice-only element stays hidden outside practice. Copy to all copies exactly; Cancel undoes all.
+		bool test_editor_all_layouts( ) {
+			using hud::layout_id_t;
+			editor_rig_t rig;
+
+			if( !rig.start( ) )
+				return false;
+
+			hud::HudRegistry& registry      = rig.m_hud.registry( );
+			hud::HudEditor&   editor        = rig.m_editor;
+			const std::size_t chip          = rig.find( "hud_value_chip" );
+			const std::size_t timer         = rig.find( "timer" );
+			std::size_t       practice_only = registry.count( );
+
+			for( std::size_t index = 0; index < registry.count( ); ++index ) {
+				if( registry.element( index )->m_practice_only )
+					practice_only = index;
+			}
+
+			if( practice_only >= registry.count( ) )
+				return false;
+
+			// the chip differs per layout: hidden in practice, another opacity in fullgame.
+			registry.set_placement( chip, layout_id_t::practice,
+			                        { { hud::anchor_t::bottom_left, 0.1f, -0.1f }, false } );
+			hud::option_values_t faint   = registry.values( chip, layout_id_t::fullgame );
+			faint[ hud::option_opacity ] = 40;
+			registry.set_values( chip, layout_id_t::fullgame, faint );
+			const hud::placement_t cm_before = registry.placement( chip, layout_id_t::challenge_mode );
+
+			if( !rig.open( ) )
+				return false;
+
+			const bool off_at_open = !editor.all_layouts( );
+			editor.set_all_layouts( true );
+
+			const bool edits    = edits_reach_every_layout( rig, chip, timer, practice_only, cm_before );
+			const bool rest     = reset_copy_cancel( rig, chip, practice_only, cm_before );
 			const bool reopened = rig.open( ) && !editor.all_layouts( );
 
-			if( !( off_at_open && added && moved && restyled && held && removed && reset && alone && same &&
-			       cancelled && reopened ) )
-				std::printf( "off=%d added=%d moved=%d restyled=%d held=%d removed=%d reset=%d alone=%d same=%d "
-				             "cancelled=%d reopened=%d\n",
-				             off_at_open, added, moved, restyled, held, removed, reset, alone, same, cancelled,
-				             reopened );
+			if( !( off_at_open && edits && rest && reopened ) )
+				std::printf( "  off=%d edits=%d rest=%d reopened=%d\n", off_at_open, edits, rest, reopened );
 
 			editor.cancel( );
 
-			return off_at_open && added && moved && restyled && held && removed && reset && alone && same &&
-			       cancelled && reopened;
+			return off_at_open && edits && rest && reopened;
 		}
 
-		// the picker's list: groups the client's first and then the
-		// mods' by name, each by label, under headings that count the
-		// elements on; a window of rows that scrolls and stays inside the
-		// list; a search on the label or the group's name, ignoring case.
+		// the picker lists the client's group, then the mods' by name, under headings that count what is on;
+		// its window of rows scrolls inside the list, and a search ignores case.
 		bool test_picker_list( ) {
 			std::vector< hud::picker_entry_t > entries;
 			const char* const                  mods[]{ "Zeta tools", "alpha hud", "Mid mod" };
@@ -1435,22 +1501,8 @@ namespace p2sr::tests {
 			return grouped && second && end && top && on && matches && group && none && all;
 		}
 
-		// the editor with 120 mods' elements: only the shown ones get a
-		// frame; the picker lists every element, finds one, turns it on (a
-		// frame, selected, saved in the edited layout only) and off again
-		// with Remove; while it is open the selected element keeps its options
-		// and its keys, the search takes the keys only while it has the
-		// focus, and Escape closes the picker, not the editor.
-		bool test_editor_picker( ) {
-			using hud::layout_id_t;
-			editor_rig_t rig;
-
-			if( !rig.start( ) )
-				return false;
-
-			hud::HudRegistry& registry = rig.m_hud.registry( );
-			hud::HudEditor&   editor   = rig.m_editor;
-
+		// 120 elements of two mods, the first three of them shown.
+		bool add_fake_elements( hud::HudRegistry& registry ) {
 			for( std::size_t index = 0; index < 120; ++index ) {
 				hud::hud_element_t element{ "fake_" + std::to_string( index ),
 				                            "/mods/fake/element.rml",
@@ -1463,6 +1515,91 @@ namespace p2sr::tests {
 				if( !registry.add( element ) )
 					return false;
 			}
+
+			return true;
+		}
+
+		// the picker open: the selected element keeps its keys, the search takes them, Escape closes.
+		bool picker_keys_ok( editor_rig_t& rig, std::size_t fake ) {
+			hud::HudRegistry& registry = rig.m_hud.registry( );
+			hud::HudEditor&   editor   = rig.m_editor;
+
+			// with the picker open the selected element still nudges and takes its options.
+			const hud::layout_t before = registry.layout( fake );
+			editor.key( ui_key::right, false );
+			const bool nudged = editor.picker_open( ) &&
+			                    !hud::same_placement( { registry.layout( fake ), true }, { before, true } ) &&
+			                    editor.options_shown( );
+			const std::int32_t opacity = registry.values( fake )[ hud::option_opacity ];
+			editor.step_option( hud::option_opacity, -1.0 );
+			const bool edited = editor.picker_open( ) && registry.values( fake )[ hud::option_opacity ] != opacity;
+
+			// while the search has the focus the keys are its own: no nudge, no hiding the bar, no removing.
+			editor.searching( true );
+			const hud::layout_t place = registry.layout( fake );
+			editor.key( ui_key::right, true );
+			editor.key( ui_key::a + ( 'h' - 'a' ), false );
+			editor.key( ui_key::del, false );
+			const bool typed = hud::same_placement( { registry.layout( fake ), true }, { place, true } ) &&
+			                   !editor.bar_hidden( ) && registry.visible( fake ) && editor.showing( );
+
+			// Escape closes the picker first, with the search focused or not, then the editor would go.
+			editor.key( ui_key::escape, false );
+			const bool closed = !editor.picker_open( ) && editor.showing( ) && editor.options_shown( );
+			editor.open_picker( );
+			editor.key( ui_key::escape, false );
+			const bool closed_again = !editor.picker_open( ) && editor.showing( );
+
+			if( !( nudged && edited && typed && closed && closed_again ) )
+				std::printf( "  nudged=%d edited=%d typed=%d closed=%d closed_again=%d\n", nudged, edited, typed,
+				             closed, closed_again );
+
+			return nudged && edited && typed && closed && closed_again;
+		}
+
+		// Remove turns it off in the picker, and another layout lists its own elements.
+		bool picker_removes( editor_rig_t& rig, std::size_t fake ) {
+			using hud::layout_id_t;
+			hud::HudRegistry& registry = rig.m_hud.registry( );
+			hud::HudEditor&   editor   = rig.m_editor;
+
+			const hud::ElementPicker& picker = editor.picker( );
+
+			// Remove: hidden again, its frame fading out, off in the picker.
+			editor.remove_selected( );
+			editor.open_picker( );
+			editor.search( "fake 50" );
+			const bool removed = !registry.visible( fake ) && editor.selected( ) == -1 &&
+			                     !editor.item( fake )->m_shown && !picker.rows( )[ 1 ].m_on &&
+			                     std::strncmp( stored_text( rig.m_hud.registry( ), "cm", "fake_50" ).c_str( ), "0 ",
+			                                   2 ) == 0;
+
+			// another layout: the picker shows its elements.
+			editor.pick_layout( layout_id_t::fullgame );
+			editor.search( "" );
+			const bool other = picker.on_count( ) == rig.shown_count( ) && !registry.visible( rig.find( "timer" ) );
+			editor.done( );
+
+			if( !( removed && other ) )
+				std::printf( "  removed=%d other=%d\n", removed, other );
+
+			return removed && other;
+		}
+
+		// the editor with many mods' elements: only shown ones get a frame, the picker finds, adds and
+		// removes them, and its search takes the keys only while it has the focus.
+		bool test_editor_picker( ) {
+			using hud::layout_id_t;
+			editor_rig_t rig;
+
+			if( !rig.start( ) )
+				return false;
+
+			hud::HudRegistry& registry = rig.m_hud.registry( );
+			hud::HudEditor&   editor   = rig.m_editor;
+
+			if( !add_fake_elements( registry ) )
+				return false;
 
 			if( !rig.open( ) )
 				return false;
@@ -1497,63 +1634,20 @@ namespace p2sr::tests {
 			rig.frame( );
 			const bool measured = editor.item( fake )->m_measured;
 
-			// with the picker open the selected element still nudges and takes its options.
-			const hud::layout_t before = registry.layout( fake );
-			editor.key( ui_key::right, false );
-			const bool nudged = editor.picker_open( ) &&
-			                    !hud::same_placement( { registry.layout( fake ), true }, { before, true } ) &&
-			                    editor.options_shown( );
-			const std::int32_t opacity = registry.values( fake )[ hud::option_opacity ];
-			editor.step_option( hud::option_opacity, -1.0 );
-			const bool edited = editor.picker_open( ) && registry.values( fake )[ hud::option_opacity ] != opacity;
+			const bool keys = picker_keys_ok( rig, fake );
 
-			// while the search has the focus the keys are its own: no nudge, no hiding the bar, no removing.
-			editor.searching( true );
-			const hud::layout_t place = registry.layout( fake );
-			editor.key( ui_key::right, true );
-			editor.key( ui_key::a + ( 'h' - 'a' ), false );
-			editor.key( ui_key::del, false );
-			const bool typed = hud::same_placement( { registry.layout( fake ), true }, { place, true } ) &&
-			                   !editor.bar_hidden( ) && registry.visible( fake ) && editor.showing( );
+			const bool removes = picker_removes( rig, fake );
 
-			// Escape closes the picker first, with the search focused or not, then the editor would go.
-			editor.key( ui_key::escape, false );
-			const bool closed = !editor.picker_open( ) && editor.showing( ) && editor.options_shown( );
-			editor.open_picker( );
-			editor.key( ui_key::escape, false );
-			const bool closed_again = !editor.picker_open( ) && editor.showing( );
-
-			// Remove: hidden again, its frame fading out, off in the picker.
-			editor.remove_selected( );
-			editor.open_picker( );
-			editor.search( "fake 50" );
-			const bool removed = !registry.visible( fake ) && editor.selected( ) == -1 &&
-			                     !editor.item( fake )->m_shown && !picker.rows( )[ 1 ].m_on &&
-			                     std::strncmp( stored_text( rig.m_hud.registry( ), "cm", "fake_50" ).c_str( ), "0 ",
-			                                   2 ) == 0;
-
-			// another layout: the picker shows its elements.
-			editor.pick_layout( layout_id_t::fullgame );
-			editor.search( "" );
-			const bool other = picker.on_count( ) == rig.shown_count( ) && !registry.visible( rig.find( "timer" ) );
-			editor.done( );
-
-			const bool ok = framed && listed && found && added && measured && nudged && edited && typed && closed &&
-			                closed_again && removed && other;
+			const bool ok = framed && listed && found && added && measured && keys && removes;
 			if( !ok )
-				std::printf( "  framed=%d listed=%d found=%d added=%d measured=%d nudged=%d edited=%d typed=%d "
-				             "closed=%d closed_again=%d removed=%d other=%d\n",
-				             framed, listed, found, added, measured, nudged, edited, typed, closed, closed_again,
-				             removed, other );
+				std::printf( "  framed=%d listed=%d found=%d added=%d measured=%d keys=%d removes=%d\n", framed, listed,
+				             found, added, measured, keys, removes );
 
 			return ok;
 		}
 
-		// the info bar moves to the bottom when the element reaches into its
-		// strip at the top (64 dp, scaling with the screen as the UI does;
-		// 104 on a screen narrower than 3:2, where it takes two rows); no
-		// element, or one below the strip, leaves it at the top. With nothing
-		// selected it starts on the edge the elements cover less.
+		// the info bar moves to the bottom when an element reaches into its strip at the top (64 dp, 104 on
+		// screens narrower than 3:2); with nothing selected it takes the edge the elements cover less.
 		bool test_editor_bar_rule( ) {
 			const bool top = hud::editor_bar_bottom( { 640.0f, 0.0f, 240.0f, 100.0f }, 1920.0f, 1080.0f ) &&
 			                 hud::editor_bar_bottom( { 0.0f, 60.0f, 50.0f, 50.0f }, 1920.0f, 1080.0f );
@@ -1580,10 +1674,8 @@ namespace p2sr::tests {
 			return top && below && none && scaled && wrapped && start;
 		}
 
-		// the resize handle's hit and snap_resize: the corner kept, the
-		// shape kept, the farther edge following the pointer, an edge near a
-		// target moving onto it with its guide, the scale within its range and
-		// the box on the screen; Alt (distance 0) snaps nothing.
+		// resizing keeps the corner and the shape, follows the farther edge, snaps to targets with a guide
+		// (not with Alt) and stays within the size range and the screen.
 		bool test_editor_resize_rule( ) {
 			const hud::box_t box{ 100.0f, 100.0f, 200.0f, 100.0f };
 			const bool       hit = hud::editor_handle_hit( box, 300.0f, 200.0f, 18.0f ) &&
@@ -1689,11 +1781,8 @@ namespace p2sr::tests {
 			return empty && removed && back && reset && unreset && copied && uncopied && unreset_all && fresh;
 		}
 
-		// the resize handle: a press on the selected frame's corner
-		// resizes it, its top-left corner kept; free (Alt) it follows the
-		// pointer, else its edge snaps to the screen's centre line with a
-		// guide; the size is saved on release, in whole percents, and - and +
-		// still go to the next ten.
+		// dragging the selected frame's corner resizes it from the top left, snapping unless Alt is held;
+		// the release saves whole percents, and - and + still go to the next ten.
 		bool test_editor_resize( ) {
 			editor_rig_t rig;
 
@@ -1793,11 +1882,8 @@ namespace p2sr::tests {
 			return opened && dragged && moved && dropped && top && hidden && shown && reopened;
 		}
 
-		// a coop host on the client running a chamber with its own PB (9.41,
-		// Entry 1.96, Button 5.01), its link to a guest whose PB setting says
-		// 10.00 with Entry 1.83 and Button 5.33, and the HUD showing both.
-		// partner says what the guest runs; with_link false leaves the HUD
-		// without a link, as when the coop link couldn't start.
+		// a coop host with its own PB (9.41) and a guest whose PB setting says 10.00, both on the HUD.
+		// partner is what the guest runs; with_link false is a coop link that couldn't start.
 		struct partner_rig_t {
 			TempFolder     m_folder{ "hud_partner" };
 			Events         m_events;
@@ -1949,10 +2035,8 @@ namespace p2sr::tests {
 			return none && stock.m_hud.split_count( ) == 3 && stock.m_hud.pushes( ) == alone.m_hud.pushes( );
 		}
 
-		// a watched challenge mode demo shows the challenge mode HUD
-		// even though playback doesn't report challenge mode: the time, the
-		// splits as the demo reaches them against the PB, and the finish;
-		// a seek back takes the splits back.
+		// a challenge mode demo shows that HUD although playback doesn't report the mode: time, splits
+		// against the PB and the finish, and a seek back takes the splits back.
 		bool test_watched_demo( ) {
 			partner_rig_t rig;
 
@@ -2080,10 +2164,8 @@ namespace p2sr::tests {
 			return set;
 		}
 
-		// the splits panel lists the loaded map's split triggers from the
-		// level's start, none reached; a hit marks one for this attempt; a
-		// restart clears the marks; another map shows only its own set, and a
-		// map without one shows nothing of the last.
+		// the splits panel lists the map's split triggers from the level's start; hits mark them, a restart
+		// clears the marks, and another map shows only its own.
 		bool test_route_splits( ) {
 			route_rig_t rig;
 
@@ -2160,23 +2242,24 @@ namespace p2sr::tests {
 			       !hud::split_row_shown( false, false, true ) && hud::split_row_shown( false, false, false );
 		}
 
+		// the pill for a player at those ticks against that comparison, at 60 ticks a second.
+		pill_view_t pill_for( std::int32_t ticks, std::int32_t compare, bool gold ) {
+			timer::player_pill_t pill{ "Ground Blue", ticks, compare, gold };
+			pill_view_t          out{ };
+			pill_view( pill, out, 1.0f / 60.0f );
+
+			return out;
+		}
+
+		bool pill_is( const pill_view_t& pill, bool reached, bool compared, bool gold, const char* text ) {
+			return pill.m_shown && pill.m_reached == reached && pill.m_compared == compared && pill.m_gold == gold &&
+			       std::strcmp( pill.m_text, text ) == 0;
+		}
+
 		// a pill holds only its player's delta: a dash before they
 		// get there or without their split in the comparison, never their
 		// time or the comparison's, and gold only with a delta.
 		bool test_pill_delta( ) {
-			const auto view = []( std::int32_t ticks, std::int32_t compare, bool gold ) {
-				timer::player_pill_t pill{ "Ground Blue", ticks, compare, gold };
-				pill_view_t          out{ };
-				pill_view( pill, out, 1.0f / 60.0f );
-
-				return out;
-			};
-
-			const auto is = []( const pill_view_t& pill, bool reached, bool compared, bool gold, const char* text ) {
-				return pill.m_shown && pill.m_reached == reached && pill.m_compared == compared &&
-				       pill.m_gold == gold && std::strcmp( pill.m_text, text ) == 0;
-			};
-
 			const char*          dash = "\xE2\x80\x94";
 			timer::player_pill_t none{ };
 			none.m_ticks   = no_time;
@@ -2184,18 +2267,14 @@ namespace p2sr::tests {
 			pill_view_t absent{ };
 			pill_view( none, absent );
 
-			return is( view( no_time, 120, false ), false, true, false, dash ) &&
-			       is( view( 130, no_time, true ), true, false, false, dash ) &&
-			       is( view( 110, 120, true ), true, true, true, "-0.17" ) &&
-			       is( view( 130, 120, false ), true, true, false, "+0.16" ) && !absent.m_shown;
+			return pill_is( pill_for( no_time, 120, false ), false, true, false, dash ) &&
+			       pill_is( pill_for( 130, no_time, true ), true, false, false, dash ) &&
+			       pill_is( pill_for( 110, 120, true ), true, true, true, "-0.17" ) &&
+			       pill_is( pill_for( 130, 120, false ), true, true, false, "+0.16" ) && !absent.m_shown;
 		}
 
-		// a coop run against a PB that never reached Button Stick or End
-		// Trigger: their rows are hidden until a player of this
-		// attempt reaches one; a row ahead shows the PB's time there as the
-		// target in the time column, with no delta; a reached row's delta is
-		// when both players got there against the PB's both, and each pill
-		// that player's own delta.
+		// a coop run past where its PB reached: those rows hide until a player gets there; a row ahead shows
+		// the PB's time as the target, a reached one the team's delta and each player's own.
 		bool test_coop_rows_compared( ) {
 			TempFolder folder{ "hud_coop_rows" };
 			Store      store;
@@ -2262,25 +2341,8 @@ namespace p2sr::tests {
 			return passed;
 		}
 
-		// a coop guest's HUD: no server in the process, so the state
-		// has no server players; the bridge fills the local player from the
-		// client's entity and its button commands (ClientButtons), and the
-		// guest's own events (cm_timer_start from its statistics, the stop
-		// from ScoreboardTempUpdate) drive the timer. a zone split, the PB
-		// comparison, speed and inputs all have to show.
-		bool test_guest_hud( ) {
-			TempFolder        folder{ "hud_guest" };
-			Events            events;
-			Store             store;
-			Ui                ui;
-			timer::Timer      timer;
-			triggers::Matcher matcher;
-			hud::Hud          hud;
-			ClientButtons     buttons;
-
-			if( !store.open( folder.path( ) ) )
-				return false;
-
+		// a finished 9.41 with its two splits, stored and read back.
+		bool record_guest_pb( Store& store, const TempFolder& folder ) {
 			attempt_t pb{ };
 			std::snprintf( pb.m_map, sizeof( pb.m_map ), "mp_coop_doors" );
 			std::snprintf( pb.m_category, sizeof( pb.m_category ), "cm" );
@@ -2293,6 +2355,11 @@ namespace p2sr::tests {
 			if( !store.open( folder.path( ) ) )
 				return false;
 
+			return true;
+		}
+
+		// a start on load and a split zone, Entry.
+		triggers::trigger_set_t guest_trigger_set( ) {
 			triggers::trigger_set_t set;
 			set.m_name           = "Doors";
 			set.m_maps           = { "mp_coop_doors" };
@@ -2307,6 +2374,58 @@ namespace p2sr::tests {
 			entry.m_kind = triggers::rule_kind_t::zone;
 			entry.m_zone = { { 100.0f, 0.0f, 0.0f }, { 20.0f, 20.0f, 20.0f }, 0.0f };
 			set.m_rules.push_back( entry );
+
+			return set;
+		}
+
+		// one frame at that tick, the player as EngineBridge::client_players hands it over.
+		void guest_frame( Events& events, ClientButtons& buttons, game_state_t& state, std::int32_t tick ) {
+			state.m_tick                  = tick;
+			state.m_player.m_known        = true;
+			state.m_player.m_buttons      = buttons.held( 0 );
+			state.m_player.m_buttons_seen = buttons.take_seen( 0 );
+
+			// every frame has its own number, taken from the tick.
+			events.dispatch( frame_event_t{ static_cast< std::uint64_t >( tick ), 1.0f / 60.0f, &state } );
+		}
+
+		// ScoreboardTempUpdate's finish: the guest's timer stops on it and no key stays lit.
+		bool guest_finishes( Events& events, ClientButtons& buttons, game_state_t& state, const hud::Hud& hud,
+		                     const timer::Timer& timer ) {
+			std::size_t forward{ };
+			bool        down{ };
+			parse_button_command( "+forward", forward, down );
+
+			buttons.command( 0, forward, false, "87" );
+			events.dispatch( cm_timer_stop_event_t{ 1540, 540, true } );
+
+			// past the inputs element's shortest press (100 ms).
+			for( std::int32_t tick = 1541; tick < 1551; ++tick )
+				guest_frame( events, buttons, state, tick );
+
+			return timer.state( ) == timer::timer_state_t::finished && std::strcmp( hud.time_text( ), "9.00" ) == 0 &&
+			       std::strcmp( hud.delta_text( ), "-0.41" ) == 0 && !hud.key( 0 );
+		}
+
+		// a coop guest has no server players: the HUD runs on the client's entity, its button commands and
+		// its own timer events, and still shows splits, the PB comparison, speed and inputs.
+		bool test_guest_hud( ) {
+			TempFolder        folder{ "hud_guest" };
+			Events            events;
+			Store             store;
+			Ui                ui;
+			timer::Timer      timer;
+			triggers::Matcher matcher;
+			hud::Hud          hud;
+			ClientButtons     buttons;
+
+			if( !store.open( folder.path( ) ) )
+				return false;
+
+			if( !record_guest_pb( store, folder ) )
+				return false;
+
+			const triggers::trigger_set_t set = guest_trigger_set( );
 
 			hud::hud_sources_t sources{ };
 			sources.m_ui       = &ui;
@@ -2326,23 +2445,13 @@ namespace p2sr::tests {
 			state.m_coop_role         = coop_role_t::guest;
 			state.m_server_visible    = false;
 			std::snprintf( state.m_map, sizeof( state.m_map ), "mp_coop_doors" );
-			std::uint64_t number{ };
-			std::size_t   jump{ }, forward{ };
-			bool          down{ };
+			std::size_t jump{ }, forward{ };
+			bool        down{ };
 			parse_button_command( "+jump", jump, down );
 			parse_button_command( "+forward", forward, down );
-			const auto frame = [ & ]( std::int32_t tick ) {
-				// what EngineBridge::client_players hands over each frame.
-				state.m_tick                  = tick;
-				state.m_player.m_known        = true;
-				state.m_player.m_buttons      = buttons.held( 0 );
-				state.m_player.m_buttons_seen = buttons.take_seen( 0 );
-				events.dispatch( frame_event_t{ ++number, 1.0f / 60.0f, &state } );
-			};
-
 			events.dispatch( map_loaded_event_t{ "mp_coop_doors" } );
 			events.dispatch( level_start_event_t{ "mp_coop_doors", 1000 } );
-			frame( 1000 );
+			guest_frame( events, buttons, state, 1000 );
 			const bool shown = hud.visible( ) && std::strcmp( hud.comparison_text( ), "vs PB 9.41" ) == 0;
 
 			// running at 300 forward and 400 sideways, W held, a scroll-wheel
@@ -2352,31 +2461,21 @@ namespace p2sr::tests {
 			buttons.command( 0, jump, true, "112" );
 			buttons.command( 0, jump, false, "112" );
 			events.dispatch( cm_timer_start_event_t{ 1000 } );
-			frame( 1001 );
+			guest_frame( events, buttons, state, 1001 );
 			const bool moving = hud.speed( ) == 500 && hud.key( 0 ) && hud.key( hud::Hud::key_jump ) &&
 			                    timer.state( ) == timer::timer_state_t::running;
 
 			// the networked position reaches the Entry zone at 1.92.
-			frame( 1114 );
+			guest_frame( events, buttons, state, 1114 );
 			const bool before         = std::strcmp( hud.time_text( ), "1.90" ) == 0 && timer.split_count( ) == 0;
 			state.m_player.m_position = { 100.0f, 0.0f, 5.0f };
-			frame( 1115 );
+			guest_frame( events, buttons, state, 1115 );
 			const bool split = timer.split_count( ) == 1 && hud.split_count( ) >= 1 &&
 			                   std::strcmp( hud.splits( )[ 0 ].m_name, "Entry" ) == 0 &&
 			                   std::strcmp( hud.splits( )[ 0 ].m_delta, "-0.05" ) == 0 && hud.splits( )[ 0 ].m_ahead &&
 			                   std::strcmp( hud.delta_text( ), "-0.05" ) == 0;
 
-			// ScoreboardTempUpdate's finish: the bridge's cm_timer_stop.
-			buttons.command( 0, forward, false, "87" );
-			events.dispatch( cm_timer_stop_event_t{ 1540, 540, true } );
-
-			// past the inputs element's shortest press (100 ms).
-			for( std::int32_t tick = 1541; tick < 1551; ++tick )
-				frame( tick );
-
-			const bool finished = timer.state( ) == timer::timer_state_t::finished &&
-			                      std::strcmp( hud.time_text( ), "9.00" ) == 0 &&
-			                      std::strcmp( hud.delta_text( ), "-0.41" ) == 0 && !hud.key( 0 );
+			const bool finished = guest_finishes( events, buttons, state, hud, timer );
 
 			if( !( shown && moving && before && split && finished ) )
 				std::printf(
@@ -2400,11 +2499,11 @@ namespace p2sr::tests {
             { "speed", "Speed", hud::option_type_t::number, 500, 100, 1000, 100, nullptr, 0, "u/s", nullptr },
         };
 
-		// the table: its checks, defaults (the common options first), steps
-		// within their ranges and how the editor shows each value.
-		bool test_option_table( ) {
+		// which tables are refused, and the headings over a table's groups.
+		bool option_checks_ok( ) {
 			using hud::option_t;
 			using hud::option_type_t;
+
 			const hud::option_table_t table{ sample_options, 4 };
 			const option_t            same_id[]{ sample_options[ 0 ], sample_options[ 0 ] };
 			const option_t            common_id[]{
@@ -2436,6 +2535,39 @@ namespace p2sr::tests {
 			grouped[ 1 ].m_group     = "";
 			const bool empty_heading = !hud::valid_options( grouped, 2 );
 
+			if( !( checks && headings && long_heading && empty_heading ) )
+				std::printf( "  checks=%d headings=%d long_heading=%d empty_heading=%d\n", checks, headings,
+				             long_heading, empty_heading );
+
+			return checks && headings && long_heading && empty_heading;
+		}
+
+		// how the editor shows each kind of value.
+		bool option_values_shown( ) {
+			const hud::option_table_t table{ sample_options, 4 };
+			const hud::option_t&      style = sample_options[ 2 ];
+
+			char percent[ 24 ], speed[ 24 ], choice[ 24 ], toggle[ 24 ];
+			hud::format_value( *table.at( hud::option_size ), 120, percent, sizeof( percent ) );
+			hud::format_value( sample_options[ 3 ], 500, speed, sizeof( speed ) );
+			hud::format_value( style, 1, choice, sizeof( choice ) );
+			hud::format_value( sample_options[ 0 ], 0, toggle, sizeof( toggle ) );
+			const bool shown = std::strcmp( percent, "120%" ) == 0 && std::strcmp( speed, "500 u/s" ) == 0 &&
+			                   std::strcmp( choice, "Long" ) == 0 && std::strcmp( toggle, "Off" ) == 0;
+
+			if( !shown )
+				std::printf( "  shown %s %s %s %s\n", percent, speed, choice, toggle );
+
+			return shown;
+		}
+
+		// the table: its checks, defaults (the common options first), steps
+		// within their ranges and how the editor shows each value.
+		bool test_option_table( ) {
+			using hud::option_t;
+			using hud::option_type_t;
+			const hud::option_table_t table{ sample_options, 4 };
+
 			const hud::option_values_t values   = hud::default_values( table );
 			const bool                 defaults = table.count( ) == 7 && values[ hud::option_size ] == 100 &&
 			                      values[ hud::option_opacity ] == 100 && values[ hud::option_background ] == 1 &&
@@ -2466,29 +2598,20 @@ namespace p2sr::tests {
 			                   hud::step_value( size, 100, -1 ) == 90 && hud::step_value( meter, 100, 1 ) == 200 &&
 			                   hud::step_value( meter, 100, -1 ) == 100 && hud::step_value( meter, 150, -1 ) == 100;
 
-			char percent[ 24 ], speed[ 24 ], choice[ 24 ], toggle[ 24 ];
-			hud::format_value( *table.at( hud::option_size ), 120, percent, sizeof( percent ) );
-			hud::format_value( sample_options[ 3 ], 500, speed, sizeof( speed ) );
-			hud::format_value( style, 1, choice, sizeof( choice ) );
-			hud::format_value( sample_options[ 0 ], 0, toggle, sizeof( toggle ) );
-			const bool shown = std::strcmp( percent, "120%" ) == 0 && std::strcmp( speed, "500 u/s" ) == 0 &&
-			                   std::strcmp( choice, "Long" ) == 0 && std::strcmp( toggle, "Off" ) == 0;
-
 			const bool common = hud::scale_of( values ) == 1.0f && hud::opacity_of( values ) == 1.0f &&
 			                    hud::panel_of( values );
 
-			if( !( checks && defaults && steps && sized && shown && common && headings && long_heading &&
-			       empty_heading ) )
-				std::printf( "checks=%d defaults=%d steps=%d shown=%d (%s %s %s %s) common=%d\n", checks, defaults,
-				             steps, shown, percent, speed, choice, toggle, common );
+			const bool checks = option_checks_ok( );
+			const bool shown  = option_values_shown( );
+			if( !( checks && defaults && steps && sized && shown && common ) )
+				std::printf( "  checks=%d defaults=%d steps=%d sized=%d shown=%d common=%d\n", checks, defaults, steps,
+				             sized, shown, common );
 
-			return checks && defaults && steps && sized && shown && common && headings && long_heading && empty_heading;
+			return checks && defaults && steps && sized && shown && common;
 		}
 
-		// a layout's setting: the placement, then only the options that
-		// aren't at their defaults, a choice by its id. an older setting
-		// (four words) reads as every default; a word for an unknown option
-		// or with a value the option doesn't take is skipped.
+		// a layout's setting is the placement and the options off their defaults. four words read as all
+		// defaults; an unknown option or a value it doesn't take is skipped.
 		bool test_option_setting( ) {
 			const hud::option_table_t table{ sample_options, 4 };
 			hud::option_values_t      values = hud::default_values( table );
@@ -2551,11 +2674,37 @@ namespace p2sr::tests {
 			return trimmed && window && fill;
 		}
 
-		// hud_layouts.json: a layout's name and its elements that
-		// differ from their defaults, with only the fields that differ;
-		// elements at their defaults and empty layouts are left out; it reads
-		// back the same, a mod's element not loaded is kept as it is, and a
-		// file of another version or a broken one doesn't read.
+		// another version and broken JSON are refused; wrong fields leave the defaults.
+		bool layouts_file_refusals( ) {
+			hud::stored_layouts_t layouts;
+			const bool            refused = !hud::read_layouts( "{ \"version\": 2, \"layouts\": { } }", layouts ) &&
+			                     !hud::read_layouts( "{ \"version\": 1, ", layouts ) &&
+			                     hud::read_layouts( "{ \"version\": 1, \"layouts\": { \"nowhere\": { \"name\": \"x\" "
+			                                        "}, \"cm\": { \"elements\": { \"a\": 1, \"b\": { } } } } }",
+			                                        layouts ) &&
+			                     layouts[ 0 ].m_ids.size( ) == 1 && layouts[ 0 ].m_ids[ 0 ] == "b";
+
+			// fields of the wrong type or out of range leave the defaults.
+			hud::placement_t      place{ { hud::anchor_t::top_left, 0.1f, 0.1f }, true };
+			hud::option_values_t  values = hud::default_values( { sample_options, 4 } );
+			hud::stored_layouts_t odd;
+			hud::read_layouts( "{ \"version\": 1, \"layouts\": { \"cm\": { \"elements\": { \"a\": { \"shown\": 0, "
+			                   "\"anchor\": \"nowhere\", \"x\": 3, \"y\": \"0.5\", "
+			                   "\"options\": { \"count\": 7, \"size\": true } } } } } }",
+			                   odd );
+			hud::read_fields( odd[ 0 ].m_fields[ 0 ], { sample_options, 4 }, place, values );
+			const bool loose = place.m_visible && place.m_layout.m_anchor == hud::anchor_t::top_left &&
+			                   near( place.m_layout.m_x, 0.1f ) &&
+			                   values == hud::default_values( { sample_options, 4 } );
+
+			if( !( refused && loose ) )
+				std::printf( "  refused=%d loose=%d\n", refused, loose );
+
+			return refused && loose;
+		}
+
+		// hud_layouts.json holds only what differs from the defaults and reads back the same, keeping a mod's
+		// element that isn't loaded; another version or a broken file doesn't read.
 		bool test_layouts_file( ) {
 			using hud::layout_id_t;
 			TempFolder         folder{ "hud_layouts_file" };
@@ -2607,39 +2756,65 @@ namespace p2sr::tests {
 				       text.find( "\"Practice one\"" ) != std::string::npos;
 			}
 
-			hud::stored_layouts_t layouts;
-			const bool            refused = !hud::read_layouts( "{ \"version\": 2, \"layouts\": { } }", layouts ) &&
-			                     !hud::read_layouts( "{ \"version\": 1, ", layouts ) &&
-			                     hud::read_layouts( "{ \"version\": 1, \"layouts\": { \"nowhere\": { \"name\": \"x\" "
-			                                        "}, \"cm\": { \"elements\": { \"a\": 1, \"b\": { } } } } }",
-			                                        layouts ) &&
-			                     layouts[ 0 ].m_ids.size( ) == 1 && layouts[ 0 ].m_ids[ 0 ] == "b";
+			const bool strict = layouts_file_refusals( );
 
-			// fields of the wrong type or out of range leave the defaults.
-			hud::placement_t      place{ { hud::anchor_t::top_left, 0.1f, 0.1f }, true };
-			hud::option_values_t  values = hud::default_values( { sample_options, 4 } );
-			hud::stored_layouts_t odd;
-			hud::read_layouts( "{ \"version\": 1, \"layouts\": { \"cm\": { \"elements\": { \"a\": { \"shown\": 0, "
-			                   "\"anchor\": \"nowhere\", \"x\": 3, \"y\": \"0.5\", "
-			                   "\"options\": { \"count\": 7, \"size\": true } } } } } }",
-			                   odd );
-			hud::read_fields( odd[ 0 ].m_fields[ 0 ], { sample_options, 4 }, place, values );
-			const bool loose = place.m_visible && place.m_layout.m_anchor == hud::anchor_t::top_left &&
-			                   near( place.m_layout.m_x, 0.1f ) &&
-			                   values == hud::default_values( { sample_options, 4 } );
+			if( !( written && back && kept && strict ) )
+				std::printf( "  written=%d back=%d kept=%d strict=%d\n", written, back, kept, strict );
 
-			if( !( written && back && kept && refused && loose ) )
-				std::printf( "  written=%d back=%d kept=%d refused=%d loose=%d\n", written, back, kept, refused,
-				             loose );
-
-			return written && back && kept && refused && loose;
+			return written && back && kept && strict;
 		}
 
-		// the per-mode values from before hud_layouts.json, in a
-		// config fixture: hud.<layout>.<id> and hud_name.<layout> move into
-		// the file at the first start and go back to their defaults, so they
-		// leave the config; a second start reads the file, registers none of
-		// them and changes nothing.
+		// one start on the old config: the layouts read as they were, from the file.
+		bool layouts_moved( const TempFolder& folder, bool first, std::string& first_text ) {
+			using hud::layout_id_t;
+			Config             config;
+			Events             events;
+			Ui                 ui;
+			hud::Hud           hud;
+			hud::hud_sources_t sources{ };
+			sources.m_ui        = &ui;
+			sources.m_config    = &config;
+			sources.m_events    = &events;
+			sources.m_user_data = folder.path( );
+
+			if( !config.load( folder.path( ) ) || !hud.install( sources ) )
+				return false;
+
+			const hud::HudRegistry& registry = hud.registry( );
+			bool                    ok       = stored_text( registry, "cm", "timer" ) ==
+			              "1 bottom 0 -0.10416669 splits=0 sum_of_best=0 gold_flash=0" &&
+			          stored_text( registry, "fullgame", "timer" ) == "0 top_left 0.025 0.044" &&
+			          stored_text( registry, "cm", "status" ) == "1 top_right -0.025 0.044" &&
+			          stored_text( registry, "practice", "speed" ) == "1 bottom 0 -0.044" &&
+			          stored_text( registry, "cm", "inputs" ).find( "hold=250" ) != std::string::npos &&
+			          registry.name( layout_id_t::challenge_mode ) == "Bottom timer";
+
+			if( first ) {
+				ok = ok && std::strcmp( config.text( config.find( "hud.cm.timer" ) ), "" ) == 0 &&
+				     std::strcmp( config.text( config.find( "hud_name.cm" ) ), "" ) == 0 &&
+				     config.integer( config.find( "hud_inputs_hold" ) ) == hud::default_input_hold_ms &&
+				     config.info( config.find( "hud.cm.timer" ) )->m_store == setting_store_t::state;
+				ok = ok && config.save( );
+			}
+			else
+				ok = ok && config.find( "hud.cm.timer" ) == invalid_setting &&
+				     config.find( "hud_name.cm" ) == invalid_setting &&
+				     config.find( "hud_inputs_hold" ) == invalid_setting &&
+				     config.find( "hud_timer_x" ) == invalid_setting;
+			hud.remove( );
+
+			// the file, and the second start leaves it as it was.
+			std::string text;
+			ok = ok && read_file( folder.file( hud::layouts_file_name ), text ) &&
+			     text.find( "\"name\": \"Bottom timer\"" ) != std::string::npos &&
+			     text.find( "\"status\"" ) == std::string::npos && ( first || text == first_text );
+			first_text = text;
+
+			return ok;
+		}
+
+		// the per-mode config values from before hud_layouts.json move into the file at the first start and
+		// leave the config; a second start changes nothing.
 		bool test_layouts_migration( ) {
 			using hud::layout_id_t;
 			TempFolder folder{ "hud_layouts_migration" };
@@ -2649,54 +2824,8 @@ namespace p2sr::tests {
 			    "gold_flash=0\"\nhud.cm.status = \"1 top_right -0.025 0.044\"\n"
 			    "hud.practice.speed = \"1 bottom 0 -0.044\"\nhud_name.cm = \"Bottom timer\"\nhud_inputs_hold = 250\n" );
 			std::string first_text;
-			const auto  check = [ & ]( bool first ) {
-                Config             config;
-                Events             events;
-                Ui                 ui;
-                hud::Hud           hud;
-                hud::hud_sources_t sources{ };
-                sources.m_ui        = &ui;
-                sources.m_config    = &config;
-                sources.m_events    = &events;
-                sources.m_user_data = folder.path( );
 
-                if( !config.load( folder.path( ) ) || !hud.install( sources ) )
-                    return false;
-
-                const hud::HudRegistry& registry = hud.registry( );
-                bool                    ok       = stored_text( registry, "cm", "timer" ) ==
-                              "1 bottom 0 -0.10416669 splits=0 sum_of_best=0 gold_flash=0" &&
-                          stored_text( registry, "fullgame", "timer" ) == "0 top_left 0.025 0.044" &&
-                          stored_text( registry, "cm", "status" ) == "1 top_right -0.025 0.044" &&
-                          stored_text( registry, "practice", "speed" ) == "1 bottom 0 -0.044" &&
-                          stored_text( registry, "cm", "inputs" ).find( "hold=250" ) != std::string::npos &&
-                          registry.name( layout_id_t::challenge_mode ) == "Bottom timer";
-
-                if( first ) {
-                    ok = ok && std::strcmp( config.text( config.find( "hud.cm.timer" ) ), "" ) == 0 &&
-                         std::strcmp( config.text( config.find( "hud_name.cm" ) ), "" ) == 0 &&
-                         config.integer( config.find( "hud_inputs_hold" ) ) == hud::default_input_hold_ms &&
-                         config.info( config.find( "hud.cm.timer" ) )->m_store == setting_store_t::state;
-                    ok = ok && config.save( );
-                }
-                else
-                    ok = ok && config.find( "hud.cm.timer" ) == invalid_setting &&
-                         config.find( "hud_name.cm" ) == invalid_setting &&
-                         config.find( "hud_inputs_hold" ) == invalid_setting &&
-                         config.find( "hud_timer_x" ) == invalid_setting;
-                hud.remove( );
-
-                // the file, and the second start leaves it as it was.
-                std::string text;
-                ok = ok && read_file( folder.file( hud::layouts_file_name ), text ) &&
-                     text.find( "\"name\": \"Bottom timer\"" ) != std::string::npos &&
-                     text.find( "\"status\"" ) == std::string::npos && ( first || text == first_text );
-                first_text = text;
-
-                return ok;
-			};
-
-			return check( true ) && check( false );
+			return layouts_moved( folder, true, first_text ) && layouts_moved( folder, false, first_text );
 		}
 
 		// each layout keeps its own options, read back by a
@@ -2752,10 +2881,8 @@ namespace p2sr::tests {
 			return saved && back && reset && refused;
 		}
 
-		// an option change reaches only its element: the timer's size goes to
-		// the UI for the timer and its splits to the timer's view, nothing
-		// reaches another element (a mod's included), the same value again
-		// pushes nothing, and frames after it push no more than before.
+		// an option change reaches only its element (the timer's also its view), the same value again pushes
+		// nothing, and later frames push no more than before.
 		bool test_option_isolation( ) {
 			editor_rig_t rig;
 
@@ -2804,10 +2931,8 @@ namespace p2sr::tests {
 			return quiet && changed && pushed > 0 && timer_view && others && same && still;
 		}
 
-		// the common options reach every element through the UI: the
-		// fullgame timer's element, whose document belongs to another feature,
-		// and a mod's take their size, opacity and background in the layout
-		// shown, each only its own, and the UI knows both ids.
+		// size, opacity and background reach every element through the UI, the fullgame timer's and a mod's
+		// too, each only its own.
 		bool test_option_any_element( ) {
 			Events             events;
 			Config             config;
@@ -2826,17 +2951,9 @@ namespace p2sr::tests {
 
 			hud::HudRegistry& registry = hud.registry( );
 			const bool        added = registry.add( { "mod_chip", "/mods/m/chip.rml", "Mod chip", 0.2f, 0.2f, true } );
-			const auto        find  = [ & ]( const char* id ) {
-                std::size_t index = 0;
-                while( index < registry.count( ) && registry.element( index )->m_id != id )
-                    ++index;
-
-                return index;
-			};
-
-			const std::size_t          fullgame     = find( fullgame::FullgameHud::element_id );
-			const std::size_t          chip         = find( "mod_chip" );
-			const hud::option_values_t timer_before = registry.applied( find( "timer" ) );
+			const std::size_t fullgame              = element_index( registry, fullgame::FullgameHud::element_id );
+			const std::size_t chip                  = element_index( registry, "mod_chip" );
+			const hud::option_values_t timer_before = registry.applied( element_index( registry, "timer" ) );
 			const hud::option_values_t defaults     = hud::default_values( { } );
 			const bool                 start = added && fullgame < registry.count( ) && chip < registry.count( ) &&
 			                   registry.applied( fullgame ) == hud::default_values( registry.options( fullgame ) ) &&
@@ -2852,7 +2969,7 @@ namespace p2sr::tests {
 			                            !hud::panel_of( full_shown );
 			const bool chip_style = near( hud::scale_of( chip_shown ), 0.8f ) &&
 			                        near( hud::opacity_of( chip_shown ), 0.4f ) && hud::panel_of( chip_shown );
-			const bool alone = registry.applied( find( "timer" ) ) == timer_before;
+			const bool alone = registry.applied( element_index( registry, "timer" ) ) == timer_before;
 
 			// what the registry hands the UI, the UI takes for these ids.
 			const bool taken = ui.set_hud_element_style( fullgame::FullgameHud::element_id, hud::scale_of( full_shown ),
@@ -2871,10 +2988,8 @@ namespace p2sr::tests {
 			return start && set && fullgame_style && chip_style && alone && taken;
 		}
 
-		// the editor's options panel: it lists the selected element's options
-		// (the common ones alone for a mod's), steps and picks them, and
-		// Cancel puts every layout's options back. the frame is the size the
-		// UI measures, which it scales itself.
+		// the options panel lists, steps and picks the selected element's options, and Cancel puts them back.
+		// the frame is the size the UI measures, which it scales itself.
 		bool test_editor_options( ) {
 			editor_rig_t rig;
 
@@ -2928,11 +3043,8 @@ namespace p2sr::tests {
 			return mod && listed && stepped && focused && cleared && unfocused && cancelled;
 		}
 
-		// the editor's frame is the element's drawn box at every size and
-		// anchor, the status chips included; a new size tweens from
-		// the box shown to the new one, through the boxes the element's
-		// scale draws on the way, starting with the scale, before the UI
-		// has measured the new size. the bar keeps off the selected chips.
+		// the editor's frame is the drawn box at every size and anchor; a new size tweens from the shown box,
+		// before the UI has measured it. the bar keeps off the selected chips.
 		bool test_editor_frames( ) {
 			editor_rig_t rig;
 
@@ -2984,10 +3096,8 @@ namespace p2sr::tests {
 			return fits && chips && grown;
 		}
 
-		// nothing ends up off the screen: a drop past an edge stays
-		// on it at any size, and an element grown at the screen's edge moves
-		// back on it first, keeping its anchor, so it never grows through a
-		// place off it.
+		// nothing leaves the screen: a drop past an edge stays on it, and an element grown at an edge moves
+		// back first, keeping its anchor, so it never grows through a place off the screen.
 		bool test_editor_on_screen( ) {
 			editor_rig_t rig;
 
@@ -3084,36 +3194,38 @@ namespace p2sr::tests {
 			return grabbed && direct && dropped;
 		}
 
+		// does the value read as expected? prints the two when not.
+		bool reads_as( float value, std::size_t decimals, const char* expected ) {
+			char text[ 24 ];
+			hud::format_readout( hud::readout_steps( value, decimals ), decimals, text, sizeof( text ) );
+
+			if( std::strcmp( text, expected ) == 0 )
+				return true;
+
+			std::printf( "  %g at %u: \"%s\", wanted \"%s\"\n", static_cast< double >( value ),
+			             static_cast< unsigned >( decimals ), text, expected );
+
+			return false;
+		}
+
 		// the readouts' numbers: rounded to the decimal places, a dot
 		// whatever the locale, never "-0", an em dash for nothing to show.
 		bool test_readout_format( ) {
-			const auto shown = []( float value, std::size_t decimals, const char* expected ) {
-				char text[ 24 ];
-				hud::format_readout( hud::readout_steps( value, decimals ), decimals, text, sizeof( text ) );
-
-				if( std::strcmp( text, expected ) == 0 )
-					return true;
-
-				std::printf( "  %g at %u: \"%s\", wanted \"%s\"\n", static_cast< double >( value ),
-				             static_cast< unsigned >( decimals ), text, expected );
-
-				return false;
-			};
-
-			const bool numbers = shown( 1024.5f, 2, "1024.50" ) && shown( -1243.518f, 2, "-1243.52" ) &&
-			                     shown( 12.5f, 0, "13" ) && shown( -97.31f, 1, "-97.3" ) &&
-			                     shown( 0.1234f, 3, "0.123" ) && shown( 3.0f, 12, "3.000000000" );
+			const bool numbers = reads_as( 1024.5f, 2, "1024.50" ) && reads_as( -1243.518f, 2, "-1243.52" ) &&
+			                     reads_as( 12.5f, 0, "13" ) && reads_as( -97.31f, 1, "-97.3" ) &&
+			                     reads_as( 0.1234f, 3, "0.123" ) && reads_as( 3.0f, 12, "3.000000000" );
 
 			// 9 decimals are the float's own: the map's edge, the smallest step
 			// from 0.1, and the longest text there is.
-			const bool full = shown( -1243.518f, 9, "-1243.517944336" ) &&
-			                  shown( 16383.9990234375f, 9, "16383.999023438" ) &&
-			                  shown( -16383.9990234375f, 9, "-16383.999023438" ) && shown( 0.1f, 9, "0.100000001" ) &&
-			                  shown( std::nextafter( 0.1f, 1.0f ), 9, "0.100000009" ) &&
-			                  shown( -0.0f, 9, "0.000000000" ) && shown( -1e30f, 9, "-1000000.000000000" );
-			const bool zero = shown( -0.004f, 2, "0.00" ) && shown( -0.4f, 0, "0" ) && shown( -0.006f, 2, "-0.01" ) &&
-			                  shown( 0.0f, 0, "0" );
-			const bool missing = shown( std::nanf( "" ), 2, "\xE2\x80\x94" ) &&
+			const bool full = reads_as( -1243.518f, 9, "-1243.517944336" ) &&
+			                  reads_as( 16383.9990234375f, 9, "16383.999023438" ) &&
+			                  reads_as( -16383.9990234375f, 9, "-16383.999023438" ) &&
+			                  reads_as( 0.1f, 9, "0.100000001" ) &&
+			                  reads_as( std::nextafter( 0.1f, 1.0f ), 9, "0.100000009" ) &&
+			                  reads_as( -0.0f, 9, "0.000000000" ) && reads_as( -1e30f, 9, "-1000000.000000000" );
+			const bool zero = reads_as( -0.004f, 2, "0.00" ) && reads_as( -0.4f, 0, "0" ) &&
+			                  reads_as( -0.006f, 2, "-0.01" ) && reads_as( 0.0f, 0, "0" );
+			const bool missing = reads_as( std::nanf( "" ), 2, "\xE2\x80\x94" ) &&
 			                     hud::readout_steps( std::numeric_limits< float >::infinity( ), 1 ) == hud::no_reading;
 
 			// an axis formats only when it reads differently at its decimals.
@@ -3268,10 +3380,8 @@ namespace p2sr::tests {
 			return hidden && formatted && still && one && whole && quiet;
 		}
 
-		// the position shows the origin by default and never asks for the
-		// view offset then; pointed at the eye it shows the origin plus the
-		// view offset, read while it shows, an em dash where the eye isn't
-		// known, and the choice is saved by its id.
+		// the position shows the origin and reads no view offset; pointed at the eye it adds the offset, an
+		// em dash where the eye isn't known. the choice is saved by its id.
 		bool test_readout_eye( ) {
 			editor_rig_t rig;
 
@@ -3356,38 +3466,8 @@ namespace p2sr::tests {
 			return none && opened && previews && changed;
 		}
 
-		// Run mode shows a readout at most 2 decimal places, as the speedrun
-		// rules allow: a layout set to 9 shows 2 in Run mode and 9 in
-		// Practice, and switching the mode reads the axes again.
-		bool test_readout_run_mode( ) {
-			const bool capped = hud::shown_decimals( 9, run_mode_t::run ) == 2 &&
-			                    hud::shown_decimals( 9, run_mode_t::practice ) == 9 &&
-			                    hud::shown_decimals( 1, run_mode_t::run ) == 1 &&
-			                    hud::shown_decimals( 0, run_mode_t::run ) == 0 &&
-			                    hud::shown_decimals( 10, run_mode_t::practice ) == hud::max_readout_decimals;
-
-			editor_rig_t rig;
-
-			if( !rig.start( ) )
-				return false;
-
-			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "sp_a1_intro2" );
-			rig.m_state.m_player.m_known    = true;
-			rig.m_state.m_player.m_velocity = { 290.1f, -87.0f, 0.0f };
-			rig.frame( );
-
-			const std::size_t velocity = rig.find( "velocity" );
-			const bool        nine     = rig.open( ) &&
-			                  rig.m_hud.registry( ).set_value(
-			                      velocity, rig.m_hud.registry( ).options( velocity ).find( "decimals" ), 9 );
-			const bool run = std::strcmp( rig.m_hud.readout_text( 2, 0 ), "290.10" ) == 0;
-			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
-			rig.frame( );
-			const bool practice = std::strcmp( rig.m_hud.readout_text( 2, 0 ), "290.100006104" ) == 0;
-			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
-			rig.frame( );
-			const bool back = std::strcmp( rig.m_hud.readout_text( 2, 0 ), "290.10" ) == 0;
-
+		// in a level, a shown readout follows the mode at the next frame.
+		bool readout_run_mode_in_level( ) {
 			// the same in a level, where a shown readout reads at the next frame.
 			editor_rig_t level;
 
@@ -3421,44 +3501,58 @@ namespace p2sr::tests {
 			level.frame( );
 			const bool level_back = std::strcmp( level.m_hud.readout_text( 2, 0 ), "290.10" ) == 0;
 
+			const bool level_ok = set && level_run && also && level_practice && level_back;
+			if( !level_ok )
+				std::printf( "  set=%d level_run=%d also=%d level_practice=%d level_back=%d (%s)\n", set, level_run,
+				             also, level_practice, level_back, level.m_hud.readout_text( 2, 0 ) );
+
+			return level_ok;
+		}
+
+		// Run mode shows a readout at most 2 decimal places, as the speedrun
+		// rules allow: a layout set to 9 shows 2 in Run mode and 9 in
+		// Practice, and switching the mode reads the axes again.
+		bool test_readout_run_mode( ) {
+			const bool capped = hud::shown_decimals( 9, run_mode_t::run ) == 2 &&
+			                    hud::shown_decimals( 9, run_mode_t::practice ) == 9 &&
+			                    hud::shown_decimals( 1, run_mode_t::run ) == 1 &&
+			                    hud::shown_decimals( 0, run_mode_t::run ) == 0 &&
+			                    hud::shown_decimals( 10, run_mode_t::practice ) == hud::max_readout_decimals;
+
+			editor_rig_t rig;
+
+			if( !rig.start( ) )
+				return false;
+
+			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "sp_a1_intro2" );
+			rig.m_state.m_player.m_known    = true;
+			rig.m_state.m_player.m_velocity = { 290.1f, -87.0f, 0.0f };
+			rig.frame( );
+
+			const std::size_t velocity = rig.find( "velocity" );
+			const bool        nine     = rig.open( ) &&
+			                  rig.m_hud.registry( ).set_value(
+			                      velocity, rig.m_hud.registry( ).options( velocity ).find( "decimals" ), 9 );
+			const bool run = std::strcmp( rig.m_hud.readout_text( 2, 0 ), "290.10" ) == 0;
+			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
+			rig.frame( );
+			const bool practice = std::strcmp( rig.m_hud.readout_text( 2, 0 ), "290.100006104" ) == 0;
+			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
+			rig.frame( );
+			const bool back = std::strcmp( rig.m_hud.readout_text( 2, 0 ), "290.10" ) == 0;
+
+			const bool level_ok = readout_run_mode_in_level( );
+
 			const bool preview_ok = capped && nine && run && practice && back;
-			const bool level_ok   = set && level_run && also && level_practice && level_back;
-			if( !( preview_ok && level_ok ) )
-				std::printf( "capped=%d nine=%d run=%d practice=%d back=%d set=%d level_run=%d also=%d "
-				             "level_practice=%d level_back=%d (%s)\n",
-				             capped, nine, run, practice, back, set, level_run, also, level_practice, level_back,
-				             level.m_hud.readout_text( 2, 0 ) );
+			if( !preview_ok )
+				std::printf( "  capped=%d nine=%d run=%d practice=%d back=%d\n", capped, nine, run, practice, back );
 
 			return preview_ok && level_ok;
 		}
 
-		// the performance overlay's numbers: the frame rate and frame
-		// time over the newest half second, the 1% low (the slowest 1% of
-		// frames, one at least) and the slowest and fastest frames over five
-		// seconds; nothing known without a frame; the ring keeps the newest.
-		bool test_perf_stats( ) {
+		// what falls in the five seconds and in the half second the average covers.
+		bool frame_windows_ok( ) {
 			hud::frame_ring_t frames;
-			const bool        empty = !hud::frame_stats( frames ).m_known;
-
-			// 4 ms frames: 250 FPS, 4.00 ms, every number the same.
-			for( int frame = 0; frame < 500; ++frame )
-				frames.push( 0.004f );
-
-			const hud::frame_stats_t steady = hud::frame_stats( frames );
-			const bool               even   = steady.m_known && near( steady.m_fps, 250.0f, 0.1f ) &&
-			                  near( steady.m_frame_ms, 4.0f, 0.001f ) && near( steady.m_low_fps, 250.0f, 0.1f ) &&
-			                  near( steady.m_min_fps, 250.0f, 0.1f ) && near( steady.m_max_fps, 250.0f, 0.1f );
-
-			// 990 frames of 4 ms and 10 of 20 ms (4.16 s, all in the window):
-			// the 1% low is the ten slow ones' rate, 50; min 50, max 250.
-			frames.clear( );
-
-			for( int frame = 0; frame < 1000; ++frame )
-				frames.push( frame % 100 == 50 ? 0.02f : 0.004f );
-
-			const hud::frame_stats_t hitches = hud::frame_stats( frames );
-			const bool low = near( hitches.m_low_fps, 50.0f, 0.01f ) && near( hitches.m_min_fps, 50.0f, 0.01f ) &&
-			                 near( hitches.m_max_fps, 250.0f, 0.1f );
 
 			// 150 frames: the 1% low is the slowest frame alone. a frame 6 s
 			// ago falls out of the 5 s window, and one 0.4 s ago is in the
@@ -3489,6 +3583,40 @@ namespace p2sr::tests {
 
 			const bool crossing = near( hud::frame_stats( frames ).m_fps, 25.0f, 0.01f );
 
+			if( !( windows && half && crossing ) )
+				std::printf( "  windows=%d half=%d crossing=%d\n", windows, half, crossing );
+
+			return windows && half && crossing;
+		}
+
+		// the overlay's numbers: rate and frame time over half a second, the 1% low and the slowest and
+		// fastest frames over five seconds; nothing without a frame.
+		bool test_perf_stats( ) {
+			hud::frame_ring_t frames;
+			const bool        empty = !hud::frame_stats( frames ).m_known;
+
+			// 4 ms frames: 250 FPS, 4.00 ms, every number the same.
+			for( int frame = 0; frame < 500; ++frame )
+				frames.push( 0.004f );
+
+			const hud::frame_stats_t steady = hud::frame_stats( frames );
+			const bool               even   = steady.m_known && near( steady.m_fps, 250.0f, 0.1f ) &&
+			                  near( steady.m_frame_ms, 4.0f, 0.001f ) && near( steady.m_low_fps, 250.0f, 0.1f ) &&
+			                  near( steady.m_min_fps, 250.0f, 0.1f ) && near( steady.m_max_fps, 250.0f, 0.1f );
+
+			// 990 frames of 4 ms and 10 of 20 ms (4.16 s, all in the window):
+			// the 1% low is the ten slow ones' rate, 50; min 50, max 250.
+			frames.clear( );
+
+			for( int frame = 0; frame < 1000; ++frame )
+				frames.push( frame % 100 == 50 ? 0.02f : 0.004f );
+
+			const hud::frame_stats_t hitches = hud::frame_stats( frames );
+			const bool low = near( hitches.m_low_fps, 50.0f, 0.01f ) && near( hitches.m_min_fps, 50.0f, 0.01f ) &&
+			                 near( hitches.m_max_fps, 250.0f, 0.1f );
+
+			const bool windows = frame_windows_ok( );
+
 			// the ring: the newest max_frames, the oldest dropped.
 			frames.clear( );
 
@@ -3499,14 +3627,12 @@ namespace p2sr::tests {
 			                  frames.newest( 0 ) == static_cast< float >( hud::max_frames + 9 ) &&
 			                  frames.newest( hud::max_frames - 1 ) == 10.0f;
 
-			if( !( empty && even && low && windows && half && crossing && ring ) )
-				std::printf( "empty=%d even=%d low=%d (%g %g %g) windows=%d half=%d (%g %g) crossing=%d ring=%d\n",
-				             empty, even, low, static_cast< double >( hitches.m_low_fps ),
-				             static_cast< double >( hitches.m_min_fps ), static_cast< double >( hitches.m_max_fps ),
-				             windows, half, static_cast< double >( average.m_fps ),
-				             static_cast< double >( average.m_frame_ms ), crossing, ring );
+			if( !( empty && even && low && windows && ring ) )
+				std::printf( "  empty=%d even=%d low=%d (%g %g %g) windows=%d ring=%d\n", empty, even, low,
+				             static_cast< double >( hitches.m_low_fps ), static_cast< double >( hitches.m_min_fps ),
+				             static_cast< double >( hitches.m_max_fps ), windows, ring );
 
-			return empty && even && low && windows && half && crossing && ring;
+			return empty && even && low && windows && ring;
 		}
 
 		// the graphs: frames into columns of 1/30 s, a long frame
@@ -3561,6 +3687,14 @@ namespace p2sr::tests {
 			return points && second && hitch && drawn && capped;
 		}
 
+		// an option's value by its id; -1 when the table has none.
+		std::int32_t option_value( const hud::option_table_t& table, const hud::option_values_t& values,
+		                           const char* id ) {
+			const std::size_t option = table.find( id );
+
+			return option < table.count( ) ? values[ option ] : -1;
+		}
+
 		// the overlay is off in every layout by default, the frame rate its
 		// only part on, its graphs 5 s long with tops of 20 ms and 300 FPS.
 		bool test_perf_options( ) {
@@ -3581,17 +3715,14 @@ namespace p2sr::tests {
 
 			const hud::option_table_t  table  = registry.options( index );
 			const hud::option_values_t values = registry.values( index );
-			const auto                 value  = [ & ]( const char* id ) {
-                const std::size_t option = table.find( id );
-                return option < table.count( ) ? values[ option ] : -1;
-			};
-
-			const bool defaults = table.count( ) == hud::common_option_count + hud::max_element_options &&
-			                      value( "fps" ) == 1 && value( "frame_time" ) == 0 && value( "low" ) == 0 &&
-			                      value( "min_max" ) == 0 && value( "frame_graph" ) == 0 && value( "fps_graph" ) == 0 &&
-			                      value( "graph_length" ) == 5 && value( "graph_ms" ) == 20 &&
-			                      value( "graph_fps" ) == 300 && value( "title" ) == 0 && value( "labels" ) == 1 &&
-			                      value( "layout" ) == 0;
+			const bool                 defaults =
+			    table.count( ) == hud::common_option_count + hud::max_element_options &&
+			    option_value( table, values, "fps" ) == 1 && option_value( table, values, "frame_time" ) == 0 &&
+			    option_value( table, values, "low" ) == 0 && option_value( table, values, "min_max" ) == 0 &&
+			    option_value( table, values, "frame_graph" ) == 0 && option_value( table, values, "fps_graph" ) == 0 &&
+			    option_value( table, values, "graph_length" ) == 5 && option_value( table, values, "graph_ms" ) == 20 &&
+			    option_value( table, values, "graph_fps" ) == 300 && option_value( table, values, "title" ) == 0 &&
+			    option_value( table, values, "labels" ) == 1 && option_value( table, values, "layout" ) == 0;
 
 			// the length takes 2 to 10 s; a change is saved with the layout.
 			const std::size_t length = table.find( "graph_length" );
@@ -3606,10 +3737,8 @@ namespace p2sr::tests {
 			return hidden && defaults && saved;
 		}
 
-		// off, the overlay costs nothing: no frame is recorded or formatted.
-		// on, the numbers are formatted four times a second at most and only
-		// when they read differently, a graph only while it shows, at most
-		// once per column; off again, nothing more.
+		// the overlay costs nothing off. on, numbers are formatted at most four times a second and only when
+		// they read differently, a graph only while shown and at most once per column.
 		bool test_perf_cost( ) {
 			editor_rig_t rig;
 
@@ -3620,15 +3749,10 @@ namespace p2sr::tests {
 			const hud::Performance& performance = rig.m_hud.performance( );
 			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "sp_a1_intro2" );
 			rig.settle( );
-			const auto frames = [ & ]( int count, float seconds ) {
-				for( int frame = 0; frame < count; ++frame )
-					rig.m_events.dispatch( frame_event_t{ 0, seconds, &rig.m_state } );
-			};
-
 			// off: a second of frames formats and pushes nothing.
 			std::uint64_t       pushes  = rig.m_hud.pushes( );
 			const std::uint64_t formats = performance.formats( );
-			frames( 100, 0.01f );
+			run_frames( rig, 100, 0.01f );
 			const bool off = rig.m_hud.pushes( ) == pushes && performance.formats( ) == formats;
 
 			// on: a second at 100 FPS formats the frame rate once on, then at
@@ -3637,13 +3761,13 @@ namespace p2sr::tests {
 			const std::size_t index = rig.find( "performance" );
 			const bool        shown = registry.set_visible( index, true );
 			pushes                  = rig.m_hud.pushes( );
-			frames( 100, 0.01f );
+			run_frames( rig, 100, 0.01f );
 			const std::uint64_t first = performance.formats( ) - formats;
 			const bool          on = shown && std::strcmp( performance.text( hud::perf_value_t::fps ), "100" ) == 0 &&
 			                first >= 1 && first <= 3 && rig.m_hud.pushes( ) - pushes >= first &&
 			                rig.m_hud.pushes( ) - pushes <= 2 * first;
 			const std::uint64_t steady = performance.formats( );
-			frames( 100, 0.01f );
+			run_frames( rig, 100, 0.01f );
 			const bool still = performance.formats( ) == steady &&
 			                   performance.text( hud::perf_value_t::frame_time )[ 0 ] == '\0';
 
@@ -3656,7 +3780,7 @@ namespace p2sr::tests {
 			pushes           = rig.m_hud.pushes( );
 			const bool graph = registry.set_value( index, table.find( "frame_graph" ), 1 ) &&
 			                   std::strlen( performance.text( hud::perf_value_t::frame_graph ) ) == 150;
-			frames( 50, 0.02f );
+			run_frames( rig, 50, 0.02f );
 			const std::uint64_t graphed = rig.m_hud.pushes( ) - pushes;
 			const bool          drawn   = graph && graphed >= 25 && graphed <= 1 + 30 + 4 * 3 &&
 			                   performance.text( hud::perf_value_t::frame_graph )[ 149 ] == graph_point( 1.0f );
@@ -3665,7 +3789,7 @@ namespace p2sr::tests {
 			const bool          hide   = registry.set_visible( index, false );
 			const std::uint64_t before = performance.formats( );
 			pushes                     = rig.m_hud.pushes( );
-			frames( 100, 0.005f );
+			run_frames( rig, 100, 0.005f );
 			const bool quiet = hide && rig.m_hud.pushes( ) == pushes && performance.formats( ) == before;
 
 			if( !( off && on && still && part && drawn && quiet ) )
@@ -3728,12 +3852,24 @@ namespace p2sr::tests {
 			return grew && held && settled && flicker && at_once;
 		}
 
-		// the overlay's latencies: the input delay's average over the
-		// newest half second and its 1% high (the 99th percentile over five
-		// seconds), to the display once the layer gives a display time and
-		// back to the present when none came for two seconds; the render
-		// time only while readings come; the input delay graph's columns the
-		// longest delay in each.
+		// 10 ms frames with these latencies, 0 for none; every 40th present of 20 ms spikes to 100.
+		void latency_frames( hud::Performance& performance, const hud::perf_view_t& view, int count, float present_ms,
+		                     float screen_ms ) {
+			for( int frame = 0; frame < count; ++frame ) {
+				if( present_ms > 0.0f ) {
+					const bool spike = frame % 40 == 0 && present_ms == 20.0f;
+					performance.add_latency( { spike ? 100.0f : present_ms, latency_kind_t::to_present } );
+				}
+
+				if( screen_ms > 0.0f )
+					performance.add_latency( { screen_ms, latency_kind_t::to_screen } );
+
+				performance.frame( 0.01f, view, false );
+			}
+		}
+
+		// latencies: the input delay's half-second average and five-second 1% high, to the display or, after
+		// two seconds without one, to present; render time only with readings; the graph takes the longest.
 		bool test_perf_latency( ) {
 			hud::Performance performance;
 			hud::perf_view_t view{ };
@@ -3741,30 +3877,18 @@ namespace p2sr::tests {
 			view.m_delay       = 2;
 			view.m_render      = true;
 			view.m_delay_graph = true;
-			const auto frames  = [ & ]( int count, float present_ms, float screen_ms ) {
-                for( int frame = 0; frame < count; ++frame ) {
-                    if( present_ms > 0.0f )
-                        performance.add_latency( { frame % 40 == 0 && present_ms == 20.0f ? 100.0f : present_ms,
-						                            latency_kind_t::to_present } );
-
-                    if( screen_ms > 0.0f )
-                        performance.add_latency( { screen_ms, latency_kind_t::to_screen } );
-                    performance.frame( 0.01f, view, false );
-                }
-			};
-
-			const auto text = [ & ]( hud::perf_value_t value ) { return std::string{ performance.text( value ) }; };
+			const auto text    = [ & ]( hud::perf_value_t value ) { return std::string{ performance.text( value ) }; };
 
 			// four seconds with a 100 ms spike every 40 frames, then one plain:
 			// the average 20, the 1% high the spikes'.
-			frames( 400, 20.0f, 0.0f );
-			frames( 100, 25.0f, 0.0f );
+			latency_frames( performance, view, 400, 20.0f, 0.0f );
+			latency_frames( performance, view, 100, 25.0f, 0.0f );
 			const bool present = text( hud::perf_value_t::delay ) == "25.0" &&
 			                     text( hud::perf_value_t::delay_high ) == "100.0" && !performance.row( ).m_to_screen &&
 			                     !performance.row( ).m_render_known;
 
 			// a display time: the input delay runs to the screen from then on.
-			frames( 60, 20.0f, 30.0f );
+			latency_frames( performance, view, 60, 20.0f, 30.0f );
 			const std::string graph  = text( hud::perf_value_t::delay_graph );
 			const bool        screen = performance.row( ).m_to_screen && text( hud::perf_value_t::delay ) == "30.0" &&
 			                    text( hud::perf_value_t::delay_high ) == "30.0" && graph.size( ) == 150 &&
@@ -3774,9 +3898,9 @@ namespace p2sr::tests {
 			for( int reading = 0; reading < 16; ++reading )
 				performance.add_latency( { 6.0f, latency_kind_t::render } );
 
-			frames( 30, 0.0f, 30.0f );
+			latency_frames( performance, view, 30, 0.0f, 30.0f );
 			const bool render = performance.row( ).m_render_known && text( hud::perf_value_t::render ) == "6.0";
-			frames( 250, 22.0f, 0.0f );
+			latency_frames( performance, view, 250, 22.0f, 0.0f );
 			const bool fell = !performance.row( ).m_render_known && !performance.row( ).m_to_screen &&
 			                  text( hud::perf_value_t::delay ) == "22.0";
 
@@ -3802,19 +3926,14 @@ namespace p2sr::tests {
 			const hud::option_table_t table    = registry.options( index );
 			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "sp_a1_intro2" );
 			rig.settle( );
-			const auto frames = [ & ]( int count ) {
-				for( int frame = 0; frame < count; ++frame )
-					rig.m_events.dispatch( frame_event_t{ 0, 0.01f, &rig.m_state } );
-			};
-
 			// shown, with the frame rate alone: never asked.
 			const bool shown = registry.set_visible( index, true );
-			frames( 50 );
+			run_frames( rig, 50, 0.01f );
 			const bool idle = shown && rig.m_latency_calls == 0;
 
 			// the input delay: asked each frame for it alone.
 			const bool delay_on = registry.set_value( index, table.find( "input_delay" ), 1 );
-			frames( 50 );
+			run_frames( rig, 50, 0.01f );
 			const hud::Performance& performance = rig.m_hud.performance( );
 			const bool delay = delay_on && rig.m_latency_calls == 50 && rig.m_latency_delay && !rig.m_latency_render &&
 			                   std::strcmp( performance.text( hud::perf_value_t::delay ), "16.0" ) == 0 &&
@@ -3822,20 +3941,20 @@ namespace p2sr::tests {
 
 			// the render time too, then both off: told once, then left alone.
 			const bool render = registry.set_value( index, table.find( "render_time" ), 1 ) &&
-			                    ( frames( 1 ), rig.m_latency_render );
+			                    ( run_frames( rig, 1, 0.01f ), rig.m_latency_render );
 			registry.set_value( index, table.find( "input_delay" ), 0 );
 			registry.set_value( index, table.find( "render_time" ), 0 );
 			const std::uint32_t before = rig.m_latency_calls;
-			frames( 50 );
+			run_frames( rig, 50, 0.01f );
 			const bool stopped = rig.m_latency_calls == before + 1 && !rig.m_latency_delay && !rig.m_latency_render;
 
 			// the graph alone times the input delay; hiding the overlay stops it.
 			registry.set_value( index, table.find( "delay_graph" ), 1 );
-			frames( 5 );
+			run_frames( rig, 5, 0.01f );
 			const bool          graph  = rig.m_latency_delay;
 			const bool          hidden = registry.set_visible( index, false );
 			const std::uint32_t asked  = rig.m_latency_calls;
-			frames( 50 );
+			run_frames( rig, 50, 0.01f );
 			const bool quiet = hidden && rig.m_latency_calls == asked + 1 && !rig.m_latency_delay;
 
 			if( !( idle && delay && render && stopped && graph && quiet ) )
@@ -3891,10 +4010,8 @@ namespace p2sr::tests {
 			return player;
 		}
 
-		// a jump recorded tick by tick: off the ground at 300 u/s, two ticks
-		// turning right with the right key, one turning right with the left
-		// key, one with neither, then down 50 units away. the stats are its
-		// gain in the air, distance, height, and a sync of 2 of 3 ticks.
+		// a recorded jump at 300 u/s: two ticks turning right with the right key, one with the left, one
+		// with neither, landing 50 units away. its sync is 2 of 3 ticks.
 		constexpr recorded_tick_t recorded_jump[]{
 		    { 100, true, { 0.0f, 0.0f, 0.0f }, { 290.0f, 0.0f, 0.0f }, 0.0f, 0.0f },
 		    { 101, false, { 5.0f, 0.0f, 3.6f }, { 300.0f, 0.0f, 200.0f }, -1.0f, 1.0f },
@@ -3904,10 +4021,8 @@ namespace p2sr::tests {
 		    { 105, true, { 30.0f, 40.0f, 0.0f }, { 280.0f, 0.0f, 0.0f }, -3.0f, 0.0f },
 		};
 
-		// the tracker follows a recorded jump: nothing before it lands, the
-		// sync live in the air, the stats once down. a frame seeing a tick
-		// again changes nothing; walking off a ledge is no jump; a tick back
-		// in time or an unknown player drops a jump in the air.
+		// the tracker shows nothing before a jump lands but the live sync; a tick seen again changes nothing,
+		// and a ledge, a tick back in time or an unknown player is no jump.
 		bool test_jump_tracker( ) {
 			static_assert( std::is_trivially_copyable_v< hud::JumpTracker >,
 			               "the tracker is plain data: following a tick never allocates" );
@@ -3999,10 +4114,34 @@ namespace p2sr::tests {
 			return up && down && zero && none && percent && missing && counted;
 		}
 
-		// the movement stats are practice only: the run layouts read them as
-		// hidden and refuse to show them, the editor's picker lists them only
-		// in the practice layout, and the HUD follows jumps only in Practice
-		// while one shows, pushing nothing for a frame that saw no new tick.
+		// one recorded tick as the level's state, and its frame.
+		void play_tick( editor_rig_t& rig, const recorded_tick_t& tick ) {
+			rig.m_state.m_tick   = tick.m_tick;
+			rig.m_state.m_player = player_at( tick );
+			rig.frame( );
+		}
+
+		// the picker lists the two stats in the practice layout only, with sample values.
+		bool movement_picker_ok( editor_rig_t& rig, std::size_t jump, std::size_t sync ) {
+			using hud::layout_id_t;
+			hud::Hud& hud = rig.m_hud;
+
+			// the picker: not in the challenge mode layout, listed in the practice one.
+			const bool opened = rig.open( );
+			rig.m_editor.open_picker( );
+			const std::size_t run_listed = rig.m_editor.picker( ).count( );
+			rig.m_editor.pick_layout( layout_id_t::practice );
+			const bool listed = opened && run_listed + 2 == rig.m_editor.picker( ).count( ) &&
+			                    rig.m_editor.set_shown( jump, true ) && rig.m_editor.set_shown( sync, true ) &&
+			                    std::strcmp( hud.jump_text( 0 ), "+18" ) == 0 &&
+			                    std::strcmp( hud.sync_text( ), "82%" ) == 0;
+			rig.m_editor.done( );
+
+			return listed;
+		}
+
+		// the movement stats are practice only: run layouts can't show them, and jumps are followed only in
+		// Practice while one shows, pushing nothing without a new tick.
 		bool test_movement_practice_only( ) {
 			using hud::layout_id_t;
 			editor_rig_t rig;
@@ -4019,34 +4158,19 @@ namespace p2sr::tests {
 			                     !registry.set_placement( sync, layout_id_t::fullgame, { { }, true } ) &&
 			                     !registry.placement( sync, layout_id_t::fullgame ).m_visible;
 
-			// the picker: not in the challenge mode layout, listed in the practice one.
-			const bool opened = rig.open( );
-			rig.m_editor.open_picker( );
-			const std::size_t run_listed = rig.m_editor.picker( ).count( );
-			rig.m_editor.pick_layout( layout_id_t::practice );
-			const bool listed = opened && run_listed + 2 == rig.m_editor.picker( ).count( ) &&
-			                    rig.m_editor.set_shown( jump, true ) && rig.m_editor.set_shown( sync, true ) &&
-			                    std::strcmp( hud.jump_text( 0 ), "+18" ) == 0 &&
-			                    std::strcmp( hud.sync_text( ), "82%" ) == 0;
-			rig.m_editor.done( );
+			const bool listed = movement_picker_ok( rig, jump, sync );
 
 			// in Practice, a level running: the recorded jump.
 			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
 			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "sp_a1_intro2" );
 			rig.m_state.m_challenge_mode = false;
-			const auto play              = [ & ]( const recorded_tick_t& tick ) {
-                rig.m_state.m_tick   = tick.m_tick;
-                rig.m_state.m_player = player_at( tick );
-                rig.frame( );
-			};
-
-			play( recorded_jump[ 0 ] );
+			play_tick( rig, recorded_jump[ 0 ] );
 			const bool fresh = hud.layout( ) == layout_id_t::practice && registry.visible( jump ) &&
 			                   std::strcmp( hud.jump_text( 0 ), "\xE2\x80\x94" ) == 0 &&
 			                   std::strcmp( hud.sync_text( ), "\xE2\x80\x94" ) == 0;
 
 			for( const recorded_tick_t& tick : recorded_jump )
-				play( tick );
+				play_tick( rig, tick );
 
 			const bool stats = std::strcmp( hud.jump_text( 0 ), "+12" ) == 0 &&
 			                   std::strcmp( hud.jump_text( 1 ), "300" ) == 0 &&
@@ -4054,7 +4178,7 @@ namespace p2sr::tests {
 			                   std::strcmp( hud.jump_text( 3 ), "8.0" ) == 0 &&
 			                   std::strcmp( hud.sync_text( ), "67%" ) == 0;
 			std::uint64_t before = hud.pushes( );
-			play( recorded_jump[ 5 ] );
+			play_tick( rig, recorded_jump[ 5 ] );
 			const bool quiet = hud.pushes( ) == before;
 
 			// Run mode: the challenge mode layout, where they never show; a
@@ -4067,7 +4191,7 @@ namespace p2sr::tests {
 				recorded_tick_t later = tick;
 				later.m_tick += 100;
 				later.m_position.m_y *= 2.0f;
-				play( later );
+				play_tick( rig, later );
 			}
 
 			const bool run = hud.layout( ) == layout_id_t::challenge_mode && !registry.visible( jump ) &&
@@ -4136,72 +4260,10 @@ namespace p2sr::tests {
 			return good && same && lagging && held && calm && limits && under && waiting && local && rounded;
 		}
 
-		// the element costs nothing in single player: the channel is never
-		// read and nothing is pushed. in coop it reads at once and then every
-		// half second, warns when the ping climbs, and stops reading when the
-		// game leaves coop or the player hides it; the editor's preview shows
-		// a sample.
-		bool test_connection_element( ) {
-			editor_rig_t rig;
-
-			if( !rig.start( ) )
-				return false;
-
+		// the editor's preview shows a sample out of coop, and the element is held hidden after.
+		bool connection_preview_ok( editor_rig_t& rig, std::size_t index ) {
 			hud::Hud&         hud      = rig.m_hud;
 			hud::HudRegistry& registry = hud.registry( );
-			const std::size_t index    = rig.find( hud::Hud::connection_id );
-			const auto        frames   = [ & ]( int count ) {
-                for( int frame = 0; frame < count; ++frame )
-                    rig.frame( );
-			};
-
-			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "mp_coop_doors" );
-			rig.m_state.m_challenge_mode = false;
-			rig.settle( );
-
-			// single player: never read, nothing pushed.
-			std::uint64_t pushes = hud.pushes( );
-			frames( 100 );
-			const bool single = index < registry.count( ) && registry.visible( index ) && rig.m_connection_reads == 0 &&
-			                    hud.pushes( ) == pushes;
-
-			// a coop host with its guest: read on the first frame, then every half second.
-			rig.m_state.m_coop_role = coop_role_t::host;
-			rig.m_connection        = { coop_link_t::online, 0.05f, 0.0f, 0.0f };
-			pushes                  = hud.pushes( );
-			rig.frame( );
-			const bool read = rig.m_connection_reads == 1 && hud.pushes( ) == pushes + 1 &&
-			                  std::strcmp( hud.connection( ).m_status, "Good" ) == 0 &&
-			                  std::strcmp( hud.connection( ).m_ping.m_text, "50" ) == 0;
-			frames( 25 );
-			const bool waits = rig.m_connection_reads == 1;
-			frames( 10 );
-			const bool again = rig.m_connection_reads == 2;
-
-			// the ping climbs: the next reading warns.
-			rig.m_connection.m_latency = 0.2f;
-			frames( 32 );
-			const bool warns = rig.m_connection_reads == 3 && hud.connection( ).m_warning &&
-			                   hud.connection( ).m_ping_high &&
-			                   std::strcmp( hud.connection( ).m_status, "Lagging" ) == 0;
-
-			// split screen: nothing to report, so held hidden (no space left)
-			// though still read now and then; a channel again shows it.
-			rig.m_connection = { coop_link_t::local, 0.0f, 0.0f, 0.0f };
-			frames( 32 );
-			const bool split = rig.m_connection_reads == 4 && registry.visible( index ) && !registry.drawn( index );
-			rig.m_connection = { coop_link_t::online, 0.05f, 0.0f, 0.0f };
-			frames( 32 );
-			const bool online = rig.m_connection_reads == 5 && registry.drawn( index );
-
-			// out of coop, or hidden by the player: not read any more.
-			rig.m_state.m_coop_role = coop_role_t::none;
-			frames( 100 );
-			const bool left         = rig.m_connection_reads == 5;
-			rig.m_state.m_coop_role = coop_role_t::guest;
-			const bool hidden       = registry.set_visible( index, false );
-			frames( 100 );
-			const bool off = hidden && rig.m_connection_reads == 5;
 
 			// the editor's preview: a good sample where nothing is read; out
 			// of coop it shows too, saying it is for coop only, and is
@@ -4216,13 +4278,81 @@ namespace p2sr::tests {
 			rig.m_editor.done( );
 			const bool held = registry.visible( index ) && !registry.drawn( index );
 
-			if( !( single && read && waits && again && warns && split && online && left && off && sample && held ) )
-				std::printf( "single=%d read=%d waits=%d again=%d warns=%d split=%d online=%d left=%d off=%d sample=%d "
-				             "held=%d (%u reads, %s)\n",
-				             single, read, waits, again, warns, split, online, left, off, sample, held,
-				             static_cast< unsigned >( rig.m_connection_reads ), hud.connection( ).m_status );
+			if( !( sample && held ) )
+				std::printf( "  sample=%d held=%d\n", sample, held );
 
-			return single && read && waits && again && warns && split && online && left && off && sample && held;
+			return sample && held;
+		}
+
+		// the connection is never read in single player; in coop it reads every half second and warns on a
+		// high ping, until coop ends or it is hidden. the preview shows a sample.
+		bool test_connection_element( ) {
+			editor_rig_t rig;
+
+			if( !rig.start( ) )
+				return false;
+
+			hud::Hud&         hud      = rig.m_hud;
+			hud::HudRegistry& registry = hud.registry( );
+			const std::size_t index    = rig.find( hud::Hud::connection_id );
+			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "mp_coop_doors" );
+			rig.m_state.m_challenge_mode = false;
+			rig.settle( );
+
+			// single player: never read, nothing pushed.
+			std::uint64_t pushes = hud.pushes( );
+			run_frames( rig, 100 );
+			const bool single = index < registry.count( ) && registry.visible( index ) && rig.m_connection_reads == 0 &&
+			                    hud.pushes( ) == pushes;
+
+			// a coop host with its guest: read on the first frame, then every half second.
+			rig.m_state.m_coop_role = coop_role_t::host;
+			rig.m_connection        = { coop_link_t::online, 0.05f, 0.0f, 0.0f };
+			pushes                  = hud.pushes( );
+			rig.frame( );
+			const bool read = rig.m_connection_reads == 1 && hud.pushes( ) == pushes + 1 &&
+			                  std::strcmp( hud.connection( ).m_status, "Good" ) == 0 &&
+			                  std::strcmp( hud.connection( ).m_ping.m_text, "50" ) == 0;
+			run_frames( rig, 25 );
+			const bool waits = rig.m_connection_reads == 1;
+			run_frames( rig, 10 );
+			const bool again = rig.m_connection_reads == 2;
+
+			// the ping climbs: the next reading warns.
+			rig.m_connection.m_latency = 0.2f;
+			run_frames( rig, 32 );
+			const bool warns = rig.m_connection_reads == 3 && hud.connection( ).m_warning &&
+			                   hud.connection( ).m_ping_high &&
+			                   std::strcmp( hud.connection( ).m_status, "Lagging" ) == 0;
+
+			// split screen: nothing to report, so held hidden (no space left)
+			// though still read now and then; a channel again shows it.
+			rig.m_connection = { coop_link_t::local, 0.0f, 0.0f, 0.0f };
+			run_frames( rig, 32 );
+			const bool split = rig.m_connection_reads == 4 && registry.visible( index ) && !registry.drawn( index );
+			rig.m_connection = { coop_link_t::online, 0.05f, 0.0f, 0.0f };
+			run_frames( rig, 32 );
+			const bool online = rig.m_connection_reads == 5 && registry.drawn( index );
+
+			// out of coop, or hidden by the player: not read any more.
+			rig.m_state.m_coop_role = coop_role_t::none;
+			run_frames( rig, 100 );
+			const bool left         = rig.m_connection_reads == 5;
+			rig.m_state.m_coop_role = coop_role_t::guest;
+			const bool hidden       = registry.set_visible( index, false );
+			run_frames( rig, 100 );
+			const bool off = hidden && rig.m_connection_reads == 5;
+
+			const bool preview = connection_preview_ok( rig, index );
+
+			if( !( single && read && waits && again && warns && split && online && left && off && preview ) )
+				std::printf(
+				    "single=%d read=%d waits=%d again=%d warns=%d split=%d online=%d left=%d off=%d preview=%d "
+				    "(%u reads, %s)\n",
+				    single, read, waits, again, warns, split, online, left, off, preview,
+				    static_cast< unsigned >( rig.m_connection_reads ), hud.connection( ).m_status );
+
+			return single && read && waits && again && warns && split && online && left && off && preview;
 		}
 
 		// ---- sharing ------------------------------------------------------------
@@ -4240,12 +4370,8 @@ namespace p2sr::tests {
 			return !text.empty( );
 		}
 
-		// a share code: base64 as RFC 4648 writes it (URL-safe, no padding),
-		// a round trip, and every way a pasted code goes wrong refused with
-		// its own sentence, a newer version before anything after it is read.
-		bool test_share_code( ) {
-			using share::decode_t;
-			using share::kind_t;
+		// base64 both ways, and the lengths and characters it refuses.
+		bool base64_ok( ) {
 			std::string bytes;
 			const bool  base64 = share::base64_encode( "" ).empty( ) && share::base64_encode( "f" ) == "Zg" &&
 			                    share::base64_encode( "fo" ) == "Zm8" && share::base64_encode( "foo" ) == "Zm9v" &&
@@ -4255,6 +4381,37 @@ namespace p2sr::tests {
 			                    share::base64_decode( "-_8", bytes ) && bytes == "\xFB\xFF" &&
 			                    !share::base64_decode( "Zm9vY", bytes ) && !share::base64_decode( "Zm9v+g", bytes ) &&
 			                    bytes.empty( );
+
+			return base64;
+		}
+
+		// each refusal is a sentence for the player.
+		bool refusals_are_said( ) {
+			using share::decode_t;
+			using share::kind_t;
+
+			// each refusal is a sentence for the player.
+			const bool said =
+			    share::refusal( decode_t::newer, kind_t::hud_layout, kind_t::hud_layout ) ==
+			        "This HUD layout comes from a newer version of the client. Update the client to import it." &&
+			    share::refusal( decode_t::wrong_kind, kind_t::hud_layout, kind_t::trigger_set ) ==
+			        "That's a trigger set, not a HUD layout. Import it in the trigger editor." &&
+			    share::refusal( decode_t::damaged, kind_t::trigger_set, kind_t::trigger_set ).find( "cut short" ) !=
+			        std::string::npos &&
+			    share::refusal( decode_t::not_code, kind_t::trigger_set, kind_t::count ) ==
+			        "That isn't a trigger set code. Copy the whole code and try again." &&
+			    share::refusal( decode_t::ok, kind_t::hud_layout, kind_t::hud_layout ).empty( );
+
+			return said;
+		}
+
+		// a share code: base64 as RFC 4648 writes it (URL-safe, no padding),
+		// a round trip, and every way a pasted code goes wrong refused with
+		// its own sentence, a newer version before anything after it is read.
+		bool test_share_code( ) {
+			using share::decode_t;
+			using share::kind_t;
+			const bool base64 = base64_ok( );
 
 			const std::string payload = "Speedrun layout\ntimer 1 top_right -0.025 0.044 size=120\n";
 			const std::string code    = share::encode( kind_t::hud_layout, 1, payload );
@@ -4299,17 +4456,7 @@ namespace p2sr::tests {
 			                       decode_t::not_code &&
 			                   share::decode( " \n\t", kind_t::hud_layout, 1, out, kind, version ) == decode_t::empty;
 
-			// each refusal is a sentence for the player.
-			const bool said =
-			    share::refusal( decode_t::newer, kind_t::hud_layout, kind_t::hud_layout ) ==
-			        "This HUD layout comes from a newer version of the client. Update the client to import it." &&
-			    share::refusal( decode_t::wrong_kind, kind_t::hud_layout, kind_t::trigger_set ) ==
-			        "That's a trigger set, not a HUD layout. Import it in the trigger editor." &&
-			    share::refusal( decode_t::damaged, kind_t::trigger_set, kind_t::trigger_set ).find( "cut short" ) !=
-			        std::string::npos &&
-			    share::refusal( decode_t::not_code, kind_t::trigger_set, kind_t::count ) ==
-			        "That isn't a trigger set code. Copy the whole code and try again." &&
-			    share::refusal( decode_t::ok, kind_t::hud_layout, kind_t::hud_layout ).empty( );
+			const bool said = refusals_are_said( );
 			if( !( base64 && round && blanks && damaged && newer && other && said ) )
 				std::printf( "base64=%d round=%d blanks=%d damaged=%d newer=%d other=%d said=%d\n", base64, round,
 				             blanks, damaged, newer, other, said );
@@ -4352,11 +4499,39 @@ namespace p2sr::tests {
 			return stems && saved && listed;
 		}
 
-		// a HUD layout's round trip: exported from one layout, through a
-		// code, into another, every element's place, visibility and options
-		// come back the same. elements the code doesn't name stay, ids this
-		// client doesn't have are left out, and a practice-only element stays
-		// hidden outside the practice layout.
+		// another client's code: unknown ids left out, practice-only held hidden.
+		bool foreign_layout_held( hud::HudRegistry& registry, std::size_t timer, std::size_t chip ) {
+			using hud::layout_id_t;
+
+			// a code from a client with a mod this one lacks, which shows a
+			// practice-only element in its fullgame layout: the mod's element
+			// is left out, the practice-only one stays hidden, the chip as it was.
+			std::size_t practice_only = registry.count( );
+
+			for( std::size_t index = 0; index < registry.count( ); ++index ) {
+				if( registry.element( index )->m_practice_only )
+					practice_only = index;
+			}
+
+			const hud::placement_t chip_before = registry.placement( chip, layout_id_t::fullgame );
+			hud::shared_layout_t   foreign{
+                "Theirs", { { "other_mod_panel", "1 top 0 0.1" }, { "timer", "1 top_left 0.1 0.1 size=90" } } };
+			if( practice_only < registry.count( ) )
+				foreign.m_elements.push_back( { registry.element( practice_only )->m_id, "1 left 0 0" } );
+
+			const hud::shared_import_t mixed = hud::import_layout( registry, layout_id_t::fullgame, foreign );
+
+			const bool held = practice_only < registry.count( ) && mixed.m_unknown == 1 && mixed.m_held == 1 &&
+			                  mixed.m_shown == 1 &&
+			                  !registry.placement( practice_only, layout_id_t::fullgame ).m_visible &&
+			                  hud::same_placement( registry.placement( chip, layout_id_t::fullgame ), chip_before ) &&
+			                  registry.values( timer, layout_id_t::fullgame )[ hud::option_size ] == 90;
+
+			return held;
+		}
+
+		// a layout exported as a code imports with the same places, visibility and options; unnamed
+		// elements stay, unknown ids are left out and practice-only ones stay hidden.
 		bool test_hud_share_round_trip( ) {
 			using hud::layout_id_t;
 			editor_rig_t rig;
@@ -4405,29 +4580,8 @@ namespace p2sr::tests {
 			                             hud::anchor_t::bottom_right &&
 			                         registry.values( timer, layout_id_t::fullgame )[ hud::option_size ] == 120;
 
-			// a code from a client with a mod this one lacks, which shows a
-			// practice-only element in its fullgame layout: the mod's element
-			// is left out, the practice-only one stays hidden, the chip as it was.
-			std::size_t practice_only = registry.count( );
+			const bool held = foreign_layout_held( registry, timer, chip );
 
-			for( std::size_t index = 0; index < registry.count( ); ++index ) {
-				if( registry.element( index )->m_practice_only )
-					practice_only = index;
-			}
-
-			const hud::placement_t chip_before = registry.placement( chip, layout_id_t::fullgame );
-			hud::shared_layout_t   foreign{
-                "Theirs", { { "other_mod_panel", "1 top 0 0.1" }, { "timer", "1 top_left 0.1 0.1 size=90" } } };
-			if( practice_only < registry.count( ) )
-				foreign.m_elements.push_back( { registry.element( practice_only )->m_id, "1 left 0 0" } );
-
-			const hud::shared_import_t mixed = hud::import_layout( registry, layout_id_t::fullgame, foreign );
-
-			const bool held = practice_only < registry.count( ) && mixed.m_unknown == 1 && mixed.m_held == 1 &&
-			                  mixed.m_shown == 1 &&
-			                  !registry.placement( practice_only, layout_id_t::fullgame ).m_visible &&
-			                  hud::same_placement( registry.placement( chip, layout_id_t::fullgame ), chip_before ) &&
-			                  registry.values( timer, layout_id_t::fullgame )[ hud::option_size ] == 90;
 			if( !( edited && read && same && timer_moved && held ) )
 				std::printf( "edited=%d read=%d (%s) same=%d moved=%d held=%d\n", edited, read, error.c_str( ), same,
 				             timer_moved, held );
@@ -4435,22 +4589,26 @@ namespace p2sr::tests {
 			return edited && read && same && timer_moved && held;
 		}
 
+		// refused with that reason, and nothing read.
+		bool payload_refused( const char* payload, const char* reason ) {
+			hud::shared_layout_t layout;
+			std::string          error;
+
+			return !hud::read_shared( payload, layout, error ) && error.find( reason ) != std::string::npos &&
+			       layout.m_elements.empty( );
+		}
+
 		// a payload that isn't a layout is refused with the reason, never read in part.
 		bool test_hud_share_refused( ) {
 			hud::shared_layout_t layout;
 			std::string          error;
-			const auto           refused = [ & ]( const char* payload, const char* reason ) {
-                error.clear( );
-                return !hud::read_shared( payload, layout, error ) && error.find( reason ) != std::string::npos &&
-                       layout.m_elements.empty( );
-			};
 
-			const bool bad = refused( "Name only\n", "no elements" ) && refused( "", "no elements" ) &&
-			                 refused( "Name\ntimer 1 top_left 0 0\nTimer! 1 top 0 0\n", "line 3" ) &&
-			                 refused( "Name\ntimer 1 nowhere 0 0\n", "line 2" ) &&
-			                 refused( "Name\ntimer 1 top_left 0 5\n", "line 2" ) &&
-			                 refused( "Name\ntimer 1 top_left 0 0\ntimer 0 top 0 0\n", "twice" ) &&
-			                 refused( "Name\ntimer\n", "line 2" );
+			const bool bad = payload_refused( "Name only\n", "no elements" ) && payload_refused( "", "no elements" ) &&
+			                 payload_refused( "Name\ntimer 1 top_left 0 0\nTimer! 1 top 0 0\n", "line 3" ) &&
+			                 payload_refused( "Name\ntimer 1 nowhere 0 0\n", "line 2" ) &&
+			                 payload_refused( "Name\ntimer 1 top_left 0 5\n", "line 2" ) &&
+			                 payload_refused( "Name\ntimer 1 top_left 0 0\ntimer 0 top 0 0\n", "twice" ) &&
+			                 payload_refused( "Name\ntimer\n", "line 2" );
 			const bool good = hud::read_shared( "  Spaced name \r\ntimer 1 top_left 0 0 size=120 unknown=3\r\n\r\n",
 			                                    layout, error ) &&
 			                  layout.m_name == "Spaced name" && layout.m_elements.size( ) == 1 &&
@@ -4459,11 +4617,54 @@ namespace p2sr::tests {
 			return bad && good;
 		}
 
-		// the editor's Share panel: export copies the edited layout's code
-		// under its name, import previews a code at once in the edited
-		// layout, Close puts back what was there, Import keeps it and its
-		// name, and the editor's Cancel undoes that too. a newer or broken
-		// code changes nothing.
+		// export copies the edited layout's code under a name it needs.
+		bool share_export_ok( editor_rig_t& rig ) {
+			using hud::layout_id_t;
+			share::SharePanel& panel = rig.m_editor.share_panel( );
+
+			// export: the name starts from the layout's, the code goes on the clipboard.
+			g_clipboard.clear( );
+			rig.m_editor.open_picker( );
+			const bool exported = panel.act( "toggle" ) && panel.mode( ) == share::panel_mode_t::exporting &&
+			                      !rig.m_editor.picker_open( ) &&
+			                      std::strcmp( panel.name( ), "Challenge mode layout" ) == 0 && panel.act( "copy" ) &&
+			                      g_clipboard == panel.code( ) && !panel.failed( ) &&
+			                      g_clipboard.rfind( "p2sr.hud.1.", 0 ) == 0;
+			panel.set_name( " " );
+			const bool unnamed = !panel.act( "copy" ) && panel.failed( ) &&
+			                     std::strcmp( panel.note( ), "Give it a name first." ) == 0;
+
+			if( !( exported && unnamed ) )
+				std::printf( "  exported=%d unnamed=%d\n", exported, unnamed );
+
+			return exported && unnamed;
+		}
+
+		// a newer or broken code says why and changes nothing.
+		bool share_refuses_bad_codes( editor_rig_t& rig, std::size_t timer, const hud::placement_t& before ) {
+			using hud::layout_id_t;
+			hud::HudRegistry&  registry = rig.m_hud.registry( );
+			share::SharePanel& panel    = rig.m_editor.share_panel( );
+
+			// a newer code and a broken one: said why, nothing changes.
+			panel.act( "import" );
+			g_clipboard      = "p2sr.hud.9.whatever";
+			const bool newer = !panel.act( "paste" ) && panel.failed( ) &&
+			                   std::strstr( panel.note( ), "newer version" ) && !panel.ready( );
+			g_clipboard = share::encode( share::kind_t::hud_layout, hud::share_version, "Name\ntimer nonsense\n" );
+			const bool broken = !panel.act( "paste" ) && panel.failed( ) &&
+			                    std::strstr( panel.note( ), "can't be read" ) && !panel.ready( ) &&
+			                    hud::same_placement( registry.placement( timer, layout_id_t::challenge_mode ), before );
+			const bool keep_none = !panel.act( "keep" );
+
+			if( !( newer && broken && keep_none ) )
+				std::printf( "  newer=%d broken=%d keep_none=%d\n", newer, broken, keep_none );
+
+			return newer && broken && keep_none;
+		}
+
+		// the Share panel copies the layout's code and previews a pasted one at once; Close puts it back,
+		// Import keeps it and Cancel undoes that too. a bad code changes nothing.
 		bool test_editor_share( ) {
 			using hud::layout_id_t;
 			editor_rig_t rig;
@@ -4477,17 +4678,7 @@ namespace p2sr::tests {
 			const std::size_t      timer  = rig.find( "timer" );
 			const hud::placement_t before = registry.placement( timer, layout_id_t::challenge_mode );
 
-			// export: the name starts from the layout's, the code goes on the clipboard.
-			g_clipboard.clear( );
-			rig.m_editor.open_picker( );
-			const bool exported = panel.act( "toggle" ) && panel.mode( ) == share::panel_mode_t::exporting &&
-			                      !rig.m_editor.picker_open( ) &&
-			                      std::strcmp( panel.name( ), "Challenge mode layout" ) == 0 && panel.act( "copy" ) &&
-			                      g_clipboard == panel.code( ) && !panel.failed( ) &&
-			                      g_clipboard.rfind( "p2sr.hud.1.", 0 ) == 0;
-			panel.set_name( " " );
-			const bool unnamed = !panel.act( "copy" ) && panel.failed( ) &&
-			                     std::strcmp( panel.note( ), "Give it a name first." ) == 0;
+			const bool exports = share_export_ok( rig );
 
 			// someone else's layout: the timer at the bottom right.
 			hud::shared_layout_t theirs = hud::share_layout( registry, layout_id_t::challenge_mode, "Bottom timer" );
@@ -4510,16 +4701,7 @@ namespace p2sr::tests {
 			                     hud::same_placement( registry.placement( timer, layout_id_t::challenge_mode ),
 			                                          before );
 
-			// a newer code and a broken one: said why, nothing changes.
-			panel.act( "import" );
-			g_clipboard      = "p2sr.hud.9.whatever";
-			const bool newer = !panel.act( "paste" ) && panel.failed( ) &&
-			                   std::strstr( panel.note( ), "newer version" ) && !panel.ready( );
-			g_clipboard = share::encode( share::kind_t::hud_layout, hud::share_version, "Name\ntimer nonsense\n" );
-			const bool broken = !panel.act( "paste" ) && panel.failed( ) &&
-			                    std::strstr( panel.note( ), "can't be read" ) && !panel.ready( ) &&
-			                    hud::same_placement( registry.placement( timer, layout_id_t::challenge_mode ), before );
-			const bool keep_none = !panel.act( "keep" );
+			const bool strict = share_refuses_bad_codes( rig, timer, before );
 
 			// Import keeps it under the name given; the editor's Cancel puts back both.
 			g_clipboard = share::encode( share::kind_t::hud_layout, hud::share_version, hud::write_shared( theirs ) );
@@ -4535,15 +4717,22 @@ namespace p2sr::tests {
 			const bool cancelled = hud::same_placement( registry.placement( timer, layout_id_t::challenge_mode ),
 			                                            before ) &&
 			                       registry.name( layout_id_t::challenge_mode ).empty( );
-			if( !( exported && unnamed && previewed && dropped && newer && broken && keep_none && kept && cancelled ) )
-				std::printf( "exported=%d unnamed=%d previewed=%d dropped=%d newer=%d broken=%d keep_none=%d kept=%d "
-				             "cancelled=%d note=%s\n",
-				             exported, unnamed, previewed, dropped, newer, broken, keep_none, kept, cancelled,
-				             panel.note( ) );
+			if( !( exports && previewed && dropped && strict && kept && cancelled ) )
+				std::printf( "  exports=%d previewed=%d dropped=%d strict=%d kept=%d cancelled=%d note=%s\n", exports,
+				             previewed, dropped, strict, kept, cancelled, panel.note( ) );
 
 			g_clipboard.clear( );
 
-			return exported && unnamed && previewed && dropped && newer && broken && keep_none && kept && cancelled;
+			return exports && previewed && dropped && strict && kept && cancelled;
+		}
+
+		std::size_t lit_keys( const hud::Hud& hud ) {
+			std::size_t lit{ };
+
+			for( std::size_t key = 0; key < hud::Hud::key_count; ++key )
+				lit += hud.key( key ) ? 1 : 0;
+
+			return lit;
 		}
 
 		// a demo's values are its recording player's, never the viewer's;
@@ -4572,17 +4761,8 @@ namespace p2sr::tests {
 			state.m_player.m_velocity = { 10.0f, 0.0f, 0.0f };
 			state.m_player.m_buttons  = button_forward;
 			const auto frame          = [ & ] { events.dispatch( frame_event_t{ 0, 1.0f, &state } ); };
-			const auto keys           = [ & ] {
-                std::size_t lit{ };
-
-                for( std::size_t key = 0; key < hud::Hud::key_count; ++key )
-                    lit += hud.key( key ) ? 1 : 0;
-
-                return lit;
-			};
-
 			frame( );
-			const bool shown = hud.speed( ) == 300 && keys( ) == 1;
+			const bool shown = hud.speed( ) == 300 && lit_keys( hud ) == 1;
 
 			hud.registry( ).set_away( true );
 			recorded.m_velocity        = { 400.0f, 0.0f, 0.0f };
@@ -4597,7 +4777,7 @@ namespace p2sr::tests {
 			recorded = { };
 			frame( );
 			frame( );
-			const bool unknown = hud.speed( ) == 0 && keys( ) == 0;
+			const bool unknown = hud.speed( ) == 0 && lit_keys( hud ) == 0;
 			hud.remove( );
 
 			return shown && away && back && unknown;

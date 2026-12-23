@@ -32,7 +32,7 @@
 
 namespace p2sr::tests {
 	namespace {
-		using sar_import::SarImportScreen;
+		using custom_actions::step_kind_t;
 		using sar_import::action_plan_t;
 		using sar_import::applied_t;
 		using sar_import::apply_plan;
@@ -64,6 +64,7 @@ namespace p2sr::tests {
 		using sar_import::sar_cvar_t;
 		using sar_import::sar_cvar_value;
 		using sar_import::sar_cvars;
+		using sar_import::SarImportScreen;
 		using sar_import::scope_t;
 		using sar_import::section_count;
 		using sar_import::section_t;
@@ -72,7 +73,6 @@ namespace p2sr::tests {
 		using sar_import::store_row;
 		using sar_import::undo_import;
 		using sar_import::value_map_t;
-		using custom_actions::step_kind_t;
 
 		// the choices of the Demos row the import sets.
 		constexpr setting_choice_t demo_blocks[]{ { "off", "Off" }, { "list", "The list" }, { "all", "All commands" } };
@@ -318,6 +318,7 @@ namespace p2sr::tests {
 			return out;
 		}
 
+		// a bench with the SAR import installed; ok says whether it was.
 		std::unique_ptr< bench_t > make_bench( bool& ok ) {
 			auto bench = std::make_unique< bench_t >( );
 			ok         = bench->start( );
@@ -384,6 +385,7 @@ namespace p2sr::tests {
 			return nullptr;
 		}
 
+		// the plan lists what among the lines it leaves out.
 		bool skipped( const plan_t& plan, const char* what ) {
 			for( const skip_t& skip : plan.m_skipped ) {
 				if( skip.m_what.find( what ) != std::string::npos )
@@ -393,11 +395,13 @@ namespace p2sr::tests {
 			return false;
 		}
 
+		// the plan binds key to expected.
 		bool bound( const plan_t& plan, const char* key, const char* expected ) {
 			const bind_change_t* bind = bind_of( plan, key );
 			return bind && bind_text( *bind, 7 ) == expected;
 		}
 
+		// the plan sets row to value.
 		bool changed( const plan_t& plan, const char* row, const char* value ) {
 			const setting_change_t* change = setting_of( plan, row );
 			return change && change->m_step.m_value == value;
@@ -405,6 +409,7 @@ namespace p2sr::tests {
 
 		// ---- the reader -------------------------------------------------
 
+		// the functions of a cfg, expanded into the binds and actions they make.
 		bool test_function_expansion( ) {
 			// arguments, svars and escapes.
 			const std::map< std::string, std::string > svars{ { "amount", "0.3" } };
@@ -412,6 +417,7 @@ namespace p2sr::tests {
 			       expand_function( "say $'hi$'; cost $$5; $-x $amount", { }, svars ) == "say \"hi\"; cost $5; x 0.3";
 		}
 
+		// a cfg's conditions, resolved by what they ask.
 		bool test_conditions( ) {
 			// a condition holds, and names the maps and mode it is scoped to.
 			condition_node_t                           node;
@@ -496,6 +502,14 @@ namespace p2sr::tests {
 			return binds && settings && undo;
 		}
 
+		// the action remaps the wheel up to jump, held or toggled as mode says.
+		bool remaps( const action_plan_t* action, custom_actions::mode_t mode ) {
+			return action && action->m_action.m_mode == mode && action->m_action.m_steps.size( ) == 1 &&
+			       action->m_action.m_steps[ 0 ].m_kind == step_kind_t::key_remap &&
+			       action->m_action.m_steps[ 0 ].m_row == "MWHEELUP" &&
+			       action->m_action.m_steps[ 0 ].m_value == "+jump";
+		}
+
 		// an alias that rebinds a key while held or switched on is a custom
 		// action that remaps it; one that leaves the key on another bind isn't.
 		bool test_rebind_aliases( ) {
@@ -504,13 +518,6 @@ namespace p2sr::tests {
 			const plan_t plan  = bench->plan( "rebind" );
 
 			// held and toggled rebinds are remaps; one onto another bind isn't.
-			const auto remaps = []( const action_plan_t* action, custom_actions::mode_t mode ) {
-				return action && action->m_action.m_mode == mode && action->m_action.m_steps.size( ) == 1 &&
-				       action->m_action.m_steps[ 0 ].m_kind == step_kind_t::key_remap &&
-				       action->m_action.m_steps[ 0 ].m_row == "MWHEELUP" &&
-				       action->m_action.m_steps[ 0 ].m_value == "+jump";
-			};
-
 			const bool result = ok && remaps( action_of( plan, "jumpscript" ), custom_actions::mode_t::hold ) &&
 			                    remaps( action_of( plan, "wheeljump" ), custom_actions::mode_t::toggle ) &&
 			                    !action_of( plan, "+stuck" ) && skipped( plan, "+stuck" ) &&
@@ -553,6 +560,7 @@ namespace p2sr::tests {
 			return result;
 		}
 
+		// a cfg written by hand: its binds, settings, actions and what is left out.
 		bool test_handmade( ) {
 			bool         ok    = false;
 			auto         bench = make_bench( ok );
@@ -612,6 +620,7 @@ namespace p2sr::tests {
 			return binds && action && note && settings && rules && trigger_sets;
 		}
 
+		// files that run each other are read once.
 		bool test_exec_cycle( ) {
 			// every file of a folder that runs itself in a loop.
 			bool         ok    = false;
@@ -700,6 +709,7 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		// which files of a game folder are listed, and who runs which.
 		bool test_file_list( ) {
 			// autoexec.cfg, the files it runs under it (each once, the loop
 			// cut), then the file run by hand.
@@ -747,6 +757,7 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// Apply writes the rows and binds, Undo puts them back.
 		bool test_apply_undo( ) {
 			// a bench with two binds of the player's, and what it looks like before.
 			bool ok                                                    = false;
@@ -917,27 +928,26 @@ namespace p2sr::tests {
 			}
 		};
 
+		// the change is V's.
+		bool binds_v( const bind_change_t& change ) {
+			return change.m_code == settings::key_named( "V" );
+		}
+
 		// V's old bind, fov_flip: found without case, marked where it is.
 		bool search_marks_old_bind( review_t& review, const plan_t& plan ) {
 			const std::size_t binds = plan.m_binds.size( );
 
 			// V's old bind, fov_flip: found without case, marked where it is.
 			review.screen.search( "FOV" );
-			bool       marked = true;
-			const bool fov =
-			    review.screen.matches( section_t::binds ) == 1 && review.shown( section_t::binds, &marked ) == 1 &&
-			    marked && review.count( section_t::binds ) == "1 of " + std::to_string( binds ) &&
-			    review.screen.section( section_t::binds ).m_matched &&
-			    std::strstr( review.screen
-			                     .line( section_t::binds, static_cast< std::size_t >(
-			                                                  std::find_if( plan.m_binds.begin( ), plan.m_binds.end( ),
-			                                                                []( const bind_change_t& change ) {
-				                                                                return change.m_code ==
-				                                                                       settings::key_named( "V" );
-			                                                                } ) -
-			                                                  plan.m_binds.begin( ) ) )
-			                     ->m_sub,
-			                 "Was: <span class=\"hit\">fov</span>_flip" );
+			bool              marked = true;
+			const std::size_t v      = static_cast< std::size_t >(
+                std::find_if( plan.m_binds.begin( ), plan.m_binds.end( ), &binds_v ) - plan.m_binds.begin( ) );
+			const bool fov = review.screen.matches( section_t::binds ) == 1 &&
+			                 review.shown( section_t::binds, &marked ) == 1 && marked &&
+			                 review.count( section_t::binds ) == "1 of " + std::to_string( binds ) &&
+			                 review.screen.section( section_t::binds ).m_matched &&
+			                 std::strstr( review.screen.line( section_t::binds, v )->m_sub,
+			                              "Was: <span class=\"hit\">fov</span>_flip" );
 
 			return fov;
 		}
@@ -1021,6 +1031,46 @@ namespace p2sr::tests {
 			return all && fov && by_file && none && back && places;
 		}
 
+		// a file another runs follows that one's switch, and unfolds with it.
+		bool files_follow_and_unfold( SarImportScreen& screen, const review_line_t& a, const review_line_t& b ) {
+			// a file another runs follows that one's switch.
+			const bool follows = a.m_follows && !a.m_switch && a.m_on;
+			screen.toggle_file( 0 );
+			const bool switched = !a.m_on && !b.m_on;
+			screen.toggle_file( 0 );
+
+			screen.fold_line( section_t::files, 1 );
+			const bool opened = a.m_open && b.m_shown && a.m_folded[ 0 ] == '\0';
+			screen.fold_line( section_t::files, 1 );
+			const bool closed = !a.m_open && !b.m_shown;
+
+			if( !( follows && switched && opened && closed ) )
+				std::printf( "\n  follows %d switched %d opened %d closed %d\n", follows, switched, opened, closed );
+
+			return follows && switched && opened && closed;
+		}
+
+		// the keyboard: the first key shows where it is, then moves, switches and unfolds.
+		bool keyboard_moves_and_unfolds( SarImportScreen& screen, const review_line_t& top, const review_line_t& a,
+		                                 const review_line_t& b ) {
+			// the keyboard: the first key shows where it is (Files' heading),
+			// Down moves to autoexec.cfg, Space switches it, Right opens a.cfg.
+			screen.key( ui_key::down );
+			const bool head = screen.section( section_t::files ).m_focused;
+			screen.key( ui_key::down );
+			screen.key( ui_key::space );
+			const bool keyed = !top.m_on && top.m_focused && !screen.section( section_t::files ).m_focused;
+			screen.key( ui_key::space );
+			screen.key( ui_key::down );
+			screen.key( ui_key::right );
+			const bool unfolded = top.m_on && a.m_focused && a.m_open && b.m_shown;
+
+			if( !( head && keyed && unfolded ) )
+				std::printf( "\n  head %d keyed %d unfolded %d\n", head, keyed, unfolded );
+
+			return head && keyed && unfolded;
+		}
+
 		// sections fold and keep it for the session, Skipped starts folded;
 		// files sit under the file that runs them, folded past the first
 		// level, and a search opens the ones that hold a match.
@@ -1048,16 +1098,7 @@ namespace p2sr::tests {
 			                  a->m_branch && !a->m_open && a->m_shown && std::string{ a->m_folded } == "1 file" &&
 			                  b->m_depth == 2 && !b->m_shown && hand->m_depth == 0 && hand->m_shown && hand->m_switch;
 
-			// a file another runs follows that one's switch.
-			const bool follows = a->m_follows && !a->m_switch && a->m_on;
-			screen.toggle_file( 0 );
-			const bool switched = !a->m_on && !b->m_on;
-			screen.toggle_file( 0 );
-
-			screen.fold_line( section_t::files, 1 );
-			const bool opened = a->m_open && b->m_shown && a->m_folded[ 0 ] == '\0';
-			screen.fold_line( section_t::files, 1 );
-			const bool closed = !a->m_open && !b->m_shown;
+			const bool files = files_follow_and_unfold( screen, *a, *b );
 
 			// kept while the screen is open again; a search opens a.cfg to
 			// its match and doesn't change what the player folded.
@@ -1074,44 +1115,69 @@ namespace p2sr::tests {
 			screen.key( ui_key::escape );
 			const bool after = !a->m_open && !b->m_shown && hand->m_shown && !screen.section( section_t::binds ).m_open;
 
-			// the keyboard: the first key shows where it is (Files' heading),
-			// Down moves to autoexec.cfg, Space switches it, Right opens a.cfg.
-			screen.key( ui_key::down );
-			const bool head = screen.section( section_t::files ).m_focused;
-			screen.key( ui_key::down );
-			screen.key( ui_key::space );
-			const bool keyed = !top->m_on && top->m_focused && !screen.section( section_t::files ).m_focused;
-			screen.key( ui_key::space );
-			screen.key( ui_key::down );
-			screen.key( ui_key::right );
-			const bool unfolded = top->m_on && a->m_focused && a->m_open && b->m_shown;
+			const bool keys = keyboard_moves_and_unfolds( screen, *top, *a, *b );
 
-			if( !( sections && tree && follows && switched && opened && closed && kept && searched && after && head &&
-			       keyed && unfolded ) )
-				std::printf( "\n  sections %d tree %d follows %d switched %d opened %d closed %d kept %d searched %d "
-				             "after %d head %d keyed %d unfolded %d\n",
-				             sections, tree, follows, switched, opened, closed, kept, searched, after, head, keyed,
-				             unfolded );
+			if( !( sections && tree && kept && searched && after ) )
+				std::printf( "\n  sections %d tree %d kept %d searched %d after %d\n", sections, tree, kept, searched,
+				             after );
 
-			return sections && tree && follows && switched && opened && closed && kept && searched && after && head &&
-			       keyed && unfolded;
+			return sections && tree && files && kept && searched && after && keys;
 		}
 
+		// the index of the first line that is says yes to.
 		template < typename T, typename F >
 		std::int32_t index_where( const std::vector< T >& lines, F is ) {
 			return static_cast< std::int32_t >( std::find_if( lines.begin( ), lines.end( ), is ) - lines.begin( ) );
 		}
 
+		// the change is F's.
 		bool binds_f( const bind_change_t& change ) {
 			return change.m_code == settings::key_named( "F" );
 		}
 
+		// the change is Prevent EHM's.
 		bool sets_prevent_ehm( const setting_change_t& change ) {
 			return change.m_step.m_row == "feature_prevent_ehm";
 		}
 
+		// the change is a key that starts a custom action.
 		bool starts_action( const bind_change_t& change ) {
 			return change.m_action >= 0;
+		}
+
+		// lines switched off leave what Apply gets; the key that starts a custom action leaves with it.
+		bool lines_leave_apply( review_t& review, const plan_t& plan, std::int32_t f, std::int32_t ehm,
+		                        std::int32_t started ) {
+			// F and the setting out: the footer counts follow.
+			review.screen.toggle_line( section_t::binds, f );
+			review.screen.toggle_line( section_t::settings, ehm );
+			plan_t     chosen = review.screen.chosen( );
+			const bool out    = chosen.m_binds.size( ) == plan.m_binds.size( ) - 1 && !bind_of( chosen, "F" ) &&
+			                 chosen.m_settings.size( ) == plan.m_settings.size( ) - 1 &&
+			                 !setting_of( chosen, "feature_prevent_ehm" ) &&
+			                 chosen.m_actions.size( ) == plan.m_actions.size( ) &&
+			                 !review.screen.line( section_t::binds, static_cast< std::size_t >( f ) )->m_on;
+
+			// the custom action out: the key that starts it follows, and its
+			// own switch can't put it back alone.
+			const std::int32_t action = plan.m_binds[ static_cast< std::size_t >( started ) ].m_action;
+			review.screen.toggle_line( section_t::actions, action );
+			review.screen.toggle_line( section_t::binds, started );
+			chosen                  = review.screen.chosen( );
+			const review_line_t* by = review.screen.line( section_t::binds, static_cast< std::size_t >( started ) );
+			const bool           follows = chosen.m_actions.size( ) == plan.m_actions.size( ) - 1 &&
+			                     chosen.m_binds.size( ) == plan.m_binds.size( ) - 2 && by->m_follows && !by->m_on;
+			review.screen.toggle_line( section_t::actions, action );
+			chosen          = review.screen.chosen( );
+			const bool back = chosen.m_actions.size( ) == plan.m_actions.size( ) &&
+			                  chosen.m_binds.size( ) == plan.m_binds.size( ) - 1 && by->m_on && !by->m_follows;
+
+			if( !( out && follows && back ) ) {
+				std::printf( "\n  out %d follows %d back %d\n", out, follows, back );
+				dump( chosen );
+			}
+
+			return out && follows && back;
 		}
 
 		// a line switched off stays out of Apply, and only it: a key whose
@@ -1143,29 +1209,7 @@ namespace p2sr::tests {
 				return false;
 			}
 
-			// F and the setting out: the footer counts follow.
-			review.screen.toggle_line( section_t::binds, f );
-			review.screen.toggle_line( section_t::settings, ehm );
-			plan_t     chosen = review.screen.chosen( );
-			const bool out    = chosen.m_binds.size( ) == plan.m_binds.size( ) - 1 && !bind_of( chosen, "F" ) &&
-			                 chosen.m_settings.size( ) == plan.m_settings.size( ) - 1 &&
-			                 !setting_of( chosen, "feature_prevent_ehm" ) &&
-			                 chosen.m_actions.size( ) == plan.m_actions.size( ) &&
-			                 !review.screen.line( section_t::binds, static_cast< std::size_t >( f ) )->m_on;
-
-			// the custom action out: the key that starts it follows, and its
-			// own switch can't put it back alone.
-			const std::int32_t action = plan.m_binds[ static_cast< std::size_t >( started ) ].m_action;
-			review.screen.toggle_line( section_t::actions, action );
-			review.screen.toggle_line( section_t::binds, started );
-			chosen                  = review.screen.chosen( );
-			const review_line_t* by = review.screen.line( section_t::binds, static_cast< std::size_t >( started ) );
-			const bool           follows = chosen.m_actions.size( ) == plan.m_actions.size( ) - 1 &&
-			                     chosen.m_binds.size( ) == plan.m_binds.size( ) - 2 && by->m_follows && !by->m_on;
-			review.screen.toggle_line( section_t::actions, action );
-			chosen          = review.screen.chosen( );
-			const bool back = chosen.m_actions.size( ) == plan.m_actions.size( ) &&
-			                  chosen.m_binds.size( ) == plan.m_binds.size( ) - 1 && by->m_on && !by->m_follows;
+			const bool chosen_lines = lines_leave_apply( review, plan, f, ehm, started );
 
 			// applied without them; Undo puts everything back.
 			std::string error;
@@ -1177,13 +1221,12 @@ namespace p2sr::tests {
 
 			const bool undone = undo_import( bench->targets( ), error ) && bench->binds == binds_before &&
 			                    bench->variables == vars_before && settings_text( *bench ) == config_before;
-			if( !( out && follows && back && applied && undone ) ) {
-				std::printf( "\n  out %d follows %d back %d applied %d undone %d: %s\n", out, follows, back, applied,
-				             undone, error.c_str( ) );
-				dump( chosen );
+			if( !( applied && undone ) ) {
+				std::printf( "\n  applied %d undone %d: %s\n", applied, undone, error.c_str( ) );
+				dump( review.screen.chosen( ) );
 			}
 
-			return out && follows && back && applied && undone;
+			return chosen_lines && applied && undone;
 		}
 
 		constexpr test_t tests[]{

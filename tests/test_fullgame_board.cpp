@@ -35,7 +35,6 @@ namespace p2sr::tests {
 		using fullgame::watch_bounds_t;
 		using fullgame::watch_paths;
 
-
 		std::vector< speedrun::run_t > board( const char* name ) {
 			const std::string body =
 			    read_text( fixture_path( ( std::string{ "fixtures/speedrun/" } + name ).c_str( ) ) );
@@ -175,6 +174,55 @@ namespace p2sr::tests {
 			return runs;
 		}
 
+		// a page that fails is asked again only on Retry, and then appends its runs.
+		bool failed_page_is_retried( board_pages_t& pages, std::vector< speedrun::run_t >& held ) {
+			std::vector< speedrun::run_t > answer;
+
+			// it fails: no page until Retry, which asks the same one.
+			if( take_page( pages, nullptr, held ) != 0 || !pages.m_failed || held.size( ) != 101 ||
+			    next_page( pages, held.size( ), 101 ) != 0 )
+				return false;
+
+			if( retry_page( pages ) != 200 || pages.m_failed || retry_page( pages ) != 0 )
+				return false;
+
+			pages.m_asking = true;
+
+			// the board to 200 appends the runs past the tie, in place.
+			answer = placed( 1, 100 );
+			answer.push_back( answer.back( ) );
+			const std::vector< speedrun::run_t > deeper = placed( 102, 200 );
+			answer.insert( answer.end( ), deeper.begin( ), deeper.end( ) );
+
+			if( take_page( pages, &answer, held ) != 99 || held.size( ) != 200 || held[ 100 ].m_id != "tied" ||
+			    held[ 101 ].m_place != 102 || pages.m_ended )
+				return false;
+
+			return true;
+		}
+
+		// a short page ends the board, and so does a full one that adds nothing.
+		bool board_end_stops_asking( board_pages_t& pages, std::vector< speedrun::run_t >& held ) {
+			std::vector< speedrun::run_t > answer;
+
+			// a page shorter than its top ends the board: nothing more is asked.
+			pages.m_asking = true;
+			answer         = placed( 1, 250 );
+			if( take_page( pages, &answer, held ) != 50 || !pages.m_ended ||
+			    next_page( pages, held.size( ), 250 ) != 0 )
+				return false;
+
+			// a full page that adds nothing ends it too.
+			board_pages_t                  same_pages{ 100, true, false, false };
+			std::vector< speedrun::run_t > same_held = placed( 1, 100 );
+
+			answer = placed( 1, 200 );
+			for( speedrun::run_t& run : answer )
+				run.m_place = std::min( run.m_place, 100 );
+
+			return take_page( same_pages, &answer, same_held ) == 0 && same_pages.m_ended;
+		}
+
 		// the page cursor: the first page, the next only near the end and
 		// only once, a page that fails and its retry, then the end.
 		bool test_board_pages( ) {
@@ -207,42 +255,10 @@ namespace p2sr::tests {
 			if( next_page( pages, held.size( ), 101 ) != 0 )
 				return false;
 
-			// it fails: no page until Retry, which asks the same one.
-			if( take_page( pages, nullptr, held ) != 0 || !pages.m_failed || held.size( ) != 101 ||
-			    next_page( pages, held.size( ), 101 ) != 0 )
+			if( !failed_page_is_retried( pages, held ) )
 				return false;
 
-			if( retry_page( pages ) != 200 || pages.m_failed || retry_page( pages ) != 0 )
-				return false;
-
-			pages.m_asking = true;
-
-			// the board to 200 appends the runs past the tie, in place.
-			answer = placed( 1, 100 );
-			answer.push_back( answer.back( ) );
-			const std::vector< speedrun::run_t > deeper = placed( 102, 200 );
-			answer.insert( answer.end( ), deeper.begin( ), deeper.end( ) );
-
-			if( take_page( pages, &answer, held ) != 99 || held.size( ) != 200 || held[ 100 ].m_id != "tied" ||
-			    held[ 101 ].m_place != 102 || pages.m_ended )
-				return false;
-
-			// a page shorter than its top ends the board: nothing more is asked.
-			pages.m_asking = true;
-			answer         = placed( 1, 250 );
-			if( take_page( pages, &answer, held ) != 50 || !pages.m_ended ||
-			    next_page( pages, held.size( ), 250 ) != 0 )
-				return false;
-
-			// a full page that adds nothing ends it too.
-			board_pages_t                  same_pages{ 100, true, false, false };
-			std::vector< speedrun::run_t > same_held = placed( 1, 100 );
-
-			answer = placed( 1, 200 );
-			for( speedrun::run_t& run : answer )
-				run.m_place = std::min( run.m_place, 100 );
-
-			return take_page( same_pages, &answer, same_held ) == 0 && same_pages.m_ended;
+			return board_end_stops_asking( pages, held );
 		}
 
 		run_demos::demo_t demo_of( const char* path, const char* map, robot_t robot ) {
@@ -328,9 +344,9 @@ namespace p2sr::tests {
 			const std::vector< std::string > coop{
 			    bounds_demo( root, "a.dem", "mp_coop_start", nullptr, 0 ),
 			    bounds_demo( root, "b.dem", "mp_coop_paint_longjump_intro",
-			          "playvideo_exitcommand_nointerrupt coop_outro end_movie other_movie", 200 ),
+			                 "playvideo_exitcommand_nointerrupt coop_outro end_movie other_movie", 200 ),
 			    bounds_demo( root, "c.dem", "mp_coop_paint_longjump_intro",
-			          "playvideo_exitcommand_nointerrupt coop_outro end_movie vault-movie_outro", 450 ) };
+			                 "playvideo_exitcommand_nointerrupt coop_outro end_movie vault-movie_outro", 450 ) };
 
 			// coop's end, with the map file and without.
 			const watch_bounds_t outro  = watch_bounds( *find_category( "coop_amc", false ), coop, root.path( ) );
@@ -415,10 +431,10 @@ namespace p2sr::tests {
 			                                      count_demo( root, "b.dem", "sp_a1_intro2", 2268, 2268, true ) };
 
 			// time it against the board's time, without one, and without a count.
-			const category_t&                sp      = *find_category( "sp", false );
-			const watch_bounds_t             board   = watch_bounds( sp, run, "", 22308 );
-			const watch_bounds_t             counted = watch_bounds( sp, run, "" );
-			const watch_bounds_t             none    = watch_bounds( sp, { run[ 0 ] }, "" );
+			const category_t&    sp      = *find_category( "sp", false );
+			const watch_bounds_t board   = watch_bounds( sp, run, "", 22308 );
+			const watch_bounds_t counted = watch_bounds( sp, run, "" );
+			const watch_bounds_t none    = watch_bounds( sp, { run[ 0 ] }, "" );
 
 			// the count places each demo on the run's clock.
 			const bool ok = board.m_times.size( ) == 2 && board.m_times[ 0 ].m_before == 0 &&
@@ -430,8 +446,8 @@ namespace p2sr::tests {
 			if( !ok )
 				std::printf( "  %zu times, skip %d, totals %d / %d, %zu without a count\n", board.m_times.size( ),
 				             board.m_times.empty( ) ? 0 : static_cast< int >( board.m_times[ 0 ].m_skip ),
-				             static_cast< int >( watched_total( board ) ), static_cast< int >( watched_total( counted ) ),
-				             none.m_times.size( ) );
+				             static_cast< int >( watched_total( board ) ),
+				             static_cast< int >( watched_total( counted ) ), none.m_times.size( ) );
 
 			return ok;
 		}

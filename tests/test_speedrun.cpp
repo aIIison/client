@@ -18,8 +18,8 @@
 
 namespace p2sr::tests {
 	namespace {
-		using speedrun::Boards;
 		using speedrun::board_url;
+		using speedrun::Boards;
 		using speedrun::invalid_request;
 		using speedrun::parse_board;
 		using speedrun::parse_run;

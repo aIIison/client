@@ -87,11 +87,11 @@ namespace p2sr::tests {
 			const std::size_t written = length ? livesplit_ws_handshake( key, length, answer, sizeof( answer ) ) : 0;
 
 			return livesplit_ws_request_length( request.data( ), request.size( ) ) == request.size( ) - 5 &&
-			    livesplit_ws_request_length( request.data( ), 20 ) == 0 &&
-			    std::string( key, length ) == "dGhlIHNhbXBsZSBub25jZQ==" && written == std::strlen( answer ) &&
-			    std::string( answer ) == "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: "
-			                             "Upgrade\r\nSec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\n\r\n" &&
-			    livesplit_ws_request_key( "GET / HTTP/1.1\r\n\r\n", 18, &key ) == 0;
+			       livesplit_ws_request_length( request.data( ), 20 ) == 0 &&
+			       std::string( key, length ) == "dGhlIHNhbXBsZSBub25jZQ==" && written == std::strlen( answer ) &&
+			       std::string( answer ) == "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: "
+			                                "Upgrade\r\nSec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\n\r\n" &&
+			       livesplit_ws_request_key( "GET / HTTP/1.1\r\n\r\n", 18, &key ) == 0;
 		}
 
 		bool test_websocket( ) {
@@ -289,7 +289,8 @@ namespace p2sr::tests {
 			// connected: the run's events are sent, and the status names the server.
 			if( ok ) {
 				ok = server_gets_run( rig, connection );
-				ok = ok && livesplit_status_line( rig ) == "connected to LiveSplit at 127.0.0.1:" + std::to_string( port );
+				ok = ok &&
+				     livesplit_status_line( rig ) == "connected to LiveSplit at 127.0.0.1:" + std::to_string( port );
 			}
 
 			// the server goes away: the state says so, and the mod comes back by itself.
@@ -349,7 +350,8 @@ namespace p2sr::tests {
 		bool one_gets_run( rig_t& rig, livesplit_socket_t connection ) {
 			// its last split comes as a split, so the finish adds none.
 			rig.m_events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a1_intro1", "fullgame:sp", 200 } );
-			rig.m_events.dispatch( timer_split_event_t{ timer_kind_t::fullgame, "Container Ride", 0, 120, 120, false } );
+			rig.m_events.dispatch(
+			    timer_split_event_t{ timer_kind_t::fullgame, "Container Ride", 0, 120, 120, false } );
 			rig.m_events.dispatch( timer_finish_event_t{ timer_kind_t::fullgame, 120, sixtieth, 2.0 } );
 
 			const std::string expected =

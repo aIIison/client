@@ -1,10 +1,10 @@
 #!/usr/bin/env pwsh
-# viewsnaps (#1378): runs tests/game/viewsnaps_first_input.cfg in one hidden
+# viewsnaps: runs tests/game/viewsnaps_first_input.cfg in one hidden
 # start (scripts/game_test.ps1) and checks the game's console log: the CM
 # load's snap set the count divider before the game's first read of the mouse
 # in the map (no later than the read count the map loaded with), and the snap
 # was armed by the map load, not by the level start's frame.
-# Windows and Linux (#1289). Exit code 0 when it holds.
+# Windows and Linux. Exit code 0 when it holds.
 #
 #   powershell -File tests/game/viewsnaps_first_input.ps1
 param(
@@ -19,7 +19,8 @@ $common = @{ DataFolder = $data }
 if ($Build) { $common.Build = $Build }
 if ($Game) { $common.Game = $Game }
 
-& (Join-Path $repo 'scripts/game_test.ps1') -Script (Join-Path $PSScriptRoot 'viewsnaps_first_input.cfg') @common | Out-Null
+& (Join-Path $repo 'scripts/game_test.ps1') -Script (Join-Path $PSScriptRoot 'viewsnaps_first_input.cfg') @common |
+    Out-Null
 $console = Join-Path $data 'logs/console.log'
 $log = if (Test-Path -LiteralPath $console) { [IO.File]::ReadAllText($console) } else { '' }
 Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction Continue
