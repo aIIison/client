@@ -11,6 +11,13 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/ui/render/world_labels.cpp
   src/ui/ui.cpp
   src/ui/ui_backend.cpp
+  src/ui/ui_backend_commands.cpp
+  src/ui/ui_backend_hud.cpp
+  src/ui/ui_backend_input.cpp
+  src/ui/ui_backend_models.cpp
+  src/ui/ui_backend_probe.cpp
+  src/ui/ui_backend_screens.cpp
+  src/ui/ui_backend_toasts.cpp
   src/ui/elements/ui_list.cpp
   src/ui/elements/dropdown.cpp
   src/ui/elements/colour_picker.cpp
@@ -29,5 +36,6 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/ui/pointer_cursor.cpp
   src/ui/test_pointer.cpp
   src/ui/render/frame_recorder.cpp
+  src/ui/render/save_back_buffer.cpp
   src/ui/ui_sounds.cpp
 )

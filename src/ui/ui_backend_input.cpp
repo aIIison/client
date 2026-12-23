@@ -1,0 +1,278 @@
+#include "ui_backend.h"
+
+#include "elements/find_field.h"
+#include "os.h"
+#include "screen_input.h"
+#include "ui_backend_documents.h"
+
+#include <RmlUi/Core.h>
+
+// the UiBackend's input: which of the window's events the UI takes, on the
+// window's thread, and handing them to the key capture, the shortcuts and
+// RmlUi, on the presenting one.
+
+namespace p2sr {
+	// screen_input.h spells RmlUi's key identifiers without its headers.
+	static_assert( ui_key::space == Rml::Input::KI_SPACE && ui_key::digit_0 == Rml::Input::KI_0 &&
+	               ui_key::digit_9 == Rml::Input::KI_9 && ui_key::a == Rml::Input::KI_A &&
+	               ui_key::v == Rml::Input::KI_V && ui_key::x == Rml::Input::KI_X && ui_key::z == Rml::Input::KI_Z &&
+	               ui_key::numpad_0 == Rml::Input::KI_NUMPAD0 && ui_key::numpad_9 == Rml::Input::KI_NUMPAD9 &&
+	               ui_key::numpad_enter == Rml::Input::KI_NUMPADENTER && ui_key::tab == Rml::Input::KI_TAB &&
+	               ui_key::enter == Rml::Input::KI_RETURN && ui_key::escape == Rml::Input::KI_ESCAPE &&
+	               ui_key::page_up == Rml::Input::KI_PRIOR && ui_key::page_down == Rml::Input::KI_NEXT &&
+	               ui_key::end == Rml::Input::KI_END && ui_key::home == Rml::Input::KI_HOME &&
+	               ui_key::up == Rml::Input::KI_UP && ui_key::down == Rml::Input::KI_DOWN &&
+	               ui_key::left == Rml::Input::KI_LEFT && ui_key::right == Rml::Input::KI_RIGHT );
+
+	int rml_key( os::key_t key ) noexcept {
+		using os::key_t;
+		const int value = static_cast< int >( key );
+		if( key >= key_t::a && key <= key_t::z )
+			return Rml::Input::KI_A + ( value - static_cast< int >( key_t::a ) );
+		if( key >= key_t::digit_0 && key <= key_t::digit_9 )
+			return Rml::Input::KI_0 + ( value - static_cast< int >( key_t::digit_0 ) );
+		if( key >= key_t::f1 && key <= key_t::f12 )
+			return Rml::Input::KI_F1 + ( value - static_cast< int >( key_t::f1 ) );
+
+		switch( key ) {
+		case key_t::up:
+			return Rml::Input::KI_UP;
+		case key_t::down:
+			return Rml::Input::KI_DOWN;
+		case key_t::left:
+			return Rml::Input::KI_LEFT;
+		case key_t::right:
+			return Rml::Input::KI_RIGHT;
+		case key_t::home:
+			return Rml::Input::KI_HOME;
+		case key_t::end:
+			return Rml::Input::KI_END;
+		case key_t::page_up:
+			return Rml::Input::KI_PRIOR;
+		case key_t::page_down:
+			return Rml::Input::KI_NEXT;
+		case key_t::insert:
+			return Rml::Input::KI_INSERT;
+		case key_t::delete_key:
+			return Rml::Input::KI_DELETE;
+		case key_t::backspace:
+			return Rml::Input::KI_BACK;
+		case key_t::tab:
+			return Rml::Input::KI_TAB;
+		case key_t::enter:
+			return Rml::Input::KI_RETURN;
+		case key_t::escape:
+			return Rml::Input::KI_ESCAPE;
+		case key_t::space:
+			return Rml::Input::KI_SPACE;
+		case key_t::shift:
+			return Rml::Input::KI_LSHIFT;
+		case key_t::control:
+			return Rml::Input::KI_LCONTROL;
+		case key_t::alt:
+			return Rml::Input::KI_LMENU;
+		case key_t::grave:
+			return Rml::Input::KI_OEM_3;
+		default:
+			return Rml::Input::KI_UNKNOWN;
+		}
+	}
+
+	bool capture_input( const os::input_event_t& event, ui_capture_t& capture ) noexcept {
+		capture = { 0, -1, 0 };
+		switch( event.m_kind ) {
+		case os::input_kind_t::key_down:
+			capture.m_key_identifier = rml_key( event.m_key );
+			return capture.m_key_identifier != Rml::Input::KI_UNKNOWN;
+		case os::input_kind_t::mouse_down:
+			capture.m_button = event.m_button;
+			return event.m_button >= 0 && event.m_button <= 4;
+		case os::input_kind_t::mouse_wheel:
+			// m_wheel is positive away from the user: up.
+			capture.m_wheel = event.m_wheel > 0.0f ? -1 : event.m_wheel < 0.0f ? 1 : 0;
+			return capture.m_wheel != 0;
+		default:
+			return false;
+		}
+	}
+
+	namespace {
+		// the first shown element with the id under element, skipping hidden
+		// subtrees: rows built by data-for repeat an id, and data-if hides all
+		// but one. an element fading out (the theme's .reveal.hidden) counts
+		// as hidden already. walks the tree like GetElementById does, without
+		// allocating.
+		Rml::Element* shown_element( Rml::Element* element, const char* id ) {
+			if( !element || !element->IsVisible( ) || element->IsClassSet( ui_capture::hidden_class ) )
+				return nullptr;
+			if( element->GetId( ) == id )
+				return element;
+
+			const int children = element->GetNumChildren( );
+			for( int index = 0; index < children; ++index ) {
+				if( Rml::Element* found = shown_element( element->GetChild( index ), id ) )
+					return found;
+			}
+
+			return nullptr;
+		}
+	}
+
+	bool UiBackend::deliver_shortcut( const os::input_event_t& event ) const {
+		const key_listener_fn_t listener = m_shortcut_listener.load( std::memory_order_acquire );
+		if( !listener || ( event.m_kind != os::input_kind_t::key_down && event.m_kind != os::input_kind_t::key_up ) )
+			return false;
+
+		return listener( m_shortcut_listener_context.load( std::memory_order_relaxed ), rml_key( event.m_key ),
+		                 event.m_kind == os::input_kind_t::key_down );
+	}
+
+	input_route_t route_input( os::input_kind_t kind, bool wanted ) noexcept {
+		if( wanted )
+			return input_route_t::queue;
+		if( kind == os::input_kind_t::mouse_move )
+			return input_route_t::park;
+
+		// a lost focus is rare, and RmlUi forgets the hover with it.
+		return kind == os::input_kind_t::focus_lost ? input_route_t::queue : input_route_t::game;
+	}
+
+	// the back buffer can differ from the window's client area.
+	void UiBackend::to_back_buffer( std::int32_t& x, std::int32_t& y ) const noexcept {
+		std::int32_t client_width{ };
+		std::int32_t client_height{ };
+		if( !os::window_client_size( m_window, client_width, client_height ) || client_width <= 0 ||
+		    client_height <= 0 || m_width <= 0 || m_height <= 0 )
+			return;
+
+		x = static_cast< std::int32_t >( static_cast< std::int64_t >( x ) * m_width / client_width );
+		y = static_cast< std::int32_t >( static_cast< std::int64_t >( y ) * m_height / client_height );
+	}
+
+	bool UiBackend::push_input( const os::input_event_t& event ) noexcept {
+		// a screen opening or closing right after a press sounds.
+		if( event.m_kind == os::input_kind_t::key_down || event.m_kind == os::input_kind_t::mouse_down )
+			m_sounds.note_press( ui_clock( ) );
+		const bool wanted = wants_input( );
+		// a key held since before the open screens showed acts on none of
+		// them; it was the UI's to swallow anyway, so the game loses
+		// nothing.
+		if( m_stale_keys.drop( event ) && wanted )
+			return true;
+		// with a screen open the shortcut waits for the frame, after any key capture.
+		if( !wanted && deliver_shortcut( event ) )
+			return true;
+		switch( route_input( event.m_kind, wanted ) ) {
+		case input_route_t::game:
+			return false;
+		case input_route_t::park:
+			m_parked_pointer.park( event.m_x, event.m_y );
+			return false;
+		case input_route_t::queue:
+			break;
+		}
+		// the pointer left: a screen that opens later doesn't hover where it was.
+		if( event.m_kind == os::input_kind_t::focus_lost )
+			m_parked_pointer.clear( );
+
+		// single producer (the window thread), single consumer (the frame).
+		if( os::input_event_t* scaled = m_input.reserve( ) ) {
+			*scaled = event;
+			if( event.m_kind == os::input_kind_t::mouse_move || event.m_kind == os::input_kind_t::mouse_down ||
+			    event.m_kind == os::input_kind_t::mouse_up )
+				to_back_buffer( scaled->m_x, scaled->m_y );
+			m_input.publish( );
+		}
+
+		return wanted;
+	}
+
+	bool UiBackend::deliver_capture( const os::input_event_t& event ) {
+		ui_capture_t capture{ };
+		if( !capture_input( event, capture ) )
+			return false;
+
+		for( const screen_t& screen : m_screens ) {
+			if( !screen.m_open || !screen.m_document )
+				continue;
+
+			Rml::Element* element = shown_element( screen.m_document, ui_capture::element_id );
+			if( !element )
+				continue;
+
+			// a click on the capture's own buttons acts on them.
+			if( capture.m_button >= 0 && within( m_context->GetHoverElement( ), element ) )
+				return false;
+
+			// a text field in the capture (the colour picker's) takes
+			// its own keys while it has the focus, and a press outside ends
+			// its edit before the capture hears of it.
+			Rml::Element* focus = m_context->GetFocusElement( );
+			const bool    typed = focus && focus->GetTagName( ) == "input" && within( focus, element );
+			if( typed && capture.m_key_identifier != 0 )
+				return false;
+			if( typed && capture.m_button >= 0 )
+				focus->Blur( );
+
+			Rml::Dictionary parameters;
+			parameters[ "key_identifier" ] = capture.m_key_identifier;
+			parameters[ "button" ]         = capture.m_button;
+			parameters[ "wheel" ]          = capture.m_wheel;
+			element->DispatchEvent( ui_capture::event, parameters );
+			return true;
+		}
+
+		return false;
+	}
+
+	void UiBackend::deliver_input( const os::input_event_t& event ) {
+		// a key capture takes presses before RmlUi can act on them, and
+		// the shortcuts and a screen's find field before the screens.
+		if( deliver_capture( event ) || deliver_shortcut( event ) || find_field::deliver( *m_context, event ) )
+			return;
+
+		const int modifiers = static_cast< int >( event.m_modifiers );
+		switch( event.m_kind ) {
+		case os::input_kind_t::mouse_move:
+			m_context->ProcessMouseMove( event.m_x, event.m_y, modifiers );
+			break;
+		case os::input_kind_t::mouse_down:
+			press_button( event.m_button, modifiers );
+			break;
+		case os::input_kind_t::mouse_up:
+			m_context->ProcessMouseButtonUp( event.m_button, modifiers );
+			break;
+		case os::input_kind_t::mouse_wheel:
+			m_context->ProcessMouseWheel( Rml::Vector2f{ 0.0f, -event.m_wheel }, modifiers );
+			break;
+		case os::input_kind_t::key_down:
+			m_context->ProcessKeyDown( static_cast< Rml::Input::KeyIdentifier >( rml_key( event.m_key ) ), modifiers );
+			break;
+		case os::input_kind_t::key_up:
+			m_context->ProcessKeyUp( static_cast< Rml::Input::KeyIdentifier >( rml_key( event.m_key ) ), modifiers );
+			break;
+		case os::input_kind_t::text:
+			m_context->ProcessTextInput( static_cast< Rml::Character >( event.m_character ) );
+			break;
+		case os::input_kind_t::focus_lost:
+			m_context->ProcessMouseLeave( );
+			break;
+		}
+	}
+
+	void UiBackend::press_button( std::int32_t button, int modifiers ) {
+		screen_t* top = top_screen( );
+		m_context->ProcessMouseButtonDown( button, modifiers );
+		// a click on nothing (beside a screen that doesn't fill the
+		// window) takes the focus off every document; the top screen
+		// keeps it, so its keys (Escape) still work. So does a press on
+		// the screen under a drawer (pass-under): the press goes
+		// on to its element, whose click acts, and the drawer stays in
+		// front until its owner closes it.
+		const Rml::Element* focus = m_context->GetFocusElement( );
+		if( top &&
+		    ( !focus || !focus->GetOwnerDocument( ) ||
+		      ( focus->GetOwnerDocument( ) != top->m_document && top->m_document->HasAttribute( "pass-under" ) ) ) )
+			top->m_document->Focus( );
+	}
+}
