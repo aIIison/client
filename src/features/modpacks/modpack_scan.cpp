@@ -324,10 +324,10 @@ namespace p2sr::modpacks {
 				// "_000.vpk" and on, as the directory's tree numbers them.
 				for( const fs::path& archive : vpk.m_archives ) {
 					const std::string name = normalize_path( archive.filename( ).u8string( ).c_str( ) );
-					ok                     = ok && copy_noted( archive,
-					                                           base + name.substr( name.size( ) -
-					                                                               std::char_traits< char >::length( archive_suffix ) ),
-					                                           made );
+					const std::string number =
+					    name.substr( name.size( ) - std::char_traits< char >::length( archive_suffix ) );
+					ok = ok && copy_noted( archive, base + number, made );
+
 				}
 			}
 			if( !ok ) {
