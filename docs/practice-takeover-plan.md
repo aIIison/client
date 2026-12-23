@@ -77,7 +77,8 @@ up; a level that is played once costs no time and no memory; and the wait is ski
 half-written file, so the recording starts only after the state is made or loaded: each attempt gets a demo of its own.
 
 **To check first (issue 2):** which entity or output gives the door and the drop on every map (coop's drop is known:
-`docs/re/coop_spawn.md`), and that the maps' starts, with their doors, dialogue and droppers, are the same after the wait
+`docs/re/coop_spawn.md`), and that the maps' starts, with their doors, dialogue and droppers, are the same after the
+wait
 at 10 times the speed. If not on some map, the wait there runs at normal speed that one time.
 
 ### What a restart does
@@ -150,7 +151,8 @@ nowhere**; issue 2 measures it, as it lengthens the first restart.
 2. **The run plays the player:** a `Replay` in Exact drives them from the run's start, as `TestDrive` does. It shoots
    the run's portals itself, and places one that landed elsewhere. Because the run is really played, the game's own
    timer, our splits, doors and buttons are right by themselves: nothing has to be set to a time.
-3. **Up to the lead-in it goes fast** (`hurry`, 10 times), with the picture covered (**guess**: `LoadingScreen` can do that).
+3. **Up to the lead-in it goes fast** (`hurry`, 10 times), with the picture covered (**guess**: `LoadingScreen` can do
+that).
 4. **At the lead-in** normal speed returns. With instant savestates the state is saved now, in the second hidden slot,
    with the timer, the triggers and the replay's clock.
 5. **At the point** `Replay::release` gives the controls back, at the start of a frame: single player runs two ticks a
@@ -211,12 +213,14 @@ that needs no signature.
 - **Online coop:** the route line for host and guest. Instant restart for a host only after #1626; no takeover.
 
 **With the recorded partner** the run starts at the run's own server tick, and the wait goes by at 10 times the speed
-(`RunStartHold`). There the state is made a lead-in before the wait is over, as in single player. Takeover is two Replays of one run, which `tests/game/partner_full_runs.ps1 -Drive exact` already plays; from the
+(`RunStartHold`). There the state is made a lead-in before the wait is over, as in single player. Takeover is two
+Replays of one run, which `tests/game/partner_full_runs.ps1 -Drive exact` already plays; from the
 handover the partner goes by the player's Partner timing.
 
 ## Issues
 
-In this order, each merged alone. 1, 2 and 4 share no folder and can run side by side; 3 comes after 1 and 2, and the rest
+In this order, each merged alone. 1, 2 and 4 share no folder and can run side by side; 3 comes after 1 and 2, and the
+rest
 one by one. All are `os:both` unless said, and each updates the wiki page of what it adds and `docs/map.md`.
 
 **1. The route line.** Size M, no RE. Section 3 without colour by speed.
@@ -230,14 +234,16 @@ one by one. All are `os:both` unless said, and each updates the wiki page of wha
 - Scope: `tests/game/`, `docs/re/savestates.md`, `docs/re/demo_playback.md`.
 - Accepted when it gives: the moment the player can go, and what tells it, on every challenge mode map; whether the
   wait at 10 times the speed ends in the same state on them; 50 loads of a state made 3 s before that moment on 3
-  chambers without a crash; the save's time and size; the ticks off at the finish of 15 to 20 single player demos, at both speeds.
+  chambers without a crash; the save's time and size; the ticks off at the finish of 15 to 20 single player demos, at
+  both speeds.
 
 **3. Instant restart, single player.** Size M, after 1 and 2, no RE. Section 1.
 - Scope: `src/engine/bridge/`, `src/engine/savestates/savestates.h`, `src/features/run/restart.*`,
   `src/features/practice/`, `src/features/recorded_partner/recorded_partner.h`, `core/client/`, the row, the bind, the
   pause menu's note, `tests/`.
 - Accepted when: key and auto-restart use it; the player lands the chosen lead-in before the door or the drop, in the
-  untouched start place, and held keys count at once; the events come in a real restart's order; each attempt counts once and
+  untouched start place, and held keys count at once; the events come in a real restart's order; each attempt counts
+  once and
   has its own demo; each row of "When there is no state" holds; slots 1 to 9 are untouched; nothing is uploaded.
 - Checked by: unit tests (the events' order, when a state is old), a hidden run of 20 restarts, one with a forced memory
   failure.
@@ -269,10 +275,12 @@ robot with the partner on its run (hidden run). **Cubes in single player** get a
 ## Decided
 
 The maintainer settled these on 2026-12-23 (`docs/decisions.md`):
-1. **The route line is practice only.** The written rules don't settle it, and a line ahead of the player shows more than
+1. **The route line is practice only.** The written rules don't settle it, and a line ahead of the player shows more
+than
    a ghost does. If runners want it in Run mode, the moderators are asked first.
 2. **Restart in the pause menu is a real restart**, so everyone finds one without a bind. The key stays instant.
-3. **The restart key retries from the point during a takeover.** The pause menu's Restart goes back to the level's start.
+3. **The restart key retries from the point during a takeover.** The pause menu's Restart goes back to the level's
+start.
 4. **Instant restarts are on by default** in a game with instant savestates. The memory is only used when it is free.
 5. **An instant restart keeps a lead-in**: the player lands shortly before the drop or the elevator door, not in the
    middle of the action, with time to set up a prewalk. How much is a row.
