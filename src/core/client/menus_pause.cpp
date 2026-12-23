@@ -65,6 +65,7 @@ namespace p2sr {
 		// the menu's entries.
 		actions.m_resume       = menus_callback< &MenusPart::resume_game >;
 		actions.m_restart      = menus_callback< &MenusPart::restart_from_pause >;
+		actions.m_instant      = member_callback< &Client::run, &RunPart::restarts_instantly >;
 		actions.m_restart_plan = member_callback< &Client::run, &RunPart::m_restart, &restart::Restart::plan >;
 		actions.m_settings     = menus_callback< &MenusPart::open_settings >;
 		actions.m_hud_layout   = member_callback< &Client::hud, &HudPart::open_hud_editor >;
@@ -95,9 +96,7 @@ namespace p2sr {
 	// -- what the entries do --
 
 	bool MenusPart::restart_from_pause( ) {
-		const bool resume_first = true;
-
-		return m_client->run( ).request_restart( resume_first );
+		return m_client->run( ).request_restart( RunPart::restart_t::resume_and_reload );
 	}
 
 	bool MenusPart::run_going( ) const {

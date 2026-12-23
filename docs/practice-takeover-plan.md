@@ -1,6 +1,7 @@
 # Instant restarts, takeover and the route line: plan
 
-Plan of 2026-12-23; step 1, the route line, is built. The rest comes from reading our code and docs, no game was run.
+Plan of 2026-12-23. Built: step 1, the route line, and step 3, instant restarts in single player (what differs from
+the plan is under "As built"). The rest comes from reading our code and docs, no game was run.
 What isn't proven is marked **guess** or **to check**. p2-practice (by PortalRex) has all three features. It has no
 licence, so it is a reference for behaviour only: its code and text are never copied, and its author can be asked.
 
@@ -109,7 +110,7 @@ when there is none. The bridge then does around the load what `LevelShutdown` an
 | Not enough memory | `prepare` (`snapshots.cpp`) refuses when less than the state plus 1 GB is free. One notice says so; restarts are real ones |
 | Practice switched on in the middle of a level | the moment to go isn't known if it is past; the first restart is a real one and notes it, the second makes the state |
 | Another map, a changed video mode | the state is dropped (as every savestate); the next restart makes a new one |
-| The level loads again (a death, Reload level) | the state stays good; the next restart uses it |
+| The level loads again (a death, Reload level) | the state is dropped; the next restart makes a new one |
 | Another lead-in is chosen | the next restart makes a new state |
 | A save is loaded, outside challenge mode | nothing changes: the state is only ever made by a restart |
 | The load fails | the console command runs in the same frame, so the key always restarts |
@@ -123,6 +124,28 @@ restart is a real one and makes a new state.
 So on Windows: about 350 MB for restarts, 700 MB with a takeover's state, 1 GB with one slot of the player's as well.
 After the player used a slot of theirs, the next restart takes the 29 to 46 ms. **How long a save takes is written
 nowhere**; issue 2 measures it, as it lengthens the first restart.
+
+### As built
+
+- **Time before the start** is a number, 1 to 15 s, 3 by default. More than the level has gives its whole start, so
+  there is no choice of its own for that.
+- **The moment to go** comes from the entity inputs in `docs/re/savestates.md`, "When the player can go"
+  (`src/features/run/start_moment.cpp`), and from the player walking off. Before it was seen once, restarts are real.
+  A teleport or noclip while a start is watched tells nothing. The moment and the landing both count from the server
+  tick the player came in at.
+- **Everyone hears one start.** While the start is made, the bridge holds the level back (`StartHold`): the game counts as
+  loading, and `restart`, `level_start`, `player_spawn` and `cm_timer_start` come once it is kept, as after each load.
+- **A changed setting doesn't make the state old:** the player's options and binds are put back after every load
+  (`put_options_back`), after an instant restart `sv_cheats` and `host_timescale` too, as a real one keeps them. Another
+  time before the start or modpack does.
+- **Every load of a level drops the state,** also one of the same map: a state from before it can hang the game on maps
+  with paint (`docs/re/savestates.md`, "A load in between"). Its memory is free at once, as when the row goes off or
+  Run mode comes on.
+- **Measured** (`tests/game/instant_restart.ps1`, Release, Windows, 20 restarts each): from the key to playing 54 to
+  80 ms, 57 on average, instead of 511 to 578 with a load; right after a savestate of the player's own 111. The first
+  restart, which keeps the start, takes 0.55 to 0.67 s, 1.7 where 2.5 s of a lift ride are skipped. The door opens the
+  chosen time after the landing to the tick, and a held key counts from the first server tick.
+- **One hidden slot** so far; the recorded partner's clocks stay nine until Solo Co-op needs them (step 5).
 
 **New code:** two hidden slots after the nine (`slot_limit` in `savestates.h` to 11; `slot_mask_t` has 32 bits).
 `RecordedPartner`'s nine clocks (`m_saved`) grow too. The player's commands still take 1 to 9.

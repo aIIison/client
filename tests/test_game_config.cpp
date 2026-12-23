@@ -212,8 +212,17 @@ namespace p2sr::tests {
 			return passed;
 		}
 
+		// an instant restart keeps the cheats and the speed too, cheats first, as the speed needs them.
+		bool test_restart_variables( ) {
+			const std::vector< const char* > names = with_restart_variables( { "fps_max" } );
+
+			return names.size( ) == 3 && std::strcmp( names[ 0 ], "sv_cheats" ) == 0 &&
+			       std::strcmp( names[ 1 ], "host_timescale" ) == 0 && std::strcmp( names[ 2 ], "fps_max" ) == 0;
+		}
+
 		constexpr test_t tests[]{
 		    { "game_config", test_game_config },
+		    { "game_config restart variables", test_restart_variables },
 		};
 	}
 

@@ -382,8 +382,8 @@ namespace p2sr {
 		m_device->SetVertexShaderConstantF( 0, &m_projection._11, 4 );
 		m_device->SetVertexShaderConstantF( 4, offset, 1 );
 		m_device->SetTexture( 0, texture );
-		m_device->SetPixelShader( m_textured_shader.get( ) );
-		m_textured = true;
+		m_device->SetPixelShader( texture ? m_textured_shader.get( ) : m_colour_shader.get( ) );
+		m_textured = texture != nullptr;
 		m_device->DrawPrimitiveUP( D3DPT_TRIANGLESTRIP, 2, quad, sizeof( ui_vertex_t ) );
 
 		// RmlUi's transform again.

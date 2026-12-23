@@ -154,6 +154,10 @@ namespace p2sr::restart {
 		                   fullgame ? &fullgame->start_choice( ) : nullptr, practice );
 	}
 
+	bool Restart::request_quick( ) {
+		return ( plan( ).m_kind == reset_kind_t::chamber && restart_quickly( ) ) || request( );
+	}
+
 	bool Restart::request( ) {
 		const reset_plan_t plan = this->plan( );
 		switch( plan.m_kind ) {
@@ -236,6 +240,16 @@ namespace p2sr::restart {
 	}
 
 	// ---- the chamber and the run ----------------------------------------------------
+
+	bool Restart::restart_quickly( ) {
+		if( !m_sources.m_instant || !m_sources.m_instant( m_sources.m_instant_context ) )
+			return false;
+
+		m_said  = nullptr;
+		m_armed = false;
+
+		return true;
+	}
 
 	bool Restart::restart_chamber( const char* command ) {
 		m_said  = nullptr;
@@ -362,7 +376,7 @@ namespace p2sr::restart {
 		// the chamber, never a fullgame reset.
 		m_armed                 = false;
 		const reset_plan_t plan = plan_reset( *m_sources.m_state, nullptr, nullptr );
-		if( plan.m_kind == reset_kind_t::chamber && restart_chamber( plan.m_target ) )
+		if( plan.m_kind == reset_kind_t::chamber && ( restart_quickly( ) || restart_chamber( plan.m_target ) ) )
 			++m_auto_restarts;
 	}
 }

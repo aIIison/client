@@ -10,8 +10,8 @@ namespace p2sr {
 	// Client, as for every callback of a part.
 
 	// one that calls the engine bridge: engine_callback< &EngineBridge::robot >.
-	template < auto function >
-	inline constexpr auto engine_callback = member_callback< &Client::game, &GamePart::m_engine, function >;
+	template < auto... path >
+	inline constexpr auto engine_callback = member_callback< &Client::game, &GamePart::m_engine, path... >;
 
 	template < toast_t kind >
 	void show_toast( void* client, const char* text ) {

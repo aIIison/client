@@ -185,6 +185,11 @@ namespace p2sr {
 		case kind_t::bind_event:
 			bind_event( command );
 			break;
+		case kind_t::fade_in_picture:
+			m_shade.settle( 1.0f, ui_clock( ) );
+			m_shade.start( 0.0f, ui_clock( ) );
+			m_shaded = true;
+			break;
 		case kind_t::toast:
 			show_toast( command.m_text, command.m_value );
 			break;

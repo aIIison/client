@@ -69,6 +69,13 @@ namespace p2sr {
 		}
 	}
 
+	std::vector< const char* > with_restart_variables( std::vector< const char* > names ) {
+		// they go back in this order: switching cheats off resets the speed, and the speed needs them on.
+		names.insert( names.begin( ), { "sv_cheats", "host_timescale" } );
+
+		return names;
+	}
+
 	GameConfig*            GameConfig::m_instance{ };
 	GameConfig::write_fn_t GameConfig::m_original{ };
 

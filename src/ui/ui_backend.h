@@ -173,6 +173,7 @@ namespace p2sr {
 			release_image,  // the texture of a picture ui_images.h dropped
 			remove_screen,  // Ui::remove_screen
 			preload,        // UiBackend::preload
+			fade_in_picture,
 		};
 
 		// one field of a bound list row, with its name copied.
@@ -536,6 +537,7 @@ namespace p2sr {
 		world_frame_t world_frame( );
 		void          update_documents( bool toasts, double now );
 		bool          draw_layers( const world_frame_t& world, bool documents );
+		void          fade_shade( );
 		void          capture_backdrop( );
 		void          take_still( );
 		bool          still_frame( );
@@ -696,6 +698,10 @@ namespace p2sr {
 		std::atomic< std::uint32_t > m_still_us{ };
 		std::atomic< std::uint32_t > m_backdrop_us{ };
 		std::vector< capture_t >     m_captures;  // guarded by m_command_mutex
+
+		// the shade the game's picture fades in from (Ui::fade_in_picture), while it is there. render thread only.
+		screen_fade_t m_shade;
+		bool          m_shaded{ };
 
 		// p2sr_test_pointer: steps waiting (guarded by m_command_mutex), the
 		// pointer and its arrow (render thread), and p2sr_test_record.

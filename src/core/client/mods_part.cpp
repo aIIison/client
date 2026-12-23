@@ -116,7 +116,7 @@ namespace p2sr {
 		sources.m_changed         = mods_callback< &ModsPart::modpacks_changed >;
 		sources.m_changed_context = m_client;
 
-		// a change applied in a map loads the level again: a chamber as the Restart key does, any
+		// a change applied in a map loads the level again: a chamber as the pause menu's Restart does, any
 		// other map with its restart command. never on its own while a run's timer goes.
 		sources.m_restart   = member_callback< &Client::run, &RunPart::m_restart, &restart::Restart::request >;
 		sources.m_run       = member_callback< &Client::run_command >;
@@ -133,6 +133,9 @@ namespace p2sr {
 
 		// the run badge marks a mounted modpack Run mode doesn't allow, whatever mounted it.
 		m_client->run( ).m_run_mode.set_unapproved_modpack( m_modpacks.unapproved_mounted( ) );
+
+		// a kept level start has the files from before the change, also one that waits for the level's end.
+		m_client->run( ).m_instant_restart.forget( );
 
 		// a recording writes what is mounted now.
 		m_client->demos( ).m_demo_stamps.modpacks_changed( );

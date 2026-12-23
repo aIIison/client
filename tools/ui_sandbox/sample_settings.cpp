@@ -137,6 +137,9 @@ namespace p2sr::sandbox {
 			    number( "practice_timescale", "Practice", "Practice timescale",
 			            "The game's speed while the Timescale bind has it switched on.", setting_type_t::decimal, 0.5,
 			            0.1, 10.0 ),
+			    number( "instant_restart_lead", "Practice", "Time before the start",
+			            "How many seconds before you can go an instant restart puts you.", setting_type_t::decimal, 3.0,
+			            1.0, 15.0 ),
 
 			    // the two loops.
 			    toggle( "tool_segment_loop", "client", "Practice", "Loop between splits",

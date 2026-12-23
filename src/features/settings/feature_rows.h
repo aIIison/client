@@ -32,6 +32,9 @@ namespace p2sr::settings {
 	    { feature_t::trigger_view, "Triggers", "Show triggers" },
 	    { feature_t::route_line, "Practice", "Route line",
 	      "A soft line shows where the run you compare against goes next, from where you are. Needs challenge mode." },
+	    { feature_t::instant_restart, "Practice", "Instant restarts",
+	      "The Restart key puts you back at the level's start at once, without a loading screen. A level's first "
+	      "restart prepares it. Needs a game started with Instant savestates, and about 400 MB of memory." },
 	    { feature_t::hud, "HUD", "HUD" },
 	    { feature_t::custom_crosshair, "Crosshair", "Custom crosshair",
 	      "Draw your own crosshair in place of the game's dots, as the rows below set it." },
