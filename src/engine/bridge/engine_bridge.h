@@ -949,7 +949,8 @@ namespace p2sr {
 		mutable gun_fields_t         m_gun_fields;
 		mutable entity_field_cache_t m_entity_fields;  // server_entity_field's
 
-		// the gel with the most texels in m_paint_colors, as the player's movement picks it; no_gel (bridge_entities.cpp) without one.
+		// the gel with the most texels in m_paint_colors, as the player's movement picks it; no_gel
+		// (bridge_entities.cpp) without one.
 		std::int32_t most_painted( ) const noexcept;
 
 		// paint_at's texels: the engine grows it, and it is kept so a query
