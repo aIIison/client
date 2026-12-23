@@ -7,16 +7,11 @@
 #include <cstddef>
 #include <cstdint>
 
-// the HUD's performance overlay: the frame rate as one number, or with
-// the frame time, the 1% low, the slowest and fastest frames and graphs of
-// the frame time and the frame rate, and the input delay and render time
-// with a graph of the input delay. The frames' times and their
-// latencies go into fixed rings,
-// so a frame allocates nothing; the numbers are worked out and formatted
-// only perf_refresh_seconds apart, and only those shown and reading
-// differently; a graph's points are written only when a column of it is
-// complete and it shows. Pure logic on plain data, so the tests cover it
-// without a UI or a game.
+// the HUD's performance overlay: the frame rate and time, the input delay and
+// render time, and graphs of them. frames go into fixed rings, so a frame
+// allocates nothing; the numbers are worked out only perf_refresh_seconds apart,
+// and only those shown and reading differently are formatted. pure logic on
+// plain data, so the tests cover it without a UI or a game.
 namespace p2sr::hud {
 	// frames looked back over at most: the stats window at up to about 800 FPS.
 	inline constexpr std::size_t max_frames{ 4096 };
@@ -181,7 +176,11 @@ namespace p2sr::hud {
 		bool         m_delay_graph{ };
 		std::int32_t m_graph_delay{ 40 };  // the input delay graph's top, in ms
 
-		// whether any latency shows: only then is anything measured.
+		// whether any number shows, and whether any latency: only then is one measured.
+		bool numbers( ) const noexcept {
+			return m_fps || m_frame_time || m_low || m_min_max || m_delay != 0 || m_render;
+		}
+
 		bool latency( ) const noexcept {
 			return m_delay != 0 || m_render || m_delay_graph;
 		}
@@ -270,15 +269,21 @@ namespace p2sr::hud {
 	private:
 		std::uint32_t numbers( const perf_view_t& view, bool all, bool at_once ) noexcept;
 		std::uint32_t graphs( const perf_view_t& view, bool all ) noexcept;
+		std::uint32_t write_graph( perf_value_t value, const column_ring_t& columns, std::size_t shown,
+		                           graph_kind_t kind, float top ) noexcept;
 		void          fit( std::uint32_t changed, bool at_once ) noexcept;
 
-		frame_ring_t   m_frames;
-		GraphColumns   m_columns;
-		double         m_since_refresh{ };
-		double         m_clock{ };      // the frames' seconds, for the widths' hold and the latencies
-		double         m_narrow_at{ };  // the next width due to narrow; 0 for none
-		std::uint32_t  m_widths{ };
-		perf_row_t     m_row{ };
+		readout_axis_t& number( perf_value_t value ) noexcept {
+			return m_row.m_numbers[ static_cast< std::size_t >( value ) ];
+		}
+
+		// the frames.
+		frame_ring_t m_frames;
+		GraphColumns m_columns;
+		double       m_since_refresh{ };
+		double       m_clock{ };  // the frames' seconds, for the widths' hold and the latencies
+
+		// the latencies.
 		latency_ring_t m_delays;        // to the display while m_row.m_to_screen, else to the present
 		latency_ring_t m_renders;       // render times
 		double         m_screen_at{ };  // the last display time came then
@@ -290,7 +295,11 @@ namespace p2sr::hud {
 		float         m_delay_peak{ -1.0f };
 		float         m_delay_last{ -1.0f };
 
+		// what shows.
+		perf_row_t    m_row{ };
 		char          m_graphs[ perf_graph_count ][ max_graph_columns + 1 ]{ };
+		std::uint32_t m_widths{ };     // changed since take_widths( ), as perf_bit( ) bits
+		double        m_narrow_at{ };  // the next width due to narrow; 0 for none
 		std::uint64_t m_formats{ };
 	};
 }

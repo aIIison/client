@@ -11,15 +11,18 @@ namespace p2sr::crosshair {
 	namespace {
 		namespace fs = std::filesystem;
 
-		constexpr const char png_extension[]{ ".png" };
+		constexpr const char  png_extension[]{ ".png" };
+		constexpr std::size_t png_extension_length{ sizeof( png_extension ) - 1 };
 
+		// in any case.
 		bool ends_with_png( const std::string& name ) noexcept {
-			const std::size_t length = sizeof( png_extension ) - 1;
-			if( name.size( ) <= length )
+			if( name.size( ) <= png_extension_length )
 				return false;
 
-			for( std::size_t index = 0; index < length; ++index ) {
-				char character = name[ name.size( ) - length + index ];
+			const char* end = name.c_str( ) + name.size( ) - png_extension_length;
+
+			for( std::size_t index = 0; index < png_extension_length; ++index ) {
+				char character = end[ index ];
 				if( character >= 'A' && character <= 'Z' )
 					character = static_cast< char >( character - 'A' + 'a' );
 
@@ -30,13 +33,20 @@ namespace p2sr::crosshair {
 			return true;
 		}
 
-		void add_name( std::array< std::array< char, max_picture_name + 1 >, max_pictures >& names, std::size_t& count,
-		               const std::string& name ) {
-			if( count >= max_pictures || !picture_name( name.c_str( ) ) )
+		// a letter, a digit, a space, '-', '_' or '.'.
+		bool plain_character( char character ) noexcept {
+			const bool letter = ( character >= 'a' && character <= 'z' ) || ( character >= 'A' && character <= 'Z' );
+			const bool digit  = character >= '0' && character <= '9';
+
+			return letter || digit || std::strchr( " -_.", character );
+		}
+
+		void add_name( picture_names_t& list, const std::string& name ) {
+			if( list.m_count >= max_pictures || !picture_name( name.c_str( ) ) )
 				return;
 
-			std::memcpy( names[ count ].data( ), name.c_str( ), name.size( ) + 1 );
-			++count;
+			std::memcpy( list.m_names[ list.m_count ].data( ), name.c_str( ), name.size( ) + 1 );
+			++list.m_count;
 		}
 
 		void sort_names( picture_names_t& list ) {
@@ -44,6 +54,7 @@ namespace p2sr::crosshair {
 			           []( const auto& a, const auto& b ) { return std::strcmp( a.data( ), b.data( ) ) < 0; } );
 		}
 
+		// whether a folder holds every file of a set.
 		bool complete_set( const fs::path& folder ) {
 			std::error_code error;
 
@@ -61,6 +72,26 @@ namespace p2sr::crosshair {
 		std::int32_t scaled( float value, float scale ) noexcept {
 			return scaled_pixels( value, scale > 0.0f ? scale : 1.0f );
 		}
+
+		// one pixel of a picture over one of the image, both straight alpha.
+		void blend_pixel( std::uint8_t* to, const std::uint8_t* from, const float ( &tint )[ 4 ] ) noexcept {
+			const float alpha = static_cast< float >( from[ 3 ] ) / 255.0f * tint[ 3 ];
+			const float below = static_cast< float >( to[ 3 ] ) / 255.0f;
+
+			// nothing there, nor under it.
+			const float shown = alpha + below * ( 1.0f - alpha );
+			if( shown <= 0.0f )
+				return;
+
+			for( int channel = 0; channel < 3; ++channel ) {
+				const float over  = static_cast< float >( from[ channel ] ) * tint[ channel ] * alpha;
+				const float under = static_cast< float >( to[ channel ] ) * below * ( 1.0f - alpha );
+				const float value = ( over + under ) / shown;
+				to[ channel ]     = static_cast< std::uint8_t >( std::clamp( value, 0.0f, 255.0f ) + 0.5f );
+			}
+
+			to[ 3 ] = static_cast< std::uint8_t >( shown * 255.0f + 0.5f );
+		}
 	}
 
 	bool picture_names_t::operator==( const picture_names_t& other ) const noexcept {
@@ -76,18 +107,18 @@ namespace p2sr::crosshair {
 	}
 
 	bool picture_name( const char* name ) noexcept {
-		if( !name || name[ 0 ] == '\0' || name[ 0 ] == '.' || name[ 0 ] == ' ' ||
-		    std::strcmp( name, shapes_choice ) == 0 )
+		if( !name || name[ 0 ] == '\0' || name[ 0 ] == '.' || name[ 0 ] == ' ' )
 			return false;
 
-		std::size_t length = 0;
-		for( const char* at = name; *at; ++at, ++length ) {
-			const char character = *at;
+		// that name means the shapes.
+		if( std::strcmp( name, shapes_choice ) == 0 )
+			return false;
 
-			const bool plain = ( character >= 'a' && character <= 'z' ) || ( character >= 'A' && character <= 'Z' ) ||
-			                   ( character >= '0' && character <= '9' ) || character == ' ' || character == '-' ||
-			                   character == '_' || character == '.';
-			if( !plain || length >= max_picture_name )
+		if( std::strlen( name ) > max_picture_name )
+			return false;
+
+		for( const char* at = name; *at; ++at ) {
+			if( !plain_character( *at ) )
 				return false;
 		}
 
@@ -97,19 +128,20 @@ namespace p2sr::crosshair {
 	void scan_pictures( const std::string& folder, picture_names_t& files, picture_names_t& sets ) {
 		files.m_count = 0;
 		sets.m_count  = 0;
-		std::error_code error;
 
-		const fs::path root = fs::u8path( folder );
-		for( fs::directory_iterator it{ root, fs::directory_options::skip_permission_denied, error }, end;
-		     !error && it != end; it.increment( error ) ) {
-			const std::string name = it->path( ).filename( ).u8string( );
+		const fs::path         root = fs::u8path( folder );
+		std::error_code        error;
+		fs::directory_iterator entry{ root, fs::directory_options::skip_permission_denied, error };
+
+		for( const fs::directory_iterator end; !error && entry != end; entry.increment( error ) ) {
+			const std::string name = entry->path( ).filename( ).u8string( );
 			std::error_code   kind;
 
-			if( it->is_regular_file( kind ) && ends_with_png( name ) )
-				add_name( files.m_names, files.m_count,
-				          name.substr( 0, name.size( ) - ( sizeof( png_extension ) - 1 ) ) );
-			else if( it->is_directory( kind ) && complete_set( it->path( ) ) )
-				add_name( sets.m_names, sets.m_count, name );
+			// a picture, or a folder with a whole set?
+			if( entry->is_regular_file( kind ) && ends_with_png( name ) )
+				add_name( files, name.substr( 0, name.size( ) - png_extension_length ) );
+			else if( entry->is_directory( kind ) && complete_set( entry->path( ) ) )
+				add_name( sets, name );
 		}
 
 		sort_names( files );
@@ -144,6 +176,7 @@ namespace p2sr::crosshair {
 			return !error && size > max_picture_bytes ? picture_error_t::too_large : picture_error_t::unreadable;
 		}
 
+		// is it a picture?
 		const auto* data = reinterpret_cast< const std::uint8_t* >( bytes.data( ) );
 		if( !png_file( data, bytes.size( ) ) || !decode_png( data, bytes.size( ), out, false ) ) {
 			// a PNG over max_image_side decodes to nothing too.
@@ -151,6 +184,7 @@ namespace p2sr::crosshair {
 			return picture_error_t::not_png;
 		}
 
+		// and a small one?
 		if( out.m_width > max_picture_side || out.m_height > max_picture_side ) {
 			out = { };
 			return picture_error_t::too_large;
@@ -179,23 +213,34 @@ namespace p2sr::crosshair {
 
 	std::size_t crosshair_picture_layers( std::int32_t width, std::int32_t height, const crosshair_options_t& options,
 	                                      float scale, picture_layer_t* out ) noexcept {
-		const float across = options.m_pixels > 0.0f && width > 0 ? options.m_pixels / static_cast< float >( width )
-		                                                          : 1.0f;
-		const picture_place_t place   = centred_place( width, height, ( scale > 0.0f ? scale : 1.0f ) * across );
-		const std::int32_t    outline = scaled_pixels( options.m_outline, scale > 0.0f ? scale : 1.0f );
-		std::size_t           count   = 0;
+		const float shown_scale = scale > 0.0f ? scale : 1.0f;
 
-		if( outline > 0 && ( options.m_colour >> 24 ) != 0 ) {
+		// as wide as asked, or its own width.
+		const bool            sized  = options.m_pixels > 0.0f && width > 0;
+		const float           across = sized ? options.m_pixels / static_cast< float >( width ) : 1.0f;
+		const picture_place_t place  = centred_place( width, height, shown_scale * across );
+
+		const std::int32_t  outline = scaled_pixels( options.m_outline, shown_scale );
+		const std::uint32_t black   = options.m_colour & 0xFF000000u;  // as opaque as the crosshair
+		std::size_t         count   = 0;
+
+		// the outline: a black copy to each of the eight sides.
+		if( outline > 0 && black != 0 ) {
 			for( std::int32_t y = -1; y <= 1; ++y ) {
 				for( std::int32_t x = -1; x <= 1; ++x ) {
-					if( x != 0 || y != 0 )
-						out[ count++ ] = {
-						    { place.m_left + x * outline, place.m_top + y * outline, place.m_width, place.m_height },
-						    options.m_colour & 0xFF000000u };
+					if( x == 0 && y == 0 )
+						continue;
+
+					picture_layer_t& layer = out[ count++ ];
+					layer.m_place          = place;
+					layer.m_place.m_left += x * outline;
+					layer.m_place.m_top += y * outline;
+					layer.m_tint = black;
 				}
 			}
 		}
 
+		// the picture on top.
 		out[ count++ ] = { place, options.m_colour };
 		return count;
 	}
@@ -203,47 +248,36 @@ namespace p2sr::crosshair {
 	void draw_picture( const std::uint8_t* picture, std::int32_t width, std::int32_t height,
 	                   const picture_place_t& place, std::int32_t side, std::uint8_t* rgba,
 	                   std::uint32_t tint ) noexcept {
-		if( !picture || !rgba || width <= 0 || height <= 0 || side <= 0 || place.m_width <= 0 || place.m_height <= 0 )
+		if( !picture || !rgba || width <= 0 || height <= 0 || side <= 0 )
+			return;
+
+		if( place.m_width <= 0 || place.m_height <= 0 )
 			return;
 
 		// the tint's channels, 0 to 1, in the picture's order: red, green, blue, alpha.
-		const float        times[ 4 ]{ static_cast< float >( ( tint >> 16 ) & 0xFF ) / 255.0f,
-		                               static_cast< float >( ( tint >> 8 ) & 0xFF ) / 255.0f,
-		                               static_cast< float >( tint & 0xFF ) / 255.0f,
-		                               static_cast< float >( tint >> 24 ) / 255.0f };
-		const std::int32_t centre = side / 2;
-		const std::int32_t left   = std::max( place.m_left + centre, 0 );
-		const std::int32_t top    = std::max( place.m_top + centre, 0 );
-		const std::int32_t right  = std::min( place.m_left + place.m_width + centre, side );
+		const float times[ 4 ]{
+		    static_cast< float >( ( tint >> 16 ) & 0xFF ) / 255.0f,
+		    static_cast< float >( ( tint >> 8 ) & 0xFF ) / 255.0f,
+		    static_cast< float >( tint & 0xFF ) / 255.0f,
+		    static_cast< float >( tint >> 24 ) / 255.0f,
+		};
 
-		const std::int32_t bottom = std::min( place.m_top + place.m_height + centre, side );
+		// the part of its place that is inside the image.
+		const std::int32_t place_left = place.m_left + side / 2;
+		const std::int32_t place_top  = place.m_top + side / 2;
+		const std::int32_t left       = std::max( place_left, 0 );
+		const std::int32_t top        = std::max( place_top, 0 );
+		const std::int32_t right      = std::min( place_left + place.m_width, side );
+		const std::int32_t bottom     = std::min( place_top + place.m_height, side );
+
+		// each pixel there takes the nearest one of the picture.
 		for( std::int32_t y = top; y < bottom; ++y ) {
-			const std::int32_t source_y = ( y - place.m_top - centre ) * height / place.m_height;
+			const std::int32_t source_y = ( y - place_top ) * height / place.m_height;
 
 			for( std::int32_t x = left; x < right; ++x ) {
-				const std::int32_t  source_x = ( x - place.m_left - centre ) * width / place.m_width;
-				const std::uint8_t* from =
-				    picture + ( static_cast< std::size_t >( source_y ) * static_cast< std::size_t >( width ) +
-				                static_cast< std::size_t >( source_x ) ) *
-				                  4;
-				std::uint8_t* to = rgba + ( static_cast< std::size_t >( y ) * static_cast< std::size_t >( side ) +
-				                            static_cast< std::size_t >( x ) ) *
-				                              4;
-				const float alpha = static_cast< float >( from[ 3 ] ) / 255.0f * times[ 3 ];
-				const float below = static_cast< float >( to[ 3 ] ) / 255.0f;
-
-				const float shown = alpha + below * ( 1.0f - alpha );
-				if( shown <= 0.0f )
-					continue;
-
-				for( int channel = 0; channel < 3; ++channel ) {
-					const float value = ( static_cast< float >( from[ channel ] ) * times[ channel ] * alpha +
-					                      static_cast< float >( to[ channel ] ) * below * ( 1.0f - alpha ) ) /
-					                    shown;
-					to[ channel ] = static_cast< std::uint8_t >( std::clamp( value, 0.0f, 255.0f ) + 0.5f );
-				}
-
-				to[ 3 ] = static_cast< std::uint8_t >( shown * 255.0f + 0.5f );
+				const std::int32_t source_x = ( x - place_left ) * width / place.m_width;
+				blend_pixel( rgba + pixel_offset( x, y, side ), picture + pixel_offset( source_x, source_y, width ),
+				             times );
 			}
 		}
 	}

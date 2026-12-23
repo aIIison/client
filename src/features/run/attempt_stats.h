@@ -8,14 +8,10 @@
 #include <cstddef>
 #include <cstdint>
 
-// the attempt stats view: for one chamber or fullgame category, its
-// attempts, finishes and finish rate, the median and best of its finished
-// times, and the reset map, where its reset attempts ended by split. All
-// from the store's history. Its markup is the p2sr-attempt-stats template
-// (ui/screens/attempt_stats/attempt_stats.rml); StatsView binds it into a
-// screen's model, as the CM chamber panel's runs tab and the Fullgame
-// screen's stats card do. It is built when a screen shows it or the store
-// changes, never per frame. Everything on the game thread.
+// the attempt stats view: one chamber's or fullgame category's attempts, finishes, median, best and reset
+// map, all from the store's history. Its markup is the p2sr-attempt-stats template
+// (ui/screens/attempt_stats/attempt_stats.rml), which StatsView binds into a screen's model. It is built
+// when a screen shows it or the store changes, never per frame. Everything on the game thread.
 namespace p2sr::attempts {
 	// one row of the reset map: a segment, named by the split it heads for,
 	// and the reset attempts that ended in it.
@@ -66,12 +62,9 @@ namespace p2sr::attempts {
 	// reset map.
 	void build_stats( const stats_input_t& input, stats_view_t& view ) noexcept;
 
-	// the view of a chamber from the store (null: an empty view), map and
-	// category as the store keeps them (a fullgame run under its first
-	// map): its numbers, its history, its PB's splits (else its golds) to
-	// name the segments, and where its resets ended. cache
-	// reads only; a screen calls it when it shows the view or the store
-	// changed, never per frame.
+	// the view of a chamber from the store (null: an empty view), map and category as the store keeps them (a
+	// fullgame run under its first map). the PB's splits, else the golds, name the segments. cache reads
+	// only, but not for the per-frame path.
 	void read_stats( const Store* store, const char* map, const char* category, stats_view_t& view );
 
 	// the view bound into a screen's model: stats_view, one row of its

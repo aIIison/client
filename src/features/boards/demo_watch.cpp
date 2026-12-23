@@ -1,8 +1,11 @@
 #include "demo_watch.h"
 
+#include "callback.h"
+
 #include <cstdio>
 #include <utility>
 
+// watching a demo, or a list of them, until the screen comes back.
 namespace p2sr::boards {
 	DemoWatch::~DemoWatch( ) {
 		remove( );
@@ -37,6 +40,7 @@ namespace p2sr::boards {
 		m_list  = paths;
 		m_title = title ? title : "";
 
+		// the first demo that plays starts the list.
 		if( !play_from( 0 ) ) {
 			m_list.clear( );
 			return false;
@@ -71,6 +75,7 @@ namespace p2sr::boards {
 		if( !m_waiting || index >= m_list.size( ) || !play_at( index ) )
 			return false;
 
+		// the frames take it from here, once the demo before it is gone.
 		m_jump = index;
 		m_ends = demo_ends( );
 		keep( );
@@ -78,14 +83,15 @@ namespace p2sr::boards {
 		return true;
 	}
 
-	bool DemoWatch::listen( ) {
-		if( !m_sources.m_events || !m_sources.m_events->add_listener< frame_event_t >( &on_frame, this ) )
-			return false;
+	void DemoWatch::listen( ) {
+		if( !m_sources.m_events )
+			return;
+
+		if( !m_sources.m_events->add_listener< frame_event_t >( member_callback< &DemoWatch::on_frame >, this ) )
+			return;
 
 		m_waiting = true;
 		keep( );
-
-		return true;
 	}
 
 	void DemoWatch::keep( ) noexcept {
@@ -96,7 +102,7 @@ namespace p2sr::boards {
 
 	void DemoWatch::cancel( ) {
 		if( m_waiting && m_sources.m_events )
-			m_sources.m_events->remove_listener< frame_event_t >( &on_frame, this );
+			m_sources.m_events->remove_listener< frame_event_t >( member_callback< &DemoWatch::on_frame >, this );
 
 		m_waiting = false;
 		m_list.clear( );
@@ -104,60 +110,62 @@ namespace p2sr::boards {
 		m_jump  = no_jump;
 	}
 
-	// back once the demo played and the game is at its menu; a demo that
-	// never starts, or a game that goes elsewhere, ends the wait. the
-	// screen comes back a frame after the game reached its menu: the main
-	// menu opens on that first frame, and a screen opened before it would
-	// end up under it, hidden but still open, so its menu entry did
-	// nothing. a list's demo that played to its stop frame starts
-	// the next one instead; any other stop (stopdemo, a disconnect from the
-	// pause menu or the console, a map, quit) ends the list.
-	// the demo's own tick can't tell: a coop level's demo ends paused, its
-	// tick short of its length. a jump's demo (jump( )) takes over once the
-	// one before is gone: its stop is neither an end nor leaving, and the
-	// wait starts anew for the demo picked.
-	void DemoWatch::on_frame( void* context, const frame_event_t& event ) {
-		auto*               watch = static_cast< DemoWatch* >( context );
+	// starts the list's next demo, when this one played to its stop frame. any
+	// other stop (stopdemo, a disconnect, a map, quit) is the player leaving. the
+	// demo's own tick can't tell: a coop level's demo ends paused, its tick short
+	// of its length.
+	bool DemoWatch::next_in_list( ) {
+		if( m_index + 1 >= m_list.size( ) || !m_sources.m_demo_ends )
+			return false;
+
+		return demo_ends( ) != m_ends && play_from( m_index + 1 );
+	}
+
+	void DemoWatch::on_frame( const frame_event_t& event ) {
 		const game_state_t& state = *event.m_state;
 
-		if( watch->m_jump != no_jump ) {
+		// a demo jumped to takes over once the one before is gone, and the wait
+		// starts anew.
+		if( m_jump != no_jump ) {
 			if( state.m_demo_playback && !state.m_loading )
 				return;
 
-			watch->m_index = std::exchange( watch->m_jump, no_jump );
-			watch->keep( );
+			m_index = std::exchange( m_jump, no_jump );
+			keep( );
 		}
 
+		// it plays.
 		if( state.m_demo_playback ) {
-			watch->m_played      = true;
-			watch->m_idle_frames = 0;
-			watch->m_at_menu     = false;
+			m_played      = true;
+			m_idle_frames = 0;
+			m_at_menu     = false;
 
 			return;
 		}
 
 		if( state.m_loading ) {
-			watch->m_at_menu = false;
+			m_at_menu = false;
 			return;
 		}
 
+		// has it ended? the main menu opens on the game's first frame there, and
+		// a screen opened before it would sit under it, so wait for the second.
 		const bool at_menu     = state.m_map[ 0 ] == '\0';
-		const bool menu_before = watch->m_at_menu;
-		watch->m_at_menu       = at_menu;
+		const bool menu_before = std::exchange( m_at_menu, at_menu );
+		const bool ended       = at_menu && menu_before && m_played;
 
-		const bool ended = at_menu && menu_before && watch->m_played;
-		if( ended && watch->m_index + 1 < watch->m_list.size( ) && watch->m_sources.m_demo_ends &&
-		    watch->m_sources.m_demo_ends( watch->m_sources.m_context ) != watch->m_ends &&
-		    watch->play_from( watch->m_index + 1 ) ) {
-			watch->keep( );
+		if( ended && next_in_list( ) ) {
+			keep( );
 			return;
 		}
 
-		if( ended || ++watch->m_idle_frames > start_frames ) {
-			watch->cancel( );
+		// a demo that never starts, or a game that goes elsewhere, ends the wait too.
+		if( !ended && ++m_idle_frames <= start_frames )
+			return;
 
-			if( at_menu && watch->m_sources.m_back )
-				watch->m_sources.m_back( watch->m_sources.m_context );
-		}
+		cancel( );
+
+		if( at_menu && m_sources.m_back )
+			m_sources.m_back( m_sources.m_context );
 	}
 }

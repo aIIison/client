@@ -4,6 +4,7 @@
 
 #include <cstdio>
 
+// turns the run badge's reasons into the check's lines: what is wrong, what it means and what fixes it.
 namespace p2sr::preflight {
 	namespace {
 		using run_mode::reason_t;
@@ -19,6 +20,7 @@ namespace p2sr::preflight {
 				if( m_count >= m_capacity )
 					return nullptr;
 
+				// a line about no feature and no rule, which holds a start.
 				line_t& line   = m_lines[ m_count ];
 				line           = { };
 				line.m_index   = static_cast< std::int32_t >( m_count );
@@ -28,6 +30,8 @@ namespace p2sr::preflight {
 				line.m_counts  = counts;
 				line.m_can_fix = fix != fix_t::none;
 				line.m_holds   = true;
+
+				// its words.
 				copy_text( line.m_title, title );
 				copy_text( line.m_note, note );
 				copy_text( line.m_button, button );
@@ -76,8 +80,10 @@ namespace p2sr::preflight {
 			for( std::size_t index = 0; index < feature_count; ++index ) {
 				const auto which = static_cast< feature_t >( index );
 
-				if( feature_table[ index ].m_run_status != run_status_t::pending_approval ||
-				    !feature_active( which, setup.m_values[ index ], setup.m_available[ index ], setup.m_mode ) )
+				if( feature_table[ index ].m_run_status != run_status_t::pending_approval )
+					continue;
+
+				if( !feature_active( which, setup.m_values[ index ], setup.m_available[ index ], setup.m_mode ) )
 					continue;
 
 				line_t* line = writer.add( fix_t::feature_off, false, feature_table[ index ].m_name,
@@ -92,10 +98,8 @@ namespace p2sr::preflight {
 				            "Something verifiers haven't approved yet is on. Times still count.", "" );
 		}
 
-		// one line per setting outside the rules: its button sets
-		// the best value for a run (fps_max 999), else the nearest one they
-		// allow, or the game's own for a setting they ban changing. the tickrate is a launch option, and a setting
-		// outside earlier in the run keeps marking it: those wait.
+		// one line per setting outside the rules: its button sets the value fix_value gives. the tickrate is a
+		// launch option, and a setting outside earlier in the run keeps marking it: those wait.
 		void add_rules( const setup_t& setup, writer_t& writer ) {
 			for( std::size_t index = 0; index < run_mode::rule_count; ++index ) {
 				const bool now     = ( setup.m_badge.m_rules >> index & 1u ) != 0;
@@ -103,6 +107,7 @@ namespace p2sr::preflight {
 				if( !now && !earlier )
 					continue;
 
+				// what the rules allow, and what the button would set.
 				const run_mode::rule_t& rule  = run_mode::rules[ index ];
 				const float             start = setup.m_rule_starts[ index ];
 				const float             to    = run_mode::fix_value( rule, setup.m_rule_values[ index ], start );
@@ -112,6 +117,7 @@ namespace p2sr::preflight {
 				char                    button[ 32 ];
 				run_mode::allowed_text( rule, start, allowed, sizeof( allowed ) );
 
+				// set back already: only a new attempt clears it.
 				if( earlier ) {
 					std::snprintf( title, sizeof( title ), "%s changed in this run", rule.m_name );
 					add_earlier( writer, title,
@@ -121,6 +127,7 @@ namespace p2sr::preflight {
 					continue;
 				}
 
+				// the tickrate: only the next start clears it.
 				if( !run_mode::fixable( rule ) ) {
 					std::snprintf( note, sizeof( note ),
 					               "The game runs at %g ticks a second; the rules keep it at %s. Start the game "
@@ -130,6 +137,7 @@ namespace p2sr::preflight {
 					continue;
 				}
 
+				// else a line with a button.
 				switch( rule.m_kind ) {
 				case run_mode::rule_kind_t::finite:
 					std::snprintf( title, sizeof( title ), "%s isn't a number", rule.m_name );
@@ -202,6 +210,7 @@ namespace p2sr::preflight {
 				      "without it.",
 				      next_start );
 
+			// mods switch off for the next start; until then the line waits.
 			if( badge.has( reason_t::mods ) ) {
 				line_t* line = writer.add( fix_t::mods_off, true, "Unverified mods loaded",
 				                           "A native mod runs code verifiers haven't checked, so no attempt counts.",
@@ -223,6 +232,7 @@ namespace p2sr::preflight {
 			               name );
 			line_t* line = writer.add( fix_t::modpacks_off, false, "Unverified modpack loaded", note, "Turn it off" );
 
+			// switched off already, but its sounds stay for this map.
 			if( setup.m_modpacks_leaving ) {
 				std::snprintf( note, sizeof( note ),
 				               "%s changes files outside the allowed textures and isn't approved. Its sounds come out "
@@ -285,12 +295,15 @@ namespace p2sr::preflight {
 	std::size_t build_lines( const setup_t& setup, line_t* lines, std::size_t capacity ) noexcept {
 		writer_t                 writer( lines, capacity );
 		const run_mode::badge_t& badge = setup.m_badge;
+
+		// what the player set, then what the game loaded.
 		add_game_settings( setup, writer );
 		add_loaded( setup, writer );
 
 		if( badge.has( reason_t::modpacks ) )
 			add_modpack( setup, writer );
 
+		// what was done in the run.
 		if( badge.has( reason_t::development ) )
 			add_earlier( writer, "Development command used",
 			             "A development command was used in Run mode, or was still on when it began, so this run "
@@ -300,6 +313,7 @@ namespace p2sr::preflight {
 		if( badge.has( reason_t::rules ) )
 			add_rules( setup, writer );
 
+		// how the game was started, and the fixes that wait for approval.
 		add_session( setup, writer );
 
 		if( badge.has( reason_t::fixes ) )
@@ -319,6 +333,7 @@ namespace p2sr::preflight {
 			if( !lines[ index ].m_holds )
 				continue;
 
+			// its title.
 			for( const char* at = lines[ index ].m_title; *at; ++at ) {
 				key ^= static_cast< unsigned char >( *at );
 				key *= 1099511628211ull;
@@ -340,6 +355,7 @@ namespace p2sr::preflight {
 		if( mode != run_mode_t::run )
 			return false;
 
+		// nothing wrong: what was accepted before is asked again.
 		if( !problems ) {
 			accepted = 0;
 			return false;

@@ -94,7 +94,7 @@ namespace p2sr::tests {
 			Restore restore;
 			char    commands[ Restore::max_commands ][ Restore::command_length ];
 
-			if( restore.changed( ) || restore.take_commands( commands ) != 0 )
+			if( restore.take_commands( commands ) != 0 )
 				return false;
 
 			restore.remember( 0, 1.0f );
@@ -106,9 +106,9 @@ namespace p2sr::tests {
 			                   std::strcmp( commands[ 2 ], "sv_cheats 0" ) == 0;
 			float value = 0;
 
-			return order && !restore.changed( ) && restore.take_commands( commands ) == 0 &&
-			       parse_timescale( "0.5", value ) && value == 0.5f && !parse_timescale( "0", value ) &&
-			       !parse_timescale( "11", value ) && !parse_timescale( "fast", value );
+			return order && restore.take_commands( commands ) == 0 && parse_timescale( "0.5", value ) &&
+			       value == 0.5f && !parse_timescale( "0", value ) && !parse_timescale( "11", value ) &&
+			       !parse_timescale( "fast", value );
 		}
 
 		// the engine and client the tools see.

@@ -12,19 +12,14 @@
 #include <string>
 #include <vector>
 
-// a demo's split rules on entity inputs and portals, judged from what the
-// demo shows: the map's outputs (demo_files/map_io.h) say what sends a
-// rule's input, and the demo has when that happened. what a demo shows is
-// where its player stood (a trigger's box touched), its named buttons going
-// down and up (demo_presses.h), the portals placed (demo_gates.h, and so a
-// portal detector's box reached) and the movies the server had the player
-// play (demo_commands.h: a logic_playmovie's input). an
-// input sent from anything else (a script, a counter, a cube on a trigger)
-// can't be judged, nor can one with any sender that can't. in coop the
-// demo has one player's positions, so a trigger the partner may touch
-// can't be judged either. the rules follow the engine's event queue
-// (docs/re/demo_entity_rules.md). on the run reader's thread, never per
-// frame.
+// a demo's split rules on entity inputs and portals. the map's outputs
+// (demo_files/map_io.h) say what sends a rule's input, and the demo when that
+// happened: where its player stood, the buttons that moved, the portals placed
+// and the movies played. a rule with a sender the demo doesn't show (a script,
+// a counter, a cube on a trigger, in coop the partner) can't be judged.
+//
+// the rules follow the engine's event queue (docs/re/demo_entity_rules.md).
+// on the run reader's thread, never per frame.
 namespace p2sr::boards {
 	enum class judgement_t : std::uint8_t {
 		judged,    // the demo shows when it fires

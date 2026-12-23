@@ -14,8 +14,10 @@
 namespace p2sr::boards {
 	namespace {
 		bool id_character( char character ) noexcept {
-			return ( character >= 'a' && character <= 'z' ) || ( character >= 'A' && character <= 'Z' ) ||
-			       ( character >= '0' && character <= '9' ) || character == '_' || character == '-';
+			const bool letter = ( character >= 'a' && character <= 'z' ) || ( character >= 'A' && character <= 'Z' );
+			const bool digit  = character >= '0' && character <= '9';
+
+			return letter || digit || character == '_' || character == '-';
 		}
 
 		// a video id: id characters up to the end or to stop. returns its length, 0 when it isn't one.
@@ -56,32 +58,37 @@ namespace p2sr::boards {
 		               board_row_t& row ) noexcept {
 			row         = { };
 			row.m_entry = index;
-			display::format_rank( entry.m_rank, row.m_rank, sizeof( row.m_rank ) );
+			row.m_you   = you;
 			row.m_coop  = entry.m_runner_count > 1;
 			row.m_roles = entry.m_roles;
 
+			// its place.
+			row.m_place = entry.m_rank;
+			display::format_rank( entry.m_rank, row.m_rank, sizeof( row.m_rank ) );
+
+			// who ran it.
 			if( row.m_coop )
 				std::snprintf( row.m_name, sizeof( row.m_name ), "%s & %s", entry.m_runners[ 0 ].m_name,
 				               entry.m_runners[ 1 ].m_name );
 			else
 				copy_text( row.m_name, entry.m_runners[ 0 ].m_name );
 
+			// its time.
 			row.m_ticks = ticks_from_centiseconds( entry.m_score, default_interval_per_tick );
-			row.m_place = entry.m_rank;
 			timer::format_time( row.m_ticks, row.m_time, sizeof( row.m_time ) );
 
+			// what each runner has: a demo, a video, a Steam account.
 			char url[ 160 ];
-			row.m_you = you;
 
 			for( std::size_t runner = 0; runner < 2; ++runner ) {
-				copy_text( row.m_runners[ runner ], entry.m_runners[ runner ].m_name );
-				row.m_demos[ runner ]     = std::max< std::int64_t >( entry.m_runners[ runner ].m_demo_id, 0 );
+				const leaderboard::runner_t& who = entry.m_runners[ runner ];
+				copy_text( row.m_runners[ runner ], who.m_name );
+				row.m_demos[ runner ]     = std::max< std::int64_t >( who.m_demo_id, 0 );
 				row.m_has_demo[ runner ]  = row.m_demos[ runner ] > 0;
 				row.m_has_video[ runner ] = video_url( entry, runner, url, sizeof( url ) );
 
-				if( static_cast< std::int32_t >( runner ) < entry.m_runner_count &&
-				    all_digits( entry.m_runners[ runner ].m_profile ) )
-					row.m_ids[ runner ] = std::strtoull( entry.m_runners[ runner ].m_profile, nullptr, 10 );
+				if( static_cast< std::int32_t >( runner ) < entry.m_runner_count && all_digits( who.m_profile ) )
+					row.m_ids[ runner ] = std::strtoull( who.m_profile, nullptr, 10 );
 			}
 		}
 	}
@@ -115,12 +122,14 @@ namespace p2sr::boards {
 
 	std::size_t build_window( const leaderboard::board_entry_t* entries, std::size_t count, const char* profile,
 	                          std::int32_t& first, board_row_t* rows, std::size_t capacity ) noexcept {
+		// keep the window on the board.
 		const auto total = static_cast< std::int32_t >( entries ? count : 0 );
 		first            = std::clamp( first, 0, std::max( 0, total - static_cast< std::int32_t >( capacity ) ) );
 
 		if( !entries || !rows )
 			return 0;
 
+		// fill the rows in view, each in the slot its place belongs to.
 		const std::int32_t you   = find_entry( entries, count, profile );
 		const std::size_t  start = static_cast< std::size_t >( first );
 
@@ -154,6 +163,7 @@ namespace p2sr::boards {
 		if( runner >= 2 || static_cast< std::int32_t >( runner ) >= entry.m_runner_count )
 			return false;
 
+		// a YouTube id, alone or with a start time: "F_VBWvTGH2M" or "F_VBWvTGH2M?start=23".
 		// "F_VBWvTGH2M" or "F_VBWvTGH2M?start=23".
 		const leaderboard::runner_t& who     = entry.m_runners[ runner ];
 		const char*                  youtube = who.m_youtube_id;
@@ -176,6 +186,7 @@ namespace p2sr::boards {
 			}
 		}
 
+		// no upload of their own: the video autorender made.
 		if( id_length( who.m_autorender_id, '\0' ) > 0 ) {
 			std::snprintf( buffer, size, "https://autorender.portal2.sr/videos/%s", who.m_autorender_id );
 			return true;
@@ -186,14 +197,15 @@ namespace p2sr::boards {
 
 	void format_rank( std::int32_t rank, std::size_t count, bool known_profile, char* buffer,
 	                  std::size_t size ) noexcept {
+		const auto  runs     = static_cast< unsigned >( count );
+		const char* run_word = count == 1 ? "run" : "runs";
+
 		if( !known_profile )
 			copy_text( buffer, size, "Load a map once to show your place" );
 		else if( rank <= 0 )
-			std::snprintf( buffer, size, "%u %s, none of them yours", static_cast< unsigned >( count ),
-			               count == 1 ? "run" : "runs" );
+			std::snprintf( buffer, size, "%u %s, none of them yours", runs, run_word );
 		else
-			std::snprintf( buffer, size, "%u %s on the board", static_cast< unsigned >( count ),
-			               count == 1 ? "run" : "runs" );
+			std::snprintf( buffer, size, "%u %s on the board", runs, run_word );
 	}
 
 	void format_note( board_status_t status, leaderboard::source_t source, bool have_entries, std::int64_t age,

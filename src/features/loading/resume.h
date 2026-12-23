@@ -6,16 +6,11 @@
 #include <cstdint>
 #include <string>
 
-// the one-click restarts: instant savestates can only change at a
-// start, so Restart for runs and Restart with instant savestates quit the
-// game and have the boot step start it again. Where the player was goes in
-// a resume file in the user data folder, which the next start reads once
-// and deletes: the map or the client's menu screen, the mode, the chamber,
-// whether that start has instant savestates and where each player
-// stood, so a switch into Practice puts them back there. A split screen
-// game comes back as one on the same map with both players; an online
-// coop session can't be resumed by one game alone, so it lands on a menu
-// that says so. Portable, no state; the client does the rest.
+// the one-click restarts: what the game was doing goes in a resume file in the
+// user data folder, which the next start reads once and deletes. a map comes
+// back, split screen included; an online coop session can't be resumed by one
+// game alone, so it lands on the menu with a note. portable, no state: the
+// client does the rest.
 namespace p2sr::game_restart {
 	// in the user data folder.
 	inline constexpr const char* file_name{ "restart.json" };

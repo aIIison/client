@@ -9,12 +9,9 @@ namespace p2sr::hud {
 		                                     layout_bit( layout_id_t::fullgame ) };
 	}
 
-	// the client's elements: documents in ui/screens/hud, each anchored to
-	// the corner or edge it sits at in the mockup, margin_x and margin_y
-	// (hud_registry.h) in from the screen's edges. A value that grows pushes the
-	// element away from its anchor, never off the screen. The challenge
-	// mode timer and the attempt element, both about one chamber, are
-	// hidden in the fullgame layout.
+	// the client's elements: documents in ui/screens/hud, each anchored to a corner
+	// or edge, margin_x and margin_y (hud_registry.h) in from the screen's. a value
+	// that grows pushes the element away from its anchor, never off the screen.
 	const built_in_t built_in[]{
 	    { { "timer", "screens/hud/timer.rml", "Timer", margin_x, margin_y, true, anchor_t::top_left, chamber_only,
 	        timer_options.m_options, timer_options.m_count },

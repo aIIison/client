@@ -201,11 +201,19 @@ namespace p2sr::menu {
 
 		void publish( );
 		void set_focus( std::int32_t focus );
+		void set_mode( run_mode_t mode );
+		void press_quit( );
 		void notice( const char* text );
 
-		static void on_map_loaded( void* context, const map_loaded_event_t& event );
-		static void on_mode_changed( void* context, const mode_changed_event_t& event );
-		static void on_frame( void* context, const frame_event_t& event );
+		// what the buttons send.
+		void entry_pressed( std::int32_t entry );
+		void mode_pressed( std::int32_t mode );
+		void offer_pressed( const char* const* arguments, std::size_t count );
+
+		void map_loaded( const map_loaded_event_t& event );
+		void mode_changed( const mode_changed_event_t& event );
+		void frame( const frame_event_t& event );
+		bool boards_answered( ) const;
 
 		// set_enabled( ): read by the frame handler.
 		std::atomic_bool m_enabled{ true };

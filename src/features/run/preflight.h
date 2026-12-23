@@ -35,7 +35,7 @@ namespace p2sr::preflight {
 		feature_flags_t   m_available;
 		bool              m_mods_next_off;  // every unverified mod is switched off: gone from the next start
 
-		// the modpack Run mode doesn't allow is switched off and on its way out: gone when the map ends
+		// the modpack Run mode doesn't allow is switched off and on its way out: gone when the map ends.
 		bool m_modpacks_leaving;
 		char m_modpack[ 64 ]{ };  // the first mounted modpack Run mode doesn't allow
 
@@ -65,7 +65,9 @@ namespace p2sr::preflight {
 		char         m_when[ 24 ];  // in place of the button: when it clears ("Next start"); empty with a button
 		bool         m_counts;      // keeps an attempt from counting; else it only shows as not verified
 		bool         m_can_fix;     // its button can act now
-		bool m_holds;  // a start waits at the check for it; not for test mode, nor for what the start itself clears
+
+		// a start waits at the check for it; not for test mode, nor for what the start itself clears.
+		bool m_holds;
 	};
 
 	// more than the badge can give: the counting reasons, the pending rows,

@@ -19,24 +19,13 @@
 #include <cstddef>
 #include <cstdint>
 
-// the pause menu: Esc in a level opens it instead of the game's
-// own (frontend/pause_takeover.h), over the paused game. Resume, Restart
-// (the chamber, or out of challenge mode the whole fullgame or chapter run,
-// as the restart key does), Select chamber (the CM browser's chamber panel sits beside
-// its list; a session started from Practice goes back there),
-// the Run/Practice switch with the run badge, Swap host in coop (coop/host_swap.h), Settings, HUD layout,
-// Session settings (it holds the trigger editor), Exit to menu and Quit to desktop. While a run's timer
-// goes, Restart, Exit, Quit and the switch to Practice ask for a second
-// press first; the switch only while Confirm mode switches is on,
-// the others always, since they end the run. The game pauses and unpauses the stock way: the
-// GameUI paused it before the menu opened, and Resume is the engine's
-// gameui_hide. What it does to the game goes through pause_actions_t, which
-// the client provides. While it is closed no frame reaches it. Everything on
-// the game thread.
+// the pause menu: Esc in a level opens it instead of the game's own (frontend/pause_takeover.h),
+// over the paused game. The game pauses and unpauses the stock way: its GameUI paused it before the
+// menu opened, and Resume is the engine's gameui_hide. What else the menu does to the game goes
+// through pause_actions_t. While it is closed no frame reaches it.
 namespace p2sr::pause {
-	// the menu's entries. the menu shows Select chamber after Restart, the
-	// host swap after it, Session settings and HUD layout after Settings, and
-	// the arrows follow that order.
+	// the menu's entries. It shows them in an order of its own, which the arrows follow (shown, in the
+	// .cpp).
 	enum class entry_t : std::int32_t {
 		resume,
 		restart,
@@ -91,8 +80,8 @@ namespace p2sr::pause {
 		void ( *m_swap_view )( void* context, coop::swap_view_t& view );
 		bool ( *m_swap )( void* context );
 
-		// a run's timer is going in Run mode: leaving the run asks first.
-		// null: never.
+		// a run's timer is going in Run mode: Restart, Exit, Quit and the
+		// switch to Practice ask first. null: never.
 		bool ( *m_run_going )( void* context ){ };
 
 		// open the Session settings panel over the menu (settings/session_panel.h);
@@ -177,13 +166,10 @@ namespace p2sr::pause {
 		// the run badge next to the switch: its text and level.
 		void set_badge( const run_mode::badge_t& badge );
 
-		// keyboard: Up/Down move through the entries, Enter activates, Escape
-		// resumes (or drops a question), Tab switches the mode, C opens the
-		// pre-run check, F1 opens the settings. in the
-		// chamber list Up/Down pick a chamber, Left/Right the chapter, Enter
-		// loads it, the panel takes its keys as in the CM browser (1 and 2, B,
-		// G, C, Tab and, with the focus in it, the arrows, Enter and
-		// Escape), and Escape otherwise goes back to the entries.
+		// keyboard: Up/Down move through the entries, Enter activates, Escape resumes (or drops a question),
+		// Tab switches the mode, C opens the pre-run check, F1 the settings. In the chamber list the panel
+		// takes its keys first, as in the CM browser; then Up/Down pick a chamber, Left/Right the chapter,
+		// Enter loads it and Escape goes back to the entries.
 		void key( std::int32_t key, bool shift = false );
 		void activate( entry_t entry );
 
@@ -191,19 +177,16 @@ namespace p2sr::pause {
 		// element's own event: tells m_clicked.
 		void clicked( );
 
-		// the chamber list (Select chamber): the session's chapters, their
-		// chambers as the CM browser builds its rows (cm_model.h), and the
-		// picked one's panel, the CM browser's (challenge_mode/chamber_panel.h).
-		// show_chapter takes an index into cm_chapters, pick_chamber one into
-		// cm_maps; load_chamber closes the menu and loads the picked one. the
-		// list stays in place while the closing menu fades out.
+		// the chamber list (Select chamber): the session's chapters, their chambers as the CM browser builds
+		// its rows (cm_model.h), and the picked one's panel (challenge_mode/chamber_panel.h). It stays in
+		// place while the closing menu fades out.
 		bool picking( ) const noexcept {
 			return m_open && m_picking;
 		}
 
-		bool show_chapter( std::int32_t chapter );
-		bool pick_chamber( std::int32_t index );
-		void load_chamber( );
+		bool show_chapter( std::int32_t chapter );  // an index into cm_chapters
+		bool pick_chamber( std::int32_t index );    // an index into cm_maps
+		void load_chamber( );                       // closes the menu and loads the picked one
 
 		std::int32_t chapter( ) const noexcept {
 			return m_chapter;
@@ -269,9 +252,23 @@ namespace p2sr::pause {
 		void bind_events( model_binder_t& bind );
 
 		void publish( );
+		void read_session( );
 		void set_focus( std::int32_t focus );
 		void move_focus( std::int32_t step );
 		void notice( const char* text );
+
+		// what the buttons and keys send.
+		void entry_pressed( std::int32_t entry );
+		void mode_pressed( std::int32_t mode );
+		void key_pressed( const char* const* arguments, std::size_t count );
+		void entry_key( std::int32_t key );
+		void picker_key( std::int32_t key );
+
+		// the entries with more to do than one call.
+		void restart( );
+		void select_chamber( );
+		void press_swap( );
+
 		void open_picker( );
 		void close_picker( );
 		void step_chamber( std::int32_t step );
@@ -287,8 +284,8 @@ namespace p2sr::pause {
 		// drops a question; true when one was up.
 		bool drop_question( );
 
-		static void on_mode_changed( void* context, const mode_changed_event_t& event );
-		static void on_frame( void* context, const frame_event_t& event );
+		void mode_changed( const mode_changed_event_t& event );
+		void frame( const frame_event_t& event );
 
 		std::atomic_bool m_enabled{ true };
 

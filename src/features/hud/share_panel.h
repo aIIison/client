@@ -8,17 +8,10 @@
 #include <cstdint>
 #include <string>
 
-// the Share panel of the HUD layout editor, the trigger editor and the
-// viewsnap route editor, one implementation for all. Its markup is
-// the p2sr-share-panel template (ui/screens/share/share_panel.rml), bound into the editor's own data model
-// next to the editor's values. Export names what the editor shows and puts
-// its code on the clipboard or saves it as a file in <user data>/shared.
-// Import reads a code from the clipboard or one of those files: the editor
-// previews it at once (the HUD shows the layout, the world the set's
-// zones), the panel says what it holds and lets the player name it, Import
-// keeps it and Cancel puts back what was there. A code that can't be used
-// is refused with a sentence that says why, and nothing changes. Nothing
-// here runs per frame. Everything on the game thread.
+// the Share panel of the HUD layout, trigger and viewsnap route editors, one implementation for all. Its markup is the
+// p2sr-share-panel template (ui/screens/share/share_panel.rml), bound into the editor's own data model. Export turns
+// what the editor shows into a code or a file in <user data>/shared; Import previews one at once and keeps it or puts
+// back what was there. Nothing here runs per frame. Everything on the game thread.
 namespace p2sr::share {
 	// what the editor holding the panel does for it. every pointer is needed.
 	struct panel_actions_t {
@@ -168,6 +161,11 @@ namespace p2sr::share {
 		}
 
 	private:
+		// the document's events.
+		void on_share( const char* const* arguments, std::size_t count );
+		void on_rename( const char* const* arguments, std::size_t count );
+		void on_file( std::int32_t index );
+
 		bool make_code( );
 		void drop( );
 		void list_files( );

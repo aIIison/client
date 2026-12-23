@@ -81,13 +81,9 @@ namespace p2sr::hud {
 		return { default_layout( element ), element.m_visible && ( element.m_hidden_in & layout_bit( layout ) ) == 0 };
 	}
 
-	// elements with a placement in each layout, kept in
-	// <user data>/hud_layouts.json (hud_layouts_file.h) with each layout's
-	// name, and applied when the selected layout or a placement changes.
-	// The file is read at install and written by save_file( ), which the
-	// editor's Done and Cancel call. Mods add elements the same way as the
-	// client does (an RML document and bound values). Nothing here runs per
-	// frame but tick( ), and that only during a switch or while the lift moves.
+	// the elements with their placement in each layout, kept in <user data>/hud_layouts.json (hud_layouts_file.h) with
+	// each layout's name. the file is read at install and written by save_file( ), which the editor's Done and Cancel
+	// call. nothing here runs per frame but tick( ), and that only during a switch or while the lift moves.
 	class HudRegistry {
 	public:
 		HudRegistry( ) = default;
@@ -95,23 +91,17 @@ namespace p2sr::hud {
 		HudRegistry( const HudRegistry& )            = delete;
 		HudRegistry& operator=( const HudRegistry& ) = delete;
 
-		// reads the layouts from folder's hud_layouts.json; folder may be
-		// null or empty: the layouts are kept here and never written. Without
-		// the file the config's older values move in once (migrating( )):
-		// hud.<layout>.<id> and hud_name.<layout>, and from before
-		// those the single layout's hud_<id>_visible, _anchor, _x and _y.
-		// config may be null: nothing moves.
+		// reads the layouts from folder's hud_layouts.json; without a folder they are never written. without the file
+		// the config's older values move in once (migrating( )): hud.<layout>.<id> and hud_name.<layout>, and from
+		// before those the single layout's hud_<id>_visible, _anchor, _x and _y. without a config nothing moves.
 		void install( Ui& ui, Config* config, const char* folder = nullptr );
 
 		// writes what changed first.
 		void remove( );
 
-		// false for a bad id, an id already taken, or a document the UI refused.
-		// while migrating( ), the element's values from the config move in:
-		// each layout's hud.<layout>.<id>, else the single layout's if they
-		// hold anything but its default or old_default (an older default
-		// place, not the player's), except that it stays hidden in a layout
-		// it is wrong for. the file is written then, unless writes are held.
+		// false for a bad id, an id already taken, or a document the UI refused. while migrating( ) the element's
+		// values from the config move in, and the file is written unless writes are held. a single layout's place
+		// equal to its default or to old_default (an older default) isn't the player's and doesn't move.
 		bool add( const hud_element_t& element, const layout_t* old_default = nullptr );
 		bool remove_element( const char* id );
 
@@ -267,8 +257,14 @@ namespace p2sr::hud {
 		bool        migrate( entry_t& entry, const layout_t* old_default );
 		bool        migrate_single( entry_t& entry, const layout_t* old_default );
 		void        migrate_names( );
-		bool save( entry_t& entry, layout_id_t layout, const placement_t& placement, const option_values_t& values );
+		void save( entry_t& entry, layout_id_t layout, const placement_t& placement, const option_values_t& values );
 		void store( const entry_t& entry );
+
+		// what the file holds for an element in one layout: what differs from its defaults.
+		json::value_t changed_fields( const entry_t& entry, std::size_t layout ) const;
+
+		// one layout as the file holds it.
+		void collect( std::size_t index, stored_layout_t& layout ) const;
 
 		Ui*     m_ui{ };
 		Config* m_config{ };

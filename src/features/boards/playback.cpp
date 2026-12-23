@@ -1,5 +1,6 @@
 #include "playback.h"
 
+#include "callback.h"
 #include "demos/demo_start.h"
 #include "demos/demos.h"
 #include "hud/hud.h"
@@ -13,6 +14,8 @@
 #include <cstring>
 #include <utility>
 
+// the playback bar: its controls, the keys and commands that work them, and how
+// it follows the demo from frame to frame.
 namespace p2sr::boards {
 	namespace {
 		const ui_field_t segment_fields[]{
@@ -46,12 +49,12 @@ namespace p2sr::boards {
 	}
 
 	void format_speed_command( std::int32_t speed, char* buffer, std::size_t size ) noexcept {
-		const std::int32_t index = speed < 0 ? 0 : speed >= speed_count ? speed_count - 1 : speed;
+		const std::int32_t index = std::clamp( speed, 0, speed_count - 1 );
 		std::snprintf( buffer, size, "demo_timescale %g", static_cast< double >( playback_speeds[ index ] ) );
 	}
 
 	void format_speed( std::int32_t speed, char* buffer, std::size_t size ) noexcept {
-		const std::int32_t index = speed < 0 ? 0 : speed >= speed_count ? speed_count - 1 : speed;
+		const std::int32_t index = std::clamp( speed, 0, speed_count - 1 );
 		std::snprintf( buffer, size, "%g\xC3\x97", static_cast< double >( playback_speeds[ index ] ) );
 	}
 
@@ -66,9 +69,12 @@ namespace p2sr::boards {
 	std::size_t list_rows( const list_demo_t* demos, std::size_t count, std::size_t current, list_row_t* rows,
 	                       std::size_t capacity ) noexcept {
 		std::size_t written = 0;
+
 		for( std::size_t first = 0; first < count && written < capacity; ) {
+			// the demos in a row on this map, and the last split that ends in them.
 			std::size_t  last  = first;
 			std::int32_t split = demos[ first ].m_split;
+
 			while( last + 1 < count && std::strcmp( demos[ last + 1 ].m_map, demos[ first ].m_map ) == 0 ) {
 				++last;
 
@@ -76,17 +82,26 @@ namespace p2sr::boards {
 					split = demos[ last ].m_split;
 			}
 
+			// the map's row.
 			const bool  several = last > first;
 			list_row_t& map     = rows[ written++ ];
-			map                 = { static_cast< std::int32_t >( first ), true, !several && first == current, { }, {} };
+
+			map           = { };
+			map.m_demo    = static_cast< std::int32_t >( first );
+			map.m_map     = true;
+			map.m_current = !several && first == current;
 			copy_text( map.m_name, demos[ first ].m_map );
 
 			if( split != no_time )
 				timer::format_time( split, map.m_time, sizeof( map.m_time ) );
 
+			// under it, a row for each of its demos when it has several.
 			for( std::size_t demo = first; several && demo <= last && written < capacity; ++demo ) {
 				list_row_t& row = rows[ written++ ];
-				row             = { static_cast< std::int32_t >( demo ), false, demo == current, { }, {} };
+
+				row           = { };
+				row.m_demo    = static_cast< std::int32_t >( demo );
+				row.m_current = demo == current;
 				std::snprintf( row.m_name, sizeof( row.m_name ), "Demo %zu", demo - first + 1 );
 				timer::format_time( demos[ demo ].m_ticks, row.m_time, sizeof( row.m_time ) );
 			}
@@ -116,28 +131,37 @@ namespace p2sr::boards {
 		if( m_model == invalid_model )
 			return false;
 
+		if( !bind_model( ) || !ui.add_screen( screen_id, document ) )
+			return false;
+
 		// the controls follow the game's own playback state, whoever started
 		// the demo: one comparison per frame while none plays.
-		m_installed = bind_model( ) && ui.add_screen( screen_id, document ) &&
-		              m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
-
-		return m_installed;
+		return m_sources.m_events->add_listener< frame_event_t >( member_callback< &PlaybackControls::on_frame >,
+		                                                          this );
 	}
 
 	bool PlaybackControls::bind_model( ) {
 		model_binder_t bind{ *m_sources.m_ui, m_model, this };
+
+		// what the bar says.
 		bind.value( "title", m_title );
 		bind.value( "elapsed", m_elapsed );
 		bind.value( "length", m_length );
 		bind.value( "speed", m_speed_text );
 		bind.value( "side", m_side );
 		bind.value( "side_note", m_side_note );
+
+		// what is on.
 		bind.value( "paused", m_paused );
 		bind.value( "clean", m_clean );
 		bind.value( "bar_hidden", m_bar_hidden );
 		bind.value( "asking", m_asking );
+
+		// the seek bar.
 		bind.value( "has_length", m_has_length );
 		bind.list( "segments", segment_fields, m_segments.data( ), m_segment_count );
+
+		// the list the demo is in.
 		bind.value( "has_list", m_has_list );
 		bind.value( "has_previous", m_has_previous );
 		bind.value( "has_next", m_has_next );
@@ -149,39 +173,48 @@ namespace p2sr::boards {
 	}
 
 	void PlaybackControls::bind_events( model_binder_t& bind ) {
+		// playing.
 		bind.event< &PlaybackControls::toggle_pause >( "pause" );
-		bind.event( "seek", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t step{ };
-			if( argument_number( arguments, count, step ) )
-				static_cast< PlaybackControls* >( context )->seek( step * seek_step_ticks );
-		} );
+		bind.event< &PlaybackControls::seek_steps >( "seek" );
 		bind.event< &PlaybackControls::seek_segment >( "seek_to" );
 		bind.event< &PlaybackControls::step >( "step" );
 		bind.event< &PlaybackControls::restart >( "restart" );
-		bind.event( "speed", []( void* context, const char* const* arguments, std::size_t count ) {
-			auto*        controls = static_cast< PlaybackControls* >( context );
-			std::int32_t step{ };
-			if( argument_number( arguments, count, step ) )
-				controls->set_speed( controls->m_speed + ( step < 0 ? -1 : 1 ) );
-		} );
+		bind.event< &PlaybackControls::change_speed >( "speed" );
+
+		// another demo.
 		bind.event< &PlaybackControls::switch_side >( "side" );
 		bind.event< &PlaybackControls::previous_demo >( "previous" );
 		bind.event< &PlaybackControls::next_demo >( "next" );
 		bind.event< &PlaybackControls::play_demo >( "play_demo" );
-		bind.event( "maps", []( void* context, const char* const*, std::size_t ) {
-			auto* controls = static_cast< PlaybackControls* >( context );
-			controls->show_maps( !controls->m_maps_shown );
-		} );
-		bind.event( "hide", []( void* context, const char* const*, std::size_t ) {
-			static_cast< PlaybackControls* >( context )->set_clean( true );
-		} );
-		bind.event( "hide_bar", []( void* context, const char* const*, std::size_t ) {
-			static_cast< PlaybackControls* >( context )->set_bar_hidden( true );
-		} );
+		bind.event< &PlaybackControls::toggle_maps >( "maps" );
+
+		// hiding, and leaving.
+		bind.event< &PlaybackControls::hide_all >( "hide" );
+		bind.event< &PlaybackControls::hide_bar >( "hide_bar" );
 		bind.event< &PlaybackControls::stop >( "stop" );
 		bind.event< &PlaybackControls::ask_leave >( "ask_leave" );
 		bind.event< &PlaybackControls::cancel_leave >( "cancel" );
 		bind.event< &PlaybackControls::key >( "key" );
+	}
+
+	void PlaybackControls::seek_steps( std::int32_t steps ) {
+		seek( steps * seek_step_ticks );
+	}
+
+	void PlaybackControls::change_speed( std::int32_t step ) {
+		set_speed( m_speed + ( step < 0 ? -1 : 1 ) );
+	}
+
+	void PlaybackControls::toggle_maps( ) {
+		show_maps( !m_maps_shown );
+	}
+
+	void PlaybackControls::hide_all( ) {
+		set_clean( true );
+	}
+
+	void PlaybackControls::hide_bar( ) {
+		set_bar_hidden( true );
 	}
 
 	void PlaybackControls::remove( ) {
@@ -194,9 +227,8 @@ namespace p2sr::boards {
 		if( m_sources.m_ui && m_model != invalid_model )
 			m_sources.m_ui->destroy_model( m_model );
 
-		m_model     = invalid_model;
-		m_installed = false;
-		m_sources   = { };
+		m_model   = invalid_model;
+		m_sources = { };
 	}
 
 	void PlaybackControls::set_demo( const char* path, const char* title ) {
@@ -206,6 +238,7 @@ namespace p2sr::boards {
 	}
 
 	void PlaybackControls::switch_demo( const char* path, const char* title, std::int32_t tick ) {
+		// the demo is shown at once, and goes on from tick once it plays.
 		set_demo( path, title );
 		take_demo( );
 		m_switch_tick    = playback_position( tick, 0, m_total );
@@ -214,8 +247,13 @@ namespace p2sr::boards {
 	}
 
 	bool PlaybackControls::switch_side( ) {
-		return !m_asking && m_side[ 0 ] && m_switch_tick < 0 && m_sources.m_switch_side &&
-		       m_sources.m_switch_side( m_sources.m_context, m_path.c_str( ) );
+		if( m_asking || m_switch_tick >= 0 )
+			return false;
+
+		if( !m_side[ 0 ] || !m_sources.m_switch_side )
+			return false;
+
+		return m_sources.m_switch_side( m_sources.m_context, m_path.c_str( ) );
 	}
 
 	bool PlaybackControls::set_clean( bool clean ) {
@@ -224,6 +262,7 @@ namespace p2sr::boards {
 
 		m_clean = clean;
 
+		// the HUD goes with it, and the notices.
 		if( m_sources.m_hud )
 			m_sources.m_hud->set_away( clean );
 
@@ -342,21 +381,28 @@ namespace p2sr::boards {
 		if( m_total <= 0 || segment < 0 || segment >= static_cast< std::int32_t >( seek_segments ) )
 			return false;
 
-		return seek_to( static_cast< std::int32_t >( static_cast< std::int64_t >( m_total ) * segment /
-		                                             static_cast< std::int32_t >( seek_segments ) ) );
+		const std::int64_t tick = static_cast< std::int64_t >( m_total ) * segment /
+		                          static_cast< std::int32_t >( seek_segments );
+		return seek_to( static_cast< std::int32_t >( tick ) );
 	}
 
+	// one tick on, paused: the engine's own frame step.
 	bool PlaybackControls::step( ) {
-		// one tick on, paused: the engine's own frame step; in a demo that
-		// plays its ticks in pairs, on to the next aligned tick.
 		if( m_asking )
 			return false;
 
-		char command[ 64 ];
-		format_seek_command( 1, true, true, command, sizeof( command ) );
+		// a demo that plays its ticks in pairs goes on to the next aligned tick.
+		if( seek_parity( ) >= 0 ) {
+			if( !jump( m_position + 1, 1, true ) )
+				return false;
+		}
+		else {
+			char command[ 64 ];
+			format_seek_command( 1, true, true, command, sizeof( command ) );
 
-		if( seek_parity( ) >= 0 ? !jump( m_position + 1, 1, true ) : !run( command ) )
-			return false;
+			if( !run( command ) )
+				return false;
+		}
 
 		m_paused = true;
 		publish( );
@@ -410,11 +456,17 @@ namespace p2sr::boards {
 	// the list plays demo in place of this one (DemoWatch::jump): the demo
 	// picked loads, and no seek or side switch carries over to it.
 	bool PlaybackControls::play_demo( std::int32_t demo ) {
-		if( m_asking || !m_has_list || demo < 0 || static_cast< std::size_t >( demo ) >= m_list_count ||
-		    !m_sources.m_list_play ||
+		if( m_asking || !m_has_list )
+			return false;
+
+		if( demo < 0 || static_cast< std::size_t >( demo ) >= m_list_count )
+			return false;
+
+		if( !m_sources.m_list_play ||
 		    !m_sources.m_list_play( m_sources.m_context, static_cast< std::size_t >( demo ) ) )
 			return false;
 
+		// forget the seek, the side switch and the open list.
 		m_seek_frames = 0;
 		m_seek_target = -1;
 		m_switch_tick = -1;
@@ -425,7 +477,10 @@ namespace p2sr::boards {
 	}
 
 	bool PlaybackControls::show_maps( bool shown ) {
-		if( !m_showing || m_asking || ( shown && !m_has_list ) || shown == m_maps_shown )
+		if( !m_showing || m_asking )
+			return false;
+
+		if( shown == m_maps_shown || ( shown && !m_has_list ) )
 			return false;
 
 		m_maps_shown = shown;
@@ -463,6 +518,7 @@ namespace p2sr::boards {
 	}
 
 	void PlaybackControls::key( std::int32_t key ) {
+		// "Leave the demo?" takes only its two answers.
 		if( m_asking ) {
 			if( key == ui_key::escape )
 				cancel_leave( );
@@ -472,6 +528,7 @@ namespace p2sr::boards {
 			return;
 		}
 
+		// the bar's own keys.
 		switch( key ) {
 		case ui_key::space:
 			toggle_pause( );
@@ -530,6 +587,7 @@ namespace p2sr::boards {
 		std::int32_t number{ };
 		const bool   numeric = !value || !value[ 0 ] || parse_whole( value, number );
 
+		// playing.
 		if( std::strcmp( control, "pause" ) == 0 )
 			return toggle_pause( );
 
@@ -551,12 +609,14 @@ namespace p2sr::boards {
 		if( std::strcmp( control, "stop" ) == 0 )
 			return stop( );
 
+		// hiding.
 		if( std::strcmp( control, "hide" ) == 0 )
 			return set_clean( !m_clean );
 
 		if( std::strcmp( control, "bar" ) == 0 )
 			return set_bar_hidden( !m_bar_hidden );
 
+		// another demo.
 		if( std::strcmp( control, "side" ) == 0 )
 			return switch_side( );
 
@@ -606,34 +666,49 @@ namespace p2sr::boards {
 	// the list the demo plays in, read as the demo shows: a demo picked or
 	// the next one in turn shows a new current.
 	void PlaybackControls::read_list( ) {
+		// ask for the list.
 		m_list_current = 0;
-		m_list_count   = m_sources.m_list ? std::min( m_sources.m_list( m_sources.m_context, m_list.data( ),
-		                                                                m_list.size( ), m_list_current ),
-		                                              m_list.size( ) )
-		                                  : 0;
+		m_list_count   = 0;
+
+		if( m_sources.m_list )
+			m_list_count =
+			    std::min( m_sources.m_list( m_sources.m_context, m_list.data( ), m_list.size( ), m_list_current ),
+			              m_list.size( ) );
+
+		// where is this demo in it?
 		m_has_list     = m_list_count > 1 && m_list_current < m_list_count;
 		m_has_previous = m_has_list && m_list_current > 0;
 		m_has_next     = m_has_list && m_list_current + 1 < m_list_count;
-		m_row_count =
-		    m_has_list ? list_rows( m_list.data( ), m_list_count, m_list_current, m_rows.data( ), m_rows.size( ) ) : 0;
+
+		// the map selector's rows.
+		m_row_count = 0;
+
+		if( m_has_list )
+			m_row_count = list_rows( m_list.data( ), m_list_count, m_list_current, m_rows.data( ), m_rows.size( ) );
+
 		m_maps_shown = m_maps_shown && m_has_list;
 		publish( );
 	}
 
 	// a demo started playing: the controls open at normal speed.
 	void PlaybackControls::show( const game_state_t& state ) {
-		m_showing   = true;
-		m_paused    = false;
-		m_speed     = normal_speed;
-		m_base_tick = state.m_tick -
-		              ( m_sources.m_demo_tick ? std::max( m_sources.m_demo_tick( m_sources.m_context ), 0 ) : 0 );
-		m_last_tick   = state.m_tick;
+		m_showing = true;
+		m_paused  = false;
+		m_speed   = normal_speed;
+		m_ends    = demo_ends( );
+
+		// the demo may be a few ticks in already.
+		const std::int32_t demo_tick = m_sources.m_demo_tick ? m_sources.m_demo_tick( m_sources.m_context ) : 0;
+		m_base_tick                  = state.m_tick - std::max( demo_tick, 0 );
+		m_last_tick                  = state.m_tick;
+
+		// nothing carries over from the demo before.
 		m_seek_target = -1;
 		m_seek_frames = 0;
 		m_asking      = false;
 		m_resume      = false;
 		m_leaving     = false;
-		m_ends        = demo_ends( );
+
 		take_demo( );
 		format_speed( m_speed, m_speed_text, sizeof( m_speed_text ) );
 
@@ -648,10 +723,12 @@ namespace p2sr::boards {
 	}
 
 	void PlaybackControls::hide( ) {
+		// the question goes unanswered.
 		m_asking  = false;
 		m_resume  = false;
 		m_leaving = false;
 
+		// everything hidden is back for the next demo.
 		if( m_sources.m_ui ) {
 			set_clean( false );
 			set_bar_hidden( false );
@@ -690,10 +767,12 @@ namespace p2sr::boards {
 		m_position = position;
 		timer::format_time( m_position, m_elapsed, sizeof( m_elapsed ) );
 
-		const std::size_t played =
-		    m_total > 0 ? static_cast< std::size_t >( static_cast< std::int64_t >( m_position ) *
-		                                              static_cast< std::int64_t >( seek_segments ) / m_total )
-		                : 0;
+		// the seek bar fills up to it.
+		std::size_t played{ };
+
+		if( m_total > 0 )
+			played = static_cast< std::size_t >( static_cast< std::int64_t >( m_position ) *
+			                                     static_cast< std::int64_t >( seek_segments ) / m_total );
 
 		for( std::size_t index = 0; index < m_segments.size( ); ++index )
 			m_segments[ index ].m_played = index < played;
@@ -706,62 +785,74 @@ namespace p2sr::boards {
 			m_sources.m_ui->dirty_all( m_model );
 	}
 
-	void PlaybackControls::on_frame( void* context, const frame_event_t& event ) {
-		auto*               controls = static_cast< PlaybackControls* >( context );
-		const game_state_t& state    = *event.m_state;
-		const bool          enabled  = controls->m_enabled.load( std::memory_order_relaxed );
-		const bool          starting = controls->m_sources.m_starting &&
-		                      controls->m_sources.m_starting( controls->m_sources.m_context );
+	void PlaybackControls::on_frame( const frame_event_t& event ) {
+		const game_state_t& state = *event.m_state;
 
-		const bool playing = state.m_demo_playback && !state.m_loading && enabled && !starting;
-		if( !playing && controls->m_switch_tick >= 0 )
-			controls->m_switch_loading = true;
+		// does a demo play that the controls belong over?
+		const bool enabled  = m_enabled.load( std::memory_order_relaxed );
+		const bool starting = m_sources.m_starting && m_sources.m_starting( m_sources.m_context );
+		const bool playing  = state.m_demo_playback && !state.m_loading && enabled && !starting;
 
-		// shortly after a seek, playback stopping and the map loading are
-		// the demo going back (seeking( )): the controls stay as they are.
-		if( controls->m_seek_frames > 0 ) {
-			if( !state.m_loading )
-				--controls->m_seek_frames;
+		if( !playing && m_switch_tick >= 0 )
+			m_switch_loading = true;
 
-			if( !playing && controls->m_showing && enabled && ( state.m_loading || controls->m_seek_frames > 0 ) )
-				return;
-		}
+		if( wait_for_seek( state, playing, enabled ) )
+			return;
 
 		// the demo switched to started: on to the moment the other one was at.
-		if( playing && controls->m_switch_tick >= 0 ) {
-			if( controls->m_asking )
-				return;
-
-			const bool settled = !controls->m_sources.m_demo_tick ||
-			                     controls->m_sources.m_demo_tick( controls->m_sources.m_context ) >=
-			                         switch_settle_ticks;
-			if( ( controls->m_switch_loading && settled ) || controls->m_seek_frames == 0 )
-				controls->seek_to( std::exchange( controls->m_switch_tick, -1 ) );
-
+		if( playing && m_switch_tick >= 0 ) {
+			go_on_from_switch( );
 			return;
 		}
 
-		if( playing != controls->m_showing ) {
-			if( playing ) {
-				controls->show( state );
-				return;
-			}
-
-			// the last tick the demo plays is never seen playing: one that ran
-			// to its stop frame shows its whole length as the bar goes.
-			if( controls->m_total > 0 && controls->demo_ends( ) != controls->m_ends )
-				controls->show_position( controls->m_total );
-
-			controls->hide( );
+		// a demo started.
+		if( playing && !m_showing ) {
+			show( state );
 			return;
 		}
+
+		// it ended. its last tick is never seen playing: a demo that ran to its
+		// stop frame shows its whole length as the bar goes.
+		if( !playing && m_showing ) {
+			if( m_total > 0 && demo_ends( ) != m_ends )
+				show_position( m_total );
+
+			hide( );
+			return;
+		}
+
+		if( !playing )
+			return;
 
 		// the shown time changes only when the tick does.
-		if( playing && state.m_tick != controls->m_last_tick )
-			controls->update( state.m_tick );
+		if( state.m_tick != m_last_tick )
+			update( state.m_tick );
 
-		if( playing && controls->m_sources.m_boards_revision &&
-		    controls->m_sources.m_boards_revision( controls->m_sources.m_context ) != controls->m_boards_revision )
-			controls->read_side( );
+		if( m_sources.m_boards_revision && m_sources.m_boards_revision( m_sources.m_context ) != m_boards_revision )
+			read_side( );
+	}
+
+	// shortly after a seek, playback stopping and the map loading are the demo
+	// going back (seeking( )): the controls stay as they are.
+	bool PlaybackControls::wait_for_seek( const game_state_t& state, bool playing, bool enabled ) {
+		if( m_seek_frames <= 0 )
+			return false;
+
+		if( !state.m_loading )
+			--m_seek_frames;
+
+		return !playing && m_showing && enabled && ( state.m_loading || m_seek_frames > 0 );
+	}
+
+	// the seek waits until the demo before it stopped and this one settled, but no
+	// longer than a seek may take.
+	void PlaybackControls::go_on_from_switch( ) {
+		if( m_asking )
+			return;
+
+		const bool settled = !m_sources.m_demo_tick ||
+		                     m_sources.m_demo_tick( m_sources.m_context ) >= switch_settle_ticks;
+		if( ( m_switch_loading && settled ) || m_seek_frames == 0 )
+			seek_to( std::exchange( m_switch_tick, -1 ) );
 	}
 }

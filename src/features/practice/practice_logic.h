@@ -177,10 +177,6 @@ namespace p2sr::practice {
 			return m_noclip;
 		}
 
-		bool changed( ) const noexcept {
-			return m_saved || m_noclip;
-		}
-
 		// the console commands that put everything back, in order (noclip
 		// first: it needs cheats); returns their count and forgets.
 		static constexpr std::size_t max_commands{ 3 };

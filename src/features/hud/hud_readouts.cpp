@@ -117,6 +117,7 @@ namespace p2sr::hud {
 		const auto shown = static_cast< std::int32_t >( length );
 		fit.m_length     = shown;
 
+		// as long or longer: at once.
 		if( shown >= fit.m_width || at_once ) {
 			const bool changed = shown != fit.m_width;
 			fit.m_width        = shown;
@@ -169,6 +170,7 @@ namespace p2sr::hud {
 	const option_table_t velocity_options{ velocity_table, std::size( velocity_table ) };
 
 	void Hud::bind_readouts( model_binder_t& bind ) {
+		// every number reads afresh.
 		m_readouts      = { };
 		m_reading_known = false;
 
@@ -176,6 +178,7 @@ namespace p2sr::hud {
 			readout_t& axes = m_readouts[ readout ];
 			ui_field_t widths[ readout_axes ]{ };
 
+			// the numbers are values, their widths a list of one row.
 			for( std::size_t axis = 0; axis < readout_axes; ++axis ) {
 				bind.value( readout_names[ readout ][ axis ], axes[ axis ].m_text );
 				widths[ axis ] = number_width( readout_axis_ids[ readout ][ axis ], axis * sizeof( readout_axis_t ) );
@@ -193,12 +196,13 @@ namespace p2sr::hud {
 	// it shows; at once in the editor's preview, where no frame does.
 	void Hud::readout_options_changed( std::size_t readout, const option_values_t& before,
 	                                   const option_values_t& view ) {
-		// the position's point too, its eye read at once.
+		// did its decimal places change, or the position's point?
 		const bool point = readout == position_readout &&
 		                   before[ position_point_option ] != view[ position_point_option ];
 		if( before[ readout_decimals_option ] == view[ readout_decimals_option ] && !point )
 			return;
 
+		// format every axis again, at the eye if that is the point now.
 		for( readout_axis_t& axis : m_readouts[ readout ] )
 			axis.m_steps = stale_reading;
 
@@ -235,10 +239,12 @@ namespace p2sr::hud {
 
 	void Hud::show_readout( std::size_t readout, bool force ) {
 		const option_values_t& view     = m_views[ first_readout + readout ];
+		const run_mode_t       mode     = m_practice_mode ? run_mode_t::practice : run_mode_t::run;
 		const std::size_t      decimals = shown_decimals( static_cast< std::size_t >( view[ readout_decimals_option ] ),
-                                                     m_practice_mode ? run_mode_t::practice : run_mode_t::run );
-		vector_t               value    = m_readings[ readout ];
-		bool                   known    = m_reading_known;
+		                                                  mode );
+
+		vector_t value = m_readings[ readout ];
+		bool     known = m_reading_known;
 
 		// the position's eye: its origin plus the view offset, when known.
 		if( readout_at_eye( readout ) ) {
@@ -246,6 +252,7 @@ namespace p2sr::hud {
 			known = known && m_eye_known;
 		}
 
+		// only the axes that show, and only those that read differently.
 		const float axes[ readout_axes ]{ value.m_x, value.m_y, value.m_z };
 
 		for( std::size_t axis = 0; axis < readout_axes; ++axis ) {

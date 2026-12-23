@@ -12,18 +12,10 @@
 #include <string>
 #include <vector>
 
-// the Viewsnaps page in Settings, laid out like the Triggers page
-// (triggers_page.h): the viewsnap rows first (Viewsnaps on, Auto count
-// divider, Count divider, Show the snap hint), then every map's routes in two
-// sub-sections, the player's own routes and the base routes. A map's routes are
-// its set: the player's file when there is one, else the base file. Use picks
-// the route the map arms (the picks the route editor writes too, picks_setting),
-// Edit opens the route editor on the map loaded now (the editor itself is in
-// Session settings' Practice tools), Revert to base deletes only the player's
-// file after a second press. The "viewsnaps" data model and screen
-// (screens/viewsnaps/page.rml). It changes no gameplay, so it works in both
-// modes. All calls on the game thread, when the page opens or a button is
-// pressed; never per frame.
+// the Viewsnaps page in Settings, laid out like the Triggers page (triggers_page.h): the viewsnap
+// rows, the player's own routes, then the base routes. It picks the route a map arms, opens the route
+// editor on the map loaded now, and deletes the player's file for a map. It changes no gameplay, so
+// it works in both modes.
 namespace p2sr::viewsnaps {
 	// one route as RML binds it (plain fields, fixed buffers).
 	struct page_row_t {
@@ -46,9 +38,8 @@ namespace p2sr::viewsnaps {
 		char         m_confirm[ 96 ];  // what the second press does
 	};
 
-	// the page's route rows from the player's and the base files (read_route_files),
-	// the player's first, each map's routes together in file order; picks is the
-	// picks_setting's text. never reads a file itself.
+	// the page's route rows: the player's first, each map's routes together in file order. picks is
+	// picks_setting's text. It never reads a file itself.
 	std::vector< page_row_t > list_rows( const std::vector< route_file_t >& yours,
 	                                     const std::vector< route_file_t >& base, const std::string& picks,
 	                                     const char* current_map );
@@ -130,24 +121,39 @@ namespace p2sr::viewsnaps {
 		void key( std::int32_t key, bool shift );
 
 	private:
-		static void on_map_loaded( void* context, const map_loaded_event_t& event );
-		void        opened( );
+		bool bind_model( );
+		void map_loaded( const map_loaded_event_t& event );
+		void opened( );
+
+		// a row that is the first of a map of the player's own, which Revert shows on.
+		bool revertible( std::size_t index ) const noexcept;
+
+		// what the buttons and keys send.
+		void use_pressed( const char* const* arguments, std::size_t count );
+		void revert_pressed( const char* const* arguments, std::size_t count );
+		void edit_pressed( const char* const* arguments, std::size_t count );
+		void key_pressed( const char* const* arguments, std::size_t count );
+
+		void go_back( );
+		void turn_section( std::int32_t direction );
 
 		// the page and its rows in Settings' search (settings::search_source_t).
 		bool        add_to_settings( settings::SettingsScreen& settings );
 		static void search_entries( void* context, settings::search_add_fn_t add, void* sink );
 		static bool show_search_entry( void* context, std::int32_t group, std::int32_t item );
 
-		page_sources_t            m_sources{ };
-		std::string               m_base_folder;
-		std::string               m_user_folder;
-		ui_model_t                m_model{ invalid_model };
+		page_sources_t m_sources{ };
+		std::string    m_base_folder;
+		std::string    m_user_folder;
+		ui_model_t     m_model{ invalid_model };
+		bool           m_listening{ };
+
+		// bound values.
 		std::vector< page_row_t > m_rows;  // max_rows, made at install and never resized
 		std::size_t               m_count{ };
 		char                      m_status[ 64 ]{ };
 		char                      m_notice[ 320 ]{ };
 		std::int32_t              m_confirm{ -1 };
 		std::int32_t              m_yours{ };  // rows that are the player's own
-		bool                      m_listening{ };
 	};
 }

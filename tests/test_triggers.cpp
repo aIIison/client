@@ -1234,7 +1234,8 @@ namespace p2sr::tests {
 			// the editor keeps zones of zone rules only, and angles in [0, 360).
 			Editor editor;
 			editor.begin( "sp_test", nullptr, set_origin_t::none );
-			ok = ok && editor.add_zone( { 0.0f, 0.0f, 0.0f } ) && editor.move_zone( 0, { 10.0f, 0.0f, 0.0f } ) &&
+			ok = ok && editor.add_zone( { 0.0f, 0.0f, 0.0f } ) &&
+			     editor.set_zone( 0, zone_at( { 10.0f, 0.0f, 0.0f } ) ) &&
 			     near( editor.set( ).m_rules[ 0 ].m_zone.m_center.m_x, 10.0f ) &&
 			     editor.rotate_zone( 0, -rotate_step ) && near( editor.set( ).m_rules[ 0 ].m_zone.m_angle, 345.0f ) &&
 			     editor.rotate_zone( 0, 30.0f ) && near( editor.set( ).m_rules[ 0 ].m_zone.m_angle, 15.0f ) &&
@@ -1246,7 +1247,7 @@ namespace p2sr::tests {
 			with_load.m_maps = { "sp_test" };
 			with_load.m_rules.push_back( load );
 			editor.begin( "sp_test", &with_load, set_origin_t::base );
-			ok = ok && !editor.move_zone( 0, { 1.0f, 0.0f, 0.0f } ) && !editor.rotate_zone( 0, 15.0f ) &&
+			ok = ok && !editor.set_zone( 0, zone_at( { 1.0f, 0.0f, 0.0f } ) ) && !editor.rotate_zone( 0, 15.0f ) &&
 			     !editor.dirty( ) && editor.selected_zone( ) == nullptr;
 
 			return ok;

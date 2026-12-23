@@ -11,12 +11,10 @@ namespace p2sr::loading {
 	// straight-alpha pixels, top row first. empty for no pixels.
 	std::string vtf_from_rgba( const std::uint8_t* rgba, std::int32_t width, std::int32_t height );
 
-	// the startup picture's two files, written into folder from the boot
-	// screen's look: a background of its colour and its mark (title_png, a
-	// capture of screens/boot/boot.rml's mark box, scripts/startup_picture.py).
-	// a file already there from the same mark is kept, so after the first
-	// start this reads one small file. the paths are only set (true) when
-	// both files are there and the engine can open them: a plain ASCII path.
+	// the startup picture's two files, written into folder: a background in the
+	// boot screen's colour, and its mark (title_png, made by
+	// scripts/startup_picture.py). files from the same mark are kept. true, with the
+	// paths set, when both are there and the engine can open them.
 	struct startup_files_t {
 		std::string m_background;
 		std::string m_title;

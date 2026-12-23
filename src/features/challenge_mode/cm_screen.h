@@ -16,14 +16,12 @@
 #include <cstddef>
 #include <cstdint>
 
-// the challenge mode browser (docs/mockups/challengemode.png): the main
-// menu's Challenge Mode entry opens it over the menu. Chapter pills (single
-// player, then coop), the chamber table, a search, the chapter's sum of PBs
-// and the selected chamber's panel (chamber_panel.h, which the pause menu
-// shares) with Play, Practice and Watch PB demo under it. What it does to the game goes through
-// cm_actions_t, which the client provides. It is built when it opens and
-// rebuilt only when the store or the chapter changes; while it is closed no
-// frame reaches it. Everything on the game thread.
+// the challenge mode browser, which the main menu's Challenge Mode opens:
+// chapter pills, the chamber table, a search, the chapter's sum of PBs, and the
+// selected chamber's panel (chamber_panel.h) with Play, Practice and Watch PB
+// demo under it. What it does to the game goes through cm_actions_t. It is
+// rebuilt only when the store, the boards or the chapter change; while it is
+// closed no frame reaches it. Everything on the game thread.
 namespace p2sr::cm {
 	class CmScreen {
 	public:
@@ -67,14 +65,11 @@ namespace p2sr::cm {
 		// the run badge in the corner: its text and level.
 		void set_badge( const run_mode::badge_t& badge );
 
-		// keyboard: Up/Down the chamber, Left/Right the chapter, Enter plays,
-		// P practises, W watches the PB demo, and the panel's keys
-		// (ChamberPanel::key: the tabs, Tab into its board and run
-		// settings, G, B and C) act on the panel; while the panel has the
-		// focus the arrows, Enter and Escape are its. Escape stops a
-		// download or goes back to the menu. While the search has focus
-		// only Up/Down, Enter and Escape act. key is RmlUi's key
-		// identifier; shift whether Shift is held.
+		// keyboard: Up and Down pick the chamber, Left and Right the chapter,
+		// Enter plays, P practises, W watches the PB demo, Escape goes back. the
+		// panel's keys (ChamberPanel::key) come first. While the search has focus
+		// only Up, Down, Enter and Escape act. key is RmlUi's key identifier;
+		// shift whether Shift is held.
 		void key( std::int32_t key, bool shift = false );
 
 		void select_chapter( std::size_t chapter );
@@ -146,6 +141,12 @@ namespace p2sr::cm {
 		bool bind_model( );
 		void bind_events( model_binder_t& bind );
 
+		// what the events with arguments of their own do.
+		void chapter_event( std::int32_t chapter );
+		void search_event( const char* const* arguments, std::size_t count );
+		void searching_event( const char* const* arguments, std::size_t count );
+		void key_event( const char* const* arguments, std::size_t count );
+
 		// start the selected chamber in the mode the player is in.
 		bool start_selected( );
 
@@ -160,6 +161,10 @@ namespace p2sr::cm {
 		void publish( );
 		void notice( const char* text );
 		void move_selection( std::int32_t step );
+		void search_key( std::int32_t key );
+
+		// another chapter or search than the table was built for.
+		bool list_changed( ) const noexcept;
 		void remember( const char* map );
 		void remember_browsed( );
 		bool partner_missing( const cm_map_t& map ) const;
@@ -169,20 +174,22 @@ namespace p2sr::cm {
 			return { m_sources.m_actions.m_board, m_sources.m_actions.m_context, m_sources.m_actions.m_board_history };
 		}
 
-		static void on_mode_changed( void* context, const mode_changed_event_t& event );
-		static void on_frame( void* context, const frame_event_t& event );
+		void on_mode_changed( const mode_changed_event_t& event );
+		void on_frame( const frame_event_t& event );
 
 		// set_enabled( ): read by the frame handler.
 		std::atomic_bool m_enabled{ true };
 
-		sources_t     m_sources{ };
-		ui_model_t    m_model{ invalid_model };
-		bool          m_open{ };
-		setting_id_t  m_browsed{ invalid_setting };  // browsed_setting
-		bool          m_installed{ };
-		bool          m_searching{ };  // the search field has focus
-		bool          m_built{ };
-		bool          m_waiting{ };  // bound
+		sources_t    m_sources{ };
+		ui_model_t   m_model{ invalid_model };
+		bool         m_open{ };
+		setting_id_t m_browsed{ invalid_setting };  // browsed_setting
+		bool         m_installed{ };
+		bool         m_searching{ };  // the search field has focus
+		bool         m_built{ };
+		bool         m_waiting{ };  // bound
+
+		// what the table was built from.
 		std::uint32_t m_built_revision{ };
 		std::uint32_t m_built_board_revision{ };
 		std::size_t   m_built_chapter{ };

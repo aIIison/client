@@ -34,14 +34,18 @@ namespace p2sr::practice {
 		if( segment.m_end_is_zone )
 			return triggers::in_zone( segment.m_zone, point );
 
-		const float x = point.m_x - segment.m_end.m_x, y = point.m_y - segment.m_end.m_y,
-		            z = point.m_z - segment.m_end.m_z;
+		// close enough to the spot it ends at?
+		const float x = point.m_x - segment.m_end.m_x;
+		const float y = point.m_y - segment.m_end.m_y;
+		const float z = point.m_z - segment.m_end.m_z;
 
 		return x * x + y * y + z * z <= segment_end_radius * segment_end_radius;
 	}
 
 	vector_t zone_floor( const triggers::zone_t& zone ) noexcept {
-		return { zone.m_center.m_x, zone.m_center.m_y, zone.m_center.m_z - zone.m_size.m_z / 2.0f + 1.0f };
+		// a little above it, so the player doesn't start inside the ground.
+		const float floor = zone.m_center.m_z - zone.m_size.m_z / 2.0f;
+		return { zone.m_center.m_x, zone.m_center.m_y, floor + 1.0f };
 	}
 
 	void SegmentLoop::start( const segment_t& segment, std::int32_t tick ) noexcept {
@@ -68,29 +72,33 @@ namespace p2sr::practice {
 		if( !start || !end )
 			return false;
 
-		// the start first: next_zone_choice for the end counts from it.
+		const bool from_first = std::strcmp( start, first_zone_choice ) == 0;
+		const bool to_first   = std::strcmp( end, first_zone_choice ) == 0;
+		const bool to_next    = std::strcmp( end, next_zone_choice ) == 0;
+
+		// the start: the first zone, or the one with that name.
 		for( const triggers::rule_t& rule : set.m_rules ) {
 			if( !triggers::has_zone( rule.m_kind ) )
 				continue;
 
-			if( !first &&
-			    ( std::strcmp( start, first_zone_choice ) == 0 || equal_without_case( rule.m_name.c_str( ), start ) ) )
+			if( !first && ( from_first || equal_without_case( rule.m_name.c_str( ), start ) ) )
 				first = &rule;
-			else if( first && !second && std::strcmp( end, next_zone_choice ) == 0 )
+
+			// the end can be the zone after it.
+			else if( first && !second && to_next )
 				second = &rule;
 		}
 
 		if( !first )
 			return false;
 
-		if( !second ) {
-			for( const triggers::rule_t& rule : set.m_rules ) {
-				if( triggers::has_zone( rule.m_kind ) && ( std::strcmp( end, first_zone_choice ) == 0 ||
-				                                           equal_without_case( rule.m_name.c_str( ), end ) ) ) {
-					second = &rule;
-					break;
-				}
-			}
+		// or the first zone, or the one with that name.
+		for( const triggers::rule_t& rule : set.m_rules ) {
+			if( second )
+				break;
+
+			if( triggers::has_zone( rule.m_kind ) && ( to_first || equal_without_case( rule.m_name.c_str( ), end ) ) )
+				second = &rule;
 		}
 
 		return second && second != first;
@@ -101,8 +109,10 @@ namespace p2sr::practice {
 	}
 
 	void SplitZones::clear( ) noexcept {
-		m_lists->m_start      = { };
-		m_lists->m_end        = { };
+		m_lists->m_start = { };
+		m_lists->m_end   = { };
+
+		// the choices that name no zone are always there.
 		m_lists->m_start[ 0 ] = { first_zone_choice, "First split zone" };
 		m_lists->m_end[ 0 ]   = { next_zone_choice, "Next split zone" };
 		m_count               = 0;
@@ -111,16 +121,19 @@ namespace p2sr::practice {
 	void SplitZones::set( const triggers::trigger_set_t& set ) noexcept {
 		clear( );
 
+		// then the set's zones, by name.
 		for( const triggers::rule_t& rule : set.m_rules ) {
 			if( m_count == max_split_zones )
 				break;
 
-			if( !triggers::has_zone( rule.m_kind ) || rule.m_name.empty( ) ||
-			    rule.m_name.size( ) >= split_zone_name_length )
+			const bool fits = !rule.m_name.empty( ) && rule.m_name.size( ) < split_zone_name_length;
+			if( !fits || !triggers::has_zone( rule.m_kind ) )
 				continue;
 
 			char* name = m_lists->m_names[ m_count ];
 			copy_text( name, split_zone_name_length, rule.m_name );
+
+			// after the choice that names no zone.
 			++m_count;
 			m_lists->m_start[ m_count ] = { name, name };
 			m_lists->m_end[ m_count ]   = { name, name };
@@ -139,6 +152,7 @@ namespace p2sr::practice {
 	std::size_t Restore::take_commands( char ( &out )[ max_commands ][ command_length ] ) noexcept {
 		std::size_t count = 0;
 
+		// noclip first: it needs cheats.
 		if( m_noclip )
 			copy_text( out[ count++ ], command_length, "noclip 0" );
 
@@ -149,6 +163,7 @@ namespace p2sr::practice {
 			std::snprintf( out[ count++ ], command_length, "sv_cheats %d", static_cast< int >( m_cheats ) );
 		}
 
+		// forget, so the next change remembers again.
 		m_saved  = false;
 		m_noclip = false;
 

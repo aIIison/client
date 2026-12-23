@@ -12,15 +12,11 @@
 #include <cstddef>
 #include <cstdint>
 
-// the pre-run check screen: opens over the menus or the pause menu
-// from any run badge, lists the lines of preflight.h in two groups (what
-// keeps an attempt from counting, what only shows as not verified), each
-// with its fix, and says Run · legal when there is nothing left. it reads
-// the setup when it opens, after every fix and whenever the badge changes;
-// a map starting or ending under it, or the game resuming, closes it.
-// it also comes up by itself before a start that could be submitted
-// (start( )): then it holds the start, and offers Play anyway and Cancel
-// beside the fixes. Everything on the game thread.
+// the pre-run check screen: opens over the menus or the pause menu from any run badge and lists the lines of
+// preflight.h, each with its fix. It reads the setup when it opens, after every fix and whenever the badge
+// changes; a map starting or ending under it, or the game resuming, closes it. It also comes up by itself
+// before a start that could be submitted (start( )), holds it, and offers Play anyway and Cancel.
+// Everything on the game thread.
 namespace p2sr::preflight {
 	// what the screen asks of the client. any may be null.
 	struct preflight_actions_t {
@@ -157,9 +153,18 @@ namespace p2sr::preflight {
 		void read( bool run_goes_on = false );
 		void publish( );
 		void move_focus( std::int32_t step );
-		void release( );
+		void focus_line( std::int32_t index );
 
-		static void on_frame( void* context, const frame_event_t& event );
+		// a line's fix, through the client; false when it couldn't.
+		bool carry_out( const line_t& line ) const;
+
+		// puts the check in front of a start, the game paused under it; false when it can't show.
+		bool hold( const start_t& start );
+		void keep( const start_t& start );
+		void release( );
+		bool map_running( ) const noexcept;
+
+		void on_frame( const frame_event_t& event );
 
 		sources_t  m_sources{ };
 		ui_model_t m_model{ invalid_model };

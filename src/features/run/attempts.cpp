@@ -1,18 +1,22 @@
 #include "attempts.h"
 
+#include "callback.h"
 #include "cm_maps.h"
 
 #include <algorithm>
 
+// the history graph of a chamber, and what this session's attempts add up to.
 namespace p2sr::attempts {
 	std::int32_t median_ticks( const std::int32_t* ticks, std::size_t count ) noexcept {
 		if( !ticks || count == 0 || count > max_store_history )
 			return no_time;
 
+		// sort a copy.
 		std::array< std::int32_t, max_store_history > sorted{ };
 		std::copy( ticks, ticks + count, sorted.begin( ) );
 		std::sort( sorted.begin( ), sorted.begin( ) + static_cast< std::ptrdiff_t >( count ) );
 
+		// the middle one, or the two middle ones' average.
 		const std::size_t middle = count / 2;
 
 		if( count % 2 )
@@ -78,13 +82,14 @@ namespace p2sr::attempts {
 	                    std::size_t segment ) noexcept {
 		count_attempt( chamber.m_counts, result, segment );
 
+		// a finished one has a time to keep.
 		if( result != attempt_result_t::finished || ticks == no_time || ticks < 0 )
 			return;
 
 		chamber.m_recent[ chamber.m_timed % max_session_times ] = ticks;
-		chamber.m_total_ticks += ticks;
 		++chamber.m_timed;
 
+		// the best so far?
 		if( chamber.m_best_ticks == no_time || ticks < chamber.m_best_ticks )
 			chamber.m_best_ticks = ticks;
 	}
@@ -95,13 +100,6 @@ namespace p2sr::attempts {
 
 		return static_cast< std::uint32_t >( static_cast< std::uint64_t >( counts.m_finished ) * 100 /
 		                                     counts.m_attempts );
-	}
-
-	std::int32_t mean_ticks( const chamber_session_t& chamber ) noexcept {
-		if( chamber.m_timed == 0 )
-			return no_time;
-
-		return static_cast< std::int32_t >( ( chamber.m_total_ticks + chamber.m_timed / 2 ) / chamber.m_timed );
 	}
 
 	std::int32_t median_ticks( const chamber_session_t& chamber ) noexcept {
@@ -121,12 +119,15 @@ namespace p2sr::attempts {
 
 		remove( );
 		m_sources = sources;
+
+		// each chamber's run attempts, then its practice ones.
 		m_chambers.assign( cm_map_count * 2, chamber_session_t{ } );
 
 		Events& events = *m_sources.m_events;
 
-		const bool added = events.add_listener< timer_finish_event_t >( &on_finish, this ) &&
-		                   events.add_listener< timer_reset_event_t >( &on_reset, this );
+		const bool added =
+		    events.add_listener< timer_finish_event_t >( member_callback< &SessionStats::on_finish >, this ) &&
+		    events.add_listener< timer_reset_event_t >( member_callback< &SessionStats::on_reset >, this );
 		if( !added )
 			remove( );
 
@@ -153,14 +154,14 @@ namespace p2sr::attempts {
 		return static_cast< std::size_t >( found - cm_maps ) * 2 + ( practice ? 1 : 0 );
 	}
 
-	void SessionStats::on_finish( void* context, const timer_finish_event_t& event ) {
+	void SessionStats::on_finish( const timer_finish_event_t& event ) {
 		if( event.m_timer == timer_kind_t::challenge_mode )
-			static_cast< SessionStats* >( context )->end( attempt_result_t::finished, event.m_ticks );
+			end( attempt_result_t::finished, event.m_ticks );
 	}
 
-	void SessionStats::on_reset( void* context, const timer_reset_event_t& event ) {
+	void SessionStats::on_reset( const timer_reset_event_t& event ) {
 		if( event.m_timer == timer_kind_t::challenge_mode )
-			static_cast< SessionStats* >( context )->end( attempt_result_t::reset, event.m_ticks );
+			end( attempt_result_t::reset, event.m_ticks );
 	}
 
 	void SessionStats::end( attempt_result_t result, std::int32_t ticks ) {
@@ -169,6 +170,7 @@ namespace p2sr::attempts {
 		if( !timer.map( )[ 0 ] )
 			return;
 
+		// for the session, and for its chamber when it has one.
 		const std::size_t segment  = timer.split_count( );
 		const bool        practice = timer.practice( );
 		count_attempt( m_session[ practice ? 1 : 0 ], result, segment );

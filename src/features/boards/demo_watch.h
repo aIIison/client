@@ -8,14 +8,10 @@
 #include <vector>
 
 // watching a demo from a screen and coming back to it: plays the demo, waits
-// while it plays, and calls the screen back once the game is at its menu
-// again, a frame after the main menu opened there, so the screen sits above
-// it. The Demos screen and the challenge mode browser (its PB demo and
-// board runs) each keep one. A list of demos (a fullgame run's, one per
-// level) plays as one watch: each demo that plays to its own end
-// starts the next, and the screen comes back after the last, or as soon as
-// the player leaves one in any way. It listens to frames only while it
-// waits. Everything on the game thread.
+// while it plays, and calls the screen back a frame after the game reached its
+// menu again. A list of demos (a fullgame run's, one per level) plays as one
+// watch: each that plays to its own end starts the next. It listens to frames
+// only while it waits. Everything on the game thread.
 namespace p2sr::boards {
 	class DemoWatch {
 	public:
@@ -68,9 +64,8 @@ namespace p2sr::boards {
 		}
 
 		// the player picks the list's demo index (Previous, Next, the map
-		// selector): its own intent, neither the engine's end nor
-		// leaving. the demo it replaces stops without moving the list on or
-		// ending it, and list_index turns to index once that demo is gone.
+		// selector). the demo it replaces neither moves the list on nor ends it,
+		// and list_index turns to index once that demo is gone.
 		// false when no list plays or index didn't play.
 		bool jump( std::size_t index );
 
@@ -86,7 +81,8 @@ namespace p2sr::boards {
 		}
 
 	private:
-		static void on_frame( void* context, const frame_event_t& event );
+		void on_frame( const frame_event_t& event );
+		bool next_in_list( );
 
 		// plays the list's demos from index on until one plays; false when
 		// none did.
@@ -96,7 +92,7 @@ namespace p2sr::boards {
 			return m_sources.m_demo_ends ? m_sources.m_demo_ends( m_sources.m_context ) : 0;
 		}
 
-		bool listen( );
+		void listen( );
 
 		sources_t    m_sources{ };
 		bool         m_waiting{ };

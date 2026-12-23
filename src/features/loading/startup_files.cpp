@@ -41,12 +41,17 @@ namespace p2sr::loading {
 	}
 
 	std::string vtf_from_rgba( const std::uint8_t* rgba, std::int32_t width, std::int32_t height ) {
-		if( !rgba || width <= 0 || height <= 0 || width > 0xFFFF || height > 0xFFFF )
+		if( !rgba || width <= 0 || height <= 0 )
+			return { };
+
+		// the header has 16 bits for each side.
+		if( width > 0xFFFF || height > 0xFFFF )
 			return { };
 
 		const std::size_t pixels = static_cast< std::size_t >( width ) * static_cast< std::size_t >( height );
 		std::string       out( vtf_header_size + pixels * 4, '\0' );
 
+		// the header's values.
 		const std::uint32_t version[ 2 ]{ 7, 2 };
 		const std::uint32_t header_size = vtf_header_size;
 		const std::uint16_t size[ 2 ]{ static_cast< std::uint16_t >( width ), static_cast< std::uint16_t >( height ) };
@@ -56,6 +61,8 @@ namespace p2sr::loading {
 		const std::uint8_t  mips         = 1;
 		const std::uint32_t no_low_res   = 0xFFFFFFFF;
 		const std::uint16_t depth        = 1;
+
+		// each at its place in the header.
 		put( out, 0, "VTF", 4 );
 		put( out, 4, version, sizeof( version ) );
 		put( out, 12, &header_size, 4 );
@@ -72,6 +79,7 @@ namespace p2sr::loading {
 		put( out, 57, &no_low_res, 4 );
 		put( out, 63, &depth, 2 );
 
+		// the pixels, RGBA to BGRA.
 		char* pixel = out.data( ) + vtf_header_size;
 		for( std::size_t index = 0; index < pixels; ++index, pixel += 4, rgba += 4 ) {
 			pixel[ 0 ] = static_cast< char >( rgba[ 2 ] );
@@ -87,6 +95,7 @@ namespace p2sr::loading {
 		out = { };
 		std::string png;
 
+		// without the mark, or in a folder the engine can't open, there is no picture.
 		if( !read_file( title_png, png ) || !engine_path( folder ) )
 			return false;
 
@@ -97,10 +106,12 @@ namespace p2sr::loading {
 		const std::string background = folder + "/startup_background.vtf";
 		const std::string title      = folder + name;
 
+		// write what isn't there yet.
 		std::error_code error;
 		std::filesystem::create_directories( std::filesystem::u8path( folder ), error );
 
 		if( !exists( background ) ) {
+			// one colour, all over.
 			std::uint8_t pixels[ background_side * background_side * 4 ];
 
 			for( std::size_t index = 0; index < sizeof( pixels ); index += 4 )
@@ -111,10 +122,12 @@ namespace p2sr::loading {
 		}
 
 		if( !exists( title ) ) {
-			image_t image;
+			const auto* data = reinterpret_cast< const std::uint8_t* >( png.data( ) );
+			image_t     image;
+			if( !decode_png( data, png.size( ), image, false ) )
+				return false;
 
-			if( !decode_png( reinterpret_cast< const std::uint8_t* >( png.data( ) ), png.size( ), image, false ) ||
-			    !write_file( title, vtf_from_rgba( image.m_pixels.data( ), image.m_width, image.m_height ) ) )
+			if( !write_file( title, vtf_from_rgba( image.m_pixels.data( ), image.m_width, image.m_height ) ) )
 				return false;
 		}
 

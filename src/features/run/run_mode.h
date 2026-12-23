@@ -14,18 +14,11 @@
 #include <limits>
 #include <string>
 
-// run and practice mode (plan section 1, "Honest"): the run badge that says
-// how legal the setup is and why, the p2sr_mode command, and the check every
-// practice tool makes before it acts. The badge reads the feature table, the
-// native mods and the game's own settings: sv_cheats, host_timescale and
-// server plugins such as SAR. sv_cheats and host_timescale
-// are remembered for the attempt or run going on: one that
-// had them stays not legal after they are set back. It also says when
-// the client runs as a game test, when a development command was used, and
-// when a console variable is outside the rules' command list (rules.h).
-// Everything on the game thread; the frame path reads two cvars every frame
-// and pushes nothing unless the badge changed. The rules' variables are read
-// only when one changes and when Run mode starts.
+// run and practice mode: the run badge that says how legal the setup is and why, the p2sr_mode command,
+// and the check every practice tool makes before it acts. What the game had during the attempt or run
+// going on is remembered, so one that had cheats stays not legal after they are set back.
+// Everything on the game thread; the frame path reads two cvars, and the rules' settings (rules.h) are
+// read only when one changes, a map comes in or the mode switches.
 namespace p2sr {
 	class EngineBridge;
 }
@@ -115,14 +108,9 @@ namespace p2sr::run_mode {
 	// "legal", "unverified", "not-legal" or "practice".
 	const char* level_class( badge_level_t level ) noexcept;
 
-	// the reasons that keep an attempt from being saved or submitted. the
-	// unverified fixes only show on the badge: they are part of the client,
-	// whose approval is a separate matter. test mode only shows too:
-	// its attempts never reach the boards anyway (cm::may_upload), and the
-	// game tests keep saving theirs in their own user data. a development
-	// build only shows too: its attempts keep saving for whoever builds it.
-	// so does a modpack Run mode doesn't allow: the run
-	// finishes and submits, unverified.
+	// the reasons that keep an attempt from being saved or submitted. the others only show on the badge:
+	// unverified fixes and modpacks (the run submits, unverified), test mode (cm::may_upload keeps it off
+	// the boards) and a development build, whose attempts keep saving for whoever builds it.
 	constexpr std::uint32_t counting_reasons( std::uint32_t reasons ) noexcept {
 		return reasons & ~( ( 1u << static_cast< std::uint32_t >( reason_t::fixes ) ) |
 		                    ( 1u << static_cast< std::uint32_t >( reason_t::modpacks ) ) |
@@ -130,12 +118,10 @@ namespace p2sr::run_mode {
 		                    ( 1u << static_cast< std::uint32_t >( reason_t::development_build ) ) );
 	}
 
-	// the badge for this mode, these feature values and installs, whether a
-	// native mod is loaded, whether a modpack Run mode doesn't allow is
-	// mounted, and the game's settings. an active pending_approval feature
-	// makes it "Unverified fixes on". the modpacks row is allowed, but
-	// a pack counts only by what is mounted: one Run mode doesn't allow
-	// makes the run unverified, never not legal; allowed ones leave it legal.
+	// the badge for this mode, these feature values and installs, the native mods and modpacks loaded, and
+	// the game's settings. an active pending_approval feature makes it "Unverified fixes on".
+	// unapproved_modpack: one Run mode doesn't allow is mounted, which makes the run unverified, never not
+	// legal.
 	badge_t make_badge( run_mode_t mode, const feature_values_t& values, const feature_flags_t& available,
 	                    bool unverified_mods, bool unapproved_modpack, const game_setup_t& game ) noexcept;
 
@@ -320,20 +306,22 @@ namespace p2sr::run_mode {
 		static RunMode* m_instance;
 
 		static void P2SR_CDECL ModeCommand( const sdk::CCommand& command );
-		static void            on_frame( void* context, const frame_event_t& event );
-		static void            on_map_loaded( void* context, const map_loaded_event_t& event );
-		static void            on_timer_start( void* context, const timer_start_event_t& event );
-		static void            on_timer_reset( void* context, const timer_reset_event_t& event );
-		static void            on_timer_finish( void* context, const timer_finish_event_t& event );
-		static void            on_variable( void* context, const con_var_t* variable );
+		void                   on_frame( const frame_event_t& event );
+		void                   on_map_loaded( const map_loaded_event_t& event );
+		void                   on_timer_start( const timer_start_event_t& event );
+		void                   on_timer_reset( const timer_reset_event_t& event );
+		void                   on_timer_finish( const timer_finish_event_t& event );
+		void                   on_variable( const con_var_t* variable );
 
-		// run_mode.cpp
 		void connect( );
 		void check_variables( );
 		void check_rules( );
 		void remember_rules( );
 		void forget( );
 		void refresh( );
+
+		// each setting outside the rules on a line of its own, now or earlier in the run.
+		void print_rules( print_fn_t print, void* context ) const;
 
 		sources_t        m_sources{ };
 		bool             m_installed{ };

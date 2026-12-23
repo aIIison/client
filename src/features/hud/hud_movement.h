@@ -7,11 +7,10 @@
 #include <cstddef>
 #include <cstdint>
 
-// the practice HUD's movement stats: each jump's speed gained or lost
-// in the air, its distance and height, and the strafe sync, how much of the
-// time in the air the view turned the way the strafe key pushed. Worked out
-// from the game state's ticks, so it needs no hook. Pure functions and plain
-// data with fixed storage, so the tests feed it recorded ticks.
+// the practice HUD's movement stats: each jump's speed gain, distance and
+// height, and the strafe sync, how much of the time in the air the view turned
+// the way the strafe key pushed. worked out from the game state's ticks. pure
+// functions and plain data, so the tests feed it recorded ticks.
 namespace p2sr::hud {
 	// a strafe key counts as held past this share of the analog side move.
 	inline constexpr float strafe_dead_zone{ 0.1f };

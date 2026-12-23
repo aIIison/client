@@ -1,0 +1,579 @@
+#include "viewsnaps.h"
+
+#include "find_or_add.h"
+#include "text.h"
+
+#include <algorithm>
+#include <cmath>
+#include <deque>
+#include <utility>
+
+// which routes each map has, which one it arms, and the player's edits and recordings of them.
+namespace p2sr::viewsnaps {
+	namespace {
+		// the strings a map's route row shows: Config keeps pointers to them for good.
+		struct route_row_text_t {
+			std::string                     m_name;
+			std::string                     m_label;
+			std::vector< std::string >      m_ids;
+			std::vector< std::string >      m_labels;
+			std::vector< setting_choice_t > m_choices;
+		};
+
+		std::deque< route_row_text_t >& route_row_texts( ) {
+			static std::deque< route_row_text_t > texts;
+			return texts;
+		}
+
+		bool contains( const std::vector< std::string >& list, const std::string& text ) {
+			return std::find( list.begin( ), list.end( ), text ) != list.end( );
+		}
+
+		// two pick keys name the same route, "yours:" and "srconfigs:" aside (pick_matches).
+		bool same_pick( const std::string& left, const std::string& right ) {
+			return route_choice_id( left ) == route_choice_id( right );
+		}
+
+		// the key in a route row's keys that names the same route; the end for none.
+		auto find_pick( const std::vector< std::string >& keys, const std::string& key ) {
+			return std::find_if( keys.begin( ), keys.end( ),
+			                     [ & ]( const std::string& each ) { return same_pick( each, key ); } );
+		}
+
+		void drop_map( std::vector< snap_route_t >& routes, const std::string& map ) {
+			routes.erase( std::remove_if( routes.begin( ), routes.end( ),
+			                              [ & ]( const snap_route_t& route ) { return file_map( route ) == map; } ),
+			              routes.end( ) );
+		}
+
+		// the player's file has this base route already, under the same name and choice.
+		bool replaced_by( const std::vector< snap_route_t >& mine, const snap_route_t& base ) {
+			for( const snap_route_t& route : mine ) {
+				if( route.m_name == base.m_name && route.m_choice == base.m_choice &&
+				    route.m_variant == base.m_variant )
+					return true;
+			}
+
+			return false;
+		}
+	}
+
+	// -- the sets --
+
+	void Viewsnaps::read_sets( ) {
+		if( m_sources.m_base_folder )
+			m_base = read_route_folder( m_sources.m_base_folder, true );
+
+		if( m_sources.m_user_folder ) {
+			std::vector< route_file_t > files = read_route_files( m_sources.m_user_folder, false );
+			migrate( files );
+
+			for( route_file_t& file : files ) {
+				m_user_maps.push_back( file.m_map );
+
+				for( snap_route_t& route : file.m_routes )
+					m_user.push_back( std::move( route ) );
+			}
+		}
+
+		rebuild( );
+	}
+
+	void Viewsnaps::rebuild( ) {
+		m_route  = nullptr;
+		m_routes = m_user;
+
+		// the base set's, for the maps without a set of the player's.
+		for( const snap_route_t& route : m_base ) {
+			if( !user_map( file_map( route ) ) )
+				m_routes.push_back( route );
+		}
+	}
+
+	bool Viewsnaps::user_map( const std::string& map ) const {
+		return contains( m_user_maps, map );
+	}
+
+	std::vector< snap_route_t > Viewsnaps::set_of( const std::string& map ) const {
+		std::vector< snap_route_t > set;
+
+		for( const snap_route_t& route : m_routes ) {
+			if( file_map( route ) == map )
+				set.push_back( route );
+		}
+
+		return set;
+	}
+
+	void Viewsnaps::keep_set( const std::string& map, const std::vector< snap_route_t >& routes ) {
+		drop_map( m_user, map );
+		m_user.insert( m_user.end( ), routes.begin( ), routes.end( ) );
+
+		if( !user_map( map ) )
+			m_user_maps.push_back( map );
+	}
+
+	void Viewsnaps::changed_routes( ) {
+		// record sets m_recorded after this; every other edit makes it stale.
+		m_recorded = -1;
+		rebuild( );
+		find_route( );
+		show( );
+		tell_changed( );
+	}
+
+	void Viewsnaps::tell_changed( ) {
+		if( m_changed )
+			m_changed( m_changed_context );
+	}
+
+	// -- what older versions kept --
+
+	void Viewsnaps::migrate( std::vector< route_file_t >& files ) {
+		for( route_file_t& file : files ) {
+			if( file.m_version >= file_version )
+				continue;
+
+			// a version 1 file sat beside the base routes: those it didn't replace join it once, after
+			// its own, so the map keeps every route it had.
+			if( file.m_version < 2 ) {
+				for( const snap_route_t& base : m_base ) {
+					if( file_map( base ) != file.m_map || replaced_by( file.m_routes, base ) ||
+					    file.m_routes.size( ) >= max_player_routes )
+						continue;
+
+					file.m_routes.push_back( base );
+					file.m_routes.back( ).m_builtin = false;
+				}
+			}
+
+			// written again in this version's format.
+			write_route_file( m_sources.m_user_folder, file.m_map, file.m_routes );
+		}
+	}
+
+	void Viewsnaps::move_config_routes( ) {
+		if( m_routes_setting == invalid_setting || !m_sources.m_user_folder )
+			return;
+
+		const std::vector< snap_route_t > moved = parse_routes( m_sources.m_config->text( m_routes_setting ) );
+		if( moved.empty( ) )
+			return;
+
+		// which maps are they for?
+		std::vector< std::string > maps;
+
+		for( const snap_route_t& route : moved ) {
+			if( !contains( maps, file_map( route ) ) )
+				maps.push_back( file_map( route ) );
+		}
+
+		bool all_written = true;
+
+		for( const std::string& map : maps ) {
+			std::vector< snap_route_t > set;
+
+			for( const snap_route_t& route : moved ) {
+				if( file_map( route ) == map )
+					set.push_back( route );
+			}
+
+			// the map's set (the base set's, the first time) comes after them.
+			for( snap_route_t& route : set_of( map ) ) {
+				if( set.size( ) < max_player_routes )
+					set.push_back( std::move( route ) );
+			}
+
+			for( snap_route_t& route : set )
+				route.m_builtin = false;
+
+			if( write_route_file( m_sources.m_user_folder, map, set ) )
+				keep_set( map, set );
+			else
+				all_written = false;
+		}
+
+		// the setting empties only once the files hold them.
+		if( !all_written )
+			return;
+
+		write_setting( m_routes_setting, "[]" );
+		changed_routes( );
+	}
+
+	void Viewsnaps::migrate_choices( ) {
+		for( const char* name : retired_choice_settings ) {
+			const setting_id_t setting = find_or_add(
+			    *m_sources.m_config, { name, "client", section, "Retired viewsnap route choice", "",
+			                           setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
+
+			const std::string value = setting != invalid_setting ? m_sources.m_config->text( setting ) : "";
+			if( value.empty( ) )
+				continue;
+
+			// it becomes the pick of each map with a route of that choice and variant, unless the map
+			// has a pick.
+			std::string picks = m_sources.m_config->text( m_picks_setting );
+
+			for( const snap_route_t& route : m_routes ) {
+				const bool chosen = route.m_choice == name &&
+				                    equal_without_case( route.m_variant.c_str( ), value.c_str( ) );
+				if( chosen && picks_get( picks, file_map( route ) ).empty( ) )
+					picks = picks_set( picks, file_map( route ), pick_key( route ) );
+			}
+
+			write_setting( m_picks_setting, picks );
+			write_setting( setting, "" );
+		}
+	}
+
+	// -- the route a map arms --
+
+	settings::here_t Viewsnaps::here( std::string* category ) const {
+		settings::here_t here;
+		bool             challenge{ };
+		std::string      words;
+
+		if( m_installed )
+			m_sources.m_where( m_sources.m_context, here, challenge, words );
+
+		if( category )
+			*category = std::move( words );
+
+		return here;
+	}
+
+	bool Viewsnaps::holds_here( const snap_route_t& route ) const {
+		std::string            category;
+		const settings::here_t place = here( &category );
+
+		return route_holds( route, place, category );
+	}
+
+	void Viewsnaps::find_route( ) {
+		settings::here_t here;
+		bool             challenge{ };
+		std::string      category;
+		m_sources.m_where( m_sources.m_context, here, challenge, category );
+		m_route = nullptr;
+
+		// the route picked for this map in its route row, while it holds here.
+		const std::string key = pick_of( here.m_map );
+
+		for( const snap_route_t& route : m_routes ) {
+			if( !key.empty( ) && pick_matches( route, key ) && route_holds( route, here, category ) ) {
+				m_route = &route;
+				break;
+			}
+		}
+
+		// else the first that holds here.
+		if( !m_route )
+			m_route = route_for( m_routes, here, category );
+
+		sync_route_rows( );
+	}
+
+	std::string Viewsnaps::pick_of( const std::string& map ) const {
+		if( m_picks_setting == invalid_setting )
+			return { };
+
+		return picks_get( m_sources.m_config->text( m_picks_setting ), map );
+	}
+
+	bool Viewsnaps::pick( const snap_route_t& route ) {
+		const settings::here_t place = here( );
+		if( !m_installed || place.m_map.empty( ) || !holds_here( route ) )
+			return false;
+
+		if( &route == m_route )
+			return true;
+
+		set_pick( place.m_map, pick_key( route ) );
+		return true;
+	}
+
+	bool Viewsnaps::pick_map( const std::string& map, const snap_route_t& route ) {
+		if( !m_installed || map.empty( ) )
+			return false;
+
+		set_pick( map, pick_key( route ) );
+		return true;
+	}
+
+	void Viewsnaps::set_pick( const std::string& map, const std::string& key ) {
+		// a snap armed from the route before is put back.
+		if( m_armed >= 0 )
+			restore( );
+
+		write_setting( m_picks_setting, picks_set( m_sources.m_config->text( m_picks_setting ), map, key ) );
+		find_route( );
+		show( );
+		tell_changed( );
+	}
+
+	// -- the maps' route rows in Settings --
+
+	void Viewsnaps::add_route_rows( ) {
+		std::vector< std::string > maps;
+
+		for( const snap_route_t& route : m_routes ) {
+			for( const std::string& map : route.m_places.m_maps ) {
+				if( !contains( maps, map ) )
+					maps.push_back( map );
+			}
+		}
+
+		for( const std::string& map : maps )
+			add_route_row( map );
+
+		sync_route_rows( );
+	}
+
+	void Viewsnaps::add_route_row( const std::string& map ) {
+		route_row_text_t text;
+		route_row_t      row{ invalid_setting, map, {} };
+
+		// a choice for each route of the map; those with the same pick key share one.
+		for( const snap_route_t& route : m_routes ) {
+			const std::string key   = pick_key( route );
+			const bool        known = find_pick( row.m_keys, key ) != row.m_keys.end( );
+			if( known || !contains( route.m_places.m_maps, map ) )
+				continue;
+
+			// the row is labelled with the map, so each choice is the route's own name.
+			row.m_keys.push_back( key );
+			text.m_ids.push_back( route_choice_id( key ) );
+			text.m_labels.push_back( route_label( route ) );
+		}
+
+		// one route: nothing to choose.
+		if( row.m_keys.size( ) < 2 )
+			return;
+
+		text.m_name  = route_row_prefix + map;
+		text.m_label = settings::map_label( map );
+
+		// the choices point at the texts, so those move to where they stay first.
+		route_row_text_t& kept = route_row_texts( ).emplace_back( std::move( text ) );
+		for( std::size_t index = 0; index < kept.m_ids.size( ); ++index )
+			kept.m_choices.push_back( { kept.m_ids[ index ].c_str( ), kept.m_labels[ index ].c_str( ) } );
+
+		setting_info_t info{ };
+		info.m_name         = kept.m_name.c_str( );
+		info.m_owner        = "client";
+		info.m_section      = section;
+		info.m_label        = kept.m_label.c_str( );
+		info.m_description  = "Which of this map's viewsnap routes arms.";
+		info.m_type         = setting_type_t::choice;
+		info.m_default_text = kept.m_ids[ 0 ].c_str( );
+		info.m_choices      = kept.m_choices.data( );
+		info.m_choice_count = kept.m_choices.size( );
+
+		row.m_setting = find_or_add( *m_sources.m_config, info );
+		if( row.m_setting == invalid_setting ) {
+			route_row_texts( ).pop_back( );
+			return;
+		}
+
+		m_route_rows.push_back( std::move( row ) );
+	}
+
+	void Viewsnaps::sync_route_rows( ) {
+		if( m_picks_setting == invalid_setting )
+			return;
+
+		for( const route_row_t& row : m_route_rows ) {
+			std::string key = pick_of( row.m_map );
+
+			// the map loaded has no pick: its row shows the route that arms there.
+			if( key.empty( ) && m_route && file_map( *m_route ) == row.m_map )
+				key = pick_key( *m_route );
+
+			// a key no choice answers to shows the first.
+			const auto        found = find_pick( row.m_keys, key );
+			const std::string id    = route_choice_id( found == row.m_keys.end( ) ? row.m_keys.front( ) : *found );
+			if( id != m_sources.m_config->text( row.m_setting ) )
+				write_setting( row.m_setting, id );
+		}
+	}
+
+	void Viewsnaps::pick_from_row( setting_id_t setting ) {
+		for( const route_row_t& row : m_route_rows ) {
+			if( row.m_setting != setting )
+				continue;
+
+			// which route does the row's choice name?
+			const std::string id = m_sources.m_config->text( setting );
+
+			for( const std::string& key : row.m_keys ) {
+				if( route_choice_id( key ) == id ) {
+					set_pick( row.m_map, key );
+					return;
+				}
+			}
+
+			return;
+		}
+	}
+
+	// -- the map loaded now's set, as the route editor edits it --
+
+	Viewsnaps::set_origin_t Viewsnaps::origin( ) const {
+		const std::string map = here( ).m_map;
+		if( user_map( map ) )
+			return set_origin_t::user;
+
+		return set_of( map ).empty( ) ? set_origin_t::none : set_origin_t::base;
+	}
+
+	bool Viewsnaps::has_base( ) const {
+		const std::string map = here( ).m_map;
+		return std::any_of( m_base.begin( ), m_base.end( ),
+		                    [ & ]( const snap_route_t& route ) { return file_map( route ) == map; } );
+	}
+
+	std::vector< const snap_route_t* > Viewsnaps::map_set( ) const {
+		std::vector< const snap_route_t* > set;
+		const std::string                  map = here( ).m_map;
+
+		for( const snap_route_t& route : m_routes ) {
+			if( !map.empty( ) && file_map( route ) == map )
+				set.push_back( &route );
+		}
+
+		return set;
+	}
+
+	bool Viewsnaps::save_set( std::vector< snap_route_t > routes ) {
+		const std::string map = here( ).m_map;
+		if( !m_installed || map.empty( ) || routes.size( ) > max_player_routes )
+			return false;
+
+		for( snap_route_t& route : routes ) {
+			if( route.m_name.empty( ) || route.m_steps.size( ) > max_steps )
+				return false;
+
+			route.m_builtin = false;
+
+			if( file_map( route ) != map )
+				route.m_places.m_maps.insert( route.m_places.m_maps.begin( ), map );
+		}
+
+		// a set that can't be written still works until the game closes.
+		if( m_sources.m_user_folder && !write_route_file( m_sources.m_user_folder, map, routes ) )
+			toast( "Your viewsnap routes couldn't be saved.", true );
+
+		keep_set( map, routes );
+		changed_routes( );
+
+		return true;
+	}
+
+	bool Viewsnaps::reset_to_base( ) {
+		return reset_to_base( here( ).m_map );
+	}
+
+	bool Viewsnaps::reset_to_base( const std::string& map ) {
+		if( !m_installed || !user_map( map ) )
+			return false;
+
+		if( m_sources.m_user_folder && !remove_route_file( m_sources.m_user_folder, map ) ) {
+			toast( "Your viewsnap routes for this map couldn't be deleted.", true );
+			return false;
+		}
+
+		drop_map( m_user, map );
+		m_user_maps.erase( std::find( m_user_maps.begin( ), m_user_maps.end( ), map ) );
+		m_editing = -1;
+		changed_routes( );
+
+		return true;
+	}
+
+	// -- Record snap from this view --
+
+	bool Viewsnaps::record( ) {
+		if( !m_installed )
+			return false;
+
+		// where does the player look?
+		float      pitch{ };
+		float      yaw{ };
+		const bool known = m_sources.m_view && m_sources.m_view( m_sources.m_context, pitch, yaw );
+
+		if( !known || !std::isfinite( pitch ) || !std::isfinite( yaw ) ) {
+			toast( "Load a map to record a snap.", false );
+			return false;
+		}
+
+		// the first press keeps the start.
+		if( !m_from_on ) {
+			keep_start( pitch, yaw );
+			return true;
+		}
+
+		// the second adds the step, to the route it belongs to.
+		std::vector< snap_route_t > set    = set_of( here( ).m_map );
+		const std::int32_t          target = record_target( set );
+
+		if( target < 0 || set[ static_cast< std::size_t >( target ) ].m_steps.size( ) >= max_steps ) {
+			toast( target < 0 ? "No room for another route." : "That route has as many snaps as it can take.", true );
+			return false;
+		}
+
+		snap_route_t& route = set[ static_cast< std::size_t >( target ) ];
+		route.m_steps.push_back( recorded_step( m_from.m_pitch, m_from.m_yaw, pitch, yaw ) );
+
+		const std::size_t steps = route.m_steps.size( );
+		const std::string text  = "Snap " + std::to_string( steps ) + " added to " + route.m_name + ".";
+
+		m_from_on = false;
+		m_editing = target;
+		save_set( std::move( set ) );
+
+		// the panel shows the new snap: it shows again with it marked.
+		m_recorded = static_cast< std::int32_t >( steps - 1 );
+		tell_changed( );
+		toast( text.c_str( ), false );
+
+		return true;
+	}
+
+	void Viewsnaps::keep_start( float pitch, float yaw ) {
+		m_from    = { clamp_pitch( pitch ), wrap_yaw( yaw ) };
+		m_from_on = true;
+
+		const std::string text = "Snap start kept at " + format_decimal( m_from.m_pitch ) + "\xC2\xB0, " +
+		                         format_decimal( m_from.m_yaw ) +
+		                         "\xC2\xB0. Turn to where it lands and press Record snap again.";
+		toast( text.c_str( ), false );
+		tell_changed( );
+	}
+
+	std::int32_t Viewsnaps::record_target( std::vector< snap_route_t >& set ) const {
+		// the route being edited, while it is for here.
+		const bool editing = m_editing >= 0 && static_cast< std::size_t >( m_editing ) < set.size( );
+		if( editing && holds_here( set[ static_cast< std::size_t >( m_editing ) ] ) )
+			return m_editing;
+
+		// else the first of the player's own set that is. the base set's are left alone.
+		if( origin( ) == set_origin_t::user ) {
+			for( std::size_t index = 0; index < set.size( ); ++index ) {
+				if( holds_here( set[ index ] ) )
+					return static_cast< std::int32_t >( index );
+			}
+		}
+
+		// else a new one, while there is room.
+		if( set.size( ) >= max_player_routes )
+			return -1;
+
+		snap_route_t route;
+		route.m_name = "My route";
+		route.m_places.m_maps.push_back( here( ).m_map );
+		set.push_back( std::move( route ) );
+
+		return static_cast< std::int32_t >( set.size( ) - 1 );
+	}
+}

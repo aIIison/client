@@ -3,17 +3,11 @@
 #include <cstddef>
 #include <cstdint>
 
-// the bar of the loading and boot screens. it can only move when
-// the game thread calls back (the engine's progress calls, its start-up
-// stages, frames), and those come seconds apart in some stages. between two
-// stages it estimates: it keeps creeping from the stage reached towards the
-// next one's percentage, slower the longer the stage lasts, never reaching
-// it. it follows that estimate in steps of at most max_step, so a stage
-// that comes late (after an engine stall) never makes it jump, and once the
-// load is done it glides the rest of the way to 100 in finish_seconds, as
-// long as the screen takes to fade (in steps of at most max_step too, so a
-// slow frame takes longer). it never runs backwards. purely visual: nothing
-// waits for it.
+// the bar of the loading and boot screens. the game thread calls back seconds
+// apart in some stages, so between two stages the bar creeps towards the next
+// one's percentage without reaching it. it moves in steps of at most max_step,
+// never jumps or runs backwards, and glides to 100 once the load is done.
+// purely visual: nothing waits for it.
 namespace p2sr::loading {
 	// between stages the estimate covers 63% of the way to the next stage's
 	// percentage in creep_seconds.
@@ -110,19 +104,30 @@ namespace p2sr::loading {
 		}
 
 	private:
+		// where the bar would stand now, during the load and after its finish.
 		float estimate( std::int64_t now_us ) const noexcept;
+		float following( std::int64_t now_us, float seconds ) const noexcept;
+		float gliding( std::int64_t now_us ) const noexcept;
 
-		float         m_value{ };
-		float         m_floor{ };  // the stage reached
-		float         m_next{ };   // the stage after it
-		std::int64_t  m_start_us{ };
-		std::int64_t  m_stage_us{ };                          // when the stage was reached
-		std::int64_t  m_step_us{ };                           // the last step
-		std::uint32_t m_step_presents{ uncounted_presents };  // the present count at it
-		bool          m_finishing{ };
-		float         m_finish_from{ };
-		std::int64_t  m_finish_us{ };
-		bar_sample_t  m_samples[ max_bar_samples ]{ };
-		std::size_t   m_sample_count{ };
+		float m_value{ };
+
+		// the stages.
+		float        m_floor{ };  // the stage reached
+		float        m_next{ };   // the stage after it
+		std::int64_t m_start_us{ };
+		std::int64_t m_stage_us{ };  // when the stage was reached
+
+		// the last step, and the present count at it.
+		std::int64_t  m_step_us{ };
+		std::uint32_t m_step_presents{ uncounted_presents };
+
+		// the glide to 100.
+		bool         m_finishing{ };
+		float        m_finish_from{ };
+		std::int64_t m_finish_us{ };
+
+		// the steps, for the log.
+		bar_sample_t m_samples[ max_bar_samples ]{ };
+		std::size_t  m_sample_count{ };
 	};
 }

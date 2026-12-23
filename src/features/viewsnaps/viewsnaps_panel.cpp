@@ -1,16 +1,14 @@
 #include "viewsnaps_panel.h"
 
+#include "callback.h"
 #include "screen_input.h"
 #include "settings/settings_keys.h"
 #include "settings/row_places.h"
 #include "text.h"
 
-#include <cmath>
-#include <cstdio>
-#include <cstring>
+#include <algorithm>
 #include <iterator>
 #include <string>
-#include <utility>
 
 namespace p2sr::viewsnaps {
 	namespace {
@@ -64,29 +62,14 @@ namespace p2sr::viewsnaps {
 			return true;
 		}
 
-		ViewsnapsPanel& panel_of( void* context ) noexcept {
-			return *static_cast< ViewsnapsPanel* >( context );
+		// an event's value for a row: its second argument, from 0 and below limit.
+		bool choice_event( const char* const* arguments, std::size_t count, std::size_t limit, std::size_t& row,
+		                   std::size_t& choice ) noexcept {
+			return row_event( arguments, count, row ) && row_event( arguments, count, choice, 1 ) && choice < limit;
 		}
 
 		std::string angle( float value ) {
 			return format_decimal( value ) + degree;
-		}
-
-		// a choice's label as its row names it ("Hard"); the value itself for one it doesn't.
-		std::string variant_label( const snap_route_t& route ) {
-			const setting_info_t* infos = rows( );
-
-			for( std::size_t row = 0; row < row_count; ++row ) {
-				if( !equal_without_case( infos[ row ].m_name, route.m_choice.c_str( ) ) )
-					continue;
-
-				for( std::size_t choice = 0; choice < infos[ row ].m_choice_count; ++choice ) {
-					if( equal_without_case( infos[ row ].m_choices[ choice ].m_id, route.m_variant.c_str( ) ) )
-						return infos[ row ].m_choices[ choice ].m_label;
-				}
-			}
-
-			return route.m_variant;
 		}
 
 		// srconfigs' categories as the client names where the player is.
@@ -105,26 +88,69 @@ namespace p2sr::viewsnaps {
 			return category.c_str( );
 		}
 
-		// "Challenge mode · Hard · Not in Solo Co-op": the map is the panel's.
+		// adds a part to a line of them, with a dot between.
+		void add_part( std::string& line, const std::string& part ) {
+			if( !line.empty( ) )
+				line += dot;
+
+			line += part;
+		}
+
+		// "Challenge mode · hard · Not in Solo Co-op": the map is the panel's.
 		std::string where_of( const snap_route_t& route ) {
 			settings::place_t places = route.m_places;
 			places.m_maps.clear( );
-			std::string where = places.empty( ) ? std::string{ } : settings::place_label( places );
+			std::string where;
+
+			if( !places.empty( ) )
+				where = settings::place_label( places );
 
 			if( !route.m_choice.empty( ) )
-				where += ( where.empty( ) ? "" : dot ) + variant_label( route );
+				add_part( where, route.m_variant );
 
 			if( !route.m_category.empty( ) )
-				where += ( where.empty( ) ? "" : dot ) + std::string{ route.m_not_category ? "Not in " : "Only in " } +
-				         category_label( route.m_category );
+				add_part( where, ( route.m_not_category ? "Not in " : "Only in " ) +
+				                     std::string{ category_label( route.m_category ) } );
 
 			return where;
 		}
 
-		std::string snaps_text( std::size_t count ) {
-			return count == 0 ? "No snaps yet" : std::to_string( count ) + ( count == 1 ? " snap" : " snaps" );
+		// "From 89°, 45° to -12.5°, 90°": what a step does, in one line.
+		std::string move_text( const snap_step_t& step ) {
+			if( step.m_kind == snap_kind_t::fixed )
+				return "Sensitivity " + format_decimal( step.m_to_pitch ) + ", m_yaw " +
+				       format_decimal( step.m_to_yaw );
+
+			if( step.m_kind == snap_kind_t::turn )
+				return step.m_turn > 0.0f ? "Turns " + angle( step.m_turn ) + " of yaw per count, pitch held"
+				                          : "Turns at your own yaw per count, pitch held";
+
+			// a snap or mini-snap: from a view to a view, a locked axis left out.
+			std::string move;
+
+			if( step.m_lock == axis_lock_t::pitch_only )
+				move = "Pitch from " + angle( step.m_from_pitch ) + " to " + angle( step.m_to_pitch );
+			else if( step.m_lock == axis_lock_t::yaw_only )
+				move = "Yaw from " + angle( step.m_from_yaw ) + " to " + angle( step.m_to_yaw );
+			else
+				move = "From " + angle( step.m_from_pitch ) + ", " + angle( step.m_from_yaw ) + " to " +
+				       angle( step.m_to_pitch ) + ", " + angle( step.m_to_yaw );
+
+			if( step.m_kind == snap_kind_t::mini )
+				move += " in small steps at your own speed";
+
+			return move;
 		}
 	}
+
+	std::string snaps_text( std::size_t count ) {
+		if( count == 0 )
+			return "No snaps yet";
+
+		return std::to_string( count ) + ( count == 1 ? " snap" : " snaps" );
+	}
+
+	// -- set-up --
 
 	ViewsnapsPanel::~ViewsnapsPanel( ) {
 		remove( );
@@ -137,18 +163,21 @@ namespace p2sr::viewsnaps {
 		if( !sources.m_ui || !sources.m_viewsnaps )
 			return false;
 
+		// the tables the UI points into.
 		m_sources = sources;
 		m_rows.assign( max_rows, route_row_t{ } );
 		m_steps.assign( max_steps, step_row_t{ } );
 		list_choices( );
-		Ui& ui = *sources.m_ui;
 
+		Ui& ui  = *sources.m_ui;
 		m_model = ui.create_model( model_name );
 		if( m_model == invalid_model )
 			return false;
 
+		// the panel follows the routes and the recorder.
 		const bool bound = bind_model( );
-		sources.m_viewsnaps->set_changed( []( void* context ) { panel_of( context ).refresh( ); }, this );
+		sources.m_viewsnaps->set_changed( member_callback< &ViewsnapsPanel::refresh >, this );
+
 		const bool installed = bound && ui.add_screen( screen_id, document );
 		refresh( );
 
@@ -170,6 +199,7 @@ namespace p2sr::viewsnaps {
 			++m_kind_count;
 		}
 
+		// every lock.
 		m_locks.assign( std::size( lock_infos ), kind_row_t{ } );
 		m_lock_count = std::size( lock_infos );
 		for( std::size_t index = 0; index < m_lock_count; ++index ) {
@@ -179,13 +209,16 @@ namespace p2sr::viewsnaps {
 	}
 
 	bool ViewsnapsPanel::bind_model( ) {
-		Ui&            ui = *m_sources.m_ui;
-		model_binder_t bind{ ui, m_model, this };
+		model_binder_t bind{ *m_sources.m_ui, m_model, this };
+
+		// the routes, and the open one's steps with their choices.
 		bind.list( "routes", route_fields, m_rows.data( ), m_count );
 		bind.list( "steps", step_fields, m_steps.data( ), m_step_count );
 		bind.value( "open_here", m_open_here );
 		bind.list( "kinds", kind_fields, m_kinds.data( ), m_kind_count );
 		bind.list( "locks", kind_fields, m_locks.data( ), m_lock_count );
+
+		// the questions asked, and where the set comes from.
 		bind.value( "confirm", m_confirm );
 		bind.value( "confirm_reset", m_confirm_reset );
 		bind.value( "user_set", m_user_set );
@@ -193,6 +226,8 @@ namespace p2sr::viewsnaps {
 		bind.value( "origin", m_origin );
 		bind.value( "previewing", m_previewing );
 		bind.value( "editable", m_editable );
+
+		// recording, and the panel itself.
 		bind.value( "may_record", m_may_record );
 		bind.value( "recording", m_recording );
 		bind.value( "in_map", m_in_map );
@@ -203,92 +238,56 @@ namespace p2sr::viewsnaps {
 		bind.value( "record_note", m_record );
 		bind.value( "note", m_note );
 		bind_events( bind );
-
-		const share::SharePanel::sources_t share_sources{
-		    &ui,
-		    m_model,
-		    share::kind_t::viewsnap_routes,
-		    file_version,
-		    m_sources.m_user_data,
-		    nullptr,
-		    nullptr,
-		    nullptr,
-		    { share_name, share_export, share_preview, share_keep, share_drop, nullptr, this } };
-		bind.also( m_share.bind( share_sources ) );
+		bind.also( bind_share( ) );
 
 		return bind.m_bound;
 	}
 
 	void ViewsnapsPanel::bind_events( model_binder_t& bind ) {
-		bind.event( "open", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::size_t row{ };
-			if( row_event( arguments, count, row ) )
-				panel_of( context ).open_route( row );
-		} );
-		bind.event( "delete", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::size_t row{ };
-			if( row_event( arguments, count, row ) )
-				panel_of( context ).ask_delete( row );
-		} );
-		bind.event< &ViewsnapsPanel::cancel_delete >( "cancel" );
-		bind.event< &ViewsnapsPanel::ask_reset >( "reset" );
-		bind.event< &ViewsnapsPanel::add >( "add" );
-		bind.event( "rename", []( void* context, const char* const* arguments, std::size_t count ) {
-			panel_of( context ).rename( text_argument( arguments, count ) );
-		} );
-		bind.event( "field", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::size_t  step{ };
-			std::int32_t which{ };
-			if( row_event( arguments, count, step ) && argument_number( arguments, count, which, 1 ) && which >= 0 &&
-			    which <= static_cast< std::int32_t >( field_t::hint ) )
-				panel_of( context ).field( step, static_cast< field_t >( which ),
-				                           text_argument( arguments, count, 2 ) );
-		} );
-		bind.event( "kind", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::size_t  step{ };
-			std::int32_t kind{ };
-			if( row_event( arguments, count, step ) && argument_number( arguments, count, kind, 1 ) && kind >= 0 &&
-			    kind < static_cast< std::int32_t >( std::size( kind_infos ) ) )
-				panel_of( context ).set_kind( step, static_cast< snap_kind_t >( kind ) );
-		} );
-		bind.event( "lock", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::size_t  step{ };
-			std::int32_t lock{ };
-			if( row_event( arguments, count, step ) && argument_number( arguments, count, lock, 1 ) && lock >= 0 &&
-			    lock < static_cast< std::int32_t >( std::size( lock_infos ) ) )
-				panel_of( context ).set_lock( step, static_cast< axis_lock_t >( lock ) );
-		} );
-		bind.event( "up", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::size_t step{ };
-			if( row_event( arguments, count, step ) )
-				panel_of( context ).move_step( step, -1 );
-		} );
-		bind.event( "down", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::size_t step{ };
-			if( row_event( arguments, count, step ) )
-				panel_of( context ).move_step( step, 1 );
-		} );
-		bind.event( "remove", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::size_t step{ };
-			if( row_event( arguments, count, step ) )
-				panel_of( context ).remove_step( step );
-		} );
-		bind.event< &ViewsnapsPanel::record >( "record" );
-		bind.event( "try", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::size_t step{ };
-			if( row_event( arguments, count, step ) )
-				panel_of( context ).try_snap( step );
-		} );
-		bind.event< &ViewsnapsPanel::key >( "key" );
-		bind.event< &ViewsnapsPanel::close >( "close" );
-		bind.event( "side", []( void* context, const char* const*, std::size_t ) {
-			ViewsnapsPanel& panel = panel_of( context );
-			panel.set_panel_left( !panel.m_panel_left );
-		} );
-		bind.event( "collapse", []( void* context, const char* const*, std::size_t ) {
-			ViewsnapsPanel& panel = panel_of( context );
-			panel.set_collapsed( !panel.m_collapsed );
-		} );
+		using panel_t = ViewsnapsPanel;
+
+		// the list's buttons.
+		bind.event( "open", member_callback< &panel_t::row_pressed< &panel_t::open_route > > );
+		bind.event( "delete", member_callback< &panel_t::row_pressed< &panel_t::ask_delete > > );
+		bind.event< &panel_t::cancel_delete >( "cancel" );
+		bind.event< &panel_t::ask_reset >( "reset" );
+		bind.event< &panel_t::add >( "add" );
+
+		// the open route's fields and its steps' buttons.
+		bind.event( "rename", member_callback< &panel_t::name_typed > );
+		bind.event( "field", member_callback< &panel_t::field_typed > );
+		bind.event( "kind", member_callback< &panel_t::kind_picked > );
+		bind.event( "lock", member_callback< &panel_t::lock_picked > );
+		bind.event( "up", member_callback< &panel_t::row_pressed< &panel_t::move_up > > );
+		bind.event( "down", member_callback< &panel_t::row_pressed< &panel_t::move_down > > );
+		bind.event( "remove", member_callback< &panel_t::row_pressed< &panel_t::remove_step > > );
+		bind.event< &panel_t::record >( "record" );
+		bind.event( "try", member_callback< &panel_t::row_pressed< &panel_t::try_snap > > );
+
+		// the panel itself.
+		bind.event< &panel_t::key >( "key" );
+		bind.event< &panel_t::close >( "close" );
+		bind.event< &panel_t::switch_side >( "side" );
+		bind.event< &panel_t::switch_collapsed >( "collapse" );
+	}
+
+	bool ViewsnapsPanel::bind_share( ) {
+		share::SharePanel::sources_t sources{ };
+		sources.m_ui        = m_sources.m_ui;
+		sources.m_model     = m_model;
+		sources.m_kind      = share::kind_t::viewsnap_routes;
+		sources.m_version   = file_version;
+		sources.m_user_data = m_sources.m_user_data;
+
+		share::panel_actions_t& actions = sources.m_actions;
+		actions.m_name                  = member_callback< &ViewsnapsPanel::share_name >;
+		actions.m_export                = member_callback< &ViewsnapsPanel::share_export >;
+		actions.m_preview               = member_callback< &ViewsnapsPanel::share_preview >;
+		actions.m_keep                  = member_callback< &ViewsnapsPanel::share_keep >;
+		actions.m_drop                  = member_callback< &ViewsnapsPanel::share_drop >;
+		actions.m_context               = this;
+
+		return m_share.bind( sources );
 	}
 
 	void ViewsnapsPanel::remove( ) {
@@ -305,9 +304,51 @@ namespace p2sr::viewsnaps {
 		m_showing    = false;
 	}
 
-	void ViewsnapsPanel::refresh( ) {
-		publish( );
+	// -- what the buttons and fields send --
+
+	template < bool ( ViewsnapsPanel::*method )( std::size_t row ) >
+	void ViewsnapsPanel::row_pressed( const char* const* arguments, std::size_t count ) {
+		std::size_t row{ };
+		if( row_event( arguments, count, row ) )
+			( this->*method )( row );
 	}
+
+	void ViewsnapsPanel::name_typed( const char* const* arguments, std::size_t count ) {
+		rename( text_argument( arguments, count ) );
+	}
+
+	void ViewsnapsPanel::field_typed( const char* const* arguments, std::size_t count ) {
+		constexpr std::size_t field_count = static_cast< std::size_t >( field_t::hint ) + 1;
+
+		std::size_t step{ };
+		std::size_t which{ };
+		if( choice_event( arguments, count, field_count, step, which ) )
+			field( step, static_cast< field_t >( which ), text_argument( arguments, count, 2 ) );
+	}
+
+	void ViewsnapsPanel::kind_picked( const char* const* arguments, std::size_t count ) {
+		std::size_t step{ };
+		std::size_t kind{ };
+		if( choice_event( arguments, count, std::size( kind_infos ), step, kind ) )
+			set_kind( step, static_cast< snap_kind_t >( kind ) );
+	}
+
+	void ViewsnapsPanel::lock_picked( const char* const* arguments, std::size_t count ) {
+		std::size_t step{ };
+		std::size_t lock{ };
+		if( choice_event( arguments, count, std::size( lock_infos ), step, lock ) )
+			set_lock( step, static_cast< axis_lock_t >( lock ) );
+	}
+
+	void ViewsnapsPanel::switch_side( ) {
+		set_panel_left( !m_panel_left );
+	}
+
+	void ViewsnapsPanel::switch_collapsed( ) {
+		set_collapsed( !m_collapsed );
+	}
+
+	// -- what the panel shows --
 
 	std::vector< snap_route_t > ViewsnapsPanel::set( ) const {
 		if( m_previewing )
@@ -321,46 +362,61 @@ namespace p2sr::viewsnaps {
 		return routes;
 	}
 
-	const snap_route_t* ViewsnapsPanel::open_route_of( ) const noexcept {
+	const snap_route_t* ViewsnapsPanel::open_route_of( ) const {
 		if( m_open_index < 0 )
 			return nullptr;
 
+		const auto index = static_cast< std::size_t >( m_open_index );
+
 		if( m_previewing )
-			return static_cast< std::size_t >( m_open_index ) < m_preview.size( )
-			           ? &m_preview[ static_cast< std::size_t >( m_open_index ) ]
-			           : nullptr;
+			return index < m_preview.size( ) ? &m_preview[ index ] : nullptr;
 
 		const std::vector< const snap_route_t* > routes = m_sources.m_viewsnaps->map_set( );
-		return static_cast< std::size_t >( m_open_index ) < routes.size( )
-		           ? routes[ static_cast< std::size_t >( m_open_index ) ]
-		           : nullptr;
+		return index < routes.size( ) ? routes[ index ] : nullptr;
 	}
 
-	void ViewsnapsPanel::publish( ) {
+	void ViewsnapsPanel::refresh( ) {
 		if( m_model == invalid_model )
 			return;
 
-		Viewsnaps&             snaps = *m_sources.m_viewsnaps;
-		const settings::here_t here  = snaps.here( );
-		const snap_route_t*    arms  = snaps.route( );
-
 		// Record snap from this view added to another route: it opens.
+		const Viewsnaps&   snaps   = *m_sources.m_viewsnaps;
 		const std::int32_t editing = snaps.editing( );
-		if( editing >= 0 && m_open_index != editing && !m_previewing )
+		if( editing >= 0 && !m_previewing )
 			m_open_index = editing;
 
 		if( !open_route_of( ) )
 			set_open( -1 );
 
-		// the map's set, in its order: the player's file, else the base set (or an import's preview).
+		list_routes( );
+		describe_set( );
+		describe_record( );
+
+		// the open route, with its steps.
+		const snap_route_t* route = open_route_of( );
+		m_editable                = !m_previewing;
+		m_open_here               = route && !m_previewing && snaps.holds_here( *route );
+		m_step_count              = 0;
+		copy_text( m_name, route ? route->m_name : std::string{ } );
+
+		if( route )
+			list_steps( *route );
+
+		m_sources.m_ui->dirty_all( m_model );
+	}
+
+	// the set's routes in its order: the player's file, else the base set (or an import's preview).
+	void ViewsnapsPanel::list_routes( ) {
+		const snap_route_t*                arms = m_sources.m_viewsnaps->route( );
 		std::vector< const snap_route_t* > routes;
 
 		if( m_previewing ) {
 			for( const snap_route_t& route : m_preview )
 				routes.push_back( &route );
 		}
-		else
-			routes = snaps.map_set( );
+		else {
+			routes = m_sources.m_viewsnaps->map_set( );
+		}
 
 		m_count = 0;
 		for( std::size_t index = 0; index < routes.size( ) && m_count < max_rows; ++index ) {
@@ -368,37 +424,60 @@ namespace p2sr::viewsnaps {
 			route_row_t&        row   = m_rows[ m_count ];
 			row                       = { };
 			row.m_index               = static_cast< std::int32_t >( index );
-			row.m_open                = m_open_index == static_cast< std::int32_t >( index );
+			row.m_open                = m_open_index == row.m_index;
 			copy_text( row.m_name, route.m_name.empty( ) ? "Route" : route.m_name.c_str( ) );
 			copy_text( row.m_where, where_of( route ) );
+
+			// "6 snaps · Arms here".
 			std::string summary = snaps_text( route.m_steps.size( ) );
 
 			if( !m_previewing && &route == arms )
-				summary += dot + std::string{ "Arms here" };
+				add_part( summary, "Arms here" );
 
 			copy_text( row.m_summary, summary );
 			++m_count;
 		}
 
+		// the row asked about is gone.
 		if( m_confirm >= static_cast< std::int32_t >( m_count ) )
 			m_confirm = -1;
+	}
 
-		// where the set comes from, as the trigger editor says it.
-		m_in_map                             = !here.m_map.empty( );
-		const Viewsnaps::set_origin_t origin = snaps.origin( );
-		m_user_set                           = m_in_map && !m_previewing && origin == Viewsnaps::set_origin_t::user;
-		m_confirm_reset                      = m_confirm_reset && m_user_set;
+	// where the set comes from, as the trigger editor says it.
+	void ViewsnapsPanel::describe_set( ) {
+		using set_origin_t = Viewsnaps::set_origin_t;
+
+		const Viewsnaps&   snaps  = *m_sources.m_viewsnaps;
+		const std::string  map    = snaps.here( ).m_map;
+		const set_origin_t origin = snaps.origin( );
+
+		m_in_map        = !map.empty( );
+		m_user_set      = m_in_map && !m_previewing && origin == set_origin_t::user;
+		m_confirm_reset = m_confirm_reset && m_user_set;
 		copy_text( m_reset, snaps.has_base( ) ? "Reset to base" : "Delete all" );
-		copy_text( m_origin, !m_in_map      ? std::string{ }
-		                     : m_previewing ? std::string{ "An import, shown until you import or cancel it" }
-		                     : origin == Viewsnaps::set_origin_t::user ? std::string{ "Your own routes for this map" }
-		                     : origin == Viewsnaps::set_origin_t::base
-		                         ? std::string{ "The base routes: an edit makes them your own" }
-		                         : std::string{ "No routes for this map yet" } );
-		copy_text( m_map, m_in_map ? "No viewsnap route for " + settings::map_label( here.m_map ) + " yet."
-		                           : std::string{ "Load a map to edit its routes here." } );
 
-		// what Record snap from this view does next.
+		if( !m_in_map )
+			copy_text( m_origin, "" );
+		else if( m_previewing )
+			copy_text( m_origin, "An import, shown until you import or cancel it" );
+		else if( origin == set_origin_t::user )
+			copy_text( m_origin, "Your own routes for this map" );
+		else if( origin == set_origin_t::base )
+			copy_text( m_origin, "The base routes: an edit makes them your own" );
+		else
+			copy_text( m_origin, "No routes for this map yet" );
+
+		// the one line an empty list shows.
+		if( m_in_map )
+			copy_text( m_map, "No viewsnap route for " + settings::map_label( map ) + " yet." );
+		else
+			copy_text( m_map, "Load a map to edit its routes here." );
+	}
+
+	// what Record snap from this view does next.
+	void ViewsnapsPanel::describe_record( ) {
+		const Viewsnaps& snaps = *m_sources.m_viewsnaps;
+
 		m_may_record = snaps.may_record( ) && !m_previewing;
 		m_recording  = snaps.recording( );
 
@@ -411,330 +490,52 @@ namespace p2sr::viewsnaps {
 		else
 			copy_text( m_record, "Look where the snap starts (straight up or down, or along a known yaw) and press "
 			                     "Record snap, then again where it lands." );
-
-		const snap_route_t* route = open_route_of( );
-		m_editable                = !m_previewing;
-		m_open_here               = route && !m_previewing && snaps.holds_here( *route );
-		copy_text( m_name, route ? route->m_name : std::string{ } );
-
-		if( route )
-			publish_steps( *route );
-		else
-			m_step_count = 0;
-
-		m_sources.m_ui->dirty_all( m_model );
 	}
 
-	void ViewsnapsPanel::publish_steps( const snap_route_t& route ) {
-		const bool editable = !m_previewing;
-		m_step_count        = 0;
+	void ViewsnapsPanel::list_steps( const snap_route_t& route ) {
+		// the step Record just added, when it went to this route.
+		const Viewsnaps&   snaps = *m_sources.m_viewsnaps;
+		const bool         ours  = !m_previewing && m_open_index == snaps.editing( );
+		const std::int32_t fresh = ours ? snaps.recorded_index( ) : -1;
 
-		for( std::size_t index = 0; index < route.m_steps.size( ) && index < m_steps.size( ); ++index ) {
-			const snap_step_t& step = route.m_steps[ index ];
-			step_row_t&        row  = m_steps[ index ];
-			row                     = { };
-			row.m_index             = static_cast< std::int32_t >( index );
-			row.m_kind              = static_cast< std::int32_t >( step.m_kind );
-			row.m_lock              = static_cast< std::int32_t >( step.m_lock );
-			row.m_pickable          = editable && kind_pickable( step.m_kind );
-			row.m_locks             = editable && kind_locks( step.m_kind );
-			row.m_angles            = row.m_pickable;
-			row.m_first             = index == 0;
-			row.m_last              = index + 1 == route.m_steps.size( );
-			row.m_fresh             = editable &&
-			              static_cast< std::int32_t >( index ) == m_sources.m_viewsnaps->recorded_index( ) &&
-			              m_open_index == m_sources.m_viewsnaps->editing( );
+		m_step_count = std::min( route.m_steps.size( ), m_steps.size( ) );
+
+		for( std::size_t index = 0; index < m_step_count; ++index ) {
+			step_row_t& row = m_steps[ index ];
+			row             = { };
+			row.m_index     = static_cast< std::int32_t >( index );
+			row.m_first     = index == 0;
+			row.m_last      = index + 1 == route.m_steps.size( );
+			row.m_fresh     = row.m_index == fresh;
 			copy_text( row.m_label, "Snap " + std::to_string( index + 1 ) );
-			copy_text( row.m_kind_label, kind_label( step.m_kind ) );
-
-			std::string move;
-
-			switch( step.m_kind ) {
-			case snap_kind_t::snap:
-			case snap_kind_t::mini:
-				move = step.m_lock == axis_lock_t::pitch_only
-				           ? "Pitch from " + angle( step.m_from_pitch ) + " to " + angle( step.m_to_pitch )
-				       : step.m_lock == axis_lock_t::yaw_only
-				           ? "Yaw from " + angle( step.m_from_yaw ) + " to " + angle( step.m_to_yaw )
-				           : "From " + angle( step.m_from_pitch ) + ", " + angle( step.m_from_yaw ) + " to " +
-				                 angle( step.m_to_pitch ) + ", " + angle( step.m_to_yaw );
-
-				if( step.m_kind == snap_kind_t::mini )
-					move += " in small steps at your own speed";
-
-				break;
-			case snap_kind_t::turn:
-				move = step.m_turn > 0.0f ? "Turns " + angle( step.m_turn ) + " of yaw per count, pitch held"
-				                          : "Turns at your own yaw per count, pitch held";
-				break;
-			case snap_kind_t::fixed:
-				move = "Sensitivity " + format_decimal( step.m_to_pitch ) + ", m_yaw " +
-				       format_decimal( step.m_to_yaw );
-				break;
-			}
-
-			copy_text( row.m_move, move );
-
-			const std::string lock   = lock_hint( step );
-			const std::string detail = ( lock.empty( ) ? "" : lock + " \xC2\xB7 " ) +
-			                           ( step.m_kind == snap_kind_t::mini ? "Count divider: your own speed"
-			                                                              : "Count divider: the Settings rows'" );
-			copy_text( row.m_detail, detail );
-			copy_text( row.m_hint, player_hint( step.m_hint.empty( ) ? direction_hint( step ) : step.m_hint ) );
-
-			copy_text( row.m_from_pitch, format_decimal( step.m_from_pitch ) );
-			copy_text( row.m_from_yaw, format_decimal( step.m_from_yaw ) );
-			copy_text( row.m_to_pitch, format_decimal( step.m_to_pitch ) );
-			copy_text( row.m_to_yaw, format_decimal( step.m_to_yaw ) );
-			copy_text( row.m_hint_text, step.m_hint );
-			++m_step_count;
+			list_step( route.m_steps[ index ], row );
 		}
 	}
 
-	bool ViewsnapsPanel::open_route( std::size_t row ) {
-		if( row >= m_count )
-			return false;
+	void ViewsnapsPanel::list_step( const snap_step_t& step, step_row_t& row ) const {
+		// its kind, and what the player can change.
+		const bool editable = !m_previewing;
+		row.m_kind          = static_cast< std::int32_t >( step.m_kind );
+		row.m_lock          = static_cast< std::int32_t >( step.m_lock );
+		row.m_pickable      = editable && kind_pickable( step.m_kind );
+		row.m_locks         = editable && kind_locks( step.m_kind );
+		row.m_angles        = row.m_pickable;
 
-		set_open( m_rows[ row ].m_open ? -1 : static_cast< std::int32_t >( row ) );
-		m_confirm   = -1;
-		m_note[ 0 ] = '\0';
-		publish( );
+		// what it does, in words.
+		std::string detail = lock_hint( step );
+		add_part( detail, step.m_kind == snap_kind_t::mini ? "Count divider: your own speed"
+		                                                   : "Count divider: the Settings rows'" );
+		copy_text( row.m_kind_label, kind_label( step.m_kind ) );
+		copy_text( row.m_move, move_text( step ) );
+		copy_text( row.m_detail, detail );
+		copy_text( row.m_hint, player_hint( step.m_hint.empty( ) ? direction_hint( step ) : step.m_hint ) );
 
-		return true;
-	}
-
-	bool ViewsnapsPanel::save( std::vector< snap_route_t > routes ) {
-		if( m_previewing )
-			return false;
-
-		m_note[ 0 ] = '\0';
-
-		if( !m_sources.m_viewsnaps->save_set( std::move( routes ) ) ) {
-			copy_text( m_note, m_in_map ? "That change couldn't be kept." : "Load a map to edit its routes." );
-			publish( );
-
-			return false;
-		}
-
-		return true;
-	}
-
-	bool ViewsnapsPanel::ask_delete( std::size_t row ) {
-		if( row >= m_count || m_previewing )
-			return false;
-
-		if( m_confirm != static_cast< std::int32_t >( row ) ) {
-			m_confirm = static_cast< std::int32_t >( row );
-			m_sources.m_ui->dirty( m_model, "confirm" );
-
-			return false;
-		}
-
-		m_confirm = -1;
-
-		// the open route follows the deletion.
-		if( m_open_index == static_cast< std::int32_t >( row ) )
-			set_open( -1 );
-		else if( m_open_index > static_cast< std::int32_t >( row ) )
-			set_open( m_open_index - 1 );
-
-		std::vector< snap_route_t > routes = set( );
-		routes.erase( routes.begin( ) + static_cast< std::ptrdiff_t >( row ) );
-
-		return save( std::move( routes ) );
-	}
-
-	void ViewsnapsPanel::cancel_delete( ) {
-		m_confirm       = -1;
-		m_confirm_reset = false;
-
-		if( m_model != invalid_model )
-			m_sources.m_ui->dirty_all( m_model );
-	}
-
-	bool ViewsnapsPanel::ask_reset( ) {
-		if( !m_user_set )
-			return false;
-
-		if( !m_confirm_reset ) {
-			m_confirm_reset = true;
-			m_sources.m_ui->dirty( m_model, "confirm_reset" );
-
-			return false;
-		}
-
-		m_confirm_reset = false;
-		set_open( -1 );
-		const bool done = m_sources.m_viewsnaps->reset_to_base( );
-		publish( );
-
-		return done;
-	}
-
-	bool ViewsnapsPanel::add( ) {
-		std::vector< snap_route_t > routes = set( );
-		if( !m_in_map || m_previewing || routes.size( ) >= max_player_routes ) {
-			copy_text( m_note, !m_in_map ? "Load a map to make a route for it."
-			                             : "This map has as many routes as the client keeps: delete one first." );
-			publish( );
-
-			return false;
-		}
-
-		snap_route_t route;
-		route.m_name = "My route";
-		route.m_places.m_maps.push_back( m_sources.m_viewsnaps->here( ).m_map );
-		routes.push_back( std::move( route ) );
-		const auto index = static_cast< std::int32_t >( routes.size( ) - 1 );
-		set_open( index );
-
-		if( !save( std::move( routes ) ) )
-			return false;
-
-		publish( );
-		return true;
-	}
-
-	bool ViewsnapsPanel::edit( const snap_route_t& route ) {
-		if( m_previewing || m_open_index < 0 )
-			return false;
-
-		std::vector< snap_route_t > routes = set( );
-		if( static_cast< std::size_t >( m_open_index ) >= routes.size( ) )
-			return false;
-
-		routes[ static_cast< std::size_t >( m_open_index ) ] = route;
-		return save( std::move( routes ) );
-	}
-
-	bool ViewsnapsPanel::rename( const char* name ) {
-		const snap_route_t* open = open_route_of( );
-		if( !open || m_previewing )
-			return false;
-
-		snap_route_t route = *open;
-		route.m_name       = name ? name : "";
-		while( !route.m_name.empty( ) && route.m_name.back( ) == ' ' )
-			route.m_name.pop_back( );
-
-		if( route.m_name.empty( ) ) {
-			copy_text( m_note, "A route needs a name." );
-			publish( );
-
-			return false;
-		}
-
-		return edit( route );
-	}
-
-	bool ViewsnapsPanel::field( std::size_t step, field_t which, const char* text ) {
-		const snap_route_t* open = open_route_of( );
-		if( !open || m_previewing || step >= open->m_steps.size( ) )
-			return false;
-
-		snap_route_t route = *open;
-		snap_step_t& each  = route.m_steps[ step ];
-
-		if( which == field_t::hint ) {
-			each.m_hint = text ? text : "";
-			return edit( route );
-		}
-
-		double value{ };
-		if( !text || !parse_decimal( text, value ) || !std::isfinite( value ) ) {
-			copy_text( m_note, "An angle is a number of degrees, like 89 or -12.5." );
-			publish( );
-
-			return false;
-		}
-
-		const bool  pitch       = which == field_t::from_pitch || which == field_t::to_pitch;
-		const float angle_value = pitch ? clamp_pitch( static_cast< float >( value ) ) : wrap_yaw( value );
-		( which == field_t::from_pitch ? each.m_from_pitch
-		  : which == field_t::from_yaw ? each.m_from_yaw
-		  : which == field_t::to_pitch ? each.m_to_pitch
-		                               : each.m_to_yaw ) = angle_value;
-
-		return edit( route );
-	}
-
-	bool ViewsnapsPanel::set_kind( std::size_t step, snap_kind_t kind ) {
-		const snap_route_t* open = open_route_of( );
-		if( !open || m_previewing || step >= open->m_steps.size( ) || !kind_pickable( kind ) )
-			return false;
-
-		// srconfigs' turn and set sensitivity steps keep their values: they stay as they are.
-		snap_route_t route = *open;
-		snap_kind_t& now   = route.m_steps[ step ].m_kind;
-		if( !kind_pickable( now ) )
-			return false;
-
-		if( now == kind )
-			return true;
-
-		now = kind;
-		return edit( route );
-	}
-
-	bool ViewsnapsPanel::set_lock( std::size_t step, axis_lock_t lock ) {
-		const snap_route_t* open = open_route_of( );
-		if( !open || m_previewing || step >= open->m_steps.size( ) || !kind_locks( open->m_steps[ step ].m_kind ) )
-			return false;
-
-		if( open->m_steps[ step ].m_lock == lock )
-			return true;
-
-		snap_route_t route           = *open;
-		route.m_steps[ step ].m_lock = lock;
-
-		return edit( route );
-	}
-
-	bool ViewsnapsPanel::move_step( std::size_t step, int places ) {
-		const snap_route_t* open = open_route_of( );
-		if( !open || m_previewing || step >= open->m_steps.size( ) )
-			return false;
-
-		const std::size_t to = step + static_cast< std::size_t >( places );
-		if( to >= open->m_steps.size( ) )
-			return false;
-
-		snap_route_t route = *open;
-		std::swap( route.m_steps[ step ], route.m_steps[ to ] );
-
-		return edit( route );
-	}
-
-	bool ViewsnapsPanel::remove_step( std::size_t step ) {
-		const snap_route_t* open = open_route_of( );
-		if( !open || m_previewing || step >= open->m_steps.size( ) )
-			return false;
-
-		snap_route_t route = *open;
-		route.m_steps.erase( route.m_steps.begin( ) + static_cast< std::ptrdiff_t >( step ) );
-
-		return edit( route );
-	}
-
-	bool ViewsnapsPanel::record( ) {
-		m_note[ 0 ] = '\0';
-
-		// the step goes to the route Record picks, which then opens (publish).
-		const bool done = m_sources.m_viewsnaps->record( );
-		publish( );
-
-		return done;
-	}
-
-	bool ViewsnapsPanel::try_snap( std::size_t step ) {
-		const snap_route_t* open = open_route_of( );
-		if( !open || step >= open->m_steps.size( ) || !m_sources.m_viewsnaps->try_step( *open, step ) ) {
-			publish( );
-			return false;
-		}
-
-		close( );
-		return true;
+		// its fields.
+		copy_text( row.m_from_pitch, format_decimal( step.m_from_pitch ) );
+		copy_text( row.m_from_yaw, format_decimal( step.m_from_yaw ) );
+		copy_text( row.m_to_pitch, format_decimal( step.m_to_pitch ) );
+		copy_text( row.m_to_yaw, format_decimal( step.m_to_yaw ) );
+		copy_text( row.m_hint_text, step.m_hint );
 	}
 
 	void ViewsnapsPanel::set_open( std::int32_t index ) {
@@ -742,12 +543,14 @@ namespace p2sr::viewsnaps {
 		m_sources.m_viewsnaps->set_editing( m_previewing ? -1 : index );
 	}
 
+	// -- the panel itself --
+
 	bool ViewsnapsPanel::open( ) {
 		if( m_model == invalid_model )
 			return false;
 
 		m_collapsed = false;
-		publish( );
+		refresh( );
 		m_showing = m_sources.m_ui->open( screen_id );
 
 		return m_showing;
@@ -778,111 +581,36 @@ namespace p2sr::viewsnaps {
 	}
 
 	void ViewsnapsPanel::key( std::int32_t key ) {
-		const std::int32_t code    = settings::key_from_ui( key );
-		const char*        binding = m_sources.m_binding && code != settings::key_none
-		                                 ? m_sources.m_binding( m_sources.m_context, code )
-		                                 : nullptr;
-
 		// the Share panel's name field takes the keys; Escape closes it.
 		if( m_share.key( key ) )
 			return;
 
+		// Escape goes back a step: a question, the open route, then the panel.
 		if( key == ui_key::escape ) {
-			if( m_confirm >= 0 || m_confirm_reset )
+			if( m_confirm >= 0 || m_confirm_reset ) {
 				cancel_delete( );
+			}
 			else if( m_open_index >= 0 ) {
 				set_open( -1 );
-				publish( );
+				refresh( );
 			}
-			else
+			else {
 				close( );
+			}
+
+			return;
 		}
-		else if( settings::bind_has( binding, "p2sr_viewsnap edit" ) )
+
+		// what did the player bind the key to?
+		const std::int32_t code    = settings::key_from_ui( key );
+		const char*        binding = nullptr;
+
+		if( m_sources.m_binding && code != settings::key_none )
+			binding = m_sources.m_binding( m_sources.m_context, code );
+
+		if( settings::bind_has( binding, "p2sr_viewsnap edit" ) )
 			close( );
 		else if( settings::bind_has( binding, "p2sr_viewsnap record" ) )
 			record( );
-	}
-
-	// ---- the Share panel -----------------------------------------------------------------
-
-	void ViewsnapsPanel::share_name( void* context, std::string& name ) {
-		const auto& panel = *static_cast< const ViewsnapsPanel* >( context );
-		name              = settings::map_label( panel.m_sources.m_viewsnaps->here( ).m_map ) + " viewsnaps";
-	}
-
-	bool ViewsnapsPanel::share_export( void* context, const std::string&, std::string& payload, std::string& error ) {
-		const auto&                       panel  = *static_cast< const ViewsnapsPanel* >( context );
-		const std::vector< snap_route_t > routes = panel.set( );
-		if( routes.empty( ) ) {
-			error = panel.m_in_map ? "This map has no routes to share yet." : "Load a map to share its routes.";
-			return false;
-		}
-
-		payload = route_file_text( routes, { } );
-		return true;
-	}
-
-	bool ViewsnapsPanel::share_preview( void* context, const std::string& payload, std::string& name,
-	                                    std::string& summary, std::string& error ) {
-		auto&             panel = *static_cast< ViewsnapsPanel* >( context );
-		const std::string map   = panel.m_sources.m_viewsnaps->here( ).m_map;
-		if( map.empty( ) ) {
-			error = "Load the map these routes are for to import them.";
-			return false;
-		}
-
-		std::vector< snap_route_t > routes;
-
-		if( !parse_route_file( payload, routes ) || routes.empty( ) ) {
-			error = "These viewsnap routes can't be read.";
-			return false;
-		}
-
-		for( const snap_route_t& route : routes ) {
-			if( file_map( route ) != map ) {
-				error = "These routes are for " + settings::map_label( file_map( route ) ) + ", not " +
-				        settings::map_label( map ) + ". Load that map to import them.";
-
-				return false;
-			}
-		}
-
-		std::size_t snaps{ };
-
-		for( const snap_route_t& route : routes )
-			snaps += route.m_steps.size( );
-
-		panel.m_preview    = std::move( routes );
-		panel.m_previewing = true;
-		panel.set_open( -1 );
-		panel.publish( );
-		name    = settings::map_label( map ) + " viewsnaps";
-		summary = std::to_string( panel.m_preview.size( ) ) +
-		          ( panel.m_preview.size( ) == 1 ? " route, " : " routes, " ) + snaps_text( snaps ) + " for " +
-		          settings::map_label( map ) + ". Import saves them as your own routes for this map.";
-
-		return true;
-	}
-
-	bool ViewsnapsPanel::share_keep( void* context, const std::string&, std::string& error ) {
-		auto&                       panel  = *static_cast< ViewsnapsPanel* >( context );
-		std::vector< snap_route_t > routes = std::move( panel.m_preview );
-		panel.m_preview.clear( );
-		panel.m_previewing = false;
-
-		if( !panel.save( std::move( routes ) ) ) {
-			error = panel.m_note;
-			return false;
-		}
-
-		panel.publish( );
-		return true;
-	}
-
-	void ViewsnapsPanel::share_drop( void* context ) {
-		auto& panel = *static_cast< ViewsnapsPanel* >( context );
-		panel.m_preview.clear( );
-		panel.m_previewing = false;
-		panel.publish( );
 	}
 }

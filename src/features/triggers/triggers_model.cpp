@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <cstring>
 
+// what triggers are: the names of their kinds and actions, zones, and which sets are valid.
 namespace p2sr::triggers {
 	namespace {
 		constexpr const char* kind_names[]{ "load", "entity", "zone", "portal", "flags", "end", "crouch_fly", "jump" };
@@ -22,10 +23,56 @@ namespace p2sr::triggers {
 		               "a name per action" );
 
 		constexpr double degrees_to_radians = 3.14159265358979323846 / 180.0;
+
+		// what is wrong with one rule of the set, without saying which; empty when nothing is.
+		std::string rule_problem( const trigger_set_t& set, const rule_t& rule ) {
+			if( rule.m_kind >= rule_kind_t::count || rule.m_action >= action_t::count )
+				return "unknown kind or action";
+
+			if( rule.m_player < -1 || rule.m_player > 1 )
+				return "player must be 0 or 1";
+
+			// an entity rule has to say which entity and which input.
+			const bool names_entity = !rule.m_target_name.empty( ) || !rule.m_class_name.empty( );
+			if( rule.m_kind == rule_kind_t::entity && ( rule.m_input_name.empty( ) || !names_entity ) )
+				return "an entity rule needs an input name and a target or class name";
+
+			if( has_zone( rule.m_kind ) && !has_size( rule.m_zone ) )
+				return "the zone needs a size above zero on every axis";
+
+			if( rule.m_portal < -1 || rule.m_portal > 1 )
+				return "portal is 0 or 1, and only for portal rules";
+
+			if( rule.m_portal != -1 && rule.m_kind != rule_kind_t::portal )
+				return "portal is 0 or 1, and only for portal rules";
+
+			if( rule.m_cycle_every < 0 || ( rule.m_cycle_every == 0 && rule.m_cycle_start != 0 ) )
+				return "a cycle needs a positive length";
+
+			if( rule.m_after.empty( ) )
+				return { };
+
+			// the rule it waits for has to be another one of the set.
+			for( const rule_t& other : set.m_rules ) {
+				if( other.m_name == rule.m_after && &other != &rule )
+					return { };
+			}
+
+			return "it waits for a rule that doesn't exist: " + rule.m_after;
+		}
+	}
+
+	action_t action_of( const trigger_set_t& set, const rule_t& rule ) noexcept {
+		return rule.m_action == action_t::inherit ? set.m_default_action : rule.m_action;
 	}
 
 	bool has_zone( rule_kind_t kind ) noexcept {
 		return kind == rule_kind_t::zone || kind == rule_kind_t::portal || kind == rule_kind_t::jump;
+	}
+
+	// a size that isn't a number is above nothing either.
+	bool has_size( const zone_t& zone ) noexcept {
+		return zone.m_size.m_x > 0.0f && zone.m_size.m_y > 0.0f && zone.m_size.m_z > 0.0f;
 	}
 
 	const char* kind_name( rule_kind_t kind ) noexcept {
@@ -72,15 +119,18 @@ namespace p2sr::triggers {
 
 	bool in_zone( const zone_t& zone, const vector_t& point ) noexcept {
 		// into the box's frame: move to its center, then turn by -angle.
-		const double x       = static_cast< double >( point.m_x ) - zone.m_center.m_x;
-		const double y       = static_cast< double >( point.m_y ) - zone.m_center.m_y;
-		const double z       = static_cast< double >( point.m_z ) - zone.m_center.m_z;
-		const double angle   = -static_cast< double >( zone.m_angle ) * degrees_to_radians;
+		const double x     = static_cast< double >( point.m_x ) - zone.m_center.m_x;
+		const double y     = static_cast< double >( point.m_y ) - zone.m_center.m_y;
+		const double z     = static_cast< double >( point.m_z ) - zone.m_center.m_z;
+		const double angle = -static_cast< double >( zone.m_angle ) * degrees_to_radians;
+
 		const double local_x = x * std::cos( angle ) - y * std::sin( angle );
 		const double local_y = x * std::sin( angle ) + y * std::cos( angle );
 
-		return std::fabs( local_x ) < zone.m_size.m_x / 2.0 && std::fabs( local_y ) < zone.m_size.m_y / 2.0 &&
-		       std::fabs( z ) < zone.m_size.m_z / 2.0;
+		// inside on all three axes?
+		const vector_t& size = zone.m_size;
+		return std::fabs( local_x ) < size.m_x / 2.0 && std::fabs( local_y ) < size.m_y / 2.0 &&
+		       std::fabs( z ) < size.m_z / 2.0;
 	}
 
 	bool name_matches( const std::string& pattern, const char* name ) noexcept {
@@ -94,6 +144,7 @@ namespace p2sr::triggers {
 	}
 
 	bool validate( const trigger_set_t& set, std::string& error ) {
+		// the set itself: its version, name, maps and default action.
 		if( set.m_version < 1 || set.m_version > format_version ) {
 			error = "unsupported version " + std::to_string( set.m_version );
 			return false;
@@ -119,14 +170,17 @@ namespace p2sr::triggers {
 			return false;
 		}
 
+		// then each rule.
 		for( std::size_t index = 0; index < set.m_rules.size( ); ++index ) {
-			const rule_t&     rule  = set.m_rules[ index ];
-			const std::string where = "rule " + std::to_string( index + 1 ) + " (" + rule.m_name + "): ";
-
+			const rule_t&     rule   = set.m_rules[ index ];
+			const std::string number = "rule " + std::to_string( index + 1 );
 			if( rule.m_name.empty( ) ) {
-				error = "rule " + std::to_string( index + 1 ) + " has no name";
+				error = number + " has no name";
 				return false;
 			}
+
+			// other rules wait for it by its name, so there is one of each.
+			const std::string where = number + " (" + rule.m_name + "): ";
 
 			for( std::size_t other = 0; other < index; ++other ) {
 				if( set.m_rules[ other ].m_name == rule.m_name ) {
@@ -135,49 +189,10 @@ namespace p2sr::triggers {
 				}
 			}
 
-			if( rule.m_kind >= rule_kind_t::count || rule.m_action >= action_t::count ) {
-				error = where + "unknown kind or action";
+			const std::string problem = rule_problem( set, rule );
+			if( !problem.empty( ) ) {
+				error = where + problem;
 				return false;
-			}
-
-			if( rule.m_player < -1 || rule.m_player > 1 ) {
-				error = where + "player must be 0 or 1";
-				return false;
-			}
-
-			if( rule.m_kind == rule_kind_t::entity &&
-			    ( rule.m_input_name.empty( ) || ( rule.m_target_name.empty( ) && rule.m_class_name.empty( ) ) ) ) {
-				error = where + "an entity rule needs an input name and a target or class name";
-				return false;
-			}
-
-			if( has_zone( rule.m_kind ) && ( !( rule.m_zone.m_size.m_x > 0.0f ) || !( rule.m_zone.m_size.m_y > 0.0f ) ||
-			                                 !( rule.m_zone.m_size.m_z > 0.0f ) ) ) {
-				error = where + "the zone needs a size above zero on every axis";
-				return false;
-			}
-
-			if( rule.m_portal < -1 || rule.m_portal > 1 ||
-			    ( rule.m_portal != -1 && rule.m_kind != rule_kind_t::portal ) ) {
-				error = where + "portal is 0 or 1, and only for portal rules";
-				return false;
-			}
-
-			if( rule.m_cycle_every < 0 || ( rule.m_cycle_every == 0 && rule.m_cycle_start != 0 ) ) {
-				error = where + "a cycle needs a positive length";
-				return false;
-			}
-
-			if( !rule.m_after.empty( ) ) {
-				bool found = false;
-
-				for( const rule_t& other : set.m_rules )
-					found = found || ( other.m_name == rule.m_after && &other != &rule );
-
-				if( !found ) {
-					error = where + "it waits for a rule that doesn't exist: " + rule.m_after;
-					return false;
-				}
 			}
 		}
 

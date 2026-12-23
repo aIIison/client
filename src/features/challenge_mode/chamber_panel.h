@@ -17,21 +17,12 @@
 #include <cstdint>
 #include <vector>
 
-// the chamber panel beside a chamber list: the challenge mode browser's
-// sidebar, which the pause menu's Select chamber shows too. For the
-// chamber a screen highlights it shows its PB and where it comes from, the
-// boards' numbers, two tabs (the runs: the last finished attempts, the
-// attempt stats and the PB history on one page; and the chamber's board with Watch, Video and
-// Compare on its rows, and Practice with this partner for each player of a
-// coop run), and
-// under them the run settings, always in view: Compare against (one
-// click for vs PB or vs WR, the dropdown for the rest) and three feature
-// toggles. The keyboard reaches all of it (key): Tab walks a focus through
-// the board's rows and the run settings. Its markup is the
-// p2sr-chamber-panel template (ui/screens/challenge_mode/chamber_panel.rml),
-// bound into the screen's own data model next to the screen's values. The
-// screen keeps its list and its buttons; the panel is built only when the
-// screen picks a chamber or the boards answer. Everything on the game thread.
+// the chamber panel beside a chamber list, in the challenge mode browser and
+// the pause menu: the highlighted chamber's times, a tab with the player's own
+// runs and one with its board, and the run settings under them. Its markup is
+// the p2sr-chamber-panel template (ui/screens/challenge_mode/chamber_panel.rml),
+// bound into the screen's own data model. It is built only when the screen
+// picks a chamber or the boards answer. Everything on the game thread.
 namespace p2sr::cm {
 	// whether practice can start with a coop board run's player as the
 	// recorded partner: the client knows which robot they played,
@@ -105,14 +96,12 @@ namespace p2sr::cm {
 		void ( *m_board_hold )( void* context, bool hold );
 		void* m_context;
 
-		// Practice with this partner on a coop place of the board, for
-		// the player whose demo it is: m_partner_ready says whether
-		// the client knows which robot they played (asking may start a
-		// download of the demo, and the board's revision moves when it
-		// ends); once ready, m_practice_partner makes their run the
-		// chamber's chosen one and starts the chamber with them as the
-		// recorded partner and the player as the other robot; false when it
-		// can't. null, or m_partner_offered false, hides the buttons.
+		// Practice with this partner, for the player of a coop run whose demo it
+		// is. m_partner_ready says whether the client knows which robot they
+		// played; asking may download the demo, and the board's revision moves
+		// when that ends. m_practice_partner then starts the chamber with them as
+		// the recorded partner; false when it can't. null, or m_partner_offered
+		// false, hides the buttons.
 		partner_ready_t ( *m_partner_ready )( void* context, const char* map, std::int64_t demo ){ };
 		bool ( *m_practice_partner )( void* context, const char* map, std::int64_t demo ){ };
 		bool ( *m_partner_offered )( void* context ){ };
@@ -144,10 +133,9 @@ namespace p2sr::cm {
 		board,
 	};
 
-	// where the panel's keyboard focus is, bound as panel_focus: none
-	// (the screen's list has the keys), the run settings, or a board row,
-	// board_row and up (board_row + the row's place on the board, which the
-	// list scrolls into view).
+	// where the panel's keyboard focus is, bound as panel_focus: none (the
+	// screen's list has the keys), a run setting, or a board row, which is
+	// board_row + its place on the board.
 	enum class panel_focus_t : std::int32_t {
 		none = -1,
 		compare,
@@ -235,14 +223,11 @@ namespace p2sr::cm {
 			return { m_sources.m_actions.m_board, m_sources.m_actions.m_context, m_sources.m_actions.m_board_history };
 		}
 
-		// the panel's keys; true when the key was the panel's. 1 and 2
-		// open the tabs, B switches between the runs and the board, G
-		// toggles the ghost, C switches between vs PB and vs WR, and Tab
-		// (Shift for back) walks the focus through the board's places and the
-		// run settings and back out to the screen's list. While the panel
-		// has the focus, Up and Down move it too, Left and Right change a
-		// setting or pick a row's button, Enter and Space act and Escape
-		// gives the focus back. Otherwise Escape stops a download.
+		// the panel's keys; true when the key was the panel's. 1 and 2 open the
+		// tabs, B switches between them, G toggles the ghost, C switches between
+		// vs PB and vs WR, and Tab walks the focus through the panel. While the
+		// panel has the focus, the arrows, Enter, Space and Escape are its too;
+		// otherwise Escape stops a download.
 		bool key( std::int32_t key, bool shift = false );
 
 		// closes the dropdown, as the screen closes.
@@ -338,14 +323,34 @@ namespace p2sr::cm {
 		void bind_board( model_binder_t& bind );
 		void bind_events( model_binder_t& bind );
 
-		static bool fill_comparisons( void* context, std::int32_t owner, Dropdown& list );
-		static void step_comparison( void* context, std::int32_t owner, std::int32_t direction );
+		// Compare against's dropdown.
+		bool fill_comparisons( std::int32_t owner, Dropdown& list );
+		void step_comparison( std::int32_t owner, std::int32_t direction );
+		void pick_comparison( std::int32_t owner, std::size_t index );
+
+		// what the events with arguments of their own do.
+		void compare_with( std::int32_t entry );
+		void toggle_event( std::int32_t which );
+		void board_tab_event( std::int32_t board );
+		void scroll_panel( std::int32_t first );
+		void panel_jump_to( std::int32_t wr );
+		void cancel_download( );
+		void watch_run_event( const char* const* arguments, std::size_t count );
+		void watch_video_event( const char* const* arguments, std::size_t count );
+		void practice_partner_event( const char* const* arguments, std::size_t count );
 
 		void build( );
 		void build_board( );
 		void fill_board( std::int32_t first );
 		void show_window_values( ) noexcept;
 		void jump_to( std::int32_t place, bool nearest );
+
+		// chamber_panel_focus.cpp: the keyboard's focus.
+		static constexpr std::int32_t first_row = static_cast< std::int32_t >( panel_focus_t::board_row );
+
+		bool focus_key( std::int32_t key );
+		void keep_focus( );
+		void focus_button( const boards::board_row_t& row );
 
 		// the bound row of a place on the board; null outside the window.
 		const boards::board_row_t* bound_row( std::int32_t place ) const noexcept;

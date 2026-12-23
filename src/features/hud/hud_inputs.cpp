@@ -32,6 +32,7 @@ namespace p2sr::hud {
 	const option_table_t inputs_options{ inputs_table, std::size( inputs_table ) };
 
 	bool hold_key( key_hold_t& key, bool seen, double now, double hold ) noexcept {
+		// a new press stays lit for hold.
 		if( seen && !key.m_seen )
 			key.m_until = now + hold;
 
@@ -49,6 +50,7 @@ namespace p2sr::hud {
 	// values move in, a value from the old setting moves into every layout
 	// that has the option's default.
 	void Hud::move_inputs_hold( Config& config ) {
+		// was the old setting ever changed?
 		const std::size_t inputs = m_element_index[ inputs_element ];
 
 		const setting_id_t old =
@@ -58,6 +60,7 @@ namespace p2sr::hud {
 		if( old == invalid_setting || config.integer( old ) == default_input_hold_ms || inputs >= m_registry.count( ) )
 			return;
 
+		// the option it moves into.
 		const option_table_t table = m_registry.options( inputs );
 		const option_t*      hold  = table.at( inputs_hold );
 		if( !hold )
@@ -65,6 +68,7 @@ namespace p2sr::hud {
 
 		const std::int32_t value = nearest_value( *hold, config.integer( old ) );
 
+		// every layout that still has the default takes it.
 		for( std::size_t layout = 0; layout < layout_count; ++layout ) {
 			option_values_t values = m_registry.values( inputs, static_cast< layout_id_t >( layout ) );
 			if( values[ inputs_hold ] != default_input_hold_ms )
@@ -88,6 +92,7 @@ namespace p2sr::hud {
 		m_inputs_live                    = inputs_shown;
 
 		for( std::size_t index = 0; index < key_count; ++index ) {
+			// is the key lit, and does that change what shows?
 			const bool lit   = hold_key( m_holds[ index ], ( buttons & key_buttons[ index ] ) != 0, m_clock, hold );
 			const bool moved = lit != m_keys[ index ];
 			m_keys[ index ]  = lit;

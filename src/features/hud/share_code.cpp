@@ -84,6 +84,45 @@ namespace p2sr::share {
 			return text;
 		}
 
+		// the text without blanks, line breaks and backticks, which a chat may add.
+		std::string without_blanks( const std::string& text ) {
+			std::string code;
+
+			for( const char character : text ) {
+				const bool line_break = character == '\r' || character == '\n';
+				const bool blank      = character == ' ' || character == '\t' || line_break;
+
+				if( !blank && character != '`' )
+					code += character;
+			}
+
+			return code;
+		}
+
+		// the kind with this name in a code; count for none.
+		kind_t kind_named( const std::string& name ) noexcept {
+			for( std::size_t index = 0; index < static_cast< std::size_t >( kind_t::count ); ++index ) {
+				if( name == kinds[ index ].m_name )
+					return static_cast< kind_t >( index );
+			}
+
+			return kind_t::count;
+		}
+
+		// whether a file's name keeps the character: a letter, a digit or one of a few marks.
+		bool kept_in_name( char character ) noexcept {
+			const char lower = lowercase( character );
+			if( ( lower >= 'a' && lower <= 'z' ) || ( character >= '0' && character <= '9' ) )
+				return true;
+
+			for( const char mark : { ' ', '-', '_', '(', ')' } ) {
+				if( character == mark )
+					return true;
+			}
+
+			return false;
+		}
+
 		std::string upper_first( std::string text ) {
 			if( !text.empty( ) && text[ 0 ] >= 'a' && text[ 0 ] <= 'z' )
 				text[ 0 ] = static_cast< char >( text[ 0 ] - 'a' + 'A' );
@@ -110,6 +149,8 @@ namespace p2sr::share {
 
 		for( const char byte : bytes ) {
 			bits = ( bits << 8 ) | static_cast< unsigned char >( byte );
+
+			// a character for every six bits there are.
 			count += 8;
 			while( count >= 6 ) {
 				count -= 6;
@@ -117,6 +158,7 @@ namespace p2sr::share {
 			}
 		}
 
+		// the bits left over, filled up with zeros.
 		if( count > 0 )
 			out += alphabet[ ( bits << ( 6 - count ) ) & 0x3F ];
 
@@ -134,6 +176,7 @@ namespace p2sr::share {
 		int           count{ };
 
 		for( const char character : text ) {
+			// six bits from every character.
 			const int value = sextet( character );
 			if( value < 0 ) {
 				bytes.clear( );
@@ -143,6 +186,7 @@ namespace p2sr::share {
 			bits = ( bits << 6 ) | static_cast< std::uint32_t >( value );
 			count += 6;
 
+			// a byte whenever eight have come together.
 			if( count >= 8 ) {
 				count -= 8;
 				bytes += static_cast< char >( ( bits >> count ) & 0xFF );
@@ -167,25 +211,17 @@ namespace p2sr::share {
 		found_kind    = kind_t::count;
 		found_version = 0;
 
-		std::string code;
-
-		for( const char character : text ) {
-			if( character != ' ' && character != '\t' && character != '\r' && character != '\n' && character != '`' )
-				code += character;
-		}
-
+		const std::string code = without_blanks( text );
 		if( code.empty( ) )
 			return decode_t::empty;
 
+		// is it one of our codes at all?
 		const std::vector< std::string > parts = split( code );
 		if( parts.size( ) < 3 || parts[ 0 ] != prefix )
 			return decode_t::not_code;
 
-		for( std::size_t index = 0; index < static_cast< std::size_t >( kind_t::count ); ++index ) {
-			if( parts[ 1 ] == kinds[ index ].m_name )
-				found_kind = static_cast< kind_t >( index );
-		}
-
+		// the right kind of code?
+		found_kind = kind_named( parts[ 1 ] );
 		if( found_kind == kind_t::count )
 			return decode_t::not_code;
 
@@ -200,6 +236,7 @@ namespace p2sr::share {
 		if( found_version > version )
 			return decode_t::newer;
 
+		// the data has to be whole.
 		if( parts.size( ) != 5 || !base64_decode( parts[ 3 ], payload ) || check_text( payload ) != parts[ 4 ] ) {
 			payload.clear( );
 			return decode_t::damaged;
@@ -218,13 +255,13 @@ namespace p2sr::share {
 			return { };
 		case decode_t::empty:
 			return "Nothing to import. Copy a code or pick a file first.";
-		case decode_t::not_code:
-			return "That isn't a " + label + " code. Copy the whole code and try again.";
 		case decode_t::wrong_kind:
 			if( found )
 				return "That's a " + std::string{ found->m_label } + ", not a " + label + ". Import it in " +
 				       found->m_editor + ".";
 
+			[[fallthrough]];
+		case decode_t::not_code:
 			return "That isn't a " + label + " code. Copy the whole code and try again.";
 		case decode_t::newer:
 			return upper_first( "this " + label ) +
@@ -253,10 +290,7 @@ namespace p2sr::share {
 			if( stem.size( ) >= max_stem )
 				break;
 
-			const bool kept = ( character >= 'a' && character <= 'z' ) || ( character >= 'A' && character <= 'Z' ) ||
-			                  ( character >= '0' && character <= '9' ) || character == ' ' || character == '-' ||
-			                  character == '_' || character == '(' || character == ')';
-			stem += kept ? character : '_';
+			stem += kept_in_name( character ) ? character : '_';
 		}
 
 		// no blanks at either end: Windows drops a trailing one.
@@ -274,10 +308,12 @@ namespace p2sr::share {
 		if( !user_data || !user_data[ 0 ] || !suffix )
 			return false;
 
+		// the folder may not be there yet.
 		const std::string shared = folder( user_data );
 		std::error_code   error;
 		fs::create_directories( fs::u8path( shared ), error );
 
+		// the first name not taken: "Name", "Name 2", "Name 3".
 		const std::string stem = file_stem( name );
 
 		for( int number = 1; number < 1000; ++number ) {
@@ -298,7 +334,8 @@ namespace p2sr::share {
 
 	std::vector< file_t > list_files( const char* user_data, kind_t kind, std::size_t max ) {
 		std::vector< file_t > files;
-		const char*           suffix = file_suffix( kind );
+
+		const char* suffix = file_suffix( kind );
 		if( !user_data || !user_data[ 0 ] || !suffix || max == 0 )
 			return files;
 
@@ -306,6 +343,7 @@ namespace p2sr::share {
 		const std::string            ending{ suffix };
 		const fs::directory_iterator end;
 
+		// every file with this kind's ending.
 		for( fs::directory_iterator entry{ fs::u8path( folder( user_data ) ), error }; !error && entry != end;
 		     entry.increment( error ) ) {
 			if( !entry->is_regular_file( error ) )
@@ -320,6 +358,7 @@ namespace p2sr::share {
 			                   error ? 0 : static_cast< std::int64_t >( written.time_since_epoch( ).count( ) ) } );
 		}
 
+		// newest first.
 		std::sort( files.begin( ), files.end( ), []( const file_t& a, const file_t& b ) {
 			return a.m_time != b.m_time ? a.m_time > b.m_time : a.m_name < b.m_name;
 		} );
