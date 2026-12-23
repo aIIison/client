@@ -8,19 +8,12 @@
 #include <string>
 #include <vector>
 
-// the disk side of modpacks: what the modpack folders hold and the VPKs
-// the client builds from a modpack's loose materials and models and
-// from its loose sounds, and the copies of its own VPKs (#606: a
-// single .vpk, or a <name>_dir.vpk with its archives, at the top of its
-// folder, or such a VPK at the top of the modpacks folder as a modpack of
-// its own, #837; version 1 only, docs/re/modpacks.md "The VPK format").
-// reads and writes files,
-// so it runs on the modpacks' worker, never on the game thread. everything
-// it writes goes to the client's own cache folder; a modpack folder is only
-// read.
+// the disk side of modpacks: what their folders hold, the VPKs the client builds from loose files
+// and the copies of a modpack's own VPKs (docs/re/modpacks.md "The VPK format"). it runs on the
+// modpacks' worker and writes only to the client's cache folder; a modpack folder is only read.
 namespace p2sr::modpacks {
-	// a loose file of a modpack: where it is, relative to the modpack's
-	// folder as the disk spells it, and its state in the game's layout.
+	// a loose file of a modpack: where it is, relative to the modpack's folder as the disk spells it,
+	// and its state in the game's layout.
 	struct loose_file_t {
 		std::string  m_source;
 		file_state_t m_state;
@@ -37,21 +30,21 @@ namespace p2sr::modpacks {
 		std::size_t   m_unused{ };     // other loose files: not loaded
 		std::uint64_t m_bytes{ };      // what the client mounts of it
 		std::string   m_error;         // why it isn't mounted, or part of it
-		// the first file it supplies, in path order, that isn't a texture on
-		// the allowed list: a loose file in the game's layout, a file
-		// in one of its VPKs, or a VPK that can't be read. empty when every
-		// one is: it then loads in Run mode without approval.
+
+		// the first file it supplies, in path order, that isn't a texture on the allowed list, or a VPK
+		// that can't be read. empty when every one is: it then loads in Run mode without approval.
 		std::string m_unlisted;
-		// the first collision file (physics_file) it supplies, in path order:
-		// Run mode never loads it, approved or not.
+
+		// the first collision file (physics_file) it supplies, in path order: Run mode never loads it,
+		// approved or not.
 		std::string m_physics_file;
-		// in Run mode, why it isn't mounted though it is on. set by
-		// Modpacks, not the scan.
+
+		// in Run mode, why it isn't mounted though it is on. set by Modpacks, not the scan.
 		std::string m_run_refusal;
-		// its content, read when it is mounted: every file's path
-		// and hash, their manifest_hash, and whether that is on the approved
-		// list; m_approval says why not. empty, and not approved, for a pack
-		// that isn't mounted.
+
+		// its content, read when it is mounted: every file's path and hash, their manifest_hash, and
+		// whether that is on the approved list; m_approval says why not. empty, and not approved, for a
+		// pack that isn't mounted.
 		manifest_t  m_manifest;
 		std::string m_manifest_hash;
 		bool        m_approved{ };
@@ -108,17 +101,14 @@ namespace p2sr::modpacks {
 	// a directory file's archives go with it), named as the file is.
 	std::vector< std::string > find_packs( const std::string& folder );
 
-	// the order merged with the modpacks found, every enabled one scanned
-	// (its loose materials and models built into a VPK, its loose sounds
-	// into another, its own VPKs copied, each when it changed, and every
-	// file hashed for its manifest, again only when it changed), and the
-	// cache's VPKs that nothing mounts deleted.
+	// the order merged with the modpacks found, every enabled one scanned: its loose files built into
+	// VPKs, its own VPKs copied and every file hashed, each only when it changed. the cache's VPKs that
+	// nothing mounts are deleted.
 	scan_result_t scan( const scan_job_t& job );
 
-	// writes files (read from folder + m_source, stored at their path in the
-	// game's layout) into <base>_dir.vpk and <base>_000.vpk. false, with
-	// error set and nothing left behind, when a file can't be read or they
-	// don't fit one archive.
+	// writes files (read from folder + m_source, stored at their path in the game's layout) into
+	// <base>_dir.vpk and <base>_000.vpk. false, with error set and nothing left behind, when a file
+	// can't be read or they don't fit one archive.
 	bool build_vpk( const std::string& folder, const std::vector< loose_file_t >& files, const std::string& base,
 	                std::string& error );
 }

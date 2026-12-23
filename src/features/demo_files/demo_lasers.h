@@ -6,18 +6,16 @@
 #include <cstdint>
 #include <vector>
 
-// a run's laser strikes (docs/re/lasers.md): a laser (CPortalLaser,
-// env_portal_laser and the beam a reflection cube sends on) traces its beam
-// only when its StrikeThink runs, every portal_laser_normal_update (0.05 s,
-// 3 ticks), so what its beam burns or reflects off happens on those ticks.
-// its beam's end (m_vEndPoint, networked) moves only on them: a packet that
-// moved it is one of the laser's thinks. read from a demo's entity updates,
-// on a loader thread, never per frame.
+// a run's laser strikes (docs/re/lasers.md): a laser traces its beam only when
+// it thinks, every 3 ticks, so what it burns or reflects off happens on those.
+// its beam's end moves only on them: a packet that moved it is one of the
+// laser's thinks. read on a loader thread, never per frame.
 namespace p2sr::demos {
+	// of a CPortalLaser: an env_portal_laser, or the beam a reflection cube sends on.
 	struct laser_strike_t {
 		std::int32_t m_tick;        // the server's tick of the packet
 		std::int32_t m_entity;      // the laser's index
-		vector_t     m_end;         // its beam's end then
+		vector_t     m_end;         // its beam's end then (m_vEndPoint)
 		char         m_name[ 96 ];  // its targetname; empty for none
 	};
 

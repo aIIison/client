@@ -1,0 +1,667 @@
+// the key options: the keys the page's actions, the Settings rows' binds and the custom actions are on,
+// and binding, moving and clearing them.
+#include "game_options_model.h"
+
+#include "callback.h"
+#include "option_table.h"
+#include "settings/setting_binds.h"
+#include "settings/settings_keys.h"
+#include "text.h"
+
+#include <algorithm>
+#include <cstdio>
+#include <cstring>
+#include <utility>
+
+namespace p2sr::game_options {
+	namespace {
+		// what a key does with command added: after the rest, but a held command ("+jump") goes last: the
+		// game runs a bind that starts with one again when the key goes up, so the rest of it would run
+		// twice.
+		std::string with_command( const std::string& previous, const char* command ) {
+			if( previous.empty( ) )
+				return command;
+
+			if( previous[ 0 ] == '+' && command[ 0 ] != '+' )
+				return std::string{ command } + "; " + previous;
+
+			return previous + "; " + command;
+		}
+
+		void set_bind( bind_table_t& binds, std::int32_t code, const char* command ) noexcept {
+			auto& slot = binds.m_commands[ static_cast< std::size_t >( code ) ];
+			copy_text( slot.data( ), slot.size( ), command );
+		}
+	}
+
+	// the page's own first, then the Settings rows' binds, then the custom actions.
+	std::size_t GameOptionsModel::option_at( std::size_t position ) const noexcept {
+		if( position < options_size )
+			return position;
+
+		position -= options_size;
+		if( position < m_setting_bind_count )
+			return setting_bind_base + position;
+
+		position -= m_setting_bind_count;
+		return position < m_custom_action_count ? custom_action_base + position : no_option;
+	}
+
+	bool GameOptionsModel::key_option( std::size_t option ) const noexcept {
+		return key_command( option ) != nullptr;
+	}
+
+	const char* GameOptionsModel::key_command( std::size_t option ) const noexcept {
+		if( valid( option ) )
+			return options[ option ].m_kind == option_kind_t::key ? options[ option ].m_variable : nullptr;
+
+		if( option >= custom_action_base ) {
+			const std::size_t action = option - custom_action_base;
+			return action < m_custom_action_count ? m_custom_actions[ action ].m_command : nullptr;
+		}
+
+		if( option < setting_bind_base )
+			return nullptr;
+
+		const std::size_t bind = option - setting_bind_base;
+		return bind < m_setting_bind_count ? m_setting_binds[ bind ].m_command : nullptr;
+	}
+
+	const char* GameOptionsModel::key_label_of( std::size_t option ) const noexcept {
+		if( valid( option ) )
+			return options[ option ].m_label;
+
+		if( option >= custom_action_base ) {
+			const std::size_t action = option - custom_action_base;
+			return action < m_custom_action_count ? m_custom_actions[ action ].m_label : "";
+		}
+
+		if( option < setting_bind_base )
+			return "";
+
+		const std::size_t bind = option - setting_bind_base;
+		return bind < m_setting_bind_count ? m_setting_binds[ bind ].m_label : "";
+	}
+
+	// -- the Settings rows' binds --
+
+	std::size_t GameOptionsModel::add_setting_bind( const char* command ) {
+		settings::bind_kind_t kind{ };
+		std::string           setting;
+		if( !settings::parse_setting_bind( command, kind, setting ) )
+			return no_option;
+
+		// the row as the game's binds would list it, then kept.
+		const std::string text = settings::setting_bind( kind, setting.c_str( ) );
+		const std::size_t own  = find( text.c_str( ) );
+		if( valid( own ) )
+			return own;
+
+		const std::size_t found = setting_bind_at( text.c_str( ) );
+		if( found == m_setting_bind_count ) {
+			if( m_setting_bind_count >= max_setting_binds )
+				return no_option;
+
+			m_setting_binds[ m_setting_bind_count++ ] = { };
+			copy_text( m_setting_binds[ found ].m_command, text );
+		}
+
+		m_setting_binds[ found ].m_kept = true;
+		read_setting_binds( );
+		build( );
+
+		return find( text.c_str( ) );
+	}
+
+	void GameOptionsModel::relist( ) {
+		// the setting binds' ids follow their order, which can change here.
+		const std::string capturing = command_of( m_capturing );
+		const std::string last      = command_of( m_last_option );
+
+		read_setting_binds( );
+		read_bound_keys( );
+
+		list_again( m_capturing, capturing );
+		list_again( m_last_option, last );
+		build( );
+	}
+
+	std::string GameOptionsModel::command_of( std::size_t option ) const {
+		const char* command = key_command( option );
+		return command ? command : "";
+	}
+
+	void GameOptionsModel::list_again( std::size_t& option, const std::string& command ) const {
+		if( option == no_option || option < setting_bind_base )
+			return;
+
+		const std::size_t found = find( command.c_str( ) );
+		option                  = found < setting_bind_base ? no_option : found;
+	}
+
+	void GameOptionsModel::drop_kept( const char* command ) noexcept {
+		for( std::size_t index = 0; index < m_setting_bind_count; ++index ) {
+			if( std::strcmp( m_setting_binds[ index ].m_command, command ) == 0 )
+				m_setting_binds[ index ].m_kept = false;
+		}
+	}
+
+	std::size_t GameOptionsModel::setting_bind_at( const char* command ) const noexcept {
+		std::size_t index = 0;
+		while( index < m_setting_bind_count && std::strcmp( m_setting_binds[ index ].m_command, command ) != 0 )
+			++index;
+
+		return index;
+	}
+
+	// the kept rows, then every setting bind on a key, once each.
+	void GameOptionsModel::read_setting_binds( ) {
+		std::size_t count{ };
+		for( std::size_t index = 0; index < m_setting_bind_count; ++index ) {
+			if( m_setting_binds[ index ].m_kept )
+				m_setting_binds[ count++ ] = m_setting_binds[ index ];
+		}
+
+		m_setting_bind_count = count;
+		for( std::int32_t code = 1; code < key_end; ++code )
+			read_binds_on( code );
+
+		for( std::size_t index = 0; index < m_setting_bind_count; ++index )
+			name_setting_bind( m_setting_binds[ index ] );
+
+		// by name, so the list doesn't move with the keys.
+		const auto by_label = []( const setting_bind_row_t& left, const setting_bind_row_t& right ) {
+			return std::strcmp( left.m_label, right.m_label ) < 0;
+		};
+		const auto first = m_setting_binds.begin( );
+		std::sort( first, first + static_cast< std::ptrdiff_t >( m_setting_bind_count ), by_label );
+	}
+
+	void GameOptionsModel::read_binds_on( std::int32_t code ) {
+		for( const std::string& part : settings::bind_parts( command_on( code ) ) ) {
+			settings::bind_kind_t kind{ };
+			std::string           setting;
+			if( m_setting_bind_count >= max_setting_binds )
+				return;
+			if( !settings::parse_setting_bind( part.c_str( ), kind, setting ) )
+				continue;
+
+			// a bind a key row of the page's own stands for (Slow walk) is listed there.
+			const std::string text = settings::setting_bind( kind, setting.c_str( ) );
+			if( valid( find( text.c_str( ) ) ) || setting_bind_at( text.c_str( ) ) < m_setting_bind_count )
+				continue;
+
+			m_setting_binds[ m_setting_bind_count ] = { };
+			copy_text( m_setting_binds[ m_setting_bind_count++ ].m_command, text );
+		}
+	}
+
+	// named after its Settings row and what the key does.
+	void GameOptionsModel::name_setting_bind( setting_bind_row_t& row ) const {
+		settings::bind_kind_t kind{ };
+		std::string           setting;
+		settings::parse_setting_bind( row.m_command, kind, setting );
+
+		// a bind with values names its setting before them.
+		settings::value_pair_t pair;
+		const bool             values = settings::number_bind( kind ) && settings::parse_value_pair( setting, pair );
+		if( values )
+			setting = pair.m_name;
+
+		// an option of the pages, a Settings row, or the bare name.
+		const std::size_t option      = find( setting.c_str( ) );
+		const char*       label       = nullptr;
+		const char*       description = nullptr;
+		if( valid( option ) )
+			label = options[ option ].m_label;
+		else if( m_sources.m_setting_text &&
+		         !m_sources.m_setting_text( m_sources.m_context, setting.c_str( ), label, description ) )
+			label = nullptr;
+
+		std::string does = values ? settings::values_label( kind, pair ) : settings::bind_kind_label( kind );
+		does[ 0 ]        = lowercase( does[ 0 ] );
+		std::snprintf( row.m_label, sizeof( row.m_label ), "%s: %s", label ? label : setting.c_str( ), does.c_str( ) );
+	}
+
+	// -- reading the binds --
+
+	const char* GameOptionsModel::command_on( std::int32_t code ) const noexcept {
+		return m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( );
+	}
+
+	void GameOptionsModel::read_custom_actions( ) {
+		m_custom_action_count = 0;
+		while( m_sources.m_custom_action && m_custom_action_count < max_custom_actions ) {
+			custom_action_row_t& row = m_custom_actions[ m_custom_action_count ];
+			row                      = { };
+			const bool found = m_sources.m_custom_action( m_sources.m_context, m_custom_action_count, row.m_command,
+			                                              sizeof( row.m_command ), row.m_label, sizeof( row.m_label ) );
+			if( !found )
+				break;
+
+			++m_custom_action_count;
+		}
+	}
+
+	void GameOptionsModel::read_binds( ) {
+		m_binds = { };
+		if( !m_sources.m_binding )
+			return;
+
+		for( std::int32_t code = 1; code < key_end; ++code )
+			set_bind( m_binds, code, m_sources.m_binding( m_sources.m_context, code ) );
+
+		read_setting_binds( );
+		read_custom_actions( );
+		read_bound_keys( );
+	}
+
+	void GameOptionsModel::read_bound_keys( ) {
+		std::vector< key_remap_t > remaps;
+		while( m_sources.m_key_remap ) {
+			key_remap_t remap;
+			if( !m_sources.m_key_remap( m_sources.m_context, remaps.size( ), remap ) )
+				break;
+
+			remaps.push_back( std::move( remap ) );
+		}
+
+		m_bound_keys = bound_keys( m_binds, remaps, member_callback< &GameOptionsModel::key_text >, this );
+		if( m_bound_keys.size( ) > max_bound_keys )
+			m_bound_keys.resize( max_bound_keys );
+	}
+
+	// each command by its row's name on Controls, a setting bind with its section.
+	bool GameOptionsModel::key_text( const std::string& command, key_text_t& named ) const {
+		for( std::size_t position = 0; option_at( position ) != no_option; ++position ) {
+			const std::size_t option = option_at( position );
+			if( !key_option( option ) || command != key_command( option ) )
+				continue;
+
+			named.m_label = key_label_of( option );
+			named.m_own   = option < options_size;
+			named.m_where = setting_section( command.c_str( ) );
+
+			return true;
+		}
+
+		return false;
+	}
+
+	std::string GameOptionsModel::setting_section( const char* command ) const {
+		settings::bind_kind_t kind{ };
+		std::string           setting;
+		if( !settings::parse_setting_bind( command, kind, setting ) )
+			return { };
+
+		settings::value_pair_t pair;
+		if( settings::number_bind( kind ) && settings::parse_value_pair( setting, pair ) )
+			setting = pair.m_name;
+
+		// a game option's section on its page, else the Settings row's.
+		const std::size_t option  = find( setting.c_str( ) );
+		const char*       section = nullptr;
+		if( valid( option ) )
+			section = options[ option ].m_section;
+		else if( m_sources.m_setting_section )
+			section = m_sources.m_setting_section( m_sources.m_context, setting.c_str( ) );
+
+		return section && section[ 0 ] ? section : "Settings";
+	}
+
+	const bound_key_t* GameOptionsModel::bound_key( std::size_t option ) const noexcept {
+		if( option < key_base || option - key_base >= m_bound_keys.size( ) )
+			return nullptr;
+
+		return &m_bound_keys[ option - key_base ];
+	}
+
+	bool GameOptionsModel::remove_other( std::size_t option, std::size_t index ) {
+		const std::vector< other_command_t > others = others_of( option );
+		if( index >= others.size( ) )
+			return false;
+
+		const other_command_t& other = others[ index ];
+		const bool             done  = take_off( other.m_code, other.m_command.c_str( ) );
+		relist( );
+
+		return done;
+	}
+
+	// -- binding a key --
+
+	bool GameOptionsModel::bind( std::int32_t code, const char* command ) {
+		const char* name = settings::engine_key_name( code );
+		if( !name || !command || std::strchr( command, '"' ) )
+			return false;
+
+		// a longer line would lose its end.
+		char line[ max_bind_length ];
+		if( std::strlen( command ) + std::strlen( name ) + 16 > sizeof( line ) )
+			return false;
+
+		if( command[ 0 ] )
+			std::snprintf( line, sizeof( line ), "bind \"%s\" \"%s\"", name, command );
+		else
+			std::snprintf( line, sizeof( line ), "unbind \"%s\"", name );
+
+		if( !run( line ) )
+			return false;
+
+		set_bind( m_binds, code, command );
+		return true;
+	}
+
+	bool GameOptionsModel::begin_capture( std::size_t index ) {
+		if( !key_option( index ) && !bound_key( index ) )
+			return false;
+
+		m_capturing = index;
+		build( );
+
+		return true;
+	}
+
+	void GameOptionsModel::cancel_capture( ) {
+		if( m_capturing == no_option )
+			return;
+
+		m_capturing = no_option;
+		build( );
+	}
+
+	bool GameOptionsModel::capture_key( std::int32_t code ) {
+		if( !capturing( ) )
+			return false;
+
+		if( code == settings::key_escape ) {
+			cancel_capture( );
+			return false;
+		}
+
+		// keys the engine can't bind keep the capture waiting.
+		if( !bindable( code ) || !settings::engine_key_name( code ) )
+			return false;
+
+		return add_key( code );
+	}
+
+	bool GameOptionsModel::add_key( std::int32_t code ) {
+		const std::size_t index = m_capturing;
+		m_capturing             = no_option;
+		if( bound_key( index ) )
+			return move_key( index, code );
+
+		const char* command = key_command( index );
+		m_last_note[ 0 ]    = '\0';
+		m_last_option       = index;
+
+		// a key the action has already: nothing to send.
+		if( settings::bind_has( command_on( code ), command ) ) {
+			build( );
+			return true;
+		}
+
+		// added to what the key does already.
+		const bool done = also_bind( code, command );
+		if( done )
+			drop_kept( command );
+		else
+			refuse_key( index, code );
+
+		relist( );
+		return done;
+	}
+
+	// why the last key couldn't be added, for the row it was for.
+	void GameOptionsModel::refuse_key( std::size_t option, std::int32_t code ) {
+		m_last_option = option;
+		std::snprintf( m_last_note.data( ), m_last_note.size( ), "%s can't do any more", key_label( code ) );
+	}
+
+	bool GameOptionsModel::remove_key( std::size_t index, std::int32_t code ) {
+		if( !key_option( index ) || !bindable( code ) )
+			return false;
+
+		const char* command = key_command( index );
+		if( !settings::bind_has( command_on( code ), command ) )
+			return false;
+
+		if( m_last_option == index )
+			m_last_note[ 0 ] = '\0';
+
+		const bool done = take_off( code, command );
+		drop_kept( command );
+		relist( );
+
+		return done;
+	}
+
+	// -- taking keys off --
+
+	bool GameOptionsModel::clear_key( std::size_t index ) {
+		if( bound_key( index ) )
+			return clear_bound( index );
+
+		// a Settings row's bind or a custom action waiting in Your keys for another key: Clear only stops
+		// the wait.
+		if( m_capturing == index && index >= setting_bind_base && !keys_of( key_command( index ) ).empty( ) ) {
+			cancel_capture( );
+			return true;
+		}
+
+		if( !key_option( index ) )
+			return false;
+
+		if( m_capturing == index )
+			m_capturing = no_option;
+		if( m_last_option == index )
+			m_last_note[ 0 ] = '\0';
+
+		const std::string command = key_command( index );
+		const std::string text    = std::string{ "Cleared the keys of " } + key_label_of( index );
+
+		const before_t before = values_now( );
+		const bool     done   = unbind_command( command.c_str( ) );
+		keep_undo( before, text.c_str( ) );
+
+		return done;
+	}
+
+	bool GameOptionsModel::unbind_command( const char* command ) {
+		const bool done = take_off_all( command );
+
+		drop_kept( command );
+		relist( );
+
+		return done;
+	}
+
+	// -- the game's own keys --
+
+	// exactly the game's keys: each key has the action when it is one of them.
+	bool GameOptionsModel::keys_at_default( const char* command ) const noexcept {
+		for( std::int32_t code = 1; code < key_end; ++code ) {
+			bool expected{ };
+			for( const default_bind_t& bind : default_binds ) {
+				if( std::strcmp( bind.m_command, command ) == 0 && settings::key_named( bind.m_key ) == code )
+					expected = true;
+			}
+
+			if( expected != settings::bind_has( command_on( code ), command ) )
+				return false;
+		}
+
+		return true;
+	}
+
+	bool GameOptionsModel::reset_keys( std::size_t index ) {
+		const char* command = options[ index ].m_variable;
+		if( m_capturing == index )
+			m_capturing = no_option;
+		if( m_last_option == index )
+			m_last_note[ 0 ] = '\0';
+
+		// off every key, then on the game's, after what those do already.
+		bool done = take_off_all( command );
+
+		for( const default_bind_t& bind : default_binds ) {
+			if( std::strcmp( bind.m_command, command ) == 0 )
+				done = also_bind( settings::key_named( bind.m_key ), command ) && done;
+		}
+
+		relist( );
+		return done;
+	}
+
+	// -- moving a key of Your keys --
+
+	bool GameOptionsModel::move_key( std::size_t option, std::int32_t code ) {
+		const bound_key_t* found = bound_key( option );
+		if( !found )
+			return false;
+
+		const bound_key_t key = *found;
+		m_last_note[ 0 ]      = '\0';
+		m_last_option         = no_option;
+
+		if( code == key.m_code ) {
+			build( );
+			return true;
+		}
+
+		// the bind's jobs join what the new key does, as one undoable edit; a remap's key is its action's step.
+		const auto bound = []( const key_job_t& job ) { return job.m_source != key_source_t::remap; };
+		bool       done  = true;
+		if( std::any_of( key.m_jobs.begin( ), key.m_jobs.end( ), bound ) ) {
+			const std::string text   = std::string{ key_label( key.m_code ) } + " moved to " + key_label( code );
+			const before_t    before = values_now( );
+			done                     = move_binds( key, code );
+			keep_undo( before, text.c_str( ) );
+		}
+
+		done = move_remaps( key, code ) && done;
+		relist( );
+		if( !done ) {
+			refuse_key( option, code );
+			build( );
+		}
+
+		return done;
+	}
+
+	// the "Key does..." steps on the key: to another key, or away for settings::key_none.
+	bool GameOptionsModel::move_remaps( const bound_key_t& key, std::int32_t code ) {
+		bool done = true;
+		for( const key_job_t& job : key.m_jobs ) {
+			if( job.m_source != key_source_t::remap )
+				continue;
+
+			done = m_sources.m_remap_key &&
+			       m_sources.m_remap_key( m_sources.m_context, job.m_action, job.m_step, code ) && done;
+		}
+
+		return done;
+	}
+
+	bool GameOptionsModel::move_binds( const bound_key_t& key, std::int32_t code ) {
+		bool moved = true;
+		for( const key_job_t& job : key.m_jobs ) {
+			if( moved && job.m_source != key_source_t::remap )
+				moved = also_bind( code, job.m_command.c_str( ) );
+		}
+
+		moved = moved && bind( key.m_code, "" );
+		relist( );
+
+		return moved;
+	}
+
+	bool GameOptionsModel::clear_bound( std::size_t option ) {
+		const bound_key_t* found = bound_key( option );
+		if( !found )
+			return false;
+
+		const bound_key_t key = *found;
+		if( m_capturing == option )
+			m_capturing = no_option;
+
+		bool done = true;
+		if( command_on( key.m_code )[ 0 ] ) {
+			const std::string text   = std::string{ "Cleared " } + key_label( key.m_code );
+			const before_t    before = values_now( );
+			done                     = bind( key.m_code, "" );
+			keep_undo( before, text.c_str( ) );
+		}
+
+		done = move_remaps( key, settings::key_none ) && done;
+
+		relist( );
+		return done;
+	}
+
+	// after what the key does already.
+	bool GameOptionsModel::also_bind( std::int32_t code, const char* command ) {
+		if( !bindable( code ) )
+			return false;
+
+		const std::string previous = command_on( code );
+		if( settings::bind_has( previous.c_str( ), command ) )
+			return true;
+
+		return bind( code, with_command( previous, command ).c_str( ) );
+	}
+
+	bool GameOptionsModel::clear_command( const char* command ) {
+		if( !command || !command[ 0 ] )
+			return false;
+
+		bool found{ };
+		for( std::int32_t code = 1; code < key_end; ++code ) {
+			// read the engine's bind when it is there: Controls may never have opened, so m_binds can still
+			// be empty.
+			const char* current = m_sources.m_binding ? m_sources.m_binding( m_sources.m_context, code )
+			                                          : command_on( code );
+			if( !settings::bind_has( current, command ) )
+				continue;
+
+			found = true;
+			if( !bind( code, settings::bind_without( current, command ).c_str( ) ) )
+				return false;
+		}
+
+		if( !found )
+			return false;
+
+		drop_kept( command );
+		relist( );
+		return true;
+	}
+
+	// -- a command's keys --
+
+	std::string GameOptionsModel::keys_of( const char* command ) const {
+		return key_names_of( command, settings::engine_key_name );
+	}
+
+	std::string GameOptionsModel::key_labels_of( const char* command ) const {
+		return key_names_of( command, settings::key_display_name );
+	}
+
+	std::string GameOptionsModel::key_names_of( const char* command,
+	                                            const char* ( *name )( std::int32_t ) noexcept ) const {
+		std::string keys;
+		for( std::int32_t code = 1; code < key_end; ++code ) {
+			const char* key = name( code );
+			if( !key || !settings::bind_has( command_on( code ), command ) )
+				continue;
+
+			if( !keys.empty( ) )
+				keys += ", ";
+
+			keys += key;
+		}
+
+		return keys;
+	}
+}
