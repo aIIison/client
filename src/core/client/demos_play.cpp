@@ -24,9 +24,6 @@ namespace p2sr {
 
 	namespace {
 		template < auto function >
-		constexpr auto boards_callback = member_callback< &Client::menus, &MenusPart::m_boards, function >;
-
-		template < auto function >
 		constexpr auto start_callback = demos_callback< &DemosPart::m_demo_start, function >;
 
 		bool open_folder( void*, const char* folder ) {

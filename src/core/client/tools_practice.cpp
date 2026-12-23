@@ -41,27 +41,27 @@ namespace p2sr {
 		// the game.
 		sources.m_run      = member_callback< &Client::run_command >;
 		sources.m_cvar     = member_callback< &Client::game, &GamePart::variable_value >;
-		sources.m_teleport = tools_callback< &ToolsPart::teleport_player >;
+		sources.m_teleport = tools_part_callback< &ToolsPart::teleport_player >;
 		sources.m_toast    = &show_toast< toast_t::success >;
 
 		// the session.
 		sources.m_mode          = member_callback< &Client::mode >;
 		sources.m_keep_cheats   = member_callback< &Client::solo_coop_run >;
-		sources.m_guest_follows = tools_callback< &ToolsPart::guest_follows_mode >;
-		sources.m_splitscreen   = tools_callback< &ToolsPart::splitscreen_session >;
-		sources.m_row           = tools_callback< &ToolsPart::row_on >;
+		sources.m_guest_follows = tools_part_callback< &ToolsPart::guest_follows_mode >;
+		sources.m_splitscreen   = tools_part_callback< &ToolsPart::splitscreen_session >;
+		sources.m_row           = tools_part_callback< &ToolsPart::row_on >;
 
 		// instant savestates, and what comes back with one besides the game.
-		sources.m_instant             = tools_callback< &ToolsPart::request_savestate >;
-		sources.m_instant_problem     = tools_callback< &ToolsPart::instant_problem >;
+		sources.m_instant             = tools_part_callback< &ToolsPart::request_savestate >;
+		sources.m_instant_problem     = tools_part_callback< &ToolsPart::instant_problem >;
 		sources.m_instant_online_test = m_client->test_mode( );
 		sources.m_timer               = &m_client->run( ).m_timer;
 		sources.m_triggers            = &m_triggers;
 
 		// a coop guest's bookmarks: only its host's server can move a player.
-		sources.m_host_problem   = tools_callback< &ToolsPart::host_problem >;
-		sources.m_ask_host       = tools_callback< &ToolsPart::ask_host >;
-		sources.m_teleport_guest = tools_callback< &ToolsPart::teleport_guest >;
+		sources.m_host_problem   = tools_part_callback< &ToolsPart::host_problem >;
+		sources.m_ask_host       = tools_part_callback< &ToolsPart::ask_host >;
+		sources.m_teleport_guest = tools_part_callback< &ToolsPart::teleport_guest >;
 
 		return sources;
 	}
@@ -108,7 +108,7 @@ namespace p2sr {
 		GamePart&            game      = m_client->game( );
 		const savestate_op_t operation = load ? savestate_op_t::load : savestate_op_t::save;
 
-		if( !game.m_engine.request_savestate( operation, slot - 1, tools_callback< &ToolsPart::savestate_done >,
+		if( !game.m_engine.request_savestate( operation, slot - 1, tools_part_callback< &ToolsPart::savestate_done >,
 		                                      m_client ) )
 			return false;
 

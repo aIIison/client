@@ -93,8 +93,8 @@ namespace p2sr {
 
 		// the mode, the view's row, and a saved set.
 		sources.m_mode     = member_callback< &Client::mode >;
-		sources.m_set_view = tools_callback< &ToolsPart::set_trigger_view >;
-		sources.m_reload   = tools_callback< &ToolsPart::reload_triggers >;
+		sources.m_set_view = tools_part_callback< &ToolsPart::set_trigger_view >;
+		sources.m_reload   = tools_part_callback< &ToolsPart::reload_triggers >;
 
 		return sources;
 	}
@@ -157,8 +157,8 @@ namespace p2sr {
 		sources.m_user_data = m_client->user_data( ).c_str( );
 
 		// its buttons.
-		sources.m_edit   = tools_callback< &ToolsPart::open_trigger_editor >;
-		sources.m_reload = tools_callback< &ToolsPart::reload_triggers >;
+		sources.m_edit   = tools_part_callback< &ToolsPart::open_trigger_editor >;
+		sources.m_reload = tools_part_callback< &ToolsPart::reload_triggers >;
 
 		return sources;
 	}

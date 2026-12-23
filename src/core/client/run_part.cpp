@@ -30,9 +30,6 @@ namespace p2sr {
 
 	namespace {
 		template < auto function >
-		constexpr auto boards_callback = member_callback< &Client::menus, &MenusPart::m_boards, function >;
-
-		template < auto function >
 		constexpr auto link_callback = member_callback< &Client::coop, &CoopPart::m_coop_link, function >;
 	}
 

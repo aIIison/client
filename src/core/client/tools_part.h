@@ -110,8 +110,8 @@ namespace p2sr {
 		bool m_viewsnaps_ready{ };  // installed; available once the raw mouse read is hooked too (fixes_installed)
 	};
 
-	// a callback that calls the tools: tools_callback< &ToolsPart::open_trigger_editor >.
+	// a callback that calls the tools: tools_part_callback< &ToolsPart::open_trigger_editor >.
 	template < auto... path >
-	inline constexpr auto tools_callback = member_callback< &Client::tools, path... >;
+	inline constexpr auto tools_part_callback = member_callback< &Client::tools, path... >;
 
 }

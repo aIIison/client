@@ -41,18 +41,18 @@ namespace p2sr {
 		sources.m_cvar_text = member_callback< &Client::game, &GamePart::variable_text >;
 
 		// the player.
-		sources.m_where  = tools_callback< &ToolsPart::where_player >;
-		sources.m_view   = tools_callback< &ToolsPart::player_view >;
-		sources.m_zoomed = tools_callback< &ToolsPart::zoom_held >;
+		sources.m_where  = tools_part_callback< &ToolsPart::where_player >;
+		sources.m_view   = tools_part_callback< &ToolsPart::player_view >;
+		sources.m_zoomed = tools_part_callback< &ToolsPart::zoom_held >;
 
 		// what they show.
-		sources.m_toast = tools_callback< &ToolsPart::viewsnap_toast >;
+		sources.m_toast = tools_part_callback< &ToolsPart::viewsnap_toast >;
 		sources.m_hint  = member_callback< &Client::hud, &HudPart::m_viewsnap_hud, &viewsnaps::ViewsnapHud::show >;
 
 		// the game's mouse read (platform/raw_mouse.h). until the fixes hook it at
 		// the first frame the row is unavailable, so nobody calls these.
-		sources.m_set_divider = tools_callback< &ToolsPart::set_count_divider >;
-		sources.m_divide      = tools_callback< &ToolsPart::divide_reads >;
+		sources.m_set_divider = tools_part_callback< &ToolsPart::set_count_divider >;
+		sources.m_divide      = tools_part_callback< &ToolsPart::divide_reads >;
 
 		return sources;
 	}
@@ -196,7 +196,7 @@ namespace p2sr {
 		sources.m_user_folder = m_user_routes.c_str( );
 
 		// its Edit button.
-		sources.m_edit = tools_callback< &ToolsPart::open_viewsnap_editor >;
+		sources.m_edit = tools_part_callback< &ToolsPart::open_viewsnap_editor >;
 
 		return sources;
 	}
