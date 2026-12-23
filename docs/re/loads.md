@@ -174,8 +174,8 @@ What the numbers and the binary say:
 
 ### The config writer (`Host_WriteConfiguration`)
 
-- **Module:** `bin/engine.dll` (Windows, `a9c3aa41…`; the same bytes in `49ac3268…`); `bin/linux32/engine.so` has it
-  at `0x47e780` (docs/re/cloud_config.md), no signature yet.
+- **Module:** `bin/engine.dll` (Windows, `a9c3aa41…`; the same bytes in `49ac3268…`); `bin/linux32/engine.so`
+  (`1825b391…`), at `0x47e780`.
 - **Function:** `0x101976d0`, `void ( int player, const char* file )`, cdecl: writes `cfg/<file>` (null:
   `config.cfg`) with `unbindall`, every bind and, for each cvar with `FCVAR_ARCHIVE`, its name and its parent's
   `m_pszString`. Player -1 writes the whole game's. It does nothing while the byte `0x1068b585` (the host is

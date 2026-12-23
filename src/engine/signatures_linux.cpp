@@ -66,6 +66,10 @@ namespace p2sr::game {
 			signatures.alias_command   = "83 EC 0C 68 ? ? ? ? E8 ? ? ? ? 8B 1D ? ? ? ? 83 C4 10 85 DB 74 ? 8D B6 00 00 00 00 8D 43 04 83 EC 04 FF 73 24 50 68";
 			signatures.xref_alias_list = 15;
 
+			// the config writer: docs/re/loads.md, "The config writer". the bytes left open are addresses.
+			signatures.write_configuration          = "55 BA ? ? ? ? 89 E5 57 56 53 81 EC 6C 01 00 00 8B 5D 0C 8B 45 08 85 DB 0F 44 DA 80 3D";
+			signatures.write_configuration_prologue = 8;
+
 			signatures.client_hud_update              = "55 89 E5 57 56 53 83 EC 3C A1 ? ? ? ? 0F B6 7D 0C F3 0F 10 48 10";
 			signatures.xref_client_hud_update_globals = 10;
 
