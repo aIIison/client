@@ -4,6 +4,7 @@
 #include "config_file.h"
 
 #include <array>
+#include <atomic>
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
@@ -33,6 +34,10 @@ namespace p2sr {
 			double                   m_value;
 			std::string              m_text;
 			std::vector< variant_t > m_variants;
+
+			// its lines whose value doesn't fit it, such as a newer client's. they are written back until the
+			// setting, or the list of its values by place, is changed.
+			std::vector< ini_line_t > m_unfit;
 
 			// the stand-in for the saved value (set_override).
 			double m_override;
@@ -108,6 +113,7 @@ namespace p2sr {
 		static double      default_number( const setting_info_t& info ) noexcept;
 		static const char* default_text( const setting_info_t& info ) noexcept;
 		static void        reset_entry( entry_t& entry );
+		static void        drop_unfit( entry_t& entry, bool placed );
 
 		// -- the files: config_storage.cpp --
 
@@ -138,7 +144,7 @@ namespace p2sr {
 		// writing, on the worker.
 		void        run( );
 		void        wait_idle( );
-		static void write( const job_t& job );
+		static bool write( const job_t& job );
 
 		std::vector< entry_t >                  m_entries;
 		std::array< listener_t, max_listeners > m_listeners{ };
@@ -166,5 +172,6 @@ namespace p2sr {
 		bool                    m_has_pending{ };
 		bool                    m_writing{ };
 		bool                    m_stop{ };
+		std::atomic< bool >     m_failed{ };  // the last write didn't work: the next save( ) tries again
 	};
 }

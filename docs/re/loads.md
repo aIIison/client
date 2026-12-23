@@ -145,7 +145,8 @@ What the numbers and the binary say:
   (`0x101990a0`, which calls it with `config.cfg` before `ClientDLL_Shutdown`, so before the
   client's `client_shutdown` event) use, and `Host_ReadConfiguration` (`0x101976d0`) when no
   config exists yet. So no config the game writes holds `fps_max`, the uncapped 0 included,
-  whether the game quits in the middle of a load or not. `scripts/bench.ps1` relies on the
+  whether the game quits in the middle of a load or not (more in "The config writer"
+  below). `scripts/bench.ps1` relies on the
   same ("fps_max isn't saved to the game's config").
 - **Used by:** `src/fixes/loading/load_uncap.cpp: LoadUncap` (#355), found by name through
   `ICvar::FindCommandBase`. On a frame where a load runs (the bridge's `loading`: the loading plaque
@@ -170,3 +171,37 @@ What the numbers and the binary say:
 - **Risks:** a game update that archives fps_max: the row puts the value back on the first
   frame after a load and at shutdown, but a quit inside the load's own frames would then save
   the 0.
+
+### The config writer (`Host_WriteConfiguration`)
+
+- **Module:** `bin/engine.dll` (Windows, `a9c3aa41…`; the same bytes in `49ac3268…`); `bin/linux32/engine.so` has it
+  at `0x47e780` (docs/re/cloud_config.md), no signature yet.
+- **Function:** `0x101976d0`, `void ( int player, const char* file )`, cdecl: writes `cfg/<file>` (null:
+  `config.cfg`) with `unbindall`, every bind and, for each cvar with `FCVAR_ARCHIVE`, its name and its parent's
+  `m_pszString`. Player -1 writes the whole game's. It does nothing while the byte `0x1068b585` (the host is
+  initialised) is 0, when no key is bound, or for a read-only file. The text goes to the file system's
+  asynchronous write, so a call costs no disk wait.
+- **Callers:** `host_writeconfig` (`0x10197b80`: with no argument `config.cfg`) and `Host_Shutdown` (`0x101993c0`).
+  `Host_Shutdown` calls it, clears `0x1068b585` at `0x10199470` and only then runs `ClientDLL_Shutdown`. So as the
+  client's `client_shutdown` event comes, the config has been written, with whatever the cvars held, and
+  `host_writeconfig` writes nothing any more; commands queued there never run either. Seen in the game: a snap armed
+  at the quit left its `sensitivity` and `m_yaw` in `config.cfg`.
+- **Used by:** `src/engine/bridge/game_config.cpp: GameConfig`. It is detoured, so a held cvar's text is the player's
+  while the writer runs; and `host_writeconfig`'s callback is called when a setting changed, at moments outside play
+  (`SettingsPart::write_game_config`). The callback is called directly, so a demo that records gets no command.
+- **Archived, of what the client holds for a while:** `sensitivity`, `m_yaw`, `m_customaccel`, `m_rawinput` (viewsnaps),
+  the options a custom action holds, and `name2`. Not archived (`cvarlist`): `cl_forwardspeed`, `cl_backspeed`,
+  `cl_sidespeed`, `mat_ambient_light_*`, `sv_player_funnel_into_portals`, `mat_queue_mode`, `ss_pipsplit`, `fps_max`,
+  `cl_fov`, `cl_viewmodelfov`.
+- **Signature (Windows):** `55 8B EC 81 EC 4C 01 00 00 56 8B 75 0C 85 F6 75 05 BE`; the prologue moved is its first
+  9 bytes (`push ebp; mov ebp, esp; sub esp, 14Ch`).
+- **Signature (Linux):** missing; it needs the Linux binary. Until then a quit there saves a held value.
+- **Matches:** 1 in each Windows build.
+- **How found:** from the string `Host_WriteConfiguration: Wrote %s` (docs/re/cloud_config.md), then its callers;
+  read with a disassembler (Capstone) on a copy of the file.
+- **Evidence:** the writer's and `Host_Shutdown`'s REA pseudocode cited above (`ev_6a3e344183e8`, `ev_822fe3f0a203`).
+  In the game: `tests/game/config_saving.ps1`.
+- **Confidence:** `observed` (static and runtime).
+- **Status:** `verified in game` on Windows; Linux unverified.
+- **Risks:** a crash between a change made during play (a console `bind`) and the next pause or level end still
+  loses it.

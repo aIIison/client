@@ -170,8 +170,10 @@ install, and never touches any other existing file there.
 Things the game itself needs to see (our demos for `playdemo`, our UI assets) are reached by
 adding search paths or redirecting file paths at runtime, never by copying into the install.
 The game's own writes in normal play (its `config.cfg`, its screenshots) are the game's business;
-the client does not add to them. Tasks 1.1, 1.6 and 2.3 confirm the runtime mechanism (DLL
-search path, file-system search path, where `record` writes) with REA.
+the client writes nothing there itself. It only has the game write its `config.cfg` with the game's own
+writer when the player changed something in it (`src/engine/bridge/game_config.h`).
+Tasks 1.1, 1.6 and 2.3 confirm the runtime mechanism (DLL search path, file-system search
+path, where `record` writes) with REA.
 
 ### Binaries
 | Target | Windows | Linux | Purpose |

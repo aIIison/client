@@ -88,7 +88,20 @@ namespace p2sr {
 		void mode_changed( const mode_changed_event_t& );
 		void run_reset( const timer_reset_event_t& );
 		void run_finished( const timer_finish_event_t& );
-		void give_cvars_back( const client_shutdown_event_t& );
+
+		// -- the game's own config (settings_game_config.cpp) --
+
+		// written while the player isn't playing: in a menu or a pause once a change has settled, as it
+		// closes, and as a level ends.
+		bool install_game_config( );
+		void write_game_config( const frame_event_t& event );
+		void end_game_config( const client_shutdown_event_t& );
+
+		// the cvars the client holds at another value than the player's now.
+		void add_held_cvars( player_cvars_t& held );
+
+		// a savestate brought its own options and keys back.
+		void put_options_back( );
 
 		void wait_load_delay( const char* map );
 
@@ -209,6 +222,11 @@ namespace p2sr {
 		// slow walk, fullbright and the funnel: the game's cvars the rows set
 		// while they differ from the default, and give back.
 		game_options::CvarRows m_cvar_rows;
+
+		// when the game's config is looked at again.
+		float m_config_wait{ };
+		bool  m_config_resting{ };  // the player was in a menu or a pause
+		bool  m_config_closing{ };  // and has just left it
 
 		// the player's own actions, bound on Controls, and their page; each step
 		// goes through Settings' and the game options' own models.

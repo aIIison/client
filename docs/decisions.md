@@ -24,6 +24,17 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-23 · maintainer · Settings survive a crash, the game's own included
+**Decision:** a player never loses settings with this client, neither the client's nor the game's (binds, video,
+mouse, crosshair), whether the game quits or crashes. The game's config is written by the game's own writer, which
+stays the game's business; the client itself still touches no file in the Portal 2 folder.
+**Means:** the client has the game write its `config.cfg` when a bind or an archived option changed: in the main
+menu, a pause or Settings once the change has settled, as they close, and as a level ends, never during play. A
+value the client holds only for a while (a viewsnap, a custom action that is on, the second player's name) goes in
+as the player's own. Options and keys stay as they are now through an instant savestate's load, as held keys do
+(#1402). A settings line that doesn't fit is kept, and a file that can't be read is never written over.
+`docs/plan.md` ("The game's own writes in normal play"), `docs/re/loads.md`, `docs/re/savestates.md`.
+
 ### 2026-12-23 · maintainer · Everything in `src` may be rewritten, shared constants exist once
 **Decision:** all of `src`, code taken from p2boost and the contract headers included, may be rewritten in the
 readable style as long as it works the same. Constants such as pi are defined once and shared.

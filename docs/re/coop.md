@@ -2069,8 +2069,8 @@ say "(script)".
   done.
 - **Used by:** `EngineBridge::name_second_player` (`src/engine/bridge/coop_bridge.cpp`), for the recorded
   partner (`src/features/recorded_partner/`). It finds `name2` by name, clears `FCVAR_ARCHIVE`
-  (`0x80`) while the partner is named, so no config the game writes holds a runner's name (a quit
-  in the middle of a session writes no `name2` line, which reads back as the default), and runs
+  (`0x80`) while the partner is named, so no config holds a runner's name (the config writer's hook puts the player's own
+  in, docs/re/loads.md, "The config writer"; without the hook the line is missing), and runs
   `name2 "<runner>"` (`second_player_name_command`: no quotes, semicolons or control characters,
   31 bytes). It skips a name player 2 already has (`GetPlayerInfo( 2 )`'s name at 8, see
   engine_events.md), and when `name2` already holds it for a player that joined since, sets the

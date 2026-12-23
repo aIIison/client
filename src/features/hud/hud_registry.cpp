@@ -69,9 +69,13 @@ namespace p2sr::hud {
 
 		// without the file, the config's older values move in, once: the
 		// first write makes the file.
-		std::string text;
-		m_file      = !m_folder.empty( ) && read_file( m_folder + "/" + layouts_file_name, text );
-		m_migrating = config && !m_file;
+		std::string      text;
+		const own_file_t found = m_folder.empty( ) ? own_file_t::missing
+		                                           : read_own_file( m_folder + "/" + layouts_file_name, text );
+
+		m_file      = found == own_file_t::read;
+		m_locked    = found == own_file_t::locked;
+		m_migrating = config && found == own_file_t::missing;
 
 		if( m_file && read_layouts( text, m_stored ) ) {
 			for( std::size_t index = 0; index < layout_count; ++index )
@@ -106,6 +110,7 @@ namespace p2sr::hud {
 		m_moved.clear( );
 		m_dirty     = false;
 		m_file      = false;
+		m_locked    = false;
 		m_migrating = false;
 		m_holding   = false;
 	}
@@ -335,6 +340,10 @@ namespace p2sr::hud {
 	}
 
 	bool HudRegistry::save_file( ) {
+		// one that is there but couldn't be read isn't written over.
+		if( m_locked )
+			return false;
+
 		if( !m_folder.empty( ) ) {
 			// is there anything to write?
 			if( m_file && !m_dirty && m_moved.empty( ) )

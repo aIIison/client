@@ -15,6 +15,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <map>
 #include <memory>
 #include <string>
@@ -72,6 +73,19 @@ namespace p2sr::tests {
 					return false;
 
 				value = found->second;
+				return true;
+			}
+
+			// a variable's text as an engine would have it, not as a row shows it.
+			static bool variable_text( void* context, const char* name, std::string& text ) {
+				float value{ };
+				if( !read_variable( context, name, value ) )
+					return false;
+
+				char number[ 32 ];
+				std::snprintf( number, sizeof( number ), "%.3f", value );
+				text = number;
+
 				return true;
 			}
 
@@ -181,6 +195,8 @@ namespace p2sr::tests {
 				targets.m_read    = &read_target;
 
 				targets.m_write = &write_target;
+
+				targets.m_cvar_text = &variable_text;
 
 				targets.m_command = &record_command;
 
@@ -792,6 +808,66 @@ namespace p2sr::tests {
 
 		// several remaps in one action, beside the action's one game action;
 		// a key twice, Escape and an unknown key are refused; where it acts.
+		// an action still on as the game ends: its values go back, at once or at the next start, and the game's
+		// config gets the player's option.
+		bool test_held_values_go_back( ) {
+			bool           ok     = false;
+			const auto     bench  = make_bench( ok );
+			CustomActions& list   = bench->actions;
+			Config&        config = bench->config;
+			checks_t       expect{ ok };
+
+			// a toggle that sets a client row and a game option.
+			const setting_id_t  row = config.find( "test_size" );
+			const std::uint32_t id  = list.add( "Aim" );
+			expect( list.set_mode( id, mode_t::toggle ) );
+			expect( list.add_step( id, { step_kind_t::setting, "test_size", "4" } ) );
+			expect( list.add_step( id, { step_kind_t::option, "sensitivity", "1" } ) );
+
+			const float before = static_cast< float >( config.saved( row ) );
+			expect( before != 4.0f );
+			expect( list.press( id, true ) == pressed_t::applied );
+			expect( config.saved( row ) == 4.0 && bench->variables[ "sensitivity" ] == 1.0f );
+
+			player_cvars_t held;
+			list.add_held( held );
+			expect( held.size( ) == 1 && held[ 0 ].m_name == "sensitivity" && held[ 0 ].m_text == "2.000" );
+
+			// a crash: the next start's actions find what the config kept.
+			targets_t targets{ };
+			targets.m_context = bench.get( );
+			targets.m_read    = &bench_t::read_target;
+			targets.m_write   = &bench_t::write_target;
+
+			CustomActions next;
+			next.set_targets( targets );
+			expect( next.install( config, bench->folder.path( ) ) );
+			next.put_back_held( );
+			expect( config.saved( row ) == before && bench->variables[ "sensitivity" ] == 2.0f );
+			expect( config.text( config.find( CustomActions::held_setting ) )[ 0 ] == '\0' );
+
+			// a quit.
+			expect( next.press( id, true ) == pressed_t::applied );
+			next.end_all( );
+			expect( config.saved( row ) == before && !next.active( id ) );
+			expect( config.text( config.find( CustomActions::held_setting ) )[ 0 ] == '\0' );
+
+			return expect.m_passed;
+		}
+
+		// custom_actions.json is there but doesn't open: an edit doesn't write over it.
+		bool test_locked_file( ) {
+			TempFolder        folder{ "custom_actions_locked" };
+			const std::string file = folder.file( CustomActions::file_name );
+			std::filesystem::create_directories( std::filesystem::u8path( file ) );
+
+			Config        config;
+			CustomActions list;
+
+			return list.install( config, folder.path( ) ) && list.add( "New" ) != 0 &&
+			       std::filesystem::is_directory( std::filesystem::u8path( file ) );
+		}
+
 		bool test_key_remap_steps( ) {
 			bool       ok    = false;
 			const auto bench = make_bench( ok );
@@ -853,6 +929,8 @@ namespace p2sr::tests {
 		    { "custom actions step values", &test_step_values },
 		    { "custom actions key remap", &test_key_remap },
 		    { "custom actions key remap steps", &test_key_remap_steps },
+		    { "custom actions held values go back", &test_held_values_go_back },
+		    { "custom actions locked file", &test_locked_file },
 		    { "custom actions page condition", &test_page_condition },
 		};
 	}

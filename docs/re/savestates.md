@@ -62,6 +62,13 @@ back the bridge's level and timer tracking, the timer's attempt and the split tr
 players again (else a zone they stood in fires again), drops the render caches and makes the
 ghost's model anew.
 
+**Options and binds after a load.** The game's cvars and the key binds are game memory too, so a plain load put
+back every option and key changed since the save, and the config written at the quit then kept the old ones.
+`GameConfig` (`src/engine/bridge/game_config.h`) reads the archived cvars, the ones the client keeps or sets
+itself and every bind just before the load, and sets what differs right after it (`ExecuteClientCmd`, at once).
+A bind of a key without a console name in our table (a controller's) stays the savestate's. In the game:
+`tests/game/config_saving.ps1`.
+
 **Keys after a load (#801, #1402).** The input system's, the engine's and the client's button
 state are game memory, so a plain load brings back the keys as they were at the save. The input
 system takes a press only for a button whose bit is clear, so the key that saved (still down then)
@@ -180,7 +187,7 @@ all three as they are (`engine/bridge/held_input.cpp`), or none of them:
 | Field | Module | What is there |
 |---|---|---|
 | `input_state_check`, `input_state_*` | inputsystem | `CInputSystem` has two input states, `0x1660` apart from `+0x99c`; the byte at `+0x99a` picks the one events go to (1 while slot 12, `PollInputState` `0x10003540`, pumps messages, then 0). Each starts with `0x58` bytes of held-button bits (674 buttons), then the press and release ticks, the analog values and the event list (a heap vector, so not kept). Only the bits are kept |
-| `key_states`, `xref_key_states`, `key_state_*` | engine | the key table at `0x1068ece8`: 674 entries of 8 bytes, the bind string and then the flags byte (`0x1068ecec + key * 8`) whose bit 3 says the key is down and low three bits name the handler that took its press (docs/re/console.md, "Key releases"). Only the flags bytes are kept; the binds stay the savestate's |
+| `key_states`, `xref_key_states`, `key_state_*` | engine | the key table at `0x1068ece8`: 674 entries of 8 bytes, the bind string and then the flags byte (`0x1068ecec + key * 8`) whose bit 3 says the key is down and low three bits name the handler that took its press (docs/re/console.md, "Key releases"). Only the flags bytes are kept; the binds come back with the savestate and are set again after it ("Options and binds after a load") |
 | `kbutton_size` | client | each `+name` / `-name` command's callback pushes its `kbutton_t` and calls `KeyDown` (`0x10155710`) or `KeyUp` (`0x101557a0`). `KeyDown` indexes the button by the active split screen slot times 12 (`down[ 2 ]`, `state`), so a `kbutton_t` is 24 bytes; the buttons sit 24 bytes apart (`in_forward` `0x109e6ba8`) |
 
 - **Signature (Windows):** `input_state_check` =

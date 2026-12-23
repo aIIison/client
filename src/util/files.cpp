@@ -4,9 +4,11 @@
 #include "file_sync.h"
 
 #include <array>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <system_error>
+#include <thread>
 
 // reading and replacing whole files, and their CRC-32.
 
@@ -92,6 +94,25 @@ namespace p2sr {
 		}
 
 		return true;
+	}
+
+	own_file_t read_own_file( const std::string& path, std::string& out ) {
+		constexpr int                       tries{ 10 };
+		constexpr std::chrono::milliseconds pause{ 50 };
+
+		for( int attempt = 0; attempt < tries; ++attempt ) {
+			if( attempt > 0 )
+				std::this_thread::sleep_for( pause );
+
+			if( read_file( path, out ) )
+				return own_file_t::read;
+
+			std::error_code error;
+			if( !fs::exists( fs::u8path( path ), error ) && !error )
+				return own_file_t::missing;
+		}
+
+		return own_file_t::locked;
 	}
 
 	namespace {

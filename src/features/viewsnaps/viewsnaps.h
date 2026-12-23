@@ -4,6 +4,7 @@
 #include "config.h"
 #include "events.h"
 #include "feature_table.h"
+#include "player_cvar.h"
 #include "routes.h"
 #include "snap_math.h"
 #include "settings/row_places.h"
@@ -147,6 +148,9 @@ namespace p2sr::viewsnaps {
 		// puts every value back before the game closes.
 		void shutdown( );
 
+		// adds the player's own values of the cvars an armed snap set.
+		void add_held( player_cvars_t& held ) const;
+
 		// every map's routes in use: the player's set for a map that has
 		// one, else the base set's.
 		const std::vector< snap_route_t >& routes( ) const noexcept {
@@ -275,12 +279,14 @@ namespace p2sr::viewsnaps {
 		std::uint32_t row_divider( ) const;
 
 		// arming: the player's values are saved before the first step and put back by restore.
-		bool arm( std::size_t step, bool quiet );
-		void arm_next( );
-		void save_mouse( );
-		void restore( );
-		void disarm( );
-		bool load_arms( ) const;
+		bool          arm( std::size_t step, bool quiet );
+		void          arm_next( );
+		saved_mouse_t live_mouse( ) const;
+		bool          put_back_queued( const saved_mouse_t& live ) const;
+		void          save_mouse( );
+		void          restore( );
+		void          disarm( );
+		bool          load_arms( ) const;
 
 		// the hint.
 		const char* note( ) const;

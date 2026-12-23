@@ -33,6 +33,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/core/client/run_part.cpp
   src/core/client/run_start.cpp
   src/core/client/settings_commands.cpp
+  src/core/client/settings_game_config.cpp
   src/core/client/settings_options.cpp
   src/core/client/settings_pages.cpp
   src/core/client/settings_part.cpp

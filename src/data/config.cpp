@@ -85,6 +85,14 @@ namespace p2sr {
 		entry.m_value = default_number( entry.m_info );
 		entry.m_text  = default_text( entry.m_info );
 		entry.m_variants.clear( );
+		entry.m_unfit.clear( );
+	}
+
+	// placed: the lines for its values by place, or its own.
+	void Config::impl_t::drop_unfit( entry_t& entry, bool placed ) {
+		const auto dropped = [ placed ]( const ini_line_t& line ) { return line.m_place.empty( ) != placed; };
+		entry.m_unfit.erase( std::remove_if( entry.m_unfit.begin( ), entry.m_unfit.end( ), dropped ),
+		                     entry.m_unfit.end( ) );
 	}
 
 	// -- finding, reading and changing one --
@@ -111,8 +119,10 @@ namespace p2sr {
 		// a new value has to be saved.
 		const double before = entry->read( );
 
-		if( entry->m_value != value )
+		if( entry->m_value != value ) {
 			m_dirty = true;
+			drop_unfit( *entry, false );
+		}
 
 		entry->m_value = value;
 
@@ -250,6 +260,7 @@ namespace p2sr {
 
 		entry->m_text   = value;
 		m_impl->m_dirty = true;
+		impl_t::drop_unfit( *entry, false );
 		m_impl->notify( setting );
 
 		return true;
@@ -384,6 +395,7 @@ namespace p2sr {
 
 		entry->m_variants = std::move( variants );
 		m_impl->m_dirty   = true;
+		impl_t::drop_unfit( *entry, true );
 		m_impl->notify( setting );
 
 		return true;

@@ -637,6 +637,10 @@ namespace p2sr {
 		if( guest && m_savestates.op( ) == savestate_op_t::load && m_savestates.runs( frame ) )
 			tables = m_online_guest.string_tables( );
 
+		// the options and keys are the player's, not the savestate's.
+		if( m_savestates.op( ) == savestate_op_t::load && m_savestates.runs( frame ) )
+			m_game_config.keep( m_kept_variables );
+
 		savestate_done_t done{ };
 		if( !m_savestates.frame_start( frame, done ) )
 			return;

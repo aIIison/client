@@ -298,24 +298,46 @@ namespace p2sr::viewsnaps {
 		return true;
 	}
 
-	void Viewsnaps::save_mouse( ) {
+	saved_mouse_t Viewsnaps::live_mouse( ) const {
 		saved_mouse_t live;
 		live.m_sensitivity = cvar_text( "sensitivity", 3.0f );
 		live.m_yaw         = cvar_text( "m_yaw", default_turn );
 		live.m_customaccel = cvar_text( "m_customaccel", 0.0f );
 		live.m_rawinput    = cvar_text( "m_rawinput", 1.0f );
 
-		// the console runs a restore's commands later. a load that puts the mouse back at its level end
-		// and arms at its map load still reads the snap's values: the player's are then the ones queued.
-		const bool queued = m_put_back_on && kept_value( live.m_sensitivity ) == m_values.m_sensitivity &&
-		                    kept_value( live.m_yaw ) == m_values.m_yaw;
+		return live;
+	}
 
-		m_saved       = queued ? m_put_back : live;
+	// the console runs a restore's commands later. a load that puts the mouse back at its level end
+	// and arms at its map load still reads the snap's values: the player's are then the ones queued.
+	bool Viewsnaps::put_back_queued( const saved_mouse_t& live ) const {
+		return m_put_back_on && kept_value( live.m_sensitivity ) == m_values.m_sensitivity &&
+		       kept_value( live.m_yaw ) == m_values.m_yaw;
+	}
+
+	void Viewsnaps::save_mouse( ) {
+		const saved_mouse_t live = live_mouse( );
+
+		m_saved       = put_back_queued( live ) ? m_put_back : live;
 		m_put_back_on = false;
 		m_saved_on    = true;
 
 		// into the config too, so they survive a crash.
 		write_setting( m_saved_setting, saved_text( m_saved ) );
+	}
+
+	void Viewsnaps::add_held( player_cvars_t& held ) const {
+		if( !m_saved_on && !put_back_queued( live_mouse( ) ) )
+			return;
+
+		const saved_mouse_t& own = m_saved_on ? m_saved : m_put_back;
+
+		held.push_back( { "sensitivity", own.m_sensitivity } );
+		held.push_back( { "m_yaw", own.m_yaw } );
+		held.push_back( { "m_customaccel", own.m_customaccel } );
+
+		if( !own.m_rawinput.empty( ) )
+			held.push_back( { "m_rawinput", own.m_rawinput } );
 	}
 
 	void Viewsnaps::restore( ) {

@@ -8,6 +8,7 @@
 #include "loading_part.h"
 #include "part_callbacks.h"
 #include "run_part.h"
+#include "settings_part.h"
 #include "ui.h"
 
 #include <cstddef>
@@ -127,8 +128,10 @@ namespace p2sr {
 		fixes.hold_render_threading( false );
 
 		// what the fixes keep of the frames before a load isn't the game's any more.
-		if( loaded && result.m_ok )
+		if( loaded && result.m_ok ) {
 			fixes.invalidate_render_caches( );
+			m_client->settings( ).put_options_back( );
+		}
 
 		// the load let go of every held button, the partner view's too.
 		coop.m_remote_view.savestate_done( loaded, result.m_ok );

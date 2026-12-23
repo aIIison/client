@@ -158,6 +158,9 @@ namespace p2sr {
 		m_client->settings( ).restore_options( false );
 		m_client->settings( ).m_cvar_rows.set_ready( );
 
+		// an action that was on when the last game crashed.
+		m_client->settings( ).m_custom_actions.put_back_held( );
+
 		// a cfg the game ran at its start bound imported keys again.
 		m_client->imports( ).keep_imported_binds( );
 	}

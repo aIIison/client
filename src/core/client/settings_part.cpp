@@ -310,6 +310,8 @@ namespace p2sr {
 		targets.m_write   = settings_callback< &SettingsPart::write_step >;
 		targets.m_command = member_callback< &Client::run_command >;
 
+		targets.m_cvar_text = member_callback< &Client::game, &GamePart::variable_text >;
+
 		// a key remap, and where the player is, for an action's condition.
 		targets.m_remapping = settings_callback< &SettingsPart::filter_keys >;
 		targets.m_possible  = rows_callback< &settings::FeatureSettings::context >;
@@ -366,8 +368,7 @@ namespace p2sr {
 		          events.add_listener< level_end_event_t >( settings_callback< &SettingsPart::level_ended >, m_client );
 
 		// the game's end, and the mode.
-		listens = listens && events.add_listener< client_shutdown_event_t >(
-		                         settings_callback< &SettingsPart::give_cvars_back >, m_client );
+		listens = listens && install_game_config( );
 
 		listens = listens && events.add_listener< mode_changed_event_t >(
 		                         settings_callback< &SettingsPart::mode_changed >, m_client );
@@ -450,6 +451,9 @@ namespace p2sr {
 
 		follow_play( "", false, "level ended" );
 		follow_crosshair_lock( false, true );
+
+		// the load that follows hides the write.
+		m_client->game( ).m_engine.game_config( ).write_changes( false );
 	}
 
 	void SettingsPart::mode_changed( const mode_changed_event_t& ) {
@@ -471,12 +475,6 @@ namespace p2sr {
 
 	void SettingsPart::run_finished( const timer_finish_event_t& ) {
 		follow_crosshair_lock( );
-	}
-
-	// the player's own cvar values go back while the game still writes its config.
-	void SettingsPart::give_cvars_back( const client_shutdown_event_t& ) {
-		m_cvar_rows.restore( );
-		m_client->tools( ).m_viewsnaps.shutdown( );
 	}
 
 	// SAR's sar_load_delay, in coop only. this runs inside the engine's end of the load, so the next
